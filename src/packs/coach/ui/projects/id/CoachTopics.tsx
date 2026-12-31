@@ -100,7 +100,7 @@ export function StartReviewButton({ 数据, projectId, size }: { 数据: 项目�
         </Drawer>
       )}
       {开 === "写" && <NewTopicModal 数据={数据} projectId={projectId} 关={() => set开(null)} />}
-      {开 === "传" && <CoachRecUploadModal projectId={projectId} 项目名={数据.项目名} 可提交={录音} 关={() => set开(null)} />}
+      {开 === "传" && <CoachRecUploadModal projectId={projectId} 项目名={数据.项目名} 已有={数据.录音?.草稿们} 可提交={录音} 关={() => set开(null)} />}
     </>
   );
 }

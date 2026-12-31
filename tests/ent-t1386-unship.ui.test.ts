@@ -25,7 +25,7 @@ beforeAll(async () => {
     const 备货项=[{value:'未生产',label:'未生产'},{value:'生产中',label:'生产中'}];
     function 备货页(){const [值,set值]=useState('未生产');window.__刷新=()=>{const c=(window.__调||[]).at(-1);if(c&&!window.__回)set值(c[2]);};
       return <切换视图Provider value={看}><ShipList 备={备} 运={false} 备货项={备货项} 行们={[{...行('c','待备货',false),备货:值}]}/></切换视图Provider>;}
-    const 行=(id,status,可)=>({id,版本:'v',status,客户:'编造客户'+id,content:'编造货',期望日:null,method:'自提',address:null,receiverName:null,receiverPhone:null,到车:null,trackingNo:null,arrangeNote:null,可撤:可,批:id==='b'?2:null});
+    const 行=(id,status,可)=>({id,版本:'v',status,客户:'编造客户'+id,负责人:id==='b'?null:'编造销售',content:'编造货',期望日:null,method:'自提',address:null,receiverName:null,receiverPhone:null,到车:null,trackingNo:null,arrangeNote:null,可撤:可,批:id==='b'?2:null});
     const 单=(id,seq,status)=>({id,seq,status,版本:'v',content:'编造货',method:'自提',可撤:可撤&&status==='已发货',已请代办:false,可记退回:!!退&&status==='已发货',退回原因:退?.原因??null});
     createRoot(document.getElementById('root')).render(<App>{页==='备货'?<备货页/>:页==='待办'
       ?<ShipList 备={false} 运 行们={[行('a','已安排',false),行('b','已发货',可撤)]}/>
@@ -57,6 +57,8 @@ describe.each(["待办", "卡"] as const)("撤回已发货按钮（%s）", (页)
     const page = await 开(页, true);
     // 同一项目几批并排时分得清（T-1655）：第 1 批不写
     if (页 === "待办") expect(await page.getByText("第 2 批").count()).toBe(1);
+    // 每单写着是哪位销售的（T-1807）；没有负责人写「—」
+    if (页 === "待办") { expect(await page.getByText("负责人 编造销售").count()).toBeGreaterThan(0); expect(await page.getByText("负责人 —").count()).toBe(1); }
     await 撤钮(page).dblclick();
     await page.waitForTimeout(500);
     expect((await 调(page)).map((x) => x.slice(0, 2))).toEqual([["撤销已发货动作", 页 === "待办" ? "b" : "o"]]);

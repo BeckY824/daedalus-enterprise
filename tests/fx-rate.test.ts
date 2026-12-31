@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import usdRaw from "./fixtures/fx/usd.json";
 import jpyRaw from "./fixtures/fx/jpy.json";
 import myrRaw from "./fixtures/fx/myr.json";
-import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
+import { 北京日, 北京日期, 北京时刻, 无节假日的周五 } from "./helpers/beijing-date";
 import { getFxRate, memoryFxCache, parseCcpr, type FxDeps } from "@/lib/fx";
 
 type Body = { head: { rep_code: string }; data: { searchlist: string[] }; records: { date: string; values: string[] }[] };
@@ -14,8 +14,7 @@ const add = (day: string, n: number): string => 北京日(new Date(北京时刻(
 const noonBJ = (day: string): Date => 北京时刻(`${day} 12:00`);
 
 // 样本只存「相对最后一个周五的天数」，这里按锚点（最近一个周五）还原成日期；结构与真实今天无关
-let FRI = 北京日期(-4);
-while (new Date(北京时刻(FRI).getTime() + 8 * 3600000).getUTCDay() !== 5) FRI = add(FRI, -1);
+const FRI = 无节假日的周五(北京日期(-4));
 type Raw = { pair: string; records: { off: number; values: string[] }[] };
 const mk = (r: Raw): Body => ({
   head: { rep_code: "200" },

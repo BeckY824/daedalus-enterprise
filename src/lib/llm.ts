@@ -24,6 +24,7 @@ import { 降输出上限, type 输出封顶 } from "./llm-token-cap";
 import { 视图外部拦 } from "./enterprise/view-as";
 import { 换断供话, 记上游错, 记AI恢复 } from "./enterprise/ai-balance";
 import { 备用给多久, 备用模型名, 到截止, 换备用的原因 } from "./llm-fallback";
+import { AI未启用说法 } from "@/lib/ai-tab-name";
 
 export * from "./llm-config";
 export { AI报错人话 };
@@ -682,9 +683,4 @@ export async function chatJSON(prompt: string, opts: ChatOpts = {}): Promise<unk
       throw new Error(JSON格式不对);
     }
   }
-}
-
-/** 没有可用的 AI 配置时那句话。桌面端没有「管理员」也没有「设置管理」：那里是没登录、或登录信息坏了（第二轮 AI） */
-function AI未启用说法(): string {
-  return "AI 功能未启用：请管理员到「设置 → AI 接入」填写接口地址与 API Key";
 }

@@ -98,6 +98,8 @@ const 假环境 = ([不能录]: [boolean]) => {
     if (m) {
       if (w.__断网) return 回(503, { error: "忙" });
       if (w.__拒段 === Number(m[2])) return 回(415, { error: "这一段和前面录的格式不一样" });
+      // __片慢：这一片卡住，等测试 __放片()（模拟「还在传」）
+      if (w.__片慢) await new Promise<void>((ok) => { (w as Record<string, unknown>).__放片 = ok; });
       片们.push({ 段: Number(m[2]), 片: Number(m[3]) });
       return 回(200, { ok: true });
     }
@@ -212,6 +214,155 @@ it("按住说话：按下开录、15 秒一片边录边传，松手交最后一�
   expect(await page.evaluate(() => (window as unknown as Record<string, number>).__停轨)).toBe(1); // 松手就关麦克风
   await page.getByTestId("ptt-submit").click();
   await page.waitForFunction(() => (window as unknown as 页).__请求.includes("POST /api/coach-rec/crec1/submit"));
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("按着时窗口跨过 767（弹框换抽屉、按钮重建）：不断录，松一次手就停，两个方向都是（T-1805）", async () => {
+  for (const [起, 到, 新壳] of [[1280, 390, ".ptt-sheet"], [390, 1280, ".ptt-modal"]] as const) {
+    const { page, errors } = await open("form", { 草稿们: [] });
+    await page.setViewportSize({ width: 起, height: 844 });
+    await 开面板(page);
+    await page.waitForTimeout(500); // 底部抽屉升起停稳再按
+    await 按住(page);
+    await 等录着(page);
+    await page.waitForTimeout(1500);
+    await page.setViewportSize({ width: 到, height: 844 });
+    await page.locator(`${新壳} [data-testid=ptt-btn]`).waitFor();
+    expect(await page.getByTestId("ptt-float").count()).toBe(1);
+    await page.mouse.up();
+    await page.getByTestId("ptt-pending").waitFor({ timeout: 5000 });
+    expect(await page.getByTestId("ptt-pending").innerText()).toContain("已录 1 段");
+    expect((await 请求们(page)).filter((x) => x.endsWith("/finish"))).toHaveLength(1);
+    expect(errors).toEqual([]);
+    await page.close();
+  }
+});
+
+it("别的手指碰一下不停；跨过 767 前后要取消的，松手是取消不是存下（T-1805 审后）", async () => {
+  const 发完 = async (page: Page, 尾: string) => (await 请求们(page)).filter((x) => x.endsWith(尾)).length;
+  const 走 = async (page: Page, 做: (b: { x: number; y: number; width: number; height: number }) => Promise<void>) => {
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await 开面板(page);
+    await page.waitForTimeout(500);
+    const b = await 按住(page);
+    await 等录着(page);
+    await page.waitForTimeout(1500);
+    await 做(b);
+  };
+  const 跨 = async (page: Page) => { await page.setViewportSize({ width: 390, height: 844 }); await page.locator(".ptt-sheet [data-testid=ptt-btn]").waitFor(); };
+  {
+    const { page } = await open("form", { 草稿们: [] });
+    await 走(page, async () => {
+      await page.evaluate(() => { for (const t of ["pointerdown", "pointermove", "pointerup"]) document.body.dispatchEvent(new PointerEvent(t, { pointerId: 77, pointerType: "touch", bubbles: true, clientX: 5, clientY: 5 })); });
+      await page.waitForTimeout(300);
+      expect(await page.getByTestId("ptt-float").count()).toBe(1);
+      expect(await 发完(page, "/finish")).toBe(0);
+      await page.mouse.up();
+      await page.getByTestId("ptt-pending").waitFor({ timeout: 5000 });
+      expect(await 发完(page, "/finish")).toBe(1);
+    });
+    await page.close();
+  }
+  for (const 先拖 of [true, false]) {
+    const { page, errors } = await open("form", { 草稿们: [] });
+    await 走(page, async (b) => {
+      if (先拖) await page.mouse.move(b.x + b.width / 2, b.y - 120);
+      await 跨(page);
+      if (!先拖) { await page.mouse.move(60, 400); await page.mouse.move(60, 300); }
+      await page.waitForFunction(() => document.querySelector("[data-testid=ptt-float]")?.textContent?.includes("松手取消"));
+      await page.mouse.up();
+      await page.waitForFunction(() => (window as unknown as 页).__请求.some((x) => x.endsWith("/drop")), undefined, { timeout: 5000 });
+      expect(await 发完(page, "/finish")).toBe(0);
+      expect(await 发完(page, "/drop")).toBe(1);
+      expect(errors).toEqual([]);
+    });
+    await page.close();
+  }
+});
+
+/** 1280 宽按住录着；跨宽度后等新壳里的按钮出来 */
+const 录着按住 = async (page: Page, 宽 = 1280) => {
+  await page.setViewportSize({ width: 宽, height: 844 });
+  await 开面板(page);
+  await page.waitForTimeout(500);
+  const b = await 按住(page);
+  await 等录着(page);
+  await page.waitForTimeout(1500);
+  return b;
+};
+const 跨到 = async (page: Page, 宽: number) => {
+  await page.setViewportSize({ width: 宽, height: 844 });
+  await page.locator(`${宽 <= 767 ? ".ptt-sheet" : ".ptt-modal"} [data-testid=ptt-btn]`).waitFor();
+};
+const 几次 = async (page: Page, 尾: string) => (await 请求们(page)).filter((x) => x.endsWith(尾)).length;
+
+it("录着时别的手指在按钮上按下、移动、松开、被收走、丢捕获：不停；原来那根松开才停（T-1805）", async () => {
+  for (const 跨 of [false, true]) {
+    const { page, errors } = await open("form", { 草稿们: [] });
+    await 录着按住(page);
+    if (跨) await 跨到(page, 390);
+    await page.waitForTimeout(500);
+    for (const 尾 of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      // 一步一停：让 React 每次重渲染后再收下一个事件
+      for (const [型, dy] of [["pointerdown", 0], ["pointermove", -200], [尾, -200]] as const) {
+        await page.getByTestId("ptt-btn").evaluate((el, [t, d]) => {
+          const r = el.getBoundingClientRect();
+          el.dispatchEvent(new PointerEvent(t as string, { pointerId: 77, pointerType: "touch", button: 0, bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 + (d as number) }));
+        }, [型, dy] as const);
+        await page.waitForTimeout(100);
+      }
+      expect(await page.getByTestId("ptt-float").innerText()).not.toContain("松手取消");
+    }
+    expect(await 几次(page, "/finish")).toBe(0);
+    expect(await 几次(page, "/drop")).toBe(0);
+    await page.mouse.up();
+    await page.getByTestId("ptt-pending").waitFor({ timeout: 5000 });
+    expect(await 几次(page, "/finish")).toBe(1);
+    expect(errors).toEqual([]);
+    await page.close();
+  }
+});
+
+it("按着时宽度来回跨两次、坐标跟着变：不算上滑；先拖出要取消的仍是取消（T-1805）", async () => {
+  for (const 先拖 of [false, true]) {
+    const { page, errors } = await open("form", { 草稿们: [] });
+    const b = await 录着按住(page, 844);
+    if (先拖) await page.mouse.move(b.x + b.width / 2, b.y - 120);
+    await 跨到(page, 390);
+    await page.mouse.move(60, 700);
+    await 跨到(page, 844);
+    await page.mouse.move(60, 200);
+    await page.waitForTimeout(300);
+    expect((await page.getByTestId("ptt-float").innerText()).includes("松手取消")).toBe(先拖);
+    await page.mouse.up();
+    await page.waitForFunction(() => (window as unknown as 页).__请求.some((x) => /\/(finish|drop)$/.test(x)), undefined, { timeout: 5000 });
+    expect(await 几次(page, "/drop")).toBe(先拖 ? 1 : 0);
+    expect(await 几次(page, "/finish")).toBe(先拖 ? 0 : 1);
+    expect(errors).toEqual([]);
+    await page.close();
+  }
+});
+
+it("来电打断后还在传时手指滑出按钮：下一次按住不写「松手取消」，松手存下不丢（T-1805）", async () => {
+  const { page, errors } = await open("form", { 草稿们: [] });
+  const b = await 录着按住(page);
+  await page.evaluate(() => { const w = window as unknown as 页; w.__片慢 = true; w.__轨[0].dispatchEvent(new Event("ended")); });
+  await page.waitForFunction(() => !!(window as unknown as 页).__放片);
+  await page.mouse.move(b.x + b.width / 2, b.y - 120);
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await page.evaluate(() => { const w = window as unknown as 页; w.__片慢 = false; (w.__放片 as () => void)(); });
+  await page.getByTestId("ptt-pending").waitFor({ timeout: 5000 });
+  await page.waitForTimeout(300);
+  await 按住(page);
+  await 等录着(page);
+  await page.waitForTimeout(1500);
+  expect(await page.getByTestId("ptt-float").innerText()).not.toContain("松手取消");
+  await page.mouse.up();
+  await page.waitForFunction(() => (window as unknown as 页).__请求.filter((x) => /\/(finish|drop)$/.test(x)).length === 2, undefined, { timeout: 5000 });
+  expect(await 几次(page, "/finish")).toBe(2);
+  expect(await 几次(page, "/drop")).toBe(0);
   expect(errors).toEqual([]);
   await page.close();
 });

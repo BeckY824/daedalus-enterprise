@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { recordAiUse } from "@/lib/ai-usage";
 import { chatJSON } from "@/lib/llm";
-import { dayjs } from "@/lib/utils";
+import { 给AI日期 } from "@/lib/ai-date";
 import { FOLLOW_TYPE_MAP } from "@/lib/constants";
 import { getBusiness } from "@/lib/business";
 import { AI客户输入错误 } from "@/lib/ai-input";
@@ -82,7 +82,7 @@ async function 起草邀请(input: {
   customer.followUps = (await 名字打码器(user.id)).深(customer.followUps.map((f) => ({ ...f, customerId: input.customerId }))); // 同号留痕首行的整号按人打码（T-1406）
   const timeline = customer.followUps.length
     ? customer.followUps
-        .map((f) => `- ${dayjs(f.occurredAt).format("MM-DD")} ${FOLLOW_TYPE_MAP[f.type]?.label ?? f.type}：${打(f.content).slice(0, 200)}`)
+        .map((f) => `- ${给AI日期(f.occurredAt)} ${FOLLOW_TYPE_MAP[f.type]?.label ?? f.type}：${打(f.content).slice(0, 200)}`)
         .join("\n")
     : 别线话 ? `（${别线话}；不要写成第一次联系，也不要编聊过什么）` : "（无跟进记录）";
 

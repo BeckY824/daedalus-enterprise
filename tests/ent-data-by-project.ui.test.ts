@@ -97,7 +97,7 @@ it("现在：项目的卡片、节点图、按负责人表，外币另说一句"
   expect(await page.locator(".proc-g .wf-row").count()).toBe(15);
   expect(await page.locator(".wf .wf-row").count()).toBe(6);
   // 12-11 数据页数字与名单同一口径：在跟类链接带 open=1（46d08d101）；数据页链接统一带 dz=1（教练收窄后从汇总点开的名单照汇总范围列）
-  expect(await page.locator('a[href="/leads?ownerId=u1&open=1&dz=1"]').count()).toBe(1);
+  expect(await page.locator('a[href="/leads?ownerId=u1&stat=2&open=1&dz=1"]').count()).toBe(1);
   expect(await page.locator('a[href="/projects?ownerId=u1&open=1&dz=1"]').count()).toBe(1);
   expect(errors).toEqual([]); await page.close();
 });

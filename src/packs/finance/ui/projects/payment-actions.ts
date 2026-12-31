@@ -17,8 +17,9 @@ import { 手填回款汇率 as 手填, 重取回款汇率 as 重取 } from "@/pa
 import { 录赢单汇率 as 录赢单, 重取赢单汇率 as 重取赢单 } from "@/packs/finance/lib/order-fx-db";
 import { 记自动推进 } from "@/lib/project/auto-advance";
 import { 包没装 } from "@/lib/packs-off";
+import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
-const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+const 没开 = { ok: false as const, error: 项目模式没开提示 };
 const 不是企业版 = { ok: false as const, error: "回款是企业版的功能" };
 
 async function 开着(): Promise<boolean> {

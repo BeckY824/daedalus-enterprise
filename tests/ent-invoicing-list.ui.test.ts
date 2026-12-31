@@ -255,6 +255,7 @@ for (const 宽 of [1280, 1440, 390]) {
     const 空格们 = 行.nth(1).locator("td");
     expect((await 空格们.nth(列("已开票金额")).innerText()).trim()).toBe("—");
     expect((await 空格们.nth(列("开票%")).innerText()).trim()).toBe("—");
+      await expect(空格们.nth(列("开票%")).locator(".muted").innerText()).resolves.toBe("—");
     expect(await 格(2)).toContain("150%");
     expect(await 格(3)).toContain("100,000%");
     const 量 = await page.evaluate(() => ({ 页横滚: document.documentElement.scrollWidth > window.innerWidth, 行高: [...document.querySelectorAll<HTMLElement>(".ant-table-tbody tr.ant-table-row")].map((e) => Math.round(e.getBoundingClientRect().height)) }));

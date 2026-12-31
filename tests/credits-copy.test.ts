@@ -15,14 +15,14 @@ describe("赠送说明", () => {
     const s = 赠送说明({ 每日赠送: 0, 注册赠送: 30, 注册赠送已发: false, 每日赠送截至: null });
     expect(s).toContain("一台电脑只送一份");
     expect(s).toContain("别的账号领过");
-    expect(s).toContain("AI 接入");
+    expect(s).toContain("AI 与录音点评");
     expect(s).not.toContain("每天");
   });
 
   it("领到了：说一句用完不再补，不提机器", () => {
     const s = 赠送说明({ 每日赠送: 0, 注册赠送: 30, 注册赠送已发: true });
     expect(s).toContain("不再补");
-    expect(s).toContain("AI 接入");
+    expect(s).toContain("AI 与录音点评");
     expect(s).not.toContain("电脑");
     expect(s).not.toContain("每天");
   });

@@ -27,9 +27,9 @@
 :root:root .kit-row:hover { background: var(--row-hover); }
 :root:root .kit-row-done, :root:root .kit-row-ic { flex: none; width: 32px; height: 32px; margin-top: -3px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 :root:root .kit-row-done { border: 0; background: none; cursor: pointer; }
-:root:root .kit-row-done:disabled { opacity: .5; cursor: default; }
+:root:root .kit-row-done:disabled { cursor: default; } /* 点下去先显示实心勾，存好再收行；没存成勾退回来（U407） */
 :root:root .kit-row-ck { box-sizing: border-box; width: 22px; height: 22px; border: 1.5px solid var(--text-faint); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: transparent; }
-:root:root .kit-row-done:is(:hover, :focus-visible):not(:disabled) .kit-row-ck { background: var(--brand); border-color: var(--brand); color: var(--on-ink); }
+:root:root .kit-row-done:is(:hover, :focus-visible, :disabled) .kit-row-ck { background: var(--brand); border-color: var(--brand); color: var(--on-ink); }
 :root:root .kit-row-main { display: grid; flex: 1; min-width: 0; gap: 2px; }
 :root:root .kit-row-top { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
 :root:root .kit-row-title { flex: 1; min-width: 0; font-weight: var(--fw-strong); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -81,7 +81,7 @@ import { 公海客户先领取说 } from "../enterprise/pool-customer-guard";
 import { 别线客户不算说明, 别线没找到说明, 按名字对上, type 按名 } from "./pool-line-note"; import { 别线公海只给名, 别线内容不显示, 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 按线找客户, 别线保底 } from "../enterprise/pool-line-search"; import { 开AI口, 别线项目不算说明 } from "../enterprise/pool-line-gate"; import { 项目不在公海 } from "../project/pool-cond"; import { 别线沟通给看, 收起话, 沟通给看档 } from "../enterprise/pool-line-scope"; import { 冷却内容不显示, 要判回避 } from "../enterprise/cooldown-talk-hide"; import { AI可读沟通, 别线计划们, 别线项目说明, 排掉遮主题的计划, 排掉这些行 } from "../enterprise/pool-line-ai"; import { 列项目只按名字, 查项目只按名字, 项目名关键词条件, 项目客户挡 } from "./pool-line-filter";
 import { 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name"; import { 名字在别处含项目, 补项目 } from "./find-project";
 import type { BusinessConfig } from "../business-config";
-import type { BriefRecord } from "../ai-draft";
+import { 给AI日期 } from "../ai-date"; import type { BriefRecord } from "../ai-draft";
 import { 扩同义词, 原词先列 } from "./synonyms";
 import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到的人名分用, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格 } from "./query";
 import { 离职交接不放行条件 } from "../enterprise/offboard-hidden";
@@ -348,7 +348,7 @@ export const TOOLS: Tool[] = [
         ...(公话 ? { 总数说明: `客户 ${total} 位${公话}` } : {}), ...(隐藏数 ? { 已隐藏历史导入: 隐藏数 } : {}), ...(隐话 ? { 已隐藏说明: 隐话.slice(1) } : {}),
         ...归属分组(范围, !回收, { 我: 我的数, 别人: total - 我的数 - 公海数, 公海: 公海数 }), // 没查的归属不给数（T-0939）
         ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」` } : {}),
-        customers: rows.map((r) => 别线.has(r.id) ? { id: r.id, name: 公海名打码(客户显名(r), true), 归属: 客户归属(me, r) } : ({ id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 归属: 客户归属(me, r), phone: 公海脱敏(脱敏客户(ctx, r.id), !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel ? 渠打.名(r.channel.name, r.channel.id) : null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null }) ),
+        customers: rows.map((r) => 别线.has(r.id) ? { id: r.id, name: 公海名打码(客户显名(r), true), 归属: 客户归属(me, r) } : ({ id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 归属: 客户归属(me, r), phone: 公海脱敏(脱敏客户(ctx, r.id), !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel ? 渠打.名(r.channel.name, r.channel.id) : null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? 给AI日期(r.lastFollowAt) : null }) ),
       };
       // 回收日、剩余天数：和客户列表「N 天后进公海」同一个函数；客户回收没开的只在问回收时才说一句，不往每行加字
       const 回收话 = await 回收收尾(data, rows, 回收模式, 回收, 回收天内, 今天);
@@ -582,8 +582,8 @@ export const TOOLS: Tool[] = [
             : `推荐来源 ${打名.名(c.referrerCustomer?.name, c.referrerCustomer?.id) ?? c.channel?.name ?? "无"}；预计签约 ${c.expectedSignOn ?? (c.expectedSignAt ? dayjs(c.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约 ${c.contracts.length ? 抹已签(合计文字(签约合计(c.contracts))) : "无"}`
         }；备注：${备注打码(打名, 文C(c.remark || ""), c.id) || "无"}`,
         contacts: c.contacts.map((p) => `${打名.名(p.name, c.id)}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号C(p.phone)}`, p.wechat && `微信 ${微C(p.wechat)}`, p.email && `邮箱 ${字C(p.email)}`].filter(Boolean).join("、") || "没留联系方式"}`),
-        openTasks: c.tasks.map((t) => `${文C(t.title)}${t.dueAt ? `（${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`),
-        nextPlan: c.plans[0] ? `${dayjs(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn)).format(c.plans[0].plannedOn ? "MM-DD" : "MM-DD HH:mm")} ${c.plans[0].method}：${文C(c.plans[0].subject)}` : null,
+        openTasks: c.tasks.map((t) => `${文C(t.title)}${t.dueAt ? `（${给AI日期(scheduleValue(t.dueAt, t.dueOn), { 钟点: !t.dueOn })}）` : ""}`),
+        nextPlan: c.plans[0] ? `${给AI日期(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn), { 钟点: !c.plans[0].plannedOn })} ${c.plans[0].method}：${文C(c.plans[0].subject)}` : null,
         ...(await 上级看的自动填(ctx.userId, 项目行.map((p) => p.id)).then((x) => (x.length ? { 系统自动填: x } : {}))), ...进?.段, ...(进 && c.followUps.length > 让.条数 ? { 沟通条数说明: `timeline 只列最近 ${让.条数} 条沟通` } : {}), timeline: timeline || (不给条 || 取到条 ? "" : "（从未跟进过）"), ...(取到条 > c.followUps.length ? { 回避说明: `另有 ${取到条 - c.followUps.length} 条跟进：${冷却内容不显示}；不是没跟进过` } : {}), ...(不给条 ? { 沟通说明: `另有 ${不给条} 条跟进记在别业务线的公海项目上，内容不显示；不是没跟进过` } : {}),
         ...(只用项目 ? { 项目: [...项目, ...只名的.map((p) => ({ id: p.id, 名称: 公海名打码(p.name, true), 说明: 别线项目说明 }))], ...(项目行.length > 项目最多 ? { 项目说明: `只列最近动过的 ${项目最多} 个，更早的用 list_projects 按客户名查` } : {}) } : {}),
       };
@@ -695,7 +695,7 @@ export const TOOLS: Tool[] = [
       for (const f of 跟进) {
         const k = f.customer.id, 有 = 按人.get(k);
         if (有) 有.次数++;
-        else 按人.set(k, 记客户({ 姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool), 次数: 1, 最近: dayjs(f.occurredAt).format("MM-DD"), 最近聊了: 收起话(给看.get(f.id)) ?? 打.名(公海文字打码(f.title || f.content, !!f.customer.pool || !!给看.get(f.id)?.打码), f.customer.id).slice(0, 60), ...(别线.has(k) ? {} : { 跟进状态: statusLabel(ctx.b, f.customer.followStatus) }) }, k));
+        else 按人.set(k, 记客户({ 姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool), 次数: 1, 最近: 给AI日期(f.occurredAt), 最近聊了: 收起话(给看.get(f.id)) ?? 打.名(公海文字打码(f.title || f.content, !!f.customer.pool || !!给看.get(f.id)?.打码), f.customer.id).slice(0, 60), ...(别线.has(k) ? {} : { 跟进状态: statusLabel(ctx.b, f.customer.followStatus) }) }, k));
       }
       const 完成时间未知 = await prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: null, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }, { subject: { endsWith: 丢单关待办尾 } }] } });
       const 金额 = 项目签约 ? 项目签约.金额文字 : 合计文字(签约合计(全部签约)), 签约数 = 项目签约 ? 项目签约.签约数 : 全部签约.length, 暂按 = 项目签约?.暂按数 ?? 0, 不计 = 项目签约?.不计金额数 ?? 0;
@@ -770,8 +770,8 @@ export const TOOLS: Tool[] = [
       ]);
       const data = {
         项目下一步: 项目下一步合起来(项目),
-        跟进计划: plans.map((p) => ({ customerId: p.customer.id, name: 公海名打码(客户显名(p.customer), !!p.customer.pool), when: dayjs(scheduleValue(p.plannedAt, p.plannedOn)).format(p.plannedOn ? "MM-DD" : "MM-DD HH:mm"), method: p.method, subject: p.subject, overdue: 是逾期(scheduleValue(p.plannedAt, p.plannedOn)), ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) })),
-        待办: tasks.map((t) => ({ customerId: t.customer.id, name: 公海名打码(客户显名(t.customer), !!t.customer.pool), when: t.dueAt ? dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm") : null, title: t.title, overdue: 是逾期(scheduleValue(t.dueAt, t.dueOn)), ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),
+        跟进计划: plans.map((p) => ({ customerId: p.customer.id, name: 公海名打码(客户显名(p.customer), !!p.customer.pool), when: 给AI日期(scheduleValue(p.plannedAt, p.plannedOn), { 钟点: !p.plannedOn }), method: p.method, subject: p.subject, overdue: 是逾期(scheduleValue(p.plannedAt, p.plannedOn)), ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) })),
+        待办: tasks.map((t) => ({ customerId: t.customer.id, name: 公海名打码(客户显名(t.customer), !!t.customer.pool), when: t.dueAt ? 给AI日期(scheduleValue(t.dueAt, t.dueOn), { 钟点: !t.dueOn }) : null, title: t.title, overdue: 是逾期(scheduleValue(t.dueAt, t.dueOn)), ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),
         ...(计划数 > plans.length || 待办数 > tasks.length || 项目.今起数 > 项目.今起.length || 项目.逾期数 > 项目.逾期.length ? { 说明: "下面只列了最早的各 10 条，条数以 summary 为准；项目下一步先列今天起（时间早的在前）再列逾期（最近逾期的在前）" } : {}),
       };
       const 段 = [计划数 && `${计划数} 条计划`, 待办数 && `${待办数} 条待办`, 项目.今起数 + 项目.逾期数 && `${项目.今起数 + 项目.逾期数} 个项目有下一步（其中 ${项目.逾期数} 个已逾期）`].filter(Boolean).join("、");

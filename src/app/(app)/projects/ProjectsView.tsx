@@ -3,6 +3,7 @@
 import BackToList from "@/components/BackToList";
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { 去掉汇总标 } from "@/lib/enterprise/stats-start-pure";
+import { 统计和结局标参, type 名下式 } from "./open-chip";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -119,7 +120,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default 看别人时收(function ProjectsView({
-  新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 代判还有, 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 项目视图 = false, 顶条, 三态点, 每列, 我id,
+  新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 名下, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 代判还有, 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 项目视图 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
   我id?: string;
@@ -151,6 +152,7 @@ export default 看别人时收(function ProjectsView({
   待认领提醒开?: boolean;
   /** 收窄中的教练从汇总数字点开的名单（list.ts 读项目列表）：只有他挂「从汇总点开的名单」标签 */
   汇总名单中?: true;
+  名下?: 名下式;
   渠道筛选项?: { value: string; label: string }[];
   /** 服务端的 企业版()：结局叫法跟着字典 */
   企业版?: boolean;
@@ -559,9 +561,7 @@ export default 看别人时收(function ProjectsView({
     </FilterChip>
   ) : undefined;
   const 口径们标 = [
-    口径标("stat", "仅统计口径", "和渠道页统计同一口径：排掉不进统计的和还在走的待认领，条数 = 渠道页漏斗上的「列表 N」"),
-    口径标("stat", "在跟（不含待认领）", "和复盘「在跟项目」那一格同一口径：还在推的，待认领的不算，条数 = 那一格上的数", "2"),
-    口径标("open", "没结局的", "只列还没有结局的项目，条数和渠道页一致", "1", "只看：", "只看没结局的"),
+    ...统计和结局标参(filters.open, filters.node, 名下).map((a) => 口径标(...a)),
     口径标("onlyNew", "补建项目", "按创建时间筛时排掉补建的项目", "1", "不含：", "不含补建项目"),
     汇总名单中 ? (
       <FilterChip key="dz" className="batch-filter-tag" 清掉={() => apply(去掉汇总标(filters))} 清掉话="去掉「从汇总点开的名单」">
@@ -647,7 +647,7 @@ export default 看别人时收(function ProjectsView({
       return r.下一步时间 ? fmtMonthDay(r.下一步时间) : 无;
     } }] : []),
     // 金额独占一行、右边对齐；「待核」和「另有 X 币种」写在下面一行小字，不和数字抢地方（T-1627）
-    { title: "金额", key: "amount", width: 124, 最小宽: 118, align: "right", ...(金额可排 ? { sorter: true, sortOrder: 序of("amount") } : {}), render: (_, r) => { if (r.创建人只读 || r.金额遮) return "—"; const 钱 = 订单展示金额(r); return <><span className="proj-amt">{金额(钱.数, 钱.币种)}</span>{r.amountPending && <span className="proj-amt-note">{待核角标}</span>}<OtherCurrency 别币={r.别币} /></>; } },
+    { title: "金额", key: "amount", width: 124, 最小宽: 118, align: "right", ...(金额可排 ? { sorter: true, sortOrder: 序of("amount") } : {}), render: (_, r) => { if (r.创建人只读 || r.金额遮) return <span className="muted">—</span>; const 钱 = 订单展示金额(r); return <><span className={钱.数 ? "proj-amt" : "proj-amt muted"}>{金额(钱.数, 钱.币种)}</span>{r.amountPending && <span className="proj-amt-note">{待核角标}</span>}<OtherCurrency 别币={r.别币} /></>; } },
     // 企业版项目公海：被收回过几次（放回、超时回收都算）
     // 企业版（10-29 P6）：预计成交日期（能排，没填的总在最后）、已立项几天、渠道（项目没选跟客户的渠道走；P-渠道-01 列里只显示主渠道，悬停看全称）
     // P11 定稿 -2 版：项目级别显示成实心星（S 4 颗 … C 1 颗），悬停看档名；没分级的是 —

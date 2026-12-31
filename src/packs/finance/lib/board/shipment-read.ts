@@ -5,6 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db";
+import { 按编号取人名 } from "@/lib/enterprise/member-names";
 import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -20,7 +21,7 @@ const prisma = 包库("财务");
 const 岗位列 = {
   id: true, seq: true, content: true, status: true, readyAt: true, requestedAt: true, expectedAt: true, method: true, address: true, receiverName: true, receiverPhone: true,
   arrangedAt: true, pickupAt: true, arrangeNote: true, trackingNo: true, shippedAt: true, shippedById: true, signedAt: true, returnedAt: true,
-  project: { select: { phase: true, result: true, stockStatus: true, customer: { select: { name: true } } } },
+  project: { select: { phase: true, result: true, stockStatus: true, customer: { select: { name: true } }, ownerId: true } },
 } satisfies Prisma.EntShipmentSelect;
 type 库 = Pick<包库型<"财务">, "entShipment">;
 
@@ -38,8 +39,11 @@ export async function 岗位发货单们(岗位: "生产" | "发运", me: 谁, o
     where: 待办条件(), select: 岗位列, orderBy: [{ expectedAt: { sort: "asc", nulls: "last" } }, { id: "asc" }],
   }));
   // 离开订单阶段、标了异常结局的不再挂着（已发货的留着等签收；记了客户退回的签不了，也不挂）
-  return 行们.filter((x) => x.status === "已发货" ? !x.returnedAt : !发货停了(x.project)).map(({ project, status, shippedById, returnedAt, ...r }) => ({
-    ...r, status: status === "不同意" ? "待放行" : status, 客户: project.customer?.name ?? null, 备货: project.stockStatus, 版本: 内容版本(r),
+  const 剩 = 行们.filter((x) => x.status === "已发货" ? !x.returnedAt : !发货停了(x.project));
+  // 负责人就是销售（T-1807，12-31 Even）：项目上只有编号，按编号一次查出名字；编号不带出去
+  const 人名 = await 按编号取人名(剩.map((x) => x.project.ownerId));
+  return 剩.map(({ project, status, shippedById, returnedAt, ...r }) => ({
+    ...r, status: status === "不同意" ? "待放行" : status, 客户: project.customer?.name ?? null, 负责人: 人名.get(project.ownerId ?? "") ?? null, 备货: project.stockStatus, 版本: 内容版本(r),
     可撤: 能撤发货({ status, shippedById, returnedAt }, project, me, org), // 点的人的 id 不带出去
   }));
 }

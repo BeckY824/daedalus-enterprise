@@ -13,7 +13,7 @@ import { showUndo } from "@/components/UndoBar";
 import { 货已备好动作, 撤销备好动作, 安排发车动作, 点已发货动作, 撤销已发货动作, 改备货状态动作 } from "@/packs/finance/ui/projects/id/finance/shipment-actions";
 
 export type 待办行 = {
-  id: string; /** 第几批，和项目页发货卡同一个数；第 1 批不写 */ 批: number | null; 版本: string; status: string; 客户: string | null; content: string | null; 期望日: string | null; method: string | null;
+  id: string; /** 第几批，和项目页发货卡同一个数；第 1 批不写 */ 批: number | null; 版本: string; status: string; 客户: string | null; /** 项目负责人（销售）的名字；没有负责人 = null */ 负责人: string | null; content: string | null; 期望日: string | null; method: string | null;
   address: string | null; receiverName: string | null; receiverPhone: string | null;
   /** 北京时间 YYYY-MM-DDTHH:mm */
   到车: string | null;
@@ -107,9 +107,10 @@ export default function ShipList({ 行们, 备, 运, 备货项 = [] }: { 行们:
 
 function 单行({ x, 带状态 }: { x: 待办行; 带状态?: boolean }) {
   const 行 = (字: string, 淡?: boolean) => <Tooltip title={字}><div className={`slist-line${淡 ? " muted" : ""}`}>{字}</div></Tooltip>;
+  const 头 = <>{带状态 ? `${x.status} · ` : ""}<b>{x.客户 ?? "—"}</b>{x.批 ? ` · 第 ${x.批} 批` : ""} · 负责人 {x.负责人 ?? "—"} · 预计 {x.期望日 ?? "—"} · {x.method ?? "—"}</>;
   return (
     <>
-      <div className="slist-line">{带状态 ? `${x.status} · ` : ""}<b>{x.客户 ?? "—"}</b>{x.批 ? ` · 第 ${x.批} 批` : ""} · 预计 {x.期望日 ?? "—"} · {x.method ?? "—"}</div>
+      <Tooltip title={头}><div className="slist-line">{头}</div></Tooltip>
       {行(x.content || "整单（负责人还没填货）")}
       {行([x.receiverName, x.receiverPhone, x.address].filter(Boolean).join(" · ") || "—", true)}
     </>

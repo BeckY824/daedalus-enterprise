@@ -22,6 +22,7 @@ import { 记未读 } from "@/lib/notice-store";
 import { 还留要办, useMessagesPlace, type 消息行 } from "@/components/messages-place";
 import { 不算提交 } from "@/lib/stale-submit";
 import { useConsequence } from "@/components/ConsequenceDialog";
+import { 月日 } from "@/lib/utils";
 import { 多久以前, 通知分组 } from "@/components/NoticeBell";
 import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
 import { 去放弃参数, 豁免成了话, type 豁免次 } from "@/lib/enterprise/lead-giveup-core";
@@ -421,7 +422,7 @@ export default function MessagesView({ 首 }: { 首: 消息页数据 }) {
       if (组[0].id !== r.id) return null;
       const 日 = 日of(r);
       const 开 = 合并开.has(日);
-      const 哪天 = 通知分组(r.createdAt) === "更早" ? businessDayjs(r.createdAt).format("M月D日") : 通知分组(r.createdAt);
+      const 哪天 = 通知分组(r.createdAt) === "更早" ? 月日(r.createdAt) : 通知分组(r.createdAt);
       return [
         <li key={`sum-${日}`} className={`kit-row msg-row msg-sum${组.some((x) => !x.read) ? " unread" : ""}`}>
           <span className="kit-row-ic" aria-hidden="true">{图标表.跟进提醒}</span>

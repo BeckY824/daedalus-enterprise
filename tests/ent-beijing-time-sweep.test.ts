@@ -93,7 +93,7 @@ describe("企业版：不管进程在哪个时区", () => {
     expect(fmtDate(瞬间)).toBe("2026-07-22");
     expect(北京日期(new Date(瞬间))).toBe("2026-07-22");
     const { 多久以前 } = await import("@/components/NoticeBell");
-    expect(多久以前(瞬间, Date.parse("2026-10-14T08:00:00.000Z"))).toBe("7月22日");
+    expect(多久以前(瞬间, Date.parse(瞬间) + 84 * 86_400_000)).toBe("7 月 22 日");
   });
 
   it.each(时区们)("%s：对方当地跟北京比，不跟电脑比", (tz) => {

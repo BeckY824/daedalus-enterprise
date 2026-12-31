@@ -43,6 +43,7 @@ function 草稿输入问题(x: { title?: unknown; body?: unknown }): string | nu
   return null;
 }
 import { ffmpeg自检 } from "../asr/ffmpeg"; import { 本人删收着的 } from "./rec-restore"; import { 不能录沟通话, 沟通录音开着, 沟通录音没开放话 } from "../follow-rec"; import { 是已存沟通录音, 看已存录音, 删已存录音, type 已存录音给界面 } from "../follow-rec-saved";
+import { 没配好话 } from "@/lib/ai-tab-name";
 
 /** 开关的 Setting 键（PR4 设置页「语音转文字」拨的就是它；没有这一行 = 关） */
 export const 录音点评开关键 = "enterprise.coachRec.on";
@@ -68,7 +69,6 @@ export async function 录音可用(用途 = "点评"): Promise<boolean> {
   if (!(await 选通道())) return false;
   return (await ffmpeg自检()).ok;
 }
-export const 没配好话 = "语音转文字还没配好，请系统管理员到设置 → AI 接入 →「语音转文字」里看";
 
 export type 人 = 谁 & { name: string };
 export type 错 = { ok: false; error: string; 状态: number };

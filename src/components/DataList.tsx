@@ -89,7 +89,7 @@ type Props<T> = {
   空库: boolean;
   空态: Parameters<typeof EmptyState>[0];
   /** 不是空库、只是没对上时表格里那一句。不给就是通用的「换个条件或点重置」（客户页用它指一条去公海页签的路） */
-  没对上?: React.ReactNode;
+  没对上?: React.ReactNode; /** 一行都没有时连表头也不画 */ 空表藏头?: boolean;
   /** 筛选栏。空库时整条不渲染 */
   筛选?: React.ReactNode;
   /** 手机卡片时把「排序（只留图标）」「选择」并进筛选那一行（客户、公海，UI-1226 丑四） */
@@ -206,7 +206,7 @@ const 手机名字宽 = 120;
 const 收类 = (档: boolean | "窄" | undefined, 收: { 类: string; 窄?: { 类: string } }) => (档 === true ? 收.类 : 档 === "窄" ? 收.窄?.类 ?? "" : "");
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 手机合行 = false, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 筛选在表头下, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 空表藏头, 筛选, 手机合行 = false, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 筛选在表头下, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -773,7 +773,7 @@ export default function DataList<T extends { id: string }>({
       <Table<T>
         className={[空库 && !加载中 && 行.length === 0 ? "dl-lib-empty" : "", 卡行 || 卡空 ? "dl-cards-on" : ""].filter(Boolean).join(" ") || undefined}
         rowKey="id"
-        size="middle"
+        size="middle" showHeader={!空表藏头 || 加载中 || 行.length > 0}
         dataSource={加载中 && 行.length === 0 ? 占位行 : 行}
         columns={显示的列}
         components={加载中 ? 骨架格 : undefined}

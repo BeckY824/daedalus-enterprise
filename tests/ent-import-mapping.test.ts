@@ -314,6 +314,33 @@ describe("Excel 读表", () => {
     expect(猜实体("export.csv", ["a", "b"])).toBeNull();
   });
 
+  it("名字带「项目」、列头有项目名称的认成项目表；只有客户列的仍是客户表", () => {
+    const 项目头 = ["项目名称", "客户名称", "当前进程"];
+    expect(猜实体("项目-a.csv", 项目头)).toBe("opportunity");
+    expect(猜实体("项目-a.csv", ["客户名称", "电话"])).toBe("customer");
+    // 名字叫「项目」，列头其实是跟进、线索的：照列头认
+    expect(猜实体("项目记录.csv", ["项目名称", "跟进内容", "跟进时间"])).toBe("followup");
+    expect(猜实体("项目.csv", ["项目名称", "线索名称", "线索状态"])).toBe("lead");
+    expect(猜实体("项目.csv", ["项目名称", "客户名称", "当前进程", "跟进时间"])).toBe("opportunity");
+    // 名字里「客户」「项目」都有：看列头
+    expect(猜实体("客户项目.csv", 项目头)).toBe("opportunity");
+    expect(猜实体("客户项目.csv", ["客户名称", "电话"])).toBe("customer");
+    // 名字不带「项目」的不因这一列改认
+    expect(猜实体("客户.csv", 项目头)).toBe("customer");
+    // 跟进、联系人、线索、商机照旧
+    expect(猜实体("项目跟进.csv", 项目头)).toBe("followup");
+    expect(猜实体("项目联系人.csv", 项目头)).toBe("contact");
+    expect(猜实体("项目线索.csv", 项目头)).toBe("lead");
+    expect(猜实体("商机.csv", ["客户名称"])).toBe("opportunity");
+    expect(猜实体("线索.csv", 项目头)).toBe("lead");
+    // 多张表：表名带「项目」，或表名看不出、文件名带「项目」
+    expect(猜实体("项目", 项目头, "导出.xlsx")).toBe("opportunity");
+    expect(猜实体("Sheet1", 项目头, "项目.xlsx")).toBe("opportunity");
+    expect(猜实体("Sheet1", ["客户名称", "电话"], "项目.xlsx")).toBe("customer");
+    expect(猜实体("Sheet1", ["跟进内容", "项目名称"], "项目.xlsx")).toBe("followup");
+    expect(猜实体("客户", 项目头, "项目.xlsx")).toBe("customer");
+  });
+
   it("CSV：空表头叫第 N 列、重名列加序号、空行不算；没有 ID 列时稳定 ID 换一次导出不变", () => {
     const csv = "客户名称,手机,,备注,备注\n甲公司,138 0000 0001,x,a,b\n,,,,\n乙公司,13800000002,,,\n";
     const t = 读文件({ 名: "客户.csv", bytes: new TextEncoder().encode(csv) });

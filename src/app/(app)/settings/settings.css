@@ -350,7 +350,7 @@ html:has(.set-savebar), .set-body:has(> .set-savebar) { scroll-padding-bottom: 9
 :root:root:root .ent-dict-nav .ant-segmented .ant-segmented-item-label { text-align: left; }
 :root:root:root .ent-dict-nav .ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item-selected) { background: var(--sel-bg); box-shadow: none; color: var(--ink); font-weight: var(--fw-strong); }
 .ent-dict-back.ant-btn { display: none; padding: 0; margin-bottom: var(--s2, 8px); }
-@container (max-width: 559px) {
+@container (max-width: 480px) {
   .ent-dict-cols { grid-template-columns: minmax(0, 1fr); }
   .ent-dict[data-in="0"] .ent-dict-main, .ent-dict[data-in="1"] .ent-dict-nav { display: none; }
   .ent-dict-back.ant-btn { display: inline-flex; }

@@ -87,7 +87,7 @@ import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-
 import { 取新项目分配数据, 取建项目带走的项目, 教练建只自己话, type 新项目分配数据 as 分配数据 } from "@/lib/project/customer-new-data";
 import { 一键不行话, 查能一键建培育, 一键分配方式, type 能一键 } from "@/lib/project/quick-project-check";
 import { 认节点和回复, 有同名项目, 查同名项目, type 同名项目信息 } from "@/lib/project/create-checks";
-import { 领前打码 } from "@/lib/project/claim-mask";
+import { 领前打码 } from "@/lib/project/claim-mask"; import { 项目模式没开提示 } from "@/lib/business-tab-name";
 export type { 能一键 };
 export type 新项目分配数据 = 分配数据;
 
@@ -159,7 +159,7 @@ const 没领到话 = "这位客户刚被别人领走了，没领到";
  */
 export async function 领取并保存(输入: 领取并保存输入): Promise<领取并保存结果> {
   const me = await requireUser();
-  if (!有规矩("项目") || (await getBusiness()).projectMode !== true) return { ok: false, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+  if (!有规矩("项目") || (await getBusiness()).projectMode !== true) return { ok: false, error: 项目模式没开提示 };
   if (!输入 || typeof 输入 !== "object" || typeof 输入.customerId !== "string" || !输入.跟进) return { ok: false, error: "项目信息不完整，关掉重新填一次" };
   const customerId = 输入.customerId;
   const 记号 = 认记号(me.id, 输入.提交号, 要比的("领取", 输入));
@@ -273,7 +273,7 @@ async function 建给客户(
 ): Promise<结果 & { 已有?: true }> {
   try {
     const me = await requireUser();
-    if (!有规矩("项目") || (await getBusiness()).projectMode !== true) return { ok: false, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+    if (!有规矩("项目") || (await getBusiness()).projectMode !== true) return { ok: false, error: 项目模式没开提示 };
     if (!输入 || typeof 输入 !== "object" || typeof 输入.customerId !== "string" || !输入.项目 || !输入.跟进) {
       return { ok: false, error: "项目信息不完整，关掉重新填一次" };
     }

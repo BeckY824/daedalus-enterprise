@@ -55,7 +55,7 @@ function 行({ x, 错, 勾, 子, 下, 选中, 打开字 = "打开", 看 }: { 看
         {x.附注 && <span className="ftd-sub" data-tip={x.附注}>{x.附注}</span>}
         {下}
       </span>
-      <span className="ftd-money">{加减 ? `${加减 === "加" ? "＋" : "－"}${钱(Math.abs(x.金额!), x.币种)}` : 改价 ? `${钱(x.原金额!, x.原币种 ?? null)} → ${钱(x.金额, x.币种)}` : 钱(x.金额, x.币种)}</span>
+      <span className={!加减 && !改价 && 钱(x.金额, x.币种) === "—" ? "ftd-money muted" : "ftd-money"}>{加减 ? `${加减 === "加" ? "＋" : "－"}${钱(Math.abs(x.金额!), x.币种)}` : 改价 ? `${钱(x.原金额!, x.原币种 ?? null)} → ${钱(x.金额, x.币种)}` : 钱(x.金额, x.币种)}</span>
       <span className="ftd-who">{x.提人 ?? "—"}</span>
       <span className="ftd-days">{x.天 === 0 ? "刚到" : `等 ${x.天} 天`}</span>
       <span className="ftd-acts">

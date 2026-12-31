@@ -34,6 +34,7 @@ import { 后售条件, 潜客不含后售条件, 后售项目们 } from "./after
 import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify"; import { 并代判, 我能代判的稳 } from "./lead-verify-proxy-list";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
+import { 看板的人, 负责人是 } from "./board-member";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 读市场身份, 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 读冷却天数, 名单天数 } from "@/lib/enterprise/return-cooldown-setting";
@@ -124,7 +125,7 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
   onlyNew?: string;
   /**
    * stat=1：从渠道页漏斗 / 名单数字点进来带（channel-stats.ts 漏斗链接、名单链接）：和渠道页「总线索」同一口径，排掉不进统计的（历史分析、仅记录用、历史导入隐藏）和还在走的待认领
-   * （渠道项目条件 + 取渠道底 的 待认领们），列表条数 = 漏斗上「列表 N」。不进筛选栏，同 onlyNew
+   * （渠道项目条件 + 取渠道底 的 待认领们），列表条数 = 漏斗上「列表 N」。不进筛选栏，同 onlyNew；2、3 是看板上点的两格，见下面 在跟口径 那两行
    */
   stat?: string;
   /**
@@ -181,15 +182,15 @@ export async function 阶段进程条件(sp: { phase?: string; node?: string; op
 }
 
 /** 只按阶段 + open=1 筛（不看进程，同步；公海名单候选用）。阶段进程条件 先走这一段 */
-function 阶段条件(sp: { phase?: string; open?: string }, 字典: 阶段字典): { 阶段: 阶段 | ""; where: Prisma.ProjectWhereInput[] } {
+function 阶段条件(sp: { phase?: string; open?: string; node?: string }, 字典: 阶段字典): { 阶段: 阶段 | ""; where: Prisma.ProjectWhereInput[] } {
   const 阶段 = (阶段们 as readonly string[]).includes(sp.phase ?? "") ? (sp.phase as 阶段) : "";
   const where: Prisma.ProjectWhereInput[] = [];
   if (阶段) {
     // 和渠道统计同一句（stage-dict.ts 项目在阶段）：没结局看 phase，有结局看结局归哪个阶段
     where.push({ OR: [{ phase: 阶段, result: null }, { result: { in: 归阶段的结局(字典, 阶段) } }] });
   }
-  // 渠道页「关联线索」点进来（open=1）：只看没结局的
-  if (sp.open === "1") where.push({ result: null });
+  // 渠道页「关联线索」点进来（open=1）：只看没结局的。open=mine = 看板阶段卡点进来、只列卡上数到的人（列表条件 再加负责人）；异常状态卡本身是有结局的，不加这句
+  if (sp.open === "1" || (sp.open === "mine" && sp.node !== "异常状态")) where.push({ result: null });
   return { 阶段, where };
 }
 
@@ -280,6 +281,9 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 待分配 = 待分配筛中 ? await 待分配范围(me) : null;
   const 字典 = 字典of(企);
   const 阶进 = await 阶段进程条件(sp, 字典);
+  // 看板阶段卡点进来而没带人（业务员看自己、销售管理看本组）：和卡同一份范围（看板的人），参与进组的别人项目不列；只往 AND 里加，只会更窄
+  const 卡上人 = 企 && sp.open === "mine" ? await 看板的人(me) : undefined;
+  const 卡上范围 = 卡上人 ? 卡上人.只看 ?? 卡上人.谁 : undefined;
   // 企业版市场视角（11-04 P-界面-05）：市场成员 = 自己负责的 ∪ 自己建的已分出去的；市场管理 = 本人 + 实线下属，可按创建人筛；公海的都不列
   const 市场 = 企 ? await 读市场身份(me.id) : null;
   const 并入项目 = 市场 ? await 读市场并入项目(me.id) : [];
@@ -303,8 +307,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 建于 = 创建时间段(sp.createdFrom, sp.createdTo);
   const 批 = 读批次(sp.batch);
   const 起算 = 企 && sp.ss === "1" ? await 统计起算条件() : undefined;
-  // 启用了起算日、数据页点进来：另套数据页同一口径（不进统计的不列、按人时待认领不算），条数 = 数据页那个数；没启用（起算没设）不加
-  const 起算名单 = 起算 && !认首页卡(sp.f) ? 统计名单条件(typeof sp.ownerId === "string" && !!sp.ownerId) : undefined;
+  // 启用了起算日、数据页点进来：另套数据页同一口径（不进统计的不列、按人时待认领不算；「新线索」卡 stat=3 含待认领），条数 = 数据页那个数；没启用（起算没设）不加
+  const 起算名单 = 起算 && !认首页卡(sp.f) ? 统计名单条件(typeof sp.ownerId === "string" && !!sp.ownerId && sp.stat !== "3") : undefined;
   // 手机号（11-11）：先按号码找客户（电话藏着的人 = null，不筛），再取挂在这些客户上的项目，客户要露
   const 号码 = await 客户号码条件(sp.phone, me.id);
   // 客户条件只认服务端给的对象（客户页看板视图）；地址栏原样传进来的字符串（新线索页等直接把 searchParams 给进来）当没给
@@ -336,9 +340,9 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(卡别线 ? [卡别线] : []),
     ...(建于 ? [{ createdAt: 建于, ...(sp.onlyNew === "1" ? 不算补建 : {}) }] : []),
     // 渠道页数字点进来（stat=1）：渠道页统计排掉的两类这里也不列，条数对得上（待认领只排还在走的，同 pending-claim-db.ts 待认领的ids）
-    // 口径见 在跟口径（stats-start.ts）：stat=1 渠道页（不含历史分析领走的，待认领只排还在走的）；stat=2 复盘「在跟项目」卡（含领走的历史分析、不含待认领）
+    // 口径见 在跟口径（stats-start.ts）：stat=1 渠道页（不含历史分析领走的，待认领只排还在走的）；stat=2 复盘「在跟项目」卡、数据页按人「线索」格（含领走的历史分析、不含待认领）；stat=3 数据页「新线索」卡（同 2，但含待认领）
     ...(企 && sp.stat === "1" ? [在跟口径(false).渠道名单] : []),
-    ...(企 && sp.stat === "2" ? [在跟口径(true).名单(false)] : []),
+    ...(企 && (sp.stat === "2" || sp.stat === "3") ? [在跟口径(sp.stat === "2").名单(false)] : []),
     ...(批 ? [批次条件(批)!] : []),
     // 数据页点进来（ss=1）：和数据页的数同一个起算条件（只在企业版认）
     ...(起算 ? [起算] : []),
@@ -362,6 +366,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(卡 === "due-soon" && 规则 ? [即将逾期紧筛(规则, 字典of(企), 今) ?? { id: { in: [] } }] : []),
     ...(待分配筛中 ? [待分配 ?? { id: { in: [] } }] : []),
     ...阶进.where,
+    ...(卡上范围 !== undefined ? [{ ownerId: 负责人是(卡上范围) }] : []),
     // 按客户的字段筛：客户不露的不列（和按客户名搜同一条，不然拿筛选试得出同事公海客户挂着哪些项目）
     ...(客户 ? [按客户(客户)] : []),
     ...(市场 ? [市场项目条件(me.id, 市场.圈, 创建人, 并入项目, !!放回读, 停用建, 放回天数)] : []),
@@ -386,7 +391,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(sp.pool === "1" ? { ...项目在公海 } : 企 && !卡 ? (放回读 ? { OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id, 放回天数)] } : { ...项目不在公海 }) : {}),
     ...(并且.length || 回避条件 || 交接挡 ? { AND: [...并且, ...(回避条件 ? [回避条件] : []), ...(交接挡 ? [交接挡] : [])] } : {}),
   };
-  return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 来源们, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
+  return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 来源们, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配, 卡上范围 };
 }
 
 /** 这个人项目列表看得到的项目里用着的项目标签（T-1504 筛选补停用字）：条件同列表，一句 groupBy */
@@ -923,7 +928,7 @@ async function 读项目列表内(
   ]);
   await 回填一次();
   const 条件 = await 列表条件(me, sp, 只看阶段);
-  const { where, 词, 企, 规则, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 号码, 收回筛, 批 } = 条件;
+  const { where, 词, 企, 规则, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 号码, 收回筛, 批, 卡上范围 } = 条件;
   const 仅创 = await 仅创建人ids(me, where); // E-846：只因创建人看得到的项目，金额不给、合计不算
   const 开 = 结算开着(); // 金额第一刀：关着一切照旧；开着多取结算三列、合计带结算那支
   const 金额可排 = await 金额能按列排(me.id), 排 = 是金额排序(认列表排序(sp.sort)) && !金额可排 ? "" : 认列表排序(sp.sort); // 新排序（sort-extra.ts）；金额：看不到全部行金额的人不认
@@ -1116,6 +1121,8 @@ async function 读项目列表内(
     每列,
     // 结局叫法跟着字典：企业版组织规则里改过的出口叫法
     企业版: 企,
+    // open=mine 实际按谁收窄了（页头标签照它写）：单个人 / 谁都不数 = 自己，一串人 = 本组；不限人 = 不给
+    名下: 卡上范围 === undefined ? undefined : typeof 卡上范围 === "string" || !卡上范围.length ? ("自己" as const) : ("本组" as const),
     出口叫法: 规则?.阶段.出口叫法,
     // 「给老客户开项目」弹窗：开了超时回收，首条沟通要填下一步时间（同客户页 customers/[id]/page.tsx）
     要下一步: !!规则?.超时回收.开,
@@ -1132,7 +1139,7 @@ async function 读项目列表内(
       // 导入批次：认得出的原样回给界面（页头标签），认不出的当没筛
       batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "",
       // 不进筛选栏但要原样回给界面：翻页、排序、视图切换、改筛选按 filters 重拼地址，缺了这三个翻到第 2 页条数就变（F-073 遗留）
-      stat: 企 && (sp.stat === "1" || sp.stat === "2") ? sp.stat : "", ss: 企 && sp.ss === "1" ? "1" : "", open: sp.open === "1" ? "1" : "", dz: sp.dz === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
+      stat: 企 && (sp.stat === "1" || sp.stat === "2" || sp.stat === "3") ? sp.stat : "", ss: 企 && sp.ss === "1" ? "1" : "", open: sp.open === "1" || (企 && sp.open === "mine") ? sp.open : "", dz: sp.dz === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
     待认领提醒开,
     // 电话藏着的人（字段权限 Y27）不摆「手机号」筛选
     能按号码筛: !(await 号码藏着(me.id)),

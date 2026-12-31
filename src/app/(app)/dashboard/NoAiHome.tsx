@@ -23,6 +23,7 @@ import type { 接收状态 as 接收状态型 } from "@/lib/enterprise/receive-c
 import type { 回收暂停提示 } from "@/lib/enterprise/recycle-cap";
 import type { 轮到 } from "@/lib/enterprise/assign-eta";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
+import { AI页签名 } from "@/lib/ai-tab-name";
 
 /**
  * 企业版项目、但还没配 AI 时的首页（2026-10-26 用户定：首页改成对话框，和桌面端首页一样）。
@@ -57,8 +58,8 @@ export default 看别人时收(function NoAiHome({ 管理员, 企业版 = false,
         <div className="start-t">配好 AI，这里就能直接问项目进展</div>
         <p className="start-s">
           {管理员
-            ? "在 设置 → AI 接入 填好模型，首页就是对话框：问哪些项目卡住了、让它记一条沟通。新客户从客户页右上角的「新建」建。"
-            : `请找${找谁}在 设置 → AI 接入 填好模型。配好之前，新客户从客户页右上角的「新建」建，项目、客户照常在左栏里用。`}
+            ? `在 设置 → ${AI页签名} 填好模型，首页就是对话框：问哪些项目卡住了、让它记一条沟通。新客户从客户页右上角的「新建」建。`
+            : `请找${找谁}在 设置 → ${AI页签名} 填好模型。配好之前，新客户从客户页右上角的「新建」建，项目、客户照常在左栏里用。`}
         </p>
         <div className="start-a">
           <Button onClick={() => router.push("/customers")}>客户</Button>

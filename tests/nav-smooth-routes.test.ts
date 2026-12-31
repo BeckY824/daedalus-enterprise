@@ -56,7 +56,7 @@ describe("换 id 不出骨架", () => {
   it("壳里正文不按地址重挂（不用 key={底下那页}），淡入走 PageFade", () => {
     const 壳 = fs.readFileSync(path.resolve(__dirname, "../src/components/AppShell.tsx"), "utf8");
     expect(壳).not.toMatch(/key=\{底下那页\}/);
-    expect(壳.match(/<PageFade 页=\{底下那页\}/g)?.length, "电脑和手机两处正文都包着").toBe(2);
+    expect(壳.match(/<PageFade 页=\{底下那页\}/g)?.length, "正文只摆一处，电脑和手机共用（ShellFrame）").toBe(1);
   });
 });
 
@@ -70,8 +70,8 @@ describe("站内跳转不出骨架，首屏骨架由 <槽位> 出", () => {
     const 骨 = fs.readFileSync(path.resolve(__dirname, "../src/components/SlotSkeleton.tsx"), "utf8");
     expect(骨).toMatch(/<Suspense fallback=\{<SlotSkeleton \/>\}>\{children\}<\/Suspense>/);
     const 壳 = fs.readFileSync(path.resolve(__dirname, "../src/components/AppShell.tsx"), "utf8");
-    // 正文：电脑、手机各一处，包在 PageFade 里（外框不重挂、Suspense 一直挂着）
-    expect(壳.match(/<槽位 名="main">[^\n]*\{children\}[^\n]*<\/槽位>/g)?.length).toBe(2);
+    // 正文：只摆一处，电脑和手机共用，包在 PageFade 里（外框不重挂、Suspense 一直挂着）
+    expect(壳.match(/<槽位 名="main">[^\n]*\{children\}[^\n]*<\/槽位>/g)?.length).toBe(1);
     // 中栏：电脑一处、手机两处（客户详情的名单抽屉、首页的对话列表），没有裸的 {pane}
     expect(壳.match(/<槽位 名="pane"[^>]*>\{pane\}<\/槽位>/g)?.length).toBe(3);
     expect(壳).not.toMatch(/&& pane\}|^\s*\{pane\}\s*$/m);

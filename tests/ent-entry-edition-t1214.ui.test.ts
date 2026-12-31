@@ -81,3 +81,15 @@ it("⌘K 团队版没开项目模式：没有「项目」这一项", async () =>
   expect(文).not.toContain("三个阶段");
   await page.close();
 });
+
+it.each(["业务基础", "业务配置"])("⌘K 搜「%s」出「设置」，说明写现在的页签名", async (词) => {
+  const page = await 开({ 企业版: true, 项目模式: true, 件: "搜" });
+  await page.waitForTimeout(100);
+  await page.keyboard.press("Control+k");
+  await page.locator(".cmdk input").fill(词);
+  const 文 = await page.locator(".cmdk-list").innerText();
+  expect(文).toContain("设置");
+  expect(文).toContain("业务基础");
+  expect(文).not.toContain("业务配置");
+  await page.close();
+});

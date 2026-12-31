@@ -7,7 +7,7 @@
  * 读写这些行一律包在 看待确认() 里（soft-delete-core.ts）；回收站、历史变更里的「已删项目」看不到它们。
  *
  * 钟：满 90 分钟没处理 → 提醒确认人和建的人，并提醒客户负责人的直属上级（没上级转系统管理员），只提醒一次；满 24 小时自动作废。
- * 周末、节假日照常计时（2B）；夜里也不停表，只有提醒的发送走免打扰（夜里不发，08:30 后第一遍补发；已满 24 小时的直接作废、不再补提醒）。
+ * 周末、节假日照常计时（2B）；夜里也不停表，只有发送走免打扰（提醒夜里不发，08:30 后第一遍补发，已满 24 小时的直接作废、不再补提醒；作废的站内通知当场有，飞书 08:30 后第一遍补推）。
  * 开关（组织规则「共享确认」）只管新建：关着也让已有的待确认项走完。时间一律从参数进来，不读真实今天。
  */
 import { 带出下一步 } from "./follow-next-step";
@@ -22,7 +22,7 @@ import { 直属上级of, type 组织 } from "./org-core";
 import { 不能当负责人话 } from "./permissions";
 import { 受线管的线, 新建别线话 } from "./owner-same-line-core";
 import { 系统管理员们 } from "./tri-state-people";
-import { notify } from "./notify";
+import { notify, 早上补推 } from "./notify";
 import { 看待确认 } from "./soft-delete-core";
 import { 确认人们, 能处理 } from "./share-confirm-who";
 export { 确认人们, 能处理 };
@@ -138,17 +138,17 @@ async function 客户负责人of(customerId: string): Promise<string | null> {
 type 事务结果 = { 种: "成" } | { 种: "占不到" } | { 种: "重试" } | { 种: "作废"; 原因: string | null };
 
 /** 作废之后的收尾（同意事务里判出不成立、钟上判出不成立 / 满 24 小时共用）：操作日志 + 通知建的人（和别的相关人）；原因 = null 是满 24 小时 */
-async function 作废收尾(行: { projectId: string; creatorId: string; project: { name: string } }, 原因: string | null, 还通知: readonly string[], 不推飞书: boolean): Promise<void> {
+async function 作废收尾(行: { projectId: string; creatorId: string; project: { name: string } }, 原因: string | null, 还通知: readonly string[], 夜里: boolean): Promise<void> {
   await 共享办结(行.projectId);
   await recordAudit({
     user: 系统, action: "share-confirm-expire", entity: "Project", entityId: 行.projectId,
     summary: 原因 ? `在别人客户下新建的项目「${行.project.name}」不能成立，自动作废。原因：${原因}` : `在别人客户下新建的项目「${行.project.name}」满 24 小时没人确认，自动作废`,
     detail: { 项目: 行.project.name, ...(原因 ? { 原因 } : {}) },
   });
-  // 夜里只记站内、不推飞书（提醒的发送走免打扰）
+  // 夜里站内当场有，飞书留到早上补推（T-1795；钟上判的都一样；夜里有人点「同意」当场判出不成立的，照旧当场推）
   await notify([行.creatorId, ...还通知.filter((x) => x !== 行.creatorId)], {
     kind: 共享确认通知种类, title: 原因 ? `项目「${行.project.name}」已作废：${原因}` : `项目「${行.project.name}」满 24 小时没人确认，已自动作废`, body: "要建的话请换联系人重新建一次。", link: null,
-    key: `share-confirm:expire:${行.projectId}`, 不推飞书,
+    key: `share-confirm:expire:${行.projectId}`, 早上再推: 夜里,
   });
 }
 
@@ -255,6 +255,8 @@ export async function 钟上共享确认(现在: Date = new Date()): Promise<钟
   try {
     if (await 视图中跳过()) { 记夜扫没跑("共享确认"); return 明细; }
     await 刷新公司自定日();
+    const 夜里 = 在夜里(现在);
+    if (!夜里) await 早上补推(); // 放在「没有待确认就返回」之前：夜里作废的可能就是最后一条
     const 行们 = await 看待确认(() => prisma.entShareConfirm.findMany({
       where: { state: "待确认" },
       select: { id: true, projectId: true, customerId: true, creatorId: true, createdAt: true, remindedAt: true, project: { select: { name: true } } },
@@ -262,7 +264,6 @@ export async function 钟上共享确认(现在: Date = new Date()): Promise<钟
     }));
     if (!行们.length) return 明细;
     const org = await 读组织于(prisma);
-    const 夜里 = 在夜里(现在);
     for (const 行 of 行们) {
       try {
         const 负责人 = await 客户负责人of(行.customerId);

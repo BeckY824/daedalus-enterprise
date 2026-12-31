@@ -650,7 +650,7 @@ export default function MembersTab({
       >
         <Form form={账号.form} layout="vertical" style={{ marginTop: 8 }}>
           <行 gutter={16}>
-            <MemberFields editing={editing} 账号={账号} 按业务角色={按业务角色} span={12} 带状态 />
+            <MemberFields editing={editing} 账号={账号} 按业务角色={按业务角色} span={12} 带状态={!editing} />
           </行>
           <MemberFeishu editing={editing} 就地={就地} />
           <MemberTenure editing={editing} isAdmin={isAdmin} 就地={就地} />

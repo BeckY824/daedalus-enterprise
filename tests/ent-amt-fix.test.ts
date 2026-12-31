@@ -42,7 +42,7 @@ import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 算回款 } from "@/lib/project/review-extras";
 import { 回款 as 层回款 } from "@/lib/review/metrics";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
-import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
+import { 北京日, 北京日期, 北京时刻, 无节假日的周五 } from "./helpers/beijing-date";
 import usdRaw from "./fixtures/fx/usd.json";
 
 const { 读项目详情 } = await import("@/app/(app)/projects/[id]/load");
@@ -78,8 +78,7 @@ const 合同行 = (projectId: string, amount: number, currency = "CNY", kind = "
 const 发票 = (projectId: string, amount: number, currency = "CNY") => prisma.entProjectInvoice.create({ data: { projectId, amount, currency, invoiceDate: new Date(T0), createdById: 财务.id } });
 // 汇率服务器沿用 ent-payment-fx 的样本（相对「最近一个周五」的天数还原日期，不依赖真实今天的日历日）
 const add = (day: string, n: number): string => 北京日(new Date(北京时刻(day).getTime() + n * 86400000));
-let FRI = 北京日期(-6);
-while (new Date(北京时刻(FRI).getTime() + 8 * 3600000).getUTCDay() !== 5) FRI = add(FRI, -1);
+const FRI = 无节假日的周五(北京日期(-6));
 type Raw = { pair: string; records: { off: number; values: string[] }[] };
 const 样本 = { head: { rep_code: "200" }, data: { searchlist: [(usdRaw as Raw).pair] }, records: (usdRaw as Raw).records.map((x) => ({ date: add(FRI, x.off), values: x.values })) };
 const 美元汇率 = () => vi.fn(async (url: string | URL | Request) => {

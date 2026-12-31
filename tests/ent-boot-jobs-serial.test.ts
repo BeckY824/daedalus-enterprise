@@ -20,7 +20,7 @@ const 慢活 = (名: string, 抛?: () => boolean) => async () => {
 vi.mock("@/lib/enterprise/legacy-cleanup", () => ({ 清理一次: 慢活("清理", () => 记.清理抛错) }));
 vi.mock("@/lib/enterprise/lead-to-project", () => ({ 转项目一次: 慢活("转项目") }));
 vi.mock("@/lib/project/expected-deal", () => ({ 回填一次: 慢活("回填") }));
-vi.mock("@/lib/enterprise/customer-v2-db", () => ({ 级别D改C一次: 慢活("级别"), 联系人挂靠回填一次: 慢活("挂靠") }));
+vi.mock("@/lib/enterprise/customer-v2-db", () => ({ 号码种类表: async () => [], 级别D改C一次: 慢活("级别"), 联系人挂靠回填一次: 慢活("挂靠") }));
 vi.mock("@/lib/project/import-history-db", () => ({ 导入标记回填一次: 慢活("标记一"), 导入标记回填二一次: 慢活("标记二") }));
 vi.mock("@/lib/enterprise-import/sync", () => ({ 启动定时: () => {} }));
 vi.mock("@/lib/project/nightly", () => ({ 启动夜扫: () => {} }));

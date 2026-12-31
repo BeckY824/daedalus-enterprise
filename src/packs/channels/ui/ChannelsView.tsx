@@ -791,7 +791,7 @@ function ChannelsView({
     <Space wrap size={[10, 10]}>
       <Input
         className="chan-kw"
-        placeholder="搜索渠道全称、名称、属性"
+        placeholder="搜名称、属性"
         prefix={<SearchOutlined style={{ color: "var(--text-muted)" }} />}
         value={kw}
         allowClear
@@ -835,7 +835,7 @@ function ChannelsView({
       <div className="chan-list wmod-page">
       {两层 && 按主看 ? (
         <DataList<主渠道汇总>
-          页="channels-main"
+          页="channels-main" 空表藏头
           // 横滚停在最左时表头不被钉住的操作列压成半截（C-新6），多出来的宽给「渠道属性」
           补宽列="属性"
           替表格={没筛到(主行们.length)}
@@ -858,7 +858,7 @@ function ChannelsView({
         />
       ) : (
       <DataList<Row>
-        页="channels"
+        页="channels" 空表藏头
         // 横滚停在最左时「关联订单」这类表头不被钉住的操作列和渐隐压成半截（C-新6），多出来的宽给「渠道属性」
         补宽列="attr"
         替表格={没筛到(rows.length)}

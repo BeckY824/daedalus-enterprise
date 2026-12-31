@@ -47,12 +47,12 @@ export function 投入起算条件(日: string | null): { date: { gte: Date } } 
 
 /**
  * 项目名单是不是「从汇总点开的」（数据页数字 / 首页卡 / 复盘概况格点进来）：这类名单照汇总的范围列（行数 = 汇总数，E-1220 第二条），
- * 点进去的项目不在范围内的出提示页。判定只看地址栏：dz=1（数据页链接统一带）、open=1 / stat=1|2 / ss=1（数据页老链接）、f=首页卡键。
+ * 点进去的项目不在范围内的出提示页。判定只看地址栏：dz=1（数据页链接统一带）、open=1 / stat=1|2|3 / ss=1（数据页老链接）、f=首页卡键。
  * 手改地址栏也能列出来，但每一行点进去仍走提示页；普通项目页 / 客户页 / 首页「我的待办」不带这些，照旧收窄。
  */
 export function 汇总点开的名单(sp: { dz?: string; open?: string; stat?: string; ss?: string; f?: string } | null | undefined): boolean {
   if (!sp) return false;
-  return sp.dz === "1" || sp.open === "1" || sp.stat === "1" || sp.stat === "2" || sp.ss === "1" || (typeof sp.f === "string" && 汇总卡键们.has(sp.f));
+  return sp.dz === "1" || sp.open === "1" || sp.stat === "1" || sp.stat === "2" || sp.stat === "3" || sp.ss === "1" || (typeof sp.f === "string" && 汇总卡键们.has(sp.f));
 }
 const 汇总卡键们: ReadonlySet<string> = new Set(["month-new", "key", "no-follow", "due-soon", "month-won", "no-sign-date"]);
 

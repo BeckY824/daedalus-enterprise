@@ -10,10 +10,12 @@ import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 事务里读组织规则 } from "@/lib/project/org-rules-store";
 import { 读产品需求 } from "@/lib/project/profile-rules";
-import type { 包库型 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
+import { 请求内记住 } from "@/lib/request-memo";
 
 export type 底价情况 = { 历史: boolean; 类: "标品" | "非标" | "没选" };
 type 读库 = Pick<包库型<"财务">, "setting" | "entDictItem">;
+type 单库 = 读库 & Pick<包库型<"财务">, "project">;
 type 项目行 = { id: string; importBatch: string | null; importedAt: Date | string | null; createdAt: Date | string; productNeeds: string | null };
 
 const 标品默认名 = ["常规标品", "硬件标品", "内容标品"];
@@ -39,8 +41,12 @@ export async function 底价情况们(项目们: readonly 项目行[], db: 读�
   }));
 }
 
-/** 单个项目；库里没有这单回 null（照原样拦） */
-export async function 底价情况(projectId: string, db: 读库 & Pick<包库型<"财务">, "project">): Promise<底价情况 | null> {
+/** 单个项目；库里没有这单回 null（照原样拦）。结果跟谁看无关，同一次打开只读一遍；事务里传 tx 的照旧现读 */
+export function 底价情况(projectId: string, db: 单库): Promise<底价情况 | null> {
+  return (db as unknown) === 包库("财务") ? 请求内记住(`底价情况:${projectId}`, () => 读底价情况(projectId, db)) : 读底价情况(projectId, db);
+}
+
+async function 读底价情况(projectId: string, db: 单库): Promise<底价情况 | null> {
   const p = await 看全部(() => 看已删(() => db.project.findUnique({ where: { id: projectId }, select: { id: true, importBatch: true, importedAt: true, createdAt: true, productNeeds: true } })));
   return p ? (await 底价情况们([p], db)).get(p.id)! : null;
 }

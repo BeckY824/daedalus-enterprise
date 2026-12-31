@@ -4,6 +4,7 @@ import { 成员选项 } from "@/lib/utils";
 import { 一段合计, 线索瀑布, 现状转商机数 } from "@/lib/review/metrics";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project/nodes";
 import { 有规矩 } from "@/lib/house-rules";
+import { 负责人是 } from "@/lib/project/board-member";
 import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner"; import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import type { Prisma } from "@/generated/prisma";
 import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 清订单展示钱 } from "@/lib/project/amount-mask";
@@ -143,7 +144,6 @@ export function 线索转商机of(rows: readonly 线索行[]): number {
 }
 /** 只看（P15）：一个人 = 只这个人；一串 = 这些人里的（复盘「全部」= 上级能看的这一圈，服务端兜底） */
 export type 只看谁 = string | readonly string[];
-const 负责人是 = (只看: 只看谁) => (typeof 只看 === "string" ? 只看 : { in: [...只看] });
 /**
  * 按人看时这些人的项目：自己负责的 + 公海里最后是他们放的（企业版 11-01 起进公海清负责人，原负责人只在留痕里，lib/project/pool-owner.ts）。
  * 公海里的只给线索瀑布数「退回公海」，别的口径照旧不算在谁头上

@@ -37,10 +37,12 @@ import { 系统管理员们 } from "./tri-state-people";
 import { 系统写沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
 import { 重复办结 } from "@/lib/enterprise/notice-settle";
 import { 二次新建已转审批话 } from "@/lib/enterprise/contact-format";
+import { 在夜里, 刷新公司自定日 } from "./cn-workday";
+import { 新待办的钟, 挪出夜里, 提醒后下次, 跨夜, 到点话 } from "./repeat-todo-clock";
 
 export type 客户状态 = "活跃" | "沉睡" | "即将回收" | "公海";
 export type 撞号确认结果 = "确认重复咨询" | "填理由新建";
-export const 提醒间隔分钟 = 30;
+export const 提醒间隔分钟 = 30; // 和 repeat-todo-clock.ts 的步数一致（那边绕回来引，加载时取不到，不能写成引它；用例核相等）
 export const 超时分钟 = 90;
 export const 二次新建天数 = 30;
 export const 二次新建超时小时 = 24;
@@ -268,6 +270,8 @@ export async function 窗内同号已推(我id: string, customerId: string, 号�
 export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触发: false } | { 触发: true; 重复: boolean; todoId: string | null; followUpId: string; 挂项目?: { id: string; name: string } | null }> {
   if (!有规矩("查重合并") || 参.我.id === 参.ownerId) return { 触发: false };
   const 现在 = 参.现在 ?? new Date();
+  await 刷新公司自定日();
+  const 钟 = 新待办的钟(现在); // 落在免打扰里的那一步推到早上（E-1001）
   const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${名字号打码(参.渠道)}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 原文上限)}` : null, `录入人：${参.我.name}`, 参.号码 ? 查重键行(参.号码) : null, `时间：${北京时刻话(现在)}`].filter(Boolean).join("\n");
   const 记 = await 看全部(() => 查完再写(async (tx) => {
     // 幂等：同一触发人 + 同一客户 + 同一负责人 10 分钟内已写过 = 重复提交（确认卡点「是」后再点建档、首页 AI 同提案执行两次），不再写沟通 / 通知 / 待办
@@ -298,14 +302,14 @@ export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触
     const 已有 = await tx.entRepeatTodo.findFirst({ where: { projectId: 参.projectId, status: "待选" }, select: { id: true } });
     if (已有) return { 新: false as const, 无项目: false as const, 重复: false as const, todoId: 已有.id, followUpId: f.id };
     const t = await tx.entRepeatTodo.create({
-      data: { customerId: 参.customerId, projectId: 参.projectId, ownerId: 参.ownerId, triggerUserId: 参.我.id, followUpId: f.id, dueAt: new Date(现在.getTime() + 超时分钟 * 分钟), nextRemindAt: new Date(现在.getTime() + 提醒间隔分钟 * 分钟) },
+      data: { customerId: 参.customerId, projectId: 参.projectId, ownerId: 参.ownerId, triggerUserId: 参.我.id, followUpId: f.id, createdAt: 现在, ...钟 },
       select: { id: true },
     });
     return { 新: true as const, 无项目: false as const, 重复: false as const, todoId: t.id, followUpId: f.id };
   }));
   if (记.新 && 记.todoId) {
     const 默认协同人 = 默认协同上级(await 读组织(), 参.ownerId).称;
-    await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：请选「我自己继续跟」或「邀请项目组员协同」" + (await 客户名尾(参.customerId)), body: `点这条通知，进「重复客户处理」页（也可以到客户页右上角点「重复客户处理」），有一张待办卡，选「自己继续跟」或「邀请协同」。${默认协同人 ? `90 分钟内不选，系统默认把你的${默认协同人}加为项目组员。` : ""}`, link: `/projects/attach?focus=${记.todoId}`, key: `repeat-todo:${记.todoId}` });
+    await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：请选「我自己继续跟」或「邀请项目组员协同」" + (await 客户名尾(参.customerId)), body: `点这条通知，进「重复客户处理」页（也可以到客户页右上角点「重复客户处理」），有一张待办卡，选「自己继续跟」或「邀请协同」。${默认协同人 ? `${跨夜({ createdAt: 现在, dueAt: 钟.dueAt }) ? `${到点话(钟.dueAt)} 前不选` : "90 分钟内不选"}，系统默认把你的${默认协同人}加为项目组员。` : ""}`, link: `/projects/attach?focus=${记.todoId}`, key: `repeat-todo:${记.todoId}` });
     await recordAudit({ user: 参.我, action: "create", entity: "EntRepeatTodo", entityId: 记.todoId, summary: "重复咨询（活跃）：沟通推到现负责人名下，待办二选一", detail: { 项目: 参.projectId } });
   } else if (记.无项目) {
     // 收通知的人看不到那个项目：不写项目名，他点进去也看不到这条沟通，正文只说谁录的、什么渠道、原文找录入人看。通知会推到飞书，不带沟通原文（同 same-number-collab.ts）；他只能从通知知道，所以同一天再来问也另发一条
@@ -336,7 +340,7 @@ export async function 选重复咨询待办(me: { id: string }, todoId: string, 
   const r = await 看全部(() => 查完再写(async (tx) => {
     const t = await tx.entRepeatTodo.findUnique({ where: { id: todoId } });
     if (!t || t.ownerId !== me.id) return { ok: false as const, error: "这条待办不是给你的" };
-    if (t.status === "超时默认协同") return { ok: false as const, error: t.memberUserId ? "已过 90 分钟，上级已加为项目组员" : "已过 90 分钟，这条待办已按默认处理" };
+    if (t.status === "超时默认协同") return { ok: false as const, error: `已过 ${跨夜(t) ? 到点话(t.dueAt) : "90 分钟"}，${t.memberUserId ? "上级已加为项目组员" : "这条待办已按默认处理"}` };
     if (t.status !== "待选") return { ok: false as const, error: "这条待办已经选过了" };
     if ("自己跟" in 选) {
       await tx.entRepeatTodo.update({ where: { id: t.id }, data: { status: "自己继续跟", decidedAt: 现在, nextRemindAt: null } });
@@ -355,30 +359,33 @@ export async function 选重复咨询待办(me: { id: string }, todoId: string, 
   return { ok: true };
 }
 
-/** 钟上每分钟一次：没选的待办每 30 分钟提醒一次；满 90 分钟把负责人的直属上级（没有就总管理）加为项目组员、待办标「超时默认协同」，
+/** 钟上每分钟一次：没选的待办每 30 分钟提醒一次；落在免打扰里的那一步推到早上（repeat-todo-clock.ts）；满 90 分钟把负责人的直属上级（没有就总管理）加为项目组员、待办标「超时默认协同」，
  *  并给他放一条要处理「安排谁回客户」；什么时候算办完见 notice-live.ts「安排回客户」 */
 export async function 扫重复咨询待办(现在: Date = new Date()): Promise<{ 提醒: number; 超时: number }> {
   if (!有规矩("查重合并")) return { 提醒: 0, 超时: 0 };
+  await 刷新公司自定日();
+  if (在夜里(现在)) return { 提醒: 0, 超时: 0 };
   const 待们 = await prisma.entRepeatTodo.findMany({ where: { status: "待选" } });
   if (!待们.length) return { 提醒: 0, 超时: 0 };
   const org = await 读组织();
   let 提醒 = 0, 超时 = 0;
   for (const t of 待们) {
-    if (现在 >= t.dueAt) {
+    const 钟 = 挪出夜里(t), 没选 = 跨夜({ createdAt: t.createdAt, dueAt: 钟.dueAt }) ? `${到点话(钟.dueAt)} 前没选` : "90 分钟内没选";
+    if (现在 >= 钟.dueAt) {
       // 负责人没有直属上级：给总管理（排除负责人本人）；都没有 = 只标状态
       const { id: 上, 称: 上称 } = 默认协同上级(org, t.ownerId);
-      const n = await prisma.entRepeatTodo.updateMany({ where: { id: t.id, status: "待选", ownerId: t.ownerId }, data: { status: "超时默认协同", memberUserId: 上, decidedAt: 现在, nextRemindAt: null } });
+      const n = await prisma.entRepeatTodo.updateMany({ where: { id: t.id, status: "待选", ownerId: t.ownerId }, data: { status: "超时默认协同", memberUserId: 上, decidedAt: 现在, dueAt: 钟.dueAt, nextRemindAt: null } });
       if (!n.count) continue;
       超时++;
       if (上) {
         await prisma.projectMember.upsert({ where: { projectId_userId: { projectId: t.projectId, userId: 上 } }, create: { projectId: t.projectId, userId: 上, roleId: null, inviteStatus: "JOINED", invitedById: null }, update: { inviteStatus: "JOINED" } });
         // 两条各说各的：上级读到「请安排谁回客户」（进要处理），负责人读到「你没选、已默认加了谁」
         await 重复办结(t.id);
-        await notify([上], { kind: "重复咨询", title: `请安排谁回这位客户的重复咨询${await 客户名尾(t.customerId)}`, body: "负责人 90 分钟内没选怎么跟。负责人没变，系统已把你加进这个项目的项目组。请安排谁回客户：这个项目上记了一条有效沟通，或项目转给别人，这条就自动消掉。", link: `/projects/${t.projectId}`, key: `repeat-todo-timeout:${t.id}:安排` });
-        await notify([t.ownerId], { kind: "重复咨询", title: `重复咨询超时：已默认把${上称}加为项目组员${await 客户名尾(t.customerId)}`, body: `你 90 分钟内没选「自己继续跟 / 邀请协同」，系统已默认把你的${上称}加为这个项目的项目组员。下次收到这条通知，直接在客户页右上角点「重复客户处理」，在待办卡上选。`, link: `/projects/${t.projectId}`, key: `repeat-todo-timeout-owner:${t.id}` });
+        await notify([上], { kind: "重复咨询", title: `请安排谁回这位客户的重复咨询${await 客户名尾(t.customerId)}`, body: `负责人 ${没选}怎么跟。负责人没变，系统已把你加进这个项目的项目组。请安排谁回客户：这个项目上记了一条有效沟通，或项目转给别人，这条就自动消掉。`, link: `/projects/${t.projectId}`, key: `repeat-todo-timeout:${t.id}:安排` });
+        await notify([t.ownerId], { kind: "重复咨询", title: `重复咨询超时：已默认把${上称}加为项目组员${await 客户名尾(t.customerId)}`, body: `你 ${没选}「自己继续跟 / 邀请协同」，系统已默认把你的${上称}加为这个项目的项目组员。下次收到这条通知，直接在客户页右上角点「重复客户处理」，在待办卡上选。`, link: `/projects/${t.projectId}`, key: `repeat-todo-timeout-owner:${t.id}` });
       }
-    } else if (t.nextRemindAt && 现在 >= t.nextRemindAt) {
-      const n = await prisma.entRepeatTodo.updateMany({ where: { id: t.id, status: "待选", ownerId: t.ownerId, remindCount: t.remindCount }, data: { remindCount: t.remindCount + 1, nextRemindAt: new Date(t.nextRemindAt.getTime() + 提醒间隔分钟 * 分钟) } });
+    } else if (钟.nextRemindAt && 现在 >= 钟.nextRemindAt) {
+      const n = await prisma.entRepeatTodo.updateMany({ where: { id: t.id, status: "待选", ownerId: t.ownerId, remindCount: t.remindCount }, data: { remindCount: t.remindCount + 1, dueAt: 钟.dueAt, nextRemindAt: 提醒后下次(钟.nextRemindAt, 现在) } });
       if (!n.count) continue;
       提醒++;
       await notify([t.ownerId], { kind: "重复咨询", title: `提醒：重复咨询待你选「自己继续跟」或「邀请协同」${await 客户名尾(t.customerId)}`, body: "去客户页右上角点「重复客户处理」，在待办卡上选「自己继续跟」或「邀请协同」。", link: `/projects/attach?focus=${t.id}`, key: `repeat-todo-remind:${t.id}:${t.remindCount + 1}` });

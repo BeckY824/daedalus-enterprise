@@ -705,7 +705,14 @@ button.proj-miss-chip { color: var(--act); cursor: pointer; }
 :root:root:root .rec-page .rec-cg .att-add.ant-btn .anticon { margin-inline-start: -2px; }
 :root:root:root .rec-page .rec-rail-blocks .rec-empty { padding-inline: 0; margin-inline: 0; }
 :root:root:root:root:root .rec-page .ant-card { border-color: var(--glass-line); box-shadow: var(--glass-shadow); }
-/* T-1539 手机宽号码是拨号链接：点击区上下各撑 4px（再多会盖住相邻一行的号码），行高不变 */
+/* T-1539 手机宽号码是拨号链接；T-1800 手机客户详情点击区到 40：联系人每行留够 40 高，各自撑满自己那行，不盖相邻行；看着的大小不变 */
 @media (max-width: 767px) {
-  :root:root .rec-page a.copy-val-t { padding: 4px 0; margin: -4px 0; min-width: var(--hit-touch); }
+  :root:root:root:root:root .rec-page .rec-cg .rec-contact-line { min-height: 40px; }
+  :root:root .rec-page a.copy-val-t { padding: 9px 0; margin: -9px 0; min-width: var(--hit-touch); }
+  :root:root:root .rec-page .att-empty > .att-add.ant-btn { position: relative; }
+  :root:root:root .rec-page .att-empty > .att-add.ant-btn::after { content: ""; position: absolute; inset: -9px 0; }
+  :root:root .rec-page a.rec-tags-n { padding: 14px 0 6px; margin: -14px 0 -6px; }
+  /* 胶囊排横滚、裁掉出框的部分：内边距加大、外边距抵掉，占位不变 */
+  :root:root:root:root .cd-pj > .cd-pj-pills { padding-block: 8px; margin-block: -6px; }
+  :root:root:root:root .cd-pj-pills > .cd-pj-pill::after { content: ""; position: absolute; inset: -8px 0; }
 }

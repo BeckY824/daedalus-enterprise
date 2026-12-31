@@ -21,10 +21,11 @@ import { 填底价后推进 } from "@/lib/project/auto-advance";
 import { 核对算式 } from "@/lib/money-formula";
 import { 档一样, 分档话, type 分配, type 三套提成提交, type 按人提成提交, type 单设比例 } from "@/packs/finance/lib/commission";
 import { 包没装 } from "@/lib/packs-off";
+import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 const prisma = 包库("财务");
 
-const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+const 没开 = { ok: false as const, error: 项目模式没开提示 };
 const 不是企业版 = { ok: false as const, error: "提成是企业版的功能" };
 
 async function 开着(): Promise<boolean> {

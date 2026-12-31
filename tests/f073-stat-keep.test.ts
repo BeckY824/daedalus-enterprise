@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { 拼列表地址 } from "@/lib/url-filters";
+import { 统计和结局标参 } from "@/app/(app)/projects/open-chip";
 
 /* F-073 遗留：stat / open / onlyNew 随翻页、排序、改筛选回传；清除筛选清掉它们 */
 const 条件 = { keyword: "", phase: "", createdFrom: "d1", stat: "1", open: "1", onlyNew: "1", sort: "" };
@@ -29,11 +30,12 @@ describe("F-073 口径参数随重建链接回传", () => {
   it("服务端把三个参数回给界面、页头有可去掉的标签、翻页 / 重置都走 拼列表地址（源码守卫）", () => {
     const list = fs.readFileSync("src/lib/project/list.ts", "utf8");
     // 按语义断言：stat（企业版才回，允许 1 / 2）、open、onlyNew 三个都在回给界面的筛选对象里
-    expect(list).toMatch(/stat: 企 && \(sp\.stat === "1" \|\| sp\.stat === "2"\) \? sp\.stat : ""/);
-    expect(list).toMatch(/open: sp\.open === "1" \? "1" : ""/);
+    expect(list).toMatch(/stat: 企 && \(sp\.stat === "1" \|\| sp\.stat === "2" \|\| sp\.stat === "3"\) \? sp\.stat : ""/);
+    expect(list).toMatch(/open: sp\.open === "1" \|\| \(企 && sp\.open === "mine"\) \? sp\.open : ""/);
     expect(list).toMatch(/onlyNew: sp\.onlyNew === "1" \? "1" : ""/);
     const v = fs.readFileSync("src/app/(app)/projects/ProjectsView.tsx", "utf8");
-    expect(v).toContain('口径标("stat", "仅统计口径"');
+    expect(v).toContain("统计和结局标参(filters.open, filters.node, 名下).map((a) => 口径标(...a))");
+    expect(统计和结局标参("", "", undefined).some((a) => a[0] === "stat" && a[1] === "仅统计口径" && a[3] === undefined)).toBe(true);
     expect(v).toMatch(/apply\(\{ \[键\]: "" \}\)/);
     const h = fs.readFileSync("src/lib/url-filters.ts", "utf8");
     expect(h).toMatch(/去\(\{ \.\.\.f, page, pageSize \}\)/);

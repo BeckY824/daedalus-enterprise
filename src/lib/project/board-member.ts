@@ -21,6 +21,9 @@ import { 读看谁, 算看谁, 业务线参数, type 看谁参数, type 看谁�
 
 const 无人 = "__无";
 
+/** 按这些负责人筛的 ownerId 条件：看板取数和阶段卡点进去的名单同一句 */
+export const 负责人是 = (只看: string | readonly string[]) => (typeof 只看 === "string" ? 只看 : { in: [...只看] });
+
 /**
  * 纯函数（测试直接用）：复盘按哪些负责人数。null = 全部人（总管理、管理员）；[] = 谁都不数（没设业务角色）。
  * 和项目列表用同一个 组织范围of（读 ?? 写），不另写一套
@@ -75,7 +78,7 @@ export async function 看板的人(user: { id: string; role: string }, 要看?: 
   const 带选 = 合.length ? { 选 } : {};
   if (可选.length <= 1) return { 只看, 谁, 选项: null, 全看, ...带选 };
   // 停用的人（留在停用前上级的链里，算在「全部」里数）不进下拉（审核 11-18 统计 P2-6）
-  const users = await prisma.user.findMany({ where: { id: { in: 可选 }, active: true }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } });
+  const users = await 分段查(可选, (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }));
   // 自己排第一个，管理层最常看的是自己和全部
   users.sort((a, b) => Number(b.id === user.id) - Number(a.id === user.id));
   const 选项 = 成员选项(users);

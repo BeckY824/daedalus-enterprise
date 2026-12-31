@@ -47,6 +47,7 @@ import { 判断可用 } from "@/lib/jev/client";
 import { 自动判断开着, 设自动判断 } from "@/lib/jev/settings";
 import { 客户背调开着, 设客户背调 } from "@/lib/research/ent-switch";
 import { 视图外部拒, 正在切换视图, 视图只读错误 } from "@/lib/enterprise/view-as";
+import { AI页签名 } from "@/lib/ai-tab-name";
 
 /** 密码最短长度。界面上有校验，但接口直调能绕开，空密码会让任何人登进来 */
 const MIN_PASSWORD = 8;
@@ -534,7 +535,7 @@ export async function saveLlmSettings(input: { baseUrl: string; model: string; a
   if (!是网址(input.baseUrl)) return { ok: false as const, error: "接口地址要以 http:// 或 https:// 开头" };
   if (!input.model.trim()) return { ok: false as const, error: "请填写模型名" };
   await saveLlmConfig(input);
-  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "llm", summary: "修改了 AI 接入配置" });
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "llm", summary: `修改了「${AI页签名}」里的模型配置` });
   revalidatePath("/", "layout");
   return { ok: true as const };
 }
@@ -542,7 +543,7 @@ export async function saveLlmSettings(input: { baseUrl: string; model: string; a
 export async function clearLlmSettings() {
   const me = await 能改本机设置();
   await clearLlmConfig();
-  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "llm", summary: "清除了界面里的 AI 接入配置" });
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "llm", summary: `清除了界面里「${AI页签名}」的模型配置` });
   revalidatePath("/", "layout");
   return { ok: true as const };
 }
@@ -579,7 +580,7 @@ export async function saveBusinessSettings(cfg: BusinessConfig, 看到的?: Busi
   );
   await recordAudit({
     user: me, action: "update", entity: "Setting", entityId: "business",
-    summary: `修改了业务配置：${changed.length ? changed.map((k) => BUSINESS_FIELD_LABELS[k]).join("、") : "无实际变化"}`,
+    summary: `修改了业务基础设置：${changed.length ? changed.map((k) => BUSINESS_FIELD_LABELS[k]).join("、") : "无实际变化"}`,
     detail: Object.fromEntries(changed.map((k) => [BUSINESS_FIELD_LABELS[k], { 改前: before[k], 改后: merged[k] }])),
   });
   // 切到外贸：给老客户补一次来源（渠道 / 线索上的），外贸模版不摆渠道（lib/customer-extra-db.ts 补来源）

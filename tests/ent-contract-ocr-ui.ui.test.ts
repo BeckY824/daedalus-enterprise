@@ -24,8 +24,12 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {ProjectContractsCard} from '@/app/(app)/projects/[id]/ProjectContractsCard';
     import StageCard from '@/packs/finance/ui/projects/id/finance/StageCard';
+    import {useNarrow} from '@/lib/roster';
+    import ShellFrame from '@/components/ShellFrame';
+    // 正文摆在外壳真用的骨架里（components/ShellFrame.tsx）；data-shell 记现在是哪种宽度
+    function 壳({children}){const 窄=useNarrow('(max-width: 767px)');return <ShellFrame 窄={窄} 前={<i data-shell={窄?'narrow':'wide'}/>}>{children}</ShellFrame>}
     const root=createRoot(document.getElementById('root'));
-    window.__render=(卡,阶段)=>root.render(<ConfigProvider locale={zhCN}><App><ProjectContractsCard 数据={卡}/>{阶段&&<StageCard projectId="p1" 数据={阶段}/>}</App></ConfigProvider>);
+    window.__render=(卡,阶段)=>root.render(<ConfigProvider locale={zhCN}><App><壳><ProjectContractsCard key={卡.projectId} 数据={卡}/></壳>{阶段&&<StageCard projectId="p1" 数据={阶段}/>}</App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -429,3 +433,56 @@ it("识别功能没开、外贸项目（服务端都不给识别入口）：默�
   await page.close();
 }, 30_000);
 
+
+const 缩放 = async (page: Page, 宽: number) => { await page.setViewportSize({ width: 宽, height: 900 }); await page.locator(`[data-shell="${宽 < 768 ? "narrow" : "wide"}"]`).waitFor({ state: "attached" }); };
+const 换项目 = (page: Page, id: string) => page.evaluate(([a]) => (window as unknown as W).__render(a as object, null), [{ ...卡({ 已有阶段: false }), projectId: id }]);
+
+for (const [名, 起, 到] of [["电脑缩到手机宽再拉回", 1440, 390], ["手机横过来再转回", 390, 844]] as const) {
+  it(`${名}：核对单、认出的数、手填的合同号、已选文件都在`, async () => {
+    const page = await 开({ 已有阶段: false }, [果()], 起);
+    await page.getByRole("button", { name: "新增合同" }).click();
+    await 号格(page).fill("手填-9");
+    await 选(page);
+    await page.getByTestId("cocr-sheet").waitFor();
+    await 确认额(page);
+    for (const 宽 of [到, 起]) {
+      await 缩放(page, 宽);
+      await page.getByTestId("cocr-sheet").waitFor();
+      expect(await 号格(page).inputValue()).toBe("手填-9");
+      expect(await page.getByTestId("cocr-file").innerText()).toContain("编造.pdf");
+    }
+    await 填(page);
+    await expect.poll(() => 数格(page).inputValue()).toBe("1,000");
+    await page.close();
+  }, 30_000);
+}
+
+it("正在认的时候缩窗：不中止，结果照样出来", async () => {
+  const page = await 开({ 已有阶段: false }, [], 1440);
+  let 放!: () => void;
+  const 等 = new Promise<void>((r) => { 放 = r; });
+  await page.route("**/api/contract/ocr**", async (r) => { await 等; await r.fulfill({ contentType: "application/json", body: JSON.stringify(果()) }); });
+  await 选(page);
+  await page.getByText("正在认").waitFor();
+  await 缩放(page, 390);
+  await page.getByText("正在认").waitFor();
+  放();
+  await page.getByTestId("cocr-sheet").waitFor();
+  await page.close();
+}, 30_000);
+
+it("没在识别、只手填时缩窗内容还在；换项目不带过去，换回来也是空的", async () => {
+  const page = await 开(null, [], 1440);
+  await page.getByRole("button", { name: "新增合同" }).click();
+  await 号格(page).fill("手填-9");
+  await 数格(page).fill("700");
+  await 缩放(page, 390);
+  expect([await 号格(page).inputValue(), await 数格(page).inputValue()]).toEqual(["手填-9", "700"]);
+  await 换项目(page, "p2");
+  await page.getByRole("button", { name: "新增合同" }).waitFor();
+  expect(await page.getByTestId("contract-form").count()).toBe(0);
+  await 换项目(page, "p1");
+  await page.getByRole("button", { name: "新增合同" }).waitFor();
+  expect(await page.getByTestId("contract-form").count()).toBe(0);
+  await page.close();
+}, 30_000);

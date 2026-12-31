@@ -23,6 +23,7 @@ import { 读网页 } from "./read-page";
 import { 核验 } from "./verify/check";
 import type { 核验请求, 核验回应 } from "./verify/types";
 import type { 读页结果 } from "./types";
+import { AI页签名 } from "@/lib/ai-tab-name";
 
 type Env = Record<string, string | undefined>;
 
@@ -36,9 +37,9 @@ export class 背调停 extends Error {
 }
 
 export const 企业搜索话 = {
-  没模型: (模型: string) => `中转站没有可联网搜索的模型（${模型}），请在设置 → AI 接入确认中转站支持这个模型的联网搜索；这次没出报告`,
-  鉴权: "中转站拒绝了联网搜索（API Key 不对或没有权限），请在设置 → AI 接入检查；这次没出报告",
-  连不上: "联网搜索调不通（中转站超时或连不上），请稍后再试，或在设置 → AI 接入确认；这次没出报告",
+  没模型: (模型: string) => `中转站没有可联网搜索的模型（${模型}），请在「设置 → ${AI页签名}」确认中转站支持这个模型的联网搜索；这次没出报告`,
+  鉴权: `中转站拒绝了联网搜索（API Key 不对或没有权限），请在「设置 → ${AI页签名}」检查；这次没出报告`,
+  连不上: `联网搜索调不通（中转站超时或连不上），请稍后再试，或在「设置 → ${AI页签名}」确认；这次没出报告`,
 } as const;
 
 /** 中转站明确说「这个模型不支持联网搜索」：回应里没有联网搜索（providers.ts 的 422）、或 400/404 且报错文字提到模型 / tools */

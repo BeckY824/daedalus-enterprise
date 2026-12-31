@@ -226,8 +226,10 @@ it("外壳挂开机清理：企业版、非切换视图、空闲时、一次打�
   // 电脑外壳和小屏外壳两个分支都挂
   expect(外壳.match(/企业版 && !正在视图 && <CoachRecStashSweep 账号=\{user\.id\} 留旧=\{留旧录音\} \/>/g)?.length).toBe(2);
   const 小屏起 = 外壳.indexOf("if (小屏) {");
-  const 小屏止 = 外壳.indexOf("</切换视图Provider>", 小屏起);
+  const 小屏止 = 外壳.lastIndexOf("return 摆({");
   expect(小屏起).toBeGreaterThan(0);
+  expect(外壳.match(/return 摆\(\{/g)?.length, "小屏一支、电脑一支").toBe(2);
+  expect(小屏止).toBeGreaterThan(外壳.indexOf("return 摆({", 小屏起));
   expect(外壳.slice(小屏起, 小屏止)).toContain("<CoachRecStashSweep");
   expect(外壳.slice(小屏止)).toContain("<CoachRecStashSweep");
   // 清理代码空闲时才动态引入，不进首屏包
@@ -288,7 +290,7 @@ it("面板：新的一段开始复位「存不下」；录着占 Web Lock", () =
 // 「接着传失败后行还在 / 去掉」改成行为用例，见 tests/ent-coach-rec-1213a-r4.ui.test.ts（网关 413、本应用明说不行后行都还在（T-0871）、先接着传列表为空照样传）
 
 it("面板的锁跟着这一次录音走：收尾真正结束才放；锁后到手、面板先关的到手即放；不再在 阶 = 空 或卸载时抢先放", () => {
-  expect(面板).toContain("const 放这次锁 = (x: 一次)");
+  expect(readFileSync("src/components/CoachRecorder/rec-once.ts", "utf8")).toContain("const 放这次锁 = (x: 一次)");
   expect(面板).toMatch(/try \{\s*await 收尾内\(x, 怎么\);\s*\} finally \{\s*放这次锁\(x\)/);
   expect(面板).toMatch(/if \(!本 \|\| 本\.完了\) \{ 放\(\); return; \}/);
   expect(面板).not.toContain("放锁.current");

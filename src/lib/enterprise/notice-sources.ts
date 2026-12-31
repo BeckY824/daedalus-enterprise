@@ -34,6 +34,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { 离职交接链接 } from "./offboard-notice-link";
 import { 待我接手链接 } from "./handover-link";
 import { 名单, 公海分给你文案, 公海分给你键头 } from "./notice-pool-assign";
+import { 录音超时长话 } from "@/lib/ai-tab-name";
 
 type 人 = { id: string; name: string };
 export const 带池 = { ...显名列, pool: { select: { customerId: true } } };
@@ -1153,8 +1154,7 @@ export async function 录音转写超量通知(秒: number, 月: string): Promis
     if (!系统管理员们.length) return;
     await notify(系统管理员们, {
       kind: "录音",
-      title: `这个月录音转写已经 ${Math.floor(秒 / 3600)} 小时，超过 200 小时`,
-      body: "看看是不是正常在用；不对劲的话到设置 → AI 接入 →「语音转文字」先关掉开关，再查审计里的「录音转写」",
+      ...录音超时长话(秒),
       link: "/settings?tab=ai",
       key: `coach-rec-asr-hours:${月}`,
     });
