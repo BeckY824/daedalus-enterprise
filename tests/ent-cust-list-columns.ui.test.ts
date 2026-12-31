@@ -1402,7 +1402,7 @@ for (const w of [1024, 1280, 1440]) for (const 公海 of [false, true])
     } finally { await page.close(); }
   });
 
-const 北京那天 = (iso: string) => new Date(Date.parse(iso) + 8 * 3_600_000).toISOString().slice(0, 10);
+const 北京那天 = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
 const 去年某天 = new Date(1_796_000_000_000 - 400 * 86_400_000).toISOString(); // 从注入的固定时钟倒推 400 天，一定在上一年或更早
 // T-1857：跨年后「最近跟进」写「年-月-日」短写法，列宽不动、横滚一点不多；从 1 月 1 日起每位员工都会看到
 for (const w of [1024, 1280, 1366, 1440, 1536, 1920]) for (const 三态 of [true, false])
