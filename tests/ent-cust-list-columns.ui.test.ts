@@ -497,6 +497,7 @@ async function 开列表(page: import("playwright").Page, 设: { 三态?: boolea
 // 本文件的页面手机宽都照真页面留 .app-content 的左右页边距：客户列表的白块向页边外扩 8
 async function 新列表页(w: number, errors: string[]) {
   const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+  await page.clock.setFixedTime(1_796_000_000_000); // 注入的固定时钟：样例日期都在同一年里，跨年另有专门的用例
   page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}@media (max-width:767px){#root{padding:0 var(--content-pad-x)}}</style><div id='root'></div>" }));
   await page.goto("http://cust-cols.test");
