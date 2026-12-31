@@ -1,5 +1,6 @@
 "use client";
 
+import { 月日 } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import { 数据失效事件, 来了新通知, 该我问, type 铃铛位 } from "@/lib/page-fresh";
 import { usePathname } from "next/navigation";
@@ -40,7 +41,7 @@ export function 多久以前(iso: string, 现在 = Date.now()): string {
   if (秒 < 3600) return `${Math.floor(秒 / 60)} 分钟前`;
   if (秒 < 86400) return `${Math.floor(秒 / 3600)} 小时前`;
   if (秒 < 86400 * 7) return `${Math.floor(秒 / 86400)} 天前`;
-  return businessDayjs(iso).format("M月D日");
+  return 月日(iso, 现在);
 }
 
 /** 分组小标题：今天 / 昨天 / 更早（按业务时区的日历日比，现在由调用方注入，测试可固定） */

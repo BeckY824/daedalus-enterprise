@@ -26,6 +26,12 @@ export function smartTime(d: Date | string | null | undefined): string {
   if (t.isSame(now.subtract(1, "day"), "day")) return "昨天";
   const 过去几天 = now.startOf("day").diff(t.startOf("day"), "day");
   if (过去几天 >= 2 && 过去几天 <= 6) return `${过去几天} 天前`;
+  return 月日(t, now);
+}
+
+/** 「M 月 D 日」，跨年补年份 */
+export function 月日(d: Date | string | dayjs.Dayjs, now: dayjs.ConfigType = dayjs()): string {
+  const t = dayjs(d);
   return t.isSame(now, "year") ? t.format("M 月 D 日") : t.format("YYYY 年 M 月 D 日");
 }
 
