@@ -116,6 +116,16 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 已有,
     return null;
   };
 
+  /** 选到这个项目已经传过的同一个文件：只说一句，不拦（T-1610）。本机记号还指着待提交那条的（回话断在路上），点开始会直接接上它，不说 */
+  const 同文件话 = () => {
+    const 同 = 文件 ? (已有 ?? []).filter((d) => d.id !== 续?.id && d.status !== "上传中" && 是这个文件(d, 文件)) : [];
+    if (!同.length) return null;
+    const 待交 = 同.filter((d) => d.status === "待提交");
+    if (!待交.length) return "这个文件已经传过，在上面的录音里；再传会多出一条";
+    if (待交.some((d) => d.id === 读记(记名)[文件指纹(文件!)])) return null;
+    return `这个文件上一份已经传好了，点${用途 ? "上面那条的「转文字并整理」" : "沟通卡里那条的「提交整理」"}就行；再传会多出一条`;
+  };
+
   const 传 = async () => {
     if (!文件) return;
     set错(null);
@@ -242,7 +252,7 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 已有,
           <div className="crec-file" data-testid="crec-file-info">
             <div className="crec-file-name" title={文件名打码(文件.name)}>{文件名打码(文件.name)}</div>
             <div className="crec-hint">{读大小(文件.size)}{时长 !== null ? ` · 约 ${读时长(时长)}` : ""}{文件.size > 建议WiFi字节 ? ` · 约 ${读大小(文件.size)}，建议连 Wi-Fi` : ""}</div>
-            {阶.k === "选" && 已有?.some((d) => d.id !== 续?.id && d.status !== "上传中" && d.status !== "待提交" && 是这个文件(d, 文件)) && <div className="crec-warn" role="status" data-testid="crec-same-file">这个文件已经传过，在上面的录音里；再传会多出一条</div>}
+            {阶.k === "选" && 同文件话() && <div className="crec-warn" role="status" data-testid="crec-same-file">{同文件话()}</div>}
           </div>
         )}
         {阶.k === "问换" && (
