@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
-type 参 = { 底栏?: boolean; 视图?: boolean; 桌面?: boolean; ai?: boolean; 晚?: boolean };
+type 参 = { 底栏?: boolean; 视图?: boolean; 桌面?: boolean; ai?: boolean; 晚?: boolean; 记录页?: boolean };
 type W = { __渲: (p: 参) => void; __水合: (p: 参) => void; __去: (p: string) => void; __挂: number; __错: string[]; __正文到: () => void; __余: string };
 
 /** 空子件只留一个带记号的空块，数得出摆了几份；next 的路由换成可以当场改地址的 */
@@ -36,19 +36,21 @@ const 树 = `
   import MotionTheme from '@/components/MotionTheme';
   import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import Shell from '@/components/AppShell';
   let 放;const 到=new Promise(r=>{放=r});globalThis.__正文到=()=>放('到了');globalThis.__挂=0;
-  function 正文({晚}){
+  function 正文({晚,记录页}){
     if(晚) use(到);
     const [弹,set弹]=useState(false);
     useEffect(()=>{globalThis.__挂++},[]);
+    // 记录页：宽时整页不滚、滚的是正文里的 .rec，手机整页滚
+    if(记录页) return <div className="rec-page" data-testid="page"><div className="rec"><div>{Array.from({length:80},(_,i)=><div key={i} data-row={i} style={{height:30}}>第{i}行</div>)}</div></div></div>;
     return <div data-testid="page"><Input aria-label="手填"/><button onClick={()=>set弹(true)}>开弹窗</button>
       <Modal open={弹} title="假弹窗" onCancel={()=>set弹(false)}><Input aria-label="弹窗里填"/></Modal>
       {Array.from({length:80},(_,i)=><div key={i} style={{height:30}}>第{i}行</div>)}</div>;
   }
-  function 页({晚}){const p=usePathname();return <正文 key={p} 晚={晚}/>}
+  function 页({晚,记录页}){const p=usePathname();return <正文 key={p} 晚={晚} 记录页={记录页}/>}
   export const 整棵=(参)=><ConfigProvider theme={themeConfig}><MotionTheme><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
     <Shell user={{id:'qa',name:'测试同事',email:'qa@example.test',role:'ADMIN',title:''}} desktop={Boolean(参.桌面)} 反馈去向="none"
       企业版项目={true} 企业版={true} 手机底栏={Boolean(参.底栏)} pane={<aside data-testid="pane"/>} ai={参.ai?{models:[]}:null} 要跟={{逾期:0,今天:0}} 项目收藏={[]}
-      正在视图={参.视图?{名:'测试乙'}:null} 全局搜索={async()=>({客户:[],项目:[],联系人:[]})}><页 晚={参.晚}/></Shell>
+      正在视图={参.视图?{名:'测试乙'}:null} 全局搜索={async()=>({客户:[],项目:[],联系人:[]})}><页 晚={参.晚} 记录页={参.记录页}/></Shell>
     <div hidden><Layout data-testid="真根" className={参.底栏?'has-bottom-nav':undefined}><Layout.Content data-testid="真正文" className="app-content"/></Layout></div>
   </BusinessProvider></App></MotionTheme></ConfigProvider>;`;
 
@@ -138,6 +140,59 @@ describe("跨 767 正文不重挂", () => {
       } finally { await 收(page); }
     }, 60_000);
   }
+
+  it("记录页手机滚到中段，转横屏再转回还在那一段；停在开头的仍在开头", async () => {
+    const { page, 错 } = await 开(390, 844, { 记录页: true });
+    try {
+      // 屏幕中线上是第几行
+      const 看到 = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-row]")].findIndex((x) => x.getBoundingClientRect().bottom > innerHeight / 2));
+      const 转 = async (宽: number, 高: number) => {
+        await page.setViewportSize({ width: 宽, height: 高 });
+        await (宽 <= 767 ? 窄壳(page) : 宽壳(page)).waitFor({ state: "attached" });
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+      };
+      await page.evaluate(() => scrollTo(0, 900));
+      // 等滚动事件发出去（真人滚完总隔着几帧才转屏）
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const 原 = await 看到();
+      await 转(844, 390);
+      expect(Math.abs((await 看到()) - 原), "横过来差一屏以内").toBeLessThan(13);
+      await 转(390, 844);
+      expect(Math.abs((await 看到()) - 原), "转回来差一屏以内").toBeLessThan(28);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await 转(844, 390);
+      expect(await page.locator(".rec").evaluate((x) => x.scrollTop)).toBe(0);
+      await 转(390, 844);
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      expect(错).toEqual([]);
+    } finally { await 收(page); }
+  }, 60_000);
+
+  it("记录页电脑滚到中段，缩到手机宽再拉回还看得到原来靠顶那一行", async () => {
+    const { page, 错 } = await 开(1280, 800, { 记录页: true });
+    try {
+      const 两帧 = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const 转 = async (宽: number, 高: number) => {
+        await page.setViewportSize({ width: 宽, height: 高 });
+        await (宽 <= 767 ? 窄壳(page) : 宽壳(page)).waitFor({ state: "attached" });
+        await 两帧(); await 两帧();
+      };
+      await page.locator(".rec").evaluate((x) => { x.scrollTop = 900; });
+      await 两帧();
+      const 原 = await page.evaluate(() => {
+        const 顶 = document.querySelector(".rec")!.getBoundingClientRect().top;
+        return [...document.querySelectorAll("[data-row]")].findIndex((x) => x.getBoundingClientRect().top >= 顶);
+      });
+      for (const [宽, 高] of [[390, 844], [1280, 800]]) {
+        await 转(宽, 高);
+        const 位 = (await page.locator(`[data-row="${原}"]`).boundingBox())!;
+        expect(位.y, `${宽} 宽：那一行在屏幕里`).toBeGreaterThanOrEqual(0);
+        expect(位.y + 位.height, `${宽} 宽：那一行在屏幕里`).toBeLessThanOrEqual(高);
+      }
+      expect(错).toEqual([]);
+    } finally { await 收(page); }
+  }, 60_000);
 
   it("换页不带上一页的内容", async () => {
     const { page } = await 开(1440, 900);
