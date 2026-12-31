@@ -14,8 +14,8 @@ import { 等通知推完, notify } from "@/lib/enterprise/notify";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 活跃支重复咨询, 选重复咨询待办, 扫重复咨询待办, 超时分钟 } from "@/lib/enterprise/repeat-inquiry-v1";
 
-// 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
-vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);
+// 注入的固定时钟（某个周三北京 10:00；只假 Date，定时器照走。原来的数是凌晨 2 点，夜里停表后要真在白天）
+vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_796_000_000);
 
 const 分 = 60_000;
 async function 人(id: string, bizRole: string, managerId?: string, active = true) {

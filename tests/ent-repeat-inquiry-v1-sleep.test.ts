@@ -231,10 +231,11 @@ describe("E-850 审查必改", () => {
   it("10 活跃支 90 分钟超时：负责人没有直属上级 → 总管理加为项目成员并通知", async () => {
     const x = await 现场();
     await 活跃着();
-    await 走(x.市场, x.客户.id);
-    const T = new Date(Date.now() + 91 * 60_000);
+    const 基 = 1_700_020_000_000; // 注入的固定时钟（北京白天；夜里停表，真实时刻会让这条夜里跑就红）
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(基);
+    try { await 走(x.市场, x.客户.id); } finally { vi.useRealTimers(); }
     const { 扫重复咨询待办 } = await import("@/lib/enterprise/repeat-inquiry-v1");
-    expect((await 扫重复咨询待办(T)).超时).toBe(1);
+    expect((await 扫重复咨询待办(new Date(基 + 91 * 60_000))).超时).toBe(1);
     expect(await prisma.projectMember.findFirst({ where: { projectId: x.项目.id, userId: x.总管.id } })).toMatchObject({ inviteStatus: "JOINED" });
     expect((await prisma.entRepeatTodo.findFirstOrThrow()).memberUserId).toBe(x.总管.id);
   });
