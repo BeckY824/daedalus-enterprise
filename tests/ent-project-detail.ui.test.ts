@@ -1,4 +1,5 @@
 import { 量列 } from "./helpers/col-gaps";
+import { 选到 } from "./helpers/pick-option";
 import { 进订单要签约日期话 } from "@/lib/project/sign-date";
 import { 展开缺项 } from "./helpers/miss-open";
 import { 读全局样式 } from "./css-read";
@@ -506,8 +507,7 @@ it("迁移 101：项目卡有合同状态、痛点标注（多行），左栏合
     const 下拉 = page.locator(".ant-select-dropdown:visible .ant-select-item-option");
     // 下拉是点开后才渲染的、还带进场动画，CI 机器慢时立刻读会是空的（等到「已终止」出现再读也空过一次）：轮询到对上为止
     await expect.poll(() => 下拉.allInnerTexts(), { timeout: 10_000 }).toEqual(["—", "起草中", "待对方确认", "待我方确认", "对方修改中", "我方修改中", "已生效", "已终止"]);
-    await 下拉.filter({ hasText: "已生效" }).click();
-    await 框.locator(".ant-select", { has: page.getByRole("combobox", { name: "合同状态" }) }).filter({ hasText: "已生效" }).waitFor(); // 选中了再存（T-1666）
+    await 选到(page, page.getByRole("combobox", { name: "合同状态" }), "已生效"); // 选中了再存（T-1666）
     await 框.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length > 0);
     const 交 = await page.evaluate(() => ((window as unknown as { __编辑: [string, Record<string, unknown>][] }).__编辑).at(-1)![1]);
@@ -1690,23 +1690,19 @@ it("记一条沟通的卡点（11-19）：选了类型、挑了原因再换回�
     const 窗 = page.getByRole("dialog");
     const 类型 = 窗.getByRole("combobox", { name: "卡点类型" });
     await 类型.waitFor();
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "重要卡点" }).click();
+    await 选到(page, 类型, "重要卡点");
     const 原因 = 窗.getByRole("combobox", { name: "阻碍原因" });
     await 原因.click();
     await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
     await page.keyboard.press("Escape");
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "暂无卡点" }).click();
+    await 选到(page, 类型, "暂无卡点");
     expect(await 原因.count()).toBe(0);
     expect(await 窗.getByRole("combobox", { name: "卡点影响" }).count()).toBe(0);
     // 换回暂无时原因一起清掉：再选类型，原因是空的、「记下」又灰着
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "轻度卡点" }).click();
+    await 选到(page, 类型, "轻度卡点");
     await 原因.waitFor();
     expect(await 窗.locator(".follow-blocker .ant-select-selection-item").filter({ hasText: "价格" }).count()).toBe(0);
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "暂无卡点" }).click();
+    await 选到(page, 类型, "暂无卡点");
     await 窗.getByLabel("沟通内容").fill("聊了报价");
     await 窗.getByLabel("下一步计划").fill("周五前发报价单");
     await 窗.getByRole("button", { name: /^保\s*存$/ }).click();
