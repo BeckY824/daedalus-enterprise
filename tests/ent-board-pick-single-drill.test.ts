@@ -108,3 +108,58 @@ const 名单 = 链.filter((x) => /^\/(projects|leads|overview\?tab=todo)/.test(x
     expect(s).toContain(公海不能点话);
   });
 });
+
+describe("没带人（业务员看自己、销售管理看本组）：阶段卡点开只列卡上数到的人名下的", () => {
+  const 看 = (id: string, role: string) => Object.assign(mocks.user, { id, role });
+  const 阶段链 = async () => {
+    const 人 = await 以谁的身份(我.id, () => 看板的人(我));
+    const 范围 = 人.只看 ?? 人.谁;
+    const 带人 = 带人串(多位串(人.选, 人.只看), !!人.选, 人.只看);
+    const [数, 概况] = await 以谁的身份(我.id, () => Promise.all([项目现在("CNY", 范围 as never, undefined as never, 我 as never), 复盘概况of(范围 as never, 我 as never, "CNY")]));
+    const 链 = 链们(h(ProjectNowView, { 数, 概况, 本位币: "CNY", 单人: !!人.只看, 多位: 带人, 限人: !带人 && 范围 !== undefined } as never));
+    const 头 = ["/leads?stat=3", "/projects?phase=商机", "/projects?phase=订单&dz", "/projects?phase=订单&node=异常状态"];
+    const 卡 = 头.map((t) => 链.find((x) => (t.endsWith("&dz") ? x.startsWith("/projects?phase=订单") && !x.includes("node=") : x.startsWith(t)))!);
+    const 段 = (p: string) => 数.阶段.find((x) => x.phase === p)?.count ?? 0;
+    const 异常 = 数.结局.find((r) => r.result === "异常状态")?.count ?? 0;
+    return { 卡, 数们: [段("线索"), 段("商机"), 段("订单"), 异常] };
+  };
+
+  beforeAll(async () => {
+    await prisma.user.create({ data: { id: "sd_mgr", name: "测试销管", email: "sd_mgr@example.com", password: "x", role: "SALES" } });
+    await prisma.entMember.create({ data: { userId: "sd_mgr", bizRole: "sales_mgr" } });
+    await prisma.entMember.update({ where: { userId: "sd_a" }, data: { managerId: "sd_mgr" } });
+    // sd_b 不在本组；他的项目把 sd_a、sd_mgr 拉进组，各阶段和异常各一个
+    const 加 = async (id: string, ownerId: string, phase: string, node: string, result: string | null = null) => {
+      await prisma.customer.create({ data: { id: `c_${id}`, name: `测试客户${id}`, phone: "", salesOwnerId: ownerId } });
+      await prisma.project.create({ data: { id, name: `测试项目${id}`, customerId: `c_${id}`, ownerId, creatorId: ownerId, phase, node, result, createdAt: 前(5) } });
+    };
+    for (const [i, [phase, node, result]] of ([["线索", "线索验证"], ["商机", "方案敲定"], ["订单", "合同签订"], ["订单", "合同签订", "异常状态"]] as const).entries()) {
+      await 加(`join${i}`, "sd_b", phase, node, result ?? null);
+      for (const userId of ["sd_a", "sd_mgr"]) await prisma.projectMember.create({ data: { projectId: `join${i}`, userId, inviteStatus: "JOINED" } });
+    }
+    await 加("own_abn", "sd_a", "订单", "合同签订", "异常状态");
+    忘掉企业版范围();
+  });
+  afterAll(() => { 看("sd_boss", "ADMIN"); });
+
+  it.each(["sd_a", "sd_mgr"])("%s：四张卡点开的条数 = 卡上的数", async (人) => {
+    看(人, "SALES");
+    const { 卡, 数们 } = await 阶段链();
+    expect(数们).toEqual([1, 2, 1, 1]);
+    for (const [i, x] of 卡.entries()) {
+      expect(await 条数(x), x).toBe(数们[i]);
+      expect(参(x).open, x).toBe("mine");
+      expect(参(x).ownerId, x).toBeUndefined();
+    }
+    // 去掉「只看」标签（open 清掉）= 回到看得见的全部，进组的别人项目在里面
+    expect(await 条数(卡[1].replace("open=mine", "open=1"))).toBeGreaterThan(数们[1]);
+  });
+
+  it("总管理没选人：链接一字不变", async () => {
+    看("sd_boss", "ADMIN");
+    const { 卡 } = await 阶段链();
+    expect(卡.join(" ")).not.toContain("open=mine");
+    expect(参(卡[3]).open).toBeUndefined();
+    expect(参(卡[1]).open).toBe("1");
+  });
+});

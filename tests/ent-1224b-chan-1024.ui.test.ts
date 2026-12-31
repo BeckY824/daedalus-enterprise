@@ -89,10 +89,10 @@ for (const 宽度 of [1024, 1366]) {
   it(`${宽度}：搜不到时不铺表头，只留一句话`, async () => {
     const { page, errors } = await 打开(宽度);
     try {
-      await page.getByPlaceholder("搜索渠道全称、名称、属性").fill("没有这样的渠道");
+      await page.getByPlaceholder("搜名称、属性").fill("没有这样的渠道");
       await page.getByText("没有符合条件的").waitFor();
       expect(await page.locator(".ant-table-thead").count()).toBe(0);
-      await page.getByPlaceholder("搜索渠道全称、名称、属性").fill("");
+      await page.getByPlaceholder("搜名称、属性").fill("");
       await page.locator(".ant-table-thead th").first().waitFor();
       expect(errors).toEqual([]);
     } finally { await page.close(); }

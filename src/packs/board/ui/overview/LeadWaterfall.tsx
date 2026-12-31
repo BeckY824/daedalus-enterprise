@@ -123,7 +123,7 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
                   <svg className="wf-track" viewBox={`0 0 ${条宽} 10`} preserveAspectRatio="none" aria-hidden="true">
                     {有的.map((d, i) => <rect key={d.类} className={d.类} x={位[i].x} width={位[i].宽} height="100%" rx="5" />)}
                   </svg>
-                  <b className="wf-n">{千分(r.数)}</b>
+                  <b className={r.数 ? "wf-n" : "wf-n is-zero"}>{千分(r.数)}</b>
                 </图提示>
               );
             })}

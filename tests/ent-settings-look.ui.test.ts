@@ -129,7 +129,7 @@ it("U344：开关下写「上次：谁 · 几点」，没记录不写；看不�
   };
   const 能 = await 开页(browser, 件包, { 件: "开关", 看得到: true }, 1366, "", 假);
   try {
-    await 能.page.getByText(/^编造甲 · \d{1,2} 月 \d{1,2} 日$/).waitFor();
+    await 能.page.getByText(/^上次：编造甲 · \d{1,2} 月 \d{1,2} 日 \d{2}:\d{2}$/).waitFor();
     expect(await 能.page.getByTestId("set-last").count()).toBe(1);
   } finally { await 能.page.close(); }
   const 不能 = await 开页(browser, 件包, { 件: "开关", 看得到: false }, 1366, "", 假);

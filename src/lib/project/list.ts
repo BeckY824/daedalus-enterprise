@@ -34,6 +34,7 @@ import { 后售条件, 潜客不含后售条件, 后售项目们 } from "./after
 import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify"; import { 并代判, 我能代判的稳 } from "./lead-verify-proxy-list";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
+import { 看板的人, 负责人是 } from "./board-member";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 读市场身份, 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 读冷却天数, 名单天数 } from "@/lib/enterprise/return-cooldown-setting";
@@ -181,15 +182,15 @@ export async function 阶段进程条件(sp: { phase?: string; node?: string; op
 }
 
 /** 只按阶段 + open=1 筛（不看进程，同步；公海名单候选用）。阶段进程条件 先走这一段 */
-function 阶段条件(sp: { phase?: string; open?: string }, 字典: 阶段字典): { 阶段: 阶段 | ""; where: Prisma.ProjectWhereInput[] } {
+function 阶段条件(sp: { phase?: string; open?: string; node?: string }, 字典: 阶段字典): { 阶段: 阶段 | ""; where: Prisma.ProjectWhereInput[] } {
   const 阶段 = (阶段们 as readonly string[]).includes(sp.phase ?? "") ? (sp.phase as 阶段) : "";
   const where: Prisma.ProjectWhereInput[] = [];
   if (阶段) {
     // 和渠道统计同一句（stage-dict.ts 项目在阶段）：没结局看 phase，有结局看结局归哪个阶段
     where.push({ OR: [{ phase: 阶段, result: null }, { result: { in: 归阶段的结局(字典, 阶段) } }] });
   }
-  // 渠道页「关联线索」点进来（open=1）：只看没结局的
-  if (sp.open === "1") where.push({ result: null });
+  // 渠道页「关联线索」点进来（open=1）：只看没结局的。open=mine = 看板阶段卡点进来、只列卡上数到的人（列表条件 再加负责人）；异常状态卡本身是有结局的，不加这句
+  if (sp.open === "1" || (sp.open === "mine" && sp.node !== "异常状态")) where.push({ result: null });
   return { 阶段, where };
 }
 
@@ -280,6 +281,9 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 待分配 = 待分配筛中 ? await 待分配范围(me) : null;
   const 字典 = 字典of(企);
   const 阶进 = await 阶段进程条件(sp, 字典);
+  // 看板阶段卡点进来而没带人（业务员看自己、销售管理看本组）：和卡同一份范围（看板的人），参与进组的别人项目不列；只往 AND 里加，只会更窄
+  const 卡上人 = 企 && sp.open === "mine" ? await 看板的人(me) : undefined;
+  const 卡上范围 = 卡上人 ? 卡上人.只看 ?? 卡上人.谁 : undefined;
   // 企业版市场视角（11-04 P-界面-05）：市场成员 = 自己负责的 ∪ 自己建的已分出去的；市场管理 = 本人 + 实线下属，可按创建人筛；公海的都不列
   const 市场 = 企 ? await 读市场身份(me.id) : null;
   const 并入项目 = 市场 ? await 读市场并入项目(me.id) : [];
@@ -362,6 +366,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(卡 === "due-soon" && 规则 ? [即将逾期紧筛(规则, 字典of(企), 今) ?? { id: { in: [] } }] : []),
     ...(待分配筛中 ? [待分配 ?? { id: { in: [] } }] : []),
     ...阶进.where,
+    ...(卡上范围 !== undefined ? [{ ownerId: 负责人是(卡上范围) }] : []),
     // 按客户的字段筛：客户不露的不列（和按客户名搜同一条，不然拿筛选试得出同事公海客户挂着哪些项目）
     ...(客户 ? [按客户(客户)] : []),
     ...(市场 ? [市场项目条件(me.id, 市场.圈, 创建人, 并入项目, !!放回读, 停用建, 放回天数)] : []),
@@ -1132,7 +1137,7 @@ async function 读项目列表内(
       // 导入批次：认得出的原样回给界面（页头标签），认不出的当没筛
       batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "",
       // 不进筛选栏但要原样回给界面：翻页、排序、视图切换、改筛选按 filters 重拼地址，缺了这三个翻到第 2 页条数就变（F-073 遗留）
-      stat: 企 && (sp.stat === "1" || sp.stat === "2" || sp.stat === "3") ? sp.stat : "", ss: 企 && sp.ss === "1" ? "1" : "", open: sp.open === "1" ? "1" : "", dz: sp.dz === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
+      stat: 企 && (sp.stat === "1" || sp.stat === "2" || sp.stat === "3") ? sp.stat : "", ss: 企 && sp.ss === "1" ? "1" : "", open: sp.open === "1" || (企 && sp.open === "mine") ? sp.open : "", dz: sp.dz === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
     待认领提醒开,
     // 电话藏着的人（字段权限 Y27）不摆「手机号」筛选
     能按号码筛: !(await 号码藏着(me.id)),
