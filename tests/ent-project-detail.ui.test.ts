@@ -1666,8 +1666,7 @@ it.each([375, 1024, 1280, 1366])("新建沟通的卡点（11-19）%ipx：默认�
     }
     expect(await 窗.locator(".follow-blocker").evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     // 选一个 + 打字新增一个（纯空格不算）
-    await 原因.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await 选到(page, 原因, "价格");
     await page.keyboard.type("   ");
     await page.keyboard.press("Enter");
     await page.keyboard.type("自填一条原因");
@@ -3505,9 +3504,10 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
     #402 实操：头一行字多时时间和 ⋮ 不折到第二行。11-25（方案-售后回访 第五节）起左边那段也不折：全站一行 + 省略号 + 悬停，
     放不下先省方式（再省发起、谁，最后提醒标），售后回访、阶段两块标不缩；手机（≤767）售后回访标排最前。390 / 768 / 1024 / 1199 / 1200 / 1240 / 1280 / 1440 / 1536 都不横滚（横滚 / 溢出类扫全宽）
   */
-  it.each([390, 768, 1024, 1199, 1200, 1240, 1280, 1440, 1536])("沟通条目头一行 %ipx：带售后回访 + 发起 + 阶段（或提醒）字多也只占一行，放不下的「…」、悬停看全；标都完整，时间和 ⋮ 在这一行右边", async (w) => {
+  // 跨年：日期写全年份、宽约 50，标照样完整（T-1294）
+  it.each([[390, false], [390, true], [768, false], [768, true], [1024, false], [1199, false], [1200, false], [1240, false], [1280, false], [1280, true], [1440, false], [1536, false]] as const)("沟通条目头一行 %ipx（跨年 %s）：带售后回访 + 发起 + 阶段（或提醒）字多也只占一行，放不下的「…」、悬停看全；标都完整，时间和 ⋮ 在这一行右边", async (w, 跨年) => {
     const 长方式 = "企业微信视频会议加屏幕共享演示";
-    const 条 = (id: string, 加: Record<string, unknown>) => ({ id, type: "PHONE", method: 长方式, initiator: "客户主动发起联系", content: "跟进", occurredAt: "2026-10-03T02:00:00.000Z", who: "冯某某某", node: "潜客培育", code: "FUL0001", 提醒: null, 版本: "v", ...加 });
+    const 条 = (id: string, 加: Record<string, unknown>) => ({ id, type: "PHONE", method: 长方式, initiator: "客户主动发起联系", content: "跟进", occurredAt: 跨年 ? "2024-12-28T02:00:00.000Z" : "2026-10-03T02:00:00.000Z", who: "冯某某某", node: "潜客培育", code: "FUL0001", 提醒: null, 版本: "v", ...加 });
     const { page, errors } = await 覆盖(w, { 可改沟通: true, 可删沟通: true, followUps: [条("f1", { 售后回访: true, node: "交付结清" }), 条("f2", { 提醒: { 级别: "拿捏", 文字: "下一步 11-24" } })] });
     try {
       for (const id of ["f1", "f2"]) {

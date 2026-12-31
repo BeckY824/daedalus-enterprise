@@ -223,7 +223,7 @@ export default function EnterpriseImportTab() {
       }}
       columns={[
         // 导完的批记导完那一刻，不是试跑建批的时候
-        { title: "时间", width: 有跨年(概况.批次们.map((b) => b.完成时间 ?? b.时间)) ? 154 : 120, render: (_, b) => <span title={b.完成时间 ? `试跑于 ${smartTime(b.时间)}` : undefined}>{smartTime(b.完成时间 ?? b.时间)}</span> },
+        { title: "时间", width: 有跨年(概况.批次们.map((b) => b.完成时间 ?? b.时间)) ? 168 : 120, render: (_, b) => <span title={b.完成时间 ? `试跑于 ${smartTime(b.时间)}` : undefined}>{smartTime(b.完成时间 ?? b.时间)}</span> },
         { title: "来源", width: 150, render: (_, b) => `${来源名[b.来源] ?? b.来源} · ${类型说法(b)}` },
         {
           title: "状态",

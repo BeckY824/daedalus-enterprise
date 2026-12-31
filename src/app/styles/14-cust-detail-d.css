@@ -291,6 +291,8 @@ button.proj-miss-chip { color: var(--act); cursor: pointer; }
   .proj-fu-l > .proj-fu-dot { margin-inline: -1px; }
   .proj-fu-l > .proj-fu-i { order: -2; }
   .proj-fu-l > .proj-fu-as { order: -1; }
+  /* 上一年的沟通日期带年份、宽约 50：方式、发起先让到底，阶段标才不被切（T-1294，方式前头有图标） */
+  .proj-fu-m.is-year .proj-fu-l > :is(.proj-fu-way, .proj-fu-ini) { min-width: 0; }
 }
 .proj-fu-i { display: inline-flex; flex: none; font-size: var(--fs-body); }
 .proj-fu-who { color: var(--ink-soft); font-weight: var(--fw-strong); }

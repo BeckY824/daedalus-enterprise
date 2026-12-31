@@ -5,6 +5,7 @@
  *   判无效：照旧先弹框确认
  * 用 Playwright 的假时钟拨 8 秒，不真等
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -236,8 +237,7 @@ for (const [宽, 摆] of [[1280, "卡"], [390, "首页"]] as const)
       const 确定 = 弹.locator(".ant-modal-footer .ant-btn-dangerous");
       expect((await 确定.textContent())?.replace(/\s/g, "")).toContain("确定");
       expect(await 确定.isDisabled()).toBe(true);
-      await 弹.getByRole("combobox").click();
-      await page.locator(".ant-select-item-option", { hasText: "销售自述客户终止" }).click();
+      await 选到(page, 弹.getByRole("combobox"), "销售自述客户终止");
       expect(await 弹.getByTestId("proxy-proof-blocked").textContent()).toContain("你这里传不了");
       expect(await 弹.getByTestId("invalid-proof").count()).toBe(0);
       await page.evaluate(() => { (window as unknown as Record<string, unknown>).__reply = () => ({ ok: false, error: "请先补一条带附件的沟通" }); });

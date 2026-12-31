@@ -5,6 +5,7 @@
  *   不能改的人：没有通讯录同步那块，组织规则照旧第一
  *   Windows 1024 / 1280 / 1366：不横向撑出
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { 补全动作桩 } from "./helpers/action-stubs";
@@ -121,8 +122,7 @@ it("原型 st.switch：一项在存时只灰这一项（抽屉里这位的框）
     // 单 3 起业务线在成员抽屉里改：点成员行开抽屉，改小王的业务线，保存时设成员卡着不回
     await page.locator(".member-table tr.ant-table-row", { hasText: "小王" }).locator("td").nth(2).click();
     await page.getByTestId("member-drawer").waitFor();
-    await page.getByRole("combobox", { name: "小王 的业务线" }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "外贸" }).click();
+    await 选到(page, page.getByRole("combobox", { name: "小王 的业务线" }), "外贸");
     await page.locator(".ant-select-dropdown:visible").waitFor({ state: "detached" }).catch(() => {}); // 等下拉收完，慢机器上它会挡住「保存」
     await page.locator('[data-set-id="member.drawer.save"]').click();
     await expect.poll(() => page.getByRole("combobox", { name: "小王 的业务线" }).isDisabled()).toBe(true);

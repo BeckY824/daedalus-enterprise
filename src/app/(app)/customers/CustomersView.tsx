@@ -25,7 +25,7 @@ import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { CalendarOutlined, CopyOutlined, UserSwitchOutlined, TagsOutlined, DeleteOutlined, MoreOutlined, InboxOutlined, UserAddOutlined, RightOutlined } from "@/components/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { 合计文字 } from "@/lib/currency";
-import { smartTime, fmtDate, 成员选项, 成员选项带部门, 带暂停, 可选成员 } from "@/lib/utils";
+import { smartTime, 有跨年, fmtDate, 成员选项, 成员选项带部门, 带暂停, 可选成员 } from "@/lib/utils";
 import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
 import ListSearch from "@/components/ListSearch";
 import { RowLink, FollowStatusTag, PageHead, UserCell, DecisionStatusTag } from "@/components/ui";
@@ -1036,6 +1036,9 @@ export default 看别人时收(function CustomersView({
   // 连同 colgroup 的 col 一起收起、表格总宽也扣掉它们；动过「列」设置的按用户偏好由 JS 显隐（DataList 的 默认态按宽收）。三态开着是另一回事（那条一直收，不看宽）
   // 其余列的宽度（宽()）仍随 紧凑 在水合后换一次（只是宽窄，不增减列）
   const 宽 = (常: number, 三态开: number) => (紧凑 ? 三态开 : 常);
+  // 「最近跟进」有上一年的日子会写全年份，列照公海、线索列表放宽（T-1630 同款）；看到过一次就一直宽着，翻页时列序不来回跳
+  const [跨年过, set跨年过] = useState(false);
+  if (!跨年过 && 有跨年(rows.map((r) => r.lastFollowAt))) set跨年过(true);
   // D20：筛选行「只看…」胶囊同筛选控件一个高（32，.list-chip），不再各写各的内边距
   // L-新8：号码不再被省略号截掉——「联系电话」列宽按这一页最长的号码给（数字、+、空格按 0.62em，中文 1em；
   // 加格子左右留白 28 + 复制键和间隙 22 + 余量 4，见 phone-col-width.ts），150 起、260 封顶，再长的才省略、悬停看全
@@ -1219,7 +1222,7 @@ export default 看别人时收(function CustomersView({
     }]),
     // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列
     {
-      title: <span className="clamp-1">最近跟进</span>, 列名: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 跟进加宽 ? 246 : 宽(180, 148), 最小宽: 跟进加宽 ? 112 : 98, ...(企业 ? { 放不下靠前: "customerNo" } : {}),
+      title: <span className="clamp-1">最近跟进</span>, 列名: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 跟进加宽 ? 246 : 宽(180, 跨年过 ? 168 : 148), 最小宽: 跨年过 ? 168 : 跟进加宽 ? 112 : 98, ...(企业 ? { 放不下靠前: "customerNo" } : {}), // 168：「2026 年 12 月 28 日」147 + 内边距 16 + 留给 Windows / Linux 字体的几像素
       // 企业版点表头在全部筛选结果里排（1I，11-16）：正序 = 最久没跟进的在前，从没跟进过的最前
       ...(企业 ? { sorter: true, sortOrder: 跟进排序 === "follow-asc" ? "ascend" as const : 跟进排序 === "follow-desc" ? "descend" as const : null } : {}),
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人

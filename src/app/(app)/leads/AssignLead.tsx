@@ -425,7 +425,7 @@ export function AssignedOutButton() {
               render: (v: string | null, r) => (v === r.接手人 ? <span className="muted">同接手人</span> : v ?? <span className="muted">—</span>),
             },
             { title: "业务线", dataIndex: "line", width: 80, render: (v: string | null) => v ?? <span className="muted">不限</span> },
-            { title: "分配时间", dataIndex: "分配时间", width: 有跨年((行 ?? []).map((r) => r.分配时间)) ? 154 : 120, render: (v: string) => <span className="muted nowrap">{smartTime(v)}</span> },
+            { title: "分配时间", dataIndex: "分配时间", width: 有跨年((行 ?? []).map((r) => r.分配时间)) ? 168 : 120, render: (v: string) => <span className="muted nowrap">{smartTime(v)}</span> },
           ]}
         />
       </Modal>

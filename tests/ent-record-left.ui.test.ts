@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -419,8 +420,7 @@ it("负责人本人发起（转让要申请）：框标题照样叫「客户转�
     await 框.getByText("客户转让 · 客户A").waitFor();
     expect(await 框.getByText("申请移交").count()).toBe(0);
     expect(await 框.innerText()).toMatch(/接手人确认后生效.*7 天不确认自动作废/);
-    await 框.getByRole("combobox", { name: "转给谁" }).click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "同事乙" }).click();
+    await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), "同事乙");
     expect(await 框.getByRole("radio", { name: "客户要求" }).count()).toBe(1);
     await expect.poll(() => 框.getByRole("button", { name: /^发起转让$/ }).isDisabled(), { timeout: 5000 }).toBe(false);
     // 不再接力第二个框
