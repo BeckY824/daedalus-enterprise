@@ -4,7 +4,7 @@ import { 看全部 } from "@/lib/team-scope";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 软删一条 } from "@/lib/enterprise/soft-delete";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
-import { 交接中的客户 } from "@/lib/enterprise/handover-db";
+import { 移交中的项目, 项目移交中话 } from "@/lib/enterprise/handover-db";
 import { 跟着项目重算, type 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 步叫法 } from "@/lib/project/lead-verify-words";
@@ -20,7 +20,8 @@ export async function 项目删除拦(tx: Prisma.TransactionClient, p: 删项目
   // 待分配期间占着负责人一格的建的人不能删（P-转-21、X-68）；系统管理员照删
   if (待分配占位(按谁判, p)) return 待分配不能动;
   // 状态拦（X-74、P-删-10）：交接中客户的项目、验证中的线索不能删；客户只剩这一个项目不能单删（M-公海-14 不再有零项目客户）
-  if ((await 看全部(() => 交接中的客户([p.customerId], tx))).size) return "这个项目的客户正在转让交接中，先撤回交接或等接手人确认再删";
+  const 移交种 = (await 移交中的项目([p], tx)).get(p.id);
+  if (移交种) return `${项目移交中话(移交种)}，先撤回交接或等接手人确认再删`;
   const 验 = await 看全部(() => tx.entLeadVerify.findUnique({ where: { projectId: p.id }, select: { pending: true } }));
   if (验?.pending) return `这条线索在验证中（等${步叫法[验.pending] ?? 验.pending}），不能删；验证走完再删`;
   if (!(await 看全部(() => tx.project.count({ where: { customerId: p.customerId, id: { not: p.id } } })))) return 最后项目话;

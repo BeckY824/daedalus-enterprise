@@ -19,6 +19,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 领取 } from "@/app/(app)/customers/pool-actions";
+import { 先过审核话 } from "@/lib/project/handover";
 import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 冷却设置键, 导入入池理由 } from "@/lib/enterprise/return-cooldown";
 import { 放回公海, 领取公海项目, 领取公海项目们, 改项目 } from "@/lib/project/db";
@@ -149,7 +150,7 @@ describe("从入口走：转让、上级分配（审查 T-0975）", () => {
     invalidateSettingsCache();
     忘掉企业版范围();
   });
-  it("乙把手里的培育项目转让给甲：被拦、负责人没变；转给丙照旧能转", async () => {
+  it("乙把手里的培育项目转让给甲：被拦、负责人没变；转给丙不按 90 天拦，走审核（T-1777），系统管理员当场能转", async () => {
     const c = await 造客户(甲.id);
     成(await 以(甲, () => 放进公海([c], 原因)));
     到第(5);
@@ -159,7 +160,11 @@ describe("从入口走：转让、上级分配（审查 T-0975）", () => {
     const r = await 以(乙, () => 改项目(乙 as never, p, { ownerId: 甲.id }));
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("天内不能回到") });
     expect((await 项目of(p)).ownerId).toBe(乙.id);
-    成(await 以(乙, () => 改项目(乙 as never, p, { ownerId: 丙.id })));
+    expect(await 以(乙, () => 改项目(乙 as never, p, { ownerId: 丙.id }))).toMatchObject({ ok: false, error: 先过审核话 });
+    expect((await 项目of(p)).ownerId).toBe(乙.id);
+    const 总管 = await 造人("boss", "编造总管", "director");
+    忘掉企业版范围();
+    成(await 以(总管, () => 改项目(总管 as never, p, { ownerId: 丙.id })));
     expect((await 项目of(p)).ownerId).toBe(丙.id);
   });
   it("销管把公海里的培育项目分给甲：被拦、还在公海；分给丙照旧能分", async () => {

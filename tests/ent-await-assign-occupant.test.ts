@@ -17,6 +17,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 销售初判, 读线索验证 } from "@/lib/project/lead-verify";
 import { 改节点, 改项目, 终止进程, 删项目, 记项目沟通 } from "@/lib/project/db";
 import dayjs from "dayjs";
+import { 先过审核话 } from "@/lib/project/handover";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 默认组织规则 } from "@/lib/project/org-rules";
@@ -181,9 +182,10 @@ describe("待分配期间占位的建的人：不能记沟通、不能转让 / �
     expect((await 记项目沟通(接手, id, 向导())).ok).toBe(true);
   });
 
-  it("分配以后（标记清掉）原建档人若再成为负责人：沟通、转让照常", async () => {
+  it("分配以后（标记清掉）原建档人若再成为负责人：沟通照常；转让不再按待分配拦，走审核（T-1777），上级当场能转", async () => {
     const id = await 待分配线索({ awaitAssignAt: null });
     expect((await 记项目沟通(销售, id, 向导())).ok).toBe(true);
-    expect((await 改项目(销售, id, { name: "项目0", amount: 0, ownerId: 接手.id })).ok).toBe(true);
+    expect(await 改项目(销售, id, { name: "项目0", amount: 0, ownerId: 接手.id })).toMatchObject({ ok: false, error: 先过审核话 });
+    expect((await 改项目(组长, id, { name: "项目0", amount: 0, ownerId: 接手.id })).ok).toBe(true);
   });
 });

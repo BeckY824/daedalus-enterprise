@@ -143,6 +143,7 @@ import { 视图中跳过 } from "./view-as";
 import { 客户有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "./objection-guard";
 import type { 待裁定行 } from "./objection-guard";
 import { 已回复的, 是有效沟通, 读沟通附件们, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
+import { 忘掉没转成, 记没转成 } from "./reply-overdue-log";
 import { 没联系上的沟通, 有效顺延们, 还算顺延, 记顺延提醒, 顺延停表, 结束顺延, 作废出圈的顺延, type 顺延行 } from "./no-reach";
 import { 超时汇总文, 汇总转时, 转出汇总文 } from "./reply-overdue-digest";
 import { 读试过, 本轮排除 } from "./reply-overdue-tried"; import { 停用超时账, type 停用收法 } from "./reply-overdue-stopped";
@@ -985,8 +986,9 @@ export async function 起链截止(projectId: string, 现在: Date = new Date())
   return (await 起链截止们([projectId], 现在)).get(projectId) ?? null;
 }
 
-/** 起链截止 的整批版：项目、组织、换人记录、导入、跟过的各查一次，内存里逐条算。只读，从不抛（出错当没有） */
-export async function 起链截止们(projectIds: readonly string[], 现在: Date = new Date()): Promise<Map<string, Date>> {
+/** 起链截止 的整批版：项目、组织、换人记录、导入、跟过的各查一次，内存里逐条算。只读，从不抛（出错当没有）。
+ * 按人停表接管的按引擎算（和扫描同一个 停表该做）；负责人在停表中（关了接收）走不满的没有时刻，不进结果，要知道是哪几条就传 停着 收 */
+export async function 起链截止们(projectIds: readonly string[], 现在: Date = new Date(), 停着?: Set<string>): Promise<Map<string, Date>> {
   const 结果 = new Map<string, Date>();
   const ids = [...new Set(projectIds)];
   if (!ids.length) return 结果;
@@ -1010,15 +1012,20 @@ export async function 起链截止们(projectIds: readonly string[], 现在: Dat
       });
       if (!候选.length) return;
       const 跟过 = await 负责人跟过的(候选);
-      for (const p of 候选) {
+      const 停表 = await import("./stop-clock-settings");
+      const 停起 = await 停表.读停表接管(现在, true);
+      await 停表.带版本缓存(async () => { for (const p of 候选) {
         if (跟过.has(p.id)) continue;
         const { 基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
         const 口 = 在途算(基!, () => 首条口径(钟, p.ownerId, { since: 基!, overdueAt: null }));
+        // 起点传没调过的 基，和扫描一致（首条口径 会把起点挪到本人翻开的时刻，引擎自己会扣掉关着那段）
+        const 停 = 停起 && await 停表.停表该做(p.ownerId, { 按分配: true, since: 基!, overdueAt: null, overdue2At: null, 夜里照常: false }, 现在, 停起, true);
+        if (停) { if (停.收回) 结果.set(p.id, 停.收回); else 停着?.add(p.id); continue; }
         结果.set(p.id, 在途算(基!, () => 首条转出到期({ overdueAt: 首条提醒到期(口.since, 口.休息日照常) }, 口.休息日照常)));
-      }
+      } });
     });
   } catch {
-    结果.clear();
+    结果.clear(); 停着?.clear();
   }
   return 结果;
 }
@@ -1034,14 +1041,6 @@ export async function 起链话(projectIds: readonly string[], 现在: Date = ne
   for (const 止 of 止们.values()) { const 话 = 截止钟点话(止, 现在); 组.set(话, (组.get(话) ?? 0) + 1); }
   if (止们.size === 1) return `请在 ${[...组.keys()][0]} 前记录一条有效沟通`;
   return [...组].map(([话, n]) => `${n} 个线索项目请在 ${话} 前记录一条有效沟通`).join("；");
-}
-
-/** 同一条同一个原因的「没转成」日志只记一次（钟一分钟一遍，别刷屏） */
-const 记过没转成 = new Map<string, string>();
-function 记没转成(projectId: string, 为什么: string) {
-  if (记过没转成.get(projectId) === 为什么) return;
-  记过没转成.set(projectId, 为什么);
-  console.warn(`[超时自动转] ${projectId} 这次没转成，留在现负责人手上，下一遍再试：${为什么}`);
 }
 
 /** 扫一遍，回各做了几样。从不抛 */
@@ -1643,7 +1642,7 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
     if (r.挑不到) 记没人接({ id: p.id, 名: p.name, ownerId: 原, since, 为什么: r.error });
     return false;
   }
-  记过没转成.delete(p.id);
+  忘掉没转成(p.id);
   const 新 = r.接手人Id;
   // 链先记上（接手人从现在起算），客户、通知出错也不会再转一次
   await 记链(p.id, { anchorAt: 基, holderId: 新, since: 现在, overdueAt: null, tried: 新一轮 ? [原] : 本轮排除(试过, 原), transfers: transfers + 1, stoppedAt: null });

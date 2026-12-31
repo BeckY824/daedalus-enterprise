@@ -88,7 +88,6 @@ import { 定时分配令牌, 超时转令牌, 重复咨询转令牌 } from "@/li
 import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
 import { 公海按线开着, 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 刷新页面 } from "@/lib/revalidate-safe";
-
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 自动分配写时能用, 自动分配没开通话, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
@@ -101,7 +100,6 @@ type 目标 = { leadId: string; projectId?: undefined } | { projectId: string; l
 const 目标of = (x: { leadId?: unknown; projectId?: unknown }): 目标 | null =>
   typeof x.projectId === "string" && x.projectId ? { projectId: x.projectId } : typeof x.leadId === "string" && x.leadId ? { leadId: x.leadId } : null;
 const 没开 = (): { ok: false; error: string } => ({ ok: false, error: `规则「${规则名话("线索分配", !每人限额能用())}」没开：总管理在 设置 → 组织架构 里打开` });
-
 /** 规则开着才放行 */
 async function 进门() {
   if (!(await 规则开着("线索分配"))) return null;
@@ -385,7 +383,9 @@ async function 分项目给(
     // 界面看到的是「待分配」、现在已不是（别人刚分好，接手人没变也算）：不覆盖，说清现在在谁名下
     if (input.原待分配 === true && !p.awaitAssignAt && !p.pooledAt) return 已被分配之后(tx, p, { me, org, p });
     if (p.phase !== "线索" && !(input.分错线改派 && p.phase === "商机")) return { ok: false, error: "已经转了商机，不用再分：去「项目」里转让负责人" };
-    const 等错线 = input.分错线改派 ? null : await 等确认的分错线(tx, [p.customerId]); if (等错线) return { ok: false, error: 等错线 }; if (p.ownerId && !p.pooledAt && !p.awaitAssignAt && (await 名下挂着移交(tx, [p.customerId], p.ownerId))) return { ok: false, error: 客户移交中项目话 }; // T-1777：超时自动转也停，等移交了结
+    const 等错线 = input.分错线改派 ? null : await 等确认的分错线(tx, [p.customerId]); if (等错线) return { ok: false, error: 等错线 };
+    // T-1777：超时自动转也停，等移交了结
+    if (p.ownerId && !p.pooledAt && !p.awaitAssignAt && (await 名下挂着移交(tx, [p.customerId], p.ownerId))) return { ok: false, error: 客户移交中项目话 };
     if (p.result) return { ok: false, error: `这条新线索已经${p.result}，不用再分` };
     // 验证中不能改派（X-77）：分前看查过一次，弹框开着时可能刚进验证，事务里再查
     const 验证中 = await 验证中不能改派(tx, p.id);
@@ -1052,7 +1052,7 @@ async function 自动分一位客户(
   const 能 = await 能自动分配客户(me, org, c);
   if (!能.ok) return 能;
   // 同指定转让（assignSalesOwner）：正在移交的不能再转，名下有验证中的线索不能改派
-  if ((await 交接中的客户([c.id])).size) return { ok: false, error: "这位客户正在移交（等接手人确认），不能再转；要换人先撤回，或等对方拒收" };
+  if ((await 交接中的客户([c.id])).size) return { ok: false, error: "这位客户正在移交（等审核或接手人确认），不能再转；要换人先撤回，或等驳回、拒收" };
   const 验证中 = await 客户有验证中线索(prisma, [c.id]);
   if (验证中) return { ok: false, error: 验证中 };
   const r = await 自动分给(me, org, { projectId: 能.projectId }, null, "营销", c.salesOwnerId, undefined, undefined, undefined, 方向 ? { 线: 方向, 来源: "手动" } : undefined);

@@ -13,7 +13,7 @@ import { 存本人接收, 读本人接收, 读本人接收表, 本人不接收�
 import { 首条步后 } from "@/lib/enterprise/reply-overdue";
 import { setSetting } from "@/lib/settings";
 import {
-  停表开着, 设停表开关, 读停表起, 认停表设置, 存停表设置, 加请假, 改请假, 删请假, 设日例外, 读停表上下文, 下一步时刻, 能改停表, 停表此刻不接收,
+  停表开着, 设停表开关, 读停表起, 认停表设置, 存停表设置, 设日例外, 读停表上下文, 下一步时刻, 能改停表, 停表此刻不接收,
 } from "@/lib/enterprise/stop-clock-settings";
 import { 默认停表设置, 走表毫秒 } from "@/lib/enterprise/stop-clock-engine";
 
@@ -73,20 +73,7 @@ describe("现有设置不丢、读同一份", () => {
   });
 });
 
-describe("请假与按天点亮", () => {
-  it("增删改、日期校验；只能动自己名下那一段", async () => {
-    const a = await 建人("甲");
-    const b = await 建人("乙");
-    expect(await 加请假(a, `${日A}x`, 日A)).toMatch(/格式/);
-    expect(await 加请假(a, 日C, 日A)).toMatch(/不能晚于/);
-    expect(await 加请假(a, 日A, 日C)).toBeNull();
-    const 行 = await prisma.entReceiveLeave.findFirstOrThrow({ where: { userId: a } });
-    expect(await 改请假(b, 行.id, 日A, 日B)).toMatch(/没有/);
-    expect(await 改请假(a, 行.id, 日A, 日B)).toBeNull();
-    expect((await 读停表上下文(a)).请假).toEqual([{ 起: 日A, 止: 日B }]);
-    expect(await 删请假(a, 行.id)).toBe(true);
-    expect((await 读停表上下文(a)).请假).toEqual([]);
-  });
+describe("按天点亮", () => {
   it("点亮 / 点灭 / 清除", async () => {
     const a = await 建人("甲");
     const 休 = 北京日(await 找日(true)); // 点亮 / 点灭只许休息日；日A 是今天往后第 3 天，碰上工作日就被拒（原来写死偏移，是个随日期红的隐患）
@@ -109,19 +96,18 @@ describe("总开关：默认关；打开记起点；关着分配侧不多拦", (
     await 设停表开关(false, new Date(今天零点()));
     expect(await 停表开着()).toBe(false);
   });
-  it("分配侧：请假中的人，开关关着照旧能分、开着不能分；点灭那天同理；名单同一份", async () => {
+  it("分配侧：点灭那天，开关关着照旧能分、开着不能分；名单同一份", async () => {
     const a = await 建人("甲");
-    const 工作 = await 找日(false);
-    const 日串 = 北京日(工作);
+    const 休 = await 找日(true);
     await 存本人接收(a, { 接收: true, 周末假日接收: true });
-    await 加请假(a, 日串, 日串);
-    expect(await 本人不接收问题(a, 工作)).toBeNull();
-    expect(await 本人不接收名单(工作)).not.toContain(a);
+    await 设日例外(a, 北京日(休), false);
+    expect(await 本人不接收问题(a, 休)).toBeNull();
+    expect(await 本人不接收名单(休)).not.toContain(a);
     await 设停表开关(true, new Date(今天零点()));
-    expect(await 本人不接收问题(a, 工作)).not.toBeNull();
-    expect(await 本人不接收名单(工作)).toContain(a);
-    // 主动领取不看请假（只拦「接收 = 关」，和原来一样）
-    expect(await 本人不接收问题(a, 工作, "主动")).toBeNull();
+    expect(await 本人不接收问题(a, 休)).not.toBeNull();
+    expect(await 本人不接收名单(休)).toContain(a);
+    // 主动领取不看点灭（只拦「接收 = 关」，和原来一样）
+    expect(await 本人不接收问题(a, 休, "主动")).toBeNull();
   });
   it("分配侧周末 / 节假日分开：只开周末的人，休息日若是周一到周五放假则不接", async () => {
     const a = await 建人("甲");

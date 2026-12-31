@@ -38,7 +38,7 @@ import { describeProposal, missingFields, 只留选中的改动, 可改字段表
 import { 联系方式格, ShotThumb, Field, useViewAs, 找对话框, 删除走申请话 } from "@/components/ProposalCardParts";
 import { 认出备注里的号码 } from "@/lib/enterprise/remark-numbers";
 import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib/enterprise/assign-line";
-import { useCreateLineLock } from "@/app/(app)/customers/use-line-lock";
+import { useCreateLineLock } from "./use-line-lock";
 import { 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
 import { 查重提示 } from "@/lib/enterprise/contact-format"; import FollowCardContact from "./FollowCardContact"; import FollowContactAsk, { useContactAsk } from "./FollowContactAsk"; import { 已记进程话, 卡上附带 } from "@/lib/enterprise/follow-contact-gate-words";

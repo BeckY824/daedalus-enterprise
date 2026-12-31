@@ -124,6 +124,36 @@ describe("周末白天计时：谁计、谁不计", () => {
     expect(await 超时转扫一遍(时(3, "09:00"))).toMatchObject({ 提醒: 1 });
   });
 
+  it("按人停表开着、周六分来、中途关了接收再打开：首页写的收回时刻就是扫描真收回的时刻", async () => {
+    const { 设停表开关, 存停表设置 } = await import("@/lib/enterprise/stop-clock-settings");
+    const { 待回复客户of } = await import("@/lib/enterprise/reply-notice");
+    await 开总开关(true, 时(0, "09:00"));
+    const { 写能力开关 } = await import("@/lib/capability-store");
+    await 写能力开关("receive-calendar", true); // 按周末接收停走表是接收日历那一档才有的
+    invalidateSettingsCache();
+    await 设停表开关(true, 时(0, "09:00"));
+    const id = await 分来线索(甲, 时(1, "10:00"));
+    await 存停表设置(甲.id, { 接收: false }, 时(1, "10:20"));
+    expect((await 待回复客户of(甲.id, 时(1, "10:25")))!.最早).toMatchObject({ projectId: id, 截止话: "停表中，暂不计时" });
+    await 存停表设置(甲.id, { 接收: true }, 时(1, "14:00"));
+    expect((await 待回复客户of(甲.id, 时(1, "14:05")))!.最早!.截止于).toBe(时(1, "15:10").toISOString());
+    expect(await 扫于(时(1, "14:09"))).toMatchObject({ 提醒: 0 });
+    expect(await 扫于(时(1, "14:10"))).toMatchObject({ 提醒: 1 });
+    expect(await 扫于(时(1, "14:40"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 扫于(时(1, "15:09"))).toMatchObject({ 转出: 0 });
+    expect(await 扫于(时(1, "15:10"))).toMatchObject({ 转出: 1 });
+  });
+
+  it("按人停表总开关打开之前分来的那条：第一次提醒按旧算法，首页写的也是", async () => {
+    const { 设停表开关, 存停表设置 } = await import("@/lib/enterprise/stop-clock-settings");
+    const { 待回复客户of } = await import("@/lib/enterprise/reply-notice");
+    await 分来线索(甲, 时(3, "10:00"));
+    await 设停表开关(true, 时(3, "10:05"));
+    await 存停表设置(甲.id, { 接收: false }, 时(3, "10:06"));
+    expect((await 待回复客户of(甲.id, 时(3, "10:10")))!.最早!.截止于).toBe(时(3, "11:30").toISOString());
+    expect(await 扫于(时(3, "10:30"))).toMatchObject({ 提醒: 1 });
+  });
+
   it("开着周末接收的人：周六 10:00 拿到 → 10:30 提醒、11:00 再提醒、11:30 收回转给下一位；周末白天照走", async () => {
     await 开总开关(true, 时(0, "09:00"));
     const id = await 分来线索(甲, 时(1, "10:00"));

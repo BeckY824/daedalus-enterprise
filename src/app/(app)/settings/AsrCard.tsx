@@ -20,8 +20,8 @@ const 读GB = (字节: number) => (字节 >= 1024 ** 3 ? `${(字节 / 1024 ** 3)
 
 const 密钥话: Record<转写设置概况["密钥"], string> = {
   已配置: "已配置（服务器环境）",
-  未配置: "未配置：要在服务器上写好腾讯云密钥再重启",
-  解不开: "解不开：服务器换过 auth-secret，要重新写一次密钥",
+  未配置: "还没配好，请联系我们",
+  解不开: "读不出来，要重新配，请联系我们",
   假通道: "假通道（测试用，不连腾讯云）",
 };
 
@@ -79,7 +79,7 @@ export function useAsrSwitch(读 = true) {
       checked={显(沟通.开, "沟通")}
       loading={忙 === "沟通"}
       disabled={!概况.能改 || (!沟通.开 && !齐了)}
-      title={!沟通.开 && !齐了 ? "密钥、ffmpeg 都好了才能打开" : undefined}
+      title={!沟通.开 && !齐了 ? "录音转写就绪后才能打开" : undefined}
       onChange={(开) => void 先变(沟通.开, 开, () => 包("沟通", () => 设沟通录音开关(开), (r) => { set概况(r.概况); 就地.success(开 ? "沟通录音已打开" : "沟通录音已关掉，已存的照常能听"); }), "沟通")}
       className="asr-switch"
       checkedChildren="开"
@@ -120,7 +120,7 @@ export default function AsrCard() {
     }
     return false;
   };
-  const 没好 = [概况.密钥 !== "已配置" && 概况.密钥 !== "假通道" && `腾讯云密钥${密钥话[概况.密钥]}`, !概况.ffmpeg.ok && `录音处理（ffmpeg）${概况.ffmpeg.话}`].filter(Boolean).join("；");
+  const 没好 = [概况.密钥 !== "已配置" && 概况.密钥 !== "假通道" && `语音识别的接入信息${密钥话[概况.密钥]}`, !概况.ffmpeg.ok && "录音处理组件没装好，请联系我们"].filter(Boolean).join("；");
   const 打不开因 = <div className="mcp-hint" data-testid="asr-why-off">现在打不开。{没好}</div>;
   const 上次 = 概况.上次测试;
   const 沟通 = 概况.沟通;

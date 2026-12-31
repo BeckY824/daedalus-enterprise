@@ -3,6 +3,7 @@
  * 磁盘满是假的：写状态临时文件时先建出一个空文件再抛 ENOSPC，和真磁盘满一样。时钟从 1970 起点推，不碰网络。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -122,7 +123,7 @@ describe("飞书超时，说不清收没收到：隔 60 分钟再试", () => {
     await 跑段(0, 60);
     expect(含("服务挂了")).toHaveLength(1);
     await 跑段(62, 118);
-    expect(含("仍然不通")).toHaveLength(1);
+    expect(含("仍然不通")).toHaveLength(2); // T-1057：服务挂了超时后 10 分钟先补一次，之后隔 60 分钟
     通 = true;
     await 跑段(120, 178);
     expect(含("服务探活恢复")).toHaveLength(1);
@@ -163,5 +164,115 @@ describe("飞书超时，说不清收没收到：隔 60 分钟再试", () => {
     模式 = "ok";
     await 跑段(60, 130);
     expect(含("配置提醒")).toHaveLength(2);
+  });
+});
+
+describe("退路有两处：临时目录和内存盘（T-1057）", () => {
+  let 内存 = "";
+  beforeEach(() => {
+    内存 = path.join(根, "shm"); // 假的内存盘，不碰真的 /dev/shm
+    fs.mkdirSync(内存);
+  });
+  const 时刻: Record<string, number[]> = {};
+  /** 同 跑段，带内存盘，并记下每类消息是第几分钟发的 */
+  const 跑 = async (起: number, 止: number) => {
+    for (let m = 起; m <= 止; m += 2) {
+      const 前 = 收.length;
+      await 运行({ 目录, 现在: T0 + m * 分, 取, 输出: () => {}, 内存盘: 内存 });
+      for (const x of 收.slice(前)) for (const 词 of ["服务挂了", "仍然不通", "服务探活恢复"]) if (x.文.includes(词)) (时刻[词] ??= []).push(m);
+    }
+  };
+  beforeEach(() => { for (const k of Object.keys(时刻)) delete 时刻[k]; });
+  const 清临时 = () => { for (const f of fs.readdirSync(path.join(根, "tmp"))) fs.rmSync(path.join(根, "tmp", f)); };
+  const 十天 = 10 * 24 * 60;
+
+  it("两处盘都满时记内存盘，次数照旧", async () => {
+    数据盘满 = true; 临时盘满 = true; 通 = false;
+    await 跑(0, 40);
+    expect(时刻["服务挂了"]).toEqual([2]);
+    expect(含("状态写不了")).toHaveLength(1);
+  });
+
+  it("临时目录被清掉后不再多发「已恢复」", async () => {
+    数据盘满 = true; 临时盘满 = true; 通 = false;
+    await 跑(0, 6);
+    数据盘满 = false; 临时盘满 = false;
+    await 跑(8, 10);
+    通 = true;
+    await 跑(12, 20);
+    清临时();
+    await 跑(十天, 十天 + 10);
+    清临时();
+    await 跑(2 * 十天, 2 * 十天 + 6);
+    expect(时刻["服务探活恢复"]).toEqual([12]);
+  });
+
+  it("临时目录被清掉后，同一次故障不重复发「服务挂了」", async () => {
+    数据盘满 = true; 临时盘满 = true;
+    await 跑(0, 6);
+    数据盘满 = false; 临时盘满 = false;
+    await 跑(8, 20);
+    通 = false;
+    await 跑(十天, 十天 + 6);
+    清临时();
+    await 跑(十天 + 8, 十天 + 20);
+    expect(时刻["服务挂了"]).toEqual([十天 + 2]);
+  });
+
+  it("同一轮里先记进临时目录、随后改记内存盘：不多补一条", async () => {
+    数据盘满 = true; 通 = false;
+    await 跑(0, 0);
+    // 下一轮临时目录只再写得进 2 次，之后写满
+    const 现写 = vi.mocked(fs.writeFileSync).getMockImplementation()!;
+    let 次 = 0;
+    vi.mocked(fs.writeFileSync).mockImplementation((...参) => {
+      if (String(参[0]).startsWith(path.join(根, "tmp")) && ++次 > 2) 临时盘满 = true;
+      return 现写(...参);
+    });
+    await 跑(2, 14);
+    expect(临时盘满).toBe(true);
+    expect(时刻["服务挂了"]).toEqual([2]);
+    expect(时刻["仍然不通"]).toBeUndefined();
+  });
+
+  it("「服务挂了」超时：10 分钟补一次，再超时回到 60 分钟", async () => {
+    通 = false; 模式 = "超时";
+    await 跑(0, 74);
+    expect(时刻["服务挂了"]).toEqual([2]);
+    expect(时刻["仍然不通"]).toEqual([12, 72]);
+  });
+
+  it("旧格式的状态和退路照常用：不多发", async () => {
+    通 = false;
+    fs.writeFileSync(path.join(目录, "alert-state.json"), JSON.stringify({ health: { "http://127.0.0.1:3010/api/health": { fails: 5 } }, alerts: {} }));
+    await 跑(0, 0);
+    const 状态 = JSON.parse(fs.readFileSync(path.join(目录, "alert-state.json"), "utf8"));
+    expect(Object.keys(状态.alerts).some((k) => k.startsWith("R4:"))).toBe(true);
+    for (const 条 of Object.values(状态.alerts) as Record<string, unknown>[]) delete 条.不清;
+    fs.writeFileSync(path.join(目录, "alert-state.json"), JSON.stringify(状态));
+    收 = [];
+    await 跑(2, 58);
+    expect(含("服务")).toHaveLength(0);
+    // 旧版退路只写一个时刻
+    const 名 = `ent-alert-unwritable-${process.getuid?.() ?? "u"}-${crypto.createHash("sha1").update(path.resolve(目录)).digest("hex").slice(0, 12)}`;
+    fs.writeFileSync(path.join(根, "tmp", 名), String(T0 + 58 * 分));
+    数据盘满 = true;
+    await 跑(60, 60);
+    expect(含("状态写不了")).toHaveLength(0);
+  });
+
+  it("AI 域名不认识一天提醒一次，别的夜扫连续失败照旧每小时", async () => {
+    配("ALERT_HEALTH_URLS=\n");
+    const 记 = (m: number) => {
+      const at = new Date(T0 + m * 分 - 1000).toISOString();
+      for (const [name, route] of [["AiBalanceHostUnknown", "夜扫/AI 余额提醒"], ["Error", "夜扫/别的任务"]]) fs.appendFileSync(path.join(目录, "telemetry", `tel-${at.slice(0, 10)}.p1.jsonl`), JSON.stringify({ t: at, k: "err", src: "server", type: "夜扫任务出错", name, route, n: 3 + m / 30 }) + "\n");
+    };
+    for (let m = 0; m <= 25 * 60; m += 30) {
+      记(m);
+      await 跑(m, m);
+    }
+    const 条数 = (词: string) => 收.filter((x) => x.文.startsWith("[告警") && x.文.includes(词)).length;
+    expect(条数("AI 余额提醒")).toBe(2);
+    expect(条数("别的任务")).toBeGreaterThan(20);
   });
 });

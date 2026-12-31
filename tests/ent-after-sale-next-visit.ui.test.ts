@@ -3,7 +3,8 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
-import { 补全动作桩 } from "./helpers/action-stubs";
+import { 补全动作桩, 项目移交桩 } from "./helpers/action-stubs";
+import { 下拉选 } from "./helpers/click-until";
 /*
   E-283 第 1 条：项目页「记售后回访」（RecordFollowModal 售后态）加「下次回访（选填）」——
   能排的人（p.能排下次回访：客户负责人、这位客户下项目的负责人）摆日期格，选了保存带 下次回访: YYYY-MM-DD，回执说排在哪天；
@@ -14,6 +15,7 @@ const plugin: Plugin = { name: "after-sale-next-visit", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   const 空跑 = "async()=>({ok:true})";
   stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f,认可回复动作=f,撤回认可动作=f,改一句动作=f;");
+  for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, ""));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
@@ -25,7 +27,7 @@ const plugin: Plugin = { name: "after-sale-next-visit", setup(b) {
   stub(/contract-actions$/, 补全动作桩("src/app/(app)/projects/[id]/contract-actions.ts", ""));
   stub(/proof-actions$/, 补全动作桩("src/packs/finance/ui/projects/id/proof-actions.ts", ""));
   stub(/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
-  stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
+  stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,卡点登记料Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=f,解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=f,解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
@@ -223,10 +225,7 @@ it("登录失效时「新建沟通」框叫先复制：旁边有复制钮，字�
   try {
     await page.evaluate(() => { (window as unknown as { __抛: boolean }).__抛 = true; });
     await 框.getByLabel("做了什么、结论是什么").or(框.getByLabel("沟通内容")).first().fill("聊了报价的事，客户要再看看");
-    await 框.locator('[data-fk="对接联系人"] .ant-select').click();
-    await expect.poll(() => page.locator(".ant-select-dropdown.ant-slide-up-enter, .ant-select-dropdown.ant-slide-up-appear").count()).toBe(0); // 下拉还在展开就点会点空（T-1303）
-    await page.locator(".ant-select-dropdown").getByTitle("联系人甲").click();
-    await expect.poll(() => 框.locator('[data-fk="对接联系人"]').innerText()).toContain("联系人甲");
+    await 下拉选(page, 框.locator('[data-fk="对接联系人"]'), "联系人甲");
     await 框.getByLabel("下一步计划").fill("发报价单");
     await 框.locator(".ant-modal-footer .ant-btn-primary").click();
     await 框.getByText("登录已失效，先复制写好的字").waitFor();

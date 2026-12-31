@@ -3,7 +3,7 @@
  *
  * 改的就是本人自己那一格（receive-self.ts），不另存一份管理员的值：改完本人仍能自己再拨（E-1240 回 二.4「每个人仍然能自己关」），谁后存以谁为准。
  * 和「参与：暂停 / 禁止」、回收满暂停是两回事：那两种优先，这里打开也不解除（预览里点名）。
- * E-1141 第 3 条「本人拨」只对单个人的日常拨动仍然成立；日历、请假、夜间等没有批量入口。
+ * E-1141 第 3 条「本人拨」只对单个人的日常拨动仍然成立；日历、夜间等没有批量入口。
  * 只被批量改过的格带「管理员改」标记，不算本人动过（新成员首登提示照弹，E-1240 回 二.2）。
  * 写和本人自己拨走同一个 写一人接收（同一口径记翻开时刻、追加设置版本），所以手上的线索不动、已走的计时不倒算。
  */
@@ -13,9 +13,8 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 本人接收key, 写一人接收, 认一人, 读本人接收表 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
-import { 北京日, 刷新公司自定日 } from "./cn-workday";
 import { 认停表设置 } from "./stop-clock-version";
-import { 停表开着, 真日历, 读请假 } from "./stop-clock-settings";
+import { 停表开着 } from "./stop-clock-settings";
 import { 接收日历开着, 付费项话 } from "./receive-tier";
 import { 参与状态表, 自动分配池, 读线部门 } from "./assign-eta";
 import { 两条线 } from "./assign-line";
@@ -64,14 +63,14 @@ async function 名单(操作人id: string, ids: readonly string[]): Promise<{ �
 }
 const 本来话 = (开: boolean) => `本来就是${开 ? "开" : "关"}着的`;
 
-export type 批量预览 = { 要改: string[]; 跳过: 跳过的人[]; /** 关掉后没人能接新线索的业务线；只有休息日没人的带上时段（内贸周末、内贸节假日、内贸周末、节假日） */ 没人接: string[]; /** 打开了也还分不到的人和原因 */ 仍停: 跳过的人[]; /** 打开了「接收新线索」，但周末 / 节假日那一项关着、休息日仍不分的人 */ 休息日仍不分: 跳过的人[]; /** 周末、节假日原来不一样，这次会被改成一样的 */ 会变一样: string[]; 停表: boolean; /** 付费接收日历开着：单独点亮 / 点灭、请假压过这两项 */ 日历: boolean; /** 规则「周末白天计时」开着：手上线索休息日计不计时也看这两项（weekend-clock.ts） */ 周末计时: boolean };
+export type 批量预览 = { 要改: string[]; 跳过: 跳过的人[]; /** 关掉后没人能接新线索的业务线；只有休息日没人的带上时段（内贸周末、内贸节假日、内贸周末、节假日） */ 没人接: string[]; /** 打开了也还分不到的人和原因 */ 仍停: 跳过的人[]; /** 打开了「接收新线索」，但周末 / 节假日那一项关着、休息日仍不分的人 */ 休息日仍不分: 跳过的人[]; /** 周末、节假日原来不一样，这次会被改成一样的 */ 会变一样: string[]; 停表: boolean; /** 付费接收日历开着：单独点亮 / 点灭压过这两项 */ 日历: boolean; /** 规则「周末白天计时」开着：手上线索休息日计不计时也看这两项（weekend-clock.ts） */ 周末计时: boolean };
 /** 点确定之前给人看的：改几个、跳过谁、关完还有没有人接。只读 */
 export async function 预览批量接收(操作人id: string, ids: readonly string[], 项: 批量项, 开: boolean, 现在: Date = 接收现在()): Promise<批量预览> {
   const [{ 能改, 跳过 }, 表, 停, org, 停表, 设, 周末计时] = await Promise.all([名单(操作人id, ids), 读本人接收表(), 参与状态表(), 权限组织(), 停表开着(), 读线部门(), 规则开着("周末白天计时")]);
   const 要改 = 能改.filter((p) => 现值(表[p.id], 项) !== 开);
   for (const p of 能改) if (!要改.includes(p)) 跳过.push({ name: p.name, 因: 本来话(开) });
   const 关的 = new Set(要改.map((p) => p.id));
-  const 日历 = 接收日历开着(), 今 = 北京日(现在);
+  const 日历 = 接收日历开着();
   // 这个人休息日哪几段接（不看总开关）：停表关着只认合并的那一格；停表开、日历没开休息日不挡分配（标准版分配上下文）；都开着周末、节假日分开看
   const 休接 = (格: unknown): Record<"周末" | "节假日", boolean> => {
     if (停表) return 日历 ? 认停表设置(格) : { 周末: true, 节假日: true };
@@ -79,14 +78,8 @@ export async function 预览批量接收(操作人id: string, ids: readonly stri
     return { 周末: v, 节假日: v };
   };
   const 池们 = 开 || !org || !要改.length ? [] : 两条线.map((线) => ({ 线, 池: 自动分配池(org, null, 线, 设) }));
-  const 看假 = 停表 && 日历; // 请假只在停表 + 付费日历都开着时才挡分配
-  const 假 = 看假 ? await 读请假([...new Set(开 ? 要改.map((p) => p.id) : 池们.flatMap((x) => x.池))]) : new Map<string, { 起: string; 止: string }[]>();
-  const 今天请假 = (id: string) => !认停表设置(表[id]).请假 && !!假.get(id)?.some((x) => x.起 <= 今 && 今 <= x.止);
-  if (看假) await 刷新公司自定日();
-  const 今类 = 看假 ? 真日历().日类型(今) : null;
   const 接得了 = (id: string, 段: 接收段, 改前 = false) => {
     if (停[id] || (!改前 && 关的.has(id)) || !认停表设置(表[id]).接收) return false;
-    if ((!段 || 段 === 今类) && 今天请假(id)) return false; // 今天的假只说明今天这类日子：工作日请假不等于周末没人
     return !段 || 休接(表[id])[段];
   };
   const 没人接 = 池们.flatMap(({ 线, 池 }) => {
@@ -101,7 +94,6 @@ export async function 预览批量接收(操作人id: string, ids: readonly stri
     const 格 = 认停表设置(表[p.id]), 因们: string[] = [];
     if (停[p.id]) 因们.push("在「线索分配」里是暂停 / 禁止或回收次数已满");
     if (项 !== "接收" && !格.接收) 因们.push("「接收新线索」关着");
-    if (今天请假(p.id)) 因们.push("正在请假");
     return 因们.length ? [{ name: p.name, 因: 因们.join("，") }] : [];
   });
   const 休息日仍不分 = !开 || 项 !== "接收" ? [] : 要改.flatMap((p) => {

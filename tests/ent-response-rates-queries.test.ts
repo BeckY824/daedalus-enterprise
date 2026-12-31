@@ -29,7 +29,7 @@ import { 按人三率 } from "@/lib/enterprise/response-rates";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 设停表开关, 加请假, 设日例外, 存停表设置 } from "@/lib/enterprise/stop-clock-settings";
+import { 设停表开关, 设日例外, 存停表设置 } from "@/lib/enterprise/stop-clock-settings";
 import { 北京日, 设公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
 
 const 天 = 86_400_000;
@@ -39,7 +39,7 @@ const 时 = (第几天: number, 点: number, 分 = 0) => new Date(周一 + 第�
 const 段 = { from: 时(-7, 0), to: 时(21, 0) };
 const 现在 = 时(14, 12);
 
-/** 六种人轮着造：没版本行的普通人、请假、约夜里回复（开夜间）、周末点灭、改过开关、没版本行但没回 */
+/** 六种人轮着造：没版本行的普通人、关过两天接收、约夜里回复（开夜间）、周末点灭、改过开关、没版本行但没回 */
 async function 造(人数: number) {
   await resetDb();
   invalidateSettingsCache();
@@ -52,7 +52,7 @@ async function 造(人数: number) {
     人们.push(u.id);
     const c = await prisma.customer.create({ data: { name: `测试句数公司${i}`, phone: `139001${String(i).padStart(5, "0")}`, salesOwnerId: u.id } });
     const 类 = i % 6;
-    if (类 === 1) await 加请假(u.id, 北京日(时(0, 12)), 北京日(时(1, 12)), 时(-7, 1));
+    if (类 === 1) { await 存停表设置(u.id, { 接收: false }, 时(-7, 1)); await 存停表设置(u.id, { 接收: true }, 时(2, 9)); }
     if (类 === 2) await 存停表设置(u.id, { 夜间: true }, 时(-7, 1));
     if (类 === 3) await 设日例外(u.id, 北京日(时(5, 12)), false, 时(-7, 1));
     if (类 === 4) await 存停表设置(u.id, { 周末: false }, 时(-7, 1));

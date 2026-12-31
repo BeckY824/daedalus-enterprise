@@ -36,7 +36,7 @@ beforeAll(async () => {
       const 类=()=>({待写:0,新建:0,更新:0,没变:0,并入:0,跳过:0,提醒:0});
       window.__报告={来源:'excel',生成于:时,文件:[{名:'示例名单.xlsx',实体:'customer',行数:5,提醒:[]}],提醒:[],合计:{记录:5,待写:5,跳过:0,提醒:0},
         按类:Object.fromEntries(实体顺序.map((e)=>[e,e==='customer'?{...类(),待写:5,更新:5}:类()])),问题:[],问题总数:0,问题分类:[],
-        映射:{列:{},值:[],负责人:[],默认负责人:{id:'',名:''}},样例:{},公海:null,预演:null};
+        映射:{列:{},值:[],负责人:[],默认负责人:{id:'',名:''}},样例:{},预演:null};
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><企业/></BusinessProvider></App></ConfigProvider>);
     };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;

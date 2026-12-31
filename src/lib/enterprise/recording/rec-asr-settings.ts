@@ -94,7 +94,7 @@ export async function 读转写设置(me: 人): Promise<转写设置概况 | { o
 /** 打开前要密钥在、ffmpeg 自检过；都好了 = null（点评、沟通录音两个开关共用） */
 async function 没配好话(): Promise<string | null> {
   const 密钥 = await 通道密钥状态();
-  if (!密钥齐(密钥)) return 密钥 === "解不开" ? "服务器上的密钥解不开（换过 auth-secret），要重新写密钥" : "服务器还没配腾讯云密钥，配好、重启后再打开";
+  if (!密钥齐(密钥)) return 密钥 === "解不开" ? "语音识别的接入信息读不出来，要重新配，请联系我们" : "语音识别的接入信息还没配好，请联系我们";
   const 检 = await ffmpeg自检();
   return 检.ok ? null : `${检.话}，装好后再打开`;
 }
@@ -137,7 +137,7 @@ export async function 重试转写失败(me: 人): Promise<{ ok: true; 重试了
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能重试（切换视图时不能重试）" };
   const 用途们 = await 开着的用途();
   if (!用途们.length) return { ok: false, error: "录音点评还没打开" };
-  if (!(await 录音可用(用途们[0]))) return { ok: false, error: "语音转文字还没配好（密钥、ffmpeg 或磁盘空间），先处理再重试" };
+  if (!(await 录音可用(用途们[0]))) return { ok: false, error: "语音转文字还没就绪，请联系我们处理后再重试" };
   // 多取一些：项目没了、录的人已不能动项目的跳过，不占 20 条的名额
   const 行们 = await defaultClient.entCoachRecording.findMany({ where: 转写失败条件(用途们), select: { id: true, purpose: true, projectId: true, authorId: true }, orderBy: { endedAt: "asc" }, take: 一次重试上限 * 5 });
   const org = await 读组织();
@@ -200,7 +200,7 @@ export async function 测转写连接(me: 人, opt: { 等毫秒?: number; 间隔
   if (!有规矩("教练")) return { ok: false, error: "只有企业版能用" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能测（切换视图时不能测）" };
   const 通道 = await 选通道();
-  if (!通道) return { ok: false, error: "服务器还没配腾讯云密钥（或者解不开），测不了" };
+  if (!通道) return { ok: false, error: "语音识别的接入信息还没配好，测不了，请联系我们" };
   const 检 = await ffmpeg自检();
   if (!检.ok) return { ok: false, error: 检.话 };
   const 目录 = 样例目录();

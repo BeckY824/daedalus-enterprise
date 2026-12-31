@@ -1,5 +1,6 @@
 import type { MenuProps } from "antd";
 import { 独自一人 } from "@/lib/utils";
+import { 移交中灰话 } from "@/lib/enterprise/project-handover-text";
 import type { 项目详情Props } from "./ProjectDetail";
 
 /**
@@ -20,11 +21,14 @@ export type 项目菜单项 = { key: 项目动作键; 字: string; /** 灰着的
 export const 等复核说法 = (p: 项目详情Props["p"]) =>
   p.线索验证?.待 === "市场复核" ? "等管理员复核" : p.线索验证?.待 === "总管理终判" ? "等管理员最终确认" : undefined;
 
+/** 这个项目正在移交：负责人本人不能再转（先撤回）；上级、管理照旧能直接转，那笔移交随之作废（T-1777） */
+const 移交挡转 = (p: 项目详情Props["p"]) => !!p.移交中 && !!p.转让要;
+
 /** 企业版换负责人（10-30 / 11-01）：按 能转让 给，和 lib/project/db.ts 改项目 同一个判断；公海里的、只有自己一个人时不给 */
-export const 能项目转让 = (p: 项目详情Props["p"], 候选: 项目详情Props["候选"]) => !!(p.企业版 && !p.pooled && p.能转让 && !独自一人(候选, p.ownerId));
+export const 能项目转让 = (p: 项目详情Props["p"], 候选: 项目详情Props["候选"]) => !!(p.企业版 && !p.pooled && p.能转让 && !移交挡转(p) && !独自一人(候选, p.ownerId));
 
 /** 1213A：转让入口摆着但这位转不了：项目转让灰着，悬停写原因（企业版、不在公海、有原因才给） */
-export const 项目转让灰话 = (p: 项目详情Props["p"]): string | null => (p.企业版 && !p.pooled && !p.能转让 && p.转让不给) || null;
+export const 项目转让灰话 = (p: 项目详情Props["p"]): string | null => (p.企业版 && !p.pooled && (移交挡转(p) ? 移交中灰话(p.移交中!) : !p.能转让 && p.转让不给)) || null;
 
 export function 项目菜单项们({ p, 候选 }: Pick<项目详情Props, "p" | "候选">): 项目菜单项[] {
   const 项们: 项目菜单项[] = [];
@@ -34,12 +38,12 @@ export function 项目菜单项们({ p, 候选 }: Pick<项目详情Props, "p" | 
   else if (项目转让灰话(p)) 项们.push({ key: "transfer", 字: "项目转让", 灰: 项目转让灰话(p) ?? undefined });
   if (p.能放公海) {
     const 等 = 等复核说法(p);
-    项们.push({ key: "pool", 字: "项目退回公海", 注: "只退回当前项目，客户不动", 灰: 等 ? `${等}，暂时不能退回公海` : undefined });
+    项们.push({ key: "pool", 字: "项目退回公海", 注: "只退回当前项目，客户不动", 灰: p.移交中 ? 移交中灰话(p.移交中) : 等 ? `${等}，暂时不能退回公海` : undefined });
   }
   if (p.能换客户) 项们.push({ key: "move", 字: "换客户", 注: "项目挂错了客户：连沟通、项目联系人挪到另一位客户" });
   if (p.并进) 项们.push({ key: "merge", 字: "并进另一个项目", 注: 并进说明, 灰: p.并进.灰 });
   if (p.跨并) 项们.push({ key: "xmerge", 字: "把同事的项目并进来", 注: 跨并说明, 灰: p.跨并.灰 });
-  if (p.能删) 项们.push({ key: "delete", 字: p.删除设定?.申请 ? "申请删除项目" : "删除项目", 危险: true });
+  if (p.能删) 项们.push({ key: "delete", 字: p.删除设定?.申请 ? "申请删除项目" : "删除项目", 危险: true, 灰: p.移交中 ? 移交中灰话(p.移交中) : undefined });
   return 项们;
 }
 

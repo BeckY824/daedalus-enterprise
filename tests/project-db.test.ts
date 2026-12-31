@@ -14,6 +14,7 @@ import {
   异常类别字典, 加异常类别, 改异常类别, 默认异常类别们, 放回公海, 领取公海项目, 公海超时收回, 持有数, 各人持有数,
   回邀请, 待我回的邀请, 记项目沟通,
 } from "@/lib/project/db";
+import { 先过审核话 } from "@/lib/project/handover";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 限定条件 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
@@ -422,9 +423,9 @@ describe("业务员看得到哪些项目（团队范围）", () => {
 });
 
 describe("编辑项目", () => {
-  it("改名称、金额、币种、备注、负责人；返回改了哪几样；没变不写", async () => {
+  it("改名称、金额、币种、备注、负责人（系统管理员当场换）；返回改了哪几样；没变不写", async () => {
     const p = await 项目(乙.id);
-    expect(await 改项目(乙, p.id, { name: " 二期 ", amount: 5000, currency: "USD", remark: " 加急 ", ownerId: 丙.id })).toEqual({
+    expect(await 改项目(老板, p.id, { name: " 二期 ", amount: 5000, currency: "USD", remark: " 加急 ", ownerId: 丙.id })).toEqual({
       ok: true, 变了: ["name", "ownerId", "amount", "currency", "remark"],
     });
     expect(await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ name: "二期", ownerId: 丙.id, amount: 5000, currency: "USD", remark: "加急" });
@@ -440,8 +441,15 @@ describe("编辑项目", () => {
 
   it("换负责人 = 转让，记一行 transfer", async () => {
     const p = await 项目(乙.id);
-    await 改项目(乙, p.id, { name: "一号项目", ownerId: 丙.id });
-    expect(await prisma.projectNodeLog.findFirstOrThrow()).toMatchObject({ kind: "transfer", userId: 乙.id, fromOwnerId: 乙.id, toOwnerId: 丙.id });
+    expect(await 改项目(老板, p.id, { name: "一号项目", ownerId: 丙.id })).toEqual({ ok: true, 变了: ["ownerId"] });
+    expect(await prisma.projectNodeLog.findFirstOrThrow()).toMatchObject({ kind: "transfer", userId: 老板.id, fromOwnerId: 乙.id, toOwnerId: 丙.id });
+  });
+
+  it("本人把自己的项目换给别人：要先过审核，一起改的别的字段也不写、不留 transfer", async () => {
+    const p = await 项目(乙.id);
+    expect(await 改项目(乙, p.id, { name: "二期", amount: 5000, ownerId: 丙.id })).toEqual({ ok: false, error: 先过审核话 });
+    expect(await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ name: "一号项目", ownerId: 乙.id, amount: p.amount });
+    expect(await prisma.projectNodeLog.count()).toBe(0);
   });
 
   it("同事改不了；名称空、金额负数照向导第四步拦", async () => {

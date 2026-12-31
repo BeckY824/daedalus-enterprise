@@ -232,11 +232,12 @@ async function 起链前候选(userId: string, 现在: Date): Promise<{ id: stri
 }
 
 /** 第二步：排掉已超时的，再算各自截止（起链截止们 内部也认「超时自动转」开关） */
-async function 起链前算(们: readonly { id: string; name: string }[], 现在: Date, 排除: ReadonlySet<string>): Promise<{ id: string; name: string; 止: Date }[]> {
+async function 起链前算(们: readonly { id: string; name: string }[], 现在: Date, 排除: ReadonlySet<string>): Promise<{ id: string; name: string; /** null = 停表中 */ 止: Date | null }[]> {
   const 候 = 们.filter((p) => !排除.has(p.id));
   if (!候.length) return [];
-  const 止们 = await 起链截止们(候.map((p) => p.id), 现在);
-  return 候.flatMap((p) => { const 止 = 止们.get(p.id); return 止 && 止.getTime() > 现在.getTime() ? [{ id: p.id, name: p.name, 止 }] : []; });
+  const 停着 = new Set<string>();
+  const 止们 = await 起链截止们(候.map((p) => p.id), 现在, 停着);
+  return 候.flatMap((p): { id: string; name: string; 止: Date | null }[] => { if (停着.has(p.id)) return [{ id: p.id, name: p.name, 止: null }]; const 止 = 止们.get(p.id); return 止 && 止.getTime() > 现在.getTime() ? [{ id: p.id, name: p.name, 止 }] : []; });
 }
 
 export async function 待回复客户of(userId: string, 现在: Date = new Date()): Promise<待回复客户数 | null> {
@@ -257,14 +258,14 @@ export async function 待回复客户of(userId: string, 现在: Date = new Date(
     const 超 = 超时们[0];
     // 截止话（文字）+ 截止于（ISO，首页按它每分钟算「还有 N 小时 M 分」）：只给会转走且还没到点的
     const 截止of = (x: { 转走于: Date | null; 停表中?: true }) => (x.停表中 ? { 截止话: "停表中，暂不计时" } : x.转走于 && x.转走于.getTime() > 现在.getTime() ? { 截止话: `请在 ${截止钟点话(x.转走于, 现在)} 前记录一条有效沟通`, 截止于: x.转走于.toISOString() } : {});
-    const 起前早 = [...起前].sort((a, b) => a.止.getTime() - b.止.getTime())[0];
+    const 起前早 = [...起前].sort((a, b) => (a.止?.getTime() ?? Infinity) - (b.止?.getTime() ?? Infinity) || 0)[0];
     // 起链前那条（刚建档 / 刚领取，30 分钟还没过）：分配于 = 起算那一刻不知道，写「待首步跟进」；始 = null，首页只显示剩余时间
-    const 起前最早 = 起前早 && { projectId: 起前早.id, name: 起前早.name, 时: 空值符, 始: null, 终: null, 分配话: "待首步跟进", 截止话: `请在 ${截止钟点话(起前早.止, 现在)} 前记录一条有效沟通`, 截止于: 起前早.止.toISOString() };
+    const 起前最早 = 起前早 && { projectId: 起前早.id, name: 起前早.name, 时: 空值符, 始: null, 终: null, 分配话: "待首步跟进", ...(起前早.止 ? { 截止话: `请在 ${截止钟点话(起前早.止, 现在)} 前记录一条有效沟通`, 截止于: 起前早.止.toISOString() } : { 截止话: "停表中，暂不计时" }) };
     const 最早 = 超
       ? 超.按分配
         ? { projectId: 超.id, name: 超.name, 时: 短时刻(超.分配于, 现在) || 空值符, 始: 瞬间(超.分配于), 终: null, 超时: true as const, 分配话: `拿到线索后 ${首条步分钟} 分钟未跟进`, ...截止of(超) }
         : { projectId: 超.id, name: 超.name, ...段of(超), 超时: true as const, ...截止of(超) }
-      : 剩[0] && (!起前早 || 回复截止(剩[0])!.getTime() <= 起前早.止.getTime())
+      : 剩[0] && (!起前早?.止 || 回复截止(剩[0])!.getTime() <= 起前早.止.getTime())
         ? { projectId: 剩[0].id, name: 剩[0].name, ...段of(剩[0]) }
         : 起前最早!;
     return { 条数: 剩.length + 超时们.length + 起前.length, ...(超时们.length ? { 超时: 超时们.length } : {}), 最早 };

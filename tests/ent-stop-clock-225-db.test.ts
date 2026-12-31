@@ -14,8 +14,8 @@ import { 首条步后 } from "@/lib/enterprise/reply-overdue";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules-table";
-import { 设停表开关, 认停表设置, 存停表设置, 加请假, 改请假, 删请假, 设日例外, 读停表上下文, 读停表版本, 下一步时刻, 能改停表, 真日历 } from "@/lib/enterprise/stop-clock-settings";
-import { 走表毫秒, 走表毫秒分段, 到点可执行 } from "@/lib/enterprise/stop-clock-engine";
+import { 设停表开关, 认停表设置, 存停表设置, 设日例外, 读停表上下文, 读停表版本, 下一步时刻, 能改停表, 真日历 } from "@/lib/enterprise/stop-clock-settings";
+import { 默认停表设置, 走表毫秒, 走表毫秒分段, 到点可执行 } from "@/lib/enterprise/stop-clock-engine";
 
 const 日 = 24 * 3600 * 1000;
 const 分 = 60_000;
@@ -43,16 +43,15 @@ let 原企业版: string | undefined;
 beforeEach(async () => { await resetDb(); 设公司自定日([]); 设免打扰({ 起: 22, 止: 8.5 }, undefined); 原企业版 = process.env.CRM_ENTERPRISE; process.env.CRM_ENTERPRISE = "1"; await 写能力开关("receive-calendar", true); invalidateSettingsCache(); /* 这些用例测的是付费档细判断：先开付费开关（分档见 ent-stop-clock-tier-db） */ });
 afterEach(() => { 设公司自定日([]); if (原企业版 === undefined) delete process.env.CRM_ENTERPRISE; else process.env.CRM_ENTERPRISE = 原企业版; });
 
-describe("1 开关开着：只走新判断，人员 = 接收表 ∪ 请假表 ∪ 当天例外表", () => {
-  it("没拨过开关的人请假：关着照旧能分，开着不给、话里写请假中", async () => {
+describe("1 开关开着：只走新判断，人员 = 接收表 ∪ 当天例外表", () => {
+  it("没拨过开关的人点灭休息日：关着照旧能分，开着不给、话里写这天设了不接收", async () => {
     const a = await 建人("甲");
-    const 工作 = await 找日(false);
-    await 加请假(a, 北京日(工作), 北京日(工作));
-    expect(await 本人不接收名单(工作)).not.toContain(a);
+    const 休 = await 找日(true);
+    await 设日例外(a, 北京日(休), false);
+    expect(await 本人不接收名单(休)).not.toContain(a);
     await 设停表开关(true, new Date(今天零点()));
-    expect(await 本人不接收名单(工作)).toContain(a);
-    expect(await 本人不接收问题(a, 工作)).toBe(不接收话("请假中", "甲"));
-    expect(await 本人不接收问题(a, 工作)).toMatch(/请假/);
+    expect(await 本人不接收名单(休)).toContain(a);
+    expect(await 本人不接收问题(a, 休)).toBe(不接收话("这天设了不接收", "甲"));
   });
   it("周末关着的人点亮某个休息日：开着能分到；关着仍按旧判断不能分（旧判断不叠加）", async () => {
     const a = await 建人("甲");
@@ -105,29 +104,28 @@ describe("4 接收设置版本：每次改设置同一事务追加一行，引�
     const a = await 建人("甲");
     const 休 = await 找日(true);
     const T = (k: number) => new Date(今天零点() + k * 3600_000);
-    const 过1 = 北京日(new Date(T(0).getTime() - 30 * 86400_000)), 过2 = 北京日(new Date(T(0).getTime() - 29 * 86400_000)); // 注入时钟往前推的两天（不写死日历日期）
     await 存停表设置(a, { 夜间: true }, T(1));
-    await 加请假(a, 过1, 过2, T(2));
-    const 行 = await prisma.entReceiveLeave.findFirstOrThrow({ where: { userId: a } });
-    await 改请假(a, 行.id, 过1, 过1, T(3));
     await 设日例外(a, 北京日(休), true, T(4));
     await 存本人接收(a, { 接收: false }, T(5));
-    await 删请假(a, 行.id, T(6));
-    expect(await 版本数(a)).toBe(7); // 247：这个人原来没有版本，第一次改设置先补一行改前的，所以 6 次改动 = 7 行
-    await 改请假(a, "不存在", 过1, 过1, T(7));
-    await 删请假(a, "不存在", T(8));
-    expect(await 版本数(a)).toBe(7);
+    await 设日例外(a, 北京日(休), null, T(6));
+    expect(await 版本数(a)).toBe(5); // 247：这个人原来没有版本，第一次改设置先补一行改前的，所以 4 次改动 = 5 行
+    await 设日例外(a, 北京日(休), null, T(7));
+    await 存本人接收(a, { 接收: false }, T(8));
+    expect(await 版本数(a)).toBe(5);
     const 末 = JSON.parse((await prisma.entReceiveVersion.findFirstOrThrow({ where: { userId: a }, orderBy: { effectiveAt: "desc" } })).snapshot);
     expect(末.设置.接收).toBe(false);
     expect(末.请假).toEqual([]);
   });
-  it("请假 前一天–后两天，当天中午改成只请前一天：09:00–14:00 走 120 分钟，不是只看最新那份的 300", async () => {
+  it("历史版本里带请假照旧计时：前一天–后两天，当天中午那版只请前一天，09:00–14:00 走 120 分钟，不是只看现在设置的 300", async () => {
     const a = await 建人("甲");
     const X = await 找日(false, 3);
     const 串 = 北京日(X);
-    await 加请假(a, 前一天(串), 下一天(下一天(串)), new Date(X.getTime() - 日));
-    const 行 = await prisma.entReceiveLeave.findFirstOrThrow({ where: { userId: a } });
-    await 改请假(a, 行.id, 前一天(串), 前一天(串), new Date(北京时刻(`${串} 12:00`)));
+    // 请假已不能登记：直接写旧版本行
+    const 旧版 = (effectiveAt: Date, 止: string) => prisma.entReceiveVersion.create({
+      data: { userId: a, effectiveAt, snapshot: JSON.stringify({ 设置: 默认停表设置, 请假: [{ 起: 前一天(串), 止 }], 日例外: {}, 暂停: false }) },
+    });
+    await 旧版(new Date(X.getTime() - 日), 下一天(下一天(串)));
+    await 旧版(new Date(北京时刻(`${串} 12:00`)), 前一天(串));
     const vs = await 读停表版本(a, new Date(北京时刻(`${串} 13:00`)));
     const 九 = 北京时刻(`${串} 09:00`);
     const 十四 = 北京时刻(`${串} 14:00`);
@@ -182,15 +180,6 @@ describe("8 例外只许设周末和节假日", () => {
     expect(await 设日例外(a, 工作, null)).toBeNull();
     expect((await 读停表上下文(a)).日例外).toEqual({ [休]: false });
   });
-  it("请假压过点亮：休息日又请假又点亮 = 不接收", async () => {
-    const a = await 建人("甲");
-    const 休 = await 找日(true);
-    await 存停表设置(a, { 周末: true, 节假日: true });
-    await 设日例外(a, 北京日(休), true);
-    await 加请假(a, 北京日(休), 北京日(休));
-    await 设停表开关(true, new Date(今天零点()));
-    expect(await 本人不接收问题(a, 休)).toMatch(/请假/);
-  });
 });
 
 describe("10 管理员暂停 = 关；本人关接收 = 停表", () => {
@@ -221,20 +210,19 @@ describe("11 只许本人改自己的；12 不能分的原因", () => {
     expect(能改停表("a", "a")).toBe(true);
     expect(能改停表("b", "a")).toBe(false);
   });
-  it("话：请假中、这天设了不接收", () => {
-    expect(不接收话("请假中", "甲")).toContain("请假中");
+  it("话：这天设了不接收", () => {
     expect(不接收话("这天设了不接收", "甲")).toContain("不接收");
   });
 });
 
 describe("总开关关着和主干一样", () => {
-  it("关着：请假、点灭、点亮都不影响分配；名单只看旧口径（周末假日接收关 + 休息日）；有没有开启时刻都一样", async () => {
+  it("关着：点灭、点亮都不影响分配；名单只看旧口径（周末假日接收关 + 休息日）；有没有开启时刻都一样", async () => {
     const [a, b, c] = [await 建人("甲"), await 建人("乙"), await 建人("丙")];
     const 休 = await 找日(true);
     const 工作 = await 找日(false);
     await 存本人接收(a, { 接收: true, 周末假日接收: false });
     await 存本人接收(b, { 接收: false });
-    await 加请假(c, 北京日(工作), 北京日(休));
+    await 设日例外(c, 北京日(休), false);
     await 设日例外(a, 北京日(休), true);
     expect((await 本人不接收名单(休)).sort()).toEqual([a, b].sort());
     expect((await 本人不接收名单(工作)).sort()).toEqual([b]);

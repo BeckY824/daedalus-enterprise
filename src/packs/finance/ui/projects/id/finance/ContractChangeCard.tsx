@@ -56,7 +56,9 @@ function ChangeForm({ projectId, 数据, 完 }: { projectId: string; 数据: 变
     set币(合同币.includes(数据.币) ? 数据.币 : 合同币[0]);
     set数(null);
   };
-  const 缺 = !原因.trim() || (要钱 && (数 == null || (数 === 0 && kind !== "补充协议") || 金额认不出(数)));
+  // 选中的合同已有变更在走：不等填完提交才说
+  const 在走 = kind !== "补充协议" && !!数据.合同们.find((c) => c.id === 合同)?.在走;
+  const 缺 = 在走 || !原因.trim() || (要钱 && (数 == null || (数 === 0 && kind !== "补充协议") || 金额认不出(数)));
   // 两支一组是分组、一组是平铺，显式标成下拉项类型
   const 币项: DefaultOptionType[] = kind === "补充协议" && 减 ? 币种选项().flatMap((g) => g.options).filter((o) => 合同币.includes(o.value)) : 币种选项();
   return (
@@ -74,6 +76,7 @@ function ChangeForm({ projectId, 数据, 完 }: { projectId: string; 数据: 变
           <Select aria-label="币种" showSearch optionFilterProp="label" value={币} options={币项} onChange={(v: string) => { set拦(""); set币(v); }} />
         </div>
       )}
+      {在走 && <div role="status" className="pc-note" data-testid="change-running">这份合同已经有一份变更在走，要改先撤回；要加钱减钱可以选「补充协议」</div>}
       <Input.TextArea aria-label="为什么改" placeholder="为什么改（必填）" maxLength={500} autoSize={{ minRows: 2 }} value={原因} onChange={(e) => set原因(e.target.value)} />
       <div className="pc-form-row">
         <SaveButton disabled={缺} 原因在别处={接拦} 做={async () => {

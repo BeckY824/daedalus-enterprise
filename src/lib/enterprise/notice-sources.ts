@@ -10,7 +10,7 @@ import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { notify, type 通知 } from "./notify";
 import { 按能开发, 没负责人找 } from "./notice-open"; import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
-import { 离职段 } from "./handover-db";
+import { 离职段 } from "./handover-db"; import { 是项目单, 移交几个, 移交物, 移交落点 } from "./handover-object";
 import { 这条记了补位 } from "./invalid-makeup";
 import { 验证标题, 补验证待办 } from "./notice-verify-owner";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
@@ -630,7 +630,7 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
     }
     // P-删-10：确认了按实际转成的写（交接期间换了人、进了公海、删了的不算），发起时的个数只用在发起 / 撤回 / 拒收
     if (事件 === "已确认" && 实转) 客户 = 实转.length;
-    const 几位 = 客户 ? ` ${客户} 位客户` : "客户";
+    const 几位 = 是项目单(h) ? ` ${移交几个(h)}` : 客户 ? ` ${客户} 位客户` : "客户", 物 = 移交物(h);
     const 从 = 名.get(h.fromUserId) ?? "";
     const 收 = 事件 === "发起" || 事件 === "已撤回" ? h.toUserId : h.byUserId;
     const 客户名 = 事件 !== "发起" ? await 交接客户名(实转 ?? 读ids(h.customerIds)) : "";
@@ -658,7 +658,7 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
         : `${me.name} 确认了交接，但这些在交接期间已退回公海、换了人或结束了，没有转到 ${me.name} 名下`)
       : 新离职 && 事件 === "已拒收" ? `${me.name} 拒收了你发起的离职交接（${离职发起段}）${客户名}，数据留在 ${从} 名下`
       : 申请 && 事件 === "发起" ? `${me.name} 申请把${几位}${发起名 ? `${发起名} ` : ""}移交给你，等你确认`
-      : 申请 && 事件 === "已拒收" ? `${me.name} 拒绝了你的移交申请${客户名}，${客户名 ? "" : "客户"}仍在你名下`
+      : 申请 && 事件 === "已拒收" ? `${me.name} 拒绝了你的移交申请${客户名}，${客户名 ? "" : 物}仍在你名下`
       : 申请 && 事件 === "已撤回" && me.id === h.byUserId ? `${me.name} 撤回了移交申请，不用确认了${客户名}`
       : 事件 === "发起" ? (h.kind === "离职" ? `${从} 离职，${me.name} 把他的${几位}交接给你，等你确认` : `${me.name} 把${从 && 从 !== me.name ? ` ${从} 的` : ""}${几位}${发起名 ? `${发起名} ` : ""}交接给你，等你确认`)
       : 一位没转 ? `${me.name} 确认了交接，但客户在交接期间已换了人、进了公海或被删，没有转到 ${me.name} 名下`
@@ -673,11 +673,11 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
         事件 === "发起"
           ? 新离职
             ? 接一句(单条名 ? "" : [离职客户名.length && `客户：${名单(离职客户名)}`, 离职项目名.length && `项目：${名单(离职项目名)}`].filter(Boolean).join("；"), "在客户页「等你确认的交接」里确认后才转到你名下；确认之前还在离职成员名下。")
-            : 申请 ? "你确认后才转到你名下；不确认不生效，客户还在原负责人名下。" : "确认之前这些客户还在原负责人名下，确认后才转到你名下。"
+            : 申请 ? `你确认后才转到你名下；不确认不生效，${物}还在原负责人名下。` : "确认之前这些客户还在原负责人名下，确认后才转到你名下。"
           : 放回原因(拒因) ?? "",
         留下?.length ? await 客户上还留着(留下.map((l) => ({ toUserId: h.toUserId, 留下: l }))) : null,
       ),
-      link: 直达 ? `/customers/${直达.id}` : 事件 === "发起" ? 待我接手链接 : "/customers",
+      link: 直达 ? `/customers/${直达.id}` : 事件 === "发起" ? 待我接手链接 : 移交落点(h, 事件 === "已确认" ? null : 收),
       key,
     });
     if (事件 === "发起") return;
@@ -699,10 +699,10 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
       }
     }
     if (事件 === "已确认" && !一位没转 && h.kind !== "离职" && ![me.id, h.byUserId].includes(h.fromUserId)) {
-      await notify([h.fromUserId], { kind: "交接", title: `你名下的${几位}${客户名} 已交给 ${me.name}`, link: "/customers", key });
+      await notify([h.fromUserId], { kind: "交接", title: `你名下的${几位}${客户名} 已交给 ${me.name}`, link: 移交落点(h, null), key });
     }
     if (事件 === "已撤回" && ![me.id, h.toUserId].includes(h.byUserId)) {
-      await notify([h.byUserId], { kind: "交接", title: `${me.name} 撤回了你发起的交接，数据留在 ${从} 名下`, link: "/customers", key });
+      await notify([h.byUserId], { kind: "交接", title: `${me.name} 撤回了你发起的交接，数据留在 ${从} 名下`, link: 移交落点(h, h.byUserId), key });
     }
   });
 }

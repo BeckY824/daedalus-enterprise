@@ -19,7 +19,9 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import StuckSection from '@/app/(app)/customers/[id]/StuckSection';
-    createRoot(document.getElementById('root')).render(<App><StuckSection customerId="c1" 叫="某客户" fingerprint="f" 能记={!window.__只读}/></App>);
+    const 根=createRoot(document.getElementById('root'));
+    window.__画=(在)=>根.render(<App>{在&&<StuckSection customerId="c1" 叫="某客户" fingerprint="f" 能记={!window.__只读}/>}</App>);
+    window.__画(true);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -55,6 +57,22 @@ it("列出卡点、原话和日期；记到项目打开登记框并预填", () =
   expect(await 框.getByRole("textbox", { name: "资源申请" }).inputValue()).toBe("要一份报价支持");
   const 文 = await 框.innerText();
   for (const t of ["重度卡点", "短期不影响", "价格"]) expect(文).toContain(t);
+}), 30_000);
+
+it("记过的那条换成「已记到」，别的照样能记；离开再回来还在，重找一遍又能记", () => 开({ __答: 成([一条(), 一条({ 话: "排期排不上" })]) }, async (page) => {
+  await 找(page);
+  await 记钮(page).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: /保\s*存/ }).click();
+  await page.getByText("已记到「项目甲」").waitFor();
+  expect(await 记钮(page).count()).toBe(1);
+  const 画 = (在: boolean) => page.evaluate((v) => (window as unknown as { __画: (在: boolean) => void }).__画(v), 在);
+  await 画(false);
+  await expect.poll(() => page.getByRole("button", { name: /找卡点/ }).count()).toBe(0);
+  await 画(true);
+  await page.getByText("已记到「项目甲」").waitFor();
+  expect(await 记钮(page).count()).toBe(1);
+  await 找(page);
+  await expect.poll(() => 记钮(page).count()).toBe(2);
 }), 30_000);
 
 it("没找到", () => 开({ __答: 成([]) }, async (page) => {

@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "ent-design-ra-layout", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/navigation$/, "const 记=(u)=>{(window.__去||(window.__去=[])).push(u)};export const useRouter=()=>({push:记,refresh(){},replace:记});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
-  stub(/blocker-actions$/, "const f=async()=>({ok:true});export const 发布卡点Action=f,认领卡点Action=async(id)=>{(window.__认领??=[]).push(id);return {ok:true}},完成卡点Action=async(id,x)=>{(window.__完成??=[]).push([id,x]);return {ok:true}},删卡点Action=async(id)=>{(window.__删??=[]).push(id);return {ok:true}};");
+  stub(/blocker-actions$/, "const f=async()=>({ok:true});export const 发布卡点Action=f,认领卡点Action=async(id)=>{(window.__认领??=[]).push(id);return {ok:true}},卡点登记料Action=f,完成卡点Action=async(id,x)=>{(window.__完成??=[]).push([id,x]);return {ok:true}},删卡点Action=async(id)=>{(window.__删??=[]).push(id);return {ok:true}};");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

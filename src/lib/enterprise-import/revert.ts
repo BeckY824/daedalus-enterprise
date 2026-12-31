@@ -40,7 +40,7 @@ import { 归一分配落库 } from "../enterprise/assign-five-db";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
-import { 公海名打码 } from "../enterprise/phone-mask";
+import { 公海名打码 } from "../enterprise/phone-mask"; import { 项目在公海 } from "../project/pool-cond";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的, 导入沟通挂潜客培育, 待收沟通补建, 收回沟通补建, 改记挂到, 客户在公海 } from "./nurture-rows";
 import { 培育留下话, 培育低价留下话, 沟通培育留下话, 沟通培育低价留下话, 沟通恢复客户在公海话, 带走对不上话, 沟通没对上项目话 } from "./left-text";
@@ -286,17 +286,17 @@ async function 还在(tx: Tx, e: 实体, id: string): Promise<boolean> {
 
 /** 给人看的名字：撤不动时报得出是哪一条 */
 async function 名称(tx: Tx, e: 实体, id: string, written: 值表): Promise<string> {
-  const 现 = await 读现值(tx, e, id);
-  const v = 现 ?? written;
+  const 现 = await 读现值(tx, e, id), v = 现 ?? written; // 已不在库里（现 = null）：名字取自快照、查不出在不在公海，一律打码
   const 名 = String((e === "followup" ? v.title : v.name) ?? "").trim();
-  // 没名字的也不报 cuid。客户全称选填（11-19）：报简称 → 客户编号（同 客户显名）；联系人（客户电话带出来的常没姓名）：报是哪位客户的
   if (e === "customer") {
     const c = await tx.customer.findUnique({ where: { id }, select: { ...显名列, pool: { select: { customerId: true } } } });
-    if (c) return 公海名打码(名 || 客户显名(c), !!c.pool);
+    if (c) return 公海名打码(名 || 客户显名(c), !!c.pool); // 全称选填（11-19）：没全称报简称 → 客户编号，不报 cuid
   }
-  if (名) return 名;
-  return e === "contact" && v.customerId ? `${await 名称(tx, "customer", String(v.customerId), {})}的联系人` : id;
+  // 联系人、项目、跟进的名字里也可能带着客户的号：客户或项目在公海就打码；没姓名的联系人报是哪位客户的
+  const 池 = 名 && (!现 || (v.customerId && (await tx.customerPool.count({ where: { customerId: String(v.customerId) } }))) || (await tx.project.count({ where: { id: String(v.projectId ?? id), ...项目在公海 } })));
+  return 名 ? 公海名打码(名, !!池) : e === "contact" && v.customerId ? `${await 看名(tx, "customer", String(v.customerId), {})}的联系人` : id;
 }
+const 看名 = async (...参: Parameters<typeof 名称>): Promise<string> => { const 名 = await 名称(...参); return 名 === 参[2] ? "没名字的那条" : 名; }; // 没撤、没恢复清单上写的，不露内部编号
 
 /** 跟进删了 / 建回来了：客户的「最近跟进」按剩下的重算（同合并客户）；同号备注不算（same-number-mark.ts，同 apply.ts 收尾） */
 export async function 重算最近跟进(tx: Tx, 客户们: Set<string>): Promise<void> {
@@ -318,12 +318,12 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
   // 合并客户（customer-merge.ts）：这一批的客户已并入别的客户 → 跳过不撤，写明并到了哪位（改指 A 的同步对照、挪过去的子行都不动）
   if (e === "customer") {
     const 并 = (await 并入了哪(tx, "Customer", [row.targetId])).get(row.targetId);
-    if (并) throw new 不动(已并入未撤话(并.去.名));
+    if (并) throw new 不动(已并入未撤话(await 名称(tx, e, 并.去.id, { name: 并.去.名 }))); // 名字走 名称()：在公海的号码名打码
   }
   // 合并客户第二批 2a 项目合并（project-merge.ts）：这一批的项目已并入别的项目、或别的项目并进了它 → 跳过不撤（撤了挪过去的沟通对不上）
   if (e === "opportunity") {
-    const 单 = await tx.entCustomerMerge.findFirst({ where: { kind: 项目单, status: "已合并", OR: [{ fromId: row.targetId }, { intoId: row.targetId }] }, orderBy: { at: "desc" }, select: { fromId: true, fromName: true, detail: true } });
-    if (单) throw new 不动(单.fromId === row.targetId ? 项目已并入未撤话(留下名of(单.detail)) : 项目有并入未撤话(单.fromName));
+    const 单 = await tx.entCustomerMerge.findFirst({ where: { kind: 项目单, status: "已合并", OR: [{ fromId: row.targetId }, { intoId: row.targetId }] }, orderBy: { at: "desc" }, select: { fromId: true, intoId: true, fromName: true, detail: true } });
+    const 名of = async (id: string, name: string) => { const 名 = await 名称(tx, e, id, { name }); return 名 === id ? "" : 名; }; if (单) throw new 不动(单.fromId === row.targetId ? 项目已并入未撤话(await 名of(单.intoId, 留下名of(单.detail))) : 项目有并入未撤话(await 名of(单.fromId, 单.fromName))); // 没名字的回空，话里写「另一个项目」，不出内部编号
   }
   const ref = await tx.entExternalRef.findUnique({ where: 引用键(源, e, row.externalId) });
   const 写过 = 解<值表>(row.written, {});
@@ -602,21 +602,20 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
             if (r !== "无") 加[r]++; if (批.改挂沟通) 加.改挂 = (加.改挂 ?? 0) + 批.改挂沟通;
             if (批.撤掉培育) 加.培育撤 = (加.培育撤 ?? 0) + 批.撤掉培育;
             for (const { 名, 有低价 } of 批.留下培育 ?? []) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: 名, 原因: 有低价 ? 培育低价留下话 : 培育留下话 });
-            if (批.合同没改回) 留.push({ 实体: "opportunity", 外部ID: row.externalId, 名称: await 名称(tx, "opportunity", row.targetId, 解(row.written, {})), 原因: `合同金额没改回：${批.合同没改回}` });
-            if (批.渠道留下) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: await 名称(tx, "customer", row.targetId, 解(row.written, {})), 原因: 批.渠道留下 });
-            if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: await 名称(tx, "customer", row.targetId, 解(row.written, {})), 原因: 批.分配留下 });
+            if (批.合同没改回) 留.push({ 实体: "opportunity", 外部ID: row.externalId, 名称: await 看名(tx, "opportunity", row.targetId, 解(row.written, {})), 原因: `合同金额没改回：${批.合同没改回}` });
+            for (const 原因 of [批.渠道留下, 批.分配留下]) if (原因) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: await 看名(tx, "customer", row.targetId, 解(row.written, {})), 原因 });
           } catch (e) {
             if (!(e instanceof 不动)) throw e;
             await tx.entImportRow.update({ where: { id: row.id }, data: { undo: e instanceof 移交留 ? 移交留下 : "留下" } });
-            const 这条: 留下明细 = { 实体: row.entity as 实体, 外部ID: row.externalId, 名称: await 名称(tx, row.entity as 实体, row.targetId, 解(row.written, {})), 原因: e.message };
+            const 这条: 留下明细 = { 实体: row.entity as 实体, 外部ID: row.externalId, 名称: await 看名(tx, row.entity as 实体, row.targetId, 解(row.written, {})), 原因: e.message };
             留.push(这条);
             if (row.entity !== "customer" || !(e instanceof 移交留)) continue;
             // 项目那趟之后才发起的移交：已经撤了的项目改回来，跟客户一起留下（T-0935）
             const { 改回, 没跟上 } = await 项目改回跟客户(tx, 批次Id, row.targetId, (t, p) => 恢复一条(tx, t, p, 碰过, 项目碰过, { 批次Id, 补培育, 操作人: 用户.id, 撤回导入: true, 改回撤前: true }));
-            for (const { 行: p, 原因 } of 没跟上) 这条.原因 += 项目没跟上话(await 名称(tx, "opportunity", p.targetId, 解(p.written, {})), 原因);
+            for (const { 行: p, 原因 } of 没跟上) 这条.原因 += 项目没跟上话(await 看名(tx, "opportunity", p.targetId, 解(p.written, {})), 原因);
             for (const p of 改回) {
               加.还原--;
-              留.push({ 实体: "opportunity", 外部ID: p.externalId, 名称: await 名称(tx, "opportunity", p.targetId, 解(p.written, {})), 原因: 撤回导入项目随客户没撤话 });
+              留.push({ 实体: "opportunity", 外部ID: p.externalId, 名称: await 看名(tx, "opportunity", p.targetId, 解(p.written, {})), 原因: 撤回导入项目随客户没撤话 });
             }
           }
         }
@@ -721,15 +720,15 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
             const 批: 改的批 = { 批次Id, 补培育, 操作人: 用户.id };
             const 查: 号查 = { 表, 话: [] };
             if (await 恢复一条(tx, t, row, 碰过, 项目碰过, 批, 查)) 恢复++; 改挂 += 批.改挂沟通 ?? 0;
-            if (查.话.length) 留.push({ 实体: t.entity as 实体, 外部ID: row?.externalId ?? "", 名称: await 名称(tx, t.entity as 实体, t.targetId, 解(t.data, {})), 原因: 查.话.join("；") });
+            if (查.话.length) 留.push({ 实体: t.entity as 实体, 外部ID: row?.externalId ?? "", 名称: await 看名(tx, t.entity as 实体, t.targetId, 解(t.data, {})), 原因: 查.话.join("；") });
             for (const { 名, 有低价 } of 批.留下培育 ?? []) 留.push({ 实体: "customer", 外部ID: row?.externalId ?? "", 名称: 名, 原因: 有低价 ? 培育低价留下话 : 培育留下话 });
-            if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row?.externalId ?? "", 名称: await 名称(tx, "customer", t.targetId, 解(t.data, {})), 原因: 批.分配留下 });
+            if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row?.externalId ?? "", 名称: await 看名(tx, "customer", t.targetId, 解(t.data, {})), 原因: 批.分配留下 });
             if (row) await tx.entImportRow.update({ where: { id: row.id }, data: { undo: null } });
           } catch (e) {
             if (!(e instanceof 不动)) throw e;
             // 跳过的这条仍算撤着（行上 undo 不清）；回收区里标成处理过，不再重试。因移交跳过的客户行记一笔，它的项目认（T-0935）
             if (row && e instanceof 移交留) await tx.entImportRow.update({ where: { id: row.id }, data: { undo: 移交没恢复 } });
-            留.push({ 实体: t.entity as 实体, 外部ID: row?.externalId ?? "", 名称: await 名称(tx, t.entity as 实体, t.targetId, 解(t.data, {})), 原因: e.message });
+            留.push({ 实体: t.entity as 实体, 外部ID: row?.externalId ?? "", 名称: await 看名(tx, t.entity as 实体, t.targetId, 解(t.data, {})), 原因: e.message });
           }
         }
         await 重算最近跟进(tx, 碰过);

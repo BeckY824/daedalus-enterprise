@@ -272,7 +272,9 @@ it("#441 审查 2 键盘（1366）：回答正文里的客户名 Tab 到也出�
 it("#441 审查 3：小卡「上次跟进」不是今年的带年份，今年的只写月-日；翻出来的历史轮次只给名字和「打开」，不摆当时的负责人 / 状态 / 上次跟进", async () => {
   const { page, errors } = await 开();
   try {
-    const 今年 = new Date().getFullYear();
+    const 基 = new Date(1_700_000_000_000); // 注入的固定时钟
+    await page.clock.setFixedTime(基);
+    const 今年 = 基.getFullYear();
     const 们 = [
       { id: "c1", name: "华东某展具公司", followStatus: "跟进中", owner: "销售甲", lastFollowAt: `${今年 - 1}-03-04` },
       { id: "c2", name: "某展具", followStatus: "跟进中", owner: "销售乙", lastFollowAt: `${今年}-11-19` },

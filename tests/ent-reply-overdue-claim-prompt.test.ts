@@ -197,3 +197,24 @@ describe("建档 / 领取成功后的限时提示（E-577）", () => {
     }
   });
 });
+
+describe("按人停表开着：首步时限内的首页那句（T-1776）", () => {
+  // 注入的固定时钟：工作日北京 10:00
+  it("关了接收写「停表中，暂不计时」、不给钟点；打开后接着走，关着那段不算", async () => {
+    const 建 = new Date(1_700_013_600_000), 分 = (n: number) => new Date(建.getTime() + n * 60_000);
+    const { 设停表开关, 存停表设置 } = await import("@/lib/enterprise/stop-clock-settings");
+    const { 待回复客户of } = await import("@/lib/enterprise/reply-notice");
+    await setSetting(超时转生效key, 分(-60).toISOString());
+    await 设停表开关(true, 分(-60));
+    const p = await 自建线索(甲, 建);
+    const 原 = (await 待回复客户of(甲.id, 分(1)))!.最早;
+    expect(原).toMatchObject({ projectId: p.id, 截止于: 分(90).toISOString() });
+    await 存停表设置(甲.id, { 接收: false }, 分(5));
+    const 停 = (await 待回复客户of(甲.id, 分(10)))!;
+    expect(停).toMatchObject({ 条数: 1, 最早: { projectId: p.id, 分配话: "待首步跟进", 截止话: "停表中，暂不计时" } });
+    expect(停.最早!.截止于).toBeUndefined();
+    expect(await 起链话([p.id], 分(10))).toBeNull();
+    await 存停表设置(甲.id, { 接收: true }, 分(25));
+    expect((await 待回复客户of(甲.id, 分(26)))!.最早!.截止于).toBe(分(110).toISOString());
+  });
+});

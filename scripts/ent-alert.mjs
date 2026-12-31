@@ -38,6 +38,8 @@ import { 读记录, 汇总 } from "./telemetry-daily.mjs";
 export const 窗口毫秒 = 10 * 60_000;
 export const 阈值 = { R1次数: 5, R2总量: 15, R2人数: 3, R3次数: 3, R5夜扫连败: 3, 探活连败: 2 };
 export const 重报毫秒 = 60 * 60_000;
+export const 探活补毫秒 = 10 * 60_000; // 「服务挂了」类超时（说不清收没收到）后先隔 10 分钟补一次，再不清回到 60 分钟（T-1057）
+export const 换域名重报毫秒 = 24 * 60 * 60_000; // AI 域名不认识：要改代码才会好，一天提醒一次（T-1057）
 export const 恢复毫秒 = 30 * 60_000;
 const 夜扫跑成类 = "夜扫任务跑成"; // 同 src/lib/telemetry/job-error.ts
 export const 每小时上限 = 6;
@@ -208,28 +210,39 @@ function 换上(文件, 文本) {
 const 写状态 = (目录, 状态) => 换上(path.join(目录, "alert-state.json"), JSON.stringify(状态));
 
 /**
- * 状态写不了时的退路：系统临时目录里按数据目录区分的小文件，{ 上次, 探活? }。
+ * 状态写不了时的退路：系统临时目录（写不了再试内存盘）里按数据目录区分的小文件，{ 上次, 探活? }。
  * 上次 = 「状态写不了」上次发的时刻；探活 = { health, alerts }：这期间探活连败几次、「服务挂了」发没发过（T-1016），状态又写得了就并回去、从这里去掉
  */
-const 退路文件 = (目录) => path.join(os.tmpdir(), `ent-alert-unwritable-${process.getuid?.() ?? "u"}-${crypto.createHash("sha1").update(path.resolve(目录)).digest("hex").slice(0, 12)}`);
-function 读退路(目录) {
-  try {
-    const j = JSON.parse(fs.readFileSync(退路文件(目录), "utf8"));
-    if (typeof j === "number") return { 上次: j }; // 旧版只写一个时刻
-    const 对象 = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-    const 干净 = (x) => Object.fromEntries(Object.entries(x).filter(([, v]) => 对象(v)));
-    return { 上次: Number(j?.上次) || 0, ...(对象(j?.探活?.health) && 对象(j.探活.alerts) ? { 探活: { health: 干净(j.探活.health), alerts: 干净(j.探活.alerts) } } : {}) };
-  } catch {
-    return { 上次: 0 }; // 没有：当没发过
+// 两处退路：系统临时目录；它常和数据盘是同一块盘，一起写满时改记内存盘（T-1057）
+const 退路文件们 = (目录, 内存盘) => [os.tmpdir(), 内存盘].filter(Boolean).map((d) => path.join(d, `ent-alert-unwritable-${process.getuid?.() ?? "u"}-${crypto.createHash("sha1").update(path.resolve(目录)).digest("hex").slice(0, 12)}`));
+function 读退路(目录, 内存盘) {
+  const 有 = [];
+  for (const f of 退路文件们(目录, 内存盘)) {
+    try {
+      const j = JSON.parse(fs.readFileSync(f, "utf8"));
+      有.push(typeof j === "number" ? { 上次: j } : j); // 旧版只写一个时刻
+    } catch {
+      /* 没有 */
+    }
   }
+  const j = 有.sort((a, b) => (Number(b?.写于) || 0) - (Number(a?.写于) || 0))[0]; // 两处都有：认后写的
+  if (!j) return { 上次: 0 }; // 没有：当没发过
+  const 对象 = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+  const 干净 = (x) => Object.fromEntries(Object.entries(x).filter(([, v]) => 对象(v)));
+  return { 上次: Number(j.上次) || 0, ...(对象(j.探活?.health) && 对象(j.探活.alerts) ? { 探活: { health: 干净(j.探活.health), alerts: 干净(j.探活.alerts) } } : {}) };
 }
-function 写退路(目录, 退) {
-  try {
-    换上(退路文件(目录), JSON.stringify(退));
-    return true;
-  } catch {
-    return false;
+function 写退路(目录, 内存盘, 退, 现在) {
+  for (const f of 退路文件们(目录, 内存盘)) {
+    try {
+      换上(f, JSON.stringify({ ...退, 写于: 现在 }));
+      // 另一处的旧记录删掉：留着的话，这一处日后被清掉它就成了「最新」，多发「已恢复」「服务挂了」（T-1057）
+      for (const 另 of 退路文件们(目录, 内存盘)) if (另 !== f) try { fs.rmSync(另, { force: true }); } catch { /* 删不掉就靠写于分先后 */ }
+      return true;
+    } catch {
+      /* 试下一处 */
+    }
   }
+  return false;
 }
 const 探活条们 = (alerts) => Object.fromEntries(Object.entries(alerts).filter(([键]) => 键.startsWith("R4:")));
 
@@ -339,6 +352,7 @@ export function 评规则(记录, 现在) {
       键: `R5:${路由}`,
       名: "夜扫任务连续失败",
       客户: false,
+      重报: x.name === "AiBalanceHostUnknown" ? 换域名重报毫秒 : 重报毫秒,
       近10: rs.length,
       近60: 记录.filter((y) => 夜扫出错(y) && y.route === 路由).length,
       内容: 明细(rs, [`规则：夜扫任务连续失败 ${最大} 次（线 ${阈值.R5夜扫连败}）`, `任务：${路由.slice(3)}　错误：${x.name || "?"}${x.code ? ` / ${x.code}` : ""}`], true),
@@ -412,7 +426,7 @@ async function 探活(取, 地址) {
 const 规则名 = { "R2:total": "服务端报错总量", "R2:people": "多位员工撞上报错", "R3:db": "数据库类报错" };
 
 /**
- * @param {{ 目录: string; dry?: boolean; 现在?: number; 取?: typeof fetch; 输出?: (s: string) => void }} 选项
+ * @param {{ 目录: string; dry?: boolean; 现在?: number; 取?: typeof fetch; 输出?: (s: string) => void; 内存盘?: string }} 选项
  * @returns {Promise<{ 发出: { 内容: string; 客户: boolean }[] }>} 本次发的（dry 时是将发的）
  */
 export async function 运行(选项) {
@@ -430,11 +444,11 @@ export async function 运行(选项) {
 }
 
 async function 运行内(选项) {
-  const { 目录, dry = false, 现在 = Date.now(), 取 = fetch, 输出 = (s) => console.log(s) } = 选项;
+  const { 目录, dry = false, 现在 = Date.now(), 取 = fetch, 输出 = (s) => console.log(s), 内存盘 } = 选项;
   const 配置 = 读配置(目录);
   const 实例 = 配置.ALERT_INSTANCE || "企业版";
   const 状态 = 读状态(目录, dry, 现在);
-  const 退 = 读退路(目录);
+  const 退 = 读退路(目录, 内存盘);
   if (退.探活) {
     // 上几轮状态写不了：探活以退路里记的为准
     状态.health = 退.探活.health;
@@ -489,9 +503,9 @@ async function 运行内(选项) {
     const 条 = 状态.alerts[键];
     // 应用(不清)：说不清收没收到的也记发送时刻，满 60 分钟再试（挂了的走「仍在发生」），不每轮发（T-1016）
     if (败 >= 阈值.探活连败 && !条) {
-      待发.push({ 键, 探活: true, 优先: 0, 内容: `[告警] ${实例} 服务挂了\n探活连续 ${败} 次不通：${端口(u)}\n时间：${双时区(现在)}`, 客户: false, 应用: () => (状态.alerts[键] = { 客户: false, 首次: 现在, 上次发: 现在 }) });
-    } else if (败 >= 阈值.探活连败 && 条 && 现在 - 条.上次发 >= 重报毫秒) {
-      待发.push({ 键, 探活: true, 优先: 0, 内容: `[告警·仍在发生] ${实例} 服务仍然不通\n${端口(u)} 已连续 ${败} 次探活不通，首次 ${双时区(条.首次)}\n时间：${双时区(现在)}`, 客户: false, 应用: () => (条.上次发 = 现在) });
+      待发.push({ 键, 探活: true, 优先: 0, 内容: `[告警] ${实例} 服务挂了\n探活连续 ${败} 次不通：${端口(u)}\n时间：${双时区(现在)}`, 客户: false, 应用: (不清) => (状态.alerts[键] = { 客户: false, 首次: 现在, 上次发: 现在, ...(不清 ? { 不清: 1 } : {}) }) });
+    } else if (败 >= 阈值.探活连败 && 条 && 现在 - 条.上次发 >= (条.不清 === 1 ? 探活补毫秒 : 重报毫秒)) {
+      待发.push({ 键, 探活: true, 优先: 0, 内容: `[告警·仍在发生] ${实例} 服务仍然不通\n${端口(u)} 已连续 ${败} 次探活不通，首次 ${双时区(条.首次)}\n时间：${双时区(现在)}`, 客户: false, 应用: (不清) => { 条.上次发 = 现在; if (不清) 条.不清 = (条.不清 ?? 0) + 1; else delete 条.不清; } });
     } else if (败 === 0 && 条 && !(现在 - 条.恢复试 < 重报毫秒)) {
       待发.push({ 键, 探活: true, 优先: 2, 内容: `[已恢复] ${实例} 服务探活恢复\n${端口(u)}，首次不通 ${双时区(条.首次)}\n时间：${双时区(现在)}`, 客户: false, 应用: (不清) => (不清 ? (条.恢复试 = 现在) : delete 状态.alerts[键]) });
     }
@@ -528,7 +542,7 @@ async function 运行内(选项) {
           条.上次发 = 现在;
         },
       });
-    } else if (现在 - 条.上次发 >= 重报毫秒) {
+    } else if (现在 - 条.上次发 >= (h.重报 ?? 重报毫秒)) {
       待发.push({
         键: h.键,
         优先: 1,
@@ -569,7 +583,7 @@ async function 运行内(选项) {
       const 头 = `[告警] ${实例} 告警状态写不了（${码}）\n数据目录磁盘满或无写权限；去重和限频失效，已暂停常规告警和客户群通知`;
       const 发出 = [];
       const 新退 = { 上次: 退.上次, 探活: { health: 地址们.length ? 新健康 : 状态.health, alerts: 探活条们(状态.alerts) } };
-      const 记 = () => 写退路(目录, 新退);
+      const 记 = () => 写退路(目录, 内存盘, 新退, 现在);
       if (!记()) {
         // 退路也写不了：什么都记不住，只在每个整点头 3 分钟里发一条，带上这次探活通不通（每 2 分钟一轮，一小时 1 到 2 条）
         console.error("[ent-alert] 系统临时目录也写不了，只在整点发一条");
@@ -799,7 +813,7 @@ async function 运行内(选项) {
     if (地址们.length) 状态.health = 新健康;
     try {
       写状态(目录, 状态);
-      if (退.探活 && !写退路(目录, { 上次: 退.上次 })) fs.rmSync(退路文件(目录), { force: true }); // 已经并进状态，不能再盖回来
+      if (退.探活 && !写退路(目录, 内存盘, { 上次: 退.上次 }, 现在)) for (const f of 退路文件们(目录, 内存盘)) fs.rmSync(f, { force: true }); // 已经并进状态，不能再盖回来
     } catch (e) {
       console.error(`[ent-alert] 状态写不了：${e && e.code ? e.code : "Error"}`);
     }
@@ -828,7 +842,7 @@ if (是入口) {
     process.exit(2);
   }
   try {
-    await 运行({ 目录, dry: 参数.includes("--dry"), 现在 });
+    await 运行({ 目录, dry: 参数.includes("--dry"), 现在, 内存盘: "/dev/shm" });
   } catch (e) {
     console.error(`[ent-alert] 出错：${e && e.message ? e.message : e}`);
   }

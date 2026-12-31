@@ -40,6 +40,11 @@ export const 线名不认话 = "业务线只能选内贸或外贸";
 export class 线已变 extends Error {
   constructor() { super(线已变话); this.name = "线已变"; }
 }
+/** 写确认线对不上（整笔已回滚）：接成一句拒绝，别的错照抛 */
+export const 接线已变 = (e: unknown): { ok: false; error: string } => {
+  if (e instanceof 线已变) return { ok: false, error: e.message };
+  throw e;
+};
 
 /* ───────────── 纯判断 ───────────── */
 

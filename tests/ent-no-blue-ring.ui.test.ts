@@ -31,7 +31,7 @@ beforeAll(async () => {
       <div className='rec-composer' id='memo-box'><Input.TextArea id='memo'/><Button id='memo-btn' size='small'>直接记</Button></div>
       <div className='rec-composer' id='q-box'><Input id='q' variant='borderless' suffix={<Button id='q-btn' size='small'>问</Button>}/></div>
       <Input id='std' placeholder='antd 输入框'/>
-      <div className='rs-pick'><input className='raw' placeholder='背调'/></div><div className='rs-save'><div className='rs-save-row'><input className='raw' placeholder='背调存客户'/></div></div><input className='raw cp-input' placeholder='搜话术'/><div className='receive-leave'><input className='raw' type='date'/></div>
+      <div className='rs-pick'><input className='raw' placeholder='背调'/></div><div className='rs-save'><div className='rs-save-row'><input className='raw' placeholder='背调存客户'/></div></div><input className='raw cp-input' placeholder='搜话术'/>
       <div className='att-panel'><Upload.Dragger beforeUpload={()=>false}>附件拖到这里</Upload.Dragger></div>
       <div id='imp'><Upload.Dragger beforeUpload={()=>false}>表格拖到这里</Upload.Dragger></div>
       <div className='cd-person'><button className='cd-row' id='row0'>没展开</button></div><div className='cd-person on'><button className='cd-row' id='row1'>展开</button><div className='cd-detail'>内容</div></div>
@@ -122,8 +122,8 @@ for (const [器, 开] of [["Chromium", () => chromium.launch()], ["WebKit", () =
     });
     用("原生输入框打字时和 antd 输入框同一道细边，不露浏览器自带的框", async (p) => {
       await p.locator("#std").focus(); const 准 = await 看(p, "#std");
-      const 们 = p.locator("input.raw"); expect(await 们.count()).toBe(4);
-      for (let i = 0; i < 4; i++) {
+      const 们 = p.locator("input.raw"); expect(await 们.count()).toBe(3);
+      for (let i = 0; i < 3; i++) {
         await 们.nth(i).focus(); if (!i) await 图(p, "原生输入框");
         const c = await 们.nth(i).evaluate((e) => { const s = getComputedStyle(e); return { 边: s.borderTopColor, 影: s.boxShadow, 廓: s.outlineStyle }; });
         expect(c, String(i)).toEqual({ 边: 准.边, 影: 准.影, 廓: "none" });

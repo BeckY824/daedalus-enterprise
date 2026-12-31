@@ -49,7 +49,7 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
     try { const r = await f(); if (!r.ok) { set错(r.error ?? "保存失败"); return false; } await 读(月); return true; } catch { set错("保存失败，请刷新确认结果后重试"); return false; } finally { set忙(false); }
   }
   const 点日 = (d: 月历["天们"][number]) => {
-    if (!历 || d.类 === "工作日" || d.请假) return;
+    if (!历 || d.类 === "工作日") return;
     const 默认 = d.类 === "周末" ? 历.设置.周末 : 历.设置.节假日;
     const 目标 = !d.接收;
     return 跑(() => 设我的日例外(d.日, 目标 === 默认 ? null : 目标));
@@ -84,11 +84,11 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
         {周头.map((w) => <span key={w} className="receive-cal-wd" role="columnheader">{w}</span>)}
         {Array.from({ length: 偏 }, (_, i) => <span key={`空${i}`} />)}
         {历?.天们.map((d) => {
-          const 能点 = d.类 !== "工作日" && !d.请假;
+          const 能点 = d.类 !== "工作日";
           return (
             <button key={d.日} type="button" role="gridcell" disabled={忙 || !能点} data-testid={`receive-day-${d.日}`}
-              data-on={d.接收 ? "1" : "0"} data-kind={d.类} data-mark={d.点 ?? ""} data-leave={d.请假 ? "1" : "0"} data-today={d.日 === 历.今天 ? "1" : "0"}
-              className="receive-cal-day" aria-label={`${d.日} ${d.类}${d.请假 ? " 请假" : ""} ${d.接收 ? "接收" : "不接收"}`} onClick={() => void 点日(d)}>
+              data-on={d.接收 ? "1" : "0"} data-kind={d.类} data-mark={d.点 ?? ""} data-today={d.日 === 历.今天 ? "1" : "0"}
+              className="receive-cal-day" aria-label={`${d.日} ${d.类} ${d.接收 ? "接收" : "不接收"}`} onClick={() => void 点日(d)}>
               {+d.日.slice(8)}
             </button>
           );

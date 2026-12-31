@@ -53,7 +53,13 @@ jobs:
   select:
     name: 单测范围
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
+      # true = 推 main 且同一棵树已在 PR 全套跑绿，这一轮只跑 tsc / eslint / npm audit / 密钥扫描（T-0953，scripts/ci/reuse-pr-run.mjs）
+      reuse: ${{ steps.reuse.outputs.reuse }}
       mode: ${{ steps.pick.outputs.mode }}
       shards: ${{ steps.pick.outputs.shards }}
       # 日期守卫（tests/date-guard-scope.test.ts）判「新增」的基线提交：PR = 和 base 的 merge-base；推送 = 推送前的提交；新分支首推或强推（before 为空 / 全 0 / forced）= 和 origin/main 的 merge-base（拿不到就用 origin/main 提交本身）；都拿不到才写 none
@@ -66,11 +72,18 @@ jobs:
           # 求 merge-base 不需要文件内容
           filter: blob:none
       - uses: actions/setup-node@v4
-        if: github.event_name == 'pull_request'
         with:
           node-version: 22
+      - id: reuse
+        name: 同一棵树跑绿过没有
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/reuse-pr-run.mjs
       - id: pick
         env:
+          REUSE: ${{ steps.reuse.outputs.reuse }}
           BASE_REF: ${{ github.base_ref }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_FORCED: ${{ github.event.forced }}
@@ -89,7 +102,8 @@ jobs:
                 echo "date_base=${mb:-none}" >> "$GITHUB_OUTPUT" ;;
               *) echo "date_base=$PUSH_BEFORE" >> "$GITHUB_OUTPUT" ;;
             esac
-            echo "mode=full" >> "$GITHUB_OUTPUT"; echo "推送：全套"; scope=全套; echo "CI范围=${scope}"; exit 0
+            scope=全套; if [ "$REUSE" = true ]; then scope=复用; fi
+            echo "mode=full" >> "$GITHUB_OUTPUT"; echo "推送：${scope}"; echo "CI范围=${scope}"; exit 0
           fi
           tree=$(git rev-parse 'HEAD^{tree}')
           git fetch -q origin "$BASE_REF"
@@ -112,6 +126,7 @@ jobs:
     # PR 相关模式下每片只跑分给它的那几个用例，分不到的直接通过（job 名不变，聚合 job 照旧看 needs.unit.result）
     name: 单元测试 ${{ matrix.shard }}/20
     needs: select
+    if: needs.select.outputs.reuse != 'true'
     # 钉 24.04：ubuntu-latest 2026-10-28 起逐步换成 26.04，Playwright 1.56 在上面装不了 chromium，整片挂
     runs-on: ubuntu-24.04
     strategy:
@@ -204,24 +219,28 @@ jobs:
     needs: select
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    outputs:
+      reuse: ${{ needs.select.outputs.reuse }}
     steps:
       - run: echo "单测各片已进队，E2E / 排版接着排"
 
   check:
     name: 类型 / 代码检查 / 单元测试
-    needs: [lint, unit]
+    needs: [select, lint, unit]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: 各片都绿才算过
         run: |
           echo "类型 / 代码检查：${{ needs.lint.result }}；单元测试各片：${{ needs.unit.result }}"
-          [ "${{ needs.lint.result }}" = success ] && [ "${{ needs.unit.result }}" = success ]
+          [ "${{ needs.lint.result }}" = success ] || exit 1
+          if [ "${{ needs.select.outputs.reuse }}" = true ]; then echo "单测复用 PR 全套结果"; exit 0; fi
+          [ "${{ needs.unit.result }}" = success ]
 
   e2e-web-ent:
     name: E2E 网页·企业版开 ${{ matrix.shard }}/6
     needs: unit-first
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.unit-first.outputs.reuse != 'true' }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -277,7 +296,7 @@ jobs:
   e2e-ent-flow:
     name: E2E 企业版主流程 ${{ matrix.shard }}/3
     needs: unit-first
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.unit-first.outputs.reuse != 'true' }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -324,7 +343,7 @@ jobs:
   e2e-layout:
     name: 排版闸门 ${{ matrix.shard }}/3
     needs: unit-first
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.unit-first.outputs.reuse != 'true' }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -377,9 +396,11 @@ jobs:
   # 12-15：A、B 拆成独立 job（perf / perf-b），B 红了起 perf-b-retry 换新机器重测，E2E 聚合认这三个；job 名仍以「速度闸门」开头（merge-now.sh 按前缀认）
   # 12-21（T-0726）：ubuntu-latest 忽快忽慢，同一份代码慢机上各页 p95 比快机高 1.4–1.8 倍，固定线 400 把没变的代码判红（第一台红 → 重测又抽到慢机 → 整条红，只能人工 rerun）。
   #   enterprise-p95.mjs 现在按「机器系数」放宽线：系数 = min(纯 CPU 探针系数, 单人基线系数, 1.5)，不小于 1，基准在 scripts/perf/machine-ref.json；
-  #   业务代码变慢探针不动、系数就是 1，线不放宽，真回归照红。算法、回放数据与自测见 scripts/perf/gate-line.mjs 头注和 tests/perf-gate-line.test.ts。Summary 里「机器系数」那一行写着本轮用了多少
+  #   业务代码变慢探针不动：快机上系数就是 1，慢机上最多放到 1.5 倍，慢 2 倍照红。算法、回放数据与自测见 scripts/perf/gate-line.mjs 头注和 tests/perf-gate-line.test.ts。Summary 里「机器系数」那一行写着本轮用了多少
   perf:
     name: 速度闸门 A
+    needs: select
+    if: ${{ !cancelled() && needs.select.outputs.reuse != 'true' }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -424,6 +445,8 @@ jobs:
 
   perf-b:
     name: 速度闸门 B
+    needs: select
+    if: ${{ !cancelled() && needs.select.outputs.reuse != 'true' }}
     outputs:
       red: ${{ steps.gate.outputs.red }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
@@ -487,7 +510,7 @@ jobs:
   perf-b-retry:
     name: 速度闸门 B 重测
     needs: perf-b
-    if: needs.perf-b.outputs.red == 'true'
+    if: ${{ !cancelled() && needs.perf-b.outputs.red == 'true' }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -532,12 +555,13 @@ jobs:
 
   e2e:
     name: E2E
-    needs: [e2e-web-ent, e2e-ent-flow, e2e-layout, perf, perf-b, perf-b-retry]
+    needs: [select, e2e-web-ent, e2e-ent-flow, e2e-layout, perf, perf-b, perf-b-retry]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: 各片都绿才算过
         run: |
+          if [ "${{ needs.select.outputs.reuse }}" = true ]; then echo "E2E / 排版 / 速度闸门复用 PR 全套结果"; exit 0; fi
           echo "网页·企业版开：${{ needs.e2e-web-ent.result }}；企业版主流程：${{ needs.e2e-ent-flow.result }}；排版闸门：${{ needs.e2e-layout.result }}；速度闸门 A：${{ needs.perf.result }}；B 第一台：${{ needs.perf-b.result }}；B 重测：${{ needs.perf-b-retry.result }}"
           [ "${{ needs.e2e-web-ent.result }}" = success ] && [ "${{ needs.e2e-ent-flow.result }}" = success ] && [ "${{ needs.e2e-layout.result }}" = success ] && [ "${{ needs.perf.result }}" = success ] && [ "${{ needs.perf-b.result }}" = success ] && { [ "${{ needs.perf-b-retry.result }}" = success ] || [ "${{ needs.perf-b-retry.result }}" = skipped ]; }
 

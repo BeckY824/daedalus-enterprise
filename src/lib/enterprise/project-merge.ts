@@ -26,7 +26,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 字段权限of } from "./field-perm";
 import { 权限组织, type 组织 } from "./org";
 import { 是系统管理员, 只读角色, 只看的人 } from "./permissions";
-import { 交接中的客户, 离职交接中的项目 } from "./handover-db";
+import { 离职交接中的项目, 项目们移交中话 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动, 重复线索名们 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
@@ -230,7 +230,7 @@ export async function 拦的原因(db: Tx | 库, A: 项目行 | null, B: 项目�
   if (v?.pending) 因.push(`「${名(B)}」在等${步叫法[等谁(v.pending, 交给)] ?? v.pending}，判完再并`);
   else if (v?.verdict === "有效线索" || v?.finalResult === "有效线索") 因.push(`「${名(B)}」线索验证判过有效，不能并掉；要并请把它留下、并另一个`);
   else if (v?.verdict === "无效线索" || v?.finalResult === "无效线索") 因.push(`「${名(B)}」已判无效线索，不能再并`);
-  if ((await 交接中的客户([A.customerId], db as Tx)).has(A.customerId)) 因.push("这位客户正在转让交接中，等接手人确认或撤回交接后再并");
+  const 移交 = await 项目们移交中话([A, B], db as Tx); if (移交) 因.push(`${移交}，等这笔移交走完或撤回后再并`);
   const 离职 = await 离职交接中的项目([A, B], db as Tx);
   for (const p of [A, B]) if (离职.has(p.id)) 因.push(`「${名(p)}」正在离职交接中，等接手人确认或撤回交接后再并`);
   return 因;
@@ -756,7 +756,7 @@ export async function 合并撤不了的原因(tx: Tx, m: { id: string; status: 
   if (A.customerId !== B.customerId) return "两个项目已不在同一位客户名下，撤回会对不上";
   const 链 = (await 项目合并单们(tx, [A.id], 现在)).get(A.id);
   if (链?.我是 === "被并") return `「${名(A)}」已并入「${链.留下名 || "另一个项目"}」，先撤回那次合并`;
-  if ((await 交接中的客户([A.customerId], tx)).has(A.customerId)) return "这位客户正在转让交接中";
+  const 移交 = await 项目们移交中话([A, B], tx); if (移交) return 移交;
   const 离职 = await 离职交接中的项目([A, B], tx as never);
   for (const p of [A, B]) if (离职.has(p.id)) return `「${名(p)}」正在离职交接中`;
   return null;
@@ -777,7 +777,7 @@ export async function 在事务里撤回项目合并(
   const 链 = (await 项目合并单们(tx, [A.id], 现在)).get(A.id);
   if (链?.我是 === "被并") throw new 拦下(`「${名(A)}」已并入「${链.留下名 || "另一个项目"}」，先撤回那次合并`);
   if (拦交接) {
-    if ((await 交接中的客户([A.customerId], tx)).has(A.customerId)) throw new 拦下("这位客户正在转让交接中，等接手人确认或撤回交接后再撤回合并");
+    const 移交 = await 项目们移交中话([A, B], tx); if (移交) throw new 拦下(`${移交}，等这笔移交走完或撤回后再撤回合并`);
     const 离职 = await 离职交接中的项目([A, B], tx as never);
     for (const p of [A, B]) if (离职.has(p.id)) throw new 拦下(`「${名(p)}」正在离职交接中，等接手人确认或撤回交接后再撤回合并`);
   }

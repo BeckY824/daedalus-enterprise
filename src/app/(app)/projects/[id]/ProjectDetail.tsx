@@ -1,6 +1,6 @@
 "use client";
 
-import TransferModal from "./TransferModal"; import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import TransferModal from "./TransferModal"; import HandoverWaiting from "../../customers/[id]/HandoverWaiting"; import { 发起项目移交 } from "../project-handover-actions"; import { 送出话, 移交中灰话, type 转法, type 项目移交行 } from "@/lib/enterprise/project-handover-text"; import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving"; import { 列表种of } from "@/lib/list-return";
 import PastedChatAsk from "@/components/PastedChatAsk"; import ReplyDraftBox from "@/components/ReplyDraftBox"; import { 像一段聊天, 要问聊天 } from "@/lib/enterprise/chat-shape";
 import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
@@ -81,7 +81,7 @@ import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import AddressInput from "@/components/AddressInput";
 import { 线下拉选项, 建议业务线, 所在地提示 } from "@/lib/enterprise/assign-line";
-import { useLineLock } from "../../customers/use-line-lock";
+import { useLineLock } from "@/components/use-line-lock";
 import { 拼地址, 企业级别, 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 级别星 } from "@/lib/enterprise/level-stars";
 import CommQuick from "@/app/(app)/customers/[id]/CommQuick";
@@ -319,6 +319,7 @@ export type 项目详情 = {
   能转让?: boolean;
   /** 1213A：转让入口摆着但这位转不了（虚线下属名下只读等）：项目转让钮灰着，悬停写这一句；没有 = 能转或本来就不摆 */
   转让不给?: string;
+  /** 本人转自己的：先审核还是直接等接手人确认（T-1777）；没有 = 转了当场生效 */ 转让要?: 转法; /** 正在单独移交、还没走完的那一笔 */ 移交中?: 项目移交行;
   /** 企业版：转给这些人以后我还看得到这个项目（没有 = 按看不到说） */
   转后还能看?: string[];
   /** 自己是项目创建人：转给谁都还能只读看（E-846），不逐人列 */
@@ -881,6 +882,7 @@ export default 看别人时收(function ProjectDetail({
   const 存项目项 = async (patch: Parameters<typeof 编辑项目>[1]): Promise<string | null> => {
     const r = await 编辑项目(p.id, { ...patch, ...文字格看到的(patch, p, 刚存文字.current) });
     if (!r.ok) return r.error ?? "没存上，请稍后再试";
+    if ("移交" in r) { router.refresh(); return null; } // 只有换负责人才回这种（T-1777），没写字段：不记成刚存的字
     刚存文字.current = { 页上: p, 值: { ...(刚存文字.current?.页上 === p ? 刚存文字.current.值 : {}), ...patch } };
     if (r.自动推到?.length) 就地.success(`必填齐了，自动推进到 ${r.自动推到.join(" → ")}`);
     router.refresh();
@@ -1300,8 +1302,13 @@ export default 看别人时收(function ProjectDetail({
       去页.push(到);
     } else 去页.push(嵌入?.客户页 ?? 离开记录去哪(window.location.pathname, "/projects"));
   };
-  const 确认转给 = async (新: string, 确认: 线确认[]) => {
+  const 确认转给 = async (新: string, 确认: 线确认[], 理由: string) => {
     const 名 = 候选.find((m) => m.id === 新)?.name ?? "TA";
+    // 本人转自己的：先送审、接手人确认了才换人（T-1777），这时还在自己名下，不走开
+    if (p.转让要) {
+      if (await 跑(async () => { const r = await 发起项目移交([p.id], 新, { [p.id]: p.ownerId }, 确认, 理由); return r.ok ? { ok: true, 成了话: 送出话(r.移交, 名) } : r; }, undefined, 框报错)) set转给框(false);
+      return;
+    }
     // 转完自己看不到了才走开（总管理、上级还看得到就留在这页）
     const 要走 = !p.转后都能看 && !p.转后还能看?.includes(新);
     const ok = await 盖着办(() => 跑(() => 编辑项目(p.id, { ownerId: 新, 看到的: { ownerId: p.ownerId }, ...(确认.length ? { 确认 } : {}) }), `已转给 ${名}`, 框报错), (x) => !!x && 要走);
@@ -2246,6 +2253,7 @@ export default 看别人时收(function ProjectDetail({
   );
   // 企业版换负责人单独一个按钮（10-30），弹窗说清转了会怎样、点「确认转让」才转（U-项目-07）
   // 11-01：转让按 能转让 给（总管理、上级能转不能改；负责人本人能改不能自己转），和 lib/project/db.ts 改项目 同一个判断
+  const 移交灰 = p.移交中 ? 移交中灰话(p.移交中) : null; // 正在移交：退公海、删除都灰着写原因（服务端也拦）
   const 转给钮 = 能项目转让(p, 候选) ? (
     <Button size={嵌入 ? "small" : undefined} title={嵌入 ? "只转当前页签的项目，客户不动" : undefined} disabled={忙} onClick={() => { set转给谁(null); set转给框(true); }}>项目转让</Button>
   ) : 项目转让灰话(p) ? (
@@ -2287,8 +2295,8 @@ export default 看别人时收(function ProjectDetail({
     if (忙) return;
     if (key === "claim") { if (p.能领取) void 跑(() => 领取项目(p.id), "已领取，你是这个项目的负责人了"); }
     else if (key === "transfer") { set转给谁(null); set转给框(true); }
-    else if (key === "pool") { if (!等复核) 放回问(); }
-    else if (key === "delete") 删问();
+    else if (key === "pool") { if (!等复核 && !移交灰) 放回问(); }
+    else if (key === "delete") { if (!移交灰) 删问(); }
     // move（换客户）：客户页自己开框（MergeHost），不递到这里
   };
   const 做动作ref = useRef(做动作);
@@ -2305,8 +2313,8 @@ export default 看别人时收(function ProjectDetail({
   // ⌘N 点的是页头主按钮（领取），没有就点节点卡上的「新增沟通」（data-cmd-new，components/CommandBar.tsx）
   // 嵌在客户页时这几颗挪到项目区第一行右端（小一号、不折行），只作用于当前页签这个项目
   const 钮号 = 嵌入 ? "small" as const : undefined;
-  const 放回钮 = p.能放公海 && (等复核
-    ? <WhyOff why={`${等复核文字}，暂时不能退回公海`}><Button size={钮号} disabled>项目退回公海</Button></WhyOff>
+  const 放回钮 = p.能放公海 && (移交灰 || 等复核
+    ? <WhyOff why={移交灰 ?? `${等复核文字}，暂时不能退回公海`}><Button size={钮号} disabled>项目退回公海</Button></WhyOff>
     : <Button size={钮号} disabled={忙} onClick={放回问} title={嵌入 ? "只退回当前页签的项目，客户不动" : undefined}>项目退回公海</Button>);
   const 删钮 = (p.能删 || 摆并进 || 摆跨并) && (
     <Dropdown trigger={["click"]} placement="bottomRight" disabled={忙} menu={{
@@ -2314,7 +2322,7 @@ export default 看别人时收(function ProjectDetail({
         // 灰着的下面一行写原因（同客户页「更多操作 ▾」），能点的悬停看说明
         ...(摆并进 ? [{ key: "merge", disabled: !!p.并进?.灰, label: p.并进?.灰 ? 两行("并进另一个项目", p.并进.灰) : <span title={并进说明}>并进另一个项目</span> }] : []),
         ...(摆跨并 ? [{ key: "xmerge", disabled: !!p.跨并?.灰, label: p.跨并?.灰 ? 两行("把同事的项目并进来", p.跨并.灰) : <span title={跨并说明}>把同事的项目并进来</span> }] : []),
-        ...(p.能删 ? [...(摆并进 || 摆跨并 ? [{ type: "divider" as const }] : []), { key: "delete", danger: true, label: 删字 }] : []),
+        ...(p.能删 ? [...(摆并进 || 摆跨并 ? [{ type: "divider" as const }] : []), { key: "delete", danger: true, disabled: !!移交灰, label: 移交灰 ? 两行(删字, 移交灰) : 删字 }] : []),
       ],
       onClick: ({ key }) => (key === "merge" ? set并进请({ 种: "并项目", projectId: p.id, 名: 显项目名, 次: Date.now() }) : key === "xmerge" ? set并进请({ 种: "跨并项目", projectId: p.id, 名: 显项目名, 次: Date.now() }) : 删问()),
     }}>
@@ -2548,7 +2556,7 @@ export default 看别人时收(function ProjectDetail({
           {嵌入.转走回执}
           {嵌入.同事项目}
           {/* 「已并入」那一行自己套 .cd-notice（撤回后结果还要写在原处，没并入时画空、不留空格子） */}
-          <DeletePendingLine 待={p.在途删除} />{已并入口}
+          <DeletePendingLine 待={p.在途删除} />{p.移交中 && <HandoverWaiting key={p.移交中.id} {...p.移交中} 量词="个" />}{已并入口}
           {(p.pooled || 异常 || p.客户在谁名下 || p.放弃 || p.历史待补) && <div className="cd-notice">{告示}</div>}
           <div className="cd-mid" onScroll={记滚过}>
             {速览}
@@ -2602,7 +2610,7 @@ export default 看别人时收(function ProjectDetail({
         页头
       )}
 
-      <DeletePendingLine 待={p.在途删除} />{已并入口}
+      <DeletePendingLine 待={p.在途删除} />{p.移交中 && <HandoverWaiting key={p.移交中.id} {...p.移交中} 量词="个" />}{已并入口}
       {告示}
 
       {p.企业版 ? (

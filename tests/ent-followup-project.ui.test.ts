@@ -18,10 +18,11 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
-import { 北京日期 } from "./helpers/beijing-date";
+import { 北京日 } from "./helpers/beijing-date";
 import { 本人改公海话, 本人改沟通项目话, 本人改沟通过时话, 本人改过时提示 } from "@/lib/enterprise/follow-edit-text";
 
 let browser: Browser, bundle: string;
+const 基 = new Date(1_700_000_000_000); // 注入的固定时钟（北京时间下午）
 const plugin: Plugin = { name: "followup-project-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
@@ -57,7 +58,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean; 只记售后?: boolean; 不能一键?: string; 速记?: string; 解析?: unknown; 录音口?: { 账号: string; 不能: null; 录音不能: null; 草稿们: object[] } };
 async function open(p: 参数, width = 1366, height = 900) {
-  const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000); await page.addInitScript(拨表, 基.getTime());
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://fup.test/**", r => r.fulfill(p.录音口 && r.request().url().includes("/api/coach-rec/follow") ? { json: { 口: p.录音口 } } : { contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://fup.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
@@ -211,7 +212,21 @@ it.each([1024, 1280, 1366])("Windows %ipx：超长项目名不横向撑出，「
 
 const 卡点默认 = { 默认类型: "轻度卡点", 默认影响: "短期不影响" };
 const 须知 = (底子: { 起点日: string; 天数: number } | null, 能发卡点 = true) => ({ ok: true, 能记: true, phase: "线索", 要下一步: true, 回收预演: 底子, contactId: "k1", 卡点默认: 能发卡点 ? 卡点默认 : null, 卡点原因们: 能发卡点 ? ["价格", "交期"] : [] });
-const 今天 = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(new Date());
+/**
+ * 页面里的 Date 从固定时刻起照常走。不用 page.clock：它连 setTimeout 一起换掉，速记自动整理靠 0 毫秒定时器，
+ * 会赶在触发前被重画清掉；时间定死不走，防连点又会吞掉第二次点
+ */
+function 拨表(起: number) {
+  const 真 = Date, 开 = performance.now(), 此刻 = () => 起 + Math.floor(performance.now() - 开);
+  window.Date = new Proxy(真, {
+    construct: (T, a: unknown[]) => Reflect.construct(T, a.length ? a : [此刻()]) as Date,
+    apply: () => new 真(此刻()).toString(),
+    get: (T, k) => (k === "now" ? 此刻 : Reflect.get(T, k)),
+  });
+}
+/** 页面时钟那天往后数 n 天 */
+const 天后 = (n: number) => 北京日(基.getTime() + n * 86400_000);
+const 今天 = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(基);
 
 it("项目能记：不再问客户明确回复了吗，下一步计划必填，走项目同一个 action，选明天预演回收日", async () => {
   const { page, errors } = await open({ 项目: "有", 须知: 须知({ 起点日: 今天(), 天数: 7 }) });
@@ -237,7 +252,7 @@ it("项目能记：不再问客户明确回复了吗，下一步计划必填，�
     expect(await 时.locator('input[aria-label="下一步时间"]').inputValue()).toMatch(/ 08:30$/);
     await 时.getByRole("button", { name: /明\s*天/ }).click();
     expect(await 时.locator('input[aria-label="下一步时间"]').inputValue()).toMatch(/ 08:30$/);
-    const 明 = new Date(Date.parse(今天() + "T00:00:00Z") + 86400_000).toISOString().slice(0, 10);
+    const 明 = 天后(1);
     // 下一步时间只提醒、不改回收日（11-18）：回收日 = 起点（今天）+ 7 天，不是明天过完
     const 后 = new Date(Date.parse(今天() + "T00:00:00Z") + 7 * 86400_000).toISOString().slice(5, 10);
     await expect.poll(() => 时.innerText()).toContain(`记完这条 → 回收日变为 ${后}`);
@@ -568,7 +583,7 @@ it("售后回访：只有交付结清项目时分组列出、要人选；选了�
     await page.getByTestId("after-sale-lock").waitFor();
     expect(await 格(page, "下一步计划").count()).toBe(0);
     expect(await 格(page, "下次回访（选填）").count()).toBe(1);
-    const 日 = new Date(Date.now() + 5 * 86400_000);
+    const 日 = new Date(基.getTime() + 5 * 86400_000);
     const 日字 = `${日.getFullYear()}-${String(日.getMonth() + 1).padStart(2, "0")}-${String(日.getDate()).padStart(2, "0")}`;
     await page.getByLabel("下次回访").fill(日字);
     await page.getByLabel("下次回访").press("Enter");
@@ -859,7 +874,7 @@ it("项目上记沟通：回应丢了之后刷新页面，草稿带回的还是�
 });
 
 for (const 时机 of ["等回话时点", "点完再换"] as const) it(`换项目「${时机}」沿用：甲项目的约不写进乙项目`, async () => {
-  const 甲约 = `${北京日期(9)} 10:00`;
+  const 甲约 = `${天后(9)} 10:00`;
   const { page } = await open({ 项目: "多", 须知: { ...(须知({ 起点日: 今天(), 天数: 7 }) as object), 原约: 甲约 } });
   try {
     const 选 = async (名: RegExp) => { await 格(page, "关联项目").locator(".ant-select").click(); await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 名 }).click(); };
@@ -883,7 +898,6 @@ for (const 时机 of ["等回话时点", "点完再换"] as const) it(`换项目
 });
 
 for (const 情形 of ["手选的日期", "刷新带回草稿的沿用"] as const) it(`换项目：${情形}${情形 === "手选的日期" ? "不丢" : "不写进乙项目"}`, async () => {
-  const 天后 = (n: number) => 北京日期(n);
   const 甲约 = `${天后(9)} 10:00`;
   const p = { ...(须知({ 起点日: 今天(), 天数: 7 }) as object), 原约: 甲约 };
   const { page, errors } = await open({ 项目: "多", 须知: p });

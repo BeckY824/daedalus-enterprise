@@ -61,8 +61,9 @@ describe("撤回导入后再恢复", () => {
     expect(await 号们("示例甲")).toEqual([]);
     expect(await 号们("示例乙")).toEqual(["13800000101", "13800000111"]);
     const 话 = r.留下.map((x) => x.原因).join("\n");
-    expect(话).toContain("13800000101");
-    expect(话).toContain("13800000111");
+    expect(话).toContain("138******01");
+    expect(话).toContain("138******11");
+    expect(话).not.toMatch(/\d{11}/); // 原因里不带原号（占着它的那家可能在公海）
     await 删客户("示例乙");
     await 导客户(行);
     expect(await 号们("示例甲")).toEqual(["13800000101", "13800000111"]);
@@ -85,7 +86,8 @@ describe("撤回导入后再恢复", () => {
     await 导人(["K7", "庚", "C2", "13800000103", "", "", ""], ["K8", "辛", "C1", "", "c@example.com", "", ""]);
     const r = await 恢复一批(批次Id, 我);
     expect((await 人("丙")).格).toEqual([null, "c@example.com", null]);
-    expect(r.留下).toEqual([expect.objectContaining({ 实体: "contact", 原因: expect.stringContaining("13800000103") })]);
+    expect(r.留下).toEqual([expect.objectContaining({ 实体: "contact", 原因: expect.stringContaining("138******03") })]);
+    expect(JSON.stringify(r.留下)).not.toContain("13800000103"); // 占着它的那家可能在公海，原因里不写整号
     expect((await 上次写("K1")).phone).toBeNull();
     const 再撤 = await 撤回一批(批次Id, 我);
     expect(再撤.留下).toEqual([]);
@@ -148,7 +150,7 @@ describe("恢复时微信号先清洗再比、再写", () => {
     await 改快照(批次Id, "示例丙", 老);
     await 导人(["K7", "示例庚", "C2", "", "", "wx_old1", ""]);
     const r = await 恢复一批(批次Id, 我);
-    expect(r.留下.map((x) => x.原因).join()).toContain("微信「wx_old1」");
+    expect(r.留下.map((x) => x.原因).join()).toContain("微信「wx***」");
     expect(await 人("示例丙")).toMatchObject({ 格: [null, null, null], 子: [] });
   });
 
@@ -198,7 +200,7 @@ describe("恢复时微信号先清洗再比、再写", () => {
     }
     await 导人(["K7", "示例庚", "C2", "", "", "wx_old1", ""]);
     const r = await 恢复一批(批次Id, 我);
-    expect(r.留下.map((x) => x.原因).join()).toContain("微信「wx_old1」");
+    expect(r.留下.map((x) => x.原因).join()).toContain("微信「wx***」");
     expect(await 人("示例丙")).toMatchObject({ 格: [null, null, null], 子: [] });
     expect(await 人("示例丁")).toMatchObject({ 格: [null, null, "wx_old2"], 子: ["wx_old2"] });
   });
@@ -275,7 +277,8 @@ describe("客户行三格查占用（T-1060）", () => {
     const r = await 恢复一批(批次Id, 我);
     expect(await 档("示例甲")).toMatchObject(占 ? { email: 三格.email, wechat: null, whatsapp: null } : 三格);
     const 话 = r.留下.map((x) => x.原因).join();
-    for (const v of Object.values(三格)) expect(话.includes(v)).toBe(占);
+    for (const 叫 of ["微信「", "WhatsApp「", "邮箱「"]) expect(话.includes(叫)).toBe(占);
+    for (const v of Object.values(三格)) expect(话).not.toContain(v); // 原因里只有打码样子
     if (占) expect((await 上次写("C1")).wechat).toBeNull();
     // 没占那组的值是往快照里塞的、导入记录里没有，再撤本来就会说改过
     if (占) expect((await 撤回一批(批次Id, 我)).留下.map((x) => x.原因).join()).not.toContain("又改过");
@@ -299,7 +302,7 @@ describe("客户行三格查占用（T-1060）", () => {
     for (let i = 0; i < 2; i++) {
       const r = await 恢复一批(批次Id, 我);
       expect([(await 档("示例甲"))?.email, (await 档("示例乙"))?.email]).toEqual([邮, 邮]);
-      expect(r.留下.map((x) => x.原因).join()).toMatch(/邮箱「a@example\.com」和「示例[甲乙]」同一个邮箱/);
+      expect(r.留下.map((x) => x.原因).join()).toMatch(/邮箱「\*\*\*@example\.com」和「示例[甲乙]」同一个邮箱/);
       expect(await 记的邮箱(批次Id)).toBe(邮);
       expect((await 上次写("C1")).email).toBe(邮);
       expect((await 撤回一批(批次Id, 我)).留下).toEqual([]);
@@ -327,7 +330,7 @@ describe("客户行三格查占用（T-1060）", () => {
     await 导微客(["C2", "示例乙", "13800000102", "wx_old1", ""]);
     const r = await 恢复一批(批次Id, 我);
     expect((await 档("示例甲"))?.wechat ?? null).toBeNull();
-    expect(r.留下.map((x) => x.原因).join()).toContain("wx_old1");
+    expect(r.留下.map((x) => x.原因).join()).toContain("微信「wx***」");
   });
 
   it("正常导入新建：客户行微信别家占着就留空写明；让出来后同一份表再导补上", async () => {

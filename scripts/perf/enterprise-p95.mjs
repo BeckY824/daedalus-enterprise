@@ -13,6 +13,9 @@
  *   GATE=1 …   任何一页 p95 ≥ 有效线（= --limit × 机器系数，默认线 200 ms）或有请求出错就以 1 退出。
  *               机器系数（T-0726）：CI 机忽快忽慢，慢机把没变的代码判红；系数 = min(纯 CPU 探针 / 快机基准, 单人基线中位数 / 快机基准, 上限 1.5)，不小于 1，
  *               基准在 scripts/perf/machine-ref.json，算法与「真回归仍红」的理由见 scripts/perf/gate-line.mjs 头注；基准没填 = 只记录探针、线不动
+ *   --rows      （T-0580）只量读行数，量完退出，不压测（耗时那套判法、基线不动）。每页用系统管理员开 3 次取最小，和 rowread-budget.json 比，
+ *               结果写 <输出目录>/rows.json。默认只报不拦；ROWS_GATE=1 时超上限 / 缺预算 / 没量到 / 打不开就以 1 退出。
+ *               --pages4 一起带上就多量那四页；--rows-base <小库那次的 rows.json> 列出超过 12 倍的页；--rows-write-budget 用这次现值 + 30% 重写预算文件
  *   --first-js  再量登录 / 首页 / 客户列表的首屏 JS（HTML 里全部 script 逐个 gzip -6 求和，10-28 P4 的量法），
  *               超 first-js-baseline.json 的上限、或比里面的基线涨 > 10% 也算红。CI 速度闸门用（10-29，测试规划 S12）
  *   --rounds 3  压测那步连压 3 轮（同一个服务、每轮 --duration 秒），每页取 3 轮 p95 的中位数再和 --limit 比；出错数照全部轮加总。
@@ -39,6 +42,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { 解析快照, 两组, 写入开关 } from "./switches-snapshot.mjs";
+import { 收查询, 取最小, 出预算, 比预算, 比倍数, 倍数线 } from "./rowread.mjs";
 import zlib from "node:zlib";
 import { 机器探针, 单人中位, 机器系数, 有效线, 超线清单 } from "./gate-line.mjs";
 
@@ -322,6 +326,41 @@ async function 量一轮() {
   结果.probeMs.push(机器探针()); // 压完再量一次，两次取小（偏保守）
 
   return 结果;
+}
+
+/* ---------- 读行数预算（--rows，T-0580）：量完就退出，不压测 ---------- */
+if (参数.rows) {
+  if (参数.pages4 && !种子.pages4) 跑("npx", ["tsx", "scripts/perf/enterprise-pages4-seed.ts"], { ...环境, NODE_ENV: "development", SCALE: String(SCALE), OUT: 名单文件 });
+  const 日志 = path.join(输出, "rowread-sql.log");
+  环境.NODE_OPTIONS = `${process.env.NODE_OPTIONS ?? ""} --require ${JSON.stringify(path.join(仓库, "scripts/perf/rowread-hook.cjs"))}`.trim();
+  环境.ROWREAD_LOG = 日志;
+  await 起服务();
+  const 管 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
+  const 客户 = 名单.find((u) => u.customers?.length)?.customers[0];
+  // 网址固定下来（压测那套是随机挑的），两次量的才是同一件事
+  const 固定 = { 客户搜索: `/customers?keyword=${encodeURIComponent(搜的名字[0])}`, 客户详情: `/customers/${客户}` };
+  const 量的页 = [...页面, ...(参数.pages4 ? 页面4 : [])].map((页) => (固定[页.名] ? { 名: 页.名, 路径: () => 固定[页.名] } : 页));
+  const 收 = await 收查询(量的页, (页) => 开(管, 页, "HTML"), 日志);
+  await 停服务();
+  const 页 = 取最小(库, 收);
+  fs.rmSync(日志, { force: true });
+  const 预算文件 = path.join(仓库, "scripts/perf/rowread-budget.json");
+  if (参数["rows-write-budget"]) fs.writeFileSync(预算文件, `${JSON.stringify(出预算(页, SCALE), null, 2)}\n`);
+  const 问题 = 比预算(页, JSON.parse(fs.readFileSync(预算文件, "utf8")), SCALE);
+  let 量级 = null;
+  if (参数["rows-base"]) {
+    const 小 = JSON.parse(fs.readFileSync(参数["rows-base"], "utf8"));
+    量级 = { 小倍数: 小.scale, 大倍数: SCALE, ...比倍数(小.pages, 页) };
+  }
+  fs.writeFileSync(path.join(输出, "rows.json"), JSON.stringify({ scale: SCALE, pages: 页, over: 问题, growth: 量级 }, null, 2));
+  console.log(["读行数（每页 3 次取最小）：", ...Object.entries(页).map(([k, v]) => `  ${k}：${v.rows ?? "-"}`)].join("\n"));
+  console.log(问题.length ? `读行数预算没过（${process.env.ROWS_GATE === "1" ? "拦" : "只报不拦"}）：\n  ${问题.join("\n  ")}` : "读行数预算：全部在上限内");
+  if (量级) {
+    console.log(`量级对比（${量级.小倍数} → ${量级.大倍数} 倍数据，超过 ${倍数线} 倍的）：${量级.超.length ? "" : "没有"}`);
+    for (const x of 量级.超) console.log(`  ${x.页}：${x.小} → ${x.大}，${x.倍} 倍`);
+    if (量级.没比.length) console.log(`  没比成：${量级.没比.join("、")}`);
+  }
+  process.exit(process.env.ROWS_GATE === "1" && 问题.length ? 1 : 0);
 }
 
 const 组 = 开关快照 ? 两组(开关快照) : [{ 名: null, 值: null }];

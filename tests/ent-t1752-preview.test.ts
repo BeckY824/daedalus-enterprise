@@ -15,7 +15,10 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
-import { 请上级转话, 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
+import { 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
+import { 待审核 } from "@/lib/enterprise/handover-db";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 转项目可选的人 } from "@/lib/enterprise/project-transfer-people";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
@@ -160,11 +163,26 @@ it("已归接手人的不算", async () => {
   expect(await 身份("sys", () => 跨线预看("w1", { 客户: ["c"] }))).toEqual({ 位们: [], 能发起: true, 拒: null });
 });
 
-it.each([["mgr", "w1", "外贸"], ["n1", "w1", "外贸"], ["n1", "n2", "内贸"]] as const)("项目单转 %s → %s：预看和真转一致", async (我, 到, 新线) => {
+it("项目页转让下拉：负责人本人、直属上级两条线都列；不相干的同事只列同线和现任（和服务端同一个判断）", async () => {
+  await 客("c", "n1", "内贸"); await 项("p", "c", "n1", "内贸");
+  const p = await prisma.project.findUniqueOrThrow({ where: { id: "p" }, select: { ownerId: true, bizLine: true, pooledAt: true } });
+  const 列 = (我: string) => 身份(我, async () => 转项目可选的人(["n1", "n2", "w1"].map((id) => ({ id })), (await 权限组织())!, 我, p).map((u) => u.id));
+  expect(await 列("n1")).toEqual(["n1", "n2", "w1"]);
+  expect(await 列("mgr")).toEqual(["n1", "n2", "w1"]);
+  expect(await 列("n2")).toEqual(["n1", "n2"]);
+});
+
+it.each([["mgr", "w1", "外贸"], ["n1", "w1", "外贸"], ["n1", "n2", "内贸"], ["n2", "w1", "外贸"]] as const)("项目单转 %s → %s：预看和真转一致", async (我, 到, 新线) => {
   await 客("c", "n1", "内贸"); await 项("p", "c", "n1", "内贸");
   const 看 = await 身份(我, () => 跨线预看(到, { 项目: ["p"] }));
   const 真 = await 身份(我, () => 编辑项目("p", { ownerId: 到, 确认: 照选(看, 新线) }));
   expect(真.ok).toBe(看.拒 === null);
-  if (!真.ok) expect(真.error).toBe(看.拒);
-  expect(看.拒).toBe(我 === "n1" && 到 === "w1" ? 请上级转话 : null);
+  // 不相干的同事两边都拒、话不同：预看只管跨线这一关，转让权限由真转拦（见 cross-line-preview 头注）
+  if (!真.ok) expect(真.error).toBe("只有项目负责人能改");
+  // 本人跨线也能发起，由直属上级审（T-1777）；没审完负责人不变
+  expect(看.拒).toBe(我 === "n2" ? "跨业务线请直属上级来转" : null);
+  const 主 = (await prisma.project.findUniqueOrThrow({ where: { id: "p" } })).ownerId;
+  const 单 = await prisma.entHandover.findMany({ select: { status: true, projectIds: true } });
+  if (我 === "n1") { expect(主).toBe("n1"); expect(单).toEqual([{ status: 待审核, projectIds: JSON.stringify(["p"]) }]); }
+  else { expect(主).toBe(我 === "n2" ? "n1" : 到); expect(单).toEqual([]); }
 });

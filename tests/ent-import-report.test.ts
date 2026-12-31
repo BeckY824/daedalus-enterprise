@@ -10,8 +10,6 @@ import { prisma } from "@/lib/prisma";
 import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveBusiness } from "@/lib/business";
-import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 试跑, 重新试跑, 合并改动 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 说明键, type AI输入, type 建议器 } from "@/lib/enterprise-import/mapping";
@@ -99,7 +97,6 @@ describe("试跑", () => {
     expect(报告.样例.customer![0]).not.toHaveProperty("原始");
     expect(报告.样例.customer![0]).not.toHaveProperty("指纹");
     expect(报告.提醒).toContain("没用 AI，只按规则认");
-    expect(报告.公海).toBeNull();
   });
 
   it("认出我们这边已有的：对照表里有的走对照；没导过但撞了同号客户的整条跳过、说撞了哪个号（M-导入-29）", async () => {

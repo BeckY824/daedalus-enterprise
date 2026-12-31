@@ -56,6 +56,7 @@ it("没说是自己的：数看得到的全部，写明含公海、分开列", a
   expect(r.data.rows[0].value).toBe(6);
   expect(r.data.按归属).toEqual(归属);
   expect(r.data.客户口径).toContain("不能说成");
+  expect(r.summary).not.toContain("已隐藏"); // 没有隐藏客户：不写那半句
 });
 
 it("名下 0 位、这段时间 0 位：照样只算自己的，rows 写 0、照附按归属；查表也答 0 位，不说没找到", async () => {
@@ -111,9 +112,58 @@ it("按归属里的公海和公海页同数：别线公海不数、默认隐藏�
   await setSetting("enterprise.pool_by_line.on", true);
   invalidateSettingsCache(); 忘掉企业版范围();
   const r = await 跑("query_metric", { metric: "customers_count" }, "一共有多少位客户");
+  expect(r.data.rows[0].value).toBe(6);
+  expect(r.summary).toContain("含同事负责的和公海；不含已隐藏的 1 位");
   expect(r.data.按归属).toEqual(归属);
+  expect(r.data.客户口径).toContain("总数只按 rows 说");
   expect(r.data.客户口径).toContain("不含已隐藏的 1 位");
+  const 分 = await 跑("query_metric", { metric: "customers_count", groupBy: "channel" }, "按渠道看客户有多少");
+  expect(分.data.rows.reduce((n, x) => n + x.value, 0)).toBe(6);
+  // 问自己的不变
+  const 己 = await 跑("query_metric", { metric: "customers_count" }, "我有几个客户");
+  expect(己.data.rows[0].value).toBe(2);
+  expect(己.summary).not.toContain("已隐藏");
+  // 教练、销售管理同样不含隐藏
+  for (const bizRole of ["coach", "sales_mgr"] as const) {
+    await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole } });
+    忘掉企业版范围();
+    const x = await 跑("query_metric", { metric: "customers_count" }, "一共有多少位客户");
+    const 格 = x.data.按归属 as Record<string, number>;
+    expect(x.data.rows[0].value, bizRole).toBe(Object.values(格).reduce((n, v) => n + v, 0));
+    expect(x.summary, bizRole).toContain("不含已隐藏的 1 位");
+  }
+  await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole: "sales" } });
+  忘掉企业版范围();
+  // 按名字找那一位：要全部公海时照旧找得到
+  const 名 = await 跑("search_customers", { scope: "pool", query: "编造历史导入", hist: true }, "帮我找编造历史导入");
+  expect(名.data.total).toBe(1);
+  // 不给范围、给 all：企业版认成本人名下，本来就不含公海（也就不含隐藏）
+  expect((await 跑("search_customers", { scope: "all", createdFrom: "2023-01-01" }, "一共有多少客户")).data.total).toBe(2);
   expect((await 跑("search_customers", { scope: "pool" }, "公海有多少")).summary).toContain("不含已隐藏的 1 位");
+});
+
+it("历史客户已归了同事、不在公海：总数照算，等于几格之和", async () => {
+  const c = await prisma.customer.create({ data: { name: "编造已归人", phone: "", createdAt: 现在, bizLine: "外贸", salesOwnerId: 我 } });
+  await prisma.project.create({ data: { name: "编造老项目", customerId: c.id, ownerId: 我, creatorId: 我, pooledAt: new Date(现在.getTime() - 1000), historyHideAt: 现在 } });
+  const r = await 跑("query_metric", { metric: "customers_count" }, "一共有多少位客户");
+  const 格 = r.data.按归属 as Record<string, number>;
+  expect(r.data.rows[0].value).toBe(7);
+  expect(Object.values(格).reduce((n, v) => n + v, 0)).toBe(7);
+  expect(r.summary).not.toContain("已隐藏");
+});
+
+it.each(["系统管理员", "只读账号"])("%s问一共：两条线的公海都算，历史导入默认隐藏的不算", async (身份) => {
+  const 建公海 = (name: string, bizLine: string) => prisma.customer.create({ data: { name, phone: "", createdAt: 现在, bizLine, salesOwnerId: 他, pool: { create: { userId: 他, reason: "" } } } });
+  await 建公海("编造别线", "内贸");
+  const 藏 = await 建公海("编造历史导入", "外贸");
+  await prisma.project.create({ data: { name: "编造项目", customerId: 藏.id, ownerId: 他, creatorId: 他, pooledAt: new Date(现在.getTime() - 1000), historyHideAt: 现在 } });
+  await setSetting("enterprise.pool_by_line.on", true);
+  await prisma.user.create({ data: { id: "t0924_boss", name: 身份, email: "t0924_boss@example.invalid", role: "ADMIN", title: "", password: "x" } });
+  await prisma.entMember.create({ data: { userId: "t0924_boss", bizRole: 身份 === "只读账号" ? "admin" : "director" } });
+  invalidateSettingsCache(); 忘掉企业版范围();
+  const r = await 跑("query_metric", { metric: "customers_count" }, "一共有多少位客户", "t0924_boss");
+  expect(r.data.rows[0].value).toBe(7);
+  expect(r.summary).toContain("不含已隐藏的 1 位");
 });
 
 it("查客户表数数、没问自己：写明不含公海；查公海表不写", async () => {

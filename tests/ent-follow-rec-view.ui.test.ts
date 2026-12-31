@@ -186,11 +186,11 @@ describe("设置", () => {
     try {
       const 们 = page.getByTestId("asr-why-off");
       expect(await 们.count()).toBe(2);
-      for (const 话 of await 们.allInnerTexts()) { expect(话).toContain("打不开"); expect(话).toContain("腾讯云密钥"); expect(话).toContain("ffmpeg"); }
+      for (const 话 of await 们.allInnerTexts()) { expect(话).toContain("打不开"); expect(话).toContain("语音识别的接入信息"); expect(话).toContain("录音处理组件"); expect(话).not.toMatch(/ffmpeg|密钥/); }
     } finally { await page.close(); }
   });
   it("密钥未配置 / 解不开 / 已配置：卡都画得出，打不开时原因写对应的话", async () => {
-    for (const [密钥, 词] of [["未配置", "腾讯云密钥未配置"], ["解不开", "腾讯云密钥解不开"], ["已配置", null]] as const) {
+    for (const [密钥, 词] of [["未配置", "接入信息还没配好"], ["解不开", "接入信息读不出来"], ["已配置", null]] as const) {
       const { page, errors } = await 起({ 概况: 概况({ 密钥 }) }, 390);
       try {
         await page.getByRole("switch", { name: "沟通录音" }).waitFor();

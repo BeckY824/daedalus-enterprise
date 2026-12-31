@@ -22,7 +22,7 @@ const 名单: Record<string, string[]> = {
     `html:root:root[data-mode="dark"] .cli-frame .cli-input:has(textarea:focus)`, // 同上，深色压过补的那圈细边
     ".rec-composer:has(.ant-input-borderless input:focus)",
     `${描边款}:not([class*="-status-error"], [class*="-status-warning"], [class*="-disabled"], :disabled):is(:focus, :focus-within, [class*="-focused"])`,
-    ":root:root :is(.rs-pick, .rs-save, .receive-leave) input:focus", ":root:root .cp-input:focus",
+    ":root:root :is(.rs-pick, .rs-save) input:focus", ":root:root .cp-input:focus",
     ":root:root .list-bar .ant-input-affix-wrapper:focus-within", ":root:root .ant-select.fp-sel:where(:not(.rbk-sheet *, .data-shell-who-sheet *)).ant-select-outlined.ant-select-focused", ":root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-input-affix-wrapper).ant-select-focused",
     ":root:root .chat-row-edit", ":root:root .cli-head-in", // 改名时才出现的输入框
   ],
@@ -143,7 +143,7 @@ describe("T-0901 可点的东西不画蓝框", () => {
       "src/components/CommandBar.tsx": [1, ".cmdk-in input"],
       "src/components/CustomerRoster.tsx": [1, ".pane-search:focus-within"],
       "src/components/ProjectRoster.tsx": [1, ".pane-search:focus-within"],
-      "src/components/research/ResearchRun.tsx": [5, ":root:root :is(.rs-pick, .rs-save, .receive-leave) input:focus"],
+      "src/components/research/ResearchRun.tsx": [5, ":root:root :is(.rs-pick, .rs-save) input:focus"],
     };
     const 有: Record<string, number> = {};
     for (const f of 代码们.filter((x) => x.endsWith(".tsx"))) {

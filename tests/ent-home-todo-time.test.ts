@@ -130,6 +130,9 @@ describe("ReplyDueTodo 有截止：写剩余时间，钟点在悬停", () => {
     现在是("2026-12-01 10:00");
     const 带 = renderToStaticMarkup(createElement(ReplyDueTodo, { 数据: { 条数: 1, 最早: { projectId: "p1", name: "甲公司线索", 时: "—", 始: null, 终: null, 分配话: "待首步跟进", 截止话: "请在 今天 13:20 前记录一条有效沟通", 截止于: 京("2026-12-01 13:20") } } }));
     expect(带).toContain("待首步跟进，还剩 3 小时 20 分");
+    const 停 = renderToStaticMarkup(createElement(ReplyDueTodo, { 数据: { 条数: 1, 最早: { projectId: "p1", name: "甲公司线索", 时: "—", 始: null, 终: null, 分配话: "待首步跟进", 截止话: "停表中，暂不计时" } } }));
+    expect(停.replace(/<[^>]+>/g, "")).toContain("待首步跟进 · 停表中，暂不计时 · 甲公司线索");
+    expect(停).not.toContain("— 分配");
     expect(带).not.toContain("未跟进");
     expect(带).toContain("今天 13:20 前记录");
     expect(带).not.toContain("— 起算");

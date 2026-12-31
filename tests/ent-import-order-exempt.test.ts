@@ -264,7 +264,8 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
     // 不齐（改备注，没填 stockStatus）：正常保存，不自动推，不算被拦
     const 未齐 = await 编辑项目(p.id, { remark: "老单备注" });
     expect(未齐).toMatchObject({ ok: true });
-    expect(未齐.ok && 未齐.自动推到).toBeUndefined();
+    if (!未齐.ok || "移交" in 未齐) throw new Error("改备注应当直接存上，不该走移交");
+    expect(未齐.自动推到).toBeUndefined();
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).node).toBe("生产备货");
     expect(await prisma.entRequiredBlock.count({ where: { projectId: p.id } })).toBe(0);
 
