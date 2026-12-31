@@ -84,7 +84,7 @@ export async function 审核通过交接(id: string, 看到的接手人: string,
     const r = await 接手(me, h.id, 待审核, 审);
     if (r.ok) {
       await 尽力("审核通知已读", () => 审核已读(h.id));
-      await 记审核改线(me, h, 改.改了);
+      await 记审核改线(me, h, 改.改了, true);
     }
     else if (r.error === 已处理) return { ok: false, error: 审过了 };
     return r.ok ? r : { ok: false, error: 改成待审核的话(r.error) };

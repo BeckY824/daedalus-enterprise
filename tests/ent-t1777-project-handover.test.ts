@@ -227,6 +227,17 @@ it("跨线的单审核时改业务线：按改后的记", async () => {
   const h = await 只一张();
   expect(h.status).toBe("待确认");
   expect(JSON.parse(h.lineConfirm!)).toMatchObject([{ 种: "项目", id: "p1", 新线: "内贸" }]);
+  expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: "n1", dedupeKey: { contains: "改线" } } })).link).toBe("/projects/p1");
+});
+
+it("等确认时项目的业务线变了：接手人确认不了，发起人那条点开到项目", async () => {
+  await 发起();
+  const { id } = await 只一张();
+  await 过();
+  await prisma.project.update({ where: { id: "p1" }, data: { bizLine: "外贸" } });
+  expect(await 当("n2", () => 确认交接(id))).toMatchObject({ ok: false, error: expect.stringContaining("现在接不了") });
+  expect(await 归("p1")).toBe("n1");
+  expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: "n1", dedupeKey: { contains: ":跨线:" } } })).link).toBe("/projects/p1");
 });
 
 it("直属上级的审核条、发起人的审核中：看得到转谁、项目名、业务线、理由", async () => {

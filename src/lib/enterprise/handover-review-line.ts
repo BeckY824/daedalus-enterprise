@@ -51,7 +51,7 @@ async function 对象名(改了: readonly 改了项[]): Promise<Map<string, stri
 /** 过审已经写成之后：记操作日志、告诉发起人。没改线什么都不做；出错只记日志 */
 export async function 记审核改线(
   me: Parameters<typeof recordAudit>[0]["user"] & { id: string; name: string },
-  h: { id: string; kind: string; byUserId: string; toUserId: string; customerIds: string; projectIds: string }, 改了: readonly 改了项[],
+  h: { id: string; kind: string; fromUserId: string; byUserId: string; toUserId: string; customerIds: string; projectIds: string }, 改了: readonly 改了项[], /** 审核人就是接手人：已经换了负责人，发起人不一定还打得开 */ 已接手 = false,
 ): Promise<void> {
   if (!改了.length) return;
   try {
@@ -67,7 +67,7 @@ export async function 记审核改线(
     await notify([h.byUserId], {
       kind: "交接", title: `${me.name} 审核通过了你的移交申请，业务线有改动`,
       body: [...自己的.map((x) => `${x.种}「${名.get(键(x)) ?? `已删除的${x.种}`}」：你选的是${x.从}，审核改成${x.改成}`), ...(别人的 ? [`另有 ${别人的} 个不在你名下的项目也改了`] : [])].join("；"),
-      link: 移交落点(h, h.byUserId, true), key: `handover:${h.id}:改线:${h.toUserId}`,
+      link: 移交落点(h, 已接手 ? null : h.byUserId, !已接手), key: `handover:${h.id}:改线:${h.toUserId}`,
     });
   } catch (e) { console.error("[审核改线] 记日志或通知失败（已审过，只记日志）", e); }
 }

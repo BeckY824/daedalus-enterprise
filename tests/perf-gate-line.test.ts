@@ -69,6 +69,9 @@ describe("真回归仍然红（不因放宽被吞）", () => {
 
   it("仓库里真在用的基准：全站慢 2 倍、客户列表慢 2 倍，快机慢机都红", () => {
     const 真 = JSON.parse(fs.readFileSync(path.join(__dirname, "../scripts/perf/machine-ref.json"), "utf8"));
+    expect(真.maxFactor).toBeLessThanOrEqual(1.5);
+    const 慢机系数 = 机器系数({ 探针: 144, 单人: 37 * 1.6, 基准: 真 }).factor;
+    expect(超线清单(页(放大(快机健康, 1.6)), 有效线(线, 慢机系数))).toEqual([]); // 慢机上没变的代码不误红
     for (const [探针, 机器慢] of [[90, 1], [130, 1.6], [144, 1.6]] as const) {
       const 健康 = 放大(快机健康, 机器慢);
       const 全慢 = 机器系数({ 探针, 单人: 37 * 机器慢 * 2, 基准: 真 });
