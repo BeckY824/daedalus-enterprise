@@ -434,6 +434,19 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     return () => { window.removeEventListener("keydown", 下, true); window.removeEventListener("keyup", 上, true); };
   }, [式, 开始, 收尾]);
 
+  // 按着时窗口跨过 767：弹框换成抽屉，按钮重建，松手到不了新按钮（T-1805）。整页上再听一次；按钮自己收到的先跑、已把「按着」放下，这里就不重复
+  useEffect(() => {
+    if (式 !== "按住") return;
+    const 松 = () => {
+      if (!按着.current || 空格按着.current) return;
+      按着.current = false;
+      if (这次.current) void 收尾("松手");
+    };
+    window.addEventListener("pointerup", 松);
+    window.addEventListener("pointercancel", 松);
+    return () => { window.removeEventListener("pointerup", 松); window.removeEventListener("pointercancel", 松); };
+  }, [式, 收尾]);
+
   useRecPanelKeep({ 留着: 阶 !== "空" || !!可存 || !!留片 || !!存失败 || 丢失败 || !!提示?.坏, 报留着, 停: !!该停 && 阶 === "录", 收: () => void 收尾("松手") });
   // 面板关了（点 ×、换了登录人）还在录：当作松手存下（只在真关掉时跑）
   useEffect(() => {

@@ -216,6 +216,27 @@ it("按住说话：按下开录、15 秒一片边录边传，松手交最后一�
   await page.close();
 });
 
+it("按着时窗口跨过 767（弹框换抽屉、按钮重建）：不断录，松一次手就停，两个方向都是（T-1805）", async () => {
+  for (const [起, 到, 新壳] of [[1280, 390, ".ptt-sheet"], [390, 1280, ".ptt-modal"]] as const) {
+    const { page, errors } = await open("form", { 草稿们: [] });
+    await page.setViewportSize({ width: 起, height: 844 });
+    await 开面板(page);
+    await page.waitForTimeout(500); // 底部抽屉升起停稳再按
+    await 按住(page);
+    await 等录着(page);
+    await page.waitForTimeout(1500);
+    await page.setViewportSize({ width: 到, height: 844 });
+    await page.locator(`${新壳} [data-testid=ptt-btn]`).waitFor();
+    expect(await page.getByTestId("ptt-float").count()).toBe(1);
+    await page.mouse.up();
+    await page.getByTestId("ptt-pending").waitFor({ timeout: 5000 });
+    expect(await page.getByTestId("ptt-pending").innerText()).toContain("已录 1 段");
+    expect((await 请求们(page)).filter((x) => x.endsWith("/finish"))).toHaveLength(1);
+    expect(errors).toEqual([]);
+    await page.close();
+  }
+});
+
 it("不到 1 秒丢掉（drop、「说话时间太短」）；拖出按钮松手 = 取消；Esc 取消", async () => {
   const { page, errors } = await open("form", { 草稿们: [] });
   await 开面板(page);
