@@ -868,7 +868,7 @@ describe("重复咨询待办撤回（E-850 审查追加 4–6、8）", () => {
     const b = await 项目(丙.id, c);
     const 待 = await 建待办(c, b, 丙.id, 乙.id);
     const mergeId = await 跨并(a, b);
-    const 白天 = Date.now(), 夜 = 1_949_796_000_000 + 13 * 3600_000; // 注入的固定时钟 10:00 往后 13 小时 = 北京 23:00
+    const 白天 = 1_949_796_000_000, 夜 = 白天 + 13 * 3600_000; // 注入的固定时钟 10:00 往后 13 小时 = 北京 23:00
     vi.setSystemTime(夜);
     try { const r = await 撤回项目合并(prisma, mergeId, 老板); if (!r.ok) throw new Error(r.error); } finally { vi.setSystemTime(白天); }
     const 早 = 夜 + 9.5 * 3600_000;
