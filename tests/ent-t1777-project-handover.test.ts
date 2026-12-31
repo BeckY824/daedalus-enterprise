@@ -237,7 +237,18 @@ it("等确认时项目的业务线变了：接手人确认不了，发起人那�
   await prisma.project.update({ where: { id: "p1" }, data: { bizLine: "外贸" } });
   expect(await 当("n2", () => 确认交接(id))).toMatchObject({ ok: false, error: expect.stringContaining("现在接不了") });
   expect(await 归("p1")).toBe("n1");
-  expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: "n1", dedupeKey: { contains: ":跨线:" } } })).link).toBe("/projects/p1");
+  // 单独转项目的单改不了接手人，话里只说撤回重发
+  expect(await prisma.entNotice.findFirstOrThrow({ where: { userId: "n1", dedupeKey: { contains: ":跨线:" } } })).toMatchObject({ link: "/projects/p1", title: expect.stringMatching(/请撤回后重新发起$/) });
+});
+
+it("上级自己当接手人又改了业务线：已经换了负责人，发起人那条去项目列表", async () => {
+  await prisma.entMember.update({ where: { userId: "mgr" }, data: { line: "外贸" } });
+  忘掉企业版范围();
+  expect(await 发起("n1", ["p1"], "mgr", 线确认("p1", "外贸"))).toMatchObject({ ok: true });
+  const { id } = await 只一张();
+  expect(await 当("mgr", () => 审核通过交接(id, "mgr", [{ 种: "项目", id: "p1", 新线: "内贸" }]))).toMatchObject({ ok: true });
+  expect(await 归("p1")).toBe("mgr");
+  expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: "n1", dedupeKey: { contains: "改线" } } })).link).toBe("/projects");
 });
 
 it("直属上级的审核条、发起人的审核中：看得到转谁、项目名、业务线、理由", async () => {

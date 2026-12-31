@@ -4,7 +4,7 @@ import { 旧单跨线, 旧单要确认话, 线变过话 } from "./cross-line-tra
 import { 交接跨线挡 } from "./handover-line-confirm";
 import { 换成本人话 } from "./owner-same-line-core";
 import { 读ids, 是分线行 } from "./handover-db";
-import { 移交落点 } from "./handover-object";
+import { 发起人怎么办, 移交落点 } from "./handover-object";
 import { 点名打过码 } from "./name-mask";
 import { 权限组织 } from "./org";
 import { notify } from "./notify";
@@ -29,8 +29,8 @@ export async function 确认时跨线拒(
     const 原跨线 = await 交接跨线挡(me.id, h.fromUserId, { 客户: 读ids(h.customerIds), 项目: 是分线行(h.way) ? [] : 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
     const 跨线 = 原跨线 === null ? null : 换成本人话(原跨线, true);
     if (跨线) {
-      await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}（跨业务线）：${跨线}。请改接手人或撤回`, link: 移交落点(h, h.fromUserId, true), key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
-      return `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${await 点名打过码(跨线, 点, me.id)}）；交接还在等确认，已通知发起人改接手人或撤回`;
+      await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}（跨业务线）：${跨线}。请${发起人怎么办(h)}`, link: 移交落点(h, h.fromUserId, true), key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
+      return `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${await 点名打过码(跨线, 点, me.id)}）；交接还在等确认，已通知发起人${发起人怎么办(h)}`;
     }
   }
   return null;

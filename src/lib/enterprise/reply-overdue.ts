@@ -985,8 +985,9 @@ export async function 起链截止(projectId: string, 现在: Date = new Date())
   return (await 起链截止们([projectId], 现在)).get(projectId) ?? null;
 }
 
-/** 起链截止 的整批版：项目、组织、换人记录、导入、跟过的各查一次，内存里逐条算。只读，从不抛（出错当没有） */
-export async function 起链截止们(projectIds: readonly string[], 现在: Date = new Date()): Promise<Map<string, Date>> {
+/** 起链截止 的整批版：项目、组织、换人记录、导入、跟过的各查一次，内存里逐条算。只读，从不抛（出错当没有）。
+ * 按人停表接管的按引擎算（和扫描同一个 停表该做）；负责人在停表中（关了接收）走不满的没有时刻，不进结果，要知道是哪几条就传 停着 收 */
+export async function 起链截止们(projectIds: readonly string[], 现在: Date = new Date(), 停着?: Set<string>): Promise<Map<string, Date>> {
   const 结果 = new Map<string, Date>();
   const ids = [...new Set(projectIds)];
   if (!ids.length) return 结果;
@@ -1010,15 +1011,19 @@ export async function 起链截止们(projectIds: readonly string[], 现在: Dat
       });
       if (!候选.length) return;
       const 跟过 = await 负责人跟过的(候选);
-      for (const p of 候选) {
+      const 停表 = await import("./stop-clock-settings");
+      const 停起 = await 停表.读停表接管(现在, true);
+      await 停表.带版本缓存(async () => { for (const p of 候选) {
         if (跟过.has(p.id)) continue;
         const { 基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
         const 口 = 在途算(基!, () => 首条口径(钟, p.ownerId, { since: 基!, overdueAt: null }));
+        const 停 = 停起 && await 停表.停表该做(p.ownerId, { 按分配: true, since: 口.since, overdueAt: null, overdue2At: null, 夜里照常: false }, 现在, 停起, true);
+        if (停) { if (停.收回) 结果.set(p.id, 停.收回); else 停着?.add(p.id); continue; }
         结果.set(p.id, 在途算(基!, () => 首条转出到期({ overdueAt: 首条提醒到期(口.since, 口.休息日照常) }, 口.休息日照常)));
-      }
+      } });
     });
   } catch {
-    结果.clear();
+    结果.clear(); 停着?.clear();
   }
   return 结果;
 }
