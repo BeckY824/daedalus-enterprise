@@ -11,6 +11,8 @@ real=$(date +%s); up=$(cut -d. -f1 /proc/uptime)
 # 按开机时长算出此刻的真时间，再拨回去
 back() { sudo date -s "@$((real + $(cut -d. -f1 /proc/uptime) - up))" > /dev/null; }
 trap back EXIT
+# 检查被取消时本脚本会被直接杀掉，来不及拨回，机器就和 GitHub 失去联系、卡住后面的推送：另起一个看门的，本脚本一没就拨回
+sudo setsid bash -c "tail --pid=$$ -f /dev/null; date -s \"@\$(($real + \$(cut -d. -f1 /proc/uptime) - $up))\"" > /dev/null 2>&1 < /dev/null &
 sudo date -s "@$((real + days * 86400))" > /dev/null || { echo "✗ 钟拨不动"; exit 1; }
 # 先自检：node 和 SQLite 看到的时间都真的拨过去了，没拨到就别拿绿当结论
 AIM_SEC=$((real + days * 86400)) node --experimental-sqlite -e '
