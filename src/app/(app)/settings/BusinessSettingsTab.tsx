@@ -1,5 +1,6 @@
 "use client";
 
+import { 业务页签名 } from "@/lib/business-tab-name";
 import { useSaved } from "@/lib/settings-draft";
 import { CardSave } from "./SaveBar";
 import { useState, useRef } from "react";
@@ -133,7 +134,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
     set动过(false);
   }
 
-  useDirtyMark("business", 动过 || 套了 ? 1 : 0, { 名: "业务配置", 存: onSave, 弃: 放弃 });
+  useDirtyMark("business", 动过 || 套了 ? 1 : 0, { 名: 业务页签名, 存: onSave, 弃: 放弃 });
 
   return (
     <div className="set-col" style={{ paddingTop: 8 }}>
