@@ -2,6 +2,7 @@
  * T-1056 参考底价（原名建议成交价）：负责人 / 财务 / 系统管理员能看，只有财务名单里的人能存；比价拦各条改成交金额的路；低价附同意；
  * 总开关开着时「方案敲定」必填。总开关关着：和以前一样。
  */
+import { 去编号 } from "./helpers/strip-ids";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import fs from "node:fs";
 
@@ -219,7 +220,7 @@ describe("比价：低了各条路都拦", () => {
     await 开(true); await 定价(88888); await 同意(60000);
     const 通知 = await prisma.entNotice.findMany({ where: { kind: "财务待办" } });
     expect(通知.map((x) => x.userId)).toContain(财务.id);
-    expect(JSON.stringify(通知)).not.toMatch(/88888|60000/);
+    expect(去编号(通知)).not.toMatch(/88888|60000/);
   });
   it("币种不同又没有汇率：拦，页面上写明", async () => {
     await 开(true); await 定价(100000, "USD");

@@ -1,6 +1,7 @@
 /**
  * T-1429 情况表补格（一）改地址（二）到账（三）撤回和其他。造数同 ent-t1429-after-release.test.ts
  */
+import { 去编号 } from "./helpers/strip-ids";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
@@ -287,7 +288,7 @@ describe("其他补格", () => {
     expect(文.length).toBeGreaterThan(0);
     const org = await 读组织();
     const 待办 = [await 岗位发货单们("生产", 生产, org), await 岗位发货单们("发运", 发运, org)];
-    expect(JSON.stringify([文, 待办])).not.toMatch(/10000|10,000|owed|amount|金额|[¥￥]/i);
+    expect(去编号([文, 待办])).not.toMatch(/10000|10,000|owed|amount|金额|[¥￥]/i);
   });
 });
 

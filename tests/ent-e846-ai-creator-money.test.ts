@@ -2,6 +2,7 @@
  * E-846 创建人只读视图：AI 查询（query_records、query_metric）不把「只因创建人才看得到」的项目的钱和合同状态给出去。
  * 创建人（市场成员）建了项目、转给销售乙：项目表钱 / 合同状态置空、不许拿它们筛 / 排 / 分组、订单金额合计不含、回款表不出、签约金额不含。
  */
+import { 去编号 } from "./helpers/strip-ids";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -103,7 +104,7 @@ describe("query_records：创建人只读的项目不给钱和合同状态", () 
       await prisma.projectNodeLog.create({ data: { projectId: p.id, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "合同签订", userId: 乙.id } as never });
     }
     const 查 = (me: 人) => 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null }, me);
-    expect(JSON.stringify((await 查(市场)).data)).not.toContain("5000");
+    expect(去编号((await 查(市场)).data)).not.toContain("5000");
     expect(JSON.stringify((await 查(乙)).data)).toMatch(/"value":5\d00/);
   });
 });

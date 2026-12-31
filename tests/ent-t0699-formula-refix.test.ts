@@ -2,6 +2,7 @@
  * T-0699：按公式提成、结算已确认却没固定的单，缺的那一格补齐时自动固定（commission-formula-autofix.ts）。
  * 数据都是编的；时间用注入的固定时钟（基 + 分钟）。
  */
+import { 去编号 } from "./helpers/strip-ids";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
@@ -108,8 +109,8 @@ describe("缺的那一格补齐：同一事务里自动固定，留痕写哪次�
     expect(await 补痕()).toEqual([{ 单: pid, 谁: 甲.id, 句: "系统补固定（改项目金额触发）：项目「编造订单一」按公式的提成已固定：2000 CNY", 触发: "改项目金额" }]);
     await 写能力开关("settle-base-off", true);
     const 志 = await prisma.auditLog.findMany({ where: { action: 补固定动作 } });
-    expect(JSON.stringify(await 以(销管, async () => 遮日志底价(销管, await 权限组织(), 志)))).not.toMatch(/70000|90000/);
-    expect(JSON.stringify(志)).not.toMatch(/70000|90000|底价/);
+    expect(去编号(await 以(销管, async () => 遮日志底价(销管, await 权限组织(), 志)))).not.toMatch(/70000|90000/);
+    expect(去编号(志)).not.toMatch(/70000|90000|底价/);
   });
   it("多份合同：录一份就固定；币种不对的改对、作废掉都算补齐", async () => {
     await 写能力开关("multi-contract", true);
