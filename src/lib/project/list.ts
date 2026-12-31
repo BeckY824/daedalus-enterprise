@@ -124,7 +124,7 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
   onlyNew?: string;
   /**
    * stat=1：从渠道页漏斗 / 名单数字点进来带（channel-stats.ts 漏斗链接、名单链接）：和渠道页「总线索」同一口径，排掉不进统计的（历史分析、仅记录用、历史导入隐藏）和还在走的待认领
-   * （渠道项目条件 + 取渠道底 的 待认领们），列表条数 = 漏斗上「列表 N」。不进筛选栏，同 onlyNew
+   * （渠道项目条件 + 取渠道底 的 待认领们），列表条数 = 漏斗上「列表 N」。不进筛选栏，同 onlyNew；2、3 是看板上点的两格，见下面 在跟口径 那两行
    */
   stat?: string;
   /**
@@ -303,8 +303,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 建于 = 创建时间段(sp.createdFrom, sp.createdTo);
   const 批 = 读批次(sp.batch);
   const 起算 = 企 && sp.ss === "1" ? await 统计起算条件() : undefined;
-  // 启用了起算日、数据页点进来：另套数据页同一口径（不进统计的不列、按人时待认领不算），条数 = 数据页那个数；没启用（起算没设）不加
-  const 起算名单 = 起算 && !认首页卡(sp.f) ? 统计名单条件(typeof sp.ownerId === "string" && !!sp.ownerId) : undefined;
+  // 启用了起算日、数据页点进来：另套数据页同一口径（不进统计的不列、按人时待认领不算；「新线索」卡 stat=3 含待认领），条数 = 数据页那个数；没启用（起算没设）不加
+  const 起算名单 = 起算 && !认首页卡(sp.f) ? 统计名单条件(typeof sp.ownerId === "string" && !!sp.ownerId && sp.stat !== "3") : undefined;
   // 手机号（11-11）：先按号码找客户（电话藏着的人 = null，不筛），再取挂在这些客户上的项目，客户要露
   const 号码 = await 客户号码条件(sp.phone, me.id);
   // 客户条件只认服务端给的对象（客户页看板视图）；地址栏原样传进来的字符串（新线索页等直接把 searchParams 给进来）当没给
