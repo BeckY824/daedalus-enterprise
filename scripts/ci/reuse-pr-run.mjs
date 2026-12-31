@@ -41,13 +41,24 @@ export function 可复用({ repo, sha, attempt, gh, treeOf }) {
   }
 }
 
+/**
+ * 直接按接口地址取，不走 gh：测试机上的新版 gh 见到日志里的颜色字符就拒绝输出（要另带参数，旧版又不认那个参数），
+ * 12-31 查出这个判断上线后 4 次全因此出错、每次都照跑全套。令牌从标准输入给，不进进程参数；跳到别的主机时 curl 自己会去掉。
+ */
+export const 取接口 = (接口, { 根 = "https://api.github.com", 令牌 = "" } = {}) =>
+  execFileSync("curl", ["-sS", "--fail", "-L", "--retry", "2", "--max-time", "50", "-K", "-", `${根}/${接口}`], {
+    input: 令牌 ? `header = "Authorization: Bearer ${令牌}"\n` : "\n",
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const run = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
   const r = 可复用({
     repo: process.env.GITHUB_REPOSITORY,
     sha: process.env.GITHUB_SHA,
     attempt: process.env.GITHUB_RUN_ATTEMPT,
-    gh: (接口) => run("gh", ["api", 接口]),
+    gh: (接口) => 取接口(接口, { 令牌: process.env.GH_TOKEN }),
     treeOf: (sha) => {
       try {
         return run("git", ["rev-parse", "--verify", `${sha}^{tree}`]).trim();
@@ -58,5 +69,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     },
   });
   console.log(`${r.reuse ? "只跑快检" : "照跑全套"}：${r.why}`);
+  if (r.why.startsWith("查询出错")) console.log(`::warning title=复用判断没跑成::${r.why}`); // 出错会照跑全套，不显眼就一直没人知道
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `reuse=${r.reuse}\n`);
 }

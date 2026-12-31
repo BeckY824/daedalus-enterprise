@@ -47,24 +47,34 @@ describe("ci.yml 分片守卫", () => {
     for (const j of ["perf", "perf-b"]) expect(wf.jobs[j].needs, j).toBe("select");
   });
 
-  it("速度闸门 B：第一台恒绿并给出 red，重测 job 只在 red 时跑，E2E 汇总认三个 job，线都是 400", () => {
-    const b = wf.jobs["perf-b"];
-    const r = wf.jobs["perf-b-retry"];
-    expect(b.name.startsWith("速度闸门")).toBe(true);
-    expect(r.name.startsWith("速度闸门")).toBe(true);
+  it.each([["perf", "perf-retry", "A", 300], ["perf-b", "perf-b-retry", "B", 400]])("速度闸门 %s：第一台超线给出 red，重测只在 red 时跑、同机比前后，E2E 汇总该跑没跑也算红", (第一, 重, 档, 线) => {
+    const b = wf.jobs[第一], r = wf.jobs[重];
+    expect(b.name).toBe(`速度闸门 ${档}`);
+    expect(r.name).toBe(`速度闸门 ${档} 重测`);
     expect(b.outputs.red).toContain("steps.gate.outputs.red");
-    expect(r.needs).toBe("perf-b");
-    expect(r.if).toContain("needs.perf-b.outputs.red == 'true'");
-    expect(wf.jobs.perf.strategy).toBeUndefined();
-    expect(wf.jobs.e2e.needs).toEqual(expect.arrayContaining(["perf", "perf-b", "perf-b-retry"]));
+    expect(r.needs).toEqual(["select", 第一]);
+    expect(r.if).toContain(`needs.${第一}.outputs.red == 'true'`);
+    expect(b.strategy).toBeUndefined();
+    expect(wf.jobs.e2e.needs).toEqual(expect.arrayContaining([第一, 重]));
     const 汇总: string = wf.jobs.e2e.steps[0].run;
-    expect(汇总).toContain('needs.perf-b-retry.result }}" = skipped');
-    // 第一台那一步无论红绿都 exit 0（否则这一行红，逐行读检查的脚本会误判）；重测那一步不吞退出码
+    expect(汇总).toContain(`[ "\${{ needs.${重}.result }}" = skipped ] && [ "\${{ needs.${第一}.outputs.red }}" != true ]`);
     const 第一台: string = b.steps.find((x: { id?: string }) => x.id === "gate").run;
-    expect(第一台).toMatch(/exit 0\s*$/);
+    expect(第一台).toContain(`--limit ${线}`);
     const 重测: string = r.steps.find((x: { name?: string }) => x.name?.includes("重测")).run;
-    expect(重测).not.toMatch(/\|\| rc=|exit 0/);
-    for (const 命令 of [第一台, 重测]) expect(命令).toContain("--limit 400");
+    expect(重测).toContain(`ab-gate.mjs --base /tmp/base --mode ${档}`);
+    expect(重测).not.toMatch(/\|\| rc=|exit 0/); // 不吞退出码
+  });
+  it("改过的测试除了拨快 40 天，还要在月末伦敦 18 点（北京已是下月）跑一遍", () => {
+    expect(wf.jobs.clock.strategy.matrix.days).toEqual([40, "月末"]);
+    expect(wf.jobs.check.needs).toContain("clock");
+  });
+  it("速度闸门第一台：只有「只是页面超线」才转重测、以 0 退出，请求出错和没压成都直接红", () => {
+    const 跑 = (j: string): string => wf.jobs[j].steps.find((x: { id?: string }) => x.id === "gate").run;
+    for (const j of ["perf", "perf-b"]) {
+      expect(跑(j), j).toMatch(/if \[ \$rc -ne 0 \] && node scripts\/perf\/ab-gate\.mjs --should-retry \/tmp\/perf\/result\.json; then\s+echo "red=true"/);
+      expect(跑(j), j).toMatch(/echo "red=false" >> "\$GITHUB_OUTPUT"; exit \$rc/);
+      expect(跑(j).match(/red=true/g), j).toHaveLength(1);
+    }
     expect(命令数(原文)).toBe(1);
   });
 });

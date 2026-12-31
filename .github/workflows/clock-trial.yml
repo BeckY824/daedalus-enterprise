@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       days:
-        description: 往后拨几天
+        description: 往后拨几天（填「月末」＝月末伦敦 18 点，北京已是下月 1 号）
         default: "40"
       files:
         description: 只跑这几份（空格隔开，留空跑全套）

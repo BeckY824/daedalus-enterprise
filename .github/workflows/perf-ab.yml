@@ -1,0 +1,49 @@
+# 两个版本在同一台机器上轮流压、比快慢（scripts/perf/ab-gate.mjs）。
+# 每批收尾跑一次：gh workflow run perf-ab.yml --repo BeckY824/daedalus-enterprise --ref main -f base=<上一批最后的线上版完整 SHA>
+# 单次合并的速度闸门只看得出一次慢 15% 以上的；每次慢一点、攒起来慢很多，靠这里查
+name: 前后版本比速度
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 拿来比的旧版本（完整 SHA）
+        required: true
+permissions:
+  contents: read
+jobs:
+  ab:
+    name: 比速度 ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [A, B]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - env:
+          BASE: ${{ inputs.base }}
+        run: |
+          echo "$BASE" | grep -qE '^[0-9a-f]{40}$' || { echo "::error::base 要完整 SHA"; exit 1; }
+          git fetch -q --depth=1 origin "$BASE"
+          git worktree add -q --detach /tmp/base "$BASE"
+          for d in . /tmp/base; do
+            for i in 1 2 3; do (cd $d && npm ci && npx prisma generate) && break; [ $i = 3 ] && exit 1; sleep 15; done
+          done
+      - run: node scripts/perf/ab-gate.mjs --base /tmp/base --mode ${{ matrix.mode }} --out /tmp/perf --drift
+      - if: always()
+        run: cat /tmp/perf/ab.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-ab-${{ matrix.mode }}
+          path: |
+            /tmp/perf/ab.*
+            /tmp/perf/*/result.json
+          retention-days: 30

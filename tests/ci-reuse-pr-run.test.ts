@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
-import { 可复用 } from "../scripts/ci/reuse-pr-run.mjs";
+import { spawn } from "node:child_process";
+import { 可复用, 取接口 } from "../scripts/ci/reuse-pr-run.mjs";
 
 // T-0953：main 的树和已跑绿的 PR 全套是同一份时，推 main 那一轮只跑快检；任何一项对不上都照跑全套
 const 树 = "a".repeat(40);
@@ -49,6 +50,25 @@ describe("推 main 能否复用 PR 全套（scripts/ci/reuse-pr-run.mjs）", () 
     ["接口报错", { pulls: new Error("502") }],
   ])("%s：照跑全套", (_名, 改) => {
     expect(造(改).reuse).toBe(false);
+  });
+
+  it("真取一次日志：带颜色字符、要跳转、带令牌，都取得到；取不到就抛错", async () => {
+    const 见: string[] = [];
+    const 日志 = "2000-01-01T00:00:00.0000000Z \u001b[36;1mecho\u001b[0m\n2000-01-01T00:00:00.0000000Z CI范围=全套 测试代码树=abc\n";
+    // execFileSync 会堵住本进程，服务要另起一个进程
+    const 码 = `const h=require("node:http");h.createServer((q,r)=>{
+      if(q.url==="/repos/x/logs"){r.writeHead(q.headers.authorization==="Bearer t1"?302:401,{location:"/blob"});return r.end();}
+      if(q.url==="/blob"){return r.end(${JSON.stringify(日志)});}
+      r.writeHead(404);r.end();}).listen(0,"127.0.0.1",function(){console.log(this.address().port)});`;
+    const 服 = spawn(process.execPath, ["-e", 码], { stdio: ["ignore", "pipe", "inherit"] });
+    try {
+      const 口 = await new Promise<string>((好) => 服.stdout.once("data", (d) => 好(String(d).trim())));
+      const 根 = `http://127.0.0.1:${口}`;
+      见.push(取接口("repos/x/logs", { 根, 令牌: "t1" }));
+      expect(见[0]).toBe(日志);
+      expect(() => 取接口("repos/x/没有", { 根, 令牌: "t1" })).toThrow();
+      expect(() => 取接口("repos/x/logs", { 根 })).toThrow();
+    } finally { 服.kill(); }
   });
 
   it("ci.yml：复用时单测 / E2E / 排版 / 速度闸门跳过，tsc、eslint、密钥扫描照跑，两个汇总认跳过", () => {
