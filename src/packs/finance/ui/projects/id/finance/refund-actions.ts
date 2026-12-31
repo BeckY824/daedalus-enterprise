@@ -11,11 +11,12 @@ import { 看不到项目话, 不能办话 } from "@/packs/finance/lib/board/writ
 import { 确认退款 as 确认, 作废退款单 as 作废, 撤销退款确认 as 撤销, type 退款操作人 } from "@/packs/finance/lib/board/refund-db";
 import { 发起退款 as 发起, 退回退款 as 退回, 撤回退款 as 撤回, type 退款申请 } from "@/packs/finance/lib/board/refund-new";
 import { 确认取消 as 核取消, 改留下金额 as 改留下, type 取消入参 } from "@/packs/finance/lib/board/cancel-db";
+import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 async function 办(做: (me: 退款操作人) => ReturnType<typeof 确认>) {
   try {
     const me = await requireUser();
-    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: 项目模式没开提示 };
     const r = await 做(me);
     if (!r.ok) return r;
     revalidatePath("/projects");

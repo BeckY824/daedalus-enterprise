@@ -9,8 +9,9 @@ import { 记项目进程, 改项目进程, type 进程输入 } from "@/lib/proje
 import { 认记号, 占号办 } from "@/lib/enterprise/submit-once";
 import { 卡写记号, 卡摘要, 认卡号, 读卡记号, 排队办 } from "@/lib/enterprise/ai-card-once"; import { 认段号 } from "@/lib/enterprise/chat-segment";
 import { 记的还在, 记过删了话 } from "@/lib/enterprise/ai-card-after";
+import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
-const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+const 没开 = { ok: false as const, error: 项目模式没开提示 };
 
 export async function 记项目进程Action(projectId: string, input: 进程输入 & { 提交号?: string; /** AI 卡编号（T-1361） */ 卡号?: string; /** 原话段号（T-1431） */ 段号?: string }) {
   const me = await requireUser();

@@ -12,13 +12,14 @@ import { 能配每人提成比例 } from "@/packs/finance/lib/commission-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 某人没固定 } from "@/packs/finance/lib/import-unfixed";
 import { 包没装 } from "@/lib/packs-off";
+import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 /** 只读：他名下在推项目的公式取值（选真实项目试算用）；带上正在拼的公式，再回「存了会当场固定几个、合计多少」。谁能看、切换视图不给都在库那一层判 */
 export async function 读公式试算(userId: string, 公式?: 公式) {
   if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
-    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: 项目模式没开提示 };
     return await 读试算(me, userId, 公式);
   } catch (e) { return 不在了(e); }
 }
@@ -28,7 +29,7 @@ export async function 公式没固定名单(userId: string) {
   if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
-    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: 项目模式没开提示 };
     if (typeof userId !== "string" || !能配每人提成比例(me, await 读组织())) return { ok: false as const, error: "只有总管理和财务能看这份名单" };
     return { ok: true as const, 单: await 某人没固定(me, userId) };
   } catch (e) { return 不在了(e); }
@@ -39,7 +40,7 @@ export async function 存提成公式(input: 公式提交) {
   if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
-    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: 项目模式没开提示 };
     const r = await 存公式(me, input);
     if (r.ok && r.变了) {
       revalidatePath("/settings");

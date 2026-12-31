@@ -61,6 +61,7 @@ import { 说明表 } from "./seg-words";
 import SaveBar, { 浮条在, 闪 } from "./SaveBar";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import { AI页签名 } from "@/lib/ai-tab-name";
+import { 业务页签名 } from "@/lib/business-tab-name";
 
 
 const 此刻 = () => Date.now();
@@ -261,7 +262,7 @@ export default function SettingsView({
     ...(组织架构 && (组织架构.能改 || 组织架构.功能开关) ? [{ key: "feishu", label: "飞书通讯录与推送", children: <OrgTab value={组织架构} 段="feishu" /> }] : []),
     // AI 接入、业务配置全团队一份，只有老板（企业版：总管理）改；企业版管理员只读看，控件整栏灰掉（服务端 requireAdmin 另外拦）
     ...(isAdmin ? [{ key: "ai", label: AI页签名, children: <><ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 用量明细={用量明细} 企业版={企业版} />{企业版 && <设置卡口.RecordingStarCard />}{企业版 && <设置卡口.PlaybookReviewersCard />}{企业版 && <设置卡口.CoachDeskCard />}{企业版 && <设置卡口.SkillScoreCard />}</ConfigProvider>{组织架构 && <OrgTab value={组织架构} 段="ai" />}</> }] : []),
-    ...(isAdmin ? [{ key: "business", label: "业务基础", children: <ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <ImportantDaysCard />}</ConfigProvider> }] : []),
+    ...(isAdmin ? [{ key: "business", label: 业务页签名, children: <ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <ImportantDaysCard />}</ConfigProvider> }] : []),
     ...(项目设置 || 企业选项块 ? [{ key: "dicts", label: "下拉选项", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="dicts" />}{企业选项块 && <EntDictSection value={企业选项块} 分配在别处={!!组织架构} />}</> }] : []),
     ...(组织架构 ? [{ key: "lead", label: "线索分配", children: <OrgTab value={组织架构} 段="lead" 插槽={{ 分配方式: 企业选项块 && <AssignUseSection value={企业选项块} />, 节假日: 企业版 && <ConfigProvider componentDisabled={只读}><HolidayCard /></ConfigProvider> }} /> }] : []),
     ...(项目设置 ? [
@@ -576,7 +577,7 @@ export default function SettingsView({
       <div className="set set-frame">
         <header className="set-top">
           <SettingsBack />
-          <PageHead 副题明写 title="设置" subtitle={`${企业版 ? `${身份名}${只个人 || 只读 ? " · 灰掉的只能看" : ""}` : "成员、AI 与业务配置"} · ${timeZone ? "业务日期按北京时间（UTC+8）" : "业务日期按本机时区"}`} />
+          <PageHead 副题明写 title="设置" subtitle={`${企业版 ? `${身份名}${只个人 || 只读 ? " · 灰掉的只能看" : ""}` : `成员、AI 与${业务页签名}`} · ${timeZone ? "业务日期按北京时间（UTC+8）" : "业务日期按本机时区"}`} />
           <input
             className="set-search"
             type="search"

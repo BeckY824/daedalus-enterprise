@@ -123,9 +123,9 @@ import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaning
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码还原 } from "@/lib/name-phone"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
-import { 邀请办结, 入组办结, 认领办结, 下一步办结 } from "@/lib/enterprise/notice-settle";
+import { 邀请办结, 入组办结, 认领办结, 下一步办结 } from "@/lib/enterprise/notice-settle";; import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
-const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务基础」里打开" };
+const 没开 = { ok: false as const, error: 项目模式没开提示 };
 
 async function 开着(): Promise<boolean> {
   return (await getBusiness()).projectMode === true;

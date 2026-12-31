@@ -7,12 +7,13 @@ import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 改回款归属 as 改 } from "@/packs/finance/lib/board/pay-part-db";
+import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 export async function 改回款归属(paymentId: string, 改成: string) {
   if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
-    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: 项目模式没开提示 };
     const r = await 改(me, paymentId, 改成);
     if (!r.ok) return r;
     revalidatePath("/projects");
