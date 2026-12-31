@@ -533,14 +533,15 @@ jobs:
           node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --extra --prepare-only
           DATABASE_URL=file:/tmp/perf/crm.db SEED=/tmp/perf/seed.json NODE_ENV=development npx tsx scripts/perf/enterprise-org-seed.ts
           rc=0; node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --duration 60 --rounds 3 --extra --pages4 --limit 400 --reuse-db || rc=$?
-          if [ $rc -ne 0 ]; then
+          # 和 A 一样：只有页面超线才转重测；请求出错、压测没跑成直接红
+          if [ $rc -ne 0 ] && node scripts/perf/ab-gate.mjs --should-retry /tmp/perf/result.json; then
             echo "red=true" >> "$GITHUB_OUTPUT"
             base=$(awk '/^## 单人基线/{f=1;next} f && /^\|/{n++; if(n==3){print;exit}}' /tmp/perf/result.md 2>/dev/null | cut -c1-120)
             mach=$(grep -m1 '^机器系数' /tmp/perf/result.md 2>/dev/null | cut -c1-200)
             echo "::warning::速度闸门 B 第一台红（rc=${rc}），转同机比前后。第一台慢，单人基线首行：${base:-无}；${mach:-机器系数行缺}"
             { echo "### B 第一台红（rc=${rc}）：第一台慢，单人基线首行 ${base:-无}"; echo "已起「速度闸门 B 重测」，同一台机器上改前改后轮流压，以它的结论为准。下面是第一台的表。"; echo; } >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "red=false" >> "$GITHUB_OUTPUT"
+            echo "red=false" >> "$GITHUB_OUTPUT"; exit $rc
           fi
           exit 0
         env:

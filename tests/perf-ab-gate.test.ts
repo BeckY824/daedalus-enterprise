@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import { 比前后, 该复判 } from "../scripts/perf/ab-gate.mjs";
 
 /* 速度闸门复判：同一台机器上改前改后轮流压，比前后。数字全是编的。 */
-const 次 = (p: Record<string, number>, errors = 0) => ({ load: { all: { errors }, pages: Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { p95: v }])) } });
+const 页 = (p: Record<string, number>, 几成: number) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { p95: v, p50: v * 几成 }]));
+const 次 = (p: Record<string, number>, errors = 0, 单 = p) => ({ load: { all: { errors }, pages: 页(p, 0.4) }, single: 页(单, 0.2) });
 const 三 = (p: Record<string, number>) => [次(p), 次(p), 次(p)];
 const 快 = { 首页: 200, 列表: 210, 搜索: 220, 详情: 205 };
 const 乘 = (p: Record<string, number>, n: number) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v * n]));
@@ -23,8 +24,24 @@ describe("同机比前后（scripts/perf/ab-gate.mjs）", () => {
   it("每页都慢 10%（单页不到 15%）又超线：红", () => {
     expect(比前后(三(乘(快, 1.65)), 三(乘(快, 1.5)), 300).原因.join()).toContain("各页平均慢 10%");
   });
-  it("快机上慢了但没超线：不红（和原来的线一致）", () => {
-    expect(比前后(三(乘(快, 1.2)), 三(快), 300).红).toBe(false);
+  it("p95 自己晃（同一份代码单页差四成、平均差一成半）：三次没有次次都慢，p50 一样，不红", () => {
+    const 晃 = (n: number) => ({ load: { all: { errors: 0 }, pages: Object.fromEntries(Object.entries(快).map(([k, v]) => [k, { p95: v * n, p50: v * 0.4 }])) }, single: 页(快, 0.2) });
+    expect(比前后([晃(1.5), 晃(2.1), 晃(2.3)], [晃(1.6), 晃(1.5), 晃(1.5)], 300)).toMatchObject({ 红: false });
+  });
+  it("p95 看不出、单人打开次次都慢两成：红，写明是单人打开慢", () => {
+    const 慢 = 乘(快, 1.6);
+    expect(比前后(Array.from({ length: 3 }, () => 次(慢, 0, 乘(慢, 1.2))), 三(慢), 300).原因.join()).toContain("首页 单人打开慢 20%");
+  });
+  it("换到快机上没过线：离线还远（不到 75%）不红；到了 75% 又比改前慢 15% 以上，红", () => {
+    expect(比前后(三(乘(快, 0.96)), 三(乘(快, 0.8)), 300).红).toBe(false);
+    expect(比前后(三(乘(快, 1.3)), 三(乘(快, 0.5)), 300).红).toBe(true);
+  });
+  it("改后少了一页、一页都没有、数是 NaN、改前那版出错：都红", () => {
+    const { 首页: _, ...少 } = 快; void _;
+    expect(比前后(三(少), 三(快), 300).原因.join()).toContain("首页");
+    expect(比前后(三({}), 三({}), 300).红).toBe(true);
+    expect(比前后(三({ ...快, 首页: NaN }), 三(快), 300).红).toBe(true);
+    expect(比前后(三(快), [次(快, 2), 次(快), 次(快)], 300).原因.join()).toContain("没法比");
   });
   it("批末比漂移：没超线也看，慢 20% 就红，一样快不红", () => {
     expect(比前后(三(乘(快, 1.2)), 三(快), 300, true).红).toBe(true);
