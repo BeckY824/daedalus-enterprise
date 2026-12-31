@@ -653,7 +653,7 @@ export default 看别人时收(function ProjectsView({
       return r.下一步时间 ? fmtMonthDay(r.下一步时间) : 无;
     } }] : []),
     // 金额独占一行、右边对齐；「待核」和「另有 X 币种」写在下面一行小字，不和数字抢地方（T-1627）
-    { title: "金额", key: "amount", width: 124, 最小宽: 118, align: "right", ...(金额可排 ? { sorter: true, sortOrder: 序of("amount") } : {}), render: (_, r) => { if (r.创建人只读 || r.金额遮) return "—"; const 钱 = 订单展示金额(r); return <><span className="proj-amt">{金额(钱.数, 钱.币种)}</span>{r.amountPending && <span className="proj-amt-note">{待核角标}</span>}<OtherCurrency 别币={r.别币} /></>; } },
+    { title: "金额", key: "amount", width: 124, 最小宽: 118, align: "right", ...(金额可排 ? { sorter: true, sortOrder: 序of("amount") } : {}), render: (_, r) => { if (r.创建人只读 || r.金额遮) return <span className="muted">—</span>; const 钱 = 订单展示金额(r); return <><span className={钱.数 ? "proj-amt" : "proj-amt muted"}>{金额(钱.数, 钱.币种)}</span>{r.amountPending && <span className="proj-amt-note">{待核角标}</span>}<OtherCurrency 别币={r.别币} /></>; } },
     // 企业版项目公海：被收回过几次（放回、超时回收都算）
     // 企业版（10-29 P6）：预计成交日期（能排，没填的总在最后）、已立项几天、渠道（项目没选跟客户的渠道走；P-渠道-01 列里只显示主渠道，悬停看全称）
     // P11 定稿 -2 版：项目级别显示成实心星（S 4 颗 … C 1 颗），悬停看档名；没分级的是 —
