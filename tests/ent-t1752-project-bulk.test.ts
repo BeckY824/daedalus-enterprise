@@ -110,10 +110,8 @@ const 名单 = async (我: string) => {
   return (r as unknown as { props: { 候选: { id: string }[] } }).props.候选.map((u) => u.id);
 };
 
-it("项目页名单：直属上级看得到另一条线，普通销售只见同线", async () => {
+it("项目页名单：直属上级和负责人本人都看得到另一条线（本人转要先审核）", async () => {
   await 项目("p1", "n1", "内贸");
   expect(await 名单("mgr")).toEqual(expect.arrayContaining(["n2", "w1", "w2"]));
-  const 自己看 = await 名单("n1");
-  expect(自己看).toContain("n2");
-  expect(自己看).not.toContain("w1");
+  expect(await 名单("n1")).toEqual(expect.arrayContaining(["n2", "w1", "w2"]));
 });
