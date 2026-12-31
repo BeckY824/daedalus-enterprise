@@ -4,7 +4,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type 
 import { theme } from "antd";
 import { ANTD_CSS_VAR_KEY } from "@/lib/theme";
 
-type 落点 = { 元: Element; 高: number; 框: Element | null; 窄: boolean } | null;
+type 落点 = { 元: Element; 高: number } | null;
 
 /** 往上找正在上下滚的那一格；找不到就是整页在滚 */
 const 滚框 = (元: Element) => {
@@ -30,9 +30,9 @@ function useLastSeen(窄: boolean) {
       const 框 = e.target === document ? null : e.target as Element;
       // 弹窗里的、只横着滚的、小格子里的不算「看到哪」
       if (框 && (!主.contains(框) || 框.scrollHeight <= 框.clientHeight + 1 || 框.clientHeight < 200)) return;
-      // 滚回开头就忘掉。只认记落点的那一格、那个宽度：换宽度时旧容器被夹回 0 的事件来得晚，不能抹掉落点
+      // 滚回开头就忘掉。只认此刻带着落点滚的那一格：换宽度时旧容器被夹回 0 的事件来得晚，不能抹掉落点
       if ((框 ? 框.scrollTop : window.scrollY) < 1) {
-        if (记.current?.框 === 框 && 记.current.窄 === 现窄.current) 记.current = null;
+        if (记.current && 滚框(记.current.元) === 框) 记.current = null;
         return;
       }
       const 主位 = 主.getBoundingClientRect(), 位 = 框?.getBoundingClientRect() ?? 主位;
@@ -46,7 +46,7 @@ function useLastSeen(窄: boolean) {
         if (!子) break;
         元 = 子;
       }
-      if (元 && 元 !== 主 && 主.contains(元)) 记.current = { 元, 高: 框 ? 8 : 64, 框, 窄: 现窄.current };
+      if (元 && 元 !== 主 && 主.contains(元)) 记.current = { 元, 高: 框 ? 8 : 64 };
     };
     document.addEventListener("scroll", 滚了, { capture: true, passive: true });
     return () => document.removeEventListener("scroll", 滚了, { capture: true });
