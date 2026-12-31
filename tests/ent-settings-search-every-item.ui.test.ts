@@ -9,6 +9,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
 import { 北京日期 } from "./helpers/beijing-date";
+import { 备好现场 } from "./helpers/stuck-stack";
 import { 设置项们, 搜设置 } from "@/lib/enterprise/settings-registry";
 
 let browser: Browser, 页包: string;
@@ -126,7 +127,7 @@ for (const w of [1280, 390]) {
       const 开 = await 开页(browser, 页包, props, w, "", 装假钟);
       开.page.on("console", (m) => { const t = m.text(); const g = t.match(/设置页「(\w+)」这一栏出错/); if (m.type() === "error" && g) 栏出错.add(g[1]); });
       await 开.page.getByRole("searchbox", { name: "搜索设置" }).waitFor();
-      return 开;
+      return { ...开, 现场: await 备好现场(开.page) };
     };
     let 现 = await 新页(), page = 现.page;
     try {
@@ -163,9 +164,9 @@ for (const w of [1280, 390]) {
       };
       for (const 项 of 设置项们) {
         try { await 查一项(项); } catch (e) {
-          // 测试机把整页卡住 60 秒（12-31 两轮都卡在 390 宽）：换新页从这一项接着查；同一项再卡就是页面真有问题，照样红
+          // 整页偶尔 60 秒不动，原因没查明（T-1861）：把页面当时在跑什么写进日志，换新页从这一项接着查；再卡一次照样红
           if (!(e instanceof 页面卡住)) throw e;
-          console.log(`[${w}] 查 ${项.id} 时${e.message}，换新页再查这一项`);
+          console.log(`[${w}] 查 ${项.id} 时${e.message}，换新页再查这一项\n${await 现.现场()}`);
           if (卡过.size) throw new Error(`又卡住了：先前 ${[...卡过].join("、")}，这次 ${项.id}`);
           卡过.add(项.id); errors.push(...现.errors);
           void page.close().catch(() => {});

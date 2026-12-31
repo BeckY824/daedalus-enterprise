@@ -1,0 +1,27 @@
+name: 抓卡住现场
+on:
+  push:
+    branches: [exp/stuck]
+permissions:
+  contents: read
+jobs:
+  hunt:
+    name: 抓 ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npx prisma generate && npx playwright install --with-deps chromium
+      # 平时卡在两路并行、处理器抢满的时候：旁边放 3 个占满处理器的进程
+      - run: |
+          for i in 1 2 3; do (while :; do :; done) & done
+          for i in 1 2 3; do npx vitest run tests/ent-settings-search-every-item.ui.test.ts -t "390 宽：每一项" --reporter=verbose 2>&1 | tee -a /tmp/hunt.log | grep -aE '换新页|第 [123] 次|✓|FAIL|试了' || true; done
+          grep -a -A4 '换新页' /tmp/hunt.log && echo "::warning::抓到了" || echo 没卡
