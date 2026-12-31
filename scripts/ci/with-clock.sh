@@ -22,4 +22,7 @@ AIM_SEC=$((real + days * 86400)) node --experimental-sqlite -e '
   console.log("钟拨到", new Date(js).toISOString(), "SQLite", new Date(db).toISOString());
   if (Math.abs(js - aim) > 3600e3 || Math.abs(db - aim) > 3600e3) { console.error("✗ 钟没拨过去"); process.exit(1); }
 ' || exit 1
-"$@"
+"$@"; rc=$?
+# 中途被校时服务拨回去，后半截就没拨到：跑完再核一次，不对就红
+[ "$(date +%s)" -ge $((real + days * 86400)) ] || { echo "✗ 跑到一半钟被拨回了，这一段不算数"; exit 1; }
+exit "$rc"

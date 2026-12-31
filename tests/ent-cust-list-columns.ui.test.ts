@@ -1402,6 +1402,7 @@ for (const w of [1024, 1280, 1440]) for (const 公海 of [false, true])
     } finally { await page.close(); }
   });
 
+const 北京那天 = (iso: string) => new Date(Date.parse(iso) + 8 * 3_600_000).toISOString().slice(0, 10);
 const 去年某天 = new Date(1_796_000_000_000 - 400 * 86_400_000).toISOString(); // 从注入的固定时钟倒推 400 天，一定在上一年或更早
 // T-1857：跨年后「最近跟进」写「年-月-日」短写法，列宽不动、横滚一点不多；从 1 月 1 日起每位员工都会看到
 for (const w of [1024, 1280, 1366, 1440, 1536, 1920]) for (const 三态 of [true, false])
@@ -1414,7 +1415,7 @@ for (const w of [1024, 1280, 1366, 1440, 1536, 1920]) for (const 三态 of [true
       await 等排版定(page);
       const 原横滚 = await 横滚();
       await page.evaluate((值) => (window as unknown as { __换行: (f: (r: Record<string, unknown>) => unknown) => void }).__换行((r) => ({ ...r, lastFollowAt: 值 })), 去年某天);
-      await expect.poll(() => page.locator("td.dl-col-lastFollowAt").first().innerText()).toMatch(/^\d{4}-\d{2}-\d{2}/);
+      await expect.poll(() => page.locator("td.dl-col-lastFollowAt").first().innerText()).toMatch(new RegExp(`^${北京那天(去年某天)}`));
       await 等排版定(page);
       expect(await 横滚(), "跨年后横滚").toBe(原横滚);
       const 量 = await page.evaluate(() => {

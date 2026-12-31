@@ -7,7 +7,7 @@ on:
     inputs:
       days:
         description: 往后拨几天
-        default: "20"
+        default: "40"
       files:
         description: 只跑这几份（空格隔开，留空跑全套）
         default: ""
@@ -42,7 +42,7 @@ jobs:
         if: steps.files.outputs.args != ''
         env:
           TZ: Asia/Shanghai
-          DAYS: ${{ inputs.days || '20' }}
+          DAYS: ${{ inputs.days || '40' }}
         run: |
           export DATE_GUARD_BASE=$(git rev-parse HEAD) # 和自己比，新增为 0；这里只查到期会坏的
           bash scripts/ci/clock-chunks.sh "$DAYS" ${{ matrix.shard }} ${{ steps.files.outputs.args }}
