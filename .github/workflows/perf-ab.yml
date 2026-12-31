@@ -3,16 +3,13 @@
 # 单次合并的速度闸门只看得出一次慢 15% 以上的；每次慢一点、攒起来慢很多，靠这里查
 name: 前后版本比速度
 on:
-  workflow_dispatch:
-    inputs:
-      base:
-        description: 拿来比的旧版本（完整 SHA）
-        required: true
+  push:
+    branches: [exp/ab-cal]
 permissions:
   contents: read
 jobs:
   ab:
-    name: 比速度 ${{ matrix.mode }}
+    name: 校准 ${{ matrix.mode }} 加慢${{ matrix.slow }}
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
@@ -21,6 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         mode: [A, B]
+        slow: [0, 15, 40]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +26,7 @@ jobs:
           node-version: 22
           cache: npm
       - env:
-          BASE: ${{ inputs.base }}
+          BASE: d0553a34e9e5338f2dfaf4691bd64ceb48b99c92
         run: |
           echo "$BASE" | grep -qE '^[0-9a-f]{40}$' || { echo "::error::base 要完整 SHA"; exit 1; }
           git fetch -q --depth=1 origin "$BASE"
@@ -36,13 +34,22 @@ jobs:
           for d in . /tmp/base; do
             for i in 1 2 3; do (cd $d && npm ci && npx prisma generate) && break; [ $i = 3 ] && exit 1; sleep 15; done
           done
-      - run: node scripts/perf/ab-gate.mjs --base /tmp/base --mode ${{ matrix.mode }} --out /tmp/perf --drift
+      - if: matrix.slow != 0
+        run: |
+          python3 - <<'P'
+          import re
+          p='src/app/(app)/customers/page.tsx'; t=open(p).read()
+          k='async function CustomersPage({ searchParams }: { searchParams: SP }) {\n'; assert t.count(k)==1
+          open(p,'w').write(t.replace(k,k+'  { const 起 = performance.now(); while (performance.now() - 起 < ${{ matrix.slow }}) { /* 校准 */ } }\n'))
+          P
+          git diff --stat
+      - run: node scripts/perf/ab-gate.mjs --base /tmp/base --mode ${{ matrix.mode }} --out /tmp/perf
       - if: always()
         run: cat /tmp/perf/ab.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: perf-ab-${{ matrix.mode }}
+          name: cal-${{ matrix.mode }}-${{ matrix.slow }}
           path: |
             /tmp/perf/ab.*
             /tmp/perf/*/result.json
