@@ -25,42 +25,15 @@ import { 复制文字 } from "@/lib/clipboard";
 import { useRecPanelKeep, type 录音面板参 } from "./panel-store";
 import { 按住上限毫秒, 点按上限毫秒, 最短录音毫秒, 录音每片毫秒, 片上限字节, type 打断原因 } from "@/lib/enterprise/recording/rec";
 import { 建浏览器片存储 } from "./chunk-store";
-import { 建进度记号, type 进度记号 } from "./rec-progress";
+import { 建进度记号 } from "./rec-progress";
 import { 占录音锁 } from "./rec-lock";
-import { 建片队列, 慢话, 再传没用, type 片队列, type 队列状态 } from "./uploader";
-import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节, type 网页录音 } from "./web-recorder";
-import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录音器 } from "./feishu-recorder";
-import { 沟通录音须知, 读式, 记式, 读秒, 调, 收尾超时毫秒, 新令牌, 丢或存, 话, 被拒话, 结束锁话, 没录到话, 没录下话, 换了话, 留住这段, 存被拒, 另存一段, type 录法式 } from "./panel-util";
+import { 上滑取消距离, 倒数毫秒, 算锁话, 放这次锁, type 一次, type 留片式 } from "./rec-once";
+import { 建片队列, 慢话, 再传没用, type 队列状态 } from "./uploader";
+import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节 } from "./web-recorder";
+import { 在飞书里, 准备飞书录音, 飞书录每秒字节 } from "./feishu-recorder";
+import { 沟通录音须知, 读式, 记式, 读秒, 调, 收尾超时毫秒, 新令牌, 丢或存, 话, 被拒话, 没录到话, 没录下话, 换了话, 留住这段, 存被拒, 另存一段, type 录法式 } from "./panel-util";
 export { 读秒 };
 export type { 录法式 };
-const 上滑取消距离 = 60;
-const 倒数毫秒 = 30_000;
-
-type 一次 = {
-  录法: "网页" | "飞书";
-  web?: 网页录音;
-  fs?: 飞书录音器;
-  队列: 片队列;
-  令牌: string;
-  每秒字节: number;
-  编号: Promise<string | null>;
-  段: number;
-  /** 这一段交出来的全部片（传上去的也留着引用）：被拒时拼成文件给人另存 */
-  片们: Blob[];
-  起: number;
-  结束中: boolean;
-  /** 开始 / 接着录接口没成：丢掉这段时给这句，不说「已取消」 */
-  失败话?: string;
-  /** 这一段的片有没有存不进本机暂存（没有 IndexedDB、没登录账号、写入失败）：补段被网关拒、留片时，提示按它分两种说法 */
-  存不下了?: () => boolean;
-  /** 这次录音的 Web Lock：跟着这一次走，收尾真正结束（传完、finish / drop 回来或失败）才放；锁比收尾晚到手时看「完了」直接放掉 */
-  放锁?: () => void;
-  完了?: boolean;
-  /** 网页录的「录到哪了」记号（rec-progress.ts）：收尾时停心跳；正常结束写「完」、不要了清掉 */
-  记?: 进度记号;
-};
-/** 这一次彻底结束：放掉它的锁；之后才到手的锁（等锁慢于收尾 / 面板已关）到手即放 */
-const 放这次锁 = (x: 一次) => { x.完了 = true; const f = x.放锁; x.放锁 = undefined; f?.(); };
 
 export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 账号, 换了项目, 该停, 报留着, 用途 }: 录音面板参 & { /** 沟通 = 记沟通时录（T-0519）：只有点按；不带 = 录音点评 */ 用途?: "沟通" }) {
   const router = useRouter();
@@ -78,7 +51,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
   /** 传片被拒的那一段（整段都在内存里）：给「另存这段录音」，到关面板为止 */
   const [可存, set可存] = useState<{ 段: number; 片们: Blob[] } | null>(null);
   /** 补段传片被拒、片留着（本机或服务端还有这一段没交完的片）：面板里不许再录同一段，只指向草稿条；存不下 = 这段的片没能存进本机，没用 = 再传也不会收，结束 = 这条在别处已经结束 */
-  const [留片, set留片] = useState<{ 存不下: boolean; 没用: boolean; 结束?: boolean; 因?: string | null } | null>(null);
+  const [留片, set留片] = useState<留片式 | null>(null);
   const [问删, set问删] = useState(false);
   /** 取消 / 丢段时 drop 没成（网络断、超时、服务器不认）：服务端这一段可能还在上传中，面板锁住，不说「已取消」 */
   const [丢失败, set丢失败] = useState(false);
@@ -115,15 +88,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
   const 还能 = 上限 - 前面;
 
   // 统一一条规则：这一段本机或服务端还有没交完的片时，面板里不许再录（resume 会写同一段号、取消 / 太短会 drop 掉它）
-  const 锁话 = 存失败
-    ? "这一段已经传到服务器，但还没保存成功：先点「重试保存」，保存好才能再录"
-    : 丢失败
-      ? "刚才取消这一段时没能通知服务器，这一段可能还留在草稿条里：先到草稿条保存或删掉，再回来录"
-    : 留片
-      ? 留片.结束 ? 结束锁话(留片.因) : 留片.没用 ? "上一段没传上去，还没处理：先到草稿条点「保存已传的」（前面录的留下）或删掉，再回来录" : (留片.存不下
-        ? "这一段录音没传完，这台设备存不下它的片（浏览器不支持或空间不够），草稿条里可能没有「接着传」：到草稿条点「保存已传的」留下已传的部分，没传上的这一段要另录"
-        : "这一段录音还有片没传完，片还留在这台设备上：先到草稿条点「接着传」，传完才能再录")
-      : null;
+  const 锁话 = 算锁话(存失败 !== null, 丢失败, 留片);
   const 锁 = 锁话 !== null;
   const 换话 = 换了项目 ? 换了话 : null, 堵字 = 锁 ? "上传中，暂不能录" : 换话 ? "不能再录" : null; // 面板认定打开时的那个项目（T-0905）：页面换了项目、进了公海，不再开始新的一段；录好的照样能交、能另存
 

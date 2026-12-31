@@ -3,6 +3,7 @@
 import BackToList from "@/components/BackToList";
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { 去掉汇总标 } from "@/lib/enterprise/stats-start-pure";
+import { 统计和结局标参, type 名下式 } from "./open-chip";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -151,8 +152,7 @@ export default 看别人时收(function ProjectsView({
   待认领提醒开?: boolean;
   /** 收窄中的教练从汇总数字点开的名单（list.ts 读项目列表）：只有他挂「从汇总点开的名单」标签 */
   汇总名单中?: true;
-  /** open=mine 实际收到谁名下（看板阶段卡点进来，list.ts）；没收人 = 不给 */
-  名下?: "自己" | "本组";
+  名下?: 名下式;
   渠道筛选项?: { value: string; label: string }[];
   /** 服务端的 企业版()：结局叫法跟着字典 */
   企业版?: boolean;
@@ -561,13 +561,7 @@ export default 看别人时收(function ProjectsView({
     </FilterChip>
   ) : undefined;
   const 口径们标 = [
-    口径标("stat", "仅统计口径", "和渠道页统计同一口径：排掉不进统计的和还在走的待认领，条数 = 渠道页漏斗上的「列表 N」"),
-    口径标("stat", "在跟（不含待认领）", "和看板上点的那一格同一口径：还在推的，待认领和仅记录用的不算，条数 = 那一格上的数", "2"), 口径标("stat", "在跟（含待认领）", "和看板「新线索」那一格同一口径：还在推的，仅记录用的不算，条数 = 那一格上的数", "3"),
-    // open=mine 收了人就一定挂一枚说清收到谁、能去掉的标签；异常状态本身是有结局的，不写「没结局」
-    filters.open === "mine" && 名下
-      ? 口径标("open", filters.node === "异常状态" ? (名下 === "自己" ? "自己名下的" : "本组的") : 名下 === "自己" ? "自己名下没结局的" : "本组没结局的", "和看板上那张卡数的是同一批人名下的项目；去掉就列你看得到的全部", "mine")
-      // 没有范围可收（总管理等手改地址）：和 open=1 一样；异常状态没加任何条件，不挂
-      : filters.node === "异常状态" && filters.open === "mine" ? undefined : 口径标("open", "没结局的", "只列还没有结局的项目，条数和渠道页一致", filters.open === "mine" ? "mine" : "1", "只看：", "只看没结局的"),
+    ...统计和结局标参(filters.open, filters.node, 名下).map((a) => 口径标(...a)),
     口径标("onlyNew", "补建项目", "按创建时间筛时排掉补建的项目", "1", "不含：", "不含补建项目"),
     汇总名单中 ? (
       <FilterChip key="dz" className="batch-filter-tag" 清掉={() => apply(去掉汇总标(filters))} 清掉话="去掉「从汇总点开的名单」">
