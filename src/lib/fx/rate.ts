@@ -5,6 +5,7 @@
  * 失败一律返回 {ok:false, reason}，绝不返回 1、不抛异常。
  */
 import { beijingDay } from "@/lib/business-clock";
+import { 是国家放假日 } from "@/lib/enterprise/cn-workday";
 import { fxCacheKey, type FxCache } from "./cache";
 import { 合理上限, 合理下限, 换算人民币, 查报价 } from "./pairs";
 
@@ -49,6 +50,8 @@ function parseDay(day: string): number | null {
 const fmt = (t: number): string => new Date(t).toISOString().slice(0, 10);
 const addDays = (day: string, n: number): string => fmt((parseDay(day) as number) + n * 86400000);
 const isWeekend = (day: string): boolean => [0, 6].includes(new Date(parseDay(day) as number).getUTCDay());
+/** 这天本来就不公布中间价：周末（含调休上班的周末）、国家法定放假 */
+const isNoQuoteDay = (day: string): boolean => isWeekend(day) || 是国家放假日(day);
 
 type Rec = { date: string; raw: number };
 type Fetched = { ok: true; recs: Rec[] } | { ok: false; reason: FxFailReason };
@@ -108,8 +111,8 @@ async function fetchWindow(pair: string, start: string, end: string, deps: FxDep
 /**
  * 取「某北京日」某币种折人民币的汇率（1 单位外币 = rate 人民币）。
  * - CNY 直接 1，noConversion=true（不用折）。
- * - 当天没报价（周末 / 节假日）往前找最近有报价的一天，最多 10 天，rateDate 写明取的是哪天，fallback=true。
- * - 将来的日子、今天（工作日）中间价还没公布：not_yet，不拿别的日子冒充。今天是周末则按周末回退。
+ * - 当天没报价（周末 / 国家法定放假）往前找最近有报价的一天，最多 10 天，rateDate 写明取的是哪天，fallback=true。
+ * - 将来的日子、今天（工作日）中间价还没公布：not_yet，不拿别的日子冒充。今天是周末或法定放假则往前回退。
  */
 export async function getFxRate(input: { currency: string; day: string }, deps: FxDeps): Promise<FxResult> {
   const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "";
@@ -132,9 +135,9 @@ export async function getFxRate(input: { currency: string; day: string }, deps: 
   if (!got.ok) return fail(got.reason);
   const inWin = got.recs.filter((r) => r.date <= day && r.date >= addDays(day, -最多往前天数)).sort((a, b) => (a.date < b.date ? 1 : -1));
   const pick = inWin[0];
-  if (!pick) return fail(!isPast && !isWeekend(day) ? "not_yet" : "no_quote_in_window");
+  if (!pick) return fail(!isPast && !isNoQuoteDay(day) ? "not_yet" : "no_quote_in_window");
   // 今天（工作日）的中间价还没出：不能拿前一天冒充
-  if (!isPast && pick.date !== day && !isWeekend(day)) return fail("not_yet");
+  if (!isPast && pick.date !== day && !isNoQuoteDay(day)) return fail("not_yet");
   const rate = 换算人民币(pick.raw, q.kind);
   if (rate === null || rate < 合理下限 || rate > 合理上限) return fail("out_of_range");
   if (isPast && deps.cache) await deps.cache.set(key, { rate, rateDate: pick.date, source: FX_SOURCE });

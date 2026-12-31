@@ -27,7 +27,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
+import { 北京日, 北京日期, 北京时刻, 无节假日的周五 } from "./helpers/beijing-date";
 import { 记回款, 列回款, 改回款到账日, 核对改回款 } from "@/packs/finance/lib/payment-db";
 import { 取回款汇率, 手填回款汇率 } from "@/packs/finance/lib/payment-fx-db";
 import { 汇率说明, 折人民币, 没率话, 汇率待补, 汇率已锁, 回款汇率可改, 规整手填, 已确认话, 折算口径话, 月日 } from "@/packs/finance/lib/payment-fx";
@@ -36,8 +36,7 @@ import { 回款 as 层回款 } from "@/lib/review/metrics";
 
 // ---------- 样本：相对「最近一个周五」的天数还原成日期 ----------
 const add = (day: string, n: number): string => 北京日(new Date(北京时刻(day).getTime() + n * 86400000));
-let FRI = 北京日期(-6);
-while (new Date(北京时刻(FRI).getTime() + 8 * 3600000).getUTCDay() !== 5) FRI = add(FRI, -1);
+const FRI = 无节假日的周五(北京日期(-6));
 const SAT = add(FRI, 1);
 const MON = add(FRI, 3);
 const THU = add(FRI, -1);
@@ -357,13 +356,13 @@ describe("财务板块开着：缺汇率不许提交（T-1138）", () => {
     expect(await 笔数()).toBe(0);
     expect(await 以(财务, () => 记回款(财务, 项目id, { ...交, fxRate: 7.2, fxReason: "水单" }, 时钟))).toMatchObject({ ok: true });
   });
-  it("过了北京时间 9:15 今天的汇率还取不到：说可能放假、明天再记；9:15 前还是原话", async () => {
+  it("过了北京时间 9:15 今天的汇率还取不到：说过一会儿再试、不行明天再记；9:15 前还是原话", async () => {
     await 开板块(true);
     const 今 = 北京日(现在());
     const 交 = { paidAt: 今, currency: "USD", amount: 100 };
     const 记于 = async (u: 人, 点: string) => ((await 以(u, () => 记回款(u, 项目id, 交, { now: () => 北京时刻(`${今} ${点}`), fetchImpl: server(usd) as unknown as typeof fetch }))) as { error?: string }).error;
     const 日话 = `${Number(今.slice(5, 7))} 月 ${Number(今.slice(8))} 日`;
-    const 话 = `${日话}的汇率还没取到，过一会儿再试；放假不公布的话明天再记，到账日照实填${日话}；这笔没有存。`;
+    const 话 = `${日话}的汇率还没取到，过一会儿再试；一直取不到的话明天再记，到账日照实填${日话}；这笔没有存。`;
     expect(await 记于(销售, "09:14")).toContain("9:15 以后，公布后再记");
     expect(await 记于(销售, "09:15")).toBe(`${话}急的话请财务或系统管理员记这笔并手填汇率`);
     expect(await 记于(财务, "15:00")).toBe(`${话}急用可到项目页回款卡手填汇率和原因后记这笔`);

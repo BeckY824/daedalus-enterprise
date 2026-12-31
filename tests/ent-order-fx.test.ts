@@ -23,15 +23,15 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键, 读组织于 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
+import { 北京日, 北京日期, 北京时刻, 无节假日的周五 } from "./helpers/beijing-date";
+import { 节假日表 } from "@/lib/enterprise/cn-workday";
 import { 登记赢单汇率, 补取赢单汇率, 录赢单汇率, 重取赢单汇率, 解锁赢单汇率, 读赢单汇率 } from "@/packs/finance/lib/order-fx-db";
 import { 折人民币格of, 规整赢单汇率, 赢单汇率说明, 汇率没录话, 取不到话 } from "@/packs/finance/lib/order-fx";
 import { 填结算, 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
 import { 空跑赢单汇率 } from "@/packs/finance/lib/order-fx-dryrun";
 
 const add = (day: string, n: number): string => 北京日(new Date(北京时刻(day).getTime() + n * 86400000));
-let FRI = 北京日期(-6);
-while (new Date(北京时刻(FRI).getTime() + 8 * 3600000).getUTCDay() !== 5) FRI = add(FRI, -1);
+const FRI = 无节假日的周五(北京日期(-6));
 type Raw = { pair: string; records: { off: number; values: string[] }[] };
 const mk = (r: Raw) => ({ head: { rep_code: "200" }, data: { searchlist: [r.pair] }, records: r.records.map((x) => ({ date: add(FRI, x.off), values: x.values })) });
 const usd = mk(usdRaw as Raw);
@@ -118,6 +118,18 @@ describe("二、登记 + 补取", () => {
     expect(取).toBeGreaterThanOrEqual(1);
     const u = await prisma.entProjectFx.findUniqueOrThrow({ where: { projectId_currency: { projectId: 项目id, currency: "USD" } } });
     expect(u).toMatchObject({ rate: val(usd, FRI), rateDay: FRI, source: "auto", confirmedAt: null });
+  });
+  it("进订单那天法定放假（周一到周五）：补取用节前最近的报价日", async () => {
+    await 开财务(true);
+    const 年 = Math.max(...Object.keys(节假日表).map(Number));
+    let 假 = 节假日表[年].放假.find(([, , 名]) => 名 === "春节")![0];
+    const 节前 = add(假, -((new Date(`${假}T00:00:00Z`).getUTCDay() + 2) % 7 || 7)); // 放假头一天之前最近的周五
+    while ([0, 6].includes(new Date(`${假}T00:00:00Z`).getUTCDay())) 假 = add(假, 1);
+    await 进订单(北京时刻(`${假} 10:00`));
+    const 节前样本 = { ...usd, records: [{ date: 节前, values: ["7.0000"] }] };
+    await 补取赢单汇率(项目id, { ...deps(server(节前样本)), now: () => 北京时刻(`${假} 12:00`) });
+    const u = await prisma.entProjectFx.findUniqueOrThrow({ where: { projectId_currency: { projectId: 项目id, currency: "USD" } } });
+    expect(u).toMatchObject({ day: 假, rateDay: 节前, rate: 7, source: "auto" });
   });
   it("取不到：不抛、不拦推进，行里 rate 空（汇率没录）", async () => {
     await 开财务(true);

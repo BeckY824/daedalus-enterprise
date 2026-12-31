@@ -204,6 +204,9 @@ export function 是放假日(日: string): boolean {
   return 展开.get(+日.slice(0, 4))?.放假.has(日) ?? false;
 }
 
+/** 是不是国家放假日（不看公司自定）：汇率中间价只看国家放假。没录的年份 = false */
+export const 是国家放假日 = (日: string): boolean => 展开.get(+日.slice(0, 4))?.放假.has(日) ?? false;
+
 /** 这一天的下一天（YYYY-MM-DD） */
 export const 下一天 = (日: string): string => 日串(日数(日) + 天);
 /** 这一天的前一天（YYYY-MM-DD） */
