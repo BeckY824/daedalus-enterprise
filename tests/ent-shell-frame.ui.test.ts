@@ -20,7 +20,7 @@ type W = { __渲: (p: 参) => void; __水合: (p: 参) => void; __去: (p: strin
 const 插件: Plugin = { name: "ent-shell-frame", setup(b) {
   b.onResolve({ filter: /^next\/(navigation|link)$/ }, (a) => ({ path: a.path, namespace: "fixture" }));
   b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|AiDock|MobileNoteSheet)$/ }, (a) => ({ path: path.basename(a.path), namespace: "empty-child" }));
-  b.onLoad({ filter: /.*/, namespace: "empty-child" }, (a) => ({ loader: "jsx", contents: a.path === "AiDock"
+  b.onLoad({ filter: /.*/, namespace: "empty-child" }, (a) => ({ loader: "jsx", resolveDir: process.cwd(), contents: a.path === "AiDock"
     ? "export default function Dock(){return <aside data-testid='dock'/>}"
     : "export default function Empty(){return null} export function AiMeterBar(){return null}" }));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ resolveDir: process.cwd(), loader: "jsx", contents: a.path === "next/link"
