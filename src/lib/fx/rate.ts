@@ -7,11 +7,10 @@
 import { beijingDay } from "@/lib/business-clock";
 import { 是国家放假日 } from "@/lib/enterprise/cn-workday";
 import { fxCacheKey, type FxCache } from "./cache";
-import { 合理上限, 合理下限, 换算人民币, 查报价 } from "./pairs";
+import { 合理上限, 合理下限, 换算人民币, 最多往前天数, 查报价 } from "./pairs";
 
 export const FX_SOURCE = "chinamoney-ccpr";
 const URL_BASE = "https://www.chinamoney.com.cn/ags/ms/cm-u-bk-ccpr/CcprHisNew";
-export const 最多往前天数 = 10;
 
 export type FxFailReason =
   | "bad_input" // 币种或日期写法不对

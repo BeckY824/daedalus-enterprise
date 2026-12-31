@@ -3,7 +3,7 @@
  * 口径：进订单那天一单取一次（按币种一行）；没有率的不进合计、不按 1:1 混；人民币不折。回款汇率（款到日）是另一套，见 payment-fx.ts，这里只复用它的折算和文案。
  */
 import { 默认币种 } from "@/lib/currency";
-import { 最多往前天数 } from "@/lib/fx/rate";
+import { 最多往前天数 } from "@/lib/fx/pairs";
 import { 折人民币, 没率话, 手填下限, 手填上限, 率字, 月日 } from "@/packs/finance/lib/payment-fx";
 
 export type 赢单汇率行 = {
