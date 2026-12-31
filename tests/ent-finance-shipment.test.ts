@@ -346,6 +346,7 @@ describe("定稿二-9 次序", () => {
     const 们 = await 看全部(() => prisma.entShipment.findMany());
     expect(们).toMatchObject([{ status: "待备货", requestedAt: null }]);
     expect((await 待办()).map((x) => x.id)).toEqual([们[0].id]);
+    expect((await 待办()).map((x) => x.负责人)).toEqual([(await prisma.user.findUniqueOrThrow({ where: { id: 销售.id }, select: { name: true } })).name]); // 岗位看得到是哪位销售的单
     expect((await 通知(生产)).map((n) => n.title).join()).toContain("请备货");
     expect(await 备好(们[0].id)).toMatchObject({ ok: true });
     expect((await 单(们[0].id)).status).toBe("已备好");
