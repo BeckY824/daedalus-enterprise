@@ -28,6 +28,12 @@ describe("同机比前后（scripts/perf/ab-gate.mjs）", () => {
     const 晃 = (n: number) => ({ load: { all: { errors: 0 }, pages: Object.fromEntries(Object.entries(快).map(([k, v]) => [k, { p95: v * n, p50: v * 0.4 }])) }, single: 页(快, 0.2) });
     expect(比前后([晃(1.5), 晃(2.1), 晃(2.3)], [晃(1.6), 晃(1.5), 晃(1.5)], 300)).toMatchObject({ 红: false });
   });
+  it("只有 p95 三次都高两成、p50 都一样：是运气，不红；同一页 30 人的 p50 也次次慢，才红", () => {
+    const 慢 = 乘(快, 1.6);
+    const 多人 = (p95: number, p50: number) => Array.from({ length: 3 }, () => ({ load: { all: { errors: 0 }, pages: { ...页(慢, 0.4), 列表: { p95: 慢.列表 * p95, p50: 慢.列表 * 0.4 * p50 } } }, single: 页(慢, 0.2) }));
+    expect(比前后(多人(1.2, 1), 三(慢), 300).红).toBe(false);
+    expect(比前后(多人(1.2, 1.1), 三(慢), 300).原因.join()).toContain("列表 p95");
+  });
   it("p95 看不出、单人打开次次都慢两成：红，写明是单人打开慢", () => {
     const 慢 = 乘(快, 1.6);
     expect(比前后(Array.from({ length: 3 }, () => 次(慢, 0, 乘(慢, 1.2))), 三(慢), 300).原因.join()).toContain("首页 单人打开慢 20%");
@@ -40,6 +46,8 @@ describe("同机比前后（scripts/perf/ab-gate.mjs）", () => {
     const { 首页: _, ...少 } = 快; void _;
     expect(比前后(三(少), 三(快), 300).原因.join()).toContain("首页");
     expect(比前后(三({}), 三({}), 300).红).toBe(true);
+    expect(比前后(三(快).map((r) => ({ ...r, single: {} })), 三(快), 300).红).toBe(true);
+    expect(比前后(三(快).map((r) => ({ ...r, load: { ...r.load, all: {} } })), 三(快), 300).红).toBe(true);
     expect(比前后(三({ ...快, 首页: NaN }), 三(快), 300).红).toBe(true);
     expect(比前后(三(快), [次(快, 2), 次(快), 次(快)], 300).原因.join()).toContain("没法比");
   });

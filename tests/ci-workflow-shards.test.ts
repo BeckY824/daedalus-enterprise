@@ -64,11 +64,13 @@ describe("ci.yml 分片守卫", () => {
     expect(重测).toContain(`ab-gate.mjs --base /tmp/base --mode ${档}`);
     expect(重测).not.toMatch(/\|\| rc=|exit 0/); // 不吞退出码
   });
-  it("速度闸门第一台：B 恒以 0 退出；A 只有「只是页面超线」才以 0 退出，别的红照红", () => {
+  it("速度闸门第一台：只有「只是页面超线」才转重测、以 0 退出，请求出错和没压成都直接红", () => {
     const 跑 = (j: string): string => wf.jobs[j].steps.find((x: { id?: string }) => x.id === "gate").run;
-    expect(跑("perf-b")).toMatch(/exit 0\s*$/);
-    expect(跑("perf")).toMatch(/exit \$rc\s*$/);
-    expect(跑("perf")).toContain("--should-retry");
+    for (const j of ["perf", "perf-b"]) {
+      expect(跑(j), j).toMatch(/if \[ \$rc -ne 0 \] && node scripts\/perf\/ab-gate\.mjs --should-retry \/tmp\/perf\/result\.json; then\s+echo "red=true"/);
+      expect(跑(j), j).toMatch(/echo "red=false" >> "\$GITHUB_OUTPUT"; exit \$rc/);
+      expect(跑(j).match(/red=true/g), j).toHaveLength(1);
+    }
     expect(命令数(原文)).toBe(1);
   });
 });
