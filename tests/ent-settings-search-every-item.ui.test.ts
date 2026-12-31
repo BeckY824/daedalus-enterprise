@@ -61,9 +61,10 @@ const 装假钟 = async (page: Page) => {
   await page.clock.install();
 };
 const 格 = 200;
+class 页面卡住 extends Error {}
 async function 走(page: Page, 毫秒: number) {
   let 钟: NodeJS.Timeout | undefined;
-  const 到点 = new Promise<never>((_, 坏) => { 钟 = setTimeout(() => 坏(new Error(`页面 60 秒没往下走（在走 ${毫秒} 毫秒假时间）`)), 60_000); });
+  const 到点 = new Promise<never>((_, 坏) => { 钟 = setTimeout(() => 坏(new 页面卡住(`页面 60 秒没往下走（在走 ${毫秒} 毫秒假时间）`)), 60_000); });
   try { await Promise.race([走一段(page, 毫秒), 到点]); } finally { clearTimeout(钟); }
 }
 async function 走一段(page: Page, 毫秒: number) {
@@ -120,30 +121,34 @@ it("2560：外框随窗口铺开，卡和设置行仍有上限宽", async () => 
 
 for (const w of [1280, 390]) {
   it(`${w} 宽：每一项都搜得到、点得过去、落点那行在视口内`, async () => {
-    const { page, errors } = await 开页(browser, 页包, props, w, "", 装假钟);
+    const 栏出错 = new Set<string>(), errors: string[] = [], 卡过 = new Set<string>();
+    const 新页 = async () => {
+      const 开 = await 开页(browser, 页包, props, w, "", 装假钟);
+      开.page.on("console", (m) => { const t = m.text(); const g = t.match(/设置页「(\w+)」这一栏出错/); if (m.type() === "error" && g) 栏出错.add(g[1]); });
+      await 开.page.getByRole("searchbox", { name: "搜索设置" }).waitFor();
+      return 开;
+    };
+    let 现 = await 新页(), page = 现.page;
     try {
-      const 栏出错 = new Set<string>();
-      page.on("console", (m) => { const t = m.text(); const g = t.match(/设置页「(\w+)」这一栏出错/); if (m.type() === "error" && g) 栏出错.add(g[1]); });
-      await page.getByRole("searchbox", { name: "搜索设置" }).waitFor();
       const 在场 = await 在场段们(page);
-      const 框 = page.getByRole("searchbox", { name: "搜索设置" });
       const 搜不到: string[] = [], 没落点: string[] = [], 屏外: string[] = [];
       let 试了 = 0;
-      for (const 项 of 设置项们) {
-        if (项.类型 === "按钮" || 项.id.includes(".act.")) continue;
+      const 查一项 = async (项: (typeof 设置项们)[number]) => {
+        const 框 = page.getByRole("searchbox", { name: "搜索设置" });
+        if (项.类型 === "按钮" || 项.id.includes(".act.")) return;
         const 命中 = 搜设置(项.名, 在场, { 企业版: true }).find((h) => h.项.id === 项.id);
-        if (!命中) { if ([项.段, ...(项.也在段 ?? [])].some((k) => 在场.has(k))) 搜不到.push(项.id); continue; }
+        if (!命中) { if ([项.段, ...(项.也在段 ?? [])].some((k) => 在场.has(k))) 搜不到.push(项.id); return; }
         试了++;
         await 框.fill(项.名);
         const 钮 = page.locator(`[data-set-hit="${项.id}"]`);
-        if (!(await 钮.count())) { 搜不到.push(`${项.id}（页面结果里没有）`); continue; }
+        if (!(await 钮.count())) { 搜不到.push(`${项.id}（页面结果里没有）`); return; }
         await 钮.first().click();
         // 只认看得见的那份：同一项在「功能开关」页和原段各摆一份，点过的段挂着不卸（藏起来），取页面顺序第一个会取到藏着的
         const 落 = page.locator(`[data-set-id="${项.锚}"]:visible, [id="${项.锚}"]:visible`).first();
         // 最多走 2.5 秒假时间等落点那行露出来（原来是真等 2.5 秒，一百来项没数据的卡每项都等满）
         let 露出 = await 落.isVisible();
         for (let 过 = 0; !露出 && 过 < 2500; 过 += 250) { await 走(page, 250); 露出 = await 落.isVisible(); }
-        if (!露出) { 没落点.push(项.id); continue; }
+        if (!露出) { 没落点.push(项.id); return; }
         // 跳转后补对齐最长到 1.6 秒：先走 0.8 秒看一次，不在内再走到 2 秒看第二次（假钟，见上）
         const 量 = () => 落.evaluate((el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height, vh: window.innerHeight }; });
         // 整块卡比标题栏（高 顶栏）以下能露出的还高：放不进整块，要求顶边紧贴标题栏下面，从头看起
@@ -155,6 +160,18 @@ for (const w of [1280, 390]) {
         const 在内 = 在(r);
         if (!在内) 屏外.push(`${项.id}(top ${Math.round(r.top)} bottom ${Math.round(r.bottom)} / ${r.vh})`);
         await 框.fill("");
+      };
+      for (const 项 of 设置项们) {
+        try { await 查一项(项); } catch (e) {
+          // 测试机把整页卡住 60 秒（12-31 两轮都卡在 390 宽）：换新页从这一项接着查；同一项再卡就是页面真有问题，照样红
+          if (!(e instanceof 页面卡住)) throw e;
+          console.log(`[${w}] 查 ${项.id} 时${e.message}，换新页再查这一项`);
+          if (卡过.size) throw new Error(`又卡住了：先前 ${[...卡过].join("、")}，这次 ${项.id}`);
+          卡过.add(项.id); errors.push(...现.errors);
+          void page.close().catch(() => {});
+          现 = await 新页(); page = 现.page;
+          await 查一项(项);
+        }
       }
       console.log(`[${w}] 试了 ${试了}；搜不到 ${搜不到.length}；没落点 ${没落点.length}；屏外 ${屏外.length}`);
       console.log(JSON.stringify({ 搜不到, 没落点, 屏外, 栏出错: [...栏出错] }));
@@ -164,7 +181,7 @@ for (const w of [1280, 390]) {
       expect(没落点.filter((id) => 必须落.includes(id)), "该落得到的项没落点").toEqual([]);
       expect(搜不到, "搜不到").toEqual([]);
       expect(屏外, "落点不在视口内").toEqual([]);
-      expect(errors).toEqual([]);
+      expect([...errors, ...现.errors]).toEqual([]);
     } finally { await page.close(); }
   }, 1_500_000);
 }
