@@ -393,7 +393,7 @@ export function AssignedOutButton() {
   return (
     <>
       <Button icon={<SendOutlined />} onClick={打开}>我分出去的</Button>
-      <Modal open={开} title="我分出去的线索" footer={null} width={760} onCancel={() => set开(false)} destroyOnHidden>
+      <Modal open={开} title="我分出去的线索" footer={null} width={780} onCancel={() => set开(false)} destroyOnHidden>
         <p className="muted" style={{ marginTop: 0 }}>你分出去、或原来在你名下被分走的线索；同一条分了几次只算最近一次。标「随客户」的是客户转给销售时跟着走的项目，不占额度。</p>
         <Table<分出去的线索>
           size="small"
@@ -425,7 +425,7 @@ export function AssignedOutButton() {
               render: (v: string | null, r) => (v === r.接手人 ? <span className="muted">同接手人</span> : v ?? <span className="muted">—</span>),
             },
             { title: "业务线", dataIndex: "line", width: 80, render: (v: string | null) => v ?? <span className="muted">不限</span> },
-            { title: "分配时间", dataIndex: "分配时间", width: 有跨年((行 ?? []).map((r) => r.分配时间)) ? 168 : 120, render: (v: string) => <span className="muted nowrap">{smartTime(v)}</span> },
+            { title: "分配时间", dataIndex: "分配时间", width: 有跨年((行 ?? []).map((r) => r.分配时间)) ? 164 : 120, render: (v: string) => <span className="muted nowrap">{smartTime(v)}</span> },
           ]}
         />
       </Modal>
