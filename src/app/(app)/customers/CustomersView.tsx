@@ -1219,7 +1219,7 @@ export default 看别人时收(function CustomersView({
     }]),
     // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列
     {
-      title: <span className="clamp-1">最近跟进</span>, 列名: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 跟进加宽 ? 246 : 宽(180, 148), 最小宽: 跟进加宽 ? 112 : 98, ...(企业 ? { 放不下靠前: "customerNo" } : {}), // 168：「2026 年 12 月 28 日」14 号字 130 + 左右内边距 16，余下给 Windows / Linux 字体
+      title: <span className="clamp-1">最近跟进</span>, 列名: "最近跟进", className: "cust-col", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 跟进加宽 ? 246 : 宽(180, 148), 最小宽: 跟进加宽 ? 112 : 98, ...(企业 ? { 放不下靠前: "customerNo" } : {}), // 168：「2026 年 12 月 28 日」14 号字 130 + 左右内边距 16，余下给 Windows / Linux 字体
       // 企业版点表头在全部筛选结果里排（1I，11-16）：正序 = 最久没跟进的在前，从没跟进过的最前
       ...(企业 ? { sorter: true, sortOrder: 跟进排序 === "follow-asc" ? "ascend" as const : 跟进排序 === "follow-desc" ? "descend" as const : null } : {}),
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人
