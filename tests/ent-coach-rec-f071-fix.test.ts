@@ -290,7 +290,7 @@ it("面板：新的一段开始复位「存不下」；录着占 Web Lock", () =
 // 「接着传失败后行还在 / 去掉」改成行为用例，见 tests/ent-coach-rec-1213a-r4.ui.test.ts（网关 413、本应用明说不行后行都还在（T-0871）、先接着传列表为空照样传）
 
 it("面板的锁跟着这一次录音走：收尾真正结束才放；锁后到手、面板先关的到手即放；不再在 阶 = 空 或卸载时抢先放", () => {
-  expect(面板).toContain("const 放这次锁 = (x: 一次)");
+  expect(readFileSync("src/components/CoachRecorder/rec-once.ts", "utf8")).toContain("const 放这次锁 = (x: 一次)");
   expect(面板).toMatch(/try \{\s*await 收尾内\(x, 怎么\);\s*\} finally \{\s*放这次锁\(x\)/);
   expect(面板).toMatch(/if \(!本 \|\| 本\.完了\) \{ 放\(\); return; \}/);
   expect(面板).not.toContain("放锁.current");

@@ -78,7 +78,7 @@ export async function 看板的人(user: { id: string; role: string }, 要看?: 
   const 带选 = 合.length ? { 选 } : {};
   if (可选.length <= 1) return { 只看, 谁, 选项: null, 全看, ...带选 };
   // 停用的人（留在停用前上级的链里，算在「全部」里数）不进下拉（审核 11-18 统计 P2-6）
-  const users = await prisma.user.findMany({ where: { id: { in: 可选 }, active: true }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } });
+  const users = await 分段查(可选, (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }));
   // 自己排第一个，管理层最常看的是自己和全部
   users.sort((a, b) => Number(b.id === user.id) - Number(a.id === user.id));
   const 选项 = 成员选项(users);

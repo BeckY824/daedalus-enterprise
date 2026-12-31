@@ -5,6 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -42,7 +43,7 @@ export async function 岗位发货单们(岗位: "生产" | "发运", me: 谁, o
   const 剩 = 行们.filter((x) => x.status === "已发货" ? !x.returnedAt : !发货停了(x.project));
   // 负责人就是销售（T-1807，12-31 Even）：项目上只有编号，按编号一次查出名字；编号不带出去
   const 人ids = [...new Set(剩.map((x) => x.project.ownerId).filter((x) => !!x))];
-  const 人名 = new Map(人ids.length ? (await db.user.findMany({ where: { id: { in: 人ids } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]) : []);
+  const 人名 = new Map((await 分段查(人ids, (段) => db.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   return 剩.map(({ project, status, shippedById, returnedAt, ...r }) => ({
     ...r, status: status === "不同意" ? "待放行" : status, 客户: project.customer?.name ?? null, 负责人: 人名.get(project.ownerId ?? "") ?? null, 备货: project.stockStatus, 版本: 内容版本(r),
     可撤: 能撤发货({ status, shippedById, returnedAt }, project, me, org), // 点的人的 id 不带出去
