@@ -228,6 +228,28 @@ it("传录音选到已经传过的同一个文件：说一句，照样能传；�
     await 选("另一段.m4a"); await expect.poll(() => page.getByTestId("crec-same-file").count()).toBe(0);
   } finally { await page.close(); }
 }, 30_000);
+it("上一份还待提交就再选同一文件：说点「转文字并整理」就行；本机记号还指着它的、还在上传中的、别的文件不说（T-1610）", async () => {
+  const 上传 = (x: object) => 条({ sourceKind: "上传", 文件名: "编造录音.m4a", 总字节: 5, ...x });
+  const { page } = await open(开口({ 草稿们: [上传({ status: "待提交" })] }));
+  try {
+    await 开弹窗(page); await 钮(page, "传录音").click();
+    const 选 = (name: string) => page.getByLabel("选录音文件").setInputFiles({ name, mimeType: "audio/mp4", buffer: Buffer.from("12345") });
+    const 话 = page.getByTestId("crec-same-file");
+    await 选("编造录音.m4a"); await 话.waitFor();
+    expect(await 话.innerText()).toBe("这个文件上一份已经传好了，点上面那条的「转文字并整理」就行；再传会多出一条");
+    expect(await page.getByTestId("crec-start").isDisabled()).toBe(false);
+    await 选("另一段.m4a"); await expect.poll(() => 话.count()).toBe(0);
+    // 回话断在路上：本机记号还在，点开始会直接接上，不说「会多一条」
+    await page.evaluate(() => { const f = (document.querySelector('[data-testid="crec-file"]') as HTMLInputElement); f.addEventListener("change", () => { const x = f.files![0]; localStorage.setItem("crec-upload:p1:沟通", JSON.stringify({ [`${x.name}|${x.size}|${x.lastModified}`]: "r1" })); }, { once: true, capture: true }); });
+    await 选("编造录音.m4a"); await page.getByTestId("crec-file-info").getByText("编造录音.m4a").waitFor(); expect(await 话.count()).toBe(0);
+  } finally { await page.close(); }
+  const 二 = await open(开口({ 草稿们: [上传({ status: "上传中", 能听: false })] }));
+  try {
+    await 开弹窗(二.page); await 钮(二.page, "传录音").click();
+    await 二.page.getByLabel("选录音文件").setInputFiles({ name: "编造录音.m4a", mimeType: "audio/mp4", buffer: Buffer.from("12345") });
+    await 二.page.getByTestId("crec-file-info").waitFor(); expect(await 二.page.getByTestId("crec-same-file").count()).toBe(0);
+  } finally { await 二.page.close(); }
+}, 40_000);
 it.each(["还在", "没了", "换人"] as const)("选了录音、改了字，关掉再开直接保存，录音%s", async (况) => {
   const 口 = 开口({ 草稿们: [条({ 确认: { 主题: "", 要点: "谈了什么：交期", 转写: "你好" } })] });
   const { page } = await open(口);
