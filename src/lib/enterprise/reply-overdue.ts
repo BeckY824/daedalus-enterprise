@@ -143,6 +143,7 @@ import { 视图中跳过 } from "./view-as";
 import { 客户有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "./objection-guard";
 import type { 待裁定行 } from "./objection-guard";
 import { 已回复的, 是有效沟通, 读沟通附件们, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
+import { 记没转成 } from "./reply-overdue-log";
 import { 没联系上的沟通, 有效顺延们, 还算顺延, 记顺延提醒, 顺延停表, 结束顺延, 作废出圈的顺延, type 顺延行 } from "./no-reach";
 import { 超时汇总文, 汇总转时, 转出汇总文 } from "./reply-overdue-digest";
 import { 读试过, 本轮排除 } from "./reply-overdue-tried"; import { 停用超时账, type 停用收法 } from "./reply-overdue-stopped";
@@ -1040,14 +1041,6 @@ export async function 起链话(projectIds: readonly string[], 现在: Date = ne
   for (const 止 of 止们.values()) { const 话 = 截止钟点话(止, 现在); 组.set(话, (组.get(话) ?? 0) + 1); }
   if (止们.size === 1) return `请在 ${[...组.keys()][0]} 前记录一条有效沟通`;
   return [...组].map(([话, n]) => `${n} 个线索项目请在 ${话} 前记录一条有效沟通`).join("；");
-}
-
-/** 同一条同一个原因的「没转成」日志只记一次（钟一分钟一遍，别刷屏） */
-const 记过没转成 = new Map<string, string>();
-function 记没转成(projectId: string, 为什么: string) {
-  if (记过没转成.get(projectId) === 为什么) return;
-  记过没转成.set(projectId, 为什么);
-  console.warn(`[超时自动转] ${projectId} 这次没转成，留在现负责人手上，下一遍再试：${为什么}`);
 }
 
 /** 扫一遍，回各做了几样。从不抛 */

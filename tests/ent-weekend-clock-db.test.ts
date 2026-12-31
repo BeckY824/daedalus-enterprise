@@ -144,7 +144,7 @@ describe("周末白天计时：谁计、谁不计", () => {
     expect(await 扫于(时(1, "15:10"))).toMatchObject({ 转出: 1 });
   });
 
-  it("按人停表总开关打开之前分来的那条：首页和扫描一样按旧算法", async () => {
+  it("按人停表总开关打开之前分来的那条：第一次提醒按旧算法，首页写的也是", async () => {
     const { 设停表开关, 存停表设置 } = await import("@/lib/enterprise/stop-clock-settings");
     const { 待回复客户of } = await import("@/lib/enterprise/reply-notice");
     await 分来线索(甲, 时(3, "10:00"));
