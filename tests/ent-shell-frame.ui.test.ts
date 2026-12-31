@@ -169,6 +169,31 @@ describe("跨 767 正文不重挂", () => {
     } finally { await 收(page); }
   }, 60_000);
 
+  it("记录页电脑滚到中段，缩到手机宽再拉回还看得到原来靠顶那一行", async () => {
+    const { page, 错 } = await 开(1280, 800, { 记录页: true });
+    try {
+      const 两帧 = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const 转 = async (宽: number, 高: number) => {
+        await page.setViewportSize({ width: 宽, height: 高 });
+        await (宽 <= 767 ? 窄壳(page) : 宽壳(page)).waitFor({ state: "attached" });
+        await 两帧(); await 两帧();
+      };
+      await page.locator(".rec").evaluate((x) => { x.scrollTop = 900; });
+      await 两帧();
+      const 原 = await page.evaluate(() => {
+        const 顶 = document.querySelector(".rec")!.getBoundingClientRect().top;
+        return [...document.querySelectorAll("[data-row]")].findIndex((x) => x.getBoundingClientRect().top >= 顶);
+      });
+      for (const [宽, 高] of [[390, 844], [1280, 800]]) {
+        await 转(宽, 高);
+        const 位 = (await page.locator(`[data-row="${原}"]`).boundingBox())!;
+        expect(位.y, `${宽} 宽：那一行在屏幕里`).toBeGreaterThanOrEqual(0);
+        expect(位.y + 位.height, `${宽} 宽：那一行在屏幕里`).toBeLessThanOrEqual(高);
+      }
+      expect(错).toEqual([]);
+    } finally { await 收(page); }
+  }, 60_000);
+
   it("换页不带上一页的内容", async () => {
     const { page } = await 开(1440, 900);
     try {

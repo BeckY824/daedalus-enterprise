@@ -33,7 +33,15 @@ function useLastSeen(窄: boolean) {
       if ((框 ? 框.scrollTop : window.scrollY) < 1) { 记.current = null; return; }
       const 主位 = 主.getBoundingClientRect(), 位 = 框?.getBoundingClientRect() ?? 主位;
       // 手机整页滚时顶栏盖着最上面那截，往下多取一点
-      const 元 = document.elementFromPoint(位.left + 位.width / 2, 框 ? 位.top + 8 : Math.max(主位.top, 0) + 64);
+      const x = 位.left + 位.width / 2, y = 框 ? 位.top + 8 : Math.max(主位.top, 0) + 64;
+      let 元 = document.elementFromPoint(x, y);
+      // 点落在空隙、内边距上取到的是整块容器，它永远「看得见」：高过半屏的往里取，先取盖着这一列的
+      while (元 && 元.getBoundingClientRect().height > (框?.clientHeight ?? window.innerHeight) / 2) {
+        const 下 = Array.from(元.children).filter((c) => c.getBoundingClientRect().bottom > y);
+        const 子 = 下.find((c) => { const r = c.getBoundingClientRect(); return r.left <= x && r.right >= x; }) ?? 下[0];
+        if (!子) break;
+        元 = 子;
+      }
       if (元 && 元 !== 主 && 主.contains(元)) 记.current = { 元, 高: 框 ? 8 : 64 };
     };
     document.addEventListener("scroll", 滚了, { capture: true, passive: true });
