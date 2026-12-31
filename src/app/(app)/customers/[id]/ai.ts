@@ -1,5 +1,6 @@
 "use server";
 
+import { 给AI日期 } from "@/lib/ai-date";
 import { 改写粘贴聊天 } from "@/lib/ask-chat-file";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -205,7 +206,7 @@ async function 生成简报(input: {
   stepStart(emit, "think", question ? "围绕问题重读" : `生成${名}`);
 
   const taskLines = 看的.tasks.length
-    ? 看的.tasks.map((t) => `- ${打(t.title)}${t.dueAt ? `（截止 ${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`).join("\n")
+    ? 看的.tasks.map((t) => `- ${打(t.title)}${t.dueAt ? `（截止 ${给AI日期(scheduleValue(t.dueAt, t.dueOn), { 钟点: !t.dueOn })}）` : ""}`).join("\n")
     : "（无）";
   const 项目们 = 下一步们.map((p) => ({ ...p, 项目: 抹(p.项目), 下一步: 打(p.下一步) })); // 号码照公海同口径打码
   const 项目段 = 项目下一步提示段(项目们);
