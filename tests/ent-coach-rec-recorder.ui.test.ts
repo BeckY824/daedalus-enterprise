@@ -237,6 +237,48 @@ it("按着时窗口跨过 767（弹框换抽屉、按钮重建）：不断录，
   }
 });
 
+it("别的手指碰一下不停；跨过 767 前后要取消的，松手是取消不是存下（T-1805 审后）", async () => {
+  const 发完 = async (page: Page, 尾: string) => (await 请求们(page)).filter((x) => x.endsWith(尾)).length;
+  const 走 = async (page: Page, 做: (b: { x: number; y: number; width: number; height: number }) => Promise<void>) => {
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await 开面板(page);
+    await page.waitForTimeout(500);
+    const b = await 按住(page);
+    await 等录着(page);
+    await page.waitForTimeout(1500);
+    await 做(b);
+  };
+  const 跨 = async (page: Page) => { await page.setViewportSize({ width: 390, height: 844 }); await page.locator(".ptt-sheet [data-testid=ptt-btn]").waitFor(); };
+  {
+    const { page } = await open("form", { 草稿们: [] });
+    await 走(page, async () => {
+      await page.evaluate(() => { for (const t of ["pointerdown", "pointermove", "pointerup"]) document.body.dispatchEvent(new PointerEvent(t, { pointerId: 77, pointerType: "touch", bubbles: true, clientX: 5, clientY: 5 })); });
+      await page.waitForTimeout(300);
+      expect(await page.getByTestId("ptt-float").count()).toBe(1);
+      expect(await 发完(page, "/finish")).toBe(0);
+      await page.mouse.up();
+      await page.getByTestId("ptt-pending").waitFor({ timeout: 5000 });
+      expect(await 发完(page, "/finish")).toBe(1);
+    });
+    await page.close();
+  }
+  for (const 先拖 of [true, false]) {
+    const { page, errors } = await open("form", { 草稿们: [] });
+    await 走(page, async (b) => {
+      if (先拖) await page.mouse.move(b.x + b.width / 2, b.y - 120);
+      await 跨(page);
+      if (!先拖) { await page.mouse.move(60, 400); await page.mouse.move(60, 300); }
+      await page.waitForFunction(() => document.querySelector("[data-testid=ptt-float]")?.textContent?.includes("松手取消"));
+      await page.mouse.up();
+      await page.waitForFunction(() => (window as unknown as 页).__请求.some((x) => x.endsWith("/drop")), undefined, { timeout: 5000 });
+      expect(await 发完(page, "/finish")).toBe(0);
+      expect(await 发完(page, "/drop")).toBe(1);
+      expect(errors).toEqual([]);
+    });
+    await page.close();
+  }
+});
+
 it("不到 1 秒丢掉（drop、「说话时间太短」）；拖出按钮松手 = 取消；Esc 取消", async () => {
   const { page, errors } = await open("form", { 草稿们: [] });
   await 开面板(page);

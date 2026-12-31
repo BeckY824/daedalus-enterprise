@@ -87,6 +87,10 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
   const [存失败, set存失败] = useState<{ id: string; 体: unknown; 合计: number; 打断?: 打断原因; 式: 录法式; 上限: number; 次: 一次 } | null>(null);
   const 这次 = useRef<一次 | null>(null);
   const 按着 = useRef(false);
+  /** 按下的是哪根手指；按钮刚处理过的那个事件；跨过 767 后从哪算上滑 */
+  const 指 = useRef<{ 号: number; 钮收到?: Event; 跨后?: { y: number; 原取消: boolean } }>({ 号: -1 });
+  const 取消着 = useRef(false);
+  useEffect(() => { 取消着.current = 取消中; }, [取消中]);
   /** start / resume 因网络没回应（请求可能已到服务端）时留着的号：下一次按下沿用，服务端答了（成功或明确拒）才换新号。录的是哪条也记着，换条不沿用 */
   const 留号 = useRef<{ 条: string | null; 令牌: string } | null>(null);
   const 按钮 = useRef<HTMLButtonElement>(null);
@@ -434,17 +438,26 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     return () => { window.removeEventListener("keydown", 下, true); window.removeEventListener("keyup", 上, true); };
   }, [式, 开始, 收尾]);
 
-  // 按着时窗口跨过 767：弹框换成抽屉，按钮重建，松手到不了新按钮（T-1805）。整页上再听一次；按钮自己收到的先跑、已把「按着」放下，这里就不重复
+  // 按着时窗口跨过 767：弹框换成抽屉，按钮重建，松手到不了新按钮（T-1805）。整页上再听一次，只认按下的那根手指；按钮自己收到的不重复。
+  // 跨过去后手指多半不在新按钮上，不能按「出没出按钮」算：跨之前就要取消的仍取消，跨之后再往上滑够 60px 也取消
   useEffect(() => {
     if (式 !== "按住") return;
-    const 松 = () => {
-      if (!按着.current || 空格按着.current) return;
-      按着.current = false;
-      if (这次.current) void 收尾("松手");
+    const 是它 = (e: PointerEvent) => 按着.current && !空格按着.current && e.pointerId === 指.current.号 && e !== 指.current.钮收到;
+    const 要取消 = (e: PointerEvent) => {
+      指.current.跨后 ??= { y: e.clientY, 原取消: 取消着.current };
+      return 指.current.跨后.原取消 || 指.current.跨后.y - e.clientY >= 上滑取消距离;
     };
+    const 动 = (e: PointerEvent) => { if (这次.current && 是它(e)) set取消中(要取消(e)); };
+    const 松 = (e: PointerEvent) => {
+      if (!是它(e)) return;
+      const 丢 = e.type === "pointerup" && 要取消(e);
+      按着.current = false;
+      if (这次.current) void 收尾(丢 ? "取消" : "松手");
+    };
+    window.addEventListener("pointermove", 动);
     window.addEventListener("pointerup", 松);
     window.addEventListener("pointercancel", 松);
-    return () => { window.removeEventListener("pointerup", 松); window.removeEventListener("pointercancel", 松); };
+    return () => { window.removeEventListener("pointermove", 动); window.removeEventListener("pointerup", 松); window.removeEventListener("pointercancel", 松); };
   }, [式, 收尾]);
 
   useRecPanelKeep({ 留着: 阶 !== "空" || !!可存 || !!留片 || !!存失败 || 丢失败 || !!提示?.坏, 报留着, 停: !!该停 && 阶 === "录", 收: () => void 收尾("松手") });
@@ -464,9 +477,11 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     e.preventDefault();
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 拿不到捕获也照样能用 */ }
     按着.current = true;
+    指.current = { 号: e.pointerId };
     void 开始();
   };
   const 移 = (e: React.PointerEvent<HTMLButtonElement>) => {
+    指.current.钮收到 = e.nativeEvent;
     if (式 !== "按住" || !这次.current) return;
     const r = e.currentTarget.getBoundingClientRect();
     const 出去 = e.pointerType === "mouse" ? e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom : r.top - e.clientY >= 上滑取消距离;
