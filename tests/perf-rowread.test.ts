@@ -60,6 +60,10 @@ describe("取句和重放", () => {
         expect(出.rows).toBe(4);
         expect(重放读行数(库, []).rows).toBeNull();
         expect(重放读行数(库, [{ q: "select nope from t", p: "[]" }]).why).toBe("有查询重放不了");
+        // 夹着读不了的句子：读得了的照数，读不了的单独数个数；库里没建那个索引的不算（应用会换一句再查）
+        const 好 = { q: "select a from t", p: "[]" };
+        expect(重放读行数(库, [{ q: "select nope from t", p: "[]" }, 好])).toEqual({ rows: 4, 缺: 1 });
+        expect(重放读行数(库, [{ q: "select a from t indexed by nope_idx", p: "[]" }, 好])).toEqual({ rows: 4 });
       }
     } finally {
       rmSync(目录, { recursive: true, force: true });
