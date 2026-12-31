@@ -273,6 +273,8 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     if (还能 <= 最短录音毫秒) return set提示({ 话: 式 === "按住" && 定的来源 === "网页录" && 前面 < 点按上限毫秒 ? `这条已经超过 ${上限 / 60_000} 分钟，改用「点按录音」接着录，或者先提交` : `这条已经录满 ${上限 / 60_000} 分钟，提交以后另录一条`, 坏: true });
     if (录 && !录.能补) return set提示({ 话: "这条已经交了，另起一条录", 坏: true });
     set阶("准备");
+    set取消中(false); // 上一段打断后还在传时手指又滑出过按钮，别带到这一段
+    取消着.current = false;
     // 选录法：补段沿用第一段的；新的一条：按住说话在飞书里先原生（这一页原生录坏过的直接网页录），不行退网页录；点按录音一律网页录
     const 要飞书 = 定的来源 ? 定的来源 === "飞书原生录" : 式 === "按住" && 在飞书里();
     const fs = 要飞书 ? await 准备飞书录音() : null;
@@ -454,10 +456,12 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
       按着.current = false;
       if (这次.current) void 收尾(丢 ? "取消" : "松手");
     };
+    const 换坐标 = () => { 指.current.跨后 = undefined; }; // 尺寸一变，旧起点作废（横竖屏来回转），下一个事件重新记
+    window.addEventListener("resize", 换坐标);
     window.addEventListener("pointermove", 动);
     window.addEventListener("pointerup", 松);
     window.addEventListener("pointercancel", 松);
-    return () => { window.removeEventListener("pointermove", 动); window.removeEventListener("pointerup", 松); window.removeEventListener("pointercancel", 松); };
+    return () => { window.removeEventListener("resize", 换坐标); window.removeEventListener("pointermove", 动); window.removeEventListener("pointerup", 松); window.removeEventListener("pointercancel", 松); };
   }, [式, 收尾]);
 
   useRecPanelKeep({ 留着: 阶 !== "空" || !!可存 || !!留片 || !!存失败 || 丢失败 || !!提示?.坏, 报留着, 停: !!该停 && 阶 === "录", 收: () => void 收尾("松手") });
@@ -475,12 +479,15 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
   const 按下 = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (式 !== "按住" || e.button !== 0) return;
     e.preventDefault();
+    // 已经有一根按着在录：别的手指不换号、不重来（只看「按着」不行，来电打断后它可能还是真）
+    if (按着.current && (这次.current || 阶 === "准备") && e.pointerId !== 指.current.号) return;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 拿不到捕获也照样能用 */ }
     按着.current = true;
     指.current = { 号: e.pointerId };
     void 开始();
   };
   const 移 = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerId !== 指.current.号) return;
     指.current.钮收到 = e.nativeEvent;
     if (式 !== "按住" || !这次.current) return;
     const r = e.currentTarget.getBoundingClientRect();
@@ -488,15 +495,15 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     set取消中(出去);
   };
   const 抬 = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (式 !== "按住") return;
+    if (式 !== "按住" || e.pointerId !== 指.current.号) return;
     按着.current = false;
     if (!这次.current) return;
     const r = e.currentTarget.getBoundingClientRect();
     const 出去 = e.pointerType === "mouse" ? e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom : r.top - e.clientY >= 上滑取消距离;
     void 收尾(出去 || 取消中 ? "取消" : "松手");
   };
-  const 被收走 = () => {
-    if (式 !== "按住") return;
+  const 被收走 = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (式 !== "按住" || e.pointerId !== 指.current.号) return;
     按着.current = false;
     if (这次.current) void 收尾({ 打断: "锁屏或切到后台" });
   };
@@ -593,7 +600,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
           <button ref={按钮} type="button" className={`ptt-btn${录着 ? " ptt-on" : ""}${取消中 ? " ptt-cancel" : ""}`} data-testid="ptt-btn"
             disabled={阶 === "收" || 锁 || (!!换话 && 阶 === "空") || (阶 === "准备" && 式 === "点按")}
             aria-label={式 === "点按" ? (录着 ? "停止录音" : "开始录音") : 按钮字} aria-pressed={录着}
-            onPointerDown={按下} onPointerMove={移} onPointerUp={抬} onPointerCancel={被收走} onLostPointerCapture={() => { if (式 === "按住" && 按着.current && 这次.current) 被收走(); }}
+            onPointerDown={按下} onPointerMove={移} onPointerUp={抬} onPointerCancel={被收走} onLostPointerCapture={(e) => { if (式 === "按住" && 按着.current && 这次.current) 被收走(e); }}
             onClick={点} onContextMenu={(e) => e.preventDefault()}>
             {按钮字}
           </button>
