@@ -145,7 +145,7 @@ async function 作废收尾(行: { projectId: string; creatorId: string; project
     summary: 原因 ? `在别人客户下新建的项目「${行.project.name}」不能成立，自动作废。原因：${原因}` : `在别人客户下新建的项目「${行.project.name}」满 24 小时没人确认，自动作废`,
     detail: { 项目: 行.project.name, ...(原因 ? { 原因 } : {}) },
   });
-  // 夜里站内当场有，飞书留到早上补推（T-1795；哪种原因作废都一样）
+  // 夜里站内当场有，飞书留到早上补推（T-1795；钟上判的都一样；夜里有人点「同意」当场判出不成立的，照旧当场推）
   await notify([行.creatorId, ...还通知.filter((x) => x !== 行.creatorId)], {
     kind: 共享确认通知种类, title: 原因 ? `项目「${行.project.name}」已作废：${原因}` : `项目「${行.project.name}」满 24 小时没人确认，已自动作废`, body: "要建的话请换联系人重新建一次。", link: null,
     key: `share-confirm:expire:${行.projectId}`, 早上再推: 夜里,

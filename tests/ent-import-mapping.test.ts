@@ -318,6 +318,10 @@ describe("Excel 读表", () => {
     const 项目头 = ["项目名称", "客户名称", "当前进程"];
     expect(猜实体("项目-a.csv", 项目头)).toBe("opportunity");
     expect(猜实体("项目-a.csv", ["客户名称", "电话"])).toBe("customer");
+    // 名字叫「项目」，列头其实是跟进、线索的：照列头认
+    expect(猜实体("项目记录.csv", ["项目名称", "跟进内容", "跟进时间"])).toBe("followup");
+    expect(猜实体("项目.csv", ["项目名称", "线索名称", "线索状态"])).toBe("lead");
+    expect(猜实体("项目.csv", ["项目名称", "客户名称", "当前进程", "跟进时间"])).toBe("opportunity");
     // 名字里「客户」「项目」都有：看列头
     expect(猜实体("客户项目.csv", 项目头)).toBe("opportunity");
     expect(猜实体("客户项目.csv", ["客户名称", "电话"])).toBe("customer");

@@ -47,7 +47,7 @@ import { 在潜客培育, 培育计划来源, 撤培育计划 } from "@/lib/proj
 import { 改项目节点 } from "@/lib/project/node-write";
 import { 短时刻 } from "@/lib/project/time-fields";
 import { 实际待, 无效交给 } from "@/lib/project/lead-verify";
-import { 占过名额 } from "./lead-assign";
+import { 占过名额 } from "./lead-assign"; import { 推出夜里 } from "./repeat-todo-clock";
 import { 记并走待补, 作废并走待补 } from "./invalid-makeup"; import { 步叫法 } from "@/lib/project/lead-verify-words";
 export { 项目单, 项目合并撤回天数, 项目合并验证步 };
 type 库 = PrismaClient;
@@ -815,8 +815,9 @@ export async function 在事务里撤回项目合并(
   // E-850 因合并置「合并结束」的重复咨询待办：还是「合并结束」的才还原回待选（合并后又被人动过的不碰）
   for (const t of 明.待办结束 ?? []) {
     // 还原成待选时到期、下次提醒顺延到「现在 + 30 分钟」：给负责人留选择窗口，不一还原就超时加上级（总管理定）
-    const 顺延 = new Date(现在.getTime() + 还原待办窗口分钟 * 60_000);
-    const n = await tx.entRepeatTodo.updateMany({ where: { id: t.id, projectId: B.id, status: 待办合并结束 }, data: { status: "待选", decidedAt: null, dueAt: 顺延, nextRemindAt: 顺延, remindCount: t.remindCount } });
+    const 起 = new Date(现在.getTime() + 还原待办窗口分钟 * 60_000), 顺延 = 推出夜里(起); // 夜里还原的：早上先提醒，再给一样长的窗口（T-1795）
+    const 到点 = 顺延 > 起 ? new Date(顺延.getTime() + 还原待办窗口分钟 * 60_000) : 顺延;
+    const n = await tx.entRepeatTodo.updateMany({ where: { id: t.id, projectId: B.id, status: 待办合并结束 }, data: { status: "待选", decidedAt: null, dueAt: 到点, nextRemindAt: 顺延, remindCount: t.remindCount } });
     if (!n.count) 记("entRepeatTodo", t.id, "合并后这条待办已被删除或状态变了，没还原成待选");
   }
 

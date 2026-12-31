@@ -33,7 +33,7 @@ import { 选重复咨询待办, 扫重复咨询待办 } from "@/lib/enterprise/r
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
-vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);
+vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_796_000_000);
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -860,6 +860,20 @@ describe("重复咨询待办撤回（E-850 审查追加 4–6、8）", () => {
       expect(时!.getTime()).toBeGreaterThanOrEqual(前 + 30 * 60_000 - 1000);
       expect(时!.getTime()).toBeLessThan(Date.now() + 30 * 60_000 + 1000);
     }
+  });
+
+  it("夜里撤回还原：下次提醒推到早上 08:30，再给 30 分钟才到点（T-1795）", async () => {
+    const c = await 客户(乙.id);
+    const a = await 项目(乙.id, c);
+    const b = await 项目(丙.id, c);
+    const 待 = await 建待办(c, b, 丙.id, 乙.id);
+    const mergeId = await 跨并(a, b);
+    const 白天 = Date.now(), 夜 = 1_949_796_000_000 + 13 * 3600_000; // 注入的固定时钟 10:00 往后 13 小时 = 北京 23:00
+    vi.setSystemTime(夜);
+    try { const r = await 撤回项目合并(prisma, mergeId, 老板); if (!r.ok) throw new Error(r.error); } finally { vi.setSystemTime(白天); }
+    const 早 = 夜 + 9.5 * 3600_000;
+    const 现 = await raw.entRepeatTodo.findUniqueOrThrow({ where: { id: 待 } });
+    expect([现.nextRemindAt!.getTime(), 现.dueAt.getTime()]).toEqual([早, 早 + 30 * 60_000]);
   });
 
   it("[8] 老合并明细里没有「待办结束」（升级前并的）：撤回不报错", async () => {
