@@ -1,18 +1,22 @@
 name: 拨钟试验
 
 # 不设定时；只有在 Actions 里点 Run workflow（workflow_dispatch）才跑：把系统时间往后拨 N 天跑全套单测，提前查出「过了某天就红」的用例。
-# 单测用的是进程内 SQLite，没有单独的数据库进程：LD_PRELOAD 挂在 vitest 这一步上，node、Prisma 引擎、SQLite 一起拨。
+# 单测用的是进程内 SQLite，没有单独的数据库进程：跑测试这一步把整台机器的钟拨过去，跑完拨回，node、Prisma 引擎、SQLite 用的是同一个钟。
 on:
   workflow_dispatch:
     inputs:
       days:
         description: 往后拨几天
         default: "20"
+      files:
+        description: 只跑这几份（空格隔开，留空跑全套）
+        default: ""
 
 jobs:
   unit:
     name: 拨钟单测 ${{ matrix.shard }}/20
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -28,26 +32,17 @@ jobs:
       - run: |
           sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           npx playwright install --with-deps chromium
-          sudo apt-get install -y faketime
       - id: files
-        run: echo "args=$(node scripts/ci/unit-shards.mjs ${{ matrix.shard }} 20)" >> "$GITHUB_OUTPUT"
+        env:
+          FILES: ${{ inputs.files }}
+        run: |
+          if [ -z "$FILES" ]; then a=$(node scripts/ci/unit-shards.mjs ${{ matrix.shard }} 20); elif [ ${{ matrix.shard }} = 1 ]; then a=$FILES; else a=; fi
+          echo "args=$a" >> "$GITHUB_OUTPUT"
       - name: 拨钟跑单测
+        if: steps.files.outputs.args != ''
         env:
           TZ: Asia/Shanghai
-          DATE_GUARD_BASE: none
           DAYS: ${{ inputs.days || '20' }}
         run: |
-          lib=$(dpkg -L libfaketime | grep '/libfaketime\.so\.1$' | head -n1)
-          [ -n "$lib" ] || { echo "✗ 找不到 libfaketime"; exit 1; }
-          real=$(date +%s)
-          export LD_PRELOAD="$lib" FAKETIME="+${DAYS}d" FAKETIME_DONT_FAKE_MONOTONIC=1 DONT_FAKE_MONOTONIC=1
-          # 先自检：node 和 SQLite 看到的时间都真的拨过去了，没拨到就别拿绿当结论
-          REAL="$real" node --experimental-sqlite -e '
-            const { DatabaseSync } = require("node:sqlite");
-            const want = (Number(process.env.REAL) + Number(process.env.DAYS) * 86400) * 1000;
-            const js = Date.now();
-            const db = Number(new DatabaseSync(":memory:").prepare("select unixepoch() as t").get().t) * 1000;
-            console.log("node", new Date(js).toISOString(), "sqlite", new Date(db).toISOString());
-            if (Math.abs(js - want) > 3600e3 || Math.abs(db - want) > 3600e3) { console.error("✗ 钟没拨过去"); process.exit(1); }
-          '
-          bash scripts/ci/unit-lanes.sh ${{ matrix.shard }} ${{ steps.files.outputs.args }}
+          export DATE_GUARD_BASE=$(git rev-parse HEAD) # 和自己比，新增为 0；这里只查到期会坏的
+          bash scripts/ci/clock-chunks.sh "$DAYS" ${{ matrix.shard }} ${{ steps.files.outputs.args }}
