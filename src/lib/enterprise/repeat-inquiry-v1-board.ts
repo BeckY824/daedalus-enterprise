@@ -9,6 +9,8 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
+import { 刷新公司自定日 } from "./cn-workday";
+import { 挪出夜里 } from "./repeat-todo-clock";
 import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
 import { 申请内容里的客户名 } from "./notice-named";
 import { 规整号码值 } from "./repeat-inquiry-v1";
@@ -42,6 +44,7 @@ export async function 读重复咨询栏(me: { id: string }): Promise<重复咨�
   const 理由of = (g: (typeof 审们)[number]) => 理由们.find((r) => r.userId === g.userId && r.createdAt <= g.createdAt && 规整号码值(r.keyValue) === 规整号码值(g.numberValue))?.repeatReason;
   const 新名of = (payload: string) => { const n = 申请内容里的客户名(payload); return n ? 通知里的客户名({ name: n }) : "没填"; };
   const 被拒们 = await 上次被拒话(审们);
+  await 刷新公司自定日();
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   const 客 = new Map(客户们.map((c) => [c.id, 通知里的客户名(c)]));
   const 项 = new Map(项目们.map((p) => [p.id, p.name]));
@@ -54,7 +57,7 @@ export async function 读重复咨询栏(me: { id: string }): Promise<重复咨�
     候选 = us.map((u) => ({ id: u.id, name: u.name })).sort((a, b) => Number(触发们.has(b.id)) - Number(触发们.has(a.id)));
   }
   return {
-    待办: 待们.map((t) => ({ id: t.id, 项目id: t.projectId, 客户名: 客.get(t.customerId) ?? "", 项目名: 项.get(t.projectId) ?? "", 收到时间: t.createdAt, 到期时间: t.dueAt, 触发人: 名.get(t.triggerUserId) ?? "" })),
+    待办: 待们.map((t) => ({ id: t.id, 项目id: t.projectId, 客户名: 客.get(t.customerId) ?? "", 项目名: 项.get(t.projectId) ?? "", 收到时间: t.createdAt, 到期时间: 挪出夜里(t).dueAt, 触发人: 名.get(t.triggerUserId) ?? "" })),
     候选,
     待审: 审们.map((g, i) => ({ id: g.id, 申请人: 名.get(g.userId) ?? "", 号码: g.numberValue, 上次新建: g.prevAt, 提交时间: g.createdAt, 转来的: !!g.escalatedAt, 新客户名: 新名of(g.payload), 理由: 通知文字打码(理由of(g)?.trim() || "没填"), 上次被拒: 被拒们[i] })),
   };
