@@ -388,9 +388,15 @@ describe("原负责人不能领回（10-26 定稿）", () => {
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c, { createdAt: 天前(10, 今) });
-    expect(await 公海超时收回(老板, 今)).toBe(1);
-    expect(await 领取公海项目(乙, p)).toEqual({ ok: false, error: 原负责人不能领回提示 });
-    expect(await 领取公海项目(丙, p)).toEqual({ ok: true });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(今); // 注入的固定时钟：收回和领取是同一天，不然过了 90 天回避期就换一句提示
+    try {
+      expect(await 公海超时收回(老板, 今)).toBe(1);
+      expect(await 领取公海项目(乙, p)).toEqual({ ok: false, error: 原负责人不能领回提示 });
+      expect(await 领取公海项目(丙, p)).toEqual({ ok: true });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("一次勾了几位，有乙自己的也有别人的：只领别人的，乙自己当原负责人的留在公海", async () => {
