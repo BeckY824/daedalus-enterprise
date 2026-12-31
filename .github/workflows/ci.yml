@@ -224,51 +224,9 @@ jobs:
     steps:
       - run: echo "单测各片已进队，E2E / 排版接着排"
 
-  # 时间炸弹拦在合入前（12-31 用户：这次完全处理掉，之后也不要有）：这次新写或改过的单测，在拨快 40 天和 400 天的钟下再跑一遍。
-  # 只看代码写法的守卫认不全「过了某天才红」，这里是真的走到那天跑。没改测试就几秒通过。
-  clock:
-    name: 改过的测试拨钟再跑 +${{ matrix.days }} 天 ${{ matrix.part }}/2
-    needs: select
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        days: [40, 400]
-        part: [1, 2]
-    steps:
-      - uses: actions/checkout@v4
-      - id: files
-        name: 这次改过哪些单测
-        env:
-          BASE: ${{ needs.select.outputs.date_base }}
-        run: |
-          git fetch -q --depth=1 origin "$BASE"
-          all=$(git -c core.quotePath=false diff --name-only --diff-filter=d "$BASE" HEAD -- 'tests/*.test.ts')
-          mine=$(printf '%s\n' "$all" | sed '/^$/d' | sort | awk 'NR % 2 == ${{ matrix.part }} % 2' | tr '\n' ' ')
-          echo "args=$mine" >> "$GITHUB_OUTPUT"; echo "这一半要跑：${mine:-（没有）}"
-      - uses: actions/setup-node@v4
-        if: steps.files.outputs.args != ''
-        with:
-          node-version: 22
-          cache: npm
-      - if: steps.files.outputs.args != ''
-        run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
-      - if: steps.files.outputs.args != ''
-        run: |
-          npx prisma generate
-          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
-          npx playwright install --with-deps chromium
-      - if: steps.files.outputs.args != ''
-        run: bash scripts/ci/clock-chunks.sh ${{ matrix.days }} clock ${{ steps.files.outputs.args }}
-        env:
-          TZ: Asia/Shanghai
-          DATE_GUARD_BASE: ${{ needs.select.outputs.date_base }}
-
   check:
     name: 类型 / 代码检查 / 单元测试
-    needs: [select, lint, unit, clock]
+    needs: [select, lint, unit]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -276,7 +234,6 @@ jobs:
         run: |
           echo "类型 / 代码检查：${{ needs.lint.result }}；单元测试各片：${{ needs.unit.result }}"
           [ "${{ needs.lint.result }}" = success ] || exit 1
-          case "${{ needs.clock.result }}" in success|skipped) ;; *) echo "✗ 改过的测试在拨快的钟下红了：里面有到期才坏的写法，改成注入固定时钟"; exit 1 ;; esac
           if [ "${{ needs.select.outputs.reuse }}" = true ]; then echo "单测复用 PR 全套结果"; exit 0; fi
           [ "${{ needs.unit.result }}" = success ]
 

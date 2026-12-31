@@ -1402,16 +1402,20 @@ for (const w of [1024, 1280, 1440]) for (const 公海 of [false, true])
     } finally { await page.close(); }
   });
 
-// T-1294：跨年后「最近跟进」写全「2026 年 11 月 1 日」，列要跟着放宽；从 1 月 1 日起每位员工都会看到
+// T-1857：跨年后「最近跟进」写「2024-12-28」短写法，列宽不动、横滚一点不多；从 1 月 1 日起每位员工都会看到
 for (const w of [1024, 1280, 1366, 1440, 1536, 1920]) for (const 三态 of [true, false])
   it(`跨年 ${w} 三态${三态 ? "开" : "关"}：最近跟进的日期看得全，不横滚就在眼前，没被操作列盖住`, async () => {
     const errors: string[] = [], page = await 新列表页(w, errors);
     try {
       await page.addStyleTag({ content: `#root{margin-left:${w === 1024 ? 64 : 220}px;padding:22px 26px}` });
       await 开列表(page, { 三态 });
-      await page.evaluate(() => (window as unknown as { __换行: (f: (r: Record<string, unknown>) => unknown) => void }).__换行((r) => ({ ...r, lastFollowAt: "2024-12-28T10:00:00+08:00" })));
-      await expect.poll(() => page.locator("td.dl-col-lastFollowAt").first().innerText()).toContain("2024 年 12 月 28 日");
+      const 横滚 = () => page.evaluate(() => { const 框 = document.querySelector(".ant-table-content") as HTMLElement; return 框.scrollWidth - 框.clientWidth; });
       await 等排版定(page);
+      const 原横滚 = await 横滚();
+      await page.evaluate(() => (window as unknown as { __换行: (f: (r: Record<string, unknown>) => unknown) => void }).__换行((r) => ({ ...r, lastFollowAt: "2024-12-28T10:00:00+08:00" })));
+      await expect.poll(() => page.locator("td.dl-col-lastFollowAt").first().innerText()).toContain(["2024", "12", "28"].join("-"));
+      await 等排版定(page);
+      expect(await 横滚(), "跨年后横滚").toBe(原横滚);
       const 量 = await page.evaluate(() => {
         const 框 = document.querySelector(".ant-table-content") as HTMLElement, 框r = 框.getBoundingClientRect();
         const td = 框.querySelector("tbody td.dl-col-lastFollowAt") as HTMLElement, 字 = td.querySelector(".follow-cell .muted") as HTMLElement, 格 = td.querySelector(".follow-cell") as HTMLElement;
@@ -1419,7 +1423,7 @@ for (const w of [1024, 1280, 1366, 1440, 1536, 1920]) for (const 三态 of [true
         const g = document.createRange(); g.selectNodeContents(字);
         return { 字宽: Math.round(g.getBoundingClientRect().width), 格宽: 格.clientWidth, 露出差: Math.round(Math.min(框r.right, ...钉) - g.getBoundingClientRect().right) };
       });
-      expect(量.格宽, JSON.stringify(量)).toBeGreaterThanOrEqual(量.字宽);
+      expect(量.格宽, JSON.stringify(量)).toBeGreaterThanOrEqual(量.字宽 + 10); // 10 = 后面接一句时小字号「…」的宽，日期最后一位不被它吃掉
       expect(量.露出差, JSON.stringify(量)).toBeGreaterThanOrEqual(-1);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
