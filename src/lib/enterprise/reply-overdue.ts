@@ -143,7 +143,7 @@ import { 视图中跳过 } from "./view-as";
 import { 客户有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "./objection-guard";
 import type { 待裁定行 } from "./objection-guard";
 import { 已回复的, 是有效沟通, 读沟通附件们, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
-import { 记没转成 } from "./reply-overdue-log";
+import { 忘掉没转成, 记没转成 } from "./reply-overdue-log";
 import { 没联系上的沟通, 有效顺延们, 还算顺延, 记顺延提醒, 顺延停表, 结束顺延, 作废出圈的顺延, type 顺延行 } from "./no-reach";
 import { 超时汇总文, 汇总转时, 转出汇总文 } from "./reply-overdue-digest";
 import { 读试过, 本轮排除 } from "./reply-overdue-tried"; import { 停用超时账, type 停用收法 } from "./reply-overdue-stopped";
@@ -1642,7 +1642,7 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
     if (r.挑不到) 记没人接({ id: p.id, 名: p.name, ownerId: 原, since, 为什么: r.error });
     return false;
   }
-  记过没转成.delete(p.id);
+  忘掉没转成(p.id);
   const 新 = r.接手人Id;
   // 链先记上（接手人从现在起算），客户、通知出错也不会再转一次
   await 记链(p.id, { anchorAt: 基, holderId: 新, since: 现在, overdueAt: null, tried: 新一轮 ? [原] : 本轮排除(试过, 原), transfers: transfers + 1, stoppedAt: null });
