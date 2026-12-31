@@ -98,6 +98,8 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .done-plan-pick { width: 240px; max-width: 100%; }
 .country-cell { display: inline-flex; flex-direction: column; line-height: var(--lh-tight); }
 .country-cell-t { font-size: var(--fs-min); font-variant-numeric: tabular-nums; }
+/* 客户列表「最近跟进」：日期是一整块，后面那句放不下时省略号不吃日期（T-1857） */
+.follow-cell > .muted { display: inline-block; }
 .follow-cell.is-year { font-size: var(--fs-min); }
 .cust-level-B, .cust-level-C { color: var(--ink-soft); }
 .cust-level-B { border-color: var(--field-line); }

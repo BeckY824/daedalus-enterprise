@@ -402,7 +402,7 @@ it("「客户转让」一个框（dt.transfer）：没挑人「转让」点不�
     // 候选里没有现负责人自己
     await 框.getByRole("combobox", { name: "转给谁" }).click();
     expect(await page.locator(".ant-select-item-option").allInnerTexts()).toEqual(["同事乙"]);
-    await page.locator(".ant-select-item-option").first().click();
+    await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), "同事乙");
     expect(await 转.isDisabled()).toBe(false);
     await 框.getByRole("button", { name: /取\s*消/ }).click();
     await 框.waitFor({ state: "hidden" });

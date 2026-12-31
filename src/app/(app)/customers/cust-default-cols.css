@@ -23,6 +23,9 @@
 :root:root .list .ant-table-thead > tr > th.cust-col.dl-col-salesOwnerName,
 :root:root .list .ant-table-tbody > tr > td.cust-col.dl-col-salesOwnerName { padding-inline: 6px; }
 
+/* 最近跟进：右留白让给日期，1280 宽「12 月 28 日」「2025-12-28」也看得全（格里实量 70，要 72–74；T-1857）；后一列自己有左留白，不会贴上 */
+:root:root .list .ant-table-tbody > tr > td.cust-col.dl-col-lastFollowAt:has(> .follow-cell) { padding-right: 0; }
+
 /* 1024 宽操作列只剩 54：左右留白 14 → 12，「⋯」不伸出格子 */
 @media (min-width: 768px) { :root:root .list .ant-table-tbody > tr > td.cust-col.dl-col-action { padding-inline: 12px; } }
 
