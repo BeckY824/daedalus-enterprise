@@ -9,11 +9,12 @@
  * 判红（任一条）：
  *   1 某页改后 p95 到了线的 75%（不乘机器系数；走到复判说明第一台已经超线，换到快机上没过线也要看），而且比改前慢 15% 以上、改后每一次都比改前每一次慢：
  *     看单人打开的 p50；或 30 人同时用的 p95，这时同一页 30 人的 p50 也要慢 8% 以上、也次次都慢（只看 p95，三次对三次光凭运气就会红）；
+ *     p95 慢到 1.8 倍以上、次次都慢的，不看 p50 直接红：只有管理员、经理那一成多请求变慢时，p50 纹丝不动（同一份代码的 p95 次次都慢时最多差 1.56 倍）；
  *   2 有页到了这个数，而且各页平均比改前慢 8% 以上（看单人 p50 和 30 人 p50，任一个），三对里每一对都慢；
  *   3 改后有请求出错、改后少了页、数没量到；改前那版自己出错也红（没法比）。
  * 为什么不只比 p95 的中位数：12-31 校准，同一份代码 30 人压测的 p95 单页能差到 1.56 倍、各页平均差 1.16 倍；
  *   单人 p50 单页只差 6% 以内、平均 2% 以内。所以要求「每一次都慢」，平均只看 p50。
- * 看不出来的：只在多人同时用时才慢的一页，B 档慢 1.3 倍漏约三分之二、1.5 倍漏约四成、2 倍几乎不漏（12-31 按校准日志试算）；
+ * 看不出来的：只在多人同时用时才慢的一页，B 档慢 1.3 倍漏约三分之二、1.5 倍漏约四成；只对少数角色慢、不到 1.8 倍的也会漏（12-31 按校准日志试算）；
  *   所有页一起慢、或单人打开也慢 1.3 倍以上的，试算全抓到。
  * 两版一样超线 = 机器慢，不红，但在 Summary 写明。小步慢慢变慢这里看不出来：每批收尾用 perf-ab.yml 和上一批的线上版比一次。
  *
@@ -28,6 +29,7 @@ import { fileURLToPath } from "node:url";
 export const 单页慢 = 1.15;
 export const 整体慢 = 1.08;
 export const 近线 = 0.75;
+export const 尾巴慢 = 1.8;
 const 中位 = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 const 比两组 = (h, b) => (h.length && b.length ? { 比: +(中位(h) / 中位(b)).toFixed(3), 分开: Math.min(...h) > Math.max(...b) } : null);
@@ -48,7 +50,7 @@ export function 比前后(头, 基, 线, 只比前后 = false) {
   const 表 = [...new Set([...头, ...基].flatMap((r) => Object.keys(r.load.pages)))].map((页) => {
     const 取 = (组, 哪 = "load", 数 = "p95") => 组.map((r) => (哪 === "load" ? r.load.pages : r.single)?.[页]?.[数]).filter(Number.isFinite);
     const h = 取(头), b = 取(基);
-    if (h.length !== 头.length || 取(头, "single", "p50").length !== 头.length) 原因.push(`${页} 有一次没量到`);
+    if (h.length !== 头.length || 取(头, "single", "p50").length !== 头.length || 取(头, "load", "p50").length !== 头.length) 原因.push(`${页} 有一次没量到`);
     if (!h.length || !b.length) return { 页, 后: h.length ? 中位(h) : null, 前: null, 比: null }; // 新加的页没有改前可比
     return { 页, 后: 中位(h), 前: 中位(b), 比: +(中位(h) / 中位(b)).toFixed(3), 分开: Math.min(...h) > Math.max(...b), 多人: 比两组(取(头, "load", "p50"), 取(基, "load", "p50")), 单人: 比两组(取(头, "single", "p50"), 取(基, "single", "p50")) };
   });
@@ -57,7 +59,7 @@ export function 比前后(头, 基, 线, 只比前后 = false) {
   const 超 = 表.filter((x) => x.后 != null && (只比前后 ? x.比 !== null : x.后 >= (x.比 === null ? 线 : 线 * 近线))); // 批末比漂移时不看线，每页都算
   for (const x of 超) {
     if (x.比 === null) 原因.push(`${x.页} p95 ${x.后} ms 超线，没有改前可比`);
-    else if (x.比 > 单页慢 && x.分开 && x.多人?.比 > 整体慢 && x.多人.分开) 原因.push(`${x.页} p95 ${x.前} → ${x.后} ms，慢 ${Math.round((x.比 - 1) * 100)}%`);
+    else if (x.比 > 单页慢 && x.分开 && (x.比 > 尾巴慢 || (x.多人?.比 > 整体慢 && x.多人.分开))) 原因.push(`${x.页} p95 ${x.前} → ${x.后} ms，慢 ${Math.round((x.比 - 1) * 100)}%`);
     else if (x.单人?.比 > 单页慢 && x.单人.分开) 原因.push(`${x.页} 单人打开慢 ${Math.round((x.单人.比 - 1) * 100)}%`);
   }
   const 单人整体 = 整体比(头, 基, (r) => r.single), 多人整体 = 整体比(头, 基, (r) => r.load.pages);

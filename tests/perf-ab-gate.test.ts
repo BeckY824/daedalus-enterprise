@@ -32,6 +32,7 @@ describe("同机比前后（scripts/perf/ab-gate.mjs）", () => {
     const 慢 = 乘(快, 1.6);
     const 多人 = (p95: number, p50: number) => Array.from({ length: 3 }, () => ({ load: { all: { errors: 0 }, pages: { ...页(慢, 0.4), 列表: { p95: 慢.列表 * p95, p50: 慢.列表 * 0.4 * p50 } } }, single: 页(慢, 0.2) }));
     expect(比前后(多人(1.2, 1), 三(慢), 300).红).toBe(false);
+    expect(比前后(多人(3, 1), 三(慢), 300).原因.join()).toContain("列表 p95"); // 只有少数角色慢：p50 不动，p95 慢三倍也要红
     expect(比前后(多人(1.2, 1.1), 三(慢), 300).原因.join()).toContain("列表 p95");
   });
   it("p95 看不出、单人打开次次都慢两成：红，写明是单人打开慢", () => {
