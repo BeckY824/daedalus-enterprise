@@ -13,9 +13,9 @@ back() { sudo date -s "@$((real + $(cut -d. -f1 /proc/uptime) - up))" > /dev/nul
 trap back EXIT
 sudo date -s "@$((real + days * 86400))" > /dev/null || { echo "✗ 钟拨不动"; exit 1; }
 # 先自检：node 和 SQLite 看到的时间都真的拨过去了，没拨到就别拿绿当结论
-aim=$((real + days * 86400)) node --experimental-sqlite -e '
+AIM_SEC=$((real + days * 86400)) node --experimental-sqlite -e '
   const { DatabaseSync } = require("node:sqlite");
-  const aim = Number(process.env.aim) * 1000, js = Date.now();
+  const aim = Number(process.env.AIM_SEC) * 1000, js = Date.now();
   const db = Number(new DatabaseSync(":memory:").prepare("select unixepoch() as t").get().t) * 1000;
   console.log("钟拨到", new Date(js).toISOString(), "SQLite", new Date(db).toISOString());
   if (Math.abs(js - aim) > 3600e3 || Math.abs(db - aim) > 3600e3) { console.error("✗ 钟没拨过去"); process.exit(1); }
