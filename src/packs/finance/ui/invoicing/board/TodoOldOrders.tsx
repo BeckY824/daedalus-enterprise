@@ -119,7 +119,7 @@ export default function TodoOldOrders({ 数据 }: { 数据: 老订单提成 }) {
                 <span className="ftd-name" data-tip={名of(x)}>{名of(x)}</span>
                 <span className="ftd-sub ftd-wrap">签约 {x.签约日 ?? "没填"} · {短话}</span>
               </span>
-              <span className="ftd-money">{x.金额 == null || !x.币种 ? "—" : 金额(x.金额, x.币种)}</span>
+              <span className={x.金额 == null || !x.币种 ? "ftd-money muted" : "ftd-money"}>{x.金额 == null || !x.币种 ? "—" : 金额(x.金额, x.币种)}</span>
               <span className="ftd-who">{x.提人 ?? "—"}</span>
               <span className="ftd-days">结清 {x.天} 天</span>
               <span className="ftd-acts">
