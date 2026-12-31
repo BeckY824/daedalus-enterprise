@@ -12,7 +12,7 @@ import { 有业务角色, 看得到下属的, 能编辑项目 } from "@/lib/ente
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 读现值 } from "@/lib/project/profile-suggest";
 import { 画像项名 } from "@/lib/agent/apply-project";
-import { dayjs } from "@/lib/utils";
+import { 给AI日期 } from "@/lib/ai-date";
 import { 项目画像项 } from "@/lib/enterprise/dict-kinds";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
@@ -60,7 +60,7 @@ export async function 上级看的自动填(userId: string, 项目ids: string[])
         if (看过.has(w.键)) continue;
         看过.add(w.键);
         if (!w.新.length || JSON.stringify(现[w.键]) !== JSON.stringify(w.新) || 后改.has(画像项名(w.键))) continue;
-        const 天 = dayjs(行.at).format("MM-DD");
+        const 天 = 给AI日期(行.at);
         按天.set(天, [...(按天.get(天) ?? []), `${画像项名(w.键)}＝${w.新.join("、")}`]);
       }
     }

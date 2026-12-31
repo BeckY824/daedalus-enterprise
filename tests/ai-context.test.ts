@@ -36,7 +36,7 @@ describe("编号与引用", () => {
         { type: "SMS", content: "第一条", occurredAt: new Date("2026-09-03T10:00:00") },
         { type: "PHONE", content: "第二条", occurredAt: new Date("2026-08-20T10:00:00") },
       ],
-      { numbered: true },
+      { numbered: true, 今: at },
     );
     expect(out.split("\n")[0]).toMatch(/^\[1\] 09-03/);
     expect(out.split("\n")[1]).toMatch(/^\[2\] 08-20/);

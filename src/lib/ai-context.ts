@@ -6,7 +6,7 @@
  * 这里统一负责"要点 + 原文"的拼接与预算控制，几个 AI 动作共用同一口径。
  * "use server" 文件只能导出 async 函数，所以同步的拼装逻辑放在 lib。
  */
-import { dayjs } from "./utils";
+import { 给AI日期 } from "./ai-date";
 import { FOLLOW_TYPE_MAP } from "./constants";
 
 /** 单条原文最多带这么多字进 prompt；全部原文合计不超过总预算 */
@@ -27,7 +27,7 @@ export type TimelineEntry = {
  * 把跟进时间线拼成 prompt 片段（入参应为新→旧）。
  * 有原文的记录附上原文；新→旧优先分配原文预算，旧的只留要点。
  */
-export function formatTimeline(followUps: TimelineEntry[], opts: { eachMax?: number; budget?: number; numbered?: boolean } = {}): string {
+export function formatTimeline(followUps: TimelineEntry[], opts: { eachMax?: number; budget?: number; numbered?: boolean; 今?: Date } = {}): string {
   let budget = opts.budget ?? SOURCE_TOTAL_BUDGET;
   const eachMax = opts.eachMax ?? SOURCE_EACH_MAX;
   return followUps
@@ -36,7 +36,7 @@ export function formatTimeline(followUps: TimelineEntry[], opts: { eachMax?: num
       const dur = f.duration ? `，${Math.round(f.duration / 60)}分钟` : "";
       const who = f.owner?.name ? `${f.owner.name}${dur}` : dur.replace(/^，/, "");
       const title = f.title ? `【${f.title}】` : "";
-      let line = `${opts.numbered ? `[${idx + 1}]` : "-"} ${dayjs(f.occurredAt).format("MM-DD")} ${label}${who ? `（${who}）` : ""}${title}${f.content.slice(0, 300)}`;
+      let line = `${opts.numbered ? `[${idx + 1}]` : "-"} ${给AI日期(f.occurredAt, { 今: opts.今 })} ${label}${who ? `（${who}）` : ""}${title}${f.content.slice(0, 300)}`;
       const src = f.source?.text.trim();
       if (src && budget > 0) {
         const cut = src.slice(0, Math.min(eachMax, budget));

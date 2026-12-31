@@ -5,6 +5,7 @@
  * 看得到哪些项目：走带限定的 prisma（团队范围 / 软删由它补），再按战前速览同一套挡（市场进不了详情的 ∪ 被遮项目们 ∪ 能看项目不过的 ∪ 创建人只读看带豁免）；公海客户的项目名与下一步文字一律先过公海打码；非企业版一律空。
  * 读量：每段 findMany 最多「上限」行（默认 10）+ 两个 count，再一次可见性查询；不读全表。
  */
+import { 给AI日期 } from "@/lib/ai-date";
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 北京今天零点 } from "@/lib/roster-week";
@@ -57,10 +58,11 @@ export async function 取AI项目下一步(a: { 我: { id: string; role?: string
     }
   }
   // 公海客户的项目（团队范围会带出来）：项目名、下一步文字先过公海打码，外面传的脱敏再叠一层
+  const 短 = (墙钟: string | null) => (墙钟 ? 给AI日期(墙钟, { 钟点: true, 今: a.now }) : "");
   const 转 = (r: (typeof 今起行)[number], overdue: boolean): AI项目下一步 => {
     const 公 = !!r.customer.pool;
     const 下一步 = 公海文字打码(r.nextStepText, 公);
-    return { projectId: r.id, 项目: 公海文字打码(r.name, 公), customerId: r.customerId, when: (下一步墙钟(r.nextStepAt) ?? "").slice(5), 下一步: a.脱敏 ? a.脱敏(下一步) : 下一步, overdue };
+    return { projectId: r.id, 项目: 公海文字打码(r.name, 公), customerId: r.customerId, when: 短(下一步墙钟(r.nextStepAt)), 下一步: a.脱敏 ? a.脱敏(下一步) : 下一步, overdue };
   };
   return { 今起: 今起行.filter((r) => !进不了.has(r.id)).map((r) => 转(r, false)), 逾期: 逾期行.filter((r) => !进不了.has(r.id)).map((r) => 转(r, true)), 今起数, 逾期数 };
 }

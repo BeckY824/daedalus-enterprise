@@ -16,6 +16,7 @@
  * 不论这个人的「电话」字段权限是不是「藏」（藏着的人更不能经模型拿到号码，没藏的人也用不上号码）。
  * 单测钉死：tests/ent-prebrief.test.ts「提示词不含号码邮箱」。
  */
+import { 给AI日期 } from "@/lib/ai-date";
 import type { Prisma } from "@/generated/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -414,7 +415,7 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
 
   const 联系人块 = customer.contacts.length ? customer.contacts.slice(0, 8).map((c) => `- ${人名(c)}${c.isPrimary ? " 主要联系人" : ""}`).join("\n") : "（无）";
   const 待办块 = customer.tasks.length
-    ? customer.tasks.map((t) => `- ${净(t.title)}${t.dueAt ? `（截止 ${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`).join("\n")
+    ? customer.tasks.map((t) => `- ${净(t.title)}${t.dueAt ? `（截止 ${给AI日期(scheduleValue(t.dueAt, t.dueOn), { 钟点: !t.dueOn })}）` : ""}`).join("\n")
     : "（无）";
   // 下次计划：只限本项目（或按客户进入时展示的那几个）和没挂项目的，再过「滤同事项目计划」（同客户页）：同客户别的项目、同事项目上的计划不混进来
   const 本次项目ids = new Set(展示项目.map((p) => p.id));
