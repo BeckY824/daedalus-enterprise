@@ -237,7 +237,7 @@ async function 起链前算(们: readonly { id: string; name: string }[], 现在
   if (!候.length) return [];
   const 停着 = new Set<string>();
   const 止们 = await 起链截止们(候.map((p) => p.id), 现在, 停着);
-  return 候.flatMap((p) => { if (停着.has(p.id)) return [{ id: p.id, name: p.name, 止: null }]; const 止 = 止们.get(p.id); return 止 && 止.getTime() > 现在.getTime() ? [{ id: p.id, name: p.name, 止 }] : []; });
+  return 候.flatMap((p): { id: string; name: string; 止: Date | null }[] => { if (停着.has(p.id)) return [{ id: p.id, name: p.name, 止: null }]; const 止 = 止们.get(p.id); return 止 && 止.getTime() > 现在.getTime() ? [{ id: p.id, name: p.name, 止 }] : []; });
 }
 
 export async function 待回复客户of(userId: string, 现在: Date = new Date()): Promise<待回复客户数 | null> {

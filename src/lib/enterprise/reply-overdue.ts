@@ -1017,7 +1017,8 @@ export async function 起链截止们(projectIds: readonly string[], 现在: Dat
         if (跟过.has(p.id)) continue;
         const { 基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
         const 口 = 在途算(基!, () => 首条口径(钟, p.ownerId, { since: 基!, overdueAt: null }));
-        const 停 = 停起 && await 停表.停表该做(p.ownerId, { 按分配: true, since: 口.since, overdueAt: null, overdue2At: null, 夜里照常: false }, 现在, 停起, true);
+        // 起点传没调过的 基，和扫描一致（首条口径 会把起点挪到本人翻开的时刻，引擎自己会扣掉关着那段）
+        const 停 = 停起 && await 停表.停表该做(p.ownerId, { 按分配: true, since: 基!, overdueAt: null, overdue2At: null, 夜里照常: false }, 现在, 停起, true);
         if (停) { if (停.收回) 结果.set(p.id, 停.收回); else 停着?.add(p.id); continue; }
         结果.set(p.id, 在途算(基!, () => 首条转出到期({ overdueAt: 首条提醒到期(口.since, 口.休息日照常) }, 口.休息日照常)));
       } });

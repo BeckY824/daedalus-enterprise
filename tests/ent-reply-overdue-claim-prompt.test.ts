@@ -212,9 +212,9 @@ describe("按人停表开着：首步时限内的首页那句（T-1776）", () =
     await 存停表设置(甲.id, { 接收: false }, 分(5));
     const 停 = (await 待回复客户of(甲.id, 分(10)))!;
     expect(停).toMatchObject({ 条数: 1, 最早: { projectId: p.id, 分配话: "待首步跟进", 截止话: "停表中，暂不计时" } });
-    expect(停.最早.截止于).toBeUndefined();
+    expect(停.最早!.截止于).toBeUndefined();
     expect(await 起链话([p.id], 分(10))).toBeNull();
     await 存停表设置(甲.id, { 接收: true }, 分(25));
-    expect((await 待回复客户of(甲.id, 分(26)))!.最早.截止于).toBe(分(110).toISOString());
+    expect((await 待回复客户of(甲.id, 分(26)))!.最早!.截止于).toBe(分(110).toISOString());
   });
 });
