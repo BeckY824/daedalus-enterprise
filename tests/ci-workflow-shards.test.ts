@@ -64,6 +64,10 @@ describe("ci.yml 分片守卫", () => {
     expect(重测).toContain(`ab-gate.mjs --base /tmp/base --mode ${档}`);
     expect(重测).not.toMatch(/\|\| rc=|exit 0/); // 不吞退出码
   });
+  it("改过的测试除了拨快 40 天，还要在月末伦敦 18 点（北京已是下月）跑一遍", () => {
+    expect(wf.jobs.clock.strategy.matrix.days).toEqual([40, "月末"]);
+    expect(wf.jobs.check.needs).toContain("clock");
+  });
   it("速度闸门第一台：只有「只是页面超线」才转重测、以 0 退出，请求出错和没压成都直接红", () => {
     const 跑 = (j: string): string => wf.jobs[j].steps.find((x: { id?: string }) => x.id === "gate").run;
     for (const j of ["perf", "perf-b"]) {

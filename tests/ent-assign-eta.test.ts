@@ -23,6 +23,7 @@ import { 前面几条, 自动分配不参与key, 不设配额key, type 候选人
 import { 估算轮到, 我的轮到, 能看轮到, 快轮到kind, 轮到话, 快轮到提醒 } from "@/lib/enterprise/assign-eta";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 北京日期 } from "./helpers/beijing-date";
 
 const 当 = (id: string, name: string) => { mocks.user = { ...mocks.user, id, name }; };
 
@@ -265,10 +266,11 @@ describe("推送（边沿触发）", () => {
     expect(await 自动分一条()).toBe(内[0]);
     expect((await 快轮到们(内[1])).length).toBe(1);
     // 拨到下个月（北京时间）1 号上午：本月已分全是 0，按开号先后 内[0] 前面 0、内[1] 前面 1……
-    const 现在 = new Date();
+    // 月份按北京日历取：北京 1 号 0–8 点时伦敦还在上个月，按 UTC 加一个月等于没换月（12-31 跨年那晚红过）
+    const [年, 月] = 北京日期().split("-").map(Number); // 月从 1 数，正好是下个月从 0 数的下标
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      vi.setSystemTime(new Date(Date.UTC(现在.getUTCFullYear(), 现在.getUTCMonth() + 1, 1, 2)));
+      vi.setSystemTime(new Date(Date.UTC(年, 月, 1, 2)));
       expect(await 快轮到提醒(await 读组织())).toBeGreaterThan(0);
     } finally {
       vi.useRealTimers();
