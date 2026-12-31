@@ -57,8 +57,8 @@ describe.each(["待办", "卡"] as const)("撤回已发货按钮（%s）", (页)
     const page = await 开(页, true);
     // 同一项目几批并排时分得清（T-1655）：第 1 批不写
     if (页 === "待办") expect(await page.getByText("第 2 批").count()).toBe(1);
-    // 每单写着是哪位销售的（T-1807）；没有负责人写「还没有」
-    if (页 === "待办") { expect(await page.getByText("负责人 编造销售").count()).toBeGreaterThan(0); expect(await page.getByText("负责人 还没有").count()).toBe(1); }
+    // 每单写着是哪位销售的（T-1807）；没有负责人写「—」
+    if (页 === "待办") { expect(await page.getByText("负责人 编造销售").count()).toBeGreaterThan(0); expect(await page.getByText("负责人 —").count()).toBe(1); }
     await 撤钮(page).dblclick();
     await page.waitForTimeout(500);
     expect((await 调(page)).map((x) => x.slice(0, 2))).toEqual([["撤销已发货动作", 页 === "待办" ? "b" : "o"]]);

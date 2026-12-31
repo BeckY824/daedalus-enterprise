@@ -347,6 +347,13 @@ describe("定稿二-9 次序", () => {
     expect(们).toMatchObject([{ status: "待备货", requestedAt: null }]);
     expect((await 待办()).map((x) => x.id)).toEqual([们[0].id]);
     expect((await 待办()).map((x) => x.负责人)).toEqual([(await prisma.user.findUniqueOrThrow({ where: { id: 销售.id }, select: { name: true } })).name]); // 岗位看得到是哪位销售的单
+    expect(JSON.stringify(await 待办())).not.toContain(销售.id); // 编号不带出去
+    await prisma.user.update({ where: { id: 销售.id }, data: { active: false } });
+    expect((await 待办())[0]?.负责人).toBeTruthy(); // 停用了仍写名字
+    await prisma.user.update({ where: { id: 销售.id }, data: { active: true } });
+    await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { ownerId: "" } }));
+    expect((await 待办())[0]?.负责人).toBeNull(); // 没有负责人不报错
+    await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { ownerId: 销售.id } }));
     expect((await 通知(生产)).map((n) => n.title).join()).toContain("请备货");
     expect(await 备好(们[0].id)).toMatchObject({ ok: true });
     expect((await 单(们[0].id)).status).toBe("已备好");
