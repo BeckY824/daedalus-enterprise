@@ -38,9 +38,13 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import ProposalCard from '@/components/ProposalCard';
+    import ProfileUndoList from '@/components/ProfileUndoList';
     const root=createRoot(document.getElementById('root'));
-    window.__render=(卡)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
+    const 项=[{键:'budgetLevel',名:'预算能力',旧文:'—',新文:'预算充足'},{键:'priceSense',名:'价格感知',旧文:'—',新文:'价格认可'}];
+    const 撤回=async(_p,_号,项们)=>window.__页撤(项们);
+    window.__render=(卡,带列表)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <div className="cli-col"><ProposalCard proposal={卡}/></div>
+      {带列表&&[['x','p1','本条'],['y','p1','别的记录'],['x','p2','别的项目']].map(([号,pid,名])=><div key={名} data-testid={名}><ProfileUndoList 号={号} projectId={pid} 画像项={项} 项态={{}} 能撤 撤回={撤回}/></div>)}
     </BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -188,5 +192,37 @@ it("撤不掉②在回执里：带了自动推进，回执那行写「找 项目
     await 行.waitFor();
     expect(await 行.innerText()).toBe(推进);
     expect(await 行.locator("a").count()).toBe(1);
+  } finally { await page.close(); }
+});
+
+// T-1884：项目页「AI 补画像」记录里退回，同一页右下回执跟着变
+it("项目页退回：失败、别的记录 / 项目不动回执；退一项标已退回；整次撤销后回到「等你确认」，回执不再调服务端", async () => {
+  const { page, errors } = await 渲染并确认(1280, "return {ok:true,退了:项们,没退:[],全退:false}");
+  const 页撤 = (体: string) => page.evaluate((b) => { Reflect.set(window, "__页撤", new Function("项们", b)); }, 体);
+  const 回执 = page.locator(".prop-done");
+  const 本条 = page.locator("[data-testid=本条]");
+  const 还能退 = () => 回执.locator(".prop-done-item button", { hasText: "退回" }).count();
+  try {
+    await page.evaluate((c) => (window as unknown as { __render: (a: unknown, b: boolean) => void }).__render(c, true), 卡);
+    await 页撤("return {ok:false,error:'没撤成'}");
+    await 本条.locator(".prof-undo-all").click();
+    await 本条.locator("[role=alert]").waitFor();
+    expect(await 还能退()).toBe(2);
+    await 页撤("return {ok:true,退了:['budgetLevel','priceSense'],没退:[],全退:true}");
+    for (const 名 of ["别的记录", "别的项目"]) {
+      await page.locator(`[data-testid=${名}] .prof-undo-all`).click();
+      await page.locator(`[data-testid=${名}] .prop-done-item-s`).first().waitFor();
+    }
+    expect(await 还能退()).toBe(2);
+    await 页撤("return {ok:true,退了:项们,没退:[],全退:false}");
+    await 本条.locator("[data-testid=prop-done-item-budgetLevel] button").click();
+    await 回执.locator("[data-testid=prop-done-item-budgetLevel] .prop-done-item-s", { hasText: "已退回" }).waitFor();
+    expect(await 还能退()).toBe(1);
+    await 页撤("return {ok:true,退了:['priceSense'],没退:[],全退:true}");
+    await 本条.locator(".prof-undo-all").click();
+    await page.locator(".prop-ok").waitFor();
+    expect(await 回执.count()).toBe(0);
+    expect(await page.evaluate(() => Reflect.get(window, "__撤们") ?? null)).toBeNull();
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

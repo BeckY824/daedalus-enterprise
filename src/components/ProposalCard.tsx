@@ -28,7 +28,7 @@ import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/co
 import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-store";
 import { 备注还差 } from "@/lib/swap-remark";
 import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "@/lib/swap-state";
-import { 请画像建议 } from "@/lib/profile-suggest-event";
+import { 请画像建议 } from "@/lib/profile-suggest-event"; import { useUndoEcho } from "@/components/profile-undo-event";
 import ChatSeenAsk, { useChatSeen } from "@/components/ChatSeenAsk";
 import { 记AI卡忽略 } from "@/lib/enterprise/ai-card-ignore-action";
 import { 系统补格 } from "@/lib/enterprise/ai-card-filled";
@@ -532,16 +532,15 @@ function Card({
       if (r.没退?.length) set撤错(`${r.没退.map((x) => x.名).join("、")}：这一项写入后又改过，不能退`);
       return true;
     }
-    if (建出的去处.current) 忘掉刚建的(建出的去处.current);
-    建出的去处.current = null;
+    撤完收尾(r.另说); return true;
+  }
+  function 撤完收尾(另说话 = "") {
+    if (建出的去处.current) 忘掉刚建的(建出的去处.current); 建出的去处.current = null;
     // 回到「等你确认」：卡片还是那张，人可以改一改再确认，或者忽略。原地褪回铅笔，不重新浮现一遍
     if (占着.current) { 批?.已占客户?.current.delete(占着.current); 批?.已占项目?.current.delete(占着.current); 占着.current = null; }
-    set落印(null);
-    set刚("撤销");
-    set状态("idle"); set另说(r.另说 ?? "");
-    if (记号) 清掉建议结果(记号);
+    set落印(null); set刚("撤销"); set撤错("");
+    set状态("idle"); set另说(另说话); if (记号) 清掉建议结果(记号);
     router.refresh();
-    return true;
   }
 
   function 记项态(增: 画像项态, 说明?: Record<string, string>) {
@@ -571,6 +570,7 @@ function Card({
     发换({ 类: state === "saving" ? "写中" : state === "done" ? "写好" : state === "denied" ? "忽略" : 旧 === "done" ? "撤销好" : "写败", id: proposal.id });
   }, [state, 发换, proposal.id]);
   const 能撤 = state === "done" && !!落印?.撤销;
+  useUndoEcho(能撤 ? 落印?.撤销 : undefined, 撤完收尾, 记项态); // 项目页那边退回了同一条记录（T-1884）
   const 卡不可撤 = 是项目卡(draft.kind) && 不可撤销(draft.kind);
   useEffect(() => {
     报Ref.current?.(proposal.id, { 状态: state, 能确认, 缺: 提示, 能撤, 后果, 不可撤销: 卡不可撤, ...(draft.customerId ? { 客户id: draft.customerId } : {}), ...(落印?.结果话 ? { 结果话: 落印.结果话 } : {}) });
