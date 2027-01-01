@@ -34,8 +34,8 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers());
 afterAll(() => prisma.$disconnect());
 
-const 存 = async (input: Parameters<typeof saveChannel>[0]) => {
-  const r = await saveChannel(input);
+const 存 = async (input: { id?: string; name: string; channelOwnerId: string; remark?: string }) => {
+  const r = await saveChannel({ phone: null, remark: null, ...input });
   expect(r).toMatchObject({ ok: true });
 };
 const 建渠道 = async (name: string) => {

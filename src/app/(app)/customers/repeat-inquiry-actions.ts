@@ -184,7 +184,7 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
   if (记过.length) {
     // 渠道记名字（同沉睡支）；记到上一条挂的那条线索上
     const 记 = await 记沉睡材料({ id: me.id, name: me.name }, 客户.id, 记过[0].projectNode?.projectId ?? null, 负责人, "出口C", { ...材料, 渠道: 渠道名 }, new Date());
-    await 只记来访(me.id, 客户.id, "出口C", new Date(), 渠道, { projectId: 记过[0].projectNode?.projectId ?? null, followUpId: 记.followUpId });
+    await 只记来访(me.id, 客户.id, "出口C", new Date(), 渠道, { projectId: 记过[0].projectNode?.projectId ?? undefined, followUpId: 记.followUpId });
     if (记.没写成) return { ok: false, error: `这次的${沟通没写成话(负责人名)}` };
     await 通知补记(me, 客户.id, 负责人, 记过[0].projectNode?.projectId ?? null, new Date());
     return 沉睡收尾(`这位客户刚分给${负责人名}，这次内容已补记`);

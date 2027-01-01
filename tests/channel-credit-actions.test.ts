@@ -66,7 +66,7 @@ describe("归属名单动作", () => {
   });
 
   it("市场管理、渠道运营、老板看到同一批行；看得见客户的给名字和项目名，看不见的三样都空", async () => {
-    const 份 = [];
+    const 份: Extract<Awaited<ReturnType<typeof 看>>, { ok: true }>["行"][] = [];
     for (const me of [老板, 市管, 运营]) {
       const r = await 看(me);
       expect(r.ok).toBe(true);
