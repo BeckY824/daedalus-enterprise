@@ -60,7 +60,7 @@ const 允许: Record<string, number> = {
   "lib/enterprise/pool-prev-owner-backfill.ts": 1,
   "lib/enterprise/pool-prev-owner-compare.ts": 4,
   "lib/enterprise/project-merge.ts": 1,
-  "lib/enterprise/project-only-customers.ts": 2,
+  "lib/biz-core/project-only-customers.ts": 2,
   "lib/enterprise/project-only-list-rows.ts": 1,
     "lib/enterprise/repeat-inquiry-v1-run.ts": 1,
   "lib/enterprise/repeat-inquiry.ts": 1,
