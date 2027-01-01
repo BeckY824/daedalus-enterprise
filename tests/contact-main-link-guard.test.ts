@@ -85,12 +85,12 @@ describe("新建联系人的入口都写了主客户挂靠行", () => {
 
 /**
  * 改联系人主客户（contact.update 里写 customerId）的入口，挂靠行怎么跟着走：
- *  - contact-link-actions.ts：同一处 upsert 新主客户的挂靠行
+ *  - switch-primary.ts 换主事务（换主客户调它）：同一处 upsert 新主客户的挂靠行
  *  - customer-merge.ts 合并 / 撤销合并：挂靠行整批改指（改指(tx, "contactCustomer", …)）、撤销时按留的明细恢复
  */
 describe("改联系人主客户的入口登记", () => {
   it("contact.update 里改 customerId 的只有登记过的这几处", () => {
-    const 登记 = new Set(["app/(app)/customers/[id]/contact-link-actions.ts", "lib/enterprise/customer-merge.ts"]);
+    const 登记 = new Set(["lib/enterprise/switch-primary.ts", "lib/enterprise/customer-merge.ts"]);
     const 多: string[] = [];
     for (const f of 全部源码(根)) {
       const s = fs.readFileSync(f, "utf8");
