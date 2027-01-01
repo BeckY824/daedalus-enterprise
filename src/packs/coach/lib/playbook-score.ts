@@ -49,7 +49,7 @@ export async function 打分(人: 操作人, 入: 打分入, 现在: Date): Prom
     return r.ok ? { ok: true as const, 总分, ...(r.通过 ? { 通过: r.通过, 附言, 审人: 把关人!.byUserId } : {}) } : r;
   });
   if (!定了.ok) return 定了;
-  if ("通过" in 定了 && 定了.通过 && 定了.审人) await 打法通过附言通知(定了.审人, 定了.通过, 定了.附言);
+  if ("通过" in 定了 && 定了.通过 && 定了.审人) await 打法通过附言通知(定了.审人, 定了.通过, 定了.附言 ?? "");
   return { ok: true, 总分: 定了.总分 };
 }
 
