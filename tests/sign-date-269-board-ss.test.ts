@@ -87,7 +87,7 @@ describe("274-2 本月赢单那一支不数公海要去掉：在公海、负责�
 
 describe("274-3 读签约日期Action：看不到的项目读不到日期", () => {
   it("别人名下的项目：非负责人销售读到 日期 null、没有进订单记录；负责人能读到", async () => {
-    const { 读签约日期Action } = await import("@/app/(app)/projects/sign-date-actions");
+    const { 读签约日期Action } = await import("@/actions/sign-date-actions");
     const 乙 = await 造人("s2", "测试销售乙", "SALES", "sales");
     const id = await 建("甲的有日期订单", "2001-05-03");
     await 留痕(id);

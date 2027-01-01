@@ -62,7 +62,7 @@
  "src/packs/finance/ui/projects/id/ProjectInvoiceCard.tsx",
  "src/app/(app)/projects/[id]/ProjectRelate.tsx",
  "src/packs/finance/ui/projects/id/ProjectSettle.tsx",
- "src/app/(app)/projects/[id]/ProjectSignDateRow.tsx",
+ "src/components/project/ProjectSignDateRow.tsx",
  "src/app/(app)/projects/[id]/ProjectStarButton.tsx",
  "src/packs/finance/ui/projects/id/ProofFiles.tsx",
  "src/app/(app)/projects/board-page.tsx",

@@ -111,7 +111,7 @@ describe("232-5：两句话与按页面选的人 / 批次", () => {
     expect(两).not.toContain("其中");
   });
   it("详情页读签约日期：有进订单记录标 true，老订单 false", async () => {
-    const { 读签约日期Action } = await import("@/app/(app)/projects/sign-date-actions");
+    const { 读签约日期Action } = await import("@/actions/sign-date-actions");
     const 有 = (await prisma.project.findFirstOrThrow({ where: { name: "有留痕没填" } })).id;
     const 无 = (await prisma.project.findFirstOrThrow({ where: { name: "甲老订单一" } })).id;
     expect(await 以(甲, () => 读签约日期Action(有))).toMatchObject({ ok: true, 日期: null, 有进订单记录: true });

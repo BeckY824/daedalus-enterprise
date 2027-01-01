@@ -8,7 +8,7 @@
  * 取数不加新查询：全是 load.ts 已经给到 项目详情 里的数。
  */
 import { 生效份数 } from "@/lib/project/contract-card";
-import ProjectSignDateRow from "@/app/(app)/projects/[id]/ProjectSignDateRow";
+import ProjectSignDateRow from "@/components/project/ProjectSignDateRow";
 import type { CSSProperties, ReactNode } from "react";
 import { Button, Card } from "antd";
 import { 金额, 合计文字, 按币种合计, 默认币种 } from "@/lib/currency";
