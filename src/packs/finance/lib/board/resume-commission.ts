@@ -3,6 +3,7 @@
  * 取汇率、固定都走现成函数（补取赢单汇率、补固定名下 + 固定实际提成），这里只挑单。停用前就没固定的不动。跑它的是 scripts/ent-resume-commission.ts
  */
 import { 包库 } from "@/lib/pack-db";
+import { 读项目 } from "@/lib/pack-read";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 记操作 } from "@/lib/pack-write/notice";
@@ -32,11 +33,11 @@ async function 缺汇率的(projectId: string): Promise<string[]> {
 
 /** 没固定提成的订单（待固定的项目 同条件），按停用期间有没有进订单的节点记录分两组 */
 async function 候选(停用: Date, 恢复: Date): Promise<{ 进订单: { id: string; ownerId: string }[]; 停用前: string[] }> {
-  const 人们 = await prisma.project.findMany({ where: { phase: "订单", deletedAt: null }, select: { ownerId: true }, distinct: ["ownerId"], orderBy: { ownerId: "asc" } });
+  const 人们 = await 读项目("财务").project.findMany({ where: { phase: "订单", deletedAt: null }, select: { ownerId: true }, distinct: ["ownerId"], orderBy: { ownerId: "asc" } });
   const 全: { id: string; ownerId: string }[] = [];
   for (const { ownerId } of 人们) for (const p of await 待固定的项目(prisma, ownerId)) 全.push({ id: p.id, ownerId });
   全.sort((a, b) => a.id.localeCompare(b.id));
-  const 记录 = await 分段查(全.map((p) => p.id), (段) => prisma.projectNodeLog.findMany({ where: { projectId: { in: 段 }, at: { gte: 停用, lte: 恢复 }, toPhase: "订单", OR: [{ fromPhase: null }, { fromPhase: { not: "订单" } }] }, select: { projectId: true } }));
+  const 记录 = await 分段查(全.map((p) => p.id), (段) => 读项目("财务").projectNodeLog.findMany({ where: { projectId: { in: 段 }, at: { gte: 停用, lte: 恢复 }, toPhase: "订单", OR: [{ fromPhase: null }, { fromPhase: { not: "订单" } }] }, select: { projectId: true } }));
   const 进了 = new Set(记录.map((r) => r.projectId));
   return { 进订单: 全.filter((p) => 进了.has(p.id)), 停用前: 全.filter((p) => !进了.has(p.id)).map((p) => p.id) };
 }

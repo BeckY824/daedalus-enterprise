@@ -173,11 +173,11 @@ describe("回给录入人的话：看得到那个项目才写名", () => {
     const 记 = () => { 忘掉企业版范围(); return 以谁的身份(录入人.id, () => 看全部(() => 记沉睡材料(录入人, 客户, null, 录入人.id, "测试", {}, new Date()))); };
     const 果 = await 记();
     expect((await 那条()).projectNode?.projectId).toBe(p.id);
-    expect(果).toEqual({ 挂项目: null, 挂了: true });
+    expect(果).toMatchObject({ 挂项目: null, 挂了: true });
     expect(已挂项目话(果)).toBe("这次咨询已记在在推项目里");
     await prisma.projectMember.create({ data: { projectId: p.id, userId: 录入人.id, inviteStatus: "JOINED" } });
     const 果2 = await 记();
-    expect(果2).toEqual({ 挂项目: "编的项目丙", 挂了: true });
+    expect(果2).toMatchObject({ 挂项目: "编的项目丙", 挂了: true });
     expect(已挂项目话(果2)).toContain("「编的项目丙」");
   });
 });

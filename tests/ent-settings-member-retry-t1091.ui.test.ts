@@ -155,7 +155,7 @@ for (const w of [1366, 390]) it(`${w}：抽屉字段标签${w > 767 ? "在控件
     await page.waitForFunction(() => document.querySelector(".member-drawer .ant-drawer-content-wrapper")!.getAnimations({ subtree: true }).every((a) => a.playState !== "running"));
     const 左 = await page.evaluate(() => {
       const 对 = [
-        ...[...document.querySelectorAll(".member-drawer-form label")].map((l) => [l.querySelector("span")!, l.querySelector(".ant-select")!]),
+        ...[...document.querySelectorAll(".member-drawer-form label")].map((l) => [l.querySelector("span")!, l.querySelector(".ant-select, .ant-switch")!]),
         ...[...document.querySelectorAll(".member-drawer-sec .ant-form-item")].map((i) => [i.querySelector(".ant-form-item-label > label")!, i.querySelector(".ant-form-item-control-input")!]),
       ];
       return 对.map(([标, 控]) => 标.getBoundingClientRect().right <= 控.getBoundingClientRect().left + 0.5);
