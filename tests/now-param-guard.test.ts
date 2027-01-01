@@ -39,9 +39,9 @@ function 取真钟行(文件名: string, 源: string): { 行: number; 码: strin
 
 /** 名单：按「文件 + 那一行里的一段代码」认，不认行号；次 = 这段应命中几处。少了多了都红 */
 const 名单: { 文件: string; 码: string; 次?: number; 理由: string }[] = [
-  { 文件: "app/(app)/leads/assign-actions.ts", 码: "项目冷却中的人们(哪条.projectId, 现在 ?? new Date())", 理由: "兜底：传了时刻就用传的，没传才取真钟" },
-  { 文件: "app/(app)/leads/assign-actions.ts", 码: "客户冷却中的人们(客.customerId, 现在 ?? new Date())", 理由: "兜底：同上" },
-  { 文件: "app/(app)/leads/assign-actions.ts", 码: "现在?.getTime() ?? Date.now()", 理由: "兜底：没传时刻时照记仍取挑人那一下的真钟" },
+  { 文件: "actions/lead-assign-actions.ts", 码: "项目冷却中的人们(哪条.projectId, 现在 ?? new Date())", 理由: "兜底：传了时刻就用传的，没传才取真钟" },
+  { 文件: "actions/lead-assign-actions.ts", 码: "客户冷却中的人们(客.customerId, 现在 ?? new Date())", 理由: "兜底：同上" },
+  { 文件: "actions/lead-assign-actions.ts", 码: "现在?.getTime() ?? Date.now()", 理由: "兜底：没传时刻时照记仍取挑人那一下的真钟" },
   { 文件: "app/(app)/settings/StatsStartRow.tsx", 码: "起算在今天之后(新, 现在 ?? new Date())", 理由: "兜底：现在只有测试传" },
   { 文件: "lib/enterprise/overdue-follow.ts", 码: "(现在 ?? new Date()).getTime()", 理由: "兜底：只用来拼回收记次的唯一键" },
   { 文件: "lib/enterprise/recycle-cap.ts", 码: "回收暂停了(userId, 现在 ?? new Date())", 次: 2, 理由: "兜底：传了就用传的" },

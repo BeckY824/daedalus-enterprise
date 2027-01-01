@@ -18,6 +18,8 @@
 ^src/lib/enterprise/unified-pool	@perm
 ^src/lib/pool	@perm
 ^src/lib/(agent|mcp)/	@perm
+^src/lib/(contact-format|receive-way|soft-delete-core|pending-claim-start|rate-keys)\.ts$	@perm
+^src/lib/enterprise/(home-cards-db|recycle-answer)\.ts$	@perm
 ^src/app/\(app\)/(@pane/)?pool/	@perm
 ^src/actions/(pool|handover|customer-board)-	@perm
 ^src/app/api/auth/	@perm

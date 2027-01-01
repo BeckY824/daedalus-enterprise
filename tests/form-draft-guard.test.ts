@@ -85,7 +85,7 @@ function 接了草稿(s: string): boolean {
 const 文件们 = 列文件(path.join(根, "src"))
   // Windows 上是反斜杠：统一成正斜杠，名单才对得上
   .map((f) => path.relative(根, f).split(path.sep).join("/"))
-  .filter((f) => !f.startsWith("src/lib/form-guard") && f !== "src/components/FormDraft.tsx")
+  .filter((f) => !f.startsWith("src/components/form-guard") && f !== "src/components/FormDraft.tsx")
   .map((f) => ({ f, s: fs.readFileSync(path.join(根, f), "utf8") }));
 
 describe("长表单默认留草稿", () => {
