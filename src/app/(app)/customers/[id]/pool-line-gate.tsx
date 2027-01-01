@@ -4,7 +4,7 @@ import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 我写的沟通 } from "@/lib/enterprise/pool-line-own-talk";
 import { 只给名项目去 } from "../../projects/[id]/load";
 import type { 通知参数 } from "@/lib/project/customer-detail-href";
-import PoolLineReadonly from "./PoolLineReadonly";
+import PoolLineReadonly from "@/components/customer/PoolLineReadonly";
 
 /**
  * 客户页的别线公海一道（P-公海-21，E-881；T-0759）：带着 ?project= 来、那个项目该停在项目页的转过去（和 项目页去向 同一个判定，不来回跳；旧通知的 giveup、crec 跟着带）；

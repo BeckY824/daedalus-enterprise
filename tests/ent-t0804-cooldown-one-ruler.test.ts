@@ -24,7 +24,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 最近几周 } from "@/packs/board/lib/eff-talk";
-import { loadFollowHistory } from "@/app/(app)/customers/[id]/follow-history-actions";
+import { loadFollowHistory } from "@/actions/follow-history-actions";
 import { 创建人看的项目们 } from "@/app/(app)/customers/[id]/project-zone";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";

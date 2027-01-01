@@ -10,7 +10,7 @@ vi.mock("@/lib/llm", async original => ({ ...(await original<object>()), llmEnab
 vi.mock("@/app/(app)/customers/[id]/RecordView", () => ({ default: () => null }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { loadFollowHistory, readFollowHistoryRow, type FollowHistoryCursor } from "@/app/(app)/customers/[id]/follow-history-actions";
+import { loadFollowHistory, readFollowHistoryRow, type FollowHistoryCursor } from "@/actions/follow-history-actions";
 import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import DetailPage from "@/app/(app)/customers/[id]/page";
 import {客户删除预检,deleteCustomers} from "@/app/(app)/customers/actions";

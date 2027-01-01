@@ -22,7 +22,7 @@ import { getBusiness } from "@/lib/business";
 import { TOOL_MAP } from "@/lib/agent/tools";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
-import { loadFollowHistory, loadCustomerFeed } from "@/app/(app)/customers/[id]/follow-history-actions";
+import { loadFollowHistory, loadCustomerFeed } from "@/actions/follow-history-actions";
 
 const 号 = "13900008000";
 const 码 = "139****8000";

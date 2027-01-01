@@ -44,7 +44,7 @@ import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 客户页沟通两样, 客户沟通汇总, 客户沟通汇总一条, 客户跟进可见条件, 汇总的项目, 汇总每页 } from "@/lib/enterprise/customer-follow-feed";
-import { readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
+import { readCustomerFeedRow } from "@/actions/follow-history-actions";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 认父记录 } from "@/app/api/attachments/access";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

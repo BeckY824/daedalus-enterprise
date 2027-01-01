@@ -5,7 +5,7 @@ import { dayjs } from "@/lib/utils";
 import type { 我写的一页 } from "@/lib/enterprise/pool-line-own-talk";
 import { 跟进方式名 } from "@/lib/follow-method";
 import FollowRecording from "@/components/FollowRecording";
-import { loadCustomerFeed } from "./follow-history-actions";
+import { loadCustomerFeed } from "@/actions/follow-history-actions";
 
 /** 别线公海只读页上「我写的沟通」（T-0766）：只看，没有改、删、传；客户页能往下翻，项目页只摆第一页 */
 export default function PoolLineOwnTalk({ 首页, 客户 }: { 首页: 我写的一页; 客户?: string }) {

@@ -23,7 +23,7 @@
  "src/app/(app)/customers/[id]/MergeHost.tsx",
  "src/app/(app)/customers/[id]/NewProjectEntry.tsx",
  "src/app/(app)/customers/[id]/PlanForm.tsx",
- "src/app/(app)/customers/[id]/PoolLineOwnTalk.tsx",
+ "src/components/customer/PoolLineOwnTalk.tsx",
  "src/app/(app)/customers/[id]/RegionInlineField.tsx",
  "src/app/(app)/customers/[id]/StarButton.tsx",
  "src/app/(app)/customers/[id]/TaskForm.tsx",

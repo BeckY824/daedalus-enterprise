@@ -10,7 +10,7 @@ import { 待审批话, 领不回话, 客户退回待办条 } from "@/lib/biz-cor
 import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
 import { useFollowHistory } from "./useFollowHistory";
-import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
+import { loadCustomerFeed, readCustomerFeedRow } from "@/actions/follow-history-actions";
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext"; import { 记滚过 } from "@/components/scroll-fade";
 import { CustomerResearchCard, CustomerResearchTag } from "./useCustomerResearch";
 import EntResearchCard from "./EntResearchCard";

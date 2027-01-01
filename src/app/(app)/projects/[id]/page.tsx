@@ -12,7 +12,7 @@ import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
 import ProjectDetail from "./ProjectDetail";
 import SameNumberBanner from "./SameNumberBanner";
-import PoolLineReadonly from "../../customers/[id]/PoolLineReadonly";
+import PoolLineReadonly from "@/components/customer/PoolLineReadonly";
 import MergeHost from "../../customers/[id]/MergeHost";
 import MergedIntoLine from "./MergedIntoLine";
 import { 读项目详情 } from "./load";
