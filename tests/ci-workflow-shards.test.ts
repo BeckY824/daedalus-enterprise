@@ -98,8 +98,10 @@ describe("ci.yml 分片守卫", () => {
     expect(重测).toContain(`ab-gate.mjs --base /tmp/base --mode ${档}`);
     expect(重测).not.toMatch(/\|\| rc=|exit 0/); // 不吞退出码
   });
-  it("改过的测试拨快 40 天、月末伦敦 18 点（北京已是下月）、当天北京 23 点各跑一遍", () => {
+  it("改过的测试拨快 40 天、月末伦敦 18 点（北京已是下月）、当天北京 23 点各跑一遍，分几份和取几份对得上", () => {
     expect(wf.jobs.clock.strategy.matrix.days).toEqual([40, "月末", 0]);
+    const 份 = wf.jobs.clock.strategy.matrix.part.length;
+    expect(wf.jobs.clock.strategy.matrix.part).toEqual(Array.from({ length: 份 }, (_, i) => i + 1));
     const 步: { id?: string; if?: string; run?: string; env?: Record<string, string> }[] = wf.jobs.clock.steps;
     const 拨 = 步.find((x) => x.run?.includes("clock-chunks.sh"))!;
     expect(拨.env?.CLOCK_HOUR).toBe("${{ matrix.days == 0 && '23' || '' }}"); // 只有 0 这档定点
@@ -108,6 +110,7 @@ describe("ci.yml 分片守卫", () => {
     const 挑 = 序((x) => x.id === "pick");
     expect(挑).toBeGreaterThan(序((x) => !!x.run?.includes("npm ci")));
     expect(步[挑].run).toContain("clock-pick.mjs");
+    expect(步[挑].run).toContain(`NR % ${份} == \${{ matrix.part }} % ${份}`); // 份数改了取法没跟上会漏跑
     expect(拨.if).toBe("steps.pick.outputs.args != ''");
     expect(wf.jobs.check.needs).toContain("clock");
   });
