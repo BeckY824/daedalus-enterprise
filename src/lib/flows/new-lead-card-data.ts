@@ -12,7 +12,7 @@ import { 只看的人, 只看某人话, 被新建限角色拦, 角色不能新�
 import { 暂停置灰话们除 } from "@/lib/enterprise/leave-manual-assign";
 import { 成员选项, 带暂停 } from "@/lib/utils";
 import type { requireUser } from "@/lib/auth";
-import type { 新线索企业格 } from "@/components/new-lead-context";
+import type { 新线索企业格 } from "@/lib/biz-core/new-lead-grid";
 
 export async function 取新线索卡数据(user: Awaited<ReturnType<typeof requireUser>>): Promise<{ 渠道名们: string[]; 要下一步: boolean; 新线索企业?: 新线索企业格 }> {
   const 企 = 有规矩("线索分配");
