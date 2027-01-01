@@ -11,7 +11,7 @@ import { resetDb } from "./reset";
 import { 销售初判, 市场复核, 销售终验 } from "@/lib/project/lead-verify";
 import { 必填叫法 } from "@/lib/biz-core/required";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 等我复核的 } from "@/lib/enterprise/market-view-db";
+import { 等我复核的 } from "@/lib/biz-core/market-detail-db";
 import { 创建人代判, 我能代判, 步起点, type 验证钟步 } from "@/lib/project/lead-verify-creator";
 import { 验证时限扫一遍, 验证时限通知种类, 补发生效key } from "@/lib/project/lead-verify-timeout";
 import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project-core/lead-verify-timeout";

@@ -8,7 +8,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 拼地址 } from "@/lib/biz-core/customer-v2";
-import { 仅项目客户们 } from "./project-only-customers";
+import { 仅项目客户们 } from "@/lib/biz-core/project-only-customers";
 import { 本套位置 } from "@/lib/project-core/nodes";
 import { 企业版字典, 显示节点名 } from "@/lib/project-core/stage-dict";
 import { 后售项目们 } from "@/lib/project-core/after-sale";

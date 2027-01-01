@@ -20,7 +20,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 不能接收 } from "@/lib/owners";
 import { 自建不接收问题, 过渡建 } from "@/lib/enterprise/receive-create";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 读市场成员们 } from "@/lib/enterprise/market-db";
+import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
 import { 算市场, 新客户分配可选, 是项目线, type 项目线 } from "@/lib/biz-core/assign-line";
 import { 是分配方式序号 } from "@/lib/biz-core/dict";
 import { 按区域分配of, 认分配方向, type 分配方向 } from "@/lib/enterprise/customer-region";

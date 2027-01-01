@@ -41,6 +41,6 @@
   "lib/card-scan ↔ lib/enterprise": 1,
   "lib/enterprise ↔ lib/enterprise-import": 9,
   "lib/enterprise ↔ lib/mcp": 1,
-  "lib/enterprise ↔ lib/project": 40,
+  "lib/enterprise ↔ lib/project": 34,
   "lib/enterprise-import ↔ lib/import": 6
 }

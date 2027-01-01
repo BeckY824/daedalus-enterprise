@@ -91,7 +91,7 @@ import { 权限组织, 读组织 } from "@/lib/biz-core/org";
 import { 条线的线 } from "@/lib/biz-core/line-viewer";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
-import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
+import { 只用项目挡老入口 } from "@/lib/biz-core/project-only";
 import { 算市场建给销售, 新客户项目进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign";

@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 仅项目客户们, 仅项目可见 } from "@/lib/enterprise/project-only-customers";
+import { 仅项目客户们, 仅项目可见 } from "@/lib/biz-core/project-only-customers";
 import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 带走一位 } from "@/lib/enterprise/carry-over-db";

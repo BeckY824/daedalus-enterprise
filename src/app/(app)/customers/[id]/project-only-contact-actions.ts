@@ -18,7 +18,7 @@ import { 联系人姓名问题 } from "@/lib/biz-core/customer-v2";
 import { 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
-import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
+import { 仅项目可见 } from "@/lib/biz-core/project-only-customers";
 import { 验联系人号码们, 清过标, 存联系人号码, 号码种类表, 种类叫法, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人查重, 联系人回收站撞, 联系人回收站撞话, type 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
 import { 事务里再查, 遮清过的, 遮清过的回收站, 老号撞了留原样, 联系人事务里撞了, type 号行 } from "@/lib/enterprise/contact-dedupe-tx";

@@ -48,7 +48,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 回避豁免 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避, 一批id数 } from "@/lib/project-core/pool-owner";
 import type { Prisma } from "@/generated/prisma";
-import { 公海名单条件, 公海名单候选, type 公海名单筛 } from "@/lib/project/list";
+import { 公海名单条件, 公海名单候选, type 公海名单筛 } from "@/lib/biz-core/pool-list-cond";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import {
   客户定状态, 客户公海属性, 进程显示项目, 进程格, 客户入池类, 项目入池类, 入池原因文字, 归到快捷, 筛排, 并客户池, 没项目进程, 项目行属性,

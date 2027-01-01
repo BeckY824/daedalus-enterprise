@@ -77,7 +77,7 @@ import AiWait from "@/components/AiWait"; import { useRecTimeText } from "@/comp
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 import { clearJob, runJob } from "@/lib/ai-jobs";
-import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
+import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import AddressInput from "@/components/AddressInput";
 import { 线下拉选项, 建议业务线, 所在地提示 } from "@/lib/biz-core/assign-line";

@@ -1,8 +1,8 @@
 /** 通知里的链接只给打得开的人（E-575 / T-1489）：打得开的带链接；打不开的照发、不带链接，话里写清楚该找谁 */
 import { prisma } from "@/lib/prisma";
 import { 照限定, 看全部 as 照看全部 } from "@/lib/team-scope";
-import { 打得开项目的, 公海上一任 } from "@/lib/project/customer-detail-direct";
-import { 仅项目客户们 } from "./project-only-customers";
+import { 打得开项目的, 公海上一任 } from "@/lib/biz-core/project-links";
+import { 仅项目客户们 } from "@/lib/biz-core/project-only-customers";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { notify } from "./notify";
 import { 成立后的客户 } from "./share-confirm";

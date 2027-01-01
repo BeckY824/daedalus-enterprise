@@ -37,7 +37,7 @@ import { 转走回执条 } from "@/app/(app)/customers/[id]/ProjectZone";
 import { renderToStaticMarkup } from "react-dom/server";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 读项目区, 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId?: string): Promise<人> => {

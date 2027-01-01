@@ -16,7 +16,7 @@ import PoolLineReadonly from "../../customers/[id]/PoolLineReadonly";
 import MergeHost from "../../customers/[id]/MergeHost";
 import MergedIntoLine from "./MergedIntoLine";
 import { 读项目详情, 项目页去向 } from "./load";
-import { 客户页项目地址, 带通知参数 } from "@/lib/project/customer-detail-href";
+import { 带通知参数 } from "@/lib/project/customer-detail-href"; import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { GiveUpGone } from "./GiveUpBanner";
 import { AI卡钮of } from "./ai-card-slot";

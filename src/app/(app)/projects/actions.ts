@@ -127,7 +127,7 @@ import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue
 import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow"; import { 只有原文话 } from "@/lib/enterprise/follow-attach-kind"; import { 带号记沟通 } from "@/lib/enterprise/submit-follow";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码还原 } from "@/lib/name-phone"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
+import { 项目链接们 } from "@/lib/biz-core/project-links"; import { 名字打码还原 } from "@/lib/name-phone"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 邀请办结, 入组办结, 认领办结, 下一步办结 } from "@/lib/enterprise/notice-settle"; import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 const 没开 = { ok: false as const, error: 项目模式没开提示 };

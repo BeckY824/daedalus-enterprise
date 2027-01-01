@@ -37,7 +37,7 @@ import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 对象的线, 接手人对线 } from "./owner-same-line-core";
 import { 项目口 } from "@/packs/project-steps";
 import { 验证中不能改派 } from "@/lib/project-core/lead-verify-guard";
-import { 企业版只用项目 } from "./project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";

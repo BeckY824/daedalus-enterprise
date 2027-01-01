@@ -21,7 +21,7 @@ import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 公海别线的 } from "@/lib/biz-core/pool-line-guard";
 import PoolView from "./PoolView";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { 转走项目预览of } from "../customers/actions";
 import { 读公海页筛, 公海计数键, 公海页读参, 按名单, type 公海页地址 } from "./filters";
 

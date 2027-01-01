@@ -13,9 +13,9 @@ import { 创建人只读看带豁免, 我回避的公海项目, 回避豁免 } f
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 读市场身份, 读市场并入项目, 读本人并入项目, 等我复核的, 读市场停用建 } from "@/lib/enterprise/market-view-db";
-import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
+import { 读市场并入项目, 读本人并入项目, 读市场停用建 } from "@/lib/enterprise/market-view-db"; import { 读市场身份, 等我复核的 } from "@/lib/biz-core/market-detail-db";
+import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
+import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 只看进度 } from "@/lib/biz-core/market-view-core";
 import { 取转走回执 } from "@/lib/project/profile-receipts";
 import { 读项目详情 } from "../../projects/[id]/load";
 import { 短时刻 } from "@/lib/project-core/time-fields";

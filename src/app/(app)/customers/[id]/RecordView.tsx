@@ -55,7 +55,7 @@ import { 网址指明的项目 } from "./TodoProjectField";
 import TaskForm from "./TaskForm";
 import PlanForm from "./PlanForm";
 import { 刚加的排前 } from "@/lib/fresh-first";
-import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
+import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 import ContactForm from "./ContactForm";
 import { 缺号码, 缺号码标 } from "./contact-nonumber";
 import ContactAttachments from "@/components/customer/ContactAttachments";

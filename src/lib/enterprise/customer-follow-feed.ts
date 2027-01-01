@@ -36,7 +36,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 客户名下交付结清 } from "@/lib/project-core/after-sale";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们, 市场可全看创建人们, 是市场创建全看客户, 是导入旧跟进们, 客户非导入跟进ids, 创建人们客户非导入跟进ids } from "./market-view-db";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 

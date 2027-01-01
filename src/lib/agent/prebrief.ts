@@ -33,7 +33,7 @@ import { getBusiness } from "@/lib/business";
 import { statusLabel } from "@/lib/business-config";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
-import { 市场进不了详情的, 被遮项目们 } from "@/lib/enterprise/market-view-db";
+import { 被遮项目们 } from "@/lib/enterprise/market-view-db"; import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 名字打码器, 沟通打码, 备注打码 } from "@/lib/biz-core/name-mask";
 import { 名字是号码 } from "@/lib/biz-core/notice-mask";

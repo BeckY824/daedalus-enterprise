@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 带通知参数, 客户页项目地址 } from "@/lib/project/customer-detail-href";
+import { 带通知参数 } from "@/lib/project/customer-detail-href"; import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 
 /** 财务的链接 /projects/<id>?bj= / ?askId= 跳去客户页项目页签时，参数要跟着过去 */
 const 到 = 客户页项目地址("c1", "p1");

@@ -4,7 +4,7 @@ import { 培育行 } from "@/lib/enterprise-import/nurture-rows";
 import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk"; import { 照原样搬 } from "@/lib/name-restore";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 重新试跑, type 试跑报告, type 映射改动 } from "@/lib/enterprise-import/report";
 import { 等着写的, 提醒设置页撞上的 } from "@/lib/enterprise-import/hit-report";
 import { 写一批, 定这批业务线, 在撤话, type 写入结果 } from "@/lib/enterprise-import/apply";

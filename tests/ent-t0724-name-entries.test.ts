@@ -12,8 +12,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 
 // 企业版的业务配置固定是项目模式，老式线索转客户平时整个挡着；这里放开那道挡，核它里面的判法
-vi.mock("@/lib/enterprise/project-only", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/project-only")>();
+vi.mock("@/lib/biz-core/project-only", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/project-only")>();
   return { ...m, 只用项目挡老入口: async (x: "线索") => (mocks.老入口开 ? null : m.只用项目挡老入口(x)) };
 });
 

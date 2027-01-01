@@ -2,7 +2,7 @@
 
 import { 首条沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 照原样搬 } from "@/lib/name-restore";
 import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
-import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
+import { 只用项目挡老入口 } from "@/lib/biz-core/project-only";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 import { 判客户名, 核客户名, 已确认单位名话, type 确认单位名 } from "@/lib/enterprise/customer-name-rule";

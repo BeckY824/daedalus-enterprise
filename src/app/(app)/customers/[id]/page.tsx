@@ -13,7 +13,7 @@ import { 历史负责人of, 我放出去的公海客户 } from "@/lib/biz-core/o
 import { 有规矩 } from "@/lib/house-rules";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 改客户挡, 页面客户事项挡, 改不了事项的客户 } from "@/lib/enterprise/follow-perm";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { requireUser } from "@/lib/auth"; import CustomerDetail from "./CustomerDetail";
 import { 改项目下一步时间 } from "../../projects/actions";
@@ -31,7 +31,7 @@ import { AI卡钮of } from "../../projects/[id]/ai-card-slot";
 import { 冷三选一卡口 } from "../../projects/cold-choice-slot";
 import { 划转口 } from "../../projects/legacy-transfer-slot";
 import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
-import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
+import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 import MergeHost from "./MergeHost"; import { 客户编号文字 } from "@/lib/customer-no";
 import { 项目详情字典们 } from "../../projects/[id]/load";
 import SameNumberBanner from "../../projects/[id]/SameNumberBanner";

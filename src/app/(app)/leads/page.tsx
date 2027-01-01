@@ -11,7 +11,7 @@ import { 读组织, 权限组织 } from "@/lib/biz-core/org";
 import { 能新建, 能管公海 } from "@/lib/biz-core/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
 import { 能分配 } from "@/lib/biz-core/lead-assign";
 import { 有规矩 } from "@/lib/house-rules";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 读项目列表, 数待分配 } from "@/lib/project/list";
 import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 看板分列 } from "@/lib/project/board";

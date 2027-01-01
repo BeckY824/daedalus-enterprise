@@ -33,7 +33,7 @@ import { 本人提醒, 上级提醒, 代判提醒, type 提醒话 } from "@/lib/
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 能拍板 } from "./lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route";
 import { type 待哪步 } from "@/lib/project-core/lead-verify";
-import { 打得开项目的 } from "./customer-detail-direct";
+import { 打得开项目的 } from "@/lib/biz-core/project-links";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 跨并暂停中的项目, 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
 import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project-core/lead-verify-timeout";

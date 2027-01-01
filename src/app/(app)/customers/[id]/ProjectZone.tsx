@@ -12,7 +12,7 @@ import { SchemeChip, WhyOff } from "@/components/SchemeC";
 import { FolderAddOutlined, LeftOutlined, RightOutlined } from "@/components/icons";
 import { FoldSplit, ProjectFold, 模块钮色 } from "@/components/project/ProjectFold";
 import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/ProjectDetail";
-import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
+import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 异议页名, 异议页地址 } from "@/lib/project-core/profile-undo-hint";
 import { 只看进度能售后话, 只看进度记不了话 } from "@/lib/project-core/follow-needs-project-text";

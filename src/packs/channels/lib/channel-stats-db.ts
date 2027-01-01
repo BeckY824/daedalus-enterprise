@@ -20,7 +20,7 @@ import { 统计起算条件, 投入起算条件读 } from "@/lib/enterprise/stat
 import { 算渠道统计, 项目算哪个渠道, type 统计用渠道, type 统计用项目, type 渠道统计 } from "@/packs/channels/lib/channel-stats";
 import { 有规矩 } from "@/lib/house-rules";
 import { 字典of } from "@/lib/project-core/stage-dict";
-import { 列表里的项目, 公海名单条件 } from "@/lib/project/list";
+import { 列表里的项目 } from "@/lib/project/list"; import { 公海名单条件 } from "@/lib/biz-core/pool-list-cond";
 import { 算分期统计, type 分期统计, type 看板区间 } from "@/packs/channels/lib/channel-dash";
 import { 是补建, 不进统计, 补建批次 } from "@/lib/project-core/system-created";
 import { 待认领的ids } from "@/lib/project/pending-claim-db";

@@ -51,7 +51,7 @@ import { 客户有验证中线索 } from "@/lib/biz-core/lead-verify-guard";
 import { 验证中不能改派 } from "@/lib/project-core/lead-verify-guard";
 import { 分配通知, 分配后估算推送, 收回自动分配通知, 同事待分配随客户通知, type 分配条, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 收回市场改分通知 } from "@/lib/enterprise/notice-recall";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 待认领条件 } from "@/lib/project-core/pending-claim";
 import { 记转让, 勾掉将回收提醒 } from "@/lib/project/db"; import { 超上限n } from "@/lib/biz-core/holding-cap";

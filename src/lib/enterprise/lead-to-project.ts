@@ -18,7 +18,7 @@ import { getSetting, setSetting } from "../settings";
 import { 分机留存起, 同号条件 } from "../phone-dedupe";
 import { 线索建项目 } from "../project/from-lead";
 import { 系统建项目分配方式, type 建给自己记 } from "@/lib/biz-core/self-assign-mode";
-import { 企业版只用项目 } from "./project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 重算客户状态 } from "./cust-status-auto-db";
 import { 公海客户要先领取, 公海客户先领取说 } from "./pool-customer-guard";
 import { 带客户编号 } from "@/lib/customer-no";

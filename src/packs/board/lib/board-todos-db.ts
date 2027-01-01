@@ -5,11 +5,11 @@ import { 缓存着 } from "@/lib/home-cache";
 import { 未完成轻列表, 取详情 } from "@/lib/plans-page";
 import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
 import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
-import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
+import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
 import type { 谁 } from "@/lib/biz-core/permissions";
 import { 别线计划们 } from "@/lib/biz-core/pool-line-ai";
 import { 别线公海客户们, 别线公海只给名, 别线公海项目只给名, 别线内容不显示 } from "@/lib/biz-core/pool-line-view";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { dayjs } from "@/lib/utils";
 import type { 组 } from "@/lib/plans-groups";
 import {

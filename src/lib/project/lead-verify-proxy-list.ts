@@ -14,7 +14,7 @@ import { 分段查 } from "../sql-chunk";
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
 import { 项目合并单们 } from "@/lib/biz-core/project-merge-guard";
 import { 我能代判, 可能是代判人, 该谁代判, 步起点, 并后起点, 换手时刻们, 通知键头, 代判键后缀, 代判通知种类 } from "./lead-verify-creator";
-import { 打得开项目的, 补项目去 } from "./customer-detail-direct";
+import { 补项目去 } from "./customer-detail-direct"; import { 打得开项目的 } from "@/lib/biz-core/project-links";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 有效线索节点 } from "@/lib/biz-core/stage-gates";

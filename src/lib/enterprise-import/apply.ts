@@ -64,7 +64,7 @@ import { 读锁定名表, 锁定类, type 锁定名表 } from "../enterprise/ass
 import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project-core/timeout";
 import { 导入分配方式 } from "@/lib/biz-core/proj-fields";
-import { 企业版只用项目 } from "../enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 有规矩 } from "@/lib/house-rules";
 import { 导入订单金额已锁话 } from "@/lib/project-core/settle-words"; import { 记当时负责人 } from "./channel-owner";
 import { 导入移交没了结话 } from "../enterprise/transfer-recheck";

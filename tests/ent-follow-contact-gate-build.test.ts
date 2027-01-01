@@ -24,7 +24,7 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 // 老线索表的两条转项目路在企业版项目模式下一进门就拦（X-88）；这里把那道门放开，钉住门后的闸
-vi.mock("@/lib/enterprise/project-only", async (原) => ({ ...(await 原<object>()), 只用项目挡老入口: async () => null }));
+vi.mock("@/lib/biz-core/project-only", async (原) => ({ ...(await 原<object>()), 只用项目挡老入口: async () => null }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
