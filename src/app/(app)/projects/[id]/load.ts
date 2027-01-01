@@ -1,4 +1,4 @@
-import { 下一步版of } from "@/lib/enterprise/follow-next-step"; import { 项目转让两样 } from "@/lib/project/handover-page";
+import { 下一步版of } from "@/lib/enterprise/follow-next-step"; import { 读放权选项 } from "@/lib/project/ai-level-pick"; import { 项目转让两样 } from "@/lib/project/handover-page";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, 主联系人看不到of } from "./load-process";
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
@@ -560,7 +560,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ]);
   const 画像: 项目画像 | null = !企业 || !(露资料 || 自己干活) ? null : {
     ...(补记录们.length ? { 补记录们: 补记录们.map((r) => ({ 号: r.号, at: r.at, 谁名: r.谁名, 本人: r.谁 === me.id, 可撤: r.可撤, 画像项: r.画像项, 项态: r.项态, 指引: r.指引, 客户: r.customerId })) } : {}),
-    项们: 画像项们,
+    项们: 画像项们, 放权: await 读放权选项(p.id, 能改 && !公海),
     // 老库存的「暂未确认」这类占位按没选显示「—」（11-11）
     值: Object.fromEntries(项目画像项.map((项) => [项.键, 项.多选 ? 存的需求 : 去空(p[项.键])])) as 项目画像["值"],
   };

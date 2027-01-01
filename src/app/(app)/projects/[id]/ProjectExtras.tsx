@@ -16,6 +16,8 @@ import ProfileUndoList from "@/components/ProfileUndoList";
 import type { 项去向 } from "@/lib/project/profile-receipts";
 import type { 撤销指引 } from "@/lib/project-core/profile-undo-hint";
 import ProjectInlineField from "./ProjectInlineField";
+import AiLevelPick from "./AiLevelPick";
+import type { 放权选项 } from "@/lib/project/ai-level-pick";
 import { 回款凭证按钮, type 凭证卡数据 } from "@/lib/project/proof-card";
 import { 可选类型 } from "@/lib/project/attach-kind-rules";
 import { ProjectAttachUpload } from "./ProjectAttachUpload";
@@ -24,6 +26,8 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 
 /** 项目画像（企业版 P11）：各项字典（10-31 起十二项，见 项目画像项）（所在地、级别在编辑项目框里改）。选项 = 启用着的 + 这个项目已经存着、后来停用的（不然下拉里显示不出来） */
 export type 项目画像 = {
+  /** T-0662 放权档：企业版且麦麦开着才有 */
+  放权?: 放权选项;
   项们: { 键: 项目画像键; 名: string; 多选: boolean; 选项: string[] }[];
   值: Partial<Record<Exclude<项目画像键, "productNeeds">, string | null>> & { productNeeds: string[] };
   /** AI 补画像记录（D2，新到旧，最多 50 条）：没补过 = 没有这一格。本人 = 确认写入的是我（才有退回 / 撤销） */
@@ -145,6 +149,7 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
           </div>
         ))}
       </div>
+      {画像.放权 && <AiLevelPick projectId={projectId} 放权={画像.放权} />}
       {!!画像.补记录们?.length && (
         <div className="proj-profile-ai" data-testid="profile-last-ai">
           {(展开记录 ? 画像.补记录们 : 画像.补记录们.slice(0, 1)).map((r) => (
