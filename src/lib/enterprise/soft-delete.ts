@@ -26,7 +26,7 @@ import { 不能彻底删话, 算留住, 被留住, 留住候选 } from "./confir
 import { 看已删, 看待确认, 回收站保留天数, 客户连带, type 软删表名 } from "@/lib/biz-core/soft-delete-core";
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
-import { 卡点脱离沟通 } from "../project/blocker";
+import { 卡点脱离沟通 } from "@/lib/biz-core/blocker-owner";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 还原收着的录音 } from "./recording/rec-restore"; import { 放弃没发出的录音 } from "@/lib/biz-core/pool-owner";
 import { 回收站里查号, 回收站里带号的联系人, type 验好的号 } from "./contact-dedupe";

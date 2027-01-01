@@ -37,7 +37,7 @@ import { 合同格键们, 合同格要跳过, 合同格没写话 } from "./contr
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
 import { 项目变了 } from "../enterprise/assign-write";
 import { 归一分配落库 } from "../enterprise/assign-five-db";
-import { 卡点脱离沟通 } from "../project/blocker";
+import { 卡点脱离沟通 } from "@/lib/biz-core/blocker-owner";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask"; import { 项目在公海 } from "@/lib/project-core/pool-cond";

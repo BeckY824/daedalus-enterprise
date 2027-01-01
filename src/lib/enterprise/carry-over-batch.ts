@@ -5,7 +5,8 @@
 import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
-import { 卡点随项目换人, 挪认领, 转让接手理由 } from "@/lib/project/blocker";
+import { 卡点随项目换人 } from "@/lib/project/blocker";
+import { 挪认领, 转让接手理由 } from "@/lib/biz-core/blocker-owner";
 import { 重复待办随项目换人 } from "@/lib/enterprise/repeat-todo-owner";
 import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 转让痕, 将回收提醒跟着换人 } from "@/lib/project-core/db";

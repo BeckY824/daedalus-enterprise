@@ -98,7 +98,8 @@ import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, typ
 import { 进公海后负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 进公海清组员, 进公海关主题 } from "@/lib/biz-core/pool-owner";
 import { 历史负责人, 一批id数 } from "@/lib/project-core/pool-owner";
 import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/biz-core/self-reminders";
-import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
+import { 卡点随项目换人 } from "./blocker";
+import { 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "@/lib/biz-core/blocker-owner";
 import { 项目有未裁定异议, 等确认的分错线, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "@/lib/biz-core/carry-tasks";
 import { 换负责人 } from "@/lib/project-core/owner-write";
