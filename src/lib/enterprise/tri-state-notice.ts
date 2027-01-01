@@ -383,10 +383,10 @@ function 分组(们: readonly 自动收了[], org: 组织) {
  * 夜扫一批里同一位负责人的客户不拆（tri-state-db.ts 按负责人分批），所以一位负责人当晚一条。
  * key = tri-pooled:<夜扫那一晚>:<本人|代收|抄送>:<收件人>（E-838）：同一晚同一人同一种只一条；重跑 / 断了重跑时从当晚留痕重建这一晚全部客户、重新分组，把这位那一组写回已有那条（不留底，E-838）
  */
-export async function 已回公海通知(们: readonly 自动收了[], org: 组织, 今天: string, 日标?: string): Promise<void> {
-  await 在一轮里((轮) => 攒已回公海(轮, 们, org, 今天, 日标));
+export async function 已回公海通知(们: readonly 自动收了[], org: 组织, 今天: string, 日标?: string, 夜里 = false): Promise<void> {
+  await 在一轮里((轮) => 攒已回公海(轮, 们, org, 今天, 日标, 夜里));
 }
-async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: 组织, 今天: string, 日标?: string): Promise<void> {
+async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: 组织, 今天: string, 日标: string | undefined, 夜里: boolean): Promise<void> {
   const { 本, 代, 抄 } = 分组(们, org);
   // 同晚重跑才会用到：这一晚全部客户（从留痕重建）按同一套规则分好组，第一次遇到已有那条时才取一次
   let 当晚: ReturnType<typeof 分组> | null = null;
@@ -421,7 +421,7 @@ async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: �
         按rowId改家数和名(有.id, 条们.length, 条名);
         continue;
       }
-      await 轮.记([u], 种, 条名, { kind: "回收", title, body, link: "/pool", key }, 条们.length);
+      await 轮.记([u], 种, 条名, { kind: "回收", title, body, link: "/pool", key, 早上再推: 夜里 }, 条们.length);
     }
   };
   await 发("本人", 本);

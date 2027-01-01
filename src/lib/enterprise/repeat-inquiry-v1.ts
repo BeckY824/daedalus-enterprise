@@ -474,6 +474,8 @@ export async function 审二次新建(me: { id: string }, gateId: string, 批: b
 /** 钟上：待审批满 24 小时（从提交时刻算）直接转总管理一次（不逐级；没有总管理给系统管理员） */
 export async function 扫二次新建超时(现在: Date = new Date()): Promise<number> {
   if (!能力("dedup-trace")) { 记夜扫没跑("二次新建审批"); return 0; }
+  await 刷新公司自定日();
+  if (在夜里(现在)) return 0; // 夜里到点的等免打扰结束后第一遍再办（E-1786）
   const 们 = await prisma.entRepeatCreateGate.findMany({ where: { status: "待审批" } });
   if (!们.length) return 0;
   const org = await 读组织();

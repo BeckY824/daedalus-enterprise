@@ -28,10 +28,12 @@ import { 原负责人上级, 系统管理员们 } from "./tri-state-people";
 import { 是项目线 } from "./assign-line";
 import { 拦下, 合并事务选项, 并发失败话, 刚被改过话, type 合并人 } from "./customer-merge";
 import { 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
-import { 到期时刻, 到期了, 到期话, 等待工作日 } from "./merge-request";
+import { 申请到期, 到期了, 到期话, 等待工作日 } from "./merge-request";
 import { 跨并通知 } from "./project-merge-request-notice";
 import { 管理员暂停接收问题 } from "./receive-pause";
 import { 拦的原因, 撤回过的跨并对, 撤回过不能直接并话, 读项目, 现在交给, 执行项目合并, 读快照, 比四项, 四项, 变动话, type 快照, type 变动项, type 项目快照, type 跨并信息, type 项目行, type 项目合并完 } from "./project-merge";
+import { 刷新公司自定日 } from "./cn-workday";
+import { 在夜里 } from "./quiet-hours";
 
 type 库 = PrismaClient;
 type Tx = Prisma.TransactionClient;
@@ -177,7 +179,7 @@ export async function 发起跨负责人并(db: 库, 留下id: string, 并掉id:
       const 判 = await 发起前判(tx, 留下id, 并掉id, me, org, 交给, false);
       if (!判.ok) throw new 拦下(判.原因.join("；"));
       const 快 = await 读快照(tx, 判.A, 判.B);
-      const expiresAt = 到期时刻(现在);
+      const expiresAt = 申请到期(现在);
       const 单 = await tx.entProjectMergeRequest.create({
         data: {
           fromProjectId: 判.B.id, fromOwnerId: 判.B.ownerId, intoProjectId: 判.A.id, intoOwnerId: 判.A.ownerId, customerId: 判.A.customerId, byUserId: me.id,
@@ -336,6 +338,8 @@ export async function 撤回跨并申请(db: 库, requestId: string, me: 合并�
  */
 export async function 扫过期跨并申请(db: 库, 现在: Date = new Date()): Promise<number> {
   if (!有规矩("查重合并")) return 0;
+  await 刷新公司自定日();
+  if (在夜里(现在)) return 0; // 夜里到点的等免打扰结束后第一遍再办（E-1786）
   const 们 = await db.entProjectMergeRequest.findMany({ where: { status: { in: [跨并状态.待确认, 跨并状态.执行中] }, expiresAt: { lte: 现在 } }, select: { id: true, status: true, fromProjectId: true, intoProjectId: true, byUserId: true } });
   let n = 0;
   for (const r of 们) {
