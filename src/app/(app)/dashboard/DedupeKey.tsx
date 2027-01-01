@@ -16,7 +16,7 @@ import DedupeClaimKey from "@/components/customer/DedupeClaimKey";
 import SalesClaimKey from "@/components/customer/SalesClaimKey";
 import RestoreInvalidKey from "@/components/customer/RestoreInvalidKey";
 import RequestRestoreKey from "@/components/customer/RequestRestoreKey";
-import RepeatInquiryKey from "../customers/RepeatInquiryKey";
+import RepeatInquiryKey from "@/components/customer/RepeatInquiryKey";
 import { 向导能选类型, 号码类型叫法, 查重提示, 二次新建放行, type 号码类型 } from "@/lib/biz-core/contact-format";
 import { 退回公海提示, 在公海短话 } from "@/lib/project-core/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";

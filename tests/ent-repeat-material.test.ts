@@ -22,7 +22,7 @@ describe("录入材料缺的", () => {
   it("向导三处撞号确认卡（号码撞号两处 + 名称撞号一处）都带材料必填，卡里「是」先查再交", () => {
     const w = readFileSync("src/app/(app)/projects/new/ProjectWizard.tsx", "utf8");
     expect((w.match(/取材料=\{取录入材料\} 材料必填/g) ?? []).length).toBe(3);
-    const a = readFileSync("src/app/(app)/projects/new/AttachEntry.tsx", "utf8");
+    const a = readFileSync("src/components/project/AttachEntry.tsx", "utf8");
     expect(a.indexOf("录入材料缺的(材料, 露出.联系人免填)")).toBeGreaterThan(0);
     expect(a.indexOf("录入材料缺的(材料, 露出.联系人免填)")).toBeLessThan(a.indexOf("确认重复咨询(露出.撞号id!"));
   });

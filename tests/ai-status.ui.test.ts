@@ -31,9 +31,9 @@ const plugin: Plugin = { name: "ai-status-boundaries", setup(b) {
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
-  stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
+  stub(/project\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/(^|\/)RestoreInvalidKey$/, "export default function R(){return null}");
-  stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
+  stub(/customer\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

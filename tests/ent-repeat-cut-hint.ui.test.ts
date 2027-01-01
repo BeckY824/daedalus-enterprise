@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "repeat-cut", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';
-    import A from '@/app/(app)/projects/new/AttachEntry';
+    import A from '@/components/project/AttachEntry';
     const root=createRoot(document.getElementById('root'));
     window.__render=(原文)=>root.render(<A key={原文.length} 露出={{撞号id:'x',客户id:'a',负责人:{姓名:'甲'},客户状态:'活跃',键类型:'手机号'}} 取材料={()=>({原文})}/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

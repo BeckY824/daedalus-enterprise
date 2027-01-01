@@ -18,7 +18,7 @@ const 桩: Plugin = { name: "ui22", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){(window.__pushed??=[]).push(u)},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,...p}){return <a {...p}/>}");
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");

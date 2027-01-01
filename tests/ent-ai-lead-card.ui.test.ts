@@ -32,9 +32,9 @@ const plugin: Plugin = { name: "ai-lead-card-boundaries", setup(b) {
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async(挂,f,类,票)=>{(window.__传??=[]).push({挂,名:f.name,票});return{ok:true}};");
   stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
-  stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
+  stub(/project\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/(^|\/)RestoreInvalidKey$/, "export default function R(p){return <button data-testid='restore-stub' onClick={()=>p.恢复了(window.__恢复回,window.__恢复提示,window.__已不在)}>恢复有效</button>}");
-  stub(/customers\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>!window.__不建&&p.建了&&p.建了('已交给销售')}/>}");
+  stub(/customer\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>!window.__不建&&p.建了&&p.建了('已交给销售')}/>}");
   stub(/(^|\/)DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'>{p.卡上指定了人?'，卡上指定的人不生效':''}</span>}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

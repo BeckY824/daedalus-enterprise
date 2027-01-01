@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "t0605-assign-line", setup(b) {
   stub(/dashboard\/apply$/, 补全动作桩("src/app/(app)/dashboard/apply.ts"));
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{},标名片图=()=>{},记下名片原图=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}export const 负责人说法=()=>'',我名下入口=()=>null;");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}export const 负责人说法=()=>'',我名下入口=()=>null;");
   stub(/customers\/(RescueKey|RestoreInvalidKey|RepeatInquiryKey|DedupeClaimKey)$/, "export default function R(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

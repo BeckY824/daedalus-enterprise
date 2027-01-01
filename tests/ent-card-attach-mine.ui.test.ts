@@ -21,9 +21,9 @@ const plugin: Plugin = { name: "ai-lead-card-boundaries", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
   stub(/(^|\/)candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
   stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
-  stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
+  stub(/project\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/(^|\/)RestoreInvalidKey$/, "export default function R(p){return <button data-testid='restore-stub' onClick={()=>p.恢复了(window.__恢复回,window.__恢复提示,window.__已不在)}>恢复有效</button>}");
-  stub(/customers\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>!window.__不建&&p.建了&&p.建了('已交给销售')}/>}");
+  stub(/customer\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>!window.__不建&&p.建了&&p.建了('已交给销售')}/>}");
   stub(/(^|\/)DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'>{p.卡上指定了人?'，卡上指定的人不生效':''}</span>}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{(window.__交 ??= []).push(o??{});if(!o||!o.记到客户)return{ok:false,error:'客户名撞上',我名下客户:{id:'c1',name:'甲公司'}};await new Promise(r=>setTimeout(r,100));return{ok:true,...(o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");

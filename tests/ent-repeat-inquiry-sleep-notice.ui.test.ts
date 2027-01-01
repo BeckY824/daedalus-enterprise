@@ -50,7 +50,7 @@ beforeAll(async () => {
           import zhCN from 'antd/locale/zh_CN';
           import { BusinessProvider } from '@/lib/business-client';
           import { DEFAULT_BUSINESS } from '@/lib/business-config';
-          import RepeatInquiryKey from '@/app/(app)/customers/RepeatInquiryKey';
+          import RepeatInquiryKey from '@/components/customer/RepeatInquiryKey';
           let root;
           window.__render = (p) => (root ??= createRoot(document.getElementById('root'))).render(
             <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>

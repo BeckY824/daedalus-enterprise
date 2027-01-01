@@ -14,7 +14,7 @@ let browser: Browser, bundle: string;
 const 图 = process.env.SHOT_DIR;
 const plugin: Plugin = { name: "ent-home-list-new", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, `import {useSyncExternalStore} from 'react';
     const L=new Set();const 换=(u)=>{history.replaceState(null,'',u);L.forEach(f=>f())};
     const R={refresh(){},push:换,replace:换,prefetch(){}};

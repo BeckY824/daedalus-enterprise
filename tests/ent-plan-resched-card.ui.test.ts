@@ -30,7 +30,7 @@ const plugin: Plugin = { name: "plan-resched", setup(b) {
   stub(/dashboard\/apply$/, "export const applyProposal=async p=>{window.__交.push(p);return await window.__回()};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/(RescueKey|RestoreInvalidKey|RepeatInquiryKey|DedupeClaimKey|SalesClaimKey)$/, "export default function R(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

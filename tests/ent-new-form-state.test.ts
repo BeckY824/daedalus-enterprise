@@ -1,6 +1,7 @@
 /** T-1214：查号结果 → 表单能办什么（纯函数）。七种结果各一条，加「换号码后旧结果作废」「查重没回来不能存」 */
 import { expect, it } from "vitest";
-import { 判定表单, type 判定入参, 重复咨询去向话 } from "@/app/(app)/projects/new/new-form-state";
+import { 判定表单, type 判定入参 } from "@/app/(app)/projects/new/new-form-state";
+import { 重复咨询去向话 } from "@/lib/enterprise/repeat-material";
 import type { 查号码结果 } from "@/actions/number-actions";
 
 const 查 = (状态: string, 撞: object | null = null, 多: object = {}) =>

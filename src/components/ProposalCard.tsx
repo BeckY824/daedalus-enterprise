@@ -1,7 +1,7 @@
 "use client";
 
 import { 去价链 } from "@/packs/price-cards"; import { 提醒未计入 } from "@/components/NotCountedTag";
-import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
+import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import AttachEntry from "@/components/project/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { 下一步选择器属性 } from "@/lib/project-core/next-step-picker";
 import { 选择器取值 } from "@/lib/project-core/next-step-time";
@@ -70,7 +70,7 @@ import { 新线索来源, 新线索要下一步, 新线索企业, 新线索取�
 export { 新线索来源, 新线索要下一步, 新线索企业 }; export type { 新线索企业格 } from "@/components/new-lead-context";
 import DedupeClaimKey from "@/components/customer/DedupeClaimKey";
 import SalesClaimKey from "@/components/customer/SalesClaimKey";
-import RepeatInquiryKey from "@/app/(app)/customers/RepeatInquiryKey";
+import RepeatInquiryKey from "@/components/customer/RepeatInquiryKey";
 import RescueKey from "@/components/customer/RescueKey";
 import RestoreInvalidKey from "@/components/customer/RestoreInvalidKey";
 import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";

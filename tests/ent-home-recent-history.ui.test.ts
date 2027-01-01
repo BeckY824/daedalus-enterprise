@@ -15,7 +15,7 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "home-recent", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   // 路由：push / replace 改地址并通知重画，?c= 变了页面就换对话（和真页面一样由外面把 会话 递进来）
   stub(/^next\/navigation$/, "import {useSyncExternalStore} from 'react';const 听=new Set();const 去=(u)=>{history.pushState(null,'',u);听.forEach(f=>f())};const r={refresh(){},push:去,replace:去,prefetch(){}};export const useRouter=()=>r;export const usePathname=()=>'/dashboard';const 订=(f)=>{听.add(f);return()=>听.delete(f)};export const useSearchParams=()=>new URLSearchParams(useSyncExternalStore(订,()=>location.search));");
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");

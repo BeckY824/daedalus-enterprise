@@ -47,7 +47,7 @@
   "src/app/(app)/customers/CustomersView.tsx": 13,
   "src/components/customer/DedupeClaimKey.tsx": 2,
   "src/app/(app)/customers/ProjectOnlyBlock.tsx": 4,
-  "src/app/(app)/customers/RepeatInquiryKey.tsx": 2,
+  "src/components/customer/RepeatInquiryKey.tsx": 2,
   "src/app/(app)/customers/TransferItemized.tsx": 2,
   "src/app/(app)/customers/[id]/ContactForm.tsx": 1,
   "src/app/(app)/customers/[id]/ContactLinks.tsx": 1,
