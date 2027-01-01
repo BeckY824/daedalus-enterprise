@@ -1,6 +1,6 @@
 "use client";
 
-import TransferModal from "./TransferModal"; import HandoverWaiting from "../../customers/[id]/HandoverWaiting"; import { 发起项目移交 } from "../project-handover-actions"; import { 送出话, 移交中灰话, type 转法, type 项目移交行 } from "@/lib/biz-core/project-handover-text"; import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
+import TransferModal from "./TransferModal"; import HandoverWaiting from "@/components/customer/HandoverWaiting"; import { 发起项目移交 } from "../project-handover-actions"; import { 送出话, 移交中灰话, type 转法, type 项目移交行 } from "@/lib/biz-core/project-handover-text"; import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving"; import { 列表种of } from "@/lib/list-return";
 import PastedChatAsk from "@/components/PastedChatAsk"; import ReplyDraftBox from "@/components/ReplyDraftBox"; import { 像一段聊天, 要问聊天 } from "@/lib/enterprise/chat-shape";
 import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/biz-core/finance-states";
