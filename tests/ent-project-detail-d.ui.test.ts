@@ -6,7 +6,7 @@ import { 展开缺项 } from "./helpers/miss-open";
 import { describe, expect, it } from "vitest";
 import { chromium, type Page } from "playwright";
 import { 必填叫法, 必填项名们 } from "@/lib/biz-core/required";
-import { 装页面, browser, open, 覆盖, 窗变量, 盖, 点空处 } from "./helpers/project-detail-page";
+import { 装页面, browser, open, 覆盖, 窗变量, 盖, 点空处, 换浏览器 } from "./helpers/project-detail-page";
 
 装页面();
 
@@ -1346,7 +1346,7 @@ it("日期、号码、金额在 1024 / 390 不从中间折行", async () => {
 });
 
 it("详情页各列：白模块左右露出的底一样宽、列缝 10；出条时条不裁、离模块和白壳边各 ≥4", async () => {
-  const 原 = browser; browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  const 原 = browser; 换浏览器(await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] }));
   try {
     for (const w of [1440, 1280, 900]) for (const h of [560, 2400]) {
       const { page } = await open(true, w, undefined, true);
@@ -1362,7 +1362,7 @@ it("详情页各列：白模块左右露出的底一样宽、列缝 10；出条�
       for (const s of r.条) expect([s.裁掉, s.槽, s.槽左 >= 末.x + 末.宽, s.槽右离壳 + 4 >= 4], `${w}x${h} ${s.框}`).toEqual([0, 14, true, true]);
       await page.close();
     }
-  } finally { await browser.close(); browser = 原; }
+  } finally { await browser.close(); 换浏览器(原); }
 }, 120_000);
 
 for (const 清 of [true, false]) {

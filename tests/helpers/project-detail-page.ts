@@ -9,6 +9,8 @@ import path from "node:path";
    「记一条沟通」是主按钮；窄于 630 的容器退一栏。开关关闭时照原来一列摆、960 宽、没有提成和「记一条沟通」主按钮。
    P11 commit #3：三个竖条——应用导航 | 中栏项目名单（ProjectRoster，照客户记录页）| 项目详情，见文末「三栏」那几条 */
 export let browser: Browser, bundle: string;
+/** 个别用例要换一个带滚动条的浏览器：导入方不能直接给 browser 赋值，走这里换、用完换回 */
+export const 换浏览器 = (b: Browser) => { browser = b; };
 const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   // 教练主题（11-17）的动作：服务端那串（prisma、通知）进不了浏览器包
