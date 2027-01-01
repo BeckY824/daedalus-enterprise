@@ -1,6 +1,7 @@
 {
   "actions/finance-people-actions.ts": 2,
   "actions/global-search.ts": 1,
+  "actions/handover-actions.ts": 1,
   "actions/notice-actions.ts": 1,
   "app/(app)/@pane/roster-data.ts": 1,
   "app/(app)/channels/page.tsx": 2,
@@ -11,7 +12,6 @@
   "app/(app)/customers/[id]/project-zone.ts": 1,
   "app/(app)/customers/[id]/restricted.ts": 4,
   "app/(app)/customers/actions.ts": 19,
-  "actions/handover-actions.ts": 1,
   "app/(app)/customers/import-actions.ts": 6,
   "app/(app)/customers/merge-actions.ts": 9,
   "app/(app)/customers/page.tsx": 1,

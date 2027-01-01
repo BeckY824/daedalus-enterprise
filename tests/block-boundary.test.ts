@@ -72,7 +72,6 @@ const 可引装配表的底座 = [
   "src/lib/enterprise/carry-over-db.ts",
   "src/lib/enterprise/channel-main.ts", // 改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/enterprise/digest-round.ts",
-  "src/actions/handover-accept.ts", // 接手那段从 app/customers 搬来（T-1798），引客户历史装配口
   "src/lib/enterprise/legacy-transfer.ts",
   "src/lib/enterprise/log-read.ts",
   "src/lib/enterprise/merge-owner-return.ts",
@@ -136,6 +135,7 @@ type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 const 可引装配表的页面 = [
   "src/actions/feishu-connect-actions.ts", // 飞书连接的动作从 settings/org-actions.ts 搬来（T-1798）
   "src/actions/finance-people-actions.ts", // 财务指定人的动作从 settings/org-actions.ts 搬来（T-1798）
+  "src/actions/handover-accept.ts", // 接手那段从 app/customers 搬来（T-1798），引客户历史装配口
   "src/actions/notice-actions.ts",
   "src/actions/project-settle-actions.ts", // 结算动作从 projects/actions.ts 搬来（T-1798）
   "src/app/(app)/customers/CustomerForm.tsx",
