@@ -1,0 +1,132 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`财务看板改走写口：通知和操作记录逐条不变 > 丢单撤变更和开票申请，连跑两次还是那几条 1`] = `
+{
+  "记录": [
+    "{"userId":"s1","userName":"名s1","action":"contract-change-withdraw","entityId":"p1","summary":"项目「编造订单一」丢单了，等审的合同变更已自动撤回","detail":"{\\"变更\\":\\"ch1\\"}"}",
+    "{"userId":"s1","userName":"名s1","action":"invoice-ask-withdraw","entityId":"p1","summary":"项目「编造订单一」的开票申请：项目丢单，自动撤回","detail":"{\\"申请\\":\\"iq1\\"}"}",
+  ],
+  "记录条数": 2,
+  "通知": [
+    "{"userId":"fin","dedupeKey":"contract-change:ch1:已撤回:1900118800000","kind":"合同变更","title":"项目「编造订单一」丢单了，等审的合同变更已自动撤回","body":"","link":"/projects/p1","readAt":null,"createdAt":"2030-03-19T02:46:40.000Z","feishuStatus":"没推","feishuError":"只发站内"}",
+    "{"userId":"fin","dedupeKey":"contract-change:ch1:待审:1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":"2030-03-19T02:46:40.000Z","createdAt":"2027-01-01T00:42:43.599Z","feishuStatus":"待推","feishuError":null}",
+    "{"userId":"fin","dedupeKey":"invoice-ask:iq1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":"2030-03-19T02:46:40.000Z","createdAt":"2027-01-01T00:42:43.599Z","feishuStatus":"待推","feishuError":null}",
+    "{"userId":"fin","dedupeKey":"invoice-ask:iq1:已撤回","kind":"财务待办","title":"项目「编造订单一」的开票申请：项目丢单，自动撤回","body":"","link":"/projects/p1","readAt":null,"createdAt":"2030-03-19T02:46:40.000Z","feishuStatus":"没推","feishuError":"只发站内"}",
+    "{"userId":"make","dedupeKey":"ship-ready:sh1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":null,"createdAt":"2027-01-01T00:42:43.599Z","feishuStatus":"待推","feishuError":null}",
+    "{"userId":"s1","dedupeKey":"contract-change:ch1:已撤回:1900118800000","kind":"合同变更","title":"项目「编造订单一」丢单了，等审的合同变更已自动撤回","body":"","link":"/projects/p1","readAt":null,"createdAt":"2030-03-19T02:46:40.000Z","feishuStatus":"没推","feishuError":"只发站内"}",
+    "{"userId":"s1","dedupeKey":"invoice-ask:iq1:已撤回","kind":"财务待办","title":"项目「编造订单一」的开票申请：项目丢单，自动撤回","body":"","link":"/projects/p1","readAt":null,"createdAt":"2030-03-19T02:46:40.000Z","feishuStatus":"没推","feishuError":"只发站内"}",
+  ],
+}
+`;
+
+exports[`财务看板改走写口：通知和操作记录逐条不变 > 到期提醒没人登录照样发，重跑不多发，收齐后合并行标已读 > 发出 1`] = `
+{
+  "记录": [],
+  "记录条数": 0,
+  "通知": [
+    "{"userId":"fin","dedupeKey":"dueitem:fin:due:st1:2030-03-28:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"2030-03-28T02:46:40.000Z","createdAt":"2030-03-28T02:46:40.000Z","feishuStatus":"没推","feishuError":"飞书推送没开"}",
+    "{"userId":"fin","dedupeKey":"fin-remind:2030-03-28","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":null,"createdAt":"2030-03-28T02:46:40.000Z","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
+    "{"userId":"s1","dedupeKey":"dueitem:fin:due:st1:2030-03-28:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"2030-03-28T02:46:40.000Z","createdAt":"2030-03-28T02:46:40.000Z","feishuStatus":"没推","feishuError":"飞书推送没开"}",
+    "{"userId":"s1","dedupeKey":"fin-remind:2030-03-28","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":null,"createdAt":"2030-03-28T02:46:40.000Z","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
+  ],
+}
+`;
+
+exports[`财务看板改走写口：通知和操作记录逐条不变 > 到期提醒没人登录照样发，重跑不多发，收齐后合并行标已读 > 收齐 1`] = `
+{
+  "记录": [],
+  "记录条数": 0,
+  "通知": [
+    "{"userId":"fin","dedupeKey":"dueitem:fin:due:st1:2030-03-28:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"2030-03-28T02:46:40.000Z","createdAt":"2030-03-28T02:46:40.000Z","feishuStatus":"没推","feishuError":"飞书推送没开"}",
+    "{"userId":"fin","dedupeKey":"fin-remind:2030-03-28","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"1970-01-01T00:00:00.000Z","createdAt":"2030-03-28T02:46:40.000Z","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
+    "{"userId":"s1","dedupeKey":"dueitem:fin:due:st1:2030-03-28:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"2030-03-28T02:46:40.000Z","createdAt":"2030-03-28T02:46:40.000Z","feishuStatus":"没推","feishuError":"飞书推送没开"}",
+    "{"userId":"s1","dedupeKey":"fin-remind:2030-03-28","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"1970-01-01T00:00:00.000Z","createdAt":"2030-03-28T02:46:40.000Z","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
+  ],
+}
+`;
+
+exports[`财务看板改走写口：通知和操作记录逐条不变 > 发货带节点的记号：记下、查得到 1`] = `
+{
+  "查": [
+    true,
+    false,
+    {
+      "logisticsStatus": "运输中",
+      "trackingNo": "编造单号",
+    },
+    null,
+  ],
+  "记录": [
+    "{"userId":"s1","userName":"名s1","action":"shipment-push","entityId":"p1","summary":"发货这一步带动节点：生产备货 → 物流运输","detail":"{\\"来由\\":\\"sh1\\",\\"从\\":{\\"phase\\":\\"订单\\",\\"node\\":\\"生产备货\\"},\\"到\\":{\\"phase\\":\\"订单\\",\\"node\\":\\"物流运输\\"}}"}",
+    "{"userId":"s1","userName":"名s1","action":"shipment-push","entityId":"p1","summary":"放行时记下上一批的物流状态和单号","detail":"{\\"来由\\":\\"before:sh1:1900118800000\\",\\"物流\\":\\"运输中\\",\\"单号\\":\\"编造单号\\"}"}",
+    "{"userId":"s1","userName":"名s1","action":"shipment-push","entityId":"p1","summary":"放行时这一单已经过了生产备货（开通前的单）","detail":"{\\"来由\\":\\"past:sh1:1900118800000\\"}"}",
+  ],
+  "记录条数": 3,
+  "通知": [],
+}
+`;
+
+exports[`财务看板改走写口：通知和操作记录逐条不变 > 发起、撤回合同变更各留一条记录 1`] = `
+{
+  "记录": [
+    "{"userId":"s1","userName":"名s1","action":"contract-change-start","entityId":"p1","summary":"发起合同变更（改金额）（编造订单一）","detail":"{\\"变更\\":\\"<id>\\",\\"原因\\":\\"编造\\"}"}",
+    "{"userId":"s1","userName":"名s1","action":"contract-change-withdraw","entityId":"p1","summary":"撤回了合同变更（编造订单一）","detail":"{\\"变更\\":\\"<id>\\"}"}",
+  ],
+  "记录条数": 2,
+  "通知": [
+    "{"userId":"fin","dedupeKey":"contract-change:<id>:待审:1900118800000","kind":"合同变更","title":"合同变更等财务审：编造订单一","body":"","link":"/invoicing?tab=%E5%BE%85%E5%8A%9E&todo=%E5%90%88%E5%90%8C%3A<id>","readAt":"2030-03-18T02:46:40.000Z","createdAt":"2027-01-01T00:42:43.801Z","feishuStatus":"没推","feishuError":"飞书推送没开"}",
+  ],
+}
+`;
+
+exports[`财务看板改走写口：通知和操作记录逐条不变 > 取消叫停发货、提醒提成，恢复后收起，再取消再发 > 再取消 1`] = `
+{
+  "记录": [],
+  "记录条数": 0,
+  "通知": [
+    "{"userId":"fin","dedupeKey":"commission-cancel:p1:1900118800000","kind":"财务待办","title":"项目「编造订单一」取消了，提成已经算定；如果已经发过，请处理","body":"","link":"/projects/p1?card=project-commission-fold#project-commission-fold","readAt":"2030-03-21T02:46:40.000Z","createdAt":"2030-03-19T02:46:40.000Z","feishuStatus":"没推","feishuError":"只发站内"}",
+    "{"userId":"fin","dedupeKey":"commission-cancel:p1:1900378000000","kind":"财务待办","title":"项目「编造订单一」取消了，提成已经算定；如果已经发过，请处理","body":"","link":"/projects/p1?card=project-commission-fold#project-commission-fold","readAt":null,"createdAt":"2030-03-22T02:46:40.000Z","feishuStatus":"没推","feishuError":"只发站内"}",
+    "{"userId":"fin","dedupeKey":"contract-change:ch1:待审:1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":null,"createdAt":"2027-01-01T00:42:43.655Z","feishuStatus":"待推","feishuError":null}",
+    "{"userId":"fin","dedupeKey":"invoice-ask:iq1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":null,"createdAt":"2027-01-01T00:42:43.655Z","feishuStatus":"待推","feishuError":null}",
+    "{"userId":"make","dedupeKey":"ship-ready:sh1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":"2030-03-19T02:46:40.000Z","createdAt":"2027-01-01T00:42:43.655Z","feishuStatus":"待推","feishuError":null}",
+  ],
+}
+`;
+
+exports[`财务看板改走写口：通知和操作记录逐条不变 > 取消叫停发货、提醒提成，恢复后收起，再取消再发 > 取消 1`] = `
+{
+  "记录": [],
+  "记录条数": 0,
+  "通知": [
+    "{"userId":"fin","dedupeKey":"commission-cancel:p1:1900118800000","kind":"财务待办","title":"项目「编造订单一」取消了，提成已经算定；如果已经发过，请处理","body":"","link":"/projects/p1?card=project-commission-fold#project-commission-fold","readAt":null,"createdAt":"2030-03-19T02:46:40.000Z","feishuStatus":"没推","feishuError":"只发站内"}",
+    "{"userId":"fin","dedupeKey":"contract-change:ch1:待审:1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":null,"createdAt":"2027-01-01T00:42:43.655Z","feishuStatus":"待推","feishuError":null}",
+    "{"userId":"fin","dedupeKey":"invoice-ask:iq1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":null,"createdAt":"2027-01-01T00:42:43.655Z","feishuStatus":"待推","feishuError":null}",
+    "{"userId":"make","dedupeKey":"ship-ready:sh1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":"2030-03-19T02:46:40.000Z","createdAt":"2027-01-01T00:42:43.655Z","feishuStatus":"待推","feishuError":null}",
+  ],
+}
+`;
+
+exports[`财务看板改走写口：通知和操作记录逐条不变 > 取消叫停发货、提醒提成，恢复后收起，再取消再发 > 恢复 1`] = `
+{
+  "记录": [],
+  "记录条数": 0,
+  "通知": [
+    "{"userId":"fin","dedupeKey":"commission-cancel:p1:1900118800000","kind":"财务待办","title":"项目「编造订单一」取消了，提成已经算定；如果已经发过，请处理","body":"","link":"/projects/p1?card=project-commission-fold#project-commission-fold","readAt":"2030-03-21T02:46:40.000Z","createdAt":"2030-03-19T02:46:40.000Z","feishuStatus":"没推","feishuError":"只发站内"}",
+    "{"userId":"fin","dedupeKey":"contract-change:ch1:待审:1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":null,"createdAt":"2027-01-01T00:42:43.655Z","feishuStatus":"待推","feishuError":null}",
+    "{"userId":"fin","dedupeKey":"invoice-ask:iq1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":null,"createdAt":"2027-01-01T00:42:43.655Z","feishuStatus":"待推","feishuError":null}",
+    "{"userId":"make","dedupeKey":"ship-ready:sh1","kind":"财务待办","title":"原来那条","body":"","link":"/","readAt":"2030-03-19T02:46:40.000Z","createdAt":"2027-01-01T00:42:43.655Z","feishuStatus":"待推","feishuError":null}",
+  ],
+}
+`;
+
+exports[`财务看板改走写口：通知和操作记录逐条不变 > 取消后对数：发给财务和负责人，差额变了旧条让出键 1`] = `
+{
+  "记录": [],
+  "记录条数": 0,
+  "通知": [
+    "{"userId":"fin","dedupeKey":"cancel-invoice:p1:1900032400000:CNY:2000:过:2282c139-4613-453a-9750-caf792300960","kind":"财务待办","title":"项目「编造订单一」已开票比留下的多 ¥20，请作废或开红字","body":"","link":"/projects/p1","readAt":"2030-03-20T02:46:40.000Z","createdAt":"2027-01-01T00:42:43.709Z","feishuStatus":"没推","feishuError":"只发站内"}",
+    "{"userId":"fin","dedupeKey":"cancel-invoice:p1:1900032400000:CNY:4000","kind":"财务待办","title":"项目「编造订单一」已开票比留下的多 ¥40，请作废或开红字","body":"","link":"/projects/p1","readAt":null,"createdAt":"2027-01-01T00:42:43.717Z","feishuStatus":"没推","feishuError":"只发站内"}",
+    "{"userId":"s1","dedupeKey":"cancel-refund:p1:1900032400000:CNY:3000","kind":"财务待办","title":"项目「编造订单一」还有 ¥30 要退，请登记退款","body":"","link":"/projects/p1","readAt":null,"createdAt":"2027-01-01T00:42:43.713Z","feishuStatus":"没推","feishuError":"只发站内"}",
+  ],
+}
+`;
