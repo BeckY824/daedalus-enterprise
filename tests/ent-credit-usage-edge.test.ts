@@ -1,6 +1,6 @@
 // T-0208 补用例：计量上下文用量累计与落库校验的边界（纯函数，不碰数据库）
 import { describe, expect, it } from "vitest";
-import { 在计量里, 记模型用量, 取实测用量, type 计量上下文 } from "@/lib/enterprise/credit-meter-ctx";
+import { 在计量里, 记模型用量, 取实测用量, type 计量上下文 } from "@/lib/credit-meter-ctx";
 
 const 新 = (): 计量上下文 => ({ token: 0, 次数: 0, 估算次数: 0 });
 const 跑 = async (fn: () => void): Promise<计量上下文> => {
