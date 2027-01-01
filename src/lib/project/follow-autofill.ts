@@ -5,7 +5,6 @@
  * 不看「写入前确认」（那是粘贴聊天入口的开关）。
  */
 import { prisma } from "@/lib/prisma";
-import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 做项目卡, type 项目卡撤销, type 画像回执项 } from "@/lib/agent/apply-project";
 import { 自动填入开着, 自动推进开着 } from "@/lib/agent/paste-autofill";
@@ -13,6 +12,7 @@ import type { 项目卡 } from "@/lib/agent/project-proposals";
 import type { BusinessConfig } from "@/lib/business-config";
 import { 取画像建议, 原话在 } from "./profile-suggest";
 import { 有记号 } from "./follow-autofill-mark";
+import { 读放权档, 推进问 } from "@/lib/project/ai-level";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 /** 只填刚记的沟通：记下到收到请求超过这么久的，照旧只出建议卡 */
@@ -20,12 +20,12 @@ export const 直写时限毫秒 = 10 * 60_000;
 
 type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
 type 我 = { id: string; name: string; role: string };
-export type 已填回执 = { 项目: string; 项目名: string; 画像项: 画像回执项[]; /** 带推进时不能整条撤 */ 可撤: boolean; /** 推到了哪个节点（没推不带） */ 推进?: string; /** 撤回号：回执 × 掉后刷新不再出凭它认 */ 号?: string; /** 等模型时节点变了，只填没推 */ 节点变了?: true; 撤销?: 项目卡撤销 };
+export type 已填回执 = { /** 常规自动：必填齐了、没代推，问一句（T-0662） */ 问?: string; 项目: string; 项目名: string; 画像项: 画像回执项[]; /** 带推进时不能整条撤 */ 可撤: boolean; /** 推到了哪个节点（没推不带） */ 推进?: string; /** 撤回号：回执 × 掉后刷新不再出凭它认 */ 号?: string; /** 等模型时节点变了，只填没推 */ 节点变了?: true; 撤销?: 项目卡撤销 };
 export type 补画像结果 = { 卡: 画像卡 | null; 已填?: 已填回执 };
 
 /** 能直接写时回沟通原文，否则 null：授权含且开关开、本人刚记的沟通（不是售后回访）、挂在本人负责且不在公海的这个项目上 */
 async function 能直接写(me: 我, projectId: string, followUpId: string, 收到: number): Promise<string | null> {
-  if (!有规矩("跟进") || !projectId || !followUpId || !自动填入开着() || (await 视图中跳过())) return null;
+  if (!projectId || !followUpId || !自动填入开着() || (await 视图中跳过()) || (await 读放权档(projectId)) !== "常规自动") return null; // 不是企业版回空，也不填
   const 沟通 = await prisma.followUp.findFirst({
     where: { id: followUpId, ownerId: me.id, afterSale: false, createdAt: { gte: new Date(收到 - 直写时限毫秒) }, projectNode: { projectId, project: { ownerId: me.id, ...项目不在公海 } } },
     select: { content: true },
@@ -51,10 +51,14 @@ export async function 沟通后补画像(me: 我, b: BusinessConfig, projectId: 
   const 余卡: 画像卡 | null = 余项.length ? { ...卡, 条们: 余项 } : null;
   if (!空项.length) return { 卡: 余卡 };
   try {
-    const r = await 做项目卡({ ...卡, 条们: 空项 }, me, b, { 来源: "沟通自动填", ...(自动推进开着() ? {} : { 不推进: true }), ...(原节点 ? { 原节点 } : {}) });
+    // 企业版常规自动一律不代推（T-0662），齐了只问一句
+    const 档 = await 读放权档(projectId);
+    if (档 === "每步都问") return { 卡 }; // 等模型时改的档：不写，整张建议卡给人点
+    const r = await 做项目卡({ ...卡, 条们: 空项 }, me, b, { 来源: "沟通自动填", ...(!档 && 自动推进开着() ? {} : { 不推进: true }), ...(原节点 ? { 原节点 } : {}) });
     if (r.ok && r.画像项?.length) {
       const 节点 = r.推进 ? (await prisma.project.findUnique({ where: { id: projectId }, select: { node: true } }))?.node : undefined;
-      return { 卡: 余卡, 已填: { 项目: projectId, 项目名: 卡.targetName, 画像项: r.画像项, 可撤: !!r.撤销, ...(节点 ? { 推进: 节点 } : {}), ...(r.号 ? { 号: r.号 } : {}), ...(r.节点变了 ? { 节点变了: r.节点变了 } : {}), ...(r.撤销 ? { 撤销: r.撤销 } : {}) } };
+      const 问 = 档 && !r.节点变了 && (await 推进问(me, projectId)) || undefined;
+      return { 卡: 余卡, 已填: { ...(问 ? { 问 } : {}), 项目: projectId, 项目名: 卡.targetName, 画像项: r.画像项, 可撤: !!r.撤销, ...(节点 ? { 推进: 节点 } : {}), ...(r.号 ? { 号: r.号 } : {}), ...(r.节点变了 ? { 节点变了: r.节点变了 } : {}), ...(r.撤销 ? { 撤销: r.撤销 } : {}) } };
     }
   } catch (e) {
     console.warn("[沟通自动填] 没写成（已忽略，不影响沟通）：", (e as Error | null)?.name ?? "未知错误");

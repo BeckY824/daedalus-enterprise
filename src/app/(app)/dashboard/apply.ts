@@ -92,7 +92,7 @@ export type 首条附件票 = { followUpId: string; 票: string };
  * 不新建客户，卡上的项目和首条沟通走 给客户建项目 挂到这位客户上（限定层、同事只读、公海先领取、只读角色都在那里判）；
  * 卡上的联系人和号码不带过去（要加到这位客户的联系人里，去客户页加）
  */
-export type 确认选项 = { /** 建客户卡画出来时系统补的几格（T-1672 出卡留底） */ 初稿?: Record<string, unknown>; /** 出卡时服务端算的原话段号（T-1431），确认时原样交回 */ 段号?: string; /** 对话键 + 卡片编号（T-1361）：同一张卡只落一次库；老卡不传 */ 卡号?: string; /** 回款卡：点过「照记」时带看过的那几笔的 id（packs/finance/lib/payment-dup.ts） */ 照记回款?: string[]; 首条附件?: boolean; /** 同一批（合并确认 / 飞书记待办）里前面已写进项目下一步的客户：这张 add_plan 同客户的退回写客户计划，不覆盖（只会降级、不放宽权限） */ 同批已占客户?: string[]; /** 飞书记待办：这几张待办出自记在哪个项目上的沟通（T-1360）；卡上没选项目时挂它 */ 来源项目?: string; /** 这一批里同一客户不止一张跟进计划卡：项目下一步只让更近的进（T-1364） */ 同批多张?: boolean; /** 同批前面那张写进的项目：这张没指明项目就沿用它（同 projectId 一样由服务端核） */ 同批项目?: string; /** 来源沟通是售后回访：它挂的那个交付结清项目，计划卡只进客户跟进计划（T-1381） */ 回访项目?: string; 记到客户?: string; /** 客户名看着像人名、人确认是单位的那个名字（T-0724） */ 确认单位名?: 确认单位名; /** 记到已有客户时几位联系人认不出来、人在卡上点的那一下（T-0727） */ 首联?: { 联系人Id?: string; 记进程?: boolean }; /** 浏览器自报的标记，只进审计记录、不当权限依据；第二步（自动填入）在服务端另判直写开关 / 写前确认 / 切换视图（paste-autofill.ts） */ 来源?: "粘贴直写" };
+export type 确认选项 = { /** 建客户卡画出来时系统补的几格（T-1672 出卡留底） */ 初稿?: Record<string, unknown>; /** 出卡时服务端算的原话段号（T-1431），确认时原样交回 */ 段号?: string; /** 对话键 + 卡片编号（T-1361）：同一张卡只落一次库；老卡不传 */ 卡号?: string; /** 回款卡：点过「照记」时带看过的那几笔的 id（packs/finance/lib/payment-dup.ts） */ 照记回款?: string[]; 首条附件?: boolean; /** 同一批（合并确认 / 飞书记待办）里前面已写进项目下一步的客户：这张 add_plan 同客户的退回写客户计划，不覆盖（只会降级、不放宽权限） */ 同批已占客户?: string[]; /** 飞书记待办：这几张待办出自记在哪个项目上的沟通（T-1360）；卡上没选项目时挂它 */ 来源项目?: string; /** 这一批里同一客户不止一张跟进计划卡：项目下一步只让更近的进（T-1364） */ 同批多张?: boolean; /** 同批前面那张写进的项目：这张没指明项目就沿用它（同 projectId 一样由服务端核） */ 同批项目?: string; /** 来源沟通是售后回访：它挂的那个交付结清项目，计划卡只进客户跟进计划（T-1381） */ 回访项目?: string; 记到客户?: string; /** 客户名看着像人名、人确认是单位的那个名字（T-0724） */ 确认单位名?: 确认单位名; /** 记到已有客户时几位联系人认不出来、人在卡上点的那一下（T-0727） */ 首联?: { 联系人Id?: string; 记进程?: boolean }; /** 浏览器自报的标记，只进审计记录、不当权限依据；第二步（自动填入）在服务端另判直写开关 / 写前确认 / 切换视图（paste-autofill.ts） */ 来源?: "粘贴直写" | "飞书直写" };
 /**
  * 同事号：市场成员撞上同事名下的客户（重复咨询第一步 · 出口 C），卡上给「在 X 名下新建线索」（customers/repeat-inquiry-actions.ts）；
  * 交销售 = 负责人接不了指定分配，键写「请上级指定销售」（直属上级手动指定、客户不动）
@@ -301,7 +301,7 @@ async function 确认一次(input: Proposal, me: Awaited<ReturnType<typeof requi
   改期结果.delete(卡键);
   let r: ApplyResult | undefined;
   try {
-    r = await 做这张卡(input, me, 选项?.首条附件 === true, typeof 选项?.记到客户 === "string" && 选项.记到客户 && 选项.记到客户.length <= 256 ? 选项.记到客户 : undefined, 选项?.来源 === "粘贴直写" ? "粘贴直写" : undefined, Array.isArray(选项?.同批已占客户) ? 选项.同批已占客户.filter((x) => typeof x === "string") : [], 选项?.确认单位名, 选项?.首联, Array.isArray(选项?.照记回款) ? 选项.照记回款 : undefined, typeof 选项?.来源项目 === "string" ? 选项.来源项目 : undefined, 选项?.同批多张 === true, typeof 选项?.同批项目 === "string" && 选项.同批项目.length <= 64 ? 选项.同批项目 : undefined, typeof 选项?.回访项目 === "string" && 选项.回访项目.length <= 64 ? 选项.回访项目 : undefined);
+    r = await 做这张卡(input, me, 选项?.首条附件 === true, typeof 选项?.记到客户 === "string" && 选项.记到客户 && 选项.记到客户.length <= 256 ? 选项.记到客户 : undefined, 选项?.来源 === "粘贴直写" || 选项?.来源 === "飞书直写" ? 选项.来源 : undefined, Array.isArray(选项?.同批已占客户) ? 选项.同批已占客户.filter((x) => typeof x === "string") : [], 选项?.确认单位名, 选项?.首联, Array.isArray(选项?.照记回款) ? 选项.照记回款 : undefined, typeof 选项?.来源项目 === "string" ? 选项.来源项目 : undefined, 选项?.同批多张 === true, typeof 选项?.同批项目 === "string" && 选项.同批项目.length <= 64 ? 选项.同批项目 : undefined, typeof 选项?.回访项目 === "string" && 选项.回访项目.length <= 64 ? 选项.回访项目 : undefined);
     // 粘贴直写第二步（E-1084）：跟进真写成了才跑；自己吞错，不影响已经写成的跟进
     if (r.ok && 选项?.来源 === "粘贴直写" && input?.kind === "add_followup" && r.撤销?.kind === "add_followup") r = await 带自动填入(r, me, r.撤销.id).catch(() => r as ApplyResult); // 补画像出任何错都不让已经写成的跟进显示失败
     // 算不出来不挡：写已经成了，「查看」照旧去项目页
@@ -503,7 +503,7 @@ async function 带自动填入(r: Extract<ApplyResult, { ok: true }>, me: Awaite
 
 const 卡上来源 = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 60) : "");
 
-async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>, 要传附件 = false, 记到客户?: string, 来源?: "粘贴直写", 同批已占客户: string[] = [], 确认?: 确认单位名, 首联?: 确认选项["首联"], 照记回款?: string[], 来源项目?: string, 同批多张 = false, 同批项目?: string, 回访项目?: string): Promise<ApplyResult> {
+async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>, 要传附件 = false, 记到客户?: string, 来源?: "粘贴直写" | "飞书直写", 同批已占客户: string[] = [], 确认?: 确认单位名, 首联?: 确认选项["首联"], 照记回款?: string[], 来源项目?: string, 同批多张 = false, 同批项目?: string, 回访项目?: string): Promise<ApplyResult> {
   const b = await getBusiness();
   // 全页面 AI 的项目类卡（推进节点、卡点、回款、验证、联系人、删客户）：在 lib/agent/apply-project.ts，同样只转给页面上的 server action
   if (是项目卡(input?.kind)) {
@@ -631,7 +631,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
       title: p.title || null,
       content: p.content,
       status: "已完成",
-      occurredAt: p.occurredAt, 不在客户页: true, ...(p.contactId ? { contactId: p.contactId } : {}),
+      occurredAt: p.occurredAt, 不在客户页: true, ...(来源 ? { 直写: true } : {}), ...(p.contactId ? { contactId: p.contactId } : {}),
     });
     // 记上了、顺带把项目按必填推了一格：卡上落印那句带上推到哪（不悄悄推，11-20）；撤销只删这条沟通、推回不去，照实说
     const 推话 = r.ok ? 自动推进话of(r) : null;

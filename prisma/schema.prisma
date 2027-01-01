@@ -1072,6 +1072,8 @@ model Project {
   name                 String
   customerId           String
   customer             Customer                  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// 放权档（企业版，T-0662）：空 = 常规自动；只认「每步都问」「常规自动」（lib/project/ai-level.ts）
+  aiLevel              String?
   /// 主联系人，可空；联系人删了置空
   contactId            String?
   contact              Contact?                  @relation(fields: [contactId], references: [id], onDelete: SetNull)

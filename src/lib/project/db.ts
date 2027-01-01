@@ -2431,7 +2431,7 @@ async function 往前进来的(tx: Prisma.TransactionClient, p: { id: string; ph
  * 节点推进没生效由调用方先挡（按必填推进 开头挡了）。
  * 已读：渲染路径（项目页 load.ts）已经读好的 读必填数据 结果，传了就不再读；写库路径（按必填推进）不传，用 tx 现读
  */
-export async function 自动推得到(tx: Prisma.TransactionClient, 规则: 组织规则, me: { id: string }, p: Project, 已读?: () => Promise<必填数据>): Promise<{ phase: string; node: string } | null> {
+export async function 自动推得到(tx: Prisma.TransactionClient, 规则: 组织规则, me: { id: string }, p: Project, 已读?: () => Promise<必填数据>, 换阶段也算 = false): Promise<{ phase: string; node: string } | null> {
   if (!节点推进生效(规则)) return null;
   // 节点推进不管的项目不自动推（项目按必填走：默认全部都管；设置成只管新建的时看 createdAt）；已结束、在公海的不推
   if (p.pooledAt || p.result || !项目按必填走(规则, p)) return null;
@@ -2448,7 +2448,7 @@ export async function 自动推得到(tx: Prisma.TransactionClient, 规则: 组�
   if (!字典of(有规矩("项目")).节点们[下.phase].includes(本套名(p.node, 字典of(有规矩("项目"))))&& 下.phase === p.phase) return null; // 停在别阶段节点上的不自动推，等人点（T-1375）
   // [待客户定 A] 下一格换了阶段（线索→商机、商机→订单）不自动推：企业版跨阶段退不回去（nodes.ts 改节点问题），停在本格，
   // 等人点「完成节点」（项目页、看板都先弹确认）；项目页提示「必填齐了，点「完成节点」进商机 / 订单」。同阶段内照旧自动推一格
-  if (有规矩("项目") && 下.phase !== p.phase) return null;
+  if (有规矩("项目") && 下.phase !== p.phase && !换阶段也算) return null; // 换阶段也算：只拿来问一句（T-0662），不推
   // 退回来的节点不推（退回一般是要重做）
   if (!(await 往前进来的(tx, p)) || (await 项目口.发货堵走(tx, p, 下)) || (await 项目口.推进低价话(tx, p, 下))) return null;
   // 财务项没齐不自动推（T-0573）：和手动推同一个判断，只读不发提醒

@@ -76,13 +76,14 @@ beforeEach(async () => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("直接填空项", () => {
-  it("负责人本人刚记的沟通：空项写上、推一格、留自动记号", async () => {
+  // T-0662 口径变了：企业版常规自动只写字段、不代推（齐了只问一句），所以照常可撤
+  it("负责人本人刚记的沟通：空项写上、不代推、留自动记号", async () => {
     const r = await 调();
     expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "价格认可" });
     expect(r.卡).toBeNull();
     expect(r.已填?.画像项.map((x) => x.键)).toEqual(["budgetLevel", "priceSense"]);
-    expect(r.已填?.可撤).toBe(false);
-    expect([mocks.推进调用, await 记号()]).toEqual([1, 1]);
+    expect(r.已填?.可撤).toBe(true);
+    expect([mocks.推进调用, await 记号()]).toEqual([0, 1]);
     const 日志 = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply" } });
     expect(日志.summary.startsWith("AI 按沟通自动填入")).toBe(true);
   });
@@ -112,9 +113,10 @@ describe("直接填空项", () => {
 describe("原话要在沟通里找得到才直接写", () => {
   const 只价格 = async (来源: string) => { mocks.回 = { 建议: [{ ...价格, 来源 }] }; return 调(); };
   it.each([["原话对得上", "价格也能接受"], ["只差标点和空白", "预算批下来了。价格 也能接受！"]])("%s：直接写", async (_, 来源) => {
+  // T-0662 口径变了：直接写之后不代推
     const r = await 只价格(来源);
     expect((await 读()).priceSense).toBe("价格认可");
-    expect([r.卡, r.已填?.画像项.length, mocks.推进调用]).toEqual([null, 1, 1]);
+    expect([r.卡, r.已填?.画像项.length, mocks.推进调用]).toEqual([null, 1, 0]);
   });
   it("对不上：不写不推，留在建议卡让人确认", async () => {
     const r = await 只价格("客户觉得很便宜");
@@ -125,9 +127,10 @@ describe("原话要在沟通里找得到才直接写", () => {
 });
 
 describe("一条沟通只写一次、最多推一格", () => {
-  it("同一沟通并发两次：只写一次只推一格", async () => {
+  // T-0662 口径变了：并发也只写一次，企业版不代推
+  it("同一沟通并发两次：只写一次、不代推", async () => {
     const 两 = await Promise.all([调(), 调()]);
-    expect([mocks.推进调用, await 记号()]).toEqual([1, 1]);
+    expect([mocks.推进调用, await 记号()]).toEqual([0, 1]);
     expect(两.filter((r) => r.已填)).toHaveLength(1);
     expect(await prisma.auditLog.count({ where: { action: "ai_apply" } })).toBe(1);
   });
@@ -135,7 +138,8 @@ describe("一条沟通只写一次、最多推一格", () => {
     await 调();
     mocks.回 = { 建议: [{ 键: "demandStatus", 值: "需求明确", 来源: "x" }] };
     await 调();
-    expect([mocks.模型次数, (await 读()).demandStatus, mocks.推进调用]).toEqual([1, null, 1]);
+    // T-0662：不代推，所以推进次数是 0
+    expect([mocks.模型次数, (await 读()).demandStatus, mocks.推进调用]).toEqual([1, null, 0]);
   });
   it("记号写失败：整笔回滚，沟通照旧、给回建议卡", async () => {
     await prisma.$executeRawUnsafe(`CREATE TRIGGER t0814_boom BEFORE INSERT ON AuditLog WHEN NEW.action = 'ai_profile_auto' BEGIN SELECT RAISE(ABORT, 'boom'); END`);
