@@ -79,6 +79,18 @@ it.each([1440, 390])("%i 宽：回执写项目、项名和新值，不自动收�
   } finally { await page.close(); }
 });
 
+it("在项目页的补画像记录里退了：这张跟着写已撤回，别的记录的不动（T-1884）", async () => {
+  const page = await 开(390, 回执);
+  try {
+    await page.getByTestId("profile-filled-receipt").waitFor();
+    const 喊 = (号: string) => page.evaluate(([n, 号, projectId]) => { window.dispatchEvent(new CustomEvent(n, { detail: { 号, projectId, 全退: true, 退了: [], 没退: [] } })); }, ["ent-profile-undone", 号, 回执.撤销!.projectId] as const);
+    await 喊("别的号");
+    expect(await page.getByRole("button", { name: "撤回这几项" }).count()).toBe(1);
+    await 喊(回执.撤销!.号);
+    await page.getByTestId("profile-filled-undone").waitFor();
+  } finally { await page.close(); }
+});
+
 it("推进了的：写明推到哪、去哪退，没有撤回钮", async () => {
   const page = await 开(390, { ...回执, 可撤: false, 撤销: undefined, 推进: "方案敲定" });
   try {
