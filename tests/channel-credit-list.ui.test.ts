@@ -54,10 +54,12 @@ it("四种都出；协助奖写待确认；金额只在渠道提成行，看不�
     行(4, { 种类: "小额奖", customerId: null, 客户名: null, 项目名: null, 金额: null }),
     行(5, { 金额: null }),
     行(6, { 金额: [] }),
+    行(7, { 种类: "协助奖", 要市场管理确认: true, customerId: null, 客户名: null, 项目名: null, 金额: null }),
   ] }]);
   await page.locator("[data-credit-row]").first().waitFor();
   const 字 = await page.locator("[data-credit-row]").allInnerTexts();
-  expect(字).toHaveLength(6);
+  expect(字).toHaveLength(7);
+  expect(字[6]).toContain("待确认，由看得到这位客户的市场管理或系统管理员定");
   expect(字[0]).toContain("1,200");
   expect(字[0]).toContain("2023-11-15");
   expect(字[1]).toContain("—");
@@ -318,7 +320,7 @@ it("导出：只交筛后的全部行（跨页也在），表里看不到的客�
     const w = window as unknown as { __取: () => unknown; __导: (k: string[]) => unknown; __键: string[][] };
     w.__键 = [];
     w.__取 = () => ({ ok: true, 行: x });
-    w.__导 = (k) => { w.__键.push(k); return { ok: true, 行: x.filter((r) => k.includes(r.键)) }; };
+    w.__导 = (k) => { w.__键.push(k); return { ok: true, 行: x.filter((r) => k.includes(r.键)), 没了: w.__键.length === 2 ? 3 : 0 }; };
   }, 们);
   await page.addScriptTag({ content: bundle });
   await page.getByRole("button", { name: "渠道归属" }).click();
@@ -331,6 +333,7 @@ it("导出：只交筛后的全部行（跨页也在），表里看不到的客�
   const 表 = await 导一次();
   const 键 = await page.evaluate(() => (window as unknown as { __键: string[][] }).__键);
   expect(键.map((k) => k.length)).toEqual([62, 2]);
+  await page.getByText("另有 3 行名单上已经变了").waitFor();
   const 格 = 表;
   expect(格[1].slice(0, 3)).toEqual(["小额奖", "你看不到这位客户", ""]);
   expect(格[2][1]).toBe("=1+1"); // 当公式读的话这里是空的

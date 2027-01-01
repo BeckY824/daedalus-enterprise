@@ -80,7 +80,7 @@ export default function CreditList({ 取, 钱, 定, 导 }: { 取: () => Promise<
                 <div className="muted">
                   {r.种类} · {归谁(r)} · <span className="nowrap">{日(r)}</span> · {r.理由}
                   {r.提示 && ` · ${r.提示}`}
-                  {r.要市场管理确认 && " · 待市场管理确认"}
+                  {r.要市场管理确认 && (r.customerId ? " · 待市场管理确认" : " · 待确认，由看得到这位客户的市场管理或系统管理员定")}
                 </div>
                 {r.种类 === "协助奖" && r.customerId && r.项目Id && r.来访Id && (
                   <CreditAssistOk key={`${r.项目Id}:${r.来访Id}`} 确认={r.确认} 项目Id={r.项目Id} 来访Id={r.来访Id} 定={视图中 ? undefined : 定} 定了={() => 读(true)} />
