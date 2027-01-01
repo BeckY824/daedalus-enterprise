@@ -8,7 +8,7 @@ import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 免打扰开关key, 设免打扰, 推出夜里 } from "@/lib/enterprise/quiet-hours";
 import { 申请到期, 到期时刻, 到期了 } from "@/lib/enterprise/merge-expiry";
 import { 扫过期合并申请, 申请状态 } from "@/lib/enterprise/merge-request";
-import { 扫过期跨并申请 } from "@/lib/enterprise/project-merge-request";
+import { 扫过期跨并申请, 跨并暂停中的项目 } from "@/lib/enterprise/project-merge-request";
 import { 扫二次新建超时 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 钟上分错线提醒 } from "@/lib/enterprise/line-fix";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
@@ -60,6 +60,20 @@ describe("合并申请", () => {
     vi.setSystemTime(早上);
     expect(await 扫过期合并申请(raw, 早上)).toBe(1);
     expect((await raw.entMergeRequest.findUniqueOrThrow({ where: { id: r.id } })).status).toBe(申请状态.已失效);
+  });
+});
+
+describe("夜里还在等：别处判的和点确认时一致", () => {
+  it("存着夜里到期的跨并申请：夜里照样算在等，早上到点才算过期；免打扰关着当场过期", async () => {
+    await raw.user.create({ data: { id: "k1", email: "k1@x", name: "k1", title: "", role: "sales", password: "x" } });
+    const c = await raw.customer.create({ data: { name: "编造丁", phone: "", salesOwnerId: "k1" } });
+    const [甲, 乙] = await Promise.all(["编造甲项", "编造乙项"].map((name) => raw.project.create({ data: { name, customerId: c.id, ownerId: "k1", creatorId: "k1" } })));
+    await raw.entProjectMergeRequest.create({ data: { fromProjectId: 甲.id, intoProjectId: 乙.id, byUserId: "k1", fromOwnerId: "k1", status: "待确认", at: new Date(夜.getTime() - 86_400_000), expiresAt: new Date(夜.getTime() - 3_600_000) } as never });
+    const 暂停 = async (t: Date) => (await 跨并暂停中的项目(raw, [甲.id, 乙.id], t)).size;
+    expect(await 暂停(夜)).toBe(2);
+    expect(await 暂停(早上)).toBe(0);
+    设免打扰(null, false);
+    expect(await 暂停(夜)).toBe(0);
   });
 });
 

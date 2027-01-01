@@ -11,6 +11,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 回收站保留天数 } from "./soft-delete-core";
 
+import { 还没到期条件 } from "./merge-expiry";
 import { 项目单, 单已合并 } from "./merge-kinds";
 /** 合并单 kind：项目合并（同一张 EntCustomerMerge，fromId / intoId 是项目 id）；取值在 merge-kinds.ts */
 export { 项目单 };
@@ -73,7 +74,7 @@ export async function 换客户合并拦(db: 读单 & Pick<Prisma.TransactionCli
   const 单 = (await 项目合并单们(db, [projectId], 现在)).get(projectId);
   if (!单) {
     const 申请 = await db.entProjectMergeRequest.findFirst({
-      where: { status: { in: ["待确认", "执行中"] }, expiresAt: { gt: 现在 }, OR: [{ fromProjectId: projectId }, { intoProjectId: projectId }] },
+      where: { status: { in: ["待确认", "执行中"] }, ...还没到期条件(现在), OR: [{ fromProjectId: projectId }, { intoProjectId: projectId }] },
       select: { status: true },
     });
     return !申请 ? null : 申请.status === "执行中" ? 合并申请执行中话 : 合并申请待确认话;

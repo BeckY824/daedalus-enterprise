@@ -21,5 +21,6 @@ export function 到期时刻(发起: Date, 工作日 = 等待工作日): Date {
 }
 /** 新申请存的到期时刻：算出来落在夜里的推到免打扰结束（E-1786），通知里写的、点同意时判的都是这一刻 */
 export const 申请到期 = (发起: Date): Date => 推出夜里(到期时刻(发起));
-/** 改之前发起的单子存的可能还是夜里的时刻：夜里先不算到期，和钟上那一遍一致 */
+/** 查库用的「还在等」（状态另外写）和 到期了 同一口径。改之前发起的单子存的可能还是夜里的时刻：夜里先不算到期，和钟上那一遍一致 */
+export const 还没到期条件 = (现在: Date): { expiresAt?: { gt: Date } } => (在夜里(现在) ? {} : { expiresAt: { gt: 现在 } });
 export const 到期了 = (r: { expiresAt: Date }, 现在: Date) => 现在.getTime() >= r.expiresAt.getTime() && !在夜里(现在);

@@ -28,7 +28,7 @@ import { 原负责人上级, 系统管理员们 } from "./tri-state-people";
 import { 是项目线 } from "./assign-line";
 import { 拦下, 合并事务选项, 并发失败话, 刚被改过话, type 合并人 } from "./customer-merge";
 import { 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
-import { 申请到期, 到期了, 到期话, 等待工作日 } from "./merge-request";
+import { 申请到期, 到期了, 到期话, 等待工作日 } from "./merge-request"; import { 还没到期条件 } from "./merge-expiry";
 import { 跨并通知 } from "./project-merge-request-notice";
 import { 管理员暂停接收问题 } from "./receive-pause";
 import { 拦的原因, 撤回过的跨并对, 撤回过不能直接并话, 读项目, 现在交给, 执行项目合并, 读快照, 比四项, 四项, 变动话, type 快照, type 变动项, type 项目快照, type 跨并信息, type 项目行, type 项目合并完 } from "./project-merge";
@@ -392,7 +392,7 @@ export async function 钟上扫过期跨并申请(现在: Date = new Date()): Pr
 export async function 跨并暂停中的项目(db: Pick<库, "entProjectMergeRequest">, ids: readonly string[], 现在: Date = new Date()): Promise<Set<string>> {
   if (!ids.length) return new Set();
   // 一句里 ids 要出现两次（from / into），每段 400 个 → 最多 800 个参数；同一张申请可能在两段里都命中，下面按 Set 收，重复无碍
-  const 行 = await 分段查([...ids], (段) => db.entProjectMergeRequest.findMany({ where: { OR: [{ fromProjectId: { in: 段 } }, { intoProjectId: { in: 段 } }], status: { in: [跨并状态.待确认, 跨并状态.执行中] }, expiresAt: { gt: 现在 } }, select: { fromProjectId: true, intoProjectId: true } }), { 每段: 400 });
+  const 行 = await 分段查([...ids], (段) => db.entProjectMergeRequest.findMany({ where: { OR: [{ fromProjectId: { in: 段 } }, { intoProjectId: { in: 段 } }], status: { in: [跨并状态.待确认, 跨并状态.执行中] }, ...还没到期条件(现在) }, select: { fromProjectId: true, intoProjectId: true } }), { 每段: 400 });
   const 要 = new Set(ids);
   return new Set(行.flatMap((x) => [x.fromProjectId, x.intoProjectId]).filter((id) => 要.has(id)));
 }
