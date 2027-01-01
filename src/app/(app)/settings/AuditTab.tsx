@@ -90,7 +90,7 @@ const ENTITY_LABEL: Record<string, string> = {
   EntBlockerReason: "阻碍原因", EntProjectPayment: "回款", EntDictItem: "字典", EntOrgSync: "通讯录同步", EntConn: "连接设置",
   EntChannelMain: "主渠道", EntDupeHit: "重复客户处理", EntCoachTopic: "教练主题", EntCoachRecording: "点评录音", EntScript: "话术", EntScriptScene: "话术场景", EntPlaybook: "打法", EntRecordingStar: "录音加精", EntSkillScore: "能力打分",
   // 合并台账导出（12-02，lib/enterprise/merge-ledger.ts）
-  EntCustomerMerge: "合并台账", ReconSheet: "财务核对表",
+  EntCustomerMerge: "合并台账", ReconSheet: "财务核对表", EntChannelCredit: "渠道归属名单",
 };
 const 是补画像 = (r: AuditRow) => r.action === "ai_apply" && !!r.detail && r.detail.includes('"画像"');
 

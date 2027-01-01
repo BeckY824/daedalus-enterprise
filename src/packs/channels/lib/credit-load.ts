@@ -31,6 +31,8 @@ export type 名单行 = {
   理由: string;
   提示?: string;
   要市场管理确认: boolean;
+  /** 只有协助奖有；还没定的为 null */
+  确认?: { ok: boolean; note: string | null; byUserId: string; at: number } | null;
   /** 只有渠道提成有；看不到金额的人为 null，没填成交金额（库里是 0）为空数组 */
   金额: { 币种: string; 数: number }[] | null;
 };
@@ -77,6 +79,9 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
   const 渠道ids = [...new Set([...访行.map((v) => v.channelId), ...客户们.map((c) => c.attributionChannelId ?? c.channelId)].filter((x): x is string => !!x))];
   const 认得 = new Set((await 分段查(渠道ids, (段) => prisma.channel.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id));
   const 历任 = await 读历任([...认得], { entChannelTenure: prisma.entChannelTenure, entTenure: 读人员("渠道", "不限范围").entTenure });
+
+  const 定过 = await 分段查(成交行.map((p) => p.id), (段) => prisma.entChannelCreditOk.findMany({ where: { projectId: { in: 段 } } }));
+  const 确认表 = new Map(定过.map((d) => [`${d.projectId}:${d.visitId}`, { ok: d.ok, note: d.note, byUserId: d.byUserId, at: d.at.getTime() }]));
 
   const org = await 权限组织();
   const 会遮 = !!金额遮角色(org, 看的人.id);
@@ -135,9 +140,12 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
         const 键 = j.种类 === "贡献奖" ? j.种类 : j.种类 === "小额奖" ? `${j.种类}:${j.给}` : `${j.种类}:${j.因来访Id}`;
         if (记过.has(键)) continue;
         记过.add(键);
+        const projectId = j.种类 === "协助奖" ? 单!.p.id : null;
+        const 确认 = projectId ? 确认表.get(`${projectId}:${j.因来访Id}`) ?? null : undefined;
         出.push({
-          种类: j.种类, customerId: c.id, projectId: j.种类 === "协助奖" ? 单!.p.id : null, 给: j.给, 时刻: j.时刻, 因来访Id: j.因来访Id,
-          理由: 果.理由, 要市场管理确认: j.要市场管理确认, 金额: null,
+          种类: j.种类, customerId: c.id, projectId, 给: j.给, 时刻: j.时刻, 因来访Id: j.因来访Id,
+          理由: 果.理由, 要市场管理确认: j.要市场管理确认 && !确认, 金额: null,
+          ...(确认 === undefined ? {} : { 确认 }),
         });
       }
     }

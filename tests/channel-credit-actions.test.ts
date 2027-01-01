@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
-import { listChannelCredits } from "@/packs/channels/ui/credit-actions";
+import { exportChannelCredits, listChannelCredits } from "@/packs/channels/ui/credit-actions";
 
 const 起 = new Date(1_700_020_000_000).getTime();
 const 天 = (n: number) => new Date(起 + n * 86_400_000);
@@ -59,6 +59,23 @@ beforeEach(async () => {
   await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 销售.id, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "", at: 天(5) } });
 });
 afterEach(() => vi.unstubAllEnvs());
+
+describe("归属名单导出", () => {
+  const 导 = async (me: 人, 键们: string[]) => { Object.assign(mocks.user, me); 忘掉企业版范围(); return exportChannelCredits(键们); };
+  const 日志数 = () => prisma.auditLog.count({ where: { action: "export", entity: "EntChannelCredit" } });
+  it("只给点名的行、和名单同样遮，记一行导出日志；名单外的键不给", async () => {
+    const 单 = await 看(市管);
+    if (!单.ok) throw new Error(单.error);
+    const r = await 导(市管, [单.行[0].键, "没有这行"]);
+    expect(r).toEqual({ ok: true, 行: [单.行[0]] });
+    expect(await 日志数()).toBe(1);
+  });
+  it("销售被拒；一行都对不上时不记日志", async () => {
+    expect((await 导(销售, ["x"])).ok).toBe(false);
+    expect((await 导(市管, ["没有这行"])).ok).toBe(false);
+    expect(await 日志数()).toBe(0);
+  });
+});
 
 describe("归属名单动作", () => {
   it("销售直接调被拒", async () => {

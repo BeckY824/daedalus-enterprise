@@ -3815,6 +3815,19 @@ model EntChannelVisit {
   @@index([customerId, at])
 }
 
+/// T-1629 协助奖确认：市场管理对一条协助奖定算或不算（渠道包自己的表）。改主意存新的，过程看操作记录。不建外键
+model EntChannelCreditOk {
+  id        String   @id @default(cuid())
+  projectId String
+  visitId   String
+  ok        Boolean
+  note      String?
+  byUserId  String
+  at        DateTime
+
+  @@unique([projectId, visitId])
+}
+
 /// T-1629 标无效留痕：每标一次一条，恢复时补上恢复时刻和人（客户上的 poolInvalidAt 恢复就清空，这里留着）。不建外键
 model EntPoolInvalidLog {
   id           String    @id @default(cuid())
