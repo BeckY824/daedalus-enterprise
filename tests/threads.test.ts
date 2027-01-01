@@ -15,7 +15,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 列对话, 读对话, 新建对话, 落一轮, 重命名对话, 删除对话 } from "@/app/(app)/dashboard/threads";
+import { 列对话, 读对话, 新建对话, 落一轮, 重命名对话, 删除对话 } from "@/actions/chat-threads";
 
 let 甲: { id: string };
 let 乙: { id: string };

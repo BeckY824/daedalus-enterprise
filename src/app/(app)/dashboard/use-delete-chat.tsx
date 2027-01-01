@@ -6,7 +6,7 @@ import { 带人 } from "@/lib/list-return";
 import { showUndo } from "@/components/UndoBar";
 import { 删掉对话的屏, 新起一屏, 当前对话, 首页屏 } from "@/lib/home-thread";
 import { clearJob } from "@/lib/ai-jobs";
-import { 删除对话 } from "./threads";
+import { 删除对话 } from "@/actions/chat-threads";
 
 /**
  * 删一条对话：不问，点了就从列表拿走，出撤销条（components/UndoBar），过了时限才真删。

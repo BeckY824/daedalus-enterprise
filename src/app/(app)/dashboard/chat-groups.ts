@@ -1,5 +1,5 @@
 import { beijingDay } from "@/lib/business-clock";
-import type { 对话概要 } from "./threads";
+import type { 对话概要 } from "@/actions/chat-threads";
 
 export type 组名 = "今天" | "本周" | "更早";
 

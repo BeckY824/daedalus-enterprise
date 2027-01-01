@@ -25,7 +25,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 读对话 } from "@/app/(app)/dashboard/threads";
+import { 读对话 } from "@/actions/chat-threads";
 
 let 甲 = "", 乙 = "";
 let 留着 = "", 转走 = "", 公海 = "";

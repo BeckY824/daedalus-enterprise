@@ -19,7 +19,7 @@ import type { StreamJob } from "./ai-stream";
 import { 去裸JSON } from "./bare-json";
 import { 认背调状态, type 背调状态 } from "./research/state";
 
-/** 库里的一条消息。落库那头见 dashboard/threads.ts */
+/** 库里的一条消息。落库那头见 actions/chat-threads.ts */
 export type 历史消息 = {
   id: string;
   role: "user" | "assistant";

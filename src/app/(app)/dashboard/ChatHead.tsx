@@ -7,8 +7,8 @@ import { ArrowLeftOutlined, CloseOutlined, EllipsisOutlined, FormOutlined } from
 import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane } from "@/lib/middle-pane";
 import { 新起一屏, 首页屏 } from "@/lib/home-thread";
-import { 聚焦问话框 } from "./home-look";
-import { 重命名对话 } from "./threads";
+import { 聚焦问话框 } from "@/components/home-look";
+import { 重命名对话 } from "@/actions/chat-threads";
 import { useDeleteChat } from "./use-delete-chat";
 import TodoChip, { type 抽屉内容 } from "./TodoChip";
 import { 真回车 } from "@/lib/enter-key";
