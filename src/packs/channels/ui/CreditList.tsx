@@ -1,6 +1,6 @@
 "use client";
 
-/** 渠道页「渠道归属」钮和抽屉里的名单（T-1629 癸）：只看不改；取数和谁能看在服务端动作 */
+/** 渠道页「渠道归属」钮和抽屉里的名单（T-1629 癸）：只看不改；取数和谁能看在服务端动作。动作由页面传进来，客户端包不直接引它 */
 import { useState } from "react";
 import Link from "next/link";
 import { Button, Pagination, Skeleton, Space } from "antd";
@@ -8,7 +8,7 @@ import FilterSelect from "@/components/FilterSelect";
 import SideDrawer from "@/components/kit/SideDrawer";
 import { beijingDay } from "@/lib/business-clock";
 import { 合计文字 } from "@/lib/currency";
-import { listChannelCredits } from "@/packs/channels/ui/credit-actions";
+import type { 归属名单结果 } from "@/packs/channels/ui/credit-actions";
 import type { 归属显示行 } from "@/packs/channels/lib/credit-list";
 
 const 每页 = 50;
@@ -16,7 +16,7 @@ const 日 = (r: 归属显示行) => beijingDay(new Date(r.时刻));
 const 归谁 = (r: 归属显示行) => r.给名 ?? "由部门分配";
 const 选项 = (值们: string[]) => 值们.map((v) => ({ value: v, label: v }));
 
-export default function CreditList() {
+export default function CreditList({ 取 }: { 取: () => Promise<归属名单结果> }) {
   const [开, set开] = useState(false);
   const [行, set行] = useState<归属显示行[] | null>(null);
   const [错, set错] = useState(false);
@@ -29,7 +29,7 @@ export default function CreditList() {
     set错(false);
     set行(null);
     try {
-      const r = await listChannelCredits();
+      const r = await 取();
       if (r.ok) set行(r.行);
       else set错(true);
     } catch {

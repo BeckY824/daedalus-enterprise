@@ -9,14 +9,13 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "credit-list", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/credit-actions$/, "export const listChannelCredits=async()=>window.__取()");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import CreditList from '@/packs/channels/ui/CreditList';
-    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><CreditList/></App></ConfigProvider>);
+    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><CreditList 取={async()=>window.__取()}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", plugins: [plugin], alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' } })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
