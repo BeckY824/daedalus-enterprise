@@ -13,7 +13,7 @@
  *   3. 首页不出现它：首页本身就是宽模式的同一块东西，两处同时画会共用同一条对话、互相打架。
  *   4. 动效只用四档时长；减弱动态时不位移（globals.css 里 .dock 那几条）。
  */
-import { useEffect, useRef, type ComponentProps, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFloatDrag, 浮窗位置键 } from "./useFloatDrag";
 import { useSheetPull } from "./useSheetPull";
 import { useSearchParams } from "next/navigation";
@@ -24,7 +24,7 @@ import DockThreads from "./DockThreads";
 import LazyChat from "./LazyChat";
 import { 可放光标 } from "./ai-dock-focus";
 import type { Suggestion } from "@/lib/agent/suggestion";
-import type HomeChatType from "@/app/(app)/dashboard/HomeChat";
+import { 取页面件, type 面板对话属性 } from "./page-parts";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
 import { 认页面 } from "@/lib/enterprise/ai-context-page";
@@ -38,8 +38,8 @@ import { useDockNewLead } from "./use-dock-new-lead";
 
 /** 对话本体（HomeChat 连提案卡、导入表格那一串）只在面板真打开时才挂：拆成单独一包，不压每一页的首屏 JS（12-10，速度闸门）。
  *  走 LazyChat：加载中摆「正在打开…」，分包加载失败只让面板显示「对话加载失败 + 重试」，不拖垮整页 */
-const 载入对话 = () => import("@/app/(app)/dashboard/HomeChat");
-const HomeChat = ({ 就绪, ...props }: ComponentProps<typeof HomeChatType> & { 就绪?: () => void }) => <LazyChat 加载={载入对话} 属性={props} 就绪={就绪} />;
+const 载入对话 = () => 取页面件()?.对话() ?? Promise.reject(new Error("对话没接上"));
+const HomeChat = ({ 就绪, ...props }: 面板对话属性 & { 就绪?: () => void }) => <LazyChat 加载={载入对话} 属性={props} 就绪={就绪} />;
 
 /** 服务端快照。固定一个引用，useSyncExternalStore 才不会每次都当成变了 */
 const 空名单: string[] = [];

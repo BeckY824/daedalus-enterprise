@@ -43,6 +43,7 @@ import Logo from "./Logo";
 import UpdateRow from "./UpdateRow";
 import WhatsNew from "./WhatsNew";
 import AiDock from "./AiDock";
+import { 取页面件 } from "./page-parts";
 import AiFab from "./AiFab";
 import { 浮标显示 } from "@/lib/enterprise/ai-fab";
 import dynamic from "next/dynamic";
@@ -465,8 +466,7 @@ export default function AppShell({ user, 项目收藏 = [], 计数 = {}, 要跟,
       if (window.matchMedia(手机宽).matches) return;
       if (!下过脚本) {
         下过脚本 = true;
-        void import("@/app/(app)/customers/[id]/RecordView").catch(() => {});
-        if (要.includes("/projects")) void import("@/app/(app)/projects/[id]/ProjectDetail").catch(() => {});
+        取页面件()?.预取详情(要.includes("/projects"));
       }
       器.热();
     };
