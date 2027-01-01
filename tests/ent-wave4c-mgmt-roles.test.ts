@@ -31,7 +31,7 @@ import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-a
 import { 读组织 } from "@/lib/biz-core/org";
 import { 批量客户自动分配预看, 设线部门 } from "@/app/(app)/leads/assign-actions";
 import { assignSalesOwner } from "@/actions/customer-actions";
-import { 建档只建客户 } from "@/app/(app)/projects/actions";
+import { 建档只建客户 } from "@/actions/project-create-actions";
 import { 要按方向指定, 指定方向候选表 } from "@/lib/enterprise/assign-direction-pick";
 import { 市场分配指定挡, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
 import { 新建算指定分配 } from "@/lib/enterprise/direct-assign";

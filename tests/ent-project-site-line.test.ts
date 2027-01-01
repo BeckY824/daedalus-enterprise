@@ -29,7 +29,7 @@ import { 所在地预填, 所在地提示, 建议业务线, 业务线不认得, 
 import { 新项目所在地, 详细地址上限 } from "@/lib/project/profile-rules";
 import { 地址每格上限 } from "@/lib/biz-core/customer-v2";
 import { 改项目 } from "@/lib/flows/edit-project";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 

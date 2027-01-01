@@ -27,7 +27,7 @@ import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 执行导入 } from "@/app/(app)/customers/import-actions";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { getBusiness } from "@/lib/business";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { AI建档查重 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 查重提示 } from "@/lib/biz-core/contact-format";
 import { 试跑 } from "@/lib/enterprise-import/report";

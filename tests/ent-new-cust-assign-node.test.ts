@@ -28,7 +28,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 市场分配进验证理由 } from "@/lib/biz-core/market-assign-node";
 import { saveCustomer } from "@/actions/customer-actions";
-import { 建档只建客户 } from "@/app/(app)/projects/actions";
+import { 建档只建客户 } from "@/actions/project-create-actions";
 
 afterAll(() => prisma.$disconnect());
 

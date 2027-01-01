@@ -27,7 +27,7 @@ import { 企业版导入概况, 正式导入一段, 下载快照 } from "@/app/(
 import { 不是市场成员出口C话 } from "@/lib/enterprise/repeat-inquiry";
 import { saveCustomer } from "@/actions/customer-actions";
 import { 最近批次 } from "@/app/(app)/customers/import-actions";
-import { 建档只建客户, 建档向导 } from "@/app/(app)/projects/actions";
+import { 建档只建客户, 建档向导 } from "@/actions/project-create-actions";
 import { 给客户建项目, 一键建培育项目 } from "@/actions/customer-project-actions";
 import { 出口C建线索 } from "@/actions/repeat-inquiry-actions";
 

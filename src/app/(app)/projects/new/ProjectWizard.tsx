@@ -55,7 +55,7 @@ import PoolClaimSales, { 有要存的 } from "./slots/PoolClaimSales";
 import PoolClaimMarket from "./slots/PoolClaimMarket";
 import OwnCustomer from "./slots/OwnCustomer";
 import { 新提交号, 认出要带, 还原老带, 还原换带, 剩下的稿, 只记沟通时手填的, 剩下的项目, 记到现有项目, 记到哪个, 回复换话, 换提交号 } from "./wizard-t1214"; import { useWizardNoReach } from "./useWizardNoReach"; import { NoReachField } from "@/components/NoReachField";
-import { 建档向导, 建档只建客户 } from "../actions";
+import { 建档向导, 建档只建客户 } from "@/actions/project-create-actions";
 import { 搜客户, type 可挑客户 } from "@/actions/customer-pick";
 import { 给客户建项目, 领取并保存, 建项目带走的项目, 新项目分配数据 } from "@/actions/customer-project-actions";
 import { useCarryConfirm } from "@/components/customer/useCarryConfirm";

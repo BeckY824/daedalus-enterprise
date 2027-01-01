@@ -30,7 +30,7 @@ import { assignSalesOwner, 转走项目预览of } from "@/actions/customer-actio
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 确认交接 } from "@/actions/handover-actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
-import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
+import { 建档向导, 建档只建客户 } from "@/actions/project-create-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 交接全部, 交接客户 } from "@/app/(app)/projects/handover/actions";

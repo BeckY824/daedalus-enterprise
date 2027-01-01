@@ -20,7 +20,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { saveCustomer } from "@/actions/customer-actions";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { 存回收上限, 记回收, 月起点, 暂停接收话 } from "@/lib/enterprise/recycle-cap";
 
 afterAll(() => prisma.$disconnect());

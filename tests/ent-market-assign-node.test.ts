@@ -27,7 +27,7 @@ import { resetDb } from "./reset";
 import { 分配线索, 设线部门, 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
 import { saveCustomer, assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { 设无主线索复核人 } from "@/app/(app)/settings/org-actions";
 import { 不设配额key, 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";

@@ -72,7 +72,7 @@ describe("入口都接了同一处判（接线守卫）", () => {
   const 读 = (p: string) => readFileSync(p, "utf8");
   it.each([
     ["src/actions/customer-actions.ts", "新建客户（含首页 AI 建档、手机）"],
-    ["src/app/(app)/projects/actions.ts", "建档向导 / 只建客户"],
+    ["src/actions/project-create-actions.ts", "建档向导 / 只建客户"],
     ["src/actions/customer-project-actions.ts", "客户下新建项目（含 AI 项目卡）"],
     ["src/actions/lead-actions.ts", "线索录入 / 转化"],
   ])("%s 调了 自建不接收问题（%s）", (p) => { expect(读(p)).toContain("自建不接收问题("); });
