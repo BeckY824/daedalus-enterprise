@@ -12,6 +12,8 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { patchCustomer } from "@/app/(app)/customers/actions";
+import { 备注守着写 } from "@/lib/enterprise/remark-seen";
+import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
 
 let 甲: string, 乙: string, 客: string;
 const 当 = (id: string, name: string) => { mocks.user = { ...mocks.user, id, name }; 忘掉企业版范围(); };
@@ -25,8 +27,8 @@ beforeEach(async () => {
   const 建 = async (name: string) => (await prisma.user.create({ data: { email: `${name}@t`, name, role: "ADMIN", password: "x" } })).id;
   甲 = await 建("测试甲");
   乙 = await 建("测试乙");
-  await prisma.entMember.createMany({ data: [甲, 乙].map((userId) => ({ userId, bizRole: "sales" })) });
-  客 = (await prisma.customer.create({ data: { name: "测试客户", remark: "原来的", salesOwnerId: 甲 } })).id;
+  await prisma.entMember.createMany({ data: [{ userId: 甲, bizRole: "sales" }, { userId: 乙, bizRole: "director" }] });
+  客 = (await prisma.customer.create({ data: { name: "测试客户", phone: "", remark: "原来的", salesOwnerId: 甲 } })).id;
   当(甲, "测试甲");
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
@@ -64,5 +66,31 @@ describe("客户备注就地改：带打开时看到的", () => {
   it("没带打开时看到的：照旧直接存（同版本闸门的做法）", async () => {
     expect(await 存("直接写")).toMatchObject({ ok: true });
     expect(await 库里()).toBe("直接写");
+  });
+});
+
+describe("公海客户：按打码的样子比和回", () => {
+  it("看到的是打码样子照常存；撞了回给页面的也打码，原号码不出去", async () => {
+    const 原 = "电话 13812345678";
+    await prisma.customer.update({ where: { id: 客 }, data: { remark: 原 } });
+    const 写: unknown[] = [];
+    const 照写 = async (条件: unknown) => { 写.push(条件); };
+    const 显 = 公海文字打码(原, true);
+    expect(显).not.toContain("13812345678");
+    await prisma.customer.update({ where: { id: 客 }, data: { pool: { create: {} } } });
+    expect(await 备注守着写(客, 显, "新的", "备注", 照写)).toBeNull();
+    expect(写).toEqual([{ remark: 原 }]);
+    const r = await 备注守着写(客, "早就过时的", "新的", "备注", 照写);
+    expect(r).toMatchObject({ ok: false, 现: 显 });
+    expect(写).toHaveLength(1);
+  });
+
+  it("比完到写之间又被人改了：同样算撞", async () => {
+    const r = await 备注守着写(客, "原来的", "新的", "备注", async (条件) => {
+      await prisma.customer.update({ where: { id: 客 }, data: { remark: "插进来的" } });
+      await prisma.customer.update({ where: { id: 客, ...条件 }, data: { remark: "新的" } });
+    });
+    expect(r).toMatchObject({ ok: false, 现: "插进来的" });
+    expect(await 库里()).toBe("插进来的");
   });
 });
