@@ -13,7 +13,7 @@ import { 是币种 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
+import { 认回打码名, type 名字读 } from "@/lib/name-restore";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
 import { 附言尾 } from "@/lib/enterprise/reject-reason";

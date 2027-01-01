@@ -16,7 +16,7 @@
  */
 import { 表 } from "./merge-table";
 import { 还项目负责人 } from "./merge-owner-return"; import { 撞键来访 } from "@/lib/enterprise/merge-visit-clash";
-import { 客户有未裁定异议 } from "./objection-guard"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
+import { 客户有未裁定异议 } from "./objection-guard"; import { 照原样搬 } from "@/lib/name-restore";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";

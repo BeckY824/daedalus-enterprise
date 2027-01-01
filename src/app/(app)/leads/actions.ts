@@ -1,6 +1,6 @@
 "use server";
 
-import { 首条沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
+import { 首条沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 照原样搬 } from "@/lib/name-restore";
 import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { hasVisibleText } from "@/lib/form-validation";

@@ -3,7 +3,7 @@
  * 那边不能反过来引 lib/prisma（成环；测试里换掉 lib/prisma 时还会拿到真库）。
  */
 import { defaultClient } from "@/lib/prisma";
-import { 打码名错误, 写里有打码名, 名字写前把关, type 名字读 } from "./name-restore";
+import { 打码名错误, 写里有打码名, 名字写前把关, type 名字读 } from "@/lib/name-restore";
 import { 有规矩 } from "@/lib/house-rules";
 
 /** 换好原号的 data；认不出回一句给人看的话（不调也有限定层兜着，只是动作会抛错）。认原号同限定层，走没套限定的客户端 */

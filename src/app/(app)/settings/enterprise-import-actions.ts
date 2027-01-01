@@ -1,7 +1,7 @@
 "use server";
 
 import { 培育行 } from "@/lib/enterprise-import/nurture-rows";
-import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
+import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk"; import { 照原样搬 } from "@/lib/name-restore";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";

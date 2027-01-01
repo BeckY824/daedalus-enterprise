@@ -14,7 +14,7 @@ import { 收起通知 } from "@/lib/pack-write/notice";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 是币种 } from "@/lib/currency";
-import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
+import { 认回打码名, type 名字读 } from "@/lib/name-restore";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";

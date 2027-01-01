@@ -27,7 +27,7 @@ import { 没人接收尾 } from "./repeat-no-taker";
 import { 告诉等确认的接手人 } from "./repeat-handover-notice";
 import { 验号码 } from "./contact-format";
 import { 撞上的联系人 } from "./dedupe-claim";
-import { 名字号打码 } from "@/lib/name-phone"; import { 新数据渠道不行, 认渠道值, 主渠道入口们 } from "./channel-main"; import { 有打码样子 } from "./name-restore";
+import { 名字号打码 } from "@/lib/name-phone"; import { 新数据渠道不行, 认渠道值, 主渠道入口们 } from "./channel-main"; import { 有打码样子 } from "@/lib/name-restore";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 同号标题, 同号节点 } from "@/lib/project-core/same-number-mark";
 import { 系统写沟通挂哪个项目, 按最近在跟排, 最近在跟们 } from "@/lib/project-core/follow-needs-project";

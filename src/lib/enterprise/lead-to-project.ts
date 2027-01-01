@@ -12,7 +12,7 @@
  *
  * 只做一次：跟着服务启动（instrumentation.ts）跑，做完记一个记号。不是企业版只用项目：什么都不做
  */
-import { prisma, defaultClient } from "../prisma"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
+import { prisma, defaultClient } from "../prisma"; import { 照原样搬 } from "@/lib/name-restore";
 import { 读的我 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
 import { 分机留存起, 同号条件 } from "../phone-dedupe";
