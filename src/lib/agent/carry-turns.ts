@@ -57,7 +57,7 @@ export function 收带上文(v: readonly unknown[], 问: string): 带的轮[] {
 
   const 链序 = new Set([...链].map((x) => x.序));
   const 分段 = 收.length > 带法.近轮;
-  let 出: 带的轮[] = 收.map((x, i) => {
+  let 出: 带的轮[] = 收.map((x, i): 带的轮 => {
     if (i >= 收.length - 带法.近轮) return 分段 ? { ...x, 序: 原[i].序 } : x;
     return { ...x, q: 链.has(原[i]) ? x.q : 留头尾(x.q, 带法.早问), a: 收上文答(原[i].a, 带法.早答), 早: true, 序: 原[i].序 };
   }).filter((x) => x.a);
