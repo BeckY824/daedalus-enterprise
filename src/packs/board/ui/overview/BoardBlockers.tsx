@@ -7,7 +7,7 @@ import { Button, Drawer, Segmented } from "antd";
 import { CloseOutlined, DownOutlined, FilterOutlined, CheckOutlined, RightOutlined, UpOutlined } from "@/components/icons";
 import { 卡点类型们, 影响等级们, type 卡点状态 } from "@/lib/project-core/blocker-rules";
 import type { 看板筛选, 看板统计 } from "@/lib/biz-core/blocker";
-import { BlockerList, BlockerTable, type 卡点卡 } from "@/app/(app)/projects/BlockerPanel";
+import { BlockerList, BlockerTable, type 卡点卡 } from "@/components/project/BlockerPanel";
 import { useListKeep } from "@/lib/list-keep";
 import FilterSelect from "@/components/FilterSelect";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";

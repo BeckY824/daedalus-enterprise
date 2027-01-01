@@ -10,7 +10,7 @@ const 桩: Plugin = { name: "blocker-pick-twice", setup(b) {
   // replace 之后一直不回来（useTransition 一直 pending），地址参数停在旧的
   stub(/^next\/navigation$/, "import React from 'react';const 不回=new Promise(()=>{});let 挂;export const __挂=(f)=>{挂=f};export const useRouter=()=>({refresh(){},push(){},prefetch(){},replace(u){(window.__换??=[]).push(u);挂?.()}});export const useSearchParams=()=>new URLSearchParams();export const usePathname=()=>'/overview';export const 慢=不回;");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/projects\/BlockerPanel$/, "export const BlockerList=()=>null,BlockerTable=()=>null;");
+  stub(/project\/BlockerPanel$/, "export const BlockerList=()=>null,BlockerTable=()=>null;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

@@ -36,7 +36,7 @@ import { 推进状态话, 推进下一步, 项目管不了话, 合一句 } from 
 import { 合同锁列, 合同锁着 } from "@/lib/project/node-back";
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
-import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
+import { 完成卡点Action } from "@/actions/blocker-actions";
 import { 端口, type 同款回款 } from "@/packs/agent-ports";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { deleteCustomers } from "@/app/(app)/customers/actions";

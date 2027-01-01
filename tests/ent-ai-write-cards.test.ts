@@ -19,8 +19,8 @@ vi.mock("@/app/(app)/projects/actions", async (原) => {
   const m = await 原<typeof import("@/app/(app)/projects/actions")>();
   return { ...m, 改项目节点: vi.fn(m.改项目节点), 终止项目进程: vi.fn(m.终止项目进程), 记项目沟通Action: vi.fn(m.记项目沟通Action), 线索初判Action: vi.fn(m.线索初判Action) };
 });
-vi.mock("@/app/(app)/projects/blocker-actions", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/projects/blocker-actions")>();
+vi.mock("@/actions/blocker-actions", async (原) => {
+  const m = await 原<typeof import("@/actions/blocker-actions")>();
   return { ...m, 完成卡点Action: vi.fn(m.完成卡点Action) };
 });
 vi.mock("@/packs/finance/ui/projects/payment-actions", async (原) => {
@@ -48,7 +48,7 @@ import { 不可撤销, 跨阶段提醒, type 项目卡 } from "@/lib/agent/proje
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import * as 项目动作 from "@/app/(app)/projects/actions";
-import * as 卡点动作 from "@/app/(app)/projects/blocker-actions";
+import * as 卡点动作 from "@/actions/blocker-actions";
 import * as 回款动作 from "@/packs/finance/ui/projects/payment-actions";
 import * as 联系人动作 from "@/app/(app)/customers/[id]/actions";
 import * as 客户动作 from "@/app/(app)/customers/actions";

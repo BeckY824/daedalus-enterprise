@@ -112,7 +112,7 @@ import { 问删项目, type 删除设定 } from "@/components/DeleteAsk"; import
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
-import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "../BlockerPanel";
+import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "@/components/project/BlockerPanel";
 import { 卡点类型们, 影响等级们, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project-core/blocker-rules";
 import type { 附件 } from "@/lib/attachment-rules";
 import { 选沟通附件 as 选沟通附件框 } from "@/components/FollowAttachments";

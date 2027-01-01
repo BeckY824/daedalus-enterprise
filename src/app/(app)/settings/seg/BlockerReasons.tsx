@@ -5,7 +5,7 @@ import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Input, Select, Space, Tag } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
-import { 新增原因Action, 改原因名Action, 改原因状态Action, 删原因Action, 合并原因Action } from "@/app/(app)/projects/blocker-actions";
+import { 新增原因Action, 改原因名Action, 改原因状态Action, 删原因Action, 合并原因Action } from "@/actions/blocker-actions";
 import { 原因名上限 } from "@/lib/project-core/blocker-rules";
 import type { 原因行 } from "@/lib/biz-core/blocker";
 import { 结果 } from "@/components/settings/project-shared";

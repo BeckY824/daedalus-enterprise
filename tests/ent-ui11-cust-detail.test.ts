@@ -71,6 +71,6 @@ describe("2-二-2d 点评徽章 / 计数即时", () => {
 describe("2-二-2e 新建卡点弹窗", () => {
   it("挂在哪条沟通：已选和候选都一行省略，下拉不超视口", () => {
     expect(css).toContain(".pd-blk-pop { max-width: min(480px, calc(100vw - 32px)); }");
-    expect(读("src/app/(app)/projects/BlockerPanel.tsx")).toContain('classNames={{ popup: { root: "pd-blk-pop" } }}');
+    expect(读("src/components/project/BlockerPanel.tsx")).toContain('classNames={{ popup: { root: "pd-blk-pop" } }}');
   });
 });
