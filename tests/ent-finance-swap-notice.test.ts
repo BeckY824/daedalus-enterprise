@@ -72,6 +72,17 @@ describe("财务换人补到账提醒", () => {
     expect(await 行(甲)).toHaveLength(2);
     expect(await 未读(乙)).toEqual([]);
   });
+  it("新加的人打不开这个项目：不补给他", async () => {
+    const 外 = await 造人("fc", "SALES", "sales");
+    开票列表财务.add(外.id);
+    await setSetting(可标已开票键, [甲.id, 乙.id, 外.id]);
+    忘掉企业版范围();
+    const id = await 记款();
+    await 名单(甲, 乙, 外);
+    expect(await 未读(乙)).toEqual([`pay-confirm:${id}`]);
+    expect(await 行(外)).toEqual([]);
+    开票列表财务.delete(外.id);
+  });
   it("多加一位、甲还在：甲的不动，新加的收到没办完的；平台批款也补", async () => {
     const id = await 记款();
     const 批 = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY", createdById: 销售.id } });
