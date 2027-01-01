@@ -47,7 +47,7 @@ function 分数栏({ v }: { v: 版 }) {
 }
 
 /** 打分；系统管理员另能代录 Claude 那边，能不能打服务端照旧判 */
-function 打分框({ 是管理员, 忙, 交 }: { 是管理员: boolean; 忙: boolean; 交: (边: 边, 分: number, 意见: string) => Promise<果> }) {
+function Score框({ 是管理员, 忙, 交 }: { 是管理员: boolean; 忙: boolean; 交: (边: 边, 分: number, 意见: string) => Promise<果> }) {
   const [打哪边, 设边] = useState<边>("把关人");
   const [分, 设分] = useState("");
   const [意见, 设意见] = useState("");
@@ -178,7 +178,7 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
         </p>
         <分数栏 v={v} />
         {!视图中 && 能审 && v.状态 === "待审" && !v.自己写的 && (
-          <打分框 key={`${v.id}:${String(v.送审于)}`} 是管理员={!!是管理员} 忙={忙} 交={(边, 分, 意见) => 做(() => 打法打分(v.id, v.送审于!, 边, 分, 意见), 结果话)} />
+          <Score框 key={`${v.id}:${String(v.送审于)}`} 是管理员={!!是管理员} 忙={忙} 交={(边, 分, 意见) => 做(() => 打法打分(v.id, v.送审于!, 边, 分, 意见), 结果话)} />
         )}
         {!视图中 && (
           <>
