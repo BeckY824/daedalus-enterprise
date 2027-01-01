@@ -48,7 +48,7 @@ import { readSecret } from "@/lib/secret";
 import { 设AI复核调度, AI复核并重判 } from "@/lib/enterprise/ai-judge-run";
 import { 短句起键 } from "@/lib/enterprise/short-judge";
 import { 二期起键, 整词起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
-import { 不是负责人话, 过了线索话, 没在计时话, 没凭据话, 读没联系上, 默认再联系 } from "@/lib/enterprise/no-reach-save";
+import { 不是负责人话, 过了线索话, 没在计时话, 没凭据话, 读没联系上 } from "@/lib/enterprise/no-reach-save";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 // 这几条用例测的是内置节假日表（cn-workday）里的固定日子（国庆 / 调休 / 春节），没法换远年份；年份取自内置节假日表的最早一年，不写成数字、不拼死日历日期
@@ -145,20 +145,20 @@ async function 造(o: { 没通: boolean; content?: string; replyEndAt?: Date }) 
 }
 
 describe("开关和次数上限", () => {
-  it("默认关；上限默认 2", async () => {
+  it("默认关；上限默认 1", async () => {
     expect(await 规则开着("没联系上顺延")).toBe(false);
-    expect(认顺延次数(await getSetting<unknown>(顺延次数key))).toBe(2);
+    expect(认顺延次数(await getSetting<unknown>(顺延次数key))).toBe(1);
   });
   it("上限只有能管设置的人能改，只收 1–5，改了记操作日志", async () => {
     mocks.user = { ...甲, role: "SALES" };
-    expect(await 设顺延次数(3, 2)).toMatchObject({ ok: false });
+    expect(await 设顺延次数(3, 1)).toMatchObject({ ok: false });
     mocks.user = { ...老板, role: "OWNER" };
-    for (const 坏 of [0, 6, 1.5]) expect(await 设顺延次数(坏, 2), String(坏)).toMatchObject({ ok: false });
-    expect(await 设顺延次数(3, 2)).toEqual({ ok: true });
-    expect(await 设顺延次数(4, 2)).toMatchObject({ ok: false }); // 基于旧值
+    for (const 坏 of [0, 6, 1.5]) expect(await 设顺延次数(坏, 1), String(坏)).toMatchObject({ ok: false });
+    expect(await 设顺延次数(3, 1)).toEqual({ ok: true });
+    expect(await 设顺延次数(4, 1)).toMatchObject({ ok: false }); // 基于旧值
     expect(认顺延次数(await getSetting<unknown>(顺延次数key))).toBe(3);
     const 日志 = await prisma.auditLog.findMany({ where: { entityId: 顺延次数key } });
-    expect(日志.map((l) => l.summary)).toEqual(["没联系上顺延次数上限从 2 次改成 3 次"]);
+    expect(日志.map((l) => l.summary)).toEqual(["没联系上多给半小时的次数从 1 次改成 3 次"]);
   });
 });
 
@@ -721,15 +721,6 @@ describe("记沟通时勾「没联系上」", () => {
   }
 });
 
-it("默认再联系时间：下一个整点往后 2 小时；落在夜里或休息日 = 下一个工作日 9 点", () => {
-  const 算 = (s: string) => 默认再联系(京(s)).getTime();
-  expect(算(`${距基准(0)} 10:20`)).toBe(京(`${距基准(0)} 13:00`).getTime());
-  expect(算(`${距基准(0)} 02:00`)).toBe(京(`${距基准(0)} 09:00`).getTime());
-  expect(算(`${距基准(0)} 21:00`)).toBe(京(`${距基准(3)} 09:00`).getTime());
-  expect(算(`${距基准(1)} 10:00`)).toBe(京(`${距基准(3)} 09:00`).getTime());
-});
-
-// T-1383：向导「只记到现有项目」选「没接通」走的真保存；向导里下一步自动写「再联系客户」、不带时间
 describe("向导只记到现有项目：没接通", () => {
   afterEach(() => { vi.useRealTimers(); });
   it.each([["项目不要求下一步时间", false], ["项目要求下一步时间", true]] as const)("%s：存得上，再联系时间带到", async (_, 要) => {
