@@ -12,7 +12,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 比对键, 规整昵称, 宽松键, 称呼或部门名, 推我方昵称含两人 } from "@/packs/feishu/lib/feishu-who";
-import type { 微信条 } from "@/lib/enterprise/wechat-zip";
+import type { 微信条 } from "@/lib/wechat-zip";
 
 const prisma = 包库("飞书");
 

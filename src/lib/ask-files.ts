@@ -7,7 +7,7 @@
  * 而这段内容会原样进 prompt，是按 token 付钱的。
  */
 
-import { 原文留最近 } from "./enterprise/chat-export";
+import { 原文留最近 } from "@/lib/chat-export";
 
 /** 最多几个。再多就不是「带一份名单问一句」，而是拿模型当数据库用 */
 export const 文件数上限 = 3;

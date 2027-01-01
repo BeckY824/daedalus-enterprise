@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { 像乱码, 去乱码, 图没读出话 } from "@/lib/enterprise/ocr-garbled";
-import { 解析聊天记录, 拼文, 识别图片们 } from "@/lib/enterprise/wechat-zip";
+import { 像乱码, 去乱码, 图没读出话 } from "@/lib/ocr-garbled";
+import { 解析聊天记录, 拼文, 识别图片们 } from "@/lib/wechat-zip";
 
 const 乱码们 = ["| ~ ' . ` , ; ^ _", "��� 丨 �", "||||||||||", "l ì ' ` . , — ~ _ ^ |", "。。。。。。。。", "、 ，  。 ； 丨 ︱ 〃 ˙"];
 const 真话们 = ["1,111.11", "11,111.00", "111,111.11 元", "图上是一张手写的场地尺寸：长 8 米，宽 6 米，层高 3.2 米", "OK", "报价 9.8 万含安装", "Delivery by autumn, USD 12,000 FOB", "沧澜示例集团 周三下午三点"];

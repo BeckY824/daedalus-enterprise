@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { 解析判官回答, 打码, 提示词用户 } from "@/lib/enterprise/ai-judge";
 import { 解析DSML } from "@/lib/llm-dsml";
 import { 去裸JSON } from "@/lib/bare-json";
-import { 解析聊天记录 } from "@/lib/enterprise/wechat-zip";
+import { 解析聊天记录 } from "@/lib/wechat-zip";
 import { 加密飞书事件, 解密飞书事件 } from "@/packs/feishu/lib/feishu-events";
 
 const 读 = (p: string) => readFileSync(join(process.cwd(), "tests/fixtures/real-shapes", p), "utf8");

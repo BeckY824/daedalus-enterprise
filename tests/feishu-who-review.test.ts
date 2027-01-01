@@ -20,7 +20,7 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 
 import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 import { 搜客户 } from "@/packs/feishu/lib/feishu-inbox";
-import { 解析聊天记录 } from "@/lib/enterprise/wechat-zip";
+import { 解析聊天记录 } from "@/lib/wechat-zip";
 import { 收到时间文 } from "@/packs/feishu/lib/feishu-receipt-names";
 
 afterAll(() => prisma.$disconnect());

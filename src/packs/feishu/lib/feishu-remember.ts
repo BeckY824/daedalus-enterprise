@@ -4,7 +4,7 @@
  * 点「不是这位」后回到选人卡，那个昵称以后按最新一次人点的为准（否认记在草稿里，见 上次选的详）。
  */
 import type { Proposal } from "@/lib/agent/proposals";
-import type { 微信条 } from "@/lib/enterprise/wechat-zip";
+import type { 微信条 } from "@/lib/wechat-zip";
 import { 上次选的详 } from "@/packs/feishu/lib/feishu-pick-hints";
 import { 文中点名的本人客户 } from "@/packs/feishu/lib/feishu-who";
 

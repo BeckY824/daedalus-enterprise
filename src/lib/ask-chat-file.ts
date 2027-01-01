@@ -5,8 +5,8 @@
  */
 import { 收文件, type 带来的文件 } from "./ask-files";
 import { businessDayjs } from "./business-clock";
-import { 像WhatsApp, 解析WhatsApp, 只改消息头日期, 是消息头, 留最近, 聊天提示, 日期存疑话 } from "./enterprise/chat-export";
-import { 拼文 } from "./enterprise/wechat-zip";
+import { 像WhatsApp, 解析WhatsApp, 只改消息头日期, 是消息头, 留最近, 聊天提示, 日期存疑话 } from "@/lib/chat-export";
+import { 拼文 } from "@/lib/wechat-zip";
 
 const 推定话 = "（这份聊天的日期分不清日和月，下面是推定的；用户另外写明日期的，以用户写的为准）\n";
 
