@@ -2,7 +2,7 @@
  * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
-import { 读理由, 读附言 } from "@/lib/enterprise/reject-reason";
+import { 读答复 } from "@/lib/enterprise/reject-reason";
 import { 记卡记号 } from "@/lib/enterprise/ai-card-once"; import { 记时转走话 } from "@/lib/enterprise/own-project-follow";
 import { 退回解锁拦 } from "./node-back-gate";
 import { 项目沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import type { 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; 
@@ -28,7 +28,8 @@ import { 项目冷却问题, 项目冷却问题们 } from "@/lib/enterprise/retu
 import { type 看到值 } from "./edit-seen"; import { 分出看到的, 换回公海打码, 撞车不写 } from "./edit-seen-write";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 是往前推, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
-import { 被并项目拦, 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
+import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
+import { 入组结束话 } from "@/lib/project/apply-ended-words";
 import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 按必填走, 有效线索判定, 有效沟通还差, type 必填数据 } from "./required";
 import { 是导入项目 } from "./imported-db";
 import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from "./wizard";
@@ -2128,8 +2129,7 @@ export async function 回邀请(me: 谁, memberId: string, 同意: boolean, 理�
     const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, select: { id: true, userId: true, projectId: true, inviteStatus: true } }));
     if (!m || m.userId !== me.id) return { ok: false as const, error: "这个邀请已经不在了，刷新看看" };
     if (m.inviteStatus !== "INVITED") return { ok: false as const, error: m.inviteStatus === "JOINED" ? "你已经在项目组里了" : "你已经拒绝过这个邀请了" };
-    // 拒绝要写理由（T-1853）：认过本人、邀请还在才判缺不缺
-    const 写了 = 同意 ? 读附言(附言) : 读理由(理由);
+    const 写了 = 读答复(同意, 理由, 附言);
     if (!写了.ok) return 写了;
     // 回邀请的是本人（上面认过 userId），纯教练是只读角色：这一行是他自己的进组回复，不是改项目数据
     await 系统写(() => 看全部(() => tx.projectMember.update({ where: { id: m.id }, data: { inviteStatus: 同意 ? "JOINED" : "DECLINED" } })));
@@ -2169,12 +2169,6 @@ export const 申请已过期 = (createdAt: Date, 现在 = Date.now()) => 现在 
 /** 能不能点「申请入组」：有销售教练角色（含叠在别的角色上的）、不是负责人、还没进组、项目不在公海、项目没结束（合并后被并项目结束为「重复线索」，不能再挂人）。能不能看到这个项目由调用方（页面）先判 */
 export function 能申请入组(me: 谁, p: { ownerId: string; pooledAt: Date | null; result?: string | null }, org: 组织 | null, 已加入: boolean): boolean {
   return 能力(能力表.项目) && !!org && 有教练身份(me, org) && !已加入 && !p.pooledAt && !p.result && p.ownerId !== me.id;
-}
-
-/** 入组申请遇到已有结局的项目时的提示原因（P-教练-28 / P-沟通-08 提示原因）：被并掉的单独说「已并入」，其余仍是「已结束」 */
-async function 入组结束话(tx: Parameters<typeof 项目合并单们>[0], projectId: string, 默认话: string, 并入后缀: string): Promise<string> {
-  const 单 = (await 项目合并单们(tx, [projectId])).get(projectId);
-  return 单?.我是 === "被并" ? `这个项目已并入${单.留下名 ? `「${单.留下名}」` : "另一个项目"}，${并入后缀}` : 默认话;
 }
 
 /** 教练申请入组：写一行 APPLYING 给项目负责人批。回负责人、项目名给调用方发通知 */
@@ -2240,8 +2234,7 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
     if (m.project.deletedAt) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (m.project.pooledAt) return { ok: false as const, error: "项目在公海里，先领取再处理申请" };
     if (m.project.ownerId !== me.id) return { ok: false as const, error: "只有项目负责人能批入组申请" };
-    // 拒绝要写理由（T-1853）：先认负责人再判缺不缺
-    const 写了 = 同意 ? 读附言(附言) : 读理由(理由);
+    const 写了 = 读答复(同意, 理由, 附言);
     if (!写了.ok) return 写了;
     // 12-10 补：项目已结束（含丢单 / 线索流失 / 异常、合并后的重复线索）时批同意一律作废：清掉这行并说原因；拒绝照常
     if (同意 && m.project.result) {

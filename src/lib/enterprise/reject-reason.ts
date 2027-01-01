@@ -16,5 +16,7 @@ export function 读附言(v: unknown): { ok: true; 附言: string } | { ok: fals
   if (附言.length > 理由上限) return { ok: false, error: `附的话最多 ${理由上限} 字` };
   return { ok: true, 附言 };
 }
+/** 回邀请、批入组：同意读附言（可空），拒绝读理由（必填）。调用处先认过人、认过这条还在等，再判缺不缺 */
+export const 读答复 = (同意: boolean, 理由: unknown, 附言: unknown) => (同意 ? 读附言(附言) : 读理由(理由));
 /** 接在通知正文后面的那一句；没写 = 空。通知里要打码的由调用处先打 */
 export const 附言尾 = (附言: string): string => (附言 ? ` 附言：${附言}` : "");
