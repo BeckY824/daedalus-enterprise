@@ -7,6 +7,7 @@ import { 历史待补候选条件 } from "@/lib/project-core/import-history";
 import { 取小标上线时刻 } from "@/lib/pending-claim-start";
 import { 是有效沟通, 不是沟通的类型 } from "@/lib/biz-core/effective-follow";
 import { 读占位词 } from "@/lib/biz-core/judge-words";
+import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 读附件 } from "@/lib/biz-core/follow-attach-enroll";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 离职理由们, 系统操作人 } from "@/lib/biz-core/leave-reasons";
@@ -78,13 +79,9 @@ export async function 导入的项目们(db: Pick<Prisma.TransactionClient, "ent
  * 沟通不走同号并入（清洗只给客户并），对照表指到的都是导入建的。用传进来的库读，每段 400 个
  */
 async function 导入来的沟通们(db: Pick<Prisma.TransactionClient, "entExternalRef" | "entImportRow">, ids: readonly string[]): Promise<Set<string>> {
-  const 出 = new Set<string>();
-  for (const 组 of 分块(ids)) {
-    const where = { entity: "followup", targetId: { in: 组 } };
-    for (const r of await 看全部(() => db.entExternalRef.findMany({ where, select: { targetId: true } }))) 出.add(r.targetId);
-    for (const r of await 看全部(() => db.entImportRow.findMany({ where: { ...where, kind: "create" }, select: { targetId: true } }))) 出.add(r.targetId);
-  }
-  return 出;
+  const 对照 = await 分段查(ids, (段) => 看全部(() => db.entExternalRef.findMany({ where: { entity: "followup", targetId: { in: 段 } }, select: { targetId: true } })));
+  const 建的 = await 分段查(ids, (段) => 看全部(() => db.entImportRow.findMany({ where: { entity: "followup", kind: "create", targetId: { in: 段 } }, select: { targetId: true } })));
+  return new Set([...对照, ...建的].map((r) => r.targetId));
 }
 
 /**

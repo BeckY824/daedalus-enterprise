@@ -119,7 +119,7 @@ describe("导入后未沟通即放回小标", () => {
 
   const 导入项目 = async () => {
     const c = await 客户(乙.id);
-    return { c, p: await 项目(乙.id, c, { importedAt: new Date("2026-11-01T00:00:00Z") }) };
+    return { c, p: await 项目(乙.id, c, { importedAt: new Date(vi.getMockedSystemTime()!.getTime() - 30 * 86_400_000) }) };
   };
   const 认沟通 = {
     对照表: (id: string) => raw.entExternalRef.create({ data: { source: "xbb", entity: "followup", externalId: `ext-${id}`, targetId: id, fingerprint: "f", written: "{}", raw: "{}" } }),
@@ -156,7 +156,7 @@ describe("导入后未沟通即放回小标", () => {
   });
 
   it("回填（只给名单）同样不认导入来的沟通", async () => {
-    vi.setSystemTime(new Date("2026-12-01T08:00:00Z"));
+    vi.setSystemTime(new Date(vi.getMockedSystemTime()!.getTime() + 5 * 3_600_000)); // 小标上线之后
     const { c, p } = await 导入项目();
     await 认沟通.导入记录((await 记沟通(c, 乙.id)).id);
     await 放回公海(乙, p, 够);
