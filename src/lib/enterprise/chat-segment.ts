@@ -63,11 +63,12 @@ async function 记录还在(id: string, 进程: boolean): Promise<boolean> {
 }
 
 /** 客户名按现有打码规矩出；不该给名字的只写时间 */
-async function 那句(userId: string, x: 写过, 现在: Date): Promise<string> {
+async function 那句(userId: string, x: 写过, 现在: Date, 有名时接 = ""): Promise<string> {
   const 时 = 几点(x.时, 现在);
   const 名 = await 可见客户名(userId, x.客户);
   const 名段 = 名 ? `（${名}）` : "";
-  return x.多出 ? `这段大半在 ${时} 已经记过${名段}，多出 ${x.多出} 行` : `这段 ${时} 已经记过${名段}`;
+  const 尾 = 名 ? 有名时接 : "";
+  return x.多出 ? `这段大半在 ${时} 已经记过${名段}，多出 ${x.多出} 行` : `这段 ${时} 已经记过${名段}${尾}`;
 }
 
 /** 首页 / 项目页 X³：本人 24 小时内写成过的（撤销了的记号已删，那条沟通删掉了的不算）。段号相同，或共同行够 3 行且占少的那边 80% */
@@ -118,6 +119,6 @@ export async function 飞书记过话(入: { 入站id: string; 发送人: string
     try { 文 = (JSON.parse(行.draftJson ?? "{}") as { 文?: unknown }).文; } catch { continue; }
     if (typeof 文 !== "string" || 段号of(文) !== 段号) continue;
     const 跟进 = await 看全部(async () => await prisma.followUp.findFirst({ where: { id: 行.followUpId!, deletedAt: null }, select: { customerId: true, createdAt: true } }));
-    if (跟进) return `${await 那句(入.我.id, { 时: 跟进.createdAt, 客户: 跟进.customerId }, 现在)}，再点会再记一条`;
+    if (跟进) return 那句(入.我.id, { 时: 跟进.createdAt, 客户: 跟进.customerId }, 现在, "，再点会再记一条");
   }
 }

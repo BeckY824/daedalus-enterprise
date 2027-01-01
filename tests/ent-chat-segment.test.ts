@@ -41,9 +41,9 @@ beforeEach(async () => {
 const 卡 = (id = "add_followup-1") => ({ id, kind: "add_followup" as const, customerId: 客户, customerName: "客户甲", projectId: 项目, type: "PHONE", title: "", content: "聊了报价单", reason: "r", occurredAt: dayjs().format("YYYY-MM-DD HH:mm") });
 const 出 = (原话 = 聊天, 现在?: Date, 我 = 甲) => 代某人跑(我, () => 以谁的身份(我.id, async () => (await 带段号([卡()], 我.id, 原话, 现在))[0]));
 let 卡数 = 0;
-const 记 = (段号?: string, 再记?: boolean) => 代某人跑(甲, async () => { const r = await applyProposal(卡(), { 段号, 再记, 卡号: `home:t:${++卡数}` }); if (!r.ok) console.log("错", r.error); return r; });
+const 记 = (段号?: string, 再记?: boolean, 行纹?: string[]) => 代某人跑(甲, async () => { const r = await applyProposal(卡(), { 段号, 行纹, 再记, 卡号: `home:t:${++卡数}` }); if (!r.ok) console.log("错", r.error); return r; });
 const 条数 = () => prisma.followUp.count({ where: { customerId: 客户 } });
-const 记一条 = async () => expect(await 记((await 出()).段号)).toMatchObject({ ok: true });
+const 记一条 = async () => { const c = await 出(); expect(await 记(c.段号, false, c.行纹)).toMatchObject({ ok: true }); };
 
 describe("首页 X³ 出记沟通卡", () => {
   it("贴两次、第一张已确认：第二张带那句，直接确认不写，点「还是再记一条」才写", async () => {
