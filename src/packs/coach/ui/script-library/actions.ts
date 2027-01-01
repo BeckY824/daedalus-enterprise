@@ -4,7 +4,7 @@
  * 话术库的写入口（6.3，12-11）：新建 / 编辑 / 删除话术、新增 / 改名 / 停用场景。
  * 每个动作先看功能开关（能力 script-library 关着一律拒绝），再看视图模式（只读），再按 script-perm.ts 判权限，最后写库并记审计。
  */
-import { 包没装 } from "@/lib/packs-off";
+import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -146,6 +146,7 @@ export async function 停场景(id: string): Promise<结果> {
 /** 谁能用话术库（名单）：只有系统管理员能改；默认总管理 + 销售管理，要加人（如销售）在这里勾，写审计 */
 export async function 存话术库名单(角色们: string[]): Promise<结果> {
   if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
+  if (包停了("教练")) return { ok: false as const, error: 停用话("教练") };
   try {
     const me = await requireUser();
     if (me.视图由) return { ok: false, error: "视图模式下不能改话术库" };
