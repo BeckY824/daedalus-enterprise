@@ -95,88 +95,9 @@ function 取正则(名: string, 源: string): { 正则: string[]; 认不出: str
   return { 正则, 认不出 };
 }
 
-const 式 = {
-  抽屉: String.raw`/follow-ups\/plans\/PlansDrawer$/`,
-  选客户: String.raw`/^\.\/CustomerPick$/`,
-  放弃: String.raw`/^\.\/giveup-actions$/`,
-  飞书卡: String.raw`/^\.\.?\/FeishuConnectCard$/`,
-  飞书推送: String.raw`/^\.\.?\/FeishuPushSwitch$/`,
-};
-
 /** 有意留着的挂空：[文件, 正则, 理由]。名单里的不再挂空也会红 */
-const 存量 = "底上就挂空，本单没改到";
-const 另有人在改 = "另一单在改这份，合进来后删行";
-const 名单: [string, string, string][] = [
-  ["ent-batch-pool-return-confirm.ui.test.ts", 式.选客户, 存量],
-  ["ent-batch-pool-return-confirm.ui.test.ts", 式.抽屉, 存量],
-  ["ent-bulk-transfer-xpage.ui.test.ts", 式.选客户, 存量],
-  ["ent-bulk-transfer-xpage.ui.test.ts", 式.抽屉, 存量],
-  ["ent-channel-two-level.ui.test.ts", 式.选客户, 存量],
-  ["ent-channel-two-level.ui.test.ts", 式.抽屉, 存量],
-  ["ent-cust-batch-auto.ui.test.ts", 式.选客户, 存量],
-  ["ent-cust-batch-auto.ui.test.ts", 式.抽屉, 存量],
-  ["ent-cust-list-columns.ui.test.ts", 式.选客户, 存量],
-  ["ent-cust-list-columns.ui.test.ts", 式.抽屉, 存量],
-  ["ent-cust-list-confirm.ui.test.ts", 式.选客户, 存量],
-  ["ent-cust-list-confirm.ui.test.ts", 式.抽屉, 存量],
-  ["ent-cust-list-owner-country.ui.test.ts", 式.选客户, 存量],
-  ["ent-cust-list-owner-country.ui.test.ts", 式.抽屉, 存量],
-  ["ent-cust-list-phone-state.ui.test.ts", 式.选客户, 存量],
-  ["ent-cust-list-phone-state.ui.test.ts", 式.抽屉, 存量],
-  ["ent-cust-pool-hidden-link.ui.test.ts", 式.选客户, 存量],
-  ["ent-cust-pool-hidden-link.ui.test.ts", 式.抽屉, 存量],
-  ["ent-customer-scope-filter.ui.test.ts", 式.选客户, 存量],
-  ["ent-customer-scope-filter.ui.test.ts", 式.抽屉, 存量],
-  ["ent-customer-sort-headers.ui.test.ts", 式.选客户, 存量],
-  ["ent-customer-sort-headers.ui.test.ts", 式.抽屉, 存量],
-  ["ent-customer-source-col.ui.test.ts", 式.选客户, 存量],
-  ["ent-customer-source-col.ui.test.ts", 式.抽屉, 存量],
-  ["ent-customer-title.ui.test.ts", 式.选客户, 存量],
-  ["ent-customer-title.ui.test.ts", 式.抽屉, 存量],
-  ["ent-design-la-layout.ui.test.ts", 式.选客户, 存量],
-  ["ent-design-la-layout.ui.test.ts", 式.抽屉, 存量],
-  ["ent-design-lb-board-filter.ui.test.ts", 式.选客户, 存量],
-  ["ent-design-lb-board-filter.ui.test.ts", 式.抽屉, 存量],
-  ["ent-design-lb-layout.ui.test.ts", 式.选客户, 存量],
-  ["ent-design-lb-layout.ui.test.ts", 式.抽屉, 存量],
-  ["ent-export-picked.ui.test.ts", 式.选客户, 存量],
-  ["ent-export-picked.ui.test.ts", 式.抽屉, 存量],
-  ["ent-follow-rec-form.ui.test.ts", 式.选客户, 另有人在改],
-  ["ent-followup-errors-1215a25.ui.test.ts", 式.选客户, 存量],
-  ["ent-followup-project.ui.test.ts", 式.选客户, 存量],
-  ["ent-import-export-perm.ui.test.ts", 式.选客户, 存量],
-  ["ent-import-export-perm.ui.test.ts", 式.抽屉, 存量],
-  ["ent-lead-giveup.ui.test.ts", 式.飞书卡, 另有人在改],
-  ["ent-lead-giveup.ui.test.ts", 式.飞书推送, 另有人在改],
-  ["ent-lead-giveup.ui.test.ts", 式.放弃, 另有人在改],
-  ["ent-line-readonly-transfer.ui.test.ts", 式.选客户, 存量],
-  ["ent-line-readonly-transfer.ui.test.ts", 式.抽屉, 存量],
-  ["ent-mobile-batch-transfer.ui.test.ts", 式.选客户, 存量],
-  ["ent-mobile-batch-transfer.ui.test.ts", 式.抽屉, 存量],
-  ["ent-no-reach-form.ui.test.ts", 式.选客户, 存量],
-  ["ent-page-head-mobile.ui.test.ts", 式.选客户, 存量],
-  ["ent-page-head-mobile.ui.test.ts", 式.抽屉, 存量],
-  ["ent-pool-claim-hint.ui.test.ts", 式.选客户, 存量],
-  ["ent-pool-claim-hint.ui.test.ts", 式.抽屉, 存量],
-  ["ent-pool-return-button.ui.test.ts", 式.选客户, 存量],
-  ["ent-pool-return-button.ui.test.ts", 式.抽屉, 存量],
-  ["ent-repeat-dup-entry.ui.test.ts", 式.选客户, 存量],
-  ["ent-repeat-dup-entry.ui.test.ts", 式.抽屉, 存量],
-  ["ent-wa-need-phone.ui.test.ts", 式.选客户, 存量],
-  ["followup-date.ui.test.ts", 式.选客户, 存量],
-  ["followup-form-reset.ui.test.ts", 式.选客户, 存量],
-  ["form-recovery.ui.test.ts", 式.选客户, 存量],
-  ["stale-submit.ui.test.ts", 式.放弃, 存量],
-  ["trade-basics.ui.test.ts", 式.选客户, 存量],
-  ["ui-1208k1-view-switch.ui.test.ts", 式.选客户, 存量],
-  ["ui-1208k1-view-switch.ui.test.ts", 式.抽屉, 存量],
-  ["ui-1226-kantu-si4.ui.test.ts", 式.放弃, 存量],
-  ["ui22-measure.ui.test.ts", 式.选客户, 存量],
-  ["ui22-measure.ui.test.ts", 式.抽屉, 存量],
-  ["ui25-measure.ui.test.ts", 式.选客户, 存量],
-  ["ui25-measure.ui.test.ts", 式.抽屉, 存量],
-];
-const 名单上限 = 68;
+const 名单: [string, string, string][] = [];
+const 名单上限 = 0;
 
 const 用例 = fs.readdirSync(__dirname).filter((n) => n.endsWith(".ui.test.ts"));
 const 结果 = 用例.map((n) => ({ 名: n, ...取正则(n, fs.readFileSync(path.join(__dirname, n), "utf8")) }));

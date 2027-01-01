@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "form-actions", setup(b) {
   stub(/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
   stub(/(^|\/)number-actions$/, "export const 从回收站捞回=async()=>({ok:false,error:'桩'});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
-  stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
+  stub(/\/CustomerPick$/, "export default function C(){return null}");
   stub(/^@\/actions\/customer-pick$/, "const rows=[{id:'original',name:'原客户',附注:null},{id:'new',name:'新客户',附注:null}];export const 搜客户=async()=>rows,取客户近况=async()=>null,取客户选项=async id=>rows.find(r=>r.id===id)??null;");
   stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true}),改挂靠说明=挂到客户,解除挂靠=挂到客户,换主客户=挂到客户,设为主号=挂到客户;");
   stub(/^@\/components\/DataList$/, "export default function C(){return null}");

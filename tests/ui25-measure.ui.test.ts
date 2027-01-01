@@ -20,11 +20,11 @@ const 桩: Plugin = { name: "ui25", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,...p}){return <a {...p}/>}");
   stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
-  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
+  stub(/\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[{id:'x1',name:'某某客户',附注:null},{id:'x2',name:'某某集团二',附注:'乙'}];");
-  stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
+  stub(/\/CustomerPick$/, "export default function C(){return null}");
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
   stub(/projects\/NewProjectFlow$/, "export default function F(){return null}");
   // "use server" 文件：每个 export 换成假的（同设置页用例的做法）

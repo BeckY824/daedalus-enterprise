@@ -38,7 +38,7 @@ const plugin: Plugin = { name: "after-sale-next-visit", setup(b) {
   stub(/favorite-actions$|^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
   // 两处都写 ./actions：客户页的和 projects/sign-date-prompt.tsx 的，按谁引的分开
   b.onResolve({ filter: /customer-detail-actions$|^\.\/actions$/ }, a => { const 客 = a.importer.includes("/customers/"); return { path: 客 ? "客户动作" : "项目动作", namespace: "fixture", pluginData: 补全动作桩(客 ? "src/actions/customer-detail-actions.ts" : "src/actions/project-actions.ts", 客 ? "export const saveFollowUp=async()=>{await window.__放行;return{ok:true,id:'fs'}};" : "") }; });
-  stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
+  stub(/\/CustomerPick$/, "export default function C(){return null}");
   stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[],取客户近况=async()=>null;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
