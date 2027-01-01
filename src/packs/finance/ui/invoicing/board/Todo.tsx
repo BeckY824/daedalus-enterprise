@@ -142,13 +142,13 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
   const 确认到账 = async (x: 到账行, 无凭证?: 无凭证原因) => {
     // 汇率待补的不问凭证：直接交给服务端，回「先补汇率」那句
     if (!x.凭证.length && !无凭证 && !x.汇率待补) { set选(null); set问凭证(x); return; }
-    const r = await 做(x.id, () => 确认回款Action(x.id, 无凭证, { 金额: x.金额, 币种: x.币种 }));
+    const r = await 做(x.id, () => 确认回款Action(x.id, 无凭证, { 金额: x.金额, 币种: x.币种 }, ...(附言[x.id] ? [附言[x.id]] as const : [])));
     // 页面上看着有凭证、其实刚被退回：直接问选哪种
     if (!r.ok && r.error === 没凭证要选话 && !无凭证) { set选(null); set问凭证(x); return; }
     set问凭证(null);
   };
 
-  const 确认退 = (x: 待办行) => 做(x.id, () => 确认退款(x.id, { 金额: x.金额, 币种: x.币种 }, 附言[x.id]));
+  const 确认退 = (x: 待办行) => 做(x.id, () => 确认退款(x.id, { 金额: x.金额, 币种: x.币种 }, ...(附言[x.id] ? [附言[x.id]] as const : [])));
   const 附一句格 = (id: string) => <ApproveNote 值={附言[id] ?? ""} 改={(v) => set附言((a) => ({ ...a, [id]: v }))} 忙={!!忙} />;
   const 同意合同 = (x: 合同行) => 做(x.id, () => 审变更Action(x.projectId, x.id, { 同意: true, 附言: 附言[x.id], 看到的: x.看到的, 看到的钱: { 金额: x.金额, 币种: x.币种 } }));
   // 忙 要等下一帧才灰按钮，连点靠 ref 挡
@@ -264,6 +264,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
             子={x.能办 && (
               <>
                 <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙} onClick={() => void 确认到账(x)}>确认</Button>
+                {附一句格(x.id)}
                 {x.凭证.length > 0 && <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "到账", 行: x }); }}>退回</Button>}
               </>
             )} />
@@ -325,7 +326,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
 
       {面板 && 面板行 && (
         <TodoDrawer 类={面板.类} x={面板行} 剩={队of(面板.类).length} 忙={!!忙} 错={错们[面板行.id]} on关={() => set面板(null)} 退回={面板退} 办取消={(动) => 做(面板行.id, 动)}
-          附言格={(面板.类 === "合同" || 面板.类 === "退款") && 附一句格(面板行.id)}
+          附言格={(面板.类 === "合同" || 面板.类 === "退款" || 面板.类 === "到账") && 附一句格(面板行.id)}
           结算走={() => void 做(面板行.id, async () => ({ ok: true }))} 底价走={() => { set办掉((a) => [...a, 面板行.id]); set面板(null); setTimeout(() => 列.current?.focus(), 400); router.refresh(); }} 结算留={(话) => set错们((m) => ({ ...m, [面板行.id]: 话 }))}
           确认={(y) => (面板.类 === "退货" ? 做(y.id, () => 确认退货Action(y.批!, y.projectId!, y.金额!)) : 面板.类 === "到账" ? 确认到账(y as 到账行) : 面板.类 === "退款" ? 确认退(y) : 同意合同(y as 合同行))} />
       )}
