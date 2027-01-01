@@ -7,7 +7,7 @@
  *   - useFormDraft(…)（components/FormDraft.tsx：useState 写的表单、就地改的格子）
  *   - useFormGuard({ …草稿键: <不是 null>… })（components/form-guard.tsx：antd 表单弹窗）
  *   - 草稿全名(…)（自己按格存的，项目建档向导）
- * 接了的还得在交成功时清掉（调 .存好了()）。确实不该留草稿的列进 不留草稿，写清为什么。
+ * 接了的还得在交成功时清掉（调 .存好了()；存完还开着的调 .存好接着填()）。确实不该留草稿的列进 不留草稿，写清为什么。
  * 存取规矩（只存本机 localStorage、按人分、3 天、读写包 try）见 tests/form-draft.test.ts
  */
 import { describe, it, expect } from "vitest";
@@ -95,8 +95,8 @@ describe("长表单默认留草稿", () => {
   });
 
   it("接了草稿的，交成功时清掉（调 存好了）", () => {
-    const 不清 = 文件们.filter(({ s }) => (/\buseFormDraft\(/.test(s) || 守卫调用们(s).length > 0) && !/\.存好了\(\)/.test(s)).map(({ f }) => f).filter((f) => !(f in 清空即删));
-    expect(不清, "这些文件接了草稿但存上之后没调 .存好了()，草稿会一直带回").toEqual([]);
+    const 不清 = 文件们.filter(({ s }) => (/\buseFormDraft\(/.test(s) || 守卫调用们(s).length > 0) && !/\.存好(?:了\(\)|接着填\()/.test(s)).map(({ f }) => f).filter((f) => !(f in 清空即删));
+    expect(不清, "这些文件接了草稿但存上之后没调 .存好了() 或 .存好接着填()，草稿会一直带回").toEqual([]);
   });
 
   it("useFormGuard 的草稿键必须写（写 null 要在同一行旁边说为什么）", () => {
