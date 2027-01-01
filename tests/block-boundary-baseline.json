@@ -13,7 +13,6 @@
   "app/dashboard ↔ app/projects": 2,
   "app/dashboard ↔ components": 8,
   "app/dashboard ↔ lib/(根)": 1,
-  "app/dashboard ↔ lib/flows": 1,
   "app/leads ↔ app/projects": 3,
   "app/leads ↔ lib/enterprise": 6,
   "app/line-fixes ↔ components": 3,
