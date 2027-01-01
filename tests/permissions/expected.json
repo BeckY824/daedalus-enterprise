@@ -90,6 +90,7 @@
     "动作 packs/channels/ui/actions.ts#toggleMainChannel": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
     "动作 packs/channels/ui/credit-actions.ts#listChannelCredits": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
     "动作 packs/channels/ui/credit-actions.ts#readCreditPay": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
+    "动作 packs/channels/ui/credit-actions.ts#decideChannelAssist": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
     "动作 packs/channels/ui/credit-actions.ts#saveCreditPay": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
     "动作 packs/channels/ui/ai.ts#draftInvite": {"未登录":"400","销售":"允许","市场":"允许","经理":"允许","老板":"允许","注":"参数错先于认人：channels/ai.ts:20 先校验入参，requireUser 在第 30 行"},
     "动作 packs/coach/ui/coach-desk/coach-desk-actions.ts#工作台发主题": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","注":"功能开关默认关，关着回「销售管理工作台没有开」（404）；开着再走发主题（coach-topic-db.ts）按项目和关系判，同 发主题动作"},

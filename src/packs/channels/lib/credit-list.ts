@@ -16,10 +16,14 @@ import { 奖励设置键, 认奖励设置, 该给多少 } from "./credit-pay";
 export type 归属显示行 = {
   键: string;
   种类: 名单行["种类"];
-  /** 看不到这位客户时这三样和金额都是 null */
+  /** 看不到这位客户时客户、项目、来访、确认和金额都是 null */
   customerId: string | null;
   客户名: string | null;
   项目名: string | null;
+  项目Id: string | null;
+  来访Id: string | null;
+  /** 只有协助奖定过才有 */
+  确认: { ok: boolean; note: string | null } | null;
   /** null = 由部门分配 */
   给: string | null;
   给名: string | null;
@@ -59,6 +63,9 @@ export async function 读归属显示名单(me: { id: string }): Promise<归属�
         customerId: 露 ? c.id : null,
         客户名: 露 ? 名(客户显名(c)) : null,
         项目名: 露 && p ? 名(p.name) : null,
+        项目Id: 露 ? r.projectId : null,
+        来访Id: 露 ? r.因来访Id : null,
+        确认: 露 && r.确认 ? { ok: r.确认.ok, note: r.确认.note && 打.名(r.确认.note, c.id) } : null,
         给: r.给, 给名: r.给 ? 人.get(r.给) ?? "已删除的人" : null,
         时刻: r.时刻, 理由: r.理由, 提示: r.提示 ?? null, 要市场管理确认: r.要市场管理确认, 金额: 露 ? r.金额 : null, 该给: 露 ? 该给多少(r, 设置) : null,
       };

@@ -174,6 +174,9 @@
 .chan-credit-who { width: 160px; }
 .chan-credit-month { width: 130px; }
 .chan-credit-row { padding: 8px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.chan-credit-ok { margin-top: 4px; }
+.chan-credit-ok-why { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.chan-credit-ok-why .ant-input { flex: 1 1 200px; width: auto; min-width: 0; }
 .chan-credit-page { margin-top: 8px; }
 .chan-credit-pay { margin-bottom: 8px; }
 .chan-credit-pay-cell { display: block; margin-bottom: 12px; }

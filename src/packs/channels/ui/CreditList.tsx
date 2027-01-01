@@ -2,6 +2,7 @@
 
 /** 渠道页「渠道归属」钮和抽屉里的名单（T-1629 癸）：只看不改；取数和谁能看在服务端动作。动作由页面传进来，客户端包不直接引它 */
 import { useState } from "react";
+import { useViewAs } from "@/components/ViewAsContext";
 import Link from "next/link";
 import { Button, Pagination, Skeleton, Space } from "antd";
 import { LinkPending } from "@/components/NavProgress";
@@ -10,6 +11,7 @@ import SideDrawer from "@/components/kit/SideDrawer";
 import { beijingDay } from "@/lib/business-clock";
 import { 合计文字 } from "@/lib/currency";
 import CreditPayBox, { type 奖励动作 } from "@/packs/channels/ui/CreditPayBox";
+import CreditAssistOk, { type 定动作 } from "@/packs/channels/ui/CreditAssistOk";
 import type { 归属名单结果 } from "@/packs/channels/ui/credit-actions";
 import type { 归属显示行 } from "@/packs/channels/lib/credit-list";
 
@@ -18,7 +20,8 @@ const 日 = (r: 归属显示行) => beijingDay(new Date(r.时刻));
 const 归谁 = (r: 归属显示行) => r.给名 ?? "由部门分配";
 const 选项 = (值们: string[]) => 值们.map((v) => ({ value: v, label: v }));
 
-export default function CreditList({ 取, 钱 }: { 取: () => Promise<归属名单结果>; 钱?: 奖励动作 }) {
+export default function CreditList({ 取, 钱, 定 }: { 取: () => Promise<归属名单结果>; 钱?: 奖励动作; 定?: 定动作 }) {
+  const 视图中 = useViewAs();
   const [开, set开] = useState(false);
   const [行, set行] = useState<归属显示行[] | null>(null);
   const [错, set错] = useState(false);
@@ -77,6 +80,9 @@ export default function CreditList({ 取, 钱 }: { 取: () => Promise<归属名�
                   {r.提示 && ` · ${r.提示}`}
                   {r.要市场管理确认 && " · 待市场管理确认"}
                 </div>
+                {r.种类 === "协助奖" && r.customerId && r.项目Id && r.来访Id && (
+                  <CreditAssistOk key={`${r.项目Id}:${r.来访Id}`} 确认={r.确认} 项目Id={r.项目Id} 来访Id={r.来访Id} 定={视图中 ? undefined : 定} 定了={() => 读(true)} />
+                )}
               </div>
             ))}
             {中.length > 每页 && <Pagination size="small" current={页} pageSize={每页} total={中.length} onChange={set页} showSizeChanger={false} className="chan-credit-page" />}
