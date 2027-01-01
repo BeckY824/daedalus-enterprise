@@ -28,7 +28,7 @@ const plugin: Plugin = { name: "two-level-boundaries", setup(b) { 时间线动�
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/(^\.\/|customers\/)pool-actions$/, `const f=${空跑};export const 放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   // 表单那两份料点开才取（11-15，form-data-action.ts）：首屏给了 channels 的用例用不上；没给的点开拿这一份
   stub(/(^\.|\/customers)\/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>{window.__取料次=(window.__取料次??0)+1;await new Promise(r=>setTimeout(r,window.__取料延时??50));await window.__取料闸;return {channels:window.__表单渠道??[],建档:window.__表单建档??null}};", "async()=>null"));

@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "chan-period-boundaries", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   // 抽屉换成一块牌子：只看它拿到的是哪一档的数、标题写哪一段
   // 只有 #drawer 那条挂真抽屉
   stub(/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "import Real from './src/packs/channels/ui/ChannelDrawer';export default function D(p){return location.hash==='#drawer'?<Real {...p}/>:<div data-testid='drawer-stub'>{(p.时段名??'全部')+'|'+String(p.row.统计?.关联线索??'空')}</div>}");

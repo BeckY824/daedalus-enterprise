@@ -60,7 +60,7 @@ async function 开({ 行 = [], 回 = {}, 视图 = false, 宽 = 1280, 慢 = false
 }
 const 调了 = (p: Page) => p.evaluate(() => (window as unknown as { __调: [string, unknown[]][] }).__调);
 const 点开 = async (p: Page) => { await p.getByTestId("pb-row").click(); await p.getByTestId("pb-detail").waitFor(); };
-const 钮 = (p: Page, 名: string) => p.getByRole("button", { name: 名, exact: true });
+const 钮 = (p: Page, 名: string) => p.getByRole("button", { name: new RegExp(`(^|\\s)${名}$`) }); // 转圈图标退场前名字前头带 loading，慢机器上退得晚
 async function 跑(设: 设, f: (p: Page) => Promise<void>) {
   const p = await 开(设);
   try { await f(p); } finally { await p.close(); }

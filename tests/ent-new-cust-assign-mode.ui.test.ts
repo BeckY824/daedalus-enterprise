@@ -24,7 +24,7 @@ const plugin: Plugin = { name: "ent-new-cust-assign", setup(b) { 时间线动作
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
   stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'桩'});export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>({ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null});export const 查客户名=async()=>({ok:true,撞:null});export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
-  stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
   stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async()=>({ok:true,projectId:'np9'});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));

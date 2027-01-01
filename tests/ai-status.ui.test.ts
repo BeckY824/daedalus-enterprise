@@ -26,15 +26,15 @@ const plugin: Plugin = { name: "ai-status-boundaries", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/dashboard\/candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
+  stub(/(^|\/)candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async p=>{if(window.__抛===p.id)throw new Error(window.__抛话||'断网');(window.__交||=[]).push(p);return{ok:true,撤销:{kind:'add_followup',customerId:'c',id:p.id}}};export const undoProposal=async u=>{if(window.__抛===u.id)throw new Error('断网');(window.__撤||=[]).push(u.id);return{ok:true}};export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
-  stub(/customers\/RescueKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
   stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
-  stub(/customers\/RestoreInvalidKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RestoreInvalidKey$/, "export default function R(){return null}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
-  stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "focus-flash", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "", "async()=>null"));
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/repeat-actions$/, "export const 选待办=async()=>({ok:true}),审二次新建申请=选待办;");
   stub(/(customers\/\[id\]\/|^\.\/)actions$/, "const f=async()=>({ok:true});export const toggleTask=f,completePlan=f,deletePlan=f,deleteTask=f,saveFollowUp=f,撤销记一笔=f,回项目邀请=f,批项目入组申请=f,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});");
   stub(/customers\/\[id\]\/(PlanForm|TaskForm)$/, "export default function C(){return null}");

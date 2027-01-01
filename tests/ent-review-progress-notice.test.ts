@@ -297,6 +297,6 @@ describe("只在收口处调用（改客户资料等入口不触发）", () => {
     const 命中: string[] = [];
     const 走 = (d: string) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (f.name !== "generated") 走(p); } else if (/\.tsx?$/.test(f.name) && /点评后有进展\(/.test(fs.readFileSync(p, "utf8")) && !p.endsWith("review-progress-notice.ts")) 命中.push(path.relative(根, p)); } };
     走(根);
-    expect(命中.sort()).toEqual(["app/(app)/customers/[id]/actions.ts", "lib/enterprise/dedupe-claim.ts", "lib/project/db.ts", "lib/biz-core/node-write.ts"]);
+    expect(命中.sort()).toEqual(["app/(app)/customers/[id]/actions.ts", "lib/biz-core/node-write.ts", "lib/enterprise/dedupe-claim.ts", "lib/project/db.ts"]);
   });
 });

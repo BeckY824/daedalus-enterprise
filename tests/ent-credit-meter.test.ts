@@ -366,7 +366,7 @@ describe("L1g 审查返工", () => {
     });
 
     it("是超时错处注明：任何 TimeoutError 都整笔退，新加计量入口要注意", () => {
-      const src = fs.readFileSync(path.resolve(__dirname, "../src/lib/biz-core/credit-meter"), "utf8");
+      const src = fs.readFileSync(path.resolve(__dirname, "../src/lib/biz-core/credit-meter.ts"), "utf8");
       expect(src).toContain("任何 TimeoutError 都整笔退，新加计量入口要注意。");
     });
 
