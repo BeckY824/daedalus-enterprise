@@ -74,7 +74,8 @@ import { 提议卡打过码, 行备注打过码 } from "@/lib/biz-core/name-mask
 import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 合并单打过码 } from "@/lib/enterprise/merge-mask";
 import { 查合并台账, 导出合并台账Action } from "@/app/(app)/settings/merge-ledger-actions";
-import { 客户删除预检, 转走项目预览of, 推荐人候选 } from "@/app/(app)/customers/actions";
+import { 客户删除预检, 转走项目预览of } from "@/app/(app)/customers/actions";
+import { 推荐人候选 } from "@/actions/customer-check-actions";
 import DeleteRequestsPage from "@/app/(app)/delete-requests/page";
 import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 import { 搜飞书挑客户 } from "@/packs/feishu/ui/feishu-inbox/actions";

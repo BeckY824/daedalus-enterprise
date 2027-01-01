@@ -38,7 +38,7 @@ import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 查号码 } from "@/actions/number-actions";
 import { prisma } from "@/lib/prisma";
-import { checkDuplicate } from "@/app/(app)/customers/actions";
+import { checkDuplicate } from "@/actions/customer-check-actions";
 import { 联系人号码先查, saveContact } from "@/app/(app)/customers/[id]/actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 认客户 } from "@/lib/agent/direct-write";
