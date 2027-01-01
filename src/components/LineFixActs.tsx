@@ -20,12 +20,12 @@ export function useLineFixActs(收: (id: string) => void = () => {}) {
   const [忙, set忙] = useState(false);
   const 完 = (id: string) => { 收(id); router.refresh(); };
 
-  const 同意 = (r: 处理对象) => void 问后果({
+  const 同意 = (r: 处理对象, 附言?: string) => void 问后果({
     题: r.客户名 ? `同意「${r.客户名}」分错业务线` : "同意分错业务线",
     后果: [{ 标: "会改", 话: `改成${r.去线}，按${r.去线}的顺序重新分配；${r.提交人}占过名额的补 1 条` }],
     是: "同意",
     做: async () => {
-      const x = await 同意分错线Action(r.id);
+      const x = await 同意分错线Action(r.id, 附言?.trim() || undefined);
       if (!x.ok && !x.error.includes("已经处理过")) return x;
       if (x.ok) message.success(x.话);
       else message.warning(x.error);
