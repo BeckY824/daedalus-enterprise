@@ -3804,6 +3804,19 @@ model EntChannelVisit {
   @@index([customerId, at])
 }
 
+/// T-1629 标无效留痕：每标一次一条，恢复时补上恢复时刻和人（客户上的 poolInvalidAt 恢复就清空，这里留着）。不建外键
+model EntPoolInvalidLog {
+  id           String    @id @default(cuid())
+  customerId   String
+  at           DateTime
+  byUserId     String
+  reason       String?
+  restoredAt   DateTime?
+  restoredById String?
+
+  @@index([customerId, at])
+}
+
 /// E-850 同一号码 30 天内第二次新建：拦下转新建人的直属上级审批，24 小时没处理给总管理。不建外键
 model EntRepeatCreateGate {
   id          String    @id @default(cuid())

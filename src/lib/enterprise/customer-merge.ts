@@ -14,7 +14,7 @@
  * （项目公海里的不算同事的，同 P-删-05 的口径）；系统管理员可代并。合并不成组：项目负责人、组员都不动（E-280 一.2）。
  * 第二批（合并申请、并进另一个项目）用同一张合并单：kind / parentId / approvals / status 留了口子，这里不写。
  */
-import { 还项目负责人 } from "./merge-owner-return";
+import { 还项目负责人 } from "./merge-owner-return"; import { 撞键来访 } from "@/lib/enterprise/merge-visit-clash";
 import { 客户有未裁定异议 } from "./objection-guard"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
@@ -370,8 +370,7 @@ const 改指表 = [
   ["contactMethod", "customerId"], ["customerOwnerLog", "customerId"], ["entBlocker", "customerId"],
   ["unassignedContact", "fromCustomerId"], ["customer", "referrerCustomerId"], ["customer", "attributionCustomerId"],
   ["contactCustomer", "customerId"], ["projectCustomer", "customerId"], ["entDupeHit", "customerId"],
-  ["entInvalidProof", "customerId"], ["entCustomerResearch", "customerId"], ["entCustomerBilling", "customerId"], ["entRepeatTodo", "customerId"],
-  ["entChannelVisit", "customerId"],
+  ["entInvalidProof", "customerId"], ["entCustomerResearch", "customerId"], ["entCustomerBilling", "customerId"], ["entRepeatTodo", "customerId"], ["entChannelVisit", "customerId"],
 ] as const;
 export type 改指表名 = (typeof 改指表)[number][0];
 const 改指键 = (t: string, 列: string) => `${t}.${列}`;
@@ -420,14 +419,6 @@ async function 改指(tx: Tx, t: string, 列: string, from: string, to: string |
   const ids = (await 表(tx, t).findMany({ where: { [列]: from, ...(除外.length ? { id: { notIn: [...除外] } } : {}) }, select: { id: true } })).map((r) => r.id as string);
   for (const 段 of 分段(ids)) await 表(tx, t).updateMany({ where: { id: { in: 段 } }, data: { [列]: to } });
   return ids;
-}
-
-/** B 的来访里挪到 A 会撞唯一键（客户 + 渠道 + 沟通）的那几条：留在原客户不挪（T-1629 壬）。沟通空着的不算撞 */
-async function 撞键来访(tx: Tx, A: string, B: string): Promise<string[]> {
-  const 选 = { id: true, channelId: true, followUpId: true } as const;
-  const 键 = (x: { channelId: string; followUpId: string | null }) => `${x.channelId}:${x.followUpId}`;
-  const A有 = new Set((await tx.entChannelVisit.findMany({ where: { customerId: A, followUpId: { not: null } }, select: 选 })).map(键));
-  return (await tx.entChannelVisit.findMany({ where: { customerId: B, followUpId: { not: null } }, select: 选 })).filter((x) => A有.has(键(x))).map((x) => x.id);
 }
 
 /* ───────────────────────── 执行合并 ───────────────────────── */
@@ -613,10 +604,9 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
   if (A.attributionCustomerId === B.id) { await tx.customer.update({ where: { id: A.id }, data: { attributionCustomerId: null } }); 明.A自指.attribution = true; }
 
   // 其余只改一格的
-  const 撞访 = await 撞键来访(tx, A.id, B.id);
   for (const [t, 列] of 改指表) {
     if (改指键(t, 列) in 明.改指) continue;
-    明.改指[改指键(t, 列)] = await 改指(tx, t, 列, B.id, A.id, t === "customer" ? [A.id, B.id] : t === "entChannelVisit" ? 撞访 : []);
+    明.改指[改指键(t, 列)] = await 改指(tx, t, 列, B.id, A.id, t === "customer" ? [A.id, B.id] : t === "entChannelVisit" ? await 撞键来访(tx, A.id, B.id) : []);
   }
   明.对照 = (await tx.entExternalRef.findMany({ where: { entity: "customer", targetId: B.id }, select: { id: true } })).map((x) => x.id);
   if (明.对照.length) await tx.entExternalRef.updateMany({ where: { id: { in: 明.对照 } }, data: { targetId: A.id } });
