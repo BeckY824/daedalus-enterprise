@@ -392,7 +392,7 @@ function 认阶段(篇: 篇, 总额们: number[]): 合同阶段[] {
       if (!p.提.length) { if (!(片们[i - 1]?.提.length && 前段尾.test(p.s) && !找名(p.s) && !找事件(p.s))) 前 += p.s + ","; continue; }
       // 「30%，即 90,000 元，签订后 5 日内」：中间那句只是把比例折成钱，隔过去看后面的
       const 隔 = p.提.some((t) => t.比例 !== null) && 片们[i + 1]?.提.every((t) => t.比例 === null) && /^\s*(?:即|合|计|折合)/.test(片们[i + 1].s) && 片们[i + 1].提.length ? 2 : 1;
-      const 下 = 片们[i + 隔] && !片们[i + 隔].提.length ? 片们[i + 隔].s : "";
+      const 下 = 片们[i + 隔] && !片们[i + 隔].提.length && !(隔 === 2 && 片们.slice(i + 3).some((x) => x.提.length)) ? 片们[i + 隔].s : ""; // 隔过去后面还有另一笔款：说不准是谁的，留空
       for (const [k, 提] of p.提.entries()) {
         const 段文 = p.提.length > 1 ? p.s.slice(k ? p.提[k - 1].止 : 0, k === p.提.length - 1 ? undefined : 提.止) : p.s;
         const 名补 = /^\s*(?:作为|即|为|as\b)/i.test(下) ? 下 : "";
