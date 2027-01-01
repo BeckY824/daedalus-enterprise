@@ -14,6 +14,8 @@ const PORT = Number(process.env.E2E_PORT) || 3100;
  * 生产分支（缺失即拒绝启动）。数据仍在独立的 e2e 库上，不碰线上。
  */
 const 生产模式 = process.env.E2E_PROD === "1";
+/** E2E_PREBUILT=1：产物已经打好（CI 由打包任务传下来，T-1725），生产模式下只起服务不打包 */
+const 已打包 = process.env.E2E_PREBUILT === "1";
 
 /**
  * CRM_ENTERPRISE=1 时这整套原样在企业版开关打开的服务器上跑（2026-10-27）：
@@ -60,7 +62,7 @@ export default defineConfig({
   webServer: {
     // 企业版服务器一启动就连库，库得在起服务之前建好（原因见 e2e/global-setup.ts 文件头）
     command: (企业版 ? "npx tsx e2e/global-setup.ts && " : "") + (生产模式
-      ? `npx next build && npx next start --port ${PORT}`
+      ? `${已打包 ? "" : "npx next build && "}npx next start --port ${PORT}`
       : `npx next dev --port ${PORT}`),
     url: `http://localhost:${PORT}/login`,
     reuseExistingServer: false,
