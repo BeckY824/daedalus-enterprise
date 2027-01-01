@@ -20,9 +20,9 @@
  * 人正站在哪一页是我们**确定知道**的信息，把它兑换成一句指名道姓的话，
  * 比让模型每次重新推理一遍稳得多（和 agent/intents.ts 是同一个思路）。
  */
-import { DEFAULT_BUSINESS, statusLabel, type BusinessConfig } from "./business-config";
-import { 客户页面筛选键, 客户页有没带上, 公海筛选说法, 公海页不是筛选, type 公海页面筛选, type 页面客户筛选 } from "./ai-page-filters";
-import { 三态显示名 } from "./enterprise/tri-state-label";
+import { DEFAULT_BUSINESS, statusLabel, type BusinessConfig } from "@/lib/business-config";
+import { 客户页面筛选键, 客户页有没带上, 公海筛选说法, 公海页不是筛选, type 公海页面筛选, type 页面客户筛选 } from "@/lib/ai-page-filters";
+import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
 export type 页面上下文 = {
   /** 这一页叫什么，不带筛选。落库时当对话标题的前缀用 */
   名: string;

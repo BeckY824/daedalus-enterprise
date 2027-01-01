@@ -16,7 +16,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读公海页筛, 公海页读参 } from "@/app/(app)/pool/filters";
 import { 公海筛选说法, 收公海页面筛选 } from "@/lib/ai-page-filters";
-import { 认页面 } from "@/lib/ai-context-page";
+import { 认页面 } from "@/lib/enterprise/ai-context-page";
 import { 补筛选句 } from "@/lib/agent/pool-line-note";
 import { TOOLS } from "@/lib/agent/tools";
 import type { ToolContext } from "@/lib/agent/tool-context";

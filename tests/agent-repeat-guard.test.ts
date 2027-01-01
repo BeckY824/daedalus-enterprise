@@ -101,7 +101,7 @@ describe("同一个工具同一套参数连着调", () => {
 describe("页面上下文进系统提示词", () => {
   it("线索页那句指路会原样带给模型", async () => {
     剧本 = [null];
-    const { 认页面 } = await import("@/lib/ai-context-page");
+    const { 认页面 } = await import("@/lib/enterprise/ai-context-page");
     await 问("Steven是哪家公司的?", 认页面("/leads", null)!.提示);
 
     // 页面说明全文只在问题旁边给一遍（T-1828）

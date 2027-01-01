@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { usePinCenter } from "./use-pin-center";
 import { motion } from "motion/react";
-import type { 页面范围 } from "@/lib/ai-context-page";
+import type { 页面范围 } from "@/lib/enterprise/ai-context-page";
 import { useModel } from "@/components/ModelPicker";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
@@ -86,7 +86,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   模式?: "宽" | "窄";
   /** 窄模式空屏的快捷项（AI 浮窗在客户页：总结这位客户 / 起草跟进话术 / 现在卡在哪），「问」的那几项走 Composer 的 问() 直接发出去 */
   空屏快捷?: readonly 快捷项[];
-  /** 窄模式下带的当前页上下文（见 lib/ai-context-page.ts）。宽模式没有这回事 */
+  /** 窄模式下带的当前页上下文（见 lib/enterprise/ai-context-page.ts）。宽模式没有这回事 */
   上下文提示?: string;
   /** 同一份上下文的结构化那半：这一页是哪张表、上面列着谁。给服务端的意图直连用 */
   上下文范围?: 页面范围;

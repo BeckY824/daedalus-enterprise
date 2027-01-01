@@ -22,7 +22,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { 这一家的工具, 换成项目, 页面说法换成项目 } from "@/lib/agent/run";
-import { 认页面 } from "@/lib/ai-context-page";
+import { 认页面 } from "@/lib/enterprise/ai-context-page";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

@@ -9,7 +9,7 @@
  * 漏了的话那一页的面板会安静地失去上下文——不报错，只是答得不对题。
  */
 import { describe, it, expect } from "vitest";
-import { 认页面 } from "@/lib/ai-context-page";
+import { 认页面 } from "@/lib/enterprise/ai-context-page";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 const 参数 = (s: string) => new URLSearchParams(s);

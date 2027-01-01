@@ -21,7 +21,7 @@ import { 再看项目页一列 } from "@/app/(app)/projects/board-actions";
 import { 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 import { 客户页看板首屏条件 } from "@/app/(app)/customers/board-query";
 import { 看板查询串 } from "@/lib/board-more-keep";
-import { 认页面 } from "@/lib/ai-context-page";
+import { 认页面 } from "@/lib/enterprise/ai-context-page";
 
 const 段 = "1390000";
 const 固定 = Date.UTC(2020, 0, 1);
