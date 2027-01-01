@@ -18,7 +18,7 @@ export default function ProfileFilledReceipt({ 回执, 关 }: { 回执: 已填�
   const [话, set话] = useState("");
   // 在项目页的补画像记录里退了：这张跟着变（T-1884）。一项一项退的攒起来说，后一次不盖前一次
   const [去向, set去向] = useState<Record<string, "已退" | "改过">>({});
-  useUndoEcho(态 === "已撤" ? undefined : 回执.撤销, () => { set态("已撤"); set话(""); set去向({}); }, (项态) => set去向((旧) => ({ ...旧, ...项态 })));
+  useUndoEcho(态 === "已撤" ? undefined : 回执.撤销, () => { set态("已撤"); set话(""); set去向({}); }, (项态) => { set话(""); set去向((旧) => ({ ...旧, ...项态 })); });
   const 名们 = (哪: "已退" | "改过") => 回执.画像项.filter((x) => 去向[x.键] === 哪).map((x) => x.名).join("、");
   const 退了 = 名们("已退"), 没退 = 名们("改过");
 

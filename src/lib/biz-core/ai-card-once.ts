@@ -8,7 +8,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 新功能开着 } from "@/lib/capability";
-import { 全进程上下文 } from "@/lib/process-als";
+import { 全进程一份, 全进程上下文 } from "@/lib/process-als";
 import { 出卡留底功能键, 记撤销, 记确认 } from "@/lib/biz-core/ai-card-trace";
 
 type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string; /** 行纹和段批（T-1674，chat-segment.ts） */ 行纹?: string[]; 段批?: string; /** 确认时交来的整张卡：出卡留底用（T-1672） */ 交?: object; /** 确认选项，出卡留底取其中几项 */ 附?: { 初稿?: unknown; 来源?: unknown } };
@@ -136,10 +136,10 @@ export function 撤键(u: object): string {
 export const 认卡号 = (v: unknown): string | null => (typeof v === "string" && v && v.length <= 200 ? v : null);
 
 /** 同一进程里同一张卡的几次确认排成一队，后到的看得到先到的记号；跨进程靠唯一键 */
-const 队 = new Map<string, Promise<unknown>>();
+const 队 = () => 全进程一份("队@ai-card-once", () => new Map<string, Promise<unknown>>());
 export function 排队办<T>(k: string, 做: () => Promise<T>): Promise<T> {
-  const 本 = (队.get(k) ?? Promise.resolve()).catch(() => {}).then(做);
-  队.set(k, 本);
-  void 本.then(() => {}, () => {}).then(() => { if (队.get(k) === 本) 队.delete(k); });
+  const 本 = (队().get(k) ?? Promise.resolve()).catch(() => {}).then(做);
+  队().set(k, 本);
+  void 本.then(() => {}, () => {}).then(() => { if (队().get(k) === 本) 队().delete(k); });
   return 本;
 }
