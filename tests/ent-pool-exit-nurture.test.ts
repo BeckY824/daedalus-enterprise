@@ -20,7 +20,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 持有数 } from "@/lib/project/db";
+import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 第一个节点 } from "@/lib/project-core/nodes";
 import { 字典of } from "@/lib/project-core/stage-dict";

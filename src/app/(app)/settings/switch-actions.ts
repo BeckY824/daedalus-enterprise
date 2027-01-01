@@ -29,7 +29,7 @@ import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 import { 规整组织规则, 到上限的人数, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 组织规则改动 } from "@/lib/project/org-rules-diff";
 import { 字典of } from "@/lib/project-core/stage-dict";
-import { 算持有 } from "@/lib/project/db";
+import { 算持有 } from "@/lib/biz-core/holding-cap";
 import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending";
 import { getSetting } from "@/lib/settings";
 import { 读库能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";

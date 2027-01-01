@@ -5,7 +5,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 持有数, 各人持有数, 算持有 } from "@/lib/project/db";
+import { 持有数, 各人持有数, 算持有 } from "@/lib/biz-core/holding-cap";
 import { 算一个持有含待认领 } from "@/lib/project-core/db";
 import { 待认领条件, 成员表项目数条件 } from "@/lib/project-core/pending-claim";
 import { 注入待认领起点, 测试补建起点 as 待认领沟通起点 } from "./helpers/pending-claim-start";

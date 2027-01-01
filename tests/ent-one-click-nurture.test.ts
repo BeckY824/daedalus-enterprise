@@ -54,7 +54,7 @@ import { 不是这位客户项目话, 市场管理一键话, 要判市场一键�
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
-import { 持有数 } from "@/lib/project/db";
+import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 不算补建 } from "@/lib/project-core/system-created";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";

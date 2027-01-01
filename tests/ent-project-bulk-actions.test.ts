@@ -21,7 +21,7 @@ import { 放进公海, 撤销公海, 退回原因选项, 批准放回, 驳回放
 import { 批量放回项目公海, 批量项目退回预告 } from "@/app/(app)/projects/bulk-release-actions";
 import { 放回公海 } from "@/lib/project/db";
 import { saveBusiness, getBusiness } from "@/lib/business";
-import { 持有数 } from "@/lib/project/db";
+import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 批量转让项目, 取批量接手置灰 } from "@/app/(app)/projects/bulk-transfer-actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";

@@ -10,7 +10,7 @@ import SettingsView from "./SettingsView";
 import { 系统管理员提供 } from "./ProfileTab";
 import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
-import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
+import { 角色字典, 异常类别字典 } from "@/lib/project/db"; import { 算持有 } from "@/lib/biz-core/holding-cap";
 import { 各人待认领数 } from "@/lib/project-core/pending-claim-db";
 import { 成员表项目数条件 } from "@/lib/project-core/pending-claim";
 import { 读组织规则 } from "@/lib/project-core/org-rules-store";

@@ -38,7 +38,7 @@ import { 是市场成员of, 角色们算市场成员, 是系统管理员of, 管�
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 不能当负责人话, 能分配线索, 只看的人, 只看某人话 } from "@/lib/biz-core/permissions";
 import { 手动指定问题, 读线部门 } from "./assign-eta";
-import { 持有上限起点 } from "@/lib/project/db";
+import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 本人事业部 } from "./customer-region";
 import { 客户默认分配方向 } from "./assign-direction-db";

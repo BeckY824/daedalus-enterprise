@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
-import { 改节点, 勾交付, 角色字典, 加角色, 改角色, 企业版默认角色们, 企业版默认角色id, 能管项目, 改项目, 加组员, 换组员角色, 移出组员, 异常类别字典, 加异常类别, 改异常类别, 默认异常类别们, 放回公海, 领取公海项目, 公海超时收回, 持有数, 各人持有数, 回邀请, 待我回的邀请, 记项目沟通 } from "@/lib/project/db";
+import { 改节点, 勾交付, 角色字典, 加角色, 改角色, 企业版默认角色们, 企业版默认角色id, 能管项目, 改项目, 加组员, 换组员角色, 移出组员, 异常类别字典, 加异常类别, 改异常类别, 默认异常类别们, 放回公海, 领取公海项目, 公海超时收回, 回邀请, 待我回的邀请, 记项目沟通 } from "@/lib/project/db"; import { 持有数, 各人持有数 } from "@/lib/biz-core/holding-cap";
 import { 客户的项目数 } from "@/lib/project-core/db";
 import { 先过审核话 } from "@/lib/project/handover";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

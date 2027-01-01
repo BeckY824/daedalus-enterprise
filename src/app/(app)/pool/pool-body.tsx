@@ -14,7 +14,7 @@ import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 公海分配候选 } from "@/lib/owners";
 import { 取同线可选人 } from "../customers/pick-actions";
 import { 撤不了的接手人 } from "@/lib/enterprise/pool-undo";
-import { 持有数, 各人持有数 } from "@/lib/project/db";
+import { 持有数, 各人持有数 } from "@/lib/biz-core/holding-cap";
 import { 可选项 } from "@/lib/biz-core/dict";
 import { 持有上限of } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";

@@ -19,7 +19,7 @@ import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
 import { 申请们的客户ids } from "@/lib/release-cap-targets"; import { 归谁of } from "@/lib/enterprise/release-cap-words";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
-import { 放回公海, 持有上限起点, 整批核上限, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
+import { 放回公海, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db"; import { 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
 import { notify } from "@/lib/enterprise/notify";
 import { 能管公海, 能恢复, 能放回客户公海, 只读角色, 只读话of, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话 } from "@/lib/biz-core/permissions";
 import { requireUser } from "@/lib/auth"; import { getBusiness } from "@/lib/business";

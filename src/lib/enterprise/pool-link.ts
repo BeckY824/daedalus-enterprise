@@ -19,7 +19,7 @@ import { 带走一位, 带走公海项目, type 带走的 } from "@/lib/enterpri
 import { 读冷却设置 } from "@/lib/biz-core/return-cooldown-db";
 import { 公海分配痕 } from "@/lib/project-core/transfer-log-text";
 import { type 重开的 } from "@/lib/project-core/carry-tasks";
-import { 记转让, 超上限n } from "@/lib/project/db";
+import { 记转让 } from "@/lib/project/db"; import { 超上限n } from "@/lib/biz-core/holding-cap";
 import { 算一个持有含待认领, type 持有判定项目, 能进公海的阶段, 算持有的项目 } from "@/lib/project-core/db";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";

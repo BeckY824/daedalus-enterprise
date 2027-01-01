@@ -23,7 +23,7 @@ import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz
 import { 看全部, 恢复写, 只读错误 } from "@/lib/team-scope";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 查完再写, 连着出错 } from "@/lib/check-then-write";
-import { 持有上限起点, 整批核上限 } from "@/lib/project/db";
+import { 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
 import { 整批或不做 } from "@/lib/project-core/db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 钉住老签约 } from "@/lib/contract-owner";

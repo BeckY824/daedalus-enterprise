@@ -41,7 +41,7 @@ import { 线索建项目 } from "@/lib/project/from-lead";
 import { 系统建项目分配方式 } from "@/lib/biz-core/self-assign-mode";
 import { 规整沟通, type 向导跟进 } from "@/lib/project/wizard";
 import { type 规整好的沟通 } from "@/lib/project-core/wizard";
-import { 超上限 } from "@/lib/project/db";
+import { 超上限 } from "@/lib/biz-core/holding-cap";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 项目变了重算 } from "@/lib/enterprise/cust-status-auto-db";
