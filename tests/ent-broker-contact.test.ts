@@ -8,8 +8,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 露资料 = 露客户 且 不是别线公海客户：用例里直接把「别线公海」拨成真，看服务端那道门槛（同项目详情页 load.ts 的 露资料）
 const 线 = vi.hoisted(() => ({ 别线: false }));
-vi.mock("@/lib/enterprise/pool-line-view", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/pool-line-view")>();
+vi.mock("@/lib/biz-core/pool-line-view", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/pool-line-view")>();
   return { ...m, 别线公海只读: async (...a: Parameters<typeof m.别线公海只读>) => 线.别线 || m.别线公海只读(...a) };
 });
 

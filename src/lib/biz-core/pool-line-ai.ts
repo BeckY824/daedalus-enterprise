@@ -9,8 +9,8 @@ import { SQL_每段, 分段查, 分片 } from "@/lib/sql-chunk";
 import { 项目在公海 } from "@/lib/project-core/pool-cond";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import type { 谁 } from "@/lib/biz-core/permissions";
-import { 别线沟通给看, 收起话 } from "./pool-line-scope";
-import { 别线沟通项目们, 非别线公海客户条件 } from "./pool-line-view";
+import { 别线沟通给看, 收起话 } from "@/lib/biz-core/pool-line-scope";
+import { 别线沟通项目们, 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 
 /** 首页 AI 列项目时，别线公海项目那一行除了名字只写这句 */
 export const 别线项目说明 = "别业务线的公海项目，只给名字";

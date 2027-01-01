@@ -5,7 +5,7 @@ import { 定项目 } from "@/lib/enterprise/todo-project";
 import { 自己负责的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow"; import { 照原样搬 } from "@/lib/name-restore";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 带卡记号, 记卡记号 } from "@/lib/enterprise/ai-card-once";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 不在了 } from "@/lib/not-there"; import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";

@@ -53,7 +53,7 @@ import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { 读组织, 负责人和上级, type 组织 } from "@/lib/biz-core/org";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
-import { 别线计划们 } from "./pool-line-ai";
+import { 别线计划们 } from "@/lib/biz-core/pool-line-ai";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 项目字们, 有项目话 } from "./todo-project";
 import { 客户引, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";

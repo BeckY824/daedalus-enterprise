@@ -12,7 +12,7 @@ import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import type { 附件 } from "@/lib/attachment-rules";
 import type { 谁 } from "@/lib/biz-core/permissions";
 import { 标已删联系人 } from "./follow-contact-gone";
-import { 别线沟通给看, 沟通给看档, 收起话 } from "./pool-line-scope";
+import { 别线沟通给看, 沟通给看档, 收起话 } from "@/lib/biz-core/pool-line-scope";
 
 export type 我写的一页 = { rows: FollowUpRow[]; hasMore: boolean; 别人: { 条数: number; 最近: string } | null };
 const 每页 = 50;

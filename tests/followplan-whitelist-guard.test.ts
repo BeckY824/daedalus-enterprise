@@ -44,7 +44,7 @@ const 白名单 = new Set<string>([
   "src/lib/enterprise/project-merge.ts",
   "src/lib/enterprise/project-merge-tables.ts", // 只是合并时要搬哪些表的名单（T-1629 从 project-merge.ts 搬出），不判有没有下一步
   "src/lib/enterprise/project-merge-words.ts", // project-merge 挪出来的叫法表：followPlan 只是字典键，不读写
-  "src/lib/enterprise/pool-line-ai.ts", // 只认计划挂在哪个项目、要不要遮主题（T-0803），不列计划；别线公海项目的下一步由各调用处按项目判
+  "src/lib/biz-core/pool-line-ai.ts", // 只认计划挂在哪个项目、要不要遮主题（T-0803），不列计划；别线公海项目的下一步由各调用处按项目判
   "src/lib/offboard-db.ts",
   "src/lib/project/offboard-move.ts",
   "src/lib/overdue.ts",

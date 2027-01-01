@@ -1,7 +1,7 @@
 /**
  * T-0759 甲单（含 T-0766、T-0783 项目详情两格）：别线公海里自己的项目打得开，沟通按记录人给。
  * 项目不在公海、客户在别线公海：负责人和上级四路都停在项目页；本人写的沟通给正文、号码打码，别人写的只给条数和最近时间；联系人、别人的附件不给。
- * 项目自己在别线公海、客户不在：只给项目名、客户名。90 天回避优先于「自己写的」。判定表见 src/lib/enterprise/pool-line-scope.ts
+ * 项目自己在别线公海、客户不在：只给项目名、客户名。90 天回避优先于「自己写的」。判定表见 src/lib/biz-core/pool-line-scope.ts
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import fs from "node:fs";
@@ -46,7 +46,7 @@ import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
 import { 认父记录 } from "@/app/api/attachments/access";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { loadCustomerFeed, loadFollowHistory, readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
-import { 判沟通档, 沟通给看档, 项目给看档 } from "@/lib/enterprise/pool-line-scope";
+import { 判沟通档, 沟通给看档, 项目给看档 } from "@/lib/biz-core/pool-line-scope";
 import { 我写的沟通 } from "@/lib/enterprise/pool-line-own-talk";
 import { 项目行地址 } from "@/lib/project/customer-detail-href";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";

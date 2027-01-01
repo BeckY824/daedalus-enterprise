@@ -9,7 +9,7 @@
  * 批量里混了别线的：整批不做，回一句点名哪几个不是本线（同 整批或不做 的风格），不悄悄跳过。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "../prisma";
+import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
@@ -17,7 +17,7 @@ import type { 业务线 } from "@/lib/role-policy";
 import { 客户属线条件, 客户说不清线, 项目属线条件, 项目说不清线 } from "@/lib/biz-core/line-viewer";
 import { 看全部 } from "@/lib/team-scope";
 import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
-import { 公海按线开着 } from "./pool-by-line-switch";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";

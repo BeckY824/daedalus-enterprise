@@ -6,7 +6,7 @@
  * 事务里不能走 getSetting / 权限组织（缓存失效会走全局连接，事务占着唯一连接会等到超时），这里只读传进来的 db。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 公海按线开关key } from "./pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 是业务线 } from "@/lib/biz-core/assign-line";
 import { 项目属线条件, 项目说不清线 } from "@/lib/biz-core/line-viewer";
 import type { 业务线 } from "@/lib/role-policy";

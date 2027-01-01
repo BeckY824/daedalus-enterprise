@@ -10,10 +10,10 @@ import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 冷却内容不显示, type 沟通行 } from "./cooldown-talk-hide";
-import { 收起话, 沟通给看档 } from "./pool-line-scope";
+import { 冷却内容不显示, type 沟通行 } from "@/lib/biz-core/cooldown-talk-hide";
+import { 收起话, 沟通给看档 } from "@/lib/biz-core/pool-line-scope";
 import type { 谁 } from "@/lib/biz-core/permissions";
-import { 别线内容不显示 } from "./pool-line-view";
+import { 别线内容不显示 } from "@/lib/biz-core/pool-line-view";
 import type { 卡点视图 } from "@/lib/project-core/blocker";
 import type { 线索验证 } from "@/lib/project-core/lead-verify-shapes";
 

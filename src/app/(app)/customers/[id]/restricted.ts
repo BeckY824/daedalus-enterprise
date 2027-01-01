@@ -9,7 +9,7 @@
  * 受限页不出「项目已转走」回执（会带出同客户别的项目名和现负责人名，和「只给我自己的项目」不符），读项目区传 不取回执。
  * 客户本身照旧改不了：客户 update / 转让 / 放公海 / 删除 / 三态都走限定层，这里不开任何写入口。
  */
-import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";

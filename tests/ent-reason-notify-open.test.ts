@@ -18,7 +18,7 @@ import { 归原因 } from "@/lib/enterprise/reason-class-run";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 读公海类别 } from "@/lib/enterprise/reason-class-edit";
 import { 别线客户页 } from "@/app/(app)/customers/[id]/pool-line-gate";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 
 const 句 = "客户今年预算没批下来，明年再联系看看";
 const 基 = 1_800_000_000_000; // 固定毫秒常量

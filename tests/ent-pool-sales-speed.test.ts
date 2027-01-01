@@ -16,7 +16,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 测试里开公海分组缓存 } from "@/lib/enterprise/pool-count-cache";
+import { 测试里开公海分组缓存 } from "@/lib/pool-count-cache";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 
 const 前 = new Date("2026-11-14T00:00:00Z");

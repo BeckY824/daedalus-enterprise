@@ -9,7 +9,7 @@ import type { PrismaClient } from "@/generated/prisma";
 import { defaultClient, prisma } from "@/lib/prisma";
 import { 沟通生效时刻SQL } from "@/lib/biz-core/tri-state-quota";
 import { 包没装 } from "@/lib/packs-off";
-import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
+import { 沟通给看档 } from "@/lib/biz-core/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/biz-core/permissions";
 import type { 只读库, 读法 } from "@/lib/pack-db";
 import type { 包名 } from "@/lib/pack-slots";

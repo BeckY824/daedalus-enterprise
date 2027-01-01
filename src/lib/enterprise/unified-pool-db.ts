@@ -24,8 +24,8 @@ import { type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, �
 import { 公海评级开着, 看不到评级的公海客户 } from "@/lib/biz-core/pool-rating-db";
 import { 有联系方式们 } from "@/lib/biz-core/contact-has";
 import { 跟进范围算 } from "./pool-follow-filter";
-import { 缓存分组数, 计数存活毫秒 } from "./pool-count-cache";
-import { 公海段, 记公海标 } from "./pool-timing";
+import { 缓存分组数, 计数存活毫秒 } from "@/lib/pool-count-cache";
+import { 公海段, 记公海标 } from "@/lib/pool-timing";
 import { 公海数依赖, 现数分组, 现数分组带隐, type 分组行 } from "./pool-kw-count";
 
 import { 库里有历史隐藏标记 } from "./history-hide";
@@ -41,9 +41,9 @@ import { 沾到公海客户 } from "@/lib/enterprise/pool-line-touch";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { 能看公海小标 } from "@/lib/biz-core/permissions";
 import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
-import { 公海按线开着 } from "./pool-by-line-switch";
-import { 公海别线的, 公海操作限线 } from "./pool-line-guard";
-import { 别线公海客户们, 非别线公海客户条件 } from "./pool-line-view";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
+import { 公海别线的, 公海操作限线 } from "@/lib/biz-core/pool-line-guard";
+import { 别线公海客户们, 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 回避豁免 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避, 一批id数 } from "@/lib/project-core/pool-owner";

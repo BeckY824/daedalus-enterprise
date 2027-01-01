@@ -2,7 +2,7 @@
 
 import { 给AI日期 } from "@/lib/ai-date";
 import { 改写粘贴聊天 } from "@/lib/ask-chat-file";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 无负责人占位名 } from "@/lib/pool";
 import { prisma } from "@/lib/prisma";

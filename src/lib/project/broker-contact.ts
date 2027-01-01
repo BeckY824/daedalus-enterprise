@@ -18,7 +18,7 @@ import type { 谁 } from "@/lib/biz-core/permissions";
 import { 能管项目 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 露客户 } from "@/lib/project-core/db";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { 项目口 } from "@/packs/project-steps";
 import { 没看到话, 只能看话 } from "@/lib/project-core/settle-words";
 

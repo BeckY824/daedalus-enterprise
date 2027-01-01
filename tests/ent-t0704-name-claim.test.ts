@@ -20,7 +20,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 客户名查重, 名撞说法 } from "@/lib/enterprise/dupe-ledger";
 import { 查重领取, 查重领取框数据, type 查重领取沟通 } from "@/app/(app)/customers/pool-actions";
 

@@ -21,7 +21,7 @@ import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 全文号码换尾号, 换号码, 收号码, 全角数字 } from "./full-text-mask";
 import { 核验项表, type 核验项, type 真实性 } from "./verify/types";
 import { 定总灯 } from "./verify/rules";
-import { 冷却收起的沟通, 冷却内容不显示 } from "../enterprise/cooldown-talk-hide";
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import type { 谁 } from "@/lib/biz-core/permissions";
 
 type 我 = { id: string; name: string };

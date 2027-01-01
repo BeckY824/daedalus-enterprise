@@ -13,7 +13,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { chatTextStream } from "@/lib/llm";

@@ -10,7 +10,7 @@ vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 公海评级开关key, 公海评级钟一遍, 重算公海评级, 待重算公海客户, 取评级信号 } from "@/lib/biz-core/pool-rating-db";
 import { 客户有电话们 } from "@/lib/enterprise/unified-pool-db";
 import { 读公海评级, 读公海按评级 } from "@/lib/enterprise/pool-rating-read";

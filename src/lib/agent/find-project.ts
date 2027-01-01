@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
-import { 别线项目说明 } from "@/lib/enterprise/pool-line-ai";
+import { 别线项目说明 } from "@/lib/biz-core/pool-line-ai";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 记客户 } from "@/lib/biz-core/name-mask";
 import { 比项目名 } from "./same-name-read";

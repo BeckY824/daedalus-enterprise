@@ -31,7 +31,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 备好原因 } from "@/lib/project/blocker";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";

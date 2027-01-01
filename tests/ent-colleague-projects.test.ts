@@ -1,5 +1,5 @@
 /**
- * 一位客户多个项目分属不同人（企业版 V3.5.1 X-05，11-05，lib/enterprise/colleague-projects.ts）：
+ * 一位客户多个项目分属不同人（企业版 V3.5.1 X-05，11-05，lib/colleague-projects.ts）：
  *   - P-删-05：名下有同事负责、还没结束的项目，删客户先挡（系统管理员除外）；同事结束了的项目跟着客户进回收站
  *   - P-公海-06：手动放进公海，客户负责人自己的项目一起进项目公海；名下有同事在跑的项目，整位拦住；撤销还回去
  *   - M-公海-02 例外二：项目放回公海带客户进客户公海时，名下有同事在跑的项目，客户不跟着进
@@ -23,7 +23,7 @@ import { 放回公海, 公海超时收回 } from "@/lib/project/db";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 放进公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
-import { 有同事在推的客户 } from "@/lib/enterprise/colleague-projects";
+import { 有同事在推的客户 } from "@/lib/colleague-projects";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;

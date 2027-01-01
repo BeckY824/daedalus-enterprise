@@ -2,7 +2,7 @@
 import { 联系人负责人 } from "@/lib/enterprise/contact-holder";
 import { 项目字们 } from "@/lib/enterprise/todo-project";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
-import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
+import { 别线内容不显示 } from "@/lib/biz-core/pool-line-view";
 import { scheduleValue } from "@/lib/schedule-date";
 
 /** T-1360 各条待办 / 计划上的项目字；T-1359 联系人负责人 */

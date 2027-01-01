@@ -40,7 +40,7 @@ import { 号码归属地 } from "./phone-region";
 import { 拦原负责人, 按进公海记录定来由, type 退回来由 } from "@/lib/project-core/pool-rules";
 import { 离职负责人找谁 } from "./departed-owner"; import { 无效撞话 } from "./pool-invalid-why";
 import { 看已删, 在看已删 } from "@/lib/biz-core/soft-delete-core";
-import { 别线公海只给名, 组织于 } from "./pool-line-view";
+import { 别线公海只给名, 组织于 } from "@/lib/biz-core/pool-line-view";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 是市场角色 } from "@/lib/biz-core/permissions";
 

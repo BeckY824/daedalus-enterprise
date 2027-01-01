@@ -250,7 +250,7 @@ describe("建议 3：旧版点击去重号用小写签名", () => {
 
 describe("必改 2：选人卡按钮不露别线公海客户的编号 / 负责人 / 跟进日", () => {
   it("公海按线开着：别线公海 → 只回客户名；本线 / 不在公海 → 照旧带编号", async () => {
-    const { 公海按线开关key } = await import("../src/lib/enterprise/pool-by-line-switch");
+    const { 公海按线开关key } = await import("../src/lib/pool-by-line-switch");
     await setSetting(公海按线开关key, true);
     await setSetting("business", { projectMode: true });
     await setSetting((await import("../src/lib/biz-core/rules")).规则.按组织看客户.key, true);

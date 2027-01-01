@@ -21,7 +21,7 @@
   "lib/enterprise/reason-class-run.ts": 1,
   "lib/enterprise/repeat-inquiry-v1.ts": 2,
   "lib/enterprise/same-number-collab.ts": 1,
-  "lib/enterprise/talk-search.ts": 1,
+  "lib/biz-core/talk-search.ts": 1,
   "lib/enterprise/tri-state-list.ts": 1,
   "lib/enterprise/unified-pool-db.ts": 1,
   "lib/enterprise/unread-cc.ts": 1,

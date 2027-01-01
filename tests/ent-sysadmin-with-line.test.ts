@@ -18,7 +18,7 @@ import {
 import { 条线的线, 条线范围of } from "@/lib/biz-core/line-viewer";
 import { 能切换视图 } from "@/lib/biz-core/view-as";
 import { 能改设置, 设置项们 } from "@/lib/biz-core/edit-perm-table";
-import { 公海操作限线 } from "@/lib/enterprise/pool-line-guard";
+import { 公海操作限线 } from "@/lib/biz-core/pool-line-guard";
 
 type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null; active?: boolean };
 

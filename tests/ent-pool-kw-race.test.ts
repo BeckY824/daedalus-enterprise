@@ -7,7 +7,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 测试里开公海分组缓存 } from "@/lib/enterprise/pool-count-cache";
+import { 测试里开公海分组缓存 } from "@/lib/pool-count-cache";
 const 钟0 = 1_700_000_000_000;
 beforeEach(async () => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(钟0)); await resetDb(); invalidateSettingsCache(); vi.stubEnv("CRM_ENTERPRISE", "1"); });
 afterEach(() => { 测试里开公海分组缓存(false); vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); });

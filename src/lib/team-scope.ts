@@ -46,7 +46,7 @@ import { 去掉已删, 去掉待确认, 在看待确认, 在看已删 } from "@/
 import { 市场相关客户 } from "@/lib/biz-core/market";
 import { 停用建项目条件 } from "@/lib/offboard-creator";
 import { 视图写拦, 会写库的SQL, 原文SQL } from "@/lib/biz-core/view-as";
-import { 记一次写库 } from "./enterprise/pool-count-cache";
+import { 记一次写库 } from "@/lib/pool-count-cache";
 import { 核对账放行 } from "@/lib/project-core/recon-scope";
 import { 为空或不是我, 创建人客户条件 } from "@/lib/biz-core/pool-prev-owner-where";
 import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond";

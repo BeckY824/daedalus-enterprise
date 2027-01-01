@@ -13,7 +13,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 教练范围开关key } from "@/lib/biz-core/coach-scope";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 停表开关key, 停表起key } from "@/lib/enterprise/stop-clock-settings";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";

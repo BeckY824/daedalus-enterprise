@@ -20,7 +20,7 @@ import { 是附件编号, 是沟通附件类型, type 附件, type 归属 } from
 import { 看待确认 } from "@/lib/biz-core/soft-delete-core";
 import { 本进程跑后台任务 } from "./jobs";
 import { 分段查 } from "./sql-chunk";
-import { 沟通录音行们 } from "./enterprise/follow-rec-list";
+import { 沟通录音行们 } from "@/lib/follow-rec-list";
 
 /**
  * 附件放哪：桌面端 = 数据目录（每个账号一个，和 crm.db 放一起，自动备份跟着走）；

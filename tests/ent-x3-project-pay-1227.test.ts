@@ -5,8 +5,8 @@ import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const 挡 = vi.hoisted(() => ({ 开: false, 别线客: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/enterprise/pool-line-view", async (orig) => {
-  const m = await orig<typeof import("@/lib/enterprise/pool-line-view")>();
+vi.mock("@/lib/biz-core/pool-line-view", async (orig) => {
+  const m = await orig<typeof import("@/lib/biz-core/pool-line-view")>();
   return { ...m, 别线公海只给名: async (...a: Parameters<typeof m.别线公海只给名>) => (挡.别线客 ? new Set(a[1]) : m.别线公海只给名(...a)), 非别线公海项目条件: async (...a: Parameters<typeof m.非别线公海项目条件>) => (挡.开 ? { name: { not: "别线柏叶" } } : m.非别线公海项目条件(...a)), 非别线公海客户条件: async (...a: Parameters<typeof m.非别线公海客户条件>) => (挡.别线客 ? { id: "别线的都不给" } : m.非别线公海客户条件(...a)) };
 });
 

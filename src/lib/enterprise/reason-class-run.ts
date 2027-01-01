@@ -24,7 +24,7 @@ import { 原因填写开着 } from "./reason-text-db";
 import { 归类上级, 是重复线索 } from "./reason-class-edit";
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 回避的公海客户 } from "./pool-assign-avoid";
-import { 别线公海客户们 } from "./pool-line-view";
+import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 原因对象名尾 } from "./notice-named";
 import { 公海标号, 接上的来源, 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
 import type { 原因来源 } from "@/lib/biz-core/reason-text";

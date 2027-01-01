@@ -23,8 +23,8 @@ import { 附件名公海码 } from "./pool-attach-name";
 import { 列无效凭证 } from "./invalid-attach-gate";
 import { 仅创建或市管 } from "@/lib/biz-core/market-built-scope";
 import { 等我复核的, 是市场创建全看客户, 被遮项目们 } from "./market-view-db";
-import { 公海按线开着 } from "./pool-by-line-switch";
-import { 别线公海客户们, 别线公海项目只给名 } from "./pool-line-view";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
+import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 
 type 凭证行 = { customerId: string; projectId: string | null; createdById: string };
 

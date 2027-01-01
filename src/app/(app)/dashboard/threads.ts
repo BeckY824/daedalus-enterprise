@@ -15,8 +15,8 @@ import { 标题去ID, 标题里的id片段 } from "@/lib/chat-title";
 import { 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
-import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
-import { 别线沟通给看, 收起话 } from "@/lib/enterprise/pool-line-scope";
+import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
+import { 别线沟通给看, 收起话 } from "@/lib/biz-core/pool-line-scope";
 
 /**
  * 「一条消息长什么样」定义在 lib/thread-history.ts——面板要在浏览器里

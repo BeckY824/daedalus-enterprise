@@ -14,7 +14,7 @@ import { 默认客户范围 } from "@/lib/enterprise/customer-scope";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
-import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";

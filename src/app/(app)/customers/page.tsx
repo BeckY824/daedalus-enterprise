@@ -36,7 +36,7 @@ import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能管公海, 能转出自己的, 能删除, 能新建, 能新建和领取, 能放回客户公海, 能领公海, 只读角色, 只看的人, 只看某人话 } from "@/lib/biz-core/permissions"; import { 只看新建挡话, 新建拦话 } from "@/lib/enterprise/create-why"; import DeniedNote from "./DeniedNote"; import { 不能导入导出 } from "@/lib/enterprise/import-perm"; import { 读删除设定, 带删除标 } from "../delete-requests/setting";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server"; import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
-import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
+import { 公海别线的 } from "@/lib/biz-core/pool-line-guard";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { 回显可见 } from "@/lib/biz-core/visibility";
 import { 规则开着 } from "@/lib/biz-core/rules";

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import type { SessionUser } from "@/lib/auth";
-import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 我写的沟通 } from "@/lib/enterprise/pool-line-own-talk";
 import { 只给名项目去 } from "../../projects/[id]/load";
 import type { 通知参数 } from "@/lib/project/customer-detail-href";

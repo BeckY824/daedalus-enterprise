@@ -12,7 +12,7 @@ import { 能往项目记沟通, 核售后回访 } from "@/lib/biz-core/follow-ne
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 能力 } from "@/lib/capability";
 import { 是录音编号 } from "@/lib/biz-core/rec-words";
-import { 沟通录音开关键 } from "./follow-rec-list";
+import { 沟通录音开关键 } from "@/lib/follow-rec-list";
 import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "@/lib/biz-core/permissions";
 import type { 沟通附件 } from "@/lib/biz-core/tri-state-quota";

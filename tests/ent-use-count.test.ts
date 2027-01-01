@@ -58,7 +58,7 @@ describe("记使用：累加、两天、登记", () => {
   });
 
   it("记一次不碰库、不让缓存重算：写库版本不动、库文件指纹不变；成批刷入也不加写库版本（走底层客户端）", async () => {
-    const { 写库版本 } = await import("@/lib/enterprise/pool-count-cache");
+    const { 写库版本 } = await import("@/lib/pool-count-cache");
     const { 库指纹 } = await import("@/lib/home-cache");
     const 现在 = 北京时刻(`${基准日} 10:00`);
     await 刷入使用计数();

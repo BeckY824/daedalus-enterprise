@@ -3,7 +3,7 @@
  * 写只有 app/(app)/pref-actions.ts 一处调，userId 取会话。
  */
 import { prisma } from "@/lib/prisma";
-import { 提交号前缀 } from "@/lib/enterprise/submit-once";
+import { 提交号前缀 } from "@/lib/submit-once";
 import { randomUUID } from "node:crypto";
 import { 偏好值上限, 偏好键类, 读偏好文, type 存着的值 } from "@/lib/user-pref";
 import { 改胶囊, 读胶囊文, type 胶囊, type 胶囊页 } from "@/lib/quick-chips";

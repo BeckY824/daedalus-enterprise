@@ -2,8 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { 计划页收窄 } from "./plan-scope";
-import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
-import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
+import { 别线计划们 } from "@/lib/biz-core/pool-line-ai";
+import { 别线内容不显示 } from "@/lib/biz-core/pool-line-view";
 import { requireUser } from "@/lib/auth";
 import { 取详情 } from "@/lib/plans-page";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";

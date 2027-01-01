@@ -11,7 +11,7 @@ import { resetDb } from "./reset";
 import { 包含模式 } from "@/lib/search-keyword";
 import { 分组数SQL, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
 import { 现数分组, 现数分组带隐 } from "@/lib/enterprise/pool-kw-count";
-import { 测试里开公海分组缓存, 公海分组缓存统计 } from "@/lib/enterprise/pool-count-cache";
+import { 测试里开公海分组缓存, 公海分组缓存统计 } from "@/lib/pool-count-cache";
 
 // 固定时刻（同 ent-pool-cache-random 的钟0），其余按它推算，不依赖日历日期
 const 钟0 = 1_700_000_000_000;
