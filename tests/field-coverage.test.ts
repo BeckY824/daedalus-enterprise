@@ -167,7 +167,7 @@ const 可写: Record<string, string[]> = {
 
 /** 派生 / 只读：写明为什么不能直接改 */
 const 派生: Record<string, Record<string, string>> = {
-  // 批量操作记录的对象清单（1213A-B3，迁移 20261213200100）：只由 recordAudit 在写批量日志时一并记（lib/enterprise/audit-targets.ts）和回填脚本写，不给人改
+  // 批量操作记录的对象清单（1213A-B3，迁移 20261213200100）：只由 recordAudit 在写批量日志时一并记（lib/audit-targets.ts）和回填脚本写，不给人改
   AuditLogTarget: {
     auditLogId: "哪一条批量操作日志（AuditLog.id），写日志时系统带上",
     entity: "涉及的对象类型（Customer / Project），写日志时系统带上",

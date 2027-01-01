@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读对象的日志ids } from "@/lib/enterprise/audit-targets";
+import { 读对象的日志ids } from "@/lib/audit-targets";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 合并挪来的换人记录 } from "@/lib/biz-core/merge-moved-logs";
 import { 读组织, 权限组织 } from "@/lib/biz-core/org";

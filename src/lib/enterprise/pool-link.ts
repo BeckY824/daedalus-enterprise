@@ -33,7 +33,7 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 交接中的客户 } from "./handover-db";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 写公海捞取 } from "./customer-assign-way";
-import { 出公海删行 } from "./pool-exit-row";
+import { 出公海删行 } from "@/lib/pool-exit-row";
 import { 写项目公海捞取 } from "./pool-way";
 import { 进出公海重算 } from "./cust-status-auto-db";
 
