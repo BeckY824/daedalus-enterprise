@@ -46,7 +46,7 @@ import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-r
 import { 三态夜扫, 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 加天 } from "@/lib/biz-core/tri-state";
 import { 二期起键 } from "@/lib/biz-core/tri-state-quota";
-import { 读占位词, 存敷衍词 } from "@/lib/enterprise/tri-state-db";
+import { 存敷衍词 } from "@/lib/enterprise/tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 重算无效标记, 记无效标记, 记重复标记, 未计入原因们, 只算有效, 只算无效, 沟通没删, 成员表有效沟通 } from "@/lib/enterprise/meaningless-dup";
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";

@@ -29,10 +29,9 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 能分配的人们 } from "./await-assign";
-import { 有内容的沟通, type 判定词表, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
+import { 有内容的沟通 } from "@/lib/biz-core/tri-state-quota";
 import { 同号节点 } from "./same-number-collab";
-import { 同号标题 } from "@/lib/project-core/same-number-mark";
-import { 读占位词, 分段查, 读沟通附件们 } from "./tri-state-db";
+import { 读沟通附件们 } from "./tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words"; import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 没联系上的沟通 } from "./no-reach";
 export { 读沟通附件们 };
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
@@ -40,6 +39,7 @@ import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短�
 import { 空值符 } from "@/lib/empty-value";
 import { 我超时未跟进的, 超时自动转开着, 首条步分钟, 起链截止们 } from "./reply-overdue";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
+import { 是有效沟通 } from "@/lib/biz-core/effective-follow";
 
 /** 待客户方确认：问题 1。true = 到点提醒（建议答案 B）；客户选 A（只存不提醒）改 false */
 export const 回复提醒开 = true;
@@ -91,21 +91,6 @@ async function 窗口里的(现在: Date, ownerId?: string): Promise<行[]> {
     select: 项目列,
   });
   return 们.filter((p) => 在提醒窗口(p, 现在));
-}
-
-/** 跟进任务、跟进提醒不是沟通（超时转的有效沟通不认它们） */
-export const 不是沟通的类型: readonly string[] = ["TASK", "REMIND"];
-
-/**
- * 超时未跟进自动转认的有效沟通（11-20 用户定，reply-overdue.ts 按时、按分配、之前跟过三处同一套，只此一份）：
- * 不是跟进任务 / 跟进提醒（TASK / REMIND）、不是同号再次录入的系统留痕（标题以 同号标题 开头，或挂项目的节点是 同号节点）、
- * 有内容（空的、占位式的不算，有内容的沟通）。记录人是不是负责人本人由调用方再判。
- * 节点 = 这条沟通挂在项目上的节点（没挂项目 = null）
- */
-export function 是有效沟通(
-  f: { type: string; title: string | null; content: string | null; dup?: unknown; createdAt?: Date; 附件?: 沟通附件 }, 节点: string | null | undefined, 占位词: 判定词表,
-): boolean {
-  return !不是沟通的类型.includes(f.type) && !(f.title ?? "").startsWith(同号标题) && 节点 !== 同号节点 && 有内容的沟通(f.content, { 占位词, 重复上一条: !!f.dup, 写入: f.createdAt, 附件: f.附件 });
 }
 
 /**

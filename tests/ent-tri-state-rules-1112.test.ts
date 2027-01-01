@@ -29,7 +29,7 @@ import { 加天 } from "@/lib/biz-core/tri-state";
 import { 删被撤的换负责人记录, 记换负责人 } from "@/lib/biz-core/owner-log-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有内容的沟通, 拨钟的沟通, 默认占位词, 英文单词数 } from "@/lib/biz-core/tri-state-quota";
-import { 读占位词, 存占位词 } from "@/lib/enterprise/tri-state-db";
+import { 存占位词 } from "@/lib/enterprise/tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
 const 起 = "2026-11-01";

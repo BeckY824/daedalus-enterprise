@@ -83,7 +83,7 @@ import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
 import { 项目口 } from "@/packs/project-steps";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
-import { 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 成员表有效沟通, 只算无效, 沟通没删 } from "@/lib/enterprise/meaningless-dup";
 import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";

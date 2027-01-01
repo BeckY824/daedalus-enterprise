@@ -40,7 +40,7 @@ import { 还原收着的录音 } from "@/lib/enterprise/recording/rec-restore"; 
 import { 记退回计数 } from "@/lib/enterprise/pool-returns";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 可选项, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/biz-core/dict";
-import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
+import { 标导入未沟通放回 } from "@/lib/biz-core/import-history-read";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 回收原因前缀 } from "@/lib/project-core/timeout";
 import { 要选退回原因提示, 有订单不能放提示, 交接中不能放提示, 放进公海一次最多 } from "@/lib/enterprise/unified-pool";

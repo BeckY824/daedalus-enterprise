@@ -12,8 +12,8 @@ const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "", role: "ADMIN", title: "", avatar: null as string | null },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/enterprise/tri-state-db", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/tri-state-db")>();
+vi.mock("@/lib/biz-core/judge-words", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/judge-words")>();
   return { ...m, 读占位词: async (...a: Parameters<typeof m.读占位词>) => { const r = await m.读占位词(...a); const 做 = mocks.判定后; mocks.判定后 = null; if (做) await 做(); return r; } };
 });
 vi.mock("@/lib/contract-owner", async (原) => {

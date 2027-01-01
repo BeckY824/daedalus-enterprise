@@ -19,7 +19,7 @@ import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
 import { 算三态, 加天, 差天, 被挡提醒间隔, 暂缓回收上限次数, type 三态结果 } from "@/lib/biz-core/tri-state";
 import { 留痕方式, 暂缓回收, 让同事结束项目, 暂缓回收次数, 判沟通无意义, 无意义不能存话, 无效沟通原因of, 无效原因话 } from "@/lib/biz-core/tri-state-quota";
-import { 收三态客户, 写钟, 三态开着, 存归零, 读占位词, type 三态客户 } from "./tri-state-db";
+import { 收三态客户, 写钟, 三态开着, 存归零, type 三态客户 } from "./tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 读组织 } from "@/lib/biz-core/org";
 import { recordAudit } from "@/lib/audit";
 import { 清历史隐藏标记 } from "./history-hide";

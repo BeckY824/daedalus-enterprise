@@ -6,7 +6,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 继续持有, 暂缓回收动作, 让同事结束项目动作, type 三态动作结果 } from "@/lib/enterprise/tri-state-hold";
-import { 读占位词, 存占位词, 存敷衍词 } from "@/lib/enterprise/tri-state-db";
+import { 存占位词, 存敷衍词 } from "@/lib/enterprise/tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 重算无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";

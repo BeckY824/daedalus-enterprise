@@ -7,7 +7,7 @@ import { resetDb } from "./reset";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 定导入待办类, 历史待补候选条件, 带销售类角色, 带销售角色 } from "@/lib/project-core/import-history";
 import { 建项目 } from "@/lib/enterprise-import/project-target";
-import { 带销售角色们, 历史待补列表条件, 各人历史待补数, 发历史待补通知, 历史待补的ids, 全部历史待补的ids, 导入标记回填, 导入标记回填一次, 导入标记回填二, 导入标记回填二一次, 操作人说明 } from "@/lib/project/import-history-db";
+import { 带销售角色们, 历史待补列表条件, 各人历史待补数, 发历史待补通知, 全部历史待补的ids, 导入标记回填, 导入标记回填一次, 导入标记回填二, 导入标记回填二一次, 操作人说明 } from "@/lib/project/import-history-db"; import { 历史待补的ids } from "@/lib/biz-core/import-history-read";
 import { 待认领的ids } from "@/lib/project/pending-claim-db";
 import { 各人待认领数 } from "@/lib/project-core/pending-claim-db";
 import { 持有数, 各人持有数 } from "@/lib/biz-core/holding-cap";

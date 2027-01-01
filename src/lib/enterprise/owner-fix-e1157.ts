@@ -30,7 +30,7 @@ import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
-import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
+import { 标导入未沟通放回 } from "@/lib/biz-core/import-history-read";
 import { 有规矩 } from "@/lib/house-rules";
 import { 拍表, 算改动, 按改动还原, 回滚冲突, type 表快照, type 改动 } from "@/lib/enterprise/owner-fix-snap";
 

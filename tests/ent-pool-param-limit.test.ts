@@ -31,7 +31,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 市场成员key } from "@/lib/biz-core/market";
 import { 读公海页, 公海取上限 } from "@/lib/enterprise/unified-pool-db";
-import { 入池原因文字, 项目入池类, 系统操作人 } from "@/lib/enterprise/unified-pool";
+import { 入池原因文字, 项目入池类 } from "@/lib/enterprise/unified-pool"; import { 系统操作人 } from "@/lib/biz-core/leave-reasons";
 import { 我回避的公海项目 } from "@/lib/biz-core/pool-owner";
 import { 历史负责人们 } from "@/lib/project-core/pool-owner";
 import { 看得到的客户 } from "@/lib/biz-core/visible-customers";

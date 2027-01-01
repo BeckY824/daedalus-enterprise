@@ -18,7 +18,7 @@ import { 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import type { 跟进范围 } from "./pool-follow-filter";
 import type { 业务线 } from "@/lib/role-policy";
 import { 三种业务线 } from "@/lib/biz-core/assign-line";
-import { 离职理由们, 多次退回起, 快捷们, type 快捷, type 公海属性 } from "./unified-pool";
+import { 多次退回起, 快捷们, type 快捷, type 公海属性 } from "./unified-pool"; import { 离职理由们 } from "@/lib/biz-core/leave-reasons";
 
 /** SQL 字符串字面（只给代码里的常量用；用户输入一律走参数） */
 const 字面 = (s: string) => `'${s.replace(/'/g, "''")}'`;

@@ -15,7 +15,7 @@ import { 冷项目圈, 露的项目们 } from "./cold-visible";
 import { 催办线, 本人在职, 找条线总管理, 找直属上级 } from "@/lib/biz-core/tri-state-people";
 import { 读冷项目们 } from "./tri-state-detail";
 import { 冷项目客户条件 } from "./cold-days";
-import { 分批 } from "./tri-state-db";
+import { 分批 } from "@/lib/biz-core/chunk-400";
 import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 冷项目三选一开关, 冷档, 本轮三选一, 暂不出的客户们, 看不到客户写法, 顺延上限, 能再顺延, 验证中的项目们 } from "./cold-choice";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";

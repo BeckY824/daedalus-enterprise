@@ -21,16 +21,10 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 有规矩 } from "@/lib/house-rules";
 import { 接收现在 } from "./receive-clock";
+import type { 接收方式 } from "@/lib/biz-core/receive-way";
 
 export type 本人接收设置 = { 接收: boolean; 周末假日接收: boolean };
 export type 不接收原因 = "关了" | "周末假日" | "这天设了不接收"; // 最后一种只在按人停表总开关开着时出现（225）
-/**
- * 接收的方式（12-10 总控定）：
- *   被动       他人指定分配、自动分配、他人转让给他：「接收 = 关」与「休息日不接收」都拦
- *   主动       本人公海自领、本人确认交接、转给自己：只拦「接收 = 关」；休息日不拦（本人主动要的）
- *   管理员交接 管理员做的离职 / 停用交接：只拦「接收 = 关」；休息日不拦（运维动作，避免休息日交接卡死）
- */
-export type 接收方式 = "被动" | "主动" | "管理员交接";
 /** 目标就是操作人自己 = 主动，否则被动 */
 export const 接收方式of = (操作人id: string, 接收人id: string): 接收方式 => (操作人id === 接收人id ? "主动" : "被动");
 

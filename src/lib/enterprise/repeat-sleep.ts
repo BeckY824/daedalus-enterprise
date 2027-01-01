@@ -35,7 +35,7 @@ import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 系统操作人 } from "./scheduled-assign";
 import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 读一位三态 } from "./tri-state-hold";
-import { 分段查, 存沟通后重算三态 } from "./tri-state-db";
+import { 存沟通后重算三态 } from "./tri-state-db"; import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 客户随线索, 客户在谁名下话 } from "./reply-overdue";
 import { 出口C没人接收件人, 该交上级的原因 } from "./repeat-inquiry";
 import { 按能开发 } from "./notice-open";

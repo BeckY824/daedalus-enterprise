@@ -14,7 +14,7 @@ import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 超时转扫一遍, 自动转次数们, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的 } from "@/lib/enterprise/reply-overdue";
 import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
-import { 分段查, 分段上限, 离职交接中的 } from "@/lib/enterprise/tri-state-db";
+import { 离职交接中的 } from "@/lib/enterprise/tri-state-db"; import { 分段查, 分段上限 } from "@/lib/biz-core/chunk-400";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
 import * as 视图模块 from "@/lib/biz-core/view-as";
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
