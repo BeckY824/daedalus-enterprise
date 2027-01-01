@@ -11,7 +11,7 @@ import { smartTime } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 回收站列表动作, 恢复回收站, 彻底删除回收站 } from "./trash-actions";
-import { 撤回验证Action } from "@/app/(app)/projects/actions";
+import { 撤回验证Action } from "@/actions/project-verify-actions";
 import type { 回收站条目 } from "@/lib/enterprise/soft-delete";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useSettingsNote } from "@/components/settings/InlineNote";

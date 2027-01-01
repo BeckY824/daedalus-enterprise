@@ -20,7 +20,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规整组织规则, 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 节点必填 } from "@/lib/biz-core/required";
 import { 销售初判 } from "@/lib/project/lead-verify";
-import { 判MQLAction } from "@/app/(app)/projects/actions";
+import { 判MQLAction } from "@/actions/project-verify-actions";
 import { 改节点 } from "@/lib/project/db";
 import { 仅记录用来源 } from "@/lib/project-core/system-created";
 import { 挪动清单of, 挪动理由 } from "@/lib/project/nurture-hide-move";

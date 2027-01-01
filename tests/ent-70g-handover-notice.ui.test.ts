@@ -28,7 +28,7 @@ const plugin: Plugin = { name: "70g-notice", setup(b) {
   stub(/^\.\/trash-actions$/, `
     export const 回收站列表动作=async()=>({ok:true,能彻底删除:false,条目:[{表:'Customer',id:'k1',名称:'某客户',客户:null,deletedAt:new Date(0).toISOString(),剩几天:20}]});
     export const 恢复回收站=async()=>window.__恢复;export const 彻底删除回收站=async()=>({ok:true});`);
-  stub(/projects\/actions$/, "export const 撤回验证Action=async()=>({ok:true});");
+  stub(/project-verify-actions$|projects\/actions$/, "export const 撤回验证Action=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

@@ -73,7 +73,7 @@ import { 分配线索, 项目分配线, 分配带走的项目 } from "@/app/(app
 import { 公海项目市场转 } from "@/lib/enterprise/market-transfer";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 是系统管理员of } from "@/lib/project-core/org-core";
-import { 线索初判Action } from "@/app/(app)/projects/actions";
+import { 线索初判Action } from "@/actions/project-verify-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";

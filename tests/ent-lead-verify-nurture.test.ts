@@ -21,7 +21,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 按必填推进, 自动推得到 } from "@/lib/project/db";
 import { 等复核拦 } from "@/lib/biz-core/lead-verify-guard";
-import { 终止项目进程, 改项目节点, 线索初判Action, 销售认领Action } from "@/app/(app)/projects/actions";
+import { 终止项目进程, 改项目节点 } from "@/app/(app)/projects/actions";
+import { 线索初判Action, 销售认领Action } from "@/actions/project-verify-actions";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
 
 type 人 = { id: string; role: string };
