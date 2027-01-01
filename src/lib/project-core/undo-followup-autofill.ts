@@ -16,9 +16,9 @@ export async function 退这条自动填的(me: Parameters<typeof 撤回画像�
     });
     const 退了 = new Set<string>(), 改过 = new Set<string>(), 别的 = new Set<string>();
     for (const 行 of 行们) {
-      const 画像 = (JSON.parse(行.detail ?? "null") as { 画像?: { 号?: string; 项目?: string; 可撤?: boolean; 写入?: { 键: string }[] } } | null)?.画像;
+      const 画像 = (JSON.parse(行.detail ?? "null") as { 画像?: { 号?: string; 项目?: string; 可撤?: boolean; 推前?: unknown; 写入?: { 键: string }[] } } | null)?.画像;
       if (!画像) continue;
-      if (画像.可撤 === false) { 别的.add("项目节点已推进，自动填的没退，要改去项目画像里改"); continue; }
+      if (画像.可撤 === false || 画像.推前) { 别的.add("项目节点已推进，自动填的没退，要改去项目画像里改"); continue; }
       // 填完之后动过的项，现值一样也是后来的人填的：不退。别人改的留痕要包 看全部 才读得到
       const 后改 = await 看全部(() => prisma.auditLog.findMany({ where: { action: "update", entity: "Project", entityId: 画像.项目 ?? "", at: { gt: 行.at }, summary: { contains: "：改了" } }, select: { summary: true } }));
       const 改了的名 = new Set(后改.flatMap((x) => x.summary.split("：改了").at(-1)?.split("、") ?? []));

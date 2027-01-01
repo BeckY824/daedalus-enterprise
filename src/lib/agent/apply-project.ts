@@ -16,7 +16,8 @@ import { 看全部, 只读客户, 只读话 } from "@/lib/team-scope";
 import { 选的人删了 } from "@/lib/enterprise/follow-contact-gate";
 import { 客户卡转走话, 项目卡转走话, 撤销转走话, 签出卡负责 } from "@/lib/enterprise/own-project-follow";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 字典of, 本套位置 } from "@/lib/project-core/nodes";
+import { 字典of, 本套位置, 同名们 } from "@/lib/project-core/nodes";
+import { 改节点, 进程被改过话, type 推前 } from "@/lib/project/db";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 在潜客培育, 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
@@ -287,20 +288,25 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 推到 = "自动推到" in 结 && Array.isArray(结.自动推到) ? 结.自动推到 : [];
       const 推 = 推到.length ? `；按规则自动推到了 ${推到.join("、")}` : "";
       const 推进 = 自动推进话of(结);
-      // 每项的旧值 / 新值记进留痕（撤回凭这条认「现在仍是我写进去的值」再改回旧值）；写了自动推进就不给撤销（推不回去）
+      // 每项的旧值 / 新值记进留痕（撤回凭这条认「现在仍是我写进去的值」再改回旧值）；顺带推进里退不回节点的那几种不给撤销
       const 签 = await 签出卡负责(me.id, [p.targetId]).catch(() => ({})); // 这张卡只出给负责人；签名记进留痕，回执、操作记录、项目画像三处撤销都认它（T-0824）
       // 新值取写入后从库里读回的（字典规范化后和卡上勾的可能不是同一个字），撤回凭它核「现值仍是写进去的」
       const 回读 = 回读盒.值;
       const 写入 = Object.entries(落.patch).map(([键, v]) => ({ 键, 旧: 底.现值[键 as keyof typeof 底.现值], 新: 回读 ? (回读 as Record<string, string[]>)[键] : Array.isArray(v) ? v : v ? [v] : [] }));
-      // 带自动推进 = 整次不能撤：下一步要写「找谁拖回节点」，这里按项目此刻的负责人算（写入人是负责人本人 / 系统管理员）
-      const 属行 = 推到.length || 推进 ? await prisma.project.findUnique({ where: { id: p.targetId }, select: { id: true, ownerId: true, ...合同锁列 } }) : null;
+      // 带自动推进又退不回的整次不能撤：下一步要写「找谁拖回节点」，这里按项目此刻的负责人算（写入人是负责人本人 / 系统管理员）
+      const 属行 = 推到.length || 推进 ? await prisma.project.findUnique({ where: { id: p.targetId }, select: { id: true, ownerId: true, phase: true, node: true, ...合同锁列 } }) : null;
       const 属 = { 合同锁: !!属行 && 合同锁着((await 改写合同列([属行]))[0]), 自己负责: !!属行?.ownerId && 属行.ownerId === me.id, 负责人名: 属行?.ownerId && 属行.ownerId !== me.id ? (await prisma.user.findUnique({ where: { id: 属行.ownerId }, select: { name: true } }))?.name ?? null : null };
-      const 撤销 = 推到.length || 推进 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
+      // 顺带推的是同一大阶段里的一步：整张撤回时节点一起退（T-1670）。签约、首款、订单阶段里的节点不给撤
+      const 推前 = "推前" in 结 ? 结.推前 : undefined;
+      const 推记 = "推记" in 结 ? 结.推记 : undefined;
+      const 能退节点 = 推前 && 推记 && 推到.length === 1 && 属行 && 属行.phase === 推前.phase && 属行.node === 推到[0] && 属行.phase !== "订单" && !同名们(推到[0]).some((n) => n === "签订合同" || n === "首款支付")
+        ? { 推前, 推记, 推到: { phase: 属行.phase, node: 属行.node } } : null;
+      const 撤销 = (推到.length || 推进) && !能退节点 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
       const 画像项 = 写入.map((w) => ({ 键: w.键, 名: 画像项名(w.键), 旧文: w.旧.join("、") || "—", 新文: w.新.join("、") || "—" }));
       return {
-        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 号, ...(节点变了 ? { 节点变了: true as const } : {}), 画像项, 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销, ...签 }, ...(选项?.来源 && p.followUpId ? { 沟通: p.followUpId } : {}) },
+        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 号, ...(节点变了 ? { 节点变了: true as const } : {}), 画像项, 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销, ...能退节点, ...签 }, ...(选项?.来源 && p.followUpId ? { 沟通: p.followUpId } : {}) },
         补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`,
-        ...(推进 ? { 推进: `${推进}（${推进状态话}。${推进下一步({ 合同锁: 属.合同锁, 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（${推进状态话}。${推进下一步({ 合同锁: 属.合同锁, 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : {}),
+        ...(能退节点 ? { 推进: `${推进 ?? `按规则自动推到了 ${推到[0]}`}（撤回会退到「${能退节点.推前.node}」）` } : 推进 ? { 推进: `${推进}（${推进状态话}。${推进下一步({ 合同锁: 属.合同锁, 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（${推进状态话}。${推进下一步({ 合同锁: 属.合同锁, 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : {}),
       };
     }
     case "customer_delete": {
@@ -354,15 +360,17 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   let 写入: { 键: string; 旧: string[]; 新: string[] }[] = [];
   let 可撤: boolean | undefined;
   let 出卡负责: unknown;
+  let 节点: { 推前?: 推前; 推记?: string; 推到?: { phase: string; node: string } } = {};
   try {
-    const d = JSON.parse(留.detail ?? "null") as { 画像?: { 项目?: string; 写入?: typeof 写入; 可撤?: boolean; 出卡负责?: unknown } } | null;
+    const d = JSON.parse(留.detail ?? "null") as { 画像?: { 项目?: string; 写入?: typeof 写入; 可撤?: boolean; 出卡负责?: unknown; 推前?: 推前; 推记?: string; 推到?: { phase: string; node: string } } } | null;
+    节点 = { 推前: d?.画像?.推前, 推记: d?.画像?.推记, 推到: d?.画像?.推到 };
     出卡负责 = d?.画像?.出卡负责;
     可撤 = d?.画像?.可撤;
     写入 = Array.isArray(d?.画像?.写入) ? d!.画像!.写入! : [];
     留项目 = String(d?.画像?.项目 ?? "");
   } catch { /* 读不出就当没有 */ }
   if (!写入.length) return { ok: false, error: "找不到那次写入的记录，没法撤销" };
-  // 写了自动推进的那次不给撤销（推不回去）：服务端兜底，老留痕没有这个字段的照原逻辑
+  // 推进了又退不回去的那次不给撤销：服务端兜底，老留痕没有这个字段的照原逻辑
   if (留项目 !== projectId) return { ok: false, error: "这张卡的撤销凭据和项目对不上，没撤" };
   // 撤不掉的三种都带下一步（找谁改、从哪个入口改）：带自动推进的整次不能撤；项目转走 / 进公海管不了
   const 现况 = await 取撤销现况(me, projectId);
@@ -400,6 +408,31 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   const 退了 = 能退.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键) }));
   const 没退 = 改过.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键), ...(句(w.键) ? { 说明: 句(w.键) } : {}) }));
   // 留痕和改回去同一个事务（要么都有要么都没有）；留痕函数只管这一次调用（AsyncLocalStorage，并发的各带各的）
+  // 当时顺带推了一步：整张撤回先退节点，退不了整次不动；逐项退回不动节点（T-1670）
+  const { 推前, 推记, 推到 } = 节点;
+  let 节点已退 = "";
+  // 只退「那一次」推的：自动推那条之后又有节点变更就整次不动；撤回自己退过节点、画像没退成的，再点只补画像
+  const 退记备注 = "撤回补画像时退回";
+  const 推行 = !逐项 && 推记 ? await prisma.projectNodeLog.findFirst({ where: { id: 推记, projectId }, select: { at: true } }) : null;
+  const 之后 = { projectId, id: { not: 推记 }, at: { gte: 推行?.at } };
+  const 退过 = !!推行 && !!(await prisma.projectNodeLog.findFirst({ where: { ...之后, userId: me.id, fromNode: 推到?.node, toNode: 推前?.node, reason: { contains: 退记备注 } }, select: { id: true } }));
+  if (!逐项 && 推前 && 推记 && 推到 && !退过) {
+    // 推之后别人新写了下一步就留着，没写才带回推之前那一份
+    const 步 = await prisma.project.findUnique({ where: { id: projectId }, select: { nextStepText: true, nextStepAt: true } });
+    const 恢复下一步 = 步?.nextStepText || 步?.nextStepAt ? { 文字: 步.nextStepText, 时间: 步.nextStepAt?.toISOString() ?? null } : { 文字: 推前.下一步文字, 时间: 推前.下一步时间 };
+    const 退 = await 改节点(me, projectId, { phase: 推前.phase, node: 推前.node }, undefined, {
+      期望在: 推到, 是撤销: true, 恢复下一步, 留痕备注: 退记备注,
+      // 在改节点的同一个事务里核：人手退了又推回同一格，现在的节点看着一样，认节点变更记录
+      同事务: async (tx) => {
+        if (推行 && !(await tx.projectNodeLog.count({ where: 之后 }))) return null;
+        const 现在在 = await tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { phase: true, node: true, result: true } });
+        return { ok: false, error: 进程被改过话(现在在) };
+      },
+    });
+    if (!退.ok) return { ok: false, error: 退.error };
+    节点已退 = 推前.node;
+  }
+  const 半成 = (原话: string) => (节点已退 ? `节点已退回「${节点已退}」，画像没退成：${原话}` : 原话);
   const 现在 = new Date();
   let 记了 = false;
   let 退后全旧 = false;
@@ -422,14 +455,14 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
       },
     });
     记了 = true;
-  }, () => 改项目画像Action(projectId, patch as never), 期望);
+  }, () => 改项目画像Action(projectId, patch as never), 期望, 推前 ? { 不推进: true } : undefined); // 改回旧值不能又推一格
   if (!结.ok) {
     const 原因 = "原因" in 结 && 结.原因 ? (结.原因 as "改过" | "已退") : undefined;
     // 整卡在事务里发现有项刚被改过 / 刚被退过而整单拒：用复数、不沿用逐项的单数话
     const 错 = !逐项 && 原因 === "改过" ? "写入后有几项又改过，这次没撤，刷新再试" : !逐项 && 原因 === "已退" ? "已经撤过了" : 话(结);
-    return { ok: false, error: 错, ...(原因 ? { 原因 } : {}) };
+    return { ok: false, error: 半成(错), ...(原因 ? { 原因 } : {}) };
   }
   // 改项目画像 在「没有要改的」时不进事务（并发里另一边刚把它退了）：留痕没写，不说撤了
-  if (!记了) return { ok: false, error: 逐项 ? "这一项已经退回去过了" : "已经撤过了", 原因: "已退" };
+  if (!记了) return { ok: false, error: 半成(逐项 ? "这一项已经退回去过了" : "已经撤过了"), 原因: "已退" };
   return { ok: true, 项目名, 退了, 没退, 全退: 退后全旧 };
 }

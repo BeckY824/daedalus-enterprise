@@ -44,7 +44,7 @@ export type 画像字段 = 项目画像键;
  * 选项来自企业字典（设置 → 项目模式 里改）：新选的得是启用着的；已经存着、后来停用的那项不动它就留着（多选里也是），
  * 免得别人改了一项把停用的那项顺手抹掉。字典校验要读库，放在事务外（同 改项目 的 字段权限of）
  */
-export async function 改项目画像(me: 谁, projectId: string, patch: 画像改动): Promise<{ ok: true; 变了: 画像字段[]; 自动推到?: string[]; 原约?: string } | { ok: false; error: string; 原因?: "改过" | "已退" }> {
+export async function 改项目画像(me: 谁, projectId: string, patch: 画像改动): Promise<{ ok: true; 变了: 画像字段[]; 自动推到?: string[]; 原约?: string; 推记?: string } | { ok: false; error: string; 原因?: "改过" | "已退" }> {
   // 只取一次：同一调用链里第二次写画像拿不到（事务重试用的是这里取到的局部变量）
   const 店 = 事务内留痕.getStore();
   const 留 = 店 && !店.用过 ? 店 : undefined;
@@ -110,6 +110,8 @@ export async function 改项目画像(me: 谁, projectId: string, patch: 画像�
     const { 到: 推进, 推前 } = 推 && !前果?.不推 ? await 按必填推进详(tx, 规则, me, p.id) : { 到: [], 推前: undefined };
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
     await 留?.后?.(tx, 推进);
-    return { ok: true as const, 变了, ...带推进(推进, 推前) };
+    // 这次自动推写出的那条节点变更：整张撤回时凭它认「之后没人动过节点」（T-1670）
+    const 推记 = 推前 ? (await tx.projectNodeLog.findFirst({ where: { projectId: p.id, toNode: 推进[0] }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true } }))?.id : undefined;
+    return { ok: true as const, 变了, ...带推进(推进, 推前), ...(推前 ? { 推前, 推记 } : {}) };
   });
 }

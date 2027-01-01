@@ -363,6 +363,8 @@ export async function 改异常类别(me: 谁, id: string, patch: { name?: unkno
   });
 }
 
+export const 进程被改过话 = (现: { phase: string; node: string; result: string | null }): string => `项目进程已经被改过（现在在 ${现.phase}·${现.node}${现.result ? `（${现.result}）` : ""}），这一步没有做；要改请在进程上手动改`;
+
 /** 自动推进了才带上 自动推到（没推的返回和原来一模一样） */
 export const 带推进 = (到: string[], 推前?: 推前): { 自动推到?: string[]; 原约?: string } => (到.length ? { 自动推到: 到, ...(推前?.下一步时间 ? { 原约: 推前.下一步时间 } : {}) } : {});
 
@@ -449,7 +451,7 @@ export async function 改节点(
     if (选项?.期望在) {
       const 期 = 本套位置({ ...选项.期望在, result: 选项.期望在.result || null }, 字典);
       if (期.phase !== 现.phase || 期.node !== 现.node || (期.result || null) !== (现.result || null)) {
-        return { ok: false as const, error: `项目进程已经被改过（现在在 ${现.phase}·${现.node}${现.result ? `（${现.result}）` : ""}），这一步没有做；要改请在进程上手动改` };
+        return { ok: false as const, error: 进程被改过话(现) };
       }
     }
     // 企业版点交付结清：验收认「验收通过」勾或项目附件「验收报告」里有一份（M-必填-11），数一下那一格
