@@ -40,7 +40,7 @@ import { 分组数SQL, 按快捷分组数SQL, 非线索分组数SQL, 排掉分�
 import { 拆开数分组 } from "@/lib/enterprise/unified-pool-db";
 import { 离职理由们 } from "@/lib/biz-core/leave-reasons";
 import { 公海全部跟进数SQL, 公海全部跟进数SQL_改前 } from "@/lib/scope-sql";
-import { 客户行字段 } from "@/app/(app)/customers/query";
+import { 客户行字段 } from "@/lib/enterprise/customer-list-query";
 import { 看全部 } from "@/lib/team-scope";
 import { 等日志齐 } from "./query-log";
 

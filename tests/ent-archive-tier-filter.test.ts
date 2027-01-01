@@ -10,7 +10,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 关键词分页 } from "@/lib/enterprise/customer-list-query";
 
 async function 筛(条件: Parameters<typeof 客户筛选条件>[0]) {
   const rows = await prisma.customer.findMany({ where: await 客户筛选条件(条件), select: { name: true }, orderBy: { name: "asc" } });

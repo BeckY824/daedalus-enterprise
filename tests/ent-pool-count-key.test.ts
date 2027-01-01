@@ -3,7 +3,7 @@
  * 「公海按业务线」开着时，按字段排序别线行整个不出，总数跟着变：默认 ↔ 非默认换排序时总键要变（不显示旧总数），非默认之间互换、翻页不变。
  */
 import { describe, it, expect } from "vitest";
-import { 公海计数键, 读公海页筛 } from "@/app/(app)/pool/filters";
+import { 公海计数键, 读公海页筛 } from "@/lib/enterprise/pool-page-filters";
 import { 默认排序 } from "@/lib/enterprise/unified-pool";
 
 const 键 = (sp: Record<string, string>) => 公海计数键(读公海页筛(sp));

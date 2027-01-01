@@ -23,7 +23,7 @@ import PoolView from "./PoolView";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { 转走项目预览of } from "../customers/actions";
-import { 读公海页筛, 公海计数键, 公海页读参, 按名单, type 公海页地址 } from "./filters";
+import { 读公海页筛, 公海计数键, 公海页读参, 按名单, type 公海页地址 } from "@/lib/enterprise/pool-page-filters";
 
 /**
  * 企业版统一公海（2026-10-29，P7）：客户公海 + 项目公海一页看，按「公海属性」分开（11-11 起四池：线索池 / 商机池 / 订单池 / 客户池）。

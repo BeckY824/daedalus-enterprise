@@ -4,7 +4,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { dayjs } from "@/lib/utils";
 import { 看全部 } from "@/lib/team-scope";
 import { calendarDay, calendarDaysBetween } from "@/lib/schedule-date";
-import { 星靠前 } from "@/lib/customer-star-list";
+import { 星靠前 } from "@/lib/enterprise/customer-star-list";
 import type { 星条件键 } from "@/lib/customer-star-filter";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";

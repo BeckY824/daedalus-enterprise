@@ -300,7 +300,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "scripts/ent-settle-diff.cjs": "不改：差额脚本，故意同时算「改前（预计成交金额）」和「改后（结算 → 合同 → 预计）」两套，对比用（B 单，只读）",
     // 守卫补扫单独的 amount: true 后新命中的（12-12 审查 A 单）：都不是项目金额
     "src/app/(app)/customers/actions.ts": "误中：签约记录 / 商机（客户层）的 amount，不是项目金额",
-    "src/app/(app)/customers/query.ts": "误中：客户列表的签约记录 amount",
+    "src/lib/enterprise/customer-list-query.ts": "误中：客户列表的签约记录 amount",
     "src/app/(app)/customers/[id]/brief-load.ts": "误中：客户详情 AI 取签约记录 amount",
     "src/app/(app)/dashboard/page.tsx": "不改：首页「本月签约」读旧签约表 contract.amount，不是项目金额（拆单第 3 节，上线前在 3703 核一眼）",
     "src/packs/board/ui/overview/data.ts": "误中：团队版复盘读签约表 contract.amount",

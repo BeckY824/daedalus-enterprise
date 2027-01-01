@@ -4,7 +4,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "export-user", na
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 开始完整导出, 读取完整导出批次, 校验完整导出, 导出客户 } from "@/app/(app)/customers/export-action";
-import { 客户筛选条件, 关键词分页, 只按页签, 在看子集, type 客户条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 关键词分页, 只按页签, 在看子集, type 客户条件 } from "@/lib/enterprise/customer-list-query";
 import { 客户页签数 } from "@/lib/enterprise/pool-db";
 
 /*

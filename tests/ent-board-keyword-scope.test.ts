@@ -44,7 +44,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 读项目列表, 绑定名单长度, 测试用设客户名单一次取全线, 测试用设一次取全行数上限 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
-import { 客户筛选条件, 只按页签 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 只按页签 } from "@/lib/enterprise/customer-list-query";
 import { 市场成员key } from "@/lib/biz-core/market";
 
 type 人 = { id: string; name: string; role: string };

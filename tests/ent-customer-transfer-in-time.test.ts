@@ -9,7 +9,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 客户排序, 取转入时间, 转入排序ids } from "@/app/(app)/customers/query";
+import { 客户排序, 取转入时间, 转入排序ids } from "@/lib/enterprise/customer-list-query";
 
 const 基 = 1e12; // 固定基准毫秒（不是今天），各时刻都按它加小时
 const 时 = (h: number) => new Date(基 + h * 3600_000);

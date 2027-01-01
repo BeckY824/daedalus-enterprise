@@ -31,7 +31,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 取客户近况 } from "@/actions/customer-pick";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
-import { 按序取客户行, 成列表行 } from "@/app/(app)/customers/query";
+import { 按序取客户行, 成列表行 } from "@/lib/enterprise/customer-list-query";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { deleteContact } from "@/app/(app)/customers/[id]/actions";
 

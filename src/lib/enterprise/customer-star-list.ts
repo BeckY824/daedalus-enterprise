@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 客户排序, 按排好的ids取行, 金额排序ids, 转入排序ids } from "@/app/(app)/customers/query";
+import { 客户排序, 按排好的ids取行, 金额排序ids, 转入排序ids } from "@/lib/enterprise/customer-list-query";
 import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
 import { 我能看的项目们 } from "@/lib/project/customer-list-projects";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -8,7 +8,7 @@ import { 能改项目下一步时间 } from "@/lib/biz-core/project-can";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
-import { 星的条件, type 星条件键 } from "./customer-star-filter";
+import { 星的条件, type 星条件键 } from "@/lib/customer-star-filter";
 import { 这几位里点亮的 } from "@/lib/biz-core/favorites-read";
 
 /** 改下一步时间的权限判定要有角色 */

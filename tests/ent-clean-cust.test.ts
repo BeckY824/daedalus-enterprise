@@ -26,7 +26,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 企业字典, 可选项, 字典定义 } from "@/lib/biz-core/dict";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 
 const 新默认 = ["潜在", "意向", "成交", "交付", "复购", "忠诚", "丢单", "流失", "异常"];

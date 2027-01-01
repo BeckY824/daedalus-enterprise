@@ -32,7 +32,7 @@ import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
 import { 限定条件, 只读客户, 现在的条线建的客户, 只读话, 虚线只读挡 } from "@/lib/team-scope";
 import { 全局搜索 } from "@/actions/global-search";
-import { 关键词分页 } from "@/app/(app)/customers/query";
+import { 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

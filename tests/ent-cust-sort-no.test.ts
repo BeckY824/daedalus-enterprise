@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 客户排序 } from "@/app/(app)/customers/query";
+import { 客户排序 } from "@/lib/enterprise/customer-list-query";
 
 const 级别 = vi.hoisted(() => ({ 值: "改" as "改" | "看" | "藏" }));
 vi.mock("@/lib/biz-core/field-perm", () => ({ 字段权限of: async () => (名: string) => (名 === "商机金额" ? 级别.值 : "改") }));

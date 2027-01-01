@@ -1,6 +1,6 @@
 /** 常用筛选胶囊（T-0860）的规矩：键和值的名单、坏数据、跳过、比对。写库那一半在 user-pref.test.ts */
 import { describe, expect, it } from "vitest";
-import { 客户额外条目们 } from "@/app/(app)/customers/extra-filters";
+import { 客户额外条目们 } from "@/lib/enterprise/customer-extra-filters";
 import { 能用的, 认选项, 都认, 取筛组, 同一组, 改胶囊, 跳过话, 久未跟进顺带, 读胶囊文, 胶囊xf键, 胶囊最多, 验筛组, 验胶囊名, type 胶囊 } from "@/lib/quick-chips";
 
 const 颗 = (id: string, 名 = id): 胶囊 => ({ id, 名, 筛: { level: "A" } });

@@ -67,7 +67,7 @@ import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
 import { useCustomFilters } from "@/components/CustomFilters"; import CustomerQuickChips from "./CustomerQuickChips"; import CustomerSheetExtras from "./CustomerSheetExtras"; import { useQuickChips } from "@/lib/user-pref-client";
 import { 额外筛选项们 } from "@/components/extra-filter-items"; import { 多选属性 } from "@/components/multi-select"; import { 停用选项 } from "@/lib/enterprise/old-options"; import { useOldOptions } from "./useOldOptions"; import { 读多选 } from "@/lib/multi-value"; import { 选项个数 } from "@/lib/filter-search";
-import { 客户额外条目们 } from "./extra-filters"; import { 久未跟进顺带 } from "@/lib/quick-chips";
+import { 客户额外条目们 } from "@/lib/enterprise/customer-extra-filters"; import { 久未跟进顺带 } from "@/lib/quick-chips";
 import CurrencySelect from "@/components/CurrencySelect";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import dynamic from "next/dynamic";

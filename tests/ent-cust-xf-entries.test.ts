@@ -17,7 +17,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
-import { 客户筛选条件, 认得的xf } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 认得的xf } from "@/lib/enterprise/customer-list-query";
 import { 导出客户, 开始完整导出, 读取完整导出批次, 校验完整导出 } from "@/app/(app)/customers/export-action";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
@@ -25,7 +25,7 @@ import { 客户列表取页, 找相邻, 查询串of } from "@/app/(app)/customer
 import { 写额外筛选 } from "@/lib/extra-filters";
 import { 收客户页面筛选 } from "@/lib/ai-page-filters";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 客户额外条目们 } from "@/app/(app)/customers/extra-filters";
+import { 客户额外条目们 } from "@/lib/enterprise/customer-extra-filters";
 
 type 种 = { 名: string; 邮箱?: string; 方式: string; 电话?: string };
 const 种们: 种[] = [

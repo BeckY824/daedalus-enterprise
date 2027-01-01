@@ -35,7 +35,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 全局搜索 } from "@/actions/global-search";
 import { 搜客户 } from "@/actions/customer-pick";
 import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 查号码 } from "@/actions/number-actions";
 import { prisma } from "@/lib/prisma";
 import { checkDuplicate } from "@/app/(app)/customers/actions";

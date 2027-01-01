@@ -26,7 +26,7 @@ import { 取提醒项 } from "@/lib/enterprise/reminders-db";
 import { 算提醒, 定了时刻 } from "@/lib/reminders";
 import { 截止说法 } from "@/lib/deadline";
 import { 加载复盘 } from "@/packs/board/ui/overview/data";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { savePlan } from "@/app/(app)/customers/[id]/actions";
 import { saveContract } from "@/app/(app)/customers/actions";
 import { 认日期 } from "@/lib/import/plan";

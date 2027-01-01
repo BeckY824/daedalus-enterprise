@@ -18,7 +18,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 分片 } from "@/lib/sql-chunk";
 import { 旧占位词 } from "@/lib/empty-value";
 import { 官网网址 } from "@/lib/customer-extra";
-import type { 查库的项 } from "./extra-filters";
+import type { 查库的项 } from "@/lib/enterprise/customer-extra-filters";
 
 /** JS trim 会去掉的空白（SQLite 的 trim 默认只去空格） */
 // 写成字面量（char() 每行都要重算）

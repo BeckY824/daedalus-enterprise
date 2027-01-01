@@ -36,7 +36,7 @@ import { 以谁的身份, 忘掉企业版范围, 创建人只读话, 创建人�
 import { 规则 } from "@/lib/biz-core/rules";
 import { 只读客户, 只读话, 有市场只读, 虚线只读挡 } from "@/lib/team-scope";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
-import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 创建人看的项目们 } from "@/app/(app)/customers/[id]/project-zone";
 import { 客户沟通汇总, 客户沟通汇总一条, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
 import { 认附件父记录 } from "@/app/api/attachments/access";

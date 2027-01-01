@@ -33,7 +33,7 @@ beforeAll(async () => {
     import DataShell from '@/packs/board/ui/overview/DataShell';import BatchFilterTag from '@/components/BatchFilterTag';import {PageHead} from '@/components/ui';
     import {批次下拉项} from '@/lib/project-core/import-batch';
     import {复盘提醒排,客户分布排} from '@/packs/board/ui/overview/ReviewSummary';
-    import {useUrlFilters} from '@/lib/url-filters';import {读公海页筛} from '@/app/(app)/pool/filters';
+    import {useUrlFilters} from '@/lib/url-filters';import {读公海页筛} from '@/lib/enterprise/pool-page-filters';
     const root=createRoot(document.getElementById('root'));
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div style={{padding:'0 16px'}}>{x}</div></BusinessProvider></App></ConfigProvider>;
     const 选项=批次下拉项(['xbm-incr-20261119-pool','xbm-incr-20261119','fill-nurture-20261117']);

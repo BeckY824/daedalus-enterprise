@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
-import { 客户筛选条件, 只按页签, type 客户条件 } from "./query";
+import { 客户筛选条件, 只按页签, type 客户条件 } from "@/lib/enterprise/customer-list-query";
 import { 去掉失效电话筛选 } from "@/lib/enterprise/stale-phone-filter";
 import { 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/project-only-customers";
 

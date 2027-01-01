@@ -18,8 +18,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { beijingDay } from "@/lib/business-clock";
-import { 客户筛选条件, 关键词分页, type 客户条件 } from "@/app/(app)/customers/query";
-import { 客户额外条目们 } from "@/app/(app)/customers/extra-filters";
+import { 客户筛选条件, 关键词分页, type 客户条件 } from "@/lib/enterprise/customer-list-query";
+import { 客户额外条目们 } from "@/lib/enterprise/customer-extra-filters";
 import { 改额外筛选, 解析额外筛选, 写额外筛选 } from "@/lib/extra-filters";
 
 type 种 = { 名: string; 邮箱?: string | null; 档案?: boolean; 方式?: string; 线?: string; 地址?: string | null; 介绍?: boolean; 电话?: string; 跟进?: string; 预计?: string };

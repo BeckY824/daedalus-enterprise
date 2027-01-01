@@ -32,7 +32,7 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 测试里开公海分组缓存 } from "@/lib/pool-count-cache";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 公海页主体 } from "@/app/(app)/pool/pool-body";
-import type { 公海页地址 } from "@/app/(app)/pool/filters";
+import type { 公海页地址 } from "@/lib/enterprise/pool-page-filters";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 type 页面 = Record<string, unknown> & { 计数?: Promise<Record<string, unknown> | null>; 行: { id: string }[] };

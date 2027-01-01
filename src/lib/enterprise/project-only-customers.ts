@@ -10,7 +10,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 搜索词 } from "@/lib/search-keyword";
-import type { 客户条件 } from "@/app/(app)/customers/query";
+import type { 客户条件 } from "@/lib/enterprise/customer-list-query";
 
 /**
  * 客户条件每个键对「仅项目」行的口径：认 = 按安全的写法翻过来；挡 = 有值时这类行整个不参与（防拿筛选反推）。

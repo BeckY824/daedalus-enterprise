@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import {defaultClient as db} from "@/lib/prisma";
 import {resetDb} from "./reset";
-import {客户金额分页} from "@/app/(app)/customers/query";
+import {客户金额分页} from "@/lib/enterprise/customer-list-query";
 import Page from "@/app/(app)/customers/page";
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"crm-amount-sort-"));
 beforeEach(async()=>{

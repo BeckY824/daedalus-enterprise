@@ -32,7 +32,7 @@ import { convertLead } from "@/app/(app)/leads/actions";
 import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { 客户导出表, 跟进导出表 } from "@/app/(app)/customers/export-table";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 写xlsx, 列字母 } from "@/lib/xlsx-write";
 import { 读xlsx } from "@/lib/import/xlsx";

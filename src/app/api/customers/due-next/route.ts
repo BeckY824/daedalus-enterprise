@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { 记得了沟通的 } from "@/lib/enterprise/customer-due";
 import { 接力抬头, 仅项目待跟ids } from "@/lib/enterprise/customer-due-list";
 import { 能力 } from "@/lib/capability";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 查询串of, 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 
 export const dynamic = "force-dynamic";

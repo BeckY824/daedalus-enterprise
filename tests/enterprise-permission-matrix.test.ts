@@ -51,7 +51,7 @@ import { readSecret } from "@/lib/secret";
 import { requireUser } from "@/lib/auth";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { 不能导入导出 } from "@/lib/enterprise/import-perm";
 import { patchCustomer } from "@/app/(app)/customers/actions";

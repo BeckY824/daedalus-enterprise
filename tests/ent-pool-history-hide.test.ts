@@ -41,7 +41,7 @@ import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import { 测试里开公海分组缓存, 记一次写库 } from "@/lib/pool-count-cache";
 import { 清历史隐藏标记, 隐藏历史客户条件 } from "@/lib/biz-core/history-hide";
 import { 被隐藏SQL, 被隐藏逐位SQL } from "@/lib/enterprise/unified-pool-sql";
-import { 读公海页筛 } from "@/app/(app)/pool/filters";
+import { 读公海页筛 } from "@/lib/enterprise/pool-page-filters";
 
 const 前 = new Date("2026-11-14T00:00:00Z"); // 历史导入时刻（入池、最后跟进都在它之前）
 const 标 = new Date("2026-12-10T00:00:00Z"); // historyHideAt
