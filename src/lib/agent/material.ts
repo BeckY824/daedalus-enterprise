@@ -1,7 +1,6 @@
 /**
  * 给模型的材料：系统提示、提问、组织回答那句（T-0728 从 run.ts 原样搬来）。整段文字由 tests/ent-x3-material.test.ts 的快照钉着。
  */
-import { 写法要求段 } from "./say-rules";
 import { 合计照抄规则 } from "./answer-totals";
 import { 长文要求 } from "./empty-answer";
 import { buildSystemPrompt } from "../llm";
@@ -67,24 +66,23 @@ const 早先说明 = "早先定过的选择、禁忌、没做完的事，照着�
 export function 拼上下文(history: HistoryTurn[] | undefined, question: string, 页面上下文?: string): string {
   const 页 = 页面上下文 ? `当前所在页面：${页面上下文}\n\n` : "";
   if (!history?.length) return `${页}问题：${question}`;
-  // 聊过 8 轮以上（carry-turns.ts 标了 序）才分两段写；没有的话和原来一字不差（T-1829；本人定过回答写法的，问题上面多一段，T-1885）。早先的因为太长全丢了也分段，好写明漏了几轮
+  // 聊过 8 轮以上（carry-turns.ts 标了 序）才分两段写；没有的话和原来一字不差（T-1829）。早先的因为太长全丢了也分段，好写明漏了几轮
   const 分段 = history.some((h) => h.序 !== undefined), 早们 = history.filter((h) => h.早);
   const 号 = (h: HistoryTurn, i: number) => (分段 ? `第${h.序}轮` : `${i + 1}`);
   const 写 = (h: HistoryTurn, i: number) => `[${号(h, i)}] 我问：${h.q}${h.a ? `\n    你答${h.早 ? "（只留开头）" : ""}：${h.a}` : ""}`;
   const 末 = history[history.length - 1];
-  const 求 = 写法要求段(history, !!(末.断 || 末.已完));
   const 漏 = 分段 ? Math.max(...history.map((h) => h.序 ?? 0)) - history.length : 0;
   const 之前 = 分段
     ? `${早们.length ? `早先说过的（第几轮）：\n${早们.map(写).join("\n")}` : ""}${漏 > 0 ? `\n（中间还有 ${漏} 轮没带）` : ""}\n最近的对话：\n${history.flatMap((h, i) => (h.早 ? [] : [写(h, i)])).join("\n")}\n${早先说明}`
     : history.map(写).join("\n");
   if (末.断) return `这是我们之前的对话：\n${之前}\n\n${分段 ? `第 ${末.序} 轮` : `第 [${history.length}] 段`}你答的没有写完（写到长度上限，或被我中途停掉），断在「${末.a.slice(-60).trim()}」这里。
-这次请你从断的地方接着往下写：先补完断掉的那一句或那张表，再写原来要求里还没写到的部分。已经写过的不要重写，不要说已经写完了；真的全部写完，最后才说写完。\n\n${页}${求}问题：${question}`;
+这次请你从断的地方接着往下写：先补完断掉的那一句或那张表，再写原来要求里还没写到的部分。已经写过的不要重写，不要说已经写完了；真的全部写完，最后才说写完。\n\n${页}问题：${question}`;
   if (末.已完) return `这是我们之前的对话：\n${之前}\n\n最后这一答你已经写完整了，没有被截断，结尾是「${末.a.slice(-60).trim()}」。
-这次让你接着写：原来要的都写到了，就用一两句话说已经写完，问想再补哪一块；确实还有没写到的，只写那一部分，从结尾后面往下写。已经写过的一段都不要重写，也不要换个标题再写一遍。\n\n${页}${求}问题：${question}`;
+这次让你接着写：原来要的都写到了，就用一两句话说已经写完，问想再补哪一块；确实还有没写到的，只写那一部分，从结尾后面往下写。已经写过的一段都不要重写，也不要换个标题再写一遍。\n\n${页}问题：${question}`;
   return `这是我们之前的对话，只用来理解我这次说的「他」「那个」「再约一下」指的是谁、是什么。不要重复回答里面的内容：
 ${之前}
 
-${页}${求}问题：${question}`;
+${页}问题：${question}`;
 }
 
 /** 能写的人那几条出卡规矩（从提示词里拆出来单放） */
