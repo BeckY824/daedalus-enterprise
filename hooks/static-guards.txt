@@ -82,3 +82,4 @@ tests/css-pd-cm-pending-wrap.test.ts
 tests/css-tri-recycle-width.test.ts
 tests/css-type-motion-cap.test.ts
 tests/view-as-write-guard.test.ts
+tests/static-guards-coverage.test.ts
