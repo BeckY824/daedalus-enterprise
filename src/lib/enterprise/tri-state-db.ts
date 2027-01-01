@@ -804,14 +804,14 @@ async function 按负责人分批(ids: readonly string[], org: 组织): Promise<
  * 一批收完后的后手：忘掉范围缓存、挂靠通知、操作日志（一批一条）、已回公海通知，最后才记「这批已通知」。
  * 通知按 key 去重；日志排在通知之后，崩在通知里重跑只写一条。崩在记之前，重跑由 补发回海提醒 再走一遍、通知不会重复
  */
-async function 收完一批后(收了: readonly 自动收了[], org: 组织, 今天: string, 三态: 组织规则["三态"] | null): Promise<void> {
+async function 收完一批后(收了: readonly 自动收了[], org: 组织, 今天: string, 三态: 组织规则["三态"] | null, 现在: Date): Promise<void> {
   if (!收了.length) return;
   const ids = 收了.map((x) => x.id);
   忘掉企业版范围();
   await (await import("./attach-approval")).进公海挂靠通知(ids);
   // 「已回公海」单独一条（M-公海-26），第 2 次起抄原负责人的直属上级（M-公海-28）。动态引：通知那边引着本文件
   // 补发（三态 = null）是隔天才发的：标题带上客户进公海那天的日期，不写「今天」
-  await (await import("./tri-state-notice")).已回公海通知(收了, org, 今天, 三态 ? undefined : 今天.slice(5), 在夜里(new Date())); // 夜里站内当场有、飞书早上补推（E-1786）
+  await (await import("./tri-state-notice")).已回公海通知(收了, org, 今天, 三态 ? undefined : 今天.slice(5), 在夜里(现在)); // 夜里站内当场有、飞书早上补推（E-1786）
   await recordAudit({
     user: 系统, action: "pool", entity: "Customer", entityId: ids.length === 1 ? ids[0] : null, targets: { ids },
     summary: `${ids.length} 位客户即将回收阶段期满、提醒后没人处理，自动进客户公海`,
@@ -867,7 +867,7 @@ export async function 重建当晚自动收了(今天: string): Promise<自动�
  * 补发「已回公海」：从状态留痕反查最近 3 天「自动进公海、还没记过已通知」的客户（上一遍收到一半崩了 / 进程被部署重启），
  * 原负责人取进公海时那一行 pool-release 的 from，第几次数留痕里这条是第几条自动收回；通知 key 沿用，补发不会和已发的重复
  */
-async function 补发回海提醒(org: 组织, 今天: string): Promise<number> {
+async function 补发回海提醒(org: 组织, 今天: string, 现在: Date): Promise<number> {
   const 起 = new Date(`${加天(今天, -2)}T00:00:00+08:00`);
   const 行们 = await prisma.entCustomerStateLog.findMany({
     where: { toState: 公海状态, via: 留痕方式.自动, at: { gte: 起 }, reason: { contains: 自动进公海说法 } },
@@ -882,7 +882,7 @@ async function 补发回海提醒(org: 组织, 今天: string): Promise<number> 
   const 按日 = await 按留痕重建自动收了(要);
   let n = 0;
   for (const [日, 收了] of 按日) {
-    await 收完一批后(收了, org, 日, null);
+    await 收完一批后(收了, org, 日, null, 现在);
     n += 收了.length;
   }
   return n;
@@ -893,7 +893,7 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string, 
   // 上一遍收到一半崩了：已进公海、还没发过「已回公海」的先补发（要在 要收 判空之前，崩后重跑时他们已不是候选了）
   // 补发出错不能拦住今晚的扫：记一笔，下一晚再补
   try {
-    await 补发回海提醒(org, 今天);
+    await 补发回海提醒(org, 今天, 现在);
   } catch (e) {
     console.error("三态夜扫：补发已回公海提醒出错，今晚照扫，下一晚再补", e);
   }
@@ -937,14 +937,14 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string, 
     await 逐位收(批, 收了, 第一轮出错);
     // 最后一批的后手留到出错的重试之后再做（重试收上的并进来）
     if (i === 批们.length - 1) 末批 = 收了;
-    else await 收完一批后(收了, org, 今天, 规则.三态);
+    else await 收完一批后(收了, org, 今天, 规则.三态, 现在);
   }
   // 所有批收完后，出错的隔几秒再试一轮（库忙多半是一时的）；第二轮仍失败的才记日志留到次日
   if (第一轮出错.length) {
     if (夜扫回海批.重试等待毫秒 > 0) await new Promise((r) => setTimeout(r, 夜扫回海批.重试等待毫秒));
     await 逐位收(第一轮出错.map((x) => x.id), 末批, 明细.出错);
   }
-  await 收完一批后(末批, org, 今天, 规则.三态);
+  await 收完一批后(末批, org, 今天, 规则.三态, 现在);
   // 出错过多且不是最后一次：不写明细日志（每分钟重来会刷屏），只在最后一次写
   if (明细.出错.length && (明细.出错.length <= 夜扫回海批.出错上限 || 末次)) {
     await recordAudit({

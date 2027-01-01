@@ -4,7 +4,7 @@
  *   - 筛了：按钮写「全部交给（筛出 N 位）」「平均移交（筛出 N 位）」，预览写明线索 / 渠道 / 别人客户上的不动；确认带筛选条件（不带客户名单）
  *   - 清空后按钮回到原样；≤767 级别不占列、客户名后面一个小标签（没填不显示）
  */
-import { 选到 } from "./helpers/pick-option";
+import { 勾上, 选到 } from "./helpers/pick-option";
 import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -59,7 +59,7 @@ const 调 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: 
 
 
 async function 选省(page: Page, 值: string) {
-  await 选到(page, page.locator(".ls-ho-filter-s").nth(1), new RegExp(`^${值}$`));
+  await 勾上(page, page.locator(".ls-ho-filter-s").nth(1), new RegExp(`^${值}$`));
   await page.keyboard.press("Escape");
 }
 
