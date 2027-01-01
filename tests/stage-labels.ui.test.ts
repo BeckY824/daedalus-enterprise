@@ -7,7 +7,7 @@ const plugin: Plugin = { name: "stage-labels-form", setup(b) {
   b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "router", namespace: "qa" }));
   b.onResolve({ filter: /\/EmptyState$/ }, () => ({ path: "demo", namespace: "qa" }));
   b.onResolve({ filter: /\/HolidayCard$/ }, () => ({ path: "holiday", namespace: "qa" }));
-  b.onResolve({ filter: /^\.\/actions$/ }, a => a.importer.endsWith("BusinessSettingsTab.tsx") ? ({ path: "save", namespace: "qa" }) : undefined);
+  b.onResolve({ filter: /^@\/actions\/member-admin-actions$/ }, a => a.importer.endsWith("BusinessSettingsTab.tsx") ? ({ path: "save", namespace: "qa" }) : undefined);
   b.onLoad({ filter: /.*/, namespace: "qa" }, a => ({ resolveDir: process.cwd(), contents: a.path === "router"
     ? "export const useRouter=()=>({refresh:()=>window.__refresh++})"
     : a.path === "demo" ? "export function DemoDataSection(){return null}"

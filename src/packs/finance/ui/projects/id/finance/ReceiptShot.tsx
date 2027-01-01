@@ -13,7 +13,7 @@ import type { 收款认到 } from "@/packs/finance/lib/local-ocr/receipt";
 type 参 = { projectId: string; 开: boolean; 数: number | null; set数: (v: number | null) => void; 币: string; set币: (v: string) => void; 日: string | null; set日: (v: string | null) => void };
 type 值型 = { 数: number | null; 币: string; 日: string | null };
 type 格名 = keyof 值型;
-/** 跟：点填的币种后来跟着手敲的金额，移除、换图时留着，记成功照样退回 */
+/** 跟：点填的币种、日期后来跟着留下的金额，移除、换图时留着，记成功照样退回 */
 type 带来 = { [K in 格名]?: { 前: 值型[K]; 后: 值型[K]; 跟?: boolean } };
 
 export function useReceiptShot(p: 参) {
@@ -85,7 +85,10 @@ export function useReceiptShot(p: 参) {
     const file = 图, 留着 = 现.current.数 !== null && 现.current.数 !== 交的数;
     清();
     delete 带.current.数;
-    if (!留着) { 退("币", true); 退("日", true); }
+    for (const k of ["币", "日"] as const) {
+      if (!留着) 退(k, true);
+      else if (带.current[k]) 带.current[k]!.跟 = true; // 再传图、移除都不退，下一笔记成才退
+    }
     if (!file) return;
     let 错 = "";
     try {
