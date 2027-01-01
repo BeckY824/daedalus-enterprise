@@ -5,7 +5,7 @@ import AskFinance from "@/packs/ask-finance-card";
 import { 空显, 空值符 } from "@/lib/empty-value";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, useTransition, type CSSProperties, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { 定位到模块 } from "./locate-block";
+import { 定位到模块 } from "@/components/project/locate-block";
 export { 定位到模块 };
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";

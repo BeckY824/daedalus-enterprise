@@ -13,9 +13,9 @@ import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import FilterSelect from "@/components/FilterSelect";
 import Skeleton from "@/components/Skeleton";
-import WhoPick, { 没选, 看谁字, type 看谁们 } from "@/app/(app)/overview/WhoPick";
+import WhoPick, { 没选, 看谁字, type 看谁们 } from "@/components/overview/WhoPick";
 import type { 看谁选了 } from "@/lib/biz-core/board-pick";
-import { usePendingParams, usePendingParamsReset } from "@/app/(app)/overview/pending-params";
+import { usePendingParams, usePendingParamsReset } from "@/components/overview/pending-params";
 
 /** 多选换成地址参数：逗号分开，空的去掉；换了人，待办从第一页看起 */
 const 看谁地址 = (s: 看谁选了) => ({ ownerId: s.人.join(",") || undefined, team: s.队.join(",") || undefined, line: s.线.join(",") || undefined, p: undefined });

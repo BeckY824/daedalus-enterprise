@@ -12,7 +12,7 @@ import {
 } from "@/packs/board/lib/review-tabs";
 import FilterSelect from "@/components/FilterSelect";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
-import { usePendingParams } from "@/app/(app)/overview/pending-params";
+import { usePendingParams } from "@/components/overview/pending-params";
 
 /** 这几个键只属于某一档：换档时丢掉，页码也回第一页 */
 const 沟通键 = ["t", "tf", "tt", "m"];

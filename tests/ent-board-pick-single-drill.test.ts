@@ -28,7 +28,7 @@ import { 多位串 } from "@/lib/biz-core/board-pick";
 import { ProjectNowView } from "@/packs/board/ui/overview/ProjectStatsView";
 import BoardTalks from "@/packs/board/ui/overview/BoardTalks";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 公海不能点话, 带人串 } from "@/app/(app)/overview/drill-one";
+import { 公海不能点话, 带人串 } from "@/components/overview/drill-one";
 
 const 天 = 86_400_000;
 const 此刻 = 北京时刻(`${北京日期(0)} 12:00`);

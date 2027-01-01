@@ -24,8 +24,8 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,Button,ConfigProvider,Form,Select,Space} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import AmountInput, {金额框认不出提示, 金额框挡住话, 金额认不出} from '@/components/AmountInput';
-    import ProjectInlineField from '@/app/(app)/projects/[id]/ProjectInlineField';
-    import {钱编辑器, 钱格存法, 费编辑器} from '@/app/(app)/projects/[id]/money-cell';
+    import ProjectInlineField from '@/components/project/ProjectInlineField';
+    import {钱编辑器, 钱格存法, 费编辑器} from '@/components/project/money-cell';
     import {草稿范围} from '@/components/FormDraft';
     import {金额 as 显金额} from '@/lib/currency';
     function 拼框({起}){

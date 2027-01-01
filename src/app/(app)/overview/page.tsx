@@ -27,7 +27,7 @@ import { 复盘待办of, 复盘看板of } from "@/packs/board/lib/board-todos-db
 import { 读页签, 读卡, 读页码, 读布局 } from "@/packs/board/lib/board-todos";
 import { 读卡点看板筛, 读沟通段, 读沟通方式, 读沟通档, 读主题范围, 读主题状态 } from "@/packs/board/lib/review-tabs";
 import { 多位串 } from "@/lib/biz-core/board-pick";
-import { 带人串 } from "./drill-one";
+import { 带人串 } from "@/components/overview/drill-one";
 import { 复盘主题of } from "@/lib/enterprise/review-topics";
 import { 有规矩 } from "@/lib/house-rules";
 import { 将回公海of, 缺沟通of, 复盘概况of, 客户分布of, 按人异常of, 超时未跟项目of } from "@/packs/board/lib/review-extras-db";

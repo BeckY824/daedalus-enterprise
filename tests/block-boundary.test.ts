@@ -156,8 +156,6 @@ const 可引装配表的页面 = [
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/ProjectExtras.tsx",
   "src/app/(app)/projects/[id]/ProjectFillRequired.tsx",
-  "src/app/(app)/projects/[id]/ProjectInlineField.tsx",
-  "src/app/(app)/projects/[id]/detail-note.tsx",
   "src/app/(app)/projects/[id]/load-menus.ts",
   "src/app/(app)/projects/[id]/load.ts",
   "src/app/(app)/projects/[id]/page.tsx",
@@ -186,6 +184,8 @@ const 可引装配表的页面 = [
   "src/app/login/page.tsx",
   "src/components/FollowAttachments.tsx",
   "src/components/ProposalCard.tsx",
+  "src/components/project/ProjectInlineField.tsx",
+  "src/components/project/detail-note.tsx",
 ];
 const 是页面 = (路径: string) => /^src\/(app|actions|components)\//.test(路径);
 export function 页面引装配表的(们: readonly 文件[]): string[] {

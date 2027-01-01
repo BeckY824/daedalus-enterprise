@@ -25,7 +25,7 @@ import { 标项目提成已线下结清, 判项目提成待判定 } from "@/app/
 import { 线下结清文案, 待判定文案, 异常不计文案 } from "@/lib/project-core/commission-offline-words";
 import SaveButton from "@/components/SaveButton";
 import CountUp from "@/components/CountUp";
-import { 跑给按钮, 框里原因, type 跑法 } from "@/app/(app)/projects/[id]/detail-note";
+import { 跑给按钮, 框里原因, type 跑法 } from "@/components/project/detail-note";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
 import { useConsequence } from "@/components/ConsequenceDialog";
