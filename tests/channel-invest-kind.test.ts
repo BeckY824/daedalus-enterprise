@@ -140,20 +140,21 @@ describe("余额和 CPL", () => {
     { amount: 80, currency: "CNY" },
   ];
 
-  it("余额 = 充值合计 − 消耗合计；没标种类算消耗", () => {
-    expect(渠道余额(行)).toEqual([
+  const 带日 = (xs: typeof 行) => xs.map((x) => ({ ...x, date: 一月(1) }));
+
+  it("余额 = 充值合计 − 消耗合计；没标种类算消耗；没录过充值的币种不出数", () => {
+    expect(渠道余额(带日(行))).toEqual([
       { 币种: "CNY", 合计: 620 },
       { 币种: "USD", 合计: 60 },
-      { 币种: "EUR", 合计: -50 },
     ]);
-    expect(渠道余额([{ amount: 10, currency: "CNY", kind: "充值" }, { amount: 10, currency: "CNY", kind: "消耗" }])).toEqual([{ 币种: "CNY", 合计: 0 }]);
+    expect(渠道余额(带日([{ amount: 10, currency: "CNY", kind: "充值" }, { amount: 10, currency: "CNY", kind: "消耗" }]))).toEqual([{ 币种: "CNY", 合计: 0 }]);
     expect(渠道余额([])).toEqual([]);
   });
 
-  it("余额低于线才预警；默认线是 0，刚好花完不报", () => {
-    expect(余额预警(行)).toEqual([{ 币种: "EUR", 合计: -50 }]);
-    expect(余额预警(行, 100).map((x) => x.币种)).toEqual(["USD", "EUR"]);
-    expect(余额预警([{ amount: 10, currency: "CNY", kind: "充值" }, { amount: 10, currency: "CNY", kind: "消耗" }])).toEqual([]);
+  it("余额低于自己的线才预警，同币种才比", () => {
+    expect(余额预警(带日(行), 100, "USD")).toEqual([{ 币种: "USD", 合计: 60 }]);
+    expect(余额预警(带日(行), 60, "USD")).toEqual([]);
+    expect(余额预警(带日(行), 100, "EUR")).toEqual([]);
   });
 
   it("CPL = 消耗 ÷ 线索数；线索数不是正数返回 null，不是 Infinity", () => {
