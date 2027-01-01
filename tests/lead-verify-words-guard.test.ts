@@ -21,6 +21,7 @@ const 相关文件 = /entLeadVerify|lead-verify|线索验证/;
 
 /** 文件 → 含这几个字的放行 → 为什么 */
 const 规则名理由 = "设置里「无效线索要市场复核」这条规则的名字和说明，指规则不指某一步；只有管理员在设置里看";
+const 动作名理由 = "服务端动作的登记名，程序按名字找动作，不显示给人看";
 const 放行: Record<string, Record<string, string>> = {
   "app/(app)/settings/org-actions.ts": { "不做市场复核": 规则名理由 },
   "app/(app)/settings/seg/OrphanReviewer.tsx": { "交市场复核时": 规则名理由 },
@@ -35,12 +36,15 @@ const 放行: Record<string, Record<string, string>> = {
   "lib/flows/lead-verify-timeout.ts": { "[验证时限] ${c.id} 等${c.步}": "服务器日志，员工看不到" },
   "lib/agent/project-proposals.ts": { "没有「${步}」这一步": "原样念出不认得的那个词", "送市场复核": "卡里存的预告值（键），显示时在 describeProposal 换成「会送管理员复核」" },
   "lib/project/lead-verify-terminate.ts": { "送市场复核": "同一个预告值（键）" },
-  "actions/project-actions.ts": {
+  "actions/project-actions.ts": { "判无效，送${r.送复核": "写进操作日志的字（库里不改），显示时 操作日志显示 换" },
+  "actions/project-verify-actions.ts": {
     "」市场复核：判": "写进操作日志的字（库里不改），显示时 操作日志显示 换",
     "」销售终验：": "同上", "」总管理终判：判": "同上",
     "线索验证（${步}）创建人代判": "同上",
-    "判无效，送${r.送复核": "同上",
   },
+  "actions/page-acts-enroll.ts": { "市场复核Action": 动作名理由, "销售终验Action": 动作名理由, "总管理终判Action": 动作名理由, "销售认领Action": 动作名理由 },
+  "lib/agent/apply-project.ts": { "市场复核Action": 动作名理由, "销售终验Action": 动作名理由, "总管理终判Action": 动作名理由, "销售认领Action": 动作名理由 },
+  "lib/biz-core/project-card-types.ts": { "送市场复核": "卡里存的预告值（键）的类型，显示时在 describeProposal 换" },
   "lib/project/lead-verify.ts": { "${步}判无效": "写进项目节点记录的原因（库里不改），显示时 节点理由显示 换", "等${步}超过时限": "同上", "撤回前等${": "写进验证痕的备注（库里不改），显示时 痕备注 换" },
   "lib/project-core/lead-verify-guard.ts": { "清之前等${v.pending}": "写进验证痕的备注（库里不改），显示时 痕备注 换" },
 };

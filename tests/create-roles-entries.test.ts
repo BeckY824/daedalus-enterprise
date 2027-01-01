@@ -14,7 +14,7 @@ describe("服务端新建入口都过 新建限角色 这一关", () => {
     expect(s).toMatch(/!改前 && 被新建限角色拦\(me, await 权限组织\(\)\)\) return \{ ok: false, error: 角色不能新建话 \}/);
   });
   it("建档前挡（建档向导、建档只建客户共用）走 不能新建项目话，它按 能新建", () => {
-    expect(去注释(读("src/actions/project-actions.ts"))).toMatch(/不能新建项目话\(me, await 权限组织\(\)\)/);
+    expect(去注释(读("src/actions/project-create-actions.ts"))).toMatch(/不能新建项目话\(me, await 权限组织\(\)\)/);
     const p = 去注释(读("src/lib/biz-core/permissions.ts"));
     expect(p).toMatch(/export function 不能新建项目话[\s\S]*?if \(能新建\(me, org\)\) return null;/);
   });
