@@ -30,7 +30,7 @@ export async function 等确认回款条件() {
   return 凭证开着() && 打开 ? { confirmedAt: null, createdAt: { gte: 打开 }, project: { pooledAt: null } } : null;
 }
 export const 等确认批款条件 = { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } };
-async function 清积压(): Promise<void> {
+export async function 清积压(): Promise<void> {
   const 回款 = await 等确认回款条件();
   const n = await 看全部(async () => (回款 ? await prisma.entProjectPayment.count({ where: 回款 }) : 0) + (await prisma.entPlatformReceipt.count({ where: 等确认批款条件 })));
   if (!n) await 标这些已读({ 键: [积压键] });

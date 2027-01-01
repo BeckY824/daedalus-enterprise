@@ -185,6 +185,7 @@ export async function saveUser(input: {
     if (!之前) return { ok: false, error: "这个成员已不存在，请刷新重试" };
     const occupied = await prisma.user.findUnique({ where: { email: base.email }, select: { id: true } });
     if (occupied && occupied.id !== input.id) return { ok: false, error: "该登录用户名已被占用" };
+    const 原财务 = !之前.active && input.active ? 指定人们("财务", await 读组织于(prisma)) : null;
     try {
       const 新密码 = input.password ? await 哈希密码(input.password) : null;
       await prisma.$transaction(async (tx) => {
@@ -201,6 +202,7 @@ export async function saveUser(input: {
       if (error && typeof error === "object" && "code" in error && error.code === "P2002") return { ok: false, error: "该登录用户名已被占用" };
       throw error;
     }
+    if (原财务) await 服务端零散口.财务换人(原财务); // 停用时标掉的到账提醒还给 TA（T-1741）
   } else {
     if (!input.password) return { ok: false as const, error: "新成员必须设置初始密码" };
     const exists = await prisma.user.findUnique({ where: { email: base.email } });

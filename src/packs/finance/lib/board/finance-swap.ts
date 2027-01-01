@@ -43,13 +43,15 @@ export async function 财务换人补到账(前: readonly string[], 现在: Date
     if (!收.length) return;
     const 全部 = await 没办完的(现在);
     for (const userId of 收) {
+      // 合并那条还没读：它已经代表了没办完的这些，不再逐条建
+      if ((await 查通知("财务", prisma, { where: { userId, dedupeKey: 积压键, readAt: null }, select: { dedupeKey: true } })).length) continue;
       const 看得到: 笔[] = [];
       for (const x of 全部) if (!x.项目 || (await 能看的财务(org, [userId], x.项目)).length) 看得到.push(x);
       const 有 = new Set((await 分段查(看得到.map((x) => x.键), (段) => 查通知("财务", prisma, { where: { userId, dedupeKey: { in: 段 } }, select: { dedupeKey: true } }))).map((r) => r.dedupeKey));
       const 是新的 = 新.includes(userId);
       const 要给 = 是新的 ? 看得到 : 看得到.filter((x) => !有.has(x.键));
       if (要给.length > 最多逐条) {
-        const title = `有 ${看得到.length} 笔到账待确认`;
+        const title = "有多笔到账待确认"; // 不写笔数：之后确认了几笔，这条不改
         await notify([userId], { kind: "财务待办", title, link: `/invoicing?tab=${encodeURIComponent("待办")}`, key: 积压键, 不推飞书: true });
         await 改通知们("财务", prisma, { userId, dedupeKey: 积压键 }, { title, readAt: null });
         continue;
@@ -63,3 +65,20 @@ export async function 财务换人补到账(前: readonly string[], 现在: Date
   }
 }
 
+
+/** 撤回回款确认之后调：当时只收过合并那条（没有这笔单条）的在职财务，合并那条清回未读。从不抛 */
+export async function 撤回后还合并条(paymentId: string): Promise<void> {
+  if (!财务板块开着()) return;
+  try {
+    const 条件 = await 等确认回款条件();
+    const r = 条件 && (await 看全部(() => prisma.entProjectPayment.findFirst({ where: { ...条件, id: paymentId }, select: { projectId: true } })));
+    if (!r) return;
+    const org = await 读组织();
+    const 有单条 = new Set((await 查通知("财务", prisma, { where: { dedupeKey: `pay-confirm:${paymentId}` }, select: { userId: true } })).map((x) => x.userId));
+    const 收 = 指定人们("财务", org).filter((id) => !有单条.has(id) && 能办("财务", { id, role: "" }, org));
+    const 看得到 = 收.length ? await 能看的财务(org, 收, r.projectId) : [];
+    if (看得到.length) await 改通知们("财务", prisma, { userId: { in: 看得到 }, dedupeKey: 积压键, readAt: { not: null } }, { readAt: null });
+  } catch (e) {
+    console.warn("[撤回确认后恢复合并提醒] 没做成：", e);
+  }
+}

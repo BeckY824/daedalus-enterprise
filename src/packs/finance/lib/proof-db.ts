@@ -21,7 +21,7 @@ import { 事务里读, 读项目, 读附件 } from "@/lib/pack-read"; import { �
 import { 核对标记of, 照记过 } from "@/packs/finance/lib/proof-input";
 import { 条件确认, 条件撤销 } from "@/packs/finance/lib/payment-confirm-step";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
-import { 恢复未读 } from "@/lib/enterprise/notice-settle";
+import { 恢复未读 } from "@/lib/enterprise/notice-settle"; import { 撤回后还合并条 } from "@/packs/finance/lib/board/finance-swap";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
@@ -618,7 +618,7 @@ export async function 撤销回款确认(me: 凭证操作人, paymentId: string,
     return { ok: true as const, paymentId: r.id, projectId: p.id, 变了: true, 确认人: null, 确认时刻: null };
   })));
   请归原因(待归);
-  if (果.ok) await 恢复未读([`pay-confirm:${果.paymentId}`]);
+  if (果.ok) await 恢复未读([`pay-confirm:${果.paymentId}`]).then(() => 撤回后还合并条(果.paymentId));
   if (果.ok && 盖不住.length) await 通知作废(果.projectId, 盖不住);
   if (果.ok && 原确认) await 提醒撤了到账(me.id, 果.projectId, 果.paymentId, 原确认);
   if (果.ok && 原确认) await 提醒结算后撤了回款(me.id, 果.projectId, 果.paymentId, 原确认);
