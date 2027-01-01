@@ -118,6 +118,29 @@ describe("核换公司", () => {
     await prisma.entDupeHit.create({ data: { userId: 我, customerId: 他的, keyType: "手机号", keyValue: 号, entry: "手工建档", action: "拦截", repeatChoice: "填理由新建", createdAt: 此刻 } });
     expect(await 核()).toMatchObject({ ok: true });
   });
+
+  it("同号客户负责人是我、已在公海：拦，话同撞公海客户", async () => {
+    await 人(A, "张三", { phone: 号 });
+    const 公 = await 客户(我, 另号);
+    await 人(公, "王五", { phone: 号 });
+    await prisma.customerPool.create({ data: { customerId: 公, reason: "测试" } });
+    expect(await 核()).toMatchObject({ ok: false, error: expect.stringMatching(/公海/) });
+  });
+
+  it("同事的客户点过「不是」、之后进了公海：拦", async () => {
+    await 人(A, "张三", { phone: 号 });
+    const 他的 = await 客户(别人);
+    await 人(他的, "王五", { phone: 号 });
+    await prisma.entDupeHit.create({ data: { userId: 我, customerId: 他的, keyType: "手机号", keyValue: 号, entry: "手工建档", action: "拦截", repeatChoice: "填理由新建", createdAt: 此刻 } });
+    await prisma.customerPool.create({ data: { customerId: 他的, reason: "测试" } });
+    expect(await 核()).toMatchObject({ ok: false, error: expect.stringMatching(/公海/) });
+  });
+
+  it("同号客户在我名下、不在公海：不因它拦", async () => {
+    await 人(A, "张三", { phone: 号 });
+    await 人(await 客户(我, 另号), "王五", { phone: 号 });
+    expect(await 核()).toMatchObject({ ok: true });
+  });
 });
 
 
