@@ -246,8 +246,8 @@ jobs:
           BASE: ${{ needs.select.outputs.date_base }}
         run: |
           git fetch -q --depth=1 origin "$BASE"
-          all=$(git -c core.quotePath=false diff --name-only --diff-filter=d "$BASE" HEAD -- 'tests/*.test.ts' | sort | tr '\n' ' ')
-          echo "all=$all" >> "$GITHUB_OUTPUT"
+          all=$(git -c core.quotePath=false diff --name-only --diff-filter=d "$BASE" HEAD -- 'tests/*.test.ts') # 单独一行：git 出错要红，接管道会被吞掉
+          echo "all=$(printf '%s\n' "$all" | sed '/^$/d' | sort | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.files.outputs.all != ''
         with:
