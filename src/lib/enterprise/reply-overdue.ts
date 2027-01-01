@@ -132,7 +132,7 @@ import { 系统, 超时自动转理由, 是超时自动转痕 } from "@/lib/proj
 import { 导入待认领条件 } from "@/lib/project-core/import-history";
 import { 历史待补的ids } from "@/lib/biz-core/import-history-read";
 import { 指定回复文字, 短时刻, 客户在谁名下话, 截止钟点话 } from "@/lib/project-core/time-fields";
-import { 超时转出 } from "@/app/(app)/leads/assign-actions";
+import { 超时转出 } from "@/lib/biz-core/assign-enroll";
 import { notify, 挂后台推 } from "./notify";
 import { 记没人接, 发没人接 } from "./reply-overdue-stuck";
 import { 推通知们, 推汇总 } from "@/packs/push";
