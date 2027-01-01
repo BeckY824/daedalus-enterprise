@@ -14,7 +14,7 @@ import { 多选条件, 多选键们, 档案条件, 等级条件, 规整多选 } 
 import { 读多选 } from "@/lib/multi-value";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户额外条目们 } from "@/lib/enterprise/customer-extra-filters";
-import { 取编号条件 } from "./extra-filter-sql";
+import { 取编号条件 } from "@/lib/enterprise/customer-extra-filter-sql";
 import { 解析额外筛选, 写额外筛选, 额外筛选条件 } from "@/lib/extra-filters";
 import { 分配方式字典全部名 } from "@/lib/biz-core/dict";
 import { 主联系人号码选, 主联系人姓名, 主联系人联系方式, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
