@@ -8,6 +8,7 @@
  *     客户详情「历史变更」项目块和项目详情「变更记录」按它列，销售管理看得到的项目就查得到；日志没写上整笔回滚
  *   - 写库：只改 Project.invoiceAmountOverride 一列，包在 开票写 里（只读管理员里的财务也放过这一笔，别的写照旧拦）
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 查完再写 } from "@/lib/check-then-write"; import { 事务里读 } from "@/lib/pack-read";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -66,16 +67,14 @@ export async function 改可开票金额(me: 谁 & { name: string }, projectId: 
       }));
       if (!改.count) return { ok: false as const, error: "这个订单刚被别人改过，刷新看看再改" };
       const 负责人 = (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: p.ownerId }, select: { name: true } }))?.name ?? "已不在的成员";
-      await tx.auditLog.create({
-        data: {
+      await 记操作("财务", tx, {
           userId: me.id, userName: me.name, action: 改可开票金额动作, entity: "Project", entityId: p.id, at: 现在,
           summary: `项目「${p.name}」${认.值 === null ? "恢复按公式算可开票金额" : "手改可开票金额"}：${字(前.值)} → ${字(后.值)}（原因：${因}；负责人 ${负责人}）`,
           detail: JSON.stringify({
             改前: 前.值, 改后: 后.值, 改前已手改: 前.手改, 改后已手改: 后.手改, 币种: 币, 原因: 因,
             合同金额: p.contractAmount, 居间费: p.brokerFee, 其他费用: p.otherFee, 负责人: p.ownerId,
           }),
-        },
-      });
+        });
       await 公式补齐补固定(tx, me, p.id, "改可开票金额", 现在);
       return { ok: true as const, 变了: true };
     });

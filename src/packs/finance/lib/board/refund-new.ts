@@ -2,6 +2,7 @@
  * 退款单的前半程（T-1056）：负责人或财务登记、财务退回、发起人或现负责人撤回。确认、作废、撤销确认在 refund-db.ts。
  * 能退多少沿用 读能退（只能退多收的部分），在等确认的单先占掉。日志和通知不写金额。总开关关着全部拒。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
@@ -57,7 +58,7 @@ export const 是减款 = (c: { kind: string; oldAmount: number | null; newAmount
 export { 取消类别, 已取消项目 };
 
 const 记日志 = (tx: Tx, me: 退款操作人, action: string, p: { id: string; name: string }, 话: string, 记: object, at: Date) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, at, summary: `${话}（${p.name}）`, detail: JSON.stringify(记) } });
+  记操作("财务", tx, { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, at, summary: `${话}（${p.name}）`, detail: JSON.stringify(记) });
 
 async function 发(收: () => Promise<string[]>, n: Parameters<typeof notify>[1]) {
   try { await notify(await 收(), n); } catch (e) { console.warn("[退款] 通知没发出：", e); }

@@ -16,6 +16,7 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目, 读附件 } from "@/lib/pack-read"; import { 包没装 } from "@/lib/packs-off";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle";
@@ -97,7 +98,7 @@ async function 撤销头(model: string, me: 谁): Promise<错 | { org: 组织 | 
 }
 
 export async function 记日志(tx: { auditLog: typeof prisma.auditLog }, me: 凭证操作人, action: string, p: { id: string; name: string }, 摘要: string, detail: unknown, at?: Date) {
-  return tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify(detail), ...(at ? { at } : {}) } }).then((行) => 行.id);
+  return 记操作("财务", tx, { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify(detail), ...(at ? { at } : {}) }).then((行) => 行.id);
 }
 
 export { 能看凭证, 能写发票, 能传回款凭证, 能确认回款, 能撤销回款确认 };

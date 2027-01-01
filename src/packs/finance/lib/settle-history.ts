@@ -16,6 +16,7 @@
  *   迁移之后固定了提成的、项目已不在的，一律跳过并分类列出，不静默覆盖。每个项目一条 settle-migrate / settle-migrate-revert 留痕（summary「结算-迁移…」）。
  * 时间一律由调用方传 现在，不在这里取当下时刻。
  */
+import { 查操作, 记操作 } from "@/lib/pack-write/notice";
 import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -150,13 +151,11 @@ export async function 写入(
       data: { updatedAt: new Date(r.改前更新时刻), settleAmount: r.写入.settleAmount, settleCurrency: r.写入.settleCurrency, settleStatus: r.写入.settleStatus, settleSource: r.写入.settleSource, settleById: r.写入.settleById, settleAt: 日(r.写入.settleAt), settleConfirmedById: r.写入.settleConfirmedById, settleConfirmedAt: 日(r.写入.settleConfirmedAt) },
     });
     if (改.count !== 1) throw new Error(`写入时发现有一行已变（结算状态不再为空、金额 / 币种 / 合同 / 来源 / 更新时刻变了或阶段变了），整批回滚：${r.id}`);
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: 操作.id, userName: 操作.name, action: 迁移动作, entity: "Project", entityId: r.id, at: 现在,
         summary: 写法.加前缀(`${迁移留痕名}：历史预计成交金额补成结算金额（${r.档}）`),
         detail: JSON.stringify(写法.加详情({ 档: r.档, 状态: r.写入.settleStatus, 来源: 结算来源.历史迁移, 确认时刻: r.写入.settleConfirmedAt }, r.id)),
-      },
-    });
+      });
     写了 += 1;
   }
   return 写了;
@@ -181,7 +180,7 @@ export async function 算撤回(db: Pick<包库型<"财务">, "project" | "entCo
   const 提成 = await 分段查(全部id, (段) => 看全部(() => db.entCommission.findMany({ where: { projectId: { in: 段 }, fixedAt: { not: null } }, select: { projectId: true, fixedAt: true } })));
   const 固定于 = new Map(提成.map((c) => [c.projectId, c.fixedAt!]));
   // 写入之后这个项目有没有别的 settle-* 操作留痕（填 / 确认 / 撤销确认 / 退出订单 …；不含迁移自己和迁移撤回）：有就不撤，免得盖掉财务的动作
-  const 痕 = await 分段查(全部id, (段) => 看全部(() => db.auditLog.findMany({ where: { entity: "Project", entityId: { in: 段 }, action: { startsWith: "settle-" }, at: { gte: new Date(名单.写入时刻) }, AND: [{ action: { not: 迁移动作 } }, { action: { not: 迁移撤回动作 } }] }, select: { entityId: true } })));
+  const 痕 = await 分段查(全部id, (段) => 看全部(() => 查操作("财务", db, { where: { entity: "Project", entityId: { in: 段 }, action: { startsWith: "settle-" }, at: { gte: new Date(名单.写入时刻) }, AND: [{ action: { not: 迁移动作 } }, { action: { not: 迁移撤回动作 } }] }, select: { entityId: true } })));
   const 有痕 = new Set(痕.map((x) => x.entityId));
   const 写入刻 = new Date(名单.写入时刻).getTime();
   const 撤: 名单行[] = [];
@@ -227,13 +226,11 @@ export async function 撤回(tx: 库, 计划: 撤回计划, 操作: 操作人, �
       data: { updatedAt: 现, settleAmount: r.改前.settleAmount, settleCurrency: r.改前.settleCurrency, settleStatus: r.改前.settleStatus, settleSource: r.改前.settleSource, settleById: r.改前.settleById, settleAt: 日(r.改前.settleAt), settleConfirmedById: r.改前.settleConfirmedById, settleConfirmedAt: 日(r.改前.settleConfirmedAt) },
     });
     if (改.count !== 1) throw new Error(`撤回时发现有一行已变，整批回滚：${r.id}`);
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: 操作.id, userName: 操作.name, action: 迁移撤回动作, entity: "Project", entityId: r.id, at: 现在,
         summary: 写法.加前缀(`${迁移留痕名}撤回：结算各列回到迁移前（${r.档}）`),
         detail: JSON.stringify(写法.加详情({ 档: r.档, 回到: "改前" }, r.id)),
-      },
-    });
+      });
     撤了 += 1;
   }
   return 撤了;
@@ -260,7 +257,7 @@ export type 核对结果 = {
 /** 只读：开开关前跑。两个数都是 0 才算过 */
 export async function 核对(db: Pick<包库型<"财务">, "project" | "auditLog" | "entCommission">): Promise<核对结果> {
   const 行 = await 看全部(() => 事务里读("财务", "项目", db).project.findMany({ where: { settleSource: 结算来源.历史迁移, phase: "订单", deletedAt: null }, select: 项目选 }));
-  const 留 = await 看全部(() => db.auditLog.findMany({ where: { action: 迁移动作, entity: "Project" }, select: { entityId: true, detail: true, at: true }, orderBy: { at: "asc" } }));
+  const 留 = await 看全部(() => 查操作("财务", db, { where: { action: 迁移动作, entity: "Project" }, select: { entityId: true, detail: true, at: true }, orderBy: { at: "asc" } }));
   const 写过 = new Map<string, { 档: string | null; 状态: string | null; at: Date }>();
   for (const x of 留) {
     let 档值: string | null = null, 状态值: string | null = null;

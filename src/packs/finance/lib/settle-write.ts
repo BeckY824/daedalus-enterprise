@@ -17,6 +17,7 @@
  *   - 撤销确认只退回「因这次确认才固定」的提成：固定时刻 >= 这次的确认时刻（确认和补底价都算）；固定时刻早于确认时刻的是上线前（或确认之前）已固定的，
  *     照样撤得了，提成一分不动、重新确认也不重算（要改走「更正实际提成」）。判断全在这一个文件（提成因确认固定），Even 回 A / B 变了只改这里。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 结算对一下 } from "@/packs/finance/lib/board/todo-notice"; import { 事务里读 } from "@/lib/pack-read";
 import { 底价低了告财务 } from "@/packs/finance/lib/board/base-price-tell";
 import { 调平付款阶段, 老单吗, 结算前照一份, 存结算快照, 还原结算前, 阶段话 } from "@/packs/finance/lib/board/stage-db";
@@ -292,13 +293,11 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
       if (值.底价 != null) await tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(p.id), readAt: null }, data: { readAt: 现在 } });
     }
     const 后 = { 结算金额: 值.结算金额, 币种: 值.币种, 状态: "待确认" as const, 已开票金额: 新开票 ?? null, 底价: 新底价 };
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: me.id, userName: me.name, action: 填结算动作, entity: "Project", entityId: p.id, at: 现在,
         summary: `项目「${p.name}」填结算：结算金额 ${值字(前.结算金额, 前.币种)} → ${值字(后.结算金额, 后.币种)}（待确认）${值.算式?.结算金额 ? `，结算金额按算式 ${值.算式.结算金额}` : ""}`,
         detail: JSON.stringify({ 改前: 前, 改后: 后, 负责人: p.ownerId, ...(值.算式 ? { 算式: 值.算式 } : {}) }),
-      },
-    });
+      });
     return { ok: true as const, ...信息, 变了: true, 状态: "待确认" as const, 固定了提成: false, ...(汇率提示.话 ? { 汇率话: 汇率提示.话 } : {}) };
   })));
   if (果0.ok && 改了底价) await 底价低了告财务(String(projectId), 现在);
@@ -350,13 +349,11 @@ export async function 改已开票金额(me: 结算操作人, projectId: string,
       data: { invoicedAmount: 值 },
     });
     if (!写.count) return 拒(填数对不上话);
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: me.id, userName: me.name, action: 改已开票动作, entity: "Project", entityId: p.id, at: 现在,
         summary: `项目「${p.name}」改已开票金额：${值字(p.invoicedAmount)} → ${值字(值)}，原因：${说}`,
         detail: JSON.stringify({ 改前: { 已开票金额: p.invoicedAmount }, 改后: { 已开票金额: 值 }, 原因: 说, 负责人: p.ownerId }),
-      },
-    });
+      });
     return { ok: true as const, ...信息, 变了: true, 状态: "已确认" as const };
   })));
 }
@@ -426,13 +423,11 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
       盖不住 = await 结算后理退款(tx, me, p, 老, 现在);
       await 存结算快照(tx, p.id, 照, 现在, 盖不住);
     }
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: me.id, userName: me.name, action: 确认结算动作, entity: "Project", entityId: p.id, at: 现在,
         summary: `项目「${p.name}」确认结算：${值字(p.settleAmount, p.settleCurrency)}${固定了 ? "，提成已按它固定" : ""}`,
         detail: JSON.stringify({ 改前: { 状态: 状态of(p.settleStatus) }, 改后: { 状态: "已确认", 结算金额: p.settleAmount, 币种: p.settleCurrency, 确认人: me.id, 确认时刻: 现在.toISOString() }, 固定了提成: 固定了, 负责人: p.ownerId }),
-      },
-    });
+      });
     return { ok: true as const, ...信息, 变了: true, 状态: "已确认" as const, 固定了提成: 固定了, ...(原因 ? { 没固定原因: 原因 } : {}) };
   }))));
   if (果.ok) await 结算对一下(String(projectId));
@@ -478,26 +473,22 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       // 固定的提成是按固定时的底价币种记的（没记 = 项目币种）；确认时成交币种可能已换成结算币种，原金额的币种不能取项目币种
       const 固定币种 = (c?.fixedMode ? c.fixedCurrency : c?.basePriceCurrency) || p.currency;
       if (c?.fixedTotal != null && 算式 != null && 两位(算式) !== 两位(c.fixedTotal)) {
-        await tx.auditLog.create({
-          data: {
+        await 记操作("财务", tx, {
             userId: me.id, userName: me.name, action: 退回已更正提成动作, entity: "Project", entityId: p.id, at: 现在,
             summary: `撤销结算确认退回了被更正过的提成：原金额 ${值字(c.fixedTotal, 固定币种)}（按算式本来是 ${值字(算式, 固定币种)}），项目「${p.name}」`,
             detail: JSON.stringify({ 原金额: c.fixedTotal, 按算式: 算式, 币种: 固定币种, 撤销人: me.id, 原因: 说 }),
-          },
-        });
+          });
       }
       await tx.entCommission.updateMany({
         where: { projectId: p.id, fixedAt: { not: null } },
         data: 清固定列,
       });
     }
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: me.id, userName: me.name, action: 撤销结算动作, entity: "Project", entityId: p.id, at: 现在,
         summary: `项目「${p.name}」撤销结算确认（原因：${说}）${本次固定 ? "，因这次确认固定的提成已退回" : ""}`,
         detail: JSON.stringify({ 原因: 说, 改前: { 状态: "已确认", 确认人: p.settleConfirmedById, 确认时刻: p.settleConfirmedAt?.toISOString() ?? null }, 改后: { 状态: "待确认" }, 退回提成: 本次固定 ? 1 : 0, 负责人: p.ownerId }),
-      },
-    });
+      });
     // 付款阶段照结算前的快照写回、这次结算作废的退款单恢复，都在这一个事务里
     let 说明: string | undefined;
     if (板块) {

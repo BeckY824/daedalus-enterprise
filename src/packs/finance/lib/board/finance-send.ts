@@ -1,4 +1,5 @@
 /** 发给财务名单的统一过筛（T-1056，只在财务板块开着时筛）：通知带项目名或项目链接，收件人先过 能看项目（visible.ts）。一个能看的都没有就告诉系统管理员，每单每天一条 */
+import { 查通知 } from "@/lib/pack-write/notice";
 import { 分段查 } from "@/lib/sql-chunk";
 import { randomUUID } from "node:crypto";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -60,5 +61,5 @@ export async function 财务收件于(tx: Pick<包库型<"财务">, "project" | 
 /** 发完核一下有没有发到（要说「已提醒」的地方用）：notify 从不抛，回 0 可能是早发过（算发到了），也可能没记上（看别人时拒写、库忙） */
 export async function 发到了(ids: readonly string[], n: Parameters<typeof notify>[1] & { key: string }): Promise<boolean> {
   if (await notify(ids, n)) return true;
-  return (await 看全部(() => 分段查([...ids], (段) => prisma.entNotice.findMany({ where: { userId: { in: 段 }, dedupeKey: n.key }, select: { id: true }, take: 1 })))).length > 0;
+  return (await 看全部(() => 分段查([...ids], (段) => 查通知("财务", prisma, { where: { userId: { in: 段 }, dedupeKey: n.key }, select: { id: true }, take: 1 })))).length > 0;
 }

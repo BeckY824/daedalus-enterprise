@@ -2,6 +2,7 @@
  * 接手客户后，之前被退回、还没重提的开票申请告诉接手人（T-1555）：退回那条只发给了原来的人，接手人不知道要重提。
  * 按接手人现在名下的项目认，每个项目只看最近一张；不写金额。从不抛，接手照样算成。
  */
+import { 查通知 } from "@/lib/pack-write/notice";
 import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -62,7 +63,7 @@ export async function 告诉接手人退回的开票(接手人: string, 给: { �
 export async function 收回接手退回开票(接手人: string): Promise<void> {
   await 收回接手签好件(接手人);
   try {
-    const 们 = await prisma.entNotice.findMany({ where: { userId: 接手人, readAt: null, dedupeKey: { startsWith: 接手退回开票键头 } }, select: { id: true, dedupeKey: true } });
+    const 们 = await 查通知("财务", prisma, { where: { userId: 接手人, readAt: null, dedupeKey: { startsWith: 接手退回开票键头 } }, select: { id: true, dedupeKey: true } });
     if (!们.length) return;
     const 指 = (k: string) => k.slice(接手退回开票键头.length).split(":")[0].split(",");
     const 还归他 = new Set((await 看全部(() => 分段查([...new Set(们.flatMap((n) => 指(n.dedupeKey)))], (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 }, ownerId: 接手人, deletedAt: null }, select: { id: true } })))).map((p) => p.id));

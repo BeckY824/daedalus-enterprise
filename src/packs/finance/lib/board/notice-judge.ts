@@ -1,6 +1,7 @@
 /**
  * 财务包的「这条通知还要不要办」（T-1704 甲二，从 enterprise/notice-live.ts 原样搬来）。经 src/packs/assembly.ts 登记给底座
  */
+import { 查通知 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 只留最新, type 现况条 as 条, type 通知判, type 段, type 项目行 } from "@/lib/pack-slots";
@@ -86,7 +87,7 @@ export const 财务通知判: 通知判 = {
     const 归我 = (id: string) => { const 主 = 项目们.get(id)?.ownerId; return !!主 && (主 === me.id || (!!org && 在职负责人或上级(org, 主).includes(me.id))); };
     // 转走又转回会有几条说同一个项目：只认本人最新的一条接手提醒，比它早的退回那条也让给它
     const 最新接 = new Map<string, { id: string; 建: Date }>();
-    for (const n of await prisma.entNotice.findMany({ where: { userId: me.id, dedupeKey: { startsWith: "invoice-ask-taken:" } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, dedupeKey: true, createdAt: true } }))
+    for (const n of await 查通知("财务", prisma, { where: { userId: me.id, dedupeKey: { startsWith: "invoice-ask-taken:" } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, dedupeKey: true, createdAt: true } }))
       for (const id of n.dedupeKey.split(":")[1].split(",")) 最新接.set(id, { id: n.id, 建: n.createdAt });
     判("开票退回", (x) => { const [id] = 项ids(x); const 接 = 最新接.get(id); return !归我(id) ? 已办(项目们.has(id) ? "已转走" : "已处理") : 等.get(id)?.id === x.件 && !(接 && 接.建 > x.建) ? 要办 : 已办("已处理"); });
     // 接手后重提又被退回的，另有「退回」那条，这条不重复算

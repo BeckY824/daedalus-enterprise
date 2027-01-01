@@ -2,6 +2,7 @@
  * 改发票金额必须先填原因（T-0751，E-1492）。金额、币种或整张票金额变了才算改金额；只改号码、日期、含几单不用。
  * 原因不加列：和「从多少改到多少」一起记在操作记录（AuditLog invoice-update）里，发票卡读最近一条带原因的。
  */
+import { 查操作 } from "@/lib/pack-write/notice";
 import type { 包库型 } from "@/lib/pack-db";
 import { 核手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
 import type { PrismaClient } from "@/generated/prisma";
@@ -48,7 +49,7 @@ export function 判改金额(前: 票, 后: 票 & { invoiceNo: string }, 号列:
  * 看整张 = 能写发票的人才给整张票金额（减去本单就是别的订单的金额）；其余人那部分不给，只改了整张票金额的那次整条跳过
  */
 export async function 最近改金额们(db: Pick<包库型<"财务">, "auditLog">, projectId: string, 看整张: boolean): Promise<Map<string, 改金额记>> {
-  const 行们 = await 看全部(() => db.auditLog.findMany({
+  const 行们 = await 看全部(() => 查操作("财务", db, {
     where: { entity: "Project", entityId: projectId, action: "invoice-update", detail: { contains: '"原因":' } },
     orderBy: [{ at: "desc" }, { id: "desc" }], select: { userName: true, detail: true },
   }));

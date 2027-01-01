@@ -4,6 +4,7 @@
  * 记了一笔、传了合同附件，项目配了节点必填（「回款」「合同附件」）就按必填推一次。
  * 这里不管登录、不管开关，界面的写在 packs/finance/ui/projects/payment-actions.ts
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle"; import { 事务里读 } from "@/lib/pack-read";
 import type { EntProjectPayment } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -172,7 +173,7 @@ export async function 记回款(me: 谁, projectId: string, x: unknown, deps?: P
     const 同款 = await 查同款回款(tx, me, org, p, 好, (x as { 照记?: unknown }).照记);
     if (同款) return { ok: false as const, error: 同款话(同款), 同款 };
     const r = await tx.entProjectPayment.create({ data: { projectId: p.id, ...好, userId: me.id, ...汇率.列, ...(手填 ? { fxRate: 手填.rate, fxSource: 手填来源, fxManual: true, fxManualReason: 手填.reason } : {}), ...(归 ? { part: 归 } : {}), ...回款附加(x) } });
-    if (手填) await tx.auditLog.create({ data: { userId: me.id, userName: (me as { name?: string }).name ?? "", action: "payment-fx-manual", entity: "Project", entityId: p.id, summary: `手填了一笔回款的汇率：1 ${好.currency} = ${手填.rate} 元（${p.name}）`, detail: JSON.stringify({ 回款: r.id, 币种: 好.currency, 改后: { fxRate: 手填.rate }, 原因: 手填.reason }) } });
+    if (手填) await 记操作("财务", tx, { userId: me.id, userName: (me as { name?: string }).name ?? "", action: "payment-fx-manual", entity: "Project", entityId: p.id, summary: `手填了一笔回款的汇率：1 ${好.currency} = ${手填.rate} 元（${p.name}）`, detail: JSON.stringify({ 回款: r.id, 币种: 好.currency, 改后: { fxRate: 手填.rate }, 原因: 手填.reason }) });
     await 记卡记号(tx, me.id, { 记录: r.id, 客户: p.customerId, 项目: p.id, 种类: "回款", 额: 回款额(r) }); // AI 卡只落一次（T-1361）
     // 财务名单的人只记回款这一行，不替负责人推进节点
     const 推进 = 负责 ? await 按必填推进(tx, 规则, me, p.id) : [];
@@ -283,7 +284,7 @@ export async function 核对改回款(me: 谁 & { name: string }, paymentId: str
     const 赢 = await tx.entProjectPayment.updateMany({ where: { id: r.id, paidAt: 先.paidAt, currency: 先.currency, amount: 先.amount, fxRate: 先.fxRate, fxManual: 先.fxManual, confirmedAt: null }, data: 数据 });
     if (赢.count !== 1) return { ok: false as const, error: 刚有人改过话 };
     const 要 = (x: { paidAt: Date; currency: string; amount: number; fxRate?: number | null }) => ({ paidAt: x.paidAt.toISOString(), currency: x.currency, amount: x.amount, fxRate: x.fxRate ?? null });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-payment", entity: "Project", entityId: r.projectId, summary: `照核对表改了一笔回款（${r.project.name}）`, detail: JSON.stringify({ 回款: r.id, 改前: 要(r), 改后: 要({ ...r, ...数据 }) }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "recon-payment", entity: "Project", entityId: r.projectId, summary: `照核对表改了一笔回款（${r.project.name}）`, detail: JSON.stringify({ 回款: r.id, 改前: 要(r), 改后: 要({ ...r, ...数据 }) }) });
     return { ok: true as const, projectId: r.projectId, 汇率待补: 汇.待补 };
   })));
 }

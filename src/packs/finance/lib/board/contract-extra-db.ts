@@ -3,6 +3,7 @@
  * 无定金、订单确认认项目负责人（和系统管理员）；退回、请重传认财务。总开关关着读法回 null、动作全拒。
  * 页面看到的订单数（版）跟库里对不上就拒，别人改过的不盖。
  */
+import { 查一条操作, 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读附件 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -85,7 +86,7 @@ async function 有合同(db: 库, p: 项目): Promise<boolean> {
 const 有首份合同 = async (db: 库, p: 项目) => (await 有合同(db, p)) || (await 看全部(() => 事务里读("财务", "附件", db).attachment.count({ where: { projectId: p.id, tag: "合同" } }))) > 0;
 
 const 最近一条 = (db: Pick<包库型<"财务">, "auditLog">, projectId: string, 动作: string[]) =>
-  看全部(() => db.auditLog.findFirst({ where: { entity: "Project", entityId: projectId, ...(动作.length ? { OR: 动作.map((action) => ({ action })) } : { id: { in: [] } }) }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, detail: true, at: true } }));
+  看全部(() => 查一条操作("财务", db, { where: { entity: "Project", entityId: projectId, ...(动作.length ? { OR: 动作.map((action) => ({ action })) } : { id: { in: [] } }) }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, detail: true, at: true } }));
 /** 最近一次退回 / 请重传写的原因。盖过它的动作（重新确认）一起传进来：最近一条是那个就没有原因 */
 async function 原因于(projectId: string, ...动作: string[]): Promise<{ id: string; 原因: string; at: Date } | null> {
   const r = await 最近一条(prisma, projectId, 动作);
@@ -148,7 +149,7 @@ async function 开头(me: 操作人, projectId: unknown, 谁能: "负责人" | "
 }
 
 const 记 = (tx: Pick<包库型<"财务">, "auditLog">, me: 操作人, p: 项目, action: string, 话: string, 原因?: string) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${话}（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏", ...(原因 ? { 原因 } : {}) }) } });
+  记操作("财务", tx, { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${话}（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏", ...(原因 ? { 原因 } : {}) }) });
 
 /** 写完：付款阶段跟着调；必填齐了照传合同附件那样推一步 */
 async function 之后(me: 操作人, projectId: string): Promise<{ ok: true; 推到?: string[] }> {

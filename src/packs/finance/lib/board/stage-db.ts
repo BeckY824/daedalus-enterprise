@@ -3,6 +3,7 @@
  * 算钱全走 money.ts。总开关关着每个入口第一句就返回，一次库都不查。
  * 系统带出来的写（调平、冲抵、事件）跟在已经判过权限的动作后面：能办财务的人走 按身份写，其余走他自己平时的写权限。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 到卡, 付款阶段落点 } from "@/lib/project/proof-card";
 import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
@@ -554,7 +555,7 @@ export async function 存付款阶段(me: 阶段操作人, projectId: string, �
     if (照 && JSON.stringify(旧.map((s) => [s.id, ...形(s)])) !== JSON.stringify(写.map((w) => [w.id, ...形(w.data)]))) await 写快照(tx, p.id, { ...照, 阶段改过: true });
     await 重算冲抵(tx, p.id, 老);
     // 日志全员可能看到，不写金额
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "payment-stage-save", entity: "Project", entityId: p.id, at: 现在, summary: `改了付款阶段（${p.name}）${原因 ? `，原因：${原因}` : ""}`, detail: JSON.stringify({ 段数: 写.length, 原因: 原因 || null, 改期: 写.filter((w) => w.延).map((w) => ({ 段: w.id, 原应收日: w.延!.delayedFrom?.toISOString() ?? null, 现应收日: (w.data.dueAt as Date | null)?.toISOString() ?? null })) }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "payment-stage-save", entity: "Project", entityId: p.id, at: 现在, summary: `改了付款阶段（${p.name}）${原因 ? `，原因：${原因}` : ""}`, detail: JSON.stringify({ 段数: 写.length, 原因: 原因 || null, 改期: 写.filter((w) => w.延).map((w) => ({ 段: w.id, 原应收日: w.延!.delayedFrom?.toISOString() ?? null, 现应收日: (w.data.dueAt as Date | null)?.toISOString() ?? null })) }) });
     return { ok: true };
   });
   return 能办("财务", me, org) ? 按身份写("财务", me, org, 跑, [String(projectId ?? "")]) : 跑();
@@ -594,7 +595,7 @@ export async function 改冲抵(me: 阶段操作人, paymentId: string, 分法: 
     const 照 = await 读快照(tx, r.projectId);
     if (照) await 写快照(tx, r.projectId, { ...照, 手改: 照.手改.filter((x) => x.paymentId !== paymentId) });
     await 重算冲抵(tx, r.projectId, 老);
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "payment-alloc", entity: "Project", entityId: r.projectId, at: 现在, summary: `改了一笔回款冲哪一段（${款.project.name}）`, detail: JSON.stringify({ 回款: paymentId, 段: 分法.map((x) => x.stageId) }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "payment-alloc", entity: "Project", entityId: r.projectId, at: 现在, summary: `改了一笔回款冲哪一段（${款.project.name}）`, detail: JSON.stringify({ 回款: paymentId, 段: 分法.map((x) => x.stageId) }) });
     return { ok: true };
   }), [r.projectId]);
 }

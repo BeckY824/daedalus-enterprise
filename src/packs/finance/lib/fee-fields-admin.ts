@@ -3,6 +3,7 @@
  * 每次写都在同一事务里留一条操作日志（entity Setting，entityId feeAlgo / feeField:<id>），日志没写上整笔回滚。
  * 字段只停用、不删（历史值照旧能看，停用后能再启用）；可填角色必选，不选存不了；只认业务角色 key。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -56,7 +57,7 @@ export async function 存算法设置(me: 操作人, 入: unknown, 现在: Date 
     if (JSON.stringify(旧) === JSON.stringify(新) && 行) return { ok: true as const, 变了: false };
     const raw = JSON.stringify(新);
     await tx.setting.upsert({ where: { key: 算法设置键 }, update: { value: raw }, create: { key: 算法设置键, value: raw } });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: 算法设置键, at: 现在, summary: `可开票金额按「${新.模式}」算${新.模式 === "算法" ? `（减：${[新.居间费 ? "居间费" : "", 新.其他费用 ? "其他费用" : "", 新.勾的字段.length ? `自定义费用字段 ${新.勾的字段.length} 个` : ""].filter(Boolean).join("、") || "无"}）` : ""}`, detail: JSON.stringify({ 改前: 旧, 改后: 新 }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: 算法设置键, at: 现在, summary: `可开票金额按「${新.模式}」算${新.模式 === "算法" ? `（减：${[新.居间费 ? "居间费" : "", 新.其他费用 ? "其他费用" : "", 新.勾的字段.length ? `自定义费用字段 ${新.勾的字段.length} 个` : ""].filter(Boolean).join("、") || "无"}）` : ""}`, detail: JSON.stringify({ 改前: 旧, 改后: 新 }) });
     invalidateSettingsCache();
     return { ok: true as const, 变了: true };
   });
@@ -95,7 +96,7 @@ export async function 加费用字段(me: 操作人, 入: 字段入, 现在: Dat
     const 全 = await tx.entCustomFeeField.findMany({ select: { name: true, sortOrder: true } });
     if (全.some((f) => f.name === 认.name)) return { ok: false as const, error: "已经有同名的费用字段了" };
     const f = await tx.entCustomFeeField.create({ data: { name: 认.name!, sortOrder: 全.reduce((m, x) => Math.max(m, x.sortOrder), 0) + 1, fillRoles: JSON.stringify(认.fill), viewRoles: 认.view ? JSON.stringify(认.view) : null } });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "create", entity: "Setting", entityId: `feeField:${f.id}`, at: 现在, summary: `新增费用字段「${f.name}」（可填：${角色字(认.fill!)}）`, detail: JSON.stringify({ name: f.name, fillRoles: 认.fill, viewRoles: 认.view ?? null }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "create", entity: "Setting", entityId: `feeField:${f.id}`, at: 现在, summary: `新增费用字段「${f.name}」（可填：${角色字(认.fill!)}）`, detail: JSON.stringify({ name: f.name, fillRoles: 认.fill, viewRoles: 认.view ?? null }) });
     return { ok: true as const, id: f.id };
   });
 }
@@ -112,7 +113,7 @@ export async function 改费用字段(me: 操作人, id: string, 入: 字段入,
     if (认.name && 认.name !== 旧.name && (await tx.entCustomFeeField.count({ where: { name: 认.name, id: { not: 旧.id } } }))) return { ok: false as const, error: "已经有同名的费用字段了" };
     const data = { ...(认.name ? { name: 认.name } : {}), ...(认.fill ? { fillRoles: JSON.stringify(认.fill) } : {}), ...(认.view !== undefined ? { viewRoles: 认.view ? JSON.stringify(认.view) : null } : {}) };
     await tx.entCustomFeeField.update({ where: { id: 旧.id }, data });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: `feeField:${旧.id}`, at: 现在, summary: `修改费用字段「${旧.name}」${认.name && 认.name !== 旧.name ? `（改名为「${认.name}」）` : ""}`, detail: JSON.stringify({ 改前: { name: 旧.name, fillRoles: 旧.fillRoles, viewRoles: 旧.viewRoles }, 改后: data }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: `feeField:${旧.id}`, at: 现在, summary: `修改费用字段「${旧.name}」${认.name && 认.name !== 旧.name ? `（改名为「${认.name}」）` : ""}`, detail: JSON.stringify({ 改前: { name: 旧.name, fillRoles: 旧.fillRoles, viewRoles: 旧.viewRoles }, 改后: data }) });
     return { ok: true as const };
   });
 }
@@ -128,7 +129,7 @@ export async function 停启费用字段(me: 操作人, id: string, 启用: bool
     // 停用 / 再启用同一个口径：设置里勾着这个字段才有影响（停用 = 不再减；再启用 = 又减上），个数和设置页先问的那个数同一个函数（238 甲 4）
     const 影响 = (await 停用影响(旧.id, tx)).影响;
     await tx.entCustomFeeField.update({ where: { id: 旧.id }, data: { enabled: 启用 } });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: `feeField:${旧.id}`, at: 现在, summary: `${启用 ? "启用" : "停用"}费用字段「${旧.name}」${影响 ? `（会改变 ${影响} 个项目的可开票金额）` : ""}`, detail: JSON.stringify({ enabled: 启用, 影响项目数: 影响 }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: `feeField:${旧.id}`, at: 现在, summary: `${启用 ? "启用" : "停用"}费用字段「${旧.name}」${影响 ? `（会改变 ${影响} 个项目的可开票金额）` : ""}`, detail: JSON.stringify({ enabled: 启用, 影响项目数: 影响 }) });
     if (启用) await 费用项启用补固定(tx, me, 旧.id, 现在);
     return { ok: true as const, 影响项目数: 影响 };
   });
@@ -143,7 +144,7 @@ export async function 排序费用字段(me: 操作人, 顺序: unknown, 现在:
     const 全 = await tx.entCustomFeeField.findMany({ select: { id: true } });
     if (全.length !== 顺序.length || new Set(顺序).size !== 顺序.length || 全.some((f) => !顺序.includes(f.id))) return { ok: false as const, error: "费用字段刚被改过，刷新看看再排" };
     for (const [i, id] of (顺序 as string[]).entries()) await tx.entCustomFeeField.update({ where: { id }, data: { sortOrder: i + 1 } });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: "feeField:order", at: 现在, summary: "调整了费用字段的顺序", detail: JSON.stringify({ 顺序 }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: "feeField:order", at: 现在, summary: "调整了费用字段的顺序", detail: JSON.stringify({ 顺序 }) });
     return { ok: true as const };
   });
 }

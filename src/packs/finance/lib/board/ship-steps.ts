@@ -1,4 +1,5 @@
 /** 项目页顶上一行五点「这单到哪了」的读法（T-1078）。看不看得到在这里判，回 null 就不下发、不画 */
+import { 查一条操作 } from "@/lib/pack-write/notice";
 import type { SessionUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -37,7 +38,7 @@ const 晚的 = (...xs: (Date | null)[]) => xs.reduce((a, b) => (b && (!a || b > 
 
 /** 这个项目最近一次「退回重新备货」（shipment-db 记的日志）。日志普通员工只读得到自己的，放开查、只拿时刻；看不看得到项目在 读发货进度 先判 */
 const 退回时间 = async (projectId: string): Promise<Date | null> =>
-  (await 看全部(() => prisma.auditLog.findFirst({
+  (await 看全部(() => 查一条操作("财务", prisma, {
     where: { entity: "Project", entityId: projectId, action: "shipment", summary: { contains: "退回重新备货" } }, orderBy: { at: "desc" }, select: { at: true },
   })))?.at ?? null;
 

@@ -1,6 +1,7 @@
 /**
  * 付款阶段的多收处理和读取（从 stage-db.ts 分出来）：多收转抵还是退、退款单盖不盖得住、给界面和发货放行读的 付款情况。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -101,7 +102,7 @@ async function 处理多收(me: 阶段操作人, projectId: string, 币种: stri
     if ("ok" in 果) return 果;
     await 重算冲抵(tx, id, 老);
     // 日志全员可能看到，不写金额
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "payment-surplus", entity: "Project", entityId: id, at: 现在, summary: `${果.话}（${p.name}）`, detail: JSON.stringify(果.记) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "payment-surplus", entity: "Project", entityId: id, at: 现在, summary: `${果.话}（${p.name}）`, detail: JSON.stringify(果.记) });
     return { ok: true };
   })), [id]);
 }

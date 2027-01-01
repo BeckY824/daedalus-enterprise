@@ -1,4 +1,5 @@
 /** 配好比例（T-0689）/ 公式（T-0699）的那一刻，把这个人名下还没固定的订单补固定。在保存的同一写事务里调；能不能固定只看传进来的 固定（= commission-db.ts 固定实际提成） */
+import { 记操作 } from "@/lib/pack-write/notice";
 import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 补固定动作 } from "@/lib/project/settle-words";
@@ -26,12 +27,10 @@ export async function 补固定名下(
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedTotal: true, fixedRateAmount: true, fixedCurrency: true } });
     if (!c?.fixedAt || c.fixedTotal == null) continue;
     const { summary, detail } = 说(p.name, `${c.fixedTotal}${c.fixedCurrency ? ` ${c.fixedCurrency}` : ""}`, c.fixedRateAmount);
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: me.id, userName: me.name ?? "", action: 补固定动作, entity: "Project", entityId: p.id, at: c.fixedAt, summary,
         detail: JSON.stringify({ 负责人: userId, ...detail, 成交金额: c.fixedDeal, 合计: c.fixedTotal, 币种: c.fixedCurrency, ...("触发" in detail ? { 改动的人: me.id } : { 配比例的人: me.id }) }),
-      },
-    });
+      });
     出.push({ userId, projectId: p.id, 合计: c.fixedTotal });
   }
   return 出;

@@ -3,6 +3,7 @@
  * 项目上的备货状态、物流状态、物流单号跟着这里走。给生产、发运的通知只写客户名，不带金额、欠款、原因、合同、项目名。
  * 改发货单一律走 shipment-write.ts 改单（按 states.ts 发货表）。总开关关着：一次不查、一次不写
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
@@ -67,7 +68,7 @@ const 占着 = { notIn: ["已取消", "已签收", "已发货"] };
 const 没结论 = { verdict: null, verdictById: null, verdictAt: null, verdictReason: null };
 
 export const 记日志 = (tx: Pick<事务, "auditLog">, me: 发货操作人, p: 项目, 摘要: string, at?: Date) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "shipment", entity: "Project", entityId: p.id, at, summary: `${摘要}（${p.name}）` } });
+  记操作("财务", tx, { userId: me.id, userName: me.name, action: "shipment", entity: "Project", entityId: p.id, at, summary: `${摘要}（${p.name}）` });
 
 // ---------------------------------------------------------------- 负责人：建、改、再提
 

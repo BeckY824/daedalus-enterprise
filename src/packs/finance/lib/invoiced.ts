@@ -13,6 +13,7 @@
  *   - 合并确认框里「两个项目都未开票」那条自查照留（E-363 四①：勾了直接拦，没勾的照旧要自查）；老项目不批量补勾
  *   - AI 只能查（agent/query.ts 项目.已开票），不能代勾；导入不开这一列；不做批量勾
  */
+import { 查一条操作, 查操作, 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
@@ -87,7 +88,7 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
     // 撤销取消：这个项目最近一次勾 / 取消必须是我刚做的那条取消
     let 原勾: { 人: string | null; 时刻: Date | null } | null = null;
     if (恢复) {
-      const 末 = await 看全部(() => tx.auditLog.findFirst({ where: { entity: "Project", entityId: p.id, action: { in: [已开票动作, 撤回已开票动作] } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { action: true, userId: true, at: true, detail: true } }));
+      const 末 = await 看全部(() => 查一条操作("财务", tx, { where: { entity: "Project", entityId: p.id, action: { in: [已开票动作, 撤回已开票动作] } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { action: true, userId: true, at: true, detail: true } }));
       if (!勾 || !末 || 末.action !== 撤回已开票动作 || 末.userId !== me.id || 现在.getTime() - 末.at.getTime() > 撤销取消时限毫秒) return { ok: false as const, error: "撤销不了这次取消，刷新看看" };
       const d = JSON.parse(末.detail ?? "{}") as { 原勾的人?: string | null; 原勾的时刻?: string | null };
       原勾 = { 人: d.原勾的人 ?? null, 时刻: d.原勾的时刻 ? new Date(d.原勾的时刻) : null };
@@ -109,13 +110,11 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
       const 开币 = 可开票币种(p);
       const 开字 = 开.值 === null ? "—" : 金额(开.值, 开币);
       const 括 = [`负责人 ${负责人}`, ...(勾 ? [`可开票金额 ${开字}${开.手改 ? "（已手改）" : ""}`] : []), ...(原勾的人 && p.invoicedAt ? [`原来 ${原勾的人} ${时刻字(p.invoicedAt)} 勾的`] : []), ...(原勾?.人 && 原勾.时刻 ? [`恢复 ${名们.get(原勾.人) ?? "已不在的成员"} ${时刻字(原勾.时刻)} 勾的`] : [])].join("；");
-      await tx.auditLog.create({
-        data: {
+      await 记操作("财务", tx, {
           userId: me.id, userName: me.name, action: 勾 ? 已开票动作 : 撤回已开票动作, entity: "Project", entityId: p.id, at: 现在,
           summary: `项目「${p.name}」${原勾 ? "撤销取消已开票标记" : 勾 ? "标为已开票" : "取消已开票标记"}（${括}）`,
           detail: JSON.stringify(勾 ? { 已开票: true, 负责人: p.ownerId, 可开票金额: 开.值, 已手改: 开.手改, 币种: 开币, 合同金额: p.contractAmount, 居间费: p.brokerFee, 其他费用: p.otherFee, ...(原勾 ? { 恢复: true, 原勾的人: 原勾.人, 原勾的时刻: 原勾.时刻?.toISOString() ?? null } : {}) } : { 已开票: false, 负责人: p.ownerId, 原勾的人: p.invoicedById, 原勾的时刻: p.invoicedAt?.toISOString() ?? null }),
-        },
-      });
+        });
       return { ok: true as const, 变了: true };
     });
   });
@@ -148,7 +147,7 @@ export async function 已开票格of(me: 谁, org: Parameters<typeof 能标已�
 
 /** 这个项目最近几条勾 / 撤回（新的在前）：只读这一个项目的操作日志，调用方已核过看得到这个项目 */
 async function 已开票最近记录(projectId: string): Promise<已开票记录[]> {
-  const 痕 = await 看全部(() => prisma.auditLog.findMany({
+  const 痕 = await 看全部(() => 查操作("财务", prisma, {
     where: { entity: "Project", entityId: projectId, action: { in: [...已开票动作们] } },
     orderBy: [{ at: "desc" }, { id: "desc" }], take: 记录条数, select: { id: true, at: true, userId: true, userName: true, action: true, detail: true },
   }));

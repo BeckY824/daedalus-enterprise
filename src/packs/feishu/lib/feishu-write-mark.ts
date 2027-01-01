@@ -1,3 +1,4 @@
+import { 查一条操作 } from "@/lib/pack-write/notice";
 import { 读人员, 读沟通原文 } from "@/lib/pack-read";
 import { randomUUID } from "node:crypto";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
@@ -75,7 +76,7 @@ export function 补写入留痕(我: { id: string }, 跟进id: string, 客户名
   return 本;
 }
 async function 补一条(我: { id: string }, 跟进id: string, 客户名: string): Promise<void> {
-  const 已有 = await prisma.auditLog.findFirst({
+  const 已有 = await 查一条操作("飞书", prisma, {
     where: { action: "ai_apply", entity: "Ai", entityId: "add_followup", userId: 我.id, detail: { contains: `"跟进":${JSON.stringify(跟进id)}` } },
     select: { id: true },
   });

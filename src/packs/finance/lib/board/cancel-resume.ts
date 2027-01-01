@@ -1,4 +1,5 @@
 /** 取消的订单改回进行中：告诉收过「先停下」的生产、发运接着办（T-1617）。叫停在 cancel-tell.ts。只发站内 */
+import { 查通知 } from "@/lib/pack-write/notice";
 import { 还没发出, 已取消项目 } from "@/lib/project/finance-board/states"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -26,7 +27,7 @@ export async function 改回接着发货(tx: 包库型<"财务">, projectId: str
     const org = await 读组织于(tx);
     const title = 通知文字打码(`项目「${p.name}」又改回进行中，发货接着办`);
     for (const { id, status } of 单们) {
-      const 键们 = (头: string) => tx.entNotice.findMany({ where: { dedupeKey: { startsWith: `${头}:${id}:` } }, select: { dedupeKey: true }, distinct: ["dedupeKey"] });
+      const 键们 = (头: string) => 查通知("财务", tx, { where: { dedupeKey: { startsWith: `${头}:${id}:` } }, select: { dedupeKey: true }, distinct: ["dedupeKey"] });
       const 停时 = 时刻(await 键们("ship-stop"));
       if (!停时 || 时刻(await 键们("ship-resume")) >= 停时) continue;
       await tx.entNotice.updateMany({ where: { dedupeKey: { startsWith: `ship-stop:${id}:` }, readAt: null }, data: { readAt: 现在 } });

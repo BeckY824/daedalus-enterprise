@@ -2,6 +2,7 @@
  * 发货堵旁路（T-1056）：开关开着才拦。「已备货」只能由发货申请点出来；财务没放行（也不是「开通前已发货」），
  * 物流状态改不成运输中 / 已签收，停在「生产备货」的也走不下去。总开关关着第一行就返回，一个库不读
  */
+import { 查一条操作, 记操作 } from "@/lib/pack-write/notice";
 import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import type { 包库型 } from "@/lib/pack-db";
 import { 运输中物流状态, 已签收物流状态 } from "@/lib/enterprise/dict";
@@ -87,7 +88,7 @@ type 记账库 = Pick<包库型<"财务">, "auditLog" | "user">;
 
 /** 没有记录、或已经作废 = null */
 export async function 读备着的货(tx: Pick<记账库, "auditLog">, projectId: string): Promise<(备着的 & { 时: Date }) | null> {
-  const 末 = await 看全部(() => tx.auditLog.findFirst({ where: { action: 备记号, entity: "Project", entityId: projectId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true, detail: true } }));
+  const 末 = await 看全部(() => 查一条操作("财务", tx, { where: { action: 备记号, entity: "Project", entityId: projectId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true, detail: true } }));
   const x = JSON.parse(末?.detail ?? "null") as 备着的 | null;
   return x && { ...x, 时: 末!.at };
 }
@@ -96,7 +97,7 @@ export async function 读备着的货(tx: Pick<记账库, "auditLog">, projectId
 export async function 记备着的货(tx: 记账库, me: { id: string; name?: string }, projectId: string, x: 备着的 | null): Promise<void> {
   if (!x && !(await 读备着的货(tx, projectId))) return;
   const userName = me.name ?? (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "";
-  await tx.auditLog.create({ data: { userId: me.id, userName, action: 备记号, entity: "Project", entityId: projectId, summary: x ? "记下备着的这批货" : "备着的货作废，再发要重新备货", detail: JSON.stringify(x) } });
+  await 记操作("财务", tx, { userId: me.id, userName, action: 备记号, entity: "Project", entityId: projectId, summary: x ? "记下备着的这批货" : "备着的货作废，再发要重新备货", detail: JSON.stringify(x) });
 }
 
 /** 人手改备货状态、把「已备货」改掉了：记录作废。改项目写库以后、同一事务里调 */

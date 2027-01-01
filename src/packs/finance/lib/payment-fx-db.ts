@@ -5,6 +5,7 @@
  * - 已确认（proof-rules 的 回款已确认：确认时刻有值）拒改汇率：判断是 payment-fx.ts 的 回款汇率可改，B 单的确认动作也用它。
  * 测试：取数函数和时钟都从 deps 注入，不连真网。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { getFxRate, type FxDeps } from "@/lib/fx";
@@ -71,7 +72,7 @@ type 写人 = 谁 & { name?: string | null };
 const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } };
 
 async function 记日志(tx: { auditLog: typeof prisma.auditLog }, me: 写人, action: string, projectId: string, name: string, 摘要: string, detail: unknown) {
-  await tx.auditLog.create({ data: { userId: me.id, userName: me.name ?? "", action, entity: "Project", entityId: projectId, summary: `${摘要}（${name}）`, detail: JSON.stringify(detail) } });
+  await 记操作("财务", tx, { userId: me.id, userName: me.name ?? "", action, entity: "Project", entityId: projectId, summary: `${摘要}（${name}）`, detail: JSON.stringify(detail) });
 }
 
 /** 财务（名单里的人）和系统管理员手填 / 补一笔回款的汇率，原因必填留痕；已确认拒改 */

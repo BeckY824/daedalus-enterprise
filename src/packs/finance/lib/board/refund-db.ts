@@ -2,6 +2,7 @@
  * 退款单的后半程（T-1074）：撤销回款确认时怎么办、确认、作废、撤销确认。建单在 stage-db.ts 的 退多收。
  * 确认只减实收、不动应收，原到账行不改；日志和给负责人的通知不写金额。总开关关着全部拒。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
@@ -54,7 +55,7 @@ const 拒 = (error: string) => ({ ok: false as const, error });
 type 项目 = { id: string; name: string };
 
 async function 记日志(tx: Tx, me: 退款操作人, action: string, p: 项目, 话: string, 记: object, at: Date) {
-  await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, at, summary: `${话}（${p.name}）`, detail: JSON.stringify(记) } });
+  await 记操作("财务", tx, { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, at, summary: `${话}（${p.name}）`, detail: JSON.stringify(记) });
 }
 
 export const 有已确认退款 = async (tx: Tx, projectId: string, paymentId: string): Promise<boolean> =>

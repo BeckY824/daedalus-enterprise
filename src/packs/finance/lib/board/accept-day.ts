@@ -14,6 +14,7 @@
  * | 别的附件改成验收                   | 它比原依据都早：晚于它的挪；对不上凭据的也挪 | 它比原依据都早：晚于它的挪；没记过的记上 |
  * | 人改验收日期                       | 挪                                           | 挪                                       |
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { beijingDay } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -130,7 +131,7 @@ export async function 改验收日期(me: Parameters<typeof 能管项目>[0] & {
     if (p.acceptanceDate && beijingDay(p.acceptanceDate) === 日) return { ok: true as const, 变了: false };
     await tx.project.update({ where: { id: p.id }, data: { acceptanceDate: 时 } });
     await 重算验收事件在(tx, p.id, 时);
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "acceptance-date", entity: "Project", entityId: p.id, at: 现在, summary: `改了验收日期（${p.name}）：${beijingDay(前)} → ${日}`, detail: JSON.stringify({ 改前: beijingDay(前), 改后: 日 }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "acceptance-date", entity: "Project", entityId: p.id, at: 现在, summary: `改了验收日期（${p.name}）：${beijingDay(前)} → ${日}`, detail: JSON.stringify({ 改前: beijingDay(前), 改后: 日 }) });
     return { ok: true as const, 变了: true };
   });
 }

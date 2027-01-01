@@ -2,6 +2,7 @@
  * 「改成这个日子」的撤回（T-1461）：点改时记改前、改后；撤销这条沟通时，下一步还是改后那个日子、事没变，才退回改前
  * （跟进里跟着挪的下次时间一起退）。中间被人改过、项目已不归我改：不动，只提醒。退回不受「不能早于今天」限制。
  */
+import { 查一条操作 } from "@/lib/pack-write/notice";
 import { 读项目 as 读项目表 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -32,7 +33,7 @@ export async function 记改日(项目id: string, 前: { at: Date; 沟通?: stri
   const 后 = await 看全部(() => 读项目表("飞书").project.findUnique({ where: { id: 项目id }, select: { nextStepAt: true, nextStepText: true } }));
   if (!后?.nextStepAt || 后.nextStepAt.getTime() === 前.at.getTime()) return null;
   // 那次写入的操作日志：撤销日志指着它，两条相抵
-  const 行 = await prisma.auditLog.findFirst({ where: { entity: "Project", entityId: 项目id, action: "update", detail: { contains: `"下一步时间":${JSON.stringify({ 原: 前.at.toISOString(), 新: 后.nextStepAt.toISOString() })}` } }, orderBy: { at: "desc" }, select: { id: true } });
+  const 行 = await 查一条操作("飞书", prisma, { where: { entity: "Project", entityId: 项目id, action: "update", detail: { contains: `"下一步时间":${JSON.stringify({ 原: 前.at.toISOString(), 新: 后.nextStepAt.toISOString() })}` } }, orderBy: { at: "desc" }, select: { id: true } });
   return { 项目: 项目id, 事指纹: 指纹(后.nextStepText), 改前: 前.at.toISOString(), 改后: 后.nextStepAt.toISOString(), ...(前.沟通 ? { 沟通: 前.沟通 } : {}), ...(行 ? { 日志: 行.id } : {}) };
 }
 

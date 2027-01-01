@@ -3,6 +3,7 @@
  * 全部挂在回款汇率开关（随「财务管理」）后：关着不登记、不读、不写。取汇率一律经 payment-fx-db 的 取回款汇率（现有那一处），测试里注入假汇率源和时钟。
  * 退回再进订单：没确认的重置重取（日期换成再进那天），已确认的不动。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -34,7 +35,7 @@ type 币库 = Pick<包库型<"财务">, "project" | "entProjectContract">;
 
 /** 写操作日志（动作名作参数传，和回款汇率那几条同写法；操作日志统计登记表不需要加行） */
 async function 记日志(tx: Pick<包库型<"财务">, "auditLog">, me: 写人, action: string, projectId: string, summary: string, detail: unknown, at: Date) {
-  await tx.auditLog.create({ data: { userId: me.id, userName: me.name ?? "", action, entity: "Project", entityId: projectId, at, summary, detail: JSON.stringify(detail) } });
+  await 记操作("财务", tx, { userId: me.id, userName: me.name ?? "", action, entity: "Project", entityId: projectId, at, summary, detail: JSON.stringify(detail) });
 }
 
 /**

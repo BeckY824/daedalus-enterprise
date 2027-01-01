@@ -8,6 +8,7 @@
  *   - 留痕：标、撤销各写一条操作日志（AuditLog entity Project，action commission-offline / commission-offline-undo），和改项目同一个事务
  *   - 存量：scripts/ent-commission-offline-mark.ts 按名单一次性打标；不进编辑项目、导入、批量
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目, 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
@@ -75,13 +76,11 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
     // 标着的时候没催过底价，撤了照常催（T-0750）：不在订单、有底价、发过的 提醒补底价 自己判掉
     if (!标) await 提醒补底价(tx, p.id, { 补发: true });
     else await 补底价提醒标已读(tx, p.id, 现在);
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: me.id, userName: me.name, action: 标 ? 线下结清动作 : 撤销线下结清动作, entity: "Project", entityId: p.id, at: 现在,
         summary: `项目「${p.name}」${标 ? "标为提成已线下结清（不在系统计提）" : "撤销提成已线下结清"}`,
         detail: JSON.stringify({ 提成已线下结清: 标, 负责人: p.ownerId, ...(标 && p.commissionOfflinePendingAt ? { 原待判定: p.commissionOfflinePendingAt.toISOString() } : {}), ...(标 ? {} : { 原标记时刻: p.commissionOfflineSettledAt?.toISOString() ?? null, 补固定 }) }),
-      },
-    });
+      });
     return { ok: true as const, 变了: true, customerId: p.customerId };
   });
 }
@@ -157,13 +156,11 @@ export async function 判待判定提成(me: 谁 & { name: string }, projectId: 
     if (选 === "系统算") await 提醒补底价(tx, p.id, { 补发: true }); // 待判定期间没催过底价，选了系统算照常催（T-0750）
     else await 补底价提醒标已读(tx, p.id, 现在);
     const 提示 = 选 === "系统算" && !固定了 ? await 说没固定(tx, p) : undefined;
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: me.id, userName: me.name, action: 选 === "线下" ? 判待判定线下动作 : 判待判定系统算动作, entity: "Project", entityId: p.id, at: 现在,
         summary: `项目「${p.name}」提成待判定 → ${选 === "线下" ? "线下已结清（不在系统计提）" : "系统算"}`,
         detail: JSON.stringify({ 选择: 选, 负责人: p.ownerId, 原待判定: p.commissionOfflinePendingAt.toISOString(), ...(选 === "系统算" ? { 固定了 } : {}) }),
-      },
-    });
+      });
     判了 = { id: p.id, name: p.name, ownerId: p.ownerId, pendingAt: p.commissionOfflinePendingAt };
     return { ok: true as const, 变了: true, customerId: p.customerId, 固定了, ...(提示 ? { 提示 } : {}) };
   })));

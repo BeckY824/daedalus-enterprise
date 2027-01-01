@@ -9,6 +9,7 @@
  *   - 看提成卡：上面这些人 + 已进组的组员 + 管理员（只读）+ 负责人的直属上级、虚线上级
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
+import { 查通知, 记操作 } from "@/lib/pack-write/notice";
 import { 补底价键 } from "@/lib/project/rate-keys"; import { 只有总管理能改话 } from "@/lib/project/commission-rate-words"; import { 事务里读 } from "@/lib/pack-read";
 import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
 import { 底价名, 结算底价名 } from "@/lib/project/settle-names";
@@ -401,13 +402,11 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
     if (值 != null) await tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(p.id), readAt: null }, data: { readAt: new Date() } });
     // 订单阶段填结算底价（本人填或财务补）：同一事务留一条「补结算底价」（进客户历史变更 → 项目，和填结算 / 改已开票金额同一套）；底价钱数在历史里只给看得到底价的人
     if (订单底价) {
-      await tx.auditLog.create({
-        data: {
+      await 记操作("财务", tx, {
           userId: me.id, userName: me.name ?? (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "", action: 补底价动作, entity: "Project", entityId: p.id, at: 现在,
           summary: `项目「${p.name}」补${结算底价名}${固定了 ? "（提成已按它固定）" : ""}`,
           detail: JSON.stringify({ 改前: { 底价: 前, 币种: 有?.basePriceCurrency ?? null }, 改后: { 底价: 值, 币种: 币 }, 固定了提成: 固定了, 负责人: p.ownerId }),
-        },
-      });
+        });
     }
     return { ok: true as const, 变了: true, 前, 后: 值, 固定了, name: p.name, customerId: p.customerId, 订单底价 };
   }));
@@ -610,7 +609,7 @@ export async function 提醒补底价(tx: Pick<包库型<"财务">, "projectNode
   if (结算开着()) {
     const 收 = new Set(await 财务收件于(tx, await 读组织于(tx), await 财务收件人们(tx), projectId));
     if (!选.不发本人 && 能填底价({ id: p.ownerId, role: u.role }, p, await 读组织于(tx))) 收.add(p.ownerId);
-    const 收过 = new Set((await tx.entNotice.findMany({ where: { dedupeKey: key }, select: { userId: true } })).map((x) => x.userId));
+    const 收过 = new Set((await 查通知("财务", tx, { where: { dedupeKey: key }, select: { userId: true } })).map((x) => x.userId));
     const 新收 = [...收].filter((uid) => !收过.has(uid));
     if (!新收.length) return 0;
     const 文 = 通知文字打码(选.补发 ? `项目「${p.name}」订单阶段还没填底价，请补上${结算底价名}` : `项目「${p.name}」已进订单，还没填${结算底价名}，请补上`).slice(0, 200);
@@ -704,14 +703,12 @@ async function 退出订单退结算确认(
   await tx.entNotice.updateMany({ where: { dedupeKey: { startsWith: `settle-todo:${projectId}:` } }, data: { readAt: null } }); // T-1237：确认退回了
   const u = await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
   const 位 = (x: { phase: string; node: string }) => `${x.phase}·${x.node}`;
-  await tx.auditLog.create({
-    data: {
+  await 记操作("财务", tx, {
       userId: 操作人.id, userName: u?.name || "系统", ...(at ? { at } : {}),
       action: 退出订单结算动作, entity: "Project", entityId: projectId,
       summary: `项目「${p.name}」从「${位(从)}」改到「${位(到)}」，结算确认退回待确认，再进订单要重新确认`,
       detail: JSON.stringify({ 从阶段: 从.phase, 到阶段: 到.phase, 结算金额: p.settleAmount, 币种: p.settleCurrency, 原确认人: p.settleConfirmedById, 原确认时刻: p.settleConfirmedAt?.toISOString() ?? null }),
-    },
-  });
+    });
 }
 
 /**
@@ -745,15 +742,13 @@ async function 清已固定提成(
   // 「财务管理」开着：已固定提成的币种 = 固定时记的底价币种（没记 = 项目币种）；关着不变（项目币种）
   const 清币种 = 结算开着() ? (清的[0]?.fixedMode ? 清的[0]?.fixedCurrency : 清的[0]?.basePriceCurrency) || p?.currency : p?.currency;
   const 位 = (x: { phase: string; node: string }) => `${x.phase}·${x.node}`;
-  await tx.auditLog.create({
-    data: {
+  await 记操作("财务", tx, {
       userId: 操作人.id, userName: u?.name || "系统", ...(at ? { at } : {}),
       action: "clear-commission", entity: "Project", entityId: projectId,
       // 条数、金额放句首：操作记录的内容列一行省略号，只露前半句（11-29）
       summary: `清掉 ${清的.length} 条已固定提成，合计 ${金额格式(合计金额, 清币种)}：项目${p?.name ? `「${p.name}」` : ""}从「${位(从)}」改到「${位(到)}」`,
       detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 项目: p?.name || "—", 清掉条数: 清的.length, 清掉金额合计: 合计金额, 币种: 清币种 || "CNY" }),
-    },
-  });
+    });
 }
 
 /**

@@ -3,6 +3,7 @@
  * 负责人改意向、提申请、撤回；财务改意向、退回；录发票时对上申请（proof-db 建发票）→ 已开，发票作废 → 回到待开。税点只记下来，不进提成。
  * 总开关关着：一次不查、一次不写。通知不带金额。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 到卡, 发票卡落点, 开票申请落点 } from "@/lib/project/proof-card";
@@ -68,7 +69,7 @@ async function 开头(me: 操作人, projectId: unknown) {
 }
 
 const 记日志 = (tx: Pick<包库型<"财务">, "auditLog">, me: 操作人, p: { id: string; name: string }, action: string, 摘要: string) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）` } });
+  记操作("财务", tx, { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）` });
 
 export async function 存开票意向(me: 操作人, projectId: string, 意向: unknown, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 开头(me, projectId);

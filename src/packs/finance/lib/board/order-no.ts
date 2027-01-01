@@ -1,4 +1,5 @@
 /** 销售订单号（T-1056，定稿二-11）：负责人或财务都能填、不必填，最长 50 字，空 = 清掉 */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -33,7 +34,7 @@ export async function 存销售订单号(me: 谁 & { name: string }, projectId: 
     if (现 === 新) return { ok: true as const };
     const 值 = { salesOrderNo: 新 || null };
     await tx.entProjectFinance.upsert({ where: { projectId: p.id }, create: { projectId: p.id, ...值 }, update: 值 });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "update", entity: "Project", entityId: p.id, summary: `${新 ? "填了" : "清掉了"}销售订单号（${p.name}）` } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "update", entity: "Project", entityId: p.id, summary: `${新 ? "填了" : "清掉了"}销售订单号（${p.name}）` });
     return { ok: true as const };
   });
   if (!财) return 写();

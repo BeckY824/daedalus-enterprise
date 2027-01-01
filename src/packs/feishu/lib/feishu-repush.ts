@@ -6,6 +6,7 @@
  * - 只动 feishuStatus 为「没推」「失败」的行：改回「待推」再交给 推通知们（开关关 / 没配应用照旧记「没推」）；已推的不重推
  * - 写 1 条审计「飞书补推 N 条」；返回补推了几条
  */
+import { 查通知 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
@@ -38,7 +39,7 @@ export async function 处理重推请求(现在: Date = new Date()): Promise<num
     console.warn("[飞书补推] 键里没有可用 id，已删");
     return 0;
   }
-  const 待补 = (await 分段查(ids, (段) => prisma.entNotice.findMany({ where: { id: { in: 段 }, feishuStatus: { in: ["没推", "失败"] } }, select: { id: true, feishuError: true } }))).filter((r) => !只站内.test(r.feishuError ?? "")).map((r) => r.id);
+  const 待补 = (await 分段查(ids, (段) => 查通知("飞书", prisma, { where: { id: { in: 段 }, feishuStatus: { in: ["没推", "失败"] } }, select: { id: true, feishuError: true } }))).filter((r) => !只站内.test(r.feishuError ?? "")).map((r) => r.id);
   if (!待补.length) {
     console.warn("[飞书补推] 这些通知都已推过、只发站内或不存在", ids);
     return 0;

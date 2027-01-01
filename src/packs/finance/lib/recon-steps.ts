@@ -4,6 +4,7 @@
  *   - 每步写着「写之前库里该是什么」（期）：比对时读下来的原样，前面几步写过的换成写过的数。和库里不一样 = 有人在页面上改过，以页面为准、不写。
  *   - 快照按组存：金额和它的币种、回款和它的汇率是一组，撤回时整组比、整组还。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import { parseDateInput } from "@/lib/date-input";
 import type { FxDeps } from "@/lib/fx";
@@ -250,7 +251,7 @@ export async function 核对改项目钱(me: 操作人, projectId: string, 改: 
       前.contractAmount !== 后.contractAmount || 前.contractCurrency !== 后.contractCurrency ? `合同金额 ${字(前.contractAmount, 前.contractCurrency)} → ${字(后.contractAmount, 后.contractCurrency)}` : "",
       前.brokerFee !== 后.brokerFee ? `居间费 ${字(前.brokerFee, 前.contractCurrency)} → ${字(后.brokerFee, 后.contractCurrency)}` : "",
     ].filter(Boolean).join("，");
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-money", entity: "Project", entityId: p.id, summary: `照核对表改了${说}（${p.name}）`, detail: JSON.stringify({ 改前: 前, 改后: 后 }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "recon-money", entity: "Project", entityId: p.id, summary: `照核对表改了${说}（${p.name}）`, detail: JSON.stringify({ 改前: 前, 改后: 后 }) });
     return { ok: true as const };
   })));
 }

@@ -2,7 +2,7 @@
  * 推进必填里的财务项（T-0573）：读数据、拦、提醒财务。规则在 finance-required.ts。
  * 关着（凭证开着 = false）时第一行就返回，不查库、不提醒。
  */
-import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
+import { 事务里读 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
@@ -94,7 +94,7 @@ export async function 财务步还差(tx: 读库, 规则: 组织规则, p: 项�
 }
 
 /** 财务名单里的人（设置「可标已开票」名单里当下还能进开票名单的），带名字（名字从账号表取；名字为空的只在显示时滤，收件人照发） */
-export async function 财务名单们(db: { user: Pick<Prisma.TransactionClient["user"], "findMany"> }, org: 组织 | null): Promise<{ id: string; name: string }[]> {
+export async function 财务名单们(db: Pick<包库型<"财务">, "user">, org: 组织 | null): Promise<{ id: string; name: string }[]> {
   const ids = 可标已开票的人(org).filter((id) => 能进开票名单(id, org));
   if (!ids.length) return [];
   const 们 = await 分段查(ids, (段) => 事务里读("财务", "人员", db).user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));

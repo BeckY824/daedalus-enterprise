@@ -3,6 +3,7 @@
  * 过了「签订合同」就没有比价节点了，写进去之前先比参考底价；
  * 没有合同金额的单，成交额、在跟金额、数据页读的是项目的「预计成交金额」，一起改成订单金额。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 节点序号 } from "@/lib/project/nodes";
 import { 企业版字典 } from "@/lib/project/stage-dict";
@@ -30,12 +31,10 @@ export async function 订单金额带到预计(tx: Tx, me: { id: string; name: s
     if (!p || p.contractAmount != null || (p.amount === amount && p.currency === currency)) return;
     if (await tx.entProjectContract.count({ where: { projectId, status: "生效" } })) return;
     await tx.project.update({ where: { id: projectId }, data: { amount, currency } });
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: me.id, userName: me.name, action: "platform-amount-sync", entity: "Project", entityId: projectId,
         summary: `预计成交金额跟着平台单订单金额改了（${p.name}）`,
         detail: JSON.stringify({ 改前: { 预计成交金额: p.amount, 币种: p.currency }, 改后: { 预计成交金额: amount, 币种: currency } }),
-      },
-    });
+      });
   });
 }

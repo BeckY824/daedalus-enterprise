@@ -2,6 +2,7 @@
  * 普通单取消（T-1056）：项目转「异常状态」纠纷取消 / 作废后，财务确认留下多少（没约定 = 空，一分不留 = 0），确认后应收按它算。
  * 规矩照 platform-db 的 确认平台单取消；平台单走那一套，这里拒。改回进行中由 cancel-revert.ts 清。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 取消对一下 } from "@/packs/finance/lib/board/todo-notice";
 import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";
@@ -93,7 +94,7 @@ async function 改取消(me: 退款操作人, projectId: string, x: 取消入参
     const data = { cancelStatus: "已核", cancelKeepAmount: keep, cancelKeepCurrency: keep == null ? null : 币, cancelById: me.id, ...(首次 ? { cancelAt: 现在 } : {}) };
     if (!f) await tx.entProjectFinance.create({ data: { projectId: id, ...data } });
     else if ((await tx.entProjectFinance.updateMany({ where: { projectId: id, cancelStatus: f.cancelStatus, cancelKeepAmount: f.cancelKeepAmount }, data })).count !== 1) return 拒(登记话.别人先点);
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 首次 ? "project-cancel-confirm" : "project-cancel-keep", entity: "Project", entityId: id, at: 现在, summary: `${首次 ? "确认了订单取消" : "改了订单取消后留下的金额"}（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏" }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: 首次 ? "project-cancel-confirm" : "project-cancel-keep", entity: "Project", entityId: id, at: 现在, summary: `${首次 ? "确认了订单取消" : "改了订单取消后留下的金额"}（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏" }) });
     return { ok: true, projectId: id };
   })));
   if (r.ok) await 调平付款阶段(me, id);

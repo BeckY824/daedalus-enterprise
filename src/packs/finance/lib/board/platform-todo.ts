@@ -1,4 +1,5 @@
 /** 平台单等财务办的两样（T-1441 / T-1442）：整单取消、本单退货。待办、通知现值都从这里读；通知只发站内 */
+import { 查操作 } from "@/lib/pack-write/notice";
 import { 读项目, 读人员 } from "@/lib/pack-read";
 import type { 查库 } from "@/packs/finance/lib/board/cancel-pending";
 import { 包库带原始 } from "@/lib/pack-db";
@@ -44,7 +45,7 @@ export const 读待确认退货 = async (id: string) =>
 
 /** 这几单最近一次「填退货」是什么时候（明细行上不记时间，取操作记录） */
 export async function 填退货时间(projectIds: string[]): Promise<Map<string, Date>> {
-  const 行们 = await 分段查(projectIds, (段) => prisma.auditLog.findMany({ where: { entity: "Project", action: "platform-return", entityId: { in: 段 } }, select: { entityId: true, at: true }, orderBy: { at: "asc" } }));
+  const 行们 = await 分段查(projectIds, (段) => 查操作("财务", prisma, { where: { entity: "Project", action: "platform-return", entityId: { in: 段 } }, select: { entityId: true, at: true }, orderBy: { at: "asc" } }));
   return new Map(行们.map((x) => [x.entityId!, x.at]));
 }
 

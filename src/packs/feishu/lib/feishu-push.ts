@@ -18,6 +18,7 @@
  * - 开了「飞书提醒带按钮」（T-0468，feishu-notice-card.ts，默认关 + 名单）的人，本人的跟进计划到期 / 逾期改发卡片；关着、不在名单、没有本人计划的和以前一字不差
  * - 发出去之前标题、正文再过一遍号码打码（notice-mask.ts）：notify 写库时已经打过，这里防着别处直接写进表的行
  */
+import { 查通知 } from "@/lib/pack-write/notice";
 import { 读人员 } from "@/lib/pack-read";
 import { createHash } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
@@ -294,7 +295,7 @@ export async function 推通知们(ids: readonly string[]): Promise<void> {
     const c = await 推送凭据();
     if (!c) return void (await 记没推("没配飞书应用"));
 
-    const 行们 = await prisma.entNotice.findMany({ where: { id: { in: [...ids] }, feishuStatus: "待推" } });
+    const 行们 = await 查通知("飞书", prisma, { where: { id: { in: [...ids] }, feishuStatus: "待推" } });
     const 人们 = await 读人员("飞书").user.findMany({
       where: { id: { in: [...new Set(行们.map((r) => r.userId))] } },
       select: { id: true, feishuOpenId: true, active: true },
@@ -354,7 +355,7 @@ export async function 推汇总(userId: string, ids: readonly string[], m: { 标
     if (!人?.active) return void (await 记("没推", "账号已停用", ids));
     const 收 = 人.feishuOpenId;
     if (!有值(收)) return void (await 记("没推", "没绑飞书", ids));
-    const 待行 = await prisma.entNotice.findMany({ where: { id: { in: [...ids] }, feishuStatus: "待推" }, select: { id: true, kind: true } });
+    const 待行 = await 查通知("飞书", prisma, { where: { id: { in: [...ids] }, feishuStatus: "待推" }, select: { id: true, kind: true } });
     const 待 = 待行.map((r) => r.id).sort();
     if (!待.length) return;
     // 正文是整批合成的：种类和每一行都是发货待办才发给岗位账号
