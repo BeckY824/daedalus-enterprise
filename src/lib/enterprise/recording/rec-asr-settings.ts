@@ -149,7 +149,9 @@ export async function 重试转写失败(me: 人): Promise<{ ok: true; 重试了
     // 与录的人自己「重试整理」同口径：项目还在、录的人现在还能对这个项目发起
     const p = await 读项目(projectId);
     const 作者 = 作者们.get(authorId);
-    if (!p || !作者 || (await 不能录话(purpose, 作者, p, org))) { 跳过++; continue; }
+    // 「能用教练」关了的人（T-1816）：点评不再重转，沟通录音照常
+    const 教练关着 = purpose !== "沟通" && org?.成员.get(authorId)?.教练关了;
+    if (!p || !作者 || 教练关着 || (await 不能录话(purpose, 作者, p, org))) { 跳过++; continue; }
     const 改 = await 主题写(() => defaultClient.entCoachRecording.updateMany({
       where: { id, ...转写失败条件([purpose]) },
       data: { status: "转写中", asrTaskId: null, asrSubmittedAt: null, error: null, transcript: null, segments: null, speakers: null },

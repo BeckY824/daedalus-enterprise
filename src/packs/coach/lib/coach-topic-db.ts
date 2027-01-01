@@ -9,6 +9,7 @@
  * - 通知：notice-sources.ts 主题通知（站内铃铛 + 飞书只推已绑定的、只推标题），不带手机号、不带正文。
  * - 主题不进导出、全局搜索；AI 只有网页 X³ 的 list_coach_topics 能读（T-0888），范围和这里同一套。
  */
+import { 能用教练 } from "./can-coach";
 import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 包库带原始, 包库不限范围 } from "@/lib/pack-db";
@@ -217,7 +218,7 @@ export async function 读项目主题(me: 谁, projectId: string): Promise<项�
     ...认我,
     ...(await (async () => {
       if (!能发主题(me, 判, org)) return {};
-      if (await 录音点评开着()) return { 录音: { 草稿们: await 我的录音草稿(me, p.id), 可录: await 录音可用() } };
+      if ((await 录音点评开着()) && (await 能用教练(me.id))) return { 录音: { 草稿们: await 我的录音草稿(me, p.id), 可录: await 录音可用() } };
       const 留着 = await 我的录音草稿(me, p.id);
       return 留着.length ? { 录音: { 草稿们: 留着, 可录: false, 已暂停: true } } : {};
     })()),

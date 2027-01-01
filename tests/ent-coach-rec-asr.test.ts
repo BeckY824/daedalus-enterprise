@@ -664,6 +664,12 @@ describe("设置「语音转文字」", () => {
     expect(r).toMatchObject({ ok: true, 重试了: 1, 跳过: 1 });
     expect((await 行(好)).status).toBe("转写中");
     expect((await 行(坏)).status).toBe("整理失败");
+    // T-1816：录的人关了「能用教练」，管理员重试也不再转写
+    await raw.entCoachRecording.update({ where: { id: 好 }, data: { status: "整理失败" } });
+    await raw.entMember.update({ where: { userId: (await 行(好)).authorId }, data: { canCoach: false } });
+    忘掉企业版范围();
+    expect(await 重试转写失败(我("老板"))).toMatchObject({ ok: true, 重试了: 0, 跳过: 2 });
+    expect((await 行(好)).status).toBe("整理失败");
   });
 
   it.skipIf(!有ffmpeg)("测试连接：两条路都测（假通道）；没配地址的签名地址那条写为什么；样例测完删；结果存起来", async () => {
