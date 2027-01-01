@@ -7,7 +7,7 @@ import { useFormDraft } from "@/components/FormDraft";
 import { 真回车 } from "@/lib/enter-key";
 import type { 设置页拦法 } from "@/packs/finance/lib/board/settings";
 import { 设首款结清拦法, 设低价办法动作, 设提醒天数Action } from "@/packs/finance/ui/settings/finance-gate-actions";
-import type { OrgCtx } from "@/app/(app)/settings/seg/org-shared";
+import type { 财务卡上下文 } from "@/components/settings/finance-ctx";
 
 /** 设置页在 设置页两道拦 之外多带的两样（SettingsBody 拼） */
 export type 设置页财务 = 设置页拦法 & { 天数: { 到期: number; 验收: number }; 识别开: boolean };
@@ -17,7 +17,7 @@ const 行们 = [
   { 步: "交付结清", 名: "结清", 话: "结清时财务项没齐" },
 ] as const;
 
-function FinanceGateMode({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
+function FinanceGateMode({ ctx, 开着 }: { ctx: 财务卡上下文<设置页拦法>; 开着: boolean }) {
   const { value, 能改, 忙, 占, 刷新, 就地 } = ctx;
   const 现 = value.财务两道拦 as Partial<设置页财务> & 设置页拦法 | undefined;
   if (!开着 || !现) return null; // 刚拨开、页面数据还没刷到：先不摆，免得写错
@@ -81,7 +81,7 @@ const 天数话 = {
   验收: { 前: "发货后", 后: "天还没填验收日期就催", 名: "发货后几天催验收日期" },
 } as const;
 
-function Row天数({ ctx, 项, 现值 }: { ctx: OrgCtx; 项: keyof typeof 天数话; 现值: number }) {
+function Row天数({ ctx, 项, 现值 }: { ctx: 财务卡上下文<设置页拦法>; 项: keyof typeof 天数话; 现值: number }) {
   const { 能改, 忙, 占, 刷新, 就地 } = ctx;
   const [草, set草] = useState<string | null>(null);
   const [错, set错] = useState("");

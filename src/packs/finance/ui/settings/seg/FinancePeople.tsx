@@ -12,7 +12,7 @@ import { useSaved } from "@/lib/settings-draft";
 import { CardSave } from "@/components/settings/SaveBar";
 import { 合名单, 指定人岗位们, 缺业务角色话, type 指定人岗位 } from "@/lib/biz-core/finance-people-core";
 import { 设指定人 } from "@/actions/finance-people-actions";
-import type { OrgCtx } from "@/app/(app)/settings/seg/org-shared";
+import type { 财务卡上下文 } from "@/components/settings/finance-ctx";
 
 /** 财务板块三份名单（T-1056）：总开关开着时替掉「可标已开票 / 财务名单」那张卡 */
 export type 指定人卡数据 = {
@@ -38,7 +38,7 @@ const 说明: Record<指定人岗位, string> = {
   发运: 发货看到,
 };
 
-function FinancePeopleCard({ ctx, 数据 }: { ctx: OrgCtx; 数据: 指定人卡数据 }) {
+function FinancePeopleCard({ ctx, 数据 }: { ctx: 财务卡上下文; 数据: 指定人卡数据 }) {
   return (
     <Card title="财务、生产管理、发运名单" extra={ctx.只看} data-testid="org-finance-people" data-set-find="财务名单 财务 生产管理 发运 发货待办 已开票 开票 结算">
       <p className="muted">这三份名单只有系统管理员能改。</p>
@@ -47,7 +47,7 @@ function FinancePeopleCard({ ctx, 数据 }: { ctx: OrgCtx; 数据: 指定人卡�
   );
 }
 
-function Row名单({ 岗位, ctx, 数据 }: { 岗位: 指定人岗位; ctx: OrgCtx; 数据: 指定人卡数据 }) {
+function Row名单({ 岗位, ctx, 数据 }: { 岗位: 指定人岗位; ctx: 财务卡上下文; 数据: 指定人卡数据 }) {
   const { value, 忙, 存 } = ctx;
   const 能改 = ctx.能改 && 数据.能改;
   const [底, 记存] = useSaved(数据.名单[岗位]);

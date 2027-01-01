@@ -20,7 +20,12 @@ import { 开票比字 } from "@/packs/finance/lib/settle-view";
 import { 回款比, 回款比没算话, 减退款, 待确认字 } from "@/packs/finance/lib/payment-pct";
 import type { 钱格值 } from "@/lib/project-core/inline-edit";
 import type { 已开票格 } from "@/lib/project-core/invoiced-words";
-import type { 项目详情 } from "@/app/(app)/projects/[id]/ProjectDetail";
+import type { 金额卡项目 } from "@/components/project/amount-facts";
+import type { 结算格 } from "@/packs/finance/lib/settle-view";
+import type { 提成卡 } from "@/packs/finance/lib/commission";
+import type { 回款 } from "@/packs/finance/lib/payment-db";
+import type { 已退款 } from "@/packs/finance/lib/payment-pct";
+import type { 关着可开票格 } from "@/packs/finance/lib/invoice-closed";
 import ProjectInlineField from "@/components/project/ProjectInlineField";
 import ProjectInvoicedRow from "@/packs/finance/ui/projects/id/ProjectInvoicedRow";
 import ProjectSettle from "@/packs/finance/ui/projects/id/ProjectSettle";
@@ -38,9 +43,11 @@ import { 钱编辑器, 钱字, 费编辑器, type 钱格存法 } from "@/compone
 /** 订单阶段预计成交金额置灰（金额第一刀·界面）：灰字、不可点，原因在悬停 */
 const 订单预计灰样: CSSProperties = { color: "var(--text-muted)" };
 
+type 项目格 = 金额卡项目<结算格, 提成卡, 回款, 已退款, 关着可开票格>;
+
 /** 详情页交进来的现成东西（行样式、字段权限、存法都是详情页原来那份，这里不另造） */
 export type 金额格上下文 = {
-  p: 项目详情;
+  p: 项目格;
   资料行: () => { className: string; style?: CSSProperties };
   键: { className: string };
   字段能改: (名: string) => boolean;
@@ -57,7 +64,7 @@ export type 金额格上下文 = {
 };
 
 /** 摆不摆这张卡：「财务管理」开着（有 结算）且金额没被遮 */
-export const 摆金额总览卡 = (p: 项目详情): boolean => !!p.结算 && !p.钱不给;
+export const 摆金额总览卡 = (p: 项目格): boolean => !!p.结算 && !p.钱不给;
 
 /** 预计成交金额（关着叫「金额」）；订单阶段置灰只读 */
 export function 预计成交行({ p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认 }: 金额格上下文) {
