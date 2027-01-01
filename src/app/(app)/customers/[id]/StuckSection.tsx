@@ -14,7 +14,7 @@ import { runStream, type StreamJob } from "@/lib/ai-stream";
 import { useBusiness } from "@/lib/business-client";
 import { useMe } from "@/lib/me-client";
 import { useViewAs } from "@/components/ViewAsContext";
-import type { 卡点默认 } from "@/lib/project/blocker-rules";
+import type { 卡点默认 } from "@/lib/project-core/blocker-rules";
 import { PublishBlockerModal } from "../../projects/BlockerPanel";
 import { 卡点登记料Action } from "../../projects/blocker-actions";
 import type { 卡点线索 } from "./stuck-ai";

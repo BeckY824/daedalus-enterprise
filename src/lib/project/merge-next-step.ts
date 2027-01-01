@@ -1,8 +1,8 @@
 /** T-1430：并项目时下一步计划带到留下的项目、撤回时改回（project-merge.ts 在它的事务里调；不带 "use server"） */
 import type { Prisma } from "@/generated/prisma";
 import { 拦下, 刚被改过话 } from "@/lib/enterprise/customer-merge";
-import { 下一步有效时刻 } from "@/lib/project/next-step-time";
-import { 下一步文字上限 } from "@/lib/project/project-fields";
+import { 下一步有效时刻 } from "@/lib/project-core/next-step-time";
+import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 
 type 两格 = { nextStepText: string | null; nextStepAt: Date | null };
 /** 合并单明细里记的两格（时间存 ISO 串） */

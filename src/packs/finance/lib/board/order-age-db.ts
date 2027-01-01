@@ -16,7 +16,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 签了合同 } from "@/lib/enterprise/project-merge";
-import { 是交付, 同名们 } from "@/lib/project/stage-dict";
+import { 是交付, 同名们 } from "@/lib/project-core/stage-dict";
 import { beijingDay } from "@/lib/business-clock";
 import { 首款节点 } from "@/packs/finance/lib/finance-required";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";

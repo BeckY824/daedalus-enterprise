@@ -13,7 +13,7 @@
  * 看得到哪些项目不在这里管：查库那层（lib/team-scope）已经按人限定了。
  */
 
-import { 是交付 } from "@/lib/project/stage-dict";
+import { 是交付 } from "@/lib/project-core/stage-dict";
 
 export const 漏斗段们 = ["线索", "商机", "订单", "交付"] as const;
 export type 漏斗段 = (typeof 漏斗段们)[number];

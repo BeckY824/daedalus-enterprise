@@ -5,7 +5,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 通知里的项目名 } from "@/lib/enterprise/notice-mask";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 到卡, 金额总览落点 } from "@/lib/project/proof-card";
 import { 项目列 } from "@/packs/finance/lib/board/shipment-write";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";

@@ -7,7 +7,7 @@ import { Card, Select } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { CardSave } from "../SaveBar";
 import { 存卡点默认Action } from "@/app/(app)/projects/blocker-actions";
-import { 卡点类型们, 影响等级们, type 卡点默认 } from "@/lib/project/blocker-rules";
+import { 卡点类型们, 影响等级们, type 卡点默认 } from "@/lib/project-core/blocker-rules";
 import { 存法 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";

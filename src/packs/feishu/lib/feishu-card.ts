@@ -15,7 +15,7 @@ import { 钟点注 } from "@/lib/agent/plan-clock-note";
 import { 原文未挂话, 直写没开话 } from "@/packs/feishu/lib/feishu-receipt-text";
 import type { 项目判 } from "@/packs/feishu/lib/feishu-project-pick";
 import type { 选联系人 } from "@/packs/feishu/lib/feishu-contact-pick";
-import { 记为进程钮 } from "@/lib/project/process-note-words";
+import { 记为进程钮 } from "@/lib/project-core/process-note-words";
 export type 勾选项 = { 键: string; 文: string; 勾: boolean };
 export type 卡片 = Record<string, unknown>;
 

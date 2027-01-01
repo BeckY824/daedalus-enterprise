@@ -1,6 +1,6 @@
 import { 读全局样式 } from "./css-read";
 import { describe, it, expect } from "vitest";
-import { 已立项天数 } from "@/lib/project/project-fields";
+import { 已立项天数 } from "@/lib/project-core/project-fields";
 import { 停留字 } from "@/app/(app)/projects/[id]/ProjectStages";
 import { 行是空的 } from "@/app/(app)/projects/[id]/OnlyFilled";
 import fs from "node:fs";

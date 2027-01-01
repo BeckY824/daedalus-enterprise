@@ -7,7 +7,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 单名 } from "@/packs/finance/lib/board/proof-extra";
-import { 红字要问, 作废要问 } from "@/lib/project/proof-rules";
+import { 红字要问, 作废要问 } from "@/lib/project-core/proof-rules";
 import type { 步 } from "@/packs/finance/lib/recon-steps";
 
 const prisma = 包库("财务");

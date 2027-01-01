@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Input, type InputProps } from "antd";
-import { 比例格字, 比例格问题, 读比例格, type 比例格 } from "@/lib/project/rate-input";
+import { 比例格字, 比例格问题, 读比例格, type 比例格 } from "@/lib/project-core/rate-input";
 
 /* 锚由调用处写在 RateInput 上。set-id-group: project.commission.floor project.commission.premium project.commission.person_floor project.commission.person_premium project.commission.person_amount business.skill_score_parties */
 /**

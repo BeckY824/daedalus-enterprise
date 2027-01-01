@@ -55,7 +55,7 @@ const 白名单 = new Set<string>([
   "src/lib/project/lost-tasks.ts",
   "src/lib/project/mql.ts",
   "src/lib/project/nurture-hide-move.ts",
-  "src/lib/project/nurture-plan.ts",
+  "src/lib/project-core/nurture-plan.ts",
   "src/lib/project/pool-owner.ts",
   "src/lib/project/wizard.ts",
   "src/lib/reminders-db.ts",

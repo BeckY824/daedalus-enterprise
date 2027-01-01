@@ -12,7 +12,7 @@ import { 换负责人待办, 待办痕, 接上待办痕, 线索公海分配痕, 
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 公海项目市场转, 转客户给销售, 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
 import type { 带走的 } from "@/lib/carry-over-db";
-import { 换负责人 } from "@/lib/project/owner-write";
+import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 项目口 } from "@/packs/project-steps";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 import type { 出公海原值 } from "@/lib/enterprise/customer-assign-way";

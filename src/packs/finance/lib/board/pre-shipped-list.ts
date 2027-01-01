@@ -5,7 +5,7 @@
 import { 读人员, 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";

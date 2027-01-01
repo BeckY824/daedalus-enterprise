@@ -65,7 +65,7 @@ import { 读项目列表, 读名单项目 } from "@/lib/project/list";
 import { 附件文件 } from "@/lib/attachments";
 import { GET as 取附件, HEAD as 探附件, DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";
 import { GET as 列附件口 } from "@/app/api/attachments/route";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";

@@ -16,7 +16,7 @@ import {
 } from "@/packs/board/lib/review-tabs";
 import type { 日期段 } from "@/lib/custom-date-range";
 import { beijingDay } from "@/lib/business-clock";
-import { 算点阵, 点阵起日, type 点阵 } from "@/lib/project/follow-dots";
+import { 算点阵, 点阵起日, type 点阵 } from "@/lib/project-core/follow-dots";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 

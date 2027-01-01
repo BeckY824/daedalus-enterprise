@@ -15,8 +15,8 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 快照话, type 快照 } from "@/lib/enterprise/merge-request";
 import { 一律看得到底价, 能看提成, 底价对我隐藏们 } from "@/packs/finance/lib/commission-db";
-import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
-import { 补固定动作, 补汇率固定头, 退回已更正提成动作 } from "@/lib/project/settle-words";
+import { 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
+import { 补固定动作, 补汇率固定头, 退回已更正提成动作 } from "@/lib/project-core/settle-words";
 
 const prisma = 包库("财务");
 

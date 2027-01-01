@@ -21,7 +21,7 @@ import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
 import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
-import { 退回已更正提成动作, 补固定动作, 没固定原因, 公式补齐了话, 公式补上就固定话, 公式补齐还没固定话, 公式没固定找谁话 } from "@/lib/project/settle-words";
+import { 退回已更正提成动作, 补固定动作, 没固定原因, 公式补齐了话, 公式补上就固定话, 公式补齐还没固定话, 公式没固定找谁话 } from "@/lib/project-core/settle-words";
 import { 算固定, 读项目提成, 读底价提示, 提醒补底价, 存项目底价, 更正实际提成, 底价对我隐藏们, 节点变了的提成 } from "@/packs/finance/lib/commission-db";
 import { 读底价格, 底价没填话 } from "@/packs/finance/lib/base-price-required";
 import { 汇率补上补固定 } from "@/packs/finance/lib/commission-fx-autofix";

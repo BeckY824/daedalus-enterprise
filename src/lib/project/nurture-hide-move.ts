@@ -11,10 +11,10 @@
 import type { Prisma } from "@/generated/prisma";
 import { 仅记录用来源 } from "./system-created";
 import { 批量改项目节点 } from "./node-write";
-import type { 撤用库 } from "./nurture-plan";
+import type { 撤用库 } from "@/lib/project-core/nurture-plan";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { createHash } from "node:crypto";
-import { 培育计划来源 } from "./nurture-plan";
+import { 培育计划来源 } from "@/lib/project-core/nurture-plan";
 
 export const 挪动从 = "潜客培育";
 export const 挪动到 = "线索验证";

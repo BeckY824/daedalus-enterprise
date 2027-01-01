@@ -26,7 +26,7 @@ import {
   结算关着话, 不能填结算话, 不能撤销结算话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 撤销要原因话, 币种必填话,
   金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 订单预计金额只读话, 订单底价谁填话, 结算已确认不能合并, 没固定原因,
   结算历史文, 结算动作们, 补底价动作, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
-} from "@/lib/project/settle-words";
+} from "@/lib/project-core/settle-words";
 import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/packs/finance/lib/commission-db";
 import { 改项目 } from "@/lib/project/db";
 import { 阶段和钱拦 } from "@/lib/enterprise/project-merge";

@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 看板分列, 卡片小字, type 项目行 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 
 let n = 0;
 function 行(补: Partial<项目行>): 项目行 {

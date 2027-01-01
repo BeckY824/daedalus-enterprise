@@ -4,8 +4,8 @@
  */
 import { 按币种合计, type 币种合计 } from "../currency";
 import { 有值 } from "../empty-value";
-import { 看板列, 看板列们, 是阶段, 本套位置, type 看板列 as 列名 } from "./nodes";
-import { 阶段们, 是交付, 结局叫法, 显示节点名, type 阶段, type 阶段字典 } from "./stage-dict";
+import { 看板列, 看板列们, 是阶段, 本套位置, type 看板列 as 列名 } from "@/lib/project-core/nodes";
+import { 阶段们, 是交付, 结局叫法, 显示节点名, type 阶段, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import { 订单展示金额 } from "./order-amount";
 
 export type 项目行 = {

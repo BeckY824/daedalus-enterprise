@@ -18,7 +18,7 @@ import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList"; import EmptyState from "@/components/EmptyState";
 import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
-import { 搜索时显示的列 } from "@/lib/project/board-search";
+import { 搜索时显示的列 } from "@/lib/project-core/board-search";
 import { BoardSlider } from "@/components/BoardScroll";
 import { useKanbanMoreCols, 列底再看, 看板搜索无结果, 看板搜到几个 } from "./BoardParts";
 import { 分配果标 } from "./AssignResultTag";
@@ -34,7 +34,7 @@ import { 截止说法 } from "@/lib/deadline";
 import { 下一步时刻, type 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 金额, 合计文字 } from "@/lib/currency";
 import { 订单展示金额 } from "@/lib/project/order-amount"; import OtherCurrency, { 别币话 } from "@/components/OtherCurrency";
-import { 待核旁注, 列头金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
+import { 待核旁注, 列头金额说明, 待核角标字, 待核角标说明 } from "@/lib/project-core/amount-pending-words";
 import { 认首页卡, 项目页卡口径 } from "@/lib/project/home-cards";
 import { 企业级别, 企业级别说明, 级别选项 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
@@ -46,7 +46,7 @@ import { 卡片小字, 拆出的流失of, 未填标签, type 项目行, type 看
 import { 项目行地址 } from "@/lib/project/customer-detail-href";
 import { 换市场视图, 市场视图名, 市场视图参数 } from "@/lib/customers-view-pref";
 import { 待分配筛, 待分配筛名, 待分配筛说明, type 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 字典of, 结局叫法, 阶段与进程, 阶段们, 后售培育名, type 阶段, type 阶段字典, type 出口叫法改动 } from "@/lib/project/stage-dict";
+import { 字典of, 结局叫法, 阶段与进程, 阶段们, 后售培育名, type 阶段, type 阶段字典, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
 import InviteInbox, { type 邀请行, type 申请行 } from "./InviteInbox";
 import VerifyInbox, { type 待复核行 } from "./VerifyInbox";
 import { 自动分配线索, 撤销自动分配, 分配带走的项目, type 自动分配结果 } from "../leads/assign-actions";
@@ -138,7 +138,7 @@ export default 看别人时收(function ProjectsView({
   users: 可选成员[];
   /** f：企业版首页指标卡点进来的筛选（lib/project/home-cards.ts），或首页待办「待分配新线索」点进来的 await-assign，页头标出来、能清掉 */
   filters: { keyword: string; ownerId: string; pool: string; recycled: string; f: string; phase: string; node: string; creator?: string; channelId?: string; channelIds?: string; level?: string; projTag?: string; source?: string; createdFrom?: string; createdTo?: string; phone?: string;
-    /** 导入批次（11-19，lib/project/import-batch.ts）：数据页卡片点进来带的，页头挂一枚能关掉的标签，不进筛选栏 */
+    /** 导入批次（11-19，lib/project-core/import-batch.ts）：数据页卡片点进来带的，页头挂一枚能关掉的标签，不进筛选栏 */
     batch?: string; histTodo?: string;
     /** 渠道页点进来带的口径（stat=1 统计口径 / open=1 只看没结局 / onlyNew=1 排掉补建）：不进筛选栏，随翻页、排序、改筛选回传，页头各挂一枚能去掉的标签 */
     stat?: string; open?: string; onlyNew?: string; dz?: string;

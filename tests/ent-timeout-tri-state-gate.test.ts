@@ -24,7 +24,7 @@ import { 即将逾期粗筛, 即将逾期紧筛 } from "@/lib/project/home-cards
 import { 回收提醒 } from "@/lib/review/metrics";
 import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 回收条们 } from "@/lib/project/review-extras";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 
 /** 注入的「现在」= 业务今天 10:00，别的时刻和日期都从它推 */

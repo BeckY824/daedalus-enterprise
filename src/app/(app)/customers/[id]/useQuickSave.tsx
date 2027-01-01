@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { 自动推进话of } from "@/lib/project/auto-advance-text";
+import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
 import { 已记进程话 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { saveFollowUp } from "./actions";

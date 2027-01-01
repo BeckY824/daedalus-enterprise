@@ -28,7 +28,7 @@ import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 规整组织规则, 到上限的人数, type 组织规则 } from "@/lib/project/org-rules";
 import { 组织规则改动 } from "@/lib/project/org-rules-diff";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 算持有 } from "@/lib/project/db";
 import { 待审批的项目ids } from "@/lib/enterprise/release-cap";
 import { getSetting } from "@/lib/settings";

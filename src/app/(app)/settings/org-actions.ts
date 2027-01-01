@@ -35,7 +35,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 能改后台设置, 只读角色, 能进开票名单, 是销售角色, 是市场角色 } from "@/lib/enterprise/permissions";
 import { 改角色名下提醒, type 名下提醒 } from "@/lib/enterprise/role-change-holdings";
 import { getBusiness } from "@/lib/business";
-import { 名单只限财务话 } from "@/lib/project/invoiced-words";
+import { 名单只限财务话 } from "@/lib/project-core/invoiced-words";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/role-policy";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
 import { 挡改设置, 设置项, type 设置项名 } from "@/lib/enterprise/edit-perm";

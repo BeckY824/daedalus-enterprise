@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNoReach } from "@/components/NoReachField";
 import { 附件of } from "@/lib/follow-attach-kind";
 import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core";
-import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver";
+import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver";
 import { 项目沟通须知 } from "../actions";
 
 type 结果 = { ok: boolean; error?: string };

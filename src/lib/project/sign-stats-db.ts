@@ -9,8 +9,8 @@ import { 企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 复盘负责人of } from "./board-member";
-import { 项目不在公海 } from "./pool-cond";
-import { 签约归谁条件, 签约记着是 } from "./sign-owner";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 签约归谁条件, 签约记着是 } from "@/lib/project-core/sign-owner";
 import { 项目订单落段 } from "./sign-date";
 
 type 人们 = string | readonly string[];

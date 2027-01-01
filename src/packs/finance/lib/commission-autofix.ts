@@ -1,8 +1,8 @@
 /** 配好比例（T-0689）/ 公式（T-0699）的那一刻，把这个人名下还没固定的订单补固定。在保存的同一写事务里调；能不能固定只看传进来的 固定（= commission-db.ts 固定实际提成） */
 import { 记操作 } from "@/lib/pack-write/notice";
 import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 补固定动作 } from "@/lib/project/settle-words";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 补固定动作 } from "@/lib/project-core/settle-words";
 import type { 包库型 } from "@/lib/pack-db";
 
 export type 补固定条 = { userId: string; projectId: string; 合计: number };

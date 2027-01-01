@@ -29,7 +29,7 @@
   "lib/project/import-history-db.ts": 2,
   "lib/project/lead-verify-guard.ts": 1,
   "lib/project/list.ts": 3,
-  "lib/project/nurture-plan.ts": 1,
+  "lib/project-core/nurture-plan.ts": 1,
   "lib/project/order-amount.ts": 2,
   "lib/team-scope.ts": 5,
   "packs/feishu/lib/feishu-inbox.ts": 4,

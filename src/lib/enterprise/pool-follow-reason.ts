@@ -11,7 +11,7 @@ import { 能恢复, 能领公海, 只读角色, 只读话of, 没设业务角色,
 import { 公海别线的, 公海领取按线拦 } from "./pool-line-guard";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 没在推的话, type 可记沟通项目们 } from "@/lib/project/follow-needs-project";
-import { 项目在公海 } from "@/lib/project/pool-cond";
+import { 项目在公海 } from "@/lib/project-core/pool-cond";
 import { 拦原负责人 } from "./pool-rules";
 import { 客户分出后只能销售 } from "./owner-sales-only";
 

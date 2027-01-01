@@ -9,9 +9,9 @@
  * 把几个都放进 候选，人在卡上挑一个（挑了把 候选.补 合进卡里，比如那个项目算好的「到哪」）。
  */
 import { 默认钟点已过 } from "./default-clock";
-import { 步叫法 } from "@/lib/project/lead-verify-words";
-import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-time";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 步叫法 } from "@/lib/project-core/lead-verify-words";
+import { 解析下一步时间, 补默认钟点 } from "@/lib/project-core/next-step-time";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 认签约日期 } from "@/lib/project/sign-date";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP } from "../constants";
 import { 是币种 } from "../currency";
@@ -19,9 +19,9 @@ import { 卡上编号 } from "../follow-method";
 import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
 import { parseDateInput } from "@/lib/date-input";
 import { hasVisibleText } from "@/lib/form-validation";
-import { 阶段们, 是阶段, 本套名, 结局叫法, 字典of, 终止结局, 下一步, 往前跳话, 要写原因, 原因上限, type 位置, type 阶段字典 } from "../project/nodes";
-import { 后售培育名, 同名们 } from "../project/stage-dict";
-import { 卡点类型们, 影响等级们, 描述上限, 原因最多, 清原因们 } from "../project/blocker-rules";
+import { 阶段们, 是阶段, 本套名, 结局叫法, 字典of, 终止结局, 下一步, 往前跳话, 要写原因, 原因上限, type 位置, type 阶段字典 } from "@/lib/project-core/nodes";
+import { 后售培育名, 同名们 } from "@/lib/project-core/stage-dict";
+import { 卡点类型们, 影响等级们, 描述上限, 原因最多, 清原因们 } from "@/lib/project-core/blocker-rules";
 import { 手填原因缺话, type 原因门槛 } from "../enterprise/reason-text";
 import { 项目画像项, type 项目画像键 } from "../enterprise/dict-kinds";
 import { 性别们, 爱好上限, 联系人地址上限, 认生日 } from "../enterprise/customer-v2";

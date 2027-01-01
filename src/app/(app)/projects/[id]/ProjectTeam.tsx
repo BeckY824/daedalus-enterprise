@@ -13,7 +13,7 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { 币种选项, 金额, 默认币种 } from "@/lib/currency";
 import { 合同格有合同话, 生效份数 } from "@/lib/project/contract-card";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
-import { 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
+import { 预计金额名, 预计金额置灰原因 } from "@/lib/project-core/settle-names";
 import { dayjs, 成员选项, 独自一人, type 可选成员 } from "@/lib/utils";
 import { 项目名上限, 备注上限 } from "@/lib/project/wizard";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
@@ -24,11 +24,11 @@ import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上�
 import { 空值符 } from "@/lib/empty-value";
 import { 线下拉选项, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
 import { useLineLock } from "@/components/use-line-lock";
-import { 再邀默认角色 } from "@/lib/project/team-ui";
+import { 再邀默认角色 } from "@/lib/project-core/team-ui";
 import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 申请入项目组, 批项目入组申请, 撤回项目入组申请 } from "../actions";
 import SaveButton from "@/components/SaveButton";
-import { 改过的键, 没带底, 页面现值, type 看到值 } from "@/lib/project/edit-seen";
+import { 改过的键, 没带底, 页面现值, type 看到值 } from "@/lib/project-core/edit-seen";
 import type { 撞了 } from "@/lib/project/edit-seen-db";
 import { 有字 } from "@/lib/form-draft";
 import { 跑给按钮, type 跑法 } from "./detail-note";
@@ -96,7 +96,7 @@ export function ProjectEditModal({
   结算?: { 订单: boolean };
 }) {
   // 父组件每次打开时才挂上，初值就是最新的
-  // 打开时看到的（lib/project/edit-seen.ts）：打开后页面数据刷新了也不跟；底改 = 撞过车选了、或草稿带回的那几格
+  // 打开时看到的（lib/project-core/edit-seen.ts）：打开后页面数据刷新了也不跟；底改 = 撞过车选了、或草稿带回的那几格
   const [开时] = useState(p);
   const [底改, set底改] = useState<看到值>({});
   const [撞, set撞] = useState<撞了 | null>(null);

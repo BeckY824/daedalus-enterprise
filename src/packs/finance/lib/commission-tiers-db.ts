@@ -5,7 +5,7 @@ import { 读项目 } from "@/lib/pack-read";
 import { 默认币种 } from "@/lib/currency";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 提成负责人, 溢价分档问题, 算提成, 算溢价, 算结算金额提成, type 有效比例, type 提成算式, type 单设比例, type 溢价档 } from "@/packs/finance/lib/commission";
 import { 读公式快照 } from "@/packs/finance/lib/commission-formula";
 

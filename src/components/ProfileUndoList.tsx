@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { 撤回补画像Action } from "@/app/(app)/projects/actions";
 import type { 项去向 } from "@/lib/project/profile-receipts";
-import { 推进状态话, type 撤销指引 } from "@/lib/project/profile-undo-hint";
+import { 推进状态话, type 撤销指引 } from "@/lib/project-core/profile-undo-hint";
 import ProfileUndoHint from "@/components/ProfileUndoHint";
 
 /**

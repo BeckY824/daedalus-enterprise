@@ -25,7 +25,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";
 import { 确认回款, 撤销回款确认, 退回凭证, 传凭证附件, 删凭证附件, 列回款确认, 列凭证附件 } from "@/packs/finance/lib/proof-db";
-import { 没凭证要选话, 退回要原因话, 已确认不能退回话, 退回的不能删话, 已确认锁住话, 凭证已退回话, 不能退回凭证话 } from "@/lib/project/proof-rules";
+import { 没凭证要选话, 退回要原因话, 已确认不能退回话, 退回的不能删话, 已确认锁住话, 凭证已退回话, 不能退回凭证话 } from "@/lib/project-core/proof-rules";
 import { 彻底删除, 清过期, 恢复, 回收站列表 } from "@/lib/enterprise/soft-delete";
 import fs from "node:fs";
 import os from "node:os";

@@ -9,11 +9,11 @@ import { 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 不催底价, 能填底价, 本人填底价, 不能写底价话, 底价对我隐藏, 事务里负责人的口径 } from "@/packs/finance/lib/commission-db";
 import { 有效底价, type 结算口径 } from "@/packs/finance/lib/commission";
-import { 底价名 } from "@/lib/project/settle-names";
+import { 底价名 } from "@/lib/project-core/settle-names";
 import { 能填结算 } from "@/lib/enterprise/permissions";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 节点必填, 节点推进管, 拼缺必填话, type 必填数据, type 必填项 } from "@/lib/project/required";
-import { 字典of, 节点序号 } from "@/lib/project/nodes";
+import { 字典of, 节点序号 } from "@/lib/project-core/nodes";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import type { 包库型 } from "@/lib/pack-db";
 

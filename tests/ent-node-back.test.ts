@@ -24,9 +24,9 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 取项目补画像记录们, 取撤销现况 } from "@/lib/project/profile-receipts";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 推进下一步 } from "@/lib/project/profile-undo-hint";
+import { 推进下一步 } from "@/lib/project-core/profile-undo-hint";
 import { 上一步节点 } from "@/lib/project/node-back";
-import { 企业版字典 } from "@/lib/project/nodes";
+import { 企业版字典 } from "@/lib/project-core/nodes";
 
 /** 节点卡「更多」里「退回上一步」退到哪：只退同一大阶段的前一个节点 */
 describe("退回上一步退到哪", () => {

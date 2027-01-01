@@ -1,5 +1,5 @@
 /** 到账、结算、取消三类财务待办的消息（T-1237）：只发站内；收件 = 能办财务 + 看得到这单，动手的人自己不收。办没办由 notice-live 现读 */
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 存通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 } from "@/lib/pack-read";
 import type { 查库 } from "@/packs/finance/lib/board/cancel-pending";

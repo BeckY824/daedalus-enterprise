@@ -11,13 +11,13 @@ import { 作废补位 } from "@/lib/enterprise/invalid-makeup";
 import { 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 节点序号, 丢了 } from "./nodes";
-import { 企业版字典 } from "./stage-dict";
+import { 节点序号, 丢了 } from "@/lib/project-core/nodes";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 计步 } from "./step-timing";
-import { 改回还原验证 } from "./lead-verify-reopen";
-import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库 } from "./nurture-plan";
+import { 改回还原验证 } from "@/lib/project-core/lead-verify-reopen";
+import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库 } from "@/lib/project-core/nurture-plan";
 import { 已取消项目 } from "./finance-board/states";
-import { 换阶段签约人 } from "./sign-owner";
+import { 换阶段签约人 } from "@/lib/project-core/sign-owner";
 import { 丢单关活, 丢单带回活 } from "./lost-tasks";
 import { 跑节点步 } from "@/packs/node-steps";
 

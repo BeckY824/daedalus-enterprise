@@ -31,7 +31,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 线索流失细分, 归列容差毫秒, 备注里的无效原因 } from "@/lib/enterprise/lost-split";
 import { 读项目列表, 读看板一列 } from "@/lib/project/list";
 import { 看板分列, 流失细分列键 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 
 type 人 = { id: string; name: string; role: string };
 let 管: 人;

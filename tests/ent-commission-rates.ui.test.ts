@@ -32,7 +32,7 @@ const plugin: Plugin = { name: "rates-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import Settings from '@/app/(app)/settings/ProjectSettingsTab';import {默认卡点默认} from '@/lib/project/blocker-rules';
+    import Settings from '@/app/(app)/settings/ProjectSettingsTab';import {默认卡点默认} from '@/lib/project-core/blocker-rules';
     const root=createRoot(document.getElementById('root'));
     const 比例={内贸:{底价比例:2,溢价比例:30},外贸:{底价比例:3,溢价比例:40},不限:{底价比例:2,溢价比例:30}};
     const 长名='欧阳超级无敌长名字销售同学（华东大区第三组）zhangsan.very.long.email@example.com';

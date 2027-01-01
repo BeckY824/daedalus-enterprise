@@ -44,7 +44,7 @@ import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 对照能给的角色 } from "@/lib/enterprise/org-sync";
 import { 设置范围of, 我能做什么 } from "@/lib/enterprise/settings-scope";
 import { 角色组合问题, 角色名, 默认范围, 是只读角色们 } from "@/lib/role-policy";
-import { 卡点只读, 默认卡点角色开关 } from "@/lib/project/blocker-rules";
+import { 卡点只读, 默认卡点角色开关 } from "@/lib/project-core/blocker-rules";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { 设成员 } from "@/app/(app)/settings/org-actions";
 import { invalidateSettingsCache } from "@/lib/settings";

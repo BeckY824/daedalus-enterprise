@@ -2,10 +2,10 @@
  * 设置页「可开票金额」卡的数据（1217A-196，服务端）：存着的算法设置（没存过 = 现在的算式）、自定义费用字段全部（含停用）、可选角色。
  * 「财务管理」关着 = undefined，设置页不出这张卡。口径和算数不在这里：算式文字在 fee-formula.ts，算在 invoice-amount.ts
  */
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 读已存算法设置, 默认算法设置, 读费用字段们, 可填角色键们, 财务名单键, 其他费用已迁出, type 算法设置 } from "@/packs/finance/lib/fee-algo";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
-import type { 费用扣口径 } from "@/lib/project/invoice-amount";
+import type { 费用扣口径 } from "@/lib/project-core/invoice-amount";
 import { 业务角色, 角色名 } from "@/lib/role-policy";
 
 export type 费用设置字段 = { id: string; name: string; enabled: boolean; fillRoles: string[]; viewRoles: string[] | null; /** 老设置里勾过、现在已按没勾处理的只读角色（管理员、销售教练）；没有 = 不出现 */ 只读已勾?: string[] };

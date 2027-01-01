@@ -28,7 +28,7 @@ import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 项目来源默认 } from "@/lib/project/wizard";
 import { 改项目, 项目来源不能改, 项目来源不能清空 } from "@/lib/project/db";
 import { 读项目列表 } from "@/lib/project/list";
-import { 已立项天数, 按预计成交排, 项目沟通预填 } from "@/lib/project/project-fields";
+import { 已立项天数, 按预计成交排, 项目沟通预填 } from "@/lib/project-core/project-fields";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { parseFollowUpDraft } from "@/app/(app)/customers/[id]/ai";
 import type { FollowUpDraft } from "@/lib/ai-draft";

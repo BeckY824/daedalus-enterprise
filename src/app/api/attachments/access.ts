@@ -24,8 +24,8 @@ import { 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of,
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
 import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
 import { 能往项目记沟通, 核售后回访, 核沟通项目 } from "@/lib/project/follow-needs-project";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 是交付 } from "@/lib/project/stage-dict";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } from "@/lib/enterprise/market-view-db";
 
 /** 删附件时带上：上传人和入库时刻（沟通附件限时删用） */

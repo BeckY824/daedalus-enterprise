@@ -14,7 +14,7 @@ import type { 回款 } from "@/packs/project-cards";
 import { 改项目画像Action, 撤回补画像Action } from "../actions";
 import ProfileUndoList from "@/components/ProfileUndoList";
 import type { 项去向 } from "@/lib/project/profile-receipts";
-import type { 撤销指引 } from "@/lib/project/profile-undo-hint";
+import type { 撤销指引 } from "@/lib/project-core/profile-undo-hint";
 import ProjectInlineField from "./ProjectInlineField";
 import { 回款凭证按钮, type 凭证卡数据 } from "@/lib/project/proof-card";
 import { 可选类型 } from "@/lib/project/attach-kind-rules";
@@ -167,7 +167,7 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
   );
 }
 
-/** 挂在一条沟通上的附件（F-项目-18）：来源 = 「谁 · 什么时候 · 头几个字」（lib/project/detail-search.ts 沟通来源） */
+/** 挂在一条沟通上的附件（F-项目-18）：来源 = 「谁 · 什么时候 · 头几个字」（lib/project-core/detail-search.ts 沟通来源） */
 export type 沟通附件组 = { followUpId: string; 来源: string; 附件: 附件[] };
 type 项目附件格 = "合同" | "方案" | "验收报告" | "其它";
 /**

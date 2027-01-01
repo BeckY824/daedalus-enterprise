@@ -10,7 +10,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 规整组织规则, type 三态规则, type 组织规则 } from "@/lib/project/org-rules";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { BUSINESS_KEY, mergeBusiness, 企业版锁定, 企业版默认业务 } from "@/lib/business-config";
 import { beijingDay } from "@/lib/business-clock";
 import { 换负责人归零, type 换负责人记录, type 换负责人方式 } from "./tri-state";

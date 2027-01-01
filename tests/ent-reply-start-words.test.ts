@@ -9,7 +9,7 @@ import { 北京日, 是工作日, 下一天, 刷新公司自定日, 设公司自
 import { 设停表开关, 存停表设置, 真日历 } from "@/lib/enterprise/stop-clock-settings";
 import { 超时转扫一遍, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 记转让 } from "@/lib/project/db";
-import { 手动转让痕 } from "@/lib/project/transfer-log-text";
+import { 手动转让痕 } from "@/lib/project-core/transfer-log-text";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 const 基准 = new Date("2001-03-01T00:00:00+08:00");

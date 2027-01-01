@@ -17,7 +17,7 @@ import { 换段, 段归, 老单吗 } from "@/packs/finance/lib/board/stage-db";
 import { 重号话们 } from "@/packs/finance/lib/board/proof-extra";
 import { 分, 元, 款齐of, 原到账编号, type 阶段 } from "@/packs/finance/lib/board/money";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
-import { 合计合同, type 合同金额 } from "@/lib/project/contracts";
+import { 合计合同, type 合同金额 } from "@/lib/project-core/contracts";
 import { 改后合同们 } from "@/packs/finance/lib/board/contract-change-db";
 import { 连带提示, 看不全提示 } from "@/packs/finance/lib/board/change-guard";
 import { 看不到 } from "@/packs/finance/lib/board/write";

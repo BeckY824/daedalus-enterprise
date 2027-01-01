@@ -1,6 +1,6 @@
 /** 客户转给同事后，本人记的沟通、建的客户照数，同一份造数把回顾、问数、数据页一起比（T-1507）。固定时钟，数据都是编的 */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock("@/lib/project/sign-date-on", async (原) => ({ ...(await 原<object>()), 签约日期开着: () => true }));
+vi.mock("@/lib/project-core/sign-date-on", async (原) => ({ ...(await 原<object>()), 签约日期开着: () => true }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";

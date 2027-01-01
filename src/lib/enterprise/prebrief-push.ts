@@ -9,7 +9,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 看得到的客户 } from "@/lib/project/db";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 还在走 } from "@/lib/project/pending-claim-db";
 import { 创建人只读看带豁免 } from "@/lib/project/pool-owner";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";

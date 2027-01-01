@@ -57,7 +57,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { 读名单项目 } from "@/lib/project/list";
 import { 点得开的项目 } from "@/lib/favorites";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import { detachContact, undoDetachContact, deleteUnassignedContact, restoreContact } from "@/app/(app)/customers/[id]/actions";
 import { 查重领取框数据 } from "@/app/(app)/customers/pool-actions";

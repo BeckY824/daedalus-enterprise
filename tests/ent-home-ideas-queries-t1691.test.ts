@@ -40,7 +40,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 权限项目选 } from "@/lib/enterprise/permissions";
 import { 项目口 } from "@/packs/project-steps";
 import { 读想法料 } from "@/lib/project/ideas-db";
-import { 出想法, 北京日, 记看过, 想法类别, type 想法偏好 } from "@/lib/project/ideas-rules";
+import { 出想法, 北京日, 记看过, 想法类别, type 想法偏好 } from "@/lib/project-core/ideas-rules";
 
 const 天 = 86_400_000;
 const 现在 = new Date(20_005 * 天 + 2 * 3_600_000);

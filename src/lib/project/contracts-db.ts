@@ -24,12 +24,12 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 合同写 } from "@/lib/team-scope";
 import { 合同口 } from "@/packs/contract-steps";
 import type { 组织 } from "@/lib/enterprise/org-core";
-import { 多合同开着 } from "./contracts-switch";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import type { 加回标记 } from "@/lib/pack-slots";
-import { 零单补录话 } from "./contract-words";
+import { 零单补录话 } from "@/lib/project-core/contract-words";
 import { 刚有人改过话 } from "./contract-card";
 import { 查同款合同, 同款合同话, type 同款合同 } from "./contract-dup";
-import { 别币种们, 合计合同, 取项目合同金额, 规整合同, 两位, 变成混币, 减款混币话, type 合同行, type 合同金额 } from "./contracts";
+import { 别币种们, 合计合同, 取项目合同金额, 规整合同, 两位, 变成混币, 减款混币话, type 合同行, type 合同金额 } from "@/lib/project-core/contracts";
 
 export type 合同操作人 = 谁 & { name: string };
 export const 多合同关着话 = "多合同还没打开，合同金额取项目上的那一格";

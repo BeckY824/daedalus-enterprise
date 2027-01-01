@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { 分配方式叫法 } from "@/lib/enterprise/dict";
 import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "./org-rules-store";
-import { 第一个节点, 新项目第一个节点 } from "./nodes";
+import { 第一个节点, 新项目第一个节点 } from "@/lib/project-core/nodes";
 import { 批量改项目节点 } from "./node-write";
 import { 仅记录用来源 } from "./system-created";
 

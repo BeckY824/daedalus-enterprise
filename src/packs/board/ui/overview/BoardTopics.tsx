@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useNavGo } from "@/lib/nav-pending";
 import { Pagination, Segmented, Tag } from "antd";
-import { 有字 } from "@/lib/project/talk-days";
+import { 有字 } from "@/lib/project-core/talk-days";
 import { fmtDateTime, smartTime } from "@/lib/utils";
 import EmptyState from "@/components/EmptyState";
 import {

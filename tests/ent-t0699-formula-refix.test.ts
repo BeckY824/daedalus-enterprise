@@ -19,7 +19,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 确认结算 } from "@/packs/finance/lib/settle-write";
-import { 补固定动作, 公式没固定找谁话 } from "@/lib/project/settle-words";
+import { 补固定动作, 公式没固定找谁话 } from "@/lib/project-core/settle-words";
 import { 建合同, 改合同, 作废合同 } from "@/lib/project/contracts-db";
 import { 存项目费用值 } from "@/packs/finance/lib/fee-values";
 import { 停启费用字段 } from "@/packs/finance/lib/fee-fields-admin";

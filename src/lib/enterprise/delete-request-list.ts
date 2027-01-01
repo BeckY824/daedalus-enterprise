@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { 按币种合计, type 币种合计 } from "@/lib/currency";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 别币种们 } from "@/lib/project/contracts";
+import { 别币种们 } from "@/lib/project-core/contracts";
 import { 合同金额们of, 能看合同 } from "@/lib/project/contracts-db";
 import { 订单金额列 } from "@/lib/project/order-amount";
 import { 指纹 } from "./ai-judge";

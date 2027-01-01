@@ -7,7 +7,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 星的条件, type 星条件键 } from "./customer-star-filter";
 import { 这几位里点亮的 } from "./favorites";
 

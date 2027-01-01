@@ -5,14 +5,14 @@ import { cache } from "react";
 import { 是停用直属上级 } from "@/lib/enterprise/offboard-scope";
 import { 创建人只读看, 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 本套位置, 节点序号 } from "./nodes";
-import { 企业版字典, 字典of, 显示节点名 } from "./stage-dict";
-import { 后售项目们 } from "./after-sale";
+import { 本套位置, 节点序号 } from "@/lib/project-core/nodes";
+import { 企业版字典, 字典of, 显示节点名 } from "@/lib/project-core/stage-dict";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 阶段进程条件 } from "./list";
 import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/search-keyword";
 import { 名字数字串, 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 /** 页签、列表「当前节点」上写的节点：有结局写结局，异常写「异常 · 节点」（同客户详情项目区页签） */
 export const 节点字 = (p: { node: string; result: string | null }) => (p.result === "异常状态" ? `异常 · ${p.node}` : p.result ?? p.node);

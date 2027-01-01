@@ -16,7 +16,7 @@ import { 默认分配方式, 是销售角色, 算市场, type 项目线 } from "
 import { 角色们算市场成员 } from "@/lib/enterprise/org-core";
 import { 向导自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 标定时分配 } from "@/lib/enterprise/scheduled-assign";
-import { 认定时分配, 短时刻 } from "@/lib/project/time-fields";
+import { 认定时分配, 短时刻 } from "@/lib/project-core/time-fields";
 import { prisma } from "@/lib/prisma";
 import { 按区域分配, 区域未填提示, type 分配方向 } from "@/lib/enterprise/customer-region";
 import { 本人线of } from "@/lib/enterprise/assign-direction-db";

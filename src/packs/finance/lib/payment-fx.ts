@@ -6,7 +6,7 @@
  */
 import { dayjs } from "@/lib/utils";
 import { 币种名, 默认币种 } from "@/lib/currency";
-import { 回款已确认 } from "@/lib/project/proof-rules";
+import { 回款已确认 } from "@/lib/project-core/proof-rules";
 import { 月日 } from "@/lib/settings-pack-words";
 
 export type 回款汇率字段 = {

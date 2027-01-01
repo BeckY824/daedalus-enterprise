@@ -5,8 +5,8 @@
  * 目录里加了项，设置页「节点必填」就会列出来：要在 settings/seg/Advance.tsx 按总开关藏。
  */
 import { 新功能开着 } from "@/lib/new-feature-gate";
-import { 同名们 } from "../stage-dict";
-import { 是首款节点 } from "../first-pay-node";
+import { 同名们 } from "@/lib/project-core/stage-dict";
+import { 是首款节点 } from "@/lib/project-core/first-pay-node";
 import { 首款不要回款, type 免查数据 } from "./gate-rules";
 
 export type 财务必填数据 = 免查数据 & { 有建议价?: boolean; 建议价只提醒?: boolean; 建议价免?: boolean; 自提?: boolean; 订单确认?: boolean };

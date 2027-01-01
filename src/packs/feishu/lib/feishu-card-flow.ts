@@ -26,7 +26,7 @@ import { 发飞书卡, 更新飞书卡, 完整链接 } from "@/packs/feishu/lib/
 import { 回执待挑页路径 } from "@/packs/feishu/lib/feishu-receipt-text";
 import type { 项目判 } from "@/packs/feishu/lib/feishu-project-pick";
 import { 并补拟, 约了时间, 挂没拟出话 } from "@/packs/feishu/lib/feishu-late-plan-state";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 显示原因 } from "@/lib/enterprise/feishu-raw-note";
 
 export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null; /** 暂存大小（字节） */ 大小?: number };

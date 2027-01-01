@@ -16,13 +16,13 @@ import { 解析能力值, 能力键前缀, 载入能力开关 } from "@/lib/capa
 import { invalidateSettingsCache } from "@/lib/settings";
 import type { FxDeps } from "@/lib/fx";
 import { 系统操作人 } from "@/lib/project/contract-seed";
-import { 多合同开着 } from "@/lib/project/contracts-switch";
-import { 开票按金额开着 } from "@/lib/project/invoice-by-amount-switch";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
+import { 开票按金额开着 } from "@/lib/project-core/invoice-by-amount-switch";
 import { 汇率待补 } from "@/packs/finance/lib/payment-fx";
 import { 取回款汇率 } from "@/packs/finance/lib/payment-fx-db";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 
 export type 开关名 = "multi-contract" | "payment-fx" | "invoice-by-amount" | "finance-proof";
 /** 按打开的先后排（E-1492 第二件第 2 条） */

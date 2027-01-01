@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 概览名称, 客户显名, 显示姓名, 姓名像人名, 引用联系人, 短号, 项目显名, 姓名未核实 } from "@/lib/project/relate-names";
-import { 企业版字典, 字典of } from "@/lib/project/stage-dict";
+import { 企业版字典, 字典of } from "@/lib/project-core/stage-dict";
 
 const 项目 = { id: "cm0000000000abc123", name: "华东 二期", phase: "商机", node: "明确需求", result: null, productNeeds: null };
 

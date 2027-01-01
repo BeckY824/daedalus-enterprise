@@ -14,7 +14,7 @@ import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/c
 import { 教练文字打码法 } from "@/lib/enterprise/name-mask";
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import type { Prisma } from "@/generated/prisma";
-import { 进程类型们, 本人可改分钟, 默认进程类型, type 进程行 } from "./process-note-words";
+import { 进程类型们, 本人可改分钟, 默认进程类型, type 进程行 } from "@/lib/project-core/process-note-words";
 
 type 谁 = { id: string; role: string };
 type 结果 = { ok: true; id: string } | { ok: false; error: string };

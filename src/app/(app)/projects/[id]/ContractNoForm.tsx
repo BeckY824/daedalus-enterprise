@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, Input, Select } from "antd";
 import SaveButton from "@/components/SaveButton";
-import { 合同类型们 } from "@/lib/project/contracts";
+import { 合同类型们 } from "@/lib/project-core/contracts";
 
 export function ContractNoForm({ 号, kind, 做, 取消 }: { 号: string; kind: string; 做: (contractNo: string | null, kind: string) => Promise<{ ok: boolean; error?: string } | void>; 取消: () => void }) {
   const [值, set值] = useState({ 号, kind });

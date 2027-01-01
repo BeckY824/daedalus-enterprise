@@ -2,7 +2,7 @@
  * 回款重复记（T-1215）：服务端回「同款回款」时弹一次后果框，人点「照记」就带着看过的那几笔再写一次。
  * 项目页回款卡和 AI 回款卡都走这里；默认停在「不记了」上，回车不会多记一笔。
  */
-import type { 同款回款 } from "@/lib/project/payment-dup-type";
+import type { 同款回款 } from "@/lib/project-core/payment-dup-type";
 // 退款那边回的「同款」同一个形状（refund-dup.ts）
 import type { 后果框参数 } from "./ConsequenceDialog";
 

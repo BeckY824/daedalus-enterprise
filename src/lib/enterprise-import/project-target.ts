@@ -9,7 +9,7 @@
  * 导入只认原系统：节点可以往回走（包括已转商机的退回线索），这一点和手动改节点不同；异常状态导进来没有类别。
  */
 import { 别处补过 } from "./revert-attached";
-import { 当时的签约人 } from "@/lib/project/sign-owner";
+import { 当时的签约人 } from "@/lib/project-core/sign-owner";
 import { 项目口 } from "@/packs/project-steps";
 import { 过拦 } from "@/packs/guards";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
@@ -17,25 +17,25 @@ import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import type { Prisma } from "@/generated/prisma";
-import { 是结局, 本套名, 是交付, 节点序号, 企业版字典, type 阶段 } from "../project/nodes";
-import { 归阶段的结局 } from "../project/stage-dict";
+import { 是结局, 本套名, 是交付, 节点序号, 企业版字典, type 阶段 } from "@/lib/project-core/nodes";
+import { 归阶段的结局 } from "@/lib/project-core/stage-dict";
 import { 公海无负责人 } from "../project/pool-owner";
 import { 回收原因前缀 } from "../project/timeout";
 import { 卡点随项目换人, 转让接手理由 } from "../project/blocker";
 import { 将回收提醒跟着换人, 记放回人 } from "../project/db";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 节点所在阶段 } from "./project-values";
-import { 撤培育计划 } from "../project/nurture-plan";
+import { 撤培育计划 } from "@/lib/project-core/nurture-plan";
 import { 改项目节点 } from "../project/node-write";
-import { 撤回导入放回无效 } from "../project/lead-verify-reopen";
-import { 换负责人 } from "@/lib/project/owner-write";
+import { 撤回导入放回无效 } from "@/lib/project-core/lead-verify-reopen";
+import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 项目变了 } from "../enterprise/assign-write";
 import { 进过订单 } from "../enterprise/legacy-transfer";
-import { 签约日期开着 } from "../project/sign-date-on";
+import { 签约日期开着 } from "@/lib/project-core/sign-date-on";
 import { 项目附属改客户 } from "../enterprise/project-attached";
-import { 导入撤回填过结算话, 导入进订单记号, 填过结算 } from "../project/settle-words";
-import { 结算开着 } from "../project/settle-switch";
+import { 导入撤回填过结算话, 导入进订单记号, 填过结算 } from "@/lib/project-core/settle-words";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 合同格键们, 合同格要跳过 } from "./contract-cell-skip"; import { 判死改不了 } from "./verdict-skip";
 import { 合同id前缀 } from "../project/contract-seed";
 

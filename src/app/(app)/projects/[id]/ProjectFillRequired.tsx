@@ -21,11 +21,11 @@ import { 企业客户级别, 企业级别说明 } from "@/lib/enterprise/custome
 import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/enterprise/dict-kinds";
 import { 必填叫法, 去掉宽的, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
 import { 清掉约话 } from "@/components/OldAppointment";
-import { 财务等待话 } from "@/lib/project/wait-words";
+import { 财务等待话 } from "@/lib/project-core/wait-words";
 import { 项目名上限 } from "@/lib/project/wizard";
 import { 成交需求上限 } from "@/lib/project/profile-rules";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, 生效的合同状态, 已备货的备货状态 } from "@/lib/project/proj-fields";
-import type { 钱格值 } from "@/lib/project/inline-edit";
+import type { 钱格值 } from "@/lib/project-core/inline-edit";
 import {
   归类, 客户格, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 底价现在的币, 底价跟着哪格, 底价填时的币, 存完怎么走, 按目录排, 要带出单号, 要带出需求类型,
   type 地址草稿, 草稿值, 草稿们, 窗外去处, 窗里环境, 想怎么走, 填法,
@@ -36,7 +36,7 @@ import type { 项目详情 } from "./ProjectDetail";
 import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
 import StockWhere, { 备货下拉 } from "./StockWhere";
-import { 页面现值, type 看到值 } from "@/lib/project/edit-seen";
+import { 页面现值, type 看到值 } from "@/lib/project-core/edit-seen";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
 import { 滚到并闪 } from "@/lib/flash";
 import 失效复制钮 from "@/components/LoginExpiredCopy";

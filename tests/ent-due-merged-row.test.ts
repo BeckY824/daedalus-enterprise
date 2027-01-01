@@ -39,7 +39,7 @@ import { 等通知推完, 我的通知, 未读通知数, 标通知已读, 全部
 import { 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 import { 停夜扫 } from "@/lib/project/nightly";
 import { 北京日 } from "./helpers/beijing-date";
-import { 撤培育计划们, 培育计划来源 } from "@/lib/project/nurture-plan";
+import { 撤培育计划们, 培育计划来源 } from "@/lib/project-core/nurture-plan";
 import { 清扫描告警记录 } from "@/lib/upstream-alert";
 
 /** 北京时间的一个瞬间 */

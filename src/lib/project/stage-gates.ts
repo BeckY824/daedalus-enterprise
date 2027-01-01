@@ -6,7 +6,7 @@
  * 标记存 EntFollowUpMark（迁移 055），团队版、桌面端那张表一直空着。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 节点序号, 是往前推, 字典of, 是阶段, 本套位置, 同名们, type 位置 } from "./nodes";
+import { 节点序号, 是往前推, 字典of, 是阶段, 本套位置, 同名们, type 位置 } from "@/lib/project-core/nodes";
 import type { 组织规则 } from "./org-rules";
 import { 必填叫法, 节点必填 } from "./required";
 

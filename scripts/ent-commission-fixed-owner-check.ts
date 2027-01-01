@@ -5,7 +5,7 @@
  * 用法：npx tsx scripts/ent-commission-fixed-owner-check.ts（读 DATABASE_URL）
  */
 import { PrismaClient } from "../src/generated/prisma";
-import { 补固定动作, 补汇率固定头 } from "../src/lib/project/settle-words";
+import { 补固定动作, 补汇率固定头 } from "../src/lib/project-core/settle-words";
 
 async function main() {
   const db = new PrismaClient();

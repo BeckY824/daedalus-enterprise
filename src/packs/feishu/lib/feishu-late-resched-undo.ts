@@ -10,7 +10,7 @@ import { 指纹, 退一笔 } from "@/lib/enterprise/follow-next-step";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { recordAudit } from "@/lib/audit";
 import { 空值符 } from "@/lib/empty-value";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 const prisma = 包库("飞书");
 

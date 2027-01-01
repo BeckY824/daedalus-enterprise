@@ -12,7 +12,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 as 开关 } from "@/lib/enterprise/rules";
 import { 改项目节点, 项目沟通须知 } from "@/app/(app)/projects/actions";
 import { 约好话 } from "@/components/OldAppointment";
-import { 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 
 const 此刻 = new Date(700 * 30 * 86_400_000);
 const 天后 = (天: number) => new Date(此刻.getTime() + 天 * 86_400_000);

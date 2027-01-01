@@ -1,6 +1,6 @@
 "use client";
 
-import { 禁已过钟点 } from "@/lib/project/next-step-picker";
+import { 禁已过钟点 } from "@/lib/project-core/next-step-picker";
 import { 空显 } from "@/lib/empty-value";
 import DatePicker from "@/components/BusinessDatePicker";
 
@@ -23,7 +23,7 @@ import { saveFollowUp, completePlan, saveTask, savePlan, 读同客户上一条 }
 import { 请画像建议 } from "@/lib/profile-suggest-event"; import { 请拒绝提示 } from "@/lib/enterprise/refusal-ai-client";
 import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "../../projects/actions";
 import { 回公海文案, 回公海颜色, 预演回收日 } from "@/lib/enterprise/recycle-text";
-import { 下一步文字上限 } from "@/lib/project/project-fields";
+import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { parseFollowUpDraft } from "./ai"; import { useContactAskBox } from "./useContactAskBox"; import { 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
@@ -36,7 +36,7 @@ import CustomerPick, { type 客户近况 } from "./CustomerPick";
 import FollowMethodSelect, { InitiatorSelect, useFollowHabit, useFollowInitiators, useFollowMethods, 默认沟通方式, 默认发起主体 } from "@/components/FollowMethodSelect";
 import { 对得上的方式, 方式对类型 } from "@/lib/follow-method";
 import { useFormGuard } from "@/lib/form-guard";
-import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
+import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project-core/blocker-rules";
 import { 选沟通附件 } from "@/components/FollowAttachments";
 import { useFollowResend } from "@/components/FollowAttachResend";
 import { 短沟通话of, 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
@@ -46,7 +46,7 @@ import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
-import { 自动推进话of } from "@/lib/project/auto-advance-text"; import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver"; import { 原约提示, 清掉约话, useAdopted约 } from "@/components/OldAppointment";
+import { 自动推进话of } from "@/lib/project-core/auto-advance-text"; import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver"; import { 原约提示, 清掉约话, useAdopted约 } from "@/components/OldAppointment";
 import { 顺排附带, type 顺排选 } from "@/lib/follow-next-plan";
 import { AI计划行, 顺排下次跟进 } from "./NextPlanPick";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";

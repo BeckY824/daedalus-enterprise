@@ -3,27 +3,27 @@ import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pend
 import { 包库 } from "@/lib/pack-db";
 import { 成员选项 } from "@/lib/utils";
 import { 一段合计, 线索瀑布, 现状转商机数 } from "@/lib/review/metrics";
-import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project/nodes";
+import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project-core/nodes";
 import { 有规矩 } from "@/lib/house-rules";
 import { 负责人是 } from "@/lib/project/board-member";
-import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner"; import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
+import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner"; import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond";
 import type { Prisma } from "@/generated/prisma";
 import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 清订单展示钱 } from "@/lib/project/amount-mask";
 import { bucketOf, 刻度们, type 粒度 } from "@/packs/board/ui/overview/data";
 import { 项目漏斗of, type 漏斗格 } from "@/packs/board/ui/overview/funnel";
 import { 不算补建, 不进统计, 历史分析来源, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
-import { 批次条件, type 批次筛 } from "@/lib/project/import-batch";
-import { 后售客户片段 } from "@/lib/project/after-sale";
+import { 批次条件, type 批次筛 } from "@/lib/project-core/import-batch";
+import { 后售客户片段 } from "@/lib/project-core/after-sale";
 import { 合计金额, 本位币份, 待核算数, 合计金额列of, 按展示金额分组, 展示外币条件, 带合同行的外币个数, 订单展示金额含来源, 无合同单条件of, 结算金额列, 订单取结算条件, type 带别币金额 } from "@/lib/project/order-amount";
-import { 多合同开着 } from "@/lib/project/contracts-switch";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 换合同合计 } from "@/lib/project/contracts-db";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 后售培育名, 同名们 } from "@/lib/project/stage-dict";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 后售培育名, 同名们 } from "@/lib/project-core/stage-dict";
 import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-split";
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
 import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
 import { 在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start"; import { 限线公海数 } from "@/lib/enterprise/pool-open-count";
-import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"; import { 订单落段, 按签约日落, 并入老订单 } from "@/lib/project/sign-date-db"; import { 签约归谁 } from "@/lib/project/sign-owner"; import { 签约取数, 签约算这些人的 } from "@/lib/project/sign-stats-db";
+import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"; import { 订单落段, 按签约日落, 并入老订单 } from "@/lib/project/sign-date-db"; import { 签约归谁 } from "@/lib/project-core/sign-owner"; import { 签约取数, 签约算这些人的 } from "@/lib/project/sign-stats-db";
 
 const prisma = 包库("看板");
 

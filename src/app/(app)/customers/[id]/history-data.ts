@@ -21,7 +21,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 合并挪来的换人记录 } from "@/lib/enterprise/merge-moved-logs";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入, 能填结算 } from "@/lib/enterprise/permissions";
-import { 结算啥也不见, type 结算可见 } from "@/lib/project/settle-words";
+import { 结算啥也不见, type 结算可见 } from "@/lib/project-core/settle-words";
 import { 留痕说法, 能看理由 } from "@/lib/enterprise/tri-state-detail";
 import { 读领取评级 } from "@/lib/enterprise/pool-rating-read";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
@@ -32,12 +32,12 @@ import { 换负责人怎么来的, 出公海怎么来的, 转让留痕一句 } f
 import { 历史分析来源, 补建创建人, 补建批次, 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project/system-created";
 import { 超时理由 } from "@/lib/project/timeout";
 import { 位置文字, 换人文字 } from "@/lib/project/node-log-text";
-import { 字典of, 显示节点名 } from "@/lib/project/stage-dict";
-import { 后售项目们 } from "@/lib/project/after-sale";
+import { 字典of, 显示节点名 } from "@/lib/project-core/stage-dict";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 企业版字典, 本套位置 } from "@/lib/project/nodes";
+import { 企业版字典, 本套位置 } from "@/lib/project-core/nodes";
 import { 节点字 } from "@/lib/project/customer-list-projects";
-import { 动作叫法 } from "@/lib/project/blocker-rules";
+import { 动作叫法 } from "@/lib/project-core/blocker-rules";
 import { 逐个号码, 号码数字 } from "@/lib/enterprise/notice-mask";
 import type { 微信出口 } from "@/lib/enterprise/phone-mask";
 import { 公海打码文字, 号码类种类 } from "@/lib/pool-phone-mask";
@@ -55,8 +55,8 @@ import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "./history-types";
-import { 步叫法, 痕备注, 节点理由显示 } from "@/lib/project/lead-verify-words";
-import { 培育计划头 } from "@/lib/project/lead-verify-reopen";
+import { 步叫法, 痕备注, 节点理由显示 } from "@/lib/project-core/lead-verify-words";
+import { 培育计划头 } from "@/lib/project-core/lead-verify-reopen";
 import { 人名们, type 叫人 } from "./history-names";
 
 /** 首页对话（AI）新建线索时首条沟通的开头（dashboard/apply.ts 建成项目 写的那句）：客户建档入口认「AI 建档」靠它 */

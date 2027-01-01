@@ -8,7 +8,7 @@ import { 凭证写 } from "@/lib/team-scope";
 import { 币种名 } from "@/lib/currency";
 import { 头, 冲完, 记日志, 项目选, 项目权限, type 凭证操作人 } from "@/packs/finance/lib/proof-db";
 import { 能确认回款 } from "@/packs/finance/lib/proof-perm";
-import { 回款已确认, 不能确认回款话, 公海里不能写话, 回款不在话, 项目不在话 } from "@/lib/project/proof-rules";
+import { 回款已确认, 不能确认回款话, 公海里不能写话, 回款不在话, 项目不在话 } from "@/lib/project-core/proof-rules";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 手续费合, 能有手续费 } from "@/packs/finance/lib/board/bank-fee";
 import { 分, 元, 原到账编号 } from "@/packs/finance/lib/board/money";

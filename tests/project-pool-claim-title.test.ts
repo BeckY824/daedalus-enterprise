@@ -1,9 +1,9 @@
 /**
- * 项目进程变更里 pool-claim 那一行的标题（lib/project/transfer-log-text.ts 公海领取文字，3703 实操 11-21）：
+ * 项目进程变更里 pool-claim 那一行的标题（lib/project-core/transfer-log-text.ts 公海领取文字，3703 实操 11-21）：
  * 管理从客户公海分配原来也写「从线索公海领取」。按留痕原因的开头分；各入口写的开头由 ent-reply-overdue-entries.test.ts 钉着
  */
 import { describe, it, expect } from "vitest";
-import { 公海领取文字, 公海分配痕, 线索公海分配痕, 跟着客户痕, 随客户痕, 离职交接痕 } from "@/lib/project/transfer-log-text";
+import { 公海领取文字, 公海分配痕, 线索公海分配痕, 跟着客户痕, 随客户痕, 离职交接痕 } from "@/lib/project-core/transfer-log-text";
 import * as 老出处 from "@/lib/project/carry-tasks";
 
 const 尾 = "；原负责人没做完的待办带过来 0 条";

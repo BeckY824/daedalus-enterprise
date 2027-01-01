@@ -20,7 +20,7 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 本人填过底价话, 隐底价不能写底价话, 订单底价谁填话, 填数对不上话 } from "@/lib/project/settle-words";
+import { 本人填过底价话, 隐底价不能写底价话, 订单底价谁填话, 填数对不上话 } from "@/lib/project-core/settle-words";
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 存项目底价 } from "@/packs/finance/ui/projects/commission-actions";

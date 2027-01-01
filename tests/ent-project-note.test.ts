@@ -39,7 +39,7 @@ import { 默认组织规则 } from "@/lib/project/org-rules";
 import { dayjs } from "@/lib/utils";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 记项目进程, 改项目进程 } from "@/lib/project/process-note";
-import { 记完那句 } from "@/lib/project/process-note-words";
+import { 记完那句 } from "@/lib/project-core/process-note-words";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 待跟客户ids, 记得了沟通的 } from "@/lib/enterprise/customer-due";

@@ -28,7 +28,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import DataShell from '@/packs/board/ui/overview/DataShell';
     import {ProjectNowView, ProjectPeriodView} from '@/packs/board/ui/overview/ProjectStatsView';
-    import {阶段们, 节点们} from '@/lib/project/nodes';
+    import {阶段们, 节点们} from '@/lib/project-core/nodes';
     import {BusinessProvider} from '@/lib/business-client';
     import {项目漏斗of} from '@/packs/board/ui/overview/funnel';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';

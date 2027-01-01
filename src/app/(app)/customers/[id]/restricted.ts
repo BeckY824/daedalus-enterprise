@@ -10,7 +10,7 @@
  * 客户本身照旧改不了：客户 update / 转让 / 放公海 / 删除 / 三态都走限定层，这里不开任何写入口。
  */
 import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
-import { 后售项目们 } from "@/lib/project/after-sale";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -21,7 +21,7 @@ import { 号码脱敏器按客户, 微信类, 微信脱敏器 } from "@/lib/ente
 export { 受限页头名 } from "@/lib/pool-phone-mask";
 import { 联系人号码们, 页面号码种类表 } from "@/lib/enterprise/customer-v2-db";
 import { 页面可选项, 预读页面字典 } from "@/lib/enterprise/dict";
-import { 企业版字典, 本套位置 } from "@/lib/project/nodes";
+import { 企业版字典, 本套位置 } from "@/lib/project-core/nodes";
 import { 读项目区 } from "./project-zone";
 import { 项目详情字典们 } from "../../projects/[id]/load";
 import type { 项目区数据 } from "./ProjectZone";

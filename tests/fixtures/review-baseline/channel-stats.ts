@@ -28,7 +28,7 @@
  */
 import { businessTimeZone } from "@/lib/business-clock";
 import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
-import { 字典of, 项目在阶段, type 阶段字典 } from "@/lib/project/stage-dict";
+import { 字典of, 项目在阶段, type 阶段字典 } from "@/lib/project-core/stage-dict";
 
 /**
  * 渠道投入谁能录、能删（10-29 P16；11-19 客户答复）：只有系统管理员、市场管理（11-01 起账号管理员不算）。

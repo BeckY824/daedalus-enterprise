@@ -2,15 +2,15 @@
  * query_metric 签约金额 / 单数的「口径 + 没登记签订日期笔数 + 组成明细」那一段（E-1302 / E-1303）。
  * 从 tools.ts 拆出来：tools.ts 在文件行数基线里只减不增。
  */
-import { 签约日期开着 } from "@/lib/project/sign-date-on";
+import { 签约日期开着 } from "@/lib/project-core/sign-date-on";
 import { prisma, defaultClient } from "../prisma";
 import { 签约金额看不到话, 带待核话 } from "./records-reply";
-import { 待核角标说明 } from "../project/amount-pending-words";
+import { 待核角标说明 } from "@/lib/project-core/amount-pending-words";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "../project/db";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 公海名打码 } from "../enterprise/phone-mask"; import { 记客户 } from "../enterprise/name-mask";
-import { 项目不在公海 } from "../project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 未删条件 } from "../enterprise/soft-delete-core";
 import { 别线公海只给名 } from "../enterprise/pool-line-view";
 import type { AI口 } from "../enterprise/pool-line-gate";

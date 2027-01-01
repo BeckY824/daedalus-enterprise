@@ -2,11 +2,11 @@ import { 下一步版of } from "@/lib/enterprise/follow-next-step"; import { 项
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, 主联系人看不到of } from "./load-process";
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
-import { 下一步墙钟 } from "@/lib/project/next-step-time"; import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
+import { 下一步墙钟 } from "@/lib/project-core/next-step-time"; import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 历史待补的ids } from "@/lib/project/import-history-db";
 import { 沟通标记们, 标记字段 } from "@/lib/enterprise/follow-marks";
-import { 后售项目们 } from "@/lib/project/after-sale";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } from "@/lib/project/follow-needs-project";
 import { 只读客户, 看全部 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
@@ -21,7 +21,7 @@ import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import {
 import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { llmEnabled } from "@/lib/llm";
-import { 已立项天数 } from "@/lib/project/project-fields";
+import { 已立项天数 } from "@/lib/project-core/project-fields";
 import { 来源字, 人名显示, 是重复咨询, 是仅记录用, 仅记录用来源, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project/system-created";
 import { 客户其他在推项目, 重复咨询原始客户 } from "@/lib/enterprise/repeat-inquiry";
 import { 页面可选项, 预读页面字典, 页面字典, 可选名们, 已签收认法, 运输中认法, type 字典种类 } from "@/lib/enterprise/dict";
@@ -43,21 +43,21 @@ import { 附件带删权 } from "@/lib/enterprise/follow-attach-del";
 import type { 附件 } from "@/lib/attachment-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 负责人可推 } from "@/lib/project/org-rules";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 不算接手的字们, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话 } from "@/lib/enterprise/pool-rules";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 露沟通判, 原负责人回避, 回避豁免, 回避下靠创建人豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";
-import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
-import { 本套位置 } from "@/lib/project/nodes";
+import { 字典of, 同名们, 是交付 } from "@/lib/project-core/stage-dict";
+import { 本套位置 } from "@/lib/project-core/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 我能代判, 可能是代判人 } from "@/lib/project/lead-verify-creator";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 单名打过码, 教练文字打码法 } from "@/lib/enterprise/name-mask"; import { 项目页教练打码 } from "@/lib/enterprise/project-page-coach-mask"; import { 市场转向地址 } from "./market-redirect"; import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask"; import { 验证公海打码 } from "@/lib/enterprise/pool-mask-restore"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
-import { 换负责人 } from "@/lib/project/owner-write";
+import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 隔级才看得到, 市场进不了详情, 读市场身份, 读市场并入项目, 读本人并入项目, 读离职交接自, 读市场停用建 } from "@/lib/enterprise/market-view-db";
 import { 离职交接走了 } from "@/lib/enterprise/offboard-scope";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
@@ -71,7 +71,7 @@ import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
 import { 项目的卡点, 能发卡点, 读卡点默认, 可选原因们, 卡点给界面, 沟通编号们 } from "@/lib/project/blocker";
 // 附件接口认权限的同一份（不是路由文件，只是放在接口旁边）：项目页给不给入口、能不能传删和接口一个口径
 import { 联系人附件入口, 项目附件入口 } from "@/app/api/attachments/access";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 项目画像项, 其他项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 读产品需求 } from "@/lib/project/profile-rules";
 import { 项目关联们 } from "@/lib/project/relate";
@@ -83,16 +83,16 @@ import type { 项目详情, 项目卡点, 放回方式, 项目详情Props } from
 import { 去空, 有值 } from "@/lib/empty-value";
 import { 客户页项目地址, 带通知参数, type 通知参数 } from "@/lib/project/customer-detail-href";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 能动定时 } from "@/lib/enterprise/scheduled-assign"; import { 客户在谁名下 } from "@/lib/enterprise/reply-overdue";
 import { 放弃资格 } from "@/lib/enterprise/lead-giveup";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 改写合同列, 套合同合计 } from "@/lib/project/contracts-db";
 import { 合同卡数据of } from "@/lib/project/contract-card-db";
-import { 多合同开着 } from "@/lib/project/contracts-switch"; import { 凭证开着 } from "@/lib/project/proof-switch";
-import { 已开票不能合并 } from "@/lib/project/invoiced-words"; import { 项目口 } from "@/packs/project-steps"; import { 项目页口 } from "@/packs/project-page";
-import { 能切金额待核 } from "@/lib/project/amount-pending"; import { 节点理由显示 } from "@/lib/project/lead-verify-words";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch"; import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 已开票不能合并 } from "@/lib/project-core/invoiced-words"; import { 项目口 } from "@/packs/project-steps"; import { 项目页口 } from "@/packs/project-page";
+import { 能切金额待核 } from "@/lib/project/amount-pending"; import { 节点理由显示 } from "@/lib/project-core/lead-verify-words";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 流失细分of } from "./lost-detail";
 
@@ -641,7 +641,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     能改下一步时间: 企业 && !(await 视图中跳过()) && 能改项目下一步时间(me, p, org),
     回收日, 验证不收, 回收预演,
     ...(企业 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null } : {}), ...企业项目字段,
-    // 指定回复时间（11-17）：北京墙钟「YYYY-MM-DD HH:mm」，没填 null（lib/project/time-fields.ts）
+    // 指定回复时间（11-17）：北京墙钟「YYYY-MM-DD HH:mm」，没填 null（lib/project-core/time-fields.ts）
     ...(企业 ? { 指定回复: { 开始: 时刻转北京墙钟(p.replyStartAt), 结束: 时刻转北京墙钟(p.replyEndAt) } } : {}),
     // 超时未跟进自动转过、客户留在别人名下（11-17，规则 3 的例外）：负责人本人看到「该客户在 XXX 名下」
     ...(企业 && !公海 && p.ownerId === me.id ? await 客户名下提示(p) : {}),

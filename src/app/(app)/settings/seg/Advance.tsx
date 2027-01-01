@@ -16,7 +16,7 @@ import type { 导出必填拦截Action } from "../required-block-actions";
 import { RequiredTrialBar } from "../RevertTrial";
 import { dayjs } from "@/lib/utils";
 import { useBusinessTimeZone } from "@/lib/business-client";
-import { 企业版字典, 本套节点名 } from "@/lib/project/stage-dict";
+import { 企业版字典, 本套节点名 } from "@/lib/project-core/stage-dict";
 import { 必填项们, 必填叫法, 能配必填的节点, 建议必填, 是宽的, 宽严互斥 } from "@/lib/project/required";
 import { 财务必填项们 } from "@/lib/project/finance-board/required-slots";
 import { 存法, 结果, 节点们, 含后售注 } from "./project-shared";

@@ -27,7 +27,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 合计金额, 待核算数, 是无合同单, 订单展示金额含来源 } from "@/lib/project/order-amount";
 import { 历史成交无合同来源 } from "@/lib/project/system-created";
 import { 看板分列 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 提示词, 读复盘材料 } from "@/packs/board/lib/review-card";
 
 type 人 = { id: string; name: string; role: string };

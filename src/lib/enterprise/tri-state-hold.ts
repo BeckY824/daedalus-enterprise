@@ -30,7 +30,7 @@ import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理�
 import { notify } from "./notify";
 import { 按能开发, 没负责人找 } from "./notice-open";
 import { 系统写沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
-import { 记沟通编号 } from "@/lib/project/followup-meta";
+import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 通知里的客户名 } from "./notice-mask";
 
 export type 三态动作结果 = { ok: true; 剩次数?: number; 剩天数?: number; 通知了?: number } | { ok: false; error: string };

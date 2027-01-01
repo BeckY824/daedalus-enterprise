@@ -12,7 +12,7 @@ import { resetDb } from "./reset";
 import { 公海超时收回, 超时预览 } from "@/lib/project/db";
 import { 超时回收日, 已超时, 超时理由, 即将回收 } from "@/lib/project/timeout";
 import { 规整组织规则, type 组织规则 } from "@/lib/project/org-rules";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 const 九个 = ["潜客培育", "线索验证", "线索推进", "明确需求", "共识方案", "成交推进", "签约审批", "签订合同", "首款支付"];

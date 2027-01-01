@@ -28,7 +28,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 沟通挂潜客培育 } from "@/lib/project/nurture";
-import { 第一个节点 } from "@/lib/project/nodes";
+import { 第一个节点 } from "@/lib/project-core/nodes";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";

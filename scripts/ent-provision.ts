@@ -32,7 +32,7 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
-import { 每人选口径键, 隐底价键 } from "@/lib/project/settle-pick-switch";
+import { 每人选口径键, 隐底价键 } from "@/lib/project-core/settle-pick-switch";
 import { 查第三方账号, 出指纹清单 } from "./ent-provision-accounts";
 
 export type 开通选项 = {

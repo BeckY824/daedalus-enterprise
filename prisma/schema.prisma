@@ -1061,7 +1061,7 @@ model ImportRow {
 // 指向人的列都不建外键（同 ContractOwner）：都在 src/lib/sync/tables.ts 的 指向人的列 里，改身份时一起改。
 // 1a 全部不同步；1b 接团队同步时路由按 Project.ownerId + customerId，子表都挂 projectId。
 
-/// 项目：一单生意从线索到订单就是这一行。阶段 / 节点是代码常量（src/lib/project/nodes.ts），一套不分内外贸。
+/// 项目：一单生意从线索到订单就是这一行。阶段 / 节点是代码常量（src/lib/project-core/nodes.ts），一套不分内外贸。
 model Project {
   id                   String                    @id @default(cuid())
   name                 String

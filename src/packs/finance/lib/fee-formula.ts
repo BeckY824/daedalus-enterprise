@@ -2,7 +2,7 @@
  * 可开票金额算式的人话（1217A-196，纯函数，浏览器和服务端共用）：设置页「现在的算式」、项目总览卡悬停、开票列表悬停和「计算公式说明」都从这里出，
  * 不各写一份。只负责写字；算数在 invoice-amount.ts 的 可开票金额()，这里的口径（居间费 / 其他费用要过两道：费用扣口径 和 算法勾选）和它一致
  */
-import type { 费用扣口径 } from "@/lib/project/invoice-amount";
+import type { 费用扣口径 } from "@/lib/project-core/invoice-amount";
 
 export const 币种不同话 = (n: number) => `有 ${n} 项币种不同，没有减`;
 

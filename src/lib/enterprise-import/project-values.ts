@@ -1,7 +1,7 @@
 /**
  * 项目模式下「阶段」这一格的值：只依赖 nodes，mapping 也用（project-target 连着 apply，mapping 直接引它会绕成一圈）。
  */
-import { 阶段们, 是结局, 结局所在阶段, 企业版字典, 结局们of, 本套名, 是交付, type 阶段 } from "../project/nodes";
+import { 阶段们, 是结局, 结局所在阶段, 企业版字典, 结局们of, 本套名, 是交付, type 阶段 } from "@/lib/project-core/nodes";
 
 /** 导入只在企业版用：节点、结局按企业版字典（10-31 改名后的新名） */
 const 节点们 = 企业版字典.节点们;

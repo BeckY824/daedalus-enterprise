@@ -30,7 +30,7 @@ import { 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { ProjectCommissionCard } from "@/packs/finance/ui/projects/id/ProjectCommission";
 import { 存提成公式 } from "@/packs/finance/lib/commission-formula-db";
 import { 读操作日志 } from "@/lib/enterprise/log-read";
-import { 公式没固定找谁话, 公式补齐了话, 没固定原因 } from "@/lib/project/settle-words";
+import { 公式没固定找谁话, 公式补齐了话, 没固定原因 } from "@/lib/project-core/settle-words";
 import { 服务端出错行 } from "@/lib/telemetry/server";
 import type { 公式, 公式项id } from "@/packs/finance/lib/commission-formula";
 

@@ -26,7 +26,7 @@
  */
 import { 自动理由 } from "@/lib/pool";
 import { 跟进范围算, 跟进中 } from "./pool-follow-filter";
-import { 阶段们, 企业版字典, 阶段与进程 } from "@/lib/project/stage-dict";
+import { 阶段们, 企业版字典, 阶段与进程 } from "@/lib/project-core/stage-dict";
 import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 看成客户编号 } from "@/lib/customer-no";
 import { 拆搜索词 } from "@/lib/search-terms";

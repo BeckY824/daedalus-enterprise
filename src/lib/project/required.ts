@@ -14,7 +14,7 @@
  * 11-01 按客户「项目阶段字段配置矩阵」把系统里已有的列都补进来；矩阵里的「验收材料」11-08 定为「验收报告」附件，M-必填-11；
  * 11-19 客户加了备货状态、物流状态、物流单号三列，迁移 154）
  */
-import { 团队版字典, 企业版字典, 企业版旧名换新名, 同名们, type 阶段字典 } from "./stage-dict";
+import { 团队版字典, 企业版字典, 企业版旧名换新名, 同名们, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import type { 组织规则 } from "./org-rules";
 import { 生效的合同状态, 是备货状态, 已备货的备货状态, 默认已签收 } from "./proj-fields";
 import { 财务必填项们, 财务加的齐了, 财务免了, 加固定必填, 有固定必填, type 财务必填数据 } from "./finance-board/required-slots";

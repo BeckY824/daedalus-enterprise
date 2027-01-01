@@ -15,7 +15,7 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true
 import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { POST } from "@/app/api/ai/stream/route";
 import { resetDb } from "./reset";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import type { SessionUser } from "@/lib/auth";
 
 const 日 = 86_400_000;

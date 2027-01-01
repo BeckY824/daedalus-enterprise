@@ -22,7 +22,7 @@ import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 改定时分配, 取消定时分配, 定时分配现在分 } from "@/app/(app)/leads/schedule-actions";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
-import { 认定时分配, 时刻转北京墙钟, 指定分配最远天数 } from "@/lib/project/time-fields";
+import { 认定时分配, 时刻转北京墙钟, 指定分配最远天数 } from "@/lib/project-core/time-fields";
 
 type 人 = { id: string; name: string };
 let 老板: 人, 市场: 人, 乙: 人, 丙: 人;

@@ -1,5 +1,5 @@
 /** T-1461：卡上「原来有一条」那一行的字、改成哪个时刻（纯函数，不碰库） */
-import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import type { 改下一步标记 } from "@/lib/agent/plan-to-project";
 
 /** 标 = 记下时那条下一步的项目、事、时刻（点改时照它核有没有被人动过）；变了 = 点改时发现它已经不是原样 */

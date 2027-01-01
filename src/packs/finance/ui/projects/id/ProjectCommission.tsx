@@ -15,14 +15,14 @@ import { 金额重填话 } from "@/lib/disabled-why";
 import { 金额 } from "@/lib/currency";
 import { 公式口径行, 公式明细行 } from "@/packs/finance/ui/projects/id/ProjectCommissionFormula";
 import RateInput from "@/app/(app)/settings/seg/RateInput";
-import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
+import { 比例格问题, type 比例格 } from "@/lib/project-core/rate-input";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
-import { 原底价名 } from "@/lib/project/settle-names";
-import { 待配比例话 } from "@/lib/project/commission-rate-words";
+import { 原底价名 } from "@/lib/project-core/settle-names";
+import { 待配比例话 } from "@/lib/project-core/commission-rate-words";
 import { 两位, 低于底价, 有效底价, 固定行说明, 溢价比例话, 分配问题, 更正问题, 更正原因上限, type 提成卡, type 提成算式, type 分配 } from "@/packs/finance/lib/commission";
 import { 存项目底价, 存提成分配, 更正实际提成 } from "@/packs/finance/ui/projects/commission-actions";
 import { 标项目提成已线下结清, 判项目提成待判定 } from "@/app/(app)/projects/actions";
-import { 线下结清文案, 待判定文案, 异常不计文案 } from "@/lib/project/commission-offline-words";
+import { 线下结清文案, 待判定文案, 异常不计文案 } from "@/lib/project-core/commission-offline-words";
 import SaveButton from "@/components/SaveButton";
 import CountUp from "@/components/CountUp";
 import { 跑给按钮, 框里原因, type 跑法 } from "@/app/(app)/projects/[id]/detail-note";
@@ -47,7 +47,7 @@ function 分档明细行({ 算, 钱, 币种 }: { 算: 提成算式 | null; 钱: 
 }
 
 /** 不摆改：不在卡上摆「改分配」（10-31 页头放过；11-01 页头只留转让项目 / 退回公海，卡上照摆，目前没人传） */
-/** 底价叫：默认 = 原来的「项目底价」；「财务管理」开着由详情页传 底价名(true)（lib/project/settle-names.ts 一处定，Even E-1255 已定叫结算底价，改叫法只改那里） */
+/** 底价叫：默认 = 原来的「项目底价」；「财务管理」开着由详情页传 底价名(true)（lib/project-core/settle-names.ts 一处定，Even E-1255 已定叫结算底价，改叫法只改那里） */
 export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = false, 底价叫 = 原底价名, 结算开 = false, 订单阶段 = false }: { projectId: string; t: 提成卡; 忙: boolean; 跑: 跑法; 不摆改?: boolean; 底价叫?: string; /** 「财务管理」开关值（不拿叫法判） */ 结算开?: boolean; 订单阶段?: boolean }) {
   const 卡名 = useCardName();
   const router = useRouter();

@@ -9,7 +9,7 @@ import { CardSave, DirtyMark } from "@/app/(app)/settings/SaveBar";
 import { useEffect, useState } from "react";
 import { Button, Card, InputNumber, Select, Switch } from "antd";
 import RateInput from "@/app/(app)/settings/seg/RateInput";
-import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
+import { 比例格问题, type 比例格 } from "@/lib/project-core/rate-input";
 import SaveButton from "@/components/SaveButton";
 import { InfoTip, WhyOff } from "@/components/SchemeC";
 import { 动作出错话 } from "@/lib/stale-deploy";

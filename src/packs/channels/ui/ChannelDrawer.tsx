@@ -21,13 +21,13 @@ import { MetricStrip, Section, SideDrawer, type Metric } from "@/components/kit"
 import SaveButton from "@/components/SaveButton";
 import { useBusiness } from "@/lib/business-client";
 import { 合计文字 } from "@/lib/currency";
-import { 待核旁注 } from "@/lib/project/amount-pending-words";
+import { 待核旁注 } from "@/lib/project-core/amount-pending-words";
 import { isFormValidationError, 没填好话, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
 import { dayjs, fmtDate } from "@/lib/utils";
 import Link from "next/link";
 import { 拆来源, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 已流失话, 已流失公式, type 名单键, type 名单时段, type 渠道统计, type 产出比分布, type 转化 } from "@/packs/channels/lib/channel-stats";
 import { 子渠道名, 渠道启用, 渠道状态文字 } from "@/lib/enterprise/channel-main-core";
-import { 转化率字 } from "@/lib/project/stage-reach";
+import { 转化率字 } from "@/lib/project-core/stage-reach";
 import { addChannelInvest, deleteChannelInvest, listChannelInvests, type 投入行 } from "@/packs/channels/ui/actions";
 import type { 渠道行 } from "@/packs/channels/ui/ChannelsView";
 import { RosterNote } from "@/packs/channels/ui/RosterNote";

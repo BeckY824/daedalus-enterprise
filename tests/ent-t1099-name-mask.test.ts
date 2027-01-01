@@ -48,7 +48,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 全局搜索, 最近客户 } from "@/app/(app)/global-search";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import CustomersPage from "@/app/(app)/customers/page";

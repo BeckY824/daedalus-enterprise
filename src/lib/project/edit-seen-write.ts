@@ -3,9 +3,9 @@
  */
 import { 公海码换回 } from "@/lib/enterprise/pool-mask-restore";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
-import { 旧整份提交, 旧页面话, 库里这行, 撞上的键, type 看到值 } from "./edit-seen";
+import { 旧整份提交, 旧页面话, 库里这行, 撞上的键, type 看到值 } from "@/lib/project-core/edit-seen";
 
-/** 打开时看到的（lib/project/edit-seen.ts）：和要写的格分开拿。没带的旧编辑框整份提交，改得动任何一格就不收 */
+/** 打开时看到的（lib/project-core/edit-seen.ts）：和要写的格分开拿。没带的旧编辑框整份提交，改得动任何一格就不收 */
 export function 分出看到的<P extends object>(patch: P & { 看到的?: 看到值 }) {
   const { 看到的: 交来看到, ...要改 } = patch;
   const 看到: 看到值 | null = 交来看到 && typeof 交来看到 === "object" ? { ...交来看到 } : null;

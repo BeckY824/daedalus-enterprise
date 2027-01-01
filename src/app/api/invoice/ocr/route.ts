@@ -6,7 +6,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能填结算, type 谁 } from "@/lib/enterprise/permissions";
 import { getCurrentUser } from "@/lib/auth";
-import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
+import { 发票识别开着 } from "@/lib/project-core/invoice-ocr-switch";
 import { 处理发票识别 } from "@/packs/finance/lib/invoice-ocr/handle";
 import { 外贸项目 } from "@/lib/project/foreign-line";
 import { 包库 } from "@/lib/pack-db";

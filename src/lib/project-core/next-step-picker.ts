@@ -2,7 +2,7 @@
  * 下一步时间日期选择器的共用属性（F-062 阶段二）：各入口的 DatePicker 展开 {...下一步选择器属性} 即得「日期 + 时刻」，
  * 选日期后时刻默认 08:30，分钟步长 5。快捷钮、默认值用 几天后默认钟点。一律北京业务钟（lib/utils 的 dayjs）。
  */
-import { dayjs } from "../utils";
+import { dayjs } from "@/lib/utils";
 import { 默认钟点 } from "./next-step-time";
 
 export const 钟点格式 = "YYYY-MM-DD HH:mm";

@@ -18,7 +18,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { chatJSON } from "@/lib/llm";
 import { prisma } from "@/lib/prisma";
 import { 发卡点判断, 原因字典, 能写卡点 } from "@/lib/project/blocker";
-import { 卡点类型们, 影响等级们, 描述上限 } from "@/lib/project/blocker-rules";
+import { 卡点类型们, 影响等级们, 描述上限 } from "@/lib/project-core/blocker-rules";
 import { dayjs, 现在带周几 } from "@/lib/utils";
 import { 取简报材料 } from "./brief-load";
 

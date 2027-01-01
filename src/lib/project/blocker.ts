@@ -39,8 +39,8 @@ import {
   规整卡点角色开关, 合上卡点角色开关, 卡点角色键, 卡点权限of, 看得到卡点, 原因种子们, 种子原因id, 规整原因名, 兜底原因, 新原因名报错,
   卡点状态们, 卡点类型们, 影响等级们, 卡点只读, 能管卡点, 未分类原因id, 未分类原因名, 卡点显示名, 排原因行,
   type 卡点默认, type 发布输入, type 卡点角色开关, type 卡点状态, type 原因状态,
-} from "./blocker-rules";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+} from "@/lib/project-core/blocker-rules";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 type 谁 = { id: string; role: string };
 type 结果 = { ok: true } | { ok: false; error: string };

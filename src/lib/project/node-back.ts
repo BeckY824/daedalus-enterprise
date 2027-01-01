@@ -4,11 +4,11 @@
  * 不摆的：有结局的（走「改回进程」）、阶段第一个节点（跨阶段不能退）、隐藏潜客培育开着时退回潜客培育（M-节点-12 ④）、
  * 会解开合同金额锁的（财务板块开着、合同金额已有时，从「首款到账」退回「签订合同」就能绕过财务直接改金额）。
  */
-import { 改节点问题, 本套位置, 是阶段, type 位置 } from "./nodes";
-import { 同名们, 企业版字典, type 阶段字典 } from "./stage-dict";
-import { 取项目合同金额 } from "./contracts";
+import { 改节点问题, 本套位置, 是阶段, type 位置 } from "@/lib/project-core/nodes";
+import { 同名们, 企业版字典, type 阶段字典 } from "@/lib/project-core/stage-dict";
+import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 合同格列, type 项目合同格 } from "./order-amount";
-import { 签订合同已完成 } from "./nodes";
+import { 签订合同已完成 } from "@/lib/project-core/nodes";
 import { 财务板块开着 } from "./finance-board/switch";
 
 type 合同项目 = 项目合同格 & { currency: string };

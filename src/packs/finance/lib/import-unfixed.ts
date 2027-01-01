@@ -8,7 +8,7 @@ import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 钱表收到项目 } from "@/packs/finance/lib/agent/commission-unfixed";
@@ -19,8 +19,8 @@ import { 算固定 } from "@/packs/finance/lib/commission-db";
 import { 确认汇率门 } from "@/packs/finance/lib/order-fx-db";
 import { 预告只看得到 } from "@/packs/finance/lib/settle-confirm-preview";
 import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
-import { 没固定原因, 订单底价谁填话 } from "@/lib/project/settle-words";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 没固定原因, 订单底价谁填话 } from "@/lib/project-core/settle-words";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 
 const prisma = 包库("财务");
 

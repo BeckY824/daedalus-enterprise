@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
 import { 看板分列 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/nodes";
+import { 字典of } from "@/lib/project-core/nodes";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
 
 let 老板: { id: string; name: string; role: string };

@@ -18,7 +18,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 建发票, 改发票, 作废发票, 确认回款, 撤销回款确认, 退回凭证, 列凭证附件, 删凭证附件, type 凭证挂在 } from "@/packs/finance/lib/proof-db";
 import { 记手续费 } from "@/packs/finance/lib/bank-fee-db";
-import { 作废要原因话, 撤销要原因话, 退回要原因话, 撤销原因上限 } from "@/lib/project/proof-rules";
+import { 作废要原因话, 撤销要原因话, 退回要原因话, 撤销原因上限 } from "@/lib/project-core/proof-rules";
 
 const prisma = 包库("财务");
 

@@ -16,10 +16,10 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表 } from "@/lib/project/list";
 import { 看板分列 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
-import { 异常不计金额说明 } from "@/lib/project/amount-pending-words";
+import { 异常不计金额说明 } from "@/lib/project-core/amount-pending-words";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人;

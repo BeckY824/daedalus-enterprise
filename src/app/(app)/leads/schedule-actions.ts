@@ -16,7 +16,7 @@ import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 挑不到原因 } from "@/lib/enterprise/await-assign-core";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 执行一条定时, 清定时, 能动定时 as 能动 } from "@/lib/enterprise/scheduled-assign";
-import { 认定时分配, 短时刻 } from "@/lib/project/time-fields";
+import { 认定时分配, 短时刻 } from "@/lib/project-core/time-fields";
 import { 自动分配没开通话, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 
 type 结果 = { ok: true; 提示?: string } | { ok: false; error: string };

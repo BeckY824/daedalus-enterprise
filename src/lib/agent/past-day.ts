@@ -5,7 +5,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import dayjs from "dayjs";
 import { 给AI日期 } from "@/lib/ai-date";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 /** 前些天的旧聊天（压缩包）：过去的日子就是过去的，不往明年改，照旧清空（T-1255） */
 const 不加年 = new AsyncLocalStorage<true>();

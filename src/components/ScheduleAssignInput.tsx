@@ -9,7 +9,7 @@ import { Segmented } from "antd";
 import type { CSSProperties } from "react";
 import DatePicker from "@/components/BusinessDatePicker";
 import { dayjs } from "@/lib/utils";
-import { 录入时区叫法, 指定分配最远天数 } from "@/lib/project/time-fields";
+import { 录入时区叫法, 指定分配最远天数 } from "@/lib/project-core/time-fields";
 
 const 式 = "YYYY-MM-DD HH:mm";
 /** 行内样式写在组件外（tests/inline-style-cap.test.ts 只减不增）：窄宽度自动折行 */

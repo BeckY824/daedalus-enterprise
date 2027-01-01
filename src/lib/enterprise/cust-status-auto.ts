@@ -27,7 +27,7 @@
  * 返回的是字典 custStatus 的默认序号（dict-custStatus-<序号>），存库时换成这一项现在的名字：管理员改了名照样对得上，不写死名字。
  */
 
-import { 企业版字典, 本套名, 是交付 } from "@/lib/project/stage-dict";
+import { 企业版字典, 本套名, 是交付 } from "@/lib/project-core/stage-dict";
 import { 是仅记录用 } from "@/lib/project/system-created";
 
 /** 字典 custStatus 默认九项的序号（id = dict-custStatus-<序号>，排序换过、id 没动） */

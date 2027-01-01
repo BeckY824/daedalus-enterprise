@@ -13,7 +13,7 @@ import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 能判待判定 } from "@/packs/finance/lib/commission-db";
 import { 判待判定提成, 告批量判定结果, 系统算差什么, 已判过话, 只有财务能判话, type 判定选择 } from "@/packs/finance/lib/commission-offline";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
-import { 取项目合同金额 } from "@/lib/project/contracts";
+import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";
 import type { 待办行 } from "@/packs/finance/lib/board/board-todo";
 import { 分段查 } from "@/lib/sql-chunk";

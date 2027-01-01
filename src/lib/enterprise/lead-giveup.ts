@@ -61,7 +61,7 @@ import { 月份 } from "./lead-assign";
 import { 读组织 } from "./org";
 import { 只读角色 } from "./permissions";
 import { 负责人跟过的, 分配后沟通过的, 读试过, 本轮排除, 客户随线索, 首条提醒到期, 首条转出到期, 首条口径, 客户在谁名下话, 放弃过的人, 会按超时计时, 超时时限们 } from "./reply-overdue";
-import { 截止钟点话 } from "@/lib/project/time-fields";
+import { 截止钟点话 } from "@/lib/project-core/time-fields";
 import { 读周末钟 } from "./weekend-clock";
 import type { 客户去向 } from "./reply-overdue";
 import { 超时转令牌 } from "./scheduled-assign-token";

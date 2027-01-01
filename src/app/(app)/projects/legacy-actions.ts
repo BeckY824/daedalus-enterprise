@@ -7,7 +7,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 字典of, type 位置 } from "@/lib/project/nodes";
+import { 字典of, type 位置 } from "@/lib/project-core/nodes";
 import { 发起划转, 撤回划转, 批准划转, 驳回划转, 通知审核人, 通知申请人结果, 划转审核页 } from "@/lib/enterprise/legacy-transfer";
 
 /**

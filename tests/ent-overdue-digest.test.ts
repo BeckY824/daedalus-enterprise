@@ -20,7 +20,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 超时转扫一遍, 超时通知种类, 超时转生效key, 超时汇总文, 汇总列几个, 转出汇总文, 收回话, 汇总转时, 超时次数话, 首条转出到期 } from "@/lib/enterprise/reply-overdue";
-import { 截止钟点话 } from "@/lib/project/time-fields";
+import { 截止钟点话 } from "@/lib/project-core/time-fields";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 快轮到kind } from "@/lib/enterprise/assign-eta";

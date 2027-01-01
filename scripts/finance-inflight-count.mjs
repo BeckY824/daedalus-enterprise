@@ -10,7 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import { 待核取消SQL, 挑待核取消 } from "../src/packs/finance/lib/board/cancel-rule.mjs";
 import { 平台待核取消SQL, 平台待确认退货SQL } from "../src/packs/finance/lib/board/platform-rule.mjs";
 
-// 节点和改名同 src/lib/project/stage-dict.ts 企业版字典（tests/ent-finance-ui-settings.test.ts 有旧名用例）
+// 节点和改名同 src/lib/project-core/stage-dict.ts 企业版字典（tests/ent-finance-ui-settings.test.ts 有旧名用例）
 const 节点们 = {
   线索: ["潜客培育", "线索验证", "线索推进"],
   商机: ["痛点挖掘", "方案敲定", "成交推进", "合同审批", "签订合同", "首款到账"],

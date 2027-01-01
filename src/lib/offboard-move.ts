@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
-import { 建留下判 } from "@/lib/project/carry-stay";
-import { 项目们撤培育计划 } from "@/lib/project/nurture-plan";
+import { 建留下判 } from "@/lib/project-core/carry-stay";
+import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
 import { 转项目, 不跟着转的提醒, 别线判, 留别线项目条件 } from "@/lib/carry-over-db";
 import { 离职交接痕, 标接手带来 } from "@/lib/project/carry-tasks";
 import { 记换负责人 } from "@/lib/owner-log-db";
@@ -11,11 +11,11 @@ import { 进公海清验证 } from "@/lib/project/lead-verify-guard";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 月份 } from "@/lib/enterprise/lead-assign";
 import { 停用进公海理由, 停用项目进公海理由, 停用的同事, type 停用分拣结果 } from "@/lib/offboard-db";
-import { 换负责人 } from "@/lib/project/owner-write";
+import { 换负责人 } from "@/lib/project-core/owner-write";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 搬归属 } from "@/lib/packs-paused";
 
 /**

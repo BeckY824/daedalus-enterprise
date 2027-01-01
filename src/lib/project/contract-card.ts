@@ -4,7 +4,7 @@
  */
 import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import { 金额 } from "@/lib/currency";
-import { 合计合同, 两位, type 合同行 } from "./contracts";
+import { 合计合同, 两位, type 合同行 } from "@/lib/project-core/contracts";
 
 export const 刚有人改过话 = "刚有人改过这份合同，刷新后再改（你填的内容还在）";
 export const 结算已确认提示 = "结算已确认，改合同不影响结算金额";

@@ -8,7 +8,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { recordAudit } from "@/lib/audit";
 import { 记项目进程 } from "@/lib/project/process-note";
-import { 默认进程类型 } from "@/lib/project/process-note-words";
+import { 默认进程类型 } from "@/lib/project-core/process-note-words";
 import { 联系人总闸 } from "@/lib/enterprise/follow-contact-gate";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 已记进程话 } from "@/lib/enterprise/follow-contact-gate-words";

@@ -11,7 +11,7 @@ import { 并条件, 不进统计 } from "@/lib/project/system-created";
 import { 首页卡条件, type 项目卡键 } from "@/lib/project/home-cards";
 import { 暂未跟进负责人们, 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 
 /** null = 这一项没开（客户回收没开），界面写「—」 */
 export type 试算行 = { 名: string; 现在: number | null; 以后: number | null };

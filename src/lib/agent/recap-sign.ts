@@ -3,7 +3,7 @@
  * 保证一个项目只数一次、签约日期 / 第一次进订单日、老订单、异常状态、结算优先、遮金额、统计起算日和报表按负责人查到本人时一致。
  * 条件不满足时返回 null，调用方照旧走合同表，输出逐字不变。
  */
-import { 签约日期开着 } from "@/lib/project/sign-date-on";
+import { 签约日期开着 } from "@/lib/project-core/sign-date-on";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { runQuery, type 签约组成 } from "@/lib/report-run";

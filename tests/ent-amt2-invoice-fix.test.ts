@@ -22,7 +22,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 规整发票号码, 本项目同号话, 同号没声明话, 同号没声明回收站话, 同号超整张话, 同号声明不能改话, 同号要核对话, 确认后发票附件不能删话 } from "@/lib/project/proof-rules";
+import { 规整发票号码, 本项目同号话, 同号没声明话, 同号没声明回收站话, 同号超整张话, 同号声明不能改话, 同号要核对话, 确认后发票附件不能删话 } from "@/lib/project-core/proof-rules";
 import { 口径, 列发票, 建发票, 改发票, 作废发票, 传凭证附件, 删凭证附件, 列凭证附件 } from "@/packs/finance/lib/proof-db";
 import { 读开票页 } from "@/packs/finance/lib/invoice-list";
 import { 改可开票金额 } from "@/packs/finance/lib/invoice-adjust";

@@ -15,7 +15,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 看成客户编号, 客户编号文字 } from "@/lib/customer-no";
 import { 按客户读操作记录 } from "@/lib/enterprise/audit-targets";
 import { 项目口 } from "@/packs/project-steps";
-import { 操作日志显示 } from "@/lib/project/lead-verify-words";
+import { 操作日志显示 } from "@/lib/project-core/lead-verify-words";
 import { 批次号of, 没这位客户话, 没有你能看到的记录话, type 客户日志结果 } from "@/lib/enterprise/audit-customer-view";
 
 export async function 按客户编号读操作日志(输入: string): Promise<客户日志结果> {

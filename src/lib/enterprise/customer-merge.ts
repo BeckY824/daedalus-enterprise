@@ -29,7 +29,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "./permissions";
 import type { 组织 } from "./org";
-import { 在推项目条件 } from "@/lib/project/active";
+import { 在推项目条件 } from "@/lib/project-core/active";
 import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
 import { 合并后客户分配, 项目变了 } from "./assign-write";

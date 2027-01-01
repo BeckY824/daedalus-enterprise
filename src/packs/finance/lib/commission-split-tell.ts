@@ -15,7 +15,7 @@ import { 打得开的 } from "@/lib/project/finance-board/visible";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import { 订单展示金额含来源, 订单金额列 } from "@/lib/project/order-amount";
 import { 到卡, 提成落点 } from "@/lib/project/proof-card";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 
 const prisma = 包库("财务");
 

@@ -29,7 +29,7 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 动 from "@/packs/finance/ui/projects/id/finance/platform-actions";
 import { 改项目节点, 看板推进预检 } from "@/app/(app)/projects/actions";
-import { 字典of } from "@/lib/project/nodes";
+import { 字典of } from "@/lib/project-core/nodes";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 发起划转, 批准划转 } from "@/lib/enterprise/legacy-transfer";

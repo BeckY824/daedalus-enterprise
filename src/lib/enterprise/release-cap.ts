@@ -25,7 +25,7 @@ import { 申请带的判断, 认退回判断 } from "./return-judge-core";
 import { 归谁of, type 归谁 } from "./release-cap-words";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 放回办结 } from "@/lib/enterprise/notice-settle";
 import { 附言尾 } from "./reject-reason";
 import { 通知文字打码 } from "./notice-mask";

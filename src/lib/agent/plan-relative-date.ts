@@ -1,5 +1,5 @@
 /** 相对日期解析（纯函数，客户端 / 服务端共用，不碰 prisma）：T-0563 联动 D */
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 /** 「今天 / 明天 / 后天 / 周三 / 下周三 / 下下周一」→ 北京日（YYYY-MM-DD）；认不出 = null。现在注入，日界按北京（D15）。「周X / 本周X」= 本周（周一为一周之始）的那天，本周那天已过（含「本周一」在周三说）则顺延到下周同一天；「下周X」「下下周X」不顺延 */
 export function 解析相对日期(话: string, 现在: Date): string | null {

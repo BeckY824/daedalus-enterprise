@@ -18,7 +18,7 @@ import { 改组织规则, 预览超时回收 } from "@/app/(app)/projects/action
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 算组织规则 } from "@/lib/project/org-rules-merge";
 import { 规整组织规则 } from "@/lib/project/org-rules";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 
 let 甲: string, 乙: string;
 beforeEach(async () => {

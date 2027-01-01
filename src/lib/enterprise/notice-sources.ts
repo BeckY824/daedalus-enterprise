@@ -21,7 +21,7 @@ import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 公海入口 } from "./nav";
 import { 能改后台设置, 只读角色, 是销售角色 } from "./permissions";
 import { 无效交给, 实际待, type 待哪步 } from "@/lib/project/lead-verify";
-import { 卡点显示名 } from "@/lib/project/blocker-rules";
+import { 卡点显示名 } from "@/lib/project-core/blocker-rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 合同口 } from "@/packs/contract-steps";
 import { 交接客户名 } from "./handover-names"; import { 撤回待审通知 } from "./handover-review"; import { 到卡, 点评落点, 沟通卡落点, 项目组落点, 验证落点 } from "@/lib/project/proof-card";

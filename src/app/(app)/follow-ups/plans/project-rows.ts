@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { calendarDay } from "@/lib/schedule-date";
-import { 下一步有效时刻, 下一步墙钟, 进行中有下一步 } from "@/lib/project/next-step-time";
+import { 下一步有效时刻, 下一步墙钟, 进行中有下一步 } from "@/lib/project-core/next-step-time";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";

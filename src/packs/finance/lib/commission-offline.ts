@@ -23,28 +23,28 @@ import { 打得开的 } from "@/lib/project/finance-board/visible";
 import { notify } from "@/lib/enterprise/notify";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 固定实际提成, 算固定, 提醒补底价, 补底价键, 能判待判定, 待判定的人们 } from "@/packs/finance/lib/commission-db";
-import { 是交付 } from "@/lib/project/nodes";
+import { 是交付 } from "@/lib/project-core/nodes";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";
 import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 结算状态值, 订单展示金额, 订单金额列 } from "@/lib/project/order-amount";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 没固定原因, 公式补齐了话, 没确认时说 } from "@/lib/project/settle-words";
-import { 结算底价名 } from "@/lib/project/settle-names";
+import { 没固定原因, 公式补齐了话, 没确认时说 } from "@/lib/project-core/settle-words";
+import { 结算底价名 } from "@/lib/project-core/settle-names";
 import { 在财务名单 } from "@/lib/project/finance-board/people";
 
 const 不在话 = "这个项目已经不在了，刷新看看";
 
 type 结果 = { ok: true; 变了: boolean; customerId?: string } | { ok: false; error: string };
 
-import { 线下结清动作, 撤销线下结清动作 } from "@/lib/project/settle-words";
+import { 线下结清动作, 撤销线下结清动作 } from "@/lib/project-core/settle-words";
 export { 线下结清动作, 撤销线下结清动作 };
 import { 到卡, 提成落点 } from "@/lib/project/proof-card";
-import { 只有系统管理员能标话, 只有财务能判话 } from "@/lib/project/commission-offline-words";
+import { 只有系统管理员能标话, 只有财务能判话 } from "@/lib/project-core/commission-offline-words";
 
 const prisma = 包库("财务");
 
-export { 线下结清文案, 只有系统管理员能标话, 待判定文案, 只有财务能判话 } from "@/lib/project/commission-offline-words";
+export { 线下结清文案, 只有系统管理员能标话, 待判定文案, 只有财务能判话 } from "@/lib/project-core/commission-offline-words";
 export const 判待判定线下动作 = "commission-pending-offline";
 export const 判待判定系统算动作 = "commission-pending-system";
 

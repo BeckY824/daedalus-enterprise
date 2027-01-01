@@ -5,7 +5,7 @@ import { type 组织规则 } from "@/lib/project/org-rules";
 import type { 导出必填拦截Action } from "./required-block-actions";
 import { RevertLastCard, type 回退动作 } from "./RevertTrial";
 import type { 时限范围 } from "@/lib/enterprise/edit-perm-table";
-import { type 卡点默认, type 卡点角色开关 } from "@/lib/project/blocker-rules";
+import { type 卡点默认, type 卡点角色开关 } from "@/lib/project-core/blocker-rules";
 import type { 原因行 } from "@/lib/project/blocker";
 import { type 三套提成比例, type 提成范围, type 按人提成比例 } from "@/packs/settings-cards";
 import type { 字典项 } from "./seg/project-shared";
@@ -21,7 +21,7 @@ import BlockerRolesCard from "./seg/BlockerRoles";
 import BlockerReasonsCard from "./seg/BlockerReasons";
 import { 设置卡口 } from "@/packs/settings-cards";
 import type { 公式设置 } from "@/packs/settings-cards";
-import { 底价名 } from "@/lib/project/settle-names";
+import { 底价名 } from "@/lib/project-core/settle-names";
 
 
 export type 项目设置 = {

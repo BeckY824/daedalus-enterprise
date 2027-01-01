@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 发布卡点, 读卡点默认 } from "@/lib/project/blocker";
-import { 沟通卡点 } from "@/lib/project/blocker-rules";
+import { 沟通卡点 } from "@/lib/project-core/blocker-rules";
 import { 卡点发布通知 } from "./notice-sources";
 import { 记分配完, 分配走完了, type 记下的卡 } from "./ai-card-once";
 import { 建好再分 } from "@/lib/project/after-create-assign";
@@ -13,7 +13,7 @@ import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import type { 分配方向 } from "@/lib/enterprise/customer-region";
 import type { 项目线 } from "@/lib/enterprise/assign-line";
 import type { 分配方式序号 } from "@/lib/enterprise/dict";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 export const 记过删了话 = "这条记过，后来删了";
 export const 记过改了话 = "这条记过，后来改动了";

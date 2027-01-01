@@ -37,7 +37,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 能领公海 } from "./permissions";
 import { 公海提示按能领 } from "./pool-say";
-import { 后售客户们 } from "@/lib/project/after-sale";
+import { 后售客户们 } from "@/lib/project-core/after-sale";
 import { 撞上客户, 负责人一行, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";
 
 /** 挨个查，撞了回给录入的人看的话（不建档）；都没撞回 null */

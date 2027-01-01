@@ -12,7 +12,7 @@ import { Button, Modal, Radio } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { fmtDateTime } from "@/lib/utils";
 import { 回款凭证按钮, 没凭证字, 确认字, 撤销确认原因选项, type 回款凭证数据 } from "@/lib/project/proof-card";
-import { 没凭证要选话, 外币没汇率不能确认话 } from "@/lib/project/proof-rules";
+import { 没凭证要选话, 外币没汇率不能确认话 } from "@/lib/project-core/proof-rules";
 import { ProofFiles } from "@/packs/finance/ui/projects/id/ProofFiles";
 import ApproveNote from "@/components/ApproveNote";
 import { 确认回款Action, 撤销回款确认Action } from "@/packs/finance/ui/projects/id/proof-actions";

@@ -30,7 +30,7 @@ import { 成表, 行校验of, 底价头们, 核对列们, 校验头, 编号头, 
 import { 导出核对表Action } from "@/packs/finance/ui/invoicing/actions";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
 import { 读xlsx各表 } from "@/lib/import/xlsx";
-import { 每人选口径键, 隐底价键 } from "@/lib/project/settle-pick-switch";
+import { 每人选口径键, 隐底价键 } from "@/lib/project-core/settle-pick-switch";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, name: string, role: string, bizRole: string, line: string | null = null): Promise<人> => {

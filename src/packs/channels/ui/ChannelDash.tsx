@@ -8,7 +8,7 @@
  * 颜色都取主题变量；字一律正文色 / 次要色，不拿系列色写字。
  */
 import { RightOutlined } from "@/components/icons";
-import { 待核旁注 } from "@/lib/project/amount-pending-words";
+import { 待核旁注 } from "@/lib/project-core/amount-pending-words";
 import { useListKeep } from "@/lib/list-keep";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Modal, Segmented, Tooltip } from "antd";

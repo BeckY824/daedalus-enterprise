@@ -20,7 +20,7 @@ import { 看全部 } from "../team-scope"; import { 分段查 } from "../sql-chu
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 读组织, 管理员类别们of, 能市场复核, 市场复核要读的, type 复核看的项目, type 组织 } from "@/lib/enterprise/org";
 import { 市场复核人们, 是系统管理员of, 初判代判者, 是市场成员of } from "@/lib/enterprise/org-core";
-import { 同名们 } from "./stage-dict";
+import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 是仅记录用 } from "./system-created";
 import { 系统 } from "./timeout";
 import { 规则开着 } from "@/lib/enterprise/rules";
@@ -37,10 +37,10 @@ import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assi
 import { 判MQL, MQL合格去 } from "./mql";
 import { 有效线索节点 } from "./stage-gates";
 import { 生效组织规则 } from "./org-rules-store";
-import { 原因上限 } from "./nodes";
+import { 原因上限 } from "@/lib/project-core/nodes";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
-import { 步叫法, 痕备注 } from "./lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "./lead-verify-reopen"; import { 在等判的 } from "./lead-verify-guard";
+import { 步叫法, 痕备注 } from "@/lib/project-core/lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "@/lib/project-core/lead-verify-reopen"; import { 在等判的 } from "./lead-verify-guard";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 import { 验证结果叫法, type 验证痕, type 线索验证, type 待复核项 } from "./lead-verify-shapes";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";

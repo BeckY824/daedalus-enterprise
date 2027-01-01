@@ -36,7 +36,7 @@ import { 项目口of } from "@/packs/project-steps";
 import { 包没装 } from "@/lib/packs-off";
 import { 遮日志底价 } from "@/packs/finance/lib/base-price-log-mask";
 import { TOOLS } from "@/lib/agent/tools";
-import { 没固定原因 } from "@/lib/project/settle-words";
+import { 没固定原因 } from "@/lib/project-core/settle-words";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 算提成, 算分档溢价, 溢价分档问题, 规整按人提成比例, 取提成比例, 分到每人, 默认提成比例, 两位, 看到的溢价of, 固定行说明, type 溢价档 } from "@/packs/finance/lib/commission";
 

@@ -1,7 +1,7 @@
 "use client";
 
-import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
-import { 选择器取值 } from "@/lib/project/next-step-time";
+import { 下一步选择器属性 } from "@/lib/project-core/next-step-picker";
+import { 选择器取值 } from "@/lib/project-core/next-step-time";
 import { useEffect, useRef, useState } from "react";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -14,7 +14,7 @@ import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 读项目客户上一条 } from "@/app/(app)/projects/actions";
 import { 币种符号 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
-import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project/blocker-rules";
+import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project-core/blocker-rules";
 import { 性别们 } from "@/lib/enterprise/customer-v2";
 import ReasonWrite from "@/components/ReasonWrite";
 import { 手写设定 } from "@/components/ReasonWriteGate";

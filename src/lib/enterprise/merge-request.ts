@@ -22,8 +22,8 @@
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
-import { 在推项目条件 } from "@/lib/project/active";
-import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
+import { 在推项目条件 } from "@/lib/project-core/active";
+import { 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
 import { 无负责人占位邮箱 } from "@/lib/pool"; import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, 直属上级of, 是系统管理员of, type 组织 } from "./org";
 import { 只读角色, 只看的人 } from "./permissions"; import { 岗位问题, type 线 } from "./lead-assign";

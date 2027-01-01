@@ -53,7 +53,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表, 读看板一列, 每列条数 } from "@/lib/project/list";
 import { 看板分列, 看板落列, 看板列键们, type 项目行 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";

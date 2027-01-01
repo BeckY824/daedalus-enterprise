@@ -26,7 +26,7 @@ import { 存项目底价, 改按人提成比例, 读底价提示, 读项目提�
 import { 结算格of } from "@/packs/finance/lib/settle-card";
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 没固定原因, 隐底价不能写底价话, 填数对不上话, 确认数对不上话 } from "@/lib/project/settle-words";
+import { 没固定原因, 隐底价不能写底价话, 填数对不上话, 确认数对不上话 } from "@/lib/project-core/settle-words";
 import { 读快照 } from "@/lib/enterprise/merge-request";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

@@ -17,7 +17,7 @@ import { 新项目起点, 待分配停线索验证 } from "@/lib/project/first-n
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 线索建项目 } from "@/lib/project/from-lead";
 import { 查重领取建线索项目 } from "@/lib/enterprise/dedupe-claim";
-import { 新项目第一个节点 } from "@/lib/project/nodes";
+import { 新项目第一个节点 } from "@/lib/project-core/nodes";
 import { 能判, buildProjectProposal } from "@/lib/agent/project-proposals";
 import { 仅记录用来源 } from "@/lib/project/system-created";
 

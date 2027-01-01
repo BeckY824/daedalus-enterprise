@@ -4,14 +4,14 @@ import { 理由上限, 缺无效理由话 } from "@/lib/enterprise/reject-reason
 import { 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { 线索退回后果 } from "@/lib/enterprise/release-cap-words";
-import { 步叫法 } from "@/lib/project/lead-verify-words";
+import { 步叫法 } from "@/lib/project-core/lead-verify-words";
 import { useState } from "react";
 import { Button, Input, Modal, Tag, Timeline } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import DatePicker from "@/components/BusinessDatePicker";
 import DictSelect from "@/components/DictSelect";
 import { dayjs, fmtDateTime } from "@/lib/utils";
-import { 原因上限 } from "@/lib/project/nodes";
+import { 原因上限 } from "@/lib/project-core/nodes";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 import { 线索验证依据 } from "@/lib/project/lead-verify-basis";

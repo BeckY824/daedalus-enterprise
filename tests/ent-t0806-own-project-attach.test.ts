@@ -42,7 +42,7 @@ import { 核沟通项目 } from "@/lib/project/follow-needs-project";
 import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 附件文件 } from "@/lib/attachments";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 const 此刻 = new Date(1_700_000_000_000); // 注入的固定时钟

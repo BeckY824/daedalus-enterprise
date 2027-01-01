@@ -14,8 +14,8 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 节点推进生效, 节点必填, 还差, 必填叫法 } from "@/lib/project/required";
 import { 按必填推进详, 读必填数据 } from "@/lib/project/db";
 import { 改项目节点 } from "@/lib/project/node-write";
-import { 本套位置, 是交付 } from "@/lib/project/nodes";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 本套位置, 是交付 } from "@/lib/project-core/nodes";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 发货堵走, 过了备货, 备货位, 查真发过 } from "@/packs/finance/lib/board/shipment-gate"; import { 发货撤回理由 } from "@/lib/project/stage-gates";
 
 const prisma = 包库带原始("财务");

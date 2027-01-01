@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
-import { 换负责人 } from "@/lib/project/owner-write";
+import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 项目口 } from "@/packs/project-steps";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 

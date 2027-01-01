@@ -13,7 +13,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 合计合同, 别币种们, type 合同行 } from "@/lib/project/contracts";
+import { 合计合同, 别币种们, type 合同行 } from "@/lib/project-core/contracts";
 import { 按展示金额分组, 展示外币条件, 带合同行的外币个数, 订单展示金额含来源 } from "@/lib/project/order-amount";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 算回款 } from "@/lib/project/review-extras";

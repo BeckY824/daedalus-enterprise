@@ -19,7 +19,7 @@ import {
 import type { 缺沟通 } from "@/lib/project/review-extras";
 import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
-import { 沟通按天, 有字 } from "@/lib/project/talk-days";
+import { 沟通按天, 有字 } from "@/lib/project-core/talk-days";
 import { 项目名另写 } from "@/packs/board/lib/board-todos";
 import { TalkKindSwitch } from "@/packs/board/ui/overview/BoardTopics";
 import FilterSelect from "@/components/FilterSelect";

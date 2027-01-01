@@ -4,14 +4,14 @@
  */
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 金额 } from "@/lib/currency"; import { 事务里读 } from "@/lib/pack-read";
-import { 签订合同已完成, 丢了 } from "@/lib/project/nodes";
-import { 取项目合同金额, type 合同金额 } from "@/lib/project/contracts";
+import { 签订合同已完成, 丢了 } from "@/lib/project-core/nodes";
+import { 取项目合同金额, type 合同金额 } from "@/lib/project-core/contracts";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 零单补录话, 丢单话 } from "@/lib/project/contract-words";
+import { 零单补录话, 丢单话 } from "@/lib/project-core/contract-words";
 import { 只取合同格, type 项目合同格 } from "@/lib/project/order-amount";
 import { 算一份, 分, 元, type 到账, type 币额 } from "@/packs/finance/lib/board/money";
 
-import { 要走改合同话 } from "@/lib/project/settle-words";
+import { 要走改合同话 } from "@/lib/project-core/settle-words";
 import type { 包库型 } from "@/lib/pack-db";
 export { 要走改合同话 };
 /** 首页 AI 的系统提示里加的一句；总开关关着是空串 */

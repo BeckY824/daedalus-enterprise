@@ -39,9 +39,9 @@ import { 名字打码器, 沟通打码, 备注打码 } from "@/lib/enterprise/na
 import { 名字是号码 } from "@/lib/enterprise/notice-mask";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 新功能开着 } from "@/lib/capability";
-import { 本套位置, 字典of } from "@/lib/project/nodes";
-import { 后售项目们 } from "@/lib/project/after-sale";
-import { 显示节点名 } from "@/lib/project/stage-dict";
+import { 本套位置, 字典of } from "@/lib/project-core/nodes";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
+import { 显示节点名 } from "@/lib/project-core/stage-dict";
 import { 是历史分析, 是仅记录用 } from "@/lib/project/system-created";
 import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";

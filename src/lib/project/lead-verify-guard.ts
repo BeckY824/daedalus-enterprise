@@ -8,8 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { 项目合并验证步 } from "@/lib/enterprise/project-merge-guard";
 import { 看全部 } from "@/lib/team-scope";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
-import { 步叫法 } from "./lead-verify-words";
-import { 同名们 } from "./stage-dict";
+import { 步叫法 } from "@/lib/project-core/lead-verify-words";
+import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 有效线索节点 } from "./stage-gates";
 
 export const 等复核的 = ["市场复核", "总管理终判"] as const;

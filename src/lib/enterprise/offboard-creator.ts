@@ -5,7 +5,7 @@
  * 项目挂在别人建的客户上、项目离职交接走了：客户不再因此对旧上级可见（T-0565 审后第 4 轮）。
  * 项目 = 创建人是他、不在回收站、不在公海、没有「从他转出的离职交接」转让痕（交接痕条件）。offboard-scope.ts 客户端也 import，只引纯常量 pool-cond（仅类型 import，无服务端依赖）
  */
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 type 条件 = Record<string, unknown>;
 /**

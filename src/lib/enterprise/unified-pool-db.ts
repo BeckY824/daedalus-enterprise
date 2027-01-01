@@ -32,8 +32,8 @@ import { 库里有历史隐藏标记 } from "./history-hide";
 import { 按主键取没删的 } from "./soft-delete-core";
 import { 公海客户放回人们 } from "@/lib/owner-log-db";
 import { 看得到的客户, 露客户, 公海超时收回 } from "@/lib/project/db";
-import { 字典of, 本套位置 } from "@/lib/project/nodes";
-import { 阶段与进程, 阶段们, 归阶段的结局, 企业版字典 } from "@/lib/project/stage-dict";
+import { 字典of, 本套位置 } from "@/lib/project-core/nodes";
+import { 阶段与进程, 阶段们, 归阶段的结局, 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 自动掉公海 } from "@/lib/pool-db";
 import { 分片 } from "@/lib/sql-chunk";
@@ -58,7 +58,7 @@ import {
 import { 客户显名 } from "./customer-title";
 import { 号码型名打码, 名字数字串, 公海分段名中, 名整号SQL } from "@/lib/pool-phone-mask";
 import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 后售项目们 } from "@/lib/project/after-sale";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
 import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
 /**

@@ -2,11 +2,11 @@
  * 导入写「合同金额 / 合同币种」那一格时的跳过判断（金额第二刀 H）：「多合同」开着且这个项目已有合同行 = 项目上那一格只读，
  * 导入（含冲突「采用原系统」）不写这两格，说明进「没写进去的」：「这个项目有 N 份合同，请在项目里改」。关着一句不查库。
  */
-import { 多合同开着 } from "../project/contracts-switch";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 合同格有合同话 } from "../project/contract-card";
 import { 财务板块开着 } from "../project/finance-board/switch";
 import { 项目口 } from "@/packs/project-steps";
-import { 要走改合同话 } from "../project/settle-words";
+import { 要走改合同话 } from "@/lib/project-core/settle-words";
 
 export const 合同格键们 = ["contractAmount", "contractCurrency"] as const;
 type 项目行 = { phase: string; node: string; currency: string; contractAmount: number | null; contractCurrency: string | null };

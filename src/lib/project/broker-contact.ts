@@ -16,10 +16,10 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 挡字段 } from "@/lib/enterprise/field-perm";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 能管项目, 露客户, 看得到的客户 } from "./db";
-import { 结算开着 } from "./settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 项目口 } from "@/packs/project-steps";
-import { 没看到话, 只能看话 } from "./settle-words";
+import { 没看到话, 只能看话 } from "@/lib/project-core/settle-words";
 
 export const 承接联系人动作 = "broker-contact";
 export const 不在候选话 = "这位联系人不在这个项目的客户 / 项目联系人里";

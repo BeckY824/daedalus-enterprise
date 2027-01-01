@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 老线索转项目, 转项目一次, 转项目记号键, 忘掉转项目 } from "@/lib/enterprise/lead-to-project";
-import { 第一个节点 } from "@/lib/project/nodes";
+import { 第一个节点 } from "@/lib/project-core/nodes";
 
 let 管理员 = "";
 let 张伟 = "";

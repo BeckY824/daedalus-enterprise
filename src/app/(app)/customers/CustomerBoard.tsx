@@ -7,7 +7,7 @@ import LevelLetter from "@/components/LevelLetter";
 import { 客户看板分列 } from "@/lib/enterprise/cust-attr";
 import { 有值, 空显 } from "@/lib/empty-value";
 import type { CustomerRow } from "./CustomerForm";
-import { 搜索时显示的列 } from "@/lib/project/board-search";
+import { 搜索时显示的列 } from "@/lib/project-core/board-search";
 import EmptyState from "@/components/EmptyState";
 import { 客户抬头, type 抬头节点格 } from "@/lib/enterprise/customer-title";
 

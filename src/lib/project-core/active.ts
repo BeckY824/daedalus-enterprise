@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "../prisma";
+import { prisma } from "@/lib/prisma";
 
 /**
  * 「在推」的项目：没结局、不在公海。记跟进挂项目（customers/[id]/actions.ts 的 挂项目）、

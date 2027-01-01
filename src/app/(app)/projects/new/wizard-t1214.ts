@@ -5,7 +5,7 @@ import type { RefObject } from "react";
 import type { 稿 } from "./ProjectWizard";
 import * as 项目动作 from "../actions";
 import { 记项目沟通一次 } from "../../customers/[id]/project-actions";
-import { 北京墙钟转时刻, 指定回复文字 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻, 指定回复文字 } from "@/lib/project-core/time-fields";
 
 /** 提交号：同一张表单重试一直用它（存在草稿里，关了再开也认得）。不用 randomUUID：http 局域网部署没有 */
 export const 新提交号 = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;

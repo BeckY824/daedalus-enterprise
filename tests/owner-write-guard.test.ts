@@ -1,6 +1,6 @@
 /**
  * 守门（P-转-21、X-68，11-10）：src 里凡是改 Project.ownerId 的 update / updateMany / upsert，data 要经
- * lib/project/owner-write.ts 的 换负责人（顺手清待分配）或 还负责人（撤销回滚）。
+ * lib/project-core/owner-write.ts 的 换负责人（顺手清待分配）或 还负责人（撤销回滚）。
  * 直接写 ownerId 就报错；data 是变量、或摊开一个变量（...x）看不出有没有 ownerId 的，要在下面白名单里说清楚为什么不碰负责人。
  * 也不许用原生 SQL 改 Project。
  */

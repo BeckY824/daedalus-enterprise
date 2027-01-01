@@ -61,7 +61,7 @@ export default function DataShell({
    */
   页签?: 复盘页签;
   /**
-   * 「数据」页签的导入批次（11-19，lib/project/import-batch.ts）：选项 = 全部 + 每一批的只看 / 排掉，当前 = 地址栏 batch= 的值（"" = 全部）。
+   * 「数据」页签的导入批次（11-19，lib/project-core/import-batch.ts）：选项 = 全部 + 每一批的只看 / 排掉，当前 = 地址栏 batch= 的值（"" = 全部）。
    * 不给 = 不摆（不是总管理 / 管理员，或库里没有带批次的项目）。换视图、换人、换页签都留着它
    */
   批次?: { 选项: { value: string; label: string }[]; 当前: string };

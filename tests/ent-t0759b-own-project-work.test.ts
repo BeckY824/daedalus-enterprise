@@ -43,7 +43,7 @@ import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 做项目卡 } from "@/lib/agent/apply-project";
 import { getBusiness } from "@/lib/business";
 import { 附件文件 } from "@/lib/attachments";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 

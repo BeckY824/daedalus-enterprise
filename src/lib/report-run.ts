@@ -3,7 +3,7 @@
  * 报表页的「问数据」和首页的 agent 工具共用。模型永远碰不到数据库，
  * 能查什么在 report-query.ts 里白纸黑字。
  */
-import { 最远阶段 } from "@/lib/project/stage-reach";
+import { 最远阶段 } from "@/lib/project-core/stage-reach";
 import { 展开金额遮 } from "@/lib/project/amount-mask";
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "./prisma";
@@ -21,12 +21,12 @@ import { 项目算哪个渠道 } from "./enterprise/channel-name";
 import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
 import { 合计金额, 合计金额列of, 计入别币, 待核算数, type 带别币金额, type 带金额的项目 } from "@/lib/project/order-amount";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 订单落段, 还在订单, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
 import { 统计起算条件, 统计起算客户条件, 统计起算沟通条件 } from "./enterprise/stats-start";
-import { 签约记着是 } from "@/lib/project/sign-owner";
+import { 签约记着是 } from "@/lib/project-core/sign-owner";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 

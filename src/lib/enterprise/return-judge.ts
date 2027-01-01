@@ -7,7 +7,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 在推项目条件 } from "@/lib/project/active";
+import { 在推项目条件 } from "@/lib/project-core/active";
 import { 仅记录用的, 是仅记录用 } from "@/lib/project/system-created";
 import { prisma } from "@/lib/prisma";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";

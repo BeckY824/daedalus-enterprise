@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { 折叠合同与财务 } from "../src/lib/project/money-fold";
+import { 折叠合同与财务 } from "../src/lib/project-core/money-fold";
 
 const 空 = { 定金: null, 合同: null, 居间费: null, 其他费用: null, 可开票手改: null, 本节点必填: [] as string[] };
 

@@ -7,7 +7,7 @@ import { 同名带邮箱 } from "@/lib/utils";
 import { 提成公式键, 提成范围of, type 提成范围 } from "@/packs/finance/lib/commission";
 import { 能配每人提成比例, 读按人提成比例 } from "@/packs/finance/lib/commission-db";
 import { 提成项目数 } from "@/packs/finance/lib/commission-tiers-db";
-import { 结算口径开关 } from "@/lib/project/settle-pick-switch";
+import { 结算口径开关 } from "@/lib/project-core/settle-pick-switch";
 import { 看到的版本of, 规整存的公式 } from "@/packs/finance/lib/commission-formula";
 import { 读公式费用项们 } from "@/packs/finance/lib/commission-formula-db";
 import type { 公式设置 } from "@/packs/finance/lib/commission-formula-words";

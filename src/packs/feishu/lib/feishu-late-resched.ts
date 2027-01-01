@@ -8,7 +8,7 @@ import { 包库 } from "@/lib/pack-db";
 import { getBusiness } from "@/lib/business";
 import { 认改期 } from "@/lib/agent/plan-reschedule";
 import { 实词对得上 } from "@/lib/agent/plan-same-thing";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import type { Proposal } from "@/lib/agent/proposals";
 
 import type { 原有记 } from "@/packs/feishu/lib/feishu-late-resched-words";

@@ -25,7 +25,7 @@ import { 编辑项目, 记项目沟通Action, 改项目沟通 } from "@/app/(app
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 版本冲突 } from "@/lib/edit-version";
-import { 文字格改动, 沟通正文改动, 钱格改动 } from "@/lib/project/inline-edit";
+import { 文字格改动, 沟通正文改动, 钱格改动 } from "@/lib/project-core/inline-edit";
 import { 合并附件 } from "@/lib/attachment-rules";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 其他费用已迁出话 } from "@/lib/project/profile-rules";

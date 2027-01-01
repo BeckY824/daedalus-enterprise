@@ -2,7 +2,7 @@
  * 项目组卡片（11-03 B5-2 / B5-4）：换角色后说「已改成 X」；拒绝过的人再邀，角色默认带上次的。
  */
 import { describe, it, expect } from "vitest";
-import { 换角色提示, 再邀默认角色 } from "@/lib/project/team-ui";
+import { 换角色提示, 再邀默认角色 } from "@/lib/project-core/team-ui";
 
 const 角色们 = [
   { id: "r1", name: "技术支持", active: true },

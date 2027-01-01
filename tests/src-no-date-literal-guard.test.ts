@@ -1,6 +1,6 @@
 /**
  * 守卫（12-05 用户：代码里不写死日历日期、不写「到某日自动生效 / 失效」）：src 下不许出现 `new Date("20xx-…")` / `new Date(20xx, …)` / `Date.UTC(20xx…)` 这类日期字面量。
- * 起点 / 起日要存 Setting（部署迁移补原值，见 migrations/20261205*.sql、src/lib/project/pending-claim-start.ts），读不到时写清取舍。
+ * 起点 / 起日要存 Setting（部署迁移补原值，见 migrations/20261205*.sql、src/lib/project-core/pending-claim-start.ts），读不到时写清取舍。
  * 白名单（只许这些文件）：
  *   - src/lib/enterprise/cn-workday.ts：国务院放假安排表是数据，写在 `["2026-01-01", …]` 字符串数组里，不构造 Date 字面量（现在不命中；真要在这里写 new Date("20xx-") 才用得上白名单）
  *   - src/lib/mcp/rpc.ts：协议版本串 "2025-06-18" 等，不是日期逻辑，也不构造 Date

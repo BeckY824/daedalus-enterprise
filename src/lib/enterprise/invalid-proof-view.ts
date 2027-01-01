@@ -15,7 +15,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
-import { 看得到的客户 } from "@/lib/project/db"; import { 项目在公海 } from "@/lib/project/pool-cond";
+import { 看得到的客户 } from "@/lib/project/db"; import { 项目在公海 } from "@/lib/project-core/pool-cond";
 import { 读组织, 权限组织 } from "./org";
 import { 能看项目, 能管公海, 只看的人 } from "./permissions";
 import { 在公海的客户们 } from "./phone-mask";

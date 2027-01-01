@@ -1,5 +1,5 @@
 import { 动作出错话 } from "@/lib/stale-deploy";
-import type { 位置 } from "@/lib/project/nodes";
+import type { 位置 } from "@/lib/project-core/nodes";
 import { 看板推进预检 } from "../actions";
 
 /**

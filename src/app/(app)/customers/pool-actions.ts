@@ -68,7 +68,7 @@ import { Prisma } from "@/generated/prisma";
 import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 import { 客户退回前查联系方式, 退回号码种类表, 退回微信撞号, 退回写回微信, 记退回写回, type 微信写回痕 } from "@/lib/enterprise/return-contact-check";
-import { 还负责人 } from "@/lib/project/owner-write";
+import { 还负责人 } from "@/lib/project-core/owner-write";
 import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育, 培育有低价话 } from "@/lib/project/nurture";
 import { 系统分配方式 } from "@/lib/project/proj-fields";
 import { 写项目公海捞取, 改项目分配方式 } from "@/lib/enterprise/pool-way";

@@ -9,7 +9,7 @@ import { 可选项 } from "@/lib/enterprise/dict";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view";
-import { 重复咨询来源 } from "./system-created"; import { 项目不在公海 } from "./pool-cond";
+import { 重复咨询来源 } from "./system-created"; import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 分段查 } from "../sql-chunk";
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
 import { 项目合并单们 } from "@/lib/enterprise/project-merge-guard";

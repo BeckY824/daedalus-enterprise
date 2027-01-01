@@ -7,8 +7,8 @@
  * 称呼定一种（OrgTab「只有总管理能改」、IdentityTabs「总管理（系统管理员）」）：见 改的人 / 只有总管理能改
  */
 
-import { 原底价名, 结算底价名 } from "@/lib/project/settle-names";
-import { 谁能配比例 } from "@/lib/project/commission-rate-words"; // 纯常量文件（不碰库），浏览器包里也安全
+import { 原底价名, 结算底价名 } from "@/lib/project-core/settle-names";
+import { 谁能配比例 } from "@/lib/project-core/commission-rate-words"; // 纯常量文件（不碰库），浏览器包里也安全
 import { AI页签名 } from "@/lib/ai-tab-name";
 
 /** 身份名：谁能改这些开关 */

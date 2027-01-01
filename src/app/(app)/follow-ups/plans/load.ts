@@ -9,7 +9,7 @@ import { 带过来的客户 } from "@/lib/options";
 import { 取计划页 } from "@/lib/plans-page";
 import { 压轻 } from "@/lib/plans-light";
 import { 读每组 } from "@/lib/plans-groups";
-import { 进行中有下一步 } from "@/lib/project/next-step-time";
+import { 进行中有下一步 } from "@/lib/project-core/next-step-time";
 import { 北京今天零点 } from "@/lib/roster-week";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, 只读角色, 只看的人, 只看某人要改话 } from "@/lib/enterprise/permissions";

@@ -11,13 +11,13 @@
  */
 import { 改项目们 } from "@/lib/pack-write/project";
 import { 查通知, 记操作, 存通知, 改通知们, 查一条通知 } from "@/lib/pack-write/notice";
-import { 补底价键 } from "@/lib/project/rate-keys"; import { 只有总管理能改话 } from "@/lib/project/commission-rate-words"; import { 事务里读 } from "@/lib/pack-read";
+import { 补底价键 } from "@/lib/project-core/rate-keys"; import { 只有总管理能改话 } from "@/lib/project-core/commission-rate-words"; import { 事务里读 } from "@/lib/pack-read";
 import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
-import { 底价名, 结算底价名 } from "@/lib/project/settle-names";
+import { 底价名, 结算底价名 } from "@/lib/project-core/settle-names";
 import { randomUUID } from "node:crypto";
 import { 是币种, 金额 as 金额格式 } from "@/lib/currency";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 同名们 } from "@/lib/project/stage-dict";
+import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -26,13 +26,13 @@ import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管�
 import { 财务收件人们 } from "@/packs/finance/lib/board/recipients";
 import { 财务收件于, 能看的财务 } from "@/packs/finance/lib/board/finance-send";
 import { 底价低了告财务 } from "@/packs/finance/lib/board/base-price-tell";
-import { 是交付 } from "@/lib/project/nodes";
+import { 是交付 } from "@/lib/project-core/nodes";
 import { 只读按线, 管理员看全部, 只读角色, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 在财务名单, 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "@/lib/project/order-amount";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 结算口径开关, 隐底价开着 } from "@/lib/project/settle-pick-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 结算口径开关, 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
 import { 看全部, 结算写, 比例写 } from "@/lib/team-scope";
-import { 订单底价谁填话, 本人填过底价话, 不用底价话, 公式不能写底价话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 没固定原因, 分档坏话, 分档坏后话 } from "@/lib/project/settle-words";
+import { 订单底价谁填话, 本人填过底价话, 不用底价话, 公式不能写底价话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 没固定原因, 分档坏话, 分档坏后话 } from "@/lib/project-core/settle-words";
 import { 补固定名下, type 补固定条 } from "@/packs/finance/lib/commission-autofix";
 import { 格of, 读对象, 费用没填话, 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改, type 缺费项 } from "@/packs/finance/lib/commission-formula-calc";
 import { 公式引用, 看到的版本of, type 存的公式 } from "@/packs/finance/lib/commission-formula";

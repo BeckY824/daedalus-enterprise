@@ -1,7 +1,7 @@
 "use client";
 
-import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
-import { 选择器取值 } from "@/lib/project/next-step-time";
+import { 下一步选择器属性 } from "@/lib/project-core/next-step-picker";
+import { 选择器取值 } from "@/lib/project-core/next-step-time";
 import { useState } from "react";
 import { Button, Input, Modal } from "antd";
 import { WhyOff } from "@/components/SchemeC";

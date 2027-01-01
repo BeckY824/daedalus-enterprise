@@ -4,7 +4,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import { Button, Checkbox, Popover } from "antd";
 import { useFocusLoop } from "@/components/FocusLoop";
 import { fmtDateTime } from "@/lib/utils";
-import { 不能标已开票话, type 已开票格, type 已开票记录 } from "@/lib/project/invoiced-words";
+import { 不能标已开票话, type 已开票格, type 已开票记录 } from "@/lib/project-core/invoiced-words";
 
 /** 变更记录一条：「何时 谁 标为已开票（负责人 X；原来 Y 何时 勾的）」 */
 const 记录字 = (r: 已开票记录) => `${fmtDateTime(r.何时)} ${r.谁} ${r.文}${r.因.length ? `（${r.因.join("；")}）` : ""}`;

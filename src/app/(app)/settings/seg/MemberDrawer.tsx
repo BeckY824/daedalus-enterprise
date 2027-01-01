@@ -13,7 +13,7 @@ import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 没改话 } from "@/lib/disabled-why";
 import { useBusiness } from "@/lib/business-client";
-import { 三阶段 } from "@/lib/project/member-count";
+import { 三阶段 } from "@/lib/project-core/member-count";
 import BizRoleSelect from "../BizRoleSelect";
 import { 设成员, 设只看某人, type 成员改动 } from "../org-actions";
 import type { 组织架构 } from "../OrgTab";
