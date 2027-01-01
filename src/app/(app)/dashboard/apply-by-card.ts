@@ -4,7 +4,7 @@ import type { Proposal } from "@/lib/agent/proposals";
 import { 卡写记号, 卡摘要, 读卡记号, 补卡撤销, 排队办, 认卡号 } from "@/lib/biz-core/ai-card-once";
 import { 记确认 } from "@/lib/biz-core/ai-card-trace";
 import { 认段料, 重记话 } from "@/lib/enterprise/chat-segment";
-import { 已记下, 没写成 } from "@/lib/enterprise/ai-card-seen";
+import { 已记下, 没写成 } from "@/lib/flows/ai-card-seen";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
 import type { ApplyResult, 确认选项 } from "./apply";
 

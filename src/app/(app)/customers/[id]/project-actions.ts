@@ -58,7 +58,7 @@ import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
 import { 新项目起点 } from "@/lib/biz-core/first-node-db";
 import { 记卡记号, 记分配完, 带分配 } from "@/lib/biz-core/ai-card-once";
-import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/project/after-create-assign";
+import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/flows/after-create-assign";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 项目分给你通知, 同事待分配随客户通知, type 留下的活 } from "@/lib/enterprise/notice-sources";

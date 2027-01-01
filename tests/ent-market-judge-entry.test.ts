@@ -28,7 +28,7 @@ import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 写市场判定开关 } from "@/lib/biz-core/market-judge";
 import { 市场判定步, 市场终止成功提示, 终止占位话 } from "@/lib/biz-core/market-judge-core";
-import { 暂不分配提示 } from "@/lib/project/after-create-assign";
+import { 暂不分配提示 } from "@/lib/flows/after-create-assign";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 读验证痕们 } from "@/lib/project/list";

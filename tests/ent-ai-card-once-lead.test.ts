@@ -6,8 +6,8 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "S
 vi.mock("@/lib/attachment-upload", () => ({ 传附件: async () => ({ ok: false, error: "网络断了" }), 预备附件: () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/project/after-create-assign", async (原) => {
-  const m = await 原<typeof import("@/lib/project/after-create-assign")>();
+vi.mock("@/lib/flows/after-create-assign", async (原) => {
+  const m = await 原<typeof import("@/lib/flows/after-create-assign")>();
   return { ...m, 建好再分: (...a: Parameters<typeof m.建好再分>) => { if (mocks.分配坏-- > 0) throw new Error("分配这步断了"); return m.建好再分(...a); } };
 });
 

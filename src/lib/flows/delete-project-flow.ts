@@ -5,7 +5,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能删除, 能删一些 } from "@/lib/biz-core/permissions";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 项目删除拦, 删项目内 } from "@/lib/project/delete-project";
+import { 项目删除拦, 删项目内 } from "@/lib/flows/delete-project";
 import { 核直接删, 直接删门槛, 直接删登记, 通知申请作废, type 作废行 } from "@/lib/enterprise/delete-request-core";
 import { 请归原因 } from "@/lib/enterprise/reason-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";

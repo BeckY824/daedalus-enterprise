@@ -13,7 +13,7 @@ import { 整批超上限 } from "@/lib/project-core/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 公海客户原负责人是 } from "@/lib/biz-core/owner-log-db";
-import { 离职转给接手人, 离职带走一批客户 } from "@/lib/project/offboard-move";
+import { 离职转给接手人, 离职带走一批客户 } from "@/lib/enterprise/offboard-move";
 import { 规则开着 } from "@/lib/biz-core/rules";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 建留下判 } from "@/lib/project-core/carry-stay";

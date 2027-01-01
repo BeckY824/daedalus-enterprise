@@ -18,7 +18,7 @@
 import { 认首条联系人, 归闸 } from "@/lib/biz-core/follow-contact-gate";
 import { 建时记进程 } from "@/lib/project-core/process-note";
 import type { Prisma } from "@/generated/prisma";
-import { 默认币种 } from "../currency";
+import { 默认币种 } from "@/lib/currency";
 import { 新项目起点 } from "@/lib/biz-core/first-node-db";
 import { 项目名上限, type 规整好的沟通 } from "@/lib/project-core/wizard";
 import { 新项目默认值 } from "@/lib/project-core/proj-fields";
