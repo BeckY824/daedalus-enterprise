@@ -125,7 +125,7 @@ describe("客户的话不进日志", () => {
       expect(行, "日志拼了回答原文").not.toMatch(/\$\{text\.slice/);
       expect(行, "日志拼了「工具:参数」").not.toMatch(/\$\{签名/);
       expect(行, "日志拼了模型原始输出").not.toMatch(/JSON\.stringify\(raw\)|JSON\.stringify\(args\)|\$\{thought/);
-      expect(行, "日志拼了问句").not.toMatch(/\$\{(question|q|问句)\b/);
+      expect(行, "日志拼了问句").not.toMatch(/\$\{(question|q|问句)(?![\p{L}\p{N}_])/u);
     }
   });
 });
