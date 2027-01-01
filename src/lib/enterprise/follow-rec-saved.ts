@@ -6,7 +6,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 主题写, 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
-import { 认附件父记录 } from "@/app/api/attachments/access";
+import { 认附件父记录 } from "@/lib/biz-core/attach-parent-enroll";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 给人看的文件名, 给人看的文字 } from "./recording/rec";
 import { 文件名打码 } from "@/lib/biz-core/notice-mask";

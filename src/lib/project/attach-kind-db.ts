@@ -5,7 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 视图写拦 } from "@/lib/biz-core/view-as";
-import { 认附件父记录 } from "@/app/api/attachments/access";
+import { 认附件父记录 } from "@/lib/biz-core/attach-parent-enroll";
 import { 算必填的项目附件分类 } from "@/lib/biz-core/customer-v2";
 import { 项目口 } from "@/packs/project-steps";
 import { 记这个项目的自动推进 } from "@/lib/project/auto-advance";

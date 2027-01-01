@@ -264,7 +264,7 @@ export async function 真挂依赖(我: { id: string; name: string; email?: stri
     import("@/lib/pack-db"),
     import("@/lib/attachments"),
     import("@/lib/audit"),
-    import("@/app/api/attachments/access"),
+    import("@/lib/biz-core/attach-parent-enroll"),
   ]);
   const prisma = 包库("飞书");
   return {
@@ -310,7 +310,7 @@ export async function 撤附件(附件id: string, 我: { id: string; name: strin
     import("@/lib/pack-db"),
     import("@/lib/attachments"),
     import("@/lib/audit"),
-    import("@/app/api/attachments/access"),
+    import("@/lib/biz-core/attach-parent-enroll"),
     import("@/lib/attachment-rules"),
   ]);
   const prisma = 包库("飞书");
