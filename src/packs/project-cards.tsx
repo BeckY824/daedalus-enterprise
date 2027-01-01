@@ -7,7 +7,7 @@ import type { ComponentType } from "react";
 import { 装着 } from "./installed";
 import { 停用行 } from "@/components/PackPausedBar";
 import { 包停了 } from "@/lib/packs-off";
-import { 收款只读, 发票只读, 提成只读, 合同只读 } from "@/packs/finance/ui/paused-props";
+import { 收款只读, 发票只读, 提成只读 } from "@/packs/finance/ui/paused-props";
 import { ProjectContractsCard } from "@/app/(app)/projects/[id]/ProjectContractsCard";
 import type { 包名 } from "@/lib/pack-slots";
 import { ProjectPaymentsCard } from "@/packs/finance/ui/projects/id/finance/PaymentsCard";
@@ -54,8 +54,8 @@ export function 财务卡口of(装: (包: 包名) => boolean = 装着) {
     AcceptDayCell: 壳(AcceptDayCell),
     ProjectCommissionCard: 壳(停壳(ProjectCommissionCard, 提成只读)),
     ProjectInvoiceCard: 壳(停壳(ProjectInvoiceCard, 发票只读)),
-    /* 合同卡是底座的，没装财务照样摆；停着财务时一样只能看 */
-    ProjectContractsCard: 停壳(ProjectContractsCard, 合同只读),
+    /* 合同卡是底座的：没装、停着财务都照常能用，签合同是订单往下走的必经一步 */
+    ProjectContractsCard,
     /* 金额几行是直接调用的函数，不是组件：照样调用，免得卡身里多一层 */
     摆金额总览卡: (p: Parameters<typeof 摆金额总览卡>[0]): boolean => 装("财务") && 摆金额总览卡(p),
     预计成交行: (c: 金额格上下文) => (装("财务") ? 预计成交行(c) : null),

@@ -94,7 +94,7 @@ describe("项目详情的财务卡", () => {
 
   it("停财务：写旗全关，数据照传，卡上面一行原因", () => {
     停("财务");
-    for (const 名 of 名们) {
+    for (const 名 of 名们.filter((x) => x !== "ProjectContractsCard")) {
       const 出 = 画卡(名);
       expect(出, 名).toContain(停用话("财务"));
       expect(出.endsWith("卡"), 名).toBe(true);
@@ -102,8 +102,9 @@ describe("项目详情的财务卡", () => {
     }
     画卡("ProjectPaymentsCard");
     expect((收到.值 as { 回款们: number[] }).回款们).toEqual([1]);
-    画卡("ProjectContractsCard");
-    expect((收到.值 as { 数据: { 合同们: number[] } }).数据.合同们).toEqual([1]);
+    // 合同是底座的，停财务不拦签合同
+    expect(画卡("ProjectContractsCard")).toBe("卡");
+    expect(收到.值).toEqual(入参.ProjectContractsCard);
   });
 
   it("停了又打开：原因行没了，按钮的旗回来", () => {
