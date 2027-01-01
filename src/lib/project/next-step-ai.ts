@@ -14,7 +14,7 @@ import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能看项目, 带已加入, 权限项目选 } from "@/lib/biz-core/permissions";
 import { 创建人只读看带豁免 } from "@/lib/biz-core/pool-owner";
-import { 抹联系方式 } from "@/lib/agent/prebrief";
+import { 抹联系方式 } from "@/lib/biz-core/scrub-contact";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 import { 进行中有下一步, 下一步墙钟 } from "@/lib/project-core/next-step-time";
