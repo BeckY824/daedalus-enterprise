@@ -10,6 +10,7 @@
  * 求不出来（用到页面对象、回调参数、别的模块）、写了 module.exports / exports.x（含 Proxy）、export * 、
  * 一句 export 也没有（esbuild 当 CommonJS，缺名只警告）。没被用例桩接住的 "use server" 文件由
  * tests/setup-ui-server-actions.ts 按源码自动补全，本来就不会缺。
+ * 分不清哪个包用哪套桩的整份不核少导出：写了两个以上插件 setup(…)（含 helpers 里的），或引了别的带 esbuild 的公用文件（*-kit 之类）。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -194,8 +195,11 @@ function 读(文件: string, 源: string) {
     if (t && /createRoot|hydrateRoot|\.render\(/.test(t)) {
       for (const m of t.matchAll(/(?:from\s*|import\s*\(?\s*)["']((?:@\/|\.{1,2}\/|src\/|\/)[^"'\n]+|0[^"'\n]*)["']/g)) 入口.push(m[1]);
     }
-    if (ts.isStringLiteralLike(n) && /^(\.\/)?src\/.+\.tsx?$/.test(n.text) && /entryPoints|path\.(resolve|join)/.test(n.parent.getText(s).slice(0, 80) + n.parent.parent.getText(s).slice(0, 80))) {
-      入口.push("./" + n.text.replace(/^\.\//, ""));
+    // 只认 entryPoints 里的源码路径：别处的 path.resolve("src/…") 多是读源码做断言，当入口会走到不进包的文件
+    if (ts.isStringLiteralLike(n) && /^(\.\/)?src\/.+\.tsx?$/.test(n.text)) {
+      for (let p: ts.Node = n.parent; p; p = p.parent) {
+        if (ts.isPropertyAssignment(p) && p.name.getText(s) === "entryPoints") 入口.push("./" + n.text.replace(/^\.\//, ""));
+      }
     }
   });
   if (!入口.length && 桩.length) {
@@ -256,11 +260,20 @@ const 解 = (i: string, 从: string) => {
 export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8")): { 对不上: 对不上[]; 认不出: string[]; 无名: boolean; 缺名: string[]; 看不透: string[] } | null {
   if (!/esbuild|helpers\/project-detail-page/.test(源)) return null;
   const r = 读(文件, 源);
+  const 打包数 = (x: string) => x.match(/\bsetup\s*\(/g)?.length ?? 0;
+  let 插件数 = 打包数(源);
+  const 别处打包 = r.引.some((x) => {
+    if (!x.startsWith(".") || x.startsWith("./helpers/")) return false;
+    const f = path.resolve(path.dirname(文件), `${x}.ts`);
+    return fs.existsSync(f) && /from ["']esbuild["']/.test(fs.readFileSync(f, "utf8"));
+  });
   // action-stubs 是工具函数，不是某份用例的桩
   for (const i of r.引.filter((x) => x.startsWith("./helpers/") && !x.endsWith("action-stubs"))) {
     const f = path.resolve(path.dirname(文件), `${i}.ts`);
     if (!fs.existsSync(f)) continue;
-    const h = 读(f, fs.readFileSync(f, "utf8"));
+    const 文 = fs.readFileSync(f, "utf8");
+    插件数 += 打包数(文);
+    const h = 读(f, 文);
     r.桩.push(...h.桩);
     r.入口.push(...h.入口);
     r.认不出.push(...h.认不出);
@@ -291,7 +304,7 @@ export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8"))
   }
   const 缺名: string[] = [];
   const 看不透: string[] = [];
-  for (const [x, 按写法] of 要过) {
+  for (const [x, 按写法] of 别处打包 || 插件数 > 1 ? [] : 要过) {
     const 有 = x.全();
     if (!有) {
       看不透.push(x.位);

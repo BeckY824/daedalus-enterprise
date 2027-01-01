@@ -192,10 +192,20 @@ it("桩缺名报得出来，补齐、看不透的不报，两条都接得住认�
       `import { build } from "esbuild"; ${桩们} const 入 = 'import "@/packs/channels/ui/ChannelsView"; createRoot';`,
     )!.缺名.filter((x) => x.includes("next/navigation"));
   const 接 = (内容: string) => `stub(/^next\\/navigation$/, ${内容});`;
-  expect(样(接(`"export const 无关=1;"`))[0]).toMatch(/^x-ui\.test\.ts：next\/navigation（桩在 .+）：缺 useRouter/);
+  expect(样(接(`"export const 无关=1;"`))[0]).toMatch(/^x-ui\.test\.ts：next\/navigation（桩在 .+）：缺 .*useRouter/);
   expect(样(接(`"export const useRouter=1,useSearchParams=1,usePathname=1,useParams=1,redirect=1,notFound=1;"`))).toEqual([]);
   for (const 透 of [`"module.exports=new Proxy({},{get:()=>1});"`, `"export * from 'x';"`, `""`, "造()"]) expect(样(接(透))).toEqual([]);
   expect(样(接(`"module.exports={};"`) + 接(`"export const 无关=1;"`))).toEqual([]);
+  // 两套插件分不清哪个包用哪条桩，不核
+  expect(样(接(`"export const 无关=1;"`) + " const a={setup(b){}}, c={setup(b){}};")).toEqual([]);
+});
+
+it("读源码做断言的路径不当入口，entryPoints 里的才算", () => {
+  const 样 = (打包: string) =>
+    核用例(path.join(__dirname, "x-ui.test.ts"), `import { build } from "esbuild"; stub(/^无$/, ""); ${打包}`)?.缺名 ?? null;
+  const 文件 = 'path.resolve("src/packs/channels/ui/ChannelsView.tsx")';
+  expect(样(`readFileSync(${文件}, "utf8");`)).toBeNull();
+  expect(样(`build({ entryPoints: [${文件}] });`)).toEqual([]);
 });
 
 it("模板开头是变量紧接 export 的桩、项目移交桩调用处手写的名字都取得到", () => {
