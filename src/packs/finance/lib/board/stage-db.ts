@@ -38,7 +38,6 @@ export { 阶段话 };
 
 export type 阶段操作人 = 谁 & { name: string };
 type 错 = { ok: false; error: string };
-export type { 加回标记 };
 const 拒 = (error: string): 错 => ({ ok: false, error });
 type Tx = 包库型<"财务">;
 
