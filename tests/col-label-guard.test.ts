@@ -39,7 +39,7 @@ describe("源码守卫", () => {
       const p = `${d}/${f.name}`;
       if (f.isDirectory()) 走(p);
       else if (/View\.tsx$|DataList\.tsx$/.test(f.name)) {
-        fs.readFileSync(p, "utf8").split("\n").forEach((l, i) => { if (/\b(c|col|column|列)\.title\b/.test(l) && /String\(|\$\{|\.join\(/.test(l) && !/c\.title === ""/.test(l)) 坏.push(`${p}:${i + 1}`); });
+        fs.readFileSync(p, "utf8").split("\n").forEach((l, i) => { if (/(?<![\p{L}\p{N}_])(c|col|column|列)\.title\b/u.test(l) && /String\(|\$\{|\.join\(/.test(l) && !/c\.title === ""/.test(l)) 坏.push(`${p}:${i + 1}`); });
       }
     } };
     走("src/app"); 走("src/components"); 走("src/packs");
