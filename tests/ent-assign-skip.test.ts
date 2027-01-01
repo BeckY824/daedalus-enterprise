@@ -15,7 +15,8 @@ import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 自动分配线索, 撤销自动分配, 设自动分配参与 } from "@/app/(app)/leads/assign-actions";
-import { 挑接手人, 起算补, 月份, 自动分配不参与key, 不设配额key, 企划线索计数key, type 候选人 } from "@/lib/enterprise/lead-assign";
+import { 挑接手人, 起算补, 月份, 自动分配不参与key, 不设配额key, 企划线索计数key, 起算时刻key, type 候选人 } from "@/lib/enterprise/lead-assign";
+import { 读挑人底子 } from "@/lib/enterprise/assign-eta";
 import { 挑并照记, 加照记, 读照记, 写照记, 退照记, 清照记日常, 照记key } from "@/lib/enterprise/assign-skip";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -313,6 +314,123 @@ describe("连库", () => {
       }
     }
   });
+
+  /**
+   * 经 读挑人底子 的 排位 走（停接、暂停、起算时刻都从库里读）；分配行自己记，时钟从固定时刻起每步加 1 秒。
+   * 建号时间挪到很早：只有「回来」的人才补
+   */
+  async function 排位台() {
+    const 月 = 月份(固定);
+    let 钟 = 刻;
+    let 第 = 0;
+    const 行: { toUserId: string; at: Date }[] = [];
+    await prisma.user.updateMany({ data: { createdAt: new Date(0) } });
+    const 名 = new Map([[甲, "甲"], [乙, "乙"], [丙, "丙"]]);
+    const 记几条 = (u: string, n: number) => { for (let i = 0; i < n; i++) 行.push({ toUserId: u, at: new Date((钟 += 1000)) }); };
+    const 排好 = async (在: string[]) => {
+      const 底 = await 读挑人底子(在, 月);
+      return { 候选: 底.排位(undefined, 行), 停接: 底.停接 };
+    };
+    const 分一条 = async (在: string[]) => {
+      const { 候选, 停接 } = await 排好(在);
+      const r = 挑并照记(候选, 无, 停接, true, true, 钟 + 1);
+      if (r.谁) 记几条(r.谁, 1);
+      else 钟 += 1000;
+      await 写照记(prisma, r.照记, 月, `行${++第}`, 钟);
+      return r.谁 ? 名.get(r.谁)! : "无";
+    };
+    const 段 = async (在: string[], n: number) => {
+      let 串 = "";
+      for (let i = 0; i < n; i++) 串 += await 分一条(在);
+      return 串;
+    };
+    const 回来 = (u: string) => setSetting(起算时刻key, { [u]: new Date((钟 += 1000)).toISOString() });
+    const 接收 = (u: string, 开: boolean) => 存本人接收(u, { 接收: 开 });
+    return { 记几条, 排好, 分一条, 段, 回来, 接收 };
+  }
+  const 连拿三条 = /(甲甲甲|乙乙乙|丙丙丙)/;
+
+  it("甲：三人池起始 10 条和 20 条，回来一人后另一人停再开，没人连拿超过 2 条", async () => {
+    const 台 = await 排位台();
+    const 在 = [甲, 乙, 丙];
+    台.记几条(甲, 10);
+    台.记几条(乙, 20);
+    await 台.回来(丙);
+    expect(await 台.段(在, 4)).not.toMatch(连拿三条);
+    await 台.接收(甲, false);
+    await 台.段(在, 10); // 停着的时候只剩条数少的丙能补上，乙本来就多
+    await 台.接收(甲, true);
+    expect(await 台.段(在, 20)).not.toMatch(连拿三条);
+  });
+
+  it("乙：两人池，一人停时没别人，再开没人连拿超过 2 条", async () => {
+    const 台 = await 排位台();
+    const 在 = [甲, 丙];
+    台.记几条(甲, 20);
+    await 台.回来(丙);
+    expect(await 台.段(在, 4)).not.toMatch(连拿三条);
+    await 台.接收(甲, false);
+    expect(await 台.段(在, 10)).toBe("丙".repeat(10));
+    await 台.接收(甲, true);
+    expect(await 台.段(在, 20)).not.toMatch(连拿三条);
+  });
+
+  it("两人同时停又先后开，没人连拿超过 2 条", async () => {
+    const 台 = await 排位台();
+    const 在 = [甲, 乙, 丙];
+    台.记几条(甲, 10);
+    台.记几条(乙, 20);
+    await 台.回来(丙);
+    await 台.段(在, 4);
+    await 台.接收(甲, false);
+    await 台.接收(乙, false);
+    await 台.段(在, 10);
+    await 台.接收(甲, true);
+    expect(await 台.段(在, 12)).not.toMatch(连拿三条);
+    await 台.接收(乙, true);
+    expect(await 台.段(在, 20)).not.toMatch(连拿三条);
+  });
+
+  it("管理员暂停的人不进基数", async () => {
+    const 台 = await 排位台();
+    台.记几条(甲, 10);
+    台.记几条(乙, 20);
+    await setSetting(自动分配不参与key, { [甲]: "暂停" });
+    await 台.回来(丙);
+    expect((await 台.排好([甲, 乙, 丙])).候选.find((c) => c.userId === 丙)!.补).toBe(20);
+  });
+
+  it("随机停接 / 打开 / 来线索（起始条数有齐有不齐），中途有人回来：排序条数的最大差不超过起始差（至少 1）", async () => {
+    for (let 种子 = 1; 种子 <= 16; 种子++) {
+      await prisma.setting.deleteMany({ where: { key: { in: [照记key, 起算时刻key] } } });
+      for (const u of [甲, 乙, 丙]) await 存本人接收(u, { 接收: true });
+      let x = 种子;
+      const 随机 = (n: number) => (x = (x * 48271) % 2147483647) % n;
+      const 台 = await 排位台();
+      const 起始 = 种子 <= 8 ? [0, 0] : [随机(8), 随机(8)];
+      台.记几条(甲, 起始[0]);
+      台.记几条(乙, 起始[1]);
+      const 限 = Math.max(1, Math.abs(起始[0] - 起始[1]));
+      const 在 = [甲, 乙];
+      const 停 = new Set<string>();
+      const 序: string[] = [`起始 ${起始.join("/")}`];
+      const 回来步 = 5 + 随机(20);
+      for (let i = 0; i < 40; i++) {
+        if (i === 回来步) { await 台.回来(丙); 在.push(丙); 序.push("丙回来"); }
+        if (随机(4) === 0) {
+          const n = 随机(在.length);
+          const 开 = 停.delete(在[n]);
+          if (!开) 停.add(在[n]);
+          await 台.接收(在[n], 开);
+          序.push(`${开 ? "开" : "停"}${"甲乙丙"[n]}`);
+          continue;
+        }
+        序.push(`分${await 台.分一条(在)}`);
+        const 数 = (await 台.排好(在)).候选.map((c) => c.已分);
+        expect(Math.max(...数) - Math.min(...数), `种子 ${种子}：${序.join(" ")}`).toBeLessThanOrEqual(限);
+      }
+    }
+  }, 60_000);
 });
 
 describe("起算补只认起算那一刻以前的照记", () => {
@@ -379,30 +497,4 @@ describe("起算补只认起算那一刻以前的照记", () => {
     expect((await 读照记(月)).A).toBeUndefined();
   });
 
-  it("随机停接 / 打开 / 来线索，中途有人回来：排序用的条数任何两人相差不超过 1", async () => {
-    for (let 种子 = 1; 种子 <= 12; 种子++) {
-      await prisma.setting.deleteMany({ where: { key: 照记key } });
-      let x = 种子;
-      const 随机 = (n: number) => (x = (x * 48271) % 2147483647) % n;
-      const 台 = 台子();
-      const 在 = ["A", "B"];
-      const 停 = new Set<string>();
-      const 序: string[] = [];
-      const 回来步 = 5 + 随机(30);
-      for (let i = 0; i < 60; i++) {
-        if (i === 回来步) { 台.回来("C"); 在.push("C"); 序.push("C回来"); }
-        if (随机(4) === 0) {
-          const 谁 = 在[随机(在.length)];
-          // A、B 不同时停接：两人都停时起算补没有基数可比（停接的人不当基数，既有口径），不在本条查
-          const 另一位停着 = 谁 !== "C" && 停.has(谁 === "A" ? "B" : "A");
-          if (!停.delete(谁) && !另一位停着) 停.add(谁);
-          序.push(`切${谁}`);
-          continue;
-        }
-        序.push(`分${await 台.分一条(在, 停)}`);
-        const 数 = (await 台.排好(在, 停)).map((c) => c.已分);
-        expect(Math.max(...数) - Math.min(...数), `种子 ${种子}：${序.join(" ")}`).toBeLessThanOrEqual(1);
-      }
-    }
-  });
 });
