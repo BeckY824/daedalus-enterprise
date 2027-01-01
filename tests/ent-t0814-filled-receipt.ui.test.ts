@@ -150,3 +150,24 @@ it("什么都没填：不出回执", async () => {
     expect(await page.getByTestId("profile-suggest-host").count()).toBe(0);
   } finally { await page.close(); }
 });
+
+it("回执还在路上时那条沟通已经撤了：到了也不再弹「已填进项目」；别的号照弹（T-1884）", async () => {
+  const page = await 开(390, 回执);
+  try {
+    const 卡 = page.getByTestId("profile-filled-receipt");
+    await 卡.waitFor();
+    const 先喊后到 = (号: string) => page.evaluate(([撤销, 号]) => {
+      window.dispatchEvent(new CustomEvent("ent-profile-undone", { detail: { ...撤销, 号, 全退: true, 退了: ["budgetLevel"], 没退: [] } }));
+      window.dispatchEvent(new CustomEvent("ent-profile-suggest", { detail: { projectId: "p1", followUpId: "f2" } }));
+    }, [回执.撤销!, 号] as const);
+    const 回来 = () => page.waitForResponse("**/api/profile-suggest");
+    await Promise.all([回来(), 先喊后到("别的号")]);
+    await expect.poll(() => 卡.count()).toBe(2);
+    await 卡.last().getByLabel("收起这条回执").click();
+    await expect.poll(() => 卡.count()).toBe(1);
+    await Promise.all([回来(), 先喊后到(回执.撤销!.号)]);
+    await page.getByTestId("profile-filled-undone").waitFor();
+    await page.clock.runFor(500);
+    expect(await 卡.count()).toBe(1);
+  } finally { await page.close(); }
+});
