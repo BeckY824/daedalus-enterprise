@@ -68,7 +68,7 @@ async function open(宽 = 1366) {
   await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://proj.test"); await page.addStyleTag({ content: 读全局样式() });
   /* 真页面 projects/[id]/page.tsx 引的几份，同它的顺序（时间线样式是 T-0727 拆出来的，不载手机上会被撑宽） */
-  for (const f of ["customers/[id]/detail-1210", "projects/[id]/contract-card", "projects/[id]/timeline", "projects/[id]/proof-card", "projects/[id]/fee-card"]) await page.addStyleTag({ content: 读样式文件(`(app)/${f}.css`) });
+  for (const f of ["../../components/customer/detail-1210", "projects/[id]/contract-card", "projects/[id]/timeline", "projects/[id]/proof-card", "projects/[id]/fee-card"]) await page.addStyleTag({ content: 读样式文件(`(app)/${f}.css`) });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __render: (x: boolean) => void }).__render(true));
   await page.getByText("进程变更").first().waitFor();

@@ -15,8 +15,8 @@ const 路 = (f: string) => (f.startsWith("components/") ? "src/" : A) + f;
 describe("T-0471 余下表单：没填好红字在格下，键不浮第二句", () => {
   const 们: [string, number][] = [
     ["customers/[id]/ContactForm.tsx", 1],
-    ["customers/[id]/PlanForm.tsx", 1],
-    ["customers/[id]/TaskForm.tsx", 1],
+    ["components/customer/PlanForm.tsx", 1],
+    ["components/customer/TaskForm.tsx", 1],
     ["customers/[id]/CompletePlanModal.tsx", 1],
     ["customers/[id]/ContractForm.tsx", 1],
     ["components/project/BlockerPanel.tsx", 2],
