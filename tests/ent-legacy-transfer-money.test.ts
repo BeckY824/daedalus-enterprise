@@ -11,8 +11,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 罐.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
-vi.mock("@/lib/biz-core/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
+vi.mock("@/lib/view-as-core", async (原) => {
+  const m = await 原<typeof import("@/lib/view-as-core")>();
   return { ...m, 视图写拦: async (动作?: string) => { if (罐.视图) throw new m.视图只读错误(); return m.视图写拦(动作); } };
 });
 

@@ -10,8 +10,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 视图中: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 // 切换视图期间：写库那一道（team-scope 视图拦 → 视图写拦）照真实的抛 视图只读错误（code CRM_READONLY）；不在视图里照原样
-vi.mock("@/lib/biz-core/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
+vi.mock("@/lib/view-as-core", async (原) => {
+  const m = await 原<typeof import("@/lib/view-as-core")>();
   return { ...m, 视图写拦: async (动作?: string) => { if (mocks.视图中) throw new m.视图只读错误(); return m.视图写拦(动作); } };
 });
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));

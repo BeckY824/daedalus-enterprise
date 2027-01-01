@@ -45,7 +45,7 @@ import { 打码名把关, 带着事务 } from "@/lib/name-restore"; import { 分
 import { 去掉已删, 去掉待确认, 在看待确认, 在看已删 } from "@/lib/soft-delete-core";
 import { 市场相关客户 } from "@/lib/market-related-where";
 import { 停用建项目条件 } from "@/lib/offboard-creator";
-import { 视图写拦, 会写库的SQL, 原文SQL } from "@/lib/biz-core/view-as";
+import { 视图写拦, 会写库的SQL, 原文SQL } from "@/lib/view-as-core";
 import { 记一次写库 } from "@/lib/pool-count-cache";
 import { 核对账放行 } from "@/lib/recon-scope";
 import { 为空或不是我, 创建人客户条件 } from "@/lib/pool-prev-owner-where";
