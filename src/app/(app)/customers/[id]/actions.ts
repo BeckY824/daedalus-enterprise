@@ -122,7 +122,7 @@ export type FollowUpInput = {
    * 售后回访（11-25，E-283）：新记的挂在交付结清的项目上时必须带 true（不带被拦），挂在推项目上带 true 被拦；没给项目带 true 要人选（不自动挂）。
    * 带了：这条打上 FollowUp.afterSale、不跑自动推进；顺手排的计划主题带「售后回访 · 项目名」、记下 afterSaleProjectId（下次回访）。编辑时忽略，标记不给手改
    */
-  售后回访?: boolean | null; /** 从首页 AI 卡、飞书卡来的：公海客户记不了时说「先到客户页点」（T-0893），只影响这句话 */ 不在客户页?: boolean;
+  售后回访?: boolean | null; /** 从首页 AI 卡、飞书卡来的：公海客户记不了时说「先到客户页点」（T-0893），只影响这句话 */ 不在客户页?: boolean; /** AI 直写、没人点过确认：每步都问的项目不写，写了也不代推（T-0662） */ 直写?: boolean;
   participants?: string | null;
   /**
    * 速记解析时粘贴的原文（聊天记录 / 口述）。只在新建且经 AI 起草时有值，
@@ -407,7 +407,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     const 要售后 = !input.id && 有规矩("客户") && input.售后回访 === true && 要挂项目的类型(方式.type);
     // 客户不在 / 看不到（目标 = null）不在这里说，交给事务里那句「不在了 / 没权限」
     if (!input.id && (目标 || 自己项目) && 有规矩("客户") && !免挂项目中() && (给的项目 || 要挂项目的类型(方式.type))) {
-      const 定 = await 定沟通挂哪个项目(user, input.customerId, 给的项目, 要售后);
+      const 定 = await 定沟通挂哪个项目(user, input.customerId, 给的项目, 要售后, input.直写 === true);
       // 组员来记：没有我能记的在推项目 = 这位客户我只能看，照旧说只读（不叫他去建项目）；几个要选、选的不行照说。
       // 有我能记售后回访的交付结清项目（组员进了那个项目的组）照原话说，让他选
       if (!定.ok && 组员来记 && !定.售后?.length && (定.没项目 || 定.error === 沟通都不能记话)) return { ok: false as const, error: await 只读话(defaultClient) };
@@ -545,7 +545,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     */
     // 售后回访不跑（11-25 口径 5：项目仍是交付结清、不重开；这条和在推项目无关，不顺手推它们）
     if (result.完成计划id) await 计划办结([result.完成计划id]);
-    const 自动推进 = 本人窗口内 || 组员来记 || 售后 ? [] : await 客户存了推项目(user, input.customerId, { 沟通: result.id });
+    const 自动推进 = 本人窗口内 || 组员来记 || 售后 ? [] : await 客户存了推项目(user, input.customerId, { 沟通: result.id, 直写: input.直写 === true });
     // 客户三态：新建 / 改了一条沟通，马上重算这位的钟（不等夜扫；关着不查库，出错不影响保存）
     await 存沟通后重算三态(input.customerId);
     // 新记的这条不算有效沟通，回原因给前端一句轻提示（不拦）：挂的线索正在超时未跟进计时的，不看三态开关、说计时不会停（E-259）；

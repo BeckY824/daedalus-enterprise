@@ -4,6 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
+import { 放权档们, 默认放权档, 读放权档, type 放权档 } from "./ai-level-read";
 import { recordAudit } from "@/lib/audit";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -11,30 +12,26 @@ import { 能管项目, 自动推得到 } from "./db";
 import { 节点推进生效 } from "./required";
 import { 生效组织规则 } from "./org-rules-store";
 
-export const 放权档们 = ["每步都问", "常规自动"] as const;
-export type 放权档 = (typeof 放权档们)[number];
-export const 默认放权档: 放权档 = "常规自动";
-export const 推进问句 = "要填的都齐了，要不要往下推？";
+export { 放权档们, 默认放权档, 读放权档, type 放权档 };
+const 推进问句 = "要填的都齐了，要不要往下推？";
 
-/** 不是企业版回空：调用方按原来的做 */
-export async function 读放权档(projectId: string): Promise<放权档 | null> {
-  if (!有规矩("项目")) return null;
-  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { aiLevel: true } });
-  return p?.aiLevel === "每步都问" ? "每步都问" : 默认放权档;
-}
-
-/** 常规自动写完字段后：现在能自动推得动（必填真齐了）才问。只读；出错当没齐，不影响已写成的回执 */
-export async function 齐了等人推(me: { id: string }, projectId: string): Promise<boolean> {
+/**
+ * 常规自动写完后：必填真齐了、能往下走才问。只读；出错当没齐，不影响已写成的回执。
+ * 下一格要换阶段的不会自动推，也问，指到「完成节点」
+ */
+export async function 推进问(me: { id: string }, projectId: string): Promise<string | undefined> {
   try {
     const 规则 = await 生效组织规则();
-    if (!节点推进生效(规则)) return false;
+    if (!节点推进生效(规则)) return undefined;
     return await prisma.$transaction(async (tx) => {
       const p = await tx.project.findUnique({ where: { id: projectId } });
-      return !!p && !!(await 自动推得到(tx, 规则, me, p));
+      const 下 = p && (await 自动推得到(tx, 规则, me, p, undefined, true));
+      if (!下) return undefined;
+      return 下.phase === p.phase ? 推进问句 : `要填的都齐了，要进「${下.phase}」请到项目里点「完成节点」`;
     });
   } catch (e) {
     console.warn("[放权] 没判出能不能推（已忽略）：", (e as Error | null)?.name ?? "未知错误");
-    return false;
+    return undefined;
   }
 }
 

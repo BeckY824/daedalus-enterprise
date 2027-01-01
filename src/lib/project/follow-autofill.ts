@@ -13,7 +13,7 @@ import type { 项目卡 } from "@/lib/agent/project-proposals";
 import type { BusinessConfig } from "@/lib/business-config";
 import { 取画像建议, 原话在 } from "./profile-suggest";
 import { 有记号 } from "./follow-autofill-mark";
-import { 读放权档, 齐了等人推, 推进问句 } from "@/lib/project/ai-level";
+import { 读放权档, 推进问 } from "@/lib/project/ai-level";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 /** 只填刚记的沟通：记下到收到请求超过这么久的，照旧只出建议卡 */
@@ -54,10 +54,11 @@ export async function 沟通后补画像(me: 我, b: BusinessConfig, projectId: 
   try {
     // 企业版常规自动一律不代推（T-0662），齐了只问一句
     const 档 = await 读放权档(projectId);
+    if (档 === "每步都问") return { 卡 }; // 等模型时改的档：不写，整张建议卡给人点
     const r = await 做项目卡({ ...卡, 条们: 空项 }, me, b, { 来源: "沟通自动填", ...(!档 && 自动推进开着() ? {} : { 不推进: true }), ...(原节点 ? { 原节点 } : {}) });
     if (r.ok && r.画像项?.length) {
       const 节点 = r.推进 ? (await prisma.project.findUnique({ where: { id: projectId }, select: { node: true } }))?.node : undefined;
-      const 问 = 档 && !r.节点变了 && (await 齐了等人推(me, projectId)) ? 推进问句 : undefined;
+      const 问 = 档 && !r.节点变了 && (await 推进问(me, projectId)) || undefined;
       return { 卡: 余卡, 已填: { ...(问 ? { 问 } : {}), 项目: projectId, 项目名: 卡.targetName, 画像项: r.画像项, 可撤: !!r.撤销, ...(节点 ? { 推进: 节点 } : {}), ...(r.号 ? { 号: r.号 } : {}), ...(r.节点变了 ? { 节点变了: r.节点变了 } : {}), ...(r.撤销 ? { 撤销: r.撤销 } : {}) } };
     }
   } catch (e) {

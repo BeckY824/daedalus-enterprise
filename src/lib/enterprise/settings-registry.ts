@@ -163,7 +163,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.switch.paste_direct_write","段":"org","名":"粘贴聊天自动写跟进","别名":["粘贴","聊天","直写","自动写跟进","首页","微信","聊天记录"],"说明":"首页粘贴聊天认得出客户时直接写成跟进","类型":"开关","锚":"org.switch.paste_direct_write","企业版专属":true},
   {"id":"org.switch.paste_confirm_first","段":"org","名":"写入前确认","别名":["确认卡","先确认","粘贴","直写"],"说明":"粘贴聊天先出确认卡再写","类型":"开关","锚":"org.switch.paste_confirm_first","企业版专属":true},
   {"id":"org.switch.paste_autofill","段":"org","名":"自动填入字段（付费）","别名":["自动填入","项目画像","补画像","字段","只补空"],"说明":"首页粘贴、飞书转发、手动记沟通后，说到的画像字段填进空格","类型":"开关","锚":"org.switch.paste_autofill","企业版专属":true},
-  {"id":"org.switch.paste_autoadvance","段":"org","名":"自动推进（付费）","别名":["推进","进程","必填","补画像"],"说明":"首页粘贴、飞书转发、手动记沟通后，必填填齐就往前推一格","类型":"开关","锚":"org.switch.paste_autoadvance","企业版专属":true},
+  {"id":"org.switch.paste_autoadvance","段":"org","名":"自动推进（付费）","别名":["推进","进程","必填","补画像"],"说明":"必填齐了先问一句再推；每个项目可选常规自动或每步都问","类型":"开关","锚":"org.switch.paste_autoadvance","企业版专属":true},
   {"id":"org.switch.feishu_inbound","段":"org","名":"飞书消息直写（总入口）","别名":["飞书","消息","直写","入站","机器人","待挑","待确认"],"说明":"飞书消息进待挑页，挑客户后再写","类型":"开关","锚":"org.switch.feishu_inbound","企业版专属":true},
   {"id":"org.switch.script_library","段":"org","名":"话术库","别名":["话术","话术库","场景","首次联系","价格异议","催回复","复购","教练"],"说明":"左栏话术库入口和页面，默认关","类型":"开关","锚":"org.switch.script_library","企业版专属":true},
   {"id":"org.switch.feishu_notice_card","段":"org","名":"飞书提醒带按钮","别名":["飞书","提醒","按钮","卡片","完成","顺延","跟进计划"],"说明":"名单里的人在飞书的跟进到期、逾期提醒上直接点完成或顺延，默认关","类型":"开关","锚":"org.switch.feishu_notice_card","企业版专属":true},

@@ -42,6 +42,7 @@ import {
 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
+import { 直写要先问 } from "@/lib/project/follow-needs-project";
 import {
   事件取文字,
   没取下来话,
@@ -105,7 +106,7 @@ export async function 默认写卡(我: SessionUser, 卡: Proposal, 凭据: 写�
   // 凭据必填（类型守着）：自动写带总闸放行的结果，人点的写带「人点」；运行时再核一遍，防被强转绕过
   if (凭据.种 === "过闸" ? 凭据.闸.过 !== true : 凭据.种 !== "人点") return { ok: false, error: "没有总闸放行的凭据，不写入" } as ApplyResult;
   const { applyProposal } = await import("@/app/(app)/dashboard/apply");
-  return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡, 选项)));
+  return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡, 凭据.种 === "过闸" ? { ...选项, 来源: "飞书直写" } : 选项)));
 }
 
 /** 漏网抛出的只读权限错误（写拦截的那句话）：按权限原因回，不落到通用失败 */
@@ -389,7 +390,7 @@ export async function 处理入站消息(
         // 沟通必须挂项目：客户定下来、能记的在推项目有几个，直写 / 写前确认都要看（T-0398）。几个 = 不许瞎挂，改出选项目的卡；一个 = 照旧自动挂
         const 现在 = (依赖.卡?.现在 ?? Date.now)();
         const 项目 = (判.状态 === "唯一" || 判.状态 === "要确认") && 卡 ? await 判项目(我, 判.客户id, 现在).catch(() => null) : null;
-        const 要选项目 = 判.状态 === "唯一" && !!卡 && 项目?.种 === "多个";
+        const 要选项目 = 判.状态 === "唯一" && !!卡 && (项目?.种 === "多个" || (await 直写要先问(我, 判.客户id))); // 每步都问的项目也等人点（T-0662）
         if (判.状态 === "唯一" && 卡 && 凭据 && 读能力开关(飞书写前确认键) !== true && !要选项目) {
           // 写之前发令号（同页上挑客户写入）：记编号、标已写入、落 draft 都只认它；写跟进的事务里把编号记到入站行，出错后按编号认，不落 draft、不写第二条
           const 令 = 新令(Date.now());
@@ -410,7 +411,7 @@ export async function 处理入站消息(
             let 后话 = "", 填了 = "", 没填: { 话: string; 项目: string } | undefined;
             try {
               const 后 = await 粘贴直写后续(我, { 跟进id: 写.撤销.id, 业务: await getBusiness(), 入口: "飞书" });
-              后话 = 后.话 ?? ""; if (后.画像项?.length) 填了 = 后话.replace(`；${后.没填}`, ""); // 没填那句卡上另有一行
+              后话 = 后.话 ?? ""; 填了 = 后.画像项?.length ? 后话.replace(`；${后.没填}`, "") : 后.问 ?? ""; // 没填那句卡上另有一行
               if (后.没填 && 后.项目) 没填 = { 话: 后.没填, 项目: 后.项目 };
             } catch (e) {
               console.warn(
