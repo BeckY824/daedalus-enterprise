@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { requireUser } from "@/lib/auth";
 import { 切更新记录, 只留桌面端, 并成段, type 一版 } from "@/lib/changelog";
-import { version as 仓库版本 } from "../../../package.json";
+import { version as 仓库版本 } from "../../package.json";
 
 /** 左栏「更新记录」：每一版更新了什么。读的是服务目录里的 CHANGELOG.md */
 function 现在的版本(): string {

@@ -1,6 +1,5 @@
 {
-  "app/(根) ↔ app/customers": 2,
-  "app/(根) ↔ components": 13,
+  "app/(根) ↔ app/customers": 1,
   "app/api ↔ lib/enterprise": 2,
   "app/api ↔ lib/project": 1,
   "app/customers ↔ app/follow-ups": 1,
@@ -12,7 +11,7 @@
   "app/customers ↔ lib/enterprise": 8,
   "app/customers ↔ lib/research": 2,
   "app/dashboard ↔ app/projects": 2,
-  "app/dashboard ↔ components": 11,
+  "app/dashboard ↔ components": 8,
   "app/dashboard ↔ lib/(根)": 1,
   "app/dashboard ↔ lib/enterprise": 1,
   "app/leads ↔ app/projects": 3,

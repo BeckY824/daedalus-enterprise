@@ -130,6 +130,7 @@ type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 
 /** 页面层（src/app、src/actions、src/components）里能引装配表的文件 */
 const 可引装配表的页面 = [
+  "src/actions/notice-actions.ts",
   "src/app/(app)/customers/CustomerForm.tsx",
   "src/app/(app)/customers/[id]/CustomerDetail.tsx",
   "src/app/(app)/customers/[id]/actions.ts",
@@ -148,7 +149,6 @@ const 可引装配表的页面 = [
   "src/app/(app)/dashboard/dots-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/layout.tsx",
-  "src/actions/notice-actions.ts",
   "src/app/(app)/projects/[id]/CoachRecUpload.tsx",
   "src/app/(app)/projects/[id]/ProjectAttachUpload.tsx",
   "src/app/(app)/projects/[id]/ProjectContractsCard.tsx",
