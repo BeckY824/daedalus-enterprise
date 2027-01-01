@@ -23,7 +23,7 @@ import WidthHandle, { 面板把手 } from "./WidthHandle";
 import DockThreads from "./DockThreads";
 import LazyChat from "./LazyChat";
 import { 可放光标 } from "./ai-dock-focus";
-import type { Suggestion } from "@/app/(app)/dashboard/HomeChat";
+import type { Suggestion } from "@/lib/agent/suggestion";
 import type HomeChatType from "@/app/(app)/dashboard/HomeChat";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";

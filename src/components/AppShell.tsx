@@ -36,7 +36,7 @@ import {
 } from "@/components/icons";
 import type { SessionUser } from "@/lib/auth";
 import type { 演示组 } from "@/lib/enterprise/demo-switch";
-import type { LoginResult } from "@/app/login/actions";
+import type { LoginResult } from "@/lib/login-result";
 import { avatarColor, initial, AVATAR_TEXT } from "@/lib/utils";
 import UserAvatar from "./UserAvatar";
 import Logo from "./Logo";

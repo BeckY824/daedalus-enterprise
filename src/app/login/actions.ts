@@ -10,10 +10,7 @@ import { createSession } from "@/lib/auth";
 import { 检查限流, 记一次失败, 清除限流, 解析来源IP, 阈值, IP阈值 } from "@/lib/rate-limit";
 import { 能用密码登录, 密码登录拒绝话 } from "@/lib/enterprise/password-login";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
-
-export type LoginResult =
-  | { ok: true }
-  | { ok: false; error: string };
+import type { LoginResult } from "@/lib/login-result";
 
 /**
  * 限流的 key 同时按「账号」和「来源 IP」记。

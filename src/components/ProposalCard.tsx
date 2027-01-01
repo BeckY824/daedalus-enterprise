@@ -32,7 +32,7 @@ import { 请画像建议 } from "@/lib/profile-suggest-event"; import { useUndoE
 import ChatSeenAsk, { useChatSeen } from "@/components/ChatSeenAsk";
 import { 记AI卡忽略 } from "@/lib/enterprise/ai-card-ignore-action";
 import { 系统补格 } from "@/lib/biz-core/ai-card-filled";
-import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
+import { applyProposal, undoProposal, 记AI有用 } from "@/app/(app)/dashboard/apply"; import type { 撤销凭据, 附件去处 } from "@/lib/agent/apply-result";
 import { 有名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 存名片原图, 存名片原图到沟通, 存对话截图, type 原图没传上 } from "./proposal-attach-upload";
 import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, 线索卡地址, type Proposal, type 线索待确认格, type 区域去处, 线索号码种类, 线索号码行 } from "@/lib/agent/proposals";

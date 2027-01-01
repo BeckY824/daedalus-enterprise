@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
 import { 演示切换 } from "@/lib/enterprise/demo-switch";
-import type { LoginResult } from "./actions";
+import type { LoginResult } from "@/lib/login-result";
 
 /**
  * 演示部署里不要密码、点谁就以谁的身份进（登录页的选人 + 左下角换人共用这一个）。

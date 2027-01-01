@@ -1,7 +1,7 @@
 /** AI 卡确认之后传附件（ProposalCard 用）：名片原图、对话截图。没传上的写到卡上（set图错），传完 刷新 */
 import { 取走名片原图, 图的分类 } from "@/lib/card-scan/originals";
 import { 传附件 } from "@/lib/attachment-upload";
-import type { 附件去处 } from "@/app/(app)/dashboard/apply";
+import type { 附件去处 } from "@/lib/agent/apply-result";
 
 /**
  * 逐张传，不并发：几张大图同时压、同时传，慢机器上会卡住界面。

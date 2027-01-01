@@ -10,7 +10,7 @@ import { getBusiness } from "@/lib/business";
 import { statusLabel, 外贸订单 } from "@/lib/business-config";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
 import { 取新线索卡数据 } from "@/lib/flows/new-lead-card-data";
-import HomeChat, { type Suggestion } from "./HomeChat";
+import HomeChat from "./HomeChat"; import type { Suggestion } from "@/lib/agent/suggestion";
 import StartCard from "./StartCard";
 import { 读对话 } from "@/actions/chat-threads";
 import { 最近客户 } from "@/actions/global-search";

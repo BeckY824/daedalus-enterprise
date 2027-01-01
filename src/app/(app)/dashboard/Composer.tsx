@@ -42,7 +42,7 @@ import { ImportDrawer, 预载导入抽屉 } from "./import-drawer-lazy";
 import ReplyDraftBox from "@/components/ReplyDraftBox";
 import { useNarrow } from "@/lib/roster";
 import { 加引用, 引用事件 } from "./TurnMenu";
-import type { Suggestion } from "./HomeChat";
+import type { Suggestion } from "@/lib/agent/suggestion";
 import type { 这一屏 } from "./useHomeTurns"; import { AI用完话 } from "@/lib/disabled-why"; import { useCanImport } from "@/lib/can-import-client"; import { 真回车 } from "@/lib/enter-key";
 /** 斜杠命令：像 Claude Code 那样，输入 / 弹一张单子 */
 const COMMANDS: { cmd: string; hint: string; question: string }[] = [
