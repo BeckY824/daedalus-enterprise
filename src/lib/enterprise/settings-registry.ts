@@ -147,7 +147,7 @@ const 原表: readonly 设置项[] = [
   {"id":"business.act.skillscorecard4","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分参与方）","类型":"按钮","锚":"business.act.skillscorecard4","需能力":["skill-score"]},
   {"id":"org.rule.switch","段":"org","名":"组织规则开关","别名":["规则"],"说明":"每条组织规则一个开关","类型":"开关","锚":"org.rule.switch"},
   {"id":"org.rule.lead_giveup_monthly","段":"org","名":"每人每月豁免次数","别名":["豁免","次数","放弃"],"说明":"豁免开着时，每人每月能用几次（1–10）","类型":"输入框","锚":"org.rule.lead_giveup_monthly"},
-  {"id":"org.rule.no_reach_max","段":"org","名":"没联系上顺延次数上限","别名":["没联系上","顺延","次数"],"说明":"首次跟进没联系上最多顺延几次（1–5）","类型":"输入框","锚":"org.rule.no_reach_max"},
+  {"id":"org.rule.no_reach_max","段":"org","名":"没联系上多给半小时的次数","别名":["没联系上","顺延","顺延次数上限","次数"],"说明":"首次跟进没联系上最多给几次半小时（1–5）","类型":"输入框","锚":"org.rule.no_reach_max"},
   {"id":"org.rule.quiet_hours_start","段":"org","名":"免打扰开始","别名":["免打扰时段","夜间时段","夜里几点开始"],"说明":"夜里从几点起不发超时提醒、不计超时","类型":"下拉","锚":"org.rule.quiet_hours_start"},
   {"id":"org.rule.quiet_hours_end","段":"org","名":"免打扰结束","别名":["免打扰时段","夜间时段","早上几点发提醒","每日汇总时间"],"说明":"早上几点起恢复提醒，每日汇总也在这个时刻发","类型":"下拉","锚":"org.rule.quiet_hours_end"},
   {"id":"org.rule.no_quota","段":"org","名":"不设配额","别名":["配额","不限额"],"说明":"线索分配下不设配额","类型":"开关","锚":"org.rule.no_quota","需能力":["lead-quota"]},

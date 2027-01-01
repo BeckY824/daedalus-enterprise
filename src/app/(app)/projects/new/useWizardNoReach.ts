@@ -55,7 +55,7 @@ export function useWizardNoReach(x: {
       回来的.current = r;
       return !r.ok && 顺.收错(r.error) ? { ...r, error: "" } : r;
     },
-    /** 记上以后要说的那几句；附件没传上（传话）就不说「先不转走」 */
+    /** 记上以后要说的那几句；附件没传上（传话）就不说「多给半小时」 */
     好话: (传话: string | null) => [传话, 撞上的(回来的.current), 顺.回执(回来的.current, !传话)].filter(Boolean).join("；") || null,
   };
 }
