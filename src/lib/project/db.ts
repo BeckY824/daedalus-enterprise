@@ -95,7 +95,7 @@ import { 项目口 } from "@/packs/project-steps";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/biz-core/assign-line"; import { 超时回收录音通知, 人退回录音通知 } from "@/lib/enterprise/recording/rec-notice";
 import { 进公海后负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 进公海清组员, 进公海关主题 } from "@/lib/biz-core/pool-owner";
-import { 历史负责人, 一批id数 } from "@/lib/project-core/pool-owner";
+import { 历史负责人 } from "@/lib/project-core/pool-owner";
 import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/biz-core/self-reminders";
 import { 卡点随项目换人 } from "./blocker";
 import { 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "@/lib/biz-core/blocker-owner";
@@ -196,22 +196,6 @@ export function 往前推不给(me: 谁, ownerId: string, org: 组织 | null, �
 /** 企业版「仅上级推」：没在公海、我是负责人的直属上级（只读角色：纯教练、只读管理员不算，不顺延）→ 这一步能往前推（只往前推，改节点里另拦往后退、点结局） */
 export function 上级只推(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, 推的组织: 组织 | null, 规则: 组织规则): boolean {
   return 有规矩("项目") && !!推的组织 && !负责人可推(规则) && !p.pooledAt && 直属上级of(推的组织, p.ownerId) === me.id && !只看的人(推的组织, me.id) && !只读角色(me, 推的组织);
-}
-
-/**
- * 这批客户里当前这位看得到哪几个：走带限定的客户端查一遍，限定层说了算，这里不另写一套规矩。
- * 限定层的条件带否定，名单过 999 个 Prisma 拆不了批（P2029），所以自己一批一批查；db 可能是事务，不并行。
- * 按主键取（11-14 体验优化）：带着顶层 deletedAt IS NULL 时，id 超过 4 个 SQLite 放着主键不走、顺 deletedAt 索引扫 8.5 万位
- * （跟进计划页销售管理那句 180–445 ms），「没删」挪到内存里滤，限定层照样加，见 按主键取没删的；统一公海 unified-pool-db 同一写法
- */
-export async function 看得到的客户(customerIds: string[], db: Pick<Prisma.TransactionClient, "customer"> = prisma): Promise<Set<string>> {
-  const ids = [...new Set(customerIds)];
-  const 看得到 = new Set<string>();
-  for (let i = 0; i < ids.length; i += 一批id数) {
-    const rows = await 按主键取没删的(() => db.customer.findMany({ where: { id: { in: ids.slice(i, i + 一批id数) } }, select: { id: true, deletedAt: true } }));
-    for (const r of rows) 看得到.add(r.id);
-  }
-  return 看得到;
 }
 
 /** 组员角色字典：按排序列出（停用的也列，界面自己挑），空着就先建默认的（企业版 6 个，别的版本 4 个） */

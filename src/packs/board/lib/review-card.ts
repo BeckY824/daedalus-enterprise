@@ -28,7 +28,7 @@ import { 隔级才看得到 } from "@/lib/enterprise/cross-level-view";
 import { 创建人只读看带豁免, 露沟通判, 回避豁免, 项目回避人含老数据 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避 } from "@/lib/project-core/pool-owner";
 import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
-import { 看得到的客户 } from "@/lib/project/db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 露客户 } from "@/lib/project-core/db";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 计入别币, 订单展示金额含来源, 订单金额列of, type 带别币金额 } from "@/lib/project/order-amount";

@@ -7,7 +7,7 @@ import { prisma, defaultClient } from "../prisma";
 import { 签约金额看不到话, 带待核话 } from "./records-reply";
 import { 待核角标说明 } from "@/lib/project-core/amount-pending-words";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 看得到的客户 } from "../project/db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask"; import { 记客户 } from "@/lib/biz-core/name-mask";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";

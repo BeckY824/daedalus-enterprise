@@ -44,7 +44,7 @@ import { 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 即将逾期天数 } from "@/lib/project-core/home-cards";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "@/lib/project-core/nodes";
 import { 后售培育名, 显示节点名 } from "@/lib/project-core/stage-dict"; import { 步叫法 } from "@/lib/project-core/lead-verify-words"; import { 圈里有验证的 } from "@/lib/biz-core/lead-verify-guard";
-import { 看得到的客户 } from "../project/db"; import { 露客户 } from "@/lib/project-core/db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 露客户 } from "@/lib/project-core/db";
 import { 仅创建人ids, 仅创建人条件, 认人条件 } from "../project/list";
 import { 露客户条件 } from "@/lib/project-core/list";
 import { 展开金额遮 } from "../project/amount-mask"; import { 客户材料金额遮 } from "./customer-money-mask"; import { 抹金额 } from "../ai-card-money";

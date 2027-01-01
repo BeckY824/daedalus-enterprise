@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户页可见项目ids } from "@/lib/enterprise/customer-follow-feed";
-import { 看得到的客户 } from "@/lib/project/db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 露客户 } from "@/lib/project-core/db";
 import { 回避豁免, 我回避的公海项目 } from "@/lib/biz-core/pool-owner";
 import { 能记售后回访 } from "@/lib/biz-core/follow-needs-project";

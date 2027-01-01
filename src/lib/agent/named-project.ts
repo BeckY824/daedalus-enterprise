@@ -12,7 +12,7 @@ import { 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mas
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 项目客户挡 } from "./pool-line-filter";
-import { 看得到的客户 } from "@/lib/project/db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 露客户 } from "@/lib/project-core/db";
 import type { BusinessConfig } from "../business-config";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";

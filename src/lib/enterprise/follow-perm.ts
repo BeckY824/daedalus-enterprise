@@ -21,7 +21,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 限定的我, 看全部, 只读客户 } from "@/lib/team-scope";
 import { 能往项目记沟通, 能记售后回访 } from "@/lib/biz-core/follow-needs-project";
 import { 是交付 } from "@/lib/project-core/stage-dict";
-import { 看得到的客户 } from "@/lib/project/db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 本人改沟通窗口分钟, 本人改沟通过时话, 本人改沟通项目话, 本人改公海话 } from "./follow-edit-text";
 import { 全进程上下文 } from "@/lib/process-als";
 import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";

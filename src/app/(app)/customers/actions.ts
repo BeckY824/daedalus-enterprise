@@ -113,7 +113,7 @@ import { setOppStatus } from "../opportunities/actions";
 import { 认得, 已判负责人, 记过会分出去, 联系人带号, 接着号们, 接着联系人名们 } from "@/lib/project-core/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
-import { 看得到的客户 } from "@/lib/project/db"; import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
 import { 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project-core/db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
