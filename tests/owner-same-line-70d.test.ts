@@ -22,7 +22,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 仅项目客户们, 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 带走一位 } from "@/lib/carry-over-db";
+import { 带走一位 } from "@/lib/enterprise/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";

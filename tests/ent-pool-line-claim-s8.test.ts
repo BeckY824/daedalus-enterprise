@@ -20,7 +20,7 @@ import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 领取公海项目 } from "@/lib/project/db";
-import { 带走公海项目 } from "@/lib/carry-over-db";
+import { 带走公海项目 } from "@/lib/enterprise/carry-over-db";
 import { 带走说法, 转走项目说法 } from "@/lib/carry-over";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

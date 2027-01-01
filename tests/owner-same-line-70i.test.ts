@@ -349,7 +349,7 @@ describe("11 企业版关着：转让时项目照旧跟着客户走（和 main �
     const p = await 项目(c, 内甲.id, "外贸");
     vi.stubEnv("CRM_ENTERPRISE", "0");
     try {
-      const { 带走一位 } = await import("@/lib/carry-over-db");
+      const { 带走一位 } = await import("@/lib/enterprise/carry-over-db");
       await prisma.$transaction((tx) => 带走一位(tx, c, 内甲.id, 内乙.id, 系统.id, "assign"));
     } finally { vi.stubEnv("CRM_ENTERPRISE", "1"); }
     expect((await prisma.project.findUnique({ where: { id: p } }))?.ownerId).toBe(内乙.id);

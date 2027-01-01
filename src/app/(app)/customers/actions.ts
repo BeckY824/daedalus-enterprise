@@ -63,7 +63,7 @@ import { 同邮箱条件, 同微信条件, 同阿里条件, 邮箱键 } from "@/
 import { 转让说明上限, type 带走数, type 转走项目预览, type 同事在推条 } from "@/lib/carry-over";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 查并改跟进状态 } from "@/lib/enterprise/bulk-follow-status-db";
-import { 带走并记下在事务里, 还带过来的活, 还项目, 重建带走的, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
+import { 带走并记下在事务里, 还带过来的活, 还项目, 重建带走的, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/enterprise/carry-over-db";
 import { 等确认的申请移交, 作废申请移交, type 等确认的申请 } from "@/lib/enterprise/handover-void";
 import { 原归项目, 按人留组, 撤回时撤留组, 有自己的项目 } from "@/lib/enterprise/keep-in-team"; import { 公海挡, 挂移交, 直转前复核移交, 撤转让前查移交, 刚进公海没转话 } from "@/lib/enterprise/transfer-recheck";
 import { 收回撤销转让的通知 } from "@/lib/enterprise/notice-recall";

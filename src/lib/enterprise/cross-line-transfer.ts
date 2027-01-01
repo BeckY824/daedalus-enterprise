@@ -2,7 +2,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
-import { 转客户范围 } from "@/lib/carry-over-batch";
+import { 转客户范围 } from "@/lib/enterprise/carry-over-batch";
 import { 算市场转客户, 原负责人在市场手里 } from "./market-transfer";
 import { 是系统管理员of, 直属上级of, type 组织 } from "@/lib/project-core/org-core";
 import { 条线范围of } from "./line-viewer";

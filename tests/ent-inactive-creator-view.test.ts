@@ -55,7 +55,7 @@ import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 只看进度的项目们 } from "@/app/(app)/customers/[id]/project-zone";
 import { 停用建客户条件 } from "@/lib/enterprise/offboard-creator";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 点得开的项目 } from "@/lib/favorites";
+import { 点得开的项目 } from "@/lib/enterprise/favorites";
 import { 读名单项目, 项目页关键词落地条件 } from "@/lib/project/list";
 import { TOOLS } from "@/lib/agent/tools";
 import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";

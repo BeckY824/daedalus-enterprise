@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
-import { 转客户范围 } from "@/lib/carry-over-batch";
+import { 转客户范围 } from "@/lib/enterprise/carry-over-batch";
 import { getBusiness } from "@/lib/business";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 分段查 } from "@/lib/sql-chunk";

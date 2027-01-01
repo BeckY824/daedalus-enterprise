@@ -58,7 +58,7 @@ import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { saveChannel } from "@/packs/channels/ui/actions";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { 读我的通知 } from "@/app/(app)/notice-actions";
-import { 点得开的项目 } from "@/lib/favorites";
+import { 点得开的项目 } from "@/lib/enterprise/favorites";
 import ChannelsPage from "@/app/(app)/channels/page";
 import { 入口名字把关 } from "@/lib/enterprise/name-restore-gate";
 import { 北京日期 } from "./helpers/beijing-date";

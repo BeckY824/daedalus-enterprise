@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 建留下判 } from "@/lib/project-core/carry-stay";
 import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
-import { 转项目, 不跟着转的提醒, 别线判, 留别线项目条件 } from "@/lib/carry-over-db";
+import { 转项目, 不跟着转的提醒, 别线判, 留别线项目条件 } from "@/lib/enterprise/carry-over-db";
 import { 离职交接痕, 标接手带来 } from "@/lib/project/carry-tasks";
 import { 记换负责人 } from "@/lib/enterprise/owner-log-db";
 import { 是将回收提醒 } from "@/lib/project-core/timeout";

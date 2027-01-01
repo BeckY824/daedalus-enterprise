@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 带走一位 } from "@/lib/carry-over-db";
+import { 带走一位 } from "@/lib/enterprise/carry-over-db";
 import { calendarDay } from "@/lib/schedule-date";
 import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 客户编号文字 } from "@/lib/customer-no";

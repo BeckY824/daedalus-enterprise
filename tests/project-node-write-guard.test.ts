@@ -35,7 +35,7 @@ const 白名单: { 文件: string; 函数: string; 类: "建档" | "撤销" | "�
   { 文件: "lib/enterprise/market-assign-node.ts", 函数: "推回潜客培育", 类: "撤销", 为什么: "撤销分配：还原已记的留痕，联动刻意不对称（计划硬删不重建）" },
   { 文件: "lib/enterprise/project-merge.ts", 函数: "在事务里撤回项目合并", 类: "撤销", 为什么: "撤回合并：结局清回原值，联动刻意不对称" },
   { 文件: "app/(app)/leads/schedule-actions.ts", 函数: "取消定时分配", 类: "不写节点", 为什么: "data 是变量（清定时那几列）" },
-  { 文件: "lib/carry-over-db.ts", 函数: "还项目", 类: "不写节点", 为什么: "data 是变量（还负责人那几列）" },
+  { 文件: "lib/enterprise/carry-over-db.ts", 函数: "还项目", 类: "不写节点", 为什么: "data 是变量（还负责人那几列）" },
   { 文件: "lib/enterprise/scheduled-assign.ts", 函数: "作废失效定时", 类: "不写节点", 为什么: "data 是变量（清定时那几列）" },
   { 文件: "lib/enterprise/scheduled-assign.ts", 函数: "执行一条定时", 类: "不写节点", 为什么: "data 是变量（清定时那几列）" },
   { 文件: "lib/enterprise/soft-delete.ts", 函数: "只恢复", 类: "不写节点", 为什么: "data 是变量（换负责人那几列）" },

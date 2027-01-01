@@ -21,7 +21,7 @@ import { 客户移交中 } from "@/lib/enterprise/handover-waiting";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 改项目 } from "@/lib/project/db";
 import { 项目冷却中的人们, 客户冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
-import { 带走公海项目 } from "@/lib/carry-over-db";
+import { 带走公海项目 } from "@/lib/enterprise/carry-over-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 老板: 人, 甲: 人, 乙: 人, 丙: 人;

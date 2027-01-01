@@ -29,7 +29,7 @@ import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
-import { 转项目 } from "@/lib/carry-over-db";
+import { 转项目 } from "@/lib/enterprise/carry-over-db";
 import { 持有上限起点, 写前核上限 } from "./db";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import type { 组织规则 } from "@/lib/project-core/org-rules";

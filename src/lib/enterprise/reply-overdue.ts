@@ -127,7 +127,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 带走一位 } from "@/lib/carry-over-db";
+import { 带走一位 } from "@/lib/enterprise/carry-over-db";
 import { 系统, 超时自动转理由, 是超时自动转痕 } from "@/lib/project-core/timeout";
 import { 导入待认领条件 } from "@/lib/project-core/import-history";
 import { 历史待补的ids } from "@/lib/project/import-history-db";

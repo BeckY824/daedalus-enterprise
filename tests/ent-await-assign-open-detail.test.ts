@@ -38,7 +38,7 @@ import CustomerPage from "@/app/(app)/customers/[id]/page";
 import type { 项目区数据 } from "@/app/(app)/customers/[id]/ProjectZone";
 import { 项目页去向, 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
-import { 点得开的项目 } from "@/lib/favorites";
+import { 点得开的项目 } from "@/lib/enterprise/favorites";
 import { 客户项目概况们, 项目名另比, 成时刻 } from "@/lib/project/customer-list-projects";
 import { readFileSync } from "node:fs";
 

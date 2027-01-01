@@ -13,7 +13,7 @@ import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 没设业务角色, 只读角色 } from "@/lib/enterprise/permissions";
 import { 定分配方式, 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 客户在市场手里, 算市场转客户 } from "@/lib/enterprise/market-transfer";
-import { 分配带走的同事项目 } from "@/lib/carry-over-db";
+import { 分配带走的同事项目 } from "@/lib/enterprise/carry-over-db";
 import { 按客户打过码, 名字打码器 } from "@/lib/enterprise/name-mask";
 import type { 转走项目预览 } from "@/lib/carry-over";
 import { 是项目线, type 项目线 } from "@/lib/enterprise/assign-line";

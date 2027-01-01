@@ -19,7 +19,7 @@ import { 撤销时限毫秒, 删被撤的换负责人记录 } from "@/lib/enterp
 import { 还负责人 } from "@/lib/project-core/owner-write";
 import { 将回收提醒跟着换人 } from "@/lib/project-core/db";
 import { 卡点随项目换人, 转让接手理由 } from "@/lib/project/blocker";
-import { 带过来对不上, 还带过来的活, 还项目, type 带走的 } from "@/lib/carry-over-db";
+import { 带过来对不上, 还带过来的活, 还项目, type 带走的 } from "@/lib/enterprise/carry-over-db";
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";

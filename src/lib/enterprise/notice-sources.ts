@@ -26,7 +26,7 @@ import { 卡点显示名 } from "@/lib/project-core/blocker-rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 合同口 } from "@/packs/contract-steps";
 import { 交接客户名 } from "./handover-names"; import { 撤回待审通知 } from "./handover-review"; import { 到卡, 点评落点, 沟通卡落点, 项目组落点, 验证落点 } from "@/lib/project/proof-card";
-import { 不跟着转的提醒, 同事在推的项目 } from "@/lib/carry-over-db";
+import { 不跟着转的提醒, 同事在推的项目 } from "@/lib/enterprise/carry-over-db";
 import { 快轮到提醒 } from "./assign-eta";
 import { 异议期天数, 异议链接 } from "./objection-core";
 import { 客户显名, 客户引, 显名列 } from "./customer-title";

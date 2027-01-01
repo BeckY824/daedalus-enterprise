@@ -16,7 +16,7 @@ const 写处们 = 找写处(文件们, /\.customer\.(update|updateMany|upsert)\(
 
 /**
  * 共用的换负责人：都在同一个事务里记换负责人（lib/enterprise/owner-log-db.ts 记换负责人）。
- * 带走并记下在事务里 / 带走一位 / 市场转一位（lib/carry-over-db.ts、enterprise/market-transfer.ts）连活一起带；
+ * 带走并记下在事务里 / 带走一位 / 市场转一位（lib/enterprise/carry-over-db.ts、enterprise/market-transfer.ts）连活一起带；
  * 客户进公海清负责人（pool-link.ts）记进公海；删被撤的换负责人记录 是撤销（按原样删掉被撤的那条）；
  * 导入换客户负责人 是 enterprise-import/apply.ts 里包的一层（回公海只记一行，别的走 带走并记下在事务里）
  */

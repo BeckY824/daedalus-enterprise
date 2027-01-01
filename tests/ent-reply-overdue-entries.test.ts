@@ -34,7 +34,7 @@ import type { 停用分拣结果 } from "@/lib/offboard-db";
 import { 定时分出去 } from "@/app/(app)/leads/assign-actions";
 import { 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
-import { 带走一位 } from "@/lib/carry-over-db";
+import { 带走一位 } from "@/lib/enterprise/carry-over-db";
 import { 市场转一位 } from "@/lib/enterprise/market-transfer";
 import { 软删一条, 恢复 } from "@/lib/enterprise/soft-delete";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";

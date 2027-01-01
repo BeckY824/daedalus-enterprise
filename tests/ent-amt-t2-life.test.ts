@@ -28,7 +28,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 软删一条, 恢复, 彻底删除 } from "@/lib/enterprise/soft-delete";
-import { 转项目 } from "@/lib/carry-over-db";
+import { 转项目 } from "@/lib/enterprise/carry-over-db";
 import { 发起交一个项目 } from "@/lib/enterprise/offboard-handover";
 import { 项目换客户 } from "@/lib/enterprise/project-move-customer";
 import { 执行项目合并 } from "@/lib/enterprise/project-merge";

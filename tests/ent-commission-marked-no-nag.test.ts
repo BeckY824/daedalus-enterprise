@@ -23,7 +23,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 补底价键, 读底价提示, 节点变了的提成 } from "@/packs/finance/lib/commission-db";
 import { 补发补底价提醒 } from "@/packs/finance/lib/commission-baseprice-resend";
 import { 标提成已线下结清, 判待判定提成 } from "@/packs/finance/lib/commission-offline";
-import { 转项目 } from "@/lib/carry-over-db";
+import { 转项目 } from "@/lib/enterprise/carry-over-db";
 
 type 人 = { id: string; name: string; role: string };
 type 标记 = { commissionOfflineSettledAt?: Date; commissionOfflinePendingAt?: Date };

@@ -25,7 +25,7 @@ import { setSetting, getSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
 import { 切换收藏, 切换项目收藏 } from "@/app/(app)/favorites";
-import { 收藏了吗, 读项目收藏, 项目收藏键, 项目收藏了吗 } from "@/lib/favorites";
+import { 收藏了吗, 读项目收藏, 项目收藏键, 项目收藏了吗 } from "@/lib/enterprise/favorites";
 import { 放回公海 } from "@/lib/project/db";
 
 const 签会话 = (sub: string) =>

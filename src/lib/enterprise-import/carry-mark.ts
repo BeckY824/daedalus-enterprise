@@ -1,5 +1,5 @@
 /** 企业版导入：改客户负责人带走了什么，记在导入记录 before 里的那一格（从 apply.ts 搬出来，行为不变） */
-import type { 带走的 } from "../carry-over-db";
+import type { 带走的 } from "@/lib/enterprise/carry-over-db";
 import type { 值表 } from "./values";
 
 /**

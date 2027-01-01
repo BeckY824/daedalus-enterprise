@@ -7,7 +7,7 @@ import { 后售项目们 } from "@/lib/project-core/after-sale"; import { 负责
 import { notFound, redirect } from "next/navigation";
 import { 并入去向, 并入后去处, 并入提示 } from "@/lib/enterprise/customer-merge";
 import { 本客户疑似重复 } from "@/lib/enterprise/dupe-groups";
-import { 收藏了吗 } from "@/lib/favorites";
+import { 收藏了吗 } from "@/lib/enterprise/favorites";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/enterprise/owner-log-db"; import { 读公海评级, 读领取评级 } from "@/lib/enterprise/pool-rating-read";
 import { 有规矩 } from "@/lib/house-rules";

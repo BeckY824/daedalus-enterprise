@@ -1164,7 +1164,7 @@ export async function detachContact(id: string) {
     if (挡) return { ok: false as const, error: 挡 };
     const 跟进 = await prisma.followUp.findMany({ where: { contactId: id }, select: { id: true } });
     const { 移出备注, 全号, 免查, 免查回收, lines } = await 移出前盘号(id, c);
-    // 函数式事务：数组式在托管版的工作区代理下会抛错（见 lib/carry-over-db.ts 带走没做完的）
+    // 函数式事务：数组式在托管版的工作区代理下会抛错（见 lib/enterprise/carry-over-db.ts 带走没做完的）
     await 照原样搬(() => prisma.$transaction(async (tx) => {
       const 快 = await 拍快照(tx, id, { lines, 免查, 免查回收 });
       await tx.unassignedContact.create({

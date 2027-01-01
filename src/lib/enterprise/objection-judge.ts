@@ -27,7 +27,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 撤转让前查移交 } from "./transfer-recheck";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
-import { 转项目, 不跟着转的提醒 } from "@/lib/carry-over-db";
+import { 转项目, 不跟着转的提醒 } from "@/lib/enterprise/carry-over-db";
 import { 换负责人待办, 待办痕, 接上待办痕 } from "@/lib/project/carry-tasks";
 import { 手动转让痕, 跟着客户痕 } from "@/lib/project-core/transfer-log-text";
 import { 记换负责人 } from "@/lib/enterprise/owner-log-db";

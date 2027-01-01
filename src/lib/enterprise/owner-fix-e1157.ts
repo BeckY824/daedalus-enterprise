@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma";
 import { 记转让 } from "@/lib/project/db";
 import { 改项目节点 } from "@/lib/project/node-write";
-import { 带走并记下在事务里 } from "@/lib/carry-over-db";
+import { 带走并记下在事务里 } from "@/lib/enterprise/carry-over-db";
 import { 是已分出的项目 } from "@/lib/enterprise/owner-sales-only";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 进公海后负责人, 进公海清组员, 进公海关主题, 进公海关待办 } from "@/lib/project/pool-owner";

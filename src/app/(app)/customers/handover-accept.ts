@@ -21,7 +21,7 @@ import { 读附言 } from "@/lib/enterprise/reject-reason";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
 import { 离职转给接手人, 离职放进公海 } from "@/lib/project/offboard-move"; import { 人退回录音通知 } from "@/lib/enterprise/recording/rec-notice";
 import { 交接卡点 } from "@/lib/project/blocker";
-import { 带走并记下在事务里 } from "@/lib/carry-over-db";
+import { 带走并记下在事务里 } from "@/lib/enterprise/carry-over-db";
 import { 原归项目, 按人留组 } from "@/lib/enterprise/keep-in-team";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";

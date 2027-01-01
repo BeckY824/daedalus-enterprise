@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 五种分配方式 } from "./assign-five";
-import { 带走一位, 数进手的持有项目, type 带走的 } from "@/lib/carry-over-db";
+import { 带走一位, 数进手的持有项目, type 带走的 } from "@/lib/enterprise/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 随客户痕 } from "@/lib/project-core/transfer-log-text";
 import { 同客户一起分记号 } from "@/lib/project-core/transfer-log-text";

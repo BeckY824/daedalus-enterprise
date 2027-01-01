@@ -8,7 +8,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 能力 } from "@/lib/capability";
 import { 看全部 } from "@/lib/team-scope";
 import { 卡点随项目换人, 转让接手理由, 公海领走接手理由 } from "@/lib/project/blocker";
-import { 转这些项目, 带走一批, 转项目要的列 } from "@/lib/carry-over-batch";
+import { 转这些项目, 带走一批, 转项目要的列 } from "@/lib/enterprise/carry-over-batch";
 import { 记换负责人, 公海前负责人, 公海前负责人们, type 换负责人种类, type 转让留痕 } from "@/lib/enterprise/owner-log-db";
 import { 历史负责人们 } from "@/lib/project-core/pool-owner";
 import { 是将回收提醒 } from "@/lib/project-core/timeout";

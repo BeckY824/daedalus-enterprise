@@ -91,7 +91,7 @@ declare global {
 
 type Props = {
   user: SessionUser;
-  /** 左栏「收藏的项目」（11-02）。没收藏过就整栏不出现。去 = 点了去哪（lib/favorites.ts 读项目收藏：项目页会跳去的客户页地址；没给 = /projects/<id>） */
+  /** 左栏「收藏的项目」（11-02）。没收藏过就整栏不出现。去 = 点了去哪（lib/enterprise/favorites.ts 读项目收藏：项目页会跳去的客户页地址；没给 = /projects/<id>） */
   项目收藏?: { id: string; name: string; 去?: string }[];
   /** 导航项右边的数（2026-10-02 照毛玻璃原型）：客户总数、在谈的商机。只给有意义的那几项 */
   计数?: Partial<Record<string, 或晚到<number>>>;

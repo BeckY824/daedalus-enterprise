@@ -23,7 +23,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 补内贸线 } from "./helpers/seed-line";
 import { 记项目沟通, 放回公海, 领取公海项目, 改项目, 移出组员 } from "@/lib/project/db";
-import { 转项目 } from "@/lib/carry-over-db";
+import { 转项目 } from "@/lib/enterprise/carry-over-db";
 import { 领客户带走公海项目 } from "@/lib/enterprise/pool-link";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import * as 卡点模块 from "@/lib/project/blocker";

@@ -22,7 +22,7 @@ import {
 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 卡点随项目换人 } from "@/lib/project/blocker";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
-import { 转这些项目, 转项目要的列 } from "@/lib/carry-over-batch";
+import { 转这些项目, 转项目要的列 } from "@/lib/enterprise/carry-over-batch";
 
 const 分 = 60_000;
 async function 人(id: string, name: string, bizRole: string, managerId?: string) {

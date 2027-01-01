@@ -23,8 +23,8 @@ const 白名单 = new Set<string>([
   "src/lib/agent/plan-to-project-undo.ts", // 撤回写进项目下一步的计划卡：下一步本身经 下一步留痕 退回；followPlan 只按留痕 id 收掉本卡另记的那一条，不判有没有下一步
   "src/lib/agent/query.ts",
   "src/lib/agent/tools.ts",
-  "src/lib/carry-over-batch.ts",
-  "src/lib/carry-over-db.ts",
+  "src/lib/enterprise/carry-over-batch.ts",
+  "src/lib/enterprise/carry-over-db.ts",
   "src/lib/enterprise/ai-card-after.ts", // 只核 AI 卡记的那条记录还在不在（客户计划、项目两张表都查），不判有没有下一步
   "src/lib/enterprise/auto-assign-undo.ts",
   "src/lib/enterprise/contact-merge.ts",

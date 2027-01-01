@@ -24,7 +24,7 @@ import { 分配线索, 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { 超时转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 冷却设置键 } from "@/lib/enterprise/return-cooldown";
-import { 带走公海项目 } from "@/lib/carry-over-db";
+import { 带走公海项目 } from "@/lib/enterprise/carry-over-db";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 

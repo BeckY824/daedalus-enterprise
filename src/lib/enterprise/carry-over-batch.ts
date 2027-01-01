@@ -19,7 +19,7 @@ import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 交接痕种类 } from "@/lib/enterprise/offboard-creator";
 import { 建留下判们 } from "@/lib/project-core/carry-stay";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
-import { 别线判, 算留别线, 带走公海项目, 不跟着转的提醒, 转项目, type 这位带走的, type 逐项选项, 跟着客户转的项目 } from "@/lib/carry-over-db";
+import { 别线判, 算留别线, 带走公海项目, 不跟着转的提醒, 转项目, type 这位带走的, type 逐项选项, 跟着客户转的项目 } from "@/lib/enterprise/carry-over-db";
 
 export const 转项目要的列 = { id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true } as const;
 export type 转项目行 = { id: string; name: string; customerId: string; ownerId: string; phase: string; node: string; result: string | null };
