@@ -22,7 +22,7 @@ import { 放回公海 } from "@/lib/project/db";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 选的原因, 可选项 } from "@/lib/biz-core/dict";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 导入未沟通放回标回填, 标导入未沟通放回 } from "@/lib/project/import-history-db";
+import { 导入未沟通放回标回填 } from "@/lib/project/import-history-db"; import { 标导入未沟通放回 } from "@/lib/biz-core/import-history-read";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;

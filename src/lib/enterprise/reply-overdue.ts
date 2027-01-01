@@ -130,7 +130,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 带走一位 } from "@/lib/enterprise/carry-over-db";
 import { 系统, 超时自动转理由, 是超时自动转痕 } from "@/lib/project-core/timeout";
 import { 导入待认领条件 } from "@/lib/project-core/import-history";
-import { 历史待补的ids } from "@/lib/project/import-history-db";
+import { 历史待补的ids } from "@/lib/biz-core/import-history-read";
 import { 指定回复文字, 短时刻, 客户在谁名下话, 截止钟点话 } from "@/lib/project-core/time-fields";
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { notify, 挂后台推 } from "./notify";

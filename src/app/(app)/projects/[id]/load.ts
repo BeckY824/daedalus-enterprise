@@ -7,7 +7,7 @@ import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, �
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 下一步墙钟 } from "@/lib/project-core/next-step-time"; import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 历史待补的ids } from "@/lib/project/import-history-db";
+import { 历史待补的ids } from "@/lib/biz-core/import-history-read";
 import { 沟通标记们, 标记字段 } from "@/lib/enterprise/follow-marks";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } from "@/lib/biz-core/follow-needs-project";

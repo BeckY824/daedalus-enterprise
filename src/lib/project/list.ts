@@ -52,7 +52,7 @@ import { 待认领条件 } from "@/lib/project-core/pending-claim";
 import { 待认领的ids } from "./pending-claim-db";
 import { 认待认领筛 } from "@/lib/enterprise/pending-claim-remind-core";
 import { 待认领筛条件 as 待认领筛条件of, 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
-import { 历史待补的ids, 历史待补列表条件 } from "./import-history-db";
+import { 历史待补列表条件 } from "./import-history-db"; import { 历史待补的ids } from "@/lib/biz-core/import-history-read";
 import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";

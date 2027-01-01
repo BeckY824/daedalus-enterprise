@@ -60,7 +60,7 @@ import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 公海客户放回人们 } from "@/lib/biz-core/owner-log-db";
 import { 规则开着 } from "@/lib/biz-core/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 挡改设置 } from "@/lib/biz-core/edit-perm";
-import { 标导入未沟通放回 } from "./import-history-db";
+import { 标导入未沟通放回 } from "@/lib/biz-core/import-history-read";
 import { 选的原因, 认跟进方式, 已签收物流状态, 运输中物流状态, type 已签收认法结果 } from "@/lib/biz-core/dict";
 import { 去不填 } from "@/lib/biz-core/dict-kinds";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
