@@ -17,6 +17,7 @@ import { 留记of, 改前留下同事的, type 被顶的下一步 } from "@/lib/
 
 import { 写过下一步 } from "@/lib/enterprise/follow-edited";
 import { revalidatePath } from "next/cache";
+import { 没开, 开着, 刷新项目 } from "@/actions/project-action-common";
 import { 读项目详情 } from "./[id]/load";
 import type { 项目详情Props } from "./[id]/ProjectDetail";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -31,7 +32,6 @@ import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core
 import { beijingDay } from "@/lib/business-clock";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 不在了 } from "@/lib/not-there";
-import { getBusiness } from "@/lib/business";
 import { 只读客户, 只读话, 看全部, 读的我 } from "@/lib/team-scope";
 import { 验号码, 号码类型叫法 } from "@/lib/biz-core/contact-format";
 import { 公海话按角色 } from "@/lib/enterprise/pool-say";
@@ -63,11 +63,10 @@ import { 项目动作口 } from "@/packs/project-actions";
 import { 项目口 } from "@/packs/project-steps";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 要附件佐证, 凭证附件编号 } from "@/lib/biz-core/invalid-attach-gate";
-import { 说撞车 } from "@/lib/project/edit-seen-db";
 import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 交付项们, 加组员, 回邀请, 申请入组, 批入组申请, 撤回入组申请, 换组员角色, 移出组员 } from "@/lib/project/db";
 import { 超时预览, 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 改项目 } from "@/lib/flows/edit-project";
-import type { 编辑项目改动, 交付项 } from "@/lib/project/db";
+import type { 交付项 } from "@/lib/project/db";
 import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { 放回公海 } from "@/lib/flows/release-to-pool";
 
@@ -78,14 +77,12 @@ import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
 import { 写前核上限, 整批超上限 } from "@/lib/project-core/db";
 import { 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project-core/org-rules";
 import { 冷项目新口径开着 } from "@/lib/enterprise/cold-days";
-import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff"; import { 回复留痕 } from "@/lib/project-core/reply-audit";
+import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 规则表of, type 看到的规则 } from "@/lib/project/org-rules-merge"; import { 合着存组织规则, 试算组织规则 } from "@/lib/project/org-rules-save";
 import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz-core/pool-word";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 不能新建项目话, 只看换话 } from "@/lib/biz-core/permissions";
-import { 是历史成交无合同 } from "@/lib/project-core/system-created";
-import { 补填留痕类 } from "@/lib/project/history-deal-fill";
 import { 挡改设置, 读改权限, 能改时限的节点, type 设置项名 } from "@/lib/biz-core/edit-perm";
 import { 读组织, 权限组织 } from "@/lib/biz-core/org";
 import { 新数据渠道不行, 落到渠道 } from "@/lib/enterprise/channel-main";
@@ -98,7 +95,7 @@ import { 客户跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { 会分出去, 标签相反话 } from "@/lib/biz-core/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
-import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 转项目通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
+import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 项目被删通知, 项目放回公海通知 } from "@/lib/enterprise/notice-sources";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进线索验证 } from "@/lib/biz-core/market-assign-node";
 import { 记沟通要下一步时间 } from "@/lib/project-core/timeout";
@@ -127,29 +124,15 @@ import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/biz-core/dict";
 import { 收原因, 项目退回缺原因 } from "@/lib/biz-core/reason-write";
 import { 合无效原因 } from "@/lib/flows/end-reason";
-import { 挂项目单 } from "@/lib/flows/project-handover";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
-
 
 import { 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 起链话 } from "@/lib/enterprise/reply-overdue"; import { 挡缺手机号 } from "@/lib/biz-core/wa-need-phone";
 import { 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
-import { 项目链接们 } from "@/lib/biz-core/project-links"; import { 名字打码还原 } from "@/lib/name-phone"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
-import { 邀请办结, 入组办结, 认领办结, 下一步办结 } from "@/lib/enterprise/notice-settle"; import { 项目模式没开提示 } from "@/lib/business-tab-name";
-
-const 没开 = { ok: false as const, error: 项目模式没开提示 };
-
-async function 开着(): Promise<boolean> {
-  return (await getBusiness()).projectMode === true;
-}
-
-function 刷新项目(projectId?: string, customerId?: string) {
-  revalidatePath("/projects");
-  if (projectId) revalidatePath(`/projects/${projectId}`);
-  if (customerId) revalidatePath(`/customers/${customerId}`);
-}
+import { 项目链接们 } from "@/lib/biz-core/project-links"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
+import { 邀请办结, 入组办结, 认领办结, 下一步办结 } from "@/lib/enterprise/notice-settle";
 
 /** 要传附件：弹窗里给首条沟通挑了截图 / 附件（11-18）。交了 true 才回一张附件票（lib/enterprise/first-follow-ticket.ts），建好由浏览器凭票接着传 */
 export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 换公司带联系人（T-1335）：原联系人从这家老客户挪过来，不新建 */ 换公司?: { 原客户id: string }; /** 首条沟通挑的附件类型（附件建好后才传，不算有效沟通的判断要带上） */ 附件摘要?: 沟通附件; /** 首页 AI 线索卡交 true：卡上已让人勾过区域去处，项目所在地没勾就不跟客户国家走（T-0251） */ 卡上已选区域?: true; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
@@ -463,7 +446,6 @@ export async function 建档向导(输入: 建档向导输入) {
     return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(有规矩("项目") ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(起话 ? { 提示: [分了?.提示, 起话].filter(Boolean).join("；") } : {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}), ...(await 首条未计入(建了.followUpId, 规整附件摘要(输入.附件摘要))) };
   } catch (e) { return 不在了(e); }
 }
-
 
 /**
  * 新建弹窗没开「项目」开关（P-界面-36，11-15）：客户、主要联系人、首条沟通一笔建好，哪一样写失败整笔不留。
@@ -1041,59 +1023,6 @@ export async function 改项目异常类别(id: string, patch: { name?: string; 
       revalidatePath("/settings");
     }
     return r;
-  } catch (e) { return 不在了(e); }
-}
-
-// 地址四格留痕都叫「所在地」、金额和币种都叫「合同金额」/「定金金额」，拼摘要时去重
-const 项目字段名: Record<string, string> = {
-  name: "名称", ownerId: "负责人", amount: "金额", currency: "币种", remark: "备注", contactId: "主联系人", expectedDealAt: "预计成交日期", channelId: "项目来源",
-  level: "项目级别", projTag: "项目标签", addrCountry: "所在地", addrProvince: "所在地", addrCity: "所在地", addrDistrict: "所在地", location: "详细地址",
-  dealDemand: "需求描述", contractAmount: "合同金额", contractCurrency: "合同金额", depositAmount: "定金金额", depositCurrency: "定金金额", brokerFee: "居间费", otherFee: "其他费用",
-  painPoints: "痛点标注", contractStatus: "合同状态", bizLine: "业务线",
-  stockStatus: "备货状态", logisticsStatus: "物流状态", trackingNo: "物流单号",
-  replyStartAt: "指定回复时间", replyEndAt: "指定回复时间",
-};
-
-/** 编辑项目：名称、负责人、金额、币种、备注、主联系人；企业版还有预计成交日期、项目来源、项目级别、项目标签、所在地、需求描述、合同金额、定金金额、痛点标注、合同状态、备货状态、物流状态、物流单号、业务线（改了不重新自动分配） */
-export async function 编辑项目(projectId: string, patch: 编辑项目改动) {
-  try {
-    const me = await requireUser();
-    if (!(await 开着())) return 没开;
-    // 换了负责人时原负责人的待办和跟进计划一律搬给新负责人（E-566，不收勾）
-    // 换负责人之前在谁名下（不在公海、不是待分配才算）：市场管理改分要告诉原负责人和上级（11-19）
-    const 改前 = patch && typeof patch === "object" && "ownerId" in patch
-      ? await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, pooledAt: true, awaitAssignAt: true } }))
-      : null;
-    // 历史成交・无合同（E-699 第四节 3）：这一单改之前还是「无合同」，这次补填了合同金额 → 额外留一条「谁填的、什么时候填的」，周报单列（lib/project/history-deal-fill.ts）
-    const 补填前 = patch && typeof patch === "object" && "contractAmount" in patch && patch.contractAmount != null
-      ? await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { source: true, phase: true, contractAmount: true } }))
-      : null;    if (typeof patch?.name === "string" && patch.name.includes("*")) patch = { ...patch, name: 名字打码还原(patch.name, (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { name: true } }))?.name) }; // 名字格回填的是打过码的（T-1099）：没动的号换回原号
-    if (typeof patch?.看到的?.name === "string" && patch.看到的.name.includes("*")) patch = { ...patch, 看到的: { ...patch.看到的, name: 名字打码还原(patch.看到的.name, (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { name: true } }))?.name) } };
-    const 回复账 = await 回复留痕(projectId, patch), r = await 改项目(me, projectId, patch);
-    // 本人转自己负责的（T-1777）：没换负责人，挂一张移交单等审核
-    if (!r.ok && r.要审核) return 挂项目单(me, [String(projectId)], String(patch.ownerId), r.要审核.线, null).then((挂) => { if (挂.ok) 刷新项目(projectId); return 挂; });
-    if (!r.ok && r.撞) return { ok: false as const, ...(await 说撞车(me, String(projectId), r.撞, 项目字段名)) };
-    if (r.ok && r.变了?.length) {
-      const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
-      await recordAudit({
-        user: me, action: "update", entity: "Project", entityId: projectId,
-        summary: `编辑项目「${p?.name ?? ""}」：改了${[...new Set(r.变了.map((k) => 项目字段名[k] ?? k))].join("、")}${await 回复账(r.变了)}`,
-      });
-      if (补填前 && 是历史成交无合同(补填前) && r.变了.includes("contractAmount")) {
-        await recordAudit({
-          user: me, action: "update", entity: "Project", entityId: projectId,
-          summary: `「${p?.name ?? ""}」是历史成交・无合同的老单，补填了合同金额，从此计入合计`,
-          detail: { 类: 补填留痕类, 金额: patch.contractAmount, 币种: patch.contractCurrency ?? null },
-        });
-      }
-      await 记这个项目的自动推进(me, projectId, r.自动推到);
-      if (r.变了.includes("ownerId")) {
-        await 转项目通知(me, projectId);
-        if (改前 && !改前.pooledAt && !改前.awaitAssignAt && typeof patch.ownerId === "string") await 市场改分通知(me, [{ 原: 改前.ownerId, 新: patch.ownerId, projectId }]);
-      }
-      刷新项目(projectId, p?.customerId);
-    }
-    return r.ok ? { ok: true as const, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.原约 ? { 原约: r.原约 } : {}) } : r;
   } catch (e) { return 不在了(e); }
 }
 

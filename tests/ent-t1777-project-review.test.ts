@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 分配线索, 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 批量转让项目 } from "@/app/(app)/projects/bulk-transfer-actions";
 import { 规则 } from "@/lib/biz-core/rules";

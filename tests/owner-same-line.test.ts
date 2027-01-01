@@ -18,7 +18,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
-import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 确认交接 } from "@/actions/handover-actions";
 import { 待确认 } from "@/lib/biz-core/handover-db";
 import { 客户跨线问题, 项目跨线问题, 交接跨线问题 } from "@/lib/biz-core/owner-same-line";

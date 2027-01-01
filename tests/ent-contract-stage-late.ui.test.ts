@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "late", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';
-    import {ProjectContractsCard} from '@/app/(app)/projects/[id]/ProjectContractsCard';
+    import {ProjectContractsCard} from '@/components/project/ProjectContractsCard';
     import FinanceBlock from '@/packs/finance/ui/projects/id/finance/FinanceBlock';
     const root=createRoot(document.getElementById('root'));
     window.__render=(卡,阶段)=>root.render(<ConfigProvider><App>{卡&&<ProjectContractsCard key={卡.projectId} 数据={卡}/>}<FinanceBlock key={'f'+(卡?卡.projectId:'p1')} projectId={卡?卡.projectId:'p1'} 数据={{卡:阶段?{付款阶段:阶段}:{},在财务名单:false}}/></App></ConfigProvider>);

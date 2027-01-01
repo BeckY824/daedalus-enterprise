@@ -155,7 +155,6 @@ const 可引装配表的页面 = [
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/layout.tsx",
   "src/app/(app)/projects/[id]/ProjectAttachUpload.tsx",
-  "src/app/(app)/projects/[id]/ProjectContractsCard.tsx",
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/ProjectExtras.tsx",
   "src/app/(app)/projects/[id]/ProjectFillRequired.tsx",
@@ -188,6 +187,7 @@ const 可引装配表的页面 = [
   "src/components/FollowAttachments.tsx",
   "src/components/ProposalCard.tsx",
   "src/components/draft-jobs.ts",
+  "src/components/project/ProjectContractsCard.tsx",
   "src/components/project/ProjectInlineField.tsx",
   "src/components/project/detail-note.tsx",
 ];

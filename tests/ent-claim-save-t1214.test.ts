@@ -16,7 +16,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 领取并保存, 给客户建项目, 记项目沟通一次, 新项目分配数据 } from "@/app/(app)/customers/[id]/project-actions";
-import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 向导查号码 } from "@/actions/number-actions";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { setSetting } from "@/lib/settings";

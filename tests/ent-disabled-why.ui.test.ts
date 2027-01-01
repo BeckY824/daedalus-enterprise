@@ -19,7 +19,7 @@ const 桩: Plugin = { name: "why-off", setup(b) {
   stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, "export const 手填回款汇率=async()=>({ok:true}),重取回款汇率=async()=>({ok:true,取到:true});");
   stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[];");
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
-  stub(/^\.\/contract-actions$/, "export const 建合同Action=async()=>({ok:true}),改合同Action=建合同Action,作废合同Action=建合同Action;");
+  stub(/(^|\/)contract-actions$/, "export const 建合同Action=async()=>({ok:true}),改合同Action=建合同Action,作废合同Action=建合同Action;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -30,7 +30,7 @@ beforeAll(async () => {
       import {ThunderboltOutlined} from '@ant-design/icons';import AiCost from '@/components/AiCost';import {WhyOff} from '@/components/SchemeC';import Consequence from '@/components/ConsequenceDialog';
       import Transfer from '@/app/(app)/customers/TransferDialog';import Approvals from '@/app/(app)/pool/approvals/ReleaseApprovalView';
       import Linked from '@/app/(app)/customers/[id]/LinkedCustomers';import {PayFxLine} from '@/packs/finance/ui/projects/id/PaymentFx';
-      import {ProjectContractsCard as Contracts} from '@/app/(app)/projects/[id]/ProjectContractsCard';
+      import {ProjectContractsCard as Contracts} from '@/components/project/ProjectContractsCard';
       const 申请={id:'r1',userId:'u1',申请人:'申请人甲',kind:'customer',targetId:'t1',名称:'客户甲',reason:'客户要求',createdAt:'2000-01-02T03:04:05.000Z',day:'2000-01-02'};
       function 壳(){const [灰,set灰]=useState(true);return <div onClick={()=>{window.__行=(window.__行??0)+1}} style={{padding:80}}>
         <button id='前'>前</button><WhyOff why={灰?'先选一位，才能点':null} testid='壳'><Button disabled={灰} onClick={()=>{window.__点=1}}>动作</Button></WhyOff><button id='后' onClick={()=>set灰(!灰)}>后</button><i id='空'>空处</i></div>}

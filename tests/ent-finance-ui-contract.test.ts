@@ -26,7 +26,7 @@ import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-ru
 import { 读合同补充卡, type 合同补充卡数据 } from "@/packs/finance/lib/board/contract-extra-db";
 import { 读合同变更卡 } from "@/packs/finance/lib/board/contract-change-read";
 import { 发起变更 } from "@/packs/finance/lib/board/contract-change-db";
-import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 建合同 } from "@/lib/project/contracts-db";
 import { 设无定金Action, 确认订单Action, 退回订单确认Action, 请重传合同Action } from "@/packs/finance/ui/projects/id/finance/contract-extra-actions";
 import { 标平台单Action, 填订单金额Action } from "@/packs/finance/ui/projects/id/finance/platform-actions";

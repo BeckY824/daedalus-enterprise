@@ -23,7 +23,7 @@ const plugin: Plugin = { name: "cocr", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {ProjectContractsCard} from '@/app/(app)/projects/[id]/ProjectContractsCard';
+    import {ProjectContractsCard} from '@/components/project/ProjectContractsCard';
     import StageCard from '@/packs/finance/ui/projects/id/finance/StageCard';
     import {useNarrow} from '@/lib/roster';
     import ShellFrame from '@/components/ShellFrame';

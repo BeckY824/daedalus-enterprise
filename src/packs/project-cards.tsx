@@ -8,7 +8,7 @@ import { 装着 } from "./installed";
 import { 停用行 } from "@/components/PackPausedBar";
 import { 包停了 } from "@/lib/packs-off";
 import { 收款只读, 发票只读, 提成只读 } from "@/packs/finance/ui/paused-props";
-import { ProjectContractsCard } from "@/app/(app)/projects/[id]/ProjectContractsCard";
+import { ProjectContractsCard } from "@/components/project/ProjectContractsCard";
 import type { 包名 } from "@/lib/pack-slots";
 import { ProjectPaymentsCard } from "@/packs/finance/ui/projects/id/finance/PaymentsCard";
 import ProjectAmountCard, { 摆金额总览卡, 预计成交行, 钱组行, 回款行, 已开票行, type 金额格上下文 } from "@/packs/finance/ui/projects/id/ProjectAmountCard";
