@@ -2,7 +2,7 @@
  * 推进必填里的财务项（T-0573）：读数据、拦、提醒财务。规则在 finance-required.ts。
  * 关着（凭证开着 = false）时第一行就返回，不查库、不提醒。
  */
-import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
+import { 事务里读 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
