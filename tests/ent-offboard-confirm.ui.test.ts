@@ -156,7 +156,7 @@ for (const width of [1024, 1280, 1366]) {
       // 11-15（原型 cu.handover）：确认接手不再弹框——原来框里那句「确认后什么转过来」挪到横幅里；点了直接接、按钮原地变 ✓
       expect(await 条.innerText()).toContain("客户负责人不变");
       await 条.getByRole("button", { name: /确认接手/ }).click();
-      await expect.poll(() => page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调 ?? [])).toEqual([["确认交接", "h9"]]);
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调 ?? [])).toEqual([["确认交接", "h9", undefined]]); // 第三个是可选的附言（T-1853），没写就是空
       await 条.getByRole("status").filter({ hasText: "已接手" }).waitFor();
       expect(await page.getByRole("dialog").count()).toBe(0);
       expect(errors).toEqual([]);
