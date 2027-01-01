@@ -17,7 +17,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import CreditList from '@/packs/channels/ui/CreditList';
-    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><CreditList 取={async()=>window.__取()} 钱={window.__读钱&&{读:async()=>window.__读钱(),存:async(v)=>window.__存钱(v)}}/></App></ConfigProvider>);
+    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><CreditList 取={async()=>window.__取()} 定={window.__定&&((...a)=>window.__定(...a))} 钱={window.__读钱&&{读:async()=>window.__读钱(),存:async(v)=>window.__存钱(v)}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", plugins: [plugin], alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" } })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -212,5 +212,96 @@ it("390 宽：名单和弹窗不横滚，按钮够得着", async () => {
   const 框 = (await page.locator(".ant-modal").boundingBox())!;
   expect(框.x).toBeGreaterThanOrEqual(0);
   expect(框.x + 框.width).toBeLessThanOrEqual(390);
+  await page.close();
+}, 30_000);
+
+type 定样 = { 能定?: boolean; 看别人?: boolean; 错?: string; 行们?: unknown[] };
+const 协 = (确认: { ok: boolean; note: string | null } | null = null, 更多: Record<string, unknown> = {}) =>
+  行(1, { 种类: "协助奖", 项目Id: "p1", 来访Id: "v1", 金额: null, 确认, 要市场管理确认: !确认, 该给: 确认?.ok === false ? null : 给(50), ...更多 });
+
+/** 假的服务端：定过的记在 __定过；成功后名单读到新结果 */
+async function 打开定(样: 定样 = {}, width = 1280) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  page.setDefaultTimeout(5000);
+  await page.route("http://credit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root'></div>" }));
+  await page.goto("http://credit.test/channels");
+  await page.addStyleTag({ content: 读全局样式() });
+  await page.evaluate(({ 样, 行们 }) => {
+    const w = window as unknown as Record<string, unknown>;
+    let 现 = 行们 as Record<string, unknown>[];
+    const 定过: unknown[] = [];
+    w.__定过 = 定过;
+    w.__看别人 = !!样.看别人;
+    w.__取 = () => ({ ok: true, 行: 现 });
+    if (样.能定 !== false) w.__定 = async (p: string, v: string, ok: boolean, note?: string) => {
+      定过.push([p, v, ok, note ?? null]);
+      await new Promise((r) => setTimeout(r, 200));
+      if (样.错) return { ok: false, error: 样.错 };
+      现 = 现.map((r) => (r.来访Id === v ? { ...r, 确认: { ok, note: note ?? null }, 要市场管理确认: false, 该给: ok ? r.该给 : null } : r));
+      return { ok: true };
+    };
+  }, { 样, 行们: 样.行们 ?? [协()] });
+  await page.addScriptTag({ content: bundle });
+  await page.getByRole("button", { name: "渠道归属" }).click();
+  await page.locator("[data-credit-row]").first().waitFor();
+  return page;
+}
+const 钮 = (page: Page, 名: "算" | "不算" | "改" | "确定") => page.locator("[data-credit-row]").getByRole("button", { name: new RegExp(`^${名.split("").join("\\s?")}$`) });
+const 定过 = (page: Page) => page.evaluate(() => (window as unknown as { __定过: unknown[] }).__定过);
+
+it("协助奖定了算：去掉待确认、写已算；点改能改成不算，原因必填", async () => {
+  const page = await 打开定();
+  await 钮(page, "算").click();
+  await page.getByText("已算", { exact: true }).waitFor();
+  expect((await 行字(page))[0]).not.toContain("确认");
+  expect(await 钮(page, "不算").count()).toBe(0);
+  await 钮(page, "改").click();
+  await 钮(page, "不算").click();
+  const 框 = page.getByRole("textbox", { name: "不算的原因" });
+  expect(await 钮(page, "确定").isDisabled()).toBe(true);
+  await 框.fill("   ");
+  expect(await 钮(page, "确定").isDisabled()).toBe(true);
+  expect(await 框.getAttribute("maxlength")).toBe("200");
+  await 框.fill("同一个人打的");
+  await 钮(page, "确定").click();
+  await page.getByText("不算：同一个人打的").waitFor();
+  expect((await 行字(page))[0]).not.toContain("该给");
+  await 钮(page, "改").click();
+  await 钮(page, "算").click();
+  await page.getByText("已算", { exact: true }).waitFor();
+  expect(await 定过(page)).toEqual([["p1", "v1", true, null], ["p1", "v1", false, "同一个人打的"], ["p1", "v1", true, null]]);
+  await page.close();
+}, 30_000);
+
+it("不能定的人、切换视图、看不到客户的行：没有钮；定过的结果照写，看不到的不露", async () => {
+  for (const 样 of [{ 能定: false }, { 看别人: true }]) {
+    const page = await 打开定({ ...样, 行们: [协(), 协({ ok: false, note: "重复" }, { 键: "2", 来访Id: "v2" })] });
+    const 字 = await 行字(page);
+    expect(字[0]).toContain("待市场管理确认");
+    expect(字[1]).toContain("不算：重复");
+    expect(await page.locator("[data-credit-row] button").count()).toBe(0);
+    await page.close();
+  }
+  const page = await 打开定({ 行们: [协(null, { customerId: null, 客户名: null, 项目名: null, 项目Id: null, 来访Id: null }), 行(2)] });
+  expect(await page.locator("[data-credit-row] button").count()).toBe(0);
+  expect((await 行字(page)).join()).not.toContain("不算");
+  await page.close();
+}, 30_000);
+
+it("协助奖动作报错：写出那句话，行不变", async () => {
+  const page = await 打开定({ 错: "名单上没有这条协助奖，刷新看看" });
+  await 钮(page, "算").click();
+  await page.locator("[data-credit-row]").getByRole("alert").getByText("名单上没有这条协助奖，刷新看看").waitFor();
+  expect((await 行字(page))[0]).toContain("待市场管理确认");
+  expect(await 钮(page, "算").count()).toBe(1);
+  await page.close();
+}, 30_000);
+
+it("协助奖 390 宽：钮和原因框不横滚", async () => {
+  const page = await 打开定({}, 390);
+  await 钮(page, "不算").click();
+  await page.getByRole("textbox", { name: "不算的原因" }).fill("很长的原因".repeat(40));
+  await 钮(page, "确定").click({ trial: true });
+  expect(await page.locator(".ant-drawer-body").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   await page.close();
 }, 30_000);
