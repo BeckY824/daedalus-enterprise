@@ -23,6 +23,7 @@ import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permission
 import { 合同写, 凭证写, 看全部 } from "@/lib/team-scope";
 import { 记操作 } from "@/lib/pack-write/notice";
 import type { 组织 } from "@/lib/enterprise/org-core";
+import { 已取消项目 } from "@/lib/project/finance-board/states";
 import { 钱没变, 连带提示, 跟着办的事, 看不全提示, 丢单话 } from "@/packs/finance/lib/board/change-guard";
 import { 签订合同已完成, 丢了 } from "@/lib/project-core/nodes";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
@@ -55,7 +56,7 @@ type 结果 = { ok: true; id: string; status: 变更状态; 提示?: string[]; �
 
 export { 签订合同已完成, 丢了, 丢单话 };
 
-export const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, result: true, phase: true, node: true, settleStatus: true, ...合同格列, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } satisfies Prisma.ProjectSelect;
+export const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, result: true, exceptionCategoryId: true, phase: true, node: true, settleStatus: true, ...合同格列, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } satisfies Prisma.ProjectSelect;
 export type 项目 = Prisma.ProjectGetPayload<{ select: typeof 项目选 }>;
 export const 看项目 = (p: 项目) => ({ ...p, 已加入: p.members.map((m) => m.userId) });
 
@@ -259,6 +260,8 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     项目号 = p.id;
     if (!能发起(me, p, org)) return 拒("只有项目负责人或财务能上传签好件");
     if (丢了(p)) return 拒(丢单话);
+    // 取消（纠纷取消、作废）不撤已同意的，在这里拦；放在丢单后面，丢单还是原来那句。取消撤回后能接着传（T-1880）
+    if (已取消项目(p)) return 拒("订单已取消，这份改合同不再生效");
     if (c.status !== "已同意") return 拒(c.status === "待审" || c.status === "待重审" ? "财务还没同意，同意以后再传" : 被抢话);
     if (p.settleStatus === "已确认") return 拒(先撤结算话);
     const 说明 = 不收说明(名, x.文件.mime, { projectId: p.id });
