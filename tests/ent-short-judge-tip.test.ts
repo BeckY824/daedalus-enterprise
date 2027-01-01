@@ -50,7 +50,7 @@ async function 线索(超时: boolean) {
   return { id: p.id, customerId: c.id };
 }
 const 记 = async (x: { id: string; customerId: string }, content: string) => {
-  const r = await saveFollowUp({ customerId: x.customerId, projectId: x.id, type: "WECHAT", title: "", content, status: "已完成", occurredAt: new Date().toISOString() });
+  const r = await saveFollowUp({ customerId: x.customerId, projectId: x.id, type: "WECHAT", title: "", content, status: "已完成", occurredAt: 现在.toISOString() });
   expect(r.ok).toBe(true);
   return r as Extract<typeof r, { ok: true }>;
 };
