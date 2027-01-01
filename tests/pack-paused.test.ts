@@ -24,7 +24,7 @@ beforeAll(async () => {
   停("");
   await resetDb();
   人 = (await prisma.user.create({ data: { email: "pause@example.test", name: "停用测试员", password: "x", role: "ADMIN" } })).id;
-  客 = (await prisma.customer.create({ data: { name: "编的客户", salesOwnerId: 人 } })).id;
+  客 = (await prisma.customer.create({ data: { name: "编的客户", phone: "", salesOwnerId: 人 } })).id;
   项 = (await prisma.project.create({ data: { name: "编的项目", customerId: 客, ownerId: 人, creatorId: 人 } })).id;
   款 = (await prisma.entProjectPayment.create({ data: { projectId: 项, paidAt: 时刻, currency: "CNY", amount: 100 } })).id;
   票 = (await prisma.entProjectInvoice.create({ data: { projectId: 项, currency: "CNY" } })).id;
