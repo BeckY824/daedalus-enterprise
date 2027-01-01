@@ -26,7 +26,7 @@ import { 放回项目公海 } from "@/app/(app)/projects/actions";
 import { 放回公海 } from "@/lib/project/db";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 持有数 } from "@/lib/project/db";
-import { 待审批的项目ids, 待我批的放回 } from "@/lib/enterprise/release-cap";
+import { 待我批的放回 } from "@/lib/enterprise/release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { beijingDay } from "@/lib/business-clock";
 

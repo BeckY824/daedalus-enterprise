@@ -47,7 +47,7 @@ import { 落主渠道, 项目来源不能改 } from "./main-channel-fill";
 import { 是主渠道入口, 渠道启用 } from "@/lib/biz-core/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, type 组织 } from "@/lib/biz-core/org";
-import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 归谁of, type 归谁 } from "@/lib/enterprise/release-cap-words";
+import { 占额度们, 每日上限, 通知待审批, 额度话, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending"; import { 归谁of, type 归谁 } from "@/lib/enterprise/release-cap-words";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release"; import { 备单条判断, 记退回判断, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";
 import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是系统管理员, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";

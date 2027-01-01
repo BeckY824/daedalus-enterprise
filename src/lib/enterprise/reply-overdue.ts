@@ -121,7 +121,7 @@
  * 挂在夜扫那个每分钟的钟上（lib/project/nightly.ts，多进程只一个进程跑），排在定时分配、指定回复提醒后面。
  * 一条只发一次靠 EntNotice 的 (userId, dedupeKey) 唯一键；链走到哪一步记在 EntReplyOverdue（迁移 150）。任何一步出错只记日志，从不往外抛
  */
-import { 待审批的项目ids, 重计时刻们, 近期重计的项目ids, 清理离开名下的待审批 } from "./release-cap";
+import { 重计时刻们, 近期重计的项目ids, 清理离开名下的待审批 } from "./release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending";
 import { 跨并暂停中的项目 } from "./project-merge-request";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";

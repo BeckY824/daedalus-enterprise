@@ -19,7 +19,7 @@
  * 挂在夜扫那个每分钟的钟上（lib/project/nightly.ts，多进程只一个进程跑）。停机补跑按状态判：开机那遍把「提醒时刻已过、截止没到」的照常提醒，
  * 过了截止的不补；一条只发一次靠 EntNotice 的 (userId, dedupeKey) 唯一键。不碰到期提醒的水位。任何一步出错只记日志，从不往外抛
  */
-import { 待审批的项目ids } from "./release-cap";
+import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
