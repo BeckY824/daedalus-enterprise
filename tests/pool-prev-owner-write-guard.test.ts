@@ -147,6 +147,7 @@ const 读 = new Set([
   "src/lib/project/import-history-db.ts", // 只读最近一条 pool-release 标「导入未沟通放回」，不写
   "src/lib/project/node-log-text.ts",
   "src/lib/project/pool-owner.ts",
+  "src/lib/project-core/pool-owner.ts",
   "src/packs/board/lib/review-card.ts", // 只读节点日志里的 pool-release 翻成「放回公海」文字，不写
   "src/lib/project-core/recycle-count.ts",
   "src/lib/enterprise/why-qa-core.ts", // 「为什么？」纯函数：只把留痕种类枚举转成句子，不写
