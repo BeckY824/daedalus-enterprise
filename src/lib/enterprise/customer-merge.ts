@@ -371,6 +371,7 @@ const 改指表 = [
   ["unassignedContact", "fromCustomerId"], ["customer", "referrerCustomerId"], ["customer", "attributionCustomerId"],
   ["contactCustomer", "customerId"], ["projectCustomer", "customerId"], ["entDupeHit", "customerId"],
   ["entInvalidProof", "customerId"], ["entCustomerResearch", "customerId"], ["entCustomerBilling", "customerId"], ["entRepeatTodo", "customerId"],
+  ["entChannelVisit", "customerId"],
 ] as const;
 export type 改指表名 = (typeof 改指表)[number][0];
 const 改指键 = (t: string, 列: string) => `${t}.${列}`;
@@ -419,6 +420,14 @@ async function 改指(tx: Tx, t: string, 列: string, from: string, to: string |
   const ids = (await 表(tx, t).findMany({ where: { [列]: from, ...(除外.length ? { id: { notIn: [...除外] } } : {}) }, select: { id: true } })).map((r) => r.id as string);
   for (const 段 of 分段(ids)) await 表(tx, t).updateMany({ where: { id: { in: 段 } }, data: { [列]: to } });
   return ids;
+}
+
+/** B 的来访里挪到 A 会撞唯一键（客户 + 渠道 + 沟通）的那几条：留在原客户不挪（T-1629 壬）。沟通空着的不算撞 */
+async function 撞键来访(tx: Tx, A: string, B: string): Promise<string[]> {
+  const 选 = { id: true, channelId: true, followUpId: true } as const;
+  const 键 = (x: { channelId: string; followUpId: string | null }) => `${x.channelId}:${x.followUpId}`;
+  const A有 = new Set((await tx.entChannelVisit.findMany({ where: { customerId: A, followUpId: { not: null } }, select: 选 })).map(键));
+  return (await tx.entChannelVisit.findMany({ where: { customerId: B, followUpId: { not: null } }, select: 选 })).filter((x) => A有.has(键(x))).map((x) => x.id);
 }
 
 /* ───────────────────────── 执行合并 ───────────────────────── */
@@ -604,9 +613,10 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
   if (A.attributionCustomerId === B.id) { await tx.customer.update({ where: { id: A.id }, data: { attributionCustomerId: null } }); 明.A自指.attribution = true; }
 
   // 其余只改一格的
+  const 撞访 = await 撞键来访(tx, A.id, B.id);
   for (const [t, 列] of 改指表) {
     if (改指键(t, 列) in 明.改指) continue;
-    明.改指[改指键(t, 列)] = await 改指(tx, t, 列, B.id, A.id, t === "customer" ? [A.id, B.id] : []);
+    明.改指[改指键(t, 列)] = await 改指(tx, t, 列, B.id, A.id, t === "customer" ? [A.id, B.id] : t === "entChannelVisit" ? 撞访 : []);
   }
   明.对照 = (await tx.entExternalRef.findMany({ where: { entity: "customer", targetId: B.id }, select: { id: true } })).map((x) => x.id);
   if (明.对照.length) await tx.entExternalRef.updateMany({ where: { id: { in: 明.对照 } }, data: { targetId: A.id } });
