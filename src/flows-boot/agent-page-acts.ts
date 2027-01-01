@@ -4,7 +4,7 @@
  */
 import { 登记页面动作 } from "@/lib/agent/page-acts";
 
-const 过程 = () => import("@/app/(app)/projects/process-actions");
+const 过程 = () => import("@/actions/project-process-actions");
 const 项目 = () => import("@/app/(app)/projects/actions");
 const 沟通 = () => import("@/actions/project-followup-actions");
 const 客户页 = () => import("@/app/(app)/customers/[id]/actions");

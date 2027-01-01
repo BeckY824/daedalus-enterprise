@@ -9,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Button, Select, Space } from "antd";
 import { useViewAs } from "@/components/ViewAsContext";
 import { KindPick } from "@/app/(app)/projects/[id]/Timeline";
-import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
+import { 记项目进程Action } from "@/actions/project-process-actions";
 import { 默认进程类型, 记为进程钮, type 进程类型 } from "@/lib/project-core/process-note-words";
 import { 缺联系人of, 进程正文, 进程记法话, type 缺联系人, type 进程附带 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
