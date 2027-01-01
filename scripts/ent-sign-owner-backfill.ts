@@ -165,12 +165,14 @@ if (空跑 && !试撤) {
     console.log("空跑，什么都没写");
   } else {
     const 备 = 备份();
-    事务(() => {
-      const { 清, 跳, 已转手 } = 算撤回();
+    const { 清, 跳, 已转手 } = 事务(() => {
+      const 分 = 算撤回();
+      const { 清 } = 分;
       for (const [id, 人] of 清) if (改("UPDATE Project SET signOwnerId = NULL WHERE id = ? AND signOwnerId = ?", id, 人) !== 1) throw new Error("撤回时值变了");
       if (清.length) 记审计(哪批, "撤销补记", "清空", 清, 备);
-      console.log(`撤回：清空 ${清.length} 单，跳过 ${跳} 单（已撤过、之后变过或不在了）${已转手 ? `；其中 ${已转手} 单写后转过手，撤回后按现在的负责人算` : ""}`);
+      return 分;
     });
+    console.log(`撤回：清空 ${清.length} 单，跳过 ${跳} 单（已撤过、之后变过或不在了）${已转手 ? `；其中 ${已转手} 单写后转过手，撤回后按现在的负责人算` : ""}`);
   }
   /** 只读地分出要清的和跳过的；空跑和真撤走同一个 */
   function 算撤回() {

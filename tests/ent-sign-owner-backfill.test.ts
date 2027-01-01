@@ -168,4 +168,43 @@ describe("旧订单补记签约负责人", () => {
     expect(await 记()).toEqual(前);
     expect(await 日志数()).toBe(0);
   });
+  it("写入之前就有进单记录的老订单，撤回照样清", async () => {
+    const p = await 造();
+    await prisma.projectNodeLog.create({ data: { projectId: p, fromPhase: "商机", toPhase: "订单", toNode: "生产备货", userId: 甲, at: 北京时刻(北京日期(-1)) } });
+    const r = 写(1);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    const u = 撤(号of(r.stdout));
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    expect(u.stdout).toContain("清空 1 单，跳过 0 单");
+    expect(await 记()).toEqual({ [p]: null });
+  });
+  it("操作日志插到一半报错：写和撤都整批回滚", async () => {
+    await 各一单();
+    // 用触发器让「再多一条」之后的插入报错：本批 2 单，第 2 条插不进
+    const 卡住 = (已有: number) => prisma.$executeRawUnsafe(`CREATE TRIGGER sign_owner_log_fail BEFORE INSERT ON AuditLog WHEN (SELECT count(*) FROM AuditLog WHERE entity = 'Project') >= ${已有 + 1} BEGIN SELECT RAISE(ABORT, 'made-up failure'); END`);
+    const 放开 = () => prisma.$executeRawUnsafe("DROP TRIGGER IF EXISTS sign_owner_log_fail");
+    try {
+      const 前 = await 记();
+      await 卡住(0);
+      const 坏写 = 写(2);
+      expect(坏写.status, 坏写.stdout + 坏写.stderr).toBe(1);
+      expect(坏写.stdout).toContain("停：整批回滚，库没动：made-up failure");
+      expect(坏写.stdout).not.toContain("写完");
+      expect(await 记()).toEqual(前);
+      expect(await 日志数()).toBe(0);
+      await 放开();
+      const r = 写(2);
+      expect(r.status, r.stdout + r.stderr).toBe(0);
+      const 写后 = await 记();
+      await 卡住(2);
+      const 坏撤 = 撤(号of(r.stdout));
+      expect(坏撤.status, 坏撤.stdout + 坏撤.stderr).toBe(1);
+      expect(坏撤.stdout).toContain("停：整批回滚，库没动：made-up failure");
+      expect(坏撤.stdout).not.toContain("撤回：清空");
+      expect(await 记()).toEqual(写后);
+      expect(await 日志数()).toBe(2);
+    } finally {
+      await 放开();
+    }
+  });
 });
