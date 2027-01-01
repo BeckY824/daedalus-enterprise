@@ -11,9 +11,9 @@ import { 改节点 } from "@/lib/project/db";
 const mocks = vi.hoisted(() => ({ 当前人: { id: "", role: "SALES" }, 写画像拒: "" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ ...mocks.当前人, name: "测试人" }) }));
-vi.mock("@/app/(app)/projects/actions", async (orig) => ({
+vi.mock("@/actions/project-profile-actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  改项目画像Action: async (id: string, patch: never) => (mocks.写画像拒 ? { ok: false, error: mocks.写画像拒 } : (await vi.importActual<typeof import("@/app/(app)/projects/actions")>("@/app/(app)/projects/actions")).改项目画像Action(id, patch)),
+  改项目画像Action: async (id: string, patch: never) => (mocks.写画像拒 ? { ok: false, error: mocks.写画像拒 } : (await vi.importActual<typeof import("@/actions/project-profile-actions")>("@/actions/project-profile-actions")).改项目画像Action(id, patch)),
 }));
 
 const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");

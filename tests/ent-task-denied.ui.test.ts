@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "task-denied-boundaries", setup(b) { 时间线动
   stub(/^\.\/useCustomerResearch$/, "export function CustomerResearchCard(){return null} export function CustomerResearchTag(){return null}");
   stub(/^\.\/EntResearchCard$/, "export default function EntResearchCard(){return null}");
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
-  stub(/project-followup-actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true});"));
+  stub(/project-profile-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true});"));
   stub(/^\.\/actions$|actions\/task-actions$/, `
     export const 读同客户上一条=async()=>({ok:true,复制:false});export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
     export const toggleTask=async(id,v)=>{(window.__calls??=[]).push(['toggleTask',id,v]);if(window.__断网)throw new TypeError('Failed to fetch');return window.__toggle??{ok:true}};

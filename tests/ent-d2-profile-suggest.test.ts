@@ -32,7 +32,7 @@ vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => true,
   chatJSON: async (...a: unknown[]) => { mocks.选项们.push(a[1]); if (mocks.抛) throw new Error("模型挂了"); return mocks.回; },
 }));
-vi.mock("@/app/(app)/projects/actions", async (orig) => ({
+vi.mock("@/actions/project-profile-actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   改项目画像Action: async (id: string, patch: never) => {
     const r = await 改项目画像(mocks.当前人, id, patch);
@@ -47,10 +47,10 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人.i
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");
-const { 忽略画像建议Action, 取恢复回执Action } = await import("@/app/(app)/projects/actions");
+const { 忽略画像建议Action, 取恢复回执Action } = await import("@/actions/project-profile-actions");
 const { 取恢复回执, 取撤销态, 取项目补画像记录们, 取转走回执, 取撤销现况 } = await import("@/lib/project/profile-receipts");
 const { 状态句 } = await import("@/app/(app)/settings/audit-ai-detail");
-const { 取补画像撤销态Action } = await import("@/app/(app)/projects/actions");
+const { 取补画像撤销态Action } = await import("@/actions/project-profile-actions");
 
 const 空现值 = { budgetLevel: [], priceSense: [], decisionChain: [], demandStatus: [], productNeeds: [], purchaseCycle: [], productFit: [], valueFit: [], decisionReach: [], competitor: [], deployFit: [], siteStatus: [] };
 const 选项 = { ...空现值, budgetLevel: ["预算不足", "预算充足"], priceSense: ["闻价止步", "价格认可"], productNeeds: ["常规标品", "硬件标品"] } as never;

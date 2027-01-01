@@ -7,9 +7,7 @@
 import { 自己负责的项目 } from "@/lib/biz-core/own-project-follow";
 import { 二次新建挡号码, 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { notify } from "@/lib/enterprise/notify"; import { 额度话 } from "@/lib/biz-core/release-cap-words"; import { 单条退回预告 } from "@/lib/enterprise/return-judge"; import { 公海码换回, 打码不能存话 } from "@/lib/biz-core/pool-mask-restore";
-import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
-import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
 import { 核换公司, 去掉带走的号, 沿用换公司, 换公司变了, 换后姓名 } from "@/lib/enterprise/change-company";
 import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话, 看不到客户改不了, 看不到客户改不了话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 带出下一步 } from "@/lib/biz-core/follow-next-step";
@@ -121,10 +119,10 @@ import { 认业务线, 业务线必填 } from "@/lib/biz-core/assign-line";
 import { 按区域分配of, 默认分配方向, 认分配方向, type 分配方向, type 定线号 } from "@/lib/biz-core/customer-region";
 import { 本人线of } from "@/lib/enterprise/assign-direction-db";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
-import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/biz-core/dict";
+import { 认跟进方式 } from "@/lib/biz-core/dict";
 import { 收原因, 项目退回缺原因 } from "@/lib/biz-core/reason-write";
 import { 合无效原因 } from "@/lib/flows/end-reason";
-import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
+
 
 import { 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 起链话 } from "@/lib/enterprise/reply-overdue"; import { 挡缺手机号 } from "@/lib/biz-core/wa-need-phone";
@@ -1024,69 +1022,6 @@ export async function 改项目异常类别(id: string, patch: { name?: string; 
     }
     return r;
   } catch (e) { return 不在了(e); }
-}
-
-/** 留痕里画像字段的叫法：跟字典的名字 */
-const 画像字段名 = (k: 画像字段): string => 字典定义[项目画像项.find((x) => x.键 === k)!.种类].名;
-
-/** 企业版项目画像（P11）：详情页「项目画像」卡改一项存一项；规矩见 lib/project/profile.ts */
-export async function 改项目画像Action(projectId: string, patch: 画像改动) {
-  try {
-    const me = await requireUser();
-    if (!(await 开着())) return 没开;
-    const r = await 改项目画像(me, projectId, patch);
-    if (r.ok && r.变了.length) {
-      const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
-      await recordAudit({
-        user: me, action: "update", entity: "Project", entityId: projectId,
-        summary: `编辑项目「${p?.name ?? ""}」：改了${r.变了.map(画像字段名).join("、")}`,
-      });
-      await 记这个项目的自动推进(me, projectId, r.自动推到);
-      刷新项目(projectId, p?.customerId);
-    }
-    return r.ok ? { ok: true as const, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.原约 ? { 原约: r.原约 } : {}), ...(r.推前 ? { 推前: r.推前, 推记: r.推记 } : {}) } : r;
-  } catch (e) { return 不在了(e); }
-}
-
-/** 人点了「忽略」：记在这条沟通上，同一条之后不再提醒（记操作日志，不加表） */
-export async function 忽略画像建议Action(projectId: string, followUpId: string): Promise<{ ok: boolean }> {
-  const me = await requireUser();
-  try {
-    // 只有出得了卡的人（项目负责人）才有「忽略」可记：别人给任意一条沟通记忽略，会让负责人那边不再出卡
-    const 项目 = await prisma.project.findFirst({ where: { id: String(projectId ?? "") }, select: { ownerId: true, pooledAt: true } });
-    if (!项目 || 项目.ownerId !== me.id || !能管项目(me, 项目, await 权限组织())) return { ok: false };
-    const f = await prisma.followUp.findFirst({ where: { id: String(followUpId ?? ""), projectNode: { projectId: String(projectId ?? "") } }, select: { id: true } });
-    if (!f) return { ok: false };
-    await recordAudit({ user: me, action: 忽略动作, entity: "FollowUp", entityId: f.id, summary: "忽略了 AI 的补画像建议" });
-    return { ok: true };
-  } catch {
-    return { ok: false };
-  }
-}
-
-/** 项目页加载时取回「我、这个项目」确认写入（不限时间）且没撤完的补画像回执（刷新后恢复，只读；别人写入的不给） */
-export async function 取恢复回执Action(projectId: string): Promise<恢复回执[]> {
-  const me = await requireUser();
-  try {
-    if (!有规矩("项目")) return [];
-    const id = String(projectId ?? "");
-    const 项目 = await prisma.project.findFirst({ where: { id }, select: { ownerId: true, pooledAt: true } });
-    if (!项目 || !能管项目(me, 项目, await 权限组织())) return [];
-    return await 取恢复回执(me, id);
-  } catch {
-    return [];
-  }
-}
-
-/** 操作记录里一条 AI 补画像：只有确认写入的本人拿得到每一项的去向（拿到才给撤销 / 逐项退回入口），别人只看记录。撤销本身走 undoProposal，同一个函数 */
-export async function 取补画像撤销态Action(审计号: string): Promise<补画像撤销态 | null> {
-  const me = await requireUser();
-  try {
-    if (!有规矩("项目")) return null;
-    return await 取撤销态(me, String(审计号 ?? ""));
-  } catch {
-    return null;
-  }
 }
 
 /**

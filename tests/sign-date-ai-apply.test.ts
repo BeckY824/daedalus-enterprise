@@ -11,9 +11,9 @@ vi.mock("@/lib/prisma", () => ({ prisma: { project: { findUnique: async () => ({
 vi.mock("@/lib/audit", () => ({ recordAudit: async () => {} }));
 vi.mock("@/lib/project-core/org-rules-store", () => ({ 生效组织规则: async () => ({ 阶段: { 出口叫法: {} } }) }));
 vi.mock("@/actions/project-followup-actions", () => ({ 记项目沟通Action: async () => ({ ok: false }) }));
+vi.mock("@/actions/project-profile-actions", () => ({ 改项目画像Action: async () => ({ ok: false }) }));
 vi.mock("@/app/(app)/projects/actions", () => ({
   改项目节点: async (...a: unknown[]) => { mocks.调用.push(a); return { ok: true, 变了: true }; }, 终止项目进程: async () => ({ ok: false }),
-  改项目画像Action: async () => ({ ok: false }),
   线索初判Action: async () => ({ ok: false }), 市场复核Action: async () => ({ ok: false }), 销售终验Action: async () => ({ ok: false }),
   总管理终判Action: async () => ({ ok: false }), 销售认领Action: async () => ({ ok: false }),
 }));

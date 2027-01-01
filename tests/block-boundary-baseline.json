@@ -8,7 +8,7 @@
   "app/leads ↔ app/projects": 3,
   "app/login ↔ components": 1,
   "app/projects ↔ app/settings": 2,
-  "app/projects ↔ components": 5,
+  "app/projects ↔ components": 3,
   "components ↔ lib/(根)": 3,
   "components ↔ lib/enterprise": 2,
   "components ↔ lib/flows": 1,

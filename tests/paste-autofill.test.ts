@@ -34,7 +34,7 @@ vi.mock("@/lib/project/db", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   按必填推进详: async () => { mocks.推进调用++; return { 到: mocks.推到 }; },
 }));
-vi.mock("@/app/(app)/projects/actions", async (orig) => ({
+vi.mock("@/actions/project-profile-actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   改项目画像Action: async (id: string, patch: never) => {
     await mocks.读后写前?.();

@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "amt-t2", setup(b) {
     export const 发起变更Action=rec('发起变更',{ok:true}),撤回变更Action=rec('撤回变更',{ok:true}),审变更Action=rec('审变更',{ok:true});`);
   stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, `${rec}
     export const 记回款=rec('记回款',{ok:true}),删回款=rec('删回款',{ok:true}),手填回款汇率=rec('手填汇率',{ok:true}),重取回款汇率=rec('重取',{ok:true,取到:true});`);
-  stub(/project-followup-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
+  stub(/project-profile-actions$|project-followup-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

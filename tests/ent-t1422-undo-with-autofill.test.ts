@@ -16,7 +16,7 @@ vi.mock("@/lib/capability-store", async (orig) => ({ ...(await orig<Record<strin
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async () => { await mocks.模型中?.(); return mocks.回; } }));
 vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 按必填推进详: async () => ({ 到: mocks.推到 }) }));
-vi.mock("@/app/(app)/projects/actions", async (orig) => ({
+vi.mock("@/actions/project-profile-actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   改项目画像Action: async (id: string, patch: never) => 改项目画像(mocks.当前人, id, patch),
 }));

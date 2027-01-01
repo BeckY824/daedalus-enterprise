@@ -1,23 +1,10 @@
 "use server";
 /** 项目结算、已开票金额、提成线下结清 / 待判定的页面入口（从 projects/actions.ts 搬出，T-1798） */
+import { 没开, 开着, 刷新项目 } from "@/actions/project-action-common";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { getBusiness } from "@/lib/business";
-import { 项目模式没开提示 } from "@/lib/business-tab-name";
 import { 不在了 } from "@/lib/not-there";
 import { 项目动作口, type 结算填入, type 判定选择 } from "@/packs/project-actions";
-
-const 没开 = { ok: false as const, error: 项目模式没开提示 };
-
-async function 开着(): Promise<boolean> {
-  return (await getBusiness()).projectMode === true;
-}
-
-function 刷新项目(projectId?: string, customerId?: string) {
-  revalidatePath("/projects");
-  if (projectId) revalidatePath(`/projects/${projectId}`);
-  if (customerId) revalidatePath(`/customers/${customerId}`);
-}
 
 /*
  * 结算的页面入口（金额第一刀·界面，1212A-67D）：只管登录、刷新；身份、开关、订单阶段、校验、留痕、提成固定 / 退回都在 packs/finance/lib/settle-write.ts（C 单）。

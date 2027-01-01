@@ -6,6 +6,7 @@ import { 登记页面动作 } from "@/lib/biz-core/page-acts";
 
 const 过程 = () => import("@/actions/project-process-actions");
 const 项目 = () => import("@/app/(app)/projects/actions");
+const 画像 = () => import("@/actions/project-profile-actions");
 const 沟通 = () => import("@/actions/project-followup-actions");
 const 客户页 = () => import("@/app/(app)/customers/[id]/actions");
 const 客户 = () => import("@/app/(app)/customers/actions");
@@ -14,7 +15,7 @@ const 删申 = () => import("@/app/(app)/delete-requests/actions");
 
 type 动作们 = {
   记项目进程Action: Awaited<ReturnType<typeof 过程>>["记项目进程Action"];
-  改项目画像Action: Awaited<ReturnType<typeof 项目>>["改项目画像Action"];
+  改项目画像Action: Awaited<ReturnType<typeof 画像>>["改项目画像Action"];
   改项目节点: Awaited<ReturnType<typeof 项目>>["改项目节点"];
   终止项目进程: Awaited<ReturnType<typeof 项目>>["终止项目进程"];
   线索初判Action: Awaited<ReturnType<typeof 项目>>["线索初判Action"];
@@ -38,7 +39,7 @@ declare module "@/lib/biz-core/page-acts" {
 
 登记页面动作({
   记项目进程Action: async (...a) => (await 过程()).记项目进程Action(...a),
-  改项目画像Action: async (...a) => (await 项目()).改项目画像Action(...a),
+  改项目画像Action: async (...a) => (await 画像()).改项目画像Action(...a),
   改项目节点: async (...a) => (await 项目()).改项目节点(...a),
   终止项目进程: async (...a) => (await 项目()).终止项目进程(...a),
   线索初判Action: async (...a) => (await 项目()).线索初判Action(...a),
