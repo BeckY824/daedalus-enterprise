@@ -29,7 +29,7 @@ import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings"
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules";
-import { 超时转扫一遍, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的, 超时短沟通提示, 附件落库后重算停表, 超时时限们, 我超时未跟进们, 盘点超时链 } from "@/lib/enterprise/reply-overdue";
+import { 转满汇总前缀, 忘掉已提醒转满, 超时转扫一遍, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的, 超时短沟通提示, 附件落库后重算停表, 超时时限们, 我超时未跟进们, 盘点超时链 } from "@/lib/enterprise/reply-overdue";
 import { 是有效沟通, 已回复的 } from "@/lib/enterprise/reply-notice";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import { 读占位词, 读沟通附件们 } from "@/lib/enterprise/tri-state-db";
@@ -50,7 +50,7 @@ import { readSecret } from "@/lib/secret";
 import { 设AI复核调度, AI复核并重判 } from "@/lib/enterprise/ai-judge-run";
 import { 短句起键 } from "@/lib/enterprise/short-judge";
 import { 二期起键, 整词起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
-import { 不是负责人话, 过了线索话, 没在计时话, 没凭据话, 读没联系上, 不会收回话 } from "@/lib/enterprise/no-reach-save";
+import { 不是负责人话, 过了线索话, 没在计时话, 没凭据话, 读没联系上 } from "@/lib/enterprise/no-reach-save";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 // 这几条用例测的是内置节假日表（cn-workday）里的固定日子（国庆 / 调休 / 春节），没法换远年份；年份取自内置节假日表的最早一年，不写成数字、不拼死日历日期
@@ -569,10 +569,40 @@ describe("记沟通时勾「没联系上」", () => {
         expect(await 记(路, a)).toMatchObject({ ok: true, 多给到: 加.toISOString() });
         expect(await 行们()).toMatchObject([{ callbackAt: 本来 }]);
       });
-      it("已经自动转满 3 次、不会再收回的：不多给，说清楚", async () => {
-        const a = await 起();
-        for (let i = 0; i < 3; i++) await prisma.projectNodeLog.create({ data: { projectId: a.id, kind: "transfer", toPhase: "线索", toNode: "潜客培育", userId: "system", toOwnerId: 甲.id, at: 天("09:00"), reason: 超时自动转理由 } as never });
-        expect(await 记(路, a)).toMatchObject({ ok: true, 没顺延: 不会收回话 });
+      const 转满 = async (id: string) => {
+        for (let i = 0; i < 3; i++) await prisma.projectNodeLog.create({ data: { projectId: id, kind: "transfer", toPhase: "线索", toNode: "潜客培育", userId: "system", toOwnerId: 甲.id, at: 天("09:00"), reason: `${超时自动转理由}` } });
+      };
+      const 只记话 = "这条线索不再加时间，只记一笔";
+      it("已经自动转满 3 次：能勾，首次提醒前后各记一次，只记不加、不算有效沟通，给上级的提醒照发", async () => {
+        await 开(true); 钟("10:05");
+        await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 丙.id } });
+        忘掉已提醒转满();
+        const a = await 建线索(甲, { createdAt: 建时(), creatorId: 乙.id });
+        await 转满(a.id);
+        expect(await 读没联系上(甲.id, a.id, 天("10:05"))).toMatchObject({ 只记: true, 到: null });
+        expect(await 记(路, a)).toMatchObject({ ok: true, 没顺延: 只记话 });
+        expect(await 行们()).toMatchObject([{ projectId: a.id, ownerId: 甲.id, deferred: false, callbackAt: 天("10:05") }]);
+        await 超时转扫一遍(天("10:30"));
+        钟("10:40");
+        expect(await 记(路, a, { content: "又打了一次还是没有人接听" })).toMatchObject({ ok: true, 没顺延: 只记话 });
+        expect((await 行们()).map((x) => x.deferred)).toEqual([false, false]);
+        for (const t of ["11:00", "11:30"]) expect(await 超时转扫一遍(天(t)), t).toMatchObject({ 转出: 0 });
+        expect(await prisma.entNotice.findMany({ where: { userId: 丙.id, dedupeKey: { startsWith: 转满汇总前缀 } } })).toHaveLength(1);
+        expect((await prisma.project.findUniqueOrThrow({ where: { id: a.id } })).ownerId).toBe(甲.id);
+      });
+      it("市场自留、链已经在走：能勾，只记不加", async () => {
+        await 开(true); 钟("10:05");
+        await prisma.entMember.update({ where: { userId: 甲.id }, data: { bizRole: "channel_ops" } }); // 市场成员自留 = 只提醒不收回
+        const a = await 建线索(甲, { createdAt: 建时(), creatorId: 甲.id });
+        await prisma.entReplyOverdue.create({ data: { projectId: a.id, holderId: 甲.id, since: 建时(), anchorAt: 建时() } });
+        expect(await 记(路, a)).toMatchObject({ ok: true, 没顺延: 只记话 });
+        expect(await 行们()).toMatchObject([{ deferred: false, callbackAt: 天("10:05") }]);
+      });
+      it("市场自留、没起钟：照旧说没在计时", async () => {
+        await 开(true); 钟("10:05");
+        await prisma.entMember.update({ where: { userId: 甲.id }, data: { bizRole: "channel_ops" } }); // 市场成员自留 = 只提醒不收回
+        const a = await 建线索(甲, { createdAt: 建时(), creatorId: 甲.id });
+        expect(await 记(路, a)).toMatchObject({ ok: true, 没顺延: 没在计时话 });
         expect(await prisma.entNoReach.count()).toBe(0);
       });
       it("只附截图也算凭据；什么都没附：存上、不顺延、不占次数", async () => {
