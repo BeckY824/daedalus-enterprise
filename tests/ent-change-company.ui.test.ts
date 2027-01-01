@@ -131,7 +131,8 @@ it("点「不带了」：那一行没了、姓名清空，回到认出老客户�
     expect(await 条(page).count()).toBe(0);
     expect(await page.getByTestId("repeat-confirm-card").count()).toBe(1);
     if (await 姓名格(page).count()) expect(await 姓名格(page).inputValue()).toBe("");
-    // 换个新号照常建，不带 换公司
+    // 认出老客户时号码那一段是收起的，点「换号码」换个新号照常建，不带 换公司
+    await page.getByRole("button", { name: "换号码" }).click();
     await 填号(page, 另号);
     await 填其余(page, true);
     await 姓名格(page).fill("李四");
