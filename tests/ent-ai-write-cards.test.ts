@@ -1046,16 +1046,15 @@ describe("记沟通卡：多个在推项目列候选、只列在推的、回话�
     const 推1 = (await prisma.project.create({ data: { name: "远山一期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "线索", node: "潜客培育" } })).id;
     const 推2 = (await prisma.project.create({ data: { name: "远山二期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "痛点挖掘" } })).id;
     // 最后改的是已结束那个（updatedAt 最新），原来按 updatedAt 排它在最前
-    await prisma.project.create({ data: { name: "远山三期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "订单", node: "尾款结算", result: "交付结清" } });
+    const 结 = (await prisma.project.create({ data: { name: "远山三期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "订单", node: "尾款结算", result: "交付结清" } })).id;
     for (const 工具 of ["propose_project_followup", "propose_blocker_add"]) {
       const 参 = 工具 === "propose_blocker_add" ? { ...沟通参, 卡点类型: "中度卡点", 阻碍原因: ["价格预算分歧"] } : 沟通参;
       const { r, 卡 } = await 出(工具, { project: "远山", ...参 }, 乙);
       // 记沟通卡：交付结清的「远山三期」我能记售后回访（项目负责人、客户不在公海），进候选、排在在推的后面也行，候选上明写 售后回访
       const 售后 = 工具 === "propose_project_followup";
       const 名们 = 售后 ? ["远山一期", "远山三期", "远山二期"] : ["远山一期", "远山二期"];
-      expect(卡!.候选!.map((c) => c.名).sort()).toEqual(名们);
-      if (!售后) expect(卡!.候选!.map((c) => c.id).sort()).toEqual([推1, 推2].sort());
-      else expect(Object.fromEntries(卡!.候选!.map((c) => [c.名, (c.补 as { 售后回访?: boolean }).售后回访]))).toEqual({ 远山一期: false, 远山二期: false, 远山三期: true });
+      expect(卡!.候选!.map((c) => c.id).sort()).toEqual((售后 ? [推1, 推2, 结] : [推1, 推2]).sort());
+      if (售后) expect(Object.fromEntries(卡!.候选!.map((c) => [c.id, (c.补 as { 售后回访?: boolean }).售后回访]))).toEqual({ [推1]: false, [推2]: false, [结]: true });
       // 回话和卡对得上：返回里就是卡上那一份候选，并说只能提这几个
       const d = r.data as { note: string; 候选清单: string[] };
       expect(d.候选清单.map((x) => x.split("（")[0]).sort()).toEqual(名们);
