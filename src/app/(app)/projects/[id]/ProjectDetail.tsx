@@ -72,7 +72,7 @@ import ProjectStages from "./ProjectStages";
 import 只显已填 from "./OnlyFilled";
 import ProjectStarButton from "./ProjectStarButton";
 import { 两行, 等复核说法, 能项目转让, 项目转让灰话, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
-import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
+import { 合并桥, type 合并请求 } from "@/components/customer/merge-bridge";
 import AiWait from "@/components/AiWait"; import { useRecTimeText } from "@/components/FollowRec/use-rec-time"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, useRecShown, useFrec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是音频, 猜音频类型 } from "@/lib/attachment-rules"; import { 是原文件 } from "@/components/FollowRec/pending-original";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
@@ -84,7 +84,7 @@ import { 线下拉选项, 建议业务线, 所在地提示 } from "@/lib/enterpr
 import { useLineLock } from "@/components/use-line-lock";
 import { 拼地址, 企业级别, 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 级别星 } from "@/lib/enterprise/level-stars";
-import CommQuick from "@/app/(app)/customers/[id]/CommQuick";
+import CommQuick from "@/components/customer/CommQuick";
 import ReplyWindowInput, { type 回复两格 } from "@/components/ReplyWindowInput";
 import { 定时时刻格 } from "@/components/ScheduleAssignInput";
 import { 改定时分配, 取消定时分配, 定时分配现在分 } from "../../leads/schedule-actions";
@@ -116,7 +116,7 @@ import { 卡点类型们, 影响等级们, 缺原因话, 清原因们, type 卡�
 import type { 附件 } from "@/lib/attachment-rules";
 import { 选沟通附件 as 选沟通附件框 } from "@/components/FollowAttachments";
 import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
-import { ContactAttachmentsButton } from "../../customers/[id]/ContactAttachments";
+import { ContactAttachmentsButton } from "@/components/customer/ContactAttachments";
 import type { 提成卡 } from "@/packs/project-cards";
 import { CoachTopics, StartReviewButton, type 项目主题们 } from "@/packs/coach-cards";
 import PaneToggle from "@/components/PaneToggle";

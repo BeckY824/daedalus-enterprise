@@ -43,7 +43,7 @@ import { 历史负责人们, 不回避条件, 回避豁免, 回避下靠创建�
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 企业级别 } from "@/lib/enterprise/customer-v2";
-import { 未分级 } from "@/app/(app)/customers/query-shared";
+import { 未分级 } from "@/lib/project-core/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 待认领条件 } from "./pending-claim";
 import { 待认领的ids } from "./pending-claim-db";

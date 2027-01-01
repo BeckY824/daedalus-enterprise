@@ -7,7 +7,7 @@ import { 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core
 import { 未填标签 } from "@/lib/project/board";
 import { 阶段们 } from "@/lib/project-core/stage-dict";
 import { 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "@/lib/project-core/system-created";
-import { 未分级 } from "@/app/(app)/customers/query-shared";
+import { 未分级 } from "@/lib/project-core/query-shared";
 import { 项目标签筛选项 } from "./board-actions";
 
 /** 项目列表 / 看板、市场「我分出去的」的常用筛选（T-0860，只有企业版摆）：胶囊那一行；带 存 = 筛选行里的「存为常用」。候选和下拉同源（含停用的渠道）；项目标签的候选套用前才取 */

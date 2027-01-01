@@ -1,6 +1,6 @@
 "use client";
 
-import CommQuick from "./CommQuick";
+import CommQuick from "@/components/customer/CommQuick";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { 少动 } from "@/lib/reduced-motion";
 import Link from "next/link";

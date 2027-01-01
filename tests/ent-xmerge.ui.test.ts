@@ -32,7 +32,7 @@ const plugin: Plugin = { name: "xmerge", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import MergeHost from '@/app/(app)/customers/[id]/MergeHost';import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';
+    import MergeHost from '@/app/(app)/customers/[id]/MergeHost';import {合并桥} from '@/components/customer/merge-bridge';
     import ProjectMergeRequests from '@/app/(app)/customers/merge-requests/ProjectMergeRequests';
     import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';
     function 壳({请求}){const [r,setR]=React.useState(请求);

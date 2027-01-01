@@ -16,7 +16,7 @@ import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";
 import { 旧单跨线, 旧单要确认话, 线变过话 } from "@/lib/enterprise/cross-line-transfer";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 拒绝原因上限 } from "./merge-request-words";
+import { 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 待审核, 读ids } from "@/lib/enterprise/handover-db";
 import { 确认超上限尾 } from "@/lib/enterprise/offboard-handover";

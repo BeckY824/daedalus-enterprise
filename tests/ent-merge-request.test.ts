@@ -32,7 +32,7 @@ import {
 import {
   发起客户合并申请, 处理客户合并申请, 撤回客户合并申请, 作废客户合并申请, 等我同意的合并申请, 我发起的合并申请, 预览合并申请,
 } from "@/app/(app)/customers/merge-actions";
-import { 等待工作日 as 界面等待工作日 } from "@/app/(app)/customers/merge-request-words";
+import { 等待工作日 as 界面等待工作日 } from "@/lib/enterprise/merge-request-words";
 import type { 组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; role: string };

@@ -10,7 +10,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { fmtDateTime } from "@/lib/utils";
 import { 撤回跨并申请单, 处理跨并, 作废跨并申请单, type 跨并申请一条 } from "../merge-actions";
-import { 撤回天数, 拒绝原因上限, 看别人视角话, 等待工作日 } from "../merge-request-words";
+import { 撤回天数, 拒绝原因上限, 看别人视角话, 等待工作日 } from "@/lib/enterprise/merge-request-words";
 import "../merge.css";
 import { WhyOff } from "@/components/SchemeC";
 

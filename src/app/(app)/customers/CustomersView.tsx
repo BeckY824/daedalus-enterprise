@@ -53,7 +53,7 @@ import LevelLetter, { 级别下拉 } from "@/components/LevelLetter";
 import { useLocalPref } from "@/lib/local-pref";
 import { useNarrow } from "@/lib/roster";
 import LocalTime from "@/components/LocalTime";
-import { 未分级, 久未跟进天数们 } from "./query-shared";
+import { 未分级, 久未跟进天数们 } from "@/lib/project-core/query-shared";
 import IdleDaysFilter from "@/components/IdleDaysFilter";
 import { useUrlFilters } from "@/lib/url-filters";
 import { 客户范围名, 客户范围说明, type 客户范围 } from "@/lib/enterprise/customer-scope"; import { 带记沟通, 带到期列, 到期手机卡, Due个数 } from "./DueFollow";
@@ -90,7 +90,7 @@ import { 换客户页看法, 换市场视图, 市场视图名 } from "@/lib/cust
 import { 项目视图地址, 新建项目开关 } from "@/lib/enterprise/project-view";
 import NewMenuButton from "@/components/NewMenuButton";
 import { 取客户页表单料, type 客户页表单料 } from "./form-data-action";
-import { 看板工具位 } from "./board-slot";
+import { 看板工具位 } from "@/components/customer/board-slot";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 客户抬头, 客户显名, type 抬头节点格 } from "@/lib/enterprise/customer-title";
 import { 出错原话 } from "@/lib/stale-deploy";

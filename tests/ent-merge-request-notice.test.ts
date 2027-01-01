@@ -38,7 +38,7 @@ import {
 } from "@/lib/enterprise/merge-request";
 import { 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 发起客户合并申请, 处理客户合并申请, 我发起的合并申请, 等我同意的合并申请 } from "@/app/(app)/customers/merge-actions";
-import { 合并申请页, 撤回天数, 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
+import { 合并申请页, 撤回天数, 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 乙: 人, 丙: 人, 丁: 人;

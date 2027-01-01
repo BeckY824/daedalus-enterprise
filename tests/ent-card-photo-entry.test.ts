@@ -2,7 +2,7 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { ContactAttachmentsButton } from "@/app/(app)/customers/[id]/ContactAttachments";
+import { ContactAttachmentsButton } from "@/components/customer/ContactAttachments";
 import { 名片打不开话 } from "@/lib/attachment-rules";
 
 vi.mock("@/components/AttachmentsPanel", () => ({ default: () => null }));

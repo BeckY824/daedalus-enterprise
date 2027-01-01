@@ -27,7 +27,7 @@ import { 条线的线 } from "./line-viewer";
 import { 原负责人上级, 系统管理员们 } from "./tri-state-people";
 import { 是项目线 } from "./assign-line";
 import { 拦下, 合并事务选项, 并发失败话, 刚被改过话, type 合并人 } from "./customer-merge";
-import { 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
+import { 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 import { 申请到期, 到期了, 到期话, 等待工作日 } from "./merge-request"; import { 还没到期条件 } from "./merge-expiry";
 import { 跨并通知 } from "./project-merge-request-notice";
 import { 读附言 } from "./reject-reason";

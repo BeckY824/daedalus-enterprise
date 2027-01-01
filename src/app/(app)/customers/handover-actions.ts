@@ -23,7 +23,7 @@ import { 两边都做 } from "@/lib/enterprise/owner-same-line-core";
 import { 改接手确认线, 旧单要确认话 } from "@/lib/enterprise/cross-line-transfer";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
-import { 拒绝原因上限 } from "./merge-request-words";
+import { 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 import { 线撤交接不能, 本线停用成员, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 待审核, 在路上条件, 待确认, 已作废, 了结, 读ids, 能撤回别人的交接, 是分线行, 分线记, type 交接种类 } from "@/lib/enterprise/handover-db";

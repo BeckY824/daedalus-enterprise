@@ -50,7 +50,7 @@ import { 跨并通知 } from "@/lib/enterprise/project-merge-request-notice";
 import { 通知里的客户名 } from "@/lib/enterprise/notice-mask";
 import { 两家在我清单成对 } from "@/lib/enterprise/dupe-groups";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
-import { 拒绝原因上限, 合并申请页 } from "./merge-request-words";
+import { 拒绝原因上限, 合并申请页 } from "@/lib/enterprise/merge-request-words";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
