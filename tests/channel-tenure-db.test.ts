@@ -28,6 +28,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   const 建 = (name: string, role = "MEMBER") => prisma.user.create({ data: { name, role, email: `${name}@example.test`, password: "x" } });
   const a = await 建("测试管理", "ADMIN");
+  await prisma.entMember.create({ data: { userId: a.id, bizRole: "marketing_mgr" } }); // 建、改渠道要市场管理或系统管理员
   [管, 甲, 乙] = [a.id, (await 建("测试甲")).id, (await 建("测试乙")).id];
   mocks.user = { id: a.id, name: a.name, role: "ADMIN", email: a.email! };
 });
@@ -115,7 +116,7 @@ it("写 Channel.channelOwnerId 的地方都经过 换人", () => {
       let i = m.index + m[0].length;
       for (let 深 = 1; 深 && i < 码.length; i++) 深 += 码[i] === "(" ? 1 : 码[i] === ")" ? -1 : 0;
       const 参 = 码.slice(m.index, i);
-      if (!/channelOwnerId|\.\.\.|\bdata\s*\}|\bdata,|data:\s*(?!\{)/.test(参)) continue; // 字面量里没有负责人的（启停、改名）不算
+      if (!/channelOwnerId|\.\.\.|\bdata\s*\}|\bdata,|data:(?!\s*\{)/.test(参)) continue; // 字面量里没有负责人的（启停、改名）不算
       查到++;
       const 后面 = 码.slice(i).split("\n").slice(0, 8).join("\n");
       if (!/换人\(/.test(后面)) 漏.push(`${f}:${码.slice(0, m.index).split("\n").length}`);
