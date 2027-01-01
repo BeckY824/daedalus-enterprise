@@ -38,7 +38,7 @@ import type { 加回标记 } from "@/lib/pack-slots";
 import { 查低价 } from "@/packs/finance/lib/board/price-db";
 import { 按身份写, 按单办, 看不到 } from "@/packs/finance/lib/board/write";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";
-import { 能走, 变更走向, 变更种类们, 金额改过话, type 变更状态 } from "@/lib/project/finance-board/states";
+import { 已取消项目, 能走, 变更走向, 变更种类们, 金额改过话, type 变更状态 } from "@/lib/project/finance-board/states";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 
 const prisma = 包库("财务");
