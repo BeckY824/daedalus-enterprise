@@ -9,7 +9,7 @@ vi.mock("@/lib/capability", async (orig) => ({ ...(await orig<typeof import("@/l
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), getCurrentUser: () => 我(), requireUser: () => 我() }));
 vi.mock("@/lib/house-rules", async (orig) => ({ ...(await orig<typeof import("@/lib/house-rules")>()), 有规矩: () => false }));
 vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/view-as")>()), 视图外部拒: async () => (境.视图由 ? { ok: false, error: "只读" } : null) }));
-vi.mock("@/lib/ai", async (orig) => ({ ...(await orig<typeof import("@/lib/ai")>()), chatJSON: async () => ({ followUp: { type: "PHONE", content: 境.稿, status: "已完成" }, tasks: [], plan: null }) }));
+vi.mock("@/lib/llm", async (orig) => ({ ...(await orig<typeof import("@/lib/llm")>()), chatJSON: async () => ({ followUp: { type: "PHONE", content: 境.稿, status: "已完成" }, tasks: [], plan: null }) }));
 
 import { parseFollowUpDraft } from "@/app/(app)/customers/[id]/ai";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
@@ -46,6 +46,10 @@ describe("记沟通表单留底", () => {
     expect(r).not.toHaveProperty("卡号");
     await 存("对方说下周给答复", r.卡号);
     expect(await 行们()).toHaveLength(0);
+    // 开着时出的号、关了才保存：也不记
+    await prisma.entAiCardTrace.create({ data: { userId: 境.我, cardNo: "早出的号", kind: "followup_form", card: "{}" } });
+    await 存("对方说下周给答复", "早出的号");
+    expect((await 行们())[0].result).toBe("");
   });
   it("切换视图：不写", async () => {
     境.视图由 = "u_admin";
@@ -74,7 +78,7 @@ describe("记沟通表单留底", () => {
     await 整理("甲稿内容在此");
     const r = await 整理("乙稿内容在此");
     await 存("乙稿内容在此", r.卡号);
-    expect((await 行们()).map((x) => x.result)).toEqual(["", "确认"]);
+    expect(Object.fromEntries((await 行们()).map((x) => [JSON.parse(x.card).content, x.result]))).toEqual({ 甲稿内容在此: "", 乙稿内容在此: "确认" });
   });
   it("别人的或编的卡号：不记，照常保存", async () => {
     await prisma.entAiCardTrace.create({ data: { userId: "别人", cardNo: "他的号", kind: "followup_form", card: "{}" } });
@@ -94,6 +98,7 @@ describe("记沟通表单留底", () => {
     await 存("对方说下周给答复", "某号");
     expect(静).toHaveBeenCalled();
     静.mockRestore();
+    await 关留底连接(); // 坏连接拆掉，别带到下一条
   });
   it("项目沟通那条路用的记结果：没存成不记，存成才记", async () => {
     const r = await 整理("对方说下周给答复");
