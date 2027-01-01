@@ -66,6 +66,13 @@ describe("打法把关打分", () => {
     expect(await 定稿记录()).toBe(1);
   });
 
+  it.each([["", "", "两边都没写意见"], ["", "例子不够", "Claude：例子不够"], ["开头太硬", "", "把关人：开头太硬"]])("没写的意见不留空位：%j 和 %j", async (甲, 乙, 话) => {
+    const r = await 送审版();
+    await 把关打(r.versionId, 70, 甲);
+    await 代录(r.versionId, 70, 乙);
+    expect((await 版(r.versionId)).rejectNote).toBe(`总分 70，要改：${话}`);
+  });
+
   it("同一边打两次：最后一次算数，两行都留着", async () => {
     const r = await 送审版();
     await 把关打(r.versionId, 20, "", 2, 3);

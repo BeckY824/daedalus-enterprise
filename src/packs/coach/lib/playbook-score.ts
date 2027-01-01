@@ -53,4 +53,4 @@ export async function 打分(人: 操作人, 入: 打分入, 现在: Date): Prom
   return { ok: true, 总分: 定了.总分 };
 }
 
-const 两边话 = (把关人: string, claude: string) => `把关人：${把关人 || "—"}；Claude：${claude || "—"}`;
+const 两边话 = (把关人: string, claude: string) => [把关人 && `把关人：${把关人}`, claude && `Claude：${claude}`].filter(Boolean).join("；") || "两边都没写意见";
