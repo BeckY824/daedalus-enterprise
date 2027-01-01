@@ -155,9 +155,10 @@ export async function 读挑人底子(人们: readonly string[], 月 = 月份(),
   // 生效配额 = 设的 + 本月加的额（线索最终判无效 +1）
   const 额 = new Map(配额.map((q) => [q.userId, 生效配额(q.quota, 加额.get(q.userId) ?? 0)]));
   const 候选: 候选人[] = 按行数已分(建号.map((u) => ({ userId: u.id, 已分: 0, 配额: 额.get(u.id) ?? null, 进池: u.createdAt, ...(非日常 ? { 本次非日常: true } : {}) })), 行们);
-  const 不参与集 = new Set(不参与);
   const 停接 = new Set(await 停接名单(不参与));
   const 月初 = 月初of月(月);
+  // 起算补的基数不排除本人停接的人（照记着，条数是准的）；不然别人一关一开，回来的人补的条数跟着跳（T-1814）
+  const 不进基数 = new Set(不参与.filter((id) => !停接.has(id)));
   /**
    * 排序用的候选（起算补过、挂了待补）：池 = 子集（不传 = 全部）；行 = 换一份分配行（事务里重读的）；
    * 补 = 换一份待用补位（事务里重读的）；线 = 换一条线挂待补（估算两条线各算各的；不传按读的时候给的线）；
@@ -166,7 +167,7 @@ export async function 读挑人底子(人们: readonly string[], 月 = 月份(),
   const 排位 = (子集?: readonly string[], 行?: readonly 分配行[], 补?: readonly 补位行[], 线?: 线 | null, 记: 照记表 = 照记们): 候选人[] => {
     const 池 = 子集 ? 候选.filter((c) => 子集.includes(c.userId)) : 候选;
     const 数过 = 行 ? 按行数已分(池, 行) : 池;
-    const 排 = 加照记(起算补(数过, 起算, 行 ?? 行们, 不参与集, 月初, 记), 记);
+    const 排 = 加照记(起算补(数过, 起算, 行 ?? 行们, 不进基数, 月初, 记), 记);
     return 用补位 ? 挂补位(排, 补 ?? 补位行们, 线 === undefined ? 补位!.线 : 线) : 排;
   };
   return { 候选, 额, 建号, 不参与, 停接, 企划算数, 不限额, 排位, 用补位, 时段 };
