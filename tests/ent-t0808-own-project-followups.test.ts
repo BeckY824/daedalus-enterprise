@@ -32,8 +32,8 @@ vi.mock("@/lib/enterprise/tri-state-db", async (原) => ({ ...(await 原<object>
   补记首次有效: async (db: { followUp: { findUnique: (x: unknown) => Promise<unknown> } }, id: string) => { 补记.读到.push(!!(await db.followUp.findUnique({ where: { id } }))); return false; } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => (登录.有 ? 登录.user : null), requireUser: async () => { if (!登录.有) throw new Error("REDIRECT:/login"); return 登录.user; } }));
 // 真的写拦认 cookie；这里没有请求，照登录人身上的 视图由 判（真票那条路在 ent-view-as.test.ts）
-vi.mock("@/lib/biz-core/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
+vi.mock("@/lib/view-as-core", async (原) => {
+  const m = await 原<typeof import("@/lib/view-as-core")>();
   return { ...m, 视图写拦: async () => { if ((登录.user as { 视图由?: unknown }).视图由) throw new m.视图只读错误(); } };
 });
 vi.mock("@/lib/prisma", async () => {

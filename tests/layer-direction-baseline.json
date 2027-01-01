@@ -2,9 +2,6 @@
   "src/lib/auth.ts → src/lib/biz-core/org",
   "src/lib/auth.ts → src/lib/biz-core/post-account",
   "src/lib/auth.ts → src/lib/biz-core/view-as",
-  "src/lib/team-scope.ts → src/lib/biz-core/market",
-  "src/lib/team-scope.ts → src/lib/biz-core/pool-avoid",
-  "src/lib/team-scope.ts → src/lib/biz-core/view-as",
   "src/lib/team-scope.ts → src/lib/biz-core/visibility",
   "src/lib/team-scope.ts → src/lib/biz-core/visibility"
 ]

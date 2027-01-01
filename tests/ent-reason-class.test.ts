@@ -12,8 +12,8 @@ vi.mock("@/lib/capability", async (原) => {
   const m = await 原<typeof import("@/lib/capability")>();
   return { ...m, 新功能开着: (...a: Parameters<typeof m.新功能开着>) => (a[0] === m.能力表.原因填写 ? 桩.开 : m.新功能开着(...a)) };
 });
-vi.mock("@/lib/biz-core/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
+vi.mock("@/lib/view-as-core", async (原) => {
+  const m = await 原<typeof import("@/lib/view-as-core")>();
   return { ...m, 视图写拦: async (动作?: string) => { if (桩.视图 && 动作?.startsWith("EntReasonClass.")) throw new m.视图只读错误(); return m.视图写拦(动作); } };
 });
 
