@@ -13,6 +13,9 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 加天 } from "@/lib/enterprise/tri-state";
+import { beijingDay } from "@/lib/business-clock";
 import { getBusiness } from "@/lib/business";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 清空暂存 } from "@/lib/import/staging";
@@ -112,5 +115,48 @@ describe("查重后直接建线索记来访", () => {
     await 现场();
     expect(await 交()).toMatchObject({ ok: true });
     expect(await 来访们()).toHaveLength(0);
+  });
+
+  const 天前 = (n: number) => 加天(beijingDay(钟), -n);
+  const 交内容 = (content: string) => 出口C建线索("手机号", 号, { type: "PHONE", content, occurredAt: new Date(钟.getTime() - 3_600_000).toISOString() } as never, { 渠道, 对接人: { 撞上的: true } });
+  /** 400 天前建的客户带一条线索，起算日 95 天前 = 已沉睡；另有一位销售可接 */
+  const 沉睡现场 = async () => {
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 天前(95) }, 三态: { ...默认三态规则, 开: true } });
+    invalidateSettingsCache();
+    await 造人("cand", "销售乙", "sales", "内贸");
+    const id = await 现场();
+    const 那天 = new Date(`${天前(400)}T00:00:00+08:00`);
+    await prisma.customer.update({ where: { id }, data: { createdAt: 那天 } });
+    const p = await prisma.project.create({ data: { name: "编的项目", customerId: id, ownerId: 销售, creatorId: 销售, channelId: 渠道, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 那天, updatedAt: 那天 } });
+    return { 客户: id, 项目: p.id };
+  };
+
+  it("沉睡收回成功：只有一条；连点两次不多", async () => {
+    const x = await 沉睡现场();
+    expect(await 交内容("又来问价")).toMatchObject({ ok: true, 没建: true });
+    await 交内容("又来问价");
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: x.项目 } })).ownerId).not.toBe(销售);
+    expect(await prisma.project.count({ where: { customerId: x.客户 } })).toBe(1);
+    expect((await 来访们()).map((v) => [v.projectId, v.entry, v.stuck])).toEqual([[x.项目, "出口C", false]]);
+  });
+
+  it("内容不同的补记（10 分钟内同一渠道）：沟通多一条，来访还是一条", async () => {
+    const x = await 沉睡现场();
+    await 交内容("又来问价");
+    const 前 = await prisma.followUp.count({ where: { customerId: x.客户 } });
+    expect(await 交内容("又来问交期")).toMatchObject({ ok: true, 没建: true });
+    await 交内容("又来问交期");
+    expect(await prisma.followUp.count({ where: { customerId: x.客户 } })).toBe(前 + 1);
+    expect(await 来访们()).toHaveLength(1);
+  });
+
+  it("负责人到持有上限、没建线索：一条；连点两次不多", async () => {
+    const id = await 现场();
+    await setSetting("orgRules", { ...默认组织规则, 公海: { ...默认组织规则.公海, 持有上限开: true, 默认上限: 10, 每人上限: { [销售]: 0 } } });
+    invalidateSettingsCache();
+    expect(await 交()).toMatchObject({ ok: true, 没建: true });
+    await 交();
+    expect(await prisma.project.count({ where: { customerId: id } })).toBe(0);
+    expect((await 来访们()).map((v) => [v.entry, v.stuck])).toEqual([["出口C", false]]);
   });
 });

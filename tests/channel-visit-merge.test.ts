@@ -10,6 +10,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
+import { 项目附属改客户 } from "@/lib/enterprise/project-attached";
 
 const 时刻 = new Date(1_700_020_000_000);
 let 我: { id: string; name: string; role: string };
@@ -63,5 +64,35 @@ describe("合并客户与渠道来访", () => {
     expect([await 归谁(甲访), await 归谁(撞的), await 归谁(不撞)]).toEqual([a, b, a]);
     expect(await 撤回合并(prisma, id, 我)).toMatchObject({ ok: true });
     expect([await 归谁(甲访), await 归谁(撞的), await 归谁(不撞)]).toEqual([a, b, b]);
+  });
+
+  const 项目 = async (customerId: string) => (await raw.project.create({ data: { name: "编的项目", customerId, ownerId: 我.id, creatorId: 我.id, phase: "商机", node: "明确需求" } })).id;
+  const 挂上 = async (id: string, projectId: string) => { await raw.entChannelVisit.update({ where: { id }, data: { projectId } }); return id; };
+
+  it("撤回合并：项目合并后被改过、留在原处，它的来访也留；别的来访照旧回去", async () => {
+    const p = await 项目(b);
+    const 项目访 = await 挂上(await 来访(b, "沟通乙"), p);
+    const 别的 = await 来访(b, null);
+    const id = await 合并();
+    await raw.project.update({ where: { id: p }, data: { customerId: await 客户("测试客户丙") } });
+    expect(await 撤回合并(prisma, id, 我)).toMatchObject({ ok: true });
+    expect([await 归谁(项目访), await 归谁(别的)]).toEqual([a, b]);
+  });
+
+  it("项目单独换客户：它的来访跟过去、撞唯一键的留下；客户上别的来访不动；换回来也跟着回", async () => {
+    const p = await 项目(a);
+    const 跟 = await 挂上(await 来访(a, "沟通一"), p);
+    const 撞 = await 挂上(await 来访(a, "同一条沟通"), p);
+    const 别的 = await 来访(a, null);
+    const 对面 = await 来访(b, "同一条沟通");
+    const 换 = (从: string, 到: string) => raw.$transaction(async (tx) => {
+      await tx.project.update({ where: { id: p }, data: { customerId: 到 } });
+      await 项目附属改客户(tx, p, 从, 到);
+    });
+    const 现在 = async () => [await 归谁(跟), await 归谁(撞), await 归谁(别的), await 归谁(对面)];
+    await 换(a, b);
+    expect(await 现在()).toEqual([b, a, a, b]);
+    await 换(b, a);
+    expect(await 现在()).toEqual([a, a, a, b]);
   });
 });
