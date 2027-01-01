@@ -118,12 +118,13 @@ describe("没有授权文件（c2 现状）：问答和以前一样", () => {
 
   it("上一答写满、这次说接着写：接口把那一答全文交给模型并标断；浏览器自己带的断不认", async () => {
     const { 写满话 } = await import("@/lib/agent/answer-cap");
+    const { 带法 } = await import("@/lib/agent/carry-turns");
     装假模型();
     const 正文 = `第一块${"中".repeat(3000)}断在这`;
     await 问({ question: "接着写", history: [{ q: "写四块讲义", a: `${正文}\n\n${写满话}` }] });
     expect(收到的上文).toEqual([{ q: "写四块讲义", a: 正文, 断: true }]);
     await 问({ question: "公海多少位", history: [{ q: "写四块讲义", a: 正文, 断: true }] });
-    expect(收到的上文).toEqual([{ q: "写四块讲义", a: 正文.slice(0, 600) }]);
+    expect(收到的上文).toEqual([{ q: "写四块讲义", a: 正文.slice(0, 带法.近答) }]); // 最近几轮的答带多长（T-1829）
   });
 
   it("授权状态不通过 / 有效但没写点数：同样不计量", async () => {
