@@ -47,8 +47,8 @@ function 分数栏({ v }: { v: 版 }) {
 }
 
 /** 打分；系统管理员另能代录 Claude 那边，能不能打服务端照旧判 */
-function Score框({ 是管理员, 忙, 交 }: { 是管理员: boolean; 忙: boolean; 交: (边: 边, 分: number, 意见: string) => Promise<果> }) {
-  const [打哪边, 设边] = useState<边>("把关人");
+function Score框({ 是管理员, 先打, 忙, 交 }: { 是管理员: boolean; /** 默认打还差的那一边，免得代录时顶掉把关人的分 */ 先打: 边; 忙: boolean; 交: (边: 边, 分: number, 意见: string) => Promise<果> }) {
+  const [打哪边, 设边] = useState<边>(先打);
   const [分, 设分] = useState("");
   const [意见, 设意见] = useState("");
   const 能交 = /^\d{1,3}$/.test(分) && Number(分) <= 100;
@@ -178,7 +178,7 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
         </p>
         <分数栏 v={v} />
         {!视图中 && 能审 && v.状态 === "待审" && !v.自己写的 && (
-          <Score框 key={`${v.id}:${String(v.送审于)}`} 是管理员={!!是管理员} 忙={忙} 交={(边, 分, 意见) => 做(() => 打法打分(v.id, v.送审于!, 边, 分, 意见), 结果话)} />
+          <Score框 key={`${v.id}:${String(v.送审于)}`} 是管理员={!!是管理员} 先打={是管理员 && v.打分?.some((f) => f.本轮 && f.边 === "把关人") ? "Claude" : "把关人"} 忙={忙} 交={(边, 分, 意见) => 做(() => 打法打分(v.id, v.送审于!, 边, 分, 意见), 结果话)} />
         )}
         {!视图中 && (
           <>

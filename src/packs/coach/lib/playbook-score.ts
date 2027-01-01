@@ -10,6 +10,8 @@ import { 事务, 改到, 记, 读版, 改过的人, 查真数据, 拒, 定在事
 
 /** 低于它是没通过、要重写；从它到生效线（含两头）退回去改。两种都落成「没通过」 */
 const 及格线 = 60;
+/** 和页面框里的一样；高于生效线时整句带进通知 */
+const 意见上限 = 200;
 
 export type 打分入 = { versionId: string; 送审于: Date; 边: 打分边; 分: number; 意见: string };
 
@@ -24,6 +26,7 @@ export async function 打分(人: 操作人, 入: 打分入, 现在: Date): Prom
   if (边 !== "把关人" && 边 !== "Claude") return { ok: false, error: "请选打分的是哪一边" };
   if (!Number.isInteger(分) || 分 < 0 || 分 > 100) return { ok: false, error: "分数要填 0 到 100 的整数" };
   const 意见 = 入.意见.trim();
+  if (意见.length > 意见上限) return { ok: false, error: `意见最多 ${意见上限} 字` };
   const 不行 = await 能打(人, 边);
   if (不行) return { ok: false, error: 不行 };
   const 定了 = await 事务(async (tx) => {

@@ -110,13 +110,25 @@ describe("打法把关打分", () => {
     expect(await 版(r.versionId)).toMatchObject({ status: "待审" });
   });
 
-  it("高于 90 生效：把关人写的意见带给提交人，没写就不发", async () => {
+  it("高于 90 生效：把关人写的意见带给提交人", async () => {
     const 有话 = await 送审版();
     await 把关打(有话.versionId, 95, "问法很实用");
     await 代录(有话.versionId, 95);
     const 们 = await raw.entNotice.findMany({ where: { userId: 人们.作者.id } });
     expect(们).toHaveLength(1);
     expect(JSON.stringify(们[0])).toContain("问法很实用");
+  });
+  it("意见超过 200 字：拒，不落行", async () => {
+    const r = await 送审版();
+    expect(错(await 把关打(r.versionId, 95, "好".repeat(201)))).toBe("意见最多 200 字");
+    expect(await raw.entPlaybookScore.count()).toBe(0);
+  });
+  it("高于 90 但没写意见：不发通知", async () => {
+    const r = await 送审版();
+    await 把关打(r.versionId, 95);
+    await 代录(r.versionId, 95);
+    expect(await 版(r.versionId)).toMatchObject({ status: "生效过" });
+    expect(await raw.entNotice.count({ where: { userId: 人们.作者.id } })).toBe(0);
   });
 
   it.each([-1, 101, 90.5, NaN, "95" as unknown as number])("分数 %s：拒", async (分) => {
