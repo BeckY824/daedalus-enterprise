@@ -96,8 +96,9 @@ describe("页面上下文进系统提示词", () => {
     const { 认页面 } = await import("@/lib/ai-context-page");
     await 问("Steven是哪家公司的?", 认页面("/leads", null)!.提示);
 
-    const 系统 = 决策轮次[0][0].content;
-    expect(系统).toContain("list_leads");
-    expect(系统).toContain("两张不同的表");
+    // 页面说明全文只在问题旁边给一遍（T-1828）
+    const 问旁 = 决策轮次[0].filter((m) => m.role === "user").at(-1)!.content;
+    expect(问旁).toContain("list_leads");
+    expect(问旁).toContain("两张不同的表");
   });
 });
