@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult, 撤销凭据 } from "@/app/(app)/dashboard/apply";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 import type { 记下的卡 } from "./ai-card-once";
 import { 有规矩 } from "@/lib/house-rules";
 import { 给人看的错 } from "@/lib/action-error";

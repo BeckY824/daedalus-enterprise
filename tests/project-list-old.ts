@@ -15,7 +15,7 @@ import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 即将回收 } from "@/lib/project-core/timeout";
-import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
+import { 仅项目客户们 } from "@/lib/biz-core/project-only-customers";
 import { 企业版 } from "@/lib/switch";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { dayjs } from "@/lib/utils";

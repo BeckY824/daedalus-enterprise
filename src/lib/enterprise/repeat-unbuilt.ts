@@ -37,7 +37,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 是系统管理员of, 管理员类别们of, type 组织 } from "@/lib/project-core/org-core";
 import { 能分配线索, 不能当负责人话, 只读角色, 只读话of, 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 可指定的人, 手动指定问题, 指定满额问题 } from "./assign-eta";
 import { 企划线索计数key, 计不计数, 月份 } from "@/lib/biz-core/lead-assign";

@@ -11,7 +11,7 @@ import { 接手状况of } from "@/lib/enterprise/leave-manual-assign";
 import { 接手线成员, 两线可选人 } from "@/lib/enterprise/owner-same-line-pick";
 import { 离职页行线 } from "@/lib/enterprise/handover-line-page";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 import NoAccessPage from "@/components/NoAccessPage";
 import "./handover.css";
 import HandoverView from "./HandoverView";

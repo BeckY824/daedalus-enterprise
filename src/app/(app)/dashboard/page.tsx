@@ -51,7 +51,7 @@ import { 待确认的分错线 } from "@/lib/enterprise/line-fix";
 import { 读删除待办 } from "../delete-requests/load";
 import { 我要处理的待确认 } from "@/lib/enterprise/share-confirm";
 import { 名下超上限的人 } from "@/lib/enterprise/cap-over-mark";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";

@@ -15,7 +15,7 @@ import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { scheduleValue } from "@/lib/schedule-date";
-import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
+import { 仅项目可见 } from "@/lib/biz-core/project-only-customers";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
 import { 号码脱敏器按客户, 微信类, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
 export { 受限页头名 } from "@/lib/pool-phone-mask";

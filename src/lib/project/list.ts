@@ -37,7 +37,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法 } from "./lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route"; import { 并代判, 我能代判的稳 } from "./lead-verify-proxy-list";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 看板的人, 负责人是 } from "@/lib/biz-core/board-member";
-import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
+import { 仅项目客户们 } from "@/lib/biz-core/project-only-customers";
 import { 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db"; import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
 import { 市场项目条件, 本人放回的公海项目, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 只看进度 } from "@/lib/biz-core/market-view-core"; import { 读冷却天数, 名单天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 读市场成员们 } from "@/lib/biz-core/market-members-db";

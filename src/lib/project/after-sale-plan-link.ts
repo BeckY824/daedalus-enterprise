@@ -14,7 +14,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
 import { 是交付 } from "@/lib/project-core/stage-dict";
-import { 项目链接们 } from "./customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 
 type 谁 = { id: string; role: string };
 export type 回访计划 = { id: string; customerId: string; afterSaleProjectId?: string | null };

@@ -42,7 +42,7 @@ import "@/packs/board/ui/overview/eff-talk.css";
 import { 读周数, 读哪一周, 读状态 } from "@/packs/board/lib/eff-talk";
 import { 有效沟通of, 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 项目链接们, 补项目去 } from "@/lib/project/customer-detail-direct";
+import { 补项目去 } from "@/lib/project/customer-detail-direct"; import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
 import { 权限组织 } from "@/lib/biz-core/org";

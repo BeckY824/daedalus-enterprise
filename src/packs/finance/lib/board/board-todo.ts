@@ -26,7 +26,7 @@ import { 放行摆数们, type 放行数 } from "@/packs/finance/lib/board/shipm
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 待填底价们 } from "@/packs/finance/lib/board/price-ask";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
-import { 打得开项目的, 改直达链接们 } from "@/lib/project/customer-detail-direct";
+import { 改直达链接们 } from "@/lib/project/customer-detail-direct"; import { 打得开项目的 } from "@/lib/biz-core/project-links";
 import { 能填参考底价 } from "@/packs/finance/lib/board/price-rules";
 import { 合同格列, 合同格币种, type 项目合同格 } from "@/lib/project/order-amount";
 import { 取项目合同金额 } from "@/lib/project-core/contracts";

@@ -6,7 +6,7 @@ import { 能改项目下一步时间 } from "@/lib/biz-core/project-can";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import type { requireUser } from "@/lib/auth";
 import type { 项目下一步 } from "./PlansView";

@@ -6,7 +6,7 @@ import { calendarDay } from "@/lib/schedule-date";
 import { 进行中有下一步, 下一步有效时刻, 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import type { 谁 } from "@/lib/biz-core/permissions";
 import type { 项目下一步 } from "@/app/(app)/follow-ups/plans/PlansView";

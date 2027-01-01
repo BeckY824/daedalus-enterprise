@@ -4,14 +4,7 @@ import { 建议价落点 } from "@/lib/project/finance-board/price-words";
 import { 发货卡落点 } from "@/lib/project/finance-board/states";
 import { 变更卡落点 } from "@/lib/project/contract-card";
 import { 到账落点, 发票卡落点, 开票申请落点, 退款卡落点, 金额总览落点, 点评落点, 沟通卡落点, 提成落点, 回款落点, 合同补充落点, 付款阶段落点, 交付落点, 项目组落点, 验证落点 } from "@/lib/biz-core/proof-card";
-
-/**
- * 客户详情合并（11-12 第 2 批）：项目住在客户详情的项目区里，一个项目的地址 = 客户详情 + ?project=<项目 id>。
- * 看板、列表里点项目名直接生成这个地址；老的 /projects/<id> 链接由项目详情页跳过来兜底
- */
-export function 客户页项目地址(customerId: string, projectId: string, hash = ""): string {
-  return `/customers/${encodeURIComponent(customerId)}?project=${encodeURIComponent(projectId)}${hash}`;
-}
+import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 
 /**
  * 列表 / 看板点项目名去哪：创建人只读行（E-846，客户页没有这条项目的详情）一律去 /projects/<id> 只读详情；
