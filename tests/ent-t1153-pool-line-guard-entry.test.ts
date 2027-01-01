@@ -17,7 +17,7 @@ const 走出口: Record<string, number> = {
 };
 const 例外: Record<string, { 处: number; 理由: string; 须有?: string }> = {
   "app/(app)/customers/query.ts": { 处: 3, 理由: "客户列表、公海页签：自己并「非别线公海客户」条件（别线的连名字也不出，T-0828）", 须有: "公海页签非别线条件(userId)" },
-  "app/(app)/customers/merge-actions.ts": { 处: 1, 理由: "合并客户搜索：系统管理员不限线，其余人只搜不在公海的客户", 须有: "[{ pool: null }" },
+  "actions/merge-actions.ts": { 处: 1, 理由: "合并客户搜索：系统管理员不限线，其余人只搜不在公海的客户", 须有: "[{ pool: null }" },
 };
 
 const 文件们 = (目录: string): string[] => fs.readdirSync(目录, { withFileTypes: true }).flatMap((f) => {

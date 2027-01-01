@@ -31,7 +31,7 @@ import { 有低价记录话 } from "@/lib/biz-core/confirmed-payment-guard";
 import { deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { DELETE as 删附件接口 } from "@/app/api/attachments/[id]/route";
-import { 合并客户, 合并项目 } from "@/app/(app)/customers/merge-actions";
+import { 合并客户, 合并项目 } from "@/actions/merge-actions";
 import { deleteContact, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 项目换客户 } from "@/lib/enterprise/project-move-customer";
 import { 处理页列们 } from "@/lib/flows/delete-request-list";

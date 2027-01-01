@@ -41,7 +41,7 @@ import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { patchCustomer, saveCustomer, assignSalesOwner } from "@/app/(app)/customers/actions";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
-import { 合并客户 } from "@/app/(app)/customers/merge-actions";
+import { 合并客户 } from "@/actions/merge-actions";
 import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
 import { 预览导入, 执行导入 } from "@/app/(app)/customers/import-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";

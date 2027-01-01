@@ -23,7 +23,7 @@ import { 历史筛选们, type 历史筛选, type 历史行, type 历史事件, 
 import { 读客户历史, 读项目历史, 读项目历史们 } from "./history-actions";
 import { 问为什么 } from "./history-why-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
-import { 并进来的合并单, 撤回合并单, 项目合并单们, 撤回项目合并单, type 合并单一条 } from "../merge-actions";
+import { 并进来的合并单, 撤回合并单, 项目合并单们, 撤回项目合并单, type 合并单一条 } from "@/actions/merge-actions";
 import type { 项目合并单一条 } from "@/lib/enterprise/project-merge";
 import { 项目合并撤回后果, 撤回结果话, type 撤回结果 } from "@/components/customer/project-merge-undo";
 import SegTabs from "@/components/SegTabs";

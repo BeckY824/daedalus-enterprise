@@ -23,7 +23,7 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 自动掉公海 } from "@/lib/enterprise/pool-db";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 疑似重复清单, 核对清单合并 } from "@/app/(app)/customers/dupe-actions";
-import { 合并客户 } from "@/app/(app)/customers/merge-actions";
+import { 合并客户 } from "@/actions/merge-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总: 人, 经理: 人, 甲: 人, 乙: 人;

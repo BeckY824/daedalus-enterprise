@@ -64,7 +64,7 @@ import { deleteFollowUp, 撤销记一笔 } from "@/app/(app)/customers/[id]/acti
 import { 删除项目 } from "@/app/(app)/projects/actions";
 import { 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/trash-actions";
 import { 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
-import { 合并项目 } from "@/app/(app)/customers/merge-actions";
+import { 合并项目 } from "@/actions/merge-actions";
 import { 交接全部 } from "@/app/(app)/projects/handover/actions";
 import { 确认交接 } from "@/actions/handover-actions";
 import { 夜里扫超时 } from "@/lib/flows/nightly";

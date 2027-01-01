@@ -667,7 +667,7 @@ describe("s2 审查修 2 N2：等我确认的先按确认人滤再限条数", ()
       await raw.entProjectMergeRequest.create({ data: { ...余, fromOwnerId: 丁.id, confirmerIds: "[]", at: new Date(我的.at.getTime() + 1000 * (i + 1)) } });
     }
     登录.人 = 销管;
-    const { 等我确认的跨并申请 } = await import("@/app/(app)/customers/merge-actions");
+    const { 等我确认的跨并申请 } = await import("@/actions/merge-actions");
     const 们 = await 等我确认的跨并申请();
     expect(们.map((r) => r.id)).toContain(id);
   });

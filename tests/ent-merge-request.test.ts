@@ -5,7 +5,7 @@
  *   - 5 个工作日到期失效（跨周末）；到期那一刻点同意也失效；扫过期
  *   - 执行前只比四项：负责人、阶段、回款或提成、被判无效各自触发；节点、客户状态、名字变了不重判
  *   - 全同意后照第一批执行合并，申请经过和合并前快照进合并单、两家操作日志
- *   - 动作层（customers/merge-actions.ts）：发起 / 同意拒绝 / 撤回 / 作废 / 两张列表按登录的人判；每分钟的钟扫过期
+ *   - 动作层（actions/merge-actions.ts）：发起 / 同意拒绝 / 撤回 / 作废 / 两张列表按登录的人判；每分钟的钟扫过期
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -31,7 +31,7 @@ import {
 } from "@/lib/enterprise/merge-request";
 import {
   发起客户合并申请, 处理客户合并申请, 撤回客户合并申请, 作废客户合并申请, 等我同意的合并申请, 我发起的合并申请, 预览合并申请,
-} from "@/app/(app)/customers/merge-actions";
+} from "@/actions/merge-actions";
 import { 等待工作日 as 界面等待工作日 } from "@/lib/enterprise/merge-request-words";
 import type { 组织 } from "@/lib/biz-core/org";
 
@@ -448,7 +448,7 @@ describe("全同意后执行、留痕", () => {
   });
 });
 
-describe("动作层（customers/merge-actions.ts）", () => {
+describe("动作层（actions/merge-actions.ts）", () => {
   const 以 = (u: 人) => { 登录.人 = u; };
   async function 一张() {
     const a = await 客户(乙.id), b = await 客户(丙.id);

@@ -20,12 +20,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useShellNavGo } from "@/lib/nav-pending";
-import {
-  搜合并候选, 预览合并, 合并客户, 撤回合并单, 合成两位联系人, 预览项目换客户, 给项目换客户, 撤销换客户, 能并同事的, type 合并候选,
-  项目合并候选, 预览项目合并, 合并项目, 撤回项目合并单,
-  跨并候选们, 预览跨并, 发起跨并, type 跨并候选, type 跨并预览话,
-  预览合并申请, 发起客户合并申请, 撤回客户合并申请,
-} from "../merge-actions";
+import { 搜合并候选, 预览合并, 合并客户, 撤回合并单, 合成两位联系人, 预览项目换客户, 给项目换客户, 撤销换客户, 能并同事的, type 合并候选, 项目合并候选, 预览项目合并, 合并项目, 撤回项目合并单, 跨并候选们, 预览跨并, 发起跨并, type 跨并候选, type 跨并预览话, 预览合并申请, 发起客户合并申请, 撤回客户合并申请 } from "@/actions/merge-actions";
 import { 合并申请页, 凭叫法, 等待工作日 } from "@/lib/enterprise/merge-request-words";
 import { 取早说明, 合并框不变取早话 } from "@/lib/enterprise/merge-earliest";
 import { 合并桥, type 合成候选人 } from "@/components/customer/merge-bridge"; import 号两格说明 from "./MergeKeepNotes";

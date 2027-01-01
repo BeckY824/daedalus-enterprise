@@ -20,7 +20,7 @@ import { Button } from "antd";
 import { InfoCircleOutlined } from "@/components/icons";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { fmtDateTime } from "@/lib/utils";
-import { 撤回项目合并单, 撤回跨并申请单 } from "../../customers/merge-actions";
+import { 撤回项目合并单, 撤回跨并申请单 } from "@/actions/merge-actions";
 import { 合并申请页 } from "@/lib/enterprise/merge-request-words";
 import { 项目合并撤回后果, 撤回结果话, type 撤回结果 } from "@/components/customer/project-merge-undo";
 import type { 项目详情 } from "./ProjectDetail";

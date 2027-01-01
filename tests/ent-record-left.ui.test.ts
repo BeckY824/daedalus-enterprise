@@ -29,7 +29,7 @@ const plugin: Plugin = { name: "record-left-boundaries", setup(b) { 时间线动
   stub(/^\.\/history-actions$/, 补全动作桩("src/app/(app)/customers/[id]/history-actions.ts", "", "async()=>({ok:false,error:''})"));
   stub(/^\.\/history-why-actions$/, 补全动作桩("src/app/(app)/customers/[id]/history-why-actions.ts", "", "async()=>({ok:false,error:''})"));
   // 历史变更里的合并单（合并客户第一批 11-25）：点开才取，这里给空
-  stub(/(^|\/)merge-actions$/, 补全动作桩("src/app/(app)/customers/merge-actions.ts", "export const 并进来的合并单=async()=>[],搜合并候选=async()=>[];"));
+  stub(/(^|\/)merge-actions$/, 补全动作桩("src/actions/merge-actions.ts", "export const 并进来的合并单=async()=>[],搜合并候选=async()=>[];"));
   stub(/^\.\/useCustomerResearch$/, "export function CustomerResearchCard(){return null} export function CustomerResearchTag(){return null}");
   stub(/^\.\/EntResearchCard$/, "export default function EntResearchCard(){return null}");
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
