@@ -74,11 +74,26 @@ export async function 导入的项目们(db: Pick<Prisma.TransactionClient, "ent
 }
 
 /**
+ * 这批沟通里哪些是导入带进来的：对照表 EntExternalRef 有，或导入记录 EntImportRow 有 create（只有 update 的是导入碰过、不是导入建的）。
+ * 沟通不走同号并入（清洗只给客户并），对照表指到的都是导入建的。用传进来的库读，每段 400 个
+ */
+async function 导入来的沟通们(db: Pick<Prisma.TransactionClient, "entExternalRef" | "entImportRow">, ids: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  for (const 组 of 分块(ids)) {
+    const where = { entity: "followup", targetId: { in: 组 } };
+    for (const r of await 看全部(() => db.entExternalRef.findMany({ where, select: { targetId: true } }))) 出.add(r.targetId);
+    for (const r of await 看全部(() => db.entImportRow.findMany({ where: { ...where, kind: "create" }, select: { targetId: true } }))) 出.add(r.targetId);
+  }
+  return 出;
+}
+
+/**
  * 这批放回公海的项目里，哪些该带「导入后未沟通即放回」小标：导入的（项目 importedAt 有值，或项目 / 客户在导入对照表、导入记录里，见 导入的项目们）线索阶段项目，
- * 且放回的人（pool-release 留痕上的原负责人）在这位客户名下一条有效沟通都没记过（记录人 = 他本人、过 是有效沟通，同 历史待补集合 的口径，任何时候、挂哪条项目都算）。
+ * 且放回的人（pool-release 留痕上的原负责人）在这位客户名下一条有效沟通都没记过（记录人 = 他本人、过 是有效沟通，任何时候、挂哪条项目都算）。
+ * 导入来的沟通不算（E-631：看的是这次拿到客户后有没有跟），和 历史待补集合 不同——那边问历史缺不缺，导入的照算。
  * 原负责人从留痕取：放回时负责人已清空。只读，不写库
  */
-export async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "projectNodeLog" | "followUp" | "setting">, 项目们: readonly { id: string; customerId: string; pooledAt: Date }[], 只认入池时刻 = false): Promise<string[]> {
+export async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "projectNodeLog" | "followUp" | "setting" | "entExternalRef" | "entImportRow">, 项目们: readonly { id: string; customerId: string; pooledAt: Date }[], 只认入池时刻 = false): Promise<string[]> {
   const 出: string[] = [];
   // 用传进来的库读（放回公海在事务里调；用全局 prisma 会在 SQLite 上等事务持的写锁到超时）
   const 词 = await 读占位词(db);
@@ -105,7 +120,9 @@ export async function 该带小标的(db: Pick<Prisma.TransactionClient, "projec
       select: { id: true, customerId: true, ownerId: true, type: true, title: true, content: true, createdAt: true, dup: { select: { followUpId: true } }, projectNode: { select: { node: true } } },
     }));
     const 附们 = await 看全部(() => 读附件(沟通们.map((f) => f.id), 词, db));
-    for (const f of 沟通们) if (是有效沟通({ ...f, 附件: 附们.get(f.id) }, f.projectNode?.node, 词)) 跟过.add(`${f.customerId}|${f.ownerId}`);
+    const 有效 = 沟通们.filter((f) => 是有效沟通({ ...f, 附件: 附们.get(f.id) }, f.projectNode?.node, 词));
+    const 导入的 = await 导入来的沟通们(db, 有效.map((f) => f.id));
+    for (const f of 有效) if (!导入的.has(f.id)) 跟过.add(`${f.customerId}|${f.ownerId}`);
     for (const p of 手动) if (!跟过.has(`${p.customerId}|${放的.get(p.id)!.fromOwnerId}`)) 出.push(p.id);
   }
   return 出;

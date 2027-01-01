@@ -64,6 +64,18 @@ describe("新门槛启用前写的沟通", () => {
     await 记(new Date(现在.getTime() - 一天));
     expect(await 全部历史待补的ids()).toEqual([]);
   });
+  it("导入来的：历史待补撤标，放回小标照打（两处口径不同）", async () => {
+    await 开新门槛(现在);
+    const f = await 记(new Date(现在.getTime() - 一天));
+    await prisma.entExternalRef.create({ data: { source: "xbb", entity: "followup", externalId: "e1", targetId: f.id, fingerprint: "f", written: "{}", raw: "{}" } });
+    expect(await 全部历史待补的ids()).toEqual([]);
+    expect(await 小标()).toEqual([项.id]);
+  });
+  it("本人记的：放回不打小标", async () => {
+    await 开新门槛(现在);
+    await 记(new Date(现在.getTime() - 一天));
+    expect(await 小标()).toEqual([]);
+  });
 });
 
 describe("附件、重复、事务内放回", () => {
