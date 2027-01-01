@@ -10,7 +10,7 @@ import { ArrowLeftOutlined } from "@/components/icons";
 import { 进设置前 } from "@/lib/list-return";
 import { useBackFrom } from "@/components/BackToList";
 import { 是左栏页返回 } from "@/lib/record-from";
-import { 读开关改动, type 开关改动 } from "./switch-actions";
+import { 读开关改动 } from "./switch-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
 import { HeadBadge, LastLine, 上次Ctx, type 上次表 } from "@/components/settings/seg-head";
 

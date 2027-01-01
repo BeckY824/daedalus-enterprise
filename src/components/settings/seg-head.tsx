@@ -2,8 +2,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { fmtDateTime } from "@/lib/utils";
-import type { 开关改动 } from "@/app/(app)/settings/switch-actions";
-import type { 开关键 } from "@/lib/enterprise/switch-table";
+import type { 开关改动, 开关键 } from "@/lib/enterprise/switch-table";
 
 /** 卡里自己读到的状态挂到段头去（不另读一遍；卡保存后状态跟着变） */
 export function HeadBadge({ 段, children }: { 段: string; children: ReactNode }) {
