@@ -67,7 +67,7 @@ describe("合并客户与渠道来访", () => {
     expect([await 归谁(甲访), await 归谁(撞的), await 归谁(不撞)]).toEqual([a, b, b]);
   });
 
-  const 项目 = async (customerId: string) => (await raw.project.create({ data: { name: "编的项目", customerId, ownerId: 我.id, creatorId: 我.id, phase: "商机", node: "明确需求" } })).id;
+  const 项目 = async (customerId: string) => (await raw.project.create({ data: { name: "编的项目", customerId, ownerId: 我.id, creatorId: 我.id, phase: "线索", node: "明确需求" } })).id;
   const 挂上 = async (id: string, projectId: string) => { await raw.entChannelVisit.update({ where: { id }, data: { projectId } }); return id; };
 
   it("撤回合并：项目合并后被改过、留在原处，它的来访也留；别的来访照旧回去", async () => {
