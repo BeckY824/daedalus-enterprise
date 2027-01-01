@@ -51,7 +51,7 @@ function 共享判定文件() {
   const 集 = new Set(全部().map(相对).filter((r) => 是库文件(r) && 判断特征.test(fs.readFileSync(path.join(仓库, r), "utf8"))));
   const 名 = /(perm|role|visib|scope|guard|rules|permissions)/i;
   const 包根 = path.join(源根, "packs");
-  const 目录们 = [path.join(源根, "lib/enterprise"), path.join(源根, "lib/project-core"), ...fs.readdirSync(包根).map((n) => path.join(包根, n, "lib")).filter((d) => fs.existsSync(d))];
+  const 目录们 = [path.join(源根, "lib/enterprise"), path.join(源根, "lib/biz-core"), path.join(源根, "lib/project-core"), ...fs.readdirSync(包根).map((n) => path.join(包根, n, "lib")).filter((d) => fs.existsSync(d))];
   for (const 目录 of 目录们) for (const n of fs.readdirSync(目录)) if (n.endsWith(".ts") && 名.test(n)) 集.add(相对(path.join(目录, n)));
   for (const f of [path.join(源根, "lib/auth.ts"), path.join(源根, "lib/team-scope.ts"), path.join(源根, "lib/scope-sql.ts")]) if (fs.existsSync(f)) 集.add(相对(f));
   return [...集].sort();

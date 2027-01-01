@@ -46,7 +46,7 @@ import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 建公司, type 公司 } from "./sim/公司";
 import { 开始假时间, 拨到, 停掉假时间 } from "./sim/时钟";
 import { 当前人, type 会话人 } from "./sim/身份";
-import { 接口都在, 要, 可有 } from "./sim/适配";
+import { 接口都在, 要 } from "./sim/适配";
 const 开关开能跑 = await 接口都在();
 import { 红清单 } from "./sim/红清单";
 import { 北京日 } from "./helpers/beijing-date";
@@ -173,9 +173,9 @@ const 会话 = (key: string): 会话人 => {
 async function 作为<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const s = 会话(key);
   mocks.user = s;
-  (await 可有("lib/enterprise/visibility", "忘掉企业版范围"))?.();
-  const 以谁的身份 = await 可有<(id: string, f: () => Promise<T>) => Promise<T>>("lib/enterprise/visibility", "以谁的身份");
-  return 当前人.run(s, () => (以谁的身份 ? 以谁的身份(s.id, fn) : fn()));
+  (await 要("lib/biz-core/visibility", "忘掉企业版范围", "身份"))();
+  const 以谁的身份 = await 要<(id: string, f: () => Promise<T>) => Promise<T>>("lib/biz-core/visibility", "以谁的身份", "身份");
+  return 当前人.run(s, () => 以谁的身份(s.id, fn));
 }
 
 const 两位 = (n: number) => String(n).padStart(2, "0");

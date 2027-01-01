@@ -47,7 +47,6 @@ for (const 态 of ["", "教练"]) it(`${态 ? "停教练" : "没停"}：合并�
 });
 
 it("守卫：按表名取表只在 merge-table.ts，合并代码不自己拼", () => {
-  const 目录 = "src/lib/enterprise/";
-  const 自拼 = readdirSync(目录).filter((f) => /merge.*\.ts$/.test(f) && f !== "merge-table.ts" && /as unknown as Record<string, [^>]*表>\)\[/.test(readFileSync(目录 + f, "utf8")));
+  const 自拼 = ["src/lib/enterprise/", "src/lib/biz-core/"].flatMap((目录) => readdirSync(目录).filter((f) => /merge.*\.ts$/.test(f) && f !== "merge-table.ts" && /as unknown as Record<string, [^>]*表>\)\[/.test(readFileSync(目录 + f, "utf8"))));
   expect(自拼).toEqual([]);
 });

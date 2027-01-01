@@ -26,7 +26,8 @@ const 统计入口文件们: RegExp[] = [
   /^src\/lib\/report-run\.ts$/,
   /^src\/packs\/coach\/lib\/coach-topic-db\.ts$/,
   /^src\/lib\/agent\/tools\.ts$/,
-  /^src\/lib\/enterprise\/(coach-scope-stats|reply-overdue-stats|repeat-inquiry-v1-board)\.ts$/,
+  /^src\/lib\/biz-core\/coach-scope-stats\.ts$/,
+  /^src\/lib\/enterprise\/(reply-overdue-stats|repeat-inquiry-v1-board)\.ts$/,
 ];
 const 数数 = /\.(count|groupBy|aggregate)\(|COUNT\(\*\)|count\(\*\)/;
 const 接了 = /统计起算条件\(|统计起算客户条件\(|统计起算沟通条件\(|投入起算条件读\(/;

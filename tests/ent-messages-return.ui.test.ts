@@ -33,7 +33,7 @@ const plugin: Plugin = { name: "messages-return", setup(b) {
   // 发货待办挂真的页面组件，只桩掉它读服务端的几处
   const 发货桩: [RegExp, string][] = [
     [/lib\/auth$/, "export const 岗位登录人=async()=>null;export const requireUser=async()=>({id:'me'});"],
-    [/enterprise\/org$/, "export const 权限组织=async()=>({});"],
+    [/(enterprise|biz-core)\/org$/, "export const 权限组织=async()=>({});"],
     [/enterprise\/finance-people$/, "export const 能办=()=>true;export const 能看发货待办=()=>true;"],
     [/finance-board\/switch$/, "export const 财务板块开着=()=>true;"],
     [/finance-board\/shipment-read$|^@\/packs\/finance\/lib\/board\/shipment-read$/, "export const 岗位发货单们=async()=>[];"],

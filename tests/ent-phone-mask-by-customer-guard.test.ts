@@ -26,7 +26,7 @@ const 走 = (dir: string, 出: string[] = []) => {
 
 describe("号码脱敏器 调用点", () => {
   const 点 = 走(根)
-    .filter((p) => !p.endsWith("enterprise/phone-mask.ts"))
+    .filter((p) => !p.endsWith("biz-core/phone-mask.ts"))
     .map((p) => ({ 相对: path.relative(根, p), 行: 代码行(fs.readFileSync(p, "utf8")).filter((l) => /号码脱敏器\(/.test(l)) }))
     .filter((x) => x.行.length);
   it("没登记的文件不许直接调 号码脱敏器()", () => {
