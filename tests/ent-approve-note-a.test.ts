@@ -25,6 +25,7 @@ import { 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 同意删除 } from "@/app/(app)/delete-requests/actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
+import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 
 type 人 = typeof 罐.user;
 let 总管: 人, 上级: 人, 乙: 人, 丙: 人;
@@ -193,5 +194,27 @@ describe("移交审核", () => {
     expect(await 过(id, "我来接", 上级, 上级.id)).toMatchObject({ ok: true });
     expect(await 记录("assign")).toMatchObject({ 附言: "我来接" });
     expect((await 最新通知(乙.id, "交接"))!.body).toMatch(/ 附言：我来接$/);
+  });
+});
+
+describe("接手确认", () => {
+  const 认 = (id: string, 附言?: string, u = 丙) => 以(u, () => 确认交接(id, 附言));
+
+  it("接手确认：附一句，进操作记录和给申请人的通知末尾，号码打码", async () => {
+    const id = await 造移交("待确认", 丙.id);
+    expect(await 认(id, ` 已收到 ${号} `)).toMatchObject({ ok: true });
+    expect(await 记录("assign")).toMatchObject({ 附言: `已收到 ${号}` });
+    const body = (await 最新通知(乙.id, "交接"))!.body;
+    expect(body).toContain(" 附言：已收到 ");
+    expect(body).not.toContain(号);
+  });
+  it("接手确认：超过 100 字拒、状态不变；不是接手人先报权限；不写照旧", async () => {
+    const id = await 造移交("待确认", 丙.id);
+    expect(await 认(id, 长话)).toEqual({ ok: false, error: "附的话最多 100 字" });
+    expect(await 认(id, 长话, 上级)).toEqual({ ok: false, error: "只有接手人自己能确认" });
+    expect(await 状态(id)).toBe("待确认");
+    expect(await 认(id, "  ")).toMatchObject({ ok: true });
+    expect(await 记录("assign")).not.toHaveProperty("附言");
+    expect((await 最新通知(乙.id, "交接"))!.body).not.toContain("附言");
   });
 });
