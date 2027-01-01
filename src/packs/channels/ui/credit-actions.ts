@@ -9,10 +9,7 @@ import { 奖励设置键, 奖励格, 认奖励设置, 查奖励设置, type 奖�
 import { getSetting, setSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 包库 } from "@/lib/pack-db";
-import { 读项目 } from "@/lib/pack-read";
-import { 看全部 } from "@/lib/team-scope";
 import { 文字里号码打码 } from "@/lib/utils";
-import { 取归属名单 } from "@/packs/channels/lib/credit-load";
 
 const prisma = 包库("渠道");
 
@@ -26,7 +23,7 @@ export async function listChannelCredits(): Promise<归属名单结果> {
 }
 
 /** 导出：名单重新取一遍，只给键对得上的行；导一次记一行导出日志（设置 → 导出记录 看得到） */
-export async function exportChannelCredits(键们: string[]): Promise<归属名单结果> {
+export async function exportChannelCredits(键们: string[]): Promise<{ ok: true; 行: 归属显示行[]; 没了: number } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   if (!(await 能看归属名单(me))) return { ok: false, error: "归属名单只有市场和能看全公司的人能看" };
@@ -36,7 +33,7 @@ export async function exportChannelCredits(键们: string[]): Promise<归属名�
   const 行 = (await 读归属显示名单(me)).filter((r) => 要.has(r.键));
   if (!行.length) return { ok: false, error: "这些行已经不在名单上，刷新看看" };
   await recordAudit({ user: me, action: "export", entity: "EntChannelCredit", summary: `导出渠道归属名单，${行.length} 行`, detail: { 行数: 行.length } });
-  return { ok: true, 行 };
+  return { ok: true, 行, 没了: 要.size - 行.length };
 }
 
 export async function readCreditPay(): Promise<{ ok: true; 设置: 奖励设置; 能改: boolean } | { ok: false; error: string }> {
@@ -73,12 +70,9 @@ export async function decideChannelAssist(projectId: string, visitId: string, ok
   const 原因 = typeof note === "string" ? note.trim() : "";
   if (!ok && !原因) return { ok: false, error: "判不算要写一下原因" };
   if (原因.length > 200) return { ok: false, error: "原因最多 200 字" };
-  // 现算一遍名单，只认名单上的协助奖行
-  const 行 = await 看全部(async () => {
-    const p = await 读项目("渠道", "不限范围").project.findFirst({ where: { id: projectId }, select: { customerId: true } });
-    return p ? 取归属名单({ 看的人: me, 客户ids: [p.customerId] }) : [];
-  });
-  if (!行.some((r) => r.种类 === "协助奖" && r.projectId === projectId && r.因来访Id === visitId)) return { ok: false, error: "名单上没有这条协助奖，刷新看看" };
+  // 现算一遍名单，只认名单上这位看得到客户的协助奖行（看不到的行编号是空的，对不上）
+  const 行 = await 读归属显示名单(me);
+  if (!行.some((r) => r.种类 === "协助奖" && r.项目Id === projectId && r.来访Id === visitId)) return { ok: false, error: "名单上没有这条协助奖，刷新看看" };
   const 存 = { ok, note: 原因 ? 文字里号码打码(原因) : null, byUserId: me.id, at: new Date() };
   const 写 = () => prisma.entChannelCreditOk.upsert({ where: { projectId_visitId: { projectId, visitId } }, create: { projectId, visitId, ...存 }, update: 存 });
   // 两人同时定：后到的撞唯一键，再写一次就走更新

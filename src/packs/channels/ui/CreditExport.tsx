@@ -18,7 +18,7 @@ const 确认字 = (r: 归属显示行) => (r.确认 ? (r.确认.ok ? "已算" : 
 
 export const 成格 = (r: 归属显示行): string[] => [
   r.种类, r.customerId ? (r.客户名 ?? "") : "你看不到这位客户", r.customerId ? (r.项目名 ?? "") : "", r.给名 ?? "由部门分配",
-  beijingDay(new Date(r.时刻)), 钱字(r.金额), 钱字(r.该给), 确认字(r), r.理由,
+  beijingDay(new Date(r.时刻)), 钱字(r.金额), 钱字(r.该给), 确认字(r), [r.理由, r.提示].filter(Boolean).join("；"),
 ];
 
 export default function CreditExport({ 键们, 导, 视图中 }: { 键们: string[]; 导: 导动作; 视图中: boolean }) {
@@ -36,7 +36,8 @@ export default function CreditExport({ 键们, 导, 视图中 }: { 键们: strin
       a.download = "渠道归属.xlsx";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      message.success(`已导出 ${r.行.length} 行`);
+      if (r.没了) message.warning(`已导出 ${r.行.length} 行，另有 ${r.没了} 行名单上已经变了，刷新后再看`);
+      else message.success(`已导出 ${r.行.length} 行`);
     } finally {
       set忙(false);
     }

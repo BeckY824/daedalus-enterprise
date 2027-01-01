@@ -1,6 +1,7 @@
 /**
  * 归属名单给页面看的行（T-1629 癸）：取数不分人，这里按看的人决定露不露客户名、项目名。只读。
  */
+import { createHash } from "node:crypto";
 import { 读人员, 读客户, 读项目 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -36,6 +37,9 @@ export type 归属显示行 = {
   该给: { 币种: string; 数: number }[] | null;
 };
 
+/** 一行的稳定记号：名单多一行、少一行都不变（导出按它认行）。只给摘要，看不到客户的人也读不出是哪位 */
+const 键头 = (r: 名单行) => createHash("sha256").update([r.种类, r.customerId, r.projectId, r.因来访Id, r.给].join("|")).digest("base64url").slice(0, 16);
+
 export async function 读归属显示名单(me: { id: string }): Promise<归属显示行[]> {
   // 名单谁看都是同一张（含别人名下的成交），取数不按看的人缩范围
   const 行 = await 看全部(() => 取归属名单({ 看的人: me }));
@@ -51,15 +55,21 @@ export async function 读归属显示名单(me: { id: string }): Promise<归属�
   const 客 = new Map(客户们.map((c) => [c.id, c]));
   const 项 = new Map(项目们.map((p) => [p.id, p]));
   const 人 = new Map(人们.map((u) => [u.id, u.name]));
+  const 用过 = new Map<string, number>();
+  const 键 = (r: 名单行) => {
+    const 头 = 键头(r), n = 用过.get(头) ?? 0;
+    用过.set(头, n + 1);
+    return n ? `${头}-${n}` : 头;
+  };
   return 行
     .sort((a, b) => b.时刻 - a.时刻 || a.customerId.localeCompare(b.customerId))
-    .map((r, i) => {
+    .map((r) => {
       const c = 客.get(r.customerId)!;
       const p = r.projectId ? 项.get(r.projectId) : undefined;
       const 露 = p ? 露客户(me, p, 可见) : 可见.has(r.customerId);
       const 名 = (s: string) => 打.名(公海名打码(s, !!c.pool), c.id);
       return {
-        键: String(i), 种类: r.种类,
+        键: 键(r), 种类: r.种类,
         customerId: 露 ? c.id : null,
         客户名: 露 ? 名(客户显名(c)) : null,
         项目名: 露 && p ? 名(p.name) : null,
