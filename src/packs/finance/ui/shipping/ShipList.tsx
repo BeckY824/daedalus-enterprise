@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { 连着才刷新 } from "@/lib/refresh-online";
 import { Button, Input, Select, Tooltip } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
+import SaveButton from "@/components/SaveButton";
 import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
 import { showUndo } from "@/components/UndoBar";
@@ -152,6 +153,7 @@ function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; �
     const r = await 办事(x.id, () => 安排发车动作(x.id, { pickupAt: 值.到车, trackingNo: 值.单号, note: 值.备注, ...(看过安排 !== null ? { overwrite: true, 看过安排 } : {}) }), 存好);
     // 别人先安排过：提示里写着现有安排，看过后再点一次只盖这一版
     if (r && !r.ok && r.安排版本 !== undefined) set看过安排(r.安排版本);
+    return { ok: !!r?.ok };
   };
   return (
     <>
@@ -160,7 +162,8 @@ function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; �
         <Input type="datetime-local" aria-label="到车时间" value={值.到车} onChange={(e) => set改((d) => ({ ...d, 到车: e.target.value }))} />
         <Input aria-label="物流单号" placeholder="物流单号" maxLength={100} value={值.单号} onChange={(e) => set改((d) => ({ ...d, 单号: e.target.value }))} />
         <Input className="slist-note" aria-label="发运备注" placeholder="备注" maxLength={200} value={值.备注} onChange={(e) => set改((d) => ({ ...d, 备注: e.target.value }))} />
-        <Button type={x.status === "已放行" ? "primary" : "default"} loading={忙 === x.id} disabled={!!忙} onClick={() => void 安排()}>{看过安排 !== null ? "确认改成我填的" : "安排"}</Button>
+        {/* 存成了钮上出「已保存」；没成的原话写在行里，钮直接回原样（原因在别处） */}
+        <SaveButton type={x.status === "已放行" ? "primary" : "default"} disabled={!!忙} 未存={false} 原因在别处={() => true} 做={安排}>{看过安排 !== null ? "确认改成我填的" : "安排"}</SaveButton>
         {发货钮}
       </div>
     </>
