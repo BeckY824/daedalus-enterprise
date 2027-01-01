@@ -8,14 +8,13 @@ import path from "node:path";
 
 const 源 = path.resolve(__dirname, "../../src");
 
-/** 这几个文件都在才跑「开关开」那组（main 上只有 switch.ts） */
-export const 企业版文件 = [
+/** 「开关开」那组靠的几份底座文件 */
+const 企业版文件 = [
   "lib/biz-core/visibility.ts",
   "lib/biz-core/rules.ts",
   "lib/project-core/org-rules-store.ts",
   "actions/lead-assign-actions.ts",
 ];
-export const 企业版都在 = 企业版文件.every((f) => fs.existsSync(path.join(源, f)));
 
 const 缓存 = new Map<string, Record<string, unknown>>();
 
@@ -44,22 +43,22 @@ export async function 可有<T = (...a: any[]) => any>(模块: string, 名: stri
   return ((await 载入(模块))?.[名] as T | undefined) ?? null;
 }
 
-/** 「开关开」剧本用到的全部第四节接口；链上没齐（中间那几个 PR）整组跳过，齐了才跑、红清单才生效 */
+/** 「开关开」剧本用到的全部第四节接口。搬走了没跟着改就报红，不再整组跳过（T-1751：曾因 13 个接口换了地方整组没跑） */
 export const 第四节接口: [string, string][] = [
-  ["app/(app)/leads/assign-actions", "分配线索"],
-  ["app/(app)/leads/assign-actions", "设配额"],
-  ["app/(app)/leads/assign-actions", "本月分配情况"],
-  ["app/(app)/leads/assign-actions", "我分出去的线索"],
-  ["app/(app)/leads/assign-actions", "自动分配线索"],
-  ["app/(app)/projects/actions", "记项目沟通Action"],
-  ["app/(app)/projects/actions", "预览超时回收"],
-  ["lib/project/db", "公海超时收回"],
-  ["lib/project/db", "持有数"],
-  ["app/(app)/settings/member-status-actions", "停用清点"],
-  ["app/(app)/settings/member-status-actions", "批量停用"],
+  ["actions/lead-assign-actions", "分配线索"],
+  ["actions/lead-assign-actions", "设配额"],
+  ["actions/lead-assign-actions", "本月分配情况"],
+  ["actions/lead-assign-actions", "我分出去的线索"],
+  ["actions/lead-assign-actions", "自动分配线索"],
+  ["actions/project-followup-actions", "记项目沟通Action"],
+  ["actions/project-rule-actions", "预览超时回收"],
+  ["lib/flows/timeout-reclaim", "公海超时收回"],
+  ["lib/biz-core/holding-cap", "持有数"],
+  ["actions/member-status-actions", "停用清点"],
+  ["actions/member-status-actions", "批量停用"],
 ];
-export async function 接口都在(): Promise<boolean> {
-  if (!企业版都在) return false;
-  for (const [m, n] of 第四节接口) if ((await 载入(m))?.[n] === undefined) return false;
-  return true;
+export async function 缺的接口(): Promise<string[]> {
+  const 缺 = 企业版文件.filter((f) => !fs.existsSync(path.join(源, f)));
+  for (const [m, n] of 第四节接口) if ((await 载入(m))?.[n] === undefined) 缺.push(`${m}#${n}`);
+  return 缺;
 }
