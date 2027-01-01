@@ -408,6 +408,22 @@ it("合同卡点「改」存成了：表单收起、回到那一行；没存成�
   } finally { await page.close(); }
 });
 
+it("合同卡两份合同：甲还在存就点开乙的「改」，甲存成后乙的表单和填的都还在", async () => {
+  const 底 = 签后卡();
+  const { page } = await open(1280, "con", { 数据: { ...底, 合同们: [底.合同们[0], { ...底.合同们[0], id: "c2", contractNo: "编造号-2", kind: "补充协议" }] } });
+  try {
+    const 卡 = page.getByTestId("project-contracts-card"), 号 = 卡.getByLabel("合同号");
+    await page.evaluate(() => { const o = window.setTimeout; window.setTimeout = ((f: () => void, n?: number) => o(f, n === 150 ? 1500 : n)) as typeof setTimeout; }); // 保存拖慢，留出点开另一份的工夫
+    await 卡.getByRole("button", { name: "改", exact: true }).first().click();
+    await 卡.getByRole("button", { name: /^保\s?存$/ }).click();
+    await 卡.getByTestId("contract-row").getByRole("button", { name: "改", exact: true }).click();
+    await 号.fill("编造号-乙新");
+    await page.waitForTimeout(2200);
+    expect(await 号.count()).toBe(1);
+    expect(await 号.inputValue()).toBe("编造号-乙新");
+  } finally { await page.close(); }
+});
+
 it("合同卡签约后：「发起变更」旁只多一个「改合同号」；点发起变更展开现有的表单；390 宽两个钮不错位", async () => {
   const { page, errors } = await open(390, "both", { 合同: 签后卡({ 可发起: true }), 变更: { 可发起: true, 币: "CNY", 合同们: [{ id: "c1", 名: "主合同", 币: "CNY" }], 变更们: [], 提示: [] } });
   try {

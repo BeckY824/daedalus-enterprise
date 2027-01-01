@@ -140,7 +140,7 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
                 值={改中.值} 改={(v) => set改中({ id: c.id, 值: v })} 能存 说明={数据.结算已确认} 存字="保存"
                 做={async () => {
                   const r = await 收(await 改合同Action(c.id, 提交of(改中.值), 期望of(c)));
-                  if (r.ok) set改中(null);
+                  if (r.ok) set改中((现) => (现?.id === c.id ? null : 现)); // 存的这会儿可能已点开另一份，只收自己这份
                   return r;
                 }}
                 取消={() => set改中(null)}
@@ -155,7 +155,7 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
                 号={c.contractNo ?? ""} kind={c.kind}
                 做={async (contractNo, kind) => {
                   const r = await 收(await 改合同Action(c.id, { contractNo, kind, amount: c.amount, currency: c.currency }, 期望of(c)));
-                  if (r.ok) set改号(null);
+                  if (r.ok) set改号((现) => (现 === c.id ? null : 现));
                   return r;
                 }}
                 取消={() => set改号(null)}
