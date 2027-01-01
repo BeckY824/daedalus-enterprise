@@ -10,7 +10,7 @@ import { useFormDraft } from "@/components/FormDraft";
 import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
 import { 金额 } from "@/lib/currency";
-import { 发货卡落点 } from "@/lib/project/finance-board/states";
+import { 发货卡落点 } from "@/lib/biz-core/finance-states";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import type { 发货卡数据, 发货行 } from "@/packs/finance/lib/board/shipment-card";
 import ShipRelease from "@/packs/finance/ui/projects/id/finance/ShipRelease";

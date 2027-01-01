@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => ({
   /** 事务里（建项目起点那一步）插一手：模拟中途退组、试别的写 */
   钩: null as null | ((tx: import("@/generated/prisma").Prisma.TransactionClient) => Promise<void>),
 }));
-vi.mock("@/lib/project/first-node-db", async (原) => {
-  const m = await 原<typeof import("@/lib/project/first-node-db")>();
+vi.mock("@/lib/biz-core/first-node-db", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/first-node-db")>();
   return { ...m, 新项目起点: async (...a: Parameters<typeof m.新项目起点>) => { if (mocks.钩 && a[1]?.db) await mocks.钩(a[1].db); return m.新项目起点(...a); } };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

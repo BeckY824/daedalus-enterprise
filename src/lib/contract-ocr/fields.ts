@@ -6,7 +6,7 @@
  */
 import { 换部首 } from "@/lib/file-ocr/radicals";
 import { 大写成数 } from "@/lib/file-ocr/daxie";
-import type { 阶段触发们 } from "@/lib/project/finance-board/states";
+import type { 阶段触发们 } from "@/lib/biz-core/finance-states";
 
 export type 把握 = "高" | "低" | "没认出";
 /** 说明 = 把握低的原因里要告诉人的那句（单位拿不准之类） */

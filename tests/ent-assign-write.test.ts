@@ -12,7 +12,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 重算客户分配, 项目变了, 收集后重算, 编码还原, 还原客户分配, 合并后客户分配 } from "@/lib/biz-core/assign-write";
 import { 人工锁定 } from "@/lib/biz-core/assign-derive";
 import { 写公海捞取 } from "@/lib/biz-core/customer-assign-way";
-import { 补潜客培育 } from "@/lib/project/nurture";
+import { 补潜客培育 } from "@/lib/biz-core/nurture";
 import { 线索建项目 } from "@/lib/project/from-lead";
 import { 查重领取建线索项目 } from "@/lib/enterprise/dedupe-claim";
 import { 源文件们, 找写处 } from "./helpers/source-scan";

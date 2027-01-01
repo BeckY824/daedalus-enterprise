@@ -1,5 +1,5 @@
 /**
- * T-1436：项目丢单（含线索流失）自动关负责人点名的待办和挂着的计划，改回在推带回（lib/project/lost-tasks.ts）
+ * T-1436：项目丢单（含线索流失）自动关负责人点名的待办和挂着的计划，改回在推带回（lib/biz-core/lost-tasks.ts）
  */
 import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -14,7 +14,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 改项目节点 } from "@/lib/project/node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 做项目卡 } from "@/lib/agent/apply-project";
 import { getBusiness } from "@/lib/business";
 import { 北京日 } from "./helpers/beijing-date";

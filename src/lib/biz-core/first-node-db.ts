@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 看全部 } from "@/lib/team-scope";
 import { 第一个节点, 新项目第一个节点 } from "@/lib/project-core/nodes";
-import { 批量改项目节点 } from "./node-write";
+import { 批量改项目节点 } from "@/lib/biz-core/node-write";
 import { 仅记录用来源 } from "@/lib/project-core/system-created";
 import { 隐藏潜客培育开着 } from "@/lib/project-core/first-node-db";
 

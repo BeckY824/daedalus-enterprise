@@ -65,7 +65,7 @@ afterAll(async () => { await prisma.$disconnect(); });
 
 import { deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 读改前, 记改日, 退改日 } from "@/packs/feishu/lib/feishu-late-resched-undo";
-import { 改项目节点 } from "@/lib/project/node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 确认过的卡, 凭据对应卡 } from "@/lib/enterprise/ai-card-seen";
 import { 北京日 } from "./helpers/beijing-date";
 const 走 = (秒 = 5) => vi.setSystemTime(new Date(Date.now() + 秒 * 1000));

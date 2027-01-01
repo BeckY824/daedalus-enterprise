@@ -22,7 +22,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 仅记录用来源 } from "@/lib/project-core/system-created";
 import type { 撤用库 } from "@/lib/project-core/nurture-plan";
-import { 批量改项目节点 } from "@/lib/project/node-write";
+import { 批量改项目节点 } from "@/lib/biz-core/node-write";
 
 /** 从哪进哪：企业版、团队版字典里线索阶段前两个节点同名（stage-dict.ts） */
 export const 市场分配从 = "潜客培育";

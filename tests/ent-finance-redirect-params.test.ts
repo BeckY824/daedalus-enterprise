@@ -41,7 +41,7 @@ it("财务消息带的落点（到卡）转到客户页都带得过去（T-1549�
   const { readdirSync, readFileSync } = await import("node:fs");
   const 目 = "src/packs/finance/lib/board/";
   const 名们 = [...new Set(readdirSync(目).filter((n) => n.endsWith(".ts")).flatMap((n) => [...readFileSync(目 + n, "utf8").matchAll(/到卡\([^,]+, (\S+落点)\)/g)].map((m) => m[1])))];
-  const 值: Record<string, string> = { ...(await import("@/lib/biz-core/proof-card")), ...(await import("@/lib/project/contract-card")), ...(await import("@/lib/project/finance-board/states")) } as never;
+  const 值: Record<string, string> = { ...(await import("@/lib/biz-core/proof-card")), ...(await import("@/lib/project/contract-card")), ...(await import("@/lib/biz-core/finance-states")) } as never;
   expect(名们.sort()).toEqual(["发货卡落点", "发票卡落点", "变更卡落点", "开票申请落点", "退款卡落点", "金额总览落点", "回款落点", "合同补充落点", "交付落点", "提成落点", "付款阶段落点"].sort());
   for (const 名 of 名们) expect(带通知参数("/customers/c?project=p", { card: 值[名] }), 名).toBe(`/customers/c?project=p&card=${值[名]}`);
 });
@@ -55,7 +55,7 @@ it("教练点评的消息（T-1566）：转到客户页也带得过去", async (
 it("财务待办每一种「打开」用到的落点，转到客户页都带得过去；不认识的照丢", async () => {
   const { readFileSync } = await import("node:fs");
   const 名们 = [...new Set([...readFileSync("src/packs/finance/lib/board/board-todo.ts", "utf8").matchAll(/\.\.\.头\([^()]*, (\S+落点)\)/g)].map((m) => m[1]))];
-  const 值: Record<string, string> = { ...(await import("@/lib/biz-core/proof-card")), ...(await import("@/lib/project/contract-card")), ...(await import("@/lib/project/finance-board/states")) } as never;
+  const 值: Record<string, string> = { ...(await import("@/lib/biz-core/proof-card")), ...(await import("@/lib/project/contract-card")), ...(await import("@/lib/biz-core/finance-states")) } as never;
   expect(名们.sort()).toEqual(["到账落点", "发货卡落点", "变更卡落点", "退款卡落点", "金额总览落点"].sort());
   for (const 名 of 名们) expect(带通知参数("/customers/c?project=p", { card: 值[名] }), 名).toBe(`/customers/c?project=p&card=${值[名]}`);
   expect(带通知参数("/customers/c?project=p", { card: "别的" })).toBe("/customers/c?project=p");

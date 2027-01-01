@@ -200,7 +200,7 @@ const 收到的 = async () => {
 
 describe("动作 × 原状态", () => {
   it("实现里的表和期望表格子一一对上", async () => {
-    const { 发货表, 发货原状态们 } = await import("@/lib/project/finance-board/states");
+    const { 发货表, 发货原状态们 } = await import("@/lib/biz-core/finance-states");
     expect([...发货原状态们]).toEqual([...原状态们]);
     expect(Object.fromEntries(Object.entries(发货表).map(([a, r]) => [a, Object.keys(r).sort()]))).toEqual(Object.fromEntries(动作们.map((a) => [a, Object.keys(期望[a]).sort()])));
     expect(动作们.reduce((n, a) => n + Object.keys(期望[a]).length, 0)).toBe(64);

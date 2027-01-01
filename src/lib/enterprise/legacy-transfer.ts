@@ -26,7 +26,7 @@ import { notify } from "./notify";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 改项目节点 as 收口改节点 } from "@/lib/project/node-write";
+import { 改项目节点 as 收口改节点 } from "@/lib/biz-core/node-write";
 import { 本套位置, 是阶段, type 位置 } from "@/lib/project-core/nodes";
 import { 同名们, 阶段们 } from "@/lib/project-core/stage-dict";
 import type { 阶段字典 } from "@/lib/project-core/stage-dict";

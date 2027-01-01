@@ -20,7 +20,7 @@ import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目, 读附件 } from "@/lib/pack-read"; import { 包没装 } from "@/lib/packs-off";
 import { 核对标记of, 照记过, 单取消了, 开票问话 } from "@/packs/finance/lib/proof-input";
 import { 条件确认, 条件撤销 } from "@/packs/finance/lib/payment-confirm-step";
-import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
+import { 金额改过话, type 看到的钱 } from "@/lib/biz-core/finance-states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle"; import { 撤回后还合并条 } from "@/packs/finance/lib/board/finance-swap";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/biz-core/pool-attach-name";
 import type { Prisma } from "@/generated/prisma";

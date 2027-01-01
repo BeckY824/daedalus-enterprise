@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
-import { 要补潜客培育, 补潜客培育 } from "@/lib/project/nurture";
+import { 要补潜客培育, 补潜客培育 } from "@/lib/biz-core/nurture";
 import { 第一个节点 } from "@/lib/project-core/nodes";
 import { 补内贸线 } from "./helpers/seed-line";
 

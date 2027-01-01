@@ -13,7 +13,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 改项目节点, 看板推进预检 } from "@/app/(app)/projects/actions";
-import { 计整次, 设计时注入, type 整次记录 } from "@/lib/project/step-timing";
+import { 计整次, 设计时注入, type 整次记录 } from "@/lib/biz-core/step-timing";
 
 let 乙 = "", 客户 = "";
 let 钟 = 0;

@@ -3,7 +3,7 @@ import { prisma } from "../prisma";
 import { 算判无效预告 } from "../project/lead-verify-terminate";
 import { 端口 } from "@/packs/agent-ports";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
-import { 取消类别 } from "../project/finance-board/states";
+import { 取消类别 } from "@/lib/biz-core/finance-states";
 
 type 一条 = { p: Parameters<typeof 算判无效预告>[0] & { id: string; result: string | null }; 认: { ok: true; 到: { result?: string | null } } | { ok: false } };
 

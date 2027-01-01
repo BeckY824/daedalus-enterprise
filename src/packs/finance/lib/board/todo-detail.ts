@@ -21,7 +21,7 @@ import { 合计合同, type 合同金额 } from "@/lib/project-core/contracts";
 import { 改后合同们 } from "@/packs/finance/lib/board/contract-change-db";
 import { 连带提示, 看不全提示 } from "@/packs/finance/lib/board/change-guard";
 import { 看不到 } from "@/packs/finance/lib/board/write";
-import { 变更状态们, 退款状态们, type 变更状态 } from "@/lib/project/finance-board/states";
+import { 变更状态们, 退款状态们, type 变更状态 } from "@/lib/biz-core/finance-states";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 是待核取消 } from "@/packs/finance/lib/board/cancel-pending";
 import { 平台待核取消们, 读待确认退货 } from "@/packs/finance/lib/board/platform-todo";

@@ -55,7 +55,7 @@ const 白名单 = new Set<string>([
   "src/lib/biz-core/carry-tasks.ts",
   "src/lib/project/db.ts",
   "src/lib/project/ideas-db.ts", // 首页「见面」想法只认计划的「方式」是面谈（T-1691）；项目下一步没有方式这一格，也不据此判有没有下一步
-  "src/lib/project/lost-tasks.ts",
+  "src/lib/biz-core/lost-tasks.ts",
   "src/lib/project/mql.ts",
   "src/lib/project/nurture-hide-move.ts",
   "src/lib/project-core/nurture-plan.ts",

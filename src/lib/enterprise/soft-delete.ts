@@ -160,7 +160,7 @@ async function 恢复后续(t: 软删表名, id: string, { 删于, ...r }: { ok:
     // M-公海-14：回到客户名单（不在客户公海）、名下一个项目都没有（回收站里的也算有）的，补一个潜客培育项目。
     // 查重捞回也走这里。负责人去向办完再补：进了公海的不补；项目负责人认客户现在的负责人
     if (await 企业版只用项目()) {
-      const { 零项目客户补潜客培育 } = await import("../project/nurture");
+      const { 零项目客户补潜客培育 } = await import("@/lib/biz-core/nurture");
       await prisma.$transaction((tx) => 零项目客户补潜客培育(tx, [id], 操作人));
     }
   }

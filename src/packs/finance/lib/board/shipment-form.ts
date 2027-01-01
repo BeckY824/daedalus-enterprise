@@ -1,4 +1,4 @@
-import { 提货方式们 } from "@/lib/project/finance-board/states";
+import { 提货方式们 } from "@/lib/biz-core/finance-states";
 
 /** 发货申请表单的读取与校验 */
 export const 字 = (v: unknown, 长: number): string => (typeof v === "string" ? v.trim().slice(0, 长) : "");

@@ -32,7 +32,7 @@ import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 备货只能点话, 没放行物流话, 没放行推进话 } from "@/packs/finance/lib/board/shipment-gate";
-import { 改项目节点 } from "@/lib/project/node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 通知到账 } from "@/packs/finance/lib/board/proof-extra";

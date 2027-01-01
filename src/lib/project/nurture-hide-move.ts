@@ -10,7 +10,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 仅记录用来源 } from "@/lib/project-core/system-created";
-import { 批量改项目节点 } from "./node-write";
+import { 批量改项目节点 } from "@/lib/biz-core/node-write";
 import type { 撤用库 } from "@/lib/project-core/nurture-plan";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { createHash } from "node:crypto";

@@ -42,7 +42,7 @@ import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 可指定的人, 手动指定问题, 指定满额问题 } from "./assign-eta";
 import { 企划线索计数key, 计不计数, 月份 } from "@/lib/biz-core/lead-assign";
 import { 写流转线 } from "./flow-line";
-import { 算市场建给销售, 市场分配进线索验证 } from "./market-assign-node";
+import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/biz-core/market-assign-node";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 分配通知 } from "./notice-sources";

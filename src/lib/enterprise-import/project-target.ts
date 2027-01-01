@@ -28,7 +28,7 @@ import { 将回收提醒跟着换人 } from "@/lib/project-core/db";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 节点所在阶段 } from "./project-values";
 import { 撤培育计划 } from "@/lib/project-core/nurture-plan";
-import { 改项目节点 } from "../project/node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 撤回导入放回无效 } from "@/lib/project-core/lead-verify-reopen";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 新项目默认值 } from "@/lib/project-core/proj-fields";

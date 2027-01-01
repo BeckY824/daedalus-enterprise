@@ -19,7 +19,7 @@ import { 算一份, 分, 元 } from "@/packs/finance/lib/board/money";
 import { 看全部 } from "@/lib/team-scope";
 import { 能看改价全部 } from "@/packs/finance/lib/board/price-read";
 import { 能看建议价 } from "@/packs/finance/lib/board/price-rules";
-import { 订单取消了, type 变更状态 } from "@/lib/project/finance-board/states";
+import { 订单取消了, type 变更状态 } from "@/lib/biz-core/finance-states";
 
 const prisma = 包库("财务");
 

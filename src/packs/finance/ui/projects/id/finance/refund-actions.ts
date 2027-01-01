@@ -2,7 +2,7 @@
 
 /** 退款单的登记、退回、撤回、确认、作废、撤销确认，和普通单取消确认。规矩和日志在 lib/project/finance-board/ 的 refund-db、refund-new、cancel-db */
 import { 包没装 } from "@/lib/packs-off";
-import { type 看到的钱 } from "@/lib/project/finance-board/states";
+import { type 看到的钱 } from "@/lib/biz-core/finance-states";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";

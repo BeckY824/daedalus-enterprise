@@ -12,7 +12,7 @@ import { 北京日, 下一天, 是工作日 } from "@/lib/biz-core/cn-workday";
 import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 启用时间, 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 发货停了 } from "@/packs/finance/lib/board/shipment-gate";
-import { 变更状态们, 开票申请状态们, 退款状态们, 发货状态们 } from "@/lib/project/finance-board/states";
+import { 变更状态们, 开票申请状态们, 退款状态们, 发货状态们 } from "@/lib/biz-core/finance-states";
 import type { 提醒条 } from "@/packs/finance/lib/board/due-remind";
 import type { 组织 } from "@/lib/biz-core/org";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";

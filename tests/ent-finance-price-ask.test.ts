@@ -95,7 +95,7 @@ const 读待办 = (u: 人 = 财务) => 以(u, async () => (await import("@/packs
 const 通知 = (userId: string, 头: string) => 看全部(() => prisma.entNotice.findMany({ where: { userId, dedupeKey: { startsWith: 头 } } }));
 const 敲定 = () => 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { node: "方案敲定" } }));
 const 走进 = async () => {
-  const { 改项目节点 } = await import("@/lib/project/node-write");
+  const { 改项目节点 } = await import("@/lib/biz-core/node-write");
   await 看全部(() => prisma.$transaction((tx) => 改项目节点(tx, { projectId: 项目id, 从: { phase: "商机", node: "成交推进", result: null }, 到: { phase: "商机", node: "方案敲定", result: null }, 操作人: 销售, 另写: {}, 留痕: { userId: 销售.id } })));
 };
 

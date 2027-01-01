@@ -27,7 +27,7 @@ import { 确认回款 } from "@/packs/finance/lib/proof-db";
 import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 启用时间, 记启用时间, 两道拦怎么拦, 设两道拦 } from "@/packs/finance/lib/board/settings";
-import { 变更走向, 发货走向, 能走 } from "@/lib/project/finance-board/states";
+import { 变更走向, 发货走向, 能走 } from "@/lib/biz-core/finance-states";
 import { 是无凭证原因, 没凭证要选话 } from "@/lib/project-core/proof-rules";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 

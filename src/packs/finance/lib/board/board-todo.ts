@@ -31,7 +31,7 @@ import { 能填参考底价 } from "@/packs/finance/lib/board/price-rules";
 import { 合同格列, 合同格币种, type 项目合同格 } from "@/lib/project/order-amount";
 import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 读待开申请们, type 待开行 } from "@/packs/finance/lib/board/invoice-ask-db";
-import { 已取消项目, 变更状态们, 退款状态们, 发货状态们, 发货卡落点, type 变更状态 } from "@/lib/project/finance-board/states";
+import { 已取消项目, 变更状态们, 退款状态们, 发货状态们, 发货卡落点, type 变更状态 } from "@/lib/biz-core/finance-states";
 import { 变更卡落点 } from "@/lib/project/contract-card";
 import { 到账落点, 退款卡落点, 金额总览落点 } from "@/lib/biz-core/proof-card";
 

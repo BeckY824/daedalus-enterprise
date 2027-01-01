@@ -11,7 +11,7 @@ import { useFormDraft } from "@/components/FormDraft";
 import { 币种选项, 金额 } from "@/lib/currency";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import { 开票申请落点 } from "@/lib/biz-core/proof-card";
-import { 开票意向们 } from "@/lib/project/finance-board/states";
+import { 开票意向们 } from "@/lib/biz-core/finance-states";
 import type { 开票卡数据 } from "@/packs/finance/lib/board/invoice-ask-db";
 import { 存开票意向Action, 提开票申请Action, 撤回开票申请Action } from "@/packs/finance/ui/projects/id/finance/invoice-ask-actions";
 

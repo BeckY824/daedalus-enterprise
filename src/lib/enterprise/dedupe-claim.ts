@@ -39,7 +39,7 @@ import { 计不计数, 月份, type 线 } from "@/lib/biz-core/lead-assign";
 import { 方向分配理由, type 分配方向 } from "@/lib/biz-core/customer-region";
 import { 客户默认分配方向 } from "./assign-direction-db";
 import { 本套名, 字典of } from "@/lib/project-core/nodes";
-import { 新项目起点 } from "@/lib/project/first-node-db";
+import { 新项目起点 } from "@/lib/biz-core/first-node-db";
 import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 记沟通标记 } from "@/lib/project-core/stage-gates";

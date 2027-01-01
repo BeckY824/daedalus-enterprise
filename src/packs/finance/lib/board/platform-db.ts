@@ -19,7 +19,7 @@ import { 订单取消了, 平台取消对一下, 平台退货对一下 } from "@
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按身份写, 接拒 } from "@/packs/finance/lib/board/write"; import { 办批次的单 } from "@/packs/finance/lib/board/platform-claim";
 import { 平台到账待办, 平台批对一下, 取消对一下 } from "@/packs/finance/lib/board/todo-notice"; import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";
-import { 批次作废不能确认话, 期初选项们 } from "@/lib/project/finance-board/states";
+import { 批次作废不能确认话, 期初选项们 } from "@/lib/biz-core/finance-states";
 import { 分, 元, 批到账of, 期初分, 平台结转, 平台合计, type 平台批, type 平台单 } from "@/packs/finance/lib/board/money";
 import { 取新老单时刻 } from "@/packs/finance/lib/board/order-age-db";
 import { 是老单, 批次页列得出 } from "@/packs/finance/lib/board/order-age";

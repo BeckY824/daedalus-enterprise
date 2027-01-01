@@ -20,7 +20,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 项目现在, 项目一段, 节点格并入线索验证, 线索节点并入线索验证, type 线索节点格 } from "@/packs/board/ui/overview/project-stats";
 import { 读挪动清单, 确认挪动潜客培育 } from "@/app/(app)/settings/nurture-hide-actions";
-import { 沟通挂潜客培育 } from "@/lib/project/nurture";
+import { 沟通挂潜客培育 } from "@/lib/biz-core/nurture";
 import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 开关of } from "@/lib/enterprise/switch-table";
 

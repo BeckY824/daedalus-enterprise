@@ -32,7 +32,7 @@ import { 到期记号键前缀, 清空已读时刻 } from "@/lib/enterprise/noti
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
-import { 发货卡落点 } from "@/lib/project/finance-board/states";
+import { 发货卡落点 } from "@/lib/biz-core/finance-states";
 import { 发货停了 } from "@/packs/finance/lib/board/shipment-gate";
 import { 岗位人, 代收因, 去哪设话 } from "@/packs/finance/lib/board/shipment-notify";
 import { 在走的项目, 停了, 项目列 } from "@/packs/finance/lib/board/still-going";

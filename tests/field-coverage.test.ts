@@ -1156,7 +1156,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "导入标记（迁移 193，客户 E-577）：导入写进来的项目落库时刻，导入建项目时系统写（建项目 / 线索落项目），老数据由启动回填（导入标记回填一次）补；只读、没有编辑入口",
     },
     importTodo: {
-      写入方: ["src/lib/project/import-history-db.ts", "src/lib/biz-core/import-history-read.ts"],
+      写入方: ["src/lib/project/import-history-db.ts"],
       说明: "导入线索待办类（迁移 194，E-577）：历史待补 / 待认领，只在一次性回填里按「创建人 vs 负责人」给外贸线负责人名下的老导入项目定下、静态不变（新导入 / 同步一律留空）；是不是还算待办现算（import-history.ts）",
     },
     poolTagAt: {

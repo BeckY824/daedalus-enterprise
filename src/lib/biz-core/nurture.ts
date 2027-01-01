@@ -8,9 +8,9 @@
  * 调用方判断开关：不是企业版、没开项目模式时不进这里，什么都不建。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 默认币种 } from "../currency";
+import { 默认币种 } from "@/lib/currency";
 import { 第一个节点 } from "@/lib/project-core/nodes";
-import { 新项目起点 } from "./first-node-db";
+import { 新项目起点 } from "@/lib/biz-core/first-node-db";
 import { 隐藏潜客培育开着 } from "@/lib/project-core/first-node-db";
 import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 新项目第一个节点 } from "@/lib/project-core/nodes";
@@ -20,7 +20,7 @@ import { 项目名上限 } from "@/lib/project-core/wizard";
 import { 新项目默认值 } from "@/lib/project-core/proj-fields";
 import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 系统建项目分配方式, type 建给自己记 } from "@/lib/biz-core/self-assign-mode";
-import { 看全部 } from "../team-scope";
+import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 有低价记录话, 有低价记录的项目 } from "@/lib/biz-core/confirmed-payment-guard";
 import { 历史分析来源, 补建创建人, 仅记录用的 } from "@/lib/project-core/system-created";

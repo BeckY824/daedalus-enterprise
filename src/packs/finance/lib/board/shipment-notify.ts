@@ -11,7 +11,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 名字是号码, 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import type { 项目 } from "@/packs/finance/lib/board/shipment-write";
-import { 发货卡落点, type 发货收 } from "@/lib/project/finance-board/states";
+import { 发货卡落点, type 发货收 } from "@/lib/biz-core/finance-states";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 import { 包库 } from "@/lib/pack-db";
 

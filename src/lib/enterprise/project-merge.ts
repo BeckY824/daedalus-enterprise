@@ -46,7 +46,7 @@ import { 生效的合同状态 } from "@/lib/project-core/proj-fields";
 import { 已开票拦合并, 已开票不能合并 } from "@/lib/project-core/invoiced-words";
 import { 结算拦合并, 结算已确认不能合并 } from "@/lib/project-core/settle-words";
 import { 在潜客培育, 培育计划来源, 撤培育计划 } from "@/lib/project-core/nurture-plan";
-import { 改项目节点 } from "@/lib/project/node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 短时刻 } from "@/lib/project-core/time-fields";
 import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route";
 import { 占过名额 } from "@/lib/biz-core/lead-assign"; import { 还原后的钟 } from "@/lib/biz-core/repeat-todo-clock";

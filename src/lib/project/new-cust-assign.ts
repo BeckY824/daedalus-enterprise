@@ -28,7 +28,7 @@ import { 客户默认分配方向, 本人线of } from "@/lib/enterprise/assign-d
 import type { 线 } from "@/lib/biz-core/lead-assign";
 import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
-import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
+import { 市场分配进线索验证 } from "@/lib/biz-core/market-assign-node";
 import { 转项目 } from "@/lib/enterprise/carry-over-db";
 import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
 import { 写前核上限 } from "@/lib/project-core/db";

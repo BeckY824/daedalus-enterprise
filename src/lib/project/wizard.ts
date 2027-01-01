@@ -22,7 +22,7 @@ import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { 是占位值 } from "@/lib/biz-core/required";
 import { 新项目默认值 } from "@/lib/project-core/proj-fields";
-import type { 补潜客培育 } from "./nurture";
+import type { 补潜客培育 } from "@/lib/biz-core/nurture";
 import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
 import { 认业务线, 业务线不认得, type 项目线 } from "@/lib/biz-core/assign-line";
 import { 新项目所在地, type 新项目所在地输入 } from "./profile-rules";

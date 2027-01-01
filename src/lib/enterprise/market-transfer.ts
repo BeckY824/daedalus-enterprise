@@ -11,7 +11,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 编码还原, 还原客户分配, 重算客户分配 } from "@/lib/biz-core/assign-write";
 import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 分配方式认名 } from "@/lib/biz-core/assign-five-db";
-import { 市场分配进线索验证, 推回潜客培育 } from "./market-assign-node";
+import { 市场分配进线索验证, 推回潜客培育 } from "@/lib/biz-core/market-assign-node";
 import { 是重复咨询 } from "@/lib/project-core/system-created";
 import { 分段写, 分段查 } from "@/lib/sql-chunk";
 import { 算持有的项目 } from "@/lib/project-core/db";

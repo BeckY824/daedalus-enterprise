@@ -1,7 +1,7 @@
 /** 订单取消 / 丢单后告诉该办的人（T-1432）：生产、发运先停；开票比留下的多告诉财务；要退的钱告诉负责人。通知只发站内（飞书单条推送不发） */
 import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 到卡, 提成落点 } from "@/lib/biz-core/proof-card";
-import { 还没发出 } from "@/lib/project/finance-board/states";
+import { 还没发出 } from "@/lib/biz-core/finance-states";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";

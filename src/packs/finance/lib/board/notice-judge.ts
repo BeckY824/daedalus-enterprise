@@ -17,7 +17,7 @@ import { 待核取消们 } from "@/packs/finance/lib/board/cancel-pending";
 import { 平台待核取消们, 待确认退货们 } from "@/packs/finance/lib/board/platform-todo";
 import { 还等重提的 } from "@/packs/finance/lib/board/invoice-ask-again";
 import { 退回凭证现况 } from "@/packs/finance/lib/board/proof-return-live";
-import { 已取消项目 } from "@/lib/project/finance-board/states";
+import { 已取消项目 } from "@/lib/biz-core/finance-states";
 import { 丢了 } from "@/packs/finance/lib/board/change-guard";
 import { 读比价汇率 } from "@/lib/project/finance-board/price-words";
 import { 叫车接着办现况 } from "@/packs/finance/lib/board/notice-ship";

@@ -15,7 +15,7 @@ import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 改项目节点 } from "@/lib/project/node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 改节点 } from "@/lib/project/db";
 import { 固定实际提成, 读底价提示, 读项目提成, 补底价键 } from "@/packs/finance/lib/commission-db";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";

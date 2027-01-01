@@ -27,7 +27,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 负责人和上级, 在职负责人或上级 } from "@/lib/project-core/org-core";
 import { 复盘负责人of, 看板的人 } from "@/lib/biz-core/board-member";
-import { 补潜客培育, 零项目客户补潜客培育 } from "@/lib/project/nurture";
+import { 补潜客培育, 零项目客户补潜客培育 } from "@/lib/biz-core/nurture";
 
 let 系管 = "", 销售 = "", 组员 = "", 经理 = "";
 let 序 = 0;

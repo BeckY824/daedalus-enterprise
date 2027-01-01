@@ -7,7 +7,7 @@
  */
 import { 读附件 } from "@/lib/pack-read";
 import { 包没装 } from "@/lib/packs-off";
-import { type 看到的钱 } from "@/lib/project/finance-board/states";
+import { type 看到的钱 } from "@/lib/biz-core/finance-states";
 import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";

@@ -23,7 +23,7 @@ import { 转让接手理由 } from "@/lib/biz-core/blocker-owner";
 import { 带过来对不上, 还带过来的活, 还项目, type 带走的 } from "@/lib/enterprise/carry-over-db";
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 项目变了 } from "@/lib/biz-core/assign-write";
-import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
+import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/biz-core/market-assign-node";
 import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 是将回收提醒 } from "@/lib/project-core/timeout";
 import { 退已分 } from "./restore-count";

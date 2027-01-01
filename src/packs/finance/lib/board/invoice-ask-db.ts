@@ -28,7 +28,7 @@ import { 还能开of } from "@/packs/finance/lib/board/invoice-room";
 import { 按身份写, 按单办, 接拒 } from "@/packs/finance/lib/board/write";
 import { 应收of, 算一份, 分, 填了合同金额, type 币额, type 到账 } from "@/packs/finance/lib/board/money";
 import { 能核取消 } from "@/packs/finance/lib/board/cancel-pending";
-import { 开票意向们, 订单取消了, type 开票意向, type 开票申请状态 } from "@/lib/project/finance-board/states";
+import { 开票意向们, 订单取消了, type 开票意向, type 开票申请状态 } from "@/lib/biz-core/finance-states";
 import { 开票办结, 退回开票办结 } from "@/packs/finance/lib/board/notice-settle-finance";
 import { 停用话, 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 import { 告诉收到过的人 } from "@/packs/finance/lib/board/told-correction";

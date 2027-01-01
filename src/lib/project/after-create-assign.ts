@@ -9,7 +9,7 @@ import { 放回公海 } from "@/lib/project/db";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 没设业务角色 } from "@/lib/biz-core/permissions";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
-import { 待分配停线索验证 } from "./first-node-db";
+import { 待分配停线索验证 } from "@/lib/biz-core/first-node-db";
 import { 挑不到原因 } from "@/lib/biz-core/await-assign-core";
 import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
 import { 默认分配方式, 是销售角色, 算市场, type 项目线 } from "@/lib/biz-core/assign-line";

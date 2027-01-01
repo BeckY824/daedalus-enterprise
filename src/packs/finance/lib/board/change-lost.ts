@@ -10,7 +10,7 @@ import { 财务收件于 } from "@/packs/finance/lib/board/finance-send";
 import { 打得开的 } from "@/lib/biz-core/visible";
 import { 丢了 } from "@/packs/finance/lib/board/change-guard";
 import { 已取消项目 } from "@/packs/finance/lib/board/refund-new";
-import { 变更状态们 } from "@/lib/project/finance-board/states";
+import { 变更状态们 } from "@/lib/biz-core/finance-states";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import type { 包库型 } from "@/lib/pack-db";
 

@@ -70,7 +70,7 @@ import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 import { 客户退回前查联系方式, 退回号码种类表, 退回微信撞号, 退回写回微信, 记退回写回, type 微信写回痕 } from "@/lib/enterprise/return-contact-check";
 import { 还负责人 } from "@/lib/project-core/owner-write";
-import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育, 培育有低价话 } from "@/lib/project/nurture";
+import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育, 培育有低价话 } from "@/lib/biz-core/nurture";
 import { 系统分配方式 } from "@/lib/biz-core/proj-fields";
 import { 写项目公海捞取, 改项目分配方式 } from "@/lib/biz-core/pool-way";
 import { 写公海捞取, 还公海捞取前的客户分配, type 出公海原值 } from "@/lib/biz-core/customer-assign-way";
@@ -97,7 +97,7 @@ import {
 } from "@/lib/enterprise/dedupe-claim"; import { 记成进程话 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 落到渠道, 新数据渠道不行 } from "@/lib/enterprise/channel-main";
-import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
+import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/biz-core/market-assign-node";
 import type { 可选渠道 } from "@/components/ChannelPicker";
 
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";

@@ -13,12 +13,12 @@ import { 点评后有进展 } from "@/lib/biz-core/review-progress-notice";
 import { 读组织于 } from "@/lib/biz-core/org";
 import { 节点序号, 丢了 } from "@/lib/project-core/nodes";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
-import { 计步 } from "./step-timing";
+import { 计步 } from "@/lib/biz-core/step-timing";
 import { 改回还原验证 } from "@/lib/project-core/lead-verify-reopen";
 import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库 } from "@/lib/project-core/nurture-plan";
-import { 已取消项目 } from "./finance-board/states";
+import { 已取消项目 } from "@/lib/biz-core/finance-states";
 import { 换阶段签约人 } from "@/lib/project-core/sign-owner";
-import { 丢单关活, 丢单带回活 } from "./lost-tasks";
+import { 丢单关活, 丢单带回活 } from "@/lib/biz-core/lost-tasks";
 import { 跑节点步 } from "@/packs/node-steps";
 
 type 落点 = { phase: string; node: string; result: string | null };

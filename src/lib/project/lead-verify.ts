@@ -29,7 +29,7 @@ import { 可选项, 选的原因 } from "@/lib/biz-core/dict"; import { 收原�
 import { 核无效原因附件, 挂无效凭证, 凭证无效话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-gate";
 import { 待复核带凭证 } from "@/lib/biz-core/invalid-proof-view"; import { 占过名额 } from "@/lib/biz-core/lead-assign";
 import { 记补位 } from "@/lib/biz-core/invalid-makeup";
-import { 改项目节点 } from "./node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
 import { 改节点, 能改节点, 放回公海 } from "./db";
 import { 是系统管理员 } from "@/lib/biz-core/permissions";

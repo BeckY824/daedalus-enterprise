@@ -21,7 +21,7 @@ import { 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
 import { savePlan, completePlan } from "@/app/(app)/customers/[id]/actions";
-import { 改项目节点 } from "@/lib/project/node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 北京日 } from "./helpers/beijing-date";
 
 const 天 = 86_400_000;

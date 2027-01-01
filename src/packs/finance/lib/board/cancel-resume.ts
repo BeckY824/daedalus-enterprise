@@ -1,6 +1,6 @@
 /** 取消的订单改回进行中：告诉收过「先停下」的生产、发运接着办（T-1617）。叫停在 cancel-tell.ts。只发站内 */
 import { 查通知, 存通知, 收起通知 } from "@/lib/pack-write/notice";
-import { 还没发出, 已取消项目 } from "@/lib/project/finance-board/states"; import { 事务里读 } from "@/lib/pack-read";
+import { 还没发出, 已取消项目 } from "@/lib/biz-core/finance-states"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织于 } from "@/lib/biz-core/org";

@@ -7,7 +7,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 已备货的备货状态, type 状态下拉行 } from "@/lib/biz-core/proj-fields";
 import { 备货找管理员话, 备货点不了, 生产名单空话 } from "@/packs/finance/lib/board/shipment-gate";
 import { 老单吗 } from "@/packs/finance/lib/board/stage-receivable";
-import { 原状态, type 发货原状态 } from "@/lib/project/finance-board/states";
+import { 原状态, type 发货原状态 } from "@/lib/biz-core/finance-states";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";

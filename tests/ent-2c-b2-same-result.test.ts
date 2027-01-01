@@ -16,7 +16,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 待补数们 } from "@/lib/biz-core/invalid-makeup";
 import { 月份 } from "@/lib/biz-core/lead-assign";
-import { 市场分配进线索验证, 市场分配进验证理由 } from "@/lib/enterprise/market-assign-node";
+import { 市场分配进线索验证, 市场分配进验证理由 } from "@/lib/biz-core/market-assign-node";
 import { 执行项目合并 } from "@/lib/enterprise/project-merge";
 import { 培育计划来源 } from "@/lib/project-core/nurture-plan";
 

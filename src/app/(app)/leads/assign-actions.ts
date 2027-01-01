@@ -62,7 +62,7 @@ import { 拦客户公海里的项目, 客户在公海项目不单领提示, 客�
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 原负责人在市场手里, 客户在市场手里, 算市场转客户, 客户是豁免带来的, 转客户给销售, 同批勾选记成分配, type 同批勾选, 暂不分配叫法们, 重复咨询不转客户 } from "@/lib/enterprise/market-transfer";
 import { 超时跟随人, 同客户多条的, 同客户一起分记号, 记超时回收, 在客户上占过名额 } from "@/lib/enterprise/overdue-follow";
-import { 算市场分给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
+import { 算市场分给销售, 市场分配进线索验证 } from "@/lib/biz-core/market-assign-node";
 import { 分配带走的同事项目, 数进手的持有项目 } from "@/lib/enterprise/carry-over-db";
 import type { 转走项目预览 } from "@/lib/carry-over";
 import type { Prisma } from "@/generated/prisma";

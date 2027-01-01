@@ -39,7 +39,7 @@ import { 出口C可用, 出口C的线, 出口C作废, 出口C作废话, 负责�
 import { 没人接收尾, 待补建对接人 } from "@/lib/enterprise/repeat-no-taker";
 import { 企划线索计数key, 月份, 计不计数 } from "@/lib/biz-core/lead-assign";
 import { 写流转线 } from "@/lib/enterprise/flow-line";
-import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
+import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/biz-core/market-assign-node";
 import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
 import { 写前核上限, 整批或不做 } from "@/lib/project-core/db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";

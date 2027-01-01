@@ -15,7 +15,7 @@ import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 事务超时错误, 库忙错误, 库忙话 } from "@/lib/check-then-write";
 import { 改节点 } from "@/lib/project/db";
-import { 计步, 设计时注入, 慢步毫秒, type 慢步记录 } from "@/lib/project/step-timing";
+import { 计步, 设计时注入, 慢步毫秒, type 慢步记录 } from "@/lib/biz-core/step-timing";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 let 乙: { id: string; name: string; role: string };

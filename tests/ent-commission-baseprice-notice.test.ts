@@ -12,7 +12,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 改项目节点 } from "@/lib/project/node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 补底价键, 读底价提示, 读项目提成, 存项目底价 } from "@/packs/finance/lib/commission-db";
 import { 补发补底价提醒 } from "@/packs/finance/lib/commission-baseprice-resend";
 import { 读组织 } from "@/lib/biz-core/org";

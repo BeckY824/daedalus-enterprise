@@ -5,7 +5,7 @@
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { 到卡, 退款卡落点 } from "@/lib/biz-core/proof-card";
-import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
+import { 金额改过话, type 看到的钱 } from "@/lib/biz-core/finance-states";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 财务板块写, 看全部 } from "@/lib/team-scope";

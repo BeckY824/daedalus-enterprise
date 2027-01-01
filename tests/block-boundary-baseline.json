@@ -26,9 +26,9 @@
   "components ↔ lib/(根)": 3,
   "components ↔ lib/enterprise": 3,
   "lib/(根) ↔ lib/agent": 3,
-  "lib/(根) ↔ lib/biz-core": 34,
+  "lib/(根) ↔ lib/biz-core": 35,
   "lib/(根) ↔ lib/card-scan": 4,
-  "lib/(根) ↔ lib/enterprise": 5,
+  "lib/(根) ↔ lib/enterprise": 4,
   "lib/(根) ↔ lib/project": 7,
   "lib/(根) ↔ lib/project-core": 9,
   "lib/(根) ↔ lib/research": 7,
@@ -40,6 +40,6 @@
   "lib/agent ↔ lib/project-core": 1,
   "lib/card-scan ↔ lib/enterprise": 1,
   "lib/enterprise ↔ lib/enterprise-import": 9,
-  "lib/enterprise ↔ lib/project": 34,
+  "lib/enterprise ↔ lib/project": 21,
   "lib/enterprise-import ↔ lib/import": 6
 }

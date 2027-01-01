@@ -23,7 +23,7 @@ import { 按身份写, 按单办, 看不到项目话, 公海话 } from "@/packs/
 import { 验收时刻, 现有验收日 } from "@/packs/finance/lib/board/accept-day";
 import { 财务板块写, 看全部 } from "@/lib/team-scope";
 import { 认回打码名, type 名字读 } from "@/lib/name-restore";
-import { 阶段触发们, 天数算法们 } from "@/lib/project/finance-board/states";
+import { 阶段触发们, 天数算法们 } from "@/lib/biz-core/finance-states";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 组键, 分, 元, 冲抵, 按底调到应收, 按减款前调到应收, 拆转抵, 原到账编号, type 币额, type 阶段 } from "@/packs/finance/lib/board/money";
 import { 项目列, 读应收, 老单吗, 启用后, 换到账, 换退款, 读变更 } from "@/packs/finance/lib/board/stage-receivable";

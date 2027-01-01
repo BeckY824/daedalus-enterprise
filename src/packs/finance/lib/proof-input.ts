@@ -1,7 +1,7 @@
 /** 发票表单交上来的几格怎么认（从 proof-db.ts 搬出，守行数）：没带、认不出的都当没有 */
 import { 事务里读 } from "@/lib/pack-read";
 import type { 只读库 } from "@/lib/pack-db";
-import { 订单取消了 } from "@/lib/project/finance-board/states";
+import { 订单取消了 } from "@/lib/biz-core/finance-states";
 export const 核对标记of = (x: unknown): unknown => (x as { crossChecked?: unknown } | null | undefined)?.crossChecked;
 export const 照记过 = (x: unknown) => (x as { redChecked?: unknown } | null)?.redChecked === true;
 

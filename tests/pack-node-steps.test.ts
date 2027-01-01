@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const 记 = vi.hoisted(() => ({ 调: [] as string[], 炸: "", 提成前: { 算定于: new Date(0), 线下结清于: null }, 收到: null as unknown, 参: {} as Record<string, unknown[]>, 步名: [] as string[] }));
 const 假 = vi.hoisted(() => (名: string) => vi.fn(async (...参: unknown[]) => { 记.参[名] = 参; 记.调.push(名); if (记.炸 === 名) throw new Error(`炸在${名}`); }));
-vi.mock("@/lib/project/step-timing", () => ({ 计步: (名: string, _id: string, 做: () => unknown) => { 记.步名.push(名.replace("改项目节点·", "")); return 做(); } }));
+vi.mock("@/lib/biz-core/step-timing", () => ({ 计步: (名: string, _id: string, 做: () => unknown) => { 记.步名.push(名.replace("改项目节点·", "")); return 做(); } }));
 vi.mock("@/packs/finance/lib/commission-db", () => ({ 节点变了的提成: 假("提成") }));
 vi.mock("@/packs/finance/lib/commission-import-skip", () => ({ 导入进订单记号: "导入进订单" }));
 vi.mock("@/packs/finance/lib/board/cancel-revert", () => ({ 改回清取消: 假("清平台取消") }));
@@ -26,7 +26,7 @@ import { 跑节点步 } from "@/packs/node-steps";
 import type { 节点走动料, 节点位置 } from "@/lib/pack-slots";
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 改项目节点 } from "@/lib/project/node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 
 const 位置们: 节点位置[] = ["写节点后", "改回", "记变更后"];
 const 料 = (从结局: string | null, 到结局: string | null, 入: 节点走动料["入"] = {}): 节点走动料 => ({

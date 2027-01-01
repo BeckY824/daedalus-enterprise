@@ -11,7 +11,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
-import { 取消类别, 已取消项目 } from "@/lib/project/finance-board/states";
+import { 取消类别, 已取消项目 } from "@/lib/biz-core/finance-states";
 import { 能核取消 } from "@/packs/finance/lib/board/cancel-pending";
 import { 看得到金额 } from "@/packs/finance/lib/fee-values";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";

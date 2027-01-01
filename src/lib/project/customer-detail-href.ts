@@ -1,7 +1,7 @@
 import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 是币种 } from "@/lib/currency";
 import { 建议价落点 } from "@/lib/project/finance-board/price-words";
-import { 发货卡落点 } from "@/lib/project/finance-board/states";
+import { 发货卡落点 } from "@/lib/biz-core/finance-states";
 import { 变更卡落点 } from "@/lib/project/contract-card";
 import { 到账落点, 发票卡落点, 开票申请落点, 退款卡落点, 金额总览落点, 点评落点, 沟通卡落点, 提成落点, 回款落点, 合同补充落点, 付款阶段落点, 交付落点, 项目组落点, 验证落点 } from "@/lib/biz-core/proof-card";
 import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";

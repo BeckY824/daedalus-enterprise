@@ -28,7 +28,7 @@ import * as 动 from "@/packs/finance/ui/projects/id/finance/platform-actions";
 import { 确认回款 } from "@/packs/finance/lib/proof-db";
 import { 记回款 } from "@/packs/finance/ui/projects/payment-actions";
 import { 不能彻底删话, 进了批次话 } from "@/lib/biz-core/confirmed-payment-guard";
-import { 批次作废不能确认话 } from "@/lib/project/finance-board/states";
+import { 批次作废不能确认话 } from "@/lib/biz-core/finance-states";
 import { 应收of, 拆老单, 分 } from "@/packs/finance/lib/board/money";
 import { 财务免了 } from "@/lib/biz-core/required-slots";
 import { 导出核对表 } from "@/packs/finance/lib/recon-export";

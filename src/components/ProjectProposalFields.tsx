@@ -19,7 +19,7 @@ import { 性别们 } from "@/lib/biz-core/customer-v2";
 import ReasonWrite from "@/components/ReasonWrite";
 import { 手写设定 } from "@/components/ReasonWriteGate";
 import { 手写来源, 卡上摆, 能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
-import { 叫停话, 清取消金额话, 留下待核话 } from "@/lib/project/finance-board/states";
+import { 叫停话, 清取消金额话, 留下待核话 } from "@/lib/biz-core/finance-states";
 
 /**
  * 全页面 AI 的项目类建议卡（project-proposals.ts）在卡片上的那几格。

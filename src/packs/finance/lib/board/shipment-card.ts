@@ -16,7 +16,7 @@ import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 项目发货单们, 能撤发货 } from "@/packs/finance/lib/board/shipment-read";
 import { 放行摆数, type 放行数 } from "@/packs/finance/lib/board/shipment-db";
 import { 发货停了, 过了备货, 备货位 } from "@/packs/finance/lib/board/shipment-gate";
-import { 发货表, 原状态, type 发货原状态 } from "@/lib/project/finance-board/states";
+import { 发货表, 原状态, type 发货原状态 } from "@/lib/biz-core/finance-states";
 import { 老单吗 } from "@/packs/finance/lib/board/stage-db";
 
 const prisma = 包库("财务");
