@@ -41,7 +41,7 @@ import { notify } from "@/lib/enterprise/notify";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 接手, 刷新, 已处理, type 结果 } from "@/lib/enterprise/handover-accept";
+import { 接手, 刷新, 已处理, type 结果 } from "@/actions/handover-accept";
 export type { 接手名单 } from "@/lib/enterprise/handover-taken-list";
 export type 交接行 = {
   id: string;

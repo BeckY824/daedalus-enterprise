@@ -1,11 +1,11 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import { 全进程上下文 } from "@/lib/process-als";
 
 /*
   T-0527 第四轮 S1：只因市场下级（隔级）建过项目才看得到的客户，号码按公海整号规则——也只认整号。这批 id 取当前请求身份（现在的限定.市管建仅），
   由三个入口（客户号码SQL、客户关键词SQL、联系人号码微信条件）包进 按市管仅 存起来，池内 / 池外 SQL 在拼句时读它：算「池内」。
   新的号码搜索入口必须经这三个之一，或自己包 按市管仅（find_person 的 号码命中的id、AI 联系人号码「包含」也包了）；包内不得切 以谁的身份；id 是库里的 cuid，只放行字母数字下划线横杠。
 */
-const 市管仅存 = new AsyncLocalStorage<string>();
+const 市管仅存 = 全进程上下文<string>("市管仅存@search-pool-sql");
 export async function 按市管仅<T>(fn: () => Promise<T>): Promise<T> {
   if (市管仅存.getStore() !== undefined) return fn(); // 非企业版 现在的限定 直接给不限定，市管建仅 为空
   const 仅 = (await (await import("./team-scope")).现在的限定((await import("./prisma")).defaultClient)).市管建仅;

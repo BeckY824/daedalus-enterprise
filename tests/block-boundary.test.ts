@@ -72,7 +72,7 @@ const 可引装配表的底座 = [
   "src/lib/enterprise/carry-over-db.ts",
   "src/lib/enterprise/channel-main.ts", // 改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/enterprise/digest-round.ts",
-  "src/lib/enterprise/handover-accept.ts", // 接手那段从 app/customers 搬来（T-1798），引客户历史装配口
+  "src/actions/handover-accept.ts", // 接手那段从 app/customers 搬来（T-1798），引客户历史装配口
   "src/lib/enterprise/legacy-transfer.ts",
   "src/lib/enterprise/log-read.ts",
   "src/lib/enterprise/merge-owner-return.ts",

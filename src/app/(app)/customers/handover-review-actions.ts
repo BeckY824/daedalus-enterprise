@@ -24,7 +24,7 @@ import { 公海分不给话 } from "@/lib/biz-core/permissions";
 import { 交接通知 } from "@/lib/enterprise/notice-sources"; import { 交接客户名 } from "@/lib/enterprise/handover-names";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { notify } from "@/lib/enterprise/notify";
-import { 接手, 过审, 尽力, 刷新, 已处理, type 结果 } from "@/lib/enterprise/handover-accept";
+import { 接手, 过审, 尽力, 刷新, 已处理, type 结果 } from "@/actions/handover-accept";
 import { 审核改线, 记审核改线, type 改线项 } from "@/lib/enterprise/handover-review-line";
 
 const 审过了 = "这条已经处理过了，刷新看看";

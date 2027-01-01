@@ -217,7 +217,7 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
   const 表: [string, number][] = [
     ["src/app/(app)/customers/actions.ts", 6], // 删除 ×2、改负责人、发起交接、撤销批量分配、批量改跟进状态
     ["src/actions/handover-actions.ts", 2], // 撤回 / 拒收（对象清单由 移交审计 给，T-1777）、改接手人（审后修补）
-    ["src/lib/enterprise/handover-accept.ts", 1], // 确认接手
+    ["src/actions/handover-accept.ts", 1], // 确认接手
     ["src/lib/enterprise/handover-void.ts", 1], // 上级直转时作废申请（审后修补）
     ["src/lib/enterprise/handover-expire.ts", 1], // 超时作废移交申请（审后修补）
     ["src/lib/enterprise/pool-db.ts", 1], // 按天自动进公海

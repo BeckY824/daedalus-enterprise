@@ -5,7 +5,7 @@
  * 外面（credit-meter.ts 的 计量调用）确认「这次要计量」才 run 一个上下文；llm.ts 里读到上下文就累计用量，
  * 读不到（c2 现在的所有调用）什么都不做、不多一次 IO。
  */
-import { AsyncLocalStorage } from "node:async_hooks";
+import { 全进程上下文 } from "@/lib/process-als";
 
 export type 计量上下文 = {
   /** 这次入口里模型总共耗了多少 token（有 usage 用 usage，没有按字符估，见 记模型用量） */
@@ -24,7 +24,7 @@ export type 计量上下文 = {
   已截断?: boolean;
 };
 
-const 存 = new AsyncLocalStorage<计量上下文>();
+const 存 = 全进程上下文<计量上下文>("存@credit-meter-ctx");
 
 export function 当前计量(): 计量上下文 | undefined {
   return 存.getStore();

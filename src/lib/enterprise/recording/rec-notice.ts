@@ -1,5 +1,5 @@
 /** 企业版录音点评 · 系统把项目收进公海时给录音的人发通知（超时回收、到期自动进公海、重复咨询收回；T-0889） */
-import { AsyncLocalStorage } from "node:async_hooks";
+import { 全进程上下文 } from "@/lib/process-als";
 import { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
@@ -32,7 +32,7 @@ export async function 超时录音收起通知(projectId: string, at: Date, 事 
 }
 
 /** 一次操作里分好几笔退回的（上级批量批准）：攒着，做完按退回的人并成一条发 */
-const 攒着 = new AsyncLocalStorage<Map<string, Set<string>>>();
+const 攒着 = 全进程上下文<Map<string, Set<string>>>("攒着@rec-notice");
 export async function 并成一条录音通知<T>(做: () => Promise<T>): Promise<T> {
   const 们 = new Map<string, Set<string>>();
   const 果 = await 攒着.run(们, 做);

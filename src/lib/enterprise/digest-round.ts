@@ -8,7 +8,7 @@
  *   - 扫描函数自己开一轮：`在一轮里(async (轮) => { … await 轮.记(…) … })`，函数里直接调 轮.记
  *   - 深层代码（分配通知、发待分配提醒）不好把轮一路传下去：`记或发(…)`——外层开着一轮就攒进去，没有就是原来的 notify（一次点击 / 单次人为操作 = 逐条，不变）
  */
-import { AsyncLocalStorage } from "node:async_hooks";
+import { 全进程上下文 } from "@/lib/process-als";
 import { notify, 挂后台推, type 通知 } from "./notify";
 import { 推通知们, 推汇总 } from "@/packs/push";
 import { 推送先后 } from "./notice-kinds";
@@ -130,7 +130,7 @@ export class 一轮 {
   }
 }
 
-const 当前 = new AsyncLocalStorage<一轮>();
+const 当前 = 全进程上下文<一轮>("当前@digest-round");
 
 /** 开一轮：里面（含调到的深层代码）攒的站内行，出来时（含抛错）同一人合成 1 条飞书。已在外层一轮里就并进外层，由外层发 */
 export async function 在一轮里<T>(干: (轮: 一轮) => Promise<T>): Promise<T> {
