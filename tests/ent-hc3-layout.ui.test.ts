@@ -24,7 +24,7 @@ const plugin: Plugin = { name: "ent-hc3", setup(b) {
   stub(/(^|\/)(ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");
   stub(/(^|\/)AiCost$/, "export default function Cost(){return null};export const useAiOutOfCredits=()=>false;export function AiRemaining(){return window.__额度?<span className='cli-quota'>免费次数还剩 2 次 · 每问用 1 次</span>:null}");
   stub(/^@\/lib\/ai-jobs$/, "export const clearJob=()=>{},useJob=key=>(window.__jobs||{})[key];");
-  stub(/^@\/lib\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=()=>{};");
+  stub(/^@\/components\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

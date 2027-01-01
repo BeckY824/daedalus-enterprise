@@ -28,7 +28,7 @@ import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 存背调到客户 } from "@/lib/research/actions";
+import { 存背调到客户 } from "@/actions/research-actions";
 import { 初始状态 } from "@/lib/research/state";
 import { 设客户背调 } from "@/lib/research/ent-switch";
 import { 背调权限话 } from "@/lib/research/ent-store";

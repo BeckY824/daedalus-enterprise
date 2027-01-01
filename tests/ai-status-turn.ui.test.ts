@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "turn-status-boundaries", setup(b) {
   stub(/(^|\/)(StreamMarkdown|ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");
   stub(/(^|\/)AiCost$/, "export default function Cost(){return null};export const useAiOutOfCredits=()=>false;");
   stub(/^@\/lib\/ai-jobs$/, "export const clearJob=()=>{},useJob=key=>key.startsWith('home:')?window.__job:null;");
-  stub(/^@\/lib\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=()=>{};");
+  stub(/^@\/components\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

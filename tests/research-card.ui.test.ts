@@ -93,7 +93,7 @@ beforeAll(async () => {
         name: "stubs",
         setup(b) {
           b.onResolve({ filter: /\.css$/ }, () => ({ path: "css", namespace: "stub" }));
-          b.onResolve({ filter: /^@\/lib\/research\/actions$/ }, () => ({ path: "actions", namespace: "stub" }));
+          b.onResolve({ filter: /^@\/actions\/research-actions$/ }, () => ({ path: "actions", namespace: "stub" }));
           b.onResolve({ filter: /^next\/link$/ }, () => ({ path: "link", namespace: "stub" }));
           b.onLoad({ filter: /^css$/, namespace: "stub" }, () => ({ contents: "", loader: "js" }));
           b.onLoad({ filter: /^link$/, namespace: "stub" }, () => ({

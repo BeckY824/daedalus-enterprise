@@ -1080,7 +1080,7 @@ describe("取建议、确认落库（真库）", () => {
   // 放在本组最后：vi.resetModules 之后再动态引的模块是新的一份，排在前面会串到别的用例
   // 首页动作和调用方各打一份代码时：把页面动作换成另载的那份（动作里先跑 写前），跑完换回原来的登记
   const 换动作 = async <T,>(另一份: boolean, fn: () => Promise<T>, 写前?: () => Promise<unknown>) => {
-    const 口 = await import("@/lib/agent/page-acts");
+    const 口 = await import("@/lib/biz-core/page-acts");
     const g = globalThis as unknown as { __agentPageActs?: Parameters<typeof 口.登记页面动作>[0] };
     const 原登记 = g.__agentPageActs ?? null;
     if (另一份) vi.resetModules();

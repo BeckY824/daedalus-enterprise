@@ -14,7 +14,7 @@ import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 空值符 } from "@/lib/empty-value";
 import { 下一步给看 } from "./plan-reschedule";
 import type { 下一步撤记 } from "./plan-to-project";
-import { 页面动作 } from "./page-acts";
+import { 页面动作 } from "@/lib/biz-core/page-acts";
 
 // 页面动作经开机登记口取（T-1798）
 const deletePlan = 页面动作("deletePlan");

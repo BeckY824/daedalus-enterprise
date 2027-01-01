@@ -47,7 +47,7 @@ afterEach(() => {
   拆AI(目录);
 });
 
-const 起草 = async () => (await import("@/app/(app)/dashboard/ai")).draftWakeup({ customerId: 客户, reason: "沉睡 20 天" });
+const 起草 = async () => (await import("@/actions/draft-wakeup")).draftWakeup({ customerId: 客户, reason: "沉睡 20 天" });
 const 错误 = (r: { ok: boolean; error?: string }) => (r.ok ? "" : String(r.error));
 
 describe("基线：一切正常时", () => {

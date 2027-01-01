@@ -39,7 +39,7 @@ import { 端口, type 同款回款 } from "@/packs/agent-ports";
 import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
 import { 删除走法 } from "@/lib/biz-core/permissions-delete";
 import { 权限组织 as 删除组织 } from "@/lib/biz-core/org";
-import { 页面动作 } from "./page-acts";
+import { 页面动作 } from "@/lib/biz-core/page-acts";
 
 // 页面动作经开机登记口取（T-1798）
 const 记项目进程Action = 页面动作("记项目进程Action");

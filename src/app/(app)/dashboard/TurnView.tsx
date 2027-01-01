@@ -27,7 +27,7 @@ import type { 提到的客户 } from "@/lib/agent/run";
 import { 认死胡同 } from "@/lib/ask-dead-end";
 import type { StepEvent } from "@/lib/ai-steps";
 import { dayjs, fmtMonthDayTime } from "@/lib/utils";
-import { 起草, 草稿键, useCopyDraft } from "@/lib/draft-jobs";
+import { 起草, 草稿键, useCopyDraft } from "@/components/draft-jobs";
 import UserAvatar from "@/components/UserAvatar";
 import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import { ResearchRun, ResearchPick, ResearchPerson } from "./ResearchLazy";

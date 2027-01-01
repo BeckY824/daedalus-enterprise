@@ -33,7 +33,7 @@ import { 取客户近况 } from "@/actions/customer-pick";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { 读最近背调 } from "@/lib/research/latest";
-import { 企业客户背调 } from "@/lib/research/actions";
+import { 企业客户背调 } from "@/actions/research-actions";
 import { 初始状态, 归约 } from "@/lib/research/state";
 import { 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 

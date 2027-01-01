@@ -64,7 +64,6 @@ const 可引装配表的底座 = [
   "src/lib/agent/tools.ts",
   "src/lib/agent/usage-tool.ts",
   "src/lib/biz-core/node-write.ts",
-  "src/lib/draft-jobs.ts",
   "src/lib/enterprise-import/contract-cell-skip.ts",
   "src/lib/enterprise-import/project-target.ts",
   "src/lib/enterprise-import/revert.ts",
@@ -188,6 +187,7 @@ const 可引装配表的页面 = [
   "src/components/CoachRecorder/CoachRecUpload.tsx",
   "src/components/FollowAttachments.tsx",
   "src/components/ProposalCard.tsx",
+  "src/components/draft-jobs.ts",
   "src/components/project/ProjectInlineField.tsx",
   "src/components/project/detail-note.tsx",
 ];

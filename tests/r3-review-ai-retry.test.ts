@@ -51,7 +51,7 @@ describe("客户端：上游持续出错时，同一个问题的请求总数封�
         return null;
       },
     });
-    const r = await (await import("@/app/(app)/dashboard/ai")).draftWakeup({ customerId: 客户, reason: "沉睡 20 天" });
+    const r = await (await import("@/actions/draft-wakeup")).draftWakeup({ customerId: 客户, reason: "沉睡 20 天" });
     expect(r.ok).toBe(false);
     // chatRaw 里两道重发各自只管「一次」，叠起来是 3 次：超时那次 + 超时重发 + 502 重发
     expect(云端请求, `打到云端 ${云端请求} 次（其中上游 ${线.上游.length} 次）`).toBeLessThanOrEqual(2);

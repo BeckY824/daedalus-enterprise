@@ -34,7 +34,7 @@ import { 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海�
 import { 最近在跟们, 按最近在跟排 } from "@/lib/project-core/follow-needs-project";
 
 /**
- * 背调结果存档（lib/research/actions.ts）走 saveFollowUp 记一条「其他记录」，客户定了仍可只挂客户。
+ * 背调结果存档（actions/research-actions.ts）走 saveFollowUp 记一条「其他记录」，客户定了仍可只挂客户。
  * 用进程级上下文标出「这一段是背调存档」：浏览器调不到它，不能拿来绕开
  */
 const 免挂 = 全进程上下文<true>("沟通免挂项目");

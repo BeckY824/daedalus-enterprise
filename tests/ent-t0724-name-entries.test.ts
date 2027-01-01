@@ -148,7 +148,7 @@ describe("新建：三档", () => {
   });
   it("AI 背调存客户：同样判", async () => {
     // 背调开关、报告状态另有用例；它走的是 saveCustomer，这里只核没有绕开的参数
-    const src = (await import("node:fs")).readFileSync("src/lib/research/actions.ts", "utf8");
+    const src = (await import("node:fs")).readFileSync("src/actions/research-actions.ts", "utf8");
     expect(src).toMatch(/saveCustomer\(\{[\s\S]*?确认单位名: input\.确认单位名/);
     expect(src).toContain("名称确认: 建.名称确认");
   });
