@@ -10,7 +10,8 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 回项目邀请, 批项目入组申请, 市场复核Action, 总管理终判Action } from "@/app/(app)/projects/actions";
+import { 市场复核Action, 总管理终判Action } from "@/app/(app)/projects/actions";
+import { 回项目邀请, 批项目入组申请 } from "@/actions/project-member-actions";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 负责: 人, 市场: 人, 教练: 人;

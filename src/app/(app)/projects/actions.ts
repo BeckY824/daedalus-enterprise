@@ -6,7 +6,7 @@
  */
 import { 自己负责的项目 } from "@/lib/biz-core/own-project-follow";
 import { 二次新建挡号码, 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { notify } from "@/lib/enterprise/notify"; import { 额度话 } from "@/lib/biz-core/release-cap-words"; import { 单条退回预告 } from "@/lib/enterprise/return-judge"; import { 公海码换回, 打码不能存话 } from "@/lib/biz-core/pool-mask-restore";
+import { 额度话 } from "@/lib/biz-core/release-cap-words"; import { 单条退回预告 } from "@/lib/enterprise/return-judge"; import { 公海码换回, 打码不能存话 } from "@/lib/biz-core/pool-mask-restore";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 核换公司, 去掉带走的号, 沿用换公司, 换公司变了, 换后姓名 } from "@/lib/enterprise/change-company";
 import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话, 看不到客户改不了, 看不到客户改不了话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/biz-core/view-as";
@@ -61,7 +61,7 @@ import { 项目动作口 } from "@/packs/project-actions";
 import { 项目口 } from "@/packs/project-steps";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 要附件佐证, 凭证附件编号 } from "@/lib/biz-core/invalid-attach-gate";
-import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 交付项们, 加组员, 回邀请, 申请入组, 批入组申请, 撤回入组申请, 换组员角色, 移出组员 } from "@/lib/project/db";
+import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 交付项们 } from "@/lib/project/db";
 import { 超时预览, 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 改项目 } from "@/lib/flows/edit-project";
 import type { 交付项 } from "@/lib/project/db";
@@ -79,7 +79,6 @@ import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 规则表of, type 看到的规则 } from "@/lib/project/org-rules-merge"; import { 合着存组织规则, 试算组织规则 } from "@/lib/project/org-rules-save";
 import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz-core/pool-word";
-import { 能力, 能力表 } from "@/lib/capability";
 import { 不能新建项目话, 只看换话 } from "@/lib/biz-core/permissions";
 import { 挡改设置, 读改权限, 能改时限的节点, type 设置项名 } from "@/lib/biz-core/edit-perm";
 import { 读组织, 权限组织 } from "@/lib/biz-core/org";
@@ -93,7 +92,7 @@ import { 客户跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { 会分出去, 标签相反话 } from "@/lib/biz-core/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
-import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 项目被删通知, 项目放回公海通知 } from "@/lib/enterprise/notice-sources";
+import { 分给你通知, 项目分给你通知, 验证待办通知, 项目被删通知, 项目放回公海通知 } from "@/lib/enterprise/notice-sources";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进线索验证 } from "@/lib/biz-core/market-assign-node";
 import { 记沟通要下一步时间 } from "@/lib/project-core/timeout";
@@ -109,7 +108,6 @@ import { 判MQL, MQL合格去, MQL不合格去 } from "@/lib/project/mql";
 import { 创建人代判, type 验证钟步, type 代判选 } from "@/lib/project/lead-verify-creator";
 import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 撤回验证, type 初判, type 谁 as 验证谁 } from "@/lib/project/lead-verify";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
-import { 入组申请结果通知, 邀请被拒通知, 原因和附, 组员说法 } from "@/lib/enterprise/notice-invite-answer";
 import { 改送市场复核 } from "@/lib/project/lead-verify-terminate";
 import { saveCustomer, type CustomerInput } from "@/actions/customer-actions";
 import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
@@ -130,7 +128,7 @@ import { 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 项目链接们 } from "@/lib/biz-core/project-links"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
-import { 邀请办结, 入组办结, 认领办结, 下一步办结 } from "@/lib/enterprise/notice-settle";
+import { 认领办结, 下一步办结 } from "@/lib/enterprise/notice-settle";
 
 /** 要传附件：弹窗里给首条沟通挑了截图 / 附件（11-18）。交了 true 才回一张附件票（lib/enterprise/first-follow-ticket.ts），建好由浏览器凭票接着传 */
 export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 换公司带联系人（T-1335）：原联系人从这家老客户挪过来，不新建 */ 换公司?: { 原客户id: string }; /** 首条沟通挑的附件类型（附件建好后才传，不算有效沟通的判断要带上） */ 附件摘要?: 沟通附件; /** 首页 AI 线索卡交 true：卡上已让人勾过区域去处，项目所在地没勾就不跟客户国家走（T-0251） */ 卡上已选区域?: true; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
@@ -1121,126 +1119,6 @@ export async function 销售认领Action(projectId: string, 继续: boolean, 原
 /** 撤回验证（X-77）：提交验证的人、系统管理员；线索回到提交验证前，之后能改派 */
 export async function 撤回验证Action(projectId: string) {
   return 验证一步(projectId, (名) => `项目「${名}」撤回线索验证`, (me) => 撤回验证(me, projectId));
-}
-
-export async function 加项目组员(projectId: string, userId: string, roleId?: string | null) {
-  try {
-    const me = await requireUser();
-    if (!(await 开着())) return 没开;
-    const r = await 加组员(me, projectId, userId, roleId, notify);
-    if (r.ok) {
-      const 邀请 = 有规矩("项目") && userId !== me.id && !r.批申请于;
-      if (r.批申请于) {
-        // 负责人拉申请人 = 批准入组申请：留痕、通知同批申请一样发「通过了」，不发「邀请」
-        await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: projectId, summary: `批准${await 组员说法(projectId, userId)}加入` });
-        const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true } }));
-        await 入组申请结果通知(projectId, userId, p?.name ?? "", true, r.批申请于);
-      } else {
-        await recordAudit({ user: me, action: "create", entity: "ProjectMember", entityId: projectId, summary: `${邀请 ? "邀请进" : "加进"}${await 组员说法(projectId, userId)}` });
-      }
-      if (邀请) await 邀请通知(me, projectId, userId);
-      刷新项目(projectId);
-    }
-    return r;
-  } catch (e) { return 不在了(e); }
-}
-
-/** 企业版：被邀请的人点同意 / 拒绝 */
-export async function 回项目邀请(memberId: string, 同意: boolean, 理由?: string, 附言?: string) {
-  try {
-    const me = await requireUser();
-    if (!(await 开着())) return 没开;
-    if (!有规矩("项目")) return { ok: false as const, error: "项目组邀请是企业版的功能" };
-    const r = await 回邀请(me, memberId, 同意 === true, 理由, 附言);
-    if (r.ok && r.projectId) {
-      await 邀请办结(r.projectId, me.id);
-      const { 原因, 附 } = 原因和附(同意 === true, 理由, 附言);
-      await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "同意加入" : "拒绝加入"}${await 组员说法(r.projectId, me.id)}${原因 ? `；理由：${原因}` : ""}`, ...(原因 ? { detail: { 原因 } } : 附 ? { detail: { 附言: 附 } } : {}) });
-      if (原因 || 附) await 邀请被拒通知(me, memberId, 原因 || 附, !!附);
-      刷新项目(r.projectId);
-    }
-    // 同意了：给项目页会跳去的地址（加入以后现算，跳转优化 PR-A：打开项目不经过 /projects/<id> 的重定向那段空白）
-    const 去 = r.ok && r.projectId && 同意 === true ? (await 项目链接们(me, [r.projectId])).get(r.projectId) : undefined;
-    if (去 && !去.startsWith("/projects/")) return { ok: true as const, 去 };
-    return r.ok ? { ok: true as const } : r;
-  } catch (e) { return 不在了(e); }
-}
-
-/** 企业版：销售教练（含叠在别的角色上的）在看得到、不在组的项目上申请入组，项目负责人收到通知后批 */
-export async function 申请入项目组(projectId: string) {
-  try {
-    const me = await requireUser();
-    if (!(await 开着())) return 没开;
-    const r = await 申请入组(me, projectId);
-    if (r.ok && r.负责人 && r.申请于) {
-      await recordAudit({ user: me, action: "create", entity: "ProjectMember", entityId: projectId, summary: `申请加入${await 组员说法(projectId, me.id)}` });
-      await 入组申请通知(me, projectId, r.负责人, r.项目名 ?? "", r.申请于);
-      刷新项目(projectId);
-    }
-    return r.ok ? { ok: true as const } : r;
-  } catch (e) { return 不在了(e); }
-}
-
-/** 企业版：项目负责人批准 / 拒绝入组申请（批准 = 进组，同被邀请同意） */
-export async function 批项目入组申请(memberId: string, 同意: boolean, 理由?: string, 附言?: string) {
-  try {
-    const me = await requireUser();
-    if (!(await 开着())) return 没开;
-    if (!能力(能力表.项目)) return { ok: false as const, error: "入组申请是企业版的功能" };
-    const r = await 批入组申请(me, memberId, 同意 === true, 理由, 附言);
-    if (r.ok && r.projectId && r.申请人 && r.申请于) {
-      await 入组办结(r.projectId, r.申请人);
-      const { 原因, 附 } = 原因和附(同意 === true, 理由, 附言);
-      await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "批准" : "拒绝"}${await 组员说法(r.projectId, r.申请人)}加入${原因 ? `；理由：${原因}` : ""}`, ...(原因 ? { detail: { 原因 } } : 附 ? { detail: { 附言: 附 } } : {}) });
-      await 入组申请结果通知(r.projectId, r.申请人, r.项目名 ?? "", 同意 === true, r.申请于, 原因 || 附);
-      刷新项目(r.projectId);
-    }
-    return r.ok ? { ok: true as const } : r;
-  } catch (e) { return 不在了(e); }
-}
-
-/** 企业版：申请人撤回自己还没处理的入组申请（P-教练-28 申请人撤回；与负责人批同时来，谁先落库谁算，见 撤回入组申请） */
-export async function 撤回项目入组申请(projectId: string) {
-  try {
-    const me = await requireUser();
-    if (!(await 开着())) return 没开;
-    const r = await 撤回入组申请(me, projectId);
-    if (r.ok) {
-      await 入组办结(projectId, me.id);
-      await recordAudit({ user: me, action: "delete", entity: "ProjectMember", entityId: projectId, summary: `撤回加入${await 组员说法(projectId, me.id)}的申请` });
-      刷新项目(projectId);
-    }
-    return r.ok ? { ok: true as const } : r;
-  } catch (e) { return 不在了(e); }
-}
-
-export async function 换项目组员角色(memberId: string, roleId: string | null) {
-  try {
-    const me = await requireUser();
-    if (!(await 开着())) return 没开;
-    const m = await prisma.projectMember.findUnique({ where: { id: String(memberId ?? "") }, select: { projectId: true, userId: true, roleId: true } });
-    const r = await 换组员角色(me, memberId, roleId);
-    if (r.ok && m && (roleId || null) !== m.roleId) {
-      const 角色 = roleId ? (await prisma.projectRole.findUnique({ where: { id: roleId }, select: { name: true } }))?.name : null;
-      await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: m.projectId, summary: `${await 组员说法(m.projectId, m.userId)} 角色改成「${角色 ?? "不填"}」` });
-      刷新项目(m.projectId);
-    }
-    return r;
-  } catch (e) { return 不在了(e); }
-}
-
-export async function 移出项目组员(memberId: string) {
-  try {
-    const me = await requireUser();
-    if (!(await 开着())) return 没开;
-    const m = await prisma.projectMember.findUnique({ where: { id: String(memberId ?? "") }, select: { projectId: true, userId: true } });
-    const r = await 移出组员(me, memberId);
-    if (r.ok && m) {
-      await recordAudit({ user: me, action: "delete", entity: "ProjectMember", entityId: m.projectId, summary: `移出${await 组员说法(m.projectId, m.userId)}` });
-      刷新项目(m.projectId);
-    }
-    return r;
-  } catch (e) { return 不在了(e); }
 }
 
 /**

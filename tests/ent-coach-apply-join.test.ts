@@ -37,7 +37,7 @@ import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 申请入组, 待我批的申请, 批入组申请, 加组员, 能申请入组 } from "@/lib/project/db";
 import { 入组申请有效天 } from "@/lib/project-core/db";
-import { 申请入项目组, 批项目入组申请, 加项目组员 } from "@/app/(app)/projects/actions";
+import { 申请入项目组, 批项目入组申请, 加项目组员 } from "@/actions/project-member-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { notify } from "@/lib/enterprise/notify";
