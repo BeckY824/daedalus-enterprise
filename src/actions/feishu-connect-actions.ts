@@ -3,6 +3,7 @@
 import { 改完了, 能改的人, 不能改 } from "@/lib/enterprise/org-edit-gate";
 import { 不在了 } from "@/lib/not-there";
 import { 视图外部拒 } from "@/lib/biz-core/view-as";
+import { 包停了, 停用话 } from "@/lib/packs-off";
 import { 设置口, type 主表们, type 测试结果, type 飞书表概况 } from "@/packs/settings-server";
 
 /** 测试连接：填 = 页面上还没存的 App ID / Secret（Secret 空着用存着的）；链接不填就不测多维表格 */
@@ -11,6 +12,7 @@ export async function 测试飞书连接动作(p: { 填?: { appId?: string; appS
   if (!who) return 不能改;
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
+  if (包停了("飞书")) return { ok: false, error: 停用话("飞书") }; // 对照存在设置表，prisma 那层的停用拦不管它
   if (p && typeof p !== "object") return { ok: false, error: "参数不对" };
   const 串 = (v: unknown) => (typeof v === "string" ? v : undefined);
   try {
@@ -35,6 +37,7 @@ export async function 设飞书表(链接: string, 选: Record<string, string | 
   if (!who) return 不能改;
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
+  if (包停了("飞书")) return { ok: false, error: 停用话("飞书") }; // 对照存在设置表，prisma 那层的停用拦不管它
   if (typeof 链接 !== "string" || !选 || typeof 选 !== "object") return { ok: false, error: "参数不对" };
   try {
     const r = await 设置口.存飞书表({ 链接, 选 }, who.me);

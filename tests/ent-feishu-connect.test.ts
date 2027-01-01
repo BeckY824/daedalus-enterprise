@@ -23,6 +23,7 @@ import { 换联网, 读连接配置, 连接键 } from "@/lib/enterprise-import/a
 import { 对上主表, 取appToken, 测试飞书连接, 读飞书表配置, 存飞书表 } from "@/packs/feishu/lib/feishu-connect";
 import { 读凭据概况, 存通讯录凭据, 读通讯录设置, 通讯录到点了, type 通讯录设置 } from "@/lib/enterprise-import/org-sync";
 import { 设通讯录间隔, 设通讯录凭据 } from "@/app/(app)/settings/org-actions";
+import { 停用话 } from "@/lib/packs-off";
 import { 测试飞书连接动作, 飞书表概况, 设飞书表 } from "@/actions/feishu-connect-actions";
 import { 假网, 断网, type 录制, type 响应 } from "./helpers/ent-fake-net";
 
@@ -307,6 +308,22 @@ describe("存对表", () => {
     expect(r.ok).toBe(true);
     const 存的 = (await getSetting<Record<string, unknown>>(连接键("feishu")))!;
     expect((存的.表们 as Record<string, unknown>[])[0]).not.toHaveProperty("viewId");
+  });
+
+  it("停付费停了飞书：对照存不进、连接不测，回停用原话；概况照看", async () => {
+    await 先配过();
+    换联网(假网(好录).网);
+    const 前 = await 原样();
+    vi.stubEnv("CRM_PACKS_PAUSED", "飞书");
+    try {
+      const 停 = { ok: false, error: 停用话("飞书") };
+      expect(await 设飞书表(链接, { customer: "tblCus" })).toEqual(停);
+      expect(await 测试飞书连接动作({ 链接 })).toEqual(停);
+      expect((await 飞书表概况()).ok).toBe(true);
+    } finally {
+      vi.stubEnv("CRM_PACKS_PAUSED", "");
+    }
+    expect(await 原样()).toEqual(前);
   });
 
   it("一张没选 / 一张给了两类 / 选的不在这个多维表格 / 没存凭据：不存，说为什么", async () => {
