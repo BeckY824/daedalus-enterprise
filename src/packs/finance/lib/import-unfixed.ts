@@ -4,6 +4,7 @@
  * 不列：经导入进订单的单（不计提成）、线下已发过提成和提成待判定的单——叫人撤销重确认也固定不了。
  * 同一套名单和原因，改完提成公式也用（T-1517，某人没固定）：只看这个人当负责人的单。
  */
+import { 查批们, 查导入行们 } from "@/lib/pack-write/import-batch";
 import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -53,7 +54,7 @@ async function 那句(开头: string, projectId: string, 管理员: boolean, 只
 
 /** 没撤回的导入改过的单。整批撤回的行标「撤了」，自然不算 */
 async function 导入改过的(): Promise<string[]> {
-  const 行们 = await prisma.entImportRow.findMany({
+  const 行们 = await 查导入行们("财务", prisma, {
     where: { AND: [{ OR: [{ undo: null }, { undo: { not: "撤了" } }] }, { OR: [{ entity: "opportunity" }, { batch: { kind: "recon" } }] }] },
     select: { targetId: true, externalId: true, batchId: true, batch: { select: { kind: true } } },
   });
@@ -63,7 +64,7 @@ async function 导入改过的(): Promise<string[]> {
     else (核对行.get(r.batchId) ?? 核对行.set(r.batchId, []).get(r.batchId)!).push(Number(r.externalId));
   }
   // 核对表的行记的是钱表行编号，单号在那一批的步骤单里
-  for (const b of await 分段查([...核对行.keys()], (段) => prisma.entImportBatch.findMany({ where: { id: { in: 段 } }, select: { id: true, plan: true } }))) {
+  for (const b of await 分段查([...核对行.keys()], (段) => 查批们("财务", prisma, { where: { id: { in: 段 } }, select: { id: true, plan: true } }))) {
     const 步们 = b.plan ? (JSON.parse(b.plan) as { 单?: string }[]) : [];
     for (const i of 核对行.get(b.id)!) { const id = 步们[i]?.单; if (id) 单.add(id); }
   }

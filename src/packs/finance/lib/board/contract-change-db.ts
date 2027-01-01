@@ -22,6 +22,8 @@ import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 合同写, 凭证写, 看全部 } from "@/lib/team-scope";
 import { 记操作 } from "@/lib/pack-write/notice";
+import { 建合同, 改合同 } from "@/lib/pack-write/contract";
+import { 改附件们 } from "@/lib/pack-write/attachment";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 钱没变, 连带提示, 跟着办的事, 看不全提示, 丢单话 } from "@/packs/finance/lib/board/change-guard";
 import { 签订合同已完成, 丢了 } from "@/lib/project-core/nodes";
@@ -142,7 +144,7 @@ export async function 发起变更(me: 合同操作人, projectId: string, x: �
       // 同样要在补主合同之前比参考底价（拒绝了一行不写）
       const 低虚 = await 查低价(tx, p.id, 合计合同(改后合同们([虚], { id: "new", kind, contractId: "", projectId: p.id, newAmount: 新?.amount ?? null, newCurrency: 新?.currency ?? null }), p).分币种, 合计合同([虚], p).分币种);
       if (低虚) return 拒(低虚);
-      const 补 = await tx.entProjectContract.create({ data: { projectId: p.id, kind: "主合同", amount: 两位(格), currency: 合同格币种(p), createdById: me.id } });
+      const 补 = await 建合同("财务", tx, { projectId: p.id, kind: "主合同", amount: 两位(格), currency: 合同格币种(p), createdById: me.id });
       await 记日志(tx, me, "contract-create", p, "发起变更前把项目上的合同金额补成一份主合同", { 合同: 补.id, amount: 补.amount, currency: 补.currency });
       合同们 = [补];
       if (kind !== "补充协议") 目标 = 补;
@@ -284,9 +286,9 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     let 合同号 = c.contractId;
     let 提示: string[] = [];
     if (!不同) {
-      if (c.kind === "补充协议") 合同号 = (await tx.entProjectContract.create({ data: { projectId: p.id, kind: "补充协议", contractNo: c.contractNo, amount: c.newAmount!, currency: c.newCurrency!, createdById: me.id } })).id;
-      else if (c.kind === "作废") await tx.entProjectContract.update({ where: { id: c.contractId! }, data: { status: "作废", voidedAt: 现在, voidedById: me.id } });
-      else await tx.entProjectContract.update({ where: { id: c.contractId! }, data: { amount: c.newAmount!, currency: c.newCurrency!, ...(c.contractNo ? { contractNo: c.contractNo } : {}) } });
+      if (c.kind === "补充协议") 合同号 = (await 建合同("财务", tx, { projectId: p.id, kind: "补充协议", contractNo: c.contractNo, amount: c.newAmount!, currency: c.newCurrency!, createdById: me.id })).id;
+      else if (c.kind === "作废") await 改合同("财务", tx, c.contractId!, { status: "作废", voidedAt: 现在, voidedById: me.id });
+      else await 改合同("财务", tx, c.contractId!, { amount: c.newAmount!, currency: c.newCurrency!, ...(c.contractNo ? { contractNo: c.contractNo } : {}) });
       if (合同号 !== c.contractId) await tx.entContractChange.update({ where: { id: c.id }, data: { contractId: 合同号 } });
       // 应收变了，之前财务点过的「收齐」不作数，要重新点
       const 现 = 合计合同(await 合同们of(), p);
@@ -299,7 +301,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     }
     // 版本号按这份合同累计；补充协议还没生效时没有合同号，先按这份变更数，生效时把前几版挂到新合同上
     const 版 = (await 事务里读("财务", "附件", tx).attachment.count({ where: { projectId: p.id, OR: [{ contractChangeId: c.id }, ...(合同号 ? [{ contractId: 合同号, contractChangeId: { not: null } }] : [])] } })) + 1;
-    if (合同号) await tx.attachment.updateMany({ where: { contractChangeId: c.id, contractId: null }, data: { contractId: 合同号 } });
+    if (合同号) await 改附件们("财务", tx, { contractChangeId: c.id, contractId: null }, { contractId: 合同号 });
     // 签好件带 contractChangeId = 含合同金额：附件列表和按编号打开只给能看合同的人（api/attachments/access.ts 签好件看不了）
     await 存附件(tx, { 挂在: { projectId: p.id, contractId: 合同号, contractVersion: 版, contractChangeId: c.id } as unknown as { projectId: string }, name: 名, mime: x.文件.mime, 字节: x.文件.字节, userId: me.id });
     await 记日志(tx, me, "contract-change-signed", p, 不同 ? "传了签好件，金额和审过的不同，回财务重审" : "传了签好件，合同变更生效", { 变更: c.id, 版, 金额: 签额, 币种: x.currency ?? null, ...(提示.length ? { 提示 } : {}) });

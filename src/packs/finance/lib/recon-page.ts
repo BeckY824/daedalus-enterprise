@@ -4,6 +4,7 @@
  *   - 文件不存服务器：预览和确认各传一次，靠 摘要 认出是不是同一张。
  *   - 确认时带回财务看过的格（键），只写这些；预览之后变了的不写，和别的没写的一起由 写核对批次 的结果列出（另没写）。
  */
+import { 数批, 查批们, 按批归导入行 } from "@/lib/pack-write/import-batch";
 import { 读人员 } from "@/lib/pack-read";
 import { createHash } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
@@ -124,20 +125,20 @@ const 本人的 = (me: 谁, 管: boolean) => (管 ? {} : { userId: me.id });
 /** 写完的批次比页面上列的还多 */
 export async function 还有更早写完的(me: 谁): Promise<boolean> {
   if (await 导入拒(me)) return false;
-  return (await prisma.entImportBatch.count({ where: { kind: "recon", status: "done", ...本人的(me, 是系统管理员(me, await 权限组织())) } })) > 写完列几批;
+  return (await 数批("财务", prisma, { kind: "recon", status: "done", ...本人的(me, 是系统管理员(me, await 权限组织())) })) > 写完列几批;
 }
 /** 页面上能接着写、能撤的批次：没做完的排最前；写完的（还能撤）和撤回了的各取各的，合在一起新的在前。本人的；系统管理员看所有人的 */
 export async function 列核对批次(me: 谁): Promise<批次行[]> {
   if (await 导入拒(me)) return [];
   const 管 = 是系统管理员(me, await 权限组织());
-  const 查 = (status: string[], take: number) => prisma.entImportBatch.findMany({ // take-ok: 只列最近几批
+  const 查 = (status: string[], take: number) => 查批们("财务", prisma, { // take-ok: 只列最近几批
     where: { kind: "recon", OR: status.map((x) => ({ status: x })), ...本人的(me, 管) }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take,
     select: { id: true, userId: true, status: true, cursor: true, total: true, updated: true, failed: true, mapping: true, createdAt: true, finishedAt: true },
   });
   const 做完的 = [...(await 查(["done"], 写完列几批)), ...(await 查(["reverted"], 撤回列几批))].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const 们 = [...(await 查(["applying", "reverting"], 20)), ...做完的];
   if (!们.length) return [];
-  const 有确认 = new Set((await 分段查(们.map((b) => b.id), (段) => prisma.entImportRow.groupBy({ by: ["batchId"], where: { batchId: { in: 段 }, entity: { in: ["recon:结算确认", "recon:回款确认"] } } }))).map((x) => x.batchId));
+  const 有确认 = new Set((await 分段查(们.map((b) => b.id), (段) => 按批归导入行("财务", prisma, { batchId: { in: 段 }, entity: { in: ["recon:结算确认", "recon:回款确认"] } }))).map((x) => x.batchId));
   const 名 = new Map((await 分段查(们.flatMap((b) => b.userId ?? []), (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 不能写 = await 接着写拒们(们.map((b) => b.id));
   const 现 = Date.now();

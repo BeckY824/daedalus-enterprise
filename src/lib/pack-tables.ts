@@ -14,7 +14,7 @@ export const 包表 = {
   教练: {
     自己的: ["entCoachTopic", "entCoachReply", "entCoachNod", "entCoachEdit", "entSkillScore", "entRecordingStar", "entRecordingStarVote", "entScript", "entScriptScene", "entCoachRecording", "entPlaybook", "entPlaybookVersion", "entPlaybookScore"],
     只看: ["attachment", "customer", "entBlocker", "followUp", "project", "projectNodeLog", "user"],
-    也写: ["setting"],
+    也写: [],
   },
   看板: {
     自己的: [],
@@ -27,7 +27,7 @@ export const 包表 = {
   飞书: {
     自己的: ["inboundCommunicationIngest"],
     只看: ["auditLog", "customer", "entFollowUpMeta", "entProjectNote", "followPlan", "followUpProject", "project"],
-    也写: ["attachment", "entNotice", "followUp", "setting", "user"],
+    也写: ["attachment", "entNotice", "followUp", "user"],
   },
   财务: {
     自己的: [

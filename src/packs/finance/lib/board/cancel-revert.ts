@@ -4,6 +4,7 @@
  * 取消了、没约定留款、净收款为 0 的单另外不能改成「交付结清」（T-1290）。
  * 拦在各改节点入口回人话（改节点、历史划转、导入）；清在节点写入收口 改项目节点 里，入口漏拦时那里抛错整笔撤回。板块关着一个库也不读。
  */
+import { 读设置原文 } from "@/lib/settings";
 import { 存通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
@@ -95,8 +96,8 @@ export async function 改回清取消(tx: 包库型<"财务">, projectId: string
     // 结局叫法认后台改的出口叫法；在事务里，设置走 tx 读
     let 规则: unknown = null;
     try {
-      const 存 = p?.result ? await tx.setting.findUnique({ where: { key: "orgRules" }, select: { value: true } }) : null;
-      规则 = 存 ? JSON.parse(存.value) : null;
+      const 存 = p?.result ? await 读设置原文("orgRules", tx) : null;
+      规则 = 存 !== null ? JSON.parse(存) : null;
     } catch (e) {
       // 读不出来按没设规则走（默认叫法），不能让改节点整笔撤回。只记错误类型，不带设置内容
       console.warn("[改回清取消] 组织规则读失败，结局用默认叫法：", e instanceof Error ? e.name : "未知错误");

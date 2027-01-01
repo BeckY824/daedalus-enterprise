@@ -141,7 +141,7 @@ const 截 = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s)
 async function 取已知联系方式(projectId: string, customerId: string, contactId: string | null): Promise<string[]> {
   return 看全部(async () => {
     const [关联客户行, 关联联系人行] = await Promise.all([
-      prisma.projectCustomer.findMany({ where: { projectId }, select: { customerId: true } }),
+      读客户("看板").projectCustomer.findMany({ where: { projectId }, select: { customerId: true } }),
       读联系人号码("看板").projectContact.findMany({ where: { projectId }, select: { contactId: true } }),
     ]);
     const 客户ids = [...new Set([customerId, ...关联客户行.map((r) => r.customerId)].filter(Boolean))];

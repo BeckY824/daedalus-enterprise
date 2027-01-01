@@ -31,6 +31,7 @@ import { 导出核对表 } from "@/packs/finance/lib/recon-export";
 import { 比对核对表, 格键, 计划摘要, 读核对表, 外币缺汇率话, 没取到汇率不固定话, 首批不确认话, type 核对计划 } from "@/packs/finance/lib/recon-import";
 import { 开核对批次, 写核对批次, 撤核对批次, 断了毫秒, type 开批选项 } from "@/packs/finance/lib/recon-batch";
 import { 页面改过话 } from "@/packs/finance/lib/recon-steps";
+import { 改合同 } from "@/lib/pack-write/contract";
 import { 核对写 } from "@/lib/project-core/recon-scope";
 import { 回款汇率写 } from "@/lib/team-scope";
 import { 备注头 } from "@/packs/finance/lib/recon-sheet";
@@ -828,5 +829,13 @@ describe("红字发票（财务板块，T-1056）", () => {
       const 计 = await 比(await 表of({ 发票: 改 }));
       expect(计.计数.要写).toBe(0);
     }
+  });
+});
+
+describe("合同写口的列白名单（T-1808）", () => {
+  it("传了表外的列：报错，整笔不写", async () => {
+    const 前 = await prisma.entProjectContract.findUniqueOrThrow({ where: { id: "k-1" } });
+    expect(() => 改合同("财务", prisma, "k-1", { amount: 1, projectId: "o-bing" } as never)).toThrow("财务包不能改合同的 projectId");
+    expect(await prisma.entProjectContract.findUniqueOrThrow({ where: { id: "k-1" } })).toEqual(前);
   });
 });

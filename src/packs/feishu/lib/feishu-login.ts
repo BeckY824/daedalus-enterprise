@@ -15,6 +15,7 @@
  * 手机号：CRM 的账号没有手机号这一格，没法按它认。
  */
 import { 读人员 } from "@/lib/pack-read";
+import { 绑飞书身份, 清飞书身份 } from "@/lib/pack-write/account";
 import { 包库 } from "@/lib/pack-db";
 import { 非历史创建人账号 } from "@/lib/pool";
 import { recordAudit } from "@/lib/audit";
@@ -149,7 +150,7 @@ export async function 认飞书用户(身份: 飞书身份): Promise<{ id: strin
 async function 绑上(他: { id: string; name: string; feishuOpenId: string | null }, openId: string, 按: "邮箱" | "姓名") {
   if (他.feishuOpenId) throw new 飞书登录出错("taken");
   // 只在还没绑的时候绑：两个请求同时到，后到的那个改不到行
-  const 改了 = await prisma.user.updateMany({ where: { id: 他.id, feishuOpenId: null }, data: { feishuOpenId: openId } });
+  const 改了 = await 绑飞书身份("飞书", prisma, 他.id, openId);
   if (改了.count !== 1) throw new 飞书登录出错("taken");
   await recordAudit({
     user: { id: 他.id, name: 他.name },
@@ -163,5 +164,5 @@ async function 绑上(他: { id: string; name: string; feishuOpenId: string | nu
 
 /** 管理员解绑（换了飞书号、绑错了）：下次用飞书登录重新按邮箱、姓名认 */
 export async function 解绑飞书(userId: string) {
-  await prisma.user.update({ where: { id: userId }, data: { feishuOpenId: null } });
+  await 清飞书身份("飞书", prisma, userId);
 }

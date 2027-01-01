@@ -20,7 +20,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync, unlinkSy
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, 读设置原文, 存设置原文, 改设置原文, 删设置 } from "@/lib/settings";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import { 可开票金额 } from "@/lib/project-core/invoice-amount";
@@ -58,9 +58,9 @@ export type 数结果 = {
 type 标记 = { 批次: string; 字段Id: string; 时刻: string };
 
 const 读标记 = async (db: 库 | typeof prisma): Promise<标记 | null> => {
-  const 行 = await db.setting.findUnique({ where: { key: 标记键 } });
-  if (!行) return null;
-  try { const v = JSON.parse(行.value) as 标记; return v && typeof v.字段Id === "string" ? v : null; } catch { return null; }
+  const 原文 = await 读设置原文(标记键, db);
+  if (原文 === null) return null;
+  try { const v = JSON.parse(原文) as 标记; return v && typeof v.字段Id === "string" ? v : null; } catch { return null; }
 };
 
 /**
@@ -94,14 +94,14 @@ async function 数其他费用内(db: 库 | typeof prisma): Promise<数结果> {
   // 可开票会变：只在财务管理开着时算法才生效；手改过的、合同金额没填的不受影响
   let 会变 = 0;
   if (结算开着()) {
-    const 行 = await db.setting.findUnique({ where: { key: 算法设置键 } });
+    const 原文 = await 读设置原文(算法设置键, db);
     let 旧: 算法设置 = 默认算法设置;
-    try { if (行) 旧 = 规整算法设置(JSON.parse(行.value)); } catch { /* 坏了当默认 */ }
+    try { if (原文 !== null) 旧 = 规整算法设置(JSON.parse(原文)); } catch { /* 坏了当默认 */ }
     const 扣 = 费用口径of();
     const 字段Id = 标?.字段Id ?? "新";
     const 字段启用 = 标 ? !!(await db.entCustomFeeField.findFirst({ where: { id: 字段Id, enabled: true }, select: { id: true } })) : true;
     const 新设 = 标 ? 旧 : 新设置of(旧, 字段Id);
-    const 旧算法 = 行 ? { 模式: 旧.模式, 居间费: 旧.居间费, 其他费用: 旧.其他费用, 字段Ids: new Set<string>() } : undefined;
+    const 旧算法 = 原文 !== null ? { 模式: 旧.模式, 居间费: 旧.居间费, 其他费用: 旧.其他费用, 字段Ids: new Set<string>() } : undefined;
     const 新算法 = { 模式: 新设.模式, 居间费: 新设.居间费, 其他费用: 新设.其他费用, 字段Ids: new Set(字段启用 && 新设.勾的字段.includes(字段Id) ? [字段Id] : []) };
     for (const p of 范围) {
       if (p.invoiceAmountOverride != null || p.contractAmount == null) continue;
@@ -165,10 +165,9 @@ async function 迁其他费用内(o: 迁移选项): Promise<迁移结果> {
   const 字段Id = 数.已迁字段Id ?? `feeother_${randomBytes(8).toString("hex")}`;
   const 创建 = 数.已迁字段Id === null;
   const 动设置 = 创建; // 有迁移标记 = 重跑，只补值，不动算法设置
-  const 行 = await prisma.setting.findUnique({ where: { key: 算法设置键 } });
-  const 旧原文 = 行?.value ?? null;
+  const 旧原文 = await 读设置原文(算法设置键);
   let 旧: 算法设置 = 默认算法设置;
-  try { if (行) 旧 = 规整算法设置(JSON.parse(行.value)); } catch { /* 坏了当默认 */ }
+  try { if (旧原文 !== null) 旧 = 规整算法设置(JSON.parse(旧原文)); } catch { /* 坏了当默认 */ }
   const 新原文 = 动设置 ? JSON.stringify(新设置of(旧, 字段Id)) : (旧原文 ?? JSON.stringify(旧));
   if (创建 && (await prisma.entCustomFeeField.count({ where: { name: 迁出字段名 } }))) return { 状态: "停", 原因: [`库里已有名叫「${迁出字段名}」的自定义费用字段，先弄清它是谁建的再迁`], 数 };
   if (!创建 && !(await prisma.entCustomFeeField.findUnique({ where: { id: 字段Id } }))) return { 状态: "停", 原因: ["标记里的字段已不在库里，不自动重建，先查"], 数 };
@@ -191,8 +190,8 @@ async function 迁其他费用内(o: 迁移选项): Promise<迁移结果> {
         await 记操作("财务", tx, { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Project", entityId: p.id, at: o.现在, summary: `[批次 ${批次}] 其他费用迁入自定义费用字段「${迁出字段名}」，金额原样`, detail: JSON.stringify({ 批次, 字段Id, 金额: p.金额, 币种: p.币种, 依据: o.依据 ?? null }) });
       }
       if (动设置) {
-        await tx.setting.upsert({ where: { key: 算法设置键 }, update: { value: 新原文 }, create: { key: 算法设置键, value: 新原文 } });
-        await tx.setting.upsert({ where: { key: 标记键 }, update: { value: JSON.stringify({ 批次, 字段Id, 时刻: o.现在.toISOString() }) }, create: { key: 标记键, value: JSON.stringify({ 批次, 字段Id, 时刻: o.现在.toISOString() }) } });
+        await 存设置原文(tx, 算法设置键, 新原文);
+        await 存设置原文(tx, 标记键, JSON.stringify({ 批次, 字段Id, 时刻: o.现在.toISOString() }));
         await 记操作("财务", tx, { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Setting", entityId: 算法设置键, at: o.现在, summary: `[批次 ${批次}] 可开票算法：取消系统字段「其他费用」${数.勾新字段 ? `，勾上自定义费用字段「${迁出字段名}」` : "，没勾新字段（E-1147：开票按金额开着，其他费用本来就不扣）"}（迁入 ${数.项目数} 个项目）`, detail: JSON.stringify({ 批次, 改前: 旧原文, 改后: 新原文, 项目数: 数.项目数 }) });
       }
       // 回读：值条数、金额逐个对
@@ -240,18 +239,18 @@ async function 撤回其他费用迁移内(o: 撤回选项): Promise<撤回结�
     const 剩 = await tx.entProjectFeeValue.count({ where: { fieldId: 单.字段Id } });
     let 字段已删 = false;
     if (单.创建了字段 && 剩 === 0 && (await tx.entCustomFeeField.count({ where: { id: 单.字段Id } }))) { await tx.entCustomFeeField.delete({ where: { id: 单.字段Id } }); 字段已删 = true; }
-    const 现设 = await tx.setting.findUnique({ where: { key: 算法设置键 } });
+    const 现原文 = await 读设置原文(算法设置键, tx);
     let 设置已变没动 = false;
     let 设置已还原 = false;
     if (单.动了设置 === false) {
       // 重跑那一批没动过设置：撤回也不动设置和标记（字段是第一批建的）
-    } else if ((现设?.value ?? null) === 单.新设置原文) {
-      if (单.旧设置原文 === null) await tx.setting.delete({ where: { key: 算法设置键 } });
-      else await tx.setting.update({ where: { key: 算法设置键 }, data: { value: 单.旧设置原文 } });
+    } else if (现原文 === 单.新设置原文) {
+      if (单.旧设置原文 === null) await 删设置(tx, 算法设置键);
+      else await 改设置原文(tx, 算法设置键, 单.旧设置原文);
       设置已还原 = true;
     } else 设置已变没动 = true;
     // 标记 = 「已迁出」的唯一依据：字段删了、或算法设置还原回迁前，都要一起去掉，不然页面不摆标准字段、算法却又扣它
-    if (字段已删 || 设置已还原) await tx.setting.deleteMany({ where: { key: 标记键 } });
+    if (字段已删 || 设置已还原) await 删设置(tx, 标记键);
     await 记操作("财务", tx, { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Setting", entityId: 算法设置键, at: o.现在, summary: `[批次 ${单.批次}] 撤回其他费用迁移：撤 ${撤了} 个项目的值，跳过 ${值被改过.length + 已无值.length} 个${设置已变没动 ? "；算法设置在迁后被改过，没动" : ""}`, detail: JSON.stringify({ 批次: 单.批次, 撤了, 值被改过, 已无值, 设置已变没动, 字段已删 }) });
     return { 撤了, 值被改过, 已无值, 设置已变没动, 字段已删 };
   }, 事务选项);

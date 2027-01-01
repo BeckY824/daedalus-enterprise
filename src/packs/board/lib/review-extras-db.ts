@@ -118,11 +118,11 @@ export async function 卡点分布of(me: 谁): Promise<卡点分布> {
   const where = { AND: [范围, { status: { not: "已解决" } }, ...(起算 ? [{ project: 起算 }] : [])] };
   return 看全部(async () => {
     const [原因数, 未分类数, 状态们] = await Promise.all([
-      prisma.entBlockerReasonLink.groupBy({ by: ["reasonId"], where: { blocker: where }, _count: { _all: true } }),
+      读项目("看板").entBlockerReasonLink.groupBy({ by: ["reasonId"], where: { blocker: where }, _count: { _all: true } }),
       读项目("看板").entBlocker.count({ where: { AND: [where, { reasons: { none: {} } }] } }),
       读项目("看板").entBlocker.groupBy({ by: ["status"], where, _count: { _all: true } }),
     ]);
-    const 名们 = await 分段查(原因数.map((r) => r.reasonId), (段) => prisma.entBlockerReason.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
+    const 名们 = await 分段查(原因数.map((r) => r.reasonId), (段) => 读项目("看板").entBlockerReason.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
     const 名of = new Map(名们.map((r) => [r.id, r.name]));
     const 主体们 = [
       ...原因数.map((r) => ({ obstacle: 名of.get(r.reasonId) ?? "—", _count: r._count })),
