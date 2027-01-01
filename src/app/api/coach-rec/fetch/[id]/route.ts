@@ -1,4 +1,5 @@
 import { 取给转写 } from "@/lib/enterprise/recording/rec-read";
+import { 包没装 } from "@/lib/packs-off";
 import { 验取文件签名 } from "@/lib/enterprise/recording/rec-sign";
 import { 发文件 } from "@/packs/coach/ui/api/coach-rec/common";
 
@@ -15,6 +16,7 @@ type 参数 = { params: Promise<{ id: string }> };
  * src/proxy.ts 的公开名单里放了这个前缀（/api 平时不经 proxy；带着切换视图票进来时也不跳登录）
  */
 async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Response> {
+  if (包没装("教练")) return new Response("Not Found", { status: 404 });
   const id = (await ctx.params).id;
   const q = new URL(req.url).searchParams;
   if (!验取文件签名(id, q.get("exp"), q.get("sig"))) return new Response("Not Found", { status: 404 });

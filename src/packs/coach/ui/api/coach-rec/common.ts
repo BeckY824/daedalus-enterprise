@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { Readable } from "node:stream";
 import { getCurrentUser } from "@/lib/auth";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 包没装 } from "@/lib/packs-off";
 import { 录音点评开着, 没开放话, 读录音 } from "@/lib/enterprise/recording/rec-db";
 import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 是已存沟通录音 } from "@/lib/enterprise/follow-rec-saved";
@@ -19,6 +20,7 @@ export type 登录的人 = { id: string; name: string; role: string };
 export async function 先过(关着也行 = false, 只看的录音?: string): Promise<登录的人 | Response> {
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "请先登录" }, { status: 401 });
+  if (包没装("教练")) return new Response(null, { status: 404 }); // 开关看的是库里设置，拦不住没装（T-1809）
   // 关着也行（finish / drop / abandon，12-08 F-071）：开关被关后库里还在的草稿能保存、删掉；其余接口照旧 404
   // 点评、沟通录音两个开关都关才在这里拒；开了一个的，每一步按那条的用途再核（rec-db.ts 关着，T-0519）
   if (!关着也行 && !(await 录音点评开着()) && !(await 沟通录音开着())) return Response.json({ error: 没开放话 }, { status: 404 });

@@ -118,3 +118,33 @@ describe("五个包全没装：包里的动作和接口全拒", () => {
     expect(h.外连).toEqual([]);
   }, 120_000);
 });
+
+// 上面那遍用的是假编号，开头不判包也会回 404；这里给一条自己的录音草稿，没判包的会读到它、放弃掉它
+describe("没装教练：库里有自己的录音草稿，录音接口也进门就回 404", () => {
+  it("进度、放弃、给转写取文件都不读不写", async () => {
+    const 我 = (await getCurrentUser())!.id;
+    const 稿 = await prisma.entCoachRecording.create({ data: { projectId: 假, authorId: 我, status: "待提交", sourceKind: "网页录" } });
+    const 路参 = { params: Promise.resolve({ id: 稿.id }) };
+    const 址 = `http://localhost/api/coach-rec/${稿.id}`;
+    const { GET: 进度 } = await import("@/app/api/coach-rec/[id]/status/route");
+    const { POST: 放弃 } = await import("@/app/api/coach-rec/[id]/abandon/route");
+    expect(await 调(() => 进度(new Request(`${址}/status`), 路参), true)).toBeNull();
+    expect(await 调(() => 放弃(new Request(`${址}/abandon`, { method: "POST" }), 路参), true)).toBeNull();
+    expect((await prisma.entCoachRecording.findUniqueOrThrow({ where: { id: 稿.id } })).status).toBe("待提交");
+
+    const { 签取文件地址 } = await import("@/lib/enterprise/recording/rec-sign");
+    const { GET: 取文件 } = await import("@/app/api/coach-rec/fetch/[id]/route");
+    expect(await 调(() => 取文件(new Request(`http://localhost${签取文件地址(稿.id)}`), 路参), true)).toBeNull();
+  });
+
+  it("没登录照旧先拦没登录", async () => {
+    const 饼 = new Map(h.饼);
+    h.饼.clear();
+    try {
+      const { GET } = await import("@/app/api/coach-rec/[id]/status/route");
+      expect((await GET(new Request("http://localhost/api/coach-rec/x/status"), { params: Promise.resolve({ id: 假 }) })).status).toBe(401);
+    } finally {
+      for (const [k, v] of 饼) h.饼.set(k, v);
+    }
+  });
+});
