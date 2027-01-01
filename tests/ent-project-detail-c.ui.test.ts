@@ -3,7 +3,8 @@ import { 进订单要签约日期话 } from "@/lib/project/sign-date";
 import { 展开缺项 } from "./helpers/miss-open";
 import { describe, expect, it } from "vitest";
 import { type Page } from "playwright";
-import { 装页面, open, 编辑钮, 覆盖, 节点们, 头, 窗变量, 盖 } from "./helpers/project-detail-page";
+import { 固定钟, 钟日, 装页面, open, 编辑钮, 覆盖, 节点们, 头, 窗变量, 盖 } from "./helpers/project-detail-page";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 装页面();
 
@@ -37,7 +38,7 @@ it("dt.pay：删回款是后果框，写明哪一笔和删后的合计；取消�
   for (const w of [1024, 1366]) {
     const { page, errors } = await open(true, w);
     try {
-      await 盖(page, { 回款们: [{ id: "r1", paidAt: "2026-11-15", currency: "USD", amount: 30000, createdAt: "2026-11-15T00:00:00.000Z", userName: "张敏" }, { id: "r2", paidAt: "2026-11-01", currency: "USD", amount: 20000, createdAt: "2026-11-01T00:00:00.000Z", userName: "张敏" }] });
+      await 盖(page, { 回款们: [{ id: "r1", paidAt: 钟日(-17), currency: "USD", amount: 30000, createdAt: `${钟日(-17)}T00:00:00.000Z`, userName: "张敏" }, { id: "r2", paidAt: 钟日(-31), currency: "USD", amount: 20000, createdAt: `${钟日(-31)}T00:00:00.000Z`, userName: "张敏" }] });
       const 卡 = page.locator("#project-payments-fold, .ant-card").filter({ hasText: /回款（2）/ }).first();
       await 卡.waitFor();
       await 卡.getByRole("button", { name: /^删\s*除$/ }).first().click();
@@ -410,15 +411,16 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
   });
 
   it("沟通条目：开头方式图标（没写方式的也不是「···」），谁 · 方式 · 发起一行灰字，阶段一块，时间同列表（悬停看完整时刻）", async () => {
-    const 今天 = new Date(); 今天.setHours(9, 5, 0, 0);
+    const 今天 = 北京时刻(`${钟日(0)} 09:05`);
+    const 旧日 = 钟日(-620), [年, 月, 日] = 旧日.split("-").map(Number);
     const { page, errors } = await 覆盖(1280, { followUps: [
       { id: "f1", type: "PHONE", method: "手机通话", initiator: "我方发起", content: "打了电话", occurredAt: 今天.toISOString(), who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null, 版本: "v" },
-      { id: "f2", type: "OTHER", method: null, initiator: null, content: "没写方式", occurredAt: "2025-03-04T02:00:00.000Z", who: "组长甲", node: "生产备货", code: "FUL0002", 提醒: null, 版本: "v" },
-    ] });
+      { id: "f2", type: "OTHER", method: null, initiator: null, content: "没写方式", occurredAt: `${旧日}T02:00:00.000Z`, who: "组长甲", node: "生产备货", code: "FUL0002", 提醒: null, 版本: "v" },
+    ] }, 固定钟);
     try {
       const 头 = page.locator(".proj-fu-m");
       expect((await 头.nth(0).innerText()).replace(/\s+/g, " ")).toBe("组长甲 · 手机通话 · 我方发起 生产备货 今天 09:05");
-      expect((await 头.nth(1).innerText()).replace(/\s+/g, " ")).toBe("组长甲 · — 生产备货 2025 年 3 月 4 日");
+      expect((await 头.nth(1).innerText()).replace(/\s+/g, " ")).toBe(`组长甲 · — 生产备货 ${年} 年 ${月} 月 ${日} 日`);
       expect(await 头.nth(1).locator(".proj-fu-i .anticon-ellipsis").count()).toBe(0);
       expect(await 头.nth(1).locator(".proj-fu-i .anticon").count()).toBe(1);
       expect(await 头.nth(0).locator(".proj-fu-t").getAttribute("title")).toMatch(/\d{4}-\d{2}-\d{2} 09:05/);
@@ -499,7 +501,7 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
   });
 
   it("⋮ 里「删除」前一道分隔线；原地确认 3 秒没动自己收起，鼠标停在条上不收", async () => {
-    const { page, errors } = await 覆盖(1280, { 可改沟通: true, 可删沟通: true, followUps: [{ id: "f1", type: "PHONE", content: "沟通内容", occurredAt: "2026-10-03T00:00:00.000Z", who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null, 版本: "v" }] });
+    const { page, errors } = await 覆盖(1280, { 可改沟通: true, 可删沟通: true, followUps: [{ id: "f1", type: "PHONE", content: "沟通内容", occurredAt: `${钟日(-60)}T00:00:00.000Z`, who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null, 版本: "v" }] });
     try {
       const 开删 = async () => {
         await page.getByRole("button", { name: "这条沟通的更多操作" }).click();
@@ -593,7 +595,7 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
   }, 30_000);
 
   it("删除确认条：键盘进来（焦点在条里）等 4 秒还在；Esc 收起后焦点回到这一条的 ⋮；鼠标点开到点自己收，焦点也回 ⋮", async () => {
-    const { page, errors } = await 覆盖(1280, { 可改沟通: true, 可删沟通: true, followUps: [{ id: "f1", type: "PHONE", content: "沟通内容", occurredAt: "2026-10-03T00:00:00.000Z", who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null, 版本: "v" }] });
+    const { page, errors } = await 覆盖(1280, { 可改沟通: true, 可删沟通: true, followUps: [{ id: "f1", type: "PHONE", content: "沟通内容", occurredAt: `${钟日(-60)}T00:00:00.000Z`, who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null, 版本: "v" }] });
     try {
       const 点点 = page.getByRole("button", { name: "这条沟通的更多操作" });
       const 问 = page.getByRole("group", { name: "确认删除这条沟通" });
@@ -625,7 +627,7 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
   }, 30_000);
 
   it("#402 复审：全程键盘 Tab 到 ⋮ → 回车 → 进菜单 → 方向键选「删除」→ 回车，只开出确认条（焦点在「取消」），等 4 秒还在，什么都没删", async () => {
-    const { page, errors } = await 覆盖(1280, { 可改沟通: true, 可删沟通: true, followUps: [{ id: "f1", type: "PHONE", content: "沟通内容", occurredAt: "2026-10-03T00:00:00.000Z", who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null, 版本: "v" }] });
+    const { page, errors } = await 覆盖(1280, { 可改沟通: true, 可删沟通: true, followUps: [{ id: "f1", type: "PHONE", content: "沟通内容", occurredAt: `${钟日(-60)}T00:00:00.000Z`, who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null, 版本: "v" }] });
     try {
       const 点点 = page.getByRole("button", { name: "这条沟通的更多操作" });
       const 问 = page.getByRole("group", { name: "确认删除这条沟通" });
@@ -719,13 +721,13 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     expect(await 灰.isDisabled()).toBe(true);
     expect(await page.getByTestId("proj-invoiced-box").getAttribute("data-tip")).toBe("只有系统管理员或被指定「可标已开票」的人能勾");
     // 勾了、不是系统管理员：灰着，悬停写 30 天内只有系统管理员能撤回；后面写谁 · 何时
-    await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: "勾上 30 天内只有系统管理员能撤回" } }));
+    await page.evaluate((何时) => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时, 能勾: true, 取消不给: "勾上 30 天内只有系统管理员能撤回" } }), `${钟日(-1)}T02:00:00.000Z`);
     expect(await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).isChecked()).toBe(true);
     expect(await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).isDisabled()).toBe(true);
     expect(await page.getByTestId("proj-invoiced-box").getAttribute("data-tip")).toBe("勾上 30 天内只有系统管理员能撤回");
-    expect(await page.getByTestId("proj-invoiced-by").innerText()).toBe("开票人 · 2026-12-01 10:00");
+    expect(await page.getByTestId("proj-invoiced-by").innerText()).toBe(`开票人 · ${钟日(-1)} 10:00`);
     // 系统管理员 30 天内：能撤回，框里写原来谁勾的，确认键「取消已开票标记」
-    await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: null } }));
+    await page.evaluate((何时) => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时, 能勾: true, 取消不给: null } }), `${钟日(-1)}T02:00:00.000Z`);
     await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).click();
     await 框.waitFor();
     expect(await 框.innerText()).toContain("原来 开票人 勾的");
@@ -744,15 +746,15 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     // 没有勾 / 撤回过：不摆「变更记录」
     expect(await page.getByTestId("proj-invoiced-log").count()).toBe(0);
     // 有记录（E-373 ③）：点「变更记录」列最近几条，写清谁勾的 / 撤回的、负责人是谁（负责人打开自己的项目看得到）
-    await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: "勾上 30 天内只有系统管理员能撤回", 记录: [
-      { id: "a2", 何时: "2026-12-01T02:00:00.000Z", 谁: "开票人", 文: "标为已开票", 因: ["负责人 编造负责人"] },
-      { id: "a1", 何时: "2026-11-30T02:00:00.000Z", 谁: "测试管", 文: "取消已开票标记", 因: ["负责人 编造负责人", "原来 开票人 2026-11-29 10:00 勾的"] },
-    ] } }));
+    await page.evaluate(([何时, 早一天, 原来]) => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时, 能勾: true, 取消不给: "勾上 30 天内只有系统管理员能撤回", 记录: [
+      { id: "a2", 何时, 谁: "开票人", 文: "标为已开票", 因: ["负责人 编造负责人"] },
+      { id: "a1", 何时: 早一天, 谁: "测试管", 文: "取消已开票标记", 因: ["负责人 编造负责人", 原来] },
+    ] } }), [`${钟日(-1)}T02:00:00.000Z`, `${钟日(-2)}T02:00:00.000Z`, `原来 开票人 ${钟日(-3)} 10:00 勾的`]);
     await page.getByTestId("proj-invoiced-log").click();
     const 记 = page.getByTestId("proj-invoiced-log-list");
     await 记.waitFor();
-    expect(await 记.innerText()).toContain("2026-12-01 10:00 开票人 标为已开票（负责人 编造负责人）");
-    expect(await 记.innerText()).toContain("取消已开票标记（负责人 编造负责人；原来 开票人 2026-11-29 10:00 勾的）");
+    expect(await 记.innerText()).toContain(`${钟日(-1)} 10:00 开票人 标为已开票（负责人 编造负责人）`);
+    expect(await 记.innerText()).toContain(`取消已开票标记（负责人 编造负责人；原来 开票人 ${钟日(-3)} 10:00 勾的）`);
     // 「全部见历史变更」只在客户详情嵌入版摆（点的是客户名下那一行的「历史变更」入口）；这里是独立挂载，不摆
     expect(await 记.getByTestId("proj-invoiced-log-all").count()).toBe(0);
     // 同补填框：焦点进框、Tab 不跑到背后、Esc 收起后焦点回「变更记录」
@@ -761,7 +763,7 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     await page.keyboard.press("Escape");
     await 记.waitFor({ state: "hidden" });
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "proj-invoiced-log");
-    await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: null } }));
+    await page.evaluate((何时) => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时, 能勾: true, 取消不给: null } }), `${钟日(-1)}T02:00:00.000Z`);
     await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).waitFor();
     await page.waitForFunction(() => !(document.querySelector("[data-testid=proj-invoiced] input[type=checkbox]") as HTMLInputElement | null)?.disabled);
     // 没成：原因写在框里、框不关
@@ -784,7 +786,7 @@ it.each([390, 768])("已开票 %ipx：超长勾的人名一行「…」、悬停
   try {
     const 长名 = "开票人" + "超长名字".repeat(20);
     // 带「变更记录」：按钮挤在一行里也不横出（E-373 ③）
-    await page.evaluate((n) => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: n, 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: null, 记录: [{ id: "a1", 何时: "2026-12-01T02:00:00.000Z", 谁: n, 文: "标为已开票", 因: [`负责人 ${n}`] }] } }), 长名);
+    await page.evaluate(([n, 何时]) => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: n, 何时, 能勾: true, 取消不给: null, 记录: [{ id: "a1", 何时, 谁: n, 文: "标为已开票", 因: [`负责人 ${n}`] }] } }), [长名, `${钟日(-1)}T02:00:00.000Z`] as const);
     const 字 = page.getByTestId("proj-invoiced-by");
     await 字.waitFor();
     expect((await 字.getAttribute("data-tip"))?.startsWith(`${长名} · `)).toBe(true);
