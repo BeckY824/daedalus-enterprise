@@ -11,6 +11,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 项目附属改客户 } from "@/lib/enterprise/project-attached";
+import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 
 const 时刻 = new Date(1_700_020_000_000);
 let 我: { id: string; name: string; role: string };
@@ -94,5 +95,34 @@ describe("合并客户与渠道来访", () => {
     expect(await 现在()).toEqual([b, a, a, b]);
     await 换(b, a);
     expect(await 现在()).toEqual([a, a, a, b]);
+  });
+
+  it("项目乙并进甲：乙的来访指着甲；甲换客户跟着走、换回来跟着回；撤回后回到乙", async () => {
+    const 甲 = await 项目(a);
+    const 乙 = await 项目(a);
+    const 访 = await 挂上(await 来访(a, "沟通乙"), 乙);
+    const 指 = async () => (await raw.entChannelVisit.findUniqueOrThrow({ where: { id: 访 } })).projectId;
+    const r = await 执行项目合并(prisma, 甲, 乙, 我, { 已核未开票: true, 现在: 时刻 });
+    if (!r.ok) throw new Error(r.error);
+    expect(await 指()).toBe(甲);
+    const 换 = (从: string, 到: string) => raw.$transaction(async (tx) => {
+      await tx.project.update({ where: { id: 甲 }, data: { customerId: 到 } });
+      await 项目附属改客户(tx, 甲, 从, 到);
+    });
+    await 换(a, b);
+    expect(await 归谁(访)).toBe(b);
+    await 换(b, a);
+    expect(await 归谁(访)).toBe(a);
+    expect(await 撤回项目合并(prisma, r.mergeId, 我, 时刻)).toMatchObject({ ok: true });
+    expect(await 指()).toBe(乙);
+  });
+
+  it("被并的客户有标无效记录：指到留下那位；撤回还回去", async () => {
+    const 记 = (await raw.entPoolInvalidLog.create({ data: { customerId: b, at: 时刻, byUserId: 我.id } })).id;
+    const 记归 = async () => (await raw.entPoolInvalidLog.findUniqueOrThrow({ where: { id: 记 } })).customerId;
+    const id = await 合并();
+    expect(await 记归()).toBe(a);
+    expect(await 撤回合并(prisma, id, 我)).toMatchObject({ ok: true });
+    expect(await 记归()).toBe(b);
   });
 });

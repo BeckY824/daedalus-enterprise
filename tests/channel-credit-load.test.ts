@@ -106,15 +106,17 @@ describe("归属名单取数", () => {
     expect(await 摘()).toEqual(["渠道提成:乙"]);
   });
 
-  it("沉睡收回进公海：那条进公海算在来访里；标无效时刻从参数传入", async () => {
+  it("沉睡收回进公海：那条进公海算在来访里；标过无效没恢复的不给，恢复了照常给", async () => {
     const a = await 渠道("编造渠道甲", "甲"), b = await 渠道("编造渠道乙", "乙");
     const k = await 客户(a);
     const log = await prisma.customerOwnerLog.create({ data: { customerId: k.id, userId: "销", kind: "pool-release", at: 天(10) } });
     await 来访(k.id, b, 10, { state: "沉睡", releaseLogId: log.id });
     expect(await 摘()).toEqual(["贡献奖:甲"]);
     await prisma.customerOwnerLog.create({ data: { customerId: k.id, userId: "销", kind: "pool-release", at: 天(5) } });
-    const 行 = await 取归属名单({ 看的人, 标无效: new Map([[k.id, [天(6).getTime()]]]) });
-    expect(行).toEqual([]);
+    const 记 = await prisma.entPoolInvalidLog.create({ data: { customerId: k.id, at: 天(6), byUserId: "销" } });
+    expect(await 取()).toEqual([]);
+    await prisma.entPoolInvalidLog.update({ where: { id: 记.id }, data: { restoredAt: 天(7), restoredById: "销" } });
+    expect(await 摘()).toEqual(["贡献奖:甲"]);
   });
 
   it("看不到金额的人：金额空，别的照出", async () => {
