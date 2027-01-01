@@ -9,7 +9,8 @@ import { 拆出去的 } from "./helpers/action-stubs";
 describe("补全动作桩的匹配式认得拆出去的文件", () => {
   it("同一份用例里，拆出去的每个动作文件都有桩接住", () => {
     const 漏: string[] = [];
-    for (const 名 of readdirSync("tests").filter((n) => n.endsWith(".ui.test.ts"))) {
+    // 项目详情 4 份用例的桩放在公用文件里，一起扫
+    for (const 名 of [...readdirSync("tests").filter((n) => n.endsWith(".ui.test.ts")), "helpers/project-detail-page.ts"]) {
       const 文 = readFileSync(`tests/${名}`, "utf8");
       const 桩们 = [...文.matchAll(/stub\((\/(?:\\.|\[[^\]]*\]|[^/\\\n])+\/)[a-z]*,/g)].map((m) => new RegExp(m[1].slice(1, -1)));
       for (const [原, 新们] of Object.entries(拆出去的)) {
