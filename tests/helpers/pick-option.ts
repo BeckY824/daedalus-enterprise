@@ -37,3 +37,20 @@ export async function 点到(page: Page, 格: Locator, 字: string | RegExp) {
   }
   throw new Error(`下拉里没点到「${字}」`);
 }
+
+/**
+ * 多选下拉里勾上一项：再点一次会取消，所以看到这一项已勾上才算数、勾上了就不再点。
+ */
+export async function 勾上(page: Page, 格: Locator, 字: string | RegExp) {
+  const 项 = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 字 }).first();
+  for (let 次 = 0; 次 < 10; 次++) {
+    if (!(await 项.isVisible())) { await 格.click(); await 项.waitFor({ timeout: 2000 }).catch(() => {}); }
+    const 勾了 = async () => (await 项.count()) > 0 && ((await 项.getAttribute("class").catch(() => "")) ?? "").includes("ant-select-item-option-selected");
+    if (!(await 勾了())) await 项.click({ timeout: 2000 }).catch(() => {});
+    for (let 等 = 0; 等 < 10; 等++) {
+      if (await 勾了()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  throw new Error(`多选下拉里没勾上「${字}」`);
+}

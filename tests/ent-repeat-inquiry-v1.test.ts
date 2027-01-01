@@ -42,6 +42,11 @@ async function 现场() {
   return { 总, 销管, 负责人, 乙, 客户, 项目 };
 }
 
+/** 按「提交后加几小时」算到点的用例都从工作日上午起算：拿跑的那一刻当起点，晚上跑时到点落在夜里免打扰，会等到早上才转（T-1781） */
+const 上午 = 北京时刻("2001-02-06 10:00");
+/** 库里的建档、提交时刻也挪到那天上午 */
+const 建档挪到上午 = async () => { await prisma.customer.updateMany({ data: { createdAt: 上午 } }); await prisma.project.updateMany({ data: { createdAt: 上午 } }); await prisma.entRepeatCreateGate.updateMany({ data: { createdAt: 上午 } }); };
+
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
@@ -338,8 +343,10 @@ describe("同号码 30 天内第二次新建", () => {
     const 员 = await 人("sale9", "员", "sales", 管乙.id);
     const 客户 = await prisma.customer.create({ data: { name: "编的客户", phone: "13700137000", salesOwnerId: 员.id } });
     await prisma.project.create({ data: { name: "编的项目", customerId: 客户.id, ownerId: 员.id, creatorId: 员.id, phase: "线索", node: "线索验证" } });
-    const T = new Date();
+    await 建档挪到上午();
+    const T = 上午;
     const g = await 提二次新建审批(员, "13700137000", T, {});
+    await 建档挪到上午();
     expect(g.approverId).toBe(管乙.id);
     expect(await 扫二次新建超时(new Date(T.getTime() + 25 * 60 * 分))).toBe(1);
     expect((await prisma.entRepeatCreateGate.findUnique({ where: { id: g.id } }))?.approverId).toBe(总.id);
@@ -359,8 +366,10 @@ describe("同号码 30 天内第二次新建", () => {
   });
   it("超时升级同 dedup-trace 开关：关着不升级、开着照旧", async () => {
     const x = await 现场();
-    const T = new Date();
+    await 建档挪到上午();
+    const T = 上午;
     const g = await 提二次新建审批(x.乙, "13800138000", T, {});
+    await 建档挪到上午();
     const 超时 = new Date(T.getTime() + 25 * 60 * 分);
     const 还1 = 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: T.toISOString(), 试验田: true } }));
     const 还2 = 注入开关读取((k) => (k === "dedup-trace" ? false : undefined));
@@ -373,10 +382,12 @@ describe("同号码 30 天内第二次新建", () => {
   });
   it("30 天内有新建 → 拦；转新建人直属上级；24 小时没处理转总管理；批准后放行；超过 30 天不拦", async () => {
     const x = await 现场();
-    const T = new Date();
+    await 建档挪到上午();
+    const T = 上午;
     const 判 = await 判二次新建("13800138000", x.乙.id, T);
     expect(判.拦).toBe(true);
     const g = await 提二次新建审批(x.乙, "13800138000", (判 as { 上次: Date }).上次, { 名: "编的" });
+    await 建档挪到上午();
     expect(g.approverId).toBe(x.销管.id);
     expect((await 提二次新建审批(x.乙, "13800138000", T, {})).id).toBe(g.id); // 不重复建
     expect(await 扫二次新建超时(new Date(T.getTime() + 23 * 60 * 分))).toBe(0);
