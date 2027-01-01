@@ -326,7 +326,7 @@ export async function 同意删除申请(me: 人, org: 组织 | null, ids: reado
   const 挡 = 连着出错();
   for (const id of 要) {
     if (挡.该停()) { 没成的.push({ id, 名: await 申请对象名(id), 原因: 申请话.停了 }); continue; }
-    const r = await 同意一条(me, id, b.customer, 状态开, 现在);
+    const r = await 同意一条(me, id, b.customer, 状态开, 现在, 附.附言);
     if (!r.ok && r.错) 挡.记(r.错, "同意删除申请");
     else 挡.清();
     if (r.作废的) 作废的.push(...r.作废的);
@@ -348,8 +348,11 @@ export async function 同意删除申请(me: 人, org: 组织 | null, ids: reado
   return { ok: true, 成的: 成的.map((x) => ({ id: x.id, kind: x.kind as 删除种类, targetId: x.targetId, 名: 公海名打码(x.targetName, true) })), 没成的 };
 }
 
+/** 同意时附的一句存进申请，「我提交的」里看得到；和通知一样打码，原话在操作记录 */
+const 附言留底 = (附言: string) => `附言：${通知文字打码(附言)}`;
+
 type 一条结果 = { ok: true; 行: EntDeleteRequest; 作废的?: 作废行[] } | { ok: false; 名: string; 原因: string; 作废的?: 作废行[]; 错?: unknown };
-async function 同意一条(me: 人, id: string, 客户叫法: string, 状态开: Awaited<ReturnType<typeof 客户状态自动>>, 现在: Date): Promise<一条结果> {
+async function 同意一条(me: 人, id: string, 客户叫法: string, 状态开: Awaited<ReturnType<typeof 客户状态自动>>, 现在: Date, 附言: string): Promise<一条结果> {
   let 名 = "";
   try {
     // 整段看全部：申请人的客户、同事的项目不受处理人的范围影响。查完再写 会整段重跑，通知和日志都在外面
@@ -366,7 +369,7 @@ async function 同意一条(me: 人, id: string, 客户叫法: string, 状态开
         const n = await tx.entDeleteRequest.updateMany({ where: { id, status: 状态.待 }, data: { status: 状态.作废, note, decidedAt: 现在 } });
         return { ok: false, 名, 原因: `这条申请已作废：${note}`, 作废的: n.count ? [{ ...行, note }] : [] };
       }
-      const 抢 = await tx.entDeleteRequest.updateMany({ where: { id, status: 状态.待 }, data: { status: 状态.同意, decidedById: me.id, decidedAt: 现在 } });
+      const 抢 = await tx.entDeleteRequest.updateMany({ where: { id, status: 状态.待 }, data: { status: 状态.同意, ...(附言 ? { note: 附言留底(附言) } : {}), decidedById: me.id, decidedAt: 现在 } });
       if (!抢.count) return { ok: false, 名, 原因: 申请话.刚处理过 };
       // 从这里起只抛不回：正常返回会提交，留下「已同意但没删」
       const 申请人 = { id: 行.byUserId };

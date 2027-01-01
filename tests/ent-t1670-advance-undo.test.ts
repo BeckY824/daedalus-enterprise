@@ -132,6 +132,17 @@ describe("顺带推进的那一步跟着撤回", () => {
     expect(await 历史数()).toBe(前数);
   });
 
+  it("节点退了、画像没退成，之后又手推上去：再点整次不动，不说成撤了", async () => {
+    await 起();
+    const r = await 确认();
+    mocks.写画像拒 = "现在写不了";
+    expect(await 撤(号of(r))).toMatchObject({ ok: false });
+    mocks.写画像拒 = "";
+    expect(await 改节点(乙, 项目id, { phase: "商机", node: "方案敲定" })).toMatchObject({ ok: true });
+    expect(await 撤(号of(r))).toMatchObject({ ok: false, error: expect.stringContaining("项目进程已经被改过") });
+    expect(await 现()).toMatchObject({ node: "方案敲定", budgetLevel: "预算充足", priceSense: "价格认可" });
+  });
+
   it("推到签订合同：照旧不给撤", async () => {
     await 建("合同审批", { 合同审批: ["预算能力"] });
     const r = await 确认();

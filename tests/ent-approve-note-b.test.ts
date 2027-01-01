@@ -81,6 +81,11 @@ describe("客户合并申请：同意时附一句", () => {
     expect(await 同意(丁, id, "可以并")).toMatchObject({ ok: true, 状态: "已合并" });
     expect((await 日志(丁))[0].附言).toBe("可以并");
     expect((await 收到(乙, 合并申请通知种类)).at(-1)).toMatch(/整单撤回 附言：可以并$/);
+    // 「我发起的」同意人那一行也带，同样打码
+    const 批们 = await raw.entMergeApprover.findMany({ where: { requestId: id } });
+    expect(批们.find((x) => x.userId === 丁.id)?.note).toBe("可以并");
+    expect(批们.find((x) => x.userId === 丙.id)?.note).toMatch(/^同一家/);
+    expect(批们.find((x) => x.userId === 丙.id)?.note).not.toContain("13900009999");
   });
 
   it("合并：没写照旧一字不差；超过 100 字拒、状态不变", async () => {

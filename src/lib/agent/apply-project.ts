@@ -415,7 +415,9 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   const 退记备注 = "撤回补画像时退回";
   const 推行 = !逐项 && 推记 ? await prisma.projectNodeLog.findFirst({ where: { id: 推记, projectId }, select: { at: true } }) : null;
   const 之后 = { projectId, id: { not: 推记 }, at: { gte: 推行?.at } };
-  const 退过 = !!推行 && !!(await prisma.projectNodeLog.findFirst({ where: { ...之后, userId: me.id, fromNode: 推到?.node, toNode: 推前?.node, reason: { contains: 退记备注 } }, select: { id: true } }));
+  // 恰好只有一条、且就是撤回退的那条才算；之后又有人动过的交给下面的事务去拦
+  const 之后们 = 推行 ? await prisma.projectNodeLog.findMany({ where: 之后, take: 2, select: { userId: true, fromNode: true, toNode: true, reason: true } }) : [];
+  const 退过 = 之后们.length === 1 && 之后们[0].userId === me.id && 之后们[0].fromNode === 推到?.node && 之后们[0].toNode === 推前?.node && !!之后们[0].reason?.includes(退记备注);
   if (!逐项 && 推前 && 推记 && 推到 && !退过) {
     // 推之后别人新写了下一步就留着，没写才带回推之前那一份
     const 步 = await prisma.project.findUnique({ where: { id: projectId }, select: { nextStepText: true, nextStepAt: true } });

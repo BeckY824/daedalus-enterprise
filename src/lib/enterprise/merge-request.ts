@@ -34,6 +34,7 @@ import { 通知里的客户名 } from "./notice-mask"; import { notify } from ".
 import { 记或发, 简种 } from "./digest-round";
 import { 合并申请页, 凭叫法, 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
 import { 读附言, 附言尾 } from "./reject-reason";
+import { 通知文字打码 } from "./notice-mask";
 import { 比四项, type 变动项, type 客户快照, type 快照, type 项目快照 } from "./merge-snapshot";
 export { 比四项 };
 export type { 变动项, 快照 };
@@ -543,7 +544,7 @@ export async function 处理合并申请(
         事后 = { 事: "作废", 原因: 变 };
         return 申请状态.已失效;
       }
-      const n = await tx.entMergeApprover.updateMany({ where: { id: 我的.id, status: 同意状态.待同意 }, data: { status: 同意状态.同意, decidedAt: 现在 } });
+      const n = await tx.entMergeApprover.updateMany({ where: { id: 我的.id, status: 同意状态.待同意 }, data: { status: 同意状态.同意, ...(附言 ? { note: 通知文字打码(附言) } : {}), decidedAt: 现在 } });
       if (!n.count) throw new 拦下("你已经处理过了");
       // 管理员判：谁勾了「已问过两位负责人」、什么时候勾的，进两家客户的操作日志（和同意那条日志同一行）
       const 问 = 管理员判 ? await 管理员判背景of(tx, r) : null;
