@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 270 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 272 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -70,6 +70,7 @@
     src/lib/biz-core/market-view.ts
     src/lib/biz-core/market.ts
     src/lib/biz-core/name-mask.ts
+    src/lib/biz-core/new-lead-grid.ts
     src/lib/biz-core/objection-core.ts
     src/lib/biz-core/objection-guard.ts
     src/lib/biz-core/org.ts
@@ -239,6 +240,7 @@
     src/lib/team-scope.ts
     src/lib/telemetry-fields.ts
     src/lib/telemetry/who.ts
+    src/lib/view-as-core.ts
     src/packs/board/lib/eff-talk.ts
     src/packs/channels/lib/channel-gate.ts
     src/packs/channels/lib/channel-stats.ts
