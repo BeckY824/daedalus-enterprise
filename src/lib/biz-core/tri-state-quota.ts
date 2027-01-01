@@ -376,7 +376,7 @@ const 取原因 = (r: unknown, 键: "超时短沟通" | "短沟通" | "未计入
   return typeof k === "string" && k in 短沟通话 ? (k as 无效沟通原因) : null;
 };
 /** 字数不够、这条真排了 AI 看意思（T-1384，回包带 AI复核中）时的两句：三态那支、超时计时中那支 */
-export const AI看意思提示 = { 三态: "已保存。字数不够，AI 正在看意思，几秒后刷新看结果。", 超时: "已保存。字数不够，AI 正在看意思，几秒后刷新看结果。AI 判算之前，超时未跟进的计时不会停。" } as const;
+export const AI看意思提示 = { 三态: "已保存。字数不够，AI 正在看意思，几秒后刷新看结果", 超时: "已保存。字数不够，AI 正在看意思，几秒后刷新看结果。AI 判算之前，超时未跟进的计时不会停" } as const;
 const AI在看 = (r: unknown, k: 无效沟通原因): boolean => k === "太短" && (r as { AI复核中?: unknown }).AI复核中 === true;
 export const 短沟通话of = (r: unknown): string | null => {
   const 超时 = 超时短沟通话of(r);

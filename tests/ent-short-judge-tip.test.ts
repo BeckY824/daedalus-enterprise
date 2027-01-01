@@ -28,8 +28,8 @@ import { beijingDay } from "@/lib/business-clock";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
 
 const 现在 = new Date(20_000 * 86_400_000 + 3 * 3_600_000);
-const 新话 = "已保存。字数不够，AI 正在看意思，几秒后刷新看结果。";
-const 半句 = "AI 判算之前，超时未跟进的计时不会停。";
+const 新话 = "已保存。字数不够，AI 正在看意思，几秒后刷新看结果";
+const 半句 = "AI 判算之前，超时未跟进的计时不会停";
 
 let 老板 = "", 甲 = "", 序 = 0;
 const 造人 = async (email: string, bizRole: string) => {
@@ -117,8 +117,8 @@ describe("短句保存后的提示", () => {
   it("开着、真送了 AI、超时计时中：新话加超时半句，不叫人补一条", async () => {
     const r = await 记(await 线索(true), "去考察了");
     expect(r).toMatchObject({ 超时短沟通: "太短", AI复核中: true });
-    expect(短沟通话of(r)).toBe(新话 + 半句);
-    expect(超时短沟通话of(r)).toBe(新话 + 半句);
+    expect(短沟通话of(r)).toBe(`${新话}。${半句}`);
+    expect(超时短沟通话of(r)).toBe(`${新话}。${半句}`);
     expect(短沟通话of(r)).not.toContain("请补一条");
   });
 });
