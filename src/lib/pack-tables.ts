@@ -26,7 +26,7 @@ export const 包表 = {
   },
   飞书: {
     自己的: ["inboundCommunicationIngest"],
-    只看: ["customer", "entFollowUpMeta", "entProjectNote", "followPlan", "followUpProject", "project"],
+    只看: ["auditLog", "customer", "entFollowUpMeta", "entProjectNote", "followPlan", "followUpProject", "project"],
     也写: ["attachment", "entNotice", "followUp", "setting", "user"],
   },
   财务: {
