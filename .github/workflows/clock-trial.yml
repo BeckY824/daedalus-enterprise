@@ -8,6 +8,9 @@ on:
       days:
         description: 往后拨几天（填「月末」＝月末伦敦 18 点，北京已是下月 1 号）
         default: "40"
+      hour:
+        description: 定到北京几点（0–23，每一段开跑前重新定；留空＝不定点；不能和「月末」一起填）
+        default: ""
       files:
         description: 只跑这几份（空格隔开，留空跑全套）
         default: ""
@@ -43,6 +46,7 @@ jobs:
         env:
           TZ: Asia/Shanghai
           DAYS: ${{ inputs.days || '40' }}
+          CLOCK_HOUR: ${{ inputs.hour }}
         run: |
           export DATE_GUARD_BASE=$(git rev-parse HEAD) # 和自己比，新增为 0；这里只查到期会坏的
           bash scripts/ci/clock-chunks.sh "$DAYS" ${{ matrix.shard }} ${{ steps.files.outputs.args }}
