@@ -138,7 +138,11 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
               <表单
                 合同币={数据.合计.filter((x) => x.数 > 0).map((x) => x.币种)}
                 值={改中.值} 改={(v) => set改中({ id: c.id, 值: v })} 能存 说明={数据.结算已确认} 存字="保存"
-                做={async () => 收(await 改合同Action(c.id, 提交of(改中.值), 期望of(c)))}
+                做={async () => {
+                  const r = await 收(await 改合同Action(c.id, 提交of(改中.值), 期望of(c)));
+                  if (r.ok) set改中(null);
+                  return r;
+                }}
                 取消={() => set改中(null)}
               />
             </div>

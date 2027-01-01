@@ -390,6 +390,24 @@ it("合同卡：没签约（或变更开关关着）三个钮照旧", async () =
   } finally { await page.close(); }
 });
 
+it("合同卡点「改」存成了：表单收起、回到那一行；没存成：表单留着、填的不丢", async () => {
+  const { page, errors } = await open(1280, "con", { 数据: 签后卡() });
+  try {
+    const 卡 = page.getByTestId("project-contracts-card"), 存 = 卡.getByRole("button", { name: /^保\s?存$/ }), 号 = 卡.getByLabel("合同号");
+    await 卡.getByRole("button", { name: "改", exact: true }).click();
+    await 号.fill("编造号-4");
+    await page.evaluate(() => { (window as unknown as W).__回 = { 改合同: { ok: false, error: "作废的合同不能改" } }; });
+    await 存.click();
+    await page.getByText("作废的合同不能改").first().waitFor();
+    expect(await 号.inputValue()).toBe("编造号-4");
+    await page.evaluate(() => { (window as unknown as W).__回 = {}; });
+    await 存.click();
+    await page.getByTestId("contract-row").waitFor();
+    expect(await 号.count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("合同卡签约后：「发起变更」旁只多一个「改合同号」；点发起变更展开现有的表单；390 宽两个钮不错位", async () => {
   const { page, errors } = await open(390, "both", { 合同: 签后卡({ 可发起: true }), 变更: { 可发起: true, 币: "CNY", 合同们: [{ id: "c1", 名: "主合同", 币: "CNY" }], 变更们: [], 提示: [] } });
   try {
