@@ -18,7 +18,7 @@
  * 没记上的行（没绑定 / 暂时查不到）只有管理员看得到。真查有总时限（入站 10 秒、卡片同步段 2 秒），超时当「暂时查不到」。
  */
 import { 读人员 } from "@/lib/pack-read";
-import { 是岗位账号 } from "@/lib/enterprise/finance-people";
+import { 是岗位账号 } from "@/lib/biz-core/post-account";
 import { 包库 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
 import { 读机器人配置 } from "@/packs/feishu/lib/feishu-bot";
