@@ -12,11 +12,8 @@ import { resetDb } from "./reset";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 新功能开着, 能力表, 现状放行新增, 二阶段前已有 } from "@/lib/capability";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
-import {
-  订单展示金额, 订单展示金额含来源, 合计金额, 订单金额列, 订单金额列of, 合计金额列, 合计金额列of,
-  订单取合同条件, 订单不取合同条件, 订单取结算条件, 订单取合同条件of, 订单不取合同条件of, 展示外币条件, 按展示金额分组, 按展示金额分组含待核, 展示币种SQL, 展示金额SQL,
-  type 带金额的项目,
-} from "@/lib/project/order-amount";
+import { 订单展示金额, 订单展示金额含来源, 合计金额, 订单金额列of, 合计金额列, 合计金额列of, 订单取合同条件, 订单不取合同条件, 订单取结算条件, 订单取合同条件of, 订单不取合同条件of, 展示外币条件, 按展示金额分组, 按展示金额分组含待核, 展示币种SQL, 展示金额SQL, type 带金额的项目 } from "@/lib/project/order-amount";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
 import { 历史成交无合同来源, 历史成交无合同的 } from "@/lib/project-core/system-created";
 
 const ROOT = path.resolve(__dirname, "..");

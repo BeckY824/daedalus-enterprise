@@ -66,7 +66,7 @@ import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import type { SessionUser } from "@/lib/auth";
 import { 三态标们, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
-import { 即将逾期天数 } from "@/lib/project/home-cards";
+import { 即将逾期天数 } from "@/lib/project-core/home-cards";
 import { 批量可自动分配, 批量转让能用 } from "@/lib/enterprise/cust-auto-assign";
 import { 批量客户自动分配预看, 批量客户自动分配 } from "../leads/assign-actions"; import { 名字打码页, 行备注打过码 } from "@/lib/enterprise/name-mask";
 import type { SP } from "./search-params";

@@ -36,7 +36,7 @@ import { 规整手机号, 同号写法 } from "@/lib/phone";
 import { 读一位三态 } from "./tri-state-hold";
 import { 总管理of } from "./attach-approval";
 import { 系统管理员们 } from "./tri-state-people";
-import { 系统写沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
+import { 系统写沟通挂哪个项目 } from "@/lib/project-core/follow-needs-project";
 import { 重复办结 } from "@/lib/enterprise/notice-settle";
 import { 二次新建已转审批话 } from "@/lib/enterprise/contact-format";
 import { 在夜里, 刷新公司自定日 } from "./cn-workday";

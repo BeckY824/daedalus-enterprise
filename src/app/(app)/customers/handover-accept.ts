@@ -31,7 +31,8 @@ import { 旧单跨线, 旧单要确认话, 线变过话 } from "@/lib/enterprise
 import { 确认时跨线拒, 记确认线审计 } from "@/lib/enterprise/handover-cross-line";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 留别线话, 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
-import { 持有上限起点, 整批核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
+import { 持有上限起点, 整批核上限 } from "@/lib/project/db";
+import { 整批或不做, 整批超上限 } from "@/lib/project-core/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";

@@ -24,7 +24,7 @@ import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 恢复, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 销售初判, 撤回验证, 读线索验证 } from "@/lib/project/lead-verify";
 import { 改项目, 放回公海, 领取公海项目 } from "@/lib/project/db";
-import { 进公海清验证步 } from "@/lib/project/lead-verify-guard";
+import { 进公海清验证步 } from "@/lib/project-core/lead-verify-guard";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 补内贸线 } from "./helpers/seed-line";
 

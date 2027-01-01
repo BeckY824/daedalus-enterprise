@@ -1,4 +1,4 @@
-import type { 卡点视图, 认领行, 卡点流转 } from "./blocker";
+import type { 卡点视图, 认领行, 卡点流转 } from "@/lib/project-core/blocker";
 
 /** 给界面（客户端组件）的样子：日子排成字符串，不带创建人 id */
 export type 卡点卡 = Omit<卡点视图, "resolvedAt" | "createdAt" | "流转" | "creatorId" | "认领"> & {

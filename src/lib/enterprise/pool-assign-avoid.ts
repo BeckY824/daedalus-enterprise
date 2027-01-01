@@ -5,7 +5,8 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 公海客户放回人们 } from "@/lib/owner-log-db";
-import { 原负责人回避, 回避豁免, 冷却客户的 } from "@/lib/project/pool-owner";
+import { 回避豁免, 冷却客户的 } from "@/lib/project/pool-owner";
+import { 原负责人回避 } from "@/lib/project-core/pool-owner";
 import { 冷却起点 } from "./pool-cooldown";
 import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
 import { 分段查 } from "@/lib/sql-chunk";

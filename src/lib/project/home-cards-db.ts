@@ -16,7 +16,8 @@ import { 字典of } from "@/lib/project-core/stage-dict";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 看板的人 } from "./board-member";
 import type { Prisma } from "@/generated/prisma";
-import { 首页卡条件, 起算截的卡, 即将逾期, 即将逾期紧筛, 首页摆的卡, 在推, 即将逾期天数, type 首页卡键, type 首页卡数 } from "./home-cards";
+import { 起算截的卡, 即将逾期, 即将逾期紧筛, 首页摆的卡, type 首页卡键, type 首页卡数 } from "./home-cards";
+import { 首页卡条件, 在推, 即将逾期天数 } from "@/lib/project-core/home-cards";
 import { 统计按未收窄范围算, 按名单收窄算 } from "@/lib/enterprise/coach-scope-stats";
 import { 回收匹配们, type 回收匹配 } from "@/lib/agent/recycle-answer";
 import { 客户id集合 } from "@/lib/search-keyword";
@@ -24,7 +25,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 统计起算条件, 统计起算客户条件 } from "@/lib/enterprise/stats-start";
 import { 批次条件, type 批次筛 } from "@/lib/project-core/import-batch";
 import { 不进统计 } from "@/lib/project-core/system-created";
-import { 订单落段, 未填签约日期条件 } from "./sign-date"; import { 签约圈, 签约取数, 签约算这些人的 } from "./sign-stats-db";
+import { 订单落段, 未填签约日期条件 } from "@/lib/project-core/sign-date"; import { 签约圈, 签约取数, 签约算这些人的 } from "./sign-stats-db";
 
 /** 卡和项目页按哪一圈负责人筛：undefined = 不另筛（老板 / 总管理员、或不是企业版） */
 export async function 首页卡的人(user: { id: string; role: string }): Promise<readonly string[] | undefined> {

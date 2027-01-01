@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 首页卡的人 } from "@/lib/project/home-cards-db";
-import { 露客户条件 } from "@/lib/project/list";
+import { 露客户条件 } from "@/lib/project-core/list";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 组织 } from "./org";
 import { 条线范围of } from "./line-viewer";

@@ -23,7 +23,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { 看板的人 } from "@/lib/project/board-member";
 import { 卡点看板 } from "@/lib/project/blocker";
-import { 公海无负责人 } from "@/lib/project/pool-owner";
+import { 公海无负责人 } from "@/lib/project-core/pool-owner";
 
 const 人 = {
   总管: { id: "rs_boss", role: "ADMIN", bizRole: "director" },

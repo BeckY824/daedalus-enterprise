@@ -42,14 +42,14 @@ import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
 import { 步叫法, 痕备注 } from "@/lib/project-core/lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "@/lib/project-core/lead-verify-reopen"; import { 在等判的 } from "./lead-verify-guard";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
-import { 验证结果叫法, type 验证痕, type 线索验证, type 待复核项 } from "./lead-verify-shapes";
+import { type 待复核项 } from "./lead-verify-shapes";
+import { 验证结果叫法, type 验证痕, type 线索验证 } from "@/lib/project-core/lead-verify-shapes";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { type 待哪步 } from "@/lib/project-core/lead-verify";
 export { 验证结果叫法, type 验证痕, type 线索验证, type 待复核项 };
 
 export type 谁 = { id: string; role: string };
 export type 结果 = { ok: true; 自动推到?: string[] } | { ok: false; error: string };
-
-export type 待哪步 = "市场复核" | "销售终验" | "总管理终判" | "销售认领";
 export type 验证步 = "销售初判" | 待哪步;
 /** 痕里的步：四步之外还有撤回验证 */
 type 痕步 = 验证步 | "撤回验证";

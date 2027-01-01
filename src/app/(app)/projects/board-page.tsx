@@ -22,7 +22,7 @@ import ProjectsView from "./ProjectsViewLazy";
 import { 改项目下一步时间 } from "./actions";
 import { 项目页筛选 } from "./page-query";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
-import { 本月起止 } from "@/lib/project/home-cards";
+import { 本月起止 } from "@/lib/project-core/home-cards";
 import { 看不到的签约单数, 看不到的签约话 } from "@/lib/project/sign-stats-db";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
 

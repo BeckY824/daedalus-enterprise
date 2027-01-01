@@ -16,12 +16,12 @@
  * 联系人Id 给了就用给的（null = 不挂），不给照旧挂客户的主要联系人。
  */
 import { 认首条联系人, 归闸 } from "@/lib/enterprise/follow-contact-gate";
-import { 建时记进程 } from "./process-note";
+import { 建时记进程 } from "@/lib/project-core/process-note";
 import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "../currency";
 import { 新项目起点 } from "./first-node-db";
-import { 项目名上限, type 规整好的沟通 } from "./wizard";
-import { 新项目默认值 } from "./proj-fields";
+import { 项目名上限, type 规整好的沟通 } from "@/lib/project-core/wizard";
+import { 新项目默认值 } from "@/lib/project-core/proj-fields";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";

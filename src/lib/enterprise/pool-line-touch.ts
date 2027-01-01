@@ -1,5 +1,5 @@
 import { prisma } from "../prisma";
-import { 一批id数 } from "../project/pool-owner";
+import { 一批id数 } from "@/lib/project-core/pool-owner";
 import { 分片 } from "../sql-chunk";
 import { 看全部 } from "../team-scope";
 

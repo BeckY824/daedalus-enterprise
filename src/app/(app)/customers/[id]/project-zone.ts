@@ -27,7 +27,7 @@ import type { 项目区数据 } from "./ProjectZone";
 import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 默认页签 } from "@/lib/project/customer-detail-href";
 // 页签上写的当前节点（有结局写结局，异常写「异常 · 节点」），和客户列表「当前节点」一列同一句
-import { 节点字 } from "@/lib/project/customer-list-projects";
+import { 节点字 } from "@/lib/project-core/customer-list-projects";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 后售培育名 } from "@/lib/project-core/stage-dict";
 import { 结算金额列, 计入别币 } from "@/lib/project/order-amount";

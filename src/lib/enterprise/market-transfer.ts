@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 五种分配方式 } from "./assign-five";
 import { 带走一位, 数进手的持有项目, type 带走的 } from "@/lib/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 随客户痕 } from "@/lib/project/carry-tasks";
+import { 随客户痕 } from "@/lib/project-core/transfer-log-text";
 import { 同客户一起分记号 } from "@/lib/project-core/transfer-log-text";
 import type { 留下的活, 同事待分配条 } from "./notice-sources";
 import type { 组织 } from "@/lib/project-core/org-core";
@@ -14,7 +14,7 @@ import { 分配方式认名 } from "./assign-five-db";
 import { 市场分配进线索验证, 推回潜客培育 } from "./market-assign-node";
 import { 是重复咨询 } from "@/lib/project-core/system-created";
 import { 分段写, 分段查 } from "@/lib/sql-chunk";
-import { 算持有的项目 } from "@/lib/project/db";
+import { 算持有的项目 } from "@/lib/project-core/db";
 import { 持有上限of, 规整组织规则 } from "@/lib/project-core/org-rules";
 import { 字典of } from "@/lib/project-core/stage-dict";
 

@@ -16,7 +16,8 @@ import { 隔级才看得到, 读离职交接批, 市场进不了详情的 } from
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
 import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 露沟通判, 原负责人回避, 回避豁免, 回避下靠创建人豁免, 项目回避人们含老数据 } from "@/lib/project/pool-owner";
+import { 露沟通判, 回避豁免, 回避下靠创建人豁免, 项目回避人们含老数据 } from "@/lib/project/pool-owner";
+import { 原负责人回避 } from "@/lib/project-core/pool-owner";
 
 /**
  * 沟通行的时限标签只写事实（10-30 规则 E：不用「步步为营」那类口号，blocker-rules.ts 时限提醒of 的文字不再上界面）：

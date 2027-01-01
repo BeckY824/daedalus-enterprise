@@ -10,16 +10,12 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 分配方式叫法 } from "@/lib/enterprise/dict";
 import { 看全部 } from "@/lib/team-scope";
-import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 第一个节点, 新项目第一个节点 } from "@/lib/project-core/nodes";
 import { 批量改项目节点 } from "./node-write";
 import { 仅记录用来源 } from "@/lib/project-core/system-created";
+import { 隐藏潜客培育开着 } from "@/lib/project-core/first-node-db";
 
 export const 待分配停验证理由 = "隐藏潜客培育，待分配的新项目停在线索验证";
-
-export async function 隐藏潜客培育开着(): Promise<boolean> {
-  return (await 生效组织规则()).阶段.隐藏潜客培育 === true;
-}
 
 /** 建的时候就知道分配方式的入口：原来落在 第一个节点 的，开关开着且分配方式是「暂不分配」就落线索验证。选项.原节点 = 调用方原本要落的节点（用户在向导里手选的节点不是第一个节点就不改） */
 export async function 新项目起点(

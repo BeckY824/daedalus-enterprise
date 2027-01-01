@@ -13,7 +13,8 @@ import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } fro
 import { 只读客户 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 项目收藏了吗 } from "@/lib/favorites";
-import { 项目业务线 } from "@/lib/enterprise/assign-line"; import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能申请入组, 入组申请状态, 申请已过期, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
+import { 项目业务线 } from "@/lib/enterprise/assign-line"; import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能申请入组, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
+import { 入组申请状态, 申请已过期, 能进公海的阶段 } from "@/lib/project-core/db";
 import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
 import { 是导入项目 } from "@/lib/project-core/imported-db";
 import { 负责人候选 } from "@/lib/owners";
@@ -49,7 +50,8 @@ import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话 } from "@/lib/project-core/pool-rules";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
-import { 露沟通判, 原负责人回避, 回避豁免, 回避下靠创建人豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";
+import { 露沟通判, 回避豁免, 回避下靠创建人豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";
+import { 原负责人回避 } from "@/lib/project-core/pool-owner";
 import { 字典of, 同名们, 是交付 } from "@/lib/project-core/stage-dict";
 import { 本套位置 } from "@/lib/project-core/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";

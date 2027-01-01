@@ -4,7 +4,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 到卡, 验证落点 } from "@/lib/project/proof-card";
-import type { 待哪步 } from "@/lib/project/lead-verify";
+import type { 待哪步 } from "@/lib/project-core/lead-verify";
 import { notify } from "./notify";
 import { 读组织, 在职负责人或上级 } from "./org";
 

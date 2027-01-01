@@ -7,7 +7,7 @@
  * 只用在测转法的老用例里；确认这一步本身（不换负责人、拒收、撤回、重复发起、通知）在 tests/ent-offboard-confirm.test.ts 测
  */
 import { prisma } from "@/lib/prisma";
-import { 整批或不做 } from "@/lib/project/db";
+import { 整批或不做 } from "@/lib/project-core/db";
 import { 确认离职交接 } from "@/lib/enterprise/offboard-handover";
 import * as 真 from "@/app/(app)/projects/handover/actions";
 

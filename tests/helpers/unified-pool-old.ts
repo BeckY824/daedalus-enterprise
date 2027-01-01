@@ -15,7 +15,8 @@ import { 阶段与进程 } from "@/lib/project-core/stage-dict";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 自动掉公海 } from "@/lib/pool-db";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
-import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
+import { 回避豁免 } from "@/lib/project/pool-owner";
+import { 原负责人回避 } from "@/lib/project-core/pool-owner";
 import {
   客户定状态, 客户公海属性, 进程显示项目, 进程格, 客户入池类, 项目入池类, 入池原因文字, 归到快捷, 筛排, 没项目进程, 项目行属性,
   type 公海行, type 公海筛选, type 入池类,

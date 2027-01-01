@@ -26,7 +26,8 @@ import { dayjs } from "@/lib/utils";
 import { 已立项天数 } from "@/lib/project-core/project-fields";
 import { 回填一次 } from "./expected-deal";
 import { 数收回次数, 合收回次数, 收回次数筛 } from "@/lib/project-core/recycle-count";
-import { 认首页卡, 首页卡条件, 即将逾期, 即将逾期紧筛 } from "./home-cards";
+import { 认首页卡, 即将逾期, 即将逾期紧筛 } from "./home-cards";
+import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 首页卡的人, 暂未跟进负责人们 } from "./home-cards-db"; import { 签约圈 } from "./sign-stats-db";
 import { 字典of, 阶段与进程, 阶段们, 同名们, 归阶段的结局, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import { 本套位置 } from "@/lib/project-core/nodes";
@@ -39,7 +40,8 @@ import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 读市场身份, 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 读冷却天数, 名单天数 } from "@/lib/enterprise/return-cooldown-setting";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 历史负责人们, 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 原负责人回避 } from "./pool-owner";
+import { 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人 } from "./pool-owner";
+import { 历史负责人们, 原负责人回避 } from "@/lib/project-core/pool-owner";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 企业级别 } from "@/lib/enterprise/customer-v2";
@@ -72,6 +74,7 @@ import { 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金
 import { 认项目排序, 认列表排序, type 项目排序, 默认序, 列表默认序, 排序of, 列表排序of, 按最近改过排, 按列表默认排 } from "./list-sort-keys";
 export { 项目排序们, 认项目排序, 认列表排序, type 项目排序 } from "./list-sort-keys";
 import { 步叫法, 痕备注 } from "@/lib/project-core/lead-verify-words"; import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 露客户条件 } from "@/lib/project-core/list";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
 const 带原因的叫法: ReadonlySet<验证结果叫法> = new Set<验证结果叫法>(["初验无效", "终验无效", "无效线索"]);
@@ -239,16 +242,6 @@ export function 测试用设客户名单一次取全线(n: number) { 客户名�
 export function 测试用设一次取全行数上限(n: number) { 一次取全行数上限 = n; }
 /** 看板列头的金额合计按分取整：一次取全在内存里逐行相加、分列各取是库里 SUM，相加顺序不同、非整数金额末位会差，取整后两条路一样 */
 const 到分 = (x: number) => Math.round(x * 100) / 100;
-
-/**
- * 「露客户」（db.ts 露客户）的库里写法：客户在我读客户的范围里，或项目不在公海、负责人是我。不限定（全看得到）= null。
- * 项目列表按客户名搜、按号码筛、按客户来源算渠道时，客户不露的不算中（不然拿名字 / 号码 / 渠道试得出同事客户挂着哪些项目）；
- * 原来取回 500 条后在内存里滤，11-11 挪进 where，count 和分页才对得上
- */
-export async function 露客户条件(me: { id: string }): Promise<Prisma.ProjectWhereInput | null> {
-  const 范围 = await 客户读条件(defaultClient);
-  return 范围 ? { OR: [{ customer: 范围 as Prisma.CustomerWhereInput }, { ...项目不在公海, ownerId: me.id }] } : null;
-}
 
 /** X³ 经客户关联筛时的两份范围（T-1234）：露客户 = 按项目算；露名 = 按客户算（多认本人负责、不在公海的项目的客户）。不限定 = null */
 export async function 认人条件(me: { id: string }): Promise<{ 露客户: Prisma.ProjectWhereInput | null; 露名: Prisma.CustomerWhereInput | null }> {

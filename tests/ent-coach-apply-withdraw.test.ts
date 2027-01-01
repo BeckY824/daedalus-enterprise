@@ -30,7 +30,8 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 申请入组, 待我批的申请, 批入组申请, 撤回入组申请, 加组员, 入组申请有效天 } from "@/lib/project/db";
+import { 申请入组, 待我批的申请, 批入组申请, 撤回入组申请, 加组员 } from "@/lib/project/db";
+import { 入组申请有效天 } from "@/lib/project-core/db";
 
 const 叠 = "ap_stack"; // project_ops + coach
 const 纯教 = "ap_coach"; // coach

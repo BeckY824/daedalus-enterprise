@@ -7,13 +7,7 @@
 
 import { 不填值 } from "@/lib/enterprise/dict-kinds";
 import { 五种分配方式 } from "@/lib/enterprise/assign-five";
-
-/** 合同状态七项，顺序固定（界面下拉就按这个排） */
-export const 合同状态们 = ["起草中", "待对方确认", "待我方确认", "对方修改中", "我方修改中", "已生效", "已终止"] as const;
-export type 合同状态 = (typeof 合同状态们)[number];
-export const 默认合同状态: 合同状态 = "起草中";
-/** 必填里「合同已生效」认的那一项 */
-export const 生效的合同状态: 合同状态 = "已生效";
+import { 合同状态们, type 合同状态 } from "@/lib/project-core/proj-fields";
 
 export function 是合同状态(v: unknown): v is 合同状态 {
   return typeof v === "string" && (合同状态们 as readonly string[]).includes(v);
@@ -30,16 +24,6 @@ export function 是备货状态(v: unknown): v is 备货状态 {
 }
 /** 必填里「已备货」认的那一项（客户 11-19 定稿：备货要选到已备货才算） */
 export const 已备货的备货状态: 备货状态 = "已备货";
-/**
- * 物流状态字典（projLogistics）默认项里算「已签收」的那一项的默认名（客户 11-19 定稿：物流要选到已签收才算）。
- * 字典能改名：判的时候按这一项的默认 id 认，见 dict.ts 已签收物流状态；这里只是默认名（没建字典 / 没读库时用）
- */
-export const 默认已签收 = "已签收";
-/**
- * 物流状态字典默认项里「运输中」那一项的默认名（dict-projLogistics-1）。客户原话：「当物流状态变为运输中时必填」物流单号——
- * 所有保存入口（就地改、编辑框、完成节点框、ProjectTeam）都走 db.ts 改项目，在那里拦；判的时候按默认 id 认，见 dict.ts 运输中物流状态
- */
-export const 默认运输中 = "运输中";
 /** 运输中没填物流单号时拒存的那句话（名 = 字典里那一项现在的名字） */
 export const 运输中要单号 = (名: string) => `物流状态是「${名}」时物流单号必填，填上单号再存`;
 /** 显示用：库里空的、认不出的都当没填（null，界面写「—」） */
@@ -100,24 +84,6 @@ export function 建给谁的分配方式(负责人: string, 建的人: string): 
 export function 导入分配方式(原始行: unknown): string {
   const 文字 = (v: unknown): string => (v === null || v === undefined ? "" : typeof v === "object" ? Object.values(v as object).map(文字).join(" ") : String(v));
   return /自拓|展会/.test(文字(原始行)) ? 系统分配方式.个人自持 : 系统分配方式.自动分配;
-}
-
-/**
- * 新建项目时写进去的默认值（企业版；别的版本什么都不写，列留空，也不显示）：
- *   - 合同状态落「起草中」（V-合同状态 默认值）；
- *   - 分配方式（F-项目-15）、项目来源（渠道 id，「新建项目时默认带客户来源」）每条建项目的路都要说清：给 null = 这条路不写，在调用处写明为什么。
- * 建项目的路都得经过这里（tests/project-create-guard.test.ts 扫源码守着，11-18 复盘第 5 类：几条路默认值各缺一样）
- */
-export function 新项目默认值(
-  企业: boolean,
-  来: { 分配方式: string | null; 项目来源: string | null },
-): { contractStatus?: 合同状态; assignMode?: string; channelId?: string } {
-  if (!企业) return {};
-  return {
-    contractStatus: 默认合同状态,
-    ...(来.分配方式 ? { assignMode: 来.分配方式 } : {}),
-    ...(来.项目来源 ? { channelId: 来.项目来源 } : {}),
-  };
 }
 
 /** 显示用：库里空的、认不出的都当没填（null，界面写「—」） */

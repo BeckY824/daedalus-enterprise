@@ -10,13 +10,14 @@
 import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "../currency";
 import { 第一个节点 } from "@/lib/project-core/nodes";
-import { 新项目起点, 隐藏潜客培育开着 } from "./first-node-db";
+import { 新项目起点 } from "./first-node-db";
+import { 隐藏潜客培育开着 } from "@/lib/project-core/first-node-db";
 import { 分配方式叫法 } from "../enterprise/dict";
 import { 新项目第一个节点 } from "@/lib/project-core/nodes";
 
 const 验证起点节点 = 新项目第一个节点(true, true).node;
-import { 项目名上限 } from "./wizard";
-import { 新项目默认值 } from "./proj-fields";
+import { 项目名上限 } from "@/lib/project-core/wizard";
+import { 新项目默认值 } from "@/lib/project-core/proj-fields";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 系统建项目分配方式, type 建给自己记 } from "./self-assign-mode";
 import { 看全部 } from "../team-scope";

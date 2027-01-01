@@ -16,7 +16,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 没设业务角色, 能领公海, 只读角色, 能进设置, 能看项目, 权限项目选, 带已加入, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
-import { 历史负责人 } from "./pool-owner";
+import { 历史负责人 } from "@/lib/project-core/pool-owner";
 import { 项目管不了话, 写入人管不了话, 推进下一步, 改过下一步, type 撤销指引 } from "@/lib/project-core/profile-undo-hint";
 import { 原负责人挡着 } from "./pool-owner";
 import { 合同锁列, 合同锁着 } from "./node-back";

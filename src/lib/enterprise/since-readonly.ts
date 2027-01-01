@@ -5,7 +5,7 @@
  */
 import { getSetting } from "@/lib/settings";
 import { 超时转生效key, 历史起算key } from "@/lib/enterprise/reply-overdue";
-import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project/lead-verify-timeout";
+import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project-core/lead-verify-timeout";
 
 export type 起算键 = "超时转" | "历史起算" | "验证时限" | "初判计时" | "九十拍";
 export type 起算时刻们 = {

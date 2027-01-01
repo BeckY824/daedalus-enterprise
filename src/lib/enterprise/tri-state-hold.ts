@@ -29,7 +29,7 @@ import { 定沟通方式, 定发起主体 } from "./dict";
 import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "./permissions";
 import { notify } from "./notify";
 import { 按能开发, 没负责人找 } from "./notice-open";
-import { 系统写沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
+import { 系统写沟通挂哪个项目 } from "@/lib/project-core/follow-needs-project";
 import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 通知里的客户名 } from "./notice-mask";
 

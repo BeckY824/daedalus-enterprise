@@ -11,7 +11,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 复盘负责人of } from "./board-member";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 签约归谁条件, 签约记着是 } from "@/lib/project-core/sign-owner";
-import { 项目订单落段 } from "./sign-date";
+import { 项目订单落段 } from "@/lib/project-core/sign-date";
 
 type 人们 = string | readonly string[];
 const 列 = (人: 人们): readonly string[] => (typeof 人 === "string" ? [人] : 人);

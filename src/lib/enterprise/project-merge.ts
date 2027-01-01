@@ -42,7 +42,7 @@ import { 终止合并异议, 通知合并异议终止 } from "./objection-merge"
 import { 异议链接, 异议期天数 } from "./objection-core";
 import type { EntTransferObjection } from "@/generated/prisma";
 import { 项目单, 项目合并撤回天数, 项目合并单们, 项目合并验证步 } from "./project-merge-guard";
-import { 生效的合同状态 } from "@/lib/project/proj-fields";
+import { 生效的合同状态 } from "@/lib/project-core/proj-fields";
 import { 已开票拦合并, 已开票不能合并 } from "@/lib/project-core/invoiced-words";
 import { 结算拦合并, 结算已确认不能合并 } from "@/lib/project-core/settle-words";
 import { 在潜客培育, 培育计划来源, 撤培育计划 } from "@/lib/project-core/nurture-plan";

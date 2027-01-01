@@ -15,12 +15,14 @@ import { 合同格有合同话, 生效份数 } from "@/lib/project/contract-card
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 预计金额名, 预计金额置灰原因 } from "@/lib/project-core/settle-names";
 import { dayjs, 成员选项, 独自一人, type 可选成员 } from "@/lib/utils";
-import { 项目名上限, 备注上限 } from "@/lib/project/wizard";
+import { 备注上限 } from "@/lib/project/wizard";
+import { 项目名上限 } from "@/lib/project-core/wizard";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import AddressInput, { 空地址 } from "@/components/AddressInput";
 import { 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 详细地址上限, 详细地址提示, 成交需求上限, type 项目成交钱 } from "@/lib/project/profile-rules";
-import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
+import { 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
+import { 合同状态们 } from "@/lib/project-core/proj-fields";
 import { 空值符 } from "@/lib/empty-value";
 import { 线下拉选项, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
 import { useLineLock } from "@/components/use-line-lock";

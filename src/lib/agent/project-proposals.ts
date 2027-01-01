@@ -12,7 +12,7 @@ import { 默认钟点已过 } from "./default-clock";
 import { 步叫法 } from "@/lib/project-core/lead-verify-words";
 import { 解析下一步时间, 补默认钟点 } from "@/lib/project-core/next-step-time";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
-import { 认签约日期 } from "@/lib/project/sign-date";
+import { 认签约日期 } from "@/lib/project-core/sign-date";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP } from "../constants";
 import { 是币种 } from "../currency";
 import { 卡上编号 } from "../follow-method";

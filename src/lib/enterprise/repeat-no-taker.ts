@@ -9,7 +9,7 @@ import { 读的我, 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { FOLLOW_TYPE_MAP } from "@/lib/constants";
-import type { 规整好的沟通 } from "@/lib/project/wizard";
+import type { 规整好的沟通 } from "@/lib/project-core/wizard";
 import type { 组织 } from "@/lib/project-core/org-core";
 import type { 认好的对接人 } from "./dedupe-claim";
 import { 没建记台账, type 未建线索记录 } from "./dupe-ledger";

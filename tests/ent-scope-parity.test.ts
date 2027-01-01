@@ -30,7 +30,7 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 读项目列表 } from "@/lib/project/list";
 import { 数首页卡, 首页卡的人 } from "@/lib/project/home-cards-db";
-import { 本月起止 } from "@/lib/project/home-cards";
+import { 本月起止 } from "@/lib/project-core/home-cards";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { beijingDay } from "@/lib/business-clock";

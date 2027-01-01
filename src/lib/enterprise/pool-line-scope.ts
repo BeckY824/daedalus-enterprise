@@ -6,7 +6,8 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 原负责人回避, 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
+import { 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
+import { 原负责人回避 } from "@/lib/project-core/pool-owner";
 import { 创建人算市场成员 } from "./creator-market";
 import { 权限组织 } from "./org";
 import { 冷却起点 } from "./pool-cooldown";

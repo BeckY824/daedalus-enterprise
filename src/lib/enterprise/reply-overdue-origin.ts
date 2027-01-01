@@ -1,5 +1,6 @@
 /** 超时起算：一行换人留痕算不算「别人把它分给他」（从 reply-overdue.ts 拆出，纯函数，规矩见那份文件头） */
-import { 待办痕头, 公海分配痕, 线索公海分配痕, 手动转让痕 } from "@/lib/project/carry-tasks";
+import { 待办痕头 } from "@/lib/project-core/carry-tasks";
+import { 公海分配痕, 线索公海分配痕, 手动转让痕 } from "@/lib/project-core/transfer-log-text";
 
 /** 分配基准 要看的换人留痕几列（ProjectNodeLog kind transfer / pool-claim） */
 export type 换人痕 = { kind: string; userId: string; reason: string | null; fromOwnerId: string | null; toOwnerId: string | null; at: Date };

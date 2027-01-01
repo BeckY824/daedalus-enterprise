@@ -14,8 +14,8 @@ import { 冷却内容不显示, type 沟通行 } from "./cooldown-talk-hide";
 import { 收起话, 沟通给看档 } from "./pool-line-scope";
 import type { 谁 } from "./permissions";
 import { 别线内容不显示 } from "./pool-line-view";
-import type { 卡点视图 } from "@/lib/project/blocker";
-import type { 线索验证 } from "@/lib/project/lead-verify";
+import type { 卡点视图 } from "@/lib/project-core/blocker";
+import type { 线索验证 } from "@/lib/project-core/lead-verify-shapes";
 
 export const 打码不能存话 = "号码是打码后的样子，不能存：把带星号的地方删掉或重写；要留着原号码，客户在公海请先领取再改，已经领取的刷新后再改";
 

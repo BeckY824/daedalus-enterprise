@@ -28,7 +28,8 @@ import { 看全部, 客户读条件, 项目读条件, 现在的限定 } from "@/
 import { 仅创建或市管 as 仅创建或市管库 } from "./market-built-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 露客户, 看得到的客户, 能改项目下一步时间 } from "@/lib/project/db";
-import { 能往项目记沟通, 能记售后回访, 售后客户, 按最近在跟排, 最近在跟们 } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/project/follow-needs-project";
+import { 按最近在跟排, 最近在跟们 } from "@/lib/project-core/follow-needs-project";
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户名下交付结清 } from "@/lib/project-core/after-sale";

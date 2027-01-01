@@ -11,7 +11,7 @@ import { 规整组织规则, type 组织规则 } from "@/lib/project-core/org-ru
 import { 建议必填, 节点必填, 还差, 必填叫法, 必填项名们, type 必填数据, type 必填项 } from "@/lib/project/required";
 import { 节点超时天数, 超时回收日 } from "@/lib/project-core/timeout";
 import { 企业版字典, 同名们 } from "@/lib/project-core/stage-dict";
-import { 生效的合同状态 } from "@/lib/project/proj-fields";
+import { 生效的合同状态 } from "@/lib/project-core/proj-fields";
 
 const 九个 = ["潜客培育", "线索验证", "线索推进", "明确需求", "共识方案", "成交推进", "签约审批", "签订合同", "首款支付"];
 const 六十 = Object.fromEntries(九个.map((n) => [n, 60]));

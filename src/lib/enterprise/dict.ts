@@ -21,7 +21,7 @@ import { 没设业务角色, 没业务角色不能新建话 } from "./permission
 import { 规则开着 } from "./rules";
 import { 规则名话 } from "./rules-table"; import { 每人限额能用 } from "./paid-assign";
 import { 方式对类型, 补的方式 } from "@/lib/follow-method";
-import { 默认已签收, 默认运输中 } from "@/lib/project/proj-fields";
+import { 默认已签收, 默认运输中 } from "@/lib/project-core/proj-fields";
 import { 是状态类 } from "./status-dict";
 import { 状态类改项, 加项挡 } from "./status-dict-write";
 import { 按名认的项话, 是锁死字典, 锁死加项话, 锁死停用话 } from "./dict-lock";

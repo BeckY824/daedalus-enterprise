@@ -1,5 +1,5 @@
 /** T-1457：项目名跟着客户名走。跟没跟只看两格现值（空着、或等于客户名截到上限 = 在跟），草稿不用多存标记 */
-import { 项目名上限 } from "@/lib/project/wizard";
+import { 项目名上限 } from "@/lib/project-core/wizard";
 import { 待补名 } from "@/lib/enterprise/customer-name-rule";
 import { 向导客户地址值, type 向导客户地址 } from "./WizardCustomerAddress";
 import type { 稿 } from "./wizard-draft-type";

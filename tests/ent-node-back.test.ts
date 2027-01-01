@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 有账不能退话, 合同锁退话 } from "@/lib/project/node-back-gate";
-import { 隐藏潜客培育不能进 } from "@/lib/project/db";
+import { 隐藏潜客培育不能进 } from "@/lib/project-core/db";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 取项目补画像记录们, 取撤销现况 } from "@/lib/project/profile-receipts";

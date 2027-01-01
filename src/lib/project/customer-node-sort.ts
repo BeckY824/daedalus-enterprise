@@ -2,7 +2,8 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
-import { 最近有动静的, 我能看的项目们 } from "./customer-list-projects";
+import { 我能看的项目们 } from "./customer-list-projects";
+import { 最近有动静的 } from "@/lib/project-core/customer-list-projects";
 import { 进程位of } from "./sort-extra";
 import type { 谁 } from "@/lib/enterprise/permissions";
 

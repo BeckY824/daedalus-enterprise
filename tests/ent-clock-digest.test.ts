@@ -25,7 +25,8 @@ import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
 import { 挂起移交作废, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 钟上扫库检测 } from "@/lib/enterprise/scan-notice";
-import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project/lead-verify-timeout";
+import { 验证时限扫一遍, 验证时限通知种类 } from "@/lib/project/lead-verify-timeout";
+import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project-core/lead-verify-timeout";
 import { 销售初判 } from "@/lib/project/lead-verify";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";

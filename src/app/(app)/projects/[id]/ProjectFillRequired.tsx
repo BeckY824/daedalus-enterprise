@@ -22,9 +22,10 @@ import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/enter
 import { 必填叫法, 去掉宽的, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
 import { 清掉约话 } from "@/components/OldAppointment";
 import { 财务等待话 } from "@/lib/project-core/wait-words";
-import { 项目名上限 } from "@/lib/project/wizard";
+import { 项目名上限 } from "@/lib/project-core/wizard";
 import { 成交需求上限 } from "@/lib/project/profile-rules";
-import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, 生效的合同状态, 已备货的备货状态 } from "@/lib/project/proj-fields";
+import { 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, 已备货的备货状态 } from "@/lib/project/proj-fields";
+import { 合同状态们, 生效的合同状态 } from "@/lib/project-core/proj-fields";
 import type { 钱格值 } from "@/lib/project-core/inline-edit";
 import {
   归类, 客户格, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 底价现在的币, 底价跟着哪格, 底价填时的币, 存完怎么走, 按目录排, 要带出单号, 要带出需求类型,

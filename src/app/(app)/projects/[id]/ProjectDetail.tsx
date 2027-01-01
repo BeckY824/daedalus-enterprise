@@ -93,7 +93,8 @@ import type { 关着可开票格 } from "@/packs/project-cards"; import { 成交
 import { 待核角标字, 待核角标说明 } from "@/lib/project-core/amount-pending-words";
 import { 已开票撤回天数, type 已开票格 } from "@/lib/project-core/invoiced-words";
 import StockWhere, { 备货下拉 } from "./StockWhere";
-import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
+import { 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
+import { 合同状态们, 默认运输中 } from "@/lib/project-core/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动 } from "@/lib/project-core/inline-edit"; import { 文字格看到的, type 刚存的 } from "@/lib/project-core/edit-seen";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";

@@ -18,7 +18,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { businessDayjs } from "@/lib/business-clock";
-import { 随客户痕 } from "@/lib/project/carry-tasks";
+import { 随客户痕 } from "@/lib/project-core/transfer-log-text";
 import { 人工待补种类, 是补发来的 } from "./invalid-makeup";
 import { 直属上级of, 虚线上级of, type 组织 } from "@/lib/project-core/org-core";
 import { 能分配线索, 能拨参与暂停, 是系统管理员, 不能当负责人话 } from "./permissions";

@@ -78,8 +78,3 @@ export function 记沟通阶段问题(input: { 阶段?: unknown }, p: { phase: s
   if (input.阶段 !== p.phase) return `项目现在在${p.phase}阶段，沟通只能记在${p.phase}阶段`;
   return null;
 }
-
-/** 记下这条沟通的阶段（replied 11-05 起界面不再问，一律 false，列留着不删）；不是企业版不写 */
-export async function 记沟通标记(tx: Prisma.TransactionClient, followUpId: string, projectId: string, phase: string, replied: boolean): Promise<void> {
-  await tx.entFollowUpMark.create({ data: { followUpId, projectId, phase, replied } });
-}

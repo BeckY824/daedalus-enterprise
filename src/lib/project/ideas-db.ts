@@ -12,7 +12,8 @@ import { 权限项目选 } from "@/lib/enterprise/permissions";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 在推项目条件 } from "@/lib/project-core/active";
-import { 待核算数, 订单展示金额, 订单金额列 } from "./order-amount";
+import { 待核算数, 订单展示金额 } from "./order-amount";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
 import { 想法规则, 北京日, 出想法, type 想法料, type 想法偏好 } from "@/lib/project-core/ideas-rules";
 
 const 天 = 86_400_000;

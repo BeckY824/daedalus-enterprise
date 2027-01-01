@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 项目口 } from "@/packs/project-steps";
-import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
+import { 验证中不能改派 } from "@/lib/project-core/lead-verify-guard";
 
 /** 撤回合并：挪回 B 的项目回合并前的负责人（T-1437）；在公海、验证中、原负责人已停用的留给现在的人，记进没还原 */
 export async function 还项目负责人(tx: Prisma.TransactionClient, id: string, 原: string, 操作人: string, 留下: (类: string, ids: string[], 原因: string) => void) {

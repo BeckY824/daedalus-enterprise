@@ -31,10 +31,12 @@ import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import { 有效线索节点 } from "./stage-gates";
 import { 本人提醒, 上级提醒, 代判提醒, type 提醒话 } from "@/lib/project-core/lead-verify-words";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import { 实际待, 无效交给, 能拍板, type 待哪步 } from "./lead-verify";
+import { 实际待, 无效交给, 能拍板 } from "./lead-verify";
+import { type 待哪步 } from "@/lib/project-core/lead-verify";
 import { 打得开项目的 } from "./customer-detail-direct";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 跨并暂停中的项目, 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
+import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project-core/lead-verify-timeout";
 
 export const 验证时限通知种类 = "验证时限";
 type 钟步 = "市场复核" | "销售终验" | "总管理终判";
@@ -48,17 +50,6 @@ export function 起钟时刻(步: 钟步, v: 验证行): Date | null {
   if (步 === "销售终验") return v.reviewedAt;
   return v.salesAck === "提交异议" ? v.ackedAt : v.verifiedAt;
 }
-
-/** 本钟的生效时刻存在这一行（Setting，ISO 时刻；坏了不覆盖，这一遍按现在算） */
-export const 验证时限生效key = "enterprise.lead_verify_timeout.since";
-/**
- * E-1006 两个独立生效记录（照 超时转生效key 写法：第一次运行时写入当时时刻，不写日历日期；坏值不覆盖、按现在算）：
- *   初判计时 = 销售初判这一步开始计时（起钟早于它的老线索不进初判计时）；
- *   90 拍代判 = 30/60/90 新节拍和 90 拍代判（起钟早于它的在途行仍按原 60 分钟提醒、再 30 分钟再提醒，不进 90 拍）。
- * 上线那一刻起，只有之后新进入这一步的才走新规矩，不会一部署就群发。
- */
-export const 初判计时生效key = "enterprise.lead_verify_timeout.initial_since";
-export const 九十拍生效key = "enterprise.lead_verify_timeout.nudge90_since";
 /** E-1017 补发（90 后再提醒销售 + 直属上级一次）的生效记录：首遍扫描记下当时时刻；上线前已发过 90 的不补发 */
 export const 补发生效key = "enterprise.lead_verify_timeout.remind_since";
 const 记过坏值 = new Map<string, string>();

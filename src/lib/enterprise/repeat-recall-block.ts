@@ -4,9 +4,9 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 能进公海的阶段 } from "@/lib/project/db";
+import { 能进公海的阶段 } from "@/lib/project-core/db";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
-import { 客户验证中不能放公海 } from "@/lib/project/lead-verify-guard";
+import { 客户验证中不能放公海 } from "@/lib/project-core/lead-verify-guard";
 import { 有同事在推的客户 } from "./colleague-projects";
 import { 交接中的客户 } from "./handover-db";
 

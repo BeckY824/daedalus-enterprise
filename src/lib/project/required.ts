@@ -16,7 +16,8 @@
  */
 import { 团队版字典, 同名们, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
-import { 生效的合同状态, 是备货状态, 已备货的备货状态, 默认已签收 } from "./proj-fields";
+import { 是备货状态, 已备货的备货状态 } from "./proj-fields";
+import { 生效的合同状态, 默认已签收 } from "@/lib/project-core/proj-fields";
 import { 财务加的齐了, 财务免了, 加固定必填, 有固定必填, type 财务必填数据 } from "./finance-board/required-slots";
 import { 项目算哪个渠道 } from "../enterprise/channel-name";
 import { 必填项们, 必填项名们, 能配必填的节点, type 必填项 } from "@/lib/project-core/required-catalog";

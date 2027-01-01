@@ -36,7 +36,7 @@ import { appendFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import { 仅记录用补建批次前缀, 仅记录用阶段 as 培育阶段, 仅记录用节点 as 培育节点 } from "@/lib/project-core/system-created";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 默认合同状态 } from "@/lib/project/proj-fields";
+import { 默认合同状态 } from "@/lib/project-core/proj-fields";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 
 const 脚本 = "ent-x147-nurture-backfill.ts";

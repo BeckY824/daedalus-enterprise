@@ -6,7 +6,7 @@
  *   晚于建单日的可以补（先建单后签约是正常的，界面也只禁未来日期），返回晚了几天。界限全部取库里的字段，不写死日历日期。
  */
 import { beijingDay } from "../src/lib/business-clock";
-import { 认签约日期 } from "../src/lib/project/sign-date";
+import { 认签约日期 } from "@/lib/project-core/sign-date";
 
 export const 要人看类 = ["没写是签订日期", "标签前有别的字", "缺年份", "写不全", "多个日期", "日期不存在", "晚于今天", "晚于结清", "早于业务起始"] as const;
 export type 要人看 = (typeof 要人看类)[number];

@@ -6,7 +6,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
-import { 整批或不做, 整批超上限 } from "@/lib/project/db";
+import { 整批或不做, 整批超上限 } from "@/lib/project-core/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { defaultClient } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";

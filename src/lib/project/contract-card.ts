@@ -13,7 +13,6 @@ export const 作废原因必填话 = "作废要写原因";
 export const 生效份数 = (们: readonly unknown[]) => 们.filter((c) => (c as { status?: string }).status === "生效").length;
 export const 合同格有合同话 = (n: number) => (n ? `这个项目有 ${n} 份合同，请在项目里改` : "这个项目的合同都作废了，请在项目里改");
 export const 合同格跳转话 = "合同金额取自下面的合同，点这里去合同卡改";
-export const 作废原因选项 = ["签错了", "客户取消", "重新签订", "金额调整"] as const;
 
 export type 合同卡条 = 合同行 & { createdAt: string };
 export type 合同卡数据 = {

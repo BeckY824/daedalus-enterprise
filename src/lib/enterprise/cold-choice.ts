@@ -35,7 +35,7 @@ import { 读冷项目们 } from "./tri-state-detail";
 import { 通知里的客户名 } from "./notice-mask";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 等复核的 } from "@/lib/project/lead-verify-guard";
+import { 等复核的 } from "@/lib/project-core/lead-verify-guard";
 import { 冷档of, 冷项目新口径开关, 冷项目客户条件 } from "./cold-days";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
 

@@ -3,7 +3,7 @@
  * 判法同备注那格（教练文字打码）：自己名下、下属、进了组的给全；自己写的沟通给全；别的客户挂过来的沟通按那位客户判。
  * 只改给人看的，库里仍是原文；沟通就地改交回来的由 沟通公海码换回 换回原文。
  */
-import type { 线索验证 } from "@/lib/project/lead-verify";
+import type { 线索验证 } from "@/lib/project-core/lead-verify-shapes";
 import { 名字打码器, 教练文字打码 } from "./name-mask";
 import { 公海附件名 } from "./pool-attach-name";
 import { 卡点逐格打, 验证逐格打 } from "./pool-mask-restore";

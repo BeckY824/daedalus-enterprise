@@ -10,9 +10,11 @@ import { 只看换话 } from "@/lib/enterprise/permissions";
 import { 挡字段 } from "@/lib/enterprise/field-perm";
 import { 能管项目 } from "./db";
 import type { Prisma } from "@/generated/prisma";
-import { 认签约日期, 签约日显示, 老订单落段, 老订单当留痕, 订单清空话 } from "./sign-date";
+import { 老订单当留痕, 订单清空话 } from "./sign-date";
+import { 认签约日期, 签约日显示, 老订单落段 } from "@/lib/project-core/sign-date";
 import { 项目口 } from "@/packs/project-steps";
-export { 订单落段, 按签约日落 } from "./sign-date"; // 取数口径只认这一个入口
+export { 按签约日落 } from "./sign-date";
+export { 订单落段 } from "@/lib/project-core/sign-date"; // 取数口径只认这一个入口
 
 type 谁 = { id: string; name: string; role: string };
 type 结果 = { ok: true; 变了: boolean; customerId: string } | { ok: false; error: string };

@@ -17,7 +17,7 @@
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避, 项目读条件 } from "@/lib/team-scope";
-import { 岗位账号公海页 } from "@/lib/project/finance-board/post-scope";
+import { 岗位账号公海页 } from "@/lib/project-core/finance-board/post-scope";
 import { 只警告一次 } from "./pool-warn-once";
 import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
 import { type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
@@ -45,7 +45,8 @@ import { 公海按线开着 } from "./pool-by-line-switch";
 import { 公海别线的, 公海操作限线 } from "./pool-line-guard";
 import { 别线公海客户们, 非别线公海客户条件 } from "./pool-line-view";
 import { 权限组织 } from "./org";
-import { 原负责人回避, 回避豁免, 一批id数 } from "@/lib/project/pool-owner";
+import { 回避豁免 } from "@/lib/project/pool-owner";
+import { 原负责人回避, 一批id数 } from "@/lib/project-core/pool-owner";
 import type { Prisma } from "@/generated/prisma";
 import { 公海名单条件, 公海名单候选, type 公海名单筛 } from "@/lib/project/list";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";

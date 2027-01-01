@@ -10,7 +10,7 @@ import { 有同事在推的客户, 同事在推不能删话, 同事在推项目�
 import { 交接中的客户 } from "./handover-db";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
-import { 客户的项目数 } from "@/lib/project/db";
+import { 客户的项目数 } from "@/lib/project-core/db";
 
 /** 拦法不过：抛它，整笔回滚；message 就是给人看的话 */
 export class 客户删除阻塞 extends Error {}

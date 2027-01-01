@@ -29,7 +29,8 @@ import { 阶段与进程 } from "@/lib/project-core/stage-dict";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 自动掉公海 } from "@/lib/pool-db";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
-import { 原负责人回避, 回避豁免, 一批id数 } from "@/lib/project/pool-owner";
+import { 回避豁免 } from "@/lib/project/pool-owner";
+import { 原负责人回避, 一批id数 } from "@/lib/project-core/pool-owner";
 import type { Prisma } from "@/generated/prisma";
 import { 公海名单条件, 公海名单候选, type 公海名单筛 } from "@/lib/project/list";
 import {

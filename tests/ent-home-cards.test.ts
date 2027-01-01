@@ -21,7 +21,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 认首页卡, 本月起止, 即将逾期, 即将逾期粗筛, 首页卡条件, 首页卡键们, 首页卡口径, 首页摆的卡, 首页卡色, 首页卡链接, type 首页卡键 } from "@/lib/project/home-cards";
+import { 认首页卡, 即将逾期, 首页卡键们, 首页卡口径, 首页摆的卡, 首页卡色, 首页卡链接, type 首页卡键 } from "@/lib/project/home-cards";
+import { 本月起止, 即将逾期粗筛, 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 数首页卡 as 数卡 } from "@/lib/project/home-cards-db";
 import { 数提醒 } from "@/lib/reminders-db";
 import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
@@ -32,7 +33,7 @@ import { 字典of } from "@/lib/project-core/stage-dict";
 import { dayjs } from "@/lib/utils";
 import { setSetting } from "@/lib/settings";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 订单落段, 项目订单落段 } from "@/lib/project/sign-date";
+import { 订单落段, 项目订单落段 } from "@/lib/project-core/sign-date";
 
 const 开超时 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: {} } };
 /** 首页摆的四张 */

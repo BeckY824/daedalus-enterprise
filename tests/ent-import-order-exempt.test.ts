@@ -38,7 +38,7 @@ import { 做项目卡 } from "@/lib/agent/apply-project";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 import { 历史分析来源, 历史成交无合同来源, 重复咨询来源, 仅记录用来源 } from "@/lib/project-core/system-created";
-import { 公海无负责人 } from "@/lib/project/pool-owner";
+import { 公海无负责人 } from "@/lib/project-core/pool-owner";
 import { 是导入来源标记 } from "@/lib/project-core/imported";
 import { 是导入项目, 导入项目ids } from "@/lib/project-core/imported-db";
 import { 豁免节点必填, 项目按必填走 } from "@/lib/project/required";

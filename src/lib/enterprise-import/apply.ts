@@ -50,7 +50,7 @@ import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-t
 import { 无负责人占位邮箱, 是历史创建人账号 } from "../pool";
 import { 无负责人占位Id } from "../no-owner-db";
 import { 同号标题, 同号只记备注 } from "../enterprise/same-number-collab";
-import { 公海无负责人 } from "../project/pool-owner";
+import { 公海无负责人 } from "@/lib/project-core/pool-owner";
 import { 线索建项目 } from "../project/from-lead";
 import { 沟通没对上项目话, 沟通客户在公海话 } from "./left-text";
 import { 记出公海待补, 回公海收回培育, 补待补的, 导入沟通挂潜客培育, 沟通补建数, 沟通项目跟着客户, 客户在公海 } from "./nurture-rows";
