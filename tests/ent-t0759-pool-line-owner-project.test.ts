@@ -40,7 +40,7 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
-import PoolLineReadonly from "@/app/(app)/customers/[id]/PoolLineReadonly";
+import PoolLineReadonly from "@/components/customer/PoolLineReadonly";
 import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { 改项目节点, 看板补必填料 } from "@/app/(app)/projects/actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";

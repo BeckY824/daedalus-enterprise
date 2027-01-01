@@ -34,7 +34,7 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { resetAiQuota, AI_LIMIT } from "@/lib/ai-quota";
 import { 认父记录 } from "@/app/api/attachments/access";
-import PoolLineReadonly from "@/app/(app)/customers/[id]/PoolLineReadonly";
+import PoolLineReadonly from "@/components/customer/PoolLineReadonly";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 
 const 老板 = "dp_boss";
