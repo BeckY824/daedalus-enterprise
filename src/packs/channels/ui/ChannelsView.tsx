@@ -514,11 +514,18 @@ function ChannelsView({
       */
       title: "渠道", key: "name", dataIndex: "name", width: 名列宽, 最小宽: 判开 ? 140 : 156, 常驻: true,
       render: (v: string, r) => {
-        const 按钮 = <button type="button" className={`link-plain link-strong chan-name${r.历史专用 ? " chan-shrink" : ""}`} title={v} aria-label={`${v} 的详情`} aria-haspopup="dialog" onClick={() => 看详情(r.id)}>{v}</button>;
+        const 按钮 = <button type="button" className={`link-plain link-strong chan-name${r.历史专用 || (判开 && r.余额?.some((x) => x.低)) ? " chan-shrink" : ""}`} title={v} aria-label={`${v} 的详情`} aria-haspopup="dialog" onClick={() => 看详情(r.id)}>{v}</button>;
+        // 余额列在 1200–1599 宽默认收起（市场判定开着时），收起时低余额标到名字旁（显隐在 chan-default-cols.css）
+        const 低标 = 判开 && !无统计(r) && r.余额?.some((x) => x.低);
         const 名行 = r.历史专用 ? (
           <span className="chan-tags">
             {按钮}
             <Tooltip title="历史专用：只承载历史客户，不进按渠道的统计"><Tag>历史专用</Tag></Tooltip>
+          </span>
+        ) : 低标 ? (
+          <span className="chan-tags">
+            {按钮}
+            <Tag color="error" className="chan-bal-tag chan-low-mini">余额低</Tag>
           </span>
         ) : 按钮;
         const 下行 = [启用着(r) ? "" : r.active ? 渠道状态文字(r) : "已停用", 副行(r)].filter(Boolean).join(" · ");
