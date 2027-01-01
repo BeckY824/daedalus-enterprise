@@ -15,6 +15,7 @@
   "packs/feishu/lib/feishu-write-mark.ts": 1,
   "packs/finance/lib/agent/commission-unfixed.ts": 1,
   "packs/finance/lib/agent/payment-direct.ts": 1,
+  "packs/finance/lib/base-price-log-mask.ts": 2,
   "packs/finance/lib/base-price-required.ts": 2,
   "packs/finance/lib/board/accept-day.ts": 9,
   "packs/finance/lib/board/base-price-tell.ts": 1,
