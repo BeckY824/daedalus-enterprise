@@ -285,7 +285,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               {名单展开(h)}
               {项目名单(h)}
               {/* 原因只写这一处（展开的名单里不再带一遍）：单转项目常显，客户的单展开名单时看得到 */}
-              {h.kind === "转让" && h.reason && (h.项目们 || 展开名单.has(h.id)) && <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-why-${h.id}`}>{`转让原因：${h.reason}`}</div>}
+              {h.kind === "转让" && h.reason && (h.项目们 || 展开名单.has(h.id) || !h.客户.length) && <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-why-${h.id}`}>{`转让原因：${h.reason}`}</div>}
               {错[h.id] && <div className="cu-ho-err sc-panel-full" role="alert">{错[h.id]}</div>}
             </div>
           ))}

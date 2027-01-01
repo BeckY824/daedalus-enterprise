@@ -214,6 +214,8 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
 :root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn::after { content: ""; position: absolute; inset: 0 -16px; }
 /* 省略号改由按钮里那层字做：按钮自己要露出 ::after（它带着 nst-text 的 overflow:hidden 会把撑出去的点击区裁掉） */
 :root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 到明年的会写年份，一行放不下就折成两行，不截掉「几日」（T-1860） */
+:root:root .ant-table-cell.dl-col-nextStepAt .nst-wrap > .nst-btn.ant-btn > span { white-space: normal; text-wrap: balance; }
 
 /* ---------- 手机外壳点击区 ≥ 44（UI-18，1216A） ----------
    范围（1216A-75 第 4 条）：只限外壳 / 首页 / 铃铛——首页输入框下那排钮（.cli-bar2 .cli-tool）、铃铛和「待办」抽屉的关闭钮；手机卡片列表的「选择 / 全选本页 / 排序」和批量条的 ×（T-0736）；
