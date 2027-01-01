@@ -33,7 +33,7 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 等日志齐 } from "./query-log";
 import { 看全部, 读的我 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 今天界线 } from "@/lib/reminders";

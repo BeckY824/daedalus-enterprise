@@ -8,7 +8,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 
 type Tx = Prisma.TransactionClient;
 export const 有已确认回款话 = "已有回款、发货或开票记录，不能彻底删除";

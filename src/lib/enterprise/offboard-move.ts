@@ -17,7 +17,7 @@ import { 换负责人 } from "@/lib/project-core/owner-write";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 进出公海重算 } from "@/lib/biz-core/cust-status-auto-db";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 历任口 } from "@/packs/channel-tenure-steps";
 import { 搬归属 } from "@/lib/packs-paused";
 

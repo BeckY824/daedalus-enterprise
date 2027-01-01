@@ -23,7 +23,7 @@ import { 号码撞上, 分类撞客户 } from "@/lib/enterprise/dupe-ledger";
 import { 查号码 } from "@/actions/number-actions";
 import { 记撞号确认, 审二次新建 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 
 const 号码 = "13900001380";
 let 负责人 = "";

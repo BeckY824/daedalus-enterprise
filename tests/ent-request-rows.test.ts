@@ -52,7 +52,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 看全部 } from "@/lib/team-scope";
 import { 看得到金额 } from "@/packs/finance/lib/fee-values";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 看已删, 看待确认 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删, 看待确认 } from "@/lib/soft-delete-core";
 
 describe("同一次打开里按 id 取一行（T-1759）", () => {
   it("同一行只查一次；拿到的是复制件", async () => {

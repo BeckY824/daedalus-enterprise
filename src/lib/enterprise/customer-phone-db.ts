@@ -12,7 +12,7 @@ import { 全公司查号, 回收站里查号, 回收站里有提示, 撞号结�
 import { 公海话按角色 } from "./pool-say";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 跨类键 } from "./contact-dedupe";
-import { 清微信 } from "@/lib/biz-core/contact-format";
+import { 清微信 } from "@/lib/contact-format";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 

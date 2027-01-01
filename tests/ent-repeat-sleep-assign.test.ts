@@ -27,7 +27,7 @@ import { 冷却设置键 } from "@/lib/biz-core/return-cooldown";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";

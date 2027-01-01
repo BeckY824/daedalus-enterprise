@@ -31,7 +31,7 @@ import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 算看板, 看板时段, 榜链接, 自定义, type 档 } from "@/packs/channels/lib/channel-dash";
 import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
 import { 历史分析来源, 仅记录用来源, 补建批次 } from "@/lib/project-core/system-created";
-import { 设待认领起点 } from "@/lib/project-core/pending-claim-start";
+import { 设待认领起点 } from "@/lib/pending-claim-start";
 import { 日期段界 } from "@/lib/custom-date-range";
 import { 北京时刻 } from "./helpers/beijing-date";
 

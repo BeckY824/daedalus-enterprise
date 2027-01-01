@@ -2,7 +2,7 @@
 import type { Prisma } from "@/generated/prisma";
 import type { prisma } from "@/lib/prisma";
 import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
-import { 在看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 在看已删 } from "@/lib/soft-delete-core";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 

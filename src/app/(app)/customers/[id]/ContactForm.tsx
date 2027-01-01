@@ -27,7 +27,7 @@ import { useFormGuard } from "@/components/form-guard";
 import InlineConfirm from "@/components/InlineConfirm"; import { WhyOff } from "@/components/SchemeC";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 清微信, 清过遮字 } from "@/lib/biz-core/contact-format";
+import { 清微信, 清过遮字 } from "@/lib/contact-format";
 import { useFormReject, type 字段对照 } from "@/components/form-reject";
 
 /** 服务端拒绝对到哪一格：只认开头几个字；号码几行另由 号码哪一行 认；对不上的（撞号、没权限、别人改过）写在按钮上方 */

@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma";
 import type { BusinessConfig } from "../business-config";
 import { 别线项目看得到的列 } from "@/lib/biz-core/pool-line-gate";
 import { 并入id们, 排除id们 } from "../pool-name-exception";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 公海名字例外 } from "@/lib/biz-core/search-keyword";
 import { 认字段, type 查询规格 } from "./query";
 

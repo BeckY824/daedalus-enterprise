@@ -21,7 +21,7 @@ import { 建档向导, type 建档向导输入 } from "@/actions/project-create-
 import { 确认重复咨询 } from "@/actions/number-actions";
 import { 客户名查重, 号码撞上 } from "@/lib/enterprise/dupe-ledger";
 import { 企业号码查重 } from "@/lib/enterprise/contact-dedupe";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 
 const 号码 = "13800138000";

@@ -1,6 +1,6 @@
 /** 一键建培育项目能不能走（从 customers/[id]/project-actions.ts 抽出，动作仍在那边） */
 import type { 能一键 } from "@/lib/project-core/quick-nurture-type";
-import { 新建时不在公海 } from "@/lib/project-core/pool-cond";
+import { 新建时不在公海 } from "@/lib/pool-cond";
 import { 可记沟通项目们, 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
 import { 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project-core/follow-needs-project-text";
 import { 正在切换视图 } from "@/lib/biz-core/view-as";

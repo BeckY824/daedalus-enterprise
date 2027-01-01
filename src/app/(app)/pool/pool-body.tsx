@@ -11,7 +11,7 @@ import { 读公海评级 } from "@/lib/enterprise/pool-rating-read";
 import { 公海评级开着 } from "@/lib/biz-core/pool-rating-db";
 import { 计公海时, 公海段, 记公海标 } from "@/lib/pool-timing";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
-import { 公海分配候选 } from "@/lib/owners";
+import { 公海分配候选 } from "@/lib/enterprise/owners";
 import { 取同线可选人 } from "../customers/pick-actions";
 import { 撤不了的接手人 } from "@/lib/enterprise/pool-undo";
 import { 持有数, 各人持有数 } from "@/lib/biz-core/holding-cap";

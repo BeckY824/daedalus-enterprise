@@ -23,7 +23,7 @@ import { 带走一位 } from "@/lib/enterprise/carry-over-db";
 import { calendarDay } from "@/lib/schedule-date";
 import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 客户编号文字 } from "@/lib/customer-no";
-import { 查重提示 } from "@/lib/biz-core/contact-format";
+import { 查重提示 } from "@/lib/contact-format";
 import { 同事撞号说法 } from "@/lib/dupe-words";
 import { applyProposal } from "@/actions/ai-apply";
 import { 确认重复咨询 } from "@/actions/number-actions";

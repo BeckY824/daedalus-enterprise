@@ -32,7 +32,7 @@ import { 换负责人待办, 待办痕, 接上待办痕 } from "@/lib/biz-core/c
 import { 手动转让痕, 跟着客户痕 } from "@/lib/project-core/transfer-log-text";
 import { 记换负责人 } from "@/lib/biz-core/owner-log-db";
 import { 有规矩 } from "@/lib/house-rules";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { notify } from "./notify";
 import { 异议通知 } from "./objection-notify";
 import { 读组织, type 组织 } from "@/lib/biz-core/org";

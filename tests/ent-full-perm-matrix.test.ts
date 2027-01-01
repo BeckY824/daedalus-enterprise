@@ -42,7 +42,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
-import { 回收站保留天数 } from "@/lib/biz-core/soft-delete-core";
+import { 回收站保留天数 } from "@/lib/soft-delete-core";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";

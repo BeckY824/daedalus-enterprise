@@ -43,7 +43,7 @@ import QuickInput from "./quick-input"; import { 打字把手 } from "./quick-ha
 import 本人另建 from "./OwnNotSame"; import { useMove换公司, 带人条 } from "./ChangeCompany";
 import PoolSameNameEntry from "./PoolSameNameEntry";
 import { 并入企业查号, 并入联系人电话, 并进当前稿, 提交用稿, 取当前号们 } from "./wizard-merge-phone"; import { 跟名写稿, 跟全, 跟着客户名, 撤跟名, 待补全名, 重跟 } from "./wizard-name";
-import { 向导能选类型, 带进联系人, 号码类型叫法, 二次新建已转审批话 } from "@/lib/biz-core/contact-format";
+import { 向导能选类型, 带进联系人, 号码类型叫法, 二次新建已转审批话 } from "@/lib/contact-format";
 import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/biz-core/customer-v2";
 import { 线索号码种类 } from "@/lib/agent/proposals";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";

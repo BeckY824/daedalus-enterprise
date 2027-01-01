@@ -37,7 +37,7 @@ import { 超时回收日, 超时自动转理由 } from "@/lib/project-core/timeo
 import { 即将逾期的项目 } from "@/lib/enterprise/home-cards-db";
 import { 换负责人们of } from "@/lib/biz-core/tri-state-transfer";
 import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-collab";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 北京日 as 时刻北京日, 北京日期 } from "./helpers/beijing-date";
 import { 是工作日, 有节假日表, 节假日表, 北京日, 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 补内贸线 } from "./helpers/seed-line";

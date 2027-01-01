@@ -16,7 +16,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { getBusiness } from "@/lib/business";
 import { TOOL_MAP } from "@/lib/agent/tools";

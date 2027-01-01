@@ -11,7 +11,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 补建批次, 仅记录用的 } from "@/lib/project-core/system-created";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 导入待认领条件, 没推进过节点 } from "@/lib/project-core/import-history";
-import { 取补建起点 } from "@/lib/project-core/pending-claim-start";
+import { 取补建起点 } from "@/lib/pending-claim-start";
 
 /**
  * 待认领沟通起点 = 11-17 00:00 北京时间（11-16 16:00 UTC）。12-05 起不写死在代码里：存 Setting enterprise.pending_claim_since（迁移补入原值），

@@ -2,7 +2,7 @@
 import { defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 客户读条件 } from "@/lib/team-scope";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 
 /**
  * 「露客户」（db.ts 露客户）的库里写法：客户在我读客户的范围里，或项目不在公海、负责人是我。不限定（全看得到）= null。

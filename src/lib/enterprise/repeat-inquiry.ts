@@ -29,7 +29,7 @@ import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 重复线索名们 } from "@/lib/biz-core/cust-status-auto-db";
 import { 有规矩 } from "@/lib/house-rules";

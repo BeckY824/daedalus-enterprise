@@ -42,7 +42,7 @@ import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib
 import { useCreateLineLock } from "./use-line-lock";
 import { 默认分配方向, 方向来源说明 } from "@/lib/biz-core/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
-import { 查重提示 } from "@/lib/biz-core/contact-format"; import FollowCardContact from "./FollowCardContact"; import FollowContactAsk, { useContactAsk } from "./FollowContactAsk"; import { 已记进程话, 卡上附带 } from "@/lib/biz-core/follow-contact-gate-words";
+import { 查重提示 } from "@/lib/contact-format"; import FollowCardContact from "./FollowCardContact"; import FollowContactAsk, { useContactAsk } from "./FollowContactAsk"; import { 已记进程话, 卡上附带 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { useBusiness } from "@/lib/business-client";
 import { 币种符号 } from "@/lib/currency";

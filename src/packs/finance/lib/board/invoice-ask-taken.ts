@@ -11,7 +11,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 按能开发 } from "@/lib/enterprise/notice-open";
 import { 显名列 } from "@/lib/biz-core/customer-title";
 import { 通知里的客户名, 通知里的项目名 } from "@/lib/biz-core/notice-mask";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 到卡, 开票申请落点 } from "@/lib/biz-core/proof-card";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 还等重提的 } from "@/packs/finance/lib/board/invoice-ask-again";

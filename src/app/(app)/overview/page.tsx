@@ -6,7 +6,7 @@ import ReportsView from "@/packs/board/ui/reports/ReportsView";
 import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import { 视图们, type 视图 } from "@/packs/board/ui/overview/views";
 import DataShell from "@/packs/board/ui/overview/DataShell";
-import { 唯一负责人 } from "@/lib/owners";
+import { 唯一负责人 } from "@/lib/enterprise/owners";
 import { getBusiness } from "@/lib/business";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 数没填签约两类 } from "@/lib/enterprise/home-cards-db";

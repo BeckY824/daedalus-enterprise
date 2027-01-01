@@ -5,7 +5,7 @@ import { 线索关键词条件 } from "@/lib/biz-core/search-keyword";
 import { getBusiness } from "@/lib/business";
 import LeadsView from "./LeadsView";
 import type { Prisma } from "@/generated/prisma";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 规则开着 } from "@/lib/biz-core/rules";
 import { 读组织, 权限组织 } from "@/lib/biz-core/org";
 import { 能新建, 能管公海 } from "@/lib/biz-core/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";

@@ -29,7 +29,7 @@ import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 分配线索, 自动分配线索, 批量自动分配 } from "@/actions/lead-assign-actions";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
 import { 撞号说法详 } from "@/lib/enterprise/dupe-say";
-import { 查重提示 } from "@/lib/biz-core/contact-format";
+import { 查重提示 } from "@/lib/contact-format";
 import { 公海提示按能领, 公海话按角色 } from "@/lib/enterprise/pool-say";
 import { 号键 } from "@/lib/phone";
 import { 补内贸线 } from "./helpers/seed-line";

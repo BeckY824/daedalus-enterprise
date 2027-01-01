@@ -15,7 +15,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 验号码, 清微信 } from "@/lib/biz-core/contact-format";
+import { 验号码, 清微信 } from "@/lib/contact-format";
 import { 验联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 规整外贸格 } from "@/lib/customer-extra";
 import { 认微信截图 } from "@/lib/card-scan/wechat";

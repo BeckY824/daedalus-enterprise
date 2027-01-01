@@ -1,6 +1,6 @@
 /** 卡点的认领行换人、卡点脱离沟通。从 lib/project/blocker.ts 下沉：企业版也要用；函数体一字没改 */
 import type { Prisma } from "@/generated/prisma";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 看全部 } from "@/lib/team-scope";
 
 export function 记(tx: Prisma.TransactionClient, blockerId: string, userId: string, action: string, extra: { fromUserId?: string | null; toUserId?: string | null; note?: string | null } = {}) {

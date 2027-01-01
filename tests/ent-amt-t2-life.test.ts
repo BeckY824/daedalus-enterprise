@@ -26,7 +26,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 软删一条, 恢复, 彻底删除 } from "@/lib/enterprise/soft-delete";
 import { 转项目 } from "@/lib/enterprise/carry-over-db";
 import { 发起交一个项目 } from "@/lib/enterprise/offboard-handover";

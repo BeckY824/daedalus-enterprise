@@ -20,7 +20,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 读组织 } from "@/lib/biz-core/org";

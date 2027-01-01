@@ -8,7 +8,7 @@ import { 到卡, 金额总览落点 } from "@/lib/biz-core/proof-card";
 import { 到账待办 } from "@/packs/finance/lib/board/todo-notice";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { notify } from "@/lib/enterprise/notify";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";

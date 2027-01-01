@@ -16,7 +16,7 @@ import { 读同步设置, 改同步设置, 同步业务拒绝, 已认映射, 同
 import { 切换, 列快照, 导出快照, type 切换结果 } from "@/lib/enterprise-import/cutover";
 import { 合法值, 值说法, 值对照 } from "@/lib/enterprise-import/mapping";
 import { 导出对照表, 读回对照表 } from "@/lib/enterprise-import/template";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 来源们, 来源名, type 来源, type 值对照名 } from "@/lib/enterprise-import/types";
 import { 最高管理, 导入挡话 } from "@/lib/enterprise/import-perm";
 import { 导入分配方式已锁话 } from "@/lib/enterprise/assign-lock";

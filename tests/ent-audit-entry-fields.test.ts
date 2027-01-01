@@ -26,7 +26,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 清过期, 彻底删除 } from "@/lib/enterprise/soft-delete";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import { 规则猜列 } from "@/lib/enterprise-import/mapping";

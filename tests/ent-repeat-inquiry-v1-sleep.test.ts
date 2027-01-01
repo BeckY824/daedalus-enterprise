@@ -30,7 +30,7 @@ import { 读重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 选待办, 审二次新建申请 } from "@/app/(app)/projects/attach/repeat-actions";
 import { 活跃支重复咨询, 提二次新建审批 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 
 const 今天 = beijingDay(new Date());

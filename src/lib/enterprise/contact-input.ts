@@ -4,7 +4,7 @@
  */
 import { 认回打码号 } from "@/lib/phone";
 import { 公海打码文字 } from "@/lib/pool-phone-mask";
-import { 企业清微信 } from "@/lib/biz-core/contact-format";
+import { 企业清微信 } from "@/lib/contact-format";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
 import { 性别们, 爱好上限, 联系人地址上限, 认生日, 验一行号码, type 号码种类 } from "@/lib/biz-core/customer-v2";
 import type { 交上来的号 } from "@/lib/enterprise/customer-v2-db";

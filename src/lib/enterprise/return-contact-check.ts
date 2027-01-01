@@ -18,7 +18,7 @@ import { 像账号名, 要手机号话 } from "@/lib/at-name";
 import { 看全部 } from "@/lib/team-scope";
 import type { Actor } from "@/lib/audit";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 清微信 } from "@/lib/biz-core/contact-format";
+import { 清微信 } from "@/lib/contact-format";
 import { 联系人查重 } from "./contact-dedupe";
 import { 联系人号查重键 } from "@/lib/biz-core/customer-v2";
 import { 联系方式文, 记联系号码改动 } from "./contact-change-log";

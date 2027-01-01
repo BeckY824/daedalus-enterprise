@@ -34,7 +34,7 @@ import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移�
 import { 发起时审核人, 审核通知, 自己转不另审 } from "@/lib/enterprise/handover-review";
 import { 移交作废天数, 移交作废说法, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 交接通知 } from "@/lib/enterprise/notice-sources"; import { 交接客户名 } from "@/lib/enterprise/handover-names";
-import { 不能当负责人 } from "@/lib/owners";
+import { 不能当负责人 } from "@/lib/enterprise/owners";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 是人工指定 } from "@/lib/enterprise/leave-manual-assign";
 import { notify } from "@/lib/enterprise/notify";

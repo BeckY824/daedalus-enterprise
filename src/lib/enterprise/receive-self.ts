@@ -21,7 +21,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 有规矩 } from "@/lib/house-rules";
 import { 接收现在 } from "./receive-clock";
-import type { 接收方式 } from "@/lib/biz-core/receive-way";
+import type { 接收方式 } from "@/lib/receive-way";
 
 export type 本人接收设置 = { 接收: boolean; 周末假日接收: boolean };
 export type 不接收原因 = "关了" | "周末假日" | "这天设了不接收"; // 最后一种只在按人停表总开关开着时出现（225）

@@ -22,7 +22,7 @@ import { 创建时间段 } from "@/lib/custom-date-range";
 import { 将回公海条件 } from "@/lib/enterprise/customer-recycle-within";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 是三态筛选值 } from "@/lib/biz-core/tri-state-label";
-import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core"; import { 星SQL, 星筛选, type 星条件键 } from "@/lib/biz-core/customer-star-filter";
+import { 按主键取没删的 } from "@/lib/soft-delete-core"; import { 星SQL, 星筛选, type 星条件键 } from "@/lib/biz-core/customer-star-filter";
  
 import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers"; import { 待补名条件 } from "@/lib/enterprise/name-todo";
 import { 看得到的范围SQL } from "@/lib/biz-core/scope-sql";

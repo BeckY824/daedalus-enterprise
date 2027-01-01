@@ -19,7 +19,7 @@ import { 额度话 } from "@/lib/biz-core/release-cap-words";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope"; import { 分段查 } from "../sql-chunk";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 读组织, 能市场复核, 市场复核要读的, type 复核看的项目, type 组织 } from "@/lib/biz-core/org";
 import { 市场复核人们, 是系统管理员of, 初判代判者, 是市场成员of } from "@/lib/project-core/org-core";
 import { 同名们 } from "@/lib/project-core/stage-dict";

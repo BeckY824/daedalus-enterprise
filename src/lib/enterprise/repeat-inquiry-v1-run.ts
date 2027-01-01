@@ -25,7 +25,7 @@ import { 交接中的客户 } from "@/lib/biz-core/handover-db";
 import { 出口C没人接收件人, 该交上级的原因, 待指定收件人 } from "./repeat-inquiry";
 import { 没人接收尾 } from "./repeat-no-taker";
 import { 告诉等确认的接手人 } from "./repeat-handover-notice";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 撞上的联系人 } from "./dedupe-claim";
 import { 名字号打码 } from "@/lib/name-phone"; import { 新数据渠道不行, 认渠道值, 主渠道入口们 } from "./channel-main"; import { 有打码样子 } from "@/lib/name-restore";
 import { 无负责人占位邮箱 } from "@/lib/pool";

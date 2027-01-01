@@ -29,7 +29,7 @@ import { 业务角色 } from "@/lib/role-policy";
 import { 字段权限key, 字段级别of, 规整字段配置 } from "@/lib/biz-core/field-perm-table";
 import { getSetting } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 
 const prisma = 包库带原始("财务");
 

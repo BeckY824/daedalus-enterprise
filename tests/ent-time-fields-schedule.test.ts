@@ -270,7 +270,7 @@ describe("到点前改 / 取消 / 作废", () => {
     const p = await 唯一项目();
     await prisma.project.update({ where: { id: p.id }, data: { deletedAt: new Date() } });
     expect(await 定时分配扫一遍(加分钟(at, -30))).toMatchObject({ 作废: 1 });
-    const { 看已删 } = await import("@/lib/biz-core/soft-delete-core");
+    const { 看已删 } = await import("@/lib/soft-delete-core");
     await 看已删(() => prisma.project.update({ where: { id: p.id }, data: { deletedAt: null } }));
     expect(await 定时分配扫一遍(at)).toMatchObject({ 执行: 0 });
     expect((await 唯一项目()).ownerId).toBe(市场.id);

@@ -15,7 +15,7 @@ import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/biz-core/org";

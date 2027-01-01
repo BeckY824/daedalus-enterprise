@@ -31,7 +31,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { 能力 } from "@/lib/capability";
 import { 原负责人回避 } from "@/lib/project-core/pool-owner";
-import { 项目在公海 } from "@/lib/project-core/pool-cond";
+import { 项目在公海 } from "@/lib/pool-cond";
 import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 import { 冷却起点, 还在冷却 } from "@/lib/biz-core/pool-cooldown";
 import { 读冷却设置 } from "@/lib/biz-core/return-cooldown-setting";

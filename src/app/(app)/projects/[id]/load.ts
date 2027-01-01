@@ -18,7 +18,7 @@ import { 项目业务线 } from "@/lib/biz-core/assign-line"; import { 能加组
 import { 露客户, 入组申请状态, 申请已过期, 能进公海的阶段 } from "@/lib/project-core/db";
 import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/biz-core/required";
 import { 是导入项目 } from "@/lib/project-core/imported-db";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 转项目可选的人 } from "@/lib/enterprise/project-transfer-people";
 import { 有规矩 } from "@/lib/house-rules";
 import { 列无效凭证 } from "@/lib/biz-core/invalid-attach-gate"; import { 看得到的凭证们, 审批人看得到的凭证们 } from "@/lib/biz-core/invalid-proof-view";

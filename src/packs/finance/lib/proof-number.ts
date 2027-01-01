@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"; import { 事务里读 } from "@/lib/pa
 import type { PrismaClient } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 钱同 } from "@/packs/finance/lib/invoice-change";
 import { 已录说明, 本项目同号话, 同号没声明话, 同号没声明回收站话, 回收站先恢复话, 同号声明不能改话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号要核对话, type 已录项 } from "@/lib/project-core/proof-rules";

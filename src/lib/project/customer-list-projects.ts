@@ -12,7 +12,7 @@ import { 阶段进程条件 } from "./list";
 import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/biz-core/search-keyword";
 import { 名字数字串, 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 节点字, 最近有动静的 } from "@/lib/project-core/customer-list-projects";
 
 /** 客户列表一行的项目概况（11-12 客户详情合并第 3 批）：只数我能看的、不在公海的项目 */

@@ -30,7 +30,7 @@ import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 上次被拒话, 拒绝原因上限 } from "./repeat-reject";
 import { 直属上级of } from "@/lib/project-core/org-core";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 全公司查号 } from "./contact-dedupe";
 import { 规整手机号, 同号写法 } from "@/lib/phone";
 import { 读一位三态 } from "./tri-state-hold";
@@ -38,7 +38,7 @@ import { 总管理of } from "./attach-approval";
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 系统写沟通挂哪个项目 } from "@/lib/project-core/follow-needs-project";
 import { 重复办结 } from "@/lib/enterprise/notice-settle";
-import { 二次新建已转审批话 } from "@/lib/biz-core/contact-format";
+import { 二次新建已转审批话 } from "@/lib/contact-format";
 import { 在夜里, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 新待办的钟, 挪出夜里, 提醒后下次, 跨夜, 到点话 } from "@/lib/biz-core/repeat-todo-clock";
 

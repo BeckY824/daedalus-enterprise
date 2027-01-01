@@ -150,7 +150,7 @@ describe("T-0560 红数 / 角标补算项目下一步", () => {
     expect(await 以("lka_a", () => 数角标("lka_a", false, 现在))).toMatchObject(期望);
     expect(await 以("lka_a", () => 照数("lka_a", 现在))).toEqual(期望);
     // 看已删() 里裸 SQL 不加 deletedAt 条件，但待确认借的软删仍排除（同 soft-delete-core 去掉待确认）
-    const { 看已删 } = await import("@/lib/biz-core/soft-delete-core");
+    const { 看已删 } = await import("@/lib/soft-delete-core");
     expect(await 以("lka_a", () => 看已删(() => 数角标("lka_a", false, 现在)))).toMatchObject(期望);
   });
 

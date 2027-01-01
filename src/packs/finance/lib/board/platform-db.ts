@@ -14,7 +14,7 @@ import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 字段权限of, 改不了的话 } from "@/lib/biz-core/field-perm";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 订单取消了, 平台取消对一下, 平台退货对一下 } from "@/packs/finance/lib/board/platform-todo";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按身份写, 接拒 } from "@/packs/finance/lib/board/write"; import { 办批次的单 } from "@/packs/finance/lib/board/platform-claim";

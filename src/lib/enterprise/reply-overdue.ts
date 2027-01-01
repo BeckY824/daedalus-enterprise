@@ -125,7 +125,7 @@ import { 重计时刻们, 近期重计的项目ids, 清理离开名下的待审�
 import { 跨并暂停中的项目 } from "./project-merge-request";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 带走一位 } from "@/lib/enterprise/carry-over-db";
 import { 系统, 超时自动转理由, 是超时自动转痕 } from "@/lib/project-core/timeout";

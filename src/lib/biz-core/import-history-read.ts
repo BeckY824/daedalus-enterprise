@@ -4,7 +4,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 历史分析留痕人 } from "@/lib/project-core/system-created";
 import { 历史待补候选条件 } from "@/lib/project-core/import-history";
-import { 取小标上线时刻 } from "@/lib/project-core/pending-claim-start";
+import { 取小标上线时刻 } from "@/lib/pending-claim-start";
 import { 是有效沟通, 不是沟通的类型 } from "@/lib/biz-core/effective-follow";
 import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";

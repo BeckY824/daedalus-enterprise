@@ -11,7 +11,7 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 库指纹 } from "@/lib/home-cache";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 
 /** 结束后换手的两种留痕：转让、放回公海（pool-release，带原负责人；放回公海后再被领走的也按结束时的人认，A5） */
 export type 已结项转手表 = Map<string, { 现: string; 结束时: string }>;

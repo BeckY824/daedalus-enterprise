@@ -19,7 +19,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 钟上共享确认 } from "@/lib/enterprise/share-confirm";
-import { 看待确认 } from "@/lib/biz-core/soft-delete-core";
+import { 看待确认 } from "@/lib/soft-delete-core";
 import { 设免打扰, 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 免打扰开关key } from "@/lib/biz-core/quiet-hours";
 import { notify, 等通知推完 } from "@/lib/enterprise/notify";

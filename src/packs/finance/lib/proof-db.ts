@@ -31,7 +31,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { notify } from "@/lib/enterprise/notify";
 import { 视图写拦 } from "@/lib/biz-core/view-as";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import { 凭证写, 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/project-core/org-core";

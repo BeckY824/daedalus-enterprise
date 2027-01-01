@@ -8,7 +8,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 搬归属 } from "@/lib/packs-paused";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 异议可提, 异议待裁定, 异议待手工退回 } from "@/lib/biz-core/objection-core";
 import { 撞键来访 } from "./merge-visit-clash";
 

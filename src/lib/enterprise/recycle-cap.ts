@@ -16,7 +16,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { beijingWallClock } from "@/lib/business-clock";
 import { notify } from "./notify";
-import { 本人不接收问题, 本人自领问题 } from "./receive-self"; import { type 接收方式 } from "@/lib/biz-core/receive-way";
+import { 本人不接收问题, 本人自领问题 } from "./receive-self"; import { type 接收方式 } from "@/lib/receive-way";
 import { 直属上级of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 
 export type 回收种 = "超时" | "沉睡";

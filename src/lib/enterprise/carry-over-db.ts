@@ -30,7 +30,7 @@ import { SQL_每段, 分段查, 分片 } from "@/lib/sql-chunk";
 import { 公海项目带线条件, 读带线 } from "@/lib/enterprise/pool-carry-line";
 import { 项目属线条件 } from "@/lib/biz-core/line-viewer";
 import { 建留下判 } from "@/lib/project-core/carry-stay";
-import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海, 项目在公海 } from "@/lib/pool-cond";
 /**
  * 客户换了销售负责人，原负责人在他身上**没做完的活**跟着走（2026-10-02 排查 B3）：
  * 没完成的计划、待办，进行中的商机。原来不跟：客户转给李四以后，到点提醒、早报还发给张三，李四收不到。

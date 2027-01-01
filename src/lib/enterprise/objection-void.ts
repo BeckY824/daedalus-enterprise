@@ -7,7 +7,7 @@
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段写, 分段查 } from "@/lib/sql-chunk";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 异议已撤销, 异议可提, 异议待裁定 } from "@/lib/biz-core/objection-core";
 
 export async function 作废转让异议(

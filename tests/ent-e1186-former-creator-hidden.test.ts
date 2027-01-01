@@ -31,7 +31,7 @@ import { login } from "@/app/login/actions";
 import { 哈希密码 } from "@/lib/password";
 import { 停用的同事 } from "@/lib/biz-core/offboard-db";
 import { 读离职交接, 能交接, 待交接人数 } from "@/lib/enterprise/offboard-handover";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 编译, 校验规格 } from "@/lib/agent/query";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

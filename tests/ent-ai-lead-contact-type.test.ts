@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 查重提示 } from "@/lib/biz-core/contact-format";
+import { 查重提示 } from "@/lib/contact-format";
 import { applyProposal } from "@/actions/ai-apply";
 import { buildProposal, missingFields, 线索号码种类, 线索号码行, 是号码当名字, 线索号码说明, type Proposal } from "@/lib/agent/proposals";
 import { SCHEMAS } from "@/lib/agent/schemas";

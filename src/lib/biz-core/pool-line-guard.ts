@@ -16,7 +16,7 @@ import type { 组织 } from "@/lib/project-core/org-core";
 import type { 业务线 } from "@/lib/role-policy";
 import { 客户属线条件, 客户说不清线, 项目属线条件, 项目说不清线 } from "@/lib/biz-core/line-viewer";
 import { 看全部 } from "@/lib/team-scope";
-import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
+import { 按主键取没删的 } from "@/lib/soft-delete-core";
 import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";

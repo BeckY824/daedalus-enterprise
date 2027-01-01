@@ -89,7 +89,7 @@ import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
 import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay, businessValueOf } from "@/lib/business-clock";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 
 type 人 = { id: string; name: string };
 let 总管: 人, 市场: 人, 市场管: 人, 外贸甲: 人, 乙: 人;

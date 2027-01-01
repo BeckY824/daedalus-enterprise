@@ -23,7 +23,7 @@ import { 记查询, 号码撞别组, 名字撞别组 } from "@/lib/enterprise/sc
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 恢复回来通知 } from "@/lib/enterprise/notice-restored";
 import { 名键 } from "@/lib/biz-core/name-key";
-import { 验号码, 查重提示, 二次新建放行 } from "@/lib/biz-core/contact-format";
+import { 验号码, 查重提示, 二次新建放行 } from "@/lib/contact-format";
 import { 记撞号确认, 窗内同号已推, 是本人名下, 本人不能点是话 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 是无台账凭据, 验无台账凭据, 记否 } from "@/lib/enterprise/dedup-off-pass";
 import { 分类撞客户 } from "@/lib/enterprise/dupe-ledger";

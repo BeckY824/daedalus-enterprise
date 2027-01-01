@@ -10,7 +10,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 看全部 } from "@/lib/team-scope";
 import { 号键 } from "@/lib/phone";
 import { 在用量里 } from "@/lib/ai-call-log";

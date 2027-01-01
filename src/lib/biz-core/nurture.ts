@@ -21,7 +21,7 @@ import { 新项目默认值 } from "@/lib/project-core/proj-fields";
 import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 系统建项目分配方式, type 建给自己记 } from "@/lib/biz-core/self-assign-mode";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 有低价记录话, 有低价记录的项目 } from "@/lib/biz-core/confirmed-payment-guard";
 import { 历史分析来源, 补建创建人, 仅记录用的 } from "@/lib/project-core/system-created";
 import { 项目业务线 } from "@/lib/biz-core/assign-line";

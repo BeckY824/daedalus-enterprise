@@ -62,7 +62,7 @@ import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 离职放进公海 } from "@/lib/enterprise/offboard-move";
 import { 暂不分配提示 } from "@/lib/flows/after-create-assign";
 import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/biz-core/self-reminders";
-import { 撞号提醒尾 } from "@/lib/biz-core/contact-format";
+import { 撞号提醒尾 } from "@/lib/contact-format";
 import { 不能改客户事项话, 没业务角色话, 只能动自己的话 } from "@/lib/enterprise/follow-perm";
 import { 只读角色话 } from "@/lib/biz-core/permissions";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";

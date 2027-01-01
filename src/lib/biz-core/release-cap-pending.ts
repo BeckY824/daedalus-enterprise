@@ -1,6 +1,6 @@
 /** 挂着待审批放回的项目（从 enterprise/release-cap 拆下来，持有上限要用，T-1798） */
 import { type Prisma } from "@/generated/prisma";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 
 /**
  * 挂审批那一刻线索归谁（T-0945）：占额度们 存在 opts.原负责人。上级能代下属退，申请人不一定是负责人，离没离开名下、批准时放不放都比这个。

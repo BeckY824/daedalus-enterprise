@@ -29,7 +29,7 @@ import { getSetting } from "@/lib/settings";
 import { 看全部, 读的我 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 只读角色, 只读话of } from "@/lib/biz-core/permissions";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 认跟进方式, 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 规整沟通 } from "@/lib/project/wizard";
 import { 落到渠道, 新数据渠道不行 } from "@/lib/enterprise/channel-main";

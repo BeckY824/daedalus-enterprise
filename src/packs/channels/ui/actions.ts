@@ -1,6 +1,6 @@
 "use server";
 
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 入口名字把关 } from "@/lib/enterprise/name-restore-gate";
 import { hasVisibleText } from "@/lib/form-validation";
 
@@ -12,7 +12,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 认回打码号, 录入电话 } from "@/lib/phone";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { 唯一负责人, 负责人候选 } from "@/lib/owners";
+import { 唯一负责人 } from "@/lib/enterprise/owners"; import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { getBusiness } from "@/lib/business";
 import { 不在了 } from "@/lib/not-there";
 import { 有规矩 } from "@/lib/house-rules";

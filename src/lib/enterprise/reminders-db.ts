@@ -5,7 +5,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 读的我 } from "@/lib/team-scope";
 import { 今天界线, type 提醒项 } from "@/lib/reminders";
 import { 有规矩 } from "@/lib/house-rules";
-import { 在看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 在看已删 } from "@/lib/soft-delete-core";
 import { 进行中有下一步 } from "@/lib/project-core/next-step-time";
 
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";

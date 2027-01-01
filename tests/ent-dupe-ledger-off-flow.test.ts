@@ -17,7 +17,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 撞的都点过否, 查重键行 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 签无台账凭据, 注入否记忆存取, 验无台账凭据 } from "@/lib/enterprise/dedup-off-pass";
 import { 客户名查重 } from "@/lib/enterprise/dupe-ledger";

@@ -1,7 +1,7 @@
 /** 这批客户里当前这位看得到哪几个（从 project/db 下沉，T-1798） */
 import { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
+import { 按主键取没删的 } from "@/lib/soft-delete-core";
 import { 一批id数 } from "@/lib/project-core/pool-owner";
 
 /**

@@ -50,7 +50,7 @@ import { 读组织, 权限组织 } from "@/lib/biz-core/org";
 import { 被新建限角色拦, 角色不能新建话 } from "@/lib/biz-core/permissions";
 import { 能分配 } from "@/lib/biz-core/lead-assign";
 import { 线索附件转给联系人 } from "@/lib/biz-core/attachments";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import type { Prisma } from "@/generated/prisma";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";

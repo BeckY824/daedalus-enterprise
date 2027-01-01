@@ -17,7 +17,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/project-core/pool-rules";
 import { 是将回收提醒 } from "@/lib/project-core/timeout";
 import { 看全部 } from "@/lib/team-scope";
-import { 撞号提醒尾 } from "@/lib/biz-core/contact-format";
+import { 撞号提醒尾 } from "@/lib/contact-format";
 import { 不跟着转的提醒带尾 } from "@/lib/biz-core/self-reminders";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { type 搬走的, 换人带待办开着, 待办痕头, 带回待办动作, type 重开的 } from "@/lib/project-core/carry-tasks";

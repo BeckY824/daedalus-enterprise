@@ -46,7 +46,7 @@ import { 验联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 老三格 } from "@/lib/biz-core/customer-v2";
 import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 渠道口 } from "@/packs/channel-steps";
-import { 按名字找负责人 } from "@/lib/owners";
+import { 按名字找负责人 } from "@/lib/enterprise/owners";
 import { 是项目卡, type 项目卡 } from "@/lib/agent/project-proposals";
 import "@/actions/page-acts-enroll"; // 路由这一侧也登记一次：动作用的就是页面这份代码，不用启动那一层打出的副本
 import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project"; import { 退这条自动填的 } from "@/lib/agent/undo-followup-autofill";

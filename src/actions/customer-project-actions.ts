@@ -16,7 +16,7 @@ import { 认记号, 只办一次, 占号办, 事务里记, 记回执, type 记�
 import { 领取顺带 } from "@/lib/enterprise/claim-carry"; import { 领取 } from "@/actions/pool-claim-actions"; import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 查重领取记沟通, 最近的在推项目, 接着存核记 } from "@/lib/enterprise/dedupe-claim"; import { 名字打码还原 } from "@/lib/name-phone"; import { maskPhone } from "@/lib/utils"; import { 公海打码号 } from "@/lib/pool-phone-mask";
 import { 首条沟通闸 } from "@/lib/biz-core/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/biz-core/follow-contact-gate-words"; import { 建时记进程 } from "@/lib/project-core/process-note";
-import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海 } from "@/lib/pool-cond";
 import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project-core/after-sale";
 import { 可记沟通项目们, 沟通都不能记话 } from "@/lib/biz-core/follow-needs-project";
 import { 要确认一键话 } from "@/lib/project-core/follow-needs-project-text";
@@ -25,7 +25,7 @@ import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { 不能当负责人 } from "@/lib/owners";
+import { 不能当负责人 } from "@/lib/enterprise/owners";
 import { 自建不接收问题, 过渡建 } from "@/lib/enterprise/receive-create";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";

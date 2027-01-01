@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 全公司查号, 首条撞的 } from "./contact-dedupe";
 import { 同名客户们 } from "./dupe-ledger";
 import { 公海按线开着 } from "@/lib/pool-by-line-switch";

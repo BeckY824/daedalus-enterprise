@@ -7,7 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 
 export type 同号录入结果 = { ok: true; 反馈: string } | { ok: false; error: string };

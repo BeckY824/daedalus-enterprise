@@ -7,7 +7,7 @@ import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-
 import { requireUser } from "@/lib/auth";
 import { FOLLOW_TYPE_MAP } from "@/lib/constants";
 import { 有规矩 } from "@/lib/house-rules";
-import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
+import { 按主键取没删的 } from "@/lib/soft-delete-core";
 import { getBusiness } from "@/lib/business";
 import { 读名单项目 } from "@/lib/project/list";
 import { 分段查 } from "@/lib/sql-chunk";

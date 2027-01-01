@@ -1,5 +1,5 @@
 /** 撤回导入「导入之后有人补过东西」的原话和认号判法：普通导入撤销、企业版整批撤回共用（T-1798） */
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 跨类键 } from "@/lib/enterprise/contact-dedupe-cross";
 
 /** 普通导入的撤销（undo-attached.ts）和企业版整批撤回（revert-attached.ts）说同一套话 */

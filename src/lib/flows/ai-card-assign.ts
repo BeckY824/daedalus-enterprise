@@ -7,7 +7,7 @@ import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import type { 分配方向 } from "@/lib/biz-core/customer-region";
 import type { 项目线 } from "@/lib/biz-core/assign-line";
 import type { 分配方式序号 } from "@/lib/biz-core/dict";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 
 /** 客户建好了、分配没走到的：只补分配。回补充的一句话；不用补回空串 */
 export async function 补分配(me: Parameters<typeof 建好再分>[0], key: string, 上: 记下的卡): Promise<string> {

@@ -13,7 +13,7 @@ import type { BusinessConfig } from "@/lib/business-config";
 import { 取画像建议, 原话在 } from "@/lib/project/profile-suggest";
 import { 有记号 } from "@/lib/project/follow-autofill-mark";
 import { 读放权档, 推进问 } from "@/lib/project/ai-level";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 
 /** 只填刚记的沟通：记下到收到请求超过这么久的，照旧只出建议卡 */
 export const 直写时限毫秒 = 10 * 60_000;

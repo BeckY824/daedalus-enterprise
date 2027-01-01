@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 要手机号话, 像账号名, 建档不收, 拆出账号名 } from "@/lib/at-name";
-import { 验客户电话, 验号码, 像微信号提示 } from "@/lib/biz-core/contact-format";
+import { 验客户电话, 验号码, 像微信号提示 } from "@/lib/contact-format";
 import { 验一行号码 } from "@/lib/biz-core/customer-v2";
 import { 号码种类表, 页面号码种类表, 种类叫法, 验联系人号码们, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 企业字典 } from "@/lib/biz-core/dict";

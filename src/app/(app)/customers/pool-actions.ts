@@ -12,7 +12,7 @@ import { 读冷却设置 } from "@/lib/biz-core/return-cooldown-db";
  
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 公海分不给 } from "@/lib/owners";
+import { 公海分不给 } from "@/lib/enterprise/owners";
 import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 客户跨线问题, 项目跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";

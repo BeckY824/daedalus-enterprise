@@ -1,4 +1,4 @@
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 有规矩 } from "@/lib/house-rules";
 import { 新建分配方式数据 } from "@/lib/flows/after-create-assign";

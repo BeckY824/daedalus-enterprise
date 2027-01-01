@@ -9,7 +9,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 回收站保留天数 } from "@/lib/biz-core/soft-delete-core";
+import { 回收站保留天数 } from "@/lib/soft-delete-core";
 
 import { 还没到期条件 } from "@/lib/biz-core/merge-expiry";
 import { 项目单, 单已合并 } from "@/lib/biz-core/merge-kinds";

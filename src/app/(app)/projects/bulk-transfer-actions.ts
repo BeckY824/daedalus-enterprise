@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 批量转让能用, 批量转让写时能用 } from "@/lib/biz-core/paid-assign";
 import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 缺确认话, 线已变话, 批量超量话, 批量转让一次最多, type 线确认 } from "@/lib/biz-core/cross-line-confirm";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 挂项目单, 本人要移交, 核移交项目 } from "@/lib/flows/project-handover";

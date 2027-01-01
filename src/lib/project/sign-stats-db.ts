@@ -9,7 +9,7 @@ import { 企业版范围 } from "@/lib/biz-core/visibility";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 复盘负责人of } from "@/lib/biz-core/board-member";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 签约归谁条件, 签约记着是 } from "@/lib/project-core/sign-owner";
 import { 项目订单落段 } from "@/lib/project-core/sign-date";
 

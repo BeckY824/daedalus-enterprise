@@ -11,7 +11,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 能进设置 } from "@/lib/biz-core/permissions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 看成客户编号, 客户编号文字 } from "@/lib/customer-no";
 import { 按客户读操作记录 } from "@/lib/audit-targets";
 import { 项目口 } from "@/packs/project-steps";

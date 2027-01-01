@@ -12,7 +12,7 @@ import HandoverPending from "./HandoverPendingLazy"; import { Fragment } from "r
 import { 待确认的交接 } from "@/actions/handover-actions"; import { 审核相关 } from "./handover-review-read";
 import { 有规矩 } from "@/lib/house-rules";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
-import { 负责人候选, 公海分配候选 } from "@/lib/owners";
+import { 公海分配候选 } from "@/lib/enterprise/owners"; import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 取同线可选人, 取标签线数, 取离职交接数 } from "./pick-actions";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";

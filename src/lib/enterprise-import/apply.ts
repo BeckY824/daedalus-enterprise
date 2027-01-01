@@ -37,7 +37,7 @@ import { 看全部 } from "../team-scope";
 import { 记号码, 号码库类型, 全公司查号, 跨类键, type 验好的号 } from "../enterprise/contact-dedupe";
 import { 导入号落主联系人, 不是同步来的 } from "../enterprise/primary-contact-number";
 import { 客户名拆人名 } from "../enterprise/contact-name-from-customer";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 外贸缺号话 } from "@/lib/import/wa-phone";
 import { 号占用, 号被占没加话, 号删过话, 写过的号键, 记另号, 被占, 占上, 拦联系人号, 拦客户号, type 占用表 } from "./wa-taken"; import { 联系人留下了 } from "./revert-contact";
@@ -74,7 +74,7 @@ import { 负责人被异议拦, 换负责人碰上移交 } from "./owner-blocks"
 import { 对照被项目合并改指, 对照已随合并话 } from "@/lib/biz-core/project-merge-guard";
 import { 是项目线 } from "@/lib/biz-core/assign-line";
 import { 公海客户要先领取, 公海客户先领取说 } from "../enterprise/pool-customer-guard";
-import { 负责人口径 } from "../owners";
+import { 负责人口径 } from "@/lib/biz-core/owner-candidates";
 import { 客户状态自动, 项目变了重算 } from "@/lib/biz-core/cust-status-auto-db";
 import { 企业版字典, 本套名 } from "@/lib/project-core/stage-dict";
 import { 记首次有效 } from "../enterprise/tri-state-db";

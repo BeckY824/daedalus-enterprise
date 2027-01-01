@@ -5,7 +5,7 @@ import type { EntTransferObjection } from "@/generated/prisma";
 import { 项目直转后作废移交 } from "@/lib/enterprise/project-handover-void";
 import { 自动记已退回后补 } from "@/lib/enterprise/objection-judge";
 import { prisma } from "@/lib/prisma";
-import { 不能当负责人 } from "@/lib/owners";
+import { 不能当负责人 } from "@/lib/enterprise/owners";
 import { 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 改成别线问题 } from "@/lib/biz-core/owner-same-line";
 import { 写确认线, 接线已变 } from "@/lib/biz-core/cross-line-confirm";

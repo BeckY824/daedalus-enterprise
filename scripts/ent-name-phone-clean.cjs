@@ -40,7 +40,7 @@ const 数字 = (s) => String(s ?? "").replace(/\D/g, "");
 const 整串 = (s) => /^[\s\d+\-]+$/.test(s);
 const 取号 = (s) => [...new Set([...String(s ?? "").matchAll(new RegExp(号正则源, "g"))].map((m) => 数字(m[1]).slice(-11)))];
 const 掩 = (号) => `${号.slice(0, 3)}****${号.slice(-4)}`;
-/** 应用微信格式（src/lib/biz-core/contact-format.ts）：字母开头，6–20 位，只能是字母、数字、_、- */
+/** 应用微信格式（src/lib/contact-format.ts）：字母开头，6–20 位，只能是字母、数字、_、- */
 const 微信格式对 = (v) => /^[A-Za-z][-_A-Za-z0-9]{5,19}$/.test(String(v));
 const 空 = (v) => v == null || String(v).trim() === "";
 const 字数 = (s) => [...String(s).matchAll(/[\p{L}\p{N}]/gu)].length;

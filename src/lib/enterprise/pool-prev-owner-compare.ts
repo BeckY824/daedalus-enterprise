@@ -126,7 +126,7 @@ export async function 新回避集合(db: PrismaClient, id: string): Promise<{ �
   return { 项目: new Set(项目.map((r) => r.id)), 客户: new Set(客户.map((r) => r.id)) };
 }
 
-export { 为空或不是我, type 不是我写法 } from "@/lib/biz-core/pool-prev-owner-where";
+export { 为空或不是我, type 不是我写法 } from "@/lib/pool-prev-owner-where";
 
 /**
  * 互补核对（E-417 包 2 起真核到 team-scope 的回避条件）：以这个人的身份走带限定的客户端（限定层，team-scope 加上限定 / 回避客户条件 / 回避项目条件），

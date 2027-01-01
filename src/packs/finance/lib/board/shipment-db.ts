@@ -7,7 +7,7 @@ import { 改项目, 改项目们 } from "@/lib/pack-write/project";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
 import { 分段写 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { createHash } from "node:crypto";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 收起通知 } from "@/lib/pack-write/notice";

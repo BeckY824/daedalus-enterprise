@@ -8,7 +8,7 @@
  */
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 看全部 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
 import { 改版后, 标题of } from "@/lib/project-core/blocker-rules";

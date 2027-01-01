@@ -20,7 +20,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { saveCustomer } from "@/actions/customer-actions";
 import { 确认重复咨询 } from "@/actions/number-actions";
 import { 号码撞上 } from "@/lib/enterprise/dupe-ledger";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 
 const 号码 = "13800138000";

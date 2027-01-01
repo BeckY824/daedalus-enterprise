@@ -14,7 +14,7 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 是系统管理员 } from "@/lib/biz-core/permissions";

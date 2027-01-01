@@ -17,7 +17,7 @@ import { 将回收提醒跟着换人 } from "@/lib/project-core/db";
 import { 换负责人待办, 待办痕, 接上待办痕 } from "@/lib/biz-core/carry-tasks";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 验证中不能改派 } from "@/lib/project-core/lead-verify-guard";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";

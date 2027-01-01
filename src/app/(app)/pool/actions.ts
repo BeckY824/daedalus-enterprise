@@ -7,7 +7,7 @@
  * 先拦权限、再看参数：权限矩阵拿空参数调，得先说「无权」（tests/permissions/matrix.test.ts）
  */
 import { prisma } from "@/lib/prisma";
-import { 公海分不给 } from "@/lib/owners";
+import { 公海分不给 } from "@/lib/enterprise/owners";
 import { 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 项目跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { requireUser } from "@/lib/auth";

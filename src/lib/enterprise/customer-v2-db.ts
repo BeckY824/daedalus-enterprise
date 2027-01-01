@@ -18,7 +18,7 @@ import { 号码归属地 } from "./phone-region";
 import { 认号码种类, 验一行号码, 老三格, 内置号码种类, 已去掉的号码种类, 自定种类前缀, 每人最多号码, 另一头, 联系人号查重键, type 号码种类 } from "@/lib/biz-core/customer-v2";
 import { 内置号码叫法 } from "@/lib/biz-core/dict-kinds";
 import { 默认号排前, 是默认号 } from "./default-number";
-import { 清微信 } from "@/lib/biz-core/contact-format";
+import { 清微信 } from "@/lib/contact-format";
 
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";

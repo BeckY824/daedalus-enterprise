@@ -22,7 +22,7 @@ import { 分配线索, 自动分配线索, 撤销自动分配 } from "@/actions/
 import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 确认交接 } from "@/actions/handover-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
-import { 不能接收, 公海分不给, 公海分配候选 } from "@/lib/owners";
+import { 不能接收, 公海分不给, 公海分配候选 } from "@/lib/enterprise/owners";
 import { 回收暂停问题, 公海自领问题, 存回收上限 } from "@/lib/enterprise/recycle-cap";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 软删客户, 恢复 } from "@/lib/enterprise/soft-delete";

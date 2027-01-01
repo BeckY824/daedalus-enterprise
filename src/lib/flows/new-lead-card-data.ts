@@ -5,7 +5,7 @@ import { 渠道触点们 } from "@/lib/biz-core/touchpoint";
 import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 有规矩 } from "@/lib/house-rules";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 新建分配方式数据 } from "@/lib/flows/after-create-assign";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 只看的人, 只看某人话, 被新建限角色拦, 角色不能新建话 } from "@/lib/biz-core/permissions";

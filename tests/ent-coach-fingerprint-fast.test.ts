@@ -15,7 +15,7 @@ import { resetDb } from "./reset";
 import { 等日志齐 } from "./query-log";
 import { 取已结项转手, 忘掉已结项转手缓存 } from "@/lib/biz-core/coach-scope-closed";
 import { 教练范围开关key, 教练范围名单key, 教练名单内项目, 教练结项修正 } from "@/lib/biz-core/coach-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 读组织于 } from "@/lib/biz-core/org";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";

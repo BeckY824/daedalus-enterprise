@@ -26,7 +26,7 @@ import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { 免打扰key, 规整免打扰 } from "@/lib/biz-core/quiet-hours";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
-import { 不能当负责人 } from "@/lib/owners";
+import { 不能当负责人 } from "@/lib/enterprise/owners";
 import { 市场判定开着 } from "@/lib/biz-core/market-judge";
 import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";

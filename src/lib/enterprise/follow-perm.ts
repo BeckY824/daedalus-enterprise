@@ -27,7 +27,7 @@ import { 全进程上下文 } from "@/lib/process-als";
 import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import { 同号标题 } from "./same-number-collab";
 import type { Prisma } from "@/generated/prisma";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 
 export const 不能改沟通话 = "沟通记录只有管理（销售管理、市场管理、总管理）能改";
 export const 看不到客户改不了话 = "你看不到这位客户，改不了这条沟通";

@@ -13,7 +13,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 号码撞上, 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 
 let 录入人 = "";
 let 负责人 = "";

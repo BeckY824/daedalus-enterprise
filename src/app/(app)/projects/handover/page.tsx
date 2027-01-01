@@ -6,7 +6,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能改后台设置, 只读角色, 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 平均冷却们, 平均接手人们, 读离职交接 } from "@/lib/enterprise/offboard-handover";
-import { 公海分配候选 } from "@/lib/owners";
+import { 公海分配候选 } from "@/lib/enterprise/owners";
 import { 接手状况of } from "@/lib/enterprise/leave-manual-assign";
 import { 接手线成员, 两线可选人 } from "@/lib/enterprise/owner-same-line-pick";
 import { 离职页行线 } from "@/lib/enterprise/handover-line-page";

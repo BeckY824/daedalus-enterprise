@@ -7,7 +7,7 @@ import { getSetting, setSetting, 设置原值们 } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 补建批次, 补建创建人, 历史分析留痕人 } from "@/lib/project-core/system-created";
 import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 导入待办类们, 定导入待办类, 带销售角色, 带销售类角色 } from "@/lib/project-core/import-history";
-import { 取卡着起点, 取卡着建于起点, 待认领起点们key } from "@/lib/project-core/pending-claim-start";
+import { 取卡着起点, 取卡着建于起点, 待认领起点们key } from "@/lib/pending-claim-start";
 import { 是有效沟通, 不是沟通的类型 } from "@/lib/biz-core/effective-follow";
 import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 分块, 库, 历史待补集合, 导入的项目们, 该带小标的 } from "@/lib/biz-core/import-history-read";

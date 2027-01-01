@@ -30,7 +30,7 @@ import { 读已存算法设置, 其他费用已迁出, 刷新其他费用迁出�
 import { 读费用设置 } from "@/packs/finance/lib/fee-settings";
 import { 查询表 } from "@/lib/agent/query";
 import { 设其他费用已迁出镜像 } from "@/packs/finance/lib/fee-other-mirror";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 存算法设置, 加费用字段 } from "@/packs/finance/lib/fee-fields-admin";

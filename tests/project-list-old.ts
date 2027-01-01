@@ -6,7 +6,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 搜索词, 客户号码条件, 号码藏着 } from "@/lib/biz-core/search-keyword";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import type { 项目行 } from "@/lib/project/board";
 import type { 阶段 } from "@/lib/project-core/nodes";
 import { 待我回的邀请 } from "@/lib/project/db";

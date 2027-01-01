@@ -17,7 +17,7 @@ import { 恢复有效客户 } from "@/actions/pool-mark-actions";
 import { 申请动作, 恢复回执种类 } from "@/lib/enterprise/restore-request";
 import { 共享确认同意Action } from "@/actions/share-confirm-actions";
 import { 共享确认通知种类 } from "@/lib/enterprise/share-confirm-core";
-import { 看待确认 } from "@/lib/biz-core/soft-delete-core";
+import { 看待确认 } from "@/lib/soft-delete-core";
 import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 规则 } from "@/lib/biz-core/rules";

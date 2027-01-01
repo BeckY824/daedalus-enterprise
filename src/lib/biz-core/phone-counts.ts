@@ -1,6 +1,6 @@
 /** 一个号算不算「有手机号」：外贸记 WhatsApp 沟通（wa-need-phone.ts）、企业版导入的 WhatsApp 列（enterprise-import/wa-phone.ts）同一处判。纯函数 */
 import { 是占位号 } from "@/lib/placeholder-phone";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 
 const 座机 = /^(\+?86[- ]?)?\(?0\d{2,3}\)?[- ]?\d{7,8}([-转]\d{1,6})?$/;
 /** 一个号算不算数：手机或座机格式对，又不是占位假号 */

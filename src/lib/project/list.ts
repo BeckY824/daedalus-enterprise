@@ -3,7 +3,7 @@ import { 离职交接不放行条件 } from "@/lib/biz-core/offboard-hidden";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 市场判定步 } from "@/lib/biz-core/market-judge-core";
 import { 搜索词, 拆搜索词, 全半角写法, 客户号码条件, 号码藏着 } from "@/lib/biz-core/search-keyword";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 项目行电话, 行批量位 } from "./list-row-extras";
 import { 看板落列, 看板列键们, 看板卡片版, 未填标签, 流失细分列键, 拆出的流失of, type 项目行, type 看板合计组, type 看板卡片, type 拆出的流失 } from "./board";
 export { 看板卡片版 };
@@ -55,7 +55,7 @@ import { 待认领筛条件 as 待认领筛条件of, 待认领提醒开着 } fro
 import { 历史待补列表条件 } from "./import-history-db"; import { 历史待补的ids } from "@/lib/biz-core/import-history-read";
 import { 不算补建, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 读批次, 批次参数, 批次条件 } from "@/lib/project-core/import-batch";
 import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/biz-core/stats-start";
 import { 指定回复文字, 短时刻 } from "@/lib/project-core/time-fields";
@@ -74,7 +74,7 @@ import { 认来源筛选 } from "@/lib/biz-core/customer-source-filter"; import 
 import { 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
 import { 认项目排序, 认列表排序, type 项目排序, 默认序, 列表默认序, 排序of, 列表排序of, 按最近改过排, 按列表默认排 } from "./list-sort-keys";
 export { 项目排序们, 认项目排序, 认列表排序, type 项目排序 } from "./list-sort-keys";
-import { 步叫法, 痕备注 } from "@/lib/project-core/lead-verify-words"; import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
+import { 步叫法, 痕备注 } from "@/lib/project-core/lead-verify-words"; import { 项目不在公海, 项目在公海 } from "@/lib/pool-cond"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 露客户条件 } from "@/lib/project-core/list";
 import { 阶段条件 } from "@/lib/biz-core/pool-list-cond";
 

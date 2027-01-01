@@ -7,7 +7,7 @@ import { 创建时间段 } from "@/lib/custom-date-range";
 import { 不算补建, 不进统计 } from "@/lib/project-core/system-created";
 import { 读批次, 批次条件 } from "@/lib/project-core/import-batch";
 import { 非别线公海项目条件 } from "@/lib/biz-core/pool-line-view";
-import { 项目在公海 } from "@/lib/project-core/pool-cond";
+import { 项目在公海 } from "@/lib/pool-cond";
 import { 露客户条件 } from "@/lib/project-core/list";
 
 /** 只按阶段 + open=1 筛（不看进程，同步；公海名单候选用）。阶段进程条件 先走这一段 */

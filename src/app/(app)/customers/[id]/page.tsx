@@ -36,7 +36,7 @@ import MergeHost from "@/components/customer/MergeHost"; import { 客户编号�
 import { 项目详情字典们 } from "../../projects/[id]/load";
 import SameNumberBanner from "@/components/project/SameNumberBanner";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/lib/biz-core/follow-history-query";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 暂停置灰话们, 暂停可指定的人, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 可选渠道 } from "@/lib/enterprise/options"; import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";

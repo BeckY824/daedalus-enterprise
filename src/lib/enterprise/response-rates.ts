@@ -10,7 +10,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 渠道转化 } from "@/lib/project-core/stage-reach";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 不算补建, 不进统计, 并条件 } from "@/lib/project-core/system-created";
 import { 批次条件, type 批次筛 } from "@/lib/project-core/import-batch";
 import { 统计起算条件 } from "@/lib/biz-core/stats-start";

@@ -13,7 +13,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 换负责人待办 } from "@/lib/biz-core/carry-tasks";
-import { 项目在公海 } from "@/lib/project-core/pool-cond";
+import { 项目在公海 } from "@/lib/pool-cond";
 import { 权限组织, 读组织, 读组织于 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 是系统管理员, 只读角色, 只看的人, type 谁 } from "@/lib/biz-core/permissions";

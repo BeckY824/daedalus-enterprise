@@ -21,7 +21,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 是兼管理员, 是系统管理员, 只读角色, 只看的人 } from "@/lib/biz-core/permissions";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "@/lib/biz-core/handover-db";
 import { 客户关键词条件, 搜索词 } from "@/lib/biz-core/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
@@ -50,7 +50,7 @@ import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 两家在我清单成对 } from "@/lib/enterprise/dupe-groups";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import { 拒绝原因上限, 合并申请页 } from "@/lib/enterprise/merge-request-words";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 

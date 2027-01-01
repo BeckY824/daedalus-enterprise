@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 查电话 } from "@/lib/phone";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 验一行号码 } from "@/lib/biz-core/customer-v2";
 import { saveCustomer } from "@/actions/customer-actions";
 import { saveContact } from "@/actions/customer-detail-actions";

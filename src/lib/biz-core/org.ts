@@ -16,7 +16,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 规则, 开关值开着 } from "@/lib/biz-core/rules-table";
 import { 教练范围开关key, 教练范围名单key, 填教练范围, 要读已结项转手, 名单里的人们 } from "@/lib/biz-core/coach-scope";
 import { 取已结项转手 } from "@/lib/biz-core/coach-scope-closed";
-import { 在看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 在看已删 } from "@/lib/soft-delete-core";
 import { 看全部 } from "@/lib/team-scope";
 import { 新建限角色开关key, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 填组织设置, 建组织, 管理员类别of, type 组织, type 管理员类别 as 类别 } from "@/lib/project-core/org-core";
 

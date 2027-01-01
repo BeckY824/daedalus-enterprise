@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 看得到, 读的我 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
-import { 验客户电话 } from "@/lib/biz-core/contact-format";
+import { 验客户电话 } from "@/lib/contact-format";
 import { 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
 import { 规整手机号 } from "@/lib/phone";
 import { 同号条件, 分机留存起 } from "@/lib/biz-core/phone-dedupe";

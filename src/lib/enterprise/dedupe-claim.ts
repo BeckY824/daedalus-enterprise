@@ -27,7 +27,7 @@ import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 是市场成员of, type 组织 } from "@/lib/project-core/org-core";
 import { 自动分配池, 读线部门, 读挑人底子, 补记销售管理起算, 本月分配行 } from "./assign-eta";

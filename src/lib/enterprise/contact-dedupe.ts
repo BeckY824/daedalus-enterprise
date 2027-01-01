@@ -31,7 +31,7 @@ import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
 import { 同邮箱条件, 同微信条件 } from "@/lib/email-dedupe";
 import { 看全部, 看得到, 限定的我, 只读错误, type 谁 } from "@/lib/team-scope";
 import { 公海客户放回人们 } from "@/lib/biz-core/owner-log-db";
-import { 查重提示, 验号码, type 号码类型 } from "@/lib/biz-core/contact-format";
+import { 查重提示, 验号码, type 号码类型 } from "@/lib/contact-format";
 import { 跨类键, 跨类SQL, 按原值比的种类SQL, 占位 } from "./contact-dedupe-cross";
 export { 跨类键, 跨类SQL, 按原值比的种类SQL } from "./contact-dedupe-cross";
 import { 联系人里的, 有邮箱SQL } from "./contact-dedupe-contact";
@@ -39,7 +39,7 @@ import { 通号种类, 号键变体, 撞号怎么办, 回收站话, 联系人显
 import { 号码归属地 } from "./phone-region";
 import { 拦原负责人, 按进公海记录定来由, type 退回来由 } from "@/lib/project-core/pool-rules";
 import { 离职负责人找谁 } from "./departed-owner"; import { 无效撞话 } from "./pool-invalid-why";
-import { 看已删, 在看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删, 在看已删 } from "@/lib/soft-delete-core";
 import { 别线公海只给名, 组织于 } from "@/lib/biz-core/pool-line-view";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 是市场角色 } from "@/lib/biz-core/permissions";

@@ -44,7 +44,7 @@ import {
 import { 清过期 } from "@/lib/enterprise/soft-delete";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 组织范围of } from "@/lib/biz-core/visibility";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 
 type 人 = { id: string; role: string };

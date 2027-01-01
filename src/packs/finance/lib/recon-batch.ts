@@ -20,7 +20,7 @@ import type { FxDeps } from "@/lib/fx";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 看全部, 凭证写, 合同写, 结算写 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 开票条件 } from "@/packs/finance/lib/invoiced-state";
 import { 取回款汇率 } from "@/packs/finance/lib/payment-fx-db";
 import { 撤销回款确认 } from "@/packs/finance/lib/proof-db";

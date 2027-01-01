@@ -23,7 +23,7 @@ import { 接手状况of, 人工指定前缀 } from "@/lib/enterprise/leave-manua
 import dayjs from "dayjs";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 补内贸线 } from "./helpers/seed-line";
-import { 公海分配候选 } from "@/lib/owners";
+import { 公海分配候选 } from "@/lib/enterprise/owners";
 import { 成员选项, 带暂停 } from "@/lib/utils";
 import { 暂停置灰话们, 暂停置灰话们除, 暂停可指定的人, 只留候选的暂停话 } from "@/lib/enterprise/leave-manual-assign";
 import { 读组织 } from "@/lib/biz-core/org";
