@@ -23,6 +23,8 @@ import { 推进卡提示 } from "./project-node-hints";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 下一步版of } from "../enterprise/follow-next-step";
 import { buildProposal, describeProposal } from "./proposals";
+import { 收手写 } from "../enterprise/reason-write";
+import { 读原因门槛 } from "../enterprise/reason-text-db";
 import { 理由上限 } from "../enterprise/reject-reason";
 import { 带理由, 无效原因选项 } from "./lead-verify-note";
 import { 认签约日期 } from "@/lib/project/sign-date";
