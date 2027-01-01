@@ -81,6 +81,7 @@
     src/lib/enterprise/dupe-trail.ts
     src/lib/enterprise/edit-perm-table.ts
     src/lib/enterprise/edit-perm.ts
+    src/lib/enterprise/favorites.ts
     src/lib/enterprise/field-perm-table.ts
     src/lib/enterprise/field-perm.ts
     src/lib/enterprise/finance-people-core.ts
@@ -175,7 +176,6 @@
     src/lib/enterprise/view-as-menu.ts
     src/lib/enterprise/view-as.ts
     src/lib/enterprise/visibility.ts
-    src/lib/favorites.ts
     src/lib/import/undo-batch.ts
     src/lib/line-scope-client.tsx
     src/lib/owners.ts
