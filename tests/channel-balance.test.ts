@@ -80,7 +80,7 @@ describe("提醒线和消息", () => {
     const 们 = await 消息();
     expect(们.map((x) => x.userId).sort()).toEqual([负责人, 市管].sort());
     expect(们.map((x) => x.userId)).not.toContain(停用市管);
-    expect(们[0]).toMatchObject({ title: "渠道「平台甲|官方号」余额剩 ¥1,800，低于提醒线 ¥5,000，请看要不要充值", link: "/channels" });
+    expect(们[0]).toMatchObject({ title: "渠道余额低于提醒线", body: "渠道「平台甲|官方号」余额剩 ¥1,800，低于提醒线 ¥5,000，请看要不要充值", link: "/channels" });
     expect((await 读渠道()).balanceLowAt).not.toBeNull();
     await 录("消耗", 100, 3);
     await 录("消耗", 100, 3);
@@ -137,7 +137,7 @@ describe("提醒线和消息", () => {
     expect(await 读渠道()).toMatchObject({ balanceLine: null, balanceLineCurrency: null, balanceLowAt: null });
     expect(await prisma.auditLog.count({ where: { entityId: 渠道, summary: { contains: "提醒线" } } })).toBe(2);
     expect((await 设线(-1)).ok).toBe(false);
-    expect((await 设线(10, "XXX")).ok).toBe(false);
+    expect((await 设线(10, "abc")).ok).toBe(false);
   });
 
   it("没权限的人改线被拒", async () => {
