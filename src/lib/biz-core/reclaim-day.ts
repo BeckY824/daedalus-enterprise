@@ -175,8 +175,9 @@ export async function 勾掉将回收提醒(tx: Prisma.TransactionClient, 规则
     : null;
   const 日 = 现 && 项目回收日(规则, 现, 成员);
   if (日 && 即将回收(日, now)) return;
-  await 看全部(() => tx.task.updateMany({
-    where: { ownerId: p.ownerId, customerId: p.customerId, done: false, OR: 同名们(p.node).map((n) => ({ title: { startsWith: 将回收提醒头(p.name, n) } })) },
+  const 名们 = 同名们(p.node);
+  await 看全部(async () => 名们.length > 0 && tx.task.updateMany({
+    where: { ownerId: p.ownerId, customerId: p.customerId, done: false, OR: 名们.map((n) => ({ title: { startsWith: 将回收提醒头(p.name, n) } })) },
     data: { done: true, doneAt: now },
   }));
 }
