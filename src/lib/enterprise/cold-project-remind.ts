@@ -14,7 +14,7 @@ import type { 组织规则 } from "@/lib/project-core/org-rules";
 import type { 组织 } from "@/lib/biz-core/org";
 import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 读冷项目们 } from "./tri-state-detail";
-import { 分批 } from "./tri-state-db";
+import { 分批 } from "@/lib/biz-core/chunk-400";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 催办线, 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "@/lib/biz-core/tri-state-people";

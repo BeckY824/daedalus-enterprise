@@ -32,7 +32,7 @@ import { 能分配的人们 } from "./await-assign";
 import { 有内容的沟通, type 判定词表, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
 import { 同号节点 } from "./same-number-collab";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
-import { 读占位词, 分段查, 读沟通附件们 } from "./tri-state-db";
+import { 读占位词, 读沟通附件们 } from "./tri-state-db"; import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 没联系上的沟通 } from "./no-reach";
 export { 读沟通附件们 };
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";

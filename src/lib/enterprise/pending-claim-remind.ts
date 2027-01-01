@@ -18,7 +18,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
-import { 分段查 } from "./tri-state-db";
+import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 过了早间提醒时刻 } from "./morning-notice-time";
 import { 只代收一位停用者, 离职交接链接 } from "./offboard-notice-link";

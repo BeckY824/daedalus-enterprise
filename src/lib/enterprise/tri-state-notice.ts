@@ -27,7 +27,7 @@ import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from
 import { 历史不算话, type 历史不算 } from "@/lib/biz-core/tri-state-quota";
 import { 通知里的客户名, 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 离职交接链接 } from "./offboard-notice-link";
-import { 有效历史标记, 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db";
+import { 有效历史标记, 收三态客户, 候选客户, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db"; import { 分批, 分段查 } from "@/lib/biz-core/chunk-400";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "@/lib/biz-core/tri-state";
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
 import type { 组织规则 } from "@/lib/project-core/org-rules";

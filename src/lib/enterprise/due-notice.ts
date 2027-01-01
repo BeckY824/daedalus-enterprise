@@ -46,7 +46,7 @@ import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project-core/next-
 import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
 import { 通知文字打码, 通知里的项目名, 下一步有话 } from "@/lib/biz-core/notice-mask";
-import { 分段查 } from "./tri-state-db";
+import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 到期记号键前缀, 清空已读时刻 } from "./notify";
 import { randomUUID } from "node:crypto";
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";

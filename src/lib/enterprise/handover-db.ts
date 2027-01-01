@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 是系统管理员 } from "@/lib/biz-core/permissions";
-import { 分段查 } from "./tri-state-db";
+import { 分段查 } from "@/lib/biz-core/chunk-400";
 
 /** 撤回别人发起的交接、看全部还没确认的交接：总管理（不是企业版：账号管理员） */
 export async function 能撤回别人的交接(我: { id: string; role: string }): Promise<boolean> {

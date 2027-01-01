@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { 组织 } from "@/lib/biz-core/org";
 import { notify } from "./notify";
-import { 分段查 } from "./tri-state-db";
+import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 找直属上级, 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 停用收件人, 能办交接的 } from "./tri-state-stopped";
 import { 离职交接链接 } from "./offboard-notice-link";

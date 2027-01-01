@@ -7,7 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { 照限定 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/biz-core/org";
-import { 分段查 } from "./tri-state-db";
+import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 
 async function 打得开的(userId: string, ids: readonly string[]): Promise<Set<string>> {
