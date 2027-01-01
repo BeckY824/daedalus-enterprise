@@ -28,6 +28,7 @@ type 动作们 = {
   申请删除: Awaited<ReturnType<typeof 删申>>["申请删除"];
 };
 declare module "@/lib/agent/page-acts" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- 空接口是为了让登记方用 declare module 合并类型
   interface 页面动作表 extends 动作们 {}
 }
 

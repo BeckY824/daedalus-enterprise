@@ -3,6 +3,7 @@
  * 没登记就抛错：写库动作不能悄悄不写。
  */
 /** 有哪些动作、各是什么类型，由登记方用 declare module 填进来（类型跟着动作本身走，这里不引页面） */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- 空接口是为了让登记方用 declare module 合并类型
 export interface 页面动作表 {}
 /** 存在 globalThis 上：Next 把 instrumentation 和各路由打成不同的包时也共用同一份 */
 const g = globalThis as unknown as { __agentPageActs?: 页面动作表 };
