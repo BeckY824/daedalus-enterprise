@@ -18,6 +18,7 @@ import { 到账待办, 平台到账待办, 平台批对一下 } from "@/packs/fi
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 设指定人 } from "@/app/(app)/settings/org-actions";
 import { deactivateUser, saveUser } from "@/app/(app)/settings/actions";
+import { reactivateUser } from "@/app/(app)/settings/member-status-actions";
 import { 删回款 } from "@/packs/finance/lib/payment-db";
 import { 撤销回款确认 } from "@/packs/finance/lib/proof-db";
 
@@ -147,7 +148,8 @@ describe("财务换人补到账提醒", () => {
   const 启用 = async (u: 人) => { expect(await 以管(() => saveUser({ id: u.id, name: u.name, email: u.email, title: u.title, role: u.role, active: true }))).toMatchObject({ ok: true }); };
   const 记多笔 = async (n: number) => { const ids: string[] = []; for (let i = 0; i < n; i++) ids.push(await 记款()); return ids; };
   const 确认 = async (ids: string[]) => { await prisma.entProjectPayment.updateMany({ where: { id: { in: ids } }, data: { confirmedAt: 现在 } }); await 到账待办(管.id, ids[0]); };
-  it("停用甲再启用甲：没确认的回款和平台批款回到未读，不多出一条", async () => {
+  const 点恢复 = async (u: 人) => { expect(await 以管(() => reactivateUser(u.id))).toMatchObject({ ok: true }); };
+  it.each([["编辑资料里改成在职", 启用], ["成员抽屉底部点「恢复」", 点恢复]])("停用甲再启用甲（%s）：没确认的回款和平台批款回到未读，不多出一条", async (_名, 回来) => {
     const id = await 记款();
     const 批 = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY", createdById: 销售.id } });
     const 款 = await prisma.entPlatformReceipt.create({ data: { settleId: 批.id, amount: 10, currency: "CNY", paidAt: 现在, createdById: 销售.id } });
@@ -156,7 +158,7 @@ describe("财务换人补到账提醒", () => {
     expect(await 未读(甲)).toEqual(键);
     await 停用(甲, 乙);
     expect(await 未读(甲)).toEqual([]);
-    await 启用(甲);
+    await 回来(甲);
     expect(await 未读(甲)).toEqual(键);
     expect(await 行(甲)).toHaveLength(2);
   });
