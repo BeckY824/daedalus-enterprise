@@ -31,6 +31,8 @@ import { notify } from "./notify";
 import { 挑不到原因 } from "./await-assign-core"; // 去掉「可以手动指派」「或者手动分」：等确认时别处也分不了
 import { 分错线办结 } from "./notice-settle";
 import { 分错线状态 as 状态, 分错线页, 分错线开着, 另一条线 } from "./line-fix-core";
+import { 刷新公司自定日 } from "./cn-workday";
+import { 在夜里 } from "./quiet-hours";
 
 type 库 = Prisma.TransactionClient;
 type 人 = 谁 & { name?: string };
@@ -293,6 +295,8 @@ export async function 作废失效分错线(现在: Date): Promise<number> {
 
 /** 满 24 小时没处理：再提醒市场管理一次，同时提醒系统管理员（同一条只提醒一次，键去重） */
 export async function 钟上分错线提醒(现在: Date): Promise<number> {
+  await 刷新公司自定日();
+  if (在夜里(现在)) return 0; // 夜里到点的等免打扰结束后第一遍再办（E-1786）
   const 们 = await prisma.entLineFix.findMany({ where: { ...没做完, createdAt: { lte: new Date(现在.getTime() - 24 * 3600_000) } }, take: 200, orderBy: { createdAt: "asc" } });
   if (!们.length) return 0;
   const org = await 权限组织(prisma);

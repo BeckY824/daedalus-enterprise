@@ -21,7 +21,7 @@
   "src/app/(app)/pool/PoolView.tsx": 1245,
   "src/app/(app)/projects/ProjectsView.tsx": 1144,
   "src/app/(app)/projects/[id]/ProjectDetail.tsx": 3404,
-  "src/app/(app)/projects/[id]/load.ts": 812,
+  "src/app/(app)/projects/[id]/load.ts": 791,
   "src/app/(app)/projects/actions.ts": 1882,
   "src/app/(app)/projects/new/ProjectWizard.tsx": 1528,
   "src/app/(app)/settings/EnterpriseImportReport.tsx": 662,
