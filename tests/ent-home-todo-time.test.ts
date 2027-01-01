@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { 时段smart, 到期字, 剩余话 } from "@/app/(app)/dashboard/todo-time";
+import { 时段smart, 到期字, 剩余话 } from "@/lib/todo-time";
 import ReplyDueTodo from "@/app/(app)/dashboard/ReplyDueTodo";
 import AwaitAssignTodo from "@/app/(app)/leads/AwaitAssignTodo";
 import { 短时刻, 指定回复文字 } from "@/lib/project-core/time-fields";

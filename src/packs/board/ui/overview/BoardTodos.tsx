@@ -27,7 +27,7 @@ import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSe
 import { 跟进类型们 } from "@/lib/constants";
 import type { 预警行 } from "@/lib/project/review-extras";
 import { dayjs, fmtDateTime } from "@/lib/utils";
-import { 到期字 } from "@/app/(app)/dashboard/todo-time";
+import { 到期字 } from "@/lib/todo-time";
 
 import EmptyState, { 表格空态 } from "@/components/EmptyState";
 import { MetricStrip, TaskList, TaskRow } from "@/components/kit";
@@ -94,7 +94,7 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
   const { 起, 换 } = usePendingParams();
-  // 设计语言 R-B（R1）：卡头写计数、到期用带钟点的 smartTime（同首页待办，dashboard/todo-time）、空态「还没有待办」
+  // 设计语言 R-B（R1）：卡头写计数、到期用带钟点的 smartTime（同首页待办，lib/todo-time）、空态「还没有待办」
   const [刚完成, set刚完成] = useState<string[]>([]);
   /** 没完成成的原因：就地写在列表标题旁（g.save），不弹顶部提示、不提示成功 */
   const [错, set错] = useState<string | null>(null);
