@@ -38,7 +38,7 @@ const 桩: Plugin = { name: "cust-list-confirm", setup(b) { 时间线动作桩(b
     export const 确认交接=记('确认'),拒收交接=async(id,因)=>{(window.__调??=[]).push(['拒收',id,因]);return window.__交接回??{ok:true,客户:0}},撤回交接=记('撤回'),改接手人=记('改');`);
   stub(/board-fill-action$|\/project-actions$|customer-actions$|customer-detail-actions$|customer-check-actions$|^(\.\/|\.\.\/)actions$/, `const f=${空跑};export const 改项目下一步时间=f;
     const 名='某某超长贸易进出口有限公司'.repeat(6);
-    export const saveCustomer=f,checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,bulkFollowStatus=f,撤销改负责人=f,saveChannel=f,供应商候选=async()=>[];
+    export const saveCustomer=f,checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,bulkFollowStatus=f,撤销改负责人=f,供应商候选=async()=>[];
     export const assignSalesOwner=async(ids,to,因)=>{(window.__调??=[]).push(['转',ids,to,因]);return window.__转回??{ok:true,updated:ids.length,unchanged:0,原值:ids.map(id=>({id,值:'me'}))}};
     export const 取全部客户ids=async(条件)=>{(window.__调??=[]).push(['全',条件]);return window.__全回??{ok:true,ids:[],只读:0}};
     export const deleteCustomers=async(ids)=>{(window.__调??=[]).push(['删',ids]);return window.__删回??{ok:true,deleted:ids.length}};
