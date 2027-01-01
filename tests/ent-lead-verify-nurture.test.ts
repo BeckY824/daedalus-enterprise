@@ -207,7 +207,7 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
       await 判无效(id);
       await 市场复核(市场, id, true);
       await 销售终验(乙, id, false, "还是无效");
-      expect((await 总管理终判(总管, id, false)).ok).toBe(true);
+      expect((await 总管理终判(总管, id, false, "信息不实")).ok).toBe(true);
       expect(await 现(id)).toMatchObject({ node: "潜客培育", result: "线索流失" });
     });
 

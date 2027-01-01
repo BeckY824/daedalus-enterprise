@@ -148,7 +148,7 @@ describe("T-0870 ② 终止改走判无效也查「商机阶段」字段权限",
     const id = await 建("甲线索");
     await 等(id, "市场复核");
     await 只能看();
-    expect(await 作为(市场, () => 市场复核Action(id, false))).toMatchObject({ ok: true });
+    expect(await 作为(市场, () => 市场复核Action(id, false, "信息不实"))).toMatchObject({ ok: true });
   });
 });
 
@@ -207,7 +207,7 @@ describe("[P-线索-10] T-0878 手打和 AI 写的「无沟通佐证」一样要
   it("已经送出去等复核的不受影响：没附件也照常复核结束", async () => {
     const id = await 建("甲线索");
     await prisma.entLeadVerify.create({ data: { projectId: id, verdict: "初验无效", pending: "市场复核", invalidReason: `其他：${近似}`, verifiedById: 乙.id, verifiedAt: 刻 } });
-    expect(await 作为(市场, () => 市场复核Action(id, false))).toMatchObject({ ok: true });
+    expect(await 作为(市场, () => 市场复核Action(id, false, "信息不实"))).toMatchObject({ ok: true });
     expect((await 项(id)).result).toBe("线索流失");
   });
 });

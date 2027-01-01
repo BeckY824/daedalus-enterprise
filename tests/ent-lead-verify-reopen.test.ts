@@ -100,7 +100,7 @@ describe("[P-线索-09] 线索终止后改回进程，验证结果回到终止�
   it("市场复核判死是终局：改不回，验证结果不动", async () => {
     const id = await 项目();
     await 判无效(id);
-    expect((await 市场复核(市管, id, false)).ok).toBe(true);
+    expect((await 市场复核(市管, id, false, "信息不实")).ok).toBe(true);
     expect((await 改节点(老板, id, { phase: "线索", node: "潜客培育", result: null })).ok).toBe(false);
     expect(await 状态(id)).toMatchObject({ verdict: "无效线索", finalResult: "无效线索" });
   });

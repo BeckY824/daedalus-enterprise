@@ -172,7 +172,7 @@ describe("重复咨询线索的验证时限", () => {
   it("已经判了的不再落定：复核判了无效、复核判了有效后各自走自己的步", async () => {
     const a = await 项目({ name: "甲" });
     await 初判无效于(a, 京(`${周三} 10:00`));
-    await 市场复核(市场, a, false);
+    await 市场复核(市场, a, false, "信息不实");
     const b = await 项目({ name: "乙" });
     await 初判无效于(b, 京(`${周三} 10:00`));
     await 市场复核(市场, b, true);
