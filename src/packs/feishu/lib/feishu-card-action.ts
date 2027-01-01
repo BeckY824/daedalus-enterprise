@@ -1,3 +1,4 @@
+import { 页面动作 } from "@/lib/biz-core/page-acts";
 import { 读沟通原文 } from "@/lib/pack-read"; import { 留底写卡, 沟通原稿 } from "@/packs/feishu/lib/feishu-card-trace";
 import { 选定后 } from "@/packs/feishu/lib/feishu-two-customers"; import { createHash } from "node:crypto";
 import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
@@ -515,8 +516,7 @@ async function 更新(入站id: string, 态: 卡片态, 行: 抢到["行"], 我:
 export async function 真改内容(我: SessionUser, 跟进id: string, 新内容: string, 版本?: string): Promise<string | null> {
   const f = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 跟进id } });
   if (!f || f.deletedAt) return 已变动话;
-  const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
-  const r = await saveFollowUp({
+  const r = await 页面动作("saveFollowUp")({
     id: f.id, customerId: f.customerId, type: f.type, method: f.method, initiator: f.initiator, title: f.title, content: 新内容, status: f.status,
     durationMinutes: f.duration != null ? f.duration / 60 : null, occurredAt: f.occurredAt.toISOString(), contactId: f.contactId, opportunityId: f.opportunityId, participants: f.participants,
     版本: 版本 ?? f.updatedAt.toISOString(),
