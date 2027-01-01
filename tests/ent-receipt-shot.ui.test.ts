@@ -304,7 +304,7 @@ it("存的那会儿点另一个金额「用这个」，存成后再传凭证图�
   await 记钮(page).click();
   await expect.poll(async () => (await 记过(page)).length).toBe(2);
   expect((await 记过(page))[1].currency, "留下的那笔按美元记").toBe("USD");
-  await expect.poll(async () => (await 态(page)).split("|")[1], "记成后退回默认币").toContain("人民币");
+  await expect.poll(async () => (await 态(page)).split("|")[1], { message: "记成后退回默认币" }).toContain("人民币");
   await page.close();
 });
 
