@@ -8,7 +8,7 @@
  */
 import { 查一条通知 } from "@/lib/pack-write/notice";
 import { 读人员 } from "@/lib/pack-read";
-import { 是岗位账号 } from "@/lib/enterprise/finance-people";
+import { 是岗位账号 } from "@/lib/biz-core/post-account";
 import { 包库 } from "@/lib/pack-db";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 带审计来源 } from "@/lib/audit";

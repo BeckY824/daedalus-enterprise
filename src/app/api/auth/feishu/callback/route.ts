@@ -1,4 +1,4 @@
-import { 是岗位账号 } from "@/lib/enterprise/finance-people";
+import { 是岗位账号 } from "@/lib/biz-core/post-account";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";

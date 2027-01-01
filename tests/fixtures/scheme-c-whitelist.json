@@ -36,9 +36,10 @@
   "src/app/login/LoginForm.tsx": 1
  },
  "title": {
+  "src/packs/channels/ui/ChanNameCell.tsx": 1,
   "src/packs/channels/ui/ChannelDash.tsx": 3,
   "src/packs/channels/ui/ChannelDrawer.tsx": 8,
-  "src/packs/channels/ui/ChannelsView.tsx": 12,
+  "src/packs/channels/ui/ChannelsView.tsx": 11,
   "src/packs/channels/ui/MainChannels.tsx": 4,
   "src/app/(app)/contacts/ContactsView.tsx": 1,
   "src/app/(app)/customers/CustomerBoard.tsx": 4,

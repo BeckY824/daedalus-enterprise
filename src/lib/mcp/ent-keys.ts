@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 是岗位账号 } from "@/lib/enterprise/finance-people";
+import { 是岗位账号 } from "@/lib/biz-core/post-account";
 
 /**
  * 企业版的外部 AI 工具接入（T-1029）：每人一把自己的钥匙。团队版 / 个人版仍走 token.ts 那把共用的。

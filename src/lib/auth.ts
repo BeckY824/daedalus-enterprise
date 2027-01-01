@@ -8,7 +8,7 @@ import { 请求内记住 } from "./request-memo";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图票, 验视图票, 读会话身份, 能切换视图, 能被看, 切换视图开着 } from "@/lib/biz-core/view-as";
 import { 全进程上下文 } from "./process-als";
-import { 发货待办入口 } from "./enterprise/nav";
+import { 发货待办入口 } from "@/lib/shipping-entry";
 
 export const SECRET = new TextEncoder().encode(
   readSecret(),
@@ -85,7 +85,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   return u && (await 只当岗位(u)) ? null : u;
 }
 
-const 只当岗位 = async (u: SessionUser): Promise<boolean> => (await import("./enterprise/finance-people")).是岗位账号(u.id);
+const 只当岗位 = async (u: SessionUser): Promise<boolean> => (await import("@/lib/biz-core/post-account")).是岗位账号(u.id);
 
 /** 登录的是岗位账号就回他，别的人回 null。只有 (app)/layout.tsx 和发货待办页用，别处用了就等于把那一处放给岗位账号 */
 export async function 岗位登录人(): Promise<SessionUser | null> {

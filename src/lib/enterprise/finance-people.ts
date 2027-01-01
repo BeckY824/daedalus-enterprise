@@ -2,14 +2,12 @@
  * 财务板块的指定人（T-1056）：财务、生产、发运三份名单的存取和判定。
  * 财务没设过 = permissions.ts 写死的两位；其余没设过 = 没有人（只有系统管理员能代办）。进名单不等于能打开项目。
  */
-import { 包没装 } from "@/lib/packs-off";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 财务板块开着, 财务板块库里开着 } from "@/lib/project-core/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 开票列表财务, 在财务名单, 财务的, 能填结算, 是系统管理员, 是教练, 只看的人, 没设业务角色, type 谁 } from "@/lib/biz-core/permissions";
 import { 合名单, 缺业务角色话, 指定人键, 指定人原文of, type 指定人原文, type 指定人岗位 } from "@/lib/biz-core/finance-people-core";
-import { 能力有效 } from "@/lib/capability";
 import type { 组织 } from "@/lib/project-core/org-core";
 
 /** 设置页用：三份原文（含停用的人）；财务没设过时给写死的两位 */
@@ -67,16 +65,3 @@ export async function 存指定人(me: 谁 & { name: string }, org: 组织 | nul
 
 /** 能不能进「发货待办」页、左栏有没有这一项：生产、发运名单里的人和系统管理员 */
 export const 能看发货待办 = (me: 谁, org: 组织 | null): boolean => 能办("生产", me, org) || 能办("发运", me, org);
-
-/**
- * 这个账号是不是岗位账号（只能进发货待办）。不是企业版、没被标上的一律不是，不多读库。
- * 标上了、开关缓存却说关着：再直接读一次库（缓存最多旧 3 秒、进程刚起时是空的），那一刻不能把他当普通账号放进来
- */
-export async function 是岗位账号(id: string): Promise<boolean> {
-  // 财务包没装：能力键全关，但标过的人仍是岗位账号，不能因此当普通账号放进来（T-1704）；登录处会说清
-  if (包没装("财务")) return !!(await (await import("@/lib/biz-core/org")).读组织())?.岗位账号?.has(id);
-  // 授权层不放（含不是企业版）就不用往下读库：下面两处开着的判断必然都是否
-  if (!能力有效("finance-board", true)) return false;
-  const { 读组织 } = await import("@/lib/biz-core/org");
-  return !!(await 读组织()).岗位账号?.has(id) && (财务板块开着() || (await 财务板块库里开着(prisma)));
-}

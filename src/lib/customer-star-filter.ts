@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { requireUser } from "@/lib/auth";
-import { 星的来处 } from "@/lib/enterprise/favorites";
+import { 星的来处 } from "@/lib/biz-core/favorites-read";
 import { 客户id集合 } from "@/lib/search-keyword";
 
 /**
