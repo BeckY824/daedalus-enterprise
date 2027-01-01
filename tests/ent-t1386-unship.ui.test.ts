@@ -5,7 +5,7 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser, bundle: string;
-const 记 = (名: string, 回: string) => `export const ${名}=async(...a)=>{(window.__调||=[]).push(['${名}',...a]);await new Promise(r=>setTimeout(r,200));return ${回}};`;
+const 记 = (名: string, 回: string) => `export const ${名}=async(...a)=>{(window.__调||=[]).push(['${名}',...a]);await new Promise(r=>setTimeout(r,window.__慢||200));return ${回}};`;
 const plugin: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fx", pluginData: code }));
   stub(/^next\/navigation$/, "const r={refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}};export const useRouter=()=>r;export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
@@ -188,6 +188,18 @@ describe("点「安排」存成了看得见（T-1896）", () => {
     await 安排钮(page).click();
     await 存成(page);
     expect((await 调(page)).at(-1)?.[2]).toMatchObject({ note: "编造新备注", overwrite: true, 看过安排: "编造版本" });
+    await page.close();
+  });
+  it("存的这会儿继续打的字：存成后还在，没动过的格用新值", async () => {
+    const page = await 开("发运", false);
+    await page.evaluate(() => { (window as unknown as { __慢: number }).__慢 = 1200; });
+    await 备注(page).fill("编造新备注");
+    await page.getByLabel("物流单号").fill("编造单号2");
+    await 安排钮(page).click();
+    await 备注(page).fill("编造新备注，又补一句");
+    await page.locator('.save-btn[data-state="成了"]').waitFor();
+    expect(await 备注(page).inputValue()).toBe("编造新备注，又补一句");
+    expect(await page.getByLabel("物流单号").inputValue()).toBe("编造单号2");
     await page.close();
   });
   it("看别人视角：只摆字，没有钮", async () => {

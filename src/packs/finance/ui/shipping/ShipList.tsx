@@ -127,7 +127,8 @@ function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; �
   const 稿 = useFormDraft({ 键: `发运安排:${x.id}`, 值: 改, 带回: (v) => set改((d) => ({ ...d, ...v })) });
   // 填的单号和别人安排时的不同：同「安排」，看过原单号后再点一次才盖
   const [看过单号, set看过单号] = useState<string | null>(null);
-  const 存好 = () => { 稿.存好了(); set改({}); set看过安排(null); set看过单号(null); };
+  // 只清点下去那一刻交上去的几格：存的这会儿又往格子里打的字留着
+  const 存好 = () => { 稿.存好了(); set改((现) => Object.fromEntries(Object.entries(现).filter(([格, 字]) => 字 !== 改[格 as keyof typeof 改]))); set看过安排(null); set看过单号(null); };
   const 发走 = async () => {
     const r = await 办事(x.id, () => 点已发货动作(x.id, { trackingNo: 改.单号, 看过收件: 收件串(x), ...(看过单号 ? { overwrite: true, 看过单号 } : {}) }), 存好);
     if (r && !r.ok && r.原单号) set看过单号(r.原单号);
