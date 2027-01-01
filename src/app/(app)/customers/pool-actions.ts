@@ -16,7 +16,7 @@ import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/
 import { 客户跨线问题, 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
-import { 申请们的客户ids } from "@/lib/enterprise/release-cap-targets"; import { 归谁of } from "@/lib/enterprise/release-cap-words";
+import { 申请们的客户ids } from "@/lib/release-cap-targets"; import { 归谁of } from "@/lib/enterprise/release-cap-words";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 放回公海, 持有上限起点, 整批核上限, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";

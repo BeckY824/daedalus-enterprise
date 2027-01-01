@@ -18,7 +18,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { recordAudit } from "@/lib/audit";
 import { 整理对象ids, 写批量对象, 按客户读操作记录, 对象每段 } from "@/lib/enterprise/audit-targets";
 import { 客户历史页, 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
-import { 申请们的客户ids } from "@/lib/enterprise/release-cap-targets";
+import { 申请们的客户ids } from "@/lib/release-cap-targets";
 import { 按客户编号读操作日志 } from "@/app/(app)/settings/audit-customer-actions";
 import { 没这位客户话, 没有你能看到的记录话, 批次号of } from "@/lib/enterprise/audit-customer-view";
 
