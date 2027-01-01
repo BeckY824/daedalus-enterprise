@@ -63,4 +63,6 @@ export type 稿 = {
   粘贴记?: 名片记;
   /** T-1214：发过一次才有；认出老客户时替人带上的值 */
   提交号?: string; 老带?: 老带值;
+  /** T-1335「TA 换公司了」带进联系人的姓名职位，和本人点之前填的；离开再回来没有带人状态，打开草稿时先照它还原 */
+  换带?: { 带: { name: string; position: string }; 原: { name: string; position: string } };
 };

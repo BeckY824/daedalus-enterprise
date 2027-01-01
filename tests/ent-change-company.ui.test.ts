@@ -222,3 +222,50 @@ it("不是企业版：没有这个按钮", async () => {
     expect(await 钮(page).count()).toBe(0);
   } finally { await page.close(); }
 });
+
+for (const 再点 of [true, false]) it(`离开再回来${再点 ? "，再带一次再点不带了" : "，不再点带"}，换新号保存`, async () => {
+  const page = await 开();
+  try {
+    await 认出(page);
+    await 带上(page);
+    await expect.poll(() => page.evaluate(() => Object.values({ ...localStorage }).join("\n"))).toContain("张三");
+    await page.reload();
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.evaluate(() => Object.assign(window, { __页: "弹窗" }));
+    await page.addScriptTag({ content: bundle });
+    await 钮(page).waitFor();
+    if (再点) {
+      await 带上(page);
+      await page.getByRole("button", { name: "不带了" }).click();
+      await 钮(page).waitFor();
+    }
+    await page.getByRole("button", { name: "换号码" }).click();
+    await 填号(page, 另号);
+    await 填其余(page, true);
+    const 见 = await 姓名格(page).inputValue();
+    await 姓名格(page).fill("李四");
+    await 保存(page);
+    const x = await 交的(page, "建档向导");
+    expect({ 见, 职位: x.联系人.position || "" }).toEqual({ 见: "", 职位: "" });
+  } finally { await page.close(); }
+});
+
+it("先填了王五再带人，离开再回来：姓名还是王五，不是带进来的张三", async () => {
+  const page = await 开();
+  try {
+    await 填号(page, 另号);
+    await 姓名格(page).fill("王五");
+    await page.getByRole("button", { name: "换号码" }).or(号格(page)).first().waitFor();
+    if (!(await 号格(page).isVisible())) await page.getByRole("button", { name: "换号码" }).click();
+    await 认出(page);
+    await 带上(page);
+    await page.reload();
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.evaluate(() => Object.assign(window, { __页: "弹窗" }));
+    await page.addScriptTag({ content: bundle });
+    await 钮(page).waitFor();
+    await page.getByRole("button", { name: "换号码" }).click();
+    await 填号(page, 另号);
+    expect(await 姓名格(page).inputValue()).toBe("王五");
+  } finally { await page.close(); }
+});
