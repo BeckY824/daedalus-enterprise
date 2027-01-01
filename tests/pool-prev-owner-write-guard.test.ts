@@ -33,7 +33,7 @@ type 形态 = { re: RegExp; n: number; /** true = 这一处是「直接写留痕
 const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = {
   "src/lib/project/db.ts": { 总: 2 },
   "src/lib/biz-core/owner-trace-write.ts": { 总: 3 }, // T-1798 从 project/db 搬来的 记转让、记放回人
-  "src/lib/project/offboard-move.ts": { 总: 1 },
+  "src/lib/enterprise/offboard-move.ts": { 总: 1 },
   "src/lib/enterprise-import/project-target.ts": { 总: 3, 无主留痕: 3 }, // 定义 1 + 调用 2
   "src/lib/biz-core/owner-log-db.ts": { 总: 6 },
   "src/lib/enterprise/pool-owner-backfill.ts": { 总: 1 },
@@ -60,7 +60,7 @@ const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数
     ],
     放回人: /await 记放回人\(/g, 放回人次数: 1,
   },
-  "src/lib/project/offboard-move.ts": {
+  "src/lib/enterprise/offboard-move.ts": {
     形态: [{ re: /转让痕\([^\n]*"pool-release"/g, n: 1, 对应: true }, { re: /kind: "pool-release"/g, n: 0 }],
     放回人: /await 记放回人\(/g, 放回人次数: 1,
   },
@@ -257,7 +257,7 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
     const 预期: Record<string, number> = {
       "src/app/(app)/customers/pool-actions.ts": 3,
       "src/lib/enterprise/pool-db.ts": 2, // createMany + 撞主键时逐条 upsert
-      "src/lib/project/offboard-move.ts": 1,
+      "src/lib/enterprise/offboard-move.ts": 1,
       "src/lib/enterprise/restore-inactive-owner.ts": 1,
       "src/lib/enterprise/pool-link.ts": 1,
       "src/lib/enterprise/tri-state-db.ts": 1,
@@ -297,7 +297,7 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
     const 预期: Record<string, number> = {
       "src/lib/project/db.ts": 2,
       "src/lib/enterprise/pool-link.ts": 1,
-      "src/lib/project/offboard-move.ts": 1,
+      "src/lib/enterprise/offboard-move.ts": 1,
       "src/lib/enterprise-import/project-target.ts": 2,
       "src/lib/enterprise/pool-undo.ts": 1,
       "src/lib/enterprise/owner-fix-e1157.ts": 1, // E-1157 退公海在事务里（回滚走 owner-fix-snap.ts 按快照还原，不在这里写 pooledAt）

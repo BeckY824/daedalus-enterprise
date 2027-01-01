@@ -21,7 +21,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React,{useEffect} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Modal} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import PriceCard from '@/packs/finance/ui/projects/id/finance/PriceCard';
-    import {useDetailNote} from '@/app/(app)/projects/[id]/detail-note';
+    import {useDetailNote} from '@/components/project/detail-note';
     import {ProjectFillRequired} from '@/app/(app)/projects/[id]/ProjectFillRequired';
     import {缺汇率话} from '@/lib/project/finance-board/price-words';
     window.__缺汇率话=缺汇率话(['CNY'],['USD']);

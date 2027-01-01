@@ -34,7 +34,7 @@ import { 字典of, 阶段与进程, 同名们, type 阶段字典 } from "@/lib/p
 import { 本套位置 } from "@/lib/project-core/nodes";
 import { 后售条件, 潜客不含后售条件, 后售项目们 } from "@/lib/project-core/after-sale";
 import type { Prisma } from "@/generated/prisma";
-import { 待我复核的, 验证结果叫法 } from "./lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route"; import { 并代判, 我能代判的稳 } from "./lead-verify-proxy-list";
+import { 待我复核的, 验证结果叫法 } from "./lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route"; import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 看板的人, 负责人是 } from "@/lib/biz-core/board-member";
 import { 仅项目客户们 } from "@/lib/biz-core/project-only-customers";

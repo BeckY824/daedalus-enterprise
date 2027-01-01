@@ -31,7 +31,7 @@ import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
 import { 找日 } from "./offhours-clock";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
+import { 新建分配方式数据 } from "@/lib/flows/after-create-assign";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 

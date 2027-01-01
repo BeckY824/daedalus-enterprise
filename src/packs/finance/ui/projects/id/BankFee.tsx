@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, InputNumber } from "antd";
 import { 金额 } from "@/lib/currency";
 import { 记手续费Action } from "@/packs/finance/ui/projects/id/proof-actions";
-import { useViewAs } from "@/app/(app)/projects/[id]/view-only";
+import { useViewAs } from "@/components/ViewAsContext";
 
 export function BankFee({ paymentId, 币种, 现, 能记: 可记 }: { paymentId: string; 币种: string; 现: number | null; 能记: boolean }) {
   const router = useRouter();

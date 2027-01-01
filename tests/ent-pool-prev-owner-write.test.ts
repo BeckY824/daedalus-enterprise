@@ -21,7 +21,7 @@ import { 以谁的身份, 忘掉企业版范围, 回避名单上限 } from "@/li
 import { 放进公海, 领取, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 放回公海, 公海超时收回, 领取公海项目 } from "@/lib/project/db";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 离职放进公海 } from "@/lib/project/offboard-move";
+import { 离职放进公海 } from "@/lib/enterprise/offboard-move";
 import type { 停用分拣结果 } from "@/lib/offboard-db";
 import { 无主项目进公海 } from "@/lib/enterprise-import/project-target";
 import { 无负责人占位邮箱 } from "@/lib/pool";

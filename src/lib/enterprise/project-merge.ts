@@ -34,7 +34,7 @@ import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { notify } from "./notify"; import { 告诉收过已并入的 } from "./notice-named";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 拦下, 合并事务选项, 并发失败话, 重算最近跟进, 读没还原, type 合并人, type 没还原 } from "./customer-merge"; import { 带下一步, 截过话, 还下一步, type 下一步带过 } from "@/lib/project/merge-next-step";
+import { 拦下, 合并事务选项, 并发失败话, 重算最近跟进, 读没还原, type 合并人, type 没还原 } from "./customer-merge"; import { 带下一步, 截过话, 还下一步, type 下一步带过 } from "@/lib/enterprise/merge-next-step";
 import { 单已合并, 单已撤回 } from "@/lib/biz-core/merge-kinds";
 import { 项目有未裁定异议 } from "@/lib/biz-core/objection-guard";
 import { 记项目合并异议入口 } from "./objection";

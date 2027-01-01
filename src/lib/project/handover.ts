@@ -9,7 +9,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
-import { 改项目 } from "./db";
+import { 改项目 } from "@/lib/project/db";
 import { 整批或不做, 整批超上限 } from "@/lib/project-core/db";
 import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 import { 在路上条件, 待审核, 读ids } from "@/lib/biz-core/handover-db";

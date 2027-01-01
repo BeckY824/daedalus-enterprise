@@ -1,7 +1,7 @@
 "use client";
 
 import { 停链 } from "@/components/StopLink";
-import { 钻格, 钻链 } from "@/app/(app)/overview/multi-drill";
+import { 钻格, 钻链 } from "@/components/overview/multi-drill";
 import { RightOutlined } from "@/components/icons";
 import { 带统计起算 } from "@/lib/biz-core/stats-start-pure";
 import { useState, type ReactNode } from "react";

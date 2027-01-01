@@ -414,7 +414,7 @@ it.each([1024, 1280, 1366, 390])("任务 %ipx：卡头「全部待办（45）」
   const { page, errors } = await 打开("todo", w);
   expect(字(await page.locator('section[aria-label="待办列表"] > .btodo-head .section-title').innerText())).toBe("全部待办（45）");
   const 时间 = page.locator(".btodo-time").first();
-  // 到期带钟点（同首页待办 dashboard/todo-time 带钟点smart，11-22 总控定）
+  // 到期带钟点（同首页待办 lib/todo-time 带钟点smart，11-22 总控定）
   expect(await 时间.innerText()).toMatch(/^3 天前 \d{2}:\d{2}$/);
   expect(await 时间.getAttribute("title")).toMatch(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}|\d+ 月 \d+ 日/);
   const 逾期 = page.locator(".btodo-strip .kit-metric").first();

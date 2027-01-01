@@ -21,7 +21,7 @@ import { 规则开着 } from "@/lib/biz-core/rules";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
 import { 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 停用作废转让, 旧转让作废通知, 停用待交接通知 } from "@/lib/enterprise/offboard-void";
-import { 离职转给接手人, 离职放进公海 } from "@/lib/project/offboard-move";
+import { 离职转给接手人, 离职放进公海 } from "@/lib/enterprise/offboard-move";
 import { 离职交接中 } from "@/lib/biz-core/handover-db";
 
 import { 交接卡点 } from "@/lib/biz-core/blocker";

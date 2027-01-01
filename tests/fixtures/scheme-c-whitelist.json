@@ -102,7 +102,7 @@
   "src/app/(app)/projects/[id]/TalkRow.tsx": 4,
   "src/app/(app)/projects/[id]/ProjectExtras.tsx": 3,
   "src/components/project/ProjectFold.tsx": 1,
-  "src/app/(app)/projects/[id]/ProjectInlineField.tsx": 1,
+  "src/components/project/ProjectInlineField.tsx": 1,
   "src/app/(app)/projects/[id]/ProjectRelate.tsx": 3,
   "src/app/(app)/projects/[id]/ProjectStages.tsx": 4,
   "src/app/(app)/projects/[id]/ProjectTeam.tsx": 4,

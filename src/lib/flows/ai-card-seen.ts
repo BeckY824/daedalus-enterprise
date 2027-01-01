@@ -8,7 +8,7 @@ import { 项目链接们 } from "@/lib/biz-core/project-links";
 import type { 记下的卡 } from "@/lib/biz-core/ai-card-once";
 import { 有规矩 } from "@/lib/house-rules";
 import { 给人看的错 } from "@/lib/action-error";
-import { 记的还在, 补发卡点, 记过删了话, 记过改了话, 补分配, 项目在我名下 } from "./ai-card-after";
+import { 记的还在, 补发卡点, 记过删了话, 记过改了话, 项目在我名下 } from "@/lib/enterprise/ai-card-after"; import { 补分配 } from "@/lib/flows/ai-card-assign";
 
 export const 确认过的卡 = new Map<string, number>();
 export const 卡记多久 = 10 * 60_000;

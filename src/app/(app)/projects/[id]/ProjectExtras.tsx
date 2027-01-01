@@ -15,7 +15,7 @@ import { 改项目画像Action, 撤回补画像Action } from "../actions";
 import ProfileUndoList from "@/components/ProfileUndoList";
 import type { 项去向 } from "@/lib/project/profile-receipts";
 import type { 撤销指引 } from "@/lib/project-core/profile-undo-hint";
-import ProjectInlineField from "./ProjectInlineField";
+import ProjectInlineField from "@/components/project/ProjectInlineField";
 import AiLevelPick from "./AiLevelPick";
 import type { 放权选项 } from "@/lib/project/ai-level-pick";
 import { 回款凭证按钮, type 凭证卡数据 } from "@/lib/biz-core/proof-card";

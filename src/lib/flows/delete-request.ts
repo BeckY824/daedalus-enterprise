@@ -21,7 +21,7 @@ import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 查完再写, 连着出错 } from "@/lib/check-then-write";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 项目不能删提示 } from "@/lib/project-core/db";
-import { 删项目内, 项目删除拦, 最后项目话 } from "@/lib/project/delete-project";
+import { 删项目内, 项目删除拦, 最后项目话 } from "@/lib/flows/delete-project";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 读组织, 读组织于 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";

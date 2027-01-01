@@ -59,8 +59,8 @@ import { toggleTask, completePlan, saveTask, deleteTask, savePlan, deletePlan } 
 import { 交接客户, 交接项目, 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 停用分拣 } from "@/lib/offboard-db";
-import { 离职放进公海 } from "@/lib/project/offboard-move";
-import { 暂不分配提示 } from "@/lib/project/after-create-assign";
+import { 离职放进公海 } from "@/lib/enterprise/offboard-move";
+import { 暂不分配提示 } from "@/lib/flows/after-create-assign";
 import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/project/db";
 import { 撞号提醒尾 } from "@/lib/biz-core/contact-format";
 import { 不能改客户事项话, 没业务角色话, 只能动自己的话 } from "@/lib/enterprise/follow-perm";

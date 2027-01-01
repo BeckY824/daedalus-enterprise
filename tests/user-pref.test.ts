@@ -79,7 +79,7 @@ describe("键和值", () => {
   it("src 里每个 DataList 的页、每个 useCustomFilters 的页都在白名单（漏登记的页会悄悄只存本机）", () => {
     const 源们 = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "generated" ? [] : 源们(path.join(d, e.name))) : e.name.endsWith(".tsx") ? [path.join(d, e.name)] : []));
     const 列页 = new Set<string>(), 筛页 = new Set<string>();
-    for (const f of [...源们("src/app"), ...源们("src/packs"), ...源们("src/actions")]) {
+    for (const f of [...源们("src/app"), ...源们("src/packs"), ...源们("src/actions"), ...源们("src/components/overview"), ...源们("src/components/project")]) {
       const s = fs.readFileSync(f, "utf8");
       if (/<DataList[\s<]/.test(s)) for (const m of s.matchAll(/\s页=(?:"([^"]+)"|\{([^}]*)\})/g)) for (const k of m[1] ? [m[1]] : [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1])) 列页.add(k);
       for (const m of s.matchAll(/useCustomFilters\(\s*([^[]*?)\[/g)) for (const k of m[1].matchAll(/"([^"]+)"/g)) 筛页.add(k[1]);

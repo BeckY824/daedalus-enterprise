@@ -60,7 +60,7 @@ import { EndReasonModal, ReleaseReason, 放回原因不行 } from "./ReasonBoxes
 import { 历史待补详情提示 } from "@/lib/project-core/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
-import { NoReachField, useNoReach } from "@/components/NoReachField"; import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地回执 } from "./detail-note";
+import { NoReachField, useNoReach } from "@/components/NoReachField"; import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地回执 } from "@/components/project/detail-note";
 import { useViewAs, 看别人时收, 项目只看 } from "./view-only"; import { useOwnEditWindow } from "./own-edit-window"; import NextStepFocus from "./NextStepFocus"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "@/components/project/ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "@/components/project/card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
@@ -97,8 +97,8 @@ import { 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 
 import { 合同状态们, 默认运输中 } from "@/lib/project-core/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动 } from "@/lib/project-core/inline-edit"; import { 文字格看到的, type 刚存的 } from "@/lib/project-core/edit-seen";
-import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
-import { 钱格存法 } from "./money-cell";
+import ProjectInlineField, { type 编辑器参数 } from "@/components/project/ProjectInlineField";
+import { 钱格存法 } from "@/components/project/money-cell";
 import { 折叠合同与财务 } from "@/lib/project-core/money-fold";
 import { 底价名, 结算底价名 } from "@/lib/project-core/settle-names";
 import type { 结算格 } from "@/packs/project-cards";

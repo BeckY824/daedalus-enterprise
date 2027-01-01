@@ -384,7 +384,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
   });
 
   it("离职放进公海也清组员", async () => {
-    const { 离职放进公海 } = await import("@/lib/project/offboard-move");
+    const { 离职放进公海 } = await import("@/lib/enterprise/offboard-move");
     const { 停用分拣 } = await import("@/lib/offboard-db");
     const p = await 项目(乙.id, await 客户(老板.id));
     await prisma.projectMember.create({ data: { projectId: p, userId: 丙.id, inviteStatus: "JOINED" } });

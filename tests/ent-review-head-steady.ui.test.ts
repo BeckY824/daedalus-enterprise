@@ -23,7 +23,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import DataShell from '@/packs/board/ui/overview/DataShell';
-    import {usePendingParams} from '@/app/(app)/overview/pending-params';
+    import {usePendingParams} from '@/components/overview/pending-params';
     import {BusinessProvider} from '@/lib/business-client';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
     // 各页签里的筛选都走这个钩子（BoardTodos、BoardTalks、BoardTopics、BoardEffTalk、BoardBlockers）

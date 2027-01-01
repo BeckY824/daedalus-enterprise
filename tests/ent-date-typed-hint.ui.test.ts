@@ -7,7 +7,7 @@ import { chromium, type Browser } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
 let browser: Browser, 包: string;
 const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import dayjs from 'dayjs';
-  import Picker from '@/components/BusinessDatePicker';import ProjectInlineField from '@/app/(app)/projects/[id]/ProjectInlineField';
+  import Picker from '@/components/BusinessDatePicker';import ProjectInlineField from '@/components/project/ProjectInlineField';
   const 框={
     日:{disabledDate:(d)=>d.isBefore(dayjs('2000-03-05'),'day')},
     时:{showTime:{format:'HH:mm'},format:['YYYY-MM-DD HH:mm','MM-DD HH:mm'],disabledDate:(d)=>d.isBefore(dayjs('2000-03-05'),'day')},

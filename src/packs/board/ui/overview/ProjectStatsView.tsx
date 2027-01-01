@@ -1,6 +1,6 @@
 "use client";
 
-import { 钻格, 钻链 } from "@/app/(app)/overview/multi-drill";
+import { 钻格, 钻链 } from "@/components/overview/multi-drill";
 import { InfoCircleOutlined, RightOutlined } from "@/components/icons";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
 import UnsignedDateNote from "@/components/UnsignedDateNote";

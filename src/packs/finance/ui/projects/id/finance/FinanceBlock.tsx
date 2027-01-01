@@ -7,7 +7,7 @@ import type { 回款 } from "@/packs/finance/lib/payment-db";
 import type { 回款凭证数据 } from "@/lib/biz-core/proof-card";
 import { 到账落点, 待我确认的回款 } from "@/packs/finance/ui/projects/id/finance/pay-wait";
 import { ProjectFold, useFoldMemo } from "@/components/project/ProjectFold";
-import { useViewAs } from "@/app/(app)/projects/[id]/view-only";
+import { useViewAs } from "@/components/ViewAsContext";
 import { 办理件数 } from "@/packs/finance/ui/projects/id/finance/todo-count";
 import { 懒卡 } from "@/packs/finance/ui/projects/id/finance/lazyCard";
 import type { 财务板块数据 } from "@/packs/finance/ui/projects/id/finance/load";

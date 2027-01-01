@@ -15,7 +15,7 @@ import { 跟进方式名 } from "@/lib/follow-method";
 import { 售后回访名 } from "@/lib/project-core/follow-needs-project-text";
 import { dayjs, fmtDateTime, smartTime, 有跨年 } from "@/lib/utils";
 import 删沟通条 from "./FollowDeleteBand";
-import ProjectInlineField from "./ProjectInlineField";
+import ProjectInlineField from "@/components/project/ProjectInlineField";
 import type { ReactNode } from "react";
 import type { 项目详情 } from "./ProjectDetail";
 

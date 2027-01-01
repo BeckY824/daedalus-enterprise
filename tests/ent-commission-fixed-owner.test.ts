@@ -8,7 +8,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 固定实际提成, 存提成分配, 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 清固定列 } from "@/packs/finance/lib/commission-tiers-db";
 import { 更正实际提成 } from "@/packs/finance/lib/commission-db";
-import { 离职放进公海 } from "@/lib/project/offboard-move";
+import { 离职放进公海 } from "@/lib/enterprise/offboard-move";
 import dayjs from "dayjs";
 import { 打不开的本人提成 } from "@/packs/finance/lib/agent/commission-own-fixed";
 import { 钱表收到项目 } from "@/packs/finance/lib/agent/commission-unfixed";
