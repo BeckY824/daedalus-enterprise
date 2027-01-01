@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 
 const 话 = 停用话("财务");
 const 停 = (v = "财务") => vi.stubEnv("CRM_PACKS_PAUSED", v);
-const 时刻 = new Date(Date.UTC(2030, 0, 15));
+const 时刻 = new Date(1_700_000_000_000); // 注入的固定时钟
 let 客 = "", 项 = "", 款 = "", 票 = "", 人 = "";
 
 const 数 = async () => [await prisma.entProjectPayment.count(), await prisma.entProjectInvoice.count(), await prisma.entRefund.count()];
