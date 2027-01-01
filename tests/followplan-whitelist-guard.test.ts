@@ -50,7 +50,7 @@ const 白名单 = new Set<string>([
   "src/lib/overdue.ts",
   "src/lib/page-version.ts",
   "src/lib/plans-page.ts",
-  "src/lib/project/after-sale-plan.ts", // 只给交付结清的项目建一条售后回访（T-1381），项目已结束、没有下一步可看
+  "src/lib/flows/after-sale-plan.ts", // 只给交付结清的项目建一条售后回访（T-1381），项目已结束、没有下一步可看
   "src/lib/project-core/carry-tasks.ts",
   "src/lib/biz-core/carry-tasks.ts",
   "src/lib/project/db.ts",

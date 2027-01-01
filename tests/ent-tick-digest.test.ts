@@ -31,7 +31,7 @@ import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib
 import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 同事待分配随客户通知, 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
-import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
+import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/flows/nightly";
 
 const 令牌地址 = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";
 const 回 = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

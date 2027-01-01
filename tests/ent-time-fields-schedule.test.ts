@@ -279,7 +279,7 @@ describe("到点前改 / 取消 / 作废", () => {
 
 describe("挂在夜扫钟上", () => {
   it("nightly 每分钟那一遍调 钟上定时分配", () => {
-    const 钟 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/nightly.ts"), "utf8");
+    const 钟 = fs.readFileSync(path.resolve(__dirname, "../src/lib/flows/nightly"), "utf8");
     expect(钟).toContain("钟上定时分配(现在)");
   });
 });

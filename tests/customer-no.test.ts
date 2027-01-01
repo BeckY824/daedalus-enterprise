@@ -188,7 +188,7 @@ describe("建客户的入口都过 带客户编号（按源码钉）", () => {
       "src/app/(app)/leads/actions.ts",
       "src/lib/enterprise-import/apply.ts",
       "src/lib/enterprise-import/revert.ts",
-      "src/lib/enterprise/lead-to-project.ts",
+      "src/lib/flows/lead-to-project.ts",
       "src/lib/shared-ws/dataset.ts",
     ]);
   });

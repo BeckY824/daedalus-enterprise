@@ -9,7 +9,7 @@ import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 import { 结算底价名 } from "@/lib/project-core/settle-names";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { useSaved } from "@/lib/settings-draft";
-import { CardSave } from "@/app/(app)/settings/SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { 合名单, 指定人岗位们, 缺业务角色话, type 指定人岗位 } from "@/lib/biz-core/finance-people-core";
 import { 设指定人 } from "@/app/(app)/settings/org-actions";
 import type { OrgCtx } from "@/app/(app)/settings/seg/org-shared";

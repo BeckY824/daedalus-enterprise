@@ -29,21 +29,21 @@ import { 是教练, 是系统管理员, 只读角色, 只看的人, type 谁 } f
 import { 删除走法, 能当删除申请人 } from "@/lib/biz-core/permissions-delete";
 import { 按线的线, 按线范围of } from "@/lib/biz-core/line-viewer";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
-import { 客户删除阻塞, 删客户内, 删除依赖错误 } from "./customer-delete";
+import { 客户删除阻塞, 删客户内, 删除依赖错误 } from "@/lib/enterprise/customer-delete";
 import { 客户状态自动 } from "@/lib/biz-core/cust-status-auto-db";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 核手填原因 } from "@/lib/biz-core/reason-text";
 import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
-import { 记原因待归, 请归原因 } from "./reason-class-run";
-import { 只有总管理能删话, 回收站保留天数 } from "./soft-delete";
+import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
+import { 只有总管理能删话, 回收站保留天数 } from "@/lib/enterprise/soft-delete";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 处理页列们 } from "./delete-request-list";
+import { 处理页列们 } from "@/lib/flows/delete-request-list";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
-import { notify } from "./notify";
+import { notify } from "@/lib/enterprise/notify";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
-import { 客户被删通知 } from "./customer-deleted-notice";
-import { 本版有删除申请, 删除申请开着, 删除申请状态 as 状态, 删除申请页, 申请名, 申请名单, 随删作废, 通知申请作废, 种类叫法, type 作废行, type 删除种类 } from "./delete-request-core";
+import { 客户被删通知 } from "@/lib/enterprise/customer-deleted-notice";
+import { 本版有删除申请, 删除申请开着, 删除申请状态 as 状态, 删除申请页, 申请名, 申请名单, 随删作废, 通知申请作废, 种类叫法, type 作废行, type 删除种类 } from "@/lib/enterprise/delete-request-core";
 import { 删除办结 } from "@/lib/enterprise/notice-settle";
 
 type 库 = Prisma.TransactionClient;

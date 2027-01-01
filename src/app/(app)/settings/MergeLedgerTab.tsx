@@ -10,7 +10,7 @@ import { dayjs, fmtDateTime } from "@/lib/utils";
 import { businessDayjs } from "@/lib/business-clock";
 import { 写xlsx } from "@/lib/xlsx-write";
 import { 出错原话 } from "@/lib/stale-deploy";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import type { 台账行, 台账条件 } from "@/lib/enterprise/merge-ledger";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import { WhyOff } from "@/components/SchemeC";

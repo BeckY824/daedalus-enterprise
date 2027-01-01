@@ -2,7 +2,7 @@
 
 import { useNarrow } from "@/lib/roster";
 import { Read钮 } from "@/components/ViewAsContext";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Table, Button, Space, Tag, Modal, Form, Select, Row as 行, Alert, Typography, Grid, Popover, Tooltip, type TableColumnsType as ColumnsType } from "antd";

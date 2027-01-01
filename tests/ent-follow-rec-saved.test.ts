@@ -67,7 +67,7 @@ import { 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-act
 import { 合并项目 } from "@/app/(app)/customers/merge-actions";
 import { 交接全部 } from "@/app/(app)/projects/handover/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
-import { 夜里扫超时 } from "@/lib/project/nightly";
+import { 夜里扫超时 } from "@/lib/flows/nightly";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 收三态客户 } from "@/lib/enterprise/tri-state-db";

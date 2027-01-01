@@ -17,7 +17,7 @@ import { 按时段写 } from "@/lib/biz-core/quiet-hours";
 import type { OrgCtx } from "./org-shared";
 import { LastLine } from "../SegExtras";
 import { DescLine, GoDetail } from "./SwitchDesc";
-import { useFlip } from "../use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 /** 开关的 data-testid：第一条沿用老名字，E2E 在用 */
 /** 每条规则外层 div 的锚（注册表 org.rule.<key 末段>）：搜索 / 地址 # 跳过来滚到这一条并闪一下 */

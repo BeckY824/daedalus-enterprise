@@ -58,7 +58,7 @@ import type { 查附件占比 } from "./attach-usage-actions"; import type { 查
 import LicenseTab from "./LicenseTab"; import HealthTab from "./HealthTab";
 import type { 授权信息视图 } from "@/lib/license-view";
 import { 说明表 } from "./seg-words";
-import SaveBar, { 浮条在, 闪 } from "./SaveBar";
+import SaveBar, { 浮条在, 闪 } from "@/components/settings/SaveBar";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import { AI页签名 } from "@/lib/ai-tab-name";
 import { 业务页签名 } from "@/lib/business-tab-name";

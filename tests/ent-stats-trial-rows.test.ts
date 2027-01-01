@@ -21,7 +21,7 @@ import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 统计起算key, 统计起算条件 } from "@/lib/biz-core/stats-start";
-import { 试算起算日 } from "@/lib/enterprise/stats-start-trial";
+import { 试算起算日 } from "@/lib/flows/stats-start-trial";
 import { 试算统计起算 } from "@/app/(app)/settings/stats-start-trial-actions";
 
 const 年 = 2099;

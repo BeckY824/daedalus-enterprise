@@ -4,7 +4,7 @@ import { useSaved } from "@/lib/settings-draft";
 import { useCallback, useState } from "react";
 import { Button, Card, Select, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
-import { CardSave } from "../SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { 角色名, 业务角色 } from "@/lib/role-policy";
 import { 规则 } from "@/lib/biz-core/rules-table";
 import { 字段, 字段名们, 字段级别of, 推荐字段配置, 教练字段级别, type 字段配置, type 字段名 } from "@/lib/biz-core/field-perm-table";

@@ -118,7 +118,7 @@
  *     停过机的按状态补：一遍只走一步，超时提醒补发了再等 30 分钟才转，不连环转
  *   - 客户随线索换人时，原负责人在这位客户上没做完的计划、待办一起给接手人；已结束的项目照留原负责人名下当历史
  *
- * 挂在夜扫那个每分钟的钟上（lib/project/nightly.ts，多进程只一个进程跑），排在定时分配、指定回复提醒后面。
+ * 挂在夜扫那个每分钟的钟上（lib/flows/nightly.ts，多进程只一个进程跑），排在定时分配、指定回复提醒后面。
  * 一条只发一次靠 EntNotice 的 (userId, dedupeKey) 唯一键；链走到哪一步记在 EntReplyOverdue（迁移 150）。任何一步出错只记日志，从不往外抛
  */
 import { 重计时刻们, 近期重计的项目ids, 清理离开名下的待审批 } from "./release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending";

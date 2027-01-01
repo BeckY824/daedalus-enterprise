@@ -28,7 +28,7 @@ import { 收拾卡住的推送 } from "@/packs/feishu/lib/feishu-push";
 import { 钟上定时分配 } from "@/lib/enterprise/scheduled-assign";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上超时自动转 } from "@/lib/enterprise/reply-overdue";
-import { 钟上验证时限 } from "@/lib/project/lead-verify-timeout";
+import { 钟上验证时限 } from "@/lib/flows/lead-verify-timeout";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 关闭未审完挂靠 } from "@/lib/enterprise/attach-approval";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";

@@ -66,7 +66,7 @@ import ErrorReporter from "@/components/ErrorReporter";
 import GuideCard from "@/components/guide/GuideCard";
 import ReceiveNotice from "@/components/guide/ReceiveNotice";
 import { 要弹接收提示 } from "@/lib/enterprise/receive-notice";
-import { 读引导事实, 读引导状态 } from "@/lib/enterprise/guide";
+import { 读引导事实, 读引导状态 } from "@/lib/flows/guide";
 import { 引导身份of } from "@/lib/enterprise/guide-who";
 import { 遥测开着 } from "@/lib/telemetry/store";
 import { 本次构建号 } from "@/lib/build-id";

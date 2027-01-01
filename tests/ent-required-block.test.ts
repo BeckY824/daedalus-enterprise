@@ -1,5 +1,5 @@
 /**
- * 企业版必填拦截记录（2026-11-23，lib/project/required-block.ts，迁移 164）：
+ * 企业版必填拦截记录（2026-11-23，lib/biz-core/required-block.ts，迁移 164）：
  *   - 改节点 被节点必填 / 线索验证 / 本节点沟通拦下各记一行（时间、人、项目、客户、节点、缺哪几项、入口、代推）；回给界面的话不变
  *   - 节点推进开关关着：线索验证那道照拦，照记
  *   - 没权限、往后退、推成了不记；同一人同一项目同一节点同一种拦法 10 分钟内只记一行
@@ -20,7 +20,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db";
 import { 缺有效沟通还差, 缺本节点沟通 } from "@/lib/biz-core/stage-gates";
-import { 记必填拦截, 读拦截导出, 汇拦截导出, 认入口, type 拦截关联 } from "@/lib/project/required-block";
+import { 记必填拦截, 读拦截导出, 汇拦截导出, 认入口, type 拦截关联 } from "@/lib/biz-core/required-block";
 import { 记完成节点被拦, 看板推进预检, 改项目节点 } from "@/app/(app)/projects/actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 as 开关 } from "@/lib/biz-core/rules";

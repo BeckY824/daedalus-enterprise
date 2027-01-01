@@ -29,7 +29,7 @@ import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 执行合并 } from "@/lib/enterprise/customer-merge";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
-import { 老线索转项目, 忘掉转项目 } from "@/lib/enterprise/lead-to-project";
+import { 老线索转项目, 忘掉转项目 } from "@/lib/flows/lead-to-project";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接客户 } from "./helpers/offboard-auto-confirm";
 

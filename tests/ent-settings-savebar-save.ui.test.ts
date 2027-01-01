@@ -7,7 +7,7 @@ import { 打包, 开页, 调用们 } from "./settings-ui-kit";
 
 let browser: Browser, 包: string;
 const 入口 = `import React, {useState} from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-  import SaveBar, {浮条在, DirtyMark} from '@/app/(app)/settings/SaveBar';
+  import SaveBar, {浮条在, DirtyMark} from '@/components/settings/SaveBar';
   import {清没存} from '@/lib/settings-dirty';
   import Skill from '@/packs/coach/ui/settings/SkillScoreCard';
   import {业务角色} from '@/lib/role-policy';

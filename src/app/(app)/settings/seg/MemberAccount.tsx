@@ -8,7 +8,7 @@ import { 跳到第一处 } from "@/lib/form-validation";
 import { ROLES } from "@/lib/constants";
 import { 角色组合问题 } from "@/lib/role-policy";
 import type { useConsequence } from "@/components/ConsequenceDialog";
-import type { useSettingsNote } from "../InlineNote";
+import type { useSettingsNote } from "@/components/settings/InlineNote";
 import BizRoleSelect from "../BizRoleSelect";
 import { useViewAs } from "@/components/ViewAsContext";
 import { saveUser, 解绑飞书身份 } from "../actions";

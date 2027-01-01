@@ -1,7 +1,7 @@
 "use client";
 
-import { DirtyMark } from "./SaveBar";
-import { useSettingsNote } from "./InlineNote";
+import { DirtyMark } from "@/components/settings/SaveBar";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import AsrCard from "./AsrCard";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
@@ -24,7 +24,7 @@ import McpCommands from "./McpCommands";
 import McpAdminBlock from "./McpAdminBlock";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/biz-core/view-as-words";
-import { useFlip } from "./use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 export type LlmView = {
   /** ui：界面里填的；cloud：桌面端登录的云端账号给的；env：运维在 .env 里配的；null：未配置 */

@@ -25,7 +25,7 @@ import { 项目合并预览, 留下在等的原因, 执行项目合并, 撤回�
 import { 项目单, 被并项目拦, 换客户合并拦 } from "@/lib/biz-core/project-merge-guard";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
-import { 改节点, 删项目, 只有负责人改进程 } from "@/lib/project/db";
+import { 改节点, 只有负责人改进程 } from "@/lib/project/db"; import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { 复核判死拦 } from "@/lib/biz-core/lead-verify-guard";
 import { 销售初判 } from "@/lib/project/lead-verify";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";

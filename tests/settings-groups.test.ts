@@ -135,7 +135,7 @@ describe("设置页 6 组一组一页", () => {
   it("B4 守门：一组一页卸载会丢草稿，这些卡都登记未保存；跳转不绕过 去；有未保存挂 beforeunload；离开提示三个按钮", () => {
     const 根 = path.join(__dirname, "../src/app/(app)/settings");
     const 卡们 = ["Timeout", "StageRule", "Advance", "HoldCap", "Rates", "PerUserRates", "BlockerDefaults", "BlockerRoles", "AssignTable", "BlockerReasons", "DeptSeg"];
-    const 根们 = [根, ...fs.readdirSync(path.join(__dirname, "../src/packs")).map((n) => path.join(__dirname, "../src/packs", n, "ui/settings"))].filter((d) => fs.existsSync(d)); // 功能包的设置卡在各自的包里
+    const 根们 = [根, path.join(__dirname, "../src/components/settings"), ...fs.readdirSync(path.join(__dirname, "../src/packs")).map((n) => path.join(__dirname, "../src/packs", n, "ui/settings"))].filter((d) => fs.existsSync(d)); // 功能包的设置卡在各自的包里
     const keys: string[] = [];
     for (const n of 卡们) {
       const src = fs.readFileSync(根们.map((d) => path.join(d, "seg", `${n}.tsx`)).find((p) => fs.existsSync(p))!, "utf8");

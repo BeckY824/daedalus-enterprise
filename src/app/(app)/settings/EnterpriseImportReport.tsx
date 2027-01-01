@@ -11,7 +11,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 补停用成员选项 } from "@/lib/enterprise-import/member-options";
 import { 无负责人占位名 } from "@/lib/pool"; import { 成员选项 as 成员下拉 } from "@/lib/utils";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy"; import { WhyOff } from "@/components/SchemeC";
 
 /**

@@ -9,7 +9,7 @@ import { 是锁死字典 } from "@/lib/biz-core/dict-lock";
 import { 是状态类, 新值怎么算 } from "@/lib/biz-core/status-dict";
 import type { 分配谁能用配置 } from "@/lib/biz-core/assign-use";
 import { 跳到项事件, 字典锚种类 } from "@/lib/enterprise/settings-jump";
-import { 卡忙, 字典项 } from "./project-shared";
+import { 卡忙, 字典项 } from "@/components/settings/project-shared";
 import DictCard from "./DictCard";
 import AssignTable from "./AssignTable";
 

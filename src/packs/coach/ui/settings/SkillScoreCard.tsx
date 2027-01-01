@@ -5,10 +5,10 @@
  * 整块功能开关（默认关）+ 公司默认的五项权重 + 可按人另设一套 + 上级评 / 自评开关与比例。每套五项合计必须 100。
  * 系统管理员改，别人只读；改完留痕。打分录入在能力矩阵页。打开时自己取一遍，页签不用多传。
  */
-import { CardSave, DirtyMark } from "@/app/(app)/settings/SaveBar";
+import { CardSave, DirtyMark } from "@/components/settings/SaveBar";
 import { useEffect, useState } from "react";
 import { Button, Card, InputNumber, Select, Switch } from "antd";
-import RateInput from "@/app/(app)/settings/seg/RateInput";
+import RateInput from "@/components/settings/RateInput";
 import { 比例格问题, type 比例格 } from "@/lib/project-core/rate-input";
 import SaveButton from "@/components/SaveButton";
 import { InfoTip, WhyOff } from "@/components/SchemeC";
@@ -17,7 +17,7 @@ import type { 参与基准, 打分设置概况 } from "@/packs/coach/lib/skill-s
 import { 能力们, 权重合计, type 权重 } from "@/packs/coach/lib/skill-score-rules";
 import { 读打分设置, 设打分开关, 设打分公司权重, 设打分个人权重, 设打分参与方 } from "@/packs/coach/ui/settings/skill-score-actions";
 import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
-import { useFlip } from "@/app/(app)/settings/use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 const 好 = (x: unknown): 打分设置概况 | null => {
   const o = x as 打分设置概况 | null;

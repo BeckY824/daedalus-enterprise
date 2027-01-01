@@ -9,7 +9,7 @@ import { dayjs } from "@/lib/utils";
 import { getBusiness } from "@/lib/business";
 import { statusLabel, 外贸订单 } from "@/lib/business-config";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
-import { 取新线索卡数据 } from "@/lib/enterprise/new-lead-card-data";
+import { 取新线索卡数据 } from "@/lib/flows/new-lead-card-data";
 import HomeChat, { type Suggestion } from "./HomeChat";
 import StartCard from "./StartCard";
 import { 读对话 } from "./threads";

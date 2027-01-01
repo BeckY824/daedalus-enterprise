@@ -84,7 +84,7 @@ import { 是主渠道入口, 渠道启用 } from "@/lib/biz-core/channel-main-co
 import { 能转让客户, 是系统管理员, 转自己客户要申请, 被新建限角色拦, 角色不能新建话, 只看的人, 只看某人话 } from "@/lib/biz-core/permissions";
 import { 改客户挡, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 客户删除阻塞, 删客户内, 删除依赖错误 } from "@/lib/enterprise/customer-delete"; import { 客户被删通知 } from "@/lib/enterprise/customer-deleted-notice";
-import { 申请预检 } from "@/lib/enterprise/delete-request";
+import { 申请预检 } from "@/lib/flows/delete-request";
 import { 直接删核原因, 直接删登记, 通知申请作废, type 作废行 } from "@/lib/enterprise/delete-request-core";
 import { 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { 权限组织, 读组织 } from "@/lib/biz-core/org";
@@ -127,7 +127,7 @@ import { 客户状态自动 } from "@/lib/biz-core/cust-status-auto-db";
 import { 原状态记到出公海痕, 项目痕原状态, 写回出公海前状态 } from "@/lib/biz-core/cust-status-undo";
 import { 同事项目保留知会, 交接通知, 分给你通知, 收回分给你通知, 改负责人通知, 同事待分配随客户通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign"; import { 指定满额问题 } from "@/lib/enterprise/assign-eta";
-import { 认新客户分配, 落新客户分配, 新客户建好再分, type 新客户分配交 } from "@/lib/project/new-cust-assign";
+import { 认新客户分配, 落新客户分配, 新客户建好再分, type 新客户分配交 } from "@/lib/flows/new-cust-assign";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
 import { 带客户编号 } from "@/lib/customer-no";

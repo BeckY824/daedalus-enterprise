@@ -27,7 +27,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 重算客户状态, 全量重算客户状态, 项目变了重算, 客户状态名们, 客户状态自动, 显示用客户状态, 重复线索名们, 重复线索id } from "@/lib/biz-core/cust-status-auto-db";
 import { 客户状态id } from "@/lib/biz-core/cust-status-auto";
-import { 改节点, 删项目 } from "@/lib/project/db";
+import { 改节点 } from "@/lib/project/db"; import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";

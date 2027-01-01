@@ -14,7 +14,7 @@ import { WhyOff } from "@/components/SchemeC";
 import { 金额重填话 } from "@/lib/disabled-why";
 import { 金额 } from "@/lib/currency";
 import { 公式口径行, 公式明细行 } from "@/packs/finance/ui/projects/id/ProjectCommissionFormula";
-import RateInput from "@/app/(app)/settings/seg/RateInput";
+import RateInput from "@/components/settings/RateInput";
 import { 比例格问题, type 比例格 } from "@/lib/project-core/rate-input";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 原底价名 } from "@/lib/project-core/settle-names";

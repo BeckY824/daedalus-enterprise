@@ -42,8 +42,8 @@ vi.mock("@/lib/enterprise/unread-cc", () => ({ 钟上未读抄送: 活("未读�
 vi.mock("@/lib/enterprise/share-confirm", () => ({ 钟上共享确认: 活("共享确认") }));
 vi.mock("@/lib/enterprise/repeat-unbuilt-clock", () => ({ 钟上待补建提醒: 活("待补建提醒") }));
 vi.mock("@/lib/enterprise/notice-sources", () => ({ 验证待办跟人: async () => {} }));
-vi.mock("@/lib/project/lead-verify-timeout", () => ({ 钟上验证时限: 活("验证时限") }));
-vi.mock("@/lib/enterprise/delete-request", () => ({ 作废失效申请: 活("删除申请作废") }));
+vi.mock("@/lib/flows/lead-verify-timeout", () => ({ 钟上验证时限: 活("验证时限") }));
+vi.mock("@/lib/flows/delete-request", () => ({ 作废失效申请: 活("删除申请作废") }));
 vi.mock("@/lib/enterprise/line-fix", () => ({ 作废失效分错线: async () => {}, 钟上分错线提醒: 活("分错业务线") }));
 vi.mock("@/lib/enterprise/repeat-inquiry-v1", () => ({ 扫重复咨询待办: 活("重复咨询待办"), 扫二次新建超时: 活("二次新建审批") }));
 vi.mock("@/lib/enterprise/merge-request", () => ({ 钟上扫过期合并申请: 活("合并申请") }));
@@ -57,7 +57,7 @@ vi.mock("@/lib/enterprise/objection-judge", () => ({ 钟上特殊裁定月通知
 vi.mock("@/lib/enterprise/objection-remind", () => ({ 钟上待裁提醒: 活("异议待裁提醒"), 钟上手工退回提醒: 活("异议手工退回提醒") }));
 vi.mock("@/packs/finance/lib/board/due-remind", () => ({ 钟上财务提醒: 活("财务提醒") }));
 
-import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
+import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/flows/nightly";
 
 // 改登记式之前钟上那一遍的次序
 const 全部次序 = [

@@ -1,5 +1,5 @@
 /**
- * 企业版老线索批量转成线索阶段的项目（src/lib/enterprise/lead-to-project.ts）。
+ * 企业版老线索批量转成线索阶段的项目（src/lib/flows/lead-to-project.ts）。
  *
  *   还在推的线索各建一个线索阶段的项目，来源线索记它；已转化 / 已放弃的不转；已经有来源项目的跳过
  *   客户：连着的用它、唯一同号的挂它、都没有新建（有联系人名字顺手建主要联系人）
@@ -19,7 +19,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 老线索转项目, 转项目一次, 转项目记号键, 忘掉转项目 } from "@/lib/enterprise/lead-to-project";
+import { 老线索转项目, 转项目一次, 转项目记号键, 忘掉转项目 } from "@/lib/flows/lead-to-project";
 import { 第一个节点 } from "@/lib/project-core/nodes";
 
 let 管理员 = "";

@@ -287,7 +287,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
 
   it("超时收起的不被后来的删除、恢复带回来（领回不还原）；这次删时收起的照常回来", async () => {
     const { 进公海关主题 } = await import("@/lib/biz-core/pool-owner");
-    const { 删项目 } = await import("@/lib/project/db");
+    const { 删项目 } = await import("@/lib/flows/delete-project-flow");
     const { 恢复 } = await import("@/lib/enterprise/soft-delete");
     拨钟();
     const c = await 客户(乙.id);

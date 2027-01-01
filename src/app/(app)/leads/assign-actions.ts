@@ -54,7 +54,7 @@ import { 收回市场改分通知 } from "@/lib/enterprise/notice-recall";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 待认领条件 } from "@/lib/project-core/pending-claim";
-import { 勾掉将回收提醒 } from "@/lib/project/db"; import { 记转让 } from "@/lib/biz-core/owner-trace-write"; import { 超上限n } from "@/lib/biz-core/holding-cap";
+import { 勾掉将回收提醒 } from "@/lib/biz-core/reclaim-day"; import { 记转让 } from "@/lib/biz-core/owner-trace-write"; import { 超上限n } from "@/lib/biz-core/holding-cap";
 import { 算一个持有含待认领, 将回收提醒跟着换人 } from "@/lib/project-core/db";
 import { 单项目客户跟着领, 领项目连带超上限, 客户整包出公海 } from "@/lib/enterprise/pool-link";
 import { 写项目公海捞取 } from "@/lib/biz-core/pool-way";

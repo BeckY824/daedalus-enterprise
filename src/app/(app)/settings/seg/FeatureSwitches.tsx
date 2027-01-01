@@ -18,7 +18,7 @@ import type { 业务角色 } from "@/lib/role-policy";
 import type { OrgCtx } from "./org-shared";
 import { LastLine } from "../SegExtras";
 import { DescLine, GoDetail } from "./SwitchDesc";
-import { useFlip } from "../use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 /**
  * 功能开关：市场判定、扫库检测、重复咨询沉睡分配、待认领提醒这几个单键开关（含首页粘贴聊天 4 项、飞书消息直写）（原只在「开关总览」里有入口，

@@ -8,12 +8,12 @@ import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 上限最大, 是不限, 到上限的人数, type 组织规则 } from "@/lib/project-core/org-rules";
 import { useCountConfirm } from "../use-count-confirm";
 import SaveButton from "@/components/SaveButton";
-import { CardSave } from "../SaveBar";
-import { 存法, 结果 } from "./project-shared";
+import { CardSave } from "@/components/settings/SaveBar";
+import { 存法, 结果 } from "@/components/settings/project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";
-import { useFlip } from "../use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 /** 总开关：原卡右上角和「功能开关」页是同一颗（开之前先数会挡住几人） */
 export function HoldCapSwitch({ 规则, 持有, 成员, 挡, 忙, 跑 }: {

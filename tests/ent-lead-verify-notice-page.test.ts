@@ -36,7 +36,7 @@ import { 销售初判, 市场复核, 读线索验证 } from "@/lib/project/lead-
 import { 创建人代判 } from "@/lib/project/lead-verify-creator";
 import { 痕一行 } from "@/lib/project/list";
 import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
-import { 验证时限扫一遍, 验证时限通知种类, 补发生效key } from "@/lib/project/lead-verify-timeout";
+import { 验证时限扫一遍, 验证时限通知种类, 补发生效key } from "@/lib/flows/lead-verify-timeout";
 import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project-core/lead-verify-timeout";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";

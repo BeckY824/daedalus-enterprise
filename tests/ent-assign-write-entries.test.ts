@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 删项目 } from "@/lib/project/db";
+import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";

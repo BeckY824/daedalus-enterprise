@@ -76,7 +76,7 @@ import { 找字段, type 字段对照 } from "@/lib/form-reject";
 import { 滚法 } from "@/lib/reduced-motion";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import type { 多的号, 稿 } from "./wizard-draft-type";
-import type { 企业建档, 建档数据 } from "@/lib/project/wizard-data-type";
+import type { 企业建档, 建档数据 } from "@/lib/flows/wizard-data-type";
 export type { 企业建档, 建档数据 };
 import ReplyWindowInput from "@/components/ReplyWindowInput";
 import AssignReplyHint from "@/components/AssignReplyHint"; import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project-core/time-fields";

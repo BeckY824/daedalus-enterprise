@@ -18,7 +18,7 @@ import { 统计起算key } from "@/lib/biz-core/stats-start";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
-import { 试算起算日 } from "@/lib/enterprise/stats-start-trial";
+import { 试算起算日 } from "@/lib/flows/stats-start-trial";
 
 type 人 = { id: string; name: string; role: string };
 const 人们 = {} as Record<string, 人>;

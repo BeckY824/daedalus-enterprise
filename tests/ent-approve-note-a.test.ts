@@ -20,7 +20,7 @@ import { 批准划转申请 } from "@/app/(app)/projects/legacy-actions";
 
 import { 发起跨负责人并 } from "@/lib/enterprise/project-merge-request";
 import { 处理跨并 } from "@/app/(app)/customers/merge-actions";
-import { 提交删除申请 } from "@/lib/enterprise/delete-request";
+import { 提交删除申请 } from "@/lib/flows/delete-request";
 import { 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 同意删除 } from "@/app/(app)/delete-requests/actions";

@@ -1,9 +1,9 @@
 "use client";
 
 import { useSaved } from "@/lib/settings-draft";
-import { CardSave } from "./SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { 规则名话 } from "@/lib/biz-core/rules-table";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";

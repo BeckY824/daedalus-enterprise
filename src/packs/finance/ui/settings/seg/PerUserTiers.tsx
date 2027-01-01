@@ -4,7 +4,7 @@ import { CloseOutlined } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 import { Button } from "antd";
 import AmountInput from "@/components/AmountInput";
-import RateInput from "@/app/(app)/settings/seg/RateInput";
+import RateInput from "@/components/settings/RateInput";
 import { 比例格问题, type 比例格 } from "@/lib/project-core/rate-input";
 import { 溢价分档问题, 算分档溢价, type 溢价档 } from "@/packs/finance/lib/commission";
 import { 结算底价名 } from "@/lib/project-core/settle-names";

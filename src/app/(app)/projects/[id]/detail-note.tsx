@@ -3,7 +3,7 @@
  * 项目详情的就地回执（原型 g.save / g.notice「不弹顶部提示」）：页面上做的事（改进程、领取、勾交付……）成没成，
  * 写在详情正文底部一条贴边的小条里，跟着页面走、过一会儿自己收；出错 role=alert、停得久一点（要读原因）。
  * 弹框里做的事不走这里：原因写在框里（跑 的 报错），框不关。能按钮内反馈（SaveButton）、能撤销（showUndo）的优先用那两个。
- * 同设置页的 useSettingsNote（settings/InlineNote.tsx），样式类名换成 pd-note（settings.css 只在设置页加载）
+ * 同设置页的 useSettingsNote（components/settings/InlineNote.tsx），样式类名换成 pd-note（settings.css 只在设置页加载）
  */
 import { CheckOutlined, CloseOutlined } from "@/components/icons";
 import 失效复制钮 from "@/components/LoginExpiredCopy";

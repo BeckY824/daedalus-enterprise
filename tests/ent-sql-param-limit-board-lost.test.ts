@@ -20,7 +20,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 读项目列表, 读看板一列 } from "@/lib/project/list";
 import { 流失细分列键, 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
-import { 读拦截导出 } from "@/lib/project/required-block";
+import { 读拦截导出 } from "@/lib/biz-core/required-block";
 import fs from "node:fs";
 import path from "node:path";
 

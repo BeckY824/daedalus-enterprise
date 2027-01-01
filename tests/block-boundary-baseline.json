@@ -24,7 +24,8 @@
   "app/projects ↔ lib/agent": 1,
   "app/projects ↔ lib/enterprise": 2,
   "components ↔ lib/(根)": 3,
-  "components ↔ lib/enterprise": 3,
+  "components ↔ lib/enterprise": 2,
+  "components ↔ lib/flows": 1,
   "lib/(根) ↔ lib/agent": 3,
   "lib/(根) ↔ lib/biz-core": 36,
   "lib/(根) ↔ lib/card-scan": 4,
@@ -38,9 +39,8 @@
   "lib/agent ↔ lib/enterprise": 3,
   "lib/agent ↔ lib/project": 8,
   "lib/agent ↔ lib/project-core": 1,
-  "lib/biz-core ↔ lib/project": 1,
   "lib/card-scan ↔ lib/enterprise": 1,
   "lib/enterprise ↔ lib/enterprise-import": 9,
-  "lib/enterprise ↔ lib/project": 15,
+  "lib/enterprise ↔ lib/project": 7,
   "lib/enterprise-import ↔ lib/import": 6
 }

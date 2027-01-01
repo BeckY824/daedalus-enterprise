@@ -8,7 +8,7 @@ import SaveButton from "@/components/SaveButton";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 节日名们, 提前上限, type 提前项, type 重要日子设置 } from "@/lib/enterprise/important-days-words";
-import { DirtyMark, CardSave } from "./SaveBar";
+import { DirtyMark, CardSave } from "@/components/settings/SaveBar";
 import { 读重要日子, 存重要日子, type 重要日子现状 } from "./important-days-actions";
 
 
