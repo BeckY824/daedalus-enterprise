@@ -136,6 +136,8 @@ describe("设置页 6 组一组一页", () => {
     const 根 = path.join(__dirname, "../src/app/(app)/settings");
     const 卡们 = ["Timeout", "StageRule", "Advance", "HoldCap", "Rates", "PerUserRates", "BlockerDefaults", "BlockerRoles", "AssignTable", "BlockerReasons", "DeptSeg"];
     const 根们 = [根, path.join(__dirname, "../src/components/settings"), ...fs.readdirSync(path.join(__dirname, "../src/packs")).map((n) => path.join(__dirname, "../src/packs", n, "ui/settings"))].filter((d) => fs.existsSync(d)); // 功能包的设置卡在各自的包里
+    expect(根们, "设置小件目录要在名单里").toContain(path.join(__dirname, "../src/components/settings"));
+    for (const d of 根们) expect(走(d, []).length, `${d} 一个文件都没扫到：目录挪了就改名单`).not.toBe(0);
     const keys: string[] = [];
     for (const n of 卡们) {
       const src = fs.readFileSync(根们.map((d) => path.join(d, "seg", `${n}.tsx`)).find((p) => fs.existsSync(p))!, "utf8");
