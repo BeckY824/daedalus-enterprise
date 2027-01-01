@@ -114,6 +114,25 @@ describe("两个开关四种组合", () => {
   }
 });
 
+describe("教练包没装、停付费：后台转写、整理都不跑", () => {
+  for (const [名, 变量] of [["没装", "CRM_PACKS_OFF"], ["停付费", "CRM_PACKS_PAUSED"]] as const) {
+    it(`${名}：开关开着也不查、不交、不整理，录音原样放着`, async () => {
+      await 拨(true, true);
+      const 待整理: string[] = [];
+      for (const p of ["点评", "沟通"] as const) 待整理.push((await 一条(p, { status: "整理中", transcript: "(00:01) 嗯" })).id);
+      await 一条("沟通", { status: "转写中", asrTaskId: JSON.stringify([{ t: "x", 起: 0 }]), asrSubmittedAt: new Date(定钟 - 4 * 3_600_000) });
+      await 一条("点评", { status: "转写中" });
+      vi.stubEnv(变量, "教练");
+      try {
+        expect(await 整理一轮({ 现在: 定钟 })).toBe(0);
+        expect(await 转写一轮({ 现在: 定钟, 通道: null })).toEqual({ 交: 0, 查: 0 });
+        for (const id of 待整理) expect((await 行(id)).status).toBe("整理中");
+        expect(模型.提示).toEqual([]);
+      } finally { vi.unstubAllEnvs(); }
+    });
+  }
+});
+
 it("删草稿时另一处刚保存：不说成功，录音还在；已经放弃的再删仍算成功", async () => {
   await 拨(false, true);
   const { id, dir } = await 一条("沟通");
