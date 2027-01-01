@@ -11,6 +11,7 @@
  * - 字符串原样比，不去首尾空白；数组和普通对象按 JSON 文本比。
  * - 放过的字段要写理由；理由空着、或放过了没交的字段，直接报错。
  */
+import { 北京日 } from "./beijing-date";
 export type 回读行 = Record<string, unknown>;
 export type 放过表 = Record<string, string>;
 
@@ -21,7 +22,7 @@ const 是小数对象 = (v: unknown): v is { toNumber: () => number } => typeof 
 function 日期一样(日: Date, 另: unknown): boolean {
   if (另 instanceof Date) return 日.getTime() === 另.getTime();
   if (typeof 另 !== "string") return false;
-  if (只到日.test(另)) return new Date(日.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10) === 另;
+  if (只到日.test(另)) return 北京日(日) === 另;
   return 日.getTime() === new Date(另).getTime();
 }
 

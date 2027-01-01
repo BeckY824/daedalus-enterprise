@@ -1,6 +1,7 @@
 /**
  * T-1751「保存后回读」：帮手自己的用例，加两个真动作（改客户资料、改项目资料）。固定注入时钟，不写日期。
  */
+import { 北京日 } from "./helpers/beijing-date";
 import { 库里这行 } from "@/lib/project-core/edit-seen";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { 保存后回读, 逐项比, 值一样, type 回读行 } from "./helpers/save-readback";
@@ -47,7 +48,7 @@ describe("帮手自己", () => {
   });
   it("比法：空值、日期、小数", () => {
     expect([值一样("", null), 值一样(0, null), 值一样(" ", ""), 值一样("1", 1)]).toEqual([true, false, false, false]);
-    const 日 = new Date(钟 + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const 日 = 北京日(new Date(钟));
     expect([值一样(日, new Date(钟)), 值一样(new Date(钟).toISOString(), new Date(钟 + 1))]).toEqual([true, false]);
     expect([值一样(0.1 + 0.2, 0.3), 值一样(1.01, 1.02)]).toEqual([true, false]);
   });
