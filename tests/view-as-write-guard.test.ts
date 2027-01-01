@@ -21,7 +21,7 @@ const 免判: Record<string, string[]> = {
   "src/app/(app)/projects/useBulkRelease.tsx": ["批量放回项目公海", "批量项目退回预告"], // 钮只经 useProjectBulk 摆，那里看别人时不给
   "src/app/(app)/projects/useBulkTransfer.tsx": ["取批量接手置灰", "批量转让项目", "跨线预看"], // 同上；跨线预看只读
   "src/app/(app)/projects/handover/HandoverSplit.tsx": ["交接分线"], // 看别人时整块不摆：HandoverView 里 视图中 ? null 才轮到它
-  "src/app/(app)/channels/page.tsx": ["decideChannelAssist", "listChannelCredits", "listChannelFunnel", "readCreditPay", "saveCreditPay"], // 服务端页，只往下传；写钮在 CreditList 里看别人时不给
+  "src/app/(app)/channels/page.tsx": ["decideChannelAssist", "listChannelCredits", "listChannelFunnel", "readCreditPay", "saveCreditPay"], // 服务端页，只往下传；saveCreditPay、decideChannelAssist 是写入：钮在 CreditPayBox / CreditList 里看别人时不摆，服务端另拒
   "src/app/(app)/customers/[id]/useContactAskBox.tsx": ["读联系人闸"], // 只读；写钮在 FollowContactAsk 里判
   "src/components/FollowCardContact.tsx": ["读联系人闸"], // 同上
   "src/packs/finance/ui/projects/id/finance/PaymentsCard.tsx": ["记回款", "删回款"], // 从 ProjectDetail 拆出来的卡：看别人时 只看项目（view-only）把 能改、能管回款 都收掉，记、删不摆

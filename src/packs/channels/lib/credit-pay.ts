@@ -20,8 +20,10 @@ export function 认奖励设置(值: unknown): 奖励设置 {
 
 /** 要保存的：有一格不对就整份不收，回一句话 */
 export function 查奖励设置(值: unknown): { 值: 奖励设置 } | { error: string } {
-  if (!值 || typeof 值 !== "object") return { error: "没有收到要保存的内容" };
+  if (!值 || typeof 值 !== "object" || Array.isArray(值)) return { error: "没有收到要保存的内容" };
   const 源 = 值 as Record<string, unknown>;
+  const 键 = Object.keys(源);
+  if (键.length !== 奖励格.length || !奖励格.every((格) => 键.includes(格))) return { error: `要保存的内容不对：应当正好是${奖励格.join("、")}这四格` };
   for (const 格 of 奖励格) {
     const v = 源[格];
     if (v == null || 认得(格, v)) continue;

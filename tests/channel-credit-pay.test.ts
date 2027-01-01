@@ -24,6 +24,7 @@ vi.mock("@/lib/project/amount-mask", async (原) => ({
 
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
 import { readSecret } from "@/lib/secret";
 import { invalidateSettingsCache, setSetting, getSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
@@ -56,6 +57,7 @@ const 名单 = async () => {
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   开关.看不到金额 = false;
+  罐.票.clear(); // 上一条留下的视图票会让清库按「只读」被拦
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -65,10 +67,12 @@ beforeEach(async () => {
   市管 = await 建人("m1", "MEMBER", "marketing_mgr");
   const 运营 = await 建人("c1", "MEMBER", "channel_ops");
   销售 = await 建人("s1", "SALES", "sales");
+  // 市场管理按组织看客户：渠道运营是他的下级、项目由运营建，这位客户才看得到
+  await prisma.entMember.update({ where: { userId: 运营 }, data: { managerId: 市管 } });
   const ch = await prisma.channel.create({ data: { name: "编造渠道", channelOwnerId: 运营, createdById: 销售 } });
   await prisma.entChannelTenure.create({ data: { channelId: ch.id, userId: 运营, startAt: 天(-200), byUserId: 老板 } });
   const k = await prisma.customer.create({ data: { name: "编造客户一", phone: "13800000001", salesOwnerId: 销售, channelId: ch.id, channelOwnerId: 运营, createdAt: 天(0) } });
-  const p = await prisma.project.create({ data: { name: "编造项目", customerId: k.id, ownerId: 销售, creatorId: 销售, phase: "订单", contractAmount: 10_000, contractCurrency: "USD", createdAt: 天(1) } });
+  const p = await prisma.project.create({ data: { name: "编造项目", customerId: k.id, ownerId: 销售, creatorId: 运营, phase: "订单", contractAmount: 10_000, contractCurrency: "USD", createdAt: 天(1) } });
   await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 销售, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "", at: 天(5) } });
   await 登录成(市管);
 });
@@ -105,8 +109,8 @@ describe("撞单奖励算钱", () => {
   it("协助奖市场管理还没确认：该给照算，要市场管理确认仍为真", async () => {
     const 他 = await 建人("c2", "MEMBER", "channel_ops");
     const ch = await prisma.channel.create({ data: { name: "编造渠道二", channelOwnerId: 他, createdById: 销售 } });
-    const k = await prisma.customer.findFirstOrThrow();
-    await prisma.entChannelVisit.create({ data: { customerId: k.id, channelId: ch.id, channelOwnerId: 他, at: 天(2), state: "活跃" } });
+    const k = await 看全部(() => prisma.customer.findFirstOrThrow());
+    await prisma.entChannelVisit.create({ data: { customerId: k.id, channelId: ch.id, channelOwnerId: 他, at: 天(2), state: "活跃", byUserId: 销售, entry: "lead" } });
     await saveCreditPay({ ...空, 协助奖: 50.5 });
     const 协 = (await 名单()).find((x) => x.种类 === "协助奖")!;
     expect([协.该给, 协.要市场管理确认]).toEqual([[{ 币种: "CNY", 数: 50.5 }], true]);
@@ -120,6 +124,17 @@ describe("撞单奖励算钱", () => {
     }
     expect(await getSetting(奖励设置键)).toBeNull();
     expect(认奖励设置({ 提成比例: 101, 贡献奖: "1", 协助奖: 8 })).toEqual({ ...空, 协助奖: 8 });
+  });
+
+  it("传数组、少一格、多一格：拒收并说清楚，原来的设置不变", async () => {
+    await saveCreditPay({ ...空, 贡献奖: 200 });
+    const { 小额奖: _, ...少 } = 空;
+    for (const 坏 of [[], [1, 2, 3, 4], 少, { ...空, 别的: 1 }, {}]) {
+      const r = await saveCreditPay(坏 as unknown as 奖励设置);
+      expect(r.ok, JSON.stringify(坏)).toBe(false);
+      if (!r.ok) expect(r.error).toMatch(/没有收到|正好是/);
+    }
+    expect(认奖励设置(await getSetting(奖励设置键))).toEqual({ ...空, 贡献奖: 200 });
   });
 
   it("销售调保存、读取都被拒", async () => {
