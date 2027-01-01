@@ -92,6 +92,8 @@ const 可引装配表的底座 = [
   "src/lib/enterprise/review-topics.ts",
   "src/lib/enterprise/soft-delete.ts",
   "src/lib/enterprise/unread-cc.ts",
+  "src/lib/flows/claim-pool-project.ts", // 从本来就在名单里的 project/db.ts 拆出来的；流程层就是把各包接起来的地方（T-1798）
+  "src/lib/flows/edit-project.ts", // 改项目从本来就在名单里的 project/db.ts 搬来（T-1798）
   "src/lib/flows/nightly.ts",
   "src/lib/import/undo-batch.ts", // 撤销导入删客户时一起删渠道来访，渠道包没装就不删（T-1629）
   "src/lib/project/attach-kind-db.ts",
@@ -131,7 +133,11 @@ type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 
 /** 页面层（src/app、src/actions、src/components）里能引装配表的文件 */
 const 可引装配表的页面 = [
+  "src/actions/feishu-connect-actions.ts", // 飞书连接的动作从 settings/org-actions.ts 搬来（T-1798）
+  "src/actions/finance-people-actions.ts", // 财务指定人的动作从 settings/org-actions.ts 搬来（T-1798）
   "src/actions/notice-actions.ts",
+  "src/actions/project-settle-actions.ts", // 结算动作从 projects/actions.ts 搬来（T-1798）
+  "src/actions/project-followup-actions.ts", // 记项目沟通三个动作从 projects/actions.ts 搬来（T-1798）
   "src/app/(app)/customers/CustomerForm.tsx",
   "src/app/(app)/customers/[id]/CustomerDetail.tsx",
   "src/app/(app)/customers/[id]/actions.ts",
@@ -150,7 +156,6 @@ const 可引装配表的页面 = [
   "src/app/(app)/dashboard/dots-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/layout.tsx",
-  "src/app/(app)/projects/[id]/CoachRecUpload.tsx",
   "src/app/(app)/projects/[id]/ProjectAttachUpload.tsx",
   "src/app/(app)/projects/[id]/ProjectContractsCard.tsx",
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
@@ -173,7 +178,6 @@ const 可引装配表的页面 = [
   "src/app/(app)/settings/audit-customer-actions.ts",
   "src/app/(app)/settings/audit-fee-more-actions.ts",
   "src/app/(app)/settings/member-status-actions.ts", // 点「恢复」时还财务的到账提醒，同 settings/actions.ts 那条恢复路（T-1741）
-  "src/app/(app)/settings/org-actions.ts",
   "src/app/(app)/settings/paste-switch-actions.ts",
   "src/app/(app)/settings/seg/DetailSwitches.tsx",
   "src/app/(app)/settings/seg/FeatureSwitches.tsx",
@@ -182,6 +186,7 @@ const 可引装配表的页面 = [
   "src/app/api/attachments/route.ts",
   "src/app/login/actions.ts",
   "src/app/login/page.tsx",
+  "src/components/CoachRecorder/CoachRecUpload.tsx",
   "src/components/FollowAttachments.tsx",
   "src/components/ProposalCard.tsx",
   "src/components/project/ProjectInlineField.tsx",

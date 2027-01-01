@@ -44,7 +44,7 @@ import { randomUUID } from "node:crypto";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 设停表开关, 存停表设置 } from "@/lib/enterprise/stop-clock-settings";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 开始视图 } from "@/app/(app)/view-as-actions";
 import { readSecret } from "@/lib/secret";
 import { 设AI复核调度, AI复核并重判 } from "@/lib/enterprise/ai-judge-run";

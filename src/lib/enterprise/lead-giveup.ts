@@ -38,7 +38,7 @@
  * 原地弹同一个放弃框（projects/[id]/GiveUpDialog）
  */
 import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
-import { 记原因待归, 请归原因 } from "./reason-class-run";
+import { 记原因待归, 请归原因 } from "@/lib/biz-core/reason-enroll";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -60,7 +60,8 @@ import { 超时转的线 } from "./flow-line-core";
 import { 月份 } from "@/lib/biz-core/lead-assign";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 只读角色 } from "@/lib/biz-core/permissions";
-import { 负责人跟过的, 分配后沟通过的, 读试过, 本轮排除, 客户随线索, 首条提醒到期, 首条转出到期, 首条口径, 客户在谁名下话, 放弃过的人, 会按超时计时, 超时时限们 } from "./reply-overdue";
+import { 负责人跟过的, 分配后沟通过的, 读试过, 本轮排除, 客户随线索, 首条口径, 客户在谁名下话, 放弃过的人, 会按超时计时, 超时时限们 } from "./reply-overdue";
+import { 首条提醒到期, 首条转出到期 } from "@/lib/biz-core/overdue-clock";
 import { 截止钟点话 } from "@/lib/project-core/time-fields";
 import { 读周末钟 } from "./weekend-clock";
 import type { 客户去向 } from "./reply-overdue";

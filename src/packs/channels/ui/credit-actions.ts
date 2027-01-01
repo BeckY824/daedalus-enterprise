@@ -1,7 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { 包没装 } from "@/lib/packs-off";
+import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 import { 能看归属名单, 能定协助奖 } from "@/packs/channels/lib/credit-access";
 import { 读归属显示名单, type 归属显示行 } from "@/packs/channels/lib/credit-list";
 import { 能动投入 } from "@/packs/channels/lib/channel-gate";
@@ -45,6 +45,7 @@ export async function readCreditPay(): Promise<{ ok: true; 设置: 奖励设置;
 
 export async function saveCreditPay(input: 奖励设置): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   if (!(await 能动投入(me))) return { ok: false, error: "只有系统管理员、市场管理能改撞单奖励，别的角色只能看" };
   const 查 = 查奖励设置(input);
@@ -63,6 +64,7 @@ export async function saveCreditPay(input: 奖励设置): Promise<{ ok: true } |
 /** 市场管理定一条协助奖算不算；能改主意，每次留一条操作记录 */
 export async function decideChannelAssist(projectId: string, visitId: string, ok: boolean, note?: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   if (me.视图由) return { ok: false, error: "视图模式下不能确认协助奖" };
   if (!(await 能定协助奖(me))) return { ok: false, error: "协助奖算不算只有市场管理和系统管理员能定" };

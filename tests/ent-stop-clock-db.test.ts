@@ -10,7 +10,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 北京日, 是工作日, 是放假日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天 } from "@/lib/biz-core/cn-workday";
 import { 存本人接收, 读本人接收, 读本人接收表, 本人不接收名单, 本人不接收问题, 本人接收key } from "@/lib/enterprise/receive-self";
-import { 首条步后 } from "@/lib/enterprise/reply-overdue";
+import { 首条步后 } from "@/lib/biz-core/overdue-clock";
 import { setSetting } from "@/lib/settings";
 import {
   停表开着, 设停表开关, 读停表起, 认停表设置, 存停表设置, 设日例外, 读停表上下文, 下一步时刻, 能改停表, 停表此刻不接收,

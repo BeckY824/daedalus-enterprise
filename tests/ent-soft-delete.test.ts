@@ -31,7 +31,7 @@ import { 全公司查号, 回收站里查号 } from "@/lib/enterprise/contact-de
 import { 回收站列表, 恢复, 彻底删除, 清过期, 每天清一次, 看已删, 能管回收站, 能彻底删除 } from "@/lib/enterprise/soft-delete";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 回收站列表动作, 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/trash-actions";
-import { 从回收站捞回 } from "@/app/(app)/customers/number-actions";
+import { 从回收站捞回 } from "@/actions/number-actions";
 import { 删除项目 } from "@/app/(app)/projects/actions";
 import { 捞回客户号落主联系人 } from "@/lib/enterprise/restore-number-to-contact";
 import { 只读角色话 } from "@/lib/biz-core/permissions";

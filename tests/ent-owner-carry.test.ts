@@ -55,19 +55,22 @@ import { 批量结果说法, 转走项目说法 } from "@/lib/carry-over";
 import { 换负责人怎么来的 } from "@/lib/owner-log";
 import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 读项目列表 } from "@/lib/project/list";
-import { toggleTask, completePlan, saveTask, deleteTask, savePlan, deletePlan } from "@/app/(app)/customers/[id]/actions";
+import { saveTask, deleteTask, savePlan, deletePlan } from "@/app/(app)/customers/[id]/actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
 import { 交接客户, 交接项目, 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 离职放进公海 } from "@/lib/enterprise/offboard-move";
 import { 暂不分配提示 } from "@/lib/flows/after-create-assign";
-import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/project/db";
+import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/biz-core/self-reminders";
 import { 撞号提醒尾 } from "@/lib/biz-core/contact-format";
 import { 不能改客户事项话, 没业务角色话, 只能动自己的话 } from "@/lib/enterprise/follow-perm";
 import { 只读角色话 } from "@/lib/biz-core/permissions";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 放进公海, 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
-import { 放回公海, 改项目, 领取公海项目, 公海超时收回 } from "@/lib/project/db";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
+import { 改项目 } from "@/lib/flows/edit-project";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 公海规则, 客户在公海项目不单领提示, 客户在公海找销管提示, 进公海关待办尾, 无效客户项目不能转提示 } from "@/lib/project-core/pool-rules";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
@@ -1377,7 +1380,7 @@ const 混批走交接 = async (cs: string[], 接手: 人) => {
 };
 
 describe("A2：客户层把市场成员的客户转给销售", () => {
-  const 列表行 = async (u: 人, p: string) => (await 以(u, () => 读项目列表(u as never, {} as never))).行.find((r: { id: string }) => r.id === p) as { 待分配?: boolean } | undefined;
+  const 列表行 = async (u: 人, p: string) => (await 以(u, () => 读项目列表(u as never, {} as never, 公海超时收回))).行.find((r: { id: string }) => r.id === p) as { 待分配?: boolean } | undefined;
   /** 市场手里一位客户：一个待分配项目、一个普通项目、一个已选分配方式的，加市场的待办、计划 */
   const 市场客户 = async () => {
     const c = await 客户(市场.id);

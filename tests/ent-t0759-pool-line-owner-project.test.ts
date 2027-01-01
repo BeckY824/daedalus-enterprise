@@ -36,12 +36,14 @@ vi.mock("@/lib/prisma", async () => {
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 项目页去向, 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import PoolLineReadonly from "@/app/(app)/customers/[id]/PoolLineReadonly";
 import { 项目链接们 } from "@/lib/biz-core/project-links";
-import { 编辑项目, 记项目沟通Action, 改项目节点, 看板补必填料 } from "@/app/(app)/projects/actions";
+import { 编辑项目, 改项目节点, 看板补必填料 } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
 import { 认父记录 } from "@/app/api/attachments/access";
 import { 认附件父记录 } from "@/app/api/attachments/access";
@@ -62,6 +64,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
 import { 最近几周 } from "@/packs/board/lib/eff-talk";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 附件文件 } from "@/lib/attachments";
 import { GET as 取附件, HEAD as 探附件, DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";
 import { GET as 列附件口 } from "@/app/api/attachments/route";
@@ -485,7 +488,7 @@ describe("二之四、列表、有效沟通明细、兼角色、教练、只读�
     市场写 = await 记(市场, "市场写的HHH 13511113333"); await 记(内销, "销售写的GGG");
   });
   it("项目列表真取数：这种项目标了进不了客户详情，点名字去项目页；开关关着照旧去客户页", async () => {
-    const 行 = async () => (await 以(内销, () => 读项目列表(我(), {}))).行.find((r) => r.id === 项.别)!;
+    const 行 = async () => (await 以(内销, () => 读项目列表(我(), {}, 公海超时收回))).行.find((r) => r.id === 项.别)!;
     const r = await 行();
     expect(项目行地址(r, true)).toBe(`/projects/${项.别}`);
     expect(JSON.stringify(r)).not.toMatch(漏);

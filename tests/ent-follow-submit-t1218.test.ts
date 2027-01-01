@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { saveFollowUp, saveTask, savePlan } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 
 let 客户: string, 项目: string;
 const 时 = () => "2008-03-08T02:00:00.000Z";

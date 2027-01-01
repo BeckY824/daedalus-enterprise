@@ -7,7 +7,7 @@ import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 领取公海项目 } from "@/lib/project/db";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 let 乙: { id: string; role: string };

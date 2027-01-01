@@ -17,6 +17,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 仅记录用来源, 历史分析来源 } from "@/lib/project-core/system-created";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
@@ -35,7 +36,7 @@ async function 建(o: Record<string, unknown>) {
 }
 const 列表数 = async (sp: Record<string, string>, 阶段?: "线索") => {
   mocks.user = { ...mocks.user, id: 老板, role: "ADMIN" };
-  return (await 以谁的身份(老板, () => 读项目列表({ id: 老板, name: "老板", role: "ADMIN" } as never, sp, 阶段))).总数;
+  return (await 以谁的身份(老板, () => 读项目列表({ id: 老板, name: "老板", role: "ADMIN" } as never, sp, 公海超时收回, 阶段))).总数;
 };
 const 公海名单数 = async (ss: string) => {
   const r = await 以谁的身份(老板, () => 读公海页({ id: 老板, name: "老板", role: "ADMIN" }, {}, 1, 100, { open: "1", ...(ss ? { ss } : {}) }));

@@ -13,6 +13,7 @@ import { 能分配 } from "@/lib/biz-core/lead-assign";
 import { 有规矩 } from "@/lib/house-rules";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 读项目列表, 数待分配 } from "@/lib/project/list";
+import { 先收超时的 } from "@/lib/project-core/timeout-sweep-port";
 import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 看板分列 } from "@/lib/project/board";
 import ProjectsView from "../projects/ProjectsView";
@@ -36,7 +37,7 @@ async function LeadsPage({
     老的 Lead 表在企业版不再列；新建走项目向导，落在潜客培育。
   */
   if (await 企业版只用项目()) {
-    const d = await 读项目列表(me, sp, "线索");
+    const d = await 读项目列表(me, sp, 先收超时的, "线索");
     // 分配照老线索页的口径（下面那段），只是分的是线索阶段的项目
     const 线索分配开着 = await 规则开着("线索分配");
     const 能自动分配 = 线索分配开着 && 能分配(await 读组织(), me);

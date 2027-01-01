@@ -117,7 +117,7 @@ describe("E-984 放回不设日上限", () => {
   });
 
   it("系统管理员放回：不记台账（源码扫描：系统身份超时收回不占额度，仅静态守门）", () => {
-    const 超时 = readFileSync("src/lib/project/db.ts", "utf8").split("export async function 公海超时收回(")[1].split("\nexport async function ")[0];
+    const 超时 = readFileSync("src/lib/flows/timeout-reclaim.ts", "utf8").split("export async function 公海超时收回(")[1].split("\nexport async function ")[0];
     expect(超时).not.toContain("占额度们");
   });
 

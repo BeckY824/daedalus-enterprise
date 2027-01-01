@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Button, Card, Select, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { CardSave } from "@/components/settings/SaveBar";
-import { 设可标已开票 } from "@/app/(app)/settings/org-actions";
+import { 设可标已开票 } from "@/actions/finance-people-actions";
 import { 结算底价名 } from "@/lib/project-core/settle-names";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import type { OrgCtx } from "@/app/(app)/settings/seg/org-shared";

@@ -22,7 +22,7 @@ import { 提醒按钮名单键, 解计划键 } from "@/packs/feishu/lib/feishu-n
 import { 处理通知卡点击, 顺延日, 请到系统办话, 不能操作话 } from "@/packs/feishu/lib/feishu-notice-click";
 import { 卡片字节上限 } from "@/packs/feishu/lib/feishu-card";
 import { 加密飞书事件, 算飞书事件签名 } from "@/packs/feishu/lib/feishu-events";
-import { completePlan } from "@/app/(app)/customers/[id]/actions";
+import { completePlan } from "@/actions/task-actions";
 import { 代某人跑 } from "@/lib/auth";
 import { POST } from "../src/app/api/feishu/notice-card/route";
 import { POST as 乙POST } from "../src/app/api/feishu/events/route";

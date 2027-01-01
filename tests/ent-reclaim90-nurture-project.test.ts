@@ -19,10 +19,12 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 领取 } from "@/app/(app)/customers/pool-actions";
-import { 先过审核话 } from "@/lib/project/handover";
+import { 先过审核话 } from "@/lib/flows/project-handover";
 import { 项目冷却问题 } from "@/lib/biz-core/return-cooldown-db";
 import { 冷却设置键, 导入入池理由 } from "@/lib/biz-core/return-cooldown";
-import { 放回公海, 领取公海项目, 领取公海项目们, 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
+import { 领取公海项目, 领取公海项目们 } from "@/lib/flows/claim-pool-project";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
 

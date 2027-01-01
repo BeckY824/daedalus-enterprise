@@ -31,7 +31,7 @@ const 读 = (f: string) => readFileSync(`src/${f}`, "utf8");
 describe("点过名的文件不再自写格式", () => {
   it.each([
     "app/(app)/customers/[id]/useCustomerResearch.tsx",
-    "app/(app)/projects/[id]/load-process.ts",
+    "lib/project/load-process.ts",
     "app/(app)/projects/[id]/ProjectExtras.tsx",
     "app/(app)/projects/ProjectsView.tsx",
     "app/(app)/dashboard/ConversationList.tsx",

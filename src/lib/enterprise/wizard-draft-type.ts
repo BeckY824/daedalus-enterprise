@@ -3,8 +3,10 @@ import type { 联系人三格 } from "@/lib/biz-core/contact-format";
 import type { 线 } from "@/lib/biz-core/lead-assign";
 import type { 判定稿 } from "@/lib/enterprise/market-judge-ui";
 import type { 客户地址 } from "@/lib/biz-core/customer-v2";
-import type { 向导客户地址 } from "./WizardCustomerAddress";
-import type { 老带值 } from "./wizard-t1214";
+
+export type 向导客户地址 = Pick<客户地址, "addrCountry" | "addrProvince" | "addrCity">;
+/** 认出老客户时替人带上的几格：[带之前, 带上的]。换号码时没被人改过的还原 */
+export type 老带值 = { 业务线?: [string | null | undefined, string]; 分配方式?: [number | undefined, number]; ownerId?: [string, string] };
 
 /** 向导第一行下面多加的一行号码：kind = ContactMethod.kind（customer-v2.ts 内置号码种类） */
 export type 多的号 = { kind?: string; value: string };

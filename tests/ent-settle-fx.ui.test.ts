@@ -3,12 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
 /* 填结算框里的手录汇率（1217A-223 第 2 条）：服务端带「要手录汇率」标记才出汇率 + 原因两格；填了 7.1 再切币种，汇率、原因、标记都清空，提交不带旧汇率。数据都是编的 */
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "settle-fx-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){}});");
-  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "export const 填项目结算=async(...a)=>{(window.__填||=[]).push(a);if(window.__断)throw window.__断==='网'?new TypeError('Failed to fetch'):new Error('x');return window.__填回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async()=>({ok:true}),撤销项目结算确认=async()=>({ok:true}),改项目已开票金额=async()=>({ok:true});export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
+  stub(/(^|\/)project-settle-actions$/, 补全动作桩("src/actions/project-settle-actions.ts", "export const 填项目结算=async(...a)=>{(window.__填||=[]).push(a);if(window.__断)throw window.__断==='网'?new TypeError('Failed to fetch'):new Error('x');return window.__填回??{ok:true,变了:true,状态:'待确认'}};"));
+  stub(/project-followup-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/^\.\.\/commission-actions$|^@\/packs\/finance\/ui\/projects\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
   stub(/^\.\/ProjectInvoiceCard$|^@\/packs\/finance\/ui\/projects\/id\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
   stub(/^\.\/ProjectFillRequired$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectFillRequired$|^@\/components\/project\/locate-block$/, "export const 定位到模块=()=>{};");

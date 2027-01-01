@@ -25,9 +25,9 @@ const plugin: Plugin = { name: "trade-basics-ui", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/follow-ups/plans';");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
   stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x)=>{window.__项目存={id,...x};return{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
+  stub(/project-followup-actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x)=>{window.__项目存={id,...x};return{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
   stub(/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
-  stub(/(customers\/\[id\]\/|^\.\/)actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", `
+  stub(/(customers\/\[id\]\/|^\.\/)actions$|actions\/task-actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", `
     const 记=(名,参)=>{(window.__calls??=[]).push({名,参});return {ok:true,id:'f1'}};
     export const 撤销记一笔=async(x)=>记('撤销记一笔',x),沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});
     export const saveFollowUp=async(x)=>({...记('saveFollowUp',x),...(x.附带?.plan?{下次计划id:'n1'}:{})}),completePlan=async(id,完成=true)=>记('completePlan',{id,完成}),toggleTask=async(id,v)=>记('toggleTask',{id,v}),deletePlan=async()=>({ok:true}),deleteTask=deletePlan;
@@ -43,7 +43,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {BUSINESS_PRESETS} from '@/lib/business-config';
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';import LocalTime from '@/components/LocalTime';
-    import CompletePlanModal,{提示记完了} from '@/app/(app)/customers/[id]/CompletePlanModal';import {completePlan} from '@/app/(app)/customers/[id]/actions';
+    import CompletePlanModal,{提示记完了} from '@/app/(app)/customers/[id]/CompletePlanModal';import { completePlan } from "@/actions/task-actions";
     const 计划=(id,subject,method,有WhatsApp)=>({id,subject,method,有WhatsApp,plannedAt:'2026-10-16T01:00:00Z',updatedAt:'2026-10-16T01:00:00Z',customerId:'c-'+id,customerName:'Acme '+id,ownerId:'u',ownerName:'我'});
     // 2026-11 PR5b（原型 ls.pl.done）：计划页点 ✓ 直接完成，小框只留在客户详情的记录里；小框本身在这里单独挂一个壳点开
     function 小框壳(){const {message}=App.useApp();const [在,set在]=React.useState(null);const 们=[计划('p1','发新报价','WhatsApp'),计划('p2','问样品','电话沟通'),计划('p3','回访','邮件沟通'),计划('p4','催定金','电话沟通',true),计划('p5','寄目录','邮件沟通',true),计划('p6','随访','')];
@@ -67,7 +67,7 @@ beforeAll(async () => {
     stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
     stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x)=>{window.__项目存={id,...x};return{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
     stub(/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
-    stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const saveFollowUp=async()=>({ok:true,id:'f1'}),completePlan=saveFollowUp,savePlan=saveFollowUp,deletePlan=saveFollowUp;export const saveTask=async()=>({ok:true,id:'t1'});export const 沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"));
+    stub(/^\.\/actions$|actions\/task-actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const saveFollowUp=async()=>({ok:true,id:'f1'}),completePlan=saveFollowUp,savePlan=saveFollowUp,deletePlan=saveFollowUp;export const saveTask=async()=>({ok:true,id:'t1'});export const 沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"));
     stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no'});");
     stub(/^\.\/CustomerPick$/, `const 人=(id,name,有WhatsApp)=>({id,name,上次跟进:null,未完成计划:null,未完成计划数:0,contacts:[],opportunities:[],orders:[],有WhatsApp});
       export default function C(p){return <><button type='button' onClick={()=>p.on近况(人('c9','Zeta',true))}>挑 Zeta</button><button type='button' onClick={()=>p.on近况(人('c8','Bright',false))}>挑 Bright</button></>}`);

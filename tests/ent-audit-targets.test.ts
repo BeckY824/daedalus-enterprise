@@ -225,11 +225,11 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
     ["src/app/(app)/pool/actions.ts", 4], // 标无效、恢复有效、分配公海项目、撤销公海项目
     ["src/lib/enterprise/tri-state-db.ts", 1], // 回收期满自动进公海
     ["src/lib/enterprise/release-cap.ts", 1], // 管理员放回公海
-    ["src/lib/project/db.ts", 1], // 项目超时自动回公海
+    ["src/lib/flows/timeout-reclaim.ts", 1], // 项目超时自动回公海（T-1798 从 project/db 搬来）
     ["src/app/(app)/customers/export-action.ts", 1], // 导出（一次导出）
     ["src/app/(app)/customers/handover-review-actions.ts", 2], // 审核通过、驳回（T-1777）
     ["src/lib/enterprise/handover-review-line.ts", 1], // 审核人改业务线（T-1777）
-    ["src/lib/project/handover.ts", 1], // 单独转项目送审（T-1777）
+    ["src/lib/flows/project-handover.ts", 1], // 单独转项目送审（T-1777）
     ["src/lib/flows/handover-accept.ts", 1], // 单独转项目接手（T-1777）
   ];
   for (const [f, n] of 表) it(`${f} 至少 ${n} 处带 targets`, () => expect(数(f)).toBeGreaterThanOrEqual(n));
@@ -237,6 +237,6 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
   it("线索公海那几处（对象是项目）都带 含所属客户", () => {
     expect((读("src/app/(app)/pool/actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(2);
     expect((读("src/app/(app)/customers/pool-actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(2);
-    expect((读("src/lib/project/db.ts").match(/含所属客户: true/g) ?? []).length).toBe(1);
+    expect((读("src/lib/flows/timeout-reclaim.ts").match(/含所属客户: true/g) ?? []).length).toBe(1);
   });
 });

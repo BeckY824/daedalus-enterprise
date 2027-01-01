@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "antd";
 import type { 沟通录音入口 } from "@/lib/enterprise/follow-rec-entry";
-import { CoachRecUploadModal } from "@/app/(app)/projects/[id]/CoachRecUpload";
+import { CoachRecUploadModal } from "@/components/CoachRecorder/CoachRecUpload";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
 import { 开录音面板, useRecEntry, type 录音面板参 } from "@/components/CoachRecorder/panel-store";
 import { 建浏览器片存储, 有存不下记号, 清存不下记号, 尾丢话, type 片存储 } from "@/components/CoachRecorder/chunk-store";

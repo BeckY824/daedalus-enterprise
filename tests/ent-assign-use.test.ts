@@ -37,7 +37,7 @@ import { 公海规则, 公海客户先领取话 } from "@/lib/project-core/pool-
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 新建分配方式数据, 暂不分配提示 } from "@/lib/flows/after-create-assign";
 import { 区域未填提示 } from "@/lib/biz-core/customer-region";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 没业务角色不能新建话, 只读角色话 } from "@/lib/biz-core/permissions";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { 客户业务线必填 } from "@/lib/biz-core/assign-line";

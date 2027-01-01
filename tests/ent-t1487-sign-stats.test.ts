@@ -8,6 +8,7 @@ import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 本月起止 } from "@/lib/project-core/home-cards";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 
 let 甲 = "", 乙 = "", 上级 = "", 总 = "", 客 = "";
@@ -25,7 +26,7 @@ const 今天零点 = () => 北京时刻(北京日期());
 const 段 = (谁: string, 只看?: string | string[]) => 以谁的身份(谁, () => { const { 起, 止 } = 本月起止(今天零点()); return 项目一段(起, new Date(+止 - 1), "day", "CNY", 只看); });
 const 行 = (d: Awaited<ReturnType<typeof 段>>, id: string) => { const r = d.按人.find((x) => x.id === id); return [r?.转商机 ?? 0, r?.转订单 ?? 0]; };
 const 我 = (id: string) => ({ id, name: "编", email: "", title: "", role: id === 总 ? "ADMIN" : "SALES" }) as never;
-const 名单 = (id: string, 另: object = {}) => 以谁的身份(id, async () => (await 读项目列表(我(id), { f: "month-won", ...另 })).行.length);
+const 名单 = (id: string, 另: object = {}) => 以谁的身份(id, async () => (await 读项目列表(我(id), { f: "month-won", ...另 }, 公海超时收回)).行.length);
 const 卡 = (id: string) => 以谁的身份(id, async () => (await 数首页卡(我(id), 今天零点(), ["month-won"]))["month-won"]);
 
 beforeEach(async () => {

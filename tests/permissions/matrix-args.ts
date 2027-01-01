@@ -72,7 +72,7 @@ const L = "动作 app/(app)/leads/assign-actions.ts#";
 const DR = "动作 app/(app)/delete-requests/actions.ts#";
 const PN = "动作 app/(app)/projects/process-actions.ts#";
 const RC = "动作 actions/reason-class-actions.ts#";
-const LF = "动作 app/(app)/line-fixes/actions.ts#";
+const LF = "动作 actions/line-fix-actions.ts#";
 const 分错线开 = { [`${能力键前缀}${能力表.分错业务线}`]: true };
 const 删除申请开 = { [`${能力键前缀}${能力表.删除申请}`]: true };
 const 原因填写开 = { [`${能力键前缀}${能力表.原因填写}`]: true };
@@ -199,7 +199,7 @@ export const 入参表: Record<string, 入参条目> = {
   "动作 packs/finance/ui/settings/finance-gate-actions.ts#设提醒天数Action": 财("到期", 7),
   "动作 app/(app)/settings/tenure-actions.ts#改入职日期Action": ["perm_none", "2000-01-03"],
   "动作 app/(app)/settings/tenure-actions.ts#就用恢复那天Action": ["perm_none"],
-  "动作 app/(app)/settings/org-actions.ts#设指定人": 财("生产", []),
+  "动作 actions/finance-people-actions.ts#设指定人": 财("生产", []),
   /* 项目进程（T-0727）：记 = 谁能在这个项目记沟通；改 = 只给记的人（夹具那条是销售记的） */
   [`${PN}记项目进程Action`]: [夹具.项目, { kind: "下一步", content: "测试" }],
   [`${PN}改项目进程Action`]: [夹具.进程, "改过的结论"],
@@ -302,7 +302,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${R}改客户身份Action`]: [项, 关联客户夹具.解, ["业主方"]], // 原值是 null，传 null 会在 relate.ts:133 判「没变」提前成功（假放行）；换成字典里的真项目身份才走到权限门
   [`${D}deleteTask`]: [夹具.待办],
   "动作 app/(app)/customers/[id]/todo-project-actions.ts#待办项目选项": [客],
-  [`${D}toggleTask`]: [夹具.待办, true],
+  "动作 actions/task-actions.ts#toggleTask": [夹具.待办, true],
   [`${D}saveContact`]: [{ name: "测试联系人", customerId: 客, isPrimary: false }],
   // 示范（C-2）：一个入口三组入参。新建 / 编辑待办是 cases；第三组还带 settings，临时关掉「按组织看客户」再新建，看关着时谁能存
   [`${D}saveTask`]: {

@@ -20,6 +20,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { runQuery } from "@/lib/agent/report-run";
 import { TOOLS } from "@/lib/agent/tools";
@@ -107,7 +108,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await 写能力开关("finance-mgmt", undefined); vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
 
-const 列表 = (谁: 人) => 作为(谁, () => 读项目列表(谁, { pageSize: "100" }));
+const 列表 = (谁: 人) => 作为(谁, () => 读项目列表(谁, { pageSize: "100" }, 公海超时收回));
 function 订单组合计(d: Awaited<ReturnType<typeof 列表>>): Record<string, number> {
   const 出: Record<string, number> = {};
   for (const g of d.看板合计) if (g.phase === "订单" && g.result !== "异常状态") 出[g.currency] = Math.round(((出[g.currency] ?? 0) + g.amount) * 100) / 100;

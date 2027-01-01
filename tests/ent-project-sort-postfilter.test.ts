@@ -14,6 +14,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 
@@ -27,7 +28,7 @@ const 币们 = ["CNY", "USD", "EUR"];
 const 级别们: (string | null)[] = ["S", "A", null, "B", "C", "D"];
 const 个数 = 30;
 
-const 读 = (谁: 人, sp: Record<string, string>) => 以谁的身份(谁.id, () => 读项目列表(谁, sp));
+const 读 = (谁: 人, sp: Record<string, string>) => 以谁的身份(谁.id, () => 读项目列表(谁, sp, 公海超时收回));
 const 全序 = async (谁: 人, sp: Record<string, string>) => (await 读(谁, { ...sp, page: "1", pageSize: "100" })).行.map((r) => r.id);
 const 翻 = async (谁: 人, sp: Record<string, string>) => {
   const 一 = await 读(谁, { ...sp, page: "1", pageSize: "10" });

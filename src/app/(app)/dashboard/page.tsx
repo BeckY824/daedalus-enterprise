@@ -2,7 +2,7 @@ import { 能力 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 自动掉公海, 客户总数 } from "@/lib/enterprise/pool-db";
-import { 公海超时收回 } from "@/lib/project/db";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 唯一负责人 } from "@/lib/owners";
 import { dayjs } from "@/lib/utils";

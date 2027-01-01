@@ -33,7 +33,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 存开票意向Action, 提开票申请Action } from "@/packs/finance/ui/projects/id/finance/invoice-ask-actions";
 import { 勾开票列表 } from "@/packs/finance/ui/invoicing/actions";
 import { 设提醒天数Action } from "@/packs/finance/ui/settings/finance-gate-actions";
-import { 设指定人 } from "@/app/(app)/settings/org-actions";
+import { 设指定人 } from "@/actions/finance-people-actions";
 import { POST as 传签好件 } from "@/app/api/finance/contract-change/route";
 import { POST as 传同意图 } from "@/app/api/finance/price-agree/route";
 

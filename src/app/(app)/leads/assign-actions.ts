@@ -11,7 +11,7 @@ import { 同线可选人, 各对象的线 } from "@/lib/enterprise/owner-same-li
 import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题, 项目目标线, 项目线是推的, 标签冲突话 } from "@/lib/biz-core/owner-same-line";
 import { 标签相反话, 只留同线, 真两边, 换成本人话 } from "@/lib/biz-core/owner-same-line-core";
-import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
+import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/biz-core/pending-claim-remind-db";
 import { 市场判定开着, 写市场判定开关 } from "@/lib/biz-core/market-judge";
 import { 市场判定开关key } from "@/lib/biz-core/market-judge-core";
 import { 待认领提醒开关key } from "@/lib/biz-core/pending-claim-remind-core";

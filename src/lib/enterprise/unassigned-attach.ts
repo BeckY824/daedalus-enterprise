@@ -3,7 +3,7 @@
  * 只给服务端用，不是对外动作；判权仍在调用它的动作里。
  */
 import { 分段写 } from "@/lib/sql-chunk";
-import type { 规整 } from "@/app/(app)/customers/[id]/contact-input";
+import type { 规整 } from "@/lib/enterprise/contact-input";
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我 } from "@/lib/team-scope";

@@ -10,7 +10,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 备改项目 } from "@/lib/project/db";
+import { 备改项目 } from "@/lib/flows/edit-project";
 import { 整批或不做, 整批超上限 } from "@/lib/project-core/db";
 import { 记这个项目的自动推进 } from "@/lib/project/auto-advance";
 import { 线已变, type 线确认 } from "@/lib/biz-core/cross-line-confirm";

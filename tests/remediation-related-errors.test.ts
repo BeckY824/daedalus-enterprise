@@ -6,7 +6,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => state.user }));
 
 import { prisma } from "@/lib/prisma";
 import { 不在了 } from "@/lib/not-there";
-import { saveContact, savePlan, saveTask, toggleTask } from "@/app/(app)/customers/[id]/actions";
+import { saveContact, savePlan, saveTask } from "@/app/(app)/customers/[id]/actions"; import { toggleTask } from "@/actions/task-actions";
 import { resetDb } from "./reset";
 import { 补业务角色 } from "./helpers/ent-role-fill";
 

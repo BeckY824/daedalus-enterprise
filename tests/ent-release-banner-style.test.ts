@@ -28,7 +28,7 @@ describe("二次新建放行", () => {
 
 describe("四入口同一个函数出话（源码守卫）", () => {
   it("number-actions 的卡头话走 二次新建放行 + 查重提示.重复已批准", () => {
-    const s = 读("src/app/(app)/customers/number-actions.ts");
+    const s = 读("src/actions/number-actions.ts");
     expect(s).toContain("二次新建放行(挂靠)");
     expect(s).toContain("查重提示.重复已批准");
   });

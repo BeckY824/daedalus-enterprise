@@ -47,7 +47,7 @@ import { 带已加入, 权限项目选 } from "@/lib/biz-core/permissions";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 回避豁免, 创建人只读看带豁免, 项目回避人含老数据 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避 } from "@/lib/project-core/pool-owner";
-import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/biz-core/credit-meter";
 import type { 授权状态 } from "@/lib/license";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";

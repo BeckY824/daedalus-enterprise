@@ -9,12 +9,12 @@ import { 企业字典, 可选项, 页面字典, 页面可选项 } from "@/lib/bi
 import type { 字典种类 } from "@/lib/biz-core/dict-kinds";
 import { 发票作废原因选项, 发票改金额原因选项, 撤销确认原因选项, 退回原因选项 } from "@/lib/project-core/proof-card";
 import { 作废原因选项 } from "@/lib/project-core/contract-card";
-import { 拆退回原因 } from "./unified-pool";
+import { 拆退回原因 } from "@/lib/biz-core/release-reason";
+import { 来源对象 } from "@/lib/biz-core/reason-enroll";
 import { 留痕号, 无效说明前缀, 留痕原文, 丢单原文 } from "@/lib/biz-core/reason-class-read";
 export { 留痕号, 无效说明前缀 };
 import type { 原因来源 } from "@/lib/biz-core/reason-text";
 
-export const 类别状态 = { 待: "待归纳", 归: "已归", 不出: "归不出", 确认: "待确认" } as const;
 export type 类别项 = { 名: string; id: string | null };
 
 /** 丢单字典空着时用的六项（M-节点-13） */
@@ -55,7 +55,7 @@ export type 来源读法 = {
 export const 公海标号 = (customerId: string): string => `cust:${customerId}`;
 /** 客户页类别小条的页内锚点：公海标无效的确认通知点进来落在它上面 */
 export const 类别条锚 = "reason-class";
-const 按项目 = { 对象: (id: string) => ({ 实体: "Project", id: id.split(":")[0] }), 链接: (id: string) => `/projects/${id.split(":")[0]}` };
+const 按项目 = { 链接: (id: string) => `/projects/${id.split(":")[0]}` };
 const 读留痕 = async (db: Prisma.TransactionClient, ids: string[], 取: (reason: string | null) => string | null): Promise<[string, 原处][]> => {
   const 号 = new Map(ids.map((s) => [s.split(":")[1], s]));
   const 行 = await 分段查([...号.keys()], (段) => db.projectNodeLog.findMany({ where: { id: { in: 段 } }, select: { id: true, reason: true, project: { select: { customerId: true } } } }));
@@ -102,10 +102,10 @@ const 读日志原文 = (键: "原因" | "转让原因", 单据是客户 = false
   return 出;
 };
 export const 来源登记: Partial<Record<原因来源, 来源读法>> = {
-  转让: { 读: 读日志原文("转让原因", true), 对象: (sid) => ({ 实体: "Customer", id: sid.split(":")[0] }), 链接: (id) => `/customers/${id.split(":")[0]}` },
-  改发票金额: { 读: 读日志原文("原因"), 对象: (sid) => ({ 实体: "EntProjectInvoice", id: sid.split(":")[0] }), 链接: () => "/projects" },
-  撤销回款: { 读: 读日志原文("原因"), 对象: (sid) => ({ 实体: "EntProjectPayment", id: sid.split(":")[0] }), 链接: () => "/projects" },
-  作废合同: { 读: 读日志原文("原因"), 对象: (sid) => ({ 实体: "EntProjectContract", id: sid.split(":")[0] }), 链接: () => "/projects" },
+  转让: { 读: 读日志原文("转让原因", true), 对象: 来源对象.转让, 链接: (id) => `/customers/${id.split(":")[0]}` },
+  改发票金额: { 读: 读日志原文("原因"), 对象: 来源对象.改发票金额, 链接: () => "/projects" },
+  撤销回款: { 读: 读日志原文("原因"), 对象: 来源对象.撤销回款, 链接: () => "/projects" },
+  作废合同: { 读: 读日志原文("原因"), 对象: 来源对象.作废合同, 链接: () => "/projects" },
   // sourceId = 豁免记录编号
   豁免: {
     读: async (db, ids) => {
@@ -114,25 +114,25 @@ export const 来源登记: Partial<Record<原因来源, 来源读法>> = {
       const 客 = new Map(项.map((p) => [p.id, p.customerId]));
       return new Map(行.map((r) => [r.id, { 原文: r.reason, 客户: 客.get(r.projectId) ?? null }]));
     },
-    对象: (sid) => ({ 实体: "EntLeadGiveUp", id: sid.split(":")[0] }),
+    对象: 来源对象.豁免,
     链接: () => "/projects",
   },
   // sourceId = 删除申请行的 id（直接删也记一行）
   删除: {
     读: async (db, ids) => new Map((await 分段查(ids, (段) => db.entDeleteRequest.findMany({ where: { id: { in: 段 } }, select: { id: true, reason: true, customerId: true } }))).map((r) => [r.id, { 原文: r.reason, 客户: r.customerId }])),
-    对象: (id) => ({ 实体: "EntDeleteRequest", id }),
+    对象: 来源对象.删除,
     链接: () => "/delete-requests", // delete-request-core 的 删除申请页；那边引着本文件，这里不反引
   },
   判无效: {
     读: 读判无效,
-    对象: (id) => (id.startsWith("cust:") ? { 实体: "Customer", id: id.slice("cust:".length) } : 按项目.对象(id)),
+    对象: 来源对象.判无效,
     链接: (id) => (id.startsWith("cust:") ? `/customers/${id.slice("cust:".length)}#${类别条锚}` : 按项目.链接(id)),
   },
-  终止或丢单: { 读: async (db, ids) => new Map(await 读留痕(db, ids, 丢单原文)), ...按项目 },
-  项目退公海: { 读: async (db, ids) => new Map(await 读留痕(db, ids, 拆退回原因)), ...按项目 },
+  终止或丢单: { 读: async (db, ids) => new Map(await 读留痕(db, ids, 丢单原文)), 对象: 来源对象.终止或丢单, ...按项目 },
+  项目退公海: { 读: async (db, ids) => new Map(await 读留痕(db, ids, 拆退回原因)), 对象: 来源对象.项目退公海, ...按项目 },
   客户退公海: {
     读: async (db, ids) => new Map((await 分段查(ids, (段) => db.customerPool.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true, reason: true } }))).map((r) => [r.customerId, { 原文: 拆退回原因(r.reason), 客户: r.customerId }])),
-    对象: (id) => ({ 实体: "Customer", id }),
+    对象: 来源对象.客户退公海,
     链接: (id) => `/customers/${id}`,
   },
   // sourceId = 凭证附件编号
@@ -143,13 +143,13 @@ export const 来源登记: Partial<Record<原因来源, 来源读法>> = {
       const 客 = new Map(项.map((p) => [p.id, p.customerId]));
       return new Map(行.map((r) => [r.id, { 原文: r.returnReason, 客户: (r.projectId && 客.get(r.projectId)) || null }]));
     },
-    对象: (sid) => ({ 实体: "Attachment", id: sid.split(":")[0] }),
+    对象: 来源对象.凭证退回,
     链接: () => "/projects",
   },
   // sourceId = 发票编号
   发票作废: {
     读: async (db, ids) => new Map((await 分段查(ids, (段) => db.entProjectInvoice.findMany({ where: { id: { in: 段 } }, select: { id: true, voidReason: true, project: { select: { customerId: true } } } }))).map((r) => [r.id, { 原文: r.voidReason, 客户: r.project.customerId }])),
-    对象: (sid) => ({ 实体: "EntProjectInvoice", id: sid.split(":")[0] }),
+    对象: 来源对象.发票作废,
     链接: () => "/projects",
   },
 };

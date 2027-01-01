@@ -94,7 +94,7 @@
   "src/app/(app)/projects/ProjectsView.tsx": 31,
   "src/app/(app)/projects/BoardParts.tsx": 1,
   "src/packs/coach/ui/projects/id/CoachRecConfirm.tsx": 1,
-  "src/app/(app)/projects/[id]/CoachRecUpload.tsx": 5,
+  "src/components/CoachRecorder/CoachRecUpload.tsx": 5,
   "src/packs/coach/ui/projects/id/CoachTopics.tsx": 5,
   "src/app/(app)/projects/[id]/MergedIntoLine.tsx": 3,
   "src/packs/finance/ui/projects/id/ProjectCommission.tsx": 6,

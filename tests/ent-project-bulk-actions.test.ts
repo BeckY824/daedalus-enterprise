@@ -19,7 +19,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 撤销公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
 import { 批量放回项目公海, 批量项目退回预告 } from "@/app/(app)/projects/bulk-release-actions";
-import { 放回公海 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 批量转让项目, 取批量接手置灰 } from "@/app/(app)/projects/bulk-transfer-actions";

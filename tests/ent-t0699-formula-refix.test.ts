@@ -24,7 +24,7 @@ import { 建合同, 改合同, 作废合同 } from "@/lib/project/contracts-db";
 import { 存项目费用值 } from "@/packs/finance/lib/fee-values";
 import { 停启费用字段 } from "@/packs/finance/lib/fee-fields-admin";
 import { 改可开票金额 } from "@/packs/finance/lib/invoice-adjust";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 带钩写, 查完再写 } from "@/lib/check-then-write";
 import { 看全部 } from "@/lib/team-scope";
 import { 读操作日志 } from "@/lib/enterprise/log-read";

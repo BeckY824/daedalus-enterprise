@@ -19,7 +19,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
-import { 确认重复咨询, 向导查号码 } from "@/app/(app)/customers/number-actions";
+import { 确认重复咨询, 向导查号码 } from "@/actions/number-actions";
 import { 北京时刻话 } from "@/lib/biz-core/cn-workday";
 
 const 号码 = "13800138000";
@@ -112,7 +112,7 @@ describe("确认重复咨询：建档向导来源材料兜底（服务端认来�
   });
 
   it("向导查号码（服务端入口）把台账 entry 记成建档向导；普通查号码不记；同一人 10 分钟内先首页后向导 → 并成向导来源", async () => {
-    const { 向导查号码, 查号码 } = await import("@/app/(app)/customers/number-actions");
+    const { 向导查号码, 查号码 } = await import("@/actions/number-actions");
     await 查号码("手机号", 号码);
     expect((await prisma.entDupeHit.findFirstOrThrow({ where: { userId: 录入人 } })).entry).toBeNull();
     await 向导查号码("手机号", 号码);
@@ -136,7 +136,7 @@ describe("确认卡来源 = 建档向导：名撞卡、交错挂靠卡的台账�
   const 材料齐 = { 渠道: "展会", 联系人: "王经理", 原文: "问了报价" };
 
   it("向导查客户名撞上同名客户：台账行 entry=建档向导；点「是」不带材料 → 拒、带齐 → 过；不带来源的查客户名不记", async () => {
-    const { 查客户名, 向导查客户名 } = await import("@/app/(app)/customers/number-actions");
+    const { 查客户名, 向导查客户名 } = await import("@/actions/number-actions");
     const 普 = await 查客户名("编的客户甲", undefined);
     expect(普).toMatchObject({ ok: true, 撞: { 撞: { 键类型: "客户名" } } });
     expect((await prisma.entDupeHit.findFirstOrThrow({ where: { userId: 录入人 } })).entry).toBeNull();
@@ -174,7 +174,7 @@ describe("确认卡来源 = 建档向导：名撞卡、交错挂靠卡的台账�
   });
 
   it("反向：向导先查出一行（entry=建档向导）后，首页「+」再查同一号码 → 另起一行（entry 空），首页那行点「是」不被要求材料；向导那行照要材料", async () => {
-    const { 向导查号码, 查号码 } = await import("@/app/(app)/customers/number-actions");
+    const { 向导查号码, 查号码 } = await import("@/actions/number-actions");
     await 向导查号码("手机号", 号码);
     await 查号码("手机号", 号码);
     const 行们 = await prisma.entDupeHit.findMany({ where: { userId: 录入人 }, orderBy: { createdAt: "asc" } });

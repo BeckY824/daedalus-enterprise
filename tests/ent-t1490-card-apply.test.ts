@@ -22,7 +22,7 @@ import { resetDb } from "./reset";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { 公海超时收回 } from "@/lib/project/db";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import type { Proposal } from "@/lib/agent/proposals";
 
 const 天 = 86_400_000;

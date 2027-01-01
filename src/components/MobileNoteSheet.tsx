@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Modal, Select } from "antd";
-import { 搜客户, type 可挑客户 } from "@/app/(app)/customers/[id]/pick";
+import { 搜客户, type 可挑客户 } from "@/actions/customer-pick";
 import { useBusiness } from "@/lib/business-client";
 
 /**

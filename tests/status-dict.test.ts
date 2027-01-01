@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 企业字典, 改字典项, 加字典项 } from "@/lib/biz-core/dict";
 import { 备货状态们, 项目新字段改成, 备货单号改成 } from "@/lib/biz-core/proj-fields";

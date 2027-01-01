@@ -22,7 +22,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
-import { 查号码, 向导查号码 } from "@/app/(app)/customers/number-actions";
+import { 查号码, 向导查号码 } from "@/actions/number-actions";
 
 /** 固定注入时钟：全文件的「今天」「批准时刻」都从这个钟推，不依赖真实今天 */
 const 固定钟 = new Date(2_000_000_000_000);

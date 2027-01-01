@@ -22,14 +22,15 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 我刚领取新建 } from "@/lib/enterprise/same-number-collab";
 import { 查重领取, 查重领取框数据, 领取, type 查重领取沟通, type 查重领取新项目 } from "@/app/(app)/customers/pool-actions";
-import { 查号码 } from "@/app/(app)/customers/number-actions";
+import { 查号码 } from "@/actions/number-actions";
 import { 不是市场成员查重领取话, 没撞上公海话, 查重领取口径, 落对接人, 查重领取作废 } from "@/lib/enterprise/dedupe-claim";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 分配谁能用key } from "@/lib/biz-core/assign-use";
 import { 原负责人不能领回提示 } from "@/lib/project-core/pool-rules";
-import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
+import { 盘点超时链, 超时转生效key } from "@/lib/enterprise/reply-overdue";
+import { 超时提醒到期 } from "@/lib/biz-core/overdue-clock";
 /** pool-actions.ts 里的那句（"use server" 文件不导出常量） */
 const 无效不能领提示 = "标了无效的客户不能领取，要系统管理员先恢复";
 import { 不能领公海话 } from "@/lib/biz-core/permissions";

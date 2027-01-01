@@ -42,7 +42,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 客户沟通汇总, 客户页沟通两样, 汇总每页 } from "@/lib/enterprise/customer-follow-feed";
 import { 认附件父记录 } from "@/app/api/attachments/access";
-import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
+import type { FollowUpRow } from "@/lib/biz-core/follow-row-type";
 
 const 渠运 = "fatt_qy";
 const 市管 = "fatt_sg";

@@ -13,7 +13,7 @@ import { 企业字典 } from "@/lib/biz-core/dict";
 import { 客户退回前查联系方式, 联系方式空话 } from "@/lib/enterprise/return-contact-check";
 import { 录入电话 } from "@/lib/phone";
 import { 规整外贸格 } from "@/lib/customer-extra";
-import { 未归属联系人电话 } from "@/app/(app)/customers/[id]/contact-input";
+import { 未归属联系人电话 } from "@/lib/enterprise/contact-input";
 import { 摊开 } from "@/lib/import/plan";
 import { 字段表 } from "@/lib/import/fields";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

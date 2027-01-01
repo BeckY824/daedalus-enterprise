@@ -16,6 +16,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
@@ -56,7 +57,7 @@ describe("金额待核", () => {
   });
 
   it("看板：待核单仍计入合计，列头多一句含待核 1 单，卡片带待核标记", async () => {
-    const d = await 以(管, () => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+    const d = await 以(管, () => 读项目列表(管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 列 = 看板分列(d.行, 字典of(true), undefined, d.看板合计, d.每列);
     const 备货 = 列.find((c) => c.列 === "生产备货")!;
     expect(备货.数).toBe(2);

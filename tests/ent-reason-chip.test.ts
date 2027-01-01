@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { 忘掉跨请求记住的 } from "@/lib/request-memo";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 记原因待归 } from "@/lib/enterprise/reason-class-run";
+import { 记原因待归 } from "@/lib/biz-core/reason-enroll";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import ReasonClass from "@/components/ReasonClass";
 

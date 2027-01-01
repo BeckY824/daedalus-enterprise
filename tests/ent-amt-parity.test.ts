@@ -32,6 +32,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 读开票页 } from "@/packs/finance/lib/invoice-list";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
@@ -209,7 +210,7 @@ for (const 组 of 组合们) {
         }
 
         // 看板：每张卡片的合同金额；列头合计是展示金额（已确认结算优先，有意不同）
-        const 板 = await 以(管, () => 读项目列表(管 as never, {}, undefined, { 每列: true, 要列表页: false }));
+        const 板 = await 以(管, () => 读项目列表(管 as never, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
         const 卡 = new Map(Object.values(板.每列 ?? {}).flat().map((c) => [c.id, c]));
         for (const { id } of 们) expect(卡.get(id)?.contractAmount ?? 0, 看("看板 卡片合同", id)).toBe(期.get(id)!.合同);
         const 板合计 = (币: string) => 圆(板.看板合计.filter((g) => g.phase === "订单" && g.currency === 币).reduce((s, g) => s + g.amount, 0));

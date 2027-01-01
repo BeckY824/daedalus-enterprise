@@ -62,6 +62,16 @@ describe("启动时的老数据活", () => {
     expect(记.序).toEqual(["清理开", "清理完", "转项目开", "转项目完", "回填开", "回填完", "级别开", "级别完", "挂靠开", "挂靠完", "标记一开", "标记一完", "标记二开", "标记二完"]);
   });
 
+  it("开机就把手写原因的归类器登记上，不跑后台活的进程也登记（T-1798）", async () => {
+    const g = globalThis as unknown as { __reasonClassifier?: unknown };
+    delete g.__reasonClassifier;
+    vi.resetModules(); // 登记写在模块加载时，别的用例先加载过就不再跑
+    process.env.CRM_JOBS = "0";
+    process.env.CRM_INSTANCE = "2";
+    await (await import("@/instrumentation")).register();
+    expect(typeof g.__reasonClassifier).toBe("function");
+  });
+
   it("多进程（11-16）：CRM_JOBS=0 的进程一件都不做", async () => {
     process.env.CRM_JOBS = "0";
     process.env.CRM_INSTANCE = "2";

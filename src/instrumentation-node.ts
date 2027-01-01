@@ -40,6 +40,36 @@ export async function register() {
   } catch {
     // import 或载入失败都不挡启动
   }
+  // 手填原因的归类器：加载即注册给 biz-core/reason-enroll.ts 的 请归原因。失败不挡启动（没登记上的由每分钟那一遍补）
+  try {
+    await import("./lib/enterprise/reason-class-run");
+  } catch (e) {
+    console.error("[原因归类] 启动时没登记上归类器，先靠每分钟那一遍补", e);
+  }
+  // 通知链接「加载即登记」（T-1798）：项目模块经 biz-core 的登记口调它；失败不挡启动，用到时打日志
+  try {
+    await import("./lib/enterprise/notice-open");
+  } catch (e) {
+    console.error("[通知链接] 启动时没接上", e);
+  }
+  // 重复沟通「加载即登记」（T-1798）：项目模块经 biz-core 的登记口调它；失败不挡启动，用到时打日志
+  try {
+    await import("./lib/enterprise/meaningless-dup");
+  } catch (e) {
+    console.error("[重复沟通] 启动时没接上", e);
+  }
+  // 渠道筛选选项「加载即登记」（T-1798）：项目列表经 biz-core 的登记口调它；失败不挡启动，下拉先空着
+  try {
+    await import("./lib/enterprise/channel-options");
+  } catch (e) {
+    console.error("[渠道筛选] 启动时没接上", e);
+  }
+  // 超时回收「加载即登记」给 timeout-sweep-port（统一公海页和 X³ 经它先收再列，T-1798）；失败不挡启动，用到时打日志
+  try {
+    await import("./lib/flows/timeout-reclaim");
+  } catch (e) {
+    console.error("[超时回收] 启动时没接上", e);
+  }
   // 待认领两个沟通起点 + 导入回填两个起点（共四个键）存在 Setting（12-05 起不写死在代码里）：待认领条件 是同步取用的 where，每个进程启动先把设置读进来（读设置时会顺手换上，见 lib/settings.ts）
   // 读失败再重试一次（只一次、不循环），仍失败才记日志：读不到期间待认领项目不算待认领、计入持有 / 在跟，可能有人超持有上限、卡着项目计入回复超时起算
   const 预读起点 = async () => {

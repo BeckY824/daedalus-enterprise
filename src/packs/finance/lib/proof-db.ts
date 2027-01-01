@@ -50,7 +50,7 @@ import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 汇率待补 } from "@/packs/finance/lib/payment-fx";
 import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 核手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
-import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
+import { 记原因待归, 请归原因 } from "@/lib/biz-core/reason-enroll";
 import { 凭证不收说明, 到卡, 回款落点 } from "@/lib/biz-core/proof-card";
 import { 发票作废原因选项, 退回原因选项 } from "@/lib/project-core/proof-card";
 import { 发票合计们, 超开提醒 } from "@/packs/finance/lib/proof-invoice-sum";

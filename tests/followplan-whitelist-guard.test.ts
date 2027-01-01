@@ -53,7 +53,7 @@ const 白名单 = new Set<string>([
   "src/lib/flows/after-sale-plan.ts", // 只给交付结清的项目建一条售后回访（T-1381），项目已结束、没有下一步可看
   "src/lib/project-core/carry-tasks.ts",
   "src/lib/biz-core/carry-tasks.ts",
-  "src/lib/project/db.ts",
+  "src/lib/flows/project-follow.ts",
   "src/lib/project/ideas-db.ts", // 首页「见面」想法只认计划的「方式」是面谈（T-1691）；项目下一步没有方式这一格，也不据此判有没有下一步
   "src/lib/biz-core/lost-tasks.ts",
   "src/lib/project/mql.ts",

@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "form-err-t0916", setup(b) {
   stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true});");
   stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
   stub(/(^|\/)CustomerPick$/, "export default function P(){return null}");
-  stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null;");
+  stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

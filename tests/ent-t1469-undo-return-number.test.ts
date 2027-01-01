@@ -6,7 +6,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi", role: "SALES", title: "", avatar: null } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 登录.user }));
 
-import { 查号码 } from "@/app/(app)/customers/number-actions";
+import { 查号码 } from "@/actions/number-actions";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 执行导入 } from "@/app/(app)/customers/import-actions";
 import { 猜列, 字段表 } from "@/lib/import/fields";

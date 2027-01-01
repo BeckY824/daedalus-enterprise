@@ -50,12 +50,14 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 签视图票, 视图票, 等拦下留痕 } from "@/lib/biz-core/view-as";
 import { 视图只读话 } from "@/lib/biz-core/view-as-words";
-import { 改项目下一步时间, 改项目沟通, 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 改项目下一步时间, 改项目沟通 } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 能改项目下一步时间 } from "@/lib/biz-core/project-can";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { beijingDay } from "@/lib/business-clock";
@@ -343,7 +345,7 @@ describe("能改项目下一步时间（加载布尔）", () => {
     };
   }
   const 去处 = async (客户: string) => 以(() => 跟进去处们(mocks.user, 客户));
-  const 列表 = async (pool?: "1") => 以(() => 读项目列表(mocks.user, { pageSize: "100", ...(pool ? { pool } : {}) }));
+  const 列表 = async (pool?: "1") => 以(() => 读项目列表(mocks.user, { pageSize: "100", ...(pool ? { pool } : {}) }, 公海超时收回));
   const 格 = (们: { id: string; 能改下一步?: boolean }[], id: string) => 们.find((x) => x.id === id)?.能改下一步;
 
   it("客户页和项目列表：负责人、订单阶段为真；只读管理员、销售教练、切换视图、公海、已结束为假", async () => {

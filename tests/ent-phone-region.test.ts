@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 查号码 } from "@/app/(app)/customers/number-actions";
+import { 查号码 } from "@/actions/number-actions";
 import { 号码归属地, 国内归属地, 国外归属地 } from "@/lib/enterprise/phone-region";
 import { 验号码 } from "@/lib/biz-core/contact-format";
 import { invalidateSettingsCache } from "@/lib/settings";

@@ -10,7 +10,7 @@ import path from "node:path";
 
 const 根 = path.resolve(__dirname, "..");
 /** 不直接调模型、但取的数是给 AI 用的 */
-const 另加 = ["src/lib/agent/report-run.ts", "src/lib/project/next-step-ai.ts", "src/app/(app)/customers/[id]/pick.ts"];
+const 另加 = ["src/lib/agent/report-run.ts", "src/lib/project/next-step-ai.ts", "src/actions/customer-pick.ts"];
 
 /** 文件 → [没过口子的条数, 理由] */
 const 例外: Record<string, [number, string]> = {

@@ -19,6 +19,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 订单展示金额, 按展示金额分组, 展示外币条件 } from "@/lib/project/order-amount";
 import { 读项目列表, 测试用设客户名单一次取全线 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
@@ -91,7 +92,7 @@ describe("四处汇总一致（读库）", () => {
   });
 
   it("看板：各列合计（读项目列表的合计组）订单按合同口径，USD 进美元栏；列头合计跟着走", async () => {
-    const d = await 作为(() => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+    const d = await 作为(() => 读项目列表(管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 订单 = d.看板合计.filter((g) => g.phase === "订单" && !g.result);
     const 在跟 = Object.fromEntries(订单.map((g) => [g.currency, [g.数, g.amount]]));
     expect(在跟).toEqual({ CNY: [3, 1200 + 800 + 70], USD: [1, 46350] });
@@ -129,7 +130,7 @@ describe("四处汇总一致（读库）", () => {
   });
 
   it("一致性：看板订单列合计 = 数据页订单金额（本位币 CNY / USD 各一遍）", async () => {
-    const d = await 作为(() => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+    const d = await 作为(() => 读项目列表(管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 看板订单 = (币: string) => d.看板合计.filter((g) => g.phase === "订单" && !g.result && g.currency === 币).reduce((n, g) => n + g.amount, 0);
     expect((await 项目现在("CNY")).阶段.find((a) => a.phase === "订单")!.amount).toBe(看板订单("CNY"));
     expect((await 项目现在("USD")).阶段.find((a) => a.phase === "订单")!.amount).toBe(看板订单("USD"));
@@ -212,7 +213,7 @@ describe("提成跨币种 + 宽词 / 后筛路径（读库）", () => {
 
   it("宽词一次取全路径：看板合计与分列各取一致（订单取合同金额 + 合同币种）", async () => {
     const 合计 = async () => {
-      const d = await 作为(() => 读项目列表(管, { 客户: { id: { in: [客户id] } } }, undefined, { 每列: true, 要列表页: false }));
+      const d = await 作为(() => 读项目列表(管, { 客户: { id: { in: [客户id] } } }, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
       return d.看板合计.map((g) => `${g.phase}|${g.node}|${g.result}|${g.currency}|${g.数}|${g.amount}`).sort();
     };
     测试用设客户名单一次取全线(1e9);
@@ -226,7 +227,7 @@ describe("提成跨币种 + 宽词 / 后筛路径（读库）", () => {
   });
 
   it("后筛路径（收回次数筛，项目公海）：看板合计按合同金额 / 合同币种", async () => {
-    const d = await 作为(() => 读项目列表(管, { pool: "1", recycled: "0" }, undefined, { 每列: true, 要列表页: false }));
+    const d = await 作为(() => 读项目列表(管, { pool: "1", recycled: "0" }, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const m = Object.fromEntries(d.看板合计.filter((g) => g.phase === "订单").map((g) => [g.currency, [g.数, g.amount]]));
     expect(m).toEqual({ USD: [1, 100], CNY: [1, 50] });
   });

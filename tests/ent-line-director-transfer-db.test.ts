@@ -31,7 +31,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 存本人接收, 不接收话 } from "@/lib/enterprise/receive-self";
 import fs from "node:fs";
 import path from "node:path";
@@ -155,7 +155,7 @@ describe("1213A-small4 审后修 1：条线总管理改项目只在「本线、�
   });
 
   it("放开的条件写在 改项目 里：先看全部读一眼，真换人、不在公海、现负责人在转让人们里、能转让项目 四条同时满足才放开，事务里再核一次没被动过", () => {
-    const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/project/db.ts"), "utf8");
+    const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/flows/edit-project.ts"), "utf8");
     expect(源).toContain("转让人们.includes(");
     expect(源).not.toContain("const 不加限定 = !!org && !!条线的线(org, me.id) ? 看全部");
   });
@@ -184,7 +184,7 @@ describe("1213A-small9：改项目 的顺序与事务内再核", () => {
   });
 
   it("源码顺序：接手人回收 / 冷却检查带 能转让项目 门槛；事务里跨线检查在「只能转让负责人」权限判断之后", () => {
-    const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/project/db.ts"), "utf8");
+    const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/flows/edit-project.ts"), "utf8");
     expect(源).toContain("现负责人 !== patch.ownerId && 能转让项目(me, 预读!, org)");
     const 权限 = 源.indexOf("只能转让负责人，项目内容只有负责人能改");
     const 跨线 = 源.indexOf(".改项目换人跨线(tx, org, me.id, 好.ownerId, p,");

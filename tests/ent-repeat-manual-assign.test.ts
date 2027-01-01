@@ -33,7 +33,7 @@ import { 入口走v1key } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
+import { 确认重复咨询 } from "@/actions/number-actions";
 import { 签无台账凭据 } from "@/lib/enterprise/dedup-off-pass";
 import { 注入授权读取, 注入开关读取, type 授权状态 } from "@/lib/capability";
 import { 验号码 } from "@/lib/biz-core/contact-format";

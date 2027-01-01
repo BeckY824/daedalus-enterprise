@@ -52,6 +52,7 @@ import { 都等齐, 是连接探测 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表, 读看板一列, 每列条数 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 看板分列, 看板落列, 看板列键们, type 项目行 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
@@ -71,10 +72,10 @@ const 字典 = () => 字典of(true);
 const 落 = (r: 项目行) => 看板落列(字典())(r);
 
 /** 看板首屏（客户页模式：每列各自取数、不要列表页） */
-const 首屏 = (谁: 人, sp: Record<string, string> = {}) => 作为(谁, () => 读项目列表(谁, sp, undefined, { 每列: true, 要列表页: false }));
+const 首屏 = (谁: 人, sp: Record<string, string> = {}) => 作为(谁, () => 读项目列表(谁, sp, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
 /** 对照：列表视图一次取全（≤ 100 条），按列分开 */
 async function 对照(谁: 人, sp: Record<string, string> = {}): Promise<Map<string, string[]>> {
-  const d = await 作为(谁, () => 读项目列表(谁, { ...sp, pageSize: "100" }));
+  const d = await 作为(谁, () => 读项目列表(谁, { ...sp, pageSize: "100" }, 公海超时收回));
   expect(d.总数).toBeLessThanOrEqual(100);
   // 列表默认按建立时间排（T-1761），看板列默认仍是最近改过在前：没指定排序时，对照先按改动时间、编号倒序重排
   const 序 = sp.sort ? null : new Map((await prisma.project.findMany({ where: { id: { in: d.行.map((r) => r.id) } }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], select: { id: true } })).map((r, i) => [r.id, i]));
@@ -179,8 +180,8 @@ describe("首屏每列各取前 20", () => {
   });
 
   it("要列表页（客户页看板能「分配」时）：列表页那几行和不带看板时一模一样，每列照样给", async () => {
-    const 原 = await 作为(人们.经理, () => 读项目列表(人们.经理, { sort: "created-desc" }));
-    const 带 = await 作为(人们.经理, () => 读项目列表(人们.经理, { sort: "created-desc" }, undefined, { 每列: true, 要列表页: true }));
+    const 原 = await 作为(人们.经理, () => 读项目列表(人们.经理, { sort: "created-desc" }, 公海超时收回));
+    const 带 = await 作为(人们.经理, () => 读项目列表(人们.经理, { sort: "created-desc" }, 公海超时收回, undefined, { 每列: true, 要列表页: true }));
     expect(原.每列).toBeUndefined();
     expect(带.行).toEqual(原.行);
     expect(带.总数).toBe(原.总数);
@@ -196,8 +197,8 @@ describe("列里恒按最近改过在前（审查 Q3）；「再看」接着取�
       expect(默认).toHaveLength(42);
       const sp: Record<string, string> = sort ? { sort } : {};
       // /projects 那种：两份都取，列表那一页跟 sort、看板列不跟
-      const d = await 作为(人们.经理, () => 读项目列表(人们.经理, sp, undefined, { 每列: true, 要列表页: true }));
-      const 列表 = await 作为(人们.经理, () => 读项目列表(人们.经理, sp));
+      const d = await 作为(人们.经理, () => 读项目列表(人们.经理, sp, 公海超时收回, undefined, { 每列: true, 要列表页: true }));
+      const 列表 = await 作为(人们.经理, () => 读项目列表(人们.经理, sp, 公海超时收回));
       expect(d.行.map((r) => r.id)).toEqual(列表.行.map((r) => r.id));
       const 首 = d.每列!["潜客培育"].map((r) => r.id);
       设身份(人们.经理);
@@ -281,7 +282,7 @@ describe("/projects、市场「我分出去的」看板（审查 A）", () => {
 
   it("/projects（销售甲）：两份都取——列表那一页和不带看板时一样；看板小列全出、大列 20", async () => {
     const p = 参of(await 作为(人们.甲, () => 项目页(人们.甲 as unknown as SessionUser, {})));
-    const 列表 = await 作为(人们.甲, () => 读项目列表(人们.甲, {}));
+    const 列表 = await 作为(人们.甲, () => 读项目列表(人们.甲, {}, 公海超时收回));
     expect(p.行.map((r) => r.id)).toEqual(列表.行.map((r) => r.id));
     expect(p.列.find((c) => c.列 === "线索验证")!.行).toHaveLength(4);
     expect(p.列.find((c) => c.列 === "潜客培育")!.行).toHaveLength(20);
@@ -308,7 +309,7 @@ describe("查询数", () => {
     expect(按人句(一段.句)).toBeLessThanOrEqual(3);
     // 中间几位合成的那一句带 take 兜底（= 这几位应取的条数之和），计数之后又进来的不多取
     expect(一段.句.some((q) => /`ownerId` IN \(/.test(q) && /LIMIT/.test(q) && !/GROUP BY/.test(q))).toBe(true);
-    const 首屏句 = async () => (await 数句(() => 作为(管, () => 读项目列表(管, { sort: "owner-desc" }, undefined, { 每列: true, 要列表页: true })))).句.length;
+    const 首屏句 = async () => (await 数句(() => 作为(管, () => 读项目列表(管, { sort: "owner-desc" }, 公海超时收回, undefined, { 每列: true, 要列表页: true })))).句.length;
     await 首屏句(); // 暖一遍：进程里第一次开列表要多做一回「预计成交回填」的一次性查询（回填一次），不算在条数里
     const 少 = await 首屏句();
     await 加人(22, 30);
@@ -387,7 +388,7 @@ describe("两句之间项目离开了范围、查询串重复键", () => {
     记.滤 = (a, r) => (a?.include ? r.filter((x) => x.id !== 丢) : r);
     try {
       // /projects 那种：列表页先取 id、看板大列先取 id，再一句 include
-      const d = await 作为(人们.甲, () => 读项目列表(人们.甲, {}, undefined, { 每列: true, 要列表页: true }));
+      const d = await 作为(人们.甲, () => 读项目列表(人们.甲, {}, 公海超时收回, undefined, { 每列: true, 要列表页: true }));
       expect(d.行.every(Boolean)).toBe(true);
       expect(d.行.map((r) => r.id)).not.toContain(丢);
       const 列 = d.每列!["潜客培育"];

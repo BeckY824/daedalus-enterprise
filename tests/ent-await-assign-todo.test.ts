@@ -19,6 +19,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 数待分配, 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 读组织 } from "@/lib/biz-core/org";
@@ -48,7 +49,7 @@ async function 线索(name: string, 建的人: 人, 另: { bizLine?: string | nu
 const 数 = async (谁: 人) => { mocks.user = 谁; return 以谁的身份(谁.id, () => 数待分配(谁)); };
 const 列 = async (谁: 人) => {
   mocks.user = 谁;
-  const d = await 以谁的身份(谁.id, () => 读项目列表(谁, { f: 待分配筛, pageSize: "100" }, "线索"));
+  const d = await 以谁的身份(谁.id, () => 读项目列表(谁, { f: 待分配筛, pageSize: "100" }, 公海超时收回, "线索"));
   return { 总数: d.总数, 名: d.行.map((r) => r.name).sort(), f: d.filters.f };
 };
 /** 首页那一行数到的 = 新线索页 f=await-assign 列出来的 */

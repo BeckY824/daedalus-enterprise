@@ -26,7 +26,7 @@ import { 不能接收, 公海分不给, 公海分配候选 } from "@/lib/owners"
 import { 回收暂停问题, 公海自领问题, 存回收上限 } from "@/lib/enterprise/recycle-cap";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 软删客户, 恢复 } from "@/lib/enterprise/soft-delete";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 手动暂停接收话, 管理员暂停接收问题, 管全部接收的状态 } from "@/lib/enterprise/receive-pause";
 
 afterAll(() => prisma.$disconnect());

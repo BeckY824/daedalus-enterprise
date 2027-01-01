@@ -21,7 +21,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 读指定人原文, 存指定人 } from "@/lib/enterprise/finance-people";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 设指定人 } from "@/app/(app)/settings/org-actions";
+import { 设指定人 } from "@/actions/finance-people-actions";
 import { 合名单, 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 搜设置 } from "@/lib/enterprise/settings-registry";
 

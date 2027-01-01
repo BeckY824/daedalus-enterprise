@@ -85,7 +85,10 @@ const 允许: Record<string, number> = {
   "packs/finance/lib/commission-baseprice-resend.ts": 1,
   "lib/project/customer-list-projects.ts": 1,
   "lib/project-core/db.ts": 1,
-  "lib/project/db.ts": 5,
+  "lib/flows/edit-project.ts": 1, // 改项目换人移出公海那处，从 lib/project/db.ts 搬来（T-1798）
+  "lib/project/db.ts": 2,
+  "lib/flows/timeout-reclaim.ts": 1, // 超时回收，从 lib/project/db.ts 搬来的一处（T-1798）
+  "lib/flows/claim-pool-project.ts": 1, // 领一个公海项目，从 lib/project/db.ts 搬来的一处（T-1798）
   "lib/biz-core/first-node-db.ts": 1,
   "lib/biz-core/follow-needs-project.ts": 1,
   "lib/project-core/home-cards.ts": 1,

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { 抽聊天, 填进稿, 填完话, 可能是另一个人, 撤名片, 记一笔, type 认出 } from "@/lib/enterprise/wizard-prefill";
 import { 名片认出 } from "@/lib/enterprise/wizard-prefill-card";
 import type { 字段 } from "@/lib/card-scan/parse";
-import type { 稿 } from "@/app/(app)/projects/new/wizard-draft-type";
+import type { 稿 } from "@/lib/enterprise/wizard-draft-type";
 
 const 空稿 = (): 稿 => ({
   phone: "", 联系人: { name: "", position: "", phone: "", email: "", wechat: "" },

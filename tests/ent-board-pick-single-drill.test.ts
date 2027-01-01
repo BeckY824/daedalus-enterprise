@@ -22,6 +22,7 @@ import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 多位串 } from "@/lib/biz-core/board-pick";
@@ -65,7 +66,7 @@ const 页 = async (ownerId?: string) => 以谁的身份(我.id, async () => {
   return { 数, 概况, 链: 链们(h(ProjectNowView, { 数, 概况, 本位币: "CNY", 单人: !!人.只看, 多位: 带人 } as never)) };
 });
 const 参 = (href: string) => Object.fromEntries(new URL(href, "http://x").searchParams);
-const 条数 = async (href: string) => 以谁的身份(我.id, async () => (await 读项目列表(我 as never, 参(href) as never, href.startsWith("/leads") ? ("线索" as never) : undefined)).总数);
+const 条数 = async (href: string) => 以谁的身份(我.id, async () => (await 读项目列表(我 as never, 参(href) as never, 公海超时收回, href.startsWith("/leads") ? ("线索" as never) : undefined)).总数);
 const 找 = (链: string[], 头: string) => 链.find((x) => x.startsWith(头))!;
 
 describe("只看一个人", () => {
@@ -156,7 +157,7 @@ describe("没带人（业务员看自己、销售管理看本组）：阶段卡�
     expect(await 条数(卡[1].replace("open=mine", "open=1"))).toBeGreaterThan(数们[1]);
   });
 
-  const 名下 = async (href: string) => 以谁的身份(我.id, async () => (await 读项目列表(我 as never, 参(href) as never, href.startsWith("/leads") ? ("线索" as never) : undefined)).名下);
+  const 名下 = async (href: string) => 以谁的身份(我.id, async () => (await 读项目列表(我 as never, 参(href) as never, 公海超时收回, href.startsWith("/leads") ? ("线索" as never) : undefined)).名下);
 
   it.each([["sd_a", "自己"], ["sd_mgr", "本组"]] as const)("%s：四张卡的名单都告诉页头收到了「%s」", async (人, 话) => {
     看(人, "SALES");

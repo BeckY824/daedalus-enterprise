@@ -18,6 +18,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表, 读看板一列, 每列条数 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 看板分列, 卡片小字 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 
@@ -55,7 +56,7 @@ afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await pris
 
 describe("看板按新名归列（库里存旧节点名）", () => {
   it("列头：方案敲定 = 旧名 + 新名，痛点挖掘只算自己的；首屏卡片 20 张、小字都写方案敲定", async () => {
-    const d = await 作为(() => 读项目列表(销售, {}, undefined, { 每列: true, 要列表页: false }));
+    const d = await 作为(() => 读项目列表(销售, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 列们 = 看板分列(d.行, 字典of(true), undefined, d.看板合计, d.每列);
     const 列 = (k: string) => 列们.find((c) => c.列 === k)!;
     expect(列("方案敲定").数).toBe(每列条数 + 5 + 2 + 3);

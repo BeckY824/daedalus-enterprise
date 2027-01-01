@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "t0605-assign-line", setup(b) {
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "export default ()=>()=>null;");
   stub(/form-data-action$/, `${补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取我的线锁=async()=>window.__锁??null;export const 取业务线成员=async()=>({内贸:['me','n1'],外贸:['w1']});", "async()=>null")}`);
-  stub(/customers\/number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 向导查号码=async(_,号)=>({ok:true,状态:'首次录入',提示:'首次录入',值:号});", "async()=>null"));
+  stub(/(^|\/)number-actions$/, 补全动作桩("src/actions/number-actions.ts", "export const 向导查号码=async(_,号)=>({ok:true,状态:'首次录入',提示:'首次录入',值:号});", "async()=>null"));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "", "async()=>null"));
   stub(/dashboard\/apply$/, 补全动作桩("src/app/(app)/dashboard/apply.ts"));
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{},标名片图=()=>{},记下名片原图=()=>{};");

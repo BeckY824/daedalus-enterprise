@@ -16,6 +16,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
@@ -98,7 +99,7 @@ describe("试算补的几行：以后 = 真存了之后各处的数", () => {
     expect(数["month-new"] ?? 0).toBe(试["首页「本月新增」卡"].以后);
     expect(数.key ?? 0).toBe(试["首页「重点项目」卡"].以后);
     expect(数["no-follow"] ?? 0).toBe(试["首页「暂未跟进」卡"].以后);
-    const 列表 = async (sp: Record<string, string>) => (await 以(总管, () => 读项目列表(总管 as never, { ...sp, ss: "1" }))).总数;
+    const 列表 = async (sp: Record<string, string>) => (await 以(总管, () => 读项目列表(总管 as never, { ...sp, ss: "1" }, 公海超时收回))).总数;
     // 本月赢单的名单用真实「本月」、取不到注入时钟：改用真存了之后读起算条件那条路 + 同一个卡条件、同一个注入时钟数
     const 赢条件 = 首页卡条件("month-won", await 生效组织规则(), 字典of(true), 今);
     expect(await prisma.project.count({ where: { AND: [赢条件, ...((await 统计起算条件()) ? [(await 统计起算条件())!] : [])] } })).toBe(试["本月赢单"].以后);

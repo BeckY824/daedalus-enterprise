@@ -30,7 +30,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 改项目, 改节点, 异常类别字典 } from "@/lib/project/db";
+import { 改节点, 异常类别字典 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";

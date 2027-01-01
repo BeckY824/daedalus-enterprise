@@ -11,7 +11,7 @@
  */
 import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 核手填原因 } from "@/lib/biz-core/reason-text";
-import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
+import { 记原因待归, 请归原因 } from "@/lib/biz-core/reason-enroll";
 import { prisma } from "@/lib/prisma";
 import { 范围里的一行 } from "@/lib/request-rows";
 import { 查完再写 } from "@/lib/check-then-write";

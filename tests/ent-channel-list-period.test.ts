@@ -24,6 +24,7 @@ import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 名单链接, 名单键们, 到达口径键, 不点开键, type 名单键 } from "@/packs/channels/lib/channel-stats";
 import { 算分期统计, 看板时段 } from "@/packs/channels/lib/channel-dash";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 补建创建人 } from "@/lib/project-core/system-created";
 import { 北京日 } from "./helpers/beijing-date";
 
@@ -140,7 +141,7 @@ describe("渠道列表统计跟看板时间段", () => {
       for (const 键 of 键们.filter((k) => !到达口径键.includes(k))) {
         const sp = Object.fromEntries(new URL(名单链接(渠道, 键, 时段), "http://x").searchParams);
         mocks.user = { ...mocks.user, id: 老板.id, role: 老板.role };
-        const d = await 以谁的身份(老板.id, () => 读项目列表(老板, sp));
+        const d = await 以谁的身份(老板.id, () => 读项目列表(老板, sp, 公海超时收回));
         expect(分[期][渠道].名单![键].列表, `${期} ${键}`).toBe(d.总数);
         expect(分[期][渠道][键], `${期} ${键}`).toBe(d.总数);
       }
@@ -164,9 +165,9 @@ describe("补建的项目（老客户补的潜客培育，creatorId = system）"
     const 时段 = 看板时段("本月", 今, null);
     const sp = Object.fromEntries(new URL(名单链接(渠道, "关联项目", 时段), "http://x").searchParams);
     mocks.user = { ...mocks.user, id: 老板.id, role: 老板.role };
-    expect((await 以谁的身份(老板.id, () => 读项目列表(老板, sp))).总数).toBe(3);
+    expect((await 以谁的身份(老板.id, () => 读项目列表(老板, sp, 公海超时收回))).总数).toBe(3);
     const { onlyNew: _不要, ...自己筛 } = sp;
-    expect((await 以谁的身份(老板.id, () => 读项目列表(老板, 自己筛))).总数).toBe(4);
+    expect((await 以谁的身份(老板.id, () => 读项目列表(老板, 自己筛, 公海超时收回))).总数).toBe(4);
   });
 });
 

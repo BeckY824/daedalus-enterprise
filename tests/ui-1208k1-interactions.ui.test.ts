@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "k1", setup(b) {
     export const setChannelBalanceLine=f,addChannelInvest=f,deleteChannelInvest=f;
     export const listChannelInvests=async()=>({ok:true,能录:true,rows:[]});`);
   stub(/^\.\/todo-actions$/, "export const 取首页待办=async()=>({项:[],总数:0,到期:{逾期:0,今天:0}});");
-  stub(/customers\/\[id\]\/actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});");
+  stub(/customers\/\[id\]\/actions$|actions\/task-actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

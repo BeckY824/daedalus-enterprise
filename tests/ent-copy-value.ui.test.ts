@@ -14,7 +14,7 @@ const 长号 = "+44 20 7946 1000 转 1234567890 分机 0987654321";
 const 长邮箱 = "very.long.mailbox.name.for.purchasing.department@example-supplier-company-with-long-name.com";
 const plugin: Plugin = { name: "copy-value", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "export const patchCustomer=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
+  stub(/project-followup-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "export const patchCustomer=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/^\.\.\/useTransferConfirm$/, "export const useTransferConfirm=()=>async()=>true;");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/c';");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

@@ -34,7 +34,7 @@ const plugin: Plugin = { name: "pr5b-lists", setup(b) {
   stub(/unbuilt-actions$/, 补全动作桩("src/app/(app)/projects/attach/unbuilt-actions.ts", ""));
   stub(/repeat-actions$/, 补全动作桩("src/app/(app)/projects/attach/repeat-actions.ts", ""));
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async()=>({ok:false,error:'x'});"));
-  stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>[];");
+  stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>[];");
   stub(/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true});");
   stub(/handover-actions$/, `${记}export const 撤回交接=记('撤回交接'),改接手人=记('改接手人');`);
   stub(/assign-actions$/, `${记}

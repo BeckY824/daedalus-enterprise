@@ -54,7 +54,7 @@ describe("号码脱敏器 调用点", () => {
     }
   });
   it("已改的客户号码出口都走按客户版", () => {
-    for (const r of ["app/(app)/customers/query.ts", "app/(app)/customers/page.tsx", "actions/global-search.ts", "app/(app)/customers/export-action.ts", "app/(app)/customers/[id]/pick.ts", "app/(app)/customers/[id]/history-actions.ts", "app/(app)/customers/[id]/restricted.ts", "lib/enterprise/customer-readonly-card.ts"]) {
+    for (const r of ["app/(app)/customers/query.ts", "app/(app)/customers/page.tsx", "actions/global-search.ts", "app/(app)/customers/export-action.ts", "actions/customer-pick.ts", "app/(app)/customers/[id]/history-actions.ts", "app/(app)/customers/[id]/restricted.ts", "lib/enterprise/customer-readonly-card.ts"]) {
       const f = path.join(根, r);
       expect(fs.existsSync(f), `${r} 不存在：守卫清单过期，改名要同步改这里`).toBe(true);
       expect(代码行(fs.readFileSync(f, "utf8")).join("\n"), r).not.toMatch(/号码脱敏器\(/);
@@ -64,7 +64,7 @@ describe("号码脱敏器 调用点", () => {
     const 带出口 = /脱敏客户\(|按\((?:[\w.]*\.)?(?:id|customerId)\)|按客户|号\([^)]*\bid\b/;
     // 行内没有出口名、但号已是按客户版结果的文件，逐个写理由；只许减、不许加
     const 豁免: Record<string, string> = {
-      "app/(app)/customers/[id]/pick.ts": "号 = 号码脱敏器按客户([c.id])(c.id) 的结果（pick.ts :50）",
+      "actions/customer-pick.ts": "号 = 号码脱敏器按客户([c.id])(c.id) 的结果（pick.ts :50）",
       "app/(app)/customers/query.ts": "成客户行 的 号 由调用方传入，调用方在上面「已改的客户号码出口」清单里走按客户版",
       "lib/research/stream.ts": "从客户页发起背调要能编辑该客户（ent-store 客户背调挡，已核在 stream.ts:180），市管建仅客户对市场管理只读、发起不了；号只当搜索词、不回显",
     };

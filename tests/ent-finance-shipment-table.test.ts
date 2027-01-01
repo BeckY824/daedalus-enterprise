@@ -38,7 +38,7 @@ import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 改项目, 改节点 } from "@/lib/project/db";
+import { 改节点 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 主管: 人, 财务: 人, 生产: 人, 发运: 人, 项目id: string, 客户id: string;

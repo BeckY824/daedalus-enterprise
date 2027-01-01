@@ -26,7 +26,7 @@ import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 可选渠道 } from "@/lib/enterprise/options";
 import { 两级渠道树, 渠道树 } from "@/components/ChannelPicker";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 预览导入, 执行导入, type 导入方案 } from "@/app/(app)/customers/import-actions";

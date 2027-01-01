@@ -15,7 +15,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { WhyOff } from "@/components/SchemeC";
 import { 关联说明上限 } from "@/lib/biz-core/customer-v2";
 import type { 关联一行 } from "@/lib/enterprise/customer-v2-db";
-import { 搜客户, type 可挑客户 } from "./pick";
+import { 搜客户, type 可挑客户 } from "@/actions/customer-pick";
 import { 关联客户, 改关联说明, 取消关联 } from "./link-actions";
 import { 客户详情左栏 } from "@/components/project/card-names";
 import { 计数题 } from "@/components/project/ProjectFold";

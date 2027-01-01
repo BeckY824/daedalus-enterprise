@@ -19,6 +19,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 北京墙钟转时刻 } from "@/lib/project-core/time-fields";
 import { beijingDay } from "@/lib/business-clock";
 
@@ -50,7 +51,7 @@ it("读项目列表三次，打印每次毫秒和中位数", async () => {
   const 次: number[] = [];
   for (let i = 0; i < 3; i++) {
     const t0 = performance.now();
-    const d = await 以谁的身份(mocks.user.id, () => 读项目列表(mocks.user, { pageSize: "100" }));
+    const d = await 以谁的身份(mocks.user.id, () => 读项目列表(mocks.user, { pageSize: "100" }, 公海超时收回));
     次.push(Math.round(performance.now() - t0));
     expect(d.行.length).toBe(40);
   }

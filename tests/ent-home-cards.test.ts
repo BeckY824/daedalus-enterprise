@@ -27,6 +27,7 @@ import { 数首页卡 as 数卡 } from "@/lib/project/home-cards-db";
 import { 数提醒 } from "@/lib/enterprise/reminders-db";
 import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
@@ -158,7 +159,7 @@ describe("取数和项目页筛选", () => {
   afterEach(() => vi.unstubAllEnvs());
   afterAll(() => prisma.$disconnect());
 
-  const 列 = async (f: string) => (await 读项目列表({ id: mocks.user.id, name: mocks.user.name, role: mocks.user.role }, { f })).行.map((r) => r.name).sort();
+  const 列 = async (f: string) => (await 读项目列表({ id: mocks.user.id, name: mocks.user.name, role: mocks.user.role }, { f }, 公海超时收回)).行.map((r) => r.name).sort();
 
   it("老板看全员：卡上的数和点进去的行对得上", async () => {
     const 数 = await 数首页卡(老板, new Date(), 老四张);

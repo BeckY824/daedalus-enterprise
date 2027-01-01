@@ -78,7 +78,7 @@ async function 办(我: SessionUser, 键: { 计划id: string; 日: string }, act
   const 看 = await 看现状(我, 键, act);
   if ("话" in 看) return 看.话;
   const p = 看.计划;
-  const { completePlan, savePlan } = await import("@/app/(app)/customers/[id]/actions");
+  const { savePlan } = await import("@/app/(app)/customers/[id]/actions"); const { completePlan } = await import("@/actions/task-actions");
   if (act === "done" || act === "undo") {
     const r = await completePlan(p.id, act === "done");
     return r.ok ? 吐("success", act === "done" ? "已完成" : "已撤销，改回未完成") : 吐("warning", r.error);

@@ -31,7 +31,7 @@ import { 公海数依赖, 现数分组, 现数分组带隐, type 分组行 } fro
 import { 库里有历史隐藏标记 } from "@/lib/biz-core/history-hide";
 import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
 import { 公海客户放回人们 } from "@/lib/biz-core/owner-log-db";
-import { 公海超时收回 } from "@/lib/project/db"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 露客户 } from "@/lib/project-core/db";
+import { 先收超时的 } from "@/lib/project-core/timeout-sweep-port"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 露客户 } from "@/lib/project-core/db";
 import { 字典of, 本套位置 } from "@/lib/project-core/nodes";
 import { 阶段与进程, 阶段们, 归阶段的结局, 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
@@ -297,7 +297,7 @@ async function 放回留痕们(ids: readonly string[]): Promise<放回留痕[]> 
 async function 读公海骨架(me: { id: string; name: string; role?: string }, 全取: 全取) {
   await Promise.all([
     公海段("回收掉公海", () => 自动掉公海(me).catch((e) => console.error("[自动掉公海] 扫的时候出错，这次先不掉", e))),
-    公海段("回收超时", () => 公海超时收回(me).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e))),
+    公海段("回收超时", () => 先收超时的(me).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e))),
   ]);
   const [查到客户, 池们, 项目们, 规则] = await Promise.all([
     // 带限定的客户端：公海里的客户人人看得到（限定层说了算，这里不另写）

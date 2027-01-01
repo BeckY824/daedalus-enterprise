@@ -10,7 +10,7 @@ export { 看板卡片版 };
 import { 线索流失细分, 细分候选行 } from "@/lib/biz-core/lost-split";
 import { 重复线索名们 } from "@/lib/biz-core/cust-status-auto-db";
 import type { 阶段 } from "@/lib/project-core/nodes";
-import { 公海超时收回, 待我回的邀请, 待我批的申请 } from "./db"; import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, type 回收起点留痕 } from "@/lib/biz-core/reclaim-day"; import { 能改项目下一步时间 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
+import { 待我回的邀请, 待我批的申请 } from "./db"; import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, type 回收起点留痕 } from "@/lib/biz-core/reclaim-day"; import { 能改项目下一步时间 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 露客户 } from "@/lib/project-core/db";
 import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
@@ -44,14 +44,14 @@ import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
 import { 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人 } from "@/lib/biz-core/pool-owner";
 import { 历史负责人们, 原负责人回避 } from "@/lib/project-core/pool-owner";
 import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
-import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
+import { 读渠道筛选选项 } from "@/lib/biz-core/channel-options-enroll";
 import { 企业级别 } from "@/lib/biz-core/customer-v2";
 import { 未分级 } from "@/lib/project-core/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 待认领条件 } from "@/lib/project-core/pending-claim";
 import { 待认领的ids } from "./pending-claim-db";
 import { 认待认领筛 } from "@/lib/biz-core/pending-claim-remind-core";
-import { 待认领筛条件 as 待认领筛条件of, 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
+import { 待认领筛条件 as 待认领筛条件of, 待认领提醒开着 } from "@/lib/biz-core/pending-claim-remind-db";
 import { 历史待补列表条件 } from "./import-history-db"; import { 历史待补的ids } from "@/lib/biz-core/import-history-read";
 import { 不算补建, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
@@ -666,7 +666,7 @@ async function 按序取行(ids: string[], include: ReturnType<typeof 行include
  * 列键不在这一屏看板的列里（白名单，看板列键们）、偏移 / 条数不对 = null。只读：不跑超时回收、不回填。
  * 看板列里恒按默认序（最近改过在前，同改动前的看板）：调用方（board-actions.ts）不传 sort；这里仍认各种 sort，给以后 / 临时列表用
  */
-async function 读看板一列内(me: Parameters<typeof 公海超时收回>[0] & Parameters<typeof 待我回的邀请>[0] & { role: string }, sp: 项目筛选, 列: string, 偏移: number, 条数: number = 每列条数): Promise<{ 行: 项目行[]; 总: number } | null> {
+async function 读看板一列内(me: { id: string; name: string } & Parameters<typeof 待我回的邀请>[0] & { role: string }, sp: 项目筛选, 列: string, 偏移: number, 条数: number = 每列条数): Promise<{ 行: 项目行[]; 总: number } | null> {
   if (typeof 列 !== "string" || !Number.isSafeInteger(偏移) || 偏移 < 0 || 偏移 > 每列偏移上限) return null;
   if (!Number.isSafeInteger(条数) || 条数 < 1 || 条数 > 每列一次最多) return null;
   const c = await 列表条件(me, sp);
@@ -708,7 +708,7 @@ async function 读看板一列内(me: Parameters<typeof 公海超时收回>[0] &
 }
 
 /**
- * 按部门认的市场成员、没有市场角色（P-看-17 / X-165）：这一批里点进去会被 projects/[id]/load.ts 市场去向 转回客户页这一行的那几条（同一个判定：
+ * 按部门认的市场成员、没有市场角色（P-看-17 / X-165）：这一批里点进去会被 lib/biz-core/project-page-where.ts 市场去向 转回客户页这一行的那几条（同一个判定：
  * 部门市场无市场角色该转向，且 能看项目 不过）。列表上照市场视角标「只看进度」、点不进，不然点了跳回同一页像没反应。只改能不能点，行照旧。
  * 先按项目本身筛（自己建的、分给别人、不在公海），绝大多数销售不多读市场成员设置
  */
@@ -892,8 +892,10 @@ async function 拼项目行(
  * 只看阶段 = "线索" 时只取还在线索阶段的（含已线索流失的），企业版 /leads 用。
  */
 async function 读项目列表内(
-  me: Parameters<typeof 公海超时收回>[0] & Parameters<typeof 待我回的邀请>[0] & { role: string },
+  me: { id: string; name: string } & Parameters<typeof 待我回的邀请>[0] & { role: string },
   sp: 项目筛选,
+  /** 超时回收那一遍，页面传进来（本文件不引办事流程层） */
+  先收: (me: { id: string; name: string }) => Promise<unknown>,
   只看阶段?: 阶段,
   /**
    * 看板每列各自取数（11-12）：每列按默认序（最近改过在前，同改动前的看板；sort 只管列表）各取前 每列条数 个，
@@ -903,9 +905,9 @@ async function 读项目列表内(
    */
   看板?: { 每列: true; 要列表页: boolean },
 ) {
-  // 企业版超时回收：先收再列，列表里看到的就是收完的样子。切换视图和这一遍一起问（公海超时收回自己也会问一次），结果传给拼行，行拼完不再多等
+  // 企业版超时回收：先收再列，列表里看到的就是收完的样子。切换视图和这一遍一起问（超时回收自己也会问一次），结果传给拼行，行拼完不再多等
   const [, 列表跳过] = await Promise.all([
-    公海超时收回(me).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e)),
+    先收(me).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e)),
     视图中跳过(),
   ]);
   await 回填一次();
@@ -1126,7 +1128,7 @@ async function 读项目列表内(
     // 电话藏着的人（字段权限 Y27）不摆「手机号」筛选
     能按号码筛: !(await 号码藏着(me.id)),
     // 自定义筛选「渠道」的候选；新线索页不摆
-    渠道筛选项: 企 && !只看阶段 ? await 渠道筛选选项() : [],
+    渠道筛选项: 企 && !只看阶段 ? await 读渠道筛选选项() : [],
     // 市场视角（null = 别的角色，界面照旧）；市场管理的「创建人」筛选候选 = 本人 + 实线下属
     市场: 市场 ? { 视角: 市场.视角, 创建人们: 市场.视角 === "市场管理" ? await prisma.user.findMany({ where: { id: { in: 市场.圈 } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [] } : null,
   };

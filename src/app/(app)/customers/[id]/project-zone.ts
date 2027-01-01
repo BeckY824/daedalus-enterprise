@@ -152,7 +152,7 @@ export async function 客户负责人看的同事项目(customerId: string, 可�
 
 /**
  * 我（市场成员 / 市场管理 / 按部门认的市场成员）自己建、已分给销售的项目：不当页签、点不进详情，只在客户页「我分出去的」里看进度。
- * 项目区空状态要说「有 N 个项目已分给销售」，不说「还没有项目」。口径同 projects/[id]/load.ts 市场去向 和列表的 只看进度（lib/project/list.ts）：
+ * 项目区空状态要说「有 N 个项目已分给销售」，不说「还没有项目」。口径同 lib/biz-core/project-page-where.ts 市场去向 和列表的 只看进度（lib/project/list.ts）：
  * 不在公海、有别的负责人、建的人在我的圈里（或被合并留下的）、不是等我拍板的市场复核。
  * 可看ids = 页签上摆着的（进得了详情的）；不是市场身份的人（绝大多数）只读一次缓存的身份、不查项目。
  */
@@ -175,7 +175,7 @@ export async function 只看进度的项目们(me: SessionUser, customerId: stri
   if (身份) {
     const 并入 = new Set(await 读市场并入项目(me.id));
     const 停用建 = new Set(await 读市场停用建(me.id));
-    const 痕 = 停用建.size ? await 读离职交接批(身份.org, me.id, 行.filter((p) => 停用建.has(p.creatorId))) : new Map<string, string[]>(); // 停用直属下级建的、没离职交接走的也算（T-0565 审后①，同 projects/[id]/load.ts 市场去向）
+    const 痕 = 停用建.size ? await 读离职交接批(身份.org, me.id, 行.filter((p) => 停用建.has(p.creatorId))) : new Map<string, string[]>(); // 停用直属下级建的、没离职交接走的也算（T-0565 审后①，同 lib/biz-core/project-page-where.ts 市场去向）
     const 候选 = 行.filter((p) => 身份.圈.includes(p.creatorId) || 并入.has(p.id) || (停用建.has(p.creatorId) && !离职交接走了(p.creatorId, 痕.get(p.id))));
     if (!候选.length) return [];
     const 复核 = await 等我复核的(me.id, 身份.org, 候选.map((p) => p.id));

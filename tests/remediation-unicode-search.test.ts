@@ -9,7 +9,7 @@ import path from "node:path";
 import {defaultClient as db,prisma} from "@/lib/prisma";
 import {resetDb} from "./reset";
 import {客户筛选条件} from "@/app/(app)/customers/query";
-import {搜客户} from "@/app/(app)/customers/[id]/pick";
+import {搜客户} from "@/actions/customer-pick";
 import {导出客户} from "@/app/(app)/customers/export-action";
 import {TOOLS,type ToolContext} from "@/lib/agent/tools";
 import {DEFAULT_BUSINESS} from "@/lib/business-config";

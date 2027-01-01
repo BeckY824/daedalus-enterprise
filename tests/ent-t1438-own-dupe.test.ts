@@ -18,9 +18,9 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { saveCustomer } from "@/app/(app)/customers/actions";
-import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
+import { 确认重复咨询 } from "@/actions/number-actions";
 import { 号码撞上, 分类撞客户 } from "@/lib/enterprise/dupe-ledger";
-import { 查号码 } from "@/app/(app)/customers/number-actions";
+import { 查号码 } from "@/actions/number-actions";
 import { 记撞号确认, 审二次新建 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 验号码 } from "@/lib/biz-core/contact-format";
@@ -145,7 +145,7 @@ describe("老客户在自己名下（T-1438）", () => {
 });
 
 describe("写过理由后再查号（T-1438）", () => {
-  const 查 = async () => { const { 向导查号码 } = await import("@/app/(app)/customers/number-actions"); return 以谁的身份(录入人, () => 向导查号码("手机号", 号码)); };
+  const 查 = async () => { const { 向导查号码 } = await import("@/actions/number-actions"); return 以谁的身份(录入人, () => 向导查号码("手机号", 号码)); };
   it("没建成过：24 小时内再查同号直接放行，能另建", async () => {
     const 卡 = await 出卡();
     await 点(卡!.撞号id!, false, 理由);

@@ -19,6 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
@@ -41,7 +42,7 @@ const 看 = async (名: string) => {
   mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role };
   return 以谁的身份(u.id, async () => {
     const 数 = (await 数首页卡(u, new Date(), ["month-new"]))["month-new"];
-    const 行 = (await 读项目列表(u, { f: "month-new" })).行.map((r) => r.name).sort();
+    const 行 = (await 读项目列表(u, { f: "month-new" }, 公海超时收回)).行.map((r) => r.name).sort();
     return { 数, 行 };
   });
 };

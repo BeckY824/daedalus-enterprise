@@ -23,7 +23,7 @@ import { 验联系人号码们, 清过标, 存联系人号码, 号码种类表, 
 import { 联系人查重, 联系人回收站撞, 联系人回收站撞话, type 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
 import { 事务里再查, 遮清过的, 遮清过的回收站, 老号撞了留原样, 联系人事务里撞了, type 号行 } from "@/lib/enterprise/contact-dedupe-tx";
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
-import { 联系人电话, 规整, 规整企业联系人, type 联系人字段, type 企业联系人资料 } from "./contact-input";
+import { 联系人电话, 规整, 规整企业联系人, type 联系人字段, type 企业联系人资料 } from "@/lib/enterprise/contact-input";
 
 type 交来的 = 联系人字段 & { 版本?: string | null; 企业?: 企业联系人资料 | null };
 type 结果 = { ok: true; id: string } | { ok: false; error: string; 撞了?: 撞到的联系人[]; 回收站?: { 类型: string; 值: string } };

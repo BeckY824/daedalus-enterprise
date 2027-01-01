@@ -46,7 +46,7 @@ import { 审核通过交接 } from "@/app/(app)/customers/handover-review-action
 import { 挂起移交作废, 移交作废键, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 自动掉公海 } from "@/lib/enterprise/pool-db";
-import { 公海超时收回 } from "@/lib/project/db";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 单项目客户跟进公海 } from "@/lib/enterprise/pool-link";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";

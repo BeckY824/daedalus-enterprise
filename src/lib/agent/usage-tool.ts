@@ -15,7 +15,7 @@ import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 每人限额能用 } from "@/lib/biz-core/paid-assign";
 import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
-import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
+import { 待认领提醒开着 } from "@/lib/biz-core/pending-claim-remind-db";
 import { 外推开着 } from "@/packs/push";
 import { 端口 } from "@/packs/agent-ports";
 import { 读通讯录设置 } from "@/lib/enterprise/org-sync";

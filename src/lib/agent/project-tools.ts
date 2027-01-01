@@ -22,7 +22,7 @@ import { 推进卡提示 } from "./project-node-hints";
 import { 隐藏潜客培育开着 } from "@/lib/project-core/first-node-db";
 import { 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { buildProposal, describeProposal } from "./proposals";
-import { 收手写 } from "../enterprise/reason-write";
+import { 收手写 } from "@/lib/biz-core/reason-write";
 import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 理由上限 } from "@/lib/biz-core/reject-reason";
 import { 带理由, 无效原因选项 } from "./lead-verify-note";

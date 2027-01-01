@@ -52,7 +52,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 视图票, 签视图票 } from "@/lib/biz-core/view-as";
 import { 录音点评开关键, 我的录音草稿 } from "@/lib/enterprise/recording/rec-db";
 import { 发录音点评 } from "@/packs/coach/lib/coach-topic-db";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 附件of } from "@/lib/enterprise/follow-attach-kind";
 import { 造原文件 } from "@/components/FollowRec/pending-original";

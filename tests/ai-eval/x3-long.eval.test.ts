@@ -1,5 +1,5 @@
 /**
- * 长对话考题 15 段（真接口）：前面各轮用写死的编造文本，只有最后一问调真模型，走 /api/ai/stream 真入口，上文照首页的取法带。
+ * 长对话考题 28 段（真接口）：前面各轮用写死的编造文本，只有最后一问调真模型，走 /api/ai/stream 真入口，上文照首页的取法带。
  * 没有 LLM_API_KEY 整档跳过（CI 不跑）。跑法（口令只在子进程里读）：
  *   ( set -a; source ~/CRM/ent-demo-data/测试密钥.txt; set +a; X3_OUT=<输出目录> python3 ~/Opensource_CRM/.claude/skills/crm-start/scripts/testq.py run <副本> <任务号> vitest tests/ai-eval/x3-long.eval.test.ts )
  * 变量：X3_OUT 输出目录（成绩.txt / 成绩.json）；X3_TIMES 每段次数(默认 2)；X3_PAR 并发(5)；X3_ONLY=1,8 只跑这些段；X3_SELFTEST=1 不调模型，只核判分和造数。
@@ -58,7 +58,7 @@ afterAll(async () => { vi.useRealTimers(); 忘掉企业版范围(); await prisma
 
 describe.skipIf(!process.env.X3_SELFTEST && !process.env.LLM_API_KEY)("麦麦长对话考题", () => {
   it("判分自检：标准答案判对，故意答错判错", () => {
-    expect(题表.map((t) => t.号)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    expect(题表.map((t) => t.号)).toEqual(Array.from({ length: 28 }, (_, i) => i + 1));
     expect(题表.filter((t) => 判(t, t.对).length).map((t) => `${t.号} ${判(t, t.对).join("、")}`)).toEqual([]);
     expect(题表.flatMap((t) => t.错.filter((s) => !判(t, s).length).map((s) => `${t.号} 错答判过：${s}`))).toEqual([]);
   });

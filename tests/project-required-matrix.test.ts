@@ -13,7 +13,7 @@ import { afterAll, describe, it, expect, beforeEach, afterEach, vi } from "vites
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 改节点, 改项目, 读必填数据 } from "@/lib/project/db";
+import { 改节点, 读必填数据 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 建议必填, 还差 } from "@/lib/biz-core/required";
 import { 企业版字典, 本套节点名 } from "@/lib/project-core/stage-dict";

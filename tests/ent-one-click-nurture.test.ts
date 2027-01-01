@@ -59,7 +59,7 @@ import { 不算补建 } from "@/lib/project-core/system-created";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 一键建培育项目, 能一键建培育, 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 北京日期 } from "./helpers/beijing-date";
 
 type 人 = typeof mocks.user;

@@ -17,6 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 读项目列表, 验证摘要, 痕一行 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 市场成员key } from "@/lib/biz-core/market";
 import { 北京日 } from "./helpers/beijing-date";
@@ -35,7 +36,7 @@ async function 线索(名: string, 负责: string, 建的: string) {
 }
 const 看列表 = (id: string) => {
   mocks.user = { ...mocks.user, id, name: id };
-  return 以谁的身份(id, () => 读项目列表(mocks.user, {}));
+  return 以谁的身份(id, () => 读项目列表(mocks.user, {}, 公海超时收回));
 };
 const 行of = (r: Awaited<ReturnType<typeof 读项目列表>>, 名: string) => r.行.find((x) => x.name === 名);
 

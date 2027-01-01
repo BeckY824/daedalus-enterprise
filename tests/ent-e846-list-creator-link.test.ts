@@ -42,6 +42,7 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 
 
 import { 看板卡片版 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 
 let 渠运: string, 渠运乙: string, 市场管理: string, 同事: string, 序 = 0;
 async function 人(name: string, bizRole: string, managerId: string | null = null) {
@@ -56,7 +57,7 @@ async function 项目(名: string, 负责: string, 建的: string) {
 }
 async function 读行(谁: string) {
   mocks.user = { ...mocks.user, id: 谁, name: 谁 };
-  return (await 以谁的身份(谁, () => 读项目列表(mocks.user, { pageSize: "100" }))).行;
+  return (await 以谁的身份(谁, () => 读项目列表(mocks.user, { pageSize: "100" }, 公海超时收回))).行;
 }
 
 beforeEach(async () => {

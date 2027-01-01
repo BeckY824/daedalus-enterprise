@@ -217,7 +217,7 @@ it("Web Locks：录的窗口占着，另一个窗口认得出「正在录这条�
 });
 
 // ---- 界面约定（源码守门）----
-const 草稿条 = readFileSync("src/app/(app)/projects/[id]/CoachRecUpload.tsx", "utf8");
+const 草稿条 = readFileSync("src/components/CoachRecorder/CoachRecUpload.tsx", "utf8");
 const 面板 = readFileSync("src/components/CoachRecorder/HoldToTalkPanel.tsx", "utf8");
 const 外壳 = readFileSync("src/components/AppShell.tsx", "utf8");
 const 清扫 = readFileSync("src/components/CoachRecStashSweep.tsx", "utf8");

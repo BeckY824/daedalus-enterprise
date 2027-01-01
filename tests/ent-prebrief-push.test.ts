@@ -4,8 +4,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 const 桩 = vi.hoisted(() => ({ 坏项目: "", 去向次: 0 }));
-vi.mock("@/app/(app)/projects/[id]/load", async (o) => {
-  const m = await o<typeof import("@/app/(app)/projects/[id]/load")>();
+vi.mock("@/lib/biz-core/project-page-where", async (o) => {
+  const m = await o<typeof import("@/lib/biz-core/project-page-where")>();
   return {
     ...m,
     项目页去向: async (...a: Parameters<typeof m.项目页去向>) => {

@@ -35,12 +35,12 @@ import { 管理员暂停接收问题 } from "./receive-pause";
 import { 拦的原因, 撤回过的跨并对, 撤回过不能直接并话, 读项目, 现在交给, 执行项目合并, 读快照, 比四项, 四项, 变动话, type 快照, type 变动项, type 项目快照, type 跨并信息, type 项目行, type 项目合并完 } from "./project-merge";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 在夜里 } from "@/lib/biz-core/quiet-hours";
+import { 跨并状态 } from "@/lib/biz-core/merge-restart";
 
 type 库 = PrismaClient;
 type Tx = Prisma.TransactionClient;
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
-export const 跨并状态 = { 待确认: "待确认", 执行中: "执行中", 已合并: "已合并", 已拒绝: "已拒绝", 已失效: "已失效", 已撤回: "已撤回" } as const;
 export { 等待工作日 as 跨并等待工作日, 到期话 as 跨并到期话 };
 export const 层级 = { 上级: "实线上级", 条线: "条线总管理", 管理员: "系统管理员" } as const;
 export type 确认人层级 = (typeof 层级)[keyof typeof 层级];
@@ -402,24 +402,6 @@ export async function 跨并暂停中的项目(db: Pick<库, "entProjectMergeReq
   const 行 = await 分段查([...ids], (段) => db.entProjectMergeRequest.findMany({ where: { OR: [{ fromProjectId: { in: 段 } }, { intoProjectId: { in: 段 } }], status: { in: [跨并状态.待确认, 跨并状态.执行中] }, ...还没到期条件(现在) }, select: { fromProjectId: true, intoProjectId: true } }), { 每段: 400 });
   const 要 = new Set(ids);
   return new Set(行.flatMap((x) => [x.fromProjectId, x.intoProjectId]).filter((id) => 要.has(id)));
-}
-
-/** 申请结束（失效 / 拒绝 / 撤回；已合并的被并项目已结束，不用）后重新起算的时刻：每个项目最近一张结束申请的 endedAt */
-export async function 跨并重新起算时刻们(db: Pick<库, "entProjectMergeRequest">, ids: readonly string[]): Promise<Map<string, Date>> {
-  const 出 = new Map<string, Date>();
-  if (!ids.length) return 出;
-  // 同上：每段 400，重复的申请取最近 endedAt，不受影响
-  const 行 = await 分段查([...ids], (段) => db.entProjectMergeRequest.findMany({ where: { OR: [{ fromProjectId: { in: 段 } }, { intoProjectId: { in: 段 } }], status: { in: [跨并状态.已失效, 跨并状态.已拒绝, 跨并状态.已撤回] }, endedAt: { not: null } }, select: { fromProjectId: true, intoProjectId: true, endedAt: true } }), { 每段: 400 });
-  const 要 = new Set(ids);
-  for (const x of 行) {
-    const t = x.endedAt!;
-    for (const id of [x.fromProjectId, x.intoProjectId]) {
-      if (!要.has(id)) continue;
-      const 旧 = 出.get(id);
-      if (!旧 || 旧.getTime() < t.getTime()) 出.set(id, t);
-    }
-  }
-  return 出;
 }
 
 /** 客户合并申请（merge-request.ts）发起前用：这位客户名下有跨负责人项目合并申请在等确认 */

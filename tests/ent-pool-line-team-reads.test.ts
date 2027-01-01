@@ -31,6 +31,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 复盘待办of, 复盘看板of } from "@/packs/board/lib/board-todos-db";
 import { 读项目列表, 读名单项目, 列表里的项目 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
@@ -132,7 +133,7 @@ describe("复盘待办", () => {
 });
 
 describe("项目列表 / 看板：来源与渠道筛选", () => {
-  const 列 = (id: string, sp: object = {}) => 以(id, async (me) => (await 读项目列表(me, sp)).行);
+  const 列 = (id: string, sp: object = {}) => 以(id, async (me) => (await 读项目列表(me, sp, 公海超时收回)).行);
   const 来源 = async (id: string) => Object.fromEntries((await 列(id)).map((r) => [r.id, r.项目来源]));
   it("开：别线公海客户的来源不退回客户渠道，按渠道也筛不出；项目自己选的来源、本线照给", async () => {
     expect(await 来源(内管)).toMatchObject({ [p.别]: null, [p.别自填]: "渠道甲", [p.本]: "渠道甲" });
@@ -215,7 +216,7 @@ describe("已知在公海的不再问一遍", () => {
     return 临时.句.filter((q) => /FROM `?"?(main`?"?\.`?"?)?CustomerPool/.test(q)).length;
   };
   it.each([
-    ["项目列表", () => 以(内管, (me) => 读项目列表(me, {}))],
+    ["项目列表", () => 以(内管, (me) => 读项目列表(me, {}, 公海超时收回))],
     ["项目中栏", () => 以(内管, (me) => 读名单项目(me, 字典of(true)))],
   ] as const)("%s：开关开着只多判线自带的 1 句", async (_名, 读) => {
     const 开着 = await 公海句(读);

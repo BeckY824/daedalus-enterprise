@@ -86,7 +86,7 @@ import { 改客户挡, 同事名下事项挡 } from "@/lib/enterprise/follow-per
 import { 客户删除阻塞, 删客户内, 删除依赖错误 } from "@/lib/enterprise/customer-delete"; import { 客户被删通知 } from "@/lib/enterprise/customer-deleted-notice";
 import { 申请预检 } from "@/lib/flows/delete-request";
 import { 直接删核原因, 直接删登记, 通知申请作废, type 作废行 } from "@/lib/enterprise/delete-request-core";
-import { 请归原因 } from "@/lib/enterprise/reason-class-run";
+import { 请归原因 } from "@/lib/biz-core/reason-enroll";
 import { 权限组织, 读组织 } from "@/lib/biz-core/org";
 import { 条线的线 } from "@/lib/biz-core/line-viewer";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";

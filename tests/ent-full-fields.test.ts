@@ -26,7 +26,7 @@ vi.mock("@/lib/auth", () => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";

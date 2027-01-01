@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "unassigned-view-only", setup(b) {
     export const saveContact=f,saveUnassignedContact=f,deleteContact=f,deleteUnassignedContact=f,detachContact=f,undoDetachContact=f,restoreContact=f,联系人号码先查=async()=>({ok:true,撞了:[]});`);
   stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true});");
   stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
-  stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null;");
+  stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null;");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

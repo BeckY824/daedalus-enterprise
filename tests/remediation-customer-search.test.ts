@@ -6,7 +6,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => state.user }));
 vi.mock("@/app/(app)/contacts/ContactsView", () => ({ default: () => null }));
 import { defaultClient as db } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 搜客户, 取客户选项 } from "@/app/(app)/customers/[id]/pick";
+import { 搜客户, 取客户选项 } from "@/actions/customer-pick";
 import ContactsPage from "@/app/(app)/contacts/page";
 beforeEach(async () => {
   await resetDb(); state.user.id = (await db.user.create({ data: { email: state.user.email, name: "QA", password: "qa", role: "ADMIN" } })).id;

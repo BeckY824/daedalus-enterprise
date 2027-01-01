@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { Button } from "antd";
-import { 申请恢复无效号码的客户 } from "./number-actions";
+import { 申请恢复无效号码的客户 } from "@/actions/number-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 export default function RequestRestoreKey({ 类型, 值 }: { 类型: string; 值: string }) {

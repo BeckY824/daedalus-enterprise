@@ -48,6 +48,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 全局搜索, 最近客户 } from "@/actions/global-search";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
@@ -170,7 +171,7 @@ describe("出口：教练拿到的整份读数里没有原号，负责人照旧"
     ["最近客户", () => 最近客户([甲客])],
     ["客户页左侧名单", () => 客户名单数据()],
     ["项目名单", () => 读名单项目(登录.user as never, 字典())],
-    ["项目列表和看板", () => 读项目列表(登录.user as never, {} as never, undefined, { 每列: true, 要列表页: true })],
+    ["项目列表和看板", () => 读项目列表(登录.user as never, {} as never, 公海超时收回, undefined, { 每列: true, 要列表页: true })],
     ["客户列表页", () => CustomersPage({ searchParams: Promise.resolve({}) } as never)],
     ["客户详情页", () => CustomerDetailPage(参(甲客))],
     ["客户详情页的项目页签", () => CustomerDetailPage({ params: Promise.resolve({ id: 甲客 }), searchParams: Promise.resolve({ project: 甲项 }) } as never)],

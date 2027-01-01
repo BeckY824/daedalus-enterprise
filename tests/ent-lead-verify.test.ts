@@ -13,7 +13,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 改节点, 放回公海 } from "@/lib/project/db";
+import { 改节点 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 判MQL } from "@/lib/project/mql";
 import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 读线索验证, 待我复核的, 验证结果叫法 } from "@/lib/project/lead-verify"; import { 实际待 } from "@/lib/biz-core/lead-verify-route";
 import { 本月加额, 配额of, 月份 } from "@/lib/biz-core/lead-assign";
@@ -174,7 +175,7 @@ describe("企业版线索有效性验证", () => {
       expect(await 状态(id)).toMatchObject({ salesAck: "提交异议", disputeNote: "客户明说不需要", pending: "总管理终判" });
       expect((await 总管理终判(总管, id, true, "再跟一次")).ok).toBe(true);
       expect(await 状态(id)).toMatchObject({ finalResult: "有效线索", verdict: "有效线索", finalNote: "再跟一次", finalById: 总管.id, pending: "销售认领" });
-      expect((await 销售认领(乙, id, true)).ok).toBe(true);
+      expect((await 销售认领(乙, id, true, undefined, { 放回公海 })).ok).toBe(true);
       expect((await 现(id)).node).toBe("线索推进");
       expect((await 状态(id))?.pending).toBeNull();
       expect((await 痕(id)).map((l) => `${l.step}:${l.verdict}`)).toEqual(["销售初判:无效", "市场复核:有效", "销售终验:提交异议", "总管理终判:有效", "销售认领:认领继续"]);
@@ -188,7 +189,7 @@ describe("企业版线索有效性验证", () => {
       await 总管理终判(老板, id, true);
       // 号码在主要联系人上（E-260）：清掉他的号 = 联系方式空
       await prisma.contact.updateMany({ where: { customerId: 客户 }, data: { phone: null } });
-      const r = await 销售认领(乙, id, false);
+      const r = await 销售认领(乙, id, false, undefined, { 放回公海 });
       expect(r.ok).toBe(false);
       expect(!r.ok && r.error).toMatch(/联系方式是空的/);
       expect((await 现(id)).pooledAt).toBeNull();
@@ -201,7 +202,7 @@ describe("企业版线索有效性验证", () => {
       await 市场复核(市场, id, true);
       await 销售终验(乙, id, false, "还是无效");
       await 总管理终判(老板, id, true);
-      expect((await 销售认领(乙, id, false)).ok).toBe(true);
+      expect((await 销售认领(乙, id, false, undefined, { 放回公海 })).ok).toBe(true);
       expect((await 现(id)).pooledAt).toBeInstanceOf(Date);
       expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户 } })).poolReturns).toBe(1);
       expect((await prisma.projectNodeLog.findFirst({ where: { projectId: id, kind: "pool-release" } }))?.reason ?? null).toBeNull();
@@ -404,14 +405,14 @@ describe("企业版线索有效性验证", () => {
       await 判无效(id);
       // 还在等市场复核：销售终验、认领、总管理终判都不是这步
       expect((await 销售终验(乙, id, false, "x")).ok).toBe(false);
-      expect((await 销售认领(乙, id, true)).ok).toBe(false);
+      expect((await 销售认领(乙, id, true, undefined, { 放回公海 })).ok).toBe(false);
       expect(await 总管理终判(总管, id, true)).toEqual({ ok: false, error: "这条线索现在等的是管理员复核，不是管理员最终确认" });
       await 市场复核(市场, id, true);
       expect(await 销售终验(丙, id, false, "x")).toEqual({ ok: false, error: "只有项目负责人、老板或主管能确认" });
       expect((await 销售终验(市场, id, false, "x")).ok).toBe(false);
       await 销售终验(乙, id, false, "坚持");
       await 总管理终判(总管, id, true);
-      expect(await 销售认领(丙, id, true)).toEqual({ ok: false, error: "只有项目负责人、老板或主管能认领" });
+      expect(await 销售认领(丙, id, true, undefined, { 放回公海 })).toEqual({ ok: false, error: "只有项目负责人、老板或主管能认领" });
       expect(await 痕(id)).toHaveLength(4);
     });
 

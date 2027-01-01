@@ -11,10 +11,11 @@ import { 页上再总结, type 再总结结果 } from "@/packs/feishu/lib/feishu
 import { 页上处理入站, 页上挑客户写入, 页上撤销, type 页撤结果 } from "@/packs/feishu/lib/feishu-page-flow";
 import { 页上认售后, 页上可建项目, type 页售后 } from "@/packs/feishu/lib/feishu-page-after-sale";
 import { 页上问联系人, 页上记进程, 刚记过一样的沟通, 刚记过一样的话, type 选联系人 } from "@/packs/feishu/lib/feishu-contact-pick"; import { 名字打过码, 按客户打过码 } from "@/lib/biz-core/name-mask";
-import { 包没装 } from "@/lib/packs-off";
+import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 
 export async function 处理飞书入站(id: string, 动作: 入站动作): Promise<入站动作结果> {
   if (包没装("飞书")) return { ok: false as const, error: "这个版本没有开通飞书" };
+  if (包停了("飞书")) return { ok: false as const, error: 停用话("飞书") };
   const me = await requireUser();
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   const r = await 页上处理入站(me, id, 动作);
@@ -31,6 +32,7 @@ async function 带回打过码<T extends object>(r: T, me: Parameters<typeof 取
 /** 发送人本人挑一位（本人看得见的）客户，把这条消息写成跟进。售后 = 点的是「记售后回访」钮（T-1381） */
 export async function 挑客户写入飞书入站(id: string, customerId: string, 项目id?: string, 联系人id?: string, 再记?: boolean, 售后?: boolean): Promise<挑客户结果 & { 行?: 入站行 | null; 联系人?: 选联系人; 重复?: true; 售后?: 页售后; 建项目?: string }> {
   if (包没装("飞书")) return { ok: false as const, error: "这个版本没有开通飞书" };
+  if (包停了("飞书")) return { ok: false as const, error: 停用话("飞书") };
   const me = await requireUser();
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   const 项 = typeof 项目id === "string" ? 项目id : undefined;
@@ -57,6 +59,7 @@ export async function 挑客户写入飞书入站(id: string, customerId: string
 /** 没有对接联系人的内部事：这条消息记成项目进程（T-0727） */
 export async function 飞书入站记进程(id: string, customerId: string, 项目id: string, 再记?: boolean): Promise<{ ok: true; message: string; 行?: 入站行 | null } | { ok: false; error: string; 重复?: true }> {
   if (包没装("飞书")) return { ok: false as const, error: "这个版本没有开通飞书" };
+  if (包停了("飞书")) return { ok: false as const, error: 停用话("飞书") };
   const me = await requireUser();
   const r = await 页上记进程(me, id, customerId, 项目id, {}, 再记 === true);
   if (!r.ok) return r;
@@ -67,6 +70,7 @@ export async function 飞书入站记进程(id: string, customerId: string, 项�
 /** 「撤销」：和飞书卡「撤销这条跟进」同一套判定（本人记的、10 分钟内、没被改过），服务端判，页上的钮只是入口 */
 export async function 撤销飞书入站(id: string): Promise<页撤结果> {
   if (包没装("飞书")) return { ok: false as const, error: "这个版本没有开通飞书" };
+  if (包停了("飞书")) return { ok: false as const, error: 停用话("飞书") };
   const me = await requireUser();
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   const r = await 页上撤销(me, id);
@@ -83,6 +87,7 @@ export async function 搜飞书挑客户(q: string): Promise<{ id: string; name:
 /** 「再总结一次」：当时没总结出来的重出；已写入的走改正文的版本闸门，连点只跑一次 */
 export async function 再总结飞书入站(id: string): Promise<再总结结果> {
   if (包没装("飞书")) return { ok: false, error: "这个版本没有开通飞书" };
+  if (包停了("飞书")) return { ok: false as const, error: 停用话("飞书") };
   const me = await requireUser();
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   const r = await 页上再总结(me, id);

@@ -23,7 +23,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 暂存附件们, 挂附件们, 真挂依赖, 撤附件, 挂后收尾, 清暂存 } from "@/packs/feishu/lib/feishu-attach";
 
 const 数据夹 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-fattach-"));

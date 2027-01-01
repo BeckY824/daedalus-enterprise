@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 企业字典, 改字典项, 定发起主体 } from "@/lib/biz-core/dict";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 
 let 老板: string, 销售: string, 客户: string, 项目: string;

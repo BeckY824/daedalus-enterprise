@@ -7,9 +7,9 @@ import { 选的原因 } from "@/lib/biz-core/dict";
 import type { 字典种类 } from "@/lib/biz-core/dict-kinds";
 import { 手填原因缺话, 核手填原因, type 原因来源 } from "@/lib/biz-core/reason-text";
 import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
-import { 记原因待归, 请归原因 } from "./reason-class-run";
-import { 留痕号 } from "./reason-class";
-import { 拆退回原因 } from "./unified-pool";
+import { 记原因待归, 请归原因 } from "@/lib/biz-core/reason-enroll";
+import { 留痕号 } from "./reason-class-read";
+import { 拆退回原因 } from "@/lib/biz-core/release-reason";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 

@@ -22,7 +22,7 @@ import { 规整字段配置, 字段级别of, 改不了的话, 字段权限of, �
 import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { patchCustomer, assignSalesOwner, bulkFollowStatus } from "@/app/(app)/customers/actions";
 import { 设字段权限 } from "@/app/(app)/settings/org-actions";
-import { 改节点, 改项目 } from "@/lib/project/db";
+import { 改节点 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project";
 
 let 老板: string;
 let 销售: string;

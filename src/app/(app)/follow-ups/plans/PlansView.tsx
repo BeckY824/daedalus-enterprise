@@ -21,7 +21,7 @@ import { 每批, 组名, 写每组, 分组 } from "@/lib/plans-groups";
 import type { 轻行 as 轻列表行 } from "@/lib/plans-page";
 import { 类型对方式 } from "@/lib/follow-method";
 import { 解轻, type 紧轻 } from "@/lib/plans-light";
-import { toggleTask, completePlan, deletePlan, deleteTask } from "../../customers/[id]/actions";
+import { deletePlan, deleteTask } from "../../customers/[id]/actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
 import { 给人看的错 } from "@/lib/action-error";
 import TaskForm from "../../customers/[id]/TaskForm";
 import NewPlanButton from "./NewPlanButton";

@@ -29,9 +29,10 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 确认结算 } from "@/packs/finance/lib/settle-write";
-import { 确认项目结算 } from "@/app/(app)/projects/actions";
+import { 确认项目结算 } from "@/actions/project-settle-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import type { 公式, 公式项id } from "@/packs/finance/lib/commission-formula";
+import { 补全动作桩 } from "./helpers/action-stubs";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 销管: 人, 甲: 人, pid = "", 密费 = "";
@@ -59,7 +60,8 @@ const 没底价 = () => prisma.entCommission.deleteMany({ where: { projectId: pi
 const 桩: Plugin = { name: "t0882", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){}});");
-  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "const f=async()=>({ok:true});export const 填项目结算=f,确认项目结算=async(...a)=>{(window.__确认||=[]).push(a);return window.__确认回??{ok:true}},撤销项目结算确认=f,改项目已开票金额=f,补填项目底价=f;export const 项目沟通须知=async()=>({ok:false});");
+  stub(/(^|\/)project-settle-actions$/, 补全动作桩("src/actions/project-settle-actions.ts", "export const 确认项目结算=async(...a)=>{(window.__确认||=[]).push(a);return window.__确认回??{ok:true}};"));
+  stub(/project-followup-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "const f=async()=>({ok:true});export const 补填项目底价=f;export const 项目沟通须知=async()=>({ok:false});");
   stub(/^\.\.\/commission-actions$|^@\/packs\/finance\/ui\/projects\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
   stub(/^\.\/ProjectInvoiceCard$|^@\/packs\/finance\/ui\/projects\/id\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
   stub(/^\.\/ProjectFillRequired$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectFillRequired$|^@\/components\/project\/locate-block$/, "export const 定位到模块=()=>{};");

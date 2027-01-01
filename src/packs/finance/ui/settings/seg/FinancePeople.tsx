@@ -11,7 +11,7 @@ import { useDirtyMark } from "@/lib/settings-dirty";
 import { useSaved } from "@/lib/settings-draft";
 import { CardSave } from "@/components/settings/SaveBar";
 import { 合名单, 指定人岗位们, 缺业务角色话, type 指定人岗位 } from "@/lib/biz-core/finance-people-core";
-import { 设指定人 } from "@/app/(app)/settings/org-actions";
+import { 设指定人 } from "@/actions/finance-people-actions";
 import type { OrgCtx } from "@/app/(app)/settings/seg/org-shared";
 
 /** 财务板块三份名单（T-1056）：总开关开着时替掉「可标已开票 / 财务名单」那张卡 */

@@ -6,7 +6,7 @@ import { useNoReach } from "@/components/NoReachField";
 import { 附件of } from "@/lib/enterprise/follow-attach-kind";
 import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core";
 import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver";
-import { 项目沟通须知 } from "../actions";
+import { 项目沟通须知 } from "@/actions/project-followup-actions";
 
 type 结果 = { ok: boolean; error?: string };
 /** 同事刚改过下一步的那句（T-1472） */

@@ -38,7 +38,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 建档向导, 改项目节点, 放回项目公海, 领取项目, 编辑项目, 改项目画像Action } from "@/app/(app)/projects/actions";
 import { saveLead, convertLead } from "@/app/(app)/leads/actions";
 import { dayjs } from "@/lib/utils";
-import { 收回提醒尾 } from "@/lib/project/db";
+import { 收回提醒尾 } from "@/lib/biz-core/self-reminders";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";

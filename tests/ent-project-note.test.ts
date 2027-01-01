@@ -37,7 +37,7 @@ import { 只看某人键 } from "@/lib/project-core/org-core";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { dayjs } from "@/lib/utils";
-import { 记项目沟通 } from "@/lib/project/db";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 记项目进程, 改项目进程 } from "@/lib/project/process-note";
 import { 记完那句 } from "@/lib/project-core/process-note-words";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";

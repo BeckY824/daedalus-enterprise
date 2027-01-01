@@ -21,6 +21,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 市场成员key } from "@/lib/biz-core/market";
 import { 读项目列表, 认每页, 认项目排序, 认列表排序 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 看板分列, type 项目行 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 按预计成交排 } from "@/lib/project-core/project-fields";
@@ -41,7 +42,7 @@ const 现在 = Date.now();
 const 第几个建的 = (i: number) => new Date(现在 - (总条数 - i) * 3600_000);
 
 const 设身份 = (谁: 人) => { mocks.user = { ...mocks.user, id: 谁.id, name: 谁.name, role: 谁.role }; };
-const 新 = (谁: 人, sp: Record<string, string>, 只看阶段?: "线索") => { 设身份(谁); return 以谁的身份(谁.id, () => 读项目列表(谁, sp, 只看阶段)); };
+const 新 = (谁: 人, sp: Record<string, string>, 只看阶段?: "线索") => { 设身份(谁); return 以谁的身份(谁.id, () => 读项目列表(谁, sp, 公海超时收回, 只看阶段)); };
 const 旧 = (谁: 人, sp: Record<string, string>, 只看阶段?: "线索") => { 设身份(谁); return 以谁的身份(谁.id, () => 旧读项目列表(谁, sp, 只看阶段)); };
 
 /** 一页一页翻到底：各页拼起来、每页的总数都一样，页数 = ceil(总数 / 每页) */

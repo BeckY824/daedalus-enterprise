@@ -14,7 +14,7 @@ import { loadFollowHistory, readFollowHistoryRow, type FollowHistoryCursor } fro
 import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import DetailPage from "@/app/(app)/customers/[id]/page";
 import {客户删除预检,deleteCustomers} from "@/app/(app)/customers/actions";
-import { 搜客户, 取客户选项 } from "@/app/(app)/customers/[id]/pick";
+import { 搜客户, 取客户选项 } from "@/actions/customer-pick";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "crm-history-"));
 let customerId: string;
 const at = new Date("2026-01-01T02:00Z");

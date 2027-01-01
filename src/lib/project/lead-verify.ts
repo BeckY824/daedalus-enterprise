@@ -14,7 +14,8 @@
  */
 import { 无效交给, 实际待 } from "@/lib/biz-core/lead-verify-route";
 import { 读理由, 缺无效理由话 } from "@/lib/biz-core/reject-reason";
-import { 额度话 } from "@/lib/enterprise/release-cap";
+import type { 归谁 } from "@/lib/biz-core/release-cap-words";
+import { 额度话 } from "@/lib/biz-core/release-cap-words";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope"; import { 分段查 } from "../sql-chunk";
@@ -25,15 +26,15 @@ import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 是仅记录用 } from "@/lib/project-core/system-created";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
-import { 可选项, 选的原因 } from "@/lib/biz-core/dict"; import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write"; import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run"; import { 无效说明前缀 } from "@/lib/enterprise/reason-class"; import { 指纹 } from "@/lib/biz-core/ai-judge"; import { 挡字段 } from "@/lib/biz-core/field-perm";
+import { 可选项, 选的原因 } from "@/lib/biz-core/dict"; import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/biz-core/reason-write"; import { 记原因待归, 请归原因 } from "@/lib/biz-core/reason-enroll"; import { 无效说明前缀 } from "@/lib/biz-core/reason-class-read"; import { 指纹 } from "@/lib/biz-core/ai-judge"; import { 挡字段 } from "@/lib/biz-core/field-perm";
 import { 核无效原因附件, 挂无效凭证, 凭证无效话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-gate";
 import { 待复核带凭证 } from "@/lib/biz-core/invalid-proof-view"; import { 占过名额 } from "@/lib/biz-core/lead-assign";
 import { 记补位 } from "@/lib/biz-core/invalid-makeup";
 import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
-import { 改节点, 能改节点, 放回公海 } from "./db";
+import { 改节点, 能改节点 } from "./db";
 import { 是系统管理员 } from "@/lib/biz-core/permissions";
-import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
+import { 待分配占位, 待分配不能动 } from "@/lib/biz-core/await-assign";
 import { 判MQL, MQL合格去 } from "./mql";
 import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
@@ -380,8 +381,13 @@ export async function 销售终验(me: 谁, projectId: string, 接受: boolean, 
   return 写状态(核.p.id, 核.读, { salesAck: "提交异议", disputeNote: 说明, ackedAt: new Date(), pending: "总管理终判" }, { step: "销售终验", verdict: "提交异议", note: 说明, userId: me.id }, true);
 }
 
+/** 退回公海那一步要串审批额度等，实现在办事流程层（lib/flows/release-to-pool.ts），由调用方传进来 */
+type 认领口 = {
+  放回公海: (me: 谁, projectId: string, 原因: unknown, 选项: { 验证放行: boolean }) => Promise<{ ok: false; error: string } | { ok: true } | { ok: true; 待审批: true; 归: 归谁 }>;
+};
+
 /** 总管理判有效之后：认领继续 → 推到 线索推进；退回公海 → 放回公海（记作主动退回，客户退回次数 +1；手写原因开着必写，T-1086） */
-export async function 销售认领(me: 谁, projectId: string, 继续: boolean, 原因?: string): Promise<结果> {
+export async function 销售认领(me: 谁, projectId: string, 继续: boolean, 原因: string | undefined, 口: 认领口): Promise<结果> {
   const 核 = await 核销售(me, projectId, "销售认领");
   if (!核.ok) return 核;
   if (继续) {
@@ -397,7 +403,7 @@ export async function 销售认领(me: 谁, projectId: string, 继续: boolean, 
   const 缺 = await 项目退回缺原因(原因);
   if (缺) return { ok: false, error: 缺 };
   const 时 = new Date();
-  const r = await 放回公海(me, 核.p.id, 收手写() ? 原因 : undefined, { 验证放行: true });
+  const r = await 口.放回公海(me, 核.p.id, 收手写() ? 原因 : undefined, { 验证放行: true });
   if (!r.ok) return r;
   // E-612：今天已超 20 条，挂了待审批，批准时再放、再记这一步
   if ("待审批" in r) return { ok: false, error: 额度话.项目已提交(r.归) };

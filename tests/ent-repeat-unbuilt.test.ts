@@ -534,7 +534,7 @@ describe("渠道传 ID / 库里存成了 ID；同一条撞号再点「是」", (
     expect((await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } })).channelId).toBe(新渠道);
   });
   it("分支抛错：选择退回没选，再点能办成，不说记过", async () => {
-    const { 确认重复咨询 } = await import("@/app/(app)/customers/number-actions");
+    const { 确认重复咨询 } = await import("@/actions/number-actions");
     const c = await 同事客户(外贸甲.id);
     const h = await prisma.entDupeHit.create({ data: { userId: 市场.id, customerId: c.id, keyType: "手机号", keyValue: c.号 } });
     当(市场);

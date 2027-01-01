@@ -34,7 +34,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { dayjs } from "@/lib/utils";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通 } from "@/lib/project/db";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 查重领取记沟通 } from "@/lib/enterprise/dedupe-claim";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 要问联系人, 卡上记进程, 刚记过一样的沟通, 页上记进程, 刚记过一样的话 } from "@/packs/feishu/lib/feishu-contact-pick";

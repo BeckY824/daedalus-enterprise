@@ -12,7 +12,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { readCalendarSorted } from "@/lib/agent/calendar-query";
-import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
+import { 取客户近况 } from "@/actions/customer-pick";
 import DetailPage from "@/app/(app)/customers/[id]/page";
 let customerId: string;
 const originalTZ = process.env.TZ;

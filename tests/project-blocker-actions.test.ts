@@ -17,7 +17,7 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 记项目沟通 } from "@/lib/project/db";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
 import * as 接口 from "@/actions/blocker-actions";
 import {
   发布卡点Action, 认领卡点Action, 完成卡点Action, 存卡点默认Action, 存卡点角色开关Action,

@@ -1,4 +1,4 @@
-import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core";
+import { 放弃参数, 带放弃参数 } from "@/lib/biz-core/giveup-link";
 import { 是币种 } from "@/lib/currency";
 import { 建议价落点 } from "@/lib/project/finance-board/price-words";
 import { 发货卡落点 } from "@/lib/biz-core/finance-states";

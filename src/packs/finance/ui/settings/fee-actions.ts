@@ -11,11 +11,12 @@ import { 存算法设置, 加费用字段, 改费用字段, 停启费用字段, 
 import { 停用影响, 算法改动影响, type 影响数 } from "@/packs/finance/lib/fee-impact";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能改后台设置 } from "@/lib/biz-core/permissions";
-import { 包没装 } from "@/lib/packs-off";
+import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 
 type 入 = { name?: unknown; fillRoles?: unknown; viewRoles?: unknown };
 async function 做<T extends { ok: boolean }>(f: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<T>): Promise<T | { ok: false; error: string }> {
   if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
+  if (包停了("财务")) return { ok: false as const, error: 停用话("财务") };
   try {
     const r = await f(await requireUser());
     if (r.ok) { revalidatePath("/settings"); revalidatePath("/projects"); revalidatePath("/invoicing"); }

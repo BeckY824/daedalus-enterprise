@@ -14,7 +14,7 @@
  *   - src/lib/enterprise/customer-merge.ts：执行合并（合并后负责人会是名单里的人时拦或要先换人；预览 / 申请拦的原因 同步提示）
  *   - src/lib/flows/new-cust-assign.ts、src/app/(app)/projects/actions.ts、src/app/(app)/customers/[id]/project-actions.ts：首页 AI 建档、新建向导指定负责人（走 assign-eta.ts 指定问题，同一个闸）
  *  项目换负责人
- *   - src/lib/project/db.ts：改项目（ownerId 变了那段，约 :742）、领取公海项目 / 领取公海项目们（本人领，经上级 = false，领公海项目准备 事务外查好）
+ *   - src/lib/project/db.ts：改项目（ownerId 变了那段，约 :742）、领取公海项目 / 领取公海项目们（在 src/lib/flows/claim-pool-project.ts；本人领，经上级 = false，领公海项目准备 事务外查好）
  *   - src/app/(app)/pool/actions.ts：分配公海项目（经上级 = true）
  *   - src/app/(app)/leads/assign-actions.ts：分配线索（改分）、接手问题（src/lib/biz-core/lead-assign.ts）
  *   - src/app/(app)/leads/schedule-actions.ts：改定时分配、定时分配现在分

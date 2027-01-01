@@ -36,7 +36,7 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围, 组员只读话 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { dayjs } from "@/lib/utils";
-import { 记项目沟通 } from "@/lib/project/db";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 只读客户 } from "@/lib/team-scope";
 import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
 import { 沟通项目已结束话 } from "@/lib/biz-core/follow-needs-project";

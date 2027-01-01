@@ -777,7 +777,8 @@ describe("X³ 回顾、渠道、盯盘、签约读数", () => {
 import ShippingPage from "@/app/(app)/shipping/page";
 import { 取首页待办 } from "@/app/(app)/dashboard/todo-actions";
 import { 老客户清单 } from "@/lib/research/similar";
-import { 项目页去向, 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 财务板块键 } from "@/lib/project-core/finance-board/switch";
 import { setSetting } from "@/lib/settings";
 import { 指定人键 } from "@/lib/biz-core/finance-people-core";

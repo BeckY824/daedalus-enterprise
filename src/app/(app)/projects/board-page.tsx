@@ -6,6 +6,7 @@ import type { SessionUser } from "@/lib/auth";
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 读项目列表, 数待分配 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 规则开着 } from "@/lib/biz-core/rules";
@@ -53,7 +54,7 @@ async function 项目页未打码(me: SessionUser, 原: 项目页参数, 客户�
     客户页看板服务端知道画的是看板：整页共用的那一页只在能「分配」时取（分配会临时切到项目列表，ProjectsView 去分配）。
     /projects、市场角色「我分出去的」的看板 / 列表是浏览器里切的，服务端不知道画哪个：两份都取，列表视图照旧
   */
-  const d = await 读项目列表(me, 客户页 ? { ...sp, 客户: 客户页.客户, 仅项目客户: 客户页.仅项目客户 } : sp, undefined, { 每列: true, 要列表页: !客户页 || 能自动分配 });
+  const d = await 读项目列表(me, 客户页 ? { ...sp, 客户: 客户页.客户, 仅项目客户: 客户页.仅项目客户 } : sp, 公海超时收回, undefined, { 每列: true, 要列表页: !客户页 || 能自动分配 });
   // 客户页「项目」视图、市场角色从线索入口进来的：原新线索页那一行「待分配 N 条」搬到这里
   const 待分配 = (落在?.项目视图 || (落在?.换回客户列表 && 筛线索)) && sp.f !== 待分配筛 ? await 数待分配(me).catch((e) => { console.error("[待分配] 项目视图没数出来", e); return null; }) : null;
   // 客户页看板（C5，P-界面-19 ②）：卡片客户名后的三态色点，这一屏看得到的卡片（每列的 + 列表页的）一次取钟；三态关着、不是客户页不取

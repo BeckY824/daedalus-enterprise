@@ -12,7 +12,7 @@ const plugin: Plugin = { name: "know", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "/* 和真的 Link 一样不整页跳走：整页跳了页面上记的「标了哪些」就没了 */export default function L({prefetch,onClick,...p}){return <a {...p} onClick={e=>{e.preventDefault();onClick?.(e)}}/>}");
   stub(/^\.\/todo-actions$/, "export const 取首页待办=async()=>({项:[],总数:1,到期:{逾期:0,今天:0},项目:0});");
-  stub(/customers\/\[id\]\/actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});");
+  stub(/customers\/\[id\]\/actions$|actions\/task-actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});");
   stub(/notice-actions$/, 补全动作桩("src/actions/notice-actions.ts", `export const 读知晓=async()=>{window.__取=(window.__取||0)+1;if(window.__错)throw new Error('x');
     const 项=window.__库.filter(x=>!window.__读.includes(x.id)).map(x=>({...x,版:'版'+x.id}));return {项:项.slice(0,20),还有:Math.max(0,项.length-20)};};
     export const 标已读=async(看过)=>{window.__交=看过;window.__读.push(...看过.map(x=>x.id));return window.__库.length-window.__读.length;};`));

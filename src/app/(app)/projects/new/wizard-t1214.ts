@@ -6,6 +6,7 @@ import type { 稿 } from "./ProjectWizard";
 import * as 项目动作 from "../actions";
 import { 记项目沟通一次 } from "../../customers/[id]/project-actions";
 import { 北京墙钟转时刻, 指定回复文字 } from "@/lib/project-core/time-fields";
+import type { 老带值 } from "@/lib/enterprise/wizard-draft-type";
 
 /** 提交号：同一张表单重试一直用它（存在草稿里，关了再开也认得）。不用 randomUUID：http 局域网部署没有 */
 export const 新提交号 = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
@@ -17,8 +18,7 @@ export function 换提交号(dRef: RefObject<稿>, 静改: (变: (o: 稿) => 稿
   静改((o) => ({ ...o, 提交号 }));
 }
 
-/** 认出老客户时替人带上的几格：[带之前, 带上的]。换号码时没被人改过的还原 */
-export type 老带值 = { 业务线?: [string | null | undefined, string]; 分配方式?: [number | undefined, number]; ownerId?: [string, string] };
+export type { 老带值 };
 
 /** 认出老客户后要替人带的几格。按当前稿判，不按发起时的旧稿：等查号的这阵人可能已经选了 */
 export function 认出要带(现: 稿["项目"], r: { 客户业务线: string | null; 只能自己负责?: string } | null, 企业: { 分配方式们: { i: number }[] } | null, 我id?: string): { 项目: Partial<稿["项目"]>; 带: 老带值 | null } {

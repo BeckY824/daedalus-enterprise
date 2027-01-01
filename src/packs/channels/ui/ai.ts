@@ -20,7 +20,7 @@ import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/li
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/biz-core/credit-meter";
 import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
-import { 包没装 } from "@/lib/packs-off";
+import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 
 
 /**
@@ -29,6 +29,7 @@ import { 包没装 } from "@/lib/packs-off";
  */
 export async function draftInvite(input: { customerId: string; 风格?: 起草风格 }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const error = AI客户输入错误(input);
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();

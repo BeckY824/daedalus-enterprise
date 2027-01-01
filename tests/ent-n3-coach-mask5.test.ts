@@ -38,7 +38,7 @@ import { 开关键 } from "@/packs/coach/lib/coach-desk-rules";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 批读进程 } from "@/app/(app)/projects/[id]/load-process";
+import { 批读进程 } from "@/lib/project/load-process";
 import { 改项目沟通 } from "@/app/(app)/projects/actions";
 import { 改项目进程Action } from "@/app/(app)/projects/process-actions";
 import { X读进程 } from "@/lib/agent/process-notes";

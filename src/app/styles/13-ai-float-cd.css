@@ -645,7 +645,7 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 .cth-ellipsis { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .cth-closed-toggle { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--text-muted); font-size: var(--fs-note); cursor: pointer; }
 .cth-closed-toggle:hover { color: var(--ink); text-decoration: underline; }
-/* 录音点评 ·「传录音文件」（11-22，录音点评 PR2，(app)/projects/[id]/CoachRecUpload.tsx）。
+/* 录音点评 ·「传录音文件」（11-22，录音点评 PR2，components/CoachRecorder/CoachRecUpload.tsx）。
    电脑是 520 宽弹框；手机（≤767）整屏：告知在最上、主按钮通栏贴底让出安全区、进度条通栏。发起点评的手机底部选择板（.crec-sheet）三项纵排、每项整行 ≥ 触屏点击区（--hit-touch）；手机上框里、草稿条、待提交卡的按钮也都 ≥ --hit-touch */
 :root:root .crec-form { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 :root:root .crec-notice { padding: var(--s2) var(--s3); border-radius: var(--r-ctl); background: var(--hover); color: var(--ink-soft); font-size: var(--fs-note); line-height: var(--lh); }

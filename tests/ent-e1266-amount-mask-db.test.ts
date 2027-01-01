@@ -20,6 +20,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 取渠道底 } from "@/packs/channels/lib/channel-stats-db";
@@ -80,7 +81,7 @@ afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await pris
 
 describe("1. 下级建的别人负责的项目超过 900 条也一条不漏", () => {
   it("看板列头合计：只剩下级自己负责的两条（含乙建、下负责那条按下乙的规则也遮），遮掉的数照算", async () => {
-    const d = await 以(市管, () => 读项目列表(市管, {}, undefined, { 每列: true, 要列表页: false }));
+    const d = await 以(市管, () => 读项目列表(市管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 合计 = d.看板合计.reduce((n, g) => n + g.amount, 0);
     const 个数 = d.看板合计.reduce((n, g) => n + g.数, 0);
     // 下建下负责（自己建自己负责）照常；乙建下负责、销售负责的 901 条、公海的、停用下级建的都遮
@@ -186,7 +187,7 @@ describe("7. 隔级下级停用后他建的、圈内别人负责的仍遮（T-07
   it("项目列表：市场管理打得开这条，金额遮；总管理对照看得到金额", async () => {
     const 隔停 = await 造人("gejioff", "market", 下.id, false);
     const p = await prisma.project.create({ data: { customerId: 客户, phase: "订单", node: "生产备货", currency: "CNY", name: "隔级停用建下级负责", ownerId: 下.id, creatorId: 隔停.id, amount: 98765 } });
-    const 行of = async (u: 人) => (await 以(u, () => 读项目列表(u, { q: "隔级停用建下级负责" } as never))).行.find((r) => r.id === p.id);
+    const 行of = async (u: 人) => (await 以(u, () => 读项目列表(u, { q: "隔级停用建下级负责" } as never, 公海超时收回))).行.find((r) => r.id === p.id);
     const 市 = await 行of(市管);
     expect(市, "市场管理列表里有这条").toBeTruthy();
     expect(市!.金额遮).toBe(true);

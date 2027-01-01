@@ -19,7 +19,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 超时转扫一遍, 超时通知种类, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 补内贸线 } from "./helpers/seed-line";
 

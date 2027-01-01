@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "no-reach-form", setup(b) {
     export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(){},prefetch(){}});export const usePathname=()=>location.pathname;
     export const useSearchParams=()=>{const s=useSyncExternalStore(f=>{听.add(f);return()=>听.delete(f)},()=>查);return useMemo(()=>new URLSearchParams(s),[s])};`);
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `export const 项目沟通须知=async()=>window.__须知,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}};`));
+  stub(/project-followup-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `export const 项目沟通须知=async()=>window.__须知,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}};`));
   stub(/^\.\.\/commission-actions$|^@\/packs\/finance\/ui\/projects\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", ""));
   stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
@@ -39,7 +39,7 @@ const plugin: Plugin = { name: "no-reach-form", setup(b) {
   b.onResolve({ filter: /^\.\/actions$/ }, a => { const 客 = a.importer.includes("/customers/"); return { path: 客 ? "客户动作" : "项目动作", namespace: "fixture", pluginData: 补全动作桩(客 ? "src/app/(app)/customers/[id]/actions.ts" : "src/app/(app)/projects/actions.ts", 客 ? "export const saveFollowUp=async()=>{await window.__放行;return{ok:true,id:'fs'}};" : "") }; });
   stub(/^\.\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
-  stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
+  stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[];");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

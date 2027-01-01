@@ -131,7 +131,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   */
   const 市场角色 = 有规矩("客户") && b.projectMode && !!(await 读市场身份(me.id));
   // 按部门认的市场成员、没有市场角色（P-看-17，用户 11-24；X-165 扩到不论兼什么业务角色）：市场视角不认他，客户页照他业务角色那套；只有被挡在项目详情外转来的（带 hl，
-  // projects/[id]/load.ts 市场去向）给同一套项目页，搜上项目名、高亮那一行，不落在不认 q / hl 的客户列表上
+  // lib/biz-core/project-page-where.ts 市场去向）给同一套项目页，搜上项目名、高亮那一行，不落在不认 q / hl 的客户列表上
   const 被挡转来 = 有规矩("客户") && b.projectMode && !市场角色 && !!sp.hl && (await 是部门市场无市场角色(me.id));
   // 「项目」视图（T-1214，原 /projects、/leads）：同一个 项目页 画法、同一个 sp，可见范围和老页一条不差。项目的筛选里有「导入批次」，所以不看 在看子集
   const 要项目视图 = sp.view === 项目视图参数.值 && 有规矩("客户") && !!b.projectMode && !sp.new && !sp.import;

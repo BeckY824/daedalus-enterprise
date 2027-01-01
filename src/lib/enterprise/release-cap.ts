@@ -22,7 +22,7 @@ import { 线索清单, 同批待审批 } from "./notice-named";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { getSetting } from "@/lib/settings";
 import { 申请带的判断, 认退回判断 } from "./return-judge-core";
-import { 归谁of, type 归谁 } from "@/lib/biz-core/release-cap-words";
+import { 归谁of, 额度话, type 归谁 } from "@/lib/biz-core/release-cap-words";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
@@ -51,12 +51,6 @@ export const 客户不在名下说明 = "这位客户已经不在他名下或已
 const 不重计的说明 = [撤销放回说明, 离开名下说明, 离开原主说明, 客户不在名下说明];
 
 type 库 = Pick<Prisma.TransactionClient, "entReleaseCap">;
-
-export const 额度话 = {
-  没人可批: "今天退回公海已超过限额，需要直属上级审批，但现在没有在岗的上级或总管理可以审批，请联系系统管理员",
-  已在审批: "已经在待上级审批了，批了才会进公海",
-  项目已提交: (归: 归谁 = "你") => `今天退回公海已超过限额：这个项目已提交直属上级审批，批准后才会进公海，批准前仍在${归}名下`,
-} as const;
 
 /** 这位今天（北京自然日）已用的条数 */
 export async function 今日已用(db: 库, userId: string, 现在: Date = new Date()): Promise<number> {

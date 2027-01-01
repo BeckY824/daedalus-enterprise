@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
-import { notify } from "../enterprise/notify";
+import { 发通知 } from "@/lib/biz-core/notice-open-enroll";
 import { getSetting, setSetting, 设置原值们 } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 补建批次, 补建创建人, 历史分析留痕人 } from "@/lib/project-core/system-created";
@@ -53,7 +53,7 @@ export async function 发历史待补通知(db: 库 = prisma): Promise<number> {
   const 人们 = await prisma.user.findMany({ where: { id: { in: Object.keys(数) }, active: true }, select: { id: true } });
   let 发 = 0;
   for (const u of 人们) {
-    发 += await notify([u.id], { kind: 历史待补通知.kind, title: 历史待补通知.标题(数[u.id]), body: 历史待补通知.正文(数[u.id]), link: 历史待补通知.链接, key: 历史待补通知.键 });
+    发 += await 发通知([u.id], { kind: 历史待补通知.kind, title: 历史待补通知.标题(数[u.id]), body: 历史待补通知.正文(数[u.id]), link: 历史待补通知.链接, key: 历史待补通知.键 });
   }
   return 发;
 }

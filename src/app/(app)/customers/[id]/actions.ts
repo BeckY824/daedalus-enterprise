@@ -18,7 +18,7 @@ import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/ente
 import { 领取 } from "../pool-actions"; import { 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
 import { 认回删掉的 } from "@/lib/enterprise/contact-delete-record";
 import { 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
-import { 有规矩 } from "@/lib/house-rules"; import { 待分配不能动 } from "@/lib/enterprise/await-assign";
+import { 有规矩 } from "@/lib/house-rules"; import { 待分配不能动 } from "@/lib/biz-core/await-assign";
 import { 定沟通方式, 定发起主体 } from "@/lib/biz-core/dict";
 import { 软删开着, 撤销软删, 删除挡, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -36,8 +36,8 @@ import { 记沟通标记 } from "@/lib/project-core/stage-gates";
 import { 版本冲突, 版本条件, 推进版本 } from "@/lib/edit-version"; import { dayjs } from "@/lib/utils";
 import { parseScheduleDate } from "@/lib/schedule-date";
 import { 是逾期 } from "@/lib/overdue"; import { parseDateInput } from "@/lib/date-input";
-import { 联系人电话, 未归属联系人电话, 规整, 规整企业联系人, type 联系人字段, type 企业联系人资料 } from "./contact-input";
-export type { 企业联系人资料 } from "./contact-input";
+import { 联系人电话, 未归属联系人电话, 规整, 规整企业联系人, type 联系人字段, type 企业联系人资料 } from "@/lib/enterprise/contact-input";
+export type { 企业联系人资料 } from "@/lib/enterprise/contact-input";
 import { 验联系人号码们, 清过标, 存联系人号码, 种类叫法, 号码种类表, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人姓名问题 } from "@/lib/biz-core/customer-v2";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
@@ -722,37 +722,6 @@ export async function saveTask(input: {
   }
 }
 
-/** 只给「勾完成 / 取消完成」用：自己名下的放行（见 本人勾完成挡）。别的动作走 事项挡。不是企业版 null */
-async function 勾完成挡(me: Awaited<ReturnType<typeof requireUser>>, 哪种: "task" | "plan", id: string): Promise<string | null> {
-  if (!有规矩("客户")) return null;
-  const 原 = 哪种 === "task"
-    ? await defaultClient.task.findUnique({ where: { id }, select: { customerId: true, ownerId: true } })
-    : await defaultClient.followPlan.findUnique({ where: { id }, select: { customerId: true, ownerId: true } });
-  return 本人勾完成挡(me, 原?.customerId, 原?.ownerId);
-}
-
-export async function toggleTask(id: string, done: boolean) {
-  try {
-    const me = await requireUser();
-    // 空编号会改到全部待办（updateMany 丢掉 undefined 条件），同 completePlan（T-0979）
-    if (typeof id !== "string" || !id) return { ok: false as const, error: "没找到这条待办" };
-    const 挡 = await 勾完成挡(me, "task", id);
-    if (挡) return { ok: false as const, error: 挡 };
-    // 同状态重复提交（慢时点了两下）不重写首次完成时间、不再记操作记录，同 completePlan
-    const 变 = await prisma.task.updateMany({ where: { id, done: !done }, data: { done, doneAt: done ? new Date() : null } });
-    // 一条没改到：状态本来就是这样，或改不了、不在了——空写一次，后两种照原样报
-    const t = 变.count ? await prisma.task.findUniqueOrThrow({ where: { id } }) : await prisma.task.update({ where: { id }, data: {} });
-    if (变.count) await recordAudit({
-      user: me, action: "update", entity: "Task", entityId: id,
-      summary: `待办「${t.title}」标记为${done ? "已完成" : "未完成"}`,
-    });
-    刷新待办(t.customerId);
-    return { ok: true as const };
-  } catch (e) {
-    return 不在了(e);
-  }
-}
-
 export async function deleteTask(id: string) {
   try {
     const me = await requireUser();
@@ -855,33 +824,6 @@ export async function deletePlan(id: string) {
       user: me, action: "delete", entity: "FollowPlan", entityId: id,
       summary: `删除${await 客户名(p.customerId)}的跟进计划「${p.subject}」`,
       detail: { 主题: p.subject, 时间: dayjs(p.plannedAt).format("YYYY-MM-DD HH:mm"), 方式: p.method, 已完成: p.done },
-    });
-    revalidatePath(`/customers/${p.customerId}`);
-    revalidatePath("/follow-ups/plans");
-    revalidatePath("/dashboard");
-    return { ok: true as const };
-  } catch (e) {
-    return 不在了(e);
-  }
-}
-
-/** 完成一条计划。`完成 = false` 是撤销（审查 M10）：提示条里那个「撤销」走这里，改回未完成 */
-export async function completePlan(id: string, 完成 = true) {
-  try {
-    const me = await requireUser();
-    if (typeof id !== "string" || !id) return { ok: false as const, error: "没找到这条跟进计划" }; // 空编号会改到全部计划（T-0979）
-    const 挡 = (await 勾完成挡(me, "plan", id)) ?? (await 同事项目计划挡(me, id));
-    if (挡) return { ok: false as const, error: 挡 };
-    // 同状态重复提交不重写首次完成时间。撤销时清空，再完成才记录新时刻。
-    const 变 = await prisma.followPlan.updateMany({ where: { id, done: !完成 }, data: { done: 完成, doneAt: 完成 ? new Date() : null } });
-    const p = await prisma.followPlan.findUniqueOrThrow({ where: { id } });
-    if (变.count) await (完成 ? 计划办结([id]) : 计划恢复([id]));
-    if (变.count) await recordAudit({
-      user: me, action: "update", entity: "FollowPlan", entityId: id,
-      summary: 完成
-        // 看全部：计划主人可能已经看不到这位客户了（市场分给销售后），审计还要写客户名
-        ? `完成跟进计划「${p.subject}」（${await 看全部(() => 客户名(p.customerId))}）`
-        : `撤销完成跟进计划「${p.subject}」（${await 看全部(() => 客户名(p.customerId))}）`,
     });
     revalidatePath(`/customers/${p.customerId}`);
     revalidatePath("/follow-ups/plans");

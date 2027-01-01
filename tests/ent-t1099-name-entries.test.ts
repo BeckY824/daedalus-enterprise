@@ -50,7 +50,7 @@ import { 猜列, 字段表 } from "@/lib/import/fields";
 import { 导出客户, 开始完整导出, 读取完整导出批次 } from "@/app/(app)/customers/export-action";
 import OverviewPage from "@/app/(app)/overview/page";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
-import { 搜客户, 取客户选项 } from "@/app/(app)/customers/[id]/pick";
+import { 搜客户, 取客户选项 } from "@/actions/customer-pick";
 import { getBusiness } from "@/lib/business";
 import { 北京日期 } from "./helpers/beijing-date";
 

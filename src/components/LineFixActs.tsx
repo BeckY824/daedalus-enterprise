@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { App, Input, Modal } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 同意分错线Action, 退回分错线Action } from "@/app/(app)/line-fixes/actions";
+import { 同意分错线Action, 退回分错线Action } from "@/actions/line-fix-actions";
 
 export type 处理对象 = { id: string; 现线?: string; 去线: string; 提交人: string; 客户名?: string };
 

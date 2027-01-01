@@ -22,6 +22,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 线索流失细分详, 细分候选行, 归列容差毫秒 } from "@/lib/biz-core/lost-split";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 看板分列, 流失细分列键, 卡片小字, 拆出的流失of, type 看板卡片 } from "@/lib/project/board";
 import { 字典of, 带流失细分 } from "@/lib/project-core/stage-dict";
 import { 项目现在, 项目一段, type 线索节点格 } from "@/packs/board/ui/overview/project-stats";
@@ -113,7 +114,7 @@ const 合 = (节点: 线索节点格[], k: "count" | "流失" | "判无效" | "�
 
 describe("数据页接上（overview/project-stats.ts）", () => {
   it("瀑布两项 = 结局分布拆出的两个数 = 看板两列；剩下的有无效终判就算判无效（同拆列前）；加起来 = 全部线索流失", async () => {
-    const 板 = await 作为(() => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+    const 板 = await 作为(() => 读项目列表(管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 列们 = 看板分列(板.行, 字典of(true), undefined, 板.看板合计, 板.每列);
     const 列数 = (k: string) => 列们.find((c) => c.列 === k)!.数;
     const 数 = await 作为(() => 项目现在("CNY"));

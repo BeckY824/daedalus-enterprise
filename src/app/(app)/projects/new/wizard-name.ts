@@ -2,7 +2,7 @@
 import { 项目名上限 } from "@/lib/project-core/wizard";
 import { 待补名 } from "@/lib/enterprise/customer-name-rule";
 import { 向导客户地址值, type 向导客户地址 } from "./WizardCustomerAddress";
-import type { 稿 } from "./wizard-draft-type";
+import type { 稿 } from "@/lib/enterprise/wizard-draft-type";
 
 export const 跟着客户名 = (o: 稿) => !o.项目.name.trim() || o.项目.name === o.客户.name.slice(0, 项目名上限);
 

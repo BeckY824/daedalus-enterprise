@@ -14,7 +14,7 @@ import { showUndo } from "@/components/UndoBar";
 import SaveButton from "@/components/SaveButton";
 import { useFormDraft } from "@/components/FormDraft";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
-import { 记项目沟通Action, 读项目客户上一条, 项目沟通须知 } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action, 读项目客户上一条, 项目沟通须知 } from "@/actions/project-followup-actions";
 import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver"; import { 原约提示 } from "@/components/OldAppointment";
 import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
 import { 超时短沟通话of } from "@/lib/biz-core/tri-state-quota";
@@ -35,7 +35,7 @@ import { ProjectOutlined, CheckOutlined, RightOutlined } from "@/components/icon
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 动画行上限 } from "@/components/FlipRows";
 import { 少动 } from "@/lib/reduced-motion";
-import { toggleTask, completePlan } from "@/app/(app)/customers/[id]/actions";
+import { toggleTask, completePlan } from "@/actions/task-actions";
 import { 给人看的错 } from "@/lib/action-error";
 import {
   项目名另写, 待办卡们, 待办卡叫法, 状态of, 复盘待办每页,

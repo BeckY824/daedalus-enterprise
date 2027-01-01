@@ -327,7 +327,7 @@ describe("统计按未收窄范围算：设名单前后汇总数一致（E-1220 
 describe("汇总点开的逐条明细按未收窄列（E-1220 第二条：名单照常列出，行数 = 汇总数）", () => {
   const 项目名们 = async (r: 谁, sp: Record<string, string>) => {
     const { 读项目列表 } = await import("@/lib/project/list");
-    const d = await 以谁的身份(人[r], () => 读项目列表(当(r) as never, sp as never));
+    const d = await 以谁的身份(人[r], () => 读项目列表(当(r) as never, sp as never, 公海超时收回));
     return d.行.map((x) => x.name).sort();
   };
   beforeEach(async () => { await 存(教练范围开关key, true); await 设名单({ 纯教练: ["甲"] }); });
@@ -450,7 +450,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
 
   it("看板「再看一列」和第一列同一口径：汇总点开（dz=1）的名单各列总数 = 总管理；普通看板仍只剩名单里的", async () => {
     const { 读项目列表, 读看板一列 } = await import("@/lib/project/list");
-    const 首 = await 以谁的身份(人.老板, () => 读项目列表(当("老板") as never, { dz: "1" } as never, undefined, { 每列: true, 要列表页: false }));
+    const 首 = await 以谁的身份(人.老板, () => 读项目列表(当("老板") as never, { dz: "1" } as never, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 每列 = (首 as unknown as { 每列?: Map<string, unknown> | Record<string, unknown> }).每列;
     const 键们 = 每列 instanceof Map ? [...每列.keys()] : Object.keys(每列 ?? {});
     expect(键们.length).toBeGreaterThan(0);
@@ -468,7 +468,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
   it("页头「从汇总点开的名单」标签：只给收窄中的教练；别人、开关关着都没有；关掉标签后（连 open / stat / ss / 首页卡一起清）回到收窄", async () => {
     const { 读项目列表 } = await import("@/lib/project/list");
     const { 汇总点开的名单, 去掉汇总标 } = await import("@/lib/biz-core/stats-start-pure");
-    const 看 = (r: 谁, sp: Record<string, string>) => 以谁的身份(人[r], () => 读项目列表(当(r) as never, sp as never));
+    const 看 = (r: 谁, sp: Record<string, string>) => 以谁的身份(人[r], () => 读项目列表(当(r) as never, sp as never, 公海超时收回));
     const 在跟 = { dz: "1", open: "1", stat: "2", ss: "1", f: "key" };
     expect((await 看("纯教练", 在跟)).汇总名单中).toBe(true);
     expect("汇总名单中" in (await 看("纯教练", {}))).toBe(false);
@@ -483,6 +483,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
 
   it("232：首页「还没填签约日期」点开（f=no-sign-date）算汇总名单：纯教练 / 兼销管的教练 / 总管理，N = 点开的条数，教练挂汇总标签", async () => {
     const { 读项目列表 } = await import("@/lib/project/list");
+    const { 公海超时收回 } = await import("@/lib/flows/timeout-reclaim");
     const { 数未填签约日期 } = await import("@/lib/project/home-cards-db");
     const { 汇总点开的名单 } = await import("@/lib/biz-core/stats-start-pure");
     expect(汇总点开的名单({ f: "no-sign-date" })).toBe(true);
@@ -490,7 +491,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
       await raw.project.create({ data: { name: 名, customerId: 客户id, ownerId: 人[属], creatorId: 人[属], phase: "订单", node: "生产备货" } });
     for (const r of ["纯教练", "兼销管", "老板"] as const) {
       const n = await 以谁的身份(人[r], () => 数未填签约日期(当(r)));
-      const 单 = await 以谁的身份(人[r], () => 读项目列表(当(r) as never, { f: "no-sign-date" } as never));
+      const 单 = await 以谁的身份(人[r], () => 读项目列表(当(r) as never, { f: "no-sign-date" } as never, 公海超时收回));
       expect([r, n, 单.总数]).toEqual([r, 单.总数, 单.总数]);
       expect(n).toBeGreaterThan(0);
       expect("汇总名单中" in 单).toBe(r !== "老板");

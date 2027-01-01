@@ -8,7 +8,7 @@ import { 我写的沟通, 汇总按档收 } from "@/lib/enterprise/pool-line-own
 import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 按客户打过码 } from "@/lib/biz-core/name-mask";
-import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
+import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/lib/biz-core/follow-history-query";
 
 export type FollowHistoryCursor = { occurredAt: string; id: string };
 const validId = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length <= 256;

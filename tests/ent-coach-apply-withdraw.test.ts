@@ -32,6 +32,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 申请入组, 待我批的申请, 批入组申请, 撤回入组申请, 加组员 } from "@/lib/project/db";
 import { 入组申请有效天 } from "@/lib/project-core/db";
+import { notify } from "@/lib/enterprise/notify";
 
 const 叠 = "ap_stack"; // project_ops + coach
 const 纯教 = "ap_coach"; // coach
@@ -117,7 +118,7 @@ describe("入组申请：结局项目、撤回与同时处理（P-教练-28 12-1
     const p = await 项("直接拉", 他);
     await 申请(纯教, p.id);
     await raw.project.update({ where: { id: p.id }, data: { result: "丢单" } });
-    const r = await 作为(他, () => 加组员(我(他), p.id, 纯教));
+    const r = await 作为(他, () => 加组员(我(他), p.id, 纯教, undefined, notify));
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("已经结束") });
     expect((r as { 批申请于?: number }).批申请于).toBeUndefined();
     expect(await 行(p.id, 纯教)).toBeNull();
@@ -135,7 +136,7 @@ describe("入组申请：结局项目、撤回与同时处理（P-教练-28 12-1
       await raw.entCustomerMerge.create({ data: { kind: "项目", fromId: p.id, intoId: 留.id, status: "已合并", byUserId: 老板, fromName: p.name, detail: JSON.stringify({ 留下名: "留下的" }), at: new Date() } });
     }
     expect(await 作为(他, () => 批入组申请(我(他), 甲行.id, true))).toMatchObject({ ok: false, 已清掉: true, error: expect.stringContaining("已并入「留下的」") });
-    expect(await 作为(他, () => 加组员(我(他), p3.id, 纯教))).toMatchObject({ ok: false, error: expect.stringContaining("已并入「留下的」") });
+    expect(await 作为(他, () => 加组员(我(他), p3.id, 纯教, undefined, notify))).toMatchObject({ ok: false, error: expect.stringContaining("已并入「留下的」") });
     const 新 = await 项("被并丁", 他);
     await raw.project.update({ where: { id: 新.id }, data: { result: "重复线索" } });
     await raw.entCustomerMerge.create({ data: { kind: "项目", fromId: 新.id, intoId: 留.id, status: "已合并", byUserId: 老板, fromName: 新.name, detail: JSON.stringify({ 留下名: "留下的" }), at: new Date() } });

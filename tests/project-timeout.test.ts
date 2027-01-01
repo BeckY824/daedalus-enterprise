@@ -13,7 +13,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 公海超时收回, 超时预览, 记项目沟通 } from "@/lib/project/db";
+import { 公海超时收回, 超时预览 } from "@/lib/flows/timeout-reclaim"; import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 超时回收日, 节点超时天数, 已超时, 超时理由, 超时起点, 计时起点, 是超时自动转痕, 超时自动转理由, 系统 } from "@/lib/project-core/timeout";
 import { 即将逾期的项目 } from "@/lib/project/home-cards-db";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";

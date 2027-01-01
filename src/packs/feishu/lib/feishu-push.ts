@@ -32,7 +32,7 @@ import { 读机器人配置 } from "@/packs/feishu/lib/feishu-bot";
 import { 推送先后, 发货待办通知种类, 推送卡住分钟 } from "@/lib/enterprise/notice-kinds";
 import { 是岗位账号 } from "@/lib/biz-core/post-account";
 import { 发前拼卡, 汇总记号 } from "@/packs/feishu/lib/feishu-notice-card";
-import { 有放弃参数, 去放弃参数 } from "@/lib/enterprise/lead-giveup-core";
+import { 有放弃参数, 去放弃参数 } from "@/lib/biz-core/giveup-link";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 import { 飞书推送开关键 } from "@/lib/settings-pack-words";

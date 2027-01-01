@@ -20,11 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 造本人, 造客户, 结局, 造商机 } from "./r2-data-helpers";
 import { saveCustomer, deleteCustomers, saveContract, patchCustomer } from "@/app/(app)/customers/actions";
-import {
-  saveFollowUp, deleteFollowUp, saveTask, toggleTask, deleteTask,
-  savePlan, deletePlan, completePlan, saveContact, deleteContact, restoreContact,
-  detachContact, undoDetachContact,
-} from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, deleteFollowUp, saveTask, deleteTask, savePlan, deletePlan, saveContact, deleteContact, restoreContact, detachContact, undoDetachContact } from "@/app/(app)/customers/[id]/actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
 // 商机的保存 / 拖阶段 / 删除撤销入口 2026-11-11 删了（企业版只用项目，走不到），只剩 setOppStatus
 import { setOppStatus } from "@/app/(app)/opportunities/actions";
 import { 执行导入, 撤销批次, type 导入方案 } from "@/app/(app)/customers/import-actions";

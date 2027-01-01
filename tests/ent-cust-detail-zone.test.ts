@@ -35,7 +35,7 @@ import ProjectPage from "@/app/(app)/projects/[id]/page";
 import type { 项目区数据 } from "@/app/(app)/customers/[id]/ProjectZone";
 import { 转走回执条 } from "@/app/(app)/customers/[id]/ProjectZone";
 import { renderToStaticMarkup } from "react-dom/server";
-import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 读项目区, 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
 import { 项目链接们 } from "@/lib/biz-core/project-links";
 

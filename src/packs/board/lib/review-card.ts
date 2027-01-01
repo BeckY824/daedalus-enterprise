@@ -30,7 +30,7 @@ import { 原负责人回避 } from "@/lib/project-core/pool-owner";
 import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
 import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 露客户 } from "@/lib/project-core/db";
-import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 计入别币, 订单展示金额含来源, 订单金额列of, type 带别币金额 } from "@/lib/project/order-amount";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 结算开着 } from "@/lib/project-core/settle-switch";

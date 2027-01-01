@@ -30,7 +30,7 @@ import { 企划线索计数key, 月份, 月初of, 计不计数, 满了, 有配�
 import { 建组织 } from "@/lib/project-core/org-core";
 import { 规则 } from "@/lib/biz-core/rules";
 import { saveLead } from "@/app/(app)/leads/actions";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 进公海关待办尾 } from "@/lib/project-core/pool-rules";
 import { 存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 合上改动, 默认组织规则 } from "@/lib/project-core/org-rules";

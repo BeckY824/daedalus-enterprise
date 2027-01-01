@@ -17,7 +17,7 @@ const 桩: Plugin = { name: "why-off", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/customers\/pool-actions$/, "export const 批准放回=async()=>({ok:true,批了:1,没成:[]}),驳回放回=async()=>({ok:true});");
   stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, "export const 手填回款汇率=async()=>({ok:true}),重取回款汇率=async()=>({ok:true,取到:true});");
-  stub(/^\.\/pick$/, "export const 搜客户=async()=>[];");
+  stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[];");
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
   stub(/^\.\/contract-actions$/, "export const 建合同Action=async()=>({ok:true}),改合同Action=建合同Action,作废合同Action=建合同Action;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

@@ -21,7 +21,7 @@ import { 原底价名 } from "@/lib/project-core/settle-names";
 import { 待配比例话 } from "@/lib/project-core/commission-rate-words";
 import { 两位, 低于底价, 有效底价, 固定行说明, 溢价比例话, 分配问题, 更正问题, 更正原因上限, type 提成卡, type 提成算式, type 分配 } from "@/packs/finance/lib/commission";
 import { 存项目底价, 存提成分配, 更正实际提成 } from "@/packs/finance/ui/projects/commission-actions";
-import { 标项目提成已线下结清, 判项目提成待判定 } from "@/app/(app)/projects/actions";
+import { 标项目提成已线下结清, 判项目提成待判定 } from "@/actions/project-settle-actions";
 import { 线下结清文案, 待判定文案, 异常不计文案 } from "@/lib/project-core/commission-offline-words";
 import SaveButton from "@/components/SaveButton";
 import CountUp from "@/components/CountUp";

@@ -25,7 +25,8 @@ import { 新建后定线, 写流转线 } from "@/lib/enterprise/flow-line";
 import { 分配线索, 定时分出去 } from "@/app/(app)/leads/assign-actions";
 import { 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
-import { 放回公海, 领取公海项目 } from "@/lib/project/db";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 
 describe("纯函数", () => {
   const 行 = (userId: string, bizRole: string, line: string | null = null) => ({ userId, deptId: null, bizRole, line, managerId: null, dottedManagerId: null });

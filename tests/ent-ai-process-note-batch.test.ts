@@ -31,7 +31,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 注入授权读取 } from "@/lib/capability";
 import { X读进程 } from "@/lib/agent/process-notes";
-import { 批读进程 } from "@/app/(app)/projects/[id]/load-process";
+import { 批读进程 } from "@/lib/project/load-process";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 

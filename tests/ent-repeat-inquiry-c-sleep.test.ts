@@ -27,7 +27,7 @@ import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import { 出口C沉睡预告话 } from "@/lib/enterprise/repeat-inquiry";
-import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
+import { 确认重复咨询 } from "@/actions/number-actions";
 import { 走重复咨询分支 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 // 固定在 2000 年：库里 createdAt 默认走真钟，固定时刻早于它，「撞号记录 24 小时内」这类判断才不会随跑的日子变

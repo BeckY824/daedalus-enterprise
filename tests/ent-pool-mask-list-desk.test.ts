@@ -15,6 +15,7 @@ import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 配置键, 开关键, 复制默认 } from "@/packs/coach/lib/coach-desk-rules";
 import { 读教练台 } from "@/packs/coach/lib/coach-desk-db";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");
 const 前 = (天: number) => new Date(现在.getTime() - 天 * 86400_000);
@@ -60,7 +61,7 @@ afterAll(() => prisma.$disconnect());
 describe.each([["客户在公海", true, 码文, 码], ["都不在公海", false, 文, 号]] as const)("%s", (_名, 客户在, 要, 要号) => {
   it("项目列表：异常原因、验证结果、验证全文", async () => {
     await 造(客户在);
-    const { 行 } = await 用(主管, () => 读项目列表(我(主管) as never, {}));
+    const { 行 } = await 用(主管, () => 读项目列表(我(主管) as never, {}, 公海超时收回));
     expect(行).toHaveLength(1);
     expect.soft(行[0].exceptionReason).toBe(要);
     expect.soft(行[0].验证结果).toBe(`初验无效 · ${要}`);

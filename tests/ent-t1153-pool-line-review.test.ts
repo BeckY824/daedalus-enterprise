@@ -32,9 +32,9 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 全局搜索 } from "@/actions/global-search";
-import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
+import { 搜客户 } from "@/actions/customer-pick";
 import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
-import { 查号码 } from "@/app/(app)/customers/number-actions";
+import { 查号码 } from "@/actions/number-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 认客户 } from "@/lib/agent/direct-write";
 import { 查重领取, 查重领取框数据 } from "@/app/(app)/customers/pool-actions";

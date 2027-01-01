@@ -164,12 +164,13 @@ import { 链表统计保鲜 } from "./reply-overdue-stats";
 import { 读组织于, 权限组织 } from "@/lib/biz-core/org";
 import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别们of, type 组织 } from "@/lib/project-core/org-core";
 import { 只留销售 } from "@/lib/biz-core/assign-line";
-import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰, 在夜里, 在夜里时段, 每份都在夜里, 在途算, 逐份顺延 } from "@/lib/biz-core/cn-workday";
+import { 是工作日, 北京日, 北京时刻话, 前一天, 刷新公司自定日, 在夜里, 在夜里时段, 每份都在夜里, 在途算 } from "@/lib/biz-core/cn-workday";
 import { 攒已记, type 汇总种 } from "./digest-round";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 客户跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { 读周末钟, 他休息日照常, type 周末钟 } from "./weekend-clock";
-import { 京偏, 不执行钟, 顺延钟 } from "@/lib/biz-core/rest-clock";
+import { 顺延钟 } from "@/lib/biz-core/rest-clock";
+import { 超时提醒分钟, 超时转出分钟, 不执行, 顺延到可执行, 重新起算于, 超时提醒到期, 超时转出安排, 超时转出到期, 该做, 首条步分钟, 首条提醒到期, 首条转出到期, 顺延后收回于, 首条该做 } from "@/lib/biz-core/overdue-clock";
 
 /**
  * 总开关 = 组织规则「超时未跟进自动转」（rules-table.ts，设置 → 组织架构里系统管理员拨，默认开）。
@@ -178,10 +179,6 @@ import { 京偏, 不执行钟, 顺延钟 } from "@/lib/biz-core/rest-clock";
  * 不会一打开就把关着期间、或打开以前分的一口气转走
  */
 export const 超时自动转开着 = (): Promise<boolean> => 规则开着("超时自动转");
-/** 计时起点（指定回复时间 / 接手）往后多少分钟发超时提醒；起点落夜里的从 08:30 起算往后这么多分钟（= 09:30）；起算 + 1 小时落夜里的直接 08:30 提醒（E-978 更正） */
-export const 超时提醒分钟 = 60;
-/** 超时提醒实际发出后再过多少分钟自动转（顺延到 08:30 提醒的 = 09:00 转，5B） */
-export const 超时转出分钟 = 30;
 /** 起链最多往回看几天的超时基准（上线、停机很久时老数据不一口气全转）：填了指定回复时间的（按时） */
 export const 起链往回看天 = 3;
 /** 没填指定回复时间、按分配时刻起算的（11-20 用户定）：分配时刻在这几天里的才起链，更早的由超时回收 / 三态兜底 */
@@ -262,27 +259,6 @@ export function 被指定者照常(p: { 按分配: boolean }, since: Date, 基: 
   return !p.按分配 && since.getTime() === 基.getTime() && 在途算(基, () => 每份都在夜里(基));
 }
 
-/**
- * 不执行的时段（客户 11-21 方案 B）：北京夜里（22:00–08:30），或这一天不上班（周末、法定节假日整天；调休上班的周六周日照常，cn-workday.ts）
- */
-export function 不执行(t: Date, 夜里照常 = false): boolean {
-  return (!夜里照常 && 在夜里(t)) || !是工作日(北京日(t));
-}
-
-/**
- * 落在不执行时段的顺延到下一个工作日（北京）早上 08:30；能执行的原样。
- * 夜里过了零点、当天上班 = 当天 08:30；22 点以后、或白天落在休息日 = 从第二天起找第一个上班的日子
- */
-export const 顺延到可执行 = (始: Date, 夜里照常 = false): Date => 逐份顺延(始, (t) => {
-  if (!不执行(t, 夜里照常)) return t;
-  const 止 = 读免打扰().止;
-  let 日 = 北京日(t);
-  const 墙 = new Date(t.getTime() + 京偏);
-  if (墙.getUTCHours() + 墙.getUTCMinutes() / 60 >= 止) 日 = 下一天(日);
-  while (!是工作日(日)) 日 = 下一天(日);
-  return new Date(Date.UTC(+日.slice(0, 4), +日.slice(5, 7) - 1, +日.slice(8, 10)) + 止 * 3_600_000 - 京偏);
-});
-
 type 两格 = { replyStartAt: Date | null; replyEndAt: Date | null };
 
 /** 超时基准（按时）：结束，没填结束用开始；都没填 = null（没填的按 分配基准） */
@@ -347,91 +323,6 @@ export function 在起链窗口(基: Date, 按分配: boolean, 现在: Date): bo
 /** 建的人建档那一刻随手记的那条（E-843 起三处判定不再排除建档首条，按是否有效判；此函数现已无 src 调用方，留作旧数据核对）：建的人记的、和项目建档相差不到 建档随手记秒 秒 */
 export const 建档随手记 = (f: { ownerId: string; createdAt: Date }, p: { creatorId: string; createdAt: Date }): boolean =>
   f.ownerId === p.creatorId && Math.abs(f.createdAt.getTime() - p.createdAt.getTime()) < 建档随手记秒 * 1000;
-/**
- * 顺延后重新计时（11-22）：落在不执行时段的时刻 → 下一个工作日 08:30（重新起算的那一刻）；能执行的原样。
- * 和 顺延到可执行 同一个算法，单独起名是为了读的人分得清：这一刻是「重新起算」，不是「顺延着执行」
- */
-export const 重新起算于 = (t: Date, 夜里照常 = false): Date => 顺延到可执行(t, 夜里照常);
-
-/**
- * 计时起点 → 超时提醒该发的时刻（11-22 顺延后重新计时）：
- *   - 起点落在不执行时段（夜里、周末、法定节假日分来 / 接手）= 从下一个工作日 08:30 起算
- *   - 起算 + 1 小时落在不执行时段（如 21:30 分来）= 次日（工作日）08:30 直接提醒（E-978 更正），09:00 收回
- *   - 都在工作时段 = 起点 + 1 小时，照旧
- */
-export function 超时提醒到期(起点: Date, 夜里照常 = false): Date {
-  const 到 = new Date(重新起算于(起点, 夜里照常).getTime() + 超时提醒分钟 * 分);
-  return 不执行(到, 夜里照常) ? 重新起算于(到, 夜里照常) : 到; // E-978 更正：夜里顺延的落点 = 次日（工作日）08:30 直接提醒，不再重新起算 +1 小时
-}
-
-/**
- * 超时提醒发出以后下一步（11-22 顺延后重新计时）：
- *   - 提醒 + 30 分钟在工作时段 = 到点转（种 转）
- *   - 提醒 + 30 分钟落在不执行时段（如 21:45 提醒、22:15 该转）= 不顺延着转：下一个工作日 08:30（重计于）重新起算，
- *     08:30 再发一次超时提醒（种 再提醒，正文注明顺延后重新计时）；那次提醒发出后照这里再算一遍 = 09:00 转
- */
-export type 转出安排 = { 种: "转"; 时: Date } | { 种: "再提醒"; 时: Date; 重计于: Date };
-export function 超时转出安排(提醒于: Date, 夜里照常 = false): 转出安排 {
-  const 到 = new Date(提醒于.getTime() + 超时转出分钟 * 分);
-  if (!不执行(到, 夜里照常)) return { 种: "转", 时: 到 };
-  // E-978 5B：夜里该收回的，次日（工作日）免打扰结束那刻（默认 08:30）先提醒一次，再过 30 分钟（09:00）仍没跟进才收回
-  const 重计于 = 重新起算于(到, 夜里照常);
-  return { 种: "再提醒", 时: 重计于, 重计于 };
-}
-
-/**
- * 超时提醒实际发出的时刻 → 预计自动转走的时刻（提醒正文「X 前还没记就转」、首页放弃条倒计时用）：
- * 转出要顺延的 = 顺延那天 08:30 再提醒 + 30 分钟 = 09:00
- */
-export function 超时转出到期(提醒于: Date, 夜里照常 = false): Date {
-  const 安排 = 超时转出安排(提醒于, 夜里照常);
-  return 安排.种 === "转" ? 安排.时 : new Date(安排.时.getTime() + 超时转出分钟 * 分);
-}
-
-/**
- * 现在该走哪一步：夜里、周末、法定节假日什么都不做；没发超时提醒 → 到期就提醒；发过 → 到期就转，
- * 转出落在不执行时段的 → 下一个工作日 08:30 再提醒（再提醒），再过 30 分钟才转（见 超时转出安排）
- */
-export function 该做(s: { since: Date; overdueAt: Date | null }, 现在: Date, 夜里照常 = false): "提醒" | "再提醒" | "转" | null {
-  if (不执行(现在, 夜里照常)) return null;
-  if (!s.overdueAt) return 现在.getTime() >= 超时提醒到期(s.since, 夜里照常).getTime() ? "提醒" : null;
-  const 安排 = 超时转出安排(s.overdueAt, 夜里照常);
-  return 现在.getTime() >= 安排.时.getTime() ? 安排.种 : null;
-}
-
-/**
- * E-843 首条有效统一超时（替掉上面 1 小时 + 30 分钟 和 4 个工作小时两套）：拿到线索（自建、自领、分配、转来）后，
- * 第一条有效沟通不再计超时；没记 / 无效 = 起算 30 分钟提醒、60 分钟再提醒、90 分钟收回。每一步 = 上一步实际发出的时刻 + 30 分钟，
- * 落在夜里 / 周末 / 节假日（不执行）的推到下一个工作日 08:30，之后每步接着往后算：21:50 拿到 → 08:30 提醒、09:00 再提醒、09:30 收回。
- * 起点本身在不执行时段 = 从下一个工作日 08:30 起算。库里 overdueAt = 第一次提醒发出时刻，overdue2At = 第二次提醒发出时刻。
- * 上面的 超时提醒到期 / 超时转出安排 / 该做：线索核实超时（lead-verify-timeout.ts）在用；
- * 客户约了回复时间的线索（链项目.按分配 === false，E-848 第三条原话「客户约了回复时间的，照旧从约定时间起算 1 小时，不改」）也走它们：
- * 约定时间 +1 小时提醒、再 +30 分钟收回，没有第二次提醒，起链窗口 60 分钟。30/60/90 只给按分配和自建 / 自领（含历史起算、驳回重计）
- */
-export const 首条步分钟 = 30;
-export const 首条步后 = (前: Date, 休息日照常 = false): Date => {
-  const t = new Date(前.getTime() + 首条步分钟 * 分);
-  return 不执行钟(t, 休息日照常) ? 顺延钟(t, 休息日照常) : t;
-};
-export const 首条提醒到期 = (起点: Date, 休息日照常 = false): Date => 首条步后(顺延钟(起点, 休息日照常), 休息日照常);
-/** E-978 5B：第二次提醒 + 30 分钟落在不执行时段 = 次日 08:30 先提醒一次，09:00 仍没跟进才收回；不落在 = 照旧 +30 分钟 */
-export const 收回落点 = (第二次提醒: Date, 休息日照常 = false): Date => {
-  const t = new Date(第二次提醒.getTime() + 首条步分钟 * 分);
-  return 不执行钟(t, 休息日照常) ? new Date(顺延钟(t, 休息日照常).getTime() + 首条步分钟 * 分) : t;
-};
-export const 首条转出到期 = (s: { overdueAt: Date; overdue2At?: Date | null }, 休息日照常 = false): Date => 收回落点(s.overdue2At ?? 首条步后(s.overdueAt, 休息日照常), 休息日照常);
-/** 没联系上（T-1815）：那次提醒发在 起（落在不执行时段的先顺到能发的那一刻），过 30 分钟收回；夜里、休息日按各自那只钟顺 */
-export const 顺延后收回于 = (按分配: boolean, 起: Date, 照常: boolean, 休息日照常: boolean): Date =>
-  (按分配 ? 收回落点(顺延钟(起, 休息日照常), 休息日照常) : 超时转出到期(顺延到可执行(起, 照常), 照常));
-export type 首条步 = "提醒" | "再提醒" | "晨提醒" | "转";
-export function 首条该做(s: { since: Date; overdueAt: Date | null; overdue2At?: Date | null }, 现在: Date, 休息日照常 = false): 首条步 | null {
-  if (不执行钟(现在, 休息日照常)) return null;
-  if (!s.overdueAt) return 现在.getTime() >= 首条提醒到期(s.since, 休息日照常).getTime() ? "提醒" : null;
-  if (!s.overdue2At) return 现在.getTime() >= 首条步后(s.overdueAt, 休息日照常).getTime() ? "再提醒" : null;
-  // 收回那一步落在不执行时段：次日 08:30 先发「晨提醒」（发出后 overdue2At 记成这一刻，之后 +30 分钟 = 09:00 才转）
-  if (不执行钟(new Date(s.overdue2At.getTime() + 首条步分钟 * 分), 休息日照常)) return 现在.getTime() >= 首条步后(s.overdue2At, 休息日照常).getTime() ? "晨提醒" : null;
-  return 现在.getTime() >= 首条步后(s.overdue2At, 休息日照常).getTime() ? "转" : null;
-}
 
 /**
  * 首次跟进链这一位的钟口径（1213A-69）：钟 = 周末钟（weekend-clock.ts；没传 / 总开关关 = 全部照旧），人 = 链上现在的持有人（负责人）。

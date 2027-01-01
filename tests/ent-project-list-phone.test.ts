@@ -30,6 +30,7 @@ import CustomersPage from "@/app/(app)/customers/page";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表, 读看板一列, 看板卡片版 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 
 type 人 = { id: string; name: string; role: string };
 const 人们: Record<string, 人> = {};
@@ -41,7 +42,7 @@ const 公海客号 = "13500004444";
 const 读 = async (谁: 人, sp: Record<string, string> = {}) => {
   mocks.user = { ...mocks.user, id: 谁.id, name: 谁.name, role: 谁.role };
   忘掉企业版范围();
-  return 以谁的身份(谁.id, () => 读项目列表(谁, { pageSize: "100", ...sp }));
+  return 以谁的身份(谁.id, () => 读项目列表(谁, { pageSize: "100", ...sp }, 公海超时收回));
 };
 const 电话们 = async (谁: 人, sp: Record<string, string> = {}) => Object.fromEntries((await 读(谁, sp)).行.map((r) => [r.name, r.phone]));
 
@@ -151,7 +152,7 @@ describe("项目行联系电话", () => {
     mocks.user = { ...mocks.user, id: 人们.甲.id, name: 人们.甲.name, role: 人们.甲.role };
     忘掉企业版范围();
     记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
-    const d = await 以谁的身份(人们.甲.id, () => 读项目列表(人们.甲, {}, undefined, { 每列: true, 要列表页: false }));
+    const d = await 以谁的身份(人们.甲.id, () => 读项目列表(人们.甲, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 列 = await 以谁的身份(人们.甲.id, () => 读看板一列(人们.甲, {}, "潜客培育", 0, 20));
     await 都等齐(记.们, 记.句); 记.开 = false;
     const 卡 = [...Object.values(d.每列 ?? {}).flat(), ...(列?.行 ?? [])];
@@ -167,7 +168,7 @@ describe("项目行联系电话", () => {
     mocks.user = { ...mocks.user, id: 人们.戊.id, name: "戊", role: "SALES" };
     忘掉企业版范围();
     记.开 = true; await 都等齐(记.们, 记.句); 记.句 = []; 记.参 = [];
-    const d = await 以谁的身份(人们.戊.id, () => 读项目列表(人们.戊, { pageSize: "10", page: "2" }, undefined, { 每列: true, 要列表页: true }));
+    const d = await 以谁的身份(人们.戊.id, () => 读项目列表(人们.戊, { pageSize: "10", page: "2" }, 公海超时收回, undefined, { 每列: true, 要列表页: true }));
     await 都等齐(记.们, 记.句); 记.开 = false;
     const 页客户 = d.行.map((r) => r.customerId).sort();
     expect(页客户.length).toBe(5);

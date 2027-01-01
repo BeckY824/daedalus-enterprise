@@ -24,8 +24,10 @@ import { 以谁的身份, 忘掉企业版范围, 回避名单上限 } from "@/li
 import { 规则 } from "@/lib/biz-core/rules";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 没业务角色不能领话, 只读角色话 } from "@/lib/biz-core/permissions";
-import { 放回公海, 领取公海项目 } from "@/lib/project/db";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 客户页签数 } from "@/lib/enterprise/pool-db";
 import { 关键词分页 } from "@/app/(app)/customers/query";
@@ -74,8 +76,8 @@ async function 看(u: 人, c: string, p: string) {
     return {
       客户列表: 全部.some((x) => x.id === c),
       客户详情: !!(await prisma.customer.findUnique({ where: { id: c }, select: { id: true } })),
-      项目列表: (await 读项目列表(u, {})).行.some((r) => r.id === p),
-      项目公海: (await 读项目列表(u, { pool: "1" })).行.some((r) => r.id === p),
+      项目列表: (await 读项目列表(u, {}, 公海超时收回)).行.some((r) => r.id === p),
+      项目公海: (await 读项目列表(u, { pool: "1" }, 公海超时收回)).行.some((r) => r.id === p),
       项目详情: !!(await prisma.project.findUnique({ where: { id: p }, select: { id: true } })),
       公海页客户: 公海页.some((r) => r.种 === "客户" && r.customerId === c),
       // 客户跟着进了公海时合成一行（种 = 客户，projectId = 这个项目）；客户还归别人时单独一行

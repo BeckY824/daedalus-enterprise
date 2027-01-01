@@ -21,7 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 查号码, 恢复无效并重查 } from "@/app/(app)/customers/number-actions";
+import { 查号码, 恢复无效并重查 } from "@/actions/number-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 查重提示 } from "@/lib/biz-core/contact-format";
 import { applyProposal } from "@/app/(app)/dashboard/apply";

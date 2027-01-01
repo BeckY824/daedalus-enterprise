@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 查号码 } from "@/app/(app)/customers/number-actions";
+import { 查号码 } from "@/actions/number-actions";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 查重提示 } from "@/lib/biz-core/contact-format";

@@ -10,8 +10,9 @@ import { 置顶 } from "@/lib/biz-core/recent-pick";
 import { AutoComplete, Input } from "antd";
 import { 地址国家选项, 地址国家过滤, 国内摆法 } from "@/components/AddressInput";
 import { 国内叫法, 地址叫法, 地址每格上限, type 客户地址 } from "@/lib/biz-core/customer-v2";
+import type { 向导客户地址 } from "@/lib/enterprise/wizard-draft-type";
 
-export type 向导客户地址 = Pick<客户地址, "addrCountry" | "addrProvince" | "addrCity">;
+export type { 向导客户地址 };
 
 /** 交给 saveCustomer 企业资料 / 分配方向的三格：全空 = null（不交）；国外不交省（同新建客户页，国外只记国家 + 城市） */
 export function 向导客户地址值(a: Partial<向导客户地址> | null | undefined): 向导客户地址 | null {

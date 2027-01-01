@@ -27,6 +27,11 @@ export const 项目移交桩: [RegExp, string][] = [
   [/(^|\/)handover-actions$/, "src/app/(app)/customers/handover-actions.ts"],
 ];
 
+/** 动作文件拆成几份后，界面用例仍用一段桩接这几份（匹配式把新文件名一起写上）：补导出时把拆出去那几份的名字也算上（T-1798） */
+const 拆出去的: Record<string, string[]> = {
+  "src/app/(app)/projects/actions.ts": ["src/actions/project-followup-actions.ts"],
+};
+
 /** 去掉注释，免得注释里的 export 被当真 */
 const 去注释 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1");
 
@@ -72,6 +77,6 @@ function 桩已导出(代码: string): string[] {
  */
 export function 补全动作桩(仓库内路径: string, 手写 = "", 默认 = 空跑): string {
   const 已有 = new Set(桩已导出(手写));
-  const 补 = 文件导出名(仓库内路径).filter((n) => !已有.has(n));
+  const 补 = [...new Set([仓库内路径, ...(拆出去的[仓库内路径] ?? [])].flatMap(文件导出名))].filter((n) => !已有.has(n));
   return `${手写}${手写.trim() && !/;\s*$/.test(手写) ? ";" : ""}${补.map((n) => (n === "default" ? `export default ${默认};` : `export const ${n}=${默认};`)).join("")}`;
 }

@@ -45,7 +45,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 读沟通附件们 } from "@/lib/enterprise/tri-state-attach";
 import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 读占位词 } from "@/lib/biz-core/judge-words";

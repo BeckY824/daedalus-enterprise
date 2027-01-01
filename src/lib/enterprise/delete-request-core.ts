@@ -17,7 +17,7 @@ import { 核手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
 import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { notify } from "./notify";
-import { 记原因待归 } from "./reason-class-run";
+import { 记原因待归 } from "@/lib/biz-core/reason-enroll";
 
 export const 删除申请状态 = { 待: "待处理", 同意: "已同意", 拒绝: "已拒绝", 撤回: "已撤回", 作废: "已作废", 直接: "直接删除" } as const;
 export type 删除种类 = "customer" | "project";

@@ -34,7 +34,7 @@ import { 客户状态自动 } from "@/lib/biz-core/cust-status-auto-db";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 核手填原因 } from "@/lib/biz-core/reason-text";
 import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
-import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
+import { 记原因待归, 请归原因 } from "@/lib/biz-core/reason-enroll";
 import { 只有总管理能删话, 回收站保留天数 } from "@/lib/enterprise/soft-delete";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 处理页列们 } from "@/lib/flows/delete-request-list";

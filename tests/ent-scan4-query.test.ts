@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
-import { 查号码, 查客户名, 从回收站捞回 } from "@/app/(app)/customers/number-actions";
+import { 查号码, 查客户名, 从回收站捞回 } from "@/actions/number-actions";
 import { 键指纹, 扫库检测开关key, 记查询, 等记录落库 } from "@/lib/enterprise/scan-query";
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { beijingDay } from "@/lib/business-clock";

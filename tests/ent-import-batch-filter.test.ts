@@ -27,6 +27,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 
 const 增量 = "xbm-incr-20261119";
@@ -74,7 +75,7 @@ let 老板: 人, 销售: 人, 主管: 人;
 let 公海客户: string, 普通客户: string;
 
 const 设 = (谁: 人) => { mocks.user = { ...mocks.user, id: 谁.id, name: 谁.name, role: 谁.role }; };
-const 列表总数 = async (谁: 人, sp: Record<string, string>, 阶段?: "线索") => { 设(谁); return (await 以谁的身份(谁.id, () => 读项目列表(谁, sp, 阶段))).总数; };
+const 列表总数 = async (谁: 人, sp: Record<string, string>, 阶段?: "线索") => { 设(谁); return (await 以谁的身份(谁.id, () => 读项目列表(谁, sp, 公海超时收回, 阶段))).总数; };
 
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -217,9 +218,9 @@ describe("卡片点进列表，条数对得上", () => {
     // 排掉：没批次的照列
     expect(await 列表总数(老板, { batch: `-${增量}` }, "线索")).toBe((await 列表总数(老板, {}, "线索")) - 2);
     // 回显给页头标签；认不出的不回显、不筛
-    const d = await 以谁的身份(老板.id, () => 读项目列表(老板, { batch: `-${增量}` }));
+    const d = await 以谁的身份(老板.id, () => 读项目列表(老板, { batch: `-${增量}` }, 公海超时收回));
     expect(d.filters.batch).toBe(`-${增量}`);
-    const 乱 = await 以谁的身份(老板.id, () => 读项目列表(老板, { batch: "x y" }));
+    const 乱 = await 以谁的身份(老板.id, () => 读项目列表(老板, { batch: "x y" }, 公海超时收回));
     expect(乱.filters.batch).toBe("");
     expect(乱.总数).toBe(await 列表总数(老板, {}));
 

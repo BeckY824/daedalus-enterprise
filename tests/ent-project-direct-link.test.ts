@@ -32,7 +32,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
-import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 改直达链接们, 补项目去 } from "@/lib/project/customer-detail-direct"; import { 项目链接们, 项目页地址 } from "@/lib/biz-core/project-links";
 import { 读我的通知 } from "@/actions/notice-actions";
 import { 缺沟通of } from "@/packs/board/lib/review-extras-db";

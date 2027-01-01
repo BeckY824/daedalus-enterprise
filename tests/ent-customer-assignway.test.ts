@@ -19,7 +19,7 @@ import { 分配线索, 自动分配线索, 撤销自动分配, type 自动分配
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { assignSalesOwner, saveCustomer, 撤销改负责人 } from "@/app/(app)/customers/actions";
 import { 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
-import { 领取公海项目 } from "@/lib/project/db";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 企业字典 } from "@/lib/biz-core/dict";
 import { 推导客户分配 } from "@/lib/biz-core/assign-derive";

@@ -25,7 +25,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 沟通附件删权of, 沟通附件超时话, 附件带删权 } from "@/lib/enterprise/follow-attach-del";

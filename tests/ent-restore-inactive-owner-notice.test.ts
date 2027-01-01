@@ -22,7 +22,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
-import { 从回收站捞回 } from "@/app/(app)/customers/number-actions";
+import { 从回收站捞回 } from "@/actions/number-actions";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 恢复进公海理由 } from "@/lib/offboard-db";
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";

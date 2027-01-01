@@ -6,7 +6,7 @@ import { useBusiness } from "@/lib/business-client";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { smartTime } from "@/lib/utils";
 import { 截止说法 } from "@/lib/deadline";
-import { 搜客户, 取客户近况, type 可挑客户, type 客户近况 } from "./pick";
+import { 搜客户, 取客户近况, type 可挑客户, type 客户近况 } from "@/actions/customer-pick";
 
 export type { 客户近况 };
 

@@ -13,7 +13,7 @@
  * 项目所在地（11-02）：选填，四格 + 详细地址，规整同编辑项目；弹窗按所在地给业务线建议，人确认（提交即确认），服务端不按地址改线
  */
 import { 认记号, 只办一次, 占号办, 事务里记, 记回执, type 记号, type 记下的, type 改过了 } from "@/lib/submit-once";
-import { 领取顺带 } from "@/lib/enterprise/claim-carry"; import { 领取 } from "../pool-actions"; import { 记项目沟通Action } from "../../projects/actions";
+import { 领取顺带 } from "@/lib/enterprise/claim-carry"; import { 领取 } from "../pool-actions"; import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 查重领取记沟通, 最近的在推项目, 接着存核记 } from "@/lib/enterprise/dedupe-claim"; import { 名字打码还原 } from "@/lib/name-phone"; import { maskPhone } from "@/lib/utils"; import { 公海打码号 } from "@/lib/pool-phone-mask";
 import { 首条沟通闸 } from "@/lib/biz-core/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/biz-core/follow-contact-gate-words"; import { 建时记进程 } from "@/lib/project-core/process-note";
 import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海 } from "@/lib/project-core/pool-cond";

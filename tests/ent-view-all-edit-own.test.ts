@@ -39,8 +39,9 @@ import { 只能动自己的话, 名下事项够不着 } from "@/lib/enterprise/f
 import { 同事项目标签们 } from "@/lib/enterprise/plan-project-label";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { saveContract } from "@/app/(app)/customers/actions";
-import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
-import { savePlan, deletePlan, completePlan, saveFollowUp, 撤销记一笔, saveTask, toggleTask, deleteTask, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { 取客户近况 } from "@/actions/customer-pick";
+import { savePlan, deletePlan, saveFollowUp, 撤销记一笔, saveTask, deleteTask, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { completePlan, toggleTask } from "@/actions/task-actions";
 
 const 销售A = "e1005_a";
 const 销售B = "e1005_b";

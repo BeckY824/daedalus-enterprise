@@ -51,14 +51,14 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 录音点评开关键, 停用成员录音 } from "@/lib/enterprise/recording/rec-db";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 清理一轮 } from "@/lib/enterprise/recording/rec-housekeep";
 import { 读沟通附件们 } from "@/lib/enterprise/tri-state-attach";
 import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 彻底删除, 清过期, 恢复 } from "@/lib/enterprise/soft-delete";
 import { 标没主的沟通录音 } from "@/lib/enterprise/follow-rec-clean";
-import { 放回公海 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 放弃没发出的录音 } from "@/lib/biz-core/pool-owner";
 import { deleteFollowUp, 撤销记一笔 } from "@/app/(app)/customers/[id]/actions";
 import { 删除项目 } from "@/app/(app)/projects/actions";

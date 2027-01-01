@@ -41,7 +41,7 @@ import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 只看某人话 } from "@/lib/biz-core/permissions";
 import { dayjs } from "@/lib/utils";
-import { 记项目沟通, 加组员, 改项目, 能加组员 } from "@/lib/project/db";
+import { 加组员, 能加组员 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project"; import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 能往项目记沟通, 可记沟通项目们, 核沟通项目 } from "@/lib/biz-core/follow-needs-project";
 import { 卡点权限, 认领卡点, 发卡点预检, 能写卡点 } from "@/lib/biz-core/blocker";
 import { 本人限时改挡 } from "@/lib/enterprise/follow-perm";
@@ -52,6 +52,7 @@ import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
+import { notify } from "@/lib/enterprise/notify";
 
 const 负责人 = "ro_owner", 组员 = "ro_member", 盯的人 = "ro_watcher", 被盯 = "ro_watched";
 const 线总 = "ro_linedir", 线内 = "ro_lineman", 同事 = "ro_peer";
@@ -148,7 +149,7 @@ describe("只看某人进组的项目：能看，写一律拒（P-看-19）", ()
     const org = await 读组织();
     expect(能加组员(我(盯的人), { ownerId: 负责人, pooledAt: null }, org, true)).toBe(false);
     await 作为(盯的人, async () => {
-      expect(await 加组员(我(盯的人), 项目P, 被盯)).toMatchObject({ ok: false });
+      expect(await 加组员(我(盯的人), 项目P, 被盯, undefined, notify)).toMatchObject({ ok: false });
       expect(await 改项目(我(盯的人), 项目P, { name: "改名" } as never)).toMatchObject({ ok: false });
       expect(await 项目附件(项目P)).toHaveProperty("错");
     });

@@ -18,7 +18,8 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 记项目沟通Action, 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 回收站列表, 恢复 } from "@/lib/enterprise/soft-delete";
 import { 规整沟通, 要下一步文字 } from "@/lib/project/wizard";
 import { undoProposal } from "@/app/(app)/dashboard/apply";

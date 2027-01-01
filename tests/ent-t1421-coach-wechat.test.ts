@@ -21,7 +21,7 @@ import { TOOL_MAP } from "@/lib/agent/tools";
 import { 名字在别处 } from "@/lib/agent/find-name";
 import { 微信脱敏器, 联系方式脱敏 } from "@/lib/biz-core/phone-mask";
 import { 公海打码文字 } from "@/lib/pool-phone-mask";
-import { 规整 } from "@/app/(app)/customers/[id]/contact-input";
+import { 规整 } from "@/lib/enterprise/contact-input";
 import { saveContact, saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
 import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 看全部 } from "@/lib/team-scope";

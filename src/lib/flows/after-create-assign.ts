@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import type { requireUser } from "@/lib/auth";
 import { 我能用的分配方式, 挡分配方式, 是分配方式序号, type 分配方式序号 } from "@/lib/biz-core/dict";
-import { 放回公海 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 没设业务角色 } from "@/lib/biz-core/permissions";
 import { 标待分配 } from "@/lib/enterprise/await-assign";

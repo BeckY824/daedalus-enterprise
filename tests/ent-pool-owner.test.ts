@@ -21,7 +21,9 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 放回公海, 领取公海项目, 加组员, 移出组员, 换组员角色, 能加组员 } from "@/lib/project/db";
+import { 加组员, 移出组员, 换组员角色, 能加组员 } from "@/lib/project/db";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
@@ -30,6 +32,7 @@ import { 我回避的公海项目, 原负责人挡着, 清组员快照 } from "@
 import { 历史负责人, 公海无负责人 } from "@/lib/project-core/pool-owner";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 补内贸线 } from "./helpers/seed-line";
+import { notify } from "@/lib/enterprise/notify";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -56,7 +59,7 @@ async function 项目(ownerId: string, customerId: string, name = "一号项目"
 const 定钟 = 20_000 * 86_400_000;
 const 拨钟 = () => { vi.useFakeTimers({ toFake: ["Date"], now: 定钟 }); return new Date(定钟); };
 const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; };
-const 列表 = (u: 人) => { 当(u); return 以谁的身份(u.id, async () => (await 读项目列表(u, { pool: "1" })).行.map((r) => r.id)); };
+const 列表 = (u: 人) => { 当(u); return 以谁的身份(u.id, async () => (await 读项目列表(u, { pool: "1" }, 公海超时收回)).行.map((r) => r.id)); };
 const 公海页项目 = (u: 人) => { 当(u); return 以谁的身份(u.id, async () => (await 读公海页(u, {}, 1, 100)).行.filter((r) => r.种 === "项目").map((r) => r.projectId)); };
 
 beforeEach(async () => {
@@ -81,7 +84,7 @@ afterEach(() => {
 
 describe("公海按客户来源筛不漏客户（11-06 自定义筛选）", () => {
   const 造渠道 = async (name: string) => (await prisma.channel.create({ data: { name, channelOwnerId: 老板.id } })).id;
-  const 按来源 = (u: 人, channelId: string) => { 当(u); return 以谁的身份(u.id, async () => (await 读项目列表(u, { pool: "1", channelId })).行.map((r) => r.id)); };
+  const 按来源 = (u: 人, channelId: string) => { 当(u); return 以谁的身份(u.id, async () => (await 读项目列表(u, { pool: "1", channelId }, 公海超时收回)).行.map((r) => r.id)); };
   const 公海页按来源 = (u: 人, 来源: string) => { 当(u); return 以谁的身份(u.id, async () => (await 读公海页(u, { 来源 }, 1, 100)).行.filter((r) => r.种 === "项目").map((r) => r.projectId)); };
 
   it("公海里同事客户的项目：业务员看不到客户，就不能用客户的来源筛中它；项目自己选的来源能筛；老板都能", async () => {
@@ -273,7 +276,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
   });
 
   it("超时回收进公海：没发出的录音给录的人一条通知「没发出的录音 1 天后删」", async () => {
-    const { 公海超时收回 } = await import("@/lib/project/db");
+    const { 公海超时收回 } = await import("@/lib/flows/timeout-reclaim");
     const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
     invalidateSettingsCache();
@@ -348,7 +351,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
   });
 
   it("超时回收把客户也带进公海：名下跟着进的别的项目，录音的人一样收到通知", async () => {
-    const { 公海超时收回 } = await import("@/lib/project/db");
+    const { 公海超时收回 } = await import("@/lib/flows/timeout-reclaim");
     const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
     invalidateSettingsCache();
@@ -369,7 +372,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
   });
 
   it("超时回收进公海也清组员（快照记在系统名下）", async () => {
-    const { 公海超时收回 } = await import("@/lib/project/db");
+    const { 公海超时收回 } = await import("@/lib/flows/timeout-reclaim");
     const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     const { 系统 } = await import("@/lib/project-core/timeout");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
@@ -401,9 +404,9 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
     expect(能加组员(老板, 公海里, org, false)).toBe(true);
     expect(能加组员(经理, 公海里, org, false)).toBe(false);
     当(经理);
-    expect(await 加组员(经理, p, 丙.id)).toMatchObject({ ok: false });
+    expect(await 加组员(经理, p, 丙.id, undefined, notify)).toMatchObject({ ok: false });
     当(老板);
-    expect(await 加组员(老板, p, 丙.id)).toEqual({ ok: true });
+    expect(await 加组员(老板, p, 丙.id, undefined, notify)).toEqual({ ok: true });
     const m = await prisma.projectMember.findFirstOrThrow({ where: { projectId: p, userId: 丙.id } });
     const 角色 = await prisma.projectRole.create({ data: { name: "测试角色" } });
     expect(await 换组员角色(老板, m.id, 角色.id)).toEqual({ ok: true });

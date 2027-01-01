@@ -24,7 +24,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 提交分错线 } from "@/lib/enterprise/line-fix";
-import { 同意分错线Action } from "@/app/(app)/line-fixes/actions";
+import { 同意分错线Action } from "@/actions/line-fix-actions";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 乙: 人, 丙: 人, 丁: 人;

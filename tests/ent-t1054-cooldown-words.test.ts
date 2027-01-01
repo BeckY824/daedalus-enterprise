@@ -16,7 +16,7 @@ import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 回避说明, 回海文字 } from "@/lib/enterprise/tri-state-notice";
 import { 领回避话们 } from "@/lib/enterprise/pool-say";
 import { 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
-import { 领取公海项目 } from "@/lib/project/db";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { 读删除设定 } from "@/app/(app)/delete-requests/setting";
 import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";

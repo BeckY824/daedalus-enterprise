@@ -1,6 +1,6 @@
 import { 要附件佐证 } from "@/lib/biz-core/invalid-attach-gate";
 import { 选的原因 } from "@/lib/biz-core/dict";
-import { 收原因, 收手写, type 手写结束原因 } from "@/lib/enterprise/reason-write";
+import { 收原因, 收手写, type 手写结束原因 } from "@/lib/biz-core/reason-write";
 import { 手填原因缺话 } from "@/lib/biz-core/reason-text";
 import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 无效说明前缀 } from "@/lib/enterprise/reason-class";

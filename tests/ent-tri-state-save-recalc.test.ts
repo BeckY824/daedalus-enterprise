@@ -57,7 +57,7 @@ import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
 import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通 } from "@/lib/project/db";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 同号再次录入, 同号只记备注 } from "@/lib/enterprise/same-number-collab";
 import { 同号节点, 同号标题不许用话, 同号留痕标题不能改话, 同号标题问题 } from "@/lib/project-core/same-number-mark";
@@ -659,7 +659,7 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
   };
   /** 写沟通的那段跑在调用方事务里（或是通用表映射）：调用方这些函数里要调。线索建项目另有导入、启动时一次性转项目两个调用方，都是整批、夜扫补 */
   const 调用方接: Record<string, string[]> = {
-    "lib/project/db.ts#记项目沟通": ["app/(app)/projects/actions.ts#记项目沟通Action"],
+    "lib/flows/project-follow.ts#记项目沟通": ["actions/project-followup-actions.ts#记项目沟通Action"],
     "lib/project/wizard.ts#向导接着建": ["app/(app)/projects/actions.ts#建档向导"],
     "lib/project/wizard.ts#只建客户接着建": ["app/(app)/projects/actions.ts#只建客户写"],
     "lib/project/from-lead.ts#线索建项目": ["app/(app)/leads/actions.ts#转项目之后"],

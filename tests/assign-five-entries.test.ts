@@ -40,7 +40,6 @@ const 登记: Record<string, { 处: number; 闸: string[] }> = {
   "src/lib/biz-core/assign-write.ts": { 处: 7, 闸: ["是五值(", "是客户分配项("] },
   "src/lib/biz-core/customer-assign-way.ts": { 处: 10, 闸: ["客户分配叫法(", "归一分配落库("] },
   "src/lib/enterprise/customer-merge.ts": { 处: 2, 闸: ["合并后客户分配(", "归一分配落库("] },
-  "src/lib/project/db.ts": { 处: 1, 闸: [] }, // 只读：拼必填核对用的行，不写客户这一格
 };
 const 去注释 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'])\/\/.*/g, "$1");
 const 写客户 = /\bcustomer\s*\.\s*(?:create|createMany|update|updateMany|upsert)\s*\(|(?:UPDATE|INSERT INTO)\s+"?Customer"?\b/;

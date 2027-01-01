@@ -10,7 +10,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Input, Space } from "antd";
-import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
+import { 确认重复咨询 } from "@/actions/number-actions";
 import type { 撞号露出, 负责人露出 } from "@/lib/enterprise/dupe-ledger";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 录入材料缺的, 材料没填话, 原文上限, 原文超长 } from "@/lib/enterprise/repeat-material";

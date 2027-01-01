@@ -45,6 +45,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 
 let 纯渠运: string, 市场部销售: string, 渠运兼销售: string, 普通销售: string, 同事: string, 市场部销管: string, 市场部销管组员: string, 下属: string, 组员下属: string;
@@ -138,7 +139,7 @@ describe("部门认的市场成员只挂销售：点进已分给同事的项目�
     const 普 = await 项目("普通销售建的", 同事, 普通销售);
     for (const [谁, id] of [[渠运兼销售, 渠], [普通销售, 普]] as const) {
       当(谁);
-      const 行 = (await 以谁的身份(谁, () => 读项目列表(mocks.user, { pageSize: "100" }))).行;
+      const 行 = (await 以谁的身份(谁, () => 读项目列表(mocks.user, { pageSize: "100" }, 公海超时收回))).行;
       expect(行.find((r) => r.id === id)?.只看进度 ?? false).toBe(false);
     }
   });
@@ -163,7 +164,7 @@ describe("部门认的市场成员只挂销售：点进已分给同事的项目�
 describe("X-165：部门认的市场成员兼销管、兼项目组员（没有市场角色），同样跳转", () => {
   const 只看进度of = async (谁: string, id: string) => {
     当(谁);
-    const 行 = (await 以谁的身份(谁, () => 读项目列表(mocks.user, { pageSize: "100" }))).行.find((r) => r.id === id);
+    const 行 = (await 以谁的身份(谁, () => 读项目列表(mocks.user, { pageSize: "100" }, 公海超时收回))).行.find((r) => r.id === id);
     expect(行).toBeDefined();
     return !!行?.只看进度;
   };

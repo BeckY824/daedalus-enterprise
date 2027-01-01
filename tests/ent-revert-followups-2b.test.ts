@@ -18,8 +18,8 @@ vi.mock("@/lib/biz-core/edit-perm", async (原) => {
   const m = await 原<typeof import("@/lib/biz-core/edit-perm")>();
   return { ...m, 挡改设置: async (me: { id: string; role: string }, 项: Parameters<typeof m.挡改设置>[1], 目标?: string) => (mocks.挡.has(项) ? "只有系统管理员能改" : m.挡改设置(me, 项, 目标)) };
 });
-vi.mock("@/lib/project/db", async (原) => {
-  const m = await 原<typeof import("@/lib/project/db")>();
+vi.mock("@/lib/flows/timeout-reclaim", async (原) => {
+  const m = await 原<typeof import("@/lib/flows/timeout-reclaim")>();
   return { ...m, 公海超时收回: (...a: unknown[]) => mocks.收回(...a) };
 });
 

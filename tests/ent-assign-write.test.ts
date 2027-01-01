@@ -290,6 +290,6 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
       "lib/enterprise-import/revert.ts", "lib/enterprise-import/types.ts", "lib/enterprise/assign-lock.ts", "lib/enterprise/customer-merge.ts", "lib/enterprise/list-cols-table.ts",
       "lib/flows/new-cust-assign.ts", "lib/project/db.ts", "lib/project/required-fill.ts",
       "lib/team-scope.ts", // 兼教练建项目那笔事务放行「按项目重算」这一格，只认字段名、不读值
-    ]);
+    ].sort());
   });
 });

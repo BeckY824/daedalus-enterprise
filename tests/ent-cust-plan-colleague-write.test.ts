@@ -33,7 +33,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 同事项目计划挡, 同事项目计划话 } from "@/lib/enterprise/plan-project-guard";
 import { 只能动自己的话 } from "@/lib/enterprise/follow-perm";
-import { savePlan, deletePlan, completePlan, saveFollowUp, 撤销记一笔 } from "@/app/(app)/customers/[id]/actions";
+import { savePlan, deletePlan, saveFollowUp, 撤销记一笔 } from "@/app/(app)/customers/[id]/actions"; import { completePlan } from "@/actions/task-actions";
 
 const 销售A = "cplw_a";
 const 销售B = "cplw_b";

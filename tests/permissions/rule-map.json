@@ -75,12 +75,12 @@
    },
    "来源": "总表二节 P-转-57",
    "代码": [
-    "src/app/(app)/settings/org-actions.ts:393"
+    "src/app/(app)/settings/org-actions.ts:408"
    ]
   },
   "P-合并-01": {
    "入口": [
-    "动作 app/(app)/settings/org-actions.ts#设可标已开票"
+    "动作 actions/finance-people-actions.ts#设可标已开票"
    ],
    "期望": {
     "老板": "放行"
@@ -90,7 +90,7 @@
    },
    "来源": "总表二节 P-合并-01（已开票名单设置）",
    "代码": [
-    "src/app/(app)/settings/org-actions.ts:584"
+    "src/actions/finance-people-actions.ts:49"
    ]
   }
  }

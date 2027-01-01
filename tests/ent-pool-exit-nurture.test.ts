@@ -34,7 +34,7 @@ import { 无负责人占位邮箱, 无负责人占位名 } from "@/lib/pool";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 补建创建人, 历史分析来源 } from "@/lib/project-core/system-created";
-import { 领取公海项目 } from "@/lib/project/db";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 算分期统计, 算看板底数, type 看板项目 } from "@/packs/channels/lib/channel-dash";
 import type { 统计用项目 } from "@/packs/channels/lib/channel-stats";

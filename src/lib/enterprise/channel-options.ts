@@ -12,6 +12,7 @@ import type { 可选渠道 } from "@/components/ChannelPicker";
 import { 可选渠道条件, 主渠道入口们, 来源选项列, 带主属性 } from "@/lib/enterprise/channel-main";
 import { 是历史渠道, 渠道启用 } from "@/lib/biz-core/channel-main-core";
 import { 渠道清单打过码 } from "@/lib/enterprise/channel-mask";
+import { 登记渠道筛选选项 } from "@/lib/biz-core/channel-options-enroll";
 
 export async function 可选渠道们(选着?: string | null): Promise<可选渠道[]> {
   const 们 = 带主属性(await prisma.channel.findMany({
@@ -38,3 +39,5 @@ export const 渠道筛选选项 = cache(async function 渠道筛选选项(): Pro
   行们.sort((a, b) => Number(b.启用) - Number(a.启用));
   return 行们.map(({ c, 启用 }) => ({ value: c.id, label: !启用 ? `${c.name}（已停用）` : 是历史渠道(c.main?.category) ? `${c.name}（历史渠道）` : c.name }));
 });
+
+登记渠道筛选选项(渠道筛选选项);

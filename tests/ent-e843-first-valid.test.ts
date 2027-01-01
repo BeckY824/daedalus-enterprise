@@ -2,7 +2,8 @@
  * E-843 首条有效统一超时（30 提醒 / 60 再提醒 / 90 收回）+ 统一有效沟通尺子（新门槛只管启用后写的、历史不重判、附件认法）。纯函数，不连库
  */
 import { describe, expect, it, beforeEach, afterEach, afterAll, vi } from "vitest";
-import { 首条步后, 首条提醒到期, 首条转出到期, 首条该做, 超时转扫一遍, 附件落库后重算停表, 超时转生效key } from "@/lib/enterprise/reply-overdue";
+import { 超时转扫一遍, 附件落库后重算停表, 超时转生效key } from "@/lib/enterprise/reply-overdue";
+import { 首条步后, 首条提醒到期, 首条转出到期, 首条该做 } from "@/lib/biz-core/overdue-clock";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

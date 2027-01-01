@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 258 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 264 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -81,6 +81,7 @@
     src/lib/biz-core/pool-line-guard.ts
     src/lib/biz-core/pool-owner.ts
     src/lib/biz-core/project-can.ts
+    src/lib/biz-core/project-page-where.ts
     src/lib/biz-core/proof-card.ts
     src/lib/biz-core/rules-table.ts
     src/lib/biz-core/self-assign-mode.ts
@@ -143,6 +144,7 @@
     src/lib/enterprise/objection-remind.ts
     src/lib/enterprise/offboard-handover.ts
     src/lib/enterprise/offboard-void.ts
+    src/lib/enterprise/org-edit-gate.ts
     src/lib/enterprise/org-sync.ts
     src/lib/enterprise/owner-fix-e1157.ts
     src/lib/enterprise/owner-same-line-new.ts
@@ -184,15 +186,20 @@
     src/lib/enterprise/view-as-menu.ts
     src/lib/flows/after-create-assign.ts
     src/lib/flows/ai-card-seen.ts
+    src/lib/flows/claim-pool-project.ts
     src/lib/flows/customer-new-data.ts
     src/lib/flows/delete-request.ts
+    src/lib/flows/edit-project.ts
     src/lib/flows/guide.ts
     src/lib/flows/handover-page.ts
     src/lib/flows/lead-verify-timeout.ts
     src/lib/flows/new-cust-assign.ts
     src/lib/flows/new-lead-card-data.ts
     src/lib/flows/nightly.ts
+    src/lib/flows/project-follow.ts
+    src/lib/flows/project-handover.ts
     src/lib/flows/quick-project-check.ts
+    src/lib/flows/release-to-pool.ts
     src/lib/flows/wizard-data-type.ts
     src/lib/import/undo-batch.ts
     src/lib/line-scope-client.tsx
@@ -212,7 +219,6 @@
     src/lib/project/customer-list-projects.ts
     src/lib/project/db.ts
     src/lib/project/finance-board/write-scopes.ts
-    src/lib/project/handover.ts
     src/lib/project/home-cards-db.ts
     src/lib/project/import-history-db.ts
     src/lib/project/lead-verify-creator.ts

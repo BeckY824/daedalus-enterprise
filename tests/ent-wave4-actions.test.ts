@@ -22,7 +22,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { loadFollowHistory, readFollowHistoryRow } from "@/app/(app)/customers/[id]/follow-history-actions";
-import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
+import { 取客户近况 } from "@/actions/customer-pick";
 import { 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { undoProposal } from "@/app/(app)/dashboard/apply";

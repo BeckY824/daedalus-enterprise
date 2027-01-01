@@ -18,6 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 收回次数筛, 合收回次数, 数收回次数, 收回次数筛们 } from "@/lib/project-core/recycle-count";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 
 let 老板: { id: string; name: string; role: string };
 const 项目们: Record<string, string> = {};
@@ -76,15 +77,15 @@ describe("收回次数", () => {
   });
 
   it("项目公海列表：每行带收回次数，按次数筛", async () => {
-    const 列 = async (recycled?: string) => (await 读项目列表(老板, { pool: "1", recycled })).行;
+    const 列 = async (recycled?: string) => (await 读项目列表(老板, { pool: "1", recycled }, 公海超时收回)).行;
     const 全 = await 列();
     expect(Object.fromEntries(全.map((r) => [r.name, r.收回次数]))).toEqual({ 项目零: 0, 项目一: 1, 项目二: 2, 项目四: 4 });
     expect((await 列("0")).map((r) => r.name)).toEqual(["项目零"]);
     expect((await 列("2")).map((r) => r.name)).toEqual(["项目二"]);
     expect((await 列("3")).map((r) => r.name)).toEqual(["项目四"]);
-    expect((await 读项目列表(老板, { pool: "1", recycled: "3" })).filters.recycled).toBe("3");
+    expect((await 读项目列表(老板, { pool: "1", recycled: "3" }, 公海超时收回)).filters.recycled).toBe("3");
     // 不在公海视图：传了也不筛
-    const 非公海 = await 读项目列表(老板, { recycled: "0" });
+    const 非公海 = await 读项目列表(老板, { recycled: "0" }, 公海超时收回);
     expect(非公海.行.length).toBe(1); // 企业版默认列表不列公海项目（公海只在 /pool，11-02）
     expect(非公海.filters.recycled).toBe("");
   });

@@ -221,7 +221,7 @@ const 不用筛: readonly (readonly [string, string])[] = [
   ["app/(app)/settings/actions.ts", 'const 原财务 = !之前.active && input.active ? 指定人们("财务"'], // 记改之前的名单给 财务换人补到账，不发通知
   ["app/(app)/settings/actions.ts", 'const 原财务 = 指定人们("财务", await 读组织于(prisma));'], // 同上
   ["app/(app)/settings/member-status-actions.ts", 'const 原财务 = 指定人们("财务", await 读组织于(prisma));'], // 同上，成员抽屉底部「恢复」那条路
-  ["app/(app)/settings/org-actions.ts", '前 = 指定人们("财务", org), r = await 存指定人('], // 同上
+  ["actions/finance-people-actions.ts", '前 = 指定人们("财务", org), r = await 存指定人('], // 同上
   ["packs/finance/lib/board/finance-swap.ts", 'const 后 = 指定人们("财务", org);'], // 和改之前比出新来、走掉的；发之前逐单再过 能看的财务
 ];
 const 定义行 = /^\s*(export )?(async )?(function|const) (财务名单们|财务收件人们|在职财务们|可标已开票的人)(?=[ (=])|^\s*(\/\/|\*|\/\*)|^import /;

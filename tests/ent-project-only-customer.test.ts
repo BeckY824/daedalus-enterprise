@@ -35,6 +35,7 @@ import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
 import { 再看一列 } from "@/app/(app)/customers/board-actions";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import type { ReactElement } from "react";
 import { 新增仅项目联系人Action, 改仅项目联系人Action } from "@/app/(app)/customers/[id]/project-only-contact-actions";
 import { deleteContact, detachContact } from "@/app/(app)/customers/[id]/actions";
@@ -45,7 +46,7 @@ import { 三态暂缓回收, 三态继续持有 } from "@/app/(app)/customers/tr
 import { 全局搜索 } from "@/actions/global-search";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { 客户页签数 } from "@/lib/enterprise/pool-db";
-import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 项目链接们 } from "@/lib/biz-core/project-links";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
@@ -295,7 +296,7 @@ describe("客户名称选填（11-19 审查）：仅项目的人看没全称的�
 describe("客户页看板（提交 3）", () => {
   const 看板 = async (u: 人, q: Record<string, string> = {}) => {
     const { 项目: 项, 客户: 客, 仅项目客户 } = await 以(u, () => 客户页看板条件(q));
-    const d = await 以(u, () => 读项目列表(u, { ...项, 客户: 客, 仅项目客户 }, undefined, { 每列: true, 要列表页: false }));
+    const d = await 以(u, () => 读项目列表(u, { ...项, 客户: 客, 仅项目客户 }, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     return { ids: [...d.行, ...Object.values(d.每列 ?? {}).flat()].map((r) => r.id), 列: Object.entries(d.每列 ?? {}).find(([, v]) => v.length)?.[0] ?? null };
   };
   const 搭 = async () => {
@@ -428,7 +429,7 @@ describe("客户列表「仅项目」一小块（收尾 7）", () => {
 });
 
 describe("项目列表 /projects 的关键词、手机号（收尾 9）", () => {
-  const 列表 = async (u: 人, q: Record<string, string>) => (await 以(u, () => 读项目列表(u as never, q as never))).行.map((r) => r.id);
+  const 列表 = async (u: 人, q: Record<string, string>) => (await 以(u, () => 读项目列表(u as never, q as never, 公海超时收回))).行.map((r) => r.id);
   it("客户看不到（仅项目）：号码（客户手机、联系人号码）都不算中，关键词只比项目名和客户名；客户是自己的照常按号码算中", async () => {
     const c = await 客户(甲.id, { remark: "列表特征备注" });
     const p = await 项目(c, 乙.id, { name: "收尾九号项目" });
@@ -457,11 +458,11 @@ describe("项目列表 /projects 的关键词、手机号（收尾 9）", () => 
     const 乙的 = await 列表(乙, { channelId: 渠.id });
     expect(乙的).not.toContain(p跟客户);
     expect(乙的).toContain(p自己选);
-    const 行们 = (await 以(乙, () => 读项目列表(乙 as never, {} as never))).行;
+    const 行们 = (await 以(乙, () => 读项目列表(乙 as never, {} as never, 公海超时收回))).行;
     expect(行们.find((r) => r.id === p跟客户)?.项目来源 ?? null).toBeNull();
     expect(行们.find((r) => r.id === p自己选)?.项目来源).toBe("收尾渠道甲");
     expect(await 列表(甲, { channelId: 渠.id })).toContain(甲项目);
-    expect((await 以(甲, () => 读项目列表(甲 as never, {} as never))).行.find((r) => r.id === 甲项目)?.项目来源).toBe("收尾渠道甲");
+    expect((await 以(甲, () => 读项目列表(甲 as never, {} as never, 公海超时收回))).行.find((r) => r.id === 甲项目)?.项目来源).toBe("收尾渠道甲");
   });
 });
 
@@ -742,7 +743,7 @@ describe("路由连带（提交 6）", () => {
     expect(await 以(乙, () => 项目页去向(乙 as never, p))).toEqual({ 种: "客户页", 到 });
     await expect(以(乙, () => ProjectPage({ params: Promise.resolve({ id: p }) } as never))).rejects.toThrow(`REDIRECT:${到}`);
     expect((await 以(乙, () => 项目链接们(乙 as never, [p]))).get(p)).toBe(到);
-    const 行 = (await 以(乙, () => 读项目列表(乙 as never, {} as never))).行.find((r) => r.id === p);
+    const 行 = (await 以(乙, () => 读项目列表(乙 as never, {} as never, 公海超时收回))).行.find((r) => r.id === p);
     expect(行?.进不了客户详情).toBeUndefined();
   });
 
@@ -754,7 +755,7 @@ describe("路由连带（提交 6）", () => {
     expect((await 集合(市场)).size).toBe(0);
     expect(await 以(市场, () => 项目页去向(市场 as never, p))).not.toEqual(expect.objectContaining({ 种: "客户页" }));
     expect((await 以(市场, () => 项目链接们(市场 as never, [p]))).get(p)).toBe(`/projects/${p}`);
-    const 行 = (await 以(市场, () => 读项目列表(市场 as never, {} as never))).行.find((r) => r.id === p);
+    const 行 = (await 以(市场, () => 读项目列表(市场 as never, {} as never, 公海超时收回))).行.find((r) => r.id === p);
     expect(行?.进不了客户详情).toBe(true);
   });
 
@@ -765,7 +766,7 @@ describe("路由连带（提交 6）", () => {
     忘掉企业版范围();
     expect(await 以(销售管理, () => 项目页去向(销售管理 as never, p))).toEqual({ 种: "留" });
     expect((await 以(销售管理, () => 项目链接们(销售管理 as never, [p]))).get(p)).toBe(`/projects/${p}`);
-    const 行 = (await 以(销售管理, () => 读项目列表(销售管理 as never, {} as never))).行.find((r) => r.id === p);
+    const 行 = (await 以(销售管理, () => 读项目列表(销售管理 as never, {} as never, 公海超时收回))).行.find((r) => r.id === p);
     expect(行?.进不了客户详情).toBe(true);
   });
 });

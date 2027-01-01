@@ -51,7 +51,7 @@ import { 取AI项目下一步 } from "@/lib/project/next-step-ai";
 import { 取补画像记录们 } from "@/lib/project/profile-receipts";
 import { 项目画像项 } from "@/lib/biz-core/dict-kinds";
 import { 能看的项目 } from "@/app/(app)/customers/[id]/project-zone";
-import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 只看进度的项目们 } from "@/app/(app)/customers/[id]/project-zone";
 import { 停用建客户条件 } from "@/lib/offboard-creator";
 import { 写能力开关 } from "@/lib/capability-store";

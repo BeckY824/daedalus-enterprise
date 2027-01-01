@@ -7,13 +7,9 @@
  * 只提醒：不改归属、不进公海、不算持有。开关关着 = 一条不发、一行不写。
  */
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
-import type { Prisma } from "@/generated/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay } from "@/lib/business-clock";
 import { 看全部 } from "@/lib/team-scope";
-import { 待认领条件 } from "@/lib/project-core/pending-claim";
-import { 还在走 } from "@/lib/project-core/pending-claim-db";
-import { 算持有底 } from "@/lib/project-core/db";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
@@ -22,45 +18,13 @@ import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 过了早间提醒时刻 } from "@/lib/biz-core/morning-notice-time";
 import { 只代收一位停用者, 离职交接链接 } from "./offboard-notice-link";
+import { 待认领提醒开着, 读打开时刻, 待认领在走条件 } from "@/lib/biz-core/pending-claim-remind-db";
 import {
-  上抛天数, 提醒天数, 待认领提醒开关key, 待认领提醒水位key, 待认领提醒起点key, 待认领筛参数,
-  满N天的界, 满几天, 今天命中, 补扫间隔, 起算时刻, 谁收, 是销售管理,
+  上抛天数, 提醒天数, 待认领提醒水位key, 待认领筛参数,
+  满几天, 今天命中, 补扫间隔, 起算时刻, 谁收, 是销售管理,
 } from "@/lib/biz-core/pending-claim-remind-core";
 
 export const 待认领提醒kind = "待认领";
-
-export async function 待认领提醒开着(): Promise<boolean> {
-  return (await getSetting<boolean>(待认领提醒开关key)) === true;
-}
-
-/** 打开时刻；开着但没记（不应出现）时当没有 = 不起算 */
-export async function 读打开时刻(): Promise<Date | null> {
-  const v = await getSetting<string>(待认领提醒起点key);
-  const d = typeof v === "string" ? new Date(v) : null;
-  return d && !Number.isNaN(d.getTime()) ? d : null;
-}
-
-/** 拨开关：打开时记下此刻（运行时取），关掉不动起点（再打开会重记）。调用方先做权限和操作日志 */
-export async function 写待认领提醒开关(on: boolean, 现在: Date = new Date()): Promise<void> {
-  if (on) await setSetting(待认领提醒起点key, 现在.toISOString());
-  await setSetting(待认领提醒开关key, on);
-}
-
-/** 还没人真接手的、还在走的项目（线索 / 商机，同持有口径去掉「待认领」那一条） */
-export const 待认领在走条件 = (): Prisma.ProjectWhereInput => ({ AND: [算持有底, 还在走, 待认领条件()] });
-
-/**
- * 项目页「待认领」筛选的 where（pc=1 / pc=14）。pc=14：起算时刻满 14 天 = 打开时刻和建档时刻都在界内；
- * 开关关着 / 没记打开时刻 / 还没满的 = 一条不列
- */
-export async function 待认领筛条件(pc: "1" | "14", 现在: Date = new Date()): Promise<Prisma.ProjectWhereInput> {
-  const base = 待认领在走条件();
-  if (pc === "1") return base;
-  const 打开 = (await 待认领提醒开着()) ? await 读打开时刻() : null; // 关着时调用方已把 pc=14 当没填；这里兜底一条不列
-  const 界 = 满N天的界(提醒天数, 现在);
-  if (!打开 || 打开.getTime() >= 界.getTime()) return { id: { in: [] } };
-  return { AND: [base, { createdAt: { lt: 界 } }] };
-}
 
 export const 待认领提醒种: 汇总种 = {
   种: "待认领", 类名: "待认领超时", kind: 待认领提醒kind,

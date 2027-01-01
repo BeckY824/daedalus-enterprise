@@ -21,7 +21,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 导出客户, 开始完整导出, 读取完整导出批次 } from "@/app/(app)/customers/export-action";
 import { 全局搜索 } from "@/actions/global-search";
-import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
+import { 搜客户 } from "@/actions/customer-pick";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";

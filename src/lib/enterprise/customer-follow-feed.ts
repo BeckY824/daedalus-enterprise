@@ -46,8 +46,8 @@ import { 我回避的公海项目, 不回避条件, 回避豁免 } from "@/lib/b
 import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 下一步教练打码 } from "./next-step-coach-mask";
 import { 空值符 } from "@/lib/empty-value";
-import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/app/(app)/customers/[id]/follow-history-query";
-import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
+import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/lib/biz-core/follow-history-query";
+import type { FollowUpRow } from "@/lib/biz-core/follow-row-type";
 import type { 附件 } from "@/lib/attachment-rules";
 import { 是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 本人限时可改of, 本人可改到, 系统记的沟通们 } from "./follow-perm";

@@ -31,7 +31,8 @@ function 扫(dir: string, 出: string[] = []): string[] {
 type 形态 = { re: RegExp; n: number; /** true = 这一处是「直接写留痕」，必须各有一次 记放回人 / 记客户放回人 / 直接写列 对上 */ 对应?: boolean };
 /** 字面量 "pool-release" 在文件里出现的总次数（不管换行、先赋值再写、createMany，多写一处就红）；无主留痕( 同理 */
 const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = {
-  "src/lib/project/db.ts": { 总: 2 },
+  "src/lib/flows/timeout-reclaim.ts": { 总: 1 }, // T-1798 从 project/db 搬来的 超时回收
+  "src/lib/flows/release-to-pool.ts": { 总: 1 }, // T-1798 从 project/db 搬来的 放回公海
   "src/lib/biz-core/owner-trace-write.ts": { 总: 3 }, // T-1798 从 project/db 搬来的 记转让、记放回人
   "src/lib/enterprise/offboard-move.ts": { 总: 1 },
   "src/lib/enterprise-import/project-target.ts": { 总: 3, 无主留痕: 3 }, // 定义 1 + 调用 2
@@ -44,10 +45,18 @@ const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = 
 };
 const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数: number }> = {
   // 记转让 里 kind 是变量，pool-release 时调 记放回人（一处）；调用方只传 "pool-release"，次数钉死
-  "src/lib/project/db.ts": {
+  "src/lib/flows/timeout-reclaim.ts": {
     形态: [
       { re: /转让痕\([^\n]*"pool-release"/g, n: 0 },
-      { re: /记转让\([^\n]*"pool-release"/g, n: 2 },
+      { re: /记转让\([^\n]*"pool-release"/g, n: 1 },
+      { re: /kind: "pool-release"/g, n: 0 },
+    ],
+    放回人: /await 记放回人\(/g, 放回人次数: 0,
+  },
+  "src/lib/flows/release-to-pool.ts": {
+    形态: [
+      { re: /转让痕\([^\n]*"pool-release"/g, n: 0 },
+      { re: /记转让\([^\n]*"pool-release"/g, n: 1 },
       { re: /kind: "pool-release"/g, n: 0 },
     ],
     放回人: /await 记放回人\(/g, 放回人次数: 0,
@@ -107,7 +116,8 @@ const 读 = new Set([
   "src/lib/enterprise/handover-average-send.ts", // 离职平均移交判线：只在查询里读 pool-release 的原负责人，不写（T-1752）
   "src/lib/enterprise/handover-split.ts", // 分线交接判线：只读 pool-release 的原负责人，不写（T-1734）
   "src/lib/enterprise/offboard-handover.ts", // 离职交接判线：只在查询条件里读 pool-release 的原负责人，不写（T-1734）
-  "src/lib/enterprise/reason-write.ts", // 退回公海的手写原因登待归类：只读刚写下的放回留痕，不写（T-1086）
+  "src/lib/biz-core/release-reason.ts", // 只在文件头注释里提到，拼回收原因的话，不写（T-1798）
+  "src/lib/biz-core/reason-write.ts", // 退回公海的手写原因登待归类：只读刚写下的放回留痕，不写（T-1086）
   "src/app/(app)/customers/query.ts",
   "src/app/(app)/settings/audit-words.ts", // 操作日志动作名的中文对照表，不写留痕
   "scripts/backfill-direct-assign-202611.cjs",
@@ -116,8 +126,8 @@ const 读 = new Set([
   "src/app/(app)/customers/handover-actions.ts",
   "src/app/(app)/customers/pool-actions.ts",
   "src/app/(app)/pool/actions.ts",
-  "src/app/(app)/projects/cold-choice-actions.ts", // 冷项目三选一入口的放回：只 import 记放回留痕，本身不写留痕；放回调 lib/project/db.ts 放回公海（跳过每日额度，写列照旧）
-  "src/app/(app)/projects/actions.ts", // 只 import 记放回留痕（pool-release-trace），本身不写留痕；放回调 lib/project/db.ts 放回公海
+  "src/app/(app)/projects/cold-choice-actions.ts", // 冷项目三选一入口的放回：只 import 记放回留痕，本身不写留痕；放回调 lib/flows/release-to-pool.ts 放回公海（跳过每日额度，写列照旧）
+  "src/app/(app)/projects/actions.ts", // 只 import 记放回留痕（pool-release-trace），本身不写留痕；放回调 lib/flows/release-to-pool.ts 放回公海
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/load.ts",
   "src/lib/agent/query.ts",
@@ -292,10 +302,11 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
   });
 
   it("所有把 Project.pooledAt 写成非空进公海的地方都已盘点（新加一处就红）", () => {
-    // db.ts (放回公海 / 超时回收 → 记转让)、pool-link.ts (客户名下在推项目进公海 → 记转让)、offboard-move.ts (离职放进公海 → 记放回人)、
+    // timeout-reclaim.ts (超时回收 → 记转让)、release-to-pool.ts (放回公海 → 记转让)、pool-link.ts (客户名下在推项目进公海 → 记转让)、offboard-move.ts (离职放进公海 → 记放回人)、
     // project-target.ts (无主项目进公海 / 改项目 → 记放回人)、pool-undo.ts (撤销项目领取回到原公海，poolPrevOwnerId 未被清过)
     const 预期: Record<string, number> = {
-      "src/lib/project/db.ts": 2,
+      "src/lib/flows/timeout-reclaim.ts": 1,
+      "src/lib/flows/release-to-pool.ts": 1,
       "src/lib/enterprise/pool-link.ts": 1,
       "src/lib/enterprise/offboard-move.ts": 1,
       "src/lib/enterprise-import/project-target.ts": 2,

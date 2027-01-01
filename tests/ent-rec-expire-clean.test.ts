@@ -55,7 +55,7 @@ import { 丢掉这段 } from "@/lib/enterprise/recording/rec-db";
 import { 录音根, 录音目录 } from "@/lib/enterprise/recording/rec-store";
 import { 进公海关主题, 放弃没发出的录音 } from "@/lib/biz-core/pool-owner";
 import { 删项目 } from "@/lib/flows/delete-project-flow";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 删除录音话 } from "@/lib/enterprise/rec-pending-words";
 import ProjectProposalFields from "@/components/ProjectProposalFields";
 

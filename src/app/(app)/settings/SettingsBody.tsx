@@ -34,7 +34,7 @@ import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 公海评级开着 } from "@/lib/biz-core/pool-rating-db";
 import { 新建限角色开着 } from "@/lib/enterprise/create-roles-switch";
 import { 教练范围开关key, 教练范围名单key, 解教练范围名单 } from "@/lib/biz-core/coach-scope";
-import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
+import { 待认领提醒开着 } from "@/lib/biz-core/pending-claim-remind-db";
 import { 新功能开着, 能力, 能力表, 授权允许 } from "@/lib/capability";
 import { 认豁免次数, 豁免次数key } from "@/lib/enterprise/lead-giveup-core";
 import { 认顺延次数, 顺延次数key } from "@/lib/enterprise/no-reach-core";

@@ -11,7 +11,7 @@ import { 定了时刻 } from "@/lib/reminders";
 import TaskRow, { GroupTitle, TaskList } from "@/components/kit/TaskRow";
 import { useComplete } from "@/components/kit/use-complete";
 import { useViewAs } from "@/components/ViewAsContext";
-import { toggleTask, completePlan } from "../customers/[id]/actions";
+import { toggleTask, completePlan } from "@/actions/task-actions";
 import { 取首页待办, type 首页待办项 } from "./todo-actions";
 import { 点开即读 } from "@/lib/enterprise/notice-seen";
 import { 到期字 } from "@/lib/todo-time";

@@ -30,7 +30,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { dayjs } from "@/lib/utils";
 import { POST as 传附件 } from "@/app/api/attachments/route";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

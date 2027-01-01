@@ -30,7 +30,7 @@ import { 合同卡数据of, 合同格被占话 } from "@/lib/project/contract-ca
 import { 合同排序, 合同金额字, 合计分行, 刚有人改过话, 合同格有合同话, 结算已确认提示, 生效份数 } from "@/lib/project/contract-card";
 import { 合同格没写话 } from "@/lib/enterprise-import/contract-cell-skip";
 import { 跳过合同格 } from "@/lib/enterprise-import/contract-cell-skip";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 校验规格 } from "@/lib/agent/query";
 import { 合同金额说明, 合同金额筛选说明 } from "@/lib/agent/query-contract-note";
 

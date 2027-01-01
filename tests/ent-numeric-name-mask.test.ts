@@ -32,7 +32,7 @@ import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 关键词分页 } from "@/app/(app)/customers/query";
 import { 项目写工具 } from "@/lib/agent/project-tools";
 import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
-import { 搜客户, 取客户选项, 取客户近况 } from "@/app/(app)/customers/[id]/pick";
+import { 搜客户, 取客户选项, 取客户近况 } from "@/actions/customer-pick";
 
 const 池名 = "10000000001";
 const 自名 = "10000000002";

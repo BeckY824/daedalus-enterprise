@@ -47,7 +47,7 @@ import { 读对话 } from "@/app/(app)/dashboard/threads";
 import { dayjs } from "@/lib/utils";
 import { draftWakeup } from "@/app/(app)/dashboard/ai";
 import { draftInvite } from "@/packs/channels/ui/ai";
-import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
+import { 取客户近况 } from "@/actions/customer-pick";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 到期提醒扫一遍 } from "@/lib/enterprise/due-notice";
 import { calendarDay } from "@/lib/schedule-date";

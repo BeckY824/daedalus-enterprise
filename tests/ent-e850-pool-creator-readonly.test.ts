@@ -21,7 +21,9 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
-import { 读项目详情, 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
+import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 创建人只读看 } from "@/lib/biz-core/permissions";
 import { 回避下靠创建人豁免 } from "@/lib/biz-core/pool-owner";
 
@@ -106,7 +108,7 @@ describe("E-978 90 天冷却：满 90 天后创建人豁免口径一致（判法
     const 读 = async (id: string) => { const r = await 以谁的身份(渠运, () => 读项目详情(mocks.user, id)); if (r.种 !== "有") throw new Error(`读不到：${r.种}`); return r.props.p; };
     expect((await 读(第89)).钱不给).toBe(true);
     expect((await 读(满90)).钱不给).toBe(true); // 不走只读视图，但公海里的项目渠道运营不给金额（E-1266，amount-mask.ts）
-    const 列 = (await 以谁的身份(渠运, () => 读项目列表(mocks.user, { pageSize: "100" }))).行.map((r) => r.id);
+    const 列 = (await 以谁的身份(渠运, () => 读项目列表(mocks.user, { pageSize: "100" }, 公海超时收回))).行.map((r) => r.id);
     expect(列).toContain(第89);
     expect(列).not.toContain(满90);
   });
@@ -137,7 +139,7 @@ describe("E-857 本人放回公海的项目：详情走创建人只读视图", (
 });
 
 describe("E-857 本人放回公海的项目：项目列表也列出（金额 0），和统一公海页同一批", () => {
-  const 列 = async (谁: string) => { 当(谁); return (await 以谁的身份(谁, () => 读项目列表(mocks.user, { pageSize: "100" }))).行; };
+  const 列 = async (谁: string) => { 当(谁); return (await 以谁的身份(谁, () => 读项目列表(mocks.user, { pageSize: "100" }, 公海超时收回))).行; };
 
   it("市场成员创建人：自己放回的列出、金额 0；别人放回的、公海里同事的项目不列（企业版公海项目只在公海页）", async () => {
     const 自 = await 公海项目("本人放回列", 渠运, 渠运);
@@ -153,7 +155,7 @@ describe("E-857 本人放回公海的项目：项目列表也列出（金额 0�
     const 自 = await 公海项目("独一无二名", 渠运, 渠运);
     const 销 = await 公海项目("销售自放", 销售甲, 销售甲);
     当(渠运);
-    const 搜 = (await 以谁的身份(渠运, () => 读项目列表(mocks.user, { q: "独一无二", pageSize: "100" } as never))).行;
+    const 搜 = (await 以谁的身份(渠运, () => 读项目列表(mocks.user, { q: "独一无二", pageSize: "100" } as never, 公海超时收回))).行;
     expect(搜.map((r) => r.id)).toContain(自);
     expect((await 列(销售甲)).map((r) => r.id)).not.toContain(销);
     expect((await 列(同事)).map((r) => r.id)).not.toContain(自);

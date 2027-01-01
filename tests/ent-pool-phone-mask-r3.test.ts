@@ -28,7 +28,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
+import { 取客户近况 } from "@/actions/customer-pick";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 按序取客户行, 成列表行 } from "@/app/(app)/customers/query";

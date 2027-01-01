@@ -30,7 +30,7 @@ import { 了结, 交接中的客户 } from "@/lib/biz-core/handover-db";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 可选项 } from "@/lib/biz-core/dict";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
-import { 放回公海 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 补内贸线 } from "./helpers/seed-line";
 

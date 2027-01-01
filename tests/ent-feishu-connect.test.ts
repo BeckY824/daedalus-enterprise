@@ -22,7 +22,8 @@ import { getSetting, invalidateSettingsCache, setSetting } from "@/lib/settings"
 import { 换联网, 读连接配置, 连接键 } from "@/lib/enterprise-import/adapter";
 import { 对上主表, 取appToken, 测试飞书连接, 读飞书表配置, 存飞书表 } from "@/packs/feishu/lib/feishu-connect";
 import { 读凭据概况, 存通讯录凭据, 读通讯录设置, 通讯录到点了, type 通讯录设置 } from "@/lib/enterprise/org-sync";
-import { 测试飞书连接动作, 飞书表概况, 设飞书表, 设通讯录间隔, 设通讯录凭据 } from "@/app/(app)/settings/org-actions";
+import { 设通讯录间隔, 设通讯录凭据 } from "@/app/(app)/settings/org-actions";
+import { 测试飞书连接动作, 飞书表概况, 设飞书表 } from "@/actions/feishu-connect-actions";
 import { 假网, 断网, type 录制, type 响应 } from "./helpers/ent-fake-net";
 
 const 令牌键 = "POST /open-apis/auth/v3/tenant_access_token/internal";

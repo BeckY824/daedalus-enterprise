@@ -18,7 +18,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 同号再次录入, 同号可协同, 同号只记备注, 同号提醒们, 同号节点 } from "@/lib/enterprise/same-number-collab";
-import { 查号码 } from "@/app/(app)/customers/number-actions";
+import { 查号码 } from "@/actions/number-actions";
 import { saveLead } from "@/app/(app)/leads/actions";
 import { 待我回的邀请, 读必填数据 } from "@/lib/project/db";
 import { 入组申请有效天 } from "@/lib/project-core/db";

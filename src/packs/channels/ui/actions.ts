@@ -28,7 +28,7 @@ import { 换人 } from "@/packs/channels/lib/tenure-db";
 import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } from "@/lib/biz-core/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 规整币种, 是币种 } from "@/lib/currency";
-import { 包没装 } from "@/lib/packs-off";
+import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 
 const prisma = 包库("渠道");
 const 事务库 = 包库带原始("渠道"); // 改负责人要和历任在同一个事务里写
@@ -63,6 +63,7 @@ export async function saveChannel(input: {
   active?: boolean;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -232,6 +233,7 @@ export async function saveChannel(input: {
 
 export async function toggleChannel(id: string, active: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -260,6 +262,7 @@ export async function toggleChannel(id: string, active: boolean): Promise<{ ok: 
 
 export async function deleteChannel(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -329,6 +332,7 @@ export async function saveMainChannel(input: {
   attr?: string | null;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   const 挡 = await 挡管主渠道(me);
   if (挡) return { ok: false, error: 挡 };
@@ -429,6 +433,7 @@ export async function saveMainChannel(input: {
 /** 停用 / 启用主渠道：停用后新建渠道选不到它，已挂的子渠道和客户都不动 */
 export async function toggleMainChannel(id: string, active: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   const 挡 = await 挡管主渠道(me);
   if (挡) return { ok: false, error: 挡 };
@@ -450,6 +455,7 @@ export async function toggleMainChannel(id: string, active: boolean): Promise<{ 
  */
 export async function deleteMainChannel(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   const 挡 = await 挡管主渠道(me);
   if (挡) return { ok: false, error: 挡 };
@@ -494,6 +500,7 @@ const 投入备注上限 = 200;
 
 export async function addChannelInvest(input: { channelId: string; amount: number; currency?: string | null; date: string; remark?: string | null; /** 消耗 / 充值，不填 = 消耗 */ kind?: string | null }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   if (!input || typeof input.channelId !== "string" || !input.channelId) return { ok: false, error: "缺渠道" };
   const 查 = await 挡投入(me, input.channelId);
@@ -524,6 +531,7 @@ export async function addChannelInvest(input: { channelId: string; amount: numbe
 
 export async function deleteChannelInvest(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   if (typeof id !== "string" || !id) return { ok: false, error: "缺投入记录" };
   const r = await prisma.entChannelInvest.findUnique({ where: { id } });
@@ -548,6 +556,7 @@ export async function deleteChannelInvest(id: string): Promise<{ ok: true } | { 
 /** 设 / 清渠道的余额提醒线（T-1135）：金额空 = 不提醒。权限同录投入；改完马上重算一次 */
 export async function setChannelBalanceLine(channelId: string, amount: number | null, currency?: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  if (包停了("渠道")) return { ok: false, error: 停用话("渠道") };
   const me = await requireUser();
   if (typeof channelId !== "string" || !channelId) return { ok: false, error: "缺渠道" };
   const 查 = await 挡投入(me, channelId);

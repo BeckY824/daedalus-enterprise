@@ -36,7 +36,8 @@ export async function 审批发运现况(me: { id: string; role: string }, 条�
   }
 
   if (并.length) {
-    const { 是确认人of, 跨并状态 } = await import("./project-merge-request");
+    const { 是确认人of } = await import("./project-merge-request");
+    const { 跨并状态 } = await import("@/lib/biz-core/merge-restart");
     const 申 = new Map((await 分段查(件们(并), (段) => prisma.entProjectMergeRequest.findMany({ where: { id: { in: 段 } }, select: { id: true, status: true, expiresAt: true, confirmerIds: true, fromOwnerId: true, fromProjectId: true } }))).map((r) => [r.id, r]));
     const 线 = new Map((await 看全部(() => 分段查([...new Set([...申.values()].map((r) => r.fromProjectId))], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, bizLine: true } })))).map((p) => [p.id, p.bizLine]));
     for (const x of 并) {

@@ -43,9 +43,8 @@ import {
   发起合并申请, 处理合并申请, 撤回合并申请, 作废合并申请, 申请状态, 同意状态, 合并申请预览, 给发起人藏名, 读选择, 看不到那家叫法, 管理员判背景of, 显示状态of, 拒绝原因超话, 拒绝要写原因话,
   type 发起完, type 处理完, type 快照, type 凭, type 涉及项目, type 合并申请预览结果,
 } from "@/lib/enterprise/merge-request";
-import {
-  发起跨负责人并, 跨并预览, 处理跨并申请, 撤回跨并申请, 作废跨并申请, 作废原因超话, 算确认人, 是确认人of, 跨并状态, type 确认人层级,
-} from "@/lib/enterprise/project-merge-request";
+import { 发起跨负责人并, 跨并预览, 处理跨并申请, 撤回跨并申请, 作废跨并申请, 作废原因超话, 算确认人, 是确认人of, type 确认人层级 } from "@/lib/enterprise/project-merge-request";
+import { 跨并状态 } from "@/lib/biz-core/merge-restart";
 import { 跨并通知 } from "@/lib/enterprise/project-merge-request-notice";
 import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 两家在我清单成对 } from "@/lib/enterprise/dupe-groups";
