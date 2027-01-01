@@ -24,9 +24,10 @@ import { 待回复客户of, 已回复的 } from "@/lib/enterprise/reply-notice";
 import {
   超时转扫一遍, 首条提醒到期, 首条转出到期, 超时时限们, 在夜里, 不执行, 顺延到可执行, 超时提醒到期, 超时转出到期, 超时转出安排, 重新起算于, 该做, 本轮排除, 读试过, 客户怎么办, 客户在谁名下, 超时基准,
   收回话, 超时转理由, 超时通知种类, 超时转重新起算, 我超时未跟进的, 自留超时话,
-  分配基准, 分配起链往回看天, 起链往回看天, 往回看起点, 在起链窗口, 建档随手记秒, 盘点超时链, type 换人痕,
+  分配基准, 分配起链往回看天, 起链往回看天, 往回看起点, 在起链窗口, 建档随手记秒, 盘点超时链,
   超时转生效key, 超时转生效时刻, 历史起算key, 历史基准, 本人记话, 历史进计时预估, 手动转出过的人,
 } from "@/lib/enterprise/reply-overdue";
+import type { 换人痕 } from "@/lib/enterprise/reply-overdue-origin";
 import { 客户话账本 } from "@/lib/enterprise/reply-overdue-customer-line";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
