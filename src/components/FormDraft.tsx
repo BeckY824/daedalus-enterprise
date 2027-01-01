@@ -142,6 +142,7 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
       }
       return;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 标记跟着 localStorage 里实际存没存走
     if (落稿(全名)) set暂存了(true);
     else { 清草稿(全名); set暂存了(false); }
   }, [串, 附件数, 开, 全名]);
