@@ -13,7 +13,7 @@ beforeAll(async () => {
   bundle = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';
     import FollowAttachments from '@/components/FollowAttachments';import AsrCard from '@/app/(app)/settings/AsrCard';import {记下停用清理} from '@/lib/enterprise/rec-pending-words';
-    window.__render=(p)=>{ 记下停用清理(!!p.停); let 概=p.概况;
+    window.__render=(p)=>{ Object.assign(document.documentElement.dataset,{packsOff:p.没装??'',packsPaused:p.停付费??''}); 记下停用清理(!!p.停); let 概=p.概况;
       window.__act=(名,值,第二)=>{ if(名==='读转写设置')return 概; if(名==='设沟通录音开关')概={...概,沟通:{...概.沟通,开:值}}; if(名==='设沟通录音保留天'&&p.要删&&第二!==p.要删)return {ok:false,error:'要先确认',要删:p.要删}; if(名==='设沟通录音保留天')概={...概,沟通:{...概.沟通,保留天:值}}; return {ok:true,概况:概}; };
       window.__取=[]; window.fetch=async(u,o)=>{ if(!String(u).includes('/api/coach-rec/'))return new Response('{}'); window.__取.push((o?.method??'GET')+' '+u); return new Response(JSON.stringify(String(u).endsWith('/status')?{ok:true,录音:p.录音??{转写:'说话人1：编造的转写'}}:{ok:true})); };
       createRoot(document.getElementById('root')).render(<ConfigProvider><App>{p.概况?<AsrCard/>:<FollowAttachments followUpId="f1" 附件={p.件们} 能传={false}/>}</App></ConfigProvider>); };`);
@@ -69,6 +69,26 @@ describe("沟通上的录音", () => {
         await expect.poll(() => page.getByTestId("follow-recording").innerText()).toContain(话);
       } finally { await page.close(); }
     }
+  });
+  it("教练没装：以前的录音只列名字，没有播放条、看文字、删钮，别的附件照旧", async () => {
+    const 到期 = { ...录, id: "r2", name: "到期录音", 有文件: false, 录音: { 时长毫秒: null, 声音已删: true } };
+    const { page, errors } = await 起({ 件们: [录, 到期, 普通], 没装: "教练" }, 390);
+    try {
+      const 块们 = page.getByTestId("follow-recording");
+      expect((await 块们.allInnerTexts()).map((x) => x.trim())).toEqual(["沟通录音 · 2 分 5 秒", "到期录音"]);
+      expect(await 块们.getByRole("button").count()).toBe(0);
+      expect(await page.locator("audio").getAttribute("src")).toBe("/api/attachments/a1");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+  it("教练停付费（装着）：照样能听、看文字", async () => {
+    const { page } = await 起({ 件们: [录], 停付费: "教练" });
+    try {
+      const 块 = page.getByTestId("follow-recording");
+      expect(await 块.locator("audio").getAttribute("src")).toBe("/api/coach-rec/r1/audio");
+      await 块.getByRole("button", { name: "看文字" }).click();
+      expect(await page.getByTestId("follow-rec-text").innerText()).toContain("编造的转写");
+    } finally { await page.close(); }
   });
   it("没有沟通录音：只有原来的附件", async () => {
     const { page } = await 起({ 件们: [普通] });
