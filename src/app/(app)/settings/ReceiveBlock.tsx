@@ -56,7 +56,7 @@ export default function ReceiveBlock({ 初值, 档 = null }: { 初值: { 接收:
       {!值.接收 && (
         <div className="receive-row">
           <span>隔几天提醒</span>
-          <Select data-testid="receive-remind" value={间隔} disabled={忙} onChange={改间隔} aria-label="隔几天提醒" popupMatchSelectWidth={false}
+          <Select data-set-id="profile.receive_remind" data-testid="receive-remind" value={间隔} disabled={忙} onChange={改间隔} aria-label="隔几天提醒" popupMatchSelectWidth={false}
             options={[0, 1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: n === 0 ? "不提醒" : n === 1 ? "每个工作日" : `每 ${n} 天` }))} />
         </div>
       )}
