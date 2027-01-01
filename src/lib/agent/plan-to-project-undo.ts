@@ -12,9 +12,12 @@ import { 卡片撤销窗口分钟, 卡片撤销过时话 } from "@/lib/enterpris
 import { 计划内容列, 计划版of } from "@/lib/project-core/clash-plan";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 空值符 } from "@/lib/empty-value";
-import { deletePlan } from "@/app/(app)/customers/[id]/actions";
 import { 下一步给看 } from "./plan-reschedule";
 import type { 下一步撤记 } from "./plan-to-project";
+import { 页面动作 } from "./page-acts";
+
+// 页面动作经开机登记口取（T-1798）
+const deletePlan = 页面动作("deletePlan");
 
 export type 下一步留痕 = 下一步撤记 & { 时: number; 卡键?: string };
 
