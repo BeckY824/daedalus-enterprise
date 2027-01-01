@@ -40,7 +40,7 @@ import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "@/app/(a
 import { 确认交接 } from "@/actions/handover-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接客户 } from "@/app/(app)/projects/handover/actions";
-import { 建合同Action } from "@/app/(app)/projects/[id]/contract-actions";
+import { 建合同Action } from "@/actions/contract-actions";
 import { 确认回款Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { 记回款 } from "@/packs/finance/ui/projects/payment-actions";
 import { 存项目底价, 存提成分配 } from "@/packs/finance/ui/projects/commission-actions";

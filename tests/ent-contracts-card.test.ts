@@ -142,7 +142,7 @@ describe("三、并发与作废", () => {
     expect(JSON.parse(日志!.detail ?? "{}").原因).toBe("签错了");
   });
   it("作废动作：原因没写 = 拦在服务端（静态）", () => {
-    const 文 = fs.readFileSync(path.join(ROOT, "src/app/(app)/projects/[id]/contract-actions.ts"), "utf8");
+    const 文 = fs.readFileSync(path.join(ROOT, "src/actions/contract-actions.ts"), "utf8");
     expect(文.indexOf("作废原因必填话")).toBeGreaterThan(-1);
     expect(文.indexOf("作废原因必填话")).toBeLessThan(文.indexOf("作废合同(me"));
   });

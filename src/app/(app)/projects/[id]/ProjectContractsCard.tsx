@@ -27,7 +27,7 @@ import { 定位到模块 } from "./ProjectFillRequired";
 import { 去价卡 } from "@/packs/price-cards";
 import { useContractOcr } from "@/packs/contract-ocr";
 import { 合同卡落点, 合同格 } from "@/components/project/contract-cell";
-import { 建合同Action, 改合同Action, 作废合同Action } from "./contract-actions";
+import { 建合同Action, 改合同Action, 作废合同Action } from "@/actions/contract-actions";
 
 export { 合同卡落点, 合同格 };
 

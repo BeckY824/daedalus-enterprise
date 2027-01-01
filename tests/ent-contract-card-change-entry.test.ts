@@ -15,7 +15,7 @@ import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 读财务挂载, type 卡上下文 } from "@/packs/finance/ui/projects/id/finance/load";
 import { 合同卡数据of } from "@/lib/project/contract-card-db";
-import { 改合同Action } from "@/app/(app)/projects/[id]/contract-actions";
+import { 改合同Action } from "@/actions/contract-actions";
 import { 发起变更Action, 审变更Action } from "@/packs/finance/ui/projects/id/finance/contract-change-actions";
 import { POST } from "@/app/api/finance/contract-change/route";
 import { 合同格要跳过, 合同格没写话 } from "@/lib/enterprise-import/contract-cell-skip";
