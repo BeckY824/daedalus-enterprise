@@ -289,7 +289,7 @@ describe("撤回已签收", () => {
   it.each([11, 23, 37, 41, 59, 67, 83, 97, 101, 113, 127, 139, 151, 163, 179, 191])("随机走步 种子 %i", async (种子) => {
     let 种 = 种子;
     const 掷 = (n: number) => (种 = (种 * 48271) % 2147483647) % n;
-    const 签名 = await 已签收名(), 初 = await 物流(), 批: string[] = [], 路: string[] = [], 计: Record<string, number> = {};
+    const 签名 = await 已签收名(), 初 = await 物流(), 批: string[] = [], 路: string[] = [], 计: Record<string, number> = {}; let 手改了 = false;
     for (let k = 0; k < 50; k++) {
       const d = 1 + k / 24, 们 = await Promise.all(批.map(单));
       const 停 = 们.every((x) => ["已发货", "已签收", "已取消"].includes(x.status));
@@ -301,6 +301,7 @@ describe("撤回已签收", () => {
       });
       if (停 && 批.length < 7) 能.push(["新", -1], ["新", -1]);
       if (!能.length) break;
+      if (掷(6) === 0) 能.push(["手改", -1]);
       const [做, i] = 能[掷(能.length)];
       let r: { ok: boolean; 提示?: string; error?: string } = { ok: true };
       if (做 === "新") { const id = await 申请好(); if ((await 单(id)).status === "待备货") expect((await 备好(id)).ok).toBe(true); const f = await 放行(id); expect(f.ok, `放行 ${路.join(" ")} ${JSON.stringify(f)}`).toBe(true); 批.push(id); }
@@ -308,6 +309,7 @@ describe("撤回已签收", () => {
       else if (做 === "签") await 签(批[i], d);
       else if (做 === "撤签") r = await 撤(批[i]);
       else if (做 === "撤发") r = await 以(发运, () => 撤销已发货(发运, 批[i], 过(d)));
+      else if (做 === "手改") { const 路上 = 们.some((x) => x.status === "已发货" && !x.returnedAt); await 改项({ logisticsStatus: 路上 || 掷(2) ? "编造派送中" : 签名 }); 手改了 = true; }
       else if (做 === "退回") r = await 以(销售, () => 客户退回(销售, 批[i], "编造退回", 过(d)));
       else r = await 以(销售, () => 货.取消发货(销售, 批[i], "不发了", 过(d)));
       路.push(`${做}${i < 0 ? 批.length : i + 1}${r.提示 ? `[${r.提示}]` : ""}`);
@@ -315,7 +317,7 @@ describe("撤回已签收", () => {
       expect(r.ok, `${路.join(" ")} ${r.error}`).toBe(true);
       const 后 = await Promise.all(批.map(单)), 物 = await 物流();
       if (后.some((x) => x.status === "已发货" && !x.returnedAt)) expect(物, `在路上 ${路.join(" ")}`).not.toBe(签名);
-      if (!后.some((x) => x.shippedAt)) expect(物, `全撤回 ${路.join(" ")}`).toBe(初);
+      if (!手改了 && !后.some((x) => x.shippedAt)) expect(物, `全撤回 ${路.join(" ")}`).toBe(初);
     }
   }, 120000);
 
