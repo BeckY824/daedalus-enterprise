@@ -11,7 +11,7 @@
  * 当前项目都摆这一只（没并入时画空）：撤回后页面刷新、单子没了，这一只还在原处，撤回结果写在这里（同第一批写法）
  */
 import { useViewAs } from "@/components/ViewAsContext";
-import "../../customers/merge.css";
+import "@/components/customer/merge.css";
 import { useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";

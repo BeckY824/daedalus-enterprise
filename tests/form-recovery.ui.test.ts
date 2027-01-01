@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "form-actions", setup(b) {
   stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true}),改挂靠说明=挂到客户,解除挂靠=挂到客户,换主客户=挂到客户,设为主号=挂到客户;");
   stub(/^@\/components\/DataList$/, "export default function C(){return null}");
   stub(/^\.\.\/channels\/actions$/, "export const saveChannel=async()=>({ok:true});");
-  stub(/customer-detail-actions$|^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `
+  stub(/customer-detail-actions$|customer-check-actions$|^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `
     const save=async x=>{window.__calls.push(x);if(window.__fail)throw Error('network');return {ok:true,id:'saved'}};
     export const savePlan=save,deletePlan=save,saveTask=save,saveContact=save,saveUnassignedContact=save,联系人号码先查=async()=>({ok:true,撞了:[]}),saveChannel=save,setChannelBalanceLine=save,改我的资料=save,submitPayment=save;
     export const saveCustomer=save,checkDuplicate=async()=>null,推荐人候选=async()=>{if(window.__refFail){window.__refFail--;throw Error('network')}return [{id:'self',name:'我自己'},{id:'other',name:'推荐人甲'}]};

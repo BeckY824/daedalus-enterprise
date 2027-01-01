@@ -14,7 +14,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { saveCustomer, checkDuplicate, type CustomerInput } from "@/app/(app)/customers/actions";
+import { saveCustomer, type CustomerInput } from "@/app/(app)/customers/actions";
+import { checkDuplicate } from "@/actions/customer-check-actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { saveContact } from "@/actions/customer-detail-actions";
 import { 查号码, 从回收站捞回 } from "@/actions/number-actions";

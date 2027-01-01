@@ -11,7 +11,7 @@
  */
 import { useViewAs } from "@/components/ViewAsContext";
 import "./history-changes.css";
-import "../merge.css";
+import "@/components/customer/merge.css";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button, Drawer, Grid, Modal } from "antd";
 import { useRouter } from "next/navigation";

@@ -10,7 +10,7 @@
 ^src/lib/biz-core/	@perm
 ^src/lib/(enterprise|biz-core)/(permissions|visibility|customer-scope|log-scope|settings-scope|scope-epoch|edit-perm|edit-perm-table|field-perm|field-perm-table|follow-perm|import-perm|await-assign-scope|departed-owner|restore-inactive-owner|plan-owner-view)\.ts$	@perm
 ^src/lib/(team-scope|finance-write-scopes|recon-scope|owners|owner-log|contract-owner|no-owner-db|auth)\.ts$	@perm
-^src/lib/(tenant|project|project-core|flows|sync)/	@perm
+^src/lib/(tenant|project|project-core|flows)/	@perm
 ^src/packs/	@perm
 ^src/lib/(enterprise|biz-core)/pool-	@perm
 ^src/lib/enterprise/unified-pool	@perm
@@ -18,10 +18,10 @@
 ^src/lib/(agent|mcp)/	@perm
 ^src/app/\(app\)/(@pane/)?pool/	@perm
 ^src/actions/(pool|handover|customer-board)-	@perm
-^src/app/api/(sync|auth)/	@perm
+^src/app/api/auth/	@perm
 ^src/app/login/	@perm
 ^prisma/	@perm
-^src/lib/.*(perm|scope|visib|role|owner|access)[^/]*\.tsx?$	@perm
+^src/lib/.*(perm|scope|visib|role|owner)[^/]*\.tsx?$	@perm
 
 # 计费类
 ^src/lib/(biz-core/)?(ai-quota|ai-credit-cache|ai-usage|ai-meter|credits-copy|plans-groups|plans-light|plans-page|features)\.ts$	tests/credits-*.test.ts tests/plans-*.test.ts tests/*quota*.test.ts

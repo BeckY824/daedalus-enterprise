@@ -61,7 +61,7 @@ async function open(width: number, 补: object = {}, 视图 = false, 设: Record
   await page.route("http://mrq.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://mrq.test");
   await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") });
+  await page.addStyleTag({ path: path.resolve("src/components/customer/merge.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => Object.assign(window, x), 设);
   await page.evaluate(([p, v]) => (window as unknown as { __render: (p: object, v: boolean) => void }).__render(p as object, v as boolean), [{ 等我, 我发起, 我, ...补 }, 视图] as const);

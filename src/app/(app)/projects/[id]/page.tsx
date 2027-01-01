@@ -13,7 +13,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import ProjectDetail from "./ProjectDetail";
 import SameNumberBanner from "./SameNumberBanner";
 import PoolLineReadonly from "@/components/customer/PoolLineReadonly";
-import MergeHost from "../../customers/[id]/MergeHost";
+import MergeHost from "@/components/customer/MergeHost";
 import MergedIntoLine from "./MergedIntoLine";
 import { 读项目详情 } from "./load";
 import { 项目页去向 } from "@/lib/biz-core/project-page-where";

@@ -34,7 +34,7 @@ import { 显示节点名, 企业版字典 } from "@/lib/project-core/stage-dict"
 import { 是占位值 } from "@/lib/biz-core/required";
 import { 有效线索节点, 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";
 import { 下一步文字上限 } from "@/lib/project-core/project-fields";
-import { checkDuplicate, 推荐人候选, type DuplicateHit } from "../../customers/actions";
+import { checkDuplicate, 推荐人候选, type DuplicateHit } from "@/actions/customer-check-actions";
 import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/biz-core/touchpoint";
 import { 向导查号码, 向导查客户名, type 查号码结果 } from "@/actions/number-actions";
 import { 不算提交 } from "@/lib/stale-submit";

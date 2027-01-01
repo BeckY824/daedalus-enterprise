@@ -34,7 +34,7 @@ const plugin: Plugin = { name: "dupe-list", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import DupesView from '@/app/(app)/customers/dupes/DupesView';import {MergePairDialog} from '@/app/(app)/customers/[id]/MergeHost';
+    import DupesView from '@/app/(app)/customers/dupes/DupesView';import {MergePairDialog} from '@/components/customer/MergeHost';
     import {切换视图Provider} from '@/components/ViewAsContext';
     window.__渲清单=(p)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><切换视图Provider value={!!p.切换}><DupesView 清单={p.清单} 已标={p.已标??null} 只读原因={p.只读原因??null} 栏={p.栏??"普通"}/></切换视图Provider></App></ConfigProvider>);
     window.__渲合并框=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><MergePairDialog 留下={{id:'a',name:'同名测试客户'}} 并掉={{id:'b',name:'同名测试客户',编号:'NO.00012',负责人:'QA'}} 关={()=>{window.__关=true}}/></App></ConfigProvider>);
@@ -68,7 +68,7 @@ async function open(width: number, 渲: "清单" | "合并框", 参: Record<stri
   await page.route("http://dupe.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://dupe.test");
   await page.addStyleTag({ content: 读全局样式() });
-  for (const f of ["src/app/(app)/customers/merge.css", "src/app/(app)/customers/dupes/dupes.css"]) await page.addStyleTag({ path: path.resolve(f) });
+  for (const f of ["src/components/customer/merge.css", "src/app/(app)/customers/dupes/dupes.css"]) await page.addStyleTag({ path: path.resolve(f) });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => Object.assign(window, x), { __预览: 预览 });
   await page.evaluate(([k, p]) => (window as unknown as Record<string, (p: unknown) => void>)[k as string](p), [渲 === "清单" ? "__渲清单" : "__渲合并框", { 清单, ...参 }] as const);

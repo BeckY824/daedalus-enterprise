@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "feedback-1019-ui", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}"); // 表单里的接收提示（ReceiveOffNotice）带链接
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/customers';");
   stub(/project\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
-  stub(/customer-detail-actions$|^\.\/actions$/, `
+  stub(/customer-detail-actions$|customer-check-actions$|^\.\/actions$/, `
     const 记=(名,参)=>{(window.__calls??=[]).push({名,参});return {ok:true,id:'c1'}};
     export const saveCustomer=async(x)=>记('saveCustomer',x),checkDuplicate=async()=>null,推荐人候选=async()=>[],转走项目预览of=async()=>({项目数:0,项目:[]});`);
   stub(/^\.\.\/channels\/actions$/, "export const saveChannel=async()=>({ok:true,id:'ch1'});");

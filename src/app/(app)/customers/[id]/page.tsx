@@ -32,7 +32,7 @@ import { 冷三选一卡口 } from "../../projects/cold-choice-slot";
 import { 划转口 } from "../../projects/legacy-transfer-slot";
 import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
 import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
-import MergeHost from "./MergeHost"; import { 客户编号文字 } from "@/lib/customer-no";
+import MergeHost from "@/components/customer/MergeHost"; import { 客户编号文字 } from "@/lib/customer-no";
 import { 项目详情字典们 } from "../../projects/[id]/load";
 import SameNumberBanner from "../../projects/[id]/SameNumberBanner";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/lib/biz-core/follow-history-query";
