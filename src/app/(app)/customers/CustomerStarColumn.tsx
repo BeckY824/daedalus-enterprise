@@ -5,7 +5,7 @@ import { StarFilled, StarOutlined, ArrowDownOutlined } from "@/components/icons"
 import FavoriteStar, { 星标话 } from "@/components/FavoriteStar";
 import { NextStepTimeButton, type 存下一步时间 } from "@/components/NextStepTimeButton";
 import type { 列 } from "@/components/DataList";
-import type { 下一步 } from "@/lib/customer-star-list";
+import type { 下一步 } from "@/lib/enterprise/customer-star-list";
 
 /** 客户列表的星标件（T-0553）。写库的动作由页面（服务端）传进来，这里不引 server action */
 export type 切星 = (customerId: string, 要亮?: boolean) => Promise<{ ok: true; 收藏了: boolean } | { ok: false; error: string }>;

@@ -41,7 +41,7 @@ import { 关键词分页, 认得的条件, 客户筛选条件 } from "@/lib/ente
 import { 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
-import { 星前分页 } from "@/lib/customer-star-list";
+import { 星前分页 } from "@/lib/enterprise/customer-star-list";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 切换收藏 } from "@/app/(app)/favorites";
 
