@@ -39,8 +39,6 @@
   "lib/agent ↔ lib/enterprise": 3,
   "lib/agent ↔ lib/project": 8,
   "lib/agent ↔ lib/project-core": 1,
-  "lib/biz-core ↔ lib/project": 1,
-  "lib/biz-core ↔ lib/project-core": 1,
   "lib/card-scan ↔ lib/enterprise": 1,
   "lib/enterprise ↔ lib/enterprise-import": 9,
   "lib/enterprise ↔ lib/project": 7,
