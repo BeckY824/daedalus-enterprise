@@ -1179,11 +1179,11 @@ export const TOOLS: Tool[] = [
         ...(days ? { occurredAt: { gte: dayjs().subtract(days, "day").startOf("day").toDate() } } : {}),
         ...(args.mine === true ? { ownerId: ctx.userId } : {}),
       };
-      const 提到 = await 词条件(词们, 企, (或) => prisma.followUp.findMany({ where: { AND: [底, { OR: 或 }] }, select: { id: true, title: true, content: true } }));
-      const where: Prisma.FollowUpWhereInput = { ...底, OR: 提到.任一 };
       // 企业版：挂在我看不到的项目上的沟通不搜出来、也不进总数（P-看-12，同 get_customer）。非企业版 null 照旧
-      const 可见跟进 = await 跨客户跟进可见条件(await 读我(ctx.userId));
-      const 口 = await 开AI口(ctx.userId), 搜 = 口.沟通(where, 可见跟进), 打码外 = await 打码处搜不出(ctx.userId, 词们, 搜), 可搜 = { AND: [搜, 打码外.总] }; // 挂在别线公海项目上的只搜自己写的（T-0803）
+      const 可见跟进 = await 跨客户跟进可见条件(await 读我(ctx.userId)), 口 = await 开AI口(ctx.userId);
+      const 提到 = await 词条件(词们, 企, (或, take) => prisma.followUp.findMany({ where: 口.沟通({ AND: [底, { OR: 或 }] }, 可见跟进), orderBy: { occurredAt: "desc" }, take, select: { id: true, title: true, content: true } }));
+      const where: Prisma.FollowUpWhereInput = { ...底, OR: 提到.任一 };
+      const 搜 = 口.沟通(where, 可见跟进), 打码外 = await 打码处搜不出(ctx.userId, 词们, 搜), 可搜 = { AND: [搜, 打码外.总] }; // 挂在别线公海项目上的只搜自己写的（T-0803）
       // 数据核算起始时间（E-1372）：总数按客户建档日截；列出来的行不截，另说明；不设 = 逐字不变
       const [搜起算, 沟通起算搜] = [await 统计起算客户条件(), await 统计起算沟通条件()];
       const [total, rows] = await Promise.all([
@@ -1197,8 +1197,9 @@ export const TOOLS: Tool[] = [
       const 给看 = await 别线沟通给看(await 读我(ctx.userId), rows);
       const 搜了 = 词们.length > 1 ? `「${词们.slice(0, 4).join("」「")}」` : `「${q}」`;
       return {
-        summary: `${total} 条提到${搜了}${total > rows.length ? `（列出 ${rows.length} 条，带「${q}」的排在前面）` : ""}${搜起算 ? `${起算说明话(await 读统计起算日())}（列出的行含起算日以前建档的）` : ""}`,
+        summary: `${total} 条提到${搜了}${total > rows.length ? `（列出 ${rows.length} 条，带「${q}」的排在前面）` : ""}${搜起算 ? `${起算说明话(await 读统计起算日())}（列出的行含起算日以前建档的）` : ""}${提到.说明 ? `；${提到.说明}` : ""}`,
         data: {
+          ...(提到.说明 ? { 缩写说明: 提到.说明 } : {}),
           ...(搜起算 ? { 起算说明: "总数只算建档在起算日及以后的客户的沟通；列出的记录没按起算日截，含起算日以前建档的" } : {}),
           搜的词: 词们, ...(口.收着 ? { 别线说明: "同事记在别业务线公海项目上的跟进没搜，内容不显示；搜不到不等于没跟进过" } : {}),
           总数: total,

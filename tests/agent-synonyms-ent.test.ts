@@ -9,6 +9,15 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 
+/** 缩写要先捞出来再按整词筛（T-1827 二）：记下捞的那一步实际读出了什么 */
+const 捞的 = vi.hoisted(() => [] as { 最多: number; 行: { content: string | null }[] }[]);
+vi.mock("@/lib/agent/synonyms", async (原) => {
+  const m = await 原<typeof import("@/lib/agent/synonyms")>();
+  const 词条件: typeof m.词条件 = (词们, 企, 捞) =>
+    m.词条件(词们, 企, async (或, 最多) => { const 行 = await 捞(或, 最多); 捞的.push({ 最多, 行 }); return 行; });
+  return { ...m, 词条件 };
+});
+
 const 时 = (i: number) => new Date(1_700_020_000_000 + i * 60_000);
 let 我: string, 客: string;
 type 出 = { 总数: number; 记录: { 内容: string }[]; 搜的词: string[] };
@@ -19,6 +28,7 @@ const 记 = (...话: string[]) =>
   prisma.followUp.createMany({ data: 话.map((content, i) => ({ customerId: 客, ownerId: 我, type: "PHONE", title: "", content, status: "已完成", occurredAt: 时(i) })) });
 
 beforeEach(async () => {
+  捞的.length = 0;
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   我 = (await prisma.user.create({ data: { email: "jia", name: "甲", title: "销售", role: "SALES", password: "x" } })).id;
@@ -81,18 +91,6 @@ describe("企业版换说法", () => {
   });
 });
 
-/** 缩写要先捞出来再按整词筛（T-1827 二），捞的那一步：带 select 正文、不带客户的那句 findMany */
-async function 看捞的<T>(跑: () => Promise<T>) {
-  const spy = vi.spyOn(prisma.followUp, "findMany");
-  try {
-    const r = await 跑();
-    const i = spy.mock.calls.findIndex(([a]) => Object.keys(a?.select ?? {}).join() === "id,title,content");
-    const 捞到 = (await spy.mock.results[i].value) as { content: string | null }[];
-    return { r, 参: spy.mock.calls[i][0]!, 捞到 };
-  } finally {
-    spy.mockRestore();
-  }
-}
 const 说明 = "缩写只搜了最近 900 条";
 const 全搜 = (keyword: string) =>
   TOOLS.find((t) => t.name === "search_followups")!.run({ keyword }, { userId: 我, userName: "甲", b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] });
@@ -100,10 +98,10 @@ const 全搜 = (keyword: string) =>
 describe("缩写先捞有上限", () => {
   it("命中 2000 条：只读最近 900 条，结果里说明", async () => {
     await 记(...Array.from({ length: 2000 }, (_, i) => `PI 第${i}次`));
-    const { r, 参, 捞到 } = await 看捞的(() => 全搜("PI"));
-    expect(参.take).toBe(900);
-    expect(捞到).toHaveLength(900);
-    expect(捞到[0].content).toBe("PI 第1999次");
+    const r = await 全搜("PI");
+    expect(捞的[0].最多).toBe(900);
+    expect(捞的[0].行).toHaveLength(900);
+    expect(捞的[0].行[0].content).toBe("PI 第1999次");
     expect((r.data as 出).总数).toBe(900);
     expect(r.summary).toContain(说明);
     expect(r.data).toMatchObject({ 缩写说明: 说明 });
@@ -139,8 +137,8 @@ describe("缩写先捞有上限", () => {
     await 别记(别人的, "别人客户的 PI");
     const f = await 别记(客, "同事项目上的 PI");
     await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 乙项目.id, node: "明确需求" } });
-    const { 捞到 } = await 看捞的(() => 以谁的身份(我, () => 全搜("PI")));
-    expect(捞到.map((x) => x.content)).toEqual(["我的 PI"]);
+    await 以谁的身份(我, () => 全搜("PI"));
+    expect(捞的[0].行.map((x) => x.content)).toEqual(["我的 PI"]);
     忘掉企业版范围();
   });
 });

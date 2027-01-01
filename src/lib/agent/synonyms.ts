@@ -41,6 +41,9 @@ const 企业组: string[][] = [
   ["质保", "保修", "售后", "维修"],
   ["犹豫", "再想想", "考虑一下", "对比", "比价"],
   ["微信", "加微", "vx", "wx", "WhatsApp", "WA"],
+  ["签约", "成交", "下单"],
+  ["转介绍", "推荐"],
+  ["退费", "退款"],
 ];
 
 const 缩写们 = new Set(企业组.flat().filter((x) => /^[a-z/]+$/i.test(x)).map((x) => x.toLowerCase()));
@@ -59,16 +62,19 @@ function 扩企业词(w: string): string[] {
   return [w, ...[...命中].flat().filter((x) => x.toLowerCase() !== w.toLowerCase())];
 }
 
+/** 缩写先捞的上限：不把全库正文读进内存；id 清单也要在 999 以内（带否定条件时超了会报错） */
+const 缩写上限 = 900;
+
 type 话 = { id: string; title: string | null; content: string | null };
 /**
  * 跟进记录里「提到这些词」的查法。数据库只会「包含」，分不出整词：企业版的缩写先捞出含它的，在这里筛过再按 id 查。
- * @param 捞 按「包含其中任一」取记录
- * @returns 任一：提到任何一个词；原词：提到用户问的那个
+ * @param 捞 按「包含其中任一」取最近 最多 条记录；要带上看的人的可见范围
+ * @returns 任一：提到任何一个词；原词：提到用户问的那个；说明：捞满了上限时要告诉用户的那句
  */
-export async function 词条件(词们: string[], 企: boolean, 捞: (或: Record<string, unknown>[]) => Promise<话[]>) {
+export async function 词条件(词们: string[], 企: boolean, 捞: (或: Record<string, unknown>[], 最多: number) => Promise<话[]>) {
   const 含 = (w: string) => [{ content: { contains: w } }, { title: { contains: w } }];
   const 缩 = 企 ? 词们.filter(是缩写) : [];
-  const 捞到 = 缩.length ? await 捞(缩.flatMap(含)) : [];
+  const 捞到 = 缩.length ? await 捞(缩.flatMap(含), 缩写上限) : [];
   const 查 = (ws: string[]): Record<string, unknown>[] => {
     const 短 = ws.filter((w) => 缩.includes(w));
     const 长 = ws.filter((w) => !缩.includes(w)).flatMap(含);
@@ -77,7 +83,8 @@ export async function 词条件(词们: string[], 企: boolean, 捞: (或: Recor
     const ids = 捞到.filter((f) => 对.some((r) => [f.title, f.content].some((t) => t != null && t.search(r) !== -1))).map((f) => f.id);
     return [...长, { id: { in: ids } }];
   };
-  return { 任一: 查(词们), 原词: 查(词们.slice(0, 1)) };
+  const 说明 = 捞到.length >= 缩写上限 ? `缩写只搜了最近 ${缩写上限} 条` : undefined;
+  return { 任一: 查(词们), 原词: 查(词们.slice(0, 1)), 说明 };
 }
 
 /**
