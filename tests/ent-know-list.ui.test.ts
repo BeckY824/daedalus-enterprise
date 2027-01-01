@@ -14,8 +14,8 @@ const plugin: Plugin = { name: "know", setup(b) {
   stub(/^\.\/todo-actions$/, "export const 取首页待办=async()=>({项:[],总数:1,到期:{逾期:0,今天:0},项目:0});");
   stub(/customers\/\[id\]\/actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});");
   stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts", `export const 读知晓=async()=>{window.__取=(window.__取||0)+1;if(window.__错)throw new Error('x');
-    const 项=window.__库.filter(x=>!window.__读.includes(x.id));return {项:项.slice(0,20),还有:Math.max(0,项.length-20)};};
-    export const 标已读=async(ids)=>{window.__读.push(...ids);return window.__库.length-window.__读.length;};`));
+    const 项=window.__库.filter(x=>!window.__读.includes(x.id)).map(x=>({...x,版:'版'+x.id}));return {项:项.slice(0,20),还有:Math.max(0,项.length-20)};};
+    export const 标已读=async(看过)=>{window.__交=看过;window.__读.push(...看过.map(x=>x.id));return window.__库.length-window.__读.length;};`));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -55,6 +55,7 @@ it("打开才取；关上按编号标画出来的，新来没画的仍未读；�
     await p.evaluate(() => (window as unknown as W).__库.push({ id: "新", 标题: "后来的", 时: new Date(1_700_020_000_000).toISOString(), 链接: null }));
     await 关(p);
     await expect.poll(() => 读了(p)).toEqual(["n0", "n1"]);
+    expect(await p.evaluate(() => (window as unknown as { __交: unknown }).__交)).toEqual([{ id: "n0", 版: "版n0" }, { id: "n1", 版: "版n1" }]);
     await 开(p);
     await expect.poll(() => 行(p).allTextContents()).toEqual([expect.stringContaining("后来的")]);
   } finally { await p.close(); }
