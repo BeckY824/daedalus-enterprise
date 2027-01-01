@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
-import { 我放出去的公海客户 } from "@/lib/owner-log-db";
+import { 我放出去的公海客户 } from "@/lib/enterprise/owner-log-db";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign"; import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { requireUser } from "@/lib/auth";
@@ -16,7 +16,7 @@ import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 取同线可选人, 取标签线数, 取离职交接数 } from "./pick-actions";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
-import { 可选渠道 } from "@/lib/options";
+import { 可选渠道 } from "@/lib/enterprise/options";
 import { 渠道口 } from "@/packs/channel-steps";
 import { 号码脱敏器按客户, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 离职交接概况 } from "@/lib/enterprise/offboard-handover";
@@ -27,7 +27,7 @@ import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 
 import type { Prisma } from "@/generated/prisma";
 import { 规整币种 } from "@/lib/currency";
 import { 号码藏着 } from "@/lib/search-keyword";
-import { 自动掉公海, 客户页签数 } from "@/lib/pool-db";
+import { 自动掉公海, 客户页签数 } from "@/lib/enterprise/pool-db";
 import { 看得到的下拉值 } from "@/lib/scope-sql";
 import { getBusiness } from "@/lib/business";
 import { 读的我, 虚线只读的 } from "@/lib/team-scope";

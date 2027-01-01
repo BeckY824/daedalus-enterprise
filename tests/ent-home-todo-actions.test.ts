@@ -44,7 +44,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { toggleTask } from "@/app/(app)/customers/[id]/actions";
 import { 取首页待办 } from "@/app/(app)/dashboard/todo-actions";
 import { 本人勾完成挡 } from "@/lib/enterprise/follow-perm";
-import { 数本人到期, 数提醒 } from "@/lib/reminders-db";
+import { 数本人到期, 数提醒 } from "@/lib/enterprise/reminders-db";
 import { 等日志齐 } from "./query-log";
 
 /** 人：代称 → 用户 id */

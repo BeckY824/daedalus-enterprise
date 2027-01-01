@@ -8,7 +8,7 @@ vi.mock("@/lib/scope-sql", () => ({ 看得到的客户数: async () => {state.qu
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/research/ent-switch", () => ({ 客户背调开着: async () => false }));
 vi.mock("@/lib/favorites", () => ({ 读项目收藏: async () => {state.queries.push("project-favorites");return []} }));
-vi.mock("@/lib/reminders-db", () => ({ 取提醒项: async () => [], 数提醒: async () => ({ 逾期: 0, 今天: 0 }), 数角标: async () => ({ 逾期: 0, 今天: 0, 通知未读: undefined }) }));
+vi.mock("@/lib/enterprise/reminders-db", () => ({ 取提醒项: async () => [], 数提醒: async () => ({ 逾期: 0, 今天: 0 }), 数角标: async () => ({ 逾期: 0, 今天: 0, 通知未读: undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => state.business }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, listModelOptions: async () => [] }));
 vi.mock("@/lib/ai-meter", () => ({ 读AI计次: async () => ({}), 不计次: {} }));

@@ -4,7 +4,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
-import type { 换负责人种类 } from "@/lib/owner-log-db";
+import type { 换负责人种类 } from "@/lib/enterprise/owner-log-db";
 
 /** 超时收回提醒的标题结尾 */
 export const 收回提醒尾 = "已回到线索公海";

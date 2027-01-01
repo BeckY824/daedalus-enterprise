@@ -5,7 +5,7 @@ import { 挑头, 压项目, type 项目轻 } from "@/lib/plans-project-light";
 import { 限定的我 } from "@/lib/team-scope";
 import { 计划页收窄 } from "./plan-scope";
 import { 缓存着 } from "@/lib/home-cache";
-import { 带过来的客户 } from "@/lib/options";
+import { 带过来的客户 } from "@/lib/enterprise/options";
 import { 取计划页 } from "@/lib/plans-page";
 import { 压轻 } from "@/lib/plans-light";
 import { 读每组 } from "@/lib/plans-groups";

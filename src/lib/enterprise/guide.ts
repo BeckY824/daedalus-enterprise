@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { 新功能开着 } from "@/lib/capability";
 import { 能力表 } from "@/lib/capability-data";
 import { 读组织 } from "./org";
-import { 客户总数 } from "@/lib/pool-db";
+import { 客户总数 } from "@/lib/enterprise/pool-db";
 import { 数待分配 } from "@/lib/project/list";
 import { 拆已跳过, 全部节点, 已完成, type 引导事实, type 引导身份, type 引导节点id } from "./guide-core";
 

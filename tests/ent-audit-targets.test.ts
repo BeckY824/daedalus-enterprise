@@ -220,7 +220,7 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
     ["src/app/(app)/customers/handover-accept.ts", 1], // 确认接手
     ["src/lib/enterprise/handover-void.ts", 1], // 上级直转时作废申请（审后修补）
     ["src/lib/enterprise/handover-expire.ts", 1], // 超时作废移交申请（审后修补）
-    ["src/lib/pool-db.ts", 1], // 按天自动进公海
+    ["src/lib/enterprise/pool-db.ts", 1], // 按天自动进公海
     ["src/app/(app)/customers/pool-actions.ts", 9], // 放进公海、领取、分配、撤销放进、撤销领取 / 分配（客户）+ 领取项目、分配项目 + 批准 / 驳回放回（审后修补，换成客户 id）
     ["src/app/(app)/pool/actions.ts", 4], // 标无效、恢复有效、分配公海项目、撤销公海项目
     ["src/lib/enterprise/tri-state-db.ts", 1], // 回收期满自动进公海

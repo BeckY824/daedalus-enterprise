@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 可选渠道 } from "@/lib/options";
+import { 可选渠道 } from "@/lib/enterprise/options";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 
 let 开着子: string;

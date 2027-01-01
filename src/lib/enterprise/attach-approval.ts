@@ -31,7 +31,7 @@ import { getSetting } from "@/lib/settings";
 import { 视图中跳过 } from "./view-as";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "./customer-readonly-card";
 import { 能领公海, type 谁 } from "./permissions";
-import { 挂靠进公海状态 } from "@/lib/owner-log-db";
+import { 挂靠进公海状态 } from "@/lib/enterprise/owner-log-db";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "./phone-mask";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";

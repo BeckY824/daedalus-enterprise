@@ -2,7 +2,7 @@
 
 /**
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
- * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
+ * 规矩在 lib/pool.ts、自动掉公海在 lib/enterprise/pool-db.ts。
  */
 import { 来访口 } from "@/packs/channel-visit-steps";
 import { 公海行撞了 } from "@/lib/enterprise/pool-conflict"; import { 无效拒话 } from "@/lib/enterprise/pool-invalid-why";
@@ -26,7 +26,7 @@ import { requireUser } from "@/lib/auth"; import { getBusiness } from "@/lib/bus
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
-import { 记换负责人, 是我刚换的, 撤销时限毫秒, 公海前负责人, 公海客户放回人们, 删被撤的换负责人记录, 还原进公海前负责人 } from "@/lib/owner-log-db";
+import { 记换负责人, 是我刚换的, 撤销时限毫秒, 公海前负责人, 公海客户放回人们, 删被撤的换负责人记录, 还原进公海前负责人 } from "@/lib/enterprise/owner-log-db";
 import type { 公海结果 as 公海动作结果 } from "@/lib/enterprise/pool-result";
 import { 拦原负责人, 原负责人不能领回提示, 公海规则 } from "@/lib/project-core/pool-rules";
 import { 无效的, 无效回执 } from "@/lib/enterprise/pool-invalid";

@@ -53,7 +53,7 @@ describe("读页面不写库：主渠道只在建渠道时挂", () => {
   });
 
   it("读清单的模块（来源下拉、筛选选项、渠道统计、看板）里不调建主渠道、不写渠道和主渠道表", () => {
-    for (const f of ["src/lib/options.ts", "src/lib/enterprise/channel-options.ts", "src/packs/channels/lib/channel-stats-db.ts", "src/packs/channels/lib/channel-dash-db.ts"]) {
+    for (const f of ["src/lib/enterprise/options.ts", "src/lib/enterprise/channel-options.ts", "src/packs/channels/lib/channel-stats-db.ts", "src/packs/channels/lib/channel-dash-db.ts"]) {
       const s = 读(f);
       expect(建主函数.test(s), f).toBe(false);
       expect(写渠道表.test(s), f).toBe(false);

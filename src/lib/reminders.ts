@@ -85,7 +85,7 @@ export function 定了时刻(t: Date, 明确钟点?: boolean | null): boolean {
   return Number.isNaN(分) || 分 !== 0;
 }
 
-/** 「今天」的边界：逾期 / 今天按它分。算提醒() 和库里直接数的 数提醒()（lib/reminders-db.ts）共用，口径不分家 */
+/** 「今天」的边界：逾期 / 今天按它分。算提醒() 和库里直接数的 数提醒()（lib/enterprise/reminders-db.ts）共用，口径不分家 */
 export function 今天界线(now = new Date()): { 今天开始: Date; 明天开始: Date; 今天串: string } {
   return { 今天开始: 零点(now), 明天开始: businessDayjs(now).add(1, "day").startOf("day").toDate(), 今天串: calendarDay(now) };
 }

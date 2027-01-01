@@ -21,8 +21,8 @@ vi.mock("@/lib/auth", async (原) => ({
   ...(await 原<object>()),
   getCurrentUser: async () => ({ id: "u-late-1", name: "测试甲", email: "late@example.test", role: "ADMIN", title: "", workspaceId: null, accountId: null }),
 }));
-vi.mock("@/lib/reminders-db", async (原) => ({ ...(await 原<object>()), 数角标: () => 调(桩.角标错, "角标晚拒") }));
-vi.mock("@/lib/pool-db", async (原) => ({ ...(await 原<object>()), 客户总数: () => 调(桩.客户数错, "客户数晚拒") }));
+vi.mock("@/lib/enterprise/reminders-db", async (原) => ({ ...(await 原<object>()), 数角标: () => 调(桩.角标错, "角标晚拒") }));
+vi.mock("@/lib/enterprise/pool-db", async (原) => ({ ...(await 原<object>()), 客户总数: () => 调(桩.客户数错, "客户数晚拒") }));
 vi.mock("next/headers", async (原) => ({ ...(await 原<object>()), headers: async () => new Headers({ "user-agent": "vitest" }) }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, listModelOptions: async () => [] }));
 vi.mock("@/components/AppShell", () => ({ default: function 壳记号() { return null; } }));

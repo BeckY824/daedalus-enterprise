@@ -27,7 +27,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 看得到, 读的我, 同事的客户, 只读话, 虚线只读挡, 虚线只读的 } from "@/lib/team-scope";
 import { 离职负责人找谁 } from "@/lib/enterprise/departed-owner";
 import { requireUser } from "@/lib/auth";
-import { 可选客户 } from "@/lib/options";
+import { 可选客户 } from "@/lib/enterprise/options";
 import { resolveAttribution, wouldCreateCycle } from "@/lib/attribution";
 import { 认渠道触点, 渠道触点们 } from "@/lib/enterprise/touchpoint";
 import {
@@ -72,7 +72,7 @@ import { 自动记已退回后补, 通知撤销作废异议 } from "@/lib/enterp
 import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放行手拨, 随转不放行补话 } from "@/lib/enterprise/objection-guard";
 import { 作废转让异议 } from "@/lib/enterprise/objection-void";
 import { 还待分配状态, 算市场转客户 } from "@/lib/enterprise/market-transfer";
-import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
+import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/enterprise/owner-log-db";
 import { 已经转走话, 带上还看得到 } from "@/lib/enterprise/already-moved";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 有规矩 } from "@/lib/house-rules";
@@ -2695,7 +2695,7 @@ export async function patchCustomerRegion(id: string, 址: Partial<客户地址>
  *
  * 原来客户列表页和详情页出页时就把全部客户的 id + 名字塞进页面数据：1 万客户时
  * 光这一项就几百 KB，每次进列表都要传、要解析，可大多数时候根本没人点开这个下拉。
- * 口径照旧（lib/options.ts 的 可选客户：按名字排，团队里看不到的照旧看不到），
+ * 口径照旧（lib/enterprise/options.ts 的 可选客户：按名字排，团队里看不到的照旧看不到），
  * 排除自己由表单那边做（原来详情页传了 除了=自己，表单里也滤了一遍，两层是一回事）。
  */
 export async function 推荐人候选(): Promise<{ id: string; name: string }[]> {

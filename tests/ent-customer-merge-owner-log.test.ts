@@ -21,7 +21,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 放进公海, 领取, 撤销公海 } from "@/app/(app)/customers/pool-actions";
-import { 公海客户原负责人是, 公海前负责人 } from "@/lib/owner-log-db";
+import { 公海客户原负责人是, 公海前负责人 } from "@/lib/enterprise/owner-log-db";
 import { 公海客户的原负责人 } from "@/lib/enterprise/dedupe-claim";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 客户历史页 } from "@/app/(app)/customers/[id]/history-data";

@@ -1,5 +1,5 @@
 /**
- * 客户页页签数（lib/pool-db.ts 客户页签数：数一次客户、数一次公海表再相减）在企业版「按组织看客户」开着时
+ * 客户页页签数（lib/enterprise/pool-db.ts 客户页签数：数一次客户、数一次公海表再相减）在企业版「按组织看客户」开着时
  * 和按 pool 条件两头数的逐个身份对拍（2026-10-26 企业版 p95）。公海客户人人看得到，所以带范围也成立。
  * 用拷出来的一份库、显式单连接，不碰共用的测试库。
  */
@@ -28,7 +28,7 @@ import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 客户页签数 } from "@/lib/pool-db";
+import { 客户页签数 } from "@/lib/enterprise/pool-db";
 
 const 老板 = "e_boss";
 const 总管 = "e_dir";

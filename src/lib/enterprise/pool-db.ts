@@ -14,7 +14,7 @@ import { 不掉公海的状态, 公海截止, 自动理由 } from "@/lib/pool";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 有规矩 } from "@/lib/house-rules";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
-import { 记客户放回人 } from "@/lib/owner-log-db";
+import { 记客户放回人 } from "@/lib/enterprise/owner-log-db";
 
 /** 本机记的「今天扫过了」。不进团队同步（同步的设置 只有 business），每台各扫各的 */
 const 扫过键 = "poolSweptOn";

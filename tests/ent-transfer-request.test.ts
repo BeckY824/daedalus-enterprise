@@ -45,7 +45,7 @@ import { 待确认的交接, 确认交接, 撤回交接, 拒收交接, 改接手
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 挂起移交作废, 移交作废键, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
-import { 自动掉公海 } from "@/lib/pool-db";
+import { 自动掉公海 } from "@/lib/enterprise/pool-db";
 import { 公海超时收回 } from "@/lib/project/db";
 import { 单项目客户跟进公海 } from "@/lib/enterprise/pool-link";
 import { 公海规则 } from "@/lib/project-core/pool-rules";

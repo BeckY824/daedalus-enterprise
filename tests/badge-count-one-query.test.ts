@@ -1,5 +1,5 @@
 /**
- * 左栏角标一句数完（4 核提速 1c 第 4 条，11-16，lib/reminders-db.ts 数角标）：原来跟进的 逾期 / 今天 是 4 句 count（每句带限定层补的「客户没删」），
+ * 左栏角标一句数完（4 核提速 1c 第 4 条，11-16，lib/enterprise/reminders-db.ts 数角标）：原来跟进的 逾期 / 今天 是 4 句 count（每句带限定层补的「客户没删」），
  * 铃铛的未读通知又 1 句。这里拿老实现（带限定的 4 句 count，名下这人在读的范围里时包在 看全部 里 + notify.ts 的 未读通知数）对拍新实现，逐项相等：
  *   - 各业务角色（销售、销售管理、总管理、管理员只读、市场管理、没有组织行的人）各数自己的，也互相数别人的（不在读的范围里的走老路）；
  *   - 数据专挑容易漏的：进了回收站的客户上的计划 / 待办、挂在别人客户上的我的计划、别人的、做完的、空串日历日、没排时间的待办、零点边上的；
@@ -37,7 +37,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 今天界线 } from "@/lib/reminders";
-import { 数角标, 数提醒, 照数 } from "@/lib/reminders-db";
+import { 数角标, 数提醒, 照数 } from "@/lib/enterprise/reminders-db";
 import { 未读通知数 } from "@/lib/enterprise/notify";
 import { 只读SQL } from "@/lib/read-pool";
 

@@ -1,5 +1,5 @@
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 数得进红数, 数得进红数SQL } from "./enterprise/finance-off";
+import { 数得进红数, 数得进红数SQL } from "@/lib/enterprise/finance-off";
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读的我 } from "@/lib/team-scope";

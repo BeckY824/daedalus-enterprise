@@ -6,7 +6,7 @@
  */
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { 可选渠道 } from "@/lib/options";
+import { 可选渠道 } from "@/lib/enterprise/options";
 import { 渠道口 } from "@/packs/channel-steps";
 import { 我可跨线分出, 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
 import { 权限组织 } from "@/lib/enterprise/org";

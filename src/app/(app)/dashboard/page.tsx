@@ -1,7 +1,7 @@
 import { 能力 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { 自动掉公海, 客户总数 } from "@/lib/pool-db";
+import { 自动掉公海, 客户总数 } from "@/lib/enterprise/pool-db";
 import { 公海超时收回 } from "@/lib/project/db";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 唯一负责人 } from "@/lib/owners";
@@ -16,7 +16,7 @@ import { 读对话 } from "./threads";
 import { 最近客户 } from "../global-search";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";
-import { 数提醒, 数本人到期 } from "@/lib/reminders-db";
+import { 数提醒, 数本人到期 } from "@/lib/enterprise/reminders-db";
 import { 今天要跟句 } from "@/lib/follow-sentence";
 import { 有规矩 } from "@/lib/house-rules";
 import { 标题产品名 } from "@/lib/enterprise/brand";
@@ -88,7 +88,7 @@ const 数线索 = (只用项目: boolean) => (只用项目 ? 数新线索() : pr
  */
 async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: string; c?: string }> }) {
   const user = await requireUser();
-  // 公海：开了「N 天没跟进自动放进公海」就一天扫一次（lib/pool-db.ts）。首页是每天第一眼，在这儿扫
+  // 公海：开了「N 天没跟进自动放进公海」就一天扫一次（lib/enterprise/pool-db.ts）。首页是每天第一眼，在这儿扫
   await 自动掉公海(user);
   // 企业版超时回收：项目在节点上超过处理时长没跟进，回到项目公海（lib/project/db.ts，没开不扫）
   if ((await getBusiness()).projectMode === true) await 公海超时收回(user).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e));

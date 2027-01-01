@@ -15,7 +15,7 @@
  *   - 项目层动作（转让、分配、领取、放回）都只改项目，客户负责人不动（P-转-03、P-转-04）；
  *     唯一例外：客户负责人有市场角色且没有销售角色、接手人是销售角色的分配算转客户（enterprise/market-transfer.ts，客户层转让同样判定）
  *   - 进公海时原负责人记着：客户进公海负责人清空（M-公海-03，11-09）。salesOwnerId 必填外键，所以写「无负责人占位账号」，
- *     原负责人记在 CustomerOwnerLog 最近一条 pool-release 的 fromOwnerId（lib/owner-log-db.ts）；
+ *     原负责人记在 CustomerOwnerLog 最近一条 pool-release 的 fromOwnerId（lib/enterprise/owner-log-db.ts）；
  *     项目进公海 11-01 起清空负责人（见下 进公海清负责人），原负责人记在留痕里（最近一条 pool-release 的 fromOwnerId，
  *     lib/project/pool-owner.ts 历史负责人）
  *   - 导入时直接挂占位账号进客户公海的客户（enterprise-import/apply.ts 无主客户入池）没有换负责人记录；原系统的「前负责人」

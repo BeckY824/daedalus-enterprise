@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { savePlan, saveTask, saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import PlansPage from "@/app/(app)/follow-ups/plans/page";
-import { 取提醒项 } from "@/lib/reminders-db";
+import { 取提醒项 } from "@/lib/enterprise/reminders-db";
 import { 算提醒 } from "@/lib/reminders";
 import { 数逾期跟进, 是逾期 } from "@/lib/overdue";
 import { loadWatchlistPage } from "@/lib/sentinel-data";

@@ -37,7 +37,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 进生产备货建发货单 } from "@/packs/finance/lib/board/shipment-enter";
 import { 需要发货 } from "@/packs/finance/lib/board/shipment-db";
 import { 看得到的客户数, 看得到的非公海数, 看得到的公海数, 看得到的跟进数, 最近跟进的客户, 不限定时最近跟进的客户, 看得到的下拉值 } from "@/lib/scope-sql";
-import { 客户页签数 } from "@/lib/pool-db";
+import { 客户页签数 } from "@/lib/enterprise/pool-db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 关键词分页, 客户筛选条件, 转入排序ids } from "@/app/(app)/customers/query";
 

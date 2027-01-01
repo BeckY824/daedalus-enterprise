@@ -1,5 +1,5 @@
 /**
- * 左栏「跟进」上的红数字改在库里数（lib/reminders-db.ts 数提醒）：每个页面都走 layout，
+ * 左栏「跟进」上的红数字改在库里数（lib/enterprise/reminders-db.ts 数提醒）：每个页面都走 layout，
  * 不能再把名下没做的计划和待办整份拉回来。这里对拍：数提醒() 和 算提醒(取提醒项()) 的 逾期 / 今天 必须一样，
  * 包括按日历日比的、空串日历日、没排时间的待办、零点和明天零点那两个边上、做完的、别人的。
  */
@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 造本人, 造客户 } from "./r2-data-helpers";
 import { 算提醒, 今天界线 } from "@/lib/reminders";
-import { 取提醒项, 数提醒 } from "@/lib/reminders-db";
+import { 取提醒项, 数提醒 } from "@/lib/enterprise/reminders-db";
 
 const 现在 = new Date(2026, 9, 10, 9, 30);
 

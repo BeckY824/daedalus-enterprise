@@ -3,7 +3,7 @@
  * 单独一个文件：notice-sources.ts 已经很长。键的写法在 notice-sources.ts 的 改负责人通知（owner-change）和 市场改分通知（market-reassign）。
  */
 import { prisma } from "@/lib/prisma";
-import { 撤销时限毫秒 } from "@/lib/owner-log-db";
+import { 撤销时限毫秒 } from "@/lib/enterprise/owner-log-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond";
