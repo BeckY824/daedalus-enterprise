@@ -32,7 +32,7 @@ import { 比对核对表, 格键, 计划摘要, 读核对表, 外币缺汇率话
 import { 开核对批次, 写核对批次, 撤核对批次, 断了毫秒, type 开批选项 } from "@/packs/finance/lib/recon-batch";
 import { 页面改过话 } from "@/packs/finance/lib/recon-steps";
 import { 改合同 } from "@/lib/pack-write/contract";
-import { 核对写 } from "@/lib/project-core/recon-scope";
+import { 核对写 } from "@/lib/recon-scope";
 import { 回款汇率写 } from "@/lib/team-scope";
 import { 备注头 } from "@/packs/finance/lib/recon-sheet";
 import { 填结算, 确认结算 } from "@/packs/finance/lib/settle-write";

@@ -16,7 +16,7 @@ import { 服务器认, 服务器预热, 服务器不认, 服务器整理, 能用
 export { 没整理的原因 } from "./cloud";
 import { 名片行们, 验AI回答, 合AI, type AI附加 } from "./ai";
 import { 名片语言们, 语言表, type 名片语言 } from "./langs";
-import { 切块方案 } from "@/lib/ask-image";
+import { 切块方案 } from "@/lib/card-scan/ask-image";
 export { 名片语言们, type 名片语言 };
 
 /** 百分 = 下载进度 0–100，只有在下识别文件时给 */
@@ -310,7 +310,7 @@ export async function 认图里的字(file: Blob, 进: 进度): Promise<框[]> {
 }
 
 /**
- * 长截图切块（首页对话框带图问，lib/ask-image.ts 切块方案）：高/宽 ≤ 2 原样回一块；
+ * 长截图切块（首页对话框带图问，lib/card-scan/ask-image.ts 切块方案）：高/宽 ≤ 2 原样回一块；
  * 再高的按方案切成几块（宽 ≤ 1600、块高约 1.5×宽、相邻重叠约 10%、最多 12 块），每块交给 认图里的字
  */
 export async function 切成块(file: Blob): Promise<{ 块们: Blob[]; 截了: boolean }> {

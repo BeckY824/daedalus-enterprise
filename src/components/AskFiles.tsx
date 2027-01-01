@@ -2,7 +2,7 @@
 
 import { useImperativeHandle, useRef, useState } from "react";
 import { PaperClipOutlined, CloseOutlined, LoadingOutlined } from "@/components/icons";
-import { 图片后缀, 图片类型, 是图片文件, 认图成文本 } from "@/lib/ask-image";
+import { 图片后缀, 图片类型, 是图片文件, 认图成文本 } from "@/lib/card-scan/ask-image";
 
 /**
  * 问一句的时候带上一个文件。
@@ -16,7 +16,7 @@ import { 图片后缀, 图片类型, 是图片文件, 认图成文本 } from "@/
  * （合并单元格、多工作表、扫描件），不如让人自己另存成 csv，至少他知道发出去的是什么。
  *
  * 也收**图**（png / jpg / webp / bmp，2026-11-17 员工反馈「附件不支持截图」）：模型只收文字，
- * 所以图先过名片识别那套 OCR（lib/ask-image.ts），认出的字当这份附件的文本。图只在识别时传到自己的服务器，服务器认完就丢；
+ * 所以图先过名片识别那套 OCR（lib/card-scan/ask-image.ts），认出的字当这份附件的文本。图只在识别时传到自己的服务器，服务器认完就丢；
  * 原件留在这台电脑的内存里（附件.原件），这一问建新线索时人可以勾选存成附件（11-18）
  */
 export type 附件 = {

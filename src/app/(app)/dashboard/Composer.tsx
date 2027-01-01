@@ -12,7 +12,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import ModelPicker from "@/components/ModelPicker";
 import { 读一个, 并进, type 附件 } from "@/components/AskFiles";
-import { 截图名, 是图片文件 } from "@/lib/ask-image";
+import { 截图名, 是图片文件 } from "@/lib/card-scan/ask-image";
 import { LoadingOutlined } from "@/components/icons";
 import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
