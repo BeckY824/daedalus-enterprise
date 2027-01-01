@@ -8,20 +8,10 @@
  * 新加挂在这几张主表上的表，要么在这里查，要么在 tests/ent-t1600-revert-attached.test.ts 的名单里写明为什么不查，漏登会红
  */
 import { Prisma } from "@/generated/prisma";
+import { 补过话 } from "@/lib/import/revert-words";
 
 type 库 = Pick<Prisma.TransactionClient, "$queryRaw">;
 type 挂着东西的 = "customer" | "contact" | "project" | "followup" | "lead";
-
-/** 普通导入的撤销（lib/import/undo-attached.ts）说同一套话 */
-export const 补过话 = {
-  抬头: "导入之后填过开票抬头",
-  客户关联: "导入之后和别的客户做了关联",
-  背调: "导入之后做过背调",
-  别家联系人: "导入之后有别的客户的联系人挂到了他名下",
-  别的项目: "导入之后有别的项目关联了他",
-  名片: "导入之后给他传过名片或照片",
-  中间人: "有项目把他设成了中间人",
-} as const;
 
 /** 原因 → 有没有这样一行；排在前面的先说 */
 const 查法: Record<挂着东西的, (id: string) => [string, Prisma.Sql][]> = {

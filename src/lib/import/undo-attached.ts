@@ -6,8 +6,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 补过话 } from "@/lib/enterprise-import/revert-attached";
-import { 是写过的, 联系人加过号话, 联系人关联项目话, 联系人挂别家话 } from "@/lib/enterprise-import/revert-contact";
+import { 补过话, 是写过的, 联系人加过号话, 联系人关联项目话, 联系人挂别家话 } from "./revert-words";
 
 export async function 导入后补过(客户们: readonly string[], db: Prisma.TransactionClient = prisma as unknown as Prisma.TransactionClient): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
