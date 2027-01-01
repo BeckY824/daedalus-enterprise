@@ -4,6 +4,7 @@
  *   取到了：分配方式、当前进程带默认值，人改过的字还在，补的默认值不算草稿
  *   没有可选分配方式的人：不出那格；记沟通卡不受影响
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -71,8 +72,7 @@ const 到 = (page: Page, 分配方式们: { i: number; 名: string }[], 默认�
   (Reflect.get(window, "__到") as (v: unknown) => void)({ 渠道名们: ["展会"], 要下一步: false, 新线索企业: { 成员: [{ value: "u1", label: "乙" }, { value: "u2", label: "丙" }], 分配方式们: a, 默认分配方式: b, 是销售: false } });
 }, [分配方式们, 默认分配方式] as const);
 async function 选业务线(page: Page) {
-  await 格(page, "业务线").locator(".ant-select").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "外贸" }).first().click();
+  await 选到(page, 格(page, "业务线").locator(".ant-select"), "外贸");
 }
 const 两种 = [{ i: 0, 名: "指定分配" }, { i: 1, 名: "自动分配" }];
 
@@ -112,8 +112,7 @@ it("没取到时整张不给改、带着草稿也不露清空；到了草稿带�
     await expect.poll(() => page.locator('.prop input[value="甲公司"]').isDisabled()).toBe(false);
     expect(await 格(page, "业务线").innerText()).toContain("内贸");
     await page.locator('.prop input[value="甲公司"]').fill("甲公司华东");
-    await 格(page, "项目负责人").locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "丙" }).first().click();
+    await 选到(page, 格(page, "项目负责人").locator(".ant-select"), "丙");
     await expect.poll(() => 格(page, "项目负责人").innerText()).toContain("丙");
     await page.reload(); await 装(page, "线索");
     expect(await page.getByRole("button", { name: "清空" }).count()).toBe(0);
@@ -148,8 +147,7 @@ it("没有可选分配方式的人：不出分配方式、不因它拦；照首�
     expect(await 格(page, "分配方式").count()).toBe(0);
     await 选业务线(page);
     expect(await page.locator(".prop-note").innerText()).not.toContain("分配方式");
-    await 格(page, "项目负责人").locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "乙" }).first().click();
+    await 选到(page, 格(page, "项目负责人").locator(".ant-select"), "乙");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
@@ -170,8 +168,7 @@ it("原话说了分给乙、人改成丙：刷新后仍是指定分配给丙", a
   try {
     await 到(page, 两种, 1);
     await expect.poll(() => 格(page, "项目负责人").innerText()).toContain("乙");
-    await 格(page, "项目负责人").locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "丙" }).first().click();
+    await 选到(page, 格(page, "项目负责人").locator(".ant-select"), "丙");
     await expect.poll(() => 格(page, "项目负责人").innerText()).toContain("丙");
     await 选业务线(page);
     await page.reload(); await 装(page, "线索"); await 到(page, 两种, 1);
@@ -188,8 +185,7 @@ it("原话说了分给乙、人改选自动分配：刷新后仍是自动分配�
   try {
     await 到(page, 两种, 1);
     await expect.poll(() => 格(page, "分配方式").innerText()).toContain("指定分配");
-    await 格(page, "分配方式").locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "自动分配" }).first().click();
+    await 选到(page, 格(page, "分配方式").locator(".ant-select"), "自动分配");
     await 选业务线(page);
     await page.reload(); await 装(page, "线索"); await 到(page, 两种, 1);
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);

@@ -5,6 +5,7 @@
  *   排的那个已核不过（售后计划失效）：退回普通选法（一个在推自动挂、不带标记），提示一句；
  *   普通计划、只有交付结清项目：不再「只完成」，列出交付结清组要人选，选了带标记
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -94,7 +95,7 @@ it("普通计划、只有交付结清项目：不再只完成，列出交付结�
     expect(await page.evaluate(() => Reflect.get(window, "__存"))).toBeUndefined();
     await page.locator(".done-plan-pick").click();
     await expect.poll(() => page.locator(".ant-select-item-group").allInnerTexts()).toEqual(["已交付结清 · 售后回访"]);
-    await page.locator(".ant-select-item-option").filter({ hasText: "已交付一号" }).click();
+    await 选到(page, page.locator(".done-plan-pick"), "已交付一号");
     await page.getByTestId("after-sale-lock").waitFor();
     const x = await 存(page);
     expect(x.projectId).toBe("d1");
@@ -117,8 +118,7 @@ it("没有在推项目（T-0763）：点「建一个培育项目」建好，框�
 it("成交过、没有在推项目（T-0763）：下拉下面也能一键建；先选了售后的，建好换成新项目、不带售后回访", async () => {
   const { page, errors } = await 开({ ok: true, 项目们: [], 能建项目: true, 售后 });
   try {
-    await page.locator(".done-plan-pick").click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "已交付一号" }).click();
+    await 选到(page, page.locator(".done-plan-pick"), "已交付一号");
     await page.locator('[data-fk="项目"]').getByRole("button", { name: "建一个培育项目" }).click();
     await expect.poll(() => page.locator(".done-plan-proj").allInnerTexts()).toEqual(["新培育"]);
     const x = await 存(page);

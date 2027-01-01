@@ -6,6 +6,7 @@
  *   - 被挡（已被处理）：原因就地写在那一行
  *   - 市场同事：只看「我交的」，只有客户编号 / 时间 / 状态 / 结果，没有任何键；销售（两份都空）：整栏不出现
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -279,8 +280,7 @@ for (const 宽 of [1280, 390]) {
       expect(await 错.innerText()).toBe(满话);
       expect(await 错.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true);
       await 挡(null);
-      await 框.locator(".ant-select").click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: "小王" }).click();
+      await 选到(page, 框.locator(".ant-select"), "小王");
       await 错.waitFor({ state: "detached" });
       await 框.getByRole("button", { name: "补建给他" }).click();
       await 框.waitFor({ state: "hidden" });
@@ -303,8 +303,7 @@ for (const 宽 of [1280, 390]) {
       expect(await 框.innerText()).toContain("规则「线索分配」没开");
       const 交钮 = 框.getByRole("button", { name: "补建给他" });
       expect(await 交钮.isDisabled()).toBe(true);
-      await 框.locator(".ant-select").click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: "小王" }).click();
+      await 选到(page, 框.locator(".ant-select"), "小王");
       await 交钮.click();
       await expect.poll(() => 调了(page)).toEqual([["补建待补建", "h1:0", null], ["补建待补建", "h1:0", "s1"]]);
       await page.getByRole("alert").filter({ hasText: "已补建，交给 小王 跟进" }).waitFor();

@@ -1,6 +1,7 @@
 /**
  * 浮条：财务名单接浮条；超时回收、按人比例存成功当场收（页面故意不刷新，值一直是开页那份）。姓名全是编的，不依赖日期
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
@@ -49,8 +50,7 @@ async function 走(名: string, 做: (page: Page) => Promise<void>) {
 const 条 = (page: Page) => page.getByTestId("set-savebar");
 const 失败开 = (page: Page, v: boolean) => page.evaluate((x) => { (window as unknown as { __fail: boolean }).__fail = x; }, v);
 const 加人 = async (page: Page) => {
-  await page.getByLabel("财务名单").click();
-  await page.locator(".ant-select-item-option", { hasText: "陈禾" }).click();
+  await 选到(page, page.getByLabel("财务名单"), "陈禾");
   await page.keyboard.press("Escape");
   await 条(page).getByText("有 1 处没保存").waitFor();
 };

@@ -2,6 +2,7 @@
  * T-0384 离职交接界面：人工指定行只在服务端给了「人工」料（系统管理员 + 找不到人）时出现，没填原因不能提交；
  * 没给料（直属上级、还找得到人）不出现；暂停的接手人在下拉里灰着、点不动、原因看得见，390 宽也看得见。数据全是编的。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -51,8 +52,7 @@ it("有人工料（系统管理员 + 找不到人）：出现人工指定行，�
     await expect.poll(() => 行.count()).toBe(1);
     const 钮 = 行.getByRole("button", { name: /人工指定并全部交给/ });
     expect(await 钮.isDisabled()).toBe(true);
-    await 行.locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "接手乙" }).click();
+    await 选到(page, 行.locator(".ant-select"), "接手乙");
     expect(await 钮.isDisabled()).toBe(true); // 选了人、没写原因
     await 行.locator("input.ant-input").fill("   ");
     expect(await 钮.isDisabled()).toBe(true); // 全是空格
@@ -96,8 +96,7 @@ for (const width of [390, 1280]) {
       expect(await 全给.isDisabled()).toBe(true);
       // 没灰的那位照常能选（重新展开一次下拉）
       await page.keyboard.press("Escape");
-      await 选框.click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手丙$/ }).click();
+      await 选到(page, 选框, /^接手丙$/);
       expect(await 全给.isDisabled()).toBe(false);
     } finally { await page.close(); }
   });

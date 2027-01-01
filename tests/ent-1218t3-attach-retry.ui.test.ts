@@ -10,6 +10,7 @@
  *   各格粘贴 / 拖放 / 点选（AttachmentsPanel）：失败过的同一个文件再传先查；联系人附件行为不变
  * 服务端是假的（route 拦截），按收到的字节算 sha256 存、列表带回，和真接口一个样。样本全是编的。
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import nodeCrypto from "node:crypto";
@@ -95,8 +96,7 @@ async function 起(opts: { 类型们?: string[]; 无指纹?: boolean; 无subtle?
 const 传的次数 = (s: 假服务, 名: string) => s.请求们.filter((r) => r.method === "POST" && r.url.includes(`name=${名}`)).length;
 const 选文件 = (page: Page, 件们: { name: string; 内容: string; type?: string }[]) => page.locator('[data-testid="attach-kind-input"]').setInputFiles(件们.map((f) => ({ name: f.name, mimeType: f.type ?? "application/pdf", buffer: 内容(f.内容) })));
 async function 选类型(page: Page, 行: number, 名: string) {
-  await page.locator('[data-testid="attach-kind-row"]').nth(行).locator('[data-testid="attach-kind-type"]').click();
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: new RegExp(`^${名}$`) }).last().click();
+  await 选到(page, page.locator('[data-testid="attach-kind-row"]').nth(行).locator('[data-testid="attach-kind-type"]'), new RegExp(`^${名}$`));
 }
 const 点上传 = (page: Page) => page.locator('[data-testid="attach-kind-submit"]').click();
 const 点重试 = (page: Page) => page.locator('[data-testid="attach-kind-retry"]').click();

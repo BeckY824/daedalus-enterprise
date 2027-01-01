@@ -9,6 +9,7 @@
  * 「回来」用整页重新加载模拟：组件重新挂上、sessionStorage 留着，和从详情页回来是同一条读的路。
  * #381：从左栏点进来（新开同一个地址）回默认；同一个标签页换人不带上一个人的筛选。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -95,8 +96,7 @@ async function 回来(page: Page, 哪个: keyof typeof 包, 等: string) {
 const 行名 = (page: Page) => page.locator("tr.ant-table-row").allInnerTexts();
 const 当前页 = (page: Page) => page.locator(".ant-pagination-item-active").innerText();
 async function 选(page: Page, 占位: string, 项: string) {
-  await page.locator(".ant-select", { hasText: 占位 }).first().click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: 项 }).first().click();
+  await 选到(page, page.locator(".ant-select", { hasText: 占位 }).first(), 项);
 }
 
 for (const 宽 of [1366, 375]) {

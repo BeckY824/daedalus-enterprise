@@ -1,4 +1,5 @@
 /** T-0662 界面：项目画像卡里的放权档一行。数据全是编的；服务端动作打桩。 */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -65,8 +66,7 @@ describe("界面", () => {
   };
   const 回 = (page: Awaited<ReturnType<typeof 开>>, r: unknown) => page.evaluate((x) => (window as unknown as { __回: (x: unknown) => void }).__回(x), r);
   const 选 = async (page: Awaited<ReturnType<typeof 开>>, 档: string) => {
-    await page.locator(".ant-select").click();
-    await page.locator(".ant-select-item-option", { hasText: 档 }).click();
+    await 选到(page, page.locator(".ant-select"), 档);
   };
 
   it("只能看：只有字、没有下拉；390 宽不横滚", async () => {

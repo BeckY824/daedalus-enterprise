@@ -1,6 +1,7 @@
 /**
  * T-0670：话术库「打法」页签。真组件 + 真 antd，只桩服务端动作（记下调了什么、按 window 里给的回）。时刻是固定值。
  */
+import { 选到 } from "./helpers/pick-option";
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -162,8 +163,7 @@ it("系统管理员能选代录 Claude 那边；两边齐了按总分说结果",
   for (const [总分, 话] of [[92, "总分 92，已生效"], [90.5, "总分 90.5，已生效"], [90, "总分 90，已退回去改"], [60, "总分 60，已退回去改"], [59.5, "总分 59.5，没通过"]] as const) {
     await 跑({ 行: [待审条()], 参: { ...审参, 是管理员: true }, 回: { 打法打分: { ok: true, 总分 } } }, async (p) => {
       await 点开(p);
-      await p.getByRole("combobox", { name: "打的是哪一边" }).click();
-      await p.locator(".ant-select-item-option", { hasText: "Claude" }).click();
+      await 选到(p, p.getByRole("combobox", { name: "打的是哪一边" }), "Claude");
       await 分框(p).fill("92");
       await 钮(p, "交分").click();
       await p.getByText(话).waitFor();
@@ -251,8 +251,7 @@ it("390 宽：滑出占满屏、不横滚、钮高 44；长名字看得全", asy
 
 it("销售选教练：选完就存", async () => {
   await 跑({ 行: [条([版("生效过")], { 生效版: 1 })], 参: { 我: "s1", 能写教练: false, 销售: true } }, async (p) => {
-    await p.getByRole("combobox", { name: "你跟哪位教练" }).click();
-    await p.locator(".ant-select-item-option", { hasText: "编造教练" }).click();
+    await 选到(p, p.getByRole("combobox", { name: "你跟哪位教练" }), "编造教练");
     await p.getByText("存好了").waitFor();
     expect(await 调了(p)).toEqual([["选教练打法", ["c1"]]]);
   });

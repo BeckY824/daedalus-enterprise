@@ -2,6 +2,7 @@
  * T-1102 返修：转让原因两种框（选人前那格 / 直接转那格，都必填，T-1490）共用同一份草稿，按客户＋本人账号分开。
  * 换框、关窗、出错都留着，转成后清掉，不带到别的客户、别的账号。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build } from "esbuild";
@@ -36,8 +37,7 @@ async function 开() {
   return page;
 }
 const 选人 = async (page: Page) => {
-  await page.getByRole("combobox", { name: "转给谁" }).click();
-  await page.locator(".ant-select-item-option", { hasText: "小张" }).click();
+  await 选到(page, page.getByRole("combobox", { name: "转给谁" }), "小张");
   await page.locator("#transfer-why-input").waitFor();
 };
 const 关 = async (page: Page) => {

@@ -1,4 +1,5 @@
 /** 项目列表勾选批量退回 / 转让的界面两条（T-1760）：超过 10 个再确认一次；做完停在原页、勾选清空。只挂两个钩子，动作打桩 */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -85,7 +86,7 @@ it("转让：暂停接收的人置灰；做完停在原页、勾选清空", asyn
     await page.getByRole("combobox", { name: "转给谁" }).click();
     const 灰 = page.locator(".ant-select-item-option-disabled");
     await expect.poll(() => 灰.innerText()).toContain("小停（暂停接收）");
-    await page.locator(".ant-select-item-option", { hasText: "小张" }).click();
+    await 选到(page, page.getByRole("combobox", { name: "转给谁" }), "小张");
     await page.getByRole("button", { name: "确认转让" }).click();
     await expect.poll(() => page.locator("#n").innerText()).toBe("0");
     expect(await 读(page, "__刷")).toBe(1);
@@ -114,8 +115,7 @@ it("转让：翻过页的勾选也带上各自看到的负责人", async () => {
   try {
     await page.getByRole("button", { name: "翻页" }).click();
     await page.getByRole("button", { name: /转让/ }).click();
-    await page.getByRole("combobox", { name: "转给谁" }).click();
-    await page.locator(".ant-select-item-option", { hasText: "小张" }).click();
+    await 选到(page, page.getByRole("combobox", { name: "转给谁" }), "小张");
     await page.getByRole("button", { name: "确认转让" }).click();
     await expect.poll(() => page.locator("#n").innerText()).toBe("0");
     expect(await 读(page, "__调")).toEqual([["转", ["p0", "p1", "p2"], "u2", { p0: "原p0", p1: "原p1", p2: "原p2" }]]);
@@ -127,8 +127,7 @@ it("转让：一个都没成也刷新列表，框不关、写明原因", async (
   try {
     await page.evaluate(() => Reflect.set(window, "__全拒", true));
     await page.getByRole("button", { name: /转让/ }).click();
-    await page.getByRole("combobox", { name: "转给谁" }).click();
-    await page.locator(".ant-select-item-option", { hasText: "小张" }).click();
+    await 选到(page, page.getByRole("combobox", { name: "转给谁" }), "小张");
     await page.getByRole("button", { name: "确认转让" }).click();
     await expect.poll(() => page.getByRole("dialog").innerText()).toContain("换过负责人了");
     expect(await 读(page, "__刷")).toBe(1);
@@ -140,8 +139,7 @@ it("转让：跨业务线的出确认块，没选完点不了，选完带确认�
   try {
     await page.evaluate(() => Reflect.set(window, "__位", [{ 客户id: "c1", 客户名: "客甲", 需确认: true, 四样: { 接手人线: "外贸" }, 对象: [{ 种: "项目", id: "p0", 原负责人: "原p0", 原线: "内贸", 名: "项目甲" }] }]));
     await page.getByRole("button", { name: /转让/ }).click();
-    await page.getByRole("combobox", { name: "转给谁" }).click();
-    await page.locator(".ant-select-item-option", { hasText: "小张" }).click();
+    await 选到(page, page.getByRole("combobox", { name: "转给谁" }), "小张");
     const 块 = page.getByTestId("cross-line");
     await 块.waitFor();
     const 确认钮 = page.getByRole("button", { name: "确认转让" });

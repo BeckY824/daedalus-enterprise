@@ -6,6 +6,7 @@
  *   - 列表页脚写单位（统计 P2-2，公海页）：给了 单位 就替换「共 N 条」
  *   - 首页（没配 AI）摆待复核（节点 P2-3）：VerifyInbox 在首页待办区
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -70,17 +71,16 @@ it("批量转让框：预看给了定向——方向格默认内贸、下拉只�
       expect(await 框.getByTestId("transfer-direction-why").innerText()).toContain("只能指定给内贸事业部的销售、销售管理");
       await 框.getByRole("combobox", { name: "转给谁" }).click();
       await expect.poll(() => 下拉项(page)).toEqual(["内贸小张"]);
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "内贸小张" }).click();
+      await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), "内贸小张");
       await page.locator(".ant-select-dropdown:visible").waitFor({ state: "hidden" });
-      await 框.getByTestId("transfer-direction").click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^外贸$/ }).click();
+      await 选到(page, 框.getByTestId("transfer-direction"), /^外贸$/);
       expect(await 框.getByTestId("transfer-direction-why").innerText()).toContain("你改成了外贸");
       expect(await 框.getByTestId("transfer-direction-why").innerText()).toContain("只能指定给外贸事业部的销售、销售管理");
       expect(await 框.locator(".ant-select-selection-item").filter({ hasText: "内贸小张" }).count()).toBe(0);
       await page.locator(".ant-select-dropdown:visible").waitFor({ state: "hidden" });
       await 框.getByRole("combobox", { name: "转给谁" }).click();
       await expect.poll(() => 下拉项(page)).toEqual(["外贸小李"]);
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "外贸小李" }).click();
+      await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), "外贸小李");
       const 原因 = 框.getByRole("radiogroup", { name: /转让原因/ });
       if (await 原因.count()) await 原因.getByRole("radio", { name: "客户迁移" }).click();
       await 框.getByRole("button", { name: /转给|转\s*让|确\s*定/ }).last().click();

@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { 带录音话 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 记为进程钮 } from "@/lib/project-core/process-note-words";
@@ -369,7 +370,7 @@ it("整理后改原文，挂着的附件跟着换；点原文框的「清空」�
 
 // ---------- 原文跟着这一条沟通走（审甲3 必改 1、2、3） ----------
 const 客户表 = async (page: Page, 开 = true) => { await page.evaluate((x) => (window as unknown as { __客户表: (x: boolean) => void }).__客户表(x), 开); if (开) await page.locator(".ant-modal-footer .save-btn").waitFor(); else await page.locator(".ant-modal-footer").waitFor({ state: "hidden" }); };
-const 选项目 = async (page: Page, 名: string) => { await page.locator(".ant-form-item").filter({ hasText: "关联项目" }).locator(".ant-select").click(); await page.locator(".ant-select-item-option").filter({ hasText: 名 }).click(); const 键 = page.getByRole("button", { name: /更多：/ }); await 键.waitFor(); if ((await 键.getAttribute("aria-expanded")) !== "true") await 键.click(); await 钮(page, "贴纪要").waitFor(); };
+const 选项目 = async (page: Page, 名: string) => { await 选到(page, page.locator(".ant-form-item").filter({ hasText: "关联项目" }).locator(".ant-select"), 名); const 键 = page.getByRole("button", { name: /更多：/ }); await 键.waitFor(); if ((await 键.getAttribute("aria-expanded")) !== "true") await 键.click(); await 钮(page, "贴纪要").waitFor(); };
 const 下一步格 = (page: Page) => page.locator(".ant-form-item").filter({ hasText: "下一步计划" }).locator("input").first();
 const 设须知 = (page: Page) => page.evaluate(() => Reflect.set(window, "__须知", { ok: true, 能记: true, phase: "线索", 要下一步: false, 回收预演: null, contactId: null, 卡点默认: null, 卡点原因们: [] }));
 it("客户页：在甲整理好、改选乙保存，原文随乙那条存上；再给甲记一条不带旧原文", async () => {

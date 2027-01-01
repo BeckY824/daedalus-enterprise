@@ -588,7 +588,7 @@ for (const 宽 of [390, 1366]) {
       const 选运输中 = async () => {
         await 卡.getByRole("button", { name: "改物流状态", exact: true }).click();
         await 卡.getByRole("combobox", { name: "物流状态" }).waitFor();
-        await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运输中" }).click();
+        await 选到(page, 卡.getByRole("combobox", { name: "物流状态" }), "运输中");
       };
       await 摆(null);
       await 卡.locator(".proj-stock-rows").waitFor();
@@ -644,7 +644,7 @@ it("刚存完物流单号、页面还没刷新回来就选运输中（11-26）�
     const 选运输中 = async () => {
       await 卡.getByRole("button", { name: "改物流状态", exact: true }).click();
       await 卡.getByRole("combobox", { name: "物流状态" }).waitFor();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运输中" }).click();
+      await 选到(page, 卡.getByRole("combobox", { name: "物流状态" }), "运输中");
     };
     await 摆(null);
     await 卡.locator(".proj-stock-rows").waitFor();
@@ -1637,8 +1637,7 @@ it.each([375, 1024, 1280, 1366])("新建沟通的卡点（11-19）%ipx：默认�
     await 窗.getByLabel("下一步计划").fill("周五前发报价单");
     const 记下 = 窗.getByRole("button", { name: /^保\s*存$/ });
     expect(await 记下.isDisabled()).toBe(false);
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "中度卡点" }).click();
+    await 选到(page, 类型, "中度卡点");
     const 影响 = 窗.getByRole("combobox", { name: "卡点影响" });
     const 原因 = 窗.getByRole("combobox", { name: "阻碍原因" });
     await 原因.waitFor();
@@ -1692,8 +1691,7 @@ it("记一条沟通的卡点（11-19）：选了类型、挑了原因再换回�
     await 类型.waitFor();
     await 选到(page, 类型, "重要卡点");
     const 原因 = 窗.getByRole("combobox", { name: "阻碍原因" });
-    await 原因.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await 选到(page, 原因, "价格");
     await page.keyboard.press("Escape");
     await 选到(page, 类型, "暂无卡点");
     expect(await 原因.count()).toBe(0);
@@ -2034,8 +2032,7 @@ it("T-1295 异常框选纠纷取消 / 作废、这单要财务确认留下多少
       const 框 = page.getByRole("dialog").filter({ hasText: "终止进程：进异常状态" });
       await 框.waitFor();
       for (const [类, 有] of [["纠纷取消", 要], ["项目停滞", false], ["作废", 要]] as const) {
-        await 框.getByRole("combobox", { name: "异常类别" }).click();
-        await page.locator(".ant-select-item-option-content:visible").getByText(类, { exact: true }).click();
+        await 选到(page, 框.getByRole("combobox", { name: "异常类别" }), new RegExp(`^${类}$`));
         await expect.poll(() => 框.getByText(话).count(), { message: `${要}·${类}`, timeout: 10_000 }).toBe(有 ? 1 : 0);
         expect(await 框.getByText("还有 2 批没发出，取消后会通知经手的人先停下。").count(), `批数·${要}·${类}`).toBe(有 ? 1 : 0);
       }
@@ -2537,8 +2534,7 @@ it("T-1752：项目页转让跨业务线出确认块，没选完点不了，选�
     await page.evaluate(() => { Reflect.set(window, "__跨位", [{ 客户id: "c1", 客户名: "客甲", 需确认: true, 四样: { 接手人线: "外贸" }, 对象: [{ 种: "项目", id: "p1", 原负责人: "qa", 原线: "内贸", 名: "项目甲" }] }]); (window as unknown as { __转: () => void }).__转(); });
     await page.locator(".page-head-a").getByRole("button", { name: "项目转让" }).click();
     const 窗 = page.getByRole("dialog").filter({ hasText: "项目转让" });
-    await 窗.getByRole("combobox", { name: "转给谁" }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: "接手乙" }).click();
+    await 选到(page, 窗.getByRole("combobox", { name: "转给谁" }), "接手乙");
     const 块 = 窗.getByTestId("cross-line");
     await 块.waitFor();
     const 确认 = 窗.getByRole("button", { name: /确认转让/ });
@@ -4916,7 +4912,7 @@ it("T-0466 商机丢单：字典有「丢单原因」就能点选（390 / 1280 �
       await 框.getByRole("combobox", { name: "丢单原因" }).click();
       // 下拉还在展开时点会点空：等动画停了再点
       await page.waitForFunction(() => { const e = document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)"); return !!e && !/-(enter|appear)/.test(e.className) && e.getAnimations({ subtree: true }).every((a) => a.playState !== "running"); });
-      await page.locator(".ant-select-item-option").filter({ hasText: "选了别家" }).click();
+      await 选到(page, 框.getByRole("combobox", { name: "丢单原因" }), "选了别家");
       await expect.poll(() => 定.isDisabled(), { message: `宽 ${w} 选了原因，「确定」能点` }).toBe(false);
       expect(await page.evaluate(() => [...document.querySelectorAll(".ant-modal-content, .ant-modal-container, .pd-lost-reason")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5))).toBe(true);
       await 定.click();

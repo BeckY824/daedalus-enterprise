@@ -3,6 +3,7 @@
  * T-1001：转让框选字回车不转出；不补建、阻碍原因改名快按两下只发一次。
  * 存着时回车不再发；存成了关框 / 清框并提示；没存成框和字都留着；输入法选字时的回车不算。
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -113,8 +114,7 @@ it("阻碍原因添加：存着时再回车不重发；没存上字留着；存�
 it("转让框：原因框里选字回车不转出，真回车才转", async () => {
   const page = await open("转");
   try {
-    await page.getByLabel("转给谁").click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "接手甲" }).click();
+    await 选到(page, page.getByLabel("转给谁"), "接手甲");
     await page.getByRole("button", { name: "其他" }).or(page.getByRole("radio", { name: "其他" })).click();
     const 框 = page.getByLabel("转让原因：其他的具体内容");
     await 框.fill("某原因");

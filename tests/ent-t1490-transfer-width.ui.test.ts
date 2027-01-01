@@ -3,6 +3,7 @@
  * 没写 / 没写够：确认钮灰，框里写着还差什么；写够：钮亮、那句消失。手机上不横向溢出、确认钮点得到。
  * 草稿目录 ../scratch/T-1490-图 在才存图（本机看图用）。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build } from "esbuild";
@@ -40,8 +41,7 @@ async function 开(宽: number, 框: "单" | "批", 预览: unknown, 接手人: 
   await page.route("http://t1490.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://t1490.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.evaluate(([f, x]) => (Reflect.get(window, f as string) as (x: unknown) => void)(x), [`__${框}`, { 预览, 门槛 }] as const);
-  await page.getByRole("combobox", { name: /转给/ }).click();
-  await page.locator(".ant-select-item-option", { hasText: 接手人 }).click();
+  await 选到(page, page.getByRole("combobox", { name: /转给/ }), 接手人);
   return page;
 }
 

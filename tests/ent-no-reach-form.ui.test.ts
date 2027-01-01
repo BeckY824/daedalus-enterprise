@@ -1,4 +1,5 @@
 /* T-1372 乙：记沟通勾「没联系上」——项目页和客户页两个框。时刻按注入的时钟算，不写日历日期 */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -90,8 +91,7 @@ const 项目框 = async (page: Page) => {
 const 客户框 = async (page: Page) => {
   await page.evaluate(() => (window as unknown as { __客户表: (x: boolean) => void }).__客户表(true));
   await page.locator(".ant-modal-footer .save-btn").waitFor();
-  await page.locator(".ant-form-item", { hasText: "关联项目" }).locator(".ant-select").click();
-  await page.locator(".ant-select-item-option", { hasText: "甲项目" }).click();
+  await 选到(page, page.locator(".ant-form-item", { hasText: "关联项目" }).locator(".ant-select"), "甲项目");
   await page.locator(".ant-modal .ant-form-item", { hasText: "关联项目" }).locator(".ant-select", { hasText: "甲项目" }).waitFor(); // 点中了再往下走
 };
 const 勾 = (page: Page) => page.getByRole("checkbox", { name: "没联系上" });
@@ -237,8 +237,7 @@ it("客户页记沟通框：同一块，两个字段一起交，回执写在框�
 /** 附一张截图，类型选「通话记录」 */
 const 附记录 = async (page: Page, 框: string) => {
   await page.locator(`${框} input[type=file]`).last().setInputFiles({ ...图, name: "记录.png" });
-  await page.locator(".follow-att-type", { has: page.getByLabel("记录.png 的类型") }).click();
-  await page.locator(".ant-select-item-option", { hasText: "通话记录" }).click();
+  await 选到(page, page.locator(".follow-att-type", { has: page.getByLabel("记录.png 的类型") }), "通话记录");
 };
 const 二选一 = (page: Page) => page.getByRole("radiogroup", { name: "这通电话" });
 

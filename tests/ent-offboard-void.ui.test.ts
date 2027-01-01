@@ -2,6 +2,7 @@
  * T-1220 界面：停用确认框（设置页单个 / 批量、交接页办离职）写明几笔转让会作废；
  * 交接页那一行默认带出停用时作废掉的原接手人；接手人那张待确认卡在数据没了以后消失。
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
@@ -58,8 +59,7 @@ describe.each([1440, 390])("%i 宽", (w) => {
       expect(await page.getByTestId("ho-rejected-line").innerText()).toBe("「接手乙」拒收过");
       await 带出.click();
       await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "交接客户").map(([, a]) => a)).toEqual([["a", "c1", "x"]]);
-      await page.locator(".ant-select").filter({ hasText: "选成员" }).click();
-      await page.locator(".ant-select-item-option", { hasText: "销售甲" }).click();
+      await 选到(page, page.locator(".ant-select").filter({ hasText: "选成员" }), "销售甲");
       await page.getByRole("button", { name: "办离职" }).click();
       expect(await 框(page)).toContain(话);
       expect(errors).toEqual([]);

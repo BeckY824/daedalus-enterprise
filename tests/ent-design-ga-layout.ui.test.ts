@@ -14,6 +14,7 @@
  *   G8 选人框输入框白底 + --field-line；底下那句 13 号、行距 22
  *   D12 390 触屏点格子不冒悬停浮层；D40 滚到底末行「⋯」不在 AI 球底下
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -176,7 +177,7 @@ it("G1 / D34 / D06：390 搜索＋筛选＋排序一行；池别下拉和回收�
     await 面.getByRole("combobox", { name: "公海属性" }).click();
     const 项 = await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").allInnerTexts();
     expect(项.map((x) => x.replace(/\s+/g, " ").trim())).toEqual(["全部 67,093", "线索池 54,341", "商机池 12,719", "订单池 33", "客户池 0"]);
-    await page.locator(".ant-select-dropdown .ant-select-item-option").filter({ hasText: "订单池" }).click();
+    await 选到(page, 面.locator(".pool-pick-attr .ant-select-content"), "订单池");
     expect(await page.evaluate(() => (window as unknown as { __去: string[] }).__去.map((u) => new URL(u, location.href).searchParams.get("attr")))).toEqual(["订单池"]);
     expect(await 页横滚(page)).toBe(false);
     expect(errors).toEqual([]);

@@ -4,6 +4,7 @@
  *   - 选了全部后批量条只留「转让给同事」；翻页勾选保留；换筛选清空；服务端拒了原因写在条上
  *   - 转让框默认接手人为空；375 / 390 / 1280 宽不横溢
  */
+import { 选到 } from "./helpers/pick-option";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -106,8 +107,7 @@ it("跨页全选：本页全勾且总数比本页多 -> 出「选择全部 60 �
       await 框.waitFor();
       expect(await 框.locator(".ant-select-selection-item").count()).toBe(0);
       expect(await 框.getByRole("button", { name: /^转给/ }).count()).toBe(0);
-      await 框.getByRole("combobox", { name: "转给谁" }).click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小张" }).click();
+      await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), "小张");
       await 框.getByRole("button", { name: "转给小张" }).click();
       await expect.poll(async () => (await 调(page)).some((x) => x[0] === "转")).toBe(true);
       const 转 = (await 调(page)).find((x) => x[0] === "转")!;
@@ -187,8 +187,7 @@ it("转让后撤销条时长：99 位 8 秒、100 位 10 秒", async () => {
       await 条(page).getByRole("button", { name: /^选择全部/ }).click();
       await page.locator(".list-sel").getByRole("button", { name: /转让给同事$/ }).click();
       const 框 = page.getByRole("dialog");
-      await 框.getByRole("combobox", { name: "转给谁" }).click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小张" }).click();
+      await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), "小张");
       await 框.getByRole("button", { name: "转给小张" }).click();
       const 撤销条 = page.locator(".undo-bar");
       await 撤销条.waitFor();

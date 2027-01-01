@@ -1,6 +1,7 @@
 /**
  * T-1752 客户列表批量转让框接「业务线确认」：只列别线的、没选完不能提交；「去掉这 N 位」清单跟着变；超量说请分批；预看失败可重试、服务端拒后重看；不给预看不摆。数据全是编的。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
@@ -43,8 +44,7 @@ async function 开(设: Record<string, unknown> = {}) {
   return page;
 }
 const 选人 = async (p: Page, 名: string) => {
-  await p.getByRole("combobox", { name: "转给谁" }).click();
-  await p.locator(".ant-select-item-option", { hasText: 名 }).click();
+  await 选到(p, p.getByRole("combobox", { name: "转给谁" }), 名);
 };
 const 记 = (p: Page) => p.evaluate(() => Reflect.get(window, "__记") as { 看: string[]; 做: { 逐: { 确认?: { id: string }[] } | null; 去掉: string[] | null }[] });
 const 钮 = (p: Page) => p.locator(".ant-modal .ant-modal-footer .ant-btn-primary");

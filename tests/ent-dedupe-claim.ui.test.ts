@@ -18,6 +18,7 @@
  *   - 撞号面板「在推项目 N 个」（客户 11-22 方案，只给市场成员、含 0）：服务端带 在推个数 才写那一句（向导面板、首页查重框都是），不带就没有；
  * 服务端规则见 ent-dedupe-claim.test.ts
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -186,8 +187,7 @@ it("对接人换人：选李工就挂李工；选「新的人」用表单里的�
     await 选表单渠道(page);
     await 向导.getByLabel("沟通内容").fill("客户来电");
     const 选 = async (名: string) => {
-      await 表.getByRole("combobox", { name: "对接人" }).click();
-      await page.locator(".ant-select-item-option").filter({ hasText: 名 }).click();
+      await 选到(page, 表.getByRole("combobox", { name: "对接人" }), 名);
     };
     await 选("李工");
     expect(await 表.getByLabel("对接人职务").count()).toBe(0);
@@ -372,7 +372,7 @@ it("自动分配关着（T-0811）：行里的键是「领取并指定分配」�
       expect(await 表.innerText()).not.toContain("自动分配");
       await 表.getByRole("combobox", { name: "分给谁" }).click();
       await page.locator(".ant-select-item-option-disabled").filter({ hasText: "销售乙某（暂停接收）" }).waitFor();
-      await page.locator(".ant-select-item-option").filter({ hasText: "销售甲某" }).click();
+      await 选到(page, 表.getByRole("combobox", { name: "分给谁" }), "销售甲某");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `宽 ${w}`).toBe(true);
       await 领键(page).click();
       await expect.poll(() => page.evaluate(() => (window as unknown as { __领?: unknown[] }).__领?.[6])).toBe("s1");
@@ -844,8 +844,7 @@ it("参数取格：渠道取「客户来源」那一格、对接人取「联系�
       const 表 = 重复 ? page.getByTestId("repeat-inquiry-form") : await 选领取(page);
       await 选表单渠道(page);
       await 向导.getByLabel("联系人姓名").fill("编造赵");
-      await 表.getByRole("combobox", { name: "对接人" }).click();
-      await page.locator(".ant-select-item-option").filter({ hasText: "新的人" }).click();
+      await 选到(page, 表.getByRole("combobox", { name: "对接人" }), "新的人");
       await 表.getByLabel("对接人职务").fill("编造职务");
       await 向导.getByLabel("沟通内容").fill("编造来电");
       const 键 = 重复 ? 向导.getByTestId("repeat-inquiry") : 领键(page);

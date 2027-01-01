@@ -5,6 +5,7 @@
  *   - 没递：框里没有方式这一行，和原来一样
  *   - Windows 1024 / 1280 / 1366 + 超长客户名：框不撑出页面、标题不横溢、确认键点得到
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -232,15 +233,14 @@ it("指定分配也先定方向（P-转-26，审核 11-18 第 13 条）：方向
       await 框.getByLabel("转给谁").click();
       const 项们 = async () => (await page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).map(x => x.trim());
       await expect.poll(项们).toEqual(["小张"]);
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小张" }).click();
+      await 选到(page, 框.getByLabel("转给谁"), "小张");
       // 改外贸：小张不在外贸里，清掉；下拉只剩小李
-      await 向.click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "外贸" }).click();
+      await 选到(page, 向, "外贸");
       expect(await 框.getByTestId("transfer-direction-why").innerText()).toContain("你改成了外贸");
       expect(await 框.locator(".ant-select-selection-item").filter({ hasText: "小张" }).count()).toBe(0);
       await 框.getByLabel("转给谁").click();
       await expect.poll(项们).toEqual(["小李"]);
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小李" }).click();
+      await 选到(page, 框.getByLabel("转给谁"), "小李");
       const 宽 = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
       expect(宽[0]).toBeLessThanOrEqual(宽[1]);
       await 框.getByRole("radiogroup", { name: /转让原因/ }).getByRole("radio", { name: "客户迁移" }).click();
@@ -314,8 +314,7 @@ it.each([
       const 框 = await 点转让(page);
       await 框.getByRole("radiogroup", { name: "分配方式" }).getByRole("radio", { name: 走法 }).click();
       if (走法 === "指定分配") {
-        await 框.getByRole("combobox", { name: "转给谁" }).click();
-        await page.locator(".ant-select-item-option").filter({ hasText: "小张" }).first().click();
+        await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), "小张");
       }
       await 框.getByRole("radiogroup", { name: /转让原因/ }).getByRole("radio", { name: "客户迁移" }).click();
       expect(await 记号(page), 走法).toBe(false);

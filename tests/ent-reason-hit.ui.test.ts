@@ -2,6 +2,7 @@
  * T-1086：手写原因开着时，各框 / 卡的确认、取消钮手机（390）上高 ≥ 44、框不出屏、页面不横滚、写到 3 行确认钮仍点得到；
  * 1366 宽、以及开关关着（点选原因）时，钮高和没有这条样式时一样。虚构数据。
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -71,8 +72,7 @@ async function 开页(名: string, 开 = true, width = 390, css = 样式()) {
   return { page, 错 };
 }
 const 选人 = async (page: Page) => {
-  await page.getByRole("dialog").getByLabel("转给谁").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小张" }).click();
+  await 选到(page, page.getByRole("dialog").getByLabel("转给谁"), "小张");
 };
 const 弹窗钮 = (page: Page) => page.getByRole("dialog").locator(".ant-modal-footer .ant-btn, .csq-foot .ant-btn");
 /** 走到原因格出来为止，回：框、钮们（最后一个是确认） */

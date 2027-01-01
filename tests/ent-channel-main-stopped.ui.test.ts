@@ -6,6 +6,7 @@
  *   删同名的单一入口子渠道：确认那句写明只删子渠道、同名主渠道留着
  *   「主渠道」弹窗：下面一个渠道都没挂的主渠道才有「删除」，就地确认后调 deleteMainChannel；挂着渠道的没有
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -61,8 +62,7 @@ const 列表名们 = (page: Page) => page.locator(".chan-list .ant-table-tbody t
 async function 筛状态(page: Page, 值: string) {
   const 下拉 = page.locator(".ant-select:visible", { has: page.locator("[aria-label='状态']") });
   if (!(await 下拉.count())) await page.getByRole("button", { name: /^更多筛选/ }).click();
-  await 下拉.first().click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: 值 }).click();
+  await 选到(page, 下拉.first(), 值);
 }
 const 存了 = (page: Page) => page.evaluate(() => (window as unknown as { __存?: unknown[] }).__存 ?? []);
 

@@ -6,6 +6,7 @@
  *   数据：六格 KPI（3 天内回公海没开 = —）、卡点摘要（R-B）、超时预警和两种空
  *   Windows 1024：不横向溢出、长名字单行省略
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式, 读样式文件 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -153,10 +154,8 @@ it("沟通：时间线卡片；发起 / 附件 / 编号有才摆；标题和内�
 it("沟通：方式下拉写 m=、选「全部方式」去掉 m；时间分段写 t=；都回第一页、ownerId 照带", async () => {
   const { page } = await 打开({ 页: "talk", 方式: "VISIT", 段: "30" }, 1280, "/overview?tab=talk&ownerId=u1&t=30&m=VISIT&p=2");
   expect(await page.locator(".rtalk-m .ant-select-content").innerText()).toBe("线下拜访");
-  await page.locator(".rtalk-m").click();
-  await page.locator(".ant-select-item-option", { hasText: "微信沟通" }).click();
-  await page.locator(".rtalk-m").click();
-  await page.locator(".ant-select-item-option", { hasText: "全部方式" }).click();
+  await 选到(page, page.locator(".rtalk-m"), "微信沟通");
+  await 选到(page, page.locator(".rtalk-m"), "全部方式");
   await page.locator('[aria-label="时间范围"] .ant-segmented-item').first().click();
   expect(await 去了(page)).toEqual([
     "/overview?tab=talk&ownerId=u1&t=30&m=WECHAT",

@@ -6,6 +6,7 @@
  *   老卡（只有电话 / 微信那几格）：并成几行，电话当手机，交上去不再带老格
  *   Windows 1024 / 1280 / 1366：加满几行、超长号码也不横向撑出，「确认」点得中
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -73,8 +74,7 @@ const 不横撑 = (page: Page) => page.evaluate(() => {
 const 下拉都收了 = (page: Page) => expect.poll(() => page.locator(".ant-select-dropdown:visible").count()).toBe(0);
 async function 选类型(page: Page, i: number, 项: string) {
   await 下拉都收了(page);
-  await 行(page).nth(i).locator(".ant-select").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: new RegExp(`^${项}$`) }).first().click();
+  await 选到(page, 行(page).nth(i).locator(".ant-select"), new RegExp(`^${项}$`));
 }
 
 it("类型下拉六种、可改；可加多条、可删；联系人不填也能确认，交上去按类型（1024 / 1280 / 1366）", async () => {
@@ -88,7 +88,7 @@ it("类型下拉六种、可改；可加多条、可删；联系人不填也能�
       await page.locator(".ant-select-dropdown:visible .ant-select-item-option").first().waitFor();
       // 下拉刚打开、还在展开动画时 innerText 可能是空的：等到文字出来再比
       await expect.poll(() => page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).toEqual(["手机", "座机", "微信", "邮箱", "阿里国际站ID", "传真"]);
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^微信$/ }).click();
+      await 选到(page, 行(page).nth(0).locator(".ant-select"), /^微信$/);
       // 加两条：座机 + 超长邮箱
       await page.getByRole("button", { name: "加一个联系方式" }).click();
       await 选类型(page, 1, "座机");

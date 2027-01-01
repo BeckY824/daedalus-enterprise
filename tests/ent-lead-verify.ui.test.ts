@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -106,8 +107,7 @@ it("初判：缺有效沟通时「有效」灰着；判无效没选原因确定�
     const 框 = page.locator(".ant-modal");
     const 确定 = 框.locator(".ant-btn-primary");
     expect(await 确定.isDisabled()).toBe(true);
-    await 框.getByLabel("无效原因").click();
-    await page.locator(".ant-select-item-option", { hasText: "联系方式无效" }).click();
+    await 选到(page, 框.getByLabel("无效原因"), "联系方式无效");
     await expect.poll(() => 确定.isDisabled(), { timeout: 10_000 }).toBe(false);
     await 确定.click();
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
@@ -261,8 +261,7 @@ it("市场复核代判无效：没写原因确定点不了，选了才交，带�
     const 框 = page.locator(".ant-modal");
     const 确定 = 框.locator(".ant-btn-primary");
     expect(await 确定.isDisabled()).toBe(true);
-    await 框.getByLabel("无效原因").click();
-    await page.locator(".ant-select-item-option", { hasText: "联系方式无效" }).click();
+    await 选到(page, 框.getByLabel("无效原因"), "联系方式无效");
     expect(await 确定.isDisabled()).toBe(false);
     await 框.getByLabel("代判说明").fill("已电话核实");
     await 确定.click();
@@ -337,8 +336,7 @@ it.each([true, false])("「待复核的线索」代判行的无效框（手写�
     if (开) await 写原因交(page);
     else {
       const 框 = page.locator(".ant-modal");
-      await 框.getByLabel("无效原因").click();
-      await page.locator(".ant-select-item-option", { hasText: "联系方式无效" }).click();
+      await 选到(page, 框.getByLabel("无效原因"), "联系方式无效");
       await 框.locator(".ant-btn-primary").click();
       await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
     }

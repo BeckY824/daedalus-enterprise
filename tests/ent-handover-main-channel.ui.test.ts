@@ -3,6 +3,7 @@
  * 「全部交给」的确认框里也写；名下只有主渠道、没有客户的人也出一张卡。
  * 1024 / 1280 / 1366 三个宽度量：超长人名、几样都有时这一行自己折行，页面不横滚、按钮点得中
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -64,8 +65,7 @@ for (const width of [1024, 1280, 1366]) {
       expect(量).toEqual([{ 钮在内: true, 文在内: true, 点中: true }, { 钮在内: true, 文在内: true, 点中: true }]);
       // 只剩主渠道的人：选接手人 → 全部交给 → 确认框写「2 个主渠道」→ 确定后调 交接全部
       const 乙 = 卡们.nth(1);
-      await 乙.locator(".ant-select").first().click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手人$/ }).click();
+      await 选到(page, 乙.locator(".ant-select").first(), /^接手人$/);
       await 乙.getByRole("button", { name: /全部交给/ }).click();
       // ls.ho.all（PR5b）：后果框分条写清，不点确认不交
       const 框 = page.getByRole("dialog");

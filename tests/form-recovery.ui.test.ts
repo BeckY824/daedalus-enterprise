@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -68,12 +69,12 @@ it.each([true, null])("J-022 挂回原客户预选关键身份=%s，换客户不
   await page.route("http://forms.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://forms.test"); await page.evaluate(wasPrimary => Object.assign(window, { __kind: "detached", __calls: [], __fail: false, __saved: 0, __wasPrimary: wasPrimary }), wasPrimary);
   await page.addScriptTag({ content: bundle });
-  await page.locator("#customerId").click(); await page.locator(".ant-select-item-option-content").getByText("原客户", { exact: true }).click();
+  await 选到(page, page.locator("#customerId"), new RegExp(`^${"原客户"}$`));
   const toggle = page.getByRole("switch"); await toggle.waitFor(); expect(await toggle.getAttribute("aria-checked")).toBe(String(wasPrimary === true));
   if (wasPrimary === null) expect(await page.getByText("移出前是否关键未记录，请核对后选择").count()).toBe(1);
-  await page.locator("#customerId").click(); await page.locator(".ant-select-item-option-content").getByText("新客户", { exact: true }).click();
+  await 选到(page, page.locator("#customerId"), new RegExp(`^${"新客户"}$`));
   expect(await toggle.getAttribute("aria-checked")).toBe("false");
-  await page.locator("#customerId").click(); await page.locator(".ant-select-item-option-content").getByText("原客户", { exact: true }).click();
+  await 选到(page, page.locator("#customerId"), new RegExp(`^${"原客户"}$`));
   if (wasPrimary === true) await toggle.click();
   await page.getByRole("button", { name: /保\s*存/ }).click();
   await expect.poll(() => page.evaluate(() => window.__calls.length)).toBe(1);
@@ -117,8 +118,7 @@ it.each([
   if (kind === "channel") {
     await page.getByRole("button", { name: /新建渠道/ }).click();
     await page.locator("#source").fill("官方账号");
-    await page.locator("#attr").click();
-    await page.locator(".ant-select-item-option-content").getByText("公域引流", { exact: true }).click();
+    await 选到(page, page.locator("#attr"), new RegExp(`^${"公域引流"}$`));
   }
   const input = page.locator(`#${field}`);
   await input.fill("");

@@ -2,6 +2,7 @@
  * 首页改期卡（T-1373）真渲染：说清改哪件、能说「不是改期」、被退回时换卡面。
  * 真浏览器 + 真卡片，服务端动作换成桩（服务端怎么记在 ent-plan-to-project-t0563 里验）
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -139,8 +140,7 @@ it("8：卡上换日子，那句跟着变；换项目后不再说改期", async 
   // 打月日、打全年份都收，框里显示一律带年份（T-1648）
   expect(await 格.inputValue()).toMatch(/^\d{4}-03-25 10:00$/);
   await page.getByTestId("plan-resched-line").getByText(/改到 (\d{4}-)?03-25/).waitFor();
-  await page.locator(".prop-f").filter({ hasText: "写到项目" }).locator(".ant-select").click();
-  await page.locator(".ant-select-item-option").getByText("乙项目").click();
+  await 选到(page, page.locator(".prop-f").filter({ hasText: "写到项目" }).locator(".ant-select"), "乙项目");
   await page.getByTestId("plan-resched").waitFor({ state: "detached" });
   await 确认(page);
   expect((await 交了(page))[0].projectId).toBe("x2");

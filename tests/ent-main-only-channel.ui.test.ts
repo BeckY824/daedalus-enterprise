@@ -9,6 +9,7 @@
  *
  * 1024 / 1280 / 1366 三个宽度都量（scrollWidth 看横滚）
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -83,8 +84,7 @@ it("新建渠道：选了主渠道，属性、负责人先带主渠道的；自�
     await expect.poll(async () => (await 选着(弹窗, "渠道属性")).trim()).toBe("主动自拓");
     expect((await 选着(弹窗, "负责人")).trim()).toBe("运营甲");
     // 自己把属性改成别的，再换主渠道：属性不被盖，负责人没动过的照带
-    await 弹窗.locator(".ant-form-item", { has: page.locator('label[title="渠道属性"]') }).locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "公域引流" }).first().click();
+    await 选到(page, 弹窗.locator(".ant-form-item", { has: page.locator('label[title="渠道属性"]') }).locator(".ant-select"), "公域引流");
     await 弹窗.getByLabel("主渠道").fill("抖音");
     await expect.poll(async () => (await 选着(弹窗, "负责人")).trim()).toBe("小王");
     expect((await 选着(弹窗, "渠道属性")).trim()).toBe("公域引流");
@@ -186,8 +186,7 @@ for (const width of [1024, 1280, 1366]) {
       expect(await 页不横滚(page)).toBe(true);
 
       // 筛负责人 = 运营甲：抖音（子渠道都是小王的）不出，只有主渠道的百度、停了的空主渠道按自己的负责人出
-      await page.getByLabel("渠道负责人", { exact: true }).click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运营甲" }).first().click();
+      await 选到(page, page.getByLabel("渠道负责人", { exact: true }), "运营甲");
       await expect.poll(() => 行名们(page)).toEqual(["百度", "停了的空主渠道"]);
       expect(await 页不横滚(page)).toBe(true);
 
