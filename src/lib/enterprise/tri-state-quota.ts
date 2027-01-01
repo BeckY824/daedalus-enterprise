@@ -10,7 +10,7 @@
  */
 import type { 推后记录 } from "./tri-state";
 import { beijingDay } from "@/lib/business-clock";
-import { 首条默认字数, 无效原因话, 有效沟通最少字数, 短句连续话, type 无效沟通原因 } from "./not-counted-words";
+import { 首条默认字数, 无效原因话, 有效沟通最少字数, 短句连续话, type 无效沟通原因 } from "@/lib/not-counted-words";
 export { 首条默认字数, 无效原因话, 有效沟通最少字数, type 无效沟通原因 };
 import { 是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { hasVisibleText } from "@/lib/form-validation";
