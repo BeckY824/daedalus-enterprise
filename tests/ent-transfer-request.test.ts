@@ -684,7 +684,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     expect(await 过了(重审后, 7 * 天 + 12 * 3_600_000 + 60_000)).toBe(1);
     // 两位都停用：没人可预告，满 7 天直接作废
     vi.useRealTimers();
-    const 没人 = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 同事.id, toUserId: 接手.id, byUserId: 同事.id, customerIds: JSON.stringify([b.id]), createdAt: 归白天(new Date()) } });
+    const 没人 = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 同事.id, toUserId: 接手.id, byUserId: 同事.id, customerIds: JSON.stringify([b.id]), createdAt: 归白天(h.createdAt) } });
     await prisma.user.updateMany({ where: { id: { in: [同事.id, 接手.id] } }, data: { active: false } });
     expect(await 过了(没人, 7 * 天 + 60_000)).toBe(1);
     expect(await prisma.entNotice.count({ where: { dedupeKey: 移交预告键(没人.id) } })).toBe(0);
