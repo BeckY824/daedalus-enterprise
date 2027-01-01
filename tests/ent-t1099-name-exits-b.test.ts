@@ -42,7 +42,8 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
-import { 联系人号码先查, saveContact, 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
+import { 联系人号码先查, saveContact } from "@/app/(app)/customers/[id]/actions";
+import { 沟通可选项目 } from "@/actions/follow-pick-actions";
 import { generateBrief, parseFollowUpDraft } from "@/app/(app)/customers/[id]/ai";
 import { 关联客户 } from "@/app/(app)/customers/[id]/link-actions";
 import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
