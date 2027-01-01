@@ -2,6 +2,7 @@
  * 联系人跳槽另建客户、把人一起带过去（T-1335）：建之前 / 事务前核一遍能不能带。只企业版。
  * 老客户归我、不在公海、我能改，联系人还在它名下且带这个号（主要联系人优先）；这个号还撞到别人的客户（本人没点过「不是」）照拦
  */
+import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { requireUser } from "@/lib/auth";
 import { 看全部, 读的我 } from "@/lib/team-scope";
@@ -10,7 +11,7 @@ import { 号键 } from "@/lib/phone";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 全公司查号, 撞号结论, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
 import { 点过不是的客户 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 能改 } from "@/lib/enterprise/switch-primary";
+import { 能改, 换主事务 } from "@/lib/enterprise/switch-primary";
 
 export type 可带的人 = { id: string; name: string; position: string | null; phone: string | null; wechat: string | null; email: string | null };
 export type 换公司结论 =
@@ -58,4 +59,57 @@ export async function 核换公司(
 
   const { contactMethods: _, ...联系人 } = 中;
   return { ok: true, 号, 原: { id: 原客户id, name: 原.name, 日志名: 原.日志名 }, 联系人 };
+}
+
+type 换成 = Extract<换公司结论, { ok: true }>;
+type 交的客户 = { phone?: string | null; 企业号码?: { 类型: string; 值: string } | null; extra?: Partial<Record<string, string | null>> };
+const 档案号格 = [["whatsapp", "手机号"], ["wechat", "微信"], ["email", "邮箱"], ["alibabaId", "旺旺ID"]] as const;
+
+/** 交给 saveCustomer 的客户里去掉带过去的这个号：号在联系人身上，新客户不拿它查重（老客户名下的旧记录会撞） */
+export function 去掉带走的号<T extends 交的客户>(客户: T, 号: 验好的号): T {
+  const 同号 = (类型: string, 值: string | null | undefined) => {
+    const r = 值 ? 验号码(类型, 值) : null;
+    return !!r?.ok && r.键 === 号.键;
+  };
+  const extra = 客户.extra && { ...客户.extra };
+  for (const [列, 类型] of 档案号格) if (extra && 同号(类型, extra[列])) delete extra[列];
+  return {
+    ...客户,
+    ...(同号("手机号", 客户.phone) ? { phone: "" } : {}),
+    ...(客户.企业号码 && 同号(客户.企业号码.类型, 客户.企业号码.值) ? { 企业号码: null } : {}),
+    ...(extra ? { extra } : {}),
+  };
+}
+
+/** 事务里发现老客户或联系人已经变了：抛出去让整笔（含新客户）回滚 */
+export class 换公司变了 extends Error {
+  constructor() { super("老客户或这位联系人刚有变动（可能已经建过了），这次没有建。刷新后看看"); }
+}
+
+/** 给「接着建」的 沿用联系人：事务里复查，再换主客户、设主要联系人；职位填了就写，电话、微信、邮箱只补空着的 */
+export function 沿用换公司(
+  me: { id: string },
+  换: 换成,
+  填的: { position?: string | null; phone?: string | null; wechat?: string | null; email?: string | null },
+) {
+  return async (tx: Prisma.TransactionClient, customerId: string) => {
+    const id = 换.联系人.id;
+    const A = await tx.customer.findUnique({ where: { id: 换.原.id }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
+    // 条件更新顺带锁住这一行：连点两次时后到的等前一笔提交，再看已经不在老客户名下
+    const { count } = await tx.contact.updateMany({ where: { id, customerId: 换.原.id, deletedAt: null }, data: { customerId: 换.原.id } });
+    if (!A || A.salesOwnerId !== me.id || A.pool || !count) throw new 换公司变了();
+    await 换主事务(tx, id, 换.原.id, customerId);
+    const 现 = await tx.contact.findUniqueOrThrow({ where: { id }, select: { phone: true, wechat: true, email: true } });
+    await tx.contact.update({
+      where: { id },
+      data: {
+        isPrimary: true,
+        ...(填的.position ? { position: 填的.position } : {}),
+        ...(!现.phone && 填的.phone ? { phone: 填的.phone } : {}),
+        ...(!现.wechat && 填的.wechat ? { wechat: 填的.wechat } : {}),
+        ...(!现.email && 填的.email ? { email: 填的.email } : {}),
+      },
+    });
+    return { id };
+  };
 }

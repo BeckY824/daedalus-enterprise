@@ -4,11 +4,18 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  核后: null as null | (() => Promise<unknown>),
   user: { id: "", name: "甲", email: "a@x", role: "SALES", title: "", avatar: null } as { id: string; name: string; email: string; role: string; title: string; avatar: null },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
 
+vi.mock("@/lib/enterprise/change-company", async (原样) => {
+  const 真 = await 原样<typeof import("@/lib/enterprise/change-company")>();
+  return { ...真, 核换公司: async (...a: Parameters<typeof 真.核换公司>) => { const r = await 真.核换公司(...a); await mocks.核后?.(); return r; } };
+});
+
+import { 建档只建客户, type 只建客户输入 } from "@/app/(app)/projects/actions";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -41,7 +48,7 @@ beforeEach(async () => {
   mocks.user = { ...mocks.user, id: 我, name: 我 };
   A = await 客户(我);
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+afterEach(() => { mocks.核后 = null; vi.useRealTimers(); vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("核换公司", () => {
@@ -110,5 +117,101 @@ describe("核换公司", () => {
     await 人(他的, "王五", { phone: 号 });
     await prisma.entDupeHit.create({ data: { userId: 我, customerId: 他的, keyType: "手机号", keyValue: 号, entry: "手工建档", action: "拦截", repeatChoice: "填理由新建", createdAt: 此刻 } });
     expect(await 核()).toMatchObject({ ok: true });
+  });
+});
+
+
+function 输入(补: Partial<只建客户输入> = {}, 名 = "新东家"): 只建客户输入 {
+  return {
+    客户: {
+      name: 名, phone: 号, school: null, grade: null, major: null,
+      followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
+      salesOwnerId: 我, channelId: null, referrerCustomerId: null, touchpoint: "公司资源",
+      企业号码: { 类型: "手机号", 值: 号 },
+    },
+    联系人: { name: "张三", position: "总监", phone: 号 },
+    跟进: { type: "PHONE", content: "换了东家，约下周再聊一次需求", occurredAt: "" },
+    换公司: { 原客户id: A },
+    ...补,
+  };
+}
+
+describe("只建客户带换公司", () => {
+  let 人id: string, 旧跟进: string;
+  beforeEach(async () => {
+    人id = await 人(A, "张三", { phone: 号, isPrimary: true });
+    await prisma.contactCustomer.create({ data: { contactId: 人id, customerId: A } });
+    await prisma.contactMethod.create({ data: { customerId: A, contactId: 人id, kind: "phone", value: 号, numberKey: 号, formatStatus: "ok" } });
+    旧跟进 = (await prisma.followUp.create({ data: { type: "沟通", method: "电话", content: "旧的一条", title: "", status: "已完成", occurredAt: 此刻, customerId: A, contactId: 人id, ownerId: 我 } })).id;
+  });
+
+  const 没动 = async (客户数 = 1) => {
+    expect(await prisma.customer.count()).toBe(客户数);
+    expect(await prisma.contact.count()).toBe(1);
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ customerId: A });
+    expect(await prisma.followUp.count()).toBe(1);
+  };
+
+  it("建出新客户，原联系人换过去当主要联系人、号码跟过去；老客户留关联、旧跟进不动", async () => {
+    const r = await 建档只建客户(输入());
+    expect(r).toMatchObject({ ok: true, contactId: 人id });
+    const B = (r as { customerId: string }).customerId;
+    expect(await prisma.contact.count()).toBe(1);
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ customerId: B, isPrimary: true, position: "总监", phone: 号 });
+    expect((await prisma.contactMethod.findMany({ where: { numberKey: 号 } })).map((m) => [m.customerId, m.contactId])).toEqual([[B, 人id]]);
+    expect((await prisma.contactCustomer.findMany({ where: { contactId: 人id } })).map((g) => g.customerId).sort()).toEqual([A, B].sort());
+    expect(await prisma.followUp.findUnique({ where: { id: 旧跟进 } })).toMatchObject({ customerId: A, contactId: 人id });
+    expect(await prisma.followUp.findFirst({ where: { customerId: B } })).toMatchObject({ contactId: 人id });
+    expect(await prisma.customerCreator.count({ where: { customerId: B } })).toBe(1);
+    expect(await prisma.customer.findUnique({ where: { id: B } })).toMatchObject({ phone: "" });
+  });
+
+  it("交的号码几行里有同一个号：不撞号，已有的同类同号不重复记，没有的那类记上", async () => {
+    const r = await 建档只建客户(输入({ 联系人: { name: "张三", phone: 号, 号码们: [{ kind: "phone", value: 号 }, { kind: "whatsapp", value: 号 }] } }));
+    expect(r).toMatchObject({ ok: true });
+    const 行 = await prisma.contactMethod.findMany({ where: { contactId: 人id } });
+    expect(行.filter((m) => m.kind === "phone")).toHaveLength(1);
+    expect(行.filter((m) => m.kind === "whatsapp")).toHaveLength(1);
+  });
+
+  it("联系人原来填着的不覆盖，空着的补上", async () => {
+    await prisma.contact.update({ where: { id: 人id }, data: { wechat: "old_wx_001" } });
+    expect(await 建档只建客户(输入({ 联系人: { name: "张三", phone: 号, wechat: "new_wx_002", email: "zs@example.com" } }))).toMatchObject({ ok: true });
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ wechat: "old_wx_001", email: "zs@example.com" });
+  });
+
+  it("核不过：回核对的话，什么都不建", async () => {
+    await prisma.customer.update({ where: { id: A }, data: { salesOwnerId: 别人 } });
+    expect(await 建档只建客户(输入())).toMatchObject({ ok: false, error: expect.stringMatching(/自己名下/) });
+    await 没动();
+  });
+
+  it("写的时候老客户已转走：整笔回滚，新客户不留", async () => {
+    mocks.核后 = () => prisma.customer.update({ where: { id: A }, data: { salesOwnerId: 别人 } });
+    expect(await 建档只建客户(输入())).toMatchObject({ ok: false, error: expect.stringMatching(/刚有变动/) });
+    await 没动();
+  });
+
+  it("写的时候老客户已进公海：整笔回滚", async () => {
+    mocks.核后 = () => prisma.customerPool.create({ data: { customerId: A, reason: "测试" } });
+    expect(await 建档只建客户(输入())).toMatchObject({ ok: false, error: expect.stringMatching(/刚有变动/) });
+    await 没动();
+  });
+
+  it("连点两次（两次都过了核对才写）：只成一个，另一个整笔回滚", async () => {
+    let 到 = 0, 放!: () => void;
+    const 齐 = new Promise<void>((ok) => { 放 = ok; });
+    mocks.核后 = () => { if (++到 === 2) 放(); return 齐; };
+    const 们 = await Promise.all([建档只建客户(输入()), 建档只建客户(输入({}, "另一家东家"))]);
+    expect(们.filter((r) => r.ok)).toHaveLength(1);
+    expect(们.find((r) => !r.ok)).toMatchObject({ error: expect.stringMatching(/刚有变动/) });
+    expect(await prisma.customer.count()).toBe(2);
+    expect(await prisma.contact.count()).toBe(1);
+    expect(await prisma.followUp.count()).toBe(2);
+  });
+
+  it("没带换公司：照旧按撞号拦，联系人不动", async () => {
+    expect(await 建档只建客户(输入({ 换公司: undefined }))).toMatchObject({ ok: false });
+    await 没动();
   });
 });

@@ -10,6 +10,7 @@ import { 额度话 } from "@/lib/enterprise/release-cap"; import { 单条退回�
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
+import { 核换公司, 去掉带走的号, 沿用换公司, 换公司变了 } from "@/lib/enterprise/change-company";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
 import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话, 看不到客户改不了, 看不到客户改不了话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 带出下一步, 下一步版of } from "@/lib/enterprise/follow-next-step";
@@ -169,7 +170,7 @@ function 向导号字们(input: Pick<建档向导输入, "客户" | "联系人">
  * 首条沟通的截图 / 附件：企业版首条沟通挂在潜客培育项目上，交了 要传附件 同样签一张附件票、挂到这条首条沟通上（11-18 起）；
  * 团队版没建项目、首条沟通不挂项目，不签票
  */
-export type 只建客户输入 = Omit<建档向导输入, "项目">;
+export type 只建客户输入 = Omit<建档向导输入, "项目"> & { /** 换公司带联系人（T-1335）：原联系人从这家老客户挪过来，不新建 */ 换公司?: { 原客户id: string } };
 
 /** 建档时指派给别人超了持有上限：「超了上限，」后面那半句 */
 const 建档超上限尾 = "客户和项目都没有建；先推进或退回一些，或者换一位负责人";
@@ -552,6 +553,10 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   const 好 = 规整只建客户({ 联系人: 输入.联系人, 跟进: 认 ?? undefined }, new Date(), 企);
   if ("error" in 好) return { ok: false as const, error: 好.error };
 
+  const 换 = 输入.换公司 ? await 核换公司(me, 输入.换公司.原客户id, { 企业号码: 客户.企业号码, phone: 输入.联系人?.phone }) : null;
+  if (换 && !换.ok) return { ok: false as const, error: 换.error };
+  // 带过去的号本来就在老客户名下：下面的查重都跳过它（别人家撞这个号的，核换公司 已拦）
+  const 带走 = (键: string) => 换?.号.键 === 键;
   // 号码：第一步那个号、联系人的号按类型验格式、全公司查重（同建档）；撞到有人在跟的走同号再次录入，不建
   const 第一步 = 企 && 客户.企业号码 ? 验号码(客户.企业号码.类型, 客户.企业号码.值) : null;
   const 联号 = 企 ? 验联系人号码(好.联系人, 第一步?.ok ? 第一步 : null) : [];
@@ -559,15 +564,15 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   const 号码行 = 企 ? await 并号码行(输入.联系人?.号码们, 联号, 第一步?.ok ? 第一步 : null) : null;
   if (号码行 && "error" in 号码行) return { ok: false as const, error: 号码行.error };
   const 别的号行 = 号码行?.别的 ?? [];
-  const 别撞 = await 别的号撞了(别的号行, me.id);
+  const 别撞 = await 别的号撞了(别的号行.filter((行) => !带走(行.numberKey)), me.id);
   if (别撞) return { ok: false as const, error: 别撞 };
   const 同号录入 = { 入口: "手工建档", 渠道id: 客户.channelId, 内容: 好.跟进.content };
-  if (第一步?.ok) {
+  if (第一步?.ok && !带走(第一步.键)) {
     const 结论 = await 企业号码查重(prisma, 第一步, me.id, await 读的我(defaultClient));
     const 协同 = 结论.状态 !== "首次录入" ? await 同号再次录入(me, 第一步, 同号录入) : null;
     if (协同?.走) return { ok: false as const, error: 协同.反馈, 同号协同: true as const };
   }
-  const 要查 = 联号.filter((号) => !号.同第一步);
+  const 要查 = 联号.filter((号) => !号.同第一步 && !带走(号.键));
   for (const 号 of 要查) {
     const 结论 = await 企业号码查重(prisma, 号, me.id, await 读的我(defaultClient));
     if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 号.类型, 号.值, 号.键), 号.值))) {
@@ -579,7 +584,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
 
   const 缺号 = await 挡缺手机号({ 沟通: 好.跟进, 记录人: me.id, 新项目: { bizLine: 认业务线(客户.企业资料?.bizLine), ownerId: String(客户.salesOwnerId || me.id) }, 新号们: 向导新号们({ 客户, 联系人: 输入.联系人! }) }); if (缺号) return 缺号; const 自建 = 客户.项目分配 ? null : await 自建不接收问题(me.id, String(客户.salesOwnerId || me.id)); if (自建) return { ok: false as const, error: 自建 };
   const 建了: Partial<建好的客户> = {};
-  const 建 = 只建客户接着建(me, 好, 建了, 清历史隐藏标记, 补潜客培育, 记重复标记);
+  const 建 = 只建客户接着建(me, 好, 建了, 清历史隐藏标记, 补潜客培育, 记重复标记, 换 ? 沿用换公司(me, 换, 好.联系人) : undefined);
   // 只写刚建的这个客户和它名下的东西，放开范围（同建档：负责人不是我时客户一建好在我这儿可能是只读的）
   const 接着 = 登记接着建((tx, customerId) => 看全部(async () => {
     for (const 号 of 要查) {
@@ -588,24 +593,27 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     }
     await 建(tx, customerId);
     for (const 号 of 联号) await 记号码(tx, { 刚建的: customerId }, 建了.contactId ?? null, 号);
-    await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
+    // 换公司：联系人身上已有的同类同号跟着过来了，不再记一行
+    const 已有 = 换 ? await tx.contactMethod.findMany({ where: { contactId: 换.联系人.id }, select: { kind: true, numberKey: true } }) : [];
+    await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行.filter((行) => !已有.some((h) => h.kind === 行.kind && h.numberKey === 行.numberKey)));
   }));
-  if (号码行?.有) 记联系人带号(接着);
+  if (号码行?.有 || 换) 记联系人带号(接着);
   记接着号们(接着, 向导号字们({ 客户, 联系人: 输入.联系人 })); 记接着联系人名们(接着, [好.联系人.name]);
   let r: Awaited<ReturnType<typeof saveCustomer>>;
   try {
     // 项目分配里的 下一步已填 只认服务端按首条沟通的下一步算的（E-951 市场判定要看），浏览器交的盖掉
     const 项分配 = 客户.项目分配 && typeof 客户.项目分配 === "object" ? { ...客户.项目分配, 下一步已填: !!好.跟进.nextStepText } : 客户.项目分配;
-    r = await saveCustomer({ ...客户, ...(项分配 !== undefined ? { 项目分配: 项分配 } : {}), id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
+    r = await saveCustomer({ ...(换 ? 去掉带走的号(客户, 换.号) : 客户), ...(项分配 !== undefined ? { 项目分配: 项分配 } : {}), id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
   } catch (e) {
+    if (e instanceof 换公司变了) return { ok: false as const, error: e.message };
     if (!(e instanceof 联系人号码撞了)) throw e;
     return { ok: false as const, error: `${e.格}：${await 公海话按角色((await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示, me, { 类型: "手机号", 值: e.号值 ?? "" })}` };
   }
   if (!r.ok) return r;
   await recordAudit({
     user: me, action: "create", entity: "Customer", entityId: r.id,
-    summary: `新建客户${String(客户.name ?? "").trim() ? `「${String(客户.name ?? "").trim()}」` : "（没填名称）"}，连同主要联系人「${好.联系人.name || "—"}」和首条沟通（${建了.projectId ? "挂在潜客培育项目上" : "没建项目"}）`,
-    detail: { 联系人: 好.联系人.name, 下一步时间: 好.跟进.nextStepAt ? calendarDay(好.跟进.nextStepAt) : null, ...带出下一步(建了.projectId, 好.跟进) },
+    summary: `新建客户${String(客户.name ?? "").trim() ? `「${String(客户.name ?? "").trim()}」` : "（没填名称）"}，连同主要联系人「${换?.联系人.name || 好.联系人.name || "—"}」和首条沟通（${建了.projectId ? "挂在潜客培育项目上" : "没建项目"}）`,
+    detail: { 联系人: 换?.联系人.name ?? 好.联系人.name, ...(换 ? { 换公司原客户: 换.原.日志名 } : {}), 下一步时间: 好.跟进.nextStepAt ? calendarDay(好.跟进.nextStepAt) : null, ...带出下一步(建了.projectId, 好.跟进) },
   });
   await 存沟通后重算三态(r.id);
   // 流转线（32G）：只建客户带的潜客培育项目，新增按建的人所在事业部

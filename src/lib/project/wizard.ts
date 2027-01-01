@@ -283,10 +283,13 @@ export type 记重复 = (tx: Prisma.TransactionClient, followUpId: string) => Pr
 /** 隐藏潜客培育的落点（first-node-db.ts 新项目起点）由服务端调用方传进来：这个文件浏览器也引，不能直接引带 prisma 的那份 */
 export type 起点节点 = (分配方式名: string | null | undefined, 原节点: string) => Promise<string>;
 
-export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>, 清历史隐藏标记: typeof 清标记函数, 记重复?: 记重复, 起点?: 起点节点): 接着建 {
+/** 换公司带联系人（T-1335）：给了就把这位挪到新客户上，不新建联系人。同样由服务端传（这个文件浏览器也引） */
+export type 沿用联系人 = (tx: Prisma.TransactionClient, customerId: string) => Promise<{ id: string }>;
+
+export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>, 清历史隐藏标记: typeof 清标记函数, 记重复?: 记重复, 起点?: 起点节点, 沿用?: 沿用联系人): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
-    const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
-    await 记主客户挂靠(tx, 联系人.id, customerId);
+    const 联系人 = 沿用 ? await 沿用(tx, customerId) : await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
+    if (!沿用) await 记主客户挂靠(tx, 联系人.id, customerId);
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
     // 企业版建档选了跟进节点就落在那，团队版一律潜客培育
     const 原节点 = 好.企业?.节点 ?? 第一个节点.node;
@@ -361,10 +364,10 @@ export type 建好的客户 = { contactId: string; followUpId: string; planId: s
  * 建潜客培育 由服务端调用方传进来（lib/project/nurture.ts 的 补潜客培育）：这个文件新建弹窗（浏览器）也引，
  * 直接引 nurture 会把 team-scope、同步那一串服务端代码拖进前端包
  */
-export function 只建客户接着建(me: { id: string }, 好: 规整好的只建客户, 出参: Partial<建好的客户>, 清历史隐藏标记: typeof 清标记函数, 建潜客培育?: typeof 补潜客培育, 记重复?: 记重复): 接着建 {
+export function 只建客户接着建(me: { id: string }, 好: 规整好的只建客户, 出参: Partial<建好的客户>, 清历史隐藏标记: typeof 清标记函数, 建潜客培育?: typeof 补潜客培育, 记重复?: 记重复, 沿用?: 沿用联系人): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
-    const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
-    await 记主客户挂靠(tx, 联系人.id, customerId);
+    const 联系人 = 沿用 ? await 沿用(tx, customerId) : await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
+    if (!沿用) await 记主客户挂靠(tx, 联系人.id, customerId);
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
     const 跟进 = await tx.followUp.create({
       data: { type: 好.跟进.type, method: 好.跟进.method, initiator: 好.跟进.initiator, content: 好.跟进.content, occurredAt: 好.跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人.id, ownerId: me.id },
