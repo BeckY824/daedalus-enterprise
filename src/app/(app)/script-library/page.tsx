@@ -2,7 +2,7 @@ import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import NoAccessPage from "@/components/NoAccessPage";
 import { requireUser } from "@/lib/auth";
 import { 新功能开着, 能力表 } from "@/lib/capability";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织, 权限组织, 是系统管理员of } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 能写话术, 能改话术, 能管场景, 能看这条话术, 我的业务线, 新建可选业务线 } from "@/packs/coach/lib/script-perm";
 import { 查话术, 读场景 } from "@/packs/coach/lib/script-lib";
@@ -47,8 +47,8 @@ async function ScriptLibraryPage({ searchParams }: { searchParams: Promise<{ q?:
   const 有待确认 = 只待确认 || (进库 && 加精开);
   const 页签 = (当前: "library" | "pending" | "playbook") => ([进库, 有待确认, 打法页].filter(Boolean).length > 1 ? <StarTabs 当前={当前} 库={进库} 待确认={有待确认} 打法={打法页} /> : null);
   if (打法页 && (sp.tab === "playbook" || (!进库 && !只待确认))) {
-    const [能写行业, 能写教练, 能审, 跟谁] = await Promise.all([能写行业打法(me), 能写教练打法(me), 能审打法(me), 读我跟的教练(me.id)]);
-    return (<div className="wmod-page"><PageHead title="话术库" subtitle="遇到什么情况、怎么判断、怎么说" />{页签("playbook")}<PlaybookTab 我={me.id} 能写行业={能写行业} 能写教练={能写教练} 能审={能审} 销售={有业务角色(me, org, ...销售角色们)} 跟谁={跟谁} /></div>);
+    const [能写行业, 能写教练, 能审, 跟谁, 组织] = await Promise.all([能写行业打法(me), 能写教练打法(me), 能审打法(me), 读我跟的教练(me.id), 权限组织()]);
+    return (<div className="wmod-page"><PageHead title="话术库" subtitle="遇到什么情况、怎么判断、怎么说" />{页签("playbook")}<PlaybookTab 我={me.id} 能写行业={能写行业} 能写教练={能写教练} 能审={能审} 是管理员={!!组织 && 是系统管理员of(组织, me.id)} 销售={有业务角色(me, org, ...销售角色们)} 跟谁={跟谁} /></div>);
   }
   if (只待确认 || (加精开 && sp.tab === "pending")) {
     const 场景们 = await 读场景(false);
