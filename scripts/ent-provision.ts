@@ -154,7 +154,7 @@ export async function 开通(o: 开通选项): Promise<开通结果> {
 
   const bcrypt = (await import("bcryptjs")).default;
   const 口令哈希 = await bcrypt.hash(o.口令, 10);
-  const { 包能力值, 授权要写的能力 } = await import("@/lib/scene-packs");
+  const { 包能力值, 授权要写的能力 } = await import("@/lib/enterprise/scene-packs");
   const { 能力键前缀 } = await import("@/lib/capability-store");
 
   const { 企业字典, 字典种类们 } = await import("@/lib/enterprise/dict");

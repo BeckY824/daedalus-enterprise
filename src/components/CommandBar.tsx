@@ -1,7 +1,7 @@
 "use client";
 
 import { 页面没装 } from "@/lib/pack-keys";
-import { 项目视图地址 } from "@/lib/enterprise/project-view";
+import { 项目视图地址 } from "@/lib/project-view";
 import { useModifierKey } from "./Shortcut";
 import { 交给首页问 } from "@/lib/home-ask";
 

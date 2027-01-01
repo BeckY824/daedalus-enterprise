@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "ADMIN", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";

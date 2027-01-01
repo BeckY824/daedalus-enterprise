@@ -2,7 +2,7 @@
 
 import { 记表单结果 } from "@/lib/enterprise/ai-draft-keep";
 import { 定项目 } from "@/lib/enterprise/todo-project";
-import { 自己负责的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
+import { 自己负责的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow"; import { 照原样搬 } from "@/lib/name-restore";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 带卡记号, 记卡记号 } from "@/lib/enterprise/ai-card-once";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
@@ -47,7 +47,7 @@ import { 企业版字典, 本套名, 同名们 } from "@/lib/project-core/stage-
 import { AI复核中带, 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue"; import { 备没联系上 } from "@/lib/enterprise/no-reach-save"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 沟通无意义挡, 读沟通判定须知, 规整附件摘要, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow"; import { 并已存录音 } from "@/lib/enterprise/follow-rec"; import { 标没主的沟通录音 } from "@/lib/enterprise/follow-rec-clean";
-import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota"; import { 只有原文话 } from "@/lib/follow-attach-kind";
+import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota"; import { 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";

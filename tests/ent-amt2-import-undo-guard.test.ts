@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "老板", email: "boss", role: "ADMIN", title: "", avatar: null as string | null }, 企业版: true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => mocks.企业版 }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

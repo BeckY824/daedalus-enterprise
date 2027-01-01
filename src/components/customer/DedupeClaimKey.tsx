@@ -29,7 +29,7 @@ import { 外贸精简 } from "@/lib/business-config";
 import { dayjs } from "@/lib/utils";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
-import { 附件of } from "@/lib/follow-attach-kind";
+import { 附件of } from "@/lib/enterprise/follow-attach-kind";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";

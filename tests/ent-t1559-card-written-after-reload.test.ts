@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "小王", email: "s1", r
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => false }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/business", async (原) => ({ ...(await 原<object>()), getBusiness: async () => ({ ...(await import("@/lib/business-config")).DEFAULT_BUSINESS, projectMode: true }) }));
 
 import { prisma } from "@/lib/prisma";

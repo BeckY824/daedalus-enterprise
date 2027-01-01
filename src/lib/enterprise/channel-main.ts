@@ -8,7 +8,7 @@ import { 拆主子, 历史渠道分类, 是历史渠道, 历史渠道报错, 主
 import { 负责人候选, 唯一负责人 } from "@/lib/owners";
 import { recordAudit } from "@/lib/audit";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 有打码样子 } from "@/lib/enterprise/name-restore";
+import { 有打码样子 } from "@/lib/name-restore";
 import { 补渠道段 } from "@/lib/packs-paused";
 import { 历任口 } from "@/packs/channel-tenure-steps";
 

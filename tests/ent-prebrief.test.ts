@@ -46,7 +46,7 @@ vi.mock("@/lib/llm", async (原) => ({
     剧本.选项们.push(opts);
     if (剧本.延迟毫秒 > 0) await new Promise((r) => setTimeout(r, 剧本.延迟毫秒));
     if (剧本.抛) throw 剧本.抛;
-    const { 当前计量 } = await import("@/lib/enterprise/credit-meter-ctx");
+    const { 当前计量 } = await import("@/lib/credit-meter-ctx");
     const c = 当前计量();
     if (c) { c.token += 剧本.token; c.次数 += 1; }
     return 剧本.回;

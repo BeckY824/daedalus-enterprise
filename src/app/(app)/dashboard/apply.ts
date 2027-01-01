@@ -54,7 +54,7 @@ import { 项目动作口 } from "@/packs/project-actions";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 有打码样子 } from "@/lib/enterprise/name-restore";
+import { 有打码样子 } from "@/lib/name-restore";
 
 /**
  * 确认之后怎么撤回去。只给能**干净还原**的两种：记了一条跟进（删掉它）、改了一个状态（改回原值）。

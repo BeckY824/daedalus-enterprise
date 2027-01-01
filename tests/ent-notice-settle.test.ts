@@ -6,7 +6,7 @@ let 看别人 = false;
 let 未读键: string[] = [];
 let 项目行: { id: string; result: string | null; nextStepAt: Date | null }[] = [];
 vi.mock("@/lib/prisma", () => ({ prisma: { entNotice: { updateMany: (x: unknown) => 更新(x), findMany: async () => 未读键.map((dedupeKey) => ({ dedupeKey })) }, project: { findMany: async () => 项目行 }, entShareConfirm: { count: () => 还待() } } }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/enterprise/notice-live", () => ({ 消息现况们: async () => ({}) }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u-jia" }) }));
 vi.mock("@/lib/enterprise/view-as", () => ({ 正在切换视图: async () => 看别人 }));

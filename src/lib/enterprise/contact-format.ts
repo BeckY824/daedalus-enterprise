@@ -18,7 +18,7 @@
 import { 有规矩 } from "@/lib/house-rules";
 import { 是占位号, 占位号提示 } from "../placeholder-phone";
 import { 全角数字转半角 } from "../fullwidth";
-import { 像账号名, 要手机号话 } from "./at-name";
+import { 像账号名, 要手机号话 } from "@/lib/at-name";
 
 export const 号码类型们 = ["手机号", "邮箱", "微信", "旺旺ID", "二维码"] as const;
 export type 号码类型 = (typeof 号码类型们)[number];

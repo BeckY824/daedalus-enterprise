@@ -116,7 +116,7 @@ import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "
 import { 卡点类型们, 影响等级们, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project-core/blocker-rules";
 import type { 附件 } from "@/lib/attachment-rules";
 import { 选沟通附件 as 选沟通附件框 } from "@/components/FollowAttachments";
-import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
+import { 附件of, 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
 import { ContactAttachmentsButton } from "@/components/customer/ContactAttachments";
 import type { 提成卡 } from "@/packs/project-cards";
 import { CoachTopics, StartReviewButton, type 项目主题们 } from "@/packs/coach-cards";

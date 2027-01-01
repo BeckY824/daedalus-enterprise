@@ -409,7 +409,7 @@ export default 看别人时收(function RecordView({
   /** 已签约按币种分开写（「US$ 3,200 · ¥ 18,000」）——不同币种不能加在一起。老调用方没给 signedTotals 就按人民币 */
   const 已签约文字 = 合计文字(customer.signedTotals ?? [{ 币种: "CNY", 合计: customer.signedAmount }]);
   const 计划过期天 = plan ? Math.max(0, dayjs().startOf("day").diff(dayjs(plan.plannedAt).startOf("day"), "day")) : 0;
-  // 右边的全局 AI 面板据此知道「他」「这位」是谁（lib/ai-context-page.ts 的客户详情那支）
+  // 右边的全局 AI 面板据此知道「他」「这位」是谁（lib/enterprise/ai-context-page.ts 的客户详情那支）
   useEffect(() => {
     登记详情名(叫这位);
     return () => 登记详情名(null);

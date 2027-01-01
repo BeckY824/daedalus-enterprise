@@ -38,7 +38,7 @@ import { 造本人 } from "./r2-data-helpers";
 import { saveBusiness, DEFAULT_BUSINESS } from "@/lib/business";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { parseFollowUpDraft } from "@/app/(app)/customers/[id]/ai";
-import { 认页面 } from "@/lib/ai-context-page";
+import { 认页面 } from "@/lib/enterprise/ai-context-page";
 
 const ROOT = path.resolve(__dirname, "..");
 let 我: string;

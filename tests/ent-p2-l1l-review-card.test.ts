@@ -10,7 +10,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
-import { 当前计量 } from "@/lib/enterprise/credit-meter-ctx";
+import { 当前计量 } from "@/lib/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { beijingWallClock } from "@/lib/business-clock";
 

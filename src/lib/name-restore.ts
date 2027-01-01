@@ -9,7 +9,7 @@ import { 公海名打码, 公海打码号 } from "@/lib/pool-phone-mask";
 import { 名字号打码, 名字里逐个号码, 名字号规整, 原号段 } from "@/lib/name-phone";
 import { 全进程上下文 } from "@/lib/process-als";
 import { 有规矩 } from "@/lib/house-rules";
-import { 分段查 } from "../sql-chunk";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /** 装名字的列；关系键 → 它指向哪张表（嵌套写一起过） */
 const 名字列: Record<string, readonly string[]> = {

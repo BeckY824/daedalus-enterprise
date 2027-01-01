@@ -54,7 +54,7 @@ import { 录音点评开关键, 我的录音草稿 } from "@/lib/enterprise/reco
 import { 发录音点评 } from "@/packs/coach/lib/coach-topic-db";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 附件of } from "@/lib/follow-attach-kind";
+import { 附件of } from "@/lib/enterprise/follow-attach-kind";
 import { 造原文件 } from "@/components/FollowRec/pending-original";
 import { 录音根 } from "@/lib/enterprise/recording/rec-store";
 import { POST as 传附 } from "@/app/api/attachments/route";

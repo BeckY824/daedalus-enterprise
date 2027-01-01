@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => mocks.企业版 }));
 vi.mock("@/lib/enterprise/restore-number-to-contact", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/restore-number-to-contact")>();
   return { ...m, 捞回客户号落主联系人: vi.fn(m.捞回客户号落主联系人) };

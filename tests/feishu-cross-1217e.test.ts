@@ -39,7 +39,7 @@ import { 清认人缓存 } from "@/packs/feishu/lib/feishu-identity";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { SessionUser } from "@/lib/auth";
-import type { 微信条 } from "@/lib/enterprise/wechat-zip";
+import type { 微信条 } from "@/lib/wechat-zip";
 
 const 号我 = "ou_me";
 const T0 = 1_800_000_000_000; // 固定时钟

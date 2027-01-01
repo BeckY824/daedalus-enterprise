@@ -10,7 +10,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ 企业版: true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => mocks.企业版 }));
 
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

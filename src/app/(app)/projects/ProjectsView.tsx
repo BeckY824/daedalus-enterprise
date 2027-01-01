@@ -64,7 +64,7 @@ import { 再看项目页一列, 项目标签筛选项 } from "./board-actions";
 import { 停用选项 } from "@/lib/enterprise/old-options";
 import { useProjectBulk } from "./useProjectBulk";
 import { useNewProjectFlow } from "./NewProjectFlow";
-import { 项目视图参数 } from "@/lib/enterprise/project-view";
+import { 项目视图参数 } from "@/lib/project-view";
 import { 离开项目视图 } from "@/lib/customers-view-pref";
 import { showUndo } from "@/components/UndoBar";
 import NewMenuButton from "@/components/NewMenuButton";

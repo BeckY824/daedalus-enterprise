@@ -5,7 +5,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { 企业版 } from "../src/lib/enterprise/switch";
+import { 企业版 } from "@/lib/switch";
 
 afterEach(() => vi.unstubAllEnvs());
 

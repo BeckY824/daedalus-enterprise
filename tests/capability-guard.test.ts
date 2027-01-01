@@ -9,7 +9,7 @@ import path from "node:path";
 const 根 = path.resolve(__dirname, "..");
 
 const 基线 = 1055;
-const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/house-rules.ts"]);
+const 定义文件 = new Set(["src/lib/switch.ts", "src/lib/house-rules.ts"]);
 
 function 源文件(目录: string): string[] {
   const 出: string[] = [];
@@ -44,7 +44,7 @@ const 绕 = 源文件("src").filter((f) => !定义文件.has(f) && /import[^;]*[
   it("读 CRM_ENTERPRISE 只有开关那一处（T-1809），别处经规矩插口问", () => {
     const 读法 = /\.CRM_ENTERPRISE\b|\[\s*["'`]CRM_ENTERPRISE["'`]\s*\]|\{[^}]*\bCRM_ENTERPRISE\b[^}]*\}\s*=/;
     const 处 = 源文件("src")
-      .filter((f) => f !== "src/lib/enterprise/switch.ts")
+      .filter((f) => f !== "src/lib/switch.ts")
       .flatMap((f) => fs.readFileSync(path.join(根, f), "utf8").split("\n").flatMap((行, i) => (!/^\s*(\/\/|\*|\/\*)/.test(行) && 读法.test(行) ? [`${f}:${i + 1}`] : [])));
     expect(处).toEqual([]);
   });

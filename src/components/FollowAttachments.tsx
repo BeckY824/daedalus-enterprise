@@ -7,7 +7,7 @@ import AttachImage from "@/components/AttachImage";
 import { AudioOutlined, DeleteOutlined, DownloadOutlined, PaperClipOutlined, CloseOutlined } from "@/components/icons";
 import { 合并附件, 沟通附件本人删分钟, 是图片, 是音频, 收的沟通类型含文件, 纪要原文分类, 读大小, type 附件 } from "@/lib/attachment-rules";
 import { 附件类型们 } from "@/lib/enterprise/tri-state-quota";
-import { 文件类型, 文件类型们 } from "@/lib/follow-attach-kind";
+import { 文件类型, 文件类型们 } from "@/lib/enterprise/follow-attach-kind";
 import { 传附件 } from "@/lib/attachment-upload";
 import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";

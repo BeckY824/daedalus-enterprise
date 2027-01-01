@@ -32,7 +32,7 @@
  *     且没一个相同 → 不算重复、照常导入，问题清单里记一条「同名不同号放行」（提醒级，报告按类可数）；任一边没号仍按名字算重复跳过
  */
 import { 去掉跳过行的备注提醒, 系统ID话 } from "./skip-words"; import { 清微信 } from "../enterprise/contact-format";
-import { createHash } from "node:crypto"; import { 拆出账号名, 是用户名值, 要手机号话 } from "../enterprise/at-name";
+import { createHash } from "node:crypto"; import { 拆出账号名, 是用户名值, 要手机号话 } from "@/lib/at-name";
 import { FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY } from "../constants";
 import { 认国家 } from "../customer-extra";
 import { 联系人号查重键 } from "../enterprise/customer-v2";

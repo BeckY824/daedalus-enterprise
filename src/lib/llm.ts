@@ -13,7 +13,7 @@ import { 已知AI用完, 记AI余额 } from "./ai-credit-cache";
  * 只在 Server Action / 服务端调用，key 不会下发到浏览器。
  */
 import { getBusiness } from "./business";
-import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入, 标超时 } from "./enterprise/credit-meter-ctx";
+import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入, 标超时 } from "@/lib/credit-meter-ctx";
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
 import { AI报错人话, 旧网关上游状态 } from "./llm-error-text";

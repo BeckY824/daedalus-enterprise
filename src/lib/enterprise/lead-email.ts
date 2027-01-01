@@ -1,4 +1,4 @@
-/** 线索转客户带邮箱（T-1064）：邮箱已被别的客户（含联系人、公海）占着就不带过去。判断同手动改客户邮箱（lib/customer-extra-save.ts） */
+/** 线索转客户带邮箱（T-1064）：邮箱已被别的客户（含联系人、公海）占着就不带过去。判断同手动改客户邮箱（lib/enterprise/customer-extra-save.ts） */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部, type 谁 } from "../team-scope";
 import { 有规矩 } from "@/lib/house-rules";

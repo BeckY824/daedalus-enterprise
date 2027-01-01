@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 解析聊天记录, 拼文, 附件清单 } from "@/lib/enterprise/wechat-zip";
+import { 解析聊天记录, 拼文, 附件清单 } from "@/lib/wechat-zip";
 
 const 无附 = new Set<string>();
 describe("单条转发的聊天记录（只有「·正文」）", () => {

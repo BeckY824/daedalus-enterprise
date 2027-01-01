@@ -3,7 +3,7 @@
  * 全站挂一个弹窗（components/NotCountedDialog.tsx）显示；只有「知道了」能关。
  * 批量确认（首页 AI 卡合并清单）：批开始 / 批结束 之间交进来的先攒着，结束时一次弹出、列出是哪几条，不是每条一弹。
  */
-import type { 无效沟通原因 } from "@/lib/enterprise/not-counted-words";
+import type { 无效沟通原因 } from "@/lib/not-counted-words";
 
 export type 未计入条 = { 原因: 无效沟通原因; /** 自己的原因话（飞书转来的聊天「聊天原文不足 N 个字」）；没有 = 按原因查 无效原因话 */ 原因话?: string; 名?: string; /** 内容前 12 个字（超出加…）：批量和连存两条时分得清是哪一条 */ 内容?: string; /** 不在超时计时中（回收预警入口：服务端没带「超时短沟通」）：弹窗不说「也不会重置超时计时」 */ 不提超时?: boolean; /** 软无效（凑字 / 敷衍 / 整词重复）且 AI 已配置：保存后 AI 正在复核，结论几秒后才有，弹窗不下「不算」的结论 */ AI复核中?: boolean };
 export const AI复核中话 = "已保存。这条看着像凑字 / 敷衍，AI 正在复核，几秒后刷新看结果";

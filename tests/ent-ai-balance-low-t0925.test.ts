@@ -10,7 +10,7 @@ vi.mock("@/lib/prisma", async (原) => {
   const m = await 原<typeof import("@/lib/prisma")>();
   return { ...m, prisma: new Proxy(m.prisma, { get: (t, p) => (p === "setting" && mocks.库坏 ? new Proxy(m.prisma.setting, { get: (s, k) => (k === "findUnique" ? mocks.库坏 : Reflect.get(s, k)) }) : Reflect.get(t, p)) }) };
 });
-vi.mock("@/lib/enterprise/switch", async (原) => ({ ...(await 原<typeof import("@/lib/enterprise/switch")>()), 企业版: () => true }));
+vi.mock("@/lib/switch", async (原) => ({ ...(await 原<typeof import("@/lib/switch")>()), 企业版: () => true }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<typeof import("@/lib/auth")>()), requireUser: async () => (await import("@/lib/prisma")).prisma.user.findUniqueOrThrow({ where: { id: mocks.我 } }) }));
 
 import { prisma } from "@/lib/prisma";

@@ -25,7 +25,7 @@ import { readSecret } from "./secret";
 import { 库指纹 } from "./home-cache";
 import { 读通道开着 } from "./read-pool";
 import { 从设置换上待认领起点 } from "@/lib/project-core/pending-claim-start";
-import { 从设置换上交接痕起点 } from "./enterprise/offboard-creator";
+import { 从设置换上交接痕起点 } from "@/lib/offboard-creator";
 
 /**
  * 一格缓存：载入时的库指纹（lib/home-cache 库指纹，-shm 里的 WAL 索引头，任何进程、任何脚本提交都会变）。

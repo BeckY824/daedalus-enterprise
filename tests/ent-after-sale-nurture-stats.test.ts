@@ -9,7 +9,7 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { businessDayjs, businessValueOf } from "@/lib/business-clock";
 import { prisma } from "@/lib/prisma";

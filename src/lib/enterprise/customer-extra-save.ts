@@ -3,14 +3,14 @@
  * 原来先查后写分两步，两个人同时把两位客户改成同一个没人占的号，两边都存成
  */
 import type { Prisma } from "@/generated/prisma";
-import { defaultClient } from "./prisma";
-import { 看全部, 读的我 } from "./team-scope";
-import { recordAudit } from "./audit";
-import { 查完再写 } from "./check-then-write";
-import { 写外贸档案 } from "./customer-extra-db";
-import { 外贸键, 外贸字段名, type 外贸档案 } from "./customer-extra";
+import { defaultClient } from "@/lib/prisma";
+import { 看全部, 读的我 } from "@/lib/team-scope";
+import { recordAudit } from "@/lib/audit";
+import { 查完再写 } from "@/lib/check-then-write";
+import { 写外贸档案 } from "@/lib/customer-extra-db";
+import { 外贸键, 外贸字段名, type 外贸档案 } from "@/lib/customer-extra";
 import { 有规矩 } from "@/lib/house-rules";
-import { 档案号撞着, 撞着话, type 撞着 } from "./enterprise/customer-phone-db";
+import { 档案号撞着, 撞着话, type 撞着 } from "@/lib/enterprise/customer-phone-db";
 
 export type 档改 = { 原: Partial<外贸档案> | null; 改: Partial<外贸档案>; 变了: (keyof 外贸档案)[] };
 

@@ -15,10 +15,10 @@ import path from "node:path";
 import { 注入授权读取, 注入开关读取, 新功能开着, 能力, 授权允许, type 授权状态 } from "@/lib/capability";
 import { 全部key, 二阶段前已有, 现状放行新增, 新功能默认关, 轻量预设 } from "@/lib/capability-data";
 import { 粘贴开关们 } from "@/lib/enterprise/paste-switches";
-import { 全览 } from "@/lib/switch-overview";
+import { 全览 } from "@/lib/enterprise/switch-overview";
 import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 每人选口径开着, 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
-import { 授权要写的能力 } from "@/lib/scene-packs";
+import { 授权要写的能力 } from "@/lib/enterprise/scene-packs";
 
 const 键们 = ["settle-pick", "settle-base-off", "payment-fx", "attach-usage", "home-paste-direct-write",
   "guide-agent", "mobile-bottom-nav", "cold-21-43", "invoice-by-amount", "finance-proof"] as const; // 这一行是 T-0818

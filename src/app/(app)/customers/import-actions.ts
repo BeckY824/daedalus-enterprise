@@ -50,7 +50,7 @@ import { 查完再写 } from "@/lib/check-then-write"; import { 撤这一批, �
 import { 收块, 取暂存, type 一块 } from "@/lib/import/staging";
 import { 名键, 公司名键, 归档号键, 撞已有客户 } from "@/lib/enterprise-import/clean";
 import { 读导入查重索引, 读回收站号键, 撞几家话, 只在回收站, type 导入查重索引 } from "@/lib/enterprise-import/dedup";
-import { 带客户编号 } from "@/lib/customer-no"; import { 导入打码名话 } from "@/lib/enterprise/name-restore";
+import { 带客户编号 } from "@/lib/customer-no"; import { 导入打码名话 } from "@/lib/name-restore";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";

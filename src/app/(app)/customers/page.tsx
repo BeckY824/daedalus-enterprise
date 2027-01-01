@@ -55,7 +55,7 @@ import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { cookies } from "next/headers";
 import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { 项目页, type 项目页参数 } from "../projects/board-page";
-import { 项目视图参数, 老线索页去处 } from "@/lib/enterprise/project-view";
+import { 项目视图参数, 老线索页去处 } from "@/lib/project-view";
 import InviteInbox from "../projects/InviteInbox";
 import { 我的组邀请 } from "@/lib/project/my-invites";
 import { 待我复核的 } from "@/lib/project/lead-verify";

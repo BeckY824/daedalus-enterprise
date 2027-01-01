@@ -14,7 +14,7 @@
  * 超时回收、离职交接、导入、撤销、跟着客户 / 项目一起进公海的、建项目向导「公海捞取」（分配放行）不走这里。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 像账号名, 要手机号话 } from "./at-name";
+import { 像账号名, 要手机号话 } from "@/lib/at-name";
 import { 看全部 } from "@/lib/team-scope";
 import type { Actor } from "@/lib/audit";
 import { 分段查 } from "@/lib/sql-chunk";

@@ -12,7 +12,7 @@ const 活 = vi.hoisted(() => (名: string, 回: unknown = 0) => async () => {
   return 回;
 });
 
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => 台.企业 }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => 台.企业 }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
 vi.mock("@/lib/telemetry/job-error", () => ({
   盯夜扫任务: async (名: string, 做: () => unknown) => { 台.记名.push(名); return 做(); },

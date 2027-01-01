@@ -7,7 +7,7 @@
  */
 import { 开关表, 开关组们, 开关话, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 能力表, 能力层级, 没界面的能力, type 能力key } from "@/lib/capability-data";
-import { 高危等级, type 包名, type 高危 } from "@/lib/scene-packs";
+import { 高危等级, type 包名, type 高危 } from "@/lib/enterprise/scene-packs";
 
 export type 来源种 = "默认" | "场景包" | "手动" | "开通或手动" | "授权未含" | "恒开" | "—";
 export type 全览行 = {

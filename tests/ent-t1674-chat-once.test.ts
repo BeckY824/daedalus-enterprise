@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 const 版 = vi.hoisted(() => ({ 企: true }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => 版.企 }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => 版.企 }));
 vi.mock("@/lib/business", async (原) => ({ ...(await 原<object>()), getBusiness: async () => ({ ...(await import("@/lib/business-config")).DEFAULT_BUSINESS, projectMode: true }) }));
 
 import { prisma } from "@/lib/prisma";

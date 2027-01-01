@@ -16,7 +16,7 @@ import { 记换负责人, 公海前负责人们, type 换负责人种类 } from 
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 项目口 } from "@/packs/project-steps";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
-import { 交接痕种类 } from "@/lib/enterprise/offboard-creator";
+import { 交接痕种类 } from "@/lib/offboard-creator";
 import { 建留下判们 } from "@/lib/project-core/carry-stay";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 别线判, 算留别线, 带走公海项目, 不跟着转的提醒, 转项目, type 这位带走的, type 逐项选项, 跟着客户转的项目 } from "@/lib/enterprise/carry-over-db";

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useEffectEvent } from "react";
 import { useRouter } from "next/navigation";
-import type { 页面范围 } from "@/lib/ai-context-page";
+import type { 页面范围 } from "@/lib/enterprise/ai-context-page";
 import { getJob, useRunningKey, 建议结果 } from "@/lib/ai-jobs";
 import { 卡片记号 } from "@/lib/agent/card-state-note";
 import { runStream, cancelStream, type StreamJob } from "@/lib/ai-stream";

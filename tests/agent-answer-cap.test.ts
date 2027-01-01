@@ -9,8 +9,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 vi.mock("@/lib/settings", async (原) => ({ ...(await 原<object>()), getSetting: async () => null }));
 
 const 记了 = vi.hoisted(() => ({ 用量: 0, 明细: 0, 失败: 0 }));
-vi.mock("@/lib/enterprise/credit-meter-ctx", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/credit-meter-ctx")>();
+vi.mock("@/lib/credit-meter-ctx", async (原) => {
+  const m = await 原<typeof import("@/lib/credit-meter-ctx")>();
   return { ...m, 记模型用量: (...a: Parameters<typeof m.记模型用量>) => { 记了.用量++; return m.记模型用量(...a); } };
 });
 vi.mock("@/lib/ai-call-log", async (原) => {

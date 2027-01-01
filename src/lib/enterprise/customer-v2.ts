@@ -16,7 +16,7 @@ import { 号键, 规整手机号 } from "../phone";
 import { 是占位号, 占位号提示 } from "../placeholder-phone";
 import { hasVisibleText } from "../form-validation";
 import { 全角数字转半角 } from "../fullwidth";
-import { 像账号名, 要手机号话 } from "./at-name";
+import { 像账号名, 要手机号话 } from "@/lib/at-name";
 
 /** 企业版联系人姓名选填（11-17 员工反馈「联系人姓名不一定知道」）：姓名、联系方式至少一项 */
 export const 姓名号码至少一项 = "联系人姓名和联系方式至少填一项";

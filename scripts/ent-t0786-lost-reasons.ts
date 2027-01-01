@@ -11,7 +11,7 @@
  */
 import { pathToFileURL } from "node:url";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/switch";
 import { 加字典项 } from "@/lib/enterprise/dict";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
 

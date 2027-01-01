@@ -28,7 +28,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 写订单金额, 没确认, 已核取消话 } from "@/packs/finance/lib/board/order-write";
 import { 过节点订单低价话, 订单金额带到预计 } from "@/packs/finance/lib/board/platform-amount";
 import { 名字号打码 } from "@/lib/name-phone";
-import { 有打码样子 } from "@/lib/enterprise/name-restore";
+import { 有打码样子 } from "@/lib/name-restore";
 import { 只财务话, 作废批次话, 作废不能加单话, 进批锁话, 有到账不能作废话, 流水号重复话, 没开话, 批不在话, 到账不在话, 别人先点话, 到账多了话, 已结清话 } from "@/lib/project/finance-board/platform-words";
 
 export { 只财务话, 作废批次话, 作废不能加单话, 进批锁话, 有到账不能作废话, 流水号重复话 };

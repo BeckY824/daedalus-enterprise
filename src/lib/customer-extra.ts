@@ -10,7 +10,7 @@
  * 客户说「线索里面已经有来源」——可直接建、Excel 导入的客户不经过线索，客户自己身上得有地方记来源。
  */
 import { 企业清微信 } from "./enterprise/contact-format";
-import { 像账号名, 要手机号话 } from "./enterprise/at-name";
+import { 像账号名, 要手机号话 } from "@/lib/at-name";
 
 export const 外贸键 = ["country", "whatsapp", "wechat", "email", "source", "level", "website", "alibabaId"] as const;
 export type 外贸键 = (typeof 外贸键)[number];

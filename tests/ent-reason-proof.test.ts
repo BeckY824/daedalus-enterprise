@@ -25,7 +25,7 @@ import { 作废合同Action } from "@/app/(app)/projects/[id]/contract-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 能力键前缀 } from "@/lib/capability-store";
-import { 交接痕起键 } from "@/lib/enterprise/offboard-creator";
+import { 交接痕起键 } from "@/lib/offboard-creator";
 import { 来源登记 } from "@/lib/enterprise/reason-class";
 import { 指纹 } from "@/lib/enterprise/ai-judge";
 import { 没凭证要选话, 退回要原因话, 已确认不能退回话, 退回的不能删话, 已确认锁住话, 凭证已退回话, 不能退回凭证话 } from "@/lib/project-core/proof-rules";

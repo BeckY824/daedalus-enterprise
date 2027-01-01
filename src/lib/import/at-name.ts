@@ -3,7 +3,7 @@
  * 那一格不写进去；同一格、同一行另有号码的照导，没有的列进「没进来」。纯函数，只给导入用
  */
 import { 全角转半角 } from "../fullwidth";
-import { 拆出账号名, 要手机号话 } from "../enterprise/at-name";
+import { 拆出账号名, 要手机号话 } from "@/lib/at-name";
 
 export { 拆出账号名, 要手机号话 };
 

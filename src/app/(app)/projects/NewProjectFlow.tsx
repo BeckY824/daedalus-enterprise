@@ -7,7 +7,7 @@ import { useBusiness } from "@/lib/business-client";
 import { 取建档数据 } from "./new/wizard-actions";
 import type { 建档数据, 项目开关 } from "./new/ProjectWizard";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 新建项目开关 } from "@/lib/enterprise/project-view";
+import { 新建项目开关 } from "@/lib/project-view";
 import { useCloseFocus } from "@/lib/close-focus";
 
 /** 「新建」的建档向导框：点了才加载，不压首屏 JS（同客户页「新增客户」） */

@@ -10,7 +10,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 是停用直属上级 } from "./offboard-scope";
-import { 交接痕条件 } from "./offboard-creator";
+import { 交接痕条件 } from "@/lib/offboard-creator";
 
 type 读库 = 只读库<"projectNodeLog">;
 

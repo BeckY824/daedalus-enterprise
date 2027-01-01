@@ -13,7 +13,7 @@
  */
 import { 是市场成员of, type 组织 } from "@/lib/project-core/org-core";
 import type { 组织部门 } from "@/lib/project-core/org-tree";
-import { 停用建客户条件 } from "./offboard-creator";
+import { 停用建客户条件 } from "@/lib/offboard-creator";
 
 /** Setting：市场部门的编号数组；没存 / 存的不对 = 按名字带「市场」认 */
 export const 市场部门key = "enterprise.market_depts";

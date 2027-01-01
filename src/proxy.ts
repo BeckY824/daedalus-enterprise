@@ -5,7 +5,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 企业版跳转 } from "@/lib/enterprise/web-paths";
 import { 站内路径 } from "@/lib/safe-next";
 import { 页面没装 } from "@/lib/pack-keys";
-import { 老项目页去处 } from "@/lib/enterprise/project-view";
+import { 老项目页去处 } from "@/lib/project-view";
 import { 视图只读话, 视图外部话, 视图失效话 } from "@/lib/enterprise/view-as-words";
 import { 用户头 } from "@/lib/request-log-header";
 import { 视图挡写, 视图票判, 视图票名, 去掉视图票, proxy缓冲上限 } from "@/lib/enterprise/view-as-gate";

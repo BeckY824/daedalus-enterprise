@@ -37,7 +37,7 @@ vi.mock("@/lib/prisma", () => {
   return { prisma, defaultClient: prisma };
 });
 vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f() }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import * as 公用联动 from "@/lib/enterprise/notice-settle";

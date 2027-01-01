@@ -87,7 +87,7 @@ import type { 仅项目列表行 } from "@/lib/enterprise/project-only-list-rows
 import { useTransferLabelDist } from "./useTransferLine";
 import ProjectOnlyBlock from "./ProjectOnlyBlock";
 import { 换客户页看法, 换市场视图, 市场视图名 } from "@/lib/customers-view-pref";
-import { 项目视图地址, 新建项目开关 } from "@/lib/enterprise/project-view";
+import { 项目视图地址, 新建项目开关 } from "@/lib/project-view";
 import NewMenuButton from "@/components/NewMenuButton";
 import { 取客户页表单料, type 客户页表单料 } from "./form-data-action";
 import { 看板工具位 } from "@/components/customer/board-slot";

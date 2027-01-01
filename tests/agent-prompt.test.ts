@@ -150,7 +150,7 @@ describe("意图直连（J-148 / J-149）", () => {
   });
 
   it("页面上下文里带着「有什么渠道」，问一句不相干的「张三怎么样了」不被渠道清单接走", async () => {
-    const { 认页面 } = await import("@/lib/ai-context-page");
+    const { 认页面 } = await import("@/lib/enterprise/ai-context-page");
     // 渠道页上搜了「有什么渠道」——上下文里就带着那几个字
     const 上下文 = 认页面("/channels", new URLSearchParams("q=有什么渠道"), null)!.提示;
     expect(上下文).toContain("有什么渠道");

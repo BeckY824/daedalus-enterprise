@@ -20,7 +20,7 @@ import { 附件上限字节, 每条最多, 读大小 } from "@/lib/attachment-ru
 import { 没总结话 } from "@/packs/feishu/lib/feishu-summary";
 import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 挂聊天原文, 原文附件名, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
 import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "@/packs/feishu/lib/feishu-card";
-import { 条数统计, type 微信条 } from "@/lib/enterprise/wechat-zip";
+import { 条数统计, type 微信条 } from "@/lib/wechat-zip";
 import type { 微信解出 } from "@/packs/feishu/lib/feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "@/packs/feishu/lib/feishu-push";
 import { 回执待挑页路径 } from "@/packs/feishu/lib/feishu-receipt-text";

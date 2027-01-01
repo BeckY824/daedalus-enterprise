@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { 搜设置, 设置项们, 注册表按id } from "@/lib/enterprise/settings-registry";
 import { 字典种类们, 字典定义 } from "@/lib/enterprise/dict-kinds";
-import { 字典锚种类 } from "@/lib/settings-jump";
+import { 字典锚种类 } from "@/lib/enterprise/settings-jump";
 
 const 根 = path.join(__dirname, "../src/app/(app)/settings");
 const 全段 = new Set(设置项们.map((x) => x.段));
