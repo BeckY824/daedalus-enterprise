@@ -122,11 +122,11 @@ describe("停教练时的沟通录音", () => {
   const 我 = { id: "u1" } as Parameters<typeof 读沟通录音入口>[0];
   const 交的编号 = () => {
     let 号: string | undefined;
-    const 探 = () => {
+    const Probe = () => { // 英文名：钩子规则只认大写字母开头的组件
       号 = useFollowRec("p1", { 初: "r1", 入口: "t", 附件: { 们: [], 改: () => {} } as unknown as Parameters<typeof useFollowRec>[1]["附件"] }).id;
       return null;
     };
-    renderToStaticMarkup(h(探));
+    renderToStaticMarkup(h(Probe));
     return 号;
   };
 
