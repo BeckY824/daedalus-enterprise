@@ -763,7 +763,8 @@ export type 超时时限 = { 种: "超时" | "转走"; 截止: Date | null };
  *     计时起点 = 基准和 接手于（这位负责人接手那一刻）取晚的（同 走一步 新起链）
  *   - 链在走、持有人换了（手动换人还没扫到）：从 接手于 起算
  */
-export async function 超时时限们(们: readonly { id: string; 接手于: Date }[], 现在: Date = new Date()): Promise<Map<string, 超时时限>> {
+export async function 超时时限们(们: readonly { id: string; 接手于: Date }[], 现在: Date = new Date(), 收回于们?: Map<string, { 原: Date; 加: Date }>): Promise<Map<string, 超时时限>> {
+  // 收回于们（T-1815，保存「没联系上」用）：这条链原本几时收回（原）、多给半小时后几时收回（加）
   const 结果 = new Map<string, 超时时限>();
   if (!们.length || !有规矩("跟进") || !(await 超时自动转开着())) return 结果;
   await 刷新公司自定日();
@@ -805,17 +806,30 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
     const 新 = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
     const 重来 = !!行 && !行.stoppedAt && (新.重计的 || 顺延们.has(p.id)) && !!新.基 && 行.anchorAt.getTime() !== 新.基.getTime(); // 顺延着的改了指定回复时间，下一遍扫之前就按新时间
     const 原起 = 行 && !重来 && 行.holderId === p.ownerId ? 行.since : new Date(Math.max(新.基?.getTime() ?? 0, 接手.getTime())), 约 = 还算顺延(顺延们.get(p.id), 原起);
+    /** 没联系上（T-1815）：带出收回时刻；顺延有效的倒计时指向多给半小时后的收回（转满次数的不会转走，照原样） */
+    const 收尾 = async (常: 超时时限, 起: Date, 提醒于: Date | null, 二提醒于: Date | null): Promise<超时时限> => {
+      const 照常 = 被指定者照常({ 按分配: 新.按分配 }, 起, 行 && !行.stoppedAt && !重来 ? 行.anchorAt : 新.基!);
+      const k = 在途算(起, () => 新.按分配 ? 首条口径(钟, p.ownerId, { since: 起, overdueAt: 提醒于, overdue2At: 二提醒于 }) : { since: 起, 休息日照常: false });
+      const 加后 = (t: Date) => 在途算(起, () => 顺延后收回于(新.按分配, t, 照常, k.休息日照常));
+      if (收回于们) {
+        const 估 = await 停估(p.ownerId, { 按分配: 新.按分配, since: 起, overdueAt: 提醒于, overdue2At: 二提醒于, 夜里照常: 照常 }, "转走");
+        const 原 = 估 instanceof Date ? 估 : 在途算(起, () => 新.按分配 ? 首条转出到期({ overdueAt: 提醒于 ?? 首条提醒到期(k.since, k.休息日照常), overdue2At: 二提醒于 }, k.休息日照常) : 超时转出到期(提醒于 ?? 超时提醒到期(起, 照常), 照常));
+        收回于们.set(p.id, { 原, 加: 加后(原) });
+      }
+      if (!约 || (转次数们.get(p.id) ?? 0) >= 自动转上限) return 常;
+      return { 种: "转走", 截止: 常.截止 && 加后(约.remindedAt ?? 约.callbackAt) };
+    };
     if (行 && !行.stoppedAt && !重来) {
       // 约了回复时间的（按分配 = false）照旧 1 小时 + 30 分钟，别的 30/60/90（E-848）
       const 照常 = 被指定者照常({ 按分配: 新.按分配 }, 行.since, 行.anchorAt); // E-978 4A：夜里约定的那一位夜里照常
       // 1213A-69：首次跟进链按负责人自己的休息日设置算（和 走一步 同一个 首条口径）；约了回复时间的不动
       const 口 = (起: Date, 提醒于: Date | null, 二提醒于: Date | null) => 在途算(起, () => 新.按分配 ? 首条口径(钟, p.ownerId, { since: 起, overdueAt: 提醒于, overdue2At: 二提醒于 }) : { since: 起, 休息日照常: false });
       const 提到 = (起: Date) => 在途算(起, () => { const k = 口(起, null, null); return 新.按分配 ? 首条提醒到期(k.since, k.休息日照常) : 超时提醒到期(起, 照常); });
-      if (行.holderId !== p.ownerId) { 结果.set(p.id, { 种: "超时", 截止: 择(await 停估(p.ownerId, { 按分配: 新.按分配, since: 接手, overdueAt: null, overdue2At: null, 夜里照常: 照常 }, "超时"), () => 提到(接手)) }); continue; }
+      if (行.holderId !== p.ownerId) { 结果.set(p.id, await 收尾({ 种: "超时", 截止: 择(await 停估(p.ownerId, { 按分配: 新.按分配, since: 接手, overdueAt: null, overdue2At: null, 夜里照常: 照常 }, "超时"), () => 提到(接手)) }, 接手, null, null)); continue; }
       // 转满 3 次的不会再转走：不显示「转走」倒计时（P-转-48）
       if (行.overdueAt && (转次数们.get(p.id) ?? 0) >= 自动转上限) { 结果.set(p.id, { 种: "超时", 截止: 择(await 停估(p.ownerId, { 按分配: 新.按分配, since: 行.since, overdueAt: null, overdue2At: null, 夜里照常: 照常 }, "超时"), () => 提到(行.since)) }); continue; }
       const 停态 = { 按分配: 新.按分配, since: 行.since, overdueAt: 行.overdueAt, overdue2At: 行.overdue2At, 夜里照常: 照常 };
-      结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 择(await 停估(p.ownerId, 停态, "转走"), () => 在途算(行.since, () => 新.按分配 ? 首条转出到期({ overdueAt: 行.overdueAt!, overdue2At: 行.overdue2At }, 口(行.since, 行.overdueAt, 行.overdue2At).休息日照常) : 超时转出到期(行.overdueAt!, 照常))) } : { 种: "超时", 截止: 择(await 停估(p.ownerId, 停态, "超时"), () => 提到(行.since)) });
+      结果.set(p.id, await 收尾(行.overdueAt ? { 种: "转走", 截止: 择(await 停估(p.ownerId, 停态, "转走"), () => 在途算(行.since, () => 新.按分配 ? 首条转出到期({ overdueAt: 行.overdueAt!, overdue2At: 行.overdue2At }, 口(行.since, 行.overdueAt, 行.overdue2At).休息日照常) : 超时转出到期(行.overdueAt!, 照常))) } : { 种: "超时", 截止: 择(await 停估(p.ownerId, 停态, "超时"), () => 提到(行.since)) }, 行.since, 行.overdueAt, 行.overdue2At));
       continue;
     }
     const { 基, 历史的 } = 新;
@@ -825,7 +839,7 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
     const 起 = new Date(Math.max(基.getTime(), 接手.getTime()));
     const 口起 = 新.按分配 ? 在途算(起, () => 首条口径(钟, p.ownerId, { since: 起, overdueAt: null })) : null;
     const 新起截止 = await 停估(p.ownerId, { 按分配: 新.按分配, since: 起, overdueAt: null, overdue2At: null, 夜里照常: 被指定者照常({ 按分配: 新.按分配 }, 起, 基) }, "超时");
-    结果.set(p.id, { 种: "超时", 截止: 择(新起截止, () => 在途算(起, () => 口起 ? 首条提醒到期(口起.since, 口起.休息日照常) : 超时提醒到期(起))) });
+    结果.set(p.id, await 收尾({ 种: "超时", 截止: 择(新起截止, () => 在途算(起, () => 口起 ? 首条提醒到期(口起.since, 口起.休息日照常) : 超时提醒到期(起))) }, 起, null, null));
   }
   return 结果;
 }
