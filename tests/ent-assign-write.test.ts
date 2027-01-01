@@ -276,7 +276,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
 
   it("不改的入口还是原样：销售自己建档记个人自持（E-1230 六.4）、公海捞取照写、页面人工改照锁", () => {
     expect(读("customers/actions.ts")).toMatch(/if \(记自持\) await 补客户分配\(tx, created\.id, 客户分配序号\.个人自持\)/);
-    expect(fs.readFileSync("src/lib/enterprise/pool-claim-core.ts", "utf8")).toMatch(/await 写公海捞取\(tx, id, \{/);
+    expect(fs.readFileSync("src/lib/flows/pool-claim-core.ts", "utf8")).toMatch(/await 写公海捞取\(tx, id, \{/);
     expect(读("customers/actions.ts")).toMatch(/人工改分配方式的锁\(/);
   });
 
