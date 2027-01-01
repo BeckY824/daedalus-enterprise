@@ -260,7 +260,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
     expect(读("leads/assign-actions.ts")).toMatch(/改方式\) await 项目变了\(/);
     expect(读("customers/pool-actions.ts")).toMatch(/改项目分配方式\(tx, a\.me, id, a\.way, "领取"\);[^\n]*\n\s*await 项目变了\(/);
     expect(读("enterprise/auto-assign-undo.ts")).toMatch(/还了\.count\) await 项目变了\(/);
-    expect(读("project/new-cust-assign.ts")).toMatch(/await 项目变了\(tx, \[x\.customerId\]\)/);
+    expect(读("flows/new-cust-assign.ts")).toMatch(/await 项目变了\(tx, \[x\.customerId\]\)/);
   });
 
   it("市场转销售不再一律补指定分配；撤销用 还原客户分配；导入一趟用 收集后重算；合并不取较早值", () => {
