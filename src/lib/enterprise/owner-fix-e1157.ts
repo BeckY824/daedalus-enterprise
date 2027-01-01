@@ -14,6 +14,7 @@
  *   - 同一客户：② 的接手人必须是同一位；名下还有已分出、却不在表里的项目 → 报错（不留下「客户非销售而名下仍有已分出项目」）。
  * 纯校验 + 写入都在这里（脚本 scripts/ent-e1157-owner-fix.ts 只管读文件、打印、备份提示）；输出只写编号和计数，不写客户名、项目名、号码。
  */
+import "./tri-state-attach"; // 放回时打小标要读附件（T-1909）：直接引，脚本进程不靠间接引用
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma";
 import { 记转让 } from "@/lib/biz-core/owner-trace-write";

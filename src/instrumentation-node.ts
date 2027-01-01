@@ -70,6 +70,12 @@ export async function register() {
   } catch (e) {
     console.error("[重复沟通] 启动时没接上", e);
   }
+  // 沟通附件读法「加载即登记」（T-1909）：历史待补、放回小标经 biz-core 的登记口读附件；失败不挡启动，用到时打日志、按没附件判
+  try {
+    await import("./lib/enterprise/tri-state-attach");
+  } catch (e) {
+    console.error("[沟通附件] 启动时没接上", e);
+  }
   // 渠道筛选选项「加载即登记」（T-1798）：项目列表经 biz-core 的登记口调它；失败不挡启动，下拉先空着
   try {
     await import("./lib/enterprise/channel-options");
