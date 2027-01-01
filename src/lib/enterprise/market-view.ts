@@ -13,7 +13,7 @@
  * 例外：等「市场复核」、我能拍板的那条（复核要进详情看来龙去脉），照旧能进。
  */
 import { 冷却起点 } from "./pool-cooldown";
-import { 停用建项目条件 } from "./offboard-creator";
+import { 停用建项目条件 } from "@/lib/offboard-creator";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 只看的人, 看得到的全部下级, 是市场角色, 能看全部, 只读角色 } from "./permissions";
 

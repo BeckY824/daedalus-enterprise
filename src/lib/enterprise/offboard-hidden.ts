@@ -13,7 +13,7 @@ import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 规则开着 } from "./rules";
 import { 权限组织 } from "./org";
 import { 停用直属下属们 } from "./offboard-scope";
-import { 交接痕条件 } from "./offboard-creator";
+import { 交接痕条件 } from "@/lib/offboard-creator";
 import { 读离职交接批, 带交接痕 } from "./offboard-trace";
 import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
 
