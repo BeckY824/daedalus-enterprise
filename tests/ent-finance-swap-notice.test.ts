@@ -1,0 +1,113 @@
+/** 财务换人后补发没办完的到账提醒（T-1741）。数据都是编的 */
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "ADMIN", title: "", avatar: null as string | null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, requireAdmin: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
+import { 能力表 } from "@/lib/capability";
+import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 到账待办 } from "@/packs/finance/lib/board/todo-notice";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 设指定人 } from "@/app/(app)/settings/org-actions";
+import { deactivateUser } from "@/app/(app)/settings/actions";
+
+type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
+let 管: 人, 甲: 人, 乙: 人, 销售: 人, 项目id = "";
+const 现在 = new Date(1_700_020_000_000);
+const 造人 = async (key: string, role: string, bizRole: string): Promise<人> => {
+  const u = await prisma.user.create({ data: { email: `${key}@x`, name: `测试${key}`, title: "", role, password: "x" } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole } });
+  return { id: u.id, name: u.name, email: u.email, role, title: "", avatar: null };
+};
+const 开 = async (板块: boolean) => { await 写能力开关("finance-mgmt", true); await 写能力开关("finance-board", 板块); await 写能力开关(能力表.多合同, true); await 写能力开关("invoice-by-amount", true); await 写能力开关("finance-proof", true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关(); };
+const 以管 = <T,>(fn: () => Promise<T>) => { mocks.user = { ...管 }; return 以谁的身份(管.id, fn); };
+const 名单 = async (...人们: 人[]) => { expect(await 以管(() => 设指定人("财务", 人们.map((u) => u.id)))).toMatchObject({ ok: true }); };
+const 记款 = async (确认 = false) => {
+  const p = await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: 现在, currency: "CNY", amount: 10, userId: 销售.id, confirmedAt: 确认 ? 现在 : null } });
+  await 到账待办(销售.id, p.id);
+  return p.id;
+};
+const 行 = async (u: 人) => prisma.entNotice.findMany({ where: { userId: u.id, dedupeKey: { startsWith: "pay-" } } });
+const 未读 = async (u: 人) => (await 行(u)).filter((r) => !r.readAt).map((r) => r.dedupeKey).sort();
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(现在);
+  await resetDb(); invalidateSettingsCache(); 清能力缓存(); vi.stubEnv("CRM_ENTERPRISE", "1");
+  管 = await 造人("boss", "ADMIN", "director"); 甲 = await 造人("fa", "SALES", "admin"); 乙 = await 造人("fb", "SALES", "admin"); 销售 = await 造人("s1", "SALES", "sales");
+  开票列表财务.add(甲.id); 开票列表财务.add(乙.id);
+  await setSetting("business", { projectMode: true });
+  await setSetting(可标已开票键, [甲.id, 乙.id]);
+  await setSetting(指定人键, { 财务: [甲.id] });
+  const 客户id = (await prisma.customer.create({ data: { name: "编造客户一", phone: "13800000001", salesOwnerId: 销售.id } })).id;
+  项目id = (await prisma.project.create({ data: { name: "编造订单一", customerId: 客户id, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", node: "生产备货" } })).id;
+  忘掉企业版范围();
+  await 开(true);
+  await 记启用时间();
+});
+afterEach(() => { vi.useRealTimers(); 开票列表财务.delete(甲.id); 开票列表财务.delete(乙.id); vi.unstubAllEnvs(); invalidateSettingsCache(); 清能力缓存(); });
+afterAll(async () => { await prisma.$disconnect(); });
+
+describe("财务换人补到账提醒", () => {
+  it("甲换成乙：两笔没确认的乙收到，甲那两条标已读；确认过的不补；再换回甲看得到、不重复", async () => {
+    const 键 = [`pay-confirm:${await 记款()}`, `pay-confirm:${await 记款()}`].sort();
+    await 记款(true);
+    expect(await 未读(甲)).toEqual(键);
+    await 名单(乙);
+    expect(await 未读(乙)).toEqual(键);
+    expect(await 行(乙)).toHaveLength(2);
+    expect(await 未读(甲)).toEqual([]);
+    await 名单(甲);
+    expect(await 未读(甲)).toEqual(键);
+    expect(await 行(甲)).toHaveLength(2);
+    expect(await 未读(乙)).toEqual([]);
+  });
+  it("多加一位、甲还在：甲的不动，新加的收到没办完的；平台批款也补", async () => {
+    const id = await 记款();
+    const 批 = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY", createdById: 销售.id } });
+    const 款 = await prisma.entPlatformReceipt.create({ data: { settleId: 批.id, amount: 10, currency: "CNY", paidAt: 现在, createdById: 销售.id } });
+    await prisma.entNotice.updateMany({ where: { userId: 甲.id }, data: { readAt: 现在 } });
+    await 名单(甲, 乙);
+    expect(await 未读(乙)).toEqual([`pay-confirm:${id}`, `plat-pay:${款.id}`].sort());
+    expect(await 未读(甲)).toEqual([]);
+    expect(await 行(甲)).toHaveLength(1);
+  });
+  it("超过 20 笔合成一条；换回再换过去不重复；全确认后标已读", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 21; i++) ids.push(await 记款());
+    await 名单(乙);
+    expect((await 行(乙)).map((r) => [r.title, r.link, r.readAt])).toEqual([["有 21 笔到账待确认", `/invoicing?tab=${encodeURIComponent("待办")}`, null]]);
+    expect(await 未读(甲)).toEqual([]);
+    await 名单(甲); await 名单(乙);
+    expect(await 行(乙)).toHaveLength(1);
+    expect((await 未读(乙))).toHaveLength(1);
+    await prisma.entProjectPayment.updateMany({ data: { confirmedAt: 现在 } });
+    await 到账待办(乙.id, ids[0]);
+    expect(await 未读(乙)).toEqual([]);
+  });
+  it("财务板块没开：什么都不做", async () => {
+    await 记款();
+    await 开(false);
+    const 前 = await prisma.entNotice.findMany({ orderBy: { id: "asc" } });
+    await 以管(() => 设指定人("财务", [乙.id]));
+    await 以管(() => deactivateUser(甲.id, 乙.id));
+    expect(await prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "pay-" } }, orderBy: { id: "asc" } })).toEqual(前);
+  });
+  it("停用甲，名单里的乙接着办：收到没办完的，甲的标已读", async () => {
+    await setSetting(指定人键, { 财务: [甲.id, 乙.id] });
+    忘掉企业版范围();
+    const p = await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: 现在, currency: "CNY", amount: 10, userId: 销售.id } });
+    await 到账待办(乙.id, p.id); // 乙自己记的，当时只发给了甲
+    expect(await 未读(乙)).toEqual([]);
+    expect(await 以管(() => deactivateUser(甲.id, 乙.id))).toMatchObject({ ok: true });
+    expect(await 未读(乙)).toEqual([`pay-confirm:${p.id}`]);
+    expect(await 未读(甲)).toEqual([]);
+  });
+});
