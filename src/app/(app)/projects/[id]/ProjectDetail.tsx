@@ -44,7 +44,7 @@ import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止
 import { 超时理由 } from "@/lib/project-core/timeout";
 import { 短沟通话of } from "@/lib/biz-core/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
-import TimelineList, { ProcessDone, ContactPick, KindPick, PhoneGlance } from "./Timeline"; import { 记项目进程Action } from "@/actions/project-process-actions";
+import TimelineList, { ProcessDone, ContactPick, PhoneGlance } from "./Timeline"; import { KindPick } from "@/components/project/KindPick"; import { 记项目进程Action } from "@/actions/project-process-actions";
 import { 默认进程类型, 记为进程钮, 沟通提示, 进程提示, type 进程行, type 进程类型 } from "@/lib/project-core/process-note-words";
 import { 请拒绝提示 } from "@/lib/enterprise/refusal-ai-client"; import TalkRow from "./TalkRow"; import { useFollowResend } from "@/components/FollowAttachResend";
 import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
