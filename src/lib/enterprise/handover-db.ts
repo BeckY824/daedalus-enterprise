@@ -17,12 +17,12 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "./org";
-import { 是总管理 } from "./permissions";
+import { 是系统管理员 } from "./permissions";
 import { 分段查 } from "./tri-state-db";
 
 /** 撤回别人发起的交接、看全部还没确认的交接：总管理（不是企业版：账号管理员） */
 export async function 能撤回别人的交接(我: { id: string; role: string }): Promise<boolean> {
-  return 是总管理(我, await 权限组织());
+  return 是系统管理员(我, await 权限组织());
 }
 
 export type 交接种类 = "离职" | "转让";

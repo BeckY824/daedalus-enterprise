@@ -26,7 +26,7 @@ import { 财务收件人们 } from "@/packs/finance/lib/board/recipients";
 import { 财务收件于, 能看的财务 } from "@/packs/finance/lib/board/finance-send";
 import { 底价低了告财务 } from "@/packs/finance/lib/board/base-price-tell";
 import { 是交付 } from "@/lib/project/nodes";
-import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 在财务名单, 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
+import { 只读按线, 管理员看全部, 只读角色, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 在财务名单, 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 结算口径开关, 隐底价开着 } from "@/lib/project/settle-pick-switch";
@@ -52,7 +52,7 @@ const 项目不在: 错 = { ok: false, error: "这个项目已经不在了，刷
 
 /** 改提成比例（A / B）：总管理（11-01 起只认业务角色，账号管理员不算） */
 export function 能改提成比例(me: 谁, org: 组织 | null): boolean {
-  return 是总管理(me, org);
+  return 是系统管理员(me, org);
 }
 
 /**

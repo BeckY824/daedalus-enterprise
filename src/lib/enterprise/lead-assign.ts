@@ -21,7 +21,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
 import { 人工待补种类, 是补发来的 } from "./invalid-makeup";
 import { 直属上级of, 虚线上级of, type 组织 } from "./org-core";
-import { 能分配线索, 能拨参与暂停, 是总管理, 不能当负责人话 } from "./permissions";
+import { 能分配线索, 能拨参与暂停, 是系统管理员, 不能当负责人话 } from "./permissions";
 import { 能改设置, type 改权限配置 } from "./edit-perm-table";
 
 export const 线索种类 = ["营销", "营销企划"] as const;
@@ -84,7 +84,7 @@ export function 能设配额同线(org: 组织, 我: { id: string; role: string 
  * 按最严：我没设业务线、或目标没设业务线 = 不管（没设线的销售只给系统管理员）。条线总管理看全部还是本线、无线市场管理，待问 Even
  */
 export function 管这条线的人(org: 组织, 我: { id: string; role?: string | null }, 目标: string): boolean {
-  if (是总管理(我, org)) return true;
+  if (是系统管理员(我, org)) return true;
   const 我线 = org.成员.get(我.id)?.line ?? null;
   const 他线 = org.成员.get(目标)?.line ?? null;
   return !!我线 && 我线 === 他线;
@@ -327,12 +327,12 @@ export function 挑的理由(候选: 候选人[], 不参与: ReadonlySet<string>
 }
 
 /**
- * 能把销售「参与状态」改成任何一态（正常 / 暂停 / 禁止）的人：只有系统管理员（11-01 16:1x 拍板，A9；permissions.ts 是总管理）。
+ * 能把销售「参与状态」改成任何一态（正常 / 暂停 / 禁止）的人：只有系统管理员（11-01 16:1x 拍板，A9；permissions.ts 是系统管理员）。
  * 市场管理只能在「允许 / 暂停」之间拨（客户 11-21 选 A，见 参与改动挡）；销售管理只能手动指派、不能改参与状态；直属上级只能看；
  * 管理员（admin）只读。只认业务角色，账号 ADMIN 不放行
  */
 export function 能改参与(org: 组织, 我: { id: string; role?: string | null }): boolean {
-  return 是总管理(我, org);
+  return 是系统管理员(我, org);
 }
 
 /** 市场管理碰到「禁止」时那一句 */

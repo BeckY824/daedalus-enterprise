@@ -20,11 +20,7 @@ import { 建组织, 规整只看某人, 上级设置问题, 填组织设置, 管
 import { 能管渠道, 能录投入 } from "@/packs/channels/lib/channel-stats";
 import { 满额提醒收件人 } from "@/lib/enterprise/lead-full-notice";
 import { 能拍板, 有市场管理 } from "@/lib/project/lead-verify";
-import {
-  能看项目, 能编辑项目, 能转让项目, 能放回公海, 能分配线索, 能管公海, 能删除, 能恢复, 能进设置, 能改后台设置,
-  只读角色, 能看全部, 是总管理, 没设业务角色, 能真删, 能领公海, 能删一些, 能转让客户, 能转出自己的, 转自己客户要申请, 能改客户, 只看的人, 只看某人话, 是管理层, type 权限项目,
-  能看公海小标, 能新建和领取, 能给客户建项目, 不能新建项目话, 公海分不给话, 只读角色话, 不能当负责人话,
-} from "@/lib/enterprise/permissions";
+import { 能看项目, 能编辑项目, 能转让项目, 能放回公海, 能分配线索, 能管公海, 能删除, 能恢复, 能进设置, 能改后台设置, 只读角色, 能看全部, 是系统管理员, 没设业务角色, 能真删, 能领公海, 能删一些, 能转让客户, 能转出自己的, 转自己客户要申请, 能改客户, 只看的人, 只看某人话, 是管理层, type 权限项目, 能看公海小标, 能新建和领取, 能给客户建项目, 不能新建项目话, 公海分不给话, 只读角色话, 不能当负责人话 } from "@/lib/enterprise/permissions";
 import { 能切换视图 } from "@/lib/enterprise/view-as";
 import { 能加组员 } from "@/lib/project/db";
 import { 角色名 } from "@/lib/role-policy";
@@ -137,7 +133,7 @@ describe("没设业务角色 = 只看公海（QA #2、V3.5.1）", () => {
     for (const id of ["怪", "空", "无行"]) {
       expect(没设业务角色(o, id), id).toBe(true);
       const me = { id, role: "ADMIN" };
-      expect([能看全部(me, o), 是总管理(me, o), 能看项目(me, 项目, o), 能删除(me, o, id), 能进设置(me, o), 能切换视图(o, id), 能领公海(me, o)], id).toEqual([false, false, false, false, false, false, false]);
+      expect([能看全部(me, o), 是系统管理员(me, o), 能看项目(me, 项目, o), 能删除(me, o, id), 能进设置(me, o), 能切换视图(o, id), 能领公海(me, o)], id).toEqual([false, false, false, false, false, false, false]);
       expect(能看项目(me, 公海项目, o), id).toBe(true);
     }
   });
@@ -147,7 +143,7 @@ describe("没设业务角色 = 只看公海（QA #2、V3.5.1）", () => {
   });
   it("停用的人不在组织里：有业务角色也没权限", () => {
     const o = 建组织([{ id: "off", role: "ADMIN", active: false }], [{ userId: "off", deptId: null, bizRole: "director", line: null, managerId: null, dottedManagerId: null }], []);
-    expect(是总管理({ id: "off" }, o)).toBe(false);
+    expect(是系统管理员({ id: "off" }, o)).toBe(false);
   });
 });
 
@@ -251,7 +247,7 @@ describe("条线总管理（总管理设了业务线，V3.5.1）", () => {
   });
   it("不能删（自己名下的也不行）、不进设置、不切视图、不进回收站；能领公海", () => {
     expect([能删除(me, o, "外贸销售"), 能删除(me, o, "线总"), 能删一些(me, o), 能真删(me, o), 能恢复(me, o)]).toEqual([false, false, false, false, false]);
-    expect([是总管理(me, o), 能进设置(me, o), 能切换视图(o, "线总"), 能领公海(me, o)]).toEqual([false, false, false, true]);
+    expect([是系统管理员(me, o), 能进设置(me, o), 能切换视图(o, "线总"), 能领公海(me, o)]).toEqual([false, false, false, true]);
   });
   it("兼销管的条线总管理：本人负责的能编，下属的照样只看（P-判定-01 并集）", () => {
     const o2 = 组织of([
@@ -263,7 +259,7 @@ describe("条线总管理（总管理设了业务线，V3.5.1）", () => {
     expect([能改客户(m2, { salesOwnerId: "线总2", 在公海: false }, o2), 能改客户(m2, { salesOwnerId: "外贸销售2", 在公海: false }, o2)]).toEqual([true, false]);
   });
   it("没设业务线的总管理才是系统管理员", () => {
-    expect([是总管理({ id: "系统" }, o), 能切换视图(o, "系统"), 能真删({ id: "系统" }, o)]).toEqual([true, true, true]);
+    expect([是系统管理员({ id: "系统" }, o), 能切换视图(o, "系统"), 能真删({ id: "系统" }, o)]).toEqual([true, true, true]);
   });
 });
 

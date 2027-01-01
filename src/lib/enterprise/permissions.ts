@@ -119,9 +119,6 @@ export function 是系统管理员(me: 谁, org: 组织 | null): boolean {
   return !!org && 是系统管理员of(org, me.id);
 }
 
-/** 老名字：等于 是系统管理员（V3.5.1 起条线总管理不在内） */
-export const 是总管理 = 是系统管理员;
-
 /** 能看全部：系统管理员、没设业务线的管理员（admin 只读）。条线总管理只看本线（条线范围of）。老规矩 = 账号 ADMIN / MANAGER */
 export function 能看全部(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);

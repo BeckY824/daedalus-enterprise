@@ -31,7 +31,7 @@ import { 记补位 } from "@/lib/enterprise/invalid-makeup";
 import { 改项目节点 } from "./node-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 改节点, 能改节点, 放回公海 } from "./db";
-import { 是总管理 } from "@/lib/enterprise/permissions";
+import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 判MQL, MQL合格去 } from "./mql";
 import { 有效线索节点 } from "./stage-gates";
@@ -89,7 +89,7 @@ export function 创建人是销售(org: 组织, creatorId: string, 市场: Reado
  *  总管理终判给老板、总管理员。待分配期间占着负责人一格的建的人不能初判、终验、认领（P-转-21、X-68） */
 export function 能拍板(me: 谁, 步: 验证步, p: 复核看的项目 & { pooledAt?: Date | null; awaitAssignAt?: Date | null }, org: 组织): boolean {
   if (步 === "市场复核") return 能市场复核(org, me.id, p);
-  if (步 === "总管理终判") return 是总管理(me, org);
+  if (步 === "总管理终判") return 是系统管理员(me, org);
   return 能改节点(me, p, org) && !待分配占位(me, p);
 }
 export const 拍不了: Record<验证步, string> = {
@@ -468,7 +468,7 @@ export async function 到期落定(projectId: string, 步: "市场复核" | "销
 
 /** 撤回验证（X-77「验证中不能改派，要改先撤回验证」）：提交验证的人（初判无效交复核的那位）、系统管理员能撤 */
 function 能撤回(me: 谁, v: { pending: string | null; verifiedById: string | null } | null, org: 组织): boolean {
-  return !!v?.pending && (v.verifiedById === me.id || 是总管理(me, org));
+  return !!v?.pending && (v.verifiedById === me.id || 是系统管理员(me, org));
 }
 
 /**

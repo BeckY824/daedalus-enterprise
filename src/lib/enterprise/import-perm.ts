@@ -10,13 +10,13 @@
  */
 import { 有规矩 } from "@/lib/house-rules";
 import { 管理员类别, 权限组织 } from "./org";
-import { 是总管理, 只看的人, 只看某人话 } from "./permissions";
+import { 是系统管理员, 只看的人, 只看某人话 } from "./permissions";
 
 type 谁 = { id: string; role: string };
 
 /** 总管理（不是企业版：账号管理员，见 permissions.ts 老规矩） */
 export async function 最高管理(me: 谁): Promise<boolean> {
-  return 是总管理(me, await 权限组织());
+  return 是系统管理员(me, await 权限组织());
 }
 
 export async function 能导入导出(me: 谁): Promise<boolean> {
