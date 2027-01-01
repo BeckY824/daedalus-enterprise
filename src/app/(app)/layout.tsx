@@ -10,6 +10,7 @@ import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { PostShell } from "@/packs/shell-cards";
 import { 外壳口 } from "@/packs/shell-entries";
 import AppShell from "@/components/AppShell";
+import PageParts from "./PageParts";
 import { 数角标 } from "@/lib/enterprise/reminders-db";
 import { getBusiness } from "@/lib/business";
 import { BusinessProvider } from "@/lib/business-client";
@@ -227,6 +228,7 @@ export default async function AppLayout({
       <自动分配关Provider value={有规矩("首页和外壳") && !自动分配能用()}>
       <列表默认列Provider value={列表默认列}>
       <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好, 改常用: 改我的常用筛选 }}>
+      <PageParts />
       <AppShell
         user={user}
         要跟={要跟}

@@ -102,4 +102,14 @@ describe("LazyChat：分包加载失败只影响面板", () => {
     expect(dock).toContain("可放光标(浮窗框.current, 收拢, document.activeElement)");
     expect(readFileSync(path.resolve("src/components/LazyChat.tsx"), "utf8")).toContain("正在打开…");
   });
+  it("接线（源码）：组件不引页面文件，页面件在外壳之前登记；没登记时对话走加载失败", () => {
+    const 读 = (f: string) => readFileSync(path.resolve("src", f), "utf8");
+    for (const f of ["components/AiDock.tsx", "components/AppShell.tsx"]) {
+      expect(读(f)).not.toMatch(/["']@\/app\/\(app\)\/(dashboard\/HomeChat|customers\/\[id\]|projects\/\[id\])/);
+    }
+    expect(读("components/AiDock.tsx")).toContain("取页面件()?.对话() ?? Promise.reject(");
+    const 壳 = 读("app/(app)/layout.tsx");
+    expect(壳.indexOf("<PageParts />")).toBeGreaterThan(-1);
+    expect(壳.indexOf("<PageParts />")).toBeLessThan(壳.indexOf("<AppShell\n"));
+  });
 });
