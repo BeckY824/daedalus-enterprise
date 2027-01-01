@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "turn-save-switch", setup(b) {
     export const cancelStream=(key)=>window.__败[key]?.();
     export function runStream(key,body,meta,标签){window.__发了.push(body.question);window.__历.push(body.history??[]);runJob(key,()=>new Promise((r)=>{window.__败[key]=()=>r({ok:false,error:'已取消',value:{steps:[],text:'半截',停了:true}});window.__完[key]=()=>r({ok:true,value:{ms:10,text:'答：'+body.question,steps:[],answer:{text:'答：'+body.question,records:[],customers:[],proposals:window.__卡??[]}}})}),meta,标签);}`);
   stub(/(^|\/)threads$/, "export async function 落一轮(x){if(window.__断)throw new Error('断网');if(window.__闸)await window.__闸;(window.__落||=[]).push(x);return {conversationId:x.conversationId||'新'+window.__落.length,messageId:x.refs?.停了?'行':undefined}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(){return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
-  stub(/^@\/lib\/research\/actions$/, "export async function 背调价目(){return {可用:false,原因:'x'}};export async function 认号码动作(){return null}");
+  stub(/^@\/actions\/research-actions$/, "export async function 背调价目(){return {可用:false,原因:'x'}};export async function 认号码动作(){return null}");
   stub(/(^|\/)(AwaitAssignTodo|CoachTopicTodo|ReplyDueTodo|AssignEtaLine|HomeCards)$/, "export default function E(){return null}");
   // 服务端动作（"use server" 打头的文件）：浏览器里画不了，一律换成什么都不做的异步函数
   b.onLoad({ filter: /[\\/]src[\\/].*\.tsx?$/ }, (a) => {

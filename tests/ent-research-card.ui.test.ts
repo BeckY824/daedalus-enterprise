@@ -60,7 +60,7 @@ const plugin: Plugin = {
     stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
     stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
     stub(
-      /research\/actions$/,
+      /research-actions$/,
       `export const 企业客户背调=async()=>{const d=window.__数据;if(window.__下次数据){window.__数据=window.__下次数据;window.__下次数据=null}return d};
        export const 背调价目=async()=>window.__关着?({可用:false,原因:'背调未开启'}):({可用:true,扣次:1,还剩:window.__还剩??7,模拟:false,每日上限:10});
        export const 最近背调=async()=>null,认号码动作=async()=>null,存背调到客户=async(id)=>({ok:true,id,存成:'背调'}),认联系方式=async()=>({email:'',phone:''}),新建客户并存背调=async()=>({ok:true,id:'n'}),找同名客户=async()=>[];`,
