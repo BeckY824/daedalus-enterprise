@@ -7,7 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 做项目卡, type 项目卡撤销, type 画像回执项 } from "@/lib/agent/apply-project";
-import { 自动填入开着, 自动推进开着 } from "@/lib/agent/paste-autofill";
+import { 自动填入开着, 自动推进开着 } from "@/lib/biz-core/autofill-switch";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 import type { BusinessConfig } from "@/lib/business-config";
 import { 取画像建议, 原话在 } from "./profile-suggest";
