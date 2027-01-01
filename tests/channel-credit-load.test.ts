@@ -23,8 +23,10 @@ async function 人(id: string) {
   await prisma.user.create({ data: { id, name: id, email: `${id}@example.test`, password: "x", role: "MEMBER" } });
   return id;
 }
-async function 渠道(名: string, 负责人: string | null) {
-  return prisma.channel.create({ data: { name: 名, channelOwnerId: 负责人, createdById: "销" } });
+async function 渠道(名: string, 负责人: string) {
+  const c = await prisma.channel.create({ data: { name: 名, channelOwnerId: 负责人, createdById: "销" } });
+  await prisma.entChannelTenure.create({ data: { channelId: c.id, userId: 负责人, startAt: 天(-200), byUserId: "销" } });
+  return c;
 }
 type 渠 = { id: string; channelOwnerId: string | null };
 async function 客户(c: 渠 | null) {
@@ -71,7 +73,7 @@ describe("归属名单取数", () => {
   });
 
   it("渠道当时没有负责人：写由部门分配", async () => {
-    const k = await 客户(await 渠道("编造无人渠道", null));
+    const k = await 客户({ id: (await 渠道("编造无人渠道", "甲")).id, channelOwnerId: null });
     await 成交(k.id, 20);
     const 行 = await 取();
     expect(行).toHaveLength(1);
