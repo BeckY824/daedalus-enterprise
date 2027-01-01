@@ -95,7 +95,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
             // 已批准二次新建放行了（同向导撞号面板、同一个判断）：不是拦截，不再红（E-1158 ②）
             type={结果.状态 === "重复" && 二次新建放行(结果.挂靠) ? "success" : "error"}
             showIcon
-            title={恢复话?.查 === 结果 ? 恢复话.话 : 结果.已标无效 ? 查重提示.已标无效查 : 结果.原负责人是我 ? 在公海短话 : 结果.提示}
+            title={恢复话?.查 === 结果 ? 恢复话.话 : 结果.已标无效 ? [查重提示.已标无效查, 结果.无效说明].filter(Boolean).join("；") : 结果.原负责人是我 ? 在公海短话 : 结果.提示}
             description={结果.状态 === "回收站里有" ? !视图中 && <RescueKey 类型={类型} 值={结果.值} 捞回了={set结果} />
               // 公海里已标无效的（X-137）：有恢复权限的给「恢复有效」，没权限的说找谁；不给领取
               : 结果.已标无效 ? (视图中 ? undefined : 结果.可恢复 ? <div className="home-dedupe-act"><RestoreInvalidKey 类型={类型} 值={结果.值} 恢复了={(查, 提示, 已不在) => { set结果(查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} /></div> : <div className="home-dedupe-act"><span>{查重提示.找管理员恢复}</span><RequestRestoreKey 类型={类型} 值={结果.值} /></div>)
