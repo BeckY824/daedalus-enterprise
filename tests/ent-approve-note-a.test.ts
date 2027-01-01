@@ -1,5 +1,5 @@
 /**
- * T-1853 乙二甲：历史划转、项目合并、删除申请，通过时可附一句。不写 = 和原来一字不差。时钟由测试注入。
+ * T-1853 乙二甲：历史划转、项目合并、删除申请、移交审核、接手确认，通过时可附一句。不写 = 和原来一字不差。时钟由测试注入。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -24,6 +24,7 @@ import { 提交删除申请 } from "@/lib/enterprise/delete-request";
 import { 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 同意删除 } from "@/app/(app)/delete-requests/actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 
 type 人 = typeof 罐.user;
 let 总管: 人, 上级: 人, 乙: 人, 丙: 人;
@@ -149,5 +150,48 @@ describe("删除申请", () => {
     expect(await 批([id], "  ")).toMatchObject({ ok: true, 没成的: [] });
     expect((await 记录们())[0]).not.toHaveProperty("附言");
     expect((await 最新通知(乙.id, "删除申请"))!.body).toMatch(/系统管理员恢复。$/);
+  });
+});
+
+const 造移交 = async (status: string, toUserId: string) => {
+  const c = await raw.customer.create({ data: { name: "移交客户", phone: "", salesOwnerId: 乙.id } });
+  return (await raw.entHandover.create({ data: {
+    kind: "转让", status, fromUserId: 乙.id, toUserId, byUserId: 乙.id, reviewerId: 上级.id,
+    customerIds: JSON.stringify([c.id]), projectIds: "[]", counts: JSON.stringify({ 客户: 1 }),
+  } })).id;
+};
+const 状态 = async (id: string) => (await raw.entHandover.findUniqueOrThrow({ where: { id } })).status;
+
+describe("移交审核", () => {
+  const 过 = (id: string, 附言?: string, u = 上级, to = 丙.id) => 以(u, () => 审核通过交接(id, to, undefined, 附言));
+
+  it("移交审核：附一句，进操作记录，给申请人发一条带附言的通知，号码打码", async () => {
+    const id = await 造移交("待审核", 丙.id);
+    expect(await 过(id, ` 交接清楚 ${号} `)).toMatchObject({ ok: true });
+    expect(await 记录("assign")).toMatchObject({ 附言: `交接清楚 ${号}` });
+    const body = (await 最新通知(乙.id, "交接"))!.body;
+    expect(body).toContain("负责人。 附言：交接清楚 ");
+    expect(body).not.toContain(号);
+  });
+  it("移交审核：超过 100 字拒、状态不变；没权限的人先报权限；不写不多发通知", async () => {
+    const id = await 造移交("待审核", 丙.id);
+    expect(await 过(id, 长话)).toEqual({ ok: false, error: "附的话最多 100 字" });
+    const 越权 = await 过(id, 长话, 丙);
+    expect(越权.ok).toBe(false);
+    expect(越权).not.toEqual({ ok: false, error: "附的话最多 100 字" });
+    expect(await 状态(id)).toBe("待审核");
+    expect(await 过(id)).toMatchObject({ ok: true });
+    expect(await 记录("assign")).not.toHaveProperty("附言");
+    expect(await 最新通知(乙.id, "交接")).toBeNull();
+    // 后点的照旧提示，附言不落
+    expect((await 过(id, "晚了")).ok).toBe(false);
+    expect(await 记录("assign")).not.toHaveProperty("附言");
+    expect(await 最新通知(乙.id, "交接")).toBeNull();
+  });
+  it("移交审核：审核人就是接手人，附言随确认通知给申请人", async () => {
+    const id = await 造移交("待审核", 上级.id);
+    expect(await 过(id, "我来接", 上级, 上级.id)).toMatchObject({ ok: true });
+    expect(await 记录("assign")).toMatchObject({ 附言: "我来接" });
+    expect((await 最新通知(乙.id, "交接"))!.body).toMatch(/ 附言：我来接$/);
   });
 });

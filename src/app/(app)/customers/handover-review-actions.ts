@@ -1,6 +1,8 @@
 "use server";
 
 /** 企业版移交审核（T-1752）：审核通过、审核驳回两个动作（从 handover-actions.ts 拆出） */
+import { 读附言, 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 审核人们 } from "@/lib/enterprise/handover-review";
 import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "@/lib/enterprise/handover-object";
 import { 客户冷却问题, 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
@@ -67,11 +69,13 @@ const 改成待审核的话 = (话: string) => 话
   .replace(确认超上限尾, "单子仍待审核；先推进或退回一些再审，或者请发起人撤回后重新发起");
 
 /** 审核通过（T-1752）：变待确认、通知接手人；审核人自己就是接手人的，通过即接手 */
-export async function 审核通过交接(id: string, 看到的接手人: string, 改线?: 改线项[]): Promise<结果> {
+export async function 审核通过交接(id: string, 看到的接手人: string, 改线?: 改线项[], 附言?: string): Promise<结果> {
   const me = await requireUser();
   const 门 = await 审核门(me, id);
   if (!门.h) return { ok: false, error: 门.错 };
   const { h, org } = 门;
+  const 附 = 读附言(附言);
+  if (!附.ok) return { ok: false, error: 附.error };
   if (看到的接手人 !== h.toUserId) return { ok: false, error: 换人了 };
   const 改 = 审核改线(h.lineConfirm, 改线);
   if (!改) return { ok: false, error: "刷新再审" };
@@ -81,7 +85,7 @@ export async function 审核通过交接(id: string, 看到的接手人: string,
     // 审核人就是接手人：先过一遍不发通知的闸。确认那一套的话和通知叫人「改接手人」，待审核的单子改不了
     const 接不了 = await 接手人接不了(me, 改后, org);
     if (接不了) return { ok: false, error: `你现在接不了这笔移交（${接不了}）；单子仍待审核` };
-    const r = await 接手(me, h.id, 待审核, 审);
+    const r = await 接手(me, h.id, 待审核, 审, 附.附言);
     if (r.ok) {
       await 尽力("审核通知已读", () => 审核已读(h.id));
       await 记审核改线(me, h, 改.改了, true);
@@ -96,7 +100,7 @@ export async function 审核通过交接(id: string, 看到的接手人: string,
   await 尽力("写审计", () => recordAudit({
     user: me, action: "assign", ...移交审计(h),
     summary: `审核通过移交申请（${移交几个(h)}），等接手人确认后才换${是项目单(h) ? "" : "销售"}负责人`,
-    detail: { 交接: h.id, 审核: "通过", fromUserId: h.fromUserId, toUserId: h.toUserId, ...移交名单(h) },
+    detail: { 交接: h.id, 审核: "通过", fromUserId: h.fromUserId, toUserId: h.toUserId, ...移交名单(h), ...(附.附言 ? { 附言: 附.附言 } : {}) },
   }));
   await 尽力("审核通知已读", () => 审核已读(h.id));
   await 记审核改线(me, h, 改.改了);
@@ -106,6 +110,14 @@ export async function 审核通过交接(id: string, 看到的接手人: string,
   // 换来换去又换回同一位的：TA 那条「等你确认」重新标未读（唯一键挡着不会再记一条）
   await 尽力("交接通知重标未读", () => prisma.entNotice.updateMany({ where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起` }, data: { readAt: null } }));
   await 尽力("交接通知", () => 交接通知({ id: h.byUserId, name: 发起人 }, h.id, "发起", 算市场 ? ids.map((customerId) => ({ customerId, 原: h.fromUserId })) : undefined));
+  // 审核通过原本不通知申请人：写了附言才发这一条（T-1853）
+  if (附.附言) await 尽力("附言通知", () => notify([h.byUserId].filter((x) => x !== me.id), {
+    kind: "交接",
+    title: `${me.name} 审核通过了移交申请`,
+    body: `等接手人确认后才换${是项目单(h) ? "" : "销售"}负责人。${附言尾(通知文字打码(附.附言))}`,
+    link: 移交落点(h, h.byUserId),
+    key: `handover:${h.id}:审核通过`,
+  }));
   刷新();
   return { ok: true, 客户: 0 };
 }
