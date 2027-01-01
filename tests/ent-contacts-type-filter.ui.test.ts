@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "contacts-type", setup(b) {
   stub(/components\/DataList$/, "export default function D(p){return <><div data-testid='rows' data-loading={String(!!p.加载中)}>{p.行.map(x=><div key={x.id}>{x.name}</div>)}</div>{p.筛选}</>}");
   stub(/\/ContactForm$/, "export default function F(){return null}");
   // PR5b（ls.ct.orphan）：彻底删除改成 ContactsView 自己调 action + 底部撤销条
-  stub(/customer-detail-actions$/, "export const deleteUnassignedContact=async()=>({ok:true}),restoreContact=async()=>({ok:true});");
+  stub(/customer-detail-actions$/, "export const deleteUnassignedContact=async()=>({ok:true}),restoreContact=async()=>({ok:true}),deleteContact=restoreContact,detachContact=restoreContact,undoDetachContact=restoreContact;");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
