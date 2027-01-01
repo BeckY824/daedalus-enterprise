@@ -161,7 +161,7 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
   // 导入标记（E-577）：写进来的项目只记 importedAt；importTodo（历史待补 / 待认领）只在一次性回填里定，新导入 / 同步的一律留空
   const p = await tx.project.create({
     data: {
-      importedAt: new Date(),
+      importedAt: new Date(现在),
       name: String(v.name),
       customerId: String(v.customerId),
       ownerId,

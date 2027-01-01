@@ -259,7 +259,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
       for (const [k, v] of 按人分(待办们.filter(没放走), (t) => t.ownerId)) 数.待办.set(k, v.length);
     }
     // 三态 T12 标的待交接：每位客户最早那次（这位离职成员名下的）
-    const 今天 = beijingDay(new Date());
+    const 今天 = beijingDay(现在);
     await 刷新公司自定日();
     const 标日 = new Map<string, string>();
     for (const 批 of 分批(ids)) {
