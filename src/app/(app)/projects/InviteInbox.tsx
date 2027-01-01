@@ -12,6 +12,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { 点开即读 } from "@/lib/enterprise/notice-seen";
 import RejectReasonRow from "@/components/RejectReasonRow";
+import ApproveNote from "@/components/ApproveNote";
 import { WhyOff } from "@/components/SchemeC";
 import { useFocusFlash } from "@/lib/use-focus-flash";
 
@@ -42,6 +43,9 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
   useFocusFlash((v) => (v.startsWith("invite:") ? `[data-focus="${CSS.escape(v)}"]` : null));
   // 点了「拒绝」、正在写理由的那一行
   const [写理由, set写理由] = useState<string | null>(null);
+  // 通过时附的一句，按行记（T-1853）
+  const [附, set附] = useState<Record<string, string>>({});
+  const 记附 = (id: string) => (v: string) => set附((m) => ({ ...m, [id]: v }));
   const 摆着 = 邀请们.filter((r) => !收起的.has(r.id));
   const 申请摆着 = 申请们.filter((r) => !收起的.has(r.id));
   if (!摆着.length && !申请摆着.length) return null;
@@ -50,7 +54,8 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
     set忙(r.id);
     记错(r.id, null);
     try {
-      const x = await 回项目邀请(r.id, true);
+      const 句 = 附[r.id]?.trim();
+      const x = await (句 ? 回项目邀请(r.id, true, undefined, 句) : 回项目邀请(r.id, true));
       // 同意了直接打开项目，项目页本身就是「已加入」的回执，不再弹顶部提示
       if (!x.ok) 记错(r.id, x.error ?? "没回成，请稍后再试");
       else 去页.push(("去" in x && x.去) || `/projects/${r.projectId}`);
@@ -88,7 +93,8 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
     set忙(r.id);
     记错(r.id, null);
     try {
-      const x = await 批项目入组申请(r.id, 同意, 理由);
+      const 句 = 同意 ? 附[r.id]?.trim() : "";
+      const x = await (句 ? 批项目入组申请(r.id, true, undefined, 句) : 批项目入组申请(r.id, 同意, 理由));
       if (!x.ok && "已清掉" in x && x.已清掉) { message.warning(x.error ?? "这条申请已作废"); set收起的((s) => new Set(s).add(r.id)); router.refresh(); } // 行已被服务端清掉：卡片不再留「同意 / 拒绝」
       else if (!x.ok) 记错(r.id, x.error ?? "没批成，请稍后再试");
       else { set收起的((s) => new Set(s).add(r.id)); router.refresh(); }
@@ -108,6 +114,7 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
               <b>{r.申请人}</b> 申请加入 <b>{r.项目}</b>
               <span style={灰字样式}>{fmtDate(r.createdAt)} · 7 天没处理自动作废</span>
             </span>
+            {!视图中 && <ApproveNote 值={附[r.id] ?? ""} 改={记附(r.id)} 忙={!!忙} />}
             <WhyOff why={视图中 && 视图只读话}><Space>
               <Button disabled={!!忙 || 视图中} onClick={() => set写理由(r.id)}>拒绝</Button>
               <Button type="primary" loading={忙 === r.id} disabled={!!忙 || 视图中} onClick={() => void 批(r, true)}>同意</Button>
@@ -127,6 +134,7 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
             <span style={{ color: "var(--text-muted)", marginLeft: 8 }}>项目负责人 {r.负责人} · {r.邀请人} 邀请 · {fmtDate(r.createdAt)}</span>
             {r.角色 && <Tag style={{ marginLeft: 8 }}>{r.角色}</Tag>}
           </span>
+          {!视图中 && <ApproveNote 值={附[r.id] ?? ""} 改={记附(r.id)} 忙={!!忙} />}
           <WhyOff why={视图中 && 视图只读话}><Space>
             <Button disabled={!!忙 || 视图中} onClick={() => set写理由(r.id)}>拒绝</Button>
             <Button type="primary" loading={忙 === r.id} disabled={!!忙 || 视图中} onClick={() => void 同意(r)}>同意</Button>
