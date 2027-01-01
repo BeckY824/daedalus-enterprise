@@ -19,7 +19,7 @@
 ^src/lib/pool	@perm
 ^src/lib/(agent|mcp)/	@perm
 ^src/lib/(contact-format|receive-way|soft-delete-core|pending-claim-start|rate-keys)\.ts$	@perm
-^src/lib/enterprise/(home-cards-db|recycle-answer)\.ts$	@perm
+^src/lib/enterprise/(home-cards-db|recycle-answer|merge-next-step)\.ts$	@perm
 ^src/lib/(view-as-core|view-as-words|market-related-where)\.ts$	@perm
 ^src/app/\(app\)/(@pane/)?pool/	@perm
 ^src/actions/(pool|handover|customer-board)-	@perm
