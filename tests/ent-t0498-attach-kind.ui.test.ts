@@ -5,7 +5,7 @@
  *   - 一败多成：失败行留着写原因、能重试，成功的不再传；连点提交每个文件只传一次
  *   - 凭证关着 / 没权限：类型里没有「回款凭证」「发票」
  */
-import { 选到 } from "./helpers/pick-option";
+import { 点到, 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
@@ -59,7 +59,7 @@ describe("T-0498 上传附件选类型 · 390 宽", () => {
       await page.locator('[data-testid="attach-kind-all"]').click();
       const 选项们 = await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").allInnerTexts();
       expect(选项们).toEqual(["合同", "方案", "验收", "其它"]);
-      await 选到(page, page.locator('[data-testid="attach-kind-all"]'), /^方案$/);
+      await 点到(page, page.locator('[data-testid="attach-kind-all"]'), /^方案$/);
       expect(await page.locator('[data-testid="attach-kind-submit"]').isDisabled()).toBe(false);
       expect(await 不横滚(page), "清单横滚了").toBeLessThanOrEqual(0);
       for (const sel of ['[data-testid="attach-kind-pick"]', '[data-testid="attach-kind-submit"]']) {
@@ -94,7 +94,7 @@ describe("T-0498 上传附件选类型 · 390 宽", () => {
     const { page, 请求们 } = await 起(["合同", "其它"], "bad.pdf");
     try {
       await 选文件(page, ["ok1.pdf", "bad.pdf", "ok2.pdf"]);
-      await 选到(page, page.locator('[data-testid="attach-kind-all"]'), /^其它$/);
+      await 点到(page, page.locator('[data-testid="attach-kind-all"]'), /^其它$/);
       await page.locator('[data-testid="attach-kind-submit"]').dblclick();
       await page.locator('[data-testid="attach-kind-err"]').waitFor().catch(async (e) => { throw new Error(`${e.message}\n${请求们.map((r) => r.url).join("\n")}\n${await page.locator('[data-testid="attach-kind"]').innerText()}`); });
       const 数 = (名: string) => 请求们.filter((r) => r.url.includes(`name=${名}`)).length;
