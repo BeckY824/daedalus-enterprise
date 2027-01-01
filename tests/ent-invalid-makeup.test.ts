@@ -169,12 +169,12 @@ describe("判无效记待补", () => {
     expect((await 市场复核(身份(市场), L, false, "信息不实")).ok).toBe(true);
     expect(await 待补(甲)).toBe(0);
   });
-  it("判无效结果通知负责人，带「已记 1 条判无效待补」；没填说明句号收尾", async () => {
+  it("判无效结果通知负责人，带「已记 1 条判无效待补」；复核理由接在后面，句号收尾", async () => {
     const L = await 分来又判死(甲);
     await 验证待办通知({ id: 市场.id, name: 市场.name }, L);
     const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: 甲.id, kind: "线索验证" } });
     expect(n.title).toContain("最终判了无效");
-    expect(n.body).toBe(`${市场.name} 判了无效。已记 1 条判无效待补，下一条自动分配优先补给你。`);
+    expect(n.body).toBe(`${市场.name} 判了无效：信息不实。已记 1 条判无效待补，下一条自动分配优先补给你。`);
   });
   it("填了说明：说明后面有句号，再接待补那句", async () => {
     const L = await 线索(await 客户(市场.id), 甲.id, 市场.id);

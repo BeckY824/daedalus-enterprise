@@ -25,6 +25,7 @@ import { 可选项 } from "../enterprise/dict"; import { 下一步版of } from "
 import { 收手写 } from "../enterprise/reason-write";
 import { 读原因门槛 } from "../enterprise/reason-text-db";
 import { buildProposal, describeProposal } from "./proposals";
+import { 理由上限 } from "../enterprise/reject-reason";
 import { 认签约日期 } from "@/lib/project/sign-date";
 import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals"; import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们, 新原因说明 } from "../project/blocker-rules";
@@ -390,15 +391,17 @@ export const 项目写工具: Tool[] = ([
       if (无效原因 && 原因们.length && !原因们.includes(无效原因)) return { summary: "无效原因不认得", data: { error: `无效原因只能选：${原因们.join(" / ")}` } };
       const 隐藏培育 = await 隐藏潜客培育开着();
       const 共 = { 判, 说明: a.说明, 无效原因, ...(门 ? { 手写门槛: 门 } : { 无效原因们: 原因们 }), 隐藏培育, 下一步时间: a.下一步时间, 计划内容: a.计划内容, reason: a.reason, 日期依据: a.日期依据 };
+      // 复核 / 终判判无效要写一句（T-1853）：出卡时把理由填进「说明」格，人看得见改得了。只在出卡填：落库时重收不补，清空就是没写
+      const 带理由 = (步: 验证步) => (判 === "无效" && (步 === "市场复核" || 步 === "总管理终判") ? { 说明: (str(a.说明, 理由上限) || str(a.reason, 理由上限)) } : {});
       if (候们.length === 1) {
         const c = 候们[0];
         if (判 && !能判(c.步, 隐藏培育).includes(判)) return { summary: "这一步判不了这个", data: { error: `这条线索现在该「${步叫法[c.步] ?? c.步}」，只能判 ${能判(c.步, 隐藏培育).join(" / ")}` } };
-        return 出卡(ctx, "lead_verify", { id: c.客户.customerId, name: c.客户.customerName }, { ...共, targetId: c.id, targetName: c.名, projectId: c.id, 步: c.步 },
+        return 出卡(ctx, "lead_verify", { id: c.客户.customerId, name: c.客户.customerName }, { ...共, targetId: c.id, targetName: c.名, projectId: c.id, 步: c.步, ...带理由(c.步) },
           c.我能 ? "" : `注意：这一步（${步叫法[c.步] ?? c.步}）现在不归你拍板，确认时会被拒，回答里照实说。`);
       }
       return 出卡(ctx, "lead_verify", { id: "", name: "" }, {
         ...共, targetId: "", targetName: "", 步: "",
-        候选: await Promise.all(候们.map(async (c): Promise<候选> => ({ id: c.id, 名: c.名, 说明: c.我能 ? c.说明 : `${c.说明}（你现在不能做这一步）`, 补: { ...c.客户, projectId: c.id, 步: c.步, ...(c.步 === "销售认领" ? { 录音: await 将收起的录音数([c.id]) } : {}) } }))),
+        候选: await Promise.all(候们.map(async (c): Promise<候选> => ({ id: c.id, 名: c.名, 说明: c.我能 ? c.说明 : `${c.说明}（你现在不能做这一步）`, 补: { ...c.客户, projectId: c.id, 步: c.步, ...带理由(c.步), ...(c.步 === "销售认领" ? { 录音: await 将收起的录音数([c.id]) } : {}) } }))),
       });
     },
   },
