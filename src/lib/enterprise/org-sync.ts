@@ -550,6 +550,7 @@ async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯�
       }
 
       /* —— 写成员 —— */
+      // 只写部门、角色、上级：业务线和两边都做（line / bothLines）是设置页手填的，这里不碰
       for (const p of 计划们) {
         const uid = p.userId!;
         const m = 目标.get(uid)!;
