@@ -42,6 +42,8 @@ import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 记到现有项目 } from "@/app/(app)/projects/new/wizard-t1214";
 import { randomUUID } from "node:crypto";
 import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 写能力开关 } from "@/lib/capability-store";
+import { 设停表开关, 存停表设置 } from "@/lib/enterprise/stop-clock-settings";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 开始视图 } from "@/app/(app)/view-as-actions";
 import { readSecret } from "@/lib/secret";
@@ -726,6 +728,130 @@ describe("记沟通时勾「没联系上」", () => {
       });
     });
   }
+
+  // 写给人看的钟点（说明、回执、提醒、首页倒计时）都等于实际收走那一刻
+  describe("钟点等于实际收走那一刻", () => {
+    const 停表开 = async (设: { 夜间?: boolean; 周末?: boolean }, 总开关 = true) => {
+      await 写能力开关("receive-calendar", true);
+      invalidateSettingsCache();
+      if (总开关) await 设停表开关(true, 天("09:00", -6));
+      await 存停表设置(甲.id, 设, 天("09:00", -5));
+      await 开(true);
+    };
+    const 补录音 = async () => {
+      const f = (await 行们()).at(-1)!.followUpId;
+      await prisma.attachment.create({ data: { followUpId: f, name: "通话.m4a", mime: "audio/mp4", size: 1, sha256: "x", userId: 甲.id } });
+    };
+    const 提醒们 = async () => (await prisma.entNotice.findMany({ where: { userId: 甲.id, kind: 超时通知种类 }, orderBy: { createdAt: "asc" } })).map((n) => n.body);
+    const 倒计时 = async (a: 线索, 时刻: Date) => {
+      vi.setSystemTime(时刻);
+      const 首页 = (await 我超时未跟进们([甲.id])).get(甲.id)?.find((x) => x.id === a.id);
+      return { 首页: 首页?.转走于, 时限: (await 超时时限们([{ id: a.id, 接手于: new Date(0) }], 时刻)).get(a.id)?.截止 };
+    };
+    /** 分来 5 分钟时勾；之后每次提醒都写同一个钟点，到那一刻才收走 */
+    async function 走到收回(n: number, 分于: string, 勾于: string, 提醒于: readonly (readonly [string, number])[], 收: readonly [string, number]) {
+      const 收于 = 天(...收);
+      钟(勾于, n);
+      const a = await 建线索(甲, { createdAt: 天(分于, n) });
+      expect((await 读没联系上(甲.id, a.id))?.到, "说明").toBe(收于.toISOString());
+      expect((await 记("项目页", a)).多给到, "回执").toBe(收于.toISOString());
+      await 补录音();
+      for (const [t, d] of 提醒于) {
+        const 刻 = 天(t, d);
+        vi.setSystemTime(刻);
+        expect(await 超时转扫一遍(刻), t).toMatchObject({ 提醒: 1, 转出: 0 });
+        expect((await 提醒们()).at(-1), `${t} 提醒`).toContain(`${收[0]} 记录一条有效沟通`);
+        expect(await 倒计时(a, 刻), `${t} 倒计时`).toEqual({ 首页: 收于, 时限: 收于 });
+      }
+      expect(await 超时转扫一遍(new Date(收于.getTime() - 60_000))).toMatchObject({ 提醒: 0, 转出: 0 });
+      expect(await 超时转扫一遍(收于)).toMatchObject({ 转出: 1 });
+    }
+    it("开着周末接收，周六勾：四处都写周六 12:00，到 12:00 收走", async () => {
+      await 停表开({ 周末: true });
+      await 走到收回(1, "10:00", "10:05", [["10:30", 1], ["11:00", 1], ["11:30", 1]], ["12:00", 1]);
+    });
+    it("开着夜间接收，21:50 提醒：四处都写当晚 22:20，到 22:20 收走", async () => {
+      await 停表开({ 夜间: true });
+      await 走到收回(0, "20:20", "20:25", [["20:50", 0], ["21:20", 0], ["21:50", 0]], ["22:20", 0]);
+    });
+    it("停表总开关关着：存了周末接收也照旧，周六勾写到周一 10:30", async () => {
+      await 停表开({ 周末: true }, false);
+      await 走到收回(1, "10:00", "10:05", [["09:00", 3], ["09:30", 3], ["10:00", 3]], ["10:30", 3]);
+    });
+    for (const 停表 of [false, true]) {
+      it(`收回时刻已过、一直没转成再勾（停表总开关${停表 ? "开" : "关"}）：从现在起算，不写过去的钟点`, async () => {
+        await 停表开({}, 停表);
+        钟("10:05");
+        const a = await 建线索(甲, { createdAt: 建时() });
+        for (const t of ["10:30", "11:00"]) await 超时转扫一遍(天(t));
+        钟("12:10");
+        const 收于 = 天("12:40");
+        expect((await 读没联系上(甲.id, a.id))?.到).toBe(收于.toISOString());
+        expect((await 记("项目页", a)).多给到).toBe(收于.toISOString());
+        await 补录音();
+        expect((await 行们())[0].callbackAt).toEqual(天("11:30")); // 存的仍是本来的收回时刻
+        expect(await 倒计时(a, 天("12:10"))).toEqual({ 首页: 收于, 时限: 收于 });
+        expect(await 超时转扫一遍(天("12:10"))).toMatchObject({ 提醒: 1, 转出: 0 });
+        expect((await 提醒们()).at(-1)).toContain("12:40 记录一条有效沟通");
+        expect(await 倒计时(a, 天("12:20"))).toEqual({ 首页: 收于, 时限: 收于 });
+        expect(await 超时转扫一遍(天("12:39"))).toMatchObject({ 转出: 0 });
+        expect(await 超时转扫一遍(收于)).toMatchObject({ 转出: 1 });
+      });
+    }
+    it("收回时刻已过、早上 08:10 勾：08:30 才提醒，写 09:00", async () => {
+      await 开(true);
+      钟("10:05", -1);
+      const a = await 建线索(甲, { createdAt: 天("10:00", -1) });
+      for (const t of ["10:30", "11:00"]) await 超时转扫一遍(天(t, -1));
+      钟("08:10");
+      const 收于 = 天("09:00");
+      expect((await 记("项目页", a)).多给到).toBe(收于.toISOString());
+      await 补录音();
+      expect(await 倒计时(a, 天("08:10"))).toEqual({ 首页: 收于, 时限: 收于 });
+      expect(await 超时转扫一遍(天("08:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+      expect(await 超时转扫一遍(收于)).toMatchObject({ 转出: 1 });
+    });
+    it("5 分钟内重存、那次提醒已经发过：回执按那次提醒算，不从现在起算", async () => {
+      await 开(true);
+      钟("10:05");
+      const a = await 建线索(甲, { createdAt: 建时() });
+      for (const t of ["10:30", "11:00"]) await 超时转扫一遍(天(t));
+      钟("11:28");
+      await 记("项目页", a);
+      expect(await 超时转扫一遍(天("11:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+      钟("11:32");
+      expect((await 记("项目页", a, { content: "又打了一次还是没有人接听" })).多给到).toBe(天("12:00").toISOString());
+      await 补录音();
+      expect(await 超时转扫一遍(天("12:00"))).toMatchObject({ 转出: 1 });
+    });
+    it("关了接收、钟停着：说明和回执都不写钟点，恢复接收后照样多给半小时", async () => {
+      await 停表开({});
+      钟("10:05");
+      const a = await 建线索(甲, { createdAt: 建时() });
+      await 存停表设置(甲.id, { 接收: false }, 天("10:20"));
+      钟("10:25");
+      expect(await 读没联系上(甲.id, a.id)).toMatchObject({ 到: null });
+      expect(await 记("项目页", a)).toMatchObject({ ok: true, 多给到: null });
+      expect((await 日志())[0]).toContain("（没联系上，多给半小时）");
+      await 补录音();
+      expect(await 倒计时(a, 天("11:35"))).toEqual({ 首页: undefined, 时限: null });
+      expect(await 超时转扫一遍(天("12:30"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    });
+    it("上一步照旧钟走完、此刻关了接收：提醒不写钟点，句子照样通顺", async () => {
+      await 停表开({}, false);
+      钟("10:05");
+      const a = await 建线索(甲, { createdAt: 建时() });
+      await 记("项目页", a);
+      await 补录音();
+      await 超时转扫一遍(天("10:30"));
+      await 设停表开关(true, 天("10:45")); // 第一次提醒早于打开：这一步仍按旧钟
+      await 存停表设置(甲.id, { 接收: false }, 天("10:50"));
+      expect(await 超时转扫一遍(天("11:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
+      const 文 = (await 提醒们()).at(-1)!;
+      expect(文).toContain("请尽快记录一条有效沟通，恢复计时后还没记，这条线索会自动收回、分给其他成员");
+      expect(文).not.toMatch(/最晚|null|Invalid/);
+    });
+  });
 });
 
 describe("向导只记到现有项目：没接通", () => {
