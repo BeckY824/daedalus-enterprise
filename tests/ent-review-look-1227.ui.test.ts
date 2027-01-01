@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "ent-review-look-1227", setup(b) {
   stub(/customer-detail-actions$|follow-pick-actions$|actions\/task-actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});export const 沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"));
   stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$/, 补全动作桩("src/actions/project-actions.ts", "export const 记项目沟通Action=async()=>({ok:true});"));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
-  stub(/plans\/PlansProjectGroup$/, "export default function G({项目}){return <ul>{项目.map((x)=><li key={x.key}>{x.项目名}</li>)}</ul>}");
+  stub(/\/PlansProjectGroup$/, "export default function G({项目}){return <ul>{项目.map((x)=><li key={x.key}>{x.项目名}</li>)}</ul>}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

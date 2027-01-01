@@ -11,8 +11,8 @@ const plugin: Plugin = { name: "ent-notice-seen", setup(b) {
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,onClick,...p}){return <a href={href} {...p} onClick={(e)=>{e.preventDefault();onClick&&onClick(e)}}/>}");
   stub(/^next\/navigation$/, "const r={push(){},replace(){},refresh(){},prefetch(){}};export const useRouter=()=>r;export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/notice-seen-actions$/, "export const 看过消息=async(...a)=>{(window.__看过||(window.__看过=[])).push(a);return window.__标了!==false};");
-  stub(/^\.\/giveup-actions$/, 补全动作桩("src/actions/giveup-actions.ts", ""));
-  stub(/^\.\/share-confirm-actions$/, 补全动作桩("src/actions/share-confirm-actions.ts", ""));
+  stub(/giveup-actions$/, 补全动作桩("src/actions/giveup-actions.ts", ""));
+  stub(/\/share-confirm-actions$/, 补全动作桩("src/actions/share-confirm-actions.ts", ""));
   stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
   stub(/customer-detail-actions$|follow-pick-actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", ""));
   stub(/^\.\/todo-actions$/, 补全动作桩("src/app/(app)/dashboard/todo-actions.ts",
