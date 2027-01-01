@@ -6,6 +6,7 @@ import type { 撤回补画像Action } from "@/app/(app)/projects/actions";
 import type { 项去向 } from "@/lib/project/profile-receipts";
 import { 推进状态话, type 撤销指引 } from "@/lib/project-core/profile-undo-hint";
 import ProfileUndoHint from "@/components/ProfileUndoHint";
+import { 报画像退回 } from "@/components/profile-undo-event";
 
 /**
  * 补画像「逐项退回 / 整次撤销」的一块（D2）：操作记录里那条 AI 补画像、项目画像那块「AI 补画像记录」共用，
@@ -53,6 +54,7 @@ export default function ProfileUndoList({ 号, projectId, 画像项, 项态: 初
         set新说明((c) => ({ ...c, ...Object.fromEntries(r.没退!.filter((x) => x.说明).map((x) => [x.键, x.说明!])) }));
         set错(`${r.没退.map((x) => x.名).join("、")}：这一项写入后又改过，不能退`);
       }
+      报画像退回({ 号, projectId, 全退: r.全退 !== false, 退了: r.退了 ?? [], 没退: r.没退 ?? [] });
       router.refresh();
     } catch {
       set错("没撤销成功：网络或服务出错，可以再点一次");
