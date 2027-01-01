@@ -3,6 +3,7 @@
  * 默认只数外币单；加 --probe 才按赢单日去取汇率（真接口、结果只在内存，不写汇率缓存），数能取到 / 取不到几单。输出只有笔数。
  * 用法：CRM_ENTERPRISE=1 DATABASE_URL=file:<库路径> npx tsx scripts/ent-order-fx-dryrun.ts [--probe]
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import { prisma } from "@/lib/prisma";
 import { getFxRate, memoryFxCache } from "@/lib/fx";
 import { 空跑赢单汇率 } from "@/packs/finance/lib/order-fx-dryrun";

@@ -14,6 +14,7 @@
  * 退出码：0 好 / 1 整张不收、指纹对不上、有一批正在写：这次什么都没写 / 2 参数不对，没动手 / 3 做完了，但有没写成或没撤的（逐条列出）/ 4 中途出错，已写的都记着账，用 --continue 接着写或 --undo 撤。
  * 打包同 ent-money-switches.ts 头注（esbuild 打成一个 cjs，用服务器自带 node 跑）。
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";

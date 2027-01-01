@@ -23,6 +23,7 @@
  *   参数写 --k=v 或 --k v 都行。
  * 输出只写项目 / 客户 id、计数，不写客户名、项目名、号码。校验有任何错 --apply 不写；去向没填的行跳过、单列计数。
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";

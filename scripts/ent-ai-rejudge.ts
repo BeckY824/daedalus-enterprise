@@ -5,6 +5,7 @@
  * 用法：npx tsx scripts/ent-ai-rejudge.ts <跟进id> [<跟进id>...]            空跑
  *       CONFIRM=yes npx tsx scripts/ent-ai-rejudge.ts --apply <跟进id> ...   真跑（强制重判，已有结论也重来）
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import { AI复核并重判 } from "@/lib/enterprise/ai-judge-run";
 
 const 参 = process.argv.slice(2);

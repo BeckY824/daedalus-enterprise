@@ -7,6 +7,7 @@
  *   写：同上加 --write --approver <批准人> --basis <E-编号> [--backup-dir <目录>]
  * 写前自动整库备份；一个项目一条操作日志（detail 带批次号；取到汇率时系统自动固定的那条沿用原写法，不带批次号）。写到一半出错：再跑只补剩下的。
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
