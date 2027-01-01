@@ -75,6 +75,25 @@ describe("顺带推进的那一步跟着撤回", () => {
     expect(await 现()).toMatchObject({ node: "成交推进", budgetLevel: "预算充足", priceSense: "价格认可" });
   });
 
+  it("推了以后手退回去、又手推到同一格：整次不动，人推的那步不退", async () => {
+    await 起();
+    const r = await 确认();
+    expect(await 改节点(乙, 项目id, { phase: "商机", node: "痛点挖掘" })).toMatchObject({ ok: true });
+    expect(await 改节点(乙, 项目id, { phase: "商机", node: "方案敲定" })).toMatchObject({ ok: true });
+    const 前数 = await 历史数();
+    expect(await 撤(号of(r))).toMatchObject({ ok: false, error: expect.stringContaining("项目进程已经被改过") });
+    expect(await 现()).toMatchObject({ node: "方案敲定", budgetLevel: "预算充足", priceSense: "价格认可" });
+    expect(await 历史数()).toBe(前数);
+  });
+
+  it("推之后在同一节点点了保存备注：照旧能撤", async () => {
+    await 起();
+    const r = await 确认();
+    expect(await 改节点(乙, 项目id, { phase: "商机", node: "方案敲定" }, { 备注: "补一句" })).toMatchObject({ ok: true });
+    expect(await 撤(号of(r))).toMatchObject({ ok: true });
+    expect(await 现()).toMatchObject({ node: "痛点挖掘", budgetLevel: null });
+  });
+
   it("推之后新写了下一步：节点退回，新下一步留着", async () => {
     await 起();
     const r = await 确认();
@@ -105,6 +124,12 @@ describe("顺带推进的那一步跟着撤回", () => {
     mocks.写画像拒 = "现在写不了";
     expect(await 撤(号of(r))).toMatchObject({ ok: false, error: "节点已退回「痛点挖掘」，画像没退成：现在写不了" });
     expect(await 现()).toMatchObject({ node: "痛点挖掘", budgetLevel: "预算充足" });
+    // 再点一次：节点已经退过，只补退画像
+    mocks.写画像拒 = "";
+    const 前数 = await 历史数();
+    expect(await 撤(号of(r))).toMatchObject({ ok: true, 全退: true });
+    expect(await 现()).toMatchObject({ node: "痛点挖掘", budgetLevel: null, priceSense: null });
+    expect(await 历史数()).toBe(前数);
   });
 
   it("推到签订合同：照旧不给撤", async () => {
