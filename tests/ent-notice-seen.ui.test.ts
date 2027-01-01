@@ -61,7 +61,11 @@ const 点法: [string, (p: Page) => Promise<void>, unknown[]][] = [
   ["删除申请去处理", (p) => p.getByTestId("home-delete-request").getByRole("link").click(), ["删除申请", null]],
   ["划转去审核", (p) => p.getByTestId("home-legacy-transfer").getByRole("link").click(), ["划转审核", null]],
   ["共享确认点拒绝", (p) => p.getByTestId("share-confirm-no").click(), ["共享确认", "p2"]],
-  ["邀请点拒绝", (p) => p.locator(".proj-inbox button").first().click(), ["邀请", "p3"]],
+  ["邀请点拒绝", async (p) => { // 先写理由、确认了才算拒绝（T-1853）
+    await p.locator(".proj-inbox").getByRole("button", { name: /^拒\s*绝$/ }).click();
+    await p.getByLabel("驳回理由").fill("编的理由");
+    await p.getByRole("button", { name: "确认拒绝" }).click();
+  }, ["邀请", "p3"]],
   ["待办里点计划那一行", (p) => p.getByRole("link", { name: "某某公司" }).click(), ["跟进计划", "plan-1"]],
 ];
 for (const [名, 点, 参数] of 点法) {
