@@ -6,7 +6,7 @@
  * 一个都没勾的线：退回按成员的内贸 / 外贸标记分，这里提示「还没勾部门」。部门名不写死，全在后台勾。
  * 只有总管理员能改（服务端 设线部门 按业务角色挡）；打开时自己取一遍设置，组织架构页不用多传
  */
-import { CardSave, DirtyMark } from "./SaveBar";
+import { CardSave, DirtyMark } from "@/components/settings/SaveBar";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Select, Space } from "antd";

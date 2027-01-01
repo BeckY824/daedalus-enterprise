@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { createSharedRead } from "@/app/(app)/settings/seg/shared-read";
+import { createSharedRead } from "@/components/settings/shared-read";
 import { Switch, Tag } from "antd";
 import { HeadBadge, LastLine } from "@/app/(app)/settings/SegExtras";
 import { 读飞书推送, 设飞书推送, type 飞书推送概况 } from "@/actions/notice-actions";
-import { useSettingsNote } from "@/app/(app)/settings/InlineNote";
-import { useFlip } from "@/app/(app)/settings/use-flip";
+import { useSettingsNote } from "@/components/settings/InlineNote";
+import { useFlip } from "@/components/settings/use-flip";
 
 const 推送读 = createSharedRead<飞书推送概况>();
 const 读推送 = async () => { const r = await 读飞书推送(); return r && "开" in r ? r : null; };

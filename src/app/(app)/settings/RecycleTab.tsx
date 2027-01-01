@@ -11,7 +11,7 @@
  */
 import { CheckOutlined } from "@/components/icons";
 import { useSaved } from "@/lib/settings-draft";
-import { CardSave } from "./SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Select, Space, Switch, Tag } from "antd";
@@ -28,13 +28,13 @@ import { 月日 } from "@/lib/settings-pack-words";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { showUndo } from "@/components/UndoBar";
 import { useDirtyMark } from "@/lib/settings-dirty";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { 真回车 } from "@/lib/enter-key";
 import { LastLine } from "./SegExtras";
-import { useFlip } from "./use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 export type 客户回收设置 = {
   /** 免打扰现在的起止：说明里每天几点发提醒照它写；不给 = 按默认 08:30 写 */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSaved } from "@/lib/settings-draft";
-import { CardSave, DirtyMark } from "../SaveBar";
+import { CardSave, DirtyMark } from "@/components/settings/SaveBar";
 import { useState } from "react";
 import { Select } from "antd";
 import SaveButton from "@/components/SaveButton";

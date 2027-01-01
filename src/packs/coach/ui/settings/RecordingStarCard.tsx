@@ -4,7 +4,7 @@
  * 设置 → 业务配置 →「录音加精确认人」（6.3 第三块）：谁能确认录音加精（销售管理 = 录音的沟通负责人在其全部下级内（实线、虚线逐级）、总管理、销售教练、系统管理员，多选；还要带这条录音的负责人），
  * 一位确认就算（无「每位都要点」，Even E-1210）。话术库或录音加精开关关着时整张卡不出现；系统管理员能改，每次改动留审计。
  */
-import { CardSave, DirtyMark } from "@/app/(app)/settings/SaveBar";
+import { CardSave, DirtyMark } from "@/components/settings/SaveBar";
 import { useEffect, useState } from "react";
 import { Card, Checkbox, Flex } from "antd";
 import SaveButton from "@/components/SaveButton";

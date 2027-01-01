@@ -4,7 +4,7 @@ import { useSaved, 存记 } from "@/lib/settings-draft";
 import { useState } from "react";
 import { Button, Checkbox, Input, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
-import { CardSave } from "../SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { WhyOff } from "@/components/SchemeC";
 import { 改企业选项, 存分配谁能用 } from "../ent-dict-actions";
 import { 字典定义 } from "@/lib/biz-core/dict-kinds";
@@ -13,7 +13,7 @@ import { 角色名 } from "@/lib/role-policy";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { 没改话 } from "@/lib/disabled-why";
 import { 真回车 } from "@/lib/enter-key";
-import type { 卡忙, 字典项 } from "./project-shared";
+import type { 卡忙, 字典项 } from "@/components/settings/project-shared";
 
 /**
  * 分配方式一张表（U365）：一行一种方式，列 = 名字（可改名）、开没开、谁能用。

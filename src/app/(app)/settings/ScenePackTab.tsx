@@ -16,7 +16,7 @@ import { 能力表 } from "@/lib/capability-data";
 import { 开关话 } from "@/lib/enterprise/switch-table";
 import { 预览场景包, 应用场景包, 预览撤回场景包, 撤回场景包, 开回功能模块, type 撤回预览 } from "./scene-pack-actions";
 import { 读开关全览 } from "./switch-overview-actions";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { goItem } from "./seg/SwitchDesc";
 import { 开关项id } from "@/lib/enterprise/settings-registry";
 import "./scene-pack.css";

@@ -10,7 +10,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { MCP接入命令 } from "@/lib/mcp/commands";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import McpCommands from "./McpCommands";
 import { 查我的外部接入, 生成我的钥匙, 撤销我的钥匙 } from "./mcp-actions";
 

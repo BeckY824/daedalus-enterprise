@@ -5,7 +5,7 @@
  * 整个功能的开关（默认关）+ 五条「本周要不要教练」触发规则，每条单独开关、天数可改。系统管理员改，别人只读；改完留痕。
  * 前三条默认开（7 天没沟通 / 下一步过期 1 天 / 同节点停 14 天），后两条默认关、能自己打开。打开时自己取一遍，页签不用多传。
  */
-import { CardSave, DirtyMark } from "@/app/(app)/settings/SaveBar";
+import { CardSave, DirtyMark } from "@/components/settings/SaveBar";
 import { useEffect, useState, type ReactNode } from "react";
 import { Card, InputNumber, Switch } from "antd";
 import { InfoTip, WhyOff } from "@/components/SchemeC";
@@ -15,7 +15,7 @@ import type { 教练台设置概况 } from "@/packs/coach/lib/coach-desk-config"
 import { 触发键们, 触发名, 触发说明, 天数最大, 天数最小, type 触发配置, type 触发键 } from "@/packs/coach/lib/coach-desk-rules";
 import { 读教练台设置, 设教练台开关, 设教练台触发 } from "@/packs/coach/ui/settings/coach-desk-actions";
 import { 没改话 } from "@/lib/disabled-why";
-import { useFlip } from "@/app/(app)/settings/use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 const 好 = (x: unknown): 教练台设置概况 | null => {
   const o = x as 教练台设置概况 | null;

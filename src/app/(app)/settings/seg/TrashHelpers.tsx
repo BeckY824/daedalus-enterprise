@@ -4,7 +4,7 @@ import { useSaved } from "@/lib/settings-draft";
 import { useState } from "react";
 import { Button, Card, Select, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
-import { CardSave } from "../SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { 设回收站副手 } from "../org-actions";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import type { OrgCtx } from "./org-shared";

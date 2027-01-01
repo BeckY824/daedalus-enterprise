@@ -10,7 +10,7 @@ import { type 组织规则, type 节点推进范围 } from "@/lib/project-core/o
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 开关后果of, 改回全部项目后果 } from "@/lib/enterprise/switch-table";
 import SaveButton from "@/components/SaveButton";
-import { CardSave } from "../SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { 写xlsx } from "@/lib/xlsx-write";
 import type { 导出必填拦截Action } from "../required-block-actions";
 import { RequiredTrialBar } from "../RevertTrial";
@@ -19,11 +19,11 @@ import { useBusinessTimeZone } from "@/lib/business-client";
 import { 企业版字典, 本套节点名 } from "@/lib/project-core/stage-dict";
 import { 必填项们, 必填叫法, 能配必填的节点, 建议必填, 是宽的, 宽严互斥 } from "@/lib/biz-core/required";
 import { 财务必填项们 } from "@/lib/biz-core/required-slots";
-import { 存法, 结果, 节点们, 含后售注 } from "./project-shared";
+import { 存法, 结果, 节点们, 含后售注 } from "@/components/settings/project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";
-import { useFlip } from "../use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 // 备货状态、物流状态（选了任一项就算）是旧的那一档，和「已备货」「已签收」同一列、互斥（客户 11-19 定稿，宽严互斥）
 const 财务项名 = new Set<string>(财务必填项们.map((x) => x.key));
