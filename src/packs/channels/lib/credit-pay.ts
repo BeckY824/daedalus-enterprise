@@ -30,7 +30,8 @@ export function 查奖励设置(值: unknown): { 值: 奖励设置 } | { error: 
   return { 值: 认奖励设置(源) };
 }
 
-export function 该给多少(行: Pick<名单行, "种类" | "金额">, 设置: 奖励设置): { 币种: string; 数: number }[] | null {
+export function 该给多少(行: Pick<名单行, "种类" | "金额" | "确认">, 设置: 奖励设置): { 币种: string; 数: number }[] | null {
+  if (行.确认?.ok === false) return null; // 市场管理判了不算
   if (行.种类 !== "渠道提成") {
     const 额 = 设置[行.种类];
     return 额 === null ? null : [{ 币种: "CNY", 数: 额 }];

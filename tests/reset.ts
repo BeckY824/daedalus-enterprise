@@ -26,6 +26,7 @@ async function 清空() {
   await prisma.setting.deleteMany();
   await prisma.entChannelTenure.deleteMany(); // 渠道历任（T-1629）没有外键
   await prisma.entChannelVisit.deleteMany(); // 渠道来访（T-1629）没有外键
+  await prisma.entChannelCreditOk.deleteMany(); // 协助奖确认（T-1629）没有外键
   await prisma.entPoolInvalidLog.deleteMany(); // 标无效留痕（T-1629）没有外键
   await prisma.entTenure.deleteMany(); // 在职分段（T-1477）没有外键跟着删，漏了会串到下一份用例
   await prisma.entProjectNote.deleteMany(); // 项目进程（T-0727）

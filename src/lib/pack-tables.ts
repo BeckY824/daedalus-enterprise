@@ -7,7 +7,7 @@ type 声明 = { readonly 自己的: readonly 表名[]; readonly 只看: readonly
 
 export const 包表 = {
   渠道: {
-    自己的: ["channel", "entChannelMain", "entChannelInvest", "entChannelVisit", "entChannelTenure"],
+    自己的: ["channel", "entChannelMain", "entChannelInvest", "entChannelVisit", "entChannelTenure", "entChannelCreditOk"],
     只看: ["customer", "customerOwnerLog", "entPoolInvalidLog", "project", "projectNodeLog", "user", "entTenure", "entLeadVerify", "entReasonClass"],
     也写: [],
   },
