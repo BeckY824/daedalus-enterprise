@@ -10,7 +10,7 @@ import { 额度话 } from "@/lib/enterprise/release-cap"; import { 单条退回�
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
-import { 核换公司, 去掉带走的号, 沿用换公司, 换公司变了 } from "@/lib/enterprise/change-company";
+import { 核换公司, 去掉带走的号, 沿用换公司, 换公司变了, 换后姓名 } from "@/lib/enterprise/change-company";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/biz-core/follow-needs-project"; import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
 import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话, 看不到客户改不了, 看不到客户改不了话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 带出下一步, 下一步版of } from "@/lib/enterprise/follow-next-step";
@@ -419,8 +419,8 @@ export async function 建档向导(输入: 建档向导输入) {
     if (!r.ok) return r;
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: 建了.projectId,
-      summary: `建档：新建项目「${好.项目.name}」（负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}），连同主要联系人「${换?.联系人.name || 好.联系人.name || "—"}」和首条跟进`,
-      detail: { 项目: 好.项目.name, 负责人: 负责人.name, 金额: 好.项目.amount, 币种: 好.项目.currency, 联系人: 换?.联系人.name ?? 好.联系人.name, ...(换 ? { 换公司原客户: 换.原.日志名 } : {}), ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目?.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...带出下一步(建了.projectId, 好.跟进) },
+      summary: `建档：新建项目「${好.项目.name}」（负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}），连同主要联系人「${(换 && 换后姓名(换.联系人.name, 好.联系人.name)) || 换?.联系人.name || 好.联系人.name || "—"}」和首条跟进`,
+      detail: { 项目: 好.项目.name, 负责人: 负责人.name, 金额: 好.项目.amount, 币种: 好.项目.currency, 联系人: (换 && 换后姓名(换.联系人.name, 好.联系人.name)) || (换?.联系人.name ?? 好.联系人.name), ...(换 ? { 换公司原客户: 换.原.日志名, ...(换后姓名(换.联系人.name, 好.联系人.name) ? { 联系人原名: 换.联系人.name } : {}) } : {}), ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目?.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...带出下一步(建了.projectId, 好.跟进) },
     });
     // 首条跟进记在潜客培育上：配的必填建档时就齐了的，接着往前推。
     // 客户是刚建的、名下只有这一个项目；指定给了别人时在我这儿已只读，放开范围，不然推进被拦、静默跳过
@@ -595,8 +595,8 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   if (!r.ok) return r;
   await recordAudit({
     user: me, action: "create", entity: "Customer", entityId: r.id,
-    summary: `新建客户${String(客户.name ?? "").trim() ? `「${String(客户.name ?? "").trim()}」` : "（没填名称）"}，连同主要联系人「${换?.联系人.name || 好.联系人.name || "—"}」和首条沟通（${建了.projectId ? "挂在潜客培育项目上" : "没建项目"}）`,
-    detail: { 联系人: 换?.联系人.name ?? 好.联系人.name, ...(换 ? { 换公司原客户: 换.原.日志名 } : {}), 下一步时间: 好.跟进.nextStepAt ? calendarDay(好.跟进.nextStepAt) : null, ...带出下一步(建了.projectId, 好.跟进) },
+    summary: `新建客户${String(客户.name ?? "").trim() ? `「${String(客户.name ?? "").trim()}」` : "（没填名称）"}，连同主要联系人「${(换 && 换后姓名(换.联系人.name, 好.联系人.name)) || 换?.联系人.name || 好.联系人.name || "—"}」和首条沟通（${建了.projectId ? "挂在潜客培育项目上" : "没建项目"}）`,
+    detail: { 联系人: (换 && 换后姓名(换.联系人.name, 好.联系人.name)) || (换?.联系人.name ?? 好.联系人.name), ...(换 ? { 换公司原客户: 换.原.日志名, ...(换后姓名(换.联系人.name, 好.联系人.name) ? { 联系人原名: 换.联系人.name } : {}) } : {}), 下一步时间: 好.跟进.nextStepAt ? calendarDay(好.跟进.nextStepAt) : null, ...带出下一步(建了.projectId, 好.跟进) },
   });
   await 存沟通后重算三态(r.id);
   // 流转线（32G）：只建客户带的潜客培育项目，新增按建的人所在事业部

@@ -204,6 +204,38 @@ describe("只建客户带换公司", () => {
     expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ wechat: "old_wx_001", email: "zs@example.com" });
   });
 
+  it("填了新姓名就写进联系人，操作记录写新名、多记一格原名；没改名的不记", async () => {
+    const r = await 建档只建客户(输入({ 联系人: { name: "张小三", phone: 号 } }));
+    expect(r).toMatchObject({ ok: true, contactId: 人id });
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ name: "张小三" });
+    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "create", entity: "Customer", entityId: (r as { customerId: string }).customerId, summary: { contains: "连同主要联系人" } } });
+    expect(记.summary).toContain("连同主要联系人「张小三」");
+    expect(JSON.parse(记.detail!)).toMatchObject({ 联系人: "张小三", 联系人原名: "张三" });
+  });
+
+  it("建档向导带换公司改了名：操作记录同样写新名和原名", async () => {
+    const r = await 建档向导(向导入({ 联系人: { name: "张小三", phone: 号 } }));
+    expect(r, r.ok ? "" : r.error).toMatchObject({ ok: true });
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ name: "张小三" });
+    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "create", entity: "Project", summary: { contains: "连同主要联系人" } } });
+    expect(记.summary).toContain("连同主要联系人「张小三」");
+    expect(JSON.parse(记.detail!)).toMatchObject({ 联系人: "张小三", 联系人原名: "张三" });
+  });
+
+  it("姓名一样：名字不动，操作记录不记原名", async () => {
+    const r = await 建档只建客户(输入({ 联系人: { name: "张三", phone: 号 } }));
+    expect(r).toMatchObject({ ok: true });
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ name: "张三" });
+    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "create", entity: "Customer", summary: { contains: "连同主要联系人" } } });
+    expect(JSON.parse(记.detail!)).not.toHaveProperty("联系人原名");
+  });
+
+  it("姓名没填：名字不动", async () => {
+    const r = await 建档只建客户(输入({ 联系人: { name: "", phone: 号 } }));
+    expect(r, r.ok ? "" : r.error).toMatchObject({ ok: true, contactId: 人id });
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ name: "张三" });
+  });
+
   it("核不过：回核对的话，什么都不建", async () => {
     await prisma.customer.update({ where: { id: A }, data: { salesOwnerId: 别人 } });
     expect(await 建档只建客户(输入())).toMatchObject({ ok: false, error: expect.stringMatching(/自己名下/) });
