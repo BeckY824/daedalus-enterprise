@@ -47,7 +47,7 @@ beforeAll(async () => {
     [/^next\/navigation$/, 路由],
     [/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;"],
     [/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "export default function D({row}){return <aside data-testid='抽屉'>{row.name}</aside>}"],
-    [/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "const f=async()=>({ok:true});export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f;"],
+    [/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "const f=async()=>({ok:true});export const setChannelBalanceLine=f,saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f;"],
   ], `${壳头}import ChannelsView from '@/packs/channels/ui/ChannelsView';
     const users=[{id:'me',name:'小王',email:'s1',role:'ADMIN',active:true}];
     const 统={关联线索:1,有效线索:1,关联商机:0,关联订单:0,关联项目:1,累计成交:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:0,分母:1,比例:0},商机转订单:{分子:0,分母:0,比例:null}};
