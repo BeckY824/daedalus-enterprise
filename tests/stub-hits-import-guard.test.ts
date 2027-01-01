@@ -137,12 +137,16 @@ it("塞一条挂空的正则认得出来", () => {
   expect(正则.filter((x) => !配得上(转正则(x)))).toEqual(正则);
 });
 
+const 整份跳过上限 = 1;
+const 看不透上限 = 46;
+
 it("每份打包用例里，桩的导出名没有落到没接住的 \"use server\" 文件上", () => {
   // stub-*.test.ts 是守卫自己，里面的桩是样本
+  const 跳过: string[] = [];
   const 结 = fs
     .readdirSync(__dirname)
     .filter((n) => /\.test\.tsx?$/.test(n) && !n.startsWith("stub-"))
-    .map((n) => [n, 核用例(path.join(__dirname, n))] as const);
+    .map((n) => [n, 核用例(path.join(__dirname, n), undefined, 跳过)] as const);
   const 核过 = 结.flatMap(([, r]) => r ?? []);
   expect(核过.length).toBeGreaterThan(400);
   expect(核过.flatMap((r) => r.认不出)).toEqual([]);
@@ -150,6 +154,10 @@ it("每份打包用例里，桩的导出名没有落到没接住的 \"use server
   expect(结.filter(([, r]) => r?.无名).map(([n]) => n)).toEqual([]);
   expect(核过.flatMap((r) => r.对不上.map((x) => `${x.位} ${x.名.join(",")} -> ${x.写法.join(",")}（${x.文件}）`))).toEqual([]);
   expect(核过.flatMap((r) => r.缺名)).toEqual([]);
+  // 只减不增：变少了把数字跟着调小
+  expect(跳过.length, `整份跳过：${跳过.join()}`).toBeLessThanOrEqual(整份跳过上限);
+  const 看不透 = 核过.flatMap((r) => r.看不透);
+  expect(看不透.length, `看不透：${看不透.join()}`).toBeLessThanOrEqual(看不透上限);
 }, 120_000);
 
 it("塞一份接错地方的桩认得出来，接对了不报", () => {
@@ -227,6 +235,15 @@ it("注释里的 setup 不算一套插件", () => {
     const a={setup(b){ stub(/^next\\/navigation$/, "export const 无关=1;"); }}; const 入 = 'import "@/packs/channels/ui/ChannelsView"; createRoot';`,
   )!;
   expect(出.缺名.join()).toMatch(/缺 .*useRouter/);
+});
+
+it("有桩取不出入口的记进「跳过」，看不透的记进条数", () => {
+  const 跳过: string[] = [];
+  const 样 = (打包: string) => 核用例(path.join(__dirname, "x-ui.test.ts"), `import { build } from "esbuild"; stub(/^next\\/navigation$/, 造()); ${打包}`, 跳过);
+  expect(样('const e = path.resolve("src/packs/channels/ui/ChannelsView.tsx"); build({ entryPoints: [e] });')).toBeNull();
+  expect(跳过).toEqual(["x-ui.test.ts"]);
+  expect(样(`const 入 = 'import "@/packs/channels/ui/ChannelsView"; createRoot';`)!.看不透).toHaveLength(1);
+  expect(跳过).toHaveLength(1);
 });
 
 it("读源码做断言的路径不当入口，entryPoints 里的才算", () => {

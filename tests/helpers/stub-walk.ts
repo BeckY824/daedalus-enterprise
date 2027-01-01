@@ -13,6 +13,8 @@
  * 分不清哪个包用哪套桩时（写了两个以上插件 setup(…)，含 helpers 里的；或引了别的带 esbuild 的公用文件 *-kit 之类），
  * 每套插件都有桩接得住这条引用（不在任何 setup 里的桩算各套都有）、且接得住的几条全都缺这个名才报；其中有一条看不透就不报。
  * 有一套接不住就不报：那套打出来的包走的是真文件。
+ * 入口代码自己（stdin / entryPoints 字符串里）import 的名字不核，只核走到的 src 文件要的名字。
+ * 整份跳过（有桩却取不出入口）的份数和看不透的条数，守卫里设了只减不增的上限。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -268,8 +270,8 @@ const 解 = (i: string, 从: string) => {
     .find((x) => fs.statSync(x, { throwIfNoEntry: false })?.isFile());
 };
 
-/** 核一份用例。不打包或没有桩返回 null；无名 = 桩一个导出名都没取到、源码里却写了导出 */
-export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8")): { 对不上: 对不上[]; 认不出: string[]; 无名: boolean; 缺名: string[]; 看不透: string[] } | null {
+/** 核一份用例。不打包或没有桩返回 null；有桩但取不出入口也返回 null，并记进传入的「跳过」；无名 = 桩一个导出名都没取到、源码里却写了导出 */
+export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8"), 跳过?: string[]): { 对不上: 对不上[]; 认不出: string[]; 无名: boolean; 缺名: string[]; 看不透: string[] } | null {
   if (!/esbuild|helpers\/project-detail-page/.test(源)) return null;
   const r = 读(文件, 源);
   const 组们 = [...r.组们];
@@ -297,7 +299,11 @@ export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8"))
     r.入口.push(...h.入口);
     r.认不出.push(...h.认不出);
   }
-  if ((!r.桩.length && !r.认不出.length) || !r.入口.length) return null;
+  if (!r.桩.length && !r.认不出.length) return null;
+  if (!r.入口.length) {
+    跳过?.push(path.basename(文件));
+    return null;
+  }
   const 漏 = new Map<string, Set<string>>();
   const 看过 = new Set<string>();
   const 队: [string, string, string[]?][] = [...new Set(r.入口)].filter((x) => !x.startsWith("0")).map((x) => [x.startsWith("src/") ? `./${x}` : x, 根]);
