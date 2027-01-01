@@ -204,6 +204,38 @@ describe("只建客户带换公司", () => {
     expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ wechat: "old_wx_001", email: "zs@example.com" });
   });
 
+  it("填了新姓名就写进联系人，操作记录写新名、多记一格原名；没改名的不记", async () => {
+    const r = await 建档只建客户(输入({ 联系人: { name: "张小三", phone: 号 } }));
+    expect(r).toMatchObject({ ok: true, contactId: 人id });
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ name: "张小三" });
+    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "create", entity: "Customer", entityId: (r as { customerId: string }).customerId, summary: { contains: "连同主要联系人" } } });
+    expect(记.summary).toContain("连同主要联系人「张小三」");
+    expect(JSON.parse(记.detail!)).toMatchObject({ 联系人: "张小三", 联系人原名: "张三" });
+  });
+
+  it("建档向导带换公司改了名：操作记录同样写新名和原名", async () => {
+    const r = await 建档向导(向导入({ 联系人: { name: "张小三", phone: 号 } }));
+    expect(r, r.ok ? "" : r.error).toMatchObject({ ok: true });
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ name: "张小三" });
+    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "create", entity: "Project", summary: { contains: "连同主要联系人" } } });
+    expect(记.summary).toContain("连同主要联系人「张小三」");
+    expect(JSON.parse(记.detail!)).toMatchObject({ 联系人: "张小三", 联系人原名: "张三" });
+  });
+
+  it("姓名一样：名字不动，操作记录不记原名", async () => {
+    const r = await 建档只建客户(输入({ 联系人: { name: "张三", phone: 号 } }));
+    expect(r).toMatchObject({ ok: true });
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ name: "张三" });
+    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "create", entity: "Customer", summary: { contains: "连同主要联系人" } } });
+    expect(JSON.parse(记.detail!)).not.toHaveProperty("联系人原名");
+  });
+
+  it("姓名没填：名字不动", async () => {
+    const r = await 建档只建客户(输入({ 联系人: { name: "", phone: 号 } }));
+    expect(r, r.ok ? "" : r.error).toMatchObject({ ok: true, contactId: 人id });
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ name: "张三" });
+  });
+
   it("核不过：回核对的话，什么都不建", async () => {
     await prisma.customer.update({ where: { id: A }, data: { salesOwnerId: 别人 } });
     expect(await 建档只建客户(输入())).toMatchObject({ ok: false, error: expect.stringMatching(/自己名下/) });
@@ -300,5 +332,17 @@ describe("只建客户带换公司", () => {
     await 没动();
     expect((await 建档向导(向导入({ 客户: { ...微信交, phone: "", 企业号码: { 类型: "微信", 值: "old_wx_001" } }, 联系人: { name: "张三", wechat: "old_wx_001" } }))).ok).toBe(false);
     await 没动();
+  });
+
+  it("只走建档向导：只填微信当主号，带过去的手机号 30 天内刚新建过，同样转审批", async () => {
+    const 管 = await prisma.user.create({ data: { email: "cc-admin", name: "cc-admin", title: "", role: "ADMIN", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 管.id, bizRole: "director" } }); // 有审批人才拦，没有就自动放行
+    await prisma.contactMethod.create({ data: { customerId: A, contactId: 人id, kind: "wechat", value: "old_wx_001", numberKey: "old_wx_001", formatStatus: "ok" } });
+    await prisma.project.create({ data: { name: "编的项目", customerId: A, ownerId: 我, creatorId: 我, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 此刻 } });
+    await prisma.entDupeHit.create({ data: { userId: 我, customerId: A, keyType: "手机号", keyValue: 号, entry: "手工建档", action: "拦截", repeatChoice: "填理由新建", createdAt: 此刻 } });
+    const r = await 建档向导(向导入({ 客户: { ...输入().客户, phone: "", 企业号码: { 类型: "微信", 值: "old_wx_001" } }, 联系人: { name: "张三", wechat: "old_wx_001" } }));
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/30 天内已经新建过/) });
+    await 没动();
+    expect(await prisma.project.count()).toBe(1);
   });
 });

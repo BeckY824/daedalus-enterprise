@@ -104,11 +104,17 @@ export class 换公司变了 extends Error {
   constructor() { super("老客户或这位联系人刚有变动（可能已经建过了），这次没有建。刷新后看看"); }
 }
 
-/** 给「接着建」的 沿用联系人：事务里复查，再换主客户、设主要联系人；职位填了就写，电话、微信、邮箱只补空着的 */
+/** 这次换公司顺带改的姓名：填了且和原名不同才算，否则 null */
+export function 换后姓名(原名: string, 填的?: string | null): string | null {
+  const 新 = 填的?.trim();
+  return 新 && 新 !== 原名 ? 新 : null;
+}
+
+/** 给「接着建」的 沿用联系人：事务里复查，再换主客户、设主要联系人；姓名、职位填了就写，电话、微信、邮箱只补空着的 */
 export function 沿用换公司(
   me: { id: string },
   换: 换成,
-  填的: { position?: string | null; phone?: string | null; wechat?: string | null; email?: string | null },
+  填的: { name?: string | null; position?: string | null; phone?: string | null; wechat?: string | null; email?: string | null },
 ) {
   return async (tx: Prisma.TransactionClient, customerId: string) => {
     const id = 换.联系人.id;
@@ -117,11 +123,13 @@ export function 沿用换公司(
     const { count } = await tx.contact.updateMany({ where: { id, customerId: 换.原.id, deletedAt: null }, data: { customerId: 换.原.id } });
     if (!A || A.salesOwnerId !== me.id || A.pool || !count) throw new 换公司变了();
     await 换主事务(tx, id, 换.原.id, customerId);
-    const 现 = await tx.contact.findUniqueOrThrow({ where: { id }, select: { phone: true, wechat: true, email: true } });
+    const 现 = await tx.contact.findUniqueOrThrow({ where: { id }, select: { name: true, phone: true, wechat: true, email: true } });
+    const 新名 = 换后姓名(现.name, 填的.name);
     await tx.contact.update({
       where: { id },
       data: {
         isPrimary: true,
+        ...(新名 ? { name: 新名 } : {}),
         ...(填的.position ? { position: 填的.position } : {}),
         ...(!现.phone && 填的.phone ? { phone: 填的.phone } : {}),
         ...(!现.wechat && 填的.wechat ? { wechat: 填的.wechat } : {}),
