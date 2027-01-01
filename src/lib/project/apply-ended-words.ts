@@ -5,3 +5,5 @@ export async function 入组结束话(tx: Parameters<typeof 项目合并单们>[
   const 单 = (await 项目合并单们(tx, [projectId])).get(projectId);
   return 单?.我是 === "被并" ? `这个项目已并入${单.留下名 ? `「${单.留下名}」` : "另一个项目"}，${并入后缀}` : 默认话;
 }
+
+export const 进程被改过话 = (现: { phase: string; node: string; result: string | null }): string => `项目进程已经被改过（现在在 ${现.phase}·${现.node}${现.result ? `（${现.result}）` : ""}），这一步没有做；要改请在进程上手动改`;

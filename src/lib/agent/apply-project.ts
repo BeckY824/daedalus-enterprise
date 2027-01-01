@@ -17,7 +17,7 @@ import { 选的人删了 } from "@/lib/enterprise/follow-contact-gate";
 import { 客户卡转走话, 项目卡转走话, 撤销转走话, 签出卡负责 } from "@/lib/enterprise/own-project-follow";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of, 本套位置, 同名们 } from "@/lib/project-core/nodes";
-import { 改节点, 进程被改过话, type 推前 } from "@/lib/project/db";
+import { 改节点, type 推前 } from "@/lib/project/db"; import { 进程被改过话 } from "@/lib/project/apply-ended-words";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 在潜客培育, 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";

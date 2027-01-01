@@ -29,7 +29,7 @@ import { type 看到值 } from "@/lib/project-core/edit-seen"; import { 分出�
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 是往前推, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "@/lib/project-core/nodes";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
-import { 入组结束话 } from "@/lib/project/apply-ended-words";
+import { 入组结束话, 进程被改过话 } from "@/lib/project/apply-ended-words";
 import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 按必填走, 有效线索判定, 有效沟通还差, type 必填数据 } from "./required";
 import { 是导入项目 } from "./imported-db";
 import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from "./wizard";
@@ -362,8 +362,6 @@ export async function 改异常类别(me: 谁, id: string, patch: { name?: unkno
     return { ok: true as const };
   });
 }
-
-export const 进程被改过话 = (现: { phase: string; node: string; result: string | null }): string => `项目进程已经被改过（现在在 ${现.phase}·${现.node}${现.result ? `（${现.result}）` : ""}），这一步没有做；要改请在进程上手动改`;
 
 /** 自动推进了才带上 自动推到（没推的返回和原来一模一样） */
 export const 带推进 = (到: string[], 推前?: 推前): { 自动推到?: string[]; 原约?: string } => (到.length ? { 自动推到: 到, ...(推前?.下一步时间 ? { 原约: 推前.下一步时间 } : {}) } : {});

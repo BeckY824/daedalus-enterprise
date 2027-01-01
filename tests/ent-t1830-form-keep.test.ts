@@ -35,8 +35,8 @@ beforeEach(async () => {
   Object.assign(境, { 开: true, 视图由: undefined });
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(1_700_020_000_000) });
   await resetDb();
-  境.我 = (await prisma.user.create({ data: { email: "a@example.test", name: "甲", role: "ADMIN", passwordHash: "x" } })).id;
-  客 = (await prisma.customer.create({ data: { name: "编造客户", salesOwnerId: 境.我 } })).id;
+  境.我 = (await prisma.user.create({ data: { email: "a@example.test", name: "甲", role: "ADMIN", title: "", password: "x" } })).id;
+  客 = (await prisma.customer.create({ data: { name: "编造客户", phone: "13800000001", salesOwnerId: 境.我 } })).id;
 });
 
 describe("记沟通表单留底", () => {
