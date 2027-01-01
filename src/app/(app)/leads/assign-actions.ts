@@ -26,7 +26,8 @@ import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules"; import { 规则名话 } from "@/lib/enterprise/rules-table";
 import { 等确认的分错线 } from "@/lib/enterprise/objection-guard"; import { 名下挂着移交, 客户移交中项目话 } from "@/lib/enterprise/transfer-recheck"; import { 读组织, type 组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 只看的人, 是系统管理员, 是市场角色, 是销售角色, 能管公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只看的人, 是系统管理员, 是市场角色, 是销售角色, 能管公海 } from "@/lib/enterprise/permissions";
+import { 虚线只读挡 } from "@/lib/enterprise/dotted-guard";
 import { 已被分配, 已被分配之后, 待分配已被分走 } from "@/lib/enterprise/assign-stale";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读改权限, 谁能改的话 } from "@/lib/enterprise/edit-perm";
@@ -190,18 +191,6 @@ export async function 分配线索(input: { leadId?: string; projectId?: string;
   } catch (e) {
     return 不在了(e);
   }
-}
-
-/**
- * 虚线上级只读（E-1226 二）：新线索（项目）已有负责人、不在公海、不是待分配（= 已分给人）时，对负责人只是虚线上级的人不能改派 / 重新分配（和转让同一条：只能看）。
- * 公海里的、待分配的、没负责人的照旧能分；系统管理员、市场管理（P-转-40）、实线直属上级、本线总管理照旧（判定在 permissions.ts 虚线上级只读改派）。
- * 不挡的是系统动作：定时分配、超时转出、重复咨询转出这几条是系统按设置在分，不是某个人在改别人的下属名下的线索，不走这里。
- * 只挡「点了换负责人」的这几个口子：分配线索、自动分配线索、批量自动分配。回话 = 现成的 虚线上级只读转让话；不拦 = null
- */
-async function 虚线只读挡(me: SessionUser, org: 组织, projectId: string): Promise<string | null> {
-  const p = await prisma.project.findFirst({ where: { id: projectId }, select: { ownerId: true, pooledAt: true, awaitAssignAt: true } });
-  if (!p || !p.ownerId || p.pooledAt || p.awaitAssignAt) return null;
-  return 虚线上级只读改派(me, p.ownerId, org) ? 虚线上级只读转让话 : null;
 }
 
 /**
