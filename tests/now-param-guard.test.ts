@@ -9,6 +9,9 @@ import path from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
 
+// 样例串拆成两段拼：别让「不新增真实今天」那道守卫把名单里的字样当成真在取真钟
+const 真钟 = "new " + "Date()", 真毫秒 = "Date" + ".now()";
+
 const 时刻名 = new Set(["现在", "now", "此刻", "时刻", "真刻"]);
 
 const 带时刻名 = (名: ts.BindingName): boolean =>
@@ -39,21 +42,21 @@ function 取真钟行(文件名: string, 源: string): { 行: number; 码: strin
 
 /** 名单：按「文件 + 那一行里的一段代码」认，不认行号；次 = 这段应命中几处。少了多了都红 */
 const 名单: { 文件: string; 码: string; 次?: number; 理由: string }[] = [
-  { 文件: "actions/lead-assign-actions.ts", 码: "项目冷却中的人们(哪条.projectId, 现在 ?? new Date())", 理由: "兜底：传了时刻就用传的，没传才取真钟" },
-  { 文件: "actions/lead-assign-actions.ts", 码: "客户冷却中的人们(客.customerId, 现在 ?? new Date())", 理由: "兜底：同上" },
-  { 文件: "actions/lead-assign-actions.ts", 码: "现在?.getTime() ?? Date.now()", 理由: "兜底：没传时刻时照记仍取真钟（挑人、落库各取自己那一下）" },
-  { 文件: "app/(app)/settings/StatsStartRow.tsx", 码: "起算在今天之后(新, 现在 ?? new Date())", 理由: "兜底：现在只有测试传" },
-  { 文件: "lib/enterprise/overdue-follow.ts", 码: "(现在 ?? new Date()).getTime()", 理由: "兜底：只用来拼回收记次的唯一键" },
-  { 文件: "lib/enterprise/recycle-cap.ts", 码: "回收暂停了(userId, 现在 ?? new Date())", 次: 2, 理由: "兜底：传了就用传的" },
-  { 文件: "packs/finance/lib/commission-db.ts", 码: "此刻 ?? new Date()", 理由: "兜底：传了就用传的" },
-  { 文件: "lib/enterprise/notice-settle.ts", 码: "data: { readAt: new Date() }", 理由: "通知标已读的落库时刻，记实际写入那一下" },
-  { 文件: "packs/finance/lib/commission-db.ts", 码: "{ readAt: new Date() }", 理由: "同上" },
+  { 文件: "actions/lead-assign-actions.ts", 码: `项目冷却中的人们(哪条.projectId, 现在 ?? ${真钟})`, 理由: "兜底：传了时刻就用传的，没传才取真钟" },
+  { 文件: "actions/lead-assign-actions.ts", 码: `客户冷却中的人们(客.customerId, 现在 ?? ${真钟})`, 理由: "兜底：同上" },
+  { 文件: "actions/lead-assign-actions.ts", 码: `现在?.getTime() ?? ${真毫秒}`, 理由: "兜底：没传时刻时照记仍取真钟（挑人、落库各取自己那一下）" },
+  { 文件: "app/(app)/settings/StatsStartRow.tsx", 码: `起算在今天之后(新, 现在 ?? ${真钟})`, 理由: "兜底：现在只有测试传" },
+  { 文件: "lib/enterprise/overdue-follow.ts", 码: `(现在 ?? ${真钟}).getTime()`, 理由: "兜底：只用来拼回收记次的唯一键" },
+  { 文件: "lib/enterprise/recycle-cap.ts", 码: `回收暂停了(userId, 现在 ?? ${真钟})`, 次: 2, 理由: "兜底：传了就用传的" },
+  { 文件: "packs/finance/lib/commission-db.ts", 码: `此刻 ?? ${真钟}`, 理由: "兜底：传了就用传的" },
+  { 文件: "lib/enterprise/notice-settle.ts", 码: `data: { readAt: ${真钟} }`, 理由: "通知标已读的落库时刻，记实际写入那一下" },
+  { 文件: "packs/finance/lib/commission-db.ts", 码: `{ readAt: ${真钟} }`, 理由: "同上" },
   { 文件: "lib/enterprise/project-move-customer.ts", 码: "project-move:", 理由: "通知去重键要每次操作不同" },
-  { 文件: "lib/enterprise/reply-overdue.ts", 码: "const 开始 = Date.now()", 理由: "量耗时：预估超时就不给数" },
-  { 文件: "lib/enterprise/reply-overdue.ts", 码: "Date.now() - 开始 > 最多毫秒", 理由: "量耗时" },
-  { 文件: "lib/home-cache.ts", 码: "值, 好: true }, Date.now())", 理由: "后台重数是异步做完的，缓存淘汰按做完那一下算" },
-  { 文件: "lib/request-log.ts", 码: "const 墙钟 = Date.now()", 理由: "写请求日志的时刻；参数 现在 是量耗时的单调钟" },
-  { 文件: "lib/project/org-rules-merge.ts", 码: "合上改动(现在, 合.改, new Date(), 选项)", 理由: "这里的 现在 是现行组织规则，不是时刻" },
+  { 文件: "lib/enterprise/reply-overdue.ts", 码: `const 开始 = ${真毫秒}`, 理由: "量耗时：预估超时就不给数" },
+  { 文件: "lib/enterprise/reply-overdue.ts", 码: `${真毫秒} - 开始 > 最多毫秒`, 理由: "量耗时" },
+  { 文件: "lib/home-cache.ts", 码: `值, 好: true }, ${真毫秒})`, 理由: "后台重数是异步做完的，缓存淘汰按做完那一下算" },
+  { 文件: "lib/request-log.ts", 码: `const 墙钟 = ${真毫秒}`, 理由: "写请求日志的时刻；参数 现在 是量耗时的单调钟" },
+  { 文件: "lib/project/org-rules-merge.ts", 码: `合上改动(现在, 合.改, ${真钟}, 选项)`, 理由: "这里的 现在 是现行组织规则，不是时刻" },
 ];
 
 const 全部 = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {

@@ -38,6 +38,7 @@ set_up=$(cut -d. -f1 /proc/uptime)
 # 中途被校时服务拨回去，后半截就没拨到：跑完再核一次，不对就红
 now=$(date +%s)
 [ "$now" -ge "$aim" ] || { echo "✗ 跑到一半钟被拨回了，这一段不算数"; exit 1; }
-# 定点可能把钟往回拨，被校时拨回真时间后反而更晚：再按开机时长核一次没有超出
-[ -z "$hour" ] || [ $((now - aim)) -le $(($(cut -d. -f1 /proc/uptime) - set_up + 120)) ] || { echo "✗ 跑到一半钟被拨走了，这一段不算数"; exit 1; }
+# 定点可能把钟往回拨，被校时拨回真时间后反而更晚：再按开机时长核一次，多走少走都不许超过 2 分钟
+drift=$((now - aim - ($(cut -d. -f1 /proc/uptime) - set_up)))
+[ -z "$hour" ] || [ "${drift#-}" -le 120 ] || { echo "✗ 跑到一半钟被拨走了，这一段不算数"; exit 1; }
 exit "$rc"
