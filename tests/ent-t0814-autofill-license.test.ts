@@ -9,7 +9,7 @@ import { 注入授权读取 } from "@/lib/capability";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 取画像建议 } from "@/lib/project/profile-suggest";
-import { 自动填入开着, 自动推进开着 } from "@/lib/agent/paste-autofill";
+import { 自动填入开着, 自动推进开着 } from "@/lib/biz-core/autofill-switch";
 import { 开关of } from "@/lib/enterprise/switch-table";
 import { 粘贴开关们 } from "@/lib/enterprise/paste-switches";
 

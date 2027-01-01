@@ -49,7 +49,8 @@ vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => (
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人.id, name: "测试人", role: mocks.当前人.role }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
-const { 粘贴直写后续, 自动填入键, 自动推进键, 自动填入开着, 自动推进开着 } = await import("@/lib/agent/paste-autofill");
+const { 粘贴直写后续, 自动填入键, 自动推进键 } = await import("@/lib/agent/paste-autofill");
+const { 自动填入开着, 自动推进开着 } = await import("@/lib/biz-core/autofill-switch");
 const { 撤回画像卡 } = await import("@/lib/agent/apply-project");
 
 const B = DEFAULT_BUSINESS as BusinessConfig;
