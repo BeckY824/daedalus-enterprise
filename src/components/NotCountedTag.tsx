@@ -9,9 +9,11 @@ import { 无效原因话, 醒目无效话, 未计入of, type 无效沟通原因 
  * 含 P-沟通-14 那 4 个只提示入口存进来的），在记录列表里标「未计入」，悬停按各自的原因说；只标二期启用时刻以后写入的。
  * 同一个原因文案 无效原因话 + 醒目无效话，和保存时的提示一句话不差
  */
-export function 未计入标({ 原因, testId }: { 原因: 无效沟通原因; testId?: string }) {
+export function 未计入标({ 原因, AI没看成, testId }: { 原因: 无效沟通原因; AI没看成?: boolean; testId?: string }) {
+  // 太短送了 AI 却没看成（超时、出错）：换成告诉人怎么办的一句，手机上点标签也出
+  const 没看成 = 原因 === "太短" && AI没看成;
   return (
-    <Tooltip title={`${无效原因话[原因]}。${醒目无效话}`}>
+    <Tooltip title={没看成 ? "AI 没看成，暂不算，补够字数就行" : `${无效原因话[原因]}。${醒目无效话}`} trigger={没看成 ? ["hover", "click"] : "hover"}>
       <Tag color="warning" variant="filled" data-testid={testId ?? "follow-not-counted"}>未计入</Tag>
     </Tooltip>
   );
@@ -27,8 +29,8 @@ export function AI算有效标({ testId }: { testId?: string }) {
 }
 
 /** 沟通行上的判定小标：判成不算有效出「未计入」，否则 AI 复核改判有效的出「AI 复核」（记录列表 / 客户页 / 项目页共用） */
-export function 沟通判定标({ 未计入, AI算有效, testId }: { 未计入?: 无效沟通原因; AI算有效?: boolean; testId?: string }) {
-  if (未计入) return <未计入标 原因={未计入} testId={testId} />;
+export function 沟通判定标({ 未计入, AI算有效, AI没看成, testId }: { 未计入?: 无效沟通原因; AI算有效?: boolean; AI没看成?: boolean; testId?: string }) {
+  if (未计入) return <未计入标 原因={未计入} AI没看成={AI没看成} testId={testId} />;
   return AI算有效 ? <AI算有效标 /> : null;
 }
 

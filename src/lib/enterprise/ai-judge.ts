@@ -93,6 +93,20 @@ export async function 读AI改有效们(行们: readonly { id: string; content: 
   return 出;
 }
 
+/** 这批沟通里因「太短」送过、AI 没看成（超时 / 出错）、指纹对得上的：「未计入」悬浮另说一句。同上一次查结论表 */
+export async function 读AI没看成们(行们: readonly { id: string; content: string | null | undefined }[], db: 读库 = prisma): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  if (!行们.length || !db.entFollowAiJudge) return 出;
+  const 正文们 = new Map(行们.map((x) => [x.id, x.content]));
+  try {
+    const 结们 = await 分段查([...正文们.keys()], (段) => db.entFollowAiJudge.findMany({ where: { followUpId: { in: 段 }, status: "未复核", note: AI短句未复核备注 }, select: { followUpId: true, hash: true } }));
+    for (const r of 结们) if (r.hash === 指纹(正文们.get(r.followUpId))) 出.add(r.followUpId);
+  } catch (e) {
+    if (!是表不存在(e)) { console.error("[AI复核] 读没看成失败：", e instanceof Error ? e.message.slice(0, 200) : e); throw e; }
+  }
+  return 出;
+}
+
 export async function 落AI复核(db: 读库 & Pick<Prisma.TransactionClient, "followUp">, followUpId: string, 正文: string, 结论: AI结论, 模型?: string | null, 原因?: string): Promise<boolean> {
   const 现 = await db.followUp.findUnique({ where: { id: followUpId }, select: { content: true } });
   if (!现 || 指纹(现.content) !== 指纹(正文)) return false;
