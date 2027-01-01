@@ -56,12 +56,12 @@ export async function 同线可选人(范围: { 客户?: readonly string[]; 项�
   return 按线列人(org, 数);
 }
 
-export type 人的线标 = 线名 | "两边都做" | null;
+export type 人的线标 = 线名 | "两边都做" | "没设" | null;
 export type 两线可选 = 同线可选 & { 线: Record<string, 人的线标> };
 
 /**
  * T-1752 跨线转让：两条线的人都列，各带自己的线；对象一批里两条线都有也照列、不给话。非企业版 = 不筛。
- * 组织里成员的线空着 = 两边都做（EntMember.line）；连业务角色都没设的人说不上做哪条线 = null。
+ * 两边都做认单独那一格（T-1755），线空着又没勾的是没设；连业务角色都没设的人说不上做哪条线 = null。
  */
 export async function 两线可选人(范围: { 客户?: readonly string[]; 项目?: readonly string[] }, 页面客户?: 页面客户型): Promise<两线可选> {
   const org = await 权限组织();
@@ -69,7 +69,7 @@ export async function 两线可选人(范围: { 客户?: readonly string[]; 项�
   const 数 = { 内贸: 0, 外贸: 0 };
   for (const l of (await 线们of(org, 范围, 页面客户)).values()) if (l) 数[l]++;
   const 线: Record<string, 人的线标> = {};
-  for (const [id, m] of org.成员) 线[id] = 接手人的线(org, id) ?? (m.角色们.length ? "两边都做" : null);
+  for (const [id, m] of org.成员) 线[id] = 真两边(org, id) ? "两边都做" : 接手人的线(org, id) ?? (m.角色们.length ? "没设" : null);
   return { 可选: [...org.成员.keys()], 线, 话: null, 各线数: 数 };
 }
 
