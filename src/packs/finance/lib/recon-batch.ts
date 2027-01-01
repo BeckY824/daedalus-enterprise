@@ -7,7 +7,7 @@
  *   - 撤回倒着来，只还「现在仍是当时写进去的」那几组；后来被改过、被确认、提成已固定的留着并列出。
  *   - 批次表里只有编号和值：plan = 步骤，note = 没写成的，report = 数目和没打算写的格、行，finishedAt = 最近一次进度（写完后就是写完时刻），mapping = 执行号。没有客户名、订单名、备注。
  */
-import { 红冲清零号们 } from "@/packs/finance/lib/red-zero";
+import { 红冲清零号们 } from "@/packs/finance/lib/red-zero"; import { 事务里读 } from "@/lib/pack-read";
 import { 照记的红字, type 照记红字 } from "@/packs/finance/lib/recon-red";
 import { randomUUID } from "node:crypto";
 import type { EntImportBatch, Prisma } from "@/generated/prisma";
@@ -54,7 +54,7 @@ async function 占住(tx: 包库型<"财务">, 自己?: string): Promise<string 
   const 别的 = await tx.entImportBatch.findMany({ where: { kind: "recon", ...在动的, ...(自己 ? { id: { not: 自己 } } : {}) }, select: { id: true, userId: true, status: true, createdAt: true, finishedAt: true } });
   const 忙 = 别的.find(还新);
   if (忙) {
-    const 谁 = 忙.userId ? (await tx.user.findUnique({ where: { id: 忙.userId }, select: { name: true } }))?.name : null;
+    const 谁 = 忙.userId ? (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: 忙.userId }, select: { name: true } }))?.name : null;
     return `${谁 ?? "有人"}正在${忙.status === "applying" ? "写入" : "撤回"}一批核对表（批次 ${忙.id}），等它完了再来`;
   }
   for (const b of 别的) await tx.entImportBatch.updateMany({ where: { kind: "recon", ...在动的, id: b.id }, data: { mapping: null } });
@@ -346,7 +346,7 @@ async function 撤一步(me: 操作人, s: 步, i: number, 照: 快照, 说: str
 async function 整步不能撤(tx: 包库型<"财务">, s: 步, 照: 快照, 现: 现状): Promise<string | null> {
   if (照.组.includes("固定的提成")) return "补底价那一刻固定了提成，由系统管理员撤销确认后再改";
   if (["结算", "补底价", "已开票"].includes(s.类) && ((现.项.已确认 && !照.已确认) || (现.项.固定 && !照.固定))) return 先撤确认话;
-  if (s.类 === "可开票" && (await tx.project.count({ where: { AND: [{ id: s.行编号 }, 开票条件.已开(await 红冲清零号们(tx))] } }))) return "写入后这一单已经开过票，可开票金额留着现在的";
+  if (s.类 === "可开票" && (await 事务里读("财务", "项目", tx).project.count({ where: { AND: [{ id: s.行编号 }, 开票条件.已开(await 红冲清零号们(tx))] } }))) return "写入后这一单已经开过票，可开票金额留着现在的";
   if (s.实体 === "回款" && 现.列.confirmedAt !== null) return "写入后这笔回款已确认，先由系统管理员撤销回款确认";
   if (s.类 === "合同" && 现.列.status !== "生效") return "这份合同后来作废了";
   if (s.实体 !== "发票") return null;

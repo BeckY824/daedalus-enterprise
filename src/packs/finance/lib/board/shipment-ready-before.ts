@@ -1,5 +1,5 @@
 /** 点「货已备好」之前项目备货状态、备着的货是什么（T-1194）：撤销时照它还原。记在操作日志里 */
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 读备着的货, type 备着的 } from "@/packs/finance/lib/board/shipment-gate";
 import type { 包库型 } from "@/lib/pack-db";
 
@@ -9,7 +9,7 @@ type 事务 = 包库型<"财务">;
 const 头 = (单号: string) => JSON.stringify({ 单号 }).slice(0, -1) + ",";
 
 export async function 读点前(tx: 事务, projectId: string): Promise<点前> {
-  const p = await 看全部(() => tx.project.findUnique({ where: { id: projectId }, select: { stockStatus: true } }));
+  const p = await 看全部(() => 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { stockStatus: true } }));
   const 记 = await 读备着的货(tx, projectId);
   return { 备货: p?.stockStatus ?? null, 备着: 记 && { 货: 记.货, 单: 记.单 } };
 }

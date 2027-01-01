@@ -2,7 +2,7 @@
  * 退款单的后半程（T-1074）：撤销回款确认时怎么办、确认、作废、撤销确认。建单在 stage-db.ts 的 退多收。
  * 确认只减实收、不动应收，原到账行不改；日志和给负责人的通知不写金额。总开关关着全部拒。
  */
-import { 读人员 } from "@/lib/pack-read";
+import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -149,7 +149,7 @@ async function 办(
   return 按单办(me, org, 单0.projectId, () => 查完再写((tx) => 看全部(async (): Promise<结果> => {
     const 单 = await tx.entRefund.findUnique({ where: { id } });
     if (!单) return 拒(退款话.不在);
-    const p = await tx.project.findUnique({ where: { id: 单.projectId }, select: { id: true, name: true, ownerId: true, pooledAt: true, deletedAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: 单.projectId }, select: { id: true, name: true, ownerId: true, pooledAt: true, deletedAt: true } });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (p.pooledAt) return 拒(退款话.公海);
     const 错 = await 做(tx, 单, p, 老);

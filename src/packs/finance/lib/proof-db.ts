@@ -16,7 +16,7 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
-import { 读项目, 读附件 } from "@/lib/pack-read";
+import { 事务里读, 读项目, 读附件 } from "@/lib/pack-read"; import { 包没装 } from "@/lib/packs-off";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
@@ -109,8 +109,8 @@ export { 能看凭证, 能写发票, 能传回款凭证, 能确认回款, 能撤
  * 开关关着一律 false = 和以前一样只有负责人、老板、主管能记。负责人本来就能管的不走这条
  */
 export async function 财务能管回款(db: { project: typeof prisma.project }, me: 谁, org: 组织 | null, projectId: string): Promise<boolean> {
-  if (!凭证开着()) return false;
-  const p = await db.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
+  if (!凭证开着() || 包没装("财务")) return false;
+  const p = await 事务里读("财务", "项目", db).project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
   return !!p && 能确认回款(me, org, 项目权限(p));
 }
 
@@ -163,7 +163,7 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
   // 对开票申请（T-1056）：总开关关着不认
   const 申请号 = 财务板块开着() ? String((x as { askId?: unknown } | null)?.askId ?? "") : "";
   const 写 = () => 凭证写(() => 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p) return 拒(项目不在话);
     const 挡 = 发票权限(me, h.org, p);
     if (挡) return 拒(挡);
@@ -293,7 +293,7 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
     // 财务板块：一张发票分给几单的整张一起作废，有一行动不了就整张不动
     const 别行 = 财务板块开着() && !i.voidedAt ? await 同号别行们(tx, i) : [];
     for (const o of 别行) {
-      const 单 = (await 看已删(() => 看全部(() => tx.project.findUnique({ where: { id: o.projectId }, select: { ...项目选, customer: { select: { pool: { select: { customerId: true } } } } } }))))!;
+      const 单 = (await 看已删(() => 看全部(() => 事务里读("财务", "项目", tx).project.findUnique({ where: { id: o.projectId }, select: { ...项目选, customer: { select: { pool: { select: { customerId: true } } } } } }))))!;
       const 话 = 发票权限(me, h.org, 单);
       if (话) return 拒(整张动不了话(单, 单.deletedAt ? "在回收站" : 话));
     }
@@ -397,7 +397,7 @@ export async function 传凭证附件(me: 凭证操作人, 挂: 凭证挂在, �
     const 说明 = 凭证不收说明(名, 文件.mime) ?? 不收说明(名, 文件.mime, { projectId: 父.p.id });
     if (说明) return 拒(说明);
     const 键 = "paymentId" in 挂 ? { paymentId: 父.回款!.id } : { invoiceId: 父.发票!.id };
-    if ((await tx.attachment.count({ where: 键 })) >= 每条最多) return 拒("附件太多了");
+    if ((await 事务里读("财务", "附件", tx).attachment.count({ where: 键 })) >= 每条最多) return 拒("附件太多了");
     const a = await 存附件(tx, { 挂在: { projectId: 父.p.id, ...键 } as unknown as { projectId: string }, name: 名, mime: 文件.mime, 字节: 文件.字节, width: 文件.width, height: 文件.height, userId: me.id });
     await 记日志(tx, me, "proof-upload", 父.p, "传了一个凭证附件", { 附件: a.id, ...键, name: 名 });
     return { ok: true as const, 附件: a };
@@ -409,7 +409,7 @@ export async function 删凭证附件(me: 凭证操作人, attachmentId: string)
   const h = await 头("Attachment");
   if ("ok" in h) return h;
   const 结果 = await 凭证写(() => 查完再写(async (tx) => {
-    const a = await tx.attachment.findUnique({ where: { id: String(attachmentId ?? "") }, select: { id: true, userId: true, paymentId: true, invoiceId: true, name: true, returnedAt: true } });
+    const a = await 事务里读("财务", "附件", tx).attachment.findUnique({ where: { id: String(attachmentId ?? "") }, select: { id: true, userId: true, paymentId: true, invoiceId: true, name: true, returnedAt: true } });
     if (!a || (!a.paymentId && !a.invoiceId)) return 拒(附件不在话);
     const 父 = await 找父(tx, a.paymentId ? { paymentId: a.paymentId } : { invoiceId: a.invoiceId! });
     if (!父) return 拒(附件不在话);
@@ -490,7 +490,7 @@ export async function 退回凭证(me: 凭证操作人, attachmentId: string, �
   const 判 = 手填 ? 核手填原因(说, 手填, "凭证退回") : 规整原因(说, 退回原因选项); if (!判.ok) return 拒(判.error);
   const 待归: string[] = [];
   const 结果 = await 凭证写(() => 查完再写(async (tx) => {
-    const a = await tx.attachment.findUnique({ where: { id: String(attachmentId ?? "") }, select: { id: true, userId: true, paymentId: true, name: true, returnedAt: true } });
+    const a = await 事务里读("财务", "附件", tx).attachment.findUnique({ where: { id: String(attachmentId ?? "") }, select: { id: true, userId: true, paymentId: true, name: true, returnedAt: true } });
     if (!a || !a.paymentId) return 拒(附件不在话);
     const 父 = await 找父(tx, { paymentId: a.paymentId });
     if (!父?.回款) return 拒(附件不在话);
@@ -563,7 +563,7 @@ export async function 确认回款(me: 凭证操作人, paymentId: string, 现�
     if (!回款已确认(r)) {
       // 面板和待办行带着点开时看到的数来确认：变了就拒（同合同待重审那一支）
       if (看到的钱 && (看到的钱.金额 !== r.amount || 看到的钱.币种 !== r.currency)) return 拒(金额改过话);
-      const 有效 = await tx.attachment.count({ where: { paymentId: r.id, returnedAt: null } });
+      const 有效 = await 事务里读("财务", "附件", tx).attachment.count({ where: { paymentId: r.id, returnedAt: null } });
       if (有效 === 0) {
         // 「平台结算，已查账」只有平台单能选
         const 平台单 = 财务板块开着() && !!(await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true } }))?.platformOrder;

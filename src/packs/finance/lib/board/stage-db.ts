@@ -3,7 +3,7 @@
  * 算钱全走 money.ts。总开关关着每个入口第一句就返回，一次库都不查。
  * 系统带出来的写（调平、冲抵、事件）跟在已经判过权限的动作后面：能办财务的人走 按身份写，其余走他自己平时的写权限。
  */
-import { 读项目 } from "@/lib/pack-read";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 到卡, 付款阶段落点 } from "@/lib/project/proof-card";
 import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { 查完再写 } from "@/lib/check-then-write";
@@ -482,7 +482,7 @@ export async function 存付款阶段(me: 阶段操作人, projectId: string, �
   if (!认.ok) return 认;
   行们 = 认.行们;
   const 跑 = () => 查完再写(async (tx): Promise<{ ok: true } | 错> => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (!能改(me, org, p)) return 拒(阶段话.不能改);
     if (p.pooledAt) return 拒(公海话);

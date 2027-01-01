@@ -2,7 +2,7 @@
  * 节点走进订单「生产备货」这一刻建一张待备货的发货单并请生产备货（T-1056，定稿二-9 第 1 步：不等负责人先提）。
  * 只管「走进来」：启用前就停在这里的老单没有这一刻，不进任何人的待办；退回来的也不算。总开关关着一次不查不写
  */
-import { 通知文字打码, 通知里的项目名 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码, 通知里的项目名 } from "@/lib/enterprise/notice-mask"; import { 事务里读 } from "@/lib/pack-read";
 import { randomUUID } from "node:crypto";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
@@ -35,7 +35,7 @@ export async function 进生产备货建发货单(tx: 包库型<"财务">, proje
   await 系统写(() => 看全部(async () => {
     // 有在走的、或已经发过签收过的（退回来重走不再建空单，真要再发由负责人点「需要发货」）
     if (await tx.entShipment.count({ where: { projectId, status: { not: "已取消" } } })) return;
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { stockStatus: true, name: true, customer: { select: { id: true, name: true, shortName: true, customerNo: true } } } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { stockStatus: true, name: true, customer: { select: { id: true, name: true, shortName: true, customerNo: true } } } });
     if (!p) return;
     const 末 = await tx.entShipment.findFirst({ where: { projectId }, orderBy: { seq: "desc" }, select: { seq: true } });
     const 备了 = !(await 还要备货(tx, projectId, null));

@@ -1,5 +1,5 @@
 /** 销售订单号（T-1056，定稿二-11）：负责人或财务都能填、不必填，最长 50 字，空 = 清掉 */
-import { 包库 } from "@/lib/pack-db";
+import { 包库 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -17,7 +17,7 @@ const 拒 = (error: string) => ({ ok: false as const, error });
 export async function 存销售订单号(me: 谁 & { name: string }, projectId: unknown, 号: unknown, 看到的?: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!财务板块开着()) return 拒("财务板块没打开");
   const org = await 读组织();
-  const 找 = (db: Pick<typeof prisma, "project">) => 看全部(() => db.project.findFirst({ where: { id: String(projectId ?? ""), deletedAt: null }, select: { id: true, name: true, ownerId: true, pooledAt: true } }));
+  const 找 = (db: Pick<typeof prisma, "project">) => 看全部(() => 事务里读("财务", "项目", db).project.findFirst({ where: { id: String(projectId ?? ""), deletedAt: null }, select: { id: true, name: true, ownerId: true, pooledAt: true } }));
   const p = await 找(prisma);
   if (!p) return 拒("项目不在了，或者你看不到它");
   const 财 = 能办("财务", me, org) || (!!org && 是系统管理员(me, org));

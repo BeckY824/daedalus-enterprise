@@ -3,7 +3,7 @@
  * 无定金、订单确认认项目负责人（和系统管理员）；退回、请重传认财务。总开关关着读法回 null、动作全拒。
  * 页面看到的订单数（版）跟库里对不上就拒，别人改过的不盖。
  */
-import { 读附件 } from "@/lib/pack-read";
+import { 事务里读, 读附件 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -74,7 +74,7 @@ const 订单列 = { platformOrder: true, noDeposit: true, orderAmount: true, ord
 type 订单行 = Prisma.EntProjectFinanceGetPayload<{ select: typeof 订单列 }> | null;
 const 版of = (f: 订单行) => JSON.stringify([f?.orderAmount ?? null, f?.orderCurrency ?? null, f?.orderConfirmAt?.getTime() ?? null]);
 
-const 找项目 = (db: 库, id: unknown) => 看全部(() => db.project.findFirst({ where: { id: String(id ?? ""), deletedAt: null }, select: { ...项目选, ...订单金额列 } }));
+const 找项目 = (db: 库, id: unknown) => 看全部(() => 事务里读("财务", "项目", db).project.findFirst({ where: { id: String(id ?? ""), deletedAt: null }, select: { ...项目选, ...订单金额列 } }));
 const 读订单 = (db: 库, projectId: string) => 看全部(() => db.entProjectFinance.findUnique({ where: { projectId }, select: 订单列 }));
 const 是本单负责人 = (me: 谁, p: 项目, org: 组织 | null) => (!p.pooledAt && p.ownerId === me.id) || (!!org && 是系统管理员(me, org));
 /** 订单确认件：项目附件里「其它」那一格（合同、方案、改价截图、回款和发票凭证都不算） */
@@ -82,7 +82,7 @@ const 件条件 = (projectId: string) => ({ projectId, OR: [{ tag: null }, { tag
 async function 有合同(db: 库, p: 项目): Promise<boolean> {
   return 填了合同金额(取项目合同金额(p).数) || (await 看全部(() => db.entProjectContract.count({ where: { projectId: p.id, status: "生效" } }))) > 0;
 }
-const 有首份合同 = async (db: 库, p: 项目) => (await 有合同(db, p)) || (await 看全部(() => db.attachment.count({ where: { projectId: p.id, tag: "合同" } }))) > 0;
+const 有首份合同 = async (db: 库, p: 项目) => (await 有合同(db, p)) || (await 看全部(() => 事务里读("财务", "附件", db).attachment.count({ where: { projectId: p.id, tag: "合同" } }))) > 0;
 
 const 最近一条 = (db: Pick<包库型<"财务">, "auditLog">, projectId: string, 动作: string[]) =>
   看全部(() => db.auditLog.findFirst({ where: { entity: "Project", entityId: projectId, ...(动作.length ? { OR: 动作.map((action) => ({ action })) } : { id: { in: [] } }) }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, detail: true, at: true } }));
@@ -193,7 +193,7 @@ export async function 确认订单(me: 操作人, projectId: string, x: { amount
     if (f?.platformOrder) return 拒(平台单话);
     if (await 有合同(tx, 现行)) return 拒(取项目合同金额(现行).数 === 0 && !现行.result && !f?.orderConfirmAt ? 零合同话 : 有合同话);
     if (f?.orderConfirmAt) return 拒("已经确认过了，要改请财务退回");
-    if (!(await 看全部(() => tx.attachment.count({ where: 件条件(p.id) })))) return 拒("先传订单确认件");
+    if (!(await 看全部(() => 事务里读("财务", "附件", tx).attachment.count({ where: 件条件(p.id) })))) return 拒("先传订单确认件");
     if (amount > 0) {
       const 低 = await 查低价(tx, p.id, 单笔(amount, currency), (f?.orderAmount ?? 0) > 0 ? 单笔(f!.orderAmount, f!.orderCurrency ?? currency) : null);
       if (低) return 拒(低);

@@ -9,7 +9,7 @@
  * 「签约日期在打开前」三条同时满足才算：建在打开前；按北京日严格早于打开那天（当天签的靠合同、节点记录认）；
  * 打开前就填下的（改动记录查得到第一次写成早日期是在打开后 = 不算；没记录可查按前两条）
  */
-import { 包库, type 包库型 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -32,7 +32,7 @@ const 全 = <T,>(fn: () => Promise<T>) => 看全部(() => 看已删(fn));
 /** 节点记录里和某一段节点沾边的（两道拦、方案敲定的建议价共用）：打开前就沾过 / 沾过 / 有「从外面进来」的那一下 / 最早那一下本来就在里面 */
 async function 沾节点(ids: readonly string[], 在内: (phase: string | null, node: string | null) => boolean, 条件: Prisma.ProjectNodeLogWhereInput[], 开: Date, db: Pick<读库, "projectNodeLog">) {
   const 前沾 = new Set<string>(), 沾过 = new Set<string>(), 进过 = new Set<string>(), 本在 = new Set<string>();
-  for (const r of await 分段查(ids, (s) => 全(() => db.projectNodeLog.findMany({ where: { projectId: { in: s }, kind: "node", ...(条件.length ? { OR: 条件 } : { id: { in: [] } }) }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { projectId: true, at: true, fromPhase: true, fromNode: true, toPhase: true, toNode: true } })))) {
+  for (const r of await 分段查(ids, (s) => 全(() => 事务里读("财务", "项目", db).projectNodeLog.findMany({ where: { projectId: { in: s }, kind: "node", ...(条件.length ? { OR: 条件 } : { id: { in: [] } }) }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { projectId: true, at: true, fromPhase: true, fromNode: true, toPhase: true, toNode: true } })))) {
     const 从 = 在内(r.fromPhase, r.fromNode), 到 = 在内(r.toPhase, r.toNode);
     if (从 && !沾过.has(r.projectId)) 本在.add(r.projectId);
     沾过.add(r.projectId);
@@ -56,7 +56,7 @@ export async function 方案敲定老单们(projectIds: readonly string[], db: P
   const 开 = await 启用时间(db);
   if (!开) return new Set();
   const 名们 = 同名们("方案敲定");
-  const 项目们 = await 分段查(projectIds, (s) => 全(() => db.project.findMany({ where: { id: { in: s }, ...(名们.length ? { OR: 名们.map((n) => ({ node: n })) } : { id: { in: [] } }) }, select: { id: true, createdAt: true } })));
+  const 项目们 = await 分段查(projectIds, (s) => 全(() => 事务里读("财务", "项目", db).project.findMany({ where: { id: { in: s }, ...(名们.length ? { OR: 名们.map((n) => ({ node: n })) } : { id: { in: [] } }) }, select: { id: true, createdAt: true } })));
   const { 前沾, 进过, 本在 } = await 沾节点(项目们.map((p) => p.id), (_, node) => !!node && 名们.includes(node), 名们.flatMap((n) => [{ toNode: n }, { fromNode: n }]), 开, db);
   return new Set(项目们.filter((p) => 前沾.has(p.id) || (p.createdAt <= 开 && (本在.has(p.id) || !进过.has(p.id)))).map((p) => p.id));
 }
@@ -90,7 +90,7 @@ async function 取(projectIds: readonly string[], db: 读库): Promise<{ 出: Ma
     if (!x.首次签约 || r.createdAt < x.首次签约) x.首次签约 = r.createdAt;
   }
   const 记过 = new Set<string>();
-  for (const r of await 分段查(ids, (s) => 全(() => db.projectNodeLog.findMany({ where: { projectId: { in: s }, kind: "node", toPhase: "订单" }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { projectId: true, at: true, fromPhase: true } })))) {
+  for (const r of await 分段查(ids, (s) => 全(() => 事务里读("财务", "项目", db).projectNodeLog.findMany({ where: { projectId: { in: s }, kind: "node", toPhase: "订单" }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { projectId: true, at: true, fromPhase: true } })))) {
     if (记过.has(r.projectId)) continue;
     记过.add(r.projectId);
     出.get(r.projectId)!.首次进订单 = r.fromPhase === "订单" ? 很早 : r.at;
@@ -99,7 +99,7 @@ async function 取(projectIds: readonly string[], db: 读库): Promise<{ 出: Ma
   const 在内 = (phase: string | null, node: string | null) => phase === "订单" || (!!node && 首款名们.includes(node));
   // 节点记录里和首款到账（及以后）沾边的
   const { 前沾, 沾过, 进过 } = await 沾节点(ids, 在内, [{ toPhase: "订单" }, { fromPhase: "订单" }, ...首款名们.flatMap((n) => [{ toNode: n }, { fromNode: n }])], 开, db);
-  const 项目们 = await 分段查(ids, (s) => 全(() => db.project.findMany({ where: { id: { in: s } }, select: { id: true, phase: true, node: true, result: true, contractStatus: true, signDate: true, createdAt: true } })));
+  const 项目们 = await 分段查(ids, (s) => 全(() => 事务里读("财务", "项目", db).project.findMany({ where: { id: { in: s } }, select: { id: true, phase: true, node: true, result: true, contractStatus: true, signDate: true, createdAt: true } })));
   const 开日 = beijingDay(开);
   const 日期在前 = 项目们.filter((p) => p.createdAt <= 开 && p.signDate && beijingDay(p.signDate) < 开日).map((p) => p.id);
   // 只有打开后才从外面进订单的单，「改到 订单，签约日期 …」那条才可能是推进弹窗第一次写下的

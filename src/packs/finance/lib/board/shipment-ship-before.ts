@@ -1,5 +1,5 @@
 /** 点「已发货」时带出去了什么（T-1386）：撤回时照它还原。记在操作日志里，写法同 shipment-ready-before */
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 读备着的货, type 备着的 } from "@/packs/finance/lib/board/shipment-gate";
 import { 写项目货 } from "@/packs/finance/lib/board/shipment-write";
 import type { 包库型 } from "@/lib/pack-db";
@@ -12,7 +12,7 @@ type 事务 = 包库型<"财务">;
 
 /** 写项目之前读 */
 export async function 读发前(tx: 事务, projectId: string): Promise<{ 原: 项目货; 备着: 备着的 | null }> {
-  const 原 = await 看全部(() => tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { logisticsStatus: true, trackingNo: true } }));
+  const 原 = await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: projectId }, select: { logisticsStatus: true, trackingNo: true } }));
   const 记 = await 读备着的货(tx, projectId);
   return { 原, 备着: 记 && { 货: 记.货, 单: 记.单 } };
 }

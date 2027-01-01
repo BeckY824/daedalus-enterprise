@@ -4,7 +4,7 @@
  *   - 标品：产品需求非空且每一项都是固定的三类标品（认默认名和这三个固定选项现在的叫法）
  * 调用方自己先看财务板块开关：关着不该进来
  */
-import { beijingDay } from "@/lib/business-clock";
+import { beijingDay } from "@/lib/business-clock"; import { 事务里读 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -47,6 +47,6 @@ export function 底价情况(projectId: string, db: 单库): Promise<底价情�
 }
 
 async function 读底价情况(projectId: string, db: 单库): Promise<底价情况 | null> {
-  const p = await 看全部(() => 看已删(() => db.project.findUnique({ where: { id: projectId }, select: { id: true, importBatch: true, importedAt: true, createdAt: true, productNeeds: true } })));
+  const p = await 看全部(() => 看已删(() => 事务里读("财务", "项目", db).project.findUnique({ where: { id: projectId }, select: { id: true, importBatch: true, importedAt: true, createdAt: true, productNeeds: true } })));
   return p ? (await 底价情况们([p], db)).get(p.id)! : null;
 }

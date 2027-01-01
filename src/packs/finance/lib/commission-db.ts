@@ -9,7 +9,7 @@
  *   - 看提成卡：上面这些人 + 已进组的组员 + 管理员（只读）+ 负责人的直属上级、虚线上级
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
-import { 补底价键 } from "@/lib/project/rate-keys"; import { 只有总管理能改话 } from "@/lib/project/commission-rate-words";
+import { 补底价键 } from "@/lib/project/rate-keys"; import { 只有总管理能改话 } from "@/lib/project/commission-rate-words"; import { 事务里读 } from "@/lib/pack-read";
 import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
 import { 底价名, 结算底价名 } from "@/lib/project/settle-names";
 import { randomUUID } from "node:crypto";
@@ -119,7 +119,7 @@ export async function 读提成比例(): Promise<三套提成比例> {
 /** 能不能给这个人配：组织里（在职）的人；停用的人只限已经单设过的（改、换口径，T-1483） */
 export async function 可配的人(db: Pick<包库型<"财务">, "user">, org: { 成员: ReadonlyMap<string, unknown> }, userId: string, 按人: 按人提成比例): Promise<boolean> {
   if (org.成员.has(userId)) return true;
-  return Object.hasOwn(按人, userId) && (await db.user.findUnique({ where: { id: userId }, select: { active: true } }))?.active === false;
+  return Object.hasOwn(按人, userId) && (await 事务里读("财务", "人员", db).user.findUnique({ where: { id: userId }, select: { active: true } }))?.active === false;
 }
 
 /** 按人单设的比例；停用的人的单设照样算（T-1479） */
@@ -199,7 +199,7 @@ export function 本人填底价(me: 谁, p: { ownerId: string; pooledAt?: Date |
 export async function 财务能写底价(db: Pick<包库型<"财务">, "user">, ownerId: string, c: { basePrice: number | null; updatedById: string | null } | null | undefined, org: 组织 | null): Promise<boolean> {
   if (有效底价(c?.basePrice) == null) return true;
   if (!c?.updatedById || c.updatedById === ownerId) return false;
-  const 记录人 = await db.user.findUnique({ where: { id: c.updatedById }, select: { id: true, role: true } });
+  const 记录人 = await 事务里读("财务", "人员", db).user.findUnique({ where: { id: c.updatedById }, select: { id: true, role: true } });
   return !!记录人 && 能填结算(记录人, org);
 }
 
@@ -298,7 +298,7 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
       const 冲 = 会冲掉公式(x, 前, 看到的版本of(格of(公式们, userId))); // 不拦的话会当场按结算金额补固定（T-0699）
       if (!冲 && ((x.溢价比例 === undefined && x.溢价分档 === undefined) || (!前?.溢价分档 && !前?.溢价分档坏 && !后?.溢价分档))) continue; // 两边都是单一比例：照旧按项合并，后存生效（T-0745）
       if (!冲 && 看到的溢价对得上(x.看到的, 前)) continue;
-      const 名 = (await tx.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "有一个人";
+      const 名 = (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "有一个人";
       return { ok: false as const, error: `${名}的${冲 ?? "溢价比例"}刚被别人改过，没存；请刷新页面再改` };
     }
     if (!改了.length) return { ok: true as const, 变了: false, 改了, 补固定: [] as 补固定条[] };
@@ -367,7 +367,7 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
   const 财务写 = 结算开着() && 能填结算(me, org);
   const 包 = <T,>(f: () => Promise<T>) => (财务写 ? 结算写(() => 看全部(f)) : f());
   const 果 = await 包(() => 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目字段of() });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目字段of() });
     if (!p) return 项目不在;
     const 口径 = (await 事务里负责人的口径(tx, p.ownerId)).底价视同;
     const 拒 = 不能写底价话(me, p, org, 口径);
@@ -403,7 +403,7 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
     if (订单底价) {
       await tx.auditLog.create({
         data: {
-          userId: me.id, userName: me.name ?? (await tx.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "", action: 补底价动作, entity: "Project", entityId: p.id, at: 现在,
+          userId: me.id, userName: me.name ?? (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "", action: 补底价动作, entity: "Project", entityId: p.id, at: 现在,
           summary: `项目「${p.name}」补${结算底价名}${固定了 ? "（提成已按它固定）" : ""}`,
           detail: JSON.stringify({ 改前: { 底价: 前, 币种: 有?.basePriceCurrency ?? null }, 改后: { 底价: 值, 币种: 币 }, 固定了提成: 固定了, 负责人: p.ownerId }),
         },
@@ -441,7 +441,7 @@ export async function 更正实际提成(me: 谁, projectId: string, 金额: unk
   const 后 = 两位(金额 as number);
   const 说 = (原因 as string).trim();
   return 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ...项目字段of(), commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: { ...项目字段of(), commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
     if (!p) return 项目不在;
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id } });
     if (p.result === 异常结局) return { ok: false as const, error: "项目是异常状态，提成不计，不能更正；改回进程后再改" };
@@ -472,7 +472,7 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
   if (!有规矩("财务")) return 没开企业版;
   const org = await 读组织();
   return 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ...项目字段of(), commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: { ...项目字段of(), commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
     if (!p) return 项目不在;
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedOwnerId: true, fixedTotal: true, fixedShares: true } });
     const 归 = 提成负责人(p.ownerId, c);
@@ -518,7 +518,7 @@ export async function 算固定(tx: 包库型<"财务">, projectId: string, 此�
   const c = 设 ? 设 : 有;
   // 每人选结算口径没开：和改前一字不差（没底价不动）；开着时「结算金额」口径不需要底价，下面按口径判
   if (!结算口径开关().每人选 && (!c || 有效底价(c.basePrice) == null)) return { 因: 没固定原因.没底价 };
-  const 开 = 结算开着(), p0 = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, currency: true, contractAmount: true, contractCurrency: true, ownerId: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true, ...(开 ? { ...结算金额列, settleConfirmedAt: true } : {}) } }) as
+  const 开 = 结算开着(), p0 = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { amount: true, currency: true, contractAmount: true, contractCurrency: true, ownerId: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true, ...(开 ? { ...结算金额列, settleConfirmedAt: true } : {}) } }) as
     | (Record<string, unknown> & { amount: number; currency: string; contractAmount: number | null; contractCurrency: string | null; ownerId: string; commissionOfflineSettledAt: Date | null; commissionOfflinePendingAt: Date | null; result: string | null; settleAmount?: number | null; settleCurrency?: string | null; settleStatus?: string | null; settleConfirmedAt?: Date | null })
     | null;
   if (!p0) return { 因: 项目不在.error };
@@ -594,11 +594,11 @@ function 补发文案(项目名: string, result: string | null): string {
  */
 export async function 提醒补底价(tx: Pick<包库型<"财务">, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectId: string, 选: { 补发?: boolean; 不发本人?: boolean; 这次是导入?: boolean } = {}): Promise<number> {
   if (!有规矩("财务")) return 0;
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
   if (!p || p.phase !== "订单" || p.deletedAt || p.awaitAssignAt || p.pooledAt || !p.ownerId) return 0;
   // 异常状态（E-789）、线下结清 / 待判定（E-566）不计提成：不催；改回进程、撤标记、选了系统算再发（同一项目只发一次）
   if (不催底价(p) || (选.这次是导入 ?? await 是导入单不计(tx, projectId))) return 0;
-  const u = await tx.user.findUnique({ where: { id: p.ownerId }, select: { active: true, role: true } });
+  const u = await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: p.ownerId }, select: { active: true, role: true } });
   if (!u?.active) return 0;
   const c = await tx.entCommission.findUnique({ where: { projectId }, select: { basePrice: true, fixedAt: true } });
   if (c?.fixedAt || 有效底价(c?.basePrice) != null) return 0;
@@ -651,7 +651,7 @@ export async function 分到人补底价提醒(tx: Pick<包库型<"财务">, "pr
   if (!有规矩("财务") || !projectIds.length) return 0;
   // 「财务管理」开着：老订单批量移交 / 换人 / 领公海不给财务和新负责人刷提醒，新负责人看项目头部「没填底价」（只在进订单那一刻、导入直接建在订单时发）
   if (结算开着()) return 0;
-  const 订单们 = (await 分段查(projectIds, (段) => tx.project.findMany({ where: { id: { in: 段 }, phase: "订单" }, select: { id: true } }))).map((x) => x.id);
+  const 订单们 = (await 分段查(projectIds, (段) => 事务里读("财务", "项目", tx).project.findMany({ where: { id: { in: 段 }, phase: "订单" }, select: { id: true } }))).map((x) => x.id);
   let 新 = 0;
   for (const id of 订单们) 新 += await 提醒补底价(tx, id, { 补发: true });
   return 新;
@@ -697,12 +697,12 @@ async function 退出订单退结算确认(
   tx: 包库型<"财务">, projectId: string,
   从: { phase: string; node: string }, 到: { phase: string; node: string }, 操作人: { id: string }, at: Date | undefined,
 ): Promise<void> {
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, settleStatus: true, settleAmount: true, settleCurrency: true, settleConfirmedById: true, settleConfirmedAt: true } });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, settleStatus: true, settleAmount: true, settleCurrency: true, settleConfirmedById: true, settleConfirmedAt: true } });
   if (p?.settleStatus !== "已确认") return;
   const 改 = await tx.project.updateMany({ where: { id: projectId, settleStatus: "已确认" }, data: { settleStatus: "待确认", settleConfirmedById: null, settleConfirmedAt: null } });
   if (!改.count) return;
   await tx.entNotice.updateMany({ where: { dedupeKey: { startsWith: `settle-todo:${projectId}:` } }, data: { readAt: null } }); // T-1237：确认退回了
-  const u = await tx.user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
+  const u = await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
   const 位 = (x: { phase: string; node: string }) => `${x.phase}·${x.node}`;
   await tx.auditLog.create({
     data: {
@@ -718,7 +718,7 @@ async function 退出订单退结算确认(
  * 没固定是不是卡在溢价分档上（没固定的原因 用，调用前已排除没底价、币种对不上、异常这些）：分档坏 / 缺汇率（带币种）；都不是 = null
  */
 export async function 分档卡在哪(db: Pick<包库型<"财务">, "project" | "entCommission" | "setting" | "entMember" | "user" | "entProjectFx">, projectId: string, /** 确认之前预告用 */ 当已确认 = false): Promise<{ 种: "分档坏" } | { 种: "缺汇率"; 币种: string } | null> {
-  const p = await db.project.findUnique({ where: { id: projectId }, select: { ...项目字段of(), settleStatus: true } });
+  const p = await 事务里读("财务", "项目", db).project.findUnique({ where: { id: projectId }, select: { ...项目字段of(), settleStatus: true } });
   const 底价 = 有效底价((await db.entCommission.findUnique({ where: { projectId }, select: { basePrice: true } }))?.basePrice);
   if (!p || 底价 == null) return null;
   const 比例 = await 事务里负责人的比例(db, p.ownerId);
@@ -740,8 +740,8 @@ async function 清已固定提成(
     data: 清固定列,
   });
   const 合计金额 = 两位(清的.reduce((n, r) => n + (r.fixedTotal ?? 0), 0));
-  const u = await tx.user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, currency: true } });
+  const u = await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, currency: true } });
   // 「财务管理」开着：已固定提成的币种 = 固定时记的底价币种（没记 = 项目币种）；关着不变（项目币种）
   const 清币种 = 结算开着() ? (清的[0]?.fixedMode ? 清的[0]?.fixedCurrency : 清的[0]?.basePriceCurrency) || p?.currency : p?.currency;
   const 位 = (x: { phase: string; node: string }) => `${x.phase}·${x.node}`;
@@ -799,7 +799,7 @@ export async function 读项目提成(
   const 归人 = 账号 && (账号.active ? (归 !== p.ownerId ? 账号.name : null) : `${账号.name}（已停用）`);
   // 固定时存了分配快照的：分给谁、几个百分点都认快照；退组、停用的人照列
   const 快 = 读分配快照(c), 照 = 快 && 快照分配(快);
-  const 快人 = 照?.在组.size ? await db.user.findMany({ where: { id: { in: [...照.在组] } }, select: { id: true, name: true, active: true } }) : [];
+  const 快人 = 照?.在组.size ? await 事务里读("财务", "人员", db).user.findMany({ where: { id: { in: [...照.在组] } }, select: { id: true, name: true, active: true } }) : [];
   const 别名 = new Map(快人.filter((u) => !u.active || !在组.has(u.id)).map((u) => [u.id, u.active ? u.name : `${u.name}（已停用）`]));
   const 称 = (uid: string) => 别名.get(uid) ?? 叫(uid);
   const [现分, 三套, 按人] = await Promise.all([

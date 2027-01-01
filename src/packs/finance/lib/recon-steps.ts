@@ -4,7 +4,7 @@
  *   - 每步写着「写之前库里该是什么」（期）：比对时读下来的原样，前面几步写过的换成写过的数。和库里不一样 = 有人在页面上改过，以页面为准、不写。
  *   - 快照按组存：金额和它的币种、回款和它的汇率是一组，撤回时整组比、整组还。
  */
-import type { Prisma } from "@/generated/prisma";
+import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import { parseDateInput } from "@/lib/date-input";
 import type { FxDeps } from "@/lib/fx";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -85,10 +85,10 @@ export async function 读现状(tx: 包库型<"财务">, 实: 实体, id: string
       : 实 === "回款" ? await tx.entProjectPayment.findUnique({ where: { id } })
       : await tx.entProjectInvoice.findUnique({ where: { id } });
     if (!行) return null;
-    const p = await tx.project.findUnique({ where: { id: 行.projectId } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: 行.projectId } });
     if (!p) return null;
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id } });
-    const 在 = (await tx.project.count({ where: { AND: [已成交条件, { id: p.id }] } })) === 1;
+    const 在 = (await 事务里读("财务", "项目", tx).project.count({ where: { AND: [已成交条件, { id: p.id }] } })) === 1;
     return {
       列: 实 === "项目" ? { ...化行(p), [合币列]: 可开票币种((await 改写合同列([p], tx))[0]), ...空底价行, ...(c ? 化行(c, 底) : {}) } : 化行(行),
       项: { id: p.id, name: p.name, 在, 已确认: p.settleStatus === 已确认字, 固定: !!c?.fixedAt },
@@ -231,7 +231,7 @@ export async function 核对改项目钱(me: 操作人, projectId: string, 改: 
   await 视图写拦("Project.settle");
   if (!能填结算(me, await 权限组织())) return { ok: false, error: 不能导入话 };
   return 结算写(() => 查完再写((tx) => 看全部(async () => {
-    const p = await tx.project.findFirst({ where: { AND: [已成交条件, { id: projectId }] }, select: { id: true, name: true, phase: true, node: true, currency: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findFirst({ where: { AND: [已成交条件, { id: projectId }] }, select: { id: true, name: true, phase: true, node: true, currency: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true } });
     if (!p) return { ok: false as const, error: 不在范围话 };
     if ((改.contractAmount !== undefined || 改.contractCurrency !== undefined) && 多合同开着() && (await tx.entProjectContract.count({ where: { projectId: p.id } }))) return { ok: false as const, error: 去合同明细话 };
     const 好 = 项目成交钱改成(改, p);

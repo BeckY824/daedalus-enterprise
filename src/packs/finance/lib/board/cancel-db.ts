@@ -2,7 +2,7 @@
  * 普通单取消（T-1056）：项目转「异常状态」纠纷取消 / 作废后，财务确认留下多少（没约定 = 空，一分不留 = 0），确认后应收按它算。
  * 规矩照 platform-db 的 确认平台单取消；平台单走那一套，这里拒。改回进行中由 cancel-revert.ts 清。
  */
-import { 读项目 } from "@/lib/pack-read";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 取消对一下 } from "@/packs/finance/lib/board/todo-notice";
 import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -68,7 +68,7 @@ async function 改取消(me: 退款操作人, projectId: string, x: 取消入参
   if (!(await 看全部(() => 读项目("财务").project.findFirst({ where: { id, deletedAt: null }, select: { id: true } })))) return 拒(看不到项目话);
   const r = await 按单办(me, org, id, () => 查完再写((tx) => 看全部(async (): Promise<结果> => {
     // 在事务里读项目：负责人可能刚改回进行中
-    const p = await tx.project.findUnique({ where: { id }, select: { id: true, name: true, deletedAt: true, pooledAt: true, result: true, exceptionCategoryId: true, currency: true, settleStatus: true, settleAmount: true, settleCurrency: true, ...合同格列 } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id }, select: { id: true, name: true, deletedAt: true, pooledAt: true, result: true, exceptionCategoryId: true, currency: true, settleStatus: true, settleAmount: true, settleCurrency: true, ...合同格列 } });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (p.pooledAt) return 拒(公海话);
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: id }, select: { platformOrder: true, cancelStatus: true, cancelKeepAmount: true, cancelKeepCurrency: true } });

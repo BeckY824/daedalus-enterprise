@@ -14,7 +14,7 @@
  * 输出只有条数和项目 id，没有名称、号码、金额明细。时间由调用方给（脚本用当下，用例用固定时钟）。
  * 撤回：按名单，只撤「值仍是写入时那一格」的项目；设置仍是写入后的原文才还原；字段上没剩值才删。
  */
-import { 读人员 } from "@/lib/pack-read";
+import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
@@ -81,7 +81,7 @@ const 新设置of = (旧: 算法设置, 字段Id: string): 算法设置 => ({ ..
 export const 数其他费用 = (db: 库 | typeof prisma = prisma): Promise<数结果> => 看已删(() => 数其他费用内(db));
 async function 数其他费用内(db: 库 | typeof prisma): Promise<数结果> {
   const 标 = await 读标记(db);
-  const 行们 = await db.project.findMany({
+  const 行们 = await 事务里读("财务", "项目", db).project.findMany({
     where: { AND: [{ otherFee: { not: null } }, { otherFee: { not: 0 } }] },
     select: { id: true, otherFee: true, currency: true, contractCurrency: true, contractAmount: true, brokerFee: true, invoiceAmountOverride: true, deletedAt: true },
     orderBy: { id: "asc" },
@@ -177,7 +177,7 @@ async function 迁其他费用内(o: 迁移选项): Promise<迁移结果> {
     await prisma.$transaction(async (tx) => {
       // 可开票金额不许变（E-1147）：写之前按真算法取一份，写完再取一份比；财务管理关着时算法包是 undefined，两边都按旧列算 = 不变
       const ids = 数.项目们.map((p) => p.id);
-      const 行们 = await 分段查(ids, (段) => tx.project.findMany({ where: { id: { in: 段 } }, select: { id: true, contractAmount: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, contractCurrency: true, currency: true } }));
+      const 行们 = await 分段查(ids, (段) => 事务里读("财务", "项目", tx).project.findMany({ where: { id: { in: 段 } }, select: { id: true, contractAmount: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, contractCurrency: true, currency: true } }));
       const 扣 = 费用口径of();
       const 算 = async () => { const 包 = await 读算法包(ids, tx); return new Map(行们.map((r) => [r.id, 可开票金额(带自定义费用(r, 包), 扣, 包?.算法).值])); };
       const 前 = await 算();

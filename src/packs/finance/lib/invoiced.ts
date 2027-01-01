@@ -13,7 +13,7 @@
  *   - 合并确认框里「两个项目都未开票」那条自查照留（E-363 四①：勾了直接拦，没勾的照旧要自查）；老项目不批量补勾
  *   - AI 只能查（agent/query.ts 项目.已开票），不能代勾；导入不开这一列；不做批量勾
  */
-import { 读人员 } from "@/lib/pack-read";
+import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -76,7 +76,7 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
   return 查完再写(async (tx) => {
     // 按读范围找：看不到的（别的团队的、不相干的）和真删了的一样回「不在了」，不露出有这个项目
     // 全部订单 = 财务开票列表进来的（E-593）：越过读范围按 id 找，没删的都找得到；别的入口照旧按读范围
-    const 找 = () => tx.project.findUnique({ where: { id: String(projectId ?? ""), ...(全部订单 ? 已成交条件 : {}) }, select: { id: true, name: true, ownerId: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedById: true, invoicedAt: true } });
+    const 找 = () => 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? ""), ...(全部订单 ? 已成交条件 : {}) }, select: { id: true, name: true, ownerId: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedById: true, invoicedAt: true } });
     const p = await (全部订单 ? 看全部(找) : 找());
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (p.invoiced === 勾) return { ok: true as const, 变了: false };
@@ -99,7 +99,7 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
         data: { invoiced: 勾, invoicedById: 原勾 ? 原勾.人 : 勾 ? me.id : null, invoicedAt: 原勾 ? 原勾.时刻 : 勾 ? 现在 : null },
       }));
       if (!改.count) return { ok: true as const, 变了: false };
-      const 名们 = new Map((await tx.user.findMany({ where: { id: { in: [p.ownerId, ...(!勾 && p.invoicedById ? [p.invoicedById] : []), ...(原勾?.人 ? [原勾.人] : [])] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+      const 名们 = new Map((await 事务里读("财务", "人员", tx).user.findMany({ where: { id: { in: [p.ownerId, ...(!勾 && p.invoicedById ? [p.invoicedById] : []), ...(原勾?.人 ? [原勾.人] : [])] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
       const 负责人 = 名们.get(p.ownerId) ?? "已不在的成员";
       const 原勾的人 = !勾 && p.invoicedById ? 名们.get(p.invoicedById) ?? "已不在的成员" : null;
       // E-373 ③：写清谁勾的（userId / userName）、这个项目负责人是谁（摘要 + 明细 负责人）

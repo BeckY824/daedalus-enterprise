@@ -3,7 +3,7 @@
  * 没填参考底价的、订单填 0 的不比。平台单一样：填过参考底价的照样比，不管谁标的（不然先被拦再标一下就过去了）。
  * 平台单填了订单金额就一定拿它比，合同金额也填过的两个都比，任一低就拦（不然合同金额随手填个不低的数就绕过了）。
  */
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 是往前推, 结局叫法, type 阶段字典 } from "@/lib/project/nodes";
 import { 企业版字典, 同名们 } from "@/lib/project/stage-dict";
 import { 合计合同 } from "@/lib/project/contracts";
@@ -30,7 +30,7 @@ export async function 推进低价话(tx: 包库型<"财务">, p: 位 & { id: st
   return 看全部(async () => {
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true, orderAmount: true, orderCurrency: true, orderConfirmAt: true } });
     const 行 = await tx.entProjectContract.findMany({ where: { projectId: p.id } });
-    const 项 = await tx.project.findUnique({ where: { id: p.id }, select: { ...合同格列, currency: true } });
+    const 项 = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: p.id }, select: { ...合同格列, currency: true } });
     if (!项) return null;
     const 合 = 合计合同(行, 项);
     // 平台单：标记会清掉订单确认，金额那一格还在（确认过的订单额或平台订单金额），一样拿来比

@@ -2,7 +2,7 @@
  * 退款单的前半程（T-1056）：负责人或财务登记、财务退回、发起人或现负责人撤回。确认、作废、撤销确认在 refund-db.ts。
  * 能退多少沿用 读能退（只能退多收的部分），在等确认的单先占掉。日志和通知不写金额。总开关关着全部拒。
  */
-import { 读人员 } from "@/lib/pack-read";
+import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -77,7 +77,7 @@ export async function 发起退款(me: 退款操作人, projectId: string, x: �
   const 老 = await 老单吗(id);
   let 单号 = "";
   const 做 = () => 查完再写(async (tx): Promise<结果> => {
-    const p = await tx.project.findUnique({ where: { id }, select: { id: true, name: true, ownerId: true, pooledAt: true, deletedAt: true, result: true, exceptionCategoryId: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id }, select: { id: true, name: true, ownerId: true, pooledAt: true, deletedAt: true, result: true, exceptionCategoryId: true } });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (p.pooledAt) return 拒(退款话.公海);
     if (!财 && p.ownerId !== me.id) return 拒(登记话.只登记);
@@ -137,7 +137,7 @@ async function 结掉(me: 退款操作人, refundId: string, x: { 状态: "已�
   // 退回是财务办交到手里的单，看不看得到项目都能办；撤回是登记人、负责人自己的动作，照旧要看得到
   if (单0.project.deletedAt || (!退回 && !(await 看得到金额(me, org, 单0.projectId)))) return 拒(看不到项目话);
   const 做 = () => 查完再写(async (tx): Promise<结果> => {
-    const p = await tx.project.findUnique({ where: { id: 单0.projectId }, select: { id: true, name: true, pooledAt: true, deletedAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: 单0.projectId }, select: { id: true, name: true, pooledAt: true, deletedAt: true } });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (p.pooledAt) return 拒(退款话.公海);
     const n = (await tx.entRefund.updateMany({ where: { id, projectId: p.id, status: "待确认" }, data: { status: x.状态, ...(x.原因 ? { returnReason: x.原因 } : {}) } })).count;

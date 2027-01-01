@@ -2,7 +2,7 @@
  * 改合同（T-1056 方案二之 4）：发起 → 财务审 → 上传签好件生效。服务端专用，权限在这里判。
  * 状态只按 states.ts 的 变更走向 走，写库一律 updateMany 带原状态：改到 0 行 = 别人先点了。等审时合同行不动，金额照旧用原来的。
  */
-import { 读项目 } from "@/lib/pack-read";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 变更卡落点 } from "@/lib/project/contract-card";
 import { 到卡 } from "@/lib/project/proof-card";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
@@ -122,7 +122,7 @@ export async function 发起变更(me: 合同操作人, projectId: string, x: �
   const org = 头.org;
   let 知: 知会 | undefined;
   const 结 = await 写新表(me, org, String(projectId ?? ""), () => 合同写(() => 查完再写(async (tx): Promise<结果> => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p || p.deletedAt) return 拒("这个项目已经不在了，刷新看看");
     if (!能发起(me, p, org)) return 拒(不能发起话);
     if (丢了(p)) return 拒(丢单话);
@@ -171,7 +171,7 @@ async function 转(tx: 包库型<"财务">, c: { id: string; status: string }, �
 
 /** 发起变更的人停用了、打不开这个项目、或打得开但看不到合同（换了负责人）：TA 撤不了，同一份合同又不让再发起，所以现任负责人能撤（T-1614） */
 export const 发起人不在了 = async (db: Pick<包库型<"财务">, "user" | "project" | "projectNodeLog">, org: 组织, p: 项目, byUserId: string): Promise<boolean> => {
-  const u = org.成员.has(byUserId) ? await db.user.findUnique({ where: { id: byUserId }, select: { id: true, role: true } }) : null;
+  const u = org.成员.has(byUserId) ? await 事务里读("财务", "人员", db).user.findUnique({ where: { id: byUserId }, select: { id: true, role: true } }) : null;
   return !u || !能看合同(u, org, 看项目(p)) || !(await 打得开项目(u, org, p.id, db));
 };
 
@@ -256,7 +256,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     if (p.settleStatus === "已确认") return 拒(先撤结算话);
     const 说明 = 不收说明(名, x.文件.mime, { projectId: p.id });
     if (说明) return 拒(说明);
-    if ((await tx.attachment.count({ where: { projectId: p.id } })) >= 每条最多) return 拒(`一条最多挂 ${每条最多} 个附件，先删掉几个不要的`);
+    if ((await 事务里读("财务", "附件", tx).attachment.count({ where: { projectId: p.id } })) >= 每条最多) return 拒(`一条最多挂 ${每条最多} 个附件，先删掉几个不要的`);
     const 签额 = c.kind === "作废" ? null : typeof x.amount === "number" && Number.isFinite(x.amount) ? 两位(x.amount) : Number.NaN;
     if (Number.isNaN(签额) || (签额 !== null && !x.currency)) return 拒("要填签好件上的金额和币种");
     const 目标 = c.contractId ? await tx.entProjectContract.findUnique({ where: { id: c.contractId } }) : null;
@@ -291,7 +291,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
       if (盲 && 提示.length) 提示 = [看不全提示];
     }
     // 版本号按这份合同累计；补充协议还没生效时没有合同号，先按这份变更数，生效时把前几版挂到新合同上
-    const 版 = (await tx.attachment.count({ where: { projectId: p.id, OR: [{ contractChangeId: c.id }, ...(合同号 ? [{ contractId: 合同号, contractChangeId: { not: null } }] : [])] } })) + 1;
+    const 版 = (await 事务里读("财务", "附件", tx).attachment.count({ where: { projectId: p.id, OR: [{ contractChangeId: c.id }, ...(合同号 ? [{ contractId: 合同号, contractChangeId: { not: null } }] : [])] } })) + 1;
     if (合同号) await tx.attachment.updateMany({ where: { contractChangeId: c.id, contractId: null }, data: { contractId: 合同号 } });
     // 签好件带 contractChangeId = 含合同金额：附件列表和按编号打开只给能看合同的人（api/attachments/access.ts 签好件看不了）
     await 存附件(tx, { 挂在: { projectId: p.id, contractId: 合同号, contractVersion: 版, contractChangeId: c.id } as unknown as { projectId: string }, name: 名, mime: x.文件.mime, 字节: x.文件.字节, userId: me.id });

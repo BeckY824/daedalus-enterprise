@@ -8,7 +8,7 @@
  *   - 留痕：标、撤销各写一条操作日志（AuditLog entity Project，action commission-offline / commission-offline-undo），和改项目同一个事务
  *   - 存量：scripts/ent-commission-offline-mark.ts 按名单一次性打标；不进编辑项目、导入、批量
  */
-import { 读项目, 读人员 } from "@/lib/pack-read";
+import { 事务里读, 读项目, 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -57,7 +57,7 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
   const org = await 权限组织();
   if (!是系统管理员(me, org)) return { ok: false, error: 只有系统管理员能标话 };
   return 查完再写(async (tx) => {
-    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
+    const p = await 看全部(() => 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
     if (!p || p.deletedAt) return { ok: false as const, error: 不在话 };
     if ((p.commissionOfflineSettledAt !== null) === 标) return { ok: true as const, 变了: false, customerId: p.customerId };
     // 异常状态也放行标线下结清（M-提成-04：两种都是「不计」，不冲突；改回进程后仍按线下结清不计）
@@ -140,7 +140,7 @@ export async function 判待判定提成(me: 谁 & { name: string }, projectId: 
   // 财务的业务角色常是只读管理员：同结算那套放行（结算写：只放 Project / EntCommission），身份在里面按 能判待判定 判
   const 果 = await 结算写(() => 查完再写((tx) => 看全部(async () => {
     判了 = undefined;
-    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { deletedAt: true, currency: true, settleCurrency: true, settleStatus: true, settleAmount: true, id: true, name: true, ownerId: true, customerId: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
+    const p = await 看全部(() => 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: { deletedAt: true, currency: true, settleCurrency: true, settleStatus: true, settleAmount: true, id: true, name: true, ownerId: true, customerId: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
     if (!p || p.deletedAt) return { ok: false as const, error: 不在话 };
     if (!能判待判定({ id: me.id, role: me.role ?? "" }, org)) return { ok: false as const, error: 只有财务能判话 };
     // 财务名单里的人不一定打得开这个项目（直接调接口）：打不开的回和不在了同一句
@@ -179,7 +179,7 @@ export async function 系统算差什么(db: 包库型<"财务">, p: Parameters<
   const 开 = 结算开着(), 缺结算 = 开 && !(p.settleStatus === 结算状态值.已确认 && p.settleAmount != null);
   const c = await db.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true } });
   // 结算还没填金额的，试算先拿合同金额顶上
-  const 顶单 = 缺结算 && p.settleAmount == null ? await db.project.findUnique({ where: { id: p.id }, select: 订单金额列 }) : null;
+  const 顶单 = 缺结算 && p.settleAmount == null ? await 事务里读("财务", "项目", db).project.findUnique({ where: { id: p.id }, select: 订单金额列 }) : null;
   const 顶 = 顶单 && 订单展示金额(顶单, false);
   const 试 = await 算固定(db, p.id, undefined, {
     settleAmount: 顶 ? 顶.数 : p.settleAmount,

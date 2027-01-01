@@ -2,7 +2,7 @@
  * 发货单唯一的改口（T-1056）：全仓改 EntShipment 只在这里（建单除外）。
  * 事务里重读单和项目 → 查 states.ts 发货表 → 带原状态写；改到 0 行 = 别人先点了。清备货、节点退回也按表在这里做
  */
-import type { Prisma } from "@/generated/prisma";
+import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 是交付 } from "@/lib/project/nodes";
@@ -58,7 +58,7 @@ export async function 写项目货(tx: 事务, id: string, data: { stockStatus?:
 
 /** 要重新备货时：项目上的「已备货」跟着清掉（提申请新建单时也用） */
 export async function 清备货(tx: 事务, projectId: string) {
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { stockStatus: true } });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { stockStatus: true } });
   if (p?.stockStatus === 已备货的备货状态) await 写项目货(tx, projectId, { stockStatus: null });
 }
 const 没备 = { readyById: null, readyAt: null };
@@ -88,7 +88,7 @@ export type 改单结果 = { ok: true; 原: 单行; 项目: 项目; 分支: 发�
 export async function 改单(tx: 事务, x: 改单入参): Promise<改单结果> {
   const 拒 = (error: string) => ({ ok: false as const, error });
   const 现 = await 看全部(() => tx.entShipment.findUnique({ where: { id: x.id } }));
-  const p = 现 && (await 看全部(() => tx.project.findFirst({ where: { id: 现.projectId, deletedAt: null }, select: 项目列 })));
+  const p = 现 && (await 看全部(() => 事务里读("财务", "项目", tx).project.findFirst({ where: { id: 现.projectId, deletedAt: null }, select: 项目列 })));
   if (!现 || !p || (x.见 && x.见.status !== 现.status)) return 拒(发货话.处理过);
   const 格 = (发货表[x.动作] as Partial<Record<发货原状态, 发货格>>)[原状态(现)];
   if (!格) return 拒(x.拒话 ?? 发货话.处理过);
@@ -128,7 +128,7 @@ async function 撤后退回(tx: 事务, me: { id: string; name: string }, projec
 async function 放行后改过物流(tx: 事务, projectId: string, 单: 单行): Promise<boolean> {
   const 前 = await 放行前的货(tx, projectId, 单.id, 单.verdictAt);
   if (!前 || !(await 看全部(() => 查真发过(tx, projectId)))) return false;
-  const 现 = await 看全部(() => tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { logisticsStatus: true, trackingNo: true } }));
+  const 现 = await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: projectId }, select: { logisticsStatus: true, trackingNo: true } }));
   return 现.logisticsStatus !== 前.logisticsStatus || 现.trackingNo !== 前.trackingNo;
 }
 

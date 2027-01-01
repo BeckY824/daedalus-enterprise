@@ -2,7 +2,7 @@
  * 参考底价请财务填（T-1056）：财务待办「待填参考底价」、进方案敲定时通知、销售点「请财务填」、填好通知负责人。
  * 板块关着一律什么都不做。通知里不写金额。
  */
-import { 读项目 } from "@/lib/pack-read";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 照限定, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -74,7 +74,7 @@ export async function 进方案敲定问财务(tx: 包库型<"财务">, projectI
   const 名们 = 同名们("方案敲定");
   if (!财务板块开着() || 到.result || !名们.includes(到.node) || 名们.includes(从.node) || (await 视图中跳过())) return;
   await 系统写(() => 看全部(async () => {
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, pooledAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, pooledAt: true } });
     if (!p || p.pooledAt) return;
     const f = await tx.entProjectFinance.findUnique({ where: { projectId }, select: { suggestedPrice: true } });
     if (f?.suggestedPrice != null || await 方案敲定老单(projectId, tx)) return;

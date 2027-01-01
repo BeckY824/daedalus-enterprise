@@ -1,5 +1,5 @@
 /** 首款 / 结清两道拦、节点必填要的财务数据（T-1056）。总开关关着第一行就返回，新表一行不读 */
-import type { 包库型 } from "@/lib/pack-db";
+import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 订单展示金额含来源, 订单金额列of } from "@/lib/project/order-amount";
@@ -35,7 +35,7 @@ export async function 读财务必填(tx: 免查读库, projectId: string): Prom
 /** 这一单按订单该收多少（lib/project/order-amount.ts 的口径：结算已确认认结算金额，否则合同金额，多份合同取合计）。只有预计金额、或合同有多个币种 = 不知道 */
 async function 读全款(tx: 免查读库, projectId: string): Promise<{ 数: number; 币种: string } | null> {
   const 结算开 = 结算开着();
-  const 行 = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, ...订单金额列of(结算开) } });
+  const 行 = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { id: true, ...订单金额列of(结算开) } });
   if (!行) return null;
   const [带] = await 换合同合计([行], tx);
   const { 数, 币种, 来源 } = 订单展示金额含来源({ ...带, phase: "订单" }, 结算开);

@@ -16,7 +16,7 @@
  *   迁移之后固定了提成的、项目已不在的，一律跳过并分类列出，不静默覆盖。每个项目一条 settle-migrate / settle-migrate-revert 留痕（summary「结算-迁移…」）。
  * 时间一律由调用方传 现在，不在这里取当下时刻。
  */
-import type { 包库型 } from "@/lib/pack-db";
+import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织于 } from "@/lib/enterprise/org";
@@ -74,9 +74,9 @@ const 无合同的老单 = (p: 项目行) => p.source === 历史成交无合同�
 
 /** 范围里的行 + 分档 + 因「历史成交・无合同」被排掉的条数（给出来让人核，不静默） */
 export async function 读范围(db: Pick<包库型<"财务">, "project">): Promise<{ 行: (项目行 & { 档: 档 })[]; 排掉老单: number; 异常状态订单: number }> {
-  const 全 = await 看全部(() => db.project.findMany({ where: 范围where, select: 项目选, orderBy: { id: "asc" } }));
+  const 全 = await 看全部(() => 事务里读("财务", "项目", db).project.findMany({ where: 范围where, select: 项目选, orderBy: { id: "asc" } }));
   const 行 = 全.filter((p) => !无合同的老单(p)).map((p) => ({ ...p, 档: 分档(p) }));
-  const 异常状态订单 = await 看全部(() => db.project.count({ where: { phase: "订单", deletedAt: null, AND: [{ settleStatus: { not: null } }, { settleStatus: { not: 结算状态值.待确认 } }, { settleStatus: { not: 结算状态值.已确认 } }] } }));
+  const 异常状态订单 = await 看全部(() => 事务里读("财务", "项目", db).project.count({ where: { phase: "订单", deletedAt: null, AND: [{ settleStatus: { not: null } }, { settleStatus: { not: 结算状态值.待确认 } }, { settleStatus: { not: 结算状态值.已确认 } }] } }));
   return { 行, 排掉老单: 全.length - 行.length, 异常状态订单 };
 }
 
@@ -164,7 +164,7 @@ export async function 写入(
 
 /** 写完回读：库里每行的结算列是否等于名单「写入」；返回不一致的 id */
 export async function 回读(db: Pick<包库型<"财务">, "project">, 名单: 名单文件): Promise<string[]> {
-  const 现 = await 分段查(名单.行.map((r) => r.id), (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 } }, select: 项目选 })));
+  const 现 = await 分段查(名单.行.map((r) => r.id), (段) => 看全部(() => 事务里读("财务", "项目", db).project.findMany({ where: { id: { in: 段 } }, select: 项目选 })));
   const 表 = new Map(现.map((p) => [p.id, p]));
   return 名单.行.filter((r) => { const p = 表.get(r.id); return !p || !同列(取列(p), r.写入) || p.updatedAt.toISOString() !== r.改前更新时刻; }).map((r) => r.id);
 }
@@ -176,7 +176,7 @@ export type 撤回计划 = { 撤: 名单行[]; 现更新: Record<string, number>
 /** 逐行判：能撤 / 跳过（带原因）。不写库 */
 export async function 算撤回(db: Pick<包库型<"财务">, "project" | "entCommission" | "auditLog">, 名单: 名单文件): Promise<撤回计划> {
   const 全部id = 名单.行.map((r) => r.id);
-  const 现 = await 分段查(全部id, (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: 项目选 })));
+  const 现 = await 分段查(全部id, (段) => 看全部(() => 事务里读("财务", "项目", db).project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: 项目选 })));
   const 表 = new Map(现.map((p) => [p.id, p]));
   const 提成 = await 分段查(全部id, (段) => 看全部(() => db.entCommission.findMany({ where: { projectId: { in: 段 }, fixedAt: { not: null } }, select: { projectId: true, fixedAt: true } })));
   const 固定于 = new Map(提成.map((c) => [c.projectId, c.fixedAt!]));
@@ -208,7 +208,7 @@ export async function 算撤回(db: Pick<包库型<"财务">, "project" | "entCo
 
 /** 撤回后回读：计划里「撤」的行，库里结算各列是否等于改前、最近更新是否仍是撤回那刻读到的值；返回不一致的 id */
 export async function 回读撤(db: Pick<包库型<"财务">, "project">, 撤: 名单行[], 现更新: Record<string, number>): Promise<string[]> {
-  const 现 = await 分段查(撤.map((r) => r.id), (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 } }, select: 项目选 })));
+  const 现 = await 分段查(撤.map((r) => r.id), (段) => 看全部(() => 事务里读("财务", "项目", db).project.findMany({ where: { id: { in: 段 } }, select: 项目选 })));
   const 表 = new Map(现.map((p) => [p.id, p]));
   return 撤.filter((r) => { const p = 表.get(r.id); return !p || !同列(取列(p), r.改前) || p.updatedAt.getTime() !== 现更新[r.id]; }).map((r) => r.id);
 }
@@ -241,7 +241,7 @@ export async function 撤回(tx: 库, 计划: 撤回计划, 操作: 操作人, �
 
 /** 操作人必须在职（active）且是系统管理员（业务角色总管理、没设业务线或带系统管理员标记）；返回话，空 = 通过 */
 export async function 核操作人(db: Pick<包库型<"财务">, "user" | "entMember" | "entDept" | "setting">, id: string): Promise<string | null> {
-  const u = await db.user.findUnique({ where: { id }, select: { id: true, active: true } });
+  const u = await 事务里读("财务", "人员", db).user.findUnique({ where: { id }, select: { id: true, active: true } });
   if (!u) return `找不到操作人「${id}」（--操作人 要填账号的 userId）`;
   if (!u.active) return "操作人账号已停用，不能用";
   const org = await 读组织于(db);
@@ -259,7 +259,7 @@ export type 核对结果 = {
 };
 /** 只读：开开关前跑。两个数都是 0 才算过 */
 export async function 核对(db: Pick<包库型<"财务">, "project" | "auditLog" | "entCommission">): Promise<核对结果> {
-  const 行 = await 看全部(() => db.project.findMany({ where: { settleSource: 结算来源.历史迁移, phase: "订单", deletedAt: null }, select: 项目选 }));
+  const 行 = await 看全部(() => 事务里读("财务", "项目", db).project.findMany({ where: { settleSource: 结算来源.历史迁移, phase: "订单", deletedAt: null }, select: 项目选 }));
   const 留 = await 看全部(() => db.auditLog.findMany({ where: { action: 迁移动作, entity: "Project" }, select: { entityId: true, detail: true, at: true }, orderBy: { at: "asc" } }));
   const 写过 = new Map<string, { 档: string | null; 状态: string | null; at: Date }>();
   for (const x of 留) {
@@ -281,7 +281,7 @@ export async function 核对(db: Pick<包库型<"财务">, "project" | "auditLog
   const 项目们 = [...写过.keys()];
   const 提成 = await 分段查(项目们, (段) => 看全部(() => db.entCommission.findMany({ where: { projectId: { in: 段 }, fixedAt: { not: null } }, select: { projectId: true, fixedAt: true } })));
   const 写后固定提成 = 提成.filter((c) => c.fixedAt!.getTime() >= 写过.get(c.projectId)!.at.getTime()).length;
-  const 现状 = await 分段查(项目们, (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, phase: true, deletedAt: true, settleStatus: true } })));
+  const 现状 = await 分段查(项目们, (段) => 看全部(() => 事务里读("财务", "项目", db).project.findMany({ where: { id: { in: 段 } }, select: { id: true, phase: true, deletedAt: true, settleStatus: true } })));
   const 订单中 = 现状.filter((p) => p.phase === "订单" && p.deletedAt == null);
   const 状态不同 = 订单中.filter((p) => { const 记 = 写过.get(p.id)?.状态; return 记 != null && p.settleStatus !== 记; }).length;
   return { 迁移行: 行.length, 变了, 变了_金额币种: 金额币种, 变了_分档: 分档变, 变了_无留痕: 无痕, 写后固定提成, 写过: 项目们.length, 仍在订单: 订单中.length, 状态不同 };

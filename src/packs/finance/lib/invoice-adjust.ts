@@ -8,7 +8,7 @@
  *     客户详情「历史变更」项目块和项目详情「变更记录」按它列，销售管理看得到的项目就查得到；日志没写上整笔回滚
  *   - 写库：只改 Project.invoiceAmountOverride 一列，包在 开票写 里（只读管理员里的财务也放过这一笔，别的写照旧拦）
  */
-import { 查完再写 } from "@/lib/check-then-write";
+import { 查完再写 } from "@/lib/check-then-write"; import { 事务里读 } from "@/lib/pack-read";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
@@ -38,7 +38,7 @@ export async function 改可开票金额(me: 谁 & { name: string }, projectId: 
   const 因 = 原因.trim();
   if ([...因].length > 手改原因上限) return { ok: false, error: `原因最多 ${手改原因上限} 个字` };
   return 查完再写(async (tx) => {
-    const p0 = await 看全部(() => tx.project.findUnique({
+    const p0 = await 看全部(() => 事务里读("财务", "项目", tx).project.findUnique({
       where: { id: String(projectId ?? ""), ...已成交条件 },
       select: { id: true, name: true, ownerId: true, invoiced: true, invoicedAmount: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true },
     }));
@@ -65,7 +65,7 @@ export async function 改可开票金额(me: 谁 & { name: string }, projectId: 
         data: { invoiceAmountOverride: 认.值 },
       }));
       if (!改.count) return { ok: false as const, error: "这个订单刚被别人改过，刷新看看再改" };
-      const 负责人 = (await tx.user.findUnique({ where: { id: p.ownerId }, select: { name: true } }))?.name ?? "已不在的成员";
+      const 负责人 = (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: p.ownerId }, select: { name: true } }))?.name ?? "已不在的成员";
       await tx.auditLog.create({
         data: {
           userId: me.id, userName: me.name, action: 改可开票金额动作, entity: "Project", entityId: p.id, at: 现在,

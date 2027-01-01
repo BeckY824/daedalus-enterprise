@@ -3,7 +3,7 @@
  * 项目上的备货状态、物流状态、物流单号跟着这里走。给生产、发运的通知只写客户名，不带金额、欠款、原因、合同、项目名。
  * 改发货单一律走 shipment-write.ts 改单（按 states.ts 发货表）。总开关关着：一次不查、一次不写
  */
-import { 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
+import { 事务里读, 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { createHash } from "node:crypto";
@@ -559,7 +559,7 @@ export async function 退回开通前已发货(me: 发货操作人, projectId: s
   // 看不到项目的财务按单办（公海、删了的单不办）；看得到的照原样
   const 盲 = await 看不到(p.id);
   const 办 = () => prisma.$transaction(async (tx) => {
-    if (盲 && !(await tx.project.findFirst({ where: { id: p.id, deletedAt: null, ...项目不在公海 }, select: { id: true } }))) return 拒(看不到项目话);
+    if (盲 && !(await 事务里读("财务", "项目", tx).project.findFirst({ where: { id: p.id, deletedAt: null, ...项目不在公海 }, select: { id: true } }))) return 拒(看不到项目话);
     const 赢 = await tx.entProjectFinance.updateMany({ where: { projectId: p.id, preShipped: true }, data: { preShipped: false, preShippedBackById: me.id, preShippedBackAt: 现在, preShippedBackReason: reason } });
     if (!赢.count) return 拒(发货话.不能退);
     // 后来走的新单放行了、或真发过货：只撤标记。两样都没有才退节点、清物流；新单备好过的备货状态留着

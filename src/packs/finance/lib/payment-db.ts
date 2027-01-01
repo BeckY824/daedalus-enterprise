@@ -4,7 +4,7 @@
  * 记了一笔、传了合同附件，项目配了节点必填（「回款」「合同附件」）就按必填推一次。
  * 这里不管登录、不管开关，界面的写在 packs/finance/ui/projects/payment-actions.ts
  */
-import { 标这些已读 } from "@/lib/enterprise/notice-settle";
+import { 标这些已读 } from "@/lib/enterprise/notice-settle"; import { 事务里读 } from "@/lib/pack-read";
 import type { EntProjectPayment } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包库 } from "@/lib/pack-db";
@@ -150,7 +150,7 @@ export async function 记回款(me: 谁, projectId: string, x: unknown, deps?: P
   const 老 = await 归份要看老单(String(projectId ?? ""));
   // 凭证写：财务名单里的人（只读管理员）经 财务能管回款 记回款时，只放回款 / 发票 / 附件三张表；能管项目的人走原来的路，不受影响
   const 结果 = await 凭证写(() => 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p || p.deletedAt) return 不在;
     const 负责 = 能管项目(me, p, org);
     if (!负责 && !(await 财务能管回款(tx, me, org, p.id))) return 挡 ? { ok: false as const, error: 挡 } : 管不了(p);
@@ -217,7 +217,7 @@ export async function 合同附件后推进(me: 谁, projectId: string): Promise
   const 规则 = await 生效组织规则();
   const 状态开 = await 客户状态自动();
   return 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, customerId: true, ownerId: true, pooledAt: true, deletedAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { id: true, customerId: true, ownerId: true, pooledAt: true, deletedAt: true } });
     if (!p || p.deletedAt || !能管项目(me, p, org)) return [];
     const 推进 = await 按必填推进(tx, 规则, me, p.id);
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);

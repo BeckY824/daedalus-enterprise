@@ -1,7 +1,7 @@
 /**
  * 付款阶段的多收处理和读取（从 stage-db.ts 分出来）：多收转抵还是退、退款单盖不盖得住、给界面和发货放行读的 付款情况。
  */
-import { 包库, type 包库型 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -92,7 +92,7 @@ async function 处理多收(me: 阶段操作人, projectId: string, 币种: stri
   if (!能办("财务", me, org)) return 拒(阶段话.只财务选);
   const id = String(projectId ?? ""), 老 = await 老单吗(id);
   return 按身份写("财务", me, org, () => 凭证写(() => 查完再写(async (tx): Promise<{ ok: true } | 错> => {
-    const p = await tx.project.findUnique({ where: { id }, select: { id: true, name: true, deletedAt: true, pooledAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id }, select: { id: true, name: true, deletedAt: true, pooledAt: true } });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (p.pooledAt) return 拒(公海话);
     const 钱 = await 读钱(tx, id, 老), 多 = 多收of(钱, String(币种));
@@ -145,7 +145,7 @@ export async function 付款情况(me: 谁, projectId: string, 预?: { db: Tx; o
   if (!财务板块开着()) return null;
   const org = 预 ? 预.org : await 权限组织();
   const tx = 预?.db ?? prisma;
-  const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
   if (!p || p.deletedAt || !能改(me, org, p)) return null;
   const 老 = 预 ? 预.老单(p.id) : await 老单吗(p.id);
   const [段们, 钱, 手] = await Promise.all([段查(tx, p.id), 读钱(tx, p.id, 老), tx.entPaymentAlloc.findMany({ where: { projectId: p.id, manual: true } })]);

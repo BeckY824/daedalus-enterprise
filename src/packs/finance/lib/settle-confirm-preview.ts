@@ -6,7 +6,7 @@
  *   两段「提成.汇率」，变了哪段说哪句；汇率段 = 外币单结算币种那行赢单日汇率（T-0890，「每人选」关着也有）。
  *   用服务端密钥签、绑项目和看的人：不能用裸哈希，金额就那么些可能，拿页面上的串一个个试就猜得出来。
  */
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto"; import { 事务里读 } from "@/lib/pack-read";
 import { 默认币种 } from "@/lib/currency";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import type { 谁 } from "@/lib/enterprise/permissions";
@@ -28,7 +28,7 @@ export const 预告只看得到 = async (me: 谁): Promise<看得到集> => (每
 
 /** 果 = 算固定 的整个结果，只进核对码，不给页面 */
 async function 算预告(tx: 包库型<"财务">, projectId: string, 只看得到: 看得到集): Promise<{ 会固定: boolean; 话: string; 果: unknown } | undefined> {
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, result: true, ownerId: true, currency: true, settleAmount: true, settleCurrency: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { id: true, result: true, ownerId: true, currency: true, settleAmount: true, settleCurrency: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
   if (!p) return undefined;
   // 外币没有赢单日汇率：点确认会被拒，先把那句说出来
   const 汇率错 = await 确认汇率门(tx, p.id, p.settleCurrency);
@@ -50,7 +50,7 @@ const 同串 = (甲: string, 乙: string): boolean => { const a = Buffer.from(�
 /** 确认会锁住的那行汇率签成一段；人民币、没填结算币种、「回款汇率」关着 = 空串（不锁，不用核） */
 async function 汇率段(tx: 包库型<"财务">, me: 谁, projectId: string): Promise<string> {
   if (!回款汇率开着()) return "";
-  const 币 = (await tx.project.findUnique({ where: { id: projectId }, select: { settleCurrency: true } }))?.settleCurrency;
+  const 币 = (await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { settleCurrency: true } }))?.settleCurrency;
   if (!币 || 币 === 默认币种) return "";
   const 行 = await tx.entProjectFx.findUnique({ where: { projectId_currency: { projectId, currency: 币 } }, select: { rate: true } });
   return 签(me, projectId, ["汇率", 币, 行?.rate ?? null]);

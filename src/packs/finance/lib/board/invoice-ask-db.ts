@@ -3,7 +3,7 @@
  * 负责人改意向、提申请、撤回；财务改意向、退回；录发票时对上申请（proof-db 建发票）→ 已开，发票作废 → 回到待开。税点只记下来，不进提成。
  * 总开关关着：一次不查、一次不写。通知不带金额。
  */
-import { 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
+import { 事务里读, 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 到卡, 发票卡落点, 开票申请落点 } from "@/lib/project/proof-card";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
@@ -122,7 +122,7 @@ export async function 提开票申请(me: 操作人, projectId: string, x: 申�
   const [title, 付款方] = 认.值, 值 = { ...判.值, title };
   const r = await 头.写(() => prisma.$transaction(async (tx) => {
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true, cancelStatus: true, cancelKeepAmount: true } });
-    const 项 = await tx.project.findUnique({ where: { id: p.id }, select: { result: true } });
+    const 项 = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: p.id }, select: { result: true } });
     if (项 && 丢了(项) && !丢单留了钱(f)) return 拒(丢单不开话);
     if (f?.invoiceWish !== "要票") return 拒(只要票话);
     if (await tx.entInvoiceRequest.count({ where: { projectId: p.id, status: "待开" } })) return 拒(已有在途话);
@@ -220,7 +220,7 @@ export async function 退回待开(tx: 事务, projectId: string, invoiceId: str
   if (!单们.length) return null;
   const f = await tx.entProjectFinance.findUnique({ where: { projectId }, select: { invoiceWish: true, cancelStatus: true, cancelKeepAmount: true } });
   if (f?.invoiceWish !== "要票") return 不要票了话;
-  const 项 = await tx.project.findUnique({ where: { id: projectId }, select: { result: true } });
+  const 项 = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { result: true } });
   if (项 && 丢了(项) && !丢单留了钱(f)) return 丢单不退回话; // 丢了的单不再催财务开（T-1411）
   if (await tx.entInvoiceRequest.count({ where: { projectId, status: "待开" } })) return 已有新申请话;
   回来了.push(...单们.filter((x) => x.projectId === projectId).map((x) => x.id));

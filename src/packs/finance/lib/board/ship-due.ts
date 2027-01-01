@@ -2,7 +2,7 @@
  * 发货 / 签收起算的应收日（T-1637，E-1674 题一 A、E-1703）：指定了第几批按那一批，没指定按最后一批；
  * 交付以后补发的、取消的不算；退回后重发（换货）的顶原来那一批的号，日子仍按原来那张。
  */
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 分, 拆转抵 } from "@/packs/finance/lib/board/money";
 import { 手续费抵 } from "@/packs/finance/lib/board/bank-fee";
 import { 换到账, 换退款 } from "@/packs/finance/lib/board/stage-receivable";
@@ -42,7 +42,7 @@ export const 起算叫法 = (事件: string, 第几批: number | null | undefine
 
 export async function 读批次(tx: 包库型<"财务">, projectId: string): Promise<批次[]> {
   return 看全部(async () => {
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { closedAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { closedAt: true } });
     const 单们 = await tx.entShipment.findMany({ where: { projectId }, select: { seq: true, status: true, requestedAt: true, returnedAt: true, shippedAt: true, signedAt: true, afterClose: true } });
     return 排批次(单们, p?.closedAt ?? null);
   });

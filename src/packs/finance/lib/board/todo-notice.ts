@@ -1,5 +1,5 @@
 /** 到账、结算、取消三类财务待办的消息（T-1237）：只发站内；收件 = 能办财务 + 看得到这单，动手的人自己不收。办没办由 notice-live 现读 */
-import { 读项目 } from "@/lib/pack-read";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import type { 查库 } from "@/packs/finance/lib/board/cancel-pending";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -53,7 +53,7 @@ export async function 节点财务待办(tx: 查库, projectId: string, 从: { r
     let 类: "结算" | "取消", 话: string;
     const 打开 = await 启用时间(tx);
     if (!打开) return;
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, settleStatus: true, closedAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, settleStatus: true, closedAt: true } });
     if (!p) return;
     if (结清(到.result) && !结清(从.result) && p.settleStatus !== "已确认" && p.closedAt && p.closedAt >= 打开) [类, 话] = ["结算", "结清了，结算等确认"];
     else if ((到.result === "异常状态" || 到.result === "丢单") && await 是待核取消(projectId, tx)) [类, 话] = ["取消", 到.result === "丢单" ? "丢单了，收过的钱等财务核" : "取消了，等财务确认"];

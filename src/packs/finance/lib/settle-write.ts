@@ -17,7 +17,7 @@
  *   - 撤销确认只退回「因这次确认才固定」的提成：固定时刻 >= 这次的确认时刻（确认和补底价都算）；固定时刻早于确认时刻的是上线前（或确认之前）已固定的，
  *     照样撤得了，提成一分不动、重新确认也不重算（要改走「更正实际提成」）。判断全在这一个文件（提成因确认固定），Even 回 A / B 变了只改这里。
  */
-import { 结算对一下 } from "@/packs/finance/lib/board/todo-notice";
+import { 结算对一下 } from "@/packs/finance/lib/board/todo-notice"; import { 事务里读 } from "@/lib/pack-read";
 import { 底价低了告财务 } from "@/packs/finance/lib/board/base-price-tell";
 import { 调平付款阶段, 老单吗, 结算前照一份, 存结算快照, 还原结算前, 阶段话 } from "@/packs/finance/lib/board/stage-db";
 import { 结算后理退款, 撤结后恢复退款, 通知作废 } from "@/packs/finance/lib/board/refund-db";
@@ -215,7 +215,7 @@ async function 开头(me: 结算操作人, 谁能: "填" | "撤"): Promise<{ ok:
 
 /** 找项目（按我的读范围；看不到的、真删了的回「不在了」）并核阶段：只许订单阶段、没删、不是异常状态 */
 async function 找订单(tx: 包库型<"财务">, projectId: string): Promise<{ ok: true; p: 项目行 } | 错> {
-  const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
   if (!p || p.deletedAt) return 拒(项目不在话);
   if (p.phase !== "订单") return 拒(不是订单话);
   if (p.result === 异常结局) return 拒(异常项目话);
