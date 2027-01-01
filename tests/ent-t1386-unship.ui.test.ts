@@ -27,7 +27,7 @@ beforeAll(async () => {
       return <切换视图Provider value={看}><ShipList 备={备} 运={false} 备货项={备货项} 行们={[{...行('c','待备货',false),备货:值}]}/></切换视图Provider>;}
     const 行=(id,status,可)=>({id,版本:'v',status,客户:'编造客户'+id,负责人:id==='b'?null:'编造销售',content:'编造货',期望日:null,method:'自提',address:null,receiverName:null,receiverPhone:null,到车:null,trackingNo:null,arrangeNote:null,可撤:可,批:id==='b'?2:null});
     const 单=(id,seq,status)=>({id,seq,status,版本:'v',content:'编造货',method:'自提',可撤:可撤&&status==='已发货',已请代办:false,可记退回:!!退&&status==='已发货',退回原因:退?.原因??null});
-    function 发运页(){const [行值,set行值]=useState({...行('y',window.__景.首次?'已放行':'已安排',false),method:'叫车',trackingNo:'编造单号1'});
+    function 发运页(){const [行值,set行值]=useState({...行('y',window.__景.首次?'已放行':'已安排',false),method:window.__景.自提?'自提':'叫车',trackingNo:'编造单号1'});
       window.__刷新=()=>{const c=(window.__调||[]).at(-1);if(c&&!window.__回)set行值(x=>({...x,status:'已安排',trackingNo:c[2].trackingNo,arrangeNote:c[2].note}));};
       return <切换视图Provider value={看}><ShipList 备={false} 运 行们={[行值]}/></切换视图Provider>;}
     createRoot(document.getElementById('root')).render(<App>{页==='发运'?<发运页/>:页==='备货'?<备货页/>:页==='待办'
@@ -264,12 +264,26 @@ describe("点「安排」存成了看得见（T-1896）", () => {
     await expect.poll(() => 备注(page).inputValue()).toBe(原);
     await page.close();
   });
+  it("叫车时留的草稿、后来改成自提：不带回，已发货照样点得动", async () => {
+    const page = await 开("发运", false);
+    await 备注(page).fill("编造甲");
+    await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).toContain("编造甲");
+    const 景 = await page.evaluate(() => (window as unknown as { __景: object }).__景);
+    await page.reload();
+    await page.evaluate((v) => { (window as unknown as { __景: unknown }).__景 = { ...v, 自提: true }; }, 景);
+    await page.addScriptTag({ content: bundle });
+    const 前 = (await 调(page)).length;
+    await page.getByRole("button", { name: "已发货", exact: true }).first().click();
+    await expect.poll(async () => (await 调(page)).length).toBeGreaterThan(前);
+    expect(await page.locator(".draft-hint").count()).toBe(0);
+    await page.close();
+  });
   it("备注改了没点安排就点已发货：拦下说清，不发货、字还在", async () => {
     const page = await 开("发运", false);
     await 备注(page).fill("编造甲");
     const 前 = (await 调(page)).length;
     await page.getByRole("button", { name: "已发货", exact: true }).first().click();
-    await page.getByText("请先点「安排」，再点「已发货」").waitFor();
+    await page.getByText("请先填到车时间、点「安排」，再点「已发货」").waitFor();
     expect((await 调(page)).length).toBe(前);
     expect(await 备注(page).inputValue()).toBe("编造甲");
     await page.close();

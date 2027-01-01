@@ -268,6 +268,7 @@ it("存的那会儿改了金额：存成后改过的留、没改的清，截图�
     const { page, 传了, errors } = await open(美());
     const 流水框 = page.getByLabel("回单流水号"), 付款框 = page.getByLabel("付款方");
     await 传图(page); await 用钱(page);
+    const 点后 = (await 态(page)).split("|").slice(1);
     await 流水框.fill("NO-1");
     await page.evaluate((x) => { const w = window as unknown as { __拒: boolean; __gate: Promise<void>; __放: () => void }; w.__拒 = x; w.__gate = new Promise<void>((r) => { w.__放 = r; }); }, 拒);
     await 记钮(page).click();
@@ -279,6 +280,7 @@ it("存的那会儿改了金额：存成后改过的留、没改的清，截图�
     else await expect.poll(() => 流水框.inputValue()).toBe("");
     expect(await 金额框(page).inputValue()).toMatch(/^600[.0]*$/);
     expect(await 付款框.inputValue()).toBe("编的付款方");
+    expect((await 态(page)).split("|").slice(1), "金额留下了，点填的币种、日期跟着它").toEqual(点后);
     expect(await 流水框.inputValue()).toBe(拒 ? "NO-1" : "");
     await expect.poll(() => 传了.length).toBe(拒 ? 0 : 1);
     expect(errors).toEqual([]);

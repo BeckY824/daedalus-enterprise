@@ -170,11 +170,11 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
   const 存好接着填 = useCallback((交的?: T) => {
     起.current = 交的 ?? 现值.current;
     停.current = false;
-    const 留了 = !!全名 && 落稿(全名);
+    const 留了 = 开 && !!全名 && 落稿(全名);
     if (全名 && !留了) 清草稿(全名);
     set带回了(null);
     set暂存了(留了);
-  }, [全名]);
+  }, [开, 全名]);
   /** 人明说不要了（取消、Esc）：和 存好了 一样删掉，只是说法不同 */
   const 丢掉 = 存好了;
   const 清空 = useCallback(() => {

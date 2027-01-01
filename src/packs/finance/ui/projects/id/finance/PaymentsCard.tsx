@@ -109,7 +109,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
     set付款方((v) => (v === 付款方 ? "" : v));
     set数((v) => (v === 数 ? null : v));
     set手选((v) => (v === 手选 ? null : v));
-    if (r.id) await 截图.传(r.id);
+    if (r.id) await 截图.传(r.id, 数);
     set重号("提醒" in r && r.提醒 ? r.提醒 : null);
     set推到("自动推到" in r && r.自动推到?.length ? r.自动推到 : null);
     router.refresh();
