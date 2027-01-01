@@ -28,5 +28,5 @@ export function 建合同<包 extends 能写的包>(包: 包, db: 合同库, dat
   const 准 = [...能写的格[包], ...建时的格[包]] as readonly string[];
   const 多 = Object.keys(data).filter((k) => !准.includes(k));
   if (多.length) throw new Error(`${包}包建合同不能写 ${多.join("、")}`);
-  return db.entProjectContract.create({ data });
+  return db.entProjectContract.create({ data: data as Prisma.EntProjectContractUncheckedCreateInput }); // 格已在上面逐个核过，泛型下推不出整行类型
 }

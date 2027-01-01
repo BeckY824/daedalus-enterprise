@@ -74,7 +74,8 @@ const 调 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: 
 const 横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
 const 请求 = { 种: "跨并项目", projectId: "pa", 名: "我的项目" };
 async function 选(page: Page, 词: string) {
-  await page.getByLabel("并进来的项目").click();
+  const 框 = page.getByLabel("并进来的项目");
+  await 框.click();
   await page.keyboard.type(词);
   await 选到(page, 框, 词);
 }
