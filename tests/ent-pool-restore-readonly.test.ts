@@ -18,7 +18,7 @@ import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 回收站副手键 } from "@/lib/biz-core/org";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
-import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";
+import { 恢复有效客户, 标无效客户 } from "@/actions/pool-mark-actions";
 import { 看已删 } from "@/lib/enterprise/soft-delete";
 import { 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/trash-actions";
 

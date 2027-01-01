@@ -13,7 +13,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 发起合并申请, 合并申请通知种类 } from "@/lib/enterprise/merge-request";
 import { 处理客户合并申请 } from "@/actions/merge-actions";
-import { 恢复有效客户 } from "@/app/(app)/pool/actions";
+import { 恢复有效客户 } from "@/actions/pool-mark-actions";
 import { 申请动作, 恢复回执种类 } from "@/lib/enterprise/restore-request";
 import { 共享确认同意Action } from "@/app/(app)/projects/share-confirm-actions";
 import { 共享确认通知种类 } from "@/lib/enterprise/share-confirm-core";

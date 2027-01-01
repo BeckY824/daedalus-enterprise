@@ -51,7 +51,7 @@ import { 导入未沟通小标, 公海属性们, 快捷们, 默认排序, 没原
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 需附件的无效原因 } from "@/lib/biz-core/invalid-attach-texts";
-import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
+import { 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions"; import { 标无效客户, 恢复有效客户 } from "@/actions/pool-mark-actions";
 import FilterSelect from "@/components/FilterSelect"; const 没展开: string[] = [];
 import FilterChip from "@/components/kit/FilterChip";
 import PoolRatingChip, { 认领评级筛选项 } from "@/components/PoolRatingChip";
