@@ -125,7 +125,6 @@
     src/lib/enterprise/objection-remind.ts
     src/lib/enterprise/offboard-handover.ts
     src/lib/enterprise/offboard-void.ts
-    src/lib/enterprise/org-core.ts
     src/lib/enterprise/org-sync.ts
     src/lib/enterprise/org.ts
     src/lib/enterprise/owner-fix-e1157.ts
@@ -145,7 +144,6 @@
     src/lib/enterprise/pool-line-guard.ts
     src/lib/enterprise/pool-rating-read.ts
     src/lib/enterprise/pool-say.ts
-    src/lib/enterprise/post-handover-core.ts
     src/lib/enterprise/project-merge-request.ts
     src/lib/enterprise/project-merge.ts
     src/lib/enterprise/project-move-customer.ts
@@ -182,8 +180,12 @@
     src/lib/line-scope-client.tsx
     src/lib/owners.ts
     src/lib/project-core/blocker-rules.ts
+    src/lib/project-core/finance-board/people.ts
+    src/lib/project-core/import-history.ts
     src/lib/project-core/invoiced-words.ts
     src/lib/project-core/lead-verify-words.ts
+    src/lib/project-core/org-core.ts
+    src/lib/project-core/post-handover-core.ts
     src/lib/project-core/proof-rules.ts
     src/lib/project-core/recon-scope.ts
     src/lib/project/after-create-assign.ts
@@ -195,14 +197,12 @@
     src/lib/project/customer-list-projects.ts
     src/lib/project/customer-new-data.ts
     src/lib/project/db.ts
-    src/lib/project/finance-board/people.ts
     src/lib/project/finance-board/write-scopes.ts
     src/lib/project/follow-needs-project.ts
     src/lib/project/handover-page.ts
     src/lib/project/handover.ts
     src/lib/project/home-cards-db.ts
     src/lib/project/import-history-db.ts
-    src/lib/project/import-history.ts
     src/lib/project/lead-verify-creator.ts
     src/lib/project/lead-verify-timeout.ts
     src/lib/project/lead-verify.ts
