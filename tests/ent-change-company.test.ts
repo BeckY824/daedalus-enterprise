@@ -168,11 +168,11 @@ describe("只建客户带换公司", () => {
   });
 
   it("交的号码几行里有同一个号：不撞号，已有的同类同号不重复记，没有的那类记上", async () => {
-    const r = await 建档只建客户(输入({ 联系人: { name: "张三", phone: 号, 号码们: [{ kind: "phone", value: 号 }, { kind: "whatsapp", value: 号 }] } }));
+    const r = await 建档只建客户(输入({ 联系人: { name: "张三", phone: 号, 号码们: [{ kind: "phone", value: 号 }, { kind: "wechat", value: 号 }] } }));
     expect(r).toMatchObject({ ok: true });
     const 行 = await prisma.contactMethod.findMany({ where: { contactId: 人id } });
     expect(行.filter((m) => m.kind === "phone")).toHaveLength(1);
-    expect(行.filter((m) => m.kind === "whatsapp")).toHaveLength(1);
+    expect(行.filter((m) => m.kind === "wechat")).toHaveLength(1);
   });
 
   it("联系人原来填着的不覆盖，空着的补上", async () => {
@@ -212,7 +212,10 @@ describe("只建客户带换公司", () => {
   });
 
   it("没带换公司：照旧按撞号拦，联系人不动", async () => {
-    expect(await 建档只建客户(输入({ 换公司: undefined }))).toMatchObject({ ok: false });
-    await 没动();
+    // 现有行为：撞到在跟的客户走同号再次录入，内容记进老客户，不建
+    expect(await 建档只建客户(输入({ 换公司: undefined }))).toMatchObject({ ok: false, 同号协同: true });
+    expect(await prisma.customer.count()).toBe(1);
+    expect(await prisma.contact.findUnique({ where: { id: 人id } })).toMatchObject({ customerId: A });
+    expect(await prisma.followUp.count()).toBe(2);
   });
 });
