@@ -81,6 +81,13 @@ describe("T-0870 ① 停在潜客培育的线索，AI 复核卡", () => {
     expect(await 确认(卡!, 市场)).toMatchObject({ ok: true });
     expect((await 项(id)).result).toBe("线索流失");
   });
+  it("同名两条线索判无效：每个候选都带着写的理由，挑完就在「说明」格里（T-1853 审）", async () => {
+    for (const _ of [1, 2]) await 等(await 建("丁线索"), "市场复核");
+    const { 卡 } = await 出("propose_lead_verify", { project: "丁线索", 判: "无效", reason: "确认无效" }, 市场);
+    const 候 = (卡 as unknown as { 候选: { 补?: unknown }[] }).候选;
+    expect(候).toHaveLength(2);
+    for (const c of 候) expect(c.补).toMatchObject({ 步: "市场复核", 说明: "确认无效" });
+  });
   it("判无效卡：理由预填在「说明」格；清空再确认就说要写，线索不变；改一句再确认成（T-1853）", async () => {
     const id = await 建("丙线索");
     await 等(id, "市场复核");

@@ -398,7 +398,7 @@ export const 项目写工具: Tool[] = ([
       }
       return 出卡(ctx, "lead_verify", { id: "", name: "" }, {
         ...共, targetId: "", targetName: "", 步: "",
-        候选: await Promise.all(候们.map(async (c): Promise<候选> => ({ id: c.id, 名: c.名, 说明: c.我能 ? c.说明 : `${c.说明}（你现在不能做这一步）`, 补: { ...c.客户, projectId: c.id, 步: c.步, ...带理由(c.步), ...(c.步 === "销售认领" ? { 录音: await 将收起的录音数([c.id]) } : {}) } }))),
+        候选: await Promise.all(候们.map(async (c): Promise<候选> => ({ id: c.id, 名: c.名, 说明: c.我能 ? c.说明 : `${c.说明}（你现在不能做这一步）`, 补: { ...c.客户, projectId: c.id, 步: c.步, ...带理由(判, c.步, str(a.说明, 理由上限) || str(a.reason, 理由上限)), ...(c.步 === "销售认领" ? { 录音: await 将收起的录音数([c.id]) } : {}) } }))),
       });
     },
   },
