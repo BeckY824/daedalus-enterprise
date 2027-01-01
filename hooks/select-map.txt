@@ -7,6 +7,7 @@
 #  - 全套触发项的真相在 hooks/pre-push；这里只是加跑项，改这里只会多跑。
 
 # 权限与可见类全档：权限、范围、可见、角色、归属（owner）、公海、权限矩阵
+^src/lib/biz-core/	@perm
 ^src/lib/(enterprise|biz-core)/(permissions|visibility|customer-scope|log-scope|settings-scope|scope-epoch|edit-perm|edit-perm-table|field-perm|field-perm-table|follow-perm|import-perm|await-assign-scope|departed-owner|restore-inactive-owner|plan-owner-view)\.ts$	@perm
 ^src/lib/(scope-sql|team-scope|owners|owner-log|owner-log-db|contract-owner|no-owner-db|auth)\.ts$	@perm
 ^src/lib/(tenant|project|sync)/	@perm

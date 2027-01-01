@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 256 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 257 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -67,7 +67,9 @@
     src/lib/biz-core/permissions.ts
     src/lib/biz-core/phone-mask.ts
     src/lib/biz-core/policy-table.ts
+    src/lib/biz-core/pool-line-guard.ts
     src/lib/biz-core/pool-owner.ts
+    src/lib/biz-core/project-can.ts
     src/lib/biz-core/proof-card.ts
     src/lib/biz-core/rules-table.ts
     src/lib/biz-core/self-assign-mode.ts
@@ -153,7 +155,6 @@
     src/lib/enterprise/plan-owner-view.ts
     src/lib/enterprise/pool-follow-reason.ts
     src/lib/enterprise/pool-just-released.ts
-    src/lib/enterprise/pool-line-guard.ts
     src/lib/enterprise/pool-rating-read.ts
     src/lib/enterprise/pool-say.ts
     src/lib/enterprise/project-merge-request.ts
