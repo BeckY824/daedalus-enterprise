@@ -64,26 +64,39 @@ function 扩企业词(w: string): string[] {
 
 /** 缩写先捞的上限：不把全库正文读进内存；id 清单也要在 999 以内（带否定条件时超了会报错） */
 const 缩写上限 = 900;
+/** 最多往前翻几批：碰巧含这两个字母的（copied、want）先占满一批时，接着往前找整词的 */
+const 最多几批 = 4;
 
 type 话 = { id: string; title: string | null; content: string | null };
 /**
  * 跟进记录里「提到这些词」的查法。数据库只会「包含」，分不出整词：企业版的缩写先捞出含它的，在这里筛过再按 id 查。
- * @param 捞 按「包含其中任一」取最近 最多 条记录；要带上看的人的可见范围
- * @returns 任一：提到任何一个词；原词：提到用户问的那个；说明：捞满了上限时要告诉用户的那句
+ * @param 捞 按「包含其中任一」从新到旧取 最多 条记录，跳过前 跳过 条；要带上看的人的可见范围
+ * @returns 任一：提到任何一个词；原词：提到用户问的那个；说明：还有更早的没搜时要告诉用户的那句
  */
-export async function 词条件(词们: string[], 企: boolean, 捞: (或: Record<string, unknown>[], 最多: number) => Promise<话[]>) {
+export async function 词条件(词们: string[], 企: boolean, 捞: (或: Record<string, unknown>[], 最多: number, 跳过: number) => Promise<话[]>) {
   const 含 = (w: string) => [{ content: { contains: w } }, { title: { contains: w } }];
   const 缩 = 企 ? 词们.filter(是缩写) : [];
-  const 捞到 = 缩.length ? await 捞(缩.flatMap(含), 缩写上限) : [];
+  const 是整词 = (f: 话, 对: RegExp[]) => 对.some((r) => [f.title, f.content].some((t) => t != null && t.search(r) !== -1));
+  const 捞到: 话[] = [];
+  let 读过 = 0, 还有 = 缩.length > 0;
+  for (let 批 = 0; 还有 && 批 < 最多几批 && 捞到.length < 缩写上限; 批++) {
+    const 行 = await 捞(缩.flatMap(含), 缩写上限 + 1, 读过); // 多取一条，看后面还有没有
+    还有 = 行.length > 缩写上限;
+    for (const f of 行.slice(0, 缩写上限)) {
+      if (捞到.length >= 缩写上限) { 还有 = true; break; }
+      读过++;
+      if (是整词(f, 缩.map(整词))) 捞到.push(f);
+    }
+  }
   const 查 = (ws: string[]): Record<string, unknown>[] => {
     const 短 = ws.filter((w) => 缩.includes(w));
     const 长 = ws.filter((w) => !缩.includes(w)).flatMap(含);
     if (!短.length) return 长;
     const 对 = 短.map(整词);
-    const ids = 捞到.filter((f) => 对.some((r) => [f.title, f.content].some((t) => t != null && t.search(r) !== -1))).map((f) => f.id);
+    const ids = 捞到.filter((f) => 是整词(f, 对)).map((f) => f.id);
     return [...长, { id: { in: ids } }];
   };
-  const 说明 = 捞到.length >= 缩写上限 ? `缩写只搜了最近 ${缩写上限} 条` : undefined;
+  const 说明 = 还有 ? `缩写只搜了最近 ${读过} 条` : undefined;
   return { 任一: 查(词们), 原词: 查(词们.slice(0, 1)), 说明 };
 }
 

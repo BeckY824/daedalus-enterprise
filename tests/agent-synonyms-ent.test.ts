@@ -14,7 +14,7 @@ const 捞的 = vi.hoisted(() => [] as { 最多: number; 行: { content: string |
 vi.mock("@/lib/agent/synonyms", async (原) => {
   const m = await 原<typeof import("@/lib/agent/synonyms")>();
   const 词条件: typeof m.词条件 = (词们, 企, 捞) =>
-    m.词条件(词们, 企, async (或, 最多) => { const 行 = await 捞(或, 最多); 捞的.push({ 最多, 行 }); return 行; });
+    m.词条件(词们, 企, async (或, 最多, 跳过) => { const 行 = await 捞(或, 最多, 跳过); 捞的.push({ 最多, 行 }); return 行; });
   return { ...m, 词条件 };
 });
 
@@ -99,12 +99,26 @@ describe("缩写先捞有上限", () => {
   it("命中 2000 条：只读最近 900 条，结果里说明", async () => {
     await 记(...Array.from({ length: 2000 }, (_, i) => `PI 第${i}次`));
     const r = await 全搜("PI");
-    expect(捞的[0].最多).toBe(900);
-    expect(捞的[0].行).toHaveLength(900);
+    expect(捞的).toHaveLength(1);
+    expect(捞的[0].行).toHaveLength(901);
     expect(捞的[0].行[0].content).toBe("PI 第1999次");
     expect((r.data as 出).总数).toBe(900);
     expect(r.summary).toContain(说明);
     expect(r.data).toMatchObject({ 缩写说明: 说明 });
+  });
+
+  it.each([[900, false], [901, true]])("命中刚好 %i 条：不漏，还有更早的才说明", async (n, 有) => {
+    await 记(...Array.from({ length: n }, (_, i) => `PI 第${i}次`));
+    const r = await 全搜("PI");
+    expect((r.data as 出).总数).toBe(900);
+    expect(r.summary.includes("缩写只搜了")).toBe(有);
+  });
+
+  it("碰巧含这两个字母的占满一批：接着往前翻，老的整词照样找得到", async () => {
+    await 记(...Array.from({ length: 20 }, (_, i) => `PI 第${i}次`), ...Array.from({ length: 950 }, () => "copied the file"));
+    const r = await 全搜("PI");
+    expect((r.data as 出).总数).toBe(20);
+    expect(r.summary).not.toContain("缩写只搜了");
   });
 
   it("命中 10 条：没有说明", async () => {

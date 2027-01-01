@@ -1181,7 +1181,7 @@ export const TOOLS: Tool[] = [
       };
       // 企业版：挂在我看不到的项目上的沟通不搜出来、也不进总数（P-看-12，同 get_customer）。非企业版 null 照旧
       const 可见跟进 = await 跨客户跟进可见条件(await 读我(ctx.userId)), 口 = await 开AI口(ctx.userId);
-      const 提到 = await 词条件(词们, 企, (或, take) => prisma.followUp.findMany({ where: 口.沟通({ AND: [底, { OR: 或 }] }, 可见跟进), orderBy: { occurredAt: "desc" }, take, select: { id: true, title: true, content: true } }));
+      const 提到 = await 词条件(词们, 企, (或, take, skip) => prisma.followUp.findMany({ where: 口.沟通({ AND: [底, { OR: 或 }] }, 可见跟进), orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take, skip, select: { id: true, title: true, content: true } }));
       const where: Prisma.FollowUpWhereInput = { ...底, OR: 提到.任一 };
       const 搜 = 口.沟通(where, 可见跟进), 打码外 = await 打码处搜不出(ctx.userId, 词们, 搜), 可搜 = { AND: [搜, 打码外.总] }; // 挂在别线公海项目上的只搜自己写的（T-0803）
       // 数据核算起始时间（E-1372）：总数按客户建档日截；列出来的行不截，另说明；不设 = 逐字不变
