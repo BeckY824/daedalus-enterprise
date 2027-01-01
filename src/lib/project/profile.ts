@@ -4,7 +4,7 @@ import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 可选项, 选的原因 } from "@/lib/enterprise/dict";
 import { 项目画像项, 去不填, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
-import { 能管项目, 按必填推进详, 带推进 } from "./db";
+import { 能管项目, 按必填推进详, 带推进, type 推前 } from "./db";
 import { 生效组织规则 } from "./org-rules-store";
 import { 节点推进生效 } from "./required";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -44,7 +44,7 @@ export type 画像字段 = 项目画像键;
  * 选项来自企业字典（设置 → 项目模式 里改）：新选的得是启用着的；已经存着、后来停用的那项不动它就留着（多选里也是），
  * 免得别人改了一项把停用的那项顺手抹掉。字典校验要读库，放在事务外（同 改项目 的 字段权限of）
  */
-export async function 改项目画像(me: 谁, projectId: string, patch: 画像改动): Promise<{ ok: true; 变了: 画像字段[]; 自动推到?: string[]; 原约?: string; 推记?: string } | { ok: false; error: string; 原因?: "改过" | "已退" }> {
+export async function 改项目画像(me: 谁, projectId: string, patch: 画像改动): Promise<{ ok: true; 变了: 画像字段[]; 自动推到?: string[]; 原约?: string; 推前?: 推前; 推记?: string } | { ok: false; error: string; 原因?: "改过" | "已退" }> {
   // 只取一次：同一调用链里第二次写画像拿不到（事务重试用的是这里取到的局部变量）
   const 店 = 事务内留痕.getStore();
   const 留 = 店 && !店.用过 ? 店 : undefined;

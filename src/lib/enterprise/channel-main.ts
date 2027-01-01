@@ -9,6 +9,7 @@ import { 负责人候选, 唯一负责人 } from "@/lib/owners";
 import { recordAudit } from "@/lib/audit";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 有打码样子 } from "@/lib/enterprise/name-restore";
+import { 补渠道段 } from "@/lib/packs-paused";
 import { 历任口 } from "@/packs/channel-tenure-steps";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
@@ -166,10 +167,10 @@ export async function 落到渠道(
   if (!负责人) return { ok: false, error: `主渠道「${m.name}」还没指定负责人（或负责人已停用），请渠道管理员先在渠道页给它指定负责人` };
   try {
     const 建 = async (tx: Prisma.TransactionClient) => {
-      const 新 = await tx.channel.create({
+      const 新 = await 补渠道段(() => tx.channel.create({
         data: { name: m.name, platform: m.name, mainId: m.id, channelOwnerId: 负责人, attr: m.attr?.trim() || null, createdById: 操作人.id },
         select: { id: true },
-      });
+      }));
       await 历任口.换人(tx, 新.id, 负责人, 操作人.id, new Date());
       return 新;
     };

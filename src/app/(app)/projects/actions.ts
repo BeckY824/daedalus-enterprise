@@ -1143,7 +1143,7 @@ export async function 改项目画像Action(projectId: string, patch: 画像改�
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       刷新项目(projectId, p?.customerId);
     }
-    return r.ok ? { ok: true as const, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.原约 ? { 原约: r.原约 } : {}) } : r;
+    return r.ok ? { ok: true as const, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.原约 ? { 原约: r.原约 } : {}), ...(r.推前 ? { 推前: r.推前, 推记: r.推记 } : {}) } : r;
   } catch (e) { return 不在了(e); }
 }
 

@@ -333,7 +333,7 @@ describe("节点推进规则定稿（真库）", () => {
       const p = await 项目({ phase: "商机", node: "痛点挖掘", decisionChain: "多部门决策" });
       expect(await 改项目(乙, p.id, { painPoints: "排产慢" })).not.toHaveProperty("自动推到");
       expect((await 详(p.id)).必填?.还差).toEqual(["预算能力"]);
-      expect(await 改项目画像(乙, p.id, { budgetLevel: "预算充足" })).toEqual({ ok: true, 变了: ["budgetLevel"], 自动推到: ["方案敲定"], 推前: { phase: "商机", node: "痛点挖掘", 下一步文字: null, 下一步时间: null } });
+      expect(await 改项目画像(乙, p.id, { budgetLevel: "预算充足" })).toEqual({ ok: true, 变了: ["budgetLevel"], 自动推到: ["方案敲定"], 推前: { phase: "商机", node: "痛点挖掘", 下一步文字: null, 下一步时间: null }, 推记: expect.any(String) });
       // 方案敲定的决策链路一开始就齐：一次一格，停在方案敲定
       expect((await 现(p.id)).node).toBe("方案敲定");
       // 没变的不算保存：不推

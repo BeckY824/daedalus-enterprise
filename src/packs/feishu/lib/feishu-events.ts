@@ -11,6 +11,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { decryptSecret, getSetting } from "@/lib/settings";
+import { 包停了, 停用话 } from "@/lib/packs-off";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 有规矩 } from "@/lib/house-rules";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
@@ -503,6 +504,8 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
   const { 事件 } = 验;
 
   const 头 = 是对象(事件.header) ? 事件.header : null;
+  // 停付费（T-1813）：表写不进，回 500 飞书会一直重发。收下不落，点卡片的回停用原话
+  if (包停了("飞书")) return { status: 200, body: 头?.event_type === "card.action.trigger" ? { toast: { type: "error", content: 停用话("飞书") } } : { code: 0, msg: "ignored" } };
   // 卡片点击回调（card.action.trigger）：3 秒内回 toast（HTTP 200），后台处理完再更新卡片；原消息事件行为不变
   if (头 && 头.event_type === "card.action.trigger") {
     try {

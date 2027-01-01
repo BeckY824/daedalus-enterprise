@@ -46,7 +46,7 @@ function 桩() {
     return new Response(文, { headers: { "content-type": "text/event-stream" } });
   });
 }
-async function 问(补: { question?: string; history?: { q: string; a: string; 断?: true }[] } = {}) {
+async function 问(补: { question?: string; history?: { q: string; a: string; 断?: true; 已完?: true }[] } = {}) {
   const { runAgent } = await import("@/lib/agent/run");
   let 屏 = "";
   const r = await runAgent(

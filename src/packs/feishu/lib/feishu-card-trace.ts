@@ -24,12 +24,12 @@ const 卡号头 = (入站id: string) => `飞书:${入站id}:`;
 export const 沟通撤了 = (userId: string, 入站id: string) => 记撤销按前缀(userId, 卡号头(入站id), "add_followup");
 
 /** 包住写卡：写成了才记。原稿取不到就只写不记 */
-export function 留底写卡<参 extends unknown[], 果 extends { ok: boolean }>(
-  写: (我: { id: string; 视图由?: unknown }, 卡: Proposal, ...参: 参) => Promise<果>,
+export function 留底写卡<人 extends { id: string; 视图由?: unknown }, 参 extends unknown[], 果 extends { ok: boolean }>(
+  写: (我: 人, 卡: Proposal, ...参: 参) => Promise<果>,
   入站id: string,
   原稿: (交: Proposal) => { 号源: object; 稿: 格们 } | null,
 ) {
-  return async (我: { id: string; 视图由?: unknown }, 交: Proposal, ...参: 参): Promise<果> => {
+  return async (我: 人, 交: Proposal, ...参: 参): Promise<果> => {
     const r = await 写(我, 交, ...参);
     const 原 = r.ok ? 原稿(交) : null;
     if (原) {
