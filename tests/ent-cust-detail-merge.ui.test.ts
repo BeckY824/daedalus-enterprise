@@ -635,12 +635,12 @@ it("「更多操作 ▾」= 原「项目操作」+「客户操作」的并集，
   } finally { await page.close(); }
 });
 
-it("「发起点评 ▾」：小标题当前项目（节点）；写点评开原「发起主题」那只框（标题改叫写点评）；录音点评灰着、写「录音点评即将开放」、点了什么都不开", async () => {
+it("「发起点评 ▾」：小标题当前项目（节点）；写点评开原「发起主题」那只框（标题改叫写点评）；录音点评灰着、写「录音点评没有开放给你」、点了什么都不开", async () => {
   const { page, errors } = await 开(1366, { 点评: true });
   try {
     const 菜单 = await 开菜单(page, "发起点评");
-    expect(await 菜单项们(菜单)).toEqual([expect.stringMatching(/^#项目 · 项目一.*（方案报价）$/), "写点评 打字写，和原来的「发起主题」一样", "⊘录音点评 录音点评即将开放"]);
-    expect(await page.getByTestId("coach-review-voice").getAttribute("title")).toBe("录音点评即将开放");
+    expect(await 菜单项们(菜单)).toEqual([expect.stringMatching(/^#项目 · 项目一.*（方案报价）$/), "写点评 打字写，和原来的「发起主题」一样", "⊘录音点评 录音点评没有开放给你"]);
+    expect(await page.getByTestId("coach-review-voice").getAttribute("title")).toBe("录音点评没有开放给你");
     // 灰着的项 Playwright 点不进（CI 上 force 也报「不在视口里」）：直接派一个 click 事件，看它什么都不做
     await 菜单.getByRole("menuitem", { name: /^录音点评/ }).dispatchEvent("click");
     await page.waitForTimeout(150);

@@ -4,7 +4,7 @@
  *   - 每条标「教练发起」、状态；进公海自动关的写「项目进公海，… 自动关闭」
  *   - 能回才有回复框；能关 / 能删才有按钮；关闭、删除先长出确认条
  *   - 发起框（11-21 教练点评改版 PR1：「发起点评 ▾」→「写点评」，原「发起主题」）：关联项目 / 节点 / 填写人锁定（不是输入框），会通知负责人；交上去只带主题和内容
- *   - 「录音点评」在下拉里灰着、点不动、第二行写「录音点评即将开放」，点了什么框都不开、什么动作都不调
+ *   - 「录音点评」在下拉里灰着、点不动、第二行写「录音点评没有开放给你」，点了什么框都不开、什么动作都不调
  *   - Windows 1024 / 1280 / 1366：超长项目名、超长人名、超长主题和内容不横向撑出，「回复」「关闭」「发出」点得中
  */
 import { 读全局样式 } from "./css-read";
@@ -134,10 +134,10 @@ it("「发起点评 ▾」下拉：小标题当前项目（节点），写点评
   expect((await 项.nth(0).innerText()).replace(/\s+/g, " ")).toBe("写点评 打字写，和原来的「发起主题」一样");
   expect(await 项.nth(0).getAttribute("aria-disabled")).not.toBe("true");
   const 录音 = 项.nth(1);
-  expect((await 录音.innerText()).replace(/\s+/g, " ")).toBe("录音点评 录音点评即将开放");
+  expect((await 录音.innerText()).replace(/\s+/g, " ")).toBe("录音点评 录音点评没有开放给你");
   expect(await 录音.getAttribute("aria-disabled")).toBe("true");
   // 悬停给一句原因（手机长按看第二行那句，一直写着）
-  expect(await page.getByTestId("coach-review-voice").getAttribute("title")).toBe("录音点评即将开放");
+  expect(await page.getByTestId("coach-review-voice").getAttribute("title")).toBe("录音点评没有开放给你");
   await 录音.dispatchEvent("click");
   await page.waitForTimeout(150);
   expect(await page.locator(".ant-modal").count()).toBe(0);

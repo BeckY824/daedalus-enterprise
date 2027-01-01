@@ -37,7 +37,7 @@ const 状态色: Record<string, string> = { 待回复: "orange", 已回复: "blu
 export function 发起标(身份: string): string {
   return 身份 === "实线上级" || 身份 === "虚线上级" || 身份 === "条线总管理" || 身份 === "系统管理员" ? 身份 : 教练发起标签;
 }
-export const 录音点评未开放 = "录音点评即将开放";
+export const 录音点评未开放 = "录音点评没有开放给你";
 /** 录音点评发出的主题：标签（话筒、虚线框）；转写下面的小字（改版方案 §4.5） */
 export const 录音点评标签 = "录音点评";
 /** 放开后「录音点评」第二行 */
