@@ -35,7 +35,8 @@ vi.mock("@/generated/prisma", async (orig) => (await import("./sim/时钟")).补
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 建档向导, 改项目节点, 放回项目公海, 领取项目, 编辑项目, 改项目画像Action } from "@/app/(app)/projects/actions";
+import { 建档向导, 改项目节点, 放回项目公海, 领取项目, 编辑项目 } from "@/app/(app)/projects/actions";
+import { 改项目画像Action } from "@/actions/project-profile-actions";
 import { saveLead, convertLead } from "@/app/(app)/leads/actions";
 import { dayjs } from "@/lib/utils";
 import { 收回提醒尾 } from "@/lib/biz-core/self-reminders";

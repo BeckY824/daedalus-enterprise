@@ -11,7 +11,7 @@ import { 未选占位, 不填项, 去不填, 去多选不填, type 项目画像�
 import { 金额 } from "@/lib/currency";
 import { dayjs, fmtMonthDayTime } from "@/lib/utils";
 import type { 回款 } from "@/packs/project-cards";
-import { 改项目画像Action, 撤回补画像Action } from "../actions";
+import { 撤回补画像Action } from "../actions"; import { 改项目画像Action } from "@/actions/project-profile-actions";
 import ProfileUndoList from "@/components/ProfileUndoList";
 import type { 项去向 } from "@/lib/project/profile-receipts";
 import type { 撤销指引 } from "@/lib/project-core/profile-undo-hint";

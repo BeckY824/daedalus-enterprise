@@ -147,7 +147,7 @@ export default function ProfileSuggestHost() {
     const 项目 = 当前项目;
     if (!项目 || `${路径 ?? ""}|${项目}` !== 初始页.current) return;
     let 作废 = false;
-    void import("@/app/(app)/projects/actions")
+    void import("@/actions/project-profile-actions")
       .then((m) => m.取恢复回执Action(项目))
       .then((们: 恢复回执[]) => {
         if (作废 || !Array.isArray(们) || !们.length) return;
@@ -243,7 +243,7 @@ export default function ProfileSuggestHost() {
             proposal={c}
             {...(恢复记号[c.id] ? { 记号: 恢复记号[c.id] } : {})}
             报={报}
-            忽略时={() => { void import("@/app/(app)/projects/actions").then((m) => m.忽略画像建议Action(c.projectId ?? c.targetId, c.followUpId)); }}
+            忽略时={() => { void import("@/actions/project-profile-actions").then((m) => m.忽略画像建议Action(c.projectId ?? c.targetId, c.followUpId)); }}
           />
         </div>
       ))}
