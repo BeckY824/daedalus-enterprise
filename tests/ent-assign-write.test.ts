@@ -247,7 +247,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
   const 读 = (后缀: string) => fs.readFileSync(文件们.find((f) => f.endsWith(后缀))!, "utf8");
 
   it("建档向导（lib/project/wizard.ts 前端也引，不能直接 import 服务端）由调用方在 向导 之后调", () => {
-    expect(读("actions/project-actions.ts")).toMatch(/await 向导\(tx, customerId\);\s*\n\s*await 记卡记号\(tx, [^\n]*\n\s*await 项目变了\(tx, \[customerId\]\)/);
+    expect(读("actions/project-create-actions.ts")).toMatch(/await 向导\(tx, customerId\);\s*\n\s*await 记卡记号\(tx, [^\n]*\n\s*await 项目变了\(tx, \[customerId\]\)/);
   });
 
   it("每一处 Project create 所在文件都调了 项目变了（导入撤回恢复的建回项目除外）", () => {

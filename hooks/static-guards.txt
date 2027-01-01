@@ -83,7 +83,7 @@ tests/css-tri-recycle-width.test.ts
 tests/css-type-motion-cap.test.ts
 tests/view-as-write-guard.test.ts
 tests/static-guards-coverage.test.ts
-# 以下 T-1725 补齐：读 src 源码文字、不连库、非界面、不 import 业务代码的用例（lead-verify-words-guard 例外：扫全 src，按 import 选不中）。漏没漏由 tests/static-guards-coverage.test.ts 管（新加的没进名单也没写理由就红）。
+# 以下 T-1725 补齐：读 src 源码文字、不连库、非界面、不 import 业务代码的用例（lead-verify-words-guard 和少数引 @/lib 的例外：扫全 src，按 import 选不中）。漏没漏由 tests/static-guards-coverage.test.ts 管（新加的没进名单也没写理由就红）。
 # import 业务代码的读源码用例（约 95 份）按规则不进：整份跑超时间预算，改到它 import 的文件时按依赖图选中；只搬被读文字的文件时可能漏。
 # 连库的用例（约 140 份读源码，多数只有个别 it 读）和 .ui. 用例（约 300 份）按规则不进：整份跑超时间预算，由 CI 全套和合成时的全仓守卫跑。
 tests/accept-deadline-guard.test.ts
@@ -171,7 +171,7 @@ tests/ui25-sources.test.ts
 tests/white-module-css.test.ts
 tests/sqlite-url.test.ts
 tests/prisma-log-mask-guard.test.ts
-# 不进 tests/ent-mic-test-page.test.ts：单份约 56 秒（起页面试录音，还直接调 src/proxy）；由 CI 全套先跑
+# 不进 tests/ent-mic-test-page.test.ts：单份约 56 秒（读 public/mic-test.html 的文字，还直接调 src/proxy）；由 CI 全套先跑
 # 不进 tests/route-cleanup-redirects.test.ts：单份约 53 秒（读 src 下的页面文件核跳转）；删页面、改跳转的单子点名跑
 # 不进 tests/export-worker-ui.test.ts：要真开浏览器，推送的机器没装就红；由 CI 全套先跑
 # 搬家后红过、连库所以没进的两份：

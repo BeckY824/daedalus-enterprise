@@ -184,8 +184,8 @@ describe("建客户的入口都过 带客户编号（按源码钉）", () => {
     for (const x of 处) expect({ f: x.f, 过: /^\.customer\.create\(\s*\{\s*data:\s*await 带客户编号\(/.test(x.后) }).toEqual({ f: x.f, 过: true });
     expect(处.map((x) => x.f).sort()).toEqual([
       "src/actions/customer-actions.ts",
-      "src/app/(app)/customers/import-actions.ts",
       "src/actions/lead-actions.ts",
+      "src/app/(app)/customers/import-actions.ts",
       "src/lib/enterprise-import/apply.ts",
       "src/lib/enterprise-import/revert.ts",
       "src/lib/flows/lead-to-project.ts",

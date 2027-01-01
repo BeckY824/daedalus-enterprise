@@ -378,3 +378,36 @@ it("开关没随页面带下来：不发请求、不摆入口", async () => {
   expect(await page.getByTestId("receipt-file").count()).toBe(0);
   await page.close();
 });
+
+it("审121甲：同一张图点金额、手改、再点、再手改、再点，记成后币种回默认", async () => {
+  const { page } = await open(美());
+  const 原 = await 态(page);
+  await 传图(page);
+  for (const v of ["600", "650"]) { await 用钱(page); await 金额框(page).fill(v); await 金额框(page).blur(); }
+  await 用钱(page); await 记钮(page).click();
+  await expect.poll(async () => (await 记过(page))[0]).toMatchObject({ amount: 500, currency: "USD" });
+  await page.getByRole("button", { name: "移除" }).waitFor({ state: "detached" }); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(原);
+});
+it("审121乙：留下一笔，新图点金额后手改，再点金额记成，币种和日期回一开始的默认", async () => {
+  const { page, 原 } = await 留下一笔(认("转账成功", "到账 EUR 700.00"));
+  await 用钱(page); await 金额框(page).fill("650"); await 金额框(page).blur();
+  await 用钱(page); await 记钮(page).click();
+  await expect.poll(async () => (await 记过(page)).length).toBe(2);
+  await page.getByRole("button", { name: "移除" }).waitFor({ state: "detached" }); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(原);
+});
+it("审121丙：留下一笔，新图点金额和日期，清空金额再移除，币种和日期都退回", async () => {
+  const { page, 原 } = await 留下一笔(认("转账成功", "到账 EUR 700.00", `到账时间 ${日(-9)}`));
+  await 用钱(page); await 用日(page); await 金额框(page).fill(""); await 金额框(page).blur();
+  await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(原);
+});
+it("审121丁：没存过，点金额、手改、再点、清空、移除，币种回默认", async () => {
+  const { page } = await open(美());
+  const 原 = await 态(page);
+  await 传图(page); await 用钱(page); await 金额框(page).fill("600"); await 金额框(page).blur();
+  await 用钱(page); await 金额框(page).fill(""); await 金额框(page).blur();
+  await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(原);
+});
