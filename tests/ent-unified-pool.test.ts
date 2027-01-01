@@ -393,7 +393,7 @@ describe("无效客户", () => {
 
     当(丙);
     const 领 = await 领取([c]);
-    expect(领).toEqual({ ok: false, error: "标了无效的客户不能领取，要系统管理员先恢复" });
+    expect(领).toEqual({ ok: false, error: expect.stringMatching(/^标了无效的客户不能领取；\d+月\d+日标的(，原因：.+)?；要系统管理员先恢复$/) });
     expect(await 负责人(c)).toBe((await prisma.user.findUniqueOrThrow({ where: { email: 无负责人占位邮箱 } })).id); // 进公海负责人已清空（M-公海-03），被拦不动
     当(老板);
     expect(await 分配公海([c], 丙.id)).toMatchObject({ ok: false });

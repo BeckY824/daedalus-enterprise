@@ -30,6 +30,7 @@ import { 记换负责人, 是我刚换的, 撤销时限毫秒, 公海前负责�
 import type { 公海结果 as 公海动作结果 } from "@/lib/enterprise/pool-result";
 import { 拦原负责人, 原负责人不能领回提示, 公海规则 } from "@/lib/project-core/pool-rules";
 import { 无效的, 无效回执 } from "@/lib/enterprise/pool-invalid";
+import { 无效说明 } from "@/lib/enterprise/pool-invalid-why";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 进公海前复核, 变动话, 都变了话, 离开原主了, type 变动 } from "@/lib/enterprise/pool-recheck";
 import { 带待办勾, 换人带待办开着, 跟着客户痕, 公海分配痕, 出公海带回客户待办, 再关客户待办, type 重开的 } from "@/lib/project/carry-tasks";
@@ -125,6 +126,11 @@ async function 记退回(ids: string[], 加: 1 | -1) {
 
 /** 能恢复的人（系统管理员、回收站副手）自己点「恢复」就行，不叫他去找系统管理员（T-0896） */
 const 先恢复话 = async (me: Awaited<ReturnType<typeof requireUser>>) => (能恢复(me, await 权限组织()) ? "先点「恢复」" : "要系统管理员先恢复");
+/** 单独一位被拒时那句（T-1882）：接上哪天标的、原因和找谁。一次分 / 领多位不走这里 */
+const 无效拒话 = async (me: Awaited<ReturnType<typeof requireUser>>, 动作: "领取" | "分配", id: string) => {
+  const 说 = await 无效说明(id);
+  return `标了无效的客户不能${动作}${说 ? `；${说}；` : "，"}${await 先恢复话(me)}`;
+};
 
 /** 客户放回公海时能选的退回原因（企业版字典「回收原因」，停用的不出）；别的版本 = 空，不问 */
 export async function 退回原因选项(): Promise<string[]> {
@@ -434,7 +440,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   const 无效 = await 无效的(ids);
   const 原负责人的 = 不能领.size, 回避话 = await 领回避话们([...不能领].filter((x) => !无效.has(x)), me.id); // T-1085：放回过的那几位各自那一句带回页面
   for (const id of 无效) 不能领.add(id);
-  if (不能领.size && 不能领.size === new Set(ids).size) return { ok: false, error: 原负责人的 ? 原负责人不能领回提示 : 无效.size === 不能领.size && 无效.size > 1 ? `${((await 无效回执(无效, ids, "领")).无效说明 ?? "")}；${await 先恢复话(me)}` : `标了无效的客户不能领取，${await 先恢复话(me)}` };
+  if (不能领.size && 不能领.size === new Set(ids).size) return { ok: false, error: 原负责人的 ? 原负责人不能领回提示 : 无效.size === 不能领.size && 无效.size > 1 ? `${((await 无效回执(无效, ids, "领")).无效说明 ?? "")}；${await 先恢复话(me)}` : await 无效拒话(me, "领取", [...无效][0]) };
   // E-926 二：领取也挡公海转回冷却（P-公海-04 只认最近一次放进公海的人，A 收回→B 领→B 放回→A 就领得回；冷却按名单挡）。
   // 本人领不算上级（经上级 = false，不然公海客户没有现负责人会被当成上级放行）；回避开关关了冷却照挡（冷却自己有开关）；先回收暂停（上面自领停）、再冷却
   let 冷却话: string | null = null;
@@ -674,7 +680,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   // 放在「只能分本线的」「移交中」两道之后（1212A-70i）：看不到的客户不能从这句提示里知道客户名
   const 跨线 = (await 客户跨线问题(给.id, 剩, prisma, org)) ?? (await 项目跨线问题(给.id, 剩项目, prisma, org));
   if (跨线) return { ok: false, error: 跨线 };
-  if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；${await 先恢复话(me)}` : `标了无效的客户不能分配，${await 先恢复话(me)}` };
+  if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；${await 先恢复话(me)}` : await 无效拒话(me, "分配", [...无效][0]) };
   if ((回避.size || 冷.挡?.size) && !项目们.length && !剩.length) return { ok: false, error: [回避.size ? 回避分客户话(回避.size) : "", ...(ids.length > 1 ? [await 接手冷却话(冷.挡)] : new Set(冷.挡?.values()))].filter(Boolean).join("；") }; // 项目行的回避在 在事务里分公海项目们 里各说各的原因（挡）
   await 钉住老签约();
   // 恢复过的客户分配也计本月已分（E-666 七）：分配方式叫法、不设配额开着事务外读好（事务里读设置会等到超时），一起勾的项目行用同一份
@@ -1051,7 +1057,7 @@ async function 查重领取校验挑客户(类型: string, 值: string, me: Awai
   // 打开框就说清领不了的（交的时候 查重领取 照样再判）：分配方式用不了、移交中、标了无效
   const 不行 = (await 查重领取方式问题(me, !自动分配能用())) ?? (await 移交中不能领([挑.id], "领"));
   if (不行) return { ok: false as const, error: 不行 };
-  if ((await 无效的([挑.id])).size) return { ok: false as const, error: `标了无效的客户不能领取，${await 先恢复话(me)}` };
+  if ((await 无效的([挑.id])).size) return { ok: false as const, error: await 无效拒话(me, "领取", 挑.id) };
   return { ok: true as const, 挑, 号 };
 }
 
@@ -1129,7 +1135,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   if (!指定 && !自动分配能用()) return { ok: false, error: 请选接手人话 };
   const 不行 = (await 查重领取方式问题(me, !!指定)) ?? (await 移交中不能领([cid], "领"));
   if (不行) return { ok: false, error: 不行 };
-  if ((await 无效的([cid])).size) return { ok: false, error: `标了无效的客户不能领取，${await 先恢复话(me)}` };
+  if ((await 无效的([cid])).size) return { ok: false, error: await 无效拒话(me, "领取", cid) };
   // 对接人以这次录的为准：同名挂原人（不改原信息）、不同名在客户下新建（事务里建，挑不到人一起回滚）
   let 对接人: 认好的对接人 | null = null;
   if (新建) {
@@ -1220,7 +1226,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
         底 = await 读挑人底子(候.人们, 候.月, 候.补位);
         continue;
       }
-      if (e instanceof 查重领取作废) return e.缺号 ?? { ok: false, error: (await 无效的([cid])).size ? `标了无效的客户不能领取，${await 先恢复话(me)}` : e.message };
+      if (e instanceof 查重领取作废) return e.缺号 ?? { ok: false, error: (await 无效的([cid])).size ? await 无效拒话(me, "领取", cid) : e.message };
       throw e;
     }
     const 人 = await prisma.user.findUnique({ where: { id: 谁 }, select: { name: true } });
