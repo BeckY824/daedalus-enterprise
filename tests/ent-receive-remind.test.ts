@@ -17,7 +17,7 @@ const 找 = (k: number, f: (i: number) => boolean) => { for (let i = k; i < k + 
 const 条 = (id: string) => prisma.entNotice.findMany({ where: { userId: id, kind: "接收关着" }, orderBy: { dedupeKey: "asc" } });
 async function 建人(关于: Date | null = 时刻(0, 7)) {
   const id = (await prisma.user.create({ data: { email: `r-${Math.random().toString(36).slice(2)}@x.test`, name: "甲", password: "x", role: "SALES" } })).id;
-  await prisma.entMember.create({ data: { userId: id, bizRole: "SALES" } });
+  await prisma.entMember.create({ data: { userId: id, bizRole: "sales" } });
   if (关于) await 存本人接收(id, { 接收: false }, 关于);
   return id;
 }
