@@ -1,6 +1,7 @@
 /**
  * T-1751「保存后回读」：帮手自己的用例，加两个真动作（改客户资料、改项目资料）。固定注入时钟，不写日期。
  */
+import { 库里这行 } from "@/lib/project-core/edit-seen";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { 保存后回读, 逐项比, 值一样, type 回读行 } from "./helpers/save-readback";
 
@@ -114,15 +115,18 @@ describe("真动作", () => {
       expectedDealAt: new Date(钟 + 30 * 864e5).toISOString(), projTag: await 字典首项("projTag"), logisticsStatus: "运输中", level: "A",
       addrCountry: "中国", addrProvince: "广东省", addrCity: "深圳市", addrDistrict: "南山区", location: "QA路1号",
       dealDemand: "QA需求", contractAmount: 20000, contractCurrency: "USD", depositAmount: 3000, depositCurrency: "USD", brokerFee: 100, otherFee: 50,
-      painPoints: "QA痛点", contractStatus: "已生效", stockStatus: "生产中", trackingNo: "QA-TRACK-1", bizLine: "内贸",
+      painPoints: "QA痛点", contractStatus: "已生效", stockStatus: "生产中", trackingNo: "QA-TRACK-1", 业务线: "内贸",
     };
     const 放过 = { ownerId: "换负责人走转让，这里交原值" };
-    const 读 = async () => (await prisma.project.findUnique({ where: { id: 原.id } })) as unknown as 回读行;
+    const 读 = async () => { const 行 = (await prisma.project.findUnique({ where: { id: 原.id } }))!; return { ...行, 业务线: 行.bizLine } as unknown as 回读行; };
     const { 对不上, 比了 } = 逐项比(提交, await 读(), 放过);
     const 没变 = 比了.filter((k) => !对不上.includes(k));
     console.log("项目：改前就一样的字段", 没变.join("、") || "无");
 
-    const r = await 以我(() => 编辑项目(原.id, 提交 as never));
+    // 页面只交改过的格，并带上打开时看到的值
+    const 库 = 库里这行((await 读()) as object);
+    const 看到的 = Object.fromEntries(Object.keys(提交).map((k) => [k, 库[k] ?? null]));
+    const r = await 以我(() => 编辑项目(原.id, { ...提交, 看到的 } as never));
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
     const 过 = await 保存后回读(提交, 读, 放过);
     console.log(`项目：比了 ${过.length} 个字段（${过.join("、")}），放过 ${Object.keys(放过).length} 个`);
