@@ -101,6 +101,11 @@ model Channel {
   main           EntChannelMain? @relation(fields: [mainId], references: [id], onDelete: SetNull)
   /// 企业版运营策略（迁移 113）：字典 channelStrategy 的名字，多选，存 JSON 数组的字符串
   strategies     String?
+  /// 企业版余额提醒线（T-1135）：空 = 不提醒
+  balanceLine         Float?
+  balanceLineCurrency String?
+  /// 这一次低于提醒线已经发过消息的时刻；回到线上清空
+  balanceLowAt        DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

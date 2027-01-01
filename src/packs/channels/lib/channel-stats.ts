@@ -246,23 +246,27 @@ export function 是消耗(kind: string | null | undefined): boolean {
 /** 从一笔笔投入里留下消耗。产出比、当前投入、看板投入、CPL 都先过这一道。算法在 review/metrics.ts */
 export const 消耗投入: <T extends { kind?: string | null }>(行: readonly T[]) => T[] = 层消耗投入;
 
+type 余额行 = { amount: number; currency: string; kind?: string | null; date: Date };
+
 /**
- * 余额 = 充值合计 − 消耗合计，按币种，两位小数。某一币种两边相抵是 0 也留下（0 是数，不是没这笔账）。
- * 阶段 1 只给纯函数，不接界面。能力注册表 src/lib/capability.ts 由 L3 交；交之前新入口认企业版()，这里不读环境变量
- * （客户端组件也 import 这个文件）。没标种类的老行算在消耗里。
+ * 余额 = 充值合计 − 消耗合计，按币种，两位小数；只减这个币种第一笔充值那天起的消耗（T-1135）。
+ * 没录过充值的币种不出数。相抵是 0 也留下（0 是数，不是没这笔账）。没标种类的老行算在消耗里。
  */
-export function 渠道余额(行: { amount: number; currency: string; kind?: string | null }[]): 币种合计[] {
-  const 充 = 合计(行.filter((x) => x.kind === "充值"));
-  const 耗 = 合计(消耗投入(行));
-  const 币种们 = [...new Set([...充.map((x) => x.币种), ...耗.map((x) => x.币种)])];
-  return 币种们
-    .map((币种) => ({ 币种, 合计: 分((充.find((x) => x.币种 === 币种)?.合计 ?? 0) - (耗.find((x) => x.币种 === 币种)?.合计 ?? 0)) }))
+export function 渠道余额(行: 余额行[]): 币种合计[] {
+  const 充值行 = 行.filter((x) => x.kind === "充值");
+  return 合计(充值行)
+    .map(({ 币种, 合计: 充 }) => {
+      const 首充 = Math.min(...充值行.filter((x) => x.currency === 币种).map((x) => x.date.getTime()));
+      const 耗 = 合计(消耗投入(行).filter((x) => x.currency === 币种 && x.date.getTime() >= 首充));
+      return { 币种, 合计: 分(充 - (耗[0]?.合计 ?? 0)) };
+    })
     .sort((a, b) => b.合计 - a.合计);
 }
 
-/** 余额预警：某一币种余额低于这条线就列出来。线不给 = 0，花超了才算，刚好花完（0）不算。不接界面 */
-export function 余额预警(行: { amount: number; currency: string; kind?: string | null }[], 线 = 0): 币种合计[] {
-  return 渠道余额(行).filter((x) => x.合计 < 线);
+/** 余额预警：渠道自己的线和币种比，低于才算，等于不算；没设线、这个币种没充过值都不算 */
+export function 余额预警(行: 余额行[], 线: number | null | undefined, 线币种: string | null | undefined): 币种合计[] {
+  if (线 == null) return [];
+  return 渠道余额(行).filter((x) => x.币种 === 线币种 && x.合计 < 线);
 }
 
 /** CPL = 消耗金额 ÷ 线索数，两位小数。线索数不是正数时返回 null，不返回 Infinity / NaN */

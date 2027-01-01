@@ -78,6 +78,7 @@
     "PUT /api/coach-rec/[id]/chunk/[seg]/[seq]": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404"},
     "动作 app/(app)/agent/prebrief-actions.ts#generatePrebrief": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 packs/channels/ui/actions.ts#addChannelInvest": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
+    "动作 packs/channels/ui/actions.ts#setChannelBalanceLine": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 packs/channels/ui/actions.ts#deleteChannel": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
     "动作 packs/channels/ui/actions.ts#deleteChannelInvest": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 packs/channels/ui/actions.ts#deleteMainChannel": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},

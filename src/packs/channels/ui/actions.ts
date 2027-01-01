@@ -22,6 +22,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 拼全称, 全称上限, 能录投入, 不能录投入, 能管渠道, 不能管渠道 } from "@/packs/channels/lib/channel-stats";
 import { 看全部 } from "@/lib/team-scope";
 import { 找或建主渠道, 建渠道挂主 } from "@/lib/enterprise/channel-main";
+import { 查余额提醒 } from "@/packs/channels/lib/balance-notice";
 import { 读漏斗名单, type 漏斗名单参数, type 漏斗名单行 } from "@/packs/channels/lib/channel-funnel-list";
 import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
@@ -528,6 +529,7 @@ export async function addChannelInvest(input: { channelId: string; amount: numbe
     summary: `给渠道「${查.名}」录入投入 ${currency} ${r.amount}`,
     detail: { 投入id: r.id, 类型: kind, 金额: r.amount, 币种: currency, 日期: input.date, 备注: remark || null },
   });
+  await 查余额提醒(input.channelId);
   revalidatePath("/channels");
   return { ok: true, id: r.id };
 }
@@ -550,6 +552,33 @@ export async function deleteChannelInvest(id: string): Promise<{ ok: true } | { 
     summary: `删除渠道「${查.名}」的一笔投入 ${r.currency} ${r.amount}`,
     detail: { 投入id: id, 金额: r.amount, 币种: r.currency, 日期: r.date.toISOString(), 备注: r.remark },
   });
+  await 查余额提醒(r.channelId);
+  revalidatePath("/channels");
+  return { ok: true };
+}
+
+/** 设 / 清渠道的余额提醒线（T-1135）：金额空 = 不提醒。权限同录投入；改完马上重算一次 */
+export async function setChannelBalanceLine(channelId: string, amount: number | null, currency?: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  const me = await requireUser();
+  if (typeof channelId !== "string" || !channelId) return { ok: false, error: "缺渠道" };
+  const 查 = await 挡投入(me, channelId);
+  if ("error" in 查) return { ok: false, error: 查.error };
+  if (amount !== null && (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 || amount >= 1e12)) return { ok: false, error: "提醒线要填不小于 0 的金额" };
+  if (currency && !是币种(currency)) return { ok: false, error: "币种不对" };
+  const 线 = amount === null ? null : Math.round(amount * 100) / 100;
+  const 币种 = 线 === null ? null : 规整币种(currency, (await getBusiness()).currency);
+  try {
+    await prisma.channel.update({ where: { id: channelId }, data: { balanceLine: 线, balanceLineCurrency: 币种 } });
+  } catch (e) {
+    return 不在了(e);
+  }
+  await recordAudit({
+    user: me, action: "update", entity: "Channel", entityId: channelId,
+    summary: 线 === null ? `取消渠道「${查.名}」的余额提醒线` : `把渠道「${查.名}」的余额提醒线设为 ${币种} ${线}`,
+    detail: { 提醒线: 线, 币种 },
+  });
+  await 查余额提醒(channelId);
   revalidatePath("/channels");
   return { ok: true };
 }

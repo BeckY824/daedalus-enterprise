@@ -14,6 +14,7 @@ import { 读创成底 } from "@/packs/channels/lib/creator-deals-db";
 import { 读市场身份 } from "@/lib/enterprise/market-view-db";
 import { 读日期段, 日期段界 } from "@/lib/custom-date-range";
 import { 自定义 } from "@/packs/channels/lib/channel-dash";
+import { 读渠道余额们 } from "@/packs/channels/lib/balance-read";
 import { 能录投入, 能管渠道 } from "@/packs/channels/lib/channel-stats";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -108,6 +109,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
     // 回收站里还用着的，删除项一样先灰（T-1623）
     (async () => (!有规矩("渠道") || 能管渠道(await 读组织(), me) ? 读回收站用量() : null))(),
   ]);
+  const 余额们 = await 读渠道余额们(channels);
   const 创建人 = new Map(创建人们.map((u) => [u.id, u.name]));
   const 投入数 = new Map(投入笔数.map((x) => [x.channelId, x._count._all]));
   const 项目数 = new Map(挂项目.map((x) => [x.channelId, x._count._all]));
@@ -152,6 +154,9 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
         channelOwnerName: c.channelOwner.name,
         历史专用: 渠道不进分组统计(c) || undefined,
         统计: 统计.全部[c.id],
+        余额: 余额们.get(c.id),
+        提醒线: c.balanceLine,
+        提醒线币种: c.balanceLineCurrency,
         // 看板才有时间段（企业版）；全部那一份就是上面的 统计，不重复带
         ...(看板底数 && !渠道不进分组统计(c) ? { 期统计: { 本月: 统计.本月[c.id], 本季: 统计.本季[c.id], ...(统计.自定义 ? { 自定义: 统计.自定义[c.id] } : {}) } } : {}),
         客户数: 客户数.get(c.id) ?? 0,

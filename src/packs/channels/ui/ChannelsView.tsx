@@ -29,7 +29,7 @@ import { useBusiness } from "@/lib/business-client";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
-import { RosterNote } from "@/packs/channels/ui/RosterNote"; import { 起算开Provider, 链起算of } from "@/packs/channels/ui/since-ctx";
+import { RosterNote } from "@/packs/channels/ui/RosterNote"; import { 起算开Provider, 链起算of } from "@/packs/channels/ui/since-ctx"; import { 余额列 } from "@/packs/channels/ui/balance-col";
 import { 拼全称, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/packs/channels/lib/channel-stats";
 import { 转化率字 } from "@/lib/project/stage-reach";
 import OptionInput from "@/components/OptionInput";
@@ -543,7 +543,7 @@ function ChannelsView({
     // 1366 宽放得下（规则 G）：关联项目、创建日期、累计运营天数默认收进「列」里，要看再勾
     { ...数列<Row>("关联项目", "这个渠道带来的全部项目，各阶段都算"), 默认: false },
     钱列<Row>("累计成交", "订单阶段、不是异常状态的项目金额；按币种分开写，不换汇"),
-    { ...钱列<Row>("当前投入", "在渠道详情里录的投入合计"), 默认态按宽收: true },
+    { ...钱列<Row>("当前投入", "在渠道详情里录的投入合计"), 默认态按宽收: true }, 余额列<Row>(b.currency, 无, 无统计),
     {
       title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 100, 最小宽: 92, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),

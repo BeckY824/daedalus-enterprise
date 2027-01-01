@@ -31,6 +31,7 @@ import { 转化率字 } from "@/lib/project/stage-reach";
 import { addChannelInvest, deleteChannelInvest, listChannelInvests, type 投入行 } from "@/packs/channels/ui/actions";
 import type { 渠道行 } from "@/packs/channels/ui/ChannelsView";
 import { RosterNote } from "@/packs/channels/ui/RosterNote";
+import BalanceBox from "@/packs/channels/ui/balance-box";
 import { useSinceLink, useSinceOn } from "@/packs/channels/ui/since-ctx";
 import { 记一次使用 } from "@/lib/use-count-client";
 
@@ -303,6 +304,10 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
       >
       {/* 只能看的人说一句为什么没有「录一笔投入」，免得以为按钮丢了 */}
       {!能录 && 不能录因 && 投入 !== null && <div className="muted" style={{ margin: "4px 0 8px", fontSize: 12 }}>{不能录因}</div>}
+
+      {投入?.some((x) => x.kind === "充值" && !x.起算前) || 能录 || row.提醒线 != null ? (
+        投入 && <BalanceBox channelId={row.id} 投入={投入} 线={row.提醒线} 线币种={row.提醒线币种} 能改={能录} 存了={() => router.refresh()} />
+      ) : null}
 
       {能录 && 录 && (
         <Form
