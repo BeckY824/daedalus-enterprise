@@ -6,7 +6,7 @@ import { Dropdown, Tooltip } from "antd";
 import { ArrowLeftOutlined, CloseOutlined, EllipsisOutlined, FormOutlined } from "@/components/icons";
 import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane } from "@/lib/middle-pane";
-import { 新起一屏, 首页屏 } from "@/lib/home-thread";
+import { 新起一屏, 首页屏 } from "@/lib/agent/home-thread";
 import { 聚焦问话框 } from "@/components/home-look";
 import { 重命名对话 } from "@/actions/chat-threads";
 import { useDeleteChat } from "./use-delete-chat";

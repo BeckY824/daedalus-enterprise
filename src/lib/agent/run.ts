@@ -112,7 +112,7 @@ export type AgentEvents = {
   /** 用哪个模型。上游已按白名单校验过 */
   model?: string;
   onToken?: (text: string) => void;
-  /** 把已经推出去的正文抹掉（重答之前叫一次）。见 lib/ai-stream.ts 里的 reset */
+  /** 把已经推出去的正文抹掉（重答之前叫一次）。见 lib/agent/ai-stream.ts 里的 reset */
   onReset?: () => void;
   signal?: AbortSignal;
 };
@@ -726,7 +726,7 @@ async function runAgent内(
     「吐的不是答案」**照常流式，坏了抹掉重来**：它可能发生在调过工具之后
     （`<｜｜DSML｜｜ calls>` 那次调了两个），要靠攒的话等于所有回答都不流式了。
     而它是一串没人看得懂的标记，不是一句像模像样的假话——一闪而过再被替换，
-    比全体回答失去流式划算。抹掉靠流协议的 `reset`（lib/ai-stream.ts）。
+    比全体回答失去流式划算。抹掉靠流协议的 `reset`（lib/agent/ai-stream.ts）。
   */
   /*
     调用方指定了要查什么（名片查重，card-scan/agent-prompt.ts）时不套：「没查到同名的」本身就是要告诉人的结论，

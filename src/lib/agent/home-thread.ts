@@ -24,10 +24,10 @@
  * **首页那条列表照样看得到每一页问过什么**（这是要的：独立的是上下文，不是存档）。
  */
 import { useSyncExternalStore } from "react";
-import type { 邮件信号 } from "./research/verify/mail";
-import type { 候选公司, 出现 } from "./research/person";
-import type { 搜索结果 } from "./research/types";
-import type { Proposal } from "./agent/proposals";
+import type { 邮件信号 } from "@/lib/research/verify/mail";
+import type { 候选公司, 出现 } from "@/lib/research/person";
+import type { 搜索结果 } from "@/lib/research/types";
+import type { Proposal } from "@/lib/agent/proposals";
 
 export type Turn = {
   id: string;
@@ -73,7 +73,7 @@ export type Turn = {
    */
   存照片?: { 卡id: string; 张数: number; 名: string; 去处: { contactId: string } | { leadId: string } };
   /**
-   * 从库里翻出来的历史轮次（lib/thread-history.ts 历史成屏），不是这一屏刚答的。回答里客户名的小卡这时只给名字和「打开」：
+   * 从库里翻出来的历史轮次（lib/agent/thread-history.ts 历史成屏），不是这一屏刚答的。回答里客户名的小卡这时只给名字和「打开」：
    * 负责人 / 状态 / 上次跟进是回答那一刻的，隔几天早变了（#441 审查 3）。重新回答就去掉
    */
   历史?: boolean;

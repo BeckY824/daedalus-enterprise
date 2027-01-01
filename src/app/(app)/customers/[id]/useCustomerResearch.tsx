@@ -8,7 +8,7 @@ import { useJob, clearJob } from "@/lib/ai-jobs";
 import ResearchRun from "@/components/research/ResearchRun";
 import ResearchPerson from "@/components/research/ResearchPerson";
 import { useResearchEntry } from "@/components/research/ResearchEntry";
-import type { Turn } from "@/lib/home-thread";
+import type { Turn } from "@/lib/agent/home-thread";
 import { fmtMonthDay } from "@/lib/utils";
 import { 最近背调, 背调价目 } from "@/actions/research-actions";
 import { 客户背调对象, 对象说明, type 客户档案 } from "@/lib/research/subject";

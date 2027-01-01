@@ -7,11 +7,11 @@ import type { 页面范围 } from "@/lib/enterprise/ai-context-page";
 import { useModel } from "@/components/ModelPicker";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
-import { 首页屏, useConversationId } from "@/lib/home-thread";
+import { 首页屏, useConversationId } from "@/lib/agent/home-thread";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useHomeAsks } from "./use-home-asks";
 import AiQuickAsks, { type 快捷项 } from "@/components/AiQuickAsks";
-import type { 历史消息 } from "@/lib/thread-history";
+import type { 历史消息 } from "@/lib/agent/thread-history";
 import PaneToggle from "@/components/PaneToggle";
 import StartCard from "./StartCard";
 import Welcome from "./Welcome";
@@ -23,8 +23,8 @@ import TodayRows from "./TodayRows";
 import { 今天两组, type 提醒数们 } from "./home-todo-text";
 import HomeSummary from "./HomeSummary";
 import { getJob } from "@/lib/ai-jobs";
-import type { StreamJob } from "@/lib/ai-stream";
-import type { AgentAnswer } from "@/lib/thread-history";
+import type { StreamJob } from "@/lib/agent/ai-stream";
+import type { AgentAnswer } from "@/lib/agent/thread-history";
 import type { 待回复主题数 } from "@/lib/enterprise/coach-todo-type";
 // 只有名下有人超上限的管理角色才画：Modal 那一串（antd）不进每个首页的首屏 JS（速度闸门 A，PR #596）
 const CapOverMark = dynamic(() => import("./CapOverMark").catch(() => ({ default: () => null })));
@@ -92,7 +92,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   /**
    * 这一屏归哪儿。首页是 `首页屏`，全局面板按 pathname 一页一屏——
    * **不给就会和首页共用一屏**，那正是 2026-09-19 报上来的「在线索页问一句，
-   * 所有页面都有记录」。见 lib/home-thread.ts 的说明。
+   * 所有页面都有记录」。见 lib/agent/home-thread.ts 的说明。
    */
   scope?: string;
   /**

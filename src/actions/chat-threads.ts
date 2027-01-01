@@ -10,7 +10,7 @@ import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 有规矩 } from "@/lib/house-rules";
 import { 带过确认卡 } from "@/lib/ai-steps";
 import { 认已建卡 } from "@/lib/enterprise/ai-card-reopen";
-import type { 历史消息 } from "@/lib/thread-history";
+import type { 历史消息 } from "@/lib/agent/thread-history";
 import { 标题去ID, 标题里的id片段 } from "@/lib/chat-title";
 import { 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -19,7 +19,7 @@ import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 别线沟通给看, 收起话 } from "@/lib/biz-core/pool-line-scope";
 
 /**
- * 「一条消息长什么样」定义在 lib/thread-history.ts——面板要在浏览器里
+ * 「一条消息长什么样」定义在 lib/agent/thread-history.ts——面板要在浏览器里
  * 把它摊成屏上的轮，那段代码不能引这个 "use server" 文件。这里只再导出，
  * 免得同一个形状在两处各写一份、哪天悄悄分叉。
  */
@@ -53,7 +53,7 @@ export type 对话概要 = {
  * 标题取第一问的前 18 个字，和侧栏「AI 任务」那条的口径一致。
  *
  * `前缀` 是问这一句时人在哪一页（「线索 · 」）。2026-09-19 起每个页面各有一屏
- * 独立的对话（见 lib/home-thread.ts），首页那条列表里会并排躺着好几条，
+ * 独立的对话（见 lib/agent/home-thread.ts），首页那条列表里会并排躺着好几条，
  * 光看问题本身认不出是在哪儿问的。前缀不占那 18 个字的额度。
  */
 function 取标题(问题: string, 前缀?: string | null): string {

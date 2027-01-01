@@ -37,7 +37,7 @@ const 插件: Plugin = { name: "ent-ai-float", setup(b) {
   b.onLoad({ filter: /.*/, namespace: "empty-child" }, () => ({ contents: "export default function Empty(){return null} export function AiMeterBar(){return null}" }));
   b.onResolve({ filter: /dashboard\/HomeChat$/ }, (a) => ({ path: a.path, namespace: "homechat" }));
   b.onLoad({ filter: /.*/, namespace: "homechat" }, () => ({ resolveDir: process.cwd(), loader: "jsx", contents: `
-    import React from 'react';import {useThread,addTurn} from '@/lib/home-thread';import {runJob} from '@/lib/ai-jobs';
+    import React from 'react';import {useThread,addTurn} from '@/lib/agent/home-thread';import {runJob} from '@/lib/ai-jobs';
     import AiQuickAsks from '@/components/AiQuickAsks';
     export default function HomeChat({scope,空屏快捷}){
       const t=useThread(scope);

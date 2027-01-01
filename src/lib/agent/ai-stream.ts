@@ -4,10 +4,10 @@
  * 浏览器这一侧消费 /api/ai/stream：把 SSE 事件逐条写进 ai-jobs 的任务里。
  * 组件只订阅任务，不碰网络；切页不会中断读取，因为读取跑在模块级的 runJob 里。
  */
-import { runJob, patchJob, type 任务标签 } from "./ai-jobs";
-import { mergeSteps, type StepEvent } from "./ai-steps";
-import { 初始状态, 归约, type 背调状态 } from "./research/state";
-import type { 研究事件 } from "./research/types";
+import { runJob, patchJob, type 任务标签 } from "@/lib/ai-jobs";
+import { mergeSteps, type StepEvent } from "@/lib/ai-steps";
+import { 初始状态, 归约, type 背调状态 } from "@/lib/research/state";
+import type { 研究事件 } from "@/lib/research/types";
 
 export type StreamBody =
   | {

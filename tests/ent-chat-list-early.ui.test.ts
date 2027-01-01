@@ -22,7 +22,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ConversationList from '@/app/(app)/dashboard/ConversationList';
-    import {addTurn, 认领对话, 首页屏, 新起一屏, 删掉对话的屏} from '@/lib/home-thread';
+    import {addTurn, 认领对话, 首页屏, 新起一屏, 删掉对话的屏} from '@/lib/agent/home-thread';
     let root;
     const 真行 = (id, title) => ({ id, title, lastAskedAt: new Date().toISOString(), 条数: 1 });
     window.__画 = (el, 行) => { root ||= createRoot(el); root.render(<ConfigProvider locale={zhCN}><App component={false}><ConversationList rows={行} /></App></ConfigProvider>); };

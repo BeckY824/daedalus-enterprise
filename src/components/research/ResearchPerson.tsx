@@ -15,7 +15,7 @@ import { useCopy } from "@/lib/clipboard";
 import { ToolCard, Ref } from "./ResearchCard";
 import { AutoStart } from "./ResearchRun";
 import { useJob, clearJob } from "@/lib/ai-jobs";
-import { runStream, cancelStream, type StreamJob } from "@/lib/ai-stream";
+import { runStream, cancelStream, type StreamJob } from "@/lib/agent/ai-stream";
 import { 背调价目, 认号码动作 } from "@/actions/research-actions";
 import type { 背调状态 } from "@/lib/research/state";
 import type { 候选公司, 出现, 号码信息 } from "@/lib/research/person";

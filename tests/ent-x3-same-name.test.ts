@@ -43,7 +43,7 @@ import { TOOL_MAP } from "@/lib/agent/tools";
 import { 找实体 } from "@/lib/ai-entity-link";
 import { 造打码器 } from "@/lib/biz-core/name-mask";
 import { 收同名表, 出同名, 补序号, 空值归一组, 同名编号, 去序号 } from "@/lib/biz-core/same-name";
-import { 历史成屏, 末个同名 } from "@/lib/thread-history";
+import { 历史成屏, 末个同名 } from "@/lib/agent/thread-history";
 import type { ToolContext } from "@/lib/agent/tool-context";
 
 

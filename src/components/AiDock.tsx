@@ -29,7 +29,7 @@ import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
 import { 认页面 } from "@/lib/enterprise/ai-context-page";
 import { 订阅页面行, 读页面行, 读详情名 } from "@/lib/page-rows";
-import { useThread } from "@/lib/home-thread";
+import { useThread } from "@/lib/agent/home-thread";
 import { useRunningKey } from "@/lib/ai-jobs";
 import { 订阅智能总结, 有智能总结, 打开智能总结 } from "@/lib/ai-float";
 import type { 快捷项 } from "./AiQuickAsks";

@@ -480,7 +480,7 @@ function Card({
         面板提到全局之后它跟着到了每一页：在客户列表上确认「改成已签约」，
         卡片塌成一行绿字说改好了，而背后那张表还显示着旧状态——
         人要么以为没生效再点一次，要么就信了那张旧表。
-        refresh 只重取服务端数据，不动这一屏的对话（那是模块级的，见 lib/home-thread.ts）。
+        refresh 只重取服务端数据，不动这一屏的对话（那是模块级的，见 lib/agent/home-thread.ts）。
       */
       router.refresh();
       return true;

@@ -14,7 +14,7 @@
  * 就能把免费额度花在最贵的模型上——一次扣一次的账，成本却能差两个数量级。
  */
 
-import { 背调模型们 } from "./research/price";
+import { 背调模型们 } from "@/lib/research/price";
 
 export const 默认上游 = "https://api.deepseek.com/v1";
 

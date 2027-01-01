@@ -10,14 +10,14 @@
  * 两处必须摊成完全一样的形状（turn 的 id 决定 ai-jobs 的 key），
  * 各写一份迟早会分叉，所以挪出来一份，并且给它补上用例。
  */
-import { setJobValue } from "./ai-jobs";
-import { 认步骤 } from "./ai-steps";
-import { 载入对话, type Turn } from "./home-thread";
-import type { BriefRecord } from "./ai-draft";
-import type { AgentResult } from "./agent/run";
-import type { StreamJob } from "./ai-stream";
-import { 去裸JSON } from "./bare-json";
-import { 认背调状态, type 背调状态 } from "./research/state";
+import { setJobValue } from "@/lib/ai-jobs";
+import { 认步骤 } from "@/lib/ai-steps";
+import { 载入对话, type Turn } from "@/lib/agent/home-thread";
+import type { BriefRecord } from "@/lib/ai-draft";
+import type { AgentResult } from "@/lib/agent/run";
+import type { StreamJob } from "@/lib/agent/ai-stream";
+import { 去裸JSON } from "@/lib/bare-json";
+import { 认背调状态, type 背调状态 } from "@/lib/research/state";
 
 /** 库里的一条消息。落库那头见 actions/chat-threads.ts */
 export type 历史消息 = {

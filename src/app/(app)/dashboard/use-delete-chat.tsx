@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { 带人 } from "@/lib/list-return";
 import { showUndo } from "@/components/UndoBar";
-import { 删掉对话的屏, 新起一屏, 当前对话, 首页屏 } from "@/lib/home-thread";
+import { 删掉对话的屏, 新起一屏, 当前对话, 首页屏 } from "@/lib/agent/home-thread";
 import { clearJob } from "@/lib/ai-jobs";
 import { 删除对话 } from "@/actions/chat-threads";
 

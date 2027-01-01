@@ -44,8 +44,8 @@ beforeAll(async () => {
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import HomeChat from '@/app/(app)/dashboard/HomeChat';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import {历史成屏} from '@/lib/thread-history';import {runJob} from '@/lib/ai-jobs';
-    import {新起一屏,载入对话,删掉对话的屏,当前对话,读屏} from '@/lib/home-thread';
+    import {历史成屏} from '@/lib/agent/thread-history';import {runJob} from '@/lib/ai-jobs';
+    import {新起一屏,载入对话,删掉对话的屏,当前对话,读屏} from '@/lib/agent/home-thread';
     import {clearJob} from '@/lib/ai-jobs';
     function 台({窄}) {
       const [态,设] = useState({开:true,会话:null});

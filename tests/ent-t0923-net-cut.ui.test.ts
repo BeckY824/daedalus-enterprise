@@ -10,7 +10,7 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, page: Page;
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
-    import {runStream,cancelStream} from '@/lib/ai-stream';import {getJob,任务快照} from '@/lib/ai-jobs';
+    import {runStream,cancelStream} from '@/lib/agent/ai-stream';import {getJob,任务快照} from '@/lib/ai-jobs';
     Object.assign(window,{__run:runStream,__stop:cancelStream,__job:getJob,__快照:任务快照});
   `, loader: "ts", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" });
   browser = await chromium.launch();

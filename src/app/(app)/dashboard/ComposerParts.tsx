@@ -15,7 +15,7 @@ import { 邮件摘要 } from "@/components/research/MailPaste";
 import type { 背调价目 } from "@/actions/research-actions";
 import type { 邮件信号 } from "@/lib/research/verify/mail";
 import type { Suggestion } from "@/lib/agent/suggestion";
-import type { Turn } from "@/lib/home-thread";
+import type { Turn } from "@/lib/agent/home-thread";
 /** Composer.tsx 顶着行数上限，这两样从这里转一手 */
 export { useViewAs } from "@/components/ViewAsContext";
 export { 视图外部话 } from "@/lib/biz-core/view-as-words";

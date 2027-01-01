@@ -1,12 +1,12 @@
 /**
- * 背调状态、报告文字、对话历史还原（lib/research/state.ts、report.ts、lib/thread-history.ts）。
+ * 背调状态、报告文字、对话历史还原（lib/research/state.ts、report.ts、lib/agent/thread-history.ts）。
  * 屏上看到的、存进历史的、存进客户档案的是同一份东西——这里钉着它们对得上。
  */
 import { describe, it, expect } from "vitest";
 import { 初始状态, 归约, 认背调状态, 来源号, 补标题, type 背调状态 } from "@/lib/research/state";
 import { 报告文本, 背调标题 } from "@/lib/research/report";
 import { 算相关性 } from "@/lib/research/score";
-import { 历史成屏, type 历史消息 } from "@/lib/thread-history";
+import { 历史成屏, type 历史消息 } from "@/lib/agent/thread-history";
 import type { 研究事件 } from "@/lib/research/types";
 
 const 官网 = "https://lumora.example/about";

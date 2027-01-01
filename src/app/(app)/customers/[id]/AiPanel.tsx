@@ -8,7 +8,7 @@ import type { CustomerBrief, BriefRecord } from "@/lib/ai-draft";
 import { useBusiness } from "@/lib/business-client";
 import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import { useJob, setJobValue, clearJob, getJob } from "@/lib/ai-jobs";
-import { runStream, type StreamJob } from "@/lib/ai-stream";
+import { runStream, type StreamJob } from "@/lib/agent/ai-stream";
 import AiStatus from "@/components/AiStatus";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import AiWait from "@/components/AiWait";

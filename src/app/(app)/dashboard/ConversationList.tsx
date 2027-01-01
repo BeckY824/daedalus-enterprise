@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Drawer, Dropdown } from "antd";
 import { PlusOutlined, MoreOutlined, RightOutlined, DownOutlined } from "@/components/icons";
-import { 新起一屏, 收起新对话, useNewChat, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed, 清刚认领 } from "@/lib/home-thread";
+import { 新起一屏, 收起新对话, useNewChat, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed, 清刚认领 } from "@/lib/agent/home-thread";
 import { 占位标题 } from "./home-look"; import { 聚焦问话框 } from "@/components/home-look";
 import { 对话分组 } from "./chat-groups";
 import { 重命名对话, type 对话概要 } from "@/actions/chat-threads";

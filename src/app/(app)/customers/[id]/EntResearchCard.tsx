@@ -27,7 +27,7 @@ import { App, Button, Card, Form, Input, Modal } from "antd";
 import SideDrawer from "@/components/kit/SideDrawer";
 import { useBusiness } from "@/lib/business-client";
 import { useJob, clearJob } from "@/lib/ai-jobs";
-import { runStream, cancelStream, type StreamJob } from "@/lib/ai-stream";
+import { runStream, cancelStream, type StreamJob } from "@/lib/agent/ai-stream";
 import { useCopy } from "@/lib/clipboard";
 import AiWait from "@/components/AiWait";
 import ResearchCard from "@/components/research/ResearchCard";

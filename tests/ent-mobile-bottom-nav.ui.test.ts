@@ -24,7 +24,7 @@ const 插件: Plugin = { name: "ent-ai-float", setup(b) {
   b.onLoad({ filter: /.*/, namespace: "pick" }, () => ({ contents: "export async function 搜客户(){return [{id:'c1',name:'最近的王总',附注:'某某公司'}]}" }));
   b.onResolve({ filter: /dashboard\/HomeChat$/ }, (a) => ({ path: a.path, namespace: "homechat" }));
   b.onLoad({ filter: /.*/, namespace: "homechat" }, () => ({ resolveDir: process.cwd(), loader: "jsx", contents: `
-    import React from 'react';import {useThread,addTurn} from '@/lib/home-thread';import {runJob} from '@/lib/ai-jobs';
+    import React from 'react';import {useThread,addTurn} from '@/lib/agent/home-thread';import {runJob} from '@/lib/ai-jobs';
     import AiQuickAsks from '@/components/AiQuickAsks';
     export default function HomeChat({scope,空屏快捷}){
       const t=useThread(scope);
