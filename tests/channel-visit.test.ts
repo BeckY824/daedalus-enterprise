@@ -33,7 +33,8 @@ import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 
-const 今天 = beijingDay(new Date());
+const 钟 = new Date(1_700_020_000_000); // 注入的固定时钟（北京白天）
+const 今天 = beijingDay(钟);
 const 前 = (n: number) => 加天(今天, -n);
 const 那天 = (n: number) => new Date(`${前(n)}T00:00:00+08:00`);
 /** 开三态；起算日在几天前（今天 = 第 n 天：默认 90 天沉睡） */
@@ -70,6 +71,7 @@ const 沉睡着 = async () => { await 开三态(95); invalidateSettingsCache(); 
 const 活跃着 = async () => { await 开三态(25); invalidateSettingsCache(); };
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: 钟 });
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
@@ -79,7 +81,7 @@ beforeEach(async () => {
   await setSetting(规则.线索分配.key, true);
   mocks.user = null;
 });
-afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 const 号码 = "13800138000";
@@ -90,7 +92,6 @@ const 走 = async (我: 人, 客户Id: string) => {
   await 等通知推完();
   return r;
 };
-const 钟 = new Date(1_700_020_000_000);
 const 问 = async (我: 人, 客户Id: string, 渠道: string | null = "展会", 现在 = 钟) => {
   忘掉企业版范围();
   const r = await 以谁的身份(我.id, () => 走重复咨询分支({ id: 我.id, name: 我.name }, 客户Id, "测试", 现在, { 渠道 }));
@@ -112,11 +113,11 @@ describe("记来访", () => {
     expect(行[0].followUpId).toBeTruthy();
   });
 
-  it("收回被拒（项目到订单阶段）：一行，stuck", async () => {
+  it("有没结束的订单：客户算活跃，一行，不记 stuck", async () => {
     const x = await 现场({ 项目阶段: "订单" });
     await 沉睡着();
     await 问(x.市场, x.客户.id);
-    expect(await 来访们()).toMatchObject([{ state: "沉睡", stuck: true, releaseLogId: null }]);
+    expect(await 来访们()).toMatchObject([{ state: "活跃", stuck: false, releaseLogId: null }]);
   });
 
   it("活跃客户又来问：一行，状态活跃；渠道换负责人后旧行不变；连点两次只有一行", async () => {
