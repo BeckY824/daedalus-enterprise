@@ -6,6 +6,7 @@ import { 读组织 } from "@/lib/enterprise/org"; import { 事务里读 } from "
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 已签收物流状态 } from "@/lib/enterprise/dict";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写, 财务板块写 } from "@/lib/team-scope";
@@ -16,6 +17,7 @@ import { 退回推进, 退完重算 } from "@/packs/finance/lib/board/shipment-p
 import { 给负责人, 收件 } from "@/packs/finance/lib/board/shipment-notify";
 import { 发前们, 追原, 货同 } from "@/packs/finance/lib/board/shipment-ship-before";
 import { 签前们 } from "@/packs/finance/lib/board/shipment-sign-before";
+import { 撤签话 } from "@/packs/finance/lib/board/shipment-unsign";
 import { 重算发货应收在 } from "@/packs/finance/lib/board/ship-due";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 
@@ -68,15 +70,19 @@ export async function 撤销已发货(me: 发货操作人, shipmentId: string, �
       });
       if (!改好.ok) return 改好;
       const 话: string[] = [];
-      const 别批 = await 看全部(() => tx.entShipment.findMany({ where: { projectId: p.id, id: { not: 单.id }, shippedAt: { not: null } }, select: { id: true, shippedAt: true, signedAt: true }, orderBy: { shippedAt: "asc" } }));
+      const 别批 = await 看全部(() => tx.entShipment.findMany({ where: { projectId: p.id, id: { not: 单.id }, shippedAt: { not: null } }, select: { id: true, shippedAt: true, signedAt: true, returnedAt: true }, orderBy: { shippedAt: "asc" } }));
       const 更晚 = !!shippedAt && 别批.some((x) => x.shippedAt! > shippedAt);
       const 全 = await 发前们(tx, p.id);
       const 这 = 全.find((x) => x.单号 === 单.id && x.发于 === shippedAt?.getTime());
       // 更晚发出的别批在：项目上的值说的是那一批，不动
       if (!更晚) {
         const 现 = await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: p.id }, select: { logisticsStatus: true, trackingNo: true } }));
-        if (这 && 货同(现, 这.写)) await 写项目货(tx, p.id, 追原(这, 全, new Map(别批.map((x) => [x.id, x.shippedAt!.getTime()])), await 签前们(tx, p.id), new Map(别批.flatMap((x) => (x.signedAt ? [[x.id, x.signedAt.getTime()] as const] : [])))));
-        else 话.push(发货话.物流改过);
+        if (这 && 货同(现, 这.写)) {
+          const 还对 = 别批.some((x) => x.signedAt) && !别批.some((x) => !x.signedAt && !x.returnedAt);
+          const 退 = 追原(这, 全, new Map(别批.map((x) => [x.id, x.shippedAt!.getTime()])), { 们: await 签前们(tx, p.id), 还对, 名们: [...(await 已签收物流状态(tx)).名们] });
+          if (退) await 写项目货(tx, p.id, 退);
+          else 话.push(撤签话.没记);
+        } else 话.push(发货话.物流改过);
         if (这?.备着 && !(await 读备着的货(tx, p.id))) await 记备着的货(tx, me, p.id, 这.备着);
       }
       // 应收日按批次重算（ship-due.ts）；发运看不到项目，由系统写

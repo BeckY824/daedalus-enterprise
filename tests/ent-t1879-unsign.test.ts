@@ -207,6 +207,26 @@ describe("撤回已签收", () => {
     expect(await 物流()).toBe(两.发后);
   });
 
+  it.each([["先撤签收再撤发货"], ["先撤发货再撤签收"]])("两批签完发第三批，撤第一批签收，%s", async (次序) => {
+    const 两 = await 两批签完();
+    const 三 = await 到放行(); await 发(三, 3);
+    const 撤发 = async () => expect(await 以(发运, () => 撤销已发货(发运, 三, 过(4)))).toEqual({ ok: true });
+    if (次序 === "先撤签收再撤发货") { expect(await 撤(两.一)).toEqual({ ok: true }); await 撤发(); }
+    else { await 撤发(); expect(await 撤(两.一)).toEqual({ ok: true }); }
+    expect((await 单(两.一)).status).toBe("已发货");
+    expect(await 物流()).toBe(两.发后);
+  });
+
+  it("签一、发签二、发三，撤第二批签收再撤第三批发货", async () => {
+    const 一 = await 到放行(); await 发(一); const 发后 = await 物流(); await 签(一);
+    const 二 = await 到放行(); await 发(二, 2); await 签(二, 3);
+    const 三 = await 到放行(); await 发(三, 4);
+    expect(await 撤(二)).toEqual({ ok: true });
+    expect(await 以(发运, () => 撤销已发货(发运, 三, 过(5)))).toEqual({ ok: true });
+    expect((await 单(二)).status).toBe("已发货");
+    expect(await 物流()).toBe(发后);
+  });
+
   it("有到账冲抵的段：应收日、冲抵、到账都不动，给提示", async () => {
     const { id } = await 签好();
     await 系统写(() => 看全部(async () => {
