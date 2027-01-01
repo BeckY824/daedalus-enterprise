@@ -9,6 +9,7 @@ import CardTable from "./CardTable";
 import type { ColumnsType } from "antd/es/table";
 import InlineConfirm from "@/components/InlineConfirm";
 import RejectReason from "./RejectReason";
+import ApproveNote from "@/components/ApproveNote";
 import { fmtDateTime } from "@/lib/utils";
 import type { 重复咨询栏, 重复咨询待办行, 二次新建审批行 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 选待办, 审二次新建申请 } from "./repeat-actions";
@@ -36,6 +37,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
   const [成了, set成了] = useState<string | null>(null);
   const 在跑 = useRef(false);
   const [邀请选, set邀请选] = useState<Record<string, string | undefined>>({});
+  const [附言, set附言] = useState<Record<string, string>>({});
   useFocusFlash((v) => (栏.待办.some((r) => r.id === v) || 栏.待审.some((r) => r.id === v) ? 行选(v) : null));
   if (!栏.待办.length && !栏.待审.length && !成了) return null;
 
@@ -87,9 +89,10 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
     {
       title: "", key: "op", hidden: 视图中, width: 300, fixed: 固定右, render: (_, r) => (
         <div className="ls-at-op">
-          <Space size={4}>
+          <Space size={4} wrap>
+            <ApproveNote 值={附言[r.id] ?? ""} 改={(v) => set附言((x) => ({ ...x, [r.id]: v }))} 忙={!!忙} />
             <RejectReason 禁={!!忙 && 忙 !== r.id} 忙={忙 === r.id} 做={(因) => void 跑(r.id, null, null, () => 审二次新建申请(r.id, false, 因))} />
-            <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, null, null, () => 审二次新建申请(r.id, true))}>
+            <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, null, null, () => 审二次新建申请(r.id, true, undefined, 附言[r.id]))}>
               <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id}>批准</Button>
             </InlineConfirm>
           </Space>

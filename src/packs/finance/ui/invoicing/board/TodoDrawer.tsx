@@ -64,9 +64,9 @@ function FilePane({ a, 藏, 到了, 坏了 }: { a: 原件; 藏: boolean; 到了:
 }
 
 /** 确认带上面板里这一刻的金额和币种 */
-type 回调 = { 确认: (现行: 待办行) => Promise<unknown>; 退回?: () => void; 办取消: 办取消; 结算走: () => void; 底价走: () => void; 结算留: (话: string) => void };
+type 回调 = { 确认: (现行: 待办行) => Promise<unknown>; 退回?: () => void; 办取消: 办取消; 结算走: () => void; 底价走: () => void; 结算留: (话: string) => void; 附言格?: React.ReactNode };
 
-function PanelBody({ 类, x, 忙, 错, 确认, 退回, 办取消, 结算走, 结算留, 底价走 }: { 类: 面板类; x: 待办行; 忙: boolean; 错?: string } & 回调) {
+function PanelBody({ 类, x, 忙, 错, 确认, 退回, 办取消, 结算走, 结算留, 底价走, 附言格 }: { 类: 面板类; x: 待办行; 忙: boolean; 错?: string } & 回调) {
   const [重读, set重读] = useState(0);
   const [详, set详] = useState<待办详情 | null>(null);
   const [到了的, set到了的] = useState<string[]>([]);
@@ -209,6 +209,7 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回, 办取消, 结算走, 结
         {x.能办 && !自己提 && 类 !== "取消" && 类 !== "结算" && 类 !== "底价" && (
           <>
             {退回 && <Button disabled={忙 || 在办} onClick={退回}>{类 === "合同" ? "不同意" : "退回"}</Button>}
+            {!丢单 && 附言格}
             {/* detail > 1 = 连点的第二下：上一条刚办完、按钮还在鼠标下，不算数 */}
             {!丢单 && <Button type="primary" loading={忙 || 在办} disabled={忙 || 在办 || !齐} onClick={(e) => { if (e.detail <= 1) void 办(); }}>{类 === "合同" && !详?.ok ? "同意合同变更" : 确认字(类, 现行, 种类)}</Button>}
           </>
@@ -218,11 +219,11 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回, 办取消, 结算走, 结
   );
 }
 
-export default function TodoDrawer({ 类, x, 剩, 忙, 错, 确认, 退回, 办取消, 结算走, 结算留, 底价走, on关 }: { 类: 面板类; x: 待办行 | 到账行 | 合同行; 剩: number; 忙: boolean; 错?: string; on关: () => void } & 回调) {
+export default function TodoDrawer({ 类, x, 剩, 忙, 错, 确认, 退回, 办取消, 结算走, 结算留, 底价走, 附言格, on关 }: { 类: 面板类; x: 待办行 | 到账行 | 合同行; 剩: number; 忙: boolean; 错?: string; on关: () => void } & 回调) {
   return (
     <SideDrawer open 宽={560} rootClassName="ftd-drawer" title={类题[类]} extra={剩 ? <span className="ftd-dr-left">还剩 {剩} 条</span> : null} zIndex={999} onClose={on关} destroyOnHidden>
       {/* 列表里这条的金额变了也重读 */}
-      <PanelBody key={类 === "结算" ? `结算:${x.id}` : `${类}:${x.id}:${x.金额}:${x.币种}`} 类={类} x={x} 忙={忙} 错={错} 确认={确认} 退回={退回} 办取消={办取消} 结算走={结算走} 底价走={底价走} 结算留={结算留} />
+      <PanelBody key={类 === "结算" ? `结算:${x.id}` : `${类}:${x.id}:${x.金额}:${x.币种}`} 类={类} x={x} 忙={忙} 错={错} 确认={确认} 退回={退回} 办取消={办取消} 结算走={结算走} 底价走={底价走} 附言格={附言格} 结算留={结算留} />
     </SideDrawer>
   );
 }

@@ -14,6 +14,7 @@ import { fmtDateTime } from "@/lib/utils";
 import { 回款凭证按钮, 没凭证字, 确认字, 撤销确认原因选项, type 回款凭证数据 } from "@/lib/project/proof-card";
 import { 没凭证要选话, 外币没汇率不能确认话 } from "@/lib/project/proof-rules";
 import { ProofFiles } from "@/packs/finance/ui/projects/id/ProofFiles";
+import ApproveNote from "@/components/ApproveNote";
 import { 确认回款Action, 撤销回款确认Action } from "@/packs/finance/ui/projects/id/proof-actions";
 
 /** 撤销确认的问话框：回款卡自带的和关着凭证时的最小入口共用 */
@@ -60,6 +61,7 @@ export function PayProof({ paymentId, projectId, 凭证, 金额字, 有汇率, �
   const [错, set错] = useState("");
   const [问选, set问选] = useState(false);
   const [选, set选] = useState<"cash" | "later" | "platform" | null>(null);
+  const [附言, set附言] = useState("");
   const 项 = 凭证.各笔[paymentId];
   const 钮 = 回款凭证按钮(项, 凭证);
   // 汇率补上了（从没有变有）的那一刻，之前「还没有汇率」那句就过时了；别的拦下原因照留
@@ -73,7 +75,7 @@ export function PayProof({ paymentId, projectId, 凭证, 金额字, 有汇率, �
     if (忙) return;
     set忙(true); set错("");
     try {
-      const r = 无凭证选 === undefined ? await 确认回款Action(paymentId) : await 确认回款Action(paymentId, 无凭证选);
+      const r = 附言 ? await 确认回款Action(paymentId, 无凭证选, undefined, 附言) : 无凭证选 === undefined ? await 确认回款Action(paymentId) : await 确认回款Action(paymentId, 无凭证选);
       // 页面上看着有凭证、服务端说其实一个有效的都没有（刚被退回 / 删了）：直接弹选择框，不只丢一行红字
       if (!r.ok && r.error === 没凭证要选话 && 无凭证选 === undefined) { set选(null); set问选(true); return; }
       // 服务端说没汇率、页面上可能还是旧的汇率：红字留着，刷新页面
@@ -92,6 +94,7 @@ export function PayProof({ paymentId, projectId, 凭证, 金额字, 有汇率, �
       {项?.已确认 && <span className="pp-ok" data-testid="pay-confirmed">{确认字(项, fmtDateTime)}</span>}
       <ProofFiles 挂={{ paymentId }} projectId={projectId} 数={项?.凭证数 ?? 0} 被退回={Math.max(0, (项?.凭证数 ?? 0) - (项?.有效凭证数 ?? 项?.凭证数 ?? 0))} 能传={钮.传凭证} />
       {钮.确认 && <Button type="link" size="small" className="pp-btn" disabled={忙} loading={忙} data-testid="pay-confirm" onClick={() => { if (没凭证) { set选(null); set问选(true); } else void 确认(); }}>财务确认</Button>}
+      {钮.确认 && <ApproveNote 值={附言} 改={set附言} 忙={忙} />}
       {没凭证字(项) && <span className={项?.欠凭证 ? "pp-owe" : "pp-note"} data-testid="pay-noproof">{没凭证字(项)}</span>}
       {钮.撤销确认 && <Button type="link" size="small" danger className="pp-btn" data-testid="pay-revoke" onClick={() => void 问撤销()}>撤销确认</Button>}
       {错 && <span role="alert" className="pf-err" data-testid="pay-proof-error">{错}</span>}

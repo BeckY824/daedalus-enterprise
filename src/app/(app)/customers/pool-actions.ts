@@ -54,6 +54,7 @@ import { 公海按线拦, 公海领取按线拦 } from "@/lib/enterprise/pool-li
 import { 回避的公海项目, 回避的公海客户, 回避分客户话, 对随带, 分配冷却, 记接手冷却, 接手冷却话, 领回避话们, 领回避回执 } from "@/lib/enterprise/pool-assign-avoid";
 import { 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
+import { 读附言 } from "@/lib/enterprise/reject-reason";
 import { 占额度们, 通知待审批, 作废已放回, 算放回额度, type 放回额度, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人批准, 通知驳回, 通知没放成, 每日上限, 客户不在名下说明, 离开名下说明, 离开原主说明, 提交时负责人, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
 import { 查完再写, 连着出错 } from "@/lib/check-then-write";
 import { 领取顺带 } from "@/lib/enterprise/claim-carry";
@@ -1360,9 +1361,12 @@ async function 进门审批(ids: string[]): Promise<{ ok: true; me: Awaited<Retu
 }
 
 /** 上级批准放回：逐条照申请人身份放进公海（跳过限额，别的校验照旧）；放不了的标已作废并回原因。只认还是待审批的，并发只生效一次 */
-export async function 批准放回(ids: string[]): Promise<审批结果> {
+export async function 批准放回(ids: string[], 附言原文?: string): Promise<审批结果> {
   const 门 = await 进门审批(ids);
   if (!门.ok) return 门;
+  const 附 = 读附言(附言原文); // T-1853：通过时可附一句，一批共用；超了一条都不动
+  if (!附.ok) return 附;
+  const 话 = 附.附言;
   const 抢到 = new Set(await 抢定(门.行们.map((r) => r.id), "已批准", 门.me.id));
   const 要放 = 门.行们.filter((r) => 抢到.has(r.id));
   if (!要放.length) return { ok: false, error: "这些申请刚被处理过了，刷新看看" };
@@ -1370,10 +1374,10 @@ export async function 批准放回(ids: string[]): Promise<审批结果> {
   const 成集 = new Set(成);
   const 按人 = new Map<string, string[]>();
   for (const r of 要放) if (成集.has(r.id)) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r.id]);
-  for (const [人, rows] of 按人) await 通知申请人批准(人, rows.length, 门.me.name, rows[0], 要放.filter((y) => rows.includes(y.id)));
+  for (const [人, rows] of 按人) await 通知申请人批准(人, rows.length, 门.me.name, rows[0], 要放.filter((y) => rows.includes(y.id)), 话);
   if (没成.length) await 通知没放成(门.me.name, 没成.map((x) => ({ ...要放.find((y) => y.id === x.id)!, 原因: x.原因 })));
   if (成.length) {
-    await recordAudit({ user: 门.me, action: "release-cap-approve", entity: "Customer", entityId: null, summary: `批准 ${成.length} 条退回公海`, detail: { ids: 成, 没成 }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 要放.filter((r) => 成集.has(r.id)))) } }); // 明细是申请号；清单记客户 id
+    await recordAudit({ user: 门.me, action: "release-cap-approve", entity: "Customer", entityId: null, summary: `批准 ${成.length} 条退回公海`, detail: { ids: 成, 没成, ...(话 ? { 附言: 话 } : {}) }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 要放.filter((r) => 成集.has(r.id)))) } }); // 明细是申请号；清单记客户 id
     忘掉企业版范围();
   }
   revalidatePath(审批页);
