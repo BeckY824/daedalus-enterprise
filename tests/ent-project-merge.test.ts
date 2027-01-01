@@ -930,6 +930,8 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
       "EntNoReach.projectId",
       // 分错业务线申请（T-0435）：不挪。只收名下唯一一个项目的客户，等确认时项目多了、少了、挪走了都由复核作废；处理完的留着当历史
       "EntLineFix.projectId",
+      // 协助奖算不算（T-1629）：不挪。认的是那个项目那一次成交；并走后名单挂到留下的项目上，没有确认就写「待确认」，由市场管理重新定。撤回合并后原来那条照旧认得
+      "EntChannelCreditOk.projectId",
     ];
     // 这里只扫列名带 projectId 的。不叫 projectId、也会指项目的几处（2a 审查人工核过，处理写在 project-merge.ts 去重表旁边）：
     //   多态 targetId —— EntExternalRef（opportunity 的挪，再同步记冲突不写）、EntImportRow（不挪，整批撤回跳过合并单里的项目）、

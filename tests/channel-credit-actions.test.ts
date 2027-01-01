@@ -67,8 +67,21 @@ describe("归属名单导出", () => {
     const 单 = await 看(市管);
     if (!单.ok) throw new Error(单.error);
     const r = await 导(市管, [单.行[0].键, "没有这行"]);
-    expect(r).toEqual({ ok: true, 行: [单.行[0]] });
+    expect(r).toEqual({ ok: true, 行: [单.行[0]], 没了: 1 });
     expect(await 日志数()).toBe(1);
+  });
+  it("取名单后又多出一单更新的成交：旧记号导出的还是原来那几行", async () => {
+    const 单 = await 看(市管);
+    if (!单.ok) throw new Error(单.error);
+    const 渠 = await prisma.channel.findFirstOrThrow({ where: { name: "编造渠道" } });
+    const k2 = await prisma.customer.create({ data: { name: "编造客户二", phone: "13900000001", salesOwnerId: 销售.id, channelId: 渠.id, channelOwnerId: 运营.id, createdAt: 天(2) } });
+    const p2 = await prisma.project.create({ data: { name: "编造项目二", customerId: k2.id, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", contractAmount: 2000, createdAt: 天(3) } });
+    await prisma.projectNodeLog.create({ data: { projectId: p2.id, userId: 销售.id, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "", at: 天(9) } });
+    const 新 = await 看(市管);
+    expect(新.ok && 新.行.length).toBeGreaterThan(单.行.length);
+    expect(await 导(市管, 单.行.map((r) => r.键))).toEqual({ ok: true, 行: 单.行, 没了: 0 });
+    expect(new Set(单.行.map((r) => r.键)).size).toBe(单.行.length);
+    expect(单.行.every((r) => !/^\d{1,3}$/.test(r.键))).toBe(true);
   });
   it("销售被拒；一行都对不上时不记日志", async () => {
     expect((await 导(销售, ["x"])).ok).toBe(false);
