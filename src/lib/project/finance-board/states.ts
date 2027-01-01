@@ -15,6 +15,8 @@ export const 取消金额状态们 = ["待核", "已核"] as const;
 /** 要财务确认留下多少的两个异常类别：纠纷取消、作废（id 同 lib/project/db.ts 默认异常类别id） */
 export const 取消类别: readonly string[] = ["dispute-cancel", "void"];
 export const 已取消项目 = (p: { result: string | null; exceptionCategoryId: string | null }): boolean => p.result === "丢单" || (p.result === "异常状态" && 取消类别.includes(p.exceptionCategoryId ?? ""));
+/** 订单取消（纠纷取消、作废），不含丢单：丢单留了钱的单还能开票 */
+export const 订单取消了 = (p: { result: string | null; exceptionCategoryId: string | null }): boolean => p.result === "异常状态" && 已取消项目(p);
 /** 终止进异常状态要财务确认时的那句：项目页终止框和 X³ 确认卡共用 */
 export const 留下待核话 = "留下多少由财务确认，确认后应收按留下的算。";
 /** 还没发出的发货单：不在这三样里。取消时叫停、取消框里数批数共用 */

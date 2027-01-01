@@ -25,6 +25,7 @@ const prisma = 包库("财务");
 
 /**
  * 项目这一下变成取消 / 丢单：还在走的发货单（已发货、已签收、已取消的不算）单子不动，生产、发运里收过这张单通知的人发一条先停下，原来没读的标已读。
+ * 已发货没签收、客户也没退回的批次：告诉发货的人和发运岗货还在路上（T-1880）。键和「先停下」同一种，待办页、改回进行中怎么收都照它。
  * 改项目节点里调：事务里，只用 tx。原来就取消着的（丢单转取消之类）发过就不再发；改回进行中、或停在项目停滞这类再取消，能再收到。
  */
 export async function 取消叫停发货(tx: 包库型<"财务">, projectId: string, 原已取消: boolean, 现在: Date = new Date()): Promise<void> {
@@ -33,21 +34,31 @@ export async function 取消叫停发货(tx: 包库型<"财务">, projectId: str
     const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true } });
     if (!p || !已取消项目(p)) return;
     const 单们 = await tx.entShipment.findMany({ where: { projectId, status: 还没发出 }, select: { id: true } });
-    if (!单们.length) return;
+    const 路上 = await tx.entShipment.findMany({ where: { projectId, status: "已发货", returnedAt: null }, select: { id: true, shippedById: true } });
+    if (!单们.length && !路上.length) return;
     const org = await 读组织于(tx);
+    const 发过 = async (id: string) => 原已取消 && (await 有通知("财务", tx, { dedupeKey: { startsWith: `ship-stop:${id}:` } }));
+    const 发给 = async (id: string, 人们: string[], title: string) => {
+      const 在职 = await 分段查([...new Set(人们)], (段) => 事务里读("财务", "人员", tx).user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }));
+      for (const { id: userId } of 在职) {
+        await 发通知("财务", tx, { userId, dedupeKey: `ship-stop:${id}:${现在.getTime()}`, kind: 发货待办通知种类, title, body: "", link: "/shipping", feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 });
+      }
+    };
     // 收过通知后转成教练、设了「只看某人」的也要告诉停下，所以名单原样也算上（T-1527）
     const 岗 = [...new Set((["生产", "发运"] as const).flatMap((k) => [...指定人们(k, org), ...岗位人(k, org)]))];
     const title = 通知文字打码(`项目「${p.name}」取消了，先停下，不用再备货、叫车`);
     for (const { id } of 单们) {
       const 本单 = { AND: [{ dedupeKey: { startsWith: "ship-" } }, { dedupeKey: { contains: `:${id}` } }] };
-      if (原已取消 && (await 有通知("财务", tx, { dedupeKey: { startsWith: `ship-stop:${id}:` } }))) continue;
+      if (await 发过(id)) continue;
       const 收过 = await 分段查(岗, (段) => 查通知("财务", tx, { where: { userId: { in: 段 }, ...本单 }, select: { userId: true }, distinct: ["userId"] }));
       await 收起通知("财务", tx, 本单, 现在);
-      const 在职 = await 分段查(收过.map((x) => x.userId), (段) => 事务里读("财务", "人员", tx).user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }));
-      const dedupeKey = `ship-stop:${id}:${现在.getTime()}`;
-      for (const { id: userId } of 在职) {
-        await 发通知("财务", tx, { userId, dedupeKey, kind: 发货待办通知种类, title, body: "", link: "/shipping", feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 });
-      }
+      await 发给(id, 收过.map((x) => x.userId), title);
+    }
+    const 路上话 = 通知文字打码(`项目「${p.name}」取消了，货已经发出、还在路上，请和项目负责人定要不要追回`);
+    for (const { id, shippedById } of 路上) {
+      if (await 发过(id)) continue;
+      await 收起通知("财务", tx, { dedupeKey: { startsWith: `ship-stop:${id}:` } }, 现在); // 中间改过项目停滞的，旧的那条还在
+      await 发给(id, [...岗位人("发运", org), ...(shippedById ? [shippedById] : [])], 路上话);
     }
   });
 }
