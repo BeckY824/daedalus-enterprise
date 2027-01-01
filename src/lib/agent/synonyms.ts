@@ -124,7 +124,7 @@ export function 扩同义词(词: string, 企 = false): string[] {
  */
 export async function 原词先列<T extends { id: string }>(词们: string[], 原词: Record<string, unknown>[], 最多: number, 查: (另加: Record<string, unknown>[], n: number) => Promise<T[]>): Promise<T[]> {
   if (词们.length < 2) return 查([], 最多);
-  const 原 = await 查([{ OR: 原词 }], 最多);
+  const 原 = await 查([原词.length ? { OR: 原词 } : { id: { in: [] } }], 最多);
   if (原.length >= 最多) return 原;
   // 取最近 最多 条里去掉原词已列的，够补满剩下的位置
   const 列过 = new Set(原.map((x) => x.id));
