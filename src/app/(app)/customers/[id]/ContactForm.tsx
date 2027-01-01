@@ -17,7 +17,7 @@ import { saveContact, saveUnassignedContact, 联系人号码先查 } from "./act
 import { 同名没号码的 } from "./contact-nonumber";
 import { 不算提交 } from "@/lib/stale-submit";
 import { 挂到客户 } from "./contact-link-actions";
-import RescueKey from "../RescueKey";
+import RescueKey from "@/components/customer/RescueKey";
 import type { 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
 import type { ContactRow } from "./types";
 import { useBusiness } from "@/lib/business-client";

@@ -25,7 +25,7 @@ import { 出口C建线索, 出口C框数据, type 出口C框 } from "./repeat-in
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import type { 查重领取沟通 } from "./pool-actions";
-import { 认带进来的, 号哈希, type 带进来的渠道 } from "./DedupeClaimKey";
+import { 认带进来的, 号哈希, type 带进来的渠道 } from "@/components/customer/DedupeClaimKey";
 import { 出口C说明 } from "@/components/customer/dedupe-claim-shared";
 export { 出口C说明 };
 import { WhyOff } from "@/components/SchemeC";

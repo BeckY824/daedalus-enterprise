@@ -316,7 +316,7 @@ const 真表单桩: Plugin = { name: "stale-real-forms", setup(b) { 时间线动
 beforeAll(async () => {
   真包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {建档弹窗} from '@/app/(app)/projects/new/ProjectWizard';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';import UpdateBanner from '@/components/UpdateBanner';import 领取键 from '@/app/(app)/customers/DedupeClaimKey';
+    import {建档弹窗} from '@/app/(app)/projects/new/ProjectWizard';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';import UpdateBanner from '@/components/UpdateBanner';import 领取键 from '@/components/customer/DedupeClaimKey';
     const 数据=()=>({users:[{id:'u1',name:'我自己',email:'a'},{id:'u2',name:'客户负责人乙',email:'b'}],要下一步:false,企业:{渠道们:[],节点们:['潜客培育','线索验证'],分配方式们:[{i:0,名:'指定分配'},{i:1,名:'自动分配'}],默认分配方式:window.__默认分配??0,是销售:!!window.__销售,客户只给自己:false}});
     function 页(){
       const [开,set开]=React.useState(true);

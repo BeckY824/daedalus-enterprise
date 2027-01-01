@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { Button } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import { 从回收站捞回, type 查号码结果 } from "./number-actions";
+import { 从回收站捞回, type 查号码结果 } from "@/app/(app)/customers/number-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 export default function RescueKey({ 类型, 值, 捞回了 }: { 类型: string; 值: string; 捞回了: (查: 查号码结果) => void }) {

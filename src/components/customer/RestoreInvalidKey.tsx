@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Button } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
-import { 恢复无效并重查, type 查号码结果 } from "./number-actions";
+import { 恢复无效并重查, type 查号码结果 } from "@/app/(app)/customers/number-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 export default function RestoreInvalidKey({ 类型, 值, 恢复了 }: { 类型: string; 值: string; 恢复了: (查: 查号码结果, 提示?: string, 已不在?: boolean) => void }) {
