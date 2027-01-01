@@ -5,6 +5,7 @@
  * 文字先过 NFKC（全角冒号、￥、全角数字归一）再匹配。认不出的字段给 null，由财务手填，不猜。
  * 识别出来只是预填：金额、号码对不对由财务核对后自己点保存。
  */
+import { 换部首 } from "@/lib/file-ocr/radicals";
 import { 分行, type 文字块 } from "@/lib/file-ocr/blocks";
 import { 币种线索 } from "@/lib/file-ocr/currency";
 import { 大写字, 大写成数 } from "@/lib/file-ocr/daxie";
@@ -323,11 +324,9 @@ function 开票日(文: string): string | null {
   return 日期(首中(文, 字段规则.开票日期.slice(1)));
 }
 
-/** 部首补充区里会被字体写进 PDF 文字层的常见字（NFKC 管不到这一区） */
-const 部首表: Record<string, string> = { "⻘": "青", "⻓": "长", "⻢": "马", "⻔": "门", "⻛": "风", "⻜": "飞", "⻅": "见", "⻉": "贝", "⻩": "黄", "⻬": "齐", "⻤": "鬼", "⻨": "麦", "⻙": "韦", "⻚": "页", "⻝": "食", "⻰": "龙", "⻳": "龟" };
 function 洗名(原: string): string | null {
   // 文字层 / OCR 常把中文逐字拆开（「石 桥」）：两个汉字之间的空格去掉；康熙部首补充区的字（⻘ 等）换回常用字
-  const v = 原.replace(/[⺀-⻿]/g, (c) => 部首表[c] ?? c).replace(/\s+/g, " ").replace(/(?<=[⺀-鿿（）]) (?=[⺀-鿿（）])/g, "").trim();
+  const v = 换部首(原).replace(/\s+/g, " ").replace(/(?<=[⺀-鿿（）]) (?=[⺀-鿿（）])/g, "").trim();
   if (!v || v.length < 2 || v.length > 80) return null;
   // 「名称：」后面直接是别的格子的标题（值被 OCR 拆到别处）：不猜
   if (/^(统一社会信用代码|纳税人识别号|地址|开户行|电话)/.test(v)) return null;

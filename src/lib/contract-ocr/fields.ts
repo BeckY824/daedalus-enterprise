@@ -4,6 +4,7 @@
  * 只给建议，每项带原文那一句、第几页。金额一律不判准不准：把握固定「要核对」，像总价的数不止一个就都列出来、不替人选；
  * 写入那一步要人逐项点确认（确认过的金额）。金额以外的字段才分高 / 低。
  */
+import { 换部首 } from "@/lib/file-ocr/radicals";
 import { 大写成数 } from "@/lib/file-ocr/daxie";
 import type { 阶段触发们 } from "@/lib/project/finance-board/states";
 
@@ -48,7 +49,7 @@ function 接成篇(页们: 合同页[]): 篇 {
   for (const p of 页们) {
     for (const 原 of p.行们) {
       // 连续空白收成一个、超长数字串换掉（匹配耗时按长度平方涨）；「120, 000」这种拆开的千分位接回去
-      const 行 = 原.normalize("NFKC").replace(/\s+/g, " ").replace(/\d{41,}/g, "#").replace(/(?<=[\u4e00-\u9fff]) (?=[\u4e00-\u9fff])/g, "")
+      const 行 = 换部首(原).normalize("NFKC").replace(/\s+/g, " ").replace(/\d{41,}/g, "#").replace(/(?<=[\u4e00-\u9fff]) (?=[\u4e00-\u9fff])/g, "")
         .replace(/(?<!\d)(\d{1,3}) ?, ?(?=\d{3}(?![\d年]))/g, "$1,").replace(连着的空符号, "").trim();
       if (!行 || (空符行.test(行) && 空符行.test(上))) continue;
       if (文.length >= 字数上限) break;
@@ -389,7 +390,9 @@ function 认阶段(篇: 篇, 总额们: number[]): 合同阶段[] {
       const p = 片们[i];
       // 前一段的尾巴不再带给后一段
       if (!p.提.length) { if (!(片们[i - 1]?.提.length && 前段尾.test(p.s) && !找名(p.s) && !找事件(p.s))) 前 += p.s + ","; continue; }
-      const 下 = 片们[i + 1] && !片们[i + 1].提.length ? 片们[i + 1].s : "";
+      // 「30%，即 90,000 元，签订后 5 日内」：中间那句只是把比例折成钱，隔过去看后面的
+      const 隔 = p.提.some((t) => t.比例 !== null) && 片们[i + 1]?.提.every((t) => t.比例 === null) && /^\s*(?:即|合|计|折合)/.test(片们[i + 1].s) && 片们[i + 1].提.length ? 2 : 1;
+      const 下 = 片们[i + 隔] && !片们[i + 隔].提.length ? 片们[i + 隔].s : "";
       for (const [k, 提] of p.提.entries()) {
         const 段文 = p.提.length > 1 ? p.s.slice(k ? p.提[k - 1].止 : 0, k === p.提.length - 1 ? undefined : 提.止) : p.s;
         const 名补 = /^\s*(?:作为|即|为|as\b)/i.test(下) ? 下 : "";
