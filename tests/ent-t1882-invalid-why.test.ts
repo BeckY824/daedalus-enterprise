@@ -5,6 +5,12 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "S
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
+const 读 = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/enterprise/pool-invalid-why", async (orig) => {
+  const 真 = await orig<typeof import("@/lib/enterprise/pool-invalid-why")>();
+  return { ...真, 无效说明: (...a: Parameters<typeof 真.无效说明>) => { 读(); return 真.无效说明(...a); } };
+});
+
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
@@ -88,7 +94,7 @@ describe("查重撞上", () => {
     expect((await 建(管))?.话).toBe(话);
   });
   it("没标无效的：不读无效记录", async () => {
-    const 读 = vi.spyOn(prisma.entPoolInvalidLog, "findFirst");
+    读.mockClear();
     await 查();
     expect(读).toHaveBeenCalled(); // 对照：无效的那次读得到
     读.mockClear();
