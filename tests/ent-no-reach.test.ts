@@ -262,6 +262,28 @@ describe("顺延着的首次跟进链", () => {
     expect((await 项目(a.id)).ownerId).not.toBe(甲.id);
     expect((await 提醒文()).at(-1)).toContain("没联系上、约的时间（");
   });
+  for (const [名, 回复, 收回, 普通扫, 加时, 转走] of [
+    ["按分配", undefined, "11:30", ["10:30", "11:00"], "11:30", "12:00"],
+    ["约了回复时间", "15:00", "16:30", ["16:00"], "16:30", "17:00"],
+  ] as const) {
+    it(`提醒正文（${名}）：普通提醒只写「最晚」，多给半小时那次和收回通知写明多给了`, async () => {
+      await 开(true);
+      const a = await 造({ 没通: true, ...(回复 ? { replyEndAt: 天(回复) } : {}) });
+      await prisma.entNoReach.updateMany({ where: { followUpId: a.f }, data: { deferred: true, callbackAt: 天(收回), createdAt: 天("10:05") } });
+      for (const t of 普通扫) {
+        expect(await 扫(t), t).toMatchObject({ 提醒: 1, 转出: 0 });
+        expect((await 提醒文()).at(-1), t).toContain("最晚 ");
+        expect((await 提醒文()).at(-1), t).not.toContain("多给的半小时");
+      }
+      expect(await 扫(加时)).toMatchObject({ 提醒: 1, 转出: 0 });
+      const 文 = (await 提醒文()).at(-1)!;
+      expect(文).toContain("没联系上、多给的半小时从现在算，还没记有效沟通");
+      expect(文).toContain("最晚 ");
+      expect(文).toContain(转走);
+      expect(await 扫(转走)).toMatchObject({ 转出: 1 });
+      expect((await 提醒文()).at(-1)).toContain("没联系上、多给的半小时过后");
+    });
+  }
   it("待裁定停表挪了约的时间：通知里仍写销售填的那个时刻", async () => {
     const a = await 约({ 回: 天("15:00") });
     await prisma.entNoReach.updateMany({ where: { followUpId: a.f }, data: { saidAt: 天("13:00") } });

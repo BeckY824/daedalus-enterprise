@@ -1343,7 +1343,7 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   if (!按分配 && 步 === "再提醒" && !分来) return;
   if (!按分配 && (步 === "提醒" || 步 === "再提醒")) {
     const 重计于 = 步 === "再提醒" && overdueAt ? 在途算(since, () => 重新起算于(new Date(overdueAt!.getTime() + 超时转出分钟 * 分))) : null;
-    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 约 ? 最晚(约.remindedAt ? 现在 : 约.callbackAt) : (停 ? 停.转时 : 步 === "提醒" ? 引擎转时 : null) ?? 在途算(since, () => 超时转出到期(现在, 照常)), false, 收飞书, 满, 已转, true, 重计于, false, undefined, 约?.saidAt ?? 约?.callbackAt, undefined, undefined, !!约);
+    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 约 ? 最晚(约.remindedAt ? 现在 : 约.callbackAt) : (停 ? 停.转时 : 步 === "提醒" ? 引擎转时 : null) ?? 在途算(since, () => 超时转出到期(现在, 照常)), false, 收飞书, 满, 已转, true, 重计于, false, undefined, 约?.remindedAt ? 约.callbackAt : undefined, !!约);
     if (约?.remindedAt) await 记顺延提醒(约.id, 现在);
     else await 改链若持有人是(p.id, p.ownerId, { anchorAt: 基, holderId: p.ownerId, since, overdueAt: 现在, tried: 试过, transfers });
     明细.提醒++;
