@@ -6,7 +6,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 包库带原始 } from "@/lib/pack-db";
-import { 事务里读 } from "@/lib/pack-read";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 改项目 } from "@/lib/pack-write/project";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 看全部, 系统写 } from "@/lib/team-scope";
@@ -33,11 +33,12 @@ export type 补发货单名单 = { 补单: string[]; 停用前就在: string[]; 
 const 不是导入的: Prisma.ProjectNodeLogWhereInput = { OR: [{ reason: null }, { reason: { not: 导入进订单记号 } }] };
 
 /** 停用期间走进生产备货的 → 最后一次走进的时刻（认法同 进生产备货建发货单：退回来的不算） */
-async function 期间走进的(停用: Date, 恢复: Date, 库: Pick<typeof prisma, "projectNodeLog"> = prisma, projectId?: string): Promise<Map<string, Date>> {
-  const 记录 = await 库.projectNodeLog.findMany({
+async function 期间走进的(停用: Date, 恢复: Date, 库?: Pick<Prisma.TransactionClient, "projectNodeLog">, projectId?: string): Promise<Map<string, Date>> {
+  const 找 = {
     where: { at: { gte: 停用, lte: 恢复 }, toPhase: 备货位.phase, toNode: 备货位.node, ...不是导入的, ...(projectId ? { projectId } : {}) },
     select: { projectId: true, fromPhase: true, fromNode: true, at: true }, orderBy: { at: "asc" },
-  });
+  } satisfies Prisma.ProjectNodeLogFindManyArgs;
+  const 记录 = 库 ? await 事务里读("财务", "项目", 库).projectNodeLog.findMany(找) : await 读项目("财务").projectNodeLog.findMany(找);
   const 备 = 节点序号(备货位, 企业版字典);
   return new Map(记录.filter((l) => {
     const 从 = { phase: l.fromPhase ?? "", node: l.fromNode ?? "" };
@@ -55,11 +56,11 @@ async function 走进后建过单(走进: Map<string, Date>, 库: Pick<typeof pr
 export async function 查补发货单(停用: Date, 恢复: Date): Promise<补发货单名单> {
   if (await 正在切换视图()) throw new Error("正在切换视图，恢复脚本不跑");
   return 系统写(() => 看全部(async () => {
-    const 停着 = (await prisma.project.findMany({ where: 该补的, select: { id: true }, orderBy: { id: "asc" } })).map((p) => p.id);
+    const 停着 = (await 读项目("财务").project.findMany({ where: 该补的, select: { id: true }, orderBy: { id: "asc" } })).map((p) => p.id);
     const 走进 = await 期间走进的(停用, 恢复);
     const 建过 = await 走进后建过单(走进);
     const 补单 = 停着.filter((id) => 走进.has(id) && !建过.has(id)), 停用前就在 = 停着.filter((id) => !走进.has(id));
-    const 记录 = await prisma.projectNodeLog.findMany({
+    const 记录 = await 读项目("财务").projectNodeLog.findMany({
       where: { at: { gte: 停用, lte: 恢复 }, toPhase: 备货位.phase, ...不是导入的 },
       select: { projectId: true, fromPhase: true, fromNode: true, toPhase: true, toNode: true },
     });
@@ -68,7 +69,7 @@ export async function 查补发货单(停用: Date, 恢复: Date): Promise<补�
     const 走过 = [...new Set(记录.filter((l) =>
       节点序号({ phase: l.fromPhase ?? "", node: l.fromNode ?? "" }, 企业版字典) <= 备
       && 节点序号({ phase: l.toPhase, node: l.toNode }, 企业版字典) >= 备).map((l) => l.projectId))];
-    const 现在 = await 分段查(走过, (段) => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null, phase: 备货位.phase, entShipments: { none: { status: { not: "已取消" } } }, NOT: { entFinance: { is: { preShipped: true } } } },
+    const 现在 = await 分段查(走过, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 }, deletedAt: null, phase: 备货位.phase, entShipments: { none: { status: { not: "已取消" } } }, NOT: { entFinance: { is: { preShipped: true } } } },
       select: { id: true, phase: true, node: true, result: true },
     }));
     const 交财务 = 现在.filter((p) => (!p.result || 是交付(p.result)) && 过了备货(p)).map((p) => p.id).sort();
@@ -85,7 +86,7 @@ export type 建好的单 = { projectId: string; shipmentId: string; seq: number;
 export async function 补一张发货单(projectId: string, 停用: Date, 恢复: Date, 日志: (单: 建好的单) => Prisma.AuditLogUncheckedCreateInput): Promise<建好的单 | null> {
   if (await 正在切换视图()) throw new Error("正在切换视图，恢复脚本不跑");
   return 系统写(() => 看全部(() => prisma.$transaction(async (tx) => {
-    if (!(await tx.project.count({ where: { AND: [{ id: projectId }, 该补的] } }))) return null;
+    if (!(await 事务里读("财务", "项目", tx).project.count({ where: { AND: [{ id: projectId }, 该补的] } }))) return null;
     const 走进 = await 期间走进的(停用, 恢复, tx, projectId);
     if (!走进.has(projectId) || (await 走进后建过单(走进, tx)).has(projectId)) return null;
     const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { stockStatus: true } });

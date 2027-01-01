@@ -31,7 +31,7 @@ describe("粘贴直写入口范围", () => {
   it("留痕：来源只进审计 detail，不进权限判断", () => {
     const a = 读("src/app/(app)/dashboard/apply.ts");
     expect(a).toContain("...(来源 ? { 来源 } : {})");
-    // 两处都是 选项?.来源：传给 做这张卡（只进审计）、决定要不要接第二步（第二步在服务端另判三道，见 paste-autofill.test.ts）
-    expect(a.match(/来源 ===/g)?.length).toBe(2);
+    // 三处都是 选项?.来源：传给 做这张卡的粘贴直写、飞书直写（只进审计）两处，再一处决定要不要接第二步（第二步在服务端另判三道，见 paste-autofill.test.ts）
+    expect(a.match(/来源 ===/g)?.length).toBe(3);
   });
 });

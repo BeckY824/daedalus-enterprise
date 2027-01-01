@@ -200,10 +200,10 @@ it("搜「教练」（系统管理员）：命中团队成员、AI 接入、业�
   try {
     const 搜 = page.getByRole("searchbox", { name: "搜索设置" });
     await 搜.fill("教练");
-    await page.getByRole("tab", { name: /成员与部门/ }).filter({ hasText: "成员与部门 › 销售教练" }).waitFor();
+    await page.getByRole("tab", { name: /成员与部门/ }).filter({ hasText: "成员与部门 › 成员能用教练" }).waitFor();
     expect(await page.getByText("没有匹配的设置项").count()).toBe(0);
     const 命中们 = (await page.getByRole("tab").allInnerTexts()).map((t) => t.replace("\n", " "));
-    expect(命中们).toEqual(["成员与部门 成员与部门 › 销售教练", "AI 与录音点评 AI 与录音点评 › 教练点评", "操作日志 操作日志 › 教练主题"]);
+    expect(命中们).toEqual(["成员与部门 成员与部门 › 成员能用教练", "AI 与录音点评 AI 与录音点评 › 教练点评", "操作日志 操作日志 › 教练主题"]);
     await 搜.fill("销售教练");
     await page.getByRole("tab", { name: /成员与部门/ }).waitFor();
     await 搜.press("Enter");
@@ -367,7 +367,7 @@ it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，�
     await page.getByRole("searchbox", { name: "搜索设置" }).fill("教练");
     const 词后 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
     // 话术库开关（别名带「教练」）搬到「功能开关」页，本例没给组织架构数据，不列（T-1106）
-    expect(词后).toEqual(["ai.coach_review", "asr.switch", "business.coach_desk", "business.coach_desk_no_contact_on", "business.coach_desk_next_overdue_on", "business.coach_desk_node_stuck_on", "business.coach_desk_topic_no_reply_on", "business.coach_desk_blocker_over_on"]); // 02 主管工作台开关别名含「教练」，搜「教练」会多命中这六项；另有「录音点评（语音转文字）」开关，别名含「教练 销售教练」（开关表 coach_rec → asr.switch，设置页搜索认开关表登记的词），也命中
+    expect(词后).toEqual(["org.member.coach", "ai.coach_review", "asr.switch", "business.coach_desk", "business.coach_desk_no_contact_on", "business.coach_desk_next_overdue_on", "business.coach_desk_node_stuck_on", "business.coach_desk_topic_no_reply_on", "business.coach_desk_blocker_over_on"]); // 02 主管工作台开关别名含「教练」，搜「教练」会多命中这六项；另有「录音点评（语音转文字）」开关，别名含「教练 销售教练」（开关表 coach_rec → asr.switch，设置页搜索认开关表登记的词），也命中
     await page.getByTestId("set-only-switch").click();
     expect(await page.getByRole("tab", { name: /开关总览/ }).count()).toBe(0);
   } finally { await page.close(); }

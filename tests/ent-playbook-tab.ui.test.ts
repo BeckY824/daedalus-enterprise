@@ -153,8 +153,9 @@ it("系统管理员接连打两边：交完把关人，默认换到 Claude，不
     await 分框(p).fill("95");
     await 钮(p, "交分").click();
     await expect.poll(() => 分框(p).inputValue()).toBe("");
+    await p.locator(".ant-btn-loading").waitFor({ state: "detached" }); // 转圈还没收完时点了不算
     await 分框(p).fill("90");
-    await 钮(p, "交分").click();
+    await p.getByRole("button", { name: /交分$/ }).click(); // 转圈图标退场前，钮的名字前头还带着 loading
     await expect.poll(async () => (await 调了(p)).map((x: unknown[]) => (x[1] as unknown[])[2])).toEqual(["把关人", "Claude"]);
   });
 }, 30_000);
