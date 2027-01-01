@@ -244,7 +244,7 @@ export async function 同意分错线(me: 人, id: string, 现在: Date, 附话?
         const 变 = 变了话(r, c, p, 几个, r.toLine);
         if (变) throw new 拦下(变);
       }
-      const [{ 定时分出去 }, { 定时分配令牌 }] = await Promise.all([import("@/app/(app)/leads/assign-actions"), import("./scheduled-assign-token")]);
+      const [{ 定时分出去 }, { 定时分配令牌 }] = await Promise.all([import("@/lib/biz-core/assign-enroll"), import("./scheduled-assign-token")]);
       let 错 = "";
       try {
         const 分 = await 看全部(() => 定时分出去(定时分配令牌, 系统操作人, r.projectId, null, "分错业务线改派", true));
