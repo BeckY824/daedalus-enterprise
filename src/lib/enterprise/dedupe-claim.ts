@@ -34,6 +34,7 @@ import { 自动分配池, 读线部门, 读挑人底子, 补记销售管理起�
 import { 挑并照记, 读照记, 写照记, type 照记表 } from "./assign-skip";
 import { 待用补位行 } from "./invalid-makeup";
 import { 两条线 } from "./assign-line";
+import { 真两边 } from "./owner-same-line-core";
 import { 计不计数, 月份, type 线 } from "./lead-assign";
 import { 方向分配理由, type 分配方向 } from "./customer-region";
 import { 客户默认分配方向 } from "./assign-direction-db";
@@ -237,7 +238,7 @@ export async function 查重领取候选们(org: 组织, 发起人: string, cust
   const 向 = await 客户默认分配方向(org, customerId, 发起人, projectId);
   const 设 = await 读线部门();
   const 池 = 向.线 ? 自动分配池(org, null, 向.线, 设) : [...new Set(两条线.flatMap((l) => 自动分配池(org, null, l, 设)))];
-  const 人们 = 池.filter((id) => !回避.includes(id));
+  const 人们 = 池.filter((id) => !回避.includes(id) && !真两边(org, id)); // 两边都做的人只由人手动指（T-1755）
   await 补记销售管理起算(org, 人们);
   const 月 = 月份();
   const 补位 = 用补位 ? { 线: 向.线 } : null;

@@ -15,6 +15,8 @@ import { 确认交接, 改接手人 } from "@/app/(app)/customers/handover-actio
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 查重领取候选们 } from "@/lib/enterprise/dedupe-claim";
+import { 权限组织 } from "@/lib/enterprise/org";
 
 type 线 = "内贸" | "外贸";
 let 老板 = "", 走 = "", 内 = "", 外 = "", 双 = "", 内2 = "", 客 = "", 项 = "";
@@ -120,5 +122,13 @@ describe("接手人两边都做", () => {
 
   it("公海、市场指定、自己领用的那道判定不放开", async () => {
     expect(await 客户跨线问题(双, [客])).toContain("还没设业务线");
+  });
+
+  it.each(["内贸", "外贸", null])("查重领取自动挑人：客户线是 %s，都不挑两边都做的人", async (线) => {
+    await prisma.entMember.update({ where: { userId: 双 }, data: { bothLines: true } });
+    await prisma.customer.update({ where: { id: 客 }, data: { bizLine: 线 } });
+    const { 人们 } = await 查重领取候选们((await 权限组织())!, 老板, 客, null, []);
+    expect(人们.length).toBeGreaterThan(0);
+    expect(人们).not.toContain(双);
   });
 });
