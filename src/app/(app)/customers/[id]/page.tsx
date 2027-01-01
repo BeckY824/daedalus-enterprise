@@ -41,7 +41,7 @@ import { 暂停置灰话们, 暂停可指定的人, 只留候选的暂停话, �
 import { 可选渠道 } from "@/lib/enterprise/options"; import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
 import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们, 藏全部号, 微信脱敏器 } from "@/lib/biz-core/phone-mask"; import { 仅市管建项目看得到的 } from "@/lib/biz-core/market-built-scope";
-import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db"; import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
+import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db"; import { 客户材料金额遮 } from "@/lib/project/customer-money-mask";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db"; import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project-core/active";

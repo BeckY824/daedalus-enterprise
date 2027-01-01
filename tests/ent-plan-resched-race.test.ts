@@ -6,7 +6,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
 const 插 = vi.hoisted(() => ({ f: null as null | (() => Promise<unknown>) }));
-vi.mock("@/lib/agent/plan-reschedule", async (原) => { const m = await 原<typeof import("@/lib/agent/plan-reschedule")>(); return { ...m, 下一步给看: async (...a: Parameters<typeof m.下一步给看>) => { const r = await m.下一步给看(...a); const f = 插.f; 插.f = null; if (f) await f(); return r; } }; });
+vi.mock("@/lib/project/next-step-view", async (原) => { const m = await 原<typeof import("@/lib/project/next-step-view")>(); return { ...m, 下一步给看: async (...a: Parameters<typeof m.下一步给看>) => { const r = await m.下一步给看(...a); const f = 插.f; 插.f = null; if (f) await f(); return r; } }; });
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

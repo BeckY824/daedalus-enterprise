@@ -25,7 +25,7 @@ import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 公海码换回, 打码不能存话 } from "@/lib/biz-core/pool-mask-restore";
 import { 教练文字打码法 } from "@/lib/biz-core/name-mask";
-import { 下一步给看 } from "./plan-reschedule";
+import { 下一步给看 } from "@/lib/project/next-step-view";
 import { AI计划卡来源, 下一步方式, 不核同刻, 拦同刻, 要核标题, 核同刻, 记同刻落点, 这张方式 } from "./plan-same-time";
 
 type 我 = { id: string; name: string; role: string };

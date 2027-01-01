@@ -22,7 +22,7 @@ import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coa
 import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { 公海码换回 } from "@/lib/biz-core/pool-mask-restore";
 import { 读计划可选项目, 写项目下一步 } from "@/lib/agent/plan-to-project";
-import { 下一步给看 } from "@/lib/agent/plan-reschedule";
+import { 下一步给看 } from "@/lib/project/next-step-view";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 说撞车 } from "@/lib/project/edit-seen-db";

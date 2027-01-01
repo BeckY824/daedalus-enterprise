@@ -18,7 +18,7 @@ import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 import { AI可读沟通 } from "@/lib/biz-core/pool-line-ai";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/biz-core/credit-meter";
-import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
+import { 客户材料金额遮 } from "@/lib/project/customer-money-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
 import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 

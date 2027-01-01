@@ -19,7 +19,7 @@ import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 读产品需求 } from "./profile-rules";
 import { chatJSON, llmEnabled } from "@/lib/llm";
 import { recordAiUse } from "@/lib/ai-usage";
-import type { 画像条, 项目卡 } from "@/lib/agent/project-proposals";
+import type { 画像条, 项目卡 } from "@/lib/biz-core/project-card-types";
 import type { 画像改动 } from "./profile";
 import { 计量调用, 取预估点数 } from "@/lib/biz-core/credit-meter";
 

@@ -11,7 +11,7 @@ import { 写前核, 卡写记号 } from "@/lib/biz-core/ai-card-once";
 import { 看全部 } from "@/lib/team-scope";
 import { 解析下一步时间 } from "@/lib/project-core/next-step-time";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
-import { 下一步给看 } from "./plan-reschedule";
+import { 下一步给看 } from "@/lib/project/next-step-view";
 
 type 我 = { id: string; name: string; role: string };
 type 要排的 = {

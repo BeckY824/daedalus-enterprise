@@ -22,7 +22,7 @@ import { 能看合同 } from "@/lib/project/contracts-db";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 可标已开票键 } from "@/lib/project-core/org-core";
 import { 金额能按列排 } from "@/lib/project/sort-extra";
-import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
+import { 客户材料金额遮 } from "@/lib/project/customer-money-mask";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId?: string, active = true): Promise<人> => {

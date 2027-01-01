@@ -12,7 +12,7 @@ import { 取AI项目下一步, 项目下一步合起来 } from "@/lib/project/ne
 import { 带币种 } from "@/lib/money-db";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 正文号打码 } from "@/lib/biz-core/talk-mask";
-import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
+import { 客户材料金额遮 } from "@/lib/project/customer-money-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
 
 export async function 取简报材料(user: Awaited<ReturnType<typeof requireUser>>, customerId: string) {

@@ -12,7 +12,7 @@ import { 卡片撤销窗口分钟, 卡片撤销过时话 } from "@/lib/enterpris
 import { 计划内容列, 计划版of } from "@/lib/project-core/clash-plan";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 空值符 } from "@/lib/empty-value";
-import { 下一步给看 } from "./plan-reschedule";
+import { 下一步给看 } from "@/lib/project/next-step-view";
 import type { 下一步撤记 } from "./plan-to-project";
 import { 页面动作 } from "@/lib/biz-core/page-acts";
 

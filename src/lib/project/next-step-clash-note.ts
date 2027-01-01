@@ -1,5 +1,5 @@
 /** 顶下同事刚改的下一步以后，回执那一句（T-1472）。事务提交以后调；原文按看的人打码、遮金额 */
-import { 下一步给看 } from "@/lib/agent/plan-reschedule";
+import { 下一步给看 } from "./next-step-view";
 import { 下一步指纹 } from "@/lib/biz-core/follow-next-step";
 import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { prisma } from "@/lib/prisma";

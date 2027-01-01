@@ -23,7 +23,7 @@ import { 合同锁列, 合同锁着 } from "./node-back";
 import { 改写合同列 } from "./contracts-db";
 import { 项目异议入口of } from "@/lib/biz-core/objection-entry";
 import { dayjs } from "@/lib/utils";
-import type { 项目卡 } from "@/lib/agent/project-proposals";
+import type { 项目卡 } from "@/lib/biz-core/project-card-types";
 
 type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
 

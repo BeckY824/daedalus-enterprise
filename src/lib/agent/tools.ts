@@ -47,7 +47,7 @@ import { 后售培育名, 显示节点名 } from "@/lib/project-core/stage-dict"
 import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 露客户 } from "@/lib/project-core/db";
 import { 仅创建人ids, 仅创建人条件, 认人条件 } from "../project/list";
 import { 露客户条件 } from "@/lib/project-core/list";
-import { 展开金额遮 } from "../project/amount-mask"; import { 客户材料金额遮 } from "./customer-money-mask"; import { 抹金额 } from "../ai-card-money";
+import { 展开金额遮 } from "../project/amount-mask"; import { 客户材料金额遮 } from "@/lib/project/customer-money-mask"; import { 抹金额 } from "../ai-card-money";
 
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project-core/system-created";
 import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz-core/pool-word";
