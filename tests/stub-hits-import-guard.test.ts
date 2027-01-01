@@ -196,8 +196,16 @@ it("桩缺名报得出来，补齐、看不透的不报，两条都接得住认�
   expect(样(接(`"export const useRouter=1,useSearchParams=1,usePathname=1,useParams=1,redirect=1,notFound=1;"`))).toEqual([]);
   for (const 透 of [`"module.exports=new Proxy({},{get:()=>1});"`, `"export * from 'x';"`, `""`, "造()"]) expect(样(接(透))).toEqual([]);
   expect(样(接(`"module.exports={};"`) + 接(`"export const 无关=1;"`))).toEqual([]);
-  // 两套插件分不清哪个包用哪条桩，不核
-  expect(样(接(`"export const 无关=1;"`) + " const a={setup(b){}}, c={setup(b){}};")).toEqual([]);
+  // 两套插件分不清哪个包用哪条桩：接得住的全都缺才报，有一条带着这个名或看不透就不报
+  const 两套 = " const a={setup(b){}}, c={setup(b){}};";
+  const 全名 = `"export const useRouter=1,useSearchParams=1,usePathname=1,useParams=1,redirect=1,notFound=1;"`;
+  expect(样(接(`"export const 无关=1;"`) + 两套)[0]).toMatch(/缺 .*useRouter/);
+  expect(样(接(`"export const 无关=1;"`) + 接(`"export const 别的=1;"`) + 两套)[0]).toMatch(/缺 .*useRouter/);
+  expect(样(接(`"export const 无关=1;"`) + 接(全名) + 两套)).toEqual([]);
+  expect(样(接(`"export const 无关=1;"`) + 接("造()") + 两套)).toEqual([]);
+  // 两套里只有一套接得住：另一套走真文件，不报
+  expect(样(`const a={setup(b){ ${接(`"export const 无关=1;"`)} }}, c={setup(b){}};`)).toEqual([]);
+  expect(样(`const a={setup(b){ ${接(`"export const 无关=1;"`)} }}, c={setup(b){ ${接(`"export const 别的=1;"`)} }};`)[0]).toMatch(/缺 .*useRouter/);
 });
 
 it("pluginData 里直接写的字面量、补全动作桩(…) 认得出缺名，传变量的看不透", () => {

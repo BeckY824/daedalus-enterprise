@@ -10,7 +10,9 @@
  * 求不出来（用到页面对象、回调参数、别的模块）、写了 module.exports / exports.x（含 Proxy）、export * 、
  * 一句 export 也没有（esbuild 当 CommonJS，缺名只警告）。没被用例桩接住的 "use server" 文件由
  * tests/setup-ui-server-actions.ts 按源码自动补全，本来就不会缺。
- * 分不清哪个包用哪套桩的整份不核少导出：写了两个以上插件 setup(…)（含 helpers 里的），或引了别的带 esbuild 的公用文件（*-kit 之类）。
+ * 分不清哪个包用哪套桩时（写了两个以上插件 setup(…)，含 helpers 里的；或引了别的带 esbuild 的公用文件 *-kit 之类），
+ * 每套插件都有桩接得住这条引用（不在任何 setup 里的桩算各套都有）、且接得住的几条全都缺这个名才报；其中有一条看不透就不报。
+ * 有一套接不住就不报：那套打出来的包走的是真文件。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -20,7 +22,7 @@ import { 桩导出 } from "./stub-source";
 
 const 根 = path.resolve(__dirname, "../..");
 
-type 桩项 = { re: RegExp; 位: string; 名: string[]; 全: () => Set<string> | null };
+type 桩项 = { re: RegExp; 位: string; 组: string | null; 名: string[]; 全: () => Set<string> | null };
 export type 对不上 = { 位: string; 名: string[]; 写法: string[]; 文件: string };
 
 const 解析 = (名: string, 源: string) => ts.createSourceFile(名, 源, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -55,6 +57,14 @@ function 导出(源: string): Set<string> {
   名.delete("default");
   return 名;
 }
+
+/** 插件的 setup 方法 / 属性。按语法树认，注释和字符串里的「setup(」不算 */
+const 是装配 = (n: ts.Node) => (ts.isMethodDeclaration(n) || ts.isPropertyAssignment(n)) && n.name.getText() === "setup";
+/** 这个节点属于哪套插件；不在任何 setup 里返回 null */
+const 组号 = (文件: string, n: ts.Node) => {
+  for (let p = n.parent; p; p = p.parent) if (是装配(p)) return `${文件}@${p.pos}`;
+  return null;
+};
 
 /** 公用清单：变量名 → [正则, 自带的桩源码]；没有自带源码的用调用处给的 */
 const 公用: Record<string, [RegExp, string?][]> = { 客户项目动作: [[客户项目动作]], 项目移交桩 };
@@ -120,6 +130,8 @@ function 读(文件: string, 源: string) {
     for (let p = n.parent; p; p = p.parent) if (ts.isFunctionLike(p) && p.parameters.some((x) => x.name.getText(s) === 变量)) return true;
     return false;
   };
+  const 组们: string[] = [];
+  走(s, (n) => void (是装配(n) && 组们.push(`${文件}@${n.pos}`)));
   const 认不出: string[] = [];
   /** 收一个过滤写法；一条桩都没收出来的记进「认不出」 */
   const 认 = (e: ts.Expression, 内容: Parameters<typeof 收>[1]) => {
@@ -129,7 +141,7 @@ function 读(文件: string, 源: string) {
   };
   const 收 = (e: ts.Expression, 内容: ts.Node | ts.Node[] | string | undefined): void => {
     const 加 = (re: RegExp, c = 内容, 全 = () => (typeof c === "string" ? null : 桩导出(s, c))) =>
-      void 桩.push({ re, 位: `${path.relative(根, 文件)}:${行(e)}`, 名: [...名集(c)], 全 });
+      void 桩.push({ re, 位: `${path.relative(根, 文件)}:${行(e)}`, 组: 组号(文件, e), 名: [...名集(c)], 全 });
     // 自带的是动作文件路径：用例里写的是 补全动作桩(那份, …)，导出是全的
     // 手写名按调用处取；导出全集再加上那份动作文件的
     const 加公用 = (k: string) => 公用[k].forEach(([re, 自带]) => (自带 ? 加(re, 内容, () => new Set([...文件导出名(自带), ...名集(内容)])) : 加(re)));
@@ -208,7 +220,7 @@ function 读(文件: string, 源: string) {
       if (t) for (const m of t.matchAll(/from\s*["'](@\/[^"'\n]+)["']/g)) 入口.push(m[1]);
     });
   }
-  return { 桩, 入口, 引, 认不出 };
+  return { 桩, 入口, 引, 认不出, 组们 };
 }
 
 const 服务端缓 = new Map<string, Set<string> | null>();
@@ -260,20 +272,27 @@ const 解 = (i: string, 从: string) => {
 export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8")): { 对不上: 对不上[]; 认不出: string[]; 无名: boolean; 缺名: string[]; 看不透: string[] } | null {
   if (!/esbuild|helpers\/project-detail-page/.test(源)) return null;
   const r = 读(文件, 源);
-  const 打包数 = (x: string) => x.match(/\bsetup\s*\(/g)?.length ?? 0;
-  let 插件数 = 打包数(源);
-  const 别处打包 = r.引.some((x) => {
-    if (!x.startsWith(".") || x.startsWith("./helpers/")) return false;
+  const 组们 = [...r.组们];
+  // 别的带 esbuild 的公用文件（*-kit）：它的桩只拿来比名字，不参与走图
+  const 旁桩: 桩项[] = [];
+  let 别处打包 = false;
+  for (const x of r.引.filter((x) => x.startsWith(".") && !x.startsWith("./helpers/"))) {
     const f = path.resolve(path.dirname(文件), `${x}.ts`);
-    return fs.existsSync(f) && /from ["']esbuild["']/.test(fs.readFileSync(f, "utf8"));
-  });
+    if (!fs.existsSync(f)) continue;
+    const 文 = fs.readFileSync(f, "utf8");
+    if (!/from ["']esbuild["']/.test(文)) continue;
+    别处打包 = true;
+    const k = 读(f, 文);
+    旁桩.push(...k.桩);
+    组们.push(...k.组们);
+  }
   // action-stubs 是工具函数，不是某份用例的桩
   for (const i of r.引.filter((x) => x.startsWith("./helpers/") && !x.endsWith("action-stubs"))) {
     const f = path.resolve(path.dirname(文件), `${i}.ts`);
     if (!fs.existsSync(f)) continue;
     const 文 = fs.readFileSync(f, "utf8");
-    插件数 += 打包数(文);
     const h = 读(f, 文);
+    组们.push(...h.组们);
     r.桩.push(...h.桩);
     r.入口.push(...h.入口);
     r.认不出.push(...h.认不出);
@@ -283,6 +302,7 @@ export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8"))
   const 看过 = new Set<string>();
   const 队: [string, string, string[]?][] = [...new Set(r.入口)].filter((x) => !x.startsWith("0")).map((x) => [x.startsWith("src/") ? `./${x}` : x, 根]);
   const 要过 = new Map<桩项, Map<string, Set<string>>>();
+  const 分不清 = 别处打包 || 组们.length > 1;
   while (队.length) {
     const [i, 从, 要 = []] = 队.pop()!;
     const 接 = r.桩.find((x) => x.re.test(i));
@@ -304,15 +324,17 @@ export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8"))
   }
   const 缺名: string[] = [];
   const 看不透: string[] = [];
-  for (const [x, 按写法] of 别处打包 || 插件数 > 1 ? [] : 要过) {
-    const 有 = x.全();
-    if (!有) {
-      看不透.push(x.位);
-      continue;
-    }
+  for (const [x, 按写法] of 要过) {
     for (const [i, 要] of 按写法) {
-      const 缺 = [...要].filter((n) => !有.has(n)).sort();
-      if (缺.length) 缺名.push(`${path.basename(文件)}：${i}（桩在 ${x.位}）：缺 ${缺.join(",")}`);
+      const 候选 = 分不清 ? [...r.桩, ...旁桩].filter((y) => y.re.test(i)) : [x];
+      if (分不清 && !组们.every((g) => 候选.some((y) => y.组 === g || y.组 === null))) continue;
+      const 全们 = 候选.map((y) => y.全());
+      if (全们.some((有) => !有)) {
+        看不透.push(...候选.filter((_, k) => !全们[k]).map((y) => y.位));
+        continue;
+      }
+      const 缺 = [...要].filter((n) => !全们.some((有) => 有!.has(n))).sort();
+      if (缺.length) 缺名.push(`${path.basename(文件)}：${i}（桩在 ${候选.map((y) => y.位).join("、")}）：缺 ${缺.join(",")}`);
     }
   }
   const 出: 对不上[] = [];
@@ -323,5 +345,5 @@ export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8"))
     }
   }
   const 无名 = r.桩.every((x) => !x.名.length) && /export (const|let|async|function|\{)/.test(源);
-  return { 对不上: 出, 认不出: r.认不出, 无名, 缺名, 看不透 };
+  return { 对不上: 出, 认不出: r.认不出, 无名, 缺名, 看不透: [...new Set(看不透)] };
 }
