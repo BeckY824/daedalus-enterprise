@@ -1,6 +1,6 @@
 "use client";
 
-import { CardSave } from "../SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { Button } from "antd";
 import type { BusinessConfig } from "@/lib/business-config";
 import { BUSINESS_PRESETS } from "@/lib/business-config";

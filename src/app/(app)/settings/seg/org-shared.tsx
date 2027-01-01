@@ -1,6 +1,6 @@
 "use client";
 
-import { useSettingsNote } from "../InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useConsequence } from "@/components/ConsequenceDialog";

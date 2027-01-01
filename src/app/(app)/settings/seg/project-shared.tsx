@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { useSettingsNote } from "../InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 import { type CSSProperties } from "react";

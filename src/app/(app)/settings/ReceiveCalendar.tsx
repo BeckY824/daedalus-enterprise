@@ -9,7 +9,7 @@ import { 读我的接收月历, 设我的日例外, 改我的接收时段 } from
 import type { 月历 } from "@/lib/enterprise/receive-calendar";
 import { 跳到项事件 } from "@/lib/enterprise/settings-jump";
 import { 接收日历项ids } from "@/lib/enterprise/settings-registry";
-import { useFlip } from "./use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 /**
  * 接收日历（付费档，T-0423 / E-1141 第 1 条）：按天点亮 / 点灭；工作日默认亮、不能点；周末和节假日点一下改一次（回到默认 = 清掉这一天的设置）。

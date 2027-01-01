@@ -1,6 +1,6 @@
 "use client";
 
-import { DirtyMark } from "./SaveBar";
+import { DirtyMark } from "@/components/settings/SaveBar";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Space, Tooltip } from "antd";

@@ -13,7 +13,7 @@ import { useTriSwitch, type 客户回收设置 } from "../RecycleTab";
 import { useFeishuPush } from "@/packs/feishu-push-hook";
 import { useSyncSwitches } from "../OrgSyncCard";
 import { useAsrSwitch } from "../AsrCard";
-import { useSettingsNote } from "../InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { LastLine } from "../SegExtras";
 import { useProjectCards, type 卡忙 } from "./project-shared";
 import { HoldCapSwitch } from "./HoldCap";

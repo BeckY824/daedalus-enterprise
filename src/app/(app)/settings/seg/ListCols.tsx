@@ -4,7 +4,7 @@ import { useSaved } from "@/lib/settings-draft";
 import { useState } from "react";
 import { Button, Card, Checkbox, Select } from "antd";
 import SaveButton from "@/components/SaveButton";
-import { CardSave } from "../SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { 角色名 } from "@/lib/role-policy";
 import { 列表ids, 列表目录, 设置范围们, type 列表默认列配置, type 范围 } from "@/lib/enterprise/list-cols-table";
 import { useDirtyMark } from "@/lib/settings-dirty";

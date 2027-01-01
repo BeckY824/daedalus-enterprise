@@ -6,7 +6,7 @@ import { CloseOutlined } from "@/components/icons";
 import AmountInput from "@/components/AmountInput";
 import SaveButton from "@/components/SaveButton";
 import { WhyOff } from "@/components/SchemeC";
-import RateInput from "@/app/(app)/settings/seg/RateInput";
+import RateInput from "@/components/settings/RateInput";
 import FormulaUnfixed from "@/packs/finance/ui/settings/seg/FormulaUnfixed";
 import { useFormulaTrial, 会固定话, 算式表, 试算块, type 试算结果, type 读试算 } from "@/packs/finance/ui/settings/seg/PerUserFormulaTrial";
 import type { 存结果 } from "@/app/(app)/settings/seg/project-shared";

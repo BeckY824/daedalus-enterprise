@@ -1,6 +1,6 @@
 "use client";
 
-import { useSettingsNote } from "../InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { useCellDraft, 回表 } from "@/lib/three-way-draft";
 import type { 看到的规则, 规则表 } from "@/lib/project/org-rules-merge";
@@ -17,7 +17,7 @@ import { 结果, 节点们, 默认天数, 含后售注 } from "./project-shared"
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";
-import { useFlip } from "../use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 /** 总开关和它的确认框：原卡和「功能开关」页同一份。就地 = 成没成写在哪（原卡和自己那块小条是同一个） */
 export function useTimeoutSwitch({ 规则, 挡, 范围, 忙, 跑, 就地 }: {

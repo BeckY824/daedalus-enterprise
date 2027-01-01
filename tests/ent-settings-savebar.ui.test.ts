@@ -9,7 +9,7 @@ let browser: Browser, 两卡包: string, 页包: string, 单独包: string;
 beforeAll(async () => {
   单独包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import SaveBar, {浮条在, DirtyMark} from '@/app/(app)/settings/SaveBar';
+    import SaveBar, {浮条在, DirtyMark} from '@/components/settings/SaveBar';
     window.__render=()=>createRoot(document.getElementById('root')).render(<App><浮条在.Provider value>
       <div style={{height:3000}}/><div data-own-save="编的卡">要确认的卡</div><div style={{height:3000}}/>
       <DirtyMark k="编的卡" n={2} 动作="单独"/><SaveBar/>
@@ -17,7 +17,7 @@ beforeAll(async () => {
   `);
   两卡包 = await 打包(`
     import React, {useState} from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import SaveBar, {浮条在} from '@/app/(app)/settings/SaveBar';
+    import SaveBar, {浮条在} from '@/components/settings/SaveBar';
     import {业务角色} from '@/lib/role-policy';import A from '@/app/(app)/settings/seg/BlockerRoles';import B from '@/app/(app)/settings/seg/BlockerDefaults';
     window.__act=(n,a)=>{window.__args=a;return {ok:true}};
     function H(){

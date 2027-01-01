@@ -4,7 +4,7 @@
  * 「公司自定放假日 / 补班日」（P-转-49）：国务院节假日表之外，公司自己定的放假、补班。系统管理员录，别人只读；
  * 超时转、合并申请、离职交接、线索验证超时这些按工作日算的时限都认它。打开时自己取一遍，页签不用多传。
  */
-import { CardSave, DirtyMark } from "./SaveBar";
+import { CardSave, DirtyMark } from "@/components/settings/SaveBar";
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, Input, Segmented, Space } from "antd";
 import dayjs from "dayjs";

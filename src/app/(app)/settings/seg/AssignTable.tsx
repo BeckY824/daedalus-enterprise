@@ -4,7 +4,7 @@ import { useSaved, 存记 } from "@/lib/settings-draft";
 import { useState } from "react";
 import { Button, Checkbox, Input, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
-import { CardSave } from "../SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { WhyOff } from "@/components/SchemeC";
 import { 改企业选项, 存分配谁能用 } from "../ent-dict-actions";
 import { 字典定义 } from "@/lib/biz-core/dict-kinds";

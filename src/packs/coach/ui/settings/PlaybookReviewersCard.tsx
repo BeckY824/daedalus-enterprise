@@ -1,7 +1,7 @@
 "use client";
 
 /** 设置 →「打法审核人」：选系统管理员之外谁能审打法。开关关着、不是系统管理员时读回 null，整张卡不出现 */
-import { CardSave, DirtyMark } from "@/app/(app)/settings/SaveBar";
+import { CardSave, DirtyMark } from "@/components/settings/SaveBar";
 import { useEffect, useState } from "react";
 import { Card, Flex, Select } from "antd";
 import SaveButton from "@/components/SaveButton";
