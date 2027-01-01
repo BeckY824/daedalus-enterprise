@@ -37,9 +37,9 @@ describe("T-0287 客户详情切项目页签：旧内容淡到 0.6、不出骨�
     const fs = await import("node:fs");
     const path = await import("node:path");
     const dir = path.resolve(__dirname, "../src/app/(app)/customers/[id]");
-    const c = fs.readFileSync(path.join(dir, "detail-1210.css"), "utf8");
+    const c = fs.readFileSync("src/components/customer/detail-1210.css", "utf8");
     expect(c).toMatch(/\.rec-zone:has\(\.cd-pj-pill > \.nav-pend\) \.cd-zb \{ opacity: 0\.6; \}/);
-    expect(fs.readFileSync(path.join(dir, "page.tsx"), "utf8")).toContain('import "./detail-1210.css";');
+    expect(fs.readFileSync(path.join(dir, "page.tsx"), "utf8")).toContain('import "@/components/customer/detail-1210.css";');
     // 切项目页签是 <Link replace scroll=false>：旧内容靠 transition 留着，不走 loading.tsx / 骨架
     expect(fs.existsSync(path.join(dir, "loading.tsx"))).toBe(false);
   });

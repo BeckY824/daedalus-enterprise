@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Form, Select, type FormInstance } from "antd";
-import { 待办项目选项 } from "@/app/(app)/customers/[id]/todo-project-actions";
+import { 待办项目选项 } from "@/actions/todo-project-actions";
 
 /** 客户页的默认项目：网址明确带着 project= 且就是当前页签那个才给；页面自己挑的页签不算人选的 */
 export const 网址指明的项目 = (当前页签?: string) =>

@@ -1,4 +1,4 @@
-import "../../customers/[id]/detail-1210.css";
+import "@/components/customer/detail-1210.css";
 import "./contract-card.css";
 import "./timeline.css";
 import "./proof-card.css";

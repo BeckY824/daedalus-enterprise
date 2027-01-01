@@ -186,7 +186,7 @@ const 建外人 = async () => {
 
 describe("看不到原项目的人", () => {
   it("接口里没有编号；改标题原项目不丢；代号存到别的待办上当没选", async () => {
-    const { 待办项目选项 } = await import("@/app/(app)/customers/[id]/todo-project-actions");
+    const { 待办项目选项 } = await import("@/actions/todo-project-actions");
     const { 以谁的身份, 忘掉企业版范围 } = await import("@/lib/biz-core/visibility");
     const 外 = await 建外人();
     // 外人是这位客户的负责人（能改客户下的待办），「项目甲」是别人的、自己没进组，看不到

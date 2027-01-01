@@ -84,7 +84,7 @@ async function 开(包: string, width: number, 参: Record<string, unknown> = {}
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ui22.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://ui22.test/x"); await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ content: readFileSync(path.resolve("src/app/(app)/customers/[id]/detail-1210.css"), "utf8") }); // 页面里由 customers/[id]/page.tsx 引，这里照加
+  await page.addStyleTag({ content: readFileSync(path.resolve("src/components/customer/detail-1210.css"), "utf8") }); // 页面里由 customers/[id]/page.tsx 引，这里照加
   if (前置) await page.evaluate(前置);
   await page.addScriptTag({ content: 包 });
   await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), 参);

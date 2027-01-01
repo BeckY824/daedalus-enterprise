@@ -10,7 +10,7 @@ import { chromium, type Browser } from "playwright";
 import { 读全局样式, 读样式文件, 源 } from "./css-read";
 
 let browser: Browser; let bundle = ""; let css = "";
-const 页面样式 = ["../components/customer/merge.css", "(app)/customers/[id]/history-changes.css", "(app)/customers/[id]/detail-1210.css", "../packs/finance/ui/invoicing/invoicing-page.css",
+const 页面样式 = ["../components/customer/merge.css", "(app)/customers/[id]/history-changes.css", "../components/customer/detail-1210.css", "../packs/finance/ui/invoicing/invoicing-page.css",
   "../packs/finance/ui/invoicing/board/batches.css", "../packs/finance/ui/invoicing/board/todo.css", "../packs/board/ui/overview/review-cards.css", "../packs/coach/ui/script-library/script-library-page.css",
   "(app)/settings/settings.css", "(app)/settings/settings-frame.css", "../packs/channels/ui/chan-kpi-cards.css", "dark.css"];
 

@@ -17,7 +17,7 @@ const 白名单 = new Set<string>([
   "src/app/(app)/customers/[id]/restricted.ts",
   "src/actions/customer-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
-  "src/app/(app)/customers/[id]/todo-project-actions.ts", // 只读这一条计划现在挂在哪个项目（T-1360），不判有没有下一步
+  "src/actions/todo-project-actions.ts", // 只读这一条计划现在挂在哪个项目（T-1360），不判有没有下一步
   "src/actions/demo-data.ts",
   "src/actions/task-actions.ts", // 勾待办、勾计划两个动作从 customers/[id]/actions.ts 整段搬来（T-1798），原文件已在名单
   "src/app/(app)/follow-ups/plans/load.ts",

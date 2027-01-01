@@ -50,7 +50,7 @@ async function 开(w: number, { 态, 视图, 行们, 回 }: 参): Promise<{ page
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://src.test");
-  await page.addStyleTag({ content: 读全局样式() + readFileSync("src/app/(app)/customers/[id]/detail-1210.css", "utf8") });
+  await page.addStyleTag({ content: 读全局样式() + readFileSync("src/components/customer/detail-1210.css", "utf8") });
   await page.addScriptTag({ content: 包 });
   await page.evaluate((x) => { const g = window as unknown as Record<string, (o: unknown) => void>; (g as Record<string, unknown>).__回 = x.回; g.__画(x); }, { 态: { ...底, ...态 }, 视图, 行们, 回 });
   await page.locator("[data-testid^=legacy-]").first().waitFor();

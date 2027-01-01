@@ -241,7 +241,7 @@ describe("三个动作", () => {
 
 describe("项目页卡（ColdChoiceCard）源码与样式", () => {
   const 卡源 = readFileSync("src/app/(app)/projects/ColdChoiceCard.tsx", "utf8");
-  const css = readFileSync("src/app/(app)/customers/[id]/detail-1210.css", "utf8");
+  const css = readFileSync("src/components/customer/detail-1210.css", "utf8");
 
   it("三个按钮、结束要原因、继续跟显示还剩几次，文案不写死天数", () => {
     for (const 字 of ["结束项目", "放回公海", "退回公海", "继续跟"]) expect(卡源).toContain(字);

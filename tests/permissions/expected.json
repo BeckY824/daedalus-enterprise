@@ -155,7 +155,7 @@
     "动作 actions/customer-project-actions.ts#领取并保存": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/customers/[id]/project-only-contact-actions.ts#改仅项目联系人Action": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/customers/[id]/project-only-contact-actions.ts#新增仅项目联系人Action": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
-    "动作 app/(app)/customers/[id]/todo-project-actions.ts#待办项目选项": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
+    "动作 actions/todo-project-actions.ts#待办项目选项": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 actions/customer-actions.ts#assignSalesOwner": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 actions/customer-actions.ts#bulkFollowStatus": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 actions/customer-check-actions.ts#checkDuplicate": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},

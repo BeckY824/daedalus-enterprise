@@ -1,5 +1,5 @@
 import { 名字打码页 } from "@/lib/biz-core/name-mask";
-import "../../customers/[id]/detail-1210.css"; import { requireUser } from "@/lib/auth";
+import "@/components/customer/detail-1210.css"; import { requireUser } from "@/lib/auth";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 只读角色 } from "@/lib/biz-core/permissions";
 import { 待我批的放回, 每日上限, 退回记录, 退回记录范围 } from "@/lib/enterprise/release-cap";

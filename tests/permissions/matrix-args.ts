@@ -301,7 +301,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${R}解除关联联系人Action`]: [项, 夹具.联系人],
   [`${R}改客户身份Action`]: [项, 关联客户夹具.解, ["业主方"]], // 原值是 null，传 null 会在 relate.ts:133 判「没变」提前成功（假放行）；换成字典里的真项目身份才走到权限门
   [`${D}deleteTask`]: [夹具.待办],
-  "动作 app/(app)/customers/[id]/todo-project-actions.ts#待办项目选项": [客],
+  "动作 actions/todo-project-actions.ts#待办项目选项": [客],
   "动作 actions/task-actions.ts#toggleTask": [夹具.待办, true],
   [`${D}saveContact`]: [{ name: "测试联系人", customerId: 客, isPrimary: false }],
   // 示范（C-2）：一个入口三组入参。新建 / 编辑待办是 cases；第三组还带 settings，临时关掉「按组织看客户」再新建，看关着时谁能存

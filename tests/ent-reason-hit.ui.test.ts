@@ -59,7 +59,7 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => { await browser?.close(); });
 
-const 样式 = () => 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/customers/[id]/detail-1210.css"), "utf8");
+const 样式 = () => 读全局样式() + fs.readFileSync(path.resolve("src/components/customer/detail-1210.css"), "utf8");
 const 去掉规则 = (s: string) => s.replace(/@media[^\n]*\.ant-modal:has\(\.csq-why[^\n]*\n?/, "");
 const 图夹 = path.join(os.homedir(), "CRM/wt/scratch/T-1086-收尾5");
 

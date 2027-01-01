@@ -125,7 +125,7 @@ describe("T-1086 三选一卡手写原因 · 390 触屏与键盘弹起", () => {
     await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root'></div>" }));
     await page.goto("http://src.test");
     await page.addStyleTag({ content: 读全局样式() });
-    await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/detail-1210.css") }); // 卡的样式跟着客户页、项目页走，不在全局里
+    await page.addStyleTag({ path: path.resolve("src/components/customer/detail-1210.css") }); // 卡的样式跟着客户页、项目页走，不在全局里
     await page.addScriptTag({ content: 包 });
     await page.evaluate(() => (window as unknown as { __手写卡: (k: boolean, s: string) => void }).__手写卡(true, "线索"));
     await page.getByRole("button", { name: "结束项目", exact: true }).click();
@@ -152,7 +152,7 @@ describe("退回公海时多出录音提示，原因下拉不被挤没（12-25 �
     await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${卡宽}px'></div>` }));
     await page.goto("http://src.test");
     await page.addStyleTag({ content: 读全局样式() });
-    await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/detail-1210.css") });
+    await page.addStyleTag({ path: path.resolve("src/components/customer/detail-1210.css") });
     await page.addScriptTag({ content: 包 });
     await page.evaluate(() => (window as unknown as Record<string, () => void>).__卡());
     await page.getByRole("button", { name: "退回公海", exact: true }).click();
