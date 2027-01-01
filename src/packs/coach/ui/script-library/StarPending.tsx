@@ -10,6 +10,7 @@ import type { 待确认行 } from "@/packs/coach/lib/recording-star";
 import { 读待确认录音, 撤销录音提名, 驳回录音提名, 确认录音提名 } from "@/packs/coach/ui/script-library/star-actions";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import ApproveNote from "@/components/ApproveNote";
+import { 理由上限, 缺驳回理由话 } from "@/lib/enterprise/reject-reason";
 import InlineConfirm from "@/components/InlineConfirm";
 
 const 时间文 = (iso: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));
@@ -41,13 +42,12 @@ export default function StarPending({ 场景们, 视图中 }: { 场景们: 场�
     设编({ id: r.id, title: "", body: "", sceneId: null, bizLine: r.默认业务线, 附言: "" });
   };
   const 驳回 = (r: 待确认行) => {
-    let 理由 = "";
     void 问后果({
       题: "驳回这条提名？",
       后果: [{ 标: "之后", 级: "警", 话: "这条录音以后不能再提名" }, ...(r.本人提名 ? [] : [{ 标: "通知", 话: "提名人会收到通知；还看得到这位客户的，也会收到理由" }])],
-      补充: <Input placeholder="驳回理由（必填，不要写电话）" maxLength={100} onChange={(e) => { 理由 = e.target.value; }} />,
+      一句: { 占位: "驳回理由（必填，不要写电话）", 缺话: 缺驳回理由话, 上限: 理由上限 },
       是: "驳回",
-      做: () => 交(() => 驳回录音提名(r.id, 理由), "已驳回"),
+      做: (理由) => 交(() => 驳回录音提名(r.id, 理由 ?? ""), "已驳回"),
     });
   };
   const 交 = async (f: () => Promise<{ ok: boolean; error?: string }>, 成功话: string) => {
