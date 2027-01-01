@@ -30,7 +30,8 @@ const 造人 = async (id: string, line: string) => {
   await prisma.user.create({ data: { id, email: `${id}@x.test`, name: id, title: "", role: "SALES", password: "x" } });
   await prisma.entMember.create({ data: { userId: id, bizRole: "sales", line } });
 };
-const 天前 = (n: number) => new Date(Date.now() - n * 一天);
+const 现在 = new Date(1_700_020_000_000); // 注入的固定时钟
+const 天前 = (n: number) => new Date(现在.getTime() - n * 一天);
 const 起领 = (退回: Date, 天 = 90) => {
   const [, 月, 日] = beijingDay(new Date(退回.getTime() + 天 * 一天)).split("-").map(Number);
   return `${月} 月 ${日} 日起可以领`;
@@ -55,7 +56,7 @@ beforeEach(async () => {
   await 造人("ns1", "内贸");
   await 造人("ns2", "内贸");
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(Date.now()));
+  vi.setSystemTime(现在);
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 afterAll(async () => { await prisma.$disconnect(); });

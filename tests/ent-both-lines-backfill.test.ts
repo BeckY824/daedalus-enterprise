@@ -79,7 +79,8 @@ describe("两边都做存量补记", () => {
     const 号 = 号of(写(3).stdout);
     await prisma.entMember.update({ where: { userId: 改过 }, data: { line: "外贸", bothLines: false } });
     // 写后又在页面上勾过一次两边都做：现值仍是 true，但不是本批的了
-    await prisma.auditLog.create({ data: { userId: "admin", userName: "编的管理员", action: "update", entity: "EntMember", entityId: 重勾, summary: "组织架构：编的人", detail: JSON.stringify({ line: null, bothLines: true }), at: new Date(Date.now() + 60_000) } });
+    const 之后 = new Date((await prisma.auditLog.findFirstOrThrow({ orderBy: { at: "desc" } })).at.getTime() + 60_000);
+    await prisma.auditLog.create({ data: { userId: "admin", userName: "编的管理员", action: "update", entity: "EntMember", entityId: 重勾, summary: "组织架构：编的人", detail: JSON.stringify({ line: null, bothLines: true }), at: 之后 } });
     expect(撤(号).stdout).toContain("退回 1 人，跳过 2 人");
     expect(await 两边()).toEqual([重勾]);
     expect((await prisma.entMember.findUnique({ where: { userId: 改过 } }))?.line).toBe("外贸");

@@ -122,12 +122,10 @@ export async function 现在交给(org: 组织 | null): Promise<"市场复核" |
 const 等谁 = (pending: string, 交给: "市场复核" | "总管理终判") => 实际待(pending, 交给) ?? pending;
 
 /**
- * 跨负责人并（E-380）时由 project-merge-request.ts 带进来：放开「负责人不同」和「不是你负责的」两条（谁能发起、谁能确认由申请那边判），
- * 其余照旧；申请 id = 正在执行的那张申请（自己不挡自己）
+ * 跨负责人并（E-380）由 project-merge-request.ts 带进来：只放开「负责人不同」「不是你负责的」两条；申请 id = 正在执行的那张（自己不挡自己）
  */
 export type 跨并信息 = {
-  /** 确认时附的一句（T-1853），只进操作记录 */
-  附言?: string;
+  附言?: string; // 确认时附的一句（T-1853），只进操作记录
   申请id: string | null; 发起人id: string; 确认人id: string; 发起方式: "本人发起" | "申请确认"; 确认人层级: string;
   /** 事务里再核一遍（s1 审查必改 2）：负责人还是发起时那两位、有快照的四项没变、另判（确认人身份 / 客户负责人）；不过 = 抛 拦下，整笔回滚 */
   期望?: { 留下负责人: string; 并掉负责人: string; 快照?: 快照; 另判?: (tx: Tx, A: 项目行, B: 项目行) => Promise<string | null> };

@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 有规矩 } from "@/lib/house-rules";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 不能当负责人 } from "@/lib/owners";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 北京日, 是工作日, 刷新公司自定日 } from "./cn-workday";
@@ -60,16 +60,15 @@ async function 关于哪天(userId: string): Promise<string | null> {
 
 const 隔几天 = (从: string, 到: string): number => Math.round((Date.parse(到) - Date.parse(从)) / 86_400_000);
 
-/** 钟上那一遍（nightly.ts 调）。返回发了几条 */
+/** 钟上那一遍（nightly.ts 调）。返回发了几条。别的版本没人能关接收、表是空的，notify 也不发，这里不另判 */
 export async function 钟上接收关着提醒(现在: Date = new Date()): Promise<number> {
-  if (!有规矩("线索分配")) { 记夜扫没跑("接收关着提醒"); return 0; }
   await 刷新公司自定日();
   const 今 = 北京日(现在);
   if (!是工作日(今) || !过了早间提醒时刻(现在)) { 记夜扫没跑("接收关着提醒"); return 0; }
   if ((await getSetting<string>(提醒水位key)) === 今) return 0;
   const 表 = await 读本人接收表();
   const 关着 = Object.keys(表).filter((id) => !认一人(表[id]).接收 && 认提醒间隔(表[id]) > 0);
-  const 人们 = await prisma.user.findMany({ where: { id: { in: 关着 }, active: true }, select: { id: true } });
+  const 人们 = await 分段查(关着, (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }));
   // 手拨暂停 / 禁止、回收次数满的人打开了也分不到，不提醒
   const 停着的 = await 参与状态表(现在);
   let 发了 = 0;
