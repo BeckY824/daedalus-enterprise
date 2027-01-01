@@ -142,7 +142,7 @@ function 刷新项目(projectId?: string, customerId?: string) {
 }
 
 /** 要传附件：弹窗里给首条沟通挑了截图 / 附件（11-18）。交了 true 才回一张附件票（lib/enterprise/first-follow-ticket.ts），建好由浏览器凭票接着传 */
-export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 首条沟通挑的附件类型（附件建好后才传，不算有效沟通的判断要带上） */ 附件摘要?: 沟通附件; /** 首页 AI 线索卡交 true：卡上已让人勾过区域去处，项目所在地没勾就不跟客户国家走（T-0251） */ 卡上已选区域?: true; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
+export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 换公司带联系人（T-1335）：原联系人从这家老客户挪过来，不新建 */ 换公司?: { 原客户id: string }; /** 首条沟通挑的附件类型（附件建好后才传，不算有效沟通的判断要带上） */ 附件摘要?: 沟通附件; /** 首页 AI 线索卡交 true：卡上已让人勾过区域去处，项目所在地没勾就不跟客户国家走（T-0251） */ 卡上已选区域?: true; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
 
 /**
  * 同一号码 30 天内第二次新建（E-850 v1）：拦下，转新建人直属上级审批（24 小时没处理转总管理）；批准后同一人同一号码 30 天内可重新提交。
@@ -171,7 +171,7 @@ function 向导号字们(input: Pick<建档向导输入, "客户" | "联系人">
  * 首条沟通的截图 / 附件：企业版首条沟通挂在潜客培育项目上，交了 要传附件 同样签一张附件票、挂到这条首条沟通上（11-18 起）；
  * 团队版没建项目、首条沟通不挂项目，不签票
  */
-export type 只建客户输入 = Omit<建档向导输入, "项目"> & { /** 换公司带联系人（T-1335）：原联系人从这家老客户挪过来，不新建 */ 换公司?: { 原客户id: string } };
+export type 只建客户输入 = Omit<建档向导输入, "项目">;
 
 /** 建档时指派给别人超了持有上限：「超了上限，」后面那半句 */
 const 建档超上限尾 = "客户和项目都没有建；先推进或退回一些，或者换一位负责人";
@@ -328,6 +328,9 @@ export async function 建档向导(输入: 建档向导输入) {
       和第一步选了号码类型的那个号同一套；事务里再比一次（查完再写），建好后记进联系方式子表、挂在这位联系人上。
       开关关着不走：联系人的号和原来一样不查
     */
+    const 换 = 输入.换公司 ? await 核换公司(me, 输入.换公司.原客户id, { 企业号码: input.客户.企业号码, phone: input.联系人?.phone }) : null;
+    if (换 && !换.ok) return { ok: false as const, error: 换.error };
+    const 带走 = (键: string) => !!换?.号键们.has(键); // 跟着联系人过去的号，下面的查重都跳过
     const 第一步 = 企 && input.客户.企业号码 ? 验号码(input.客户.企业号码.类型, input.客户.企业号码.值) : null;
     const 联号 = 企 ? 验联系人号码(好.联系人, 第一步?.ok ? 第一步 : null) : [];
     if ("error" in 联号) return { ok: false as const, error: 联号.error };
@@ -335,16 +338,16 @@ export async function 建档向导(输入: 建档向导输入) {
     const 号码行 = 企 ? await 并号码行(input.联系人?.号码们, 联号, 第一步?.ok ? 第一步 : null) : null;
     if (号码行 && "error" in 号码行) return { ok: false as const, error: 号码行.error };
     const 别的号行 = 号码行?.别的 ?? [];
-    const 别撞 = await 别的号撞了(别的号行, me.id);
+    const 别撞 = await 别的号撞了(别的号行.filter((行) => !带走(行.numberKey)), me.id);
     if (别撞) return { ok: false as const, error: 别撞 };
     // 撞到有人在跟的客户：这次录的写进现有项目（同号再次录入），不建；公海、占位、停用的照原来的提示拦
     const 同号录入 = { 入口: "手工建档", 渠道id: input.客户.channelId, 内容: 好.跟进.content };
-    if (第一步?.ok) {
+    if (第一步?.ok && !带走(第一步.键)) {
       const 结论 = await 企业号码查重(prisma, 第一步, me.id, await 读的我(defaultClient));
       const 协同 = 结论.状态 !== "首次录入" ? await 同号再次录入(me, 第一步, 同号录入) : null;
       if (协同?.走) return { ok: false as const, error: 协同.反馈, 同号协同: true as const };
     }
-    const 要查 = 联号.filter((号) => !号.同第一步);
+    const 要查 = 联号.filter((号) => !号.同第一步 && !带走(号.键));
     for (const 号 of 要查) {
       const 结论 = await 企业号码查重(prisma, 号, me.id, await 读的我(defaultClient));
       if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 号.类型, 号.值, 号.键), 号.值))) {
@@ -356,7 +359,7 @@ export async function 建档向导(输入: 建档向导输入) {
 
     const 缺号 = await 挡缺手机号({ 沟通: 好.跟进, 记录人: me.id, 新项目: { bizLine: 好.企业?.业务线, ownerId: 好.项目.ownerId }, 新号们: 向导新号们(input) }); if (缺号) return 缺号; const 自建 = 分配 && 过渡建(分配.i, 定时) ? null : await 自建不接收问题(me.id, 好.项目.ownerId); if (自建) return { ok: false as const, error: 自建 };
     const 建了: Partial<建好的> = {};
-    const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node);
+    const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node, 换 ? 沿用换公司(me, 换, 好.联系人) : undefined);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
     const 状态开 = 企 && (await 客户状态自动());
     const 线组织 = 转客户 ? await 读组织() : null; // 1212A-70i：组织在事务外读好传入
@@ -386,13 +389,13 @@ export async function 建档向导(输入: 建档向导输入) {
       // 市场指定给销售：刚建的项目停在潜客培育的进线索验证（审核 11-18，market-assign-node.ts）
       if (转客户) await 市场分配进线索验证(tx, [建了.projectId], 好.项目.ownerId, me.id);
       for (const 号 of 联号) await 记号码(tx, { 刚建的: customerId }, 建了.contactId ?? null, 号);
-      await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
+      await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行, 换?.联系人.id);
       await 跟着项目重算(tx, 状态开, [customerId]);
     }));
     if (分出去) 记会分出去(接着);
     记已判负责人(接着); // 上面已按最终负责人判过接收（指定看那位、留自己看自己、过渡建不判）；客户那一步不再按自建重判
     // 联系人带着号：第一行可以空着（M-必填-01 任一联系方式；只有座机这类占不了企业号码的号也能建）。第一行的号建好也记到主要联系人（saveCustomer，E-260）
-    if (号码行?.有) 记联系人带号(接着);
+    if (号码行?.有 || 换) 记联系人带号(接着);
     记接着号们(接着, 向导号字们(input)); 记接着联系人名们(接着, [好.联系人.name]);
     let r: Awaited<ReturnType<typeof saveCustomer>>;
     try {
@@ -405,17 +408,18 @@ export async function 建档向导(输入: 建档向导输入) {
       // 企业版指定给别人：项目归接手人，客户不跟着改（P-转-03，三处同一条）。总管理不走 新建只给自己，这里统一落到建的人
       const 客户负责人 = 企 && 好.项目.ownerId !== me.id ? { salesOwnerId: me.id } : {};
       // 项目分配（新建客户给市场成员的那一格，11-18）只给只建客户用：带项目的分配方式在 项目.分配方式，这里不认客户上交的
-      r = await saveCustomer({ ...input.客户, ...客户线, ...客户负责人, 项目分配: undefined, id: undefined, updatedAt: null, base: null }, 接着, input.向导页 ? 入口建档向导 : undefined);
+      r = await saveCustomer({ ...(换 ? 去掉带走的号(input.客户, 换.号键们) : input.客户), ...客户线, ...客户负责人, 项目分配: undefined, id: undefined, updatedAt: null, base: null }, 接着, input.向导页 ? 入口建档向导 : undefined);
     } catch (e) {
       if (e instanceof 整批超上限) return { ok: false as const, error: e.话 };
+      if (e instanceof 换公司变了) return { ok: false as const, error: e.message };
       if (!(e instanceof 联系人号码撞了)) throw e;
       return { ok: false as const, error: `${e.格}：${await 公海话按角色((await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示, me, { 类型: "手机号", 值: e.号值 ?? "" })}` };
     }
     if (!r.ok) return r;
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: 建了.projectId,
-      summary: `建档：新建项目「${好.项目.name}」（负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}），连同主要联系人「${好.联系人.name || "—"}」和首条跟进`,
-      detail: { 项目: 好.项目.name, 负责人: 负责人.name, 金额: 好.项目.amount, 币种: 好.项目.currency, 联系人: 好.联系人.name, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目?.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...带出下一步(建了.projectId, 好.跟进) },
+      summary: `建档：新建项目「${好.项目.name}」（负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}），连同主要联系人「${换?.联系人.name || 好.联系人.name || "—"}」和首条跟进`,
+      detail: { 项目: 好.项目.name, 负责人: 负责人.name, 金额: 好.项目.amount, 币种: 好.项目.currency, 联系人: 换?.联系人.name ?? 好.联系人.name, ...(换 ? { 换公司原客户: 换.原.日志名 } : {}), ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目?.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...带出下一步(建了.projectId, 好.跟进) },
     });
     // 首条跟进记在潜客培育上：配的必填建档时就齐了的，接着往前推。
     // 客户是刚建的、名下只有这一个项目；指定给了别人时在我这儿已只读，放开范围，不然推进被拦、静默跳过
@@ -536,8 +540,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
 
   const 换 = 输入.换公司 ? await 核换公司(me, 输入.换公司.原客户id, { 企业号码: 客户.企业号码, phone: 输入.联系人?.phone }) : null;
   if (换 && !换.ok) return { ok: false as const, error: 换.error };
-  // 带过去的号本来就在老客户名下：下面的查重都跳过它（别人家撞这个号的，核换公司 已拦）
-  const 带走 = (键: string) => 换?.号.键 === 键;
+  const 带走 = (键: string) => !!换?.号键们.has(键); // 带过去的号本来就在老客户名下：下面的查重都跳过
   // 号码：第一步那个号、联系人的号按类型验格式、全公司查重（同建档）；撞到有人在跟的走同号再次录入，不建
   const 第一步 = 企 && 客户.企业号码 ? 验号码(客户.企业号码.类型, 客户.企业号码.值) : null;
   const 联号 = 企 ? 验联系人号码(好.联系人, 第一步?.ok ? 第一步 : null) : [];
@@ -574,9 +577,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     }
     await 建(tx, customerId);
     for (const 号 of 联号) await 记号码(tx, { 刚建的: customerId }, 建了.contactId ?? null, 号);
-    // 换公司：联系人身上已有的同类同号跟着过来了，不再记一行
-    const 已有 = 换 ? await tx.contactMethod.findMany({ where: { contactId: 换.联系人.id }, select: { kind: true, numberKey: true } }) : [];
-    await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行.filter((行) => !已有.some((h) => h.kind === 行.kind && h.numberKey === 行.numberKey)));
+    await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行, 换?.联系人.id);
   }));
   if (号码行?.有 || 换) 记联系人带号(接着);
   记接着号们(接着, 向导号字们({ 客户, 联系人: 输入.联系人 })); 记接着联系人名们(接着, [好.联系人.name]);
@@ -584,7 +585,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   try {
     // 项目分配里的 下一步已填 只认服务端按首条沟通的下一步算的（E-951 市场判定要看），浏览器交的盖掉
     const 项分配 = 客户.项目分配 && typeof 客户.项目分配 === "object" ? { ...客户.项目分配, 下一步已填: !!好.跟进.nextStepText } : 客户.项目分配;
-    r = await saveCustomer({ ...(换 ? 去掉带走的号(客户, 换.号) : 客户), ...(项分配 !== undefined ? { 项目分配: 项分配 } : {}), id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
+    r = await saveCustomer({ ...(换 ? 去掉带走的号(客户, 换.号键们) : 客户), ...(项分配 !== undefined ? { 项目分配: 项分配 } : {}), id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
   } catch (e) {
     if (e instanceof 换公司变了) return { ok: false as const, error: e.message };
     if (!(e instanceof 联系人号码撞了)) throw e;

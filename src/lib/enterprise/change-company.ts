@@ -10,13 +10,13 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
 import { 号键 } from "@/lib/phone";
 import { 验号码 } from "@/lib/enterprise/contact-format";
-import { 全公司查号, 撞号结论, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
+import { 全公司查号, 一行号全公司查, 撞号结论, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
 import { 点过不是的客户 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 能改, 换主事务 } from "@/lib/enterprise/switch-primary";
 
 export type 可带的人 = { id: string; name: string; position: string | null; phone: string | null; wechat: string | null; email: string | null };
 export type 换公司结论 =
-  | { ok: true; 号: 验好的号; 原: { id: string; name: string; 日志名: string }; 联系人: 可带的人 }
+  | { ok: true; 号: 验好的号; /** 跟着过去、查重要跳过的号键：TA 身上的全部号，还撞着别家的不算 */ 号键们: Set<string>; 原: { id: string; name: string; 日志名: string }; 联系人: 可带的人 }
   | { ok: false; error: string };
 
 const 不归我 = "只能从自己名下、不在公海的客户把联系人带过来";
@@ -43,7 +43,7 @@ export async function 核换公司(
   const 同号 = (p: string | null) => 是手机 && !!p && 号键(p) === 号键(号.值);
   const 们 = await 看全部(() => prisma.contact.findMany({
     where: { customerId: 原客户id, deletedAt: null },
-    select: { id: true, name: true, position: true, phone: true, wechat: true, email: true, contactMethods: { select: { numberKey: true } } },
+    select: { id: true, name: true, position: true, phone: true, wechat: true, email: true, contactMethods: { select: { kind: true, value: true, numberKey: true } } },
     orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }, { id: "asc" }],
   }));
   const 中 = 们.find((c) => 同号(c.phone) || c.contactMethods.some((m) => m.numberKey === 号.键));
@@ -58,19 +58,31 @@ export async function 核换公司(
   const 剩 = 别人的.filter((id) => !点过.has(id));
   if (剩.length) return { ok: false, error: (await 撞号结论(prisma, 剩, me.id, await 读的我(defaultClient))).提示 };
 
+  // TA 身上别的号（微信、邮箱、第二个手机）一起跟过去；还撞着别家客户的不放进来，照旧查重、照旧拦
+  const 号键们 = new Set([号.键]);
+  const 三格 = ([["phone", "手机号", 中.phone], ["wechat", "微信", 中.wechat], ["email", "邮箱", 中.email]] as const).flatMap(([kind, 类型, 值]) => {
+    const r = 值 ? 验号码(类型, 值) : null;
+    return r?.ok ? [{ kind, value: r.值, numberKey: r.键 }] : [];
+  });
+  for (const 行 of [...中.contactMethods, ...三格]) {
+    if (!行.numberKey || 号键们.has(行.numberKey)) continue;
+    const ids = await 看全部(() => 一行号全公司查(prisma, 行));
+    if (ids.every((id) => id === 原客户id)) 号键们.add(行.numberKey);
+  }
+
   const { contactMethods: _, ...联系人 } = 中;
-  return { ok: true, 号, 原: { id: 原客户id, name: 原.name, 日志名: 原.日志名 }, 联系人 };
+  return { ok: true, 号, 号键们, 原: { id: 原客户id, name: 原.name, 日志名: 原.日志名 }, 联系人 };
 }
 
 type 换成 = Extract<换公司结论, { ok: true }>;
 type 交的客户 = { phone?: string | null; 企业号码?: { 类型: string; 值: string } | null; extra?: Partial<Record<string, string | null>> };
 const 档案号格 = [["whatsapp", "手机号"], ["wechat", "微信"], ["email", "邮箱"], ["alibabaId", "旺旺ID"]] as const;
 
-/** 交给 saveCustomer 的客户里去掉带过去的这个号：号在联系人身上，新客户不拿它查重（老客户名下的旧记录会撞） */
-export function 去掉带走的号<T extends 交的客户>(客户: T, 号: 验好的号): T {
+/** 交给 saveCustomer 的客户里去掉带过去的号：号在联系人身上，新客户不拿它查重（老客户名下的旧记录会撞） */
+export function 去掉带走的号<T extends 交的客户>(客户: T, 号键们: ReadonlySet<string>): T {
   const 同号 = (类型: string, 值: string | null | undefined) => {
     const r = 值 ? 验号码(类型, 值) : null;
-    return !!r?.ok && r.键 === 号.键;
+    return !!r?.ok && 号键们.has(r.键);
   };
   const extra = 客户.extra && { ...客户.extra };
   for (const [列, 类型] of 档案号格) if (extra && 同号(类型, extra[列])) delete extra[列];

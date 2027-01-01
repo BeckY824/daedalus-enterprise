@@ -21,8 +21,11 @@ export async function 别的号撞了(行们: readonly 验好的行[], 我: stri
   }
   return null;
 }
-export async function 记别的号行(tx: Prisma.TransactionClient, customerId: string, contactId: string | null, 行们: readonly 验好的行[]) {
+export async function 记别的号行(tx: Prisma.TransactionClient, customerId: string, contactId: string | null, 行们: readonly 验好的行[], 沿用的人?: string) {
+  // 换公司：联系人身上已有的同类同号跟着过来了，不再记一行
+  const 已有 = 沿用的人 ? await tx.contactMethod.findMany({ where: { contactId: 沿用的人 }, select: { kind: true, numberKey: true } }) : [];
   for (const 行 of 行们) {
+    if (已有.some((h) => h.kind === 行.kind && h.numberKey === 行.numberKey)) continue;
     await tx.contactMethod.create({ data: { customerId, contactId, kind: 行.kind, value: 行.value, numberKey: 行.numberKey, formatStatus: "ok", region: 行.region } });
   }
 }
