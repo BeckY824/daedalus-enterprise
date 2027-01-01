@@ -2,7 +2,7 @@
  * 接手客户后，之前被退回、还没重提的开票申请告诉接手人（T-1555）：退回那条只发给了原来的人，接手人不知道要重提。
  * 按接手人现在名下的项目认，每个项目只看最近一张；不写金额。从不抛，接手照样算成。
  */
-import { 查通知 } from "@/lib/pack-write/notice";
+import { 查通知, 删通知们 } from "@/lib/pack-write/notice";
 import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -72,7 +72,7 @@ export async function 收回接手退回开票(接手人: string): Promise<void>
       const ids = 指(n.dedupeKey);
       const 留几 = ids.filter((id) => 还归他.has(id)).length;
       if (留几 === ids.length || (留几 && !财务板块开着())) continue; // 板块关着发不出新的，先留着旧的
-      const { count } = await prisma.entNotice.deleteMany({ where: { id: n.id, readAt: null } });
+      const { count } = await 删通知们("财务", prisma, { id: n.id, readAt: null });
       if (count) for (const id of ids) if (还归他.has(id)) 剩.add(id);
     }
     if (剩.size) await 告诉接手人退回的开票(接手人, { 项目: [...剩] }, undefined, true); // 签好件是一单一条，剩下的没删，不重发

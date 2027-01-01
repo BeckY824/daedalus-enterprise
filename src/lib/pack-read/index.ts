@@ -44,12 +44,12 @@ export function 读金额(包: 包名): 只读表<
 type 范围 = "不限范围";
 const 取 = (范?: 范围) => (范 === "不限范围" ? defaultClient : prisma);
 
-export function 读人员(包: 包名, 范?: 范围): 只读表<"user" | "entTenure"> {
+export function 读人员(包: 包名, 范?: 范围): 只读表<"user" | "entTenure" | "entMember" | "entDept"> {
   准看(包, "人员");
   return 取(范);
 }
 
-export function 读项目(包: 包名, 范?: 范围): 只读表<"project" | "projectNodeLog" | "entBlocker" | "entLeadVerify"> {
+export function 读项目(包: 包名, 范?: 范围): 只读表<"project" | "projectMember" | "projectNodeLog" | "entBlocker" | "entLeadVerify"> {
   准看(包, "项目");
   return 取(范);
 }
@@ -59,12 +59,13 @@ export function 读附件(包: 包名, 范?: 范围): 只读表<"attachment"> {
   return 取(范);
 }
 
-/** 事务里能读的四类，表的名单和上面四个口一致 */
+/** 事务里能读的五类，表的名单是上面几个口的一部分 */
 type 事务类表 = {
   客户: "customer" | "customerExtra";
-  人员: "user" | "entTenure";
-  项目: "project" | "projectNodeLog" | "entBlocker" | "entLeadVerify";
+  人员: "user" | "entTenure" | "entMember" | "entDept";
+  项目: "project" | "projectMember" | "projectNodeLog" | "entBlocker" | "entLeadVerify";
   附件: "attachment";
+  金额: "entProjectContract";
 };
 
 /**

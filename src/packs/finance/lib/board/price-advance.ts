@@ -29,7 +29,7 @@ export async function 推进低价话(tx: 包库型<"财务">, p: 位 & { id: st
   if (!同名们("方案敲定").includes(p.node) && !同名们("签订合同").includes(p.node)) return null;
   return 看全部(async () => {
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true, orderAmount: true, orderCurrency: true, orderConfirmAt: true } });
-    const 行 = await tx.entProjectContract.findMany({ where: { projectId: p.id } });
+    const 行 = await 事务里读("财务", "金额", tx).entProjectContract.findMany({ where: { projectId: p.id } });
     const 项 = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: p.id }, select: { ...合同格列, currency: true } });
     if (!项) return null;
     const 合 = 合计合同(行, 项);

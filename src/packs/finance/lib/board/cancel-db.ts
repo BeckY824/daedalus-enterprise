@@ -48,7 +48,7 @@ const 留下 = (v: unknown): number | null | undefined => (v == null ? null : v 
 /** 这一单按 币 签了多少（分）：结算确认过的按结算金额；没有就生效合同合计，没录合同看合同金额那格；对不上币种 = null，不拿它卡 */
 export async function 订单额分(tx: 包库型<"财务">, p: 项目合同格 & { id: string; currency: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null }, 币: string): Promise<number | null> {
   if (结算开着() && p.settleStatus === "已确认" && p.settleAmount != null) return (p.settleCurrency || p.currency) === 币 ? 分(p.settleAmount) : null;
-  const 合同们 = await tx.entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } });
+  const 合同们 = await 事务里读("财务", "金额", tx).entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } });
   if (合同们.length) {
     const 同 = 合同们.filter((c) => c.currency === 币);
     return 同.length ? 同.reduce((n, c) => n + 分(c.amount), 0) : null;

@@ -8,7 +8,8 @@
  *   - 留痕：标、撤销各写一条操作日志（AuditLog entity Project，action commission-offline / commission-offline-undo），和改项目同一个事务
  *   - 存量：scripts/ent-commission-offline-mark.ts 按名单一次性打标；不进编辑项目、导入、批量
  */
-import { 记操作 } from "@/lib/pack-write/notice";
+import { 改项目们 } from "@/lib/pack-write/project";
+import { 记操作, 改通知们, 查一条通知 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目, 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
@@ -49,7 +50,7 @@ export const 判待判定系统算动作 = "commission-pending-system";
 
 /** 界面上标成已线下结清后不用再补底价：这个项目没读的补底价提醒一起标为已读（T-0750）。存量打标脚本不做这一步；历史留存划转（T-0219）打标时也调 */
 export const 补底价提醒标已读 = (tx: Pick<包库型<"财务">, "entNotice">, projectId: string, 现在: Date) =>
-  tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(projectId), readAt: null }, data: { readAt: 现在 } });
+  改通知们("财务", tx, { dedupeKey: 补底价键(projectId), readAt: null }, { readAt: 现在 });
 
 /** 标 / 撤销「提成已线下结清」。权限、已固定拦截、操作日志都在这里（服务端） */
 export async function 标提成已线下结清(me: 谁 & { name: string }, projectId: string, 标: boolean, 现在: Date = new Date()): Promise<结果> {
@@ -66,10 +67,7 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
       const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true } });
       if (c?.fixedAt) return { ok: false as const, error: "这个项目的实际提成已经固定了，不能标线下结清（要改金额请用「更正」）" };
     }
-    const 改 = await 看全部(() => tx.project.updateMany({
-      where: { id: p.id, commissionOfflineSettledAt: 标 ? null : { not: null } },
-      data: { commissionOfflineSettledAt: 标 ? 现在 : null, commissionOfflineSettledById: 标 ? me.id : null, ...(标 ? { commissionOfflinePendingAt: null } : {}) },
-    }));
+    const 改 = await 看全部(() => 改项目们("财务", tx, { id: p.id, commissionOfflineSettledAt: 标 ? null : { not: null } }, { commissionOfflineSettledAt: 标 ? 现在 : null, commissionOfflineSettledById: 标 ? me.id : null, ...(标 ? { commissionOfflinePendingAt: null } : {}) }));
     if (!改.count) return { ok: true as const, 变了: false, customerId: p.customerId };
     // 撤销时：已在订单、底价也填了的，当场按系统规则补固定（否则再存同一个底价会「没变」直接返回、进订单也不会再走，一直卡在预估）
     const 补固定 = !标 && p.phase === "订单" ? await 固定实际提成(tx, p.id) : false;
@@ -113,7 +111,7 @@ export async function 待判定结清提醒(p: { id: string; name: string; owner
  */
 export async function 待判定改由谁办(meId: string, projectId: string): Promise<string[] | null> {
   if (!有规矩("财务")) return null;
-  const 收过 = await prisma.entNotice.findFirst({ where: { userId: meId, dedupeKey: { startsWith: `commission-pending:${projectId}:` } }, select: { id: true } });
+  const 收过 = await 查一条通知("财务", prisma, { where: { userId: meId, dedupeKey: { startsWith: `commission-pending:${projectId}:` } }, select: { id: true } });
   if (!收过) return null;
   const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId }, select: { ownerId: true, deletedAt: true, commissionOfflinePendingAt: true, commissionOfflineSettledAt: true } }));
   const org = await 读组织();
@@ -146,10 +144,7 @@ export async function 判待判定提成(me: 谁 & { name: string }, projectId: 
     if (!(await 打得开项目({ id: me.id, role: me.role ?? "" }, org, p.id, tx))) return { ok: false as const, error: 不在话 };
     if (!p.commissionOfflinePendingAt || p.commissionOfflineSettledAt) return { ok: false as const, error: 已判过话 };
     if (!是交付(p.result)) return { ok: false as const, error: "项目还没交付结清，结清后再判定" };
-    const 改 = await 看全部(() => tx.project.updateMany({
-      where: { id: p.id, commissionOfflinePendingAt: { not: null }, commissionOfflineSettledAt: null },
-      data: { commissionOfflinePendingAt: null, ...(选 === "线下" ? { commissionOfflineSettledAt: 现在, commissionOfflineSettledById: me.id } : {}) },
-    }));
+    const 改 = await 看全部(() => 改项目们("财务", tx, { id: p.id, commissionOfflinePendingAt: { not: null }, commissionOfflineSettledAt: null }, { commissionOfflinePendingAt: null, ...(选 === "线下" ? { commissionOfflineSettledAt: 现在, commissionOfflineSettledById: me.id } : {}) }));
     if (!改.count) return { ok: true as const, 变了: false, customerId: p.customerId };
     // 系统算：标记去掉后当场固定（底价没填 = 不固定，等负责人填了底价再固定）
     const 固定了 = 选 === "系统算" ? await 固定实际提成(tx, p.id) : false;

@@ -3,6 +3,7 @@
  * 撤回 / 取消 / 退回以后没有别的放行依据的退回「生产备货」；还有别的依据的只把这张单推过的退回原节点（推了哪一步记在操作日志里）。
  * 两个退回都在调用方的事务里跑（单子改了、节点一定跟着退），回要重算状态的客户
  */
+import { 改项目 } from "@/lib/pack-write/project";
 import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
@@ -82,7 +83,7 @@ export async function 强退备货(tx: 事务, me: 人, projectId: string): Prom
     // 真发过货的：物流状态和单号说的是发出去的那批，不清
     const p = (await 查真发过(tx, projectId))
       ? await 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: projectId } })
-      : await tx.project.update({ where: { id: projectId }, data: { logisticsStatus: null, trackingNo: null } });
+      : await 改项目("财务", tx, projectId, { logisticsStatus: null, trackingNo: null });
     if ((p.result && 是交付(p.result)) || !过了备货(p)) return null;
     await 退节点(tx, me, projectId, { phase: p.phase, node: 本套位置({ phase: p.phase, node: p.node, result: null }, 企业版字典).node }, 备货位, p.result);
     return p.customerId;

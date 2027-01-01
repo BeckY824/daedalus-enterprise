@@ -16,6 +16,7 @@
  *   迁移之后固定了提成的、项目已不在的，一律跳过并分类列出，不静默覆盖。每个项目一条 settle-migrate / settle-migrate-revert 留痕（summary「结算-迁移…」）。
  * 时间一律由调用方传 现在，不在这里取当下时刻。
  */
+import { 改项目们 } from "@/lib/pack-write/project";
 import { 查操作, 记操作 } from "@/lib/pack-write/notice";
 import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
@@ -146,10 +147,7 @@ export async function 写入(
 ): Promise<number> {
   let 写了 = 0;
   for (const r of 名单.行) {
-    const 改 = await tx.project.updateMany({
-      where: { id: r.id, updatedAt: new Date(r.改前更新时刻), phase: "订单", deletedAt: null, settleStatus: null, amount: r.预计金额, currency: r.项目币种, contractAmount: r.合同金额, contractCurrency: r.合同币种, source: r.项目来源 },
-      data: { updatedAt: new Date(r.改前更新时刻), settleAmount: r.写入.settleAmount, settleCurrency: r.写入.settleCurrency, settleStatus: r.写入.settleStatus, settleSource: r.写入.settleSource, settleById: r.写入.settleById, settleAt: 日(r.写入.settleAt), settleConfirmedById: r.写入.settleConfirmedById, settleConfirmedAt: 日(r.写入.settleConfirmedAt) },
-    });
+    const 改 = await 改项目们("财务", tx, { id: r.id, updatedAt: new Date(r.改前更新时刻), phase: "订单", deletedAt: null, settleStatus: null, amount: r.预计金额, currency: r.项目币种, contractAmount: r.合同金额, contractCurrency: r.合同币种, source: r.项目来源 }, { updatedAt: new Date(r.改前更新时刻), settleAmount: r.写入.settleAmount, settleCurrency: r.写入.settleCurrency, settleStatus: r.写入.settleStatus, settleSource: r.写入.settleSource, settleById: r.写入.settleById, settleAt: 日(r.写入.settleAt), settleConfirmedById: r.写入.settleConfirmedById, settleConfirmedAt: 日(r.写入.settleConfirmedAt) });
     if (改.count !== 1) throw new Error(`写入时发现有一行已变（结算状态不再为空、金额 / 币种 / 合同 / 来源 / 更新时刻变了或阶段变了），整批回滚：${r.id}`);
     await 记操作("财务", tx, {
         userId: 操作.id, userName: 操作.name, action: 迁移动作, entity: "Project", entityId: r.id, at: 现在,
@@ -218,13 +216,10 @@ export async function 撤回(tx: 库, 计划: 撤回计划, 操作: 操作人, �
   for (const r of 计划.撤) {
     const w = r.写入;
     const 现 = new Date(计划.现更新[r.id]);
-    const 改 = await tx.project.updateMany({
-      where: {
+    const 改 = await 改项目们("财务", tx, {
         id: r.id, updatedAt: 现, settleSource: 结算来源.历史迁移, settleStatus: w.settleStatus, settleAmount: w.settleAmount, settleCurrency: w.settleCurrency,
         settleAt: 日(w.settleAt), settleConfirmedAt: 日(w.settleConfirmedAt), settleConfirmedById: w.settleConfirmedById, settleById: w.settleById,
-      },
-      data: { updatedAt: 现, settleAmount: r.改前.settleAmount, settleCurrency: r.改前.settleCurrency, settleStatus: r.改前.settleStatus, settleSource: r.改前.settleSource, settleById: r.改前.settleById, settleAt: 日(r.改前.settleAt), settleConfirmedById: r.改前.settleConfirmedById, settleConfirmedAt: 日(r.改前.settleConfirmedAt) },
-    });
+      }, { updatedAt: 现, settleAmount: r.改前.settleAmount, settleCurrency: r.改前.settleCurrency, settleStatus: r.改前.settleStatus, settleSource: r.改前.settleSource, settleById: r.改前.settleById, settleAt: 日(r.改前.settleAt), settleConfirmedById: r.改前.settleConfirmedById, settleConfirmedAt: 日(r.改前.settleConfirmedAt) });
     if (改.count !== 1) throw new Error(`撤回时发现有一行已变，整批回滚：${r.id}`);
     await 记操作("财务", tx, {
         userId: 操作.id, userName: 操作.name, action: 迁移撤回动作, entity: "Project", entityId: r.id, at: 现在,

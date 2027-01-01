@@ -2,6 +2,7 @@
  * 发货单唯一的改口（T-1056）：全仓改 EntShipment 只在这里（建单除外）。
  * 事务里重读单和项目 → 查 states.ts 发货表 → 带原状态写；改到 0 行 = 别人先点了。清备货、节点退回也按表在这里做
  */
+import { 改项目 } from "@/lib/pack-write/project";
 import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -53,7 +54,7 @@ export async function 写项目货(tx: 事务, id: string, data: { stockStatus?:
   const 多 = Object.keys(data).filter((k) => !岗位可写列.includes(k));
   if (多.length) throw new Error(`发货这条路改项目只许三列，多出：${多.join("、")}`);
   if (await 视图中跳过()) return null;
-  return 系统写(() => 看全部(() => tx.project.update({ where: { id }, data: { stockStatus: data.stockStatus, logisticsStatus: data.logisticsStatus, trackingNo: data.trackingNo }, select: { id: true } })));
+  return 系统写(() => 看全部(() => 改项目("财务", tx, id, { stockStatus: data.stockStatus, logisticsStatus: data.logisticsStatus, trackingNo: data.trackingNo })));
 }
 
 /** 要重新备货时：项目上的「已备货」跟着清掉（提申请新建单时也用） */

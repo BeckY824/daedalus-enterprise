@@ -1,4 +1,4 @@
-import { 读人员, 读项目 } from "@/lib/pack-read";
+import { 读人员, 读项目, 事务里读 } from "@/lib/pack-read";
 import { 记客户 } from "@/lib/enterprise/name-mask";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import type { Prisma } from "@/generated/prisma";
@@ -50,7 +50,7 @@ export async function 钱表收到项目(userId: string, 提成表: boolean, 查
   if (我 === null && !(有规矩("财务") || 本人?.role !== "ADMIN")) return { ids: null, 看得到提成: [] };
   const 口 = await 开AI口(userId); // 别线公海项目的钱不给（T-0803）
   const 项目们 = await 读项目("财务").project.findMany({ where: 口.项目(), select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true, entCommission: { select: { fixedMode: true, fixedAt: true, fixedOwnerId: true, fixedShares: true } } } });
-  const 组员 = await 分段查(项目们.map((p) => p.id), (段) => prisma.projectMember.findMany({ where: { projectId: { in: 段 }, inviteStatus: "JOINED" }, select: { projectId: true, userId: true } }));
+  const 组员 = await 分段查(项目们.map((p) => p.id), (段) => 事务里读("财务", "项目", prisma).projectMember.findMany({ where: { projectId: { in: 段 }, inviteStatus: "JOINED" }, select: { projectId: true, userId: true } }));
   const 在组of = new Map<string, Set<string>>();
   for (const m of 组员) (在组of.get(m.projectId) ?? 在组of.set(m.projectId, new Set()).get(m.projectId)!).add(m.userId);
   let 看得到 = 项目们;

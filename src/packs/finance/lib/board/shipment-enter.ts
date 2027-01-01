@@ -2,6 +2,8 @@
  * 节点走进订单「生产备货」这一刻建一张待备货的发货单并请生产备货（T-1056，定稿二-9 第 1 步：不等负责人先提）。
  * 只管「走进来」：启用前就停在这里的老单没有这一刻，不进任何人的待办；退回来的也不算。总开关关着一次不查不写
  */
+import { 改项目 } from "@/lib/pack-write/project";
+import { 存通知 } from "@/lib/pack-write/notice";
 import { 通知文字打码, 通知里的项目名 } from "@/lib/enterprise/notice-mask"; import { 事务里读 } from "@/lib/pack-read";
 import { randomUUID } from "node:crypto";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
@@ -39,7 +41,7 @@ export async function 进生产备货建发货单(tx: 包库型<"财务">, proje
     if (!p) return;
     const 末 = await tx.entShipment.findFirst({ where: { projectId }, orderBy: { seq: "desc" }, select: { seq: true } });
     const 备了 = !(await 还要备货(tx, projectId, null));
-    if (!备了 && p.stockStatus === 已备货的备货状态) await tx.project.update({ where: { id: projectId }, data: { stockStatus: null } });
+    if (!备了 && p.stockStatus === 已备货的备货状态) await 改项目("财务", tx, projectId, { stockStatus: null });
     const 单 = await tx.entShipment.create({ data: { projectId, seq: (末?.seq ?? 0) + 1, status: 备了 ? "已备好" : "待备货", createdById: 自动建单人 } });
     if (备了) return;
     const org = await 读组织于(tx);
@@ -49,7 +51,7 @@ export async function 进生产备货建发货单(tx: 包库型<"财务">, proje
     for (const userId of 收) {
       const dedupeKey = `ship-ready-ask:${单.id}`;
       const id = randomUUID();
-      const r = await tx.entNotice.upsert({
+      const r = await 存通知("财务", tx, {
         where: { userId_dedupeKey: { userId, dedupeKey } }, update: {}, select: { id: true },
         create: { id, userId, dedupeKey, kind: 发货待办通知种类, title: 通知文字打码(`${发货叫客户(p.customer)}的项目「${通知里的项目名(p.name, p.customer)}」有一单进了生产备货，请备货`), body: 发货正文(userId, org, ["生产"]), link: "/shipping" },
       });

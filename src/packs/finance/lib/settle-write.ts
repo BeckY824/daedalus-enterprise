@@ -17,7 +17,8 @@
  *   - 撤销确认只退回「因这次确认才固定」的提成：固定时刻 >= 这次的确认时刻（确认和补底价都算）；固定时刻早于确认时刻的是上线前（或确认之前）已固定的，
  *     照样撤得了，提成一分不动、重新确认也不重算（要改走「更正实际提成」）。判断全在这一个文件（提成因确认固定），Even 回 A / B 变了只改这里。
  */
-import { 记操作 } from "@/lib/pack-write/notice";
+import { 改项目们 } from "@/lib/pack-write/project";
+import { 记操作, 改通知们 } from "@/lib/pack-write/notice";
 import { 结算对一下 } from "@/packs/finance/lib/board/todo-notice"; import { 事务里读 } from "@/lib/pack-read";
 import { 底价低了告财务 } from "@/packs/finance/lib/board/base-price-tell";
 import { 调平付款阶段, 老单吗, 结算前照一份, 存结算快照, 还原结算前, 阶段话 } from "@/packs/finance/lib/board/stage-db";
@@ -273,14 +274,11 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
     const 信息 = { name: p.name, customerId: p.customerId };
     if (没变) return { ok: true as const, ...信息, 变了: false, 状态: 状态of(p.settleStatus), 固定了提成: false, ...(汇率提示.话 ? { 汇率话: 汇率提示.话 } : {}) };
     // 写入条件带上刚读到的几样：就算读和写之间有别处改过，也只会改到 0 行，不会盖回去
-    const 写 = await tx.project.updateMany({
-      where: { id: p.id, settleAmount: p.settleAmount, settleCurrency: p.settleCurrency, settleStatus: p.settleStatus, invoicedAmount: p.invoicedAmount },
-      data: {
+    const 写 = await 改项目们("财务", tx, { id: p.id, settleAmount: p.settleAmount, settleCurrency: p.settleCurrency, settleStatus: p.settleStatus, invoicedAmount: p.invoicedAmount }, {
         settleAmount: 值.结算金额, settleCurrency: 值.币种, settleStatus: 结算状态值.待确认, settleSource: 结算来源.财务填,
         settleById: me.id, settleAt: 现在, settleConfirmedById: null, settleConfirmedAt: null,
         ...(值.已开票金额 !== undefined ? { invoicedAmount: 值.已开票金额 } : {}),
-      },
-    });
+      });
     if (!写.count) return 拒(填数对不上话);
     if (要改底价 && (c ? c.basePrice !== (值.底价 ?? null) || 底价币种变 : 值.底价 != null)) {
       改了底价 = true;
@@ -290,7 +288,7 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
         update: { basePrice: 值.底价 ?? null, basePriceCurrency: 值.底价 == null ? null : 值.币种, updatedById: me.id },
       });
       // 填上底价：同项目的「补底价」提醒标已读（同 存项目底价）
-      if (值.底价 != null) await tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(p.id), readAt: null }, data: { readAt: 现在 } });
+      if (值.底价 != null) await 改通知们("财务", tx, { dedupeKey: 补底价键(p.id), readAt: null }, { readAt: 现在 });
     }
     const 后 = { 结算金额: 值.结算金额, 币种: 值.币种, 状态: "待确认" as const, 已开票金额: 新开票 ?? null, 底价: 新底价 };
     await 记操作("财务", tx, {
@@ -344,10 +342,7 @@ export async function 改已开票金额(me: 结算操作人, projectId: string,
     const 信息 = { name: p.name, customerId: p.customerId };
     if (钱同(p.invoicedAmount, 值)) return { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const };
     // 写入条件带上刚读到的几样：读和写之间别处改过 = 改到 0 行，不会盖回去
-    const 写 = await tx.project.updateMany({
-      where: { id: p.id, settleStatus: 结算状态值.已确认, invoicedAmount: p.invoicedAmount, settleAmount: p.settleAmount },
-      data: { invoicedAmount: 值 },
-    });
+    const 写 = await 改项目们("财务", tx, { id: p.id, settleStatus: 结算状态值.已确认, invoicedAmount: p.invoicedAmount, settleAmount: p.settleAmount }, { invoicedAmount: 值 });
     if (!写.count) return 拒(填数对不上话);
     await 记操作("财务", tx, {
         userId: me.id, userName: me.name, action: 改已开票动作, entity: "Project", entityId: p.id, at: 现在,
@@ -410,10 +405,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     if (变话) return 拒(变话);
     const 照 = 板块 ? await 结算前照一份(tx, p.id) : null;
     // 条件更新：写事务独占，到这里没人能插进来；改到 0 行（别处刚确认）按「没变」回、不重复固定、不重复记日志
-    const 改 = await tx.project.updateMany({
-      where: { id: p.id, settleStatus: 结算状态值.待确认 },
-      data: { settleStatus: 结算状态值.已确认, settleConfirmedById: me.id, settleConfirmedAt: 现在 },
-    });
+    const 改 = await 改项目们("财务", tx, { id: p.id, settleStatus: 结算状态值.待确认 }, { settleStatus: 结算状态值.已确认, settleConfirmedById: me.id, settleConfirmedAt: 现在 });
     if (!改.count) return { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const, 固定了提成: false };
     await 锁结算汇率(tx, p.id, p.settleCurrency, me.id, 现在); // 同事务锁住结算币种那行汇率（两个开关都开才锁）
     // 固定时刻 = 确认时刻（同一个 现在）：撤销时靠「固定时刻 >= 确认时刻」认出是这次确认固定的
@@ -461,10 +453,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true, basePriceCurrency: true, fixedMode: true, fixedRateAmount: true, fixedCurrency: true, fixedPremiumTiers: true, fixedTierFxRate: true, fixedFormula: true } });
     const 本次固定 = !!c?.fixedAt && !!p.settleConfirmedAt && c.fixedAt.getTime() >= p.settleConfirmedAt.getTime();
     // 结算确认之前就固定了的（老单）：照撤，提成一分不动（下面只在 本次固定 时清固定列）
-    const 改 = await tx.project.updateMany({
-      where: { id: p.id, settleStatus: 结算状态值.已确认 },
-      data: { settleStatus: 结算状态值.待确认, settleConfirmedById: null, settleConfirmedAt: null },
-    });
+    const 改 = await 改项目们("财务", tx, { id: p.id, settleStatus: 结算状态值.已确认 }, { settleStatus: 结算状态值.待确认, settleConfirmedById: null, settleConfirmedAt: null });
     if (!改.count) return 拒(没确认不能撤销话);
     await 解锁赢单汇率(tx, p.id); // 赢单日汇率跟着解锁（1217A-191）
     if (本次固定) {

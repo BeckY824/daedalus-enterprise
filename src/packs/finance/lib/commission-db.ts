@@ -9,7 +9,8 @@
  *   - 看提成卡：上面这些人 + 已进组的组员 + 管理员（只读）+ 负责人的直属上级、虚线上级
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
-import { 查通知, 记操作 } from "@/lib/pack-write/notice";
+import { 改项目们 } from "@/lib/pack-write/project";
+import { 查通知, 记操作, 存通知, 改通知们, 查一条通知 } from "@/lib/pack-write/notice";
 import { 补底价键 } from "@/lib/project/rate-keys"; import { 只有总管理能改话 } from "@/lib/project/commission-rate-words"; import { 事务里读 } from "@/lib/pack-read";
 import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
 import { 底价名, 结算底价名 } from "@/lib/project/settle-names";
@@ -143,7 +144,7 @@ async function 事务里负责人的比例(tx: Pick<包库型<"财务">, "settin
   const [三套, 存的, 人] = await Promise.all([
     事务里的比例(tx),
     读库里设置(tx, 按人提成比例键),
-    tx.entMember.findUnique({ where: { userId: ownerId }, select: { line: true } }),
+    事务里读("财务", "人员", tx).entMember.findUnique({ where: { userId: ownerId }, select: { line: true } }),
   ]);
   return 取提成比例(三套, 规整按人提成比例(存的), ownerId, 人?.line).比例;
 }
@@ -399,7 +400,7 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
     });
     const 固定了 = p.phase === "订单" && 值 != null ? await 固定实际提成(tx, p.id, 现在) : false;
     // 填上底价：同项目的「补底价」提醒标已读（企业版 entNotice 同一张表，事务内直接写）
-    if (值 != null) await tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(p.id), readAt: null }, data: { readAt: new Date() } });
+    if (值 != null) await 改通知们("财务", tx, { dedupeKey: 补底价键(p.id), readAt: null }, { readAt: new Date() });
     // 订单阶段填结算底价（本人填或财务补）：同一事务留一条「补结算底价」（进客户历史变更 → 项目，和填结算 / 改已开票金额同一套）；底价钱数在历史里只给看得到底价的人
     if (订单底价) {
       await 记操作("财务", tx, {
@@ -456,7 +457,7 @@ export async function 更正实际提成(me: 谁, projectId: string, 金额: unk
     let 固定的: { 前: 每人一份[]; 后: 每人一份[] } | undefined;
     if (!p.commissionOfflineSettledAt && !p.commissionOfflinePendingAt) {
       const 分 = 照?.分 ?? (await tx.entCommissionSplit.findMany({ where: { projectId: p.id } }));
-      const 在组 = 照?.在组 ?? new Set((await tx.projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } })).map((m) => m.userId));
+      const 在组 = 照?.在组 ?? new Set((await 事务里读("财务", "项目", tx).projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } })).map((m) => m.userId));
       固定的 = { 前: 快 ?? 分到每人(前, 归, 分, 在组), 后: 分到每人(后, 归, 分, 在组) };
     }
     return { ok: true as const, 变了: true, 前, 后, 原因: 说, name: p.name, customerId: p.customerId, ...(固定的 ? { 固定的 } : {}) };
@@ -562,7 +563,7 @@ export async function 固定实际提成(tx: 包库型<"财务">, projectId: str
   const r = await 算固定(tx, projectId, 此刻, undefined, undefined, 人核过, 这次是导入);
   if (!("数据" in r)) return false;
   const 分 = await tx.entCommissionSplit.findMany({ where: { projectId }, orderBy: { percent: "desc" } });
-  const 在组 = await 去掉离职组员(tx, (await tx.projectMember.findMany({ where: { projectId, inviteStatus: "JOINED" }, select: { userId: true } })).map((m) => m.userId));
+  const 在组 = await 去掉离职组员(tx, (await 事务里读("财务", "项目", tx).projectMember.findMany({ where: { projectId, inviteStatus: "JOINED" }, select: { userId: true } })).map((m) => m.userId));
   const 数据 = { ...r.数据, fixedShares: 记分配快照(r.数据.fixedTotal, r.数据.fixedOwnerId, 分, 在组) };
   await tx.entCommission.upsert({ where: { projectId }, create: { projectId, ...数据 }, update: 数据 });
   return true;
@@ -614,7 +615,7 @@ export async function 提醒补底价(tx: Pick<包库型<"财务">, "projectNode
     if (!新收.length) return 0;
     const 文 = 通知文字打码(选.补发 ? `项目「${p.name}」订单阶段还没填底价，请补上${结算底价名}` : `项目「${p.name}」已进订单，还没填${结算底价名}，请补上`).slice(0, 200);
     for (const uid of 新收) {
-      await tx.entNotice.upsert({
+      await 存通知("财务", tx, {
         where: { userId_dedupeKey: { userId: uid, dedupeKey: key } },
         create: { id: randomUUID(), userId: uid, kind: 补底价通知种类, title: 文, body: "", link: 到卡(projectId, 提成落点), dedupeKey: key, feishuStatus: "没推", feishuError: "提成提醒只发站内" },
         update: {},
@@ -624,9 +625,9 @@ export async function 提醒补底价(tx: Pick<包库型<"财务">, "projectNode
     return 1;
   }
   // 一个项目只发一次（E-562）：不管发给谁、读没读——退出又进订单、换了负责人都不再发第二条
-  if (await tx.entNotice.findFirst({ where: { dedupeKey: key }, select: { id: true } })) return 0;
+  if (await 查一条通知("财务", tx, { where: { dedupeKey: key }, select: { id: true } })) return 0;
   const id = randomUUID();
-  const r = await tx.entNotice.upsert({
+  const r = await 存通知("财务", tx, {
     where: { userId_dedupeKey: { userId: p.ownerId, dedupeKey: key } },
     create: {
       id, userId: p.ownerId, kind: 补底价通知种类,
@@ -698,9 +699,9 @@ async function 退出订单退结算确认(
 ): Promise<void> {
   const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, settleStatus: true, settleAmount: true, settleCurrency: true, settleConfirmedById: true, settleConfirmedAt: true } });
   if (p?.settleStatus !== "已确认") return;
-  const 改 = await tx.project.updateMany({ where: { id: projectId, settleStatus: "已确认" }, data: { settleStatus: "待确认", settleConfirmedById: null, settleConfirmedAt: null } });
+  const 改 = await 改项目们("财务", tx, { id: projectId, settleStatus: "已确认" }, { settleStatus: "待确认", settleConfirmedById: null, settleConfirmedAt: null });
   if (!改.count) return;
-  await tx.entNotice.updateMany({ where: { dedupeKey: { startsWith: `settle-todo:${projectId}:` } }, data: { readAt: null } }); // T-1237：确认退回了
+  await 改通知们("财务", tx, { dedupeKey: { startsWith: `settle-todo:${projectId}:` } }, { readAt: null }); // T-1237：确认退回了
   const u = await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
   const 位 = (x: { phase: string; node: string }) => `${x.phase}·${x.node}`;
   await 记操作("财务", tx, {
@@ -805,7 +806,7 @@ export async function 读项目提成(
   const 分 = 照?.分 ?? 现分, 分给 = 照?.在组 ?? 在组;
   const { 比例, 范围, 单设 } = 取提成比例(三套, 按人, 归,
     // 停用的人不在组织成员里：业务线和固定时一样直接读成员表（T-1479）
-    org?.成员.get(归)?.line ?? (await db.entMember.findUnique({ where: { userId: 归 }, select: { line: true } }))?.line);
+    org?.成员.get(归)?.line ?? (await 事务里读("财务", "人员", db).entMember.findUnique({ where: { userId: 归 }, select: { line: true } }))?.line);
   // 结算口径（T-0497）：每人选没开 = 底价（一字不差）；开着 = 负责人自己选的（隐藏结算底价不改口径，T-0696）
   const 口 = 取结算口径(按人, 归, 结算口径开关());
   const 金额口径 = 口.口径 === "结算金额", 底价口径 = 口.口径 === "底价", 公式口径 = 口.口径 === "公式";

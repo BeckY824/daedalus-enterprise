@@ -147,7 +147,7 @@ async function 已发生(tx: Tx, p: { id: string; signDate: Date | null }): Prom
 
 /** 这份减款之后还签过同币种的加款没有（同一毫秒算之后，偏严） */
 export const 后来签过加款 = async (tx: Tx, c: { id: string; projectId: string; currency: string; createdAt: Date }) =>
-  (await tx.entProjectContract.count({ where: { id: { not: c.id }, projectId: c.projectId, status: "生效", kind: "补充协议", currency: c.currency, amount: { gt: 0 }, createdAt: { gte: c.createdAt } } })) > 0;
+  (await 事务里读("财务", "金额", tx).entProjectContract.count({ where: { id: { not: c.id }, projectId: c.projectId, status: "生效", kind: "补充协议", currency: c.currency, amount: { gt: 0 }, createdAt: { gte: c.createdAt } } })) > 0;
 
 // ---------------------------------------------------------------- 系统带出来的写
 

@@ -1,5 +1,5 @@
 /** 发货待办页顶上的「取消了，先停下」（T-1506）、「又改回进行中，接着办」（T-1617）、「客户把货退回来了」和记错的更正（T-1717）：岗位账号没有铃铛，在这页看、在这页点知道了。只读、只标自己的 */
-import { 查通知 } from "@/lib/pack-write/notice";
+import { 查通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -42,5 +42,5 @@ export async function 我的停下通知(me: { id: string; role: string }): Prom
 
 /** 只标自己的这几种；已经读过的再点也算成 */
 export async function 知道停下了(userId: string, id: string): Promise<void> {
-  await prisma.entNotice.updateMany({ where: { id: String(id), userId, readAt: null, ...这几种 }, data: { readAt: new Date() } });
+  await 改通知们("财务", prisma, { id: String(id), userId, readAt: null, ...这几种 }, { readAt: new Date() });
 }

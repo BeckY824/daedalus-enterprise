@@ -45,7 +45,7 @@ async function 记日志(tx: Pick<包库型<"财务">, "auditLog">, me: 写人, 
 export async function 外币们(tx: 币库, projectId: string): Promise<string[]> {
   const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { currency: true, contractCurrency: true, settleCurrency: true } });
   if (!p) return [];
-  const 行 = await tx.entProjectContract.findMany({ where: { projectId, status: "生效", amount: { not: 0 } }, select: { currency: true } });
+  const 行 = await 事务里读("财务", "金额", tx).entProjectContract.findMany({ where: { projectId, status: "生效", amount: { not: 0 } }, select: { currency: true } });
   return [...new Set([p.contractCurrency || p.currency, p.settleCurrency, ...行.map((x) => x.currency || p.currency)].filter((c): c is string => !!c && c !== 默认币种))].sort();
 }
 

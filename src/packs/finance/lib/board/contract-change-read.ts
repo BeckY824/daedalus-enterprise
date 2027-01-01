@@ -1,7 +1,7 @@
 /**
  * 项目页「合同变更」卡的读（T-1056）。服务端专用：看不了合同的人回 null，金额在这里排好字再下发。
  */
-import { 读项目, 读附件, 读人员 } from "@/lib/pack-read";
+import { 读项目, 读附件, 读人员, 事务里读 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
@@ -62,7 +62,7 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
   if (!变更.length && !有权发起) return null;
   const 不能话 = 丢了(p) ? "项目已经丢单，不能改合同" : p.settleStatus === "已确认" ? "这一单结算已经确认了，先请系统管理员撤销结算确认，再发起变更" : undefined;
 
-  const 合同们 = await prisma.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const 合同们 = await 事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   const 名of = (c: { kind: string; contractNo: string | null; amount: number; currency: string }) => `${c.kind}${c.contractNo ? ` ${c.contractNo}` : ""}（${金额(c.amount, c.currency)}）`;
   const 格 = 取项目合同金额(p).数;
   const 可选 = 合同们.length

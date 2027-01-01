@@ -86,7 +86,7 @@ async function 取(projectIds: readonly string[], db: 读库): Promise<{ 出: Ma
   const 出 = new Map<string, 新老单时刻>(ids.map((id) => [id, { 启用时间: 开, 首次签约: null, 首次进订单: null }]));
   const 到过 = new Set<string>(), 签在前 = new Set<string>();
   if (!开) return { 出, 到过, 签在前 };
-  for (const r of await 分段查(ids, (s) => 全(() => db.entProjectContract.findMany({ where: { projectId: { in: s } }, select: { projectId: true, createdAt: true } })))) {
+  for (const r of await 分段查(ids, (s) => 全(() => 事务里读("财务", "金额", db).entProjectContract.findMany({ where: { projectId: { in: s } }, select: { projectId: true, createdAt: true } })))) {
     const x = 出.get(r.projectId)!;
     if (!x.首次签约 || r.createdAt < x.首次签约) x.首次签约 = r.createdAt;
   }

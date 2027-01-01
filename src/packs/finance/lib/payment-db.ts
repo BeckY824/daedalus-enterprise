@@ -163,7 +163,7 @@ export async function 记回款(me: 谁, projectId: string, x: unknown, deps?: P
     // 财务板块开着：缺汇率不许提交（T-1138，EV-164）；有手填权限的可以同时交汇率和原因
     let 手填: { rate: number; reason: string } | null = null;
     if (汇率.待补 && 财务板块开着()) {
-      const 能手填 = (能填结算(me, org) || 是系统管理员(me, org)) && await tx.projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } }).then((m) => 能看合同(me, org, { ...p, 已加入: m.map((x) => x.userId) }));
+      const 能手填 = (能填结算(me, org) || 是系统管理员(me, org)) && await 事务里读("财务", "项目", tx).projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } }).then((m) => 能看合同(me, org, { ...p, 已加入: m.map((x) => x.userId) }));
       const 交 = x as { fxRate?: unknown; fxReason?: unknown };
       if (!能手填 || 交.fxRate === undefined) return { ok: false as const, error: 缺汇率话(好.currency, 输入日(x, 好.paidAt), 能手填, 汇率.原因, deps), 缺汇率: true as const };
       const 规整 = 规整手填(交.fxRate, 交.fxReason);

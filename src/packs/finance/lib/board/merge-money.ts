@@ -10,7 +10,7 @@ export async function 钱(db: Pick<Tx, "entProjectPayment" | "entCommission" | "
     db.entProjectPayment.count({ where: { projectId } }),
     db.entCommission.count({ where: { projectId } }),
     db.entCommissionSplit.count({ where: { projectId } }),
-    db.entProjectContract.count({ where: { projectId } }),
+    事务里读("财务", "金额", db).entProjectContract.count({ where: { projectId } }),
     db.entProjectInvoice.count({ where: { projectId } }), db.entProjectFeeValue.count({ where: { projectId, amount: { not: null } } }), // 后一个：自定义费用（1217A-187），填过金额的算
     事务里读("财务", "项目", db).project.count({ where: { id: projectId, ...有财务记录 } }),
   ]));

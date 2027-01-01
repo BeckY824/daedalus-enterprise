@@ -3,7 +3,7 @@
  * 由 invoice-ask-taken.ts 的接手告知、收回带着走，不另开入口。键和同意时那条同式、尾上加「:接手」，
  * 要不要办由 notice-live 按现况认。不写金额。从不抛
  */
-import { 查通知 } from "@/lib/pack-write/notice";
+import { 查通知, 删通知们 } from "@/lib/pack-write/notice";
 import { 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -61,7 +61,7 @@ export async function 收回接手签好件(接手人: string): Promise<void> {
     const 指 = (k: string) => k.slice(键头.length).split(":")[0];
     const 还归他 = new Set((await 看全部(() => 分段查([...new Set(们.map((n) => 指(n.dedupeKey)))], (段) => prisma.entContractChange.findMany({ where: { id: { in: 段 }, project: { ownerId: 接手人 } }, select: { id: true } })))).map((c) => c.id));
     const 删 = 们.filter((n) => !还归他.has(指(n.dedupeKey))).map((n) => n.id);
-    await 分段写(删, (段) => prisma.entNotice.deleteMany({ where: { id: { in: 段 }, readAt: null } }));
+    await 分段写(删, (段) => 删通知们("财务", prisma, { id: { in: 段 }, readAt: null }));
   } catch (e) {
     console.warn("[接手签好件] 撤销后没收回：", e instanceof Error ? e.message : e);
   }

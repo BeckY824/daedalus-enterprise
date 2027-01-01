@@ -2,7 +2,7 @@
  * 财务页「待办」右侧对照面板的读法（T-1077）：到账 / 退款 / 合同三类，一次读一条。只读，钱一律走现成读法和 money.ts。
  * 关着回 null；非财务 / 系统管理员拒；办过的回「已经处理」。附件只给编号和名字，取文件仍走 /api/attachments/[id] 的权限。
  */
-import { 读附件, 读项目, 读人员 } from "@/lib/pack-read";
+import { 读附件, 读项目, 读人员, 事务里读 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -237,7 +237,7 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
     const { 签回, 件们 } = await 合同件们(c);
     const 重审 = c.status === 变更状态们[2];
     const 现额 = 重审 ? c.signedAmount : c.newAmount, 现币 = (重审 ? c.signedCurrency : c.newCurrency) ?? c.oldCurrency;
-    const 们 = await prisma.entProjectContract.findMany({ where: { projectId: c.projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+    const 们 = await 事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: c.projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     const 原 = 合计合同(们, c.project), 后 = c.kind === "作废" || (现额 != null && 现币) ? 合计合同(改后合同们(们, { ...c, newAmount: 现额, newCurrency: 现币 }), c.project) : null;
     const 合计: 合计们 | undefined = c.kind === "补充协议" && 后 ? { 原: 原.分币种, 后: 后.分币种 } : undefined;
     // 审之前就写清改完要跟着办什么（T-1569）；带已收、已开票的数，看不到项目的财务只给一句不带数的

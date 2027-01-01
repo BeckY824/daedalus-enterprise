@@ -128,7 +128,7 @@ export async function 发起变更(me: 合同操作人, projectId: string, x: �
     if (丢了(p)) return 拒(丢单话);
     if (!签订合同已完成(p)) return 拒(没签完话);
     if (p.settleStatus === "已确认") return 拒(先撤结算话);
-    let 合同们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+    let 合同们 = await 事务里读("财务", "金额", tx).entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     let 目标 = kind === "补充协议" ? null : (x.contractId ? 合同们.find((c) => c.id === x.contractId) : undefined);
     if (!合同们.length) {
       const 格 = 取项目合同金额(p).数;
@@ -217,7 +217,7 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
     // 待重审认的是签回金额，会再变、状态不变：同意时带页面上看到的数
     if (x.同意 && c.status === "待重审" && (x.看到的钱?.金额 !== c.newAmount || x.看到的钱?.币种 !== c.newCurrency)) return 拒(金额改过话);
     if (x.同意) {
-      const 们 = await tx.entProjectContract.findMany({ where: { projectId: c.projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+      const 们 = await 事务里读("财务", "金额", tx).entProjectContract.findMany({ where: { projectId: c.projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
       const 低 = await 查低价(tx, c.projectId, 合计合同(改后合同们(们, c), c.project).分币种, 合计合同(们, c.project).分币种);
       if (低) return 拒(低);
     }
@@ -259,13 +259,13 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     if ((await 事务里读("财务", "附件", tx).attachment.count({ where: { projectId: p.id } })) >= 每条最多) return 拒(`一条最多挂 ${每条最多} 个附件，先删掉几个不要的`);
     const 签额 = c.kind === "作废" ? null : typeof x.amount === "number" && Number.isFinite(x.amount) ? 两位(x.amount) : Number.NaN;
     if (Number.isNaN(签额) || (签额 !== null && !x.currency)) return 拒("要填签好件上的金额和币种");
-    const 目标 = c.contractId ? await tx.entProjectContract.findUnique({ where: { id: c.contractId } }) : null;
+    const 目标 = c.contractId ? await 事务里读("财务", "金额", tx).entProjectContract.findUnique({ where: { id: c.contractId } }) : null;
     // 发起那一刻的金额变了（管理员撤过、别处改过）就不能照旧生效
     if (c.contractId && (!目标 || 目标.status !== "生效" || 目标.amount !== c.oldAmount || 目标.currency !== c.oldCurrency)) return 拒("这份合同发起以后又变过了，请撤回后重新发起");
     if (目标 && 目标.amount < 0 && (c.kind === "作废" || (c.newAmount ?? 目标.amount) > 目标.amount)) 标记 = { 加回: true, 后有加款: await 后来签过加款(tx, 目标) };
     const 不同 = 签额 !== null && (签额 !== c.newAmount || x.currency !== c.newCurrency);
     const 到: 变更状态 = 不同 ? "待重审" : "已生效";
-    const 合同们of = () => tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+    const 合同们of = () => 事务里读("财务", "金额", tx).entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     const 原们 = await 合同们of(), 原 = 合计合同(原们, p);
     // 要在 转() 之前判：写了再回错误不一定回滚
     if (变成混币(原, 合计合同(改后合同们(原们, { ...c, newAmount: 签额, newCurrency: x.currency ?? null }), p))) return 拒(减款混币话);

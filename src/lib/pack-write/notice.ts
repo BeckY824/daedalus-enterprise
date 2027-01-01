@@ -46,6 +46,22 @@ export function 查通知<A extends Prisma.EntNoticeFindManyArgs>(包: 包名, d
   return db.entNotice.findMany<A>(查);
 }
 
+export function 查一条通知<A extends Prisma.EntNoticeFindFirstArgs>(包: 包名, db: 通知库, 查: Prisma.SelectSubset<A, Prisma.EntNoticeFindFirstArgs>) {
+  准写(包);
+  return db.entNotice.findFirst<A>(查);
+}
+
+/** 有就改、没有就建：已有的那条也要换字的用这个，不换的用 发通知 */
+export function 存通知<A extends Prisma.EntNoticeUpsertArgs>(包: 包名, db: 通知库, 参: Prisma.SelectSubset<A, Prisma.EntNoticeUpsertArgs>) {
+  准写(包);
+  return db.entNotice.upsert<A>(参);
+}
+
+export function 删通知们(包: 包名, db: 通知库, where: Prisma.EntNoticeWhereInput) {
+  准写(包);
+  return db.entNotice.deleteMany({ where });
+}
+
 export async function 有通知(包: 包名, db: 通知库, where: Prisma.EntNoticeWhereInput): Promise<boolean> {
   准写(包);
   return !!(await db.entNotice.findFirst({ where, select: { id: true } }));

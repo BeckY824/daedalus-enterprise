@@ -4,6 +4,7 @@
  * 取消了、没约定留款、净收款为 0 的单另外不能改成「交付结清」（T-1290）。
  * 拦在各改节点入口回人话（改节点、历史划转、导入）；清在节点写入收口 改项目节点 里，入口漏拦时那里抛错整笔撤回。板块关着一个库也不读。
  */
+import { 存通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
@@ -89,7 +90,7 @@ export async function 改回清取消(tx: 包库型<"财务">, projectId: string
     if (拦) throw new Error(拦);
     await tx.entProjectFinance.update({ where: { projectId }, data: { cancelStatus: null, cancelKeepAmount: null, cancelKeepCurrency: null, cancelById: null, cancelAt: null } });
     // 「请作废票」「请登记退款」不再作数（T-1432）
-    await tx.entNotice.updateMany({ where: { OR: [{ dedupeKey: { startsWith: `cancel-invoice:${projectId}:` } }, { dedupeKey: { startsWith: `cancel-refund:${projectId}:` } }], readAt: null }, data: { readAt: 现在 } });
+    await 改通知们("财务", tx, { OR: [{ dedupeKey: { startsWith: `cancel-invoice:${projectId}:` } }, { dedupeKey: { startsWith: `cancel-refund:${projectId}:` } }], readAt: null }, { readAt: 现在 });
     const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, result: true } });
     // 结局叫法认后台改的出口叫法；在事务里，设置走 tx 读
     let 规则: unknown = null;
@@ -104,7 +105,7 @@ export async function 改回清取消(tx: 包库型<"财务">, projectId: string
     const title = 通知文字打码(`项目「${p?.name ?? ""}」取消后${去向}，取消金额已清掉`).slice(0, 200);
     const dedupeKey = `platform-cancel-reopen:${projectId}:${(f.cancelAt ?? 现在).getTime()}`;
     for (const userId of await 财务收件于(tx, await 读组织于(tx), await 财务收件人们(tx), projectId, 现在)) {
-      await tx.entNotice.upsert({
+      await 存通知("财务", tx, {
         where: { userId_dedupeKey: { userId, dedupeKey } },
         create: { userId, kind: "财务待办", title, body: "请到项目页查看。", link: `/projects/${projectId}`, dedupeKey, feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
         update: {},

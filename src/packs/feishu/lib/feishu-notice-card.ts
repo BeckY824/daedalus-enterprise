@@ -17,7 +17,7 @@
  * - 同一条里的见面提醒（prebrief-push.ts）：还归他、看得到客户、没改期没取消的照写几点见谁，其余只算条数
  * - 客户给了别人、计划仍是本人的：网页也不让改期，只给「完成」
  */
-import { 查通知 } from "@/lib/pack-write/notice";
+import { 查通知, 查一条通知 } from "@/lib/pack-write/notice";
 import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
@@ -321,7 +321,7 @@ function 其他通知文(别的: readonly 通知行[], 现: 出的字, 见面: R
  */
 export async function 重画通知卡(谁: 我 & { name: string }, n: string, ns: readonly string[], 完整链接: (l: string | null) => string | null): Promise<卡片> {
   const userId = 谁.id;
-  const 本 = await prisma.entNotice.findFirst({ where: { id: n, userId }, select: { ...通知列, feishuAt: true, feishuError: true } });
+  const 本 = await 查一条通知("飞书", prisma, { where: { id: n, userId }, select: { ...通知列, feishuAt: true, feishuError: true } });
   const 合的 = !!本?.feishuAt && !!本.feishuError?.startsWith(汇总记号);
   const 批 = 合的 ? await 查通知("飞书", prisma, { where: { userId, feishuAt: 本!.feishuAt, feishuError: 本!.feishuError }, select: 通知列, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : null;
   const 序 = [...new Set([...ns.slice(0, 卡上几条), n])].slice(0, 卡上几条 + 1);

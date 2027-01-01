@@ -8,6 +8,7 @@
  *     客户详情「历史变更」项目块和项目详情「变更记录」按它列，销售管理看得到的项目就查得到；日志没写上整笔回滚
  *   - 写库：只改 Project.invoiceAmountOverride 一列，包在 开票写 里（只读管理员里的财务也放过这一笔，别的写照旧拦）
  */
+import { 改项目们 } from "@/lib/pack-write/project";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 查完再写 } from "@/lib/check-then-write"; import { 事务里读 } from "@/lib/pack-read";
 import { 有规矩 } from "@/lib/house-rules";
@@ -61,10 +62,7 @@ export async function 改可开票金额(me: 谁 & { name: string }, projectId: 
     const 币 = 可开票币种(p);
     const 字 = (v: number | null) => (v === null ? "—" : 金额(v, 币));
     return 看全部(async () => {
-      const 改 = await 开票写(() => tx.project.updateMany({
-        where: { id: p.id, ...(按 ? { invoicedAmount: p.invoicedAmount } : { invoiced: false }), invoiceAmountOverride: p.invoiceAmountOverride },
-        data: { invoiceAmountOverride: 认.值 },
-      }));
+      const 改 = await 开票写(() => 改项目们("财务", tx, { id: p.id, ...(按 ? { invoicedAmount: p.invoicedAmount } : { invoiced: false }), invoiceAmountOverride: p.invoiceAmountOverride }, { invoiceAmountOverride: 认.值 }));
       if (!改.count) return { ok: false as const, error: "这个订单刚被别人改过，刷新看看再改" };
       const 负责人 = (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: p.ownerId }, select: { name: true } }))?.name ?? "已不在的成员";
       await 记操作("财务", tx, {

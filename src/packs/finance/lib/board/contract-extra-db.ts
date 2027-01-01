@@ -81,7 +81,7 @@ const 是本单负责人 = (me: 谁, p: 项目, org: 组织 | null) => (!p.poole
 /** 订单确认件：项目附件里「其它」那一格（合同、方案、改价截图、回款和发票凭证都不算） */
 const 件条件 = (projectId: string) => ({ projectId, OR: [{ tag: null }, { tag: "其它" }], contractChangeId: null, priceLogId: null, paymentId: null, invoiceId: null });
 async function 有合同(db: 库, p: 项目): Promise<boolean> {
-  return 填了合同金额(取项目合同金额(p).数) || (await 看全部(() => db.entProjectContract.count({ where: { projectId: p.id, status: "生效" } }))) > 0;
+  return 填了合同金额(取项目合同金额(p).数) || (await 看全部(() => 事务里读("财务", "金额", db).entProjectContract.count({ where: { projectId: p.id, status: "生效" } }))) > 0;
 }
 const 有首份合同 = async (db: 库, p: 项目) => (await 有合同(db, p)) || (await 看全部(() => 事务里读("财务", "附件", db).attachment.count({ where: { projectId: p.id, tag: "合同" } }))) > 0;
 
@@ -123,7 +123,7 @@ export async function 读合同补充卡(me: 谁, projectId: string): Promise<�
   const 退回 = 画订单 && !已确认 && f?.orderAmount != null ? await 原因于(p.id, "order-confirm-return", "order-confirm") : null;
   // 名单外的系统管理员虽能代办财务的事，「已退回」那行不多给
   const 看退回 = 财 && 在财务名单(me.id, org);
-  const 零合同 = 能动 && !p.result && f?.cancelStatus !== "已核" && !f?.platformOrder && !f?.orderConfirmAt && p.contractAmount === 0 && !(await 改不了金额(me.id)) && !(await 看全部(() => prisma.entProjectContract.count({ where: { projectId: p.id } }))) ? { 币: 合同格币种(p) } : undefined;
+  const 零合同 = 能动 && !p.result && f?.cancelStatus !== "已核" && !f?.platformOrder && !f?.orderConfirmAt && p.contractAmount === 0 && !(await 改不了金额(me.id)) && !(await 看全部(() => 事务里读("财务", "金额", prisma).entProjectContract.count({ where: { projectId: p.id } }))) ? { 币: 合同格币种(p) } : undefined;
   if (!零合同 && !能设无定金 && !能确认 && !能退回 && !能请重传 && !(画订单 && 已确认) && !(主 && 重传 && !传过了) && !(看退回 && 退回)) return null;
   const 订单 = 画订单 && (能确认 || 已确认) ? {
     金额: f?.orderAmount ?? (p.amount > 0 ? p.amount : null), 币,

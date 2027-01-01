@@ -14,6 +14,7 @@
  * | 别的附件改成验收                   | 它比原依据都早：晚于它的挪；对不上凭据的也挪 | 它比原依据都早：晚于它的挪；没记过的记上 |
  * | 人改验收日期                       | 挪                                           | 挪                                       |
  */
+import { 改项目, 改项目们 } from "@/lib/pack-write/project";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { beijingDay } from "@/lib/business-clock";
@@ -78,7 +79,7 @@ export async function 验收勾选事件在(tx: 包库型<"财务">, p: { id: st
   }
   await 撤验收事件在(tx, p.id, p.acceptancePassedAt, p.acceptanceDate);
   // 还有验收报告的，日期留着；没有的清掉（开关关着也清，免得以后打开时冒出旧日期）
-  if (p.acceptanceDate && !(await 事务里读("财务", "附件", tx).attachment.count({ where: 报告条件(p.id) }))) await tx.project.update({ where: { id: p.id }, data: { acceptanceDate: null } });
+  if (p.acceptanceDate && !(await 事务里读("财务", "附件", tx).attachment.count({ where: 报告条件(p.id) }))) await 改项目("财务", tx, p.id, { acceptanceDate: null });
 }
 
 /**
@@ -89,7 +90,7 @@ export async function 对齐验收在(tx: 包库型<"财务">, projectId: string
   const 后 = await 凭据(tx, projectId);
   if (!后) {
     await 清验收事件在(tx, projectId);
-    await tx.project.updateMany({ where: { id: projectId, acceptanceDate: { not: null } }, data: { acceptanceDate: null } });
+    await 改项目们("财务", tx, { id: projectId, acceptanceDate: { not: null } }, { acceptanceDate: null });
     return;
   }
   const 新 = 后.填 ?? 后.记到;
@@ -129,7 +130,7 @@ export async function 改验收日期(me: Parameters<typeof 能管项目>[0] & {
     const 前 = await 验收时刻(tx, p.id);
     if (!前) return { ok: false as const, error: 验收日话.没验收 };
     if (p.acceptanceDate && beijingDay(p.acceptanceDate) === 日) return { ok: true as const, 变了: false };
-    await tx.project.update({ where: { id: p.id }, data: { acceptanceDate: 时 } });
+    await 改项目("财务", tx, p.id, { acceptanceDate: 时 });
     await 重算验收事件在(tx, p.id, 时);
     await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "acceptance-date", entity: "Project", entityId: p.id, at: 现在, summary: `改了验收日期（${p.name}）：${beijingDay(前)} → ${日}`, detail: JSON.stringify({ 改前: beijingDay(前), 改后: 日 }) });
     return { ok: true as const, 变了: true };

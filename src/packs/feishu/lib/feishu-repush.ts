@@ -6,7 +6,7 @@
  * - 只动 feishuStatus 为「没推」「失败」的行：改回「待推」再交给 推通知们（开关关 / 没配应用照旧记「没推」）；已推的不重推
  * - 写 1 条审计「飞书补推 N 条」；返回补推了几条
  */
-import { 查通知 } from "@/lib/pack-write/notice";
+import { 查通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
@@ -44,7 +44,7 @@ export async function 处理重推请求(现在: Date = new Date()): Promise<num
     console.warn("[飞书补推] 这些通知都已推过、只发站内或不存在", ids);
     return 0;
   }
-  const 改 = await 分段写(待补, (段) => prisma.entNotice.updateMany({ where: { id: { in: 段 }, feishuStatus: { in: ["没推", "失败"] } }, data: { feishuStatus: "待推", feishuError: null, feishuAt: 现在 } }));
+  const 改 = await 分段写(待补, (段) => 改通知们("飞书", prisma, { id: { in: 段 }, feishuStatus: { in: ["没推", "失败"] } }, { feishuStatus: "待推", feishuError: null, feishuAt: 现在 }));
   await 推通知们(待补);
   await recordAudit({ user: { id: "system", name: "系统" }, action: "update", entity: "Setting", entityId: 补推请求键, summary: `飞书补推 ${改.count} 条`, detail: { ids: 待补 } });
   return 改.count;

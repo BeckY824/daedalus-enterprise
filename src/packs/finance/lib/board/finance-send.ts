@@ -1,5 +1,5 @@
 /** 发给财务名单的统一过筛（T-1056，只在财务板块开着时筛）：通知带项目名或项目链接，收件人先过 能看项目（visible.ts）。一个能看的都没有就告诉系统管理员，每单每天一条 */
-import { 查通知 } from "@/lib/pack-write/notice";
+import { 查通知, 存通知 } from "@/lib/pack-write/notice";
 import { 分段查 } from "@/lib/sql-chunk";
 import { randomUUID } from "node:crypto";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -48,7 +48,7 @@ export async function 财务收件于(tx: Pick<包库型<"财务">, "project" | 
   if (能.length || !财务板块开着()) return 能;
   const { key: dedupeKey, ...n } = 告知(projectId, 现在, !ids.length);
   for (const userId of 管理员们(org)) {
-    await tx.entNotice.upsert({
+    await 存通知("财务", tx, {
       where: { userId_dedupeKey: { userId, dedupeKey } },
       create: { id: randomUUID(), userId, ...n, dedupeKey, feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
       update: {},

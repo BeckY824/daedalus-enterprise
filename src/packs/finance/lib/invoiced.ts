@@ -13,6 +13,7 @@
  *   - 合并确认框里「两个项目都未开票」那条自查照留（E-363 四①：勾了直接拦，没勾的照旧要自查）；老项目不批量补勾
  *   - AI 只能查（agent/query.ts 项目.已开票），不能代勾；导入不开这一列；不做批量勾
  */
+import { 改项目们 } from "@/lib/pack-write/project";
 import { 查一条操作, 查操作, 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -95,10 +96,7 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
     }
     return 看全部(async () => {
       // 条件更新：SQLite 写事务独占，到这里没人能插进来；改到 0 行（别处刚改成目标值）按「没变」回、不重复记日志
-      const 改 = await 开票写(() => tx.project.updateMany({
-        where: { id: p.id, invoiced: !勾 },
-        data: { invoiced: 勾, invoicedById: 原勾 ? 原勾.人 : 勾 ? me.id : null, invoicedAt: 原勾 ? 原勾.时刻 : 勾 ? 现在 : null },
-      }));
+      const 改 = await 开票写(() => 改项目们("财务", tx, { id: p.id, invoiced: !勾 }, { invoiced: 勾, invoicedById: 原勾 ? 原勾.人 : 勾 ? me.id : null, invoicedAt: 原勾 ? 原勾.时刻 : 勾 ? 现在 : null }));
       if (!改.count) return { ok: true as const, 变了: false };
       const 名们 = new Map((await 事务里读("财务", "人员", tx).user.findMany({ where: { id: { in: [p.ownerId, ...(!勾 && p.invoicedById ? [p.invoicedById] : []), ...(原勾?.人 ? [原勾.人] : [])] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
       const 负责人 = 名们.get(p.ownerId) ?? "已不在的成员";
