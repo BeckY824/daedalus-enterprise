@@ -5,7 +5,7 @@ import { useCellDraft, 回表 } from "@/lib/project/three-way-draft";
 import { 叫法格, 摊平叫法, type 规则表 } from "@/lib/project/org-rules-merge";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, Input, InputNumber, Radio, Switch } from "antd";
-import { 改组织规则 } from "@/app/(app)/projects/actions";
+import { 改组织规则 } from "@/actions/project-rule-actions";
 import { 字数上限最大, 推进权限们, type 推进权限, type 组织规则, type 规则改动 } from "@/lib/project-core/org-rules";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 开关后果of } from "@/lib/enterprise/switch-table";

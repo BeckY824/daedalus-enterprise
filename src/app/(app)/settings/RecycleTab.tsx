@@ -16,7 +16,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Select, Space, Switch, Tag } from "antd";
 import { 按时段写, type 免打扰时段 } from "@/lib/biz-core/quiet-hours";
-import { 改组织规则, 预览客户回收 } from "@/app/(app)/projects/actions";
+import { 改组织规则, 预览客户回收 } from "@/actions/project-rule-actions";
 import { 三态存占位词, 三态存敷衍词, 三态开驻场暂缓, 三态撤驻场暂缓, 三态续驻场暂缓 } from "@/app/(app)/customers/tri-state-actions";
 import { 三态预览填错撤销 } from "./onsite-preview-actions";
 import type { 驻场暂缓行 } from "@/lib/enterprise/tri-state-onsite";

@@ -33,7 +33,7 @@ import {
   读现状值, 记当前包, 轻量不可用原因, 读当前包, 读撤回快照, 写撤回快照, 条件写撤回快照, 条件清撤回快照, 新快照id, 清撤回快照并还原当前包, type 撤回项, type 撤回快照,
 } from "./scene-pack-state";
 import { 设规则 } from "./org-actions";
-import { 改组织规则 } from "../projects/actions";
+import { 改组织规则 } from "@/actions/project-rule-actions";
 import { 设不设配额, 设扫库检测, 设重复咨询沉睡自动分配 } from "../leads/assign-actions";
 
 type 单项结果 = { ok: boolean; error?: string };
