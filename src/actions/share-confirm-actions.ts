@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 同意, 拒绝 } from "@/lib/enterprise/share-confirm";
-import { 同意后去处 } from "./share-confirm-after";
+import { 同意后去处 } from "@/lib/enterprise/share-confirm-after";
 
 /**
  * 共享确认的两个按钮（首页待办、项目页顶部同一份）：同意不用理由，拒绝必须写理由（服务端 拒绝() 再校验一遍）。

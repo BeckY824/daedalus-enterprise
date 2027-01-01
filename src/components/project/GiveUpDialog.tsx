@@ -13,7 +13,7 @@ import { useShellNavGo } from "@/lib/nav-pending";
 import { Alert, Button, Input, Modal, Radio, Space } from "antd";
 import { 放弃原因们, 其他原因, 放弃补充上限, 走判无效话, 次数话, type 豁免次, type 放弃后客户 } from "@/lib/enterprise/lead-giveup-core";
 import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
-import { 放弃线索Action } from "./giveup-actions";
+import { 放弃线索Action } from "@/actions/giveup-actions";
 import { 登录失效话 } from "@/lib/login-expired";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
 

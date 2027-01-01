@@ -34,7 +34,7 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {原因手写Provider} from '@/components/ReasonWriteGate';
     import TransferBox from '@/app/(app)/customers/[id]/TransferBox';import TransferDialog from '@/app/(app)/customers/TransferDialog';
-    import GiveUpDialog from '@/app/(app)/projects/[id]/GiveUpDialog';import {EndReasonModal} from '@/app/(app)/projects/[id]/ReasonBoxes';
+    import GiveUpDialog from '@/components/project/GiveUpDialog';import {EndReasonModal} from '@/app/(app)/projects/[id]/ReasonBoxes';
     import LeadVerifyPanel from '@/app/(app)/projects/[id]/LeadVerifyPanel';import ColdChoiceCard from '@/app/(app)/projects/ColdChoiceCard';
     import ProposalCard from '@/components/ProposalCard';import ProposalBatch from '@/components/ProposalBatch';
     const 门 = {字:10,词:5}, 人们=[{value:'u2',label:'小张'}], 空=()=>{}, 成=async()=>({ok:true});

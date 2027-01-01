@@ -13,7 +13,7 @@ import { fmtDate, fmtDateTime } from "@/lib/utils";
 import { 空显 } from "@/lib/empty-value";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
-import { 卡内容 } from "../../projects/[id]/CustomerReadonlyCard";
+import { 卡内容 } from "@/components/project/CustomerReadonlyCard";
 import { ProjectFold } from "@/components/project/ProjectFold";
 import { 更多操作菜单, 项目菜单项们, type 项目动作键 } from "../../projects/[id]/project-menu";
 import { 两行 } from "@/components/project/menu-labels";

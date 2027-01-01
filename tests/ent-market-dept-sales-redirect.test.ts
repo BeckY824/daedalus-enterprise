@@ -35,7 +35,7 @@ vi.mock("@/app/(app)/customers/HandoverPending", () => ({ default: () => null })
 vi.mock("@/app/(app)/customers/HandoverPendingLazy", () => ({ default: () => null }));
 vi.mock("@/app/(app)/projects/ProjectsView", () => ({ default: () => null }));
 vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null }));
-vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => null }));
+vi.mock("@/components/project/SameNumberBanner", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

@@ -43,7 +43,7 @@ const 仿Next导航 = `
 const plugin = (导航 = 简导航): Plugin => ({ name: "giveup", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, 导航);
-  stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts",
+  stub(/^\.\/giveup-actions$/, 补全动作桩("src/actions/giveup-actions.ts",
     "export const 放弃线索Action=async(...a)=>{(window.__调用||(window.__调用=[])).push(a);return window.__回||{ok:true,接手人:'乙'}};" +
     "export const 放弃说明Action=async(id)=>{(window.__问||(window.__问=[])).push(id);return window.__说明||{可:false,话:'你已经在这条线索（这位客户）上记过有效沟通，不能放弃了'}};"));
   stub(/^\.\.?\/LeadAssignCard$/, "export default function C(){return null}");

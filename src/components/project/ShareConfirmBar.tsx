@@ -15,7 +15,7 @@ import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import ApproveNote from "@/components/ApproveNote";
 import { 点开即读 } from "@/lib/enterprise/notice-seen";
 import { 理由最长, 拒绝要写理由话, type 待确认行 } from "@/lib/enterprise/share-confirm-core";
-import { 共享确认同意Action, 共享确认拒绝Action } from "./share-confirm-actions";
+import { 共享确认同意Action, 共享确认拒绝Action } from "@/actions/share-confirm-actions";
 
 function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: 待确认行; 能处理: boolean; 处理后?: (话: string) => void }) {
   const router = useRouter();

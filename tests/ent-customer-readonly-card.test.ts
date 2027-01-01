@@ -23,7 +23,7 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null }));
-vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => null }));
+vi.mock("@/components/project/SameNumberBanner", () => ({ default: () => null }));
 
 import type { ReactElement } from "react";
 import { prisma } from "@/lib/prisma";
@@ -35,7 +35,7 @@ import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
 import { 仅项目可见 } from "@/lib/biz-core/project-only-customers";
-import { 打开客户只读卡Action } from "@/app/(app)/projects/[id]/readonly-card-actions";
+import { 打开客户只读卡Action } from "@/actions/project-readonly-card-actions";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 项目关联们 } from "@/lib/project/relate";

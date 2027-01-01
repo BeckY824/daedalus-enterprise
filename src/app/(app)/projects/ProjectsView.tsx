@@ -56,7 +56,7 @@ import AwaitAssignTodo from "../leads/AwaitAssignTodo";
 import { 滚法, 少动 } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
 import CountUp from "@/components/CountUp";
-import { 量变形起点, 放变形 } from "./view-morph";
+import { 量变形起点, 放变形 } from "@/components/project/view-morph";
 import { 看板要点, 三态标说明, type 三态标 } from "@/lib/biz-core/tri-state-label";
 import { 再看一列 } from "@/actions/customer-board-actions";
 import { 看板查询串, 读看板位置, 写看板位置, 刷新则清, 设看板用户 } from "@/lib/board-more-keep";

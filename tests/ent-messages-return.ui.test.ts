@@ -69,7 +69,7 @@ const plugin: Plugin = { name: "messages-return", setup(b) {
     export const 读未读通知数=async()=>0;
     export const 标已读=async(id)=>{window.__行=window.__行.map(r=>r.id===id?{...r,read:true}:r);return 0};
   `));
-  stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", "export const 放弃线索Action=async()=>({ok:true,接手人:'乙'});"));
+  stub(/^\.\/giveup-actions$/, 补全动作桩("src/actions/giveup-actions.ts", "export const 放弃线索Action=async()=>({ok:true,接手人:'乙'});"));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

@@ -3,7 +3,7 @@
  * 放变形先把这些动画撤掉再量位置；这里用假元素验顺序：撤销必须在读 getBoundingClientRect（新位置）之前。
  */
 import { afterEach, expect, it, vi } from "vitest";
-import { 放变形 } from "@/app/(app)/projects/view-morph";
+import { 放变形 } from "@/components/project/view-morph";
 
 afterEach(() => vi.unstubAllGlobals());
 

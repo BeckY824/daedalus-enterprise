@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Alert, Button, Modal, Skeleton } from "antd";
 import { CustomerLink } from "@/components/ui";
 import type { 客户只读卡, 只读卡联系人 } from "@/lib/enterprise/customer-readonly-card";
-import { 打开客户只读卡Action } from "./readonly-card-actions";
+import { 打开客户只读卡Action } from "@/actions/project-readonly-card-actions";
 import { 有值, 空显 } from "@/lib/empty-value";
 import { 记一次使用 } from "@/lib/use-count-client";
 

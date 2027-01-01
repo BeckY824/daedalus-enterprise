@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 import type { 待确认行 } from "@/lib/enterprise/share-confirm-core";
-import ShareConfirmBar from "../projects/ShareConfirmBar";
+import ShareConfirmBar from "@/components/project/ShareConfirmBar";
 
 type 结果表 = Record<string, { 话: string; 行: 待确认行 }>;
 

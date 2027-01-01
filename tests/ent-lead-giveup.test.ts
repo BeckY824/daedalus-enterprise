@@ -37,7 +37,7 @@ import {
 } from "@/lib/enterprise/lead-giveup";
 import { 读我的通知 } from "@/actions/notice-actions";
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
-import { 放弃线索Action, 放弃说明Action } from "@/app/(app)/projects/[id]/giveup-actions";
+import { 放弃线索Action, 放弃说明Action } from "@/actions/giveup-actions";
 import { 刷新页面 } from "@/lib/revalidate-safe";
 import { 估算轮到, 轮到话 } from "@/lib/enterprise/assign-eta";
 import { 读组织 } from "@/lib/biz-core/org";

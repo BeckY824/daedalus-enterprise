@@ -24,7 +24,7 @@ import { 不算提交 } from "@/lib/stale-submit";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 月日 } from "@/lib/utils";
 import { 多久以前, 通知分组 } from "@/components/NoticeBell";
-import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
+import GiveUpDialog from "@/components/project/GiveUpDialog";
 import { 豁免成了话, type 豁免次 } from "@/lib/enterprise/lead-giveup-core";
 import { 去放弃参数 } from "@/lib/biz-core/giveup-link";
 import { 其他项, 默认驳回理由 } from "@/lib/biz-core/dict-kinds";

@@ -6,7 +6,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
 import { renderToStaticMarkup } from "react-dom/server";
-import SameNumberBanner from "@/app/(app)/projects/[id]/SameNumberBanner";
+import SameNumberBanner from "@/components/project/SameNumberBanner";
 import { resetDb } from "./reset";
 import { 同号首行打码, 同号首行换回 } from "@/lib/project-core/same-number-mark";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";

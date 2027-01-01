@@ -28,7 +28,7 @@ const plugin: Plugin = { name: "stale-submit", setup(b) {
   stub(/pool-claim-actions$|customers\/pool-actions$/, 动作 + "export const 领取=async()=>({ok:true,updated:1});");
   stub(/(^|\/)proof-actions$/, `${引发}export const 列凭证Action=(...a)=>发('/list',...a),删凭证Action=async()=>({ok:true}),退回凭证Action=删凭证Action,记手续费Action=删凭证Action;`);
   stub(/notice-actions$/, 补全动作桩("src/actions/notice-actions.ts", `${引发}export const 读通知动静=()=>发('/bell'),读我的通知=()=>发('/bell'),读消息页=(...a)=>发('/bell',...a).then(()=>window.__消息数据),标已读=async()=>0,全部标已读=async()=>0,不再提醒点评进展=async()=>({ok:true}),驳回恢复申请=async()=>({ok:true});`));
-  stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
+  stub(/^\.\/giveup-actions$/, 补全动作桩("src/actions/giveup-actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

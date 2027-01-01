@@ -9,7 +9,7 @@ import CopyValue from "@/components/CopyValue";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, useRef, type CSSProperties, type ReactNode } from "react";
 import { 少动 } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
-import { 量变形起点, 放变形 } from "../projects/view-morph";
+import { 量变形起点, 放变形 } from "@/components/project/view-morph";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";

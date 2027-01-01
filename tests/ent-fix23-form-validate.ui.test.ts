@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "f23", setup(b) {
     export const listChannelInvests=async()=>({ok:true,能录:true,rows:[]});`);
   stub(/notice-actions$/, 补全动作桩("src/actions/notice-actions.ts", `export const 读我的通知=async()=>({行们:[],未读:0}),读未读通知数=async()=>0,读通知动静=async()=>({未读:0,最新:0}),标已读=async()=>0,全部标已读=async()=>0,驳回恢复申请=async()=>({ok:true});`));
   stub(/blocker-actions$/, 补全动作桩("src/actions/blocker-actions.ts", "export const 发布卡点Action=async()=>({ok:true});"));
-  stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", "export const 放弃线索Action=async()=>({ok:true});"));
+  stub(/^\.\/giveup-actions$/, 补全动作桩("src/actions/giveup-actions.ts", "export const 放弃线索Action=async()=>({ok:true});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

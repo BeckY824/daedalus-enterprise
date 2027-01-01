@@ -66,7 +66,7 @@ import { 卡名Provider, 客户详情卡点, 项目卡名 } from "@/components/p
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { useFocusLoop } from "@/components/FocusLoop";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格, 去提成卡填底价, 开右栏格 } from "./ProjectFillRequired";
-import { CustomerReadonlyCard } from "./CustomerReadonlyCard";
+import { CustomerReadonlyCard } from "@/components/project/CustomerReadonlyCard";
 import { 填法表, 客户格, type 窗外去处, type 草稿们, type 已签收格 } from "@/lib/project/required-fill";
 import ProjectStages from "./ProjectStages";
 import 只显已填 from "@/components/project/OnlyFilled";

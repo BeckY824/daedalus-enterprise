@@ -34,7 +34,7 @@ import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
 import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 import MergeHost from "@/components/customer/MergeHost"; import { 客户编号文字 } from "@/lib/customer-no";
 import { 项目详情字典们 } from "../../projects/[id]/load";
-import SameNumberBanner from "../../projects/[id]/SameNumberBanner";
+import SameNumberBanner from "@/components/project/SameNumberBanner";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/lib/biz-core/follow-history-query";
 import { 负责人候选 } from "@/lib/owners";
 import { 暂停置灰话们, 暂停可指定的人, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
@@ -93,7 +93,7 @@ import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
 import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import { AI写不了 } from "@/lib/agent/run";
 import { 别线客户页 } from "./pool-line-gate"; import { 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason"; import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
-import OutOfCoachScope from "../../projects/[id]/OutOfCoachScope";
+import OutOfCoachScope from "@/components/project/OutOfCoachScope";
 import { 客户在教练范围外 } from "@/lib/enterprise/coach-scope-notice"; import { 名字打码页, 名字打码器, 备注打码 } from "@/lib/biz-core/name-mask";
 import { 转让框料 } from "./transfer-box-data"; import { 页面计步, 页面看钟, 记页面慢步 } from "@/lib/biz-core/customer-page-timing";
 

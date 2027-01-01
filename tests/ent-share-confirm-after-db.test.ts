@@ -40,8 +40,8 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 同意, 项目待确认页, 成立后的客户 } from "@/lib/enterprise/share-confirm";
-import { 同意后去处 } from "@/app/(app)/projects/share-confirm-after";
-import { 共享确认同意Action, 共享确认拒绝Action } from "@/app/(app)/projects/share-confirm-actions";
+import { 同意后去处 } from "@/lib/enterprise/share-confirm-after";
+import { 共享确认同意Action, 共享确认拒绝Action } from "@/actions/share-confirm-actions";
 import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -157,7 +157,7 @@ describe("sharefix：项目页同意后去哪", () => {
     expect(await 项目待确认页(谁(人.A), pid, 在(周六十点, 分))).toBeNull();
   });
   it("守门：条上只有项目页（没传 处理后）才按去处跳；首页传了 处理后 的照旧原地换文字；页面老链接兜底", () => {
-    const bar = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/projects/ShareConfirmBar.tsx"), "utf8");
+    const bar = fs.readFileSync(path.join(process.cwd(), "src/components/project/ShareConfirmBar.tsx"), "utf8");
     expect(bar).toMatch(/r\.ok && !处理后 && r\.去/);
     expect(bar).toContain("已同意，项目已成立");
     expect(bar).toMatch(/去\.push\(r\.去\)/);
