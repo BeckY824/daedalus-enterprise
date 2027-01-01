@@ -87,8 +87,7 @@ function 读(文件: string, 源: string) {
     if (ts.isRegularExpressionLiteral(e)) return 加(字面(e.text));
     if (ts.isIdentifier(e)) {
       if (公用[e.text]) return 加公用(e.text);
-      const d = 声明.get(e.text);
-      if (d) return 收(d, 内容);
+      // 先认循环变量：别处常有同名的 const（const r = await …），先找声明会拿错
       const f = 循环(e, e.text);
       if (f) {
         const x = f.expression.getText(s);
@@ -100,7 +99,10 @@ function 读(文件: string, 源: string) {
             else 收(el, 内容);
           }
         }
+        return;
       }
+      const d = 声明.get(e.text);
+      if (d) return 收(d, 内容);
       return;
     }
     if (ts.isNewExpression(e) && e.arguments?.length) {

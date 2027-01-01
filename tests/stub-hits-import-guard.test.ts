@@ -155,3 +155,11 @@ it("塞一份接错地方的桩认得出来，接对了不报", () => {
   expect(样(String.raw`/^\.\/actions$/`)).toEqual(["saveChannel"]);
   expect(样(String.raw`/channels\/ui\/actions$/`)).toEqual([]);
 });
+
+it("别处有同名 const，循环里的桩照样认得出", () => {
+  const 出 = 核用例(
+    path.join(__dirname, "x-ui.test.ts"),
+    `import { build } from "esbuild"; for (const [r, 文] of [[/^\\.\\/actions$/, "export const saveChannel=1;"]]) stub(r, 文); const r = await h(); const 入 = 'import "@/packs/channels/ui/actions"; createRoot';`,
+  )!.对不上.flatMap((x) => x.名);
+  expect(出).toEqual(["saveChannel"]);
+});
