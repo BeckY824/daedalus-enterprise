@@ -161,8 +161,8 @@ describe("[T-0747] 公海项目、下属项目打开", () => {
       案[名] = id;
       const f = await prisma.followUp.create({ data: { type: "PHONE", title: 话, content: 话, customerId: 客户, ownerId: 负责, createdAt: 天前(3) } });
       await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: id, node: "方案报价" } });
-      await prisma.projectNodeLog.create({ data: { projectId: id, userId: 人.负责人, toPhase: "商机", toNode: "方案报价", note: 话, at: 天前(5) } });
-      if (公海) await prisma.projectNodeLog.create({ data: { projectId: id, userId: 人.负责人, kind: "pool-release", toPhase: "商机", toNode: "方案报价", note: 话, at: 天前(2) } });
+      await prisma.projectNodeLog.create({ data: { projectId: id, userId: 人.负责人, toPhase: "商机", toNode: "方案报价", reason: 话, at: 天前(5) } });
+      if (公海) await prisma.projectNodeLog.create({ data: { projectId: id, userId: 人.负责人, kind: "pool-release", toPhase: "商机", toNode: "方案报价", reason: 话, at: 天前(2) } });
     }
   });
 
@@ -175,12 +175,11 @@ describe("[T-0747] 公海项目、下属项目打开", () => {
     return 以谁的身份(id, () => 读项目详情(mocks.user as never, 案[件]));
   };
 
-  // 上限按实量放宽几条
-  it.each([["普通销售", "本线公海", 99], ["主管", "本线公海", 99], ["销售管理", "本线公海", 99], ["主管", "下属项目", 99], ["销售管理", "下属项目", 99]] as const)("%s 打开%s：有内容、轮数不超过 %i", async (谁, 件, n) => {
+  // 实量 62 / 62 / 62 / 54，放宽 3 条。销售管理不是负责人的上级、也没有部门，下属项目那格是主管的
+  it.each([["普通销售", "本线公海", 65], ["主管", "本线公海", 65], ["销售管理", "本线公海", 65], ["主管", "下属项目", 57]] as const)("%s 打开%s：有内容、轮数不超过 %i", async (谁, 件, n) => {
     await 开(谁, 件);
     Object.assign(闸.s, { 开: true, 波: 0 });
     const 载 = await 开(谁, 件).finally(() => { 闸.s.开 = false; });
-    console.log("波", 谁, 件, 闸.s.波, 载.种);
     expect(载.种).toBe("有");
     expect(闸.s.波).toBeLessThanOrEqual(n);
     if (件 === "本线公海") {
@@ -192,7 +191,6 @@ describe("[T-0747] 公海项目、下属项目打开", () => {
 
   it.each(["普通销售", "主管", "销售管理"] as const)("%s 打开别线公海项目（客户也在别线公海）：只给名，不漏整号", async (谁) => {
     const 载 = await 开(谁, "别线公海");
-    console.log("别线", 谁, 载.种);
     expect(载.种).toBe("只给名");
     expect(JSON.stringify(载)).not.toContain(号);
   }, 90_000);
