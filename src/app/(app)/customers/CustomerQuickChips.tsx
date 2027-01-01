@@ -8,7 +8,7 @@ import { 三态筛选值们 } from "@/lib/biz-core/tri-state-label";
 import { 写额外筛选, 解析额外筛选 } from "@/lib/extra-filters";
 import { 久未跟进顺带, 认选项, 都认, type 筛组 } from "@/lib/quick-chips";
 import { 阶段们 } from "@/lib/project-core/stage-dict";
-import { 客户额外条目们 } from "./extra-filters";
+import { 客户额外条目们 } from "@/lib/enterprise/customer-extra-filters";
 import { 未分级 } from "@/lib/project-core/query-shared";
 import type { 停用筛选 } from "@/lib/enterprise/old-options";
 import { 读多选 } from "@/lib/multi-value";

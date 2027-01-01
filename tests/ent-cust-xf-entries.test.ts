@@ -25,7 +25,7 @@ import { 客户列表取页, 找相邻, 查询串of } from "@/app/(app)/customer
 import { 写额外筛选 } from "@/lib/extra-filters";
 import { 收客户页面筛选 } from "@/lib/ai-page-filters";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 客户额外条目们 } from "@/app/(app)/customers/extra-filters";
+import { 客户额外条目们 } from "@/lib/enterprise/customer-extra-filters";
 
 type 种 = { 名: string; 邮箱?: string; 方式: string; 电话?: string };
 const 种们: 种[] = [

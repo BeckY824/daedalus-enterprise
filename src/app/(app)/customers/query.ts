@@ -13,7 +13,7 @@ import { 取档案 } from "@/lib/customer-extra-db";
 import { 多选条件, 多选键们, 档案条件, 等级条件, 规整多选 } from "@/lib/enterprise/customer-multi-filters";
 import { 读多选 } from "@/lib/multi-value";
 import { 有规矩 } from "@/lib/house-rules";
-import { 客户额外条目们 } from "./extra-filters";
+import { 客户额外条目们 } from "@/lib/enterprise/customer-extra-filters";
 import { 取编号条件 } from "./extra-filter-sql";
 import { 解析额外筛选, 写额外筛选, 额外筛选条件 } from "@/lib/extra-filters";
 import { 分配方式字典全部名 } from "@/lib/biz-core/dict";
