@@ -16,6 +16,8 @@ import { 读日期段, 日期段界 } from "@/lib/custom-date-range";
 import { 自定义 } from "@/packs/channels/lib/channel-dash";
 import { 读渠道余额们 } from "@/packs/channels/lib/balance-read";
 import { 能录投入, 能管渠道 } from "@/packs/channels/lib/channel-stats";
+import { 能看归属名单 } from "@/packs/channels/lib/credit-access";
+import { listChannelCredits } from "@/packs/channels/ui/credit-actions";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读主渠道们 } from "@/lib/enterprise/channel-main";
@@ -126,6 +128,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
       属性选项={属性选项}
       能录={能录}
       能管={能管}
+      取归属={(await 能看归属名单(me)) ? listChannelCredits : undefined}
       看板底数={看板底数}
       看板段={段}
       创成={创成}

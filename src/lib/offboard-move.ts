@@ -16,6 +16,7 @@ import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 历任口 } from "@/packs/channel-tenure-steps";
 import { 搬归属 } from "@/lib/packs-paused";
 
 /**
@@ -55,6 +56,8 @@ export async function 离职转给接手人(
   for (const 段 of 分片(分.线索)) await tx.lead.updateMany({ where: { id: { in: 段 } }, data: { ownerId: 接手人 } });
   if (记分配) await 记交接分配(tx, 分.线索, id, 接手人, 操作人);
   for (const 段 of 分片(分.渠道)) await 搬归属(() => tx.channel.updateMany({ where: { id: { in: 段 } }, data: { channelOwnerId: 接手人 } }));
+  const 换时 = new Date();
+  for (const 渠道id of 分.渠道) await 历任口.换人(tx, 渠道id, 接手人, 操作人, 换时);
   // 主渠道负责人（迁移 118）同渠道负责人：只换主渠道这一格，下面的子渠道各按自己的负责人走（上一句），已有客户身上的渠道负责人不动
   if (分.主渠道?.length) for (const 段 of 分片(分.主渠道)) await 搬归属(() => tx.entChannelMain.updateMany({ where: { id: { in: 段 }, ownerId: id }, data: { ownerId: 接手人 } }));
   // 项目：跟着转走的客户转（团队版整体转；企业版只带他负责的、同事待分配的，同转让客户），企业版再加上他负责、挂在别人客户上的。

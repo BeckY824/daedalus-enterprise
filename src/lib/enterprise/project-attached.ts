@@ -7,8 +7,10 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段写 } from "@/lib/sql-chunk";
+import { 搬归属 } from "@/lib/packs-paused";
 import { 看已删 } from "./soft-delete-core";
 import { 异议可提, 异议待裁定, 异议待手工退回 } from "./objection-core";
+import { 撞键来访 } from "./merge-visit-clash";
 
 type Tx = Prisma.TransactionClient;
 
@@ -29,6 +31,7 @@ export const 项目附属登记: Record<string, "跟着挪" | { 不挪: string }
   Task: "跟着挪",
   EntRepeatTodo: "跟着挪",
   EntTransferObjection: "跟着挪",
+  EntChannelVisit: "跟着挪",
   ProjectCustomer: { 不挪: "项目的关联客户，跟项目 id 走；目标客户那行由换客户自己删、撤销时建回" },
   EntRequiredBlock: { 不挪: "必填拦截记录，记的是当时的客户" },
   InboundCommunicationIngest: { 不挪: "入站消息的收件记录，留在当时的客户" },
@@ -65,6 +68,10 @@ export async function 项目附属改客户(tx: Tx, projectId: string, 从: stri
       const 异议们 = (await tx.entTransferObjection.findMany({ where: 原在, select: { id: true, status: true, createdAt: true } }))
         .filter((o) => 异议没了结.includes(o.status) || (撤销 && (撤销.异议们?.includes(o.id) || o.createdAt >= 撤销.起))).map((o) => o.id);
 
+      // 渠道来访（T-1629）：撞唯一键的留在原客户，同客户合并；撤销按项目重扫，不用记进换客户日志
+      const 撞的 = new Set(await 撞键来访(tx, 到, 从));
+      const 来访们 = ids(await tx.entChannelVisit.findMany({ where: 原在, ...列 })).filter((id) => !撞的.has(id));
+
       await 分段写(沟通们, (段) => tx.followUp.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
       if (撤销?.沟通们?.length) await 分段写(撤销.沟通们, (段) => tx.followUp.updateMany({ where: { id: { in: 段 }, customerId: 从, projectNode: { is: null } }, data }));
       await 分段写(卡点们, (段) => tx.entBlocker.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
@@ -73,6 +80,7 @@ export async function 项目附属改客户(tx: Tx, projectId: string, 从: stri
       await 分段写(任务们, (段) => tx.task.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
       await 分段写(待办们, (段) => tx.entRepeatTodo.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
       await 分段写(异议们, (段) => tx.entTransferObjection.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
+      await 分段写(来访们, (段) => 搬归属(() => tx.entChannelVisit.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data })));
       return { 沟通们, 卡点们, 凭证们, 计划们, 任务们, 待办们, 异议们 };
     }),
   );

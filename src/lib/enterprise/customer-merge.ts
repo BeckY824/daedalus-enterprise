@@ -15,7 +15,7 @@
  * 第二批（合并申请、并进另一个项目）用同一张合并单：kind / parentId / approvals / status 留了口子，这里不写。
  */
 import { 表 } from "./merge-table";
-import { 还项目负责人 } from "./merge-owner-return";
+import { 还项目负责人 } from "./merge-owner-return"; import { 撞键来访 } from "@/lib/enterprise/merge-visit-clash";
 import { 客户有未裁定异议 } from "./objection-guard"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
@@ -371,7 +371,7 @@ const 改指表 = [
   ["contactMethod", "customerId"], ["customerOwnerLog", "customerId"], ["entBlocker", "customerId"],
   ["unassignedContact", "fromCustomerId"], ["customer", "referrerCustomerId"], ["customer", "attributionCustomerId"],
   ["contactCustomer", "customerId"], ["projectCustomer", "customerId"], ["entDupeHit", "customerId"],
-  ["entInvalidProof", "customerId"], ["entCustomerResearch", "customerId"], ["entCustomerBilling", "customerId"], ["entRepeatTodo", "customerId"],
+  ["entInvalidProof", "customerId"], ["entPoolInvalidLog", "customerId"], ["entCustomerResearch", "customerId"], ["entCustomerBilling", "customerId"], ["entRepeatTodo", "customerId"], ["entChannelVisit", "customerId"],
 ] as const;
 export type 改指表名 = (typeof 改指表)[number][0];
 const 改指键 = (t: string, 列: string) => `${t}.${列}`;
@@ -601,7 +601,7 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
   // 其余只改一格的
   for (const [t, 列] of 改指表) {
     if (改指键(t, 列) in 明.改指) continue;
-    明.改指[改指键(t, 列)] = await 改指(tx, t, 列, B.id, A.id, t === "customer" ? [A.id, B.id] : []);
+    明.改指[改指键(t, 列)] = await 改指(tx, t, 列, B.id, A.id, t === "customer" ? [A.id, B.id] : t === "entChannelVisit" ? await 撞键来访(tx, A.id, B.id) : []);
   }
   明.对照 = (await tx.entExternalRef.findMany({ where: { entity: "customer", targetId: B.id }, select: { id: true } })).map((x) => x.id);
   if (明.对照.length) await tx.entExternalRef.updateMany({ where: { id: { in: 明.对照 } }, data: { targetId: A.id } });

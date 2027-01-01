@@ -1,0 +1,64 @@
+/**
+ * 归属名单给页面看的行（T-1629 癸）：取数不分人，这里按看的人决定露不露客户名、项目名。只读。
+ */
+import { 读人员, 读客户, 读项目 } from "@/lib/pack-read";
+import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 看得到的客户, 露客户 } from "@/lib/project/db";
+import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 取归属名单, type 名单行 } from "./credit-load";
+
+export type 归属显示行 = {
+  键: string;
+  种类: 名单行["种类"];
+  /** 看不到这位客户时这三样和金额都是 null */
+  customerId: string | null;
+  客户名: string | null;
+  项目名: string | null;
+  /** null = 由部门分配 */
+  给: string | null;
+  给名: string | null;
+  时刻: number;
+  理由: string;
+  提示: string | null;
+  要市场管理确认: boolean;
+  金额: 名单行["金额"];
+};
+
+export async function 读归属显示名单(me: { id: string }): Promise<归属显示行[]> {
+  // 名单谁看都是同一张（含别人名下的成交），取数不按看的人缩范围
+  const 行 = await 看全部(() => 取归属名单({ 看的人: me }));
+  if (!行.length) return [];
+  const [客户们, 项目们, 人们] = await 看全部(() => Promise.all([
+    分段查([...new Set(行.map((r) => r.customerId))], (段) => 读客户("渠道").customer.findMany({
+      where: { id: { in: 段 } }, select: { id: true, name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } },
+    })),
+    分段查(行.flatMap((r) => (r.projectId ? [r.projectId] : [])), (段) => 读项目("渠道", "不限范围").project.findMany({
+      where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true },
+    })),
+    分段查([...new Set(行.flatMap((r) => (r.给 ? [r.给] : [])))], (段) => 读人员("渠道", "不限范围").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
+  ]));
+  const 可见 = await 看得到的客户(客户们.map((c) => c.id));
+  const 打 = await 名字打码器(me.id); // 服务端动作出口，页面整页打码套不到
+  const 客 = new Map(客户们.map((c) => [c.id, c]));
+  const 项 = new Map(项目们.map((p) => [p.id, p]));
+  const 人 = new Map(人们.map((u) => [u.id, u.name]));
+  return 行
+    .sort((a, b) => b.时刻 - a.时刻 || a.customerId.localeCompare(b.customerId))
+    .map((r, i) => {
+      const c = 客.get(r.customerId)!;
+      const p = r.projectId ? 项.get(r.projectId) : undefined;
+      const 露 = p ? 露客户(me, p, 可见) : 可见.has(r.customerId);
+      const 名 = (s: string) => 打.名(公海名打码(s, !!c.pool), c.id);
+      return {
+        键: String(i), 种类: r.种类,
+        customerId: 露 ? c.id : null,
+        客户名: 露 ? 名(客户显名(c)) : null,
+        项目名: 露 && p ? 名(p.name) : null,
+        给: r.给, 给名: r.给 ? 人.get(r.给) ?? "已删除的人" : null,
+        时刻: r.时刻, 理由: r.理由, 提示: r.提示 ?? null, 要市场管理确认: r.要市场管理确认, 金额: 露 ? r.金额 : null,
+      };
+    });
+}

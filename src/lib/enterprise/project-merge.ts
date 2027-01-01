@@ -20,6 +20,7 @@ import { 点名打过码 } from "./name-mask";
 import { 合并数钱, 合并已开票, 合并改写开票, 合并开票条件 } from "@/packs/guards"; import type { 钱库 } from "@/lib/pack-slots";
 export const 钱 = (db: 钱库, projectId: string) => 合并数钱(db, projectId);
 import { 类叫 } from "./project-merge-words";
+import { 挪表, 已解决 } from "./project-merge-tables";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
@@ -376,26 +377,8 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
 
 /* ───────────────────────── 执行 ───────────────────────── */
 
-const 已解决 = "已解决";
 /** 重复咨询待办因项目合并结束的状态（不再提醒、不被超时扫描加人；撤回合并还原成待选） */
 export const 待办合并结束 = "合并结束";
-/** 挪的表：Prisma 模型名 → 主键、指项目的列、额外条件 */
-const 挪表 = [
-  ["followUpProject", "followUpId", "projectId", {}],
-  ["entProjectNote", "id", "projectId", {}],
-  ["entFollowUpMark", "followUpId", "projectId", {}],
-  ["entFollowUpMeta", "followUpId", "projectId", {}],
-  ["attachment", "id", "projectId", {}],
-  ["entInvalidProof", "id", "projectId", {}],
-  ["entCoachRecording", "id", "projectId", {}],
-  ["entCoachTopic", "id", "projectId", {}],
-  ["entBlocker", "id", "projectId", { status: { not: 已解决 } }],
-  // E-850 重复咨询二选一待办（entRepeatTodo）不在这张表里，单独处理（挪重复咨询待办）：同负责人没选的跟着走，跨负责人 / A 已有待选的置「合并结束」
-  ["entExternalRef", "id", "targetId", { entity: "opportunity" }],
-  // 待办、跟进计划上选填的项目（T-1360，只用来显示）：做没做完都跟着走（T-1366）
-  ["task", "id", "tagProjectId", {}],
-  ["followPlan", "id", "tagProjectId", {}],
-] as const;
 const 去重表 = [["projectContact", "contactId"], ["projectCustomer", "customerId"]] as const;
 /*
  * 字段覆盖守卫（tests/ent-project-merge.test.ts「字段覆盖守卫」）只扫列名带 projectId 的。下面几处指项目不叫 projectId，2a 审查人工核过：
