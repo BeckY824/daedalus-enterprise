@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { 连着才刷新 } from "@/lib/refresh-online";
 import { Button, Input, Select, Tooltip } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
+import SaveButton from "@/components/SaveButton";
 import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
 import { showUndo } from "@/components/UndoBar";
@@ -126,7 +127,8 @@ function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; �
   const 稿 = useFormDraft({ 键: `发运安排:${x.id}`, 值: 改, 带回: (v) => set改((d) => ({ ...d, ...v })) });
   // 填的单号和别人安排时的不同：同「安排」，看过原单号后再点一次才盖
   const [看过单号, set看过单号] = useState<string | null>(null);
-  const 存好 = () => { 稿.存好了(); set改({}); set看过安排(null); set看过单号(null); };
+  // 只清点下去那一刻交上去的几格：存的这会儿又往格子里打的字留着
+  const 存好 = () => { 稿.存好了(); set改((现) => Object.fromEntries(Object.entries(现).filter(([格, 字]) => 字 !== 改[格 as keyof typeof 改]))); set看过安排(null); set看过单号(null); };
   const 发走 = async () => {
     const r = await 办事(x.id, () => 点已发货动作(x.id, { trackingNo: 改.单号, 看过收件: 收件串(x), ...(看过单号 ? { overwrite: true, 看过单号 } : {}) }), 存好);
     if (r && !r.ok && r.原单号) set看过单号(r.原单号);
@@ -152,6 +154,7 @@ function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; �
     const r = await 办事(x.id, () => 安排发车动作(x.id, { pickupAt: 值.到车, trackingNo: 值.单号, note: 值.备注, ...(看过安排 !== null ? { overwrite: true, 看过安排 } : {}) }), 存好);
     // 别人先安排过：提示里写着现有安排，看过后再点一次只盖这一版
     if (r && !r.ok && r.安排版本 !== undefined) set看过安排(r.安排版本);
+    return { ok: !!r?.ok };
   };
   return (
     <>
@@ -160,7 +163,8 @@ function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; �
         <Input type="datetime-local" aria-label="到车时间" value={值.到车} onChange={(e) => set改((d) => ({ ...d, 到车: e.target.value }))} />
         <Input aria-label="物流单号" placeholder="物流单号" maxLength={100} value={值.单号} onChange={(e) => set改((d) => ({ ...d, 单号: e.target.value }))} />
         <Input className="slist-note" aria-label="发运备注" placeholder="备注" maxLength={200} value={值.备注} onChange={(e) => set改((d) => ({ ...d, 备注: e.target.value }))} />
-        <Button type={x.status === "已放行" ? "primary" : "default"} loading={忙 === x.id} disabled={!!忙} onClick={() => void 安排()}>{看过安排 !== null ? "确认改成我填的" : "安排"}</Button>
+        {/* 存成了钮上出「已保存」；没成的原话写在行里，钮直接回原样（原因在别处） */}
+        <SaveButton type={x.status === "已放行" ? "primary" : "default"} disabled={!!忙} 未存={false} 原因在别处={() => true} 做={安排}>{看过安排 !== null ? "确认改成我填的" : "安排"}</SaveButton>
         {发货钮}
       </div>
     </>
