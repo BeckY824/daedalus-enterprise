@@ -1,5 +1,4 @@
 /** T-1025 删除申请处理页和首页进口：谁有键、失效和自己提的、批量、没成的逐条、拒绝必写理由、390 不撑破 */
-import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -134,7 +133,8 @@ describe("删除申请处理页", () => {
     expect((await 一行(page, "r1").innerText()).split("建错了")).toHaveLength(2);
     expect(await 一行(page, "r2").innerText()).toContain("其他");
     expect(await 一行(page, "r2").getByRole("combobox").count()).toBe(0);
-    await 选到(page, 一行(page, "r1").getByRole("combobox", { name: "改类别" }), "重复了");
+    await 一行(page, "r1").getByRole("combobox", { name: "改类别" }).click();
+    await page.locator(".ant-select-item-option", { hasText: "重复了" }).click(); // 值由上层给，这里不会显示选上
     await expect.poll(() => 调过(page)).toEqual([["改类别", "r1", "重复了"]]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.close();

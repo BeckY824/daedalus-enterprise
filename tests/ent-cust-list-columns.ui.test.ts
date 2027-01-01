@@ -394,7 +394,8 @@ it("久未跟进自定义天数：选「自定义天数…」填 45 回车写 id
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
       await page.getByRole("button", { name: /^更多筛选/ }).click();
-      await 选到(page, page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }), "自定义天数…");
+      await page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }).click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "自定义天数…" }).first().click(); // 选完格子换成填天数的框
       const 框 = page.getByRole("spinbutton", { name: "久未跟进天数" });
       await expect.poll(() => 框.evaluate((el) => document.activeElement === el), { message: `宽 ${w} 框拿到焦点` }).toBe(true);
       await 框.fill("45");
