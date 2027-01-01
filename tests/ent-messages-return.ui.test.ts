@@ -180,6 +180,14 @@ async function 翻到(page: Page, id: string) {
   return 顶(page, id);
 }
 const 点进 = (page: Page, id: string) => 行(page, id).locator(".msg-hit").click();
+/** 点进去，并回点下去那一下这一行的高度（页面记的就是这一刻的）。翻到() 量的是点之前的，慢机器上两者之间页面还可能挪 */
+async function 点进记顶(page: Page, id: string) {
+  await page.evaluate((id) => window.addEventListener("click", () => {
+    (window as unknown as { __点时顶: number }).__点时顶 = document.querySelector(`.msg-row[data-nid="${id}"]`)!.getBoundingClientRect().top;
+  }, { capture: true, once: true }), id);
+  await 点进(page, id);
+  return page.evaluate(() => (window as unknown as { __点时顶: number }).__点时顶);
+}
 const 铃 = (page: Page) => page.getByRole("button", { name: /^消息/ }).click();
 
 describe.each([1440, 390])("%i 宽", (width) => {
@@ -187,8 +195,8 @@ describe.each([1440, 390])("%i 宽", (width) => {
     const { page, context } = await 开(width);
     try {
       await 行(page, "n0").waitFor();
-      const y = await 翻到(page, "n40");
-      await 点进(page, "n40");
+      await 翻到(page, "n40");
+      const y = await 点进记顶(page, "n40");
       const 返回 = page.getByTestId("back-to-list");
       await expect.poll(() => 返回.textContent()).toBe("返回消息");
       await 返回.click();
