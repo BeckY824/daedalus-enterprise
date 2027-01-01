@@ -75,7 +75,7 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
 
   const 渠道ids = [...new Set([...访行.map((v) => v.channelId), ...客户们.map((c) => c.attributionChannelId ?? c.channelId)].filter((x): x is string => !!x))];
   const 认得 = new Set((await 分段查(渠道ids, (段) => prisma.channel.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id));
-  const 历任 = await 读历任([...认得], { entChannelTenure: prisma.entChannelTenure, entTenure: 读人员("渠道", "不限范围").entTenure as typeof prisma.entTenure });
+  const 历任 = await 读历任([...认得], { entChannelTenure: prisma.entChannelTenure, entTenure: 读人员("渠道", "不限范围").entTenure });
 
   const org = await 权限组织();
   const 会遮 = !!金额遮角色(org, 看的人.id);

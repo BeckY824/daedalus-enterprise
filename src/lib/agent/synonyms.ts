@@ -91,7 +91,7 @@ export async function 词条件(词们: string[], 企: boolean, 捞: (或: Recor
   }
   const 查 = (ws: string[]): Record<string, unknown>[] => {
     const 短 = ws.filter((w) => 缩.includes(w));
-    const 长 = ws.filter((w) => !缩.includes(w)).flatMap(含);
+    const 长: Record<string, unknown>[] = ws.filter((w) => !缩.includes(w)).flatMap(含);
     if (!短.length) return 长;
     const 对 = 短.map(整词);
     const ids = 捞到.filter((f) => 是整词(f, 对)).map((f) => f.id);

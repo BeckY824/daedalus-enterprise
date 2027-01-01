@@ -294,7 +294,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 回读 = 回读盒.值;
       const 写入 = Object.entries(落.patch).map(([键, v]) => ({ 键, 旧: 底.现值[键 as keyof typeof 底.现值], 新: 回读 ? (回读 as Record<string, string[]>)[键] : Array.isArray(v) ? v : v ? [v] : [] }));
       // 带自动推进又退不回的整次不能撤：下一步要写「找谁拖回节点」，这里按项目此刻的负责人算（写入人是负责人本人 / 系统管理员）
-      const 属行 = 推到.length || 推进 ? await prisma.project.findUnique({ where: { id: p.targetId }, select: { id: true, ownerId: true, phase: true, node: true, ...合同锁列 } }) : null;
+      const 属行 = 推到.length || 推进 ? await prisma.project.findUnique({ where: { id: p.targetId }, select: { id: true, ownerId: true, ...合同锁列 } }) : null;
       const 属 = { 合同锁: !!属行 && 合同锁着((await 改写合同列([属行]))[0]), 自己负责: !!属行?.ownerId && 属行.ownerId === me.id, 负责人名: 属行?.ownerId && 属行.ownerId !== me.id ? (await prisma.user.findUnique({ where: { id: 属行.ownerId }, select: { name: true } }))?.name ?? null : null };
       // 顺带推的是同一大阶段里的一步：整张撤回时节点一起退（T-1670）。签约、首款、订单阶段里的节点不给撤
       const 推前 = "推前" in 结 ? 结.推前 : undefined;

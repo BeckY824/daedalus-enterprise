@@ -9,7 +9,7 @@ import { 结算写, 看全部, 系统写 } from "@/lib/team-scope";
 import type { FxDeps } from "@/lib/fx/rate";
 import { 默认币种 } from "@/lib/currency";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 算固定, 固定实际提成 } from "@/packs/finance/lib/commission-db";
 import { 待固定的项目, 补固定名下 } from "@/packs/finance/lib/commission-autofix";
 import { 外币们, 补取赢单汇率 } from "@/packs/finance/lib/order-fx-db";

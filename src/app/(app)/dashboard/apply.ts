@@ -110,7 +110,7 @@ export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /*
   /** 粘贴直写第二步自动补进项目画像的（E-1084）：每项旧文 → 新文；可撤 = 操作记录里能逐项退回（带推进的退不了） */
   /** 原话对不上、没自动填的项：卡上单独一行，链到项目画像 */
   没填?: { 话: string; 项目: string };
-  自动填入?: { 项目: string; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 可撤: boolean; 撤销?: 撤销凭据 } } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 公海去?: string; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; /** add_followup 没联系人被总闸拦下（T-0727） */ 缺联系人?: import("@/lib/enterprise/follow-contact-gate-words").缺联系人; /** add_plan 改期对不上：没写，卡换上这份新标记再确认一次（T-1373） */ 改下一步?: import("@/lib/agent/plan-to-project").改下一步标记; 同款?: import("@/lib/project-core/payment-dup-type").同款回款 };
+  自动填入?: { 项目: string; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 可撤: boolean; 撤销?: 撤销凭据 } } | { ok: false; error: string; /** 这一段聊天记过了（T-1674）：卡上问要不要再记一次 */ 记过?: boolean; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 公海去?: string; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; /** add_followup 没联系人被总闸拦下（T-0727） */ 缺联系人?: import("@/lib/enterprise/follow-contact-gate-words").缺联系人; /** add_plan 改期对不上：没写，卡换上这份新标记再确认一次（T-1373） */ 改下一步?: import("@/lib/agent/plan-to-project").改下一步标记; 同款?: import("@/lib/project-core/payment-dup-type").同款回款 };
 
 /**
  * 确认一张 AI 建议卡，把它真的写进去。

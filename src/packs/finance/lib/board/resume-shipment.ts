@@ -10,10 +10,10 @@ import { 改项目 } from "@/lib/pack-write/project";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 节点序号, 是交付, 是往前推 } from "@/lib/project/nodes";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 节点序号, 是交付, 是往前推 } from "@/lib/project-core/nodes";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 已备货的备货状态 } from "@/lib/project/proj-fields";
-import { 导入进订单记号 } from "@/lib/project/settle-words";
+import { 导入进订单记号 } from "@/lib/project-core/settle-words";
 import { 备货位, 过了备货, 还要备货 } from "@/packs/finance/lib/board/shipment-gate";
 import { 有财务记录的自动建单人 as 自动建单人 } from "@/packs/finance/lib/board/has-records";
 

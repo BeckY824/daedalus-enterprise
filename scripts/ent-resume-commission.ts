@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { 载入能力开关 } from "@/lib/capability-store";
 import { 包停了 } from "@/lib/packs-off";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 查补提成, 写补提成 } from "@/packs/finance/lib/board/resume-commission";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 

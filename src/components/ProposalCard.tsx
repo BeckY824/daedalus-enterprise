@@ -718,7 +718,7 @@ function Card({
       </div>
       <div className="prop-why">{draft.reason}</div>
       {稿.提示}
-      {记过问 && state !== "done" && state !== "denied" && <ChatSeenAsk 话={记过问.话} disabled={state === "saving"} 不用={() => { set记过问(null); setState("denied"); }} 再记={() => { 定再记(); void 提交(记过问.记到客户, 记过问.首联); }} />}
+      {记过问 && <ChatSeenAsk 话={记过问.话} disabled={state === "saving"} 不用={() => { set记过问(null); setState("denied"); }} 再记={() => { 定再记(); void 提交(记过问.记到客户, 记过问.首联); }} />}
       {proposal.记过 && !记过问 && <div className="prop-why" data-testid="chat-seen">{proposal.记过}</div>}
       {能换人 && <ProposalCandidates 最初={proposal} 原={proposal.customerId!} 现={draft} 忙={state === "saving"} 换={setDraft} 自己={proposal.id} 同换={库} 带条={!批} />}
 

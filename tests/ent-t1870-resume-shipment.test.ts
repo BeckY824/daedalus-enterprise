@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { 导入进订单记号 } from "@/lib/project/settle-words";
+import { 导入进订单记号 } from "@/lib/project-core/settle-words";
 import { resetDb } from "./reset";
 
 const 根 = path.resolve(__dirname, "..");

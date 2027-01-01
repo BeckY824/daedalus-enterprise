@@ -1,6 +1,7 @@
 /** 渠道历任（T-1629 戊）：记下每一任渠道负责人从哪天到哪天。凡是写 Channel.channelOwnerId 的地方，同一个事务里调 换人 */
 import type { Prisma } from "@/generated/prisma";
 import { 事务里读 } from "@/lib/pack-read";
+import type { 只读库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 任期 } from "./credit-tenure";
 
@@ -16,7 +17,7 @@ export async function 换人(tx: Prisma.TransactionClient, channelId: string, �
  * 一批渠道的历任，按接手先后；没有记录的渠道不在表里。
  * 接手之后离过职的一律读成离职（含先换渠道、后来才离职的），时刻取接手后的第一次离职。
  */
-export async function 读历任(channelIds: string[], db: Pick<Prisma.TransactionClient, "entChannelTenure" | "entTenure">): Promise<Map<string, 任期[]>> {
+export async function 读历任(channelIds: string[], db: Pick<Prisma.TransactionClient, "entChannelTenure"> & 只读库<"entTenure">): Promise<Map<string, 任期[]>> {
   const 段们 = await 分段查(channelIds, (段) => db.entChannelTenure.findMany({ where: { channelId: { in: 段 } }, orderBy: [{ startAt: "asc" }, { createdAt: "asc" }] }));
   const 人们 = [...new Set(段们.map((r) => r.userId))];
   const 离职们 = await 分段查(人们, (段) => 事务里读("渠道", "人员", db).entTenure.findMany({ where: { userId: { in: 段 }, endAt: { not: null } }, select: { userId: true, endAt: true } }));

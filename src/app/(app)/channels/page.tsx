@@ -49,6 +49,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
         id: true, name: true, phone: true, remark: true, active: true, createdAt: true, updatedAt: true,
         attr: true, platform: true, endDate: true, createdById: true,
         mainId: true, strategies: true,
+        balanceLine: true, balanceLineCurrency: true,
         channelOwnerId: true,
         channelOwner: { select: { name: true } },
         // 挂的主渠道分类：「历史渠道」下的不进按渠道分组的统计（E-1186）
