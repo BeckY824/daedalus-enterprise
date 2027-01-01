@@ -52,6 +52,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await 等通知推完();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -246,7 +247,9 @@ describe("交接挂起兜底：系统管理员合成", () => {
     expect(发出的()).toHaveLength(0);
   });
 
-  it("08:00 那一遍（同一轮里 钟上三态提醒 + 钟上交接挂起兜底）：补跑夜扫的「已回公海」+ 每日汇总 + 交接挂起兜底，同一位系统管理员飞书只 1 条", async () => {
+  // 真钟分别停在免打扰夜里、白天：「是不是夜里」只认传进来的时刻，和跑用例的钟点无关（T-1787）
+  it.each([["夜里", 1_700_000_000_000], ["白天", 1_700_020_000_000]])("真钟在%s｜08:00 那一遍（同一轮里 钟上三态提醒 + 钟上交接挂起兜底）：补跑夜扫的「已回公海」+ 每日汇总 + 交接挂起兜底，同一位系统管理员飞书只 1 条", async (_名, 真钟) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 真钟 }); // 注入的固定时钟
     const 日 = (n: number) => 加天("2026-11-01", n);
     const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
     const 八点 = (n: number) => new Date(`${日(n)}T08:40:00+08:00`);
