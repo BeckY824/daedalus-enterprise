@@ -21,7 +21,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 读项目列表 } from "@/lib/project/list";
 import { 缺沟通of } from "@/packs/board/lib/review-extras-db";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { getBusiness } from "@/lib/business";
 import { 补建创建人, 历史分析来源 } from "@/lib/project-core/system-created";
 import { 算分期统计, 算看板底数, type 看板项目 } from "@/packs/channels/lib/channel-dash";

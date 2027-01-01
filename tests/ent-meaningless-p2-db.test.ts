@@ -344,7 +344,7 @@ describe("二期启用时刻、无效标记与统计分列", () => {
   it("报告 runQuery 的跟进次数只算有效", async () => {
     await 记跟进("客户确认下周来厂验货");
     await 记跟进("哈哈哈哈哈哈");
-    const { runQuery } = await import("@/lib/report-run");
+    const { runQuery } = await import("@/lib/agent/report-run");
     const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
     const 行 = await runQuery({ metric: "followups_count", groupBy: null, from: null, to: null }, DEFAULT_BUSINESS);
     expect(行.reduce((n, x) => n + x.value, 0)).toBe(1);

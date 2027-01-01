@@ -66,7 +66,7 @@ export { 工具结果字数上限 } from "./records-reply"; import { 记只给�
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP, LEAD_STATUSES, 是待办类型, 待办走计划话 } from "../constants";
 import { formatTimeline } from "../ai-context"; import { X读进程, X读我的进程, 沟通让出 } from "./process-notes";
-import { runQuery, type 签约组成 } from "../report-run";
+import { runQuery, type 签约组成 } from "@/lib/agent/report-run";
 import { 读统计起算日, 统计起算客户条件, 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
 import { 起算说明话, 起算时刻 } from "@/lib/enterprise/stats-start-pure";
 import { 签约组成回答, 待核数of, 指定负责人, 只列一部分, 看不到业绩的人 } from "./metric-parts";

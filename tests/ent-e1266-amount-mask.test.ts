@@ -158,7 +158,7 @@ describe("各入口接了同一处判断（读源码）", () => {
       "src/app/(app)/customers/[id]/history-data.ts",
       "src/lib/agent/tools.ts",
       "src/packs/board/lib/review-card.ts",
-      "src/lib/report-run.ts",
+      "src/lib/agent/report-run.ts",
     ]) expect(读(p), p).toContain("amount-mask");
   });
   it("客户页：遮罩在同目录 tab-money.ts 里算，page.tsx 把 能看钱的页签ids 交给 清看不到项目的金额", () => {

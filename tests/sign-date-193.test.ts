@@ -14,7 +14,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
-import { runQuery, type 签约组成 } from "@/lib/report-run";
+import { runQuery, type 签约组成 } from "@/lib/agent/report-run";
 import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 首页卡条件 } from "@/lib/project/home-cards";
 import { 存签约日期 } from "@/lib/project/sign-date-db";

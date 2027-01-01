@@ -355,7 +355,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/packs/finance/lib/board/invoice-ask-db.ts": { 处: 3, 因: "开票卡（T-1056）：三处读的是合同明细表（应收上限的分币种行）、发票表（已开）、回款表（已到账）的 amount，只作超额提醒，不是项目合同金额；项目上那一格经 合同格列 / 取项目合同金额 交给 应收of" },
     "src/packs/finance/lib/board/stage-receivable.ts": { 处: 1, 因: "付款阶段应收（T-1056）：读合同明细表生效行，按币种交给 应收of 算应收（回款口径，可多币种，order-amount 的单一展示金额表达不了）。项目上那一格经 合同格列 / 取项目合同金额" },
     "src/lib/project/list.ts": { 处: 5, 因: "后筛候选 / 取全 select（随开关带结算三列）、流失拆列（线索阶段，不是订单展示）、创建人遮钱、行映射（开着才带结算三列、创建人只读置空）" },
-    "src/lib/report-run.ts": { 处: 2, 因: "签约表 contract.amount（团队版，不是项目金额）一处；企业版按项目的 select 里 amount 与 合计金额列of(开) 并列，开着时金额走统一取法（期间口径不变）" },
+    "src/lib/agent/report-run.ts": { 处: 2, 因: "签约表 contract.amount（团队版，不是项目金额）一处；企业版按项目的 select 里 amount 与 合计金额列of(开) 并列，开着时金额走统一取法（期间口径不变）" },
     "src/lib/project/board.ts": { 处: 1, 因: "卡片类型声明" },
     "src/lib/project/required-fill.ts": { 处: 3, 因: "必填判断（T-0610）：取底价币种时把合同金额交给 订单展示金额（只取币种）一处，另两处是「合同金额 / 金额填没填」的必填判断，不展示、不合计" },
     "src/packs/finance/lib/board/refund-card.ts": { 处: 2, 因: "登记退款选「退哪笔到账」：读的是那一笔到账自己的金额（EntProjectPayment.amount），用来认是哪一笔，不是合同或项目金额；另一处（T-1526）读发票表自己的 amount，交给 发票超留下 数取消后还有几张没作废，也不是合同金额" },

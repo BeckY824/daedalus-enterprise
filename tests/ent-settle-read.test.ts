@@ -21,7 +21,7 @@ import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表 } from "@/lib/project/list";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 合计金额, 待核算数, 是无合同单, 订单展示金额含来源 } from "@/lib/project/order-amount";

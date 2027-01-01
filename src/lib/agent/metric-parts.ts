@@ -20,7 +20,7 @@ import { 未分配话 } from "./answer-totals";
 import { 数未填签约日期 } from "../project/home-cards-db";
 import { 统计起算条件, 读统计起算日 } from "../enterprise/stats-start";
 import { 起算说明话 } from "../enterprise/stats-start-pure";
-import type { 签约组成 } from "../report-run";
+import type { 签约组成 } from "@/lib/agent/report-run";
 import { 已转行键, 看不到的签约话 } from "../project/sign-stats-db";
 import { 教练用户where } from "./coach-people";
 import type { QuerySpec } from "../report-query";

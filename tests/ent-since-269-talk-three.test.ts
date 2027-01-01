@@ -15,7 +15,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 统计起算key } from "@/lib/enterprise/stats-start";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 
 const 年 = 2099;
 const 今 = new Date(Date.UTC(年, 2, 25, 4, 0, 0));

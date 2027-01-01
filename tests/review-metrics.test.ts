@@ -8,7 +8,7 @@ import { 算看板, 算看板底数, 算分期统计, 周期起点, 看板各档
 import { 项目漏斗of } from "@/packs/board/ui/overview/funnel";
 import { 线索节点of, 线索转商机of, 加总一段, type 一段留痕行, type 一段结局行 } from "@/packs/board/ui/overview/project-stats";
 import { 按id汇总, 签约总额 } from "@/packs/board/ui/overview/data";
-import { 项目起步阶段, 线索已转, 每项目取第一次 } from "@/lib/report-run";
+import { 项目起步阶段, 线索已转, 每项目取第一次 } from "@/lib/agent/report-run";
 import { 沟通有效数 } from "@/packs/board/lib/review-tabs";
 import { 排卡点分布, 排客户分布, 算回款, 回收条们, 按节点数 } from "@/lib/project/review-extras";
 import { 合计金额 } from "@/lib/project/order-amount";

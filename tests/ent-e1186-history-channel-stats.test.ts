@@ -17,7 +17,7 @@ vi.mock("@/packs/channels/ui/ChannelsView", () => ({ default: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { getBusiness } from "@/lib/business";
 import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import Page from "@/app/(app)/channels/page";

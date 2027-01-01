@@ -20,7 +20,7 @@ import { 算看板, 按主渠道算看板 } from "@/packs/channels/lib/channel-d
 import { type 主渠道行 } from "@/lib/enterprise/channel-main-core";
 import { 按主渠道汇总 } from "@/packs/channels/lib/channel-main-sum";
 import { 按人三率 } from "@/lib/enterprise/response-rates";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 补建创建人 } from "@/lib/project-core/system-created";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";

@@ -24,7 +24,7 @@ import { getBusiness, DEFAULT_BUSINESS } from "@/lib/business";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { TOOLS } from "@/lib/agent/tools";
 import { 金额没算说明 } from "@/lib/agent/recap-sign";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { 按币种合计, 合计文字 } from "@/lib/currency";
 import { 统计起算key } from "@/lib/enterprise/stats-start";
 

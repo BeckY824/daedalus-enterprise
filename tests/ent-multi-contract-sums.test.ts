@@ -30,7 +30,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 都等齐 } from "./query-log";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { runQuery, type 签约组成 } from "@/lib/report-run";
+import { runQuery, type 签约组成 } from "@/lib/agent/report-run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
