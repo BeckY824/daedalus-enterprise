@@ -43,6 +43,7 @@ import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
 import { 撤销已签收, 撤签话 } from "@/packs/finance/lib/board/shipment-unsign";
 import { 发货话 } from "@/packs/finance/lib/board/shipment-write";
+import { 撤销已发货 } from "@/packs/finance/lib/board/shipment-unship";
 import { 客户退回 } from "@/packs/finance/lib/board/shipment-return";
 import { 已签收物流状态 } from "@/lib/enterprise/dict";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
@@ -160,14 +161,57 @@ describe("撤回已签收", () => {
     expect(await 物流()).toBe("编造状态");
   });
 
-  it("取消另一批时补记的签收没记原值：按没记录算，不动物流，给提示", async () => {
+  it.each([["取消第二批"], ["第二批客户退回"]])("%s时补记的签收也记原值：撤第一批后物流回运输中、无提示", async (走法) => {
     const 一 = await 到放行(); await 发(一);
+    const 发后 = await 物流();
     const 二 = await 到放行();
+    if (走法 === "第二批客户退回") await 发(二);
     await 签(一);
-    expect((await 以(销售, () => 货.取消发货(销售, 二, "不发了", 过(2)))).ok).toBe(true);
+    expect(await 物流()).not.toBe(await 已签收名());
+    const r = await 以(销售, () => (走法 === "取消第二批" ? 货.取消发货(销售, 二, "不发了", 过(2)) : 客户退回(销售, 二, "编造退回", 过(2))));
+    expect(r.ok).toBe(true);
     expect(await 物流()).toBe(await 已签收名());
-    expect(await 撤(一)).toEqual({ ok: true, 提示: 撤签话.没记 });
+    expect(await 撤(一)).toEqual({ ok: true });
+    expect(await 物流()).toBe(发后);
+  });
+
+  it("老单没记录：不动物流，给提示", async () => {
+    const { id } = await 签好();
+    await 系统写(() => 看全部(() => prisma.auditLog.deleteMany({ where: { action: "shipment-signed-before", entityId: 项目id } })));
+    expect(await 撤(id)).toEqual({ ok: true, 提示: 撤签话.没记 });
     expect(await 物流()).toBe(await 已签收名());
+  });
+
+  it.each([["先撤签收再撤发货"], ["先撤发货再撤签收"]])("签一批、发二批，%s：终态运输中", async (次序) => {
+    const 一 = await 到放行(); await 发(一);
+    const 发后 = await 物流();
+    await 签(一);
+    const 二 = await 到放行(); await 发(二, 2);
+    const 撤发 = async () => expect((await 以(发运, () => 撤销已发货(发运, 二, 过(3)))).ok).toBe(true);
+    if (次序 === "先撤签收再撤发货") { expect(await 撤(一)).toEqual({ ok: true }); await 撤发(); }
+    else { await 撤发(); expect(await 撤(一)).toEqual({ ok: true }); }
+    expect((await 单(一)).status).toBe("已发货");
+    expect(await 物流()).toBe(发后);
+  });
+
+  it.each([["一", "二"], ["二", "一"]] as const)("两批连着撤签（先%s后%s）：第二次不误报", async (先, 后) => {
+    const 两 = await 两批签完();
+    expect(await 撤(两[先])).toEqual({ ok: true });
+    expect(await 撤(两[后])).toEqual({ ok: true });
+    expect(await 物流()).toBe(两.发后);
+  });
+
+  it("有到账冲抵的段：应收日、冲抵、到账都不动，给提示", async () => {
+    const { id } = await 签好();
+    await 系统写(() => 看全部(async () => {
+      const 款 = await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: 过(2), amount: 40, currency: "CNY", confirmedAt: 过(2) } });
+      await prisma.entPaymentAlloc.create({ data: { projectId: 项目id, paymentId: 款.id, stageId: 段id, amount: 40 } });
+    }));
+    const 账 = () => 看全部(async () => [await prisma.entProjectPayment.findMany({ where: { projectId: 项目id } }), await prisma.entPaymentAlloc.findMany({ where: { stageId: 段id } })]);
+    const 前 = await 账(), 前段 = await 段();
+    expect(await 撤(id)).toEqual({ ok: true, 提示: 撤签话.应收没动 });
+    expect(await 段()).toMatchObject({ eventAt: 前段.eventAt, dueAt: 前段.dueAt });
+    expect(await 账()).toEqual(前);
   });
 
   it("应收日按签收起算：撤了重算成空", async () => {
@@ -195,6 +239,8 @@ describe("撤回已签收", () => {
   it.each([
     ["交付结清", { result: "交付结清" }, 撤签话.结清],
     ["不在订单阶段", { phase: "商机", node: "签订合同" }, 撤签话.结束],
+    ["标了异常结局", { result: "异常状态" }, 撤签话.结束],
+    ["标了丢单", { phase: "商机", result: "丢单" }, 撤签话.结束],
   ])("%s：不给撤，卡上带原话", async (_名, data, 话) => {
     const { id } = await 签好();
     await 改项(data);
@@ -208,6 +254,17 @@ describe("撤回已签收", () => {
     expect((await 以(销售, () => 客户退回(销售, id, "编造退回"))).ok).toBe(true);
     expect(await 撤(id)).toEqual({ ok: false, error: 撤签话.退货 });
     expect(await 卡()).toEqual([{ 可撤签: false, 撤签挡: 撤签话.退货 }]);
+    await 没撤动(id);
+  });
+
+  it.each([
+    ["刚结清", { result: "交付结清" }, 撤签话.结清],
+    ["刚结束", { result: "异常状态" }, 撤签话.结束],
+    ["刚转给别人", "转让", 撤签话.谁能撤],
+  ] as const)("读完到写之间项目%s：事务里再判一次，不撤", async (_名, data, 话) => {
+    const { id } = await 签好();
+    写前.fn = () => 改项(data === "转让" ? { ownerId: 别的销售.id } : data);
+    expect(await 撤(id)).toEqual({ ok: false, error: 话 });
     await 没撤动(id);
   });
 
