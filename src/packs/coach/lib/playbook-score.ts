@@ -3,6 +3,8 @@
  * 开关、包装没装、是否切换视图由动作判；谁能打哪一边在这里判。
  */
 import { 能审打法 } from "./playbook-gate";
+import { 打法通过附言通知 } from "@/lib/enterprise/notice-playbook-approved";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 权限组织, 是系统管理员of } from "@/lib/enterprise/org";
 import { 事务, 改到, 记, 读版, 改过的人, 查真数据, 拒, 定在事务里, 本轮两边, 生效线, type 打分边, type 操作人 } from "./playbook-db";
 
@@ -24,9 +26,9 @@ export async function 打分(人: 操作人, 入: 打分入, 现在: Date): Prom
   const 意见 = 入.意见.trim();
   const 不行 = await 能打(人, 边);
   if (不行) return { ok: false, error: 不行 };
-  return 事务(async (tx) => {
+  const 定了 = await 事务(async (tx) => {
     const { 版, 条 } = await 读版(tx, 入.versionId);
-    if (边 === "把关人" && (条.authorId === 人.id || 改过的人(版).includes(人.id))) throw new 拒("自己写的要由别人审");
+    if (条.authorId === 人.id || 改过的人(版).includes(人.id)) throw new 拒("自己写的要由别人审");
     // 先占住这一版再读分：两人同时打时排队，后到的看得见先到的分，也只定稿一次
     改到(await tx.entPlaybookVersion.updateMany({ where: { id: 版.id, status: "待审", submittedAt: 入.送审于 }, data: { status: "待审" } }));
     const 错 = await 查真数据(tx, [["意见", 意见]]);
@@ -38,10 +40,14 @@ export async function 打分(人: 操作人, 入: 打分入, 现在: Date): Prom
     const 结论 = 总分 > 生效线
       ? { status: "生效过" as const }
       : { status: "没通过" as const, rejectNote: 总分 < 及格线 ? `总分 ${总分}，没通过：${两边话(把关人!.note, claude!.note)}` : `总分 ${总分}，要改：${两边话(把关人!.note, claude!.note)}` };
-    // 审的人记把关人那一位：代录 Claude 分的管理员可能正是写的人
-    const r = await 定在事务里(tx, 人, { versionId: 版.id, 送审于: 入.送审于, 能审: true }, 现在, 结论, "", 把关人!.byUserId);
-    return r.ok ? { ok: true as const, 总分 } : r;
+    // 审的人记把关人那一位；高于生效线时把关人写的意见带给提交人（T-1853 的附一句）
+    const 附言 = 结论.status === "生效过" ? 通知文字打码(把关人!.note) : "";
+    const r = await 定在事务里(tx, 人, { versionId: 版.id, 送审于: 入.送审于, 能审: true }, 现在, 结论, 附言, 把关人!.byUserId);
+    return r.ok ? { ok: true as const, 总分, ...(r.通过 ? { 通过: r.通过, 附言, 审人: 把关人!.byUserId } : {}) } : r;
   });
+  if (!定了.ok) return 定了;
+  if ("通过" in 定了 && 定了.通过) await 打法通过附言通知(定了.审人, 定了.通过, 定了.附言);
+  return { ok: true, 总分: 定了.总分 };
 }
 
 const 两边话 = (把关人: string, claude: string) => `把关人：${把关人 || "—"}；Claude：${claude || "—"}`;

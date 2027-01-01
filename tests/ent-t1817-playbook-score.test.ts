@@ -99,14 +99,24 @@ describe("打法把关打分", () => {
     expect(await raw.entPlaybookScore.count()).toBe(0);
   });
 
-  it("系统管理员自己写的那版也能代录 Claude 分，审的人记把关人", async () => {
+  it("系统管理员自己写的那版：代录 Claude 分也拒，不落行", async () => {
     await raw.entMember.update({ where: { userId: 人们.管理员.id }, data: { bizRole: "director" } });
     const r = await 存草稿(人们.管理员, { 层: "行业", 标题: "嫌交期长", 业务线: null, 阶段: null, 信号: "客户嫌慢", 怎么判断: "先问用途", 怎么说: "讲清排期", 不许说: "不承诺" }, 时(1));
     if (!r.ok) throw new Error(r.error);
     await 送审(人们.管理员, r.versionId, 时(2));
-    await 把关打(r.versionId, 95);
-    expect(await 代录(r.versionId, 95)).toEqual({ ok: true, 总分: 95 });
-    expect(await 版(r.versionId)).toMatchObject({ status: "生效过", reviewerId: 人们.把关.id });
+    await 把关打(r.versionId, 81);
+    expect(错(await 代录(r.versionId, 100))).toBe("自己写的要由别人审");
+    expect(await raw.entPlaybookScore.count()).toBe(1);
+    expect(await 版(r.versionId)).toMatchObject({ status: "待审" });
+  });
+
+  it("高于 90 生效：把关人写的意见带给提交人，没写就不发", async () => {
+    const 有话 = await 送审版();
+    await 把关打(有话.versionId, 95, "问法很实用");
+    await 代录(有话.versionId, 95);
+    const 们 = await raw.entNotice.findMany({ where: { userId: 人们.作者.id } });
+    expect(们).toHaveLength(1);
+    expect(JSON.stringify(们[0])).toContain("问法很实用");
   });
 
   it.each([-1, 101, 90.5, NaN, "95" as unknown as number])("分数 %s：拒", async (分) => {
