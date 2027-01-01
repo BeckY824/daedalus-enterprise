@@ -80,7 +80,7 @@ import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 import { 搜飞书挑客户 } from "@/packs/feishu/ui/feishu-inbox/actions";
 import { 回收站列表动作 } from "@/app/(app)/settings/trash-actions";
 import { 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
-import { loadFollowHistory, loadCustomerFeed, readFollowHistoryRow, readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
+import { loadFollowHistory, loadCustomerFeed, readFollowHistoryRow, readCustomerFeedRow } from "@/actions/follow-history-actions";
 import { 回执客户名, 回执名字 } from "@/packs/feishu/lib/feishu-receipt-names";
 import { 判项目 } from "@/packs/feishu/lib/feishu-project-pick";
 import { 要问联系人, 卡上记进程 } from "@/packs/feishu/lib/feishu-contact-pick";

@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "history-server-boundaries", setup(b) { 时间线
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/useCustomerResearch$/, "export function CustomerResearchCard(){return null} export function CustomerResearchTag(){return null}");
   stub(/^\.\/EntResearchCard$/, "export default function EntResearchCard(){return null}");
-  stub(/^\.\/follow-history-actions$/, `
+  stub(/follow-history-actions$/, `
     export async function loadFollowHistory(customerId,before){window.__requests.push({customerId,before});if(window.__fail){window.__fail=false;throw Error('QA网络中断，请重试')};
       if(window.__delay){window.__delay=false;await new Promise(r=>window.__resolve=r)};
       const rows=window.__rows[customerId].filter(x=>!before||x.occurredAt<before.occurredAt||(x.occurredAt===before.occurredAt&&x.id<before.id));return {ok:true,rows:rows.slice(0,50),hasMore:rows.length>50};}

@@ -48,7 +48,7 @@ import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
 import { 认父记录 } from "@/app/api/attachments/access";
 import { 认附件父记录 } from "@/app/api/attachments/access";
-import { loadCustomerFeed, loadFollowHistory, readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
+import { loadCustomerFeed, loadFollowHistory, readCustomerFeedRow } from "@/actions/follow-history-actions";
 import { 判沟通档, 沟通给看档, 项目给看档 } from "@/lib/biz-core/pool-line-scope";
 import { 我写的沟通 } from "@/lib/enterprise/pool-line-own-talk";
 import { 项目行地址 } from "@/lib/project/customer-detail-href";
