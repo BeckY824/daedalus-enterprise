@@ -51,7 +51,9 @@ export async function 页上挑客户写入(me: SessionUser, id: string, custome
   const 因 = await 写后未计入(id).catch(() => null);
   // 写入那一刻只看正文（单发录音正文是占位句 = 「没有文字」），附件挂完才真正算有效：现在算有效就去掉那句错的提示（T-0522）
   if (!因 && (await 页上现状算有效(id))) return { ...r, message: 去短沟通话(r.message) };
-  return 因 ? { ...r, 未计入: 因.未计入, ...(因.原文不足 !== undefined ? { 原文不足: 因.原文不足 } : {}), ...(因.没读出 ? { 原因话: 没读出未计入话 } : {}) } : r;
+  // 弹窗要说「聊天原文不足」时，写入那一刻排 AI 的那句要去掉（T-1384）；没排 AI 的旧话不动
+  const 撞话 = 因?.原文不足 !== undefined && r.message.includes(AI看意思提示.三态.replace(/^已保存。/u, ""));
+  return 因 ? { ...r, ...(撞话 ? { message: 去短沟通话(r.message) } : {}), 未计入: 因.未计入, ...(因.原文不足 !== undefined ? { 原文不足: 因.原文不足 } : {}), ...(因.没读出 ? { 原因话: 没读出未计入话 } : {}) } : r;
 }
 
 async function 页上现状算有效(入站id: string): Promise<boolean> {

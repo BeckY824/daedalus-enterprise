@@ -17,7 +17,7 @@ vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<obje
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 二期起键, 首条起键 } from "@/lib/biz-core/tri-state-quota";
+import { 二期起键, 首条起键, AI看意思提示, 短沟通话 } from "@/lib/biz-core/tri-state-quota";
 import { 未计入话of } from "@/packs/feishu/lib/feishu-short-raw";
 import { 页上挑客户写入, 页上处理入站 } from "@/packs/feishu/lib/feishu-page-flow";
 import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
@@ -310,6 +310,25 @@ describe("271-5 聊天原文太短也弹", () => {
     expect(r).toMatchObject({ 未计入: "太短", 原文不足: 10 });
     expect(await prisma.followUp.count()).toBe(1);
     expect((await 未计入话of(最近跟进)).未计入话).toBe("这条已保存，但不算有效沟通（聊天原文不足 10 个字），不会重置超时计时");
+  });
+  it.each([
+    ["三态", AI看意思提示.三态],
+    ["超时", AI看意思提示.超时],
+  ])("T-1384 原文不足 + 返回话带 AI 看意思（%s）：去掉那句，前后别的话留着", async (_名, 新话) => {
+    当前纪要 = "报价";
+    const { id, 客户 } = await 造行("选人", undefined, "客户：在吗");
+    const 句 = 新话.replace(/^已保存。/u, "");
+    const 写 = async (c: Proposal) => ({ ...(await 写卡({ n: 0 })(c)), message: `已记；${句}；后面的话` });
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写, 卡: 依赖() });
+    expect(r).toMatchObject({ ok: true, 原文不足: 10, message: "已记；后面的话" });
+  });
+  it("T-1384 原文不足但没排 AI（开关关着的旧话）：message 一个字不变", async () => {
+    当前纪要 = "报价";
+    const { id, 客户 } = await 造行("选人", undefined, "客户：在吗");
+    const 话 = `已记；${短沟通话.太短.replace(/^已保存。/u, "")}`;
+    const 写 = async (c: Proposal) => ({ ...(await 写卡({ n: 0 })(c)), message: 话 });
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写, 卡: 依赖() });
+    expect(r).toMatchObject({ ok: true, 原文不足: 10, message: 话 });
   });
   it("聊天里只有没读出字的图片 + 长纪要：也弹，写「聊天原文不足 10 个字」，跟进已存", async () => {
     当前纪要 = 长纪要;
