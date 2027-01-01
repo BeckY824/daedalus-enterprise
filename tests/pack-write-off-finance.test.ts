@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 建合同 } from "@/lib/pack-write/contract";
+import { 改附件们 } from "@/lib/pack-write/attachment";
 
 let 项目id = "";
 const 没装财务 = () => vi.stubEnv("CRM_PACKS_OFF", "财务");
@@ -25,5 +26,17 @@ describe("没装财务包", () => {
     vi.stubEnv("CRM_PACKS_OFF", "");
     await 建合同("财务", prisma, 合同());
     expect(await prisma.entProjectContract.count()).toBe(1);
+  });
+
+  it("改附件们抛错，附件没改、行数没变；装着时照常改", async () => {
+    await prisma.attachment.create({ data: { projectId: 项目id, name: "a.pdf", mime: "application/pdf", size: 1, sha256: "x" } });
+    const 挂 = () => 改附件们("财务", prisma, { projectId: 项目id }, { contractId: "编造合同" });
+    const 现状 = () => prisma.attachment.findMany({ select: { contractId: true } });
+    没装财务();
+    expect(挂).toThrow("财务包没装，不能改附件");
+    expect(await 现状()).toEqual([{ contractId: null }]);
+    vi.stubEnv("CRM_PACKS_OFF", "");
+    expect(await 挂()).toEqual({ count: 1 });
+    expect(await 现状()).toEqual([{ contractId: "编造合同" }]);
   });
 });
