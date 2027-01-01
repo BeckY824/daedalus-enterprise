@@ -13,8 +13,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 读规则行 } from "@/lib/project/org-rules-revert";
 import { 试算项目上限 } from "@/lib/project/required-trial";

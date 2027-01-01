@@ -20,7 +20,7 @@ vi.mock("@/lib/enterprise/field-perm", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 规整回款, 当前回款, 记回款, 删回款, 列回款, 合同附件后推进, 单笔上限 } from "@/packs/finance/lib/payment-db";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 let 乙: { id: string; role: string }, 丙: { id: string; role: string }, 项目id: string;

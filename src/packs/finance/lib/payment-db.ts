@@ -17,7 +17,7 @@ import { parseDateInput } from "@/lib/date-input";
 import { 是币种, 币种名, 按币种合计, type 币种合计 } from "@/lib/currency";
 import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 能管项目, 按必填推进, 带推进 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 结算开着 } from "@/lib/project-core/settle-switch";

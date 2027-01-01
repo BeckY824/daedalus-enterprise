@@ -64,15 +64,15 @@ import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 要附件佐证, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 说撞车 } from "@/lib/project/edit-seen-db";
 import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 申请入组, 批入组申请, 撤回入组申请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
-import { 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
+import { 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project-core/org-rules";
 import { 冷项目新口径开着 } from "@/lib/enterprise/cold-days";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff"; import { 回复留痕 } from "@/lib/project-core/reply-audit";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 规则表of, type 看到的规则 } from "@/lib/project/org-rules-merge"; import { 合着存组织规则, 试算组织规则 } from "@/lib/project/org-rules-save";
 import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 不能新建项目话, 只看换话 } from "@/lib/enterprise/permissions";
-import { 是历史成交无合同 } from "@/lib/project/system-created";
+import { 是历史成交无合同 } from "@/lib/project-core/system-created";
 import { 补填留痕类 } from "@/lib/project/history-deal-fill";
 import { 挡改设置, 读改权限, 能改时限的节点, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
@@ -89,7 +89,7 @@ import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
-import { 超时回收日, 超时起点, 节点超时天数, 计时起点, 记沟通要下一步时间 } from "@/lib/project/timeout";
+import { 超时回收日, 超时起点, 节点超时天数, 计时起点, 记沟通要下一步时间 } from "@/lib/project-core/timeout";
 import { 项目按必填走, 节点推进管, 按必填走, 是占位值, 还差 as 必填还差, 必填叫法 } from "@/lib/project/required";
 import { 是导入项目 } from "@/lib/project/imported-db";
 import { 字典of, 是交付 } from "@/lib/project-core/stage-dict";
@@ -1431,7 +1431,7 @@ async function 算规则参(me: { id: string; role: string }, 改: 规则改动,
   return { 改, 看到的, 范围: 能改时限的节点(org, me, 配置), 选项: { 冷新口径开: 冷项目新口径开着() } };
 }
 
-/** 企业版组织规则（持有上限等）：不是企业版改不了；谁能改见 挡组织规则，每条默认关（lib/project/org-rules.ts）。
+/** 企业版组织规则（持有上限等）：不是企业版改不了；谁能改见 挡组织规则，每条默认关（lib/project-core/org-rules.ts）。
  *  看到的 = 页面打开时的那几张表：交了就按格合进最新的，同一格被别人改过就整笔不存（org-rules-merge.ts）；存成多回合出来的 表 */
 export async function 改组织规则(改: 规则改动, 看到的?: 看到的规则) {
   try {

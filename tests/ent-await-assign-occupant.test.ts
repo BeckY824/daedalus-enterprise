@@ -20,7 +20,7 @@ import dayjs from "dayjs";
 import { 先过审核话 } from "@/lib/project/handover";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 待分配不能动 } from "@/lib/enterprise/await-assign";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";

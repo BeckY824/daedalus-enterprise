@@ -13,10 +13,10 @@ import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 
 import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 即将回收 } from "@/lib/project/timeout";
+import { 即将回收 } from "@/lib/project-core/timeout";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { dayjs } from "@/lib/utils";
 import { 已立项天数 } from "@/lib/project-core/project-fields";
 import { 回填一次 } from "@/lib/project/expected-deal";

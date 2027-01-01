@@ -13,7 +13,7 @@ let browser: Browser, 包: string;
 beforeAll(async () => {
   包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import C from '@/app/(app)/settings/ProjectSettingsTab';import {默认组织规则} from '@/lib/project/org-rules';
+    import C from '@/app/(app)/settings/ProjectSettingsTab';import {默认组织规则} from '@/lib/project-core/org-rules';
     window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><C 成员={[{id:'u1',name:'甲'},{id:'u2',name:'乙'}]} value={{角色们:[],类别们:[],
       组织规则:{...默认组织规则,节点推进:{...默认组织规则.节点推进,开:p.推进开,范围:p.范围},超时回收:{...默认组织规则.超时回收,开:p.超时开??false},公海:{...默认组织规则.公海,默认上限:3}},企业选项:null,持有:{u1:5,u2:1},提成比例:null,能改提成比例:false,时限节点:p.时限节点,
       挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></App>);`);

@@ -9,7 +9,7 @@ import { 卡点随项目换人, 挪认领, 转让接手理由 } from "@/lib/proj
 import { 重复待办随项目换人 } from "@/lib/enterprise/repeat-todo-owner";
 import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 将回收提醒跟着换人, 转让痕 } from "@/lib/project/db";
-import { 将回收提醒头, 是将回收提醒 } from "@/lib/project/timeout";
+import { 将回收提醒头, 是将回收提醒 } from "@/lib/project-core/timeout";
 import { 标接手带来, 跟着客户痕, 离职交接痕 } from "@/lib/project/carry-tasks";
 import { 记换负责人, 公海前负责人们, type 换负责人种类 } from "@/lib/owner-log-db";
 import { 换负责人 } from "@/lib/project-core/owner-write";

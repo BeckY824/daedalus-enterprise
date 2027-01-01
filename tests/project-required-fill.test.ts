@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { 必填项们, 还差, 占位值们, type 必填项, type 必填数据 } from "@/lib/project/required";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import {
   填法表, 归类, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 存完怎么走, 按目录排, 要带出单号,
   type 补齐项目, type 草稿值, type 窗里环境,

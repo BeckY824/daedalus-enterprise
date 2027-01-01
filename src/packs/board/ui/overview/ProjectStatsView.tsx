@@ -27,7 +27,7 @@ import type { 客户分布 } from "@/lib/project/review-extras";
 import { 字典of, 结局叫法, 后售培育名, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
 import { 带批次 } from "@/lib/project-core/import-batch";
 import { 带统计起算, 带汇总标 } from "@/lib/enterprise/stats-start-pure";
-import { 已排除历史导入字 } from "@/lib/project/system-created";
+import { 已排除历史导入字 } from "@/lib/project-core/system-created";
 
 /** 按人金额下面那行「含待核 N 单」；没有不出 */
 const 待核行 = (n?: number) => (n ? <div className="muted" data-testid="owner-amount-pending">{待核旁注(n)}</div> : null);

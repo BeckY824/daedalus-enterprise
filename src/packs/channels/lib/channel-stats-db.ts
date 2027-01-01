@@ -22,7 +22,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 列表里的项目, 公海名单条件 } from "@/lib/project/list";
 import { 算分期统计, type 分期统计, type 看板区间 } from "@/packs/channels/lib/channel-dash";
-import { 是补建, 不进统计, 补建批次 } from "@/lib/project/system-created";
+import { 是补建, 不进统计, 补建批次 } from "@/lib/project-core/system-created";
 import { 待认领的ids } from "@/lib/project/pending-claim-db";
 import { 合计金额, 待核算数, 订单展示金额含来源, 结算金额列 } from "@/lib/project/order-amount";
 import { 换合同合计 } from "@/lib/project/contracts-db";

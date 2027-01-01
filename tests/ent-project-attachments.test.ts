@@ -116,7 +116,7 @@ describe("企业版项目附件：看 = 看得到项目，传 / 删 = 能改项�
 
   it("节点必填配了「合同附件」：传别的不推；传合同附件那一下就推，回 自动推到", async () => {
     const { setSetting, invalidateSettingsCache } = await import("@/lib/settings");
-    const { 默认组织规则 } = await import("@/lib/project/org-rules");
+    const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     const 节点 = async () => (await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).node;
     const 起 = await 节点();
     await setSetting("orgRules", { ...默认组织规则, 节点推进: { 开: true, 必填: { [起]: ["合同附件"] } } });
@@ -157,7 +157,7 @@ describe("企业版项目附件：看 = 看得到项目，传 / 删 = 能改项�
 
   it("节点必填配了「项目方案」：只有合同附件不推；传项目方案那一下就推", async () => {
     const { setSetting, invalidateSettingsCache } = await import("@/lib/settings");
-    const { 默认组织规则 } = await import("@/lib/project/org-rules");
+    const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     const 节点 = async () => (await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).node;
     const 起 = await 节点();
     await setSetting("orgRules", { ...默认组织规则, 节点推进: { 开: true, 必填: { [起]: ["项目方案"] } } });
@@ -172,7 +172,7 @@ describe("企业版项目附件：看 = 看得到项目，传 / 删 = 能改项�
 
   it("验收报告（M-必填-11）：tag=验收报告 记成验收报告、单独一格；节点必填配了「验收报告」，传别的不推，传验收报告那一下就推", async () => {
     const { setSetting, invalidateSettingsCache } = await import("@/lib/settings");
-    const { 默认组织规则 } = await import("@/lib/project/org-rules");
+    const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     const 节点 = async () => (await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).node;
     const 起 = await 节点();
     await setSetting("orgRules", { ...默认组织规则, 节点推进: { 开: true, 必填: { [起]: ["验收报告"] } } });

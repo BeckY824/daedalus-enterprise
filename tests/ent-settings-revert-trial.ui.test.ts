@@ -13,7 +13,7 @@ let browser: Browser, bundle: string;
 beforeAll(async () => {
   bundle = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import T from '@/app/(app)/settings/ProjectSettingsTab';import {默认组织规则} from '@/lib/project/org-rules';
+    import T from '@/app/(app)/settings/ProjectSettingsTab';import {默认组织规则} from '@/lib/project-core/org-rules';
     const 动 = (n) => async (...a) => { (window.__calls ??= []).push([n, a]); return window.__act?.(n, ...a) ?? { ok: true }; };
     window.fetch = async (u, i) => new Response(JSON.stringify(await 动('试算必填Action')(JSON.parse(i.body).必填)));
     let root;window.__render=({__无试算=false,__无回退=false,__不能回=undefined,...p})=>(root??=createRoot(document.getElementById('root'))).render(<ConfigProvider locale={zhCN}><App><T 成员={[]} value={{角色们:[],类别们:[],企业选项:null,持有:{},提成比例:null,能改提成比例:false,

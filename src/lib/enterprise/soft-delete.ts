@@ -18,7 +18,7 @@ import { dayjs } from "../utils";
 import { 看全部, 恢复写 } from "../team-scope";
 import { 分段写, 分段查, 分片 } from "../sql-chunk";
 import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
-import { 系统 } from "../project/timeout";
+import { 系统 } from "../project-core/timeout";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions";

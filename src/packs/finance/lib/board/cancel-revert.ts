@@ -14,7 +14,7 @@ import { 读组织于 } from "@/lib/enterprise/org";
 import { 字典of, 结局叫法, 是交付 } from "@/lib/project-core/stage-dict";
 import { 取消类别 } from "@/lib/project/finance-board/states";
 import { 分 } from "@/packs/finance/lib/board/money";
-import { 规整组织规则 } from "@/lib/project/org-rules";
+import { 规整组织规则 } from "@/lib/project-core/org-rules";
 import type { 包库型 } from "@/lib/pack-db";
 
 const 异常 = "异常状态";

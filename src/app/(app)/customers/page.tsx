@@ -51,7 +51,7 @@ import { 删除挡 } from "@/lib/enterprise/soft-delete";
 import { 客户项目概况们 } from "@/lib/project/customer-list-projects";
 import { 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
 import { 抬头节点们, 只留看得见的项目名 } from "@/lib/enterprise/customer-title";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { cookies } from "next/headers";
 import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { 项目页, type 项目页参数 } from "../projects/board-page";

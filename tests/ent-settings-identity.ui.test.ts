@@ -16,7 +16,7 @@ let browser: Browser, 页包: string, 卡包: string;
 beforeAll(async () => {
   页包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import V from '@/app/(app)/settings/SettingsView';import {默认三态规则} from '@/lib/project/org-rules';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import V from '@/app/(app)/settings/SettingsView';import {默认三态规则} from '@/lib/project-core/org-rules';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     window.__act=window.__act??((n)=>n==='设系统管理员'||n==='找总管理开通'?{ok:true}:(()=>{throw new Error('不测')})()); // 一页连续后别的段（开关总览、回收站、导入记录…）滚近了也会挂、会去读数据：只放行本文件要测的动作，其余抛错（各段的读取都有 catch → 读不到），别拿 {ok:true} 当列表
     window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><V business={DEFAULT_BUSINESS} {...p} 客户回收={p.客户回收===true?{三态:默认三态规则,挡:p.只读?'只有系统管理员能改':null,占位词:null}:null}/></App>);`);
   卡包 = await 打包(`

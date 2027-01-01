@@ -29,7 +29,7 @@ import { 要按方向指定 } from "@/lib/enterprise/assign-direction-pick";
 import { 定时分配扫一遍, 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 import { 超时转令牌, 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 走重复咨询分支 } from "@/lib/enterprise/repeat-inquiry-v1-run";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { 北京日 } from "./helpers/beijing-date";

@@ -71,7 +71,7 @@ afterEach(async () => {
 
 import { 客户收回事件们, 项目收回事件们, 取客户冷却, 取项目冷却, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 冷却设置键, 默认冷却设置, type 冷却设置 } from "@/lib/enterprise/return-cooldown";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 
 const 设置 = (补: Partial<冷却设置> = {}): 冷却设置 => ({ ...默认冷却设置, ...补 });
 const 项目 = async (customerId: string, ownerId: string) => (await raw.project.create({ data: { name: `项目${++序}`, customerId, ownerId, creatorId: ownerId } })).id;

@@ -35,7 +35,7 @@
 import { 公海评级钟一遍 } from "@/lib/enterprise/pool-rating-db";
 import { getBusiness } from "../business";
 import { 公海超时收回明细, type 超时收回明细 } from "./db";
-import { 系统 } from "./timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";
 import { 钟上到期提醒明细, type 到期提醒明细 } from "@/lib/enterprise/due-notice";
 import { 作废失效分错线, 钟上分错线提醒 } from "@/lib/enterprise/line-fix";

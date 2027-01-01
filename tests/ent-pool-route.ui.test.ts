@@ -28,7 +28,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import Settings from '@/app/(app)/settings/ProjectSettingsTab';
-    import {默认卡点默认} from '@/lib/project-core/blocker-rules';import {默认组织规则} from '@/lib/project/org-rules';
+    import {默认卡点默认} from '@/lib/project-core/blocker-rules';import {默认组织规则} from '@/lib/project-core/org-rules';
     const root=createRoot(document.getElementById('root'));
     window.__render=(开)=>root.render(<App><div style={{maxWidth:640,padding:16}}><Settings 成员={[]} value={{角色们:[],类别们:[],组织规则:开?默认组织规则:null,持有:{},企业选项:null,卡点默认:默认卡点默认,提成比例:null,能改提成比例:false,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></div></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

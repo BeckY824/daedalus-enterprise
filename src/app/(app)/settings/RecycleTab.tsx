@@ -21,7 +21,7 @@ import { 三态存占位词, 三态存敷衍词, 三态开驻场暂缓, 三态�
 import { 三态预览填错撤销 } from "./onsite-preview-actions";
 import type { 驻场暂缓行 } from "@/lib/enterprise/tri-state-onsite";
 import type { 填错影响 } from "@/lib/enterprise/tri-state-onsite-past";
-import { 进公海最小, type 三态规则, type 三态天数 } from "@/lib/project/org-rules";
+import { 进公海最小, type 三态规则, type 三态天数 } from "@/lib/project-core/org-rules";
 import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
 import { dayjs } from "@/lib/utils";
 import { 月日 } from "@/lib/settings-pack-words";

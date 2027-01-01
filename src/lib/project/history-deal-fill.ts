@@ -8,7 +8,7 @@
  */
 import type { PrismaClient } from "@/generated/prisma";
 import { 分段查 } from "@/lib/enterprise/tri-state-db";
-import { 历史成交无合同来源 } from "./system-created";
+import { 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 客户编号文字 } from "@/lib/customer-no";
 
 export const 补填留痕类 = "历史成交补填合同金额";

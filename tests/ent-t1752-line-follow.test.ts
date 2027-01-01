@@ -32,7 +32,7 @@ import { 读冷项目列表 } from "@/lib/enterprise/cold-choice-list";
 import { 冷项目三选一开关, 记三选一 } from "@/lib/enterprise/cold-choice";
 import { 注入开关读取 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { beijingDay } from "@/lib/business-clock";
 
 const 天 = 86_400_000;

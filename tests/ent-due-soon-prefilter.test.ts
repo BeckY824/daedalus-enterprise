@@ -20,8 +20,8 @@ import { 即将逾期, 即将逾期粗筛, 即将逾期紧筛 } from "@/lib/proj
 import { 即将逾期的项目 } from "@/lib/project/home-cards-db";
 import { 将回公海of } from "@/packs/board/lib/review-extras-db";
 import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "@/lib/project/db";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
-import { 存组织规则 } from "@/lib/project/org-rules-store";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
+import { 存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { dayjs } from "@/lib/utils";
 

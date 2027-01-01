@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db";
 import { 看板推进预检, 补填项目底价 } from "@/app/(app)/projects/actions";
 import { 商机漏底价 } from "@/packs/finance/lib/base-price-required";

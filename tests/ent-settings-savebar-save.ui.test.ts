@@ -15,7 +15,7 @@ const 入口 = `import React, {useState} from 'react';import {createRoot} from '
   import Biz from '@/app/(app)/settings/BusinessSettingsTab';import {DEFAULT_BUSINESS} from '@/lib/business-config';
   import Feishu from '@/packs/feishu/ui/settings/FeishuConnectCard';
   import Ai from '@/app/(app)/settings/AiSettingsTab';import {PROVIDERS} from '@/lib/providers';
-  import Recycle from '@/app/(app)/settings/RecycleTab';import {默认三态规则} from '@/lib/project/org-rules';
+  import Recycle from '@/app/(app)/settings/RecycleTab';import {默认三态规则} from '@/lib/project-core/org-rules';
   const 挂 = (内) => { const 根 = createRoot(document.getElementById('root')); 根.render(<App><浮条在.Provider value>{内}<SaveBar/></浮条在.Provider></App>); return 根; };
   const 各页 = {
     打分() { // 假服务端：权重共用一个版本号，交来的版本对不上就拒

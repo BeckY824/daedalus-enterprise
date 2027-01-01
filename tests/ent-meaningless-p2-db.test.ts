@@ -42,7 +42,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 三态夜扫, 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 二期起键 } from "@/lib/enterprise/tri-state-quota";

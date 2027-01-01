@@ -40,7 +40,7 @@ import { 复盘概况排 } from "@/packs/board/ui/overview/ReviewSummary";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { query_records说明, TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 历史分析来源 } from "@/lib/project/system-created";
+import { 历史分析来源 } from "@/lib/project-core/system-created";
 import dayjs from "dayjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

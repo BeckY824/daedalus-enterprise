@@ -8,7 +8,7 @@ import { beijingDay } from "@/lib/business-clock"; import { 事务里读 } from 
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 事务里读组织规则 } from "@/lib/project/org-rules-store";
+import { 事务里读组织规则 } from "@/lib/project-core/org-rules-store";
 import { 读产品需求 } from "@/lib/project/profile-rules";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 请求内记住 } from "@/lib/request-memo";

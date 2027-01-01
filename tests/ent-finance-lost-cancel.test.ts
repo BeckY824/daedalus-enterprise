@@ -24,7 +24,7 @@ import { 登记话 } from "@/packs/finance/lib/board/refund-new";
 import { 取消话 } from "@/packs/finance/lib/board/cancel-db";
 import { 读退款卡 } from "@/packs/finance/lib/board/refund-card";
 import { 读财务挂载 } from "@/packs/finance/ui/projects/id/finance/load";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
 import * as 动 from "@/packs/finance/ui/projects/id/finance/refund-actions";
 import { 改项目节点, 看板推进预检 } from "@/app/(app)/projects/actions";

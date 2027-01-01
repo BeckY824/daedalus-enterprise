@@ -49,7 +49,7 @@ import { 自动掉公海 } from "@/lib/pool-db";
 import { 公海超时收回 } from "@/lib/project/db";
 import { 单项目客户跟进公海 } from "@/lib/enterprise/pool-link";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };

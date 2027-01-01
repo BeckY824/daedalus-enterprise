@@ -35,7 +35,7 @@ import { 三态夜扫, 三态扫过键, 收三态客户, 写一批, 公海状态
 import { 钟上三态提醒, 三态提醒水位键 } from "@/lib/enterprise/tri-state-notice";
 import { 继续持有, 暂缓回收动作 } from "@/lib/enterprise/tri-state-hold";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 删被撤的换负责人记录, 记换负责人 } from "@/lib/owner-log-db";

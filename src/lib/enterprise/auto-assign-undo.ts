@@ -24,7 +24,7 @@ import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
 import { 分配方式叫法 } from "@/lib/enterprise/dict";
-import { 是将回收提醒 } from "@/lib/project/timeout";
+import { 是将回收提醒 } from "@/lib/project-core/timeout";
 import { 退已分 } from "./restore-count";
 import { 撤转让前查移交 } from "./transfer-recheck";
 import { 分段写 } from "@/lib/sql-chunk";

@@ -14,7 +14,7 @@ import { 带出下一步 } from "./follow-next-step";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { recordAudit } from "@/lib/audit";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 规则开着 } from "./rules";
 import { 读组织于 } from "./org";
 import { 分段查 } from "@/lib/sql-chunk";

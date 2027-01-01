@@ -37,7 +37,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 读客户历史, 读项目历史, 读项目历史们 } from "@/app/(app)/customers/[id]/history-actions";
 import { 历史变更摘要, 客户页可看项目, 状态记不记 } from "@/app/(app)/customers/[id]/history-data";
 import type { 历史行, 历史游标 } from "@/app/(app)/customers/[id]/history-types";

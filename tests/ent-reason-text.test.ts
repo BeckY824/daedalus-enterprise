@@ -8,7 +8,7 @@ import { 核手填原因, 手填原因缺话, 原因门槛of, 原因来源们, �
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 首条字数键, 首条词数键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
 import { 拆退回原因 } from "@/lib/enterprise/unified-pool";
-import { 回收原因前缀 } from "@/lib/project/timeout";
+import { 回收原因前缀 } from "@/lib/project-core/timeout";
 import { 保留回收原因, 保留回收原因话, 已撤回收原因话 } from "@/lib/enterprise/dict-kinds";
 import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 现状放行新增, 能力表, 能力层级, 轻量预设 } from "@/lib/capability";

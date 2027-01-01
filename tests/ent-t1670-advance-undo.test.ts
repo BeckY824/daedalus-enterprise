@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { DEFAULT_BUSINESS, type BusinessConfig } from "@/lib/business-config";
 import { 改项目画像 } from "@/lib/project/profile";
 import { 改节点 } from "@/lib/project/db";

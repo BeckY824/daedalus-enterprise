@@ -52,7 +52,7 @@ import { 验证中不能改派, 客户有验证中线索 } from "@/lib/project/l
 import { 分配通知, 分配后估算推送, 收回自动分配通知, 同事待分配随客户通知, type 分配条, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 收回市场改分通知 } from "@/lib/enterprise/notice-recall";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 待认领条件 } from "@/lib/project/pending-claim";
 import { 超上限n, 算一个持有含待认领, 记转让, 将回收提醒跟着换人, 勾掉将回收提醒 } from "@/lib/project/db";
 import { 单项目客户跟着领, 领项目连带超上限, 客户整包出公海 } from "@/lib/enterprise/pool-link";

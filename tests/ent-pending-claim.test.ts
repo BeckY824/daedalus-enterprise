@@ -12,10 +12,10 @@ import { 取补建起点, 取卡着起点, 取卡着建于起点, 取小标上�
 import { invalidateSettingsCache, setSetting, 设置原值们 } from "@/lib/settings";
 import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 待认领的ids, 各人待认领数 } from "@/lib/project/pending-claim-db";
-import { 补建批次 } from "@/lib/project/system-created";
+import { 补建批次 } from "@/lib/project-core/system-created";
 import { 数新线索 } from "@/lib/project/list";
 import { 首页卡条件 } from "@/lib/project/home-cards";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";

@@ -16,7 +16,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 回收站副手键 } from "@/lib/enterprise/org";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 超上限标记 } from "@/lib/enterprise/market-transfer";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 读发货进度 } from "@/packs/finance/lib/board/ship-steps";
 import { 公海页主体 } from "@/app/(app)/pool/pool-body";
 import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";

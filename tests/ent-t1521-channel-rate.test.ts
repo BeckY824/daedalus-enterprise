@@ -22,7 +22,7 @@ import { 按主渠道汇总 } from "@/packs/channels/lib/channel-main-sum";
 import { 按人三率 } from "@/lib/enterprise/response-rates";
 import { runQuery } from "@/lib/report-run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 补建创建人 } from "@/lib/project/system-created";
+import { 补建创建人 } from "@/lib/project-core/system-created";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 
 // 时钟：取 100 天前那个季度的第二个月 15 日当「今天」，本月、季初那个月、更早三段一定分得开

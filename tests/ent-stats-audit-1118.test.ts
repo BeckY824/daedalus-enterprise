@@ -23,7 +23,7 @@ import { 读项目列表 } from "@/lib/project/list";
 import { 缺沟通of } from "@/packs/board/lib/review-extras-db";
 import { runQuery } from "@/lib/report-run";
 import { getBusiness } from "@/lib/business";
-import { 补建创建人, 历史分析来源 } from "@/lib/project/system-created";
+import { 补建创建人, 历史分析来源 } from "@/lib/project-core/system-created";
 import { 算分期统计, 算看板底数, type 看板项目 } from "@/packs/channels/lib/channel-dash";
 import { 名单链接, 公海名单链接, type 统计用项目 } from "@/packs/channels/lib/channel-stats";
 import { 字典of } from "@/lib/project-core/stage-dict";

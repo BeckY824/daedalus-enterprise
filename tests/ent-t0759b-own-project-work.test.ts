@@ -44,7 +44,7 @@ import { 做项目卡 } from "@/lib/agent/apply-project";
 import { getBusiness } from "@/lib/business";
 import { 附件文件 } from "@/lib/attachments";
 import { 字典of } from "@/lib/project-core/stage-dict";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 const 此刻 = new Date(1_700_000_000_000); // 注入的固定时钟

@@ -10,7 +10,7 @@ import { 不是同号留痕 } from "@/lib/enterprise/same-number-mark";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import type { 组织 } from "@/lib/enterprise/org";
-import { 系统 as 系统操作人, 超时自动转理由 } from "@/lib/project/timeout";
+import { 系统 as 系统操作人, 超时自动转理由 } from "@/lib/project-core/timeout";
 import { 复盘列表每页, 夹页 } from "@/packs/board/lib/review-tabs";
 import { 最近几周, 拼人行, 收到这一组, 看得到的组们, 组长of, type 周, type 周计数, type 有效沟通数 } from "@/packs/board/lib/eff-talk";
 import { dayjs } from "@/lib/utils";

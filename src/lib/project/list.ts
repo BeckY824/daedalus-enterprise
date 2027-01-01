@@ -15,13 +15,13 @@ import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 页面字典 } from "@/lib/enterprise/dict";
 import { 状态选项们 } from "@/lib/enterprise/status-dict";
-import { 即将回收 } from "./timeout";
+import { 即将回收 } from "@/lib/project-core/timeout";
 import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含待核, 订单展示金额含来源, 结算金额列, 计入别币 } from "./order-amount";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 换合同合计 } from "./contracts-db";
 import { SQL_每段, 分片, 分段查 } from "@/lib/sql-chunk";
-import { 生效组织规则 } from "./org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { dayjs } from "@/lib/utils";
 import { 已立项天数 } from "@/lib/project-core/project-fields";
 import { 回填一次 } from "./expected-deal";
@@ -50,7 +50,7 @@ import { 待认领的ids } from "./pending-claim-db";
 import { 认待认领筛 } from "@/lib/enterprise/pending-claim-remind-core";
 import { 待认领筛条件 as 待认领筛条件of, 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
 import { 历史待补的ids, 历史待补列表条件 } from "./import-history-db";
-import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "./system-created";
+import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 读批次, 批次参数, 批次条件 } from "@/lib/project-core/import-batch";
@@ -119,7 +119,7 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
   /** 创建时间（11-11，渠道页点数字进来要按时间分）：两个日历日，两头都算，北京日界线（custom-date-range.ts 创建时间段） */
   createdFrom?: string; createdTo?: string;
   /**
-   * onlyNew=1：从「新建」类的数点进来的（渠道看板 / 渠道列表分档，channel-stats.ts 带时段）：按创建时间筛时排掉补建的项目（project/system-created.ts），
+   * onlyNew=1：从「新建」类的数点进来的（渠道看板 / 渠道列表分档，channel-stats.ts 带时段）：按创建时间筛时排掉补建的项目（project-core/system-created.ts），
    * 条数和卡上一致。自己在「更多筛选」里选创建时间的不带它，照旧不排
    */
   onlyNew?: string;

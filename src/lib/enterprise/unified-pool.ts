@@ -27,7 +27,7 @@
 import { 自动理由 } from "@/lib/pool";
 import { 跟进范围算, 跟进中 } from "./pool-follow-filter";
 import { 阶段们, 企业版字典, 阶段与进程 } from "@/lib/project-core/stage-dict";
-import { 回收原因前缀 } from "@/lib/project/timeout";
+import { 回收原因前缀 } from "@/lib/project-core/timeout";
 import { 看成客户编号 } from "@/lib/customer-no";
 import { 拆搜索词 } from "@/lib/search-terms";
 import { 公海名中词, 公海分段名中 } from "@/lib/pool-phone-mask";
@@ -66,7 +66,7 @@ const 排序白名单 = new Set<string>([...排序们.flatMap((o) => [o.value, `
 
 /** 离职交接放进来的那两句（lib/offboard-db.ts）。这里抄一份不引过来：那边引了 prisma，浏览器用不了 */
 export const 离职理由们: readonly string[] = ["成员停用，放进公海", "成员停用，放回项目公海", "成员停用，从回收站恢复时放进公海"];
-/** 超时回收在项目留痕里记的操作人（lib/project/timeout.ts 系统） */
+/** 超时回收在项目留痕里记的操作人（lib/project-core/timeout.ts 系统） */
 export const 系统操作人 = "system";
 
 const 是自动理由 = (reason: string) => /^\d+ 天没跟进，自动放进公海$/.test(reason) || reason === 自动理由(0);

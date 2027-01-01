@@ -273,7 +273,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
 
   it("超时回收进公海：没发出的录音给录的人一条通知「没发出的录音 1 天后删」", async () => {
     const { 公海超时收回 } = await import("@/lib/project/db");
-    const { 默认组织规则 } = await import("@/lib/project/org-rules");
+    const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
     invalidateSettingsCache();
     const 今 = 拨钟();
@@ -348,7 +348,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
 
   it("超时回收把客户也带进公海：名下跟着进的别的项目，录音的人一样收到通知", async () => {
     const { 公海超时收回 } = await import("@/lib/project/db");
-    const { 默认组织规则 } = await import("@/lib/project/org-rules");
+    const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
     invalidateSettingsCache();
     const 原 = 公海规则.单项目客户跟着进公海;
@@ -369,8 +369,8 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
 
   it("超时回收进公海也清组员（快照记在系统名下）", async () => {
     const { 公海超时收回 } = await import("@/lib/project/db");
-    const { 默认组织规则 } = await import("@/lib/project/org-rules");
-    const { 系统 } = await import("@/lib/project/timeout");
+    const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
+    const { 系统 } = await import("@/lib/project-core/timeout");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
     invalidateSettingsCache();
     const 今 = new Date();

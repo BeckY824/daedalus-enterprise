@@ -41,7 +41,7 @@ import { 企划线索计数key, 月份, 计不计数 } from "@/lib/enterprise/le
 import { 写流转线 } from "@/lib/enterprise/flow-line";
 import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 持有上限起点, 写前核上限, 整批或不做 } from "@/lib/project/db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db"; import { 出口C缺手机号 } from "@/lib/enterprise/repeat-wa-phone";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
@@ -49,7 +49,7 @@ import { 号码撞上, 写进现有项目带渠道 } from "@/lib/enterprise/dupe
 import { 走重复咨询分支, 沉睡会收回, 记沉睡材料, 沉睡记录首行, 沟通没写成话, 通知补记, 沉睡材料段, 沟通没写成记号, 只记来访 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 import { 客户引 } from "@/lib/enterprise/customer-title";
-import { 重复咨询来源 } from "@/lib/project/system-created";
+import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import { getBusiness } from "@/lib/business";
 import type { 可选渠道 } from "@/components/ChannelPicker";
 import type { 查重领取沟通 } from "./pool-actions";

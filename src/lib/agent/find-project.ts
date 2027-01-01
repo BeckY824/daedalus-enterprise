@@ -12,7 +12,7 @@ import { 记客户 } from "@/lib/enterprise/name-mask";
 import { 比项目名 } from "./same-name-read";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 看得到的客户, 露客户 } from "@/lib/project/db";
-import { 是历史分析, 是仅记录用, 来源字 } from "@/lib/project/system-created";
+import { 是历史分析, 是仅记录用, 来源字 } from "@/lib/project-core/system-created";
 import { 项目名关键词条件 } from "./pool-line-filter";
 import { 名字在别处, 像号码, type 别处命中, type 找人结果 } from "./find-name";
 import type { ToolContext } from "./tool-context";

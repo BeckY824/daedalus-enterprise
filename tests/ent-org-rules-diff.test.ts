@@ -4,7 +4,7 @@
  * 开关总览每张卡的「上次」也靠这一份比相邻两行 detail（N5）
  */
 import { describe, it, expect } from "vitest";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 组织规则改动, 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 
 const 改 = (f: (r: 组织规则) => void): 组织规则 => {

@@ -7,9 +7,9 @@
  */
 import { prisma } from "../prisma";
 import { 字典of } from "@/lib/project-core/stage-dict";
-import { 规整组织规则, type 组织规则 } from "./org-rules";
+import { 规整组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 组织规则改动 } from "./org-rules-diff";
-import { 读组织规则 } from "./org-rules-store";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 
 export const 回退摘要头 = "改回上一版";
 

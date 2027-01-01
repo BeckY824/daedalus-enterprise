@@ -5,7 +5,7 @@ import { 查完再写 } from "../check-then-write";
 import { 可选项, 选的原因 } from "@/lib/enterprise/dict";
 import { 项目画像项, 去不填, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
 import { 能管项目, 按必填推进详, 带推进 } from "./db";
-import { 生效组织规则 } from "./org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 节点推进生效 } from "./required";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读产品需求, 存产品需求 } from "./profile-rules";

@@ -12,7 +12,7 @@ const 源 = path.resolve(__dirname, "../../src");
 export const 企业版文件 = [
   "lib/enterprise/visibility.ts",
   "lib/enterprise/rules.ts",
-  "lib/project/org-rules-store.ts",
+  "lib/project-core/org-rules-store.ts",
   "app/(app)/leads/assign-actions.ts",
 ];
 export const 企业版都在 = 企业版文件.every((f) => fs.existsSync(path.join(源, f)));

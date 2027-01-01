@@ -30,7 +30,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 仅项目客户们, 仅项目可见, 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/project-only-customers";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
 import { 再看一列 } from "@/app/(app)/customers/board-actions";

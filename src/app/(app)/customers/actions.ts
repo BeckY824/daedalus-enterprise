@@ -114,8 +114,8 @@ import { 认得, 已判负责人, 记过会分出去, 联系人带号, 接着号
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 看得到的客户, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import type { 组织规则 } from "@/lib/project/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
 import { 外贸键, 外贸字段名, 外贸至少一种, 规整外贸格, 规整外贸档案, 规整阿里ID, 认国家, type 外贸档案 } from "@/lib/customer-extra";
 import { 挡字段, 客户列字段, type 字段名 } from "@/lib/enterprise/field-perm";

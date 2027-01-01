@@ -39,7 +39,7 @@ import { 认首页卡, 项目页卡口径 } from "@/lib/project/home-cards";
 import { 企业级别, 企业级别说明, 级别选项 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 级别星 } from "@/lib/enterprise/level-stars";
-import { 重复咨询来源, 仅记录用来源, 历史成交无合同来源, 来源字 } from "@/lib/project/system-created";
+import { 重复咨询来源, 仅记录用来源, 历史成交无合同来源, 来源字 } from "@/lib/project-core/system-created";
 import { 主渠道显示名, 渠道显示名 } from "@/lib/enterprise/channel-main-core";
 import { 回公海文案 } from "@/lib/enterprise/recycle-text";
 import { 卡片小字, 拆出的流失of, 未填标签, type 项目行, type 看板一列, type 看板卡片 } from "@/lib/project/board";

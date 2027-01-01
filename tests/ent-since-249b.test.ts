@@ -14,7 +14,7 @@ import { dayjs } from "@/lib/utils";
 import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 
 const 年 = 2099;
 const 今 = new Date(Date.UTC(年, 2, 25, 4, 0, 0));

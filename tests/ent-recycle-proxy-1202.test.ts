@@ -15,7 +15,7 @@ import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒, 三态提醒时刻, 三态提醒最晚时刻 } from "@/lib/enterprise/tri-state-notice";
 import { 默认发起主体, 定沟通方式 } from "@/lib/enterprise/dict";
 import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
-import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 只看某人键 } from "@/lib/enterprise/org-core";

@@ -78,7 +78,7 @@ import { 关联客户们, 页面号码种类表, 联系人号码们, 客户的�
 import { 页面分配方式五值, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";
 import { 企业版字典, 本套位置 } from "@/lib/project-core/nodes";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 客户参与的项目 } from "@/lib/project/relate";
 import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";

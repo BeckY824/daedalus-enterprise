@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { 可选渠道条件, 主渠道入口们 } from "@/lib/enterprise/channel-main";
 import { 渠道触点们 } from "@/lib/enterprise/touchpoint";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 有规矩 } from "@/lib/house-rules";
 import { 负责人候选 } from "@/lib/owners";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";

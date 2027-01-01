@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 算三态, 换负责人归零, 成交条件满足, 加天, 加月, type 三态事实, type 三态结果, type 三态项目 } from "@/lib/enterprise/tri-state";
-import { 默认三态规则, type 三态规则 } from "@/lib/project/org-rules";
+import { 默认三态规则, type 三态规则 } from "@/lib/project-core/org-rules";
 
 const 起 = "2026-11-01";
 const 日 = (n: number) => 加天(起, n);

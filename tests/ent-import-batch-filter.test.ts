@@ -22,7 +22,7 @@ import { 导入批次们, 数据页批次 } from "@/packs/board/ui/overview/impo
 import { 看板的人 } from "@/lib/project/board-member";
 import { 读公海页筛, 按名单 } from "../src/app/(app)/pool/filters";
 import { 读批次, 批次参数, 批次条件, 批次名, 批次下拉项, 带批次 } from "@/lib/project-core/import-batch";
-import { 补建批次, 补建创建人, 历史分析来源 } from "@/lib/project/system-created";
+import { 补建批次, 补建创建人, 历史分析来源 } from "@/lib/project-core/system-created";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";

@@ -73,7 +73,7 @@ export type 看板项目 = {
   amount: number;
   currency: string;
   createdAt: Date;
-  /** 补建的（老客户补的潜客培育，project/system-created.ts）：不是这段时间新建的，分档（本月 / 本季 / 自定义）的「总线索」不算它，「全部」照算 */
+  /** 补建的（老客户补的潜客培育，project-core/system-created.ts）：不是这段时间新建的，分档（本月 / 本季 / 自定义）的「总线索」不算它，「全部」照算 */
   补建?: boolean;
   /** EntLeadVerify.verdict；没有那一行 = null（当没判） */
   判定: string | null;

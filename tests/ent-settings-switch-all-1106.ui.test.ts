@@ -13,7 +13,7 @@ beforeAll(async () => {
   包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import V from '@/app/(app)/settings/SettingsView';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import {默认组织规则} from '@/lib/project/org-rules';import {预览} from '@/lib/scene-packs';
+    import {默认组织规则} from '@/lib/project-core/org-rules';import {预览} from '@/lib/scene-packs';
     const 态={push:false,sync:false,asr:false,follow:false};
     const 推=()=>({开:态.push,能改:true,配了应用:true,配了地址:true});
     const 转=()=>({开:态.asr,能改:!window.__只读,密钥:'已配置',ffmpeg:{ok:true},配了地址:true,交法:'直传',上次测试:null,失败数:0,沟通:{开:态.follow,保留天:180,最长天:3650},存储:{用了:0,剩:null,满了:false,沟通用了:0,沟通上限:1,沟通不能录:false},转写失败:0});

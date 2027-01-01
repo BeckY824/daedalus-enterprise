@@ -42,9 +42,9 @@ import { applyProposal } from "@/app/(app)/dashboard/apply";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
 import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 读未建线索, 未建键 } from "@/lib/enterprise/unbuilt-record";
-import { 重复咨询来源 } from "@/lib/project/system-created";
+import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 

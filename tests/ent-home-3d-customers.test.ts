@@ -23,8 +23,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 加天, 三态扫过键 } from "@/lib/enterprise/tri-state";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
 import { 三态标们 } from "@/lib/enterprise/tri-state-list";
 import { 回收匹配们 } from "@/lib/agent/recycle-answer";

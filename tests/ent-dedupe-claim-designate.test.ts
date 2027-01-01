@@ -28,7 +28,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 自动分配不参与key, 不设配额key, 本月已分 } from "@/lib/enterprise/lead-assign";
 import { 查重领取口径 } from "@/lib/enterprise/dedupe-claim";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 查重领取, 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
 

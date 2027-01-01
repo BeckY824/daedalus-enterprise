@@ -8,7 +8,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { getSetting } from "@/lib/settings";
-import { 不进统计, 仅记录用的, 历史分析的, 并条件 } from "@/lib/project/system-created";
+import { 不进统计, 仅记录用的, 历史分析的, 并条件 } from "@/lib/project-core/system-created";
 import { 有规矩 } from "@/lib/house-rules";
 import { 待认领条件 } from "@/lib/project/pending-claim";
 import { 统计起算key, 起算时刻, 起算条件, 投入起算条件 } from "./stats-start-pure";

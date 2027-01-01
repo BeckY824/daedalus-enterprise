@@ -22,7 +22,7 @@ import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/li
 import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project-core/after-sale";
 import { 可记沟通项目们, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
 import { 要确认一键话 } from "@/lib/project/follow-needs-project-text";
-import { 记沟通要下一步时间 } from "@/lib/project/timeout";
+import { 记沟通要下一步时间 } from "@/lib/project-core/timeout";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -53,7 +53,7 @@ import { 新项目所在地 } from "@/lib/project/profile-rules";
 import { 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 新项目起点 } from "@/lib/project/first-node-db";

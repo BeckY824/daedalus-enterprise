@@ -13,7 +13,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 三态提醒水位键 } from "@/lib/enterprise/tri-state-notice";
 import { 加天 } from "@/lib/enterprise/tri-state";

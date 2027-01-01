@@ -34,7 +34,7 @@ import { 留别线话, 换成本人话 } from "@/lib/enterprise/owner-same-line-
 import { 持有上限起点, 整批核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 尽力读名单, type 接手名单 } from "./handover-taken-list";
 import { 待审核, 待确认, 了结, 读ids, 分线全部 } from "@/lib/enterprise/handover-db";

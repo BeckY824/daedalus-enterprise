@@ -16,7 +16,7 @@ import { 去掉合并挪来的 } from "@/lib/enterprise/merge-moved-logs";
 import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
-import { 是将回收提醒 } from "./timeout";
+import { 是将回收提醒 } from "@/lib/project-core/timeout";
 import { 看全部 } from "@/lib/team-scope";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
 import { 不跟着转的提醒带尾 } from "./self-reminders";

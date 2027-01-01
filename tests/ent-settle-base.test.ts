@@ -17,7 +17,7 @@ import {
   订单取合同条件, 订单不取合同条件, 订单取结算条件, 订单取合同条件of, 订单不取合同条件of, 展示外币条件, 按展示金额分组, 按展示金额分组含待核, 展示币种SQL, 展示金额SQL,
   type 带金额的项目,
 } from "@/lib/project/order-amount";
-import { 历史成交无合同来源, 历史成交无合同的 } from "@/lib/project/system-created";
+import { 历史成交无合同来源, 历史成交无合同的 } from "@/lib/project-core/system-created";
 
 const ROOT = path.resolve(__dirname, "..");
 const 新九列 = ["settleAmount", "settleCurrency", "settleStatus", "settleSource", "settleById", "settleAt", "settleConfirmedById", "settleConfirmedAt", "invoicedAmount"] as const;
@@ -296,7 +296,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/packs/board/lib/review-extras-db.ts": "不改（B 单核过）：同上（取合同金额 / 币种给回款判断）",
     "src/lib/project/history-deal-fill.ts": "不改：历史成交无合同补合同金额的脚本入口，只认合同金额",
     "src/lib/project/amount-pending.ts": "不改：金额待核标记，管预计成交金额，和结算无关（拆单第 3 节）",
-    "src/lib/project/system-created.ts": "不改：判定「历史成交・无合同」（来源 + 订单阶段 + 合同金额空），只认合同金额",
+    "src/lib/project-core/system-created.ts": "不改：判定「历史成交・无合同」（来源 + 订单阶段 + 合同金额空），只认合同金额",
     "scripts/ent-history-deal-fill-report.cjs": "不改：历史成交无合同补合同金额的只读报告，只认合同金额",
     "scripts/ent-money-switches-core.ts": "不改：开四个金额开关的脚本（T-0485），amount 是回款表的，只用来数外币回款有几笔没确认汇率，不展示、不合计项目金额",
     "scripts/ent-settle-diff.cjs": "不改：差额脚本，故意同时算「改前（预计成交金额）」和「改后（结算 → 合同 → 预计）」两套，对比用（B 单，只读）",

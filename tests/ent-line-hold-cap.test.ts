@@ -1,9 +1,9 @@
 /**
- * 持有上限「按业务线设」的口子（lib/project/org-rules.ts 公海.按线上限）：默认不启用、设置页没有入口。
+ * 持有上限「按业务线设」的口子（lib/project-core/org-rules.ts 公海.按线上限）：默认不启用、设置页没有入口。
  * 没启用 / 没设这条线 / 没给业务线，取值都等于按人设（每人上限 → 默认上限）的值；启用且设了这条线才取线上的。
  */
 import { describe, it, expect } from "vitest";
-import { 规整组织规则, 合上改动, 持有上限of, 默认组织规则 } from "@/lib/project/org-rules";
+import { 规整组织规则, 合上改动, 持有上限of, 默认组织规则 } from "@/lib/project-core/org-rules";
 
 const 开 = (公海: Record<string, unknown>) => 规整组织规则({ 公海: { 持有上限开: true, 默认上限: 30, 每人上限: { 甲: 500, 乙: 200 }, ...公海 } });
 

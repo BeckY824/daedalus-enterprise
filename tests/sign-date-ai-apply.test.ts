@@ -9,7 +9,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 const mocks = vi.hoisted(() => ({ 调用: [] as unknown[][] }));
 vi.mock("@/lib/prisma", () => ({ prisma: { project: { findUnique: async () => ({ id: "pj1", phase: "商机", node: "首款到账", result: null }) } }, defaultClient: {} }));
 vi.mock("@/lib/audit", () => ({ recordAudit: async () => {} }));
-vi.mock("@/lib/project/org-rules-store", () => ({ 生效组织规则: async () => ({ 阶段: { 出口叫法: {} } }) }));
+vi.mock("@/lib/project-core/org-rules-store", () => ({ 生效组织规则: async () => ({ 阶段: { 出口叫法: {} } }) }));
 vi.mock("@/app/(app)/projects/actions", () => ({
   改项目节点: async (...a: unknown[]) => { mocks.调用.push(a); return { ok: true, 变了: true }; }, 终止项目进程: async () => ({ ok: false }),
   记项目沟通Action: async () => ({ ok: false }), 改项目画像Action: async () => ({ ok: false }),

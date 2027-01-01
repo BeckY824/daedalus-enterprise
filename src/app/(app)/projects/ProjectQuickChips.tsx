@@ -6,7 +6,7 @@ import { 级别选项 } from "@/lib/enterprise/customer-v2";
 import { 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
 import { 未填标签 } from "@/lib/project/board";
 import { 阶段们 } from "@/lib/project-core/stage-dict";
-import { 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "@/lib/project/system-created";
+import { 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 项目标签筛选项 } from "./board-actions";
 

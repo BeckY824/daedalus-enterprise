@@ -15,7 +15,7 @@ import { 北京今天零点, 排候选, 本周要跟上限, 项目候选上限 }
 import { 名单下一步 } from "@/lib/project-core/roster-next";
 import { 进行中有下一步, 下一步有效时刻 } from "@/lib/project-core/next-step-time";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 页面字典 } from "@/lib/enterprise/dict";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";

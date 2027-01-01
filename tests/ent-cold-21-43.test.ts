@@ -18,7 +18,7 @@ import { 收三态客户 } from "@/lib/enterprise/tri-state-db";
 import { 读冷项目 } from "@/lib/enterprise/tri-state-detail";
 import { 加天, 算三态, 导入豁免天数, 客户回收起点 } from "@/lib/enterprise/tri-state";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 注入开关读取 } from "@/lib/capability";
 import { 驻场暂缓键 } from "@/lib/enterprise/tri-state-onsite";
@@ -26,7 +26,7 @@ import { 冷档of, 冷项目新天数, 冷项目新口径开关 } from "@/lib/en
 import { 冷项目分档, 冷命中, 冷补扫封顶 } from "@/lib/enterprise/cold-project-remind";
 import { 读三选一卡 } from "@/lib/enterprise/cold-choice";
 import { 读冷项目列表 } from "@/lib/enterprise/cold-choice-list";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 
 const 基 = 加天(beijingDay(new Date(0)), 40000);
 const 日 = (n: number) => 加天(基, n);

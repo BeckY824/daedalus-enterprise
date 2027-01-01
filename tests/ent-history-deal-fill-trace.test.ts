@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
-import { 历史成交无合同来源 } from "@/lib/project/system-created";
+import { 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 补填留痕类, 读历史成交补填, 北京周范围 } from "@/lib/project/history-deal-fill";
 import { 北京日期 } from "./helpers/beijing-date";
 

@@ -38,7 +38,7 @@ import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 历史成交无合同来源 } from "@/lib/project/system-created";
+import { 历史成交无合同来源 } from "@/lib/project-core/system-created";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 人们: Record<string, 人> = {};

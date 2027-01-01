@@ -127,7 +127,7 @@ export function 领客户项目应留公海(项目事件: readonly 收回事件[
 export type 客户留痕行 = { kind: string; userId: string; fromOwnerId: string | null; at: Date; reason?: string | null };
 export type 项目留痕行 = { kind: string; userId: string; fromOwnerId: string | null; at: Date; reason: string | null };
 
-const 系统操作人 = "system"; // 同 lib/project/timeout.ts 系统.id；纯函数不引业务模块，读库那边有用例钉住两边一致
+const 系统操作人 = "system"; // 同 lib/project-core/timeout.ts 系统.id；纯函数不引业务模块，读库那边有用例钉住两边一致
 const 超时自动转理由 = "超时未跟进自动转"; // 同 timeout.ts 超时自动转理由，同上
 
 /**

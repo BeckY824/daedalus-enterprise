@@ -24,7 +24,7 @@ import {
   超时转扫一遍, 超时转生效key, 超时通知种类, 收回话, 超时短沟通提示, 最近无效沟通of, 无效沟通话, 无效沟通引用字数,
 } from "@/lib/enterprise/reply-overdue";
 import { 短沟通话of, 超时短沟通话of, 超时短沟通话, 短沟通话 } from "@/lib/enterprise/tri-state-quota";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 

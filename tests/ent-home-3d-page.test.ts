@@ -41,8 +41,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 加天, 三态扫过键 } from "@/lib/enterprise/tri-state";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
 
 const 固定毫秒 = 946_692_000_000;

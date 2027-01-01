@@ -13,8 +13,8 @@ import { 有规矩 } from "@/lib/house-rules";
 import { prisma } from "@/lib/prisma";
 import { 公海分配候选 } from "@/lib/owners";
 import { 各人持有数 } from "@/lib/project/db";
-import { 持有上限of } from "@/lib/project/org-rules";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 持有上限of } from "@/lib/project-core/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import type { 谁 } from "./permissions";
 
 export type 超上限的人 = { id: string; name: string; 有: number; 上限: number; 超: number };

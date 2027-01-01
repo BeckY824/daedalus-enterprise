@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { 这一家的工具, 换成项目, 页面说法换成项目 } from "@/lib/agent/run";
 import { 认页面 } from "@/lib/ai-context-page";

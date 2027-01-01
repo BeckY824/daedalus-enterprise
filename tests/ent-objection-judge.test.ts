@@ -1,4 +1,4 @@
-import { 将回收提醒头 } from "@/lib/project/timeout";
+import { 将回收提醒头 } from "@/lib/project-core/timeout";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 坏客户: "" }));

@@ -32,7 +32,7 @@ import { 暂不分配提示 } from "@/lib/project/after-create-assign";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 读验证痕们 } from "@/lib/project/list";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 
 afterAll(() => prisma.$disconnect());
 

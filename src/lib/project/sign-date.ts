@@ -6,7 +6,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { beijingDay } from "@/lib/business-clock";
-import { 不进统计 } from "./system-created";
+import { 不进统计 } from "@/lib/project-core/system-created";
 
 /** 这一单算哪天：有签约日期用它，没有退回第一次进订单的时刻 */
 export const 算哪天 = (签约日期: Date | null | undefined, 进订单: Date): Date => 签约日期 ?? 进订单;

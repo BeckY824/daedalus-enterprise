@@ -32,8 +32,8 @@ import { 不能改客户事项话 } from "@/lib/enterprise/follow-perm";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 彻底删除 } from "@/lib/enterprise/soft-delete";
 import { 将回公海of } from "@/packs/board/lib/review-extras-db";
-import { 存组织规则 } from "@/lib/project/org-rules-store";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 存组织规则 } from "@/lib/project-core/org-rules-store";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 
 let 系管 = "", 经理 = "", 下属 = "", 销售 = "";
 let 序 = 0;

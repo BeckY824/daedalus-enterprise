@@ -1,7 +1,7 @@
 /** 待认领的读库那几个小函数（口径见 pending-claim.ts）：列表角标逐行判、单个项目进手前判、按人数「待认领 N」 */
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { 补建批次 } from "./system-created";
+import { 补建批次 } from "@/lib/project-core/system-created";
 import { 待认领条件 } from "./pending-claim";
 import { 导入待办类们 } from "./import-history";
 import { 看全部 } from "../team-scope";

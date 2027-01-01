@@ -11,7 +11,7 @@ let browser: Browser, 包: string;
 beforeAll(async () => {
   包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import C from '@/app/(app)/settings/seg/StageRule';import {默认组织规则} from '@/lib/project/org-rules';
+    import C from '@/app/(app)/settings/seg/StageRule';import {默认组织规则} from '@/lib/project-core/org-rules';
     window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><C 规则={{...默认组织规则.阶段,隐藏潜客培育:x.开}} 挡={null} 忙={false} 跑={async(f)=>{await f();return true}} 存={async()=>true}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);

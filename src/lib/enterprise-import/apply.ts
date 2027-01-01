@@ -62,7 +62,7 @@ import { 不接收的负责人们, 导入落暂停话, type 导入不接收种 }
 import { 归一分配落库 } from "../enterprise/assign-five-db";
 import { 读锁定名表, 锁定类, type 锁定名表 } from "../enterprise/assign-derive";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
-import { 系统 } from "../project/timeout";
+import { 系统 } from "../project-core/timeout";
 import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 有规矩 } from "@/lib/house-rules";

@@ -19,12 +19,12 @@ import { 带走一位, 带走公海项目, type 带走的 } from "@/lib/carry-ov
 import { 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 公海分配痕, type 重开的 } from "@/lib/project/carry-tasks";
 import { 记转让, 能进公海的阶段, 超上限n, 算持有的项目, 算一个持有含待认领, type 持有判定项目 } from "@/lib/project/db";
-import type { 组织规则 } from "@/lib/project/org-rules";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
 import { 进公海后负责人, 进公海关待办, 进公海关客户待办, 进公海清组员, 进公海关主题 } from "@/lib/project/pool-owner";
 import { 进公海清验证 } from "@/lib/project/lead-verify-guard";
 import { 在推项目条件 } from "@/lib/project-core/active";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 有同事在推的客户 } from "./colleague-projects";
 import { 记换负责人, 记客户放回人, type 换负责人种类 } from "@/lib/owner-log-db";
 import { 无负责人占位Id } from "@/lib/no-owner-db";

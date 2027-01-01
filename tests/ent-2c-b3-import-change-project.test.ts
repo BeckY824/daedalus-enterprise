@@ -20,7 +20,7 @@ import { 改项目, 读项目, 无主入池理由 } from "@/lib/enterprise-impor
 import { 导入进订单记号 } from "@/packs/finance/lib/commission-import-skip";
 import { 公海无负责人 } from "@/lib/project/pool-owner";
 import { 培育计划来源, 撤培育计划话 } from "@/lib/project-core/nurture-plan";
-import { 将回收提醒头 } from "@/lib/project/timeout";
+import { 将回收提醒头 } from "@/lib/project-core/timeout";
 import type { 值表 } from "@/lib/enterprise-import/values";
 import { 补内贸线 } from "./helpers/seed-line";
 

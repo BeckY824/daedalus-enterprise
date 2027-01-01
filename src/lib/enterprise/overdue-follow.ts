@@ -7,7 +7,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 是超时自动转痕, 超时自动转理由 } from "@/lib/project/timeout";
+import { 是超时自动转痕, 超时自动转理由 } from "@/lib/project-core/timeout";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 同客户一起分记号 } from "@/lib/project-core/transfer-log-text";
 import { prisma } from "@/lib/prisma";

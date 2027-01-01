@@ -32,8 +32,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { saveLead } from "@/app/(app)/leads/actions";
 import { 改项目 } from "@/lib/project/db";
 import { 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
-import { 存组织规则 } from "@/lib/project/org-rules-store";
-import { 合上改动, 默认组织规则 } from "@/lib/project/org-rules";
+import { 存组织规则 } from "@/lib/project-core/org-rules-store";
+import { 合上改动, 默认组织规则 } from "@/lib/project-core/org-rules";
 
 /** 这个人收到的「待分配」站内提醒（铃铛 + 飞书，11-21 起不再写 Setting 快照） */
 const 读满额提醒 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: "待分配" }, orderBy: { createdAt: "desc" }, select: { title: true, body: true } });

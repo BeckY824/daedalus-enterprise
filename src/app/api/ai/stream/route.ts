@@ -19,7 +19,7 @@ import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { missingFields } from "@/lib/agent/proposals";
 import { 收名片卡们, 名片要查, 名片提示词 } from "@/lib/card-scan/agent-prompt";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
 import { 发卡号 } from "@/lib/enterprise/ai-card-once";

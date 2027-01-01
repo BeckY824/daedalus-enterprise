@@ -15,7 +15,7 @@ import type { BusinessConfig } from "@/lib/business-config";
 import { 看全部, 只读客户, 只读话 } from "@/lib/team-scope";
 import { 选的人删了 } from "@/lib/enterprise/follow-contact-gate";
 import { 客户卡转走话, 项目卡转走话, 撤销转走话, 签出卡负责 } from "@/lib/enterprise/own-project-follow";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of, 本套位置, 同名们 } from "@/lib/project-core/nodes";
 import { 改节点, type 推前 } from "@/lib/project/db"; import { 进程被改过话 } from "@/lib/project/apply-ended-words";
 import { 有效线索节点 } from "@/lib/project/stage-gates";

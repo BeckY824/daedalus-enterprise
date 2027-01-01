@@ -20,7 +20,7 @@ import { 字典of } from "@/lib/project-core/stage-dict";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 无合同不计金额说明, 列头金额说明 } from "@/lib/project-core/amount-pending-words";
-import { 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project/system-created";
+import { 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project-core/system-created";
 import { 读项目详情 } from "../src/app/(app)/projects/[id]/load";
 import { 项目历史页 } from "../src/app/(app)/customers/[id]/history-data";
 

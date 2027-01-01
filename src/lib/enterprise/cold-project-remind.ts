@@ -10,7 +10,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 能力, 能力表, 新功能开着 } from "@/lib/capability";
-import type { 组织规则 } from "@/lib/project/org-rules";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
 import type { 组织 } from "./org";
 import { 通知里的客户名 } from "./notice-mask";
 import { 读冷项目们 } from "./tri-state-detail";

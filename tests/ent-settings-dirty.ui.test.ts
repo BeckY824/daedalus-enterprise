@@ -10,7 +10,7 @@ let browser: Browser, 包: string;
 beforeAll(async () => {
   包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import R from '@/app/(app)/settings/RecycleTab';import {默认三态规则} from '@/lib/project/org-rules';
+    import R from '@/app/(app)/settings/RecycleTab';import {默认三态规则} from '@/lib/project-core/org-rules';
     import {没存数,脏键们} from '@/lib/settings-dirty';
     const value={三态:{...默认三态规则,开:false},挡:null,占位词:[]};
     window.__没存=()=>[没存数(),脏键们()];

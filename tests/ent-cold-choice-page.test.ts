@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { beijingDay } from "@/lib/business-clock";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 注入开关读取 } from "@/lib/capability";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";

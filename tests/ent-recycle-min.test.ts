@@ -11,7 +11,7 @@ import { resetDb } from "./reset";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 import { 待回收提醒日, 待回收提醒次数, 算三态, 加天, type 三态事实 } from "@/lib/enterprise/tri-state";
-import { 默认组织规则, 默认三态规则, 进公海最小, 合上改动, 规整组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则, 进公海最小, 合上改动, 规整组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 进公海理由句, 进公海理由显示 } from "@/lib/enterprise/tri-state-label";

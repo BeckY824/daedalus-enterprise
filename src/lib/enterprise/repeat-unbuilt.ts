@@ -30,7 +30,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import type { 规整好的沟通 } from "@/lib/project/wizard";
 import { 持有上限起点, 写前核上限, 整批或不做 } from "@/lib/project/db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 是系统管理员of, 管理员类别们of, type 组织 } from "./org-core";

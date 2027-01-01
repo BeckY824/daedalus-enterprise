@@ -7,7 +7,7 @@ import { 退放 } from "@/lib/enterprise/pool-word";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import type { 换负责人记录 } from "@/lib/owner-log";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 当下归零, 记撤销转让 } from "@/lib/enterprise/tri-state-transfer";
 import { 冷却起点 } from "@/lib/enterprise/pool-cooldown";
 import { 待补建进公海关 } from "@/lib/enterprise/unbuilt-record";

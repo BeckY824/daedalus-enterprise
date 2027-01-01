@@ -2,7 +2,7 @@
  * T-1086 手写原因的类别小条：项目详情（项目页和客户页项目区同一份取数）给出「原因类别」。
  * 人名、公司名都是编造的
  */
-import { 回收原因前缀 } from "@/lib/project/timeout";
+import { 回收原因前缀 } from "@/lib/project-core/timeout";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

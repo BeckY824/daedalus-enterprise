@@ -28,7 +28,7 @@ import { 写能力开关 } from "@/lib/capability-store";
 import { 包名们, 预览, 高危等级, 指纹of, type 包名, type 场景包预览, type 预览条 } from "@/lib/scene-packs";
 import { 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
 import type { 规则名 } from "@/lib/enterprise/rules-table";
-import type { 规则改动 } from "@/lib/project/org-rules";
+import type { 规则改动 } from "@/lib/project-core/org-rules";
 import {
   读现状值, 记当前包, 轻量不可用原因, 读当前包, 读撤回快照, 写撤回快照, 条件写撤回快照, 条件清撤回快照, 新快照id, 清撤回快照并还原当前包, type 撤回项, type 撤回快照,
 } from "./scene-pack-state";

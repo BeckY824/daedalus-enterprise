@@ -10,7 +10,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, getSetting } from "@/lib/settings";
 import { beijingDay } from "@/lib/business-clock";
 import { 注入待认领起点 } from "./helpers/pending-claim-start";
-import { 补建批次 } from "@/lib/project/system-created";
+import { 补建批次 } from "@/lib/project-core/system-created";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读项目列表 } from "@/lib/project/list";
 import { 待认领提醒开着, 写待认领提醒开关, 钟上待认领提醒, 待认领筛条件 } from "@/lib/enterprise/pending-claim-remind";

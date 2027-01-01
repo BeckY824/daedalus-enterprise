@@ -20,7 +20,7 @@ import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 向导查号码 } from "@/app/(app)/customers/number-actions";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { setSetting } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 读账号偏好 } from "@/lib/user-pref-db";
 import { 北京日期 } from "./helpers/beijing-date";

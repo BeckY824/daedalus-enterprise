@@ -34,7 +34,7 @@ import { 公海客户放回人们 } from "@/lib/owner-log-db";
 import { 看得到的客户, 露客户, 公海超时收回 } from "@/lib/project/db";
 import { 字典of, 本套位置 } from "@/lib/project-core/nodes";
 import { 阶段与进程, 阶段们, 归阶段的结局, 企业版字典 } from "@/lib/project-core/stage-dict";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 自动掉公海 } from "@/lib/pool-db";
 import { 分片 } from "@/lib/sql-chunk";
 import { 沾到公海客户 } from "@/lib/enterprise/pool-line-touch";

@@ -22,7 +22,7 @@ import { 钟上三态提醒, 汇总文字 } from "@/lib/enterprise/tri-state-not
 import { 拼三态条, 读客户三态 } from "@/lib/enterprise/tri-state-detail";
 import { 首条起键, 二期起键, 历史不算话 } from "@/lib/enterprise/tri-state-quota";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
-import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天, 算三态 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";

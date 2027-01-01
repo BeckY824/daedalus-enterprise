@@ -14,7 +14,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";
 import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 超时自动转理由 } from "@/lib/project/timeout";
+import { 超时自动转理由 } from "@/lib/project-core/timeout";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 
 const 年 = 2099;

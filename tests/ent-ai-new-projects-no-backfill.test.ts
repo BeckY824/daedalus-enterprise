@@ -4,7 +4,7 @@
  * query_records 查「项目」表按「创建时间」筛，以前照建档时间直接数：
  * 补零项目客户的脚本补建的潜客培育项目（creatorId = 补建创建人，createdAt 记客户建档时间）、
  * 「历史沟通分析」回填的（source = 历史分析来源）都会被数进去，补一次就把那几个月的「新增」撑大。
- * 口径同数据页 / 首页卡「本月新增」（lib/project/system-created.ts 的 不算补建）：
+ * 口径同数据页 / 首页卡「本月新增」（lib/project-core/system-created.ts 的 不算补建）：
  * - 项目表带了「创建时间」条件 = 问的是「新建」，排掉补建和历史分析回填的；
  * - 不带创建时间（问现在有多少、在哪个阶段）照旧全算，别的表不受影响；
  * - 过程条上那句人话写明「不含补建」，人能核对。
@@ -23,7 +23,7 @@ import { resetDb } from "./reset";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 校验规格, 编译, 说人话 } from "@/lib/agent/query";
-import { 不算补建, 不算历史分析, 不进统计, 补建创建人, 历史分析来源, 历史分析留痕人 } from "@/lib/project/system-created";
+import { 不算补建, 不算历史分析, 不进统计, 补建创建人, 历史分析来源, 历史分析留痕人 } from "@/lib/project-core/system-created";
 import { dayjs } from "@/lib/utils";
 
 const 本月初 = dayjs().startOf("month").format("YYYY-MM-DD");

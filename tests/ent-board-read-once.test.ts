@@ -20,7 +20,7 @@ const 假库 = vi.hoisted(() => () => ({
 }));
 const 主库 = vi.hoisted(() => ({ 值: null as unknown }));
 vi.mock("@/lib/prisma", () => ({ prisma: (主库.值 = 假库()), defaultClient: 主库.值 }));
-vi.mock("@/lib/project/org-rules-store", () => ({ 事务里读组织规则: async () => ({ 超时回收: { 起算日: null } }) }));
+vi.mock("@/lib/project-core/org-rules-store", () => ({ 事务里读组织规则: async () => ({ 超时回收: { 起算日: null } }) }));
 
 import { 老单吗 } from "@/packs/finance/lib/board/stage-receivable";
 import { 底价情况 } from "@/packs/finance/lib/board/price-relief";

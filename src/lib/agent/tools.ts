@@ -48,7 +48,7 @@ import { 看得到的客户, 露客户 } from "../project/db";
 import { 仅创建人ids, 仅创建人条件, 认人条件, 露客户条件 } from "../project/list";
 import { 展开金额遮 } from "../project/amount-mask"; import { 客户材料金额遮 } from "./customer-money-mask"; import { 抹金额 } from "../ai-card-money";
 
-import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project/system-created";
+import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project-core/system-created";
 import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 成员表有效沟通, 只算无效 } from "../enterprise/meaningless-dup";
 import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";

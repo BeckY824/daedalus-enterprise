@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { resetDb } from "./reset";
 
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 模型次数: 0, 视图中: false, 当前人: { id: "", name: "", role: "SALES" } }));

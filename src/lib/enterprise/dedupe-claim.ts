@@ -40,7 +40,7 @@ import { 方向分配理由, type 分配方向 } from "./customer-region";
 import { 客户默认分配方向 } from "./assign-direction-db";
 import { 本套名, 字典of } from "@/lib/project-core/nodes";
 import { 新项目起点 } from "@/lib/project/first-node-db";
-import { 重复咨询来源 } from "@/lib/project/system-created";
+import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 记沟通标记 } from "@/lib/project/stage-gates";
 import { 建时记进程 } from "@/lib/project/process-note";

@@ -10,8 +10,8 @@ import { copyFileSync, existsSync, linkSync, mkdtempSync, rmSync, symlinkSync, u
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { 超时起点 } from "@/lib/project/timeout";
-import { 是仅记录用, 是补建 } from "@/lib/project/system-created";
+import { 超时起点 } from "@/lib/project-core/timeout";
+import { 是仅记录用, 是补建 } from "@/lib/project-core/system-created";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";

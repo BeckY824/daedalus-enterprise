@@ -14,7 +14,7 @@ export function 最远阶段(p: { phase: string; 到过阶段们?: string[] }): 
 
 /**
  * 线索→商机 / 商机→订单。同 channel-stats.ts 算转化：
- * 补建的（老客户补的潜客培育，project/system-created.ts）两个率的分子分母都不进，同 X³、数据页按人（T-1521）；
+ * 补建的（老客户补的潜客培育，project-core/system-created.ts）两个率的分子分母都不进，同 X³、数据页按人（T-1521）；
  * 商机→订单的分子只数现在在订单的（划出订单的不算）；只数从「线索」起步的进线索→商机；导入时直接落在商机 / 订单的不进这一步的分母。
  */
 export function 渠道转化(项目们: readonly 阶段项目[]): { 线索转商机: 转化; 商机转订单: 转化 } {

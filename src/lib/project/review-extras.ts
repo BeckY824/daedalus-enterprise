@@ -2,8 +2,8 @@ import type { Prisma } from "@/generated/prisma";
 import type { 分布条 } from "@/lib/stat-types";
 import { 排原因行 } from "@/lib/project-core/blocker-rules";
 import { 原到账编号 } from "./finance-board/origin-no";
-import type { 组织规则 } from "./org-rules";
-import { 节点超时天数, 超时回收在跑 } from "./timeout";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
+import { 节点超时天数, 超时回收在跑 } from "@/lib/project-core/timeout";
 import { 不催回款, 算回款 } from "./payment-sum";
 import { 本套名, type 阶段字典 } from "@/lib/project-core/stage-dict";
 

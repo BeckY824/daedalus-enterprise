@@ -19,7 +19,7 @@ import { 停表开关key, 停表起key } from "@/lib/enterprise/stop-clock-setti
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 市场判定开关key, 市场判定起点key } from "@/lib/enterprise/market-judge-core";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 建议必填 } from "@/lib/project/required";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

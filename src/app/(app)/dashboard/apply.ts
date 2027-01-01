@@ -39,7 +39,7 @@ import { 卡片刚记的能撤, 卡片撤销放行, 卡片撤销过时话 } from
 import { 是业务线 } from "@/lib/enterprise/assign-line";
 import { 记沟通卡的项目, 客户卡转走话, 沟通卡没认上话, 自己项目上我记的, 撤不了的话, 凭据带签, 撤销转走话 } from "@/lib/enterprise/own-project-follow";
 import { 要下一步时间, 联系人地址上限 } from "@/lib/project/wizard";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 号码库类型, 库类型到号码类型 } from "@/lib/enterprise/contact-dedupe";
 import { 验联系人号码们 } from "@/lib/enterprise/customer-v2-db";

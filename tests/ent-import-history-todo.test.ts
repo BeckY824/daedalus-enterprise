@@ -12,7 +12,7 @@ import { 各人待认领数, 待认领的ids } from "@/lib/project/pending-claim
 import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 注入待认领起点, 测试卡着起点 } from "./helpers/pending-claim-start";
-import { 补建批次 } from "@/lib/project/system-created";
+import { 补建批次 } from "@/lib/project-core/system-created";
 import { 北京时刻 } from "./helpers/beijing-date";
 import { businessValueOf } from "@/lib/business-clock";
 

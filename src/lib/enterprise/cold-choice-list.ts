@@ -9,7 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import { 新功能开着 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 读组织 } from "./org";
 import { 冷项目圈, 露的项目们 } from "./cold-visible";
 import { 催办线, 本人在职, 找条线总管理, 找直属上级 } from "./tri-state-people";

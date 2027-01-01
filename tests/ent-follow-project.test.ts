@@ -26,8 +26,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 改项目 } from "@/lib/project/db";
 import { 转项目 } from "@/lib/carry-over-db";
 import { 改项目 as 导入改项目 } from "@/lib/enterprise-import/project-target";
-import { 将回收提醒 } from "@/lib/project/timeout";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 将回收提醒 } from "@/lib/project-core/timeout";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; role: string };

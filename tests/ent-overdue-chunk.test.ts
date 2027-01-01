@@ -13,7 +13,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 超时转扫一遍, 自动转次数们, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的 } from "@/lib/enterprise/reply-overdue";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 import { 分段查, 分段上限, 离职交接中的 } from "@/lib/enterprise/tri-state-db";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
 import * as 视图模块 from "@/lib/enterprise/view-as";

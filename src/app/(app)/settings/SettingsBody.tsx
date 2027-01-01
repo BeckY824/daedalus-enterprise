@@ -13,7 +13,7 @@ import { getBusiness } from "@/lib/business";
 import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
 import { 各人待认领数 } from "@/lib/project/pending-claim-db";
 import { 成员表项目数条件 } from "@/lib/project/pending-claim";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 有规矩 } from "@/lib/house-rules";
 import { 冷项目新口径开着, 冷项目新口径说明 } from "@/lib/enterprise/cold-days";

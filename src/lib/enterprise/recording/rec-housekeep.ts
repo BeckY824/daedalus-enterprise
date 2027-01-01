@@ -31,7 +31,7 @@ import { Prisma } from "@/generated/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { businessDayjs } from "@/lib/business-clock";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 开着的用途 } from "./rec-db";
 import { 读沟通音频保留天, 到期沟通录音 } from "../follow-rec-keep";
 import { 沟通空间提醒 } from "./rec-storage";

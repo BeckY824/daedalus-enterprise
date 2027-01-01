@@ -8,7 +8,7 @@ import { defaultClient, prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project-core/active";
-import { 仅记录用的 } from "@/lib/project/system-created";
+import { 仅记录用的 } from "@/lib/project-core/system-created";
 import { 创建人只读看带豁免, 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 有规矩 } from "@/lib/house-rules";

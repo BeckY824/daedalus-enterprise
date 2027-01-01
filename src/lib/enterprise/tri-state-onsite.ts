@@ -32,7 +32,7 @@ import { 离职交接链接 } from "./offboard-notice-link";
 import { notify } from "./notify";
 import { 通知里的客户名 } from "./notice-mask";
 import { 看全部 } from "@/lib/team-scope";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 
 export const 驻场暂缓键 = "entTriOnsiteHold";
 /** 一次最多 14 天（E-680）；续一次也是 14 天 */
@@ -210,7 +210,7 @@ async function 重算名下(userId: string, 现在: Date, 段?: 驻场暂缓当�
 async function 已到期的客户(userId: string, 现在: Date): Promise<string[]> {
   try {
     const db = await import("./tri-state-db");
-    const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+    const 规则 = await (await import("@/lib/project-core/org-rules-store")).生效组织规则();
     if (!(await db.三态开着(规则))) return [];
     const ids = (await prisma.customer.findMany({ where: { salesOwnerId: userId, pool: { is: null }, poolInvalidAt: null }, select: { id: true } })).map((c) => c.id);
     if (!ids.length) return [];
@@ -319,7 +319,7 @@ type 快进客户 = { id: string; 名: string; 进日: string; 线: string | nul
 export async function 填错影响of(存: 驻场暂缓存档, c: 驻场暂缓当前, org: 组织, 现在: Date, 连?: { 旧: 旧段; 原历史: 驻场历史段[] }): Promise<快进客户[] | "没开" | null> {
   try {
     const db = await import("./tri-state-db");
-    const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+    const 规则 = await (await import("@/lib/project-core/org-rules-store")).生效组织规则();
     if (!(await db.三态开着(规则))) return "没开";
     const 今天 = beijingDay(现在), 遍 = await 读下遍(今天);
     return await 看全部(async () => {
@@ -502,7 +502,7 @@ export type 恢复影响 = { 总数: number; 最早日: string | null; 最早数
 export async function 恢复影响of(c: 驻场暂缓当前, org: 组织): Promise<恢复影响 | null> {
   try {
     const db = await import("./tri-state-db");
-    const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+    const 规则 = await (await import("@/lib/project-core/org-rules-store")).生效组织规则();
     if (!(await db.三态开着(规则))) return null;
     const ids = (await prisma.customer.findMany({ where: { salesOwnerId: c.userId, pool: { is: null }, poolInvalidAt: null }, select: { id: true } })).map((x) => x.id);
     const 窗止 = 加天(c.到期日, 驻场暂缓天数);

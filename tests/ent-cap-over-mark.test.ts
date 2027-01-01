@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 名下超上限的人 } from "@/lib/enterprise/cap-over-mark";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 as 企业规则 } from "@/lib/enterprise/rules";

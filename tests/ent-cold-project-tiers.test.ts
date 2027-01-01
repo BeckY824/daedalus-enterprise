@@ -13,7 +13,7 @@ import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒, 汇总文字 } from "@/lib/enterprise/tri-state-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 冷命中, 冷项目行文字, 冷项目行排序 } from "@/lib/enterprise/cold-project-remind";
 import { 驻场暂缓键 } from "@/lib/enterprise/tri-state-onsite";

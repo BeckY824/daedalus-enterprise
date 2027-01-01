@@ -4,7 +4,7 @@
  */
 import { 公海领取文字 } from "@/lib/project-core/transfer-log-text";
 import { 结局叫法, 团队版字典, type 位置, type 阶段字典 } from "@/lib/project-core/nodes";
-import { 超时理由 } from "./timeout";
+import { 超时理由 } from "@/lib/project-core/timeout";
 
 /** 项目怎么进的公海（load.ts 按理由分）：超时 = 系统收的；停用 = 管理员办停用时放的；手动 = 有人放回 */
 export type 放回方式 = "超时" | "停用" | "手动";

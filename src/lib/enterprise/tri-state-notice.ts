@@ -20,7 +20,7 @@
 import { 刷新公司自定日 } from "./cn-workday";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 看全部 } from "@/lib/team-scope";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay } from "@/lib/business-clock";
 import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
@@ -30,7 +30,7 @@ import { 离职交接链接 } from "./offboard-notice-link";
 import { 有效历史标记, 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "./tri-state";
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
-import type { 组织规则 } from "@/lib/project/org-rules";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 读组织, type 组织 } from "./org";
 import { 能代选了 } from "./tri-state-hold";
 import { 能代选三态 } from "./permissions";

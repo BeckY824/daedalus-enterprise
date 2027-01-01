@@ -82,7 +82,7 @@ export type 向导项目 = { name: string; ownerId?: string | null; amount?: num
    * { 去向?: 终止, 原因?: 终止原因 }（合格 / 不合格按分配方式推出，老前端交的结论忽略）；口径见 lib/enterprise/market-judge-core.ts。建档向导、首页 AI 新线索卡共用
    */
   市场判定?: unknown };
-/** 下一步时间：企业版开了超时回收时线索、商机阶段必填（lib/project/timeout.ts），没开可不填 */
+/** 下一步时间：企业版开了超时回收时线索、商机阶段必填（lib/project-core/timeout.ts），没开可不填 */
 /**
  * 阶段：企业版记沟通必选（lib/project/stage-gates.ts 的 记沟通阶段问题），团队版不传、不看。
  * 明确回复：11-05 起不再问（有效沟通改看线索验证的必填项），老草稿、老调用方传了也不认

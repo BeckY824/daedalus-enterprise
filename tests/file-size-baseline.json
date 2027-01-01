@@ -63,7 +63,7 @@
   "src/lib/project/blocker.ts": 810,
   "src/lib/project/db.ts": 2533,
   "src/lib/project/list.ts": 1322,
-  "src/lib/project/org-rules.ts": 622,
+  "src/lib/project-core/org-rules.ts": 622,
   "src/lib/research/run.ts": 919,
   "src/lib/review/metrics.ts": 820,
   "src/lib/search-keyword.ts": 686,

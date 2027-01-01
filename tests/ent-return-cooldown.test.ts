@@ -8,7 +8,7 @@ import {
   type 冷却设置, type 收回事件,
 } from "@/lib/enterprise/return-cooldown";
 import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 
 const 天 = 86400_000;
 const 北京偏移 = 8 * 3600_000;

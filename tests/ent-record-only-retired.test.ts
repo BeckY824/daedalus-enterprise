@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/app/(app)/projects/actions", () => ({ 改组织规则: async () => ({ ok: true }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
-import { 默认组织规则, 规整组织规则, 合上改动, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 规整组织规则, 合上改动, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 开关表 } from "@/lib/enterprise/switch-table";
 import { 设置项们, 开关项id } from "@/lib/enterprise/settings-registry";
 import { 包开关值 } from "@/lib/scene-packs";

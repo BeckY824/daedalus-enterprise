@@ -7,7 +7,7 @@
 import { 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/project-only-customers";
 import { 仅项目列表行们 } from "@/lib/enterprise/project-only-list-rows";
 import { 仅项目待跟ids } from "@/lib/enterprise/customer-due-list";
-import type { 组织规则 } from "@/lib/project/org-rules";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
 
 export async function 仅项目一小块(me: { id: string; role?: string | null }, sp: Record<string, string | undefined>, 规则P: Promise<组织规则> | null, 回收天内: boolean) {
   // 三态关着时地址栏带的 triState 列表当没筛（query.ts），这一块也当没筛；recycleWithin 同理（值有效且客户回收开着才算筛，1215A-16）

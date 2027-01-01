@@ -12,7 +12,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
-import { 仅记录用的, 补建创建人, 历史分析留痕人 } from "./system-created";
+import { 仅记录用的, 补建创建人, 历史分析留痕人 } from "@/lib/project-core/system-created";
 import { 取卡着起点 } from "@/lib/project-core/pending-claim-start";
 
 export const 历史待补叫法 = "历史沟通待补";

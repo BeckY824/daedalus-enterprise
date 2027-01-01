@@ -37,7 +37,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { beijingDay } from "@/lib/business-clock";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 恢复后停用负责人去向 } from "@/lib/enterprise/restore-inactive-owner";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";

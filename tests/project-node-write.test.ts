@@ -15,7 +15,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目节点, 批量改项目节点, type 另写入参 } from "@/lib/project/node-write";
 import { 按必填推进详 } from "@/lib/project/db";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 培育计划来源 } from "@/lib/project-core/nurture-plan";
 
 let 乙: { id: string };

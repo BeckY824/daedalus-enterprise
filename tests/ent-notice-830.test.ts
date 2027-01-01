@@ -23,7 +23,7 @@ import { 扫库检测开关key } from "@/lib/enterprise/scan-query";
 import { 钟上待裁提醒, 钟上手工退回提醒, 待裁提醒水位键, 手工退回提醒水位键 } from "@/lib/enterprise/objection-remind";
 import { 提醒时刻 as 待认领提醒时刻, 待认领提醒水位key } from "@/lib/enterprise/pending-claim-remind-core";
 import { 写待认领提醒开关, 钟上待认领提醒, 过了提醒时刻 } from "@/lib/enterprise/pending-claim-remind";
-import { 补建批次 } from "@/lib/project/system-created";
+import { 补建批次 } from "@/lib/project-core/system-created";
 import { 注入待认领起点 } from "./helpers/pending-claim-start";
 import { 加天 } from "@/lib/enterprise/tri-state";
 

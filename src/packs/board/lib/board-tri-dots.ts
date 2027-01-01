@@ -5,7 +5,7 @@
  * 不是企业版、三态关着 = undefined（不点、不查钟）；负责人是市场成员的在取钟那句里排掉（不点）
  */
 import { 有规矩 } from "@/lib/house-rules";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 三态标们 } from "@/lib/enterprise/tri-state-list";
 import type { 三态标 } from "@/lib/enterprise/tri-state-label";
 import type { 项目行 } from "@/lib/project/board";
