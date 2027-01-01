@@ -1,7 +1,7 @@
-/** 公海分段计时的记录器本身（lib/enterprise/pool-timing.ts）：注入的钟、注入的出口，不碰库 */
+/** 公海分段计时的记录器本身（lib/pool-timing.ts）：注入的钟、注入的出口，不碰库 */
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { 计公海时, 公海段, 记公海标 } from "@/lib/enterprise/pool-timing";
-import { 缓存分组数, 测试里开公海分组缓存, 记一次写库 } from "@/lib/enterprise/pool-count-cache";
+import { 计公海时, 公海段, 记公海标 } from "@/lib/pool-timing";
+import { 缓存分组数, 测试里开公海分组缓存, 记一次写库 } from "@/lib/pool-count-cache";
 
 const 读 = (s: string) => JSON.parse(s.slice(s.indexOf("{")));
 const 稍后 = () => new Promise((r) => setImmediate(r));

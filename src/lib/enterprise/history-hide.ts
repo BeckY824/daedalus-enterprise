@@ -13,7 +13,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { 分片 } from "@/lib/sql-chunk";
-import { 缓存分组数 } from "./pool-count-cache";
+import { 缓存分组数 } from "@/lib/pool-count-cache";
 
 type 能改项目 = Pick<Prisma.TransactionClient, "project">;
 
