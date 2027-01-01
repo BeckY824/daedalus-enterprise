@@ -13,7 +13,8 @@
 import { 认国家 } from "../customer-extra";
 import { 认日期 } from "../import/plan";
 import { 查电话, 号键 } from "../phone";
-import { 公司名键, 名键, 国家们, 拆, 来源们, 校验格式, 认时间, 认金额 } from "./clean";
+import { 国家们, 拆, 来源们, 校验格式, 认时间, 认金额 } from "./clean";
+import { 公司名键, 名键 } from "@/lib/biz-core/name-key";
 import { 格式类们, type 原始记录, type 映射, type 格式类 } from "./types";
 import { 全角数字和点转半角 } from "../fullwidth";
 

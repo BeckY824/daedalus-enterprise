@@ -38,6 +38,7 @@ import { 认国家 } from "../customer-extra";
 import { 联系人号查重键 } from "@/lib/biz-core/customer-v2";
 import { businessDayjs } from "../business-clock";
 import { 认日期 } from "../import/plan";
+import { 归档号键, 名键, 公司名键 } from "@/lib/biz-core/name-key";
 import { 认是否, 认赢率, 认时间, 校验格式, 国家们, 来源们, 认商机状态, 认跟进记录状态, 认等级 } from "./clean-values";
 import { 去联系人名渠道词, 原名备注, 别家号留空话 } from "./contact-name";
 import { 认WA格, 是WA列, 外贸缺号话, 号认不出话 } from "./wa-phone";
@@ -55,7 +56,6 @@ import { 默认币种, 认币种, 币种名 } from "../currency";
 import { 认归档档位 } from "../enterprise/archive-tier";
 import { 成交需求上限 } from "../project/profile-rules";
 import { 实体顺序, 必填, 字段中文, type 原始记录, type 实体, type 映射, type 问题, type 待写, type 格式类 } from "./types";
-import { 全角转半角 } from "../fullwidth";
 import { 认金额, 金额字记号 } from "../money-input";
 import { hasVisibleText } from "../form-validation"; import { 撞号没导的客户 } from "./parent-blocked";
 
@@ -109,24 +109,8 @@ export const 联系人查重格 = [["phone", "phone", "手机"], ["email", "emai
 
 export const 空索引 = (): 本地索引 => ({ 引用: new Map(), 客户名: new Map(), 客户号: new Map(), 商机名: new Map() });
 
-/**
- * 导入查重用的号键（M-导入-24，M-导入-29 起普通导入共用）：联系人号查重键 的 phone 口径（去空格横杠括号、+86 / 0086 前缀不算），
- * 规整完得是 10 位以上的纯数字才算——11 位手机、带区号的座机、带国家码的 WhatsApp；光 7、8 位的本地座机号不拿来撞（别的城市可能同号）
- */
-export function 归档号键(v: string | null | undefined): string {
-  const k = 联系人号查重键("phone", v);
-  return /^\d{10,}$/.test(k) ? k : "";
-}
-
 /** Excel 把长号存成数字后显示的科学计数法（「8.61391E+12」「1.3912E+10」） */
 export const 是科学计数 = (v: string): boolean => /^[+＋]?\d+(?:\.\d+)?[Ee]\+?\d{1,2}$/.test(v.trim());
-
-/** 名字比较用的键：去空白、全角转半角、小写 */
-export function 名键(s: string): string {
-  return 全角转半角(s)
-    .replace(/[\s　]/g, "")
-    .toLowerCase();
-}
 
 /**
  * 导入查重（M-导入-24 归档导入定的口径，M-导入-29 起普通导入和客户页旧导入抽屉都用这一个）：
@@ -255,14 +239,6 @@ export function 撞回收站(本地: Pick<本地索引, "回收站号">, 号们:
 
 /** 回收站撞号那一行的说法 */
 export const 回收站撞号话 = (号: string) => `号码 ${号} 撞上了回收站里的客户，这一条不导；要用回那位，在「新增客户」或首页录入时填这个号查重，从回收站捞回`;
-
-/** 疑似重名用的公司名键：再去掉括号、标点和「有限公司」这类尾巴。只用来提醒，不拿来合并 */
-export function 公司名键(s: string): string {
-  return 名键(s)
-    .replace(/[(\[【][^)\]】]*[)\]】]/g, "")
-    .replace(/[.,·、，。\-_'"“”‘’]/g, "")
-    .replace(/(股份有限公司|有限责任公司|有限公司|集团公司|集团|公司|co\.?ltd|ltd|inc|llc|corp)$/i, "");
-}
 
 export type 清洗结果 = { 待写: 待写[]; 问题: 问题[] };
 

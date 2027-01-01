@@ -35,7 +35,7 @@ import { getBusiness } from "@/lib/business";
 import { 清空暂存 } from "@/lib/import/staging";
 import { 试跑, 渠道索引 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
-import { 名键 } from "@/lib/enterprise-import/clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 let 老板: string;

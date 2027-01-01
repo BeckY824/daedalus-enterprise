@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 名键 } from "@/lib/enterprise-import/clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 import { 同名客户们 } from "./dupe-ledger";
 import { 判客户名, 核客户名, 简称格, 改名同名话, type 名称挡 } from "./customer-name-rule";
 

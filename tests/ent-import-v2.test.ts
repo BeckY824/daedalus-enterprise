@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 试跑, 渠道索引, 来源渠道别名 } from "@/lib/enterprise-import/report";
-import { 名键 } from "@/lib/enterprise-import/clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
 import { 规则猜列, 进备注 } from "@/lib/enterprise-import/mapping";

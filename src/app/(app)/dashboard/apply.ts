@@ -31,7 +31,7 @@ import { 给客户建项目, type 给客户建项目输入 } from "../customers/
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 客户名查重, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { 核客户名, type 名称挡, type 确认单位名 } from "@/lib/enterprise/customer-name-rule";
-import { 名键 } from "@/lib/enterprise-import/clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 import { 读的我, 看全部 } from "@/lib/team-scope";
 import { 新建分配方式数据 } from "@/lib/flows/after-create-assign";
 import { 有规矩 } from "@/lib/house-rules";

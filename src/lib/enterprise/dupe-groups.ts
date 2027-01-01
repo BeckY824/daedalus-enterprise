@@ -1,7 +1,7 @@
 /**
  * 疑似重复清单（12-15 第三批 C，P-合并-06；客户 E-331 行 31、E-363 四③④）：同名客户不自动并，出一张清单，逐组点「合并」或「不是同一个人」。
  *
- * 成组：只按客户名（全称）的 名键（enterprise-import/clean.ts：空白、全半角、大小写不算），名键不足两个字的不比（同 dupe-ledger 够长）；
+ * 成组：只按客户名（全称）的 名键（lib/biz-core/name-key.ts：空白、全半角、大小写不算），名键不足两个字的不比（同 dupe-ledger 够长）；
  * 号码相同的建档时已拦、导入已跳过（M-导入-29），这里不看号。两家业务线都填了且不同（内贸 / 外贸）的不算一对（同 customer-merge 拦的原因）。
  * 标了「不是同一个人」的一对（CustomerNotDupe，撤销了的不算）不再算一对；一组里一对都不剩就不列。
  *
@@ -16,7 +16,7 @@
  */
 import type { PrismaClient } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 名键 } from "@/lib/enterprise-import/clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 import { 是待补名 } from "@/lib/enterprise/customer-name-rule";
 import { 客户编号文字 } from "@/lib/customer-no";
 import type { 组织 } from "@/lib/project-core/org-core";
