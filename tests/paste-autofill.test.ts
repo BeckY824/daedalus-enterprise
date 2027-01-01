@@ -256,7 +256,7 @@ describe("apply.ts 只在直写写成后才接上", () => {
     expect(源).toContain('r.ok && 选项?.来源 === "粘贴直写" && input?.kind === "add_followup" && r.撤销?.kind === "add_followup"');
   });
   it("开关读法走 能力()（付费项接授权，T-0814；没设算开），不是 新功能开着", () => {
-    const s = fs.readFileSync(path.join(process.cwd(), "src/lib/agent/paste-autofill.ts"), "utf8");
+    const s = fs.readFileSync(path.join(process.cwd(), "src/lib/biz-core/autofill-switch.ts"), "utf8");
     expect(s).toContain("能力(能力表.自动填入)");
     expect(s).toContain("能力(能力表.自动推进)");
     // 新功能开着 是「没设 = 关」那套；没设算开的行为见上面「两个开关三态」
