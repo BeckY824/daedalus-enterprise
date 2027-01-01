@@ -19,6 +19,8 @@ describe("补全动作桩的匹配式认得拆出去的文件", () => {
           if (!桩们.some((r) => r.test(引法))) 漏.push(`${名} 没接住 ${引法}`);
         }
       }
+      // 手写了返回值、却没用 补全动作桩 接的（整段自己写、替身表）：文件里总要提到新文件名
+      if (/编辑项目\s*=/.test(文) && !文.includes("project-edit-actions")) 漏.push(`${名} 手写了 编辑项目，没接 project-edit-actions`);
     }
     expect(漏, "把新文件名加进 stub 的匹配式").toEqual([]);
   });
