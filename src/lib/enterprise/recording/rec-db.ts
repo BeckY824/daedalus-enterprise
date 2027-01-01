@@ -44,7 +44,7 @@ function 草稿输入问题(x: { title?: unknown; body?: unknown }): string | nu
 }
 import { ffmpeg自检 } from "../asr/ffmpeg"; import { 本人删收着的 } from "./rec-restore"; import { 不能录沟通话, 沟通录音开着, 沟通录音没开放话 } from "../follow-rec"; import { 是已存沟通录音, 看已存录音, 删已存录音, type 已存录音给界面 } from "../follow-rec-saved";
 import { 没配好话 } from "@/lib/ai-tab-name";
-
+import { 搬归属 } from "@/lib/packs-paused";
 /** 开关的 Setting 键（PR4 设置页「语音转文字」拨的就是它；没有这一行 = 关） */
 export const 录音点评开关键 = "enterprise.coachRec.on";
 /** 开 / 关 / 不是企业版（F-071：开关关着时库里的草稿还能保存、删掉，所以要分开「关」和「不是企业版」） */
@@ -645,10 +645,10 @@ export async function 停用成员录音(userId: string, 现在: Date = new Date
   });
   let 数 = 0;
   for (const r of 们) {
-    数 += (await 主题写(() => prisma.entCoachRecording.updateMany({
+    数 += (await 搬归属(() => 主题写(() => prisma.entCoachRecording.updateMany({
       where: { id: r.id, status: r.status, deletedAt: null },
       data: { status: "已放弃", deletedAt: 现在, error: `${自动删头}${自动删话.停用}`, heldStatus: r.status, heldError: r.error },
-    }))).count;
+    })))).count;
   }
   return 数;
 }
