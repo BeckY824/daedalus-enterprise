@@ -32,12 +32,8 @@ export async function 读归属显示名单(me: { id: string }): Promise<归属�
   const 行 = await 看全部(() => 取归属名单({ 看的人: me }));
   if (!行.length) return [];
   const [客户们, 项目们, 人们] = await 看全部(() => Promise.all([
-    分段查([...new Set(行.map((r) => r.customerId))], (段) => 读客户("渠道").customer.findMany({
-      where: { id: { in: 段 } }, select: { id: true, name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } },
-    })),
-    分段查(行.flatMap((r) => (r.projectId ? [r.projectId] : [])), (段) => 读项目("渠道", "不限范围").project.findMany({
-      where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true },
-    })),
+    分段查([...new Set(行.map((r) => r.customerId))], (段) => 读客户("渠道").customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } } })),
+    分段查(行.flatMap((r) => (r.projectId ? [r.projectId] : [])), (段) => 读项目("渠道", "不限范围").project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true } })),
     分段查([...new Set(行.flatMap((r) => (r.给 ? [r.给] : [])))], (段) => 读人员("渠道", "不限范围").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
   ]));
   const 可见 = await 看得到的客户(客户们.map((c) => c.id));

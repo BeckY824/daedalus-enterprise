@@ -44,8 +44,9 @@ export async function 随留下的(tx: Tx, t: 改指表名, ids: string[], 留�
       for (const r of await tx.entBlocker.findMany({ where: { id: { in: 段 }, projectId: { in: 项目们 } }, select: { id: true } })) 随.set(r.id, "随项目留在原处");
     if (t === "entInvalidProof" && 项目们.length)
       for (const r of await tx.entInvalidProof.findMany({ where: { id: { in: 段 }, projectId: { in: 项目们 } }, select: { id: true } })) 随.set(r.id, "随项目留在原处");
-    if (t === "entChannelVisit" && 项目们.length)
-      for (const r of await tx.entChannelVisit.findMany({ where: { id: { in: 段 }, projectId: { in: 项目们 } }, select: { id: true } })) 随.set(r.id, "随项目留在原处");
   }
+  if (t === "entChannelVisit" && 项目们.length)
+    for (const r of await 分段查(ids, (段) => tx.entChannelVisit.findMany({ where: { id: { in: 段 } }, select: { id: true, projectId: true } })))
+      if (r.projectId && 留项目.has(r.projectId)) 随.set(r.id, "随项目留在原处");
   return 随;
 }

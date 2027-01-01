@@ -1,5 +1,6 @@
 /** 渠道来访（T-1629 丁）：老客户再来时记下渠道和当时的渠道负责人。只记数据，不给人看 */
 import type { Prisma } from "@/generated/prisma";
+import { 分段写 } from "@/lib/sql-chunk";
 import type { 当时状态 } from "./credit-core";
 
 /** 同一录入人、同一客户、同一渠道在这段时间里再交一次算重复提交（同重复咨询的 10 分钟窗口） */
@@ -36,7 +37,7 @@ export async function 记来访(tx: Prisma.TransactionClient, 料: 来访料): P
   await tx.entChannelVisit.create({ data: { ...行, channelId: 认.id, channelOwnerId: 认.channelOwnerId } });
 }
 
-/** 客户被彻底删掉时（撤销导入）一起删：来访表没有外键。ids 由调用方分段给 */
+/** 客户被彻底删掉时（撤销导入）一起删：来访表没有外键。超过一段的分段删 */
 export function 删来访(tx: Prisma.TransactionClient, customerIds: string[]): Promise<{ count: number }> {
-  return tx.entChannelVisit.deleteMany({ where: { customerId: { in: customerIds } } });
+  return 分段写(customerIds, (段) => tx.entChannelVisit.deleteMany({ where: { customerId: { in: 段 } } }));
 }

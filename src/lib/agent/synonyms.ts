@@ -11,6 +11,7 @@
  * 收进来；「意向」和「预算」不是，别收——同义词表一旦开始收「相关词」，
  * 搜什么都能搜出一堆，那比搜不到更糟。
  */
+import { 分片 } from "@/lib/sql-chunk";
 
 /** 一组里的词互为同义。全部小写比对，中文没有大小写问题，英文缩写有 */
 const 组: string[][] = [
@@ -94,7 +95,9 @@ export async function 词条件(词们: string[], 企: boolean, 捞: (或: Recor
     if (!短.length) return 长;
     const 对 = 短.map(整词);
     const ids = 捞到.filter((f) => 是整词(f, 对)).map((f) => f.id);
-    return [...长, { id: { in: ids } }];
+    for (const 段 of 分片(ids)) 长.push({ id: { in: 段 } });
+    if (!ids.length) 长.push({ id: { in: [] } });
+    return 长;
   };
   const 说明 = 还有 ? `缩写只搜了最近 ${读过} 条` : undefined;
   return { 任一: 查(词们), 原词: 查(词们.slice(0, 1)), 说明 };

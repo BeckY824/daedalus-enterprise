@@ -3,6 +3,7 @@
  * 这里不判谁能进名单页：调用方（页面、导出）先判权限。来访、进公海、项目按不限范围取，同一张名单谁看都一样；金额按看的人遮。
  * 合同额用 订单展示金额（先过 换合同合计）：和销售提成固定时取的成交金额同一个函数；不读提成固定下来的那个数（那是财务包的表）。
  */
+import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 读人员, 读客户, 读项目 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -49,12 +50,12 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
     logs: { where: { kind: "node", fromPhase: "商机", toPhase: "订单" }, select: { at: true } },
   };
   // 成交 = 现在还在订单（退单的不在）、结局不是异常状态
-  const 取成交 = (只要: { customerId?: { in: string[] } }) =>
+  const 取成交 = (只要: Prisma.ProjectWhereInput) =>
     项目表.project.findMany({
       where: { AND: [只要, { deletedAt: null }, { OR: [{ phase: "订单", logs: { some: { kind: "node", fromPhase: "商机", AND: [订单落段({})] } } }, 老订单落段({})] }] },
       select: 选,
     });
-  const 取访 = (只要: { customerId?: { in: string[] } }) => prisma.entChannelVisit.findMany({ where: 只要, orderBy: [{ at: "asc" }, { id: "asc" }] });
+  const 取访 = (只要: Prisma.EntChannelVisitWhereInput) => prisma.entChannelVisit.findMany({ where: 只要, orderBy: [{ at: "asc" }, { id: "asc" }] });
 
   const 圈 = 客户ids ? [...new Set(客户ids)] : null;
   const 全成交 = 圈 ? await 分段查(圈, (段) => 取成交({ customerId: { in: 段 } })) : await 取成交({});
@@ -63,10 +64,7 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
   const ids = [...new Set([...成交行.map((p) => p.customerId), ...访行.map((v) => v.customerId)])];
   if (!ids.length) return [];
 
-  const 客户们 = await 分段查(ids, (段) => 读客户("渠道").customer.findMany({
-    where: { id: { in: 段 }, deletedAt: null },
-    select: { id: true, createdAt: true, channelId: true, attributionChannelId: true, channelOwnerId: true },
-  }));
+  const 客户们 = await 分段查(ids, (段) => 读客户("渠道").customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, createdAt: true, channelId: true, attributionChannelId: true, channelOwnerId: true } }));
   const 公海们 = await 分段查(ids, (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" }, select: { id: true, customerId: true, at: true, reason: true } }));
   // 标过无效、还没恢复的才算；恢复过的那条记录不删，只补了 restoredAt
   const 无效们 = await 分段查(ids, (段) => prisma.entPoolInvalidLog.findMany({ where: { customerId: { in: 段 }, restoredAt: null }, select: { customerId: true, at: true } }));
