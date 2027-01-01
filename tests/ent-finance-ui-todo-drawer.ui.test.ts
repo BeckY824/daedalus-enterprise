@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "todo-drawer", setup(b) {
   stub(/(^|\/)proof-actions$/, `${rec}export const 记手续费Action=async()=>({ok:true}),确认回款Action=rec('到账'),退回凭证Action=rec('退回'),建发票Action=rec('建票'),改发票Action=rec('改票'),作废发票Action=rec('作废票'),列凭证Action=rec('列证'),删凭证Action=rec('删证');`);
   // 结算块（T-1283 面板里办结算）带进来的项目页动作
   stub(/(^|\/)project-settle-actions$/, 补全动作桩("src/actions/project-settle-actions.ts", `${rec}const 存=rec('填结算');export const 填项目结算=async(...a)=>{if(window.__断)throw new Error('net');return 存(...a)};export const 确认项目结算=rec('确认结算');export const 撤销项目结算确认=rec('撤结算');export const 改项目已开票金额=rec('改开票');`));
-  stub(/board-fill-action$|project-actions$|project-profile-actions$|project-edit-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, `${rec}export const 编辑项目=rec('编辑'),改项目画像Action=rec('画像'),勾项目交付=rec('交付'),补填项目底价=rec('补底价');`);
+  stub(/board-fill-action$|\/project-actions$|project-profile-actions$|project-edit-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, `${rec}export const 编辑项目=rec('编辑'),改项目画像Action=rec('画像'),勾项目交付=rec('交付'),补填项目底价=rec('补底价');`);
   stub(/(^|\/)commission-actions$/, `${rec}export const 存项目底价=rec('存底价');`);
   stub(/(^|\/)payment-actions$/, `${rec}export const 录赢单日汇率=rec('录汇率'),重取赢单日汇率=rec('取汇率');`);
   stub(/(^|\/)refund-actions$/, `${rec}export const 确认退款=rec('退款'),退回退款Action=rec('退回'),确认取消Action=rec('取消');`);

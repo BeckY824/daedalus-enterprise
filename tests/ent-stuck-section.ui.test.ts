@@ -8,7 +8,7 @@ let browser: Browser, 包: string;
 const 桩: Plugin = { name: "stuck-section", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/blocker-actions$/, "export const 卡点登记料Action=async()=>({ok:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格','排期']});export const 发布卡点Action=async()=>({ok:true}),认领卡点Action=发布卡点Action,完成卡点Action=发布卡点Action,删卡点Action=发布卡点Action;");
-  stub(/^@\/lib\/ai-stream$/, "import {runJob} from '@/lib/ai-jobs';export const runStream=(key,body)=>runJob(key,()=>{(window.__调??=[]).push(body);return window.__挂着?new Promise(()=>{}):Promise.resolve(window.__答)});");
+  stub(/^@\/lib\/agent\/ai-stream$/, "import {runJob} from '@/lib/ai-jobs';export const runStream=(key,body)=>runJob(key,()=>{(window.__调??=[]).push(body);return window.__挂着?new Promise(()=>{}):Promise.resolve(window.__答)});");
   stub(/^@\/components\/AiCost$/, "export default function C(){return null}export const useAiOutOfCredits=()=>!!window.__用完;export const useAiMeter=()=>({计次:false});");
   stub(/^@\/lib\/business-client$/, "export const useBusiness=()=>({customer:'客户',projectMode:true});export const useBusinessTimeZone=()=>null;");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const useSearchParams=()=>new URLSearchParams();export const usePathname=()=>'/';");

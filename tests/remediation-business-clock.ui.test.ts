@@ -13,7 +13,7 @@ const plugin: Plugin = { name: "clock-ui", setup(b) {
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
   // ./actions：完成计划的小框（customers/[id]/CompletePlanModal）从同目录引
   stub(/customer-detail-actions$|follow-pick-actions$|(customers\/\[id\]\/|^\.\/)actions$|actions\/task-actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=toggleTask,deletePlan=toggleTask,deleteTask=toggleTask,saveFollowUp=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});");
-  stub(/customers\/\[id\]\/(PlanForm|TaskForm)$/, "export default function C(){return null}");
+  stub(/components\/customer\/(PlanForm|TaskForm)$/, "export default function C(){return null}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

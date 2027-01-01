@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "composer-plus-phone", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/(^|\/)CardScanKey$/, "export default function C(){return null}");
   stub(/(^|\/)DedupeKey$/, "export default function D(){return null}");
-  stub(/^@\/lib\/ask-image$/, `
+  stub(/^@\/lib\/card-scan\/ask-image$/, `
     export const 图片后缀=['.png','.jpg','.jpeg','.webp','.bmp'];export const 图片类型=['image/png','image/jpeg','image/webp','image/bmp'];
     export const 是图片文件=f=>/\\.(png|jpe?g|webp|bmp)$/i.test(f.name)||图片类型.includes(f.type);
     export const 认图成文本=async(f,进)=>{进('正在认图里的字…');window.__认=(window.__认||0)+1;return{text:'认出的字 '+f.name}};`);

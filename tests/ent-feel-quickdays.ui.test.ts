@@ -45,7 +45,7 @@ it("当前那颗字下短蓝线加粗、和没选中的不一样；点别的跟�
 }, 60_000);
 
 it("记沟通、排计划、项目详情、建档向导都用它", () => {
-  for (const p of ["customers/[id]/FollowUpForm.tsx", "customers/[id]/PlanForm.tsx", "projects/[id]/ProjectDetail.tsx", "projects/new/ProjectWizard.tsx"]) {
+  for (const p of ["customers/[id]/FollowUpForm.tsx", "../../components/customer/PlanForm.tsx", "projects/[id]/ProjectDetail.tsx", "projects/new/ProjectWizard.tsx"]) {
     expect(fs.readFileSync(path.resolve("src/app/(app)", p), "utf8"), p).toContain("<QuickDays");
   }
 });

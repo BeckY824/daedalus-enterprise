@@ -23,7 +23,7 @@ const plugin: Plugin = { name: "plan-resched", setup(b) {
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "export default function d(){return function N(){return null}}");
   stub(/customer-detail-actions$|follow-pick-actions$|customers\/\[id\]\/actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[]});"));
-  stub(/board-fill-action$|project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
+  stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "", "async()=>null"));
   stub(/(^|\/)plan-target-actions$/, "export const 计划可选项目=async()=>({ok:true,默认:'x1',项目们:[{id:'x1',name:'甲项目',原下一步文字:'寄样'},{id:'x2',name:'乙项目'}]});");
   stub(/(^|\/)candidates$/, "export const 取候选客户们=async(id)=>window.__取候选?.(id)??null;export const 取换人现值=async()=>null;");

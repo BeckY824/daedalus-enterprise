@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "dedupe-pop-phone", setup(b) {
   stub(/^next\/link$/, "export default function L({children,href,...p}){return <a href={href} {...p}>{children}</a>}");
   // 「去看看」链接挂了 <LinkPending />（跳转优化 PR-A），它经 lib/nav-pending 引 next/navigation：浏览器里打包真的那份会因为没有 process 直接抛
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},replace(){},refresh(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
-  stub(/^@\/lib\/ask-image$/, "export const 图片后缀=[];export const 图片类型=[];export const 是图片文件=()=>false;export const 认图成文本=async()=>({text:''});");
+  stub(/^@\/lib\/card-scan\/ask-image$/, "export const 图片后缀=[];export const 图片类型=[];export const 是图片文件=()=>false;export const 认图成文本=async()=>({text:''});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
