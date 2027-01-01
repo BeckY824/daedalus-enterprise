@@ -7,6 +7,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { 登记读沟通附件 } from "@/lib/biz-core/follow-attach-enroll";
 import { 读聊天原文们, 是聊天原文附件, 真读字节, type 读字节 } from "./feishu-raw-judge";
 import { 读AI复核们 } from "@/lib/biz-core/ai-judge";
 import { 压短句连续, type 认真行 } from "@/lib/biz-core/short-streak";
@@ -75,3 +76,6 @@ export async function 补记首次有效(
   await db.entFollowUpFirstValid.upsert({ where: { followUpId }, create: { followUpId, at: 现在 }, update: {} });
   return true;
 }
+
+// 开机登记（T-1909）：biz-core 的「历史待补」判定经登记口读附件
+登记读沟通附件((ids, 词, db) => 读沟通附件们(ids, 词, db as 库 | undefined));

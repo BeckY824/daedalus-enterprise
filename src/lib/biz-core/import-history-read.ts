@@ -7,6 +7,7 @@ import { 历史待补候选条件 } from "@/lib/project-core/import-history";
 import { 取小标上线时刻 } from "@/lib/pending-claim-start";
 import { 是有效沟通, 不是沟通的类型 } from "@/lib/biz-core/effective-follow";
 import { 读占位词 } from "@/lib/biz-core/judge-words";
+import { 读附件 } from "@/lib/biz-core/follow-attach-enroll";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 离职理由们, 系统操作人 } from "@/lib/biz-core/leave-reasons";
 
@@ -37,9 +38,10 @@ export async function 历史待补集合(限: { ids?: readonly string[]; ownerId
         customerId: { in: [...new Set(组.map((p) => p.customerId))] }, ownerId: { in: [...new Set(组.map((p) => p.ownerId))] },
         deletedAt: null, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } },
       },
-      select: { customerId: true, ownerId: true, type: true, title: true, content: true, projectNode: { select: { node: true } } },
+      select: { id: true, customerId: true, ownerId: true, type: true, title: true, content: true, createdAt: true, dup: { select: { followUpId: true } }, projectNode: { select: { node: true } } },
     }));
-    for (const f of 沟通们) if (是有效沟通(f, f.projectNode?.node, 词)) 跟过.add(`${f.customerId}|${f.ownerId}`);
+    const 附们 = await 看全部(() => 读附件(沟通们.map((f) => f.id), 词, db));
+    for (const f of 沟通们) if (是有效沟通({ ...f, 附件: 附们.get(f.id) }, f.projectNode?.node, 词)) 跟过.add(`${f.customerId}|${f.ownerId}`);
   }
   return 有.filter((p) => !跟过.has(`${p.customerId}|${p.ownerId}`)).map((p) => ({ id: p.id, ownerId: p.ownerId }));
 }
@@ -100,9 +102,10 @@ export async function 该带小标的(db: Pick<Prisma.TransactionClient, "projec
         customerId: { in: [...new Set(手动.map((p) => p.customerId))] }, ownerId: { in: [...new Set(手动.map((p) => 放的.get(p.id)!.fromOwnerId!))] },
         deletedAt: null, type: { notIn: [...不是沟通的类型] }, NOT: { title: { startsWith: 同号标题 } },
       },
-      select: { customerId: true, ownerId: true, type: true, title: true, content: true, projectNode: { select: { node: true } } },
+      select: { id: true, customerId: true, ownerId: true, type: true, title: true, content: true, createdAt: true, dup: { select: { followUpId: true } }, projectNode: { select: { node: true } } },
     }));
-    for (const f of 沟通们) if (是有效沟通(f, f.projectNode?.node, 词)) 跟过.add(`${f.customerId}|${f.ownerId}`);
+    const 附们 = await 看全部(() => 读附件(沟通们.map((f) => f.id), 词, db));
+    for (const f of 沟通们) if (是有效沟通({ ...f, 附件: 附们.get(f.id) }, f.projectNode?.node, 词)) 跟过.add(`${f.customerId}|${f.ownerId}`);
     for (const p of 手动) if (!跟过.has(`${p.customerId}|${放的.get(p.id)!.fromOwnerId}`)) 出.push(p.id);
   }
   return 出;
