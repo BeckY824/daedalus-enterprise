@@ -82,6 +82,31 @@ describe("待开的开票申请遇到丢单", () => {
     expect(await 以(销售, () => 改项目节点(项目id, { phase: "订单", node: "生产备货", result: "异常状态" }, { categoryId: "dispute-cancel", 备注: "客户取消" }))).toMatchObject({ ok: true });
     expect(await 状态们()).toEqual(["待开"]);
   });
+  it("订单取消后：开票页那行和开票卡标先别开，开票先问一句，照记才开；改回进程就不标了", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货" } });
+    await prisma.projectExceptionCategory.upsert({ where: { id: "dispute-cancel" }, update: {}, create: { id: "dispute-cancel", name: "编造取消类" } });
+    const id = await 提好();
+    const 行 = async () => (await 以(财务, () => 读待开申请们(财务)))![0].提示;
+    const 卡 = async () => (await 以(销售, () => 读开票卡(销售, 项目id)))!.申请们[0].提醒;
+    const 开 = (另?: object) => 以(财务, () => 建发票(财务, 项目id, { amount: 50, currency: "CNY", invoiceDate: 北京日期(), invoiceNo: "A0001", askId: id, ...另 }));
+    expect(await 行()).toBeNull();
+    for (const categoryId of ["dispute-cancel", "void"]) {
+      await prisma.project.update({ where: { id: 项目id }, data: { result: "异常状态", exceptionCategoryId: categoryId } });
+      expect(await 行(), categoryId).toBe("订单已取消，先别开");
+      expect(await 卡(), categoryId).toContain("订单已取消，先别开");
+    }
+    expect(await 开()).toMatchObject({ ok: false, 要问: true, error: expect.stringContaining("订单已取消") });
+    expect(await 状态们()).toEqual(["待开"]);
+    expect(await 开({ redChecked: true })).toMatchObject({ ok: true });
+    expect(await 状态们()).toEqual(["已开"]);
+  });
+  it("丢单留了钱的单、改回进程的单：不标订单已取消，开票不多问", async () => {
+    const id = await 提好();
+    await prisma.project.update({ where: { id: 项目id }, data: { result: "丢单" } });
+    await prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { cancelStatus: "已核", cancelKeepAmount: 30, cancelKeepCurrency: "CNY" } });
+    expect((await 以(财务, () => 读待开申请们(财务)))![0].提示).toBeNull();
+    expect(await 以(财务, () => 建发票(财务, 项目id, { amount: 30, currency: "CNY", invoiceDate: 北京日期(), invoiceNo: "A0001", askId: id }))).toMatchObject({ ok: true });
+  });
   it("改回进程：原申请不复活，能重新提", async () => {
     await 提好();
     expect(await 丢单()).toMatchObject({ ok: true });

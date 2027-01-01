@@ -27,7 +27,7 @@ import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 还能开of } from "@/packs/finance/lib/board/invoice-room";
 import { 按身份写, 按单办, 接拒 } from "@/packs/finance/lib/board/write";
 import { 应收of, 算一份, 分, 填了合同金额, type 币额, type 到账 } from "@/packs/finance/lib/board/money";
-import { 开票意向们, type 开票意向, type 开票申请状态 } from "@/lib/project/finance-board/states";
+import { 开票意向们, 订单取消了, type 开票意向, type 开票申请状态 } from "@/lib/project/finance-board/states";
 import { 开票办结, 退回开票办结 } from "@/packs/finance/lib/board/notice-settle-finance";
 import { 停用话, 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 import { 告诉收到过的人 } from "@/packs/finance/lib/board/told-correction";
@@ -45,6 +45,7 @@ export const 已有在途话 = "这一单已经有一张在途的开票申请，
 export const 先撤回话 = "有一张在途的开票申请，先撤回，再改开票状态";
 export const 处理过话 = (状态?: string | null) => `这张开票申请${状态 === "已开" ? "已经开过票了" : 状态 === "已退回" ? "已经被退回了" : 状态 === "已撤回" ? "已经撤回了" : "已经处理过了"}，刷新看看`;
 const 现在处理过话 = async (db: Pick<包库型<"财务">, "entInvoiceRequest">, id: string) => 处理过话((await db.entInvoiceRequest.findUnique({ where: { id }, select: { status: true } }))?.status);
+export const 取消先别开话 = "订单已取消，先别开";
 export const 已有新申请话 = "这一单已有新申请在途，原来那张申请不退回待开";
 export const 丢单不开话 = "项目已经丢单，不能申请开票";
 export const 丢单不退回话 = "项目已经丢单，原来那张开票申请不退回待开";
@@ -278,7 +279,7 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
   return 看全部(async () => {
     const [f, 项, 合同们, 单们, 资料, 票, 收] = await Promise.all([
       prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true, cancelStatus: true, cancelKeepAmount: true } }),
-      读项目表("财务").project.findUnique({ where: { id: p.id }, select: { result: true, currency: true, ...合同格列 } }),
+      读项目表("财务").project.findUnique({ where: { id: p.id }, select: { result: true, exceptionCategoryId: true, currency: true, ...合同格列 } }),
       事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } }),
       prisma.entInvoiceRequest.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
       prisma.entCustomerBilling.findMany({ where: { customerId: p.customerId }, orderBy: [{ lastUsedAt: "desc" }] }),
@@ -311,7 +312,7 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
         id: x.id, status: x.status as 开票申请状态, title: x.title, taxNo: x.taxNo, billingInfo: x.billingInfo, invoiceKind: x.invoiceKind, taxRate: x.taxRate,
         amount: x.amount, currency: x.currency, note: x.note, payerName: x.payerName, returnReason: x.returnReason, createdAt: x.createdAt.toISOString(),
         票已作废: x.status === "已开" && !!x.invoiceId && !票.some((i) => i.id === x.invoiceId),
-        提醒: x.status !== "待开" ? [] : [...(应 && 超(应, x) ? ["超过合同金额"] : []), ...(超(收了, x) ? ["超过到账金额"] : [])],
+        提醒: x.status !== "待开" ? [] : [...(订单取消了(项!) ? [取消先别开话] : []), ...(应 && 超(应, x) ? ["超过合同金额"] : []), ...(超(收了, x) ? ["超过到账金额"] : [])],
       })),
     };
   });
@@ -330,7 +331,7 @@ export async function 读待开申请们(me: 谁): Promise<待开行[] | null> {
   return 看全部(async () => {
     const 单们 = await prisma.entInvoiceRequest.findMany({
       where: { status: "待开", project: { deletedAt: null } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      include: { project: { select: { name: true, customer: { select: 显名列 } } } },
+      include: { project: { select: { name: true, result: true, exceptionCategoryId: true, customer: { select: 显名列 } } } },
     });
     const [人们, 已开们] = await Promise.all([
       分段查(单们.map((x) => x.byUserId), (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
@@ -344,7 +345,7 @@ export async function 读待开申请们(me: 谁): Promise<待开行[] | null> {
     return 单们.map((x) => ({
       id: x.id, projectId: x.projectId, 客户: 客户显名(x.project.customer), 项目: x.project.name, title: x.title, taxNo: x.taxNo, amount: x.amount, currency: x.currency,
       invoiceKind: x.invoiceKind, taxRate: x.taxRate, payerName: x.payerName, note: x.note, 申请人: 名.get(x.byUserId) ?? null, createdAt: x.createdAt.toISOString(),
-      提示: 撞上(x) ? 已有新申请话 : null,
+      提示: [订单取消了(x.project) ? 取消先别开话 : null, 撞上(x) ? 已有新申请话 : null].filter(Boolean).join("；") || null,
     }));
   });
 }
