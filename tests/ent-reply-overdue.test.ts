@@ -2013,7 +2013,7 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
     const 二 = await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 15:00`) }, undefined, { 分于: 京(`${距基准(0)} 09:00`) });
     await 超时转扫一遍(京(`${距基准(0)} 16:00`));
     const 提2 = (await 超时通知(甲.id)).find((x) => x.link === `/projects/${二.id}`);
-    expect(提2?.body).toContain(`${本人记话}（写清沟通内容，中文至少 4 个字；「跟进」「已联系」这类不算），`);
+    expect(提2?.body).toContain(`${本人记话}（写清沟通内容，太短的不算；「跟进」「已联系」这类也不算），`);
   });
 
   it("[性能 11-20 复审] 每分钟认「导入建的」：EntImportRow 有 (entity, targetId) 索引（迁移 159），那句查询走索引、不扫整表", async () => {

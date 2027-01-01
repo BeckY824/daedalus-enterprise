@@ -148,7 +148,7 @@ import { 没联系上的沟通, 有效顺延们, 还算顺延, 顺延记号, 记
 import { 超时汇总文, 汇总转时, 转出汇总文 } from "./reply-overdue-digest";
 import { 读试过, 本轮排除 } from "./reply-overdue-tried"; import { 停用超时账, type 停用收法 } from "./reply-overdue-stopped";
 export { 超时汇总文, 汇总转时, 转出汇总文, 汇总列几个 } from "./reply-overdue-digest";
-import { 并附件, type 沟通附件, 无效沟通原因of, 无效原因话, 有效沟通最少字数, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
+import { 并附件, type 沟通附件, 无效沟通原因of, 无效原因话, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { 系统操作人 } from "./scheduled-assign";
 import { recordAudit } from "@/lib/audit";
 import { 超时转令牌 } from "./scheduled-assign-token";
@@ -428,7 +428,7 @@ export const 本人记话 = "需负责人本人记录有效沟通";
  * 站内和飞书同一条正文（notify 一份 body），去重键不变
  */
 export const 有效沟通标准话 = (拦: boolean): string =>
-  拦 ? "（写清沟通内容：太短的存不进去；只写「跟进」「已联系」这类的能存但不算）" : `（写清沟通内容，中文至少 ${有效沟通最少字数} 个字；「跟进」「已联系」这类不算）`;
+  拦 ? "（写清沟通内容：太短的存不进去；只写「跟进」「已联系」这类的能存但不算）" : "（写清沟通内容，太短的不算；「跟进」「已联系」这类也不算）";
 /** 自留、自持的超时提醒那句（不说会自动收回） */
 export const 自留超时话 = "这条是你自己留着跟的，不会自动转走，请尽快联系客户并记一条有效沟通";
 
