@@ -12,7 +12,7 @@ import { 录音点评开着, 没开放话, 读录音 } from "@/lib/enterprise/re
 import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 是已存沟通录音 } from "@/lib/enterprise/follow-rec-saved";
 import { 进程并发片数, 每人并发片数 } from "@/lib/enterprise/recording/rec";
-import { 解析范围 } from "@/app/ocr-files/[...path]/route";
+import { 解析范围 } from "@/lib/http-range";
 
 import { 能用教练 } from "@/packs/coach/lib/can-coach";
 
