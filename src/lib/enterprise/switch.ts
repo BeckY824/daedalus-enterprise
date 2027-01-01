@@ -9,6 +9,7 @@
  *
  * 企业版里每条组织规则还有自己的开关（存 Setting），先过这一道再看规则自己的。
  */
-export function 企业版(): boolean {
-  return process.env.CRM_ENTERPRISE === "1";
+// env 参数只给收 env 的函数留测试口（经 有规矩 传进来），平时不传
+export function 企业版(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CRM_ENTERPRISE === "1";
 }

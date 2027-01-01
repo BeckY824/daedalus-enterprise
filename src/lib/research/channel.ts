@@ -19,6 +19,7 @@ import type { 核验请求, 核验回应 } from "./verify/types";
 import { getLlmConfig, type LlmConfig } from "../llm-config";
 import { 企业通道 } from "./ent-channel";
 import { AI页签名 } from "@/lib/ai-tab-name";
+import { 有规矩 } from "../house-rules";
 
 export type 背调通道 = {
   名: "云端" | "模拟" | "企业";
@@ -161,7 +162,7 @@ export function 云端通道(cfg: { baseUrl: string; apiKey: string; models: str
  */
 export function 背调有入口(env: NodeJS.ProcessEnv = process.env, 有AI = false): boolean {
   if (env.CRM_RESEARCH_CHANNEL === "mock" || env.NODE_ENV !== "production") return true;
-  return env.CRM_ENTERPRISE === "1" && 有AI;
+  return 有规矩("麦麦", env) && 有AI;
 }
 
 /** 企业版没配 AI（设置 → AI 接入）就背调不了：这一句 */
@@ -179,7 +180,7 @@ export async function 选通道(env: NodeJS.ProcessEnv = process.env, 读配置:
     企业版（2026-11-12）：正式环境走企业通道，用设置里配的中转站；没配就说清去哪配，不退到模拟（那会拿编的报告当真）。
     开发环境照旧走模拟，省得本机开发一点背调就真花中转站的钱；要在本机试企业通道设 CRM_RESEARCH_CHANNEL=ent
   */
-  if (env.CRM_ENTERPRISE === "1" && (env.NODE_ENV === "production" || env.CRM_RESEARCH_CHANNEL === "ent")) {
+  if (有规矩("麦麦", env) && (env.NODE_ENV === "production" || env.CRM_RESEARCH_CHANNEL === "ent")) {
     const cfg = await 读配置();
     return cfg ? { ok: true, 通道: 企业通道(cfg, env) } : { ok: false, error: 企业没接AI话 };
   }

@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 const 根 = path.resolve(__dirname, "..");
 
-const 基线 = 1051;
+const 基线 = 1055;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/house-rules.ts"]);
 
 function 源文件(目录: string): string[] {
@@ -40,6 +40,13 @@ describe("规矩插口守卫", () => {
     expect(处们("企业版()")).toEqual([]);
 const 绕 = 源文件("src").filter((f) => !定义文件.has(f) && /import[^;]*[{,\s]企业版[\s,}][^;]*from "[^"]*switch"/.test(fs.readFileSync(path.join(根, f), "utf8")));
     expect(绕, "换个名字引也算").toEqual([]);
+  });
+  it("读 CRM_ENTERPRISE 只有开关那一处（T-1809），别处经规矩插口问", () => {
+    const 读法 = /\.CRM_ENTERPRISE\b|\[\s*["'`]CRM_ENTERPRISE["'`]\s*\]|\{[^}]*\bCRM_ENTERPRISE\b[^}]*\}\s*=/;
+    const 处 = 源文件("src")
+      .filter((f) => f !== "src/lib/enterprise/switch.ts")
+      .flatMap((f) => fs.readFileSync(path.join(根, f), "utf8").split("\n").flatMap((行, i) => (!/^\s*(\/\/|\*|\/\*)/.test(行) && 读法.test(行) ? [`${f}:${i + 1}`] : [])));
+    expect(处).toEqual([]);
   });
   it(`有规矩( 不超过基线 ${基线}（新功能走 能力()）`, () => {
     const n = 处们('有规矩("').length;

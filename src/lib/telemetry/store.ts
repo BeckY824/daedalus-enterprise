@@ -11,6 +11,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { 有规矩 } from "../house-rules";
 import { 实例号 } from "../proc-lock";
 import type { 一行 } from "./fields";
 
@@ -21,7 +22,7 @@ export const 文件名式 = /^tel-(\d{4}-\d{2}-\d{2})\.p\d+\.jsonl$/;
 type 环境 = Record<string, string | undefined>;
 
 export function 遥测开着(env: 环境 = process.env): boolean {
-  return env.CRM_ENTERPRISE === "1" && env.CRM_TELEMETRY !== "0";
+  return 有规矩("部署", env) && env.CRM_TELEMETRY !== "0";
 }
 
 export function 遥测目录(env: 环境 = process.env): string {
