@@ -102,7 +102,7 @@ import { 判MQL, MQL合格去, MQL不合格去 } from "@/lib/project/mql";
 import { 创建人代判, type 验证钟步, type 代判选 } from "@/lib/project/lead-verify-creator";
 import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 撤回验证, type 初判, type 谁 as 验证谁 } from "@/lib/project/lead-verify";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 入组申请结果通知, 邀请被拒通知 } from "@/lib/enterprise/notice-invite-answer";
+import { 入组申请结果通知, 邀请被拒通知, 原因和附, 组员说法 } from "@/lib/enterprise/notice-invite-answer";
 import { 改送市场复核 } from "@/lib/project/lead-verify-terminate";
 import { saveCustomer, type CustomerInput } from "../customers/actions";
 import { saveFollowUp, deleteFollowUp } from "../customers/[id]/actions";
@@ -1287,15 +1287,6 @@ export async function 撤回验证Action(projectId: string) {
   return 验证一步(projectId, (名) => `项目「${名}」撤回线索验证`, (me) => 撤回验证(me, projectId));
 }
 
-async function 组员说法(projectId: string, userId: string) {
-  const [p, u] = await Promise.all([
-    // 回邀请的人同意前看不到项目：这里只取名字写日志
-    看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true } })),
-    prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
-  ]);
-  return `项目「${p?.name ?? ""}」的项目组：${u?.name ?? "已不在的成员"}`;
-}
-
 export async function 加项目组员(projectId: string, userId: string, roleId?: string | null) {
   try {
     const me = await requireUser();
@@ -1327,7 +1318,7 @@ export async function 回项目邀请(memberId: string, 同意: boolean, 理由?
     const r = await 回邀请(me, memberId, 同意 === true, 理由, 附言);
     if (r.ok && r.projectId) {
       await 邀请办结(r.projectId, me.id);
-      const 原因 = 同意 === true ? "" : 通知文字打码(String(理由 ?? "").trim()), 附 = 同意 === true ? 通知文字打码(String(附言 ?? "").trim()) : "";
+      const { 原因, 附 } = 原因和附(同意 === true, 理由, 附言);
       await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "同意加入" : "拒绝加入"}${await 组员说法(r.projectId, me.id)}${原因 ? `；理由：${原因}` : ""}`, ...(原因 ? { detail: { 原因 } } : 附 ? { detail: { 附言: 附 } } : {}) });
       if (原因 || 附) await 邀请被拒通知(me, memberId, 原因 || 附, !!附);
       刷新项目(r.projectId);
@@ -1363,7 +1354,7 @@ export async function 批项目入组申请(memberId: string, 同意: boolean, �
     const r = await 批入组申请(me, memberId, 同意 === true, 理由, 附言);
     if (r.ok && r.projectId && r.申请人 && r.申请于) {
       await 入组办结(r.projectId, r.申请人);
-      const 原因 = 同意 === true ? "" : 通知文字打码(String(理由 ?? "").trim()), 附 = 同意 === true ? 通知文字打码(String(附言 ?? "").trim()) : "";
+      const { 原因, 附 } = 原因和附(同意 === true, 理由, 附言);
       await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "批准" : "拒绝"}${await 组员说法(r.projectId, r.申请人)}加入${原因 ? `；理由：${原因}` : ""}`, ...(原因 ? { detail: { 原因 } } : 附 ? { detail: { 附言: 附 } } : {}) });
       await 入组申请结果通知(r.projectId, r.申请人, r.项目名 ?? "", 同意 === true, r.申请于, 原因 || 附);
       刷新项目(r.projectId);

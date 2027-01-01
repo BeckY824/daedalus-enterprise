@@ -1,10 +1,26 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 附言尾 } from "@/lib/enterprise/reject-reason";
 import { notify } from "./notify";
 import { 稳, 分钟 } from "./notice-sources";
 
 type 人 = { id: string; name: string };
+
+/** 回邀请、批入组：写进日志和通知的那一句，拒绝取理由、同意取附言，打过码 */
+export const 原因和附 = (同意: boolean, 理由: unknown, 附言: unknown) => ({
+  原因: 同意 ? "" : 通知文字打码(String(理由 ?? "").trim()),
+  附: 同意 ? 通知文字打码(String(附言 ?? "").trim()) : "",
+});
+
+export async function 组员说法(projectId: string, userId: string) {
+  const [p, u] = await Promise.all([
+    // 回邀请的人同意前看不到项目：这里只取名字写日志
+    看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true } })),
+    prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
+  ]);
+  return `项目「${p?.name ?? ""}」的项目组：${u?.name ?? "已不在的成员"}`;
+}
 
 /** 入组申请的结果告诉申请的人 */
 export async function 入组申请结果通知(projectId: string, 申请人: string, 项目名: string, 同意: boolean, 申请于: number, /** 驳回时是理由，通过时是附言（可空） */ 理由?: string): Promise<void> {
