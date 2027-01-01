@@ -185,7 +185,7 @@ describe("到点提醒（钟上每分钟一遍）", () => {
   });
 
   it("挂在夜扫每分钟那个钟上（多进程只一个进程跑），首页待办接进首页", () => {
-    const 钟 = fs.readFileSync(path.resolve(__dirname, "../src/jobs/nightly"), "utf8");
+    const 钟 = fs.readFileSync(path.resolve(__dirname, "../src/lib/flows/nightly"), "utf8");
     expect(钟).toContain("钟上指定回复提醒(现在)");
     const 首页 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/dashboard/page.tsx"), "utf8");
     expect(首页).toContain("待回复客户of(user.id)");

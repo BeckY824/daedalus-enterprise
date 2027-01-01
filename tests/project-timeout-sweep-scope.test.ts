@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 公海超时收回 } from "@/lib/project/db";
-import { 夜里扫超时 } from "@/jobs/nightly";
+import { 夜里扫超时 } from "@/lib/flows/nightly";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";

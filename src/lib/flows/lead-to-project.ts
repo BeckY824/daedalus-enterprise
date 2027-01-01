@@ -12,19 +12,19 @@
  *
  * 只做一次：跟着服务启动（instrumentation.ts）跑，做完记一个记号。不是企业版只用项目：什么都不做
  */
-import { prisma, defaultClient } from "../prisma"; import { 照原样搬 } from "@/lib/name-restore";
-import { 读的我 } from "../team-scope";
-import { getSetting, setSetting } from "../settings";
-import { 分机留存起, 同号条件 } from "../phone-dedupe";
-import { 线索建项目 } from "../project/from-lead";
+import { prisma, defaultClient } from "@/lib/prisma"; import { 照原样搬 } from "@/lib/name-restore";
+import { 读的我 } from "@/lib/team-scope";
+import { getSetting, setSetting } from "@/lib/settings";
+import { 分机留存起, 同号条件 } from "@/lib/phone-dedupe";
+import { 线索建项目 } from "@/lib/project/from-lead";
 import { 系统建项目分配方式, type 建给自己记 } from "@/lib/biz-core/self-assign-mode";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 重算客户状态 } from "@/lib/biz-core/cust-status-auto-db";
-import { 公海客户要先领取, 公海客户先领取说 } from "./pool-customer-guard";
+import { 公海客户要先领取, 公海客户先领取说 } from "@/lib/enterprise/pool-customer-guard";
 import { 带客户编号 } from "@/lib/customer-no";
-import { 客户名拆人名 } from "./contact-name-from-customer";
+import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
 import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
-import { 线索邮箱占着, 邮箱没带话 } from "./lead-email";
+import { 线索邮箱占着, 邮箱没带话 } from "@/lib/enterprise/lead-email";
 
 export const 转项目记号键 = "entLeadToProject.v1";
 

@@ -117,7 +117,7 @@ import { 本人线of } from "@/lib/enterprise/assign-direction-db";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/biz-core/dict";
 import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
-import { 合无效原因 } from "@/lib/project/end-reason";
+import { 合无效原因 } from "@/lib/flows/end-reason";
 import { 挂项目单 } from "@/lib/project/handover";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/biz-core/blocker";

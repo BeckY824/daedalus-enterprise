@@ -24,7 +24,7 @@ import { deleteContact, deleteUnassignedContact, restoreContact } from "@/app/(a
 import { 删完提示 } from "@/app/(app)/customers/[id]/useContactRemoval";
 import { 能选字 } from "@/app/(app)/projects/cold/ColdListView";
 import { 盯夜扫任务, 重置夜扫连败 } from "@/lib/telemetry/job-error";
-import { 夜里扫三态 } from "@/jobs/nightly";
+import { 夜里扫三态 } from "@/lib/flows/nightly";
 import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 钟上扫库检测 } from "@/lib/enterprise/scan-notice";
 import { 扫库检测开关key } from "@/lib/enterprise/scan-query";

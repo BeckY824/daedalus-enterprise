@@ -9,7 +9,7 @@ import { resetDb } from "./reset";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 销售初判 } from "@/lib/project/lead-verify";
 import { 创建人代判 } from "@/lib/project/lead-verify-creator";
-import { 验证时限扫一遍, 补发生效key } from "@/lib/project/lead-verify-timeout";
+import { 验证时限扫一遍, 补发生效key } from "@/lib/flows/lead-verify-timeout";
 import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project-core/lead-verify-timeout";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 验证待办通知 } from "@/lib/enterprise/notice-sources";

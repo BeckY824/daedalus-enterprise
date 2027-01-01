@@ -5,7 +5,7 @@ import { 待审核, 读ids } from "@/lib/biz-core/handover-db";
 import { 在途单们 } from "@/lib/biz-core/handover-mine";
 import { 审核人们, 自己转不另审 } from "@/lib/enterprise/handover-review";
 import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
-import { 本人要移交 } from "./handover";
+import { 本人要移交 } from "@/lib/project/handover";
 import type { 转法, 项目移交行 } from "@/lib/biz-core/project-handover-text";
 
 export async function 项目转让两样(org: 组织, 我: string, p: { id: string; ownerId: string; pooledAt: Date | null }, 能转: boolean): Promise<{ 转让要?: 转法; 移交中?: 项目移交行 }> {

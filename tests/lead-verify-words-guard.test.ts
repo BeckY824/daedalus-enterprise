@@ -32,7 +32,7 @@ const 放行: Record<string, Record<string, string>> = {
   "lib/enterprise/notice-verify-owner.ts": { "`verify:${v.projectId}:${步}:": "通知去重的键，只存库不显示" },
   "lib/enterprise/notice-settle.ts": { "`verify:${项目}:销售认领:`": "通知去重的键" },
   "lib/enterprise/notice-sources.ts": { "`verify:${projectId}:${步}:": "通知去重的键" },
-  "lib/project/lead-verify-timeout.ts": { "[验证时限] ${c.id} 等${c.步}": "服务器日志，员工看不到" },
+  "lib/flows/lead-verify-timeout.ts": { "[验证时限] ${c.id} 等${c.步}": "服务器日志，员工看不到" },
   "lib/agent/project-proposals.ts": { "没有「${步}」这一步": "原样念出不认得的那个词", "送市场复核": "卡里存的预告值（键），显示时在 describeProposal 换成「会送管理员复核」" },
   "lib/project/lead-verify-terminate.ts": { "送市场复核": "同一个预告值（键）" },
   "app/(app)/projects/actions.ts": {

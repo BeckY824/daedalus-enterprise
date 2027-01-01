@@ -12,7 +12,7 @@ import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 重复待办随项目换人 } from "@/lib/biz-core/repeat-todo-owner";
 import { 清理离开名下的待审批 } from "@/lib/enterprise/release-cap";
-import { 作废失效申请 } from "@/lib/enterprise/delete-request";
+import { 作废失效申请 } from "@/lib/flows/delete-request";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 const T0 = 北京时刻("2001-02-03 10:00").getTime();

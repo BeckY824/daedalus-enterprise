@@ -2,7 +2,7 @@
 /** 场景引导（7.1）：跳过一个节点。只记自己的；开关没开、不是企业版、切换视图时一律什么都不做 */
 import { requireUser } from "@/lib/auth";
 import { llmEnabled } from "@/lib/llm";
-import { 记跳过, 读引导事实, 读引导状态 } from "@/lib/enterprise/guide";
+import { 记跳过, 读引导事实, 读引导状态 } from "@/lib/flows/guide";
 import { 角色节点们 } from "@/lib/enterprise/guide-core";
 import { 引导身份of } from "@/lib/enterprise/guide-who";
 import { 消接收提示 } from "@/lib/enterprise/receive-self";

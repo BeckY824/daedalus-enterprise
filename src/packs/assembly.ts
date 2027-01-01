@@ -1,6 +1,6 @@
 /**
  * 装配层：底座和各包在这里接起来（解耦，T-1704）。只有这个文件能引各包给底座用；底座这边能引它的只有
- * jobs/nightly.ts（名单写死在 tests/block-boundary.test.ts）。
+ * lib/flows/nightly.ts（名单写死在 tests/block-boundary.test.ts）。
  * 登记表只许写死的 import 常量：Next 把 instrumentation 和页面打成不同的包，模块级变量不共用，启动时往数组里注册会对不上。
  */
 import { 每天清飞书暂存 } from "@/packs/feishu/lib/feishu-card-flow";

@@ -1,5 +1,5 @@
 /**
- * 重复咨询线索的验证时限（P-线索-05 30/60/90 节拍，lib/project/lead-verify-timeout.ts）：
+ * 重复咨询线索的验证时限（P-线索-05 30/60/90 节拍，lib/flows/lead-verify-timeout.ts）：
  * 等市场复核 / 销售终验 / 总管理终判满 30 分钟提醒、60 分钟再提醒、90 分钟交创建人代判（E-1006）；E-850 起「重复咨询到期自动落定」作废：只提醒，不再自动落定，一直等人判。
  * 夜里、周末顺延到下一工作日 08:30 重新计时；只管重复咨询线索；销售认领不走。
  */
@@ -10,10 +10,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 销售初判, 市场复核, 销售终验, 总管理终判 } from "@/lib/project/lead-verify";
-import { 验证时限扫一遍, 验证时限通知种类, 起钟时刻 } from "@/lib/project/lead-verify-timeout";
+import { 验证时限扫一遍, 验证时限通知种类, 起钟时刻 } from "@/lib/flows/lead-verify-timeout";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 是工作日, 北京日 } from "@/lib/biz-core/cn-workday";
-import { 补发生效key } from "@/lib/project/lead-verify-timeout";
+import { 补发生效key } from "@/lib/flows/lead-verify-timeout";
 import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project-core/lead-verify-timeout";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 月份 } from "@/lib/biz-core/lead-assign";

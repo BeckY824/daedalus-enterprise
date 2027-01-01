@@ -16,14 +16,14 @@
  * 跑在每分钟那一遍（nightly.ts，排在超时自动转后面）；提醒的开关同「超时未跟进自动转」，E-850 起「重复咨询到期自动落定」作废（开关已从设置页拿掉），只提醒、不再自动落定。从不抛。
  */
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
-import { prisma } from "../prisma";
-import { getSetting, invalidateSettingsCache } from "../settings";
-import { 看全部 } from "../team-scope";
-import { 分段查 } from "../sql-chunk";
+import { prisma } from "@/lib/prisma";
+import { getSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 初判代判者, 直属上级of } from "@/lib/project-core/org-core";
 import { 市场复核要读的 } from "@/lib/biz-core/org";
-import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, 换手时刻们, 代判缺有效沟通, 代判列表链接, type 节拍, type 验证钟步 } from "./lead-verify-creator";
+import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, 换手时刻们, 代判缺有效沟通, 代判列表链接, type 节拍, type 验证钟步 } from "@/lib/project/lead-verify-creator";
 import { 在一轮里, 列项, 汇总列几项, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
@@ -31,7 +31,7 @@ import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import { 本人提醒, 上级提醒, 代判提醒, type 提醒话 } from "@/lib/project-core/lead-verify-words";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import { 能拍板 } from "./lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route";
+import { 能拍板 } from "@/lib/project/lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route";
 import { type 待哪步 } from "@/lib/project-core/lead-verify";
 import { 打得开项目的 } from "@/lib/biz-core/project-links";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";

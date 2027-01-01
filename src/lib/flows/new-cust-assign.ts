@@ -34,7 +34,7 @@ import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
 import { 写前核上限 } from "@/lib/project-core/db";
 import { 项目变了 } from "@/lib/biz-core/assign-write";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
-import { 定分配方式, 建好再分, type 定好的分配 } from "./after-create-assign";
+import { 定分配方式, 建好再分, type 定好的分配 } from "@/lib/project/after-create-assign";
 
 type 我 = Awaited<ReturnType<typeof requireUser>>;
 

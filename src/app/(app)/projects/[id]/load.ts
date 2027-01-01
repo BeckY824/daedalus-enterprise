@@ -1,7 +1,7 @@
 import { 其他在推带去处, 客户名下提示, 放弃入口of } from "./load-small";
 import { 一起取, 留痕概况 } from "./load-together";
 import { 已并入of, 并进菜单, 跨并菜单 } from "./load-menus";
-import { 下一步版of } from "@/lib/biz-core/follow-next-step"; import { 读放权选项 } from "@/lib/project/ai-level-pick"; import { 项目转让两样 } from "@/lib/project/handover-page";
+import { 下一步版of } from "@/lib/biz-core/follow-next-step"; import { 读放权选项 } from "@/lib/project/ai-level-pick"; import { 项目转让两样 } from "@/lib/flows/handover-page";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, 主联系人看不到of } from "./load-process";
 import { 原因填写开着, 页面原因门槛 } from "@/lib/biz-core/reason-text-db";

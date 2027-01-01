@@ -13,7 +13,7 @@ import ReasonClass from "@/components/ReasonClass";
 import type { 类别现状 as 类别条 } from "@/lib/enterprise/reason-class-edit";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import { 合计文字 } from "@/lib/currency";
-import type { 处理结果 } from "@/lib/enterprise/delete-request";
+import type { 处理结果 } from "@/lib/flows/delete-request";
 import type { 处理页数据 } from "./load";
 
 type 待行 = NonNullable<处理页数据["待处理"]>[number] & { 自己提的?: boolean };

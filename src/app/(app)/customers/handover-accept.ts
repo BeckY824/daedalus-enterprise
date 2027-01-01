@@ -26,7 +26,7 @@ import { 原归项目, 按人留组 } from "@/lib/enterprise/keep-in-team";
 import { 交接分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";
 import { 是项目单, 发起人怎么办, 移交落点 } from "@/lib/biz-core/handover-object";
-import { 确认项目单, 项目单变了 } from "@/lib/project/handover-accept";
+import { 确认项目单, 项目单变了 } from "@/lib/flows/handover-accept";
 import { 旧单跨线, 旧单要确认话, 线变过话 } from "@/lib/enterprise/cross-line-transfer";
 import { 确认时跨线拒, 记确认线审计 } from "@/lib/enterprise/handover-cross-line";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/biz-core/cross-line-confirm";

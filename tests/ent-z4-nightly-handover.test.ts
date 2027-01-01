@@ -12,7 +12,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
-import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/jobs/nightly";
+import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/flows/nightly";
 import { beijingDay } from "@/lib/business-clock";
 
 const 建人 = async (email: string, bizRole: string, role = "SALES") => {

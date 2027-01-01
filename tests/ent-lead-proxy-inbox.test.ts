@@ -47,7 +47,7 @@ import { 需附件的无效原因, 无效要附件话 } from "@/lib/biz-core/inv
 import { 只读SQL } from "@/lib/read-pool";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 我能代判的, 有在等的代判句, 代判键段 } from "@/lib/project/lead-verify-proxy-list";
-import { 验证时限扫一遍, 验证时限通知种类, 补发生效key } from "@/lib/project/lead-verify-timeout";
+import { 验证时限扫一遍, 验证时限通知种类, 补发生效key } from "@/lib/flows/lead-verify-timeout";
 import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project-core/lead-verify-timeout";
 
 const 日加 = (日: string, n: number) => 北京日(new Date(Date.parse(`${日}T12:00:00+08:00`) + n * 86400e3));

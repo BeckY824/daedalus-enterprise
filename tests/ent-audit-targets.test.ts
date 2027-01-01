@@ -230,7 +230,7 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
     ["src/app/(app)/customers/handover-review-actions.ts", 2], // 审核通过、驳回（T-1777）
     ["src/lib/enterprise/handover-review-line.ts", 1], // 审核人改业务线（T-1777）
     ["src/lib/project/handover.ts", 1], // 单独转项目送审（T-1777）
-    ["src/lib/project/handover-accept.ts", 1], // 单独转项目接手（T-1777）
+    ["src/lib/flows/handover-accept.ts", 1], // 单独转项目接手（T-1777）
   ];
   for (const [f, n] of 表) it(`${f} 至少 ${n} 处带 targets`, () => expect(数(f)).toBeGreaterThanOrEqual(n));
   it("合计 34 处（24 + 审后补的 5 处 + 单独转项目 5 处；完整导出分批那处另议，见交回）", () => expect(表.reduce((s, [, n]) => s + n, 0)).toBe(34));
