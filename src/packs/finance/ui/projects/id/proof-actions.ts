@@ -63,11 +63,11 @@ export async function 作废发票Action(invoiceId: string, 原因: string, 照�
 }
 
 /** 无凭证选：回款上一个有效凭证都没有时必填，cash（现金，没有凭证）或 later（凭证后补） */
-export async function 确认回款Action(paymentId: string, 无凭证选?: string, 看到的?: 看到的钱) {
+export async function 确认回款Action(paymentId: string, 无凭证选?: string, 看到的?: 看到的钱, 附言?: string) {
   if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
-    const r = await 确认回款(me, paymentId, new Date(), 无凭证选, 看到的);
+    const r = await 确认回款(me, paymentId, new Date(), 无凭证选, 看到的, 附言);
     if (r.ok) 刷新(r.projectId);
     return r.ok ? { ok: true as const, 变了: r.变了 } : r;
   } catch (e) { return 不在了(e); }

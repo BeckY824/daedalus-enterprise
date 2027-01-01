@@ -13,6 +13,10 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 import { 告诉收到过的人 } from "@/packs/finance/lib/board/told-correction";
+import { 打得开的 } from "@/lib/project/finance-board/visible";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 
 const prisma = 包库("财务");
 
@@ -56,13 +60,32 @@ export async function 重号话们(paymentIds: readonly string[]): Promise<Map<s
   return 出;
 }
 
-/** 回款登记或确认后告诉负责人（自己动手的不通知自己）；同一笔只发一次 */
-export async function 通知到账(byId: string, projectId: string, paymentId: string): Promise<void> {
-  if (!财务板块开着()) return;
-  await 到账待办(byId, paymentId);
+/**
+ * 回款登记或确认后告诉负责人（自己动手的不通知自己）；同一笔只发一次。
+ * 确认时附了一句（T-1853 乙五）：「记上了」这回才发就接在它后面，早发过的另发一条；登记的人不是负责人也告诉一声
+ */
+export async function 通知到账(byId: string, projectId: string, paymentId: string, 附言 = "", 登记人: string | null = null): Promise<void> {
+  const 板块 = 财务板块开着();
+  if (!板块 && !附言) return;
+  if (板块) await 到账待办(byId, paymentId);
   const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true } }));
-  if (!p?.ownerId || p.ownerId === byId) return;
-  await 发项目通知({ id: projectId, ownerId: p.ownerId }, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」有一笔回款记上了`, body: "请到项目页查看。", link: 到卡(projectId, 金额总览落点), key: `payment-recorded:${paymentId}` });
+  if (!p) return;
+  const 尾 = 附言尾(通知文字打码(附言));
+  const 通知 = { kind: "财务待办", link: 到卡(projectId, 金额总览落点) };
+  const 发 = (收: string, title: string, body: string, key: string) => 发项目通知({ id: projectId, ownerId: p.ownerId }, [收], { ...通知, title, body, key });
+  let 带上了 = false;
+  if (板块 && p.ownerId && p.ownerId !== byId) {
+    const key = `payment-recorded:${paymentId}`;
+    带上了 = !!尾 && !(await 看全部(() => prisma.entNotice.count({ where: { dedupeKey: key } })));
+    await 发(p.ownerId, `项目「${p.name}」有一笔回款记上了`, `请到项目页查看。${带上了 ? 尾 : ""}`, key);
+  }
+  if (!尾) return;
+  const 收们 = [带上了 ? null : p.ownerId];
+  if (登记人 && 登记人 !== p.ownerId) {
+    const 登 = await prisma.user.findFirst({ where: { id: 登记人, active: true }, select: { id: true, name: true, role: true } });
+    if (登 && (await 打得开的(await 权限组织(), [登], projectId)).length > 0) 收们.push(登.id);
+  }
+  for (const 收 of 收们) if (收 && 收 !== byId) await 发(收, `项目「${p.name}」有一笔回款确认了`, `请到项目页查看。${尾}`, `payment-confirm-note:${paymentId}`);
 }
 
 /** 告诉过「记上了」的那笔又被别人删了：再告诉一声（T-1541） */

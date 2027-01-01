@@ -553,9 +553,10 @@ export type 回款确认结果 = { ok: true; paymentId: string; projectId: strin
  * 财务确认一笔回款。签名：(me, paymentId, 现在?: Date) => { ok, paymentId, projectId, 变了, 确认人, 确认时刻 } | { ok: false, error }。
  * 已经确认 = 当作成功、变了 = false、不重复留痕（两人同时点只算一次，先到的留痕）。确认后金额 / 日期 / 汇率锁住（见 proof-rules 的 回款已确认）。
  */
-export async function 确认回款(me: 凭证操作人, paymentId: string, 现在: Date = new Date(), 无凭证选: unknown = undefined, 看到的钱?: 看到的钱): Promise<回款确认结果> {
+export async function 确认回款(me: 凭证操作人, paymentId: string, 现在: Date = new Date(), 无凭证选: unknown = undefined, 看到的钱?: 看到的钱, 附言?: unknown): Promise<回款确认结果> {
   const h = await 头("EntProjectPayment");
   if ("ok" in h) return h;
+  let 说 = "", 登记人: string | null = null;
   const 果 = await 冲完(me, 凭证写(() => 查完再写(async (tx) => {
     const r = await tx.entProjectPayment.findUnique({ where: { id: String(paymentId ?? "") }, include: { project: { select: 项目选 } } });
     if (!r) return 拒(回款不在话);
@@ -563,6 +564,9 @@ export async function 确认回款(me: 凭证操作人, paymentId: string, 现�
     if (p.deletedAt) return 拒(项目不在话);
     if (p.pooledAt) return 拒(公海里不能写话);
     if (!能确认回款(me, h.org, 项目权限(p))) return 拒(不能确认回款话);
+    const 附 = 读附言(附言);
+    if (!附.ok) return 拒(附.error);
+    说 = 附.附言; 登记人 = r.userId;
     // 外币回款没有汇率（款到日中间价没公布、没取到、没手填）不能确认：确认会锁汇率，确认前先补（回款汇率开着才有这条；关着不取汇率，和线上一样）
     if (回款汇率开着() && 汇率待补({ currency: r.currency, amount: r.amount, fxRate: r.fxRate })) return 拒(外币没汇率不能确认话);
     // 没有（有效的）凭证也能确认，但要选「现金，没有凭证」或「凭证后补」（E-1300④）；已经确认的再点一次当作成功，不要求选
@@ -579,11 +583,11 @@ export async function 确认回款(me: 凭证操作人, paymentId: string, 现�
       }
     }
     const 赢 = await 条件确认(tx, r.id, me.id, 现在, 无凭证);
-    if (赢) await 记日志(tx, me, "payment-confirm", p, "确认了一笔回款", { 回款: r.id, amount: r.amount, currency: r.currency, paidAt: r.paidAt.toISOString(), 确认人: me.id, 确认时刻: 现在.toISOString(), ...(无凭证 ? { 没凭证: 无凭证 } : {}) }, 现在);
+    if (赢) await 记日志(tx, me, "payment-confirm", p, "确认了一笔回款", { 回款: r.id, amount: r.amount, currency: r.currency, paidAt: r.paidAt.toISOString(), 确认人: me.id, 确认时刻: 现在.toISOString(), ...(无凭证 ? { 没凭证: 无凭证 } : {}), ...(附.附言 ? { 附言: 附.附言 } : {}) }, 现在);
     const 现 = await tx.entProjectPayment.findUnique({ where: { id: r.id }, select: { confirmedById: true, confirmedAt: true } });
     return { ok: true as const, paymentId: r.id, projectId: p.id, 变了: 赢, 确认人: 现?.confirmedById ?? null, 确认时刻: 现?.confirmedAt?.toISOString() ?? null };
   })));
-  if (果.ok && 果.变了) await 通知到账(me.id, 果.projectId, 果.paymentId).then(() => 取消后对一下(果.projectId, 现在));
+  if (果.ok && 果.变了) await 通知到账(me.id, 果.projectId, 果.paymentId, 说, 登记人).then(() => 取消后对一下(果.projectId, 现在));
   return 果;
 }
 
