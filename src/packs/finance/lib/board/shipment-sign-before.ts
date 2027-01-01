@@ -4,8 +4,8 @@ import { 改项目 } from "@/lib/pack-write/project";
 import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import type { 包库型 } from "@/lib/pack-db";
 
-/** 签于 = 这次点的时刻（毫秒） */
-export type 签前 = { 单号: string; 签于: number; 原: string | null; 写: string };
+/** 签于 = 这次点的时刻（毫秒）；次 = 同一次签收又补的第几条；猜 = 「原」没有记录、按发货时的算，退了要请人核对 */
+export type 签前 = { 单号: string; 签于: number; 次?: number; 原: string | null; 写: string; 猜?: true };
 const 记号 = "shipment-signed-before";
 type 事务 = 包库型<"财务">;
 
@@ -24,14 +24,14 @@ export async function 签前们(tx: 事务, projectId: string): Promise<签前[]
   return 行.map((x) => JSON.parse(x.detail!) as 签前);
 }
 
-/** 一次签收：单号＋点的时刻 */
-export type 签号 = { 单号: string; 签于: number };
-export const 同签 = (a: 签号, b: 签号) => a.单号 === b.单号 && a.签于 === b.签于;
+/** 一条签收记录：单号＋点的时刻＋第几条 */
+export type 签号 = { 单号: string; 签于: number; 次?: number };
+export const 同签 = (a: 签号, b: 签号) => a.单号 === b.单号 && a.签于 === b.签于 && (a.次 ?? 0) === (b.次 ?? 0);
 const 用过记号 = "shipment-signed-used";
 
 /** 物流真的照这条记录退回了：这条就用掉了，以后再看到「已签收」不算它写的 */
-export const 记用过 = (tx: 事务, me: { id: string; name: string }, projectId: string, { 单号, 签于 }: 签号) =>
-  记操作("财务", tx, { userId: me.id, userName: me.name, action: 用过记号, entity: "Project", entityId: projectId, summary: "物流状态退回了签收之前", detail: JSON.stringify({ 单号, 签于 }) });
+export const 记用过 = (tx: 事务, me: { id: string; name: string }, projectId: string, { 单号, 签于, 次 }: 签号) =>
+  记操作("财务", tx, { userId: me.id, userName: me.name, action: 用过记号, entity: "Project", entityId: projectId, summary: "物流状态退回了签收之前", detail: JSON.stringify({ 单号, 签于, 次 }) });
 
 /** 还没用掉的签收记录，新的在前 */
 export async function 没用过的(tx: 事务, projectId: string, 全: readonly 签前[]): Promise<签前[]> {
@@ -47,15 +47,18 @@ export async function 没用过的(tx: 事务, projectId: string, 全: readonly 
 export async function 谁写的(tx: 事务, projectId: string, 现: string | null, 发们: readonly number[]): Promise<签号 | null | undefined> {
   const 全 = await 签前们(tx, projectId), 末发 = Math.max(0, ...发们);
   const 这 = (await 没用过的(tx, projectId, 全)).find((r) => r.写 === 现 && r.签于 >= 末发);
-  if (这) return { 单号: 这.单号, 签于: 这.签于 };
+  if (这) return { 单号: 这.单号, 签于: 这.签于, 次: 这.次 };
   const 签了 = await 看全部(() => tx.entShipment.findMany({ where: { projectId, signedAt: { not: null } }, select: { id: true } }));
   return 签了.some((x) => !全.some((r) => r.单号 === x.id)) ? undefined : null;
 }
 
-/** 没经过「点签收」又变回「已签收」的：给最后签的那批补一条记录（已经有就不补） */
+/** 没经过「点签收」又变回「已签收」的：给最后签的那批补一条记录（有没用掉的就不补；原来记过签收前是什么的照用，没记过的算猜） */
 export async function 补签前(tx: 事务, me: { id: string; name: string }, projectId: string, 批们: readonly { id: string; signedAt: Date | null }[], x: { 原: string | null; 写: string }) {
   const 末 = 批们.filter((b) => b.signedAt).sort((a, b) => b.signedAt!.getTime() - a.signedAt!.getTime())[0];
   if (!末) return;
-  const 号 = { 单号: 末.id, 签于: 末.signedAt!.getTime() };
-  if (!(await 签前们(tx, projectId)).some((r) => 同签(r, 号))) await 记签前(tx, me, projectId, { ...号, ...x });
+  const 全 = await 签前们(tx, projectId), 号 = { 单号: 末.id, 签于: 末.signedAt!.getTime() };
+  const 这次 = (rs: readonly 签前[]) => rs.filter((r) => r.单号 === 号.单号 && r.签于 === 号.签于), 记过 = 这次(全);
+  if (这次(await 没用过的(tx, projectId, 全)).length) return;
+  const 真 = 记过.find((r) => !r.猜);
+  await 记签前(tx, me, projectId, { ...号, 次: 记过.length, ...x, ...(真 ? { 原: 真.原 } : { 猜: true as const }) });
 }

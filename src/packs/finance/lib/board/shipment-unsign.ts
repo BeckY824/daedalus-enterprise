@@ -29,6 +29,7 @@ export const 撤签话 = {
   应收没动: "应收日改过或已收过款，没有动，请看一眼",
   物流改过: "物流状态在签收后改过，没有退回，请核对",
   没记: "签收前的物流状态没有记录，没有退回，请核对",
+  猜的: "签收前的物流状态没有记录，先退到发货时的，请核对",
   没记照退: "签收前的物流状态没有记录，还是「已签收」，请核对",
   节点: (名: string) => `项目现在在「${名}」节点，节点没有自动退，要退请自己退`,
 } as const;
@@ -57,8 +58,9 @@ async function 退物流(tx: 包库型<"财务">, me: 发货操作人, projectId
   // 作数的记录：这一次签收的，和别批眼下还算数的签收（分批时最后签的那一批才改项目，撤哪一批项目都不算签收完了）
   const 作数 = 全.filter((r) => (r.单号 === 单号 && r.签于 === 签于.getTime()) || 别批.some((x) => x.id === r.单号 && x.signedAt!.getTime() === r.签于));
   // 连着撤来撤去，写下「已签收」的那次可能已经撤掉了：这一批现在就在路上，「已签收」总归不对，用最近一次还没用掉的签收前的值
-  const 这 = 作数.find((r) => r.写 === 现) ?? (await 没用过的(tx, projectId, 全)).find((r) => r.写 === 现);
-  if (这) { await 写项目货(tx, projectId, { logisticsStatus: 这.原 }); await 记用过(tx, me, projectId, 这); return null; }
+  const 没用 = await 没用过的(tx, projectId, 全);
+  const 这 = 作数.find((r) => r.写 === 现 && 没用.includes(r)) ?? 没用.find((r) => r.写 === 现);
+  if (这) { await 写项目货(tx, projectId, { logisticsStatus: 这.原 }); await 记用过(tx, me, projectId, 这); return 这.猜 ? 撤签话.猜的 : null; }
   if (作数.some((r) => r.原 === 现)) return null; // 已经是签收前的样子（连着撤两批）
   if (作数.length) return 撤签话.物流改过;
   return 现 === (await 已签收物流状态(tx)).现名 ? 撤签话.没记 : null;
