@@ -185,14 +185,14 @@ jobs:
         run: |
           sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           npx playwright install --with-deps chromium
+      # 这片有录音用例才装 ffmpeg（T-1725）
+      - if: steps.scope.outputs.run == 'true'
+        run: bash scripts/ci/ffmpeg-for.sh ${{ steps.files.outputs.args }}
         # 与生产（Dockerfile 的 ENV TZ=Asia/Shanghai）一致。
         # vitest.config.ts 里也钉了一道，这里再写一次是为了让人看 workflow 就知道。
         # 每片在自己的机器上跑，测试库 prisma/test.db 各建各的，互不干扰
         # 多挂一个 json 报告只为留逐文件耗时（dot 不带），过不过仍由 vitest 退出码定
         # 界面用例和其他用例分两路并行（两份工作目录、各自的测试库），各路里仍逐个文件串行（T-1081）
-      # 这片有录音用例才装 ffmpeg（T-1725）
-      - if: steps.scope.outputs.run == 'true'
-        run: bash scripts/ci/ffmpeg-for.sh ${{ steps.files.outputs.args }}
       - if: steps.scope.outputs.run == 'true'
         run: bash scripts/ci/unit-lanes.sh ${{ matrix.shard }} ${{ steps.files.outputs.args }}
         env:
