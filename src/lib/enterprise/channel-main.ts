@@ -174,7 +174,7 @@ export async function 落到渠道(
       return 新;
     };
     // 传进来的已经是事务就直接用，否则自己开一个
-    const c = "$transaction" in db ? await db.$transaction(建) : await 建(db);
+    const c = typeof (db as typeof prisma).$transaction === "function" ? await (db as typeof prisma).$transaction(建) : await 建(db);
     const 名 = 操作人.name ?? (await db.user.findUnique({ where: { id: 操作人.id }, select: { name: true } }))?.name ?? "";
     await recordAudit({
       user: { id: 操作人.id, name: 名 }, action: "create", entity: "Channel", entityId: c.id,

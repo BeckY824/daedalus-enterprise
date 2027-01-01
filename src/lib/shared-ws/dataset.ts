@@ -88,22 +88,22 @@ export async function 灌演示数据(db: PrismaClient, ownerUserId: string): Pr
   );
 
   // ---------- 渠道 ----------
-  const 渠道 = await Promise.all(
-    [
+  const 渠道 = await db.$transaction(async (tx) => {
+    const 出 = [];
+    for (const c of [
       { name: "林工（行业协会）", phone: "13701002001", remark: "协会秘书处，每年两次会员活动带资源", 负责: 0 },
       { name: "方舟咨询", phone: "13701002002", remark: "管理咨询公司，互相导流", 负责: 1 },
       { name: "老客户·小禾科技", phone: "13701002003", remark: "用了两年，主动帮忙推荐同行", 负责: 0 },
       { name: "行业交流群", phone: "13701002004", remark: "客户自发建的群，问题多、线索也多", 负责: 2 },
-    ].map((c) =>
-      db.$transaction(async (tx) => {
-        const 建 = await tx.channel.create({
-          data: { name: c.name, phone: c.phone, remark: c.remark, channelOwnerId: 销售[c.负责].id },
-        });
-        await 历任口.换人(tx, 建.id, 销售[c.负责].id, ownerUserId, new Date());
-        return 建;
-      }),
-    ),
-  );
+    ]) {
+      const 建 = await tx.channel.create({
+        data: { name: c.name, phone: c.phone, remark: c.remark, channelOwnerId: 销售[c.负责].id },
+      });
+      await 历任口.换人(tx, 建.id, 销售[c.负责].id, ownerUserId, new Date());
+      出.push(建);
+    }
+    return 出;
+  });
 
   // ---------- 客户 ----------
   // 状态分布刻意不均匀：真实漏斗是上宽下窄的，五档各占 20% 一眼就假
