@@ -1,0 +1,98 @@
+/**
+ * T-1629 癸：归属名单动作，谁能看、看不见的客户不给名字。数据全是编造的，时刻用固定时钟。
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+const 开关 = vi.hoisted(() => ({ 看不到客户: false, 看不到金额: false }));
+vi.mock("@/lib/project/db", async (原) => {
+  const 真 = await 原<typeof import("@/lib/project/db")>();
+  return { ...真, 看得到的客户: async (ids: string[]) => (开关.看不到客户 ? new Set<string>() : 真.看得到的客户(ids)), 露客户: (...a: Parameters<typeof 真.露客户>) => !开关.看不到客户 && 真.露客户(...a) };
+});
+vi.mock("@/lib/project/amount-mask", async (原) => ({
+  ...(await 原<typeof import("@/lib/project/amount-mask")>()),
+  金额遮角色: () => (开关.看不到金额 ? { 市场管理: false, 渠道运营: true } : null),
+  项目金额遮: () => 开关.看不到金额,
+}));
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "人", email: "a@x", role: "MEMBER", title: "", avatar: null as string | null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+
+import { resetDb } from "./reset";
+import { prisma } from "@/lib/prisma";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/enterprise/rules";
+import { listChannelCredits } from "@/packs/channels/ui/credit-actions";
+
+const 起 = new Date(1_700_020_000_000).getTime();
+const 天 = (n: number) => new Date(起 + n * 86_400_000);
+type 人 = { id: string; name: string; role: string };
+let 市管: 人, 运营: 人, 销售: 人, 老板: 人;
+
+async function 建人(email: string, name: string, role: string, bizRole: string): Promise<人> {
+  const id = (await prisma.user.create({ data: { email, name, title: "", role, password: "x" } })).id;
+  await prisma.entMember.create({ data: { userId: id, bizRole } });
+  return { id, name, role };
+}
+const 看 = async (me: 人) => {
+  Object.assign(mocks.user, me);
+  忘掉企业版范围();
+  return listChannelCredits();
+};
+
+beforeEach(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  开关.看不到客户 = 开关.看不到金额 = false;
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  await setSetting("business", { projectMode: true });
+  await setSetting(规则.按组织看客户.key, true);
+  老板 = await 建人("boss", "老板", "ADMIN", "director");
+  市管 = await 建人("m1", "市场管理甲", "MEMBER", "marketing_mgr");
+  运营 = await 建人("c1", "渠道运营甲", "MEMBER", "channel_ops");
+  销售 = await 建人("s1", "销售甲", "SALES", "sales");
+  const ch = await prisma.channel.create({ data: { name: "编造渠道", channelOwnerId: 运营.id, createdById: 销售.id } });
+  await prisma.entChannelTenure.create({ data: { channelId: ch.id, userId: 运营.id, startAt: 天(-200), byUserId: 老板.id } });
+  const k = await prisma.customer.create({ data: { name: "编造客户一", phone: "13800000001", salesOwnerId: 销售.id, channelId: ch.id, channelOwnerId: 运营.id, createdAt: 天(0) } });
+  const p = await prisma.project.create({ data: { name: "编造项目", customerId: k.id, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", contractAmount: 1000, createdAt: 天(1) } });
+  await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 销售.id, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "", at: 天(5) } });
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe("归属名单动作", () => {
+  it("销售直接调被拒", async () => {
+    expect((await 看(销售)).ok).toBe(false);
+  });
+
+  it("市场管理、渠道运营、老板看到同一批行；看得见客户的给名字和项目名，看不见的三样都空", async () => {
+    const 份 = [];
+    for (const me of [老板, 市管, 运营]) {
+      const r = await 看(me);
+      expect(r.ok).toBe(true);
+      if (r.ok) 份.push(r.行);
+    }
+    expect(份.map((行) => 行.map((x) => x.种类).sort())).toEqual(Array(3).fill(份[0].map((x) => x.种类).sort()));
+    const 提 = (i: number) => 份[i].find((x) => x.种类 === "渠道提成")!;
+    expect([提(0).客户名, 提(0).项目名, 提(0).给名]).toEqual([expect.stringContaining("编造客户一"), "编造项目", "渠道运营甲"]);
+    for (const 行 of 份.flat()) {
+      if (行.customerId === null) expect([行.客户名, 行.项目名]).toEqual([null, null]);
+      else expect(行.客户名).toContain("编造客户一");
+    }
+  });
+
+  it("看不见的客户：不给 id、客户名、项目名，归谁和哪天照给", async () => {
+    开关.看不到客户 = true;
+    const r = await 看(运营);
+    expect(r.ok && r.行.length > 0).toBe(true);
+    if (r.ok) for (const x of r.行) expect([x.customerId, x.客户名, x.项目名]).toEqual([null, null, null]);
+    if (r.ok) expect(r.行.find((x) => x.种类 === "渠道提成")!.给名).toBe("渠道运营甲");
+  });
+
+  it("看不到金额的人：金额空，其余照出", async () => {
+    开关.看不到金额 = true;
+    const r = await 看(运营);
+    const 提 = r.ok ? r.行.find((x) => x.种类 === "渠道提成") : undefined;
+    expect([提?.金额, 提?.项目名]).toEqual([null, "编造项目"]);
+  });
+});
