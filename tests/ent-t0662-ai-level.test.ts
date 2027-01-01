@@ -114,7 +114,8 @@ describe("放权两档", () => {
     expect((await 改放权档Action(项目, "每步都问")).ok).toBe(false);
     await prisma.project.update({ where: { id: 项目 }, data: { aiLevel: "每步都问" } });
     const r = await 自动填();
-    expect(r.已填?.画像项).toHaveLength(2);
-    expect(r.已填?.问).toBeUndefined();
+    // 沟通后直接写本来就只在企业版有：不是企业版不写
+    expect(r.已填).toBeUndefined();
+    expect((await 读()).budgetLevel).toBeNull();
   });
 });
