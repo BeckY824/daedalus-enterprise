@@ -21,7 +21,7 @@ import { saveCustomer, saveContract, patchCustomer, checkDuplicate } from "@/app
 import { saveFollowUp, saveTask, savePlan, saveContact } from "@/app/(app)/customers/[id]/actions";
 import { saveLead, convertLead } from "@/app/(app)/leads/actions";
 import { saveChannel } from "@/packs/channels/ui/actions";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 
 let 我: string;
 beforeEach(async () => {

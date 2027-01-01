@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 能导入导出, 不能导入导出 } from "@/lib/enterprise/import-perm";
 import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
-import { 客户筛选条件, 认得的条件, 客户行字段, 成列表行, type 客户条件, type 客户行 } from "./query";
+import { 客户筛选条件, 认得的条件, 客户行字段, 成列表行, type 客户条件, type 客户行 } from "@/lib/enterprise/customer-list-query";
 import { 负责人候选 } from "@/lib/owners";
 import type { 跟进导出行 } from "./export-table";
 import { 客户附件个数 } from "@/lib/attachments";

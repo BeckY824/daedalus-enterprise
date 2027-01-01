@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 客户排序, 按排好的ids取行, 金额排序ids, 转入排序ids } from "@/app/(app)/customers/query";
+import { 客户排序, 按排好的ids取行, 金额排序ids, 转入排序ids } from "@/lib/enterprise/customer-list-query";
 import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
 import { 我能看的项目们 } from "@/lib/project/customer-list-projects";
 import { 分段查 } from "@/lib/sql-chunk";

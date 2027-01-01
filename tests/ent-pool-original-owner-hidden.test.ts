@@ -30,7 +30,7 @@ import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 客户页签数 } from "@/lib/enterprise/pool-db";
-import { 关键词分页 } from "@/app/(app)/customers/query";
+import { 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 放进公海, 领取, 分配公海, 撤销公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 放回项目公海 } from "@/app/(app)/projects/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";

@@ -39,7 +39,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import CustomersPage from "@/app/(app)/customers/page";
-import { 久未跟进条件, 久未跟进天数 } from "@/app/(app)/customers/query";
+import { 久未跟进条件, 久未跟进天数 } from "@/lib/enterprise/customer-list-query";
 import { dayjs } from "@/lib/utils";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

@@ -37,7 +37,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
-import { 关键词分页, 认得的条件, 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 关键词分页, 认得的条件, 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 导出客户 } from "@/app/(app)/customers/export-action";

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { 负责人显示名 } from "@/lib/pool";
 import { 最近跟进的客户, 不限定时最近跟进的客户, 看得到的非公海数 } from "@/lib/scope-sql";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { requireUser } from "@/lib/auth";

@@ -7,7 +7,7 @@ import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 企业清微信 } from "@/lib/biz-core/contact-format";
 import { 客户冷却问题 } from "@/lib/biz-core/return-cooldown-db";
 import { 批量冷却拦 } from "@/lib/enterprise/cooldown-blocked";
-import { 客户筛选条件, 认得的条件, type 客户条件 } from "./query";
+import { 客户筛选条件, 认得的条件, type 客户条件 } from "@/lib/enterprise/customer-list-query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
 import { 软删开着, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete"; import { 删客户录音数 } from "@/lib/enterprise/recording/rec-count";

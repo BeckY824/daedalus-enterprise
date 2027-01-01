@@ -13,7 +13,7 @@ import { 看板口 } from "@/packs/board-steps";
 import type { 三态标 } from "@/lib/biz-core/tri-state-label";
 import { 电话筛选失效, 筛选变了话 } from "@/lib/enterprise/stale-phone-filter";
 import { 客户页看板条件, type 客户页看板地址 } from "./board-query";
-import { 在看子集 } from "./query";
+import { 在看子集 } from "@/lib/enterprise/customer-list-query";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";

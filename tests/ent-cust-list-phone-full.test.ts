@@ -16,7 +16,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
-import { 客户行字段, 成列表行 } from "@/app/(app)/customers/query";
+import { 客户行字段, 成列表行 } from "@/lib/enterprise/customer-list-query";
 import { maskPhone } from "@/lib/utils";
 
 const 手上的号 = "13912345678";

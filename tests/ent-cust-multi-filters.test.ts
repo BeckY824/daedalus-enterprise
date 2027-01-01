@@ -16,7 +16,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 导出客户, 开始完整导出 } from "@/app/(app)/customers/export-action";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";

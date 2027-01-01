@@ -36,7 +36,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 有管理范围 } from "@/lib/biz-core/permissions";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { prisma } from "@/lib/prisma";

@@ -27,7 +27,7 @@ import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 看全部 } from "@/lib/team-scope";
 import { 忘掉兼教练号码缓存 } from "@/lib/biz-core/coach-union-phone";
 import { 读卡底子, 拼卡 } from "@/lib/enterprise/customer-readonly-card";
-import { 按序取客户行, 成列表行 } from "@/app/(app)/customers/query";
+import { 按序取客户行, 成列表行 } from "@/lib/enterprise/customer-list-query";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import 客户页 from "@/app/(app)/customers/[id]/page";
 import 联系人页 from "@/app/(app)/contacts/page";

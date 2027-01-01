@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import {defaultClient as db,prisma} from "@/lib/prisma";
 import {resetDb} from "./reset";
-import {客户筛选条件} from "@/app/(app)/customers/query";
+import {客户筛选条件} from "@/lib/enterprise/customer-list-query";
 import {搜客户} from "@/actions/customer-pick";
 import {导出客户} from "@/app/(app)/customers/export-action";
 import {TOOLS,type ToolContext} from "@/lib/agent/tools";

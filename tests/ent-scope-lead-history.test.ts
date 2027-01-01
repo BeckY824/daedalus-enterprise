@@ -21,7 +21,7 @@ import CustomersPage from "@/app/(app)/customers/page";
 import DetailPage from "@/app/(app)/customers/[id]/page";
 import { loadFollowHistory, readFollowHistoryRow } from "@/app/(app)/customers/[id]/follow-history-actions";
 import { 客户删除预检 } from "@/app/(app)/customers/actions";
-import { 金额排序ids } from "@/app/(app)/customers/query";
+import { 金额排序ids } from "@/lib/enterprise/customer-list-query";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

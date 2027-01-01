@@ -118,7 +118,7 @@ const 读 = new Set([
   "src/lib/enterprise/offboard-handover.ts", // 离职交接判线：只在查询条件里读 pool-release 的原负责人，不写（T-1734）
   "src/lib/biz-core/release-reason.ts", // 只在文件头注释里提到，拼回收原因的话，不写（T-1798）
   "src/lib/biz-core/reason-write.ts", // 退回公海的手写原因登待归类：只读刚写下的放回留痕，不写（T-1086）
-  "src/app/(app)/customers/query.ts",
+  "src/lib/enterprise/customer-list-query.ts",
   "src/app/(app)/settings/audit-words.ts", // 操作日志动作名的中文对照表，不写留痕
   "scripts/backfill-direct-assign-202611.cjs",
   "scripts/check-invariants.mjs",

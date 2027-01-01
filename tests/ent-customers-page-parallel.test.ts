@@ -34,8 +34,8 @@ vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
-vi.mock("@/app/(app)/customers/query", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/customers/query")>();
+vi.mock("@/lib/enterprise/customer-list-query", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/customer-list-query")>();
   const 数 = <A extends [{ pool?: string }, ...unknown[]], R>(f: (...a: A) => R) => (...a: A): R => {
     if (a[0]?.pool === "1") mocks.查公海++;
     return f(...a);

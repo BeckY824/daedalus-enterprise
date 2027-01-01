@@ -27,7 +27,7 @@ import { 看得到, 读的我, 现在的组员客户, 现在的创建人客户, 
 import { 看得到的客户数, 看得到的非公海数 } from "@/lib/scope-sql";
 import { 读客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 数首页卡 } from "@/lib/project/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
