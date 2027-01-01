@@ -141,6 +141,22 @@ it("点「不带了」：那一行没了、姓名清空，回到认出老客户�
   } finally { await page.close(); }
 });
 
+it("点「不带了」：点按钮之前本人填的姓名、职位还原回来", async () => {
+  const page = await 开();
+  const 职位格 = page.getByLabel("职位", { exact: true });
+  try {
+    await 认出(page);
+    await 姓名格(page).fill("王五");
+    await 职位格.fill("经理");
+    await 带上(page);
+    expect(await 姓名格(page).inputValue()).toBe("张三");
+    await page.getByRole("button", { name: "不带了" }).click();
+    await 钮(page).waitFor();
+    await expect.poll(() => 姓名格(page).inputValue()).toBe("王五");
+    expect(await 职位格.inputValue()).toBe("经理");
+  } finally { await page.close(); }
+});
+
 it("点了带又存成草稿再打开：草稿里没有 换公司", async () => {
   const page = await 开();
   const 草稿们 = () => page.evaluate(() => Object.values({ ...localStorage }).join("\n"));
