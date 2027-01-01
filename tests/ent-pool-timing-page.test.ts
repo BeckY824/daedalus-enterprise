@@ -24,6 +24,7 @@ vi.mock("@/lib/enterprise/pool-kw-count", async (原) => {
 
 import type { ReactElement } from "react";
 import { prisma } from "@/lib/prisma";
+import "@/lib/flows/timeout-reclaim"; // 超时回收开机时登记，这里照样登记（T-1798）
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
