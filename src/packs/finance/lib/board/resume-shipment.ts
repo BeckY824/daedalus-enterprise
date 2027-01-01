@@ -13,6 +13,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 节点序号, 是交付, 是往前推 } from "@/lib/project/nodes";
 import { 企业版字典 } from "@/lib/project/stage-dict";
 import { 已备货的备货状态 } from "@/lib/project/proj-fields";
+import { 导入进订单记号 } from "@/lib/project/settle-words";
 import { 备货位, 过了备货, 还要备货 } from "@/packs/finance/lib/board/shipment-gate";
 import { 有财务记录的自动建单人 as 自动建单人 } from "@/packs/finance/lib/board/has-records";
 
@@ -27,17 +28,26 @@ const 该补的: Prisma.ProjectWhereInput = {
 
 export type 补发货单名单 = { 补单: string[]; 停用前就在: string[]; 交财务: string[] };
 
-/** 停用期间走进生产备货的（认法同 进生产备货建发货单：退回来的不算） */
-async function 期间走进的(停用: Date, 恢复: Date, 库: Pick<typeof prisma, "projectNodeLog"> = prisma, projectId?: string): Promise<Set<string>> {
+/** 导入放进来的平时就不建单（project-target 的 不建发货单），恢复时也不补；没写原因的照算 */
+const 不是导入的: Prisma.ProjectNodeLogWhereInput = { OR: [{ reason: null }, { reason: { not: 导入进订单记号 } }] };
+
+/** 停用期间走进生产备货的 → 最后一次走进的时刻（认法同 进生产备货建发货单：退回来的不算） */
+async function 期间走进的(停用: Date, 恢复: Date, 库: Pick<typeof prisma, "projectNodeLog"> = prisma, projectId?: string): Promise<Map<string, Date>> {
   const 记录 = await 库.projectNodeLog.findMany({
-    where: { at: { gte: 停用, lte: 恢复 }, toPhase: 备货位.phase, toNode: 备货位.node, ...(projectId ? { projectId } : {}) },
-    select: { projectId: true, fromPhase: true, fromNode: true },
+    where: { at: { gte: 停用, lte: 恢复 }, toPhase: 备货位.phase, toNode: 备货位.node, ...不是导入的, ...(projectId ? { projectId } : {}) },
+    select: { projectId: true, fromPhase: true, fromNode: true, at: true }, orderBy: { at: "asc" },
   });
   const 备 = 节点序号(备货位, 企业版字典);
-  return new Set(记录.filter((l) => {
+  return new Map(记录.filter((l) => {
     const 从 = { phase: l.fromPhase ?? "", node: l.fromNode ?? "" };
     return 节点序号(从, 企业版字典) < 备 || 是往前推(备货位, 从, 企业版字典);
-  }).map((l) => l.projectId));
+  }).map((l) => [l.projectId, l.at]));
+}
+
+/** 走进之后已经有人建过单的（含后来取消的）：那是人定的，不再补 */
+async function 走进后建过单(走进: Map<string, Date>, 库: Pick<typeof prisma, "entShipment"> = prisma): Promise<Set<string>> {
+  const 单们 = await 分段查([...走进.keys()], (段) => 库.entShipment.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, createdAt: true } }));
+  return new Set(单们.filter((x) => x.createdAt >= 走进.get(x.projectId)!).map((x) => x.projectId));
 }
 
 /** 只读。停用前就在 = 现在停在生产备货、停用期间没走进来过的，不补；交财务 = 停用期间走过生产备货、现在已往后走的（货多半发了，不补空单） */
@@ -45,9 +55,10 @@ export async function 查补发货单(停用: Date, 恢复: Date): Promise<补�
   return 系统写(() => 看全部(async () => {
     const 停着 = (await prisma.project.findMany({ where: 该补的, select: { id: true }, orderBy: { id: "asc" } })).map((p) => p.id);
     const 走进 = await 期间走进的(停用, 恢复);
-    const 补单 = 停着.filter((id) => 走进.has(id)), 停用前就在 = 停着.filter((id) => !走进.has(id));
+    const 建过 = await 走进后建过单(走进);
+    const 补单 = 停着.filter((id) => 走进.has(id) && !建过.has(id)), 停用前就在 = 停着.filter((id) => !走进.has(id));
     const 记录 = await prisma.projectNodeLog.findMany({
-      where: { at: { gte: 停用, lte: 恢复 }, toPhase: 备货位.phase },
+      where: { at: { gte: 停用, lte: 恢复 }, toPhase: 备货位.phase, ...不是导入的 },
       select: { projectId: true, fromPhase: true, fromNode: true, toPhase: true, toNode: true },
     });
     // 这一步跨过（或走到）了生产备货
@@ -67,12 +78,13 @@ export type 建好的单 = { projectId: string; shipmentId: string; seq: number;
 
 /**
  * 给一个项目补一张单，单子和操作日志同一个事务（中途出错，已提交的都带日志，再跑只补剩下的）。
- * 事务里重查条件：已经有单、走开了、停用期间没走进来的回 null，不写
+ * 事务里重查条件：已经有单、走开了、停用期间没走进来的、走进后建过单的回 null，不写
  */
 export async function 补一张发货单(projectId: string, 停用: Date, 恢复: Date, 日志: (单: 建好的单) => Prisma.AuditLogUncheckedCreateInput): Promise<建好的单 | null> {
   return 系统写(() => 看全部(() => prisma.$transaction(async (tx) => {
     if (!(await tx.project.count({ where: { AND: [{ id: projectId }, 该补的] } }))) return null;
-    if (!(await 期间走进的(停用, 恢复, tx, projectId)).has(projectId)) return null;
+    const 走进 = await 期间走进的(停用, 恢复, tx, projectId);
+    if (!走进.has(projectId) || (await 走进后建过单(走进, tx)).has(projectId)) return null;
     const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { stockStatus: true } });
     const 末 = await tx.entShipment.findFirst({ where: { projectId }, orderBy: { seq: "desc" }, select: { seq: true } });
     const 备了 = !(await 还要备货(tx, projectId, null));

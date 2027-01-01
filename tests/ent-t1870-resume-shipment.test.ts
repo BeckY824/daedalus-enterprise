@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
+import { 导入进订单记号 } from "@/lib/project/settle-words";
 import { resetDb } from "./reset";
 
 const 根 = path.resolve(__dirname, "..");
@@ -19,7 +20,7 @@ const 造 = async (d: Record<string, unknown> = {}) => (await prisma.project.cre
 const 走 = (projectId: string, fromNode: string, toNode: string, at = 期间, fromPhase = "订单") =>
   prisma.projectNodeLog.create({ data: { projectId, userId: 甲, at, fromPhase, fromNode, toPhase: "订单", toNode } });
 const 进 = async (d: Record<string, unknown> = {}) => { const id = await 造(d); await 走(id, "首款到账", "生产备货", 期间, "商机"); return id; };
-const 单 = (projectId: string, status = "待备货", seq = 1) => prisma.entShipment.create({ data: { projectId, status, seq } });
+const 单 = (projectId: string, status = "待备货", seq = 1, createdAt = 期间) => prisma.entShipment.create({ data: { projectId, status, seq, createdAt } });
 const 跑 = (args: string[] = [], env: Record<string, string> = {}) => spawnSync("npx", ["tsx", "scripts/ent-resume-shipment.ts", "--from", String(停用), "--to", String(恢复), ...args], {
   cwd: 根, encoding: "utf8", env: { ...process.env, CRM_ENTERPRISE: "1", DATABASE_URL: `file:${库}`, CRM_PACKS_PAUSED: "", ...env },
 });
@@ -42,7 +43,7 @@ afterAll(async () => { if (目录) rmSync(目录, { recursive: true, force: true
 async function 各一单() {
   const 停着 = await 进();
   const 只有取消的 = await 进({ stockStatus: "已备货" });
-  await 单(只有取消的, "已取消");
+  await 单(只有取消的, "已取消", 1, 之前); // 停用前那张取消了，停用期间又走进来
   const 走过 = await 造({ node: "安装实施" });
   await 走(走过, "生产备货", "物流运输");
   const 跳过去 = await 造({ node: "尾款结算", result: "交付结清" });
@@ -101,6 +102,20 @@ describe("停付费恢复：补发货单", () => {
     expect(再.status, 再.stderr).toBe(0);
     expect(再.stdout).toContain("没有要写的");
     expect(await 快照()).toBe(后);
+  });
+
+  it("导入放进生产备货的（新建、改节点）不补；走进后建过又取消的不补；取消的早于走进、普通推进的照补", async () => {
+    const 记 = (projectId: string, 从: { fromPhase?: string; fromNode?: string }, reason: string | null) =>
+      prisma.projectNodeLog.create({ data: { projectId, userId: 甲, at: 期间, ...从, toPhase: "订单", toNode: "生产备货", reason } });
+    const 导入新建 = await 造(), 导入改 = await 造(), 手推 = await 造(), 恢复后取消 = await 进(), 早取消 = await 进();
+    await 记(导入新建, {}, 导入进订单记号);
+    await 记(导入改, { fromPhase: "商机", fromNode: "首款到账" }, 导入进订单记号);
+    await 记(手推, { fromPhase: "商机", fromNode: "首款到账" }, "人手推的");
+    await 单(恢复后取消, "已取消", 1, new Date(恢复 + 1000));
+    await 单(早取消, "已取消", 1, 之前);
+    const r = 写();
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(await Promise.all([导入新建, 导入改, 手推, 恢复后取消, 早取消].map(单数))).toEqual([0, 0, 1, 0, 1]);
   });
 
   it("写到一半出错：已写的带日志，再跑接着补", async () => {
