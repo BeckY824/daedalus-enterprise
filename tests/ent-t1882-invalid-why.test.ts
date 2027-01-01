@@ -45,7 +45,7 @@ beforeEach(async () => {
   销 = (await prisma.user.create({ data: { email: "sale", name: "小销", title: "", role: "SALES", password: "x" } })).id;
   另 = (await prisma.user.create({ data: { email: "other", name: "小另", title: "", role: "SALES", password: "x" } })).id;
   await prisma.entMember.createMany({ data: [{ userId: 管, bizRole: "director" }, { userId: 销, bizRole: "sales" }, { userId: 另, bizRole: "sales" }] });
-  const c = await prisma.customer.create({ data: { name: "无效客户甲", phone: "", followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 另, poolInvalidAt: new Date() } });
+  const c = await prisma.customer.create({ data: { name: "无效客户甲", phone: "", followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 另, poolInvalidAt: 前(0) } });
   await prisma.contact.create({ data: { customerId: c.id, name: "", phone: 号, isPrimary: true } });
   await prisma.customerPool.create({ data: { customerId: c.id, userId: 另 } });
   客户id = c.id;
@@ -118,7 +118,7 @@ describe("领取 / 分配被拒", () => {
     expect(错(await 领取([客户id]))).toBe("标了无效的客户不能领取，要系统管理员先恢复");
   });
   it("一次多位：不逐位写原因", async () => {
-    const c = await prisma.customer.create({ data: { name: "无效客户乙", phone: "", followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 另, poolInvalidAt: new Date() } });
+    const c = await prisma.customer.create({ data: { name: "无效客户乙", phone: "", followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 另, poolInvalidAt: 前(0) } });
     await prisma.customerPool.create({ data: { customerId: c.id, userId: 另 } });
     const e = 错(await 领取([客户id, c.id]));
     expect(e).toContain("这几个是无效客户");

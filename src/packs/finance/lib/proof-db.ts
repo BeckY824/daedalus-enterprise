@@ -18,9 +18,9 @@
  */
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目, 读附件 } from "@/lib/pack-read"; import { 包没装 } from "@/lib/packs-off";
-import { 核对标记of, 照记过 } from "@/packs/finance/lib/proof-input";
+import { 核对标记of, 照记过, 单取消了, 开票问话 } from "@/packs/finance/lib/proof-input";
 import { 条件确认, 条件撤销 } from "@/packs/finance/lib/payment-confirm-step";
-import { 金额改过话, 订单取消了, type 看到的钱 } from "@/lib/project/finance-board/states";
+import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle"; import { 撤回后还合并条 } from "@/packs/finance/lib/board/finance-swap";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import type { Prisma } from "@/generated/prisma";
@@ -184,12 +184,10 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
       const 附 = 读附言((x as { 附言?: unknown }).附言);
       if (!附.ok) return 拒(附.error);
       说 = 附.附言;
-      const 单 = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: p.id }, select: { result: true, exceptionCategoryId: true } });
-      取消了 = !!单 && 订单取消了(单);
+      取消了 = await 单取消了(tx, p.id);
     }
-    // 两件都要问的合成一句：照记 只点一次（T-1880）
-    const 问话们 = [取消了 ? "订单已取消，这张票先别开。确实要开，点「照记」。" : "", 要问 ? 红字问话(票们, null, 好.amount!, 好.currency) : ""].filter(Boolean);
-    if (问话们.length && !照记过(x)) return 问(问话们.join(" "));
+    const 问话 = 开票问话(取消了, 要问 ? 红字问话(票们, null, 好.amount!, 好.currency) : "");
+    if (问话 && !照记过(x)) return 问(问话);
     const i = await tx.entProjectInvoice.create({ data: { projectId: p.id, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate, invoiceNo: 好.invoiceNo, ...号, createdById: me.id } });
     if (申请号) await 对上申请(tx, 申请号, p.id, i.id, me.id, new Date());
     // 对上申请先抄一份票种税点，表单里改过的以表单为准

@@ -31,7 +31,7 @@ import { 号键SQL } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件 } from "@/lib/email-dedupe";
 import { 看全部, 看得到, 限定的我, 只读错误, type 谁 } from "@/lib/team-scope";
 import { 公海客户放回人们 } from "@/lib/owner-log-db";
-import { 无效说明 } from "./pool-invalid-why";
+import { 无效撞话 } from "./pool-invalid-why";
 import { 查重提示, 验号码, type 号码类型 } from "./contact-format";
 import { 跨类键, 跨类SQL, 按原值比的种类SQL, 占位 } from "./contact-dedupe-cross";
 export { 跨类键, 跨类SQL, 按原值比的种类SQL } from "./contact-dedupe-cross";
@@ -359,10 +359,7 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
     return { 状态: "我的通讯录已有", 提示: 查重提示.我的通讯录已有, 撞: 名下.length > 1 ? { ...撞, 名下 } : 撞 };
   }
   // 公海里标了无效的（M-权限-03、X-137）：不能领不能分，单独提示，由能恢复的人恢复；仍按「公海待捞」走，别的入口认这一格
-  if (挑.pool && 挑.poolInvalidAt) {
-    const 说 = await 无效说明(挑.id, db);
-    return { 状态: "公海待捞", 提示: 说 ? `${查重提示.已标无效}；${说}` : 查重提示.已标无效, 撞, 已标无效: true, ...(说 ? { 无效说明: 说 } : {}) };
-  }
+  if (挑.pool && 挑.poolInvalidAt) return { 状态: "公海待捞", 撞, 已标无效: true, ...(await 无效撞话(挑.id, 查重提示.已标无效, db)) };
   if (挑.pool) return { 状态: "公海待捞", 提示: 查重提示.公海待捞, 撞, ...((await 我回避的(db, 挑, 我)) ? { 原负责人是我: true as const, ...(!挑.pool.userId && 挑.pool.reason === 恢复进公海理由 ? {} : { 代退: 按进公海记录定来由(挑.pool.userId, 挑.pool.reason, 我) || undefined }) } : {}) };
   const 找谁 = await 离职负责人找谁(挑.salesOwnerId, db);
   if (找谁) return { 状态: "重复", 提示: 查重提示.重复离职(找谁, 撞.name), 撞: { ...撞, 负责人已离职找: 找谁 } };

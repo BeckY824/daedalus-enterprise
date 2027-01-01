@@ -157,6 +157,7 @@ const 可引装配表的页面 = [
   "src/app/(app)/projects/[id]/ProjectFillRequired.tsx",
   "src/app/(app)/projects/[id]/ProjectInlineField.tsx",
   "src/app/(app)/projects/[id]/detail-note.tsx",
+  "src/app/(app)/projects/[id]/load-menus.ts",
   "src/app/(app)/projects/[id]/load.ts",
   "src/app/(app)/projects/[id]/page.tsx",
   "src/app/(app)/projects/actions.ts",

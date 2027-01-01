@@ -20,3 +20,15 @@ export async function 无效说明(customerId: string, db: Prisma.TransactionCli
   }
   return 原因 ? `${哪天}，原因：${公海文字打码(原因, true)}` : 哪天;
 }
+
+/** 单独一位被拒时那句：接上哪天标的、原因和找谁（先恢复 = 谁能恢复那句）。一次分 / 领多位不走这里 */
+export async function 无效拒话(动作: "领取" | "分配", customerId: string, 先恢复: string): Promise<string> {
+  const 说 = await 无效说明(customerId);
+  return `标了无效的客户不能${动作}${说 ? `；${说}；` : "，"}${先恢复}`;
+}
+
+/** 查重撞上标了无效的那位：提示后面接说明，说明另给一份（手机号框下面单独一行用） */
+export async function 无效撞话(customerId: string, 起: string, db: Prisma.TransactionClient): Promise<{ 提示: string; 无效说明?: string }> {
+  const 说 = await 无效说明(customerId, db);
+  return 说 ? { 提示: `${起}；${说}`, 无效说明: 说 } : { 提示: 起 };
+}

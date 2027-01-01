@@ -198,7 +198,7 @@ describe("待开的开票申请遇到丢单", () => {
     expect(await 挂()).toBe(false); // 核过了
     await 看全部(() => prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { platformOrder: false } }));
     await 看全部(() => prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { cancelStatus: null } }));
-    await 看全部(() => prisma.entProjectInvoice.updateMany({ data: { voidedAt: new Date() } }));
+    await 看全部(() => prisma.entProjectInvoice.updateMany({ data: { voidedAt: new Date(1_700_000_000_000) } }));
     expect(await 挂()).toBe(false); // 票作废了
   });
 });

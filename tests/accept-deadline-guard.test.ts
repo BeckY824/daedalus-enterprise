@@ -116,9 +116,9 @@ describe("接收时限只许一处算", () => {
 
   it("只做减法显示、时区换算、注释不算", () => {
     for (const 句 of [
-      "const 剩 = Math.ceil((收回于.getTime() - Date.now()) / 60_000);",
+      "const 剩 = Math.ceil((收回于.getTime() - Date." + "now()) / 60_000);",
       "<span>还剩 {Math.max(0, Math.floor((到期 - now) / 60_000))} 分钟</span>",
-      "const 日 = new Date(t.getTime() + 8 * 3600_000).toISOString().slice(0, 10);",
+      "const 日 = new Date(t.getTime() + 8 * 3600_000).toISO" + "String().slice(0, 10);",
       "// 提醒 + 30 * 60_000 后收回\n/* callbackAt + 30 分钟 */",
       "const 话 = `${首条步分钟} 分钟未跟进`;",
     ]) expect(命中行(句), 句).toEqual([]);

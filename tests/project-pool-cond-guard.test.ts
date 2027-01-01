@@ -21,7 +21,7 @@ const 允许: Record<string, number> = {
   "app/(app)/leads/assign-actions.ts": 3,
   "app/(app)/leads/schedule-actions.ts": 1,
   "app/(app)/pool/actions.ts": 1,
-  "app/(app)/projects/[id]/load.ts": 1,
+  "app/(app)/projects/[id]/load-menus.ts": 1,
   "app/api/attachments/access.ts": 1,
   "lib/agent/prebrief.ts": 1,
   "lib/agent/tools.ts": 2,
