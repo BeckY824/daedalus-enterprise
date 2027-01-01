@@ -63,3 +63,6 @@ export async function 最近改金额们(db: Pick<包库型<"财务">, "auditLog
   }
   return 出;
 }
+
+/** 记开票事件用的那一天：表单填的开票日，没填或不成日期就用当下 */
+export const 规整开票日 = (x: unknown): Date | null => { const d = (x as { invoiceDate?: unknown } | null)?.invoiceDate; const t = typeof d === "string" && d ? new Date(d) : null; return t && !Number.isNaN(t.getTime()) ? t : null; };

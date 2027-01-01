@@ -50,7 +50,7 @@ import { 核手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text
 import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { 凭证不收说明, 发票作废原因选项, 退回原因选项, 到卡, 回款落点 } from "@/lib/project/proof-card";
 import { 发票合计们, 超开提醒 } from "@/packs/finance/lib/proof-invoice-sum";
-import { 旧金额过期, 判改金额 } from "@/packs/finance/lib/invoice-change";
+import { 旧金额过期, 判改金额, 规整开票日 } from "@/packs/finance/lib/invoice-change";
 import { 按身份写 } from "@/packs/finance/lib/board/write";
 import { 对申请话, 对上申请, 退回待开, 通知开好了, 通知票作废了 } from "@/packs/finance/lib/board/invoice-ask-db";
 import { 开票恢复 } from "@/packs/finance/lib/board/notice-settle-finance";
@@ -199,8 +199,6 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
   return 记事件(r);
 }
 
-/** 记开票事件用的那一天：表单填的开票日，没填或不成日期就用当下 */
-const 规整开票日 = (x: unknown): Date | null => { const d = (x as { invoiceDate?: unknown } | null)?.invoiceDate; const t = typeof d === "string" && d ? new Date(d) : null; return t && !Number.isNaN(t.getTime()) ? t : null; };
 
 /** 改一张发票（金额 / 币种 / 开票日）。签名同 建发票，第二个参数换成 invoiceId；金额、币种或整张票金额变了要带 amountReason（T-0751），prevAmount / prevCurrency / prevInvoiceTotal = 打开表单时看到的旧金额 */
 export async function 改发票(me: 凭证操作人, invoiceId: string, x: unknown, 界面 = false): Promise<发票写结果> {

@@ -59,3 +59,7 @@ export const 给人看的原因 = (原因: string | undefined | null): string =>
   if (!w || 内部词.test(w) || 驼峰Id.test(w) || !/[\u4e00-\u9fff]/.test(w)) return "按系统规则这次不能写入";
   return w.length > 80 ? `${w.slice(0, 80)}…` : w;
 };
+
+/** 只读账号发来的：不写入，说清楚 */
+export const 只读原因话 = "你的账号只能查看，没有写入";
+export const 只读回执话 = "你的账号只能查看，这条没有写入。";

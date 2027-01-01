@@ -44,3 +44,10 @@ export function 挂过期话<T extends { body?: unknown }>(卡: T, 待办卡: ob
   const body = (卡.body ?? {}) as { elements?: unknown[] };
   return { ...卡, body: { ...body, elements: [...(body.elements ?? []), ...(钮.length ? 钮 : [{ tag: "div", text: { tag: "plain_text", content: "要记请到客户页新建" } }])] } };
 }
+
+/** 卡片最上面加一行提示（日子已过的带按钮） */
+export const 加提示 = (卡: Record<string, unknown>, 话原: string, 客户id?: string | null): Record<string, unknown> => {
+  const 话 = 话原.length > 200 ? `${话原.slice(0, 200)}…` : 话原;
+  const body = (卡.body ?? {}) as { elements?: unknown[] };
+  return { ...卡, body: { ...body, elements: [{ tag: "div", text: { tag: "plain_text", text_size: "notation", content: 话 } }, ...过期钮(话原, 客户id), ...(body.elements ?? [])] } };
+};

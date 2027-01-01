@@ -24,7 +24,7 @@ import { 财务板块写, 看全部 } from "@/lib/team-scope";
 import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 阶段触发们, 天数算法们 } from "@/lib/project/finance-board/states";
 import { 分段写 } from "@/lib/sql-chunk";
-import { 分, 元, 冲抵, 按底调到应收, 按减款前调到应收, 拆转抵, 原到账编号, type 币额, type 阶段 } from "@/packs/finance/lib/board/money";
+import { 组键, 分, 元, 冲抵, 按底调到应收, 按减款前调到应收, 拆转抵, 原到账编号, type 币额, type 阶段 } from "@/packs/finance/lib/board/money";
 import { 项目列, 读应收, 老单吗, 启用后, 换到账, 换退款, 读变更 } from "@/packs/finance/lib/board/stage-receivable";
 
 export { 项目列, 老单吗, 两份欠款, 欠着, 换退款 } from "@/packs/finance/lib/board/stage-receivable";
@@ -68,7 +68,6 @@ export type 钱 = Awaited<ReturnType<typeof 读钱>>;
 /** EntPaymentStage.source：结算确认时系统开的追加款 */
 export const 结算段 = "结算";
 /** 调过的组（同一份同一币种里有一段现值和录的数不一样）：整组的比例都不显示，录的比例留着 */
-export const 组键 = (part: string | null, 币: string) => `${part ?? ""}|${币}`;
 export const 调过的组 = (段们: readonly 段行[]) => new Set(段们.filter((s) => 分(s.amount ?? 0) !== 分(底of(s))).map((s) => 组键(s.part, s.currency)));
 
 /** 打开编辑时看到的段们长什么样：只认人能改的内容（到没到、应收日跟着事件走的不算）。调过的组比例本来就不显示，也不算进来 */

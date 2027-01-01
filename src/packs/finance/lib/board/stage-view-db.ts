@@ -12,8 +12,8 @@ import { 凭证写 } from "@/lib/team-scope";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 按身份写, 看不到项目话, 公海话 } from "@/packs/finance/lib/board/write";
 import { 手续费抵 } from "@/packs/finance/lib/board/bank-fee";
-import { 分, 元, 冲抵, 款齐of, 整单款齐of, 算一份, 原到账编号, 一份多收, 摊到上限, type 到账, type 退款 } from "@/packs/finance/lib/board/money";
-import { 阶段话, 项目列, 读钱, 老单吗, 重算冲抵, 段查, 换段, 段归, 底of, 组键, 调过的组, 分组, 欠着, 结算段, 能改, 换退款, type 钱, type 阶段操作人 } from "@/packs/finance/lib/board/stage-db";
+import { 组键, 分, 元, 冲抵, 款齐of, 整单款齐of, 算一份, 原到账编号, 一份多收, 摊到上限, type 到账, type 退款 } from "@/packs/finance/lib/board/money";
+import { 阶段话, 项目列, 读钱, 老单吗, 重算冲抵, 段查, 换段, 段归, 底of, 调过的组, 分组, 欠着, 结算段, 能改, 换退款, type 钱, type 阶段操作人 } from "@/packs/finance/lib/board/stage-db";
 
 const prisma = 包库("财务");
 

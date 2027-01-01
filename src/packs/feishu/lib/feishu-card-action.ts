@@ -25,7 +25,7 @@ import { 候选按钮文们 } from "@/lib/enterprise/customer-candidate-label";
 import { 标上次选的, 读上次选的, 读否认们, 标建档, 读建档候选, 建档理由话 } from "@/packs/feishu/lib/feishu-pick-hints";
 import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox"; import { 写后补画像 } from "@/packs/feishu/lib/feishu-card-autofill"; import { 要问联系人, 卡上记进程 } from "@/packs/feishu/lib/feishu-contact-pick";
 import { 重算未计入话 } from "@/packs/feishu/lib/feishu-short-raw";
-import { 再总结一次, 总结落态 } from "@/packs/feishu/lib/feishu-resummary"; import { 日子已过, 日子过了话, 过期钮, 能记数 } from "@/packs/feishu/lib/feishu-todo-past";
+import { 再总结一次, 总结落态 } from "@/packs/feishu/lib/feishu-resummary"; import { 日子已过, 日子过了话, 加提示, 能记数 } from "@/packs/feishu/lib/feishu-todo-past";
 import { 认补拟, 限时 } from "@/packs/feishu/lib/feishu-late-plan"; import { 记原有, 读原有, 去原有, 改不了了 } from "@/packs/feishu/lib/feishu-late-resched"; import { 改成时刻 } from "@/packs/feishu/lib/feishu-late-resched-words"; import { 读改前, 记改日 } from "@/packs/feishu/lib/feishu-late-resched-undo"; import { 真能删附件, 真能改内容 } from "@/packs/feishu/lib/feishu-card-perm"; import { 清别家补拟 } from "@/packs/feishu/lib/feishu-late-plan-state";
 import type { 总结依赖 } from "@/packs/feishu/lib/feishu-summary";
 import { 认发送人, 取UnionId, 读行成员id, 读行甲号, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "@/packs/feishu/lib/feishu-identity";
@@ -98,12 +98,6 @@ async function 找卡(消息号: string) {
   const 候 = await prisma.inboundCommunicationIngest.findMany({ where: { channel: "feishu", draftJson: { contains: `"消息号":${JSON.stringify(消息号)}` } }, take: 5 });
   return 候.find((r) => 读卡片态(r.draftJson)?.消息号 === 消息号) ?? null;
 }
-
-const 加提示 = (卡: 卡片, 话原: string, 客户id?: string | null): 卡片 => {
-  const 话 = 话原.length > 200 ? `${话原.slice(0, 200)}…` : 话原;
-  const body = (卡.body ?? {}) as { elements?: unknown[] };
-  return { ...卡, body: { ...body, elements: [{ tag: "div", text: { tag: "plain_text", text_size: "notation", content: 话 } }, ...过期钮(话原, 客户id), ...(body.elements ?? [])] } };
-};
 
 type 核结果 = { 变动: string } | { 拒: string } | { 计划: 计划 } | { 无变化: true };
 type 计划 =

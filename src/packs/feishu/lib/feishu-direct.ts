@@ -38,7 +38,7 @@ import {
   回执暂时查不到话,
   回执查不到权限话,
   原因查不到,
-  原因查不到权限,
+  原因查不到权限, 只读原因话, 只读回执话,
 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
@@ -108,8 +108,6 @@ export async function 默认写卡(我: SessionUser, 卡: Proposal, 凭据: 写�
   return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡, 选项)));
 }
 
-export const 只读原因话 = "你的账号只能查看，没有写入";
-export const 只读回执话 = "你的账号只能查看，这条没有写入。";
 /** 漏网抛出的只读权限错误（写拦截的那句话）：按权限原因回，不落到通用失败 */
 const 是只读错 = (e: unknown): boolean => e instanceof Error && [只读角色话, 教练只读话, 只看某人话].some((t) => e.message.includes(t));
 
