@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { 沟通判定须知 } from "@/app/(app)/follow-method-actions";
+import { 沟通判定须知 } from "@/actions/follow-method-actions";
 import { 记下判定, useKnownJudge, type 判定须知 } from "@/components/FollowMeaningLine";
 
 // 一页只取一次（同 useFollowMethods）：管理员拨了开关刷新页面就是新的；取失败下次再取

@@ -6,7 +6,7 @@
  * ——11-17 一天 4 次推送挂在这上面。
  *
  * 用法：手写的桩照旧写要特别返回值的那几个，外面包一层，源文件里其余导出自动补成空跑：
- *   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>window.__方式们;", "async()=>null"));
+ *   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>window.__方式们;", "async()=>null"));
  * - 源文件按文本读导出名，不 import（动作文件 import prisma，测试进程里也不想加载）
  * - 手写桩里已经有的名字不动；没有的补 `export const 名=<默认>;`，默认 async()=>({ok:true})
  * - 路径写成仓库内路径（src/…）：推送前钩子按路径在 tests/ 里搜，动作文件一改，用它的 UI 测试就会被选中
@@ -66,7 +66,7 @@ function 桩已导出(代码: string): string[] {
 
 /**
  * 手写的桩 + 源文件其余导出补成 默认。返回的是一段 ESM 代码，当 fixture 模块的内容用。
- * @param 仓库内路径 动作文件，如 "src/app/(app)/follow-method-actions.ts"
+ * @param 仓库内路径 动作文件，如 "src/actions/follow-method-actions.ts"
  * @param 手写 要特别返回值的那几个，写法同以前（可空）
  * @param 默认 其余导出的实现，默认 async()=>({ok:true})
  */

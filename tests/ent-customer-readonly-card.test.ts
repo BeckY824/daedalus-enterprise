@@ -43,7 +43,7 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 读项目列表 } from "@/lib/project/list";
 import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

@@ -29,7 +29,7 @@ import { 去放弃参数, 豁免成了话, type 豁免次 } from "@/lib/enterpri
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import { 消息类别们, 是跟进提醒, 通知类别, type 消息看, type 消息类别 } from "@/lib/enterprise/notice-category";
 import type { 通知行 } from "@/lib/enterprise/notify";
-import { 读消息页, 标已读, 全部标已读, 驳回恢复申请, 不再提醒点评进展, type 消息页数据 } from "../notice-actions";
+import { 读消息页, 标已读, 全部标已读, 驳回恢复申请, 不再提醒点评进展, type 消息页数据 } from "@/actions/notice-actions";
 
 const 图标表: Record<消息类别, ReactNode> = {
   线索分配: <UserAddOutlined />,

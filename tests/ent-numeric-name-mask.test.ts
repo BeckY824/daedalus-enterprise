@@ -19,7 +19,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 客户行字段, 成列表行 } from "@/app/(app)/customers/query";
 import { 读取完整导出批次 } from "@/app/(app)/customers/export-action";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 我的异议 } from "@/lib/enterprise/objection";
 import { 待我裁定 } from "@/lib/enterprise/objection-judge";
 import { 合并预览 } from "@/lib/enterprise/customer-merge";

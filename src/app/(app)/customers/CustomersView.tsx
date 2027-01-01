@@ -89,7 +89,7 @@ import ProjectOnlyBlock from "./ProjectOnlyBlock";
 import { 换客户页看法, 换市场视图, 市场视图名 } from "@/lib/customers-view-pref";
 import { 项目视图地址, 新建项目开关 } from "@/lib/enterprise/project-view";
 import NewMenuButton from "@/components/NewMenuButton";
-import { 取客户页表单料, type 客户页表单料 } from "./form-data-action";
+import { 取客户页表单料, type 客户页表单料 } from "@/actions/form-data-action";
 import { 看板工具位 } from "@/components/customer/board-slot";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 客户抬头, 客户显名, type 抬头节点格 } from "@/lib/enterprise/customer-title";

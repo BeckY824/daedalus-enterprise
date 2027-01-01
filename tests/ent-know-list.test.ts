@@ -6,7 +6,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 身份.me }));
 
 import { prisma } from "@/lib/prisma";
-import { 读知晓, 标已读 } from "@/app/(app)/notice-actions";
+import { 读知晓, 标已读 } from "@/actions/notice-actions";
 import { 按原样标已读 } from "@/lib/enterprise/notify";
 
 const 旧 = process.env.CRM_ENTERPRISE;

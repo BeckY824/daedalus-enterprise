@@ -24,7 +24,7 @@ import * as 号码动作 from "@/app/(app)/customers/number-actions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 看全部 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/enterprise/rules";
-import * as 通知动作 from "@/app/(app)/notice-actions";
+import * as 通知动作 from "@/actions/notice-actions";
 import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";
 
 let 管: string, 管二: string, 停管: string, 销: string, 另: string, 客户id: string;

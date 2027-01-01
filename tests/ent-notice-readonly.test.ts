@@ -35,7 +35,7 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { 只读错误 } from "@/lib/team-scope";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 标已读, 全部标已读, 读未读通知数 } from "@/app/(app)/notice-actions";
+import { 标已读, 全部标已读, 读未读通知数 } from "@/actions/notice-actions";
 
 const 只读 = "p_ro";
 const 同事 = "p_other";

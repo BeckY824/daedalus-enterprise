@@ -23,7 +23,7 @@ import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-sc
 import { 客户沟通汇总, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 加费用字段 } from "@/packs/finance/lib/fee-fields-admin";
 import { 读项目费用, 存项目费用值 } from "@/packs/finance/lib/fee-values";

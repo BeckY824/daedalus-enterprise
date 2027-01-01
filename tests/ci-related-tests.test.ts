@@ -27,8 +27,8 @@ describe("选单测", () => {
   });
 
   it("按路径读源码的用例也选上（动作桩按仓库内路径补全导出）", () => {
-    expect(按路径引用的用例(root, ["src/app/(app)/follow-method-actions.ts"])).toContain("tests/ent-follow-method.ui.test.ts");
-    expect(选单测({ root, 改动: 改("src/app/(app)/follow-method-actions.ts") }).用例).toContain("tests/ent-follow-method.ui.test.ts");
+    expect(按路径引用的用例(root, ["src/actions/follow-method-actions.ts"])).toContain("tests/ent-follow-method.ui.test.ts");
+    expect(选单测({ root, 改动: 改("src/actions/follow-method-actions.ts") }).用例).toContain("tests/ent-follow-method.ui.test.ts");
   });
 
   it.each([

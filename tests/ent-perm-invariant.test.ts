@@ -37,7 +37,7 @@ import { 备好原因 } from "@/lib/project/blocker";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import CustomersPage from "@/app/(app)/customers/page";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";

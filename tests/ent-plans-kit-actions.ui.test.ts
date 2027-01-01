@@ -14,7 +14,7 @@ let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-plans-kit-actions", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}});export const usePathname=()=>'/follow-ups/plans';");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
   stub(/(customers\/\[id\]\/|^\.\/)actions$/, "const 记=(名,参)=>{if(window.__断网)throw new TypeError('Failed to fetch');if(window.__挡)return {ok:false,error:window.__挡};(window.__calls??=[]).push([名,...参]);return {ok:true}};export const toggleTask=async(...a)=>记('toggleTask',a),completePlan=async(id,完成=true)=>记('completePlan',[id,完成]),deletePlan=async(...a)=>记('deletePlan',a),deleteTask=async(...a)=>记('deleteTask',a),saveFollowUp=async()=>({ok:true}),撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});");

@@ -14,7 +14,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { 计划可选项目 } from "@/app/(app)/dashboard/plan-target-actions";
+import { 计划可选项目 } from "@/actions/plan-target-actions";
 import { 默认落点项目, 写项目下一步 } from "@/lib/agent/plan-to-project";
 import { readFileSync } from "node:fs";
 import { 下一步文字上限 } from "@/lib/project-core/project-fields";

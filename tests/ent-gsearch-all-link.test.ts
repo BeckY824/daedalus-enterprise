@@ -33,7 +33,7 @@ describe("看全部去处：每组带着搜索词进对应列表", () => {
 
 describe("接线守卫", () => {
   it("服务端：每组多取一条判「超上限」，返回 超 标记；展示仍只给上限条", () => {
-    const s = 读("src/app/(app)/global-search.ts");
+    const s = 读("src/actions/global-search.ts");
     expect(s).toMatch(/export type 全局搜索结果 = \{[^}]*超\?:/);
     expect(s).toMatch(/每组上限 \+ 1/);
     expect(s).toMatch(/超: \{/);

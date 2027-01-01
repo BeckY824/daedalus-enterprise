@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "antd";
 import { ExperimentOutlined, ImportOutlined, PlusOutlined, SettingOutlined, SnippetsOutlined, TeamOutlined } from "@/components/icons";
-import { 查演示数据状态, 灌一套演示数据, type 演示数据状态 } from "@/app/(app)/demo-data";
+import { 查演示数据状态, 灌一套演示数据, type 演示数据状态 } from "@/actions/demo-data";
 import { useBusiness } from "@/lib/business-client";
 import { WhyOff } from "@/components/SchemeC";
 import { 外贸精简 } from "@/lib/business-config";

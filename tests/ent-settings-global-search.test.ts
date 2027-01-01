@@ -124,7 +124,7 @@ describe("E-1026 顶部全局搜索的「设置」一组", () => {
   });
 
   it("接线：服务端动作用设置页同一个 设置范围of，CommandBar 多一组「设置」", () => {
-    const g = fs.readFileSync(path.join(__dirname, "../src/app/(app)/global-search.ts"), "utf8");
+    const g = fs.readFileSync(path.join(__dirname, "../src/actions/global-search"), "utf8");
     expect(g).toContain("设置范围of(me,");
     expect(g).toContain("全局设置命中(");
     const c = fs.readFileSync(path.join(__dirname, "../src/components/CommandBar.tsx"), "utf8");

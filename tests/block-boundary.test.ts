@@ -137,7 +137,7 @@ const 可引装配表的页面 = [
   "src/app/(app)/customers/[id]/history-data.ts",
   "src/app/(app)/customers/[id]/page.tsx",
   "src/app/(app)/customers/board-actions.ts",
-  "src/app/(app)/customers/form-data-action.ts",
+  "src/actions/form-data-action.ts",
   "src/app/(app)/customers/handover-accept.ts",
   "src/app/(app)/customers/import-actions.ts", // 导入新建的客户要记渠道来访，渠道包没装就不记（T-1629）
   "src/app/(app)/customers/page.tsx",
@@ -148,7 +148,7 @@ const 可引装配表的页面 = [
   "src/app/(app)/dashboard/dots-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/layout.tsx",
-  "src/app/(app)/notice-actions.ts",
+  "src/actions/notice-actions.ts",
   "src/app/(app)/projects/[id]/CoachRecUpload.tsx",
   "src/app/(app)/projects/[id]/ProjectAttachUpload.tsx",
   "src/app/(app)/projects/[id]/ProjectContractsCard.tsx",

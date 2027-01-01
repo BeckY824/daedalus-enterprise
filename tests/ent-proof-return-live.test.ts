@@ -14,7 +14,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
-import { 读消息页 } from "@/app/(app)/notice-actions";
+import { 读消息页 } from "@/actions/notice-actions";
 
 const T0 = 1_900_000_000_000;
 const 刻 = (分: number) => new Date(T0 + 分 * 60_000);

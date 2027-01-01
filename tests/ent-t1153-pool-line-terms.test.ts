@@ -32,7 +32,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { beijingDay } from "@/lib/business-clock";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
 import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";

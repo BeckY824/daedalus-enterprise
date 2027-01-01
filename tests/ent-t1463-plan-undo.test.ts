@@ -11,7 +11,7 @@ import { 北京日 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
-import { 计划可选项目 } from "@/app/(app)/dashboard/plan-target-actions";
+import { 计划可选项目 } from "@/actions/plan-target-actions";
 afterAll(() => prisma.$disconnect());
 const T0 = 1_700_000_000_000;
 const 天 = 86_400_000;

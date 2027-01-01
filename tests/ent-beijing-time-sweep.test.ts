@@ -15,7 +15,7 @@ import { fmtDate, fmtDateTime } from "@/lib/utils";
 import { 北京日期 } from "@/lib/team-pricing";
 import type { 原始记录, 映射 } from "@/lib/enterprise-import/types";
 
-vi.mock("@/app/(app)/notice-actions", () => ({}));
+vi.mock("@/actions/notice-actions", () => ({}));
 
 const 原TZ = process.env.TZ;
 const 时区们 = ["Europe/London", "Asia/Shanghai", "America/New_York"];

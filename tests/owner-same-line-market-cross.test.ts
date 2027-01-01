@@ -22,7 +22,7 @@ import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 算持有底 } from "@/lib/project-core/db";
 import { 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 取我的线锁 } from "@/app/(app)/customers/form-data-action";
+import { 取我的线锁 } from "@/actions/form-data-action";
 import { 新建线锁of } from "@/components/use-line-lock";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";

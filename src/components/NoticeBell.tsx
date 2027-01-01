@@ -8,7 +8,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import { Badge, Button } from "antd";
 import { BellOutlined } from "@/components/icons";
 import { businessDayjs } from "@/lib/business-clock";
-import { 读通知动静 } from "@/app/(app)/notice-actions";
+import { 读通知动静 } from "@/actions/notice-actions";
 import { 不算提交 } from "@/lib/stale-submit";
 import { 记未读, 订未读, 读未读 } from "@/lib/notice-store";
 import { 晚到, type 或晚到 } from "@/components/LateCount";

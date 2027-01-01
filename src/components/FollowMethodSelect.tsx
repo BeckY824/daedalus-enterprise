@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Select } from "antd";
-import { 沟通方式选项, 发起主体选项, 我常用的沟通方式 } from "@/app/(app)/follow-method-actions";
+import { 沟通方式选项, 发起主体选项, 我常用的沟通方式 } from "@/actions/follow-method-actions";
 import NeedPhoneHint, { type 缺号给的 } from "./NeedPhoneHint";
 import type { 一条方式 } from "@/lib/follow-habit";
 import { 方式对类型, 补的方式, 对得上的方式 } from "@/lib/follow-method";

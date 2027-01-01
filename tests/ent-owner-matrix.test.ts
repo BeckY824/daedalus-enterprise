@@ -37,7 +37,7 @@ import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/acti
 import { 交接客户 } from "./helpers/offboard-auto-confirm";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 离职放进公海 } from "@/lib/project/offboard-move";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

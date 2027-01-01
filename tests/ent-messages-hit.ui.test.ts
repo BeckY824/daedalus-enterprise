@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "messages-hit", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},replace(){},refresh(){},prefetch(){}});export const usePathname=()=>'/customers/c1';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "import React from 'react';export default React.forwardRef(function L({prefetch,...p},r){return <a ref={r} {...p}/>});export const useLinkStatus=()=>({pending:false});");
-  stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts", "export const 读通知动静=async()=>({未读:3,最新:0});"));
+  stub(/notice-actions$/, 补全动作桩("src/actions/notice-actions.ts", "export const 读通知动静=async()=>({未读:3,最新:0});"));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

@@ -28,7 +28,7 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
 import { 搜客户 as 飞书搜 } from "@/packs/feishu/lib/feishu-inbox";
 import { 别线公海客户条件, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";

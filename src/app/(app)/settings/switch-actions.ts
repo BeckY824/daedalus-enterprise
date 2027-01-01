@@ -43,7 +43,7 @@ import { 飞书推送开关键 } from "@/lib/settings-pack-words";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 沟通录音开关键 } from "@/lib/enterprise/follow-rec";
 import { 读转写设置 } from "@/lib/enterprise/recording/rec-asr-settings";
-import { 读飞书推送 } from "../notice-actions";
+import { 读飞书推送 } from "@/actions/notice-actions";
 import { 通讯录概况 } from "./org-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则开关 } from "@/lib/enterprise/rule-switch-map";

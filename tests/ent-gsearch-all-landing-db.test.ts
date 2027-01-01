@@ -39,7 +39,7 @@ import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 读项目列表 } from "@/lib/project/list";
 import { prisma } from "@/lib/prisma";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 
 const 销售A = "ga_a";
 const 销售B = "ga_b";

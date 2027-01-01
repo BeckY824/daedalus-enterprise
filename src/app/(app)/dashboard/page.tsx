@@ -13,7 +13,7 @@ import { 取新线索卡数据 } from "@/lib/enterprise/new-lead-card-data";
 import HomeChat, { type Suggestion } from "./HomeChat";
 import StartCard from "./StartCard";
 import { 读对话 } from "./threads";
-import { 最近客户 } from "../global-search";
+import { 最近客户 } from "@/actions/global-search";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";
 import { 数提醒, 数本人到期 } from "@/lib/enterprise/reminders-db";

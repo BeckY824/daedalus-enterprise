@@ -9,7 +9,7 @@ const 读 = (p: string) => readFileSync(path.resolve(p), "utf8");
 describe("右侧面板新建线索卡（T-1380）", () => {
   it("首页和面板走同一个取数函数", () => {
     expect(读("src/app/(app)/dashboard/page.tsx")).toContain("取新线索卡数据(user)");
-    expect(读("src/app/(app)/dashboard/new-lead-data.ts")).toContain("取新线索卡数据(await requireUser())");
+    expect(读("src/actions/new-lead-data.ts")).toContain("取新线索卡数据(await requireUser())");
   });
   it("面板两处对话都传取到的几格，打开面板才取", () => {
     const dock = 读("src/components/AiDock.tsx");

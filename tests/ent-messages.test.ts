@@ -24,7 +24,7 @@ vi.mock("@/lib/enterprise/name-mask", async (orig) => {
 });
 
 import { prisma } from "@/lib/prisma";
-import { 读消息页 } from "@/app/(app)/notice-actions";
+import { 读消息页 } from "@/actions/notice-actions";
 import { 类别表, 通知类别 } from "@/lib/enterprise/notice-category";
 
 const 我 = "msg_me", 别人 = "msg_other";

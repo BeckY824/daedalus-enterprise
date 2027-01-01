@@ -24,7 +24,7 @@ const plugin: Plugin = { name: "plan-resched", setup(b) {
   stub(/^next\/dynamic$/, "export default function d(){return function N(){return null}}");
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[]});"));
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "", "async()=>null"));
   stub(/dashboard\/plan-target-actions$/, "export const 计划可选项目=async()=>({ok:true,默认:'x1',项目们:[{id:'x1',name:'甲项目',原下一步文字:'寄样'},{id:'x2',name:'乙项目'}]});");
   stub(/dashboard\/candidates$/, "export const 取候选客户们=async(id)=>window.__取候选?.(id)??null;export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async p=>{window.__交.push(p);return await window.__回()};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");

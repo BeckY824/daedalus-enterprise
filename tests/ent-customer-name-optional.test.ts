@@ -614,7 +614,7 @@ describe("复审 11-19：放公海同事在推、AI 删客户卡、导出、移�
   it("全局搜索：按简称也搜得到没全称客户的项目", async () => {
     const c = await 光客户(58, { shortName: "编的简称" });
     await prisma.project.create({ data: { name: "一单", customerId: c.id, ownerId: "tester-id", creatorId: "tester-id" } });
-    const { 全局搜索 } = await import("@/app/(app)/global-search");
+    const { 全局搜索 } = await import("@/actions/global-search");
     const r = await 全局搜索("编的简称");
     expect(JSON.stringify(r)).toContain("一单");
   });

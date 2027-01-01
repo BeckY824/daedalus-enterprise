@@ -18,7 +18,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 客户关键词条件, 联系人号码微信条件, 号码藏着 } from "@/lib/search-keyword";
 import { 按线找客户 } from "@/lib/enterprise/pool-line-search";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { TOOL_MAP } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

@@ -70,7 +70,7 @@ import { 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
 import { 最近一条kind } from "@/lib/owner-log";
 import { 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
-import { 驳回恢复申请 } from "@/app/(app)/notice-actions";
+import { 驳回恢复申请 } from "@/actions/notice-actions";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 客户自动分配 } from "../../leads/assign-actions";
 import { 联系人分类附件数 } from "@/lib/attachments"; import { 标名片打不开 } from "@/lib/enterprise/card-photo-mask";
