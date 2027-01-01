@@ -8,7 +8,7 @@ import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 只看换话 } from "@/lib/biz-core/permissions";
 import { 挡字段 } from "@/lib/biz-core/field-perm";
-import { 能管项目 } from "./db";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 import type { Prisma } from "@/generated/prisma";
 import { 老订单当留痕, 订单清空话 } from "./sign-date";
 import { 认签约日期, 签约日显示, 老订单落段 } from "@/lib/project-core/sign-date";

@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 有规矩 } from "@/lib/house-rules";
-import { 能改项目下一步时间 } from "@/lib/project/db";
+import { 能改项目下一步时间 } from "@/lib/biz-core/project-can";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 抹金额 } from "@/lib/ai-card-money";

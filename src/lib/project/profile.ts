@@ -4,7 +4,7 @@ import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 可选项, 选的原因 } from "@/lib/biz-core/dict";
 import { 项目画像项, 去不填, type 项目画像键 } from "@/lib/biz-core/dict-kinds";
-import { 能管项目, 按必填推进详, 带推进, type 推前 } from "./db";
+import { 按必填推进详, 带推进, type 推前 } from "./db"; import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 节点推进生效 } from "@/lib/biz-core/required";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";

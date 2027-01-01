@@ -15,7 +15,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 挡字段 } from "@/lib/biz-core/field-perm";
 import type { 谁 } from "@/lib/biz-core/permissions";
-import { 能管项目 } from "./db"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
+import { 能管项目 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 露客户 } from "@/lib/project-core/db";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";

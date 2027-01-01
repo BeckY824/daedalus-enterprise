@@ -4,7 +4,7 @@ import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 能管项目 } from "@/lib/project/db";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 该问AI, 拒绝提示话, 拒绝超时毫秒 } from "@/lib/enterprise/refusal-ai";
 import { 真拒绝判官 } from "@/lib/enterprise/refusal-ai-llm";
 

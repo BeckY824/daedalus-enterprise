@@ -11,7 +11,7 @@ import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 附件口 } from "@/packs/attachment-steps";
-import { 能管项目 } from "@/lib/project/db"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
+import { 能管项目 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 露客户 } from "@/lib/project-core/db";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";

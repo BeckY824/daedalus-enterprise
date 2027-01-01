@@ -15,7 +15,7 @@ import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 计划内容列, 计划版of } from "@/lib/project-core/clash-plan";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
-import { 能改项目下一步时间 } from "@/lib/project/db";
+import { 能改项目下一步时间 } from "@/lib/biz-core/project-can";
 import { 查完再写 } from "@/lib/check-then-write";
 import type { 权限组织 } from "@/lib/biz-core/org";
 

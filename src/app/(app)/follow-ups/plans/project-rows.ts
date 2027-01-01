@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { calendarDay } from "@/lib/schedule-date";
 import { 下一步有效时刻, 下一步墙钟, 进行中有下一步 } from "@/lib/project-core/next-step-time";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 能改项目下一步时间 } from "@/lib/project/db";
+import { 能改项目下一步时间 } from "@/lib/biz-core/project-can";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";

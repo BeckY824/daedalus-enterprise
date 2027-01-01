@@ -50,7 +50,7 @@ import { 直属上级of, 权限组织, type 组织 } from "@/lib/biz-core/org";
 import { 占额度们, 每日上限, 通知待审批, 额度话, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending"; import { 归谁of, type 归谁 } from "@/lib/enterprise/release-cap-words";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release"; import { 备单条判断, 记退回判断, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";
 import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date";
-import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是系统管理员, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
+import { 能转让项目, 能放回公海 as 能放回公海判, 是系统管理员, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 项目删除拦, 删项目内 } from "./delete-project";
@@ -113,6 +113,7 @@ import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 import { 回收通知收件人, type 回收收件人查 } from "./reclaim-recipients";
 import { 隐藏潜客培育不能进, 项目不能删提示, 能进公海的阶段, 整批或不做, 将回收提醒跟着换人, 入组申请状态, 入组申请有效天, 申请已过期, 原下一步备注, type 谁, 转让痕 } from "@/lib/project-core/db";
 import { 超上限, 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 type 结果 = { ok: true } | { ok: false; error: string };
 
 /** 组员角色字典的默认 4 个。字典空着时第一次读顺手建上（迁移只建表、不写数据） */
@@ -126,26 +127,6 @@ export const 企业版默认角色id: Record<(typeof 企业版默认角色们)[n
 };
 export const 角色名上限 = 20;
 
-/**
- * 能改这个项目的内容（节点、尾款 / 验收、字段、沟通、组员）：权限在 lib/enterprise/permissions.ts 能编辑项目。
- * 企业版（11-01 只认业务角色）= 负责人本人且是销售 / 销售管理；总管理、上级只能看、转让（C2）。
- * 不是企业版照旧：负责人本人、老板、业务主管。在公海里的项目要改先领取。org 用 权限组织() 读（事务外）
- */
-export function 能管项目(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, org: 组织 | null): boolean {
-  return 能编辑项目(me, p, org);
-}
-/**
- * 待办上直接改下一步时间（F-062）：能管项目，且不在公海、没有结局。
- * 公海、已结束的原话由 改项目下一步时间 另说。切换视图不在这里判（票不进这个同步函数），各加载页再与 视图中跳过 相与。
- * 售后阶段不另加限制：能管、不在公海、没结局就能改。
- */
-export function 能改项目下一步时间(
-  me: 谁,
-  p: { ownerId: string; pooledAt?: Date | null; result?: string | null },
-  org: 组织 | null,
-): boolean {
-  return 能管项目(me, p, org) && !p.pooledAt && !p.result;
-}
 /**
  * 能改组员（换角色、移出、拉人）：能管项目的人；企业版公海里的项目再加上系统管理员（X-72、P-组员-01，公海项目没负责人、能管项目都是 false）
  */
