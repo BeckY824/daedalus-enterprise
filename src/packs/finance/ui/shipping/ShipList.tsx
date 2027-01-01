@@ -124,19 +124,22 @@ function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; �
   // 只记人改过的格：没碰过的跟着刷新后的数走，发货时也不把旧单号写回去
   const [改, set改] = useState<{ 到车?: string; 单号?: string; 备注?: string }>({});
   const [看过安排, set看过安排] = useState<string | null>(null);
-  const 稿 = useFormDraft({ 键: `发运安排:${x.id}`, 值: 改, 带回: (v) => set改((d) => ({ ...d, ...v })) });
+  const 稿 = useFormDraft({ 键: `发运安排:${x.id}`, 值: 改, 带回: (v) => set改((d) => ({ ...d, ...v })), on清空: () => set改({}) });
   // 填的单号和别人安排时的不同：同「安排」，看过原单号后再点一次才盖
   const [看过单号, set看过单号] = useState<string | null>(null);
   const 现改 = useRef(改);
   useEffect(() => { 现改.current = 改; });
-  // 只清点下去那一刻交上去的几格：存的这会儿又往格子里打的字留着；还有字留着就不算存完，草稿照旧跟着
+  // 只清点下去那一刻交上去的几格：存的这会儿又往格子里打的字留着、草稿跟着，「已带回」那句收掉（带回的已经交上去了）
   const 存好 = () => {
     const 剩 = Object.fromEntries(Object.entries(现改.current).filter(([格, 字]) => 字 !== 改[格 as keyof typeof 改]));
-    if (Object.keys(改).length && !Object.keys(剩).length) 稿.存好了();
+    if (Object.keys(剩).length) 稿.存好接着填({});
+    else if (Object.keys(改).length) 稿.存好了();
     set改(剩); set看过安排(null); set看过单号(null);
   };
+  // 改了到车、备注没点「安排」就发货：只会交单号，那两格就丢了，先拦下说清
+  const 没安排 = (改.到车 !== undefined && 改.到车 !== (x.到车 ?? "")) || (改.备注 !== undefined && 改.备注 !== (x.arrangeNote ?? ""));
   const 发走 = async () => {
-    const r = await 办事(x.id, () => 点已发货动作(x.id, { trackingNo: 改.单号, 看过收件: 收件串(x), ...(看过单号 ? { overwrite: true, 看过单号 } : {}) }), 存好);
+    const r = await 办事(x.id, async () => 没安排 ? { ok: false as const, error: "到车时间或备注改了还没存，请先点「安排」，再点「已发货」" } : 点已发货动作(x.id, { trackingNo: 改.单号, 看过收件: 收件串(x), ...(看过单号 ? { overwrite: true, 看过单号 } : {}) }), 存好);
     if (r && !r.ok && r.原单号) set看过单号(r.原单号);
     if (!r?.ok) return;
     // 撤回带的那句（应收日、物流没动）要让人看到：走撤销条「撤成了一部分」那一档

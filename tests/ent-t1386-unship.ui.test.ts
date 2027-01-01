@@ -232,6 +232,48 @@ describe("点「安排」存成了看得见（T-1896）", () => {
     expect(await 草稿们()).not.toContain("编造后打的");
     await page.close();
   });
+  const 刷新页 = async (page: Page) => {
+    const 景 = await page.evaluate(() => (window as unknown as { __景: unknown }).__景);
+    await page.reload();
+    await page.evaluate((v) => { (window as unknown as { __景: unknown }).__景 = v; }, 景);
+    await page.addScriptTag({ content: bundle });
+    await page.locator(".draft-hint").waitFor();
+  };
+  it("带回草稿后存的那会儿又补打：存成后「已带回」收掉，补打的字还在、草稿也在", async () => {
+    const page = await 开("发运", false);
+    await 备注(page).fill("编造甲");
+    await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).toContain("编造甲");
+    await 刷新页(page);
+    await page.evaluate(() => { (window as unknown as { __慢: number }).__慢 = 1000; });
+    await 安排钮(page).click();
+    await page.getByLabel("物流单号").fill("编造乙");
+    await 存成(page);
+    await expect.poll(() => page.locator(".draft-hint").count()).toBe(0);
+    expect(await page.getByLabel("物流单号").inputValue()).toBe("编造乙");
+    const 存着 = await page.evaluate(() => JSON.stringify(localStorage));
+    expect([存着.includes("编造乙"), 存着.includes("编造甲")]).toEqual([true, false]);
+    await page.close();
+  });
+  it("带回草稿后点清空：格子回到原样", async () => {
+    const page = await 开("发运", false);
+    const 原 = await 备注(page).inputValue();
+    await 备注(page).fill("编造甲");
+    await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).toContain("编造甲");
+    await 刷新页(page);
+    await page.locator(".draft-hint-clear").click();
+    await expect.poll(() => 备注(page).inputValue()).toBe(原);
+    await page.close();
+  });
+  it("备注改了没点安排就点已发货：拦下说清，不发货、字还在", async () => {
+    const page = await 开("发运", false);
+    await 备注(page).fill("编造甲");
+    const 前 = (await 调(page)).length;
+    await page.getByRole("button", { name: "已发货", exact: true }).first().click();
+    await page.getByText("请先点「安排」，再点「已发货」").waitFor();
+    expect((await 调(page)).length).toBe(前);
+    expect(await 备注(page).inputValue()).toBe("编造甲");
+    await page.close();
+  });
   it("看别人视角：只摆字，没有钮", async () => {
     const page = await 开("发运", false, undefined, { 看: true });
     await page.getByText("单号 编造单号1").waitFor();
