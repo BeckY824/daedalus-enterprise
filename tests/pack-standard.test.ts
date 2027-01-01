@@ -16,7 +16,7 @@ function 名单(名: string): string[] {
   const 段 = 文.split(`<!-- 名单:${名} -->`)[1]?.split("<!-- /名单 -->")[0] ?? "";
   return [...段.matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]);
 }
-const 导出 = [...槽.matchAll(/^export (?:type|function|const|interface) ([\p{L}\p{N}_]+)/gmu)].map((m) => m[1]);
+const 导出 = [...槽.matchAll(/^export (?:type|(?:async )?function|const|interface) ([\p{L}\p{N}_]+)/gmu)].map((m) => m[1]);
 /** 带「包: 包名」字段的类型 = 登记表插口 */
 const 登记型 = 槽.split(/^(?=export )/m).filter((段) => /^ {2}包: 包名;/m.test(段)).map((段) => /^export type ([\p{L}\p{N}_]+)/u.exec(段)?.[1]);
 const 五包 = [...槽.match(/^export type 包名 = (.+);/m)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
