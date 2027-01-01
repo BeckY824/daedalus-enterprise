@@ -288,6 +288,26 @@ it("存的那会儿改了金额：存成后改过的留、没改的清，截图�
   }
 });
 
+it("存的那会儿点另一个金额「用这个」，存成后再传凭证图，币种不换；下一笔记成才退回（T-1897）", async () => {
+  const { page } = await open([认("转账成功", "汇出 USD 900.00", "到账 USD 980.00"), { 认到: null, 提示: "没认出，请手填" }]);
+  await 传图(page); await 用钱(page, 0);
+  await page.evaluate(() => { const w = window as unknown as { __gate: Promise<void>; __放: () => void }; w.__gate = new Promise<void>((r) => { w.__放 = r; }); });
+  await 记钮(page).click();
+  await expect.poll(async () => (await 记过(page)).length).toBe(1);
+  await 用钱(page, 1);
+  const 点后 = await 态(page);
+  await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+  await page.getByRole("button", { name: "移除" }).waitFor({ state: "detached" });
+  expect(await 态(page), "存成后").toBe(点后);
+  await 传图(page);
+  expect(await 态(page), "再传图后").toBe(点后);
+  await 记钮(page).click();
+  await expect.poll(async () => (await 记过(page)).length).toBe(2);
+  expect((await 记过(page))[1].currency, "留下的那笔按美元记").toBe("USD");
+  await expect.poll(async () => (await 态(page)).split("|")[1], "记成后退回默认币").toContain("人民币");
+  await page.close();
+});
+
 it("慢回来的上一张不盖当前这张", async () => {
   const { page } = await open([{ ...认("转账成功", "金额 111.00"), 慢: 600 }, 认("转账成功", "金额 222.00")]);
   await page.getByRole("button", { name: "传到账截图" }).waitFor();

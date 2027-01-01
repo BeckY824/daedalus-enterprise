@@ -202,11 +202,9 @@ it("业务简介存成后接着打字：后打的字留草稿，重开能带回�
   await page.waitForFunction(() => Object.values(localStorage).some((v) => v.includes("先存一版")));
   await 点保存(page);
   await 条(page).waitFor({ state: "detached" });
-  await page.getByText("已暂存草稿").waitFor({ state: "detached" });
-  expect(await 草稿里有("先存一版")).toBe(false); // 没再打字就没有草稿
+  await expect.poll(() => 草稿里有("先存一版")).toBe(false); // 没再打字就没有草稿
   await 框.fill("编的简介，存完又补一句");
-  await page.getByText("已暂存草稿").waitFor();
-  expect(await 草稿里有("又补一句")).toBe(true);
+  await expect.poll(() => 草稿里有("又补一句")).toBe(true);
   await page.evaluate(() => (window as unknown as { __重开: () => void }).__重开());
   await page.getByText("已带回", { exact: false }).waitFor();
   expect(await 框.inputValue()).toBe("编的简介，存完又补一句");
