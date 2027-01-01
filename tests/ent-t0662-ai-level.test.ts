@@ -11,7 +11,7 @@ vi.mock("@/lib/enterprise/view-as", async (orig) => ({
   视图中跳过: async () => mocks.视图中,
   视图拒绝响应: async () => null,
 }));
-vi.mock("@/lib/capability-store", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 读能力开关: () => undefined }));
+vi.mock("@/lib/capability-store", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 读能力开关: (k: string) => (k === "home-paste-direct-write" ? true : undefined) }));
 vi.mock("@/lib/business", async (orig) => {
   const m = await orig<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
@@ -23,6 +23,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 const { 改放权档Action } = await import("@/app/(app)/projects/ai-level-actions");
 const { 改项目画像Action } = await import("@/app/(app)/projects/actions");
 const { 沟通后补画像 } = await import("@/lib/project/follow-autofill");
+const { 粘贴直写后续 } = await import("@/lib/agent/paste-autofill");
 const { getBusiness } = await import("@/lib/business");
 
 const 现在 = 1_700_020_000_000;
@@ -77,6 +78,16 @@ describe("放权两档", () => {
     expect(r.已填).toBeUndefined();
     expect(r.卡?.条们).toHaveLength(2);
     expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: null, node: "潜客培育" });
+  });
+  it("粘贴直写：常规自动写字段不推进、话里带那一句；每步都问不发给模型", async () => {
+    const r = await 粘贴直写后续(甲, { 跟进id: 沟通, 业务: await getBusiness() });
+    expect(r.话).toContain(问);
+    expect(r.推进).toBeUndefined();
+    expect((await 读()).node).toBe("潜客培育");
+    await prisma.project.update({ where: { id: 项目 }, data: { aiLevel: "每步都问", budgetLevel: null, priceSense: null } });
+    mocks.模型次数 = 0;
+    expect(await 粘贴直写后续(甲, { 跟进id: 沟通, 业务: await getBusiness() })).toEqual({});
+    expect(mocks.模型次数).toBe(0);
   });
   it("销售自己手填齐照旧自动推", async () => {
     const r = await 改项目画像Action(项目, { budgetLevel: "预算充足", priceSense: "价格认可" });

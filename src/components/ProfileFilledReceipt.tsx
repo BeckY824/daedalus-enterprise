@@ -44,6 +44,7 @@ export default function ProfileFilledReceipt({ 回执, 关 }: { 回执: 已填�
           {回执.画像项.map((x) => <li key={x.键} className="prop-done-item">{`${x.名}：${x.新文}`}</li>)}
         </ul>
         {回执.推进 && <div className="prop-done-push">{`项目已推到 ${回执.推进}，这一步不能在这里撤，要退回请到项目页节点卡的「更多」`}</div>}
+        {回执.问 && <div className="prop-done-push">{回执.问}</div>}
         {回执.节点变了 && <div className="muted">节点刚变过，这次只填字段、没有推进</div>}
         {回执.撤销 && !视图中 && (态 === "已撤"
           ? <div className="muted" data-testid="profile-filled-undone">已撤回</div>

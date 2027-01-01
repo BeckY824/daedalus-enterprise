@@ -28,6 +28,7 @@ import { 取画像建议, 原话在 } from "../project/profile-suggest";
 import { 做项目卡, type 项目卡落库, type 项目卡撤销 } from "./apply-project";
 import { 端口 } from "@/packs/agent-ports";
 import type { BusinessConfig } from "../business-config";
+import { 读放权档, 齐了等人推, 推进问句 } from "../project/ai-level";
 
 export const 自动填入键 = "home-paste-autofill";
 export const 自动推进键 = "home-paste-autoadvance";
@@ -66,6 +67,8 @@ export async function 粘贴直写后续(我: 我, 入: { 跟进id: string; 业�
     const 沟通 = await prisma.followUp.findFirst({ where: { id: 入.跟进id }, select: { id: true, content: true, projectNode: { select: { projectId: true } } } });
     const 项目id = 沟通?.projectNode?.projectId;
     if (!沟通 || !项目id) return {};
+    const 档 = await 读放权档(项目id);
+    if (档 === "每步都问") return {};
     // 节点在发给模型之前记下：等的时候有人推过或退过，只填不推
     const 原节点 = await prisma.project.findUnique({ where: { id: 项目id }, select: { phase: true, node: true } });
     // 非项目负责人 / 公海里的项目 / 模型没开 / 没有可补的 → 卡 = null（取画像建议 里判，权限同补画像）
@@ -79,17 +82,19 @@ export async function 粘贴直写后续(我: 我, 入: { 跟进id: string; 业�
     const 待人 = 没对上.length ? `${没对上.join("、")}在沟通原话里对不上，没自动填，要填请到项目画像里填` : "";
     const 只点名 = (话: string): 后续结果 => (待人 ? { 话, 没填: 话, 项目: 项目id } : {});
     if (!条们.length) return 只点名(`沟通已记下；${待人}`);
-    const 推 = 自动推进开着();
+    // 企业版常规自动一律不代推（T-0662），齐了只问一句
+    const 推 = !档 && 自动推进开着();
     const r: 项目卡落库 = await 做项目卡({ ...卡, 条们 }, 我, 入.业务, { 来源: "粘贴直写", ...(推 ? {} : { 不推进: true }), ...(原节点 ? { 原节点 } : {}) });
     if (!r.ok) return 只点名(待人);
     // 回执只用做项目卡实际写入的项（读回后的值）；没给就当没补，不拿「想补的」冒充
     const 项 = r.画像项;
     if (!项?.length) return 只点名(待人);
     const 可撤 = !!r.撤销;
+    const 问 = 档 && !r.节点变了 && (await 齐了等人推(我, 项目id)) ? `；${推进问句}` : "";
     // 照实说：推进了 / 留痕没落上 = 这次不能撤，不悄悄推；改错了去项目画像里自己改
     const 尾 = 可撤 ? "；不对的话在操作记录里逐项退回" : r.推进 ? "；已按规则推进，这次自动填入不能撤销，要改去项目画像里改" : "；这次自动填入不能撤销，要改去项目画像里改";
     return {
-      话: `自动填入项目画像：${项.map((x) => `${x.名}（—→${x.新文}）`).join("、")}${尾}${r.节点变了 ? "；节点刚变过，这次只填字段、没有推进" : ""}${待人 ? `；${待人}` : ""}`,
+      话: `自动填入项目画像：${项.map((x) => `${x.名}（—→${x.新文}）`).join("、")}${尾}${r.节点变了 ? "；节点刚变过，这次只填字段、没有推进" : ""}${待人 ? `；${待人}` : ""}${问}`,
       ...(待人 ? { 没填: 待人 } : {}),
       项目: 项目id,
       画像项: 项,
