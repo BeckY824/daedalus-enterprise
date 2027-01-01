@@ -133,6 +133,7 @@ type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 /** 页面层（src/app、src/actions、src/components）里能引装配表的文件 */
 const 可引装配表的页面 = [
   "src/actions/customer-board-actions.ts",
+  "src/actions/customer-detail-actions.ts",
   "src/actions/dedupe-claim-actions.ts", // 查重领取带新渠道要记来访，渠道包没装就不记（T-1629）
   "src/actions/feishu-connect-actions.ts", // 飞书连接的动作从 settings/org-actions.ts 搬来（T-1798）
   "src/actions/finance-people-actions.ts", // 财务指定人的动作从 settings/org-actions.ts 搬来（T-1798）
@@ -141,7 +142,6 @@ const 可引装配表的页面 = [
   "src/actions/project-settle-actions.ts", // 结算动作从 projects/actions.ts 搬来（T-1798）
   "src/app/(app)/customers/CustomerForm.tsx",
   "src/app/(app)/customers/[id]/CustomerDetail.tsx",
-  "src/actions/customer-detail-actions.ts",
   "src/app/(app)/customers/[id]/history-actions.ts",
   "src/app/(app)/customers/[id]/history-data.ts",
   "src/app/(app)/customers/[id]/page.tsx",

@@ -644,7 +644,7 @@ const 派生: Record<string, Record<string, string>> = {
     region: "号码归属地，从离线号段库算出来",
   },
   /*
-    商机的附件（2026-10-22 D-24，lib/biz-core/attachments.ts）：文件存进去以后不再改，要换就是删了再传。
+    商机的附件（D-24，lib/biz-core/attachments.ts）：文件存进去以后不再改，要换就是删了再传。
     传的时候 POST /api/attachments 落一整行，之后只能 DELETE，没有改的入口
   */
   Attachment: {

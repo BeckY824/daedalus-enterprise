@@ -17,8 +17,7 @@ import { dayjs, 成员选项, 带暂停, 独自一人, 可选成员 } from "@/li
 import { useMe, 默认负责人 } from "@/lib/me-client";
 import { FullnameHint, RemarkAttachEntry } from "./form-watch-bits";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
-import { saveCustomer, type SaveConflict } from "@/actions/customer-actions";
-import { checkDuplicate, 推荐人候选, type DuplicateHit } from "@/actions/customer-check-actions";
+import { saveCustomer, type SaveConflict } from "@/actions/customer-actions"; import { checkDuplicate, 推荐人候选, type DuplicateHit } from "@/actions/customer-check-actions";
 import { saveChannel } from "@/packs/channel-form";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel, 外贸精简 } from "@/lib/business-config";

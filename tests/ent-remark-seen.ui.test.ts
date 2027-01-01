@@ -14,7 +14,7 @@ const 桩: Plugin = { name: "remark-seen", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新页?.()},push(){},replace(){}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/useTransferConfirm$/, "export const useTransferConfirm=()=>({先问转走的项目:async()=>true});");
-  stub(/customer-actions$|^\.\.\/actions$/, 补全动作桩("src/actions/customer-actions.ts", "export const patchCustomer=(id,f,v,ok,seen)=>window.__patch(v,seen);"));
+  stub(/customer-check-actions$|customer-actions$|^\.\.\/actions$/, 补全动作桩("src/actions/customer-actions.ts", "export const patchCustomer=(id,f,v,ok,seen)=>window.__patch(v,seen);"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
