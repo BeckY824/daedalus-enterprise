@@ -48,7 +48,7 @@ import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 开始视图 } from "@/app/(app)/view-as-actions";
 import { readSecret } from "@/lib/secret";
 import { 设AI复核调度, AI复核并重判 } from "@/lib/enterprise/ai-judge-run";
-import { 短句起键 } from "@/lib/enterprise/short-judge";
+import { 短句起键 } from "@/lib/biz-core/short-judge-keys";
 import { 二期起键, 整词起键, 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 不是负责人话, 过了线索话, 没在计时话, 没凭据话, 读没联系上 } from "@/lib/enterprise/no-reach-save";
 

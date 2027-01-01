@@ -31,7 +31,7 @@ import { 意义话of, 规整判定, 拦与状态同因 } from "@/components/Foll
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { beijingDay } from "@/lib/business-clock";
 import { 首条状态of, 短句待看话 } from "@/lib/biz-core/tri-state-quota";
-import { 短句起键 } from "@/lib/enterprise/short-judge";
+import { 短句起键 } from "@/lib/biz-core/short-judge-keys";
 import { AI复核并重判, 设AI复核调度 } from "@/lib/enterprise/ai-judge-run";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 等通知推完 } from "@/lib/enterprise/notify";

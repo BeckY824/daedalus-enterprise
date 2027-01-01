@@ -58,7 +58,7 @@ import { 系统 } from "@/lib/project-core/timeout";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { recordAudit } from "@/lib/audit";
-import { getSetting, setSetting } from "@/lib/settings"; import { 短句键们, 挂短句 } from "./short-judge";
+import { getSetting, setSetting } from "@/lib/settings"; import { 短句键们, 挂短句 } from "@/lib/biz-core/short-judge-keys";
 import { 记回收 } from "./recycle-cap"; import { 超时录音收起通知 } from "./recording/rec-notice";
 import { 不是同号留痕SQL } from "@/lib/project-core/same-number-mark";
 import { beijingDay } from "@/lib/business-clock";
