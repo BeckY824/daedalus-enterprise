@@ -33,6 +33,7 @@ import { 改按人提成比例 } from "@/packs/finance/ui/projects/commission-ac
 import { 提成项目数 } from "@/packs/finance/lib/commission-tiers-db";
 import { 查询表, 认字段, 底价已隐藏话 } from "@/lib/agent/query";
 import { 项目口of } from "@/packs/project-steps";
+import { 包没装 } from "@/lib/packs-off";
 import { 遮日志底价 } from "@/packs/finance/lib/base-price-log-mask";
 import { TOOLS } from "@/lib/agent/tools";
 import { 没固定原因 } from "@/lib/project/settle-words";
@@ -477,6 +478,18 @@ describe("五、隐藏结算底价开着", () => {
         expect(await 以(u, async () => 项目口of(() => true).遮日志底价(u, await 权限组织(), 志))).toEqual(志);
       }
     }
+  });
+  it("装机清单真写着没装财务：带底价、带提成的旧记录照样遮，不报错（T-1808 审一）", async () => {
+    const 志 = [
+      { entity: "Project", entityId: "编造单", summary: "把结算底价从 81234 改成 95678", detail: JSON.stringify({ basePrice: 95678 }) },
+      { action: "clear-commission", entity: "Project", entityId: "编造单", summary: "退回提成 71234", detail: JSON.stringify({ 合计: 71234 }) },
+    ];
+    vi.stubEnv("CRM_PACKS_OFF", "财务");
+    try {
+      const 出 = await 以(管, async () => 项目口of((包) => !包没装(包)).遮日志底价(管, await 权限组织(), 志));
+      expect(JSON.stringify(出)).not.toMatch(/81234|95678|71234/);
+      expect(出.every((r) => r.summary.includes("已隐藏"))).toBe(true);
+    } finally { vi.stubEnv("CRM_PACKS_OFF", ""); }
   });
   it("看操作日志的入口都从项目口遮，不直接引遮的函数", () => {
     const 直引 = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && readFileSync(`src/${f}`, "utf8").includes('from "@/packs/finance/lib/base-price-log-mask"'));
