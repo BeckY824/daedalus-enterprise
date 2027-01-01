@@ -1,5 +1,5 @@
 import { 回收暂停问题 } from "./enterprise/recycle-cap";
-import type { 接收方式 } from "./enterprise/receive-self";
+import type { 接收方式 } from "@/lib/biz-core/receive-way";
 import { cache } from "react";
 import { prisma } from "./prisma";
 import { 可担任负责人 } from "./constants";
