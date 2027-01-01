@@ -951,7 +951,7 @@ const 派生: Record<string, Record<string, string>> = {
     toUserId: "转给了谁，转成时系统写", makeupId: "给放弃人记的那条待补，系统写",
   },
   EntRequiredBlock: {
-    at: "被拦的那一刻，系统写（lib/project/required-block.ts，迁移 164）", userId: "谁被拦的，当前登录账号", projectId: "哪个项目，系统写",
+    at: "被拦的那一刻，系统写（lib/biz-core/required-block.ts，迁移 164）", userId: "谁被拦的，当前登录账号", projectId: "哪个项目，系统写",
     customerId: "那一刻项目挂的客户，系统照抄", phase: "被拦时项目的阶段，系统照抄", node: "被拦时项目的节点，系统照抄",
     toPhase: "想推到的阶段，系统按入口写；不知道的留空", toNode: "想推到的节点，同上",
     kind: "节点必填 / 线索验证 / 本节点沟通，按哪道关拦下系统写", missing: "缺哪几项（显示名），系统按那一刻的必填算",

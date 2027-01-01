@@ -7,7 +7,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 事务超时错误, 库忙错误 } from "@/lib/check-then-write";
-import type { 拦截入口 } from "@/lib/project/required-block";
+import type { 拦截入口 } from "@/lib/biz-core/required-block";
 import { 企业版字典, 团队版字典, 同名们, 结局们, 阶段们 } from "@/lib/project-core/stage-dict";
 
 export const 慢步毫秒 = 500;

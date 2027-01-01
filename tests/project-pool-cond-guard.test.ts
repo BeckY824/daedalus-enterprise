@@ -25,6 +25,7 @@ const 允许: Record<string, number> = {
   "app/api/attachments/access.ts": 1,
   "lib/agent/prebrief.ts": 1,
   "lib/agent/tools.ts": 2,
+  "lib/biz-core/reclaim-day.ts": 1, // 从 lib/project/db.ts 搬来的一处（T-1798）
   "lib/enterprise/carry-over-batch.ts": 2,
   "lib/enterprise/carry-over-db.ts": 1,
   "lib/enterprise-import/project-target.ts": 1,
@@ -84,7 +85,7 @@ const 允许: Record<string, number> = {
   "packs/finance/lib/commission-baseprice-resend.ts": 1,
   "lib/project/customer-list-projects.ts": 1,
   "lib/project-core/db.ts": 1,
-  "lib/project/db.ts": 6,
+  "lib/project/db.ts": 5,
   "lib/biz-core/first-node-db.ts": 1,
   "lib/biz-core/follow-needs-project.ts": 1,
   "lib/project-core/home-cards.ts": 1,

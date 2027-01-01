@@ -35,7 +35,7 @@ import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from
 import { 负责人可推, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 企业版推进关, 记沟通阶段问题, 有效线索节点, 缺本节点沟通, 要读底价, 发货撤回理由 } from "@/lib/biz-core/stage-gates";
 import { 记沟通标记 } from "@/lib/project-core/stage-gates";
-import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
+import { 记必填拦截, type 拦截入口, type 拦截种类 } from "@/lib/biz-core/required-block";
 import { 等复核拦, 复核判死拦 } from "@/lib/biz-core/lead-verify-guard";
 import { 验证中不能改派, 进公海清验证 } from "@/lib/project-core/lead-verify-guard";
 import { 有规矩 } from "@/lib/house-rules"; import { 收掉没清的联系人 } from "./edit-contact";
@@ -110,7 +110,7 @@ import { 隐藏潜客培育不能进, 能进公海的阶段, 整批或不做, �
 import { 超上限, 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
 import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 记转让 } from "@/lib/biz-core/owner-trace-write";
-import { 算超时要的, 待查项目, 补回收起点留痕, 超时成员线, 项目回收日, 勾掉将回收提醒 } from "@/lib/project-core/reclaim-day";
+import { 算超时要的, 待查项目, 补回收起点留痕, 超时成员线, 项目回收日, 勾掉将回收提醒 } from "@/lib/biz-core/reclaim-day";
 type 结果 = { ok: true } | { ok: false; error: string };
 
 /** 组员角色字典的默认 4 个。字典空着时第一次读顺手建上（迁移只建表、不写数据） */

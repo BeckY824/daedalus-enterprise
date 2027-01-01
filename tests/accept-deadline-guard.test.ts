@@ -82,7 +82,7 @@ const 例外: Record<string, [number, string]> = {
   // 相减后和写死的时长比，但比的不是线索接收
   "lib/enterprise-import/sync.ts": [1, "通讯录等定时同步「每小时」一次的间隔（55 分钟）"],
   "lib/project-core/blocker-rules.ts": [1, "沟通记录下一步时间过了 3 天内外的提示文字，只决定显示哪句"],
-  "lib/project/required-block.ts": [1, "必填拦截统计里停留超过 24 小时的计数"],
+  "lib/biz-core/required-block.ts": [1, "必填拦截统计里停留超过 24 小时的计数"],
   // 北京时区 / 日界换算，正则排不掉
   "lib/agent/follow-not-future.ts": [1, "算北京第几天"],
   "lib/biz-core/pending-claim-remind-core.ts": [1, "待确认提醒的北京日界"],

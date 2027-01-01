@@ -15,10 +15,10 @@
  * 「卡了多久」不另存：导出时找这一行之后项目第一次离开这个节点的节点变更（ProjectNodeLog kind=node）算；还没离开 = 到导出那一刻还卡着。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "../prisma";
-import { 分段查 } from "../sql-chunk";
-import { 客户编号显示 } from "../customer-no";
-import { beijingWallIso } from "../business-clock";
+import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 客户编号显示 } from "@/lib/customer-no";
+import { beijingWallIso } from "@/lib/business-clock";
 import { 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 
 export const 拦截种类 = ["节点必填", "线索验证", "本节点沟通"] as const;

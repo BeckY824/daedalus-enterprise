@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 有规矩 } from "@/lib/house-rules";
 import { 能导入导出, 不能导入导出 } from "@/lib/enterprise/import-perm";
-import { 读拦截导出, type 拦截导出 } from "@/lib/project/required-block";
+import { 读拦截导出, type 拦截导出 } from "@/lib/biz-core/required-block";
 
 /** 最多往回导多少天（表里只增不删，一年足够看「上线一个月后再看」） */
 const 最多天 = 366;
