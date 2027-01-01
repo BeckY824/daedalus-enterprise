@@ -24,8 +24,8 @@ export const 没在计时话 = "首次跟进现在没有在计时，这次照普
 export const 不会收回话 = "这条线索不会再自动收回，不用多给时间，这次照普通沟通记";
 export const 没凭据话 = "没附截图、录音或通话记录，这次不多给时间，照原来的时间算";
 
-/** 首次跟进还在计时、本人是现负责人、还在线索阶段 = 回收回时刻（原 = 本来几时收回，加 = 多给半小时后，null = 现在停着、没有钟点）；不然回为什么不多给。项目读不到 = ""（让保存那边去说） */
-async function 收回时刻或因为(userId: string, projectId: string, 现在: Date): Promise<{ 原: Date; 加: Date | null } | string> {
+/** 首次跟进还在计时、本人是现负责人、还在线索阶段 = 回收回时刻（原 = 本来几时收回，加 = 多给半小时后，null = 现在停着、没有钟点；续 = 那次提醒已经发过的，按它算几时收回）；不然回为什么不多给。项目读不到 = ""（让保存那边去说） */
+async function 收回时刻或因为(userId: string, projectId: string, 现在: Date): Promise<{ 原: Date; 加: Date | null; 续: Date | null } | string> {
   return 看全部(async () => {
     const p = await prisma.project.findUnique({
       where: { id: projectId },
@@ -35,7 +35,7 @@ async function 收回时刻或因为(userId: string, projectId: string, 现在: 
     if (p.ownerId !== userId) return 不是负责人话;
     if (p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.deletedAt || p.customer.pool) return 过了线索话;
     // 链还没起（第一次提醒以前）也要从接手那刻算，不是从勾的这一刻；查不到接手记录 = 按计时基准
-    const 收 = new Map<string, { 原: Date; 加: Date | null }>(), 接手于 = (await 接手时刻(p.id, p.ownerId)) ?? new Date(0);
+    const 收 = new Map<string, { 原: Date; 加: Date | null; 续: Date | null }>(), 接手于 = (await 接手时刻(p.id, p.ownerId)) ?? new Date(0);
     if (!(await 超时时限们([{ id: p.id, 接手于 }], 现在, 收)).has(p.id) || (await 负责人跟过的([p])).has(p.id)) return 没在计时话;
     return 收.get(p.id) ?? 不会收回话;
   });
@@ -83,7 +83,7 @@ export async function 备没联系上(x: 没联系上入参 & { userId: string; 
         顺延 = 判.顺延;
         给了 = 判.顺延;
         话 = 判.顺延 ? undefined : 判.话;
-        if (顺延) { 到 = 收.加; if (同一次[0]) { 约 = 同一次[0].callbackAt; 提醒于 = 同一次[0].remindedAt; } }
+        if (顺延) { 到 = 同一次[0]?.remindedAt ? 收.续 : 收.加; if (同一次[0]) { 约 = 同一次[0].callbackAt; 提醒于 = 同一次[0].remindedAt; } }
         if (顺延 && 同一次.length) await 分段写(同一次.map((r) => r.id), (段) => tx.entNoReach.updateMany({ where: { id: { in: 段 } }, data: { deferred: false } }));
       }
       await tx.entNoReach.create({ data: { followUpId, projectId: x.projectId, ownerId: x.userId, callbackAt: 约, saidAt: 约, remindedAt: 提醒于, deferred: 顺延, createdAt: 现在 } });
