@@ -127,6 +127,18 @@ export async function 没存上话(customerId: string, 提示: string): Promise<
  * 客户负责人接不了（活跃、沉睡、即将回收都一样）：不推给他、不收回公海、不由系统挑人，留待补建、通知他的直属上级手动指定（和出口 C 同一处判、同一个收尾）。
  * 回给录入人的话；null = 不走这条（负责人能接、没有负责人 / 占位、录入人就是负责人、客户在转让交接中），照原规则
  */
+/** 这次没推给谁（录入人就是负责人、没有能接的人、转上级手动指定）也记渠道来访（T-1629）；记不上只写日志、不挡主流程 */
+export async function 只记来访(byUserId: string, customerId: string, 入口: string, 现在: Date, 渠道: string | null | undefined, 交到?: { projectId?: string | null; followUpId?: string; state?: 客户状态 }): Promise<void> {
+  if (!渠道) return;
+  try {
+    const 状态 = 交到?.state ?? await 客户当前状态(customerId, 现在);
+    // 交到人手里的（出口 C 建了线索、补记）不算没推出去
+    await 看全部(() => prisma.$transaction((tx) => 来访口.记来访(tx, { customerId, 渠道, at: 现在, byUserId, entry: 入口, state: 状态, stuck: !交到 && 状态 !== "活跃", projectId: 交到?.projectId, followUpId: 交到?.followUpId })));
+  } catch (e) {
+    console.error("[重复咨询] 记渠道来访出错（不挡主流程）", (e as { code?: string })?.code ?? "未知错误");
+  }
+}
+
 export async function 接不了转手动指定(我: { id: string; name: string }, customerId: string, 入口: string, 现在: Date, 材料: 咨询材料): Promise<string | null> {
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, customerNo: true, salesOwnerId: true, salesOwner: { select: { name: true, email: true } } } }));
   const org = await 权限组织();
@@ -151,6 +163,7 @@ export async function 接不了转手动指定(我: { id: string; name: string }
     { type: "OTHER", method: null, initiator: null, content: 内容, occurredAt: 现在, nextStepAt: null, nextStepText: null },
     联系人 ? { 撞上的联系人: 联系人 } : { 没填: true }, 现在, { 原话: 材料.原文?.trim() ?? "" },
   );
+  await 只记来访(我.id, customerId, 入口, 现在, 材料.渠道);
   return r.提示;
 }
 
@@ -193,8 +206,12 @@ async function 按状态走(我: { id: string; name: string }, customerId: strin
     const p = await 挂的项目(c.id, 我.id, 现在);
     const 收 = p?.ownerId ?? c.salesOwnerId;
     // 客户负责人也要是在职真人；找不到合格的人 = 没人可推，走旧路径（不丢：已推 false）
-    if (!p && (!收 || (收 !== 我.id && !(await 能接的人([收])).has(收)))) return { 状态, 走了: "活跃支", 提示: "没有能接这条咨询的在职负责人，按原流程处理", 已推: false };
+    if (!p && (!收 || (收 !== 我.id && !(await 能接的人([收])).has(收)))) {
+      await 只记来访(我.id, c.id, 入口, 现在, 材料.渠道);
+      return { 状态, 走了: "活跃支", 提示: "没有能接这条咨询的在职负责人，按原流程处理", 已推: false };
+    }
     const r = await 活跃支重复咨询({ 我, customerId: c.id, projectId: p?.id ?? null, ownerId: 收, 现在, ...材料, 来访: { entry: 入口, state: 状态, stuck: 状态 !== "活跃" } });
+    if (!r.触发) await 只记来访(我.id, c.id, 入口, 现在, 材料.渠道);
     if (!r.触发) return { 状态, 走了: "活跃支", 提示: "负责人就是你自己，这次咨询没有要推给的人", 已推: false };
     return { 状态, 走了: "活跃支", 提示: p ? "已把这次咨询推给负责人，并给他一条待办（自己继续跟 / 邀请协同）" : r.重复 ? "这次咨询刚刚已记过，也通知过负责人了，没有重复记" : r.挂项目 ? `${已挂项目话({ 挂项目: await 能露的项目名(我.id, r.挂项目) })}，并通知了负责人` : "负责人在这位客户名下没有在推的项目，已把这次咨询记在客户沟通里并通知负责人", 已推: true };
   };

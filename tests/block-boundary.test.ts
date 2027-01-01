@@ -50,7 +50,7 @@ function 引用(们: readonly 文件[]): [string, string][] {
 }
 
 /** 装配层：专门把各包接到底座上，引谁都行；它引出去的不算块和块、包和包的引用。底座里能引它的只有下面这几个文件 */
-const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/ask-finance-card.tsx", "src/packs/assembly.ts", "src/packs/attach-upload.ts", "src/packs/attachment-steps.ts", "src/packs/board-steps.ts", "src/packs/channel-form.ts", "src/packs/channel-steps.ts", "src/packs/coach-cards.tsx", "src/packs/coach-confirm-card.tsx", "src/packs/coach-todo-card.tsx", "src/packs/coach-topics.ts", "src/packs/contract-ocr.ts", "src/packs/contract-steps.ts", "src/packs/customer-history.ts", "src/packs/feishu-push-hook.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/price-cards.tsx", "src/packs/project-actions.ts", "src/packs/project-cards.tsx", "src/packs/project-css.ts", "src/packs/project-page.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts", "src/packs/recording-star-card.tsx", "src/packs/settings-cards.tsx", "src/packs/settings-server.ts", "src/packs/shell-cards.tsx", "src/packs/shell-entries.ts"];
+const 装配表们 = ["src/packs/channel-tenure-steps.ts", "src/packs/channel-visit-steps.ts", "src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/ask-finance-card.tsx", "src/packs/assembly.ts", "src/packs/attach-upload.ts", "src/packs/attachment-steps.ts", "src/packs/board-steps.ts", "src/packs/channel-form.ts", "src/packs/channel-steps.ts", "src/packs/coach-cards.tsx", "src/packs/coach-confirm-card.tsx", "src/packs/coach-todo-card.tsx", "src/packs/coach-topics.ts", "src/packs/contract-ocr.ts", "src/packs/contract-steps.ts", "src/packs/customer-history.ts", "src/packs/feishu-push-hook.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/price-cards.tsx", "src/packs/project-actions.ts", "src/packs/project-cards.tsx", "src/packs/project-css.ts", "src/packs/project-page.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts", "src/packs/recording-star-card.tsx", "src/packs/settings-cards.tsx", "src/packs/settings-server.ts", "src/packs/shell-cards.tsx", "src/packs/shell-entries.ts"];
 const 可引装配表的底座 = [
   "src/lib/agent/apply-project.ts",
   "src/lib/agent/follow-board.ts",
@@ -68,6 +68,7 @@ const 可引装配表的底座 = [
   "src/lib/enterprise-import/contract-cell-skip.ts",
   "src/lib/enterprise-import/project-target.ts",
   "src/lib/enterprise-import/revert.ts",
+  "src/lib/enterprise/channel-main.ts", // 改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/enterprise/digest-round.ts",
   "src/lib/enterprise/legacy-transfer.ts",
   "src/lib/enterprise/log-read.ts",
@@ -82,10 +83,13 @@ const 可引装配表的底座 = [
   "src/lib/enterprise/project-merge.ts",
   "src/lib/enterprise/push-out.ts",
   "src/lib/enterprise/recording/rec.ts",
+  "src/lib/enterprise/repeat-inquiry-v1-run.ts", // 沉睡收回后要记渠道来访，渠道包没装就不记（T-1629）
+  "src/lib/enterprise/repeat-inquiry-v1.ts", // 活跃客户再来要记渠道来访，渠道包没装就不记（T-1629）
   "src/lib/enterprise/reply-overdue.ts",
   "src/lib/enterprise/review-topics.ts",
   "src/lib/enterprise/soft-delete.ts",
   "src/lib/enterprise/unread-cc.ts",
+  "src/lib/offboard-move.ts", // 离职交接改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/project/attach-kind-db.ts",
   "src/lib/project/broker-contact.ts",
   "src/lib/project/contract-card-change.ts",
@@ -96,6 +100,7 @@ const 可引装配表的底座 = [
   "src/lib/project/node-back-gate.ts",
   "src/lib/project/node-write.ts",
   "src/lib/project/sign-date-db.ts",
+  "src/lib/shared-ws/dataset.ts", // 演示数据建渠道要记历任，渠道包没装就不记（T-1629）
 ];
 const 是装配表 = (到: string) => 装配表们.includes(到) || 装配表们.includes(`${到}.ts`) || 装配表们.includes(`${到}.tsx`);
 
@@ -133,6 +138,7 @@ const 可引装配表的页面 = [
   "src/app/(app)/customers/board-actions.ts",
   "src/app/(app)/customers/form-data-action.ts",
   "src/app/(app)/customers/handover-accept.ts",
+  "src/app/(app)/customers/import-actions.ts", // 导入新建的客户要记渠道来访，渠道包没装就不记（T-1629）
   "src/app/(app)/customers/page.tsx",
   "src/app/(app)/dashboard/HomeTodoGroup.tsx",
   "src/app/(app)/dashboard/apply-by-card.ts",

@@ -40,6 +40,7 @@ import { 是历史渠道 } from "@/lib/enterprise/channel-main-core";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core"; import { 停用渠道名, 短号账, 停用与短号, type 停用与短号预览 } from "@/lib/import/stopped-channel";
 import { getBusiness } from "@/lib/business";
 import { resolveAttribution } from "@/lib/attribution";
+import { 来访口 } from "@/packs/channel-visit-steps";
 import { recordAudit } from "@/lib/audit";
 import { 唯一负责人 } from "@/lib/owners"; import { 导入新建被拦话 } from "@/lib/enterprise/receive-create"; import { 预览新建被拦 } from "@/lib/enterprise/receive-create-ui";
 import { 字段表, type 字段名 } from "@/lib/import/fields";
@@ -597,6 +598,8 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
             ...(有规矩("导入") ? { bizLine: "暂不分配" } : {}),
           }),
         });
+        // 渠道来访（T-1629）：只记新建的行；同一事务，这行回滚来访也不留
+        await 来访口.记来访(tx, { customerId: c.id, 渠道: c.channelId, at: new Date(), byUserId: 现场.操作人, entry: "导入", state: "活跃" });
         await 写外贸档案(tx, c.id, Object.fromEntries(外贸导入字段.filter((k) => r.值[k]).map((k) => [k, r.值[k]!])), false);
         /*
           企业版「联系人 / 姓名」列（11-19，P-抬头-13）：落成这位客户的主要联系人，号码一并带上；记进导入记录，撤销时不当「名下挂了东西」。

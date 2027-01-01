@@ -19,6 +19,7 @@
  * 项目名「重复咨询-NO.客户编号」，同一位客户第 2 次起「-2」「-3」，序号读只读字段 repeatSeq（迁移 163）
  */
 import { 当前时段 } from "@/lib/enterprise/assign-slot";
+import { 客户当前状态 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -45,7 +46,7 @@ import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-st
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 号码撞上, 写进现有项目带渠道 } from "@/lib/enterprise/dupe-ledger";
-import { 走重复咨询分支, 沉睡会收回, 记沉睡材料, 沉睡记录首行, 沟通没写成话, 通知补记, 沉睡材料段, 沟通没写成记号 } from "@/lib/enterprise/repeat-inquiry-v1-run";
+import { 走重复咨询分支, 沉睡会收回, 记沉睡材料, 沉睡记录首行, 沟通没写成话, 通知补记, 沉睡材料段, 沟通没写成记号, 只记来访 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 import { 客户引 } from "@/lib/enterprise/customer-title";
 import { 重复咨询来源 } from "@/lib/project/system-created";
@@ -183,6 +184,7 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
   if (记过.length) {
     // 渠道记名字（同沉睡支）；记到上一条挂的那条线索上
     const 记 = await 记沉睡材料({ id: me.id, name: me.name }, 客户.id, 记过[0].projectNode?.projectId ?? null, 负责人, "出口C", { ...材料, 渠道: 渠道名 }, new Date());
+    await 只记来访(me.id, 客户.id, "出口C", new Date(), 渠道, { projectId: 记过[0].projectNode?.projectId ?? null, followUpId: 记.followUpId });
     if (记.没写成) return { ok: false, error: `这次的${沟通没写成话(负责人名)}` };
     await 通知补记(me, 客户.id, 负责人, 记过[0].projectNode?.projectId ?? null, new Date());
     return 沉睡收尾(`这位客户刚分给${负责人名}，这次内容已补记`);
@@ -200,9 +202,13 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
     if (缺) return 缺;
   }
   // 负责人接不了：不由系统挑人，整笔不建，交他的直属上级手动指定（T-0577）。线在收尾里定（待指定线：原负责人的业务线，没有才按客户区域）
-  if (交销售) {
-    return 没人接收尾(org!, me, 号, 客户, { 为什么: 负责人接不了为什么, 类: "没人接", 负责人, 负责人名 }, { id: 渠道, 名: 渠道名 }, 好, 待补建对接人(对接人));
-  }
+  // 没建线索、转上级手动指定的两条路也记渠道来访（T-1629）
+  const 收尾并来访 = async (因: Parameters<typeof 没人接收尾>[4]) => {
+    const 果 = await 没人接收尾(org!, me, 号, 客户, 因, { id: 渠道, 名: 渠道名 }, 好, 待补建对接人(对接人));
+    await 只记来访(me.id, 客户.id, "出口C", new Date(), 渠道);
+    return 果;
+  };
+  if (交销售) return 收尾并来访({ 为什么: 负责人接不了为什么, 类: "没人接", 负责人, 负责人名 });
   // 线跟负责人走
   const 线 = await 出口C的线(org!, 负责人, 客户.id, me.id);
   const [way, 企划算数, 规则, 状态开] = await Promise.all([分配方式叫法(0), getSetting<boolean>(企划线索计数key), 生效组织规则(), 客户状态自动()]);
@@ -210,6 +216,7 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
   const 月 = 月份();
 
   let 项目id = "";
+  const 建前状态 = await 客户当前状态(客户.id, new Date()); // 来访记建线索之前的状态
   // 分配这一刻的时段（assign-slot.ts）：事务外读好
   const 外时段 = await 当前时段();
   let 撞号 = 0;
@@ -251,7 +258,7 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
         return { 新: id };
       })));
       // 负责人到持有上限：整笔已回滚；留待补建记录，交他的直属上级手动指定
-      if (!r.ok) return 没人接收尾(org!, me, 号, 客户, { 为什么: 负责人到上限为什么, 类: "到上限", 负责人, 负责人名 }, { id: 渠道, 名: 渠道名 }, 好, 待补建对接人(对接人));
+      if (!r.ok) return 收尾并来访({ 为什么: 负责人到上限为什么, 类: "到上限", 负责人, 负责人名 });
       if ("已有" in r.值) return { ok: true, 提示: 出口C已转过话(负责人名, 出口C防重分钟), 负责人: 负责人名 };
       项目id = r.值.新;
       break;
@@ -276,6 +283,7 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
   await 号码撞上(me.id, await 读的我(defaultClient), 号, "新建线索");
   await 分配通知(me, [{ projectId: 项目id, toUserId: 负责人 }], false,
     `老客户重复咨询：${me.name} 查号码撞上你名下的这位${b.customer}，在你名下新建了这条线索（创建人记 ${me.name}），这次的沟通记在它上面。如与原项目同一需求，线索验证时选「重复线索」`);
+  await 只记来访(me.id, 客户.id, "出口C", new Date(), 渠道, { projectId: 项目id, state: 建前状态 });
   // 客户三态：照现状算一次动静（客户 11-22 拍板 3），关着不查库
   await 存沟通后重算三态(客户.id);
   revalidatePath("/projects");
