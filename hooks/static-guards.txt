@@ -133,7 +133,6 @@ tests/ent-t1153-pool-line-guard-entry.test.ts
 tests/ent-talk-pager-thousand.test.ts
 tests/ent-ui-pack-1220a.test.ts
 tests/ent-why-qa-guard.test.ts
-tests/export-worker-ui.test.ts
 tests/feishu-undo-core-1217e.test.ts
 tests/feishu-who-gate-structure.test.ts
 tests/follow-due.test.ts
@@ -170,8 +169,11 @@ tests/ui19-cmdk-enter-queue.test.ts
 tests/ui21-1214a-static.test.ts
 tests/ui25-sources.test.ts
 tests/white-module-css.test.ts
-# 不进 tests/ent-mic-test-page.test.ts：单份约 56 秒，读的是 public/ 和小程序页，不随 src 搬家红；由 CI 全套先跑
-# 不进 tests/route-cleanup-redirects.test.ts：单份约 53 秒（起服务核跳转）；删页面、改跳转的单子点名跑
+tests/sqlite-url.test.ts
+tests/prisma-log-mask-guard.test.ts
+# 不进 tests/ent-mic-test-page.test.ts：单份约 56 秒（起页面试录音，还直接调 src/proxy）；由 CI 全套先跑
+# 不进 tests/route-cleanup-redirects.test.ts：单份约 53 秒（读 src 下的页面文件核跳转）；删页面、改跳转的单子点名跑
+# 不进 tests/export-worker-ui.test.ts：要真开浏览器，推送的机器没装就红；由 CI 全套先跑
 # 搬家后红过、连库所以没进的两份：
 # 不进 tests/link-pins.test.ts：连库；读整个 src 查旧链接，本机全仓守卫（readdirSync 那类）挑得到，合成时先跑
 # 不进 tests/ent-t0724-name-entries.test.ts：连库，只有一条读源码；搬 research-actions 的单子点名跑，否则 CI 全套先跑
