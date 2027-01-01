@@ -22,7 +22,7 @@ function 准看(包: 包名, 类: 资料类): void {
   if (!包要看[包].includes(类)) throw new Error(`${包}包没声明要看${类}`);
 }
 
-export function 读客户(包: 包名): 只读表<"customer" | "customerExtra"> {
+export function 读客户(包: 包名): 只读表<"customer" | "customerExtra" | "customerOwnerLog" | "entPoolInvalidLog"> {
   准看(包, "客户");
   return prisma;
 }

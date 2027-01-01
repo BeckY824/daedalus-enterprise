@@ -2,7 +2,7 @@
  * 渠道余额低于提醒线时发一条消息（T-1135）。录一笔、删一笔、改线之后调。
  * 同一次低只发一条：balanceLowAt 空着才条件更新，抢到的才发；不低了清空，下次再低再发。从不抛，不影响录投入
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 读人员 } from "@/lib/pack-read";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 管理员类别们of } from "@/lib/enterprise/org-core";
@@ -11,6 +11,8 @@ import { 投入起算条件读 } from "@/lib/enterprise/stats-start";
 import { 金额 } from "@/lib/currency";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 余额预警 } from "@/packs/channels/lib/channel-stats";
+
+const prisma = 包库("渠道");
 
 export async function 查余额提醒(channelId: string): Promise<void> {
   try {

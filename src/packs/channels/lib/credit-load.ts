@@ -4,7 +4,7 @@
  * 合同额用 订单展示金额（先过 换合同合计）：和销售提成固定时取的成交金额同一个函数；不读提成固定下来的那个数（那是财务包的表）。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 读人员, 读客户, 读项目 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -15,6 +15,8 @@ import { 订单展示金额, 计入别币, 结算金额列 } from "@/lib/project
 import { 订单落段, 老订单落段, 算哪天 } from "@/lib/project/sign-date";
 import { 判归属到人, 认状态, type 渠道来访, type 归属事实 } from "./credit-core";
 import { 读历任 } from "./tenure-db";
+
+const prisma = 包库("渠道");
 
 export type 名单行 = {
   种类: "渠道提成" | "贡献奖" | "协助奖" | "小额奖";
@@ -42,7 +44,6 @@ const 分组 = <T>(行们: readonly T[], 键: (r: T) => string) => {
 export async function 取归属名单(入: { 看的人: { id: string }; 客户ids?: readonly string[] }): Promise<名单行[]> {
   const { 看的人, 客户ids } = 入;
   const 开 = 结算开着();
-  const 项目表 = 读项目("渠道", "不限范围");
   const 选 = {
     id: true, customerId: true, phase: true, result: true, signDate: true, createdAt: true, ownerId: true, creatorId: true, pooledAt: true,
     members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } },
@@ -51,7 +52,7 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
   };
   // 成交 = 现在还在订单（退单的不在）、结局不是异常状态
   const 取成交 = (只要: Prisma.ProjectWhereInput) =>
-    项目表.project.findMany({
+    读项目("渠道", "不限范围").project.findMany({
       where: { AND: [只要, { deletedAt: null }, { OR: [{ phase: "订单", logs: { some: { kind: "node", fromPhase: "商机", AND: [订单落段({})] } } }, 老订单落段({})] }] },
       select: 选,
     });
@@ -65,12 +66,12 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
   if (!ids.length) return [];
 
   const 客户们 = await 分段查(ids, (段) => 读客户("渠道").customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, createdAt: true, channelId: true, attributionChannelId: true, channelOwnerId: true } }));
-  const 公海们 = await 分段查(ids, (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" }, select: { id: true, customerId: true, at: true, reason: true } }));
+  const 公海们 = await 分段查(ids, (段) => 读客户("渠道").customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" }, select: { id: true, customerId: true, at: true, reason: true } }));
   // 标过无效、还没恢复的才算；恢复过的那条记录不删，只补了 restoredAt
-  const 无效们 = await 分段查(ids, (段) => prisma.entPoolInvalidLog.findMany({ where: { customerId: { in: 段 }, restoredAt: null }, select: { customerId: true, at: true } }));
-  const 线索们 = await 分段查(ids, (段) => 项目表.project.findMany({ where: { customerId: { in: 段 } }, select: { id: true, customerId: true } }));
+  const 无效们 = await 分段查(ids, (段) => 读客户("渠道").entPoolInvalidLog.findMany({ where: { customerId: { in: 段 }, restoredAt: null }, select: { customerId: true, at: true } }));
+  const 线索们 = await 分段查(ids, (段) => 读项目("渠道", "不限范围").project.findMany({ where: { customerId: { in: 段 } }, select: { id: true, customerId: true } }));
   const 项目客户 = new Map(线索们.map((p) => [p.id, p.customerId]));
-  const 判定们 = await 分段查([...项目客户.keys()], (段) => 项目表.entLeadVerify.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, finalResult: true, finalAt: true, invalidReason: true } }));
+  const 判定们 = await 分段查([...项目客户.keys()], (段) => 读项目("渠道", "不限范围").entLeadVerify.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, finalResult: true, finalAt: true, invalidReason: true } }));
 
   const 渠道ids = [...new Set([...访行.map((v) => v.channelId), ...客户们.map((c) => c.attributionChannelId ?? c.channelId)].filter((x): x is string => !!x))];
   const 认得 = new Set((await 分段查(渠道ids, (段) => prisma.channel.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id));
