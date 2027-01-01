@@ -1,6 +1,5 @@
 /** 挂着待审批放回的项目（从 enterprise/release-cap 拆下来，持有上限要用，T-1798） */
 import { type Prisma } from "@/generated/prisma";
-import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 /**

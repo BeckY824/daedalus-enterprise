@@ -29,7 +29,7 @@ import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 放回办结 } from "@/lib/enterprise/notice-settle";
 import { 附言尾 } from "./reject-reason";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
-import { 提交时负责人, 行主, 项目库, 客户项目库, 在看全部 } from "@/lib/biz-core/release-cap-pending";
+import { 提交时负责人, 行主, type 项目库, type 客户项目库, 在看全部 } from "@/lib/biz-core/release-cap-pending";
 
 /** 每人每日放回上限：0 = 不限（E-984 取代 E-612 的 20 条；放回不再挂审批，仍照常记 EntReleaseCap 台账供查「谁哪天退回几条」，E-990）。改成正数 = 恢复限额 */
 export const 每日上限设置键 = "ent.releaseCapPerDay";

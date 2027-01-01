@@ -1,7 +1,6 @@
 /** 能管项目、能改项目下一步时间（从 project/db 下沉，T-1798） */
-import { 权限组织, type 组织 } from "@/lib/biz-core/org";
+import { type 组织 } from "@/lib/biz-core/org";
 import { 能编辑项目 } from "@/lib/biz-core/permissions";
-import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { type 谁 } from "@/lib/project-core/db";
 
 /**

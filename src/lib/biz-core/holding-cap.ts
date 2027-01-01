@@ -5,9 +5,8 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending";
 import { 仅记录用的 } from "@/lib/project-core/system-created";
 import { 待认领条件 } from "@/lib/project-core/pending-claim";
-import { getSetting } from "@/lib/settings";
 import { 看全部 } from "@/lib/team-scope";
-import { 算持有底, type 持有判定项目, 抛整批超上限, 超了找谁话, type 整批动作, type 谁, 算一个持有含待认领 } from "@/lib/project-core/db";
+import { 算持有底, type 持有判定项目, 抛整批超上限, 超了找谁话, type 整批动作, 算一个持有含待认领 } from "@/lib/project-core/db";
 
 export function 算持有() {
   return { ...算持有底, NOT: [仅记录用的, 待认领条件()] };
