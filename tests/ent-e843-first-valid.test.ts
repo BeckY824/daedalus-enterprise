@@ -286,7 +286,7 @@ describe("E-848 附件类型 / 截图配字 / 状态条文案", () => {
     expect(状("好的").算).toBe(false);
   });
   it("下一步时间 + 下一步动作不顶替有效沟通：判定入口没有这类输入，源码里判有效的几处也不读下一步", () => {
-    for (const f of ["src/lib/biz-core/tri-state-quota.ts", "src/lib/enterprise/reply-notice.ts", "src/lib/enterprise/meaningless-dup.ts"]) {
+    for (const f of ["src/lib/biz-core/tri-state-quota.ts", "src/lib/enterprise/reply-notice.ts", "src/lib/enterprise/meaningless-dup.ts", "src/lib/biz-core/effective-follow.ts"]) {
       expect(readFileSync(f, "utf8"), f).not.toMatch(/nextStep|nextAction|下一步时间|下一步动作/);
     }
     expect(状("", {}).算).toBe(false);
