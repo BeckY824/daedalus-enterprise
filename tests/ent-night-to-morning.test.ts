@@ -68,7 +68,7 @@ describe("夜里还在等：别处判的和点确认时一致", () => {
     await raw.user.create({ data: { id: "k1", email: "k1@x", name: "k1", title: "", role: "sales", password: "x" } });
     const c = await raw.customer.create({ data: { name: "编造丁", phone: "", salesOwnerId: "k1" } });
     const [甲, 乙] = await Promise.all(["编造甲项", "编造乙项"].map((name) => raw.project.create({ data: { name, customerId: c.id, ownerId: "k1", creatorId: "k1" } })));
-    await raw.entProjectMergeRequest.create({ data: { fromProjectId: 甲.id, intoProjectId: 乙.id, byUserId: "k1", fromOwnerId: "k1", intoOwnerId: "k1", status: "待确认", at: new Date(夜.getTime() - 86_400_000), expiresAt: new Date(夜.getTime() - 3_600_000) } as never });
+    await raw.entProjectMergeRequest.create({ data: { customerId: c.id, fromProjectId: 甲.id, intoProjectId: 乙.id, byUserId: "k1", fromOwnerId: "k1", intoOwnerId: "k1", confirmerRole: "sales", snapshot: "{}", status: "待确认", at: new Date(夜.getTime() - 86_400_000), expiresAt: new Date(夜.getTime() - 3_600_000) } as never });
     const 暂停 = async (t: Date) => (await 跨并暂停中的项目(raw, [甲.id, 乙.id], t)).size;
     expect(await 暂停(夜)).toBe(2);
     expect(await 暂停(早上)).toBe(0);
