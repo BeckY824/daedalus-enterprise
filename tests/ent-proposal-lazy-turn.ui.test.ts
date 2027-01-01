@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "proposal-lazy-turn", setup(b) {
   stub(/(RescueKey|AttachEntry|RestoreInvalidKey|RepeatInquiryKey|DedupeClaimKey|SalesClaimKey)$/, "export default function X(){return null}");
   stub(/(^|\/)(StreamMarkdown|ResearchRun|ResearchPerson)$/, "export default function View({text}){return <p>{text}</p>};export function ResearchPick(){return null}");
   stub(/(^|\/)AiCost$/, "export default function Cost(){return null};export const useAiOutOfCredits=()=>false;");
-  stub(/^@\/lib\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(k,i)=>k+i,起草=()=>{};");
+  stub(/^@\/components\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(k,i)=>k+i,起草=()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

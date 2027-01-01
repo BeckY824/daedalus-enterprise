@@ -31,7 +31,7 @@ const plugin: Plugin = { name: "ent-hc2a-retry", setup(b) {
     window.__设任务=(k,v)=>{window.__jobs={...window.__jobs,[k]:v};听.forEach((f)=>f());};
     export const clearJob=(k)=>window.__设任务(k,undefined);
     export const useJob=(k)=>useSyncExternalStore((f)=>{听.add(f);return()=>听.delete(f)},()=>k?window.__jobs[k]:undefined);`);
-  stub(/^@\/lib\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=()=>{};");
+  stub(/^@\/components\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=()=>{};");
   stub(/^@\/lib\/clipboard$/, "export const useCopy=()=>async()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

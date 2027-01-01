@@ -17,7 +17,7 @@ import StuckSection from "./StuckSection";
 import AiCost, { useAiMeter, useAiOutOfCredits } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC";
 import { AI用完话 } from "@/lib/disabled-why";
-import { 起草, 草稿键, useCopyDraft, type 草稿类 } from "@/lib/draft-jobs";
+import { 起草, 草稿键, useCopyDraft, type 草稿类 } from "@/components/draft-jobs";
 import { 起草语言们, 起草语气们, type 起草语言, type 起草语气 } from "@/lib/draft-style";
 import { useLocalPref } from "@/lib/local-pref";
 import type { 客户档案 } from "@/lib/research/subject";
