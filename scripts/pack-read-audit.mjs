@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-export const 类 = ["客户", "联系人号码", "金额", "沟通原文", "包自己的表", "别的底座表"];
+export const 类 = ["客户", "联系人号码", "金额", "沟通原文", "人员", "项目", "附件", "包自己的表", "别的底座表"];
 
 /** 哪张表算哪一类（按表分，不看选了哪几列）；没列的算「别的底座表」 */
 const 表类 = {
@@ -16,6 +16,9 @@ const 表类 = {
     "entProjectInvoice", "entProjectFinance", "entProjectFx", "entFxRate", "entPriceLog", "entRefund", "entPaymentStage", "entPaymentAlloc", "entCommission",
   ],
   沟通原文: ["followUp", "followUpSource", "followUpProject", "inboundCommunicationIngest", "entProjectNote"],
+  人员: ["user", "entTenure"],
+  项目: ["project", "projectNodeLog", "entBlocker", "entLeadVerify"],
+  附件: ["attachment"],
 };
 const 方法 = new Set([
   "findMany", "findFirst", "findUnique", "findFirstOrThrow", "findUniqueOrThrow", "count", "groupBy", "aggregate",
@@ -24,7 +27,7 @@ const 方法 = new Set([
 const 原始法 = new Set(["$queryRaw", "$queryRawUnsafe", "$executeRaw", "$executeRawUnsafe"]);
 
 /** lib/pack-read 的读取口：经它读的不算直接查库（要从那里引来、参数是本文件所属的包） */
-const 读取口 = new Set(["读客户", "读联系人号码", "读金额", "读沟通原文"]);
+const 读取口 = new Set(["读客户", "读联系人号码", "读金额", "读沟通原文", "读人员", "读项目", "读附件"]);
 const 取客户端 = new Set(["包库", "包库不限范围", "整库", "整库不限范围", "包库带原始", "包库不限范围带原始", "db"]);
 const 常见名 = ["prisma", "defaultClient", "tx", "db"];
 

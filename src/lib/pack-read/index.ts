@@ -1,5 +1,5 @@
 /**
- * 包读底座资料的读取口（解耦验收第 6 条）：客户、联系人号码、金额、沟通原文四类各一个。
+ * 包读底座资料的读取口（解耦验收第 6 条）：客户、联系人号码、金额、沟通原文、人员、项目、附件七类各一个。
  * 拒两种：这个包没装；装机声明（packs/needs.ts）里没写它要看这一类。
  * 可见范围不在这里另判：返回的就是 lib/prisma 那个对象（只收窄成这一类的表、只给读法），
  * 按请求自动加的限定、调用处先判权限再 看全部 都和原来一样。「看的人」只交给给看档这类现成判定。
@@ -37,6 +37,21 @@ export function 读金额(包: 包名): 只读表<
   "entProjectInvoice" | "entProjectFinance" | "entProjectFx" | "entFxRate" | "entPriceLog" | "entRefund" | "entPaymentStage" | "entPaymentAlloc" | "entCommission"
 > {
   准看(包, "金额");
+  return prisma;
+}
+
+export function 读人员(包: 包名): 只读表<"user" | "entTenure"> {
+  准看(包, "人员");
+  return prisma;
+}
+
+export function 读项目(包: 包名): 只读表<"project" | "projectNodeLog" | "entBlocker" | "entLeadVerify"> {
+  准看(包, "项目");
+  return prisma;
+}
+
+export function 读附件(包: 包名): 只读表<"attachment"> {
+  准看(包, "附件");
   return prisma;
 }
 

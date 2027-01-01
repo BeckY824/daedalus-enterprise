@@ -39,16 +39,18 @@ afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(() => prisma.$disconnect());
 
 /** 每一类读一次，回读到的客户 id（排好序） */
-const 读法们: Record<资料类, (包: "看板" | "渠道") => Promise<(string | null)[]>> = {
+/** 人员、项目、附件三类在 pack-read-coach-channels.test.ts 里测 */
+type 前四类 = Exclude<资料类, "人员" | "项目" | "附件">;
+const 读法们: Record<前四类, (包: "看板" | "渠道") => Promise<(string | null)[]>> = {
   客户: async (包) => (await 读客户(包).customer.findMany({ select: { id: true } })).map((r) => r.id).sort(),
   联系人号码: async (包) => (await 读联系人号码(包).contact.findMany({ select: { customerId: true } })).map((r) => r.customerId).sort(),
   金额: async (包) => (await 读金额(包).contract.findMany({ select: { customerId: true } })).map((r) => r.customerId).sort(),
   沟通原文: async (包) => (await 读沟通原文(包).followUp.findMany({ select: { customerId: true } })).map((r) => r.customerId).sort(),
 };
-const 类们 = Object.keys(读法们) as 资料类[];
+const 类们 = Object.keys(读法们) as 前四类[];
 
 /** 读取口和直接查 prisma 在同一个身份下要读到一样的东西 */
-const 直接查: Record<资料类, () => Promise<(string | null)[]>> = {
+const 直接查: Record<前四类, () => Promise<(string | null)[]>> = {
   客户: async () => (await prisma.customer.findMany({ select: { id: true } })).map((r) => r.id).sort(),
   联系人号码: async () => (await prisma.contact.findMany({ select: { customerId: true } })).map((r) => r.customerId).sort(),
   金额: async () => (await prisma.contract.findMany({ select: { customerId: true } })).map((r) => r.customerId).sort(),
@@ -92,5 +94,5 @@ it("对照：同一身份直接查 prisma，读不到别人的", async () => {
 });
 
 describe("装机声明", () => {
-  it("渠道声明了客户、沟通原文", () => expect(包要看.渠道).toEqual(["客户", "沟通原文"]));
+  it("渠道声明了客户、沟通原文、人员、项目", () => expect(包要看.渠道).toEqual(["客户", "沟通原文", "人员", "项目"]));
 });
