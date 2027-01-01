@@ -6,6 +6,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
+import { 记操作, 查操作, 查一条操作, 数操作 } from "@/lib/pack-write/notice";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 项目变了重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -24,7 +25,7 @@ const 推记号 = "shipment-push";
 
 /** 推了哪一步：撤回时照它退回。来由 = 发货单号，或 "开通前已发货" */
 export const 记推过 = (tx: { auditLog: typeof prisma.auditLog }, me: 人, projectId: string, 来由: string, 从: { phase: string; node: string }, 到: { phase: string; node: string }) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 推记号, entity: "Project", entityId: projectId, summary: `发货这一步带动节点：${从.node} → ${到.node}`, detail: JSON.stringify({ 来由, 从: { phase: 从.phase, node: 从.node }, 到: { phase: 到.phase, node: 到.node } }) } });
+  记操作("财务", tx, { userId: me.id, userName: me.name, action: 推记号, entity: "Project", entityId: projectId, summary: `发货这一步带动节点：${从.node} → ${到.node}`, detail: JSON.stringify({ 来由, 从: { phase: 从.phase, node: 从.node }, 到: { phase: 到.phase, node: 到.node } }) });
 
 export async function 当场推进(me: 人, projectId: string, 来由: string): Promise<推进结果> {
   try {
@@ -61,7 +62,7 @@ const 退节点 = async (tx: 事务, me: 人, projectId: string, 从: { phase: s
 export async function 退回推进(tx: 事务, me: 人, projectId: string, 来由: string): Promise<string | null> {
   if (await 视图中跳过()) return null;
   return 系统写(() => 看全部(async () => {
-    const 行 = (await tx.auditLog.findMany({ where: { action: 推记号, entity: "Project", entityId: projectId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { detail: true } }))
+    const 行 = (await 查操作("财务", tx, { where: { action: 推记号, entity: "Project", entityId: projectId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { detail: true } }))
       .map((x) => JSON.parse(x.detail ?? "{}") as { 来由?: string; 从?: { phase: string; node: string }; 到?: { phase: string; node: string } })
       .find((x) => x.来由 === 来由);
     if (!行?.从 || !行.到) return null;
@@ -94,19 +95,19 @@ export async function 强退备货(tx: 事务, me: 人, projectId: string): Prom
  */
 const 过记号 = (单号: string, 放行于: Date | null) => JSON.stringify({ 来由: `past:${单号}:${放行于?.getTime() ?? 0}` });
 export const 记放行时已过 = (tx: { auditLog: typeof prisma.auditLog }, me: 人, projectId: string, 单号: string, 放行于: Date) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 推记号, entity: "Project", entityId: projectId, summary: "放行时这一单已经过了生产备货（开通前的单）", detail: 过记号(单号, 放行于) } });
+  记操作("财务", tx, { userId: me.id, userName: me.name, action: 推记号, entity: "Project", entityId: projectId, summary: "放行时这一单已经过了生产备货（开通前的单）", detail: 过记号(单号, 放行于) });
 export const 放行时已过 = async (tx: 事务, projectId: string, 单号: string, 放行于: Date | null): Promise<boolean> =>
-  (await 看全部(() => tx.auditLog.count({ where: { action: 推记号, entity: "Project", entityId: projectId, detail: 过记号(单号, 放行于) } }))) > 0;
+  (await 看全部(() => 数操作("财务", tx, { action: 推记号, entity: "Project", entityId: projectId, detail: 过记号(单号, 放行于) }))) > 0;
 
 /** 放行这一刻别的单已经真发过货：记下项目上的物流状态、单号，这次放行撤掉时拿来比有没有被改过 */
 const 前记号 = (单号: string, 放行于: Date | null) => `before:${单号}:${放行于?.getTime() ?? 0}`;
 export async function 记放行前货(tx: 事务, me: 人, projectId: string, 单号: string, 放行于: Date) {
   if (!(await 看全部(() => 查真发过(tx, projectId)))) return;
   const p = await 看全部(() => tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { logisticsStatus: true, trackingNo: true } }));
-  await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 推记号, entity: "Project", entityId: projectId, summary: "放行时记下上一批的物流状态和单号", detail: JSON.stringify({ 来由: 前记号(单号, 放行于), 物流: p.logisticsStatus, 单号: p.trackingNo }) } });
+  await 记操作("财务", tx, { userId: me.id, userName: me.name, action: 推记号, entity: "Project", entityId: projectId, summary: "放行时记下上一批的物流状态和单号", detail: JSON.stringify({ 来由: 前记号(单号, 放行于), 物流: p.logisticsStatus, 单号: p.trackingNo }) });
 }
 export async function 放行前的货(tx: 事务, projectId: string, 单号: string, 放行于: Date | null): Promise<{ logisticsStatus: string | null; trackingNo: string | null } | null> {
-  const 行 = await 看全部(() => tx.auditLog.findFirst({ where: { action: 推记号, entity: "Project", entityId: projectId, detail: { startsWith: JSON.stringify({ 来由: 前记号(单号, 放行于) }).slice(0, -1) } }, select: { detail: true } }));
+  const 行 = await 看全部(() => 查一条操作("财务", tx, { where: { action: 推记号, entity: "Project", entityId: projectId, detail: { startsWith: JSON.stringify({ 来由: 前记号(单号, 放行于) }).slice(0, -1) } }, select: { detail: true } }));
   if (!行) return null;
   const x = JSON.parse(行.detail!) as { 物流: string | null; 单号: string | null };
   return { logisticsStatus: x.物流, trackingNo: x.单号 };

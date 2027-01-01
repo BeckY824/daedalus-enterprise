@@ -1,5 +1,6 @@
 /** 项目丢单 / 取消时，等财务审的合同变更自动撤回（T-1395）；丢单时待开的开票申请同样（T-1411）。改项目节点里调：事务里，只用 tx；通知只发站内 */
 import { 看全部 } from "@/lib/team-scope";
+import { 发通知, 收起通知, 记操作 } from "@/lib/pack-write/notice";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
@@ -32,14 +33,11 @@ export async function 丢单撤变更(tx: 包库型<"财务">, projectId: string
     const 人 = await tx.user.findUnique({ where: { id: byId }, select: { name: true } });
     for (const c of 们) {
       if ((await tx.entContractChange.updateMany({ where: { id: c.id, status: c.status }, data: { status: "已撤回", withdrawnById: byId, withdrawnAt: 现在 } })).count !== 1) continue;
-      await tx.entNotice.updateMany({ where: { dedupeKey: { startsWith: `contract-change:${c.id}:` }, readAt: null }, data: { readAt: 现在 } });
-      await tx.auditLog.create({ data: { userId: byId, userName: 人?.name ?? "", action: "contract-change-withdraw", entity: "Project", entityId: projectId, at: 现在, summary: 话, detail: JSON.stringify({ 变更: c.id }) } });
+      await 收起通知("财务", tx, { dedupeKey: { startsWith: `contract-change:${c.id}:` } }, 现在);
+      await 记操作("财务", tx, { userId: byId, userName: 人?.name ?? "", action: "contract-change-withdraw", entity: "Project", entityId: projectId, at: 现在, summary: 话, detail: JSON.stringify({ 变更: c.id }) });
       const dedupeKey = `contract-change:${c.id}:已撤回:${现在.getTime()}`;
       for (const userId of new Set([...await 还能看的(tx, org, projectId, [c.byUserId, p.ownerId]), ...财])) {
-        await tx.entNotice.upsert({
-          where: { userId_dedupeKey: { userId, dedupeKey } }, update: {}, select: { id: true },
-          create: { userId, dedupeKey, kind: "合同变更", title: 通知文字打码(话), body: "", link: `/projects/${projectId}`, feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
-        });
+        await 发通知("财务", tx, { userId, dedupeKey, kind: "合同变更", title: 通知文字打码(话), body: "", link: `/projects/${projectId}`, feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 });
       }
     }
   });
@@ -62,14 +60,11 @@ export async function 丢单撤开票申请(tx: 包库型<"财务">, projectId: 
     const 人 = await tx.user.findUnique({ where: { id: byId }, select: { name: true } });
     for (const x of 们) {
       if ((await tx.entInvoiceRequest.updateMany({ where: { id: x.id, status: "待开" }, data: { status: "已撤回" } })).count !== 1) continue;
-      await tx.entNotice.updateMany({ where: { dedupeKey: `invoice-ask:${x.id}`, readAt: null }, data: { readAt: 现在 } });
-      await tx.auditLog.create({ data: { userId: byId, userName: 人?.name ?? "", action: "invoice-ask-withdraw", entity: "Project", entityId: projectId, at: 现在, summary: 话, detail: JSON.stringify({ 申请: x.id }) } });
+      await 收起通知("财务", tx, { dedupeKey: `invoice-ask:${x.id}` }, 现在);
+      await 记操作("财务", tx, { userId: byId, userName: 人?.name ?? "", action: "invoice-ask-withdraw", entity: "Project", entityId: projectId, at: 现在, summary: 话, detail: JSON.stringify({ 申请: x.id }) });
       const dedupeKey = `invoice-ask:${x.id}:已撤回`;
       for (const userId of new Set([...await 还能看的(tx, org, projectId, [x.byUserId, p.ownerId]), ...财])) {
-        await tx.entNotice.upsert({
-          where: { userId_dedupeKey: { userId, dedupeKey } }, update: {}, select: { id: true },
-          create: { userId, dedupeKey, kind: "财务待办", title: 通知文字打码(话), body: "", link: `/projects/${projectId}`, feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
-        });
+        await 发通知("财务", tx, { userId, dedupeKey, kind: "财务待办", title: 通知文字打码(话), body: "", link: `/projects/${projectId}`, feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 });
       }
     }
   });
