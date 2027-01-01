@@ -22,7 +22,6 @@ import { 统计起算条件 } from "@/lib/enterprise/stats-start";
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
-import { 重复待办随项目换人 } from "@/lib/biz-core/repeat-todo-owner";
 import { 查完再写 } from "../check-then-write";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 看全部, 系统写 } from "../team-scope";
@@ -525,20 +524,6 @@ export async function 交接卡点(tx: Prisma.TransactionClient, 走的人: stri
     }
     return 数 + 行们.length;
   });
-}
-
-/**
- * B5：项目换了人，原来那位在这个项目卡点上没完成的认领行由接手的人接过去（挪认领：合并、已解决不动、每条记一行 takeover）。
- * 接线：记转让（公海领取 / 分配公海项目 / 线索分项目 / 改项目换负责人 / 客户转让撤销还项目）、转项目（客户整体转让带着走）、
- * 领客户带走公海项目、移出组员（被移出的人 → 项目负责人）。放回公海不调：没解决的卡点在公海期间原样留着，
- * 不公开（只按 只看自己 的规矩给相关的人看；历史负责人回避开着时他也看不到，见 看得到卡点 的回避人）。
- * 离职交接不走这里（交接卡点 有自己的去向规则）
- */
-export async function 卡点随项目换人(
-  tx: Prisma.TransactionClient, projectId: string, 原负责人: string, 新负责人: string, 操作人: string = 新负责人, 理由: string = 公海领走接手理由,
-): Promise<number> {
-  if (!原负责人 || !新负责人) return 0;
-  return 看全部(async () => { await 重复待办随项目换人(tx, projectId, 新负责人); return 挪认领(tx, { projectId }, 原负责人, 新负责人, 操作人, "takeover", 理由); });
 }
 
 export { 卡点给界面 } from "./blocker-view";

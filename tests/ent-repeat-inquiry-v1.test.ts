@@ -20,7 +20,7 @@ import {
   记撞号确认, 活跃支重复咨询, 选重复咨询待办, 扫重复咨询待办, 判二次新建, 提二次新建审批, 审二次新建, 扫二次新建超时,
   撞的都点过否, 二次新建挡号码, 沉睡支算名额, 沉睡支算名额key, 客户当前状态, 超时分钟, 提醒间隔分钟,
 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 卡点随项目换人 } from "@/lib/project/blocker";
+import { 卡点随项目换人 } from "@/lib/biz-core/blocker-move";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 转这些项目, 转项目要的列 } from "@/lib/enterprise/carry-over-batch";
 
