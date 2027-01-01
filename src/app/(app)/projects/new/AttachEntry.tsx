@@ -52,7 +52,7 @@ export function 我名下几位({ 们, 共, 记到 }: { 们: { id: string; name:
  * 是 → 按客户当前状态走分支（服务端判）；否 → 必须写「不是同一客户」的理由，记台账后放行新建。
  * 不给打开 = 外面已经摆了「打开它」（号码撞号面板）
  */
-export default function AttachEntry({ 露出, 不给打开 = false, 取材料, 材料必填 = false, 选了不是 }: { 露出: 撞号露出; /** 点「不是」写了理由、服务端记下后通知外面（建档向导据此放行保存，不再按撞号拦） */ 选了不是?: (撞号id: string) => void; 不给打开?: boolean; /** 建档向导：渠道、联系人、聊了什么没填齐，「是」点了只提示先填、不交上去 */ 材料必填?: boolean; /** 这次录入的渠道、联系人、原文（点「是」时现取，随确认交给服务端推给负责人） */ 取材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null; /** 填了的备注叫法，只给卡上那句话用，不交服务端 */ 备注?: string[] } }) {
+export default function AttachEntry({ 露出, 不给打开 = false, 取材料, 材料必填 = false, 选了不是, 多一个 }: { 露出: 撞号露出; /** 本人那一版两个选择旁边多摆的一个（换公司，T-1335） */ 多一个?: React.ReactNode; /** 点「不是」写了理由、服务端记下后通知外面（建档向导据此放行保存，不再按撞号拦） */ 选了不是?: (撞号id: string) => void; 不给打开?: boolean; /** 建档向导：渠道、联系人、聊了什么没填齐，「是」点了只提示先填、不交上去 */ 材料必填?: boolean; /** 这次录入的渠道、联系人、原文（点「是」时现取，随确认交给服务端推给负责人） */ 取材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null; /** 填了的备注叫法，只给卡上那句话用，不交服务端 */ 备注?: string[] } }) {
   const [已选, set已选] = useState<撞号露出["重复咨询已选"] | null>(露出.重复咨询已选 ?? (露出.二次新建已批准 ? "填理由新建" : null));
   const [选否, set选否] = useState(false);
   const [理由, set理由] = useState("");
@@ -104,6 +104,7 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
       <Space size={8} wrap>
         {本人 && 露出.客户id && <Link href={`/customers/${露出.客户id}`}><Button size="small" type="primary">打开老客户</Button><LinkPending /></Link>}
         {本人 && <WhyOff why={已选 && "已经选过了"}><Button size="small" className="cr-choice" aria-pressed={已选 === "填理由新建" || 选否} data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是同一家，写明理由另建</Button></WhyOff>}
+        {本人 && 多一个}
         {!本人 && <>
         {露出.客户id && !不给打开 && <Link href={`/customers/${露出.客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
         {!名撞 && <WhyOff why={已选 && "已经选过了"}><Button size="small" className="cr-choice" aria-pressed={已选 === "填理由新建" || 选否} data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button></WhyOff>}

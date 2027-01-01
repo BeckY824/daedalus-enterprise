@@ -39,7 +39,7 @@ import { 向导查号码, 向导查客户名, type 查号码结果 } from "../..
 import { 不算提交 } from "@/lib/stale-submit";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import QuickInput from "./quick-input"; import { 打字把手 } from "./quick-handle"; import QuickPopup from "./quick-popup"; import AttachEntry, { 我名下入口, 我名下几位 } from "./AttachEntry";
-import 本人另建 from "./OwnNotSame";
+import 本人另建 from "./OwnNotSame"; import { use换公司, 带人条 } from "./ChangeCompany";
 import PoolSameNameEntry from "./PoolSameNameEntry";
 import { 并入企业查号, 并入联系人电话, 并进当前稿, 提交用稿, 取当前号们 } from "./wizard-merge-phone"; import { 跟名写稿, 跟全, 跟着客户名, 撤跟名, 待补全名, 重跟 } from "./wizard-name";
 import { 向导能选类型, 带进联系人, 号码类型叫法, 二次新建已转审批话 } from "@/lib/enterprise/contact-format";
@@ -522,6 +522,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
 
   /** 不经 改 的改稿（改 会清掉刚写的提示）：改完存草稿 */
   const 静改 = (变: (o: 稿) => 稿, 存 = 把.存稿口()) => setD((o) => { const n = 跟全(o, 变(o), 企业版); 存(n); return n; });
+  const 换 = use换公司(查过键(d, 企业版), (变) => 静改((o) => ({ ...o, 联系人: 变(o.联系人) }))); // T-1335
   const 取号 = () => { const 号 = dRef.current.提交号 ?? 新提交号(); 静改((o) => ({ ...o, 提交号: 号 })); return 号; };
   const 查次 = useRef(0);
   const 点着 = useRef(false);
@@ -544,7 +545,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         set领成话("");
         set已查(查过键(稿面, true));
         const 现稿 = 读稿();
-        if (r.ok && r.状态 === "我的通讯录已有" && r.撞?.id && r.撞.name && !r.撞.名下 && 能挑老客户 && !老客户 && !放行们.includes(`本人:${号}`) && 现稿.phone.trim() === 号 && 现稿.号码类型 === 稿面.号码类型) {
+        if (r.ok && r.状态 === "我的通讯录已有" && r.撞?.id && r.撞.name && !r.撞.名下 && 能挑老客户 && !老客户 && !换.交(查过键(稿面, true)).换公司 && !放行们.includes(`本人:${号}`) && 现稿.phone.trim() === 号 && 现稿.号码类型 === 稿面.号码类型) {
           set号认老(r.撞.id);
           记到我名下({ 客户id: r.撞.id, 客户名: r.撞.name });
         }
@@ -591,7 +592,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 号查过 = 已查 === 查过键(d, 企业版) && !!d.phone.trim();
   // 撞号确认卡点了「不是」+ 理由、服务端记下（填理由新建）的台账行：这几行不再拦保存，往下走 30 天二次新建（进审批 / 没审批人自动通过，服务端判）
   const 已放行 = (id: string | null | undefined, 已选?: string, 已批准?: boolean) => 已选 === "填理由新建" || !!已批准 || (!!id && 放行们.includes(id));
-  const 号放行 = !!企查 && 企查.ok && (企查.状态 === "我的通讯录已有" && 放行们.includes(`本人:${d.phone.trim()}`) || (企查.状态 === "重复" || 企查.状态 === "我的通讯录已有") && !!企查.挂靠 && 已放行(企查.挂靠.撞号id, 企查.挂靠.重复咨询已选, 企查.挂靠.二次新建已批准));
+  const 号放行 = !!换.带人 || !!企查 && 企查.ok && (企查.状态 === "我的通讯录已有" && 放行们.includes(`本人:${d.phone.trim()}`) || (企查.状态 === "重复" || 企查.状态 === "我的通讯录已有") && !!企查.挂靠 && 已放行(企查.挂靠.撞号id, 企查.挂靠.重复咨询已选, 企查.挂靠.二次新建已批准));
   const 号拦 = 号查过 && !号放行 && (企业版 ? !!企查 && !(企查.ok && 企查.状态 === "首次录入") : !!撞);
   const 撞我 = 名查?.撞 && "我名下" in 名查.撞 ? 名查.撞.我名下 : null;
   const 名对上 = !!名查 && 名查.名 === d.客户.name.trim() && 名查.号键 === 取当前号们(d).join("|");
@@ -904,10 +905,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             ...(企业 ? { channelId: 项目渠道 || 稿面.客户.渠道 || null } : {}),
           },
           跟进,
-          向导页: true,
+          向导页: true, ...换.交(查过键(稿面, 企业版)),
           ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}),
         })
-        : await 建档只建客户({ 客户, 联系人, 跟进, ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}) }); });
+        : await 建档只建客户({ 客户, 联系人, 跟进, ...换.交(查过键(稿面, 企业版)), ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}) }); });
       if (!r.ok && "同号协同" in r) {
         // 同号再次录入：没新建，记录已写进现有项目（查重之后才有人录同号时走到这）。那句写在底栏上面，点「知道了」再关框
         丢稿(true);
@@ -1165,7 +1166,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             <span className="cr-old-name" title={[老客户.name, 老客户.附注].filter(Boolean).join(" · ")}>{老客户.name}{老客户.附注 ? ` · ${老客户.附注}` : ""}</span>
           </div>
         ) : null}
-        {认出的 && <本人另建 查={企查} 另建了={另建了} />}
+        {认出的 && <本人另建 查={企查} 另建了={另建了} 号={{ 类型: d.号码类型 ?? "", 值: d.phone.trim() }} 带={(人) => { 退认老(); 换.带(人); }} />}
+        {换.带人 && <带人条 人={换.带人} 不带={() => { const c = 企查?.ok ? 企查.撞 : null; 换.撤(); if (c?.id) { set号认老(c.id); 记到我名下({ 客户id: c.id, 客户名: c.name ?? "" }); } }} />}
         {认出的 && (
           <OwnCustomer ref={槽} 态={态} 客户id={认出的.id} 资料={老的?.资料} 项目id={记到项?.id} set选的={set记到选} 只记现有={只记现有} set只记现有={(v) => { set只记现有(v); set带项目(!v); set交错(""); }} 建项目={() => void 给老客户建(认出的)}
             内容={d.跟进.content} 附件们={附件们} set交中={set交中} 办了={办了} 记好了={(pid, 话) => void 记现有好了(认出的.id, pid, 接.好话(话))}
@@ -1216,7 +1218,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             />}</QuickInput>
           ), true, true)}
           {企业版 && 更多号码格}
-          {企业版 && 态.判定话 && (
+          {企业版 && 态.判定话 && !换.带人 && (
             <div className="cr-wide">
               <NumberVerdict 色={态.色} 话={恢复话 && 恢复话.查 === 企查 ? 去符号(恢复话.话) : 态.判定话} testid={领成话 ? "dedupe-claim-done" : undefined}
                 下方={几位 ? <><我名下几位 们={几位} 共={几位.length} 记到={(c) => { set号认老(c.客户id); 记到我名下(c); }} />{企查?.ok && 企查.挂靠 && <AttachEntry key={企查.挂靠.撞号id ?? 企查.值} 露出={企查.挂靠} 不给打开 取材料={取录入材料} 选了不是={记放行} />}</> : 企查?.ok && 号查过 && !领成话 && (企查.挂靠 || 企查.可协同) ? <>

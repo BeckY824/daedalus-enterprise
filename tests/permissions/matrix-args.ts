@@ -322,4 +322,5 @@ export const 入参表: Record<string, 入参条目> = {
   "动作 packs/coach/ui/playbook-actions.ts#打法退回到某版": ["x", 1],
   "动作 packs/coach/ui/playbook-actions.ts#列打法": [],
   "动作 packs/coach/ui/playbook-actions.ts#选教练打法": [""],
+  "动作 app/(app)/projects/change-company-actions.ts#查能换公司": ["x", { 类型: "手机号", 值: "13800000001" }],
 };
