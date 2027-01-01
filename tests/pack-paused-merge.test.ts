@@ -39,7 +39,7 @@ for (const 态 of ["", "教练"]) it(`${态 ? "停教练" : "没停"}：合并�
   const [a, b] = [await 造项("编造项甲", c), await 造项("编造项乙", c)];
   const 题 = await raw.entCoachTopic.create({ data: { projectId: b, node: "潜客培育", title: "编的", body: "编的", authorId: 乙.id } });
   停(态);
-  const r = await 执行项目合并(prisma, a, b, 乙);
+  const r = await 执行项目合并(prisma, a, b, 乙, { 已核未开票: true });
   expect(r).toMatchObject({ ok: true });
   expect((await raw.entCoachTopic.findUniqueOrThrow({ where: { id: 题.id } })).projectId).toBe(a);
   expect(await 撤回项目合并(prisma, (r as { mergeId: string }).mergeId, 乙)).toMatchObject({ ok: true });
