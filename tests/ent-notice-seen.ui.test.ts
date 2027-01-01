@@ -13,7 +13,7 @@ const plugin: Plugin = { name: "ent-notice-seen", setup(b) {
   stub(/notice-seen-actions$/, "export const 看过消息=async(...a)=>{(window.__看过||(window.__看过=[])).push(a);return window.__标了!==false};");
   stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
   stub(/^\.\/share-confirm-actions$/, 补全动作桩("src/app/(app)/projects/share-confirm-actions.ts", ""));
-  stub(/project-profile-actions$|project-followup-actions$|^\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
+  stub(/project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", ""));
   stub(/^\.\/todo-actions$/, 补全动作桩("src/app/(app)/dashboard/todo-actions.ts",
     "export const 取首页待办=async()=>({项:[{id:'plan-1',kind:'plan',标题:'回访',客户:'某某公司',customerId:'c1',能勾:true,时间:null,明确钟点:false,状态:''},{id:'task-1',kind:'task',标题:'整理',客户:'另一公司',customerId:'c2',能勾:true,时间:null,明确钟点:false,状态:''}],总数:2,到期:{逾期:0,今天:0},项目:0});"));

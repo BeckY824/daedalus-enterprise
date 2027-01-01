@@ -14,8 +14,9 @@ const 替身: Record<string, string> = {
 替身["@/packs/finance/ui/projects/id/finance/contract-extra-actions"] = 替身["./contract-extra-actions"]!;
 替身["@/packs/finance/ui/projects/id/finance/price-actions"] = 替身["./price-actions"]!;
 替身["@/app/(app)/projects/actions"] = 替身["../../actions"]!;
+替身["@/actions/project-edit-actions"] = 替身["../../actions"]!;
 const plugin: Plugin = { name: "stub", setup(b) {
-  b.onResolve({ filter: /^(next\/navigation|\.\/contract-extra-actions|\.\/price-actions|\.\.\/\.\.\/actions)$|^(?:@\/app\/\(app\)\/projects\/actions|@\/packs\/finance\/ui\/projects\/id\/finance\/contract-extra-actions|@\/packs\/finance\/ui\/projects\/id\/finance\/price-actions)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
+  b.onResolve({ filter: /^(next\/navigation|\.\/contract-extra-actions|\.\/price-actions|\.\.\/\.\.\/actions)$|^(?:@\/actions\/project-edit-actions|@\/app\/\(app\)\/projects\/actions|@\/packs\/finance\/ui\/projects\/id\/finance\/contract-extra-actions|@\/packs\/finance\/ui\/projects\/id\/finance\/price-actions)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: 替身[a.path] }));
 } };
 beforeAll(async () => {

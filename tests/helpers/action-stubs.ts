@@ -28,8 +28,8 @@ export const 项目移交桩: [RegExp, string][] = [
 ];
 
 /** 动作文件拆成几份后，界面用例仍用一段桩接这几份（匹配式把新文件名一起写上）：补导出时把拆出去那几份的名字也算上（T-1798） */
-const 拆出去的: Record<string, string[]> = {
-  "src/app/(app)/projects/actions.ts": ["src/actions/project-followup-actions.ts", "src/actions/project-profile-actions.ts"],
+export const 拆出去的: Record<string, string[]> = {
+  "src/app/(app)/projects/actions.ts": ["src/actions/project-followup-actions.ts", "src/actions/project-profile-actions.ts", "src/actions/project-edit-actions.ts"],
 };
 
 /** 去掉注释，免得注释里的 export 被当真 */
