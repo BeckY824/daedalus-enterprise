@@ -144,7 +144,7 @@ describe("待分配期间占位的建的人：不能记沟通、不能转让 / �
   });
 
   it("客户页记沟通：选了待分配项目被拒；没选项目（只剩这一个）也说待分配；库里不新增沟通行", async () => {
-    const { 核沟通项目, 定沟通挂哪个项目, 可记沟通项目们 } = await import("@/lib/project/follow-needs-project");
+    const { 核沟通项目, 定沟通挂哪个项目, 可记沟通项目们 } = await import("@/lib/biz-core/follow-needs-project");
     const id = await 待分配线索();
     const 客户id = (await 项(id)).customerId;
     expect((await 可记沟通项目们(销售, 客户id)).可记).toEqual([]);
@@ -159,7 +159,7 @@ describe("待分配期间占位的建的人：不能记沟通、不能转让 / �
 
   it("能转让项目 / 能往项目记沟通 对占位的人为假，对不占位的人照旧", async () => {
     const { 能转让项目 } = await import("@/lib/biz-core/permissions");
-    const { 能往项目记沟通 } = await import("@/lib/project/follow-needs-project");
+    const { 能往项目记沟通 } = await import("@/lib/biz-core/follow-needs-project");
     const { 权限组织 } = await import("@/lib/biz-core/org");
     const org = await 权限组织();
     const 待 = { ownerId: 销售.id, awaitAssignAt: new Date(), pooledAt: null };

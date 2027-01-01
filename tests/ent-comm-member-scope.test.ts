@@ -39,7 +39,7 @@ import { dayjs } from "@/lib/utils";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 只读客户 } from "@/lib/team-scope";
 import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
-import { 沟通项目已结束话 } from "@/lib/project/follow-needs-project";
+import { 沟通项目已结束话 } from "@/lib/biz-core/follow-needs-project";
 import { 本人改沟通过时话 } from "@/lib/enterprise/follow-perm";
 
 const 负责人 = "cm_owner";

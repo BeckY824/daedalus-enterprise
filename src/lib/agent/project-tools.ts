@@ -37,7 +37,7 @@ import { 名字打码器 as 取打码器, 教练文字打码, type 名字打码�
 import { 项目关键词条件, 客户名或整号 } from "@/lib/search-keyword";
 import type { Prisma } from "@/generated/prisma";
 import { 在推项目条件 } from "@/lib/project-core/active";
-import { 能往项目记沟通, 能记售后回访, 售后客户 } from "../project/follow-needs-project";
+import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/biz-core/follow-needs-project";
 import { 按最近在跟排, 最近在跟们 } from "@/lib/project-core/follow-needs-project";
 import { 是交付, 同名们 } from "@/lib/project-core/stage-dict";
 import { 有规矩 } from "@/lib/house-rules";

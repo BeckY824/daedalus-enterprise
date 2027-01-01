@@ -34,7 +34,7 @@ import { 原因查不到, 原因查不到权限 } from "@/packs/feishu/lib/feish
 import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "@/packs/feishu/lib/feishu-write-mark";
 import { 没读出占位句, 显示原因 } from "@/lib/biz-core/feishu-raw-note";
-import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/biz-core/follow-needs-project";
 import { 看不到客户话 } from "@/lib/project-core/follow-needs-project-text";
 import { 撤销剩余们 } from "@/packs/feishu/lib/feishu-undo-window";
 

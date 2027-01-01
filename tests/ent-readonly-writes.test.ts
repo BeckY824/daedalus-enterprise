@@ -42,7 +42,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 只看某人话 } from "@/lib/biz-core/permissions";
 import { dayjs } from "@/lib/utils";
 import { 记项目沟通, 加组员, 改项目, 能加组员 } from "@/lib/project/db";
-import { 能往项目记沟通, 可记沟通项目们, 核沟通项目 } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通, 可记沟通项目们, 核沟通项目 } from "@/lib/biz-core/follow-needs-project";
 import { 卡点权限, 认领卡点, 发卡点预检, 能写卡点 } from "@/lib/project/blocker";
 import { 本人限时改挡 } from "@/lib/enterprise/follow-perm";
 import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";

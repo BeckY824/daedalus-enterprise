@@ -23,14 +23,14 @@ import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu
 import { 存态, 读卡片态, 初始态, 画卡 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 项目钮字 } from "@/packs/feishu/lib/feishu-card";
 import * as 选模块 from "@/packs/feishu/lib/feishu-project-pick";
-import * as 项目沟通模块 from "@/lib/project/follow-needs-project";
+import * as 项目沟通模块 from "@/lib/biz-core/follow-needs-project";
 import { 判项目, 认点的项目, 项目选择有效毫秒, 请点项目话 } from "@/packs/feishu/lib/feishu-project-pick";
 import * as 提醒模块 from "@/lib/project/db";
 import * as 记号模块 from "@/packs/feishu/lib/feishu-write-mark";
 import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 沟通要选项目话 } from "@/lib/biz-core/follow-needs-project";
 import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";

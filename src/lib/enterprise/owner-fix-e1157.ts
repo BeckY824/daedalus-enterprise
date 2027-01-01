@@ -19,7 +19,7 @@ import { Prisma } from "@/generated/prisma";
 import { 记转让 } from "@/lib/project/db";
 import { 改项目节点 } from "@/lib/project/node-write";
 import { 带走并记下在事务里 } from "@/lib/enterprise/carry-over-db";
-import { 是已分出的项目 } from "@/lib/enterprise/owner-sales-only";
+import { 是已分出的项目 } from "@/lib/biz-core/owner-sales-only";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 进公海后负责人, 进公海清组员, 进公海关主题, 进公海关待办 } from "@/lib/biz-core/pool-owner";
 import { 进公海清验证 } from "@/lib/project-core/lead-verify-guard";

@@ -7,7 +7,7 @@
  *   - 不是企业版（CRM_ENTERPRISE 不设）：Setting 里开着也不扫、记沟通不要下一步时间
  */
 import "./helpers/ent-off"; // 照没开企业版写的
-import { 沟通不是组员话, 沟通项目在公海话 } from "@/lib/project/follow-needs-project";
+import { 沟通不是组员话, 沟通项目在公海话 } from "@/lib/biz-core/follow-needs-project";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 

@@ -25,7 +25,7 @@
  */
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line"; import { 留真号 } from "./mask-cells";
 import { 导入新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
-import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";

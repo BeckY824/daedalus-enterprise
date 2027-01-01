@@ -28,7 +28,7 @@ import { 分线分拣, type 离职确认, type 离职确认跨线 } from "@/lib/
 export { 发起分线交给, type 分线结果, type 离职确认, type 离职确认跨线 } from "@/lib/enterprise/handover-split";
 import { 离职前了结旧转让, 旧转让作废通知, 作废前接手人, 加交接提示, 不能处理离职, type 了结掉的 } from "@/lib/enterprise/offboard-void";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/enterprise/owner-sales-only";
+import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/biz-core/owner-sales-only";
 import { 选过线了 } from "@/lib/enterprise/handover-line-chosen";
 import { 交接跨线问题, 批两线问题 } from "@/lib/enterprise/owner-same-line";
 import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";

@@ -7,7 +7,7 @@ import { parseScheduleDate } from "@/lib/schedule-date";
 import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import type { SessionUser } from "@/lib/auth";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
-import { 核售后回访 } from "./follow-needs-project";
+import { 核售后回访 } from "@/lib/biz-core/follow-needs-project";
 import { 售后回访主题 } from "@/lib/project-core/follow-needs-project-text";
 
 /**

@@ -29,7 +29,7 @@ import { 哈希密码, 核对密码串 } from "@/lib/password";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { 不能当负责人 } from "@/lib/owners";
-import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 交接分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 存本人接收, 读本人接收, 记新成员待提示 } from "@/lib/enterprise/receive-self";
 import { 读提醒间隔, 存提醒间隔 } from "@/lib/enterprise/receive-remind";

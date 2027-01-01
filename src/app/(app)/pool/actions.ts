@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { 公海分不给 } from "@/lib/owners";
-import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";

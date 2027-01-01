@@ -10,7 +10,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 历史待补的ids } from "@/lib/project/import-history-db";
 import { 沟通标记们, 标记字段 } from "@/lib/enterprise/follow-marks";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
-import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } from "@/lib/biz-core/follow-needs-project";
 import { 只读客户 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 项目收藏了吗 } from "@/lib/enterprise/favorites";

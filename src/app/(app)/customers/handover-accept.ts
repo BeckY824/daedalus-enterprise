@@ -23,7 +23,7 @@ import { 离职转给接手人, 离职放进公海 } from "@/lib/project/offboar
 import { 交接卡点 } from "@/lib/project/blocker";
 import { 带走并记下在事务里 } from "@/lib/enterprise/carry-over-db";
 import { 原归项目, 按人留组 } from "@/lib/enterprise/keep-in-team";
-import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 交接分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";
 import { 是项目单, 发起人怎么办, 移交落点 } from "@/lib/enterprise/handover-object";
 import { 确认项目单, 项目单变了 } from "@/lib/project/handover-accept";

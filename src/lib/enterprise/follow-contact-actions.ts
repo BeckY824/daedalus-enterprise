@@ -4,7 +4,7 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 按客户打过码 } from "@/lib/biz-core/name-mask";
 import { 权限组织 } from "@/lib/biz-core/org";

@@ -3,7 +3,7 @@ import { 能力 } from "@/lib/capability";
 import { 能力表 } from "@/lib/capability-data";
 import { llmEnabled } from "@/lib/llm";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
-import { 放权档们, 读放权档, type 放权档 } from "./ai-level-read";
+import { 放权档们, 读放权档, type 放权档 } from "@/lib/biz-core/ai-level-read";
 
 export type 放权选项 = { 档: 放权档; 档们: readonly 放权档[]; 能改: boolean };
 

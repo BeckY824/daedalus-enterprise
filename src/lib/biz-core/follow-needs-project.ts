@@ -10,17 +10,17 @@
  * 组员看客户是连带只读（P-看-08，限定层拦在下面新建）：核过「能往项目记沟通」的那一笔，两条写入路各自按全部写（只写沟通和连带几样），
  * 组员在只读客户上只能新记沟通，改已有的、建待办 / 计划照旧只读（P-沟通-04）。
  */
-import { 读放权档, 直写要先问话 } from "./ai-level-read";
+import { 读放权档, 直写要先问话 } from "@/lib/biz-core/ai-level-read";
 import { 看不到客户话 } from "@/lib/project-core/follow-needs-project-text";
-import { prisma } from "../prisma";
+import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { 看全部 } from "../team-scope";
-import { 全进程上下文 } from "../process-als";
+import { 看全部 } from "@/lib/team-scope";
+import { 全进程上下文 } from "@/lib/process-als";
 import { 权限组织 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 占着待分配, 能编辑项目, 只读角色, 没设业务角色, 只看的人, 只看某人话, type 谁 } from "@/lib/biz-core/permissions";
 import { 是交付 } from "@/lib/project-core/stage-dict";
-import { 待分配不能动 } from "../enterprise/await-assign";
+import { 待分配不能动 } from "@/lib/biz-core/await-assign-text";
 import { 回避人of } from "@/lib/biz-core/pool-owner";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
@@ -28,7 +28,7 @@ import { 沟通原负责项目在公海话, 项目在公海请负责人话, 没�
 
 export { 售后回访名, 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 别线不能领话, 下次回访日期不对话, 下次回访早于今天话, 售后回访主题 } from "@/lib/project-core/follow-needs-project-text";
 import { 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 售后客户在公海分配话 } from "@/lib/project-core/follow-needs-project-text";
-import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 export { 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海话, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话, 沟通要选项目话, 沟通不是组员话, 沟通都不能记话, 请负责人建项目话, 待办改沟通话, 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import { 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海话, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话, 沟通要选项目话, 沟通不是组员话, 沟通都不能记话 } from "@/lib/project-core/follow-needs-project-text";
 import { 最近在跟们, 按最近在跟排 } from "@/lib/project-core/follow-needs-project";
@@ -195,14 +195,8 @@ export async function 定沟通挂哪个项目(
   return 直写 && 定.ok && (await 读放权档(定.projectId)) === "每步都问" ? { ok: false, error: 直写要先问话 } : 定;
 }
 
-/** 直写之前问：这条会挂到的项目是不是每步都问。挂不上的不在这里说，写的时候自有话 */
-export async function 直写要先问(me: 谁, customerId: string, projectId?: string | null): Promise<boolean> {
-  const 定 = await 定项目(me, customerId, projectId);
-  return 定.ok && (await 读放权档(定.projectId)) === "每步都问";
-}
-
-type 定项目结果 = { ok: true; projectId: string; 售后回访: boolean } | { ok: false; error: string; 没项目?: true; 售后?: 可记项目[] };
-async function 定项目(me: 谁, customerId: string, projectId: string | null | undefined, 售后回访?: boolean): Promise<定项目结果> {
+export type 定项目结果 = { ok: true; projectId: string; 售后回访: boolean } | { ok: false; error: string; 没项目?: true; 售后?: 可记项目[] };
+export async function 定项目(me: 谁, customerId: string, projectId: string | null | undefined, 售后回访?: boolean): Promise<定项目结果> {
   if (projectId) {
     const 错 = await 核沟通项目(me, customerId, projectId, 售后回访);
     return 错 ? { ok: false, error: 错 } : { ok: true, projectId, 售后回访: !!售后回访 };

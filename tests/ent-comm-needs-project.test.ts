@@ -1,5 +1,5 @@
 /**
- * 企业版「沟通必须挂项目」（11-17 客户定，取代 P-界面-35 / X-144；lib/project/follow-needs-project.ts）。
+ * 企业版「沟通必须挂项目」（11-17 客户定，取代 P-界面-35 / X-144；lib/biz-core/follow-needs-project.ts）。
  *   客户页记沟通（saveFollowUp）：没项目 / 没在推项目 / 都记不了 → 拦下说清楚、一条不存；几个在推项目没选 → 要选；只有一个 → 自动挂；
  *     公海客户没项目 → 先领取（不顺手领取）；待办 / 提醒照旧只挂客户；背调存档（企业版存进背调表、不写跟进）；
  *     没挂项目的待办改成沟通 → 拦（老的客户沟通照旧能改）
@@ -35,7 +35,7 @@ import { 背调权限话 } from "@/lib/research/ent-store";
 import { 无效客户不能记沟通话 } from "@/lib/project-core/pool-rules";
 import {
   不挂项目也能存, 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海话, 沟通要选项目话, 沟通都不能记话, 沟通项目已结束话, 沟通不是组员话, 待办改沟通话,
-} from "@/lib/project/follow-needs-project";
+} from "@/lib/biz-core/follow-needs-project";
 
 const 先领取话 = "这位客户在公海：先点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个";
 let 我: string, 同事: string, 客户: string;
