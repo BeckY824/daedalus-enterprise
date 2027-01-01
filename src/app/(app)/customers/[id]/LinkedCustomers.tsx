@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Card, Input, Select, Space } from "antd";
-import { useUnfold } from "../../projects/[id]/ProjectFold";
+import { useUnfold } from "@/components/project/ProjectFold";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import { WhyOff } from "@/components/SchemeC";
@@ -17,8 +17,8 @@ import { 关联说明上限 } from "@/lib/enterprise/customer-v2";
 import type { 关联一行 } from "@/lib/enterprise/customer-v2-db";
 import { 搜客户, type 可挑客户 } from "./pick";
 import { 关联客户, 改关联说明, 取消关联 } from "./link-actions";
-import { 客户详情左栏 } from "../../projects/[id]/card-names";
-import { 计数题 } from "../../projects/[id]/ProjectFold";
+import { 客户详情左栏 } from "@/components/project/card-names";
+import { 计数题 } from "@/components/project/ProjectFold";
 import { 真回车 } from "@/lib/enter-key";
 
 /**

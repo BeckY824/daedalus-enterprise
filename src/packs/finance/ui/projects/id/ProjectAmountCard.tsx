@@ -24,7 +24,7 @@ import type { 项目详情 } from "@/app/(app)/projects/[id]/ProjectDetail";
 import ProjectInlineField from "@/app/(app)/projects/[id]/ProjectInlineField";
 import ProjectInvoicedRow from "@/packs/finance/ui/projects/id/ProjectInvoicedRow";
 import ProjectSettle from "@/packs/finance/ui/projects/id/ProjectSettle";
-import 只显已填 from "@/app/(app)/projects/[id]/OnlyFilled";
+import 只显已填 from "@/components/project/OnlyFilled";
 import { 币种不同提示, FeeRows } from "@/packs/finance/ui/projects/id/ProjectFeeRows";
 import { 合同格 } from "@/app/(app)/projects/[id]/ProjectContractsCard";
 import OtherCurrency from "@/components/OtherCurrency";

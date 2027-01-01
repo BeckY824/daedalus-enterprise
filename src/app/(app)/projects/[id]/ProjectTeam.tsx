@@ -35,7 +35,7 @@ import { 跑给按钮, type 跑法 } from "./detail-note";
 import { useFormDraft } from "@/components/FormDraft";
 import StockWhere, { 备货下拉 } from "./StockWhere";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 计数题 } from "./ProjectFold";
+import { 计数题 } from "@/components/project/ProjectFold";
 
 export type 组员 = { id: string; userId: string; name: string; roleId: string | null; inviteStatus: string };
 export type 角色 = { id: string; name: string; active: boolean };
