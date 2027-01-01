@@ -1,7 +1,7 @@
 /**
  * 「恢复写」（src/lib/team-scope.ts）只许 pool-mark-actions.ts 和 soft-delete.ts 两处用（只读管理员当回收站副手恢复时放行写）。
  * 它会让只读身份的写放行，多一个调用点就多一条绕开只读的路，所以按文件钉住。
- * 这个函数在 feat/1214a-overdue-handover 分支里新加，main 上还没有：team-scope.ts 里没有它就不查（等分支合进来自动生效）。
+ * 定义文件里没有它就报红（改名、搬走要跟着改）。
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
