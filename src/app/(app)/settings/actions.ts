@@ -19,6 +19,7 @@ import { 停用记离职, 恢复开段 } from "@/lib/enterprise/tenure-db";
 
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
+import { 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 停用作废转让, 旧转让作废通知, 停用待交接通知 } from "@/lib/enterprise/offboard-void";
 import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move";
 import { 离职交接中 } from "@/lib/enterprise/handover-db";
@@ -184,6 +185,7 @@ export async function saveUser(input: {
     if (!之前) return { ok: false, error: "这个成员已不存在，请刷新重试" };
     const occupied = await prisma.user.findUnique({ where: { email: base.email }, select: { id: true } });
     if (occupied && occupied.id !== input.id) return { ok: false, error: "该登录用户名已被占用" };
+    const 原财务 = !之前.active && input.active ? 指定人们("财务", await 读组织于(prisma)) : null;
     try {
       const 新密码 = input.password ? await 哈希密码(input.password) : null;
       await prisma.$transaction(async (tx) => {
@@ -200,6 +202,7 @@ export async function saveUser(input: {
       if (error && typeof error === "object" && "code" in error && error.code === "P2002") return { ok: false, error: "该登录用户名已被占用" };
       throw error;
     }
+    if (原财务) await 服务端零散口.财务换人(原财务); // 停用时标掉的到账提醒还给 TA（T-1741）
   } else {
     if (!input.password) return { ok: false as const, error: "新成员必须设置初始密码" };
     const exists = await prisma.user.findUnique({ where: { email: base.email } });
@@ -354,6 +357,7 @@ async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, i
     return { ok: false as const, error: "这位成员的离职交接还在等接手人确认：先在客户页「交接中」里撤回，再重新办" };
   }
   let 分: Awaited<ReturnType<typeof 停用分拣>>;
+  const 原财务 = 指定人们("财务", await 读组织于(prisma));
   let 删了钥匙 = false;
   let 真停了 = false, 作废了: Awaited<ReturnType<typeof 停用作废转让>> = [];
   try {
@@ -383,6 +387,7 @@ async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, i
     summary: `停用成员「${被停.name}」：名下 ${分.客户.length} 位客户` + (项目 ? `、${项目} 个项目` : "") + "原地不动（负责人仍是 TA），到「离职交接」里交给接手人" + (作废了.length ? `；${作废了.length} 笔没确认的转让作废` : "") + (删了钥匙 ? 停用带钥匙话 : ""),
     detail: { userId: id, ...(作废了.length ? { 作废转让: 作废了.map((h) => h.id) } : {}), 原地不动: { 客户: 分.客户.length, 项目, 商机: 分.商机.length, 线索: 分.线索.length, 渠道: 分.渠道.length } },
   });
+  await 服务端零散口.财务换人(原财务);
   await 旧转让作废通知(作废了, id, me.id);
   await 停用待交接通知(id, 被停.name, { 客户: 分.客户.length, 项目 }, me.id);
   for (const p of ["/settings", "/customers", "/leads", "/channels", "/projects", "/projects/handover"]) revalidatePath(p);

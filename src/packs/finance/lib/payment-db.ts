@@ -5,7 +5,7 @@
  * 这里不管登录、不管开关，界面的写在 packs/finance/ui/projects/payment-actions.ts
  */
 import { 记操作 } from "@/lib/pack-write/notice";
-import { 标这些已读 } from "@/lib/enterprise/notice-settle"; import { 事务里读 } from "@/lib/pack-read";
+import { 标这些已读 } from "@/lib/enterprise/notice-settle"; import { 事务里读 } from "@/lib/pack-read"; import { 清积压 } from "@/packs/finance/lib/board/todo-notice";
 import type { EntProjectPayment } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包库 } from "@/lib/pack-db";
@@ -206,7 +206,7 @@ export async function 删回款(me: 谁, paymentId: string): Promise<写结果 &
     if ((await tx.entProjectPayment.deleteMany({ where: { id: r.id, confirmedAt: null } })).count !== 1) return { ok: false as const, error: 已确认锁住话 };
     return { ok: true as const, projectId: p.id, name: p.name, customerId: p.customerId, 笔: { paidAt: r.paidAt, currency: r.currency, amount: r.amount } };
   }));
-  if (果.ok) await 标这些已读({ 键: [`pay-confirm:${String(paymentId)}`] });
+  if (果.ok) await 标这些已读({ 键: [`pay-confirm:${String(paymentId)}`] }).then(清积压).catch((e) => console.warn("[回款] 删后标已读没做成：", e));
   // 已经删成了，通知出错不能报成没删
   if (果.ok && 果.projectId) await 通知删了到账(me.id, 果.projectId, String(paymentId)).catch((e) => console.warn("[回款] 删了一笔的通知没发出：", e));
   return 果;
