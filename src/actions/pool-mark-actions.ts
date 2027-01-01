@@ -6,7 +6,6 @@
  * 先拦权限、再看参数：权限矩阵拿空参数调，得先说「无权」（tests/permissions/matrix.test.ts）
  */
 import { 读附言 } from "@/lib/biz-core/reject-reason";
-import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
@@ -14,8 +13,6 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能管公海, 能恢复 } from "@/lib/biz-core/permissions";
-import { getBusiness } from "@/lib/business";
-import { 有规矩 } from "@/lib/house-rules";
 import { 看全部, 恢复写, 只读错误 } from "@/lib/team-scope";
 import { 收原因, 收手写 } from "@/lib/biz-core/reason-write";
 import { 手填原因缺话 } from "@/lib/biz-core/reason-text";
@@ -25,29 +22,12 @@ import { 公海标号, 来源登记 } from "@/lib/enterprise/reason-class";
 import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@/lib/biz-core/invalid-attach-gate";
 import { 公海按线拦 } from "@/lib/biz-core/pool-line-guard";
 import { 恢复了回给申请人 } from "@/lib/enterprise/restore-request";
+import { 只企业版项目模式, 统一公海开着, 规整ids, 刷新公海页 } from "@/lib/enterprise/pool-page-gate";
 
 /** 提示 / 有没撤成：撤销公海项目整包退回客户那一半带出来的话（撤销公海 同名字段，撤销条接着写） */
 export type 标记结果 = { ok: true; updated: number; unchanged: number; 已撤回?: number; 提示?: string; 有没撤成?: true; /** 客户移交没了结、跟着客户没撤的项目几个（不含已在 没撤完 里的；提示 里已经说了，界面别再按「有人动过」说一遍） */ 随客户没撤?: number; /** 恢复有效客户 才带：这个人点「撤销」（再标无效）过不过得去，过不去的界面不摆撤销（T-0991） */ 能撤?: boolean; /** 撤销中途出错、还能再撤的（T-0993） */ 没撤完?: 没撤完的 } | { ok: false; error: string; 没撤完?: 没撤完的 };
 /** 再点一次撤销只交这几个项目、整包里只交这几位客户 */
 export type 没撤完的 = { 项目: string[]; 客户: string[] };
-
-const 只企业版项目模式 = { ok: false as const, error: "统一公海只在企业版项目模式里有" };
-
-async function 开着(): Promise<boolean> {
-  return 有规矩("公海") && (await getBusiness()).projectMode === true;
-}
-
-/** 参数规整：只认字符串 id，去重，最多 500 个（一页最多 100 行，留余量给以后批量） */
-function 规整ids(ids: unknown): string[] {
-  if (!Array.isArray(ids)) return [];
-  return [...new Set(ids.filter((x): x is string => typeof x === "string" && x.length > 0))].slice(0, 500);
-}
-
-function 刷新() {
-  revalidatePath("/pool");
-  revalidatePath("/customers");
-  revalidatePath("/projects");
-}
 
 /** 前端交来的凭证：客户编号 → 凭证编号；形状不对的丢掉（后面核不过就是「已失效」） */
 function 读凭证们(v: unknown): Record<string, string> {
@@ -76,7 +56,7 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
   const me = await requireUser();
   const org = await 权限组织();
   if (!能管公海(me, org)) return { ok: false, error: "只有总管理和销售管理能标无效客户" };
-  if (!(await 开着())) return 只企业版项目模式;
+  if (!(await 统一公海开着())) return 只企业版项目模式;
   const 们 = 规整ids(ids);
   if (!们.length) return { ok: true, updated: 0, unchanged: 0 };
   // 销管、条线总管理只能标本业务线的（P-公海-07）：混了别线的整批不标
@@ -127,7 +107,7 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
       detail: { ids: 们, ...(选.值 ?? 撤?.原文 ? { 原因: 选.值 ?? 撤?.原文 } : {}), ...(附件们.length ? { 凭证附件: 附件们 } : {}) },
     });
     请归原因(归类号); // 原文在上面这条操作记录里，记完再归
-    刷新();
+    刷新公海页();
   }
   return { ok: true, updated: r.count, unchanged: 们.length - r.count };
 }
@@ -140,7 +120,7 @@ export async function 恢复有效客户(ids: string[], 附言?: string): Promis
   const me = await requireUser();
   const org = await 权限组织();
   if (!能恢复(me, org)) return { ok: false, error: "只有系统管理员或回收站副手能恢复无效客户" };
-  if (!(await 开着())) return 只企业版项目模式;
+  if (!(await 统一公海开着())) return 只企业版项目模式;
   const 们 = 规整ids(ids);
   if (!们.length) return { ok: true, updated: 0, unchanged: 0 };
   try {
@@ -179,7 +159,7 @@ async function 恢复有效内(me: Awaited<ReturnType<typeof requireUser>>, org:
       detail: { ids: 们, ...(附言 ? { 附言 } : {}) },
     });
     await 恢复了回给申请人(me, 们, 附言);
-    刷新();
+    刷新公海页();
   }
   return { ok: true, updated: r.count, unchanged: 们.length - r.count, 能撤: 能管公海(me, org) };
 }

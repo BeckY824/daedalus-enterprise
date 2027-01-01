@@ -6,7 +6,6 @@
  * 规矩：老板、主管能标无效；恢复 = 系统管理员、回收站副手（V3.5.1）。只认还在客户公海里的客户（项目行的客户归别人，不在这里标）。
  * 先拦权限、再看参数：权限矩阵拿空参数调，得先说「无权」（tests/permissions/matrix.test.ts）
  */
-import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
 import { 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
@@ -15,7 +14,6 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能管公海 } from "@/lib/biz-core/permissions";
-import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
 import { 退放 } from "@/lib/biz-core/pool-word";
 import { 看全部 } from "@/lib/team-scope";
@@ -44,24 +42,7 @@ import { 公海按线拦 } from "@/lib/biz-core/pool-line-guard";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import type { 标记结果 } from "@/actions/pool-mark-actions";
-
-const 只企业版项目模式 = { ok: false as const, error: "统一公海只在企业版项目模式里有" };
-
-async function 开着(): Promise<boolean> {
-  return 有规矩("公海") && (await getBusiness()).projectMode === true;
-}
-
-/** 参数规整：只认字符串 id，去重，最多 500 个（一页最多 100 行，留余量给以后批量） */
-function 规整ids(ids: unknown): string[] {
-  if (!Array.isArray(ids)) return [];
-  return [...new Set(ids.filter((x): x is string => typeof x === "string" && x.length > 0))].slice(0, 500);
-}
-
-function 刷新() {
-  revalidatePath("/pool");
-  revalidatePath("/customers");
-  revalidatePath("/projects");
-}
+import { 只企业版项目模式, 统一公海开着, 规整ids, 刷新公海页 } from "@/lib/enterprise/pool-page-gate";
 
 export type { 整包撤销 };
 
@@ -85,7 +66,7 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   const me = await requireUser();
   const org = await 权限组织();
   if (!能管公海(me, org)) return { ok: false, error: "只有总管理和销售管理能把公海里的项目分给同事" };
-  if (!(await 开着())) return 只企业版项目模式;
+  if (!(await 统一公海开着())) return 只企业版项目模式;
   const 给 = await prisma.user.findFirst({ where: { id: String(userId ?? ""), active: true }, select: { id: true, name: true } });
   if (!给) return { ok: false, error: "这位同事不在了或已停用，换一位" };
   // 只分给能当负责人的，不限业务线（P-转-08）；操作人只能动本线的另在下面拦（P-公海-07）
@@ -122,7 +103,7 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
       summary: `把线索公海里 ${分到.length} 个项目分给 ${给.name}`,
       detail: { ids: 分到, 给: 给.id },
     });
-    刷新();
+    刷新公海页();
     await 公海分配通知(me, 给.id, "项目", 分到, 跟来, 连客户); await 项目分走知会客户负责人(me, 给, 分到);
     if (随客户.length) await 同事待分配随客户通知(me.id, 给.id, 随客户);
   }
@@ -203,7 +184,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
   const me = await requireUser();
   const org = 动作 === "分配" ? await 权限组织() : null;
   if (动作 === "分配" && (!能管公海(me, org) || !给谁)) return { ok: false, error: "只有总管理和销售管理能撤销分配" };
-  if (!(await 开着())) return 只企业版项目模式;
+  if (!(await 统一公海开着())) return 只企业版项目模式;
   const 现 = 动作 === "分配" ? String(给谁) : me.id;
   const 们 = 规整ids(ids);
   const 包 = 动作 === "分配" ? 规整整包(整包) : null;
@@ -304,7 +285,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
       // 撤成: 真撤回的那几个，刚撤回过的项目 按它认（ids 是这次要撤的全部，含没撤成的）
       detail: { ids: 们, 撤成: 撤成的 },
     });
-    刷新();
+    刷新公海页();
   }
   return {
     ok: true, updated: 撤了, unchanged: 们.length - 撤了 - 已撤回,
