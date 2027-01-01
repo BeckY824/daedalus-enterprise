@@ -330,6 +330,17 @@ describe("按号进来、发起后那家状态变了：失效 / 作废原因不�
     await 发起人那边都没漏(a, b, p, id);
   });
 
+  it("同意时附的话里写了看不到那家的名字：发起人的通知和「我发起的」都换掉，同意人自己照常", async () => {
+    const { id } = await 按号一张();
+    登录.人 = 丙;
+    expect(await 处理客户合并申请(id, "同意", undefined, true, "编造的看不到客户归你跟")).toMatchObject({ ok: true });
+    const 乙收 = await 收到(乙);
+    expect(JSON.stringify(乙收)).toContain("归你跟");
+    expect(JSON.stringify(乙收)).not.toMatch(漏了);
+    登录.人 = 乙;
+    const 我的 = await 以谁的身份(乙.id, () => 我发起的合并申请());
+    expect(JSON.stringify(我的)).not.toMatch(漏了);
+  });
   it("「我发起的」：同意人涉及的项目在看不到那家名下 → 项目给 []、项目数照实；同意人那边照常列", async () => {
     const { p, id } = await 按号一张();
     登录.人 = 乙;

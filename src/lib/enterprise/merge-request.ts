@@ -852,7 +852,7 @@ async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 
       case "同意": {
         if (r.status !== 申请状态.待同意) return;
         const 还差 = r.approvers.filter((x) => x.status !== 同意状态.同意).length;
-        await 发([r.byUserId], `${谁名}同意了你的合并申请：${给发}`, `还差 ${还差} 位同意${附言尾(一句)}`, `同意:${谁?.id ?? ""}`);
+        await 发([r.byUserId], `${谁名}同意了你的合并申请：${给发}`, `还差 ${还差} 位同意${附言尾(给发起人藏名(r, 一句))}`, `同意:${谁?.id ?? ""}`);
         return;
       }
       case "拒绝": {
@@ -878,7 +878,7 @@ async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 
         await 发(别的同意人, `${发起人名}撤回了合并申请：${给别人}`, "不用再处理", "结束");
         return;
       case "合并":
-        await 发([r.byUserId], `你发起的合并申请${给发}已合并`, `${撤回期限天数} 天内可在留下那家的「历史变更」里整单撤回${附言尾(一句)}`, "结束");
+        await 发([r.byUserId], `你发起的合并申请${给发}已合并`, `${撤回期限天数} 天内可在留下那家的「历史变更」里整单撤回${附言尾(给发起人藏名(r, 一句))}`, "结束");
         await 发(r.approvers.filter((x) => !读选择(r.choices).管理员判 || x.status === 同意状态.同意).map((x) => x.userId), `你同意的合并申请${给别人}已合并`, `${撤回期限天数} 天内发起人可撤回`, "结束");
         return;
     }
