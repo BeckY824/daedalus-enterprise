@@ -328,7 +328,7 @@ export async function 建档向导(输入: 建档向导输入) {
       和第一步选了号码类型的那个号同一套；事务里再比一次（查完再写），建好后记进联系方式子表、挂在这位联系人上。
       开关关着不走：联系人的号和原来一样不查
     */
-    const 换 = 输入.换公司 ? await 核换公司(me, 输入.换公司.原客户id, { 企业号码: input.客户.企业号码, phone: input.联系人?.phone }) : null;
+    const 换 = 输入.换公司 ? await 核换公司(me, 输入.换公司.原客户id, { 企业号码: input.客户.企业号码, phone: input.联系人?.phone }, 输入) : null;
     if (换 && !换.ok) return { ok: false as const, error: 换.error };
     const 带走 = (键: string) => !!换?.号键们.has(键); // 跟着联系人过去的号，下面的查重都跳过
     const 第一步 = 企 && input.客户.企业号码 ? 验号码(input.客户.企业号码.类型, input.客户.企业号码.值) : null;
@@ -538,7 +538,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   const 好 = 规整只建客户({ 联系人: 输入.联系人, 跟进: 认 ?? undefined }, new Date(), 企);
   if ("error" in 好) return { ok: false as const, error: 好.error };
 
-  const 换 = 输入.换公司 ? await 核换公司(me, 输入.换公司.原客户id, { 企业号码: 客户.企业号码, phone: 输入.联系人?.phone }) : null;
+  const 换 = 输入.换公司 ? await 核换公司(me, 输入.换公司.原客户id, { 企业号码: 客户.企业号码, phone: 输入.联系人?.phone }, 输入) : null;
   if (换 && !换.ok) return { ok: false as const, error: 换.error };
   const 带走 = (键: string) => !!换?.号键们.has(键); // 带过去的号本来就在老客户名下：下面的查重都跳过
   // 号码：第一步那个号、联系人的号按类型验格式、全公司查重（同建档）；撞到有人在跟的走同号再次录入，不建
