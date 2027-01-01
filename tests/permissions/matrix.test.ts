@@ -259,7 +259,7 @@ async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[numbe
   // 财务入口另种一份待审变更、一张待开申请（只给它们：别的入口见了财务记录会被拦）。项目删掉时一起级联删
   if (要夹具 && t.键.includes("/finance/")) await 种财务夹具();
   if (/#审核(通过|驳回)交接$/.test(t.键)) await 种审核夹具();
-  if (/\/(delete-requests|reason-class-actions|line-fix-actions)/.test(t.键)) await 种删除和归类();
+  if (/\/(delete-request-actions|reason-class-actions|line-fix-actions)/.test(t.键)) await 种删除和归类();
   // undoDetachContact：先按 detachContact 真写入的形状造一条未归属行（拆出人 = 销售 p_sales），调用才走到「客户事项挡」；清夹具时按 id 删
   if (t.键.endsWith("#undoDetachContact")) {
     await raw.contact.deleteMany({ where: { id: 夹具.联系人 } });

@@ -61,6 +61,8 @@ export const 类别夹具 = [
 const 项 = 夹具.项目;
 const 客 = 夹具.客户;
 const P = "动作 actions/project-actions.ts#";
+const PV = "动作 actions/project-verify-actions.ts#";
+const PM = "动作 actions/project-member-actions.ts#";
 const C = "动作 actions/customer-actions.ts#";
 const D = "动作 actions/customer-detail-actions.ts#";
 const CM = "动作 packs/finance/ui/projects/commission-actions.ts#";
@@ -216,14 +218,14 @@ export const 入参表: Record<string, 入参条目> = {
   "动作 app/(app)/projects/ai-level-actions.ts#改放权档Action": [项, "每步都问"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
   ["动作 actions/project-edit-actions.ts#编辑项目"]: [项, { name: "测试改名" }],
-  [`${P}加项目组员`]: [项, "p_mkt"],
-  [`${P}判MQLAction`]: ["pj_perm_v0", true],
+  [`${PM}加项目组员`]: [项, "p_mkt"],
+  [`${PV}判MQLAction`]: ["pj_perm_v0", true],
   // 市场复核只登记一组入参：选「创建人是市场」那组（P-线索-03 真实场景，市场该放行）；创建人是销售的 pj_perm_vrev 留给撤回验证
-  [`${P}市场复核Action`]: ["pj_perm_vrev_mkt", true],
-  [`${P}销售终验Action`]: ["pj_perm_vack", true],
-  [`${P}总管理终判Action`]: ["pj_perm_vfin", true],
-  [`${P}销售认领Action`]: ["pj_perm_vclaim", true],
-  [`${P}撤回验证Action`]: ["pj_perm_vrev"],
+  [`${PV}市场复核Action`]: ["pj_perm_vrev_mkt", true],
+  [`${PV}销售终验Action`]: ["pj_perm_vack", true],
+  [`${PV}总管理终判Action`]: ["pj_perm_vfin", true],
+  [`${PV}销售认领Action`]: ["pj_perm_vclaim", true],
+  [`${PV}撤回验证Action`]: ["pj_perm_vrev"],
   [`${CM}存项目底价`]: [项, 100],
   ["动作 packs/finance/ui/projects/commission-formula-actions.ts#存提成公式"]: [{}],
   ["动作 packs/finance/ui/projects/commission-formula-actions.ts#读公式试算"]: ["p_sales"],
