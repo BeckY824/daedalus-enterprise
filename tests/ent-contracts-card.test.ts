@@ -239,7 +239,7 @@ describe("六、首页 AI 按合同金额筛选 / 排序", () => {
 describe("七、界面静态约束（方案 C、手机宽）", () => {
   const 读 = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
   it("合同卡：不用原生 title、不写行内样式；手机宽点击区 ≥44（--hit-touch）；样式只在 page.tsx 引入", () => {
-    const 卡 = 读("src/app/(app)/projects/[id]/ProjectContractsCard.tsx");
+    const 卡 = 读("src/components/project/ProjectContractsCard.tsx");
     expect(卡).not.toMatch(/\btitle=\{?["'`]/);
     expect(卡).not.toMatch(/style=\{\{/);
     expect(卡).not.toMatch(/import\s+["'][^"']+\.css["']/);

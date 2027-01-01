@@ -23,7 +23,7 @@ import { 作废原因选项 } from "@/lib/project-core/contract-card";
 import { useCardName } from "@/components/project/card-names";
 import { ContractNoForm } from "./ContractNoForm";
 import { 计数题 } from "@/components/project/ProjectFold";
-import { 定位到模块 } from "./ProjectFillRequired";
+import { 定位到模块 } from "@/components/project/locate-block";
 import { 去价卡 } from "@/packs/price-cards";
 import { useContractOcr } from "@/packs/contract-ocr";
 import { 合同卡落点, 合同格 } from "@/components/project/contract-cell";

@@ -123,7 +123,7 @@ import type { 提成卡 } from "@/packs/project-cards";
 import { CoachTopics, StartReviewButton, type 项目主题们 } from "@/packs/coach-cards";
 import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
-import { 合同卡落点 } from "./ProjectContractsCard";
+import { 合同卡落点 } from "@/components/project/ProjectContractsCard";
 import { 发票卡落点 } from "@/lib/project-core/card-anchors";
 import type { 凭证卡数据 } from "@/lib/biz-core/proof-card";
 import type { 合同卡数据 } from "@/lib/project/contract-card";
