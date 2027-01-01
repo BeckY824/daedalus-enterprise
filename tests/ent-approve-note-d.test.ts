@@ -1,0 +1,70 @@
+/** 通过时附一句（T-1853 乙三甲）：合同变更、退款、开票申请。数据都是编的 */
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
+import { 能力表 } from "@/lib/capability";
+import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 发起变更, 审变更 } from "@/packs/finance/lib/board/contract-change-db";
+
+type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
+let 销售: 人, 财务: 人, 项目id = "", 合同id = "";
+const 造人 = async (key: string, role: string, bizRole: string): Promise<人> => {
+  const u = await prisma.user.create({ data: { email: `${key}@x`, name: `测试${key}`, title: "", role, password: "x" } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole } });
+  return { id: u.id, name: u.name, email: u.email, role, title: "", avatar: null };
+};
+const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
+const 现在 = new Date(1_700_020_000_000);
+
+beforeEach(async () => {
+  await resetDb(); invalidateSettingsCache(); 清能力缓存(); vi.stubEnv("CRM_ENTERPRISE", "1");
+  销售 = await 造人("s1", "SALES", "sales"); 财务 = await 造人("fin", "SALES", "admin");
+  开票列表财务.add(财务.id);
+  await setSetting("business", { projectMode: true });
+  await setSetting(可标已开票键, [财务.id]);
+  const 客户id = (await prisma.customer.create({ data: { name: "编造客户一", phone: "13800000001", salesOwnerId: 销售.id } })).id;
+  项目id = (await prisma.project.create({ data: { name: "编造订单一", customerId: 客户id, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", node: "生产备货", contractAmount: 100, currency: "CNY" } })).id;
+  合同id = (await prisma.entProjectContract.create({ data: { projectId: 项目id, kind: "主合同", amount: 100, currency: "CNY" } })).id;
+  忘掉企业版范围();
+  await 写能力开关("finance-mgmt", true); await 写能力开关("finance-board", true); await 写能力开关(能力表.多合同, true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+});
+afterEach(() => { 开票列表财务.delete(财务.id); vi.unstubAllEnvs(); invalidateSettingsCache(); 清能力缓存(); });
+afterAll(async () => { await prisma.$disconnect(); });
+
+const 通知正文 = async (kind: string) => (await prisma.entNotice.findMany({ where: { userId: 销售.id, kind } })).map((n) => n.body ?? "");
+
+describe("合同变更同意附一句", () => {
+  const 起 = async () => {
+    const r = await 以(销售, () => 发起变更(销售, 项目id, { kind: "改金额", contractId: 合同id, amount: 200, currency: "CNY", reason: "客户加量" }, 现在));
+    expect(r).toMatchObject({ ok: true });
+    return (r as { id: string }).id;
+  };
+  const 同意 = (id: string, 附言?: string) => 以(财务, () => 审变更(财务, id, { 同意: true, 附言, 看到的: "待审" }, 现在));
+  const 记 = async () => JSON.parse((await prisma.auditLog.findFirstOrThrow({ where: { action: "contract-change-review" } })).detail!);
+
+  it("附了一句：操作记录和给申请人的通知都带上，号码打码", async () => {
+    const id = await 起();
+    expect(await 同意(id, "签完发我 13912345678")).toMatchObject({ ok: true });
+    expect((await 记()).附言).toBe("签完发我 13912345678");
+    const 文 = (await 通知正文("合同变更")).join("|");
+    expect(文).toContain("附言：签完发我");
+    expect(文).not.toContain("13912345678");
+  });
+  it("没写：照样同意，操作记录没有附言键，通知没有正文；超过 100 字拒且状态不变", async () => {
+    const id = await 起();
+    expect(await 同意(id, "字".repeat(101))).toMatchObject({ ok: false, error: "附的话最多 100 字" });
+    expect((await prisma.entContractChange.findUniqueOrThrow({ where: { id } })).status).toBe("待审");
+    expect(await 同意(id, "  ")).toMatchObject({ ok: true });
+    expect(await 记()).not.toHaveProperty("附言");
+    expect((await 通知正文("合同变更")).join("")).toBe("");
+  });
+});

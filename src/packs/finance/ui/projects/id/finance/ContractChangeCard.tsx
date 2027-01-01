@@ -12,6 +12,7 @@ import { Button, Card, Input, Select } from "antd";
 import type { DefaultOptionType } from "antd/es/select";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import SaveButton from "@/components/SaveButton";
+import ApproveNote from "@/components/ApproveNote";
 import { 读缺汇率话 } from "@/lib/project/finance-board/price-words";
 import { 去价卡 } from "@/packs/finance/ui/projects/id/finance/PriceJump";
 import { useFormDraft } from "@/components/FormDraft";
@@ -100,12 +101,13 @@ function ChangeRow({ projectId, c, 完, 撤了 }: { projectId: string; c: 变更
   // 被拦原因表单里留一行（T-1357），改了数、币种或文件就收起；缺汇率那句带着按钮，只在这一行写、不再浮
   const 接拦 = (x: string) => { set拦(x); return !!读缺汇率话(x); };
   const [原因, set原因] = useState("");
+  const [附言, set附言] = useState("");
   const [数, set数] = useState<number | null>(null);
   const [币, set币] = useState(c.新币 ?? "CNY");
   const [文件, set文件] = useState<File | null>(null);
   const 要钱 = c.kind !== "作废";
   const 审 = (同意: boolean) => async () => {
-    const r = await 审变更Action(projectId, c.id, { 同意, 原因, 看到的: c.status, 看到的钱: { 金额: c.新数, 币种: c.新币 } });
+    const r = await 审变更Action(projectId, c.id, { 同意, 原因, ...(同意 ? { 附言 } : {}), 看到的: c.status, 看到的钱: { 金额: c.新数, 币种: c.新币 } });
     if (r.ok) 完([]);
     return 回(r);
   };
@@ -131,6 +133,7 @@ function ChangeRow({ projectId, c, 完, 撤了 }: { projectId: string; c: 变更
         <div className="pc-form-row">
           <Input aria-label="审核原因" placeholder="不同意要写原因" maxLength={500} value={原因} onChange={(e) => set原因(e.target.value)} />
           {!c.停 && <SaveButton 做={审(true)} 已保存="已同意">同意</SaveButton>}
+          {!c.停 && <ApproveNote 值={附言} 改={set附言} />}
           <SaveButton disabled={!原因.trim()} 做={审(false)} 已保存="已处理">不同意</SaveButton>
         </div>
       )}

@@ -23,6 +23,7 @@ import { 补充 } from "@/packs/finance/lib/board/contract-delta";
 import InvoiceAskList from "@/packs/finance/ui/invoicing/InvoiceAskList";
 import { 确认回款Action, 退回凭证Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { 确认退款, 退回退款Action } from "@/packs/finance/ui/projects/id/finance/refund-actions";
+import ApproveNote from "@/components/ApproveNote";
 import { 审变更Action } from "@/packs/finance/ui/projects/id/finance/contract-change-actions";
 import { 批量放行动作 } from "@/packs/finance/ui/projects/id/finance/shipment-actions";
 import ShipRelease from "@/packs/finance/ui/projects/id/finance/ShipRelease";
@@ -92,6 +93,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
   const router = useRouter();
   const [忙, set忙] = useState<string | null>(null);
   const [错们, set错们] = useState<Record<string, string>>({});
+  const [附言, set附言] = useState<Record<string, string>>({});
   const [勾的, set勾的] = useState<string[]>([]);
   const [放回, set放回] = useState<放行回[] | null>(null);
   const [开着, set开着] = useState<string | null>(null);
@@ -147,7 +149,8 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
   };
 
   const 确认退 = (x: 待办行) => 做(x.id, () => 确认退款(x.id, { 金额: x.金额, 币种: x.币种 }));
-  const 同意合同 = (x: 合同行) => 做(x.id, () => 审变更Action(x.projectId, x.id, { 同意: true, 看到的: x.看到的, 看到的钱: { 金额: x.金额, 币种: x.币种 } }));
+  const 附一句格 = (id: string) => <ApproveNote 值={附言[id] ?? ""} 改={(v) => set附言((a) => ({ ...a, [id]: v }))} 忙={!!忙} />;
+  const 同意合同 = (x: 合同行) => 做(x.id, () => 审变更Action(x.projectId, x.id, { 同意: true, 附言: 附言[x.id], 看到的: x.看到的, 看到的钱: { 金额: x.金额, 币种: x.币种 } }));
   // 忙 要等下一帧才灰按钮，连点靠 ref 挡
   const 问同意 = async (x: 合同行) => {
     if (取着后果.current) return;
@@ -290,6 +293,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
                   <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙}
                     onClick={() => void 问同意(x)}>同意</Button>
                 )}
+                {!x.丢单 && 附一句格(x.id)}
                 <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "合同", 行: x }); }}>不同意</Button>
               </>
             )} />
@@ -320,6 +324,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
 
       {面板 && 面板行 && (
         <TodoDrawer 类={面板.类} x={面板行} 剩={队of(面板.类).length} 忙={!!忙} 错={错们[面板行.id]} on关={() => set面板(null)} 退回={面板退} 办取消={(动) => 做(面板行.id, 动)}
+          附言格={面板.类 === "合同" && 附一句格(面板行.id)}
           结算走={() => void 做(面板行.id, async () => ({ ok: true }))} 底价走={() => { set办掉((a) => [...a, 面板行.id]); set面板(null); setTimeout(() => 列.current?.focus(), 400); router.refresh(); }} 结算留={(话) => set错们((m) => ({ ...m, [面板行.id]: 话 }))}
           确认={(y) => (面板.类 === "退货" ? 做(y.id, () => 确认退货Action(y.批!, y.projectId!, y.金额!)) : 面板.类 === "到账" ? 确认到账(y as 到账行) : 面板.类 === "退款" ? 确认退(y) : 同意合同(y as 合同行))} />
       )}
