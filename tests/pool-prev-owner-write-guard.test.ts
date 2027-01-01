@@ -31,7 +31,8 @@ function 扫(dir: string, 出: string[] = []): string[] {
 type 形态 = { re: RegExp; n: number; /** true = 这一处是「直接写留痕」，必须各有一次 记放回人 / 记客户放回人 / 直接写列 对上 */ 对应?: boolean };
 /** 字面量 "pool-release" 在文件里出现的总次数（不管换行、先赋值再写、createMany，多写一处就红）；无主留痕( 同理 */
 const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = {
-  "src/lib/project/db.ts": { 总: 6 },
+  "src/lib/project/db.ts": { 总: 5 },
+  "src/lib/project-core/db.ts": { 总: 1 }, // 转让痕 的 kind 类型（T-1798 从 project/db 搬来，只拼行不写库）
   "src/lib/project/offboard-move.ts": { 总: 1 },
   "src/lib/enterprise-import/project-target.ts": { 总: 3, 无主留痕: 3 }, // 定义 1 + 调用 2
   "src/lib/enterprise/owner-log-db.ts": { 总: 6 },
