@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache";
 import type { SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
+import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
 import { 业务页签名 } from "@/lib/business-tab-name";
@@ -37,9 +38,11 @@ export async function 收尾(me: 人, r: 卡点结果, 说: (code: string, 解�
 
 /** 我已完成：最后一位要带解决方案、解决结果 */
 export async function 完成卡点并收尾(me: 人, blockerId: string, input: { note?: string; solution?: string; result?: string }) {
-  const 挡 = await 拦();
-  if (挡) return 挡;
-  const r = await 完成卡点(me, blockerId, input ?? {});
-  if (r.ok && r.解决了) await 卡点通知(me, r.code, "解决");
-  return 收尾(me, r, (c, 解决了) => (解决了 ? `卡点 ${c} 已解决` : `卡点 ${c} 我已完成`));
+  try {
+    const 挡 = await 拦();
+    if (挡) return 挡;
+    const r = await 完成卡点(me, blockerId, input ?? {});
+    if (r.ok && r.解决了) await 卡点通知(me, r.code, "解决");
+    return await 收尾(me, r, (c, 解决了) => (解决了 ? `卡点 ${c} 已解决` : `卡点 ${c} 我已完成`));
+  } catch (e) { return 不在了(e); }
 }
