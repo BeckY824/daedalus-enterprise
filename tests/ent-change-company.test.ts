@@ -333,4 +333,16 @@ describe("只建客户带换公司", () => {
     expect((await 建档向导(向导入({ 客户: { ...微信交, phone: "", 企业号码: { 类型: "微信", 值: "old_wx_001" } }, 联系人: { name: "张三", wechat: "old_wx_001" } }))).ok).toBe(false);
     await 没动();
   });
+
+  it("只走建档向导：只填微信当主号，带过去的手机号 30 天内刚新建过，同样转审批", async () => {
+    const 管 = await prisma.user.create({ data: { email: "cc-admin", name: "cc-admin", title: "", role: "ADMIN", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 管.id, bizRole: "director" } }); // 有审批人才拦，没有就自动放行
+    await prisma.contactMethod.create({ data: { customerId: A, contactId: 人id, kind: "wechat", value: "old_wx_001", numberKey: "old_wx_001", formatStatus: "ok" } });
+    await prisma.project.create({ data: { name: "编的项目", customerId: A, ownerId: 我, creatorId: 我, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 此刻 } });
+    await prisma.entDupeHit.create({ data: { userId: 我, customerId: A, keyType: "手机号", keyValue: 号, entry: "手工建档", action: "拦截", repeatChoice: "填理由新建", createdAt: 此刻 } });
+    const r = await 建档向导(向导入({ 客户: { ...输入().客户, phone: "", 企业号码: { 类型: "微信", 值: "old_wx_001" } }, 联系人: { name: "张三", wechat: "old_wx_001" } }));
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/30 天内已经新建过/) });
+    await 没动();
+    expect(await prisma.project.count()).toBe(1);
+  });
 });
