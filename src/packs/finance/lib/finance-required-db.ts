@@ -94,7 +94,7 @@ export async function 财务步还差(tx: 读库, 规则: 组织规则, p: 项�
 }
 
 /** 财务名单里的人（设置「可标已开票」名单里当下还能进开票名单的），带名字（名字从账号表取；名字为空的只在显示时滤，收件人照发） */
-export async function 财务名单们(db: { user: Pick<Prisma.TransactionClient["user"], "findMany"> }, org: 组织 | null): Promise<{ id: string; name: string }[]> {
+export async function 财务名单们(db: Pick<包库型<"财务">, "user">, org: 组织 | null): Promise<{ id: string; name: string }[]> {
   const ids = 可标已开票的人(org).filter((id) => 能进开票名单(id, org));
   if (!ids.length) return [];
   const 们 = await 分段查(ids, (段) => 事务里读("财务", "人员", db).user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
