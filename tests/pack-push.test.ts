@@ -48,6 +48,21 @@ describe("往外推", () => {
     ]);
   });
 
+  it("停付费停了飞书：和没装一样不推，待推的行记没推；续上照推（T-1813）", async () => {
+    vi.stubEnv("CRM_PACKS_PAUSED", "飞书");
+    try {
+      await 推通知们(["a"]);
+      await 推汇总("u", ["b"], 消息);
+      expect(await 外推开着()).toBe(false);
+      expect(台.记).toEqual([]);
+      expect(台.库).toHaveLength(2);
+    } finally {
+      vi.stubEnv("CRM_PACKS_PAUSED", "");
+    }
+    await 推通知们(["c"]);
+    expect(台.记).toEqual([["几条", ["c"]]]);
+  });
+
   it("空批什么都不做", async () => {
     await 推通知们([], { 装: 没装 });
     await 推汇总("u", [], 消息);
