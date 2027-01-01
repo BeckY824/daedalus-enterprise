@@ -30,7 +30,8 @@ export default function KnowList({ 开, 去了 }: { 开: boolean; 去了: () => 
       活 = false;
       const 看过 = 画了.current;
       画了.current = [];
-      set数据(null);
+      // 晚一拍再清：点链接时抽屉先收，当场清掉链接就没了，它自己的点击落空，变成整页跳
+      setTimeout(() => set数据(null), 0);
       if (!看过.length) return;
       // 铃铛、左栏未读数跟着减；缓存里的消息页也换新
       不算提交(标已读, 看过).then((n) => { 记未读(n); window.dispatchEvent(new Event(数据失效事件)); }).catch(() => {});
