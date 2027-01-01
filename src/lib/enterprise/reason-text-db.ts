@@ -1,7 +1,7 @@
 /** 手填原因的门槛和开关（T-1041）：只在服务端用，算好传给组件（客户端里 新功能开着 恒为假）。在事务外读 */
 import { prisma } from "@/lib/prisma";
 import { 能力表, 新功能开着 } from "@/lib/capability";
-import { 读占位词, 按行造词表, 判定词表键们 } from "./tri-state-db";
+import { 读占位词, 按行造词表, 判定词表键们 } from "@/lib/biz-core/judge-words";
 import { 设置原值们 } from "@/lib/settings";
 import { 记交接痕起点 } from "@/lib/capability-store";
 import { 原因门槛of, 核手填原因, 手填原因缺话, 规整手填原因, type 原因来源, type 原因门槛 } from "@/lib/biz-core/reason-text";

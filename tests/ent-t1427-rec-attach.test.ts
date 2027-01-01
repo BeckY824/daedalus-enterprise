@@ -48,7 +48,7 @@ import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 读沟通附件们 } from "@/lib/enterprise/tri-state-attach";
 import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
-import { 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 查可挂录音, 挂上录音, 录音挂别处话 } from "@/lib/enterprise/follow-rec-attach";
 import { GET as 查接口, POST as 挂接口 } from "@/app/api/coach-rec/follow/attach/route";
 import { 认父记录 } from "@/app/api/attachments/access";

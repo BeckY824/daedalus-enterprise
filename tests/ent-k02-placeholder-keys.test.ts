@@ -1,6 +1,6 @@
 /** K-02：读占位词 读的设置键 必须就是 判定词表键们（手写数组将来加键会漏）；读行造词表的行为不变 */
 import { describe, it, expect } from "vitest";
-import { 判定词表键们, 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { 判定词表键们, 读占位词 } from "@/lib/biz-core/judge-words";
 import { 默认占位词 } from "@/lib/biz-core/tri-state-quota";
 
 describe("读占位词 读的键集合", () => {

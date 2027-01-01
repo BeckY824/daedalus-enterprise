@@ -32,7 +32,7 @@ import { 规则, 规则开着 } from "@/lib/biz-core/rules";
 import { 转满汇总前缀, 忘掉已提醒转满, 超时转扫一遍, 起链截止们, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的, 超时短沟通提示, 附件落库后重算停表, 超时时限们, 我超时未跟进们, 盘点超时链 } from "@/lib/enterprise/reply-overdue";
 import { 是有效沟通, 已回复的 } from "@/lib/enterprise/reply-notice";
 import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
-import { 读占位词, 读沟通附件们 } from "@/lib/enterprise/tri-state-db";
+import { 读沟通附件们 } from "@/lib/enterprise/tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 顺延次数key, 认顺延次数 } from "@/lib/enterprise/no-reach-core";
 import { 设顺延次数 } from "@/app/(app)/settings/no-reach-actions";
 import { 北京日 as 时刻北京日, 北京日期 } from "./helpers/beijing-date";

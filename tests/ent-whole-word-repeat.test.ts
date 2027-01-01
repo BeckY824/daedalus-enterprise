@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect, beforeEach } from "vitest";
 import { 无效沟通原因of, 有内容的沟通, 默认占位词, 未计入of, 无效原因话, 判沟通无意义, type 判定词表 } from "@/lib/biz-core/tri-state-quota";
-import { 按行造词表 } from "@/lib/enterprise/tri-state-db";
+import { 按行造词表 } from "@/lib/biz-core/judge-words";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import { 记未计入条, 看未计入, 知道了, 批开始, 批结束 } from "@/lib/not-counted-dialog";
 

@@ -12,7 +12,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { 不算沟通的类型, 是重复上一条, 无效沟通原因of, 首条状态of, type 沟通附件, type 判定词表, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { prisma } from "@/lib/prisma";
-import { 读占位词, 读沟通附件们 } from "./tri-state-db";
+import { 读沟通附件们 } from "./tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 可送AI复核, 短句可送 } from "@/lib/biz-core/tri-state-quota";
 import { 请AI复核 } from "./ai-judge-run";
 import { 规则开着 } from "@/lib/biz-core/rules";

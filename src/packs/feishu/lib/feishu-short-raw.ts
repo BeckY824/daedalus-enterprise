@@ -6,7 +6,7 @@
 import { 读沟通原文 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 读占位词, 读沟通附件们 } from "@/lib/enterprise/tri-state-db";
+import { 读沟通附件们 } from "@/lib/enterprise/tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 中文字数, 英文单词数, 去说话人, 门槛of, 无效原因话, 无效沟通原因of, 二期无效原因, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 

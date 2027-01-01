@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { 读聊天原文们, 是聊天原文附件, 真读字节, type 读字节 } from "./feishu-raw-judge";
 import { 读AI复核们 } from "./ai-judge";
 import { 压短句连续, type 认真行 } from "./short-streak";
-import { 读占位词 } from "./tri-state-db"; import { 分段查 } from "@/lib/biz-core/chunk-400";
+import { 读占位词 } from "@/lib/biz-core/judge-words"; import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 有内容的沟通, 附件认法, type 判定词表, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
 
 /** 入站行没传（旧调用方的窄 db）就用全局 prisma 读：入站原文是早已提交的数据，不受事务影响 */

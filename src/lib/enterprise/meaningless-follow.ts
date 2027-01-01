@@ -9,7 +9,7 @@
  */
 import { 规则开着 } from "@/lib/biz-core/rules";
 import { AI可用 } from "./ai-judge-llm";
-import { 读占位词 } from "./tri-state-db";
+import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 判沟通无意义, 无意义不能存话, 短句可送, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
 
 /**

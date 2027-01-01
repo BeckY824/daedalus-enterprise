@@ -55,7 +55,7 @@ import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 清理一轮 } from "@/lib/enterprise/recording/rec-housekeep";
 import { 读沟通附件们 } from "@/lib/enterprise/tri-state-attach";
 import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
-import { 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 彻底删除, 清过期, 恢复 } from "@/lib/enterprise/soft-delete";
 import { 标没主的沟通录音 } from "@/lib/enterprise/follow-rec-clean";
 import { 放回公海 } from "@/lib/project/db";
