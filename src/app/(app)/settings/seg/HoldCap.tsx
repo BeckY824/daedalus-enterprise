@@ -9,7 +9,7 @@ import { 上限最大, 是不限, 到上限的人数, type 组织规则 } from "
 import { useCountConfirm } from "../use-count-confirm";
 import SaveButton from "@/components/SaveButton";
 import { CardSave } from "@/components/settings/SaveBar";
-import { 存法, 结果 } from "./project-shared";
+import { 存法, 结果 } from "@/components/settings/project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";

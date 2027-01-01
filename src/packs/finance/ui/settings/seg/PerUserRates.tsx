@@ -10,7 +10,7 @@ import { WhyOff } from "@/components/SchemeC";
 import { 改按人提成比例 } from "@/packs/finance/ui/projects/commission-actions";
 import { 存提成公式, 读公式试算 } from "@/packs/finance/ui/projects/commission-formula-actions";
 import { 档一样, 看到的溢价of, type 三套提成比例, type 提成范围, type 按人提成比例, type 按人提成提交, type 结算口径, type 溢价档, type 看到的溢价 } from "@/packs/finance/lib/commission";
-import { 存法 } from "@/app/(app)/settings/seg/project-shared";
+import { 存法 } from "@/components/settings/project-shared";
 import RateInput from "@/components/settings/RateInput";
 import PerUserFormula from "@/packs/finance/ui/settings/seg/PerUserFormula";
 import PerUserTiers, { 档草稿问题, type 档草稿 } from "@/packs/finance/ui/settings/seg/PerUserTiers";

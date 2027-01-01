@@ -14,7 +14,7 @@ import { CardSave } from "@/components/settings/SaveBar";
 import NurtureHidePanel from "../NurtureHidePanel";
 import { 企业版字典, 字典of, 出口叫法上限 } from "@/lib/project-core/stage-dict";
 import { 要沟通的节点 } from "@/lib/biz-core/stage-gates";
-import { 存法, 结果 } from "./project-shared";
+import { 存法, 结果 } from "@/components/settings/project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";

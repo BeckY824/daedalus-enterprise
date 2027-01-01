@@ -15,7 +15,7 @@ import { useSyncSwitches } from "../OrgSyncCard";
 import { useAsrSwitch } from "../AsrCard";
 import { useSettingsNote } from "@/components/settings/InlineNote";
 import { LastLine } from "../SegExtras";
-import { useProjectCards, type 卡忙 } from "./project-shared";
+import { useProjectCards, type 卡忙 } from "@/components/settings/project-shared";
 import { HoldCapSwitch } from "./HoldCap";
 import { useTimeoutSwitch } from "./Timeout";
 import { useAdvanceSwitch } from "./Advance";

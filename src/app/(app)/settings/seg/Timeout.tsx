@@ -13,7 +13,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { useCountConfirm } from "../use-count-confirm";
 import { dayjs } from "@/lib/utils";
 import type { 时限范围 } from "@/lib/biz-core/edit-perm-table";
-import { 结果, 节点们, 默认天数, 含后售注 } from "./project-shared";
+import { 结果, 节点们, 默认天数, 含后售注 } from "@/components/settings/project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";

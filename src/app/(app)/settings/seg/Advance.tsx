@@ -19,7 +19,7 @@ import { useBusinessTimeZone } from "@/lib/business-client";
 import { 企业版字典, 本套节点名 } from "@/lib/project-core/stage-dict";
 import { 必填项们, 必填叫法, 能配必填的节点, 建议必填, 是宽的, 宽严互斥 } from "@/lib/biz-core/required";
 import { 财务必填项们 } from "@/lib/biz-core/required-slots";
-import { 存法, 结果, 节点们, 含后售注 } from "./project-shared";
+import { 存法, 结果, 节点们, 含后售注 } from "@/components/settings/project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";

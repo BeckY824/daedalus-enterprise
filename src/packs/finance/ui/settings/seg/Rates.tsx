@@ -9,7 +9,7 @@ import SaveButton from "@/components/SaveButton";
 import { CardSave } from "@/components/settings/SaveBar";
 import { 改提成比例 } from "@/packs/finance/ui/projects/commission-actions";
 import { 提成范围们, type 三套提成比例, type 三套提成提交, type 提成范围 } from "@/packs/finance/lib/commission";
-import { 存法 } from "@/app/(app)/settings/seg/project-shared";
+import { 存法 } from "@/components/settings/project-shared";
 import RateInput from "@/components/settings/RateInput";
 import { 比例格问题, type 比例格 } from "@/lib/project-core/rate-input";
 import { 原底价名 } from "@/lib/project-core/settle-names";

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import PerUserRatesCard from "@/packs/finance/ui/settings/seg/PerUserRates";
 import type { 提成范围, 按人提成比例 } from "@/packs/finance/lib/commission";
 import type { 公式设置 } from "@/packs/finance/lib/commission-formula-words";
-import type { 存结果 } from "@/app/(app)/settings/seg/project-shared";
+import type { 存结果 } from "@/components/settings/project-shared";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 /**
