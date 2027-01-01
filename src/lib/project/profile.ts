@@ -110,6 +110,6 @@ export async function 改项目画像(me: 谁, projectId: string, patch: 画像�
     const { 到: 推进, 推前 } = 推 && !前果?.不推 ? await 按必填推进详(tx, 规则, me, p.id) : { 到: [], 推前: undefined };
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
     await 留?.后?.(tx, 推进);
-    return { ok: true as const, 变了, ...带推进(推进, 推前) };
+    return { ok: true as const, 变了, ...带推进(推进, 推前), ...(推前 ? { 推前 } : {}) };
   });
 }
