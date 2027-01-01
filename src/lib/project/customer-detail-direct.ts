@@ -7,7 +7,7 @@ import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 创建人只读看带豁免, 回避豁免, 项目回避人们含老数据 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避, 一批id数 } from "@/lib/project-core/pool-owner";
 import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
-import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 import { 客户页项目地址, 带通知参数 } from "./customer-detail-href";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 

@@ -8,7 +8,7 @@
  * 只数 首页摆的卡 里的，没摆的不查。
  */
 import { 首页卡的人, 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
-import { 非别线项目条件 } from "@/lib/enterprise/pool-line-view";
+import { 非别线项目条件 } from "@/lib/biz-core/pool-line-view";
 import { 签约日期开着 } from "@/lib/project-core/sign-date-on";
 import { prisma } from "@/lib/prisma";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
