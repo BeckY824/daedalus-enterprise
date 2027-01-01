@@ -7,7 +7,7 @@ import {
   算渠道统计, 算产出比, 运营天数, 拼全称, 拆来源, 产出比分布, 是有效线索, 算成交, 全称分隔, 能录投入, 能管渠道,
   type 统计用项目, type 渠道统计,
 } from "@/packs/channels/lib/channel-stats";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 
 const 日 = (s: string) => new Date(`${s}T00:00:00`);
 const 项 = (channelId: string | null, phase: string, amount = 0, currency = "CNY", result: string | null = null): 统计用项目 => ({ channelId, phase, result, amount, currency });

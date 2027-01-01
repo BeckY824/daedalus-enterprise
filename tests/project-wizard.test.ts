@@ -23,7 +23,7 @@ import { 建档向导, 建档只建客户, 删除项目, type 建档向导输入
 import { saveCustomer, deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
 import { 规整向导 } from "@/lib/project/wizard";
 import { 建档不能过线索验证 } from "@/lib/project/stage-gates";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期 } from "./helpers/beijing-date";
 import { 补内贸线 } from "./helpers/seed-line";

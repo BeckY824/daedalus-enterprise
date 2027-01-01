@@ -5,8 +5,8 @@
  * 从库里读组织在 org.ts。
  */
 import { 业务角色 as 角色顺序, 部门最多层数, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/role-policy";
-import type { 组织部门 } from "./org-tree";
-import { 建接任表, 建快照表, type 接任行 } from "./post-handover-core";
+import type { 组织部门 } from "@/lib/project-core/org-tree";
+import { 建接任表, 建快照表, type 接任行 } from "@/lib/project-core/post-handover-core";
 
 export type 组织成员 = {
   userId: string;

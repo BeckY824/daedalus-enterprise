@@ -14,7 +14,7 @@
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 管理员类别们of, type 组织 } from "./org-core";
+import { 管理员类别们of, type 组织 } from "@/lib/project-core/org-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";
 import { 记或发, 列项, type 汇总种 } from "./digest-round";

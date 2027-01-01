@@ -1,7 +1,7 @@
 /**
  * 「沟通必须挂项目」（11-17）那几句话和类型判断：服务端（follow-needs-project.ts）和弹框、AI 卡共用，这里不碰库，浏览器里也能引
  */
-import { 原负责人不能领回提示, 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示, 无效客户不能记沟通话 } from "@/lib/project-core/pool-rules";
 
 export const 沟通没项目话 = "这位客户还没有项目，先建一个项目再记沟通";
 export const 沟通没在推项目话 = "这位客户没有在推的项目（都已结束或在公海），先建一个项目再记沟通";

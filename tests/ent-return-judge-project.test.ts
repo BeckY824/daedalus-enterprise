@@ -29,7 +29,7 @@ import { 销售认领 } from "@/lib/project/lead-verify";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 退回判断步, 退回原因带判断 } from "@/lib/enterprise/return-judge-core";
 import { 操作步骤表 } from "@/lib/agent/howto";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { saveBusiness, getBusiness } from "@/lib/business";
 
 type 人 = { id: string; name: string; role: string };

@@ -14,13 +14,13 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
 import { 读老订单提成待定Action, 批量判项目提成待判定 } from "@/packs/finance/ui/invoicing/board/pending-judge-actions";
 import { 可标已开票键, 只看某人键 } from "@/lib/enterprise/org";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 只有财务能判话 } from "@/lib/project-core/commission-offline-words";
-import { 开票列表财务 } from "@/lib/project/finance-board/people";
+import { 开票列表财务 } from "@/lib/project-core/finance-board/people";
 import { 结算状态值 } from "@/lib/project/order-amount";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 

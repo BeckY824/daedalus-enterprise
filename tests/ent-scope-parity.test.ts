@@ -19,7 +19,7 @@ import { 设C2可见范围 } from "./helpers/c2-switches";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";

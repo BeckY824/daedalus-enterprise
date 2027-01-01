@@ -35,7 +35,7 @@ import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
 import { 合并后客户分配, 项目变了 } from "./assign-write";
 import { 归一分配落库 } from "./assign-five-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
-import { 不是同号留痕 } from "./same-number-mark";
+import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 按能开发 } from "./notice-open";
 import { 通知里的客户名 } from "./notice-mask";
 import { 客户编号文字 } from "@/lib/customer-no";

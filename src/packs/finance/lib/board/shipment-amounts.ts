@@ -6,7 +6,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 预读款项 } from "@/packs/finance/lib/board/stage-batch";
 import { 付款情况 } from "@/packs/finance/lib/board/stage-view-db";
 

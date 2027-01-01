@@ -17,7 +17,7 @@
  */
 import { 业务线放行, 只读角色, 有教练身份, 是系统管理员, 只看的人, 没设业务角色, 能看项目, 创建人只读看, type 谁, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 条线范围of } from "@/lib/enterprise/line-viewer";
-import { 实线下属, 全部下级, type 组织 } from "@/lib/enterprise/org-core";
+import { 实线下属, 全部下级, type 组织 } from "@/lib/project-core/org-core";
 import { 主题标题上限, 主题内容上限, type 主题项目 } from "@/lib/enterprise/rec-words";
 export { 主题标题上限, 主题内容上限, 进公海自动关, type 主题项目 } from "@/lib/enterprise/rec-words";
 

@@ -77,7 +77,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 入参表, 财务夹具, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具, 交接夹具, 离职交接夹具, 公海夹具, 删除夹具, 错线夹具, 类别夹具, 类别原文, 审核夹具 } from "./matrix-args";
 import { 指纹 } from "@/lib/enterprise/ai-judge";
 

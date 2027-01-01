@@ -8,9 +8,9 @@
  * 只是常量和 where，不碰 prisma，界面、单测都能引（逐行查要用 待认领的ids，在 pending-claim-db.ts）。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 补建批次, 仅记录用的 } from "./system-created";
-import { 同号标题 } from "@/lib/enterprise/same-number-mark";
-import { 导入待认领条件, 没推进过节点 } from "./import-history";
+import { 补建批次, 仅记录用的 } from "@/lib/project-core/system-created";
+import { 同号标题 } from "@/lib/project-core/same-number-mark";
+import { 导入待认领条件, 没推进过节点 } from "@/lib/project-core/import-history";
 import { 取补建起点 } from "@/lib/project-core/pending-claim-start";
 
 /**

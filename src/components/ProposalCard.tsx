@@ -77,7 +77,7 @@ import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers
 import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine"; import NeedPhoneHint from "./NeedPhoneHint"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import QuickNurture, { 建好话 } from "@/components/QuickNurture";
-import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
+import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import ReplyWindowInput from "@/components/ReplyWindowInput";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 给人看的错, 认动作错 } from "@/lib/action-error";

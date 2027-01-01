@@ -1,5 +1,5 @@
 /** 共享确认：谁是确认人、谁能点同意 / 拒绝。单列出来给消息现况（notice-live.ts）一起用，不带数据层 */
-import { 离职直属上级, 是系统管理员of, type 组织 } from "./org-core";
+import { 离职直属上级, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 系统管理员们 } from "./tri-state-people";
 
 /**

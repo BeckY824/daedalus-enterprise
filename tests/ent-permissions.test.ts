@@ -16,7 +16,7 @@
  *   - 只看某人：只看那个人的、公海照常、什么都不能改；角色挂着市场管理也不算管理员（不收提醒、不管渠道、不做市场复核）
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { 建组织, 规整只看某人, 上级设置问题, 填组织设置, 管理员类别们of, 能市场复核, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, 规整只看某人, 上级设置问题, 填组织设置, 管理员类别们of, 能市场复核, type 组织 } from "@/lib/project-core/org-core";
 import { 能管渠道, 能录投入 } from "@/packs/channels/lib/channel-stats";
 import { 满额提醒收件人 } from "@/lib/enterprise/lead-full-notice";
 import { 能拍板, 有市场管理 } from "@/lib/project/lead-verify";

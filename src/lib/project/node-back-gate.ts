@@ -7,7 +7,7 @@ import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 改写合同列 } from "./contracts-db";
 import { 过拦 } from "@/packs/guards";
 import { 签订合同已完成 } from "@/lib/project-core/nodes";
-import { 财务板块开着 } from "./finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 
 export const 有账不能退话 = "已经有到账或开票，先处理再退回";
 export const 合同锁退话 = "签订合同已经完成、合同金额已经有了，不能退回；改金额走「发起变更」";

@@ -16,7 +16,7 @@
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 能分配线索, 只看的人 } from "./permissions";
 import { 规则开着 } from "./rules";
 import { 记或发 } from "./digest-round";

@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { 改节点, 放回公海, 终止进程 } from "@/lib/project/db";
 import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 读线索验证, 待我复核的, 撤回验证 } from "@/lib/project/lead-verify";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 按必填推进, 自动推得到 } from "@/lib/project/db";
 import { 等复核拦 } from "@/lib/project/lead-verify-guard";
 import { 终止项目进程, 改项目节点, 线索初判Action, 销售认领Action } from "@/app/(app)/projects/actions";
@@ -123,7 +123,7 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
     });
 
     it("仅记录用的项目不归线索判定管：不能判", async () => {
-      const { 仅记录用来源 } = await import("@/lib/project/system-created");
+      const { 仅记录用来源 } = await import("@/lib/project-core/system-created");
       expect((await 判无效(await 项目({ source: 仅记录用来源 }))).ok).toBe(false);
     });
 
@@ -151,7 +151,7 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
 
     it("线索验证里市场建的判无效：照旧交复核（不变）；隐藏潜客培育开着时潜客培育里判无效照常", async () => {
       expect(await 判无效(await 项目({ node: "线索验证" }))).toEqual({ ok: true });
-      const { 默认组织规则 } = await import("@/lib/project/org-rules");
+      const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
       await setSetting("orgRules", { ...默认组织规则, 阶段: { ...默认组织规则.阶段, 隐藏潜客培育: true } });
       invalidateSettingsCache();
       const id = await 项目({ name: "隐藏开" });
@@ -370,11 +370,11 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
   describe("等复核时不自动推（自动推得到 复用 等复核拦）", () => {
     const 规则开 = (必填: Record<string, string[]>): 组织规则 => ({ ...默认组织规则, 节点推进: { 开: true, 必填 } });
     const 能推吗 = async (id: string, 谁: 人 = 乙) => {
-      const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+      const 规则 = await (await import("@/lib/project-core/org-rules-store")).生效组织规则();
       return prisma.$transaction(async (tx) => 自动推得到(tx, 规则, 谁, await tx.project.findUniqueOrThrow({ where: { id } })));
     };
     const 存一下 = async (id: string) => {
-      const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+      const 规则 = await (await import("@/lib/project-core/org-rules-store")).生效组织规则();
       return prisma.$transaction((tx) => 按必填推进(tx, 规则, 乙, id));
     };
 

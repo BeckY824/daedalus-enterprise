@@ -46,7 +46,7 @@ import { 全局搜索 } from "@/app/(app)/global-search";
 import { 读市场停用建 } from "@/lib/enterprise/market-view-db";
 import { 岗位接任 } from "@/app/(app)/settings/post-handover-actions";
 import { 遮金额的下级们 } from "@/lib/project/amount-mask";
-import { 建接任表, 前任们of, 接任问题 } from "@/lib/enterprise/post-handover-core";
+import { 建接任表, 前任们of, 接任问题 } from "@/lib/project-core/post-handover-core";
 
 const 老岗 = "t565b_old"; // 原岗位人（市场管理，已停用）
 const 渠运 = "t565b_qy"; // 老岗的直属下属，已停用，建了客户 / 项目

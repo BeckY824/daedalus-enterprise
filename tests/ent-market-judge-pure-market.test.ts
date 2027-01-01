@@ -27,7 +27,7 @@ import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 写市场判定开关 } from "@/lib/enterprise/market-judge";
 import { 市场判定步, 背调要先判话 } from "@/lib/enterprise/market-judge-core";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
 import { 新建客户并存背调, 认联系方式 } from "@/lib/research/actions";
 import { 设客户背调 } from "@/lib/research/ent-switch";

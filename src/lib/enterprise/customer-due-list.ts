@@ -8,7 +8,7 @@ import { 星靠前 } from "@/lib/customer-star-list";
 import type { 星条件键 } from "@/lib/customer-star-filter";
 import { 名字打码器 } from "./name-mask";
 import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
-import { 是同号留痕 } from "./same-number-mark";
+import { 是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 客户沟通汇总 } from "./customer-follow-feed";
 import { 待跟们, 待跟客户ids } from "./customer-due";
 import { 仅项目客户们 } from "./project-only-customers";

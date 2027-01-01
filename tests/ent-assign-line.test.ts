@@ -8,7 +8,7 @@ import {
   项目业务线, 认业务线, 是项目线, 建议业务线, 台湾算, 规整线部门, 线部门们, 线勾了部门, 按部门候选, 默认分配方式, 分配方式序号, 是销售角色,
   自动可接, 本人事业部,
 } from "@/lib/enterprise/assign-line";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import { 自动候选人们 } from "@/lib/enterprise/lead-assign";
 
 const 成员行 = (userId: string, bizRole: string, deptId: string | null = null, line: string | null = null) =>

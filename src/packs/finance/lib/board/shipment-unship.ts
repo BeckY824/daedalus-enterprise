@@ -16,7 +16,7 @@ import { 退回推进, 退完重算 } from "@/packs/finance/lib/board/shipment-p
 import { 给负责人, 收件 } from "@/packs/finance/lib/board/shipment-notify";
 import { 发前们, 追原, 货同 } from "@/packs/finance/lib/board/shipment-ship-before";
 import { 重算发货应收在 } from "@/packs/finance/lib/board/ship-due";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 
 const prisma = 包库("财务");
 

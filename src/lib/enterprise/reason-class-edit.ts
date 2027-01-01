@@ -8,7 +8,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 指纹 } from "./ai-judge";
 import { 客户状态自动, 跟着项目重算, 重复线索id, 重复线索名们 } from "./cust-status-auto-db";
-import { 离职直属上级, 直属上级of, type 组织 } from "./org-core";
+import { 离职直属上级, 直属上级of, type 组织 } from "@/lib/project-core/org-core";
 import { 只看的人, 只读角色, 是系统管理员, type 谁 } from "./permissions";
 import { 系统管理员们 } from "./tri-state-people";
 import { 公海标号, 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";

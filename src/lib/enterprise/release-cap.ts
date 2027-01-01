@@ -14,7 +14,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { beijingDay } from "@/lib/business-clock";
-import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
+import { 直属上级of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 是系统管理员, 能放回客户公海, 能放回公海, type 谁 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { notify } from "./notify";

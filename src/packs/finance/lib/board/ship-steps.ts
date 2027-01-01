@@ -5,7 +5,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 北京日, 下一天, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 项目发货单们 } from "@/packs/finance/lib/board/shipment-read";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";
 

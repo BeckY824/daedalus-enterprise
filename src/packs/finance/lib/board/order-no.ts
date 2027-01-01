@@ -6,7 +6,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按单办, 按身份写, 接拒 } from "@/packs/finance/lib/board/write";
 
 const prisma = 包库("财务");

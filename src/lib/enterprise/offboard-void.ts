@@ -15,7 +15,7 @@ import type { 离职待交接 } from "./offboard-handover";
 import { 去掉过的, 点名客户 } from "./handover-missed";
 import { 是项目单, 移交落点, 移交物 } from "./handover-object";
 import { 读组织于 } from "./org";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 能改后台设置, 只读角色, 没设业务角色, 只看的人, type 谁 } from "./permissions";
 import { notify } from "./notify";
 import { 待我接手链接 } from "./handover-link";

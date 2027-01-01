@@ -14,7 +14,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 持有数 } from "@/lib/project/db";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 领取, 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";

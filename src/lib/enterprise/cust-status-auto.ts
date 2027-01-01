@@ -28,7 +28,7 @@
  */
 
 import { 企业版字典, 本套名, 是交付 } from "@/lib/project-core/stage-dict";
-import { 是仅记录用 } from "@/lib/project/system-created";
+import { 是仅记录用 } from "@/lib/project-core/system-created";
 
 /** 字典 custStatus 默认九项的序号（id = dict-custStatus-<序号>，排序换过、id 没动） */
 export const 客户状态序号 = { 潜在: 0, 意向: 1, 成交: 2, 交付: 3, 复购: 4, 忠诚: 5, 丢单: 6, 流失: 7, 异常: 8 } as const;

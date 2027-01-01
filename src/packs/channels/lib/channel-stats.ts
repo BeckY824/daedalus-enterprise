@@ -26,7 +26,7 @@
  *   老板、总管理员看全部，别人只数自己和下属的。这个文件只管算，不管范围。
  */
 import type { 转化 } from "@/lib/stat-types";
-import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
+import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 项目在阶段, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import {
   产出比 as 层产出比, 产出比分布数, 进累计成交, 判定已落定, 合并渠道数, 按币种合计, 是有效线索 as 层有效线索, 最远阶段 as 层最远阶段,
@@ -89,7 +89,7 @@ export const 到达口径键: readonly 名单键[] = ["关联商机", "关联订
  * 全部 = null 不带
  */
 export type 名单时段 = { createdFrom?: string; createdTo?: string } | null | undefined;
-/** 分档的数是「这段时间新建的」，不含补建的项目（project/system-created.ts）：带了时段就再带 onlyNew=1，列表、公海页同样排掉，点进去条数对得上 */
+/** 分档的数是「这段时间新建的」，不含补建的项目（project-core/system-created.ts）：带了时段就再带 onlyNew=1，列表、公海页同样排掉，点进去条数对得上 */
 const 带时段 = (q: URLSearchParams, 时段: 名单时段) => {
   if (时段?.createdFrom) q.set("createdFrom", 时段.createdFrom);
   if (时段?.createdTo) q.set("createdTo", 时段.createdTo);

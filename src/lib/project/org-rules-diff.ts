@@ -8,7 +8,7 @@
  *      拿相邻两行比，找出每个开关最近一次真变了的那行
  * 纯函数，不碰库；客户端也能 import（同 org-rules.ts）
  */
-import { 是不限, 三态改动摘要, type 组织规则 } from "./org-rules";
+import { 是不限, 三态改动摘要, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 必填叫法 } from "./required";
 

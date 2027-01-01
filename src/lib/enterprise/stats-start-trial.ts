@@ -7,10 +7,10 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 起算条件, 起算时刻 } from "./stats-start-pure";
 import { 在跟口径, 统计名单条件 } from "./stats-start";
-import { 并条件, 不进统计 } from "@/lib/project/system-created";
+import { 并条件, 不进统计 } from "@/lib/project-core/system-created";
 import { 首页卡条件, type 项目卡键 } from "@/lib/project/home-cards";
 import { 暂未跟进负责人们, 将回公海的客户们 } from "@/lib/project/home-cards-db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
 
 /** null = 这一项没开（客户回收没开），界面写「—」 */

@@ -19,8 +19,8 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 改组织规则, 预览超时回收 } from "@/app/(app)/projects/actions";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
-import { 默认三态规则 } from "@/lib/project/org-rules";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
+import { 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能改时限的节点, 挡时限改动 } from "@/lib/enterprise/edit-perm";
 

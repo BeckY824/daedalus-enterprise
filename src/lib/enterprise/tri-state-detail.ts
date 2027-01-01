@@ -17,14 +17,14 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { beijingDay } from "@/lib/business-clock";
 import { 设置原值们 } from "@/lib/settings";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import type { 组织规则 } from "@/lib/project/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
 import { 算三态, 差天, 待回收提醒次数, 计时起算日, 客户回收起点, 加天, 起算偏移上限天, 驻场暂缓顺延天, 换负责人归零, type 驻场暂缓段 } from "./tri-state";
 import { 换负责人们of, 并上撤销计次, 撤销计次们 } from "./tri-state-transfer";
-import { 系统, 是超时自动转痕 } from "@/lib/project/timeout";
+import { 系统, 是超时自动转痕 } from "@/lib/project-core/timeout";
 import { 冷档of, 冷项目新口径开着, 冷项目认的客户钟 } from "./cold-days";
 export { 冷项目新口径开着 };
 
@@ -40,7 +40,7 @@ import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-s
 import { 读组织, 是系统管理员of, type 组织 } from "./org";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 读驻场暂缓, 客户在暂缓, 某人现在暂缓中, 客户的暂缓段们 } from "./tri-state-onsite";
-import { 不是同号留痕SQL } from "./same-number-mark";
+import { 不是同号留痕SQL } from "@/lib/project-core/same-number-mark";
 import { AI复核中带 } from "./ai-judge-run";
 export { AI复核中带 }; // 保存返回值并 AI复核中 用（调用方不用多开一行 import）
 

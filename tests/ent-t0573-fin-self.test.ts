@@ -21,7 +21,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 传凭证附件, 确认回款 } from "@/packs/finance/lib/proof-db";
 import { 没凭证要选话, 不能确认回款话, 凭证关着话 } from "@/lib/project-core/proof-rules";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db";
 import { 记回款 } from "@/packs/finance/ui/projects/payment-actions";
 import { 确认回款Action } from "@/packs/finance/ui/projects/id/proof-actions";

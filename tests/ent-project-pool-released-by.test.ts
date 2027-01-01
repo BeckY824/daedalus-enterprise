@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 超时理由 } from "@/lib/project/timeout";
+import { 超时理由 } from "@/lib/project-core/timeout";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 
 describe("项目在公海：放回的是我", () => {

@@ -14,7 +14,7 @@ import { 名字打码器 } from "./name-mask";
 import { 名字号打码 } from "@/lib/name-phone";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 分配方式认名 } from "./assign-five-db";
 import { 同线话, 批不符话, 对象的线, 接手人对线, 只留同线, 真两边, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";

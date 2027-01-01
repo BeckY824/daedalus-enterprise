@@ -21,7 +21,7 @@ import { 名键 } from "@/lib/enterprise-import/clean";
 import { 名键必含字 } from "@/lib/search-keyword";
 import { 角色名 } from "@/lib/role-policy";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 拆角色, 直属上级of } from "./org-core";
+import { 拆角色, 直属上级of } from "@/lib/project-core/org-core";
 import { 读组织 } from "./org";
 import { 按能开发 } from "./notice-open";
 import { 通知里的客户名, 撞的写法 } from "./notice-mask";

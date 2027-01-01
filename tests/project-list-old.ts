@@ -13,10 +13,10 @@ import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 
 import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 即将回收 } from "@/lib/project/timeout";
+import { 即将回收 } from "@/lib/project-core/timeout";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { dayjs } from "@/lib/utils";
 import { 已立项天数 } from "@/lib/project-core/project-fields";
 import { 回填一次 } from "@/lib/project/expected-deal";
@@ -32,7 +32,7 @@ import { 市场项目条件, 只看进度 } from "@/lib/enterprise/market-view";
 import { 历史负责人们, 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 企业级别 } from "@/lib/enterprise/customer-v2";
-import { 未分级 } from "@/app/(app)/customers/query-shared";
+import { 未分级 } from "@/lib/project-core/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 阶段进程条件, 读验证痕们, 验证摘要, type 项目筛选 } from "@/lib/project/list";
 // 指定回复时间（11-17）：新列表加了这一格，旧实现照样带上，逐格比对口径不变

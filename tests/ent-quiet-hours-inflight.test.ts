@@ -30,8 +30,8 @@ import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/objection-remind";
 import { 设停表开关 } from "@/lib/enterprise/stop-clock-settings";
-import { 补建批次 } from "@/lib/project/system-created";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 补建批次 } from "@/lib/project-core/system-created";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 设规则 } from "@/app/(app)/settings/org-actions";
 import { 设免打扰时段 } from "@/app/(app)/settings/quiet-actions";
 

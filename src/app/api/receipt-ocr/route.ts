@@ -8,7 +8,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { getCurrentUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 到账截图开着 } from "@/lib/project/receipt-ocr-switch";
 import { 能管项目 } from "@/lib/project/db";
 import { 能传回款凭证, 财务能管回款 } from "@/packs/finance/lib/proof-db";

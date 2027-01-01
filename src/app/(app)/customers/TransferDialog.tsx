@@ -29,7 +29,7 @@ import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 去掉其余字 } from "@/lib/enterprise/cooldown-blocked-words";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
-import { 同事项目列表, 转走项目列表 } from "./useCarryConfirm";
+import { 同事项目列表, 转走项目列表 } from "@/components/customer/useCarryConfirm";
 import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项选择 } from "./TransferItemized";
 import { 自动分配说明, 自动分配生效话 } from "@/lib/enterprise/cust-auto-assign-words";
 import { 动作出错话 } from "@/lib/stale-deploy";

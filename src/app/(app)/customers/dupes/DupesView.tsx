@@ -30,7 +30,7 @@ import { 查重提示 } from "@/lib/enterprise/contact-format";
 import type { 清单页, 清单组, 清单成员, 已标一对 } from "@/lib/enterprise/dupe-groups";
 import { 标为不是同一个人, 撤销不是同一个人标记, 核对清单合并 } from "../dupe-actions";
 import { 领取 } from "../pool-actions";
-import { 看别人视角话 } from "../merge-request-words";
+import { 看别人视角话 } from "@/lib/enterprise/merge-request-words";
 import { 疑似重复页 } from "../dupe-words";
 import { MergePairDialog } from "../[id]/MergeHost";
 

@@ -29,14 +29,14 @@
  *
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
-import { 开票列表财务, 在财务名单, 可标已开票的人, 是可标已开票的人, 财务的 } from "@/lib/project/finance-board/people";
+import { 开票列表财务, 在财务名单, 可标已开票的人, 是可标已开票的人, 财务的 } from "@/lib/project-core/finance-board/people";
 import { 创建人算市场成员 } from "./creator-market";
 import { 教练范围人们, 教练名单内项目 } from "./coach-scope";
 import { 销售角色们, 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/role-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
-import { 实线下属, 虚线下属, 全部下级, 是系统管理员of, 能新建的业务角色, type 组织 } from "./org-core";
+import { 实线下属, 虚线下属, 全部下级, 是系统管理员of, 能新建的业务角色, type 组织 } from "@/lib/project-core/org-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 停用下属的项目原上级可看, 是停用直属上级, 离职交接走了 } from "./offboard-scope"; // 停用下属名下的：原上级只读可见，与数据层同一写集合
 import { 新功能开着 } from "@/lib/new-feature-gate";

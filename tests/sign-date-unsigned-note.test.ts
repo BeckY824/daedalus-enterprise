@@ -14,7 +14,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 数未填签约日期, 首页卡的人 } from "@/lib/project/home-cards-db";
 import { 首页卡条件 } from "@/lib/project/home-cards";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/nodes";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };

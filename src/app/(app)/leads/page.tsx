@@ -17,7 +17,7 @@ import { 待分配筛 } from "@/lib/enterprise/await-assign-core";
 import { 看板分列 } from "@/lib/project/board";
 import ProjectsView from "../projects/ProjectsView";
 import { 改项目下一步时间 } from "../projects/actions";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
 import { 名字打码页 } from "@/lib/enterprise/name-mask";

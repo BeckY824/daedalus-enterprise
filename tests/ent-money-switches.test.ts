@@ -24,7 +24,7 @@ import { 系统操作人 } from "@/lib/project/contract-seed";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 开票按金额开着 } from "@/lib/project-core/invoice-by-amount-switch";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 打开开关, 撤回开关, 看现状, 探汇率, 前一天, 查T0573, type 开关名 } from "../scripts/ent-money-switches-core";
 import { 北京日 } from "./helpers/beijing-date";
 

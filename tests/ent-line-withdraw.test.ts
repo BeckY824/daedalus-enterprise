@@ -28,7 +28,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 条线撤回转让 } from "@/app/(app)/customers/actions";
 import { 接手方在跟进话, 自发起话, 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并 } from "@/lib/enterprise/customer-merge";
 import { 撤回交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";

@@ -24,7 +24,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 仅记录用来源 } from "@/lib/project/system-created";
+import { 仅记录用来源 } from "@/lib/project-core/system-created";
 import { 企业版字典, 团队版字典, 阶段与进程, 显示节点名, 后售培育名 } from "@/lib/project-core/stage-dict";
 import {
   老项目算后售, 判后售, 后售客户们, 后售项目们, 后售条件, 潜客不含后售条件, 停在潜客培育, 是停在潜客培育, 交付结清的项目,

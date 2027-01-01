@@ -17,7 +17,7 @@ import { 继续持有, 暂缓回收动作, 让同事结束项目动作 } from "@
 import { 读三态条, 读客户三态, 读冷项目, 留痕说法, 短沟通提示, 冷项目看沟通条数, 能看理由 } from "@/lib/enterprise/tri-state-detail";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 首条起键, 无效沟通原因of, 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 

@@ -12,7 +12,7 @@ import { prisma, defaultClient } from "../prisma";
 import { 同事的客户, 只读话 } from "../team-scope";
 import { 权限组织 } from "../enterprise/org";
 import { 能改客户, 没设业务角色, 只读角色, 只读角色话 } from "../enterprise/permissions";
-import type { 组织 } from "../enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 正在切换视图 } from "../enterprise/view-as";
 import { 视图外部话 } from "../enterprise/view-as-words";
 import { 认背调状态, type 背调状态 } from "./state";

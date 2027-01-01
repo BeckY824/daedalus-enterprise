@@ -12,7 +12,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 改接手人 } from "@/app/(app)/customers/handover-actions";
 import { 审核通过交接, 审核驳回交接 } from "@/app/(app)/customers/handover-review-actions";

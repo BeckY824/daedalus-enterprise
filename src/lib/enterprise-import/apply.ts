@@ -46,7 +46,7 @@ import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
 import { 读项目, 建项目, 改项目, 导入不换项目客户话, 导入跟进随项目话, 订单金额锁住, 跳过位置格, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target"; import { 并判死 } from "./verdict-skip";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
-import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
+import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import { 无负责人占位邮箱, 是历史创建人账号 } from "../pool";
 import { 无负责人占位Id } from "../no-owner-db";
 import { 同号标题, 同号只记备注 } from "../enterprise/same-number-collab";
@@ -62,7 +62,7 @@ import { 不接收的负责人们, 导入落暂停话, type 导入不接收种 }
 import { 归一分配落库 } from "../enterprise/assign-five-db";
 import { 读锁定名表, 锁定类, type 锁定名表 } from "../enterprise/assign-derive";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
-import { 系统 } from "../project/timeout";
+import { 系统 } from "../project-core/timeout";
 import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 有规矩 } from "@/lib/house-rules";

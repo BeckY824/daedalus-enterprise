@@ -23,7 +23,7 @@ import { 能力表 } from "@/lib/capability-data";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 算判无效预告 } from "@/lib/project/lead-verify-terminate";
-import { 仅记录用来源 } from "@/lib/project/system-created";
+import { 仅记录用来源 } from "@/lib/project-core/system-created";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 乙: 人, 市场: 人;

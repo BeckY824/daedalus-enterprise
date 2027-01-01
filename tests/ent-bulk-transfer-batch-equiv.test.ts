@@ -8,7 +8,7 @@ import type { Prisma } from "@/generated/prisma";
 import { resetDb } from "./reset";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 补内贸线 } from "./helpers/seed-line";
-import { 将回收提醒头 } from "@/lib/project/timeout";
+import { 将回收提醒头 } from "@/lib/project-core/timeout";
 
 /*
   批量转让提速的对拍（1214A xfer）：同一批混合造数转给同一个人，转完整库的最终状态（逐表、去掉随机 id 和时刻）必须和改前存下的基线一字不差。

@@ -12,15 +12,15 @@ import { prisma } from "../prisma";
 import { 看全部 } from "../team-scope";
 import { 分段查 } from "../sql-chunk";
 import { type 组织 } from "@/lib/enterprise/org";
-import { 市场复核人们, 是系统管理员of, 直属上级of, 离职直属上级 } from "@/lib/enterprise/org-core";
+import { 市场复核人们, 是系统管理员of, 直属上级of, 离职直属上级 } from "@/lib/project-core/org-core";
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
 import { 不执行, 首条提醒到期, 首条步后, 超时提醒到期 } from "@/lib/enterprise/reply-overdue";
 import { 按能开发, 没负责人找 } from "@/lib/enterprise/notice-open";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 系统 } from "./timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { MQL合格去 } from "./mql";
 import { 改节点, 有效沟通差of } from "./db";
-import { 生效组织规则 } from "./org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 缺有效沟通还差 } from "./stage-gates";
 import { 步叫法 } from "@/lib/project-core/lead-verify-words"; import { 清空 } from "@/lib/project-core/lead-verify-reopen";
 import {

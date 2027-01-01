@@ -3,7 +3,7 @@
  * 照退公海「一、关」推出来的做法：认法同 进公海关待办 的「只关点名」那一支。两个函数都只在 改项目节点 的事务里调，调用方先判企业版。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 丢单关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 丢单关待办尾 } from "@/lib/project-core/pool-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 不跟着转的提醒 } from "./self-reminders";

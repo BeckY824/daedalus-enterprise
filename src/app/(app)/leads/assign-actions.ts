@@ -52,12 +52,12 @@ import { 验证中不能改派, 客户有验证中线索 } from "@/lib/project/l
 import { 分配通知, 分配后估算推送, 收回自动分配通知, 同事待分配随客户通知, type 分配条, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 收回市场改分通知 } from "@/lib/enterprise/notice-recall";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 待认领条件 } from "@/lib/project/pending-claim";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 待认领条件 } from "@/lib/project-core/pending-claim";
 import { 超上限n, 算一个持有含待认领, 记转让, 将回收提醒跟着换人, 勾掉将回收提醒 } from "@/lib/project/db";
 import { 单项目客户跟着领, 领项目连带超上限, 客户整包出公海 } from "@/lib/enterprise/pool-link";
 import { 写项目公海捞取 } from "@/lib/enterprise/pool-way";
-import { 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海找销管提示 } from "@/lib/enterprise/pool-rules";
+import { 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海找销管提示 } from "@/lib/project-core/pool-rules";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 原负责人在市场手里, 客户在市场手里, 算市场转客户, 客户是豁免带来的, 转客户给销售, 同批勾选记成分配, type 同批勾选, 暂不分配叫法们, 重复咨询不转客户 } from "@/lib/enterprise/market-transfer";
 import { 超时跟随人, 同客户多条的, 同客户一起分记号, 记超时回收, 在客户上占过名额 } from "@/lib/enterprise/overdue-follow";

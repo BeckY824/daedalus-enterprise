@@ -15,7 +15,7 @@
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 看全部 } from "@/lib/team-scope";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
 import { 算三态, 加天, 差天, 被挡提醒间隔, 暂缓回收上限次数, type 三态结果 } from "./tri-state";
 import { 留痕方式, 暂缓回收, 让同事结束项目, 暂缓回收次数, 判沟通无意义, 无意义不能存话, 无效沟通原因of, 无效原因话 } from "./tri-state-quota";
@@ -24,7 +24,7 @@ import { 读组织 } from "./org";
 import { recordAudit } from "@/lib/audit";
 import { 清历史隐藏标记 } from "./history-hide";
 import { 记重复标记, 内容是复制上一条 } from "./meaningless-dup";
-import { 不是同号留痕 } from "./same-number-mark";
+import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 定沟通方式, 定发起主体 } from "./dict";
 import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "./permissions";
 import { notify } from "./notify";

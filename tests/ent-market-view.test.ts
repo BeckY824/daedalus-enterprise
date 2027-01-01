@@ -7,7 +7,7 @@
  *   - 挡详情：不是市场视角不管；进了公海的不挡（公海那条照旧）
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { 组织, 组织成员 } from "@/lib/enterprise/org-core";
+import type { 组织, 组织成员 } from "@/lib/project-core/org-core";
 import { 市场视角of, 市场圈, 市场项目条件, 只看进度, 市场挡详情, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 
 const 人 = (userId: string, 角色们: string[], o: Partial<组织成员> = {}): [string, 组织成员] => [

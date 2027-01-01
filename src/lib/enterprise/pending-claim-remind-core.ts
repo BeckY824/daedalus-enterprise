@@ -9,7 +9,7 @@
  */
 import { beijingDay } from "@/lib/business-clock";
 import { 找直属上级, 本人在职 } from "./tri-state-people";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 早间提醒时刻 } from "./morning-notice-time";
 
 export const 待认领提醒开关key = "enterprise.pending_claim_remind.on";

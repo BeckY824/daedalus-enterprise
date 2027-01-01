@@ -37,7 +37,7 @@ export { 跨类键, 跨类SQL, 按原值比的种类SQL } from "./contact-dedupe
 import { 联系人里的, 有邮箱SQL } from "./contact-dedupe-contact";
 import { 通号种类, 号键变体, 撞号怎么办, 回收站话, 联系人显名 } from "./customer-v2";
 import { 号码归属地 } from "./phone-region";
-import { 拦原负责人, 按进公海记录定来由, type 退回来由 } from "./pool-rules";
+import { 拦原负责人, 按进公海记录定来由, type 退回来由 } from "@/lib/project-core/pool-rules";
 import { 离职负责人找谁 } from "./departed-owner";
 import { 看已删, 在看已删 } from "./soft-delete-core";
 import { 别线公海只给名, 组织于 } from "./pool-line-view";

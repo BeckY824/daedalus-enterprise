@@ -22,7 +22,7 @@ import { 领取, 分配公海, 查重领取 } from "@/app/(app)/customers/pool-a
 import { 领取公海项目, 领取公海项目们 } from "@/lib/project/db";
 import { 分配线索, 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { 超时转令牌 } from "@/lib/enterprise/scheduled-assign-token";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 冷却设置键 } from "@/lib/enterprise/return-cooldown";
 import { 带走公海项目 } from "@/lib/carry-over-db";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";

@@ -40,7 +40,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 放回公海, 领取公海项目, 公海超时收回 } from "@/lib/project/db";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 领取, 撤销公海, 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";

@@ -362,7 +362,7 @@ describe("E-612 不计入的入口", () => {
     expect(读("src/app/(app)/customers/pool-actions.ts").match(/占额度们\(/g)).toHaveLength(1);
     const 超时 = 读("src/lib/project/db.ts").split("export async function 公海超时收回(")[1].split("\nexport async function ")[0];
     expect(超时).not.toContain("占额度们");
-    expect(读("src/lib/offboard-move.ts")).not.toContain("release-cap");
+    expect(读("src/lib/project/offboard-move.ts")).not.toContain("release-cap");
     expect(读("src/lib/enterprise/pool-link.ts")).not.toContain("release-cap");
   });
 

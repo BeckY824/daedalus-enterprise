@@ -37,7 +37,7 @@ import {
 import { 读表单勾选, 键of, type 卡片 } from "@/packs/feishu/lib/feishu-card";
 import { 判项目, 认点的项目, 项目对得上, 点的是现卡, 查项目在推, 不在推话, 卡已更新话, 暂时没取到话, type 项目判 } from "@/packs/feishu/lib/feishu-project-pick"; import { 重核点的项目, 选人时重核售后, 套写卡, 售后旧卡话 } from "@/packs/feishu/lib/feishu-after-sale";
 import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
-import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
+import { 看不到客户话 } from "@/lib/project-core/follow-needs-project-text";
 import { 拼文 } from "@/lib/enterprise/wechat-zip";
 import { 读未变跟进, 撤这条 } from "@/packs/feishu/lib/feishu-undo-core";
 import { 卡片刚记的能撤, 飞书撤销过时话 } from "@/lib/enterprise/follow-perm";

@@ -20,7 +20,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 规则开着 } from "./rules";
 import { 读组织 } from "./org";
-import { 管理指定不限of, type 组织 } from "./org-core";
+import { 管理指定不限of, type 组织 } from "@/lib/project-core/org-core";
 import { 能转让客户 } from "./permissions";
 import { 客户在市场手里 } from "./market-transfer";
 import { 按区域分配of } from "./customer-region";

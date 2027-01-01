@@ -73,7 +73,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import { 出口C项目名, 负责人接不了为什么, 负责人到上限为什么 } from "@/lib/enterprise/repeat-inquiry";
 import { 补建待补建, 不补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
@@ -82,7 +82,7 @@ import {
 } from "@/lib/enterprise/repeat-unbuilt";
 import { 读未建线索, 未建键, 进公海关原因 } from "@/lib/enterprise/unbuilt-record";
 import { 记换负责人 } from "@/lib/owner-log-db";
-import { 重复咨询来源 } from "@/lib/project/system-created";
+import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import type { Prisma } from "@/generated/prisma";
 
 type 人 = { id: string; name: string };

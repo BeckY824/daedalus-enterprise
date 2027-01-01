@@ -53,7 +53,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { 仅记录用来源, 仅记录用阶段, 仅记录用节点 } from "@/lib/project/system-created";
+import { 仅记录用来源, 仅记录用阶段, 仅记录用节点 } from "@/lib/project-core/system-created";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 默认合同状态 } from "@/lib/project/proj-fields";
 import * as 前缀件 from "./ent-batch-audit-prefix";

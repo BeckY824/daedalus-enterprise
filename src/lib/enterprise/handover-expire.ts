@@ -14,7 +14,7 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";

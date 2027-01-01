@@ -11,8 +11,8 @@
  * 11-17 补建批次的、创建人是系统补建（认不出原创建人）的、没负责人的不标。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 同号标题 } from "@/lib/enterprise/same-number-mark";
-import { 仅记录用的, 补建创建人, 历史分析留痕人 } from "./system-created";
+import { 同号标题 } from "@/lib/project-core/same-number-mark";
+import { 仅记录用的, 补建创建人, 历史分析留痕人 } from "@/lib/project-core/system-created";
 import { 取卡着起点 } from "@/lib/project-core/pending-claim-start";
 
 export const 历史待补叫法 = "历史沟通待补";

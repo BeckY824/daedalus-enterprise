@@ -22,7 +22,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围, 回避名单上限 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 没业务角色不能领话, 只读角色话 } from "@/lib/enterprise/permissions";
 import { 放回公海, 领取公海项目 } from "@/lib/project/db";
 import { 读项目列表 } from "@/lib/project/list";

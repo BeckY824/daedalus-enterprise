@@ -10,7 +10,7 @@ import { 卡点随项目换人, 转让接手理由, 公海领走接手理由 } f
 import { 转这些项目, 带走一批, 转项目要的列 } from "@/lib/carry-over-batch";
 import { 记换负责人, 公海前负责人, 公海前负责人们, type 换负责人种类, type 转让留痕 } from "@/lib/owner-log-db";
 import { 历史负责人们 } from "@/lib/project/pool-owner";
-import { 是将回收提醒 } from "@/lib/project/timeout";
+import { 是将回收提醒 } from "@/lib/project-core/timeout";
 import { 标接手带来, 换负责人待办, 待办痕, 接上待办痕, 跟着客户痕, 离职交接痕, 公海带回客户层, type 重开的 } from "@/lib/project/carry-tasks";
 import { 不跟着转的提醒 } from "@/lib/project/self-reminders";
 import { 预览列几个, type 带走数, type 转走项目预览 } from "@/lib/carry-over";

@@ -7,7 +7,7 @@
  */
 import { 设置口 } from "@/packs/settings-server";
 import { prisma } from "@/lib/prisma";
-import { 财务板块库里开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块库里开着 } from "@/lib/project-core/finance-board/switch";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";

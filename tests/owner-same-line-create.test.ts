@@ -23,7 +23,7 @@ import { 改成别线问题 } from "@/lib/enterprise/owner-same-line";
 import { 受线管的线, 新建别线话, 改成别线话, 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
 import { 新建别线问题, 导入新建别线问题, 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
 import { 线下拉选项, 线锁说明 } from "@/lib/enterprise/assign-line";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 内渠道: 人, 无线渠道: 人, 内项目组员: 人, 外项目教练: 人, 无线项目组员: 人, 系统管理员: 人, 内甲: 人, 内乙: 人, 外甲: 人, 无线: 人, 内总: 人, 内市场: 人, 外渠道: 人, 外兼销售市场: 人, 标记总管: 人;

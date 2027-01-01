@@ -11,7 +11,7 @@
 import type { Prisma } from "@/generated/prisma";
 import type { PrismaClient } from "@/generated/prisma";
 import { 读组织于 } from "./org";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 线部门key, 规整线部门, type 线部门 } from "./assign-line";
 import { 换人后的线, 新建线of } from "./flow-line-core";
 import { 有规矩 } from "@/lib/house-rules";

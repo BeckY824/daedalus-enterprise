@@ -9,7 +9,7 @@
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
 import type { 成员改动 } from "./member-change";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 存指定人, 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 标记名单, 存标记 } from "./org-marks";

@@ -6,7 +6,7 @@ import { 记操作 } from "@/lib/pack-write/notice";
 import { 金额 } from "@/lib/currency"; import { 事务里读 } from "@/lib/pack-read";
 import { 签订合同已完成, 丢了 } from "@/lib/project-core/nodes";
 import { 取项目合同金额, type 合同金额 } from "@/lib/project-core/contracts";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 零单补录话, 丢单话 } from "@/lib/project-core/contract-words";
 import { 只取合同格, type 项目合同格 } from "@/lib/project/order-amount";
 import { 算一份, 分, 元, type 到账, type 币额 } from "@/packs/finance/lib/board/money";

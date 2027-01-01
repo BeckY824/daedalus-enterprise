@@ -147,7 +147,7 @@ describe("全览", () => {
   it("节点推进范围随包写：协同 = 新建，强管控 = 全部，并留在总留痕里", async () => {
     还原.push(授权(true));
     expect((await 套("协同")).ok).toBe(true);
-    const { 读组织规则 } = await import("@/lib/project/org-rules-store");
+    const { 读组织规则 } = await import("@/lib/project-core/org-rules-store");
     expect((await 读组织规则()).节点推进.范围).toBe("新建");
     expect((await 套("强管控")).ok).toBe(true);
     expect((await 读组织规则()).节点推进.范围).toBe("全部");

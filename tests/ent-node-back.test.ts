@@ -16,7 +16,7 @@ vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 有账不能退话, 合同锁退话 } from "@/lib/project/node-back-gate";
 import { 隐藏潜客培育不能进 } from "@/lib/project/db";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";

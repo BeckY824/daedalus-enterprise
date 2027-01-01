@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 只看某人键, 回收站副手键 } from "@/lib/enterprise/org-core";
+import { 只看某人键, 回收站副手键 } from "@/lib/project-core/org-core";
 import { 只看某人话 } from "@/lib/enterprise/permissions";
 import { deleteUnassignedContact, restoreContact, saveUnassignedContact, undoDetachContact } from "@/app/(app)/customers/[id]/actions";
 

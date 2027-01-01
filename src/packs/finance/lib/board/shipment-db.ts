@@ -22,7 +22,7 @@ import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { 改项目节点 } from "@/lib/project/node-write";
 import { 已备货的备货状态 } from "@/lib/project/proj-fields";
 import { 必填叫法 } from "@/lib/project/required";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 按身份写, 按单办, 看不到, 看不到项目话 } from "@/packs/finance/lib/board/write";
 import { 当场推进, 记推过, 强退备货, 退完重算, 记放行时已过, type 推进结果 } from "@/packs/finance/lib/board/shipment-push";

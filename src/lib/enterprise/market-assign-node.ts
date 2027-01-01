@@ -16,11 +16,11 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 是市场成员of, type 组织 } from "./org-core";
+import { 是市场成员of, type 组织 } from "@/lib/project-core/org-core";
 import { 是销售角色 } from "./permissions";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 仅记录用来源 } from "@/lib/project/system-created";
+import { 仅记录用来源 } from "@/lib/project-core/system-created";
 import type { 撤用库 } from "@/lib/project-core/nurture-plan";
 import { 批量改项目节点 } from "@/lib/project/node-write";
 

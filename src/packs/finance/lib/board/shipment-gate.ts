@@ -10,10 +10,10 @@ import { 看全部 } from "@/lib/team-scope";
 import { 节点序号, 是交付 } from "@/lib/project-core/nodes";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 已备货的备货状态 } from "@/lib/project/proj-fields";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 export const 备货只能点话 = "「已备货」要在发货申请里由生产管理点「货已备好」，这里改不了";

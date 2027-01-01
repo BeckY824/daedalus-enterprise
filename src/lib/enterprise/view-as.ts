@@ -42,7 +42,7 @@ import { readSecret } from "@/lib/secret";
 import { 全进程上下文 } from "@/lib/process-als";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图外部话, 视图只读话, 视图失效话 } from "./view-as-words";
-import { 是系统管理员of, type 组织 } from "./org-core";
+import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 
 /** 视图票的 cookie 名 */
 export const 视图票 = "crm_view_as";

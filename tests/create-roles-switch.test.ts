@@ -4,7 +4,7 @@
  * 纯函数用例，不查库、不看日期。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 import {
   能新建, 能新建和领取, 能给客户建项目, 不能新建项目话, 被新建限角色拦, 打开后不能新建的人们, 角色不能新建话, 只读角色话, 没业务角色不能新建话,
 } from "@/lib/enterprise/permissions";

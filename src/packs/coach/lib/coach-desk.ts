@@ -11,7 +11,7 @@
  */
 import { 条线范围of, 按线范围of } from "@/lib/enterprise/line-viewer";
 import { 教练范围人们 } from "@/lib/enterprise/coach-scope";
-import { 全部下级, 直属上级of, type 组织 } from "@/lib/enterprise/org-core";
+import { 全部下级, 直属上级of, type 组织 } from "@/lib/project-core/org-core";
 import { 教练看全部, 能当负责人, 是销售角色, 是系统管理员, 只读角色, 有业务角色, type 谁 } from "@/lib/enterprise/permissions";
 
 export type 带人来源 = "直属" | "下级" | "虚线" | "本线" | "全公司";

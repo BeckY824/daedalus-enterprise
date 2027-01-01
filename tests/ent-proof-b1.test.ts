@@ -32,7 +32,7 @@ import { 列附件, 项目分类附件数 } from "@/lib/attachments";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";
 import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import {
   规整发票, 已开票合计of, 能传凭证口径, 确认后能改发票, 回款已确认, 手填话, 超可开票, 凭证谁能传, 发票录金额, 确认后财务能改已开票,
   凭证关着话, 已确认锁住话, 撤销要原因话, 结算确认后不能改发票话, 本项目同号话,

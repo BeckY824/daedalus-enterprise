@@ -15,8 +15,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表 } from "@/lib/project/list";
-import { 存组织规则 } from "@/lib/project/org-rules-store";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 存组织规则 } from "@/lib/project-core/org-rules-store";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 新排序全序ids, 排序句 } from "@/lib/project/sort-extra";
 import { 客户页项目列表, 清看不到项目的金额, 读项目区 } from "@/app/(app)/customers/[id]/project-zone";
 

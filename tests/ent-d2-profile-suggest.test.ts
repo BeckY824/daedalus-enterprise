@@ -877,7 +877,7 @@ describe("取建议、确认落库（真库）", () => {
           const 回避 = (await 取撤销态(我(), 审))!;
           expect(回避.指引.改过.budgetLevel).toBe("写入后又被改过；项目已在公海，请找销售管理、条线总管理或系统管理员领取（分配）后在项目画像里改");
           expect(回避.指引.可看).toBe(false);
-          const { 公海规则 } = await import("@/lib/enterprise/pool-rules");
+          const { 公海规则 } = await import("@/lib/project-core/pool-rules");
           const 原 = 公海规则.原负责人看得到公海项目;
           (公海规则 as { 原负责人看得到公海项目: boolean }).原负责人看得到公海项目 = true;
           try {

@@ -22,7 +22,7 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 读必填数据 } from "@/lib/project/db";
 import { 还差 } from "@/lib/project/required";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 读合同补充卡, type 合同补充卡数据 } from "@/packs/finance/lib/board/contract-extra-db";
 import { 读合同变更卡 } from "@/packs/finance/lib/board/contract-change-read";
 import { 发起变更 } from "@/packs/finance/lib/board/contract-change-db";

@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改项目 } from "@/lib/project/db";
 import { 回填预计成交, 回填记号键, 忘掉回填 } from "@/lib/project/expected-deal";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 let 乙: { id: string; role: string };

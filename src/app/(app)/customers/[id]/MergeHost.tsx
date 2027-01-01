@@ -26,9 +26,9 @@ import {
   跨并候选们, 预览跨并, 发起跨并, type 跨并候选, type 跨并预览话,
   预览合并申请, 发起客户合并申请, 撤回客户合并申请,
 } from "../merge-actions";
-import { 合并申请页, 凭叫法, 等待工作日 } from "../merge-request-words";
+import { 合并申请页, 凭叫法, 等待工作日 } from "@/lib/enterprise/merge-request-words";
 import { 取早说明, 合并框不变取早话 } from "@/lib/enterprise/merge-earliest";
-import { 合并桥, type 合成候选人 } from "./merge-bridge"; import 号两格说明 from "./MergeKeepNotes";
+import { 合并桥, type 合成候选人 } from "@/components/customer/merge-bridge"; import 号两格说明 from "./MergeKeepNotes";
 
 /** 两家来源 / 创建人不一样时要勾的那句（同 customer-merge.ts 已核对话） */
 export const 已核对话 = "已核对，按建档较早那家取来源和创建人";

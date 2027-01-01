@@ -37,7 +37,7 @@ import { 查重领取, 查重领取框数据, 查重领取复制上一条, type 
 import { WhyOff } from "@/components/SchemeC";
 import {
   查重领取说明, 查重领取新建说明, 指定领取说明, 指定领取新建说明, 按规则分配提示, 指定分配提示, 认带进来的, 领后传附件, type 带进来的渠道,
-} from "./dedupe-claim-shared";
+} from "@/components/customer/dedupe-claim-shared";
 export { 查重领取说明, 查重领取新建说明, 指定领取说明, 指定领取新建说明, 按规则分配提示, 指定分配提示, 认带进来的, 领后传附件, type 带进来的渠道 };
 
 const 时间格式 = "YYYY-MM-DD HH:mm";

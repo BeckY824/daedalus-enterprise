@@ -12,23 +12,23 @@ import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 我超时未跟进们, 超时自动转开着 } from "@/lib/enterprise/reply-overdue";
 import { dayjs } from "@/lib/utils";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "@/lib/project/db";
-import { 超时回收在跑 } from "@/lib/project/timeout";
+import { 超时回收在跑 } from "@/lib/project-core/timeout";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 首页卡条件, 即将逾期, 即将逾期紧筛 } from "@/lib/project/home-cards";
 import { 暂未跟进负责人们 } from "@/lib/project/home-cards-db";
 import { 卡点看板范围 } from "@/lib/project/blocker";
 import { 复盘待办计数, 复盘逾期按人of } from "@/packs/board/lib/board-todos-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
-import { 仅记录用的 } from "@/lib/project/system-created";
-import { 待认领条件 } from "@/lib/project/pending-claim";
+import { 仅记录用的 } from "@/lib/project-core/system-created";
+import { 待认领条件 } from "@/lib/project-core/pending-claim";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 type 谁 = { id: string; role: string };
 import {
   负责人条件, 回收条们, 按负责人数, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,

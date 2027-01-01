@@ -32,7 +32,7 @@ import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node
 import { 转项目 } from "@/lib/carry-over-db";
 import { 持有上限起点, 写前核上限 } from "./db";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
-import type { 组织规则 } from "./org-rules";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 定分配方式, 建好再分, type 定好的分配 } from "./after-create-assign";
 
 type 我 = Awaited<ReturnType<typeof requireUser>>;

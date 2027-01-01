@@ -17,7 +17,7 @@ import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
 import { 有规矩 } from "@/lib/house-rules";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 读组织 } from "../org";
 import { 权限项目选, type 谁 } from "../permissions";
 import { 文件名打码, 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了 } from "../notice-mask";

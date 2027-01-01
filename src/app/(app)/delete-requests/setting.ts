@@ -3,7 +3,7 @@ import { 删除走法 } from "@/lib/enterprise/permissions-delete";
 import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
 import { 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 删除设定 } from "@/components/DeleteAsk";
 import type { 在途删除 } from "@/components/DeletePendingLine";

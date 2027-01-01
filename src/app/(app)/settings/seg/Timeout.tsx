@@ -7,7 +7,7 @@ import type { 看到的规则, 规则表 } from "@/lib/project/org-rules-merge";
 import { useRouter } from "next/navigation";
 import { Button, Card, InputNumber, Space, Switch } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
-import { 时长最大, type 组织规则, type 规则改动 } from "@/lib/project/org-rules";
+import { 时长最大, type 组织规则, type 规则改动 } from "@/lib/project-core/org-rules";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useCountConfirm } from "../use-count-confirm";

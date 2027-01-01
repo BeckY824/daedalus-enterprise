@@ -17,7 +17,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 权限组织 } from "./org";
 import { 是销售角色 } from "./permissions";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 export const 分出后只能销售话 = "这条已经由市场分出去了，负责人只能是销售或销售管理，不能是市场或别的角色";
 export const 客户分出后只能销售话 = "这位客户名下已有分出去的项目，负责人只能是销售或销售管理，不能是市场或别的角色";

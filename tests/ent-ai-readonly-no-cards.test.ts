@@ -106,7 +106,7 @@ describe("只读的人不给出卡工具（20c）", () => {
   it("设了「只看某人」的也只能看", async () => {
     const 目标 = await 造人("乙", "sales");
     const me = await 造人("丙", "marketing_mgr");
-    const { 只看某人键 } = await import("@/lib/enterprise/org-core");
+    const { 只看某人键 } = await import("@/lib/project-core/org-core");
     await setSetting(只看某人键, { [me.id]: 目标.id });
     invalidateSettingsCache();
     await 问(me);

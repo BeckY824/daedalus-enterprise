@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { 改节点, 上级只推, 往前推不给, 能改节点, 直属才推, 只有负责人改进程 } from "@/lib/project/db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
 
 type 人 = { id: string; role: string };

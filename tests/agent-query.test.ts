@@ -12,7 +12,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { 校验规格, 说人话, 编译, 表们, 关联们, 取数上限, 用到的名字 } from "@/lib/agent/query";
-import { 不进统计 } from "@/lib/project/system-created";
+import { 不进统计 } from "@/lib/project-core/system-created";
 
 const 查 = (raw: unknown) => 校验规格(raw);
 const 挂 = (raw: unknown) => () => 校验规格(raw);

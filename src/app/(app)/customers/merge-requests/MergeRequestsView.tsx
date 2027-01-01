@@ -14,7 +14,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { fmtDateTime } from "@/lib/utils";
 import { 撤回客户合并申请, 处理客户合并申请, type 合并申请一条 } from "../merge-actions";
-import { 凭叫法, 等待工作日, 撤回天数, 拒绝原因上限, 看别人视角话 } from "../merge-request-words";
+import { 凭叫法, 等待工作日, 撤回天数, 拒绝原因上限, 看别人视角话 } from "@/lib/enterprise/merge-request-words";
 import "../merge.css";
 import { WhyOff } from "@/components/SchemeC";
 

@@ -20,7 +20,7 @@ import { 超时转扫一遍, 超时通知种类, 超时转生效key, 历史起�
 import { 驳回后重新计时 } from "@/lib/enterprise/release-cap";
 import { 候选客户, 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 清扫描告警记录 } from "@/lib/upstream-alert";
 

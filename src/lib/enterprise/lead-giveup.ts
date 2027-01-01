@@ -45,7 +45,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 不刷新页面 } from "@/lib/revalidate-safe";
-import { 放弃转理由 } from "@/lib/project/timeout";
+import { 放弃转理由 } from "@/lib/project-core/timeout";
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { 有规矩 } from "@/lib/house-rules";
 import { 项目有未裁定异议 } from "./objection-guard";

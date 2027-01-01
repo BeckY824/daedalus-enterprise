@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 企业版导入概况, 取试跑报告, 正式导入一段 } from "@/app/(app)/settings/enterprise-import-actions";
 import { 暂存导入表 } from "@/app/(app)/customers/import-actions";

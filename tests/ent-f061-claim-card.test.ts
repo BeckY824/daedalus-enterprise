@@ -25,10 +25,10 @@ import { 查重领取, 查重领取框数据, 领取, type 查重领取沟通, t
 import { 查号码 } from "@/app/(app)/customers/number-actions";
 import { 不是市场成员查重领取话, 没撞上公海话, 查重领取口径, 落对接人, 查重领取作废 } from "@/lib/enterprise/dedupe-claim";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 只看某人键 } from "@/lib/project-core/org-core";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 分配谁能用key } from "@/lib/enterprise/assign-use";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示 } from "@/lib/project-core/pool-rules";
 import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 /** pool-actions.ts 里的那句（"use server" 文件不导出常量） */
 const 无效不能领提示 = "标了无效的客户不能领取，要系统管理员先恢复";

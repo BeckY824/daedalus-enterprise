@@ -23,7 +23,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 建合同 } from "@/lib/project/contracts-db";
 import { 页面财务等待, 拦的话与提醒 } from "@/packs/finance/lib/finance-required-db";
 import { 财务等待话, 财务提醒话 } from "@/packs/finance/lib/finance-required";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 提开票申请 } from "@/packs/finance/lib/board/invoice-ask-db";
 import { 通知作废 } from "@/packs/finance/lib/board/refund-db";
 import { 发起退款 } from "@/packs/finance/lib/board/refund-new";

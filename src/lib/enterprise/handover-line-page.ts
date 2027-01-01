@@ -7,7 +7,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 各对象的线 } from "./owner-same-line-pick";
 import { 交接的线, type 交接线行 } from "./handover-line-filter";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 线名 } from "./owner-same-line-core";
 import type { 离职待交接 } from "./offboard-handover";
 

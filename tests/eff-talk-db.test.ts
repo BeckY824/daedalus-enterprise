@@ -16,7 +16,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 看板的人 } from "@/lib/project/board-member";
 import { 最近几周, type 周 } from "@/packs/board/lib/eff-talk";
 import { 有效沟通of, 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
-import { 超时自动转理由, 放弃转理由 } from "@/lib/project/timeout";
+import { 超时自动转理由, 放弃转理由 } from "@/lib/project-core/timeout";
 
 const 现在串 = "2020-12-30T04:00:00.000Z"; // 北京周三中午
 const 现在 = new Date(现在串);

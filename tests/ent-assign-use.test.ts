@@ -33,7 +33,7 @@ import {
 import { 分配线索, 自动分配线索, 向导自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 领取项目, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 存分配谁能用 } from "@/app/(app)/settings/ent-dict-actions";
-import { 公海规则, 公海客户先领取话 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 公海客户先领取话 } from "@/lib/project-core/pool-rules";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 新建分配方式数据, 暂不分配提示 } from "@/lib/project/after-create-assign";
 import { 区域未填提示 } from "@/lib/enterprise/customer-region";

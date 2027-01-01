@@ -8,7 +8,7 @@ import { 是往前推, 结局叫法, type 阶段字典 } from "@/lib/project-cor
 import { 企业版字典, 同名们 } from "@/lib/project-core/stage-dict";
 import { 合计合同 } from "@/lib/project-core/contracts";
 import { 合同格列 } from "@/lib/project/order-amount";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 查低价, 单笔 } from "@/packs/finance/lib/board/price-db";
 import { 平台单照比话 } from "@/lib/project/finance-board/price-words";
 import type { 包库型 } from "@/lib/pack-db";

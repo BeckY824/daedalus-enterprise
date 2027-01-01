@@ -12,7 +12,7 @@ import { 沟通判定标 } from "@/components/NotCountedTag";
 import { FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 空显 } from "@/lib/empty-value";
 import { 跟进方式名 } from "@/lib/follow-method";
-import { 售后回访名 } from "@/lib/project/follow-needs-project-text";
+import { 售后回访名 } from "@/lib/project-core/follow-needs-project-text";
 import { dayjs, fmtDateTime, smartTime, 有跨年 } from "@/lib/utils";
 import 删沟通条 from "./FollowDeleteBand";
 import ProjectInlineField from "./ProjectInlineField";

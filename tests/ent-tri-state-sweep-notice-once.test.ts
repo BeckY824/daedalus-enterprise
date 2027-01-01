@@ -17,7 +17,7 @@ import { 已回公海通知 } from "@/lib/enterprise/tri-state-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
 import { setSetting } from "@/lib/settings";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 
 let 人: string[];

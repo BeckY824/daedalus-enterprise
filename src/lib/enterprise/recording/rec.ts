@@ -16,7 +16,7 @@ import { 能看项目, 是教练, 是兼教练, type 谁 } from "../permissions"
 import { 文件名打码, 通知文字打码 } from "../notice-mask";
 import { 正文号打码 } from "../talk-mask";
 import { 认格式 } from "@/lib/mic-test-echo";
-import type { 组织 } from "../org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 草稿保留天, 自动删头, 自动删话, type 主题项目 } from "../rec-words";
 export { 草稿保留天, 自动删头, 没发出条件, 自动删话, 是录音编号, 录音叫法 } from "../rec-words";
 

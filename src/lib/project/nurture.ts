@@ -22,7 +22,7 @@ import { 系统建项目分配方式, type 建给自己记 } from "./self-assign
 import { 看全部 } from "../team-scope";
 import { 看已删 } from "../enterprise/soft-delete-core";
 import { 有低价记录话, 有低价记录的项目 } from "../enterprise/confirmed-payment-guard";
-import { 历史分析来源, 补建创建人, 仅记录用的 } from "./system-created";
+import { 历史分析来源, 补建创建人, 仅记录用的 } from "@/lib/project-core/system-created";
 import { 项目业务线 } from "../enterprise/assign-line";
 // 项目名用客户显名（11-19 全称选填：全称空着兜简称 / 客户编号，项目名不落成空白）
 import { 全称或显名, 显名列 } from "../enterprise/customer-title";

@@ -3,7 +3,7 @@
  * 教练给看全部；写 / 提成 / 当负责人按别的角色；电话和提成对「不参与的项目」仍藏；纯教练、纯组员行为不变。
  */
 import { describe, it, expect } from "vitest";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import {
   只读角色, 是教练, 是兼教练, 教练看全部, 能看全部, 能看项目, 能编辑项目, 能当负责人, 能领公海, 能新建和领取, 只读话of,
 } from "@/lib/enterprise/permissions";

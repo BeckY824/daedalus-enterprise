@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Segmented, Select, Space, Switch } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
-import { type 组织规则, type 节点推进范围 } from "@/lib/project/org-rules";
+import { type 组织规则, type 节点推进范围 } from "@/lib/project-core/org-rules";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 开关后果of, 改回全部项目后果 } from "@/lib/enterprise/switch-table";
 import SaveButton from "@/components/SaveButton";

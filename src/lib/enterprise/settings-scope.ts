@@ -9,7 +9,7 @@
  * 不是企业版：照老规矩账号 ADMIN 全看全改，别人只个人
  */
 import { 能改后台设置, 能进设置, 只读角色, type 谁 } from "./permissions";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 设置身份 } from "./settings-scope-data";
 
 // 纯数据（我能做什么、全公司规则、身份类型）放 settings-scope-data.ts：客户端组件只许 import 那份，不经过本文件里的受控判定（3.2 守卫）。这里转出，服务端和测试照旧从本文件取

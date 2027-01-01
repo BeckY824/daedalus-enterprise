@@ -10,8 +10,8 @@
  */
 import { 是国内, type 客户地址 } from "./customer-v2";
 import { 港澳台地名 } from "./cn-place";
-import type { 组织 } from "./org-core";
-import type { 组织部门 } from "./org-tree";
+import type { 组织 } from "@/lib/project-core/org-core";
+import type { 组织部门 } from "@/lib/project-core/org-tree";
 import type { 线 } from "./lead-assign";
 
 /** 两条业务线（各条线参与的部门、成员的内贸 / 外贸标记只认这两个） */

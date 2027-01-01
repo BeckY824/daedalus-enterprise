@@ -29,11 +29,11 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 放回公海, 领取公海项目, 改项目 } from "@/lib/project/db";
 import { 领客户带走公海项目, 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
-import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/project-core/pool-rules";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
 import { 带走一位, 还带过来的活 } from "@/lib/carry-over-db";
-import { 将回收提醒头 } from "@/lib/project/timeout";
-import { 离职转给接手人 } from "@/lib/offboard-move";
+import { 将回收提醒头 } from "@/lib/project-core/timeout";
+import { 离职转给接手人 } from "@/lib/project/offboard-move";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 补内贸线 } from "./helpers/seed-line";
 

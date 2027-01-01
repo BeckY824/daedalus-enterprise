@@ -24,7 +24,7 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员of } from "@/lib/enterprise/org-core";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 读草稿 } from "@/packs/feishu/lib/feishu-direct";
 import { 按选定分, 另一位话 } from "@/packs/feishu/lib/feishu-two-customers";
@@ -35,7 +35,7 @@ import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "@/packs/feishu/lib/feishu-write-mark";
 import { 没读出占位句, 显示原因 } from "@/lib/enterprise/feishu-raw-note";
 import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
-import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
+import { 看不到客户话 } from "@/lib/project-core/follow-needs-project-text";
 import { 撤销剩余们 } from "@/packs/feishu/lib/feishu-undo-window";
 
 const prisma = 包库("飞书");

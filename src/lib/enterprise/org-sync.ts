@@ -30,7 +30,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 丢掉的兜底键 } from "@/lib/enterprise/assign-line";
 import { 提醒关键部门名变动, type 关键名变动 } from "@/lib/enterprise/org-sync-dept-warn";
-import { 建组织, 上级设置问题, 拆角色, 合角色 } from "@/lib/enterprise/org-core";
+import { 建组织, 上级设置问题, 拆角色, 合角色 } from "@/lib/project-core/org-core";
 import { 是业务角色, 部门最多层数, type 业务角色 } from "@/lib/role-policy";
 import { 连接键, 当前联网, 读连接配置 } from "@/lib/enterprise-import/adapter";
 import { 飞书适配器 } from "@/lib/enterprise-import/feishu";

@@ -42,7 +42,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import * as 前缀件 from "./ent-batch-audit-prefix";
-import { 仅记录用来源 } from "../src/lib/project/system-created";
+import { 仅记录用来源 } from "../src/lib/project-core/system-created";
 
 const argv = process.argv.slice(2);
 const 带值参数 = ["--ids", "--undo", "--log", "--backup-dir", "--mode", "--approver", "--basis", "--fingerprint", "--exclude-ids"];

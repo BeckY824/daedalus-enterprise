@@ -5,7 +5,7 @@
  * 本线 = 条线总管理（line-viewer.ts 条线的线）看本线成员的；组员 = 我以组员身份加入了挂在这位客户上的项目（team-scope.ts 组员的客户）。
  * 判不出（市场成员相关、只看某人等）就说中性的「X 负责的客户」，不另造一套权限判断。
  */
-import { 实线下属, 全部下级, type 组织 } from "./org-core";
+import { 实线下属, 全部下级, type 组织 } from "@/lib/project-core/org-core";
 import { 条线的线, 按线范围of } from "./line-viewer";
 import { 组织范围of, 虚线只读话, 组员只读话, 创建人只读话, 创建人或同事只读话 } from "./visibility";
 import { 只看某人话, 只看某人要改话 } from "./permissions";

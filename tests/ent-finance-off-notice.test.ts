@@ -5,7 +5,7 @@ const 态 = vi.hoisted(() => ({ 开: false }));
 const 身份 = vi.hoisted(() => ({ me: { id: "fo_u1", name: "甲", role: "MEMBER" } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 身份.me }));
-vi.mock("@/lib/project/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => 态.开 }));
+vi.mock("@/lib/project-core/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => 态.开 }));
 
 import { prisma } from "@/lib/prisma";
 import { 读消息页, 读未读通知数 } from "@/app/(app)/notice-actions";

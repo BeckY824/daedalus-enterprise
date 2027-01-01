@@ -25,7 +25,7 @@ vi.mock("@/lib/enterprise/tri-state-notice", async (orig) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫, 夜扫回海批, 回海已通知键 } from "@/lib/enterprise/tri-state-db";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 读组织 } from "@/lib/enterprise/org";

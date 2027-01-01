@@ -39,10 +39,10 @@ import { 不是市场成员查重领取话, 没撞上公海话, 查重领取口�
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 清复制读法限频, 复制读法每分钟上限, 限频话 } from "@/lib/enterprise/copy-hint";
 import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 只看某人键 } from "@/lib/project-core/org-core";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 分配谁能用key } from "@/lib/enterprise/assign-use";
-import { 原负责人不能领回提示, 自己退回公海AI话 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示, 自己退回公海AI话 } from "@/lib/project-core/pool-rules";
 import { 操作步骤表 } from "@/lib/agent/howto";
 import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 /** pool-actions.ts 里的那句（"use server" 文件不导出常量） */

@@ -1,6 +1,6 @@
 import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
-import { 不进统计, 并条件 } from "@/lib/project/system-created";
+import { 不进统计, 并条件 } from "@/lib/project-core/system-created";
 import { 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project-core/import-batch";
 
 const prisma = 包库("看板");

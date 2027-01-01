@@ -32,7 +32,7 @@ import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { 仅记录用来源 } from "@/lib/project/system-created";
+import { 仅记录用来源 } from "@/lib/project-core/system-created";
 
 const 老板 = { id: "tester-id", role: "ADMIN" };
 const 总管 = { id: "director-id", role: "SALES" };

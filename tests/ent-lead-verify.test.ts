@@ -117,7 +117,7 @@ describe("企业版线索有效性验证", () => {
     });
 
     it("无效原因字数上限（M-节点-03）：字典空着自由写时默认不设，很长也收；管理员设了才拦", async () => {
-      const { 默认组织规则 } = await import("@/lib/project/org-rules");
+      const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
       const { 企业字典 } = await import("@/lib/enterprise/dict");
       await 企业字典("invalid");
       await prisma.entDictItem.updateMany({ where: { kind: "invalid" }, data: { active: false } });

@@ -10,7 +10,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 有, 能填结算, 市场管理看的下级 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 停用可看集 } from "@/lib/enterprise/offboard-scope";
 import { 分段查 } from "@/lib/sql-chunk";

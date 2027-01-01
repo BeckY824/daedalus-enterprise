@@ -22,7 +22,7 @@ vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f() }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读组织: async () => { 库.读组织++; return { 成员: new Map([["u1", { 角色们: ["sales"] }]]), 离职上级: new Map(), 停用的: new Set() }; } }));
 vi.mock("@/lib/enterprise/finance-people", async (原) => ({ ...(await 原<object>()), 指定人们: () => ["u1"], 能办: () => true }));
-vi.mock("@/lib/project/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => true }));
+vi.mock("@/lib/project-core/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => true }));
 vi.mock("@/lib/enterprise/recycle-cap", () => ({ 回收暂停们: async () => new Set(["c1"]), 能解除回收暂停: () => true }));
 vi.mock("@/lib/enterprise/project-merge-request", () => ({ 是确认人of: () => true, 跨并状态: { 待确认: "待确认", 执行中: "执行中" } }));
 

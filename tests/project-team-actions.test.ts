@@ -21,9 +21,9 @@ import { resetDb } from "./reset";
 import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 改组织规则, 预览超时回收, 记项目沟通Action, 回项目邀请 } from "@/app/(app)/projects/actions";
 import { 角色字典 } from "@/lib/project/db";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 
 let 甲: string;
 let 乙: string;

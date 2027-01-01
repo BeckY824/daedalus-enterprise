@@ -38,7 +38,7 @@ import { 读视图名单 } from "@/lib/enterprise/view-as-menu";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 三态继续持有, 三态暂缓回收, 三态让同事结束项目 } from "@/app/(app)/customers/tri-state-actions";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 
 const 人 = { 老板: "", 总管: "", 甲: "", 乙: "", 光账号: "" };

@@ -20,7 +20,7 @@ import { 客户默认分配方向 } from "./assign-direction-db";
 import { 有规矩 } from "@/lib/house-rules";
 import { 规则开着 } from "./rules";
 import { 挡分配方式 } from "./dict";
-import { 管理指定不限of, type 组织 } from "./org-core";
+import { 管理指定不限of, type 组织 } from "@/lib/project-core/org-core";
 import { 客户显名 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
 import { 暂停可指定的人 } from "./leave-manual-assign";

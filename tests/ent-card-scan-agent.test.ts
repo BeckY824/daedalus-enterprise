@@ -24,7 +24,7 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => 状态.b }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
 vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => null }));
 vi.mock("@/lib/llm", () => ({ resolveModel: async () => undefined }));
-vi.mock("@/lib/project/org-rules-store", () => ({ 生效组织规则: async () => ({ 超时回收: { 开: 状态.回收, 节点天数: {} } }) }));
+vi.mock("@/lib/project-core/org-rules-store", () => ({ 生效组织规则: async () => ({ 超时回收: { 开: 状态.回收, 节点天数: {} } }) }));
 vi.mock("@/app/(app)/customers/[id]/ai", () => ({ generateBrief: async () => ({ ok: false, error: "x" }) }));
 vi.mock("@/lib/research/stream", () => ({ 背调一次: async () => ({ ok: false, error: "x" }) }));
 vi.mock("@/lib/agent/run", () => ({

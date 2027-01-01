@@ -18,7 +18,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 加天 } from "@/lib/enterprise/tri-state";
 
 const 今天 = "2026-11-02";

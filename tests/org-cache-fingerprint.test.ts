@@ -52,7 +52,7 @@ import { 等日志齐 } from "./query-log";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 市场部门key, 市场成员key } from "@/lib/enterprise/market";
-import { 回收站副手键 } from "@/lib/enterprise/org-core";
+import { 回收站副手键 } from "@/lib/project-core/org-core";
 import { 规则 } from "@/lib/enterprise/rules-table";
 import { 忘掉跨请求记住的, 跨请求记住, 跨请求最长毫秒 } from "@/lib/request-memo";
 

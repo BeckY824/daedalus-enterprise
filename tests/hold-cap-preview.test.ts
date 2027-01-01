@@ -1,9 +1,9 @@
 /**
- * 开持有上限前的预览人数（lib/project/org-rules.ts 到上限的人数，10-30 设置页开关）：
+ * 开持有上限前的预览人数（lib/project-core/org-rules.ts 到上限的人数，10-30 设置页开关）：
  *   照存着的默认 / 每人上限算，手上 >= 上限的算到了；不限（999）的不算；没数到的人当 0 个
  */
 import { describe, it, expect } from "vitest";
-import { 到上限的人数, 默认组织规则 } from "@/lib/project/org-rules";
+import { 到上限的人数, 默认组织规则 } from "@/lib/project-core/org-rules";
 
 describe("到上限的人数", () => {
   const 公海 = { ...默认组织规则.公海, 默认上限: 20, 每人上限: { b: 5, c: 999, d: 0 } };

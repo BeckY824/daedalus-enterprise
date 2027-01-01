@@ -19,7 +19,7 @@ import { 本人不接收原因, 读本人接收表, 认一人 } from "./receive-
 import { 接收现在 } from "./receive-clock";
 import { 负责人候选 } from "@/lib/owners";
 import type { 管理员暂停种 } from "./receive-pause";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 接手问题 } from "./lead-assign";
 import { prisma } from "@/lib/prisma";
 import { 异议待手工退回 } from "./objection-core";

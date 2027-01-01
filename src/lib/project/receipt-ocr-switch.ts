@@ -1,5 +1,5 @@
 import { 新功能开着, 能力表 } from "@/lib/capability";
-import { 财务板块开着 } from "./finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 
 /**
  * 「到账截图识别」开着没有（T-1182）：财务板块开着、且这一项自己显式 true 才算开；没设 / 读不到 / 值非法一律关，默认关。

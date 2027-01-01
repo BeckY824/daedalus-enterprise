@@ -11,7 +11,7 @@ import { 分片 } from "@/lib/sql-chunk";
 import { 其他费用已迁出镜像 } from "@/packs/finance/lib/fee-other-mirror";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 开票按金额开着 } from "@/lib/project-core/invoice-by-amount-switch";
-import { 发票合计生效 } from "@/lib/project/proof-switch";
+import { 发票合计生效 } from "@/lib/project-core/proof-switch";
 import type { 费用扣口径 } from "@/lib/project-core/invoice-amount";
 import type { 开票三态 } from "@/lib/project-core/invoiced-words";
 

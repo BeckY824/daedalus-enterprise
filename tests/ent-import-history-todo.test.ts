@@ -5,14 +5,14 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 定导入待办类, 历史待补候选条件, 带销售类角色, 带销售角色 } from "@/lib/project/import-history";
+import { 定导入待办类, 历史待补候选条件, 带销售类角色, 带销售角色 } from "@/lib/project-core/import-history";
 import { 建项目 } from "@/lib/enterprise-import/project-target";
 import { 带销售角色们, 历史待补列表条件, 各人历史待补数, 发历史待补通知, 历史待补的ids, 全部历史待补的ids, 导入标记回填, 导入标记回填一次, 导入标记回填二, 导入标记回填二一次, 操作人说明 } from "@/lib/project/import-history-db";
 import { 各人待认领数, 待认领的ids } from "@/lib/project/pending-claim-db";
 import { 持有数, 各人持有数 } from "@/lib/project/db";
-import { 成员表项目数条件 } from "@/lib/project/pending-claim";
+import { 成员表项目数条件 } from "@/lib/project-core/pending-claim";
 import { 注入待认领起点, 测试卡着起点 } from "./helpers/pending-claim-start";
-import { 补建批次 } from "@/lib/project/system-created";
+import { 补建批次 } from "@/lib/project-core/system-created";
 import { 北京时刻 } from "./helpers/beijing-date";
 import { businessValueOf } from "@/lib/business-clock";
 

@@ -11,7 +11,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { getSetting } from "@/lib/settings";
-import type { 组织规则 } from "@/lib/project/org-rules";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
 
 export type 旧段 = { 起日: string; 止日: string };
 /** 去掉以后几位快进公海、最早哪天凌晨几位 */
@@ -93,7 +93,7 @@ export async function 预览连旧段(存: 驻场暂缓存档, c: 驻场暂缓�
     const { 填错影响of, 名下们 } = await import("./tri-state-onsite");
     const 影响 = 数影响(await 填错影响of(后, c, org, 现在, { 旧, 原历史: 存.历史 }));
     if (!影响) return null;
-    const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+    const 规则 = await (await import("@/lib/project-core/org-rules-store")).生效组织规则();
     const 遍 = await 读下遍(今天);
     return await 看全部(async () => {
       const ids = await 名下们(c.userId, 从旧段起(c, 旧), { poolInvalidAt: null });

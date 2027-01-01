@@ -1,7 +1,7 @@
 /** 发货单的通知：发给谁、怎么发（shipment-db.ts 用） */
 import { 查通知, 删通知们 } from "@/lib/pack-write/notice";
 import { 到卡 } from "@/lib/project/proof-card";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";

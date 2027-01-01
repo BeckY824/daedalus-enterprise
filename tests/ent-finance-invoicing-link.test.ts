@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({ 开: true, 能进: new Set<string>(["fin"]) }));
-vi.mock("@/lib/project/finance-board/switch", () => ({ 财务板块开着: () => mocks.开 }));
+vi.mock("@/lib/project-core/finance-board/switch", () => ({ 财务板块开着: () => mocks.开 }));
 vi.mock("@/lib/enterprise/permissions", () => ({ 能进开票名单: (id: string) => mocks.能进.has(id) }));
 
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";

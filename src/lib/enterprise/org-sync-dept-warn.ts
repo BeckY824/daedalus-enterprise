@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit, type Actor } from "@/lib/audit";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 丢掉的兜底键 } from "@/lib/enterprise/assign-line";
 
 /** 同步里关键部门名（线索分配按名兜底在用的）被改掉 / 删掉：新名 null = 部门被删 */

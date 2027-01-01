@@ -1,7 +1,7 @@
 "use client";
 
 import { 转走项目预览of } from "./actions";
-import { useCarryConfirm } from "./useCarryConfirm";
+import { useCarryConfirm } from "@/components/customer/useCarryConfirm";
 
 /**
  * 换客户负责人之前先问一句（企业版 D-36，2026-10-24）：客户名下的项目会跟着走，

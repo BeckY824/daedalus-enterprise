@@ -32,7 +32,7 @@ const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { .
 const 开 = async (板块: boolean, 多合同 = true) => { await 写能力开关("finance-mgmt", true); await 写能力开关("finance-board", 板块); await 写能力开关(能力表.多合同, 多合同); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关(); };
 const 读卡 = (u: 人) => 以(u, async () => {
   const p = await prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
-  const r = await 读财务挂载({ me: u as unknown as 卡上下文["me"], 规则: (await import("@/lib/project/org-rules")).默认组织规则, org: await 权限组织(), p: { ...p, customerId: 客户id } });
+  const r = await 读财务挂载({ me: u as unknown as 卡上下文["me"], 规则: (await import("@/lib/project-core/org-rules")).默认组织规则, org: await 权限组织(), p: { ...p, customerId: 客户id } });
   return r.财务板块?.卡.合同变更;
 });
 const 发 = (u: 人, amount = 120) => 以(u, () => 发起变更Action(项目id, { kind: "改金额", contractId: 合同id, amount, currency: "CNY", reason: "客户加量" }));

@@ -12,7 +12,7 @@ import { 全称或显名, 显名列 } from "./customer-title";
 import { 露出负责人, 负责人一行, 名撞说法, 撞上客户, type 名撞结论, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";
 import { 撞号结论 } from "./contact-dedupe";
 import { 有规矩 } from "@/lib/house-rules";
-import { 退回公海提示 } from "./pool-rules";
+import { 退回公海提示 } from "@/lib/project-core/pool-rules";
 import { 公海话按角色 } from "./pool-say";
 
 export type 撞到的 = { id: string; name: string; shortName: string | null; customerNo: number | null; salesOwnerId: string | null; channelOwnerId: string | null; pool: unknown; salesOwner: { name: string } | null };

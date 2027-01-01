@@ -5,16 +5,16 @@
  */
 import { 读附件, 读人员 } from "@/lib/pack-read";
 import { 发票补充们, 重号话们 } from "@/packs/finance/lib/board/proof-extra";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 原件拿得到 } from "@/packs/finance/lib/board/invoice-file";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { businessDayjs } from "@/lib/business-clock";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 能看凭证, 能写发票, 能传回款凭证, 能确认回款, 能撤销回款确认, 口径 } from "@/packs/finance/lib/proof-db";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 已开票合计of, 回款已确认, 还欠凭证, 确认后能改发票, 结算确认后不能改发票话 } from "@/lib/project-core/proof-rules";
 import { 核对话of, type 凭证卡数据, type 发票卡条, type 回款凭证项 } from "@/lib/project/proof-card";

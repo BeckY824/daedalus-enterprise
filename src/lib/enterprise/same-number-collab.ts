@@ -41,7 +41,7 @@ import { 读组织 } from "./org";
 import { 没设业务角色, 只看的人 } from "./permissions";
 import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 按能开发, 没负责人找 } from "./notice-open";
-import { 同号标题, 同号节点 } from "./same-number-mark";
+import { 同号标题, 同号节点 } from "@/lib/project-core/same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
 import { 我刚领取新建 } from "./dedupe-claim";
 import { 该交上级的原因 } from "./repeat-inquiry";

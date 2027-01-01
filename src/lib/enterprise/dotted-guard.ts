@@ -1,6 +1,6 @@
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 虚线上级只读改派, 虚线上级只读转让话 } from "./permissions";
 
 /**

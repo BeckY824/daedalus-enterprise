@@ -13,7 +13,7 @@ import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 能力 } from "@/lib/capability";
 import { 是录音编号 } from "./rec-words";
 import { 沟通录音开关键 } from "./follow-rec-list";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "./permissions";
 import type { 沟通附件 } from "./tri-state-quota";
 

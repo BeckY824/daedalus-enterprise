@@ -23,7 +23,7 @@ import { 金额遮角色, 项目金额遮 } from "./amount-mask";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 合同写 } from "@/lib/team-scope";
 import { 合同口 } from "@/packs/contract-steps";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import type { 加回标记 } from "@/lib/pack-slots";
 import { 零单补录话 } from "@/lib/project-core/contract-words";

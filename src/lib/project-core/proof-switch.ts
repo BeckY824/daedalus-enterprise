@@ -2,7 +2,7 @@ import { 新功能开着 } from "@/lib/capability";
 import { 开票按金额开着 } from "@/lib/project-core/invoice-by-amount-switch";
 import { 发票录金额, 凭证谁能传, 确认后财务能改已开票, type 凭证上传口径 } from "@/lib/project-core/voucher-defaults";
 
-export { 财务板块开着 } from "./finance-board/switch";
+export { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 
 export const 凭证键 = "finance-proof";
 

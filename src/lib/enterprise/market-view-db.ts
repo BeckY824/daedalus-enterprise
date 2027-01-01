@@ -12,7 +12,7 @@ export { 隔级才看得到 }; // 项目详情 load.ts 从这里取，和 被遮
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
-import { 初判代判者, 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, 实线下属, type 组织 } from "./org-core";
+import { 初判代判者, 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, 实线下属, type 组织 } from "@/lib/project-core/org-core";
 import { 并入留下项目 } from "./visibility";
 import { 停用直属下属们 } from "./offboard-scope";
 import { 读离职交接自, 读离职交接批, 带交接痕 } from "./offboard-trace";

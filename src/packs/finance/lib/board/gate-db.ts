@@ -1,6 +1,6 @@
 /** 首款 / 结清两道拦、节点必填要的财务数据（T-1056）。总开关关着第一行就返回，新表一行不读 */
 import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 订单展示金额含来源, 订单金额列of } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project-core/settle-switch";

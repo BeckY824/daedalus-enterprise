@@ -1,6 +1,6 @@
 /**
  * 财务板块往「节点必填」里加的项和免的项（T-1056）。纯规则，界面也引，不碰库；required.ts 只在三处调这里，后面各单不用再改它。
- * 加一项：在自己那行注释下面登记目录，判法写进 判们；要的数据加进 财务必填数据，由 gate-db.ts 的 读财务必填 读。
+ * 加一项：在 project-core/required-catalog.ts 的 财务必填项们 自己那行注释下面登记目录，判法写进这里的 判们；要的数据加进 财务必填数据，由 gate-db.ts 的 读财务必填 读。
  * 总开关关着时不读库、数据里没有「财务」：加的项一律算齐（配过也不拦），免的项照旧要。
  * 目录里加了项，设置页「节点必填」就会列出来：要在 settings/seg/Advance.tsx 按总开关藏。
  */
@@ -8,16 +8,12 @@ import { 新功能开着 } from "@/lib/new-feature-gate";
 import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 是首款节点 } from "@/lib/project-core/first-pay-node";
 import { 首款不要回款, type 免查数据 } from "./gate-rules";
+import { 财务必填项们, type 财务必填项 } from "@/lib/project-core/required-catalog";
+
+export { 财务必填项们, type 财务必填项 };
 
 export type 财务必填数据 = 免查数据 & { 有建议价?: boolean; 建议价只提醒?: boolean; 建议价免?: boolean; 自提?: boolean; 订单确认?: boolean };
 
-export const 财务必填项们 = [
-  // —— 建议成交价 ——
-  { key: "建议成交价", 叫法: "参考底价", 说明: "财务填了参考底价和是谁报的价" },
-  // —— 平台单 ——
-  // —— 发货 ——
-] as const satisfies readonly { key: string; 叫法?: string; 说明: string }[];
-export type 财务必填项 = (typeof 财务必填项们)[number]["key"];
 
 const 判们: Record<财务必填项, (d: 财务必填数据) => boolean> = {
   // —— 建议成交价 ——

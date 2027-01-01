@@ -33,9 +33,9 @@ import LeadsView from "@/app/(app)/leads/LeadsView";
 import ProjectsView from "@/app/(app)/projects/ProjectsView";
 import { 第一个节点 } from "@/lib/project-core/nodes";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { dayjs } from "@/lib/utils";
-import { 公海线索先领取话 } from "@/lib/enterprise/pool-rules";
+import { 公海线索先领取话 } from "@/lib/project-core/pool-rules";
 
 let 甲: string;
 let 乙: string;

@@ -6,7 +6,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 type 库 = 只读库<"project" | "projectNodeLog">;
 

@@ -17,7 +17,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { 无负责人占位邮箱, 不掉公海的状态 } from "@/lib/pool";
 import { 恢复进公海理由 } from "@/lib/offboard-db";
 import { 能进公海的阶段 } from "@/lib/project/db";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "./pool-link";
 import { 有同事在推的客户 } from "./colleague-projects";

@@ -4,7 +4,7 @@
  * 业务线 = 同事自己所在的业务线（EntMember.line），不是项目标签；团队 = 这位上级 + 全部下级（实线加经虚线到得了的）。
  * 没设业务线（两边都做）的人内贸、外贸都算。多样 = 并集。
  */
-import { 全部下级, type 组织 } from "@/lib/enterprise/org-core";
+import { 全部下级, type 组织 } from "@/lib/project-core/org-core";
 
 export const 业务线参数 = { dom: "内贸", intl: "外贸" } as const;
 export type 线键 = keyof typeof 业务线参数;

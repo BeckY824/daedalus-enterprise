@@ -26,7 +26,7 @@ vi.mock("@/lib/project/db", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 读组织规则, 条件存组织规则 } from "@/lib/project/org-rules-store";
+import { 读组织规则, 条件存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 预览回退Action, 回退上一版Action } from "@/app/(app)/settings/revert-trial-actions";
 

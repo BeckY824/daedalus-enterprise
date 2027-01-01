@@ -30,7 +30,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/enterprise/lead-assign";
 import { 待补数们, 作废补位, 记补位 } from "@/lib/enterprise/invalid-makeup";
 import { 超时转扫一遍, 超时转生效key, 超时通知种类, 改链若持有人是 } from "@/lib/enterprise/reply-overdue";
-import { 是超时自动转痕, 放弃转理由 } from "@/lib/project/timeout";
+import { 是超时自动转痕, 放弃转理由 } from "@/lib/project-core/timeout";
 import {
   放弃线索, 放弃资格, 认放弃原因, 新分配时刻, 放弃原因们, 走判无效话, 本月用过话, 放弃通知种类, 在放弃窗口, 放弃资格明细, 不给放弃话,
   我能放弃的, 首页放弃最多, 放弃被异议拦话,

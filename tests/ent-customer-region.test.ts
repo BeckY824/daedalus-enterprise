@@ -7,7 +7,7 @@ import { describe, it, expect } from "vitest";
 import {
   客户区域of, 区域定线, 区域of, 区域线of, 按区域分配, 按区域分配of, 去掉销售管理, 区域定线说明, 区域未填提示,
 } from "@/lib/enterprise/customer-region";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 
 const 址 = (addrCountry: string | null, addrProvince: string | null = null, addrCity: string | null = null, addrDistrict: string | null = null) =>
   ({ addrCountry, addrProvince, addrCity, addrDistrict });

@@ -26,12 +26,12 @@ import { 卡点看板 } from "@/lib/project/blocker";
 import { 负责人条件, 回收条们, 按节点数, 排卡点分布, 算回款 } from "@/lib/project/review-extras";
 import { 将回公海of, 缺沟通of, 卡点分布of, 复盘概况of, 按人异常of, 超时未跟项目of } from "@/packs/board/lib/review-extras-db";
 import { 排原因行 } from "@/lib/project-core/blocker-rules";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 存组织规则 } from "@/lib/project/org-rules-store";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
-import { 仅记录用来源, 历史分析来源 } from "@/lib/project/system-created";
+import { 仅记录用来源, 历史分析来源 } from "@/lib/project-core/system-created";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 import { setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 

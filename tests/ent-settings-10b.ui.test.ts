@@ -12,7 +12,7 @@ let browser: Browser, 卡包: string, 页包: string;
 beforeAll(async () => {
   卡包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import C from '@/app/(app)/settings/ProjectSettingsTab';import {默认组织规则} from '@/lib/project/org-rules';
+    import C from '@/app/(app)/settings/ProjectSettingsTab';import {默认组织规则} from '@/lib/project-core/org-rules';
     window.__render=(开)=>createRoot(document.getElementById('root')).render(<App><C 成员={[]} value={{角色们:[],类别们:[],组织规则:{...默认组织规则,超时回收:{...默认组织规则.超时回收,开}},企业选项:null,持有:{},提成比例:null,能改提成比例:false,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></App>);`);
   页包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';

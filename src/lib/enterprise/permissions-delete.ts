@@ -6,7 +6,7 @@ import { 是系统管理员, 只读角色, 只看的人, 有, 老, 老板, 查�
 import { 策略表开关 } from "./policy-table";
 import { 新功能开着 } from "@/lib/new-feature-gate";
 import { 能力表 } from "@/lib/capability-data";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 /**
  * 软删（客户、联系人、项目、线索、沟通记录进回收站）：系统管理员；销售、销管、渠运删自己负责的（V3.5.1）。

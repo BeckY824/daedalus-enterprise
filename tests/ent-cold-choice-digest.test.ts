@@ -14,7 +14,7 @@ import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒, 汇总文字 } from "@/lib/enterprise/tri-state-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 注入开关读取 } from "@/lib/capability";
 import { 冷项目三选一开关, 冷项目继续跟, 冷日of } from "@/lib/enterprise/cold-choice";

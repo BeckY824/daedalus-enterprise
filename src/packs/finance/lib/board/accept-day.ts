@@ -22,7 +22,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只看换话 } from "@/lib/enterprise/permissions";
 import { 能管项目 } from "@/lib/project/db";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 记阶段事件在, 撤验收事件在, 重算验收事件在, 清验收事件在 } from "@/packs/finance/lib/board/stage-db";
 
 const prisma = 包库("财务");

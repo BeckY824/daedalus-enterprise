@@ -10,8 +10,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 
 // 确认交接读完那一行之后、进事务之前插一脚：模拟两个人同时点
 const 插 = vi.hoisted(() => ({ 做: null as null | (() => Promise<unknown>) }));
-vi.mock("@/lib/project/org-rules-store", async (原) => {
-  const m = await 原<typeof import("@/lib/project/org-rules-store")>();
+vi.mock("@/lib/project-core/org-rules-store", async (原) => {
+  const m = await 原<typeof import("@/lib/project-core/org-rules-store")>();
   return { ...m, 生效组织规则: async (...a: Parameters<typeof m.生效组织规则>) => { const f = 插.做; 插.做 = null; if (f) await f(); return m.生效组织规则(...a); } };
 });
 import { prisma } from "@/lib/prisma";

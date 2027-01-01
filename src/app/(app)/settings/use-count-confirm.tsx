@@ -9,7 +9,7 @@
  */
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 预览超时回收 } from "@/app/(app)/projects/actions";
-import { 是不限, type 组织规则, type 规则改动 } from "@/lib/project/org-rules";
+import { 是不限, type 组织规则, type 规则改动 } from "@/lib/project-core/org-rules";
 import type { 看到的规则 } from "@/lib/project/org-rules-merge";
 
 type 存的结果 = { ok: boolean; error?: string };

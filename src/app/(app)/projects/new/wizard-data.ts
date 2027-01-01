@@ -1,9 +1,9 @@
 import { 负责人候选 } from "@/lib/owners";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 有规矩 } from "@/lib/house-rules";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 企业版字典 } from "@/lib/project-core/nodes";
-import { 计时起点, 节点超时天数, 超时回收在跑 } from "@/lib/project/timeout";
+import { 计时起点, 节点超时天数, 超时回收在跑 } from "@/lib/project-core/timeout";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 渠道口 } from "@/packs/channel-steps";
 import { 本人线of } from "@/lib/enterprise/assign-direction-db";

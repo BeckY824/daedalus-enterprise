@@ -25,8 +25,8 @@ import { 公海评级开着, 公海评级开关key } from "@/lib/enterprise/pool
 import { 新建限角色开着, 新建限角色开关key } from "@/lib/enterprise/create-roles-switch";
 import { 教练范围开关key } from "@/lib/enterprise/coach-scope";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
-import { 规整组织规则, 到上限的人数, type 组织规则 } from "@/lib/project/org-rules";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
+import { 规整组织规则, 到上限的人数, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 组织规则改动 } from "@/lib/project/org-rules-diff";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 算持有 } from "@/lib/project/db";

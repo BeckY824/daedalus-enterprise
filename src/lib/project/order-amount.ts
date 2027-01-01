@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
-import { 历史成交无合同的, 是历史成交无合同 } from "./system-created";
+import { 历史成交无合同的, 是历史成交无合同 } from "@/lib/project-core/system-created";
 import { 别币种们 } from "@/lib/project-core/contracts";
 import { 合同行排除of, 取带合同的项目们 } from "@/lib/project-core/contracts-sql";
 

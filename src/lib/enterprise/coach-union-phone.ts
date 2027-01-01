@@ -12,7 +12,7 @@
 import { 分片 } from "@/lib/sql-chunk";
 import { prisma } from "@/lib/prisma";
 import { 是兼教练们 } from "@/lib/role-policy";
-import { 管理员类别们of, type 组织 } from "./org-core";
+import { 管理员类别们of, type 组织 } from "@/lib/project-core/org-core";
 import { 市场部门key, 市场成员key, 市场相关客户 } from "./market";
 
 /** 放行集合：Set 或「全放行」（规则关着时别的角色不限定） */

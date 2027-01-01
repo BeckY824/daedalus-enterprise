@@ -50,7 +50,7 @@ import { 都等齐, 是连接探测 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import PoolPage from "@/app/(app)/pool/page";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

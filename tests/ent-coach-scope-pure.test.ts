@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 process.env.CRM_ENTERPRISE = "1";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 import { 填教练范围, 解教练范围名单, 教练范围人们, 教练看得到负责人, 教练结项修正, 教练名单内项目, AI范围注, 能加进教练名单, 名单展开后人数, 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import { 能看项目, 能看全部, 兼看全部, 兼读全部, 教练看全部 } from "@/lib/enterprise/permissions";
 import { 组织范围of, 回显可见 } from "@/lib/enterprise/visibility";

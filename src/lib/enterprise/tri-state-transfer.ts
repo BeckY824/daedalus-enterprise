@@ -9,7 +9,7 @@
  * 撤销时在状态留痕记一行（记撤销转让），第二次起那行方式记「撤销转让·计次」，算次数时当成一次不归零的转让（撤销计次们）
  */
 import type { Prisma } from "@/generated/prisma";
-import { 规整组织规则, type 三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 规整组织规则, type 三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { BUSINESS_KEY, mergeBusiness, 企业版锁定, 企业版默认业务 } from "@/lib/business-config";
 import { beijingDay } from "@/lib/business-clock";

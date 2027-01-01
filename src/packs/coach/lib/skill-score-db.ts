@@ -23,7 +23,7 @@ import { 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能给他打, 能被打分, 有能打的直属上级 } from "@/packs/coach/lib/skill-score-who";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 能看教练台, 我带的人, type 带人来源 } from "@/packs/coach/lib/coach-desk";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";

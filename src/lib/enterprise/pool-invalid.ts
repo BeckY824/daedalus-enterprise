@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
-import { 无效跳过话 } from "./pool-rules";
+import { 无效跳过话 } from "@/lib/project-core/pool-rules";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 

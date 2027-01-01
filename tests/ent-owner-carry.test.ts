@@ -27,8 +27,8 @@ vi.mock("@/lib/enterprise/field-perm", async (原) => {
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
-vi.mock("@/lib/project/org-rules-store", async (原) => {
-  const 真 = await 原<typeof import("@/lib/project/org-rules-store")>();
+vi.mock("@/lib/project-core/org-rules-store", async (原) => {
+  const 真 = await 原<typeof import("@/lib/project-core/org-rules-store")>();
   return {
     ...真,
     生效组织规则: async () => {
@@ -59,7 +59,7 @@ import { toggleTask, completePlan, saveTask, deleteTask, savePlan, deletePlan } 
 import { 交接客户, 交接项目, 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 停用分拣 } from "@/lib/offboard-db";
-import { 离职放进公海 } from "@/lib/offboard-move";
+import { 离职放进公海 } from "@/lib/project/offboard-move";
 import { 暂不分配提示 } from "@/lib/project/after-create-assign";
 import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/project/db";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
@@ -68,8 +68,8 @@ import { 只读角色话 } from "@/lib/enterprise/permissions";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 放进公海, 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 放回公海, 改项目, 领取公海项目, 公海超时收回 } from "@/lib/project/db";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 公海规则, 客户在公海项目不单领提示, 客户在公海找销管提示, 进公海关待办尾, 无效客户项目不能转提示 } from "@/lib/enterprise/pool-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 公海规则, 客户在公海项目不单领提示, 客户在公海找销管提示, 进公海关待办尾, 无效客户项目不能转提示 } from "@/lib/project-core/pool-rules";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 给客户建项目, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";

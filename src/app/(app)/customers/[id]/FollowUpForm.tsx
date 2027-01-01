@@ -45,12 +45,12 @@ import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条�
 import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
-import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
+import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 自动推进话of } from "@/lib/project-core/auto-advance-text"; import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver"; import { 原约提示, 清掉约话, useAdopted约 } from "@/components/OldAppointment";
 import { 顺排附带, type 顺排选 } from "@/lib/follow-next-plan";
 import { AI计划行, 顺排下次跟进 } from "./NextPlanPick";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
-import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
+import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project-core/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy"; import { 登录失效话 } from "@/lib/login-expired"; import { 认动作错, 给人看的错 } from "@/lib/action-error";
 import { 本人改沟通过时话, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";

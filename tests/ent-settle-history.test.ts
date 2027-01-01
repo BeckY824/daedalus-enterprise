@@ -27,7 +27,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 填结算, 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
 import { 存项目底价 } from "@/packs/finance/lib/commission-db";
-import { 历史成交无合同来源 } from "@/lib/project/system-created";
+import { 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 订单展示金额含来源 } from "@/lib/project/order-amount";
 import { 分档, 写入, 迁移动作, 迁移撤回动作, type 名单文件 } from "@/packs/finance/lib/settle-history";
 import { 跑迁移, 跑撤回, 跑核对 } from "@/packs/finance/lib/settle-history-run";

@@ -19,7 +19,7 @@ import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读附言 } from "@/lib/enterprise/reject-reason";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
-import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move"; import { 人退回录音通知 } from "@/lib/enterprise/recording/rec-notice";
+import { 离职转给接手人, 离职放进公海 } from "@/lib/project/offboard-move"; import { 人退回录音通知 } from "@/lib/enterprise/recording/rec-notice";
 import { 交接卡点 } from "@/lib/project/blocker";
 import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 原归项目, 按人留组 } from "@/lib/enterprise/keep-in-team";
@@ -34,7 +34,7 @@ import { 留别线话, 换成本人话 } from "@/lib/enterprise/owner-same-line-
 import { 持有上限起点, 整批核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 尽力读名单, type 接手名单 } from "./handover-taken-list";
 import { 待审核, 待确认, 了结, 读ids, 分线全部 } from "@/lib/enterprise/handover-db";

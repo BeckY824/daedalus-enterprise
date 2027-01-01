@@ -6,8 +6,8 @@
 import { describe, it, expect } from "vitest";
 import { 回公海文案, 预演回收日 } from "@/lib/enterprise/recycle-text";
 import { dayjs } from "@/lib/utils";
-import { 超时回收日 } from "@/lib/project/timeout";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 超时回收日 } from "@/lib/project-core/timeout";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 
 const 今 = "2026-10-30T10:00:00+08:00";
 

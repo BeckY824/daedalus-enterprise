@@ -21,7 +21,7 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 是音频 } from "@/lib/attachment-rules";
-import { 直属上级of, 虚线上级of, type 组织 } from "@/lib/enterprise/org-core";
+import { 直属上级of, 虚线上级of, type 组织 } from "@/lib/project-core/org-core";
 import { 加精写 } from "@/lib/team-scope";
 import { 教练范围人们 } from "@/lib/enterprise/coach-scope";
 import { 有业务角色, 是系统管理员, 能改后台设置, 只读角色, 是教练, 只读角色话, type 谁 } from "@/lib/enterprise/permissions";

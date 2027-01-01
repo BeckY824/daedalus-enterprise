@@ -6,7 +6,7 @@
  *   - 新建入口 P2-1：新建线索弹窗的联系人电话存规整值（企业版）
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { 建组织, 填组织设置, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, 填组织设置, type 组织 } from "@/lib/project-core/org-core";
 import { 能看项目, 能管公海 } from "@/lib/enterprise/permissions";
 import { 组织范围of } from "@/lib/enterprise/visibility";
 import { 能更正提成, 能填底价, 能改提成 } from "@/packs/finance/lib/commission-db";

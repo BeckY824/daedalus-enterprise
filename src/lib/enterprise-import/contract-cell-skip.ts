@@ -4,7 +4,7 @@
  */
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 合同格有合同话 } from "../project/contract-card";
-import { 财务板块开着 } from "../project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 项目口 } from "@/packs/project-steps";
 import { 要走改合同话 } from "@/lib/project-core/settle-words";
 

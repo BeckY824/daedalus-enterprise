@@ -1,7 +1,7 @@
 /** 只因市场下级（含隔级）建过项目才看得到的客户（T-0527）：服务端用，单独成文件，别让 permissions.ts 经 offboard-scope.ts 把 team-scope 带进客户端依赖图 */
 import { 本线建的客户条件, 条线范围of } from "./line-viewer";
-import { 实线下属 } from "./org-core";
-import type { 组织 } from "./org-core";
+import { 实线下属 } from "@/lib/project-core/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 现在的限定, 仅创建人看得到的 } from "@/lib/team-scope";
 import { 市场相关客户 } from "./market";
 import { 分段查 } from "@/lib/sql-chunk";

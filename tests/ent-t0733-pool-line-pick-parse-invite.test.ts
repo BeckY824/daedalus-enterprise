@@ -95,7 +95,7 @@ beforeAll(async () => {
     await raw.entCustomerMerge.create({ data: { kind: "联系人", fromId: "x", intoId: 人.id, byUserId: 老板, fromName: "并掉的人", detail: "{}" } });
   }
   const { setSetting } = await import("@/lib/settings");
-  const { 系统管理员标记键 } = await import("@/lib/enterprise/org-core");
+  const { 系统管理员标记键 } = await import("@/lib/project-core/org-core");
   await setSetting(系统管理员标记键, [线老板]);
   项目 = (await raw.project.create({ data: { name: "搜测项目", customerId: 自己的, ownerId: 内销, creatorId: 内销 } })).id;
   忘掉企业版范围();

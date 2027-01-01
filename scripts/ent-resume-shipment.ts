@@ -13,7 +13,7 @@ import { basename, dirname, join } from "node:path";
 import { prisma } from "@/lib/prisma";
 import { 载入能力开关 } from "@/lib/capability-store";
 import { 包停了 } from "@/lib/packs-off";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 查补发货单, 补一张发货单 } from "@/packs/finance/lib/board/resume-shipment";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 

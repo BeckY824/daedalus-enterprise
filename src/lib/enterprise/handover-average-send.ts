@@ -11,7 +11,7 @@ import { 撞了, type 待确认行 } from "@/lib/enterprise/handover-clash";
 import { 待确认, 离职范围of, 是分线行, 离职盖住的客户 } from "@/lib/enterprise/handover-db";
 import { 离职前了结旧转让, 旧转让作废通知, type 了结掉的 } from "@/lib/enterprise/offboard-void";
 import { 权限组织 } from "@/lib/enterprise/org";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 客户冷却问题, 客户冷却表, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";

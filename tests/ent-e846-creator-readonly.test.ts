@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 能看项目, 能编辑项目, 能转让项目, 创建人只读看, type 权限项目 } from "@/lib/enterprise/permissions";
 

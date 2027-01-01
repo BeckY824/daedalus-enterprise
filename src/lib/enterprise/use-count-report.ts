@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { 只读跑固定SQL, type 固定SQL } from "@/lib/read-pool";
 import { 权限组织 } from "./org";
 import { 是系统管理员, 能进设置 } from "./permissions";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 功能中文名 } from "./use-count-names";
 import { 周数选项, 默认周数, 状态们, type 功能使用结果, type 功能使用行 } from "./use-count-weeks";
 

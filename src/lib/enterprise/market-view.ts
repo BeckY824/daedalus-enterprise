@@ -14,7 +14,7 @@
  */
 import { 冷却起点 } from "./pool-cooldown";
 import { 停用建项目条件 } from "./offboard-creator";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 只看的人, 看得到的全部下级, 是市场角色, 能看全部, 只读角色 } from "./permissions";
 
 export type 市场视角 = "市场成员" | "市场管理";

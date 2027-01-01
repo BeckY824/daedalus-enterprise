@@ -30,14 +30,14 @@ import { 挑不到原因, 待分配链接 } from "./await-assign-core";
 import { 在一轮里, 记或发, 列项, type 汇总种 } from "./digest-round";
 import { notify } from "./notify";
 import { 定时分配令牌 } from "./scheduled-assign-token";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 短时刻 } from "@/lib/project-core/time-fields";
 import { 定时分出去 } from "@/app/(app)/leads/assign-actions";
 import type { SessionUser } from "@/lib/auth";
 import type { 组织 } from "./org";
 import { 能分配 } from "./lead-assign";
 import { 只读角色 } from "./permissions";
-import { 是系统管理员of } from "./org-core";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 /** 后台执行时的操作人：「系统」（同超时回收，QA #16）。不是真账号，留痕显示「系统」 */

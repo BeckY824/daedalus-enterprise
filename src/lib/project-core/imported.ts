@@ -7,7 +7,7 @@
  * 不认 Project.importBatch（补建潜客项目、仅记录用补建也会带批次名）、不用全库为 0 的 Project.importedAt。
  * 本文件纯函数不碰 prisma，客户端组件可引；查库在 imported-db.ts。
  */
-import { 历史分析来源, 历史成交无合同来源 } from "./system-created";
+import { 历史分析来源, 历史成交无合同来源 } from "@/lib/project-core/system-created";
 
 /** Project.source 里属于导入 / 历史回填的取值（重复咨询、仅记录用是系统内自建的，不算导入） */
 export const 导入项目来源们 = [历史分析来源, 历史成交无合同来源] as const;

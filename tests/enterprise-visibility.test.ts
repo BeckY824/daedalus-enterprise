@@ -32,7 +32,7 @@ vi.mock("@/lib/prisma", async () => {
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围, 组织范围of, 企业版范围 } from "@/lib/enterprise/visibility";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import { 只读客户, 读的我, 限定条件, 看得到, 只读话, 虚线只读的, 只读错误 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 虚线只读话 } from "@/lib/enterprise/visibility";

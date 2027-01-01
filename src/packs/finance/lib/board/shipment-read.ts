@@ -10,7 +10,7 @@ import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";
 import { 发货停了, 待办条件 } from "@/packs/finance/lib/board/shipment-gate";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";

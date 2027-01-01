@@ -24,7 +24,7 @@ import { 规整判定 } from "@/components/FollowMeaningLine";
 import { saveFollowUp, 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 沟通判定须知 } from "@/app/(app)/follow-method-actions";
-import { 沟通项目在公海话 } from "@/lib/project/follow-needs-project-text";
+import { 沟通项目在公海话 } from "@/lib/project-core/follow-needs-project-text";
 
 describe("判沟通无意义（一期判据：不足 4 个字）", () => {
   it("太短、空 = 无意义，带还差几个字；有效的、占位词、只有链接不算无意义", () => {

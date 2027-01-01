@@ -26,8 +26,8 @@ import { 字典of } from "@/lib/project-core/stage-dict";
 import { 按预计成交排 } from "@/lib/project-core/project-fields";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 名单链接, 名单键们, 不点开键, type 名单键 } from "@/packs/channels/lib/channel-stats";
-import { 存组织规则 } from "@/lib/project/org-rules-store";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 存组织规则 } from "@/lib/project-core/org-rules-store";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { dayjs } from "@/lib/utils";
 import { 旧读项目列表 } from "./project-list-old";
 

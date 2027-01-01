@@ -49,7 +49,7 @@ beforeAll(async () => {
     import Projects from '@/app/(app)/projects/ProjectsView';
     import {BusinessProvider} from '@/lib/business-client';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import {看板工具位} from '@/app/(app)/customers/board-slot';
+    import {看板工具位} from '@/components/customer/board-slot';
     window.__去=[];
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期';
     const row=(i,node)=>({id:'p'+i,name:长+i,customerId:'c'+i,customerName:长,ownerId:'u'+(i%2),ownerName:'王'+i,phase:'线索',node,result:null,exceptionCategory:null,exceptionReason:null,pooled:false,amount:1234567,currency:'CNY',updatedAt:new Date().toISOString()});
@@ -60,7 +60,7 @@ beforeAll(async () => {
     // 每次画都是新的一屏（新的数组，同服务端换了一屏）；o.数 = 第一列一共几个
     const 造每列列=(数=25)=>[{...五列[0],名:'线索',数,行:Array.from({length:20},(_,i)=>row(100+i,'潜客培育'))},...五列.slice(1).map(c=>({...c}))];
     window.__再看={ok:true,行:Array.from({length:5},(_,i)=>row(120+i,'潜客培育')),总:25};
-    // o.工具位：照客户页那样在上面给一条筛选行、右端留一格（customers/board-slot.ts），看板的按钮和提示画进去
+    // o.工具位：照客户页那样在上面给一条筛选行、右端留一格（components/customer/board-slot.ts），看板的按钮和提示画进去
     window.__画=(阶段,能分,企,o={})=>{if(o.工具位&&!document.getElementById('slot'))document.getElementById('root').insertAdjacentHTML('beforebegin',"<div class='list-bar'><span class='list-bar-gap'></span><div class='list-bar-end' id='slot'></div></div>");return (window.__root||=createRoot(document.getElementById('root'))).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><看板工具位.Provider value={o.工具位?document.getElementById('slot'):undefined}>
       <Projects 行={o.同批?五列.map(c=>c.行[0]):o.每列?[]:o.公海?[{...row(4,'线索推进'),pooled:true,客户在公海:true},{...row(5,'线索推进'),pooled:true}]:o.已分?行.map((r,i)=>i===0?{...r,已分给销售:true,...(o.能转?{能转让:true}:{})}:r):o.下一步?行.map((r,i)=>({...r,能改下一步:i!==0,下一步墙钟:o.下一步空&&i===1?null:[(+r.updatedAt.slice(0,4)+70)+'-12-31 08:30',(+r.updatedAt.slice(0,4)-30)+'-01-01 09:30',(+r.updatedAt.slice(0,4)+70)+'-06-01 08:30'][i]})):o.空?[]:o.只看?行.map((r,i)=>i===0?{...r,只看进度:true,...(o.只看重复?{重复咨询:true}:{})}:r):行} 列={o.每列?造每列列(o.数):o.看板?五列:[]} 每列={o.每列?{}:undefined} 要的页={o.要的页} 总数={o.空?0:o.公海?2:行.length} 页={1} 每页={20} users={o.单人?[{id:'u0',name:'王0',email:'a'}]:[{id:'u0',name:'王0',email:'a'},{id:'u1',name:'王1',email:'b'}]} filters={{keyword:o.搜||'',ownerId:'',pool:'',phase:o.phase||''}} 阶段={阶段?'线索':undefined} 线索分配开着={!!能分} 能自动分配={!!能分} 能分公海客户项目={!!o.管公海} 企业版={!!企} 存下一步={async()=>({ok:true})} 要下一步={!!o.下一步} 客户页={!!o.客户页} 待交接={o.客户页?2:null} 换回客户列表={!!o.换回} 项目视图={!!o.项目视图} 市场={o.市场?{视角:'市场管理',创建人们:[]}:undefined} 待分配={o.待分配?{条数:2,最早:null}:undefined} 能新建客户={!!o.能新建客户} 能新建={o.能新建!==false} 标题={o.换回?'客户':undefined}/>
     </看板工具位.Provider></BusinessProvider></App>);};

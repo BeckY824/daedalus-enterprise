@@ -24,7 +24,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/enterprise/lead-assign";
 import { 注入授权读取, type 授权状态 } from "@/lib/capability";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 是超时自动转痕, 算回收起点的留痕, 系统 } from "@/lib/project/timeout";
+import { 是超时自动转痕, 算回收起点的留痕, 系统 } from "@/lib/project-core/timeout";
 import * as 豁 from "@/lib/enterprise/lead-giveup";
 import { 设豁免次数 } from "@/app/(app)/settings/exempt-actions";
 import { 设规则 } from "@/app/(app)/settings/org-actions";

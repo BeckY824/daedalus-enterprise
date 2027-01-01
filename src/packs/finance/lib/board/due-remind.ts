@@ -23,7 +23,7 @@ import { getSetting, setSetting, 没有才存设置原文 } from "@/lib/settings
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
+import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 北京日, 下一天, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
@@ -31,7 +31,7 @@ import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 到期记号键前缀, 清空已读时刻 } from "@/lib/enterprise/notify";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 发货卡落点 } from "@/lib/project/finance-board/states";
 import { 发货停了 } from "@/packs/finance/lib/board/shipment-gate";
 import { 岗位人, 代收因, 去哪设话 } from "@/packs/finance/lib/board/shipment-notify";

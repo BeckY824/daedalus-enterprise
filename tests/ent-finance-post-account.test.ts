@@ -24,7 +24,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 能标已开票, 能填结算, 在财务名单, 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 存指定人, 能办, 指定人们 } from "@/lib/enterprise/finance-people";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 读成员 } from "@/packs/feishu/lib/feishu-identity";
 import { 能被看 } from "@/lib/enterprise/view-as";
 import { 按成员id读 } from "@/packs/feishu/lib/feishu-identity";

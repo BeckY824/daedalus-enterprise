@@ -35,9 +35,9 @@ import { 销售初判, 能拍板, 市场复核, 待我复核的 } from "@/lib/pr
 import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
 import { 读组织于, 市场复核要读的, 建组织 } from "@/lib/enterprise/org";
 import { 市场分配进验证理由, 算市场分给销售, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
-import { 补建创建人, 补建批次, 补建的, 不算补建, 是补建, 仅记录用来源 } from "@/lib/project/system-created";
+import { 补建创建人, 补建批次, 补建的, 不算补建, 是补建, 仅记录用来源 } from "@/lib/project-core/system-created";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 
 type 人 = { id: string; name: string; role: string };
@@ -349,7 +349,7 @@ describe("V 判无效交市场复核：收通知的 = 能拍板的", () => {
       ],
       [],
     );
-    const { 市场复核人们 } = await import("@/lib/enterprise/org-core");
+    const { 市场复核人们 } = await import("@/lib/project-core/org-core");
     expect(市场复核人们(org, { creatorId: "gone", ownerId: "s" })).toEqual(["mm"]);
     expect(市场复核人们({ ...org, 无主线索复核人: "s" }, { creatorId: "system", ownerId: "s" })).toEqual(["dir"]);
     expect(市场复核人们({ ...org, 无主线索复核人: "mm" }, { creatorId: "system", ownerId: "s", customer: { creator: null } })).toEqual(["mm"]);

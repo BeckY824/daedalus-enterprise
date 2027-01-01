@@ -20,9 +20,9 @@ export type 统计用项目 = {
   市场判?: "合格" | "不合格" | null;
   /** 项目创建时间：按时间段（本月 / 本季 / 自定义）算列表统计时用（2D），不给只进「全部」 */
   createdAt?: Date;
-  /** 补建的（老客户补的潜客培育，project/system-created.ts）：不是这段时间新建的，分档的「关联项目」不算它，「全部」照算、只是不进两个转化率 */
+  /** 补建的（老客户补的潜客培育，project-core/system-created.ts）：不是这段时间新建的，分档的「关联项目」不算它，「全部」照算、只是不进两个转化率 */
   补建?: boolean;
-  /** 待认领（project/pending-claim.ts，E-564）：11-17 补建批次里没人接手的。不进任何一格统计，只在 渠道统计.待认领 里单列个数 */
+  /** 待认领（project-core/pending-claim.ts，E-564）：11-17 补建批次里没人接手的。不进任何一格统计，只在 渠道统计.待认领 里单列个数 */
   待认领?: boolean;
   /** 建项目时落在哪个阶段（建项目那条节点日志的 toPhase）；不给当「线索」——手动建、线索转项目、向导都从线索起 */
   起步阶段?: string;
@@ -99,7 +99,7 @@ export type 看板项目 = {
   /** 金额待核（待核算数 判过、遮着的不给）：照旧计入成交额，只数单数 */
   amountPending?: boolean;
   createdAt: Date;
-  /** 补建的（老客户补的潜客培育，project/system-created.ts）：不是这段时间新建的，分档（本月 / 本季 / 自定义）的「总线索」不算它，「全部」照算、只是不进两个转化率 */
+  /** 补建的（老客户补的潜客培育，project-core/system-created.ts）：不是这段时间新建的，分档（本月 / 本季 / 自定义）的「总线索」不算它，「全部」照算、只是不进两个转化率 */
   补建?: boolean;
   /** EntLeadVerify.verdict；没有那一行 = null（当没判） */
   判定: string | null;

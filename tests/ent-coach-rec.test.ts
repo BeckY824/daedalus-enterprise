@@ -15,7 +15,7 @@ import {
 } from "@/lib/enterprise/recording/rec";
 import { 签取文件地址, 验取文件签名, 取文件有效秒 } from "@/lib/enterprise/recording/rec-sign";
 import { 文件名打码 } from "@/lib/enterprise/notice-mask";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 
 // 业务角色只在企业版里生效（permissions.ts）
 beforeAll(() => { process.env.CRM_ENTERPRISE = "1"; });

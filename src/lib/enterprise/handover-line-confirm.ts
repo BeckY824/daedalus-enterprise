@@ -10,7 +10,7 @@ import { 转客户范围 } from "@/lib/carry-over-batch";
 import { getBusiness } from "@/lib/business";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 分段查 } from "@/lib/sql-chunk";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 离职盖住的客户, 待确认 } from "./handover-db";
 import { 原负责人在市场手里 } from "./market-transfer";
 import { 能发起跨线, 请上级转话 } from "./cross-line-transfer";

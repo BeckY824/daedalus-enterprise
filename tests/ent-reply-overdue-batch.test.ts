@@ -32,7 +32,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { dayjs } from "@/lib/utils";
 import { 我超时未跟进的, 我超时未跟进们, 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 
 const 人们 = ["bt_a", "bt_b", "bt_c", "bt_d", "bt_e", "bt_f"];
 let 序 = 0;

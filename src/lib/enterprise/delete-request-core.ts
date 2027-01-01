@@ -10,7 +10,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "./permissions";
 import { 删除走法 } from "./permissions-delete";
 import { 核手填原因, type 原因门槛 } from "./reason-text";

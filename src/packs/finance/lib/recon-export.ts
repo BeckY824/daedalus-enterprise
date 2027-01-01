@@ -14,7 +14,7 @@ import { 金额 } from "@/lib/currency";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
@@ -27,7 +27,7 @@ import { 已成交条件, 开票行们of, 开票行选, 没权限话, 能用开�
 import { 列回款们, 当前回款 } from "@/packs/finance/lib/payment-db";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 已开票合计们of } from "@/packs/finance/lib/proof-db";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 看得到底价 } from "@/packs/finance/lib/settle-card";
 import { 显示底价 } from "@/packs/finance/lib/commission";
 import { 结算底价名 } from "@/lib/project-core/settle-names";

@@ -1,8 +1,8 @@
 import { getCurrentUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
-import { 合上改动 } from "@/lib/project/org-rules";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
+import { 合上改动 } from "@/lib/project-core/org-rules";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 import { 试算必填, type 试算答 } from "@/lib/project/required-trial";
 
 export const dynamic = "force-dynamic";

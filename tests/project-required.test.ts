@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 必填项们, 还差, 节点推进生效, 按必填走, 节点必填, 能配必填的节点, 建议必填, 必填项名们, 必填叫法, 有效沟通还差, type 必填数据, type 必填项 } from "@/lib/project/required";
-import { 默认组织规则, 规整组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 规整组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 企业版字典, 本套节点名 } from "@/lib/project-core/stage-dict";
 
 const 规则 = (必填: Record<string, string[]>, 开 = true): 组织规则 => ({ ...默认组织规则, 节点推进: { 开, 必填 } });

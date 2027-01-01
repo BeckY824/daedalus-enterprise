@@ -17,7 +17,7 @@ import { 继续持有, 暂缓回收动作, 让同事结束项目动作, 读一�
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 能继续持有三态, 能代选三态, 能裁决三态 } from "@/lib/enterprise/permissions";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 开驻场暂缓 } from "@/lib/enterprise/tri-state-onsite";

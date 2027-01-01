@@ -6,7 +6,7 @@ import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 字段权限of } from "@/lib/enterprise/field-perm";
 import { 看得到金额 } from "@/packs/finance/lib/fee-values";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 分, 元, 应收of } from "@/packs/finance/lib/board/money";
 import type { 结算预填 } from "@/packs/finance/lib/settle-view";
 import { 找项目, 是本单负责人 } from "@/packs/finance/lib/board/platform-db";

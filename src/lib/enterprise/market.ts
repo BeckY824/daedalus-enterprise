@@ -11,8 +11,8 @@
  *
  * 设置页的客户端组件也 import（部门多选），这里只放纯数据和纯函数，别 import prisma；读库、算范围在 visibility.ts。
  */
-import { 是市场成员of, type 组织 } from "./org-core";
-import type { 组织部门 } from "./org-tree";
+import { 是市场成员of, type 组织 } from "@/lib/project-core/org-core";
+import type { 组织部门 } from "@/lib/project-core/org-tree";
 import { 停用建客户条件 } from "./offboard-creator";
 
 /** Setting：市场部门的编号数组；没存 / 存的不对 = 按名字带「市场」认 */

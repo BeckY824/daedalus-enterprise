@@ -2,7 +2,7 @@
 
 import LeadAssignCard from "../LeadAssignCard";
 import LineDeptCard from "../LineDeptCard";
-import { 拆角色, 角色们算市场成员 } from "@/lib/enterprise/org-core";
+import { 拆角色, 角色们算市场成员 } from "@/lib/project-core/org-core";
 import { 规则 } from "@/lib/enterprise/rules-table";
 import type { OrgCtx } from "./org-shared";
 

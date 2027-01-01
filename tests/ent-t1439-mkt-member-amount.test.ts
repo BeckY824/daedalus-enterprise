@@ -19,7 +19,7 @@ import { 读项目列表 } from "@/lib/project/list";
 import { 项目金额遮, 金额遮角色, 金额遮的项目ids, 新增金额遮名单, 新增金额遮条件 } from "@/lib/project/amount-mask";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 可标已开票键 } from "@/lib/enterprise/org-core";
+import { 可标已开票键 } from "@/lib/project-core/org-core";
 import { 金额能按列排 } from "@/lib/project/sort-extra";
 import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 

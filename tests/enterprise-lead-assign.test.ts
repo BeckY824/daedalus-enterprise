@@ -27,13 +27,13 @@ import { 分配线索, 设配额, 我分出去的线索, 本月分配情况, 自
 import { 线部门key } from "@/lib/enterprise/assign-line";
 import { getSetting } from "@/lib/settings";
 import { 企划线索计数key, 月份, 月初of, 计不计数, 满了, 有配额, 挑接手人, 挑的理由, 自动分配不参与key, 认参与状态, 不设配额key, 自动候选人们 } from "@/lib/enterprise/lead-assign";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import { 规则 } from "@/lib/enterprise/rules";
 import { saveLead } from "@/app/(app)/leads/actions";
 import { 改项目 } from "@/lib/project/db";
-import { 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
-import { 存组织规则 } from "@/lib/project/org-rules-store";
-import { 合上改动, 默认组织规则 } from "@/lib/project/org-rules";
+import { 进公海关待办尾 } from "@/lib/project-core/pool-rules";
+import { 存组织规则 } from "@/lib/project-core/org-rules-store";
+import { 合上改动, 默认组织规则 } from "@/lib/project-core/org-rules";
 
 /** 这个人收到的「待分配」站内提醒（铃铛 + 飞书，11-21 起不再写 Setting 快照） */
 const 读满额提醒 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: "待分配" }, orderBy: { createdAt: "desc" }, select: { title: true, body: true } });

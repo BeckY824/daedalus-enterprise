@@ -213,8 +213,8 @@ describe("9f 线索进公海清掉旧验证状态", () => {
 
   it("超时回收进公海也清（不在等的老状态）；验证中的不收、状态不动", async () => {
     const { 公海超时收回 } = await import("@/lib/project/db");
-    const { 默认组织规则 } = await import("@/lib/project/org-rules");
-    const { 系统 } = await import("@/lib/project/timeout");
+    const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
+    const { 系统 } = await import("@/lib/project-core/timeout");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 线索验证: 3 } } });
     invalidateSettingsCache();
     const 今 = new Date();
@@ -232,7 +232,7 @@ describe("9f 线索进公海清掉旧验证状态", () => {
   });
 
   it("离职放进公海：验证中的也清，痕里记清之前在等哪步", async () => {
-    const { 离职放进公海 } = await import("@/lib/offboard-move");
+    const { 离职放进公海 } = await import("@/lib/project/offboard-move");
     const { 停用分拣 } = await import("@/lib/offboard-db");
     const p = await 项目(await 客户(老板.id), 销售.id);
     await 挂验证(p, "销售终验");

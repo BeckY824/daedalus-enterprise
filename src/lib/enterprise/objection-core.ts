@@ -7,7 +7,7 @@
  *   系统管理员办的 → 其他系统管理员（只有他一位时仍由他裁，标「本人发起」，口径 B1）。
  * 异议人、发起人、接手人都不当裁定人；去掉后没人就退到别的系统管理员，再没有才回空（调用方拦并说清）。
  */
-import { 是系统管理员of, type 组织 } from "./org-core";
+import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 条线的线 } from "./line-viewer";
 import { 找条线总管理, 系统管理员们 } from "./tri-state-people";
 

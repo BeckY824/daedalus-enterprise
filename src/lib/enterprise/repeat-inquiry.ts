@@ -34,12 +34,12 @@ import { 客户编号文字 } from "@/lib/customer-no";
 import { 重复线索名们 } from "./cust-status-auto-db";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
-import { 是市场成员of, 角色们算市场成员, 是系统管理员of, 管理员类别们of, 直属上级of, 离职直属上级, type 组织 } from "./org-core";
+import { 是市场成员of, 角色们算市场成员, 是系统管理员of, 管理员类别们of, 直属上级of, 离职直属上级, type 组织 } from "@/lib/project-core/org-core";
 import { 系统管理员们 } from "./tri-state-people";
 import { 不能当负责人话, 能分配线索, 只看的人, 只看某人话 } from "./permissions";
 import { 手动指定问题, 读线部门 } from "./assign-eta";
 import { 持有上限起点 } from "@/lib/project/db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 本人事业部 } from "./customer-region";
 import { 客户默认分配方向 } from "./assign-direction-db";
 import { 交接中的客户 } from "./handover-db";
@@ -47,7 +47,7 @@ import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedu
 import { 接手问题, type 线 } from "./lead-assign";
 import { 规则开着 } from "./rules";
 import { 在推 } from "./cust-status-auto";
-import { 仅记录用的 } from "@/lib/project/system-created";
+import { 仅记录用的 } from "@/lib/project-core/system-created";
 
 export const 出口C按钮 = (负责人名: string) => `在 ${负责人名} 名下新建线索`;
 export const 不是市场成员出口C话 = "在同事名下新建线索只给市场成员（渠道运营、市场管理）";

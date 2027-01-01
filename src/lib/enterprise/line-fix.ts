@@ -15,7 +15,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 项目在公海 } from "@/lib/project-core/pool-cond";
 import { 权限组织, 读组织, 读组织于 } from "./org";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 是系统管理员, 只读角色, 只看的人, type 谁 } from "./permissions";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 核手填原因 } from "./reason-text";

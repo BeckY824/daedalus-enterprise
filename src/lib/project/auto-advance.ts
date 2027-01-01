@@ -10,7 +10,7 @@ import { 客户项目按必填推进, 按必填推进详, 带推进, 能改节�
 import { 查完再写 } from "../check-then-write";
 import { 权限组织 } from "../enterprise/org";
 import { 项目变了重算 } from "../enterprise/cust-status-auto-db";
-import { 生效组织规则 } from "./org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 节点必填 } from "./required";
 import type { 自动推进了 } from "@/lib/project-core/auto-advance-text";
 

@@ -16,7 +16,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 持有数 } from "@/lib/project/db";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { 超上限标记 } from "@/lib/enterprise/market-transfer";

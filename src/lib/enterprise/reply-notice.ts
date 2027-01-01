@@ -31,7 +31,7 @@ import { 视图中跳过 } from "./view-as";
 import { 能分配的人们 } from "./await-assign";
 import { 有内容的沟通, type 判定词表, type 沟通附件 } from "./tri-state-quota";
 import { 同号节点 } from "./same-number-collab";
-import { 同号标题 } from "./same-number-mark";
+import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 读占位词, 分段查, 读沟通附件们 } from "./tri-state-db";
 import { 没联系上的沟通 } from "./no-reach";
 export { 读沟通附件们 };

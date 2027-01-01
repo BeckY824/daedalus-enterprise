@@ -11,7 +11,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 加天, 三态扫过键, 扫过的是这份规则 } from "@/lib/enterprise/tri-state";
 import { getSetting } from "@/lib/settings";
 import { 三态界面开着, 三态标们, 沉睡最少还要天, 沉睡进公海们, type 沉睡进公海 } from "@/lib/enterprise/tri-state-list";

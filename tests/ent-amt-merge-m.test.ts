@@ -27,7 +27,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 读开票页 } from "@/packs/finance/lib/invoice-list";
 import { 开票条件, 开票按金额开着 } from "@/packs/finance/lib/invoiced-state";
-import { 凭证开着, 发票合计生效 } from "@/lib/project/proof-switch";
+import { 凭证开着, 发票合计生效 } from "@/lib/project-core/proof-switch";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 汇率已锁, 回款汇率可改, 已确认话 } from "@/packs/finance/lib/payment-fx";
 import { 回款已确认 } from "@/lib/project-core/proof-rules";

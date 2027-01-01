@@ -348,7 +348,7 @@ describe("申请入组要看得到该项目（P-教练-28）", () => {
     const 窄教 = "ap_narrow";
     await raw.user.create({ data: { id: 窄教, email: `${窄教}@x.com`, name: 窄教, password: "x", role: "SALES", active: true } });
     await raw.entMember.create({ data: { userId: 窄教, bizRole: "coach" } });
-    const { 只看某人键 } = await import("@/lib/enterprise/org-core");
+    const { 只看某人键 } = await import("@/lib/project-core/org-core");
     await 存设置(只看某人键, { [窄教]: 别销售 });
     const 看不到 = await 项("窄-看不到", 他);
     const 看得到 = await 项("窄-看得到", 别销售);

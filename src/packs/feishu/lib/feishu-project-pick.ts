@@ -9,7 +9,7 @@ import { 读客户, 读项目 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
 import { 可记沟通项目们, 定沟通挂哪个项目, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
-import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
+import { 看不到客户话 } from "@/lib/project-core/follow-needs-project-text";
 import { 这人公海记沟通话 } from "@/lib/enterprise/pool-follow-reason";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只读角色, 只读话of, 能给客户建项目 } from "@/lib/enterprise/permissions";

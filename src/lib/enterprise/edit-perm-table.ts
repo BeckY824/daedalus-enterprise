@@ -11,7 +11,7 @@
  * - 「直属上级」「虚线上级」只对线索配额有意义：给自己的下属设。
  * 纯数据和纯函数，客户端组件也 import；读库的在 edit-perm.ts。
  */
-import { 直属上级of, 虚线上级of, 管理员类别们of, 是系统管理员of, type 组织, type 管理员类别 } from "./org-core";
+import { 直属上级of, 虚线上级of, 管理员类别们of, 是系统管理员of, type 组织, type 管理员类别 } from "@/lib/project-core/org-core";
 import { 按本套名, 企业版字典 } from "@/lib/project-core/stage-dict";
 
 export type 能改的人 = 管理员类别 | "直属上级" | "虚线上级";

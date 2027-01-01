@@ -8,7 +8,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getBusiness } from "@/lib/business";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
-import { 是系统管理员of } from "./org-core";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 读组织 } from "./org";
 import { 异议待手工退回 } from "./objection-core";
 import { 未建条们, 待补建标 } from "./unbuilt-record";

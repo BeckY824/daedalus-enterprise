@@ -14,7 +14,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 改客户挡, 页面客户事项挡, 改不了事项的客户 } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
+import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { requireUser } from "@/lib/auth"; import CustomerDetail from "./CustomerDetail";
 import { 改项目下一步时间 } from "../../projects/actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
@@ -78,7 +78,7 @@ import { 关联客户们, 页面号码种类表, 联系人号码们, 客户的�
 import { 页面分配方式五值, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";
 import { 企业版字典, 本套位置 } from "@/lib/project-core/nodes";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 客户参与的项目 } from "@/lib/project/relate";
 import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";

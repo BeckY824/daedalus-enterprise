@@ -10,7 +10,7 @@ import { 待审核, 读ids } from "./handover-db";
 import { 移交几个, 移交物, 移交落点 } from "./handover-object"; import { 交接客户名 } from "./handover-names"; import { 待我审核链接 } from "./handover-link";
 import { notify } from "./notify";
 import { 读组织于 } from "./org";
-import { 直属上级of, type 组织 } from "./org-core";
+import { 直属上级of, type 组织 } from "@/lib/project-core/org-core";
 import { 条线的线, 条线范围of } from "./line-viewer";
 import { 只读角色, 是系统管理员 } from "./permissions";
 

@@ -26,7 +26,7 @@ import { 带走一位 } from "@/lib/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
-import { 离职带走一批客户 } from "@/lib/offboard-move";
+import { 离职带走一批客户 } from "@/lib/project/offboard-move";
 import { 交接挡, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
 import { 批两线问题, 批客户线数 } from "@/lib/enterprise/owner-same-line";
 import { 客户随线索 } from "@/lib/enterprise/reply-overdue";

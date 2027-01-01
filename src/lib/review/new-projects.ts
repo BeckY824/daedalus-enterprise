@@ -1,4 +1,4 @@
-import { 是补建, 是历史分析, 是仅记录用 } from "@/lib/project/system-created";
+import { 是补建, 是历史分析, 是仅记录用 } from "@/lib/project-core/system-created";
 
 /** 「新建」要排掉的：补建、历史分析、还停在潜客培育的仅记录用。同 system-created.ts 不算补建 在内存里的样子 */
 export function 不算新建(p: { creatorId?: string | null; importBatch?: string | null; source?: string | null; phase?: string | null; node?: string | null }): boolean {

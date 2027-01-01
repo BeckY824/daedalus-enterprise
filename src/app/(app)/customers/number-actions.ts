@@ -14,7 +14,7 @@ import { 不在了 } from "@/lib/not-there";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 没设业务角色, 只读角色, 只读话of, 能领公海 } from "@/lib/enterprise/permissions";
 import { 公海提示按能领 } from "@/lib/enterprise/pool-say";
-import type { 退回来由 } from "@/lib/enterprise/pool-rules";
+import type { 退回来由 } from "@/lib/project-core/pool-rules";
 import { 查重捞回, 回收站叫法 } from "@/lib/enterprise/soft-delete";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我 } from "@/lib/team-scope";

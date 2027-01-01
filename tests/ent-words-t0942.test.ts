@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { 校验规格, 编译 } from "@/lib/agent/query";
 import { query_records说明 } from "@/lib/agent/tools";
 import { 步存名们 } from "@/lib/project-core/lead-verify-words";
-import { 公海建项目话, 没退成话 } from "@/lib/enterprise/pool-rules";
+import { 公海建项目话, 没退成话 } from "@/lib/project-core/pool-rules";
 
 const 查 = (运算: string, 值: unknown) => JSON.stringify(编译(校验规格({ 表: "线索验证", 条件: [{ 字段: "待办", 运算, 值 }] })).where);
 

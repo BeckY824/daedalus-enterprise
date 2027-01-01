@@ -20,7 +20,7 @@ import { 列无效凭证, 需附件的无效原因 } from "@/lib/enterprise/inva
 import { 市场复核, 待我复核的 } from "@/lib/project/lead-verify";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";
-import { 无主线索复核人键, 只看某人键 } from "@/lib/enterprise/org-core";
+import { 无主线索复核人键, 只看某人键 } from "@/lib/project-core/org-core";
 
 type 人 = { id: string; name: string; role: string };
 const 刻 = new Date(1_000_000_000_000);

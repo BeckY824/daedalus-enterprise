@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Input, Modal } from "antd";
 import { 说明脚 } from "@/components/SchemeC";
-import { 拒绝原因上限 } from "./merge-request-words";
+import { 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 import { 交的 } from "./handover-total";
 import type { 交接行 } from "./handover-actions";
 

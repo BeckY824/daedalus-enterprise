@@ -32,7 +32,7 @@ import { 刷新公司自定日 } from "./cn-workday"; import { 在夜里 } from 
 import { 申请到期, 到期了, 等待工作日 } from "./merge-expiry"; export { 到期时刻, 申请到期, 到期了, 等待工作日 } from "./merge-expiry";
 import { 通知里的客户名 } from "./notice-mask"; import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
-import { 合并申请页, 凭叫法, 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
+import { 合并申请页, 凭叫法, 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 import { 读附言, 附言尾 } from "./reject-reason";
 import { 通知文字打码 } from "./notice-mask";
 import { 比四项, type 变动项, type 客户快照, type 快照, type 项目快照 } from "./merge-snapshot";

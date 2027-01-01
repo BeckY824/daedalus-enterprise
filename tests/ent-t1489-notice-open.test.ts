@@ -20,7 +20,7 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibil
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 验号码 } from "@/lib/enterprise/contact-format";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";

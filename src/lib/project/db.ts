@@ -11,7 +11,7 @@ import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟通项目已结束话, 沟通不是组员话, 售后只在交付结清话 } from "./follow-needs-project";
-import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "./follow-needs-project-text";
+import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "@/lib/project-core/follow-needs-project-text";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedule-date";
 import { 留下被顶的, type 被顶的下一步 } from "./next-step-clash";
@@ -31,16 +31,16 @@ import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, �
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 import { 入组结束话, 进程被改过话 } from "@/lib/project/apply-ended-words";
 import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 按必填走, 有效线索判定, 有效沟通还差, type 必填数据 } from "./required";
-import { 是导入项目 } from "./imported-db";
+import { 是导入项目 } from "@/lib/project-core/imported-db";
 import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from "./wizard";
-import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules";
+import { 持有上限of, 负责人可推, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线索节点, 缺本节点沟通, 要读底价, 发货撤回理由 } from "./stage-gates";
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
 import { 等复核拦, 复核判死拦, 验证中不能改派, 进公海清验证 } from "./lead-verify-guard";
 import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 收掉没清的联系人 } from "./edit-contact";
 import { 能力, 能力表 } from "@/lib/capability";
-import { 同号标题问题, 不是同号留痕SQL } from "@/lib/enterprise/same-number-mark";
+import { 同号标题问题, 不是同号留痕SQL } from "@/lib/project-core/same-number-mark";
 import { 落主渠道, 项目来源不能改 } from "./main-channel-fill";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
@@ -62,11 +62,11 @@ import { 挡改设置 } from "@/lib/enterprise/edit-perm";
 import { 标导入未沟通放回 } from "./import-history-db";
 import { 选的原因, 认跟进方式, 已签收物流状态, 运输中物流状态, type 已签收认法结果 } from "@/lib/enterprise/dict";
 import { 去不填 } from "@/lib/enterprise/dict-kinds";
-import { 生效组织规则 } from "./org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 拼备注 } from "@/lib/project-core/note-join";
-import { 仅记录用的, 是仅记录用 } from "./system-created";
-import { 待认领条件 } from "./pending-claim";
-import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提醒头, 超时理由, 超时起点, 系统, 回收原因前缀, 算回收起点的留痕, 记沟通要下一步时间, 超时回收在跑 } from "./timeout";
+import { 仅记录用的, 是仅记录用 } from "@/lib/project-core/system-created";
+import { 待认领条件 } from "@/lib/project-core/pending-claim";
+import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提醒头, 超时理由, 超时起点, 系统, 回收原因前缀, 算回收起点的留痕, 记沟通要下一步时间, 超时回收在跑 } from "@/lib/project-core/timeout";
 import { getSetting, setSetting } from "../settings"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { recordAudit } from "../audit";
 import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
@@ -79,7 +79,7 @@ import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { 改项目节点 } from "./node-write";
 import { 记推记号 } from "@/lib/project-core/follow-push-mark";
-import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话, 客户在公海不能改回话 } from "@/lib/project-core/pool-rules";
 import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带超上限 } from "@/lib/enterprise/pool-link";
 import { 移交中的项目, 项目移交中话 } from "@/lib/enterprise/handover-db";
 import { 字段权限of, 改不了的话, 项目列字段 } from "@/lib/enterprise/field-perm";
@@ -1225,7 +1225,7 @@ export function 能放回公海(me: 谁, p: { ownerId: string; pooledAt?: Date |
 }
 
 /**
- * 放回公海：负责人本人、上级、总管理能放（见 能放回公海），线索 / 商机阶段才行。企业版清空负责人（ownerId 写空串，pool-owner.ts），放回去的人只记在留痕里（他就是「历史负责人」，原负责人不能自己领回，企业版和别的版本一样，见 lib/enterprise/pool-rules.ts）；没做完的待办关掉，
+ * 放回公海：负责人本人、上级、总管理能放（见 能放回公海），线索 / 商机阶段才行。企业版清空负责人（ownerId 写空串，pool-owner.ts），放回去的人只记在留痕里（他就是「历史负责人」，原负责人不能自己领回，企业版和别的版本一样，见 lib/project-core/pool-rules.ts）；没做完的待办关掉，
  * 记一行 pool-release。项目组、节点、交付两项都不动。
  * 选项.分配放行：建项目向导选了「公海捞取」，分配方式已由 定分配方式 按业务角色核过（建的人不一定是负责人能放的角色），
  * 这里不再按 能放回公海 拦；阶段、复核照样核

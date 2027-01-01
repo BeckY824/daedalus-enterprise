@@ -4,7 +4,7 @@ import { 处理页看谁的, 能处理删除申请, 待处理的删除申请, �
 import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
 import { 原因填写开着 } from "@/lib/enterprise/reason-text-db";
 import { 读类别现状, type 类别现状 } from "@/lib/enterprise/reason-class-edit";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 
 type 看的人 = 谁 & { 视图由?: unknown };

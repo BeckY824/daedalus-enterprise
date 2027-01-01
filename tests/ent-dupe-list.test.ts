@@ -15,7 +15,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import {
   成组, 对id, 疑似重复页, 本客户疑似重复数, 标不是同一个人, 撤销不是同一个人, 已标的对, 两家在我清单成对, 清单空页, 忘掉疑似重复缓存, 缓存计数, 增量最多, type 成员行,
 } from "@/lib/enterprise/dupe-groups";

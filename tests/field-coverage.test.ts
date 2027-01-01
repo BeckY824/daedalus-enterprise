@@ -1175,7 +1175,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
     source: {
       写入方: [],
-      说明: "项目来源（迁移 151）：「历史沟通分析」= history-analysis（lib/project/system-created.ts 历史分析来源），建好不改；项目详情只读显示「数据来源：历史分析」标签",
+      说明: "项目来源（迁移 151）：「历史沟通分析」= history-analysis（lib/project-core/system-created.ts 历史分析来源），建好不改；项目详情只读显示「数据来源：历史分析」标签",
       仓库外: "只有一次性回填脚本写（客户目录里的脚本直接写库，照 system-created.ts 的回填约定），仓库里的建项目路径都不写；空 = 系统里建的",
     },
     repeatOfCustomerId: {

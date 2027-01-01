@@ -14,7 +14,7 @@ import { 公海先领话 } from "./follow-perm";
 import { 交接中的客户, 读ids, 待审核 } from "./handover-db";
 import { 等确认的申请移交, type 等确认的申请 } from "./handover-void";
 import { 发起时审核人, 自己转不另审 } from "./handover-review";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { prisma } from "@/lib/prisma";
 import { 申请确认线, 看得到的项目 } from "./cross-line-transfer"; import { 有自己的项目 } from "./keep-in-team";
 

@@ -10,9 +10,9 @@ import { 无负责人占位邮箱, 是历史创建人账号, 非历史创建人�
 import { 停用分拣, 停用的同事 } from "@/lib/offboard-db";
 import { 持有上限起点, 整批核上限, 整批超上限 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 公海客户原负责人是 } from "@/lib/owner-log-db";
-import { 离职转给接手人, 离职带走一批客户 } from "@/lib/offboard-move";
+import { 离职转给接手人, 离职带走一批客户 } from "@/lib/project/offboard-move";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 建留下判 } from "@/lib/project-core/carry-stay";

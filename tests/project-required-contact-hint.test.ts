@@ -1,6 +1,6 @@
 /** 所属联系人缺联系方式：判定规则不变（有联系方式才算填了），新增只是把「是哪一位」说出来供提示用 */
 import { describe, it, expect } from "vitest";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 还差, 所属联系人缺联系方式, 联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
 
 const 料 = (contactId: string | null, 联系人们: 必填数据["联系人们"]): 必填数据 => ({

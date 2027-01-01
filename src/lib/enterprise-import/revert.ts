@@ -46,9 +46,9 @@ import { 补待补的, 导入沟通挂潜客培育, 待收沟通补建, 收回�
 import { 培育留下话, 培育低价留下话, 沟通培育留下话, 沟通培育低价留下话, 沟通恢复客户在公海话, 带走对不上话, 沟通没对上项目话 } from "./left-text";
 import { 渠道被改过 } from "./channel-owner";
 export { 培育留下话, 培育低价留下话, 沟通培育留下话, 沟通培育低价留下话, 带走对不上话 };
-import { 要挂项目的类型 } from "../project/follow-needs-project-text";
+import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import { 企业版字典, 本套名 } from "@/lib/project-core/stage-dict";
-import { 不是同号留痕SQL } from "../enterprise/same-number-mark"; import { 有规矩 } from "@/lib/house-rules";
+import { 不是同号留痕SQL } from "@/lib/project-core/same-number-mark"; import { 有规矩 } from "@/lib/house-rules";
 import { 名下挂着移交, 撤回导入移交没了结话, 撤回导入项目随客户没撤话, 撤回导入客户随项目没撤话, 恢复导入移交没了结话, 恢复导入项目随客户没恢复话 } from "../enterprise/transfer-recheck";
 import { 补底价键 } from "@/lib/project-core/rate-keys";
 import { 捞回客户号落主联系人 } from "../enterprise/restore-number-to-contact";

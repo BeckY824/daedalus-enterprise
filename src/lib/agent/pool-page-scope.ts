@@ -23,7 +23,7 @@ import { 读公海页 } from "../enterprise/unified-pool-db";
 import { 不含已隐藏句 } from "../enterprise/history-hide-text";
 import { 能看公海小标 } from "../enterprise/permissions";
 import { 权限组织 } from "../enterprise/org";
-import { 生效组织规则 } from "../project/org-rules-store";
+import { 生效组织规则 } from "../project-core/org-rules-store";
 import { 并入id们 } from "../pool-name-exception";
 import { 问回收吗 } from "./recycle-answer";
 import type { BusinessConfig } from "../business-config";

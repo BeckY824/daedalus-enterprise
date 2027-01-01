@@ -23,7 +23,7 @@ import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-
 import { 沟通客户在公海话 } from "@/lib/enterprise-import/left-text";
 import { 撤回一批, 恢复一批, 沟通培育留下话, 沟通培育低价留下话 } from "@/lib/enterprise-import/revert";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";
-import { 不算补建, 补建创建人, 仅记录用来源 } from "@/lib/project/system-created";
+import { 不算补建, 补建创建人, 仅记录用来源 } from "@/lib/project-core/system-created";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
 

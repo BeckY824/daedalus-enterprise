@@ -1,5 +1,5 @@
 /** 财务板块的指定人名单（T-1056）：键和解析，纯函数，不碰库（org.ts 读组织时用）。存取和判定见 finance-people.ts */
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 /** Setting 键，值 = { 财务?: string[], 生产?: string[], 发运?: string[] }，人是 User.id */
 export const 指定人键 = "enterprise.finance_people";

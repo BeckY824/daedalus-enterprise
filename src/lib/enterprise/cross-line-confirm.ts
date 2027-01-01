@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 建议业务线, 是业务线 } from "./assign-line";
 import { 同线话, 对象的线, 接手人的线, type 线名, type 线行 } from "./owner-same-line-core";
 

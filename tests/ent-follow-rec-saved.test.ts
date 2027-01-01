@@ -42,7 +42,7 @@ vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => ({ ...(await 原<object>()
 vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) }; });
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { SignJWT } from "jose";
 import { readSecret } from "@/lib/secret";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
@@ -68,8 +68,8 @@ import { 合并项目 } from "@/app/(app)/customers/merge-actions";
 import { 交接全部 } from "@/app/(app)/projects/handover/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 夜里扫超时 } from "@/lib/project/nightly";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 收三态客户 } from "@/lib/enterprise/tri-state-db";
 import { 算三态 } from "@/lib/enterprise/tri-state";
 import { 看全部 } from "@/lib/team-scope";

@@ -4,7 +4,7 @@
  */
 import { 能进开票名单 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 
 export type 财务页签 = "待办" | "开票";
 

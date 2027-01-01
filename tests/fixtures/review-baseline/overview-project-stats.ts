@@ -1,5 +1,5 @@
 // 守卫基线（4.3 C）：改前 project-stats.ts 整文件原样拷贝（git show 3ab16de2f），只改了相对 import 路径；别改算法，不被任何页面 import。
-import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
+import { 待认领条件, 数据页按人排待认领 } from "@/lib/project-core/pending-claim";
 import { prisma } from "@/lib/prisma";
 import { 成员选项 } from "@/lib/utils";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project-core/nodes";
@@ -8,7 +8,7 @@ import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner";
 import type { Prisma } from "@/generated/prisma";
 import { bucketOf, 刻度们, type 粒度 } from "./overview-data";
 import { 项目漏斗of, type 漏斗格 } from "./overview-funnel";
-import { 不算补建, 不进统计, 仅记录用的, 历史分析来源, 历史成交无合同的, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
+import { 不算补建, 不进统计, 仅记录用的, 历史分析来源, 历史成交无合同的, 留痕不算历史分析, 并条件 } from "@/lib/project-core/system-created";
 import { 批次条件, 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project-core/import-batch";
 import { 后售客户片段 } from "@/lib/project-core/after-sale";
 import { 合计金额, 合计金额列, 按展示金额分组, 展示外币条件, type 带金额的项目 } from "@/lib/project/order-amount";

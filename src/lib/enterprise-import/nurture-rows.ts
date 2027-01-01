@@ -12,7 +12,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
 import { 零项目客户补潜客培育, 潜客培育动没动, 沟通挂潜客培育 } from "../project/nurture";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
-import { 要挂项目的类型 } from "../project/follow-needs-project-text";
+import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import { 没处挂 } from "./values";
 
 type Tx = Prisma.TransactionClient;

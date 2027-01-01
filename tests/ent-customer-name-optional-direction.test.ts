@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("@/lib/enterprise/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
 vi.mock("@/lib/enterprise/customer-region", async (原) => ({ ...(await 原<object>()), 按区域分配of: () => true }));
-vi.mock("@/lib/enterprise/org-core", async (原) => ({ ...(await 原<object>()), 管理指定不限of: () => false }));
+vi.mock("@/lib/project-core/org-core", async (原) => ({ ...(await 原<object>()), 管理指定不限of: () => false }));
 vi.mock("@/lib/enterprise/market-transfer", async (原) => ({ ...(await 原<object>()), 客户在市场手里: () => true }));
 vi.mock("@/lib/enterprise/rules", async (原) => ({ ...(await 原<object>()), 规则开着: async () => true }));
 vi.mock("@/lib/enterprise/dict", async (原) => ({ ...(await 原<object>()), 挡分配方式: async () => null }));

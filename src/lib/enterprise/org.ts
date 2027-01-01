@@ -18,16 +18,16 @@ import { 教练范围开关key, 教练范围名单key, 填教练范围, 要读�
 import { 取已结项转手 } from "./coach-scope-closed";
 import { 在看已删 } from "./soft-delete-core";
 import { 看全部 } from "@/lib/team-scope";
-import { 新建限角色开关key, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 填组织设置, 建组织, 管理员类别of, type 组织, type 管理员类别 as 类别 } from "./org-core";
+import { 新建限角色开关key, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 填组织设置, 建组织, 管理员类别of, type 组织, type 管理员类别 as 类别 } from "@/lib/project-core/org-core";
 
-export * from "./org-core";
-import { 要读接任表 } from "./post-handover-core";
+export * from "@/lib/project-core/org-core";
+import { 要读接任表 } from "@/lib/project-core/post-handover-core";
 import { 指定人键 } from "./finance-people-core";
 import { 填指定人 } from "./finance-people-fill";
 // 部门树在 org-tree.ts（客户端组件也用，不能带 prisma）；这里转出去，服务端照旧从 org 拿
-export { 部门树, type 组织部门 } from "./org-tree";
+export { 部门树, type 组织部门 } from "@/lib/project-core/org-tree";
 
-export { 回收站副手键, 只看某人键 } from "./org-core";
+export { 回收站副手键, 只看某人键 } from "@/lib/project-core/org-core";
 
 /** entPostHandover 可不带（老调用方的窄 Pick 类型）：传进来的真是 prisma / tx 时照读，没有当没人接任 */
 type 库 = 只读库<"user" | "entMember" | "entDept" | "setting"> & Partial<只读库<"entPostHandover">>;

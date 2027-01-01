@@ -18,7 +18,7 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 负责人和上级 } from "@/lib/enterprise/org-core";
+import { 负责人和上级 } from "@/lib/project-core/org-core";
 import { 打得开的 } from "@/lib/project/finance-board/visible";
 import { notify } from "@/lib/enterprise/notify";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -31,7 +31,7 @@ import { 结算状态值, 订单展示金额, 订单金额列 } from "@/lib/proj
 import { 分段查 } from "@/lib/sql-chunk";
 import { 没固定原因, 公式补齐了话, 没确认时说 } from "@/lib/project-core/settle-words";
 import { 结算底价名 } from "@/lib/project-core/settle-names";
-import { 在财务名单 } from "@/lib/project/finance-board/people";
+import { 在财务名单 } from "@/lib/project-core/finance-board/people";
 
 const 不在话 = "这个项目已经不在了，刷新看看";
 

@@ -31,7 +31,7 @@ import { 审核通知 } from "@/lib/enterprise/handover-review";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 
 const 人们: [string, string, string | null][] = [
   ["sys", "director", null], ["mgr", "sales_mgr", null], ["mgr2", "sales_mgr", null],

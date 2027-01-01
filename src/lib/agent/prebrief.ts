@@ -42,7 +42,7 @@ import { 新功能开着 } from "@/lib/capability";
 import { 本套位置, 字典of } from "@/lib/project-core/nodes";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 显示节点名 } from "@/lib/project-core/stage-dict";
-import { 是历史分析, 是仅记录用 } from "@/lib/project/system-created";
+import { 是历史分析, 是仅记录用 } from "@/lib/project-core/system-created";
 import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 原负责人回避, 回避豁免, 创建人只读看带豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";

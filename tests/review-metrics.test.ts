@@ -13,9 +13,9 @@ import { 沟通有效数 } from "@/packs/board/lib/review-tabs";
 import { 排卡点分布, 排客户分布, 算回款, 回收条们, 按节点数 } from "@/lib/project/review-extras";
 import { 合计金额 } from "@/lib/project/order-amount";
 import { 是交付 } from "@/lib/project-core/stage-dict";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 企业版字典, 字典of } from "@/lib/project-core/stage-dict";
-import { 历史分析来源, 仅记录用来源, 补建创建人 } from "@/lib/project/system-created";
+import { 历史分析来源, 仅记录用来源, 补建创建人 } from "@/lib/project-core/system-created";
 import { rateRows, sumRows } from "@/lib/report-query";
 import {
   按币种合计, 产出比, 进累计成交, 是有效线索 as 层有效, 判定已落定, 有效线索格, 运营天数 as 层天数,
