@@ -16,7 +16,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 能力 } from "@/lib/capability";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 条线的线 } from "@/lib/biz-core/line-viewer";
-import { 是有效沟通 } from "./reply-notice";
+import { 是有效沟通 } from "@/lib/biz-core/effective-follow";
 import { 读沟通附件们 } from "./tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 
 export const 理由上限 = 200;

@@ -142,7 +142,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 客户有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "./objection-guard";
 import type { 待裁定行 } from "./objection-guard";
-import { 已回复的, 是有效沟通, 读沟通附件们, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
+import { 已回复的, 读沟通附件们, 回复提醒时刻 } from "./reply-notice"; import { 是有效沟通, 不是沟通的类型 } from "@/lib/biz-core/effective-follow";
 import { 忘掉没转成, 记没转成 } from "./reply-overdue-log";
 import { 没联系上的沟通, 有效顺延们, 还算顺延, 顺延记号, 记顺延提醒, 顺延停表, 结束顺延, 作废出圈的顺延, type 顺延行 } from "./no-reach";
 import { 超时汇总文, 汇总转时, 转出汇总文 } from "./reply-overdue-digest";
