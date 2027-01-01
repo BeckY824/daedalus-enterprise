@@ -127,21 +127,21 @@ export async function 读按人提成比例(): Promise<按人提成比例> {
   return 规整按人提成比例(await getSetting(按人提成比例键));
 }
 
-/** 事务里读 Setting：getSetting 走事务外的连接和缓存，事务里只用 tx。坏 JSON 当没存 */
-async function 事务里读(tx: Pick<包库型<"财务">, "setting">, key: string): Promise<unknown> {
+/** 事务里用 tx 读 Setting：getSetting 走事务外的连接和缓存，事务里只用 tx。坏 JSON 当没存 */
+async function 读库里设置(tx: Pick<包库型<"财务">, "setting">, key: string): Promise<unknown> {
   const r = await tx.setting.findUnique({ where: { key } });
   try { return r ? JSON.parse(r.value) : null; } catch { return null; }
 }
 
 async function 事务里的比例(tx: Pick<包库型<"财务">, "setting">): Promise<三套提成比例> {
-  return 规整三套提成比例(await 事务里读(tx, 提成比例键));
+  return 规整三套提成比例(await 读库里设置(tx, 提成比例键));
 }
 
 /** 事务里取某个负责人该用的比例：单设的（停用的人也算）→ 业务线那一套 → 默认 */
 async function 事务里负责人的比例(tx: Pick<包库型<"财务">, "setting" | "entMember">, ownerId: string): Promise<有效比例> {
   const [三套, 存的, 人] = await Promise.all([
     事务里的比例(tx),
-    事务里读(tx, 按人提成比例键),
+    读库里设置(tx, 按人提成比例键),
     tx.entMember.findUnique({ where: { userId: ownerId }, select: { line: true } }),
   ]);
   return 取提成比例(三套, 规整按人提成比例(存的), ownerId, 人?.line).比例;
@@ -153,7 +153,7 @@ export type 负责人口径 = { 口径: 结算口径; 结算金额比例: number
 export async function 事务里负责人的口径(tx: Pick<包库型<"财务">, "setting" | "user">, ownerId: string): Promise<负责人口径> {
   const 开关 = 结算口径开关();
   if (!开关.每人选) return { 口径: "底价", 结算金额比例: null, 底价视同: "底价" };
-  const 存的 = await 事务里读(tx, 按人提成比例键);
+  const 存的 = await 读库里设置(tx, 按人提成比例键);
   const { 口径, 结算金额比例 } = 取结算口径(规整按人提成比例(存的), ownerId, 开关);
   if (口径 !== "公式") return { 口径, 结算金额比例, 底价视同: 口径 };
   const 公式 = await 读某人公式(tx, ownerId);
@@ -180,7 +180,7 @@ export async function 底价对我隐藏(me: 谁, ownerId: string, org: 组织 |
 export async function 底价对我隐藏们(me: 谁, ownerIds: readonly string[], org: 组织 | null, db: Pick<包库型<"财务">, "setting" | "user">): Promise<Map<string, boolean>> {
   const ids = [...new Set(ownerIds)];
   if (!ids.length || !隐底价开着() || 一律看得到底价(me, org)) return new Map(ids.map((id) => [id, false]));
-  const 按人 = 规整按人提成比例(await 事务里读(db, 按人提成比例键));
+  const 按人 = 规整按人提成比例(await 读库里设置(db, 按人提成比例键));
   const 口径们 = new Map(ids.map((id) => [id, 取结算口径(按人, id, 结算口径开关()).口径]));
   const 公式们 = [...口径们.values()].includes("公式") ? await 读按人公式(db) : {};
   return new Map(ids.map((id) => [id, 按口径隐藏(me, id, org, 底价视同(口径们.get(id)!, Object.hasOwn(公式们, id) ? 公式们[id] : null))]));
@@ -263,7 +263,7 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
   // 总管理配时同一套包法，补到的项目范围一致
   const r = await 比例写(() => 结算写(() => 看全部(() => 查完再写(async (tx) => {
     // 库里的原样读（不按在职筛），没交的人包括离职的都留着
-    const 库里 = await 事务里读(tx, 按人提成比例键);
+    const 库里 = await 读库里设置(tx, 按人提成比例键);
     const 存的 = 规整按人提成比例(库里), 公式们 = await 读对象(tx, 提成公式键);
     const 合并 = (旧: 单设比例 | undefined, x: 按人提成提交[string]): 单设比例 | null => {
       const 合: 单设比例 = { ...旧 };
