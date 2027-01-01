@@ -5,7 +5,7 @@
   "app/api ↔ lib/project": 1,
   "app/customers ↔ app/follow-ups": 1,
   "app/customers ↔ app/pool": 2,
-  "app/customers ↔ app/projects": 34,
+  "app/customers ↔ app/projects": 29,
   "app/customers ↔ components": 12,
   "app/customers ↔ lib/(根)": 1,
   "app/customers ↔ lib/agent": 3,
