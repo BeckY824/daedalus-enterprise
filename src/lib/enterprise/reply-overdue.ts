@@ -790,7 +790,7 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
   // 转满次数一次取回（≤400 一段，免得循环里逐条 count）
   const 转次数们 = new Map<string, number>();
   const 顺延们 = await 规则开着("没联系上顺延") ? await 有效顺延们(行们, 现在) : new Map<string, 顺延行>();
-  const 带转出ids = 行们.filter((p) => p.replyOverdue && !p.replyOverdue.stoppedAt && p.replyOverdue.holderId === p.ownerId && p.replyOverdue.overdueAt).map((p) => p.id).concat([...顺延们.keys()]);
+  const 带转出ids = 收回于们 ? 行们.map((p) => p.id) : 行们.filter((p) => p.replyOverdue && !p.replyOverdue.stoppedAt && p.replyOverdue.holderId === p.ownerId && p.replyOverdue.overdueAt).map((p) => p.id).concat([...顺延们.keys()]);
   for (let i = 0; i < 带转出ids.length; i += 400) {
     const 段 = await prisma.projectNodeLog.groupBy({
       by: ["projectId"],
@@ -811,7 +811,7 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
       const 照常 = 被指定者照常({ 按分配: 新.按分配 }, 起, 行 && !行.stoppedAt && !重来 ? 行.anchorAt : 新.基!);
       const k = 在途算(起, () => 新.按分配 ? 首条口径(钟, p.ownerId, { since: 起, overdueAt: 提醒于, overdue2At: 二提醒于 }) : { since: 起, 休息日照常: false });
       const 加后 = (t: Date) => 在途算(起, () => 顺延后收回于(新.按分配, t, 照常, k.休息日照常));
-      if (收回于们) {
+      if (收回于们 && (转次数们.get(p.id) ?? 0) < 自动转上限 && (await 可转of(org, p))) { // 不会再收回的（转满、自留）不带，保存时就不多给
         const 估 = await 停估(p.ownerId, { 按分配: 新.按分配, since: 起, overdueAt: 提醒于, overdue2At: 二提醒于, 夜里照常: 照常 }, "转走");
         const 原 = 估 instanceof Date ? 估 : 在途算(起, () => 新.按分配 ? 首条转出到期({ overdueAt: 提醒于 ?? 首条提醒到期(k.since, k.休息日照常), overdue2At: 二提醒于 }, k.休息日照常) : 超时转出到期(提醒于 ?? 超时提醒到期(起, 照常), 照常));
         收回于们.set(p.id, { 原, 加: 加后(原) });
@@ -913,7 +913,7 @@ async function 停掉出圈的(现在: Date): Promise<void> {
 }
 
 /** 这位负责人什么时候接手的：最近一行把项目转给他的留痕；没有 = null */
-async function 接手时刻(projectId: string, ownerId: string): Promise<Date | null> {
+export async function 接手时刻(projectId: string, ownerId: string): Promise<Date | null> {
   const r = await prisma.projectNodeLog.findFirst({
     where: { projectId, kind: { in: ["transfer", "pool-claim"] }, toOwnerId: ownerId },
     orderBy: { at: "desc" },
@@ -1251,7 +1251,7 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
     行 = null;
     // 提醒过的顺延，新基准不早于约的时间：到此结束，以后清空指定回复时间也不认旧提醒记号（不然不提醒直接转）
     if (顺延?.remindedAt && 基.getTime() >= 顺延.callbackAt.getTime()) { await 结束顺延([p.id], 现在); 顺延 = undefined; }
-    if (!p.历史 && !p.重计 && !在起链窗口(基, p.按分配, 现在)) return;
+    if (!顺延?.remindedAt && !p.历史 && !p.重计 && !在起链窗口(基, p.按分配, 现在)) return;
   }
   if (回了) {
     if (顺延) await 结束顺延([p.id], 现在);
@@ -1265,6 +1265,8 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
     const 接 = await 接手时刻(p.id, p.ownerId);
     since = 接 && 接.getTime() > 基.getTime() ? 接 : 基;
     overdueAt = null; 试过 = []; transfers = 0;
+    // 顺延提醒过、指定回复时间改早了的：先把新行起上（没有行的下一遍扫不到，再改晚时结束顺延那句没机会走）
+    if (顺延?.remindedAt) await 记链(p.id, { anchorAt: 基, holderId: p.ownerId, since, overdueAt });
   } else if (行.holderId !== p.ownerId) {
     // 别人手动换了负责人：从新负责人接手那刻重新计时
     since = (await 接手时刻(p.id, p.ownerId)) ?? 现在;

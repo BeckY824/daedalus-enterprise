@@ -12,7 +12,7 @@ import { 规则开着 } from "./rules";
 import { 短时刻 } from "@/lib/project/time-fields";
 import { 顺延判断, 认顺延次数原文, 顺延次数key, type 没联系上须知 } from "./no-reach-core";
 import { 补凭据分钟 } from "./no-reach";
-import { 超时时限们, 负责人跟过的 } from "./reply-overdue";
+import { 接手时刻, 超时时限们, 负责人跟过的 } from "./reply-overdue";
 import { 请选接通话, type 沟通附件 } from "./tri-state-attach-type";
 
 /** 两个保存动作收的字段。再联系时间：旧页面还会带，收下不用；已接通 = 附了通话记录时人选了「接通了」 */
@@ -34,8 +34,9 @@ async function 收回时刻或因为(userId: string, projectId: string, 现在: 
     if (!p) return "";
     if (p.ownerId !== userId) return 不是负责人话;
     if (p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.deletedAt || p.customer.pool) return 过了线索话;
-    const 收 = new Map<string, { 原: Date; 加: Date }>();
-    if (!(await 超时时限们([{ id: p.id, 接手于: 现在 }], 现在, 收)).has(p.id) || (await 负责人跟过的([p])).has(p.id)) return 没在计时话;
+    // 链还没起（第一次提醒以前）也要从接手那刻算，不是从勾的这一刻；查不到接手记录 = 按计时基准
+    const 收 = new Map<string, { 原: Date; 加: Date }>(), 接手于 = (await 接手时刻(p.id, p.ownerId)) ?? new Date(0);
+    if (!(await 超时时限们([{ id: p.id, 接手于 }], 现在, 收)).has(p.id) || (await 负责人跟过的([p])).has(p.id)) return 没在计时话;
     return 收.get(p.id) ?? 不会收回话;
   });
 }

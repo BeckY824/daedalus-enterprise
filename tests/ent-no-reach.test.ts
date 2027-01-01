@@ -48,7 +48,7 @@ import { readSecret } from "@/lib/secret";
 import { 设AI复核调度, AI复核并重判 } from "@/lib/enterprise/ai-judge-run";
 import { 短句起键 } from "@/lib/enterprise/short-judge";
 import { 二期起键, 整词起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
-import { 不是负责人话, 过了线索话, 没在计时话, 没凭据话, 读没联系上 } from "@/lib/enterprise/no-reach-save";
+import { 不是负责人话, 过了线索话, 没在计时话, 没凭据话, 读没联系上, 不会收回话 } from "@/lib/enterprise/no-reach-save";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 // 这几条用例测的是内置节假日表（cn-workday）里的固定日子（国庆 / 调休 / 春节），没法换远年份；年份取自内置节假日表的最早一年，不写成数字、不拼死日历日期
@@ -339,10 +339,10 @@ describe("顺延着的首次跟进链", () => {
   it("删了那条沟通或删了凭据：顺延作废", async () => {
     const a = await 约();
     await prisma.followUp.update({ where: { id: a.f }, data: { deletedAt: 天("10:20") } });
-    expect(await 扫("10:31")).toMatchObject({ 提醒: 1 });
+    expect(await 扫("10:30")).toMatchObject({ 提醒: 1 });
     const b = await 约();
     await prisma.attachment.deleteMany({ where: { followUpId: b.f } });
-    expect(await 扫("10:32")).toMatchObject({ 提醒: 1 });
+    expect(await 扫("10:30")).toMatchObject({ 提醒: 1 });
     await 扫("11:00");
     expect(await 扫("11:30")).toMatchObject({ 提醒: 0, 转出: 2 });
   });
@@ -379,10 +379,10 @@ describe("顺延着的首次跟进链", () => {
     await prisma.project.update({ where: { id: a.id }, data: { replyEndAt: 天("10:00", 3) } });
     // 下一遍扫描以前首页就按新时间
     expect((await 超时时限们([{ id: a.id, 接手于: 建时() }], 天("11:40"))).get(a.id)).toEqual({ 种: "超时", 截止: 天("11:00", 3) });
-    vi.setSystemTime(天("11:40"));
+    expect(await 扫("12:01")).toMatchObject({ 提醒: 0, 转出: 0 });
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(天("12:02"));
     expect((await 我超时未跟进们([甲.id])).get(甲.id)).toBeUndefined();
     vi.useRealTimers();
-    expect(await 扫("12:01")).toMatchObject({ 提醒: 0, 转出: 0 });
     expect((await 超时时限们([{ id: a.id, 接手于: 建时() }], 天("12:10"))).get(a.id)).toEqual({ 种: "超时", 截止: 天("11:00", 3) });
     expect(await 扫("10:59", 3)).toMatchObject({ 提醒: 0, 转出: 0 });
     expect(await 扫("11:00", 3)).toMatchObject({ 提醒: 1, 转出: 0 });
@@ -422,7 +422,7 @@ describe("顺延着的首次跟进链", () => {
       await 删(a.f);
       expect(await 扫("11:55")).toMatchObject({ 提醒: 0, 转出: 0 });
       expect((await 超时时限们([{ id: a.id, 接手于: 建时() }], 天("11:56"))).get(a.id)).toEqual({ 种: "转走", 截止: 天("12:00") });
-      expect((await 盘点超时链(天("11:56")))[0]).toMatchObject({ since: 天("11:30"), 下一步: null });
+      expect((await 盘点超时链(天("11:56")))[0]).toMatchObject({ since: 天("10:00"), 下一步: null });
       expect(await 扫("12:00")).toMatchObject({ 提醒: 0, 转出: 1 });
     });
   }
@@ -441,11 +441,6 @@ describe("顺延着的首次跟进链", () => {
     await prisma.project.update({ where: { id: a.id }, data: { replyEndAt: null } });
     const r = await 扫("12:31");
     expect(r).toMatchObject({ 转出: 0 });
-  });
-  it("约的时间恰好等于指定回复时间：提醒一次、30 分钟转", async () => {
-    const a = await 约(); await prisma.project.update({ where: { id: a.id }, data: { replyEndAt: 天("11:30") } });
-    const rs = []; for (const t of ["10:31", "11:29", "11:30", "11:59", "12:00"]) rs.push(await 扫(t));
-    expect(rs.map((x) => [x.提醒, x.转出])).toEqual([[0, 0], [0, 0], [1, 0], [0, 0], [0, 1]]);
   });
   it("顺延提醒过、别人手动换了负责人：新负责人从接手起算", async () => {
     const a = await 约(); await 扫("10:30"); await 扫("11:00"); await 扫("11:30");
@@ -467,10 +462,10 @@ describe("顺延着的首次跟进链", () => {
   const 设 = (id: string, d: Date | null) => prisma.project.update({ where: { id }, data: { replyEndAt: d } });
   const 跑 = async (名: string, ts: string[]) => { const o = []; for (const t of ts) { const r = await 扫(t); o.push([t, r.提醒, r.转出, r.没转成]); } console.log("探", 名, JSON.stringify(o)); return o; };
   const 后 = ["12:31", "12:32", "13:00", "13:01", "13:30", "13:31"];
-  for (const [名, 有顺延] of [["顺延", true], ["对照", false]] as const) it(`审三A ${名}：到以后再清空的整串`, async () => {
-    const a = await 约(); if (!有顺延) { await prisma.entNoReach.deleteMany({}); await prisma.followUp.deleteMany({}); }
+  it("审三A 改到以后再清空的整串", async () => {
+    const a = await 约();
     await 扫("10:30"); await 扫("11:00"); await 扫("11:30"); await 设(a.id, 天("10:00", 3)); await 扫("11:31"); await 设(a.id, null);
-    const o = await 跑("A" + 名, 后); expect(o[0].slice(1, 3)).toEqual([1, 0]);
+    const o = await 跑("A", 后); expect(o[0].slice(1, 3)).toEqual([1, 0]);
   });
   it("审三B 改早再清空：16:30 照提醒转，不重提醒", async () => {
     const a = await 约(); await 扫("10:30"); await 扫("11:00"); await 扫("11:30"); await 设(a.id, 天("11:00")); await 扫("11:36"); await 设(a.id, null);
@@ -490,32 +485,31 @@ describe("顺延着的首次跟进链", () => {
     await prisma.projectNodeLog.create({ data: { projectId: a.id, kind: "transfer", toPhase: "线索", toNode: "潜客培育", userId: 老板.id, toOwnerId: 乙.id, at: 天("12:20") } as never });
     await 设(a.id, null); expect((await 跑("E", ["12:31", "12:49", "12:50", "13:19", "13:20"]))[0][2]).toBe(0);
   });
-  it("审三F 结束后再约一次：只提醒一次，次数算 2", async () => {
+  it("审三F 结束后又多给一次（上限调成 2 时）：到收回那步只提醒一次、半小时后转，次数算 2", async () => {
     const a = await 约(); await 扫("10:30"); await 扫("11:00"); await 扫("11:30"); await 设(a.id, 天("10:00", 3)); await 扫("11:36"); await 设(a.id, null);
     const f = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 话, ownerId: 甲.id, customerId: a.customerId, status: "已完成", occurredAt: 天("11:50"), createdAt: 天("11:50") } });
     await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: a.id, node: "潜客培育" } });
     await prisma.attachment.create({ data: { followUpId: f.id, name: "通话.m4a", mime: "audio/mp4", size: 1, sha256: "x", userId: 甲.id } });
-    await prisma.entNoReach.create({ data: { followUpId: f.id, projectId: a.id, ownerId: 甲.id, callbackAt: 天("12:30"), deferred: true, createdAt: 天("11:50") } });
-    expect((await 跑("F", ["11:51", "13:29", "13:30", "13:59", "14:00"])).map((x) => x.slice(1, 3))).toEqual([[0, 0], [0, 0], [1, 0], [0, 0], [0, 1]]);
+    await prisma.entNoReach.create({ data: { followUpId: f.id, projectId: a.id, ownerId: 甲.id, callbackAt: 天("12:51"), deferred: true, createdAt: 天("11:50") } });
+    expect((await 跑("F", ["11:51", "12:21", "12:50", "12:51", "13:20", "13:21"])).map((x) => x.slice(1, 3))).toEqual([[1, 0], [1, 0], [0, 0], [1, 0], [0, 0], [0, 1]]);
     expect(await prisma.entNoReach.count({ where: { projectId: a.id, ownerId: 甲.id, deferred: true } })).toBe(2);
   });
   it("审三G 开关关着改以后，再清空再打开：只看结果", async () => {
     const a = await 约(); await 扫("10:30"); await 扫("11:00"); await 扫("11:30"); await 开(false); await 设(a.id, 天("10:00", 3)); await 扫("11:36");
     console.log("探 G 结束了", !!(await 行(a.f)).endedAt); await 设(a.id, null); await 开(true); expect((await 跑("G", 后))[0].slice(1, 3)).toEqual([1, 0]);
   });
-  it("首页倒计时、已超时、盘点都按顺延算", async () => {
+  it("首页倒计时、已超时、盘点：都指向多给半小时以后那一刻", async () => {
     const a = await 约();
-    await 扫("10:31");
     const 时限 = async (t: string) => (await 超时时限们([{ id: a.id, 接手于: 建时() }], 天(t))).get(a.id);
-    expect(await 时限("11:00")).toEqual({ 种: "超时", 截止: 天("11:30") });
-    expect((await 盘点超时链(天("11:00")))[0]).toMatchObject({ since: 天("11:30"), 下一步: null });
-    vi.setSystemTime(天("11:00"));
-    expect((await 我超时未跟进们([甲.id])).get(甲.id)).toBeUndefined();
-    await 扫("11:30");
+    const 首页 = async (t: string) => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(天(t)); try { return (await 我超时未跟进们([甲.id])).get(甲.id); } finally { vi.useRealTimers(); } };
+    expect(await 首页("10:20")).toBeUndefined();
+    await 扫("10:30");
+    expect(await 时限("10:40")).toEqual({ 种: "转走", 截止: 天("12:00") });
+    expect(await 首页("10:40")).toMatchObject([{ id: a.id, 转走于: 天("12:00") }]);
+    expect((await 盘点超时链(天("10:40")))[0]).toMatchObject({ since: 天("10:00"), 下一步: null });
+    await 扫("11:00"); await 扫("11:30");
     expect(await 时限("11:35")).toEqual({ 种: "转走", 截止: 天("12:00") });
-    vi.setSystemTime(天("11:35"));
-    expect((await 我超时未跟进们([甲.id])).get(甲.id)).toMatchObject([{ id: a.id, 转走于: 天("12:00") }]);
-    vi.useRealTimers();
+    expect(await 首页("11:35")).toMatchObject([{ id: a.id, 转走于: 天("12:00") }]);
   });
 });
 
@@ -526,20 +520,19 @@ describe("记沟通时勾「没联系上」", () => {
   const 天 = (t: string, n = 0) => 京(`${距基准(n)} ${t}`);
   const 钟 = (t: string, n = 0) => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(天(t, n)); };
   afterEach(() => { vi.useRealTimers(); 罐.开 = false; 罐.票.clear(); });
-  const 约到 = (n = 3, t = "10:00") => 天(t, n).toISOString();
-  type 参 = { 通?: boolean; 记录?: boolean; 回?: string; 勾?: boolean; 凭据?: "录音通话" | "图片" | null; 谁?: 人; content?: string };
+  type 参 = { 通?: boolean; 记录?: boolean; 勾?: boolean; 凭据?: "录音通话" | "图片" | null; 谁?: 人; content?: string };
   const 附 = (o: 参) => ({ ...(o.凭据 === null ? { 其它: true } : { [o.凭据 ?? "录音通话"]: true }), ...(o.记录 ? { 通话记录: true } : {}) });
   const 墙钟 = () => `${时刻北京日(new Date())} ${new Date(Date.now() + 8 * 3600_000).toISOString().slice(11, 16)}`;
   type 线索 = { id: string; customerId: string };
   const 两路 = {
-    客户页: (p: 线索, o: 参 = {}) => saveFollowUp({ customerId: p.customerId, projectId: p.id, type: "PHONE", content: o.content ?? 话, status: "已完成", occurredAt: 墙钟(), 附件摘要: 附(o), 没联系上: o.勾 ?? true, 再联系时间: o.回 ?? 约到(), 已接通: o.通 }),
-    项目页: (p: 线索, o: 参 = {}) => 记项目沟通Action(p.id, { type: "PHONE", content: o.content ?? 话, occurredAt: 墙钟(), 阶段: "线索", 下一步: "再打一次电话", 下一步时间: `${距基准(3)} 10:00`, 没联系上: o.勾 ?? true, 再联系时间: o.回 ?? 约到(), 已接通: o.通 }, undefined, 附(o)),
+    客户页: (p: 线索, o: 参 = {}) => saveFollowUp({ customerId: p.customerId, projectId: p.id, type: "PHONE", content: o.content ?? 话, status: "已完成", occurredAt: 墙钟(), 附件摘要: 附(o), 没联系上: o.勾 ?? true, 已接通: o.通 }),
+    项目页: (p: 线索, o: 参 = {}) => 记项目沟通Action(p.id, { type: "PHONE", content: o.content ?? 话, occurredAt: 墙钟(), 阶段: "线索", 下一步: "再打一次电话", 下一步时间: `${距基准(3)} 10:00`, 没联系上: o.勾 ?? true, 已接通: o.通 }, undefined, 附(o)),
   };
   /** 走一条路记一次，回动作的返回 */
   const 记 = async (路: keyof typeof 两路, p: 线索, o: 参 = {}) => {
     const u = o.谁 ?? 甲;
     mocks.user = { ...u, role: u.id === 老板.id ? "OWNER" : "SALES" };
-    return (await 两路[路](p, o)) as { ok: boolean; error?: string; 没顺延?: string };
+    return (await 两路[路](p, o)) as { ok: boolean; error?: string; 没顺延?: string; 多给到?: string };
   };
   const 起 = async () => { await 开(true); 钟("10:05"); return 建线索(甲, { createdAt: 建时() }); };
   const 行们 = () => prisma.entNoReach.findMany({ orderBy: { createdAt: "asc" } });
@@ -547,18 +540,37 @@ describe("记沟通时勾「没联系上」", () => {
 
   for (const 路 of ["客户页", "项目页"] as const) {
     describe(路, () => {
-      it("附了录音、约下个工作日 10 点：存上一行顺延，到点前不转，日志写约到几点", async () => {
+      it("附了录音：多给半小时。第 30、60、90 分钟各提醒一次，第 119 分钟还在、第 120 分钟转走；日志写到几点", async () => {
         const a = await 起();
         const r = await 记(路, a);
-        expect(r).toMatchObject({ ok: true });
+        expect(r).toMatchObject({ ok: true, 多给到: 天("12:00").toISOString() });
         expect(r.没顺延).toBeUndefined();
-        expect(await 行们()).toMatchObject([{ projectId: a.id, ownerId: 甲.id, deferred: true, callbackAt: 天("10:00", 3) }]);
-        expect((await 日志())[0]).toContain("（没联系上，约到 ");
-        expect((await 日志())[0]).toContain(" 10:00）");
+        expect(await 行们()).toMatchObject([{ projectId: a.id, ownerId: 甲.id, deferred: true, callbackAt: 天("11:30"), remindedAt: null }]);
+        expect((await 日志())[0]).toContain("（没联系上，多给半小时，到 ");
+        expect((await 日志())[0]).toContain(" 12:00）");
         // 保存以后界面接着传录音（超过补凭据的几分钟，库里得有凭据）
         const { followUpId } = (await 行们())[0];
         await prisma.attachment.create({ data: { followUpId, name: "通话.m4a", mime: "audio/mp4", size: 1, sha256: "x", userId: 甲.id } });
-        expect(await 超时转扫一遍(天("17:00"))).toMatchObject({ 提醒: 0, 转出: 0, 停: 0 });
+        for (const t of ["10:30", "11:00", "11:30"]) expect(await 超时转扫一遍(天(t)), t).toMatchObject({ 提醒: 1, 转出: 0, 停: 0 });
+        expect(await 超时转扫一遍(天("11:59"))).toMatchObject({ 提醒: 0, 转出: 0 });
+        expect(await 超时转扫一遍(天("12:00"))).toMatchObject({ 转出: 1 });
+      });
+      it("晚上分来的：第 90 分钟落在夜里照本人那只钟顺，一样多给 30 分钟", async () => {
+        await 开(true); 钟("21:12");
+        const a = await 建线索(甲, { createdAt: 天("21:10") }, undefined, { 分于: 天("21:10") });
+        const 原 = new Map<string, { 原: Date; 加: Date }>();
+        await 超时时限们([{ id: a.id, 接手于: 天("21:10") }], 天("21:12"), 原);
+        const { 原: 本来, 加 } = 原.get(a.id)!;
+        expect(本来.getTime()).toBeGreaterThan(天("22:40").getTime()); // 顺过了夜里
+        expect(加.getTime() - 本来.getTime()).toBe(30 * 60_000);
+        expect(await 记(路, a)).toMatchObject({ ok: true, 多给到: 加.toISOString() });
+        expect(await 行们()).toMatchObject([{ callbackAt: 本来 }]);
+      });
+      it("已经自动转满 3 次、不会再收回的：不多给，说清楚", async () => {
+        const a = await 起();
+        for (let i = 0; i < 3; i++) await prisma.projectNodeLog.create({ data: { projectId: a.id, kind: "transfer", toPhase: "线索", toNode: "潜客培育", userId: "system", toOwnerId: 甲.id, at: 天("09:00"), reason: 超时自动转理由 } as never });
+        expect(await 记(路, a)).toMatchObject({ ok: true, 没顺延: 不会收回话 });
+        expect(await prisma.entNoReach.count()).toBe(0);
       });
       it("只附截图也算凭据；什么都没附：存上、不顺延、不占次数", async () => {
         const a = await 起();
@@ -566,13 +578,13 @@ describe("记沟通时勾「没联系上」", () => {
         expect((await 记(路, a, { 凭据: "图片", content: "又打了一次还是没有人接听" })).没顺延).toBeUndefined();
         expect((await 行们()).map((x) => x.deferred)).toEqual([false, true]);
       });
-      it("用满 2 次以后再勾：存上、不顺延，说已经顺延 2 次", async () => {
+      it("第二次再勾：存上、不再加，说已经多给过 1 次；到点时刻不变", async () => {
         const a = await 起();
-        await 记(路, a, { 回: 约到(3, "09:00") });
-        await 记(路, a, { 回: 约到(3, "10:00"), content: "又打了一次还是没有人接听" });
-        expect(await 记(路, a, { 回: 约到(3, "11:00"), content: "第三次打过去依然没有接通" })).toMatchObject({ ok: true, 没顺延: "已经顺延 2 次，这次记了也不再顺延" });
-        expect((await 行们()).map((x) => x.deferred)).toEqual([true, true, false]);
-        expect(await prisma.followUp.count()).toBe(3);
+        await 记(路, a);
+        钟("10:40");
+        expect(await 记(路, a, { content: "又打了一次还是没有人接听" })).toMatchObject({ ok: true, 没顺延: "已经多给过 1 次半小时，这次记了也不再加" });
+        expect((await 行们()).map((x) => [x.deferred, x.callbackAt])).toEqual([[true, 天("11:30")], [false, 天("11:30")]]);
+        expect(await prisma.followUp.count()).toBe(2);
       });
       it("附了通话记录没说接没接通：不存；选了再存只记一条；两个都说按没接通", async () => {
         const a = await 起();
@@ -584,7 +596,7 @@ describe("记沟通时勾「没联系上」", () => {
         expect(await prisma.entNoReach.count()).toBe(0);
         const b = await 建线索(甲, { createdAt: 建时() });
         expect(await 记(路, b, { ...记录, 勾: true, 通: true })).toMatchObject({ ok: true });
-        expect(await 行们()).toMatchObject([{ projectId: b.id, deferred: true, saidAt: 天("10:00", 3) }]);
+        expect(await 行们()).toMatchObject([{ projectId: b.id, deferred: true, saidAt: 天("11:30") }]);
       });
       it("开关关着、别人代记：附了通话记录也不问", async () => {
         const a = await 起();
@@ -593,17 +605,9 @@ describe("记沟通时勾「没联系上」", () => {
         await 开(false);
         expect(await 记(路, a, { ...记录, content: "又打了一次还是没有人接听" })).toMatchObject({ ok: true });
       });
-      it("时间在过去、太晚、没填：不存，说清楚", async () => {
+      it("上级代记勾了：照普通沟通存，不多给时间", async () => {
         const a = await 起();
-        for (const [回, 错] of [[天("09:00").toISOString(), "再联系的时间要晚于现在"], [约到(4), "再联系的时间最晚到下一个工作日结束"], ["", "请填再联系的时间"]]) {
-          expect(await 记(路, a, { 回 }), 回).toMatchObject({ ok: false, error: 错 });
-        }
-        expect(await prisma.followUp.count()).toBe(0);
-        expect(await prisma.entNoReach.count()).toBe(0);
-      });
-      it("上级代记勾了：照普通沟通存，不顺延，时间不对也不拦", async () => {
-        const a = await 起();
-        expect(await 记(路, a, { 谁: 老板, 回: "" })).toMatchObject({ ok: true, 没顺延: 不是负责人话 });
+        expect(await 记(路, a, { 谁: 老板 })).toMatchObject({ ok: true, 没顺延: 不是负责人话 });
         expect(await prisma.followUp.count()).toBe(1);
         expect(await prisma.entNoReach.count()).toBe(0);
       });
@@ -616,26 +620,24 @@ describe("记沟通时勾「没联系上」", () => {
         if (r.ok) expect(r.没顺延).toBe(过了线索话);
         expect(await prisma.entNoReach.count()).toBe(0);
       });
-      it("开关关着：两个字段不认", async () => {
+      it("开关关着：勾了也不认", async () => {
         const a = await 起();
         await 开(false);
-        const r = await 记(路, a, { 回: "" });
+        const r = await 记(路, a);
         expect(r).toMatchObject({ ok: true });
         expect(r.没顺延).toBeUndefined();
         expect(await prisma.entNoReach.count()).toBe(0);
         expect((await 日志())[0]).not.toContain("没联系上");
       });
-      it("连点两下、两个标签同时存：只算一次，之后还能再顺延一次", async () => {
+      it("连点两下、两个标签同时存：只算一次，到点时刻不变", async () => {
         const a = await 起();
         const rs = await Promise.all([记(路, a), 记(路, a, { content: "另一个窗口里写的没接通记录" })]);
-        expect(rs.map((r) => r.ok)).toEqual([true, true]);
-        expect((await 行们()).filter((x) => x.deferred)).toHaveLength(1);
-        expect((await 记(路, a, { 回: 约到(3, "11:00"), content: "又打了一次还是没有人接听" })).没顺延).toBeUndefined();
-        expect((await 行们()).filter((x) => x.deferred)).toHaveLength(2);
+        expect(rs.map((r) => [r.ok, r.没顺延, r.多给到])).toEqual([[true, undefined, 天("12:00").toISOString()], [true, undefined, 天("12:00").toISOString()]]);
+        expect((await 行们()).filter((x) => x.deferred)).toMatchObject([{ callbackAt: 天("11:30") }]);
       });
       it("界面摆不摆（项目沟通须知用）：开关开着的现负责人在计时才给，带次数；别人、开关关着不给", async () => {
         const a = await 起();
-        expect(await 读没联系上(甲.id, a.id)).toMatchObject({ 上限: 2, 已用: 0 });
+        expect(await 读没联系上(甲.id, a.id)).toEqual({ 上限: 1, 已用: 0, 到: 天("12:00").toISOString() });
         expect(await 读没联系上(老板.id, a.id)).toBeNull();
         await 记(路, a);
         expect((await 读没联系上(甲.id, a.id))?.已用).toBe(1);
@@ -728,7 +730,7 @@ describe("记沟通时勾「没联系上」", () => {
 
 describe("向导只记到现有项目：没接通", () => {
   afterEach(() => { vi.useRealTimers(); });
-  it.each([["项目不要求下一步时间", false], ["项目要求下一步时间", true]] as const)("%s：存得上，再联系时间带到", async (_, 要) => {
+  it.each([["项目不要求下一步时间", false], ["项目要求下一步时间", true]] as const)("%s：存得上，旧页面带来的再联系时间不用", async (_, 要) => {
     vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(京(`${距基准(0)} 10:05`));
     await setSetting(规则.没联系上顺延.key, true);
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 开: 要 } });
@@ -739,7 +741,7 @@ describe("向导只记到现有项目：没接通", () => {
     const r = await 记到现有项目(randomUUID(), a.id, { type: "PHONE", method: "", content: "打了三次电话都没接通", occurredAt: `${距基准(0)} 10:05`, 下一步: "再联系客户", 下一步时间: 要 ? `${距基准(3)} 10:00` : "" } as never,
       { 录音通话: true, 通话记录: true }, a.customerId, undefined, undefined, { 没联系上: true, 再联系时间: 回.toISOString() });
     expect(r).toMatchObject({ ok: true });
-    expect(await prisma.entNoReach.findMany()).toMatchObject([{ projectId: a.id, deferred: true, callbackAt: 回 }]);
+    expect(await prisma.entNoReach.findMany()).toMatchObject([{ projectId: a.id, deferred: true, callbackAt: 京(`${距基准(0)} 11:30`) }]);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: a.id } })).nextStepText).toBe("再联系客户");
   });
 });
