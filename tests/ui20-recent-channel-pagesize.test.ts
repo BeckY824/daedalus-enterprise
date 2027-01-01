@@ -24,7 +24,7 @@ describe("T-0252 / T-0280 选渠道先显常用前 3", () => {
     expect(常用的渠道([渠("e")])).toEqual([]);
   });
   it("入口：客户页表单料、直接开表单、建档向导都带常用；表单把常用序传给选择器", () => {
-    expect(读("src/actions/form-data-action.ts")).toContain("带常用(cs, me.id)");
+    expect(读("src/app/(app)/customers/form-data-action.ts")).toContain("带常用(cs, me.id)");
     expect(读("src/app/(app)/customers/page.tsx")).toContain("带常用(cs, me.id)");
     expect(读("src/app/(app)/projects/new/wizard-data.ts")).toContain("带常用(cs, me.id)");
     expect(读("src/app/(app)/customers/CustomerForm.tsx")).toContain("常用序: c.常用序");
