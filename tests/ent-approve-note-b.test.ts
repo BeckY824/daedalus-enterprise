@@ -15,6 +15,9 @@ import { 发起合并申请, 合并申请通知种类 } from "@/lib/enterprise/m
 import { 处理客户合并申请 } from "@/app/(app)/customers/merge-actions";
 import { 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 申请动作, 恢复回执种类 } from "@/lib/enterprise/restore-request";
+import { 共享确认同意Action } from "@/app/(app)/projects/share-confirm-actions";
+import { 共享确认通知种类 } from "@/lib/enterprise/share-confirm-core";
+import { 看待确认 } from "@/lib/enterprise/soft-delete-core";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 乙: 人, 丙: 人, 丁: 人;
@@ -86,7 +89,7 @@ describe("客户合并申请：同意时附一句", () => {
 
 describe("恢复申请：通过（恢复）时附一句", () => {
   async function 有申请() {
-    const a = await 客户("");
+    const a = await 客户(乙.id);
     await raw.customer.update({ where: { id: a }, data: { poolInvalidAt: new Date(1_700_020_000_000) } });
     await raw.auditLog.create({ data: { userId: 乙.id, userName: 乙.name, action: 申请动作, entity: "Customer", entityId: a, summary: "申请恢复" } });
     登录.人 = 老板;
@@ -110,5 +113,35 @@ describe("恢复申请：通过（恢复）时附一句", () => {
     expect(await 恢复有效客户([a])).toMatchObject({ ok: true, updated: 1 });
     expect(await 日志()).toEqual({ ids: [a] });
     expect(await 收到(乙, 恢复回执种类)).toEqual(["客户已回到公海，可再查一次这个号码，按查重结果继续。"]);
+  });
+});
+
+describe("共享确认：同意时附一句", () => {
+  async function 有待确认() {
+    const cid = await 客户(乙.id);
+    const p = await raw.project.create({ data: { name: "项目乙", customerId: cid, ownerId: 丙.id, creatorId: 丙.id, deletedAt: new Date(1_700_020_000_000) } });
+    await raw.entShareConfirm.create({ data: { projectId: p.id, customerId: cid, creatorId: 丙.id, createdAt: new Date() } });
+    登录.人 = 乙;
+    return p.id;
+  }
+  const 状态 = async (id: string) => (await 看待确认(() => prisma.entShareConfirm.findUniqueOrThrow({ where: { projectId: id } }))).state;
+  const 日志 = async () => JSON.parse((await raw.auditLog.findFirstOrThrow({ where: { action: "share-confirm-approve" } })).detail!);
+
+  it("共享确认：附了一句进操作记录和给建项目人的通知，手机号打码", async () => {
+    const id = await 有待确认();
+    expect(await 共享确认同意Action(id, "  打 13900009999 问过  ")).toMatchObject({ ok: true });
+    expect((await 日志()).附言).toBe("打 13900009999 问过");
+    const [正文] = await 收到(丙, 共享确认通知种类);
+    expect(正文).toMatch(/附言：打 /);
+    expect(正文).not.toContain("13900009999");
+  });
+
+  it("共享确认：超过 100 字拒、状态不变；没写照旧不带附言", async () => {
+    const id = await 有待确认();
+    expect(await 共享确认同意Action(id, "字".repeat(101))).toEqual({ ok: false, error: "附的话最多 100 字" });
+    expect(await 状态(id)).toBe("待确认");
+    expect(await 共享确认同意Action(id)).toMatchObject({ ok: true });
+    expect(await 日志()).toEqual({ 项目: "项目乙" });
+    expect((await 收到(丙, 共享确认通知种类))[0] ?? "").not.toContain("附言");
   });
 });
