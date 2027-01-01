@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { 可见范围未找到, 日期对照, 有卡时的要求, 拼上下文, 系统提示, 最终要求, type HistoryTurn } from "./material";
-export { 日期对照, 有卡时的要求, type HistoryTurn };
+export { 日期对照, 有卡时的要求, type HistoryTurn }; import { 记材料字数 } from "./material-len";
 /**
  * agent 循环（ReAct）。
  *
@@ -757,7 +757,7 @@ async function runAgent内(
   if (只有空查询() && !有DSML(text) && !不是答案(text, 工具名单)) {
     ev.onToken?.(空查询话());
     const 空尾 = 去内部编号(补尾(空查询话(), 范围注));
-    ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
+    ev.emit?.({ id: "answer", label: "组织回答", status: "done" }); 记材料字数(messages, 料, history, question);
     return { text: 空尾, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...出同名(ctx), ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
   }
   /*
@@ -892,7 +892,7 @@ async function runAgent内(
   const 要说写满 = (写满 || (长文 && 停在半路(text, 长文))) && ![没答成, 没出卡片, 点确认才会改(ctx.proposals.length), 空查询话()].includes(text);
   text = 去内部编号((头句 ?? "") + 补尾(text, 本轮范围注(范围注, 查过的工具)));
   if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
-  ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
+  ev.emit?.({ id: "answer", label: "组织回答", status: "done" }); 记材料字数(messages, 料, history, question);
   if ([没答成, 没出卡片, 空查询话()].some((t) => text.startsWith(t))) 引.清();
   await 补序号([...customers.values(), ...mentioned.values(), ...引.用到()], ctx);
   引.收(customers, mentioned, text); text = 接出处(text, 出处行, [没答成, 没出卡片, 空查询话()], ev.onToken);
