@@ -25,8 +25,8 @@ vi.mock("@/lib/llm", () => ({
 }));
 // 公海按业务线开着、这位是别线的公海客户：只替换判定，get_customer 本身走真代码
 const 别线 = vi.hoisted(() => ({ ids: new Set<string>() }));
-vi.mock("@/lib/enterprise/pool-line-view", async (orig) => {
-  const m = await orig<typeof import("@/lib/enterprise/pool-line-view")>();
+vi.mock("@/lib/biz-core/pool-line-view", async (orig) => {
+  const m = await orig<typeof import("@/lib/biz-core/pool-line-view")>();
   return { ...m, 别线公海只给名: async (_u: string, ids: readonly string[]) => new Set(ids.filter((id) => 别线.ids.has(id))) };
 });
 

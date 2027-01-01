@@ -18,7 +18,7 @@ import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 可选项 } from "@/lib/biz-core/dict";
 import { 持有上限of } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
+import { 公海别线的 } from "@/lib/biz-core/pool-line-guard";
 import PoolView from "./PoolView";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";

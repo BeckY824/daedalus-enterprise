@@ -1,4 +1,4 @@
-import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { 回避期中的创建客户, 回避期中的项目 } from "@/lib/biz-core/return-cooldown-db";
 import { 离职交接走了 } from "@/lib/biz-core/offboard-scope";

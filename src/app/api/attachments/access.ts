@@ -3,8 +3,8 @@ import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全
 import { 仅创建或市管 } from "@/lib/biz-core/market-built-scope";
 import { 给看的凭证们 } from "@/lib/enterprise/invalid-proof-view";
 import { 有规矩 } from "@/lib/house-rules";
-import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
-import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
+import { 沟通给看档 } from "@/lib/biz-core/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";

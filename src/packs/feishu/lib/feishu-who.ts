@@ -22,7 +22,7 @@ import { 是称呼型名, 原话里的强依据名 } from "@/lib/agent/direct-wr
 import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import type { Prisma } from "@/generated/prisma";
-import { 非别线公海客户条件, 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 非别线公海客户条件, 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 市场不分线 } from "@/lib/enterprise/pool-line-search";
 import type { 微信条 } from "@/lib/wechat-zip";
 

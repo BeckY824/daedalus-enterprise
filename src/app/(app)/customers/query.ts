@@ -30,7 +30,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 客户范围条件 } from "@/lib/enterprise/customer-scope-where";
 
 import { 公海按线开着 } from "@/lib/pool-by-line-switch";
-import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-source-filter";
 
 /**

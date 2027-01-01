@@ -1,6 +1,6 @@
 import { defaultClient } from "@/lib/prisma";
 import { 组员只看自己条件 } from "@/lib/team-scope";
-import { 非别线事项条件 } from "@/lib/enterprise/pool-line-view";
+import { 非别线事项条件 } from "@/lib/biz-core/pool-line-view";
 import type { 谁 } from "@/lib/biz-core/permissions";
 
 /**

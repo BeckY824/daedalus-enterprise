@@ -18,7 +18,7 @@ import { 客户编号显示 } from "@/lib/customer-no";
 import { 在公海的客户们, 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 沟通现客户们 } from "@/lib/enterprise/pool-mask-restore"; import { 记客户 } from "@/lib/biz-core/name-mask";
 import { 按线找客户, 别线保底 } from "@/lib/enterprise/pool-line-search";
-import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 客户关键词条件 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 包库 } from "@/lib/pack-db";

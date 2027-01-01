@@ -4,17 +4,17 @@
  * 开关关着一律返回空集（与没有这条规矩之前一样）。全局搜索、首页 AI 工具共用这一份。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "../prisma";
+import { prisma } from "@/lib/prisma";
 import { 公海按线开着 } from "@/lib/pool-by-line-switch";
-import { 公海别线的, 公海操作限线 } from "./pool-line-guard";
+import { 公海别线的, 公海操作限线 } from "@/lib/biz-core/pool-line-guard";
 import { 客户属线条件, 客户别线条件, 客户说不清线, 项目属线条件, 项目说不清线 } from "@/lib/biz-core/line-viewer";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import type { 谁 } from "@/lib/biz-core/permissions";
-import { 分段查 } from "../sql-chunk";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
-import { 看全部, 组员的客户 } from "../team-scope";
+import { 看全部, 组员的客户 } from "@/lib/team-scope";
 
 /** 别线公海客户上的事项 / 沟通正文，行要留着（条数对得上）时正文位置写这句 */
 export const 别线内容不显示 = "别业务线的公海客户，内容不显示";

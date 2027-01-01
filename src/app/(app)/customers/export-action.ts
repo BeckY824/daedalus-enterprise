@@ -17,7 +17,7 @@ import { recordAudit } from "@/lib/audit";
 import { 全称或显名 } from "@/lib/biz-core/customer-title";
 import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 名字打过码, 行备注打过码 } from "@/lib/biz-core/name-mask";
 
 /** 旧调用保留有明确截断标志的有界结果；产品按钮使用下面的完整分批出口。 */

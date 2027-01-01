@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 同事的客户, 看全部, 教练可建项目 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { 没设业务角色, 只读角色 } from "@/lib/biz-core/permissions";
 import { 定分配方式, 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 客户在市场手里, 算市场转客户 } from "@/lib/enterprise/market-transfer";

@@ -71,7 +71,7 @@ import { 项目业务线, 线部门key, 规整线部门, 线勾了部门, 按部
 import { 原负责人挡着, 项目回避人 } from "@/lib/biz-core/pool-owner";
 import { 历史负责人, 原负责人回避 } from "@/lib/project-core/pool-owner";
 import { 回避分配话 } from "@/lib/enterprise/pool-say";
-import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 公海按线拦 } from "@/lib/biz-core/pool-line-guard";
 import { 超时转的线 } from "@/lib/enterprise/flow-line-core";
 import { 换人定线 } from "@/lib/enterprise/flow-line";
 import { 按区域分配of, 默认分配方向, 认分配方向, 认交来的方向, 方向分配理由, 本人事业部, type 分配方向 } from "@/lib/enterprise/customer-region";

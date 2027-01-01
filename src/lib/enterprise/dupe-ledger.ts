@@ -31,7 +31,7 @@ import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedu
 import { 并进未建, 读未建线索, type 未建线索记录 } from "@/lib/biz-core/unbuilt-record";
 import { 点过不是的客户 } from "./repeat-inquiry-v1";
 import { 公海按线开着 } from "@/lib/pool-by-line-switch";
-import { 公海别线的 } from "./pool-line-guard";
+import { 公海别线的 } from "@/lib/biz-core/pool-line-guard";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能领公海 } from "@/lib/biz-core/permissions";
 import { 名查重可领 } from "./dedupe-claim";

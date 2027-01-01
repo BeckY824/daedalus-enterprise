@@ -22,7 +22,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 权限项目选, type 谁 } from "@/lib/biz-core/permissions";
 import { 文件名打码, 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了 } from "@/lib/biz-core/notice-mask";
 import { 正在切换视图 } from "@/lib/biz-core/view-as"; import { 收掉到期提醒 } from "./rec-notice";
-import { 项目给看档 } from "../pool-line-scope";
+import { 项目给看档 } from "@/lib/biz-core/pool-line-scope";
 import {
   不能开始话, 不能传片话, 能看录音进度, 不能放弃话, 能听原声, 给人看的文件名, 给人看的文字, 规整文件名, 开始输入问题, 片们问题,
   认录音格式, 片上限字节, 文件上限字节, 每人未完成上限, 草稿状态, 是录音格式, 是录音编号, 拼合占位毫秒,

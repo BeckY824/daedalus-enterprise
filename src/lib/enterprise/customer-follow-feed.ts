@@ -13,10 +13,10 @@
 import { 沟通录音开着 } from "./follow-rec";
 import { 附件名公海码 } from "./pool-attach-name";
 import { 汇总按档收 } from "./pool-line-own-talk";
-import { 读沟通底 } from "./cooldown-talk-hide";
+import { 读沟通底 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 挂项目的客户们 } from "./follow-feed-sql";
-import { 别线沟通给看, 收起话 } from "./pool-line-scope";
-import { 别线公海项目只给名 } from "./pool-line-view";
+import { 别线沟通给看, 收起话 } from "@/lib/biz-core/pool-line-scope";
+import { 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
 import { 沟通标记们, 标记字段 } from "./follow-marks";

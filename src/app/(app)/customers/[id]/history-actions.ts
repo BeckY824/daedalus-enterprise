@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { 历史备注打过码, 按客户打过码 } from "@/lib/biz-core/name-mask";
 import { 有规矩 } from "@/lib/house-rules";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { 号码脱敏器按客户, 公海脱敏, 在公海的客户们, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 号码种类表, 种类叫法 } from "@/lib/enterprise/customer-v2-db";
 

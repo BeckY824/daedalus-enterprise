@@ -12,7 +12,7 @@ import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask"; import { 记客户 } from "@/lib/biz-core/name-mask";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 未删条件 } from "@/lib/biz-core/soft-delete-core";
-import { 别线公海只给名 } from "../enterprise/pool-line-view";
+import { 别线公海只给名 } from "@/lib/biz-core/pool-line-view";
 import type { AI口 } from "../enterprise/pool-line-gate";
 import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";

@@ -37,8 +37,8 @@ import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 节点理由显示 } from "@/lib/project-core/lead-verify-words";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
 import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
-import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
-import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
+import { AI可读沟通 } from "@/lib/biz-core/pool-line-ai";
 import type { 谁 } from "@/lib/biz-core/permissions";
 import { 抹金额 } from "@/lib/ai-card-money";
 

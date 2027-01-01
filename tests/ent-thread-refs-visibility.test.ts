@@ -14,8 +14,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 // 「公海按业务线」的别线判定：测里指定哪几位算别线公海（null = 走真判定）；别线判定本身另有用例（ent-ai-pool-line 等）
 const 别 = vi.hoisted(() => ({ ids: null as Set<string> | null }));
-vi.mock("@/lib/enterprise/pool-line-view", async (orig) => {
-  const m = await orig<typeof import("@/lib/enterprise/pool-line-view")>();
+vi.mock("@/lib/biz-core/pool-line-view", async (orig) => {
+  const m = await orig<typeof import("@/lib/biz-core/pool-line-view")>();
   return { ...m, 别线公海客户们: async (...a: Parameters<typeof m.别线公海客户们>) => (别.ids ? new Set(a[1].filter((id) => 别.ids!.has(id))) : m.别线公海客户们(...a)) };
 });
 

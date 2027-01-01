@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { 记项目沟通Action, 改项目下一步时间, 删项目沟通, 项目沟通须知, 改项目沟通 } from "@/app/(app)/projects/actions";
 import { 下一步版of } from "@/lib/enterprise/follow-next-step";
 import { 撞上话 } from "@/lib/project/next-step-clash-note";

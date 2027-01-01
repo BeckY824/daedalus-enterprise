@@ -6,7 +6,7 @@ import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
 import { 有规矩 } from "@/lib/house-rules";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
-import { 沟通给看档, 收起话 } from "@/lib/enterprise/pool-line-scope";
+import { 沟通给看档, 收起话 } from "@/lib/biz-core/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/biz-core/permissions";
 import { 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 看全部 } from "@/lib/team-scope";

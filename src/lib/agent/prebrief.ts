@@ -52,9 +52,9 @@ import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/cr
 import type { 授权状态 } from "@/lib/license";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
 import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
-import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
-import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
+import { AI可读沟通 } from "@/lib/biz-core/pool-line-ai";
 import { 字段权限of } from "@/lib/biz-core/field-perm";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
 import { 项目金额遮 } from "@/lib/project/amount-mask"; import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";

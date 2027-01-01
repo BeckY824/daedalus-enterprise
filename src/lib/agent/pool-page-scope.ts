@@ -10,7 +10,7 @@
  * 同一问里公海页只读一次（读过）：先取前几行和总数，30 行装得下就不再读；太多的看总数就报，不先取满 400 行。
  */
 import { 能力 } from "@/lib/capability";
-import { 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 别线项目不算说明 } from "../enterprise/pool-line-gate"; import { 别线客户不算说明 } from "./pool-line-note";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view"; import { 别线项目不算说明 } from "../enterprise/pool-line-gate"; import { 别线客户不算说明 } from "./pool-line-note";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { dayjs } from "@/lib/utils";

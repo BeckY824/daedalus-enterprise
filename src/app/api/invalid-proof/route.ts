@@ -10,7 +10,7 @@ import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能管公海, 没设业务角色, 只读角色, 只看的人, 只看换话 } from "@/lib/biz-core/permissions";
-import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 公海按线拦 } from "@/lib/biz-core/pool-line-guard";
 import { 能管项目 } from "@/lib/project/db";
 
 export const dynamic = "force-dynamic";

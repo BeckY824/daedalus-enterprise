@@ -1,5 +1,5 @@
 import { 卡点公海打码 } from "@/lib/enterprise/pool-mask-restore";
-import { 全部看板范围 } from "@/lib/enterprise/pool-line-view";
+import { 全部看板范围 } from "@/lib/biz-core/pool-line-view";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 /**
  * 企业版卡点的读写和谁能动（2026-10-26 起，11-01 按定稿改版）。规矩（取值、编号、会签、角色开关）在 blocker-rules.ts。

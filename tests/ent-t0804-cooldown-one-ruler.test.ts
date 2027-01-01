@@ -17,7 +17,7 @@ import { getBusiness } from "@/lib/business";
 import { dayjs } from "@/lib/utils";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
-import { 冷却收起的沟通 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 冷却收起的沟通 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 沟通公海码换回 } from "@/lib/enterprise/pool-mask-restore";
 import { 客户沟通汇总, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
 import { TOOLS } from "@/lib/agent/tools";
@@ -35,7 +35,7 @@ import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { 读最近背调 } from "@/lib/research/latest";
 import { 企业客户背调 } from "@/lib/research/actions";
 import { 初始状态, 归约 } from "@/lib/research/state";
-import { 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 
 const 现在 = new Date(1_700_013_600_000);
 const 时 = 3600_000, 天 = 24 * 时;

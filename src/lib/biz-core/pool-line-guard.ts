@@ -9,7 +9,7 @@
  * 批量里混了别线的：整批不做，回一句点名哪几个不是本线（同 整批或不做 的风格），不悄悄跳过。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "../prisma";
+import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";

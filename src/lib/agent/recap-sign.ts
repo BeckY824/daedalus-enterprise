@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 记客户 } from "@/lib/biz-core/name-mask";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
-import { 别线公海只给名 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只给名 } from "@/lib/biz-core/pool-line-view";
 import { dayjs } from "@/lib/utils";
 import type { BusinessConfig } from "@/lib/business-config";
 

@@ -39,7 +39,7 @@ import { 客户背调开着, 背调未开话 } from "./ent-switch";
 import { 客户背调挡, 存企业背调, 校真实性, 最近企业背调, 能发起客户背调, type 企业上次背调, type 收起的背调 } from "./ent-store";
 import { 今天还剩, 客户在跑, 每人每天背调上限 } from "./ent-limits";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 只读客户 } from "@/lib/team-scope";
 import { defaultClient } from "../prisma";

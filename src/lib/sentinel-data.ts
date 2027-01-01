@@ -18,8 +18,8 @@ import { statusLabel, type BusinessConfig } from "./business-config";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 名字打码器, 备注打码 } from "@/lib/biz-core/name-mask";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
-import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
-import { 别线公海只给名, 别线内容不显示, 非别线事项条件 } from "@/lib/enterprise/pool-line-view";
+import { 别线计划们 } from "@/lib/biz-core/pool-line-ai";
+import { 别线公海只给名, 别线内容不显示, 非别线事项条件 } from "@/lib/biz-core/pool-line-view";
 /** ownerId = 只看这个人名下的；不给 = 团队范围，这时要带 看的人（谁在问），别线公海客户才判得出来 */
 type 盯盘范围 = { ownerId?: string; 看的人?: string };
 /** 沉睡客户那一段的取法：全取回来交给 buildWatchlist 判（老路），或库里只取前几名 + 准确总数 */

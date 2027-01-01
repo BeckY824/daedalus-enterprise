@@ -10,7 +10,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { parseDateInput } from "@/lib/date-input";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
-import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 教练文字打码法 } from "@/lib/biz-core/name-mask";
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 进程类型们, 本人可改分钟, type 进程行 } from "@/lib/project-core/process-note-words";

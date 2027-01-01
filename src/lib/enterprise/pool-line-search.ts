@@ -11,7 +11,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 客户名或整号, 客户号码条件, 拆搜索词, 包含模式, 客户id集合, 号码藏着 } from "../search-keyword";
 import { 池内SQL } from "../search-pool-sql";
-import { 别线公海客户条件, 非别线公海客户条件 } from "./pool-line-view";
+import { 别线公海客户条件, 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 是市场角色, type 谁 } from "@/lib/biz-core/permissions";
 import { 权限组织 } from "@/lib/biz-core/org";
 

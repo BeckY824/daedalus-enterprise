@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 读公海页, 读公海页先出行, 别线切分of } from "@/lib/enterprise/unified-pool-db";
-import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 非别线SQL, 取别线一段SQL, 别线数SQL, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
 import { 权限组织 } from "@/lib/biz-core/org";
 
