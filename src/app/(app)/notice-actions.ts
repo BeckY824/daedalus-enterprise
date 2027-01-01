@@ -5,6 +5,7 @@
  * 通知只看、只标自己的。飞书推送开关跟改后台设置一个口径：只有总管理（勾了「不管设置」的不行），
  * 管理员只读；账号角色不算，没设业务角色 = 不能改。
  */
+import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -14,7 +15,7 @@ import { 能力, 能力表 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 我的通知, 未读通知数, 铃铛最新时间, 标通知已读, 补标已读, 全部通知已读, 通知种类数, type 通知行 } from "@/lib/enterprise/notify";
+import { 我的通知, 未读通知数, 铃铛最新时间, 标通知已读, 补标已读, 按原样标已读, 全部通知已读, 通知种类数, type 通知行 } from "@/lib/enterprise/notify";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 飞书推送开关键 } from "@/lib/settings-pack-words";
 import { 我能放弃的, 放弃链接项目, type 豁免次 } from "@/lib/enterprise/lead-giveup";
@@ -150,29 +151,48 @@ export async function 读通知动静(): Promise<{ 未读: number; 最新: numbe
 /** 抽屉「知晓」一次最多画几条、往回看几天（T-1690 四） */
 const 知晓条数 = 20, 知晓天数 = 14;
 
-/** 本人还没读、现况是「只看」的近 14 天消息；看别人时不取。现况没判成按出错报，免得把要办的当知晓标掉 */
-export async function 读知晓(): Promise<{ 项: { id: string; 标题: string; 时: string; 链接: string | null }[]; 还有: number }> {
-  if (!有规矩("通知")) return { 项: [], 还有: 0 };
-  const me = await requireUser();
-  if (me.视图由) return { 项: [], 还有: 0 };
+type 登录人 = Awaited<ReturnType<typeof requireUser>>;
+
+/** 看过的是哪一版：createdAt 加库里原标题、正文（打码、换链接之前的） */
+const 知晓版本 = (r: 通知行) => `${Date.parse(r.createdAt)}-${createHash("sha1").update(JSON.stringify([r.title, r.body])).digest("base64url").slice(0, 12)}`;
+
+/** 本人还没读的近 14 天消息：原 = 库里原样的行，看 = 现况是「只看」的（装好的）。现况没判成抛错，免得把要办的当知晓标掉 */
+async function 取只看(me: 登录人): Promise<{ 原: 通知行[]; 看: 通知行[] }> {
   const 起 = Date.now() - 知晓天数 * 86_400_000;
   const 原 = (await 我的通知(me.id, 要办找几条, { 只未读: true, 上限: 要办找几条 })).filter((r) => Date.parse(r.createdAt) >= 起);
   const 判 = await 判现况(me, 原);
   if (判.没判成) throw new Error("消息现况没判成");
   const 装 = await 装通知(me, 原.filter((r) => !判.补标.has(r.id)));
   const 现况 = 静音不算要办(装, 判.现况);
-  const 看 = 装.filter((r) => 现况[r.id]?.态 === "只看").map(通知显示);
+  return { 原, 看: 装.filter((r) => 现况[r.id]?.态 === "只看") };
+}
+
+/** 本人还没读、现况是「只看」的近 14 天消息；看别人时不取 */
+export async function 读知晓(): Promise<{ 项: { id: string; 版: string; 标题: string; 时: string; 链接: string | null }[]; 还有: number }> {
+  if (!有规矩("通知")) return { 项: [], 还有: 0 };
+  const me = await requireUser();
+  if (me.视图由) return { 项: [], 还有: 0 };
+  const { 原, 看 } = await 取只看(me);
+  const 版 = new Map(原.map((r) => [r.id, 知晓版本(r)]));
   return {
-    项: 看.slice(0, 知晓条数).map((r) => ({ id: r.id, 标题: r.title, 时: r.createdAt, 链接: r.link })),
+    项: 看.slice(0, 知晓条数).map(通知显示).map((r) => ({ id: r.id, 版: 版.get(r.id)!, 标题: r.title, 时: r.createdAt, 链接: r.link })),
     还有: Math.max(0, 看.length - 知晓条数),
   };
 }
 
-/** 给一串编号 = 只标这几条（知晓组关抽屉时），最多一屏的量 */
-export async function 标已读(id: string | string[]): Promise<number> {
+/** 给一串 = 只标这几条，最多一屏的量。带版本的（知晓组关抽屉时）：版本没变、现在仍判成只看的才标 */
+export async function 标已读(id: string | string[] | { id: string; 版: string }[]): Promise<number> {
   if (!有规矩("通知")) return 0;
   const me = await requireUser();
-  for (const x of (Array.isArray(id) ? id.slice(0, 知晓条数) : [id])) if (typeof x === "string") await 标通知已读(me.id, x);
+  const 给的: unknown[] = Array.isArray(id) ? id.slice(0, 知晓条数) : [id];
+  for (const x of 给的) if (typeof x === "string") await 标通知已读(me.id, x);
+  const 带版 = new Map((给的 as ({ id?: unknown; 版?: unknown } | null)[]).flatMap((x) => (typeof x?.id === "string" && typeof x.版 === "string" ? [[x.id, x.版] as const] : [])));
+  if (带版.size) {
+    // 现况没判成就一条不标，下次打开还在
+    const { 原, 看 } = await 取只看(me).catch(() => ({ 原: [] as 通知行[], 看: [] as 通知行[] }));
+    const 仍只看 = new Set(看.map((r) => r.id));
+    await 按原样标已读(me.id, 原.filter((r) => 仍只看.has(r.id) && 带版.get(r.id) === 知晓版本(r)));
+  }
   return 未读通知数(me.id);
 }
 

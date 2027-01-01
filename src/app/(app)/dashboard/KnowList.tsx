@@ -1,5 +1,5 @@
 "use client";
-/** 抽屉「今天」的「知晓」组（T-1690 四）：只看的消息点开才取；关抽屉时按编号把这次画出来的标已读，下次就没了。不进待办数 */
+/** 抽屉「今天」的「知晓」组（T-1690 四）：只看的消息点开才取；关抽屉时把这次画出来的（编号 + 版本）标已读，下次就没了。不进待办数 */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { GroupTitle } from "@/components/kit/TaskRow";
@@ -19,21 +19,21 @@ const 几点 = (t: string) => {
 export default function KnowList({ 开, 去了 }: { 开: boolean; 去了: () => void }) {
   const 视图中 = useViewAs();
   const [数据, set数据] = useState<Awaited<ReturnType<typeof 读知晓>> | "错" | null>(null);
-  const 画了 = useRef<string[]>([]);
+  const 画了 = useRef<{ id: string; 版: string }[]>([]);
   // 画到页面上的才记：取回来时抽屉已经关了的不算
-  useEffect(() => { 画了.current = 数据 && 数据 !== "错" ? 数据.项.map((x) => x.id) : []; }, [数据]);
+  useEffect(() => { 画了.current = 数据 && 数据 !== "错" ? 数据.项.map(({ id, 版 }) => ({ id, 版 })) : []; }, [数据]);
   useEffect(() => {
     if (!开 || 视图中) return;
     let 活 = true;
     不算提交(读知晓).then((r) => { if (活) set数据(r); }).catch(() => { if (活) set数据("错"); });
     return () => {
       活 = false;
-      const ids = 画了.current;
+      const 看过 = 画了.current;
       画了.current = [];
       set数据(null);
-      if (!ids.length) return;
+      if (!看过.length) return;
       // 铃铛、左栏未读数跟着减；缓存里的消息页也换新
-      不算提交(标已读, ids).then((n) => { 记未读(n); window.dispatchEvent(new Event(数据失效事件)); }).catch(() => {});
+      不算提交(标已读, 看过).then((n) => { 记未读(n); window.dispatchEvent(new Event(数据失效事件)); }).catch(() => {});
     };
   }, [开, 视图中]);
 
