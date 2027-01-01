@@ -14,7 +14,7 @@
   它们没有自己的详情页，点进去的是客户 / 项目详情：从那儿回来滚回原位，详情页「回到…」回最近看的那张列表
 */
 import { 停跟随 } from "./scroll-follow";
-import { 项目视图参数 } from "@/lib/enterprise/project-view";
+import { 项目视图参数 } from "@/lib/project-view";
 import { 内滚容器, 放内滚, type 内滚 } from "./list-return-inner";
 export { 内滚位, type 内滚 } from "./list-return-inner";
 

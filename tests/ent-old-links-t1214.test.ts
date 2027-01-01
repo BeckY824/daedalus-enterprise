@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { proxy } from "@/proxy";
-import { 老线索页去处, 老项目页去处 } from "@/lib/enterprise/project-view";
+import { 老线索页去处, 老项目页去处 } from "@/lib/project-view";
 import { 名单链接, 漏斗链接 } from "@/packs/channels/lib/channel-stats";
 import { 榜链接 } from "@/packs/channels/lib/channel-dash";
 import { 带统计起算, 带汇总标 } from "@/lib/enterprise/stats-start-pure";

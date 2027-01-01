@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { Button } from "antd";
 import { useBusiness } from "@/lib/business-client";
-import { 项目视图地址 } from "@/lib/enterprise/project-view";
+import { 项目视图地址 } from "@/lib/project-view";
 import { ApiOutlined } from "@/components/icons";
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
 import HomeTodoGroup from "./HomeTodoGroup";

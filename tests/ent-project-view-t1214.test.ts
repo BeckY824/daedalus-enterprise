@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 老项目页去处, 新建项目开关 } from "@/lib/enterprise/project-view";
+import { 老项目页去处, 新建项目开关 } from "@/lib/project-view";
 
 const 去 = (path: string, q = "") => {
   const r = 老项目页去处(path, new URLSearchParams(q));
