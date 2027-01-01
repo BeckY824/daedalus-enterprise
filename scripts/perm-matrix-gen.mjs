@@ -152,6 +152,11 @@ function 生成() {
   const 临时目录 = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "perm-gen-"));
   const 临时 = path.join(临时目录, "raw.json");
   const 收尾 = () => fs.rmSync(临时目录, { recursive: true, force: true }); // process.exit 不走 finally：每个出口前都先删
+  // 本机直接起会和打包、类型检查撞在一起把内存占满：没经过排队脚本的，自己转去排队（CI 和别的机器没有这个脚本，照旧直接跑）
+  const 排队 = path.join(process.env.HOME ?? "", "Opensource_CRM/.claude/skills/crm-start/scripts/test-slot.sh");
+  if (!process.env.CI && !process.env.TEST_SLOT_HELD && fs.existsSync(排队)) {
+    process.exit(spawnSync("zsh", [排队, "vitest", "--", process.execPath, ...process.argv.slice(1)], { cwd: 仓库, stdio: "inherit" }).status ?? 1);
+  }
   const 跑 = spawnSync("npx", ["vitest", "run", "tests/permissions/matrix.test.ts", "--reporter=dot"], {
     cwd: 仓库,
     env: { ...process.env, PERM_GEN: 临时 },
