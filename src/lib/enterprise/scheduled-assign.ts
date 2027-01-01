@@ -32,7 +32,7 @@ import { notify } from "./notify";
 import { 定时分配令牌 } from "./scheduled-assign-token";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 短时刻 } from "@/lib/project-core/time-fields";
-import { 定时分出去 } from "@/app/(app)/leads/assign-actions";
+import { 定时分出去 } from "@/lib/biz-core/assign-enroll";
 import type { SessionUser } from "@/lib/auth";
 import type { 组织 } from "@/lib/biz-core/org";
 import { 能分配 } from "@/lib/biz-core/lead-assign";
