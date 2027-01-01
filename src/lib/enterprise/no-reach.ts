@@ -48,12 +48,17 @@ export async function 有效顺延们(们: readonly { id: string; ownerId: strin
 }
 
 /**
- * 这条链现在按不按顺延走（走一步、盘点超时链、超时时限们、我超时未跟进们 共用）：按的话从约的时间起算。
+ * 这条链现在按不按顺延走（走一步、盘点超时链、超时时限们、我超时未跟进们 共用）：按的话到收回那一步改成提醒、再给 30 分钟（callbackAt = 原本要收回的那一刻）。
  * 原来那只钟的起点不早于约的时间（改了指定回复时间、驳回 / 删凭据后重新计时、约了回复时间还没到）= 当没顺延，照原来的钟走，
  * 旧的顺延提醒记号也不认（不然新起点不提醒直接转走）。顺延只往后不往前
  */
 export const 还算顺延 = (约: 顺延行 | undefined, 原起点: Date): 顺延行 | undefined => (约 && 原起点.getTime() < 约.callbackAt.getTime() ? 约 : undefined);
 
+/** 多给半小时的那次提醒发过了：链当成走到了最后一步（提醒记号 = 那一次） */
+export function 顺延记号(约: 顺延行 | undefined, 按分配: boolean, overdueAt: Date | null, overdue2At: Date | null): { overdueAt: Date | null; overdue2At: Date | null } {
+  if (!约?.remindedAt) return { overdueAt, overdue2At };
+  return 按分配 ? { overdueAt: overdueAt ?? 约.remindedAt, overdue2At: 约.remindedAt } : { overdueAt: 约.remindedAt, overdue2At: null };
+}
 export const 记顺延提醒 = (id: string, at: Date) => prisma.entNoReach.update({ where: { id }, data: { remindedAt: at } });
 /** 待裁定停表：约的时间和提醒记号一起往后挪停掉的那段 */
 export const 顺延停表 = (约: 顺延行, 停了: number) => prisma.entNoReach.update({
