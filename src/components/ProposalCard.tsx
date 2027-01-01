@@ -67,7 +67,7 @@ import { 画像入口名 } from "@/lib/project-core/profile-entry-name";
 import { 判沟通无意义 } from "@/lib/biz-core/tri-state-quota";
 import dynamic from "next/dynamic";
 import { 新线索来源, 新线索要下一步, 新线索企业, 新线索取数 } from "@/components/new-lead-context";
-export { 新线索来源, 新线索要下一步, 新线索企业 }; export type { 新线索企业格 } from "@/components/new-lead-context";
+export { 新线索来源, 新线索要下一步, 新线索企业 }; export type { 新线索企业格 } from "@/lib/biz-core/new-lead-grid";
 import DedupeClaimKey from "@/components/customer/DedupeClaimKey";
 import SalesClaimKey from "@/components/customer/SalesClaimKey";
 import RepeatInquiryKey from "@/components/customer/RepeatInquiryKey";
