@@ -69,6 +69,24 @@ function 读导出(码: string): Set<string> | null {
   return 有 ? 名 : null;
 }
 
+/** contents 写成 a.pluginData 时，取 onResolve 回调里唯一的那个 pluginData；只认直接写的字面量和 补全动作桩(…)，别的仍看不透 */
+function 换插件数据(s: ts.SourceFile, e: ts.Expression, 解回调: ts.Node): ts.Expression {
+  let x = e;
+  while (ts.isAsExpression(x) || ts.isNonNullExpression(x) || ts.isParenthesizedExpression(x)) x = x.expression;
+  if (!ts.isPropertyAccessExpression(x) || x.name.text !== "pluginData") return e;
+  const 值: ts.Expression[] = [];
+  let 别的写法 = false;
+  const 找 = (n: ts.Node) => {
+    if (ts.isPropertyAssignment(n) && n.name.getText(s) === "pluginData") 值.push(n.initializer);
+    if (ts.isShorthandPropertyAssignment(n) && n.name.text === "pluginData") 别的写法 = true;
+    ts.forEachChild(n, 找);
+  };
+  找(解回调);
+  const v = 值.length === 1 && !别的写法 ? 值[0] : undefined;
+  const 认得 = v && (ts.isStringLiteralLike(v) || ts.isTemplateExpression(v) || (ts.isCallExpression(v) && v.expression.getText(s) === "补全动作桩"));
+  return 认得 ? v : e;
+}
+
 /** 内容 = stub 的第二个实参；或 onResolve 回调加 onLoad 回调（那就认里面唯一的 contents） */
 export function 桩导出(s: ts.SourceFile, 内容: ts.Node | ts.Node[] | undefined): Set<string> | null {
   let e = 内容 as ts.Expression | undefined;
@@ -80,7 +98,7 @@ export function 桩导出(s: ts.SourceFile, 内容: ts.Node | ts.Node[] | undefi
       ts.forEachChild(n, 找);
     };
     内容.forEach(找);
-    e = 出.length === 1 ? 出[0] : undefined;
+    e = 出.length === 1 ? 换插件数据(s, 出[0], 内容[0]) : undefined;
   }
   const 码 = e ? 算(s, e) : null;
   return 码 === null ? null : 读导出(码);

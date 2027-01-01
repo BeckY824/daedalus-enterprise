@@ -137,12 +137,16 @@ it("塞一条挂空的正则认得出来", () => {
   expect(正则.filter((x) => !配得上(转正则(x)))).toEqual(正则);
 });
 
+const 整份跳过上限 = 1;
+const 看不透上限 = 46;
+
 it("每份打包用例里，桩的导出名没有落到没接住的 \"use server\" 文件上", () => {
   // stub-*.test.ts 是守卫自己，里面的桩是样本
+  const 跳过: string[] = [];
   const 结 = fs
     .readdirSync(__dirname)
     .filter((n) => /\.test\.tsx?$/.test(n) && !n.startsWith("stub-"))
-    .map((n) => [n, 核用例(path.join(__dirname, n))] as const);
+    .map((n) => [n, 核用例(path.join(__dirname, n), undefined, 跳过)] as const);
   const 核过 = 结.flatMap(([, r]) => r ?? []);
   expect(核过.length).toBeGreaterThan(400);
   expect(核过.flatMap((r) => r.认不出)).toEqual([]);
@@ -150,6 +154,10 @@ it("每份打包用例里，桩的导出名没有落到没接住的 \"use server
   expect(结.filter(([, r]) => r?.无名).map(([n]) => n)).toEqual([]);
   expect(核过.flatMap((r) => r.对不上.map((x) => `${x.位} ${x.名.join(",")} -> ${x.写法.join(",")}（${x.文件}）`))).toEqual([]);
   expect(核过.flatMap((r) => r.缺名)).toEqual([]);
+  // 只减不增：变少了把数字跟着调小
+  expect(跳过.length, `整份跳过：${跳过.join()}`).toBeLessThanOrEqual(整份跳过上限);
+  const 看不透 = 核过.flatMap((r) => r.看不透);
+  expect(看不透.length, `看不透：${看不透.join()}`).toBeLessThanOrEqual(看不透上限);
 }, 120_000);
 
 it("塞一份接错地方的桩认得出来，接对了不报", () => {
@@ -196,8 +204,46 @@ it("桩缺名报得出来，补齐、看不透的不报，两条都接得住认�
   expect(样(接(`"export const useRouter=1,useSearchParams=1,usePathname=1,useParams=1,redirect=1,notFound=1;"`))).toEqual([]);
   for (const 透 of [`"module.exports=new Proxy({},{get:()=>1});"`, `"export * from 'x';"`, `""`, "造()"]) expect(样(接(透))).toEqual([]);
   expect(样(接(`"module.exports={};"`) + 接(`"export const 无关=1;"`))).toEqual([]);
-  // 两套插件分不清哪个包用哪条桩，不核
-  expect(样(接(`"export const 无关=1;"`) + " const a={setup(b){}}, c={setup(b){}};")).toEqual([]);
+  // 两套插件分不清哪个包用哪条桩：接得住的全都缺才报，有一条带着这个名或看不透就不报
+  const 两套 = " const a={setup(b){}}, c={setup(b){}};";
+  const 全名 = `"export const useRouter=1,useSearchParams=1,usePathname=1,useParams=1,redirect=1,notFound=1;"`;
+  expect(样(接(`"export const 无关=1;"`) + 两套)[0]).toMatch(/缺 .*useRouter/);
+  expect(样(接(`"export const 无关=1;"`) + 接(`"export const 别的=1;"`) + 两套)[0]).toMatch(/缺 .*useRouter/);
+  expect(样(接(`"export const 无关=1;"`) + 接(全名) + 两套)).toEqual([]);
+  expect(样(接(`"export const 无关=1;"`) + 接("造()") + 两套)).toEqual([]);
+  // 两套里只有一套接得住：另一套走真文件，不报
+  expect(样(`const a={setup(b){ ${接(`"export const 无关=1;"`)} }}, c={setup(b){}};`)).toEqual([]);
+  expect(样(`const a={setup(b){ ${接(`"export const 无关=1;"`)} }}, c={setup(b){ ${接(`"export const 别的=1;"`)} }};`)[0]).toMatch(/缺 .*useRouter/);
+});
+
+it("pluginData 里直接写的字面量、补全动作桩(…) 认得出缺名，传变量的看不透", () => {
+  const 样 = (数据: string) =>
+    核用例(
+      path.join(__dirname, "x-ui.test.ts"),
+      `import { build } from "esbuild"; const p={setup(b){ b.onResolve({filter:/^next\\/navigation$/},a=>({path:a.path,namespace:"f",pluginData:${数据}})); b.onLoad({filter:/.*/,namespace:"f"},a=>({contents:a.pluginData as string})); }}; const 入 = 'import "@/packs/channels/ui/ChannelsView"; createRoot';`,
+    )!;
+  for (const 写 of [`"export const 无关=1;"`, `补全动作桩("src/actions/merge-actions.ts", "")`]) {
+    expect(样(写).缺名.join()).toMatch(/next\/navigation（桩在 .+缺 .*useRouter/);
+  }
+  expect(样("造()")).toMatchObject({ 缺名: [], 看不透: [expect.any(String)] });
+});
+
+it("注释里的 setup 不算一套插件", () => {
+  const 出 = 核用例(
+    path.join(__dirname, "x-ui.test.ts"),
+    `import { build } from "esbuild"; /* const c={setup(b){}}; */ // setup(b)
+    const a={setup(b){ stub(/^next\\/navigation$/, "export const 无关=1;"); }}; const 入 = 'import "@/packs/channels/ui/ChannelsView"; createRoot';`,
+  )!;
+  expect(出.缺名.join()).toMatch(/缺 .*useRouter/);
+});
+
+it("有桩取不出入口的记进「跳过」，看不透的记进条数", () => {
+  const 跳过: string[] = [];
+  const 样 = (打包: string) => 核用例(path.join(__dirname, "x-ui.test.ts"), `import { build } from "esbuild"; stub(/^next\\/navigation$/, 造()); ${打包}`, 跳过);
+  expect(样('const e = path.resolve("src/packs/channels/ui/ChannelsView.tsx"); build({ entryPoints: [e] });')).toBeNull();
+  expect(跳过).toEqual(["x-ui.test.ts"]);
+  expect(样(`const 入 = 'import "@/packs/channels/ui/ChannelsView"; createRoot';`)!.看不透).toHaveLength(1);
+  expect(跳过).toHaveLength(1);
 });
 
 it("读源码做断言的路径不当入口，entryPoints 里的才算", () => {
