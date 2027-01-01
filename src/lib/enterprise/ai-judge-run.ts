@@ -3,6 +3,7 @@
  * 为什么不在保存事务里调：AI 最长等几秒，不能占着库事务；保存先按规则判存下（无效标记照记），AI 回来再改。
  * 同一条沟通两人同时改：结论带正文指纹，以最后保存的正文为准（先发的 AI 回来指纹对不上，不算数）。
  */
+import { 全进程一份 } from "@/lib/process-als";
 import { prisma } from "@/lib/prisma";
 import { 可送AI复核, 短句可送, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { 复核一条, 落AI复核, type 判官 } from "@/lib/biz-core/ai-judge";
@@ -53,7 +54,7 @@ let 调度函数: 调度 | null = null;
 export const 设AI复核调度 = (f: 调度 | null): void => { 调度函数 = f; };
 
 /** 保存时真的排了 AI 复核的编号：保存返回值据此带 AI复核中（取一次就删；留着不取的最多留 500 个） */
-const 排过 = new Set<string>();
+const 排过 = 全进程一份("排过@enterprise/ai-judge-run.ts", () => new Set<string>());
 const 记排过 = (id: string): void => {
   if (排过.size >= 500) 排过.clear();
   排过.add(id);

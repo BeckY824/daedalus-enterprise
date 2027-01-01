@@ -9,6 +9,7 @@
  *   - 撤掉附件：走 认附件父记录(…, "删") 同网页删附件的权限（上传本人 30 分钟内 / 系统管理员）。
  * 不看真实今天：现在由调用方传。
  */
+import { 全进程一份 } from "@/lib/process-als";
 import { 读附件, 读沟通原文 } from "@/lib/pack-read";
 import fs from "node:fs";
 import path from "node:path";
@@ -192,8 +193,8 @@ export type 挂依赖 = {
 
 /** 把暂存里选中的序号挂到跟进上。认权失败 = 全部没存（原因同一句）。单个失败跳过 */
 /** 同一入站同时只挂一次（连点 / 第二次落在「跟进已写、还没标已写入」之间）：同进程排队，已挂成的序号记下附件 id，第二次直接认 */
-const 挂队 = new Map<string, Promise<unknown>>();
-const 已挂记 = new Map<string, { 时: number; 序们: Map<number, string> }>();
+const 挂队 = 全进程一份("挂队@feishu-attach.ts", () => new Map<string, Promise<unknown>>());
+const 已挂记 = 全进程一份("已挂记@feishu-attach.ts", () => new Map<string, { 时: number; 序们: Map<number, string> }>());
 const 已挂记上限 = 500;
 export async function 挂附件们(followUpId: string, 要挂: number[], 入站id: string, 依赖: 挂依赖, 根 = 暂存根(), 现在: () => number = Date.now): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
   const 键 = `${根}\0${入站id}\0${followUpId}`;

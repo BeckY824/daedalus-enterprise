@@ -27,4 +27,11 @@ describe("异步上下文全进程一份", () => {
     }
     expect(new Set([甲.定时分配令牌, 甲.超时转令牌, 甲.重复咨询转令牌]).size).toBe(3);
   });
+  it("排队、防重的内存登记：另一份代码拿到的是同一份", async () => {
+    const 甲 = await import("@/lib/read-pool");
+    vi.resetModules();
+    const 乙 = await import("@/lib/read-pool");
+    expect(乙).not.toBe(甲);
+    expect(乙.只读查询).toBe(甲.只读查询);
+  });
 });
