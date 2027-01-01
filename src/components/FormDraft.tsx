@@ -8,7 +8,7 @@
  *
  * - 打开那一刻（开 变 true、或挂上时就开着）记下各格的起始值；有草稿就悄悄带回，框里一行「已带回上次没提交的内容 · 清空」
  * - 之后每次值变了：和起始值比，打过字（算填过 默认 = 改过的格里有字）就把**改过的那几格**存下来；改回原样 / 全删了就把草稿删掉
- * - 清空 = 各格回到打开时的样子、草稿删掉；存好了 / 丢掉 = 删草稿、这一回不再存
+ * - 清空 = 各格回到打开时的样子、草稿删掉；存好了 / 丢掉 = 删草稿、这一回不再存；存完表单还开着的用 存好接着填
  */
 import { useViewAs } from "@/components/ViewAsContext";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -86,11 +86,13 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
   const 手 = useRef({ 带回, 算填过, on清空 });
   const 现值 = useRef(值);
   const 底 = useRef(起始);
+  const 件 = useRef(附件数);
   // 提交后、下面两个 effect 之前更新（layout effect 先于普通 effect）
   useLayoutEffect(() => {
     手.current = { 带回, 算填过, on清空 };
     现值.current = 值;
     底.current = 起始;
+    件.current = 附件数;
   });
 
   // 只挂了附件没写字的没有草稿，也要算进「刷新后要重新选」（话里只看有没有，和挑选块重复计无妨）
@@ -113,6 +115,16 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
     set暂存了(!!新);
   }, [开, 全名]);
 
+  /** 按起始值比：打过字就存改过的那几格（true），否则 false；删不删由调的人定 */
+  const 落稿 = (名: string) => {
+    if (!起.current) return false;
+    const 改过 = 改过的格(起.current, 现值.current) as Partial<T>;
+    const 填过 = 手.current.算填过 ? 手.current.算填过(改过, 现值.current) : 有字(改过);
+    if (!Object.keys(改过).length || !填过) return false;
+    存草稿(名, 改过, { 附件: 件.current });
+    return true;
+  };
+
   // 值变了：存改过的那几格，或者删掉（转不成串的（不该有）就不跟）
   let 串 = "";
   try {
@@ -130,9 +142,8 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
       }
       return;
     }
-    const 改过 = 改过的格(起.current, 现值.current) as Partial<T>;
-    const 填过 = 手.current.算填过 ? 手.current.算填过(改过, 现值.current) : 有字(改过);
-    if (Object.keys(改过).length && 填过) { 存草稿(全名, 改过, { 附件: 附件数 }); set暂存了(true); }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 标记跟着 localStorage 里实际存没存走
+    if (落稿(全名)) set暂存了(true);
     else { 清草稿(全名); set暂存了(false); }
   }, [串, 附件数, 开, 全名]);
 
@@ -140,20 +151,29 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
   // 正在聚焦打字的由 swap-guard 的「正在打字」挡；草稿每改都已落盘，换之前（刷新前事件）再落一次
   useEffect(() => {
     const 落 = () => {
-      if (!开 || !全名 || !起.current || 停.current) return;
-      const 改过 = 改过的格(起.current, 现值.current) as Partial<T>;
-      const 填过 = 手.current.算填过 ? 手.current.算填过(改过, 现值.current) : 有字(改过);
-      if (Object.keys(改过).length && 填过) 存草稿(全名, 改过, { 附件: 附件数 });
+      if (开 && 全名 && !停.current) 落稿(全名);
     };
     window.addEventListener(刷新前事件, 落);
     return () => window.removeEventListener(刷新前事件, 落);
-  }, [开, 全名, 附件数]);
+  }, [开, 全名]);
 
   const 存好了 = useCallback(() => {
     停.current = true;
     if (全名) 清草稿(全名);
     set带回了(null);
     set暂存了(false);
+  }, [全名]);
+  /**
+   * 存好了、表单还开着接着用（T-1897）：起始值记成交上去的那份（不给 = 现在的值），不停存。
+   * 存的那会儿又打了字的，当场按新起始值留草稿；没打就删掉
+   */
+  const 存好接着填 = useCallback((交的?: T) => {
+    起.current = 交的 ?? 现值.current;
+    停.current = false;
+    const 留了 = !!全名 && 落稿(全名);
+    if (全名 && !留了) 清草稿(全名);
+    set带回了(null);
+    set暂存了(留了);
   }, [全名]);
   /** 人明说不要了（取消、Esc）：和 存好了 一样删掉，只是说法不同 */
   const 丢掉 = 存好了;
@@ -175,5 +195,5 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
   const 提示: ReactNode = 带回了 ? <DraftHint 附件={带回了.附件} on清空={清空} 紧凑={紧凑} /> : null;
   /** 输入框右上的轻标：摆在输入框那一格的标签行右端（.draft-tag-item） */
   const 标: ReactNode = 暂存了 ? <DraftTag /> : null;
-  return { 提示, 标, 暂存了, 带回了: !!带回了, 附件: 带回了?.附件 ?? 0, 存好了, 丢掉, 清空, 删稿 };
+  return { 提示, 标, 暂存了, 带回了: !!带回了, 附件: 带回了?.附件 ?? 0, 存好了, 存好接着填, 丢掉, 清空, 删稿 };
 }

@@ -57,8 +57,8 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
   // 「没保存上」那句：一改格子就收起，键马上变回「保存」
   const 收错 = useRef<(() => void) | null>(null);
   const 改过 = () => { 改次.current += 1; set动过(true); 收错.current?.(); };
-  // 业务简介的草稿在 seg/BizBasics 里接（长文本框在那），保存成功时把已存次数加一
-  const [已存次数, set已存次数] = useState(0);
+  // 业务简介的草稿在 seg/BizBasics 里接（长文本框在那），保存成功时把次数加一
+  const [已存, set已存] = useState({ 次: 0, 简介: "" });
   const 弃稿Ref = useRef(() => {});
 
   /**
@@ -93,12 +93,14 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
       if (!res.ok) return res;
       记存(企业版 && res.值 ? res.值 : { ...底, ...交值 });
       看到Ref.current = 交;
+      // 起始值记成存上去的那份：存的那会儿又打了字的不盖表单，草稿里留着后打的
+      const 存上 = 改次.current === 起次 && 企业版 && res.值 ? res.值 : 交值;
+      set已存((x) => ({ 次: x.次 + 1, 简介: 存上.brief ?? "" }));
       if (改次.current === 起次) {
         if (企业版 && res.值) {
           form.setFieldsValue(res.值);
           看到Ref.current = res.值;
         }
-        set已存次数((n) => n + 1);
         set套了(null);
         set动过(false);
       }
@@ -140,7 +142,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
     <div className="set-col" style={{ paddingTop: 8 }}>
       <BizPresets 企业版={企业版} value={value} 套了={套了} 套用={套用} onSave={onSave} 放弃={放弃} />
       <Form form={form} layout="vertical" initialValues={底} onValuesChange={改过}>
-        <BizBasics 企业版={企业版} 多人={多人} value={底} 已存次数={已存次数} 套用={套用} 带回改了={改过} 弃稿Ref={弃稿Ref} />
+        <BizBasics 企业版={企业版} 多人={多人} value={底} 已存={已存} 套用={套用} 带回改了={改过} 弃稿Ref={弃稿Ref} />
         <BizOptions examples={examples} />
         <BizLabels 企业版={企业版} 旧状态有冲突={旧状态有冲突} />
 
