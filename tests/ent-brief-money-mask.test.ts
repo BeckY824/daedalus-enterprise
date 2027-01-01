@@ -22,7 +22,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
-import { draftWakeup } from "@/app/(app)/dashboard/ai";
+import { draftWakeup } from "@/actions/draft-wakeup";
 import { draftInvite } from "@/packs/channels/ui/ai";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

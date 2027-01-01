@@ -4,7 +4,7 @@ import type { 起草风格 } from "@/lib/draft-style";
 import { useCopy } from "@/lib/clipboard";
 import { runJob } from "@/lib/ai-jobs";
 import { useBusiness } from "@/lib/business-client";
-import { draftWakeup } from "@/app/(app)/dashboard/ai";
+import { draftWakeup } from "@/actions/draft-wakeup";
 import { 零散口 } from "@/packs/misc-steps";
 
 /**

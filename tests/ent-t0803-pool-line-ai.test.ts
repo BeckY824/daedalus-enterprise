@@ -45,7 +45,7 @@ import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
 import { 读对话 } from "@/actions/chat-threads";
 import { dayjs } from "@/lib/utils";
-import { draftWakeup } from "@/app/(app)/dashboard/ai";
+import { draftWakeup } from "@/actions/draft-wakeup";
 import { draftInvite } from "@/packs/channels/ui/ai";
 import { 取客户近况 } from "@/actions/customer-pick";
 import CustomerPage from "@/app/(app)/customers/[id]/page";

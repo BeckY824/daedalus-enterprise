@@ -78,7 +78,7 @@ describe("客户端：模型先回了坏 JSON、之后上游一直 502", () => {
     const 线 = 接线({
       上游: (r) => (r.第几次 === 1 ? 回文本("这不是 JSON") : new Response("bad gateway", { status: 502 })),
     });
-    const r = await (await import("@/app/(app)/dashboard/ai")).draftWakeup({ customerId: 客户, reason: "沉睡 20 天" });
+    const r = await (await import("@/actions/draft-wakeup")).draftWakeup({ customerId: 客户, reason: "沉睡 20 天" });
     expect(r.ok).toBe(false);
     // aabd111 说「一次调用最多打两次」，只改了第一道 catch；修 JSON 那一道的 .catch(() => …) 什么错都吞
     // 期望：第一次（坏 JSON）+ 修 JSON 一次 + 5xx 重发一次 = 3

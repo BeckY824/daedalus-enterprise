@@ -22,9 +22,8 @@ import type { 名称挡, 确认单位名 } from "@/lib/enterprise/customer-name-
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { 页面动作 } from "@/lib/biz-core/page-acts";
 import { 不挂项目也能存 } from "@/lib/biz-core/follow-needs-project";
-import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 选通道 } from "@/lib/research/channel";
 import { 认背调状态 } from "@/lib/research/state";
 import { 报告文本, 背调标题 } from "@/lib/research/report";
@@ -81,7 +80,7 @@ export async function 存背调到客户(customerId: string, 状态原始: unkno
     return { ok: true, id: customerId, 存成: "背调" };
   }
   // 背调结果存档不是和客户的沟通：客户定了仍可只挂客户（11-17 沟通必须挂项目的例外，lib/project/follow-needs-project.ts）
-  const r = await 不挂项目也能存(() => saveFollowUp({
+  const r = await 不挂项目也能存(() => 页面动作("saveFollowUp")({
     customerId,
     type: "OTHER",
     title: 背调标题(s).slice(0, 120),
@@ -124,7 +123,7 @@ export async function 新建客户并存背调(
     E-260（客户「客户没有电话这一说法」）只管电话：电话照旧交给 saveCustomer（企业版新建时落到主联系人），
     邮箱照旧写客户档案（审查 13：原来跟着把邮箱也挪去主联系人，超出需求，撤回）
   */
-  const 建 = await saveCustomer({
+  const 建 = await 页面动作("saveCustomer")({
     ...(有规矩("麦麦") ? { 企业资料: { bizLine: 是业务线(我的线) ? 我的线 : "暂不分配" } } : {}),
     name: (input.name || s.目标.name).trim(),
     确认单位名: input.确认单位名,

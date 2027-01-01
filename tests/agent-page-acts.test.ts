@@ -1,6 +1,6 @@
 /** 页面动作登记口（T-1798）：没登记时写库动作要明白报错；登记后参数、返回值原样 */
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { 登记页面动作, 页面动作 } from "@/lib/agent/page-acts";
+import { 登记页面动作, 页面动作 } from "@/lib/biz-core/page-acts";
 
 const 假 = vi.fn(async (...a: unknown[]) => ({ ok: true as const, a }));
 vi.mock("@/app/(app)/delete-requests/actions", () => ({ 申请删除: (...a: unknown[]) => 假(...a) }));

@@ -270,7 +270,7 @@
     "动作 app/(app)/customers/tri-state-actions.ts#三态续驻场暂缓": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/customers/tri-state-actions.ts#三态让同事结束项目": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","注":"三态默认关着，空参数调一律「客户三态没开」= 404。开着时谁能点由 lib/enterprise/tri-state-hold.ts 按那位客户判：同暂缓回收：条线总管理、系统管理员，客户到期暂缓回收且名下有同事在推的项目；用例同上"},
     "动作 app/(app)/customers/tri-state-actions.ts#三态读占位词": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
-    "动作 app/(app)/dashboard/ai.ts#draftWakeup": {"未登录":"400","销售":"允许","市场":"允许","经理":"允许","老板":"允许","注":"参数错先于认人：dashboard/ai.ts:20 先校验入参，requireUser 在第 31 行"},
+    "动作 actions/draft-wakeup.ts#draftWakeup": {"未登录":"400","销售":"允许","市场":"允许","经理":"允许","老板":"允许","注":"参数错先于认人：dashboard/ai.ts:20 先校验入参，requireUser 在第 31 行"},
     "动作 app/(app)/dashboard/apply.ts#applyProposal": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/dashboard/apply.ts#undoProposal": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/dashboard/apply.ts#记AI有用": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
