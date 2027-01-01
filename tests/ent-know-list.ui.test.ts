@@ -10,8 +10,8 @@ const plugin: Plugin = { name: "know", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/\.css$/, "");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
-  stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\/todo-actions$/, "export const 取首页待办=async()=>({项:[],总数:0,到期:{逾期:0,今天:0},项目:0});");
+  stub(/^next\/link$/, "/* 和真的 Link 一样不整页跳走：整页跳了页面上记的「标了哪些」就没了 */export default function L({prefetch,onClick,...p}){return <a {...p} onClick={e=>{e.preventDefault();onClick?.(e)}}/>}");
+  stub(/^\.\/todo-actions$/, "export const 取首页待办=async()=>({项:[],总数:1,到期:{逾期:0,今天:0},项目:0});");
   stub(/customers\/\[id\]\/actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});");
   stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts", `export const 读知晓=async()=>{window.__取=(window.__取||0)+1;if(window.__错)throw new Error('x');
     const 项=window.__库.filter(x=>!window.__读.includes(x.id));return {项:项.slice(0,20),还有:Math.max(0,项.length-20)};};
@@ -68,7 +68,8 @@ it("超过 20 条：画 20 条、写还有几条、链到消息页；点链接�
     expect(await p.locator("[data-testid=home-know-more]").textContent()).toContain("还有 3 条，去消息看");
     expect(await p.locator("[data-testid=home-know-more]").getAttribute("href")).toBe("/messages");
     await p.getByRole("link", { name: "消息 0" }).click();
-    await expect.poll(async () => (await 读了(p)).length).toBe(20);
+    await expect.poll(() => 读了(p)).toEqual(Array.from({ length: 20 }, (_, i) => `n${i}`));
+    await expect.poll(() => p.locator(".home-todo-drawer.ant-drawer-open").count()).toBe(0);
   } finally { await p.close(); }
 }, 60_000);
 
