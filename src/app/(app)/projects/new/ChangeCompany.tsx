@@ -70,7 +70,7 @@ export function useMove换公司(键: string, 写人: (变: <T extends 人格>(�
 
 export function 带人条({ 人, 不带 }: { 人: 带的人; 不带: () => void }) {
   return (
-    <div data-testid="change-company-bar" style={{ overflowWrap: "anywhere" }}>
+    <div data-testid="change-company-bar" className="cc-move-bar">
       <span className="cr-hint">{人.姓名}{人.职位 ? `（${人.职位}）` : ""}跟着过来，原来那家「{人.原客户名}」留一条关联</span>
       <Button size="small" type="link" onClick={不带}>不带了</Button>
     </div>

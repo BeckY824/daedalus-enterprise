@@ -517,6 +517,8 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 /* 市场成员查重撞上公海客户：「领取并记沟通」框（F-016）。几格竖排、底下按钮靠右 */
 .dc-claim-body { display: flex; flex-direction: column; gap: var(--s3); }
 .dc-claim-full { width: 100%; }
+/* 换公司带联系人那条说明（T-1335）：长名字折行 */
+.cc-move-bar { overflow-wrap: anywhere; }
 .dc-claim-req { color: var(--danger); }
 .dc-claim-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); }
 .dc-claim-wide { grid-column: 1 / -1; overflow-wrap: anywhere; }
