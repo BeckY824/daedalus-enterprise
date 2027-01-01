@@ -255,8 +255,7 @@ export async function 查重领取挑(
   const 管理员不参与 = new Set([...跳过].filter((id) => !底.停接.has(id)));
   let 排 = 底.排位();
   if (tx) {
-    const 补 = 底.用补位 ? await 待用补位行(候.人们, tx) : undefined;
-    排 = 底.排位(undefined, await 本月分配行(候.人们, 候.月, tx), 补, undefined, await 读照记(候.月, tx));
+    排 = 底.排位(undefined, await 本月分配行(候.人们, 候.月, tx), 底.用补位 ? await 待用补位行(候.人们, tx) : undefined, undefined, await 读照记(候.月, tx));
   }
   return 挑并照记(排, 管理员不参与, 底.停接, 查满, 底.不限额, Date.now());
 }
