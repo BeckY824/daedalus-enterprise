@@ -20,6 +20,10 @@ import { 批准划转申请 } from "@/app/(app)/projects/legacy-actions";
 
 import { 发起跨负责人并 } from "@/lib/enterprise/project-merge-request";
 import { 处理跨并 } from "@/app/(app)/customers/merge-actions";
+import { 提交删除申请 } from "@/lib/enterprise/delete-request";
+import { 能力表 } from "@/lib/capability";
+import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
+import { 同意删除 } from "@/app/(app)/delete-requests/actions";
 
 type 人 = typeof 罐.user;
 let 总管: 人, 上级: 人, 乙: 人, 丙: 人;
@@ -109,5 +113,43 @@ describe("项目合并", () => {
     expect(await 批(id)).toMatchObject({ ok: true });
     expect(await 合并记录()).not.toHaveProperty("附言");
     expect((await 最新通知(乙.id, "跨负责人合并"))!.body).not.toContain("附言");
+  });
+});
+
+describe("删除申请", () => {
+  let 管: 人;
+  beforeEach(async () => {
+    管 = await 造人("adm", "管理员某", "ADMIN", "ops");
+    await 写能力开关(能力表.删除申请, true); await 载入能力开关(); 忘掉企业版范围();
+  });
+  const 造申请 = async (名: string) => {
+    const c = await raw.customer.create({ data: { name: 名, phone: "", salesOwnerId: 乙.id } });
+    const r = await 以(乙, async () => 提交删除申请(乙, await 权限组织(), "customer", [c.id], "录入时建重了这一条记录", T0));
+    if (!r.ok || !r.成的.length) throw new Error(JSON.stringify(r));
+    return (await raw.entDeleteRequest.findFirstOrThrow({ where: { targetId: c.id } })).id;
+  };
+  const 批 = (ids: string[], 附言?: string, u = 管) => 以(u, () => 同意删除(ids, 附言));
+  const 记录们 = async () => (await raw.auditLog.findMany({ where: { action: "delete", summary: { startsWith: "同意 " } } })).map((a) => JSON.parse(a.detail ?? "{}"));
+
+  it("删除：附一句，批量每条都带上，通知末尾有，号码打码", async () => {
+    const ids = [await 造申请("重复甲"), await 造申请("重复乙")];
+    expect(await 批(ids, ` 核过了 ${号} `)).toMatchObject({ ok: true, 没成的: [] });
+    const 录 = await 记录们();
+    expect(录).toHaveLength(2);
+    for (const d of 录) expect(d).toMatchObject({ 附言: `核过了 ${号}` });
+    const body = (await 最新通知(乙.id, "删除申请"))!.body;
+    expect(body).toContain("恢复。 附言：核过了 ");
+    expect(body).not.toContain(号);
+  });
+  it("删除：超过 100 字拒、状态不变；没权限的人先报权限；不写照旧", async () => {
+    const id = await 造申请("重复丙");
+    expect(await 批([id], 长话)).toEqual({ ok: false, error: "附的话最多 100 字" });
+    const 越权 = await 批([id], 长话, 丙);
+    expect(越权.ok).toBe(false);
+    expect(越权).not.toEqual({ ok: false, error: "附的话最多 100 字" });
+    expect((await raw.entDeleteRequest.findUniqueOrThrow({ where: { id } })).status).toBe("待处理");
+    expect(await 批([id], "  ")).toMatchObject({ ok: true, 没成的: [] });
+    expect((await 记录们())[0]).not.toHaveProperty("附言");
+    expect((await 最新通知(乙.id, "删除申请"))!.body).toMatch(/系统管理员恢复。$/);
   });
 });

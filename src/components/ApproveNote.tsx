@@ -13,3 +13,9 @@ export default function ApproveNote({ 值, 改, 忙 }: { 值: string; 改: (v: s
       placeholder="通过时附一句（可不写）" aria-label="通过时附一句" onChange={(e) => 改(e.target.value)} />
   );
 }
+
+/** 后果框里用：框的参数是打开那一刻存下的，值自己拿着，改了回报给调用处（框关掉就卸掉，下次从空开始） */
+export function ApproveNoteInDialog({ 记 }: { 记: (v: string) => void }) {
+  const [值, set值] = useState("");
+  return <ApproveNote 值={值} 改={(v) => { set值(v); 记(v); }} />;
+}
