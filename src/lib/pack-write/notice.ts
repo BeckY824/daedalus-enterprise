@@ -7,6 +7,7 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { 包没装 } from "@/lib/packs-off";
 import type { 包名 } from "@/lib/pack-slots";
+import type { 只读库 } from "@/lib/pack-db";
 
 type 通知库 = { entNotice: PrismaClient["entNotice"] };
 type 记录库 = { auditLog: PrismaClient["auditLog"] };
@@ -72,17 +73,17 @@ export function 记操作(包: 包名, db: 记录库, data: Prisma.AuditLogUnche
   return db.auditLog.create({ data });
 }
 
-export function 查操作<A extends Prisma.AuditLogFindManyArgs>(包: 包名, db: 记录库, 查: Prisma.SelectSubset<A, Prisma.AuditLogFindManyArgs>) {
+export function 查操作<A extends Prisma.AuditLogFindManyArgs>(包: 包名, db: 只读库<"auditLog">, 查: Prisma.SelectSubset<A, Prisma.AuditLogFindManyArgs>) {
   准写(包);
   return db.auditLog.findMany<A>(查);
 }
 
-export function 查一条操作<A extends Prisma.AuditLogFindFirstArgs>(包: 包名, db: 记录库, 查: Prisma.SelectSubset<A, Prisma.AuditLogFindFirstArgs>) {
+export function 查一条操作<A extends Prisma.AuditLogFindFirstArgs>(包: 包名, db: 只读库<"auditLog">, 查: Prisma.SelectSubset<A, Prisma.AuditLogFindFirstArgs>) {
   准写(包);
   return db.auditLog.findFirst<A>(查);
 }
 
-export function 数操作(包: 包名, db: 记录库, where: Prisma.AuditLogWhereInput) {
+export function 数操作(包: 包名, db: 只读库<"auditLog">, where: Prisma.AuditLogWhereInput) {
   准写(包);
   return db.auditLog.count({ where });
 }
