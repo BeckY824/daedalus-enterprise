@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * useState 写的表单、就地改的格子、首页问答框共用的草稿（存取规矩见 lib/form-draft.ts；antd 表单弹窗走 lib/form-guard.tsx，同一套存取）。
+ * useState 写的表单、就地改的格子、首页问答框共用的草稿（存取规矩见 lib/form-draft.ts；antd 表单弹窗走 components/form-guard.tsx，同一套存取）。
  *
  *   const 稿 = useFormDraft({ 键: `项目沟通:${p.id}`, 值: { content, 下一步 }, 带回: (v) => { … set 回去 … }, 附件数: 附件们.length });
  *   …框里摆 {稿.提示}；存上了调 稿.存好了()；人点「取消」调 稿.丢掉()

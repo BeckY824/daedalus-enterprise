@@ -15,12 +15,12 @@ import { FOLLOW_METHODS } from "@/lib/constants";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { dayjs } from "@/lib/utils";
 import { savePlan, deletePlan } from "@/actions/customer-detail-actions";
-import CustomerPick, { type 客户近况 } from "./CustomerPick";
+import CustomerPick, { type 客户近况 } from "@/components/customer/CustomerPick";
 import { 聚焦首项 } from "@/lib/modal-focus";
-import { useFormGuard } from "@/lib/form-guard";
+import { useFormGuard } from "@/components/form-guard";
 import { 给人看的错 } from "@/lib/action-error";
-import { useFormReject, type 字段对照 } from "@/lib/form-reject";
-import TodoProjectField from "./TodoProjectField";
+import { useFormReject, type 字段对照 } from "@/components/form-reject";
+import TodoProjectField from "@/components/customer/TodoProjectField";
 import QuickDays from "@/components/QuickDays";
 
 /** 服务端拒绝对到哪一格：只认开头几个字；对不上的（没权限、别人改过、已删）写在按钮上方 */
@@ -114,7 +114,7 @@ export default function PlanForm({
     也交给 useFormGuard 的「忙」：保存中不让关，不然没存上的原因没处看（T-0916）
   */
   const [存着, set存着] = useState(false);
-  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）。计划页上挑人的，客户不进草稿
+  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，components/form-guard.tsx）。计划页上挑人的，客户不进草稿
   const 守 = useFormGuard({
     open,
     form,

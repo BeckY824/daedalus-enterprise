@@ -72,7 +72,7 @@ import { 没业务角色不能新建话 } from "@/lib/biz-core/permissions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useWizardDraftRef } from "./useWizardDraftRef";
 import { 格里该聚焦的, hasVisibleText } from "@/lib/form-validation";
-import { 找字段, type 字段对照 } from "@/lib/form-reject";
+import { 找字段, type 字段对照 } from "@/components/form-reject";
 import { 滚法 } from "@/lib/reduced-motion";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import type { 多的号, 稿 } from "@/lib/enterprise/wizard-draft-type";

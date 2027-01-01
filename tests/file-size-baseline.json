@@ -54,7 +54,7 @@
   "src/lib/enterprise/merge-request.ts": 963,
   "src/lib/enterprise/notice-sources.ts": 1162,
   "src/lib/enterprise/offboard-handover.ts": 768,
-  "src/lib/enterprise/org-sync.ts": 625,
+  "src/lib/enterprise-import/org-sync.ts": 625,
   "src/lib/enterprise/phone-region-data/runs.ts": 2224,
   "src/lib/enterprise/project-merge.ts": 937,
   "src/lib/enterprise/recording/rec-db.ts": 655,

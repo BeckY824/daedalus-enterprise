@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { CloseOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useUndoEcho } from "@/components/profile-undo-event";
-import type { 已填回执 } from "@/lib/project/follow-autofill";
+import type { 已填回执 } from "@/lib/agent/follow-autofill";
 
 export default function ProfileFilledReceipt({ 回执, 关 }: { 回执: 已填回执; 关: () => void }) {
   const router = useRouter();

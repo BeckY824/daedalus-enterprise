@@ -39,7 +39,7 @@ import { 导入号落主联系人, 不是同步来的 } from "../enterprise/prim
 import { 客户名拆人名 } from "../enterprise/contact-name-from-customer";
 import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
-import { 外贸缺号话 } from "./wa-phone";
+import { 外贸缺号话 } from "@/lib/import/wa-phone";
 import { 号占用, 号被占没加话, 号删过话, 写过的号键, 记另号, 被占, 占上, 拦联系人号, 拦客户号, type 占用表 } from "./wa-taken"; import { 联系人留下了 } from "./revert-contact";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";

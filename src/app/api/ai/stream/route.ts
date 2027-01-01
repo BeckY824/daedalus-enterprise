@@ -27,7 +27,7 @@ import { 记原卡 } from "@/lib/biz-core/ai-card-trace";
 import { 带段号 } from "@/lib/enterprise/chat-segment";
 import { 网页问话 } from "@/lib/enterprise/feishu-paste-day";
 import { 直写要先问 } from "@/lib/project/direct-write-ask";
-import { 判直写, 像粘贴的聊天, 没认出话, 直写功能键 } from "@/lib/agent/direct-write";
+import { 判直写, 没认出话, 直写功能键 } from "@/lib/agent/direct-write"; import { 像粘贴的聊天 } from "@/lib/paste-key";
 import { 新功能开着 } from "@/lib/capability";
 import { 计量调用, 计量回执, 取预估点数 } from "@/lib/biz-core/credit-meter";
 import { 存停下的一轮 } from "@/app/(app)/dashboard/stopped-turn";

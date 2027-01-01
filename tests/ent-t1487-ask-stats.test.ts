@@ -10,7 +10,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { 项目渠道签约表 } from "@/packs/channels/lib/agent/channel-signed";
 import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
-import { 数首页卡 } from "@/lib/project/home-cards-db";
+import { 数首页卡 } from "@/lib/enterprise/home-cards-db";
 import { 本月起止 } from "@/lib/project-core/home-cards";
 import { 北京时刻 } from "./helpers/beijing-date";
 

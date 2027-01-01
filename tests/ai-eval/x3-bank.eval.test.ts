@@ -37,7 +37,7 @@ import { 新功能开着 } from "@/lib/capability";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 挑带上文 } from "@/lib/agent/carry-turns";
 import { 补序号, 收同名表 } from "@/lib/biz-core/same-name";
-import { 回收匹配们 } from "@/lib/agent/recycle-answer";
+import { 回收匹配们 } from "@/lib/enterprise/recycle-answer";
 import { 基准, 日串 } from "./x3-bank/时钟";
 import { 造世界, 号我 } from "./x3-bank/世界";
 import { 题表, 下周三, type 回, type 题, 下周五 } from "./x3-bank/判分";

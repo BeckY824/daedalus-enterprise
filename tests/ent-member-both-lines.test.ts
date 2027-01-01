@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 换联网, 连接键 } from "@/lib/enterprise-import/adapter";
-import { 同步通讯录 } from "@/lib/enterprise/org-sync";
+import { 同步通讯录 } from "@/lib/enterprise-import/org-sync";
 import { 设成员 } from "@/app/(app)/settings/org-actions";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 建组织, 是系统管理员of } from "@/lib/project-core/org-core";

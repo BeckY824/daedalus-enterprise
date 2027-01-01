@@ -100,3 +100,8 @@ export async function 通知申请作废(们: readonly 作废行[]): Promise<voi
     });
   }
 }
+
+/** 提交删除申请的结果（单个、批量同一个入口） */
+export type 提交结果 =
+  | { ok: true; batchId: string; 成的: { id: string; targetId: string; 名: string }[]; 没成的: { targetId: string; 名: string; 原因: string; /** 这位客户自己已经申请过（回执单独计数） */ 已申请?: true }[] }
+  | { ok: false; error: string };

@@ -39,7 +39,7 @@ import { 挡改设置, 设置项, type 设置项名 } from "@/lib/biz-core/edit-
 import {
   通讯录来源们, 通讯录来源名, 读通讯录设置, 读凭据概况, 开关通讯录同步, 存角色对照, 存通讯录凭据, 存通讯录间隔, 同步通讯录, 对照能给的角色,
   type 通讯录来源, type 通讯录设置, type 凭据概况, type 通讯录一次结果, type 通讯录间隔,
-} from "@/lib/enterprise/org-sync";
+} from "@/lib/enterprise-import/org-sync";
 import { 视图外部拒 } from "@/lib/biz-core/view-as";
 
 /** ok 时可带一句提示（设线自动保留 / 失去系统管理员）；改自己会失去系统管理员时回 要确认（界面弹二次确认，确认了带 确认 再来） */

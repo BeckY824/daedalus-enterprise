@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "plan-quick", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import PlanForm from '@/app/(app)/customers/[id]/PlanForm';
+    import PlanForm from '@/components/customer/PlanForm';
     window.__画=(天)=>createRoot(document.getElementById('root')).render(<App><PlanForm open onClose={()=>{}} onSaved={()=>{}} customerId="c1" record={null} {...(天?{默认天数:天}:{})}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();

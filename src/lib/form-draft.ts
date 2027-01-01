@@ -8,7 +8,7 @@
  * - 附件、文件存不进来：只记「当时挂了几个」，带回时提示一句要重新选
  * - 每一下读写都包 try：隐私模式、配额满、被禁用时存不下就算了，表单照常用
  *
- * 用的地方：lib/form-guard.tsx（antd 表单弹窗）、components/FormDraft.tsx（useState 写的表单、就地改的格子、首页问答框）、
+ * 用的地方：components/form-guard.tsx（antd 表单弹窗）、components/FormDraft.tsx（useState 写的表单、就地改的格子、首页问答框）、
  * 项目建档向导（ProjectWizard 自己按格存）。纯函数、不带 "use client"，单测直接引（tests/form-draft.test.ts）
  */
 import { dayjs } from "@/lib/utils";

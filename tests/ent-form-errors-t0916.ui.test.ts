@@ -27,8 +27,8 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import ContactForm from '@/app/(app)/customers/[id]/ContactForm';import TaskForm from '@/app/(app)/customers/[id]/TaskForm';
-    import PlanForm from '@/app/(app)/customers/[id]/PlanForm';import ContractForm from '@/app/(app)/customers/[id]/ContractForm';
+    import ContactForm from '@/app/(app)/customers/[id]/ContactForm';import TaskForm from '@/components/customer/TaskForm';
+    import PlanForm from '@/components/customer/PlanForm';import ContractForm from '@/app/(app)/customers/[id]/ContractForm';
     const 空=()=>{},关=()=>{window.__关=(window.__关||0)+1},种类=[{名:'手机',kind:'phone',active:true},{名:'微信',kind:'wechat',active:true}];
     const 号码们=[{kind:'wechat',value:'wx_test_a'},{kind:'phone',value:'12345'}];
     const 人={id:'p1',name:'测试人甲',position:null,phone:null,email:null,wechat:null,isPrimary:false,remark:null};

@@ -42,7 +42,7 @@ import ImportHeadButton from "./ImportHeadButton";
 import { showUndo } from "@/components/UndoBar"; import { 能再撤 } from "@/lib/confirm-result";
 import { 问后果, 预取弹框 } from "@/components/dialog-host";
 import { 带走说法, 批量结果说法 } from "@/lib/carry-over";
-import { 去掉再分框 } from "@/lib/enterprise/cooldown-blocked-words";
+import { 去掉再分框 } from "@/components/cooldown-blocked-words";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel, 外贸精简, 签约叫 } from "@/lib/business-config";
 import { WhatsApp网址, 官网网址, 官网短写, 客户等级, 客户等级说明, type 客户等级 as 等级 } from "@/lib/customer-extra";

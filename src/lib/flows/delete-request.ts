@@ -11,6 +11,7 @@
  * - 开关只管收不收新申请。关掉后已有的申请还在库里、服务端撤回和处理仍认，但没有页面能看（处理页、首页、详情页头都不给，旧通知点进去 404）：关掉前请先处理完待处理的申请。
  * 时钟：都取 现在: Date，测试注入。
  */
+import type { 提交结果 } from "@/lib/enterprise/delete-request-core";
 import { randomUUID } from "node:crypto";
 import type { EntDeleteRequest, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -83,10 +84,6 @@ export function 处理页看谁的(me: 谁, org: 组织 | null): "全部" | read
 }
 
 /* ───────────── 提交 / 撤回 ───────────── */
-
-export type 提交结果 =
-  | { ok: true; batchId: string; 成的: { id: string; targetId: string; 名: string }[]; 没成的: { targetId: string; 名: string; 原因: string; /** 这位客户自己已经申请过（回执单独计数） */ 已申请?: true }[] }
-  | { ok: false; error: string };
 
 /** 提交（单个、批量同一个入口）：一条原因管这一批，每个对象各一笔事务，一个不成不影响别的；一个都没成回 ok: false */
 export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删除种类, ids: readonly string[], 写: unknown, 现在: Date): Promise<提交结果> {

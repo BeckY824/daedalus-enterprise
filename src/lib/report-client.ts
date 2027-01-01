@@ -7,7 +7,7 @@
  * - 只发类别、错误名、原文前 300 字、digest、页面路径（location.pathname，不带查询串）；脱敏、归路由在服务端做
  * - sendBeacon 优先（关页面也发得出去），没有就 fetch keepalive；失败一律静默
  */
-import type { 报错类 } from "./fields";
+import type { 报错类 } from "@/lib/telemetry-fields";
 
 export const 上报地址 = "/api/client-report";
 export const 每页上限 = 10;

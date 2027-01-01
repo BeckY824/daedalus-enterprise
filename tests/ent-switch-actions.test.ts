@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { 开关表 } from "@/lib/enterprise/switch-table";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 存通讯录凭据 } from "@/lib/enterprise/org-sync";
+import { 存通讯录凭据 } from "@/lib/enterprise-import/org-sync";
 import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actions";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 设规则 } from "@/app/(app)/settings/org-actions";

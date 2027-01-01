@@ -23,7 +23,7 @@ import type { MenuProps } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import { MoreOutlined, RightOutlined, ArrowLeftOutlined, CheckOutlined } from "@/components/icons";
 import DataList, { type 列 } from "@/components/DataList";
-import { useConsequence } from "@/components/ConsequenceDialog"; import { 问去掉再分 } from "@/lib/enterprise/cooldown-blocked-words"; import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
+import { useConsequence } from "@/components/ConsequenceDialog"; import { 问去掉再分 } from "@/components/cooldown-blocked-words"; import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import { useBatchReady } from "./use-batch-ready";
 import InlineConfirm from "@/components/InlineConfirm";
 import SaveButton from "@/components/SaveButton";

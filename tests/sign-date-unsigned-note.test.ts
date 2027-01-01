@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 数未填签约日期 } from "@/lib/project/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
+import { 数未填签约日期 } from "@/lib/enterprise/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/nodes";
@@ -89,7 +89,7 @@ describe("项目页「本月赢单」筛选头：同一句「其中 N 单还没�
 
 describe("232-5：两句话与按页面选的人 / 批次", () => {
   it("数没填签约两类：暂按 = 有进订单记录没填（本段）、没算 = 老订单没填；跟着选的人和批次；各角色", async () => {
-    const { 数没填签约两类 } = await import("@/lib/project/home-cards-db");
+    const { 数没填签约两类 } = await import("@/lib/enterprise/home-cards-db");
     const 段 = { gte: new Date(`${2001}-05-01T00:00:00+08:00`), lte: new Date(`${2001}-05-31T23:59:59+08:00`) };
     const 看 = (u: 人, o: Parameters<typeof 数没填签约两类>[1] = {}) => 以(u, () => 数没填签约两类(u, { 段, ...o }));
     expect(await 看(甲)).toEqual({ 暂按: 1, 没算: 3 });

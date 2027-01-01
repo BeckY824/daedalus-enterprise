@@ -485,7 +485,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
   it("232：首页「还没填签约日期」点开（f=no-sign-date）算汇总名单：纯教练 / 兼销管的教练 / 总管理，N = 点开的条数，教练挂汇总标签", async () => {
     const { 读项目列表 } = await import("@/lib/project/list");
     const { 公海超时收回 } = await import("@/lib/flows/timeout-reclaim");
-    const { 数未填签约日期 } = await import("@/lib/project/home-cards-db");
+    const { 数未填签约日期 } = await import("@/lib/enterprise/home-cards-db");
     const { 汇总点开的名单 } = await import("@/lib/biz-core/stats-start-pure");
     expect(汇总点开的名单({ f: "no-sign-date" })).toBe(true);
     for (const [属, 客户id, 名] of [["甲", 甲客户id, "甲老订单"], ["丙", 丙客户id, "丙老订单"]] as const)

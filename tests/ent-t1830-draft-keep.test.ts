@@ -9,7 +9,7 @@ vi.mock("@/lib/business", async (orig) => ({ ...(await orig<typeof import("@/lib
 vi.mock("@/lib/house-rules", async (orig) => ({ ...(await orig<typeof import("@/lib/house-rules")>()), 有规矩: () => true }));
 vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/biz-core/view-as")>()), 视图拒绝响应: async () => null }));
 const 建议 = () => ({ id: "project_profile-f1", kind: "project_profile", projectId: "p1", followUpId: "f1", 条们: [{ 键: "k", 新: "甲", 勾: true }] });
-vi.mock("@/lib/project/follow-autofill", () => ({ 沟通后补画像: async () => ({ 卡: 建议() }) }));
+vi.mock("@/lib/agent/follow-autofill", () => ({ 沟通后补画像: async () => ({ 卡: 建议() }) }));
 
 import { POST } from "@/app/api/profile-suggest/route";
 import { 记忽略, 记确认, 关留底连接 } from "@/lib/biz-core/ai-card-trace";

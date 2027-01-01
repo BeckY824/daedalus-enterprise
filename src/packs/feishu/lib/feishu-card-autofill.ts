@@ -6,7 +6,7 @@ import { 读沟通原文 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { 沟通后补画像, type 已填回执 } from "@/lib/project/follow-autofill";
+import { 沟通后补画像, type 已填回执 } from "@/lib/agent/follow-autofill";
 import { 自动填入开着 } from "@/lib/biz-core/autofill-switch";
 import { 读放权档 } from "@/lib/biz-core/ai-level-read";
 import { 画卡, 更新卡, 读卡片态, 带上态, 搜索页链接, type 发卡依赖 } from "@/packs/feishu/lib/feishu-card-flow";

@@ -10,6 +10,7 @@
  *   - 写入前确认 home-paste-confirm-first：开着 = 回到现有确认卡，不直写。默认关（Even：不要确认环节）。
  * 不看日期，只看开关。
  */
+import { 规整键 } from "@/lib/paste-key";
 import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 市场不分线 } from "@/lib/enterprise/pool-line-search";
 import type { Prisma } from "@/generated/prisma";
@@ -63,10 +64,6 @@ const 是词字 = new RegExp(`^${词字}$`, "u");
 const 转义 = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const 行内空白 = "[^\\S\\r\\n]+";
 
-/** 规整键：全角转半角（NFKC）、去掉全部空白（含全角空格、NBSP、零宽）、转小写。名字、客户名两边都过这一把再比 */
-export function 规整键(s: string): string {
-  return (s ?? "").normalize("NFKC").replace(/[\s\u00a0\u3000\u200b-\u200d\ufeff]+/g, "").toLowerCase();
-}
 const 收空白 = (s: string) => (s ?? "").normalize("NFKC").replace(/[\s\u00a0\u3000\u200b-\u200d\ufeff]+/g, " ").trim();
 
 /**
@@ -257,12 +254,6 @@ export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: 
 export async function 判直写(入: Omit<Parameters<typeof 认客户>[0], "入口">): Promise<{ 直写: true; 卡id: string } | { 直写: false; 结果: 认客户结果 }> {
   const r = await 认客户({ ...入, 入口: "首页AI框" });
   return r.状态 === "唯一" ? { 直写: true, 卡id: r.卡id } : { 直写: false, 结果: r };
-}
-
-/** 原话像不像一段粘进来的聊天（和 Composer 的「三行以上、六十字以上」同一个形状）：只用来决定「认不出时要不要补一句没写入」 */
-export function 像粘贴的聊天(原话: string): boolean {
-  const 行 = 原话.split(/\r?\n/).filter((l) => l.trim()).length;
-  return 行 >= 3 && [...原话].length >= 60;
 }
 
 export const 没认出话 = "没能认出这是哪一位客户，所以没有写入任何跟进。请在话里带上客户名、联系人名或手机号再发一次，或到客户页去记。";

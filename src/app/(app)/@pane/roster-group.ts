@@ -13,7 +13,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 首页卡口径, 现负责人记过沟通SQL } from "@/lib/project/home-cards";
 import { 首页卡条件, 暂未跟进别的条件, 在推 } from "@/lib/project-core/home-cards";
-import { 将回公海的客户们 } from "@/lib/project/home-cards-db"; import { 首页卡的人, 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
+import { 将回公海的客户们 } from "@/lib/enterprise/home-cards-db"; import { 首页卡的人, 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 看全部 } from "@/lib/team-scope";

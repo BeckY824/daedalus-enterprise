@@ -39,8 +39,8 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {BusinessProvider} from '@/lib/business-client';import {BUSINESS_PRESETS} from '@/lib/business-config';
-    import Plan from '@/app/(app)/customers/[id]/PlanForm';
-    import Task from '@/app/(app)/customers/[id]/TaskForm';
+    import Plan from '@/components/customer/PlanForm';
+    import Task from '@/components/customer/TaskForm';
     import Contact from '@/app/(app)/customers/[id]/ContactForm';
     import Inline from '@/app/(app)/customers/[id]/InlineField';
     import Customer from '@/app/(app)/customers/CustomerForm';

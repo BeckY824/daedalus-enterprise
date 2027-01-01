@@ -2,12 +2,12 @@
  * 企业版导入：WhatsApp 列里的号码就是手机号（E-1107 第 06 条），认得出的转成手机号（T-0982）；粘贴 / 表格导入（import/plan.ts，T-1008）同一个函数。
  * 有没有号和外贸记 WhatsApp 沟通同一处判（enterprise/phone-counts.ts）。纯函数
  */
-import { 全角转半角 } from "../fullwidth";
+import { 全角转半角 } from "@/lib/fullwidth";
 import { 号算数, 只差加号 } from "@/lib/biz-core/phone-counts";
-import { WA列 } from "../import/at-name";
-import { 规整表头 } from "../import/fields";
+import { WA列 } from "@/lib/import/at-name";
+import { 规整表头 } from "@/lib/import/fields";
 import { 拆出账号名 } from "@/lib/at-name";
-import { 查电话, 号码粘着字母 } from "../phone";
+import { 查电话, 号码粘着字母 } from "@/lib/phone";
 
 /** WhatsApp 格里有 5 位以上数字、却认不出是哪个号 */
 export const 号认不出话 = "WhatsApp 里的号码认不出，请改对再导";

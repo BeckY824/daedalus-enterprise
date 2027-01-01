@@ -25,7 +25,7 @@ import { 能看公海小标 } from "@/lib/biz-core/permissions";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 生效组织规则 } from "../project-core/org-rules-store";
 import { 并入id们 } from "../pool-name-exception";
-import { 问回收吗 } from "./recycle-answer";
+import { 问回收吗 } from "@/lib/enterprise/recycle-answer";
 import type { BusinessConfig } from "../business-config";
 import { 认字段, type 查询规格 } from "./query";
 import type { ToolContext } from "./tool-context";

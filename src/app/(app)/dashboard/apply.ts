@@ -49,7 +49,7 @@ import { 渠道口 } from "@/packs/channel-steps";
 import { 按名字找负责人 } from "@/lib/owners";
 import { 是项目卡, type 项目卡 } from "@/lib/agent/project-proposals";
 import "@/flows-boot/agent-page-acts"; // 路由这一侧也登记一次：动作用的就是页面这份代码，不用启动那一层打出的副本
-import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project"; import { 退这条自动填的 } from "@/lib/project-core/undo-followup-autofill";
+import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project"; import { 退这条自动填的 } from "@/lib/agent/undo-followup-autofill";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
 import { 项目动作口 } from "@/packs/project-actions";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";

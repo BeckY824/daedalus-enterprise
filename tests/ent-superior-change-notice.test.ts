@@ -21,7 +21,7 @@ import { 字典of } from "@/lib/project-core/nodes";
 import { 发起划转, 撤回划转, 通知审核人, 能审 } from "@/lib/enterprise/legacy-transfer";
 import { 设成员 } from "@/app/(app)/settings/org-actions";
 import { 岗位接任 } from "@/app/(app)/settings/post-handover-actions";
-import { 同步通讯录 } from "@/lib/enterprise/org-sync";
+import { 同步通讯录 } from "@/lib/enterprise-import/org-sync";
 import { 换联网, 连接键 } from "@/lib/enterprise-import/adapter";
 import { 假网, type 录制 } from "./helpers/ent-fake-net";
 import feishuContacts from "./fixtures/ent-feishu-contacts.json";

@@ -23,7 +23,7 @@ import { 加天, 三态扫过键 } from "@/lib/biz-core/tri-state";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay, businessValueOf } from "@/lib/business-clock";
-import { 回收匹配们, 回收收尾 } from "@/lib/agent/recycle-answer";
+import { 回收匹配们, 回收收尾 } from "@/lib/enterprise/recycle-answer";
 
 type 人 = { id: string; name: string };
 const 角色们 = ["销售", "销售管理", "条线总管理", "渠道运营", "教练", "只读管理员"] as const;

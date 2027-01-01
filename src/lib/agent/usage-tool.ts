@@ -18,7 +18,7 @@ import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
 import { 待认领提醒开着 } from "@/lib/biz-core/pending-claim-remind-db";
 import { 外推开着 } from "@/packs/push";
 import { 端口 } from "@/packs/agent-ports";
-import { 读通讯录设置 } from "@/lib/enterprise/org-sync";
+import { 读通讯录设置 } from "@/lib/enterprise-import/org-sync";
 import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 import { 规整组织规则 } from "@/lib/project-core/org-rules";
 import type { 开关键 } from "@/lib/enterprise/switch-table";

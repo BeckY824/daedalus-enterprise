@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 企业版运行记录（批次 28-⑤）：浏览器里没人接住的错报给服务器（lib/telemetry/report-client.ts → /api/client-report）。
+ * 企业版运行记录（批次 28-⑤）：浏览器里没人接住的错报给服务器（lib/report-client.ts → /api/client-report）。
  * 只在企业版的应用内页面挂（(app)/layout.tsx 判过企业版和开关），不画任何东西。
  *
  * - window error：脚本没接住的错（资源加载失败那种 error 事件没有 error 对象、target 不是 window，不报）
@@ -11,7 +11,7 @@
  */
 import { useEffect } from "react";
 import { 认动作错 } from "@/lib/action-error";
-import { 报错, 开上报 } from "@/lib/telemetry/report-client";
+import { 报错, 开上报 } from "@/lib/report-client";
 
 export default function ErrorReporter() {
   useEffect(() => {

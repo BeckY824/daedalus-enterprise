@@ -17,7 +17,7 @@ vi.mock("@/actions/project-profile-actions", async (orig) => ({
 }));
 
 const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");
-const { 退这条自动填的 } = await import("@/lib/project-core/undo-followup-autofill");
+const { 退这条自动填的 } = await import("@/lib/agent/undo-followup-autofill");
 
 vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(1_700_020_000_000));
 const 约 = new Date(1_700_120_000_000);

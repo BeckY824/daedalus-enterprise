@@ -23,12 +23,12 @@ import type { ContactRow } from "./types";
 import { useBusiness } from "@/lib/business-client";
 import { 关系候选 } from "@/lib/business-config";
 import { 聚焦首项 } from "@/lib/modal-focus";
-import { useFormGuard } from "@/lib/form-guard";
+import { useFormGuard } from "@/components/form-guard";
 import InlineConfirm from "@/components/InlineConfirm"; import { WhyOff } from "@/components/SchemeC";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 清微信, 清过遮字 } from "@/lib/biz-core/contact-format";
-import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+import { useFormReject, type 字段对照 } from "@/components/form-reject";
 
 /** 服务端拒绝对到哪一格：只认开头几个字；号码几行另由 号码哪一行 认；对不上的（撞号、没权限、别人改过）写在按钮上方 */
 const 联系人字段对照: 字段对照 = [
@@ -129,7 +129,7 @@ export default function ContactForm({
     也交给 useFormGuard 的「忙」：保存中不让关，不然没存上的原因没处看（T-0916）
   */
   const [存着, set存着] = useState(false);
-  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）。联系人页上挑客户的，客户不进草稿
+  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，components/form-guard.tsx）。联系人页上挑客户的，客户不进草稿
   const 守 = useFormGuard({
     open,
     form,

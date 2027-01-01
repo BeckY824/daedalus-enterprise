@@ -16,7 +16,7 @@ import { 加天 } from "@/lib/biz-core/tri-state";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 回收匹配们 } from "@/lib/agent/recycle-answer";
+import { 回收匹配们 } from "@/lib/enterprise/recycle-answer";
 
 const 起 = "2000-01-03";
 const 日 = (n: number) => 加天(起, n);

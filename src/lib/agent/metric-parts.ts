@@ -17,7 +17,7 @@ import type { AI口 } from "@/lib/biz-core/pool-line-gate";
 import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";
 import { 未分配话 } from "./answer-totals";
-import { 数未填签约日期 } from "../project/home-cards-db";
+import { 数未填签约日期 } from "@/lib/enterprise/home-cards-db";
 import { 统计起算条件, 读统计起算日 } from "@/lib/biz-core/stats-start";
 import { 起算说明话 } from "@/lib/biz-core/stats-start-pure";
 import type { 签约组成 } from "@/lib/agent/report-run";

@@ -76,7 +76,7 @@ beforeAll(async () => {
   const f = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {BUSINESS_PRESETS} from '@/lib/business-config';
-    import FollowUpForm from '@/app/(app)/customers/[id]/FollowUpForm';import PlanForm from '@/app/(app)/customers/[id]/PlanForm';
+    import FollowUpForm from '@/app/(app)/customers/[id]/FollowUpForm';import PlanForm from '@/components/customer/PlanForm';
     const 关=()=>{};const 哪个=new URLSearchParams(location.search).get('f');
     const 表={
       跟进有号:<FollowUpForm open onClose={关} onSaved={关} customerId="c1" 有WhatsApp record={null} aiEnabled={false}/>,

@@ -31,7 +31,7 @@ import NoAiHome from "./NoAiHome";
 import VerifyInbox from "../projects/VerifyInbox";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 数新线索, 数待分配 } from "@/lib/project/list";
-import { 数首页卡 } from "@/lib/project/home-cards-db";
+import { 数首页卡 } from "@/lib/enterprise/home-cards-db";
 import { 我的跟进点阵 } from "./dots-actions";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的 } from "@/lib/project/lead-verify-proxy-list";

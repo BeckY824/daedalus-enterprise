@@ -26,7 +26,7 @@ import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 摊开, 并重复行 } from "@/lib/import/plan";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP, 跟进类型们 } from "@/lib/constants";
 import { 方式到类型 } from "@/app/(app)/customers/[id]/CompletePlanModal";
-import { 草稿全名, 读草稿, 存草稿, 清草稿, 有内容 } from "@/lib/form-guard";
+import { 草稿全名, 读草稿, 存草稿, 清草稿, 有内容 } from "@/components/form-guard";
 import { dayjs } from "@/lib/utils";
 
 let jia: { id: string };

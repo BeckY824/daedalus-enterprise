@@ -10,7 +10,7 @@ import type { 卡况 } from "@/components/ProposalCard";
 import { 记下建议结果, 记下回执 } from "@/lib/ai-jobs";
 import type { 恢复回执 } from "@/lib/project/profile-receipts";
 import { dayjs } from "@/lib/utils";
-import type { 已填回执 } from "@/lib/project/follow-autofill";
+import type { 已填回执 } from "@/lib/agent/follow-autofill";
 import ProfileFilledReceipt from "@/components/ProfileFilledReceipt";
 
 const ProposalCard = dynamic(() => import("@/components/ProposalCard").catch(() => ({ default: () => null })), { ssr: false });

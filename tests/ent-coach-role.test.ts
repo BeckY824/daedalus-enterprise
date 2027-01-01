@@ -41,7 +41,7 @@ import { 能切换视图 } from "@/lib/biz-core/view-as";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 字段权限of, 字段权限key } from "@/lib/biz-core/field-perm";
 import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
-import { 对照能给的角色 } from "@/lib/enterprise/org-sync";
+import { 对照能给的角色 } from "@/lib/enterprise-import/org-sync";
 import { 设置范围of, 我能做什么 } from "@/lib/enterprise/settings-scope";
 import { 角色组合问题, 角色名, 默认范围, 是只读角色们 } from "@/lib/role-policy";
 import { 卡点只读, 默认卡点角色开关 } from "@/lib/project-core/blocker-rules";

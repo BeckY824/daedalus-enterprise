@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 客户单, 单已合并 } from "@/lib/biz-core/merge-kinds";
-import { 备注号, 备注号话 } from "./remark-phone";
+import { 备注号, 备注号话 } from "@/lib/import/remark-phone";
 import { 归档号索引, type 本地索引 } from "./clean";
 import { 名键, 归档号键 } from "@/lib/biz-core/name-key";
 

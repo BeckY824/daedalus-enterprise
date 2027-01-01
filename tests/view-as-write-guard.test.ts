@@ -33,7 +33,7 @@ const 免判: Record<string, string[]> = {
   "src/packs/finance/ui/invoicing/board/TodoDrawer.tsx": ["读待办详情Action"], // 只读；确认、退回的钮在 Todo 里判
   "src/app/(app)/messages/page.tsx": ["读消息页"], // 服务端页，只读；标已读在 MessagesView 里判
   "src/components/NoticeBell.tsx": ["读通知动静"], // 只读：未读数和最新时间
-  "src/app/(app)/customers/[id]/TodoProjectField.tsx": ["待办项目选项"], // 只读：待办能挂的项目和现挂的那个
+  "src/components/customer/TodoProjectField.tsx": ["待办项目选项"], // 只读：待办能挂的项目和现挂的那个
   "src/components/AssignReplyHint.tsx": ["读分配回复提示"], // 只读：分配前的回复时长提示
   "src/app/(app)/customers/HandoverGoneNote.tsx": ["最近移交结局"], // 只读：点旧移交消息时说清为什么没有要确认的；只有一颗收起的钮
   "src/components/NoticeSeenListener.tsx": ["看过消息"], // 不画钮；看别人时服务端直接返回、不写库（notice-seen-actions）

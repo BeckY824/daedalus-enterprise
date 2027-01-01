@@ -1,4 +1,4 @@
-/** 首页卡数哪一圈人（原在 lib/project/home-cards-db.ts，下沉供企业版直接引） */
+/** 首页卡数哪一圈人（原在 lib/enterprise/home-cards-db.ts，下沉供企业版直接引） */
 import { prisma } from "@/lib/prisma";
 import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 在推 } from "@/lib/project-core/home-cards";

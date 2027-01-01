@@ -51,9 +51,9 @@ import { 国家候选, WhatsApp网址, 官网网址, 客户等级, 客户等级�
 import LocalTime from "@/components/LocalTime";
 import CompletePlanModal, { type 要完成的计划 } from "./CompletePlanModal";
 import FollowUpForm from "./FollowUpForm"; import { useNeedPhoneOpen } from "@/components/use-need-phone-open"; import { useAddContactHere } from "@/components/add-contact-here";
-import { 网址指明的项目 } from "./TodoProjectField";
-import TaskForm from "./TaskForm";
-import PlanForm from "./PlanForm";
+import { 网址指明的项目 } from "@/components/customer/TodoProjectField";
+import TaskForm from "@/components/customer/TaskForm";
+import PlanForm from "@/components/customer/PlanForm";
 import { 刚加的排前 } from "@/lib/fresh-first";
 import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 import ContactForm from "./ContactForm";

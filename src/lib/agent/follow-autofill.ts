@@ -10,8 +10,8 @@ import { 做项目卡, type 项目卡撤销, type 画像回执项 } from "@/lib/
 import { 自动填入开着, 自动推进开着 } from "@/lib/biz-core/autofill-switch";
 import type { 项目卡 } from "@/lib/biz-core/project-card-types";
 import type { BusinessConfig } from "@/lib/business-config";
-import { 取画像建议, 原话在 } from "./profile-suggest";
-import { 有记号 } from "./follow-autofill-mark";
+import { 取画像建议, 原话在 } from "@/lib/project/profile-suggest";
+import { 有记号 } from "@/lib/project/follow-autofill-mark";
 import { 读放权档, 推进问 } from "@/lib/project/ai-level";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 

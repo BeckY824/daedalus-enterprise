@@ -22,7 +22,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 const { 改放权档Action } = await import("@/app/(app)/projects/ai-level-actions");
 const { 改项目画像Action } = await import("@/actions/project-profile-actions");
-const { 沟通后补画像 } = await import("@/lib/project/follow-autofill");
+const { 沟通后补画像 } = await import("@/lib/agent/follow-autofill");
 const { 粘贴直写后续 } = await import("@/lib/agent/paste-autofill");
 const { getBusiness } = await import("@/lib/business");
 const { applyProposal } = await import("@/app/(app)/dashboard/apply");

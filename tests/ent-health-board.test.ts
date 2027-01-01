@@ -16,7 +16,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 整理夜扫, 整理报错, 整理通知, 读近期记录 } from "@/lib/enterprise/health-board";
 import { 读系统自检 } from "@/app/(app)/settings/health-actions";
 import { 系统自检取数 } from "@/lib/enterprise/health-run";
-import type { 一行 } from "@/lib/telemetry/fields";
+import type { 一行 } from "@/lib/telemetry-fields";
 
 const 现在 = 4_000_000_000_000; // 固定注入的时钟（毫秒数），文件名里的日期从它算
 const 前 = (ms: number) => new Date(现在 - ms).toISOString();

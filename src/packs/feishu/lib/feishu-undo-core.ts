@@ -35,7 +35,7 @@ export async function 撤这条(入站id: string, 态: 卡片态, 行: 抢到["�
     const 后 = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 行.followUpId! }, select: { deletedAt: true } });
     if (后 && !后.deletedAt) return { 败: r.error };
     // 上面那种「已落库但回了没成」里，撤沟通的那一步没走到连带退：这里补一次（已退过的不会重复退）
-    另说 = await (await import("@/lib/project-core/undo-followup-autofill")).退这条自动填的(我, 行.followUpId!);
+    另说 = await (await import("@/lib/agent/undo-followup-autofill")).退这条自动填的(我, 行.followUpId!);
   }
   await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "confirmed" }, data: { status: "discarded" } });
   await 沟通撤了(我.id, 入站id);

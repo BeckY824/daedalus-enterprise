@@ -16,7 +16,7 @@ import { 能分配 } from "@/lib/biz-core/lead-assign";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
 import { 看板口 } from "@/packs/board-steps";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
-import { 数没填签约两类 } from "@/lib/project/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
+import { 数没填签约两类 } from "@/lib/enterprise/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
 import { 读批次, 批次参数, 批次条件 } from "@/lib/project-core/import-batch";
 import { 读统计起算日, 统计起算条件 } from "@/lib/biz-core/stats-start";
 import ProjectsView from "./ProjectsViewLazy";

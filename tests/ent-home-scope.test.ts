@@ -17,7 +17,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 数首页卡 } from "@/lib/project/home-cards-db";
+import { 数首页卡 } from "@/lib/enterprise/home-cards-db";
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { setSetting } from "@/lib/settings";

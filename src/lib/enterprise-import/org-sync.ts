@@ -19,7 +19,7 @@
  * ENT_DINGTALK_APP_KEY / ENT_DINGTALK_APP_SECRET）。状态和对照表存 Setting `entOrgSync.<来源>`。
  * 企业版开关关着时什么都不做。
  */
-import { 记新成员待提示 } from "./receive-self";
+import { 记新成员待提示 } from "@/lib/enterprise/receive-self";
 import { prisma } from "@/lib/prisma";
 import { encryptSecret, getSetting, invalidateSettingsCache, maskSecret } from "@/lib/settings";
 import { 合着存设置 } from "@/lib/settings-merge-save";

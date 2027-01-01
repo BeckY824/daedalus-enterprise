@@ -8,7 +8,7 @@
  * 凭据和导入、通讯录同步同一份：Setting `entConn.feishu`，没存就看环境变量
  * ENT_FEISHU_APP_ID / ENT_FEISHU_APP_SECRET。没配就不显示「用飞书登录」。
  *
- * 认人：先按记下的 open_id（飞书通讯录同步也会写，lib/enterprise/org-sync.ts）；没记过就按飞书给的邮箱
+ * 认人：先按记下的 open_id（飞书通讯录同步也会写，lib/enterprise-import/org-sync.ts）；没记过就按飞书给的邮箱
  * （email / enterprise_email，11-03）找**在用**的账号，再不行按姓名找，正好一个、且它还没绑别的飞书身份，
  * 就绑上（User.feishuOpenId，migrations/098）。重名、没对上、已绑别人都不放行，叫管理员处理——
  * 宁可登不进，也不能登成别人。导入建的号邮箱多是占位，所以邮箱认不出时还按姓名。

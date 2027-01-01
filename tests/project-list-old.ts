@@ -25,7 +25,7 @@ import { 回填一次 } from "@/lib/project/expected-deal";
 import { 数收回次数, 合收回次数, 收回次数筛 } from "@/lib/project-core/recycle-count";
 import { 认首页卡, 即将逾期 } from "@/lib/project/home-cards";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
-import { 首页卡范围 } from "@/lib/project/home-cards-db";
+import { 首页卡范围 } from "@/lib/enterprise/home-cards-db";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 本套位置 } from "@/lib/project-core/nodes";
 import type { Prisma } from "@/generated/prisma";

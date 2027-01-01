@@ -13,7 +13,7 @@
  *     （「谁的数据没动，谁的归属就不变」）。一份表不该静默改写它。
  *     来源渠道**只在新建那条路上生效**，见 plan.ts 的 补空字段名单。
  */
-import { 手机号别名 } from "../enterprise-import/remark-phone";
+import { 手机号别名 } from "@/lib/import/remark-phone";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "../constants";
 import { 全角转半角 } from "../fullwidth";
 

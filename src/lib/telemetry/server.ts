@@ -8,12 +8,12 @@
  * 2. 服务端出错：instrumentation.ts 的 onRequestError（渲染、路由、动作出错都会调）记一行，Next 的跳转信号不记
  * 3. 浏览器上报（app/api/client-report/route.ts）：限流、规整、补上角色和浏览器后落盘
  *
- * 字段规矩见 lib/telemetry/fields.ts，落盘见 lib/telemetry/store.ts，角色和短号见 lib/telemetry/who.ts
+ * 字段规矩见 lib/telemetry-fields.ts，落盘见 lib/telemetry/store.ts，角色和短号见 lib/telemetry/who.ts
  */
 import fs from "node:fs";
 import path from "node:path";
 import { 纯路径, 路由模式, 读路由表, 请求种类 } from "../request-log";
-import { 认浏览器, 脱敏报错, 错误名, 认digest, 认错误码, 统一占位, 查询键名, 报错类们, type 一行, type 上报 } from "./fields";
+import { 认浏览器, 脱敏报错, 错误名, 认digest, 认错误码, 统一占位, 查询键名, 报错类们, type 一行, type 上报 } from "@/lib/telemetry-fields";
 import { 写一条, 遥测开着 } from "./store";
 import { 认身份, type 身份 } from "./who";
 

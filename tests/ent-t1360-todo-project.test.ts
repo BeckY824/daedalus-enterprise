@@ -254,7 +254,7 @@ describe("一批客户取名", () => {
 
 describe("客户页默认项目", () => {
   it("网址带着的项目才预选；页面自己挑的页签不算", async () => {
-    const { 网址指明的项目 } = await import("@/app/(app)/customers/[id]/TodoProjectField");
+    const { 网址指明的项目 } = await import("@/components/customer/TodoProjectField");
     const 网址 = (search: string) => vi.stubGlobal("window", { location: { search } });
     网址("");
     expect(网址指明的项目("p1")).toBeUndefined();
@@ -265,7 +265,7 @@ describe("客户页默认项目", () => {
   });
 
   it("带了默认项目、但它不在可选里（已结束）：框里空着，不改带别的", async () => {
-    const { 新建默认项目 } = await import("@/app/(app)/customers/[id]/TodoProjectField");
+    const { 新建默认项目 } = await import("@/components/customer/TodoProjectField");
     expect(新建默认项目([{ id: "a" }], "已结束的")).toBeUndefined();
     expect(新建默认项目([{ id: "a" }, { id: "b" }], "b")).toBe("b");
     expect(新建默认项目([{ id: "a" }])).toBe("a");

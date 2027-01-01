@@ -4,7 +4,7 @@
  * 很像 = 规整后名字一样，或一个名字整个包含在另一个里（至少 2 个字）。
  */
 import { prisma } from "@/lib/prisma";
-import { 规整键 } from "@/lib/agent/direct-write";
+import { 规整键 } from "@/lib/paste-key";
 
 export const 候选最多 = 5;
 const 最短 = 2;

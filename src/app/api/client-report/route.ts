@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { 规整上报 } from "@/lib/telemetry/fields";
+import { 规整上报 } from "@/lib/telemetry-fields";
 import { 写一条, 遥测开着 } from "@/lib/telemetry/store";
 import { 包上限字节, 上报成行, 路由表, 限流器 } from "@/lib/telemetry/server";
 import { 认身份, 取会话票 } from "@/lib/telemetry/who";
@@ -14,7 +14,7 @@ export const runtime = "nodejs";
  *
  * - 公开：旧浏览器提示出现在登录页上的人还没登录，也要能报；没登录的只收「旧浏览器」那一类，别的照回 204、不落
  * - 包最多 4KB（按读到的字节算，不信 content-length）；每个会话 10 分钟最多 30 条、整个进程每分钟 300 条，超了 429
- * - 只认包里的 k / n / m / d / p / f 几个键（lib/telemetry/fields.ts 规整上报），路径归成路由模式、报错脱敏后才落；
+ * - 只认包里的 k / n / m / d / p / f 几个键（lib/telemetry-fields.ts 规整上报），路径归成路由模式、报错脱敏后才落；
  *   浏览器版本从 User-Agent 头认、角色从会话票认，都在服务端做，浏览器说的不算
  * - 限流的键：有会话票按票的哈希，没有按来源地址的哈希——只在内存里，不落盘
  * - 不是企业版、或关了（CRM_TELEMETRY=0）：204，什么都不做

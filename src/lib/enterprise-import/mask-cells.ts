@@ -5,8 +5,8 @@
 import { 全角转半角 } from "../fullwidth";
 import type { 原始记录, 映射 } from "./types";
 import { 进备注 } from "./mapping";
-import { 另一个电话头, 是号行头 } from "./remark-phone";
-import { 是WA列 } from "./wa-phone";
+import { 另一个电话头, 是号行头 } from "@/lib/import/remark-phone";
+import { 是WA列 } from "@/lib/import/wa-phone";
 
 const 号格 = { phone: "手机号", landline: "座机", wechat: "微信", whatsapp: "WhatsApp", email: "邮箱" } as const;
 const 是号格 = (k: unknown): k is keyof typeof 号格 => typeof k === "string" && Object.hasOwn(号格, k);

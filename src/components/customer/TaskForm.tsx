@@ -10,12 +10,12 @@ import { Modal, Form, Input, Checkbox, Typography, Button } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { dayjs } from "@/lib/utils";
-import TodoProjectField from "./TodoProjectField";
+import TodoProjectField from "@/components/customer/TodoProjectField";
 import { saveTask } from "@/actions/customer-detail-actions";
 import { 聚焦首项 } from "@/lib/modal-focus";
-import { useFormGuard } from "@/lib/form-guard";
+import { useFormGuard } from "@/components/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+import { useFormReject, type 字段对照 } from "@/components/form-reject";
 
 /** 服务端拒绝对到哪一格：只认开头几个字；对不上的（没权限、别人改过、已删）写在按钮上方 */
 const 待办字段对照: 字段对照 = [
@@ -46,7 +46,7 @@ export default function TaskForm({
   // 保存中：网慢时连点两下会建出两条一样的待办（2026-10-02 排查）
   const [存着, set存着] = useState(false);
   const 拒 = useFormReject(form, 待办字段对照);
-  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）
+  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，components/form-guard.tsx）
   const 守 = useFormGuard({ open, form, 草稿键: record ? `编辑待办:${record.id}` : `新建待办:${customerId}`, 编辑: !!record, 关: () => { 拒.清(); onClose(); }, 忙: 存着, afterOpenChange: 聚焦首项 });
 
   useEffect(() => {

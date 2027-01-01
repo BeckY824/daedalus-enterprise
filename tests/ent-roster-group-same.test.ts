@@ -21,7 +21,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 首页卡条件, 在推 } from "@/lib/project-core/home-cards";
-import { 首页卡范围, 将回公海的客户们 } from "@/lib/project/home-cards-db"; import { 首页卡的人, 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
+import { 首页卡范围, 将回公海的客户们 } from "@/lib/enterprise/home-cards-db"; import { 首页卡的人, 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 补建批次, 历史分析来源, 仅记录用来源 } from "@/lib/project-core/system-created";
 import { 归组, 跟进组们, type 跟进组 } from "@/lib/biz-core/roster-groups";

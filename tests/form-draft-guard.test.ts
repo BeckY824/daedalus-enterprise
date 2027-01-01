@@ -5,7 +5,7 @@
  * 钉法（扫源码，不连库、不 import 业务代码）：src 里每个摆了长文本框（Input.TextArea / TextArea / textarea）的 .tsx，
  * 要接上草稿——下面三种之一：
  *   - useFormDraft(…)（components/FormDraft.tsx：useState 写的表单、就地改的格子）
- *   - useFormGuard({ …草稿键: <不是 null>… })（lib/form-guard.tsx：antd 表单弹窗）
+ *   - useFormGuard({ …草稿键: <不是 null>… })（components/form-guard.tsx：antd 表单弹窗）
  *   - 草稿全名(…)（自己按格存的，项目建档向导）
  * 接了的还得在交成功时清掉（调 .存好了()）。确实不该留草稿的列进 不留草稿，写清为什么。
  * 存取规矩（只存本机 localStorage、按人分、3 天、读写包 try）见 tests/form-draft.test.ts

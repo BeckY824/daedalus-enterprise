@@ -1,5 +1,5 @@
 /** T-1576：飞书入站行里「人自己打的一段话」，和从这段话里认沟通方式（只认明说打了电话的） */
-import { 像粘贴的聊天 } from "@/lib/agent/direct-write";
+import { 像粘贴的聊天 } from "@/lib/paste-key";
 
 /** 纯文字消息、没附件、不是粘贴来的聊天记录才回文字；转发、图片、文件回 null */
 export function 读自己打的字(rawContent: string, attachmentRef: string | null): string | null {

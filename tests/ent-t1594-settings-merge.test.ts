@@ -20,7 +20,7 @@ import { 版本冲突 } from "@/lib/edit-version";
 import { 字段权限key } from "@/lib/biz-core/field-perm-table";
 import { 改权限key } from "@/lib/biz-core/edit-perm-table";
 import { 公司自定日key } from "@/lib/biz-core/cn-workday";
-import { 通讯录键 } from "@/lib/enterprise/org-sync";
+import { 通讯录键 } from "@/lib/enterprise-import/org-sync";
 
 const 撞 = (哪: string) => ({ ok: false, error: `「${哪}」刚被别人改过，没存上。刷新后再改` });
 const 人: string[] = [];

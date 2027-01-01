@@ -15,12 +15,12 @@
  * 人自己取消的（AbortError）、Next 的跳转信号（digest 以 NEXT_ 开头）不算出错。
  *
  * 4. 企业版运行记录（28-⑤）：给人看的错 认出是动作这一层的（旧版本 / 网络 / 超时 / 服务端），顺手报一条「动作失败」
- *    （lib/telemetry/report-client.ts，只在浏览器里、装上了才真发；服务端、单测里什么都不做）。没人接住的那种由 components/ErrorReporter.tsx 报
+ *    （lib/report-client.ts，只在浏览器里、装上了才真发；服务端、单测里什么都不做）。没人接住的那种由 components/ErrorReporter.tsx 报
  *
  * 纯函数、不带 "use client"：服务端（instrumentation）、浏览器、单测（tests/action-error.test.ts）都能引
  */
 import { 是旧版本动作错, 动作出错话 } from "./stale-deploy";
-import { 报错 } from "./telemetry/report-client";
+import { 报错 } from "@/lib/report-client";
 
 export const 网络断了话 = "网络断了一下，没连上服务器，请检查网络后再试";
 export const 超时话 = "等了太久没有回应，请稍后再试";

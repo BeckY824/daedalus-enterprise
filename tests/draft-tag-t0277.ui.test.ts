@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "draft-tag", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import TaskForm from '@/app/(app)/customers/[id]/TaskForm';import {我Provider} from '@/lib/me-client';
+    import TaskForm from '@/components/customer/TaskForm';import {我Provider} from '@/lib/me-client';
     const root=createRoot(document.getElementById('root'));
     window.__画=(人,客户)=>root.render(<App><我Provider value={{id:人,name:'甲'}}><TaskForm key={人+客户} open onClose={()=>{window.__关=(window.__关||0)+1}} onSaved={()=>{window.__好=(window.__好||0)+1}} customerId={客户}/></我Provider></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

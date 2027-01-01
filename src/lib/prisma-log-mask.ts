@@ -9,7 +9,7 @@
  * 只在出错时才干活，成功的查询多一层 Promise 接错。开发环境（NODE_ENV=development）留全文。
  * 网址、邮箱、长号的抹法用 telemetry/fields.ts 那一套。_request 是 Prisma 内部方法（版本钉死 6.16.2），升级后还在不在由 tests/prisma-log-mask.test.ts 守
  */
-import { 抹网址邮箱, 抹长号 } from "./telemetry/fields";
+import { 抹网址邮箱, 抹长号 } from "@/lib/telemetry-fields";
 
 const 留全文 = () => process.env.NODE_ENV === "development";
 

@@ -37,7 +37,7 @@ export type 原始记录 = {
 };
 
 /**
- * 原系统的通讯录（组织架构同步用，src/lib/enterprise/org-sync.ts）：部门和人，ID 都是原系统的。
+ * 原系统的通讯录（组织架构同步用，src/lib/enterprise-import/org-sync.ts）：部门和人，ID 都是原系统的。
  * 部门的上级外部ID 为 null = 挂在根上（飞书的「0」、钉钉的「1」本身不算一个部门）。
  */
 export type 通讯录部门 = { 外部ID: string; 名: string; 上级外部ID: string | null; 排序: number };
