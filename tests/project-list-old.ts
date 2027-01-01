@@ -28,7 +28,7 @@ import { 首页卡范围 } from "@/lib/project/home-cards-db";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 本套位置 } from "@/lib/project-core/nodes";
 import type { Prisma } from "@/generated/prisma";
-import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "@/lib/project/lead-verify";
+import { 待我复核的, 验证结果叫法 } from "@/lib/project/lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route";
 import { 读市场身份 } from "@/lib/enterprise/market-view-db";
 import { 市场项目条件, 只看进度 } from "@/lib/enterprise/market-view";
 import { 我回避的公海项目, 回避豁免 } from "@/lib/biz-core/pool-owner";

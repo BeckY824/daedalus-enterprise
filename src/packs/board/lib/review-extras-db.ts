@@ -18,7 +18,7 @@ import { 超时回收在跑 } from "@/lib/project-core/timeout";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 即将逾期, 即将逾期紧筛 } from "@/lib/project/home-cards";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
-import { 暂未跟进负责人们 } from "@/lib/project/home-cards-db";
+import { 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
 import { 卡点看板范围 } from "@/lib/project/blocker";
 import { 复盘待办计数, 复盘逾期按人of } from "@/packs/board/lib/board-todos-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";

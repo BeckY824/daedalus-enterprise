@@ -247,7 +247,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
 
   // 规则关了、市场管理都走了的，存着「市场复核」也按终判算（lead-verify.ts 实际待）
   const 复核org = 条们("验证").some((x) => 一("verify", x.件)?.s && x.二 === "市场复核") ? await 读组织() : null;
-  const 复核交给 = 复核org ? await (await import("@/lib/project/lead-verify")).无效交给(复核org) : null;
+  const 复核交给 = 复核org ? await (await import("@/lib/biz-core/lead-verify-route")).无效交给(复核org) : null;
   // 同一项目再次进复核，只有最新一条要办。只在手上这批行里比、不另查库：最新那条不在这一批（翻页）时，旧的照按现状判、仍可能算要办
   const 最新复核 = new Map<string, 条>();
   for (const x of 条们("验证")) {

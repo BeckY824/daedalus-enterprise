@@ -17,7 +17,7 @@ import { 并入留下项目 } from "@/lib/biz-core/visibility";
 import { 停用直属下属们 } from "@/lib/biz-core/offboard-scope";
 import { 读离职交接自, 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { 市场视角of, 市场圈, 市场挡详情, 部门市场无市场角色, type 市场视角 } from "./market-view";
-import { 无效交给 } from "@/lib/project/lead-verify";
+import { 无效交给 } from "@/lib/biz-core/lead-verify-route";
 
 export type 市场身份 = { 视角: 市场视角; 圈: string[]; org: 组织; 成员集: Set<string> };
 

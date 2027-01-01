@@ -18,7 +18,7 @@ import { 打得开项目的, 补项目去 } from "./customer-detail-direct";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
-import { 项目列, 无效交给, 实际待, 能拍板, type 待复核项, type 谁 } from "./lead-verify";
+import { 项目列, 能拍板, type 待复核项, type 谁 } from "./lead-verify"; import { 无效交给, 实际待 } from "@/lib/biz-core/lead-verify-route";
 import { 初判代判者 } from "@/lib/project-core/org-core";
 
 /** 列表最多摆几条；还有更多时页面写「只列前 N 条」 */

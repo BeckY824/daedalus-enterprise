@@ -7,6 +7,7 @@
  * 项目卡一条 count；即将逾期要算回收日（起点取建项目、最近留痕、客户最近跟进三者最晚的），库里先按三样都够早筛一遍（即将逾期紧筛）再只读算日子要的几列。
  * 只数 首页摆的卡 里的，没摆的不查。
  */
+import { 首页卡的人, 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
 import { 非别线项目条件 } from "@/lib/enterprise/pool-line-view";
 import { 签约日期开着 } from "@/lib/project-core/sign-date-on";
 import { prisma } from "@/lib/prisma";
@@ -14,10 +15,9 @@ import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "./db";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
-import { 看板的人 } from "@/lib/biz-core/board-member";
 import type { Prisma } from "@/generated/prisma";
 import { 起算截的卡, 即将逾期, 即将逾期紧筛, 首页摆的卡, type 首页卡键, type 首页卡数 } from "./home-cards";
-import { 首页卡条件, 在推, 即将逾期天数 } from "@/lib/project-core/home-cards";
+import { 首页卡条件, 即将逾期天数 } from "@/lib/project-core/home-cards";
 import { 统计按未收窄范围算, 按名单收窄算 } from "@/lib/biz-core/coach-scope-stats";
 import { 回收匹配们, type 回收匹配 } from "@/lib/agent/recycle-answer";
 import { 客户id集合 } from "@/lib/search-keyword";
@@ -27,11 +27,6 @@ import { 批次条件, type 批次筛 } from "@/lib/project-core/import-batch";
 import { 不进统计 } from "@/lib/project-core/system-created";
 import { 订单落段, 未填签约日期条件 } from "@/lib/project-core/sign-date"; import { 签约圈, 签约取数, 签约算这些人的 } from "./sign-stats-db";
 
-/** 卡和项目页按哪一圈负责人筛：undefined = 不另筛（老板 / 总管理员、或不是企业版） */
-export async function 首页卡的人(user: { id: string; role: string }): Promise<readonly string[] | undefined> {
-  return (await 看板的人(user)).谁;
-}
-
 /**
  * 卡和点卡进去的项目页按哪一圈筛（Prisma where）：undefined = 不另筛（总管理 / 管理员、或不是企业版）。
  * 负责人在 首页卡的人 里（同复盘，只按负责人）
@@ -40,15 +35,6 @@ export async function 首页卡范围(user: { id: string; role: string }): Promi
   const 谁 = await 首页卡的人(user);
   if (!谁) return undefined;
   return { ownerId: { in: [...谁] } };
-}
-
-/**
- * 暂未跟进按负责人一路一路数（home-cards.ts 现负责人没记过沟通）：圈里的人就是这一圈；
- * 不另筛（总管理 / 管理员，圈 = undefined）时取在推项目的全部负责人（走带限定的 prisma，看得到的才算）
- */
-export async function 暂未跟进负责人们(圈的人: readonly string[] | undefined): Promise<string[]> {
-  if (圈的人) return [...圈的人];
-  return (await prisma.project.findMany({ where: 在推, distinct: ["ownerId"], select: { ownerId: true } })).map((p) => p.ownerId);
 }
 
 /** 库里先筛（即将逾期紧筛）出来的项目里，回收日真在 即将逾期天数 以内的 id（项目页 f=due-soon 也用它）；圈 = 首页卡范围（undefined = 不另筛） */
