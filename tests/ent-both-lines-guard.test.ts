@@ -41,6 +41,10 @@ describe.each(线们)("对象是%s线", (线) => {
     expect(只留同线(全员, org, 线, true).map((x) => x.id)).toEqual([同]);
     expect(接手线成员(org, 线)).toEqual(["两", 同]);
   });
+  it("判不出是哪条线时，自动挑人也不给两边都做的，没设的照旧在；手动的都在", () => {
+    expect(只留同线(全员, org, null, true).map((x) => x.id)).toEqual(全员.map((x) => x.id).filter((id) => id !== "两"));
+    expect(只留同线(全员, org, null)).toEqual([...全员]);
+  });
 });
 
 describe("转让、交接和混批", () => {

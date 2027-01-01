@@ -401,6 +401,14 @@ describe("审后修：条线总管理本人发起的转让不走这个入口", (
     expect(行?.我能撤回).toBe(true);
     expect(行?.要理由).toBe(true);
   });
+  it("勾了两边都做的人发起的：条线总管理列表里不出现，不给点了必拒的撤回（T-1755 审）", async () => {
+    await prisma.entMember.update({ where: { userId: 外销.id }, data: { line: null, bothLines: true } });
+    const c = await prisma.customer.create({ data: { name: `两边交接${++号}`, phone: `1380001${String(号).padStart(4, "0")}`, salesOwnerId: 外销.id } });
+    const 单 = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 外销.id, toUserId: 乙.id, byUserId: 外销.id, customerIds: JSON.stringify([c.id]), counts: JSON.stringify({ 客户: 1 }), status: "待确认", createdAt: 加分(1) } });
+    当(总内);
+    const r = await 待确认的交接();
+    expect([...r.等我确认, ...r.我发起的].some((x) => x.id === 单.id)).toBe(false);
+  });
   it("停用发起人发起的待生效交接：本线条线总管理列表里出现、能撤；别线停用发起人的不出现、撤回拒；本人发起照旧排除", async () => {
     const 建 = async (发起: 人) => {
       const c = await prisma.customer.create({ data: { name: `停用交接${++号}`, phone: `1360001${String(号).padStart(4, "0")}`, salesOwnerId: 发起.id } });
