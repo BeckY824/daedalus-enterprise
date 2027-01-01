@@ -24,13 +24,13 @@ import { createHash } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
 import { 读连接配置 } from "@/lib/enterprise-import/adapter";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask"; import { 按收件人打通知 } from "@/lib/enterprise/name-mask";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask"; import { 按收件人打通知 } from "@/lib/biz-core/name-mask";
 import { 通知显示 } from "@/lib/enterprise/notice-display";
 import { 推送队列, 本进程每秒, type 排队条, type 队列设置 } from "@/packs/feishu/lib/feishu-queue";
 import { 读机器人配置 } from "@/packs/feishu/lib/feishu-bot";
 import { 推送先后, 发货待办通知种类, 推送卡住分钟 } from "@/lib/enterprise/notice-kinds";
-import { 是岗位账号 } from "@/lib/enterprise/finance-people";
+import { 是岗位账号 } from "@/lib/biz-core/post-account";
 import { 发前拼卡, 汇总记号 } from "@/packs/feishu/lib/feishu-notice-card";
 import { 有放弃参数, 去放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
@@ -323,8 +323,7 @@ export async function 推通知们(ids: readonly string[]): Promise<void> {
         先后: 推送先后(r.kind),
         跑: () => 推一条(c, 收, r),
         过期: async () => {
-          await prisma.entNotice
-            .updateMany({ where: { id: r.id, feishuStatus: "待推" }, data: { feishuStatus: "失败", feishuError: 排太久话, feishuAt: new Date() } })
+          await 改通知们("飞书", prisma, { id: r.id, feishuStatus: "待推" }, { feishuStatus: "失败", feishuError: 排太久话, feishuAt: new Date() })
             .catch(() => {});
         },
       });

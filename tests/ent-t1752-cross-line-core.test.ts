@@ -4,8 +4,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 判一位, 对确认, 算跨线, 核确认, 写确认线, 线已变, 线已变话, 缺确认话, 线名不认话, type 线确认, type 跨线位 } from "@/lib/enterprise/cross-line-confirm";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import { 判一位, 对确认, 算跨线, 核确认, 写确认线, 线已变, 线已变话, 缺确认话, 线名不认话, type 线确认, type 跨线位 } from "@/lib/biz-core/cross-line-confirm";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 const 取值 = ["内贸", "外贸", null, "暂不分配"] as const;
 const 是线 = (x: unknown) => x === "内贸" || x === "外贸";

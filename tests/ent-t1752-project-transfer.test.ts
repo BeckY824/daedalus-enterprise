@@ -10,9 +10,9 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
-import { 缺确认话, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import { 缺确认话, type 线确认 } from "@/lib/biz-core/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
 const 人们: [string, string, 线 | null, string | null][] = [

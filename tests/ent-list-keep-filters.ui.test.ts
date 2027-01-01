@@ -9,6 +9,7 @@
  * 「回来」用整页重新加载模拟：组件重新挂上、sessionStorage 留着，和从详情页回来是同一条读的路。
  * #381：从左栏点进来（新开同一个地址）回默认；同一个标签页换人不带上一个人的筛选。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -47,7 +48,7 @@ beforeAll(async () => {
     [/^next\/navigation$/, 路由],
     [/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;"],
     [/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "export default function D({row}){return <aside data-testid='抽屉'>{row.name}</aside>}"],
-    [/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "const f=async()=>({ok:true});export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f;"],
+    [/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "const f=async()=>({ok:true});export const setChannelBalanceLine=f,saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f;"],
   ], `${壳头}import ChannelsView from '@/packs/channels/ui/ChannelsView';
     const users=[{id:'me',name:'小王',email:'s1',role:'ADMIN',active:true}];
     const 统={关联线索:1,有效线索:1,关联商机:0,关联订单:0,关联项目:1,累计成交:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:0,分母:1,比例:0},商机转订单:{分子:0,分母:0,比例:null}};
@@ -58,7 +59,7 @@ beforeAll(async () => {
   包.跟进 = await 打包("keep-plans", [
     [/^next\/navigation$/, 路由],
     [/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}"],
-    [/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null")],
+    [/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null")],
     [/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;"],
     [/(customers\/\[id\]\/|^\.\/)actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=toggleTask,deletePlan=toggleTask,deleteTask=toggleTask,saveFollowUp=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"],
     [/customers\/\[id\]\/(PlanForm|TaskForm)$/, "export default function C(){return null}"],
@@ -95,8 +96,7 @@ async function 回来(page: Page, 哪个: keyof typeof 包, 等: string) {
 const 行名 = (page: Page) => page.locator("tr.ant-table-row").allInnerTexts();
 const 当前页 = (page: Page) => page.locator(".ant-pagination-item-active").innerText();
 async function 选(page: Page, 占位: string, 项: string) {
-  await page.locator(".ant-select", { hasText: 占位 }).first().click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: 项 }).first().click();
+  await 选到(page, page.locator(".ant-select", { hasText: 占位 }).first(), 项);
 }
 
 for (const 宽 of [1366, 375]) {

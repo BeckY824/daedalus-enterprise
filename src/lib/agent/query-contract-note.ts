@@ -2,8 +2,8 @@
  * 首页 AI 通用查询：「多合同」开着时，按「合同金额」筛选 / 排序用合同合计（query-contract-sum.ts）；做不到的（按合同金额分组）
  * 仍按项目上登记的那一格，而列出来的合同金额是合计（G 单），两者可能对不上，AI 必须把这一点明说。关着返回空串。
  */
-import { 多合同开着 } from "../project/contracts-switch";
-import { 发票合计生效 } from "../project/proof-switch";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
+import { 发票合计生效 } from "@/lib/project-core/proof-switch";
 import { 认字段, type 查询规格 } from "./query";
 import { 按合计查 } from "./query-contract-sum";
 import type { BusinessConfig } from "../business-config";

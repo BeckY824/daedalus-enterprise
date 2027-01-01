@@ -1,7 +1,7 @@
 import { defaultClient } from "@/lib/prisma";
 import { 组员只看自己条件 } from "@/lib/team-scope";
-import { 非别线事项条件 } from "@/lib/enterprise/pool-line-view";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import { 非别线事项条件 } from "@/lib/biz-core/pool-line-view";
+import type { 谁 } from "@/lib/biz-core/permissions";
 
 /**
  * 计划页（整页、抽屉、补详情）在可见范围之外再加的收窄；null = 不加：

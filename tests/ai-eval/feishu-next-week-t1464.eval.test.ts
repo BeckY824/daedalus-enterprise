@@ -12,12 +12,12 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "../reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { 解析相对日期 } from "@/lib/agent/plan-relative-date";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
-import { 字典of } from "@/lib/project/nodes";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
+import { 字典of } from "@/lib/project-core/nodes";
 import type { SessionUser } from "@/lib/auth";
 
 const 日 = 86_400_000;

@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { PrismaClient } from "@/generated/prisma";
 import { 加上限定, 看全部 } from "@/lib/team-scope";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等日志齐 } from "./query-log";
 
 const 客户数 = 2000;

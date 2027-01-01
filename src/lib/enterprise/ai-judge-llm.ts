@@ -1,6 +1,6 @@
 /** T-0532 真判官：走现有 LLM 中转（chatMessagesJSON，不新开密钥）。只发打码后的这条正文，不带任何名字 */
 import { chatMessagesJSON, getLlmConfig } from "@/lib/llm";
-import { 提示词系统按, 提示词用户, 解析判官回答, type 判官 } from "./ai-judge";
+import { 提示词系统按, 提示词用户, 解析判官回答, type 判官 } from "@/lib/biz-core/ai-judge";
 
 export const 真判官: 判官 = async (正文, 超时, 原因) => 解析判官回答(await chatMessagesJSON(
   [{ role: "system", content: 提示词系统按(原因) }, { role: "user", content: 提示词用户(正文) }],

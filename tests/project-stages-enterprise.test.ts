@@ -1,5 +1,5 @@
 /**
- * 企业版三大阶段节点状态机（10-26，lib/project/stage-dict.ts + nodes.ts + timeout.ts + db.ts 改节点 / 公海超时收回）。
+ * 企业版三大阶段节点状态机（10-26，lib/project-core/stage-dict.ts + nodes.ts + timeout.ts + db.ts 改节点 / 公海超时收回）。
  *   - 节点、叫法照 2.0（10-26 用户：保留2.0的所有东西）：线索 5 / 商机 8 / 订单 7（含出口）；流程代码们 10-26 删了
  *   - 改名表（10-31）：明确需求→痛点挖掘、共识方案→方案敲定、签约审批→合同审批、首款支付→首款到账、验收交付→交付验收、成功交付→交付结清；
  *     库里旧名照认（显示、统计、必填、客户状态按新名），写进库一律新名
@@ -14,11 +14,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改节点, 公海超时收回, 超时预览 } from "@/lib/project/db";
-import { 改节点问题, 下一步, 节点序号, 节点总数, 节点总数of } from "@/lib/project/nodes";
-import { 企业版字典, 团队版字典, 字典of, 阶段值们, 结局叫法, 本套节点名, 企业版旧名换新名, 同名们 } from "@/lib/project/stage-dict";
-import { 超时回收日, 节点超时天数 } from "@/lib/project/timeout";
-import { 能配必填的节点 } from "@/lib/project/required";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 改节点问题, 下一步, 节点序号, 节点总数, 节点总数of } from "@/lib/project-core/nodes";
+import { 企业版字典, 团队版字典, 字典of, 阶段值们, 结局叫法, 本套节点名, 企业版旧名换新名, 同名们 } from "@/lib/project-core/stage-dict";
+import { 超时回收日, 节点超时天数 } from "@/lib/project-core/timeout";
+import { 能配必填的节点 } from "@/lib/biz-core/required";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";

@@ -12,8 +12,8 @@ const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "", role: "ADMIN", title: "", avatar: null as string | null },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/enterprise/tri-state-db", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/tri-state-db")>();
+vi.mock("@/lib/biz-core/judge-words", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/judge-words")>();
   return { ...m, 读占位词: async (...a: Parameters<typeof m.读占位词>) => { const r = await m.读占位词(...a); const 做 = mocks.判定后; mocks.判定后 = null; if (做) await 做(); return r; } };
 });
 vi.mock("@/lib/contract-owner", async (原) => {
@@ -28,7 +28,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 条线撤回转让 } from "@/app/(app)/customers/actions";
 import { 接手方在跟进话, 自发起话, 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并 } from "@/lib/enterprise/customer-merge";
 import { 撤回交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";

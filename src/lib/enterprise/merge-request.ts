@@ -22,18 +22,19 @@
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
-import { 在推项目条件 } from "@/lib/project/active";
-import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
+import { 在推项目条件 } from "@/lib/project-core/active";
+import { 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
 import { 无负责人占位邮箱 } from "@/lib/pool"; import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织, 直属上级of, 是系统管理员of, type 组织 } from "./org";
-import { 只读角色, 只看的人 } from "./permissions"; import { 岗位问题, type 线 } from "./lead-assign";
-import { 是项目线 } from "./assign-line";
-import { 刷新公司自定日 } from "./cn-workday"; import { 在夜里 } from "./quiet-hours";
-import { 申请到期, 到期了, 等待工作日 } from "./merge-expiry"; export { 到期时刻, 申请到期, 到期了, 等待工作日 } from "./merge-expiry";
-import { 通知里的客户名 } from "./notice-mask"; import { notify } from "./notify";
+import { 权限组织, 直属上级of, 是系统管理员of, type 组织 } from "@/lib/biz-core/org";
+import { 只读角色, 只看的人 } from "@/lib/biz-core/permissions"; import { 岗位问题, type 线 } from "@/lib/biz-core/lead-assign";
+import { 是项目线 } from "@/lib/biz-core/assign-line";
+import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday"; import { 在夜里 } from "@/lib/biz-core/quiet-hours";
+import { 申请到期, 到期了, 等待工作日 } from "@/lib/biz-core/merge-expiry"; export { 到期时刻, 申请到期, 到期了, 等待工作日 } from "@/lib/biz-core/merge-expiry";
+import { 通知里的客户名 } from "@/lib/biz-core/notice-mask"; import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
-import { 合并申请页, 凭叫法, 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
-import { 读附言, 附言尾 } from "./reject-reason";
+import { 合并申请页, 凭叫法, 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 比四项, type 变动项, type 客户快照, type 快照, type 项目快照 } from "./merge-snapshot";
 export { 比四项 };
 export type { 变动项, 快照 };
@@ -543,7 +544,7 @@ export async function 处理合并申请(
         事后 = { 事: "作废", 原因: 变 };
         return 申请状态.已失效;
       }
-      const n = await tx.entMergeApprover.updateMany({ where: { id: 我的.id, status: 同意状态.待同意 }, data: { status: 同意状态.同意, decidedAt: 现在 } });
+      const n = await tx.entMergeApprover.updateMany({ where: { id: 我的.id, status: 同意状态.待同意 }, data: { status: 同意状态.同意, ...(附言 ? { note: 通知文字打码(附言) } : {}), decidedAt: 现在 } });
       if (!n.count) throw new 拦下("你已经处理过了");
       // 管理员判：谁勾了「已问过两位负责人」、什么时候勾的，进两家客户的操作日志（和同意那条日志同一行）
       const 问 = 管理员判 ? await 管理员判背景of(tx, r) : null;
@@ -733,7 +734,7 @@ export async function 作废合并申请(db: 库, requestId: string, me: 合并�
   }
 }
 
-/** 挂在每分钟的钟上（lib/project/nightly.ts）：用默认库扫一遍过期申请 */
+/** 挂在每分钟的钟上（lib/flows/nightly.ts）：用默认库扫一遍过期申请 */
 export async function 钟上扫过期合并申请(现在: Date = new Date()): Promise<number> {
   const { prisma } = await import("@/lib/prisma");
   return 扫过期合并申请(prisma, 现在);
@@ -851,7 +852,7 @@ async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 
       case "同意": {
         if (r.status !== 申请状态.待同意) return;
         const 还差 = r.approvers.filter((x) => x.status !== 同意状态.同意).length;
-        await 发([r.byUserId], `${谁名}同意了你的合并申请：${给发}`, `还差 ${还差} 位同意${附言尾(一句)}`, `同意:${谁?.id ?? ""}`);
+        await 发([r.byUserId], `${谁名}同意了你的合并申请：${给发}`, `还差 ${还差} 位同意${附言尾(给发起人藏名(r, 一句))}`, `同意:${谁?.id ?? ""}`);
         return;
       }
       case "拒绝": {
@@ -877,7 +878,7 @@ async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 
         await 发(别的同意人, `${发起人名}撤回了合并申请：${给别人}`, "不用再处理", "结束");
         return;
       case "合并":
-        await 发([r.byUserId], `你发起的合并申请${给发}已合并`, `${撤回期限天数} 天内可在留下那家的「历史变更」里整单撤回${附言尾(一句)}`, "结束");
+        await 发([r.byUserId], `你发起的合并申请${给发}已合并`, `${撤回期限天数} 天内可在留下那家的「历史变更」里整单撤回${附言尾(给发起人藏名(r, 一句))}`, "结束");
         await 发(r.approvers.filter((x) => !读选择(r.choices).管理员判 || x.status === 同意状态.同意).map((x) => x.userId), `你同意的合并申请${给别人}已合并`, `${撤回期限天数} 天内发起人可撤回`, "结束");
         return;
     }

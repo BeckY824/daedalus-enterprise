@@ -3,14 +3,14 @@
  * （跟进里跟着挪的下次时间一起退）。中间被人改过、项目已不归我改：不动，只提醒。退回不受「不能早于今天」限制。
  */
 import { 查一条操作 } from "@/lib/pack-write/notice";
-import { 读项目 as 读项目表 } from "@/lib/pack-read";
+import { 读项目 as 读项目表, 读沟通原文 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 指纹, 退一笔 } from "@/lib/enterprise/follow-next-step";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 指纹, 退一笔 } from "@/lib/biz-core/follow-next-step";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { recordAudit } from "@/lib/audit";
 import { 空值符 } from "@/lib/empty-value";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 const prisma = 包库("飞书");
 
@@ -24,7 +24,7 @@ const 读项目 = (id: string) => 看全部(() => 读项目表("飞书").project
 export async function 读改前(项目id: string): Promise<{ at: Date; 沟通?: string } | null> {
   const at = (await 读项目(项目id))?.nextStepAt;
   if (!at) return null;
-  const 沟通 = await 看全部(() => prisma.entFollowUpMeta.findFirst({ where: { projectId: 项目id, nextAt: at, followUp: { deletedAt: null } }, orderBy: { followUp: { createdAt: "desc" } }, select: { followUpId: true } }));
+  const 沟通 = await 看全部(() => 读沟通原文("飞书").entFollowUpMeta.findFirst({ where: { projectId: 项目id, nextAt: at, followUp: { deletedAt: null } }, orderBy: { followUp: { createdAt: "desc" } }, select: { followUpId: true } }));
   return { at, ...(沟通 ? { 沟通: 沟通.followUpId } : {}) };
 }
 

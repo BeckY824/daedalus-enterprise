@@ -10,16 +10,17 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 可记沟通项目们, 最近在跟们, 定沟通挂哪个项目, 系统写沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
-import { 本套名, 字典of } from "@/lib/project/nodes";
+import { 可记沟通项目们, 定沟通挂哪个项目, 沟通要选项目话 } from "@/lib/biz-core/follow-needs-project";
+import { 最近在跟们, 系统写沟通挂哪个项目 } from "@/lib/project-core/follow-needs-project";
+import { 本套名, 字典of } from "@/lib/project-core/nodes";
 import { 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
-import { 同号标题 } from "@/lib/enterprise/same-number-mark";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 同号标题 } from "@/lib/project-core/same-number-mark";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 活跃支重复咨询 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 记沉睡材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 
@@ -207,12 +208,12 @@ describe("包 3：重复咨询沉睡支记材料（没分出去时）", () => {
     const 乙 = await 项目("乙", 50);
     await 记(乙.id, 前(1));
     const 果 = await 以谁的身份(我, () => 记沉睡材料({ id: 我, name: "小王" }, 客户, null, 我, "测试", { 渠道: "编的渠道" }, 现在));
-    expect(果).toEqual({ 挂项目: "乙", 挂了: true }); // 文案要说挂到了哪个项目
+    expect(果).toMatchObject({ 挂项目: "乙", 挂了: true }); // 文案要说挂到了哪个项目
     const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: { contains: "来源：重复咨询" } } });
     expect((await prisma.followUpProject.findUnique({ where: { followUpId: f.id } }))?.projectId).toBe(乙.id);
     expect(甲.id).not.toBe(乙.id);
     await prisma.project.updateMany({ where: { customerId: 客户 }, data: { pooledAt: 前(1) } });
-    expect(await 以谁的身份(我, () => 记沉睡材料({ id: 我, name: "小王" }, 客户, null, 我, "测试", {}, new Date(现在.getTime() + 60_000)))).toEqual({ 挂项目: null, 挂了: false });
+    expect(await 以谁的身份(我, () => 记沉睡材料({ id: 我, name: "小王" }, 客户, null, 我, "测试", {}, new Date(现在.getTime() + 60_000)))).toMatchObject({ 挂项目: null, 挂了: false });
     const 全 = await prisma.followUp.findMany({ where: { customerId: 客户, content: { contains: "来源：重复咨询" } }, orderBy: { createdAt: "asc" } });
     expect(全).toHaveLength(2);
     expect(await prisma.followUpProject.count({ where: { followUpId: 全[1].id } })).toBe(0);

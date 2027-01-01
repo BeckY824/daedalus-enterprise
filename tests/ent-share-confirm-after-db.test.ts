@@ -16,8 +16,8 @@ vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
-vi.mock("@/lib/enterprise/assign-write", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/assign-write")>();
+vi.mock("@/lib/biz-core/assign-write", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/assign-write")>();
   return {
     ...m,
     项目变了: async (db: Parameters<typeof m.项目变了>[0], ids: readonly string[]) => {
@@ -36,14 +36,14 @@ vi.mock("@/lib/enterprise/reply-overdue", async (原) => ({ ...(await 原<object
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 同意, 项目待确认页, 成立后的客户 } from "@/lib/enterprise/share-confirm";
 import { 同意后去处 } from "@/app/(app)/projects/share-confirm-after";
 import { 共享确认同意Action, 共享确认拒绝Action } from "@/app/(app)/projects/share-confirm-actions";
 import { 种消息, 读了 } from "./helpers/notice-wiring";
-import { 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 北京日期 } from "./helpers/beijing-date";
 

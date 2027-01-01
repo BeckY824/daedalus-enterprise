@@ -9,27 +9,27 @@
  *   市场管理 / 渠道运营（只有这两个角色）看不到也写不了；只读管理员（非财务）、销售教练、创建人只读、只看某人的只读。
  * 谁能看 = 能看合同：同上去掉写的限制——不是金额遮、不是遮角色（兼项目组员的市场管理：自己负责或已加入的放过）、不是创建人只读视图；其余人看项目金额的规矩不变。
  */
-import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
-import { 核手填原因 } from "@/lib/enterprise/reason-text";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
+import { 核手填原因 } from "@/lib/biz-core/reason-text";
 import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { prisma } from "@/lib/prisma";
 import { 范围里的一行 } from "@/lib/request-rows";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 创建人只读看, 能编辑项目, 能填结算, 是系统管理员, 老, type 谁 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 创建人只读看, 能编辑项目, 能填结算, 是系统管理员, 老, type 谁 } from "@/lib/biz-core/permissions";
 import { 金额遮角色, 项目金额遮 } from "./amount-mask";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 合同写 } from "@/lib/team-scope";
 import { 合同口 } from "@/packs/contract-steps";
-import type { 组织 } from "@/lib/enterprise/org-core";
-import { 多合同开着 } from "./contracts-switch";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import type { 加回标记 } from "@/lib/pack-slots";
-import { 零单补录话 } from "./contract-words";
+import { 零单补录话 } from "@/lib/project-core/contract-words";
 import { 刚有人改过话 } from "./contract-card";
 import { 查同款合同, 同款合同话, type 同款合同 } from "./contract-dup";
-import { 别币种们, 合计合同, 取项目合同金额, 规整合同, 两位, 变成混币, 减款混币话, type 合同行, type 合同金额 } from "./contracts";
+import { 别币种们, 合计合同, 取项目合同金额, 规整合同, 两位, 变成混币, 减款混币话, type 合同行, type 合同金额 } from "@/lib/project-core/contracts";
 
 export type 合同操作人 = 谁 & { name: string };
 export const 多合同关着话 = "多合同还没打开，合同金额取项目上的那一格";

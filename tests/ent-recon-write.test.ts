@@ -4,7 +4,7 @@
 import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { AsyncResource } from "node:async_hooks";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
@@ -20,8 +20,8 @@ vi.mock("@/packs/finance/lib/payment-db", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 库忙错误 } from "@/lib/check-then-write";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import type { FxDeps } from "@/lib/fx";
 import { 写xlsx } from "@/lib/xlsx-write";
@@ -31,15 +31,16 @@ import { 导出核对表 } from "@/packs/finance/lib/recon-export";
 import { 比对核对表, 格键, 计划摘要, 读核对表, 外币缺汇率话, 没取到汇率不固定话, 首批不确认话, type 核对计划 } from "@/packs/finance/lib/recon-import";
 import { 开核对批次, 写核对批次, 撤核对批次, 断了毫秒, type 开批选项 } from "@/packs/finance/lib/recon-batch";
 import { 页面改过话 } from "@/packs/finance/lib/recon-steps";
-import { 核对写 } from "@/lib/project/recon-scope";
+import { 改合同 } from "@/lib/pack-write/contract";
+import { 核对写 } from "@/lib/project-core/recon-scope";
 import { 回款汇率写 } from "@/lib/team-scope";
 import { 备注头 } from "@/packs/finance/lib/recon-sheet";
 import { 填结算, 确认结算 } from "@/packs/finance/lib/settle-write";
-import { 没固定原因 } from "@/lib/project/settle-words";
+import { 没固定原因 } from "@/lib/project-core/settle-words";
 import { 确认回款, 建发票, 改发票, 发票已开票合计 } from "@/packs/finance/lib/proof-db";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 核对改回款 } from "@/packs/finance/lib/payment-db";
-import { 减款混币话 } from "@/lib/project/contracts";
+import { 减款混币话 } from "@/lib/project-core/contracts";
 import { 造核对数据, 造人, 造单, 拨, 填表, 开关们, 北京, type 人, type 填 } from "./helpers/recon-seed";
 
 const 原开票财务 = [...开票列表财务];
@@ -828,5 +829,13 @@ describe("红字发票（财务板块，T-1056）", () => {
       const 计 = await 比(await 表of({ 发票: 改 }));
       expect(计.计数.要写).toBe(0);
     }
+  });
+});
+
+describe("合同写口的列白名单（T-1808）", () => {
+  it("传了表外的列：报错，整笔不写", async () => {
+    const 前 = await prisma.entProjectContract.findUniqueOrThrow({ where: { id: "k-1" } });
+    expect(() => 改合同("财务", prisma, "k-1", { amount: 1, projectId: "o-bing" } as never)).toThrow("财务包不能改合同的 projectId");
+    expect(await prisma.entProjectContract.findUniqueOrThrow({ where: { id: "k-1" } })).toEqual(前);
   });
 });

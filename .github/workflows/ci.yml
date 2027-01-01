@@ -228,7 +228,7 @@ jobs:
   # 全套每批末用 clock-trial.yml 再拨 40 天跑一次，两次全套隔不超过 10 天，某天起会一直坏的写法就能提前一个月抓到；按错时区算月份、只在月末那 8 小时坏的，靠「月末」这一档。不拨 400 天：GitHub 的证书全过期，机器会失联。
   # 只看代码写法的守卫认不全「过了某天才红」，这里是真的走到那天跑。没改测试就几秒通过。
   clock:
-    name: 改过的测试拨钟再跑 ${{ matrix.days }}${{ matrix.days != '月末' && ' 天' || '' }} ${{ matrix.part }}/2
+    name: 改过的测试拨钟再跑 ${{ matrix.days == 0 && '北京 23 点' || format('{0}{1}', matrix.days, matrix.days != '月末' && ' 天' || '') }} ${{ matrix.part }}/4
     needs: select
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
@@ -237,7 +237,7 @@ jobs:
       fail-fast: false
       matrix:
         days: [40, 月末]
-        part: [1, 2]
+        part: [1, 2, 3, 4] # 改得多的一趟两半要 65 分钟，60 分钟时限装不下（01-01）
     steps:
       - uses: actions/checkout@v4
       - id: files
@@ -246,25 +246,34 @@ jobs:
           BASE: ${{ needs.select.outputs.date_base }}
         run: |
           git fetch -q --depth=1 origin "$BASE"
-          all=$(git -c core.quotePath=false diff --name-only --diff-filter=d "$BASE" HEAD -- 'tests/*.test.ts')
-          mine=$(printf '%s\n' "$all" | sed '/^$/d' | sort | awk 'NR % 2 == ${{ matrix.part }} % 2' | tr '\n' ' ')
-          echo "args=$mine" >> "$GITHUB_OUTPUT"; echo "这一半要跑：${mine:-（没有）}"
+          all=$(git -c core.quotePath=false diff --name-only --diff-filter=d "$BASE" HEAD -- 'tests/*.test.ts') # 单独一行：git 出错要红，接管道会被吞掉
+          echo "all=$(printf '%s\n' "$all" | sed '/^$/d' | sort | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
-        if: steps.files.outputs.args != ''
+        if: steps.files.outputs.all != ''
         with:
           node-version: 22
           cache: npm
-      - if: steps.files.outputs.args != ''
+      - if: steps.files.outputs.all != ''
         run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
-      - if: steps.files.outputs.args != ''
+      - id: pick
+        name: 挑掉只换了引用路径的，分四份
+        if: steps.files.outputs.all != ''
+        env:
+          BASE: ${{ needs.select.outputs.date_base }}
+        run: |
+          kept=$(node scripts/ci/clock-pick.mjs "$BASE" ${{ steps.files.outputs.all }})
+          mine=$(printf '%s\n' "$kept" | sed '/^$/d' | awk 'NR % 4 == ${{ matrix.part }} % 4' | tr '\n' ' ')
+          echo "args=$mine" >> "$GITHUB_OUTPUT"; echo "这一份要跑：${mine:-（没有）}"
+      - if: steps.pick.outputs.args != ''
         run: |
           npx prisma generate
           sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           npx playwright install --with-deps chromium
-      - if: steps.files.outputs.args != ''
-        run: bash scripts/ci/clock-chunks.sh ${{ matrix.days }} clock ${{ steps.files.outputs.args }}
+      - if: steps.pick.outputs.args != ''
+        run: bash scripts/ci/clock-chunks.sh ${{ matrix.days }} clock ${{ steps.pick.outputs.args }}
         env:
           TZ: Asia/Shanghai
+          CLOCK_HOUR: ${{ matrix.days == 0 && '23' || '' }}
           DATE_GUARD_BASE: ${{ needs.select.outputs.date_base }}
 
   check:
@@ -281,9 +290,11 @@ jobs:
           if [ "${{ needs.select.outputs.reuse }}" = true ]; then echo "单测复用 PR 全套结果"; exit 0; fi
           [ "${{ needs.unit.result }}" = success ]
 
-  e2e-web-ent:
-    name: E2E 网页·企业版开 ${{ matrix.shard }}/6
+  # 六片原来各打一次包（每片 3–4 分钟，还各占一台机器做同一件事）；现在只打这一次，产物传给六片（T-1725）
+  e2e-web-ent-build:
+    name: E2E 网页·企业版开 打包
     needs: unit-first
+    timeout-minutes: 25 # 卡住别等到 GitHub 默认的 6 小时；冷缓存也打得完
     if: ${{ !cancelled() && needs.unit-first.outputs.reuse != 'true' }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
     env:
@@ -291,10 +302,6 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       # 容器里没有 setup-node，npm 下载缓存自己存（10-24 提速）
@@ -314,14 +321,60 @@ jobs:
           restore-keys: |
             next-${{ github.job }}-${{ hashFiles('package-lock.json') }}-
       - run: npx prisma generate
+      - run: npx tsx scripts/ci/e2e-build.ts
+        env:
+          CRM_ENTERPRISE: "1"
+          E2E_PROD: "1"
+          HOME: /root
+          # 用例的浏览器固定 Asia/Shanghai，服务端也要一致，否则日期文案水合失配
+          TZ: Asia/Shanghai
+      # 用 tar 打包：upload-artifact 不保软链和执行位。ocr 两个目录是 next.config 打包时生成的
+      - run: tar -czf web-ent-build.tgz --exclude=.next/cache --exclude=.next/standalone .next public/ocr ocr-server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-ent-build
+          path: web-ent-build.tgz
+          compression-level: 0
+          overwrite: true
+          retention-days: 3
+
+  e2e-web-ent:
+    name: E2E 网页·企业版开 ${{ matrix.shard }}/6
+    needs: [unit-first, e2e-web-ent-build]
+    if: ${{ !cancelled() && needs.unit-first.outputs.reuse != 'true' && needs.e2e-web-ent-build.result == 'success' }}
+    # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；起服务的进程继承本 job 的环境变量
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      # 容器里没有 setup-node，npm 下载缓存自己存（10-24 提速）
+      - name: 缓存 npm 下载
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-e2e-${{ hashFiles('package-lock.json') }}
+      # 装依赖断网（Prisma 引擎下载 ECONNRESET，10-28 #47 后 main 红过）重试 2 次，别整轮重跑
+      - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
+      - run: npx prisma generate
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-ent-build
+      - run: tar -xzf web-ent-build.tgz
       # 默认网页验生产构建，避免只验证 dev server；仍使用隔离 E2E 库。
-      # 每片各自 next build、各自跑 globalSetup 建空库；片内仍按文件串行
+      # 每片直接用打包任务的产物起服务（E2E_PREBUILT）、各自跑 globalSetup 建空库；片内仍按文件串行
       # 网页用例在开着企业版开关的服务器上跑（2026-10-27）：桌面端 / 团队版攒下的流程就是企业版的回归标准。
       # 开关关着那遍 10-28 删了：这个仓库只发企业版。
       # 设计上就不一样的按文件跳过，名单和理由在 e2e-ent/网页用例企业版跳过.json
       # PR 上同一片挂满 2 条（重试后仍红才算）就停，别把剩下的跑完白等；推 main 和 PR 全套（ENT_CI_FULL）照样全跑完，红几条看全（10-28）
       # 6 片（10-28，原 5 片）：按 main 绿跑各文件实测耗时模拟 playwright 的按条数切法，
-      # 5 片最慢一片用例 ~188 秒、6 片 ~150 秒、7 片 ~128 秒；第 7 片再省 20 秒不值一台机器的固定开销（装依赖 + 构建 ~3–4 分钟）。
+      # 5 片最慢一片用例 ~188 秒、6 片 ~150 秒、7 片 ~128 秒；第 7 片再省 20 秒不值一台机器的固定开销（装依赖 + 当时每片各打一次包 ~3–4 分钟）。
       # 最大的文件（workbench ~67 秒）远小于每片 ~105 秒的均值，不用拆文件
       - run: npx playwright test --shard=${{ matrix.shard }}/6 ${{ env.ENT_CI_FULL != 'true' && '--max-failures=2' || '' }}
         env:
@@ -330,6 +383,7 @@ jobs:
           HOME: /root
           # 用例的浏览器固定 Asia/Shanghai，服务端也要一致，否则日期文案水合失配
           TZ: Asia/Shanghai
+          E2E_PREBUILT: "1"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -647,15 +701,15 @@ jobs:
 
   e2e:
     name: E2E
-    needs: [select, e2e-web-ent, e2e-ent-flow, e2e-layout, perf, perf-retry, perf-b, perf-b-retry]
+    needs: [select, e2e-web-ent-build, e2e-web-ent, e2e-ent-flow, e2e-layout, perf, perf-retry, perf-b, perf-b-retry]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: 各片都绿才算过
         run: |
           if [ "${{ needs.select.outputs.reuse }}" = true ]; then echo "E2E / 排版 / 速度闸门复用 PR 全套结果"; exit 0; fi
-          echo "网页·企业版开：${{ needs.e2e-web-ent.result }}；企业版主流程：${{ needs.e2e-ent-flow.result }}；排版闸门：${{ needs.e2e-layout.result }}；速度闸门 A：${{ needs.perf.result }}；A 重测：${{ needs.perf-retry.result }}；B 第一台：${{ needs.perf-b.result }}；B 重测：${{ needs.perf-b-retry.result }}"
-          [ "${{ needs.e2e-web-ent.result }}" = success ] && [ "${{ needs.e2e-ent-flow.result }}" = success ] && [ "${{ needs.e2e-layout.result }}" = success ] && [ "${{ needs.perf.result }}" = success ] && [ "${{ needs.perf-b.result }}" = success ] && { [ "${{ needs.perf-retry.result }}" = success ] || { [ "${{ needs.perf-retry.result }}" = skipped ] && [ "${{ needs.perf.outputs.red }}" != true ]; }; } && { [ "${{ needs.perf-b-retry.result }}" = success ] || { [ "${{ needs.perf-b-retry.result }}" = skipped ] && [ "${{ needs.perf-b.outputs.red }}" != true ]; }; }
+          echo "网页·企业版开打包：${{ needs.e2e-web-ent-build.result }}；网页·企业版开：${{ needs.e2e-web-ent.result }}；企业版主流程：${{ needs.e2e-ent-flow.result }}；排版闸门：${{ needs.e2e-layout.result }}；速度闸门 A：${{ needs.perf.result }}；A 重测：${{ needs.perf-retry.result }}；B 第一台：${{ needs.perf-b.result }}；B 重测：${{ needs.perf-b-retry.result }}"
+          [ "${{ needs.e2e-web-ent-build.result }}" = success ] && [ "${{ needs.e2e-web-ent.result }}" = success ] && [ "${{ needs.e2e-ent-flow.result }}" = success ] && [ "${{ needs.e2e-layout.result }}" = success ] && [ "${{ needs.perf.result }}" = success ] && [ "${{ needs.perf-b.result }}" = success ] && { [ "${{ needs.perf-retry.result }}" = success ] || { [ "${{ needs.perf-retry.result }}" = skipped ] && [ "${{ needs.perf.outputs.red }}" != true ]; }; } && { [ "${{ needs.perf-b-retry.result }}" = success ] || { [ "${{ needs.perf-b-retry.result }}" = skipped ] && [ "${{ needs.perf-b.outputs.red }}" != true ]; }; }
 
   # 每轮 CI 的真实耗时写进本轮的 Summary：总墙钟 + 每个 job，便于盯「总耗时 ≤ 12 分钟」
   timing:

@@ -24,7 +24,7 @@ vi.mock("@/lib/llm", () => ({
 }));
 
 const 视图 = vi.hoisted(() => ({ 中: false }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => 视图.中 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => 视图.中 }));
 
 const 条 = (层: 打法层, n: number, 其他: Partial<一条打法> = {}): 一条打法 => ({
   id: `${层}${n}`, 层, 标题: `${层}打法${n}`, 什么情况用: "客户压价", 阶段: null, 怎么判断: "嫌贵", 怎么说: "先问交期", 不许说: "随便降",

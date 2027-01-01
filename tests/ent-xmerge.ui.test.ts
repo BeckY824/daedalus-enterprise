@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -32,7 +33,7 @@ const plugin: Plugin = { name: "xmerge", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import MergeHost from '@/app/(app)/customers/[id]/MergeHost';import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';
+    import MergeHost from '@/app/(app)/customers/[id]/MergeHost';import {合并桥} from '@/components/customer/merge-bridge';
     import ProjectMergeRequests from '@/app/(app)/customers/merge-requests/ProjectMergeRequests';
     import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';
     function 壳({请求}){const [r,setR]=React.useState(请求);
@@ -73,9 +74,10 @@ const 调 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: 
 const 横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
 const 请求 = { 种: "跨并项目", projectId: "pa", 名: "我的项目" };
 async function 选(page: Page, 词: string) {
-  await page.getByLabel("并进来的项目").click();
+  const 框 = page.getByLabel("并进来的项目");
+  await 框.click();
   await page.keyboard.type(词);
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 词 }).first().click();
+  await 选到(page, 框, 词);
 }
 
 it("发起框：选同事的项目 → 预览写等谁确认 / 5 个工作日 / 验证计时暂停，按钮「发起合并申请」；发出后写申请已发出", async () => {

@@ -11,18 +11,18 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 // 「别业务线的公海客户」判定：开关与组织搭起来太重，这里只借它的出口，由用例指定哪些客户算别线
 const 别线们 = new Set<string>();
-vi.mock("@/lib/enterprise/pool-line-view", async (orig) => {
-  const m = await orig<typeof import("@/lib/enterprise/pool-line-view")>();
+vi.mock("@/lib/biz-core/pool-line-view", async (orig) => {
+  const m = await orig<typeof import("@/lib/biz-core/pool-line-view")>();
   return { ...m, 别线公海只给名: async (u: string, ids: readonly string[]) => (别线们.size ? new Set(ids.filter((i) => 别线们.has(i))) : m.别线公海只给名(u, ids)) };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 备注签订日期, 签约口径说明 } from "@/lib/report-query";
 import { 工具结果字数上限 } from "@/lib/agent/records-reply";
 import { dayjs } from "@/lib/utils";

@@ -24,7 +24,7 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 // 老线索表的两条转项目路在企业版项目模式下一进门就拦（X-88）；这里把那道门放开，钉住门后的闸
-vi.mock("@/lib/enterprise/project-only", async (原) => ({ ...(await 原<object>()), 只用项目挡老入口: async () => null }));
+vi.mock("@/lib/biz-core/project-only", async (原) => ({ ...(await 原<object>()), 只用项目挡老入口: async () => null }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
@@ -33,8 +33,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { dayjs } from "@/lib/utils";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { mergeLeadInto } from "@/app/(app)/leads/actions";
@@ -44,7 +44,7 @@ import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
 import { 查重领取记沟通 } from "@/lib/enterprise/dedupe-claim";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 改项目 } from "@/lib/project/db";
-import { 记成进程提示 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 记成进程提示 } from "@/lib/biz-core/follow-contact-gate-words";
 
 const 负责人 = "cb_owner", 别人 = "cb_other";
 let 客户: string, 序 = 0;

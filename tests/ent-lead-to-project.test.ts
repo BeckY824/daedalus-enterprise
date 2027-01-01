@@ -1,5 +1,5 @@
 /**
- * 企业版老线索批量转成线索阶段的项目（src/lib/enterprise/lead-to-project.ts）。
+ * 企业版老线索批量转成线索阶段的项目（src/lib/flows/lead-to-project.ts）。
  *
  *   还在推的线索各建一个线索阶段的项目，来源线索记它；已转化 / 已放弃的不转；已经有来源项目的跳过
  *   客户：连着的用它、唯一同号的挂它、都没有新建（有联系人名字顺手建主要联系人）
@@ -19,8 +19,8 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 老线索转项目, 转项目一次, 转项目记号键, 忘掉转项目 } from "@/lib/enterprise/lead-to-project";
-import { 第一个节点 } from "@/lib/project/nodes";
+import { 老线索转项目, 转项目一次, 转项目记号键, 忘掉转项目 } from "@/lib/flows/lead-to-project";
+import { 第一个节点 } from "@/lib/project-core/nodes";
 
 let 管理员 = "";
 let 张伟 = "";
@@ -45,7 +45,7 @@ const 线索 = (d: { name: string; status?: string; phone?: string; contact?: st
 
 describe("老线索转项目", () => {
   it("老线索名字本来带星：照搬，转得成（T-1099）", async () => {
-    const { 照原样搬: 造 } = await import("@/lib/enterprise/name-restore"); await 造(async () => await 线索({ name: "星公司138****0001", phone: "13800000009", contact: "王经理139****0002", ownerId: 张伟 }));
+    const { 照原样搬: 造 } = await import("@/lib/name-restore"); await 造(async () => await 线索({ name: "星公司138****0001", phone: "13800000009", contact: "王经理139****0002", ownerId: 张伟 }));
     expect(await 老线索转项目()).toEqual({ 项目: 1, 新客户: 1, 新联系人: 1, 跳过: [] });
     expect((await prisma.customer.findFirstOrThrow()).name).toBe("星公司138****0001");
   });

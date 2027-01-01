@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "销售甲", email: "a@local", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -15,9 +15,9 @@ import { 北京时刻 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 规则, 默认开的规则 } from "@/lib/enterprise/rules-table";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 缺手机号话, 号算数, WhatsApp缺手机号 } from "@/lib/enterprise/wa-need-phone";
+import { 规则, 默认开的规则 } from "@/lib/biz-core/rules-table";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 缺手机号话, 号算数, WhatsApp缺手机号 } from "@/lib/biz-core/wa-need-phone";
 import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
 import { 记项目沟通 } from "@/lib/project/db";
 

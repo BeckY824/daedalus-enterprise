@@ -24,8 +24,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
@@ -36,8 +36,8 @@ import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 交接全部, 交接客户 } from "@/app/(app)/projects/handover/actions";
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
-import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
-import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
+import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
+import { 留别线话 } from "@/lib/biz-core/owner-same-line-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统: 人, 市场: 人, 内甲: 人, 内乙: 人, 外丙: 人, 无线: 人, 销管: 人, 离职: 人;
@@ -349,7 +349,7 @@ describe("11 企业版关着：转让时项目照旧跟着客户走（和 main �
     const p = await 项目(c, 内甲.id, "外贸");
     vi.stubEnv("CRM_ENTERPRISE", "0");
     try {
-      const { 带走一位 } = await import("@/lib/carry-over-db");
+      const { 带走一位 } = await import("@/lib/enterprise/carry-over-db");
       await prisma.$transaction((tx) => 带走一位(tx, c, 内甲.id, 内乙.id, 系统.id, "assign"));
     } finally { vi.stubEnv("CRM_ENTERPRISE", "1"); }
     expect((await prisma.project.findUnique({ where: { id: p } }))?.ownerId).toBe(内乙.id);

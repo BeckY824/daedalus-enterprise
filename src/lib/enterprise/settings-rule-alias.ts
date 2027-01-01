@@ -1,4 +1,4 @@
-import type { 规则名 } from "./rules-table";
+import type { 规则名 } from "@/lib/biz-core/rules-table";
 
 /**
  * 组织规则每条一项（12-09 3703 实操：搜「免打扰」搜不到，原先只有一条笼统的「组织规则开关」）：由规则表生成，新加一条规则自动能搜到。

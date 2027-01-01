@@ -14,13 +14,13 @@
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 管理员类别们of, type 组织 } from "./org-core";
+import { 管理员类别们of, type 组织 } from "@/lib/project-core/org-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";
 import { 记或发, 列项, type 汇总种 } from "./digest-round";
-import { 规则开着 } from "./rules";
-import { 挑不到原因, 待分配链接 } from "./await-assign-core";
-import { 待分配范围 } from "./await-assign-scope";
+import { 规则开着 } from "@/lib/biz-core/rules";
+import { 挑不到原因, 待分配链接 } from "@/lib/biz-core/await-assign-core";
+import { 待分配范围 } from "@/lib/biz-core/await-assign-scope";
 
 export type 提醒原因 = "满额" | "待分配";
 

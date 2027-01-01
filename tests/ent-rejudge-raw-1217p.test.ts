@@ -11,9 +11,9 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 二期起键, 整词起键, 敷衍词键 } from "@/lib/enterprise/tri-state-quota";
+import { 二期起键, 整词起键, 敷衍词键 } from "@/lib/biz-core/tri-state-quota";
 import { 重算无效标记, 记无效标记 } from "@/lib/enterprise/meaningless-dup";
-import { 指纹 } from "@/lib/enterprise/ai-judge";
+import { 指纹 } from "@/lib/biz-core/ai-judge";
 
 describe("重算无效标记按飞书原文判", () => {
   let 乙 = "", 客户 = "";

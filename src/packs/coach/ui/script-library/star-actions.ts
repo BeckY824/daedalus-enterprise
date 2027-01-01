@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 读附件 } from "@/lib/pack-read";
 import { 不在了 } from "@/lib/not-there";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import {

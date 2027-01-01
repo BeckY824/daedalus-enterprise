@@ -8,15 +8,15 @@
  */
 import { 查一条通知 } from "@/lib/pack-write/notice";
 import { 读人员 } from "@/lib/pack-read";
-import { 是岗位账号 } from "@/lib/enterprise/finance-people";
+import { 是岗位账号 } from "@/lib/biz-core/post-account";
 import { 包库 } from "@/lib/pack-db";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 带审计来源 } from "@/lib/audit";
 import { calendarDay, calendarDaysBetween } from "@/lib/schedule-date";
 import { 版本冲突 } from "@/lib/edit-version";
 import { businessDayjs } from "@/lib/business-clock";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 下一天, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 下一天, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 第几个工作日 } from "@/lib/enterprise/objection-remind";
 import { 完整链接 } from "@/packs/feishu/lib/feishu-push";
 import { 解计划键, 读计划们, 归他, 计划日, 提醒按钮对他开着, 重画通知卡, 按钮动作们, 不在了话, 不归你话, type 按钮动作, type 计划行 } from "@/packs/feishu/lib/feishu-notice-card";

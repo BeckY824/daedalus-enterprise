@@ -27,14 +27,14 @@ describe("选单测", () => {
   });
 
   it("按路径读源码的用例也选上（动作桩按仓库内路径补全导出）", () => {
-    expect(按路径引用的用例(root, ["src/app/(app)/follow-method-actions.ts"])).toContain("tests/ent-follow-method.ui.test.ts");
-    expect(选单测({ root, 改动: 改("src/app/(app)/follow-method-actions.ts") }).用例).toContain("tests/ent-follow-method.ui.test.ts");
+    expect(按路径引用的用例(root, ["src/actions/follow-method-actions.ts"])).toContain("tests/ent-follow-method.ui.test.ts");
+    expect(选单测({ root, 改动: 改("src/actions/follow-method-actions.ts") }).用例).toContain("tests/ent-follow-method.ui.test.ts");
   });
 
   it.each([
     ["src/app/(app)/customers/actions.ts"],
     ["src/app/(app)/projects/attach/actions.ts"],
-    ["src/lib/enterprise/assign-use.ts"],
+    ["src/lib/biz-core/assign-use.ts"],
     ["src/lib/enterprise/flow-line-core.ts"],
     ["src/app/api/attachments/route.ts"],
   ])("权限矩阵（B2-8）：改 %s → 两份矩阵测试固定选中（它们按变量路径动态 import，依赖图看不到）", (f) => {
@@ -44,7 +44,7 @@ describe("选单测", () => {
   });
 
   it("权限矩阵：改 rules.ts（不带判断特征，靠依赖图）也选中两份矩阵测试", () => {
-    const 用例 = 选单测({ root, 改动: 改("src/lib/enterprise/rules.ts") }).用例;
+    const 用例 = 选单测({ root, 改动: 改("src/lib/biz-core/rules.ts") }).用例;
     expect(用例).toContain("tests/permissions/matrix.test.ts");
     expect(用例).toContain("tests/permissions/matrix-generated.test.ts");
   });

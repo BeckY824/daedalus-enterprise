@@ -10,8 +10,8 @@ vi.mock("@/lib/business", async (原) => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 老线索转项目, 忘掉转项目 } from "@/lib/enterprise/lead-to-project";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 老线索转项目, 忘掉转项目 } from "@/lib/flows/lead-to-project";
 
 beforeEach(async () => {
   await resetDb();

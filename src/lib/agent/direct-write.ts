@@ -10,14 +10,14 @@
  *   - 写入前确认 home-paste-confirm-first：开着 = 回到现有确认卡，不直写。默认关（Even：不要确认环节）。
  * 不看日期，只看开关。
  */
-import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 市场不分线 } from "@/lib/enterprise/pool-line-search";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 新功能开着 } from "../capability";
 import { 读能力开关 } from "../capability-store";
 import { 找人详, 像号码 } from "./find-name";
-import { 显名列 } from "../enterprise/customer-title";
+import { 显名列 } from "@/lib/biz-core/customer-title";
 import type { Proposal } from "./proposals";
 
 export const 直写功能键 = "home-paste-direct-write";

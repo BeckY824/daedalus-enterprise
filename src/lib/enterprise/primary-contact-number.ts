@@ -10,7 +10,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 记号码, 号码库类型, type 记到, type 验好的号 } from "./contact-dedupe";
 import { 客户名拆人名 } from "./contact-name-from-customer";
-import { 验号码 } from "./contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 号键 } from "../phone";
 import { 看全部 } from "../team-scope";
 

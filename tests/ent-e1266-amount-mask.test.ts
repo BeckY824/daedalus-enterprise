@@ -6,10 +6,10 @@
  */
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 import { 项目金额遮, 金额遮角色, 遮金额的下级们 } from "@/lib/project/amount-mask";
-import { 停用可看集 } from "@/lib/enterprise/offboard-scope";
-import type { 接任行 } from "@/lib/enterprise/post-handover-core";
+import { 停用可看集 } from "@/lib/biz-core/offboard-scope";
+import type { 接任行 } from "@/lib/project-core/post-handover-core";
 
 type 行 = { id: string; bizRole: string; managerId?: string | null; dottedManagerId?: string | null };
 const 组织of = (们: 行[]): 组织 => 建组织(
@@ -158,7 +158,7 @@ describe("各入口接了同一处判断（读源码）", () => {
       "src/app/(app)/customers/[id]/history-data.ts",
       "src/lib/agent/tools.ts",
       "src/packs/board/lib/review-card.ts",
-      "src/lib/report-run.ts",
+      "src/lib/agent/report-run.ts",
     ]) expect(读(p), p).toContain("amount-mask");
   });
   it("客户页：遮罩在同目录 tab-money.ts 里算，page.tsx 把 能看钱的页签ids 交给 清看不到项目的金额", () => {

@@ -7,7 +7,7 @@ import { 读文件们, type 读出的表 } from "@/lib/enterprise-import/excel";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 已认映射, 读同步设置 } from "@/lib/enterprise-import/sync";
 import { 实体顺序, type 实体 } from "@/lib/enterprise-import/types";
-import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

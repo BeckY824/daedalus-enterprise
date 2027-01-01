@@ -4,13 +4,13 @@
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 币种名 } from "@/lib/currency";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 凭证写 } from "@/lib/team-scope";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按身份写, 看不到项目话, 公海话 } from "@/packs/finance/lib/board/write";
 import { 手续费抵 } from "@/packs/finance/lib/board/bank-fee";
 import { 组键, 分, 元, 冲抵, 款齐of, 整单款齐of, 算一份, 原到账编号, 一份多收, 摊到上限, type 到账, type 退款 } from "@/packs/finance/lib/board/money";

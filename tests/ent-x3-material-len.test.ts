@@ -21,7 +21,7 @@ vi.mock("@/lib/llm", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 拼上下文, type HistoryTurn } from "@/lib/agent/material";
 import { resetDb } from "./reset";
 

@@ -25,11 +25,11 @@ import path from "node:path";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 分段查, 分段写, 分片 } from "@/lib/sql-chunk";
 import { 是币种 } from "@/lib/currency";
 import { 读库能力开关 } from "@/lib/capability-store";
-import { 合计合同, 两位, type 合同行 } from "./contracts";
+import { 合计合同, 两位, type 合同行 } from "@/lib/project-core/contracts";
 import { 合计金额, 订单展示金额含来源, type 带金额的项目 } from "./order-amount";
 
 export const 带入动作 = "contract-seed";

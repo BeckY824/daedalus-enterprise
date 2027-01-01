@@ -14,14 +14,14 @@ import { 只看, 要办, 已办, 问号, 按状态, 单状态, 交接去向 } fr
 import { 合并行键前缀, 到期计划了结, 到期下一步了结 } from "./due-notice";
 import { 到期记号键前缀 } from "./notify";
 import { 删除申请状态 } from "./delete-request-core";
-import { 入组申请状态, 申请已过期 } from "@/lib/project/db";
-import { 各人待认领数 } from "@/lib/project/pending-claim-db";
+import { 入组申请状态, 申请已过期 } from "@/lib/project-core/db";
+import { 各人待认领数 } from "@/lib/project-core/pending-claim-db";
 import { 已回复的, 回复提醒时刻, 回复提前分钟 } from "./reply-notice";
 import { 分堆, 认在等的, 回执窗毫秒, 申请动作, 驳回动作 } from "./restore-request";
 import { 状态 as 划转状态 } from "./legacy-transfer";
-import { 异议待裁定, 异议待手工退回 } from "./objection-core";
-import { 读组织 } from "./org";
-import { 在职负责人或上级, 是系统管理员of } from "./org-core";
+import { 异议待裁定, 异议待手工退回 } from "@/lib/biz-core/objection-core";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 在职负责人或上级, 是系统管理员of } from "@/lib/project-core/org-core";
 import { 能处理 } from "./share-confirm-who";
 import { 审批发运现况, 审批发运键式 } from "./notice-live-ship";
 import { 交接指定现况, 交接指定键式 } from "./notice-live-hand";
@@ -247,7 +247,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
 
   // 规则关了、市场管理都走了的，存着「市场复核」也按终判算（lead-verify.ts 实际待）
   const 复核org = 条们("验证").some((x) => 一("verify", x.件)?.s && x.二 === "市场复核") ? await 读组织() : null;
-  const 复核交给 = 复核org ? await (await import("@/lib/project/lead-verify")).无效交给(复核org) : null;
+  const 复核交给 = 复核org ? await (await import("@/lib/biz-core/lead-verify-route")).无效交给(复核org) : null;
   // 同一项目再次进复核，只有最新一条要办。只在手上这批行里比、不另查库：最新那条不在这一批（翻页）时，旧的照按现状判、仍可能算要办
   const 最新复核 = new Map<string, 条>();
   for (const x of 条们("验证")) {

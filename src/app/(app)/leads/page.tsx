@@ -1,4 +1,4 @@
-import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户 } from "@/lib/biz-core/phone-mask";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 线索关键词条件 } from "@/lib/search-keyword";
@@ -6,21 +6,21 @@ import { getBusiness } from "@/lib/business";
 import LeadsView from "./LeadsView";
 import type { Prisma } from "@/generated/prisma";
 import { 负责人候选 } from "@/lib/owners";
-import { 规则开着 } from "@/lib/enterprise/rules";
-import { 读组织, 权限组织 } from "@/lib/enterprise/org";
-import { 能新建, 能管公海 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
-import { 能分配 } from "@/lib/enterprise/lead-assign";
+import { 规则开着 } from "@/lib/biz-core/rules";
+import { 读组织, 权限组织 } from "@/lib/biz-core/org";
+import { 能新建, 能管公海 } from "@/lib/biz-core/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
+import { 能分配 } from "@/lib/biz-core/lead-assign";
 import { 有规矩 } from "@/lib/house-rules";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 读项目列表, 数待分配 } from "@/lib/project/list";
-import { 待分配筛 } from "@/lib/enterprise/await-assign-core";
+import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 看板分列 } from "@/lib/project/board";
 import ProjectsView from "../projects/ProjectsView";
 import { 改项目下一步时间 } from "../projects/actions";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
-import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
+import { 每人限额能用 } from "@/lib/biz-core/paid-assign";
+import { 名字打码页 } from "@/lib/biz-core/name-mask";
 
 export const dynamic = "force-dynamic";
 

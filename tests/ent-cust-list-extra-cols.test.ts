@@ -8,7 +8,7 @@ import { it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { 算可见列 } from "@/lib/list-select";
 import { 成列表行 } from "@/app/(app)/customers/query";
-import { 主联系人姓名, 主联系人号码选 } from "@/lib/enterprise/primary-contact-phone";
+import { 主联系人姓名, 主联系人号码选 } from "@/lib/biz-core/primary-contact-phone";
 
 beforeEach(() => { vi.stubEnv("CRM_ENTERPRISE", "1"); });
 

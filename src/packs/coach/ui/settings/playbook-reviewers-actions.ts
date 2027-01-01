@@ -5,7 +5,7 @@
  */
 import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 import { requireUser } from "@/lib/auth";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 打法开着, 能写行业打法 } from "@/packs/coach/lib/playbook-gate";
 import { 读审核人, 存审核人, type 审核人设置 } from "@/packs/coach/lib/playbook-reviewers";
 

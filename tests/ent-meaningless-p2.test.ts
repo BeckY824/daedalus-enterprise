@@ -6,7 +6,7 @@
 import { describe, it, expect } from "vitest";
 import {
   有内容的沟通, 无效沟通原因of, 判沟通无意义, 是重复上一条, 默认敷衍词, 短沟通话of, 醒目无效话, 规整占位词, 带敷衍词, 默认占位词, 沟通意义提示, type 判定词表,
-} from "@/lib/enterprise/tri-state-quota";
+} from "@/lib/biz-core/tri-state-quota";
 
 /** 二期已启用的词表（库里预写了启用时刻）。没挂启用时刻 = 二期未启用，新三条都不判（见最后的「未启用」用例） */
 const 启用表 = Object.defineProperty([...默认占位词], "二期起", { value: new Date("2020-01-01T00:00:00Z"), enumerable: false }) as 判定词表;

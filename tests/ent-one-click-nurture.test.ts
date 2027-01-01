@@ -34,8 +34,8 @@ vi.mock("@/lib/enterprise/reply-overdue", async (原) => {
 
 /** 建给自己的分配方式 被算了几次：它绕过缓存重读整张组织 */
 const 算 = vi.hoisted(() => ({ 次: 0 }));
-vi.mock("@/lib/project/self-assign-mode", async (原) => {
-  const m = await 原<typeof import("@/lib/project/self-assign-mode")>();
+vi.mock("@/lib/biz-core/self-assign-mode", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/self-assign-mode")>();
   return { ...m, 建给自己的分配方式: (...a: Parameters<typeof m.建给自己的分配方式>) => { 算.次++; return m.建给自己的分配方式(...a); } };
 });
 
@@ -44,19 +44,19 @@ import { prisma } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 签视图票, 视图票 } from "@/lib/enterprise/view-as";
-import { 公海客户先领取话 } from "@/lib/enterprise/pool-rules";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 签视图票, 视图票 } from "@/lib/biz-core/view-as";
+import { 公海客户先领取话 } from "@/lib/project-core/pool-rules";
 import { 看全部 } from "@/lib/team-scope";
-import { 沟通都不能记话 } from "@/lib/project/follow-needs-project";
-import { 不是这位客户项目话, 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project/follow-needs-project-text";
-import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
+import { 沟通都不能记话 } from "@/lib/biz-core/follow-needs-project";
+import { 不是这位客户项目话, 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project-core/follow-needs-project-text";
+import { 市场判定开关key } from "@/lib/biz-core/market-judge-core";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 设公司自定日 } from "@/lib/enterprise/cn-workday";
-import { 持有数 } from "@/lib/project/db";
-import { 不算补建 } from "@/lib/project/system-created";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
+import { 持有数 } from "@/lib/biz-core/holding-cap";
+import { 不算补建 } from "@/lib/project-core/system-created";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 一键建培育项目, 能一键建培育, 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";

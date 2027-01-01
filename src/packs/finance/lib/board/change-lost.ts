@@ -2,15 +2,15 @@
 import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 发通知, 收起通知, 记操作 } from "@/lib/pack-write/notice";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读组织于 } from "@/lib/enterprise/org";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 财务收件于 } from "@/packs/finance/lib/board/finance-send";
-import { 打得开的 } from "@/lib/project/finance-board/visible";
+import { 打得开的 } from "@/lib/biz-core/visible";
 import { 丢了 } from "@/packs/finance/lib/board/change-guard";
 import { 已取消项目 } from "@/packs/finance/lib/board/refund-new";
-import { 变更状态们 } from "@/lib/project/finance-board/states";
+import { 变更状态们 } from "@/lib/biz-core/finance-states";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import type { 包库型 } from "@/lib/pack-db";
 

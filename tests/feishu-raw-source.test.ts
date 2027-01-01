@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 读沟通附件们 } from "@/lib/enterprise/tri-state-db";
-import { 无效沟通原因of } from "@/lib/enterprise/tri-state-quota";
+import { 无效沟通原因of } from "@/lib/biz-core/tri-state-quota";
 
 afterAll(() => prisma.$disconnect());
 const 长原文 = "客户：想要三台设备，预算十万以内\n我：好的，我下周三带方案过来";

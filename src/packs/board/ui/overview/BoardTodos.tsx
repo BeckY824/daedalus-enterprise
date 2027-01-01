@@ -1,9 +1,9 @@
 "use client";
 
-import { 钻链 } from "@/app/(app)/overview/multi-drill";
+import { 钻链 } from "@/components/overview/multi-drill";
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
-import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
+import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project-core/next-step-picker";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
@@ -15,19 +15,19 @@ import SaveButton from "@/components/SaveButton";
 import { useFormDraft } from "@/components/FormDraft";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
 import { 记项目沟通Action, 读项目客户上一条, 项目沟通须知 } from "@/app/(app)/projects/actions";
-import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver"; import { 原约提示 } from "@/components/OldAppointment";
-import { 自动推进话of } from "@/lib/project/auto-advance-text";
-import { 超时短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver"; import { 原约提示 } from "@/components/OldAppointment";
+import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
+import { 超时短沟通话of } from "@/lib/biz-core/tri-state-quota";
 import { 提醒超时未计入 } from "@/components/NotCountedTag";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
-import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { 跟进类型们 } from "@/lib/constants";
 import type { 预警行 } from "@/lib/project/review-extras";
 import { dayjs, fmtDateTime } from "@/lib/utils";
-import { 到期字 } from "@/app/(app)/dashboard/todo-time";
+import { 到期字 } from "@/lib/todo-time";
 
 import EmptyState, { 表格空态 } from "@/components/EmptyState";
 import { MetricStrip, TaskList, TaskRow } from "@/components/kit";
@@ -42,12 +42,13 @@ import {
   看板列们, 看板列叫法, 看板列的卡, 逾天数,
   type 待办卡, type 待办布局, type 复盘待办, type 复盘待办行, type 复盘看板,
 } from "@/packs/board/lib/board-todos";
-import { 企业级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
+import { 企业级别, 企业级别说明 } from "@/lib/biz-core/customer-v2";
 import { useListKeep } from "@/lib/list-keep";
 import { 超时回收被接管话, type 回收提醒 } from "@/lib/project/review-extras";
-import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
+import { 项目页回收筛 } from "@/lib/project/home-cards";
+import { 即将逾期天数 } from "@/lib/project-core/home-cards";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
-import { usePendingParams } from "@/app/(app)/overview/pending-params";
+import { usePendingParams } from "@/components/overview/pending-params";
 
 /** 看板 ↔ 列表变形时对得上的件：看板行按 testid「btodo:<key>」，表格行按 rowKey */
 const 变形件 = "[data-testid^='btodo:'], tr[data-row-key]";
@@ -93,7 +94,7 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
   const { 起, 换 } = usePendingParams();
-  // 设计语言 R-B（R1）：卡头写计数、到期用带钟点的 smartTime（同首页待办，dashboard/todo-time）、空态「还没有待办」
+  // 设计语言 R-B（R1）：卡头写计数、到期用带钟点的 smartTime（同首页待办，lib/todo-time）、空态「还没有待办」
   const [刚完成, set刚完成] = useState<string[]>([]);
   /** 没完成成的原因：就地写在列表标题旁（g.save），不弹顶部提示、不提示成功 */
   const [错, set错] = useState<string | null>(null);

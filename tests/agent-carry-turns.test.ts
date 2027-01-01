@@ -1,7 +1,7 @@
 /** 长对话带上文（T-1829）：浏览器挑轮、服务端重收、拼进提示词的写法 */
 import { describe, it, expect } from "vitest";
 import { 带法, 挑带上文, 收带上文, 留头尾 } from "@/lib/agent/carry-turns";
-import { 写满话 } from "@/lib/agent/answer-cap";
+import { 写满话, 停下话 } from "@/lib/agent/answer-cap";
 import { 拼上下文 } from "@/lib/agent/material";
 
 const 轮们 = (n: number, 答 = "好的", 问 = (i: number) => `第${i}句`) => Array.from({ length: n }, (_, i) => ({ q: 问(i + 1), a: `${答}${i + 1}` }));
@@ -75,7 +75,7 @@ describe("服务端重收", () => {
     const 出 = 走一遍(轮, "接着写");
     expect(出.at(-1)).toMatchObject({ a: 正文, 断: true, 长: 要求, 序: 11 });
     const 字 = 拼上下文(出, "接着写");
-    expect(字).toContain("第 11 轮你答的写到长度上限被截断了");
+    expect(字).toContain("第 11 轮你答的没有写完");
     expect(总长(出)).toBeLessThanOrEqual(带法.总);
     // 中间夹了别的问题、那句要求落到早先那段：照样接得上，问句不截短
     const 隔 = 走一遍([{ q: 要求, a: `${正文}\n\n${写满话}` }, ...轮们(9)], "接着写");
@@ -102,4 +102,17 @@ describe("服务端重收", () => {
     const 半 = `（这一答被中途停掉了，下面只是半截，不是完整回答）${"半".repeat(500)}`;
     expect(走一遍([{ q: "甲", a: 半 }, ...轮们(9)])[0].a.startsWith("（这一答被中途停掉了")).toBe(true);
   });
+});
+
+it("长稿写完了还说接着写：浏览器到服务端一路带全、标已完；别的问句照旧只带开头", () => {
+  const 稿 = `第一节${"写".repeat(6000)}第十五节收尾。`;
+  const 走 = (问: string) => 收带上文(挑带上文([{ q: "写十五节", a: 稿 }], 问), 问).at(-1)!;
+  expect(走("接着写")).toMatchObject({ a: 稿, 已完: true });
+  expect(走("公海多少位")).toMatchObject({ a: 稿.slice(0, 带法.近答) });
+  expect(走("公海多少位").已完).toBeUndefined();
+  // 人中途停掉的长稿不算写完：从停的地方接
+  const 半 = 收带上文(挑带上文([{ q: "写十五节", a: `${停下话}${稿.slice(0, 3000)}` }], "接着写"), "接着写");
+  expect(半.at(-1)).toMatchObject({ a: 稿.slice(0, 3000), 断: true });
+  expect(拼上下文(半, "接着写")).not.toContain("写完整了");
+  expect(拼上下文(半, "接着写")).toContain("从断的地方接着往下写");
 });

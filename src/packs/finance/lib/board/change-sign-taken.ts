@@ -10,14 +10,14 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段写, 分段查 } from "@/lib/sql-chunk";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 按能开发 } from "@/lib/enterprise/notice-open";
-import { 显名列 } from "@/lib/enterprise/customer-title";
-import { 通知里的项目名 } from "@/lib/enterprise/notice-mask";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 到卡 } from "@/lib/project/proof-card";
+import { 显名列 } from "@/lib/biz-core/customer-title";
+import { 通知里的项目名 } from "@/lib/biz-core/notice-mask";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 到卡 } from "@/lib/biz-core/proof-card";
 import { 变更卡落点 } from "@/lib/project/contract-card";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 丢了 } from "@/packs/finance/lib/board/change-guard";
-import { 已取消项目 } from "@/lib/project/finance-board/states";
+import { 已取消项目 } from "@/lib/biz-core/finance-states";
 
 const prisma = 包库("财务");
 

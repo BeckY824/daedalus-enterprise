@@ -1,7 +1,7 @@
 /** T-1209：纯教练看沟通正文，手写的号码、微信号打码（认号纯函数和打码器这一层；角色和出口在 ent-t1099-name-mask.test.ts） */
 import { describe, it, expect } from "vitest";
-import { 正文号打码 } from "@/lib/enterprise/talk-mask";
-import { 造打码器, 认不出也打, 记写的人 } from "@/lib/enterprise/name-mask";
+import { 正文号打码 } from "@/lib/biz-core/talk-mask";
+import { 造打码器, 认不出也打, 记写的人 } from "@/lib/biz-core/name-mask";
 
 describe("认正文里的号", () => {
   it.each([

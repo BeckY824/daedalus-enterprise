@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
 import { 发起变更, 撤回变更, 审变更, type 发起提交 } from "@/packs/finance/lib/board/contract-change-db";
-import type { 变更状态 } from "@/lib/project/finance-board/states";
+import type { 变更状态 } from "@/lib/biz-core/finance-states";
 
 function 刷新(projectId: string) {
   revalidatePath("/projects");

@@ -17,11 +17,11 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 历史分析来源, 补建创建人 } from "@/lib/project/system-created";
+import { 历史分析来源, 补建创建人 } from "@/lib/project-core/system-created";
 
 const 跑 = process.env.POOL_BENCH === "1";
 const 回填几位 = Number(process.env.POOL_BENCH_N ?? 65_000);

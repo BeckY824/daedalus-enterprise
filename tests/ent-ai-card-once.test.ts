@@ -6,7 +6,7 @@ const 留底 = vi.hoisted(() => ({ 开: false }));
 vi.mock("@/lib/capability", async (原) => { const 真 = await 原<typeof import("@/lib/capability")>(); return { ...真, 新功能开着: (k: Parameters<typeof 真.新功能开着>[0]) => (k === "ai-card-trace" ? 留底.开 : 真.新功能开着(k)) }; });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/business", async (原) => ({ ...(await 原<object>()), getBusiness: async () => ({ ...(await import("@/lib/business-config")).DEFAULT_BUSINESS, projectMode: true }) }));
 
 import { prisma } from "@/lib/prisma";
@@ -15,8 +15,8 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
-import { 发卡号, 画像卡撤了, 删卡记号, 状态记录, 删本卡记号, 记卡记号, 卡写记号 } from "@/lib/enterprise/ai-card-once";
-import { 记原卡, 记确认, 关留底连接 } from "@/lib/enterprise/ai-card-trace";
+import { 发卡号, 画像卡撤了, 删卡记号, 状态记录, 删本卡记号, 记卡记号, 卡写记号 } from "@/lib/biz-core/ai-card-once";
+import { 记原卡, 记确认, 关留底连接 } from "@/lib/biz-core/ai-card-trace";
 
 let 客户 = "", 项目 = "";
 afterAll(() => 关留底连接());
@@ -104,7 +104,7 @@ describe("AI 项目沟通卡只落一次库", () => {
   });
 
   it("「记成进程」键带卡号：再点、改字、再走确认都只有一条", async () => {
-    const kind = (await import("@/lib/project/process-note-words")).默认进程类型;
+    const kind = (await import("@/lib/project-core/process-note-words")).默认进程类型;
     const 记 = (content: string) => 记项目进程Action(项目, { kind, content, 卡号: "n4" });
     成(await 记("聊了报价方案"));
     成(await 记("聊了报价方案和交期"));

@@ -15,9 +15,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒, 过了三态提醒时刻, 三态提醒水位键 } from "@/lib/enterprise/tri-state-notice";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
 const 起 = "2026-11-01"; // 周日
@@ -147,7 +147,7 @@ describe("找人兜底", () => {
 });
 
 describe("[T-0898] 负责人已停用", () => {
-  beforeEach(async () => setSetting((await import("@/lib/enterprise/rules-table")).规则.按组织看客户.key, true));
+  beforeEach(async () => setSetting((await import("@/lib/biz-core/rules-table")).规则.按组织看客户.key, true));
   it("没有直属上级：条线总管理打不开的不发给他，发系统管理员，正文请办离职交接", async () => {
     await prisma.customer.update({ where: { id: 客户 }, data: { bizLine: "内贸" } });
     await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });

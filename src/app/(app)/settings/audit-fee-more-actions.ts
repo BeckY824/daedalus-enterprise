@@ -5,8 +5,8 @@
  * 谁能看同操作日志页：系统管理员的范围是「全部」（费用改动本就在最近 200 条里整批给，不走这里）= 回空；销售管理只看自己 + 下属，且按「看得到项目金额 + 看得到字段」筛；别人没权限。只读，不记日志。
  */
 import { requireUser } from "@/lib/auth";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能进设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能进设置 } from "@/lib/biz-core/permissions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 项目口 } from "@/packs/project-steps";
 

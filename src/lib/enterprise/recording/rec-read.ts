@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { defaultClient } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织 } from "../org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 能听原声, 格式类型, 是录音格式, 是录音编号 } from "./rec";
 import { 段文件, 录音根, 认录音文件, 文件大小, 删录音文件 } from "./rec-store";
 import { 关着, 读录音, 读项目, 不行, 记音频已删, type 人, type 结果 } from "./rec-db";

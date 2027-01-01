@@ -10,13 +10,13 @@ process.env.CRM_CROSS_REQ_CACHE = "0";
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 看板的人 } from "@/lib/project/board-member";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 最近几周, type 周 } from "@/packs/board/lib/eff-talk";
 import { 有效沟通of, 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
-import { 超时自动转理由, 放弃转理由 } from "@/lib/project/timeout";
+import { 超时自动转理由, 放弃转理由 } from "@/lib/project-core/timeout";
 
 const 现在串 = "2020-12-30T04:00:00.000Z"; // 北京周三中午
 const 现在 = new Date(现在串);

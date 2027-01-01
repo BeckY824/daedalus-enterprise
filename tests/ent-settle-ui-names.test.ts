@@ -1,7 +1,7 @@
 /**
  * 金额第一刀·界面（1212A-67D）的纯函数和叫法守卫（不连库、不起浏览器）：
  *   - 开票%：分母空 / 0 / 币种不同 = 空，超过 100% 照实，不封顶
- *   - 叫法只放 lib/project/settle-names.ts 一处：关着「财务管理」仍叫原来的「项目底价」「金额」；src 里别处不许再写死「结算底价」
+ *   - 叫法只放 lib/project-core/settle-names.ts 一处：关着「财务管理」仍叫原来的「项目底价」「金额」；src 里别处不许再写死「结算底价」
  *   - 填结算前端校验的话和 C 单一致
  * 没有日历日期、不依赖真实今天。
  */
@@ -9,8 +9,8 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { 算式没看懂话, 开票百分比, 开票比分母, 开票超可开票, 开票超可开票话, 开票比字, 填结算前端问题, 清看到的, 底价预填, 底价重填话, 能补底价, 底价币种不同 } from "@/packs/finance/lib/settle-view";
-import { 底价名, 预计金额名, 结算底价名, 原底价名, 预计成交金额名, 原预计金额名, 预计金额置灰原因, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
-import { 订单预计金额只读话, 撤销要原因话, 已确认过话 } from "@/lib/project/settle-words";
+import { 底价名, 预计金额名, 结算底价名, 原底价名, 预计成交金额名, 原预计金额名, 预计金额置灰原因, 撤销确认后果话, 默认结算币种 } from "@/lib/project-core/settle-names";
+import { 订单预计金额只读话, 撤销要原因话, 已确认过话 } from "@/lib/project-core/settle-words";
 import { 搜设置 } from "@/lib/enterprise/settings-registry";
 import { 源 } from "./css-read";
 
@@ -98,7 +98,7 @@ it("守卫：「结算底价」只写在 settle-names.ts（搜索关键词表里
   const 违规: string[] = [];
   for (const f of 所有源码(源)) {
     const 相对 = path.relative(源, f).replaceAll("\\", "/");
-    if (相对 === "lib/project/settle-names.ts") continue;
+    if (相对 === "lib/project-core/settle-names.ts") continue;
     // 函数名「读结算底价」是标识符，不是叫法
     const 正文 = 去注释(fs.readFileSync(f, "utf8")).replaceAll("读结算底价", "").replaceAll("结算底价名", "");
     正文.split("\n").forEach((行, i) => {
@@ -108,7 +108,7 @@ it("守卫：「结算底价」只写在 settle-names.ts（搜索关键词表里
       违规.push(`${相对}:${i + 1}`);
     });
   }
-  expect(违规, `这些地方写死了「结算底价」，改成引用 lib/project/settle-names.ts 的常量：\n${违规.join("\n")}`).toEqual([]);
+  expect(违规, `这些地方写死了「结算底价」，改成引用 lib/project-core/settle-names.ts 的常量：\n${违规.join("\n")}`).toEqual([]);
 });
 
 it("守卫：财务管理关着时详情页只在有「结算」数据才摆结算块（没传 = 不摆），叫法一律经 预计金额名 / 底价名 取", () => {
@@ -120,7 +120,7 @@ it("守卫：财务管理关着时详情页只在有「结算」数据才摆结�
   expect(详情).toContain("底价名(!!p.结算, p.结算?.订单)");
   const 载 = fs.readFileSync(path.join(源, "app/(app)/projects/[id]/load.ts"), "utf8");
   // 创建人只读视图不给结算；关着时 结算格of 返回 undefined
-  expect(载).toContain("...(!钱遮 ? { 结算: await 项目页口.结算格of(");
+  expect(载).toContain("const 结算 = 企业 && !钱遮 ? await 项目页口.结算格of(");
   const 卡 = fs.readFileSync(path.join(源, "packs/finance/lib/settle-card.ts"), "utf8");
   expect(卡).toMatch(/if \(!结算开着\(\)\) return undefined;/);
 });

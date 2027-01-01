@@ -12,9 +12,9 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 记项目沟通Action, 改项目下一步时间, 删项目沟通 } from "@/app/(app)/projects/actions";
-import { 下一步版of } from "@/lib/enterprise/follow-next-step";
+import { 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { buildProjectProposal } from "@/lib/agent/project-proposals";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 
@@ -65,8 +65,8 @@ afterAll(async () => { await prisma.$disconnect(); });
 
 import { deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 读改前, 记改日, 退改日 } from "@/packs/feishu/lib/feishu-late-resched-undo";
-import { 改项目节点 } from "@/lib/project/node-write";
-import { 确认过的卡, 凭据对应卡 } from "@/lib/enterprise/ai-card-seen";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
+import { 确认过的卡, 凭据对应卡 } from "@/lib/flows/ai-card-seen";
 import { 北京日 } from "./helpers/beijing-date";
 const 走 = (秒 = 5) => vi.setSystemTime(new Date(Date.now() + 秒 * 1000));
 const 清内存 = () => { 确认过的卡.clear(); 凭据对应卡.clear(); };

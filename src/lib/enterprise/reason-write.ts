@@ -3,10 +3,10 @@
  * 原文照存原来的位置（退回带「回收原因：」前缀），同一事务里登一行待归类（记原因待归）。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 选的原因 } from "./dict";
-import type { 字典种类 } from "./dict-kinds";
-import { 手填原因缺话, 核手填原因, type 原因来源 } from "./reason-text";
-import { 原因填写开着, 读原因门槛 } from "./reason-text-db";
+import { 选的原因 } from "@/lib/biz-core/dict";
+import type { 字典种类 } from "@/lib/biz-core/dict-kinds";
+import { 手填原因缺话, 核手填原因, type 原因来源 } from "@/lib/biz-core/reason-text";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 记原因待归, 请归原因 } from "./reason-class-run";
 import { 留痕号 } from "./reason-class";
 import { 拆退回原因 } from "./unified-pool";

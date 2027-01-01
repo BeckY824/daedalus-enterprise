@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { 读教练台 } from "@/packs/coach/lib/coach-desk-db";
 import { 教练台开着 } from "@/packs/coach/lib/coach-desk-config";
 import CoachDeskView from "@/packs/coach/ui/coach-desk/CoachDeskView";
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 名字打码页 } from "@/lib/biz-core/name-mask";
 
 export const dynamic = "force-dynamic";
 

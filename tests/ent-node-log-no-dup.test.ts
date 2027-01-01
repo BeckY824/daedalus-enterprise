@@ -16,11 +16,11 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 建档只建客户 } from "@/app/(app)/projects/actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 分配线索, 客户自动分配 } from "@/app/(app)/leads/assign-actions";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 afterAll(() => prisma.$disconnect());
 let 市场: string, 销售: string;
 const 当 = (id: string) => { mocks.user = { ...mocks.user, id, name: id }; };

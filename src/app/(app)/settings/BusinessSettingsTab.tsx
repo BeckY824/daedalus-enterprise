@@ -2,7 +2,7 @@
 
 import { 业务页签名 } from "@/lib/business-tab-name";
 import { useSaved } from "@/lib/settings-draft";
-import { CardSave } from "./SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Form } from "antd";
@@ -11,7 +11,7 @@ import { BUSINESS_PRESETS, RELABELABLE_STATUSES, 表单公海天数, 模版预�
 import { OPP_STAGES } from "@/lib/constants";
 import { saveBusinessSettings } from "./actions";
 import { DemoDataSection } from "@/components/EmptyState";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import SaveButton from "@/components/SaveButton";

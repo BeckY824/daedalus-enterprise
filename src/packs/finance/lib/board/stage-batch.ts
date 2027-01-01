@@ -4,7 +4,7 @@
  */
 import { 读项目, 事务里读 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 是老单 } from "@/packs/finance/lib/board/order-age";
 import { 取新老单时刻 } from "@/packs/finance/lib/board/order-age-db";

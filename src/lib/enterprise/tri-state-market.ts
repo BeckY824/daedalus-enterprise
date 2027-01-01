@@ -13,11 +13,11 @@ import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 是市场角色, 是销售角色 } from "./permissions";
-import { 系统管理员们 } from "./tri-state-people";
-import type { 组织 } from "./org";
+import { 是市场角色, 是销售角色 } from "@/lib/biz-core/permissions";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
+import type { 组织 } from "@/lib/biz-core/org";
 import { notify } from "./notify";
 
 /** Setting：上次夜扫时成员是不是市场成员（{ [userId]: boolean | "停用" }；旧格式只有 boolean，照样能读） */

@@ -10,9 +10,9 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫, 三态扫过键, 回海已通知键 } from "@/lib/enterprise/tri-state-db";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 
 let 乙: string;

@@ -6,8 +6,8 @@
  * 下拉选了就存（同项目画像卡）：存失败提示原因、回到存之前的样子。读写在 lib/project/relate.ts，动作在 ../relate-actions.ts
  */
 import { useEffect, useRef, useState } from "react";
-import { useCardName } from "./card-names";
-import { 计数题, useUnfold } from "./ProjectFold";
+import { useCardName } from "@/components/project/card-names";
+import { 计数题, useUnfold } from "@/components/project/ProjectFold";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -15,7 +15,7 @@ import { Button, Card, Select, Space, Tag } from "antd";
 import { DeleteOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import type { 项目关联, 关联客户行, 关联联系人行 } from "@/lib/project/relate";
-import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/enterprise/dict-kinds";
+import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/biz-core/dict-kinds";
 import { 搜客户, type 可挑客户 } from "../../customers/[id]/pick";
 import {
   加关联客户Action, 改客户身份Action, 解除关联客户Action,

@@ -4,7 +4,7 @@
  * 钉的另一头：日期、金额原样；没命中的字（全角数字、中文标点）一个都不改。纯函数，不连库。
  */
 import { describe, it, expect } from "vitest";
-import { 通知文字打码, 逐个号码, 文件名打码, 名字是号码, 逐个微信号, 匹配用, 打码还原 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码, 逐个号码, 文件名打码, 名字是号码, 逐个微信号, 匹配用, 打码还原 } from "@/lib/biz-core/notice-mask";
 import * as 旧版 from "./fixtures/notice-mask-aa04739ad";
 
 describe("号码漏网写法都要打掉", () => {

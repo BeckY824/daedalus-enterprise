@@ -1,10 +1,10 @@
 import { 回收暂停问题 } from "./enterprise/recycle-cap";
-import type { 接收方式 } from "./enterprise/receive-self";
+import type { 接收方式 } from "@/lib/biz-core/receive-way";
 import { cache } from "react";
 import { prisma } from "./prisma";
 import { 可担任负责人 } from "./constants";
-import { 权限组织 } from "./enterprise/org";
-import { 能当负责人, 不能当负责人话, 公海分不给话, type 谁 } from "./enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能当负责人, 不能当负责人话, 公海分不给话, type 谁 } from "@/lib/biz-core/permissions";
 
 /**
  * 「谁能被指派为负责人」的候选名单。

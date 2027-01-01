@@ -2,8 +2,8 @@
  * 1217n 首页 AI 按「人」分组时顺带按部门汇总（从 tools.ts 挪出，tools.ts / query.ts 都在行数红线上）。
  * 纯逻辑 + 读组织；不碰业务表。
  */
-import { 权限组织 } from "../enterprise/org";
-import { 组织范围of } from "../enterprise/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 组织范围of } from "@/lib/biz-core/visibility";
 import { 部门含下级 } from "./coach-people";
 
 /** 按「人」分组的上限：覆盖全公司；一行约 30 字，200 行留在工具结果 12000 字内（records-reply.ts） */

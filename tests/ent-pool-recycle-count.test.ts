@@ -1,5 +1,5 @@
 /**
- * 企业版项目公海「收回次数」（10-27 批注，lib/project/recycle-count.ts + list.ts）：
+ * 企业版项目公海「收回次数」（10-27 批注，lib/project-core/recycle-count.ts + list.ts）：
  *   - 只数 kind = pool-release 的留痕（手动放回、超时回收都记这一种），改节点 / 转让 / 领取不算
  *   - 筛选：0 = 没收回过、1 / 2 = 正好、3 = 3 次及以上；乱传当不限
  *   - 只在项目公海视图生效（pool=1）；不在公海视图传了也不筛
@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 收回次数筛, 合收回次数, 数收回次数, 收回次数筛们 } from "@/lib/project/recycle-count";
+import { 收回次数筛, 合收回次数, 数收回次数, 收回次数筛们 } from "@/lib/project-core/recycle-count";
 import { 读项目列表 } from "@/lib/project/list";
 
 let 老板: { id: string; name: string; role: string };

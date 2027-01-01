@@ -3,8 +3,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 const 桩 = vi.hoisted(() => ({ 刷: vi.fn(), 撤: vi.fn(), 读: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: 桩.刷 }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "admin" }) }));
-vi.mock("@/lib/enterprise/org", async (o) => ({ ...(await o() as object), 权限组织: async () => null }));
-vi.mock("@/lib/enterprise/permissions", async (o) => ({ ...(await o() as object), 能改后台设置: () => true }));
+vi.mock("@/lib/biz-core/org", async (o) => ({ ...(await o() as object), 权限组织: async () => null }));
+vi.mock("@/lib/biz-core/permissions", async (o) => ({ ...(await o() as object), 能改后台设置: () => true }));
 vi.mock("@/lib/enterprise/tri-state-onsite", async (o) => ({ ...(await o() as object), 撤驻场暂缓: 桩.撤, 开驻场暂缓: 桩.撤, 续驻场暂缓: 桩.撤, 读驻场暂缓: 桩.读 }));
 import { 三态开驻场暂缓, 三态撤驻场暂缓, 三态续驻场暂缓 } from "@/app/(app)/customers/tri-state-actions";
 

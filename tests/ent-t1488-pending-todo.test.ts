@@ -6,21 +6,21 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 视图中: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图写拦: async () => { if (mocks.视图中) throw new Error("正在看别人的视角，不能改"); } }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 视图写拦: async () => { if (mocks.视图中) throw new Error("正在看别人的视角，不能改"); } }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
 import { 读老订单提成待定Action, 批量判项目提成待判定 } from "@/packs/finance/ui/invoicing/board/pending-judge-actions";
-import { 可标已开票键, 只看某人键 } from "@/lib/enterprise/org";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 只有财务能判话 } from "@/lib/project/commission-offline-words";
-import { 开票列表财务 } from "@/lib/project/finance-board/people";
+import { 可标已开票键, 只看某人键 } from "@/lib/biz-core/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 只有财务能判话 } from "@/lib/project-core/commission-offline-words";
+import { 开票列表财务 } from "@/lib/project-core/finance-board/people";
 import { 结算状态值 } from "@/lib/project/order-amount";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 

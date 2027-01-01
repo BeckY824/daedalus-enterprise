@@ -11,8 +11,8 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 角色名 } from "@/lib/role-policy";
 import { 列表默认列key, 列表目录, 读列表默认列, 校验列表默认列, type 范围 } from "@/lib/enterprise/list-cols-table";
 

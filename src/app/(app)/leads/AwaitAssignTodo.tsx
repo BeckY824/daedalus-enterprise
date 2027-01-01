@@ -10,7 +10,7 @@
 import { RightOutlined } from "@/components/icons";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { 待分配链接, 待分配筛名, type 待分配数 } from "@/lib/enterprise/await-assign-core";
+import { 待分配链接, 待分配筛名, type 待分配数 } from "@/lib/biz-core/await-assign-core";
 import { InfoTip, SchemeChip } from "@/components/SchemeC";
 import { smartTime } from "@/lib/utils";
 

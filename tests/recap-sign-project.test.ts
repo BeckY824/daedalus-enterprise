@@ -12,7 +12,7 @@ const 态 = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 态.user }));
-vi.mock("@/lib/project/sign-date-on", async (原) => {
+vi.mock("@/lib/project-core/sign-date-on", async (原) => {
   const 模 = await 原<{ 签约日期开着: () => boolean }>();
   return { ...模, 签约日期开着: () => (态.签约日开 === null ? 模.签约日期开着() : 态.签约日开) };
 });
@@ -21,12 +21,12 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { getBusiness, DEFAULT_BUSINESS } from "@/lib/business";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOLS } from "@/lib/agent/tools";
 import { 金额没算说明 } from "@/lib/agent/recap-sign";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { 按币种合计, 合计文字 } from "@/lib/currency";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 const 工具 = (name: string) => TOOLS.find((x) => x.name === name)!;

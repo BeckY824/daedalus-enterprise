@@ -11,30 +11,30 @@
  */
 import { CheckOutlined } from "@/components/icons";
 import { useSaved } from "@/lib/settings-draft";
-import { CardSave } from "./SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Select, Space, Switch, Tag } from "antd";
-import { 按时段写, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
+import { 按时段写, type 免打扰时段 } from "@/lib/biz-core/quiet-hours";
 import { 改组织规则, 预览客户回收 } from "@/app/(app)/projects/actions";
 import { 三态存占位词, 三态存敷衍词, 三态开驻场暂缓, 三态撤驻场暂缓, 三态续驻场暂缓 } from "@/app/(app)/customers/tri-state-actions";
 import { 三态预览填错撤销 } from "./onsite-preview-actions";
 import type { 驻场暂缓行 } from "@/lib/enterprise/tri-state-onsite";
 import type { 填错影响 } from "@/lib/enterprise/tri-state-onsite-past";
-import { 进公海最小, type 三态规则, type 三态天数 } from "@/lib/project/org-rules";
-import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
+import { 进公海最小, type 三态规则, type 三态天数 } from "@/lib/project-core/org-rules";
+import { 三态显示名 } from "@/lib/biz-core/tri-state-label";
 import { dayjs } from "@/lib/utils";
 import { 月日 } from "@/lib/settings-pack-words";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { showUndo } from "@/components/UndoBar";
 import { useDirtyMark } from "@/lib/settings-dirty";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { 真回车 } from "@/lib/enter-key";
 import { LastLine } from "./SegExtras";
-import { useFlip } from "./use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 export type 客户回收设置 = {
   /** 免打扰现在的起止：说明里每天几点发提醒照它写；不给 = 按默认 08:30 写 */

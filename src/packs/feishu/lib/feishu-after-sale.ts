@@ -3,7 +3,7 @@
  * 点时按现在的项目重判，写卡时给这条打上 售后回访 标记。能不能记仍由 saveFollowUp 再核。
  */
 import type { SessionUser } from "@/lib/auth";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/lib/agent/apply-result";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { 选联系人 } from "@/packs/feishu/lib/feishu-contact-pick";
 import { 判项目, 认点的项目, 查项目在推, 不在推话, 项目已结束重选话, 暂时没取到话, type 项目判 } from "@/packs/feishu/lib/feishu-project-pick";

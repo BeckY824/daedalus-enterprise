@@ -3,11 +3,11 @@
  * 撤销（撤销条，带 是撤销）：没有到账、没有开票照旧撤得了；退回 / 手动改节点：合同金额已经有了就拒（和 node-back.ts 合同锁着 同一把尺）。不分角色。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 取项目合同金额 } from "./contracts";
+import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 改写合同列 } from "./contracts-db";
 import { 过拦 } from "@/packs/guards";
-import { 签订合同已完成 } from "./nodes";
-import { 财务板块开着 } from "./finance-board/switch";
+import { 签订合同已完成 } from "@/lib/project-core/nodes";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 
 export const 有账不能退话 = "已经有到账或开票，先处理再退回";
 export const 合同锁退话 = "签订合同已经完成、合同金额已经有了，不能退回；改金额走「发起变更」";

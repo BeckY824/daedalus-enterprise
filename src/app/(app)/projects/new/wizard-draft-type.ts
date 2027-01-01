@@ -1,8 +1,8 @@
 /** 建档向导那份草稿的形状（ProjectWizard.tsx 照旧转出「稿」） */
-import type { 联系人三格 } from "@/lib/enterprise/contact-format";
-import type { 线 } from "@/lib/enterprise/lead-assign";
+import type { 联系人三格 } from "@/lib/biz-core/contact-format";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 import type { 判定稿 } from "@/lib/enterprise/market-judge-ui";
-import type { 客户地址 } from "@/lib/enterprise/customer-v2";
+import type { 客户地址 } from "@/lib/biz-core/customer-v2";
 import type { 向导客户地址 } from "./WizardCustomerAddress";
 import type { 老带值 } from "./wizard-t1214";
 
@@ -63,4 +63,6 @@ export type 稿 = {
   粘贴记?: 名片记;
   /** T-1214：发过一次才有；认出老客户时替人带上的值 */
   提交号?: string; 老带?: 老带值;
+  /** T-1335「TA 换公司了」带进联系人的姓名职位，和本人点之前填的；离开再回来没有带人状态，打开草稿时先照它还原 */
+  换带?: { 带: { name: string; position: string }; 原: { name: string; position: string } };
 };

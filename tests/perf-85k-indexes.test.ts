@@ -17,13 +17,13 @@ import { 号键 } from "@/lib/phone";
 import { 包含模式, 客户号码SQL, 客户关键词SQL, 设三字索引, 子表号码联系人SQL } from "@/lib/search-keyword";
 import { PrismaClient } from "@/generated/prisma";
 import { 加上限定, 看全部 } from "@/lib/team-scope";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 等日志齐 } from "./query-log";
 import { 最近一句取法 } from "@/lib/enterprise/customer-follow-feed";
-import { 回收认跟进SQL, 回收认的最近跟进们 } from "@/lib/project/db";
-import { 最近在跟SQL } from "@/lib/project/follow-needs-project";
+import { 回收认跟进SQL, 回收认的最近跟进们 } from "@/lib/biz-core/reclaim-day";
+import { 最近在跟SQL } from "@/lib/project-core/follow-needs-project";
 
 const 迁移 = fs.readFileSync(new URL("../migrations/137-perf-85k-indexes.sql", import.meta.url), "utf8");
 const 迁移138 = fs.readFileSync(new URL("../migrations/138-perf-85k-indexes-2.sql", import.meta.url), "utf8");

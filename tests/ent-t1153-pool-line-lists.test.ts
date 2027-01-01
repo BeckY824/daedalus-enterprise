@@ -25,10 +25,10 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
 import { 数首页卡, 数没填签约两类 } from "@/lib/project/home-cards-db";
-import { 卡点看板 } from "@/lib/project/blocker";
+import { 卡点看板 } from "@/lib/biz-core/blocker";
 import { 复盘主题of } from "@/packs/coach/lib/coach-topic-db";
 
 const 老板 = "t1153l_boss", 教练 = "t1153l_coach", 线总 = "t1153l_line";

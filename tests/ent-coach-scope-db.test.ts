@@ -28,12 +28,12 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 设教练范围开关, 设教练范围名单 } from "@/app/(app)/settings/coach-scope-actions";
 
 const 人 = { 老板: "cs_boss", 纯教练: "cs_coach", 兼销管: "cs_cm", 甲: "cs_a", 乙: "cs_b", 丙: "cs_c", 停用: "cs_old" } as const;
@@ -383,7 +383,7 @@ describe("提醒只发给还能看项目的人 / 勾了「销售教练」的教�
 
 describe("A4 统计另算一份范围只给收窄中的教练", () => {
   it("开关关着：统计里查一次和平常查一次，读组织成员的次数一样（不多算一遍范围）；收窄中的教练统计那份才另算", async () => {
-    const { 统计按未收窄范围算 } = await import("@/lib/enterprise/coach-scope-stats");
+    const { 统计按未收窄范围算 } = await import("@/lib/biz-core/coach-scope-stats");
     const 数次 = async (谁id: string, 统计: boolean) => {
       忘掉企业版范围();
       const spy = vi.spyOn(raw.user, "findMany");
@@ -467,7 +467,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
 
   it("页头「从汇总点开的名单」标签：只给收窄中的教练；别人、开关关着都没有；关掉标签后（连 open / stat / ss / 首页卡一起清）回到收窄", async () => {
     const { 读项目列表 } = await import("@/lib/project/list");
-    const { 汇总点开的名单, 去掉汇总标 } = await import("@/lib/enterprise/stats-start-pure");
+    const { 汇总点开的名单, 去掉汇总标 } = await import("@/lib/biz-core/stats-start-pure");
     const 看 = (r: 谁, sp: Record<string, string>) => 以谁的身份(人[r], () => 读项目列表(当(r) as never, sp as never));
     const 在跟 = { dz: "1", open: "1", stat: "2", ss: "1", f: "key" };
     expect((await 看("纯教练", 在跟)).汇总名单中).toBe(true);
@@ -484,7 +484,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
   it("232：首页「还没填签约日期」点开（f=no-sign-date）算汇总名单：纯教练 / 兼销管的教练 / 总管理，N = 点开的条数，教练挂汇总标签", async () => {
     const { 读项目列表 } = await import("@/lib/project/list");
     const { 数未填签约日期 } = await import("@/lib/project/home-cards-db");
-    const { 汇总点开的名单 } = await import("@/lib/enterprise/stats-start-pure");
+    const { 汇总点开的名单 } = await import("@/lib/biz-core/stats-start-pure");
     expect(汇总点开的名单({ f: "no-sign-date" })).toBe(true);
     for (const [属, 客户id, 名] of [["甲", 甲客户id, "甲老订单"], ["丙", 丙客户id, "丙老订单"]] as const)
       await raw.project.create({ data: { name: 名, customerId: 客户id, ownerId: 人[属], creatorId: 人[属], phase: "订单", node: "生产备货" } });
@@ -498,7 +498,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
   });
 
   it("全局搜索：客户、项目、联系人都只剩名单里的人 + 公海", async () => {
-    const { 全局搜索 } = await import("@/app/(app)/global-search");
+    const { 全局搜索 } = await import("@/actions/global-search");
     当("纯教练");
     const r = await 以谁的身份(人.纯教练, () => 全局搜索("客户"));
     expect(r.客户.map((x) => x.name).sort()).toEqual(["公海客户", "甲客户"]);
@@ -519,7 +519,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
 
   it("疑似重复清单：范围外两家同名客户不进纯教练的清单；写（标不是同一个人）被只读拦", async () => {
     const { 疑似重复页, 标不是同一个人 } = await import("@/lib/enterprise/dupe-groups");
-    const { 权限组织 } = await import("@/lib/enterprise/org");
+    const { 权限组织 } = await import("@/lib/biz-core/org");
     const 重名 = async (属: 谁) => raw.customer.create({ data: { name: "同名重复公司", phone: "", salesOwnerId: 人[属] } });
     const [a, b] = [await 重名("乙"), await 重名("丙")];
     const 我 = 当("纯教练");
@@ -534,7 +534,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
   });
 
   it("线索待签收（待分配新线索）：纯教练没有这一行（不能分配线索），总管理照有", async () => {
-    const { 待分配范围 } = await import("@/lib/enterprise/await-assign-scope");
+    const { 待分配范围 } = await import("@/lib/biz-core/await-assign-scope");
     expect(await 以谁的身份(人.纯教练, () => 待分配范围(当("纯教练") as never))).toBeNull();
     expect(await 以谁的身份(人.老板, () => 待分配范围(当("老板") as never))).not.toBeNull();
   });

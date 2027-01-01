@@ -4,7 +4,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
-import { 别线判, 留别线项目条件 } from "@/lib/carry-over-db";
+import { 别线判, 留别线项目条件 } from "@/lib/enterprise/carry-over-db";
 import { 分片 } from "@/lib/sql-chunk";
 
 const 项目模式 = async () => (await getBusiness()).projectMode === true;

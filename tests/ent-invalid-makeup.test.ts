@@ -1,5 +1,5 @@
 /**
- * 判无效补位（11-20，M-线索-02 补「优先」，lib/enterprise/invalid-makeup.ts）。
+ * 判无效补位（11-20，M-线索-02 补「优先」，lib/biz-core/invalid-makeup.ts）。
  * 钉的是：最终判无效、占过名额的，记一个待补（每次判无效 1 个），不看配额模式；判无效那条的名额不退、不加配额；
  * 自动分配在合格候选里先给有待补的人（多人按判无效先后），挑中就用掉最早一个；补发不算本月已分、不影响轮转（用户 11-20：
  * 本轮已分过的只额外补 1 条；本轮还没轮到的，补完以后正常轮到照常给）；
@@ -18,17 +18,17 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 自动分配线索, 批量自动分配, 分配线索, 撤销自动分配, 本月分配情况, 定时分出去, 超时转出 } from "@/app/(app)/leads/assign-actions";
-import { 自动分配不参与key, 不设配额key, 月份, 挑接手人, 前面几条, 挑的理由, 挂补位, type 候选人 } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key, 不设配额key, 月份, 挑接手人, 前面几条, 挑的理由, 挂补位, type 候选人 } from "@/lib/biz-core/lead-assign";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 改节点 } from "@/lib/project/db";
-import { 待补数们, 作废补位 } from "@/lib/enterprise/invalid-makeup";
+import { 待补数们, 作废补位 } from "@/lib/biz-core/invalid-makeup";
 import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
 import { 估算轮到, 轮到话 } from "@/lib/enterprise/assign-eta";
 import { 待补来源话 } from "@/lib/enterprise/lead-giveup-core";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 超时转令牌, 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 
@@ -441,7 +441,7 @@ describe("超时转出按它跑的那个月算配额（2-B 补审第 1 条）", 
   });
 
   it("月初按它跑的月：月初of月 给的是那个月 1 号 0 点（北京）", async () => {
-    const { 月初of月 } = await import("@/lib/enterprise/lead-assign");
+    const { 月初of月 } = await import("@/lib/biz-core/lead-assign");
     expect(月初of月("2026-10").toISOString()).toBe("2026-09-30T16:00:00.000Z");
   });
 });

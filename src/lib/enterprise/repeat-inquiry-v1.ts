@@ -8,7 +8,7 @@
  *
  * 活跃支只做：推一条沟通到现负责人名下 + 一条待办 + 提醒 / 超时加上级。不新建客户、不动归属、不收回、不分配；没有第二步。
  */
-import { 名字号打码 } from "@/lib/name-phone"; import { 北京时刻话 } from "./cn-workday"; import { 原文上限 } from "./repeat-material";
+import { 名字号打码 } from "@/lib/name-phone"; import { 北京时刻话 } from "@/lib/biz-core/cn-workday"; import { 原文上限 } from "./repeat-material";
 import { createHmac } from "node:crypto";
 import { readSecretStrict } from "@/lib/secret";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
@@ -20,26 +20,27 @@ import { recordAudit } from "@/lib/audit";
 import { 有规矩 } from "@/lib/house-rules";
 import { 能力 } from "@/lib/capability";
 import { 读否记忆 } from "./dedup-off-pass";
-import { 读未建线索 } from "./unbuilt-record";
-import { 同号标题, 同号节点 } from "./same-number-mark";
-import { 读组织 } from "./org";
+import { 读未建线索 } from "@/lib/biz-core/unbuilt-record";
+import { 同号标题, 同号节点 } from "@/lib/project-core/same-number-mark";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 来访口 } from "@/packs/channel-visit-steps";
 import { notify } from "./notify";
 import { 客户名尾, 再建正文 } from "./notice-named";
-import { 通知文字打码 } from "./notice-mask";
-import { 读附言, 附言尾 } from "./reject-reason";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 上次被拒话, 拒绝原因上限 } from "./repeat-reject";
-import { 直属上级of } from "./org-core";
-import { 验号码 } from "./contact-format";
+import { 直属上级of } from "@/lib/project-core/org-core";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 全公司查号 } from "./contact-dedupe";
 import { 规整手机号, 同号写法 } from "@/lib/phone";
 import { 读一位三态 } from "./tri-state-hold";
 import { 总管理of } from "./attach-approval";
-import { 系统管理员们 } from "./tri-state-people";
-import { 系统写沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
+import { 系统写沟通挂哪个项目 } from "@/lib/project-core/follow-needs-project";
 import { 重复办结 } from "@/lib/enterprise/notice-settle";
-import { 二次新建已转审批话 } from "@/lib/enterprise/contact-format";
-import { 在夜里, 刷新公司自定日 } from "./cn-workday";
-import { 新待办的钟, 挪出夜里, 提醒后下次, 跨夜, 到点话 } from "./repeat-todo-clock";
+import { 二次新建已转审批话 } from "@/lib/biz-core/contact-format";
+import { 在夜里, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
+import { 新待办的钟, 挪出夜里, 提醒后下次, 跨夜, 到点话 } from "@/lib/biz-core/repeat-todo-clock";
 
 export type 客户状态 = "活跃" | "沉睡" | "即将回收" | "公海";
 export type 撞号确认结果 = "确认重复咨询" | "填理由新建";
@@ -48,7 +49,7 @@ export const 超时分钟 = 90;
 export const 二次新建天数 = 30;
 export const 二次新建超时小时 = 24;
 const 分钟 = 60_000;
-export { 沉睡收回原因 } from "./pool-rules";
+export { 沉睡收回原因 } from "@/lib/project-core/pool-rules";
 /** 入口层（首页 AI、新建线索、建档 server action 等没有确认卡的路径）撞号后走重复咨询 v1 三支的开关；没存 = 开。关了回旧「同号再次录入 + 组员邀请」 */
 export const 入口走v1key = "enterprise.repeat_inquiry.entry_v1";
 export async function 入口走v1(): Promise<boolean> {
@@ -242,7 +243,7 @@ export async function 记撞号确认(hitId: string, userId: string, 是重复�
 const 重复提交窗口分钟 = 10;
 /** 判重用录入人 id（同名两人不误判）：存在 EntRepeatEntry（结构化），沟通正文只写姓名行，不带 id（时间线、导出、AI 读沟通都会露出正文） */
 
-export type 活跃支入参 = { 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date; 号码?: string | null };
+export type 活跃支入参 = { /** T-1629：渠道来访要记的入口和判分支时的状态 */ 来访?: { entry: string; state: 客户状态; stuck: boolean }; 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date; 号码?: string | null };
 
 /** 查重键的子密钥：服务端密钥派生，域前缀和其它子密钥隔离（号码空间小，不加密钥的哈希能被穷举反查） */
 const 查重键密钥 = () => `dedup-off-key:${readSecretStrict()}`;
@@ -292,6 +293,7 @@ export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触
     }
     const f = await tx.followUp.create({ data: { type: "OTHER", title: `${同号标题}（重复咨询）`, content: 内容, status: "已完成", occurredAt: 现在, customerId: 参.customerId, ownerId: 参.ownerId }, select: { id: true } });
     await tx.entRepeatEntry.create({ data: { followUpId: f.id, userId: 参.我.id, customerId: 参.customerId, ownerId: 参.ownerId, createdAt: 现在 } });
+    await 来访口.记来访(tx, { customerId: 参.customerId, projectId: 参.projectId, followUpId: f.id, 渠道: 参.渠道, at: 现在, byUserId: 参.我.id, ...(参.来访 ?? { entry: "重复咨询", state: "活跃", stuck: false }) });
     if (!参.projectId) {
       // T-0668：沟通都挂项目——没传项目也先走系统写入模式找一遍（挂的项目只挑「推得给别人」的，客户名下可能还有录入人自己负责的）：有就挂最近在跟的（不建待办；收通知的人看不到也照挂，通知里不写项目名），一个在推的都没有才记在客户上
       const 挂 = await 系统写沟通挂哪个项目(参.customerId, 现在, tx);

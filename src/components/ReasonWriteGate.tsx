@@ -4,7 +4,7 @@
  * null = 关着，每个框照旧选字典。各动作的来源名和框里那句提示也只写在这一处。
  */
 import { createContext, useContext } from "react";
-import type { 原因来源, 原因门槛 } from "@/lib/enterprise/reason-text";
+import type { 原因来源, 原因门槛 } from "@/lib/biz-core/reason-text";
 import type { 填写设定 } from "@/components/ReasonWrite";
 
 const Ctx = createContext<原因门槛 | null>(null);

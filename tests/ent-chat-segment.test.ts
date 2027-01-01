@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/business", async (原) => ({ ...(await 原<object>()), getBusiness: async () => ({ ...(await import("@/lib/business-config")).DEFAULT_BUSINESS, projectMode: true }) }));
 
 import { prisma } from "@/lib/prisma";
@@ -12,7 +12,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
 import { 拼文件 } from "@/lib/ask-files";
@@ -41,23 +41,26 @@ beforeEach(async () => {
 const 卡 = (id = "add_followup-1") => ({ id, kind: "add_followup" as const, customerId: 客户, customerName: "客户甲", projectId: 项目, type: "PHONE", title: "", content: "聊了报价单", reason: "r", occurredAt: dayjs().format("YYYY-MM-DD HH:mm") });
 const 出 = (原话 = 聊天, 现在?: Date, 我 = 甲) => 代某人跑(我, () => 以谁的身份(我.id, async () => (await 带段号([卡()], 我.id, 原话, 现在))[0]));
 let 卡数 = 0;
-const 记 = (段号?: string) => 代某人跑(甲, async () => { const r = await applyProposal(卡(), { 段号, 卡号: `home:t:${++卡数}` }); if (!r.ok) console.log("错", r.error); return r; });
+const 记 = (段号?: string, 再记?: boolean, 行纹?: string[]) => 代某人跑(甲, async () => { const r = await applyProposal(卡(), { 段号, 行纹, 再记, 卡号: `home:t:${++卡数}` }); if (!r.ok) console.log("错", r.error); return r; });
 const 条数 = () => prisma.followUp.count({ where: { customerId: 客户 } });
-const 记一条 = async () => expect(await 记((await 出()).段号)).toMatchObject({ ok: true });
+const 记一条 = async () => { const c = await 出(); expect(await 记(c.段号, false, c.行纹)).toMatchObject({ ok: true }); };
 
 describe("首页 X³ 出记沟通卡", () => {
-  it("贴两次、第一张已确认：第二张带那句，仍能确认，库里两条", async () => {
+  it("贴两次、第一张已确认：第二张带那句，直接确认不写，点「还是再记一条」才写", async () => {
     await 记一条();
     const 二 = await 出();
-    expect(二.记过).toMatch(/^这段 (昨天 )?\d\d:\d\d 已经记过（客户甲），再点会再记一条$/);
-    expect((await 记(二.段号)).ok).toBe(true);
+    expect(二.记过).toMatch(/^这段 (昨天 )?\d\d:\d\d 已经记过（客户甲）$/);
+    expect(await 记(二.段号)).toMatchObject({ ok: false, 记过: true });
+    expect(await 条数()).toBe(1);
+    expect((await 记(二.段号, true)).ok).toBe(true);
     expect(await 条数()).toBe(2);
   });
   it("两张都没确认就出卡：第二张没有那句，先后确认不拦", async () => {
     const 一 = await 出(), 二 = await 出();
     expect(二.记过).toBeUndefined();
-    expect((await 记(一.段号)).ok && (await 记(二.段号)).ok).toBe(true);
-    expect(await 条数()).toBe(2);
+    expect((await 记(一.段号)).ok).toBe(true);
+    expect(await 记(二.段号)).toMatchObject({ ok: false, 记过: true });
+    expect(await 条数()).toBe(1);
   });
   it("撤销后再贴没有那句；沟通被删掉的也不算", async () => {
     const r = await 记((await 出()).段号);
@@ -67,11 +70,11 @@ describe("首页 X³ 出记沟通卡", () => {
     await prisma.followUp.updateMany({ data: { deletedAt: businessDayjs().toDate() } });
     expect((await 出()).记过).toBeUndefined();
   });
-  it("只多了空格换行算同一段；改字、多贴后半段、短句不算", async () => {
+  it("只多了空格换行算同一段；改了长句、短句不算；多贴一行还认得", async () => {
     await 记一条();
     expect((await 出(`  ${聊天.replace(/\n/g, "\n\n ")} `)).记过).toBeTruthy();
     expect((await 出(聊天.replace("周三", "周四"))).记过).toBeUndefined();
-    expect((await 出(`${聊天}\n示例甲 09:20\n行`)).记过).toBeUndefined();
+    expect((await 出(`${聊天}\n示例甲 09:20\n行`)).记过).toBeTruthy();
     expect(段号of("帮我记一下")).toBeUndefined();
     expect((await 出("帮我记一下")).段号).toBeUndefined();
   });

@@ -5,7 +5,7 @@
  * 预告发出满 24 小时才作废（存量里已挂满 7 天的也先预告、第二天才作废）。作废 = 什么都不转，客户、项目归属不变；客户不再算「申请中」，可以重新申请。
  * 管理发起的要确认的交接、离职交接不在这条里（不是「申请移交」）。
  *
- * 不加表、不加定时任务：挂在夜扫那个钟上（lib/project/nightly.ts），每分钟看一眼。天数从发起那天算（改过接手人也不重算）。
+ * 不加表、不加定时任务：挂在夜扫那个钟上（lib/flows/nightly.ts），每分钟看一眼。天数从发起那天算（改过接手人也不重算）。
  * 并发：带着「还待确认」条件改，和接手人确认 / 拒绝、发起人撤回同时发生只成一个；命中 0 行就跳过，不通知、不留痕。
  * 留痕：操作日志记在「系统」名下（同超时回收）；交接行 doneById = system。
  * 通知只发一次靠 EntNotice 的 (userId, dedupeKey) 唯一键，key = handover:<id>:作废；发起人已停用不发。
@@ -14,24 +14,24 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";
 import { 交接客户名 } from "./handover-names";
-import { 视图中跳过 } from "./view-as";
-import { 读组织于 } from "./org";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 审核人们 } from "./handover-review";
-import { 待审核, 已作废, 在路上条件, 读ids } from "./handover-db";
+import { 待审核, 已作废, 在路上条件, 读ids } from "@/lib/biz-core/handover-db";
 
-import { 移交作废天数 } from "./handover-expire-days";
-import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "./handover-object";
+import { 移交作废天数 } from "@/lib/biz-core/handover-expire-days";
+import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "@/lib/biz-core/handover-object";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 待我接手链接, 待我审核链接 } from "./handover-link";
-import { 刷新公司自定日 } from "./cn-workday";
-import { 在夜里 } from "./quiet-hours";
+import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
+import { 在夜里 } from "@/lib/biz-core/quiet-hours";
 
-export { 移交作废天数, 移交作废说法 } from "./handover-expire-days";
+export { 移交作废天数, 移交作废说法 } from "@/lib/biz-core/handover-expire-days";
 const 一天毫秒 = 24 * 60 * 60_000;
 
 export function 移交作废键(handoverId: string): string {

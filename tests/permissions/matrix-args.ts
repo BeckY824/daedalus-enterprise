@@ -4,10 +4,10 @@
  * 没登记的入口照旧给空表单，格值不变。夹具只在登记过的入口调用前后存在，不影响其他入口。
  * 键 = 动作键（和 matrix.generated.json 一致）。参数里不写日历日期。
  */
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 能力键前缀 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
-import { 指纹 } from "@/lib/enterprise/ai-judge";
+import { 指纹 } from "@/lib/biz-core/ai-judge";
 import { 回收上限key, 回收事件key, 回收解除key } from "@/lib/enterprise/recycle-cap";
 export const 夹具 = { 客户: "c_perm", 联系人: "ct_perm", 待办: "tk_perm", 项目: "pj_perm", 进程: "pn_perm" } as const;
 /** 关联客户用的另两家客户（不能关联项目自己的主客户）：客户2 = 没关联、给加关联用；客户3 = 已关联到 pj_perm、给解除关联用 */
@@ -71,7 +71,7 @@ const PL = "动作 app/(app)/customers/pool-actions.ts#";
 const L = "动作 app/(app)/leads/assign-actions.ts#";
 const DR = "动作 app/(app)/delete-requests/actions.ts#";
 const PN = "动作 app/(app)/projects/process-actions.ts#";
-const RC = "动作 app/(app)/reason-class-actions.ts#";
+const RC = "动作 actions/reason-class-actions.ts#";
 const LF = "动作 app/(app)/line-fixes/actions.ts#";
 const 分错线开 = { [`${能力键前缀}${能力表.分错业务线}`]: true };
 const 删除申请开 = { [`${能力键前缀}${能力表.删除申请}`]: true };
@@ -145,6 +145,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${FS}请代办动作`]: 财(项, 单号),
   [`${FS}填自提时间动作`]: 财(项, 单号, { pickupAt: "不填" }),
   [`${FS}签收动作`]: 财(项, 单号),
+  [`${FS}撤销已签收动作`]: 财(项, 单号, "编造原因"),
   [`${FS}货已备好动作`]: 财(单号, ""),
   [`${FS}改备货状态动作`]: 财(单号, "生产中"),
   [`${FS}撤销备好动作`]: 财(单号, ""),
@@ -212,6 +213,7 @@ export const 入参表: Record<string, 入参条目> = {
   ["动作 app/(app)/projects/bulk-transfer-actions.ts#取批量接手置灰"]: [["pj_perm_pool"]],
   ["动作 app/(app)/projects/project-handover-actions.ts#发起项目移交"]: [["pj_perm_pool"], "u_perm_sales2", { pj_perm_pool: "u_perm_sales" }],
   ["动作 app/(app)/projects/bulk-transfer-actions.ts#批量转让项目"]: [["pj_perm_pool"], "u_perm_sales2"],
+  "动作 app/(app)/projects/ai-level-actions.ts#改放权档Action": [项, "每步都问"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
   [`${P}编辑项目`]: [项, { name: "测试改名" }],
   [`${P}加项目组员`]: [项, "p_mkt"],
@@ -316,7 +318,9 @@ export const 入参表: Record<string, 入参条目> = {
   "动作 packs/coach/ui/playbook-actions.ts#撤回打法": ["x"],
   "动作 packs/coach/ui/playbook-actions.ts#审过打法": ["x", "x"],
   "动作 packs/coach/ui/playbook-actions.ts#退回打法": ["x", "x", "改一下"],
+  "动作 packs/coach/ui/playbook-actions.ts#打法打分": ["x", "x", "把关人", 95, ""],
   "动作 packs/coach/ui/playbook-actions.ts#打法退回到某版": ["x", 1],
   "动作 packs/coach/ui/playbook-actions.ts#列打法": [],
   "动作 packs/coach/ui/playbook-actions.ts#选教练打法": [""],
+  "动作 app/(app)/projects/change-company-actions.ts#查能换公司": ["x", { 类型: "手机号", 值: "13800000001" }],
 };

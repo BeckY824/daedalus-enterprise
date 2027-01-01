@@ -6,6 +6,7 @@
  *   - 客户页顶上横幅：离职交接说清交的是什么（1 个项目：X），确认框标题同
  * 1024 / 1280 / 1366 三个宽度：超长人名、客户名一行放不下省略号 + 悬停看全，页面不横滚，按钮整个在格子里、点得中
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -131,8 +132,7 @@ for (const width of [1024, 1280, 1366]) {
       await 甲.locator(".ant-table-tbody button", { hasText: "改人" }).first().click();
       const 改框 = page.locator(".ant-modal:not(.ant-modal-confirm)").filter({ hasText: "改接手人" });
       await 改框.waitFor();
-      await 改框.locator(".ant-select").click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手人$/ }).click();
+      await 选到(page, 改框.locator(".ant-select"), /^接手人$/);
       await 改框.getByRole("button", { name: /^改$/ }).click();
       await expect.poll(() => page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调 ?? [])).toEqual([["撤回交接", "h1"], ["改接手人", "h1", "u"]]);
       expect(await 不横滚(page)).toBe(true);

@@ -28,9 +28,15 @@ const 原始法 = new Set(["$queryRaw", "$queryRawUnsafe", "$executeRaw", "$exec
 
 /** lib/pack-read 的读取口：经它读的不算直接查库（要从那里引来、参数是本文件所属的包） */
 const 读取口 = new Set(["读客户", "读联系人号码", "读金额", "读沟通原文", "读人员", "读项目", "读附件"]);
-/** 在传进来的库上读的那个口：三个参数写全、类是这四种、后面点的正是这一类的表，才算经读取口 */
+/** 在传进来的库上读的那个口：三个参数写全、后面点的正是这一类的表，才算经读取口。名单同 lib/pack-read 的 事务类表 */
 const 事务口 = "事务里读";
-const 事务类 = new Set(["客户", "人员", "项目", "附件"]);
+const 事务类表 = {
+  客户: ["customer", "customerExtra"],
+  人员: ["user", "entTenure", "entMember", "entDept"],
+  项目: ["project", "projectMember", "projectNodeLog", "entBlocker", "entLeadVerify"],
+  附件: ["attachment"],
+  金额: ["entProjectContract"],
+};
 const 取客户端 = new Set(["包库", "包库不限范围", "整库", "整库不限范围", "包库带原始", "包库不限范围带原始", "db"]);
 const 常见名 = ["prisma", "defaultClient", "tx", "db"];
 
@@ -96,8 +102,8 @@ export function 查库处(文件, 正文, 模型, 包) {
     const [参, 类参] = e.arguments;
     if (口.get(e.expression.text) === 事务口) {
       // 一整句才算：表属于写明的那一类，并且当场调读法
-      if (e.arguments.length !== 3 || !ts.isStringLiteralLike(类参) || !事务类.has(类参.text)) return false;
-      if (!表类[类参.text].includes(取名(取表))) return false;
+      if (e.arguments.length !== 3 || !ts.isStringLiteralLike(类参) || !Object.hasOwn(事务类表, 类参.text)) return false;
+      if (!事务类表[类参.text].includes(取名(取表))) return false;
       if (!当场调(取表)?.match(/^(find|count$|groupBy$|aggregate$)/)) return false;
     }
     return !包 || (!!参 && ts.isStringLiteralLike(参) && 参.text === 包);

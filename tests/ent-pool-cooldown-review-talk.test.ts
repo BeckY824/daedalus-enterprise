@@ -11,14 +11,14 @@ import { dayjs } from "@/lib/utils";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 冷却设置键, 导入入池理由 } from "@/lib/enterprise/return-cooldown";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 冷却设置键, 导入入池理由 } from "@/lib/biz-core/return-cooldown";
 import { TOOLS } from "@/lib/agent/tools";
 import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 最近几周 } from "@/packs/board/lib/eff-talk";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
-import { 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
+import { 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 
 /** 北京 12 点 */
 const 现在 = new Date("2001-06-30T04:00:00.000Z");

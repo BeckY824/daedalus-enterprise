@@ -2,27 +2,25 @@
 
 /**
  * 客户页「新建项目」（企业版项目模式，2026-10-29，定稿 P5 待定 16）：给这位已有的客户再建一个项目，客户自动带上。
- * 建档向导（projects/new）是「客户 + 联系人 + 项目 + 首条沟通」一笔新建，不认已有客户；这里只建后两样，规矩照向导：
- *   项目那几格、首条沟通 —— lib/project/wizard.ts 的 规整项目 / 规整沟通（同一份）
+ * 建档向导（projects/new）是「客户 + 联系人 + 项目 + 首条沟通」一笔新建，不认已有客户；这里只建后两样，规矩照向导：；项目那几格、首条沟通 —— lib/project/wizard.ts 的 规整项目 / 规整沟通（同一份）
  *   跟进节点 —— 和向导企业版那段同一套（线索阶段的节点，新建只能落在线索验证及之前，11-05）
  *   负责人在职、指派给别人算持有上限、开了超时回收必填下一步时间 —— 同 建档向导
  *   落库 —— 项目、第一行节点变更、首条沟通挂项目、沟通编号、沟通标记、客户最近跟进只往后挪（同 lib/project/from-lead.ts）
  * 分配方式（11-01 会议 §3「新增项目时新增字段分配方式」）：和向导同一套（lib/project/after-create-assign.ts）。
- *   指定分配 = 负责人是选的那位；其余先建在我名下，建好按分配方式走（自动分配没分出去 = 留在新线索待分配；暂不分配 = 记在我名下、潜客培育自己跟进，不标待分配，P-转-03）。
- *   没传（老调用）= 和原来一样：负责人直接选，不记分配方式、建好不再动。
+ *   指定分配 = 负责人是选的那位；其余先建在我名下，建好按分配方式走（自动分配没分出去 = 留在新线索待分配；暂不分配 = 记在我名下、潜客培育自己跟进，不标待分配，P-转-03）；没传（老调用）= 和原来一样：负责人直接选，不记分配方式、建好不再动。
  *   客户负责人一般不动（P-转-03）；市场名下的客户首次分给销售算转客户（X-18），指定、自动、老弹窗同一条（lib/enterprise/market-transfer.ts）
  * 业务线（A1，11-01 16:1x）：内贸 / 外贸 / 暂不分配三选一，带了分配方式（企业版新弹窗）就必填；没传分配方式的老调用不要求
  * 项目所在地（11-02）：选填，四格 + 详细地址，规整同编辑项目；弹窗按所在地给业务线建议，人确认（提交即确认），服务端不按地址改线
  */
-import { 认记号, 只办一次, 占号办, 事务里记, 记回执, type 记号, type 记下的, type 改过了 } from "@/lib/enterprise/submit-once";
+import { 认记号, 只办一次, 占号办, 事务里记, 记回执, type 记号, type 记下的, type 改过了 } from "@/lib/submit-once";
 import { 领取顺带 } from "@/lib/enterprise/claim-carry"; import { 领取 } from "../pool-actions"; import { 记项目沟通Action } from "../../projects/actions";
 import { 查重领取记沟通, 最近的在推项目, 接着存核记 } from "@/lib/enterprise/dedupe-claim"; import { 名字打码还原 } from "@/lib/name-phone"; import { maskPhone } from "@/lib/utils"; import { 公海打码号 } from "@/lib/pool-phone-mask";
-import { 首条沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 建时记进程 } from "@/lib/project/process-note";
-import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project/after-sale";
-import { 可记沟通项目们, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
-import { 要确认一键话 } from "@/lib/project/follow-needs-project-text";
-import { 记沟通要下一步时间 } from "@/lib/project/timeout";
+import { 首条沟通闸 } from "@/lib/biz-core/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/biz-core/follow-contact-gate-words"; import { 建时记进程 } from "@/lib/project-core/process-note";
+import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project-core/after-sale";
+import { 可记沟通项目们, 沟通都不能记话 } from "@/lib/biz-core/follow-needs-project";
+import { 要确认一键话 } from "@/lib/project-core/follow-needs-project-text";
+import { 记沟通要下一步时间 } from "@/lib/project-core/timeout";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -37,55 +35,57 @@ import { 同事的客户, 只读话, 看全部, 教练可建项目, 在教练建
 import { 有规矩 } from "@/lib/house-rules";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 公海客户先领取话 } from "@/lib/enterprise/pool-rules";
-import { 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
-import { 认跟进方式 } from "@/lib/enterprise/dict";
-import { 规整项目, 规整沟通, 项目来源默认, 项目名上限, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 公海客户先领取话 } from "@/lib/project-core/pool-rules";
+import { 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/biz-core/permissions";
+import { 认跟进方式 } from "@/lib/biz-core/dict";
+import { 规整项目, 规整沟通, 项目来源默认, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
+import { 项目名上限 } from "@/lib/project-core/wizard";
 import { 新数据渠道不行 } from "@/lib/enterprise/channel-main";
-import { 企业版字典, 第一个节点 } from "@/lib/project/nodes";
-import { 记沟通标记 } from "@/lib/project/stage-gates";
-import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
-import { 记沟通编号 } from "@/lib/project/followup-meta";
-import { 新项目默认值 } from "@/lib/project/proj-fields";
-import { 项目变了 } from "@/lib/enterprise/assign-write";
+import { 企业版字典, 第一个节点 } from "@/lib/project-core/nodes";
+import { 记沟通标记 } from "@/lib/project-core/stage-gates";
+import { 带出下一步 } from "@/lib/biz-core/follow-next-step";
+import { 记沟通编号 } from "@/lib/project-core/followup-meta";
+import { 新项目默认值 } from "@/lib/project-core/proj-fields";
+import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 新项目所在地 } from "@/lib/project/profile-rules";
-import { 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
-import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
-import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
+import { 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project-core/db";
+import { 客户跨线问题 } from "@/lib/biz-core/owner-same-line";
+import { 会分出去, 标签相反话 } from "@/lib/biz-core/owner-same-line-core";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
-import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
-import { 新项目起点 } from "@/lib/project/first-node-db";
-import { 记卡记号, 记分配完, 带分配 } from "@/lib/enterprise/ai-card-once";
-import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/project/after-create-assign";
+import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
+import { 新项目起点 } from "@/lib/biz-core/first-node-db";
+import { 记卡记号, 记分配完, 带分配 } from "@/lib/biz-core/ai-card-once";
+import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/flows/after-create-assign";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 项目分给你通知, 同事待分配随客户通知, type 留下的活 } from "@/lib/enterprise/notice-sources";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
-import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
-import { 数进手的持有项目 } from "@/lib/carry-over-db"; import { 按客户打过码 } from "@/lib/enterprise/name-mask";
+import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/biz-core/market-assign-node";
+import { 数进手的持有项目 } from "@/lib/enterprise/carry-over-db"; import { 按客户打过码 } from "@/lib/biz-core/name-mask";
 import type { 转走项目预览 } from "@/lib/carry-over";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 认业务线, 业务线不认得, 业务线必填, 项目业务线, type 项目线 } from "@/lib/enterprise/assign-line";
-import { 按区域分配of, 默认分配方向, 认分配方向, type 分配方向 } from "@/lib/enterprise/customer-region";
+import { 认业务线, 业务线不认得, 业务线必填, 项目业务线, type 项目线 } from "@/lib/biz-core/assign-line";
+import { 按区域分配of, 默认分配方向, 认分配方向, type 分配方向 } from "@/lib/biz-core/customer-region";
 import { 客户号们, 本人线of } from "@/lib/enterprise/assign-direction-db";
-import type { 线 } from "@/lib/enterprise/lead-assign"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
+import type { 线 } from "@/lib/biz-core/lead-assign"; import { 挡缺手机号 } from "@/lib/biz-core/wa-need-phone";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 规整附件摘要, 沟通无意义挡 } from "@/lib/enterprise/meaningless-follow"; import { 写了下一步标记 } from "@/lib/enterprise/follow-edited";
-import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
+import type { 沟通附件 } from "@/lib/biz-core/tri-state-quota";
 import { 要待确认, 记待确认, 申请收尾 } from "@/lib/enterprise/share-confirm";
-import { 规整指定回复 } from "@/lib/project/time-fields";
-import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 规整指定回复 } from "@/lib/project-core/time-fields";
+import { 客户引, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 市场判定闸, 落市场判定, 市场判定终止, 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
-import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
-import { 取新项目分配数据, 取建项目带走的项目, 教练建只自己话, type 新项目分配数据 as 分配数据 } from "@/lib/project/customer-new-data";
-import { 一键不行话, 查能一键建培育, 一键分配方式, type 能一键 } from "@/lib/project/quick-project-check";
+import { 合成建档提示, 判不合格 } from "@/lib/biz-core/market-judge-core";
+import { 取新项目分配数据, 取建项目带走的项目, 教练建只自己话, type 新项目分配数据 as 分配数据 } from "@/lib/flows/customer-new-data";
+import { 一键不行话, 查能一键建培育, 一键分配方式, type 能一键 } from "@/lib/flows/quick-project-check";
 import { 认节点和回复, 有同名项目, 查同名项目, type 同名项目信息 } from "@/lib/project/create-checks";
 import { 领前打码 } from "@/lib/project/claim-mask"; import { 项目模式没开提示 } from "@/lib/business-tab-name";
 export type { 能一键 };
@@ -337,7 +337,7 @@ async function 建给客户(
     // 项目所在地（11-02，选填）：和编辑项目同一套规整；没填五格都是 null
     const 地 = 新项目所在地(输入.项目.所在地);
     if (!地.ok) return { ok: false, error: 地.error };
-    // 指定回复时间（11-17，选填）：和建档向导同一份规整（lib/project/time-fields.ts）
+    // 指定回复时间（11-17，选填）：和建档向导同一份规整（lib/project-core/time-fields.ts）
     const 回复 = 规整指定回复(输入.项目.指定回复开始, 输入.项目.指定回复结束);
     if (!回复.ok) return { ok: false, error: 回复.error };
     // 业务线：企业版新弹窗（带了分配方式）必填三选一。

@@ -14,21 +14,21 @@
 import { 按币种合计 } from "@/lib/money-sum";
 import { 排卡点分布, 不催回款 } from "@/lib/project/review-extras";
 import { businessTimeZone } from "@/lib/business-clock";
-import { 最远阶段, 渠道转化 } from "@/lib/project/stage-reach";
+import { 最远阶段, 渠道转化 } from "@/lib/project-core/stage-reach";
 import type { 转化 } from "@/lib/stat-types";
 import type { 币种合计, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/stat-types";
 import type { 看板, 看板区间, 看板投入, 看板底数, 看板渠道, 看板项目, 周期, 档, 渠道期数 } from "@/lib/stat-types";
-import { 是历史未分店 } from "@/lib/enterprise/channel-main-core";
+import { 是历史未分店 } from "@/lib/biz-core/channel-main-core";
 import { 本位币份, 待核算数, type 带别币金额 } from "@/lib/project/order-amount";
-import type { 组织规则 } from "@/lib/project/org-rules";
-import { 本套位置 } from "@/lib/project/nodes";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
+import { 本套位置 } from "@/lib/project-core/nodes";
 import { 不算新建, 新建项目数 } from "./new-projects";
 import { 去补建数, 转化分母 } from "./dash-no-backfill";
-import { 节点超时天数, 超时回收在跑 } from "@/lib/project/timeout";
+import { 节点超时天数, 超时回收在跑 } from "@/lib/project-core/timeout";
 import {
   字典of, 是交付, 项目在阶段, 本套名, 后售培育名,
   type 阶段, type 阶段字典,
-} from "@/lib/project/stage-dict";
+} from "@/lib/project-core/stage-dict";
 
 const 分 = (x: number) => Math.round(x * 100) / 100;
 export { 按币种合计 };

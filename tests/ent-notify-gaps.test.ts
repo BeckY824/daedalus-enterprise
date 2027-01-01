@@ -16,8 +16,8 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 
-vi.mock("@/lib/enterprise/org", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/org")>();
+vi.mock("@/lib/biz-core/org", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/org")>();
   return { ...m, 读组织: () => (mocks.读组织出错 ? Promise.reject(new Error("库忙")) : m.读组织()) };
 });
 
@@ -28,13 +28,13 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 读组织, 负责人和上级 } from "@/lib/enterprise/org";
+import { 读组织, 负责人和上级 } from "@/lib/biz-core/org";
 import { 卡点发布通知, 公海分配通知 } from "@/lib/enterprise/notice-sources";
 import { 发满额提醒, 发待分配提醒, 在谁名下话, 待分配汇总种 } from "@/lib/enterprise/lead-full-notice";
 import { 记项目沟通, 公海超时收回 } from "@/lib/project/db";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 系统 } from "@/lib/project/timeout";
-import { 发布卡点Action } from "@/app/(app)/projects/blocker-actions";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 系统 } from "@/lib/project-core/timeout";
+import { 发布卡点Action } from "@/actions/blocker-actions";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";

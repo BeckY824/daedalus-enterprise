@@ -4,7 +4,7 @@
  *   node --no-warnings scripts/sync-cust-attr.mjs <crm.db>            # 演练：只打印要改什么，库不动
  *   node --no-warnings scripts/sync-cust-attr.mjs <crm.db> --apply    # 真写（先整库备份）
  *
- * 字典在 EntDictItem 表，kind = "custAttr"（src/lib/enterprise/dict-kinds.ts）。做的事：
+ * 字典在 EntDictItem 表，kind = "custAttr"（src/lib/biz-core/dict-kinds.ts）。做的事：
  * - 定好的 10 项：没有就建（固定 id dict-custAttr-<序号>，被占了就另起一个），有就启用；排序 0–9 按定好的顺序。
  * - 这一类里别的项（旧的那几项、之前自己加的）：停用，排在 10 项后面、相互顺序不变。**不删**。
  * - 客户身上存的值（Customer.customerAttr）一格不碰：用了旧值的客户原值照留，页面上照样显示。

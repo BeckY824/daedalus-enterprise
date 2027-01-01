@@ -20,7 +20,7 @@ import { saveContract, assignSalesOwner, patchCustomer } from "@/app/(app)/custo
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 加载复盘, 按人明细 } from "@/packs/board/ui/overview/data";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 let 张三: { id: string };

@@ -11,6 +11,7 @@
  *     不给待办 / 提醒；一个能记的都没有就照旧说只能看
  *   Windows 1024 / 1280 / 1366 + 超长客户名：后果框不撑出页面、确认键点得到
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -23,7 +24,7 @@ let browser: Browser, 包: string;
 const 桩: Plugin = { name: "pr7b-detail", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)InlineField$/, "export default function Inline(p){return <div className='rec-field' data-field={p.field}>{p.label}: {p.value}</div>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){}});export const usePathname=()=>\"/customers/x\";export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,...p}){return <a {...p}/>}");
@@ -265,8 +266,7 @@ async function 点转让(page: Page) {
   return 框;
 }
 async function 选人(page: Page, 框: import("playwright").Locator, 名: string) {
-  await 框.getByRole("combobox", { name: "转给谁" }).click();
-  await page.locator(".ant-select-item-option").filter({ hasText: 名 }).click();
+  await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), 名);
 }
 
 it("dt.transfer：选人、一起转走的项目、原因在同一个框；没选人发不了；取消 = 不生效", async () => {

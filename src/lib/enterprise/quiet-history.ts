@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 接收现在 } from "./receive-clock";
-import { 免打扰key, 免打扰开关key, 旧免打扰key, 旧免打扰最多, 规整免打扰, 认旧免打扰 } from "./quiet-hours";
+import { 免打扰key, 免打扰开关key, 旧免打扰key, 旧免打扰最多, 规整免打扰, 认旧免打扰 } from "@/lib/biz-core/quiet-hours";
 
 /** 事务里、写新值之前调：把库里现在这一份记成「到此刻为止」 */
 export async function 记下旧免打扰(tx: Prisma.TransactionClient): Promise<void> {

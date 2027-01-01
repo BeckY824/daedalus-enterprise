@@ -7,11 +7,12 @@
 import { dayjs } from "../utils";
 import { prisma } from "../prisma";
 import { parseDateInput } from "../date-input";
-import { 改节点, 隐藏潜客培育不能进 } from "./db";
-import { 有效线索节点 } from "./stage-gates";
-import { 生效组织规则 } from "./org-rules-store";
-import { 培育计划来源 } from "./nurture-plan";
-import { 等复核拦 } from "./lead-verify-guard";
+import { 改节点 } from "./db";
+import { 隐藏潜客培育不能进 } from "@/lib/project-core/db";
+import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 培育计划来源 } from "@/lib/project-core/nurture-plan";
+import { 等复核拦 } from "@/lib/biz-core/lead-verify-guard";
 
 type 谁 = { id: string; role: string };
 

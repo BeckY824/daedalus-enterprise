@@ -7,7 +7,7 @@ import { 分档卡在哪, 事务里负责人的口径 } from "@/packs/finance/li
 import { 公式卡在哪 } from "@/packs/finance/lib/commission-formula-calc";
 import { 有效底价 } from "@/packs/finance/lib/commission";
 import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
-import { 公式补齐了话, 没固定原因 } from "@/lib/project/settle-words";
+import { 公式补齐了话, 没固定原因 } from "@/lib/project-core/settle-words";
 import type { 包库型 } from "@/lib/pack-db";
 
 const 异常结局 = "异常状态";

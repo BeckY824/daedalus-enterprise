@@ -7,14 +7,14 @@ type 声明 = { readonly 自己的: readonly 表名[]; readonly 只看: readonly
 
 export const 包表 = {
   渠道: {
-    自己的: ["channel", "entChannelMain", "entChannelInvest"],
-    只看: ["customer", "project", "projectNodeLog", "user", "entTenure", "entLeadVerify", "entReasonClass"],
+    自己的: ["channel", "entChannelMain", "entChannelInvest", "entChannelVisit", "entChannelTenure", "entChannelCreditOk"],
+    只看: ["customer", "customerOwnerLog", "entPoolInvalidLog", "project", "projectNodeLog", "user", "entTenure", "entLeadVerify", "entReasonClass"],
     也写: [],
   },
   教练: {
-    自己的: ["entCoachTopic", "entCoachReply", "entCoachNod", "entCoachEdit", "entSkillScore", "entRecordingStar", "entRecordingStarVote", "entScript", "entScriptScene", "entCoachRecording", "entPlaybook", "entPlaybookVersion"],
+    自己的: ["entCoachTopic", "entCoachReply", "entCoachNod", "entCoachEdit", "entSkillScore", "entRecordingStar", "entRecordingStarVote", "entScript", "entScriptScene", "entCoachRecording", "entPlaybook", "entPlaybookVersion", "entPlaybookScore"],
     只看: ["attachment", "customer", "entBlocker", "followUp", "project", "projectNodeLog", "user"],
-    也写: ["setting"],
+    也写: [],
   },
   看板: {
     自己的: [],
@@ -27,7 +27,7 @@ export const 包表 = {
   飞书: {
     自己的: ["inboundCommunicationIngest"],
     只看: ["auditLog", "customer", "entFollowUpMeta", "entProjectNote", "followPlan", "followUpProject", "project"],
-    也写: ["attachment", "entNotice", "followUp", "setting", "user"],
+    也写: ["attachment", "entNotice", "followUp", "user"],
   },
   财务: {
     自己的: [

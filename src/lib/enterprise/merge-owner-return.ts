@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
-import { 换负责人 } from "@/lib/project/owner-write";
+import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 项目口 } from "@/packs/project-steps";
-import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
+import { 验证中不能改派 } from "@/lib/project-core/lead-verify-guard";
 
 /** 撤回合并：挪回 B 的项目回合并前的负责人（T-1437）；在公海、验证中、原负责人已停用的留给现在的人，记进没还原 */
 export async function 还项目负责人(tx: Prisma.TransactionClient, id: string, 原: string, 操作人: string, 留下: (类: string, ids: string[], 原因: string) => void) {
@@ -13,7 +13,7 @@ export async function 还项目负责人(tx: Prisma.TransactionClient, id: strin
     : null;
   if (不还) return 留下("项目", [id], 不还);
   // project/db 引着本文件，转让痕按需取
-  const { 记转让 } = await import("../project/db");
+  const { 记转让 } = await import("@/lib/biz-core/owner-trace-write");
   await tx.project.update({ where: { id }, data: { ...换负责人(原) } });
   await 项目口.分到人补底价提醒(tx, [id]); // E-797
   await 记转让(tx, p, 操作人, p.ownerId || null, 原, "transfer", "撤回合并，回到合并前的负责人");

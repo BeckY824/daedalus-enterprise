@@ -2,9 +2,9 @@
  * 生产点错「货已备好」当场撤销（T-1194）。只有点的那个人或系统管理员；财务放行以后撤不了。
  * 发货单回待备货、项目备货状态和备着的货回到点之前、清备好人和时刻；财务那条待办消掉、告诉负责人
  */
-import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 岗位开头, 记日志, 放行办结, type 发货操作人 } from "@/packs/finance/lib/board/shipment-db";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 改单, 写项目货, 发货话 } from "@/packs/finance/lib/board/shipment-write";

@@ -1,9 +1,9 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { 看板的人 } from "@/lib/project/board-member";
+import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 看板口 } from "@/packs/board-steps";
-import type { 点阵 } from "@/lib/project/follow-dots";
+import type { 点阵 } from "@/lib/project-core/follow-dots";
 
 /** 首页那块跟进点阵：只算本人负责的项目（和复盘「沟通」页签选了自己时同一个数）；没设业务角色的人那页什么都看不到，这里也是 0 */
 export async function 我的跟进点阵(): Promise<点阵> {

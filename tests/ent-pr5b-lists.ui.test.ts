@@ -8,6 +8,7 @@
  *   - ls.ct.orphan 未归属联系人彻底删除：就地确认，不确认不删
  * 1024 宽：超长名字页面不横滚。认元素用 role / 文字；只有就地确认那一行用组件自己的类（.inlc-ask）。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -145,8 +146,7 @@ it("ls.ho.all：后果框点取消不交", async () => {
   const { page } = await 开(包.交接);
   try {
     const 卡 = page.locator(".ant-card").filter({ hasText: "另一位" });
-    await 卡.locator(".ant-select").first().click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手人$/ }).click();
+    await 选到(page, 卡.locator(".ant-select").first(), /^接手人$/);
     await 卡.getByRole("button", { name: "全部交给" }).click();
     const 框 = page.getByRole("dialog");
     await 框.waitFor();
@@ -229,8 +229,7 @@ it("ls.ld.assign：挑了人确认键写「分给 X」；被挡原因写在框�
     await 框.waitFor();
     // 弹窗长出来的那一下点下拉会落空：等它放完（配额名单也是打开后才取）
     await page.waitForTimeout(600);
-    await 框.locator(".ant-select").first().click();
-    await page.locator(".ant-select-dropdown .ant-select-item-option").filter({ hasText: "小王" }).click();
+    await 选到(page, 框.locator(".ant-select").first(), "小王");
     const 确认 = 框.getByRole("button", { name: "分给 小王" });
     await 确认.waitFor();
     await 挡(page, "分配线索", "小王本月配额满了");

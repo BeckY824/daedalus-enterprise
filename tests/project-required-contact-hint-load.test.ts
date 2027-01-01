@@ -11,10 +11,10 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 const 开着 = (必填: Record<string, string[]>): 组织规则 => ({ ...默认组织规则, 节点推进: { 开: true, 必填, 生效于: new Date(Date.now() - 3600_000).toISOString() } });
 

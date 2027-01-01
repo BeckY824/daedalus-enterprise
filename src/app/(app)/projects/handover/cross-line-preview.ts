@@ -5,15 +5,15 @@
  * 不归这次交接的（不在离职的人名下、公海、项目已有结局、发起核线确认不管的）回空，别的拦法仍由真发起管。
  */
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 算跨线, type 跨线位 } from "@/lib/enterprise/cross-line-confirm";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 算跨线, type 跨线位 } from "@/lib/biz-core/cross-line-confirm";
 import { 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
 import { 能交接, 筛后名下客户ids } from "@/lib/enterprise/offboard-handover";
 import { 发起核线确认, 整批预核, 整批范围, 范围of, 未在等的, type 单条对象 } from "@/lib/enterprise/handover-line-confirm";

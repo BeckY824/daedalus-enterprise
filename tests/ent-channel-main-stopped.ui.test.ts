@@ -6,6 +6,7 @@
  *   删同名的单一入口子渠道：确认那句写明只删子渠道、同名主渠道留着
  *   「主渠道」弹窗：下面一个渠道都没挂的主渠道才有「删除」，就地确认后调 deleteMainChannel；挂着渠道的没有
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -17,10 +18,10 @@ const plugin: Plugin = { name: "main-stopped-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   // 详情抽屉照真的画（要看渠道状态那一格），投入记录那几个调用给空
   stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const 记=(名)=>async(...x)=>{(window.__存=window.__存||[]).push([名,...x]);return{ok:true,id:'x'}};
-    export const saveChannel=记('saveChannel'),toggleChannel=记('toggleChannel'),deleteChannel=记('deleteChannel'),saveMainChannel=记('saveMainChannel'),toggleMainChannel=记('toggleMainChannel'),deleteMainChannel=记('deleteMainChannel');
+    export const setChannelBalanceLine=记('setChannelBalanceLine'),saveChannel=记('saveChannel'),toggleChannel=记('toggleChannel'),deleteChannel=记('deleteChannel'),saveMainChannel=记('saveMainChannel'),toggleMainChannel=记('toggleMainChannel'),deleteMainChannel=记('deleteMainChannel');
     export const listChannelInvests=async()=>({ok:true,rows:[],能录:false}),addChannelInvest=记('addChannelInvest'),deleteChannelInvest=记('deleteChannelInvest');`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -61,8 +62,7 @@ const 列表名们 = (page: Page) => page.locator(".chan-list .ant-table-tbody t
 async function 筛状态(page: Page, 值: string) {
   const 下拉 = page.locator(".ant-select:visible", { has: page.locator("[aria-label='状态']") });
   if (!(await 下拉.count())) await page.getByRole("button", { name: /^更多筛选/ }).click();
-  await 下拉.first().click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: 值 }).click();
+  await 选到(page, 下拉.first(), 值);
 }
 const 存了 = (page: Page) => page.evaluate(() => (window as unknown as { __存?: unknown[] }).__存 ?? []);
 

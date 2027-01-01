@@ -12,6 +12,7 @@
  *   草稿把 NaN 存成 null，刷新后带回再存就把原金额清成 0
  * - 币种记号和选的币种对不上（选美元敲「5000元」）算认不出、说清楚；改了币种对上了照常认
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
@@ -23,8 +24,8 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,Button,ConfigProvider,Form,Select,Space} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import AmountInput, {金额框认不出提示, 金额框挡住话, 金额认不出} from '@/components/AmountInput';
-    import ProjectInlineField from '@/app/(app)/projects/[id]/ProjectInlineField';
-    import {钱编辑器, 钱格存法, 费编辑器} from '@/app/(app)/projects/[id]/money-cell';
+    import ProjectInlineField from '@/components/project/ProjectInlineField';
+    import {钱编辑器, 钱格存法, 费编辑器} from '@/components/project/money-cell';
     import {草稿范围} from '@/components/FormDraft';
     import {金额 as 显金额} from '@/lib/currency';
     function 拼框({起}){
@@ -207,8 +208,7 @@ it("表单（渠道投入那种，选美元）敲「5000元」：校验说写的
     expect((await 错话.allInnerTexts()).join("")).not.toContain("可带");
     expect(await 交()).toBeUndefined();
     const 选 = async (币: string) => {
-      await page.getByRole("combobox", { name: "币种" }).click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 币 }).click();
+      await 选到(page, page.getByRole("combobox", { name: "币种" }), 币);
     };
     await 选("EUR");
     await expect.poll(() => 错话.allInnerTexts()).toEqual([expect.stringContaining("写的是人民币，币种选的是欧元")]);

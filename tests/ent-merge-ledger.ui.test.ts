@@ -2,6 +2,7 @@
  * 设置 → 合并台账（MergeLedgerTab.tsx，12-02）：只有拿到 合并台账 这个 prop（SettingsBody 只给系统管理员）才有这一栏；
  * 一单一行、长名字一行省略号悬停看全；搜索、导出按同一组条件调服务端；390 / 1024 / 1440 页面不横滚。测试数据全是编的
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
@@ -254,8 +255,7 @@ for (const w of [390, 1440]) {
       expect(await 表.locator('.ml-cell[title="异议裁定撤回"]').count()).toBe(1);
       expect(await 表.locator(".ant-table-row").nth(1).locator('.ml-cell[title="申请确认"]').count()).toBe(0);
       // 筛类型：选「跨负责人」→ 条件里带 类型
-      await 表.getByRole("combobox", { name: "按类型筛" }).click();
-      await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: "跨负责人" }).click();
+      await 选到(page, 表.getByRole("combobox", { name: "按类型筛" }), "跨负责人");
       await page.waitForFunction(() => ((window as unknown as { __calls?: [string, [{ 类型?: string | null }]][] }).__calls ?? []).some(([n, a]) => n === "查合并台账" && a[0].类型 === "跨负责人"));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(errors).toEqual([]);

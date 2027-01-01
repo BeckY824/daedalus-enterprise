@@ -24,9 +24,9 @@ vi.mock("@/lib/llm", () => ({
     return { 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "客户说预算充足" }] };
   },
 }));
-vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<object>()), 节点推进生效: () => false }));
+vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<object>()), 节点推进生效: () => false }));
 
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
 import { 存态, 存态持锁, 读卡片态, 初始态 } from "@/packs/feishu/lib/feishu-card-flow";
 import type { Proposal } from "@/lib/agent/proposals";

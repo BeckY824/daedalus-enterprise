@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { 名单下一步 } from "@/lib/project/roster-next";
-import { 进行中有下一步, 下一步有效时刻 } from "@/lib/project/next-step-time";
-import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 名单下一步 } from "@/lib/project-core/roster-next";
+import { 进行中有下一步, 下一步有效时刻 } from "@/lib/project-core/next-step-time";
+import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 const 基准 = 1_700_000_000_000;
 const 天 = 86_400_000;

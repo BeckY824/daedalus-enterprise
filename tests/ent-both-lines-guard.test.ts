@@ -1,8 +1,8 @@
 /** T-1755 丙：「两边都做」的人公海能领、能被指定、能接手；没设业务线的照旧拒；自动挑人照旧不给他们。查库用假库，不落数据 */
 import { describe, it, expect } from "vitest";
-import type { 组织 } from "@/lib/enterprise/org-core";
-import { 两边都做, 只留同线, 同线话, 接手人对线 } from "@/lib/enterprise/owner-same-line-core";
-import { 客户跨线问题, 项目跨线问题, 批两线问题 } from "@/lib/enterprise/owner-same-line";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 两边都做, 只留同线, 同线话, 接手人对线 } from "@/lib/biz-core/owner-same-line-core";
+import { 客户跨线问题, 项目跨线问题, 批两线问题 } from "@/lib/biz-core/owner-same-line";
 import { 接手线成员, 按线列人 } from "@/lib/enterprise/owner-same-line-pick";
 import { 交接两线问题 } from "@/lib/enterprise/handover-line-filter";
 

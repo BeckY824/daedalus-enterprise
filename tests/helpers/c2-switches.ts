@@ -10,17 +10,17 @@
  */
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 教练范围开关key } from "@/lib/enterprise/coach-scope";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
-import { 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 教练范围开关key } from "@/lib/biz-core/coach-scope";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
+import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 停表开关key, 停表起key } from "@/lib/enterprise/stop-clock-settings";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
-import { 市场判定开关key, 市场判定起点key } from "@/lib/enterprise/market-judge-core";
+import { 市场判定开关key, 市场判定起点key } from "@/lib/biz-core/market-judge-core";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 建议必填 } from "@/lib/project/required";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 建议必填 } from "@/lib/biz-core/required";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 export const C2可见范围开关: readonly string[] = [公海按线开关key, 规则.字段权限.key, 规则.线索分配.key];

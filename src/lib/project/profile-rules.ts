@@ -5,9 +5,9 @@
  * 所在地（定稿 -2 版）和客户地址同一套：国家/地区 → 省 → 市 → 区县级市（规整用 customer-v2.ts 规整地址），
  * 外加一格详细地址（定位），存 087 加的 location 列；都不必填
  */
-import { 是国内, 联系人地址上限, 规整地址, 认企业级别, type 客户地址 } from "@/lib/enterprise/customer-v2";
+import { 是国内, 联系人地址上限, 规整地址, 认企业级别, type 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 默认币种, 是币种 } from "@/lib/currency";
-import { 两位 } from "@/lib/project/invoice-amount";
+import { 两位 } from "@/lib/project-core/invoice-amount";
 
 /** 详细地址（定位）最多几个字：和联系人地址一个上限 */
 export const 详细地址上限 = 联系人地址上限;

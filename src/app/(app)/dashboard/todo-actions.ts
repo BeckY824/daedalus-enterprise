@@ -1,10 +1,10 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { 取首页提醒项, 数本人到期, 数本人没做完, 数提醒 } from "@/lib/reminders-db";
+import { 取首页提醒项, 数本人到期, 数本人没做完, 数提醒 } from "@/lib/enterprise/reminders-db";
 import { 项目字们 } from "@/lib/enterprise/todo-project";
 import { 算提醒 } from "@/lib/reminders";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 本人能勾的客户 } from "@/lib/enterprise/follow-perm";
 
 export type 首页待办项 = { id: string; kind: "plan" | "task"; 标题: string; 时间: Date | null; 明确钟点: boolean | null; 状态: "逾期" | "今天" | ""; customerId: string; 客户: string; 能勾: boolean; 项目?: string };

@@ -15,18 +15,18 @@ vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} 
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 改项目节点, 批量改项目节点 } from "@/lib/project/node-write";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 改项目节点, 批量改项目节点 } from "@/lib/biz-core/node-write";
 import { 记项目沟通 } from "@/lib/project/db";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { patchCustomer } from "@/app/(app)/customers/actions";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
-import { 点评后有进展, 点评进展种类, 合成摘要, 静音点评进展, 静音键, 静音项目of, 进展键 } from "@/lib/enterprise/review-progress-notice";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
+import { 点评后有进展, 点评进展种类, 合成摘要, 静音点评进展, 静音键, 静音项目of, 进展键 } from "@/lib/biz-core/review-progress-notice";
 import { 我的通知 } from "@/lib/enterprise/notify";
 import { 过能看项目的收件人 } from "@/packs/coach/lib/coach-topic-db";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 权限项目选 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 权限项目选 } from "@/lib/biz-core/permissions";
 import { 北京今天零点 } from "@/lib/research/ent-limits";
 import { dayjs } from "@/lib/utils";
 
@@ -297,6 +297,6 @@ describe("只在收口处调用（改客户资料等入口不触发）", () => {
     const 命中: string[] = [];
     const 走 = (d: string) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (f.name !== "generated") 走(p); } else if (/\.tsx?$/.test(f.name) && /点评后有进展\(/.test(fs.readFileSync(p, "utf8")) && !p.endsWith("review-progress-notice.ts")) 命中.push(path.relative(根, p)); } };
     走(根);
-    expect(命中.sort()).toEqual(["app/(app)/customers/[id]/actions.ts", "lib/enterprise/dedupe-claim.ts", "lib/project/db.ts", "lib/project/node-write.ts"]);
+    expect(命中.sort()).toEqual(["app/(app)/customers/[id]/actions.ts", "lib/biz-core/node-write.ts", "lib/enterprise/dedupe-claim.ts", "lib/project/db.ts"]);
   });
 });

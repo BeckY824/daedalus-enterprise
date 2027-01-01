@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 
 export const 拒绝原因上限 = 200;
 const 回看毫秒 = 30 * 24 * 3600_000;

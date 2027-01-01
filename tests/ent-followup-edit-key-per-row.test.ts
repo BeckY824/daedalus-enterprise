@@ -27,8 +27,8 @@ vi.mock("@/lib/business", async (原) => {
 });
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => (登录.有 ? 登录.user : null), requireUser: async () => { if (!登录.有) throw new Error("REDIRECT:/login"); return 登录.user; } }));
 // 真的写拦认 cookie；这里没有请求，照登录人身上的 视图由 判（真票那条路在 ent-view-as.test.ts）
-vi.mock("@/lib/enterprise/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/view-as")>();
+vi.mock("@/lib/biz-core/view-as", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
   return { ...m, 视图写拦: async () => { if ((登录.user as { 视图由?: unknown }).视图由) throw new m.视图只读错误(); } };
 });
 vi.mock("@/lib/prisma", async () => {
@@ -40,12 +40,12 @@ vi.mock("@/lib/prisma", async () => {
 
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
 import { 改删不了的沟通们 } from "@/lib/enterprise/follow-perm";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 const 此刻 = new Date(1_700_000_000_000); // 注入的固定时钟
@@ -59,6 +59,14 @@ let 别人客 = "", 我的客 = "", 我的客2 = "", 我项 = "", 借项 = "", �
 let 本客记 = "", 别客记 = "", 另客记 = "", 借项记 = "", 客主记 = "", 销记 = "";
 const 原目录 = process.env.CRM_DATA_DIR;
 let 查数 = 0;
+// 查询事件是异步送到的，但按先后送：发一条记号查询、等它的事件到了，前面的就都数上了
+const 记号 = "t1455_查数记号";
+let 记号到了 = () => {};
+const 数齐 = async () => {
+  const 到 = new Promise<void>((r) => { 记号到了 = r; });
+  await raw.$queryRawUnsafe(`SELECT '${记号}'`);
+  await 到;
+};
 
 const 记 = async (customerId: string, ownerId: string, projectId: string) => {
   const f = await raw.followUp.create({ data: { customerId, ownerId, type: "PHONE", title: "", content: "原来的内容", occurredAt: 此刻, createdAt: 此刻, status: "已完成" } });
@@ -67,7 +75,7 @@ const 记 = async (customerId: string, ownerId: string, projectId: string) => {
 };
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: 此刻 });
-  (raw as unknown as { $on: (e: "query", f: () => void) => void }).$on("query", () => { 查数++; });
+  (raw as unknown as { $on: (e: "query", f: (x: { query: string }) => void) => void }).$on("query", (x) => { if (x.query.includes(记号)) 记号到了(); else 查数++; });
   process.env.CRM_ENTERPRISE = "1";
   process.env.CRM_DATA_DIR = path.join(临时.dir, "data");
   delete process.env.DESKTOP_LOCAL;
@@ -144,9 +152,10 @@ describe("项目页沟通的「修改」「删除」按条给，和服务端一�
     const 数 = (们: string[]) => 以(我, async () => {
       const org = await 权限组织();
       await 改删不了的沟通们({ id: 我, role: "SALES" }, 们, 我, org); // 先热一下限定缓存
+      await 数齐();
       查数 = 0;
       const 挡 = await 改删不了的沟通们({ id: 我, role: "SALES" }, 们, 我, org);
-      await new Promise((r) => setImmediate(r));
+      await 数齐();
       return { 次: 查数, 挡 };
     });
     const 一 = await 数(ids.slice(0, 1)), 全 = await 数(ids);

@@ -11,8 +11,8 @@ import { 录音根, 录音目录, 目录字节, 磁盘剩字节 } from "./rec-st
 import { 读沟通音频保留天, 默认沟通音频保留天, 最长沟通音频保留天 } from "../follow-rec-keep";
 import { notify } from "../notify";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读组织 } from "../org";
-import { 能改后台设置 } from "../permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 
 const MB = 1024 ** 2, GB = 1024 ** 3;
 /** 沟通录音要磁盘至少剩这么多（部署也要 6GB，ent-disk-check.sh） */

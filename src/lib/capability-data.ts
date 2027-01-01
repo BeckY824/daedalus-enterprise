@@ -46,8 +46,8 @@ export const 能力表 = {
   话术库: "script-library", // 6.3 组织内教练·话术库：/script-library 页 + 增改删动作 + 左栏入口（新增，用 新功能开着()：没设 = 关，设置页功能开关卡拨）
 
   财务管理: "finance-mgmt", // 金额第一刀（1212A-67A）：订单阶段结算金额 / 结算底价 / 确认 / 已开票金额，由「财务名单」里的人填（新增，用 新功能开着()：没设 = 关，设置页功能开关卡拨；关着视同没有结算那几列，lib/project/order-amount.ts 的取数不看结算）
-  发票识别: "invoice-ocr", // 1216 发票自动识别：新增发票时上传图片 / PDF 自动填（新增，用 新功能开着()：没设 = 关；还要财务管理开着才生效，见 lib/project/invoice-ocr-switch.ts）
-  多合同: "multi-contract", // 金额第二刀 A 单：一个项目多份合同（主合同 + 补充协议），随「财务管理」（新增，用 新功能开着()，没设 = 关；还要财务管理开着才生效，见 lib/project/contracts-switch.ts）
+  发票识别: "invoice-ocr", // 1216 发票自动识别：新增发票时上传图片 / PDF 自动填（新增，用 新功能开着()：没设 = 关；还要财务管理开着才生效，见 lib/project-core/invoice-ocr-switch.ts）
+  多合同: "multi-contract", // 金额第二刀 A 单：一个项目多份合同（主合同 + 补充协议），随「财务管理」（新增，用 新功能开着()，没设 = 关；还要财务管理开着才生效，见 lib/project-core/contracts-switch.ts）
 
   // 随「财务管理」的三项 + 附件占比、粘贴直写（T-0810 补登记）：原来只在开关里写、没进这张表，签发脚本不认，普通授权（不是 *）的客户开关打开也不生效。都用 新功能开着()：没设 = 关
   每人选结算口径: "settle-pick", // project/settle-pick-switch.ts（还要财务管理开着）
@@ -66,9 +66,9 @@ export const 能力表 = {
   冷项目新口径: "cold-21-43", // enterprise/cold-days.ts（冷项目三选一挂在它下面）
   开票按金额: "invoice-by-amount", // project/invoice-by-amount-switch.ts（还要财务管理开着）
   到账截图: "receipt-ocr", // T-1182 到账截图认金额：project/receipt-ocr-switch.ts（新增，用 新功能开着()：没设 = 关；还要财务板块开着）
-  财务板块: "finance-board", // T-1056 财务板块总开关：project/finance-board/switch.ts（新增，用 新功能开着()：没设 = 关；还要财务管理开着）
+  财务板块: "finance-board", // T-1056 财务板块总开关：project-core/finance-board/switch.ts（新增，用 新功能开着()：没设 = 关；还要财务管理开着）
   合同识别: "contract-ocr", // 合同自动识别：project/contract-ocr-switch.ts（新增，用 新功能开着()：没设 = 关；还要财务板块开着）
-  财务确认: "finance-proof", // project/proof-switch.ts（还要财务管理、开票按金额开着）
+  财务确认: "finance-proof", // project-core/proof-switch.ts（还要财务管理、开票按金额开着）
   原因填写: "reason-write", // T-1041 原因改手填 + AI 归类（enterprise/reason-text-db.ts）
   打法: "playbook", // T-0670 打法装进麦麦（packs/coach/lib/playbook-gate.ts；新增，默认关，还没有设置页界面）
   建议回复: "suggest-reply", // T-0660（lib/agent/reply-actions.ts；新增，默认关，买了本人还要自己打开）

@@ -1,5 +1,5 @@
 /**
- * 看板「线索流失」拆三列（P-界面-66）：lib/enterprise/lost-split.ts 线索流失细分 + 看板接上（list.ts 拆流失组）。
+ * 看板「线索流失」拆三列（P-界面-66）：lib/biz-core/lost-split.ts 线索流失细分 + 看板接上（list.ts 拆流失组）。
  *   - 被并（合并单已合并、时间对得上）→ 项目合并；同时也被记成终判重复线索的（合并本身就写终判）只算项目合并
  *   - 终判无效 · 重复线索 → 重复线索；终判别的原因 → 其他（不再看手动原因）
  *   - 没终判、手动结束为线索流失且无效原因选重复线索 → 重复线索；字典改过名照认
@@ -19,19 +19,19 @@ vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 // 线索流失细分 原样透传，只记每次交进来几个项目（对拍那条看 拆流失组 只交候选）
 const 交判 = vi.hoisted(() => ({ 数: [] as number[] }));
-vi.mock("@/lib/enterprise/lost-split", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/lost-split")>();
+vi.mock("@/lib/biz-core/lost-split", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/lost-split")>();
   return { ...m, 线索流失细分: (ps: Parameters<typeof m.线索流失细分>[0], o?: Parameters<typeof m.线索流失细分>[1]) => { 交判.数.push(ps.length); return m.线索流失细分(ps, o); } };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 线索流失细分, 归列容差毫秒, 备注里的无效原因 } from "@/lib/enterprise/lost-split";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 线索流失细分, 归列容差毫秒, 备注里的无效原因 } from "@/lib/biz-core/lost-split";
 import { 读项目列表, 读看板一列 } from "@/lib/project/list";
 import { 看板分列, 流失细分列键 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 
 type 人 = { id: string; name: string; role: string };
 let 管: 人;
@@ -115,7 +115,7 @@ beforeAll(async () => {
   await 建("丢单", { result: "丢单", phase: "商机", node: "痛点挖掘" });
 }, 60_000);
 
-describe("线索流失细分（lib/enterprise/lost-split.ts）", () => {
+describe("线索流失细分（lib/biz-core/lost-split.ts）", () => {
   it("备注里的无效原因：手动是换行分段，判死 / 合并是「；」分段；不是「无效原因：」开头的不认", () => {
     expect(备注里的无效原因("无效原因：重复线索\n补充")).toBe("重复线索");
     expect(备注里的无效原因("无效原因：重复线索；并入「x」")).toBe("重复线索");

@@ -12,7 +12,7 @@ import { 表 } from "./merge-table";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
 import { 全公司查号 } from "./contact-dedupe";
-import { 验号码 } from "./contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 是默认号, 默认号种类 } from "./default-number";
 import { 老格补成行 } from "./merge-keep-numbers";
 import { 拍原样, 还原合成号码, type 合成原样 } from "./merge-undo-numbers";
@@ -25,7 +25,7 @@ const 类叫法: Record<string, string> = {
   "followUp.customerId": "沟通", "task.customerId": "待办", "followPlan.customerId": "跟进计划", "opportunity.customerId": "老商机", "contract.customerId": "老合同",
   "contactMethod.customerId": "号码", "customerOwnerLog.customerId": "负责人历史", "entBlocker.customerId": "卡点", "unassignedContact.fromCustomerId": "移出的联系人",
   "customer.referrerCustomerId": "推荐人（别的客户）", "customer.attributionCustomerId": "业绩归属（别的客户）", "contactCustomer.customerId": "联系人关联其他客户",
-  "projectCustomer.customerId": "项目关联客户", "entDupeHit.customerId": "撞号记录", "entInvalidProof.customerId": "无效凭证", "entCustomerResearch.customerId": "客户背调", "entCustomerBilling.customerId": "开票抬头和付款方",
+  "projectCustomer.customerId": "项目关联客户", "entDupeHit.customerId": "撞号记录", "entInvalidProof.customerId": "无效凭证", "entCustomerResearch.customerId": "客户背调", "entCustomerBilling.customerId": "开票抬头和付款方", "entChannelVisit.customerId": "渠道来访",
   "contactMethod.contactId": "号码", "followUp.contactId": "沟通", "attachment.contactId": "名片 / 附件", "project.contactId": "项目主联系人", "project.brokerContactId": "项目居间费承接联系人",
   "entBlocker.contactId": "卡点", "projectContact.contactId": "项目联系人", "contactCustomer.contactId": "联系人关联其他客户", "entExternalRef.targetId": "同步对照",
   position: "职位", gender: "性别", birthday: "生日", hobby: "爱好", address: "地址", remark: "备注", phone: "电话", email: "邮箱", wechat: "微信",

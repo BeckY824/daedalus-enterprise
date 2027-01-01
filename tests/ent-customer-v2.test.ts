@@ -20,11 +20,11 @@ vi.mock("@/lib/auth", () => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, getSetting } from "@/lib/settings";
-import { 可选项, 字典定义, 企业字典 } from "@/lib/enterprise/dict";
+import { 可选项, 字典定义, 企业字典 } from "@/lib/biz-core/dict";
 import {
   企业级别, 认企业级别, 规整地址, 拼地址, 关联对, 另一头, 认生日, 是附件分类,
   认号码种类, 验一行号码, 老三格, 客户页摆法, 规整详细地址, 地址叫法,
-} from "@/lib/enterprise/customer-v2";
+} from "@/lib/biz-core/customer-v2";
 import { 级别D改C, 级别改过记号键, 号码种类表, 种类叫法, 验联系人号码们, 联系人号码们, 关联客户们 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人分类附件数 } from "@/lib/attachments";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";

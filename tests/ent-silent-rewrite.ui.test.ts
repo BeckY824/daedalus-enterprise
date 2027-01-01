@@ -7,6 +7,7 @@
  *     编辑下拉 FollowMethodSelect 留空（占位「—」），不自动选上「其他方式」
  *   1024 / 1280 / 1366：金额框带着那句错话不横向撑出
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -20,17 +21,17 @@ const plugin: Plugin = { name: "silent-rewrite", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/projects/p1';");
   stub(/^next\/link$/, "export default function L({children,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "export default ()=>()=>null;");
-  stub(/dashboard\/candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
+  stub(/(^|\/)candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async p=>{window.__交=p;return{ok:true}};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
-  stub(/customers\/RescueKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
   stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
-  stub(/customers\/RestoreInvalidKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RestoreInvalidKey$/, "export default function R(){return null}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
-  stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>window.__方式们;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>window.__方式们;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   // AI 记沟通卡（ProposalCard）问客户能挂哪些项目（沟通必须挂项目，11-17）：回 null = 不查项目，卡片照旧
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"));
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
@@ -145,8 +146,7 @@ it.each([375, 1024, 1366])("AI 记沟通带卡点的卡（11-19）%ipx：没有�
     const 原因 = page.getByRole("combobox", { name: "阻碍原因" });
     await 原因.waitFor();
     expect(await page.getByText("卡点描述").count()).toBe(0);
-    await 原因.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "需求变更" }).click();
+    await 选到(page, 原因, "需求变更");
     await page.keyboard.type("   ");
     await page.keyboard.press("Enter");
     await page.keyboard.type("AI 卡上自填");

@@ -1,6 +1,6 @@
 /** 节假日表缺年告警：当前年或下一年没录表就列出来（设置页提示），不静默回落；时钟由用例注入，不写死日期 */
 import { describe, it, expect } from "vitest";
-import { 节假日表, 缺节假日表的年 } from "@/lib/enterprise/cn-workday";
+import { 节假日表, 缺节假日表的年 } from "@/lib/biz-core/cn-workday";
 
 const 年们 = Object.keys(节假日表).map(Number).sort((a, b) => a - b);
 const 最后年 = 年们[年们.length - 1];

@@ -5,6 +5,7 @@
  * - 「关联线索」格旁写「不含已流失 N 条」、顶部总线索小字写「= 关联线索 A + 已流失 L + 已转商机/订单 C」（三个数都写，0 也写）；按主渠道视图同样；
  * - 390 / 768 / 1024 / 1199 / 1280 / 1440 宽页面不横滚。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -18,11 +19,11 @@ const plugin: Plugin = { name: "chan-period-boundaries", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   // 抽屉换成一块牌子：只看它拿到的是哪一档的数、标题写哪一段
   // 只有 #drawer 那条挂真抽屉
   stub(/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "import Real from './src/packs/channels/ui/ChannelDrawer';export default function D(p){return location.hash==='#drawer'?<Real {...p}/>:<div data-testid='drawer-stub'>{(p.时段名??'全部')+'|'+String(p.row.统计?.关联线索??'空')}</div>}");
-  stub(/^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `const f=${空跑};export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,listChannelFunnel=f,addChannelInvest=f,deleteChannelInvest=f;export const listChannelInvests=async()=>({ok:true,rows:[],能录:false});`);
+  stub(/^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `const f=${空跑};export const setChannelBalanceLine=async()=>({ok:true});export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,listChannelFunnel=f,addChannelInvest=f,deleteChannelInvest=f;export const listChannelInvests=async()=>({ok:true,rows:[],能录:false});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -85,8 +86,7 @@ it("筛选标签叫渠道负责人：外露下拉、选了值的标签都带「�
     expect(await page.getByRole("combobox", { name: "渠道负责人" }).count()).toBe(1);
     expect(await page.getByRole("combobox", { name: "负责人", exact: true }).count()).toBe(0);
     expect(await page.getByText("渠道负责人", { exact: true }).count()).toBeGreaterThan(0);
-    await page.getByRole("combobox", { name: "渠道负责人" }).click();
-    await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: "小李" }).click();
+    await 选到(page, page.getByRole("combobox", { name: "渠道负责人" }), "小李");
     await expect.poll(() => page.locator(".cf-chip").first().innerText().then((t) => t.replace(/\s+/g, ""))).toContain("渠道负责人·小李");
     expect(errors).toEqual([]);
   } finally { await page.close(); }

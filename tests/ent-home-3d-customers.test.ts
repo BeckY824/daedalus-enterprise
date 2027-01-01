@@ -19,20 +19,20 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 加天, 三态扫过键 } from "@/lib/enterprise/tri-state";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 加天, 三态扫过键 } from "@/lib/biz-core/tri-state";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
 import { 三态标们 } from "@/lib/enterprise/tri-state-list";
 import { 回收匹配们 } from "@/lib/agent/recycle-answer";
 import { 数首页卡, 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 首页卡链接 } from "@/lib/project/home-cards";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 开始完整导出, 读取完整导出批次 } from "@/app/(app)/customers/export-action";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 
 type 人 = { id: string; name: string; role: string };
 const 人们 = {} as Record<string, 人>;

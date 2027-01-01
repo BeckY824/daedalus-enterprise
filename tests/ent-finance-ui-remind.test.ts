@@ -11,18 +11,18 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
 import { 认凭证挂件, 列凭证附件 } from "@/packs/finance/lib/proof-db";
 import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const T0 = 1_900_000_000_000, 时 = 3_600_000, 天 = 24 * 时;

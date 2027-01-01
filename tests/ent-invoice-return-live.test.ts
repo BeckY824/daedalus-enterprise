@@ -10,11 +10,11 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 补内贸线 } from "./helpers/seed-line";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 提开票申请, 撤回开票申请, 退回开票申请, 存开票意向 } from "@/packs/finance/lib/board/invoice-ask-db";
-import { 读我的通知, 读消息页 } from "@/app/(app)/notice-actions";
+import { 读我的通知, 读消息页 } from "@/actions/notice-actions";
 
 const T0 = 1_900_000_000_000;
 const 刻 = (分: number) => new Date(T0 + 分 * 60_000);

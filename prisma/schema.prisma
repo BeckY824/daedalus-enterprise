@@ -101,6 +101,11 @@ model Channel {
   main           EntChannelMain? @relation(fields: [mainId], references: [id], onDelete: SetNull)
   /// 企业版运营策略（迁移 113）：字典 channelStrategy 的名字，多选，存 JSON 数组的字符串
   strategies     String?
+  /// 企业版余额提醒线（T-1135）：空 = 不提醒
+  balanceLine         Float?
+  balanceLineCurrency String?
+  /// 这一次低于提醒线已经发过消息的时刻；回到线上清空
+  balanceLowAt        DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1061,12 +1066,14 @@ model ImportRow {
 // 指向人的列都不建外键（同 ContractOwner）：都在 src/lib/sync/tables.ts 的 指向人的列 里，改身份时一起改。
 // 1a 全部不同步；1b 接团队同步时路由按 Project.ownerId + customerId，子表都挂 projectId。
 
-/// 项目：一单生意从线索到订单就是这一行。阶段 / 节点是代码常量（src/lib/project/nodes.ts），一套不分内外贸。
+/// 项目：一单生意从线索到订单就是这一行。阶段 / 节点是代码常量（src/lib/project-core/nodes.ts），一套不分内外贸。
 model Project {
   id                   String                    @id @default(cuid())
   name                 String
   customerId           String
   customer             Customer                  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// 放权档（企业版，T-0662）：空 = 常规自动；只认「每步都问」「常规自动」（lib/project/ai-level.ts）
+  aiLevel              String?
   /// 主联系人，可空；联系人删了置空
   contactId            String?
   contact              Contact?                  @relation(fields: [contactId], references: [id], onDelete: SetNull)
@@ -1763,6 +1770,8 @@ model EntMember {
   line            String?
   /// 两边都做（T-1755）：和「没设」分开存，只在 line 为空时算数
   bothLines       Boolean  @default(false)
+  /// 能用教练（T-1816）：空 = 能用，只有明确关的（false）才不能用
+  canCoach        Boolean?
   /// 直属上级（显式指定）。空着 = 没有直属上级（直属上级of 不按部门往上找，下级部门里没填上级的人不算谁的下属）
   managerId       String?
   /// 虚线上级：只能看，不能改、不能转
@@ -3763,6 +3772,75 @@ model EntRepeatEntry {
   @@index([userId, customerId, createdAt])
 }
 
+/// T-1629 渠道历任：每一任渠道负责人从接手到换走（渠道包自己的表）。不建外键
+model EntChannelTenure {
+  id        String    @id @default(cuid())
+  channelId String
+  userId    String
+  startAt   DateTime
+  /// 转正日，空 = 接手满 3 个月那天
+  regularAt DateTime?
+  /// 换走时刻，空 = 还在这个渠道
+  endAt     DateTime?
+  byUserId  String
+  createdAt DateTime  @default(now())
+
+  @@index([channelId, startAt])
+}
+
+/// T-1629 渠道来访：老客户再来访时记下这次从哪个渠道来、当时渠道归谁管（渠道包自己的表，只记不改）。不建外键
+model EntChannelVisit {
+  id             String    @id @default(cuid())
+  customerId     String
+  projectId      String?
+  followUpId     String?
+  channelId      String
+  /// 写入那一刻的 Channel.channelOwnerId，之后渠道换人不回改
+  channelOwnerId String?
+  at             DateTime
+  /// 录入人
+  byUserId       String
+  /// 哪个入口
+  entry          String
+  /// 判分支时的客户状态：新客户 / 公海 / 活跃 / 沉睡 / 即将回收
+  state          String
+  /// 沉睡 / 即将回收但这次没收回公海
+  stuck          Boolean   @default(false)
+  diffPhone      Boolean   @default(false)
+  mergedAt       DateTime?
+  /// 本次触发收回时那条「进公海清负责人」的 CustomerOwnerLog.id
+  releaseLogId   String?
+
+  @@unique([customerId, channelId, followUpId])
+  @@index([customerId, at])
+}
+
+/// T-1629 协助奖确认：市场管理对一条协助奖定算或不算（渠道包自己的表）。改主意存新的，过程看操作记录。不建外键
+model EntChannelCreditOk {
+  id        String   @id @default(cuid())
+  projectId String
+  visitId   String
+  ok        Boolean
+  note      String?
+  byUserId  String
+  at        DateTime
+
+  @@unique([projectId, visitId])
+}
+
+/// T-1629 标无效留痕：每标一次一条，恢复时补上恢复时刻和人（客户上的 poolInvalidAt 恢复就清空，这里留着）。不建外键
+model EntPoolInvalidLog {
+  id           String    @id @default(cuid())
+  customerId   String
+  at           DateTime
+  byUserId     String
+  reason       String?
+  restoredAt   DateTime?
+  restoredById String?
+
+  @@index([customerId, at])
+}
+
 /// E-850 同一号码 30 天内第二次新建：拦下转新建人的直属上级审批，24 小时没处理给总管理。不建外键
 model EntRepeatCreateGate {
   id          String    @id @default(cuid())
@@ -4202,6 +4280,20 @@ model EntPlaybook {
 
   @@index([layer, deletedAt])
   @@index([authorId])
+}
+
+/// 打法把关打分（T-1817）：每次打分一行，不覆盖；同一次送审里每边最后一行算数
+model EntPlaybookScore {
+  id        String   @id @default(cuid())
+  versionId String
+  /// 把关人 / Claude
+  side      String
+  score     Int
+  note      String
+  byUserId  String
+  at        DateTime
+
+  @@index([versionId, at])
 }
 
 /// 打法的一版：草稿 / 待审 / 生效过 / 没通过 / 作废

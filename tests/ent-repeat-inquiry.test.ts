@@ -56,11 +56,11 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key, 本月已分 } from "@/lib/enterprise/lead-assign";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 自动分配不参与key, 本月已分 } from "@/lib/biz-core/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 查号码 } from "@/app/(app)/customers/number-actions";
 import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import type { 查重领取沟通 } from "@/app/(app)/customers/pool-actions";
@@ -70,24 +70,24 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读项目列表 } from "@/lib/project/list";
 import { 分配线索, 项目分配线, 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
 import { 公海项目市场转 } from "@/lib/enterprise/market-transfer";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员of } from "@/lib/enterprise/org-core";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 线索初判Action, 编辑项目 } from "@/app/(app)/projects/actions";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 重复咨询来源, 仅记录用来源 } from "@/lib/project/system-created";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 重复咨询来源, 仅记录用来源 } from "@/lib/project-core/system-created";
 import { 看成客户编号, 看成客户编号严 } from "@/lib/customer-no";
 import { 读未建线索, type 未建线索记录 } from "@/lib/enterprise/dupe-ledger";
-import { 未建键 } from "@/lib/enterprise/unbuilt-record";
+import { 未建键 } from "@/lib/biz-core/unbuilt-record";
 import { 补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
-import { 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay, businessValueOf } from "@/lib/business-clock";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 
 type 人 = { id: string; name: string };
 let 总管: 人, 市场: 人, 市场管: 人, 外贸甲: 人, 乙: 人;
@@ -814,8 +814,8 @@ describe("命名加序与只读来源字段（E-218）", () => {
     };
     走(根);
     // 只拿它当查询条件的（项目列表按原始客户编号搜：where 里比 repeatOfCustomerId），不写：另列，且那个文件里没有带它的 data
-    // 转让留痕（lib/owner-log-db.ts）同理：groupBy 数「原始客户是这位的重复咨询线索有几条」，只读
-    const 只读的 = ["lib/project/list.ts", "lib/owner-log-db.ts"];
+    // 转让留痕（lib/biz-core/owner-log-db.ts）同理：groupBy 数「原始客户是这位的重复咨询线索有几条」，只读
+    const 只读的 = ["lib/project/list.ts", "lib/biz-core/owner-log-db.ts"];
     // 例外（合并客户第一批，E-277）：不是改项目的入口、不收界面传来的值——原始客户被并掉 / 项目换了客户时，系统把
     // 「原始客户是 B」的改指 A、序号接在 A 已有最大号后面（唯一键 (repeatOfCustomerId, repeatSeq) 不撞），记下原值，
     // 撤回 / 撤销换客户按原值改回。不改指的话原始客户编号指向一位已并掉的客户、第几次也对不上 A

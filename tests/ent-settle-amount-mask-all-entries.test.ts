@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -30,7 +30,7 @@ import { 读开票页 } from "@/packs/finance/lib/invoice-list";
 import { 开票超可开票, 开票超可开票话 } from "@/packs/finance/lib/settle-view";
 import { 读客户历史 } from "../src/app/(app)/customers/[id]/history-actions";
 import { 按客户编号读操作日志 } from "../src/app/(app)/settings/audit-customer-actions";
-import { 写批量对象 } from "@/lib/enterprise/audit-targets";
+import { 写批量对象 } from "@/lib/audit-targets";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId?: string, role = "SALES"): Promise<人> => {

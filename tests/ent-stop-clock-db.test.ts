@@ -8,7 +8,7 @@ import { resetDb } from "./reset";
 import { 写能力开关 } from "@/lib/capability-store";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 北京日, 是工作日, 是放假日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 是工作日, 是放假日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天 } from "@/lib/biz-core/cn-workday";
 import { 存本人接收, 读本人接收, 读本人接收表, 本人不接收名单, 本人不接收问题, 本人接收key } from "@/lib/enterprise/receive-self";
 import { 首条步后 } from "@/lib/enterprise/reply-overdue";
 import { setSetting } from "@/lib/settings";

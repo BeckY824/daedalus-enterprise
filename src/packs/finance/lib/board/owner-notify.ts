@@ -5,8 +5,8 @@
 import { 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { notify, type 通知 } from "@/lib/enterprise/notify";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 在职负责人或上级 } from "@/lib/enterprise/org-core";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 在职负责人或上级 } from "@/lib/project-core/org-core";
 
 const prisma = 包库("财务");
 

@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { 二期起键 } from "@/lib/enterprise/tri-state-quota";
+import { 二期起键 } from "@/lib/biz-core/tri-state-quota";
 
 const ROOT = path.resolve(__dirname, "..");
 /** 二期启用时刻（固定值） */

@@ -4,20 +4,21 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 公海客户放回人们 } from "@/lib/owner-log-db";
-import { 原负责人回避, 回避豁免, 冷却客户的 } from "@/lib/project/pool-owner";
-import { 冷却起点 } from "./pool-cooldown";
-import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
+import { 公海客户放回人们 } from "@/lib/biz-core/owner-log-db";
+import { 回避豁免, 冷却客户的 } from "@/lib/biz-core/pool-owner";
+import { 原负责人回避 } from "@/lib/project-core/pool-owner";
+import { 冷却起点 } from "@/lib/biz-core/pool-cooldown";
+import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 回避分配话们 } from "./pool-say";
-import { 客户冷却问题 } from "./return-cooldown-db";
-import type { 冷却设置 } from "./return-cooldown";
+import { 客户冷却问题 } from "@/lib/biz-core/return-cooldown-db";
+import type { 冷却设置 } from "@/lib/biz-core/return-cooldown";
 import { 批量冷却拦, type 冷却拦下 } from "./cooldown-blocked";
 import type { Prisma } from "@/generated/prisma";
-import { 客户显名, 显名列 } from "./customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { SessionUser } from "@/lib/auth";
-import { 忘掉企业版范围 } from "./visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 export { 领回避话们, 领回避回执 } from "./pool-say";
 

@@ -20,7 +20,7 @@ import DataList, { type 列 } from "@/components/DataList";
 import { 全列手机卡 } from "@/components/DataListCards";
 import { useMobileSort, useMobile收次要 } from "@/packs/channels/ui/mobile-sort";
 import { 合计文字 } from "@/lib/currency";
-import { 待核旁注 } from "@/lib/project/amount-pending-words";
+import { 待核旁注 } from "@/lib/project-core/amount-pending-words";
 import { dayjs, fmtDate, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
 import { saveChannel, toggleChannel, deleteChannel } from "@/packs/channels/ui/actions";
 import type { 取漏斗名单 } from "@/packs/channels/ui/FunnelList";
@@ -29,14 +29,15 @@ import { useBusiness } from "@/lib/business-client";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
-import { RosterNote } from "@/packs/channels/ui/RosterNote"; import { 起算开Provider, 链起算of } from "@/packs/channels/ui/since-ctx";
+import { RosterNote } from "@/packs/channels/ui/RosterNote"; import { 起算开Provider, 链起算of } from "@/packs/channels/ui/since-ctx"; import { 余额列 } from "@/packs/channels/ui/balance-col";
 import { 拼全称, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/packs/channels/lib/channel-stats";
-import { 转化率字 } from "@/lib/project/stage-reach";
+import { 转化率字 } from "@/lib/project-core/stage-reach";
 import OptionInput from "@/components/OptionInput";
-import { 子渠道提示, 主渠道名上限, 渠道启用, 渠道状态文字, 是历史渠道, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import { 子渠道提示, 主渠道名上限, 渠道启用, 渠道状态文字, 是历史渠道, type 主渠道行 } from "@/lib/biz-core/channel-main-core";
 import { 按主渠道汇总, 只有主渠道的, type 主渠道汇总 } from "@/packs/channels/lib/channel-main-sum";
 import MainChannels, { MainChannelEdit, 主渠道编辑初值, type 主渠道编辑中 } from "@/packs/channels/ui/MainChannels";
 import ChannelDrawer from "@/packs/channels/ui/ChannelDrawer";
+import { 渠道名格 } from "@/packs/channels/ui/ChanNameCell";
 import { 名字宽, 编辑初值 } from "@/packs/channels/ui/channel-form-init";
 import ChannelDash, { 百分, 时段字 } from "@/packs/channels/ui/ChannelDashBlock";
 import SaveButton from "@/components/SaveButton";
@@ -46,7 +47,7 @@ import { 看板时段, 周期们, 自定义, 档自地址, type 档, type 看板
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import FilterSelect from "@/components/FilterSelect";
-import { FilterEmpty } from "@/components/EmptyBlock";
+import { FilterEmpty } from "@/components/EmptyBlock"; import CreditList from "@/packs/channels/ui/CreditList";
 
 export type { 渠道行 };
 type Row = 渠道行;
@@ -102,7 +103,7 @@ function ChannelsView({
   users,
   属性选项 = [],
   能录 = false,
-  能管 = true,
+  能管 = true, 取归属,
   看板底数,
   看板段 = null, 创成 = null,
   公海 = null,
@@ -122,7 +123,7 @@ function ChannelsView({
    * 能不能新建、编辑、停用、删除渠道（10-30 B1）：企业版只有系统管理员、市场管理（channel-stats.ts 的 能管渠道），
    * 别人只读——「新建渠道」、空态的新建、行上「⋯」、抽屉里的「编辑」都不出。服务端 挡管 再挡一道
    */
-  能管?: boolean;
+  能管?: boolean; 取归属?: Parameters<typeof CreditList>[0];
   /** 总览看板的底数（企业版才有，channel-dash.ts）；没有就不摆看板 */
   看板底数?: 看板底数 | null;
   /** 看板选着「自定义」时那一段（服务端读好地址栏）；没选 = null */
@@ -514,13 +515,7 @@ function ChannelsView({
       */
       title: "渠道", key: "name", dataIndex: "name", width: 名列宽, 最小宽: 判开 ? 140 : 156, 常驻: true,
       render: (v: string, r) => {
-        const 按钮 = <button type="button" className={`link-plain link-strong chan-name${r.历史专用 ? " chan-shrink" : ""}`} title={v} aria-label={`${v} 的详情`} aria-haspopup="dialog" onClick={() => 看详情(r.id)}>{v}</button>;
-        const 名行 = r.历史专用 ? (
-          <span className="chan-tags">
-            {按钮}
-            <Tooltip title="历史专用：只承载历史客户，不进按渠道的统计"><Tag>历史专用</Tag></Tooltip>
-          </span>
-        ) : 按钮;
+        const 名行 = <渠道名格 名={v} 历史专用={r.历史专用} 余额低={判开 && !无统计(r) && !!r.余额?.some((x) => x.低)} on看={() => 看详情(r.id)} />;
         const 下行 = [启用着(r) ? "" : r.active ? 渠道状态文字(r) : "已停用", 副行(r)].filter(Boolean).join(" · ");
         return 下行 ? <>{名行}<span className="chan-sub muted" title={下行}>{下行}</span></> : 名行;
       },
@@ -543,7 +538,7 @@ function ChannelsView({
     // 1366 宽放得下（规则 G）：关联项目、创建日期、累计运营天数默认收进「列」里，要看再勾
     { ...数列<Row>("关联项目", "这个渠道带来的全部项目，各阶段都算"), 默认: false },
     钱列<Row>("累计成交", "订单阶段、不是异常状态的项目金额；按币种分开写，不换汇"),
-    { ...钱列<Row>("当前投入", "在渠道详情里录的投入合计"), 默认态按宽收: true },
+    { ...钱列<Row>("当前投入", "在渠道详情里录的投入合计"), 默认态按宽收: true }, 余额列<Row>(b.currency, 无, 无统计),
     {
       title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 100, 最小宽: 92, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),
@@ -821,14 +816,14 @@ function ChannelsView({
           </>
         }
         extra={
-          能管 && (
+          <>{取归属 && <CreditList {...取归属} />}{能管 && (
             <Space size={8} wrap>
               {两层 && <Button onClick={() => set开主渠道(true)}>主渠道</Button>}
               <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm(null)}>
                 新建渠道
               </Button>
             </Space>
-          )
+          )}</>
         }
       />
 

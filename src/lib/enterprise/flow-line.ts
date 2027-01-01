@@ -10,14 +10,14 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import type { PrismaClient } from "@/generated/prisma";
-import { 读组织于 } from "./org";
-import type { 组织 } from "./org-core";
-import { 线部门key, 规整线部门, type 线部门 } from "./assign-line";
+import { 读组织于 } from "@/lib/biz-core/org";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 线部门key, 规整线部门, type 线部门 } from "@/lib/biz-core/assign-line";
 import { 换人后的线, 新建线of } from "./flow-line-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
-import type { 线 } from "./lead-assign";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 
 type 库 = Prisma.TransactionClient | PrismaClient;
 

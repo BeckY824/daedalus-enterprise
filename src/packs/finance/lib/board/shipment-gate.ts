@@ -5,16 +5,16 @@
 import { 查一条操作, 记操作 } from "@/lib/pack-write/notice";
 import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import type { 包库型 } from "@/lib/pack-db";
-import { 运输中物流状态, 已签收物流状态 } from "@/lib/enterprise/dict";
+import { 运输中物流状态, 已签收物流状态 } from "@/lib/biz-core/dict";
 import { 看全部 } from "@/lib/team-scope";
-import { 节点序号, 是交付 } from "@/lib/project/nodes";
-import { 企业版字典 } from "@/lib/project/stage-dict";
-import { 已备货的备货状态 } from "@/lib/project/proj-fields";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 节点序号, 是交付 } from "@/lib/project-core/nodes";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
+import { 已备货的备货状态 } from "@/lib/biz-core/proj-fields";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import type { 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import type { 谁 } from "@/lib/biz-core/permissions";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 export const 备货只能点话 = "「已备货」要在发货申请里由生产管理点「货已备好」，这里改不了";
 export const 发了不能改备货话 = "这一单已经发过货了，「已备货」改不掉";
@@ -48,6 +48,7 @@ export const 备货位 = { phase: "订单", node: "生产备货" };
 export const 发货停了 = (p: { phase: string; result: string | null }): boolean => p.phase !== "订单" || (!!p.result && !是交付(p.result));
 
 export const 过了备货 = (p: 位) => 节点序号(p, 企业版字典) > 节点序号(备货位, 企业版字典);
+export const 过了运输 = (p: 位) => 节点序号(p, 企业版字典) > 节点序号({ phase: "订单", node: "物流运输" }, 企业版字典);
 
 const 放过的 = ["已放行", "已安排", "已发货", "已签收"];
 export const 放过了 = (status: string): boolean => 放过的.includes(status);

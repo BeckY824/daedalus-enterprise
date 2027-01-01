@@ -13,8 +13,8 @@ vi.mock("@/lib/enterprise/notify", async (原) => {
 });
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 老线索表的入口企业版一进门就拦：这里放开，只核转客户那一判（同 lead-convert-project.test.ts）
-vi.mock("@/lib/enterprise/project-only", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/project-only")>();
+vi.mock("@/lib/biz-core/project-only", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/project-only")>();
   return { ...m, 只用项目挡老入口: async (类: Parameters<typeof m.只用项目挡老入口>[0]) => (类 === "线索" ? null : m.只用项目挡老入口(类)) };
 });
 
@@ -25,11 +25,11 @@ import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 规则 } from "@/lib/enterprise/rules-table";
+import { 规则 } from "@/lib/biz-core/rules-table";
 import { 查重领取口径 } from "@/lib/enterprise/dedupe-claim";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 公海里的, 号没写加号话, 缺手机号话 } from "@/lib/enterprise/wa-need-phone-text";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 公海里的, 号没写加号话, 缺手机号话 } from "@/lib/biz-core/wa-need-phone-text";
 import { 默认写卡 } from "@/packs/feishu/lib/feishu-direct";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
@@ -37,15 +37,15 @@ import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 查重领取 } from "@/app/(app)/customers/pool-actions";
 import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
-import { 去补手机号 } from "@/app/(app)/follow-method-actions";
+import { 去补手机号 } from "@/actions/follow-method-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
 import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 读未建线索, 未建键 } from "@/lib/enterprise/unbuilt-record";
-import { 重复咨询来源 } from "@/lib/project/system-created";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 读未建线索, 未建键 } from "@/lib/biz-core/unbuilt-record";
+import { 重复咨询来源 } from "@/lib/project-core/system-created";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 
 type 人 = { id: string; name: string; role: string };

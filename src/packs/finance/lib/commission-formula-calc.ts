@@ -2,23 +2,24 @@
  * 提成公式（T-0699）接到真实项目上：读公式、取各项的值、算一次、给提成卡备数。只在服务端用；算法在 commission-formula.ts，保存在 commission-formula-db.ts。
  * 固定（算固定）、提成卡预估、没固定的原因、核对表预演、保存前试算都走 按公式算，不各取一份数
  */
+import { 读设置原文 } from "@/lib/settings";
 import { 默认币种 } from "@/lib/currency"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 提成公式键, type 提成卡, type 结算口径 } from "@/packs/finance/lib/commission";
 import { 公式引用, 项的费用Id, 算公式, 规整存的公式, 规整按人公式, 读公式快照, type 公式取值, type 公式结果, type 公式费用项, type 存的公式, type 按人公式, type 钱值 } from "@/packs/finance/lib/commission-formula";
 import { 公式白话 } from "@/packs/finance/lib/commission-formula-words";
-import { 合计合同, 别币种们, type 合同行 } from "@/lib/project/contracts";
+import { 合计合同, 别币种们, type 合同行 } from "@/lib/project-core/contracts";
 import { 合同金额们of } from "@/lib/project/contracts-db";
 import { 其他费用迁出标记键, 带自定义费用, 读算法包, 读费用字段们 } from "@/packs/finance/lib/fee-algo";
 import { 全部费用看得到, 我看得到的费用字段ids } from "@/packs/finance/lib/fee-values";
-import { 可开票金额 } from "@/lib/project/invoice-amount";
+import { 可开票金额 } from "@/lib/project-core/invoice-amount";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import { 订单展示金额, 订单金额列of, 结算状态值 } from "@/lib/project/order-amount";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
-import { 公式没固定找谁话, 公式没算出来话, 藏底价费用没填话, 公式补上就固定话, 公式补齐还没固定话, 公式算不出找谁话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "@/lib/project/settle-words";
-import { 谁能配比例 } from "@/lib/project/commission-rate-words";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
+import { 公式没固定找谁话, 公式没算出来话, 藏底价费用没填话, 公式补上就固定话, 公式补齐还没固定话, 公式算不出找谁话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "@/lib/project-core/settle-words";
+import { 谁能配比例 } from "@/lib/project-core/commission-rate-words";
 import type { 包库型 } from "@/lib/pack-db";
 
 type 设置库 = Pick<包库型<"财务">, "setting">;
@@ -28,10 +29,10 @@ export type 公式库 = Pick<包库型<"财务">, "setting" | "project" | "entCu
 
 /** 存的是一个对象才往上加；没存过 = 空对象；坏 JSON、不是对象 = null（不敢整份盖掉） */
 export async function 读对象(db: 设置库, key: string): Promise<Record<string, unknown> | null> {
-  const r = await db.setting.findUnique({ where: { key } });
-  if (!r) return {};
+  const r = await 读设置原文(key, db);
+  if (r === null) return {};
   try {
-    const v: unknown = JSON.parse(r.value);
+    const v: unknown = JSON.parse(r);
     return v == null ? {} : typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
   } catch { return null; }
 }

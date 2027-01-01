@@ -4,7 +4,7 @@
  * 各取最近 30 条、按时间合在一起、去重取前 3。只在打开新建客户 / 新建项目时算一次，不进列表每行。
  */
 import { 读客户, 读项目 } from "@/lib/pack-read";
-import { 是业务线 } from "@/lib/enterprise/assign-line";
+import { 是业务线 } from "@/lib/biz-core/assign-line";
 
 
 export const 常用条数 = 3;

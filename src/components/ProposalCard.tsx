@@ -3,8 +3,8 @@
 import { 去价链 } from "@/packs/price-cards"; import { 提醒未计入 } from "@/components/NotCountedTag";
 import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
-import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
-import { 选择器取值 } from "@/lib/project/next-step-time";
+import { 下一步选择器属性 } from "@/lib/project-core/next-step-picker";
+import { 选择器取值 } from "@/lib/project-core/next-step-time";
 import DatePicker, { PastDatePicker } from "@/components/BusinessDatePicker";
 import OptionInput from "@/components/OptionInput";
 import Shortcut from "./Shortcut"; import AssignReplyHint from "./AssignReplyHint";
@@ -18,7 +18,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { ConfigProvider, Select, Input, Checkbox, Button, Space } from "antd";
 import PlanProjectPick from "@/components/PlanProjectPick"; import PlanRescheduleLine, { 换改期卡面, 没记下话 } from "@/components/PlanRescheduleLine";
-import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
+import { 终止确认话 } from "@/lib/biz-core/market-judge-core";
 import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 问同款回款再记, 没记话 } from "@/components/pay-dup-confirm";
@@ -28,20 +28,21 @@ import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/co
 import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-store";
 import { 备注还差 } from "@/lib/swap-remark";
 import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "@/lib/swap-state";
-import { 请画像建议 } from "@/lib/profile-suggest-event";
+import { 请画像建议 } from "@/lib/profile-suggest-event"; import { useUndoEcho } from "@/components/profile-undo-event";
+import ChatSeenAsk, { useChatSeen } from "@/components/ChatSeenAsk";
 import { 记AI卡忽略 } from "@/lib/enterprise/ai-card-ignore-action";
-import { 系统补格 } from "@/lib/enterprise/ai-card-filled";
+import { 系统补格 } from "@/lib/biz-core/ai-card-filled";
 import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 有名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 存名片原图, 存名片原图到沟通, 存对话截图, type 原图没传上 } from "./proposal-attach-upload";
 import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, 线索卡地址, type Proposal, type 线索待确认格, type 区域去处, 线索号码种类, 线索号码行 } from "@/lib/agent/proposals";
 import { 联系方式格, ShotThumb, Field, useViewAs, 找对话框, 删除走申请话 } from "@/components/ProposalCardParts";
 import { 认出备注里的号码 } from "@/lib/enterprise/remark-numbers";
-import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib/biz-core/assign-line";
 import { useCreateLineLock } from "./use-line-lock";
-import { 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
+import { 默认分配方向, 方向来源说明 } from "@/lib/biz-core/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
-import { 查重提示 } from "@/lib/enterprise/contact-format"; import FollowCardContact from "./FollowCardContact"; import FollowContactAsk, { useContactAsk } from "./FollowContactAsk"; import { 已记进程话, 卡上附带 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 查重提示 } from "@/lib/biz-core/contact-format"; import FollowCardContact from "./FollowCardContact"; import FollowContactAsk, { useContactAsk } from "./FollowContactAsk"; import { 已记进程话, 卡上附带 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { useBusiness } from "@/lib/business-client";
 import { 币种符号 } from "@/lib/currency";
@@ -53,30 +54,30 @@ import { dayjs } from "@/lib/utils";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
-import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
-import { useSameLineOwner } from "@/app/(app)/customers/use-same-line-owner";
-import { 企业版字典, 显示节点名 } from "@/lib/project/stage-dict";
-import { 有效线索节点 } from "@/lib/project/stage-gates";
+import type { 指定候选表 } from "@/lib/biz-core/assign-direction-pick-core";
+import { useSameLineOwner } from "@/components/customer/use-same-line-owner";
+import { 企业版字典, 显示节点名 } from "@/lib/project-core/stage-dict";
+import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import { 钟点注 } from "@/lib/agent/plan-clock-note";
 import { 是项目卡, 不可撤销, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 落印行们 } from "@/lib/agent/seal-lines";
 // 回执里的「撤不掉怎么办」说明：只在补画像回执出来后才画，那一串文案不进首页首屏 JS（速度闸门 A，PR #596）
 const ProfileUndoHint = dynamic(() => import("@/components/ProfileUndoHint").catch(() => ({ default: () => null })));
-import { 画像入口名 } from "@/lib/project/profile-entry-name";
-import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
+import { 画像入口名 } from "@/lib/project-core/profile-entry-name";
+import { 判沟通无意义 } from "@/lib/biz-core/tri-state-quota";
 import dynamic from "next/dynamic";
 import { 新线索来源, 新线索要下一步, 新线索企业, 新线索取数 } from "@/components/new-lead-context";
 export { 新线索来源, 新线索要下一步, 新线索企业 }; export type { 新线索企业格 } from "@/components/new-lead-context";
-import DedupeClaimKey from "@/app/(app)/customers/DedupeClaimKey";
-import SalesClaimKey from "@/app/(app)/customers/SalesClaimKey";
+import DedupeClaimKey from "@/components/customer/DedupeClaimKey";
+import SalesClaimKey from "@/components/customer/SalesClaimKey";
 import RepeatInquiryKey from "@/app/(app)/customers/RepeatInquiryKey";
-import RescueKey from "@/app/(app)/customers/RescueKey";
-import RestoreInvalidKey from "@/app/(app)/customers/RestoreInvalidKey";
+import RescueKey from "@/components/customer/RescueKey";
+import RestoreInvalidKey from "@/components/customer/RestoreInvalidKey";
 import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
-import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine"; import NeedPhoneHint from "./NeedPhoneHint"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine"; import NeedPhoneHint from "./NeedPhoneHint"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import QuickNurture, { 建好话 } from "@/components/QuickNurture";
-import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
+import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import ReplyWindowInput from "@/components/ReplyWindowInput";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 给人看的错, 认动作错 } from "@/lib/action-error";
@@ -388,6 +389,8 @@ function Card({
      现在后果直接写在确认按钮上，点它就是那一个决定 */
   const 后果 = 企?.是销售 && 要提交的.kind === "add_lead" && 要提交的.分配方式 === 1 ? 自动分后果 : undefined;
 
+  const { 记过问, set记过问, 要再记, 定再记 } = useChatSeen(); // 这段聊天记过了（T-1674）
+
   function confirm() {
     if (!能确认) return;
     void 提交();
@@ -408,7 +411,7 @@ function Card({
     const 交时客户名 = draft.kind === "add_lead" ? draft.name : null;
     发换({ 类: "写中", id: proposal.id }); // 点确认这一刻就同步报给换人状态：重画前不能再换人（等重画后的效果才报，中间那一小段仍能换）
     setState("saving");
-    setErr(""); set另说("");
+    setErr(""); set另说(""); set记过问(null);
     set回收站号(null);
     set公海号(null);
     set公海销售号(null);
@@ -425,7 +428,7 @@ function Card({
     /* 断网 / 服务端抛错：卡片回到能再点一次的样子，原因写在卡上（不然一直「写入中…」，合并清单也跟着锁死） */
     let r: Awaited<ReturnType<typeof applyProposal>>;
     try {
-      const 选项 = { ...(proposal.卡号 ? { 卡号: proposal.卡号 } : {}), ...(proposal.段号 ? { 段号: proposal.段号 } : {}), ...(proposal.留样 && 初稿.kind === "add_lead" ? { 初稿: Object.fromEntries(系统补格.map((k) => [k, 初稿[k]])) } : {}), ...(要存截图 || (记到客户 && 有名片原图(proposal.id)) ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(首联 ? { 首联 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}), ...(批?.已占客户 && 要提交的.kind === "add_plan" && 批.已占客户.current.size ? { 同批已占客户: [...批.已占客户.current] } : {}), ...(批 && 要提交的.kind === "add_plan" ? 批计划选项(批, 写给谁(读换(), proposal.id) || 要提交的.customerId) : {}) };
+      const 选项 = { ...(proposal.卡号 ? { 卡号: proposal.卡号 } : {}), ...(proposal.段号 ? { 段号: proposal.段号, 行纹: proposal.行纹, 段批: proposal.段批 } : {}), ...(要再记() ? { 再记: true } : {}), ...(proposal.留样 && 初稿.kind === "add_lead" ? { 初稿: Object.fromEntries(系统补格.map((k) => [k, 初稿[k]])) } : {}), ...(要存截图 || (记到客户 && 有名片原图(proposal.id)) ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(首联 ? { 首联 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}), ...(批?.已占客户 && 要提交的.kind === "add_plan" && 批.已占客户.current.size ? { 同批已占客户: [...批.已占客户.current] } : {}), ...(批 && 要提交的.kind === "add_plan" ? 批计划选项(批, 写给谁(读换(), proposal.id) || 要提交的.customerId) : {}) };
       // 写入用的客户编号只认换人状态里的那位
       const 写给 = 写给谁(读换(), proposal.id);
       // 换人刚落定、草稿（编号 / 现值 / 项目）还没跟上：不写，免得编号是新那位、现值和项目是旧那位
@@ -482,6 +485,7 @@ function Card({
       router.refresh();
       return true;
     }
+    if (r.记过) { setState("idle"); set记过问({ 话: r.error, 记到客户, 首联 }); return "跳过"; }
     setState("idle"); if (换改期卡面(r, setDraft)) return "再看"; // 改期对不上：换卡面等人再点，不当出错（T-1373）
     setErr(没记下话(draft, 给人看的错(r.error, "没写进去，可以再点一次", "AI 卡")));
     set回收站号(r.回收站号 ?? null);
@@ -528,16 +532,15 @@ function Card({
       if (r.没退?.length) set撤错(`${r.没退.map((x) => x.名).join("、")}：这一项写入后又改过，不能退`);
       return true;
     }
-    if (建出的去处.current) 忘掉刚建的(建出的去处.current);
-    建出的去处.current = null;
+    撤完收尾(r.另说); return true;
+  }
+  function 撤完收尾(另说话 = "") {
+    if (建出的去处.current) 忘掉刚建的(建出的去处.current); 建出的去处.current = null;
     // 回到「等你确认」：卡片还是那张，人可以改一改再确认，或者忽略。原地褪回铅笔，不重新浮现一遍
     if (占着.current) { 批?.已占客户?.current.delete(占着.current); 批?.已占项目?.current.delete(占着.current); 占着.current = null; }
-    set落印(null);
-    set刚("撤销");
-    set状态("idle"); set另说(r.另说 ?? "");
-    if (记号) 清掉建议结果(记号);
+    set落印(null); set刚("撤销"); set撤错("");
+    set状态("idle"); set另说(另说话); if (记号) 清掉建议结果(记号);
     router.refresh();
-    return true;
   }
 
   function 记项态(增: 画像项态, 说明?: Record<string, string>) {
@@ -567,6 +570,7 @@ function Card({
     发换({ 类: state === "saving" ? "写中" : state === "done" ? "写好" : state === "denied" ? "忽略" : 旧 === "done" ? "撤销好" : "写败", id: proposal.id });
   }, [state, 发换, proposal.id]);
   const 能撤 = state === "done" && !!落印?.撤销;
+  useUndoEcho(能撤 ? 落印?.撤销 : undefined, 撤完收尾, 记项态); // 项目页那边退回了同一条记录（T-1884）
   const 卡不可撤 = 是项目卡(draft.kind) && 不可撤销(draft.kind);
   useEffect(() => {
     报Ref.current?.(proposal.id, { 状态: state, 能确认, 缺: 提示, 能撤, 后果, 不可撤销: 卡不可撤, ...(draft.customerId ? { 客户id: draft.customerId } : {}), ...(落印?.结果话 ? { 结果话: 落印.结果话 } : {}) });
@@ -714,11 +718,12 @@ function Card({
       </div>
       <div className="prop-why">{draft.reason}</div>
       {稿.提示}
-      {proposal.记过 && <div className="prop-why" data-testid="chat-seen">{proposal.记过}</div>}
+      {记过问 && <ChatSeenAsk 话={记过问.话} disabled={state === "saving"} 不用={() => { set记过问(null); setState("denied"); }} 再记={() => { 定再记(); void 提交(记过问.记到客户, 记过问.首联); }} />}
+      {proposal.记过 && !记过问 && <div className="prop-why" data-testid="chat-seen">{proposal.记过}</div>}
       {能换人 && <ProposalCandidates 最初={proposal} 原={proposal.customerId!} 现={draft} 忙={state === "saving"} 换={setDraft} 自己={proposal.id} 同换={库} 带条={!批} />}
 
       <ConfigProvider componentDisabled={state === "saving" || !!等几格 || undefined}><div className="prop-body" inert={!!等几格}>
-        {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} 没存上={err} />}{draft.kind === "project_followup" && <FollowCardContact 没存上={err} 卡号={proposal.卡号} 段号={proposal.段号} 按项目 附={卡上附带(draft)} customerId="" type={draft.type} contactId={draft.contactId} projectId={draft.targetId} content={draft.content} onPick={(id) => setDraft({ ...draft, contactId: id })} 记中={记进程中} onNoted={() => { const 回执 = { at: dayjs().format("HH:mm"), 结果话: 已记进程话 }; set落印(回执); if (记号) 记下回执(记号, 回执); setState("done"); router.refresh(); }} />}
+        {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} 没存上={err} />}{draft.kind === "project_followup" && <FollowCardContact 没存上={err} 卡号={proposal.卡号} 段={{ 段号: proposal.段号, 行纹: proposal.行纹, 段批: proposal.段批 }} 按项目 附={卡上附带(draft)} customerId="" type={draft.type} contactId={draft.contactId} projectId={draft.targetId} content={draft.content} onPick={(id) => setDraft({ ...draft, contactId: id })} 记中={记进程中} onNoted={() => { const 回执 = { at: dayjs().format("HH:mm"), 结果话: 已记进程话 }; set落印(回执); if (记号) 记下回执(记号, 回执); setState("done"); router.refresh(); }} />}
         {draft.kind === "set_status" && (
           <Field label={draft.field === "followStatus" ? "跟进状态" : "决策状态"} 现值={现值文本(draft, draft.field, b)}>
             <Select
@@ -867,7 +872,7 @@ function Card({
                 <button type="button" className="cli-link" data-testid="prop-proj-retry" onClick={() => set项目重试((n) => n + 1)}>重试</button>
               </div>
             )}
-            {跟进客户 && <FollowCardContact 卡号={proposal.卡号} 段号={proposal.段号} customerId={跟进客户} type={draft.type} contactId={draft.contactId} projectId={draft.projectId} content={draft.content} occurredAt={draft.occurredAt} onPick={(id) => setDraft({ ...draft, contactId: id })} 记中={记进程中} onNoted={() => { const 回执 = { at: dayjs().format("HH:mm"), 结果话: 已记进程话 }; set落印(回执); if (记号) 记下回执(记号, 回执); setState("done"); router.refresh(); }} />}{要挂项目 && 跟进项目们!.length === 1 && <Field label="关联项目"><span className="prop-proj-one">{跟进项目们![0].name}</span></Field>}{跟进客户 && 项目缓存[跟进客户]?.建好 && <div role="note" className="prop-f-block fu-np-ask">{项目缓存[跟进客户]?.建好}</div>}
+            {跟进客户 && <FollowCardContact 卡号={proposal.卡号} 段={{ 段号: proposal.段号, 行纹: proposal.行纹, 段批: proposal.段批 }} customerId={跟进客户} type={draft.type} contactId={draft.contactId} projectId={draft.projectId} content={draft.content} occurredAt={draft.occurredAt} onPick={(id) => setDraft({ ...draft, contactId: id })} 记中={记进程中} onNoted={() => { const 回执 = { at: dayjs().format("HH:mm"), 结果话: 已记进程话 }; set落印(回执); if (记号) 记下回执(记号, 回执); setState("done"); router.refresh(); }} />}{要挂项目 && 跟进项目们!.length === 1 && <Field label="关联项目"><span className="prop-proj-one">{跟进项目们![0].name}</span></Field>}{跟进客户 && 项目缓存[跟进客户]?.建好 && <div role="note" className="prop-f-block fu-np-ask">{项目缓存[跟进客户]?.建好}</div>}
             {跟进没项目 && draft.kind === "add_followup" && (
               <div role="note" className="prop-err prop-f-block">
                 {(跟进客户 && 项目缓存[跟进客户]?.没项目话) || 沟通没项目话}

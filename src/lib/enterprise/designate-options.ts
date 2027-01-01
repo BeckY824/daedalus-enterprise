@@ -3,8 +3,8 @@
  * 可指定 = 服务端 assign-eta.ts 可指定的人（在职销售 / 销售管理、参与状态正常，和 指定问题 同一口径）；没给（老数据、非企业版）= 不筛。
  * 我自己照列（指定给自己 = 记在自己名下，服务端不查参与状态）。现在选着、但不能指定的那位留在下拉里、灰掉，免得格子里露出内部编号
  */
-import { 按方向挑, type 指定候选表 } from "./assign-direction-pick-core";
-import { 是业务线 } from "./assign-line";
+import { 按方向挑, type 指定候选表 } from "@/lib/biz-core/assign-direction-pick-core";
+import { 是业务线 } from "@/lib/biz-core/assign-line";
 
 export type 选项 = { value: string; label: string; disabled?: boolean };
 

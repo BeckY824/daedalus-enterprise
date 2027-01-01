@@ -25,7 +25,7 @@ const 端 = vi.hoisted(() => ({ 记回款: vi.fn(), 删回款: vi.fn(), 直答: 
 vi.mock("@/packs/finance/ui/projects/payment-actions", async (原) => ({ ...(await 原<object>()), 记回款: 端.记回款, 删回款: 端.删回款 }));
 vi.mock("@/packs/finance/lib/agent/payment-direct", async (原) => ({ ...(await 原<object>()), 回款直答: 端.直答 }));
 vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: 端.飞书 }));
-vi.mock("@/lib/enterprise/project-only", async (原) => ({ ...(await 原<object>()), 企业版只用项目: async () => true }));
+vi.mock("@/lib/biz-core/project-only", async (原) => ({ ...(await 原<object>()), 企业版只用项目: async () => true }));
 
 const 指纹 = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
 

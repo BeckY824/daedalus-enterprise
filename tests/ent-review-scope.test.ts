@@ -15,15 +15,15 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { resetDb } from "./reset";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 只读角色话 } from "@/lib/enterprise/permissions";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 只读角色话 } from "@/lib/biz-core/permissions";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { setSetting } from "@/lib/settings";
 import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
-import { 看板的人 } from "@/lib/project/board-member";
-import { 卡点看板 } from "@/lib/project/blocker";
-import { 公海无负责人 } from "@/lib/project/pool-owner";
+import { 看板的人 } from "@/lib/biz-core/board-member";
+import { 卡点看板 } from "@/lib/biz-core/blocker";
+import { 公海无负责人 } from "@/lib/project-core/pool-owner";
 
 const 人 = {
   总管: { id: "rs_boss", role: "ADMIN", bizRole: "director" },

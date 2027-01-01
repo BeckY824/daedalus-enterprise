@@ -3,6 +3,7 @@
  *   - 候选 0 位：按钮点不了；多位：点开先弹预览（每位几位客户、已单独指定的不动），确认才调 交接平均（带全部接手人、排除的客户）
  *   - 级别列在「项目」左边，没填显示「—」；≤767 折掉（同成员表 responsive）；1024 / 1366 / 390 不横滚
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -77,8 +78,7 @@ for (const width of [1024, 1366]) {
       expect(await 不横滚(page)).toBe(true);
       // 先选一位单独指定的客户（c1），它不参与平均
       const 首行 = page.locator(".ant-table-tbody tr.ant-table-row").first();
-      await 首行.locator(".ant-select").click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手丙$/ }).click();
+      await 选到(page, 首行.locator(".ant-select"), /^接手丙$/);
       const 钮 = page.getByRole("button", { name: "平均移交" });
       expect(await 钮.isDisabled()).toBe(false);
       await 钮.click();

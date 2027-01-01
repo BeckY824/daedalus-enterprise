@@ -38,11 +38,11 @@ vi.mock("@/lib/llm", () => ({
 }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { runAgent } from "@/lib/agent/run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 // 固定句写字面值，不从实现里引：旧代码上跑得出真红
 const 别线没找到句 = "你看得到的范围里没有；别的业务线公海里的不在内。";
 const 老板 = "t1153r_boss", 内销 = "t1153r_in";

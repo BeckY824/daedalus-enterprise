@@ -16,8 +16,8 @@ import { 注入授权读取 } from "@/lib/capability";
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 推进调用: 0, 读后写前: null as null | (() => Promise<void>), 留痕坏: false }));
 const 开关 = new Map<string, boolean>();
 const 视图 = vi.hoisted(() => ({ 中: false }));
-vi.mock("@/lib/enterprise/view-as", async () => {
-  const 真 = await vi.importActual<typeof import("@/lib/enterprise/view-as")>("@/lib/enterprise/view-as");
+vi.mock("@/lib/biz-core/view-as", async () => {
+  const 真 = await vi.importActual<typeof import("@/lib/biz-core/view-as")>("@/lib/biz-core/view-as");
   return { ...真, 视图中跳过: async () => 视图.中 };
 });
 vi.mock("@/lib/capability-store", async () => {
@@ -29,7 +29,7 @@ vi.mock("@/lib/audit", async () => {
   return { ...真, recordAudit: async (a: { action?: string }) => { if (mocks.留痕坏 && a.action === "ai_apply") throw new Error("audit down"); return (真.recordAudit as (x: unknown) => Promise<unknown>)(a); } };
 });
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async () => mocks.回 }));
-vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
+vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   按必填推进详: async () => { mocks.推进调用++; return { 到: mocks.推到 }; },
@@ -42,7 +42,7 @@ vi.mock("@/app/(app)/projects/actions", async (orig) => ({
     return r.ok && r.自动推到?.length ? { ...r, 自动推到: r.自动推到 } : r;
   },
 }));
-vi.mock("@/app/(app)/projects/blocker-actions", () => ({ 完成卡点Action: async () => ({ ok: false }) }));
+vi.mock("@/lib/enterprise/blocker-finish", () => ({ 完成卡点并收尾: async () => ({ ok: false }) }));
 vi.mock("@/packs/finance/ui/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }), 手填回款汇率: async () => ({ ok: false }) }));
 vi.mock("@/app/(app)/customers/[id]/actions", () => ({ saveContact: async () => ({ ok: false }) }));
 vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
@@ -98,12 +98,13 @@ describe("两个开关三态（没设算开，与第一步默认关相反）", (
     expect(await prisma.auditLog.count({ where: { action: "ai_apply", entityId: "project_profile" } })).toBe(0);
     expect(mocks.推进调用).toBe(0);
   });
-  it("home-paste-autoadvance：没设 / true 会按必填推进（带推进不给撤）；显式 false 只补字段、不推进、可撤", async () => {
+  // T-0662 口径变了：企业版常规自动只补字段、不代推（齐了只问一句），开着自动推进也一样
+  it("home-paste-autoadvance：开着或显式 false 都只补字段、不代推、可撤", async () => {
     mocks.推到 = ["需求确认"];
     const 开 = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
-    expect(mocks.推进调用).toBe(1);
-    expect(开.推进).toContain("需求确认");
-    expect(开.可撤).toBe(false);
+    expect(mocks.推进调用).toBe(0);
+    expect(开.推进).toBeUndefined();
+    expect(开.可撤).toBe(true);
     // 再来一遍：显式关推进
     await prisma.project.update({ where: { id: 项目id }, data: { budgetLevel: null, priceSense: null } });
     mocks.推进调用 = 0;
@@ -183,15 +184,17 @@ describe("审后必改 B：并发只补空 / 回执照实 / 留痕失败", () =>
     expect(await prisma.auditLog.count({ where: { action: "ai_apply", entityId: "project_profile" } })).toBe(0);
     expect(mocks.推进调用).toBe(0);
   });
-  it("推进了：回执画像项照实给（不依赖有无撤销），话里明说已推进、不能撤销、去项目画像改", async () => {
+  // T-0662 口径变了：企业版不再代推，回执不说已推进，照常可撤
+  it("能推也不代推：回执画像项照实给、带撤销，话里不说已推进", async () => {
     mocks.推到 = ["需求确认"];
     const r = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
-    expect(r.可撤).toBe(false);
-    expect(r.撤销).toBeUndefined();
+    expect(r.可撤).toBe(true);
+    expect(r.撤销).toBeDefined();
     expect(r.画像项?.map((x) => x.键).sort()).toEqual(["budgetLevel", "priceSense"]);
     expect(r.画像项?.find((x) => x.键 === "budgetLevel")).toMatchObject({ 旧文: "—", 新文: "预算充足" });
-    expect(r.推进).toContain("需求确认");
-    expect(r.话).toContain("已按规则推进，这次自动填入不能撤销，要改去项目画像里改");
+    expect(mocks.推进调用).toBe(0);
+    expect(r.推进).toBeUndefined();
+    expect(r.话).not.toContain("已按规则推进");
   });
   it("留痕写失败：画像已写成，回执照样返回、标为不可撤、不给撤销凭据", async () => {
     mocks.留痕坏 = true;

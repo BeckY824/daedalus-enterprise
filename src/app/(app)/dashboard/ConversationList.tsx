@@ -16,7 +16,7 @@ import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane, usePaneShortcut } from "@/lib/middle-pane";
 import { 设抽屉, useNarrow } from "@/lib/roster";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图AI对话话 } from "@/lib/enterprise/view-as-words";
+import { 视图AI对话话 } from "@/lib/biz-core/view-as-words";
 import { 真回车 } from "@/lib/enter-key";
 
 /**

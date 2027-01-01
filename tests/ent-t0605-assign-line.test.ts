@@ -9,7 +9,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 新建跨线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 本方向能选 } from "@/lib/enterprise/designate-options";
 import { 取业务线成员 } from "@/app/(app)/customers/form-data-action";

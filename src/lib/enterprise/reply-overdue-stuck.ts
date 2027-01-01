@@ -8,14 +8,14 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import type { SessionUser } from "@/lib/auth";
-import { 打得开的 } from "@/lib/project/finance-board/visible";
+import { 打得开的 } from "@/lib/biz-core/visible";
 import { 看全部 } from "@/lib/team-scope";
-import type { 组织 } from "./org";
-import { 直属上级of } from "./org-core";
+import type { 组织 } from "@/lib/biz-core/org";
+import { 直属上级of } from "@/lib/project-core/org-core";
 import { notify } from "./notify";
-import { 能转让客户 } from "./permissions";
-import { 分段查 } from "./tri-state-db";
-import { 找条线总管理, 系统管理员们 } from "./tri-state-people";
+import { 能转让客户 } from "@/lib/biz-core/permissions";
+import { 分段查 } from "@/lib/biz-core/chunk-400";
+import { 找条线总管理, 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 
 export const 没人接留痕动作 = "overdue-no-taker";
 /** 午休、临时停表这类一会儿就能转出去的不打扰人 */

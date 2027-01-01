@@ -6,10 +6,10 @@
  * 写法照新建客户页（CustomerForm 地址那几格）：国家能选能填、空着或是中国摆省、国外只摆城市；存的时候走 saveCustomer 企业资料 → 规整地址，
  * 分配方向（客户区域 → 项目所在地 → 电话 → 本人事业部）先看这几格。单独成一个文件，不碰 CustomerForm
  */
-import { 置顶 } from "@/lib/enterprise/recent-pick";
+import { 置顶 } from "@/lib/biz-core/recent-pick";
 import { AutoComplete, Input } from "antd";
 import { 地址国家选项, 地址国家过滤, 国内摆法 } from "@/components/AddressInput";
-import { 国内叫法, 地址叫法, 地址每格上限, type 客户地址 } from "@/lib/enterprise/customer-v2";
+import { 国内叫法, 地址叫法, 地址每格上限, type 客户地址 } from "@/lib/biz-core/customer-v2";
 
 export type 向导客户地址 = Pick<客户地址, "addrCountry" | "addrProvince" | "addrCity">;
 

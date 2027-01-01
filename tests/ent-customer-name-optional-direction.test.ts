@@ -4,15 +4,15 @@
  */
 import { describe, it, expect, vi } from "vitest";
 
-vi.mock("@/lib/enterprise/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
-vi.mock("@/lib/enterprise/customer-region", async (原) => ({ ...(await 原<object>()), 按区域分配of: () => true }));
-vi.mock("@/lib/enterprise/org-core", async (原) => ({ ...(await 原<object>()), 管理指定不限of: () => false }));
+vi.mock("@/lib/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
+vi.mock("@/lib/biz-core/customer-region", async (原) => ({ ...(await 原<object>()), 按区域分配of: () => true }));
+vi.mock("@/lib/project-core/org-core", async (原) => ({ ...(await 原<object>()), 管理指定不限of: () => false }));
 vi.mock("@/lib/enterprise/market-transfer", async (原) => ({ ...(await 原<object>()), 客户在市场手里: () => true }));
-vi.mock("@/lib/enterprise/rules", async (原) => ({ ...(await 原<object>()), 规则开着: async () => true }));
-vi.mock("@/lib/enterprise/dict", async (原) => ({ ...(await 原<object>()), 挡分配方式: async () => null }));
+vi.mock("@/lib/biz-core/rules", async (原) => ({ ...(await 原<object>()), 规则开着: async () => true }));
+vi.mock("@/lib/biz-core/dict", async (原) => ({ ...(await 原<object>()), 挡分配方式: async () => null }));
 vi.mock("@/lib/enterprise/cust-auto-assign", async (原) => ({ ...(await 原<object>()), 暂不分配项目of: () => "p1" }));
 vi.mock("@/lib/enterprise/assign-eta", async (原) => ({ ...(await 原<object>()), 读线部门: async () => ({}), 不参与名单: async () => [] }));
-vi.mock("@/lib/enterprise/assign-line", async (原) => ({ ...(await 原<object>()), 按部门候选: () => [], 自动可接: () => [] }));
+vi.mock("@/lib/biz-core/assign-line", async (原) => ({ ...(await 原<object>()), 按部门候选: () => [], 自动可接: () => [] }));
 
 import { 市场指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 

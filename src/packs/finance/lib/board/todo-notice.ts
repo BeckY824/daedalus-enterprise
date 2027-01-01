@@ -1,19 +1,19 @@
 /** 到账、结算、取消三类财务待办的消息（T-1237）：只发站内；收件 = 能办财务 + 看得到这单，动手的人自己不收。办没办由 notice-live 现读 */
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 存通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 } from "@/lib/pack-read";
 import type { 查库 } from "@/packs/finance/lib/board/cancel-pending";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 读组织, 读组织于 } from "@/lib/enterprise/org";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import { 读组织, 读组织于 } from "@/lib/biz-core/org";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 财务收件, 财务收件于 } from "@/packs/finance/lib/board/finance-send";
 import { 是待核取消 } from "@/packs/finance/lib/board/cancel-pending";
 import { 平台待核取消们, 平台单卡链, 平台退货对一下 } from "@/packs/finance/lib/board/platform-todo";

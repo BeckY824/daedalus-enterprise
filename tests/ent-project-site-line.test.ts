@@ -25,9 +25,9 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 所在地预填, 所在地提示, 建议业务线, 业务线不认得, 业务线必填 } from "@/lib/enterprise/assign-line";
+import { 所在地预填, 所在地提示, 建议业务线, 业务线不认得, 业务线必填 } from "@/lib/biz-core/assign-line";
 import { 新项目所在地, 详细地址上限 } from "@/lib/project/profile-rules";
-import { 地址每格上限 } from "@/lib/enterprise/customer-v2";
+import { 地址每格上限 } from "@/lib/biz-core/customer-v2";
 import { 改项目 } from "@/lib/project/db";
 import { 建档向导, 编辑项目, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";

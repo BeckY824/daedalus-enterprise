@@ -72,7 +72,7 @@ export const 开票超可开票 = (开票: number | null | undefined, 可开票:
 export const 开票超可开票话 = "已开票金额超过可开票金额，请核对；仍可保存。";
 
 /** 开票%用的分母 = 可开票金额（取数在 invoice-amount.ts，不另算；不再要求结算已确认；合同金额没填 = null，开票%显示「—」） */
-export { 开票比分母 } from "@/lib/project/invoice-amount";
+export { 开票比分母 } from "@/lib/project-core/invoice-amount";
 
 /** 开票%的显示字：「45.5%」；空 = 「—」 */
 export const 开票比字 = (n: number | null | undefined): string => (n == null ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`);

@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { usePinCenter } from "./use-pin-center";
 import { motion } from "motion/react";
-import type { 页面范围 } from "@/lib/ai-context-page";
+import type { 页面范围 } from "@/lib/enterprise/ai-context-page";
 import { useModel } from "@/components/ModelPicker";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
@@ -36,18 +36,18 @@ import type { 接收状态 as 接收状态型 } from "@/lib/enterprise/receive-c
 import type { 回收暂停提示 } from "@/lib/enterprise/recycle-cap";
 import type { 轮到 } from "@/lib/enterprise/assign-eta";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
-import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
+import type { 待分配数 } from "@/lib/biz-core/await-assign-core";
 import { 新线索来源, 新线索要下一步, 新线索企业, 新线索取数, type 新线索企业格 } from "@/components/new-lead-context";
 import HomeCards from "./HomeCards";
 import HomeDots from "./HomeDots";
 import TodaySentence from "./TodaySentence";
 import RecentCustomers from "./RecentCustomers";
-import type { 搜到的一条 } from "../global-search";
+import type { 搜到的一条 } from "@/actions/global-search";
 import ChatHead from "./ChatHead";
 import ToLatest, { useToLatestKey } from "./ToLatest";
 import { 截标题 } from "./home-look";
 import { 显示指标列, type 首页卡数 } from "@/lib/project/home-cards";
-import type { 点阵 } from "@/lib/project/follow-dots";
+import type { 点阵 } from "@/lib/project-core/follow-dots";
 
 /** kind "fill"：点了只把 question 填进输入框、光标放到末尾，等人自己改完按回车（企业版首页的示例问题） */
 export type Suggestion = { label: string; question: string; kind?: "ask" | "prep" | "recap" | "fill"; 记?: () => void; /** 按钮名带客户名：不计常问、不存进本机 */ 不记?: true };
@@ -86,7 +86,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   模式?: "宽" | "窄";
   /** 窄模式空屏的快捷项（AI 浮窗在客户页：总结这位客户 / 起草跟进话术 / 现在卡在哪），「问」的那几项走 Composer 的 问() 直接发出去 */
   空屏快捷?: readonly 快捷项[];
-  /** 窄模式下带的当前页上下文（见 lib/ai-context-page.ts）。宽模式没有这回事 */
+  /** 窄模式下带的当前页上下文（见 lib/enterprise/ai-context-page.ts）。宽模式没有这回事 */
   上下文提示?: string;
   /** 同一份上下文的结构化那半：这一页是哪张表、上面列着谁。给服务端的意图直连用 */
   上下文范围?: 页面范围;

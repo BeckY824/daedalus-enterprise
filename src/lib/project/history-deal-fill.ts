@@ -7,8 +7,8 @@
  * 没有留痕的（经导入同步等别的入口填的）照列、标「未留痕」，不会漏（带起时也照列，只有留痕的才按时刻过滤）。同样的 SQL 在 scripts/ent-history-deal-fill-report.cjs（服务器上没有 tsx，用 node:sqlite 直读）。
  */
 import type { PrismaClient } from "@/generated/prisma";
-import { 分段查 } from "@/lib/enterprise/tri-state-db";
-import { 历史成交无合同来源 } from "./system-created";
+import { 分段查 } from "@/lib/biz-core/chunk-400";
+import { 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 客户编号文字 } from "@/lib/customer-no";
 
 export const 补填留痕类 = "历史成交补填合同金额";

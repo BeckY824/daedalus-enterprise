@@ -17,13 +17,13 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { saveBusiness, getBusiness } from "@/lib/business";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 领取, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 三态夜扫, 三态扫过键 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { beijingDay } from "@/lib/business-clock";
 import { 补内贸线 } from "./helpers/seed-line";
 

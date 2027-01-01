@@ -18,6 +18,7 @@
  *   - 撞号面板「在推项目 N 个」（客户 11-22 方案，只给市场成员、含 0）：服务端带 在推个数 才写那一句（向导面板、首页查重框都是），不带就没有；
  * 服务端规则见 ent-dedupe-claim.test.ts
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -31,7 +32,7 @@ const plugin: Plugin = { name: "ent-dedupe-claim", setup(b) { 时间线动作桩
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}});export const usePathname=()=>'/customers';");
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;export const 沟通判定须知=async()=>window.__判定??null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;export const 沟通判定须知=async()=>window.__判定??null;", "async()=>null"));
   stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>(window.__建档=x,{ok:true,customerId:'c1',projectId:'p1'});export const 建档只建客户=async()=>({ok:true,customerId:'c2',projectId:null});export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
   // 查号码：撞上公海里的「星河电子」；市场可领 / 原负责人是我 由用例设
@@ -50,7 +51,7 @@ const 长名 = "某某超长国际贸易进出口集团股份有限公司华东�
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {建档弹窗} from '@/app/(app)/projects/new/ProjectWizard';import DedupeClaimKey from '@/app/(app)/customers/DedupeClaimKey';import DedupeKey from '@/app/(app)/dashboard/DedupeKey';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';import {自动分配关Provider} from '@/lib/auto-assign-client';
+    import {建档弹窗} from '@/app/(app)/projects/new/ProjectWizard';import DedupeClaimKey from '@/components/customer/DedupeClaimKey';import DedupeKey from '@/app/(app)/dashboard/DedupeKey';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';import {自动分配关Provider} from '@/lib/auto-assign-client';
     const 数据={users:[{id:'u1',name:'渠运某',email:'a'}],要下一步:false,企业:{渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],节点们:['潜客培育','线索验证','线索推进'],分配方式们:[{i:0,名:'指定分配'},{i:1,名:'自动分配'}],默认分配方式:1,是销售:false,按区域:true,本人线:null,客户只给自己:false}};
     const 单独=window.__单独;
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><自动分配关Provider value={!!window.__自动关}><我Provider value={{id:'u1',name:'渠运某'}}>{window.__查重框?<div style={{padding:'200px 20px 0'}}><DedupeKey 宽/></div>:单独?<div><DedupeClaimKey 类型="手机号" 值="13905712266" 渠道={单独.渠道} 触点={单独.触点}/></div>:<建档弹窗 open 标题="新建线索" 项目="锁开" 数据={数据} onClose={()=>{}}/>}</我Provider></自动分配关Provider></BusinessProvider></App></ConfigProvider>);
@@ -186,8 +187,7 @@ it("对接人换人：选李工就挂李工；选「新的人」用表单里的�
     await 选表单渠道(page);
     await 向导.getByLabel("沟通内容").fill("客户来电");
     const 选 = async (名: string) => {
-      await 表.getByRole("combobox", { name: "对接人" }).click();
-      await page.locator(".ant-select-item-option").filter({ hasText: 名 }).click();
+      await 选到(page, 表.getByRole("combobox", { name: "对接人" }), 名);
     };
     await 选("李工");
     expect(await 表.getByLabel("对接人职务").count()).toBe(0);
@@ -372,7 +372,7 @@ it("自动分配关着（T-0811）：行里的键是「领取并指定分配」�
       expect(await 表.innerText()).not.toContain("自动分配");
       await 表.getByRole("combobox", { name: "分给谁" }).click();
       await page.locator(".ant-select-item-option-disabled").filter({ hasText: "销售乙某（暂停接收）" }).waitFor();
-      await page.locator(".ant-select-item-option").filter({ hasText: "销售甲某" }).click();
+      await 选到(page, 表.getByRole("combobox", { name: "分给谁" }), "销售甲某");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `宽 ${w}`).toBe(true);
       await 领键(page).click();
       await expect.poll(() => page.evaluate(() => (window as unknown as { __领?: unknown[] }).__领?.[6])).toBe("s1");
@@ -844,8 +844,7 @@ it("参数取格：渠道取「客户来源」那一格、对接人取「联系�
       const 表 = 重复 ? page.getByTestId("repeat-inquiry-form") : await 选领取(page);
       await 选表单渠道(page);
       await 向导.getByLabel("联系人姓名").fill("编造赵");
-      await 表.getByRole("combobox", { name: "对接人" }).click();
-      await page.locator(".ant-select-item-option").filter({ hasText: "新的人" }).click();
+      await 选到(page, 表.getByRole("combobox", { name: "对接人" }), "新的人");
       await 表.getByLabel("对接人职务").fill("编造职务");
       await 向导.getByLabel("沟通内容").fill("编造来电");
       const 键 = 重复 ? 向导.getByTestId("repeat-inquiry") : 领键(page);

@@ -27,7 +27,7 @@ import { 执行导入 } from "@/app/(app)/customers/import-actions";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { 客户导出表 } from "@/app/(app)/customers/export-table";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 未分级 } from "@/app/(app)/customers/query-shared";
+import { 未分级 } from "@/lib/project-core/query-shared";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 认等级, 规整官网, 官网网址, 官网短写, 规整外贸格, 等级序, 改过的档案, 外贸键 } from "@/lib/customer-extra";
 import { 对方当地, 国家时区 } from "@/lib/country-time";

@@ -8,9 +8,9 @@
 import { createHash } from "node:crypto";
 import { 落格字, type 列格式, type 工作表 } from "@/lib/xlsx-write";
 import { 内置币种 } from "@/lib/currency";
-import { 合同类型们 } from "@/lib/project/contracts";
-import { 无凭证原因们, 无凭证原因字, type 无凭证原因 } from "@/lib/project/proof-rules";
-import { 核对表版本1底价头, 结算底价名 } from "@/lib/project/settle-names";
+import { 合同类型们 } from "@/lib/project-core/contracts";
+import { 无凭证原因们, 无凭证原因字, type 无凭证原因 } from "@/lib/project-core/proof-rules";
+import { 核对表版本1底价头, 结算底价名 } from "@/lib/project-core/settle-names";
 
 /** 2（T-0576）：发票、合同多一列「状态（改成）」，几列「改成」有下拉。版本 1 已经发出去过，导回照样认（见 旧版表头们） */
 export const 核对表版本 = 2;

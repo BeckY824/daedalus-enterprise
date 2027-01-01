@@ -10,6 +10,7 @@ import { 没填好话, 没填好话数, 是没填好话 } from "../src/lib/form-
 
 const 读 = (p: string) => readFileSync(p, "utf8");
 const A = "src/app/(app)/";
+const 路 = (f: string) => (f.startsWith("components/") ? "src/" : A) + f;
 
 describe("T-0471 余下表单：没填好红字在格下，键不浮第二句", () => {
   const 们: [string, number][] = [
@@ -18,11 +19,11 @@ describe("T-0471 余下表单：没填好红字在格下，键不浮第二句", 
     ["customers/[id]/TaskForm.tsx", 1],
     ["customers/[id]/CompletePlanModal.tsx", 1],
     ["customers/[id]/ContractForm.tsx", 1],
-    ["projects/BlockerPanel.tsx", 2],
+    ["components/project/BlockerPanel.tsx", 2],
   ];
   for (const [f, 个] of 们) {
     it(f, () => {
-      const s = 读(A + f);
+      const s = 读(路(f));
       expect(s).not.toMatch(/有[几一]项没填好，看标红的/);
       // 两种写法都算：只认没填好话；或再加「服务端原因已写到格下 / 按钮上方」（T-0916，lib/form-reject）；或再加「缺手机号写在方式格下」（T-0958）
       expect((s.match(/原因在别处=\{(?:是没填好话|\(因\) => 拒\.原因在别处\(因\) \|\| 是没填好话\(因\)|\(因\) => 是没填好话\(因\) \|\| 是缺手机号\(因\))\}/g) ?? []).length).toBeGreaterThanOrEqual(个);
@@ -79,7 +80,7 @@ describe("1220a 审修：焦点、「有几项」按实际个数", () => {
     expect(是没填好话("别的")).toBe(false);
   });
   it("BlockerPanel 按实际没填的个数写", () => {
-    const s = 读(A + "projects/BlockerPanel.tsx");
+    const s = 读("src/components/project/BlockerPanel.tsx");
     expect(s).toContain("没填好话数(1)");
     expect(s).toMatch(/没填好话数\(\(缺方案 \? 1 : 0\) \+ \(缺结果 \? 1 : 0\)\)/);
   });

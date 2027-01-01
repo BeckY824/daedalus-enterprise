@@ -7,7 +7,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import * as 库 from "@/packs/finance/lib/board/platform-db";
 import { 读平台单 } from "@/packs/finance/lib/board/platform-read";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";

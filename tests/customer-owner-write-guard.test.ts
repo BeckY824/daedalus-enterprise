@@ -15,8 +15,8 @@ const 文件们 = 源文件们();
 const 写处们 = 找写处(文件们, /\.customer\.(update|updateMany|upsert)\(/g);
 
 /**
- * 共用的换负责人：都在同一个事务里记换负责人（lib/owner-log-db.ts 记换负责人）。
- * 带走并记下在事务里 / 带走一位 / 市场转一位（lib/carry-over-db.ts、enterprise/market-transfer.ts）连活一起带；
+ * 共用的换负责人：都在同一个事务里记换负责人（lib/biz-core/owner-log-db.ts 记换负责人）。
+ * 带走并记下在事务里 / 带走一位 / 市场转一位（lib/enterprise/carry-over-db.ts、enterprise/market-transfer.ts）连活一起带；
  * 客户进公海清负责人（pool-link.ts）记进公海；删被撤的换负责人记录 是撤销（按原样删掉被撤的那条）；
  * 导入换客户负责人 是 enterprise-import/apply.ts 里包的一层（回公海只记一行，别的走 带走并记下在事务里）
  */
@@ -30,7 +30,7 @@ const 白名单: { 文件: string; 函数: string; 写负责人?: true; 为什�
   { 文件: "lib/enterprise/customer-merge.ts", 函数: "挪回", 为什么: "撤回合并：只把补过的资料格还成空、退回次数减回，负责人不动" },
   { 文件: "lib/import/undo-batch.ts", 函数: "撤这一批", 为什么: "撤回普通导入的补空：只把补过的资料格还成空，负责人不动" },
   { 文件: "lib/enterprise/pool-owner-backfill.ts", 函数: "补记存量公海客户", 写负责人: true, 为什么: "存量公海客户一次性回填占位账号：同一个事务里直接写那条进公海的换人记录（pool-release），活本来就留在原负责人名下" },
-  { 文件: "lib/owner-log-db.ts", 函数: "还原进公海前负责人", 写负责人: true, 为什么: "撤销放进公海：负责人按进公海那条记录还回去，那条记录同一个事务里删掉（撤销不另记一条）" },
+  { 文件: "lib/biz-core/owner-log-db.ts", 函数: "还原进公海前负责人", 写负责人: true, 为什么: "撤销放进公海：负责人按进公海那条记录还回去，那条记录同一个事务里删掉（撤销不另记一条）" },
 ];
 
 /** 所在函数里调了共用的（声明那一行不算：函数自己就叫共用的名字时别把自己数进去） */

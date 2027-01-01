@@ -1,12 +1,12 @@
 /** 顶下同事刚改的下一步以后，回执那一句（T-1472）。事务提交以后调；原文按看的人打码、遮金额 */
 import { 下一步给看 } from "@/lib/agent/plan-reschedule";
-import { 下一步指纹 } from "@/lib/enterprise/follow-next-step";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 下一步指纹 } from "@/lib/biz-core/follow-next-step";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import type { 被顶的下一步 } from "./next-step-clash";
-import { 时刻转北京墙钟 } from "./time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 /** 谁改的：沟通带出来的认指纹，直接改日子的认日志里的新时间。日志普通员工只读得到自己的，沟通和日志都放开查、只拿来认人；能记沟通的人在项目页上看得到这个项目的沟通是谁记的，只有客户在别线公海时不给看，那时和查不到一样写「同事」 */
 async function 谁改的(me: { id: string; role: string }, customerId: string, projectId: string, x: 被顶的下一步): Promise<string> {

@@ -7,7 +7,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩, 项目移交桩 } from "./helpers/action-stubs";
-import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
+import { 沟通都不能记话 } from "@/lib/project-core/follow-needs-project-text";
 /* 11-12 客户详情合并第 2 批（定稿 UI 客户详情-定稿UI-20261112.html）：客户和项目合成一页。
    真 CustomerDetail（RecordView + ProjectZone + 嵌入版 ProjectDetail）+ globals.css，只桩掉服务端动作。钉的是：
    页签切换后左栏「关键」跟着换；项目各动作、客户的动作都收进右上角「更多操作 ▾」（11-12 用户两颗「项目操作 / 客户操作」，11-21 教练点评改版 PR1 合成一颗、分组）；
@@ -24,7 +24,7 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   // 兼教练「新建项目」入口（1212A）：表单换成探针，只看开没开、锁的是哪位客户
   stub(/(^|\/)NewProjectEntry$/, "export default function N({open,customer}){return open?<div data-testid='new-project-probe' data-customer={customer.id}/>:null}");
   for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, ""));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)InlineField$/, "export default function Inline(p){return <div className='rec-field' data-field={p.field}>{p.label}: {p.value}</div>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__去=u},replace(u){window.__换=u},prefetch(){}});export const usePathname=()=>\"/customers/a\";export const useSearchParams=()=>new URLSearchParams(window.__sp||'');");
   stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,href,...p}){return <a href={href} {...p} onClick={String(p.className||'').includes('cd-pj-pill')?(e=>{e.preventDefault();window.__换=href}):undefined}/>}");
@@ -66,7 +66,7 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   stub(/proof-actions$/, 补全动作桩("src/packs/finance/ui/projects/id/proof-actions.ts", ""));
   stub(/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts",
     "export const 放弃说明Action=async(id)=>{(window.__问||(window.__问=[])).push(id);return {可:false,话:'你已经在这条线索（这位客户）上记过有效沟通，不能放弃了'}};"));
-  stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,卡点登记料Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
+  stub(/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,卡点登记料Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=f,解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=f,解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/(^|\/)merge-actions$/, 补全动作桩("src/app/(app)/customers/merge-actions.ts", "export const 撤回项目合并单=async()=>({ok:true,没还原:[]});"));
   stub(/project-only-contact-actions$/, `const f=${空跑};export const 新增仅项目联系人Action=f,改仅项目联系人Action=f;`);
@@ -78,7 +78,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {Button} from 'antd';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {切换视图Provider} from '@/components/ViewAsContext';
-    import {设列表主人} from '@/lib/list-return';import {清会话偏好} from '@/lib/local-pref';import CustomerDetail from '@/app/(app)/customers/[id]/CustomerDetail';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';import RestrictedCustomerDetail from '@/app/(app)/customers/[id]/RestrictedCustomerDetail';import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';import {QuickNurtureProvider} from '@/components/QuickNurture';
+    import {设列表主人} from '@/lib/list-return';import {清会话偏好} from '@/lib/local-pref';import CustomerDetail from '@/app/(app)/customers/[id]/CustomerDetail';import {项目画像项,字典定义} from '@/lib/biz-core/dict-kinds';import RestrictedCustomerDetail from '@/app/(app)/customers/[id]/RestrictedCustomerDetail';import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {合并桥} from '@/components/customer/merge-bridge';import {QuickNurtureProvider} from '@/components/QuickNurture';
     // 合并客户第一批（11-25）：合并口 由客户页画好递进来，这里放个探针，把 RecordView 经 merge-bridge 递来的请求写出来
     function 合并探针(){const {请求,收}=React.useContext(合并桥);return 请求?<div data-testid='merge-probe'>{JSON.stringify({...请求,次:undefined})}<button type='button' onClick={收}>收</button></div>:null}
     const root=createRoot(document.getElementById('root'));window.__离开=()=>flushSync(()=>root.render(null));window.__换人=设列表主人;window.__清=清会话偏好;
@@ -635,12 +635,12 @@ it("「更多操作 ▾」= 原「项目操作」+「客户操作」的并集，
   } finally { await page.close(); }
 });
 
-it("「发起点评 ▾」：小标题当前项目（节点）；写点评开原「发起主题」那只框（标题改叫写点评）；录音点评灰着、写「录音点评即将开放」、点了什么都不开", async () => {
+it("「发起点评 ▾」：小标题当前项目（节点）；写点评开原「发起主题」那只框（标题改叫写点评）；录音点评灰着、写「录音点评没有开放给你」、点了什么都不开", async () => {
   const { page, errors } = await 开(1366, { 点评: true });
   try {
     const 菜单 = await 开菜单(page, "发起点评");
-    expect(await 菜单项们(菜单)).toEqual([expect.stringMatching(/^#项目 · 项目一.*（方案报价）$/), "写点评 打字写，和原来的「发起主题」一样", "⊘录音点评 录音点评即将开放"]);
-    expect(await page.getByTestId("coach-review-voice").getAttribute("title")).toBe("录音点评即将开放");
+    expect(await 菜单项们(菜单)).toEqual([expect.stringMatching(/^#项目 · 项目一.*（方案报价）$/), "写点评 打字写，和原来的「发起主题」一样", "⊘录音点评 录音点评没有开放给你"]);
+    expect(await page.getByTestId("coach-review-voice").getAttribute("title")).toBe("录音点评没有开放给你");
     // 灰着的项 Playwright 点不进（CI 上 force 也报「不在视口里」）：直接派一个 click 事件，看它什么都不做
     await 菜单.getByRole("menuitem", { name: /^录音点评/ }).dispatchEvent("click");
     await page.waitForTimeout(150);
@@ -752,7 +752,7 @@ it("只读（没权限）：连体只剩右半那颗收起钮，照样能收起�
   } finally { await page.close(); }
 });
 
-/* 11-12 用户：客户详情三栏的叫法——左栏客户的、中栏待办是客户全部 / 卡点是当前项目、右栏都带「项目」（src/app/(app)/projects/[id]/card-names.tsx） */
+/* 11-12 用户：客户详情三栏的叫法——左栏客户的、中栏待办是客户全部 / 卡点是当前项目、右栏都带「项目」（src/components/project/card-names.tsx） */
 it("客户详情三栏叫法：左栏客户资料 / 客户联系人 / 关联组织；中栏待办、当前卡点、沟通记录不改；右栏卡名都带「项目」", async () => {
   const { page, errors } = await 开(1366);
   try {

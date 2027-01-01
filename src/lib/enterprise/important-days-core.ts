@@ -3,7 +3,7 @@
  * 提醒日 = 那件事的日子往前数「提前几天」，落在周末 / 放假就再提前到之前最后一个工作日（调休、公司自定日同 是工作日）。
  * 只认「今天 == 提醒日」：提前天数改大后那天已经过了的，今年不补。
  */
-import { 前一天, 下一天, 是工作日, 节假日表 } from "./cn-workday";
+import { 前一天, 下一天, 是工作日, 节假日表 } from "@/lib/biz-core/cn-workday";
 import { 节日名们, 提前上限, 自定义上限, type 提前项, type 自定义日, type 重要日子设置 } from "./important-days-words";
 
 export const 重要日子key = "enterprise.important_days";

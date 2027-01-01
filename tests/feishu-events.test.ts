@@ -144,6 +144,21 @@ describe("/api/feishu/events 门槛与配置读取", () => {
     }
   });
 
+  it("飞书停付费：校验地址照答，收到消息回 200 不落表，点卡片回停用原话（T-1813）", async () => {
+    await setSetting(连接键("feishu"), { encryptKey: encryptSecret(测试加密钥), verificationToken: encryptSecret(测试校验码) });
+    invalidateSettingsCache();
+    vi.stubEnv("CRM_PACKS_PAUSED", "飞书");
+    const 发 = async (体: object) => {
+      const res = await POST(构造请求(JSON.stringify({ encrypt: 加密飞书事件(JSON.stringify(体), 测试加密钥) }), { encryptKey: 测试加密钥 }));
+      return [res.status, await res.json()];
+    };
+    expect((await 发({ type: "url_verification", token: 测试校验码, challenge: "ch_p" }))[1]).toEqual({ challenge: "ch_p" });
+    const 消息 = 假消息事件({ eventId: "ev_paused", token: 测试校验码 });
+    expect(await 发(消息)).toEqual([200, { code: 0, msg: "ignored" }]);
+    expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
+    expect(await 发({ ...消息, header: { ...消息.header, event_type: "card.action.trigger" } })).toEqual([200, { toast: { type: "error", content: "『飞书』已停用，以前的数据还能看；续费后接着用" } }]);
+  });
+
   it("入站串行队列：同一时刻只跑 1 条，前一条抛错不挡后一条", async () => {
     const 序: string[] = [];
     let 并发 = 0;

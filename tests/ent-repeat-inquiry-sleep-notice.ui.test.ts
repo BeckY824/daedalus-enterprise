@@ -30,7 +30,7 @@ const plugin: Plugin = {
     stub(
       /follow-method-actions$/,
       补全动作桩(
-        "src/app/(app)/follow-method-actions.ts",
+        "src/actions/follow-method-actions.ts",
         "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;export const 沟通判定须知=async()=>null;",
         "async()=>null",
       ),

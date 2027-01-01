@@ -17,14 +17,14 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点, 改项目, 客户项目按必填推进, 读必填数据, 终止进程 } from "@/lib/project/db";
 import { 改项目画像 } from "@/lib/project/profile";
-import { 还差, 宽严互斥, 去掉宽的 } from "@/lib/project/required";
-import { 改节点问题, 交付不在尾款话, 企业版字典 } from "@/lib/project/nodes";
+import { 还差, 宽严互斥, 去掉宽的 } from "@/lib/biz-core/required";
+import { 改节点问题, 交付不在尾款话, 企业版字典 } from "@/lib/project-core/nodes";
 import { 看板推进预检 } from "@/app/(app)/projects/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 企业字典, 改字典项, 加字典项, 已签收认法, 已签收物流状态, 运输中认法 } from "@/lib/enterprise/dict";
+import { 企业字典, 改字典项, 加字典项, 已签收认法, 已签收物流状态, 运输中认法 } from "@/lib/biz-core/dict";
 import { 带签约 } from "./sign-date-fixture";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
@@ -333,7 +333,7 @@ describe("节点推进规则定稿（真库）", () => {
       const p = await 项目({ phase: "商机", node: "痛点挖掘", decisionChain: "多部门决策" });
       expect(await 改项目(乙, p.id, { painPoints: "排产慢" })).not.toHaveProperty("自动推到");
       expect((await 详(p.id)).必填?.还差).toEqual(["预算能力"]);
-      expect(await 改项目画像(乙, p.id, { budgetLevel: "预算充足" })).toEqual({ ok: true, 变了: ["budgetLevel"], 自动推到: ["方案敲定"] });
+      expect(await 改项目画像(乙, p.id, { budgetLevel: "预算充足" })).toEqual({ ok: true, 变了: ["budgetLevel"], 自动推到: ["方案敲定"], 推前: { phase: "商机", node: "痛点挖掘", 下一步文字: null, 下一步时间: null }, 推记: expect.any(String) });
       // 方案敲定的决策链路一开始就齐：一次一格，停在方案敲定
       expect((await 现(p.id)).node).toBe("方案敲定");
       // 没变的不算保存：不推

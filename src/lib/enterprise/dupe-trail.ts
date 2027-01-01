@@ -7,11 +7,11 @@
 import { prisma } from "@/lib/prisma";
 import { 新功能开着 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 是系统管理员, type 谁 } from "./permissions";
+import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import { 客户在市场手里 } from "./market-transfer";
-import { 直属上级of } from "./org-core";
-import type { 组织 } from "./org-core";
-import { 名字打码器 } from "./name-mask";
+import { 直属上级of } from "@/lib/project-core/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 没人接前缀, 写进现有项目带渠道前缀 } from "./dupe-ledger";
 
 export const 留痕卡条数 = 20;

@@ -9,7 +9,7 @@
  * 列键 = DataList 里那一列的 key（有 存键 的写 key，DataList 两个都认）；常驻列（名字、操作）不进来，永远显示。
  */
 import { 是业务角色, type 业务角色 as 业务角色类型 } from "@/lib/role-policy";
-import type { 字段名 } from "./field-perm-table";
+import type { 字段名 } from "@/lib/biz-core/field-perm-table";
 
 export const 列表默认列key = "enterprise.list_default_cols";
 

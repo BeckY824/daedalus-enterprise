@@ -10,12 +10,12 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 分配线索, 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 批量转让项目 } from "@/app/(app)/projects/bulk-transfer-actions";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 客户移交中项目话 } from "@/lib/enterprise/transfer-recheck";
 
 type 线 = "内贸" | "外贸";

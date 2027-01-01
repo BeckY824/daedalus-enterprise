@@ -17,7 +17,7 @@ const 桩: Plugin = { name: "flash", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(u,o){(window.__换??=[]).push([u,o])}});export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,href,...p}){return <a href={href} {...p} onClick={e=>{e.preventDefault();(window.__换??=[]).push([href,{scroll}])}}/>}");
   stub(/projects\/\[id\]\/ProjectDetail$/, "export default function D(){return null}");
-  stub(/projects\/\[id\]\/ProjectFold$/, "export const FoldSplit=()=>null,ProjectFold=({children})=>children,模块钮色={};");
+  stub(/(^|\/)ProjectFold$/, "export const FoldSplit=()=>null,ProjectFold=({children})=>children,模块钮色={};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

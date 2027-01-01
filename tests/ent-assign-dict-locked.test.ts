@@ -11,8 +11,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 企业字典, 加字典项, 改字典项, 字典定义 } from "@/lib/enterprise/dict";
-import { 是锁死字典, 锁死加项话, 锁死停用话 } from "@/lib/enterprise/dict-lock";
+import { 企业字典, 加字典项, 改字典项, 字典定义 } from "@/lib/biz-core/dict";
+import { 是锁死字典, 锁死加项话, 锁死停用话 } from "@/lib/biz-core/dict-lock";
 import { 加企业选项, 改企业选项 } from "@/app/(app)/settings/ent-dict-actions";
 
 let 老板: { id: string; role: string };

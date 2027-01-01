@@ -9,22 +9,22 @@
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
 import { 读客户, 读项目, 读人员 } from "@/lib/pack-read";
-import { 公海附件名 } from "@/lib/enterprise/pool-attach-name";
+import { 公海附件名 } from "@/lib/biz-core/pool-attach-name";
 import { 总结首行, 按总结文组, 没总结话 } from "@/packs/feishu/lib/feishu-summary";
 import { 飞书记不了话, 查项目在推, 不在推话, 暂时没取到话 } from "@/packs/feishu/lib/feishu-project-pick";
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "@/packs/feishu/lib/feishu-identity";
 import { 读机器人配置 } from "@/packs/feishu/lib/feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
-import { 在公海的客户们, 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 沟通现客户们 } from "@/lib/enterprise/pool-mask-restore"; import { 记客户 } from "@/lib/enterprise/name-mask";
+import { 在公海的客户们, 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 沟通现客户们 } from "@/lib/biz-core/pool-mask-restore"; import { 记客户 } from "@/lib/biz-core/name-mask";
 import { 按线找客户, 别线保底 } from "@/lib/enterprise/pool-line-search";
-import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 客户关键词条件 } from "@/lib/search-keyword";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员of } from "@/lib/enterprise/org-core";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 读草稿 } from "@/packs/feishu/lib/feishu-direct";
 import { 按选定分, 另一位话 } from "@/packs/feishu/lib/feishu-two-customers";
@@ -33,9 +33,9 @@ import { 兜底方式, 读自己打的字 } from "@/packs/feishu/lib/feishu-type
 import { 原因查不到, 原因查不到权限 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "@/packs/feishu/lib/feishu-write-mark";
-import { 没读出占位句, 显示原因 } from "@/lib/enterprise/feishu-raw-note";
-import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
-import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
+import { 没读出占位句, 显示原因 } from "@/lib/biz-core/feishu-raw-note";
+import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/biz-core/follow-needs-project";
+import { 看不到客户话 } from "@/lib/project-core/follow-needs-project-text";
 import { 撤销剩余们 } from "@/packs/feishu/lib/feishu-undo-window";
 
 const prisma = 包库("飞书");
@@ -337,7 +337,7 @@ export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到:
  * 只有发送人本人能点（管理员不行）；客户必须是本人看得见的（带范围的 prisma 查不到就拒）；写入走 applyProposal，
  * 先把状态 draft → processing 占位（连点不写两遍），写不成放回 draft 并带回原因。
  */
-export async function 挑客户写入(me: 当前人, id: string, customerId: string, 写卡?: (卡: import("@/lib/agent/proposals").Proposal) => Promise<import("@/app/(app)/dashboard/apply").ApplyResult>, 项目id?: string, 补取旧原件?: (id: string) => Promise<void>): Promise<挑客户结果> {
+export async function 挑客户写入(me: 当前人, id: string, customerId: string, 写卡?: (卡: import("@/lib/agent/proposals").Proposal) => Promise<import("@/lib/agent/apply-result").ApplyResult>, 项目id?: string, 补取旧原件?: (id: string) => Promise<void>): Promise<挑客户结果> {
   if (!飞书直写开着()) return { ok: false, error: "此功能未开放" };
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   if (typeof id !== "string" || !id || typeof customerId !== "string" || !customerId) return { ok: false, error: "这条消息不存在或你无权处理" };

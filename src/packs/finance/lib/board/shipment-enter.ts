@@ -4,19 +4,19 @@
  */
 import { 改项目 } from "@/lib/pack-write/project";
 import { 存通知 } from "@/lib/pack-write/notice";
-import { 通知文字打码, 通知里的项目名 } from "@/lib/enterprise/notice-mask"; import { 事务里读 } from "@/lib/pack-read";
+import { 通知文字打码, 通知里的项目名 } from "@/lib/biz-core/notice-mask"; import { 事务里读 } from "@/lib/pack-read";
 import { randomUUID } from "node:crypto";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 读组织于 } from "@/lib/enterprise/org";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 挂后台推 } from "@/lib/enterprise/notify";
 import { 推送卡住分钟, 推通知们 } from "@/lib/enterprise/push-out";
-import { 节点序号, 是往前推 } from "@/lib/project/nodes";
-import { 企业版字典 } from "@/lib/project/stage-dict";
-import { 已备货的备货状态 } from "@/lib/project/proj-fields";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 节点序号, 是往前推 } from "@/lib/project-core/nodes";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
+import { 已备货的备货状态 } from "@/lib/biz-core/proj-fields";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 备货位, 还要备货 } from "@/packs/finance/lib/board/shipment-gate";
 import { 发货叫客户, 发货正文, 岗位人 } from "@/packs/finance/lib/board/shipment-notify";
 import { 有财务记录的自动建单人 as 自动建单人 } from "@/packs/finance/lib/board/has-records";

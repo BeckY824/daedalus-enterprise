@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { 回海文字, 回避说明 } from "@/lib/enterprise/tri-state-notice";
-import { 原负责人冷却天数 } from "@/lib/enterprise/pool-cooldown";
+import { 原负责人冷却天数 } from "@/lib/biz-core/pool-cooldown";
 
 const 读 = (p: string) => fs.readFileSync(p, "utf8");
 const 条 = (id: string, 次 = 1) => ({ x: { id, name: id, shortName: null, customerNo: 1, 原负责人: "u1", 第几次: 次, bizLine: "内贸" } as never, 负责人: "u1" });

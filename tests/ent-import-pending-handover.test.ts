@@ -14,7 +14,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 恢复一批, 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";

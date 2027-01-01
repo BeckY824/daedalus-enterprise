@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma";
 import { requireUser } from "@/lib/auth";
 import { 客户id集合 } from "@/lib/search-keyword";
 import { 将回公海的客户们 } from "@/lib/project/home-cards-db";
-import { 即将逾期天数 } from "@/lib/project/home-cards";
+import { 即将逾期天数 } from "@/lib/project-core/home-cards";
 
 /**
  * 「3 天内回公海」筛选（1215A-16）：只认首页卡的天数（即将逾期天数）；条件 = 卡上数的那一批客户的 id（将回公海的客户们，同一个函数）。

@@ -12,16 +12,16 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 分配线索, 自动分配线索, 批量自动分配, 设线部门 } from "@/app/(app)/leads/assign-actions";
-import { 不设配额key, 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
+import { 不设配额key, 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 虚线上级只读转让话 } from "@/lib/biz-core/permissions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
 const 当 = (id: string, name: string) => { mocks.user = { ...mocks.user, id, name }; };

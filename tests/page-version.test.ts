@@ -11,7 +11,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 页面版本 } from "@/lib/page-version";
 import { 存联系人号码 } from "@/lib/enterprise/customer-v2-db";
 
@@ -162,7 +162,7 @@ describe("页面版本", () => {
     const 该变 = async (名: string) => { const 后 = await 版(); expect(后[0], `客户页 ${名}`).not.toBe(前[0]); expect(后[1], `项目页 ${名}`).not.toBe(前[1]); 前 = 后; };
     const b = await prisma.entBlocker.create({ data: { code: "BLK-T-1", projectId: p.id, customerId: c.id, phase: "线索", type: "轻度卡点", impact: "短期不影响", obstacle: "", description: "d", dueDays: 1, dueAt: new Date(1_800_000_000_000), status: "处理中", creatorId: 销售.id } });
     await 该变("发卡点");
-    // 已在处理中的卡点再有人认领：卡点行本身不写（lib/project/blocker.ts 认领）
+    // 已在处理中的卡点再有人认领：卡点行本身不写（lib/biz-core/blocker.ts 认领）
     await prisma.entBlockerClaim.create({ data: { blockerId: b.id, userId: 销管.id } });
     await prisma.entBlockerLog.create({ data: { blockerId: b.id, userId: 销管.id, action: "claim", toUserId: 销管.id } });
     await 该变("认领");

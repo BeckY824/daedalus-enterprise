@@ -11,13 +11,13 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
-import { 分类文字 } from "@/lib/enterprise/channel-main-core";
+import { 分类文字 } from "@/lib/biz-core/channel-main-core";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "main-channels-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});");
-  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "export const saveMainChannel=async x=>{(window.__存=window.__存||[]).push(x);return{ok:true}},toggleMainChannel=async()=>({ok:true}),deleteMainChannel=async()=>({ok:true}),listChannelFunnel=async()=>[];");
+  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "export const setChannelBalanceLine=async()=>({ok:true});export const saveMainChannel=async x=>{(window.__存=window.__存||[]).push(x);return{ok:true}},toggleMainChannel=async()=>({ok:true}),deleteMainChannel=async()=>({ok:true}),listChannelFunnel=async()=>[];");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

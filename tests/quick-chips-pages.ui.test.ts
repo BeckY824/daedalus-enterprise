@@ -1,4 +1,5 @@
 /** 常用筛选胶囊摆进真的客户页、项目页（T-0860 返修）：筛的那一下表格不动、「列」不掉行；停用的老值能存能套；看不到的负责人跳过；久未跟进和手动选同一个地址；慢取不冲掉刚做的 */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
@@ -236,7 +237,7 @@ it("项目标签候选慢：等的时候点了「重置」或改了别的筛选�
   const 二 = await 开({ 页: "projects", 胶囊 });
   await 点(二.page, "标签组");
   await 二.page.getByRole("combobox", { name: "负责人" }).click();
-  await 二.page.locator(".ant-select-item-option", { hasText: "小李" }).click();
+  await 选到(二.page, 二.page.getByRole("combobox", { name: "负责人" }), "小李");
   await expect.poll(async () => (await 地址(二.page)).ownerId).toBe("u2");
   await 放(二.page);
   const 址 = await 地址(二.page);

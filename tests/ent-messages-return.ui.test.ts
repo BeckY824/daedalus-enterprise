@@ -33,18 +33,18 @@ const plugin: Plugin = { name: "messages-return", setup(b) {
   // 发货待办挂真的页面组件，只桩掉它读服务端的几处
   const 发货桩: [RegExp, string][] = [
     [/lib\/auth$/, "export const 岗位登录人=async()=>null;export const requireUser=async()=>({id:'me'});"],
-    [/enterprise\/org$/, "export const 权限组织=async()=>({});"],
+    [/(enterprise|biz-core)\/org$/, "export const 权限组织=async()=>({});"],
     [/enterprise\/finance-people$/, "export const 能办=()=>true;export const 能看发货待办=()=>true;"],
     [/finance-board\/switch$/, "export const 财务板块开着=()=>true;"],
     [/finance-board\/shipment-read$|^@\/packs\/finance\/lib\/board\/shipment-read$/, "export const 岗位发货单们=async()=>[];"],
     [/finance-board\/stop-notice$|^@\/packs\/finance\/lib\/board\/stop-notice$/, "export const 我的停下通知=async()=>[];"],
     [/^\.\/StopNotices$|^@\/packs\/finance\/ui\/shipping\/StopNotices$/, "export default function StopNotices(){return null}"],
     [/^\.\/ShipList$|^@\/packs\/finance\/ui\/shipping\/ShipList$/, "export default function ShipList(){return <div style={{height:2400}}>内容</div>}"],
-    [/enterprise\/status-dict-read$/, "export const 页面状态选项=async()=>[];"],
+    [/(enterprise|biz-core)\/status-dict-read$/, "export const 页面状态选项=async()=>[];"],
   ];
   for (const [filter, code] of 发货桩) b.onResolve({ filter }, (a) => (/shipping[\\/]page\.tsx$/.test(a.importer) ? { path: a.path, namespace: "stub", pluginData: code } : undefined));
   stub(/^next\/link$/, "import React from 'react';import {走} from 'next/navigation';export default React.forwardRef(function L({prefetch,href,onClick,...p},r){return <a ref={r} {...p} href={href} onClick={(e)=>{onClick?.(e);e.preventDefault();走(href)}}/>});export const useLinkStatus=()=>({pending:false});");
-  stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts", `
+  stub(/notice-actions$/, 补全动作桩("src/actions/notice-actions.ts", `
     import { 消息类别们, 通知类别 } from '@/lib/enterprise/notice-category';
     const 现况of=(r)=>window.__办[r.id]??{态:r.放弃项目?'要办':'只看'};
     export const 读消息页=async(问={})=>{
@@ -88,7 +88,7 @@ beforeAll(async () => {
     import MessagesView from '@/app/(app)/messages/MessagesView';
     import ShippingPage from '@/app/(app)/shipping/page';
     function 发货(){const [树,set树]=useState(null);useEffect(()=>{ShippingPage().then(set树)},[]);return 树}
-    import { 读消息页 } from '@/app/(app)/notice-actions';
+    import { 读消息页 } from '@/actions/notice-actions';
     function 消息(){
       const c=useSearchParams().get('c')||undefined; const [首,set首]=useState(null);
       useEffect(()=>{读消息页({看:c}).then(set首)},[]);

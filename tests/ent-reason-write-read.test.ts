@@ -13,18 +13,18 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
-import { 指纹 } from "@/lib/enterprise/ai-judge";
-import { 留痕号 } from "@/lib/enterprise/reason-class-read";
-import { 重算客户状态, 重复线索名们, 重复线索id, 重复线索不算 } from "@/lib/enterprise/cust-status-auto-db";
-import { 线索流失细分 } from "@/lib/enterprise/lost-split";
+import { 指纹 } from "@/lib/biz-core/ai-judge";
+import { 留痕号 } from "@/lib/biz-core/reason-class-read";
+import { 重算客户状态, 重复线索名们, 重复线索id, 重复线索不算 } from "@/lib/biz-core/cust-status-auto-db";
+import { 线索流失细分 } from "@/lib/biz-core/lost-split";
 import { 读公海底数 } from "@/packs/channels/lib/channel-dash-db";
-import { 核手填原因, 原因门槛of } from "@/lib/enterprise/reason-text";
+import { 核手填原因, 原因门槛of } from "@/lib/biz-core/reason-text";
 import { 认放弃原因, 走判无效话, 认手填放弃 } from "@/lib/enterprise/lead-giveup-core";
-import { 保留回收原因话, 已撤回收原因话 } from "@/lib/enterprise/dict-kinds";
+import { 保留回收原因话, 已撤回收原因话 } from "@/lib/biz-core/dict-kinds";
 import { 终止项目进程 } from "@/app/(app)/projects/actions";
 import { TOOLS } from "@/lib/agent/tools";
 import { getBusiness } from "@/lib/business";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 
 const 基 = 1_800_000_000_000; // 固定毫秒常量
 let 销售: string, 客户: string;

@@ -3,7 +3,7 @@
 import { Fragment, useRef, useState } from "react";
 import { Button, Card, Input, Space, Tag, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
-import { 字典项, 结果 } from "./project-shared";
+import { 字典项, 结果 } from "@/components/settings/project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 真回车 } from "@/lib/enter-key";
 

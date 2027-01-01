@@ -7,8 +7,8 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 const 态 = vi.hoisted(() => ({ user: { id: "", name: "测试销售甲", email: "s1@x", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 态.user }));
-vi.mock("@/lib/report-run", async (原) => {
-  const 模 = await 原<typeof import("@/lib/report-run")>();
+vi.mock("@/lib/agent/report-run", async (原) => {
+  const 模 = await 原<typeof import("@/lib/agent/report-run")>();
   return {
     ...模,
     runQuery: async (spec: { metric: string }, ...rest: unknown[]) => {
@@ -24,7 +24,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOLS } from "@/lib/agent/tools";
 
 afterAll(async () => { vi.unstubAllEnvs(); vi.useRealTimers(); await prisma.$disconnect(); });

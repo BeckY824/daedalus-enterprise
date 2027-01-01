@@ -6,9 +6,9 @@
  *   - 没挂线的总管理 = 系统管理员 → 照旧；销售管理的虚线下属本来就不在转让名单里，照旧不能。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
-import { 能转让项目, 能转让客户, 能放回公海, 能放回客户公海, 能管公海, 转让为什么不给, 虚线上级只读转让话, 非上级不能转让话, 虚线上级只读改派 } from "@/lib/enterprise/permissions";
-import { 条线范围of } from "@/lib/enterprise/line-viewer";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
+import { 能转让项目, 能转让客户, 能放回公海, 能放回客户公海, 能管公海, 转让为什么不给, 虚线上级只读转让话, 非上级不能转让话, 虚线上级只读改派 } from "@/lib/biz-core/permissions";
+import { 条线范围of } from "@/lib/biz-core/line-viewer";
 
 type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null; dottedManagerId?: string | null };
 const 组织of = (们: 行[]): 组织 =>

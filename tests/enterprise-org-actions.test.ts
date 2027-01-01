@@ -13,15 +13,15 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => mocks.企业版 }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 建部门, 改部门, 删部门, 设成员, 设规则, 设不管设置, 设系统管理员 } from "@/app/(app)/settings/org-actions";
-import { 读组织, 系统管理员标记键 } from "@/lib/enterprise/org";
-import { 是系统管理员, 能进设置 } from "@/lib/enterprise/permissions";
-import { 条线的线 } from "@/lib/enterprise/line-viewer";
-import { 规则, 规则开着 } from "@/lib/enterprise/rules";
+import { 读组织, 系统管理员标记键 } from "@/lib/biz-core/org";
+import { 是系统管理员, 能进设置 } from "@/lib/biz-core/permissions";
+import { 条线的线 } from "@/lib/biz-core/line-viewer";
+import { 规则, 规则开着 } from "@/lib/biz-core/rules";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 
 let 老板: string;

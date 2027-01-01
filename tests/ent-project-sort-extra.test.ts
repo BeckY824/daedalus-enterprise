@@ -12,14 +12,14 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ 藏: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/enterprise/field-perm", async (原) => ({ ...(await 原<object>()), 字段权限of: async () => (名: string) => (名 === "商机金额" && mocks.藏 ? "藏" : "改") }));
+vi.mock("@/lib/biz-core/field-perm", async (原) => ({ ...(await 原<object>()), 字段权限of: async () => (名: string) => (名 === "商机金额" && mocks.藏 ? "藏" : "改") }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
-import { 企业版字典, 阶段们 } from "@/lib/project/stage-dict";
+import { 企业版字典, 阶段们 } from "@/lib/project-core/stage-dict";
 import { 进程位of, 排序句, 金额能按列排, 新排序页ids } from "@/lib/project/sort-extra";
 import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
 

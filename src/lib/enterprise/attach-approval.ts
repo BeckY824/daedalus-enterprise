@@ -16,24 +16,24 @@
  * 批准 / 拒绝也去掉了（T-0554），审批人那边没有入口；
  * 没审完的申请由钟上每分钟的 关闭未审完挂靠 自动关掉（状态「挂靠已取消」）并通知申请人一句；超时转上级、批准 / 升级通知停发。
  *
- * （以下是取消前的口径，留作存量说明）超时转上级挂在夜扫那个钟上（lib/project/nightly.ts），每分钟看一眼；切换视图里跳过；任何错只记日志，从不往外抛。
+ * （以下是取消前的口径，留作存量说明）超时转上级挂在夜扫那个钟上（lib/flows/nightly.ts），每分钟看一眼；切换视图里跳过；任何错只记日志，从不往外抛。
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织, 权限组织 } from "./org";
-import { 直属上级of, type 组织 } from "./org-core";
+import { 读组织, 权限组织 } from "@/lib/biz-core/org";
+import { 直属上级of, type 组织 } from "@/lib/project-core/org-core";
 import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
-import { 通知里的客户名, 撞的写法 } from "./notice-mask";
-import { 名字打码器, 按客户打过码 } from "./name-mask";
+import { 通知里的客户名, 撞的写法 } from "@/lib/biz-core/notice-mask";
+import { 名字打码器, 按客户打过码 } from "@/lib/biz-core/name-mask";
 import { getSetting } from "@/lib/settings";
-import { 视图中跳过 } from "./view-as";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "./customer-readonly-card";
-import { 能领公海, type 谁 } from "./permissions";
-import { 挂靠进公海状态 } from "@/lib/owner-log-db";
-import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "./phone-mask";
+import { 能领公海, type 谁 } from "@/lib/biz-core/permissions";
+import { 挂靠进公海状态 } from "@/lib/biz-core/owner-log-db";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 export const 挂靠超时小时 = 24;

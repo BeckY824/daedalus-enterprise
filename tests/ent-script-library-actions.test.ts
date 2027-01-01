@@ -19,10 +19,10 @@ vi.mock("@/lib/business", async (原) => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 注入授权读取 } from "@/lib/capability";
 import { 清能力缓存, 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
-import { 读组织于 } from "@/lib/enterprise/org";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 查待确认 } from "@/packs/coach/lib/recording-star";
 import { 读话术库角色, 存话术库角色, 话术库默认角色 } from "@/packs/coach/lib/script-roles";
 import { 存话术库名单, 存新话术 } from "@/packs/coach/ui/script-library/actions";

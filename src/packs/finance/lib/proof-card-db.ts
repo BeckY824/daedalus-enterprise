@@ -5,24 +5,24 @@
  */
 import { 读附件, 读人员 } from "@/lib/pack-read";
 import { 发票补充们, 重号话们 } from "@/packs/finance/lib/board/proof-extra";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 原件拿得到 } from "@/packs/finance/lib/board/invoice-file";
-import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { businessDayjs } from "@/lib/business-clock";
-import type { 组织 } from "@/lib/enterprise/org-core";
-import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import { 能看凭证, 能写发票, 能传回款凭证, 能确认回款, 能撤销回款确认, 口径 } from "@/packs/finance/lib/proof-db";
-import { 凭证开着 } from "@/lib/project/proof-switch";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 已开票合计of, 回款已确认, 还欠凭证, 确认后能改发票, 结算确认后不能改发票话 } from "@/lib/project/proof-rules";
-import { 核对话of, type 凭证卡数据, type 发票卡条, type 回款凭证项 } from "@/lib/project/proof-card";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 已开票合计of, 回款已确认, 还欠凭证, 确认后能改发票, 结算确认后不能改发票话 } from "@/lib/project-core/proof-rules";
+import { 核对话of, type 凭证卡数据, type 发票卡条, type 回款凭证项 } from "@/lib/biz-core/proof-card";
 import type { 合同项目 } from "@/lib/project/contracts-db";
-import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
+import { 发票识别开着 } from "@/lib/project-core/invoice-ocr-switch";
 import { 外贸项目 } from "@/lib/project/foreign-line";
 import { 到账截图开着 } from "@/lib/project/receipt-ocr-switch";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 最近改金额们 } from "@/packs/finance/lib/invoice-change";
 
 const prisma = 包库("财务");

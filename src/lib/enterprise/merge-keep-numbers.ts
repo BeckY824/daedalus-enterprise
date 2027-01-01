@@ -5,7 +5,7 @@
  */
 import { 分段查 } from "@/lib/sql-chunk";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
-import { 内置号码种类, 验一行号码, 联系人号查重键, 号键变体 } from "./customer-v2";
+import { 内置号码种类, 验一行号码, 联系人号查重键, 号键变体 } from "@/lib/biz-core/customer-v2";
 import { 补的那行, 默认号种类 } from "./default-number";
 
 type 库 = PrismaClient | Prisma.TransactionClient;

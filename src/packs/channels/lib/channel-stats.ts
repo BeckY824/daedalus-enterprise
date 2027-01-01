@@ -26,8 +26,8 @@
  *   老板、总管理员看全部，别人只数自己和下属的。这个文件只管算，不管范围。
  */
 import type { 转化 } from "@/lib/stat-types";
-import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
-import { 项目在阶段, type 阶段字典 } from "@/lib/project/stage-dict";
+import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
+import { 项目在阶段, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import {
   产出比 as 层产出比, 产出比分布数, 进累计成交, 判定已落定, 合并渠道数, 按币种合计, 是有效线索 as 层有效线索, 最远阶段 as 层最远阶段,
   有效线索格, 市场合格率 as 层市场合格率, SQL有效率 as 层SQL有效率, 渠道列表数, 渠道转化, 消耗投入 as 层消耗投入, 运营天数 as 层运营天数,
@@ -57,7 +57,7 @@ export function 能管渠道(org: 组织, 我: { id: string; role: string }): bo
 }
 export const 不能管渠道 = "只有系统管理员、市场管理能新建、编辑、停用、删除渠道，别的角色只能看";
 
-export { 项目算哪个渠道, 全称上限, 全称分隔, 拼全称, 拆来源 } from "@/lib/enterprise/channel-name";
+export { 项目算哪个渠道, 全称上限, 全称分隔, 拼全称, 拆来源 } from "@/lib/biz-core/channel-name";
 
 /**
  * 产出比的平均值 / 最高值 / 最低值三列（10-29 P16 打开）：摆在「投入产出比」后面，抽屉统计里也有。
@@ -89,7 +89,7 @@ export const 到达口径键: readonly 名单键[] = ["关联商机", "关联订
  * 全部 = null 不带
  */
 export type 名单时段 = { createdFrom?: string; createdTo?: string } | null | undefined;
-/** 分档的数是「这段时间新建的」，不含补建的项目（project/system-created.ts）：带了时段就再带 onlyNew=1，列表、公海页同样排掉，点进去条数对得上 */
+/** 分档的数是「这段时间新建的」，不含补建的项目（project-core/system-created.ts）：带了时段就再带 onlyNew=1，列表、公海页同样排掉，点进去条数对得上 */
 const 带时段 = (q: URLSearchParams, 时段: 名单时段) => {
   if (时段?.createdFrom) q.set("createdFrom", 时段.createdFrom);
   if (时段?.createdTo) q.set("createdTo", 时段.createdTo);
@@ -246,23 +246,27 @@ export function 是消耗(kind: string | null | undefined): boolean {
 /** 从一笔笔投入里留下消耗。产出比、当前投入、看板投入、CPL 都先过这一道。算法在 review/metrics.ts */
 export const 消耗投入: <T extends { kind?: string | null }>(行: readonly T[]) => T[] = 层消耗投入;
 
+type 余额行 = { amount: number; currency: string; kind?: string | null; date: Date };
+
 /**
- * 余额 = 充值合计 − 消耗合计，按币种，两位小数。某一币种两边相抵是 0 也留下（0 是数，不是没这笔账）。
- * 阶段 1 只给纯函数，不接界面。能力注册表 src/lib/capability.ts 由 L3 交；交之前新入口认企业版()，这里不读环境变量
- * （客户端组件也 import 这个文件）。没标种类的老行算在消耗里。
+ * 余额 = 充值合计 − 消耗合计，按币种，两位小数；只减这个币种第一笔充值那天起的消耗（T-1135）。
+ * 没录过充值的币种不出数。相抵是 0 也留下（0 是数，不是没这笔账）。没标种类的老行算在消耗里。
  */
-export function 渠道余额(行: { amount: number; currency: string; kind?: string | null }[]): 币种合计[] {
-  const 充 = 合计(行.filter((x) => x.kind === "充值"));
-  const 耗 = 合计(消耗投入(行));
-  const 币种们 = [...new Set([...充.map((x) => x.币种), ...耗.map((x) => x.币种)])];
-  return 币种们
-    .map((币种) => ({ 币种, 合计: 分((充.find((x) => x.币种 === 币种)?.合计 ?? 0) - (耗.find((x) => x.币种 === 币种)?.合计 ?? 0)) }))
+export function 渠道余额(行: 余额行[]): 币种合计[] {
+  const 充值行 = 行.filter((x) => x.kind === "充值");
+  return 合计(充值行)
+    .map(({ 币种, 合计: 充 }) => {
+      const 首充 = Math.min(...充值行.filter((x) => x.currency === 币种).map((x) => x.date.getTime()));
+      const 耗 = 合计(消耗投入(行).filter((x) => x.currency === 币种 && x.date.getTime() >= 首充));
+      return { 币种, 合计: 分(充 - (耗[0]?.合计 ?? 0)) };
+    })
     .sort((a, b) => b.合计 - a.合计);
 }
 
-/** 余额预警：某一币种余额低于这条线就列出来。线不给 = 0，花超了才算，刚好花完（0）不算。不接界面 */
-export function 余额预警(行: { amount: number; currency: string; kind?: string | null }[], 线 = 0): 币种合计[] {
-  return 渠道余额(行).filter((x) => x.合计 < 线);
+/** 余额预警：渠道自己的线和币种比，低于才算，等于不算；没设线、这个币种没充过值都不算 */
+export function 余额预警(行: 余额行[], 线: number | null | undefined, 线币种: string | null | undefined): 币种合计[] {
+  if (线 == null) return [];
+  return 渠道余额(行).filter((x) => x.币种 === 线币种 && x.合计 < 线);
 }
 
 /** CPL = 消耗金额 ÷ 线索数，两位小数。线索数不是正数时返回 null，不返回 Infinity / NaN */

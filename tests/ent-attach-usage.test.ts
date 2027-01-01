@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 注入授权读取 } from "@/lib/capability";
 import { 能看附件占比, 附件占比键, 读附件占比, 汇总附件占比, 文件类型of, 附件占比没开, 只有系统管理员能看附件占比, 无部门名, 未知人名 } from "@/lib/enterprise/attach-usage";

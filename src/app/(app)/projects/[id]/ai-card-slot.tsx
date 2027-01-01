@@ -4,7 +4,7 @@ import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 新功能开着 } from "@/lib/capability";
 import { requireUser } from "@/lib/auth";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 
 /**
  * 项目详情「AI 复盘」/「战前速览」入口按钮（1213A）：由两个 page.tsx（服务端）按 load.ts 算好的 AI卡入口（只看数据：企业版、创建人只读、露客户 / 露沟通、项目结没结束）

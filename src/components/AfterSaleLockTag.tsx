@@ -1,6 +1,6 @@
 import { Tag } from "antd";
 import { LockOutlined } from "@/components/icons";
-import { 售后回访名, 交付结清要售后回访话 } from "@/lib/project/follow-needs-project-text";
+import { 售后回访名, 交付结清要售后回访话 } from "@/lib/project-core/follow-needs-project-text";
 
 /**
  * 售后回访（11-25，E-283）：交付结清的项目上记沟通时那颗锁着的「售后回访」标——不用另勾、也去不掉（标记跟着项目定，第十节第 11 条）。

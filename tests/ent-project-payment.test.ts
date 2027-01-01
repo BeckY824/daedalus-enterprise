@@ -12,15 +12,15 @@
 import { afterAll, describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ 金额锁了: false }));
-vi.mock("@/lib/enterprise/field-perm", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/field-perm")>();
+vi.mock("@/lib/biz-core/field-perm", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/field-perm")>();
   return { ...m, 字段权限of: async () => (名: string) => (mocks.金额锁了 && 名 === "商机金额" ? "看" : "改") };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 规整回款, 当前回款, 记回款, 删回款, 列回款, 合同附件后推进, 单笔上限 } from "@/packs/finance/lib/payment-db";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 let 乙: { id: string; role: string }, 丙: { id: string; role: string }, 项目id: string;

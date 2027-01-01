@@ -11,14 +11,14 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 标无效客户 } from "@/app/(app)/pool/actions";
 import { 归原因 } from "@/lib/enterprise/reason-class-run";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 读公海类别 } from "@/lib/enterprise/reason-class-edit";
 import { 别线客户页 } from "@/app/(app)/customers/[id]/pool-line-gate";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 
 const 句 = "客户今年预算没批下来，明年再联系看看";
 const 基 = 1_800_000_000_000; // 固定毫秒常量

@@ -1,5 +1,5 @@
 /**
- * 线索流失拆项目合并 / 重复线索第二段（P-界面-66）：数据页线索瀑布、结局分布、项目详情、看板卡片小字接上 lib/enterprise/lost-split.ts。
+ * 线索流失拆项目合并 / 重复线索第二段（P-界面-66）：数据页线索瀑布、结局分布、项目详情、看板卡片小字接上 lib/biz-core/lost-split.ts。
  *   - 瀑布（项目现在 / 项目一段）的项目合并、重复线索两项 = 结局分布拆出的两个数 = 看板两列的数（同一批造数，造数同 ent-board-lost-split.test.ts）
  *   - 剩下的里有无效终判的算判无效（同拆列前，不看时间对不对得上：旧终判、容差外、closedAt 空的老数据照算判无效，P-界面-66 不改历史）
  *   - 库里先按 细分候选行 筛再判，和把全部线索流失交 线索流失细分详 判的结果一样
@@ -19,11 +19,11 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 线索流失细分详, 细分候选行, 归列容差毫秒 } from "@/lib/enterprise/lost-split";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 线索流失细分详, 细分候选行, 归列容差毫秒 } from "@/lib/biz-core/lost-split";
 import { 读项目列表 } from "@/lib/project/list";
 import { 看板分列, 流失细分列键, 卡片小字, 拆出的流失of, type 看板卡片 } from "@/lib/project/board";
-import { 字典of, 带流失细分 } from "@/lib/project/stage-dict";
+import { 字典of, 带流失细分 } from "@/lib/project-core/stage-dict";
 import { 项目现在, 项目一段, type 线索节点格 } from "@/packs/board/ui/overview/project-stats";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 

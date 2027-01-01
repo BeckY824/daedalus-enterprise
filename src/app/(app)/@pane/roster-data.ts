@@ -7,28 +7,28 @@ import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-
 import { requireUser } from "@/lib/auth";
 import { FOLLOW_TYPE_MAP } from "@/lib/constants";
 import { 有规矩 } from "@/lib/house-rules";
-import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
+import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
 import { getBusiness } from "@/lib/business";
 import { 读名单项目 } from "@/lib/project/list";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 北京今天零点, 排候选, 本周要跟上限, 项目候选上限 } from "@/lib/roster-week";
-import { 名单下一步 } from "@/lib/project/roster-next";
-import { 进行中有下一步, 下一步有效时刻 } from "@/lib/project/next-step-time";
+import { 名单下一步 } from "@/lib/project-core/roster-next";
+import { 进行中有下一步, 下一步有效时刻 } from "@/lib/project-core/next-step-time";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 字典of } from "@/lib/project/stage-dict";
-import { 页面字典 } from "@/lib/enterprise/dict";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 字典of } from "@/lib/project-core/stage-dict";
+import { 页面字典 } from "@/lib/biz-core/dict";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";
-import { 拼地址 } from "@/lib/enterprise/customer-v2";
-import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 拼地址 } from "@/lib/biz-core/customer-v2";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
-import { 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
-import { 别线沟通给看, 收起话 } from "@/lib/enterprise/pool-line-scope";
+import { 被遮的沟通们 } from "@/lib/biz-core/market-view-db";
+import { 别线沟通给看, 收起话 } from "@/lib/biz-core/pool-line-scope";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
 import type { ProjectRosterData } from "@/components/ProjectRoster";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 组尺, 认组, 数各组, 分组取数 } from "./roster-group";
 
 /** 名单上一行要读的客户字段（名单本身和「本周要跟」共用） */
@@ -103,7 +103,7 @@ async function 客户名单数据未打码(): Promise<{ data: CustomerRosterData
   const 企业 = 有规矩("首页和外壳");
   /*
     公海不进这张名单（P-看-03「公海只在公海页签出现」，11-11 实点：总数和「全部」混进公海、「我的」从 50 位里筛成空）：
-    总数 = 客户列表「客户」页签那个数（lib/pool-db.ts 客户页签数 的非公海；这里直接数非公海（scope-sql 看得到的非公海数），不数公海那头：
+    总数 = 客户列表「客户」页签那个数（lib/enterprise/pool-db.ts 客户页签数 的非公海；这里直接数非公海（scope-sql 看得到的非公海数），不数公海那头：
     回避名单过上限的销售数公海要 0.2–0.5 s，每次进详情都吃一下，11-22 切页卡顿调研），行的条件 = 客户列表不筛时的条件（query.ts 客户筛选条件），
     「我的」另取自己负责的最近 50 位，不在「全部」那 50 位里再筛
   */

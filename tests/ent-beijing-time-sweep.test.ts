@@ -9,13 +9,13 @@ import { 认时间, 清洗 } from "@/lib/enterprise-import/clean";
 import { 认日期 } from "@/lib/import/plan";
 import { 运营天数 } from "@/packs/channels/lib/channel-stats";
 import { 排导入, type 导入用员工 } from "@/packs/channels/lib/channel-import";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 import { 对方当地 } from "@/lib/country-time";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
 import { 北京日期 } from "@/lib/team-pricing";
 import type { 原始记录, 映射 } from "@/lib/enterprise-import/types";
 
-vi.mock("@/app/(app)/notice-actions", () => ({}));
+vi.mock("@/actions/notice-actions", () => ({}));
 
 const 原TZ = process.env.TZ;
 const 时区们 = ["Europe/London", "Asia/Shanghai", "America/New_York"];

@@ -7,12 +7,12 @@
  * 字段增删改和值的存取在 fee-fields-admin.ts / fee-values.ts
  */
 import { 包库, type 包库型 } from "@/lib/pack-db";
-import { getSetting } from "@/lib/settings";
+import { getSetting, 读设置原文 } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 设其他费用已迁出镜像 } from "@/packs/finance/lib/fee-other-mirror";
 import { 业务角色 } from "@/lib/role-policy";
-import { 开票比分母, type 可开票算法, type 费用扣口径 } from "@/lib/project/invoice-amount";
+import { 开票比分母, type 可开票算法, type 费用扣口径 } from "@/lib/project-core/invoice-amount";
 
 const prisma = 包库("财务");
 
@@ -58,9 +58,9 @@ export type 费用库 = Pick<包库型<"财务">, "setting" | "entCustomFeeField
 
 /** 存着的设置（没存过 = null）；不看开关，设置页用 */
 export async function 读已存算法设置(db: 费用库 = prisma): Promise<算法设置 | null> {
-  const 行 = await db.setting.findUnique({ where: { key: 算法设置键 } });
-  if (!行) return null;
-  try { return 规整算法设置(JSON.parse(行.value)); } catch { return null; }
+  const 行 = await 读设置原文(算法设置键, db);
+  if (行 === null) return null;
+  try { return 规整算法设置(JSON.parse(行)); } catch { return null; }
 }
 
 export type 算法包 = { 算法: 可开票算法; /** 算法里真在减的自定义字段（启用 + 勾了），按设置里的顺序；算式文字、明细用 */ 字段们: { id: string; name: string }[]; 值of: (项目id: string) => { 字段Id: string; 金额: number | null; 币种: string }[] | undefined };
@@ -109,9 +109,9 @@ const 标记有效 = (v: unknown): boolean => !!v && typeof v === "object" && ty
 export async function 其他费用已迁出(db?: Pick<包库型<"财务">, "setting">): Promise<boolean> {
   if (!结算开着()) return false;
   if (db) {
-    const 行 = await db.setting.findUnique({ where: { key: 其他费用迁出标记键 } });
-    if (!行) return false;
-    try { return 标记有效(JSON.parse(行.value)); } catch { return false; }
+    const 行 = await 读设置原文(其他费用迁出标记键, db);
+    if (行 === null) return false;
+    try { return 标记有效(JSON.parse(行)); } catch { return false; }
   }
   return 标记有效(await getSetting<unknown>(其他费用迁出标记键));
 }

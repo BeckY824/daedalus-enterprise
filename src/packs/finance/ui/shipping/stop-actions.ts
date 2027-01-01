@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser, 岗位登录人 } from "@/lib/auth";
-import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import { 知道停下了 } from "@/packs/finance/lib/board/stop-notice";
 import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 

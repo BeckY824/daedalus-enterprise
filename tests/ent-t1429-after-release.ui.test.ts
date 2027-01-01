@@ -5,7 +5,7 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser, bundle: string;
-const 名们 = ["撤销已发货动作", "客户退回动作", "撤销备好动作", "货已备好动作", "安排发车动作", "只存货动作", "需要发货动作", "改发货申请动作", "再提发货动作", "改完再提动作", "撤回发货动作", "财务撤回放行动作", "取消发货动作", "请代办动作", "填自提时间动作", "签收动作", "开通前已发货动作", "退回开通前已发货动作", "放行摆数动作", "放行发货动作", "点已发货动作"];
+const 名们 = ["撤销已发货动作", "撤销已签收动作", "客户退回动作", "撤销备好动作", "货已备好动作", "安排发车动作", "只存货动作", "需要发货动作", "改发货申请动作", "再提发货动作", "改完再提动作", "撤回发货动作", "财务撤回放行动作", "取消发货动作", "请代办动作", "填自提时间动作", "签收动作", "开通前已发货动作", "退回开通前已发货动作", "放行摆数动作", "放行发货动作", "点已发货动作"];
 const plugin: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fx", pluginData: code }));
   stub(/^next\/navigation$/, "const r={refresh(){},push(){},prefetch(){}};export const useRouter=()=>r;export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");

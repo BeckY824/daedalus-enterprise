@@ -1,9 +1,9 @@
 "use client";
 
 import { useSaved } from "@/lib/settings-draft";
-import { CardSave } from "./SaveBar";
-import { 规则名话 } from "@/lib/enterprise/rules-table";
-import { useSettingsNote } from "./InlineNote";
+import { CardSave } from "@/components/settings/SaveBar";
+import { 规则名话 } from "@/lib/biz-core/rules-table";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -13,7 +13,7 @@ import { Button, Card, InputNumber, Segmented, Switch, Tag } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收暂停动作, type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
 // lead-assign 那边连着库，这里只拿类型
-import type { 参与状态 } from "@/lib/enterprise/lead-assign";
+import type { 参与状态 } from "@/lib/biz-core/lead-assign";
 import type { 回收次数 } from "@/lib/enterprise/recycle-cap";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";

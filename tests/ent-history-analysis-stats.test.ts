@@ -9,7 +9,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
-import { 不算历史分析, 历史分析来源, 历史分析留痕人, 补建创建人, 来源字 } from "@/lib/project/system-created";
+import { 不算历史分析, 历史分析来源, 历史分析留痕人, 补建创建人, 来源字 } from "@/lib/project-core/system-created";
 
 let 王: { id: string }, 李: { id: string }, 客户: { id: string }, 公海客户: { id: string };
 

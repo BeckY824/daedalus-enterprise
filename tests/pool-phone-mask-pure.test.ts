@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { 公海打码号, 公海打码文字, 公海打码行, 是公海码 } from "@/lib/pool-phone-mask";
 import { 认回打码号 } from "@/lib/phone";
-import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 
 describe("公海号码打码规则（E-628 三）", () => {
   it("手机：前 3 后 4", () => {

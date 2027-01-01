@@ -6,17 +6,17 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "S
 vi.mock("@/lib/attachment-upload", () => ({ 传附件: async () => ({ ok: false, error: "网络断了" }), 预备附件: () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/project/after-create-assign", async (原) => {
-  const m = await 原<typeof import("@/lib/project/after-create-assign")>();
+vi.mock("@/lib/flows/after-create-assign", async (原) => {
+  const m = await 原<typeof import("@/lib/flows/after-create-assign")>();
   return { ...m, 建好再分: (...a: Parameters<typeof m.建好再分>) => { if (mocks.分配坏-- > 0) throw new Error("分配这步断了"); return m.建好再分(...a); } };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 记下名片原图 } from "@/lib/card-scan/originals";
 import { 存名片原图 } from "@/components/proposal-attach-upload";

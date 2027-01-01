@@ -10,7 +10,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩, 项目移交桩 } from "./helpers/action-stubs";
 import { 本人改公海话, 本人改沟通项目话, 本人改沟通过时话 } from "@/lib/enterprise/follow-edit-text";
 import { 北京日期 } from "./helpers/beijing-date";
-import { 必填叫法, 必填项名们 } from "@/lib/project/required";
+import { 必填叫法, 必填项名们 } from "@/lib/biz-core/required";
 /* 10-27 会议：企业版项目详情两栏——左边干活的（节点、沟通、卡点），右边资料（项目、交付、项目组、提成、节点变更）；
    「记一条沟通」是主按钮；窄于 630 的容器退一栏。开关关闭时照原来一列摆、960 宽、没有提成和「记一条沟通」主按钮。
    P11 commit #3：三个竖条——应用导航 | 中栏项目名单（ProjectRoster，照客户记录页）| 项目详情，见文末「三栏」那几条 */
@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   // 教练主题（11-17）的动作：服务端那串（prisma、通知）进不了浏览器包
   stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f,认可回复动作=f,撤回认可动作=f,改一句动作=f;");
   for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, ""));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(u){window.__push=u;window.__走时记号=window.__在离开?.(location.pathname)},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "/* 顺序同真的 next/link：a 自己的 onClick 里就跳，外层冒泡再拦来不及 */export default function L({prefetch,onClick,...p}){return <a {...p} onClick={e=>{onClick&&onClick(e);if(!window.__跳||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();window.__跳.push(p.href)}}/>}");
@@ -33,7 +33,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   stub(/contract-actions$/, 补全动作桩("src/app/(app)/projects/[id]/contract-actions.ts", ""));
   stub(/proof-actions$/, 补全动作桩("src/packs/finance/ui/projects/id/proof-actions.ts", ""));
   stub(/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
-  stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,卡点登记料Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
+  stub(/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,卡点登记料Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=async(...a)=>{(window.__身份存||=[]).push(a);return{ok:true}},解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=async(...a)=>{(window.__角色存||=[]).push(a);return{ok:true}},解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
@@ -46,7 +46,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';import {原因手写Provider} from '@/components/ReasonWriteGate';    import ProjectDetail from '@/app/(app)/projects/[id]/ProjectDetail';import ProjectRoster from '@/components/ProjectRoster';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';
+    import {合并桥} from '@/components/customer/merge-bridge';import {原因手写Provider} from '@/components/ReasonWriteGate';    import ProjectDetail from '@/app/(app)/projects/[id]/ProjectDetail';import ProjectRoster from '@/components/ProjectRoster';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {项目画像项,字典定义} from '@/lib/biz-core/dict-kinds';
     const root=createRoot(document.getElementById('root'));
     const 长='超长项目名字'.repeat(8), 串='X'.repeat(90);
     /* 11-01 权限只认业务角色：「项目转让」按 能转让 给（总管理 / 上级），fixture 里看的人能转让 */
@@ -588,7 +588,7 @@ for (const 宽 of [390, 1366]) {
       const 选运输中 = async () => {
         await 卡.getByRole("button", { name: "改物流状态", exact: true }).click();
         await 卡.getByRole("combobox", { name: "物流状态" }).waitFor();
-        await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运输中" }).click();
+        await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运输中" }).click(); // 单号空着会退回原值，不能用 选到
       };
       await 摆(null);
       await 卡.locator(".proj-stock-rows").waitFor();
@@ -644,7 +644,7 @@ it("刚存完物流单号、页面还没刷新回来就选运输中（11-26）�
     const 选运输中 = async () => {
       await 卡.getByRole("button", { name: "改物流状态", exact: true }).click();
       await 卡.getByRole("combobox", { name: "物流状态" }).waitFor();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运输中" }).click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运输中" }).click(); // 单号空着会退回原值，不能用 选到
     };
     await 摆(null);
     await 卡.locator(".proj-stock-rows").waitFor();
@@ -1637,8 +1637,7 @@ it.each([375, 1024, 1280, 1366])("新建沟通的卡点（11-19）%ipx：默认�
     await 窗.getByLabel("下一步计划").fill("周五前发报价单");
     const 记下 = 窗.getByRole("button", { name: /^保\s*存$/ });
     expect(await 记下.isDisabled()).toBe(false);
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "中度卡点" }).click();
+    await 选到(page, 类型, "中度卡点");
     const 影响 = 窗.getByRole("combobox", { name: "卡点影响" });
     const 原因 = 窗.getByRole("combobox", { name: "阻碍原因" });
     await 原因.waitFor();
@@ -1692,8 +1691,7 @@ it("记一条沟通的卡点（11-19）：选了类型、挑了原因再换回�
     await 类型.waitFor();
     await 选到(page, 类型, "重要卡点");
     const 原因 = 窗.getByRole("combobox", { name: "阻碍原因" });
-    await 原因.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await 选到(page, 原因, "价格");
     await page.keyboard.press("Escape");
     await 选到(page, 类型, "暂无卡点");
     expect(await 原因.count()).toBe(0);
@@ -2034,8 +2032,7 @@ it("T-1295 异常框选纠纷取消 / 作废、这单要财务确认留下多少
       const 框 = page.getByRole("dialog").filter({ hasText: "终止进程：进异常状态" });
       await 框.waitFor();
       for (const [类, 有] of [["纠纷取消", 要], ["项目停滞", false], ["作废", 要]] as const) {
-        await 框.getByRole("combobox", { name: "异常类别" }).click();
-        await page.locator(".ant-select-item-option-content:visible").getByText(类, { exact: true }).click();
+        await 选到(page, 框.getByRole("combobox", { name: "异常类别" }), new RegExp(`^${类}$`));
         await expect.poll(() => 框.getByText(话).count(), { message: `${要}·${类}`, timeout: 10_000 }).toBe(有 ? 1 : 0);
         expect(await 框.getByText("还有 2 批没发出，取消后会通知经手的人先停下。").count(), `批数·${要}·${类}`).toBe(有 ? 1 : 0);
       }
@@ -2537,8 +2534,7 @@ it("T-1752：项目页转让跨业务线出确认块，没选完点不了，选�
     await page.evaluate(() => { Reflect.set(window, "__跨位", [{ 客户id: "c1", 客户名: "客甲", 需确认: true, 四样: { 接手人线: "外贸" }, 对象: [{ 种: "项目", id: "p1", 原负责人: "qa", 原线: "内贸", 名: "项目甲" }] }]); (window as unknown as { __转: () => void }).__转(); });
     await page.locator(".page-head-a").getByRole("button", { name: "项目转让" }).click();
     const 窗 = page.getByRole("dialog").filter({ hasText: "项目转让" });
-    await 窗.getByRole("combobox", { name: "转给谁" }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: "接手乙" }).click();
+    await 选到(page, 窗.getByRole("combobox", { name: "转给谁" }), "接手乙");
     const 块 = 窗.getByTestId("cross-line");
     await 块.waitFor();
     const 确认 = 窗.getByRole("button", { name: /确认转让/ });
@@ -3505,6 +3501,23 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
     #402 实操：头一行字多时时间和 ⋮ 不折到第二行。11-25（方案-售后回访 第五节）起左边那段也不折：全站一行 + 省略号 + 悬停，
     放不下先省方式（再省发起、谁，最后提醒标），售后回访、阶段两块标不缩；手机（≤767）售后回访标排最前。390 / 768 / 1024 / 1199 / 1200 / 1240 / 1280 / 1440 / 1536 都不横滚（横滚 / 溢出类扫全宽）
   */
+  it.each([390, 1280])("沟通条目头一行 %ipx：售后回访、阶段、提醒三个标都在时提醒标完整；手机落到第二行，电脑仍一行", async (w) => {
+    const 条 = { id: "f3", type: "PHONE", method: "企业微信视频会议加屏幕共享演示", initiator: "客户主动发起联系", content: "跟进", occurredAt: new Date(1_791_000_000_000).toISOString(), who: "冯某某某", node: "交付结清", code: "FUL0001", 版本: "v", 售后回访: true, 提醒: { 级别: "拿捏", 文字: "下一步 11-24" } };
+    const { page, errors } = await 覆盖(w, { followUps: [条] }, 1_796_000_000_000);
+    try {
+      const 量 = await page.locator("#follow-f3 .proj-fu-l").evaluate((l) => {
+        const 盒 = (s: string) => l.querySelector(s)!.getBoundingClientRect();
+        const 标 = l.querySelector(".proj-fu-rem")!;
+        const r = 标.getBoundingClientRect();
+        return { 完整: 标.scrollWidth <= 标.clientWidth + 1 && r.right <= l.getBoundingClientRect().right + 1, 下一行: [".proj-fu-who", ".proj-fu-way", ".proj-fu-stage"].map((s) => r.top >= 盒(s).bottom - 1), 首行差: Math.abs(盒(".proj-fu-who").top - 盒(".proj-fu-way").top) };
+      });
+      expect(量.完整, "提醒标完整").toBe(true);
+      expect(量.下一行).toEqual(Array(3).fill(w === 390));
+      expect(量.首行差).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
   // 跨年：日期写全年份、宽约 50，标照样完整（T-1294）
   it.each([[390, false], [390, true], [768, false], [768, true], [1024, false], [1199, false], [1200, false], [1240, false], [1280, false], [1280, true], [1440, false], [1536, false]] as const)("沟通条目头一行 %ipx（跨年 %s）：带售后回访 + 发起 + 阶段（或提醒）字多也只占一行，放不下的「…」、悬停看全；标都完整，时间和 ⋮ 在这一行右边", async (w, 跨年) => {
     const 长方式 = "企业微信视频会议加屏幕共享演示";
@@ -4899,7 +4912,7 @@ it("T-0466 商机丢单：字典有「丢单原因」就能点选（390 / 1280 �
       await 框.getByRole("combobox", { name: "丢单原因" }).click();
       // 下拉还在展开时点会点空：等动画停了再点
       await page.waitForFunction(() => { const e = document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)"); return !!e && !/-(enter|appear)/.test(e.className) && e.getAnimations({ subtree: true }).every((a) => a.playState !== "running"); });
-      await page.locator(".ant-select-item-option").filter({ hasText: "选了别家" }).click();
+      await 选到(page, 框.getByRole("combobox", { name: "丢单原因" }), "选了别家");
       await expect.poll(() => 定.isDisabled(), { message: `宽 ${w} 选了原因，「确定」能点` }).toBe(false);
       expect(await page.evaluate(() => [...document.querySelectorAll(".ant-modal-content, .ant-modal-container, .pd-lost-reason")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5))).toBe(true);
       await 定.click();
@@ -5083,6 +5096,7 @@ describe("T-0755 财务项没齐时的提示", () => {
         const 格 = 框.getByLabel("签约日期");
         // 确认框开场动画走完、默认按钮拿到焦点了才点日期框：动画中途点开的日期面板会被盖住或被抢焦点收掉（T-1081）
         await expect.poll(() => page.evaluate(() => !document.querySelector(".ant-modal.ant-zoom-appear, .ant-modal.ant-zoom-enter") && !!document.activeElement?.closest(".ant-modal-confirm-btns"))).toBe(true);
+        await expect.poll(() => page.locator(".ant-picker-dropdown:visible").count()).toBe(0); // 上一次那块日历还在收起时，下面的 first() 会点到它，这次的日期就没填上
         await 格.click();
         const 今 = page.locator(".ant-picker-dropdown:visible .ant-picker-cell-today").first();
         await 今.click();

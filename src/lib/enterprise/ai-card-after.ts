@@ -4,16 +4,11 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
-import { 发布卡点, 读卡点默认 } from "@/lib/project/blocker";
-import { 沟通卡点 } from "@/lib/project/blocker-rules";
+import { 发布卡点, 读卡点默认 } from "@/lib/biz-core/blocker";
+import { 沟通卡点 } from "@/lib/project-core/blocker-rules";
 import { 卡点发布通知 } from "./notice-sources";
-import { 记分配完, 分配走完了, type 记下的卡 } from "./ai-card-once";
-import { 建好再分 } from "@/lib/project/after-create-assign";
-import { 新建后定线 } from "@/lib/enterprise/flow-line";
-import type { 分配方向 } from "@/lib/enterprise/customer-region";
-import type { 项目线 } from "@/lib/enterprise/assign-line";
-import type { 分配方式序号 } from "@/lib/enterprise/dict";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { type 记下的卡 } from "@/lib/biz-core/ai-card-once";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 export const 记过删了话 = "这条记过，后来删了";
 export const 记过改了话 = "这条记过，后来改动了";
@@ -46,27 +41,6 @@ export async function 记的还在(上: 记下的卡): Promise<boolean> {
 /** 项目还在我名下才给「打开项目」（分走了的不给） */
 export async function 项目在我名下(userId: string, projectId: string): Promise<boolean> {
   return !!(await 看全部(async () => prisma.project.findFirst({ where: { id: projectId, ownerId: userId, ...项目不在公海 }, select: { id: true } })));
-}
-
-/** 客户建好了、分配没走到的：只补分配。回补充的一句话；不用补回空串 */
-export async function 补分配(me: Parameters<typeof 建好再分>[0], key: string, 上: 记下的卡): Promise<string> {
-  const 分 = 上.分配;
-  if (!分) return "";
-  try {
-    if (await 分配走完了(me.id, key)) return "";
-    // 已经分走、进了待分配 / 定时、进了公海的：分过了，不再动
-    const p = await 看全部(async () => prisma.project.findFirst({ where: { id: 上.记录, ownerId: me.id, awaitAssignAt: null, scheduledAssignAt: null, ...项目不在公海 }, select: { id: true } }));
-    let 话 = "";
-    if (p) {
-      await 新建后定线(上.记录, me.id);
-      const r = await 建好再分(me, { i: 分.i as 分配方式序号, 名: 分.名 }, 上.记录, 分.项目名, 分.业务线 as 项目线 | null, 分.定时 ? { at: new Date(分.定时.at), 接手人: 分.定时.接手人 } : null, 分.方向 as 分配方向 | undefined);
-      话 = r?.提示 ?? "";
-    }
-    await 记分配完(me.id, key);
-    return 话;
-  } catch {
-    return "分配没做成，再点一次只补分配";
-  }
 }
 
 type 卡点料 = { 卡点类型: string; 影响等级?: string; 阻碍原因?: string[] };

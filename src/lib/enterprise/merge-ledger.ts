@@ -14,20 +14,20 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "./soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "./org";
-import { 是系统管理员 } from "./permissions";
-import { 客户显名, 显名列 } from "./customer-title";
-import { 公海名打码 } from "./phone-mask";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
-import { 客户单, 项目单, 单已合并, 单已撤回 } from "./merge-kinds";
+import { 客户单, 项目单, 单已合并, 单已撤回 } from "@/lib/biz-core/merge-kinds";
 import { 分段查 } from "@/lib/sql-chunk";
 import { recordAudit } from "@/lib/audit";
 import { 是日期, 创建时间段 } from "@/lib/custom-date-range";
 import type { 合并人 } from "./customer-merge";
 
-import { 异议期天数, 撤合并结案记号 } from "./objection-core";
+import { 异议期天数, 撤合并结案记号 } from "@/lib/biz-core/objection-core";
 
 type 库 = Pick<PrismaClient, "entCustomerMerge" | "user" | "customer"> & Partial<Pick<PrismaClient, "entProjectMergeRequest" | "entTransferObjection">>;
 type 结果<T> = ({ ok: true } & T) | { ok: false; error: string };

@@ -14,9 +14,9 @@ import { 交接平均, 交接分线 } from "@/app/(app)/projects/handover/action
 import { 确认交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 客户跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { 查重领取候选们 } from "@/lib/enterprise/dedupe-claim";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 
 type 线 = "内贸" | "外贸";
 let 老板 = "", 走 = "", 内 = "", 外 = "", 双 = "", 内2 = "", 客 = "", 项 = "";

@@ -5,12 +5,12 @@
  */
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 查完再写 } from "@/lib/check-then-write";
-import { invalidateSettingsCache } from "@/lib/settings";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 能改后台设置, type 谁 } from "@/lib/enterprise/permissions";
+import { invalidateSettingsCache, 读设置原文, 存设置原文 } from "@/lib/settings";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 能改后台设置, type 谁 } from "@/lib/biz-core/permissions";
 import { 业务角色, 角色名 } from "@/lib/role-policy";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 算法设置键, 规整算法设置, 默认算法设置, 可填角色键们, 费用不可填角色, 财务名单键, type 算法设置 } from "@/packs/finance/lib/fee-algo";
 import { 停用影响 } from "@/packs/finance/lib/fee-impact";
 import { 费用项启用补固定 } from "@/packs/finance/lib/commission-formula-autofix";
@@ -51,12 +51,12 @@ export async function 存算法设置(me: 操作人, 入: unknown, 现在: Date 
   return 查完再写(async (tx) => {
     const 在 = new Set((await tx.entCustomFeeField.findMany({ select: { id: true } })).map((f) => f.id));
     if (新.勾的字段.some((id) => !在.has(id))) return { ok: false as const, error: "勾的费用字段已经不在了，刷新看看" };
-    const 行 = await tx.setting.findUnique({ where: { key: 算法设置键 } });
+    const 行 = await 读设置原文(算法设置键, tx);
     let 旧: 算法设置 = 默认算法设置;
-    try { if (行) 旧 = 规整算法设置(JSON.parse(行.value)); } catch { /* 坏了当默认 */ }
+    try { if (行 !== null) 旧 = 规整算法设置(JSON.parse(行)); } catch { /* 坏了当默认 */ }
     if (JSON.stringify(旧) === JSON.stringify(新) && 行) return { ok: true as const, 变了: false };
     const raw = JSON.stringify(新);
-    await tx.setting.upsert({ where: { key: 算法设置键 }, update: { value: raw }, create: { key: 算法设置键, value: raw } });
+    await 存设置原文(tx, 算法设置键, raw);
     await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: 算法设置键, at: 现在, summary: `可开票金额按「${新.模式}」算${新.模式 === "算法" ? `（减：${[新.居间费 ? "居间费" : "", 新.其他费用 ? "其他费用" : "", 新.勾的字段.length ? `自定义费用字段 ${新.勾的字段.length} 个` : ""].filter(Boolean).join("、") || "无"}）` : ""}`, detail: JSON.stringify({ 改前: 旧, 改后: 新 }) });
     invalidateSettingsCache();
     return { ok: true as const, 变了: true };

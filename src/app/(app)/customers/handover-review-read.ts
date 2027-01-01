@@ -6,17 +6,17 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 审核人们, 组织里的审核人 } from "@/lib/enterprise/handover-review";
-import { 读ids } from "@/lib/enterprise/handover-db";
-import { 是项目单 } from "@/lib/enterprise/handover-object";
-import { 我相关的交接, 审核要看的, 已驳回 } from "@/lib/enterprise/handover-mine";
+import { 读ids } from "@/lib/biz-core/handover-db";
+import { 是项目单 } from "@/lib/biz-core/handover-object";
+import { 我相关的交接, 审核要看的, 已驳回 } from "@/lib/biz-core/handover-mine";
 import { 列几位 } from "@/lib/enterprise/handover-will-skip";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 看得到的项目 } from "@/lib/enterprise/cross-line-transfer";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 
 export type 审核线 = Pick<线确认, "种" | "id" | "原线" | "新线"> & { 名: string };
 

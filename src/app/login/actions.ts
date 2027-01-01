@@ -1,7 +1,7 @@
 "use server";
 
 import { 包没装 } from "@/lib/packs-off";
-import { 是岗位账号 } from "@/lib/enterprise/finance-people";
+import { 是岗位账号 } from "@/lib/biz-core/post-account";
 import { 是历史创建人账号 } from "@/lib/pool";
 import { 哈希密码, 核对密码串, 要升级 } from "@/lib/password";
 import { headers } from "next/headers";

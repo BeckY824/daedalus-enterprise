@@ -12,16 +12,17 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { getBusiness } from "@/lib/business";
-import { runQuery, type 签约组成 } from "@/lib/report-run";
+import { runQuery, type 签约组成 } from "@/lib/agent/report-run";
 import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
-import { 首页卡条件 } from "@/lib/project/home-cards";
+import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 存签约日期 } from "@/lib/project/sign-date-db";
 import { 改节点 } from "@/lib/project/db";
 import { 订单时间 } from "@/lib/review/metrics";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
-import { 进订单要签约日期话, 签约日期未来话, 订单清空话 } from "@/lib/project/sign-date";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
+import { 进订单要签约日期话, 订单清空话 } from "@/lib/project/sign-date";
+import { 签约日期未来话 } from "@/lib/project-core/sign-date";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 const 年 = 2001, 过去年 = 年; // 取数按真实「现在」封顶（report-run dateWhere），所以用过去的固定年份

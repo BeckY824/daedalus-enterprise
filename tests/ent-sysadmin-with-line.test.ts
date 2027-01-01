@@ -10,15 +10,15 @@
  *   - 写操作：给系统管理员设业务线自动带上标记、权限不掉；成员管理的开关只有系统管理员能拨；不能关掉最后一位；没设线的关不掉；去掉总管理角色摘标记
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { 建组织, 填组织设置, 是系统管理员of, 能市场复核, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, 填组织设置, 是系统管理员of, 能市场复核, type 组织 } from "@/lib/project-core/org-core";
 import {
   是系统管理员, 能进设置, 能改后台设置, 能真删, 能恢复, 能看全部, 能看项目, 能编辑项目, 能转让项目, 能删除, 能删一些, 能改客户, 能转让客户,
   转自己客户要申请, 业务线放行, type 权限项目,
-} from "@/lib/enterprise/permissions";
-import { 条线的线, 条线范围of } from "@/lib/enterprise/line-viewer";
-import { 能切换视图 } from "@/lib/enterprise/view-as";
-import { 能改设置, 设置项们 } from "@/lib/enterprise/edit-perm-table";
-import { 公海操作限线 } from "@/lib/enterprise/pool-line-guard";
+} from "@/lib/biz-core/permissions";
+import { 条线的线, 条线范围of } from "@/lib/biz-core/line-viewer";
+import { 能切换视图 } from "@/lib/biz-core/view-as";
+import { 能改设置, 设置项们 } from "@/lib/biz-core/edit-perm-table";
+import { 公海操作限线 } from "@/lib/biz-core/pool-line-guard";
 
 type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null; active?: boolean };
 

@@ -3,46 +3,46 @@
  *
  * 和 tools.ts 的 proposeTool 同一个分寸：工具只按名字找到那一条、算好落点、往 ctx.proposals 里放一张卡，
  * 一个字都不写库。人在卡上确认后才由 dashboard/apply.ts → agent/apply-project.ts 转给页面上同一个 server action。
- *
  * 找人找项目都走带团队范围的 prisma（看不到的找不到）；公海里同事客户的项目不露客户名（和 list_projects 一个规矩）。
  * 找到不止一个不猜：全放进 候选，人在卡上挑。
  */
 import { 删客户录音数, 将收起的录音数 } from "@/lib/enterprise/recording/rec-count"; import { 能力 } from "@/lib/capability"; import { 金额遮的项目ids } from "@/lib/project/amount-mask";
 import type { Tool, ToolContext, ToolResult } from "./tools";
-import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "../enterprise/permissions";
+import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { prisma } from "../prisma";
-import { 露客户, 看得到的客户, 异常类别字典, 能管项目 } from "../project/db";
-import { 记沟通要下一步时间 } from "../project/timeout"; import { 核沟通日子 } from "./plan-week-check";
-import { 权限组织 } from "../enterprise/org"; import { 签出卡负责 } from "../enterprise/own-project-follow";
-import { 本套位置, 字典of, type 阶段字典 } from "../project/nodes";
-import { 生效组织规则 } from "../project/org-rules-store";
-import { 有效线索节点 } from "../project/stage-gates";
+import { 异常类别字典 } from "../project/db"; import { 能管项目 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 露客户 } from "@/lib/project-core/db";
+import { 记沟通要下一步时间 } from "../project-core/timeout"; import { 核沟通日子 } from "./plan-week-check";
+import { 权限组织 } from "@/lib/biz-core/org"; import { 签出卡负责 } from "@/lib/biz-core/own-project-follow";
+import { 本套位置, 字典of, type 阶段字典 } from "@/lib/project-core/nodes";
+import { 生效组织规则 } from "../project-core/org-rules-store";
+import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import { 认金额, 金额字带币 } from "../money-input";
 import { 在潜客培育, 潜客不出卡话, 有等着判的, 读线索验证, 待我复核的 } from "../project/lead-verify";
 import { 推进卡提示 } from "./project-node-hints";
-import { 隐藏潜客培育开着 } from "../project/first-node-db";
-import { 下一步版of } from "../enterprise/follow-next-step";
+import { 隐藏潜客培育开着 } from "@/lib/project-core/first-node-db";
+import { 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { buildProposal, describeProposal } from "./proposals";
 import { 收手写 } from "../enterprise/reason-write";
-import { 读原因门槛 } from "../enterprise/reason-text-db";
-import { 理由上限 } from "../enterprise/reject-reason";
+import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
+import { 理由上限 } from "@/lib/biz-core/reject-reason";
 import { 带理由, 无效原因选项 } from "./lead-verify-note";
-import { 认签约日期 } from "@/lib/project/sign-date";
-import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals"; import { 步叫法 } from "@/lib/project/lead-verify-words";
-import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们, 新原因说明 } from "../project/blocker-rules";
-import { 可选原因们, 发卡点判断 } from "../project/blocker";
+import { 认签约日期 } from "@/lib/project-core/sign-date";
+import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals"; import { 步叫法 } from "@/lib/project-core/lead-verify-words";
+import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们, 新原因说明 } from "@/lib/project-core/blocker-rules";
+import { 可选原因们, 发卡点判断 } from "@/lib/biz-core/blocker";
 import { dayjs } from "../utils";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打码器 as 取打码器, 教练文字打码, type 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打码器 as 取打码器, 教练文字打码, type 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 项目关键词条件, 客户名或整号 } from "@/lib/search-keyword";
 import type { Prisma } from "@/generated/prisma";
-import { 在推项目条件 } from "../project/active";
-import { 按最近在跟排, 最近在跟们, 能往项目记沟通, 能记售后回访, 售后客户 } from "../project/follow-needs-project";
-import { 是交付, 同名们 } from "../project/stage-dict";
+import { 在推项目条件 } from "@/lib/project-core/active";
+import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/biz-core/follow-needs-project";
+import { 按最近在跟排, 最近在跟们 } from "@/lib/project-core/follow-needs-project";
+import { 是交付, 同名们 } from "@/lib/project-core/stage-dict";
 import { 有规矩 } from "@/lib/house-rules";
-import { 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 去默认钟点, 默认已过话 } from "./default-clock"; import { 开AI口 } from "../enterprise/pool-line-gate";
-import { 沟通不是组员话 } from "../project/follow-needs-project-text";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view"; import { 去默认钟点, 默认已过话 } from "./default-clock"; import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
+import { 沟通不是组员话 } from "@/lib/project-core/follow-needs-project-text";
 import { 本轮点名 } from "./project-named";
 export { 本轮点名 } from "./project-named";
 const str = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v) : "");

@@ -1,5 +1,5 @@
 /** 结局线索流失的细分，从 load.ts 搬出 */
-import { 线索流失细分 } from "@/lib/enterprise/lost-split";
+import { 线索流失细分 } from "@/lib/biz-core/lost-split";
 import { type 项目详情 } from "./ProjectDetail";
 
 /** 结局线索流失的细分（P-界面-66）：归项目合并 / 重复线索的给，其他线索流失、别的结局不给 */

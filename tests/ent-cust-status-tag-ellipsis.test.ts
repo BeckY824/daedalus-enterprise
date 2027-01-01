@@ -4,7 +4,7 @@
  */
 import { it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 
 const 源 = readFileSync("src/app/(app)/customers/CustomersView.tsx", "utf8");
 const 行 = 源.split("\n").find((l) => l.includes('key: "custStatus"') && l.includes('title: "客户状态"')) ?? "";

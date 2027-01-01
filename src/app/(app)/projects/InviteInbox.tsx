@@ -9,7 +9,7 @@ import { 回项目邀请, 批项目入组申请 } from "./actions";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import { 点开即读 } from "@/lib/enterprise/notice-seen";
 import RejectReasonRow from "@/components/RejectReasonRow";
 import ApproveNote from "@/components/ApproveNote";

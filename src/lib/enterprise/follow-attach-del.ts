@@ -6,8 +6,8 @@
  * 沟通附件以外的附件（项目、联系人、线索）不走这条，仍按 P-删-04（能编辑这一行的人才能删）。
  * 30 分钟按附件入库时刻（createdAt，服务器时间）算。服务端 api/attachments/access.ts 认沟通 和页面（projects/[id]/load.ts 给每个附件带 可删）同一处。
  */
-import type { 组织 } from "./org-core";
-import { 是系统管理员 } from "./permissions";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import type { 附件 } from "../attachment-rules";
 
 import { 沟通附件本人删分钟 } from "../attachment-rules";

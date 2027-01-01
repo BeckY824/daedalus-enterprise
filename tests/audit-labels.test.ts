@@ -59,7 +59,7 @@ describe("操作日志：写进去的动作、对象都有中文叫法（D6-2）
   });
 
   it("删阻碍原因记成「删除」、合并记成「合并」，不是「修改」", () => {
-    const 文 = 读("src/app/(app)/projects/blocker-actions.ts");
+    const 文 = 读("src/actions/blocker-actions.ts");
     const 段 = (名: string) => 文.slice(文.indexOf(`export async function ${名}`)).split("\nexport ")[0];
     expect(段("删原因Action")).toMatch(/"delete"/);
     expect(段("合并原因Action")).toMatch(/"merge"/);

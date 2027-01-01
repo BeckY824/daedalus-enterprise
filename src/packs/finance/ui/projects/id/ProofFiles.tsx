@@ -5,15 +5,16 @@
  * 只收图片和 PDF（凭证accept / 凭证不收说明，服务端同一份规则再判）；大小上限沿用项目附件（附件上限字节）；
  * 失败说清原因，失败的文件留着、一点就重试；上传中不收第二下（防重复建）。能传 / 能删由父级按服务端旗给，这里不另判。
  */
-import type { 原因门槛 } from "@/lib/enterprise/reason-text";
+import type { 原因门槛 } from "@/lib/biz-core/reason-text";
 import { useRef, useState } from "react";
 import { Button, Tooltip } from "antd";
 import { useRouter } from "next/navigation";
 import { 超限说明 } from "@/lib/attachment-rules";
 import { 不算提交 } from "@/lib/stale-submit";
-import { 凭证accept, 凭证不收说明, 传凭证失败话, 按扩展认 } from "@/lib/project/proof-card";
+import { 凭证accept, 凭证不收说明, 传凭证失败话, 按扩展认 } from "@/lib/biz-core/proof-card";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import { 退回原因选项, 原因其他设定 } from "@/lib/project/proof-card";
+import { 原因其他设定 } from "@/lib/biz-core/proof-card";
+import { 退回原因选项 } from "@/lib/project-core/proof-card";
 import { 列凭证Action, 删凭证Action, 退回凭证Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { useHeldFiles } from "@/components/FormDraft";
 import { 包停了 } from "@/lib/packs-off";

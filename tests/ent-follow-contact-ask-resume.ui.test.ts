@@ -2,6 +2,7 @@
  * 沟通被「须有联系人」拦下之后怎么续（T-0727）：换客户 / 项目清单跟着换、点人不能连点、没存上说原因、
  * 记为项目进程不丢下一步和卡点；在途锁输入、断网能再点、字还在。各入口渲染的是真组件，服务端动作一律换成桩（window.__回 定回话、window.__调 记参数）。
  */
+import { 选到 } from "./helpers/pick-option";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { 北京日 } from "./helpers/beijing-date";
 import { build, type Plugin } from "esbuild";
@@ -313,7 +314,7 @@ const 入口们: 入口[] = [
     return page;
   } },
 ];
-const 挑客户 = async (page: Page, 名: string) => { await page.locator("td .ant-select").first().click(); await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: 名 }).click(); };
+const 挑客户 = async (page: Page, 名: string) => { await 选到(page, page.locator("td .ant-select").first(), 名); };
 
 describe.each(入口们)("$名：记为项目进程", ({ 开到清单, 框 }) => {
   it("在途：连点只记一次、输入框锁住；没记上原因摆出来、字还在、能再点", async () => {
@@ -350,7 +351,7 @@ describe("换了客户 / 项目，记的是眼前这个", () => {
     const 拦 = `({...window.__缺,缺联系人:{...window.__缺.缺联系人,项目们:${两个}}})`;
     const page = await 开("__计划", `{沟通可选项目:async()=>({ok:true,项目们:${两个}}),saveFollowUp:async()=>${拦},读联系人闸:async()=>${拦},记项目进程Action:async()=>({ok:true}),savePlan:async()=>({ok:true,id:'n'})}`);
     try {
-      const 选 = async (n: string) => { await page.getByLabel("关联项目").click(); await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: n }).click(); };
+      const 选 = async (n: string) => { await 选到(page, page.getByLabel("关联项目"), n); };
       await 选("一号项目");
       await page.getByLabel("这次聊了什么").fill("内部对过报价");
       await page.getByRole("button", { name: "保存并完成" }).click();

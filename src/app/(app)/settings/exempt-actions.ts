@@ -6,8 +6,8 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 授权允许, 能力表 } from "@/lib/capability";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 认豁免次数原文, 是豁免次数, 豁免次数key, 最多豁免次数, 没这项话 } from "@/lib/enterprise/lead-giveup-core";
 
 /**

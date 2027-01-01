@@ -28,8 +28,8 @@ const 临时 = vi.hoisted(() => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma";
 import { 读通道, 读通道开着, 关读通道, 守门, 只读SQL, 取SQL, 读连接串, 读连接数of, 只读通道错误, 读通道不限定, 换读通道 } from "@/lib/read-pool";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 
 const 原环境 = { ...process.env };
 const 设 = (k: string, v: string | undefined) => (v === undefined ? delete process.env[k] : (process.env[k] = v));

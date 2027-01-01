@@ -11,7 +11,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 企业字典, 可选项, 字典定义 } from "@/lib/enterprise/dict";
+import { 企业字典, 可选项, 字典定义 } from "@/lib/biz-core/dict";
 
 const 启用四项 = ["个人买家", "中间贸易商", "国家代理商", "专业运营商"];
 const 属性十项 = ["自用非商用", "个人投资者", "个体工商户", "商贸代理公司", "文旅商业公司", "文旅主管单位", "科教文体单位", "国企国资平台", "园区管委会", "招标代理商"];

@@ -14,8 +14,8 @@ const plugin: Plugin = { name: "focus-flash", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "", "async()=>null"));
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "", "async()=>null"));
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/repeat-actions$/, "export const 选待办=async()=>({ok:true}),审二次新建申请=选待办;");
   stub(/(customers\/\[id\]\/|^\.\/)actions$/, "const f=async()=>({ok:true});export const toggleTask=f,completePlan=f,deletePlan=f,deleteTask=f,saveFollowUp=f,撤销记一笔=f,回项目邀请=f,批项目入组申请=f,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});");
   stub(/customers\/\[id\]\/(PlanForm|TaskForm)$/, "export default function C(){return null}");
@@ -26,7 +26,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';import InviteInbox from '@/app/(app)/projects/InviteInbox';import RepeatCards from '@/app/(app)/projects/attach/RepeatCards';
-    import {Card} from 'antd';import {ProjectFold} from '@/app/(app)/projects/[id]/ProjectFold';import NextStepFocus from '@/app/(app)/projects/[id]/NextStepFocus';
+    import {Card} from 'antd';import {ProjectFold} from '@/components/project/ProjectFold';import NextStepFocus from '@/app/(app)/projects/[id]/NextStepFocus';
     const 项目=(开,有)=><><div style={{height:1500}}/><ProjectFold 名="资料" 默认开={开}><Card title="资料">{有&&<div data-focus="next"><span><NextStepFocus/>下一步</span><span className="proj-next">{'约客户看样并确认报价'.repeat(6)}</span></div>}</Card></ProjectFold><div style={{height:900}}/></>;
     const 老='2020-01-01T00:00:00.000Z';
     const 计划=(id,ownerId)=>({id,subject:'回访'+id,plannedAt:老,plannedHasTime:true,method:'电话沟通',updatedAt:老,customerId:'c'+id,customerName:'客户'+id,ownerId,ownerName:ownerId});

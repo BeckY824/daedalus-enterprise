@@ -2,7 +2,7 @@
  * 公海的撤销领取 / 撤销分配只撤「我自己刚才那一下」（2026-10-28 越权排查，接 ent-undo-owner-scope）：
  *   撤销提示条把 原负责人（每位领取前归谁）传回服务端。原来只认「现在还归我、不在公海、原负责人在职」，
  *   业务员把自己名下的客户当「刚领的」撤、原负责人填成同事，就能绕过交接把客户塞到同事名下（再放回公海）。
- *   现在负责人真换过的还要对上换负责人记录（lib/owner-log-db.ts 是我刚换的）。
+ *   现在负责人真换过的还要对上换负责人记录（lib/biz-core/owner-log-db.ts 是我刚换的）。
  *   - 伪造撤销领取：不动，不进公海，不写撤销记录
  *   - 真领的照常撤：还给原负责人、放回公海
  *   - 老板撤自己的分配照常；另一位老板撤不了（那一下不是他做的）
@@ -35,7 +35,7 @@ import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 撤不了的接手人 } from "@/lib/enterprise/pool-undo";
 

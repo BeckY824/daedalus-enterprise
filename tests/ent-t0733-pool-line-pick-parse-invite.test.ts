@@ -30,10 +30,10 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 搜客户, 取客户选项, 取客户近况 } from "@/app/(app)/customers/[id]/pick";
 import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
-import { 最近客户 } from "@/app/(app)/global-search";
+import { 最近客户 } from "@/actions/global-search";
 import { 最近背调, 企业客户背调 } from "@/lib/research/actions";
 import { 并进来的合并单, 预览合并 } from "@/app/(app)/customers/merge-actions";
 import { 问为什么 } from "@/app/(app)/customers/[id]/history-why-actions";
@@ -95,7 +95,7 @@ beforeAll(async () => {
     await raw.entCustomerMerge.create({ data: { kind: "联系人", fromId: "x", intoId: 人.id, byUserId: 老板, fromName: "并掉的人", detail: "{}" } });
   }
   const { setSetting } = await import("@/lib/settings");
-  const { 系统管理员标记键 } = await import("@/lib/enterprise/org-core");
+  const { 系统管理员标记键 } = await import("@/lib/project-core/org-core");
   await setSetting(系统管理员标记键, [线老板]);
   项目 = (await raw.project.create({ data: { name: "搜测项目", customerId: 自己的, ownerId: 内销, creatorId: 内销 } })).id;
   忘掉企业版范围();

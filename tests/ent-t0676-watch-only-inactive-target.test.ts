@@ -13,11 +13,11 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.me, getCurrentUse
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache, getSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 只看某人键, 建组织, 规整只看某人, 管理员类别们of, 是市场成员of } from "@/lib/enterprise/org-core";
-import { 权限组织, 读组织 } from "@/lib/enterprise/org";
-import { 能看项目, 只看的人 } from "@/lib/enterprise/permissions";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 只看某人键, 建组织, 规整只看某人, 管理员类别们of, 是市场成员of } from "@/lib/project-core/org-core";
+import { 权限组织, 读组织 } from "@/lib/biz-core/org";
+import { 能看项目, 只看的人 } from "@/lib/biz-core/permissions";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 设只看某人 } from "@/app/(app)/settings/org-actions";
 
 const 人们: Record<string, string> = {};

@@ -11,10 +11,10 @@ import { 改项目画像 } from "@/lib/project/profile";
 
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 模型中: null as null | (() => Promise<void>) }));
 const 开关 = new Map<string, boolean>();
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 视图中跳过: async () => false }));
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 视图中跳过: async () => false }));
 vi.mock("@/lib/capability-store", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 读能力开关: (k: string) => 开关.get(k) }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async () => { await mocks.模型中?.(); return mocks.回; } }));
-vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
+vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 按必填推进详: async () => ({ 到: mocks.推到 }) }));
 vi.mock("@/app/(app)/projects/actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -30,7 +30,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 const { 粘贴直写后续 } = await import("@/lib/agent/paste-autofill");
 const { 撤回画像卡, 画像项名 } = await import("@/lib/agent/apply-project");
 const { undoProposal } = await import("@/app/(app)/dashboard/apply");
-const { 退这条自动填的 } = await import("@/lib/project/undo-followup-autofill");
+const { 退这条自动填的 } = await import("@/lib/project-core/undo-followup-autofill");
 
 const B = DEFAULT_BUSINESS as BusinessConfig;
 let 乙: { id: string; role: string; name: string }; let 丙: { id: string; role: string; name: string };
@@ -112,9 +112,11 @@ describe("撤沟通连带退自动填入", () => {
     expect(r).toEqual({ ok: true });
     expect(await 撤了几次()).toBe(1);
   });
-  it("当时推进了节点：不退，说一句", async () => {
-    mocks.推到 = ["需求确认"];
+  // T-0662 口径变了：自动填不再代推；升级前带过推进的记录（可撤 false）还在库里，撤沟通时照旧不退
+  it("以前推进过节点的旧记录：不退，说一句", async () => {
     await 填();
+    const 行 = await prisma.auditLog.findFirstOrThrow({ where: { detail: { contains: '"可撤":true' } } });
+    await prisma.auditLog.update({ where: { id: 行.id }, data: { detail: 行.detail!.replace('"可撤":true', '"可撤":false') } });
     const r = await 撤沟通();
     expect(r.ok && r.另说).toBe("项目节点已推进，自动填的没退，要改去项目画像里改");
     expect((await 读()).budgetLevel).toBe("预算充足");

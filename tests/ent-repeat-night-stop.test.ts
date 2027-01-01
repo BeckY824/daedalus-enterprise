@@ -10,12 +10,12 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => null, currentUser: async
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 免打扰开关key, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 免打扰开关key, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 活跃支重复咨询, 选重复咨询待办, 扫重复咨询待办, 提醒间隔分钟, 超时分钟 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 新待办的钟, 挪出夜里, 提醒后下次, 步分钟, 总步数 } from "@/lib/enterprise/repeat-todo-clock";
-import { 重复待办随项目换人 } from "@/lib/enterprise/repeat-todo-owner";
+import { 新待办的钟, 挪出夜里, 提醒后下次, 步分钟, 总步数 } from "@/lib/biz-core/repeat-todo-clock";
+import { 重复待办随项目换人 } from "@/lib/biz-core/repeat-todo-owner";
 
 const 分 = 60_000;
 const 基 = 1_700_000_000_000; // 注入的固定时钟：北京周三 06:13:20

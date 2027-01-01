@@ -1,9 +1,9 @@
 /** 项目推进卡上要服务端先算好带进去的提示（project-tools.ts 出 project_node 卡用） */
 import { prisma } from "../prisma";
-import { 算判无效预告 } from "../project/lead-verify-terminate";
+import { 算判无效预告 } from "@/lib/project/lead-verify-terminate";
 import { 端口 } from "@/packs/agent-ports";
-import { 财务板块开着 } from "../project/finance-board/switch";
-import { 取消类别 } from "../project/finance-board/states";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
+import { 取消类别 } from "@/lib/biz-core/finance-states";
 
 type 一条 = { p: Parameters<typeof 算判无效预告>[0] & { id: string; result: string | null }; 认: { ok: true; 到: { result?: string | null } } | { ok: false } };
 

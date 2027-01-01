@@ -4,14 +4,14 @@
  * 只认这位历史里最后收进去、有天数的那一段（最近一次重设 / 续期之前那段）；已作废的不再往前找，别的历史段不动。
  * 作废 = 在历史那一段上记「哪天、谁」，不删；算顺延时跳过（某人的暂缓段们）
  */
-import { 三态扫过键, 加天, 算三态, 项目挡着, type 三态事实 } from "./tri-state";
-import type { 组织 } from "./org";
+import { 三态扫过键, 加天, 算三态, 项目挡着, type 三态事实 } from "@/lib/biz-core/tri-state";
+import type { 组织 } from "@/lib/biz-core/org";
 import type { 驻场历史段, 驻场暂缓存档, 驻场暂缓当前 } from "./tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { getSetting } from "@/lib/settings";
-import type { 组织规则 } from "@/lib/project/org-rules";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
 
 export type 旧段 = { 起日: string; 止日: string };
 /** 去掉以后几位快进公海、最早哪天凌晨几位 */
@@ -93,7 +93,7 @@ export async function 预览连旧段(存: 驻场暂缓存档, c: 驻场暂缓�
     const { 填错影响of, 名下们 } = await import("./tri-state-onsite");
     const 影响 = 数影响(await 填错影响of(后, c, org, 现在, { 旧, 原历史: 存.历史 }));
     if (!影响) return null;
-    const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+    const 规则 = await (await import("@/lib/project-core/org-rules-store")).生效组织规则();
     const 遍 = await 读下遍(今天);
     return await 看全部(async () => {
       const ids = await 名下们(c.userId, 从旧段起(c, 旧), { poolInvalidAt: null });

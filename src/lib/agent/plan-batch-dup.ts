@@ -1,5 +1,5 @@
 /** 同一批同一客户同一件事出了两张日子不同的计划卡、两张正好差七天、原话只有一处时间说法：只留算对的那张（T-1464） */
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 type 卡 = { id?: string; kind?: unknown; customerId?: unknown; customerName?: unknown; subject?: unknown; plannedAt?: unknown; projectId?: string; 改下一步?: unknown };
 const 字 = (s: unknown) => { const t = String(s ?? "").replace(/[^\p{L}\p{N}]/gu, ""); return new Set(Array.from({ length: Math.max(1, t.length - 1) }, (_, i) => t.slice(i, i + 2))); };

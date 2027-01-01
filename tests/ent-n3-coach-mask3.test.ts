@@ -13,20 +13,20 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 注入授权读取 } from "@/lib/capability";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 开关键 } from "@/packs/coach/lib/coach-desk-rules";
 import { 读教练台 } from "@/packs/coach/lib/coach-desk-db";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
-import { 正文号打码 } from "@/lib/enterprise/talk-mask";
-import { 公海码换回 } from "@/lib/enterprise/pool-mask-restore";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
+import { 正文号打码 } from "@/lib/biz-core/talk-mask";
+import { 公海码换回 } from "@/lib/biz-core/pool-mask-restore";
 import { 读计划可选项目, 写项目下一步 } from "@/lib/agent/plan-to-project";
 import { 下一步给看 } from "@/lib/agent/plan-reschedule";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 说撞车 } from "@/lib/project/edit-seen-db";
-import { 文字格看到的 } from "@/lib/project/edit-seen";
+import { 文字格看到的 } from "@/lib/project-core/edit-seen";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

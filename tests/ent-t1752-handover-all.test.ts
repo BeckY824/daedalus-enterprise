@@ -9,8 +9,8 @@ vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 
 import { 交接全部, 交接平均, 交接客户, 交接人工指定 } from "@/app/(app)/projects/handover/actions";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";

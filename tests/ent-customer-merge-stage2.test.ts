@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<object>()), requireUser:
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并, 合成联系人, 并入后去处, 并入提示, 联系人单, 项目来历, 已核对话, 撤回期限天数 } from "@/lib/enterprise/customer-merge";
 import { readFileSync } from "node:fs";
@@ -24,7 +24,7 @@ import { 项目换客户, 项目换客户预览, 挂靠说明 } from "@/lib/ente
 import { 恢复, 彻底删除, 回收站列表 } from "@/lib/enterprise/soft-delete";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 预览合并, 合并客户, 搜合并候选, 并进来的合并单 } from "@/app/(app)/customers/merge-actions";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;

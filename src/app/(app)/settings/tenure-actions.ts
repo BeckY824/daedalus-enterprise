@@ -6,8 +6,8 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { beijingDay } from "@/lib/business-clock";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 改入职日, 入职日错 } from "@/lib/enterprise/tenure-db";
 
 /** 成员资料「入职日期」（T-1477）：只有系统管理员能改；null = 清空（全部都算） */

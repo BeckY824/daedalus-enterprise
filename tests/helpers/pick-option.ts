@@ -4,13 +4,53 @@ import type { Locator, Page } from "playwright";
  * 单选下拉里选一项，确认真选上了才走。
  * 下拉带进场动画，机器慢时点下去可能落空：没选上就再点，下拉收了就再打开（最多 20 秒）。
  */
-export async function 选到(page: Page, 格: Locator, 字: string) {
-  const 选上 = 格.locator("xpath=ancestor::*[contains(concat(' ', @class, ' '), ' ant-select ')][1]").filter({ hasText: 字 });
+export async function 选到(page: Page, 格: Locator, 字: string | RegExp) {
+  // 传进来的可能是下拉本身、里面的输入框，或外面包的一层。先记住是哪个节点：按占位字找的，选上以后占位字没了就再也找不到
+  const 节点 = await 格.evaluateHandle((e) => e.closest(".ant-select") ?? e.querySelector(".ant-select") ?? e);
+  const 选上 = async () => {
+    const 文 = await 节点.evaluate((e) => e.textContent ?? "");
+    return typeof 字 === "string" ? 文.includes(字) : 字.test(文);
+  };
   const 项 = page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 字 });
   for (let 次 = 0; 次 < 10; 次++) {
-    if (!(await 项.count())) await 格.click();
+    if (!(await 项.count())) await 节点.asElement()!.click();
     await 项.click({ timeout: 2000 }).catch(() => {});
-    if (await 选上.waitFor({ timeout: 1000 }).then(() => true, () => false)) return;
+    for (let 等 = 0; 等 < 10; 等++) {
+      if (await 选上()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
   }
   throw new Error(`下拉里没选上「${字}」`);
+}
+
+/**
+ * 选完不留选中值的下拉（批量条这类：选完就弹确认框，值退回占位字）：点到那一项、看到下拉收起就算数。
+ * 点空了（下拉还开着）才再点，不会把选过的再选一遍。
+ */
+export async function 点到(page: Page, 格: Locator, 字: string | RegExp) {
+  const 项 = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 字 }).first();
+  if (!(await 项.isVisible())) await 格.click();
+  for (let 次 = 0; 次 < 10; 次++) {
+    const 点了 = await 项.click({ timeout: 2000 }).then(() => true, () => false);
+    if (点了 && (await 项.waitFor({ state: "hidden", timeout: 2000 }).then(() => true, () => false))) return;
+    if (!(await 项.isVisible())) await 格.click({ timeout: 2000 }).catch(() => {});
+  }
+  throw new Error(`下拉里没点到「${字}」`);
+}
+
+/**
+ * 多选下拉里勾上一项：再点一次会取消，所以看到这一项已勾上才算数、勾上了就不再点。
+ */
+export async function 勾上(page: Page, 格: Locator, 字: string | RegExp) {
+  const 项 = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 字 }).first();
+  for (let 次 = 0; 次 < 10; 次++) {
+    if (!(await 项.isVisible())) { await 格.click(); await 项.waitFor({ timeout: 2000 }).catch(() => {}); }
+    const 勾了 = async () => (await 项.count()) > 0 && ((await 项.getAttribute("class").catch(() => "")) ?? "").includes("ant-select-item-option-selected");
+    if (!(await 勾了())) await 项.click({ timeout: 2000 }).catch(() => {});
+    for (let 等 = 0; 等 < 10; 等++) {
+      if (await 勾了()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  throw new Error(`多选下拉里没勾上「${字}」`);
 }

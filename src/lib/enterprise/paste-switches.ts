@@ -5,7 +5,7 @@
  *   - 写前确认 home-paste-confirm-first：没设 = 关，显式 true 才算开（同文件）
  *   - 自动填入 home-paste-autofill、自动推进 home-paste-autoadvance：没设 = 开，显式 false 才关（lib/agent/paste-autofill.ts）
  */
-import { 结算底价名 } from "@/lib/project/settle-names";
+import { 结算底价名 } from "@/lib/project-core/settle-names";
 
 export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "finance_board" | "receipt_ocr" | "contract_ocr" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar" | "prebrief_push" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
@@ -27,12 +27,12 @@ export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: s
   { k: "multi_contract", 键: "multi-contract", 名: "多合同", 默认: false },
   // 发票自动识别（1216）：库里是能力开关键 enterprise.cap.invoice-ocr，没设 = 关；财务管理也开着才生效
   { k: "invoice_ocr", 键: "invoice-ocr", 名: "发票自动识别", 默认: false },
-  // 回款汇率（金额第二刀 C 单，1218A T-0508 ③ 补设置页拨块）：库里是能力开关键 enterprise.cap.payment-fx，没设 = 关；财务管理也开着才生效（lib/project/payment-fx-switch.ts）
+  // 回款汇率（金额第二刀 C 单，1218A T-0508 ③ 补设置页拨块）：库里是能力开关键 enterprise.cap.payment-fx，没设 = 关；财务管理也开着才生效（lib/project-core/payment-fx-switch.ts）
   { k: "payment_fx", 键: "payment-fx", 名: "回款汇率", 默认: false },
-  // 每人选结算口径（T-0497）：库里是能力开关键 enterprise.cap.settle-pick，没设 = 关；财务管理也开着才生效；隐藏结算底价是它的子项（settle-base-off），父没开不生效（lib/project/settle-pick-switch.ts）
+  // 每人选结算口径（T-0497）：库里是能力开关键 enterprise.cap.settle-pick，没设 = 关；财务管理也开着才生效；隐藏结算底价是它的子项（settle-base-off），父没开不生效（lib/project-core/settle-pick-switch.ts）
   { k: "settle_pick", 键: "settle-pick", 名: "每人选结算口径", 默认: false },
   { k: "settle_base_off", 键: "settle-base-off", 名: `隐藏${结算底价名}`, 默认: false },
-  // 财务板块（T-1056）：库里是能力开关键 enterprise.cap.finance-board，没设 = 关；财务管理也开着才生效（lib/project/finance-board/switch.ts）
+  // 财务板块（T-1056）：库里是能力开关键 enterprise.cap.finance-board，没设 = 关；财务管理也开着才生效（lib/project-core/finance-board/switch.ts）
   { k: "finance_board", 键: "finance-board", 名: "财务板块", 默认: false },
   // 到账截图识别（T-1182）：库里是能力开关键 enterprise.cap.receipt-ocr，没设 = 关；财务板块也开着才生效（lib/project/receipt-ocr-switch.ts）
   { k: "receipt_ocr", 键: "receipt-ocr", 名: "到账截图识别", 默认: false },

@@ -7,13 +7,13 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 拼地址 } from "./customer-v2";
-import { 仅项目客户们 } from "./project-only-customers";
-import { 本套位置 } from "@/lib/project/nodes";
-import { 企业版字典, 显示节点名 } from "@/lib/project/stage-dict";
-import { 后售项目们 } from "@/lib/project/after-sale";
-import { 最近有动静的, 节点字 } from "@/lib/project/customer-list-projects";
-import type { 抬头节点格 } from "./customer-title";
+import { 拼地址 } from "@/lib/biz-core/customer-v2";
+import { 仅项目客户们 } from "@/lib/biz-core/project-only-customers";
+import { 本套位置 } from "@/lib/project-core/nodes";
+import { 企业版字典, 显示节点名 } from "@/lib/project-core/stage-dict";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
+import { 最近有动静的, 节点字 } from "@/lib/project-core/customer-list-projects";
+import type { 抬头节点格 } from "@/lib/biz-core/customer-title";
 
 export type 仅项目列表行 = {
   id: string;

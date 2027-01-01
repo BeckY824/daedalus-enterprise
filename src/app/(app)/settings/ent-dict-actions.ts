@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
-import { 加字典项, 改字典项, 改分配谁能用, 字典定义, type 字典种类 } from "@/lib/enterprise/dict";
+import { 加字典项, 改字典项, 改分配谁能用, 字典定义, type 字典种类 } from "@/lib/biz-core/dict";
 
 export async function 加企业选项(kind: 字典种类, name: string) {
   try {

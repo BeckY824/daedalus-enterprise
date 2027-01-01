@@ -427,3 +427,14 @@ describe("两条安装路径要一致", () => {
     expect(运行段, "运行镜像里没有 migrations，存量库永远补不上新表").toContain("migrations");
   });
 });
+
+describe("新模型要带建表迁移", () => {
+  /** 底版建库语句里就有的表（存量库本来就有）。只减不加：新模型一律在 migrations/ 里建 */
+  const 底版表 = ["User", "Lead", "Channel", "Customer", "Contract", "Contact", "Opportunity", "FollowUp", "Task", "FollowPlan"];
+  it("schema 里底版以外的模型，migrations/ 里都有 CREATE TABLE", () => {
+    const 模型 = [...readFileSync(path.join(ROOT, "prisma/schema.prisma"), "utf8").matchAll(/^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm)].map((m) => /@@map\("(\w+)"\)/.exec(m[2])?.[1] ?? m[1]);
+    const 全部 = 文件.map(去注释).join("\n");
+    const 建了 = new Set([...全部.matchAll(/CREATE\s+(?:VIRTUAL\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`]?(\w+)/gi)].map((m) => m[1]));
+    expect(模型.filter((n) => !底版表.includes(n) && !建了.has(n))).toEqual([]);
+  });
+});

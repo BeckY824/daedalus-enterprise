@@ -2,7 +2,7 @@
 
 import { requireUser } from "@/lib/auth";
 import { 新功能开着 } from "@/lib/capability";
-import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 视图外部拒 } from "@/lib/biz-core/view-as";
 import { 生成战前速览, type 战前速览入参, type 战前速览回执 } from "@/lib/agent/prebrief";
 
 /**

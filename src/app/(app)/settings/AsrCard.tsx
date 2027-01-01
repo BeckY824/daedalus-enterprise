@@ -1,19 +1,19 @@
 "use client";
 
 import { CheckOutlined, CloseOutlined } from "@/components/icons";
-import { DirtyMark } from "./SaveBar";
+import { DirtyMark } from "@/components/settings/SaveBar";
 import { useState } from "react";
-import { createSharedRead } from "./seg/shared-read";
+import { createSharedRead } from "@/components/settings/shared-read";
 import { Button, InputNumber, Radio, Switch, Tag } from "antd";
 import { HeadBadge, LastLine } from "./SegExtras";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 读转写设置, 设录音点评开关, 设沟通录音开关, 设沟通录音保留天, 设大文件交法, 测转写连接, 重试转写失败 } from "./asr-actions";
 import type { 转写设置概况 } from "@/lib/enterprise/recording/rec-asr-settings";
 import { 录音目录上限字节, 草稿保留天, 音频保留天 } from "@/lib/enterprise/recording/rec";
 import { 停用清理中 } from "@/lib/enterprise/rec-pending-words";
 import { WhyOff } from "@/components/SchemeC";
 import InlineConfirm from "@/components/InlineConfirm";
-import { useFlip } from "./use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 const 读GB = (字节: number) => (字节 >= 1024 ** 3 ? `${(字节 / 1024 ** 3).toFixed(1)}GB` : `${Math.round(字节 / 1024 ** 2)}MB`);
 

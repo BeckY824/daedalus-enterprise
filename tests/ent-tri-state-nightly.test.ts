@@ -1,5 +1,5 @@
 /**
- * 客户三态 · 夜扫（三态落地计划 P4，lib/enterprise/tri-state-db.ts、lib/project/nightly.ts）。日子都是改出来的，不等真实时间。
+ * 客户三态 · 夜扫（三态落地计划 P4，lib/enterprise/tri-state-db.ts、lib/flows/nightly.ts）。日子都是改出来的，不等真实时间。
  *   - 三态关着：这一段完全不跑，一行钟都不建；项目超时回收照旧
  *   - 三态开着：项目超时回收不再收项目
  *   - 活跃 → 沉睡（第 90 天当天）→ 待回收（第 180 天当天）→ 3 次提醒发过、第 210 天自动进客户公海，整条
@@ -16,12 +16,12 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫, 三态扫过键, 被挡理由, 暂缓解除理由, 换负责人们of } from "@/lib/enterprise/tri-state-db";
-import { 夜里扫三态 } from "@/lib/project/nightly";
+import { 夜里扫三态 } from "@/lib/flows/nightly";
 import { 公海超时收回 } from "@/lib/project/db";
-import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 
 /** 起算日显式注入组织规则（代码里没有默认起算日，12-05） */
 const 起 = "2026-11-01";

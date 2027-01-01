@@ -2,7 +2,7 @@
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 全角转半角 } from "@/lib/fullwidth";
 import { 有邮箱SQL } from "./contact-dedupe-contact";
-import { 通号键 } from "./customer-v2";
+import { 通号键 } from "@/lib/biz-core/customer-v2";
 
 /** 像电话的：只有数字和 + - ( ) . 这些分隔符，数字 5–20 位（同座机、WhatsApp 的位数） */
 function 像电话(s: string): boolean {

@@ -14,8 +14,8 @@ vi.mock("@/lib/enterprise/recycle-cap", async (原) => {
   const 实 = await 原<typeof import("@/lib/enterprise/recycle-cap")>();
   return { ...实, 回收暂停问题: async (...参: Parameters<typeof 实.回收暂停问题>) => { const 做 = 审中.做; 审中.做 = null; await 做?.(); return 参[0] === 暂停.人 ? "回收次数已满，暂停接收" : 实.回收暂停问题(...参); } };
 });
-vi.mock("@/lib/enterprise/handover-db", async (原) => {
-  const 实 = await 原<typeof import("@/lib/enterprise/handover-db")>();
+vi.mock("@/lib/biz-core/handover-db", async (原) => {
+  const 实 = await 原<typeof import("@/lib/biz-core/handover-db")>();
   return { ...实, 了结: async (...参: Parameters<typeof 实.了结>) => { const 做 = 插队.做; 插队.做 = null; await 做?.(); return 实.了结(...参); } };
 });
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
@@ -23,15 +23,15 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 撤回交接, 改接手人, 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 审核通过交接, 审核驳回交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 import { 审核通知 } from "@/lib/enterprise/handover-review";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 
 const 人们: [string, string, string | null][] = [
   ["sys", "director", null], ["mgr", "sales_mgr", null], ["mgr2", "sales_mgr", null],

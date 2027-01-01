@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => ({
   /** 事务里（建项目起点那一步）插一手：模拟中途退组、试别的写 */
   钩: null as null | ((tx: import("@/generated/prisma").Prisma.TransactionClient) => Promise<void>),
 }));
-vi.mock("@/lib/project/first-node-db", async (原) => {
-  const m = await 原<typeof import("@/lib/project/first-node-db")>();
+vi.mock("@/lib/biz-core/first-node-db", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/first-node-db")>();
   return { ...m, 新项目起点: async (...a: Parameters<typeof m.新项目起点>) => { if (mocks.钩 && a[1]?.db) await mocks.钩(a[1].db); return m.新项目起点(...a); } };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -23,8 +23,8 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 给客户建项目, 建项目带走的项目, 新项目分配数据 } from "@/app/(app)/customers/[id]/project-actions";
 import { 教练可建项目, 看全部 } from "@/lib/team-scope";
 import { 北京日期 } from "./helpers/beijing-date";

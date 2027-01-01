@@ -9,7 +9,7 @@
 import { prisma } from "../prisma";
 import { getSetting, setSetting } from "../settings";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 
 export const 回填记号键 = "projectExpectedDealBackfilled";
 

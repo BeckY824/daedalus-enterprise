@@ -3,11 +3,11 @@ import { 查通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 指定人们, 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 能看的财务 } from "@/packs/finance/lib/board/finance-send";
 import { 到账待办, 平台到账待办, 积压键, 等确认回款条件, 等确认批款条件 } from "@/packs/finance/lib/board/todo-notice";
 

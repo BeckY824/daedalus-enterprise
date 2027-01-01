@@ -1,8 +1,8 @@
 import { prisma } from "../prisma";
 import { 背调标题前缀 } from "./report";
-import { 冷却收起的沟通, 冷却内容不显示 } from "../enterprise/cooldown-talk-hide";
-import type { 谁 } from "../enterprise/permissions";
-import { 名字打码器, 沟通打码 } from "../enterprise/name-mask";
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
+import type { 谁 } from "@/lib/biz-core/permissions";
+import { 名字打码器, 沟通打码 } from "@/lib/biz-core/name-mask";
 
 /** 上一次背调：时间线上「背调｜」开头的那条记录；没有是 null */
 export type 最近背调结果 = { id: string; title: string; content: string; at: string } | null;

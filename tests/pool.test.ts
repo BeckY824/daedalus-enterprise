@@ -29,7 +29,7 @@ import { getBusiness } from "@/lib/business";
 import fs from "node:fs";
 import path from "node:path";
 import { 该掉公海, 公海截止, 公海标签, 客户页签归属, 无负责人占位名 } from "@/lib/pool";
-import { 自动掉公海, 客户页签数 } from "@/lib/pool-db";
+import { 自动掉公海, 客户页签数 } from "@/lib/enterprise/pool-db";
 import { 放进公海, 领取, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 客户筛选条件, 在看子集, 只按页签 } from "@/app/(app)/customers/query";
 import CustomersPage from "@/app/(app)/customers/page";

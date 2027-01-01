@@ -18,7 +18,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -158,7 +158,7 @@ describe("4. 复盘页「现在」按人金额", () => {
 describe("5. 下级停用后他建的仍遮", () => {
   it("停用下级建的、别人负责的：遮；在职下级自己负责的照常", async () => {
     const { 项目金额遮 } = await import("@/lib/project/amount-mask");
-    const { 权限组织 } = await import("@/lib/enterprise/org");
+    const { 权限组织 } = await import("@/lib/biz-core/org");
     const org = await 以(市管, () => 权限组织());
     expect(项目金额遮(市管, org, { ownerId: 销售.id, creatorId: 停用下.id, pooledAt: null, 已加入: [] })).toBe(true);
     expect(项目金额遮(市管, org, { ownerId: 停用下.id, creatorId: 停用下.id, pooledAt: null, 已加入: [] })).toBe(false);

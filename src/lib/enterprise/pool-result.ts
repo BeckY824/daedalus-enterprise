@@ -1,8 +1,8 @@
 /** 公海动作（customers/pool-actions.ts 放进、领取、分配、撤销）的回执。只有类型；从那边挪出来的（T-0902），那边照旧导出同名类型 */
 import type { 带走数 } from "@/lib/carry-over";
-import type { 带走的 } from "@/lib/carry-over-db";
-import type { 归谁 } from "./release-cap-words";
-import type { 出公海原值 } from "./customer-assign-way";
+import type { 带走的 } from "@/lib/enterprise/carry-over-db";
+import type { 归谁 } from "@/lib/biz-core/release-cap-words";
+import type { 出公海原值 } from "@/lib/biz-core/customer-assign-way";
 import type { 整包撤销 } from "./pool-assign-projects";
 import type { 随带分出 } from "./pool-assign-avoid";
 

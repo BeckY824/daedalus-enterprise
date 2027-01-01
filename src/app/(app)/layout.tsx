@@ -1,16 +1,16 @@
 // 客户三态的小标（列表状态列、看板色点、公海号码不全、交接看板超期行）：放在应用壳上引，组件里引会让 *.ui.test 的 esbuild 打包失败
 import "./tri-state-ui.css";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { 读项目收藏 } from "@/lib/favorites";
-import { 客户总数 } from "@/lib/pool-db";
+import { 读项目收藏 } from "@/lib/enterprise/favorites";
+import { 客户总数 } from "@/lib/enterprise/pool-db";
 import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { 能看发货待办 } from "@/lib/enterprise/finance-people";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { PostShell } from "@/packs/shell-cards";
 import { 外壳口 } from "@/packs/shell-entries";
 import AppShell from "@/components/AppShell";
-import { 数角标 } from "@/lib/reminders-db";
+import { 数角标 } from "@/lib/enterprise/reminders-db";
 import { getBusiness } from "@/lib/business";
 import { BusinessProvider } from "@/lib/business-client";
 import { 开票叫财务Provider } from "@/components/BackToList";
@@ -23,29 +23,29 @@ import { 标题产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import { 页面停用清理 } from "@/lib/enterprise/recording/rec-keep-old";
 import { 演示登录 } from "@/app/login/demo-actions";
-import { 全局搜索, 最近客户 } from "./global-search";
+import { 全局搜索, 最近客户 } from "@/actions/global-search";
 import { 读视图名单, 有切换视图, 视图身份说明 } from "@/lib/enterprise/view-as-menu";
-import { 当前视图 } from "@/lib/enterprise/view-as";
+import { 当前视图 } from "@/lib/biz-core/view-as";
 import { 开始视图, 退出视图 } from "./view-as-actions";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 读AI计次, 不计次 } from "@/lib/ai-meter";
 import { AiMeterProvider } from "@/components/AiCost";
 import { ReceiveOffProvider } from "@/components/ReceiveOffNotice";
 import { 原因手写Provider } from "@/components/ReasonWriteGate";
-import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 自建会被拦, 自建提前话 } from "@/lib/enterprise/receive-create-ui";
 import { 记下分机留存起 } from "@/lib/phone-dedupe";
 import { ShortcutProvider } from "@/components/Shortcut";
 import { 背调有入口 } from "@/lib/research/channel";
 import { 能首页背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 条线的线 } from "@/lib/enterprise/line-viewer";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 条线的线 } from "@/lib/biz-core/line-viewer";
 import { 条线范围Provider } from "@/lib/line-scope-client";
 import { 自动分配关Provider } from "@/lib/auto-assign-client";
 import { 能导入Provider } from "@/lib/can-import-client";
 import { 能导入 } from "@/lib/enterprise/import-perm";
-import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 列表默认列Provider } from "@/lib/list-cols-client";
 import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
 import { UserPrefProvider } from "@/lib/user-pref-client";
@@ -66,7 +66,7 @@ import ErrorReporter from "@/components/ErrorReporter";
 import GuideCard from "@/components/guide/GuideCard";
 import ReceiveNotice from "@/components/guide/ReceiveNotice";
 import { 要弹接收提示 } from "@/lib/enterprise/receive-notice";
-import { 读引导事实, 读引导状态 } from "@/lib/enterprise/guide";
+import { 读引导事实, 读引导状态 } from "@/lib/flows/guide";
 import { 引导身份of } from "@/lib/enterprise/guide-who";
 import { 遥测开着 } from "@/lib/telemetry/store";
 import { 本次构建号 } from "@/lib/build-id";
@@ -95,7 +95,7 @@ export default async function AppLayout({
   }
   /*
     要跟的数：我名下逾期 + 今天到期、还没做的计划和待办。左栏「跟进」上的红数字、手机顶栏的日历、
-    桌面端 Dock 上的数都是这一个（lib/reminders-db.ts）。layout 在客户端导航时不重算，
+    桌面端 Dock 上的数都是这一个（lib/enterprise/reminders-db.ts）。layout 在客户端导航时不重算，
     但完成、改期、新建之后各处都会 router.refresh()——那时它跟着变。中栏要的数据在 @pane 槽位里各自查。
 
     **壳不等这几个数**（11-26 客户页提速第三段）：原来整页打开（硬刷新、飞书里直开）要等 layout 把它们数完才吐壳和骨架。
@@ -112,7 +112,7 @@ export default async function AppLayout({
   });
   const 要跟 = 角标.then((r) => ({ 逾期: r.逾期, 今天: r.今天 }));
   /*
-    左栏「客户」右边的灰数（lib/pool-db.ts 客户总数）。企业版左栏不摆这个数（AppShell 10-30），也就不数：
+    左栏「客户」右边的灰数（lib/enterprise/pool-db.ts 客户总数）。企业版左栏不摆这个数（AppShell 10-30），也就不数：
     客户页要的页签数在客户页自己数（同一次渲染 cache() 只数一遍，谁先叫谁数）。别的版本照旧数、同样不等
   */
   const 是企业版 = 有规矩("首页和外壳");

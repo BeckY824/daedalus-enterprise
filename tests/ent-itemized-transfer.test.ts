@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer, saveCustomer, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
-import { 历史负责人of } from "@/lib/owner-log-db";
+import { 历史负责人of } from "@/lib/biz-core/owner-log-db";
 import { 转让留痕一句 } from "@/lib/owner-log";
 import { 补内贸线 } from "./helpers/seed-line";
 

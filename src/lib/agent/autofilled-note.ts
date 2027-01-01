@@ -6,16 +6,16 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 有业务角色, 看得到下属的, 能编辑项目 } from "@/lib/enterprise/permissions";
-import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 有业务角色, 看得到下属的, 能编辑项目 } from "@/lib/biz-core/permissions";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 读现值 } from "@/lib/project/profile-suggest";
 import { 画像项名 } from "@/lib/agent/apply-project";
 import { 给AI日期 } from "@/lib/ai-date";
-import { 项目画像项 } from "@/lib/enterprise/dict-kinds";
+import { 项目画像项 } from "@/lib/biz-core/dict-kinds";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 /** 哪天填了什么、能不能改并成一整句：分两个字段时模型常只说前半（T-1514）。键名就是对回答的要求 */
 export type 自动填说明 = { 项目id: string; "这句原样带上（并说是哪个项目）": string };

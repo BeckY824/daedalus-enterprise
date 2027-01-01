@@ -8,7 +8,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 企业字典 } from "@/lib/enterprise/dict";
+import { 企业字典 } from "@/lib/biz-core/dict";
 
 const key = "entDict.defaultAdded.channelStrategy";
 

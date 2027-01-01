@@ -28,10 +28,10 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 复盘待办of, 复盘看板of } from "@/packs/board/lib/board-todos-db";
 import { 读项目列表, 读名单项目, 列表里的项目 } from "@/lib/project/list";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
@@ -76,7 +76,7 @@ beforeAll(async () => {
     { userId: 下属, bizRole: "sales", line: "内贸", managerId: 内管 },
   ] });
   const { setSetting } = await import("@/lib/settings");
-  const { 系统管理员标记键 } = await import("@/lib/enterprise/org-core");
+  const { 系统管理员标记键 } = await import("@/lib/project-core/org-core");
   await setSetting(系统管理员标记键, [线老板]);
   渠道 = (await raw.channel.create({ data: { name: "渠道甲", channelOwnerId: 老板 } })).id;
   let 号 = 0;

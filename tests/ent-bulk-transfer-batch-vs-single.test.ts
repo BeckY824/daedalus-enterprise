@@ -22,10 +22,10 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { resetDb } from "./reset";
 import { 都等齐 } from "./query-log";
-import { 带走并记下在事务里, 转项目 } from "@/lib/carry-over-db";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 带走并记下在事务里, 转项目 } from "@/lib/enterprise/carry-over-db";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 看全部 } from "@/lib/team-scope";
-import { 将回收提醒头 } from "@/lib/project/timeout";
+import { 将回收提醒头 } from "@/lib/project-core/timeout";
 import { 分片 } from "@/lib/sql-chunk";
 
 /*

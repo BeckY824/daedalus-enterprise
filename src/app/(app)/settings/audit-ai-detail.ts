@@ -1,4 +1,4 @@
-import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 项目画像项, 字典定义 } from "@/lib/biz-core/dict-kinds";
 import { dayjs, fmtDateTime } from "@/lib/utils";
 
 /**

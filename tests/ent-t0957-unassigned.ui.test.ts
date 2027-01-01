@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import { chromium, type Browser } from "playwright";
-import { 只看某人话 } from "@/lib/enterprise/permissions";
+import { 只看某人话 } from "@/lib/biz-core/permissions";
 
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "unassigned-view-only", setup(b) {

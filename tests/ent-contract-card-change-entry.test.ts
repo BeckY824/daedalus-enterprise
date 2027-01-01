@@ -8,11 +8,11 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键, 权限组织 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 读财务挂载, type 卡上下文 } from "@/packs/finance/ui/projects/id/finance/load";
 import { 合同卡数据of } from "@/lib/project/contract-card-db";
 import { 改合同Action } from "@/app/(app)/projects/[id]/contract-actions";
@@ -32,7 +32,7 @@ const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { .
 const 开 = async (板块: boolean, 多合同 = true) => { await 写能力开关("finance-mgmt", true); await 写能力开关("finance-board", 板块); await 写能力开关(能力表.多合同, 多合同); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关(); };
 const 读卡 = (u: 人) => 以(u, async () => {
   const p = await prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
-  const r = await 读财务挂载({ me: u as unknown as 卡上下文["me"], 规则: (await import("@/lib/project/org-rules")).默认组织规则, org: await 权限组织(), p: { ...p, customerId: 客户id } });
+  const r = await 读财务挂载({ me: u as unknown as 卡上下文["me"], 规则: (await import("@/lib/project-core/org-rules")).默认组织规则, org: await 权限组织(), p: { ...p, customerId: 客户id } });
   return r.财务板块?.卡.合同变更;
 });
 const 发 = (u: 人, amount = 120) => 以(u, () => 发起变更Action(项目id, { kind: "改金额", contractId: 合同id, amount, currency: "CNY", reason: "客户加量" }));

@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -32,11 +33,9 @@ it("同名负责人下拉显示不同登录名，各自只筛出自己的联系�
   await page.route("http://members.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://members.test"); await page.addScriptTag({ content: bundle });
   await expect.poll(() => page.locator("#root").innerText()).not.toBe("");
-  await page.locator(".ant-select").filter({ has: page.getByText("全部负责人", { exact: true }) }).getByRole("combobox").click();
-  await page.locator(".ant-select-item-option-content").getByText("同名（sales-a）", { exact: true }).click();
+  await 选到(page, page.locator(".ant-select").filter({ has: page.getByText("全部负责人", { exact: true }) }).getByRole("combobox"), new RegExp(`^${"同名（sales-a）"}$`));
   expect(await page.getByTestId("rows").innerText()).toBe("甲联系人");
-  await page.locator('.ant-select').filter({ hasText: '同名（sales-a）' }).getByRole("combobox").click();
-  await page.locator('.ant-select-item-option-content').getByText("同名（sales-b）", { exact: true }).click();
+  await 选到(page, page.locator('.ant-select').filter({ hasText: '同名（sales-a）' }).getByRole("combobox"), new RegExp(`^${"同名（sales-b）"}$`));
   expect(await page.getByTestId("rows").innerText()).toBe("乙联系人");
   expect(errors).toEqual([]); await page.close();
 });

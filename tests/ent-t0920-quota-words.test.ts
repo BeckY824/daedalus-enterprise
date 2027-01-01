@@ -7,9 +7,9 @@ vi.mock("@/app/(app)/settings/scene-pack-actions", () => ({}));
 vi.mock("@/app/(app)/settings/switch-overview-actions", () => ({}));
 
 import ScenePackTab from "@/app/(app)/settings/ScenePackTab";
-import { 全览, type 全览入参 } from "@/lib/switch-overview";
+import { 全览, type 全览入参 } from "@/lib/enterprise/switch-overview";
 import { 开关表, 开关of, 开关话, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 规则名话 } from "@/lib/enterprise/rules-table";
+import { 规则名话 } from "@/lib/biz-core/rules-table";
 import { 组们 } from "@/lib/enterprise/settings-groups";
 import { 造用法回答 } from "@/lib/agent/usage-guide";
 

@@ -5,14 +5,14 @@
  * 只换 查重提示.公海待捞 这一句；别的话（已标无效、原负责人退回…）原样不动
  */
 import { 号键 } from "@/lib/phone";
-import { 查重提示, 是号码类型 } from "./contact-format";
+import { 查重提示, 是号码类型 } from "@/lib/biz-core/contact-format";
 import { 查重可领 } from "./dedupe-claim";
-import { 权限组织 } from "./org";
-import { 能领公海, type 谁 } from "./permissions";
-import { 读冷却天数 } from "./return-cooldown-setting";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能领公海, type 谁 } from "@/lib/biz-core/permissions";
+import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 按进公海记录定来由, 退回叫法 } from "./pool-rules";
+import { 按进公海记录定来由, 退回叫法 } from "@/lib/project-core/pool-rules";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /** 已经知道能不能领（调用方自己算过）时用：不能领 + 是公海待捞那一句 → 换说法 */

@@ -17,30 +17,30 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { beijingDay } from "@/lib/business-clock";
 import { 设置原值们 } from "@/lib/settings";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import type { 组织规则 } from "@/lib/project/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
-import { 换负责人原行of } from "@/lib/owner-log-db";
-import { 算三态, 差天, 待回收提醒次数, 计时起算日, 客户回收起点, 加天, 起算偏移上限天, 驻场暂缓顺延天, 换负责人归零, type 驻场暂缓段 } from "./tri-state";
-import { 换负责人们of, 并上撤销计次, 撤销计次们 } from "./tri-state-transfer";
-import { 系统, 是超时自动转痕 } from "@/lib/project/timeout";
+import { 换负责人原行of } from "@/lib/biz-core/owner-log-db";
+import { 算三态, 差天, 待回收提醒次数, 计时起算日, 客户回收起点, 加天, 起算偏移上限天, 驻场暂缓顺延天, 换负责人归零, type 驻场暂缓段 } from "@/lib/biz-core/tri-state";
+import { 换负责人们of, 并上撤销计次, 撤销计次们 } from "@/lib/biz-core/tri-state-transfer";
+import { 系统, 是超时自动转痕 } from "@/lib/project-core/timeout";
 import { 冷档of, 冷项目新口径开着, 冷项目认的客户钟 } from "./cold-days";
 export { 冷项目新口径开着 };
 
 /** 客户页项目页签要不要标冷：客户活跃照旧；新口径开着再认沉睡 / 待回收（客户钟三档之一），驻场暂缓中的不标（同提醒、列表、卡） */
 export const 客户页要标冷 = (t: { 活跃: boolean; 条: { 状态: string } | null } | null, 钟状态: string | null | undefined): boolean =>
   !!t && (t.活跃 || (冷项目新口径开着() && t.条?.状态 !== "驻场暂缓" && (冷项目认的客户钟 as readonly string[]).includes(钟状态 ?? "")));
-import { 分段查, 导入完成日们, 起算偏移们, 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
+import { 导入完成日们, 起算偏移们, 有效历史标记, 收三态客户, 三态开着, 读沟通附件们, 待交接理由, type 三态客户 } from "./tri-state-db"; import { 读占位词, 按行造词表, 判定词表键们 } from "@/lib/biz-core/judge-words"; import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
-import { 并附件, 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
-import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
-import { 找条线总管理 } from "./tri-state-people";
-import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-state-label";
-import { 读组织, 是系统管理员of, type 组织 } from "./org";
-import { 去掉合并挪来的 } from "./merge-moved-logs";
+import { 并附件, 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
+import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "@/lib/biz-core/permissions";
+import { 找条线总管理 } from "@/lib/biz-core/tri-state-people";
+import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "@/lib/biz-core/tri-state-label";
+import { 读组织, 是系统管理员of, type 组织 } from "@/lib/biz-core/org";
+import { 去掉合并挪来的 } from "@/lib/biz-core/merge-moved-logs";
 import { 读驻场暂缓, 客户在暂缓, 某人现在暂缓中, 客户的暂缓段们 } from "./tri-state-onsite";
-import { 不是同号留痕SQL } from "./same-number-mark";
+import { 不是同号留痕SQL } from "@/lib/project-core/same-number-mark";
 import { AI复核中带 } from "./ai-judge-run";
 export { AI复核中带 }; // 保存返回值并 AI复核中 用（调用方不用多开一行 import）
 

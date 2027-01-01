@@ -9,12 +9,12 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { encryptSecret, invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
+vi.mock("@/lib/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 const 坏 = vi.hoisted(() => ({ 开: false, 次: 0 }));
@@ -130,7 +130,7 @@ const 收文字 = async (text: string, 出给: string) => {
 
 
 import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 
 type 看果 = { 模式: string; 候选: string[]; 钮: string[]; 写: Record<string, number>; 状态: string };
 /** 数库里各客户的跟进条数、卡的模式、卡上的按钮名（选人卡按候选个数出钮）、候选（按客户名回读） */

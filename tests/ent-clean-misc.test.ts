@@ -20,7 +20,7 @@ afterEach(() => {
 describe("开关本身", () => {
   it("开着：企业版() 为真，简报名() 是「智能总结」", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "1");
-    const { 企业版 } = await import("@/lib/enterprise/switch");
+    const { 企业版 } = await import("@/lib/switch");
     const { 简报名 } = await import("@/lib/ai-usage");
     expect(企业版()).toBe(true);
     expect(简报名()).toBe("智能总结");
@@ -28,7 +28,7 @@ describe("开关本身", () => {
 
   it("关着：企业版() 为假，简报名() 是「简报」", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
-    const { 企业版 } = await import("@/lib/enterprise/switch");
+    const { 企业版 } = await import("@/lib/switch");
     const { 简报名 } = await import("@/lib/ai-usage");
     expect(企业版()).toBe(false);
     expect(简报名()).toBe("简报");
@@ -132,7 +132,7 @@ describe("B6 客户侧栏名字上方", () => {
     );
   });
   it("国家地区怎么拼：国内省市不带区、直辖市只写一遍，国外国家城市，没填空串", async () => {
-    const { 拼地址 } = await import("@/lib/enterprise/customer-v2");
+    const { 拼地址 } = await import("@/lib/biz-core/customer-v2");
     expect(拼地址({ addrCountry: "中国", addrProvince: "广东省", addrCity: "深圳市" })).toBe("广东省 深圳市");
     expect(拼地址({ addrCountry: "中国", addrProvince: "北京市", addrCity: "北京市" })).toBe("北京市");
     expect(拼地址({ addrCountry: "摩洛哥", addrProvince: null, addrCity: "卡萨布兰卡" })).toBe("摩洛哥 卡萨布兰卡");

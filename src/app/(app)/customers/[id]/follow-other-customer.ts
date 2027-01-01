@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { 不是这位客户项目话 } from "@/lib/project/follow-needs-project-text";
+import { 不是这位客户项目话 } from "@/lib/project-core/follow-needs-project-text";
 import { 能一键建培育 } from "./project-actions";
 
 /**

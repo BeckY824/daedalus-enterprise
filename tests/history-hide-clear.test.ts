@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
 import { 重算最近跟进 as 合并重算 } from "@/lib/enterprise/customer-merge";
 import { 重算最近跟进 as 撤销重算 } from "@/lib/enterprise-import/revert";
 

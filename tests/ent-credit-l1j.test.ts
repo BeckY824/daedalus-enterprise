@@ -5,9 +5,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 入账, 余额, 对账, 北京今日零点, 今日已用点数 } from "@/lib/enterprise/credit";
-import { 计量调用, 计量回执, 今日点数用完错, 清授权缓存 } from "@/lib/enterprise/credit-meter";
-import { 当前计量, 输入字符上限, 截断超长输入 } from "@/lib/enterprise/credit-meter-ctx";
+import { 入账, 余额, 对账, 北京今日零点, 今日已用点数 } from "@/lib/biz-core/credit";
+import { 计量调用, 计量回执, 今日点数用完错, 清授权缓存 } from "@/lib/biz-core/credit-meter";
+import { 当前计量, 输入字符上限, 截断超长输入 } from "@/lib/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { chatMessagesJSON } from "@/lib/llm";
 

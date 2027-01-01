@@ -8,14 +8,16 @@
 import { prisma } from "@/lib/prisma";
 import { 加有电话 } from "./unified-pool-mem";
 import { 看全部 } from "@/lib/team-scope";
-import { 公海客户原负责人是 } from "@/lib/owner-log-db";
-import { 看得到的客户, 露客户, 公海超时收回 } from "@/lib/project/db";
-import { 字典of, 本套位置 } from "@/lib/project/nodes";
-import { 阶段与进程 } from "@/lib/project/stage-dict";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 自动掉公海 } from "@/lib/pool-db";
-import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
-import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
+import { 公海客户原负责人是 } from "@/lib/biz-core/owner-log-db";
+import { 公海超时收回 } from "@/lib/project/db"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
+import { 露客户 } from "@/lib/project-core/db";
+import { 字典of, 本套位置 } from "@/lib/project-core/nodes";
+import { 阶段与进程 } from "@/lib/project-core/stage-dict";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 自动掉公海 } from "@/lib/enterprise/pool-db";
+import { 拦原负责人 } from "@/lib/project-core/pool-rules";
+import { 回避豁免 } from "@/lib/biz-core/pool-owner";
+import { 原负责人回避 } from "@/lib/project-core/pool-owner";
 import {
   客户定状态, 客户公海属性, 进程显示项目, 进程格, 客户入池类, 项目入池类, 入池原因文字, 归到快捷, 筛排, 没项目进程, 项目行属性,
   type 公海行, type 公海筛选, type 入池类,
@@ -117,7 +119,7 @@ export async function 旧读公海行(me: { id: string; name: string; role?: str
     else 全部项目of客户.set(p.customerId, [p]);
   }
   // 每个项目最近一条放回：入池类、入池原因认它；fromOwnerId 就是原负责人 = 最后一次进公海前的负责人
-  // （11-01 C-01 起企业版进公海清负责人，只在留痕里，同 lib/project/pool-owner.ts 历史负责人们）
+  // （11-01 C-01 起企业版进公海清负责人，只在留痕里，同 lib/biz-core/pool-owner.ts 历史负责人们）
   const 最近放回 = new Map<string, (typeof 留痕们)[number]>();
   for (const l of 留痕们) if (!最近放回.has(l.projectId)) 最近放回.set(l.projectId, l);
   const 拦 = 拦原负责人();

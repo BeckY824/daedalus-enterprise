@@ -21,13 +21,14 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 撤销已签收 } from "@/packs/finance/lib/board/shipment-unsign";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
 import { 撤销备好 } from "@/packs/finance/lib/board/shipment-unready";
 import { 撤销已发货 } from "@/packs/finance/lib/board/shipment-unship";
@@ -87,7 +88,7 @@ const 清场 = () => 看全部(async () => {
 // ---------------------------------------------------------------- 期望表（照定稿二-9 和第三轮审查另写一份，不从实现里取）
 const 原状态们 = ["没提待备货", "待备货", "没提已备好", "已备好", "待放行", "不同意", "已放行", "已安排", "已发货", "已签收", "已取消"] as const;
 type 态 = (typeof 原状态们)[number];
-type 动 = "需要发货" | "存货" | "再提" | "改货" | "改地址" | "备好" | "撤备好" | "送财务" | "放行" | "不同意" | "撤回放行" | "取消" | "安排" | "填自提时间" | "发货" | "撤发货" | "签收" | "请代办" | "退回标记";
+type 动 = "需要发货" | "存货" | "再提" | "改货" | "改地址" | "备好" | "撤备好" | "送财务" | "放行" | "不同意" | "撤回放行" | "取消" | "安排" | "填自提时间" | "发货" | "撤发货" | "签收" | "撤签收" | "请代办" | "退回标记";
 /** 到 = 办完最新那张单的状态（null = 原样）；退 = 项目退回生产备货、物流和单号清掉；备 = 项目上「已备货」还在不在（null = 原样）；收 = 谁收到通知 */
 type 望 = { 到?: string; 退?: true; 备?: false; 收?: string[] };
 const 同 = (从: readonly 态[], w: 望 | ((s: 态) => 望)): Partial<Record<态, 望>> => Object.fromEntries(从.map((s) => [s, typeof w === "function" ? w(s) : w]));
@@ -115,6 +116,7 @@ const 期望: Record<动, Partial<Record<态, 望>>> = {
   // 签收前撤回已发货（T-1386）
   撤发货: { 已发货: { 到: "已安排", 收: ["负责人"] } },
   签收: { 已发货: { 到: "已签收" } },
+  撤签收: { 已签收: { 到: "已发货" } },
   // 现场存的货和单上一样、只换地址：不打扰生产（shipment-db.ts:187-188）
   存货: { 没提待备货: { 到: "待备货" }, 没提已备好: { 到: "已备好" } },
   请代办: 同(["没提待备货", "待备货", "待放行", "已放行", "已安排"], { 收: ["管理员"] }),
@@ -181,6 +183,7 @@ async function 办(a: 动, 现在 = 过(1000), 补: Record<string, unknown> = {}
     case "发货": return 以(发运, () => 货.点已发货(发运, id, { trackingNo: "T-1" }, 现在));
     case "撤发货": return 以(发运, () => 撤销已发货(发运, id, 现在));
     case "签收": return 以(销售, () => 货.签收(销售, id, 现在));
+    case "撤签收": return 以(销售, () => 撤销已签收(销售, id, "编造原因"));
     case "请代办": return 以(销售, () => 货.请代办(销售, id, 现在));
     case "退回标记": return 以(财务, () => 货.退回开通前已发货(财务, 项目id, "其实没发", 现在));
   }
@@ -197,10 +200,10 @@ const 收到的 = async () => {
 
 describe("动作 × 原状态", () => {
   it("实现里的表和期望表格子一一对上", async () => {
-    const { 发货表, 发货原状态们 } = await import("@/lib/project/finance-board/states");
+    const { 发货表, 发货原状态们 } = await import("@/lib/biz-core/finance-states");
     expect([...发货原状态们]).toEqual([...原状态们]);
     expect(Object.fromEntries(Object.entries(发货表).map(([a, r]) => [a, Object.keys(r).sort()]))).toEqual(Object.fromEntries(动作们.map((a) => [a, Object.keys(期望[a]).sort()])));
-    expect(动作们.reduce((n, a) => n + Object.keys(期望[a]).length, 0)).toBe(63);
+    expect(动作们.reduce((n, a) => n + Object.keys(期望[a]).length, 0)).toBe(64);
   });
   for (const a of 动作们) {
     it(`${a}：11 个原状态逐格`, async () => {
@@ -396,7 +399,7 @@ describe("第四轮审查：发过货的单", () => {
 });
 
 describe("随机走步", () => {
-  const 步们: (动 | "标记" | "手推" | "手改物流")[] = ["需要发货", "需要发货", "再提", "改货", "改地址", "备好", "备好", "放行", "放行", "不同意", "撤回放行", "撤回放行", "取消", "安排", "填自提时间", "发货", "签收", "请代办", "退回标记", "退回标记", "标记", "标记", "手推", "手改物流"];
+  const 步们: (动 | "标记" | "手推" | "手改物流")[] = ["需要发货", "需要发货", "再提", "改货", "改地址", "备好", "备好", "放行", "放行", "不同意", "撤回放行", "撤回放行", "取消", "安排", "填自提时间", "发货", "签收", "签收", "撤签收", "撤签收", "请代办", "退回标记", "退回标记", "标记", "标记", "手推", "手改物流"];
   for (const 种 of [7, 19, 101, 4099]) {
     it(`种子 ${种}：走 200 步，没有放行依据的项目过不了备货、发出去的单不退回`, async () => {
       await 老单开();
@@ -429,8 +432,8 @@ describe("随机走步", () => {
 describe("静态：改发货单只有一个口", () => {
   const 全部 = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (p.endsWith("generated") ? [] : 全部(p)) : /\.tsx?$/.test(p) ? [p] : []; });
   const 找 = (re: RegExp) => 全部("src").flatMap((p) => [...readFileSync(p, "utf8").matchAll(re)].map(() => p.split("\\").join("/")));
-  it("改（含嵌套写、生 SQL）只在 shipment-write.ts 一处；新建只在两处", () => {
+  it("改（含嵌套写、生 SQL）只在 shipment-write.ts 一处；新建只在三处（第三处是停付费恢复后给漏建的补单，T-1870，只由脚本调）", () => {
     expect([...new Set(找(/entShipment\s*\.\s*(update|updateMany|updateManyAndReturn|upsert)\b|entShipments\s*:\s*\{\s*(update|updateMany|upsert)\b|UPDATE\s+["`]?EntShipment\b/g))]).toEqual(["src/packs/finance/lib/board/shipment-write.ts"]);
-    expect([...new Set(找(/entShipment\s*\.\s*(create|createMany|createManyAndReturn)\b/g))].sort()).toEqual(["src/packs/finance/lib/board/shipment-db.ts", "src/packs/finance/lib/board/shipment-enter.ts"]);
+    expect([...new Set(找(/entShipment\s*\.\s*(create|createMany|createManyAndReturn)\b/g))].sort()).toEqual(["src/packs/finance/lib/board/resume-shipment.ts", "src/packs/finance/lib/board/shipment-db.ts", "src/packs/finance/lib/board/shipment-enter.ts"]);
   });
 });

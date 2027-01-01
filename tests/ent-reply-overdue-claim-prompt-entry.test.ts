@@ -20,9 +20,9 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 超时转扫一遍, 超时转生效key, 起链话, 起链截止, 起链截止们 } from "@/lib/enterprise/reply-overdue";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { 建档只建客户 } from "@/app/(app)/projects/actions";

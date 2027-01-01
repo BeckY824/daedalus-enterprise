@@ -18,12 +18,12 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读项目详情, 项目页去向 } from "@/app/(app)/projects/[id]/load";
-import { 创建人只读看 } from "@/lib/enterprise/permissions";
-import { 回避下靠创建人豁免 } from "@/lib/project/pool-owner";
+import { 创建人只读看 } from "@/lib/biz-core/permissions";
+import { 回避下靠创建人豁免 } from "@/lib/biz-core/pool-owner";
 
 let 渠运: string, 销售甲: string, 同事: string, 总管: string;
 let 序 = 0;
@@ -82,7 +82,7 @@ describe("E-857 市场成员创建人本人放回公海：判法", () => {
 
   it("创建人只读看：公海里默认不算；传了「回避下靠豁免」才算", async () => {
     const p = await prisma.project.findUniqueOrThrow({ where: { id: await 公海项目("判", 渠运, 渠运) } });
-    const org = await 以谁的身份(渠运, async () => (await import("@/lib/enterprise/org")).权限组织());
+    const org = await 以谁的身份(渠运, async () => (await import("@/lib/biz-core/org")).权限组织());
     expect(创建人只读看({ id: 渠运 } as never, { ...p, 已加入: [] } as never, org)).toBe(false);
     expect(创建人只读看({ id: 渠运 } as never, { ...p, 已加入: [] } as never, org, true)).toBe(true);
   });
@@ -178,10 +178,10 @@ describe("E-850 同单：创建人只读看带豁免（客户页项目区 / 直�
   });
 
   it("创建人只读看带豁免：行里没带 poolPrevOwnerId 也按库补查；非本人放回 = false", async () => {
-    const { 创建人只读看带豁免 } = await import("@/lib/project/pool-owner");
+    const { 创建人只读看带豁免 } = await import("@/lib/biz-core/pool-owner");
     const 自 = await prisma.project.findUniqueOrThrow({ where: { id: await 公海项目("补查自放", 渠运, 渠运) } });
     const 别 = await prisma.project.findUniqueOrThrow({ where: { id: await 公海项目("补查别放", 渠运, 同事) } });
-    const org = await 以谁的身份(渠运, async () => (await import("@/lib/enterprise/org")).权限组织());
+    const org = await 以谁的身份(渠运, async () => (await import("@/lib/biz-core/org")).权限组织());
     const 谁 = { id: 渠运, role: "SALES" } as never;
     const 行 = (p: typeof 自) => ({ ...p, 已加入: [] as string[], poolPrevOwnerId: undefined }) as never;
     expect(await 以谁的身份(渠运, () => 创建人只读看带豁免(prisma, 谁, 行(自), org))).toBe(true);
@@ -189,7 +189,7 @@ describe("E-850 同单：创建人只读看带豁免（客户页项目区 / 直�
   });
 
   it("上一任放回人：poolPrevOwnerId 优先，空列退回 ownerId，都空 = null", async () => {
-    const { 上一任放回人 } = await import("@/lib/project/pool-owner");
+    const { 上一任放回人 } = await import("@/lib/biz-core/pool-owner");
     expect(上一任放回人({ poolPrevOwnerId: "a", ownerId: "b" })).toBe("a");
     expect(上一任放回人({ poolPrevOwnerId: null, ownerId: "b" })).toBe("b");
     expect(上一任放回人({ poolPrevOwnerId: null, ownerId: "" })).toBeNull();

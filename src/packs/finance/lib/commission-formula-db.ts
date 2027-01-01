@@ -4,8 +4,8 @@
  */
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 查完再写 } from "@/lib/check-then-write"; import { 事务里读 } from "@/lib/pack-read";
-import { invalidateSettingsCache } from "@/lib/settings";
-import { 读组织 } from "@/lib/enterprise/org";
+import { invalidateSettingsCache, 存设置原文 } from "@/lib/settings";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 看全部, 比例写, 结算写 } from "@/lib/team-scope";
 import { 按人提成比例键, 提成公式键, 结算口径们, 规整按人提成比例, type 结算口径 } from "@/packs/finance/lib/commission";
 import { 能配每人提成比例, 固定实际提成, 可配的人, 算固定 } from "@/packs/finance/lib/commission-db";
@@ -14,8 +14,8 @@ import { 格of, 读对象, 读某人公式, 读公式费用项们 } from "@/pack
 import { 写回按人设置 } from "@/packs/finance/lib/commission-tiers-db";
 import { 公式一样, 公式引用, 公式问题, 看到的版本of, 规整存的公式, 规整公式, type 公式, type 公式费用项, type 存的公式 } from "@/packs/finance/lib/commission-formula";
 import { 结算状态值 } from "@/lib/project/order-amount";
-import { 每人选口径开着 } from "@/lib/project/settle-pick-switch";
-import { 提成公式动作 } from "@/lib/project/settle-words";
+import { 每人选口径开着 } from "@/lib/project-core/settle-pick-switch";
+import { 提成公式动作 } from "@/lib/project-core/settle-words";
 import type { 包库型 } from "@/lib/pack-db";
 
 type 谁 = { id: string; role: string; name?: string };
@@ -69,7 +69,7 @@ export async function 存提成公式(me: 谁, input: unknown, 现在: Date = ne
       改了.push({ userId, 前, 后: { 口径: "公式", 公式: { 版本: 同 ? 库版本! : (库版本 ?? 0) + 1, ...新 } } });
     }
     if (!改了.length) return { ok: true, 变了: false, 改了, 补固定: [] };
-    const 存 = async (key: string, v: unknown) => { const value = JSON.stringify(v); await tx.setting.upsert({ where: { key }, update: { value }, create: { key, value } }); };
+    const 存 = async (key: string, v: unknown) => { const value = JSON.stringify(v); await 存设置原文(tx, key, value); };
     await 存(提成公式键, { ...公式们, ...Object.fromEntries(改了.map((x) => [x.userId, x.后.公式])) });
     await 存(按人提成比例键, 写回按人设置(比例们, 改了.map((x) => ({ userId: x.userId, 后: { ...按人[x.userId], 口径: "公式" as const } }))));
     for (const x of 改了) {

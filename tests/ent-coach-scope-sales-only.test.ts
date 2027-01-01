@@ -4,8 +4,8 @@
  */
 import { describe, it, expect } from "vitest";
 process.env.CRM_ENTERPRISE = "1";
-import { 建组织 } from "@/lib/enterprise/org-core";
-import { 填教练范围, 教练范围人们, 有销售角色 } from "@/lib/enterprise/coach-scope";
+import { 建组织 } from "@/lib/project-core/org-core";
+import { 填教练范围, 教练范围人们, 有销售角色 } from "@/lib/biz-core/coach-scope";
 
 const 成 = (userId: string, bizRole: string, deptId: string | null) => ({ userId, deptId, bizRole, line: null, managerId: null, dottedManagerId: null });
 const 号 = (id: string, active = true) => ({ id, role: "SALES", active });

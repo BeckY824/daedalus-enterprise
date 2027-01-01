@@ -11,11 +11,11 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 数未填签约日期, 首页卡的人 } from "@/lib/project/home-cards-db";
-import { 首页卡条件 } from "@/lib/project/home-cards";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 字典of } from "@/lib/project/nodes";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 数未填签约日期 } from "@/lib/project/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
+import { 首页卡条件 } from "@/lib/project-core/home-cards";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 字典of } from "@/lib/project-core/nodes";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 const 造人 = async (key: string, name: string, role: string, bizRole: string): Promise<人> => {
@@ -111,7 +111,7 @@ describe("232-5：两句话与按页面选的人 / 批次", () => {
     expect(两).not.toContain("其中");
   });
   it("详情页读签约日期：有进订单记录标 true，老订单 false", async () => {
-    const { 读签约日期Action } = await import("@/app/(app)/projects/sign-date-actions");
+    const { 读签约日期Action } = await import("@/actions/sign-date-actions");
     const 有 = (await prisma.project.findFirstOrThrow({ where: { name: "有留痕没填" } })).id;
     const 无 = (await prisma.project.findFirstOrThrow({ where: { name: "甲老订单一" } })).id;
     expect(await 以(甲, () => 读签约日期Action(有))).toMatchObject({ ok: true, 日期: null, 有进订单记录: true });

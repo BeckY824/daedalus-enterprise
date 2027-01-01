@@ -13,10 +13,10 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 教练范围开关key, 教练范围名单key, 解教练范围名单, 是部门项, 部门项前缀, 能加进教练名单 } from "@/lib/enterprise/coach-scope";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 教练范围开关key, 教练范围名单key, 解教练范围名单, 是部门项, 部门项前缀, 能加进教练名单 } from "@/lib/biz-core/coach-scope";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 

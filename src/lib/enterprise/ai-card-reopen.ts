@@ -1,10 +1,10 @@
 /** 重开对话：建客户卡按库里的记号认写没写成（T-1449），别的卡再加上 ai_apply 留痕（T-1559）。记号整段对话一次查回来，只查本人的 */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 带卡记 } from "@/lib/ai-card-refs";
-import { 认卡号, type 记下的卡 } from "./ai-card-once";
+import { 认卡号, type 记下的卡 } from "@/lib/biz-core/ai-card-once";
 import { 记的还在, 项目在我名下, 记过改了话 } from "./ai-card-after";
 
 /** 话 = 写成过、后来删了并了进公海了（和再点时同一句），不带链接 */

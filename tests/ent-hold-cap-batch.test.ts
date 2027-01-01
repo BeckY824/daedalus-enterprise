@@ -16,8 +16,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 持有数, 领取公海项目们 } from "@/lib/project/db";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 领取公海项目们 } from "@/lib/project/db"; import { 持有数 } from "@/lib/biz-core/holding-cap";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 

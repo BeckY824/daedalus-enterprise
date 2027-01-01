@@ -34,11 +34,11 @@ import { resetDb } from "./reset";
 import { 三态夜扫, 三态扫过键, 收三态客户, 写一批, 公海状态 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒, 三态提醒水位键 } from "@/lib/enterprise/tri-state-notice";
 import { 继续持有, 暂缓回收动作 } from "@/lib/enterprise/tri-state-hold";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project/org-rules";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 加天 } from "@/lib/enterprise/tri-state";
-import { 删被撤的换负责人记录, 记换负责人 } from "@/lib/owner-log-db";
+import { 加天 } from "@/lib/biz-core/tri-state";
+import { 删被撤的换负责人记录, 记换负责人 } from "@/lib/biz-core/owner-log-db";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
 const 起 = "2026-11-01";
@@ -293,7 +293,7 @@ describe("负责人换成市场成员（P-转-03 不会发生，只兜底）", (
 describe("三态开启预览按上一版三态收事实（2-B 补审第 4 条）", () => {
   it("上一版转让归零次数和现在不同：换负责人的归零认定按上一版的，进公海数同按上一版算的结果", async () => {
     const { 三态开启预览 } = await import("@/lib/enterprise/tri-state-db");
-    const { 算三态 } = await import("@/lib/enterprise/tri-state");
+    const { 算三态 } = await import("@/lib/biz-core/tri-state");
     await 转给(人.丙.id, 10);
     await 转给(人.乙.id, 20);
     const 上版 = { ...默认三态规则, 开: true, 转让归零: { 次数: 1, 窗口月数: 12 } };

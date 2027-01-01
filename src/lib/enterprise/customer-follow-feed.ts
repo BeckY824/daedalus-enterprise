@@ -11,13 +11,13 @@
  * 项目 id 已经是上面滤过的，跟项目详情页「沟通」卡给的是同一批。
  */
 import { 沟通录音开着 } from "./follow-rec";
-import { 附件名公海码 } from "./pool-attach-name";
+import { 附件名公海码 } from "@/lib/biz-core/pool-attach-name";
 import { 汇总按档收 } from "./pool-line-own-talk";
-import { 读沟通底 } from "./cooldown-talk-hide";
+import { 读沟通底 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 挂项目的客户们 } from "./follow-feed-sql";
-import { 别线沟通给看, 收起话 } from "./pool-line-scope";
-import { 别线公海项目只给名 } from "./pool-line-view";
-import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 别线沟通给看, 收起话 } from "@/lib/biz-core/pool-line-scope";
+import { 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
+import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
 import { 沟通标记们, 标记字段 } from "./follow-marks";
 import { 沟通附件们 } from "@/lib/attachments";
@@ -25,31 +25,33 @@ import { 附件带删权 } from "./follow-attach-del";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部, 客户读条件, 项目读条件, 现在的限定 } from "@/lib/team-scope";
-import { 仅创建或市管 as 仅创建或市管库 } from "./market-built-scope";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 露客户, 看得到的客户, 能改项目下一步时间 } from "@/lib/project/db";
-import { 能往项目记沟通, 能记售后回访, 售后客户, 按最近在跟排, 最近在跟们 } from "@/lib/project/follow-needs-project";
-import { 是交付 } from "@/lib/project/stage-dict";
+import { 仅创建或市管 as 仅创建或市管库 } from "@/lib/biz-core/market-built-scope";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 能改项目下一步时间 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
+import { 露客户 } from "@/lib/project-core/db";
+import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/biz-core/follow-needs-project";
+import { 按最近在跟排, 最近在跟们 } from "@/lib/project-core/follow-needs-project";
+import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 有规矩 } from "@/lib/house-rules";
-import { 客户名下交付结清 } from "@/lib/project/after-sale";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们, 市场可全看创建人们, 是市场创建全看客户, 是导入旧跟进们, 客户非导入跟进ids, 创建人们客户非导入跟进ids } from "./market-view-db";
+import { 客户名下交付结清 } from "@/lib/project-core/after-sale";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
+import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们, 市场可全看创建人们, 是市场创建全看客户, 是导入旧跟进们, 客户非导入跟进ids, 创建人们客户非导入跟进ids } from "@/lib/biz-core/market-view-db";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 
 /** 判客户看不看得到用哪个：服务端动作（翻页）现读 看得到的客户；客户页渲染传请求内缓存的 页面看得到的客户（lib/project/visible-customers.ts） */
 export type 可见法 = (ids: string[]) => Promise<Set<string>>;
-import { 我回避的公海项目, 不回避条件, 回避豁免 } from "@/lib/project/pool-owner";
-import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 我回避的公海项目, 不回避条件, 回避豁免 } from "@/lib/biz-core/pool-owner";
+import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 下一步教练打码 } from "./next-step-coach-mask";
 import { 空值符 } from "@/lib/empty-value";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/app/(app)/customers/[id]/follow-history-query";
 import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
 import type { 附件 } from "@/lib/attachment-rules";
-import { 是同号留痕 } from "./same-number-mark";
+import { 是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 本人限时可改of, 本人可改到, 系统记的沟通们 } from "./follow-perm";
-import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
+import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 
 export type 沟通游标 = { occurredAt: string; id: string };
 /** 一页汇总。被遮 = 市场成员看已分给销售的客户时，已分出去的项目上的沟通只给条数和最近一次时间（不分谁记的）（P-看-20，正文、截图、附件一概不带；没有被遮的不给这一格；创建人只读那支 = 别人记的那几条，翻页不带，本人记的不进这一格） */

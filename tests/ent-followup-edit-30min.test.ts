@@ -35,15 +35,15 @@ vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null 
 
 import { prisma, defaultClient as raw, defaultClient } from "@/lib/prisma";
 import { 只读客户 } from "@/lib/team-scope";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { dayjs } from "@/lib/utils";
 import { 记项目沟通Action, 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
 import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { scheduleValue } from "@/lib/schedule-date";
-import { 待办改沟通话 } from "@/lib/project/follow-needs-project-text";
+import { 待办改沟通话 } from "@/lib/project-core/follow-needs-project-text";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 本人改沟通过时话, 不能改沟通话, 不能删沟通话, 本人改不能变待办话, 本人改只改内容话, 本人改公海话, 下一步没同步话, 本人限时可改of, 本人可改到, 下一步跟着改of } from "@/lib/enterprise/follow-perm";
 import { 同号标题 } from "@/lib/enterprise/same-number-collab";

@@ -10,7 +10,7 @@
  */
 import { 发飞书消息给, 完整链接 } from "@/packs/feishu/lib/feishu-push";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 回执标题, 回执待挑页路径 } from "@/packs/feishu/lib/feishu-receipt-text";
 
 export type 回执发送 = (

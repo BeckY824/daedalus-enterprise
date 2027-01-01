@@ -25,8 +25,8 @@ vi.mock("@/lib/prisma", async () => {
   const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
-vi.mock("@/lib/enterprise/view-as", async (原) => ({
-  ...(await 原<typeof import("@/lib/enterprise/view-as")>()),
+vi.mock("@/lib/biz-core/view-as", async (原) => ({
+  ...(await 原<typeof import("@/lib/biz-core/view-as")>()),
   视图中跳过: async () => 临时.视图中,
 }));
 
@@ -37,7 +37,7 @@ import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 到期提醒扫一遍, 钟上到期提醒, 忘掉到期提醒节流, 过了提醒时刻, 到期汇总文 } from "@/lib/enterprise/due-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 换推送队列, 等推送队列空 } from "@/packs/feishu/lib/feishu-push";
-import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
+import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/flows/nightly";
 import { 北京日 } from "./helpers/beijing-date";
 
 /** 北京时间的一个瞬间 */
@@ -590,7 +590,7 @@ describe("钟与出错", () => {
     const 引用了 = (fs.readdirSync(根, { recursive: true }) as string[])
       .filter((f) => /\.tsx?$/.test(f) && !f.includes("generated"))
       .filter((f) => fs.readFileSync(path.join(根, f), "utf8").includes("enterprise/due-notice"));
-    expect(引用了.map((f) => f.replaceAll("\\", "/"))).toEqual(["lib/project/nightly.ts"]);
+    expect(引用了.map((f) => f.replaceAll("\\", "/"))).toEqual(["lib/flows/nightly.ts"]);
   });
 
   it("一处来源出错：只记日志、不抛，别的来源照发", async () => {

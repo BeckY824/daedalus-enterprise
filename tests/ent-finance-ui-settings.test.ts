@@ -23,7 +23,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 设提醒天数Action } from "@/packs/finance/ui/settings/finance-gate-actions";
 import { 到期提前天数键, 催验收天数键 } from "@/packs/finance/lib/board/due-remind";

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.hoisted(() => { process.env.CRM_PACKS_PAUSED = "财务"; process.env.CRM_ENTERPRISE = "1"; });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 import { defaultClient as db } from "@/lib/prisma";
-import { 改项目节点 } from "@/lib/project/node-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { resetDb } from "./reset";
 const at = new Date(1_700_000_000_000); // 注入的固定时钟

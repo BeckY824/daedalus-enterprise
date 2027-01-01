@@ -1,5 +1,5 @@
 /**
- * 新建客户弹窗（没开项目）给市场成员的「项目分配方式」（11-18 用户，lib/project/new-cust-assign.ts）：
+ * 新建客户弹窗（没开项目）给市场成员的「项目分配方式」（11-18 用户，lib/flows/new-cust-assign.ts）：
  *   市场成员：摆这一格，只给指定 / 自动 / 暂不分配，默认自动分配（用不了退回暂不分配）；
  *     指定分配才摆客户负责人（选的就是客户负责人）；按区域的选自动分配摆「分配方向」，默认按电话 → 本人事业部，改了才交
  *   销售：不摆，客户负责人照旧；交的不带 项目分配
@@ -19,12 +19,12 @@ const plugin: Plugin = { name: "ent-new-cust-assign", setup(b) { 时间线动作
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新??0)+1},push(u){(window.__跳=window.__跳??[]).push(u)},replace(){}});export const usePathname=()=>'/customers';");
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return {ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return {ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
   stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'桩'});export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>({ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null});export const 查客户名=async()=>({ok:true,撞:null});export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
-  stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
   stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async()=>({ok:true,projectId:'np9'});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));

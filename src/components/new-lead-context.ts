@@ -3,7 +3,7 @@
  * 从 ProposalCard 引会把整张确认卡带进首屏 JS。
  */
 import { createContext } from "react";
-import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
+import type { 指定候选表 } from "@/lib/biz-core/assign-direction-pick-core";
 
 /**
  * 企业版只用项目的首页：新建线索卡上「来源」要选启用中的渠道（建成项目按渠道认，dashboard/apply.ts），

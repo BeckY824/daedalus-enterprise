@@ -34,11 +34,11 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 岗位接任, 读岗位接任们, 撤销岗位接任 } from "@/app/(app)/settings/post-handover-actions";
-import { 读市场停用建 } from "@/lib/enterprise/market-view-db";
+import { 读市场停用建 } from "@/lib/biz-core/market-view-db";
 
 const 甲 = "t565f_a"; const 乙 = "t565f_b"; const 丙 = "t565f_c"; const 丁 = "t565f_d";
 const 下一 = "t565f_s1"; // 甲的直属下属，登记时已停用

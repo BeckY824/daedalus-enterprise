@@ -141,7 +141,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           if [ "$DATE_BASE" = none ]; then echo "没有基线，跳过"; exit 0; fi
-          git diff -z --name-only --diff-filter=d "$DATE_BASE" HEAD -- '*.ts' '*.tsx' '*.mjs' '*.js' | xargs -0 -r npx eslint --no-warn-ignored --
+          git diff -z --name-only --diff-filter=d "$DATE_BASE" HEAD -- '*.ts' '*.tsx' '*.mjs' '*.js' | xargs -0 -r -n 400 npx eslint --quiet --no-warn-ignored --
 
   unit:
     name: 快测·点名 ${{ matrix.shard.n }}

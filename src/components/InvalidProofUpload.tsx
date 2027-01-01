@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Button, Spin } from "antd";
 import { DeleteOutlined, PaperClipOutlined } from "@/components/icons";
 import { 规整文件名, 超限说明 } from "@/lib/attachment-rules";
-import { 凭证提示话 } from "@/lib/enterprise/invalid-attach-texts";
+import { 凭证提示话 } from "@/lib/biz-core/invalid-attach-texts";
 
 export type 已传凭证 = { id: string; attachmentId: string; name: string };
 

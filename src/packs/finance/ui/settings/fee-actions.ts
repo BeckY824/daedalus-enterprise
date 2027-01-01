@@ -9,8 +9,8 @@ import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
 import { 存算法设置, 加费用字段, 改费用字段, 停启费用字段, 排序费用字段 } from "@/packs/finance/lib/fee-fields-admin";
 import { 停用影响, 算法改动影响, type 影响数 } from "@/packs/finance/lib/fee-impact";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 包没装 } from "@/lib/packs-off";
 
 type 入 = { name?: unknown; fillRoles?: unknown; viewRoles?: unknown };

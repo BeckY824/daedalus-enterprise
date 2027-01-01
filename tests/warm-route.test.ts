@@ -61,7 +61,7 @@ describe("预热路由", () => {
 
 describe("预热装载登录后页面共用模块（不建账号、不查业务数据）", () => {
   it("装载后这些模块都在已装载清单里，且逐个回耗时", async () => {
-    const { 装载预热模块, 已装载模块, 预热模块 } = await import("@/lib/warm-modules");
+    const { 装载预热模块, 已装载模块, 预热模块 } = await import("@/lib/enterprise/warm-modules");
     const r = await 装载预热模块();
     expect(Object.keys(r).sort()).toEqual(预热模块.map(([n]) => n).sort());
     expect(已装载模块()).toEqual(Object.entries(r).filter(([, v]) => v.ok).map(([k]) => k).sort());

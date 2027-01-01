@@ -3,17 +3,18 @@
  * 只给本人：切换视图时一条库都不查。规则在 ideas-rules.ts。
  */
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { 端口 } from "@/packs/agent-ports";
 import { 项目口 } from "@/packs/project-steps";
 import type { 金额尺行 } from "@/lib/pack-slots";
-import { 权限项目选 } from "@/lib/enterprise/permissions";
+import { 权限项目选 } from "@/lib/biz-core/permissions";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 在推项目条件 } from "./active";
-import { 待核算数, 订单展示金额, 订单金额列 } from "./order-amount";
-import { 想法规则, 北京日, 出想法, type 想法料, type 想法偏好 } from "./ideas-rules";
+import { 在推项目条件 } from "@/lib/project-core/active";
+import { 待核算数, 订单展示金额 } from "./order-amount";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
+import { 想法规则, 北京日, 出想法, type 想法料, type 想法偏好 } from "@/lib/project-core/ideas-rules";
 
 const 天 = 86_400_000;
 /** 商机里算「报过价」的节点：进了成交推进及之后；报价时间 = 进成交推进那次 */

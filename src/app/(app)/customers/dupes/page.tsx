@@ -1,11 +1,11 @@
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 名字打码页 } from "@/lib/biz-core/name-mask";
 import "../merge-soft.css";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 是系统管理员, 只读角色, 只看的人, 只看某人话, 只读话of, 能领公海 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 是系统管理员, 只读角色, 只看的人, 只看某人话, 只读话of, 能领公海 } from "@/lib/biz-core/permissions";
 import { 疑似重复页, 已标的对, 清单空页 } from "@/lib/enterprise/dupe-groups";
 import DupesView from "./DupesView";
 

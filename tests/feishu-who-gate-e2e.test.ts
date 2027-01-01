@@ -12,12 +12,12 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { encryptSecret, invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
+vi.mock("@/lib/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
@@ -128,7 +128,7 @@ const 跑点击 = async (事件: Record<string, unknown>) => {
 };
 
 import { 按昵称定客户, 宽松键 } from "@/packs/feishu/lib/feishu-who";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 const 定 = (谁们: string[], 名 = "becky") => 以谁的身份(我, () => 按昵称定客户({ 条: 谁们.map((谁) => ({ 谁, 时: "", 文: "x" })) as never, 我: { id: 我, name: 名 }, 发送人号: 号我 }));
 const 收文字 = async (text: string, 出给: string) => {
   const raw = JSON.stringify({ event: { message: { message_id: "om_t", message_type: "text", content: JSON.stringify({ text }) } } });

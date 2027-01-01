@@ -66,3 +66,5 @@ e8255da832fb86e4023df844401bb309f99b4ad4:tests/paste-batch-deadline.test.ts:gene
 dd412845aeed3d4283251c3855aab771101a5254:tests/permissions/matrix.generated.json:generic-api-key:232
 # 同上：权限矩阵里 src/lib/auth.ts 的文件指纹，第二趟重算后又被误判（12-30，PR 871，已实算对上）。
 86f83b95f7d372ab5ea3da21eec7b66a0af5bdb8:tests/permissions/matrix.generated.json:generic-api-key:244
+# 同上：权限矩阵里 src/lib/auth.ts 的文件指纹，第三趟重算后又被误判（--check 过，已实算对上）。
+5fa44b5cb926af4fe887fcfa8aba4a247f8a2360:tests/permissions/matrix.generated.json:generic-api-key:249

@@ -10,7 +10,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { 开关表, 开关of, 开关后果of, 改回全部项目后果, 改的人, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 规则名们, 规则, 关掉后果 } from "@/lib/enterprise/rules-table";
+import { 规则名们, 规则, 关掉后果 } from "@/lib/biz-core/rules-table";
 import { 设置项们 } from "@/lib/enterprise/settings-registry";
 
 const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");

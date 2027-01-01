@@ -30,23 +30,23 @@ import { 号键 } from "@/lib/phone";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件 } from "@/lib/email-dedupe";
 import { 看全部, 看得到, 限定的我, 只读错误, type 谁 } from "@/lib/team-scope";
-import { 公海客户放回人们 } from "@/lib/owner-log-db";
-import { 查重提示, 验号码, type 号码类型 } from "./contact-format";
+import { 公海客户放回人们 } from "@/lib/biz-core/owner-log-db";
+import { 查重提示, 验号码, type 号码类型 } from "@/lib/biz-core/contact-format";
 import { 跨类键, 跨类SQL, 按原值比的种类SQL, 占位 } from "./contact-dedupe-cross";
 export { 跨类键, 跨类SQL, 按原值比的种类SQL } from "./contact-dedupe-cross";
 import { 联系人里的, 有邮箱SQL } from "./contact-dedupe-contact";
-import { 通号种类, 号键变体, 撞号怎么办, 回收站话, 联系人显名 } from "./customer-v2";
+import { 通号种类, 号键变体, 撞号怎么办, 回收站话, 联系人显名 } from "@/lib/biz-core/customer-v2";
 import { 号码归属地 } from "./phone-region";
-import { 拦原负责人, 按进公海记录定来由, type 退回来由 } from "./pool-rules";
-import { 离职负责人找谁 } from "./departed-owner";
-import { 看已删, 在看已删 } from "./soft-delete-core";
-import { 别线公海只给名, 组织于 } from "./pool-line-view";
-import { 权限组织 } from "./org";
-import { 是市场角色 } from "./permissions";
+import { 拦原负责人, 按进公海记录定来由, type 退回来由 } from "@/lib/project-core/pool-rules";
+import { 离职负责人找谁 } from "./departed-owner"; import { 无效撞话 } from "./pool-invalid-why";
+import { 看已删, 在看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 别线公海只给名, 组织于 } from "@/lib/biz-core/pool-line-view";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 是市场角色 } from "@/lib/biz-core/permissions";
 
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 我名下同号 } from "./contact-dedupe-mine";
 /** ContactMethod.kind：号码类型 → 库里的写法。二维码没有号，不进子表 */
 export const 号码库类型 = { 手机号: "phone", 邮箱: "email", 微信: "wechat", 旺旺ID: "wangwang" } as const satisfies Partial<Record<号码类型, string>>;
@@ -318,7 +318,7 @@ export type 查号结论 =
   /** 在用的没撞、回收站里撞了（客户 11-05（X-10））：撞 只有「系统管理员」这个名字，没有客户名、id */
   | { 状态: "回收站里有"; 提示: string; 撞: 撞到的人 }
   /** 原负责人是我 = 我自己放回（或被收回）公海的、企业版原负责人领不回也看不到：向导不给「打开它」「去领取」（11-03 B7-3） */
-  | { 状态: "公海待捞"; 提示: string; 撞: 撞到的人; 原负责人是我?: true; /** 放进公海的不是我（上级、总管理代退）；超时 / 重复咨询 = 系统自动收的 */ 代退?: 退回来由; 已标无效?: true };
+  | { 状态: "公海待捞"; 提示: string; 撞: 撞到的人; 原负责人是我?: true; /** 放进公海的不是我（上级、总管理代退）；超时 / 重复咨询 = 系统自动收的 */ 代退?: 退回来由; 已标无效?: true; /** 哪天标的、原因（T-1882），没有记录不带 */ 无效说明?: string };
 
 /**
  * 撞到的 id → 提示。好几位都撞的认首条（建档最早、同一刻按 id）：首条在我名下 📒，在公海 ⛔公海待捞，否则说首条的负责人。
@@ -358,7 +358,7 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
     return { 状态: "我的通讯录已有", 提示: 查重提示.我的通讯录已有, 撞: 名下.length > 1 ? { ...撞, 名下 } : 撞 };
   }
   // 公海里标了无效的（M-权限-03、X-137）：不能领不能分，单独提示，由能恢复的人恢复；仍按「公海待捞」走，别的入口认这一格
-  if (挑.pool && 挑.poolInvalidAt) return { 状态: "公海待捞", 提示: 查重提示.已标无效, 撞, 已标无效: true };
+  if (挑.pool && 挑.poolInvalidAt) return { 状态: "公海待捞", 撞, 已标无效: true, ...(await 无效撞话(挑.id, 查重提示.已标无效, db)) };
   if (挑.pool) return { 状态: "公海待捞", 提示: 查重提示.公海待捞, 撞, ...((await 我回避的(db, 挑, 我)) ? { 原负责人是我: true as const, ...(!挑.pool.userId && 挑.pool.reason === 恢复进公海理由 ? {} : { 代退: 按进公海记录定来由(挑.pool.userId, 挑.pool.reason, 我) || undefined }) } : {}) };
   const 找谁 = await 离职负责人找谁(挑.salesOwnerId, db);
   if (找谁) return { 状态: "重复", 提示: 查重提示.重复离职(找谁, 撞.name), 撞: { ...撞, 负责人已离职找: 找谁 } };

@@ -8,14 +8,14 @@
 import type { ReactNode } from "react";
 import { 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
 import type { 项目设置 } from "../ProjectSettingsTab";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { useTriSwitch, type 客户回收设置 } from "../RecycleTab";
 import { useFeishuPush } from "@/packs/feishu-push-hook";
 import { useSyncSwitches } from "../OrgSyncCard";
 import { useAsrSwitch } from "../AsrCard";
-import { useSettingsNote } from "../InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { LastLine } from "../SegExtras";
-import { useProjectCards, type 卡忙 } from "./project-shared";
+import { useProjectCards, type 卡忙 } from "@/components/settings/project-shared";
 import { HoldCapSwitch } from "./HoldCap";
 import { useTimeoutSwitch } from "./Timeout";
 import { useAdvanceSwitch } from "./Advance";

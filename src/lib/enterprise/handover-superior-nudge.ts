@@ -7,11 +7,11 @@
  */
 import { 分段查 } from "@/lib/sql-chunk";
 import { prisma } from "@/lib/prisma";
-import { 工作日数 } from "./tri-state";
+import { 工作日数 } from "@/lib/biz-core/tri-state";
 import { 离职交接链接 } from "./offboard-notice-link";
 import { 不能处理离职, 能办的总管理 } from "./offboard-void";
 import { 列项, type 一轮, type 汇总种 } from "./digest-round";
-import type { 组织 } from "./org";
+import type { 组织 } from "@/lib/biz-core/org";
 
 /** 交接期限 15 个工作日过半 */
 export const 交接过半工作日 = 8;

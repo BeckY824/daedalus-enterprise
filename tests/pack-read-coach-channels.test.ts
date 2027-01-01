@@ -2,8 +2,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultClient, prisma } from "@/lib/prisma";
 import { 读人员, 读项目, 读附件 } from "@/lib/pack-read";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 包要看 } from "@/packs/needs";
 import { resetDb } from "./reset";
 import { 注入授权读取 } from "@/lib/capability";

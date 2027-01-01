@@ -13,8 +13,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 登录 = vi.hoisted(() => ({ 人: null as null | { id: string; name: string; role: string } }));
 /** 执行那一刻才进交接：从第 从第几次 次查「交接中的客户」起，把 客户id 算进交接中（0 = 照原样查） */
 const 交接钩 = vi.hoisted(() => ({ 客户id: "", 从第几次: 0, 已查: 0 }));
-vi.mock("@/lib/enterprise/handover-db", async (orig) => {
-  const 原 = await orig<typeof import("@/lib/enterprise/handover-db")>();
+vi.mock("@/lib/biz-core/handover-db", async (orig) => {
+  const 原 = await orig<typeof import("@/lib/biz-core/handover-db")>();
   return {
     ...原,
     交接中的客户: async (...a: Parameters<typeof 原.交接中的客户>) => {
@@ -29,8 +29,8 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<object>()), requireUser:
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 合并通知种类, 撤回期限天数, 并掉看不到话 } from "@/lib/enterprise/customer-merge";
 import {
@@ -38,7 +38,7 @@ import {
 } from "@/lib/enterprise/merge-request";
 import { 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 发起客户合并申请, 处理客户合并申请, 我发起的合并申请, 等我同意的合并申请 } from "@/app/(app)/customers/merge-actions";
-import { 合并申请页, 撤回天数, 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
+import { 合并申请页, 撤回天数, 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 乙: 人, 丙: 人, 丁: 人;
@@ -330,6 +330,17 @@ describe("按号进来、发起后那家状态变了：失效 / 作废原因不�
     await 发起人那边都没漏(a, b, p, id);
   });
 
+  it("同意时附的话里写了看不到那家的名字：发起人的通知和「我发起的」都换掉，同意人自己照常", async () => {
+    const { id } = await 按号一张();
+    登录.人 = 丙;
+    expect(await 处理客户合并申请(id, "同意", undefined, true, "编造的看不到客户归你跟")).toMatchObject({ ok: true });
+    const 乙收 = await 收到(乙);
+    expect(JSON.stringify(乙收)).toContain("归你跟");
+    expect(JSON.stringify(乙收)).not.toMatch(漏了);
+    登录.人 = 乙;
+    const 我的 = await 以谁的身份(乙.id, () => 我发起的合并申请());
+    expect(JSON.stringify(我的)).not.toMatch(漏了);
+  });
   it("「我发起的」：同意人涉及的项目在看不到那家名下 → 项目给 []、项目数照实；同意人那边照常列", async () => {
     const { p, id } = await 按号一张();
     登录.人 = 乙;

@@ -25,7 +25,7 @@ import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
 import type { SessionUser } from "@/lib/auth";
 import { 页上只有交付话 } from "@/packs/feishu/lib/feishu-page-after-sale";
 import { 售后项目变了话 } from "@/packs/feishu/lib/feishu-after-sale";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 /** 固定的建项时刻：只用来让两个同名项目落在不同的日子 */

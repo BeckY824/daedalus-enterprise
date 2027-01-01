@@ -4,8 +4,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 分配方式五值名, 是客户分配项 } from "@/lib/enterprise/dict";
-import { 五种分配方式 } from "@/lib/enterprise/assign-five";
+import { 分配方式五值名, 是客户分配项 } from "@/lib/biz-core/dict";
+import { 五种分配方式 } from "@/lib/biz-core/assign-five";
 
 beforeEach(async () => { await resetDb(); vi.stubEnv("CRM_ENTERPRISE", "1"); });
 afterEach(() => vi.unstubAllEnvs());

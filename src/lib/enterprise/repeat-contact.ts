@@ -5,7 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 号键 } from "@/lib/phone";
-import { 验号码 } from "./contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 撞上的联系人 } from "./dedupe-claim";
 
 const 号码对应联系人话 = "号码对应的联系人";

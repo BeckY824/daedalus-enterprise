@@ -14,16 +14,16 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 导入入池理由, 冷却设置键 } from "@/lib/enterprise/return-cooldown";
+import { 导入入池理由, 冷却设置键 } from "@/lib/biz-core/return-cooldown";
 import { 标收回 } from "@/lib/enterprise/pool-back-say";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 取同线可选人 } from "@/app/(app)/customers/pick-actions";
 import { 项目分配线 } from "@/app/(app)/leads/assign-actions";
 import { 转让框料 } from "@/app/(app)/customers/[id]/transfer-box-data";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
-import { 没同线可选话, 分开转话 } from "@/lib/enterprise/owner-same-line-core";
+import { 没同线可选话, 分开转话 } from "@/lib/biz-core/owner-same-line-core";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
 vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);

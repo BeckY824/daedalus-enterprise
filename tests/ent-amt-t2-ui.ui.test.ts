@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -229,7 +230,7 @@ for (const [kind, 名, 开钮, 表单, 金额名, 币名, 存钮, 动作, props]
     try {
       await page.getByRole("button", { name: 开钮 }).click();
       const 表 = page.getByTestId(表单);
-      const 选 = async (标: string, 项: string) => { await 表.getByRole("combobox", { name: 标, exact: true }).click(); await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 项 }).first().click(); };
+      const 选 = async (标: string, 项: string) => { await 选到(page, 表.getByRole("combobox", { name: 标, exact: true }), 项); };
       await 选(kind === "con" ? "合同类型" : "变更种类", "补充协议");
       const 币字 = () => 表.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: 币名, exact: true }) }).innerText();
       await 表.getByLabel(金额名).fill("80");
@@ -306,8 +307,7 @@ it("合同变更卡：被参考底价拦下，表单里也留一行，改了金�
 }, 60_000);
 
 const 挑 = async (page: Page, 框: string, 项: RegExp) => {
-  await page.getByRole("combobox", { name: 框 }).click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 项 }).first().click();
+  await 选到(page, page.getByRole("combobox", { name: 框 }), 项);
 };
 const 被拦 = "成交价不能低于参考底价，要改请找财务";
 

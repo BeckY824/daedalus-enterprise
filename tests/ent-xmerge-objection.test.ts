@@ -14,13 +14,13 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<object>()), requireUser:
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 撤回项目合并, 执行项目合并, 项目合并通知种类 } from "@/lib/enterprise/project-merge";
 import { 发起跨负责人并, 处理跨并申请 } from "@/lib/enterprise/project-merge-request";
 import { 提异议, 我的异议, 合并异议of } from "@/lib/enterprise/objection";
 import { 裁定, 标记已手工退回, 待我裁定, 待手工退回们, 特殊裁定台账 } from "@/lib/enterprise/objection-judge";
-import { 客户有未裁定异议, 项目有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "@/lib/enterprise/objection-guard";
+import { 客户有未裁定异议, 项目有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "@/lib/biz-core/objection-guard";
 import { 读合并台账, 导出合并台账 } from "@/lib/enterprise/merge-ledger";
 import { 记项目合并异议入口 } from "@/lib/enterprise/objection";
 import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/objection-remind";

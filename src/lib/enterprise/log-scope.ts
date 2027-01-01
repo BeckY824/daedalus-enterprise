@@ -6,10 +6,10 @@
  *   - 别的人：看不到
  * 权限只认业务角色，账号 role 不看。
  */
-import { 全部下级, type 组织 } from "./org-core";
-import { 写集合of } from "./offboard-scope";
-import { 有业务角色 } from "./permissions";
-import { 复盘负责人of } from "@/lib/project/board-member";
+import { 全部下级, type 组织 } from "@/lib/project-core/org-core";
+import { 写集合of } from "@/lib/biz-core/offboard-scope";
+import { 有业务角色 } from "@/lib/biz-core/permissions";
+import { 复盘负责人of } from "@/lib/biz-core/board-member";
 
 export type 日志范围 = { 全部: true } | { 全部: false; 人们: string[] } | null;
 

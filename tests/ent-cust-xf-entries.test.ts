@@ -14,9 +14,9 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 客户筛选条件, 认得的xf } from "@/app/(app)/customers/query";
 import { 导出客户, 开始完整导出, 读取完整导出批次, 校验完整导出 } from "@/app/(app)/customers/export-action";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";

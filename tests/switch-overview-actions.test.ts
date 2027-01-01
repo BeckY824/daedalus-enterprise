@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 注入授权读取 } from "@/lib/capability";
 import { 载入能力开关, 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
-import { 包开关值 } from "@/lib/scene-packs";
+import { 包开关值 } from "@/lib/enterprise/scene-packs";
 import { 应用场景包, 预览场景包 } from "@/app/(app)/settings/scene-pack-actions";
 import { 读开关全览 } from "@/app/(app)/settings/switch-overview-actions";
 
@@ -147,7 +147,7 @@ describe("全览", () => {
   it("节点推进范围随包写：协同 = 新建，强管控 = 全部，并留在总留痕里", async () => {
     还原.push(授权(true));
     expect((await 套("协同")).ok).toBe(true);
-    const { 读组织规则 } = await import("@/lib/project/org-rules-store");
+    const { 读组织规则 } = await import("@/lib/project-core/org-rules-store");
     expect((await 读组织规则()).节点推进.范围).toBe("新建");
     expect((await 套("强管控")).ok).toBe(true);
     expect((await 读组织规则()).节点推进.范围).toBe("全部");

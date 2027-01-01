@@ -16,7 +16,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { reactivateUser } from "@/app/(app)/settings/member-status-actions";
-import { 系统管理员标记键 } from "@/lib/enterprise/org";
+import { 系统管理员标记键 } from "@/lib/biz-core/org";
 
 let 甲: string;
 let 乙: string;

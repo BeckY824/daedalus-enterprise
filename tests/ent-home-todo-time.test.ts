@@ -5,10 +5,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { 时段smart, 到期字, 剩余话 } from "@/app/(app)/dashboard/todo-time";
+import { 时段smart, 到期字, 剩余话 } from "@/lib/todo-time";
 import ReplyDueTodo from "@/app/(app)/dashboard/ReplyDueTodo";
 import AwaitAssignTodo from "@/app/(app)/leads/AwaitAssignTodo";
-import { 短时刻, 指定回复文字 } from "@/lib/project/time-fields";
+import { 短时刻, 指定回复文字 } from "@/lib/project-core/time-fields";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`).toISOString();
 const 现在是 = (s: string) => vi.useFakeTimers({ now: new Date(京(s)), toFake: ["Date"] });

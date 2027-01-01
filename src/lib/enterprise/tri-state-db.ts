@@ -32,38 +32,39 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { 有规矩 } from "@/lib/house-rules";
 import { getBusiness } from "@/lib/business";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import type { 组织规则 } from "@/lib/project/org-rules";
-import { 算三态, 沟通是计时起点, 加天, 起算偏移上限天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state"; import { 在夜里 } from "./quiet-hours";
-import { 去掉合并挪来的 } from "./merge-moved-logs";
-import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
-export { 换负责人们of } from "./tri-state-transfer";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
+import { 算三态, 沟通是计时起点, 加天, 起算偏移上限天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "@/lib/biz-core/tri-state"; import { 在夜里 } from "@/lib/biz-core/quiet-hours";
+import { 去掉合并挪来的 } from "@/lib/biz-core/merge-moved-logs";
+import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "@/lib/biz-core/tri-state-transfer";
+export { 换负责人们of } from "@/lib/biz-core/tri-state-transfer";
 import { 读沟通附件们 } from "./tri-state-attach";
 export { 读沟通附件们, 补记首次有效 } from "./tri-state-attach";
-import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 整词起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
-import { 项目业务线 } from "./assign-line";
-import { 进公海理由句 } from "./tri-state-label";
-import { 等确认的分错线 } from "./objection-guard"; import { 读组织, type 组织 } from "./org";
+import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 占位词键, 敷衍词键, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "@/lib/biz-core/tri-state-quota";
+import { 项目业务线 } from "@/lib/biz-core/assign-line";
+import { 进公海理由句 } from "@/lib/biz-core/tri-state-label";
+import { 等确认的分错线 } from "@/lib/biz-core/objection-guard"; import { 读组织, type 组织 } from "@/lib/biz-core/org";
 import { 读驻场暂缓, 客户在暂缓, 客户的暂缓段们, 驻场暂缓到期检查, 驻场暂缓开始检查, type 驻场暂缓存档 } from "./tri-state-onsite";
-import { 找直属上级, 本人在职 } from "./tri-state-people";
-import { 是市场角色, 是销售角色 } from "./permissions";
+import { 找直属上级, 本人在职 } from "@/lib/biz-core/tri-state-people";
+import { 是市场角色, 是销售角色 } from "@/lib/biz-core/permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "./soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 交接中的客户, 待确认, 离职盖住的客户 } from "./handover-db";
+import { 交接中的客户, 待确认, 离职盖住的客户 } from "@/lib/biz-core/handover-db";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "./pool-link";
 import { 客户退回前查联系方式, 退回号码种类表 } from "./return-contact-check";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 忘掉企业版范围 } from "./visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { recordAudit } from "@/lib/audit";
-import { getSetting, setSetting } from "@/lib/settings"; import { 短句键们, 挂短句 } from "./short-judge";
-import { 记回收 } from "./recycle-cap"; import { 超时录音收起通知 } from "./recording/rec-notice";
-import { 不是同号留痕SQL } from "./same-number-mark";
+import { getSetting, setSetting } from "@/lib/settings"; import { 记回收 } from "./recycle-cap"; import { 超时录音收起通知 } from "./recording/rec-notice";
+import { 不是同号留痕SQL } from "@/lib/project-core/same-number-mark";
 import { beijingDay } from "@/lib/business-clock";
-import { 是仅记录用 } from "@/lib/project/system-created";
+import { 是仅记录用 } from "@/lib/project-core/system-created";
 import { 待审批的客户ids } from "./release-cap";
+import { 分批, 分段查 } from "@/lib/biz-core/chunk-400";
+import { 读占位词 } from "@/lib/biz-core/judge-words";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 type 号码种类表 = Awaited<ReturnType<typeof 退回号码种类表>>;
@@ -135,25 +136,11 @@ export type 三态预读 = {
   占位Id?: string | null; /** 按这份驻场暂缓算，不读库里存的（T-0857：撤销前先看「去掉这一段」会怎样） */ 暂缓存?: 驻场暂缓存档;
 };
 
-export { 待交接理由 } from "./tri-state-quota";
+export { 待交接理由 } from "@/lib/biz-core/tri-state-quota";
 
 /** 把第一次算出来的归不归零存到换负责人那一行（只写还空着的，别人先存了不覆盖） */
 export async function 存归零(db: 库, 们: Iterable<Pick<三态客户, "待存归零">>): Promise<void> {
   for (const c of 们) for (const x of c.待存归零) await db.customerOwnerLog.updateMany({ where: { id: x.id, clockReset: null }, data: { clockReset: x.归零 } });
-}
-
-export const 分批 = <T,>(xs: readonly T[], n = 500): T[][] => {
-  const 出: T[][] = [];
-  for (let i = 0; i < xs.length; i += n) 出.push(xs.slice(i, i + n));
-  return 出;
-};
-/** SQLite 一句最多 999 个变量（Prisma 超了抛 P2029）：`in: <随条数增长的数组>` 一律分段查，每段不超过这个数，留余量给同句里别的条件 */
-export const 分段上限 = 400;
-/** 分段查：按 分段上限（默认）切开逐段查、结果拼起来；空数组不查库。顺序执行，不一下占满连接 */
-export async function 分段查<T, R>(xs: readonly T[], 查: (段: T[]) => Promise<R[]>, n = 分段上限): Promise<R[]> {
-  const 出: R[] = [];
-  for (const 段 of 分批(xs, n)) 出.push(...(await 查(段)));
-  return 出;
 }
 
 const 较晚日 = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : a > b ? a : b);
@@ -309,47 +296,6 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
     }
   }
   return 出;
-}
-
-/**
- * 占位词表（T2）：读 Setting 占位词键，没存 / 存坏了用默认词表。db 传 tx 时在事务里读（不走设置缓存）。
- * 二期（P-沟通-16 ②）：同时读敷衍短句词表（敷衍词键），挂在返回的数组上（判定词表.敷衍），
- * 所有把它递给 有内容的沟通 / 无效沟通原因of 的地方（拨钟、额度、提示）一起认，不用改签名
- */
-export const 判定词表键们: readonly string[] = [占位词键, 敷衍词键, 二期起键, 整词起键, 首条起键, 首条字数键, 首条词数键, ...短句键们];
-export async function 读占位词(db: Pick<Prisma.TransactionClient, "setting"> = prisma): Promise<判定词表> {
-  return 按行造词表(await 分段查(判定词表键们, (段) => db.setting.findMany({ where: { key: { in: 段 } }, select: { key: true, value: true } })));
-}
-
-/** 从设置行（key + 原字符串）造判定词表：占位词、敷衍词、二期起、首条新门槛一起带上。页面走设置缓存读行时也用它（E-864：不带首条，详情页历史标记和附件有效永远不出） */
-export function 按行造词表(行们: readonly { key: string; value: string }[]): 判定词表 {
-  const 读 = (键: string, 默认: readonly string[]): readonly string[] => {
-    const 行 = 行们.find((x) => x.key === 键);
-    if (!行) return 默认;
-    try {
-      return 规整占位词(JSON.parse(行.value)) ?? 默认;
-    } catch {
-      return 默认;
-    }
-  };
-  // 启用时刻（二期起 / 整词起 / 首条起）：只读，不写库（读路径不带副作用）。没存 / 存坏了 = null = 未启用；上线前由 scripts/ent-meaningless-p2-start.ts 等预写
-  const 读时刻 = (键: string): Date | null => {
-    const 行 = 行们.find((x) => x.key === 键);
-    try { const d = new Date(JSON.parse(行?.value ?? "null")); return 行 && !Number.isNaN(d.getTime()) ? d : null; } catch { return null; }
-  };
-  const 起 = 读时刻(二期起键);
-  // 敷衍词表、二期启用时刻挂在数组上但不可枚举：比较、序列化都只看占位词本身
-  const 表 = Object.defineProperty([...读(占位词键, 默认占位词)], "敷衍", { value: 读(敷衍词键, 默认敷衍词), enumerable: false });
-  Object.defineProperty(表, "二期起", { value: 起, enumerable: false });
-  Object.defineProperty(表, "整词起", { value: 读时刻(整词起键), enumerable: false }); // 整词重复启用时刻（T-0460）
-  // E-843 首条有效新门槛：没存启用时刻 = 不启用（全部照老门槛）。字数、词数坏了 / 小于 1 用默认
-  const 数 = (键: string, 默认: number): number => {
-    const 行 = 行们.find((x) => x.key === 键);
-    if (!行) return 默认;
-    try { const n = Number(JSON.parse(行.value)); return Number.isInteger(n) && n >= 1 && n <= 200 ? n : 默认; } catch { return 默认; }
-  };
-  const 首起 = 读时刻(首条起键); 挂短句(表, 行们); // 首条起；T-1384 短句
-  return Object.defineProperty(表, "首条", { value: 首起 ? { 起: 首起, 字: 数(首条字数键, 首条默认字数), 词: 数(首条词数键, 首条默认词数) } : null, enumerable: false });
 }
 
 /** 后台改敷衍短句词表（P-沟通-16 ②，界面以后做）：规整后存；传空数组 = 不认任何敷衍词 */
@@ -858,14 +804,14 @@ async function 按负责人分批(ids: readonly string[], org: 组织): Promise<
  * 一批收完后的后手：忘掉范围缓存、挂靠通知、操作日志（一批一条）、已回公海通知，最后才记「这批已通知」。
  * 通知按 key 去重；日志排在通知之后，崩在通知里重跑只写一条。崩在记之前，重跑由 补发回海提醒 再走一遍、通知不会重复
  */
-async function 收完一批后(收了: readonly 自动收了[], org: 组织, 今天: string, 三态: 组织规则["三态"] | null): Promise<void> {
+async function 收完一批后(收了: readonly 自动收了[], org: 组织, 今天: string, 三态: 组织规则["三态"] | null, 现在: Date): Promise<void> {
   if (!收了.length) return;
   const ids = 收了.map((x) => x.id);
   忘掉企业版范围();
   await (await import("./attach-approval")).进公海挂靠通知(ids);
   // 「已回公海」单独一条（M-公海-26），第 2 次起抄原负责人的直属上级（M-公海-28）。动态引：通知那边引着本文件
   // 补发（三态 = null）是隔天才发的：标题带上客户进公海那天的日期，不写「今天」
-  await (await import("./tri-state-notice")).已回公海通知(收了, org, 今天, 三态 ? undefined : 今天.slice(5), 在夜里(new Date())); // 夜里站内当场有、飞书早上补推（E-1786）
+  await (await import("./tri-state-notice")).已回公海通知(收了, org, 今天, 三态 ? undefined : 今天.slice(5), 在夜里(现在)); // 夜里站内当场有、飞书早上补推（E-1786）
   await recordAudit({
     user: 系统, action: "pool", entity: "Customer", entityId: ids.length === 1 ? ids[0] : null, targets: { ids },
     summary: `${ids.length} 位客户即将回收阶段期满、提醒后没人处理，自动进客户公海`,
@@ -921,7 +867,7 @@ export async function 重建当晚自动收了(今天: string): Promise<自动�
  * 补发「已回公海」：从状态留痕反查最近 3 天「自动进公海、还没记过已通知」的客户（上一遍收到一半崩了 / 进程被部署重启），
  * 原负责人取进公海时那一行 pool-release 的 from，第几次数留痕里这条是第几条自动收回；通知 key 沿用，补发不会和已发的重复
  */
-async function 补发回海提醒(org: 组织, 今天: string): Promise<number> {
+async function 补发回海提醒(org: 组织, 今天: string, 现在: Date): Promise<number> {
   const 起 = new Date(`${加天(今天, -2)}T00:00:00+08:00`);
   const 行们 = await prisma.entCustomerStateLog.findMany({
     where: { toState: 公海状态, via: 留痕方式.自动, at: { gte: 起 }, reason: { contains: 自动进公海说法 } },
@@ -936,7 +882,7 @@ async function 补发回海提醒(org: 组织, 今天: string): Promise<number> 
   const 按日 = await 按留痕重建自动收了(要);
   let n = 0;
   for (const [日, 收了] of 按日) {
-    await 收完一批后(收了, org, 日, null);
+    await 收完一批后(收了, org, 日, null, 现在);
     n += 收了.length;
   }
   return n;
@@ -947,7 +893,7 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string, 
   // 上一遍收到一半崩了：已进公海、还没发过「已回公海」的先补发（要在 要收 判空之前，崩后重跑时他们已不是候选了）
   // 补发出错不能拦住今晚的扫：记一笔，下一晚再补
   try {
-    await 补发回海提醒(org, 今天);
+    await 补发回海提醒(org, 今天, 现在);
   } catch (e) {
     console.error("三态夜扫：补发已回公海提醒出错，今晚照扫，下一晚再补", e);
   }
@@ -991,14 +937,14 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string, 
     await 逐位收(批, 收了, 第一轮出错);
     // 最后一批的后手留到出错的重试之后再做（重试收上的并进来）
     if (i === 批们.length - 1) 末批 = 收了;
-    else await 收完一批后(收了, org, 今天, 规则.三态);
+    else await 收完一批后(收了, org, 今天, 规则.三态, 现在);
   }
   // 所有批收完后，出错的隔几秒再试一轮（库忙多半是一时的）；第二轮仍失败的才记日志留到次日
   if (第一轮出错.length) {
     if (夜扫回海批.重试等待毫秒 > 0) await new Promise((r) => setTimeout(r, 夜扫回海批.重试等待毫秒));
     await 逐位收(第一轮出错.map((x) => x.id), 末批, 明细.出错);
   }
-  await 收完一批后(末批, org, 今天, 规则.三态);
+  await 收完一批后(末批, org, 今天, 规则.三态, 现在);
   // 出错过多且不是最后一次：不写明细日志（每分钟重来会刷屏），只在最后一次写
   if (明细.出错.length && (明细.出错.length <= 夜扫回海批.出错上限 || 末次)) {
     await recordAudit({

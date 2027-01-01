@@ -28,14 +28,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import type { 项目区数据 } from "@/app/(app)/customers/[id]/ProjectZone";
 import { 同事项目区 } from "@/app/(app)/customers/[id]/ColleagueProjectRows";
 import { 读项目区, 客户页项目列表, 客户负责人看的同事项目 } from "@/app/(app)/customers/[id]/project-zone";
 import { 历史项目们 } from "@/app/(app)/customers/[id]/history-data";
 import { 读项目历史们 } from "@/app/(app)/customers/[id]/history-actions";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, role = "SALES", managerId?: string): Promise<人> => {

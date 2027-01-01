@@ -8,7 +8,7 @@ import { SchemeChip } from "@/components/SchemeC";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 连着才刷新 } from "@/lib/refresh-online";
 import { 审核通过交接, 审核驳回交接 } from "./handover-review-actions";
-import { 拒绝原因上限 } from "./merge-request-words";
+import { 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 import { 审核行名单 } from "./handover-total";
 import type { 审核行 } from "./handover-review-read";
 

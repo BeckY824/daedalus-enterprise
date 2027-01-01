@@ -18,25 +18,25 @@
  * - 客户给了别人、计划仍是本人的：网页也不让改期，只给「完成」
  */
 import { 查通知, 查一条通知 } from "@/lib/pack-write/notice";
-import { 读项目, 读人员 } from "@/lib/pack-read";
+import { 读项目, 读人员, 读客户 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { calendarDay } from "@/lib/schedule-date";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask"; import { 按收件人打通知 } from "@/lib/enterprise/name-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask"; import { 按收件人打通知 } from "@/lib/biz-core/name-mask";
 import { 通知显示, 通知种类显示 } from "@/lib/enterprise/notice-display";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 负责人和上级 } from "@/lib/enterprise/org-core";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 负责人和上级 } from "@/lib/project-core/org-core";
 import { 客户事项挡of } from "@/lib/enterprise/follow-perm";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 字典of, 结局叫法, type 阶段字典 } from "@/lib/project/stage-dict";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 字典of, 结局叫法, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import { 有放弃参数, 去放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 纯, 说明, 文本, 头, 壳, 卡片字节上限, type 卡片 } from "@/packs/feishu/lib/feishu-card";
 import { 列项 } from "@/lib/enterprise/digest-round";
-import { 看得到的客户 } from "@/lib/project/db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 
 const prisma = 包库("飞书");
 
@@ -82,7 +82,7 @@ const 计划列 = {
 } as const;
 /** 按 id 读计划（看全部：转走的也要读得到，才说得出「不归你」）；归不归他由调用方判 */
 export const 读计划们 = (ids: readonly string[]) =>
-  看全部(() => 分段查([...new Set(ids)], (段) => prisma.followPlan.findMany({ where: { id: { in: 段 } }, select: 计划列 })));
+  看全部(() => 分段查([...new Set(ids)], (段) => 读客户("飞书").followPlan.findMany({ where: { id: { in: 段 } }, select: 计划列 })));
 export type 计划行 = Awaited<ReturnType<typeof 读计划们>>[number];
 
 export const 不在了话 = "这条计划已经不在了";

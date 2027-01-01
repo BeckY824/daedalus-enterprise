@@ -8,35 +8,38 @@ import { prisma } from "@/lib/prisma";
 import { 搜索词, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
 import { 负责人候选 } from "@/lib/owners";
 import type { 项目行 } from "@/lib/project/board";
-import type { 阶段 } from "@/lib/project/nodes";
-import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 项目回收日, 超时成员线, 能改项目下一步时间 } from "@/lib/project/db";
-import { 下一步墙钟 } from "@/lib/project/next-step-time";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 即将回收 } from "@/lib/project/timeout";
-import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
-import { 企业版 } from "@/lib/enterprise/switch";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import type { 阶段 } from "@/lib/project-core/nodes";
+import { 公海超时收回, 待我回的邀请 } from "@/lib/project/db"; import { 项目回收日, 超时成员线 } from "@/lib/biz-core/reclaim-day"; import { 能改项目下一步时间 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
+import { 露客户 } from "@/lib/project-core/db";
+import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 即将回收 } from "@/lib/project-core/timeout";
+import { 仅项目客户们 } from "@/lib/biz-core/project-only-customers";
+import { 企业版 } from "@/lib/switch";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { dayjs } from "@/lib/utils";
-import { 已立项天数 } from "@/lib/project/project-fields";
+import { 已立项天数 } from "@/lib/project-core/project-fields";
 import { 回填一次 } from "@/lib/project/expected-deal";
-import { 数收回次数, 合收回次数, 收回次数筛 } from "@/lib/project/recycle-count";
-import { 认首页卡, 首页卡条件, 即将逾期 } from "@/lib/project/home-cards";
+import { 数收回次数, 合收回次数, 收回次数筛 } from "@/lib/project-core/recycle-count";
+import { 认首页卡, 即将逾期 } from "@/lib/project/home-cards";
+import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 首页卡范围 } from "@/lib/project/home-cards-db";
-import { 字典of } from "@/lib/project/stage-dict";
-import { 本套位置 } from "@/lib/project/nodes";
+import { 字典of } from "@/lib/project-core/stage-dict";
+import { 本套位置 } from "@/lib/project-core/nodes";
 import type { Prisma } from "@/generated/prisma";
-import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "@/lib/project/lead-verify";
-import { 读市场身份 } from "@/lib/enterprise/market-view-db";
-import { 市场项目条件, 只看进度 } from "@/lib/enterprise/market-view";
-import { 历史负责人们, 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
+import { 待我复核的, 验证结果叫法 } from "@/lib/project/lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route";
+import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
+import { 市场项目条件 } from "@/lib/biz-core/market-view"; import { 只看进度 } from "@/lib/biz-core/market-view-core";
+import { 我回避的公海项目, 回避豁免 } from "@/lib/biz-core/pool-owner";
+import { 历史负责人们 } from "@/lib/project-core/pool-owner";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
-import { 企业级别 } from "@/lib/enterprise/customer-v2";
-import { 未分级 } from "@/app/(app)/customers/query-shared";
+import { 企业级别 } from "@/lib/biz-core/customer-v2";
+import { 未分级 } from "@/lib/project-core/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 阶段进程条件, 读验证痕们, 验证摘要, type 项目筛选 } from "@/lib/project/list";
 // 指定回复时间（11-17）：新列表加了这一格，旧实现照样带上，逐格比对口径不变
-import { 指定回复文字 } from "@/lib/project/time-fields";
+import { 指定回复文字 } from "@/lib/project-core/time-fields";
 const 项目上限 = 500;
 
 /**
@@ -75,7 +78,7 @@ export async function 旧读项目列表(me: Parameters<typeof 公海超时收�
     ...阶进.where,
     ...(市场 ? [市场项目条件(me.id, 市场.圈, 创建人)] : []),
   ];
-  // 企业版 C-01：公海里我是历史负责人的项目我看不到（总管理 / 管理员不算，lib/project/pool-owner.ts 回避豁免）
+  // 企业版 C-01：公海里我是历史负责人的项目我看不到（总管理 / 管理员不算，lib/biz-core/pool-owner.ts 回避豁免）
   const 回避 = (await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id);
   const rows = (await prisma.project.findMany({
     where: {

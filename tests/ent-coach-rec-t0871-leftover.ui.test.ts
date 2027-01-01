@@ -27,7 +27,7 @@ vi.mock("next/headers", 假头);
 vi.mock("next/headers.js", 假头);
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 登录.user, getCurrentUser: async () => 登录.user }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 登录.视图 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 登录.视图 }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
@@ -37,11 +37,11 @@ vi.mock("@/lib/prisma", async () => {
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
-import { 可选原因们 } from "@/lib/project/blocker";
+import { 可选原因们 } from "@/lib/biz-core/blocker";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读全局样式 } from "./css-read";
 

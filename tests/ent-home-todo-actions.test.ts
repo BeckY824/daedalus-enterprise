@@ -38,13 +38,13 @@ vi.mock("@/lib/business", async (原) => {
 import { SignJWT } from "jose";
 import { defaultClient as raw } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { toggleTask } from "@/app/(app)/customers/[id]/actions";
 import { 取首页待办 } from "@/app/(app)/dashboard/todo-actions";
 import { 本人勾完成挡 } from "@/lib/enterprise/follow-perm";
-import { 数本人到期, 数提醒 } from "@/lib/reminders-db";
+import { 数本人到期, 数提醒 } from "@/lib/enterprise/reminders-db";
 import { 等日志齐 } from "./query-log";
 
 /** 人：代称 → 用户 id */

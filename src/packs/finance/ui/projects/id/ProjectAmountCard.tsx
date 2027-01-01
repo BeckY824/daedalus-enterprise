@@ -8,32 +8,32 @@
  * 取数不加新查询：全是 load.ts 已经给到 项目详情 里的数。
  */
 import { 生效份数 } from "@/lib/project/contract-card";
-import ProjectSignDateRow from "@/app/(app)/projects/[id]/ProjectSignDateRow";
+import ProjectSignDateRow from "@/components/project/ProjectSignDateRow";
 import type { CSSProperties, ReactNode } from "react";
 import { Button, Card } from "antd";
 import { 金额, 合计文字, 按币种合计, 默认币种 } from "@/lib/currency";
 import { 空值符 } from "@/lib/empty-value";
-import { 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
-import { 可开票币种 } from "@/lib/project/invoice-amount";
+import { 预计金额名, 预计金额置灰原因 } from "@/lib/project-core/settle-names";
+import { 可开票币种 } from "@/lib/project-core/invoice-amount";
 import { 算式文字 } from "@/packs/finance/lib/fee-formula";
 import { 开票比字 } from "@/packs/finance/lib/settle-view";
 import { 回款比, 回款比没算话, 减退款, 待确认字 } from "@/packs/finance/lib/payment-pct";
-import type { 钱格值 } from "@/lib/project/inline-edit";
-import type { 已开票格 } from "@/lib/project/invoiced-words";
+import type { 钱格值 } from "@/lib/project-core/inline-edit";
+import type { 已开票格 } from "@/lib/project-core/invoiced-words";
 import type { 项目详情 } from "@/app/(app)/projects/[id]/ProjectDetail";
-import ProjectInlineField from "@/app/(app)/projects/[id]/ProjectInlineField";
+import ProjectInlineField from "@/components/project/ProjectInlineField";
 import ProjectInvoicedRow from "@/packs/finance/ui/projects/id/ProjectInvoicedRow";
 import ProjectSettle from "@/packs/finance/ui/projects/id/ProjectSettle";
-import 只显已填 from "@/app/(app)/projects/[id]/OnlyFilled";
+import 只显已填 from "@/components/project/OnlyFilled";
 import { 币种不同提示, FeeRows } from "@/packs/finance/ui/projects/id/ProjectFeeRows";
-import { 合同格 } from "@/app/(app)/projects/[id]/ProjectContractsCard";
+import { 合同格 } from "@/components/project/contract-cell";
 import OtherCurrency from "@/components/OtherCurrency";
 import { 发票卡落点 } from "@/packs/finance/ui/projects/id/ProjectInvoiceCard";
-import { 定位到模块 } from "@/app/(app)/projects/[id]/ProjectFillRequired";
+import { 定位到模块 } from "@/components/project/locate-block";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
-import { 回款落点, 金额总览落点, 提成落点 } from "@/lib/project/proof-card";
+import { 回款落点, 金额总览落点, 提成落点 } from "@/lib/biz-core/proof-card";
 import { 折人民币后缀, OrderFxDetail } from "@/packs/finance/ui/projects/id/OrderFx";
-import { 钱编辑器, 钱字, 费编辑器, type 钱格存法 } from "@/app/(app)/projects/[id]/money-cell";
+import { 钱编辑器, 钱字, 费编辑器, type 钱格存法 } from "@/components/project/money-cell";
 
 /** 订单阶段预计成交金额置灰（金额第一刀·界面）：灰字、不可点，原因在悬停 */
 const 订单预计灰样: CSSProperties = { color: "var(--text-muted)" };

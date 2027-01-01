@@ -4,18 +4,19 @@ import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 金额 as 金额格式 } from "@/lib/currency";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { notify } from "@/lib/enterprise/notify";
-import { 通知里的项目名 } from "@/lib/enterprise/notice-mask";
-import { 是教练 } from "@/lib/enterprise/permissions";
+import { 通知里的项目名 } from "@/lib/biz-core/notice-mask";
+import { 是教练 } from "@/lib/biz-core/permissions";
 import { 固定提成币种, type 每人一份 } from "@/packs/finance/lib/commission";
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
-import { 打得开的 } from "@/lib/project/finance-board/visible";
+import { 打得开的 } from "@/lib/biz-core/visible";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
-import { 订单展示金额含来源, 订单金额列 } from "@/lib/project/order-amount";
-import { 到卡, 提成落点 } from "@/lib/project/proof-card";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 订单展示金额含来源 } from "@/lib/project/order-amount";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
+import { 到卡, 提成落点 } from "@/lib/biz-core/proof-card";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 
 const prisma = 包库("财务");
 

@@ -21,11 +21,11 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { saveUser } from "@/app/(app)/settings/actions";
 import { 设成员 } from "@/app/(app)/settings/org-actions";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 只读角色, 是教练, 能看全部, 能当负责人, 能新建和领取, 能进设置, 只读话of } from "@/lib/enterprise/permissions";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 字段权限of } from "@/lib/enterprise/field-perm";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 只读角色, 是教练, 能看全部, 能当负责人, 能新建和领取, 能进设置, 只读话of } from "@/lib/biz-core/permissions";
+import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
+import { 字段权限of } from "@/lib/biz-core/field-perm";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 业务角色选项 } from "@/app/(app)/settings/BizRoleSelect";
 

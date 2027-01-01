@@ -11,11 +11,11 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
-import { 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 const 公海捞取 = "公海捞取";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -48,9 +48,9 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
-import { 企业字典, 可选项, 客户分配叫法, 是客户分配项 } from "@/lib/enterprise/dict";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 历史负责人of } from "@/lib/owner-log-db";
+import { 企业字典, 可选项, 客户分配叫法, 是客户分配项 } from "@/lib/biz-core/dict";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 历史负责人of } from "@/lib/biz-core/owner-log-db";
 import { 换负责人一句, 出公海怎么来的 } from "@/lib/owner-log";
 import { 导入原备注提示of } from "@/lib/enterprise/import-remark-hint";
 

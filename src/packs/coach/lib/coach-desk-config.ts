@@ -10,10 +10,10 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 新功能开着, 授权允许, 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
-import { 权限组织, 读组织 } from "@/lib/enterprise/org";
+import { 权限组织, 读组织 } from "@/lib/biz-core/org";
 import { 能看教练台 } from "@/packs/coach/lib/coach-desk";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 开关键, 配置键, 解读配置, 规整整份, 触发键们, 触发名, type 触发配置 } from "@/packs/coach/lib/coach-desk-rules";
 
 type 人 = Actor & { role: string };

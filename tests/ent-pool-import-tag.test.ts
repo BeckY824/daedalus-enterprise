@@ -17,12 +17,12 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { 注入待认领起点 } from "./helpers/pending-claim-start";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 放回公海 } from "@/lib/project/db";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
-import { 选的原因, 可选项 } from "@/lib/enterprise/dict";
+import { 选的原因, 可选项 } from "@/lib/biz-core/dict";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 导入未沟通放回标回填, 标导入未沟通放回 } from "@/lib/project/import-history-db";
+import { 导入未沟通放回标回填 } from "@/lib/project/import-history-db"; import { 标导入未沟通放回 } from "@/lib/biz-core/import-history-read";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;

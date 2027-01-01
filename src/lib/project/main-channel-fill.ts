@@ -3,10 +3,10 @@
  * 从 db.ts 改项目 里原样搬出来
  */
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只看换话 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只看换话 } from "@/lib/biz-core/permissions";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
-import { 能管项目 } from "./db";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 
 export const 项目来源不能改 = "项目来源记的是这一单从哪个渠道来，建好之后不能改";
 

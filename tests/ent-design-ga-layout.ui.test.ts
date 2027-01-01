@@ -14,6 +14,7 @@
  *   G8 选人框输入框白底 + --field-line；底下那句 13 号、行距 22
  *   D12 390 触屏点格子不冒悬停浮层；D40 滚到底末行「⋯」不在 AI 球底下
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -33,7 +34,7 @@ beforeAll(async () => {
     // 领取调用次数记在 window.__领（G4「取消不领」要断言一次都没调）
     stub(/customers\/pool-actions$/, `export const 领取=async(...a)=>{window.__领=(window.__领||0)+1;return (${成})(...a)},分配公海=${成},撤销公海=async()=>({ok:true,updated:1});`);
     stub(/\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 领取项目=async()=>({ok:true,updated:0});"));
-    stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+    stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
     stub(/^\.\/actions$/, "const f=async()=>({ok:true,updated:1,unchanged:0});export const 标无效客户=f,恢复有效客户=f,分配公海项目=async(a)=>({ok:true,分到:a,没分到:[],给谁:{id:'u1',name:'同事'}}),撤销公海项目=f;");
     b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
   } };
@@ -176,7 +177,7 @@ it("G1 / D34 / D06：390 搜索＋筛选＋排序一行；池别下拉和回收�
     await 面.getByRole("combobox", { name: "公海属性" }).click();
     const 项 = await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").allInnerTexts();
     expect(项.map((x) => x.replace(/\s+/g, " ").trim())).toEqual(["全部 67,093", "线索池 54,341", "商机池 12,719", "订单池 33", "客户池 0"]);
-    await page.locator(".ant-select-dropdown .ant-select-item-option").filter({ hasText: "订单池" }).click();
+    await 选到(page, 面.locator(".pool-pick-attr .ant-select-content"), "订单池");
     expect(await page.evaluate(() => (window as unknown as { __去: string[] }).__去.map((u) => new URL(u, location.href).searchParams.get("attr")))).toEqual(["订单池"]);
     expect(await 页横滚(page)).toBe(false);
     expect(errors).toEqual([]);

@@ -13,12 +13,12 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { encryptSecret, invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
+vi.mock("@/lib/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
@@ -151,7 +151,7 @@ const 旧版请求 = (消息号: string, 值: string | Record<string, unknown>) 
 
 import { 按昵称定客户, 规整昵称, 严格键 } from "@/packs/feishu/lib/feishu-who";
 import { 候选按钮文们 } from "../src/lib/enterprise/customer-candidate-label";
-import { 以谁的身份 } from "../src/lib/enterprise/visibility";
+import { 以谁的身份 } from "../src/lib/biz-core/visibility";
 const 定 = (名们: string[], 号 = "", 我名 = "becky") => 以谁的身份(我, () => 按昵称定客户({ 条: 名们.map((x) => ({ 谁: x, 时间: "", 类: "文字", 文: "x" })) as never, 我: { id: 我, name: 我名 }, 发送人号: 号 }));
 const 裸 = (name: string, x: object = {}) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 我, ...x } });
 
@@ -250,10 +250,10 @@ describe("建议 3：旧版点击去重号用小写签名", () => {
 
 describe("必改 2：选人卡按钮不露别线公海客户的编号 / 负责人 / 跟进日", () => {
   it("公海按线开着：别线公海 → 只回客户名；本线 / 不在公海 → 照旧带编号", async () => {
-    const { 公海按线开关key } = await import("../src/lib/enterprise/pool-by-line-switch");
+    const { 公海按线开关key } = await import("../src/lib/pool-by-line-switch");
     await setSetting(公海按线开关key, true);
     await setSetting("business", { projectMode: true });
-    await setSetting((await import("../src/lib/enterprise/rules")).规则.按组织看客户.key, true);
+    await setSetting((await import("../src/lib/biz-core/rules")).规则.按组织看客户.key, true);
     invalidateSettingsCache();
     await prisma.entMember.updateMany({ where: { userId: 我 }, data: { line: "内贸" } });
     await prisma.entMember.updateMany({ where: { userId: 同事 }, data: { line: "外贸" } });

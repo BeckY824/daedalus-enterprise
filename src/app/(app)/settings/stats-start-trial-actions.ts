@@ -1,9 +1,9 @@
 "use server";
 import { requireUser } from "@/lib/auth";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 读统计起算日, 起算功能开着 } from "@/lib/enterprise/stats-start";
-import { 试算起算日, type 试算行 } from "@/lib/enterprise/stats-start-trial";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 读统计起算日, 起算功能开着 } from "@/lib/biz-core/stats-start";
+import { 试算起算日, type 试算行 } from "@/lib/flows/stats-start-trial";
 
 /** 设置页「试算」：只读，系统管理员（能改后台设置的人）可见；日期还没保存，只算不写 */
 export async function 试算统计起算(日期: string): Promise<{ ok: true; 行: 试算行[] } | { ok: false; error: string }> {

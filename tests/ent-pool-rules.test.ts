@@ -1,5 +1,5 @@
 /**
- * 企业版两级公海的规则（2026-10-26，lib/enterprise/pool-rules.ts + pool-link.ts）：
+ * 企业版两级公海的规则（2026-10-26，lib/project-core/pool-rules.ts + pool-link.ts）：
  *   - 企业版不按天数自动掉公海（10-28 业务配置锁 poolDays = 0）：客户进公海只走项目超时 / 放回；团队模式「今天扫过了」只记在自己号上
  *   - 单项目客户（D6）：名下只有这一个项目，项目进项目公海（放回 / 超时），客户也进客户公海；领项目把客户一起领过来
  *   - 领客户即领项目：领 / 分配客户公海里的客户，名下项目公海里的项目一起过来
@@ -23,14 +23,14 @@ import { prisma } from "@/lib/prisma";
 import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由, 原负责人不能领回提示, 无效跳过话, 项目不能单独领提示, 客户在公海项目不单领提示, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
-import { 系统, 超时理由 } from "@/lib/project/timeout";
-import { 自动掉公海 } from "@/lib/pool-db";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由, 原负责人不能领回提示, 无效跳过话, 项目不能单独领提示, 客户在公海项目不单领提示, 进公海关待办尾 } from "@/lib/project-core/pool-rules";
+import { 系统, 超时理由 } from "@/lib/project-core/timeout";
+import { 自动掉公海 } from "@/lib/enterprise/pool-db";
 import { 放回公海, 领取公海项目, 公海超时收回 } from "@/lib/project/db";
-import { 可选项 } from "@/lib/enterprise/dict";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 可选项 } from "@/lib/biz-core/dict";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 无负责人占位邮箱, 无负责人占位名 } from "@/lib/pool";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";

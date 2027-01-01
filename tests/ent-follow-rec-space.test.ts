@@ -40,7 +40,7 @@ vi.mock("@/lib/enterprise/recording/rec-store", async (原) => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota } from "@/lib/ai-quota";
 import { 录音点评开关键, 开始录音, 接着录, 收一片, 读存储情况, 忘掉存储情况 } from "@/lib/enterprise/recording/rec-db";

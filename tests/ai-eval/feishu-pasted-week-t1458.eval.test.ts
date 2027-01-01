@@ -12,14 +12,14 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "../reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { runAgent } from "@/lib/agent/run";
 import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { 网页问话 } from "@/lib/enterprise/feishu-paste-day";
 import { 解析相对日期 } from "@/lib/agent/plan-relative-date";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
-import { 字典of } from "@/lib/project/nodes";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
+import { 字典of } from "@/lib/project-core/nodes";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";

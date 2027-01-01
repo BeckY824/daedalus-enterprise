@@ -4,8 +4,8 @@
  * 录音草稿、转写不给。只给网页对话（run.ts 按 问教练主题 放行），飞书、MCP 没有。
  */
 import { 分段查 } from "@/lib/sql-chunk";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打码器, 记客户 } from "@/lib/enterprise/name-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打码器, 记客户 } from "@/lib/biz-core/name-mask";
 import { 有规矩 } from "@/lib/house-rules";
 import { 复盘主题of, 读项目主题 } from "@/packs/coach/lib/coach-topic-db";
 import { 读项目 } from "@/lib/pack-read";

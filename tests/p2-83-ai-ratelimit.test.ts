@@ -10,8 +10,8 @@ import { 写能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
 import { AI_LIMIT, AI_WINDOW_MS, consumeAiQuota, resetAiQuota } from "@/lib/ai-quota";
 import { consumeAiQuotaPersist, 落库频控生效 } from "@/lib/ai-quota-db";
-import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
-import { 计量调用, 点数不足错, 清授权缓存 } from "@/lib/enterprise/credit-meter";
+import { 入账, 余额, 对账 } from "@/lib/biz-core/credit";
+import { 计量调用, 点数不足错, 清授权缓存 } from "@/lib/biz-core/credit-meter";
 import type { 授权状态 } from "@/lib/license";
 
 const T0 = 5_000_000;

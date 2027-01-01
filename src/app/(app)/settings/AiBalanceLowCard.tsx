@@ -1,7 +1,7 @@
 "use client";
 
 /** 设置 → AI 接入「余额低于多少时提醒」（企业版，T-0925，空 = 关）。打开时自己取一遍；看不了的人取到 null，整块不出现；没读到写一句 */
-import { CardSave, DirtyMark } from "./SaveBar";
+import { CardSave, DirtyMark } from "@/components/settings/SaveBar";
 import { useEffect, useState } from "react";
 import { Flex, Input } from "antd";
 import SaveButton from "@/components/SaveButton";

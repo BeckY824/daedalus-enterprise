@@ -1,7 +1,7 @@
 /** 1217e 第 1 件 a：飞书没读出文字的占位句不算内容；旧占位句的旧记录结果不变 */
 import { describe, it, expect } from "vitest";
-import { 无效沟通原因of } from "@/lib/enterprise/tri-state-quota";
-import { 没读出占位句, 去占位句 } from "@/lib/enterprise/feishu-raw-note";
+import { 无效沟通原因of } from "@/lib/biz-core/tri-state-quota";
+import { 没读出占位句, 去占位句 } from "@/lib/biz-core/feishu-raw-note";
 
 const 起 = new Date(0);
 // 首条新门槛：10 字 / 5 词，写入时刻在启用之后

@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
-import { 读消息页 } from "../notice-actions";
+import { 名字打码页 } from "@/lib/biz-core/name-mask";
+import { 读消息页 } from "@/actions/notice-actions";
 import MessagesView from "./MessagesView";
 
 export const dynamic = "force-dynamic";

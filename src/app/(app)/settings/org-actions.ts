@@ -8,11 +8,12 @@
  * 设成员 只在「他是唯一一位能管设置的系统管理员」时设线自动带上标记（不带就一位不剩）；还有别的系统管理员时设线照旧变成条线总管理，要并存由别的系统管理员打开开关。
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import type { 成员改动 } from "./member-change";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 存指定人, 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 标记名单, 存标记 } from "./org-marks";
-import { 指定人岗位们, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
+import { 指定人岗位们, type 指定人岗位 } from "@/lib/biz-core/finance-people-core";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
@@ -22,29 +23,29 @@ import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings"
 import { 有规矩 } from "@/lib/house-rules";
 import { 授权允许, 能力表 } from "@/lib/capability";
 import { 没这项话 } from "@/lib/enterprise/lead-giveup-core";
-import { 规则, 规则开着, type 规则名 } from "@/lib/enterprise/rules";
+import { 规则, 规则开着, type 规则名 } from "@/lib/biz-core/rules";
 import { 超时转重新起算, 历史起算key, 历史进计时预估 } from "@/lib/enterprise/reply-overdue";
 import { 打开周末钟 } from "@/lib/enterprise/weekend-clock";
 import { 打开短句送AI } from "@/lib/enterprise/short-judge";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
-import { 起算时刻, 读统计起算日, 统计起算key } from "@/lib/enterprise/stats-start";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读组织, 名单原文ids, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/enterprise/org";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
+import { 起算时刻, 读统计起算日, 统计起算key } from "@/lib/biz-core/stats-start";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 读组织, 名单原文ids, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/biz-core/org";
 import type { Prisma } from "@/generated/prisma";
-import { 能改后台设置, 只读角色, 能进开票名单, 是销售角色, 是市场角色 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只读角色, 能进开票名单, 是销售角色, 是市场角色 } from "@/lib/biz-core/permissions";
 import { 改角色名下提醒, type 名下提醒 } from "@/lib/enterprise/role-change-holdings";
 import { getBusiness } from "@/lib/business";
-import { 名单只限财务话 } from "@/lib/project/invoiced-words";
+import { 名单只限财务话 } from "@/lib/project-core/invoiced-words";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/role-policy";
-import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
-import { 挡改设置, 设置项, type 设置项名 } from "@/lib/enterprise/edit-perm";
+import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/biz-core/market";
+import { 挡改设置, 设置项, type 设置项名 } from "@/lib/biz-core/edit-perm";
 import {
   通讯录来源们, 通讯录来源名, 读通讯录设置, 读凭据概况, 开关通讯录同步, 存角色对照, 存通讯录凭据, 存通讯录间隔, 同步通讯录, 对照能给的角色,
   type 通讯录来源, type 通讯录设置, type 凭据概况, type 通讯录一次结果, type 通讯录间隔,
 } from "@/lib/enterprise/org-sync";
 import { 设置口, type 主表们, type 测试结果, type 飞书表概况 } from "@/packs/settings-server";
-import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 视图外部拒 } from "@/lib/biz-core/view-as";
 
 /** ok 时可带一句提示（设线自动保留 / 失去系统管理员）；改自己会失去系统管理员时回 要确认（界面弹二次确认，确认了带 确认 再来） */
 type 结果 = { ok: true; 提示?: string } | { ok: false; error: string; 要确认?: string; /** 改完没有销售角色、名下还有东西（T-1503）；要确认 就是这句话时只有这一件要确认 */ 名下?: 名下提醒 };
@@ -153,18 +154,7 @@ export async function 删部门(id: string): Promise<结果> {
   }
 }
 
-export type 成员改动 = {
-  deptId?: string | null;
-  /** 业务角色可多选（10-27），存逗号串；传数组也收 */
-  bizRole?: string | string[];
-  line?: string | null;
-  /** 两边都做（T-1755）：传 true 时业务线一并清空 */
-  bothLines?: boolean;
-  managerId?: string | null;
-  dottedManagerId?: string | null;
-};
-
-const 可改字段 = ["deptId", "bizRole", "line", "bothLines", "managerId", "dottedManagerId"] as const;
+const 可改字段 = ["deptId", "bizRole", "line", "bothLines", "canCoach", "managerId", "dottedManagerId"] as const;
 
 /** 改完会不会让这个人不再是系统管理员：改自己的先要确认（界面弹二次确认，确认了带 确认 再来一次） */
 const 自己失去话 = (line: string | null | undefined) =>
@@ -198,6 +188,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
   }
   if (改.line !== undefined && 改.line !== null && 改.line !== "内贸" && 改.line !== "外贸") return { ok: false, error: "业务线只能是内贸、外贸或两边都做" };
   if (改.bothLines !== undefined && typeof 改.bothLines !== "boolean") return { ok: false, error: "两边都做只能是或否" };
+  if (改.canCoach !== undefined && typeof 改.canCoach !== "boolean") return { ok: false, error: "能用教练只能是或否" };
   // T-1755：设两边 = 线清空；改了线（设成一条线或清空）没说两边 = 不是两边
   if (改.bothLines && 改.line === undefined) 改.line = null;
   if (改.line !== undefined) 改.bothLines = !改.line && 改.bothLines === true;
@@ -217,6 +208,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
         deptId: 旧行?.deptId ?? null,
         line: 旧行?.line ?? null,
         bothLines: 旧行?.bothLines ?? false,
+        canCoach: 旧行?.canCoach ?? null,
         managerId: 旧行?.managerId ?? null,
         dottedManagerId: 旧行?.dottedManagerId ?? null,
         ...改,
@@ -262,6 +254,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
       改.deptId !== undefined && `部门 → ${改.deptId ? r.depts.find((d) => d.id === 改.deptId)!.name : "未分部门"}`,
       新角色们 && `角色 → ${新角色们.map((x) => 角色名[x]).join("、")}`,
       (改.line !== undefined || 改.bothLines !== undefined) && `业务线 → ${r.新行业务线话}`,
+      改.canCoach !== undefined && `能用教练 → ${改.canCoach ? "开" : "关"}`,
       改.managerId !== undefined && `直属上级 → ${名(改.managerId)}`,
       改.dottedManagerId !== undefined && `虚线上级 → ${名(改.dottedManagerId)}`,
       r.保留 && "仍是系统管理员",

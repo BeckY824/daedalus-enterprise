@@ -6,7 +6,7 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { businessDayjs } from "@/lib/business-clock";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 改验收日期Action } from "@/packs/finance/ui/projects/id/finance/accept-day-actions";
-import type { 跑法 } from "@/app/(app)/projects/[id]/detail-note";
+import type { 跑法 } from "@/components/project/detail-note";
 
 export function AcceptDayCell({ projectId, 日, 能改, 忙, 跑 }: { projectId: string; 日?: string; 能改: boolean; 忙: boolean; 跑: 跑法 }) {
   const 视图中 = useViewAs(); // 看别人时只显示日期

@@ -14,9 +14,9 @@ describe("全进程上下文", () => {
   });
 
   it("重新载一份 soft-delete-core：一份里的 看已删() 另一份也看得见", async () => {
-    const 甲 = await import("@/lib/enterprise/soft-delete-core");
+    const 甲 = await import("@/lib/biz-core/soft-delete-core");
     vi.resetModules();
-    const 乙 = await import("@/lib/enterprise/soft-delete-core");
+    const 乙 = await import("@/lib/biz-core/soft-delete-core");
     expect(乙).not.toBe(甲);
     expect(乙.在看已删()).toBe(false);
     const 里面 = await 甲.看已删(async () => 乙.在看已删());

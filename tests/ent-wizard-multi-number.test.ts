@@ -21,7 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 建档向导, 建档只建客户, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 验联系人号码 } from "@/lib/enterprise/contact-dedupe";
-import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
+import { 每人最多号码 } from "@/lib/biz-core/customer-v2";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 let 甲: string;

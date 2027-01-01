@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { 落印行们 } from "@/lib/agent/seal-lines";
-import { 超时短沟通话, 短沟通话, 沟通意义提示, 判沟通无意义, 有内容的沟通 } from "@/lib/enterprise/tri-state-quota";
+import { 超时短沟通话, 短沟通话, 沟通意义提示, 判沟通无意义, 有内容的沟通 } from "@/lib/biz-core/tri-state-quota";
 
 const 超时 = 超时短沟通话("太短").replace(/^已保存。/u, "");
 const 推 = "项目「某项目」必填齐了，自动推进到 方案敲定（撤销这条沟通不会把进程退回去）";

@@ -12,10 +12,10 @@ import { 沟通判定标 } from "@/components/NotCountedTag";
 import { FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 空显 } from "@/lib/empty-value";
 import { 跟进方式名 } from "@/lib/follow-method";
-import { 售后回访名 } from "@/lib/project/follow-needs-project-text";
+import { 售后回访名 } from "@/lib/project-core/follow-needs-project-text";
 import { dayjs, fmtDateTime, smartTime, 有跨年 } from "@/lib/utils";
 import 删沟通条 from "./FollowDeleteBand";
-import ProjectInlineField from "./ProjectInlineField";
+import ProjectInlineField from "@/components/project/ProjectInlineField";
 import type { ReactNode } from "react";
 import type { 项目详情 } from "./ProjectDetail";
 
@@ -85,7 +85,7 @@ export default function TalkRow({ f, 锚 = "follow-", 标题, 状态, 项目, �
         </span>
         <span className="proj-fu-t" title={fmtDateTime(f.occurredAt)}>{smartTime(f.occurredAt)}</span>
         {f.已修改 && <span data-testid="follow-edited" title="这条沟通提交后改过，改了什么见操作日志" className="proj-fu-edited">已修改</span>}
-        <沟通判定标 未计入={f.未计入} AI算有效={f.AI算有效} testId="follow-not-counted" />
+        <沟通判定标 未计入={f.未计入} AI算有效={f.AI算有效} AI没看成={f.AI没看成} testId="follow-not-counted" />
         {(可改 || 可删 || 能发卡点) && (
           // 「…」放在这一行最右（时间已经靠右顶过来，这里不再 auto）：发卡点、修改、删除（10-30 发卡点从行上收进来）；删除 = 这一条下面长出确认条（dt.talkdel），见 删沟通条
           <span className="proj-fu-kb">

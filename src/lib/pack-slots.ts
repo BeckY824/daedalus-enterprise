@@ -32,7 +32,7 @@ export type 本人提成说明 = { 说明: string } & 一段<{ 项目: string; �
 type 到账笔 = { projectId: string; paidAt: Date; amount: number; currency: string; 项目: string };
 export type 回款料 = { 问到?: 问到的; 计项目: Set<string>; 笔: 到账笔[]; 未折: 到账笔[] };
 
-/** 夜间任务插在钟上那一遍的哪个位置（先后就是这里写的次序，位置在 project/nightly.ts 里） */
+/** 夜间任务插在钟上那一遍的哪个位置（先后就是这里写的次序，位置在 lib/flows/nightly.ts 里） */
 export type 夜间位置 = "回收站清理前" | "到期提醒后" | "一遍末尾";
 
 export type 夜间任务 = {

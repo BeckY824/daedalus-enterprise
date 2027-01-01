@@ -1,12 +1,12 @@
 "use server";
 
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 入口名字把关 } from "@/lib/enterprise/name-restore-gate";
 import { hasVisibleText } from "@/lib/form-validation";
 
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
 import { revalidatePath } from "next/cache";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, 包库带原始 } from "@/lib/pack-db";
 import { 读客户, 读人员, 读项目 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 认回打码号, 录入电话 } from "@/lib/phone";
@@ -16,33 +16,27 @@ import { 唯一负责人, 负责人候选 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 不在了 } from "@/lib/not-there";
 import { 有规矩 } from "@/lib/house-rules";
-import { 投入起算条件读 } from "@/lib/enterprise/stats-start";
-import { 选的原因 } from "@/lib/enterprise/dict";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 拼全称, 全称上限, 能录投入, 不能录投入, 能管渠道, 不能管渠道 } from "@/packs/channels/lib/channel-stats";
+import { 投入起算条件读 } from "@/lib/biz-core/stats-start";
+import { 选的原因 } from "@/lib/biz-core/dict";
+import { 拼全称, 全称上限 } from "@/packs/channels/lib/channel-stats";
 import { 看全部 } from "@/lib/team-scope";
 import { 找或建主渠道, 建渠道挂主 } from "@/lib/enterprise/channel-main";
+import { 挡管, 挡管主渠道, 挡投入, 撞的是名字 } from "@/packs/channels/lib/channel-gate";
+import { 查余额提醒 } from "@/packs/channels/lib/balance-notice";
 import { 读漏斗名单, type 漏斗名单参数, type 漏斗名单行 } from "@/packs/channels/lib/channel-funnel-list";
-import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } from "@/lib/enterprise/channel-main-core";
+import { 换人 } from "@/packs/channels/lib/tenure-db";
+import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } from "@/lib/biz-core/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 规整币种, 是币种 } from "@/lib/currency";
 import { 包没装 } from "@/lib/packs-off";
 
 const prisma = 包库("渠道");
+const 事务库 = 包库带原始("渠道"); // 改负责人要和历任在同一个事务里写
 
 /**
  * 成功时回传渠道 id（新建是新 id，编辑是原 id）。
  * 「新建学员」里就地建渠道后要立刻把它选中，没有 id 就选不上。
  */
-/**
- * 企业版里谁能新建、编辑、停用、删除渠道（10-30 B1、11-19）：只有系统管理员、市场管理（channel-stats.ts 的 能管渠道）。
- * 界面上别人看不到按钮，这里再挡直调；排在校验前面，没权限的人先听到这一句。团队版照旧不挡
- */
-async function 挡管(me: { id: string; role: string }): Promise<string | null> {
-  if (!有规矩("渠道")) return null;
-  return 能管渠道(await 读组织(), me) ? null : 不能管渠道;
-}
-
 export async function saveChannel(input: {
   id?: string;
   name: string;
@@ -192,7 +186,13 @@ export async function saveChannel(input: {
   if (input.id) {
     const 改前 = await prisma.channel.findUnique({ where: { id: input.id }, select: { channelOwnerId: true } });
     if (!改前) return { ok: false, error: "这个渠道已经不在了（可能已删除）" };
-    const 写了 = await prisma.channel.updateMany({ where: { id: input.id, ...版本条件(input.版本) }, data });
+    const 写了 = await 事务库.$transaction(async (tx) => {
+      // 事务里再读一次原负责人：没变的不记历任
+      const 前 = await tx.channel.findUnique({ where: { id: input.id }, select: { channelOwnerId: true } });
+      const r = await tx.channel.updateMany({ where: { id: input.id, ...版本条件(input.版本) }, data });
+      if (r.count && 前 && 前.channelOwnerId !== channelOwnerId) await 换人(tx, input.id!, channelOwnerId, me.id, new Date());
+      return r;
+    });
     if (写了.count === 0) return { ok: false, error: 版本冲突 };
     /**
      * 改渠道负责人**不再**连带改写已有学员。
@@ -203,17 +203,21 @@ export async function saveChannel(input: {
      * 是同一条原则：没动那个学员的数据，他的归属就不该变。
      * 新负责人只对**之后新增**的学员生效；个别登记错的学员，到他档案里单独改。
      */
-    const 换人 = Boolean(改前 && 改前.channelOwnerId !== channelOwnerId);
+    const 换了负责人 = Boolean(改前 && 改前.channelOwnerId !== channelOwnerId);
     // 审计里记的是渠道下的全部客户，不按「按组织看客户」只数自己看得见的
-    const 已有 = 换人 ? await 看全部(() => 读客户("渠道").customer.count({ where: { channelId: input.id } })) : 0;
+    const 已有 = 换了负责人 ? await 看全部(() => 读客户("渠道").customer.count({ where: { channelId: input.id } })) : 0;
     await recordAudit({
       user: me, action: "update", entity: "Channel", entityId: input.id,
       summary: `修改渠道「${name}」` +
-        (换人 ? `，渠道负责人变更，仅影响之后新增的${b.customer}；已有 ${已有} 名保持原归属` : ""),
+        (换了负责人 ? `，渠道负责人变更，仅影响之后新增的${b.customer}；已有 ${已有} 名保持原归属` : ""),
       detail: { name, 原负责人: 改前?.channelOwnerId, 新负责人: channelOwnerId, 已有学员不受影响: 已有 },
     });
   } else {
-    const c = await prisma.channel.create({ data: { ...data, createdById: me.id } });
+    const c = await 事务库.$transaction(async (tx) => {
+      const 建 = await tx.channel.create({ data: { ...data, createdById: me.id } });
+      await 换人(tx, 建.id, channelOwnerId, me.id, new Date());
+      return 建;
+    });
     新建id = c.id;
     await recordAudit({
       user: me, action: "create", entity: "Channel", entityId: c.id,
@@ -326,9 +330,8 @@ export async function saveMainChannel(input: {
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
-  const 挡 = await 挡管(me);
+  const 挡 = await 挡管主渠道(me);
   if (挡) return { ok: false, error: 挡 };
-  if (!有规矩("渠道")) return { ok: false, error: "主渠道只在企业版里用" };
   const 不改名 = !!input.id && input.name === undefined;
   let name = (input.name ?? "").trim();
   if (!name && !不改名) return { ok: false, error: "请填写主渠道名" };
@@ -427,9 +430,8 @@ export async function saveMainChannel(input: {
 export async function toggleMainChannel(id: string, active: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
-  const 挡 = await 挡管(me);
+  const 挡 = await 挡管主渠道(me);
   if (挡) return { ok: false, error: 挡 };
-  if (!有规矩("渠道")) return { ok: false, error: "主渠道只在企业版里用" };
   let m: { name: string };
   try {
     m = await prisma.entChannelMain.update({ where: { id }, data: { active }, select: { name: true } });
@@ -449,9 +451,8 @@ export async function toggleMainChannel(id: string, active: boolean): Promise<{ 
 export async function deleteMainChannel(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
-  const 挡 = await 挡管(me);
+  const 挡 = await 挡管主渠道(me);
   if (挡) return { ok: false, error: 挡 };
-  if (!有规矩("渠道")) return { ok: false, error: "主渠道只在企业版里用" };
   const m = await prisma.entChannelMain.findUnique({ where: { id }, select: { name: true, _count: { select: { channels: true } } } });
   if (!m) return { ok: false, error: "这个主渠道已经不在了（可能在别处删了），刷新看看" };
   if (m._count.channels > 0) return { ok: false, error: `下面还挂着 ${m._count.channels} 个渠道，不能删；不用了就停用` };
@@ -468,18 +469,6 @@ export async function deleteMainChannel(id: string): Promise<{ ok: true } | { ok
 /* ───────────── 企业版渠道投入（2026-10-29） ───────────── */
 
 export type 投入行 = { id: string; amount: number; currency: string; date: string; remark: string | null; userName: string | null; createdAt: string; /** 消耗 / 充值 */ kind: string; /** 投入日期在数据核算起始时间之前：明细照列、可删，不计入合计 */ 起算前?: true };
-
-/**
- * 能不能给这个渠道录 / 删投入：只有系统管理员、市场管理（10-29 P16、11-19，channel-stats.ts 的 能录投入）。
- * 渠道负责人也不行了；按钮藏了，这里再挡直调。不是企业版（没有业务角色）只认老板
- */
-async function 挡投入(me: { id: string; role: string }, channelId: string): Promise<{ 名: string } | { error: string; 不在?: true }> {
-  const c = await prisma.channel.findUnique({ where: { id: channelId }, select: { name: true } });
-  if (!c) return { error: "这个渠道已经不在了（可能在别处删了），刷新看看", 不在: true };
-  // 企业版只认业务角色（11-01：账号管理员不再放行）；不是企业版只认老板
-  const 能 = 有规矩("渠道") ? 能录投入(await 读组织(), me) : me.role === "ADMIN";
-  return 能 ? { 名: c.name } : { error: 不能录投入 };
-}
 
 /** 渠道详情抽屉里的投入记录，新的在前。谁都能看（列表上的投入合计本来就人人看得到）；能不能录一并带回去，不能录的带那句为什么 */
 export async function listChannelInvests(channelId: string): Promise<{ ok: true; rows: 投入行[]; 能录: boolean; 不能录因?: string } | { ok: false; error: string }> {
@@ -528,6 +517,7 @@ export async function addChannelInvest(input: { channelId: string; amount: numbe
     summary: `给渠道「${查.名}」录入投入 ${currency} ${r.amount}`,
     detail: { 投入id: r.id, 类型: kind, 金额: r.amount, 币种: currency, 日期: input.date, 备注: remark || null },
   });
+  await 查余额提醒(input.channelId);
   revalidatePath("/channels");
   return { ok: true, id: r.id };
 }
@@ -550,14 +540,35 @@ export async function deleteChannelInvest(id: string): Promise<{ ok: true } | { 
     summary: `删除渠道「${查.名}」的一笔投入 ${r.currency} ${r.amount}`,
     detail: { 投入id: id, 金额: r.amount, 币种: r.currency, 日期: r.date.toISOString(), 备注: r.remark },
   });
+  await 查余额提醒(r.channelId);
   revalidatePath("/channels");
   return { ok: true };
 }
 
-/** P2002 的 meta.target 含 name（唯一键是名字）才算「同名已存在」；别的唯一键撞了照抛 */
-function 撞的是名字(e: unknown): boolean {
-  const t = (e as { meta?: { target?: unknown } } | null)?.meta?.target;
-  return Array.isArray(t) ? t.some((x) => String(x).includes("name")) : typeof t === "string" ? t.includes("name") : true;
+/** 设 / 清渠道的余额提醒线（T-1135）：金额空 = 不提醒。权限同录投入；改完马上重算一次 */
+export async function setChannelBalanceLine(channelId: string, amount: number | null, currency?: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  const me = await requireUser();
+  if (typeof channelId !== "string" || !channelId) return { ok: false, error: "缺渠道" };
+  const 查 = await 挡投入(me, channelId);
+  if ("error" in 查) return { ok: false, error: 查.error };
+  if (amount !== null && (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 || amount >= 1e12)) return { ok: false, error: "提醒线要填不小于 0 的金额" };
+  if (currency && !是币种(currency)) return { ok: false, error: "币种不对" };
+  const 线 = amount === null ? null : Math.round(amount * 100) / 100;
+  const 币种 = 线 === null ? null : 规整币种(currency, (await getBusiness()).currency);
+  try {
+    await prisma.channel.update({ where: { id: channelId }, data: { balanceLine: 线, balanceLineCurrency: 币种 } });
+  } catch (e) {
+    return 不在了(e);
+  }
+  await recordAudit({
+    user: me, action: "update", entity: "Channel", entityId: channelId,
+    summary: 线 === null ? `取消渠道「${查.名}」的余额提醒线` : `把渠道「${查.名}」的余额提醒线设为 ${币种} ${线}`,
+    detail: { 提醒线: 线, 币种 },
+  });
+  await 查余额提醒(channelId);
+  revalidatePath("/channels");
+  return { ok: true };
 }
 
 /** 漏斗「商机」「订单」点开的名单（T-1096）；进渠道页就能看，列谁按看的人收（channel-funnel-list.ts） */

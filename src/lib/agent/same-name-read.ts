@@ -1,6 +1,6 @@
 /** X³ 读数里「同名客户分开认」要在查的时候多做的两步（tools.ts 调用） */
-import { 记客户 } from "@/lib/enterprise/name-mask";
-import { 空值归一组 } from "@/lib/enterprise/same-name";
+import { 记客户 } from "@/lib/biz-core/name-mask";
+import { 空值归一组 } from "@/lib/biz-core/same-name";
 import { 有规矩 } from "@/lib/house-rules";
 import type { 找人结果 } from "./find-name";
 import type { ToolContext } from "./tool-context";

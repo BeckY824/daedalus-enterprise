@@ -2,6 +2,7 @@
  * T-1091 丙3-3（定稿 3c）：参与名单搜姓名、线 / 参与筛选、部门路径列。
  * 名单是整份加载好的（本月分配情况 不分页），筛选在页面上做；谁能改、存什么不变。
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
@@ -34,8 +35,7 @@ async function 开(width = 1366) {
 }
 const 在场 = (page: Page) => page.locator("[data-testid=org-lead-assign] tbody tr").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.testid!.replace("org-lead-assign-", "")));
 const 选 = async (page: Page, testid: string, 项: string) => {
-  await page.getByTestId(testid).click();
-  await page.locator(`.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="${项}"]`).click();
+  await 选到(page, page.getByTestId(testid), 项);
 };
 
 it("部门路径列：按定稿排在姓名后面，没部门的写「—」；配额单独一列", async () => {

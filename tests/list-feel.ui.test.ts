@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "list-feel", setup(b) {
     export const useRouter=()=>R;
     export const usePathname=()=>useSyncExternalStore(订,()=>location.pathname);
     export const useSearchParams=()=>new URLSearchParams(useSyncExternalStore(订,()=>location.search));`);
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

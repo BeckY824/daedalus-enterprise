@@ -5,6 +5,7 @@
  *   能确认为假（要选项目）不提交，之后补齐字段也不自动提交；
  *   ProposalBatch 多卡：不带 自动确认卡id 不提交；带了（待办卡 + 跟进卡）只自动提交那张跟进卡 1 次、写入中切走再切回不重交，待办卡等人点；手动点确认不带来源。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -22,16 +23,16 @@ const plugin: Plugin = { name: "paste-auto-confirm", setup(b) {
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>(window.__可选??{ok:true,项目们:[],能建项目:true});"));
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>window.__可选?.判定??null;", "async()=>null"));
-  stub(/dashboard\/candidates$/, "export const 取候选客户们=()=>window.__候选悬?new Promise(()=>{}):window.__候选败?Promise.reject(new Error('x')):Promise.resolve(null);export const 取换人现值=async()=>null;");
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通判定须知=async()=>window.__可选?.判定??null;", "async()=>null"));
+  stub(/(^|\/)candidates$/, "export const 取候选客户们=()=>window.__候选悬?new Promise(()=>{}):window.__候选败?Promise.reject(new Error('x')):Promise.resolve(null);export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交次=(window.__交次||0)+1;(window.__交过=window.__交过||[]).push(p.kind);window.__选项=o;if(window.__慢){await new Promise(r=>setTimeout(r,window.__慢))}if(window.__败){return{ok:false,error:'没写进去'}};return{ok:true,message:'ok',撤销:{kind:'add_followup',customerId:'c1',id:'f1'}}};export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{},图的分类=()=>undefined;");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
-  stub(/customers\/RescueKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
   stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
-  stub(/customers\/RestoreInvalidKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RestoreInvalidKey$/, "export default function R(){return null}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
-  stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -114,8 +115,7 @@ it("能确认为假（要选两个项目里的一个）：不提交；人选了�
     await page.locator(".prop-ok").waitFor(); await 等一下(page);
     expect(await 次(page)).toBe(0);
     expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
-    await page.locator(".prop-proj-pick").click();
-    await page.locator(".ant-select-item-option", { hasText: "项目乙" }).click();
+    await 选到(page, page.locator(".prop-proj-pick"), "项目乙");
     await page.waitForFunction(() => !(document.querySelector(".prop-ok") as HTMLButtonElement).disabled);
     await 等一下(page);
     expect(await 次(page)).toBe(0);

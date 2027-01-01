@@ -11,11 +11,11 @@ import { prisma } from "@/lib/prisma";
 import { dayjs } from "@/lib/utils";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 历史分析来源 } from "@/lib/project/system-created";
+import { 历史分析来源 } from "@/lib/project-core/system-created";
 
 type 人 = { id: string; name: string };
 let 老板: 人, 经理: 人, 乙: 人, 丙: 人;

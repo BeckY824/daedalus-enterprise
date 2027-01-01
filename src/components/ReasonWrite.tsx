@@ -3,7 +3,7 @@
 import { useId, useImperativeHandle, type RefObject } from "react";
 import { Input } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
-import { 原因上限, 手填原因缺话, 规整手填原因, type 原因来源, type 原因门槛 } from "@/lib/enterprise/reason-text";
+import { 原因上限, 手填原因缺话, 规整手填原因, type 原因来源, type 原因门槛 } from "@/lib/biz-core/reason-text";
 
 /** 门槛由服务端读好传进来（读原因门槛） */
 export type 填写设定 = { 叫?: string; 门槛: 原因门槛; 来源: 原因来源; 提示?: string; /** 留草稿用：动作 + 那条东西的编号（`判无效:<项目id>`），刷新、关了再开字还在；null = 不留 */ 草稿键: string | null; /** 原来可不写的（转让）：空着不提示、不挡；写了照样要够字 */ 可不写?: boolean };

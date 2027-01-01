@@ -1,7 +1,7 @@
 import { 能力 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { 自动掉公海, 客户总数 } from "@/lib/pool-db";
+import { 自动掉公海, 客户总数 } from "@/lib/enterprise/pool-db";
 import { 公海超时收回 } from "@/lib/project/db";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 唯一负责人 } from "@/lib/owners";
@@ -9,14 +9,14 @@ import { dayjs } from "@/lib/utils";
 import { getBusiness } from "@/lib/business";
 import { statusLabel, 外贸订单 } from "@/lib/business-config";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
-import { 取新线索卡数据 } from "@/lib/enterprise/new-lead-card-data";
+import { 取新线索卡数据 } from "@/lib/flows/new-lead-card-data";
 import HomeChat, { type Suggestion } from "./HomeChat";
 import StartCard from "./StartCard";
 import { 读对话 } from "./threads";
-import { 最近客户 } from "../global-search";
+import { 最近客户 } from "@/actions/global-search";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";
-import { 数提醒, 数本人到期 } from "@/lib/reminders-db";
+import { 数提醒, 数本人到期 } from "@/lib/enterprise/reminders-db";
 import { 今天要跟句 } from "@/lib/follow-sentence";
 import { 有规矩 } from "@/lib/house-rules";
 import { 标题产品名 } from "@/lib/enterprise/brand";
@@ -26,7 +26,7 @@ import { 我的轮到 } from "@/lib/enterprise/assign-eta";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 我的接收状态 } from "@/lib/enterprise/receive-calendar";
 import { 不能当负责人 } from "@/lib/owners";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import NoAiHome from "./NoAiHome";
 import VerifyInbox from "../projects/VerifyInbox";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
@@ -35,8 +35,8 @@ import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 我的跟进点阵 } from "./dots-actions";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的 } from "@/lib/project/lead-verify-proxy-list";
-import { 权限组织, 读组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 权限组织, 读组织 } from "@/lib/biz-core/org";
+import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 只看的人, 只看某人话 } from "@/lib/biz-core/permissions";
 import { 我能放弃的 } from "@/lib/enterprise/lead-giveup";
 import GiveUpHomeTodo from "./GiveUpHomeTodo";
 import { 提醒话们 } from "./home-todo-text";
@@ -51,11 +51,11 @@ import { 待确认的分错线 } from "@/lib/enterprise/line-fix";
 import { 读删除待办 } from "../delete-requests/load";
 import { 我要处理的待确认 } from "@/lib/enterprise/share-confirm";
 import { 名下超上限的人 } from "@/lib/enterprise/cap-over-mark";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打码页, 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打码页, 名字打过码 } from "@/lib/biz-core/name-mask";
 export const dynamic = "force-dynamic";
 
 /** 企业版能导入的人（设了「只看某人」的管理员也算，导入那颗由 只看挡 灰掉，别的管理入口照旧，T-0929；import-perm.ts，和设置里「导入记录」同一个口径）：空库「开始」卡的主按钮是去企业版导入（企业版不给灌演示数据，见 demo-data.ts） */
@@ -88,7 +88,7 @@ const 数线索 = (只用项目: boolean) => (只用项目 ? 数新线索() : pr
  */
 async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: string; c?: string }> }) {
   const user = await requireUser();
-  // 公海：开了「N 天没跟进自动放进公海」就一天扫一次（lib/pool-db.ts）。首页是每天第一眼，在这儿扫
+  // 公海：开了「N 天没跟进自动放进公海」就一天扫一次（lib/enterprise/pool-db.ts）。首页是每天第一眼，在这儿扫
   await 自动掉公海(user);
   // 企业版超时回收：项目在节点上超过处理时长没跟进，回到项目公海（lib/project/db.ts，没开不扫）
   if ((await getBusiness()).projectMode === true) await 公海超时收回(user).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e));

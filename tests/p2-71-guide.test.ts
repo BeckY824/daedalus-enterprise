@@ -32,7 +32,7 @@ describe("标记（验收 1 / 2 / 3）", () => {
   it("guideSeen 进会话用户：layout 先看它，已看过的账号不再查库", () => {
     expect(读("src/lib/auth.ts")).toMatch(/guideSeen: user\.guideSeen/);
     expect(读("src/app/(app)/layout.tsx")).toMatch(/读引导状态\(user\.id, user\.guideSeen\)/);
-    expect(读("src/lib/enterprise/guide.ts")).toMatch(/已看过 === true/);
+    expect(读("src/lib/flows/guide.ts")).toMatch(/已看过 === true/);
   });
   it("layout 里 引导身份of 出错不拖垮整页：包 catch、先 unstable_rethrow、读不出就不弹", () => {
     const s = 读("src/app/(app)/layout.tsx");
@@ -47,7 +47,7 @@ describe("标记（验收 1 / 2 / 3）", () => {
     expect(读("src/lib/enterprise/org-sync.ts")).toMatch(/user\.create\(\{ data: \{[^}]*guideSeen: true/);
   });
   it("判老用户只靠标记：引导源码里没有时间比较", () => {
-    for (const f of ["src/lib/enterprise/guide.ts", "src/lib/enterprise/guide-core.ts", "src/lib/enterprise/guide-who.ts"]) {
+    for (const f of ["src/lib/flows/guide.ts", "src/lib/enterprise/guide-core.ts", "src/lib/enterprise/guide-who.ts"]) {
       expect(读(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")).not.toMatch(/createdAt|Date\.now|new Date|dayjs/);
     }
   });
@@ -70,7 +70,7 @@ describe("5 个节点（验收 5）", () => {
     expect(选节点("/customers", 总管, { ...全成立, 客户数: 1 }, 没跳过)).toBeNull();
     expect(选节点("/customers", 总管, 全成立, 没跳过)).toBe("import");
     expect(选节点("/projects", 总管, 全成立, 没跳过)).toBeNull();
-    expect(读("src/lib/enterprise/guide.ts")).toMatch(/deletedAt: null, phase: \{ not: "线索" \}/);
+    expect(读("src/lib/flows/guide.ts")).toMatch(/deletedAt: null, phase: \{ not: "线索" \}/);
   });
   it("已完成 = 条件不成立：有客户 = 导入完成；没项目 / 没待分配 / 没配 AI 也算完成；复盘永远不算", () => {
     expect(已完成("import", 全成立)).toBe(false);
@@ -91,7 +91,7 @@ describe("5 个节点（验收 5）", () => {
     expect(角色节点们(销售).every((n) => ["ai"].includes(n) || 已完成(n, 有项目))).toBe(false); // 有项目没推进 = 还要点
   });
   it("查询按身份裁：不能分配不查待分配数，只读不查客户数 / 项目数；四个查询并行", () => {
-    const s = 读("src/lib/enterprise/guide.ts");
+    const s = 读("src/lib/flows/guide.ts");
     expect(s).toMatch(/身\.只读 \? 1 : 客户总数/);
     expect(s).toMatch(/身\.只读 \? 0 : prisma\.project\.count/);
     expect(s).toMatch(/身\.能分配 && !身\.只读 \? 数待分配/);
@@ -99,8 +99,8 @@ describe("5 个节点（验收 5）", () => {
     expect(s).toMatch(/unstable_rethrow\(e\)/);
   });
   it("跳过：切换视图拒绝；记跳过用条件更新，不丢并发的一个", () => {
-    expect(读("src/app/(app)/guide-actions.ts")).toMatch(/me\.视图由\) return \{ ok: false \}/);
-    expect(读("src/lib/enterprise/guide.ts")).toMatch(/updateMany\(\{\s*where: \{ id: userId, guideDone: u\.guideDone \}/);
+    expect(读("src/actions/guide-actions.ts")).toMatch(/me\.视图由\) return \{ ok: false \}/);
+    expect(读("src/lib/flows/guide.ts")).toMatch(/updateMany\(\{\s*where: \{ id: userId, guideDone: u\.guideDone \}/);
   });
   it("补画像卡在时藏起引导卡；AI 节点改叫「试试首页 AI」", () => {
     expect(读全局样式()).toMatch(/body:has\(\.profile-suggest-float\) \.guide-card \{ display: none; \}/);
@@ -135,7 +135,7 @@ describe("非阻断与开关（验收 6 / 9）", () => {
     expect(s).not.toMatch(/Escape|keydown|addEventListener/);
   });
   it("开关走 新功能开着（默认关），key 已登记进能力表（新增、现状模式关），引导里不新增 企业版() 调用、不强转能力key", () => {
-    const s = 读("src/lib/enterprise/guide.ts");
+    const s = 读("src/lib/flows/guide.ts");
     expect(s).toMatch(/新功能开着\(引导开关key\)/);
     expect(s).toMatch(/引导开关key = 能力表\.场景引导/);
     expect(s).not.toMatch(/(?:企业版|有规矩)\(|as 能力key/);
@@ -144,7 +144,7 @@ describe("非阻断与开关（验收 6 / 9）", () => {
     expect(能力来源["onboarding-guide"]).toBe("新增");
   });
   it("没写示例数据：引导代码不创建客户 / 项目", () => {
-    const s = 读("src/lib/enterprise/guide.ts") + 读("src/app/(app)/guide-actions.ts");
+    const s = 读("src/lib/flows/guide.ts") + 读("src/actions/guide-actions.ts");
     expect(s).not.toMatch(/\.(customer|project|lead)\.(create|createMany)/);
   });
 });
@@ -184,16 +184,16 @@ describe("第二段：系统管理员「把系统配齐」（7.1 第二段）", 
   it("不新增开关 key、不做示例数据按钮、不做选模板节点", () => {
     expect(全部节点).not.toContain("template" as never);
     expect(读("src/components/guide/GuideCard.tsx")).not.toMatch(/示例数据|DemoData/);
-    expect(读("src/lib/enterprise/guide.ts")).toMatch(/引导开关key = 能力表\.场景引导/);
+    expect(读("src/lib/flows/guide.ts")).toMatch(/引导开关key = 能力表\.场景引导/);
   });
   it("读「配齐」出错时视作已完成（不出卡），不按没配齐算", () => {
-    const 源 = 读("src/lib/enterprise/guide.ts");
+    const 源 = 读("src/lib/flows/guide.ts");
     expect(源).toMatch(/读配齐\(me\.id\)\.catch\(吞\(\{ 有第二成员: true, 已设角色: true \}\)\)/);
     expect(源).not.toMatch(/吞\(\{ 有第二成员: false/);
     expect(已完成("admin-setup", { ...没配齐, 有第二成员: true, 已设角色: true })).toBe(true);
   });
   it("查询只给系统管理员做；用能管设置of 判身份", () => {
-    expect(读("src/lib/enterprise/guide.ts")).toMatch(/身\.系统管理员 \? 读配齐\(me\.id\)/);
+    expect(读("src/lib/flows/guide.ts")).toMatch(/身\.系统管理员 \? 读配齐\(me\.id\)/);
     expect(读("src/lib/enterprise/guide-who.ts")).toMatch(/能管设置of\(org, userId\)/);
   });
 });

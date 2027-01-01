@@ -6,16 +6,16 @@ import { 按线找客户, 别线保底 } from "@/lib/enterprise/pool-line-search
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { requireUser } from "@/lib/auth";
-import { 别线公海客户们, 别线公海只读 } from "@/lib/enterprise/pool-line-view";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
-import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
+import { 别线公海客户们, 别线公海只读 } from "@/lib/biz-core/pool-line-view";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
+import { AI可读沟通 } from "@/lib/biz-core/pool-line-ai";
 import { 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
-import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 // 附注里的号：企业版客户没有电话（E-260），取主联系人的第一个号
-import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 主联系人号码选, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /**

@@ -8,12 +8,13 @@
  *   Windows 1024 / 1280 / 1366：超长描述、超长认领人名不横向撑出，「认领」「我已完成」点得中
  * 卡点只有企业版有（开关关时项目详情的卡点是 null，见 ent-project-detail.ui.test.ts）。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
-import { 耗时文字 } from "@/app/(app)/projects/BlockerPanel";
+import { 耗时文字 } from "@/components/project/BlockerPanel";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "blocker-boundaries", setup(b) {
@@ -28,8 +29,8 @@ const plugin: Plugin = { name: "blocker-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import {BlockerList,PublishBlockerModal} from '@/app/(app)/projects/BlockerPanel';import Settings from '@/app/(app)/settings/ProjectSettingsTab';
-    import {默认卡点默认,默认卡点角色开关} from '@/lib/project/blocker-rules';
+    import {BlockerList,PublishBlockerModal} from '@/components/project/BlockerPanel';import Settings from '@/app/(app)/settings/ProjectSettingsTab';
+    import {默认卡点默认,默认卡点角色开关} from '@/lib/project-core/blocker-rules';
     const root=createRoot(document.getElementById('root'));
     const 串='卡在哪'.repeat(40)+'X'.repeat(120), 天前=n=>new Date(Date.now()-n*86400000).toISOString();
     const 长名='认领人'+'X'.repeat(60);
@@ -128,8 +129,7 @@ it("发布框：没有「解决时限」，交上去不带 dueDays；11-19 没�
     expect(await dlg.locator('[data-fk="阻碍原因"] .ant-select-status-error').count()).toBe(1);
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-fk="阻碍原因"]'))).toBe(true);
     expect(await page.evaluate(() => Reflect.get(window, "__发布"))).toBeFalsy();
-    await dlg.getByLabel("阻碍原因").click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await 选到(page, dlg.getByLabel("阻碍原因"), "价格");
     // 直接打字新增一个字典里没有的（纯空格不算）
     await page.keyboard.type("   ");
     await page.keyboard.press("Enter");
@@ -161,8 +161,7 @@ it("设置 → 卡点默认值：没有每类的时限天数，默认类型还�
     const 字典 = page.getByRole("list", { name: "阻碍原因字典" });
     expect(await 字典.innerText()).toMatch(/前台新加的[\s\S]*待审核/);
     expect(await page.getByRole("table", { name: "卡点角色开关" }).count()).toBe(1);
-    await 卡.getByLabel("默认卡点类型").click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "轻度卡点" }).click();
+    await 选到(page, 卡.getByLabel("默认卡点类型"), "轻度卡点");
     await 卡.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => Reflect.get(window, "__存"));
     const 存 = await page.evaluate(() => Reflect.get(window, "__存") as Record<string, unknown>);
@@ -225,11 +224,9 @@ it("dt.blocker：发布框写「挂在」哪条沟通、能换；类型影响一
       const [甲, 乙] = await Promise.all([dlg.getByLabel("卡点类型").boundingBox(), dlg.getByLabel("影响等级").boundingBox()]);
       expect(Math.abs((甲?.y ?? 0) - (乙?.y ?? 99))).toBeLessThan(4);
       // 换挂到上周那条（超长内容不把框撑宽）
-      await dlg.getByLabel("挂在哪条沟通").click();
-      await page.locator(".ant-select-item-option").filter({ hasText: "上周那条" }).click();
+      await 选到(page, dlg.getByLabel("挂在哪条沟通"), "上周那条");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-      await dlg.getByLabel("阻碍原因").click();
-      await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+      await 选到(page, dlg.getByLabel("阻碍原因"), "价格");
       await page.keyboard.press("Escape");
       await page.evaluate(() => Reflect.set(window, "__发布回", { ok: false, error: "这条沟通已经删了，换一条" }));
       const 发布键 = dlg.locator(".ant-modal-footer").getByRole("button").last();

@@ -7,13 +7,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "总管", email: "dir@x", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 企业版导入概况, 取试跑报告, 正式导入一段 } from "@/app/(app)/settings/enterprise-import-actions";
 import { 暂存导入表 } from "@/app/(app)/customers/import-actions";

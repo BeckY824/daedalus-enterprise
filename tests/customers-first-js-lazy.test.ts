@@ -45,7 +45,7 @@ describe("客户列表首屏不带点了才用的块", () => {
     const bell = 读("components/NoticeBell.tsx");
     expect(bell).not.toContain("notice-display");
     expect(读("app/(app)/messages/MessagesView.tsx")).not.toContain("notice-display");
-    expect(静态引了(读("app/(app)/notice-actions.ts"), /notice-display/)).toBe(true);
+    expect(静态引了(读("actions/notice-actions.ts"), /notice-display/)).toBe(true);
   });
   it("客户页的待交接条走 HandoverPendingLazy（next/dynamic），不静态引本体", () => {
     const page = 读("app/(app)/customers/page.tsx");

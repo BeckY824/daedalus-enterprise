@@ -14,12 +14,12 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { SendOutlined } from "@/components/icons";
 import { LEAD_STATUS_COLOR } from "@/lib/constants";
 import { smartTime, 有跨年 } from "@/lib/utils";
-import { useCarryConfirm } from "@/app/(app)/customers/useCarryConfirm";
+import { useCarryConfirm } from "@/components/customer/useCarryConfirm";
 import { 分配线索, 批量自动分配, 分配候选人, 我分出去的线索, 项目分配线, 分配带走的项目, type 分配候选人行, type 自动分配结果, type 批量自动分配结果 } from "./assign-actions";
-import type { 项目线 } from "@/lib/enterprise/assign-line";
-import type { 分出去的线索 } from "@/lib/enterprise/lead-assign";
+import type { 项目线 } from "@/lib/biz-core/assign-line";
+import type { 分出去的线索 } from "@/lib/biz-core/lead-assign";
 import { 标收回 } from "@/lib/enterprise/pool-back-say";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 转走项目说法 } from "@/lib/carry-over";
 import { 动作出错话 } from "@/lib/stale-deploy";
 

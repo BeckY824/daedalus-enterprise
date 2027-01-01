@@ -3,7 +3,7 @@
  * 再打一遍包、警告反复印。只由 instrumentation.ts 在 NEXT_RUNTIME === "nodejs" 时动态引入。
  *
  * Next.js 服务启动时调一次。企业版开着时起两个钟：飞书 / 钉钉增量同步（见 enterprise-import/sync.ts）、
- * 每天 00:05 的超时回收（见 project/nightly.ts；起钟时等下面的老数据活做完马上跑一遍，补服务停着时漏的提醒和回收）；再排着做四件只做一次的老数据活：清掉企业版用不到的商机 / 合同老数据（enterprise/legacy-cleanup.ts）、
+ * 每天 00:05 的超时回收（见 lib/flows/nightly.ts；起钟时等下面的老数据活做完马上跑一遍，补服务停着时漏的提醒和回收）；再排着做四件只做一次的老数据活：清掉企业版用不到的商机 / 合同老数据（enterprise/legacy-cleanup.ts）、
  * 老线索转线索阶段的项目（enterprise/lead-to-project.ts）、预计成交日期回填（project/expected-deal.ts）、客户级别 D 改 C（enterprise/customer-v2-db.ts）、卡点 11-01 改版的老数据（project/blocker-migrate.ts）；
  * 最后补联系人主客户的挂靠行（同一文件，每次启动都跑、只补没有的）。录音点评的转写钟（lib/enterprise/recording/rec-jobs.ts，每 5 秒）也在这里起。
  * 桌面端、团队版服务器不设 CRM_ENTERPRISE，这里什么都不做，也不加载这些代码。
@@ -43,7 +43,7 @@ export async function register() {
   // 待认领两个沟通起点 + 导入回填两个起点（共四个键）存在 Setting（12-05 起不写死在代码里）：待认领条件 是同步取用的 where，每个进程启动先把设置读进来（读设置时会顺手换上，见 lib/settings.ts）
   // 读失败再重试一次（只一次、不循环），仍失败才记日志：读不到期间待认领项目不算待认领、计入持有 / 在跟，可能有人超持有上限、卡着项目计入回复超时起算
   const 预读起点 = async () => {
-    const { 待认领起点们key } = await import("./lib/project/pending-claim-start");
+    const { 待认领起点们key } = await import("@/lib/project-core/pending-claim-start");
     await (await import("./lib/settings")).设置原值们(待认领起点们key);
   };
   try {
@@ -63,11 +63,11 @@ export async function register() {
 async function 跑后台任务() {
   const { 启动定时 } = await import("./lib/enterprise-import/sync");
   启动定时();
-  const { 启动夜扫 } = await import("./lib/project/nightly");
+  const { 启动夜扫 } = await import("@/lib/flows/nightly");
   // 几件只做一次的老数据活排着跑、不同时开事务：SQLite 只有一个写锁，3000 条老商机的清理会占住它，
   // 同时开的转项目等不到锁就失败、要等下次重启（10-29 3 倍数据压测里撞上：清理期间别的写也全超时）
   const { 清理一次 } = await import("./lib/enterprise/legacy-cleanup");
-  const { 转项目一次 } = await import("./lib/enterprise/lead-to-project");
+  const { 转项目一次 } = await import("@/lib/flows/lead-to-project");
   const { 回填一次 } = await import("./lib/project/expected-deal");
   const { 级别D改C一次, 联系人挂靠回填一次 } = await import("./lib/enterprise/customer-v2-db");
   const { 卡点改版一次 } = await import("./lib/project/blocker-migrate");
@@ -83,6 +83,6 @@ async function 跑后台任务() {
   const { 启动转写钟 } = await import("./lib/enterprise/recording/rec-jobs");
   启动转写钟();
   // AI 点数计量的超时退回（P2-L1g）：只在放了计量授权的进程里挂，没有授权文件（c2 现状）这里什么都不做
-  const { 启动超时退回钟 } = await import("./lib/enterprise/credit-meter");
+  const { 启动超时退回钟 } = await import("@/lib/biz-core/credit-meter");
   启动超时退回钟();
 }

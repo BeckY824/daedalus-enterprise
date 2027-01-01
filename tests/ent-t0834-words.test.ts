@@ -12,14 +12,14 @@ vi.mock("@/app/(app)/settings/org-actions", () => ({}));
 vi.mock("@/app/(app)/settings/exempt-actions", () => ({}));
 vi.mock("@/app/(app)/leads/assign-actions", () => ({}));
 
-import { 规则, 规则名们, 规则名话, 规则说明话 } from "@/lib/enterprise/rules-table";
+import { 规则, 规则名们, 规则名话, 规则说明话 } from "@/lib/biz-core/rules-table";
 import { 搜设置 } from "@/lib/enterprise/settings-registry";
-import { 只看某人话, 只看换话 } from "@/lib/enterprise/permissions";
+import { 只看某人话, 只看换话 } from "@/lib/biz-core/permissions";
 import { 客户事项挡of, 不能改客户事项话 } from "@/lib/enterprise/follow-perm";
 import { 只读横幅 } from "@/lib/enterprise/readonly-reason";
-import { 项目管不了话 } from "@/lib/project/profile-undo-hint";
+import { 项目管不了话 } from "@/lib/project-core/profile-undo-hint";
 import { 自动分配池 } from "@/lib/enterprise/assign-eta";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import EditPermCard from "@/app/(app)/settings/seg/EditPerm";
 import OrgRulesCard from "@/app/(app)/settings/seg/OrgRules";
 import LeadAssignCard from "@/app/(app)/settings/LeadAssignCard";

@@ -6,9 +6,9 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 提二次新建审批, 审二次新建, 扫二次新建超时 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 存回收上限, 记回收, 解除回收暂停 } from "@/lib/enterprise/recycle-cap";

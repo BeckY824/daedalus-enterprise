@@ -1,12 +1,12 @@
 /** 项目页、结算卡用的平台单只读取数（T-1056，从 platform-db 拆出）。服务端专用 */
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 字段权限of } from "@/lib/enterprise/field-perm";
+import { 字段权限of } from "@/lib/biz-core/field-perm";
 import { 看得到金额 } from "@/packs/finance/lib/fee-values";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 分, 元, 应收of } from "@/packs/finance/lib/board/money";
 import type { 结算预填 } from "@/packs/finance/lib/settle-view";
 import { 找项目, 是本单负责人 } from "@/packs/finance/lib/board/platform-db";

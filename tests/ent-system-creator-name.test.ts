@@ -2,7 +2,7 @@
  * 创建人是「补建创建人」（system，补零项目客户的脚本补建的潜客培育项目）时显示「系统补建」，
  * 不是「（已删除的账号）」「已不在的成员」，也不是笼统的「系统」（25E）。
  * 同一个 id 在别的人字段（超时回收 / 定时分配的操作人、节点记录的操作人）上照旧显示「系统」。
- * 共用 lib/project/system-created.ts 的 人名显示：项目详情的创建人、AI 查询结果的人名列都走它。
+ * 共用 lib/project-core/system-created.ts 的 人名显示：项目详情的创建人、AI 查询结果的人名列都走它。
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 人名显示, 补建创建人, 补建创建人名 } from "@/lib/project/system-created";
+import { 人名显示, 补建创建人, 补建创建人名 } from "@/lib/project-core/system-created";
 
 describe("人名显示", () => {
   const 名 = new Map([["u1", "王"]]);

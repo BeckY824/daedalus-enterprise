@@ -9,7 +9,7 @@ import { useBusiness } from "@/lib/business-client";
 import { 最近批次, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 可撤批数, 太早撤销话, type 批次 } from "@/app/(app)/customers/import-batch";
 import { WhyOff } from "@/components/SchemeC";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
 
 /** 一次最多拉这么多批（分页和搜索都在拉回来的这些上做）；到顶了写明白 */

@@ -13,12 +13,12 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { recordAudit } from "@/lib/audit";
-import { 整理对象ids, 写批量对象, 按客户读操作记录, 对象每段 } from "@/lib/enterprise/audit-targets";
+import { 整理对象ids, 写批量对象, 按客户读操作记录, 对象每段 } from "@/lib/audit-targets";
 import { 客户历史页, 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
-import { 申请们的客户ids } from "@/lib/enterprise/release-cap-targets";
+import { 申请们的客户ids } from "@/lib/release-cap-targets";
 import { 按客户编号读操作日志 } from "@/app/(app)/settings/audit-customer-actions";
 import { 没这位客户话, 没有你能看到的记录话, 批次号of } from "@/lib/enterprise/audit-customer-view";
 
@@ -220,7 +220,7 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
     ["src/app/(app)/customers/handover-accept.ts", 1], // 确认接手
     ["src/lib/enterprise/handover-void.ts", 1], // 上级直转时作废申请（审后修补）
     ["src/lib/enterprise/handover-expire.ts", 1], // 超时作废移交申请（审后修补）
-    ["src/lib/pool-db.ts", 1], // 按天自动进公海
+    ["src/lib/enterprise/pool-db.ts", 1], // 按天自动进公海
     ["src/app/(app)/customers/pool-actions.ts", 9], // 放进公海、领取、分配、撤销放进、撤销领取 / 分配（客户）+ 领取项目、分配项目 + 批准 / 驳回放回（审后修补，换成客户 id）
     ["src/app/(app)/pool/actions.ts", 4], // 标无效、恢复有效、分配公海项目、撤销公海项目
     ["src/lib/enterprise/tri-state-db.ts", 1], // 回收期满自动进公海
@@ -230,7 +230,7 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
     ["src/app/(app)/customers/handover-review-actions.ts", 2], // 审核通过、驳回（T-1777）
     ["src/lib/enterprise/handover-review-line.ts", 1], // 审核人改业务线（T-1777）
     ["src/lib/project/handover.ts", 1], // 单独转项目送审（T-1777）
-    ["src/lib/project/handover-accept.ts", 1], // 单独转项目接手（T-1777）
+    ["src/lib/flows/handover-accept.ts", 1], // 单独转项目接手（T-1777）
   ];
   for (const [f, n] of 表) it(`${f} 至少 ${n} 处带 targets`, () => expect(数(f)).toBeGreaterThanOrEqual(n));
   it("合计 34 处（24 + 审后补的 5 处 + 单独转项目 5 处；完整导出分批那处另议，见交回）", () => expect(表.reduce((s, [, n]) => s + n, 0)).toBe(34));

@@ -12,8 +12,8 @@ import { resetDb } from "./reset";
 import { 项目漏斗of, 转化率字 } from "@/packs/board/ui/overview/funnel";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 
 const 行 = (phase: string, result: string | null = null) => ({ phase, result });
 const 数们 = (g: { count: number }[]) => g.map((x) => x.count);

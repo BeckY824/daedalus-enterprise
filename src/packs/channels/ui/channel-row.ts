@@ -1,6 +1,9 @@
 import type { 渠道统计 } from "@/packs/channels/lib/channel-stats";
 import type { 档 } from "@/packs/channels/lib/channel-dash";
 
+/** 一个币种的余额；低 = 低于提醒线（T-1135） */
+export type 余额格 = { 币种: string; 合计: number; 低: boolean };
+
 /** 渠道列表一行（ChannelsView、详情抽屉共用） */
 export type 渠道行 = {
   id: string;
@@ -28,6 +31,9 @@ export type 渠道行 = {
   channelOwnerId: string;
   channelOwnerName: string;
   统计?: 渠道统计;
+  余额?: 余额格[];
+  提醒线?: number | null;
+  提醒线币种?: string | null;
   /**
    * 看板其余几档的统计（2D：列表统计跟看板时间段）：本月 / 本季，地址栏带了自定义再加那一段；「全部」就是 统计。
    * 只有企业版（有看板）才带；切到哪一档列表、抽屉就用哪一份，自定义那一段还在路上时是空的（显示「—」）

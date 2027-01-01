@@ -9,17 +9,17 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUs
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
-import { 待审核 } from "@/lib/enterprise/handover-db";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 待审核 } from "@/lib/biz-core/handover-db";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 转项目可选的人 } from "@/lib/enterprise/project-transfer-people";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
 const 人们: [string, string, 线 | null, string | null][] = [

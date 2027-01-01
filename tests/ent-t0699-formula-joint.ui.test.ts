@@ -3,6 +3,7 @@
  *   财务拼公式 → 试算（真的 读公式试算）→ 确认框写的笔数、合计 → 保存（真的 存提成公式）→ 库里当场固定的和框里写的一样
  *   提成卡拿 读项目提成 的真返回画：预估、没数的原因、确认了没固定时怎么办、固定后的算式；藏底价的人只有合计
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -17,14 +18,14 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 可标已开票键, 权限组织 } from "@/lib/biz-core/org";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 确认结算 } from "@/packs/finance/lib/settle-write";
-import { 公式补上就固定话, 公式补齐还没固定话, 公式没固定找谁话, 公式补齐了话 } from "@/lib/project/settle-words";
-import { 结算底价名 } from "@/lib/project/settle-names";
+import { 公式补上就固定话, 公式补齐还没固定话, 公式没固定找谁话, 公式补齐了话 } from "@/lib/project-core/settle-words";
+import { 结算底价名 } from "@/lib/project-core/settle-names";
 import { 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 读按人提成数据 } from "@/packs/finance/lib/commission-formula-settings";
 import { 存提成公式, 读公式试算 } from "@/packs/finance/ui/projects/commission-formula-actions";
@@ -124,8 +125,7 @@ async function 用(fn: (page: Page) => Promise<void>) {
   try { await fn(page); expect(errors).toEqual([]); } finally { await page.close(); }
 }
 const 选 = async (page: Page, 框: string, 项: string) => {
-  await page.getByRole("combobox", { name: 框, exact: true }).click();
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 项 }).first().click();
+  await 选到(page, page.getByRole("combobox", { name: 框, exact: true }), 项);
   await page.waitForFunction(() => !document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)"));
 };
 

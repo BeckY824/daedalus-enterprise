@@ -1,9 +1,10 @@
 /** 核对表导入和提成公式碰在一起的两件事（T-0699）：补齐了也不自动固定，要先说；带确认的脚本先不让跑。T-0826 做完再拆 */
+import { 查批们 } from "@/lib/pack-write/import-batch";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 事务里负责人的口径 } from "@/packs/finance/lib/commission-db";
 import { 结算状态值 } from "@/lib/project/order-amount";
-import { 每人选口径开着 } from "@/lib/project/settle-pick-switch";
+import { 每人选口径开着 } from "@/lib/project-core/settle-pick-switch";
 
 const prisma = 包库("财务");
 
@@ -39,7 +40,7 @@ export const 带确认拒话 = (给: 口气 = "脚本"): string | null => (!每�
 export async function 接着写拒们(ids: readonly string[], 给: 口气 = "页面"): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
   if (!ids.length || !每人选口径开着()) return 出;
-  for (const b of await 分段查([...ids], (段) => prisma.entImportBatch.findMany({ where: { kind: "recon", status: "applying", id: { in: 段 } }, select: { id: true, plan: true, report: true, cursor: true, total: true } }))) {
+  for (const b of await 分段查([...ids], (段) => 查批们("财务", prisma, { where: { kind: "recon", status: "applying", id: { in: 段 } }, select: { id: true, plan: true, report: true, cursor: true, total: true } }))) {
     if (b.cursor >= b.total) continue; // 步骤都写完、只差收尾：续写不再写任何一步，放行去收尾
     const 报告 = JSON.parse(b.report || "{}") as { 带确认?: boolean; 会固定单?: string[] }, 步们 = JSON.parse(b.plan || "[]") as { 类: string }[];
     if (报告.带确认 ?? (步们.some((x) => x.类 === "结算确认") || !!报告.会固定单?.length)) 出.set(b.id, 给 === "脚本"

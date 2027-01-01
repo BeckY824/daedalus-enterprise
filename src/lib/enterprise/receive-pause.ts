@@ -7,7 +7,7 @@
  */
 import { 回收暂停们 } from "./recycle-cap";
 import { 手拨参与状态表 } from "./assign-eta";
-import { 规则开着 } from "./rules";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { 本人不接收原因 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
 

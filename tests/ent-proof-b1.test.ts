@@ -22,21 +22,21 @@ import { 单连接 } from "@/lib/sqlite-url";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 列附件, 项目分类附件数 } from "@/lib/attachments";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";
 import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import {
   规整发票, 已开票合计of, 能传凭证口径, 确认后能改发票, 回款已确认, 手填话, 超可开票, 凭证谁能传, 发票录金额, 确认后财务能改已开票,
   凭证关着话, 已确认锁住话, 撤销要原因话, 结算确认后不能改发票话, 本项目同号话,
-} from "@/lib/project/proof-rules";
+} from "@/lib/project-core/proof-rules";
 import {
   口径, 列发票, 建发票, 改发票, 作废发票, 改写已开票列, 已开票合计们of, 传凭证附件, 删凭证附件, 列凭证附件, 认凭证挂件,
   确认回款, 撤销回款确认, 列回款确认,

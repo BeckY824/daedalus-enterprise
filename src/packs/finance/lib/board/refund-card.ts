@@ -2,14 +2,14 @@
 import { 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 能撤销结算确认 } from "@/lib/enterprise/permissions";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 能撤销结算确认 } from "@/lib/biz-core/permissions";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { 默认币种 } from "@/lib/currency";
 import { 合同格币种, 合同格列 } from "@/lib/project/order-amount";
 import { 看得到金额 } from "@/packs/finance/lib/fee-values";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 元, 原到账编号 } from "@/packs/finance/lib/board/money";
 import { 老单吗 } from "@/packs/finance/lib/board/stage-db";
 import { 读应收 } from "@/packs/finance/lib/board/stage-receivable";
@@ -18,7 +18,7 @@ import { 读可退 } from "@/packs/finance/lib/board/stage-view-db";
 import { 是减款, 已取消项目 } from "@/packs/finance/lib/board/refund-new";
 import { 能核取消 } from "@/packs/finance/lib/board/cancel-pending";
 import { 发票超留下 } from "@/packs/finance/lib/board/cancel-tell";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 
 const prisma = 包库("财务");
 

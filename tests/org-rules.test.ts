@@ -1,10 +1,10 @@
 /**
- * 企业版组织规则的规整和合并（lib/project/org-rules.ts）：默认全关；存坏的退回默认；
+ * 企业版组织规则的规整和合并（lib/project-core/org-rules.ts）：默认全关；存坏的退回默认；
  * 界面填错的报出来不偷偷改；每人上限整份替换、null 删掉单独设置。
  */
 import { describe, it, expect } from "vitest";
-import { 企业版字典, 按本套名 } from "@/lib/project/stage-dict";
-import { 规整组织规则, 合上改动, 持有上限of, 默认组织规则, 负责人可推, 不能单独转项目, 字数上限最大, 默认三态规则, 三态改动摘要, 三态天数最大, 进公海最小 } from "@/lib/project/org-rules";
+import { 企业版字典, 按本套名 } from "@/lib/project-core/stage-dict";
+import { 规整组织规则, 合上改动, 持有上限of, 默认组织规则, 负责人可推, 不能单独转项目, 字数上限最大, 默认三态规则, 三态改动摘要, 三态天数最大, 进公海最小 } from "@/lib/project-core/org-rules";
 import { 北京日期 } from "./helpers/beijing-date";
 
 describe("规整组织规则", () => {

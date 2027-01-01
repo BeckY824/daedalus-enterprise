@@ -23,13 +23,13 @@ import { resetDb } from "./reset";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting, getSetting } from "@/lib/settings";
-import { 冷却设置键 } from "@/lib/enterprise/return-cooldown";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 冷却设置键 } from "@/lib/biz-core/return-cooldown";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 验号码 } from "@/lib/enterprise/contact-format";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-collab";
 import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
@@ -40,9 +40,9 @@ import { 设重复咨询沉睡自动分配 } from "@/app/(app)/leads/assign-acti
 import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";
 import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 换负责人怎么来的 } from "@/lib/owner-log";
-import { 换人方式 } from "@/lib/enterprise/tri-state-transfer";
+import { 换人方式 } from "@/lib/biz-core/tri-state-transfer";
 import { 继续持有 } from "@/lib/enterprise/tri-state-hold";
 import { 分配基准, 算起算 } from "@/lib/enterprise/reply-overdue";
 
@@ -266,7 +266,7 @@ describe("同号再次录入撞到客户", () => {
     await 开开关();
     await 沉睡着();
     // 候选和销售管理都不参与自动分配
-    const { 自动分配不参与key } = await import("@/lib/enterprise/lead-assign");
+    const { 自动分配不参与key } = await import("@/lib/biz-core/lead-assign");
     await setSetting(自动分配不参与key, { [x.候选.id]: "禁止", [x.销管.id]: "禁止", [x.总管.id]: "禁止" });
     invalidateSettingsCache();
     const r = await 录(x.市场);
@@ -415,7 +415,7 @@ describe("出口 C 遇沉睡客户", () => {
     const x = await 出口场();
     await 开开关();
     await 沉睡着();
-    const { 自动分配不参与key } = await import("@/lib/enterprise/lead-assign");
+    const { 自动分配不参与key } = await import("@/lib/biz-core/lead-assign");
     await setSetting(自动分配不参与key, { [x.候选.id]: "禁止", [x.销管.id]: "禁止", [x.总管.id]: "禁止" });
     invalidateSettingsCache();
     const r = await 交(x.市场, x.渠道2);

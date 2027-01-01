@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 预览, 高危等级, 包开关值, 包能力值, 包名们, 不入包开关, 指纹of, type 现状值 } from "@/lib/scene-packs";
+import { 预览, 高危等级, 包开关值, 包能力值, 包名们, 不入包开关, 指纹of, type 现状值 } from "@/lib/enterprise/scene-packs";
 import { 开关表, 开关of } from "@/lib/enterprise/switch-table";
 import { 能力层级, 能力表 } from "@/lib/capability-data";
 

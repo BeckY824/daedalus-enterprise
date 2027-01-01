@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰 } from "@/lib/biz-core/cn-workday";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 设停表开关, 存停表设置, 设日例外 } from "@/lib/enterprise/stop-clock-settings";

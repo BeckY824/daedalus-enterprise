@@ -11,8 +11,8 @@ vi.mock("@/lib/enterprise/import-perm", async (原) => ({ ...(await 原<object>(
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 开始完整导出, 读取完整导出批次, 校验完整导出 } from "@/app/(app)/customers/export-action";
 
 const 时 = new Date(1_700_013_600_000);

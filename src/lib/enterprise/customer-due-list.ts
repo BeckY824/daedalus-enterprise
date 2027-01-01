@@ -6,12 +6,12 @@ import { 看全部 } from "@/lib/team-scope";
 import { calendarDay, calendarDaysBetween } from "@/lib/schedule-date";
 import { 星靠前 } from "@/lib/customer-star-list";
 import type { 星条件键 } from "@/lib/customer-star-filter";
-import { 名字打码器 } from "./name-mask";
-import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
-import { 是同号留痕 } from "./same-number-mark";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
+import { 是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 客户沟通汇总 } from "./customer-follow-feed";
 import { 待跟们, 待跟客户ids } from "./customer-due";
-import { 仅项目客户们 } from "./project-only-customers";
+import { 仅项目客户们 } from "@/lib/biz-core/project-only-customers";
 import type { 到期, 抬头 } from "@/lib/next-due";
 
 /** 「我待跟的」默认次序：到期最久的在前（用户自己点了列头就不走这里）。列表页和详情页上下位、接力次序共用；星标排前照旧叠 */

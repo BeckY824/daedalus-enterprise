@@ -15,7 +15,7 @@ import { 认补拟, 后台补拟 } from "@/packs/feishu/lib/feishu-late-plan";
 import { 清别家补拟 } from "@/packs/feishu/lib/feishu-late-plan-state";
 import { 包库 } from "@/lib/pack-db";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/lib/agent/apply-result";
 import { 回执客户名 } from "@/packs/feishu/lib/feishu-receipt-names";
 import { recordAudit } from "@/lib/audit";
 import { 处理入站, 挑客户写入, 取本人判, 是本人的, type 入站动作, type 入站动作结果, type 挑客户结果 } from "@/packs/feishu/lib/feishu-inbox";
@@ -26,7 +26,7 @@ import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 卡片刚记的能撤, 飞书撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 清暂存, 暂存根 } from "@/packs/feishu/lib/feishu-attach";
 import { 未计入判, 没读出未计入话, 现状算有效, 重算未计入话 } from "@/packs/feishu/lib/feishu-short-raw";
-import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { 记原有 } from "@/packs/feishu/lib/feishu-late-resched";
 
 const prisma = 包库("飞书");

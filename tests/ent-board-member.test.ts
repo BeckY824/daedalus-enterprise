@@ -14,12 +14,12 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 建组织 } from "@/lib/enterprise/org-core";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 建组织 } from "@/lib/project-core/org-core";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { setSetting } from "@/lib/settings";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { dayjs } from "@/lib/utils";
-import { 看板范围of, 看板的人 } from "@/lib/project/board-member";
+import { 看板范围of, 看板的人 } from "@/lib/biz-core/board-member";
 import { 挑一页, 状态of, 复盘待办每页, 读页签, 读卡, 读页码, 复盘地址 } from "@/packs/board/lib/board-todos";
 import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 项目现在, 项目一段, 线索节点of } from "@/packs/board/ui/overview/project-stats";

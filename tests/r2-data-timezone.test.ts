@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 造本人, 造客户, 本地 } from "./r2-data-helpers";
 import { 数逾期跟进, 是逾期 } from "@/lib/overdue";
-import { 取提醒项 } from "@/lib/reminders-db";
+import { 取提醒项 } from "@/lib/enterprise/reminders-db";
 import { 算提醒, 定了时刻 } from "@/lib/reminders";
 import { 截止说法 } from "@/lib/deadline";
 import { 加载复盘 } from "@/packs/board/ui/overview/data";

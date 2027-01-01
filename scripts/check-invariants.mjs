@@ -35,7 +35,7 @@ const 是市场成员 = (列) => `((${有角色(列, "marketing_mgr")} OR ${有�
 const 是销售 = (列) => `(${有角色(列, "sales")} OR ${有角色(列, "sales_mgr")})`;
 
 /**
- * 两类字典的默认选项，同 src/lib/enterprise/dict-kinds.ts 字典定义（这个脚本要能单独 scp 到服务器跑，不 import ts；
+ * 两类字典的默认选项，同 src/lib/biz-core/dict-kinds.ts 字典定义（这个脚本要能单独 scp 到服务器跑，不 import ts；
  * tests/check-invariants.test.ts 核两边一样）。T-0304 起客户分配（Customer.assignWay）用字典 assign 的五值，
  * 旧三值（自持 / 非自持 / 公海领取、出公海归您）不再算字典内：数据迁移脚本跑完后巡检里这一项应为 0，部署后迁移前会列出还没换的旧值客户（仅提示）
  */
@@ -63,7 +63,7 @@ export const 不变量们 = [
     项: "沟通记录挂的项目属于同一位客户",
     级别: "违规",
     // 复盘 附录 C「沟通挂在别家客户的项目上」违规 4 条（来源待查）；第 5 类「沟通有 10 条写入路径，只有一部分走共用守门」
-    // （src/lib/project/follow-needs-project.ts）。沟通的 customerId 和挂的项目的 customerId 必须相同
+    // （src/lib/biz-core/follow-needs-project.ts）。沟通的 customerId 和挂的项目的 customerId 必须相同
     依据: "复盘 附录 C、第 5 类；follow-needs-project.ts",
     sql: `SELECT f.id FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp.followUpId JOIN "Project" p ON p.id = fp.projectId
           WHERE f.deletedAt IS NULL AND p.customerId <> f.customerId`,
@@ -237,7 +237,7 @@ export const 不变量们 = [
     级别: "待核",
     仅提示: true,
     // 附录 C 违规 276,947（待客户管理员定老沟通怎么挂）；新写入走 follow-needs-project.ts 共用守门。待办、提醒（TASK / REMIND）本来不挂；
-    // 同号再次录入的系统留痕（标题以「同号再次录入」开头，src/lib/enterprise/same-number-mark.ts）客户没项目时只挂客户，按设计不挂项目
+    // 同号再次录入的系统留痕（标题以「同号再次录入」开头，src/lib/project-core/same-number-mark.ts）客户没项目时只挂客户，按设计不挂项目
     依据: "复盘 附录 C「沟通没挂项目」、第 5 类；follow-needs-project.ts；same-number-collab.ts 同号再次录入",
     sql: `SELECT f.id FROM "FollowUp" f
           WHERE f.deletedAt IS NULL AND f.type NOT IN ('TASK', 'REMIND') AND f.title NOT LIKE '同号再次录入%'
@@ -267,9 +267,9 @@ export const 不变量们 = [
     键: "分配方式非五值",
     项: "客户和项目的「分配方式」只能是五种：指定分配 / 自动分配 / 公海捞取 / 暂不分配 / 个人自持（或空）；字典里自己加的第六项、旧三值都算违规",
     级别: "违规",
-    // T-0710（方案-T-0223 第七节 4）：五种只认 字典默认.assign（同 src/lib/enterprise/assign-five.ts，tests/check-invariants.test.ts 核一样）；
+    // T-0710（方案-T-0223 第七节 4）：五种只认 字典默认.assign（同 src/lib/biz-core/assign-five.ts，tests/check-invariants.test.ts 核一样）；
     // 改名后的叫法按五个固定 id（dict-assign-0..4）现在的名字也算，改名时记下的曾用名（kind = assignOld，assign-rename.ts）也算。c2 12-21 客户 / 项目非五值都是 0
-    依据: "T-0710；方案-T-0223 第七节；src/lib/enterprise/assign-five.ts",
+    依据: "T-0710；方案-T-0223 第七节；src/lib/biz-core/assign-five.ts",
     sql: `SELECT c.id FROM "Customer" c WHERE c.deletedAt IS NULL AND trim(coalesce(c.assignWay, '')) <> ''
             AND c.assignWay NOT IN (${字面们(字典默认.assign)}) AND c.assignWay NOT IN (SELECT name FROM "EntDictItem" WHERE id IN ('dict-assign-0', 'dict-assign-1', 'dict-assign-2', 'dict-assign-3', 'dict-assign-4') OR kind = 'assignOld')
           UNION ALL
@@ -280,8 +280,8 @@ export const 不变量们 = [
     键: "客户分配与项目不一致",
     项: "没有锁定标记、现值不是公海捞取 / 个人自持的客户，分配方式等于名下没删项目里「有值的最早建的那个」的值（E-1236 算法 2）",
     级别: "违规",
-    // T-0710（方案-T-0223 第七节 4）：规则同 src/lib/enterprise/assign-derive.ts；锁定类（assignLock 有值、现值公海捞取 / 个人自持）、项目全空的不算。锁定类名字 = 原名 + 字典 dict-assign-2 / dict-assign-4 现名（同 assign-derive.ts 锁定名表认法；改名后存新名的不误报）。注意：项目最早值不是五值的客户也会报（c2 现为 0）；c2 12-21 没锁客户 0 位不一致
-    依据: "T-0710；E-1236 一、四；src/lib/enterprise/assign-derive.ts",
+    // T-0710（方案-T-0223 第七节 4）：规则同 src/lib/biz-core/assign-derive.ts；锁定类（assignLock 有值、现值公海捞取 / 个人自持）、项目全空的不算。锁定类名字 = 原名 + 字典 dict-assign-2 / dict-assign-4 现名（同 assign-derive.ts 锁定名表认法；改名后存新名的不误报）。注意：项目最早值不是五值的客户也会报（c2 现为 0）；c2 12-21 没锁客户 0 位不一致
+    依据: "T-0710；E-1236 一、四；src/lib/biz-core/assign-derive.ts",
     sql: `SELECT c.id FROM "Customer" c
           WHERE c.deletedAt IS NULL AND (c.assignLock IS NULL OR trim(c.assignLock) = '')
             AND trim(coalesce(c.assignWay, '')) NOT IN ('公海捞取', '个人自持')
@@ -346,7 +346,7 @@ export const 不变量们 = [
     级别: "待核",
     仅提示: true,
     // 重算口径同 customers/[id]/actions.ts、soft-delete.ts 重算最近跟进（followUp.findFirst occurredAt ≤ now 倒序，任何类型）。
-    // 同号再次录入的系统留痕（标题以「同号再次录入」开头，同 src/lib/enterprise/same-number-mark.ts 同号标题 / 不是同号留痕SQL）不续最近跟进，这里也排除。
+    // 同号再次录入的系统留痕（标题以「同号再次录入」开头，同 src/lib/project-core/same-number-mark.ts 同号标题 / 不是同号留痕SQL）不续最近跟进，这里也排除。
     // 11-30 改口径（E-562 定）：只有「最近跟进早于最晚沟通」（含最近跟进为空、却有沟通）才算违规；
     // 最近跟进晚于最晚沟通 / 有值但没有沟通（导入时从来源表直接写的，41 家）不回写，挂历史存量清单，不再报。精确到毫秒比。附录 C 待核 477
     依据: "schema.prisma Customer.lastFollowAt；customers/[id]/actions.ts、soft-delete.ts 重算最近跟进；复盘第 7 类、附录 C",
@@ -392,7 +392,7 @@ export const 不变量们 = [
     仅提示: true,
     // T-0226（E-1111 第 7 题）：除潜客培育外，已分出的线索 / 项目负责人只能是销售；代码入口都过 owner-sales-only.ts 的守卫，导入新建行不拦（历史数据）。
     // 存量不自动改（要改另单先报再写），故仅提示。同 scripts/check-owner-sales-only.mjs 的第一条（tests/check-invariants.test.ts 核两边一致）
-    依据: "E-1111 第 7 题；src/lib/enterprise/owner-sales-only.ts；check-owner-sales-only.mjs",
+    依据: "E-1111 第 7 题；src/lib/biz-core/owner-sales-only.ts；check-owner-sales-only.mjs",
     sql: `SELECT p.id FROM "Project" p LEFT JOIN "EntMember" m ON m.userId = p.ownerId
           WHERE ${已分出项目条件("p")} AND NOT ${是销售("m.bizRole")}`,
   },
@@ -402,7 +402,7 @@ export const 不变量们 = [
     级别: "待核",
     仅提示: true,
     // 同上，客户侧：名下有至少一个已分出的项目、客户没删、不在公海
-    依据: "E-1111 第 7 题；src/lib/enterprise/owner-sales-only.ts；check-owner-sales-only.mjs",
+    依据: "E-1111 第 7 题；src/lib/biz-core/owner-sales-only.ts；check-owner-sales-only.mjs",
     sql: `SELECT c.id FROM "Customer" c LEFT JOIN "EntMember" m ON m.userId = c.salesOwnerId
           WHERE c.deletedAt IS NULL AND c.id NOT IN (SELECT customerId FROM "CustomerPool")
             AND NOT ${是销售("m.bizRole")}

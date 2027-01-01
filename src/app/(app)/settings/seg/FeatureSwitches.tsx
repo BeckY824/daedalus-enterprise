@@ -3,8 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { Card, Select, Switch, type SwitchProps } from "antd";
 import { 开关of, 开关后果of, 父关着打不开, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 规则名话 } from "@/lib/enterprise/rules-table";
-import { 按时段写 } from "@/lib/enterprise/quiet-hours";
+import { 规则名话 } from "@/lib/biz-core/rules-table";
+import { 按时段写 } from "@/lib/biz-core/quiet-hours";
 import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定, 设公海按业务线 } from "../../leads/assign-actions";
 import { 设认领评级 } from "../pool-rating-switch-actions";
 import { 设新建限角色 } from "../create-roles-actions";
@@ -13,12 +13,12 @@ import { 设粘贴开关 } from "../paste-switch-actions";
 import { 设置卡口 } from "@/packs/settings-cards";
 import { 设停表总开关 } from "../stop-clock-switch-actions";
 import { 角色名 } from "@/lib/role-policy";
-import { 能加进教练名单, 有销售角色们, 名单展开后人数 } from "@/lib/enterprise/coach-scope";
+import { 能加进教练名单, 有销售角色们, 名单展开后人数 } from "@/lib/biz-core/coach-scope";
 import type { 业务角色 } from "@/lib/role-policy";
 import type { OrgCtx } from "./org-shared";
 import { LastLine } from "../SegExtras";
 import { DescLine, GoDetail } from "./SwitchDesc";
-import { useFlip } from "../use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 /**
  * 功能开关：市场判定、扫库检测、重复咨询沉睡分配、待认领提醒这几个单键开关（含首页粘贴聊天 4 项、飞书消息直写）（原只在「开关总览」里有入口，

@@ -10,10 +10,10 @@ import { DatabaseSync } from "node:sqlite";
 import { spawnSync } from "node:child_process";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 存本人接收, 本人不接收问题, 本人不接收名单, 记新成员待提示, 该弹接收提示, 消接收提示, 读本人接收 } from "@/lib/enterprise/receive-self";
 import { 要弹接收提示 } from "@/lib/enterprise/receive-notice";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 const 日 = 24 * 3600 * 1000;
 async function 找日(休息: boolean): Promise<Date> {

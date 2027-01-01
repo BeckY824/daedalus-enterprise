@@ -2,6 +2,7 @@
  * T-1179 渠道页筛选条放进下面的渠道列表：页头 → 总览 → 列表白块（列表头 + 筛选条 + 表格）。
  * 总览按全部渠道算，筛选只管列表。夹具同 ent-channel-h2-layout。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -13,9 +14,9 @@ const plugin: Plugin = { name: "filter-in-list", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const f=async()=>({ok:true,id:'x'});
-    export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,addChannelInvest=f,deleteChannelInvest=f;
+    export const setChannelBalanceLine=f,saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,addChannelInvest=f,deleteChannelInvest=f;
     export const listChannelInvests=async()=>({ok:true,能录:window.__能录!==false,rows:[]});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -78,8 +79,7 @@ const 量位 = (page: Page) => page.evaluate(() => {
 const 总览字 = (page: Page) => page.locator(".chan-dash").innerText();
 const 头数 = async (page: Page) => (await page.locator('[data-testid="chan-period-note"] .card-count').innerText()).replace(/[^0-9]/g, "");
 const 选属性 = async (page: Page) => {
-  await page.locator(".chan-list .list-bar .ant-select", { has: page.locator('[aria-label="属性"]') }).click();
-  await page.locator(".ant-select-item-option", { hasText: "公域引流" }).click();
+  await 选到(page, page.locator(".chan-list .list-bar .ant-select", { has: page.locator('[aria-label="属性"]') }), "公域引流");
 };
 
 for (const 宽 of [1366, 1024, 390]) {

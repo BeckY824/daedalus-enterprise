@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/app/(app)/leads/assign-actions", () => ({
   定时分出去: vi.fn(async () => {
     throw new Error("SQLITE_BUSY: database is locked");
@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 
 beforeEach(async () => {
   await resetDb();

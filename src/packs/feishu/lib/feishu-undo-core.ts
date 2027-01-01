@@ -8,6 +8,7 @@ import type { SessionUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
 import type { 卡片态, 抢到 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 退改日, 没退回话 } from "@/packs/feishu/lib/feishu-late-resched-undo";
+import { 沟通撤了 } from "@/packs/feishu/lib/feishu-card-trace";
 
 const prisma = 包库("飞书");
 
@@ -34,9 +35,10 @@ export async function 撤这条(入站id: string, 态: 卡片态, 行: 抢到["�
     const 后 = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 行.followUpId! }, select: { deletedAt: true } });
     if (后 && !后.deletedAt) return { 败: r.error };
     // 上面那种「已落库但回了没成」里，撤沟通的那一步没走到连带退：这里补一次（已退过的不会重复退）
-    另说 = await (await import("@/lib/project/undo-followup-autofill")).退这条自动填的(我, 行.followUpId!);
+    另说 = await (await import("@/lib/project-core/undo-followup-autofill")).退这条自动填的(我, 行.followUpId!);
   }
   await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "confirmed" }, data: { status: "discarded" } });
+  await 沟通撤了(我.id, 入站id);
   // T-1461：点过「改成这个日子」的，下一步日子跟着退；被人改过的不动，只提醒
   if (态.改日?.length && !(await 退改日(我, 态.改日))) 另说 = [另说, 没退回话].filter(Boolean).join("；");
   return { 态: { ...态, 终: "撤销", ...(另说 ? { 撤后话: 另说 } : {}) } };

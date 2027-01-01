@@ -11,7 +11,7 @@ export const 分段 = <T,>(xs: readonly T[], n = 400): T[][] => Array.from({ len
  * 撤回合并「只改一格」时随整组留下的联系人 / 项目留在原处的行（id → 原因）：
  *   - 号码、联系人挂靠：contactId 是留下的联系人
  *   - 沟通：经 FollowUpProject 挂在留下的项目上；没挂项目、contactId 是留下的联系人
- *   - 卡点、客户终止凭证：projectId 是留下的项目
+ *   - 卡点、客户终止凭证、渠道来访：projectId 是留下的项目
  *   - 跟进计划：培育（projectId）/ 售后回访（afterSaleProjectId）给留下的项目排的，做没做完都算（T-0775）
  */
 export async function 随留下的(tx: Tx, t: 改指表名, ids: string[], 留人: ReadonlySet<string>, 留项目: ReadonlySet<string>): Promise<Map<string, string>> {
@@ -45,5 +45,8 @@ export async function 随留下的(tx: Tx, t: 改指表名, ids: string[], 留�
     if (t === "entInvalidProof" && 项目们.length)
       for (const r of await tx.entInvalidProof.findMany({ where: { id: { in: 段 }, projectId: { in: 项目们 } }, select: { id: true } })) 随.set(r.id, "随项目留在原处");
   }
+  if (t === "entChannelVisit" && 项目们.length)
+    for (const r of await 分段查(ids, (段) => tx.entChannelVisit.findMany({ where: { id: { in: 段 } }, select: { id: true, projectId: true } })))
+      if (r.projectId && 留项目.has(r.projectId)) 随.set(r.id, "随项目留在原处");
   return 随;
 }

@@ -12,8 +12,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 企业字典 } from "@/lib/enterprise/dict";
-import { 团队版字典 } from "@/lib/project/stage-dict";
+import { 企业字典 } from "@/lib/biz-core/dict";
+import { 团队版字典 } from "@/lib/project-core/stage-dict";
 import { 读产品需求 as 读多选 } from "@/lib/project/profile-rules";
 import {
   加关联客户, 改客户身份, 解除关联客户, 加关联联系人, 改联系人角色立场, 解除关联联系人, 项目关联们, 客户参与的项目, 关联上限,

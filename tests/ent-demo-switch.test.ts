@@ -11,7 +11,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), createSession:
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import { 演示切换, 分组演示名单, 读演示名单 } from "@/lib/enterprise/demo-switch";
 import { 演示登录 } from "@/app/login/demo-actions";
 

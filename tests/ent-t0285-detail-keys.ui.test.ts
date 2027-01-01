@@ -23,7 +23,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,Select} from 'antd';
     import {useDetailKeys} from '@/app/(app)/customers/[id]/useDetailKeys';
     import CustomerStep from '@/app/(app)/customers/[id]/CustomerStep';import TaskForm from '@/app/(app)/customers/[id]/TaskForm';
-    import {ProjectFold,FoldSplit} from '@/app/(app)/projects/[id]/ProjectFold';
+    import {ProjectFold,FoldSplit} from '@/components/project/ProjectFold';
     import {我Provider} from '@/lib/me-client';import {记地址,记进入} from '@/lib/list-return';
     const w=window; w.__C=[];
     function 详情({id,o}){

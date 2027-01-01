@@ -15,20 +15,21 @@
  * 从公海里分出来的（原来 pooledAt 有值）不在这里撤：那一下连客户可能一起出了客户公海，回原因让人到公海里放回。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 撤销时限毫秒, 删被撤的换负责人记录 } from "@/lib/owner-log-db";
-import { 还负责人 } from "@/lib/project/owner-write";
-import { 将回收提醒跟着换人 } from "@/lib/project/db";
-import { 卡点随项目换人, 转让接手理由 } from "@/lib/project/blocker";
-import { 带过来对不上, 还带过来的活, 还项目, type 带走的 } from "@/lib/carry-over-db";
+import { 撤销时限毫秒, 删被撤的换负责人记录 } from "@/lib/biz-core/owner-log-db";
+import { 还负责人 } from "@/lib/project-core/owner-write";
+import { 将回收提醒跟着换人 } from "@/lib/project-core/db";
+import { 卡点随项目换人 } from "@/lib/biz-core/blocker-move";
+import { 转让接手理由 } from "@/lib/biz-core/blocker-owner";
+import { 带过来对不上, 还带过来的活, 还项目, type 带走的 } from "@/lib/enterprise/carry-over-db";
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
-import { 项目变了 } from "@/lib/enterprise/assign-write";
-import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
-import { 分配方式叫法 } from "@/lib/enterprise/dict";
-import { 是将回收提醒 } from "@/lib/project/timeout";
+import { 项目变了 } from "@/lib/biz-core/assign-write";
+import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/biz-core/market-assign-node";
+import { 分配方式叫法 } from "@/lib/biz-core/dict";
+import { 是将回收提醒 } from "@/lib/project-core/timeout";
 import { 退已分 } from "./restore-count";
 import { 撤转让前查移交 } from "./transfer-recheck";
 import { 分段写 } from "@/lib/sql-chunk";
-import type { 搬走的 } from "@/lib/project/carry-tasks";
+import type { 搬走的 } from "@/lib/project-core/carry-tasks";
 
 /** 自动分配成了之后回给界面的「还原单」：撤销时原样交回来 */
 export type 自动分配还原 = {

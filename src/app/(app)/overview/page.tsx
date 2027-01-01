@@ -8,13 +8,13 @@ import { 视图们, type 视图 } from "@/packs/board/ui/overview/views";
 import DataShell from "@/packs/board/ui/overview/DataShell";
 import { 唯一负责人 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 数没填签约两类 } from "@/lib/project/home-cards-db";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats"; import { 数据页批次 } from "@/packs/board/ui/overview/import-batches";
 import { 带三率 } from "@/lib/enterprise/response-rates";
-import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
-import { 批次参数, 范围含六万批 } from "@/lib/project/import-batch";
-import { 读统计起算日 } from "@/lib/enterprise/stats-start";
+import { 数已排除历史导入 } from "@/lib/biz-core/history-hide";
+import { 批次参数, 范围含六万批 } from "@/lib/project-core/import-batch";
+import { 读统计起算日 } from "@/lib/biz-core/stats-start";
 import 起算小字 from "@/packs/board/ui/overview/SinceNote";
 import { ProjectNowView, ProjectPeriodView } from "@/packs/board/ui/overview/ProjectStatsView";
 import BoardTodos from "@/packs/board/ui/overview/BoardTodos";
@@ -22,18 +22,18 @@ import BoardProjectNext from "@/packs/board/ui/overview/BoardProjectNext";
 import { 复盘项目下一步逾期of } from "@/packs/board/lib/board-project-next-db";
 import "@/packs/board/ui/overview/review-cards.css";
 import OverdueFollowList from "@/packs/board/ui/overview/OverdueFollowList";
-import { 看板的人 } from "@/lib/project/board-member";
+import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 复盘待办of, 复盘看板of } from "@/packs/board/lib/board-todos-db";
 import { 读页签, 读卡, 读页码, 读布局 } from "@/packs/board/lib/board-todos";
 import { 读卡点看板筛, 读沟通段, 读沟通方式, 读沟通档, 读主题范围, 读主题状态 } from "@/packs/board/lib/review-tabs";
-import { 多位串 } from "@/lib/project/board-pick";
-import { 带人串 } from "./drill-one";
+import { 多位串 } from "@/lib/biz-core/board-pick";
+import { 带人串 } from "@/components/overview/drill-one";
 import { 复盘主题of } from "@/lib/enterprise/review-topics";
 import { 有规矩 } from "@/lib/house-rules";
 import { 将回公海of, 缺沟通of, 复盘概况of, 客户分布of, 按人异常of, 超时未跟项目of } from "@/packs/board/lib/review-extras-db";
 import { 复盘沟通of, 复盘点阵of } from "@/packs/board/lib/review-tabs-db";
 import FollowDots from "@/components/FollowDots";
-import { 卡点看板, 卡点给界面 } from "@/lib/project/blocker";
+import { 卡点看板, 卡点给界面 } from "@/lib/biz-core/blocker";
 import BoardBlockers from "@/packs/board/ui/overview/BoardBlockers";
 import BoardTalks from "@/packs/board/ui/overview/BoardTalks";
 import BoardTopics from "@/packs/board/ui/overview/BoardTopics";
@@ -41,14 +41,14 @@ import BoardEffTalk from "@/packs/board/ui/overview/BoardEffTalk";
 import "@/packs/board/ui/overview/eff-talk.css";
 import { 读周数, 读哪一周, 读状态 } from "@/packs/board/lib/eff-talk";
 import { 有效沟通of, 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 项目链接们, 补项目去 } from "@/lib/project/customer-detail-direct";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只读角色, 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 补项目去 } from "@/lib/project/customer-detail-direct"; import { 项目链接们 } from "@/lib/biz-core/project-links";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只读角色, 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 读日期段, 日期段界, 日期段粒度, 日期段叫法, type 日期段 } from "@/lib/custom-date-range";
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 名字打码页 } from "@/lib/biz-core/name-mask";
 
 export const dynamic = "force-dynamic";
 
@@ -220,7 +220,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     );
   }
 
-  // 导入批次（11-19，lib/project/import-batch.ts）：看得到全部的人（总管理、管理员）才有这个下拉；地址栏 batch= 只认库里有的批次，别的当「全部」
+  // 导入批次（11-19，lib/project-core/import-batch.ts）：看得到全部的人（总管理、管理员）才有这个下拉；地址栏 batch= 只认库里有的批次，别的当「全部」
   const [业务, { 批, 下拉: 批次 }] = await Promise.all([getBusiness(), 数据页批次(人.全看, sp.batch)]);
   const 本位币 = 业务.currency;
   const 链批 = 批次参数(批) || undefined;

@@ -3,15 +3,15 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
-import { 可标已开票键 } from "@/lib/enterprise/org";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 入组申请状态 } from "@/lib/project/db";
+import { 可标已开票键 } from "@/lib/biz-core/org";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 入组申请状态 } from "@/lib/project-core/db";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 客户移交两样 } from "@/lib/enterprise/handover-waiting";
 import { 北京时刻 } from "./helpers/beijing-date";

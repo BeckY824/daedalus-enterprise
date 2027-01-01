@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "ent-t1438-own-dupe", setup(b) { 时间线动作�
   const 空 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/customers';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>({channels:[],建档:null});", "async()=>null"));
   stub(/channels\/actions$|^@\/packs\/channels\/ui\/actions$/, `export const saveChannel=${空};`);
   // 向导（../actions = 建档向导）和客户页表单（./actions、../actions = 保存）共用一份
@@ -29,7 +29,7 @@ const plugin: Plugin = { name: "ent-t1438-own-dupe", setup(b) { 时间线动作�
   stub(/(^|\/)number-actions$/, `export const 确认重复咨询=async(...a)=>{(window.__调||=[]).push(['确认',a]);window.__放行=true;return {ok:true,提示:'已记下「不是同一客户」的理由，可以继续新建',可新建:true}};
     const 查=async(t,v)=>(window.__公海?${公海查}:${本人查});export const 查号码=查,向导查号码=查;export const 向导查客户名=async()=>({ok:true,撞:null}),查客户名=向导查客户名;export const 申请挂靠=${空},从回收站捞回=${空},申请恢复无效号码的客户=${空},恢复无效并重查=${空};`);
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
-  stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
   stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,项目:[]});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 能一键建培育=async()=>({能:false});"));

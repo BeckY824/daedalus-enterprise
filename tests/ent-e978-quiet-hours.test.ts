@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, afterEach } from "vitest";
 import { 首条提醒到期, 首条转出到期, 首条该做, 超时提醒到期, 超时转出安排, 超时转出到期, 该做, 在夜里, 顺延到可执行, 不执行, 被指定者照常 } from "@/lib/enterprise/reply-overdue";
-import { 设免打扰, 设公司自定日, 读免打扰, 北京日, 是工作日 } from "@/lib/enterprise/cn-workday";
+import { 设免打扰, 设公司自定日, 读免打扰, 北京日, 是工作日 } from "@/lib/biz-core/cn-workday";
 
 // 锚点：从固定注入时刻（不用真时钟）往前找一个北京周一，要求它起 14 天里「是工作日」都等于周一到周五（没有法定假日、调休），这样周几、周末按周一到周五推；不写死日历日期
 const 注入时刻 = new Date(Date.UTC(2000, 0, 12, 4, 0, 0)); // 固定注入，不随真时钟变

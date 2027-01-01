@@ -3,8 +3,8 @@
  * 没交「看到的」（场景包、开关总览、开着旧页面的）照旧整份替换。纯函数，界面和服务端共用
  */
 import { 同格, 三方合格, type 格表 } from "@/lib/three-way";
-import { 挡时限改动, type 时限范围 } from "@/lib/enterprise/edit-perm-table";
-import { 合上改动, type 组织规则, type 规则改动 } from "./org-rules";
+import { 挡时限改动, type 时限范围 } from "@/lib/biz-core/edit-perm-table";
+import { 合上改动, type 组织规则, type 规则改动 } from "@/lib/project-core/org-rules";
 
 /** 页面打开时看到的：只交这次要存的那几样 */
 export type 看到的规则 = { 默认上限?: number | null; 每人上限?: 格表; 必填?: 格表; 节点天数?: 格表; 外贸节点天数?: 格表; 出口叫法?: 格表; 培育计划上限?: number | null; 无效原因上限?: number | null };

@@ -44,25 +44,25 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 都等齐, 是连接探测 } from "./query-log";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 三态夜扫, 存沟通后重算三态, 收三态客户 } from "@/lib/enterprise/tri-state-db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 读组织 } from "@/lib/biz-core/org";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { 加天 } from "@/lib/enterprise/tri-state";
-import { 沟通生效时刻 } from "@/lib/enterprise/tri-state-quota";
+import { 加天 } from "@/lib/biz-core/tri-state";
+import { 沟通生效时刻 } from "@/lib/biz-core/tri-state-quota";
 import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
 import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 记项目沟通 } from "@/lib/project/db";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 同号再次录入, 同号只记备注 } from "@/lib/enterprise/same-number-collab";
-import { 同号节点, 同号标题不许用话, 同号留痕标题不能改话, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
-import { 验号码 } from "@/lib/enterprise/contact-format";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 同号节点, 同号标题不许用话, 同号留痕标题不能改话, 同号标题问题 } from "@/lib/project-core/same-number-mark";
+import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读冷项目 } from "@/lib/enterprise/tri-state-detail";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 
@@ -642,7 +642,7 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
   const 豁免: Record<string, string> = {
     "lib/enterprise/repeat-inquiry-v1.ts#活跃支重复咨询": "重复咨询推给负责人的系统留痕，标题带「同号再次录入」前缀，不算有效沟通、不续三态钟（E-850）",
     "lib/enterprise/repeat-inquiry-v1-run.ts#记沉睡材料": "重复咨询沉睡支把录入材料记成系统留痕（标题带「同号再次录入」前缀），客户同时已收回公海，不算有效沟通、不续三态钟（E-850）",
-    "app/(app)/demo-data.ts#清除演示数据": "清演示数据，整批",
+    "actions/demo-data.ts#清除演示数据": "清演示数据，整批",
     "lib/import/undo-batch.ts#撤这一批": "导入撤销，整批，夜扫补",
     "lib/enterprise/unassigned-attach.ts#挂上": "未归属的人挂回客户时把沟通接回去，只补 contactId，不改沟通内容和时间；三态不按联系人算",
     "app/(app)/customers/[id]/actions.ts#restoreContact": "恢复联系人时把沟通挂回去，只改 contactId",

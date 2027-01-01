@@ -35,14 +35,14 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
 import { TOOL_MAP } from "@/lib/agent/tools";
 import { 找实体 } from "@/lib/ai-entity-link";
-import { 造打码器 } from "@/lib/enterprise/name-mask";
-import { 收同名表, 出同名, 补序号, 空值归一组, 同名编号, 去序号 } from "@/lib/enterprise/same-name";
+import { 造打码器 } from "@/lib/biz-core/name-mask";
+import { 收同名表, 出同名, 补序号, 空值归一组, 同名编号, 去序号 } from "@/lib/biz-core/same-name";
 import { 历史成屏, 末个同名 } from "@/lib/thread-history";
 import type { ToolContext } from "@/lib/agent/tool-context";
 

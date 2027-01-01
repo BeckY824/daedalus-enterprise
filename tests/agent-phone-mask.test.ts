@@ -1,7 +1,7 @@
 /**
  * AI 工具吐出来的手机号也要打码。
  *
- * 2026-09-19 补的洞。号码脱敏器（原 `lib/shared-ws/current.ts`，现 `lib/enterprise/phone-mask.ts`）的注释写着
+ * 2026-09-19 补的洞。号码脱敏器（原 `lib/shared-ws/current.ts`，现 `lib/biz-core/phone-mask.ts`）的注释写着
  * 「客户列表、联系人、记录页**三处**共用同一个出口」——而 AI 工具是
  * **没人接上的第四个出口**，MCP 是第五个。
  *
@@ -118,9 +118,9 @@ describe("别再长出第六个出口", () => {
     const 例外 = [
       { 记: '"phone": "电话，可空"', 因: "propose_lead 的 args 样例，是给模型看的输入说明，不是输出" },
       { 记: '"ownerName": "新的渠道负责人姓名，可空"', 因: "propose_channel_update 的 args 样例，同上" },
-      { 记: 'from "../enterprise/primary-contact-phone"', 因: "导入取主联系人号的函数（E-260 企业版客户电话取主联系人的），取出来的号照样过 号()" },
+      { 记: 'from "@/lib/biz-core/primary-contact-phone"', 因: "导入取主联系人号的函数（E-260 企业版客户电话取主联系人的），取出来的号照样过 号()" },
       { 记: 'from "../pool-phone-mask"', 因: "导入公海打码函数（微信、邮箱只留前 2 位），不是往外吐 phone" },
-      { 记: 'from "../enterprise/phone-mask"', 因: "导入脱敏出口函数（公海脱敏），不是往外吐 phone" },
+      { 记: 'from "@/lib/biz-core/phone-mask"', 因: "导入脱敏出口函数（公海脱敏），不是往外吐 phone" },
       { 记: '["name", "shortName", "customerNo", "phone"].includes(列', 因: "判断 AI 查公海时是否带了客户名 / 号码条件（E-679），只比列名，不往外吐 phone" },
       { 记: 'from "./query-uses-phone"', 因: "导入判断「查询条件里带没带电话」的函数，只比字段名，不往外吐 phone" },
       // 建议卡的现值：2026-10-02 起电话也打码（tools.ts 里 phone: 号(表.phone)，排查 AI A3），不再是例外

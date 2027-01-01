@@ -4,7 +4,7 @@
  */
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { notify } from "./notify";
-import { 在公海的客户们 } from "./phone-mask";
+import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 
 type 对象 = { customerId: string; targetName: string | null | undefined };
 

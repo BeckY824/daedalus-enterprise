@@ -14,14 +14,14 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
 import { 导出客户, 开始完整导出 } from "@/app/(app)/customers/export-action";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
 import { 客户列表取页, 查询串of } from "@/app/(app)/customers/[id]/adjacent";
-import { 切我分出去的去掉 } from "@/lib/enterprise/customer-source-filter";
+import { 切我分出去的去掉 } from "@/lib/biz-core/customer-source-filter";
 import { 收客户页面筛选 } from "@/lib/ai-page-filters";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { 按主渠道算看板, 算看板, type 看板底数, type 渠道期数, type 看板子渠道 } from "@/packs/channels/lib/channel-dash";
-import { 是历史未分店, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import { 是历史未分店, type 主渠道行 } from "@/lib/biz-core/channel-main-core";
 
 /** 已判定 0：分母固定用总线索，数好算 */
 const 数 = (线索: number, 转: number): 渠道期数 => ({ 线索, 已判定: 0, 有效: 0, 商机: 转, 订单: 0, 成交: [], 投入: [], 起线索: 线索, 起有效: 0, 起转商机: 转, 起有效转商机: 转 });

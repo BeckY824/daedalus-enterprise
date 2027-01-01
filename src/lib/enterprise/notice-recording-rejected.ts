@@ -3,8 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { notify } from "./notify";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 稳, 带池, 叫客 } from "./notice-sources";
-import { 附言尾 } from "./reject-reason";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 /**
  * 录音加精提名被驳回（recording-star.ts 驳回提名 写成后调，T-1195）：只给提名人；自己驳回自己的、提名人已停用的不发。
@@ -62,7 +62,7 @@ async function 提名人看得到的出处(userId: string, followUpId: string): 
   const f = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, deletedAt: null }, select: { customerId: true } }));
   if (!f?.customerId) return null;
   const 挂 = await 看全部(() => prisma.followUpProject.findFirst({ where: { followUpId }, select: { projectId: true } }));
-  const { 以谁的身份 } = await import("./visibility");
+  const { 以谁的身份 } = await import("@/lib/biz-core/visibility");
   const [c, p] = await 照限定(() => 以谁的身份(userId, () => Promise.all([
     prisma.customer.findFirst({ where: { id: f.customerId!, deletedAt: null }, select: 带池 }),
     挂 ? prisma.project.findFirst({ where: { id: 挂.projectId, deletedAt: null, ...项目不在公海 }, select: { id: true, name: true } }) : null,

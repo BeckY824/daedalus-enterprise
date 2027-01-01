@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { version } from "../../../../package.json";
 import { 处理, type 请求 } from "@/lib/mcp/rpc";
 import { 认令牌 } from "@/lib/mcp/token";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 认钥匙 } from "@/lib/mcp/ent-keys";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";

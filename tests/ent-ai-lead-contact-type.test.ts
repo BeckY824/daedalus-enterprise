@@ -19,14 +19,14 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 查重提示 } from "@/lib/enterprise/contact-format";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 查重提示 } from "@/lib/biz-core/contact-format";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { buildProposal, missingFields, 线索号码种类, 线索号码行, 是号码当名字, 线索号码说明, type Proposal } from "@/lib/agent/proposals";
 import { SCHEMAS } from "@/lib/agent/schemas";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读必填数据 } from "@/lib/project/db";
-import { 还差 } from "@/lib/project/required";
+import { 还差 } from "@/lib/biz-core/required";
 
 type 人 = { id: string; name: string };
 let 甲: 人, 乙: 人;

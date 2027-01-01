@@ -31,7 +31,7 @@ import { basename, dirname, join } from "node:path";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 import { 认备注, 要人看类, type 要人看, type 没登记 } from "./ent-sign-date-parse";
 import { beijingDay } from "../src/lib/business-clock";
-import { 历史分析来源 } from "../src/lib/project/system-created";
+import { 历史分析来源 } from "../src/lib/project-core/system-created";
 
 /* ---------- 参数 ---------- */
 const argv = process.argv.slice(2);

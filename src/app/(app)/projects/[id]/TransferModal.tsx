@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { Input, Modal, Select } from "antd";
 import { useCrossLine } from "@/components/useCrossLine";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
-import { 要移交话, type 转法 } from "@/lib/enterprise/project-handover-text";
-import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core";
+import { 要移交话, type 转法 } from "@/lib/biz-core/project-handover-text";
+import { 没同线可选话 } from "@/lib/biz-core/owner-same-line-core";
 import { 成员选项 } from "@/lib/utils";
-import { 框里原因 } from "./detail-note";
+import { 框里原因 } from "@/components/project/detail-note";
 
 const 选人宽 = { width: "100%", marginBottom: 8 };
 const 理由框 = { marginTop: 8 };

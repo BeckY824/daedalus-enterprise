@@ -18,12 +18,12 @@ import { defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 能力 } from "@/lib/capability";
-import { 权限组织 } from "../org";
-import { 能改后台设置 } from "../permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 沟通录音开关键, 沟通录音开着 } from "../follow-rec";
 import { 读沟通音频保留天, 设沟通音频保留天, 最长沟通音频保留天 } from "../follow-rec-keep";
-import { 正在切换视图 } from "../view-as";
-import { 读组织 } from "../org";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 用途条件 } from "./rec";
 import { 录音点评开关键, 录音点评开着, 录音可用, 开着的用途, 不能录话, 读项目, 读存储情况, type 存储情况 } from "./rec-db";
 import { 样例编号头, 样例目录 } from "./rec-read";
@@ -149,7 +149,9 @@ export async function 重试转写失败(me: 人): Promise<{ ok: true; 重试了
     // 与录的人自己「重试整理」同口径：项目还在、录的人现在还能对这个项目发起
     const p = await 读项目(projectId);
     const 作者 = 作者们.get(authorId);
-    if (!p || !作者 || (await 不能录话(purpose, 作者, p, org))) { 跳过++; continue; }
+    // 「能用教练」关了的人（T-1816）：点评不再重转，沟通录音照常
+    const 教练关着 = purpose !== "沟通" && org?.成员.get(authorId)?.教练关了;
+    if (!p || !作者 || 教练关着 || (await 不能录话(purpose, 作者, p, org))) { 跳过++; continue; }
     const 改 = await 主题写(() => defaultClient.entCoachRecording.updateMany({
       where: { id, ...转写失败条件([purpose]) },
       data: { status: "转写中", asrTaskId: null, asrSubmittedAt: null, error: null, transcript: null, segments: null, speakers: null },

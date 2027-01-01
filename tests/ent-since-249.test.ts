@@ -8,17 +8,17 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 加天, 三态扫过键 } from "@/lib/enterprise/tri-state";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 加天, 三态扫过键 } from "@/lib/biz-core/tri-state";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
-import { 试算起算日 } from "@/lib/enterprise/stats-start-trial";
+import { 试算起算日 } from "@/lib/flows/stats-start-trial";
 
 type 人 = { id: string; name: string; role: string };
 const 人们 = {} as Record<string, 人>;

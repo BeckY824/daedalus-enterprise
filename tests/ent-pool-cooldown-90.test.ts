@@ -11,16 +11,16 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 冷却设置键 } from "@/lib/enterprise/return-cooldown";
+import { 冷却设置键 } from "@/lib/biz-core/return-cooldown";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 还在冷却, 冷却起点, 原负责人冷却天数 } from "@/lib/enterprise/pool-cooldown";
-import { 公海客户放回人们, 我放出去的公海客户 } from "@/lib/owner-log-db";
+import { 还在冷却, 冷却起点, 原负责人冷却天数 } from "@/lib/biz-core/pool-cooldown";
+import { 公海客户放回人们, 我放出去的公海客户 } from "@/lib/biz-core/owner-log-db";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）

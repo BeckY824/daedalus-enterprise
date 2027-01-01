@@ -4,7 +4,7 @@
  * 零行为变化：原样返回结果 / 原样抛错；计时、记日志出错都不影响页面。
  * 量的是从包上这一步到它回来：接在别的步后面的（项目区等项目列表）含等前一步的时间。
  */
-import { 慢步毫秒 } from "@/lib/project/step-timing";
+import { 慢步毫秒 } from "@/lib/biz-core/step-timing";
 
 export type 客户页慢步记录 = { 事件: "客户页慢步"; 步名: string; 毫秒: number; userId: string; customerId: string };
 

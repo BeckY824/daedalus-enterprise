@@ -12,14 +12,14 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 原因填写开着 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着 } from "@/lib/biz-core/reason-text-db";
 import { resetDb } from "./reset";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 公海超时收回 } from "@/lib/project/db";

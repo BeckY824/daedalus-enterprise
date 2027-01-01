@@ -6,8 +6,8 @@
  *   别的（别线 / 无主 / 不能领）只有拦截那句话，不摆键、不露别线客户。领成了键收起，只留领成的那句（客户已出公海，再点只会撞「没撞上公海」）
  */
 import { useState } from "react";
-import SalesClaimKey from "../../customers/SalesClaimKey";
-import DedupeClaimKey from "../../customers/DedupeClaimKey";
+import SalesClaimKey from "@/components/customer/SalesClaimKey";
+import DedupeClaimKey from "@/components/customer/DedupeClaimKey";
 
 export default function PoolSameNameEntry({ 结论, 名, 公司, 渠道, 触点, 附件们 }: {
   结论: { 种: string; 客户id: string | null; 按: "客户名" | "公司名" }; 名: string; 公司: string; 渠道: string | null; 触点: string | null; 附件们: File[];

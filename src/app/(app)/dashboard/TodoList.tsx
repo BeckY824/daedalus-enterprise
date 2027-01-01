@@ -14,7 +14,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { toggleTask, completePlan } from "../customers/[id]/actions";
 import { 取首页待办, type 首页待办项 } from "./todo-actions";
 import { 点开即读 } from "@/lib/enterprise/notice-seen";
-import { 到期字 } from "./todo-time";
+import { 到期字 } from "@/lib/todo-time";
 
 const 勾 = (x: 首页待办项, 完成: boolean) => (x.kind === "plan" ? completePlan(x.id, 完成) : toggleTask(x.id, 完成));
 

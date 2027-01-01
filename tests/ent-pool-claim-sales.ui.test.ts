@@ -1,6 +1,7 @@
 /**
  * T-1214 槽一：新建表单里查到本线公海客户，销售点一次「领取并保存」= 领取 → 给客户建项目。服务端规则见 pool-actions / project-actions 的用例
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -14,7 +15,7 @@ const plugin: Plugin = { name: "ent-pool-claim-sales", setup(b) { 时间线动�
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新??0)+1},push(u){(window.__跳=window.__跳??[]).push(u)},replace(){}});export const usePathname=()=>'/customers';");
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return window.__回??{ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return window.__回只客户??{ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async(id)=>{await window.__版挡;return {ok:true,能记:true,phase:'线索',要下一步:true,下一步版:window.__版}};");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async(w)=>{(window.__调||=[]).push(['搜客户',w]);return [{id:'c9',name:'华东展具',附注:'138****5678'}]};");
@@ -59,8 +60,7 @@ const 键 = (框: 框, 字: string) => 框.getByRole("button", { name: 字, exac
 async function 填项目(page: Page, 框: 框) {
   await 框.getByLabel("项目名称").fill("示例项目");
   await 框.getByLabel("沟通内容").fill("约了下周看样品");
-  await 框.getByLabel("业务线", { exact: true }).click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "内贸" }).first().click();
+  await 选到(page, 框.getByLabel("业务线", { exact: true }), "内贸");
 }
 
 it("填了项目和沟通：点一次「领取并保存」= 领取 + 给客户建项目，页面到那位客户", async () => {
@@ -221,8 +221,7 @@ it("查号没回来时写的项目名、选的业务线，查完不被盖掉", a
   const { page, 框 } = await 开({ __查停: true, __我的: true });
   try {
     await 框.getByLabel("项目名称").fill("我写的项目");
-    await 框.getByLabel("业务线", { exact: true }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "外贸" }).first().click();
+    await 选到(page, 框.getByLabel("业务线", { exact: true }), "外贸");
     await page.evaluate(() => (window as unknown as { __放查: () => void }).__放查());
     await 框.getByTestId("wizard-own-number").waitFor();
     await page.waitForTimeout(300);

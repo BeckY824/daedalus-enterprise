@@ -26,30 +26,30 @@ vi.mock("@/lib/llm", async (原) => { const m = await 原<typeof import("@/lib/l
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则, 规则开着 } from "@/lib/enterprise/rules";
-import { 转满汇总前缀, 忘掉已提醒转满, 超时转扫一遍, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的, 超时短沟通提示, 附件落库后重算停表, 超时时限们, 我超时未跟进们, 盘点超时链 } from "@/lib/enterprise/reply-overdue";
-import { 是有效沟通, 已回复的 } from "@/lib/enterprise/reply-notice";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
-import { 读占位词, 读沟通附件们 } from "@/lib/enterprise/tri-state-db";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则, 规则开着 } from "@/lib/biz-core/rules";
+import { 转满汇总前缀, 忘掉已提醒转满, 超时转扫一遍, 起链截止们, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的, 超时短沟通提示, 附件落库后重算停表, 超时时限们, 我超时未跟进们, 盘点超时链 } from "@/lib/enterprise/reply-overdue";
+import { 已回复的 } from "@/lib/enterprise/reply-notice"; import { 是有效沟通 } from "@/lib/biz-core/effective-follow";
+import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
+import { 读沟通附件们 } from "@/lib/enterprise/tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 顺延次数key, 认顺延次数 } from "@/lib/enterprise/no-reach-core";
 import { 设顺延次数 } from "@/app/(app)/settings/no-reach-actions";
 import { 北京日 as 时刻北京日, 北京日期 } from "./helpers/beijing-date";
-import { 是工作日, 节假日表, 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 是工作日, 节假日表, 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 补内贸线 } from "./helpers/seed-line";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 记到现有项目 } from "@/app/(app)/projects/new/wizard-t1214";
 import { randomUUID } from "node:crypto";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 设停表开关, 存停表设置 } from "@/lib/enterprise/stop-clock-settings";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 开始视图 } from "@/app/(app)/view-as-actions";
 import { readSecret } from "@/lib/secret";
 import { 设AI复核调度, AI复核并重判 } from "@/lib/enterprise/ai-judge-run";
-import { 短句起键 } from "@/lib/enterprise/short-judge";
-import { 二期起键, 整词起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 短句起键 } from "@/lib/biz-core/short-judge-keys";
+import { 二期起键, 整词起键, 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 不是负责人话, 过了线索话, 没在计时话, 没凭据话, 读没联系上 } from "@/lib/enterprise/no-reach-save";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
@@ -405,7 +405,7 @@ describe("顺延着的首次跟进链", () => {
     expect(await 扫("13:00")).toMatchObject({ 提醒: 1, 转出: 0 });
   });
   it("顺延提醒过、录音传上停了表（顺延结束）、又删录音：从头计时，不马上转", async () => {
-    await setSetting((await import("@/lib/enterprise/tri-state-quota")).首条起键, 天("08:00").toISOString());
+    await setSetting((await import("@/lib/biz-core/tri-state-quota")).首条起键, 天("08:00").toISOString());
     const a = await 提醒过();
     const f = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: "录音", ownerId: 甲.id, customerId: a.customerId, status: "已完成", occurredAt: 天("11:40"), createdAt: 天("11:40") } });
     await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: a.id, node: "潜客培育" } });
@@ -505,6 +505,12 @@ describe("顺延着的首次跟进链", () => {
     const 时限 = async (t: string) => (await 超时时限们([{ id: a.id, 接手于: 建时() }], 天(t))).get(a.id);
     const 首页 = async (t: string) => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(天(t)); try { return (await 我超时未跟进们([甲.id])).get(甲.id); } finally { vi.useRealTimers(); } };
     expect(await 首页("10:20")).toBeUndefined();
+    // 第一次提醒之前，首页「待首步跟进，还剩…」也按多给半小时以后算；没勾的照原来
+    const 没勾 = await 建线索(甲, { createdAt: 建时() });
+    const 起前 = await 起链截止们([a.id, 没勾.id], 天("10:20"));
+    expect([起前.get(a.id), 起前.get(没勾.id)]).toEqual([天("12:00"), 天("11:30")]);
+    await 开(false); expect((await 起链截止们([a.id], 天("10:20"))).get(a.id)).toBeUndefined(); await 开(true); // 开关关着，那条沟通照算跟过，不倒计时
+    await prisma.project.delete({ where: { id: 没勾.id } });
     await 扫("10:30");
     expect(await 时限("10:40")).toEqual({ 种: "转走", 截止: 天("12:00") });
     expect(await 首页("10:40")).toMatchObject([{ id: a.id, 转走于: 天("12:00") }]);
@@ -921,6 +927,74 @@ describe("记沟通时勾「没联系上」", () => {
       expect((await 记("项目页", a, { content: "又打了一次还是没有人接听" })).多给到).toBe(天("12:00").toISOString());
       await 补录音();
       expect(await 超时转扫一遍(天("12:00"))).toMatchObject({ 转出: 1 });
+    });
+    it("勾了以后关接收一小时再打开，首页倒计时等于实际收走", async () => {
+      await 停表开({});
+      钟("10:05");
+      const a = await 建线索(甲, { createdAt: 建时() });
+      const 没 = await 建线索(甲, { createdAt: 建时() });
+      await 记("项目页", a); await 补录音();
+      vi.setSystemTime(天("10:10")); await 存停表设置(甲.id, { 接收: false }, 天("10:10"));
+      vi.setSystemTime(天("11:10")); await 存停表设置(甲.id, { 接收: true }, 天("11:10"));
+      vi.setSystemTime(天("11:12"));
+      const 首 = await 起链截止们([a.id, 没.id], 天("11:12"));
+      let 实: string | null = null, 没实: string | null = null;
+      for (let m = 13; m < 150 && !(实 && 没实); m++) {
+        const t = new Date(天("11:00").getTime() + m * 60_000); vi.setSystemTime(t); await 超时转扫一遍(t);
+        const 主 = async (id: string) => (await prisma.project.findUnique({ where: { id } }))!.ownerId !== 甲.id;
+        if (!实 && await 主(a.id)) 实 = t.toISOString();
+        if (!没实 && await 主(没.id)) 没实 = t.toISOString();
+      }
+      expect({ 勾: 首.get(a.id)?.toISOString(), 没勾: 首.get(没.id)?.toISOString() }).toEqual({ 勾: 实, 没勾: 没实 });
+    });
+    it("关开接收以后发的头两次提醒，写的时刻等于实际收走", async () => {
+      await 停表开({});
+      钟("10:05");
+      const a = await 建线索(甲, { createdAt: 建时() });
+      await 记("项目页", a); await 补录音();
+      vi.setSystemTime(天("10:10")); await 存停表设置(甲.id, { 接收: false }, 天("10:10"));
+      vi.setSystemTime(天("11:10")); await 存停表设置(甲.id, { 接收: true }, 天("11:10"));
+      let 实 = "";
+      for (let m = 12; m < 170 && !实; m++) {
+        const t = new Date(天("11:00").getTime() + m * 60_000); vi.setSystemTime(t); await 超时转扫一遍(t);
+        if ((await prisma.project.findUnique({ where: { id: a.id } }))!.ownerId !== 甲.id) 实 = new Date(t.getTime() + 8 * 3600_000).toISOString().slice(11, 16);
+      }
+      const 文 = (await prisma.entNotice.findMany({ where: { userId: 甲.id, kind: 超时通知种类 }, orderBy: { createdAt: "asc" } })).map((n) => `${new Date(n.createdAt.getTime() + 8 * 3600_000).toISOString().slice(11, 16)} 发，写 ${n.body.match(/(?:最晚|请在) ([^记前]*)/)?.[1]?.trim()}`);
+      expect({ 实, 文 }).toEqual({ 实, 文: 文.map((x) => x.replace(/\d\d:\d\d$/, 实)) });
+    });
+    it("约了回复时间的：关开接收以后发的提醒，写的时刻也等于实际收走", async () => {
+      await 停表开({});
+      钟("10:05");
+      const a = await 建线索(甲, { createdAt: 建时(), replyEndAt: 天("10:30") });
+      await 记("项目页", a); await 补录音();
+      vi.setSystemTime(天("10:10")); await 存停表设置(甲.id, { 接收: false }, 天("10:10"));
+      vi.setSystemTime(天("11:10")); await 存停表设置(甲.id, { 接收: true }, 天("11:10"));
+      let 实 = "";
+      for (let m = 12; m < 170 && !实; m++) {
+        const t = new Date(天("11:00").getTime() + m * 60_000); vi.setSystemTime(t); await 超时转扫一遍(t);
+        if ((await prisma.project.findUnique({ where: { id: a.id } }))!.ownerId !== 甲.id) 实 = new Date(t.getTime() + 8 * 3600_000).toISOString().slice(11, 16);
+      }
+      const 文 = (await prisma.entNotice.findMany({ where: { userId: 甲.id, kind: 超时通知种类 }, orderBy: { createdAt: "asc" } })).map((n) => `${new Date(n.createdAt.getTime() + 8 * 3600_000).toISOString().slice(11, 16)} 发，写 ${n.body.match(/(?:最晚|请在) ([^记前]*)/)?.[1]?.trim()}`);
+      expect({ 实, 文 }).toEqual({ 实, 文: 文.map((x) => x.replace(/\d\d:\d\d$/, 实)) });
+    });
+    it("第一次提醒以后才关开接收：首页、倒计时、实际收走三处同一刻（T-1815）", async () => {
+      await 停表开({});
+      钟("10:05");
+      const a = await 建线索(甲, { createdAt: 建时() });
+      await 记("项目页", a); await 补录音();
+      for (let m = 6; m <= 35; m++) { const t = new Date(天("10:00").getTime() + m * 60_000); vi.setSystemTime(t); await 超时转扫一遍(t); }
+      vi.setSystemTime(天("10:36")); await 存停表设置(甲.id, { 接收: false }, 天("10:36"));
+      vi.setSystemTime(天("11:36")); await 存停表设置(甲.id, { 接收: true }, 天("11:36"));
+      const 看 = 天("11:38"); vi.setSystemTime(看); await 超时转扫一遍(看);
+      const 首页 = (await 我超时未跟进们([甲.id])).get(甲.id)?.[0]?.转走于?.toISOString();
+      const 倒计时 = (await 超时时限们([{ id: a.id, 接手于: 建时() }], 看)).get(a.id)?.截止?.toISOString();
+      let 实: string | null = null;
+      for (let m = 1; m < 150 && !实; m++) {
+        const t = new Date(看.getTime() + m * 60_000); vi.setSystemTime(t); await 超时转扫一遍(t);
+        if ((await prisma.project.findUnique({ where: { id: a.id } }))!.ownerId !== 甲.id) 实 = t.toISOString();
+      }
+      expect(实).not.toBeNull();
+      expect({ 首页, 倒计时 }).toEqual({ 首页: 实, 倒计时: 实 });
     });
     it("关了接收、钟停着：说明和回执都不写钟点，恢复接收后照样多给半小时", async () => {
       await 停表开({});

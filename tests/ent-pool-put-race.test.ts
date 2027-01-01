@@ -23,8 +23,8 @@ vi.mock("@/lib/contract-owner", async (原) => {
   const 真 = await 原<typeof import("@/lib/contract-owner")>();
   return { ...真, 钉住老签约: async () => { await 真.钉住老签约(); const 插 = mocks.中间; mocks.中间 = null; if (插) await 插(); } };
 });
-vi.mock("@/lib/project/lead-verify-guard", async (原) => {
-  const 真 = await 原<typeof import("@/lib/project/lead-verify-guard")>();
+vi.mock("@/lib/biz-core/lead-verify-guard", async (原) => {
+  const 真 = await 原<typeof import("@/lib/biz-core/lead-verify-guard")>();
   return { ...真, 客户有验证中线索: async (...a: Parameters<typeof 真.客户有验证中线索>) => { const r = await 真.客户有验证中线索(...a); const 插 = mocks.判完; mocks.判完 = null; if (插) await 插(); return r; } };
 });
 vi.mock("@/lib/check-then-write", async (原) => {
@@ -37,12 +37,12 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { beijingDay } from "@/lib/business-clock";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 恢复后停用负责人去向 } from "@/lib/enterprise/restore-inactive-owner";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 每日上限设置键, 客户不在名下说明 } from "@/lib/enterprise/release-cap";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 撤销公海, 批准放回, 驳回放回, 退回原因选项, 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";

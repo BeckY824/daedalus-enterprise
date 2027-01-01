@@ -36,12 +36,12 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 可选渠道 } from "@/lib/options";
+import { 可选渠道 } from "@/lib/enterprise/options";
 import { 可选渠道们, 渠道筛选选项 } from "@/lib/enterprise/channel-options";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 认渠道值 } from "@/lib/enterprise/channel-main";
 import { 走重复咨询分支 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import ChannelsPage from "@/app/(app)/channels/page";
@@ -53,7 +53,7 @@ import { saveChannel, saveMainChannel } from "@/packs/channels/ui/actions";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 两级渠道树 } from "@/components/ChannelPicker";
-import { 忘掉兼教练号码缓存 } from "@/lib/enterprise/coach-union-phone";
+import { 忘掉兼教练号码缓存 } from "@/lib/biz-core/coach-union-phone";
 import { 预览合并 } from "@/app/(app)/customers/merge-actions";
 
 const 人 = { 总管: "cm_boss", 市管: "cm_mkt", 销售: "cm_s", 兼教练: "cm_cs", 教练: "cm_coach" } as const;

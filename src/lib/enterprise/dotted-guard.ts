@@ -1,7 +1,7 @@
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import type { 组织 } from "./org-core";
-import { 虚线上级只读改派, 虚线上级只读转让话 } from "./permissions";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/biz-core/permissions";
 
 /**
  * 虚线上级只读（E-1226 二）：新线索（项目）已有负责人、不在公海、不是待分配（= 已分给人）时，对负责人只是虚线上级的人不能改派 / 重新分配（和转让同一条：只能看）。

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- 服务器上直接用 node 跑的 CommonJS 脚本（node:sqlite），不依赖应用代码，不进打包 */
 /* 客户「分配方式」按项目全量重算存量脚本（1213A-assignstock；Even E-1230 四 / E-1236 一、三、四 / E-1238；依据 E-1236）。
  *
- * 规则 = src/lib/enterprise/assign-derive.ts 同一份（脚本在服务器上直接 node 跑、不能 import 应用代码，所以这里是它的 cjs 版，
+ * 规则 = src/lib/biz-core/assign-derive.ts 同一份（脚本在服务器上直接 node 跑、不能 import 应用代码，所以这里是它的 cjs 版，
  * 由 tests/ent-assign-derive-backfill.test.ts 逐种组合和 TS 版比对，两边改一边另一边用例会红）：
  *   一位没删的客户，名下没删的项目里只看「分配方式」有值的、取最早建的（createdAt 最小、并列 id 小），客户这格 = 它；项目全空 / 没有项目 = 保持原值。
  *   不动的（锁定）：Customer.assignLock 有值（人工锁定 / 存量标记）、现值是「公海捞取」或「个人自持」——名字认字典现名 + 原名（设置里改名后仍锁）。

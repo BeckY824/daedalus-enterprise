@@ -21,18 +21,18 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { 写市场判定开关 } from "@/lib/enterprise/market-judge";
-import { 市场判定步, 市场终止成功提示, 终止占位话 } from "@/lib/enterprise/market-judge-core";
-import { 暂不分配提示 } from "@/lib/project/after-create-assign";
+import { 写市场判定开关 } from "@/lib/biz-core/market-judge";
+import { 市场判定步, 市场终止成功提示, 终止占位话 } from "@/lib/biz-core/market-judge-core";
+import { 暂不分配提示 } from "@/lib/flows/after-create-assign";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 读验证痕们 } from "@/lib/project/list";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 
 afterAll(() => prisma.$disconnect());
 

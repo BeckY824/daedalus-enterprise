@@ -16,10 +16,10 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 冷却设置键 } from "@/lib/enterprise/return-cooldown";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则, 规则开着 } from "@/lib/enterprise/rules";
+import { 冷却设置键 } from "@/lib/biz-core/return-cooldown";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则, 规则开着 } from "@/lib/biz-core/rules";
 import { 待回复客户of, 已回复的 } from "@/lib/enterprise/reply-notice";
 import {
   超时转扫一遍, 首条提醒到期, 首条转出到期, 超时时限们, 在夜里, 不执行, 顺延到可执行, 超时提醒到期, 超时转出到期, 超时转出安排, 重新起算于, 该做, 本轮排除, 读试过, 客户怎么办, 客户在谁名下, 超时基准,
@@ -33,17 +33,17 @@ import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
-import { 客户在谁名下话, 短时刻, 截止钟点话 } from "@/lib/project/time-fields";
-import { 项目回收日, 算超时要的, 改项目, 补回收起点留痕 } from "@/lib/project/db";
-import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 超时回收日, 超时自动转理由 } from "@/lib/project/timeout";
+import { 客户在谁名下话, 短时刻, 截止钟点话 } from "@/lib/project-core/time-fields";
+import { 改项目 } from "@/lib/project/db"; import { 项目回收日, 算超时要的, 补回收起点留痕 } from "@/lib/biz-core/reclaim-day";
+import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 超时回收日, 超时自动转理由 } from "@/lib/project-core/timeout";
 import { 即将逾期的项目 } from "@/lib/project/home-cards-db";
-import { 换负责人们of } from "@/lib/enterprise/tri-state-transfer";
+import { 换负责人们of } from "@/lib/biz-core/tri-state-transfer";
 import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-collab";
-import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 北京日 as 时刻北京日, 北京日期 } from "./helpers/beijing-date";
-import { 是工作日, 有节假日表, 节假日表, 北京日, 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 是工作日, 有节假日表, 节假日表, 北京日, 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 补内贸线 } from "./helpers/seed-line";
 
 /** 北京时间的一个瞬间 */
@@ -2186,7 +2186,7 @@ describe("[E-848 第三条] 客户约了回复时间的线索保留老规则（�
 
 describe("挂在夜扫钟上", () => {
   it("nightly 每分钟那一遍调 钟上超时自动转，排在指定回复提醒后面", () => {
-    const 钟 = fs.readFileSync(path.resolve("src/lib/project/nightly.ts"), "utf8");
+    const 钟 = fs.readFileSync(path.resolve("src/lib/flows/nightly.ts"), "utf8");
     expect(钟).toContain("钟上超时自动转(现在)");
     expect(钟.indexOf("钟上超时自动转(现在)")).toBeGreaterThan(钟.indexOf("钟上指定回复提醒(现在)"));
   });

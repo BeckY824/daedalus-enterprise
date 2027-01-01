@@ -10,7 +10,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, 撤销改负责人, 条线撤回转让, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 提异议 } from "@/lib/enterprise/objection";
 import { 裁定 } from "@/lib/enterprise/objection-judge";

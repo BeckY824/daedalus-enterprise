@@ -13,7 +13,7 @@ import { 已知AI用完, 记AI余额 } from "./ai-credit-cache";
  * 只在 Server Action / 服务端调用，key 不会下发到浏览器。
  */
 import { getBusiness } from "./business";
-import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入, 标超时 } from "./enterprise/credit-meter-ctx";
+import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入, 标超时 } from "@/lib/credit-meter-ctx";
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
 import { AI报错人话, 旧网关上游状态 } from "./llm-error-text";
@@ -21,7 +21,7 @@ import { 记调用, 记调用失败, 记输入字符, 记结束原因, 记流状
 import type { AI功能 } from "./ai-features";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 降输出上限, type 输出封顶 } from "./llm-token-cap";
-import { 视图外部拦 } from "./enterprise/view-as";
+import { 视图外部拦 } from "@/lib/biz-core/view-as";
 import { 换断供话, 记上游错, 记AI恢复 } from "./enterprise/ai-balance";
 import { 备用给多久, 备用模型名, 到截止, 换备用的原因 } from "./llm-fallback";
 import { AI未启用说法 } from "@/lib/ai-tab-name";

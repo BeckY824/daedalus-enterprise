@@ -2,7 +2,7 @@
 
 import { AutoComplete, Input } from "antd";
 import { 国家候选 } from "@/lib/customer-extra";
-import { 国内叫法, 是国内, 地址每格上限, type 客户地址 } from "@/lib/enterprise/customer-v2";
+import { 国内叫法, 是国内, 地址每格上限, type 客户地址 } from "@/lib/biz-core/customer-v2";
 
 /**
  * 地址四格（企业版，和客户地址同一套：customer-v2.ts 规整地址 / 拼地址）：国家/地区 → 省 → 市 → 区县级市，都不必填。

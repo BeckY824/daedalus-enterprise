@@ -4,8 +4,8 @@
  * 要「按签约排」时必须先在服务端聚合全部渠道再排序截取，不能先按建档时间截 50 个再算（实操 3703：17 个有签约渠道漏了 8 个）。
  */
 import type { BusinessConfig } from "@/lib/business-config";
-import { runQuery } from "@/lib/report-run";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { runQuery } from "@/lib/agent/report-run";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 import { 仅创建人ids } from "@/lib/project/list";
 import { 已转行键 } from "@/lib/project/sign-stats-db";
 

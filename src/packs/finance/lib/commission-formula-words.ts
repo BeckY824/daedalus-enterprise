@@ -3,7 +3,7 @@
  * 纯函数、不碰库。校验和计算全走 commission-formula.ts，这里不另写算法。
  */
 import { 默认币种 } from "@/lib/currency";
-import type { 比例格 } from "@/lib/project/rate-input";
+import type { 比例格 } from "@/lib/project-core/rate-input";
 import {
   公式引用, 公式问题, 公式系统项们, 算公式, 系统项名, 费用项id, 项的费用Id,
   type 公式, type 公式快照, type 公式系统项, type 公式费用项, type 公式项, type 公式项id, type 存的公式, type 快照行,

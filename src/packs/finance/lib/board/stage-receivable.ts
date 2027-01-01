@@ -2,12 +2,12 @@
  * 付款阶段的应收和归份（从 stage-db.ts 分出来，只搬不改）：这一单该收多少、是不是老单、启用后那一份、到账和退款换算。
  * 只读不写。
  */
-import { 结算开着 } from "@/lib/project/settle-switch"; import { 事务里读 } from "@/lib/pack-read";
-import { 多合同开着 } from "@/lib/project/contracts-switch";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch"; import { 事务里读 } from "@/lib/pack-read";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 是老单 } from "@/packs/finance/lib/board/order-age";
 import { 取新老单时刻 } from "@/packs/finance/lib/board/order-age-db";
-import { 取项目合同金额, 减款混币, 有钱的生效 } from "@/lib/project/contracts";
+import { 取项目合同金额, 减款混币, 有钱的生效 } from "@/lib/project-core/contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 分, 应收of, 拆老单, 算一份, 拆转抵, type 币额, type 到账, type 退款 } from "@/packs/finance/lib/board/money";
 import type { 包库型 } from "@/lib/pack-db";

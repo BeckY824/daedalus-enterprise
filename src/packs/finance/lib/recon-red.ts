@@ -2,12 +2,13 @@
  * 对账导入照记的红字（T-1396）：页面上录红字、作废原票前会问一句，导入直接照记，所以在导入结果里把「原票已作废」的那几张红字列出来。
  * 按读结果时的发票现状算，只给订单名和发票号码；不落批次表。
  */
+import { 查导入行们 } from "@/lib/pack-write/import-batch";
 import { 读项目 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 单名 } from "@/packs/finance/lib/board/proof-extra";
-import { 红字要问, 作废要问 } from "@/lib/project/proof-rules";
+import { 红字要问, 作废要问 } from "@/lib/project-core/proof-rules";
 import type { 步 } from "@/packs/finance/lib/recon-steps";
 
 const prisma = 包库("财务");
@@ -17,7 +18,7 @@ export type 照记红字 = { 订单: string; 号码: string };
 const 本单票 = (projectId: string) => prisma.entProjectInvoice.findMany({ where: { projectId }, select: { id: true, amount: true, currency: true, voidedAt: true, invoiceNo: true } });
 
 export async function 照记的红字(批次Id: string, 步们: 步[]): Promise<照记红字[]> {
-  const 写成 = await prisma.entImportRow.findMany({ where: { batchId: 批次Id, entity: { in: ["recon:发票", "recon:发票作废"] }, undo: null }, select: { externalId: true } });
+  const 写成 = await 查导入行们("财务", prisma, { where: { batchId: 批次Id, entity: { in: ["recon:发票", "recon:发票作废"] }, undo: null }, select: { externalId: true } });
   if (!写成.length) return [];
   return 看全部(async () => {
     const 红们 = new Map<string, { projectId: string; 号码: string }>();

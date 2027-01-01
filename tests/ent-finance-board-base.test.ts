@@ -13,26 +13,26 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键, 读组织 } from "@/lib/enterprise/org";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键, 读组织 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务, 在财务名单 } from "@/lib/enterprise/permissions";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 开票列表财务, 在财务名单 } from "@/lib/biz-core/permissions";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 存指定人, 能办, 读指定人原文, 指定人们 } from "@/lib/enterprise/finance-people";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按身份写, 不能办话, 看不到项目话 } from "@/packs/finance/lib/board/write";
 import { 财务板块写 } from "@/lib/team-scope";
 import { 岗位发货单们, 项目发货单们 } from "@/packs/finance/lib/board/shipment-read";
 import { 确认回款 } from "@/packs/finance/lib/proof-db";
 import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 启用时间, 记启用时间, 两道拦怎么拦, 设两道拦 } from "@/packs/finance/lib/board/settings";
-import { 变更走向, 发货走向, 能走 } from "@/lib/project/finance-board/states";
-import { 是无凭证原因, 没凭证要选话 } from "@/lib/project/proof-rules";
+import { 变更走向, 发货走向, 能走 } from "@/lib/biz-core/finance-states";
+import { 是无凭证原因, 没凭证要选话 } from "@/lib/project-core/proof-rules";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 
 import { 开票条件 } from "@/packs/finance/lib/invoiced-state";
-import { 发票合计生效 } from "@/lib/project/proof-switch";
+import { 发票合计生效 } from "@/lib/project-core/proof-switch";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 只读: 人, 生产: 人, 项目id = "", 客户id = "";

@@ -17,8 +17,8 @@ vi.mock("@/lib/enterprise/restore-count", async (原) => {
   } };
 });
 
-vi.mock("@/lib/enterprise/cust-status-undo", async (原) => {
-  const 真 = await 原<typeof import("@/lib/enterprise/cust-status-undo")>();
+vi.mock("@/lib/biz-core/cust-status-undo", async (原) => {
+  const 真 = await 原<typeof import("@/lib/biz-core/cust-status-undo")>();
   return { ...真, 项目痕原状态: async (...a: Parameters<typeof 真.项目痕原状态>) => {
     if (a[1].some((id) => m.坏.has(id))) throw Object.assign(new Error("Transaction already closed"), { code: "P2028" });
     return 真.项目痕原状态(...a);
@@ -31,7 +31,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 分配公海, 撤销公海, 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 能再撤 } from "@/lib/confirm-result";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 let 甲 = "", 丙 = "";
 const 造人 = async (key: string, role: string, bizRole: string) => {

@@ -10,38 +10,38 @@
  * 周末、节假日照常计时（2B）；夜里也不停表，只有发送走免打扰（提醒夜里不发，08:30 后第一遍补发，已满 24 小时的直接作废、不再补提醒；作废的站内通知当场有，飞书 08:30 后第一遍补推）。
  * 开关（组织规则「共享确认」）只管新建：关着也让已有的待确认项走完。时间一律从参数进来，不读真实今天。
  */
-import { 带出下一步 } from "./follow-next-step";
+import { 带出下一步 } from "@/lib/biz-core/follow-next-step";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { recordAudit } from "@/lib/audit";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 系统 } from "@/lib/project/timeout";
-import { 规则开着 } from "./rules";
-import { 读组织于 } from "./org";
+import { 系统 } from "@/lib/project-core/timeout";
+import { 规则开着 } from "@/lib/biz-core/rules";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 直属上级of, type 组织 } from "./org-core";
-import { 不能当负责人话 } from "./permissions";
-import { 受线管的线, 新建别线话 } from "./owner-same-line-core";
-import { 系统管理员们 } from "./tri-state-people";
+import { 直属上级of, type 组织 } from "@/lib/project-core/org-core";
+import { 不能当负责人话 } from "@/lib/biz-core/permissions";
+import { 受线管的线, 新建别线话 } from "@/lib/biz-core/owner-same-line-core";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { notify, 早上补推 } from "./notify";
-import { 看待确认 } from "./soft-delete-core";
+import { 看待确认 } from "@/lib/biz-core/soft-delete-core";
 import { 确认人们, 能处理 } from "./share-confirm-who";
 export { 确认人们, 能处理 };
-import { 视图中跳过, 正在切换视图, 视图只读错误 } from "./view-as";
-import { 刷新公司自定日 } from "./cn-workday";
+import { 视图中跳过, 正在切换视图, 视图只读错误 } from "@/lib/biz-core/view-as";
+import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 在夜里, 起链话 } from "./reply-overdue";
-import { 项目变了 } from "./assign-write";
+import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 市场判定终止 } from "./market-judge-entry";
-import { 判不合格, 市场判定步 } from "./market-judge-core";
-import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
-import { 显名列, 客户显名 } from "./customer-title";
+import { 判不合格, 市场判定步 } from "@/lib/biz-core/market-judge-core";
+import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
+import { 显名列, 客户显名 } from "@/lib/biz-core/customer-title";
 import { 记重复标记 } from "./meaningless-dup";
-import { 清历史隐藏标记 } from "./history-hide";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
 import { 新建后定线 } from "./flow-line";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { type 待确认行, 共享确认通知种类, 走待确认, 自建的分配方式, 该作废, 该提醒, 剩余话, 拒绝要写理由话, 理由最长, 负责人叫法, type 状态 } from "./share-confirm-core";
 import { 共享办结 } from "@/lib/enterprise/notice-settle";
-import { 读附言, 附言尾 } from "./reject-reason";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
 
 type 谁 = { id: string; name: string };
 type 结果 = { ok: true; 提示?: string } | { ok: false; error: string };

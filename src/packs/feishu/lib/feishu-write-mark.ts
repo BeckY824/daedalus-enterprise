@@ -2,7 +2,7 @@ import { 查一条操作 } from "@/lib/pack-write/notice";
 import { 读人员, 读沟通原文 } from "@/lib/pack-read";
 import { randomUUID } from "node:crypto";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 包库 } from "@/lib/pack-db";
 import { recordAudit } from "@/lib/audit";
 import { 全进程上下文 } from "@/lib/process-als";

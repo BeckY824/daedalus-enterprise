@@ -23,25 +23,25 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 补内贸线 } from "./helpers/seed-line";
 import { 记项目沟通, 放回公海, 领取公海项目, 改项目, 移出组员 } from "@/lib/project/db";
-import { 转项目 } from "@/lib/carry-over-db";
+import { 转项目 } from "@/lib/enterprise/carry-over-db";
 import { 领客户带走公海项目 } from "@/lib/enterprise/pool-link";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
-import * as 卡点模块 from "@/lib/project/blocker";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
+import * as 卡点模块 from "@/lib/biz-core/blocker";
 import {
-  发布卡点, 认领卡点, 完成卡点, 交接卡点, 卡点随项目换人, 项目的卡点, 能发卡点, 卡点看板, 卡点权限,
+  发布卡点, 认领卡点, 完成卡点, 交接卡点, 项目的卡点, 能发卡点, 卡点看板, 卡点权限,
   存卡点默认, 读卡点默认, 存卡点角色开关, 离职交接理由, 离职转上级理由, 离职去掉理由, 卡点脱离沟通, 删卡点,
   发卡点预检, 原因字典, 可选原因们, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因,
   公海领走接手理由, 转让接手理由, 移出组员接手理由,
-} from "@/lib/project/blocker";
+} from "@/lib/biz-core/blocker"; import { 卡点随项目换人 } from "@/lib/biz-core/blocker-move";
 import { 卡点改版, 卡点改版记号键 } from "@/lib/project/blocker-migrate";
 import {
   时限提醒of, 编号日, 规整发布, 卡点显示名, 清原因名, 清原因们, 规整原因名, 规整原因们, 默认卡点默认, 改版后, 原因种子们, 会签进度, 默认卡点角色开关, 卡点权限of,
   卡点只读, 能管卡点, 未分类原因id, 未分类原因名,
-} from "@/lib/project/blocker-rules";
+} from "@/lib/project-core/blocker-rules";
 import { 清过期 } from "@/lib/enterprise/soft-delete";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 组织范围of } from "@/lib/enterprise/visibility";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 组织范围of } from "@/lib/biz-core/visibility";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 
 type 人 = { id: string; role: string };

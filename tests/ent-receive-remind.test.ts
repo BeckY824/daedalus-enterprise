@@ -2,12 +2,12 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 钟上接收关着提醒, 存提醒间隔, 读提醒间隔 } from "@/lib/enterprise/receive-remind";
 import { 存回收上限, 记回收, 月起点 } from "@/lib/enterprise/recycle-cap";
 import { setSetting } from "@/lib/settings";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 
 const 日 = 24 * 3600 * 1000;
 const 起 = new Date(1_700_020_000_000); // 注入的固定时钟

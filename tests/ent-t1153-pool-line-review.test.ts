@@ -28,10 +28,10 @@ vi.mock("@/lib/prisma", async () => {
 
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
 import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 import { 查号码 } from "@/app/(app)/customers/number-actions";
@@ -79,7 +79,7 @@ beforeAll(async () => {
   await 设开关(true);
   const { setSetting, invalidateSettingsCache } = await import("@/lib/settings");
   await setSetting("business", b);
-  await setSetting((await import("@/lib/enterprise/rules")).规则.线索分配.key, true);
+  await setSetting((await import("@/lib/biz-core/rules")).规则.线索分配.key, true);
   invalidateSettingsCache();
 });
 afterAll(async () => { vi.useRealTimers(); await 设开关(null); await raw.$disconnect(); fs.rmSync(临时.dir, { recursive: true, force: true }); });

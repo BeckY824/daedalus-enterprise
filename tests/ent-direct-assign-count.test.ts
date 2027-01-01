@@ -20,20 +20,20 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 建档向导, 建档只建客户, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 记新建指定分配, 新建算指定分配, 新建指定方向 } from "@/lib/enterprise/direct-assign";
-import { 本月已分, 月份, 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 本月已分, 月份, 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 估算轮到, 快轮到kind } from "@/lib/enterprise/assign-eta";
 import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
 import { 找日 } from "./offhours-clock";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 新建分配方式数据 } from "@/lib/flows/after-create-assign";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 afterAll(() => prisma.$disconnect());
 

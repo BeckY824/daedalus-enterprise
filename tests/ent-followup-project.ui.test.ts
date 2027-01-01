@@ -12,6 +12,7 @@
  *     11-05 起不再问「客户明确回复了吗」，下一步计划必填；
  *     选下一步时间时预演回收日（记完这条 → 回收日变为 MM-DD，11-18 起下一步时间不改回收日）；下一步时间默认 3 天后（P-界面-34），可改
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -25,7 +26,7 @@ let browser: Browser, bundle: string;
 const 基 = new Date(1_700_000_000_000); // 注入的固定时钟（北京时间下午）
 const plugin: Plugin = { name: "followup-project-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){}});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x,卡点)=>{window.__项目存={id,...x};window.__卡点=卡点;(window.__沟通写??=new Set()).add(x.提交号);if(window.__丢回应){window.__丢回应=0;throw new TypeError('Failed to fetch')}if(window.__项目抛)throw new TypeError('Failed to fetch');return window.__项目存回??{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
   stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__存=x;window.__存次=(window.__存次||0)+1;return{ok:true,id:'f1',...(window.__存回??{})}},completePlan=async()=>({ok:true});export const saveTask=async x=>{(window.__待办号??=[]).push(x.提交号);if(window.__待办抛){window.__待办抛=0;throw new TypeError('Failed to fetch')}return{ok:true,id:'t1'}},savePlan=async()=>({ok:true,id:'n1'});");
@@ -106,8 +107,7 @@ it("几个在推项目：不预选（不猜），不选存不了；选了交上�
     expect(await page.evaluate(() => Reflect.get(window, "__存"))).toBeUndefined();
     // 拦下了，写好的内容还在
     expect(await page.locator("#content").inputValue()).toBe("聊了报价");
-    await 项.locator(".ant-select").click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "二号项目" }).click();
+    await 选到(page, 项.locator(".ant-select"), "二号项目");
     await page.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => Reflect.get(window, "__存"));
     expect((await page.evaluate(() => Reflect.get(window, "__存") as Record<string, unknown>)).projectId).toBe("p2");
@@ -458,8 +458,7 @@ it("F-跟进-08：卡点在沟通内容和下一步之间；11-19 选了类型�
     expect(await page.getByRole("combobox", { name: "阻碍原因" }).count()).toBe(0);
     expect(await page.getByLabel("卡点标题").count()).toBe(0);
     expect(await page.getByLabel("卡点描述").count()).toBe(0);
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "重要卡点" }).click();
+    await 选到(page, 类型, "重要卡点");
     expect(await page.getByRole("combobox", { name: "卡点影响" }).count()).toBe(1);
     const 原因 = page.getByRole("combobox", { name: "阻碍原因" });
     expect(await 原因.count()).toBe(1);
@@ -474,8 +473,7 @@ it("F-跟进-08：卡点在沟通内容和下一步之间；11-19 选了类型�
     await expect.poll(() => page.locator("body").innerText()).toContain("请选阻碍原因");
     expect(await page.evaluate(() => Reflect.get(window, "__项目存"))).toBeUndefined();
     // 选一个 + 直接打字新增一个（纯空格不算）
-    await 原因.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await 选到(page, 原因, "价格");
     await page.keyboard.type("   ");
     await page.keyboard.press("Enter");
     await page.keyboard.type("对方法务卡合同");
@@ -497,13 +495,10 @@ it("卡点（11-19）：挑了原因再换回「暂无卡点」，原因清空�
   try {
     const 类型 = page.getByRole("combobox", { name: "卡点类型" });
     await 类型.waitFor();
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "中度卡点" }).click();
-    await page.getByRole("combobox", { name: "阻碍原因" }).click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await 选到(page, 类型, "中度卡点");
+    await 选到(page, page.getByRole("combobox", { name: "阻碍原因" }), "价格");
     await page.keyboard.press("Escape");
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "暂无卡点" }).click();
+    await 选到(page, 类型, "暂无卡点");
     expect(await page.getByRole("combobox", { name: "阻碍原因" }).count()).toBe(0);
     await page.locator("#content").fill("聊了报价");
     await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
@@ -519,12 +514,10 @@ it.each([375, 1024, 1280, 1366])("卡点（11-19）%ipx：选了类型、挂上�
   try {
     const 类型 = page.getByRole("combobox", { name: "卡点类型" });
     await 类型.waitFor();
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "中度卡点" }).click();
+    await 选到(page, 类型, "中度卡点");
     const 原因 = page.getByRole("combobox", { name: "阻碍原因" });
-    await 原因.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "原因原因" }).click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await 选到(page, 原因, "原因原因");
+    await 选到(page, 原因, "价格");
     await page.keyboard.press("Escape");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const 框 = (await page.getByRole("dialog").first().boundingBox())!;
@@ -579,7 +572,7 @@ it("售后回访：只有交付结清项目时分组列出、要人选；选了�
     expect(await 项.locator(".ant-select-content-has-value").count()).toBe(0);
     await 项.locator(".ant-select").click();
     await expect.poll(() => page.locator(".ant-select-item-group").allInnerTexts()).toEqual(["已交付结清 · 售后回访"]);
-    await page.locator(".ant-select-item-option").filter({ hasText: "已交付一号" }).click();
+    await 选到(page, 项.locator(".ant-select"), "已交付一号");
     await page.getByTestId("after-sale-lock").waitFor();
     expect(await 格(page, "下一步计划").count()).toBe(0);
     expect(await 格(page, "下次回访（选填）").count()).toBe(1);
@@ -662,8 +655,7 @@ it("成交过、没有在推项目（T-0763）：下拉下面也能一键建；�
   const { page, errors } = await open({ 项目: "空", 售后: true, 新建: "能", 一键开: true });
   try {
     const 项 = 格(page, "关联项目");
-    await 项.locator(".ant-select").click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "已交付一号" }).click();
+    await 选到(page, 项.locator(".ant-select"), "已交付一号");
     await expect.poll(() => 项.locator(".ant-select-content").innerText()).toContain("已交付一号");
     await 项.getByRole("button", { name: "建一个培育项目" }).click();
     await expect.poll(() => 项.locator(".ant-select-content").innerText()).toContain("新培育");
@@ -877,7 +869,7 @@ for (const 时机 of ["等回话时点", "点完再换"] as const) it(`换项目
   const 甲约 = `${天后(9)} 10:00`;
   const { page } = await open({ 项目: "多", 须知: { ...(须知({ 起点日: 今天(), 天数: 7 }) as object), 原约: 甲约 } });
   try {
-    const 选 = async (名: RegExp) => { await 格(page, "关联项目").locator(".ant-select").click(); await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 名 }).click(); };
+    const 选 = async (名: RegExp) => { await 选到(page, 格(page, "关联项目").locator(".ant-select"), 名); };
     const 约行 = page.getByTestId("old-appointment");
     await 选(/某某超长/); await 约行.waitFor();
     if (时机 === "点完再换") await 约行.getByRole("button").click();
@@ -902,7 +894,7 @@ for (const 情形 of ["手选的日期", "刷新带回草稿的沿用"] as const
   const p = { ...(须知({ 起点日: 今天(), 天数: 7 }) as object), 原约: 甲约 };
   const { page, errors } = await open({ 项目: "多", 须知: p });
   try {
-    const 选 = async (名: RegExp) => { await 格(page, "关联项目").locator(".ant-select").click(); await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 名 }).click(); };
+    const 选 = async (名: RegExp) => { await 选到(page, 格(page, "关联项目").locator(".ant-select"), 名); };
     const 约行 = page.getByTestId("old-appointment"), 时间框 = page.getByRole("textbox", { name: "下一步时间" });
     await 选(/某某超长/); await 约行.getByRole("button").click();
     await expect.poll(() => 时间框.inputValue()).toBe(甲约);

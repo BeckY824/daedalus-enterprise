@@ -13,7 +13,7 @@ describe("T-0278 每页条数记本机：项目页 / 线索页 / 公海也接上
 
 describe("T-0278 详情页各区收起 / 展开记本机", () => {
   it("ProjectFold 给了 id 就记（键 fold:<id>），沟通 / 卡点由页面管也走同一个钩子", () => {
-    const f = 读("src/app/(app)/projects/[id]/ProjectFold.tsx");
+    const f = 读("src/components/project/ProjectFold.tsx");
     expect(f).toContain("export function useFoldMemo");
     expect(f).toContain("`fold:${id ?? \"-\"}`");
     const d = 读("src/app/(app)/projects/[id]/ProjectDetail.tsx");

@@ -12,7 +12,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { 不变量们, 不过, 字典默认, 跑不变量 } from "../scripts/check-invariants.mjs";
 import { 核查们 } from "../scripts/check-owner-sales-only.mjs";
-import { 字典定义, 出公海归您旧叫法 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义, 出公海归您旧叫法 } from "@/lib/biz-core/dict-kinds";
 
 const ROOT = path.resolve(__dirname, "..");
 const 脚本 = path.join(ROOT, "scripts/check-invariants.mjs");

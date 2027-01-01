@@ -8,7 +8,7 @@ import { 授权允许, 能力有效 } from "@/lib/capability";
 import { 能力表, type 能力key } from "@/lib/capability-data";
 import { 读库能力开关 } from "@/lib/capability-store";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 包名们, 包能力值, type 包名, type 现状值 } from "@/lib/scene-packs";
+import { 包名们, 包能力值, type 包名, type 现状值 } from "@/lib/enterprise/scene-packs";
 import { 开关现状 } from "./switch-actions";
 
 /** 套用成功时写：当前是哪个包、上一个是哪个包（值 = 包名） */

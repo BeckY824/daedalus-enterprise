@@ -37,8 +37,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 注入授权读取, 注入开关读取, type 授权 } from "@/lib/capability";
 import { 待确认列表, 处理入站, 入站摘要, 列表上限, 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
 import { 处理飞书入站 } from "@/packs/feishu/ui/feishu-inbox/actions";

@@ -2,7 +2,7 @@
 
 import { 给AI日期 } from "@/lib/ai-date";
 import { 改写粘贴聊天 } from "@/lib/ask-chat-file";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 无负责人占位名 } from "@/lib/pool";
 import { prisma } from "@/lib/prisma";
@@ -31,10 +31,11 @@ import { 签约合计 } from "@/lib/money-db";
 import { 合计文字 } from "@/lib/currency";
 import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 取简报材料 } from "./brief-load";
-import { 视图外部拒 } from "@/lib/enterprise/view-as";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 备注打码, 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 视图外部拒 } from "@/lib/biz-core/view-as";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 备注打码, 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/biz-core/credit-meter";
+import { 留草稿 } from "@/lib/enterprise/ai-draft-keep";
 
 /**
  * AI 只起草、不落库：这两个 action 都不写业务表。
@@ -48,7 +49,7 @@ import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/l
 export async function parseFollowUpDraft(input: {
   customerId: string;
   text: string;
-}): Promise<{ ok: true; draft: FollowUpDraft } | { ok: false; error: string }> {
+}): Promise<{ ok: true; draft: FollowUpDraft; 卡号?: string } | { ok: false; error: string }> {
   const error = AI客户输入错误(input) ?? AI文本输入错误(input?.text, 5, 5000, "内容太短，AI 没有可整理的信息");
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
@@ -59,7 +60,7 @@ export async function parseFollowUpDraft(input: {
 async function 解析速记(input: {
   customerId: string;
   text: string;
-}): Promise<{ ok: true; draft: FollowUpDraft } | { ok: false; error: string }> {
+}): Promise<{ ok: true; draft: FollowUpDraft; 卡号?: string } | { ok: false; error: string }> {
   const user = await requireUser();
   const b = await getBusiness();
   // 别线公海客户（公海按业务线开着）：不读档案、不起草；被拒的这一问不占调用频率，放在扣次数之前（同 生成简报）
@@ -145,7 +146,9 @@ ${进模型}
     });
     // 解析本身不写业务数据，但按「AI 动了什么都可追溯」的口径留一条使用痕迹
     await recordAiUse(user, "parse", `AI 解析跟进速记（${b.customer}「${全称或显名(customer)}」，识别为${FOLLOW_TYPE_MAP[draft.followUp.type]?.label ?? draft.followUp.type}）`, input.customerId);
-    return { ok: true, draft };
+    // 原稿留底（T-1830）：记上了才带卡号回去，表单保存时交回来比对
+    const { 卡号 } = await 留草稿<{ kind: string; content: string; 卡号?: string }>(user, { kind: "followup_form", content: draft.followUp.content });
+    return { ok: true, draft, ...(卡号 ? { 卡号 } : {}) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "AI 解析失败，请稍后重试" };
   }

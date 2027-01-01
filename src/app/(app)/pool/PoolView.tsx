@@ -45,12 +45,12 @@ import { fmtDateTime, smartTime, 有跨年, 成员选项, type 可选成员 } fr
 import { useUrlFilters } from "@/lib/url-filters"; import { useListKeep } from "@/lib/list-keep";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
-import { 同事项目列表, 转走项目列表 } from "../customers/useCarryConfirm";
-import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules"; import { 领不回冷却话 } from "@/lib/enterprise/return-cooldown";
+import { 同事项目列表, 转走项目列表 } from "@/components/customer/useCarryConfirm";
+import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/project-core/pool-rules"; import { 领不回冷却话 } from "@/lib/biz-core/return-cooldown";
 import { 导入未沟通小标, 公海属性们, 快捷们, 默认排序, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
-import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
+import { 需附件的无效原因 } from "@/lib/biz-core/invalid-attach-texts";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
 import FilterSelect from "@/components/FilterSelect"; const 没展开: string[] = [];
 import FilterChip from "@/components/kit/FilterChip";
@@ -96,7 +96,7 @@ type Props = {
     hist?: string;
     /** 最后一条跟进时间（E-679 阶段 3）：follow 快选档，followFrom / followTo 自定义起止日（北京日）；两种写法互不叠加 */
     follow?: string; followFrom?: string; followTo?: string;
-    /** 导入批次（11-19，lib/project/import-batch.ts）：数据页点进来带的；不进筛选栏，页头挂一枚能关掉的标签 */
+    /** 导入批次（11-19，lib/project-core/import-batch.ts）：数据页点进来带的；不进筛选栏，页头挂一枚能关掉的标签 */
     batch?: string;
     /**
      * open=1 只看没结局的、onlyNew=1 按创建时间筛时排掉补建（filters.ts 读公海页筛）：不进筛选栏；open 单独带着也算在筛（重置键亮），

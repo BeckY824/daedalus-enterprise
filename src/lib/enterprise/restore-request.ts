@@ -10,7 +10,7 @@
  * - 驳回（E-599 二）：收到申请的系统管理员判定这个客户确实无效，写一句理由驳回，给还在等的申请人各发一条「未恢复」；
  *   驳回和恢复互斥：已恢复的不能驳回、已驳回的申请不再收「已恢复」回执、同一批申请重复驳回只生效一次；写操作日志 restore-reject
  */
-import { 附言尾 } from "./reject-reason";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { recordAudit } from "@/lib/audit";
@@ -18,16 +18,16 @@ import { 看全部 } from "@/lib/team-scope";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { businessDayjs } from "@/lib/business-clock";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织 } from "./org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { notify } from "./notify";
-import { 客户显名 } from "./customer-title";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
 import { 查重可恢复 } from "./dedupe-claim";
-import { 系统管理员们 } from "./tri-state-people";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { getBusiness } from "@/lib/business";
-export { 默认驳回理由 } from "./dict-kinds";
-import { 拆其他, 其他项 } from "./dict-kinds";
+export { 默认驳回理由 } from "@/lib/biz-core/dict-kinds";
+import { 拆其他, 其他项 } from "@/lib/biz-core/dict-kinds";
 import { hasVisibleText } from "@/lib/form-validation";
 
 export const 申请动作 = "restore-request";

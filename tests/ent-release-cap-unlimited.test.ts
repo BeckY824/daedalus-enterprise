@@ -15,14 +15,14 @@ import { readFileSync } from "node:fs";
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
 import { 放回项目公海 } from "@/app/(app)/projects/actions";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 退回记录, 退回记录范围, 每日上限, 每日上限设置键 } from "@/lib/enterprise/release-cap";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { setSetting } from "@/lib/settings";
 import { beijingDay } from "@/lib/business-clock";
 

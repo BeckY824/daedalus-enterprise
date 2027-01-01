@@ -5,7 +5,7 @@
  * 同名又没号码的再建一次，先问是不是同一位。节点必填要的号码照旧拦（lib/project/required.ts），这里不管。
  */
 import { Button, Tag } from "antd";
-import { 联系人缺联系方式 } from "@/lib/project/required";
+import { 联系人缺联系方式 } from "@/lib/biz-core/required";
 import type { ContactRow } from "./types";
 
 /** 一条联系方式都没有（手机、座机、微信、邮箱……都算），判法同节点必填 */

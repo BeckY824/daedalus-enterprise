@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 自建不接收问题, 自建不接收话, 导入新建被拦话 } from "@/lib/enterprise/receive-create";

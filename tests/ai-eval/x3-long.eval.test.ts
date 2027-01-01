@@ -23,7 +23,7 @@ import { prisma } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { AI_LIMIT, AI_WINDOW_MS } from "@/lib/ai-quota";
 import { POST } from "@/app/api/ai/stream/route";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 挑带上文 } from "@/lib/agent/carry-turns";
 import { 基准 } from "./x3-bank/时钟";
 import { 判, 全部轮, 题表, type 长题 } from "./x3-long/题";

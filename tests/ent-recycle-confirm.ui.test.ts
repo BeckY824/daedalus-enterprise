@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "recycle-confirm", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import RecycleTab from '@/app/(app)/settings/RecycleTab';import {默认三态规则} from '@/lib/project/org-rules';
+    import RecycleTab from '@/app/(app)/settings/RecycleTab';import {默认三态规则} from '@/lib/project-core/org-rules';
     window.__render=(开,超时回收开,驻场暂缓)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><RecycleTab value={{三态:{...默认三态规则,开},超时回收开,挡:null,占位词:[],驻场暂缓}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();

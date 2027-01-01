@@ -14,12 +14,12 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { beijingDay } from "@/lib/business-clock";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db";
 import { 存建议价, 读建议价 } from "@/packs/finance/lib/board/price-db";
 import { 读请财务填 } from "@/packs/finance/lib/board/price-ask";
@@ -49,7 +49,7 @@ const 定价 = () => 以(财务, () => 存建议价(财务, 项目id, { price: 1
 const 待办 = () => 以(财务, async () => (await (await import("@/packs/finance/lib/board/board-todo")).读财务待办(财务 as never, T0))!.底价.map((r) => r.id));
 const 催 = () => 看全部(() => prisma.entNotice.count({ where: { dedupeKey: { startsWith: "price-need:" } } }));
 const 走进 = async () => {
-  const { 改项目节点 } = await import("@/lib/project/node-write");
+  const { 改项目节点 } = await import("@/lib/biz-core/node-write");
   await 看全部(() => prisma.$transaction((tx) => 改项目节点(tx, { projectId: 项目id, 从: { phase: "商机", node: "成交推进", result: null }, 到: { phase: "商机", node: "方案敲定", result: null }, 操作人: 销售, 另写: {}, 留痕: { userId: 销售.id } })));
 };
 const 结清差 = async () => { const p = await 项目(); return 看全部(() => 财务步还差(prisma as never, 规, p as never, { 往前: false, 点交付结清: true })); };

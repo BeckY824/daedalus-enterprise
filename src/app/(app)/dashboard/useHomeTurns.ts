@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useEffectEvent } from "react";
 import { useRouter } from "next/navigation";
-import type { 页面范围 } from "@/lib/ai-context-page";
+import type { 页面范围 } from "@/lib/enterprise/ai-context-page";
 import { getJob, useRunningKey, 建议结果 } from "@/lib/ai-jobs";
 import { 卡片记号 } from "@/lib/agent/card-state-note";
 import { runStream, cancelStream, type StreamJob } from "@/lib/ai-stream";
@@ -9,6 +9,7 @@ import { dequeueTurn, 首页屏, useThread, 设落库参数, type Turn } from "@
 import { 载入历史, 末个同名, type AgentAnswer, type 历史消息 } from "@/lib/thread-history";
 import { useAiOutOfCredits } from "@/components/AiCost";
 import { Esc归别人 } from "@/lib/esc";
+import { 停下话 } from "@/lib/agent/answer-cap";
 import { 挑带上文 } from "@/lib/agent/carry-turns";
 import { 落盘, 订阅落库 } from "./save-turns";
 
@@ -89,7 +90,7 @@ export function useHomeTurns({ 会话, scope, model, 模式, 上下文提示, �
       const 字 = (job?.value?.answer?.text ?? job?.value?.text ?? "").trim();
       // 记号放开头：服务端只留开头
       const 卡 = 卡片记号((job?.value?.answer?.proposals ?? []).map((p) => 建议结果(`home:${t.id}:${p.id}`)));
-      const a = !停了 ? 卡 + 字 : 字 ? `（这一答被中途停掉了，下面只是半截，不是完整回答）${卡}${字}` : `（这一问还没回答就被停掉了）${卡}`;
+      const a = !停了 ? 卡 + 字 : 字 ? `${停下话}${卡}${字}` : `（这一问还没回答就被停掉了）${卡}`;
       if (a) out.push({ q: t.question, a });
     }
     return 挑带上文(out, 问); // 最近几轮照原样、更早的只留要紧的（T-1829）；接着写时最早那句要求、断掉的那一答不被挤掉（T-0927）

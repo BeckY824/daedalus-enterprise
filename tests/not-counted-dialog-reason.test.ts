@@ -14,7 +14,7 @@ vi.mock("antd", () => ({
 
 import NotCountedDialog from "@/components/NotCountedDialog";
 import { 记未计入条, 知道了 } from "@/lib/not-counted-dialog";
-import { 无效原因话 } from "@/lib/enterprise/tri-state-quota";
+import { 无效原因话 } from "@/lib/biz-core/tri-state-quota";
 
 afterEach(() => 知道了());
 const 渲 = () => renderToStaticMarkup(React.createElement(NotCountedDialog));

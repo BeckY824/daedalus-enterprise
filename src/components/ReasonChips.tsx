@@ -5,7 +5,7 @@
  */
 import { useRef } from "react";
 import { Input } from "antd";
-import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
+import { 其他项, 其他补充上限, 合其他 } from "@/lib/biz-core/dict-kinds";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 真回车 } from "@/lib/enter-key";
 

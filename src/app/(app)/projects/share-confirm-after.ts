@@ -1,5 +1,5 @@
 import type { SessionUser } from "@/lib/auth";
-import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
+import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 import { 成立后的客户 } from "@/lib/enterprise/share-confirm";
 import { 项目页去向 } from "./[id]/load";
 

@@ -51,7 +51,7 @@ function 共享判定文件() {
   const 集 = new Set(全部().map(相对).filter((r) => 是库文件(r) && 判断特征.test(fs.readFileSync(path.join(仓库, r), "utf8"))));
   const 名 = /(perm|role|visib|scope|guard|rules|permissions)/i;
   const 包根 = path.join(源根, "packs");
-  const 目录们 = [path.join(源根, "lib/enterprise"), ...fs.readdirSync(包根).map((n) => path.join(包根, n, "lib")).filter((d) => fs.existsSync(d))];
+  const 目录们 = [path.join(源根, "lib/enterprise"), path.join(源根, "lib/biz-core"), path.join(源根, "lib/project-core"), path.join(源根, "lib/flows"), ...fs.readdirSync(包根).map((n) => path.join(包根, n, "lib")).filter((d) => fs.existsSync(d))];
   for (const 目录 of 目录们) for (const n of fs.readdirSync(目录)) if (n.endsWith(".ts") && 名.test(n)) 集.add(相对(path.join(目录, n)));
   for (const f of [path.join(源根, "lib/auth.ts"), path.join(源根, "lib/team-scope.ts"), path.join(源根, "lib/scope-sql.ts")]) if (fs.existsSync(f)) 集.add(相对(f));
   return [...集].sort();
@@ -152,6 +152,11 @@ function 生成() {
   const 临时目录 = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "perm-gen-"));
   const 临时 = path.join(临时目录, "raw.json");
   const 收尾 = () => fs.rmSync(临时目录, { recursive: true, force: true }); // process.exit 不走 finally：每个出口前都先删
+  // 本机直接起会和打包、类型检查撞在一起把内存占满：没经过排队脚本的，自己转去排队（CI 和别的机器没有这个脚本，照旧直接跑）
+  const 排队 = path.join(process.env.HOME ?? "", "Opensource_CRM/.claude/skills/crm-start/scripts/test-slot.sh");
+  if (!process.env.CI && !process.env.TEST_SLOT_HELD && fs.existsSync(排队)) {
+    process.exit(spawnSync("zsh", [排队, "vitest", "--", process.execPath, ...process.argv.slice(1)], { cwd: 仓库, stdio: "inherit" }).status ?? 1);
+  }
   const 跑 = spawnSync("npx", ["vitest", "run", "tests/permissions/matrix.test.ts", "--reporter=dot"], {
     cwd: 仓库,
     env: { ...process.env, PERM_GEN: 临时 },

@@ -1,5 +1,6 @@
 /** 超时起算：一行换人留痕算不算「别人把它分给他」（从 reply-overdue.ts 拆出，纯函数，规矩见那份文件头） */
-import { 待办痕头, 公海分配痕, 线索公海分配痕, 手动转让痕 } from "@/lib/project/carry-tasks";
+import { 待办痕头 } from "@/lib/project-core/carry-tasks";
+import { 公海分配痕, 线索公海分配痕, 手动转让痕 } from "@/lib/project-core/transfer-log-text";
 
 /** 分配基准 要看的换人留痕几列（ProjectNodeLog kind transfer / pool-claim） */
 export type 换人痕 = { kind: string; userId: string; reason: string | null; fromOwnerId: string | null; toOwnerId: string | null; at: Date };
@@ -32,6 +33,10 @@ export function 算起算(l: 换人痕, 客户换人们: readonly 客户换人[]
 
 /** 两个时刻里晚的：收回时刻已过、提醒还没发的，那次提醒最早也是现在发（T-1815） */
 export const 晚的 = (a: Date, b: Date): Date => (a.getTime() > b.getTime() ? a : b);
+
+/** 多给的那 30 分钟从哪一刻起：那次提醒发过的从它起；没发过 = 勾时存下的、按眼下停表重算的原收回时刻（本）、现在，三者最晚。勾过以后关过接收的，本 会往后挪，存下的不会 */
+export const 加时起 = (约: { remindedAt: Date | null; callbackAt: Date }, 本: Date | null, 现在: Date): Date =>
+  约.remindedAt ?? 晚的(晚的(约.callbackAt, 本 ?? 现在), 现在);
 
 /**
  * 没联系上（T-1815）：从 起（那次提醒发出的时刻，没发过 = 预计发的时刻）再给 30 分钟，几时收回。说明、回执、提醒、首页倒计时都用它，和实际收走同一个算法：

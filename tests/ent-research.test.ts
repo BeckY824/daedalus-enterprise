@@ -18,7 +18,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 
 const 桩 = vi.hoisted(() => {
   const 库 = {
@@ -44,12 +44,12 @@ const 桩 = vi.hoisted(() => {
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/prisma", () => ({ prisma: 桩.库, defaultClient: 桩.库 }));
-vi.mock("@/lib/enterprise/view-as", () => ({ 正在切换视图: async () => 桩.切换视图.v }));
+vi.mock("@/lib/biz-core/view-as", () => ({ 正在切换视图: async () => 桩.切换视图.v }));
 vi.mock("@/lib/team-scope", () => ({ 同事的客户: async () => 桩.同事的.v, 只读话: async () => "这是同事的客户：只能看", 只读客户: async () => false }));
-vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 权限组织: async () => 桩.组织.v }));
+vi.mock("@/lib/biz-core/org", async (原) => ({ ...(await 原<object>()), 权限组织: async () => 桩.组织.v }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 桩.我.v, getCurrentUser: async () => 桩.我.v }));
-vi.mock("@/lib/enterprise/field-perm", () => ({ 字段权限of: async () => (名: string) => (名 === "电话" && 桩.电话藏.v ? "藏" : "改") }));
-vi.mock("@/lib/enterprise/coach-union-phone", () => ({ 兼教练可见号码: async () => null }));
+vi.mock("@/lib/biz-core/field-perm", () => ({ 字段权限of: async () => (名: string) => (名 === "电话" && 桩.电话藏.v ? "藏" : "改") }));
+vi.mock("@/lib/biz-core/coach-union-phone", () => ({ 兼教练可见号码: async () => null }));
 vi.mock("@/lib/research/ent-switch", () => ({ 客户背调开着: async () => 桩.背调开.v, 设客户背调: async () => {}, 背调未开话: "背调未开启" }));
 vi.mock("@/lib/ai-quota", () => ({ consumeUserAiQuota: () => null }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: 桩.记用量 }));
@@ -66,8 +66,8 @@ import { 每人每天背调上限, 占一次, 今天还剩, 锁客户, 客户在
 import { 报告文本 } from "@/lib/research/report";
 import { 收号码, 全文号码换尾号 } from "@/lib/research/full-text-mask";
 import { 客户背调挡, 存企业背调, 最近企业背调, 校真实性, 能发起客户背调, 能首页背调, 背调权限话, type 企业上次背调 } from "@/lib/research/ent-store";
-import { 只读角色话 } from "@/lib/enterprise/permissions";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 只读角色话 } from "@/lib/biz-core/permissions";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 初始状态, 归约 } from "@/lib/research/state";
 import { 背调一次 } from "@/lib/research/stream";
 import { 存背调到客户, 背调价目 } from "@/lib/research/actions";

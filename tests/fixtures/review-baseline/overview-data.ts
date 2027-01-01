@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { 签约归属人 } from "@/lib/contract-owner";
 import { 空显 } from "@/lib/empty-value";
 import { 成员选项, dayjs } from "@/lib/utils";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 带币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
 import type { 币种合计 } from "@/lib/currency";
 

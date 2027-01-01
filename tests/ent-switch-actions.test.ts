@@ -20,9 +20,9 @@ import { 存通讯录凭据 } from "@/lib/enterprise/org-sync";
 import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actions";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 设规则 } from "@/app/(app)/settings/org-actions";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 仅记录用来源 } from "@/lib/project/system-created";
-import { 持有数 } from "@/lib/project/db";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 仅记录用来源 } from "@/lib/project-core/system-created";
+import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 北京日 } from "./helpers/beijing-date";
 
 let 系统: string, 不管设置: string;

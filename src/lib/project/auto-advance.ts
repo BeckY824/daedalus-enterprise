@@ -8,11 +8,11 @@ import { recordAudit, type Actor } from "../audit";
 import { getBusiness } from "../business";
 import { 客户项目按必填推进, 按必填推进详, 带推进, 能改节点 } from "./db";
 import { 查完再写 } from "../check-then-write";
-import { 权限组织 } from "../enterprise/org";
-import { 项目变了重算 } from "../enterprise/cust-status-auto-db";
-import { 生效组织规则 } from "./org-rules-store";
-import { 节点必填 } from "./required";
-import type { 自动推进了 } from "./auto-advance-text";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 项目变了重算 } from "@/lib/biz-core/cust-status-auto-db";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 节点必填 } from "@/lib/biz-core/required";
+import type { 自动推进了 } from "@/lib/project-core/auto-advance-text";
 
 export async function 记自动推进(me: Actor, 项目们: { id: string; name: string; 到: string[] }[]) {
   for (const p of 项目们) {
@@ -64,8 +64,8 @@ export async function 填底价后推进(me: Actor & { role: string }, projectId
  * 新建的 = 这一次刚建的项目（建档、客户页新建项目、线索转化）：指定给了别人也照推（客户项目按必填推进）。
  * 不是企业版、项目模式没开：直接回，不查库。出错不影响客户那边已经存好的
  */
-export async function 客户存了推项目(me: Actor, customerId: string | null | undefined, opt: { 新建的?: string; 沟通?: string } = {}): Promise<自动推进了[]> {
-  if (!customerId) return [];
+export async function 客户存了推项目(me: Actor, customerId: string | null | undefined, opt: { 新建的?: string; 沟通?: string; /** AI 直写的沟通：不代推，由后面那步问一句（T-0662） */ 直写?: boolean } = {}): Promise<自动推进了[]> {
+  if (!customerId || opt.直写) return [];
   try {
     if ((await getBusiness()).projectMode !== true) return [];
     const 推了 = await 客户项目按必填推进(me, customerId, opt);
@@ -73,7 +73,7 @@ export async function 客户存了推项目(me: Actor, customerId: string | null
     await 记自动推进(me, 推了);
     revalidatePath("/projects");
     for (const p of 推了) revalidatePath(`/projects/${p.id}`);
-    // 推了哪几个、推到哪：调用方拿去给人一句提示（记沟通推了节点不能悄悄推，lib/project/auto-advance-text.ts）
+    // 推了哪几个、推到哪：调用方拿去给人一句提示（记沟通推了节点不能悄悄推，lib/project-core/auto-advance-text.ts）
     return 推了;
   } catch (e) {
     console.error("[节点必填] 客户存了之后推项目失败", e);

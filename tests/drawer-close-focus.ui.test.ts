@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -54,7 +55,7 @@ for (const 宽 of [1440, 390]) {
     await 格.click();
     await page.waitForTimeout(900);
     expect(await 格.getAttribute("aria-expanded")).toBe("true");
-    await page.locator(".ant-select-item-option", { hasText: "人民币" }).click();
+    await 选到(page, 格, "人民币");
     await page.getByTitle("人民币").first().waitFor();
     await page.close();
   });

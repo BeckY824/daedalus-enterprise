@@ -18,13 +18,14 @@
  * 做 AES-256-GCM 加密，换了 AUTH_SECRET 旧 key 就解不出来——这是预期行为，
  * 重填一次即可。
  */
+import type { PrismaClient } from "@/generated/prisma";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { prisma } from "./prisma";
 import { readSecret } from "./secret";
 import { 库指纹 } from "./home-cache";
 import { 读通道开着 } from "./read-pool";
-import { 从设置换上待认领起点 } from "./project/pending-claim-start";
-import { 从设置换上交接痕起点 } from "./enterprise/offboard-creator";
+import { 从设置换上待认领起点 } from "@/lib/project-core/pending-claim-start";
+import { 从设置换上交接痕起点 } from "@/lib/offboard-creator";
 
 /**
  * 一格缓存：载入时的库指纹（lib/home-cache 库指纹，-shm 里的 WAL 索引头，任何进程、任何脚本提交都会变）。
@@ -146,6 +147,49 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
     create: { key, value: raw },
   });
   invalidateSettingsCache();
+}
+
+/** 库里此刻的原文，不走缓存；没有这个 key = null */
+export async function 读设置原文(key: string, db: { setting: Pick<PrismaClient["setting"], "findUnique"> } = prisma): Promise<string | null> {
+  return (await db.setting.findUnique({ where: { key } }))?.value ?? null;
+}
+
+/* 下面几个在传进来的库（事务里传 tx）上写原文：不清缓存，事务提交后调用处自己调 invalidateSettingsCache */
+type 设置库 = { setting: PrismaClient["setting"] };
+/** 没有就建、有就盖 */
+export function 存设置原文(db: 设置库, key: string, value: string) {
+  return db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
+}
+/** 没有才建、有就原样留着；回库里现在那一行 */
+export function 没有才存设置原文(db: 设置库, key: string, value: string) {
+  return db.setting.upsert({ where: { key }, update: {}, create: { key, value } });
+}
+/** 只改已有的，没有就抛错 */
+export function 改设置原文(db: 设置库, key: string, value: string) {
+  return db.setting.update({ where: { key }, data: { value } });
+}
+/** 删掉这个 key；没有也不报错，回删了几个 */
+export function 删设置(db: 设置库, key: string) {
+  return db.setting.deleteMany({ where: { key } });
+}
+
+/** 比对后写：只有库里还是读到的那份原文才写成（原文 null = 当时没有这个 key，靠主键撞来判别人刚建过） */
+export async function 比对写设置(key: string, 原文: string | null, 新文: string): Promise<boolean> {
+  const 成 = 原文 == null
+    ? await prisma.setting.create({ data: { key, value: 新文 } }).then(() => true, (e: { code?: string }) => { if (e?.code === "P2002") return false; throw e; }) // 只认撞主键＝别人刚存；锁超时等库错误照常抛
+    : (await prisma.setting.updateMany({ where: { key, value: 原文 }, data: { value: 新文 } })).count === 1;
+  invalidateSettingsCache();
+  return 成;
+}
+
+/** 取走一个 key：回它的原文并删掉；没有、或被别处先取走 = null */
+export async function 取走设置(key: string): Promise<string | null> {
+  const 行 = await prisma.setting.findUnique({ where: { key } });
+  if (!行) return null;
+  const 删 = await prisma.setting.deleteMany({ where: { key } });
+  if (!删.count) return null;
+  invalidateSettingsCache();
+  return 行.value;
 }
 
 /* ---------- 敏感值加解密 ---------- */

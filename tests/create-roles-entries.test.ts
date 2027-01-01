@@ -15,11 +15,11 @@ describe("服务端新建入口都过 新建限角色 这一关", () => {
   });
   it("建档前挡（建档向导、建档只建客户共用）走 不能新建项目话，它按 能新建", () => {
     expect(去注释(读("src/app/(app)/projects/actions.ts"))).toMatch(/不能新建项目话\(me, await 权限组织\(\)\)/);
-    const p = 去注释(读("src/lib/enterprise/permissions.ts"));
+    const p = 去注释(读("src/lib/biz-core/permissions.ts"));
     expect(p).toMatch(/export function 不能新建项目话[\s\S]*?if \(能新建\(me, org\)\) return null;/);
   });
   it("领取不受影响：给客户建项目、load.ts 的 能领 仍按 能新建和领取（1214A p1 起再加 能领公海）", () => {
-    expect(去注释(读("src/lib/enterprise/permissions.ts"))).toMatch(/export function 能给客户建项目[\s\S]*?return 能新建和领取\(me, org\) && !客户只读;/);
+    expect(去注释(读("src/lib/biz-core/permissions.ts"))).toMatch(/export function 能给客户建项目[\s\S]*?return 能新建和领取\(me, org\) && !客户只读;/);
     expect(去注释(读("src/app/(app)/projects/[id]/load.ts"))).toMatch(/const 能领 = !企业 \|\| \(能新建和领取\(me, org\) && 能领公海\(me, org\)\);/);
   });
   it("给客户建项目 / 导入 / 查重领取并自动分配 不引用 新建限角色（照旧放行）", () => {
@@ -72,6 +72,6 @@ describe("关着时逐字不变（71b）：原来没判权限的入口，只认�
     expect(t).toMatch(/被新建限角色拦\(user, await 权限组织\(\)\)\) return \{ ok: false as const, error: 角色不能新建话 \};?\s*const 老入口[\s\S]*?const lead = await prisma\.lead\.findUnique/);
   });
   it("设置页人数 / 名单用 能新建（和服务端同一个函数，开关分别设关 / 开各问一遍）", () => {
-    expect(去注释(读("src/lib/enterprise/permissions.ts"))).toMatch(/export function 打开后不能新建的人们[\s\S]*?能新建\(\{ id \}, 关着\) && !能新建\(\{ id \}, 开着\)/);
+    expect(去注释(读("src/lib/biz-core/permissions.ts"))).toMatch(/export function 打开后不能新建的人们[\s\S]*?能新建\(\{ id \}, 关着\) && !能新建\(\{ id \}, 开着\)/);
   });
 });

@@ -46,7 +46,7 @@ vi.mock("@/lib/llm", async (原) => ({
     剧本.选项们.push(opts);
     if (剧本.延迟毫秒 > 0) await new Promise((r) => setTimeout(r, 剧本.延迟毫秒));
     if (剧本.抛) throw 剧本.抛;
-    const { 当前计量 } = await import("@/lib/enterprise/credit-meter-ctx");
+    const { 当前计量 } = await import("@/lib/credit-meter-ctx");
     const c = 当前计量();
     if (c) { c.token += 剧本.token; c.次数 += 1; }
     return 剧本.回;
@@ -54,11 +54,11 @@ vi.mock("@/lib/llm", async (原) => ({
 }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
-import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
+import { 入账, 余额, 对账 } from "@/lib/biz-core/credit";
+import { 清授权缓存 } from "@/lib/biz-core/credit-meter";
 import { 生成战前速览, 校验速览, 抹联系方式 } from "@/lib/agent/prebrief";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
@@ -204,7 +204,7 @@ describe("战前速览", () => {
   it("计量模式点数不足：回 {ok:false} 人话，不调模型、余额不动", async () => {
     const 前 = await 余额();
     // 先占走大部分余额，只剩 5 点，不够预估的 10 点
-    const { 冻结, 结算 } = await import("@/lib/enterprise/credit");
+    const { 冻结, 结算 } = await import("@/lib/biz-core/credit");
     const 扣 = 前 - 5;
     const f = await 冻结({ 入口: "ai-test", 用户: "占", 点数: 扣, 授权: 基() });
     const 冻id = "冻结id" in f ? f.冻结id : null;

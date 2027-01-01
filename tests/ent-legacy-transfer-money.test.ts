@@ -11,8 +11,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 罐.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
-vi.mock("@/lib/enterprise/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/view-as")>();
+vi.mock("@/lib/biz-core/view-as", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
   return { ...m, 视图写拦: async (动作?: string) => { if (罐.视图) throw new m.视图只读错误(); return m.视图写拦(动作); } };
 });
 
@@ -21,23 +21,23 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 字典of } from "@/lib/project/nodes";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 字典of } from "@/lib/project-core/nodes";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db";
 import { 存项目底价, 补底价键 } from "@/packs/finance/lib/commission-db";
 import { 标提成已线下结清 } from "@/packs/finance/lib/commission-offline";
 import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 改按人提成比例 } from "@/packs/finance/ui/projects/commission-actions";
-import { 是导入项目, 导入项目ids } from "@/lib/project/imported-db";
-import { 未填签约日期条件 } from "@/lib/project/sign-date";
-import { 首页卡条件 } from "@/lib/project/home-cards";
+import { 是导入项目, 导入项目ids } from "@/lib/project-core/imported-db";
+import { 未填签约日期条件 } from "@/lib/project-core/sign-date";
+import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 数没填签约两类 } from "@/lib/project/home-cards-db";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 一段合计, 留痕转化数 } from "@/lib/review/metrics";
-import { 点评进展种类 } from "@/lib/enterprise/review-progress-notice";
+import { 点评进展种类 } from "@/lib/biz-core/review-progress-notice";
 import { 发起划转, 撤回划转, 批准划转, 待我审的划转, 读划转状态 } from "@/lib/enterprise/legacy-transfer";
 import { beijingDay } from "@/lib/business-clock";
 import { 申请划转, 批准划转申请 } from "@/app/(app)/projects/legacy-actions";

@@ -12,16 +12,16 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 
 // 企业版的业务配置固定是项目模式，老式线索转客户平时整个挡着；这里放开那道挡，核它里面的判法
-vi.mock("@/lib/enterprise/project-only", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/project-only")>();
+vi.mock("@/lib/biz-core/project-only", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/project-only")>();
   return { ...m, 只用项目挡老入口: async (x: "线索") => (mocks.老入口开 ? null : m.只用项目挡老入口(x)) };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { saveCustomer, patchCustomer, assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { convertLead } from "@/app/(app)/leads/actions";
@@ -29,7 +29,7 @@ import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 执行合并 } from "@/lib/enterprise/customer-merge";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
-import { 老线索转项目, 忘掉转项目 } from "@/lib/enterprise/lead-to-project";
+import { 老线索转项目, 忘掉转项目 } from "@/lib/flows/lead-to-project";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接客户 } from "./helpers/offboard-auto-confirm";
 

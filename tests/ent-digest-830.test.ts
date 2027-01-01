@@ -16,9 +16,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒, 钟上交接挂起兜底, 过了三态提醒时刻, 三态提醒时刻, 三态提醒水位键, 交接兜底水位键 } from "@/lib/enterprise/tri-state-notice";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 

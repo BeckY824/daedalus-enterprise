@@ -15,13 +15,13 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 项目现在, 项目一段, 节点格并入线索验证, 线索节点并入线索验证, type 线索节点格 } from "@/packs/board/ui/overview/project-stats";
 import { 读挪动清单, 确认挪动潜客培育 } from "@/app/(app)/settings/nurture-hide-actions";
-import { 沟通挂潜客培育 } from "@/lib/project/nurture";
-import { 分配方式叫法 } from "@/lib/enterprise/dict";
+import { 沟通挂潜客培育 } from "@/lib/biz-core/nurture";
+import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 开关of } from "@/lib/enterprise/switch-table";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

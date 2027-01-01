@@ -20,14 +20,14 @@ vi.mock("@/generated/prisma", async (原) => {
   return { ...m, PrismaClient: 记数Client };
 });
 import { 都等齐, 是连接探测 } from "./query-log";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 固定实际提成, 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 移出组员 } from "@/lib/project/db";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 清能力缓存 } from "@/lib/capability-store";
 import { 钱表收到项目 } from "@/packs/finance/lib/agent/commission-unfixed";
 import { TOOLS } from "@/lib/agent/tools";

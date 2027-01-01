@@ -11,9 +11,9 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import { writeFileSync } from "node:fs";
-import { 算客户状态, 客户状态id, type 算状态的项目, type 客户状态序号 } from "@/lib/enterprise/cust-status-auto";
-import { 企业版字典, 本套名, 是交付 } from "@/lib/project/stage-dict";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 算客户状态, 客户状态id, type 算状态的项目, type 客户状态序号 } from "@/lib/biz-core/cust-status-auto";
+import { 企业版字典, 本套名, 是交付 } from "@/lib/project-core/stage-dict";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 
 const [库, 出] = process.argv.slice(2);
 if (!库 || !出) {

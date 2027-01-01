@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); }, redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
@@ -16,17 +16,17 @@ vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 有账不能退话, 合同锁退话 } from "@/lib/project/node-back-gate";
-import { 隐藏潜客培育不能进 } from "@/lib/project/db";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 隐藏潜客培育不能进 } from "@/lib/project-core/db";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 取项目补画像记录们, 取撤销现况 } from "@/lib/project/profile-receipts";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 推进下一步 } from "@/lib/project/profile-undo-hint";
+import { 推进下一步 } from "@/lib/project-core/profile-undo-hint";
 import { 上一步节点 } from "@/lib/project/node-back";
-import { 企业版字典 } from "@/lib/project/nodes";
+import { 企业版字典 } from "@/lib/project-core/nodes";
 
 /** 节点卡「更多」里「退回上一步」退到哪：只退同一大阶段的前一个节点 */
 describe("退回上一步退到哪", () => {

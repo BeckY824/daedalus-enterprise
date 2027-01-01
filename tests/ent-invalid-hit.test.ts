@@ -10,13 +10,20 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), ...(mocks.关项目 ? { projectMode: false } : {}) }) }; });
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
+/** 查完「能恢复」之后、真去恢复之前，别人先动了手 */
+const 抢先 = vi.hoisted(() => ({ 做: null as null | (() => Promise<unknown>) }));
+vi.mock("@/app/(app)/pool/actions", async (orig) => {
+  const 真 = await orig<typeof import("@/app/(app)/pool/actions")>();
+  return { ...真, 恢复有效客户: async (...a: Parameters<typeof 真.恢复有效客户>) => { await 抢先.做?.(); return 真.恢复有效客户(...a); } };
+});
+
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 查号码, 恢复无效并重查 } from "@/app/(app)/customers/number-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 查重提示 } from "@/lib/enterprise/contact-format";
+import { 查重提示 } from "@/lib/biz-core/contact-format";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 
 let 管: string, 销: string, 另: string, 客户id: string;
@@ -113,31 +120,28 @@ describe("恢复无效并重查", () => {
 
   it("两人同时点：后到的恢复 0 个，提示「已被别人恢复」、不说「已恢复」", async () => {
     当(管, "老板", "ADMIN");
-    // 查重可恢复 那一刻还是无效、动手前被别人恢复了：让第一次 updateMany 先落空
-    const 原 = prisma.customer.updateMany.bind(prisma.customer);
-    const 桩 = vi.spyOn(prisma.customer, "updateMany").mockImplementationOnce((async () => { await 原({ where: { id: 客户id }, data: { poolInvalidAt: null } }); return { count: 0 }; }) as never);
+    // 查重可恢复 那一刻还是无效、动手前被别人恢复了：恢复那笔事务开始之前先改掉
+    抢先.做 = () => prisma.customer.updateMany({ where: { id: 客户id }, data: { poolInvalidAt: null } });
     try {
       const r = await 恢复无效并重查("手机号", 号);
       expect(r).toMatchObject({ ok: true, 已不在: true, 提示: 查重提示.被别人恢复了 });
       expect(r.ok && r.提示).not.toContain("已恢复成");
-    } finally { 桩.mockRestore(); }
+    } finally { 抢先.做 = null; }
   });
 
   it("两人同时点、且客户在两次之间被领走：不说公海待捞，用查重自己的那句（Z6 r6 可改3）", async () => {
     当(管, "老板", "ADMIN");
-    const 原 = prisma.customer.updateMany.bind(prisma.customer);
-    const 桩 = vi.spyOn(prisma.customer, "updateMany").mockImplementationOnce((async () => {
-      await 原({ where: { id: 客户id }, data: { poolInvalidAt: null, salesOwnerId: 销 } });
+    抢先.做 = async () => {
+      await prisma.customer.updateMany({ where: { id: 客户id }, data: { poolInvalidAt: null, salesOwnerId: 销 } });
       await prisma.customerPool.deleteMany({ where: { customerId: 客户id } });
-      return { count: 0 };
-    }) as never);
+    };
     try {
       const r = await 恢复无效并重查("手机号", 号);
       expect(r).toMatchObject({ ok: true, 已不在: true });
       expect(r.ok && r.查.ok && r.查.状态).not.toBe("公海待捞");
       expect(r.ok && r.提示).not.toBe(查重提示.被别人恢复了);
       expect(r.ok && r.提示).toBe(r.ok && r.查.ok ? r.查.提示 : "");
-    } finally { 桩.mockRestore(); }
+    } finally { 抢先.做 = null; }
   });
 
   it("非项目模式：查号码不摆恢复键，恢复无效并重查也不动手", async () => {

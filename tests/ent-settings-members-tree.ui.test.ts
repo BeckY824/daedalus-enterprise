@@ -2,6 +2,7 @@
  * 设置 → 成员与部门（单 3）：左部门树（带人数，点部门筛右表）+ 一张成员表 + 右侧抽屉 + 勾选批量条。
  * 写入全走现有 设成员 / 设只看某人（这里是桩，只看调用参数和界面反馈）；窄屏树收成下拉、表不横滚。
  */
+import { 点到, 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
@@ -33,8 +34,7 @@ const 开 = async (w = 1366) => {
 };
 const 行数 = (page: Page) => page.locator(".member-table tr.ant-table-row").count();
 const 选项 = async (page: Page, 锚: string, 字: string) => {
-  await page.locator(`[data-set-id="${锚}"]`).first().click();
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: 字 }).first().click();
+  await (锚.startsWith("member.batch.") ? 点到 : 选到)(page, page.locator(`[data-set-id="${锚}"]`).first(), 字);
 };
 const 看停用 = (page: Page) => 选项(page, "member.status_filter", "已停用");
 const 设成员调用 = async (page: Page) => (await 调用们(page)).filter(([n]) => n === "设成员");
@@ -255,7 +255,7 @@ describe("批量改接收设置", () => {
         const 层 = await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").boundingBox();
         expect(层!.x, "下拉左边在视口内").toBeGreaterThanOrEqual(0);
         expect(层!.x + 层!.width, "下拉右边在视口内").toBeLessThanOrEqual(w);
-        await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: "关闭「接收新线索」" }).click();
+        await 点到(page, page.locator('[data-set-id="member.batch.receive"]').first(), "关闭「接收新线索」");
         const 是 = page.getByRole("button", { name: "确定关闭" });
         await 是.waitFor();
         await page.waitForFunction(() => !document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)"), undefined, { timeout: 3000 }); // 下拉收起，不压在后果框上

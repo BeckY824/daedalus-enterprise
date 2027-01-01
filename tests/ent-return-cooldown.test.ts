@@ -6,9 +6,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   补认导入入池, 导入对时毫秒, 导入入池理由, 冷却挡, 冷却提示, 解析冷却设置, 默认冷却设置, 领客户项目应留公海, 客户留痕转事件, 项目留痕转事件,
   type 冷却设置, type 收回事件,
-} from "@/lib/enterprise/return-cooldown";
-import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+} from "@/lib/biz-core/return-cooldown";
+import { 还在冷却 } from "@/lib/biz-core/pool-cooldown";
+import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 
 const 天 = 86400_000;
 const 北京偏移 = 8 * 3600_000;

@@ -10,9 +10,9 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 数没填签约两类 } from "@/lib/project/home-cards-db";
-import { 统计起算key } from "@/lib/enterprise/stats-start-pure";
+import { 统计起算key } from "@/lib/biz-core/stats-start-pure";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 let 管: 人, 甲: 人, 客户: string;
@@ -87,7 +87,7 @@ describe("274-2 本月赢单那一支不数公海要去掉：在公海、负责�
 
 describe("274-3 读签约日期Action：看不到的项目读不到日期", () => {
   it("别人名下的项目：非负责人销售读到 日期 null、没有进订单记录；负责人能读到", async () => {
-    const { 读签约日期Action } = await import("@/app/(app)/projects/sign-date-actions");
+    const { 读签约日期Action } = await import("@/actions/sign-date-actions");
     const 乙 = await 造人("s2", "测试销售乙", "SALES", "sales");
     const id = await 建("甲的有日期订单", "2001-05-03");
     await 留痕(id);

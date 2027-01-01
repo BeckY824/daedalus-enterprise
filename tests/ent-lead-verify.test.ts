@@ -15,13 +15,11 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改节点, 放回公海 } from "@/lib/project/db";
 import { 判MQL } from "@/lib/project/mql";
-import {
-  销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 读线索验证, 待我复核的, 实际待, 验证结果叫法,
-} from "@/lib/project/lead-verify";
-import { 本月加额, 配额of, 月份 } from "@/lib/enterprise/lead-assign";
-import { 待补数们 } from "@/lib/enterprise/invalid-makeup";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 读线索验证, 待我复核的, 验证结果叫法 } from "@/lib/project/lead-verify"; import { 实际待 } from "@/lib/biz-core/lead-verify-route";
+import { 本月加额, 配额of, 月份 } from "@/lib/biz-core/lead-assign";
+import { 待补数们 } from "@/lib/biz-core/invalid-makeup";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 市场成员key } from "@/lib/biz-core/market";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
@@ -117,8 +115,8 @@ describe("企业版线索有效性验证", () => {
     });
 
     it("无效原因字数上限（M-节点-03）：字典空着自由写时默认不设，很长也收；管理员设了才拦", async () => {
-      const { 默认组织规则 } = await import("@/lib/project/org-rules");
-      const { 企业字典 } = await import("@/lib/enterprise/dict");
+      const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
+      const { 企业字典 } = await import("@/lib/biz-core/dict");
       await 企业字典("invalid");
       await prisma.entDictItem.updateMany({ where: { kind: "invalid" }, data: { active: false } });
       const 长 = "长".repeat(500);

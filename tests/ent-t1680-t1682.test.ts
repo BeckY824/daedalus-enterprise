@@ -11,7 +11,7 @@ vi.mock("@/lib/enterprise-import/apply", async (o) => ({ ...(await o<object>()),
 
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 写一批 } from "@/lib/enterprise-import/apply";
 import { 正式导入一段 } from "@/app/(app)/settings/enterprise-import-actions";

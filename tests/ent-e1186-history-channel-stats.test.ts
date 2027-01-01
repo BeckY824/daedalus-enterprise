@@ -17,13 +17,13 @@ vi.mock("@/packs/channels/ui/ChannelsView", () => ({ default: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { getBusiness } from "@/lib/business";
 import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import Page from "@/app/(app)/channels/page";
 import { readFileSync } from "node:fs";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
-import { 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
+import { 渠道不进分组统计 } from "@/lib/biz-core/channel-main-core";
 import { 可选渠道条件 } from "@/lib/enterprise/channel-main";
 
 let 老板 = "";

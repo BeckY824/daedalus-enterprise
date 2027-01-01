@@ -13,8 +13,8 @@ import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings"
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 钟上三态提醒, 钟上交接挂起兜底, 交接兜底水位键 } from "@/lib/enterprise/tri-state-notice";
 import { 离职交接中的 } from "@/lib/enterprise/tri-state-db";
-import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
-import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 待交接理由 } from "@/lib/biz-core/tri-state-quota";
+import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { beijingDay, businessValueOf } from "@/lib/business-clock";
 
 let 系统: string, 离职: string, 接手: string;

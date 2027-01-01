@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { Select } from "antd";
 import { Field } from "@/components/ProposalCardParts";
-import { 计划可选项目 } from "@/app/(app)/dashboard/plan-target-actions";
+import { 计划可选项目 } from "@/actions/plan-target-actions";
 
 export default function PlanProjectPick({ customerId, value, onChange, onBlocked, 改期 }: { /** 卡上改期标记指的项目：选的就是它时不摆这句，由改期那一行说 */ 改期?: string; customerId: string; value?: string; onChange: (id: string | undefined) => void; /** 有进行中项目但都不是我负责的：true（卡上确认按钮要灰） */ onBlocked?: (挡: boolean) => void }) {
   const [项目们, set项目们] = useState<{ id: string; name: string; 原下一步文字?: string; 原下一步没日子?: true }[]>([]);

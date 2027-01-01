@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import yaml from "js-yaml";
 
 // 守门：ci.yml 里的分片写死处不能和仓库实际脱节（新加 e2e-ent 用例悄悄不跑、改片数漏改一处）
@@ -39,12 +40,46 @@ describe("ci.yml 分片守卫", () => {
     const 先排 = wf.jobs["unit-first"];
     expect(先排.needs).toBe(wf.jobs.unit.needs);
     expect(先排.if).toBe("${{ !cancelled() }}");
-    for (const j of ["e2e-web-ent", "e2e-ent-flow", "e2e-layout"]) {
+    for (const j of ["e2e-web-ent-build", "e2e-ent-flow", "e2e-layout"]) {
       expect(wf.jobs[j].needs, j).toBe("unit-first");
       expect(wf.jobs[j].if, j).toBe("${{ !cancelled() && needs.unit-first.outputs.reuse != 'true' }}"); // 单测范围红了也照跑，别被跳过
     }
     for (const j of ["lint", "gitleaks"]) expect(wf.jobs[j].needs, j).toBeUndefined();
     for (const j of ["perf", "perf-b"]) expect(wf.jobs[j].needs, j).toBe("select");
+  });
+
+  it("网页·企业版开：next build 只在打包任务跑一次，六片下载产物直接起服务；打包红了六片不跑、E2E 汇总红", () => {
+    type 步 = { run?: string; uses?: string; with?: Record<string, string>; env?: Record<string, string> };
+    const 打包 = wf.jobs["e2e-web-ent-build"], 片 = wf.jobs["e2e-web-ent"];
+    expect(打包.strategy).toBeUndefined();
+    expect(打包.container).toEqual(片.container); // 产物里有绝对路径，两边得在同一种机器上
+    expect(打包.env).toEqual(片.env);
+    const 打 = (打包.steps as 步[]).find((x) => x.run?.includes("scripts/ci/e2e-build.ts"))!;
+    const 跑 = (片.steps as 步[]).find((x) => x.run?.includes("playwright test"))!;
+    expect(跑.env).toEqual({ ...打.env, E2E_PREBUILT: "1" });
+    expect((打包.steps as 步[]).some((x) => x.run?.includes("--exclude=.next/cache"))).toBe(true);
+    const 传 = (打包.steps as 步[]).find((x) => x.uses?.startsWith("actions/upload-artifact"))!.with!;
+    const 下 = (片.steps as 步[]).find((x) => x.uses?.startsWith("actions/download-artifact"))!.with!;
+    expect(下.name).toBe(传.name);
+    expect(JSON.stringify(片.steps)).not.toContain(".next/cache");
+    expect(JSON.stringify(打包.steps)).toContain(".next/cache");
+    expect(片.needs).toEqual(["unit-first", "e2e-web-ent-build"]);
+    expect(片.if).toBe("${{ !cancelled() && needs.unit-first.outputs.reuse != 'true' && needs.e2e-web-ent-build.result == 'success' }}");
+    expect(wf.jobs.e2e.needs).toContain("e2e-web-ent-build");
+    expect(wf.jobs.e2e.steps[0].run).toContain(`[ "\${{ needs.e2e-web-ent-build.result }}" = success ]`);
+  });
+
+  it.each([["", true], ["1", false]])("playwright.config：E2E_PREBUILT=%j 时起服务命令带不带打包 = %s", async (值, 带) => {
+    vi.stubEnv("E2E_PROD", "1");
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    vi.stubEnv("E2E_PREBUILT", 值);
+    vi.resetModules();
+    const { default: config } = await import("../playwright.config");
+    const 命令 = (config.webServer as { command: string }).command;
+    vi.unstubAllEnvs();
+    expect(命令.includes("next build")).toBe(带);
+    expect(命令).toContain("e2e/global-setup.ts");
+    expect(命令).toContain("next start");
   });
 
   it.each([["perf", "perf-retry", "A", 300], ["perf-b", "perf-b-retry", "B", 400]])("速度闸门 %s：第一台超线给出 red，重测只在 red 时跑、同机比前后，E2E 汇总该跑没跑也算红", (第一, 重, 档, 线) => {
@@ -64,8 +99,20 @@ describe("ci.yml 分片守卫", () => {
     expect(重测).toContain(`ab-gate.mjs --base /tmp/base --mode ${档}`);
     expect(重测).not.toMatch(/\|\| rc=|exit 0/); // 不吞退出码
   });
-  it("改过的测试除了拨快 40 天，还要在月末伦敦 18 点（北京已是下月）跑一遍", () => {
+  it("改过的测试拨快 40 天、月末伦敦 18 点（北京已是下月）各跑一遍，分几份和取几份对得上", () => {
     expect(wf.jobs.clock.strategy.matrix.days).toEqual([40, "月末"]);
+    const 份 = wf.jobs.clock.strategy.matrix.part.length;
+    expect(wf.jobs.clock.strategy.matrix.part).toEqual(Array.from({ length: 份 }, (_, i) => i + 1));
+    const 步: { id?: string; if?: string; run?: string; env?: Record<string, string> }[] = wf.jobs.clock.steps;
+    const 拨 = 步.find((x) => x.run?.includes("clock-chunks.sh"))!;
+    expect(拨.env?.CLOCK_HOUR).toBe("${{ matrix.days == 0 && '23' || '' }}"); // 只有 0 这档定点
+    // 挑文件要用 typescript：排在 npm ci 之后；挑完一份不剩就不拨钟
+    const 序 = (f: (x: (typeof 步)[number]) => boolean) => 步.findIndex(f);
+    const 挑 = 序((x) => x.id === "pick");
+    expect(挑).toBeGreaterThan(序((x) => !!x.run?.includes("npm ci")));
+    expect(步[挑].run).toContain("clock-pick.mjs");
+    expect(步[挑].run).toContain(`NR % ${份} == \${{ matrix.part }} % ${份}`); // 份数改了取法没跟上会漏跑
+    expect(拨.if).toBe("steps.pick.outputs.args != ''");
     expect(wf.jobs.check.needs).toContain("clock");
   });
   it("速度闸门第一台：只有「只是页面超线」才转重测、以 0 退出，请求出错和没压成都直接红", () => {
@@ -77,4 +124,17 @@ describe("ci.yml 分片守卫", () => {
     }
     expect(命令数(原文)).toBe(1);
   });
+});
+
+it("拨钟切段：单份估 9 分钟以上的自成一段、时限 22 分钟，其余 13 分钟；一份不少（01-01：一份 14–17 分钟的每次都被掐断）", () => {
+  const sh = fs.readFileSync("scripts/ci/clock-chunks.sh", "utf8");
+  const js = sh.match(/<<'JS'[^\n]*\n([\s\S]*?)\nJS\n/)![1];
+  const 大 = "tests/ent-project-detail.ui.test.ts", 小 = ["tests/ci-workflow-shards.test.ts", "tests/clock-aim.test.ts", "tests/ent-t0814-filled-receipt.ui.test.ts"];
+  const 段 = execFileSync("node", ["-", 大, ...小], { input: js, encoding: "utf8" }).trim().split("\n").map((l) => l.split(" "));
+  expect(段.flatMap((x) => x.slice(1)).sort()).toEqual([大, ...小].sort());
+  for (const [限, ...份] of 段) expect(限).toBe(份.includes(大) ? "1320" : "780");
+  expect(段.find((x) => x.includes(大))!.filter((f) => f.endsWith(".ui.test.ts"))).toEqual([大]);
+  expect(sh).toContain('timeout -k 20 "$cap"');
+  expect(sh).toContain('[ "$rc" -eq 0 ] || bad=1'); // 超时（124）也算红
+  expect(sh.trimEnd().endsWith('exit "$bad"')).toBe(true);
 });

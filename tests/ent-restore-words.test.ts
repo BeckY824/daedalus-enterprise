@@ -2,8 +2,8 @@
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "小王", email: "s1", role: "SALES", title: "", avatar: null }, 查坏: false }));
-vi.mock("@/lib/enterprise/follow-next-step", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/follow-next-step")>();
+vi.mock("@/lib/biz-core/follow-next-step", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/follow-next-step")>();
   return { ...m, 恢复后下一步空着: async (id: string) => { if (mocks.查坏) throw new Error("库忙"); return m.恢复后下一步空着(id); } };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -16,7 +16,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 记项目沟通Action, 删项目沟通 } from "@/app/(app)/projects/actions";
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
 import { 标已删联系人 } from "@/lib/enterprise/follow-contact-gone";

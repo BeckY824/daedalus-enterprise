@@ -4,14 +4,14 @@
  * 页面读不到的（看不到的项目、转向、只给名、隔级 / 别线只给本人、冷却收起、公海打码）这里一样。
  * 只读；不进任何跟进时间、次数的统计。没有进程 = 返回 null，各调用处给模型的内容和原来一字不差。
  */
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
 import { dayjs } from "@/lib/utils";
 import { SOURCE_TOTAL_BUDGET } from "@/lib/ai-context";
 import { 批读进程, 批数进程 } from "@/app/(app)/projects/[id]/load-process";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 
 /** 一次工具结果里所有项目合计最多给几条、每条几个字 */
 export const 进程条数上限 = 5;

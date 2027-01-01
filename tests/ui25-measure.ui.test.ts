@@ -22,7 +22,7 @@ const 桩: Plugin = { name: "ui25", setup(b) {
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/pick$/, "export const 搜客户=async()=>[{id:'x1',name:'某某客户',附注:null},{id:'x2',name:'某某集团二',附注:'乙'}];");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
@@ -42,7 +42,7 @@ const 打包 = async (contents: string) => (await build({ stdin: { contents, loa
 beforeAll(async () => {
   流包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import ProjectStages from '@/app/(app)/projects/[id]/ProjectStages';import {字典of} from '@/lib/project/stage-dict';
+    import ProjectStages from '@/app/(app)/projects/[id]/ProjectStages';import {字典of} from '@/lib/project-core/stage-dict';
     window.__render=(参)=>{const 典=字典of(true,{商机:[参.阶段名??'商机赢单赢得很长啊啊啊',null]});
       createRoot(document.getElementById('root')).render(<App><div id="box" style={{padding:'0 16px'}}>
       <div className="proj-stage-head"><ProjectStages 字典={典} 所在阶段="商机" 所在进程={典.节点们.商机[1]} 成功交付={false} 结局={null} 不摆阶段页签 停留天数={参.天} 动作={()=><button className="ant-btn">完成节点</button>} /></div></div></App>)};`);

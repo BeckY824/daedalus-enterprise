@@ -5,7 +5,7 @@ import type { RefObject } from "react";
 import type { 稿 } from "./ProjectWizard";
 import * as 项目动作 from "../actions";
 import { 记项目沟通一次 } from "../../customers/[id]/project-actions";
-import { 北京墙钟转时刻, 指定回复文字 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻, 指定回复文字 } from "@/lib/project-core/time-fields";
 
 /** 提交号：同一张表单重试一直用它（存在草稿里，关了再开也认得）。不用 randomUUID：http 局域网部署没有 */
 export const 新提交号 = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
@@ -45,6 +45,13 @@ export function 还原老带(o: 稿): 稿 {
   return { ...o, 项目, 老带: undefined };
 }
 
+/** 撤掉带进来的姓名职位、换回本人点之前填的；带进来以后人改过的那格不动 */
+export function 还原换带(o: 稿): 稿 {
+  if (!o.换带) return o;
+  const { 带, 原 } = o.换带, 人 = o.联系人;
+  return { ...o, 换带: undefined, 联系人: { ...人, name: 人.name === 带.name ? 原.name : 人.name, position: 人.position === 带.position ? 原.position : 人.position } };
+}
+
 /** 「只记到现有项目」时人自己填、这次记不了的：替人带上的（项目名、业务线、分配方式）不算；下一步会记；指定回复时间另写 */
 export function 只记沟通时手填的(o: 稿, 起稿: 稿, 带的项目名: string): 稿 {
   const 还 = 还原老带(o);
@@ -65,7 +72,7 @@ export function 剩下的稿(稿面: 稿, 起稿: 稿, 客户名记了: boolean,
     ...起稿,
     ...(项目格 ? { 项目: 项目格.项目, 跟进: { ...起稿.跟进, 节点: 项目格.跟进.节点, 下一步时间: 项目格.跟进.下一步时间 } } : {}), 号码类型: 稿面.号码类型, phone: "",
     客户: 客户名记了 ? { ...稿面.客户, name: "" } : 稿面.客户,
-    联系人: 稿面.联系人, 带过: 稿面.带过, 更多号码: 稿面.更多号码, 客户负责人: 稿面.客户负责人,
+    联系人: 还原换带(稿面).联系人, 带过: 稿面.带过, 更多号码: 稿面.更多号码, 客户负责人: 稿面.客户负责人,
   };
 }
 

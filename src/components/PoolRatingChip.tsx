@@ -6,7 +6,7 @@
 import type { CSSProperties } from "react";
 import { Popover, Tag } from "antd";
 import FilterSelect from "@/components/FilterSelect";
-import type { 级, 依据项 } from "@/lib/enterprise/pool-rating";
+import type { 级, 依据项 } from "@/lib/biz-core/pool-rating";
 
 export type 评级展示 = { 级: 级; 分: number; 理由?: string; 依据: 依据项[]; 先核对: boolean };
 

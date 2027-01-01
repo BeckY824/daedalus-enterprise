@@ -2,6 +2,7 @@
  * 设置 → 功能使用情况（FeatureUsageTab.tsx，T-0741）界面：没给这个 prop（不是系统管理员）网址带 tab 也没有这一栏；
  * 默认 4 周、没人用在最前；能换周数、按状态筛；读失败一句话 + 重试，别的栏照常；390 宽页面不横滚。数据全是编的
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
@@ -74,13 +75,11 @@ for (const w of [390, 1440]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (process.env.T0741_SHOT) await page.locator("[data-testid=feature-usage]").screenshot({ path: `${process.env.T0741_SHOT}/fu-${w}.png` });
 
-      await page.getByRole("combobox", { name: "按状态筛" }).click();
-      await page.locator(".ant-select-item-option", { hasText: "在用" }).click();
+      await 选到(page, page.getByRole("combobox", { name: "按状态筛" }), "在用");
       await page.getByText("共 1 个功能").waitFor();
       expect(await 行(page).count()).toBe(1);
 
-      await page.getByRole("combobox", { name: "看几周" }).click();
-      await page.locator(".ant-select-item-option", { hasText: "最近 8 周" }).click();
+      await 选到(page, page.getByRole("combobox", { name: "看几周" }), "最近 8 周");
       await page.waitForFunction(() => document.querySelectorAll("[data-testid=feature-usage] thead th").length === 10);
       expect((await 调用们(page)).filter(([n]) => n === "查功能使用").map(([, a]) => a)).toEqual([[4], [8]]);
       expect(errors).toEqual([]);

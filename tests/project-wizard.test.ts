@@ -22,8 +22,8 @@ import { resetDb } from "./reset";
 import { 建档向导, 建档只建客户, 删除项目, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { saveCustomer, deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
 import { 规整向导 } from "@/lib/project/wizard";
-import { 建档不能过线索验证 } from "@/lib/project/stage-gates";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期 } from "./helpers/beijing-date";
 import { 补内贸线 } from "./helpers/seed-line";
@@ -321,7 +321,7 @@ describe("只建客户（新建弹窗没开「项目」开关，P-界面-36）",
     expect(f.projectNode).toMatchObject({ projectId: p.id, node: "潜客培育" });
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: r.customerId } })).lastFollowAt).toEqual(f.occurredAt);
     // 潜客培育项目算在推项目：之后在客户页记沟通自动挂上它
-    const { 定沟通挂哪个项目 } = await import("@/lib/project/follow-needs-project");
+    const { 定沟通挂哪个项目 } = await import("@/lib/biz-core/follow-needs-project");
     expect(await 定沟通挂哪个项目(mocks.user as never, r.customerId, null)).toEqual({ ok: true, projectId: p.id, 售后回访: false });
   });
 

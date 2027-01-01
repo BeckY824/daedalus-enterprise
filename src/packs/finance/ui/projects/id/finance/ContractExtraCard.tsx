@@ -8,7 +8,7 @@ import { 看别人时收 } from "@/components/ViewAsContext";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
-import { 合同补充落点 } from "@/lib/project/proof-card";
+import { 合同补充落点 } from "@/lib/biz-core/proof-card";
 import { 连着才刷新 } from "@/lib/refresh-online";
 import { Button, Card, Input, Select, Switch, Typography } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";

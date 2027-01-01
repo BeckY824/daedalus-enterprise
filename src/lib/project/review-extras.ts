@@ -1,11 +1,11 @@
 import type { Prisma } from "@/generated/prisma";
 import type { 分布条 } from "@/lib/stat-types";
-import { 排原因行 } from "@/lib/project/blocker-rules";
+import { 排原因行 } from "@/lib/project-core/blocker-rules";
 import { 原到账编号 } from "./finance-board/origin-no";
-import type { 组织规则 } from "./org-rules";
-import { 节点超时天数, 超时回收在跑 } from "./timeout";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
+import { 节点超时天数, 超时回收在跑 } from "@/lib/project-core/timeout";
 import { 不催回款, 算回款 } from "./payment-sum";
-import { 本套名, type 阶段字典 } from "./stage-dict";
+import { 本套名, type 阶段字典 } from "@/lib/project-core/stage-dict";
 
 /**
  * 复盘页（企业版按项目）11-01 版式融合后多出来的几块：任务页签下的「回收提醒」、沟通页签旁的「还没沟通过的项目」、

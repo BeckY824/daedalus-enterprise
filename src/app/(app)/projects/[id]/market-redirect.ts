@@ -1,4 +1,4 @@
-import { 单名打过码 } from "@/lib/enterprise/name-mask";
+import { 单名打过码 } from "@/lib/biz-core/name-mask";
 
 /** 名字带号码、看的人要打码：地址栏里只用号码以外最长的那一段搜（原名的子串，照样搜得到那一行） */
 export async function 市场转向地址(me: { id: string }, p: { id: string; name: string }): Promise<string> {

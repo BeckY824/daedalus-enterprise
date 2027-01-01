@@ -25,8 +25,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 const 只读 = "ua_ro"; // admin
@@ -128,8 +128,8 @@ describe("数据层写：兼销售 / 销管按并集放行自己负责的", () =
 
 describe("3.1b 审后必改 2：设了业务线的兼销管（aml）按普通销管写，读并入本线", () => {
   it("转实线下属的项目：数据层能改（和权限层 能转让项目 一致）；线外、虚线下属的不能改", async () => {
-    const { 读组织 } = await import("@/lib/enterprise/org");
-    const { 能转让项目 } = await import("@/lib/enterprise/permissions");
+    const { 读组织 } = await import("@/lib/biz-core/org");
+    const { 能转让项目 } = await import("@/lib/biz-core/permissions");
     const org = await 读组织();
     expect(能转让项目({ id: 线管 }, { ownerId: 线下 }, org)).toBe(true);
     await 作为(线管, () => 改名(项目.线下.id, "改了-线下"));
@@ -153,8 +153,8 @@ describe("3.1b 审后建议：设线兼销管，实线下属但不在本线（�
     await raw.entMember.create({ data: { userId: 下内, bizRole: "sales", line: "内贸", managerId: 线管 } });
     忘掉企业版范围();
     const 内项 = await 项("下属内贸", 下内);
-    const { 读组织 } = await import("@/lib/enterprise/org");
-    const { 能转让项目 } = await import("@/lib/enterprise/permissions");
+    const { 读组织 } = await import("@/lib/biz-core/org");
+    const { 能转让项目 } = await import("@/lib/biz-core/permissions");
     const org = await 读组织();
     expect((await 作为(线管, () => prisma.project.findMany({ select: { id: true } }))).map((x) => x.id)).toContain(内项.id);
     await expect(作为(线管, () => 改名(内项.id, "x"))).rejects.toThrow();

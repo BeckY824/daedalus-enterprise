@@ -2,7 +2,7 @@
  * 新建线索后「待分配」（2026-11-01 清单 A7 / A10）：项目建好留在新线索、没有负责人，等市场管理 / 销售管理 / 总管理员手动分。
  *
  * Project.ownerId 不能空，待分配时还是建的人占着那一格；awaitAssignAt 记下「从这一刻起待分配」，
- * 新线索列表按它摆成「待分配」，自动分配挑人时不把建的人当现负责人跳过。凡换负责人就清掉（P-转-21，lib/project/owner-write.ts 换负责人）。
+ * 新线索列表按它摆成「待分配」，自动分配挑人时不把建的人当现负责人跳过。凡换负责人就清掉（P-转-21，lib/project-core/owner-write.ts 换负责人）。
  *
  * - 分配方式选自动分配、业务线是「暂不分配」：建好直接待分配，不发提醒（本来就是要等人分）。
  *   分配方式选「暂不分配」不来这里：建的人自己负责、落在潜客培育（P-转-03、X-90，after-create-assign.ts）
@@ -11,13 +11,14 @@
  * 只有企业版；开关关着什么都不写
  */
 import { 分段查 } from "@/lib/sql-chunk";
+import { 待分配不能动 } from "@/lib/biz-core/await-assign-text";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
-import { 占着待分配 } from "./permissions";
+import { 占着待分配 } from "@/lib/biz-core/permissions";
 import { 发待分配提醒, 满额提醒收件人 } from "./lead-full-notice";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 export async function 标待分配(
   projectId: string,
@@ -53,7 +54,7 @@ export async function 待分配占着(db: Prisma.TransactionClient | typeof pris
 export function 待分配占位(me: { id: string }, p: { ownerId: string; awaitAssignAt?: Date | null; pooledAt?: Date | null }): boolean {
   return 占着待分配(me, p);
 }
-export const 待分配不能动 = "这条新线索在等分配，你只是先占着负责人一格：能看、能改字段，判定、推进、删除要等分给负责人以后";
+export { 待分配不能动 };
 /** 待分配占位人发起客户转让被拦时的原因话（12-01 清单第 3 项） */
 export const 待分配不能转让 = "这位客户下有你先占着的待分配新线索，分给负责人以前不能转让这位客户";
 /** 接手人确认时被拦：原负责人还占着待分配新线索 */

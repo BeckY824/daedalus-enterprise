@@ -3,9 +3,9 @@ import { 包库 } from "@/lib/pack-db";
 import { 分片 } from "@/lib/sql-chunk";
 import { 照限定, 财务板块写 } from "@/lib/team-scope";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import type { 指定人岗位 } from "@/lib/enterprise/finance-people-core";
-import type { 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 指定人岗位 } from "@/lib/biz-core/finance-people-core";
+import type { 谁 } from "@/lib/biz-core/permissions";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 const prisma = 包库("财务");
 

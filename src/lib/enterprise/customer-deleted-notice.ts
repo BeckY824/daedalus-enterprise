@@ -6,8 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 看已删, 回收站保留天数 } from "./soft-delete-core";
-import { 客户显名, 显名列 } from "./customer-title";
+import { 看已删, 回收站保留天数 } from "@/lib/biz-core/soft-delete-core";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { notify } from "./notify";
 import { 稳 } from "./notice-sources";
 

@@ -1,16 +1,16 @@
 /** 客户转给同事后，本人记的沟通、建的客户照数，同一份造数把回顾、问数、数据页一起比（T-1507）。固定时钟，数据都是编的 */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock("@/lib/project/sign-date-on", async (原) => ({ ...(await 原<object>()), 签约日期开着: () => true }));
+vi.mock("@/lib/project-core/sign-date-on", async (原) => ({ ...(await 原<object>()), 签约日期开着: () => true }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { getBusiness } from "@/lib/business";
 import { TOOLS } from "@/lib/agent/tools";
-import { runQuery, type 签约组成 } from "@/lib/report-run";
-import { 看板的人 } from "@/lib/project/board-member";
+import { runQuery, type 签约组成 } from "@/lib/agent/report-run";
+import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 const 今 = 北京时刻("2000-05-20 10:00");

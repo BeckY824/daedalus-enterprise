@@ -8,6 +8,7 @@
  *
  * 每张表：多于一页的行 → 默认那么多行；换一个每页条数 → 行数跟着变；在后面的页上换每页条数 → 回第一页
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -19,10 +20,10 @@ const plugin: Plugin = { name: "pagesize-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "export default function D(){return null}");
   const 空跑 = "async()=>({ok:true})";
-  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const f=${空跑};export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,listChannelFunnel=f;`);
+  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const f=${空跑};export const setChannelBalanceLine=async()=>({ok:true});export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,listChannelFunnel=f;`);
   // 「我分出去的线索」：60 条
   stub(/^\.\/assign-actions$/, `const f=${空跑};
     export const 分配线索=f,批量自动分配=f,分配候选人=f,项目分配线=f,分配带走的项目=f;
@@ -69,8 +70,7 @@ const 行数 = (page: Page) => page.locator(".ant-table-tbody tr.ant-table-row")
 const 首行 = (page: Page) => page.locator(".ant-table-tbody tr.ant-table-row").first().innerText();
 /** 底部「条/页」下拉选一项 */
 async function 选每页(page: Page, 条: number) {
-  await page.locator(".ant-pagination-options .ant-select").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: `${条} 条/页` }).click();
+  await 选到(page, page.locator(".ant-pagination-options .ant-select"), `${条} 条/页`);
 }
 const 当前页 = (page: Page) => page.locator(".ant-pagination-item-active").innerText();
 

@@ -2,8 +2,8 @@
  * T-1334 丁：记沟通写了客户不做了，存好后提示去标结局。先用宽的词筛，对上的问 AI 看意思；只提示，不自动标、不存结论。
  * 纯函数（客户端也引，不碰库和模型）。送 AI 的只有这条正文（打码），要求只回 {"不做了": true/false}。
  */
-import { 拒绝 } from "./pool-rating";
-import { 打码 } from "./mask-text";
+import { 拒绝 } from "@/lib/biz-core/pool-rating";
+import { 打码 } from "@/lib/biz-core/mask-text";
 
 export const 拒绝超时毫秒 = 8000;
 /** 故意宽：是不是真不做了由 AI 看意思，这里只挡掉一点不沾边的（报价、约时间、发资料）。误中只是多问一次 AI */

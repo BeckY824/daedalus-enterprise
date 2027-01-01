@@ -23,31 +23,31 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { 读照记, 照记key } from "@/lib/enterprise/assign-skip";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
-import { 月份 } from "@/lib/enterprise/lead-assign";
+import { 月份 } from "@/lib/biz-core/lead-assign";
 import { prisma } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key, 本月已分 } from "@/lib/enterprise/lead-assign";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 自动分配不参与key, 本月已分 } from "@/lib/biz-core/lead-assign";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 查重领取, 查重领取框数据, 查重领取复制上一条, 领取, type 查重领取沟通, type 查重领取新项目 } from "@/app/(app)/customers/pool-actions";
 import { 查号码 } from "@/app/(app)/customers/number-actions";
 import { AI建档查重, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 不是市场成员查重领取话, 没撞上公海话, 查重领取口径, 落对接人, 查重领取作废 } from "@/lib/enterprise/dedupe-claim";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 清复制读法限频, 复制读法每分钟上限, 限频话 } from "@/lib/enterprise/copy-hint";
-import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 分配谁能用key } from "@/lib/enterprise/assign-use";
-import { 原负责人不能领回提示, 自己退回公海AI话 } from "@/lib/enterprise/pool-rules";
+import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
+import { 只看某人键 } from "@/lib/project-core/org-core";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 分配谁能用key } from "@/lib/biz-core/assign-use";
+import { 原负责人不能领回提示, 自己退回公海AI话 } from "@/lib/project-core/pool-rules";
 import { 操作步骤表 } from "@/lib/agent/howto";
 import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 /** pool-actions.ts 里的那句（"use server" 文件不导出常量） */
 const 无效不能领提示 = "标了无效的客户不能领取，要系统管理员先恢复";
-import { 不能领公海话 } from "@/lib/enterprise/permissions";
+import { 不能领公海话 } from "@/lib/biz-core/permissions";
 
 type 人 = { id: string; name: string };
 let 总管: 人, 市场: 人, 甲: 人, 乙: 人;
@@ -161,6 +161,8 @@ describe("新建线索项目（用户 11-19：项目来源以每次新建的为�
     expect(们.filter((p) => p.id === 早 || p.id === 晚).map((p) => [p.ownerId, p.pooledAt])).toEqual([[甲.id, null], [甲.id, null]]);
     const 新项目 = 们.find((p) => p.id !== 早 && p.id !== 晚)!;
     expect(新项目).toMatchObject({ ownerId: 甲.id, creatorId: 市场.id, channelId: 新渠道, contactId: c.王, assignMode: "自动分配", pooledAt: null, bizLine: "内贸", source: "repeat-inquiry" });
+    // 另一渠道从公海带回：来访记一条（T-1629），撞单归属靠它
+    expect((await prisma.entChannelVisit.findMany()).map((v) => [v.customerId, v.channelId, v.channelOwnerId, v.state, v.stuck, v.projectId])).toEqual([[c.id, 新渠道, 总管.id, "公海", false, 新项目.id]]);
     // 市场分给销售：进线索验证（同新线索自动分配）
     expect(新项目.node).toBe("线索验证");
     const 记 = await prisma.entLeadAssign.findMany();
@@ -666,7 +668,7 @@ describe("原负责人回避（用户 11-19：仅对创建人豁免，对其他�
   });
 });
 
-// 判无效待补（11-20，lib/enterprise/invalid-makeup.ts）：查重领取新建线索项目也是新线索自动分配，有待补的先补发，补发不算本月已分
+// 判无效待补（11-20，lib/biz-core/invalid-makeup.ts）：查重领取新建线索项目也是新线索自动分配，有待补的先补发，补发不算本月已分
 describe("查重领取用判无效待补", () => {
   it("乙有内贸待补：补发给乙（本来轮到甲），分配记录 counted=false、待补记用在这条上", async () => {
     await prisma.entLeadMakeup.create({ data: { userId: 乙.id, projectId: "坏线索", line: "内贸" } });

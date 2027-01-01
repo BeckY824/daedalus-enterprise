@@ -15,12 +15,12 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 市场成员key } from "@/lib/biz-core/market";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 页面可自动分配 } from "@/lib/enterprise/cust-auto-assign";
-import { 系统建项目分配方式, 建给自己的分配方式 } from "@/lib/project/self-assign-mode";
+import { 系统建项目分配方式, 建给自己的分配方式 } from "@/lib/biz-core/self-assign-mode";
 
 type 人 = { id: string; name: string };
 let 老板: 人, 市场: 人, 渠运: 人, 部门市场: 人, 销售: 人;

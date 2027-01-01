@@ -4,7 +4,7 @@
  */
 import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 变更卡落点 } from "@/lib/project/contract-card";
-import { 到卡 } from "@/lib/project/proof-card";
+import { 到卡 } from "@/lib/biz-core/proof-card";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -13,30 +13,32 @@ import { 存附件 } from "@/lib/attachments";
 import { 不收说明, 规整文件名, 超限说明, 每条最多 } from "@/lib/attachment-rules";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
-import { 读附言, 附言尾 } from "@/lib/enterprise/reject-reason";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
-import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 能编辑项目, 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 合同写, 凭证写, 看全部 } from "@/lib/team-scope";
 import { 记操作 } from "@/lib/pack-write/notice";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import { 建合同, 改合同 } from "@/lib/pack-write/contract";
+import { 改附件们 } from "@/lib/pack-write/attachment";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 钱没变, 连带提示, 跟着办的事, 看不全提示, 丢单话 } from "@/packs/finance/lib/board/change-guard";
-import { 签订合同已完成, 丢了 } from "@/lib/project/nodes";
-import { 多合同开着 } from "@/lib/project/contracts-switch";
+import { 签订合同已完成, 丢了 } from "@/lib/project-core/nodes";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 能看合同, type 合同操作人 } from "@/lib/project/contracts-db";
-import { 规整合同, 合计合同, 取项目合同金额, 两位, 变成混币, 减款混币话 } from "@/lib/project/contracts";
+import { 规整合同, 合计合同, 取项目合同金额, 两位, 变成混币, 减款混币话 } from "@/lib/project-core/contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 不能发起话, 先撤结算话 } from "@/lib/project/contract-words";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
+import { 不能发起话, 先撤结算话 } from "@/lib/project-core/contract-words";
 import { 调平付款阶段, 后来签过加款 } from "@/packs/finance/lib/board/stage-db";
 import type { 加回标记 } from "@/lib/pack-slots";
 import { 查低价 } from "@/packs/finance/lib/board/price-db";
 import { 按身份写, 按单办, 看不到 } from "@/packs/finance/lib/board/write";
-import { 打得开项目 } from "@/lib/project/finance-board/visible";
-import { 能走, 变更走向, 变更种类们, 金额改过话, type 变更状态 } from "@/lib/project/finance-board/states";
+import { 打得开项目 } from "@/lib/biz-core/visible";
+import { 已取消项目, 能走, 变更走向, 变更种类们, 金额改过话, type 变更状态 } from "@/lib/biz-core/finance-states";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 
 const prisma = 包库("财务");
@@ -55,7 +57,7 @@ type 结果 = { ok: true; id: string; status: 变更状态; 提示?: string[]; �
 
 export { 签订合同已完成, 丢了, 丢单话 };
 
-export const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, result: true, phase: true, node: true, settleStatus: true, ...合同格列, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } satisfies Prisma.ProjectSelect;
+export const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, result: true, exceptionCategoryId: true, phase: true, node: true, settleStatus: true, ...合同格列, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } satisfies Prisma.ProjectSelect;
 export type 项目 = Prisma.ProjectGetPayload<{ select: typeof 项目选 }>;
 export const 看项目 = (p: 项目) => ({ ...p, 已加入: p.members.map((m) => m.userId) });
 
@@ -142,7 +144,7 @@ export async function 发起变更(me: 合同操作人, projectId: string, x: �
       // 同样要在补主合同之前比参考底价（拒绝了一行不写）
       const 低虚 = await 查低价(tx, p.id, 合计合同(改后合同们([虚], { id: "new", kind, contractId: "", projectId: p.id, newAmount: 新?.amount ?? null, newCurrency: 新?.currency ?? null }), p).分币种, 合计合同([虚], p).分币种);
       if (低虚) return 拒(低虚);
-      const 补 = await tx.entProjectContract.create({ data: { projectId: p.id, kind: "主合同", amount: 两位(格), currency: 合同格币种(p), createdById: me.id } });
+      const 补 = await 建合同("财务", tx, { projectId: p.id, kind: "主合同", amount: 两位(格), currency: 合同格币种(p), createdById: me.id });
       await 记日志(tx, me, "contract-create", p, "发起变更前把项目上的合同金额补成一份主合同", { 合同: 补.id, amount: 补.amount, currency: 补.currency });
       合同们 = [补];
       if (kind !== "补充协议") 目标 = 补;
@@ -217,6 +219,7 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
     if (c.byUserId === me.id) return 拒(不能审自己话);
     // 丢单的只拦同意：以前卡住的旧单要能「不同意」收掉（T-1395）
     if (x.同意 && 丢了(c.project)) return 拒(丢单话);
+    if (x.同意 && 已取消项目(c.project)) return 拒("订单已取消，不能同意，点不同意结掉");
     // 同意时可附一句（不同意走必填的原因）
     const 附 = 读附言(x.同意 ? x.附言 : "");
     if (!附.ok) return 拒(附.error);
@@ -259,6 +262,8 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     项目号 = p.id;
     if (!能发起(me, p, org)) return 拒("只有项目负责人或财务能上传签好件");
     if (丢了(p)) return 拒(丢单话);
+    // 取消（纠纷取消、作废）不撤已同意的，在这里拦；放在丢单后面，丢单还是原来那句。取消撤回后能接着传（T-1880）
+    if (已取消项目(p)) return 拒("订单已取消，这份改合同不再生效");
     if (c.status !== "已同意") return 拒(c.status === "待审" || c.status === "待重审" ? "财务还没同意，同意以后再传" : 被抢话);
     if (p.settleStatus === "已确认") return 拒(先撤结算话);
     const 说明 = 不收说明(名, x.文件.mime, { projectId: p.id });
@@ -284,9 +289,9 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     let 合同号 = c.contractId;
     let 提示: string[] = [];
     if (!不同) {
-      if (c.kind === "补充协议") 合同号 = (await tx.entProjectContract.create({ data: { projectId: p.id, kind: "补充协议", contractNo: c.contractNo, amount: c.newAmount!, currency: c.newCurrency!, createdById: me.id } })).id;
-      else if (c.kind === "作废") await tx.entProjectContract.update({ where: { id: c.contractId! }, data: { status: "作废", voidedAt: 现在, voidedById: me.id } });
-      else await tx.entProjectContract.update({ where: { id: c.contractId! }, data: { amount: c.newAmount!, currency: c.newCurrency!, ...(c.contractNo ? { contractNo: c.contractNo } : {}) } });
+      if (c.kind === "补充协议") 合同号 = (await 建合同("财务", tx, { projectId: p.id, kind: "补充协议", contractNo: c.contractNo, amount: c.newAmount!, currency: c.newCurrency!, createdById: me.id })).id;
+      else if (c.kind === "作废") await 改合同("财务", tx, c.contractId!, { status: "作废", voidedAt: 现在, voidedById: me.id });
+      else await 改合同("财务", tx, c.contractId!, { amount: c.newAmount!, currency: c.newCurrency!, ...(c.contractNo ? { contractNo: c.contractNo } : {}) });
       if (合同号 !== c.contractId) await tx.entContractChange.update({ where: { id: c.id }, data: { contractId: 合同号 } });
       // 应收变了，之前财务点过的「收齐」不作数，要重新点
       const 现 = 合计合同(await 合同们of(), p);
@@ -299,7 +304,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     }
     // 版本号按这份合同累计；补充协议还没生效时没有合同号，先按这份变更数，生效时把前几版挂到新合同上
     const 版 = (await 事务里读("财务", "附件", tx).attachment.count({ where: { projectId: p.id, OR: [{ contractChangeId: c.id }, ...(合同号 ? [{ contractId: 合同号, contractChangeId: { not: null } }] : [])] } })) + 1;
-    if (合同号) await tx.attachment.updateMany({ where: { contractChangeId: c.id, contractId: null }, data: { contractId: 合同号 } });
+    if (合同号) await 改附件们("财务", tx, { contractChangeId: c.id, contractId: null }, { contractId: 合同号 });
     // 签好件带 contractChangeId = 含合同金额：附件列表和按编号打开只给能看合同的人（api/attachments/access.ts 签好件看不了）
     await 存附件(tx, { 挂在: { projectId: p.id, contractId: 合同号, contractVersion: 版, contractChangeId: c.id } as unknown as { projectId: string }, name: 名, mime: x.文件.mime, 字节: x.文件.字节, userId: me.id });
     await 记日志(tx, me, "contract-change-signed", p, 不同 ? "传了签好件，金额和审过的不同，回财务重审" : "传了签好件，合同变更生效", { 变更: c.id, 版, 金额: 签额, 币种: x.currency ?? null, ...(提示.length ? { 提示 } : {}) });

@@ -2,6 +2,7 @@
  * T-0736（E-1412-03）：手机宽（≤767）客户列表能进入勾选、选多位、批量转让、取消。
  * 走的是电脑端同一个批量转让框、同一个服务端动作、同一套「能不能转」判定；不能批量的人手机上看不到任何入口。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -20,8 +21,8 @@ const 桩: Plugin = { name: "mobile-batch", setup(b) { 时间线动作桩(b);
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids,因)=>{(window.__调??=[]).push(['放',ids,因]);return{ok:true,updated:ids.length,unchanged:0}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>['联系不上','预算不足','其他'];`);
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^\.\/|customers\/)pool-actions$/, `const f=${空跑};export const 放进公海=async(ids,因)=>{(window.__调??=[]).push(['放',ids,因]);return{ok:true,updated:ids.length,unchanged:0}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>['联系不上','预算不足','其他'];`);
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   stub(/(^\.|\/customers)\/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>({channels:[],建档:null});", "async()=>null"));
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
@@ -106,8 +107,7 @@ it("P-界面-79 390：进入勾选、点卡即选、看到已选几位、转让�
     for (const 钮 of [/删除/, /退回公海/, /放回公海/]) expect(await 批量条(page).getByRole("button", { name: 钮 }).count()).toBe(0);
     await 批量条(page).getByRole("button", { name: /转让给同事$/ }).click();
     const 框 = page.getByRole("dialog");
-    await 框.getByRole("combobox", { name: "转给谁" }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小张" }).click();
+    await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), "小张");
     await 框.getByRole("button", { name: "转给小张" }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "转")?.slice(1, 3)).toEqual([["c1", "c2"], "u2"]);
     await expect.poll(() => page.locator(".dl-card .ant-checkbox").count()).toBe(0);

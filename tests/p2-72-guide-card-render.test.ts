@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const 视频 = vi.hoisted(() => ({ 值: null as null | { 标题: string; 地址: string } }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/customers" }));
-vi.mock("@/app/(app)/guide-actions", () => ({ 跳过引导: vi.fn(async () => {}) }));
+vi.mock("@/actions/guide-actions", () => ({ 跳过引导: vi.fn(async () => {}) }));
 vi.mock("@/lib/enterprise/guide-core", async (orig) => ({ ...(await orig<object>()), 选节点: () => "import" }));
 vi.mock("@/lib/enterprise/guide-video", () => ({ 取引导视频: () => 视频.值 }));
 

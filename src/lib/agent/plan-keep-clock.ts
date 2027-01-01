@@ -4,7 +4,7 @@
  *   2 话里一点时间的意思都没有、模型也只给了日子：沿用原来那条的钟点，只换日子
  *   3 其余空着让人补（卡上按钮灰着、写明缺时间），不落默认点、不改回原钟点
  */
-import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 const 汉数 = "零一二三四五六七八九";
 const 数 = (s: string): number => {

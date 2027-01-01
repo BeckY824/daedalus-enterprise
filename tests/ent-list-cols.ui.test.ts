@@ -3,6 +3,7 @@
  *  - DataList：没设 = 和以前一样；管理员设了、没自己调过 = 用管理员那套；自己调过的不变；「恢复默认」回到管理员那套；没设的页不多「恢复默认」
  *  - 设置卡 1440 / 1280 / 390：两个下拉 + 列名格 + 保存都在视口内、不横滚；只读（能改 = false）时勾选和保存都不给；保存把整份配置交给动作
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
@@ -139,8 +140,7 @@ for (const w of [1440, 1280, 390]) {
       expect(量.格.r).toBeLessThanOrEqual(量.卡.r);
       for (const s of 量.选) { expect(s.l).toBeGreaterThanOrEqual(0); expect(s.r).toBeLessThanOrEqual(量.vw); }
       // 选角色 = 销售成员，已设的两列是勾着的
-      await page.getByRole("combobox", { name: "选角色" }).click();
-      await page.locator(".ant-select-item-option", { hasText: "销售成员" }).first().click();
+      await 选到(page, page.getByRole("combobox", { name: "选角色" }), "销售成员");
       // 先切到客户（默认就是客户，列表第一个）
       expect(await page.getByRole("checkbox", { name: "联系电话" }).isChecked()).toBe(true);
       await page.getByRole("checkbox", { name: "地址" }).check();
@@ -159,12 +159,10 @@ it("设置卡：选「项目」时说清市场身份那页的锁定列；别的�
   try {
     await page.getByTestId("org-list-cols").waitFor();
     expect(await page.getByTestId("org-list-cols-note").count()).toBe(0);
-    await page.getByRole("combobox", { name: "选列表" }).click();
-    await page.locator(".ant-select-item-option", { hasText: "项目" }).first().click();
+    await 选到(page, page.getByRole("combobox", { name: "选列表" }), "项目");
     const 说 = await page.getByTestId("org-list-cols-note").innerText();
     for (const 字 of ["阶段", "进程", "验证结果", "负责人", "锁定"]) expect(说).toContain(字);
-    await page.getByRole("combobox", { name: "选列表" }).click();
-    await page.locator(".ant-select-item-option", { hasText: "新线索" }).first().click();
+    await 选到(page, page.getByRole("combobox", { name: "选列表" }), "新线索");
     expect(await page.getByTestId("org-list-cols-note").count()).toBe(0);
     expect(await page.getByRole("checkbox", { name: "阶段" }).count()).toBe(0);
   } finally { await page.close(); }
@@ -185,8 +183,7 @@ it("设置卡：只读（不是系统管理员）= 勾选灰掉、没有保存�
 /** 渠道列表在设置里选好：开关 market_judge 关着，MQL / SQL 两列不出勾；已存的这两个键保存时不丢 */
 async function 选渠道(page: Page) {
   await page.getByTestId("org-list-cols").waitFor();
-  await page.getByRole("combobox", { name: "选列表" }).click();
-  await page.locator(".ant-select-item-option", { hasText: "渠道" }).click();
+  await 选到(page, page.getByRole("combobox", { name: "选列表" }), "渠道");
 }
 it("设置卡：市场判定开关关着，渠道的 MQL 合格率 / SQL 有效率不出现；开着出现", async () => {
   const 关 = await 开页(browser, 卡包, { 能改: true, 表: {}, 开关: { market_judge: false } }, 1280);

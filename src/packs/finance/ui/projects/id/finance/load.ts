@@ -6,7 +6,7 @@
 import { 包库 } from "@/lib/pack-db";
 import { 方案敲定老单 } from "@/packs/finance/lib/board/order-age-db";
 import { 页面财务等待 } from "@/packs/finance/lib/finance-required-db";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 丢单要财务确认, 取消要财务确认, 取消前没发批数 } from "@/packs/finance/lib/board/cancel-pending";
 import { 读合同变更卡 } from "@/packs/finance/lib/board/contract-change-read";
 import { 读建议价 } from "@/packs/finance/lib/board/price-db";
@@ -18,7 +18,7 @@ import { 读付款阶段卡 } from "@/packs/finance/lib/board/stage-card";
 import { 读平台单卡 } from "@/packs/finance/lib/board/platform-card";
 import { 读退款卡 } from "@/packs/finance/lib/board/refund-card";
 import { 读发货卡 } from "@/packs/finance/lib/board/shipment-card";
-import { 在财务名单 } from "@/lib/project/finance-board/people";
+import { 在财务名单 } from "@/lib/project-core/finance-board/people";
 import type { 财务步 } from "@/packs/finance/lib/finance-required";
 import type { SessionUser } from "@/lib/auth";
 

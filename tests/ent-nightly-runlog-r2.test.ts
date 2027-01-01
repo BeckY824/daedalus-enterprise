@@ -15,8 +15,8 @@ const 坏库 = vi.hoisted(() => {
 
 vi.mock("@/lib/prisma", () => ({ prisma: 坏库.递归, defaultClient: 坏库.递归 }));
 vi.mock("@/lib/settings", () => ({ getSetting: async () => 坏库.抛(), setSetting: async () => 坏库.抛() }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
-vi.mock("@/lib/enterprise/view-as", () => ({ 视图中跳过: async () => 坏库.抛(), 正在切换视图: () => false }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/biz-core/view-as", () => ({ 视图中跳过: async () => 坏库.抛(), 正在切换视图: () => false }));
 vi.mock("@/lib/telemetry/store", () => ({
   遥测开着: () => true,
   写一条: (x: Record<string, unknown>) => { 行们.值.push(x); return true; },
@@ -28,7 +28,7 @@ import { 收拾卡住的推送 } from "@/packs/feishu/lib/feishu-push";
 import { 钟上定时分配 } from "@/lib/enterprise/scheduled-assign";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上超时自动转 } from "@/lib/enterprise/reply-overdue";
-import { 钟上验证时限 } from "@/lib/project/lead-verify-timeout";
+import { 钟上验证时限 } from "@/lib/flows/lead-verify-timeout";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 关闭未审完挂靠 } from "@/lib/enterprise/attach-approval";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";

@@ -53,7 +53,7 @@ vi.mock("@/app/(app)/customers/HandoverPendingLazy", () => ({ default: () => nul
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import CustomersPage from "@/app/(app)/customers/page";
 import { NextRequest } from "next/server";
 import { GET as 相邻路由 } from "@/app/api/customers/adjacent/route";

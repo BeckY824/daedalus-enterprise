@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { 国家候选 } from "@/lib/customer-extra";
-import { 地图名, 地图数据, 地图提示, 色档们, type 地图要素 } from "@/lib/project/customer-map";
+import { 地图名, 地图数据, 地图提示, 色档们, type 地图要素 } from "@/lib/project-core/customer-map";
 
 const 图 = JSON.parse(readFileSync(join(__dirname, "..", "public", "geo", "world-chn.json"), "utf8")) as { features: { properties: 地图要素 & { a3: string } }[] };
 const 要素们 = 图.features.map((f) => f.properties);

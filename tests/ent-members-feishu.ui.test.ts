@@ -4,6 +4,7 @@
  *   1200 以下列收起（和跟进数同一规矩），筛选照出；1024 / 1280 / 1366 整表不横滚
  *   服务端只下发布尔，不下发 open_id
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
@@ -141,8 +142,7 @@ describe("飞书列", () => {
 
 describe("飞书筛选", () => {
   const 选 = async (page: Page, 字: string) => {
-    await page.locator(".member-filter .ant-select").click();
-    await page.locator(".ant-select-item-option", { hasText: 字 }).click();
+    await 选到(page, page.locator(".member-filter .ant-select"), 字);
   };
   const 名字们 = (page: Page) => page.locator(".member-table tr.ant-table-row").evaluateAll((l) => l.map((r) => (r as HTMLElement).innerText));
   it("选「未绑」只剩未绑的人，选「已绑」只剩已绑的，清掉恢复全部；刷新后筛的还在", async () => {
@@ -176,8 +176,7 @@ describe("筛选与批量勾选", () => {
       const 勾 = async (名: string) => page.locator("tr.ant-table-row", { hasText: 名 }).locator(".ant-checkbox-input").check();
       await 勾("销售甲"); await 勾("销售乙");
       await expect.poll(() => page.getByRole("button", { name: /批量停用/ }).innerText()).toContain("（2）");
-      await page.locator(".member-filter .ant-select").click();
-      await page.locator(".ant-select-item-option", { hasText: "飞书：未绑" }).click();
+      await 选到(page, page.locator(".member-filter .ant-select"), "飞书：未绑");
       // 销售乙（已绑）被筛掉：勾选跟着收，按钮只数看得见的
       await expect.poll(() => page.getByRole("button", { name: /批量停用/ }).innerText()).toContain("（1）");
       const 行 = await page.locator("tr.ant-table-row .ant-checkbox-input:checked").count();

@@ -12,13 +12,13 @@
  * 号码打码（§9 第 3 件）：给销售教练看的文件名过 notice-mask.ts 的 文件名打码——PR2 只有原文件名（安卓通话录音的文件名常带对方号码，和日期拼成一长串）。
  */
 import { 录音口 } from "@/packs/recording-gate";
-import { 能看项目, 是教练, 是兼教练, type 谁 } from "../permissions";
-import { 文件名打码, 通知文字打码 } from "../notice-mask";
-import { 正文号打码 } from "../talk-mask";
+import { 能看项目, 是教练, 是兼教练, type 谁 } from "@/lib/biz-core/permissions";
+import { 文件名打码, 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { 认格式 } from "@/lib/mic-test-echo";
-import type { 组织 } from "../org-core";
-import { 草稿保留天, 自动删头, 自动删话, type 主题项目 } from "../rec-words";
-export { 草稿保留天, 自动删头, 没发出条件, 自动删话, 是录音编号, 录音叫法 } from "../rec-words";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 草稿保留天, 自动删头, 自动删话, type 主题项目 } from "@/lib/biz-core/rec-words";
+export { 草稿保留天, 自动删头, 没发出条件, 自动删话, 是录音编号, 录音叫法 } from "@/lib/biz-core/rec-words";
 
 /** 一片最多 5MB：低于 proxy 缓冲的 10MB 截断线，手机网络上一片也不容易超时 */
 export const 片上限字节 = 5 * 1024 * 1024;

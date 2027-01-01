@@ -1,12 +1,12 @@
 /**
- * T-0710：分配方式「五种」的落值闸（src/lib/enterprise/assign-five.ts，纯函数）。
+ * T-0710：分配方式「五种」的落值闸（src/lib/biz-core/assign-five.ts，纯函数）。
  * 口径出处：方案-T-0223 第七节 1、2（落值闸 / 旧值收口）；五种 = 指定分配 / 自动分配 / 公海捞取 / 暂不分配 / 个人自持。
  * 不写日历日期。
  */
 import { describe, expect, it } from "vitest";
-import { 五种分配方式, 归一分配方式, 核分配方式落值, 是五值 } from "@/lib/enterprise/assign-five";
-import { 字典定义, 旧分配方式转五值 } from "@/lib/enterprise/dict-kinds";
-import { 系统分配方式 } from "@/lib/project/proj-fields";
+import { 五种分配方式, 归一分配方式, 核分配方式落值, 是五值 } from "@/lib/biz-core/assign-five";
+import { 字典定义, 旧分配方式转五值 } from "@/lib/biz-core/dict-kinds";
+import { 系统分配方式 } from "@/lib/biz-core/proj-fields";
 import { 客户层分配方式 } from "@/lib/enterprise/market-transfer";
 
 const 范围 = { 可选: [...五种分配方式], 全部: [...五种分配方式], 旧映射: 旧分配方式转五值 };

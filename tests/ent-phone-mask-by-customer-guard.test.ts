@@ -26,7 +26,7 @@ const 走 = (dir: string, 出: string[] = []) => {
 
 describe("号码脱敏器 调用点", () => {
   const 点 = 走(根)
-    .filter((p) => !p.endsWith("enterprise/phone-mask.ts"))
+    .filter((p) => !p.endsWith("biz-core/phone-mask.ts"))
     .map((p) => ({ 相对: path.relative(根, p), 行: 代码行(fs.readFileSync(p, "utf8")).filter((l) => /号码脱敏器\(/.test(l)) }))
     .filter((x) => x.行.length);
   it("没登记的文件不许直接调 号码脱敏器()", () => {
@@ -40,7 +40,7 @@ describe("号码脱敏器 调用点", () => {
     expect(Object.entries(登记).filter(([, 理由]) => /待续|待核/.test(理由) || !理由.trim())).toEqual([]);
   });
   it("原待续清单里的客户号码出口都已改按客户版（不含 号码脱敏器( 直接调用，且用了按客户版）", () => {
-    for (const r of ["app/(app)/customers/[id]/actions.ts", "app/(app)/leads/page.tsx", "app/(app)/contacts/page.tsx", "app/(app)/dashboard/candidates.ts", "app/api/ai/stream/route.ts", "packs/feishu/lib/feishu-direct.ts", "lib/enterprise/customer-merge.ts", "packs/feishu/lib/feishu-card-flow.ts", "lib/agent/tool-context.ts"]) {
+    for (const r of ["app/(app)/customers/[id]/actions.ts", "app/(app)/leads/page.tsx", "app/(app)/contacts/page.tsx", "actions/candidates.ts", "app/api/ai/stream/route.ts", "packs/feishu/lib/feishu-direct.ts", "lib/enterprise/customer-merge.ts", "packs/feishu/lib/feishu-card-flow.ts", "lib/agent/tool-context.ts"]) {
       const 码 = 代码行(fs.readFileSync(path.join(根, r), "utf8")).join("\n");
       expect(码, r).not.toMatch(/号码脱敏器\(/);
       expect(码, r).toMatch(/号码脱敏器按客户(全集)?\(/);
@@ -54,7 +54,7 @@ describe("号码脱敏器 调用点", () => {
     }
   });
   it("已改的客户号码出口都走按客户版", () => {
-    for (const r of ["app/(app)/customers/query.ts", "app/(app)/customers/page.tsx", "app/(app)/global-search.ts", "app/(app)/customers/export-action.ts", "app/(app)/customers/[id]/pick.ts", "app/(app)/customers/[id]/history-actions.ts", "app/(app)/customers/[id]/restricted.ts", "lib/enterprise/customer-readonly-card.ts"]) {
+    for (const r of ["app/(app)/customers/query.ts", "app/(app)/customers/page.tsx", "actions/global-search.ts", "app/(app)/customers/export-action.ts", "app/(app)/customers/[id]/pick.ts", "app/(app)/customers/[id]/history-actions.ts", "app/(app)/customers/[id]/restricted.ts", "lib/enterprise/customer-readonly-card.ts"]) {
       const f = path.join(根, r);
       expect(fs.existsSync(f), `${r} 不存在：守卫清单过期，改名要同步改这里`).toBe(true);
       expect(代码行(fs.readFileSync(f, "utf8")).join("\n"), r).not.toMatch(/号码脱敏器\(/);

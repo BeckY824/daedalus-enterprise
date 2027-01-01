@@ -24,13 +24,13 @@ vi.mock("@/lib/llm", () => ({
 }));
 
 const 视图 = vi.hoisted(() => ({ 中: false }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => 视图.中 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => 视图.中 }));
 
 import { prisma } from "@/lib/prisma";
-import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 const b = { ...DEFAULT_BUSINESS, projectMode: true };
@@ -106,7 +106,7 @@ describe("只读的人不给出卡工具（20c）", () => {
   it("设了「只看某人」的也只能看", async () => {
     const 目标 = await 造人("乙", "sales");
     const me = await 造人("丙", "marketing_mgr");
-    const { 只看某人键 } = await import("@/lib/enterprise/org-core");
+    const { 只看某人键 } = await import("@/lib/project-core/org-core");
     await setSetting(只看某人键, { [me.id]: 目标.id });
     invalidateSettingsCache();
     await 问(me);

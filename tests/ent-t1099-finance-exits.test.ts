@@ -10,25 +10,25 @@ vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user, 岗位登录人: async () => null }));
 vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, signOut: () => {}, auth: async () => (mocks.user ? { user: mocks.user } : null) }) }));
-vi.mock("@/lib/enterprise/phone-mask", async (orig) => {
-  const o = await orig<typeof import("@/lib/enterprise/phone-mask")>();
+vi.mock("@/lib/biz-core/phone-mask", async (orig) => {
+  const o = await orig<typeof import("@/lib/biz-core/phone-mask")>();
   return { ...o, 兼教练放行号码: async (id?: string) => (mocks.放行 ? ({ 客户: (c: string) => c === mocks.放行 } as unknown as Awaited<ReturnType<typeof o.兼教练放行号码>>) : o.兼教练放行号码(id)) };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 读开票页 } from "@/packs/finance/lib/invoice-list";
 import { 开通前可点的单 } from "@/packs/finance/lib/board/pre-shipped-list";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import * as 动 from "@/packs/finance/ui/projects/id/finance/platform-actions";
 import ShippingPage from "@/app/(app)/shipping/page";
 

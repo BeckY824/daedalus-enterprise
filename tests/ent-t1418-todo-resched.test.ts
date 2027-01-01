@@ -13,7 +13,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { 处理卡片回调 } from "@/packs/feishu/lib/feishu-card-action";
 import { 存态, 初始态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 归改期 } from "@/lib/agent/plan-order";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 北京日 } from "./helpers/beijing-date";

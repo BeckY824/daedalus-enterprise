@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { requireUser } from "@/lib/auth";
-import { 认记号, 读记下的, 事务里记, 记回执, 占号办, 不一样 } from "./submit-once";
+import { 认记号, 读记下的, 事务里记, 记回执, 占号办, 不一样 } from "@/lib/submit-once";
 
 type 沟通上回 =
   | { ok: true; id: string; 已认回: true; 待办id?: string; 下次计划id?: string; 领取了?: true; AI复核中?: true; 挂到?: string }
@@ -30,13 +30,13 @@ export async function 沟通认号(userId: string, x: { 提交号?: string; id?:
 
 /** 项目上记沟通：阶段、录音编号不是人填的（关框重开阶段可能变了），不比；发生时间比到分钟 */
 export async function 带号记沟通<R extends { ok: boolean }>(
-  input: { 提交号?: string; 阶段?: string; 录音id?: string; occurredAt?: string; 下一步版?: string } | undefined,
+  input: { 提交号?: string; 卡号?: string; 阶段?: string; 录音id?: string; occurredAt?: string; 下一步版?: string } | undefined,
   projectId: string, 其余: unknown, 做: () => Promise<R>,
 ) {
   if (!input?.提交号) return 做();
   const me = await requireUser();
   // 下一步版（T-1472）不算内容：第一次其实存成了，重试时页面拿到的版已经变了，还是同一条
-  const { 提交号, 阶段: _阶段, 录音id: _录音, 下一步版: _版, occurredAt, ...内容 } = input;
+  const { 提交号, 卡号: _卡号, 阶段: _阶段, 录音id: _录音, 下一步版: _版, occurredAt, ...内容 } = input;
   const m = 认记号(me.id, 提交号, { 哪条: "记沟通项目", projectId, 内容, 时: String(occurredAt).slice(0, 16), 其余 });
   return m ? 占号办(m, projectId, 做) : 做();
 }

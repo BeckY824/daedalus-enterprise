@@ -5,14 +5,14 @@
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { 放弃原因们 } from "./lead-giveup-core";
-import { 企业字典, 可选项, 页面字典, 页面可选项 } from "./dict";
-import type { 字典种类 } from "./dict-kinds";
-import { 发票作废原因选项, 发票改金额原因选项, 撤销确认原因选项, 退回原因选项 } from "@/lib/project/proof-card";
-import { 作废原因选项 } from "@/lib/project/contract-card";
+import { 企业字典, 可选项, 页面字典, 页面可选项 } from "@/lib/biz-core/dict";
+import type { 字典种类 } from "@/lib/biz-core/dict-kinds";
+import { 发票作废原因选项, 发票改金额原因选项, 撤销确认原因选项, 退回原因选项 } from "@/lib/project-core/proof-card";
+import { 作废原因选项 } from "@/lib/project-core/contract-card";
 import { 拆退回原因 } from "./unified-pool";
-import { 留痕号, 无效说明前缀, 留痕原文, 丢单原文 } from "./reason-class-read";
+import { 留痕号, 无效说明前缀, 留痕原文, 丢单原文 } from "@/lib/biz-core/reason-class-read";
 export { 留痕号, 无效说明前缀 };
-import type { 原因来源 } from "./reason-text";
+import type { 原因来源 } from "@/lib/biz-core/reason-text";
 
 export const 类别状态 = { 待: "待归纳", 归: "已归", 不出: "归不出", 确认: "待确认" } as const;
 export type 类别项 = { 名: string; id: string | null };

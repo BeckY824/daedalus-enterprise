@@ -16,9 +16,9 @@ import { LinkPending } from "@/components/NavProgress";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { NextStepTimeButton } from "@/components/NextStepTimeButton";
 import { 改项目下一步时间 } from "../actions";
-import { 请设主联系人话, 选不了联系人话, 别线联系人话 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 请设主联系人话, 选不了联系人话, 别线联系人话 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 改项目进程Action } from "../process-actions";
-import { 记完那句, 进程名, 进程类型们, type 进程行, type 进程类型 } from "@/lib/project/process-note-words";
+import { 记完那句, 进程名, 进程类型们, type 进程行, type 进程类型 } from "@/lib/project-core/process-note-words";
 
 export type 时间线条 = { id: string; at: string; 件: ReactNode };
 export type 系统条 = { id: string; at: string; 字: string };

@@ -3,18 +3,17 @@
  * 只写 EntProjectNote 这一张表：项目、客户、沟通一个字不动，所以跟进计时、下一步时间、回收、有效跟进、自动推进都不受影响。
  * 谁能记 = 谁能在这个项目上记沟通；谁能看 = 谁能看这个项目的沟通（load.ts 传进来）。
  */
-import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 记卡记号 } from "@/lib/biz-core/ai-card-once";
 import { prisma } from "@/lib/prisma";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
 import { parseDateInput } from "@/lib/date-input";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
-import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
-import { 教练文字打码法 } from "@/lib/enterprise/name-mask";
-import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
-import type { Prisma } from "@/generated/prisma";
-import { 进程类型们, 本人可改分钟, 默认进程类型, type 进程行 } from "./process-note-words";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
+import { 教练文字打码法 } from "@/lib/biz-core/name-mask";
+import { 公海码换回, 打码不能存话 } from "@/lib/biz-core/pool-mask-restore";
+import { 进程类型们, 本人可改分钟, type 进程行 } from "@/lib/project-core/process-note-words";
 
 type 谁 = { id: string; role: string };
 type 结果 = { ok: true; id: string } | { ok: false; error: string };
@@ -56,11 +55,6 @@ export async function 记项目进程(me: 谁, projectId: string, input: 进程�
     return 新;
   });
   return { ok: true, id: 行.id, 项目名: 项.name };
-}
-
-/** 建项目带的那句话没有对接联系人（T-0727）：和建项目同一笔事务记成「下一步」进程。能不能建由建项目那一关管，这里不另判 */
-export async function 建时记进程(tx: Pick<Prisma.TransactionClient, "entProjectNote">, x: { projectId: string; node: string; ownerId: string; content: string; occurredAt: Date }): Promise<void> {
-  await tx.entProjectNote.create({ data: { ...x, kind: 默认进程类型 } });
 }
 
 const 改到 = (createdAt: Date) => new Date(createdAt.getTime() + 本人可改分钟 * 60_000);

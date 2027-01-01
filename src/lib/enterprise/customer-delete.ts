@@ -6,11 +6,11 @@ import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 软删开着, 软删客户 } from "./soft-delete";
-import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "./colleague-projects";
-import { 交接中的客户 } from "./handover-db";
-import { 客户显名, 显名列 } from "./customer-title";
-import { 公海名打码 } from "./phone-mask";
-import { 客户的项目数 } from "@/lib/project/db";
+import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/colleague-projects";
+import { 交接中的客户 } from "@/lib/biz-core/handover-db";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 客户的项目数 } from "@/lib/project-core/db";
 
 /** 拦法不过：抛它，整笔回滚；message 就是给人看的话 */
 export class 客户删除阻塞 extends Error {}

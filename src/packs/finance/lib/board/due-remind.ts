@@ -14,25 +14,25 @@
  * 只从夜扫的钟上触发，北京 09:00 起。总开关关着一句库都不查。
  */
 import { 读项目, 读附件, 读人员, 事务里读 } from "@/lib/pack-read";
-import { 到卡, 回款落点, 交付落点 } from "@/lib/project/proof-card";
+import { 到卡, 回款落点, 交付落点 } from "@/lib/biz-core/proof-card";
 import { randomUUID } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { getSetting, setSetting } from "@/lib/settings";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
+import { getSetting, setSetting, 没有才存设置原文 } from "@/lib/settings";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
-import { 北京日, 下一天, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 下一天, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 到期记号键前缀, 清空已读时刻 } from "@/lib/enterprise/notify";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 多合同开着 } from "@/lib/project/contracts-switch";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 发货卡落点 } from "@/lib/project/finance-board/states";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
+import { 发货卡落点 } from "@/lib/biz-core/finance-states";
 import { 发货停了 } from "@/packs/finance/lib/board/shipment-gate";
 import { 岗位人, 代收因, 去哪设话 } from "@/packs/finance/lib/board/shipment-notify";
 import { 在走的项目, 停了, 项目列 } from "@/packs/finance/lib/board/still-going";
@@ -41,7 +41,7 @@ import { 分, 元, 冲抵, type 到账, type 退款 } from "@/packs/finance/lib/
 import { 等处理条们 } from "@/packs/finance/lib/board/waiting";
 import { 能看的财务 } from "@/packs/finance/lib/board/finance-send";
 import { 放行摆数们 } from "@/packs/finance/lib/board/shipment-amounts";
-import { 打得开项目, 还能追的 } from "@/lib/project/finance-board/visible";
+import { 打得开项目, 还能追的 } from "@/lib/biz-core/visible";
 import { 停用话 } from "@/packs/finance/lib/board/owner-notify";
 import { 退回过的回款, 跟单人们 } from "@/packs/finance/lib/board/proof-returned";
 
@@ -252,7 +252,7 @@ async function 发货条们(org: 组织, 今: string): Promise<提醒条[]> {
 /** 过期提醒从哪天起算：第一次扫到时记下，该提醒的日子在它之前的旧单不补。直接读库：走设置缓存会读到记之前的空值 */
 export const 发货过期起算键 = "enterprise.ship_late_since";
 async function 过期起算日(今: string): Promise<string> {
-  const 行 = await prisma.setting.upsert({ where: { key: 发货过期起算键 }, create: { key: 发货过期起算键, value: JSON.stringify(今) }, update: {} });
+  const 行 = await 没有才存设置原文(prisma, 发货过期起算键, JSON.stringify(今));
   return JSON.parse(行.value) as string;
 }
 const 起的工作日 = (日: string): string => (是工作日(日) ? 日 : 起的工作日(下一天(日)));

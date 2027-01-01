@@ -5,20 +5,20 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 能导入导出, 不能导入导出 } from "@/lib/enterprise/import-perm";
-import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 客户筛选条件, 认得的条件, 客户行字段, 成列表行, type 客户条件, type 客户行 } from "./query";
 import { 负责人候选 } from "@/lib/owners";
 import type { 跟进导出行 } from "./export-table";
 import { 客户附件个数 } from "@/lib/attachments";
 import { 有规矩 } from "@/lib/house-rules";
-import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
-import { 视图外部拒, 视图外部拦 } from "@/lib/enterprise/view-as";
+import { 主联系人号码选, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
+import { 视图外部拒, 视图外部拦 } from "@/lib/biz-core/view-as";
 import { recordAudit } from "@/lib/audit";
-import { 全称或显名 } from "@/lib/enterprise/customer-title";
-import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
+import { 全称或显名 } from "@/lib/biz-core/customer-title";
+import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
-import { 名字打过码, 行备注打过码 } from "@/lib/enterprise/name-mask";
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
+import { 名字打过码, 行备注打过码 } from "@/lib/biz-core/name-mask";
 
 /** 旧调用保留有明确截断标志的有界结果；产品按钮使用下面的完整分批出口。 */
 const 导出上限 = 20_000;

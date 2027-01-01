@@ -15,14 +15,14 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 改定时分配, 取消定时分配, 定时分配现在分 } from "@/app/(app)/leads/schedule-actions";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
-import { 认定时分配, 时刻转北京墙钟, 指定分配最远天数 } from "@/lib/project/time-fields";
+import { 认定时分配, 时刻转北京墙钟, 指定分配最远天数 } from "@/lib/project-core/time-fields";
 
 type 人 = { id: string; name: string };
 let 老板: 人, 市场: 人, 乙: 人, 丙: 人;
@@ -270,7 +270,7 @@ describe("到点前改 / 取消 / 作废", () => {
     const p = await 唯一项目();
     await prisma.project.update({ where: { id: p.id }, data: { deletedAt: new Date() } });
     expect(await 定时分配扫一遍(加分钟(at, -30))).toMatchObject({ 作废: 1 });
-    const { 看已删 } = await import("@/lib/enterprise/soft-delete-core");
+    const { 看已删 } = await import("@/lib/biz-core/soft-delete-core");
     await 看已删(() => prisma.project.update({ where: { id: p.id }, data: { deletedAt: null } }));
     expect(await 定时分配扫一遍(at)).toMatchObject({ 执行: 0 });
     expect((await 唯一项目()).ownerId).toBe(市场.id);
@@ -279,7 +279,7 @@ describe("到点前改 / 取消 / 作废", () => {
 
 describe("挂在夜扫钟上", () => {
   it("nightly 每分钟那一遍调 钟上定时分配", () => {
-    const 钟 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/nightly.ts"), "utf8");
+    const 钟 = fs.readFileSync(path.resolve(__dirname, "../src/lib/flows/nightly.ts"), "utf8");
     expect(钟).toContain("钟上定时分配(现在)");
   });
 });

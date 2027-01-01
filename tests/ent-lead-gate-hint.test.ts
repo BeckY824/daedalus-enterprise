@@ -1,5 +1,5 @@
 /**
- * F-017（员工反馈）：推过「线索验证」的补填提示（app/(app)/projects/[id]/load.ts 线索验证缺沟通 + lib/project/stage-gates.ts 缺有效沟通还差）。
+ * F-017（员工反馈）：推过「线索验证」的补填提示（app/(app)/projects/[id]/load.ts 线索验证缺沟通 + lib/biz-core/stage-gates.ts 缺有效沟通还差）。
  *   - 只差需求状态时，服务端拦下的话写明在「项目画像」里选；差好几项照列
  *   - 项目页的「并在线索验证记一条沟通」半句读的是同一个开关（组织规则.阶段.前两节点要沟通），和 企业版推进关 同一个判法：
  *     开着、停在线索验证、这个节点上没沟通 → 给；开关关、不在线索验证、线索验证上记过沟通 → 不给
@@ -14,9 +14,9 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db";
-import { 缺有效沟通还差, 缺本节点沟通 } from "@/lib/project/stage-gates";
+import { 缺有效沟通还差, 缺本节点沟通 } from "@/lib/biz-core/stage-gates";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
 

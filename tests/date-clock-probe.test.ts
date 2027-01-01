@@ -10,7 +10,7 @@
  * 待 B1-1 / B1-3 的模块进 main 后补：它们的能力判定 / 授权读取 / 计量开关函数（见交回单「待合后补」），在 探针们 里加一项即可。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { 是系统管理员of, 能管设置of, 直属上级of, type 组织, type 组织成员 } from "@/lib/enterprise/org-core";
+import { 是系统管理员of, 能管设置of, 直属上级of, type 组织, type 组织成员 } from "@/lib/project-core/org-core";
 import { AI_LIMIT, AI_WINDOW_MS, consumeAiQuota, resetAiQuota } from "@/lib/ai-quota";
 
 const 远期 = Date.now() + 5 * 365 * 86400e3; // 当下往后 5 年，不写日历日期

@@ -22,7 +22,7 @@ const 插件: Plugin = { name: "ui24", setup(b) {
     const src = readFileSync(a.path, "utf8");
     if (!服务端动作(src)) return undefined;
     const 名们 = new Set([...src.matchAll(/^export\s+(?:async\s+)?(?:function|const)\s+([\p{L}\p{N}_$]+)/gmu)].map((m) => m[1]));
-    return { loader: "js", contents: [...名们].map((n) => `export const ${n}=async(...a)=>window.__act?window.__act(${JSON.stringify(n)},...a):{ok:true};`).join("\n") };
+    return { loader: "js", contents: [...名们].map((n) => n === "读知晓" ? "export const 读知晓=async()=>({项:[],还有:0});" : `export const ${n}=async(...a)=>window.__act?window.__act(${JSON.stringify(n)},...a):{ok:true};`).join("\n") };
   });
 } };
 

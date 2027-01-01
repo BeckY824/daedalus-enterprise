@@ -10,7 +10,7 @@
  * 用法：额度（满没满）照旧数全部算数的条数；排序（轮到谁）日常时刻不数非日常的条数，
  * 非日常时刻只在非日常的条数里比（见 lead-assign.ts 排序数）。时钟用注入的现在（接收现在，测试可钉），不读真实时钟。
  */
-import { 北京日, 是工作日, 在夜里, 刷新公司自定日 } from "./cn-workday";
+import { 北京日, 是工作日, 在夜里, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 接收现在 } from "./receive-clock";
 
 export const 分配时段们 = ["日常", "夜间", "休息日"] as const;

@@ -1,5 +1,5 @@
-import { 能管设置of } from "./org-core";
-import { 读组织 } from "./org";
+import { 能管设置of } from "@/lib/project-core/org-core";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 只读业务角色 } from "@/lib/role-policy";
 import type { 引导身份 } from "./guide-core";
 

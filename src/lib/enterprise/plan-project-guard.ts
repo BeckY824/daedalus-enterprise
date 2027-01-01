@@ -1,5 +1,5 @@
 import { defaultClient } from "@/lib/prisma";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 客户页可见项目ids } from "@/lib/enterprise/customer-follow-feed";
 
 export const 同事项目计划话 = "这条计划挂在同事负责的项目上，你看不到这个项目，不能改、删、完成它";

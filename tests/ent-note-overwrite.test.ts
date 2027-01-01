@@ -10,10 +10,10 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 备注守着写 } from "@/lib/enterprise/remark-seen";
-import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 
 let 甲: string, 乙: string, 客: string;
 const 当 = (id: string, name: string) => { mocks.user = { ...mocks.user, id, name }; 忘掉企业版范围(); };

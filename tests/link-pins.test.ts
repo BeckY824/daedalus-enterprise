@@ -38,7 +38,7 @@ import { 造本人 } from "./r2-data-helpers";
 import { saveBusiness, DEFAULT_BUSINESS } from "@/lib/business";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { parseFollowUpDraft } from "@/app/(app)/customers/[id]/ai";
-import { 认页面 } from "@/lib/ai-context-page";
+import { 认页面 } from "@/lib/enterprise/ai-context-page";
 
 const ROOT = path.resolve(__dirname, "..");
 let 我: string;
@@ -80,7 +80,7 @@ describe("L-043 首页欢迎句的「今天要跟 N 条」和左栏角标、Dock
     const 左栏 = readFileSync(path.join(ROOT, "src/app/(app)/layout.tsx"), "utf8");
     expect(首页).toMatch(/数提醒\(user\.id\)/);
     expect(左栏).toMatch(/数角标\(user\.id,/);
-    expect(readFileSync(path.join(ROOT, "src/lib/reminders-db.ts"), "utf8")).toMatch(/export async function 数提醒[^]*?await 数角标\(ownerId, false, now\)/);
+    expect(readFileSync(path.join(ROOT, "src/lib/enterprise/reminders-db.ts"), "utf8")).toMatch(/export async function 数提醒[^]*?await 数角标\(ownerId, false, now\)/);
     expect(首页).not.toMatch(/取提醒项|算提醒\(/);
     // 句子本身挪到 lib/follow-sentence.ts（T-0560 审后：要带出项目下一步那部分），首页仍用 数提醒 的结果拼
     expect(首页).toMatch(/今天要跟句\(要跟\)/);
@@ -151,7 +151,9 @@ describe("L-051 建议卡确认 / 撤销之后刷新这一页", () => {
     // 成功那一支收尾处直接刷：按缩进认那一句本身，附件存完的回调里那两处 router.refresh() 不算数
     expect(确认.slice(成)).toMatch(/^if \(r\.ok\) \{\n(?: {6}.*\n|\n)*? {6}router\.refresh\(\);\n {6}return true;\n {4}\}\n/);
     const 撤销 = s.slice(s.indexOf("async function undo("), s.indexOf("if (state === \"denied\")"));
-    expect(撤销).toMatch(/\n {4}router\.refresh\(\);\n {4}return true;\n {2}\}/);
+    // 撤成那一支走共用的收尾（撤回重开也走它），刷新在收尾里
+    expect(撤销).toMatch(/\n {4}撤完收尾\(r\.另说\); return true;\n {2}\}/);
+    expect(撤销).toMatch(/function 撤完收尾\([^\n]*\n(?: {4}.*\n)*? {4}router\.refresh\(\);\n {2}\}/);
   });
 });
 

@@ -6,13 +6,13 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "S
 vi.mock("@/packs/feishu/lib/feishu-card-key", async (原) => { const m = await 原<typeof import("@/packs/feishu/lib/feishu-card-key")>(); return { ...m, 卡键of: (...a: Parameters<typeof m.卡键of>) => { const 话 = mocks.炸; mocks.炸 = ""; if (话) throw new Error(话); return m.卡键of(...a); } }; });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => false }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 读对话, 落一轮 } from "@/app/(app)/dashboard/threads";
 import { 历史成屏 } from "@/lib/thread-history";

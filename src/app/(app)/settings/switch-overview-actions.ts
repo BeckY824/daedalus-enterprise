@@ -6,13 +6,13 @@
  */
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能进设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能进设置 } from "@/lib/biz-core/permissions";
 import { 新功能开着, 能力有效, 授权允许 } from "@/lib/capability";
 import { 能力表, type 能力key } from "@/lib/capability-data";
 import { 读库能力开关 } from "@/lib/capability-store";
-import { 包名们, 预览, type 包名 } from "@/lib/scene-packs";
-import { 全览, type 全览行, type 最近包 } from "@/lib/switch-overview";
+import { 包名们, 预览, type 包名 } from "@/lib/enterprise/scene-packs";
+import { 全览, type 全览行, type 最近包 } from "@/lib/enterprise/switch-overview";
 import { 开关现状, 读开关改动 } from "./switch-actions";
 import { 拼现状值, 读当前包, 轻量不可用原因 } from "./scene-pack-state";
 

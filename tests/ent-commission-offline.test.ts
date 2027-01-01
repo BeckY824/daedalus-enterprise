@@ -13,8 +13,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 存项目底价, 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 改节点 } from "@/lib/project/db";
 import { 标项目提成已线下结清, 判项目提成待判定 } from "@/app/(app)/projects/actions";
@@ -24,10 +24,10 @@ import * as 通知件 from "@/lib/enterprise/notify";
 import { 带签约 } from "./sign-date-fixture";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
-import { 可标已开票键 } from "@/lib/enterprise/org";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 只有财务能判话 } from "@/lib/project/commission-offline-words";
-import { 开票列表财务 } from "@/lib/project/finance-board/people";
+import { 可标已开票键 } from "@/lib/biz-core/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 只有财务能判话 } from "@/lib/project-core/commission-offline-words";
+import { 开票列表财务 } from "@/lib/project-core/finance-board/people";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 乙: 人, 丙: 人, 经理: 人, 财: 人;
@@ -258,7 +258,7 @@ describe("待判定（E-566 第三态）", () => {
   });
 
   it("销售管理设了「只看某人」：不收结清提醒（收件人和能判的人对齐），提醒仍有人收", async () => {
-    const { 只看某人键 } = await import("@/lib/enterprise/org-core");
+    const { 只看某人键 } = await import("@/lib/project-core/org-core");
     await setSetting(只看某人键, { [经理.id]: 乙.id });
     invalidateSettingsCache();
     忘掉企业版范围();
@@ -283,7 +283,7 @@ describe("待判定（E-566 第三态）", () => {
   it("设了「只看某人」的销售管理：卡上没有判定按钮，调接口也被拒", async () => {
     const id = await 待判定订单("尾款结算");
     await 结清(id);
-    const { 只看某人键 } = await import("@/lib/enterprise/org-core");
+    const { 只看某人键 } = await import("@/lib/project-core/org-core");
     await setSetting(只看某人键, { [经理.id]: 乙.id });
     invalidateSettingsCache();
     忘掉企业版范围();
@@ -370,7 +370,7 @@ describe("待判定（E-566 第三态）", () => {
   });
 
   it("财务名单里只看某人的：不收、不能判；没有能收的财务时发系统管理员", async () => {
-    const { 只看某人键 } = await import("@/lib/enterprise/org-core");
+    const { 只看某人键 } = await import("@/lib/project-core/org-core");
     await setSetting(只看某人键, { [财.id]: 乙.id });
     invalidateSettingsCache();
     忘掉企业版范围();
@@ -396,7 +396,7 @@ describe("待判定（E-566 第三态）", () => {
 
   it("上级看不到项目（设了只看别人）：只发负责人", async () => {
     const { id } = await 结清收件人();
-    const { 只看某人键 } = await import("@/lib/enterprise/org-core");
+    const { 只看某人键 } = await import("@/lib/project-core/org-core");
     await setSetting(只看某人键, { [经理.id]: 丙.id });
     invalidateSettingsCache();
     忘掉企业版范围();

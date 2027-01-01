@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { zipSync, deflateSync, strToU8 } from "fflate";
-import { 开微信压缩包, 聊天文本上限字节, 识图文字上限, 解微信压缩包, 解析聊天记录, 附件清单, 拼文, 围住聊天, 识别图片们, 显示名, 压缩包项数上限 } from "@/lib/enterprise/wechat-zip";
+import { 开微信压缩包, 聊天文本上限字节, 识图文字上限, 解微信压缩包, 解析聊天记录, 附件清单, 拼文, 围住聊天, 识别图片们, 显示名, 压缩包项数上限 } from "@/lib/wechat-zip";
 
 const 样例 = [
   "·甲方小王", "2000年3月5日 09:05", "你好，想了解40座方案", "", "第二行带空行", "",

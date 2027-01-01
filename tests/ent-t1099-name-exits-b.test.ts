@@ -38,10 +38,10 @@ vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功�
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: () => true }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 联系人号码先查, saveContact, 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
 import { generateBrief, parseFollowUpDraft } from "@/app/(app)/customers/[id]/ai";
 import { 关联客户 } from "@/app/(app)/customers/[id]/link-actions";

@@ -33,8 +33,8 @@ vi.mock("@/lib/prisma", async () => {
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 读教练台 } from "@/packs/coach/lib/coach-desk-db";

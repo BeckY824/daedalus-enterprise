@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser, COOKIE, COOKIE_SECURE } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 视图票, 视图小时, 签视图票, 读会话身份, 能切换视图, 能被看, 当前视图, 视图放行 } from "@/lib/enterprise/view-as";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 视图票, 视图小时, 签视图票, 读会话身份, 能切换视图, 能被看, 当前视图, 视图放行 } from "@/lib/biz-core/view-as";
 import { 演示切换 } from "@/lib/enterprise/demo-switch";
 import { 有切换视图 } from "@/lib/enterprise/view-as-menu";
 

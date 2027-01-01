@@ -7,7 +7,7 @@
  *   - 谁能看、能恢复：系统管理员、回收站副手（V3.5.1，permissions.ts 能恢复）；看的范围照各自平时看得到的
  *   - 谁能删：系统管理员；销售、销管、渠运删自己负责的（V3.5.1，permissions.ts 能删除）
  *   - 彻底删除：只有系统管理员（permissions.ts 能真删）
- *   - 到期清理：删了满 30 天的真删掉，夜扫的钟上每天一次（project/nightly.ts）
+ *   - 到期清理：删了满 30 天的真删掉，夜扫的钟上每天一次（lib/flows/nightly.ts）
  *   - 真删沟通记录：上面的卡点先脱开、照旧留着（11-01 卡点 B13）；老库脱不开的那几条留在回收站不删
  *
  * 不是企业版：这些都不开（删除照旧是真删）。
@@ -17,34 +17,34 @@ import { prisma, defaultClient } from "../prisma";
 import { dayjs } from "../utils";
 import { 看全部, 恢复写 } from "../team-scope";
 import { 分段写, 分段查, 分片 } from "../sql-chunk";
-import { 项目们撤培育计划 } from "../project/nurture-plan";
-import { 系统 } from "../project/timeout";
+import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
+import { 系统 } from "../project-core/timeout";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "./org";
-import { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions";
-import { 不能彻底删话, 算留住, 被留住, 留住候选 } from "./confirmed-payment-guard";
-import { 看已删, 看待确认, 回收站保留天数, 客户连带, type 软删表名 } from "./soft-delete-core";
-import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
-import { 项目变了 } from "./assign-write";
-import { 卡点脱离沟通 } from "../project/blocker";
-import { 忘掉企业版范围 } from "./visibility";
-import { 还原收着的录音 } from "./recording/rec-restore"; import { 放弃没发出的录音 } from "../project/pool-owner";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能删除, 能删一些, 能真删, 能恢复 } from "@/lib/biz-core/permissions";
+import { 不能彻底删话, 算留住, 被留住, 留住候选 } from "@/lib/biz-core/confirmed-payment-guard";
+import { 看已删, 看待确认, 回收站保留天数, 客户连带, type 软删表名 } from "@/lib/biz-core/soft-delete-core";
+import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
+import { 项目变了 } from "@/lib/biz-core/assign-write";
+import { 卡点脱离沟通 } from "@/lib/biz-core/blocker-owner";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 还原收着的录音 } from "./recording/rec-restore"; import { 放弃没发出的录音 } from "@/lib/biz-core/pool-owner";
 import { 回收站里查号, 回收站里带号的联系人, type 验好的号 } from "./contact-dedupe";
 import { 摘联系人号 } from "./contact-number-detach";
 import { 扫描没扫成告警, 扫描扫成了 } from "../upstream-alert";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
-import { 换负责人 } from "@/lib/project/owner-write";
-import { 对象的线, 接手人对线 } from "./owner-same-line-core";
+import { 换负责人 } from "@/lib/project-core/owner-write";
+import { 对象的线, 接手人对线 } from "@/lib/biz-core/owner-same-line-core";
 import { 项目口 } from "@/packs/project-steps";
-import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
-import { 企业版只用项目 } from "./project-only";
-import { 客户显名, 客户引, 全称或显名, 显名列 } from "./customer-title";
-import { 公海名打码 } from "./phone-mask";
-import { 不是同号留痕 } from "./same-number-mark";
+import { 验证中不能改派 } from "@/lib/project-core/lead-verify-guard";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
+import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 捞回客户号落主联系人 } from "./restore-number-to-contact";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
 
-export { 看已删, 回收站保留天数, 软删表, type 软删表名 } from "./soft-delete-core";
+export { 看已删, 回收站保留天数, 软删表, type 软删表名 } from "@/lib/biz-core/soft-delete-core";
 
 type 谁 = { id: string; role: string };
 type Tx = Prisma.TransactionClient;
@@ -160,7 +160,7 @@ async function 恢复后续(t: 软删表名, id: string, { 删于, ...r }: { ok:
     // M-公海-14：回到客户名单（不在客户公海）、名下一个项目都没有（回收站里的也算有）的，补一个潜客培育项目。
     // 查重捞回也走这里。负责人去向办完再补：进了公海的不补；项目负责人认客户现在的负责人
     if (await 企业版只用项目()) {
-      const { 零项目客户补潜客培育 } = await import("../project/nurture");
+      const { 零项目客户补潜客培育 } = await import("@/lib/biz-core/nurture");
       await prisma.$transaction((tx) => 零项目客户补潜客培育(tx, [id], 操作人));
     }
   }
@@ -180,7 +180,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
   const 状态开 = (t === "Customer" || t === "Project") && (await 客户状态自动());
   // P-删-09：企业版单条恢复项目，删除前的负责人已停用才归客户现负责人（T-1437；project/db 引着本文件，转让痕按需取，免得互相引用）
   const 项目跟客户 = t === "Project" && 有规矩("回收站");
-  const { 记转让 } = 项目跟客户 ? await import("../project/db") : { 记转让: null };
+  const { 记转让 } = 项目跟客户 ? await import("@/lib/biz-core/owner-trace-write") : { 记转让: null };
   // 1212A-70f：组织事务外读好（事务里读会占着唯一连接），恢复项目时判「跟客户现负责人」会不会让项目落到别线负责人名下
   const 线组织 = 项目跟客户 ? await 权限组织() : null;
   const 办 = (tx: Tx) => 看已删(async () => {

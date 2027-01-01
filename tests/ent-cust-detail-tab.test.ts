@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 客户页项目地址, 默认页签 } from "@/lib/project/customer-detail-href";
+import { 默认页签 } from "@/lib/project/customer-detail-href"; import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 
 /* 11-12 客户详情合并第 2 批：项目的地址 = 客户详情 ?project=；没带 ?project 时默认停在哪个页签 */
 describe("客户页项目地址", () => {

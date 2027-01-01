@@ -41,16 +41,16 @@ export { 回款汇率写, 凭证写, 财务板块写 } from "@/lib/project/finan
 import { Prisma, type PrismaClient } from "@/generated/prisma";
 import { 互看可加, 范围父表 } from "./scope-tables";
 import { 有规矩 } from "@/lib/house-rules";
-import { 打码名把关, 带着事务 } from "./enterprise/name-restore"; import { 分片 } from "./sql-chunk";
-import { 去掉已删, 去掉待确认, 在看待确认, 在看已删 } from "./enterprise/soft-delete-core";
-import { 市场相关客户 } from "./enterprise/market";
-import { 停用建项目条件 } from "./enterprise/offboard-creator";
-import { 视图写拦, 会写库的SQL, 原文SQL } from "./enterprise/view-as";
-import { 记一次写库 } from "./enterprise/pool-count-cache";
-import { 核对账放行 } from "./project/recon-scope";
-import { 为空或不是我, 创建人客户条件 } from "./enterprise/pool-prev-owner-where";
-import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
-import type { 公海回避 } from "./enterprise/pool-avoid";
+import { 打码名把关, 带着事务 } from "@/lib/name-restore"; import { 分片 } from "./sql-chunk";
+import { 去掉已删, 去掉待确认, 在看待确认, 在看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 市场相关客户 } from "@/lib/biz-core/market";
+import { 停用建项目条件 } from "@/lib/offboard-creator";
+import { 视图写拦, 会写库的SQL, 原文SQL } from "@/lib/biz-core/view-as";
+import { 记一次写库 } from "@/lib/pool-count-cache";
+import { 核对账放行 } from "@/lib/project-core/recon-scope";
+import { 为空或不是我, 创建人客户条件 } from "@/lib/biz-core/pool-prev-owner-where";
+import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond";
+import type { 公海回避 } from "@/lib/biz-core/pool-avoid";
 import { 原因登记写这段 } from "./reason-write-scope";
 import { 是按人提成比例的写 } from "./commission-key-write";
 
@@ -214,7 +214,7 @@ async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Prom
  */
 async function 只读的话(db: PrismaClient): Promise<string | undefined> {
   if (!有规矩("权限")) return undefined;
-  return (await (await import("./enterprise/visibility")).企业版范围(db))?.只读;
+  return (await (await import("@/lib/biz-core/visibility")).企业版范围(db))?.只读;
 }
 
 /** 限定成谁：团队版是一个人的 id；企业版是一组人（自己 + 实线下属） */
@@ -494,7 +494,7 @@ export async function 只读身份中(db: PrismaClient): Promise<boolean> {
 export async function 现在的限定(db: PrismaClient): Promise<限定> {
   if (不限.getStore()) return 不限定;
   if (!有规矩("权限")) return 不限定;
-  return (await (await import("./enterprise/visibility")).企业版范围(db)) ?? 不限定;
+  return (await (await import("@/lib/biz-core/visibility")).企业版范围(db)) ?? 不限定;
 }
 
 /**

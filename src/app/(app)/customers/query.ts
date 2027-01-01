@@ -3,7 +3,7 @@ import { 负责人显示名 } from "@/lib/pool";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
-import { 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, type 号码出口, type 微信出口 } from "@/lib/enterprise/phone-mask";
+import { 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, type 号码出口, type 微信出口 } from "@/lib/biz-core/phone-mask";
 import { 带币种, 签约金额, 签约合计, 签约币种 } from "@/lib/money-db";
 import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 号码藏着, 搜索词 } from "@/lib/search-keyword";
 import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的创建人客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
@@ -16,21 +16,22 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 客户额外条目们 } from "./extra-filters";
 import { 取编号条件 } from "./extra-filter-sql";
 import { 解析额外筛选, 写额外筛选, 额外筛选条件 } from "@/lib/extra-filters";
-import { 分配方式字典全部名 } from "@/lib/enterprise/dict";
-import { 主联系人号码选, 主联系人姓名, 主联系人联系方式, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 分配方式字典全部名 } from "@/lib/biz-core/dict";
+import { 主联系人号码选, 主联系人姓名, 主联系人联系方式, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 将回公海条件 } from "./recycle-within";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
-import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
-import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core"; import { 星SQL, 星筛选, type 星条件键 } from "@/lib/customer-star-filter";
-import { 是客户范围 } from "@/lib/enterprise/customer-scope"; import { 待跟客户ids } from "@/lib/enterprise/customer-due";
+import { 是三态筛选值 } from "@/lib/biz-core/tri-state-label";
+import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core"; import { 星SQL, 星筛选, type 星条件键 } from "@/lib/customer-star-filter";
+ 
 import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers"; import { 待补名条件 } from "@/lib/enterprise/name-todo";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 组员客户编号, 并入留下客户 } from "@/lib/enterprise/visibility";
-import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
-import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
-import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-source-filter";
+import { 客户范围条件 } from "@/lib/enterprise/customer-scope-where";
+
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
+import { 来源筛选条件, 来源筛选SQL } from "@/lib/biz-core/customer-source-filter";
 
 /**
  * 客户列表的查询条件、取哪些字段、怎么变成一行——列表页和「导出」共用这一份（2026-10-02 排查）。
@@ -93,21 +94,6 @@ export type 客户条件 = 星条件键 & {
   scope?: string;
 };
 
-/** 「范围」那一层条件：mine = 负责人是我；joined = 负责人不是我、我是名下项目的组员（同 组员客户编号）或创建人；visible / 没带 = 不收窄（限定层照旧管） */
-export async function 客户范围条件(scope: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
-  if (!有规矩("客户") || !是客户范围(scope) || scope === "visible") return null;
-  const me = userId ?? (await requireUser()).id;
-  if (scope === "mine") return { salesOwnerId: me };
-  if (scope === "due") return 客户id集合(await 待跟客户ids(me));
-  // 组员客户 500 个一批拼成 OR（客户id集合，同 32C）：一句 IN 带全过 999 位时受限身份会报 P2029。创建人只读（E-602）的客户也算「我参与的」
-  const 创建 = await 现在的创建人客户(defaultClient);
-  // 没有名单的（市场成员、过上限、没开按组织看）按关联写，不写这段市场成员自己建的就不在任何一项里
-  const 创建段: Prisma.CustomerWhereInput = 创建?.length ? 客户id集合(创建) : { creator: { userId: me }, pool: { is: null } };
-  const 并入 = await 并入留下客户(defaultClient, [me]); // 自己建的被合并走后留下的也算我创建的（P-看-05）
-  const 并入段: Prisma.CustomerWhereInput[] = 并入.length ? [{ AND: [客户id集合(并入), { pool: { is: null } }] }] : [];
-  return { AND: [{ salesOwnerId: { not: me } }, { OR: [客户id集合(await 组员客户编号(defaultClient, [me])), 创建段, ...并入段] }] };
-}
-
 /** 「超过 N 天没跟进」认的天数：1–3650 的整数；别的（地址栏手改的、0、小数）当没筛 */
 export function 久未跟进天数(raw: string | undefined): number | null {
   if (!raw || !/^\d{1,4}$/.test(raw)) return null;
@@ -117,7 +103,7 @@ export function 久未跟进天数(raw: string | undefined): number | null {
 
 /**
  * 「超过 N 天没跟进」（1I）：最近跟进（Customer.lastFollowAt，记沟通时随手写的那一格）早于「今天往前数 N 天的 0 点」；
- * 从没跟进过的按建档时间算（同 lib/pool-db.ts 按天扫、M-公海-29「没有跟进记录的按建档日」）——昨天刚建、还没来得及跟的不算。
+ * 从没跟进过的按建档时间算（同 lib/enterprise/pool-db.ts 按天扫、M-公海-29「没有跟进记录的按建档日」）——昨天刚建、还没来得及跟的不算。
  * 北京日界线：今天 11-16、N = 30，10-16 及更早跟进过的算，10-17 跟进过的不算。
  * 只收窄这个人本来看得到的那些（条件并进 AND，范围由限定层管），不碰公海这一层
  */
@@ -149,7 +135,7 @@ function 公海条件(sp: 客户条件): Prisma.CustomerWhereInput {
 
 /**
  * 这份条件除了页签本身什么都没筛：给「客户」/「公海」两个字之一，筛了别的给 null。
- * 列表页拿它省一次 count——没筛时列表总数就是页签上的数（lib/pool-db.ts 客户页签数），不用再数一遍
+ * 列表页拿它省一次 count——没筛时列表总数就是页签上的数（lib/enterprise/pool-db.ts 客户页签数），不用再数一遍
  */
 export function 只按页签(where: Prisma.CustomerWhereInput): "非公海" | "公海" | null {
   const { AND, pool, ...别的 } = where;

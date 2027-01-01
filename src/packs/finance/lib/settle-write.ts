@@ -23,23 +23,23 @@ import { 结算对一下 } from "@/packs/finance/lib/board/todo-notice"; import 
 import { 底价低了告财务 } from "@/packs/finance/lib/board/base-price-tell";
 import { 调平付款阶段, 老单吗, 结算前照一份, 存结算快照, 还原结算前, 阶段话 } from "@/packs/finance/lib/board/stage-db";
 import { 结算后理退款, 撤结后恢复退款, 通知作废 } from "@/packs/finance/lib/board/refund-db";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 退款恢复 } from "@/packs/finance/lib/board/notice-settle-finance";
 import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 是币种, 金额 } from "@/lib/currency";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/biz-core/permissions";
 import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 补底价键, 固定实际提成, 财务能写底价 } from "@/packs/finance/lib/commission-db";
 import { 固定行算式合计, 清固定列 } from "@/packs/finance/lib/commission-tiers-db";
 import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
 import { 预告变了话, 预告只看得到 } from "@/packs/finance/lib/settle-confirm-preview";
 import { 有效底价, 显示底价 } from "@/packs/finance/lib/commission";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 发票已开票合计 } from "@/packs/finance/lib/proof-db";
-import { 已开票跟发票走话 } from "@/lib/project/proof-rules";
+import { 已开票跟发票走话 } from "@/lib/project-core/proof-rules";
 import { 解锁赢单汇率, 结算汇率预取, 结算汇率门, 确认汇率门, 锁结算汇率 } from "@/packs/finance/lib/order-fx-db";
 import type { FxDeps } from "@/lib/fx";
 import { 结算状态值 } from "@/lib/project/order-amount";
@@ -49,7 +49,7 @@ import {
   结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话,
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
   提成已固定不能改底价话, 本人填过底价话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
-} from "@/lib/project/settle-words";
+} from "@/lib/project-core/settle-words";
 import type { 包库型 } from "@/lib/pack-db";
 
 /** 谁在操作：id、角色、名字（名字写进留痕） */

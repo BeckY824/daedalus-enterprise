@@ -11,41 +11,41 @@
  */
 import { 改项目们 } from "@/lib/pack-write/project";
 import { 查通知, 记操作, 存通知, 改通知们, 查一条通知 } from "@/lib/pack-write/notice";
-import { 补底价键 } from "@/lib/project/rate-keys"; import { 只有总管理能改话 } from "@/lib/project/commission-rate-words"; import { 事务里读 } from "@/lib/pack-read";
+import { 补底价键 } from "@/lib/project-core/rate-keys"; import { 只有总管理能改话 } from "@/lib/project-core/commission-rate-words"; import { 事务里读 } from "@/lib/pack-read";
 import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
-import { 底价名, 结算底价名 } from "@/lib/project/settle-names";
+import { 底价名, 结算底价名 } from "@/lib/project-core/settle-names";
 import { randomUUID } from "node:crypto";
 import { 是币种, 金额 as 金额格式 } from "@/lib/currency";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 同名们 } from "@/lib/project/stage-dict";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
-import { getSetting, invalidateSettingsCache } from "@/lib/settings";
+import { getSetting, invalidateSettingsCache, 读设置原文, 存设置原文 } from "@/lib/settings";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
+import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/biz-core/org";
 import { 财务收件人们 } from "@/packs/finance/lib/board/recipients";
 import { 财务收件于, 能看的财务 } from "@/packs/finance/lib/board/finance-send";
 import { 底价低了告财务 } from "@/packs/finance/lib/board/base-price-tell";
-import { 是交付 } from "@/lib/project/nodes";
-import { 只读按线, 管理员看全部, 只读角色, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 在财务名单, 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
-import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "@/lib/project/order-amount";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 结算口径开关, 隐底价开着 } from "@/lib/project/settle-pick-switch";
+import { 是交付 } from "@/lib/project-core/nodes";
+import { 只读按线, 管理员看全部, 只读角色, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 在财务名单, 能进开票名单, 可标已开票的人 } from "@/lib/biz-core/permissions";
+import { 订单展示金额, 订单展示金额含来源, 订单金额列of, 结算金额列, 结算状态值 } from "@/lib/project/order-amount";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 结算口径开关, 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
 import { 看全部, 结算写, 比例写 } from "@/lib/team-scope";
-import { 订单底价谁填话, 本人填过底价话, 不用底价话, 公式不能写底价话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 没固定原因, 分档坏话, 分档坏后话 } from "@/lib/project/settle-words";
+import { 订单底价谁填话, 本人填过底价话, 不用底价话, 公式不能写底价话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 没固定原因, 分档坏话, 分档坏后话 } from "@/lib/project-core/settle-words";
 import { 补固定名下, type 补固定条 } from "@/packs/finance/lib/commission-autofix";
 import { 格of, 读对象, 费用没填话, 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改, type 缺费项 } from "@/packs/finance/lib/commission-formula-calc";
 import { 公式引用, 看到的版本of, type 存的公式 } from "@/packs/finance/lib/commission-formula";
 import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "@/packs/finance/lib/commission-tiers-db";
 import { 卡上的组员, 去掉离职组员, 固定那位的账号, 能分的人 } from "@/lib/enterprise/left-members";
-import { 到卡, 提成落点 } from "@/lib/project/proof-card"; import { type 每人一份, 提成负责人, 读分配快照, 快照分配, 记分配快照, 固定提成币种,
+import { 到卡, 提成落点 } from "@/lib/biz-core/proof-card"; import { type 每人一份, 提成负责人, 读分配快照, 快照分配, 记分配快照, 固定提成币种,
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯, 有效底价, 显示底价,
   看到的溢价对得上, 会冲掉公式, 提成公式键, 档一样, type 结算口径, type 结算金额实际, type 有效比例, type 提成算式,
   type 提成比例, type 三套提成比例, type 分配, type 提成卡, type 按人提成比例, type 按人提成提交, type 单设比例, type 三套提成提交,
 } from "@/packs/finance/lib/commission";
 import type { 包库型 } from "@/lib/pack-db";
-
 type 谁 = { id: string; role: string; name?: string };
 type 错 = { ok: false; error: string };
 const 没开企业版: 错 = { ok: false, error: "提成是企业版的功能" };
@@ -131,8 +131,8 @@ export async function 读按人提成比例(): Promise<按人提成比例> {
 
 /** 事务里用 tx 读 Setting：getSetting 走事务外的连接和缓存，事务里只用 tx。坏 JSON 当没存 */
 async function 读库里设置(tx: Pick<包库型<"财务">, "setting">, key: string): Promise<unknown> {
-  const r = await tx.setting.findUnique({ where: { key } });
-  try { return r ? JSON.parse(r.value) : null; } catch { return null; }
+  const 原文 = await 读设置原文(key, tx);
+  try { return 原文 === null ? null : JSON.parse(原文); } catch { return null; }
 }
 
 async function 事务里的比例(tx: Pick<包库型<"财务">, "setting">): Promise<三套提成比例> {
@@ -236,7 +236,7 @@ export async function 改提成比例(me: 谁, input: unknown): Promise<错 | { 
     const 改了 = 提成范围们.filter((k) => !一样(前[k], 后[k]));
     if (!改了.length) return { ok: true as const, 变了: false, 前, 后, 改了 };
     const value = JSON.stringify(后);
-    await tx.setting.upsert({ where: { key: 提成比例键 }, update: { value }, create: { key: 提成比例键, value } });
+    await 存设置原文(tx, 提成比例键, value);
     return { ok: true as const, 变了: true, 前, 后, 改了 };
   });
   if (r.变了) invalidateSettingsCache();
@@ -310,7 +310,7 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
       else delete 后全[x.userId];
     }
     const value = JSON.stringify(写回按人设置(库里, 改了));
-    await tx.setting.upsert({ where: { key: 按人提成比例键 }, update: { value }, create: { key: 按人提成比例键, value } });
+    await 存设置原文(tx, 按人提成比例键, value);
     // T-0689：同一事务里补固定（读的是上面刚写的比例）；不论谁配都走这里，设置页只是入口之一
     const 补固定 = await 配好比例补固定(tx, me, 改了, 存的, 后全);
     return { ok: true as const, 变了: true, 改了, 补固定 };

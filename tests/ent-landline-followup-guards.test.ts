@@ -20,12 +20,12 @@ vi.mock("@/lib/search-keyword", async (orig) => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 联系人号码微信条件, 散联系人号码条件 } from "@/lib/search-keyword";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import ContactsPage from "@/app/(app)/contacts/page";
 import type { Prisma } from "@/generated/prisma";
 

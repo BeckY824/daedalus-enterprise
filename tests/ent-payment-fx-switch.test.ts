@@ -21,7 +21,7 @@ import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
 import { 开关of, 开关后果of } from "@/lib/enterprise/switch-table";
 import { 粘贴开关们 } from "@/lib/enterprise/paste-switches";
 import { 清能力缓存 } from "@/lib/capability-store";
-import { 回款汇率开着, 回款汇率键 } from "@/lib/project/payment-fx-switch";
+import { 回款汇率开着, 回款汇率键 } from "@/lib/project-core/payment-fx-switch";
 
 let 系统: string, 销售: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role, name: id }; };

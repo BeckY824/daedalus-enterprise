@@ -4,11 +4,11 @@
 import { 分段查 } from "@/lib/sql-chunk";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能放回公海 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能放回公海 } from "@/lib/biz-core/permissions";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 算放回额度 } from "@/lib/enterprise/release-cap";
-import { 可选项 } from "@/lib/enterprise/dict";
+import { 可选项 } from "@/lib/biz-core/dict";
 import { 单条退回预告 } from "@/lib/enterprise/return-judge";
 import { 无效项 } from "@/lib/enterprise/return-judge-core";
 import { 放回项目公海 } from "./actions";

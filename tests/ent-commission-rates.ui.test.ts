@@ -13,6 +13,7 @@
  *   不能改的人：输入全灰、没有保存
  *   名字很长：省略号，不把行撑出；1024 / 1280 不横向撑出，保存点得中
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -32,7 +33,7 @@ const plugin: Plugin = { name: "rates-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import Settings from '@/app/(app)/settings/ProjectSettingsTab';import {默认卡点默认} from '@/lib/project/blocker-rules';
+    import Settings from '@/app/(app)/settings/ProjectSettingsTab';import {默认卡点默认} from '@/lib/project-core/blocker-rules';
     const root=createRoot(document.getElementById('root'));
     const 比例={内贸:{底价比例:2,溢价比例:30},外贸:{底价比例:3,溢价比例:40},不限:{底价比例:2,溢价比例:30}};
     const 长名='欧阳超级无敌长名字销售同学（华东大区第三组）zhangsan.very.long.email@example.com';
@@ -266,7 +267,7 @@ it("每人选开着：只改底价只交底价；只改口径只交口径；只�
     const 金 = 二.按人卡.getByLabel("李四 结算金额提成比例");
     await 金.fill("6"); await 金.blur();
     await 二.按人卡.getByLabel("张三 结算口径").click({ force: true });
-    await 二.page.locator(".ant-select-item-option", { hasText: "按结算金额" }).click();
+    await 选到(二.page, 二.按人卡.getByLabel("张三 结算口径"), "按结算金额");
     await 二.按人卡.getByRole("button", { name: /保\s*存/ }).click();
     await 二.page.waitForFunction(() => Reflect.get(window, "__按人"));
     expect(await 二.page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u1: { 口径: "结算金额" }, u3: { 结算金额比例: 6 } });
@@ -332,7 +333,7 @@ it("收起的格不校验也不提交：底价填错、溢价改对后切「按�
     const 选 = async (话: string) => {
       const 单 = page.locator(".ant-select-dropdown:visible");
       await 按人卡.getByLabel("张三 结算口径").click({ force: true });
-      await 单.locator(".ant-select-item-option", { hasText: 话 }).click();
+      await 选到(page, 按人卡.getByLabel("张三 结算口径"), 话);
       await expect.poll(() => 单.count(), { message: "下拉收完再做下一步" }).toBe(0); // 收起动画没放完就再点，会打不开
     };
     await 按人卡.getByLabel("张三 底价提成比例").fill("101");
@@ -381,7 +382,7 @@ it("隐藏结算底价开着（T-0696）：不强制口径，口径照样能选�
     expect(await 底.inputValue()).toBe("5.00");
     await 底.fill("3"); await 底.blur();
     await 按人卡.getByLabel("李四 结算口径").click({ force: true });
-    await page.locator(".ant-select-item-option", { hasText: "底价" }).click();
+    await 选到(page, 按人卡.getByLabel("李四 结算口径"), "底价");
     await 按人卡.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => Reflect.get(window, "__按人"));
     expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u1: { 底价比例: 3 }, u3: { 口径: "底价" } });

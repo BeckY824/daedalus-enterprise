@@ -5,14 +5,15 @@
  *   U403 复盘待办「待跟进」那一列的点是蓝的
  *   草稿：转成了才删，被服务端挡回来的原因还在
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { build } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
-import { 建组织 } from "@/lib/enterprise/org-core";
-import { 非上级不能转让话, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
+import { 建组织 } from "@/lib/project-core/org-core";
+import { 非上级不能转让话, 虚线上级只读转让话 } from "@/lib/biz-core/permissions";
 import { 转让置灰话 } from "@/lib/enterprise/transfer-why-off";
 
 const 最近 = { occurredAt: "2020-03-05T02:00:00.000Z", ownerName: "小王", title: "电话", content: "客户说下周给预算\n第二行不带" };
@@ -45,8 +46,7 @@ async function 开(调: string, 参: unknown, 宽 = 1366) {
   return page;
 }
 const 选人 = async (page: Page) => {
-  await page.getByRole("combobox", { name: "转给谁" }).click();
-  await page.locator(".ant-select-item-option", { hasText: "小张" }).click();
+  await 选到(page, page.getByRole("combobox", { name: "转给谁" }), "小张");
 };
 const 预览 = { 项目数: 0, 项目: [], 重复咨询: 2 };
 

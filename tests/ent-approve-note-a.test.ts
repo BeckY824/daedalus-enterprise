@@ -12,15 +12,15 @@ vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 字典of } from "@/lib/project/nodes";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 字典of } from "@/lib/project-core/nodes";
 import { 发起划转 } from "@/lib/enterprise/legacy-transfer";
 import { 批准划转申请 } from "@/app/(app)/projects/legacy-actions";
 
 import { 发起跨负责人并 } from "@/lib/enterprise/project-merge-request";
 import { 处理跨并 } from "@/app/(app)/customers/merge-actions";
-import { 提交删除申请 } from "@/lib/enterprise/delete-request";
+import { 提交删除申请 } from "@/lib/flows/delete-request";
 import { 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 同意删除 } from "@/app/(app)/delete-requests/actions";
@@ -140,6 +140,11 @@ describe("删除申请", () => {
     const body = (await 最新通知(乙.id, "删除申请"))!.body;
     expect(body).toContain("恢复。 附言：核过了 ");
     expect(body).not.toContain(号);
+    // 「我提交的」里也看得到，同样打码；原话只在操作记录
+    for (const d of await raw.entDeleteRequest.findMany({ where: { id: { in: ids } } })) {
+      expect(d.note).toMatch(/^附言：核过了 /);
+      expect(d.note).not.toContain(号);
+    }
   });
   it("删除：超过 100 字拒、状态不变；没权限的人先报权限；不写照旧", async () => {
     const id = await 造申请("重复丙");
@@ -149,6 +154,7 @@ describe("删除申请", () => {
     expect(越权).not.toEqual({ ok: false, error: "附的话最多 100 字" });
     expect((await raw.entDeleteRequest.findUniqueOrThrow({ where: { id } })).status).toBe("待处理");
     expect(await 批([id], "  ")).toMatchObject({ ok: true, 没成的: [] });
+    expect((await raw.entDeleteRequest.findUniqueOrThrow({ where: { id } })).note).toBeNull();
     expect((await 记录们())[0]).not.toHaveProperty("附言");
     expect((await 最新通知(乙.id, "删除申请"))!.body).toMatch(/系统管理员恢复。$/);
   });

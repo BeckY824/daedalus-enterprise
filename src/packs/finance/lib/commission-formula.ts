@@ -10,9 +10,9 @@
  */
 import { 默认币种 } from "@/lib/currency";
 import { 两位, 百分数问题, 有效底价, 摊尾差 } from "@/packs/finance/lib/commission";
-import { 结算底价名 } from "@/lib/project/settle-names";
-import { 没固定原因 } from "@/lib/project/settle-words";
-import { 谁能配比例 } from "@/lib/project/commission-rate-words";
+import { 结算底价名 } from "@/lib/project-core/settle-names";
+import { 没固定原因 } from "@/lib/project-core/settle-words";
+import { 谁能配比例 } from "@/lib/project-core/commission-rate-words";
 
 /** 系统字段那几项；「其他费用」不进公式（E-1146-4） */
 export const 公式系统项们 = ["结算金额", "底价", "合同金额", "可开票金额", "居间费"] as const;

@@ -9,7 +9,7 @@
  * 口径和可空列的坑见 src/lib/enterprise/pool-prev-owner-compare.ts。输出只有 id，不写名字。
  */
 import { defaultClient as db, prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/switch";
 import { 对拍 } from "@/lib/enterprise/pool-prev-owner-compare";
 import { 北京时刻 } from "@/lib/enterprise/pool-prev-owner-backfill";
 

@@ -7,7 +7,7 @@ import { buildSystemPrompt } from "../llm";
 import { proposalVocab } from "./tools";
 import { 端口 } from "@/packs/agent-ports";
 import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals";
-import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
+import { 卡点类型们, 影响等级们 } from "@/lib/project-core/blocker-rules";
 import { 操作步骤表, 填冷却天数 } from "./howto";
 import { 查询表 } from "./query";
 import { 按本页说法 } from "../ai-page-filters";
@@ -42,8 +42,8 @@ export function 有卡时的要求(卡片数: number): string {
 }
 
 /** 之前几轮的问答，用来理解「他」「那个」「再约一下」这类指代 */
-/** 断 = 这一答写到长度上限被截断，而这次是让接着写；长 = 最早那句要的是长文，放那句原话（都由 answer-cap.ts 收上文们 标） */
-export type HistoryTurn = { q: string; a: string; 断?: true; 长?: string; 早?: true; 序?: number };
+/** 已完 = 这一答是写完了的长稿，而这次说接着写；断 = 这一答写到长度上限被截断，而这次是让接着写；长 = 最早那句要的是长文，放那句原话（都由 answer-cap.ts 收上文们 标） */
+export type HistoryTurn = { q: string; a: string; 断?: true; 已完?: true; 长?: string; 早?: true; 序?: number };
 
 /**
  * 把历史折进**当前这条 user 消息**，而不是插成一串独立的 user/assistant。
@@ -75,8 +75,10 @@ export function 拼上下文(history: HistoryTurn[] | undefined, question: strin
   const 之前 = 分段
     ? `${早们.length ? `早先说过的（第几轮）：\n${早们.map(写).join("\n")}` : ""}${漏 > 0 ? `\n（中间还有 ${漏} 轮没带）` : ""}\n最近的对话：\n${history.flatMap((h, i) => (h.早 ? [] : [写(h, i)])).join("\n")}\n${早先说明}`
     : history.map(写).join("\n");
-  if (末.断) return `这是我们之前的对话：\n${之前}\n\n${分段 ? `第 ${末.序} 轮` : `第 [${history.length}] 段`}你答的写到长度上限被截断了，没有写完，断在「${末.a.slice(-60).trim()}」这里。
+  if (末.断) return `这是我们之前的对话：\n${之前}\n\n${分段 ? `第 ${末.序} 轮` : `第 [${history.length}] 段`}你答的没有写完（写到长度上限，或被我中途停掉），断在「${末.a.slice(-60).trim()}」这里。
 这次请你从断的地方接着往下写：先补完断掉的那一句或那张表，再写原来要求里还没写到的部分。已经写过的不要重写，不要说已经写完了；真的全部写完，最后才说写完。\n\n${页}问题：${question}`;
+  if (末.已完) return `这是我们之前的对话：\n${之前}\n\n最后这一答你已经写完整了，没有被截断，结尾是「${末.a.slice(-60).trim()}」。
+这次让你接着写：原来要的都写到了，就用一两句话说已经写完，问想再补哪一块；确实还有没写到的，只写那一部分，从结尾后面往下写。已经写过的一段都不要重写，也不要换个标题再写一遍。\n\n${页}问题：${question}`;
   return `这是我们之前的对话，只用来理解我这次说的「他」「那个」「再约一下」指的是谁、是什么。不要重复回答里面的内容：
 ${之前}
 

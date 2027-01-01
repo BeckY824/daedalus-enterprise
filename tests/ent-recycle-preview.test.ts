@@ -17,8 +17,8 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 预览客户回收 } from "@/app/(app)/projects/actions";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 
 let 老板: string, 销售: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { dayjs } from "@/lib/utils";
-import { 沟通按天 } from "@/lib/project/talk-days";
+import { 沟通按天 } from "@/lib/project-core/talk-days";
 
 const 今 = dayjs("2026-11-15T15:00:00");
 const 行 = (id: string, 时间: string) => ({ id, 时间 });
@@ -22,7 +22,7 @@ describe("沟通按天", () => {
   });
 });
 
-import { 有字 } from "@/lib/project/talk-days";
+import { 有字 } from "@/lib/project-core/talk-days";
 
 describe("有字", () => {
   it("空、空白、— 都当没有", () => {

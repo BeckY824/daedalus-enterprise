@@ -9,11 +9,11 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { getBusiness } from "@/lib/business";
-import { runQuery, type 签约组成 } from "@/lib/report-run";
+import { runQuery, type 签约组成 } from "@/lib/agent/report-run";
 import { 签约组成回答 } from "@/lib/agent/metric-parts";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 
 const 日 = (s: string) => new Date(`${s}T00:00:00+08:00`);
 let 管 = "", 甲 = "", 客户 = "";

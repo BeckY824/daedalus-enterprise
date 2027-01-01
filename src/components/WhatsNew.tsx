@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 import { Button, Modal } from "antd";
 import { HistoryOutlined } from "@/components/icons";
 import Markdown from "@/components/Markdown";
-import { 全部更新记录 } from "@/app/(app)/whats-new-actions";
+import { 全部更新记录 } from "@/actions/whats-new-actions";
 import type { 一版 } from "@/lib/changelog";
 import { 记一次使用 } from "@/lib/use-count-client";
 import { useCloseFocus } from "@/lib/close-focus";

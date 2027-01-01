@@ -18,7 +18,7 @@ const 桩: Plugin = { name: "t0912", setup(b) {
 const 读 = (p: string) => readFileSync(p, "utf8");
 beforeAll(async () => {
   阶段包 = (await build({ stdin: { contents: `
-    import React from 'react';import {createRoot} from 'react-dom/client';import {企业版字典 as 典} from '@/lib/project/stage-dict';
+    import React from 'react';import {createRoot} from 'react-dom/client';import {企业版字典 as 典} from '@/lib/project-core/stage-dict';
     import ProjectStages from '@/app/(app)/projects/[id]/ProjectStages';
     import {ProjectSwitch} from '@/app/(app)/customers/[id]/ProjectZone';import PaneToggle from '@/components/PaneToggle';import BackToList from '@/components/BackToList';
     let root;const 画=(e)=>(root||=createRoot(document.getElementById('root'))).render(e);

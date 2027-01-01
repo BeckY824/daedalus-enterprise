@@ -5,11 +5,11 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { 操作日志显示, 步叫法 } from "@/lib/project/lead-verify-words";
+import { 操作日志显示, 步叫法 } from "@/lib/project-core/lead-verify-words";
 import { 放回留痕字段, 放回留痕标识 } from "@/lib/enterprise/pool-release-trace";
 import { 三选一放回状态, 撤销放回说明, 客户不在名下说明 } from "@/lib/enterprise/release-cap";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
-import { 离职理由们 } from "@/lib/enterprise/unified-pool";
+import { 离职理由们 } from "@/lib/biz-core/leave-reasons";
 import { 选择结果文字 } from "@/lib/enterprise/cold-project-remind";
 import { 换人文字 } from "@/lib/project/node-log-text";
 

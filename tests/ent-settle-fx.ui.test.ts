@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -10,7 +11,7 @@ const plugin: Plugin = { name: "settle-fx-ui", setup(b) {
   stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "export const 填项目结算=async(...a)=>{(window.__填||=[]).push(a);if(window.__断)throw window.__断==='网'?new TypeError('Failed to fetch'):new Error('x');return window.__填回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async()=>({ok:true}),撤销项目结算确认=async()=>({ok:true}),改项目已开票金额=async()=>({ok:true});export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/^\.\.\/commission-actions$|^@\/packs\/finance\/ui\/projects\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
   stub(/^\.\/ProjectInvoiceCard$|^@\/packs\/finance\/ui\/projects\/id\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
-  stub(/^\.\/ProjectFillRequired$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectFillRequired$/, "export const 定位到模块=()=>{};");
+  stub(/^\.\/ProjectFillRequired$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectFillRequired$|^@\/components\/project\/locate-block$/, "export const 定位到模块=()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -34,7 +35,7 @@ async function open() {
 const 选币种 = async (page: import("playwright").Page, 名: string) => {
   await page.getByLabel("结算币种").click();
   await page.getByLabel("结算币种").fill(名);
-  await page.locator(".ant-select-item-option").filter({ hasText: 名 }).first().click();
+  await 选到(page, page.getByLabel("结算币种"), 名);
 };
 type 填调用 = [string, { 币种?: string; 汇率?: { rate: number; reason: string } }];
 describe("填结算：手录汇率两格", () => {

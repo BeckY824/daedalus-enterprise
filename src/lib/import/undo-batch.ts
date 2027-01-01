@@ -8,14 +8,15 @@ import type { Prisma } from "@/generated/prisma";
 import type { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 查完再写 } from "@/lib/check-then-write";
+import { 来访口 } from "@/packs/channel-visit-steps";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { 写外贸档案 } from "@/lib/customer-extra-db";
 import { 外贸导入字段 } from "@/lib/import/fields";
 import { 导入后补过 } from "@/lib/import/undo-attached";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 不能彻底删话 } from "@/lib/biz-core/confirmed-payment-guard";
 
 /** ImportRow.kind：撞号记的那条备注，before 里存 followUpId，撤销时删掉 */
 export const 同号备注行 = "same-number";
@@ -212,6 +213,7 @@ export async function 撤这一批(batch: 整批, me: Awaited<ReturnType<typeof 
         const 还在 = 要删.filter((r) => 现在.has(r.customerId));
         const 又留 = await 不能删的(tx, 还在, 现在, batch.at, 叫这位);
         const 删 = 还在.map((r) => r.customerId).filter((id) => !又留.has(id));
+        await 分段写(删, (段) => 来访口.删来访(tx, 段));
         const { count } = await 分段写(删, (段) => tx.customer.deleteMany({ where: { id: { in: 段 } } }));
         return { count, 没动: [...又留].map(([id, 原因]) => ({ name: 叫这位(现在.get(id)!), 原因 })) };
       }, { timeout: 30_000 });

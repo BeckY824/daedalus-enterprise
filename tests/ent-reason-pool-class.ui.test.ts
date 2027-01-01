@@ -16,12 +16,12 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 归原因 } from "@/lib/enterprise/reason-class-run";
 import { 读公海类别 } from "@/lib/enterprise/reason-class-edit";
 import { 标无效客户 } from "@/app/(app)/pool/actions";
-import { 改原因类别, 确认重复线索 } from "@/app/(app)/reason-class-actions";
+import { 改原因类别, 确认重复线索 } from "@/actions/reason-class-actions";
 
 type 人 = { id: string; name: string; role: string };
 let 总管: 人, 上级: 人, 销售: 人, browser: Browser, bundle: string;

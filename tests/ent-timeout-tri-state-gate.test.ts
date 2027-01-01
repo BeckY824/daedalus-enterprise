@@ -13,18 +13,19 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
-import { 超时回收日 } from "@/lib/project/timeout";
-import { 公海超时收回, 超时预览, 客户跟进后勾掉将回收提醒 } from "@/lib/project/db";
+import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
+import { 超时回收日 } from "@/lib/project-core/timeout";
+import { 公海超时收回, 超时预览 } from "@/lib/project/db"; import { 客户跟进后勾掉将回收提醒 } from "@/lib/biz-core/reclaim-day";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 项目沟通须知 } from "@/app/(app)/projects/actions";
 import { 建档向导数据 } from "@/app/(app)/projects/new/wizard-data";
-import { 即将逾期粗筛, 即将逾期紧筛 } from "@/lib/project/home-cards";
+import { 即将逾期紧筛 } from "@/lib/project/home-cards";
+import { 即将逾期粗筛 } from "@/lib/project-core/home-cards";
 import { 回收提醒 } from "@/lib/review/metrics";
 import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 回收条们 } from "@/lib/project/review-extras";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 
 /** 注入的「现在」= 业务今天 10:00，别的时刻和日期都从它推 */

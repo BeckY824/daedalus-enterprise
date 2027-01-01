@@ -17,16 +17,16 @@
 import { recordAudit, type Actor } from "@/lib/audit";
 import { 新功能开着, 授权允许, 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
-import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { getSetting, setSetting, 读设置原文, 比对写设置 } from "@/lib/settings";
 import { 包库 } from "@/lib/pack-db";
 import { 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织, 读组织 } from "@/lib/enterprise/org";
+import { 权限组织, 读组织 } from "@/lib/biz-core/org";
 import { 能给他打, 能被打分, 有能打的直属上级 } from "@/packs/coach/lib/skill-score-who";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 能看教练台, 我带的人, type 带人来源 } from "@/packs/coach/lib/coach-desk";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import {
   开关键, 权重键, 参与键, 能力们, 能力键们, 权重串, 校验权重, 校验参与方, 解读权重存档, 解读参与方, 选用权重, 月份标签, 生效比例, 做月快照, 月份格式, 合成综合, 生效存档, 折比例, 解读比例待, 挪月, 现行版本of,
   type 比例待, type 待权重, type 参与方, type 月快照, type 权重, type 权重存档, type 选用套, type 五项分, type 打分方,
@@ -50,9 +50,8 @@ export async function 读权重存档(): Promise<权重存档> {
   return 存档;
 }
 /** 权重存档的库里原文（不走缓存）：改的时候拿它当「读到的版本」，写时比对，别人刚改过就写不进去 */
-// 设置的读写这里直接查：比对后写要库里没走缓存的原文，底座没有现成函数（参与方那一组同理）
 export async function 读权重原文(): Promise<string | null> {
-  return (await prisma.setting.findUnique({ where: { key: 权重键 } }))?.value ?? null;
+  return 读设置原文(权重键);
 }
 function 解读原文(原文: string | null): 权重存档 {
   let 存: unknown = null;
@@ -63,14 +62,8 @@ function 解读原文(原文: string | null): 权重存档 {
  * 比对后写：只有库里还是读到的那份原文才写成（没有这个 key 时靠主键撞来判断别人刚建过）。
  * 12-12 修：原先 读存档 → 改 → setSetting 是读改写，两位同时改会丢一份、还会出两个同样的「第 N 版」；这里一句 SQL 判定，不会。
  */
-// （比对后写：setSetting 没有「原值对得上才写」）
 export async function 写权重存档CAS(原文: string | null, 后: 权重存档): Promise<boolean> {
-  const 新文 = JSON.stringify(后);
-  const 成 = 原文 == null
-    ? await prisma.setting.create({ data: { key: 权重键, value: 新文 } }).then(() => true, (e: { code?: string }) => { if (e?.code === "P2002") return false; throw e; }) // 只认撞主键＝别人刚存；锁超时等库错误照常抛
-    : (await prisma.setting.updateMany({ where: { key: 权重键, value: 原文 }, data: { value: 新文 } })).count === 1;
-  invalidateSettingsCache();
-  return 成;
+  return 比对写设置(权重键, 原文, JSON.stringify(后));
 }
 const 别人刚改 = { ok: false as const, error: "别人刚改过，请刷新页面再改" };
 
@@ -88,7 +81,7 @@ export async function 读参与方存档(): Promise<{ 参与方: 参与方; 比�
 
 /** 参与方存档的库里原文（不走缓存）：改参与方时当「读到的版本」，写时比对 */
 export async function 读参与原文(): Promise<string | null> {
-  return (await prisma.setting.findUnique({ where: { key: 参与键 } }))?.value ?? null;
+  return 读设置原文(参与键);
 }
 /** 页面打开时看到的「存的原样」（现行参与方 + 比例待）：保存时交回，和库里原文比对，不一致就拒 */
 export type 参与基准 = { 参与方: 参与方; 比例待: 比例待 | null };
@@ -117,12 +110,7 @@ const 同基准 = (a: 参与基准, b: 参与基准) =>
   && (a.比例待 === null ? b.比例待 === null : b.比例待 !== null && a.比例待.起 === b.比例待.起 && a.比例待.上级比例 === b.比例待.上级比例);
 /** 比对后写参与方：只有库里还是读到的那份原文才写成（没有这个 key 时靠主键撞来判别人刚建过），同 写权重存档CAS */
 async function 写参与CAS(原文: string | null, 存: unknown): Promise<boolean> {
-  const 新文 = JSON.stringify(存);
-  const 成 = 原文 == null
-    ? await prisma.setting.create({ data: { key: 参与键, value: 新文 } }).then(() => true, (e: { code?: string }) => { if (e?.code === "P2002") return false; throw e; })
-    : (await prisma.setting.updateMany({ where: { key: 参与键, value: 原文 }, data: { value: 新文 } })).count === 1;
-  invalidateSettingsCache();
-  return 成;
+  return 比对写设置(参与键, 原文, JSON.stringify(存));
 }
 
 /** 「开过」键：整块功能打开过一次就写（之后改权重 / 占比一律从次月起；从没打开过之前设的，打开当月就用） */

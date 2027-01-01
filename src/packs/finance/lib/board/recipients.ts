@@ -1,10 +1,11 @@
 /** 补底价提醒的收件人（packs/finance/lib/commission-db.ts 用） */
+import { 读设置原文 } from "@/lib/settings";
 import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
-import { 读组织于 } from "@/lib/enterprise/org";
-import { 可标已开票键 } from "@/lib/enterprise/org-core";
-import { 能填结算, 可标已开票的人 } from "@/lib/enterprise/permissions";
+import { 读组织于 } from "@/lib/biz-core/org";
+import { 可标已开票键 } from "@/lib/project-core/org-core";
+import { 能填结算, 可标已开票的人 } from "@/lib/biz-core/permissions";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 
 /**
  * 补底价提醒发给谁（「财务管理」开着时）：设置「可标已开票」名单（= 财务名单，Setting enterprise.invoice_markers，JSON 数组 userId）里在职的人，
@@ -17,9 +18,9 @@ export async function 财务收件人们(tx: Pick<包库型<"财务">, "setting"
     const org = await 读组织于(tx);
     return 可标已开票的人(org).filter((id) => 能填结算({ id, role: "" }, org)).sort();
   }
-  const r = await tx.setting.findUnique({ where: { key: 可标已开票键 } });
+  const r = await 读设置原文(可标已开票键, tx);
   let 名单: string[] = [];
-  try { const v: unknown = r ? JSON.parse(r.value) : []; 名单 = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { 名单 = []; }
+  try { const v: unknown = r !== null ? JSON.parse(r) : []; 名单 = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { 名单 = []; }
   if (!名单.length) return [];
   const 在职 = await 分段查(名单, (段) => 事务里读("财务", "人员", tx).user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }));
   if (!在职.length) return [];

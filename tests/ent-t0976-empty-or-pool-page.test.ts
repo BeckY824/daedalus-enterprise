@@ -11,8 +11,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读公海页筛, 公海页读参 } from "@/app/(app)/pool/filters";
 import { TOOLS } from "@/lib/agent/tools";

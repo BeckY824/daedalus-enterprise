@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图 }));
 vi.mock("@/lib/card-scan/server/pool", async (原) => ({
   ...(await 原<object>()),
   取识别池: () => ({ 认: async () => { mocks.认次数++; return mocks.认 ? mocks.认() : mocks.行.map((text, i) => ({ text, poly: [[10, i * 30], [600, i * 30], [600, i * 30 + 14], [10, i * 30 + 14]] })); } }),
@@ -34,9 +34,9 @@ vi.mock("@/lib/file-ocr/pdf", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 认合同, 确认过的金额 } from "@/lib/contract-ocr/fields";
 import { 合同最大字节, 处理合同识别, type 合同依赖 } from "@/lib/contract-ocr/handle";
 import { 最大字节 as 发票最大字节 } from "@/packs/finance/lib/invoice-ocr/handle";
@@ -277,6 +277,15 @@ describe("认合同：付款阶段", () => {
     for (const s of ["乙方提供CAD图纸一套。", "CAD 设计文件随货交付。", "甲方要求增加元器件时另行报价。"]) expect(另(s), s).toBe(false);
     for (const s of ["折合 ¥72,000。", "折合72,000元。", "折合 7.2 万元。", "另付运费 CAD 500。", "另付 500 加元。"]) expect(另(s), s).toBe(true);
     expect(另("折合 10,000 美元。")).toBe(false);
+  });
+  it("文字层里的部首字、字间空格（T-1883）：总价、币种照认；折算金额隔在中间，后面的天数也带上", () => {
+    const r = 认("⼀ 、合同总价： ⼈ ⺠ 币 300,000.00 元（ ⼤ 写：叁拾万元整） 。\n⼆ 、付款 ⽅ 式，分三期：\n1. 预付款：合同总价的 30% ，即 90,000.00 元，节点：合同签订后 5 个 ⼯ 作 ⽇ 内。\n2. 到货款：合同总价的 60% ，即 180,000.00 元，节点：设备到货验收合格后 10 个 ⼯ 作 ⽇ 内。\n3. 质保 ⾦ ：合同总价的 10% ，即 30,000.00 元。");
+    expect([r.总金额.值, r.总金额.把握, r.币种.值]).toEqual([300000, "要核对", "CNY"]);
+    expect(r.阶段.map((x) => [x.名称, x.比例, x.起算, x.天数, x.日种])).toEqual([["预付款", 30, "签约", 5, "工作日"], ["到货款", 60, "验收", 10, "工作日"], ["质保金", 10, "其他", null, null]]);
+  });
+  it("折算金额后面那句是下一笔款的条件：不带给前一笔（T-1883）", () => {
+    const r = 认("预付款30%，即90,000元，设备到货验收合格后10日内，支付到货款70%，即210,000元");
+    expect(r.阶段.map((x) => [x.名称, x.起算, x.天数])).toEqual([["预付款", "其他", null], ["到货款", "验收", 10]]);
   });
   it("天数带上是工作日还是自然日", () => {
     const 种 = (s: string) => 认(s).阶段.map((x) => [x.天数, x.日种]);

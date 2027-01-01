@@ -9,7 +9,7 @@ import { Button, Checkbox, Switch } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 查接入管理, 设接入总开关, 设可接人, 撤别人的钥匙, type 接入管理 } from "./mcp-actions";
 
 const 时刻 = (s: string) => new Date(s).toLocaleString("zh-CN", { hour12: false });

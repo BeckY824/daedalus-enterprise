@@ -1,13 +1,13 @@
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 名字打码页 } from "@/lib/biz-core/name-mask";
 import { requireUser } from "@/lib/auth";
 import { 读开票页, 读页码, 开票状态们 } from "@/packs/finance/lib/invoice-list";
 import { 能导核对表 } from "@/packs/finance/lib/recon-export";
 import NoAccessPage from "@/components/NoAccessPage";
 import { PageHead } from "@/components/ui";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 导入拒 } from "@/packs/finance/lib/recon-import";
 import { 列核对批次, 还有更早写完的 } from "@/packs/finance/lib/recon-page";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 读待开申请们 } from "@/packs/finance/lib/board/invoice-ask-db";
 import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
 import { 读财务总览 } from "@/packs/finance/lib/board/board-sum";

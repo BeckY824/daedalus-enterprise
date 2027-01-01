@@ -12,15 +12,15 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 待确认, 离职段 } from "@/lib/enterprise/handover-db";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import { 待确认, 离职段 } from "@/lib/biz-core/handover-db";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 import { type 交接对象, 交接挡, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给, 发起分线交给, 随走项目数 } from "@/lib/enterprise/offboard-handover";
 import { 整理线筛选 as 整理筛选, 筛了 as 筛选了, type 线筛选 as 交接筛选 } from "@/lib/enterprise/handover-line-filter";
-import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
+import { 留别线话 } from "@/lib/biz-core/owner-same-line-core";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
 import { 人工指定闸, 记人工原因 } from "@/lib/enterprise/leave-manual-assign";
 
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 平均走整包 } from "@/lib/enterprise/handover-average";
 type 结果 = { ok: true; message: string; 交接?: string; /** 别线项目留在原负责人名下的个数（1212A-70f） */ 留别线?: number } | { ok: false; error: string };
 

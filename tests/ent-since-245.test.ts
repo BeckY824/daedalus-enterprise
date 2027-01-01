@@ -8,13 +8,13 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";
 import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 超时自动转理由 } from "@/lib/project/timeout";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 超时自动转理由 } from "@/lib/project-core/timeout";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 
 const 年 = 2099;

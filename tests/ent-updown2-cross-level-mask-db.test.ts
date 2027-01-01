@@ -14,12 +14,12 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 被遮项目们, 被遮沟通条件宽 } from "@/lib/enterprise/market-view-db";
-import { 隔级才看得到 } from "@/lib/enterprise/cross-level-view";
-import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 露沟通判 } from "@/lib/project/pool-owner";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 被遮项目们, 被遮沟通条件宽 } from "@/lib/biz-core/market-view-db";
+import { 隔级才看得到 } from "@/lib/biz-core/cross-level-view";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 露沟通判 } from "@/lib/biz-core/pool-owner";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, o: { managerId?: string; dottedManagerId?: string } = {}): Promise<人> => {

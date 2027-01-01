@@ -32,7 +32,7 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
-import { 每人选口径键, 隐底价键 } from "@/lib/project/settle-pick-switch";
+import { 每人选口径键, 隐底价键 } from "@/lib/project-core/settle-pick-switch";
 import { 查第三方账号, 出指纹清单 } from "./ent-provision-accounts";
 
 export type 开通选项 = {
@@ -154,10 +154,10 @@ export async function 开通(o: 开通选项): Promise<开通结果> {
 
   const bcrypt = (await import("bcryptjs")).default;
   const 口令哈希 = await bcrypt.hash(o.口令, 10);
-  const { 包能力值, 授权要写的能力 } = await import("@/lib/scene-packs");
+  const { 包能力值, 授权要写的能力 } = await import("@/lib/enterprise/scene-packs");
   const { 能力键前缀 } = await import("@/lib/capability-store");
 
-  const { 企业字典, 字典种类们 } = await import("@/lib/enterprise/dict");
+  const { 企业字典, 字典种类们 } = await import("@/lib/biz-core/dict");
   await prisma.$transaction(async (tx) => {
     const u = await tx.user.create({ data: { email: 用户名, password: 口令哈希, name: o.显示名?.trim() || 用户名, title: "总管理员", role: "ADMIN" }, select: { id: true } });
     await tx.entMember.create({ data: { userId: u.id, bizRole: "director" } });

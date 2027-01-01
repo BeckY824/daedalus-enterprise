@@ -12,8 +12,8 @@ vi.mock("@/lib/capability", async (原) => {
   const m = await 原<typeof import("@/lib/capability")>();
   return { ...m, 新功能开着: (...a: Parameters<typeof m.新功能开着>) => (a[0] === m.能力表.原因填写 ? 桩.开 : m.新功能开着(...a)) };
 });
-vi.mock("@/lib/enterprise/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/view-as")>();
+vi.mock("@/lib/biz-core/view-as", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
   return { ...m, 视图写拦: async (动作?: string) => { if (桩.视图 && 动作?.startsWith("EntReasonClass.")) throw new m.视图只读错误(); return m.视图写拦(动作); } };
 });
 
@@ -21,15 +21,15 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 忘掉跨请求记住的 } from "@/lib/request-memo";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 重复线索id } from "@/lib/enterprise/cust-status-auto-db";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 重复线索id } from "@/lib/biz-core/cust-status-auto-db";
 import { chatMessagesJSON } from "@/lib/llm";
 import { 遮原文们 } from "@/lib/enterprise/reason-mask";
 import { 归原因, 钟上归原因, 请归原因, 记原因待归, 设归类调度, 占用毫秒, type 归类判官 } from "@/lib/enterprise/reason-class-run";
 import { 能定类别, 读类别现状 } from "@/lib/enterprise/reason-class-edit";
 import { 类别名单, 默认丢单类别 } from "@/lib/enterprise/reason-class";
-import { 改原因类别, 确认重复线索 } from "@/app/(app)/reason-class-actions";
+import { 改原因类别, 确认重复线索 } from "@/actions/reason-class-actions";
 
 type 人 = { id: string; name: string; role: string };
 let 系管: 人, 上级: 人, 别的上级: 人, 销售: 人, 同事: 人, 管理员: 人, 教练: 人;

@@ -2,6 +2,7 @@
 /**
  * T-1091 审查必改：建好人、部门没存上之后的重试；看别人视角；换飞书筛清勾；重置密码先点按钮、标签在左。写入走现有动作（这里是桩）。
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
@@ -36,8 +37,7 @@ const 开 = async (w = 1366, props: object = {}) => {
 const 行 = (page: Page, 名: string) => page.locator(".member-table tr.ant-table-row", { hasText: 名 });
 const 名们 = (page: Page) => page.locator(".member-table tr.ant-table-row .member-name-btn").allInnerTexts().then((x) => x.map((t) => t.trim().split("\n").pop()));
 const 选项 = async (page: Page, 锚: string, 字: string) => {
-  await page.locator(`[data-set-id="${锚}"]`).first().click();
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: 字 }).first().click();
+  await 选到(page, page.locator(`[data-set-id="${锚}"]`).first(), 字);
 };
 const 调 = async (page: Page, n: string) => (await 调用们(page)).filter(([x]) => x === n).map(([, a]) => a);
 const 开抽屉 = async (page: Page, 名: string) => {
@@ -155,7 +155,7 @@ for (const w of [1366, 390]) it(`${w}：抽屉字段标签${w > 767 ? "在控件
     await page.waitForFunction(() => document.querySelector(".member-drawer .ant-drawer-content-wrapper")!.getAnimations({ subtree: true }).every((a) => a.playState !== "running"));
     const 左 = await page.evaluate(() => {
       const 对 = [
-        ...[...document.querySelectorAll(".member-drawer-form label")].map((l) => [l.querySelector("span")!, l.querySelector(".ant-select")!]),
+        ...[...document.querySelectorAll(".member-drawer-form label")].map((l) => [l.querySelector("span")!, l.querySelector(".ant-select, .ant-switch")!]),
         ...[...document.querySelectorAll(".member-drawer-sec .ant-form-item")].map((i) => [i.querySelector(".ant-form-item-label > label")!, i.querySelector(".ant-form-item-control-input")!]),
       ];
       return 对.map(([标, 控]) => 标.getBoundingClientRect().right <= 控.getBoundingClientRect().left + 0.5);

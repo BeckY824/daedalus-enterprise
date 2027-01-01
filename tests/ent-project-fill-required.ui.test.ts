@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -135,7 +136,7 @@ describe("完成节点框：一窗填完", () => {
     const 换币 = async (page: Page, 币: string, 名 = "预计成交金额") => {
       await page.getByRole("combobox", { name: `${名}币种` }).click();
       await page.getByRole("combobox", { name: `${名}币种` }).fill(币);
-      await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 币 }).first().click();
+      await 选到(page, page.getByRole("combobox", { name: `${名}币种` }), 币);
       await expect.poll(() => 底价格(page).getAttribute("placeholder")).toBe(`按 ${币} 填`);
     };
     const 底价行 = (page: Page) => page.locator('[data-required="底价"]');

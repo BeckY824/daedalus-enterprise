@@ -2,8 +2,8 @@
 
 import LeadAssignCard from "../LeadAssignCard";
 import LineDeptCard from "../LineDeptCard";
-import { 拆角色, 角色们算市场成员 } from "@/lib/enterprise/org-core";
-import { 规则 } from "@/lib/enterprise/rules-table";
+import { 拆角色, 角色们算市场成员 } from "@/lib/project-core/org-core";
+import { 规则 } from "@/lib/biz-core/rules-table";
 import type { OrgCtx } from "./org-shared";
 
 /** 市场成员按业务角色认（E-858，12-04）：纯说明，没有可操作项，原「市场成员」卡并到这里 */

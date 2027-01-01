@@ -31,7 +31,7 @@ import type { ReactElement } from "react";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 读项目历史们, 读项目历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 清看不到项目的金额 } from "@/app/(app)/customers/[id]/project-zone";

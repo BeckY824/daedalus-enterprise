@@ -9,7 +9,7 @@
  * 不看真实今天；模型调用可注入。
  */
 import { 读人员 } from "@/lib/pack-read";
-import { 夹带规则 } from "@/lib/enterprise/rec-words";
+import { 夹带规则 } from "@/lib/biz-core/rec-words";
 import { chatJSON, getLlmConfig } from "@/lib/llm";
 import { 换算说明, 校对日期 } from "@/lib/enterprise/feishu-summary-date";
 

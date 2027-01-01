@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 
 /** 交接里的客户名，最多列 3 个：「：甲、乙、丙 等 5 位」；查不到就空 */

@@ -5,10 +5,10 @@
  * 只管画，不引 actions：交给谁、判完怎样由用的那边定。
  */
 import { Button } from "antd";
-import { 其他没写好 } from "@/lib/enterprise/dict-kinds";
-import { 手填原因缺话, type 原因门槛 } from "@/lib/enterprise/reason-text";
-import { 步叫法 } from "@/lib/project/lead-verify-words";
-import { 缺有效沟通还差 } from "@/lib/project/stage-gates";
+import { 其他没写好 } from "@/lib/biz-core/dict-kinds";
+import { 手填原因缺话, type 原因门槛 } from "@/lib/biz-core/reason-text";
+import { 步叫法 } from "@/lib/project-core/lead-verify-words";
+import { 缺有效沟通还差 } from "@/lib/biz-core/stage-gates";
 import type { 验证钟步 } from "@/lib/project/lead-verify-creator";
 
 export type 代判资格 = { 步: 验证钟步; 称: string; 选项: ("有效" | "无效" | "接受复核")[]; 缺项?: string[] };

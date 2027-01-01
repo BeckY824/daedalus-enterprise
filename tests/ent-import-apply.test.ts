@@ -15,7 +15,7 @@ import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 公海标签, 无负责人占位名, 无负责人占位邮箱 } from "@/lib/pool";
-import { 公海无负责人 } from "@/lib/project/pool-owner";
+import { 公海无负责人 } from "@/lib/project-core/pool-owner";
 import { 入池原因文字, 客户入池类 } from "@/lib/enterprise/unified-pool";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体, 待写 } from "@/lib/enterprise-import/types";

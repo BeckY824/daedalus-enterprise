@@ -11,7 +11,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 选的原因, 企业字典, 合其他, 拆其他, 其他没写好, 其他补充上限 } from "@/lib/enterprise/dict";
+import { 选的原因, 企业字典, 合其他, 拆其他, 其他没写好, 其他补充上限 } from "@/lib/biz-core/dict";
 
 beforeEach(async () => {
   await resetDb();

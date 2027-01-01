@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { 装载预热模块 } from "@/lib/warm-modules";
+import { 装载预热模块 } from "@/lib/enterprise/warm-modules";
 import { 是本机预热请求, 预热占位, 预热收尾 } from "@/lib/warm-guard";
 
 export const dynamic = "force-dynamic";

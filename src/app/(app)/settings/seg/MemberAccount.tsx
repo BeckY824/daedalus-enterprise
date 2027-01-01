@@ -8,7 +8,7 @@ import { 跳到第一处 } from "@/lib/form-validation";
 import { ROLES } from "@/lib/constants";
 import { 角色组合问题 } from "@/lib/role-policy";
 import type { useConsequence } from "@/components/ConsequenceDialog";
-import type { useSettingsNote } from "../InlineNote";
+import type { useSettingsNote } from "@/components/settings/InlineNote";
 import BizRoleSelect from "../BizRoleSelect";
 import { useViewAs } from "@/components/ViewAsContext";
 import { saveUser, 解绑飞书身份 } from "../actions";
@@ -152,7 +152,7 @@ export function MemberFields({ editing, 账号, 按业务角色, span, 带状态
   const [重置开, set重置开] = useState(false);
   /**
    * 新增时选了总管理：提醒一句他建好就能管设置。系统管理员 = 总管理且没设业务线（或带标记），
-   * 能管设置 = 系统管理员且没勾「不管设置」（lib/enterprise/org-core.ts 是系统管理员of / 能管设置of）；新建的人还没设业务线、不管设置默认关
+   * 能管设置 = 系统管理员且没勾「不管设置」（lib/project-core/org-core.ts 是系统管理员of / 能管设置of）；新建的人还没设业务线、不管设置默认关
    */
   const 选的角色 = Form.useWatch("业务角色", form) as string[] | undefined;
   const 新建总管理 = 新建带角色 && !!选的角色?.includes("director");

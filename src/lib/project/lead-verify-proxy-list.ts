@@ -2,24 +2,24 @@
  * 「待复核的线索」里「我现在能代判」的那几条（T-0899，P-线索-07 / 08）：代判人多半看不到这个项目，在列表上直接判，不放开项目页、客户页。
  * 资格只认 我能代判（lead-verify-creator.ts）：这里先用 可能是代判人、该谁代判（内存里算）、没并走、「这一轮的 90 分钟通知已发」把候选缩小，最后逐条问它，不另写一份。
  */
-import { prisma } from "../prisma";
-import { 看全部 } from "../team-scope";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 可选项 } from "@/lib/enterprise/dict";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view";
-import { 重复咨询来源 } from "./system-created"; import { 项目不在公海 } from "./pool-cond";
-import { 分段查 } from "../sql-chunk";
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 可选项 } from "@/lib/biz-core/dict";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 待复核带凭证 } from "@/lib/biz-core/invalid-proof-view";
+import { 重复咨询来源 } from "@/lib/project-core/system-created"; import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
-import { 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
-import { 我能代判, 可能是代判人, 该谁代判, 步起点, 并后起点, 换手时刻们, 通知键头, 代判键后缀, 代判通知种类 } from "./lead-verify-creator";
-import { 打得开项目的, 补项目去 } from "./customer-detail-direct";
-import { 生效组织规则 } from "./org-rules-store";
-import { 能管项目 } from "./db";
-import { 有效线索节点 } from "./stage-gates";
-import { 项目列, 无效交给, 实际待, 能拍板, type 待复核项, type 谁 } from "./lead-verify";
-import { 初判代判者 } from "@/lib/enterprise/org-core";
+import { 项目合并单们 } from "@/lib/biz-core/project-merge-guard";
+import { 我能代判, 可能是代判人, 该谁代判, 步起点, 并后起点, 换手时刻们, 通知键头, 代判键后缀, 代判通知种类 } from "@/lib/project/lead-verify-creator";
+import { 补项目去 } from "@/lib/project/customer-detail-direct"; import { 打得开项目的 } from "@/lib/biz-core/project-links";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 能管项目 } from "@/lib/biz-core/project-can";
+import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
+import { 项目列, 能拍板, type 待复核项, type 谁 } from "@/lib/project/lead-verify"; import { 无效交给, 实际待 } from "@/lib/biz-core/lead-verify-route";
+import { 初判代判者 } from "@/lib/project-core/org-core";
 
 /** 列表最多摆几条；还有更多时页面写「只列前 N 条」 */
 export const 代判最多列 = 20;

@@ -3,7 +3,7 @@
  * 反复 冻结 → 结算 / 退回，把结果（和出过的错）用 JSON 打到 stdout。由 child_process.fork 起，不是测试文件。
  * 参数：process.argv[2] = 第几号子进程，[3] = 轮数
  */
-import { 冻结, 结算, 退回 } from "@/lib/enterprise/credit";
+import { 冻结, 结算, 退回 } from "@/lib/biz-core/credit";
 
 async function main() {
   const 号 = Number(process.argv[2]);

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, Tooltip } from "antd";
 import { StarFilled, StarOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图收藏话 } from "@/lib/enterprise/view-as-words";
+import { 视图收藏话 } from "@/lib/biz-core/view-as-words";
 
 /**
  * 名字旁边的星（客户星标、项目收藏共用）：点一下亮，再点灭。不传 话 = 项目收藏（进左栏）。

@@ -4,11 +4,13 @@
 import { 请求内记住 } from "@/lib/request-memo";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 拆主子, 历史渠道分类, 是历史渠道, 历史渠道报错, 主渠道入口前缀, 是主渠道入口, 渠道启用, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import { 拆主子, 历史渠道分类, 是历史渠道, 历史渠道报错, 主渠道入口前缀, 是主渠道入口, 渠道启用, type 主渠道行 } from "@/lib/biz-core/channel-main-core";
 import { 负责人候选, 唯一负责人 } from "@/lib/owners";
 import { recordAudit } from "@/lib/audit";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 有打码样子 } from "@/lib/enterprise/name-restore";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 有打码样子 } from "@/lib/name-restore";
+import { 补渠道段 } from "@/lib/packs-paused";
+import { 历任口 } from "@/packs/channel-tenure-steps";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 
@@ -164,10 +166,16 @@ export async function 落到渠道(
   const 负责人 = await 入口负责人(m.ownerId);
   if (!负责人) return { ok: false, error: `主渠道「${m.name}」还没指定负责人（或负责人已停用），请渠道管理员先在渠道页给它指定负责人` };
   try {
-    const c = await db.channel.create({
-      data: { name: m.name, platform: m.name, mainId: m.id, channelOwnerId: 负责人, attr: m.attr?.trim() || null, createdById: 操作人.id },
-      select: { id: true },
-    });
+    const 建 = async (tx: Prisma.TransactionClient) => {
+      const 新 = await 补渠道段(() => tx.channel.create({
+        data: { name: m.name, platform: m.name, mainId: m.id, channelOwnerId: 负责人, attr: m.attr?.trim() || null, createdById: 操作人.id },
+        select: { id: true },
+      }));
+      await 历任口.换人(tx, 新.id, 负责人, 操作人.id, new Date());
+      return 新;
+    };
+    // 传进来的已经是事务就直接用，否则自己开一个
+    const c = typeof (db as typeof prisma).$transaction === "function" ? await (db as typeof prisma).$transaction(建) : await 建(db);
     const 名 = 操作人.name ?? (await db.user.findUnique({ where: { id: 操作人.id }, select: { name: true } }))?.name ?? "";
     await recordAudit({
       user: { id: 操作人.id, name: 名 }, action: "create", entity: "Channel", entityId: c.id,

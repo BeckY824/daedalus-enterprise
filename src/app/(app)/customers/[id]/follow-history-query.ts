@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue } from "@/lib/schedule-date";
 import type { FollowUpRow } from "./types";
-import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 
 export const followHistoryInclude = {
   owner: { select: { name: true } },

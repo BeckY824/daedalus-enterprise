@@ -1,6 +1,6 @@
 /** 到账等确认（T-1482）：只认已下发的回款和凭证数据；能不能确认同回款卡那个钮。「财务办理」的提示行和回款卡的落点共用 */
 import { 待财务确认 } from "@/packs/finance/lib/payment-pct";
-import { 到账落点, 回款凭证按钮, type 回款凭证数据 } from "@/lib/project/proof-card";
+import { 到账落点, 回款凭证按钮, type 回款凭证数据 } from "@/lib/biz-core/proof-card";
 
 export { 到账落点 };
 

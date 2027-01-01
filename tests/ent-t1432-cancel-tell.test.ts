@@ -14,15 +14,16 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 客户退回 } from "@/packs/finance/lib/board/shipment-return";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 import { 建发票, 改发票, 作废发票, 确认回款 } from "@/packs/finance/lib/proof-db";
@@ -111,9 +112,27 @@ describe("取消后叫停发货", () => {
     expect(await prisma.entNotice.count({ where: { userId: { in: [生产.id, 发运.id] }, readAt: null, NOT: { dedupeKey: { startsWith: "ship-stop:" } } } })).toBe(0);
     expect((await 看全部(() => prisma.entShipment.findUniqueOrThrow({ where: { id: 单 } }))).status).toBe(status);
   });
-  it.each(["已发货", "已签收"])("%s 后取消：不发", async (status) => {
+  it("已发货后取消：发货的人和发运岗各收一条货在路上，生产不收（T-1880）", async () => {
     const 单 = await 到已放行();
-    await prisma.entShipment.update({ where: { id: 单 }, data: { status } });
+    await prisma.entShipment.update({ where: { id: 单 }, data: { status: "已发货", shippedById: 管.id, shippedAt: T0 } });
+    await 取消();
+    const 话 = "项目「编造订单甲」取消了，货已经发出、还在路上，请和项目负责人定要不要追回";
+    expect((await 停(发运)).map((x) => x.title)).toEqual([话]);
+    expect((await 停(管)).map((x) => x.title)).toEqual([话]);
+    expect(await 停(生产)).toEqual([]);
+  });
+  it.each(["签收", "客户退回"])("取消后这一批%s了：「货在路上」收起，别的批还在", async (做) => {
+    const 一 = await 到已放行(), 发了 = { status: "已发货", shippedAt: T0 };
+    await prisma.entShipment.update({ where: { id: 一 }, data: 发了 });
+    const 二 = await 到已放行();
+    await prisma.entShipment.update({ where: { id: 二 }, data: 发了 });
+    await 取消();
+    expect(await 以(销售, () => 做 === "签收" ? 货.签收(销售, 一, T0) : 客户退回(销售, 一, "编造退回", T0))).toMatchObject({ ok: true });
+    expect((await 停(发运)).filter((x) => !x.readAt).map((x) => x.dedupeKey!.split(":")[1])).toEqual([二]);
+  });
+  it.each([["已签收", false], ["已发货", true]])("%s（客户退回过 %s）后取消：不发", async (status, 退) => {
+    const 单 = await 到已放行();
+    await prisma.entShipment.update({ where: { id: 单 }, data: { status, returnedAt: 退 ? T0 : null } });
     await 取消();
     expect([...(await 停(生产)), ...(await 停(发运))]).toEqual([]);
   });

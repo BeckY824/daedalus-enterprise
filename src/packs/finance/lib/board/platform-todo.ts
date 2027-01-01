@@ -4,14 +4,14 @@ import { 读项目, 读人员 } from "@/lib/pack-read";
 import type { 查库 } from "@/packs/finance/lib/board/cancel-pending";
 import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 默认异常类别id } from "@/lib/project/db";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 平台待核取消SQL, 平台待确认退货SQL } from "@/packs/finance/lib/board/platform-rule.mjs";
 

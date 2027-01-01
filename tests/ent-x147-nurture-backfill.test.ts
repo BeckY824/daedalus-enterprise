@@ -10,14 +10,14 @@ import { copyFileSync, existsSync, linkSync, mkdtempSync, rmSync, symlinkSync, u
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { 超时起点 } from "@/lib/project/timeout";
-import { 是仅记录用, 是补建 } from "@/lib/project/system-created";
+import { 超时起点 } from "@/lib/project-core/timeout";
+import { 是仅记录用, 是补建 } from "@/lib/project-core/system-created";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 领取公海项目 } from "@/lib/project/db";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示 } from "@/lib/project-core/pool-rules";
 
 const ROOT = path.resolve(__dirname, "..");
 const 天 = 86400e3;

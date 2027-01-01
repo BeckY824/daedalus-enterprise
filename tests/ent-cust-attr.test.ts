@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { 客户看板分列, 未设置名 } from "@/lib/enterprise/cust-attr";
-import { 字典定义, 字典种类们 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义, 字典种类们 } from "@/lib/biz-core/dict-kinds";
 import { 同步计划, 同步客户属性, 定好的, 报告 } from "../scripts/sync-cust-attr.mjs";
 
 const 十项 = ["自用非商用", "个人投资者", "个体工商户", "商贸代理公司", "文旅商业公司", "文旅主管单位", "科教文体单位", "国企国资平台", "园区管委会", "招标代理商"];

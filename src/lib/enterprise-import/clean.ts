@@ -31,11 +31,11 @@
  *   - 同名不同号放行（M-导入-29 续）：名字撞上时，这一行和那家（已有客户，或本批前面同名的那条）两边都有 10 位以上的号、
  *     且没一个相同 → 不算重复、照常导入，问题清单里记一条「同名不同号放行」（提醒级，报告按类可数）；任一边没号仍按名字算重复跳过
  */
-import { 去掉跳过行的备注提醒, 系统ID话 } from "./skip-words"; import { 清微信 } from "../enterprise/contact-format";
-import { createHash } from "node:crypto"; import { 拆出账号名, 是用户名值, 要手机号话 } from "../enterprise/at-name";
+import { 去掉跳过行的备注提醒, 系统ID话 } from "./skip-words"; import { 清微信 } from "@/lib/biz-core/contact-format";
+import { createHash } from "node:crypto"; import { 拆出账号名, 是用户名值, 要手机号话 } from "@/lib/at-name";
 import { FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY } from "../constants";
 import { 认国家 } from "../customer-extra";
-import { 联系人号查重键 } from "../enterprise/customer-v2";
+import { 联系人号查重键 } from "@/lib/biz-core/customer-v2";
 import { businessDayjs } from "../business-clock";
 import { 认日期 } from "../import/plan";
 import { 认是否, 认赢率, 认时间, 校验格式, 国家们, 来源们, 认商机状态, 认跟进记录状态, 认等级 } from "./clean-values";
@@ -45,12 +45,12 @@ import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone
 import { 是占位号 } from "../placeholder-phone"; import { 去打码格, 打码说过 } from "./mask-cells";
 import { 无负责人占位名 } from "../pool";
 import { 导入落暂停话 } from "../enterprise/receive-pause";
-import { 旧分配方式转五值 } from "../enterprise/dict-kinds";
+import { 旧分配方式转五值 } from "@/lib/biz-core/dict-kinds";
 import { 拆多人, 进备注, 输单, 对客户类型, 客户类型留空, 客户类型未定, 客户类型等级, 值说法, 说明键, 规则对负责人, type 成员 } from "./mapping";
-import { 第一个节点, 是结局 } from "../project/nodes";
+import { 第一个节点, 是结局 } from "@/lib/project-core/nodes";
 import { 结局默认节点, 节点所在阶段 } from "./project-values";
-import { 规整地址, 简称上限, 性别们, 爱好上限, 联系人地址上限, 认生日, 是国内, 国内叫法, type 客户地址 } from "../enterprise/customer-v2";
-import { 没国家认得出, 国内地名级别 } from "../enterprise/cn-place";
+import { 规整地址, 简称上限, 性别们, 爱好上限, 联系人地址上限, 认生日, 是国内, 国内叫法, type 客户地址 } from "@/lib/biz-core/customer-v2";
+import { 没国家认得出, 国内地名级别 } from "@/lib/biz-core/cn-place";
 import { 默认币种, 认币种, 币种名 } from "../currency";
 import { 认归档档位 } from "../enterprise/archive-tier";
 import { 成交需求上限 } from "../project/profile-rules";

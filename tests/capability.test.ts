@@ -202,7 +202,7 @@ describe("底线三层", () => {
       .filter((f) => /\.tsx?$/.test(f))
       .filter((f) => fs.readFileSync("src/" + f, "utf8").includes("轻量预设"))
       .sort();
-    expect(引用).toEqual(["lib/capability-data.ts", "lib/capability.ts", "lib/scene-packs.ts"]);
+    expect(引用).toEqual(["lib/capability-data.ts", "lib/capability.ts", "lib/enterprise/scene-packs.ts"]);
   });
 });
 
@@ -343,7 +343,7 @@ describe("纯数据守卫（P2-L3j）", () => {
         if (t) 走(t);
       }
     };
-    走(path.join(process.cwd(), "src/lib/scene-packs.ts"));
+    走(path.join(process.cwd(), "src/lib/enterprise/scene-packs.ts"));
     expect(坏).toEqual([]);
     expect([...看].some((f) => f.endsWith("capability-data.ts"))).toBe(true);
   });

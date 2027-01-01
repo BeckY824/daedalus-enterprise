@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import { 能力, 注入开关读取 } from "@/lib/capability";
 import { 接上能力授权, 清能力授权缓存 } from "@/lib/capability-license";
-import { 可标已开票的人, 是可标已开票的人, 开票列表财务 } from "@/lib/project/finance-board/people";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import { 可标已开票的人, 是可标已开票的人, 开票列表财务 } from "@/lib/project-core/finance-board/people";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 const 还原: (() => void)[] = [];
 afterEach(() => {

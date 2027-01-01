@@ -1,6 +1,6 @@
 "use client";
 
-import { 禁已过钟点 } from "@/lib/project/next-step-picker";
+import { 禁已过钟点 } from "@/lib/project-core/next-step-picker";
 import { 空显 } from "@/lib/empty-value";
 import DatePicker from "@/components/BusinessDatePicker";
 
@@ -23,8 +23,8 @@ import { saveFollowUp, completePlan, saveTask, savePlan, 读同客户上一条 }
 import { 请画像建议 } from "@/lib/profile-suggest-event"; import { 请拒绝提示 } from "@/lib/enterprise/refusal-ai-client";
 import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "../../projects/actions";
 import { 回公海文案, 回公海颜色, 预演回收日 } from "@/lib/enterprise/recycle-text";
-import { 下一步文字上限 } from "@/lib/project/project-fields";
-import { parseFollowUpDraft } from "./ai"; import { useContactAskBox } from "./useContactAskBox"; import { 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 下一步文字上限 } from "@/lib/project-core/project-fields";
+import { parseFollowUpDraft } from "./ai"; import { useContactAskBox } from "./useContactAskBox"; import { 卡点字 } from "@/lib/biz-core/follow-contact-gate-words";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
 import AiWait from "@/components/AiWait"; import { useRecTime } from "@/components/FollowRec/use-rec-time"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是原文件 } from "@/components/FollowRec/pending-original";
@@ -36,24 +36,24 @@ import CustomerPick, { type 客户近况 } from "./CustomerPick";
 import FollowMethodSelect, { InitiatorSelect, useFollowHabit, useFollowInitiators, useFollowMethods, 默认沟通方式, 默认发起主体 } from "@/components/FollowMethodSelect";
 import { 对得上的方式, 方式对类型 } from "@/lib/follow-method";
 import { useFormGuard } from "@/lib/form-guard";
-import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
+import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project-core/blocker-rules";
 import { 选沟通附件 } from "@/components/FollowAttachments";
 import { useFollowResend } from "@/components/FollowAttachResend";
-import { 短沟通话of, 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话of, 不算沟通的类型 } from "@/lib/biz-core/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
-import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine"; import { 没联系上短句话 } from "@/lib/enterprise/tri-state-quota";
-import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
+import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine"; import { 没联系上短句话 } from "@/lib/biz-core/tri-state-quota";
+import { 附件of, 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
-import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
-import { 自动推进话of } from "@/lib/project/auto-advance-text"; import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver"; import { 原约提示, 清掉约话, useAdopted约 } from "@/components/OldAppointment";
-import { 顺排附带, type 顺排选 } from "@/lib/follow-next-plan";
+import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/project-core/same-number-mark";
+import { 自动推进话of } from "@/lib/project-core/auto-advance-text"; import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver"; import { 原约提示, 清掉约话, useAdopted约 } from "@/components/OldAppointment";
+import { 顺排附带, type 顺排选 } from "@/lib/project-core/follow-next-plan";
 import { AI计划行, 顺排下次跟进 } from "./NextPlanPick";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
-import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
+import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project-core/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy"; import { 登录失效话 } from "@/lib/login-expired"; import { 认动作错, 给人看的错 } from "@/lib/action-error";
-import { 本人改沟通过时话, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import { 本人改沟通过时话, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { NoReachField, useNoReach } from "@/components/NoReachField"; import QuickDays from "@/components/QuickDays"; import { useFollowSubmit, type 后步 } from "@/components/use-follow-submit";
 
 /**
@@ -138,7 +138,7 @@ type Rec = {
 };
 
 /** AI 速记解析出的"顺带创建"项，勾选后随跟进一起保存 */
-type Extras = {
+type Extras = { 卡号?: string;
   tasks: { title: string; dueAt: string | null; checked: boolean }[];
   plan: { subject: string; plannedAt: string; method: string; checked: boolean } | null;
   followStatusSuggestion: string | null;
@@ -514,7 +514,7 @@ export default function FollowUpForm({
     );
     form.setFieldsValue(填); if ("type" in 填) 人改过类型.current = true; // AI 认出的方式也算定了：一键建好项目时不冲回默认
     setExtras({
-      tasks: d.tasks.map((t) => ({ ...t, checked: true })),
+      卡号: res.卡号, tasks: d.tasks.map((t) => ({ ...t, checked: true })),
       plan: d.plan ? { ...d.plan, checked: true } : null,
       followStatusSuggestion: d.followStatusSuggestion,
       decisionStatusSuggestion: d.decisionStatusSuggestion,
@@ -700,7 +700,7 @@ export default function FollowUpForm({
       ...(projects ? (!record?.id ? { projectId: v.projectId ?? null } : {}) : { opportunityId: v.opportunityId ?? null }),
       participants: v.participants ?? null,
       // 经 AI 解析过才带原文：手工写的跟进没有"原文"这个概念
-      sourceText: !record?.id && extras ? aiText : null,
+      sourceText: !record?.id && extras ? aiText : null, 卡号: extras?.卡号,
       ...(!record?.id && 附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
       ...(!record?.id ? { 附带: {
         tasks: 只读 ? [] : extras?.tasks.filter((t) => t.checked).map(({ title, dueAt }) => ({ title, dueAt })) ?? [],
@@ -773,7 +773,7 @@ export default function FollowUpForm({
       customerId: 谁, type: v.type, method: 方式名, initiator: v.initiator ?? null, title: v.title, content: v.content ?? "", status: v.status ?? "已完成",
       durationMinutes: v.durationMinutes ?? null, occurredAt: v.occurredAt.toISOString(), contactId: v.contactId ?? null, participants: v.participants ?? null,
       projectId: v.projectId, 售后回访: true, ...(附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
-      sourceText: extras ? aiText : null,
+      sourceText: extras ? aiText : null, 卡号: extras?.卡号,
       附带: {
         tasks: 只读 ? [] : extras?.tasks.filter((t) => t.checked).map(({ title, dueAt }) => ({ title, dueAt })) ?? [],
         plan: 只读 ? null : 下次 ? { subject: 售后回访主题(项目名), plannedAt: 下次.format("YYYY-MM-DD"), method: 计划方式 }
@@ -826,7 +826,7 @@ export default function FollowUpForm({
     if (须知.卡点默认 && 卡点.type !== "暂无卡点" && !卡点.reasons.length) return { ok: false, error: 缺原因话 };
     // 标题、另选的联系人、状态、时长、参与人随这一次一起交（服务端 认沟通额外），不再事后拿 saveFollowUp 补——普通成员不能改沟通了（M-权限-09）
     const 参 = 沟通.带号({
-      ...顺.入参(), 录音id: 录音.id, type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
+      ...顺.入参(), 卡号: extras?.卡号, 录音id: 录音.id, type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
       阶段: 须知.phase,
       下一步: v.下一步, 下一步时间: v.下一步时间 ? v.下一步时间.format("YYYY-MM-DD HH:mm") : null,
       额外: {

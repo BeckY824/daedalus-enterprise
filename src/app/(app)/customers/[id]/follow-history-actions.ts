@@ -5,9 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户沟通汇总, 客户沟通汇总一条, 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 我写的沟通, 汇总按档收 } from "@/lib/enterprise/pool-line-own-talk";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
-import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 按客户打过码 } from "@/lib/enterprise/name-mask";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
+import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
+import { 按客户打过码 } from "@/lib/biz-core/name-mask";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
 
 export type FollowHistoryCursor = { occurredAt: string; id: string };

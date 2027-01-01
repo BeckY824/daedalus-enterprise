@@ -13,9 +13,9 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围, 并入留下客户, 企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围, 并入留下客户, 企业版范围 } from "@/lib/biz-core/visibility";
 import { 照限定 } from "@/lib/team-scope";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并, 合并通知种类 } from "@/lib/enterprise/customer-merge";
 

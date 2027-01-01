@@ -6,7 +6,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { 读合并台账, 导出合并台账, type 台账条件 } from "@/lib/enterprise/merge-ledger"; import { 按客户打过码 } from "@/lib/enterprise/name-mask";
+import { 读合并台账, 导出合并台账, type 台账条件 } from "@/lib/enterprise/merge-ledger"; import { 按客户打过码 } from "@/lib/biz-core/name-mask";
 
 export async function 查合并台账(条件: 台账条件) {
   const me = await requireUser();

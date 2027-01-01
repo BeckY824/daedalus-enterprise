@@ -16,10 +16,10 @@ vi.mock("@/lib/prisma", () => {
   return { prisma, defaultClient: prisma };
 });
 vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f() }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
-vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读组织: async () => ({ 成员: new Map([["u1", { 角色们: ["sales"] }], ["u9", { 角色们: ["sales"] }], ["boss", { 角色们: ["director"] }], ["mkt", { 角色们: ["marketing_mgr"] }]]), 离职上级: new Map([["gone", "u1"]]), 停用的: new Set(["gone"]) }) }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/biz-core/org", async (原) => ({ ...(await 原<object>()), 读组织: async () => ({ 成员: new Map([["u1", { 角色们: ["sales"] }], ["u9", { 角色们: ["sales"] }], ["boss", { 角色们: ["director"] }], ["mkt", { 角色们: ["marketing_mgr"] }]]), 离职上级: new Map([["gone", "u1"]]), 停用的: new Set(["gone"]) }) }));
 // 放行、备货、底价这些消息只有财务板块开着才办得了（T-1259，关着的另见 ent-finance-off-notice）
-vi.mock("@/lib/project/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => true }));
+vi.mock("@/lib/project-core/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => true }));
 
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 

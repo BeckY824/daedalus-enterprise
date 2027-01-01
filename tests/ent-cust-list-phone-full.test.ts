@@ -12,10 +12,10 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
+import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 客户行字段, 成列表行 } from "@/app/(app)/customers/query";
 import { maskPhone } from "@/lib/utils";
 

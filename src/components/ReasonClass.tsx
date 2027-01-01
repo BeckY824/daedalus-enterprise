@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Select } from "antd";
-import { 改原因类别, 确认重复线索 } from "@/app/(app)/reason-class-actions";
+import { 改原因类别, 确认重复线索 } from "@/actions/reason-class-actions";
 import type { 类别现状 } from "@/lib/enterprise/reason-class-edit";
 
 const 状态话: Record<string, string> = { 待归纳: "归类中", 归不出: "没归出来", 待确认: "可能是重复线索，待上级确认" };

@@ -27,7 +27,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import BoardBlockers from '@/packs/board/ui/overview/BoardBlockers';
-    import {BlockerList} from '@/app/(app)/projects/BlockerPanel';
+    import {BlockerList} from '@/components/project/BlockerPanel';
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售中心';
     const 网址='https://example.com/'+'abcdefghij'.repeat(19);
     const 前天=new Date(Date.now()-2*86400000).toISOString();

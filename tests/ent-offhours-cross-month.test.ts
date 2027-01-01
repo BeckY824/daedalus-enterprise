@@ -6,18 +6,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 挑接手人, 月份, 排序数, 不设配额key, 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 挑接手人, 月份, 排序数, 不设配额key, 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 本月夜间条数们, 读挑人底子, 本月分配行, 估算轮到 } from "@/lib/enterprise/assign-eta";
-import { 设免打扰 } from "@/lib/enterprise/cn-workday";
+import { 设免打扰 } from "@/lib/biz-core/cn-workday";
 import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 线部门key } from "@/lib/enterprise/assign-line";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 线部门key } from "@/lib/biz-core/assign-line";
 import { 找日 } from "./offhours-clock";
 
 const 日 = 24 * 3600 * 1000;

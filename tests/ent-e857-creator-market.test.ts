@@ -10,10 +10,10 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围, 市场的人 } from "@/lib/enterprise/visibility";
-import { 建组织 } from "@/lib/enterprise/org-core";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 原负责人挡着 } from "@/lib/project/pool-owner";
+import { 以谁的身份, 忘掉企业版范围, 市场的人 } from "@/lib/biz-core/visibility";
+import { 建组织 } from "@/lib/project-core/org-core";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 原负责人挡着 } from "@/lib/biz-core/pool-owner";
 import { 改项目, 记项目沟通 } from "@/lib/project/db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 

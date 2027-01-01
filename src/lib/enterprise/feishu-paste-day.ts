@@ -3,7 +3,7 @@
  * 只补给模型看的话，原话不动。聊天里写了任何日期（含微信的「昨天 21:30」「星期五 10:05」）一律不补。
  */
 import { 像粘贴的聊天 } from "@/lib/agent/direct-write";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 计划换算说明, 聊天日们 } from "./feishu-summary-date";
 
 /** 月日、几号、12-20、12/20、带年的日期 */

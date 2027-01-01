@@ -1,5 +1,5 @@
 /**
- * 市场角色的项目页（11-04 V3.5.1 P-界面-05 / 08、P-看-05 / 06、P-线索-02），纯函数，规矩在 lib/enterprise/market-view.ts：
+ * 市场角色的项目页（11-04 V3.5.1 P-界面-05 / 08、P-看-05 / 06、P-线索-02），纯函数，规矩在 lib/biz-core/market-view.ts：
  *   - 视角：只认市场成员（含渠运）/ 市场管理；兼着总管理 / 销售 / 销管的、设了「只看某人」的不算（照旧）
  *   - 圈：市场成员 = 自己；市场管理 = 自己 + 全部下级（实线逐级业务线对得上 + 经虚线不按线滤，E-1226 第二步）
  *   - 项目条件：不在公海；负责的 ∪ 创建的且已分出去 ∪ 我是已加入组员；创建人筛选只认圈里的人
@@ -7,8 +7,8 @@
  *   - 挡详情：不是市场视角不管；进了公海的不挡（公海那条照旧）
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { 组织, 组织成员 } from "@/lib/enterprise/org-core";
-import { 市场视角of, 市场圈, 市场项目条件, 只看进度, 市场挡详情, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
+import type { 组织, 组织成员 } from "@/lib/project-core/org-core";
+import { 市场项目条件, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/biz-core/market-view"; import { 市场视角of, 市场圈, 只看进度, 市场挡详情 } from "@/lib/biz-core/market-view-core";
 
 const 人 = (userId: string, 角色们: string[], o: Partial<组织成员> = {}): [string, 组织成员] => [
   userId,

@@ -5,8 +5,8 @@
 import { useEffect, useRef } from "react";
 import { Button } from "antd";
 import { dayjs } from "@/lib/utils";
-import { 下一步墙钟 } from "@/lib/project/next-step-time";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 /** 还没到的约叫什么（「1 月 6 日 10:00」，跨年带年）；没约、过期 = null */
 export function 约好话(原: string | null | undefined): string | null {

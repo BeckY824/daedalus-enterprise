@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 系统 } from "@/lib/project/timeout";
+import { 系统 } from "@/lib/project-core/timeout";
 import { 看全部 } from "@/lib/team-scope";
 
 /**

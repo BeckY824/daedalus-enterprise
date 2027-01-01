@@ -6,10 +6,10 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
-import { 公海名单条件 } from "../project/list";
-import { 按名单收窄算 } from "./coach-scope-stats";
-import { 非别线公海项目条件 } from "./pool-line-view";
-import type { 谁 } from "./permissions";
+import { 公海名单条件 } from "@/lib/biz-core/pool-list-cond";
+import { 按名单收窄算 } from "@/lib/biz-core/coach-scope-stats";
+import { 非别线公海项目条件 } from "@/lib/biz-core/pool-line-view";
+import type { 谁 } from "@/lib/biz-core/permissions";
 
 export async function 限线公海数(me: 谁 | undefined, 候选: Prisma.ProjectWhereInput): Promise<number | null> {
   if (!me || !(await 非别线公海项目条件(me))) return null;

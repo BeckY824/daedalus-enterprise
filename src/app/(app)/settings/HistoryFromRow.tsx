@@ -1,7 +1,7 @@
 "use client";
 
-import { DirtyMark } from "./SaveBar";
-import { 按时段写, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
+import { DirtyMark } from "@/components/settings/SaveBar";
+import { 按时段写, type 免打扰时段 } from "@/lib/biz-core/quiet-hours";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Space } from "antd";

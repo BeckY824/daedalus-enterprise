@@ -17,8 +17,8 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi@x", ro
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 // 包一层只数调用，行为照旧（公海项目不该走到查库这一步）
-vi.mock("@/lib/project/imported-db", async (原) => {
-  const m = await 原<typeof import("@/lib/project/imported-db")>();
+vi.mock("@/lib/project-core/imported-db", async (原) => {
+  const m = await 原<typeof import("@/lib/project-core/imported-db")>();
   return { ...m, 是导入项目: vi.fn(m.是导入项目) };
 });
 vi.mock("@/lib/business", async (原) => {
@@ -29,7 +29,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点, 改项目 } from "@/lib/project/db";
 import { 编辑项目, 看板推进预检, 记完成节点被拦, 改项目节点 } from "@/app/(app)/projects/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
@@ -37,11 +37,11 @@ import { 试算必填 } from "@/lib/project/required-trial";
 import { 做项目卡 } from "@/lib/agent/apply-project";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
-import { 历史分析来源, 历史成交无合同来源, 重复咨询来源, 仅记录用来源 } from "@/lib/project/system-created";
-import { 公海无负责人 } from "@/lib/project/pool-owner";
-import { 是导入来源标记 } from "@/lib/project/imported";
-import { 是导入项目, 导入项目ids } from "@/lib/project/imported-db";
-import { 豁免节点必填, 项目按必填走 } from "@/lib/project/required";
+import { 历史分析来源, 历史成交无合同来源, 重复咨询来源, 仅记录用来源 } from "@/lib/project-core/system-created";
+import { 公海无负责人 } from "@/lib/project-core/pool-owner";
+import { 是导入来源标记 } from "@/lib/project-core/imported";
+import { 是导入项目, 导入项目ids } from "@/lib/project-core/imported-db";
+import { 豁免节点必填, 项目按必填走 } from "@/lib/biz-core/required";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";

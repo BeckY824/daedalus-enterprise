@@ -1,6 +1,6 @@
 /** 客户页「转让」框要的几样：能不能自动分、指定分配的定向、同线可选人（从 page.tsx 拆出） */
 import type { requireUser } from "@/lib/auth";
-import { 权限组织, 读组织 } from "@/lib/enterprise/org";
+import { 权限组织, 读组织 } from "@/lib/biz-core/org";
 import { 页面可自动分配 } from "@/lib/enterprise/cust-auto-assign";
 import { 要按方向指定, 指定方向候选表, 指定方向暂停灰显表 } from "@/lib/enterprise/assign-direction-pick";
 import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";

@@ -4,10 +4,10 @@
  * 取值：内贸 / 外贸 = 客户的线是这条；未标 = 判不出线（标签空且说不清，或「暂不分配」）。单值。
  * 不依赖 handover-filter.ts 的 整理筛选 是否保留这一项：这里自己从传入的原始对象里取。
  */
-import type { 组织 } from "./org-core";
-import { 对象的线, 批分两次交话, type 线行, type 线名 } from "./owner-same-line-core";
-import { 区域线of } from "./customer-region";
-import type { 客户地址 } from "./customer-v2";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 对象的线, 批分两次交话, type 线行, type 线名 } from "@/lib/biz-core/owner-same-line-core";
+import { 区域线of } from "@/lib/biz-core/customer-region";
+import type { 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 整理筛选, 筛选了, type 交接筛选 } from "./handover-filter";
 
 export type 业务线筛 = "内贸" | "外贸" | "未标";

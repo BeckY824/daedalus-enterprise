@@ -3,7 +3,7 @@
  * 设置页「开关现状」（settings/switch-actions.ts，"use server" 文件，只能导出 async 函数）和首页 AI 的 读开关值们（agent/usage-tool.ts）共用这一份，
  * 不各抄一份。普通模块，不带 "use server"。
  */
-import type { 规则名 } from "./rules-table";
+import type { 规则名 } from "@/lib/biz-core/rules-table";
 import type { 开关键 } from "./switch-table";
 
 export const 规则开关: Record<规则名, 开关键> = {

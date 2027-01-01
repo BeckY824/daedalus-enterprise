@@ -7,7 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 到期了 } from "./merge-expiry";
+import { 到期了 } from "@/lib/biz-core/merge-expiry";
 import { 本次读组织 } from "./notice-live-org";
 import { 只看, 要办, 已办 } from "./notice-live-base";
 import type { 消息现况 } from "./notice-live";

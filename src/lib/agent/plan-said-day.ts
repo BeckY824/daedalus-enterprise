@@ -2,7 +2,7 @@
  * 计划卡的日子按「原话里这件事对应的那句」核（T-1464）：那句只有一处相对日期说法、算出来和模型给的不同，以算出的为准；
  * 对应不上哪句、一句里几个日子，空着让人补。只用现成的解析。undefined = 不归这里管，照旧按依据 / 周几核
  */
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 解析相对日期 } from "./plan-relative-date";
 
 export type 认法 = { 相对词: RegExp; 时间说法: RegExp; 另有先后: RegExp; 钟点: RegExp };

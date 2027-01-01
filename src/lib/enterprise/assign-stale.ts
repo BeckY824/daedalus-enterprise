@@ -6,8 +6,8 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
-import type { 组织 } from "./org";
-import { 能转让项目, type 权限项目 } from "./permissions";
+import type { 组织 } from "@/lib/biz-core/org";
+import { 能转让项目, type 权限项目 } from "@/lib/biz-core/permissions";
 
 export const 已被分配的话 = "这条线索已被分配：刚才有人先分走了，刷新看看现在在谁名下";
 export type 已被分配结果 = { ok: false; error: string; 已被分配: true };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { 只有谁能改话, 谁能配比例 } from "@/lib/project/commission-rate-words";
+import { 只有谁能改话, 谁能配比例 } from "@/lib/project-core/commission-rate-words";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { useSaved, 存记 } from "@/lib/settings-draft";
 import { Button, Card, Input, Modal, Select, Space, Tag } from "antd";
@@ -10,14 +10,14 @@ import { WhyOff } from "@/components/SchemeC";
 import { 改按人提成比例 } from "@/packs/finance/ui/projects/commission-actions";
 import { 存提成公式, 读公式试算 } from "@/packs/finance/ui/projects/commission-formula-actions";
 import { 档一样, 看到的溢价of, type 三套提成比例, type 提成范围, type 按人提成比例, type 按人提成提交, type 结算口径, type 溢价档, type 看到的溢价 } from "@/packs/finance/lib/commission";
-import { 存法 } from "@/app/(app)/settings/seg/project-shared";
-import RateInput from "@/app/(app)/settings/seg/RateInput";
+import { 存法 } from "@/components/settings/project-shared";
+import RateInput from "@/components/settings/RateInput";
 import PerUserFormula from "@/packs/finance/ui/settings/seg/PerUserFormula";
 import PerUserTiers, { 档草稿问题, type 档草稿 } from "@/packs/finance/ui/settings/seg/PerUserTiers";
-import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
+import { 比例格问题, type 比例格 } from "@/lib/project-core/rate-input";
 import { 公式一样, type 公式 } from "@/packs/finance/lib/commission-formula";
 import { 公式转草稿, 空公式, type 公式草稿, type 公式设置 } from "@/packs/finance/lib/commission-formula-words";
-import { 结算底价名 } from "@/lib/project/settle-names";
+import { 结算底价名 } from "@/lib/project-core/settle-names";
 import { 没改话 } from "@/lib/disabled-why";
 
 /**

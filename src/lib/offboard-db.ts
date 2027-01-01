@@ -1,8 +1,8 @@
 import type { Prisma } from "@/generated/prisma";
 import { 不掉公海的状态, 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
-import { 能进公海的阶段 } from "@/lib/project/db";
-import { 有同事在推的客户 } from "@/lib/enterprise/colleague-projects";
-import { 公海客户原负责人是 } from "@/lib/owner-log-db";
+import { 能进公海的阶段 } from "@/lib/project-core/db";
+import { 有同事在推的客户 } from "@/lib/colleague-projects";
+import { 公海客户原负责人是 } from "@/lib/biz-core/owner-log-db";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /**

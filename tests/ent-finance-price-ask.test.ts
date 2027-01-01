@@ -14,14 +14,14 @@ vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键, 权限组织 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 改项目, 改节点, 读必填数据 } from "@/lib/project/db";
-import { 还差, 节点必填, 节点推进生效 } from "@/lib/project/required";
+import { 还差, 节点必填, 节点推进生效 } from "@/lib/biz-core/required";
 import { 建合同, 改合同 } from "@/lib/project/contracts-db";
 import { 写一步, 核对改项目钱 } from "@/packs/finance/lib/recon-steps";
 import { saveContract } from "@/app/(app)/customers/actions";
@@ -34,8 +34,8 @@ import { 设低价办法动作 } from "@/packs/finance/ui/settings/finance-gate-
 import { 要附同意话, 不能低于话, 币种不同话 } from "@/packs/finance/lib/board/price-rules";
 import { 附件文件, 清孤儿 } from "@/lib/attachments";
 import { 彻底删除, 清过期, 回收站列表 } from "@/lib/enterprise/soft-delete";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 有低价记录话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 有低价记录话 } from "@/lib/biz-core/confirmed-payment-guard";
 import { POST as 传同意图 } from "@/app/api/finance/price-agree/route";
 import { 看全部 } from "@/lib/team-scope";
 import { 改项目附件类型 } from "@/lib/project/attach-kind-db";
@@ -95,7 +95,7 @@ const 读待办 = (u: 人 = 财务) => 以(u, async () => (await import("@/packs
 const 通知 = (userId: string, 头: string) => 看全部(() => prisma.entNotice.findMany({ where: { userId, dedupeKey: { startsWith: 头 } } }));
 const 敲定 = () => 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { node: "方案敲定" } }));
 const 走进 = async () => {
-  const { 改项目节点 } = await import("@/lib/project/node-write");
+  const { 改项目节点 } = await import("@/lib/biz-core/node-write");
   await 看全部(() => prisma.$transaction((tx) => 改项目节点(tx, { projectId: 项目id, 从: { phase: "商机", node: "成交推进", result: null }, 到: { phase: "商机", node: "方案敲定", result: null }, 操作人: 销售, 另写: {}, 留痕: { userId: 销售.id } })));
 };
 
@@ -157,7 +157,7 @@ describe("打不开项目的财务收不到带项目名的通知", () => {
       await 走进();
       expect(await 以(销售, async () => (await 价()).请财务填Action(项目id))).toBe("已提醒");
       const { 拦的话与提醒 } = await import("@/packs/finance/lib/finance-required-db");
-      const { 读组织 } = await import("@/lib/enterprise/org");
+      const { 读组织 } = await import("@/lib/biz-core/org");
       const r = await 看全部(async () => 拦的话与提醒(prisma, await 读组织(), { id: 项目id, name: "编造项目甲" }, "首款到账", ["编造缺项"]));
       expect(r.话).toContain("测试财务甲");
       expect(r.话).not.toContain("测试财务乙");
@@ -172,7 +172,7 @@ describe("打不开项目的财务收不到带项目名的通知", () => {
       expect(await 以(销售, async () => (await 价()).读请财务填Action(项目id))).toBe("没人能打开");
       expect(await 以(销售, async () => (await 价()).请财务填Action(项目id))).toBe("没人能打开");
       const { 拦的话与提醒 } = await import("@/packs/finance/lib/finance-required-db");
-      const { 读组织 } = await import("@/lib/enterprise/org");
+      const { 读组织 } = await import("@/lib/biz-core/org");
       const r = await 看全部(async () => 拦的话与提醒(prisma, await 读组织(), { id: 项目id, name: "编造项目甲" }, "首款到账", ["编造缺项"]));
       expect(r.话).toContain("没有能打开这单的财务");
       expect(await 全部通知(外)).toEqual([]);

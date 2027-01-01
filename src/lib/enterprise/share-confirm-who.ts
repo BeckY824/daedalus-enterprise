@@ -1,6 +1,6 @@
 /** 共享确认：谁是确认人、谁能点同意 / 拒绝。单列出来给消息现况（notice-live.ts）一起用，不带数据层 */
-import { 离职直属上级, 是系统管理员of, type 组织 } from "./org-core";
-import { 系统管理员们 } from "./tri-state-people";
+import { 离职直属上级, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 
 /**
  * 确认人：客户当前负责人（在职）→ 停用 / 离职则他的直属上级（离职上级）→ 没上级则系统管理员们。不存快照：客户交接给新负责人，待确认项自动跟着走。

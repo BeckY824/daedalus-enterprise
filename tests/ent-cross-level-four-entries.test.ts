@@ -20,13 +20,13 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async (p: 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 注入开关读取, 注入授权读取 } from "@/lib/capability";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 认附件父记录, 认父记录, 项目附件入口 } from "@/app/api/attachments/access";
 import { 生成项目复盘卡 } from "@/packs/board/lib/review-card";
 import { 读名单项目 } from "@/lib/project/list";
-import { 团队版字典 } from "@/lib/project/stage-dict";
+import { 团队版字典 } from "@/lib/project-core/stage-dict";
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, o: object = {}): Promise<人> => {
   const u = await prisma.user.create({ data: { email: `${key}@x`, name: key, title: "", role: "SALES", password: "x", active: true } });

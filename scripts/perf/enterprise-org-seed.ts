@@ -11,7 +11,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { PrismaClient } from "../../src/generated/prisma";
-import { 规则 } from "../../src/lib/enterprise/rules-table";
+import { 规则 } from "../../src/lib/biz-core/rules-table";
 
 const p = new PrismaClient();
 const SEED = process.env.SEED;

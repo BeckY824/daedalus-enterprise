@@ -10,7 +10,7 @@ import type { ColumnsType } from "antd/es/table";
 import { RowLink } from "@/components/ui";
 import { fmtDateTime } from "@/lib/utils";
 import type { 待补建栏, 待补建行, 我交的待补建, 处理结果 } from "@/lib/enterprise/repeat-unbuilt";
-import type { 未建状态 } from "@/lib/enterprise/unbuilt-record";
+import type { 未建状态 } from "@/lib/biz-core/unbuilt-record";
 import { 补建待补建, 不补建待补建 } from "./unbuilt-actions";
 import { 真回车 } from "@/lib/enter-key";
 

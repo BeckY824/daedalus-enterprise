@@ -2,25 +2,25 @@
  * query_metric 签约金额 / 单数的「口径 + 没登记签订日期笔数 + 组成明细」那一段（E-1302 / E-1303）。
  * 从 tools.ts 拆出来：tools.ts 在文件行数基线里只减不增。
  */
-import { 签约日期开着 } from "@/lib/project/sign-date-on";
+import { 签约日期开着 } from "@/lib/project-core/sign-date-on";
 import { prisma, defaultClient } from "../prisma";
 import { 签约金额看不到话, 带待核话 } from "./records-reply";
-import { 待核角标说明 } from "../project/amount-pending-words";
+import { 待核角标说明 } from "@/lib/project-core/amount-pending-words";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 看得到的客户 } from "../project/db";
-import { 客户显名, 显名列 } from "../enterprise/customer-title";
-import { 公海名打码 } from "../enterprise/phone-mask"; import { 记客户 } from "../enterprise/name-mask";
-import { 项目不在公海 } from "../project/pool-cond";
-import { 未删条件 } from "../enterprise/soft-delete-core";
-import { 别线公海只给名 } from "../enterprise/pool-line-view";
-import type { AI口 } from "../enterprise/pool-line-gate";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask"; import { 记客户 } from "@/lib/biz-core/name-mask";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 未删条件 } from "@/lib/biz-core/soft-delete-core";
+import { 别线公海只给名 } from "@/lib/biz-core/pool-line-view";
+import type { AI口 } from "@/lib/biz-core/pool-line-gate";
 import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";
 import { 未分配话 } from "./answer-totals";
 import { 数未填签约日期 } from "../project/home-cards-db";
-import { 统计起算条件, 读统计起算日 } from "../enterprise/stats-start";
-import { 起算说明话 } from "../enterprise/stats-start-pure";
-import type { 签约组成 } from "../report-run";
+import { 统计起算条件, 读统计起算日 } from "@/lib/biz-core/stats-start";
+import { 起算说明话 } from "@/lib/biz-core/stats-start-pure";
+import type { 签约组成 } from "@/lib/agent/report-run";
 import { 已转行键, 看不到的签约话 } from "../project/sign-stats-db";
 import { 教练用户where } from "./coach-people";
 import type { QuerySpec } from "../report-query";

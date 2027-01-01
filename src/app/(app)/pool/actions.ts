@@ -6,45 +6,48 @@
  * 规矩：老板、主管能标无效；恢复 = 系统管理员、回收站副手（V3.5.1）。只认还在客户公海里的客户（项目行的客户归别人，不在这里标）。
  * 先拦权限、再看参数：权限矩阵拿空参数调，得先说「无权」（tests/permissions/matrix.test.ts）
  */
-import { 读附言 } from "@/lib/enterprise/reject-reason";
+import { 读附言 } from "@/lib/biz-core/reject-reason";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分片, 分段查 } from "@/lib/sql-chunk";
+import type { Prisma } from "@/generated/prisma";
 import { 公海分不给 } from "@/lib/owners";
-import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
-import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
+import { 项目跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能恢复 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能管公海, 能恢复 } from "@/lib/biz-core/permissions";
 import { getBusiness } from "@/lib/business";
-import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
+import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz-core/pool-word";
 import { 看全部, 恢复写, 只读错误 } from "@/lib/team-scope";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 查完再写, 连着出错 } from "@/lib/check-then-write";
-import { 持有上限起点, 整批核上限, 整批或不做 } from "@/lib/project/db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
+import { 整批或不做 } from "@/lib/project-core/db";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo";
 import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
-import { 撤销时限毫秒 } from "@/lib/owner-log-db";
-import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
-import { 带待办勾, type 重开的 } from "@/lib/project/carry-tasks";
+import { 撤销时限毫秒 } from "@/lib/biz-core/owner-log-db";
+import { 项目痕原状态, 写回出公海前状态 } from "@/lib/biz-core/cust-status-undo";
+import { 带待办勾 } from "@/lib/biz-core/carry-tasks";
+import { type 重开的 } from "@/lib/project-core/carry-tasks";
 import { 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources"; import { 项目分走知会客户负责人, 收回分走知会 } from "@/lib/enterprise/notice-pool-owner";
 import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall";
-import { 分配方式叫法 } from "@/lib/enterprise/dict";
+import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 收原因, 收手写 } from "@/lib/enterprise/reason-write";
-import { 手填原因缺话 } from "@/lib/enterprise/reason-text";
-import { 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 手填原因缺话 } from "@/lib/biz-core/reason-text";
+import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { 公海标号, 来源登记 } from "@/lib/enterprise/reason-class";
-import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
+import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@/lib/biz-core/invalid-attach-gate";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
 import { 回避的公海项目, 对随带, type 随带分出 } from "@/lib/enterprise/pool-assign-avoid";
-import { 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
-import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
-import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 读冷却设置 } from "@/lib/biz-core/return-cooldown-db";
+import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
+import { 公海按线拦 } from "@/lib/biz-core/pool-line-guard";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 恢复了回给申请人 } from "@/lib/enterprise/restore-request";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
@@ -126,9 +129,12 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
       if (附件错) return { 错: 附件错, r: null } as const;
       // 只改核过名单里、还在公海里、还没标的：领走了的不标（标了也没意义，还会在他以后再进公海时冒出来）；
       // 读名单之后才进公海的客户不在核过的名单里，不标（防绕过门槛）
-      const r = await tx.customer.updateMany({ where: { id: { in: 会标ids }, pool: { isNot: null }, poolInvalidAt: null }, data: { poolInvalidAt: new Date() } });
+      const 现在 = new Date();
+      const r = await tx.customer.updateMany({ where: { id: { in: 会标ids }, pool: { isNot: null }, poolInvalidAt: null }, data: { poolInvalidAt: 现在 } });
       // 核附件时按「会标」的名单挂了凭证；这期间有人被领走 / 被别人标了，标上的比核过的少：整个事务回滚（凭证也跟着撤），不留挂了凭证没标上的
       if (r.count < 会标.length) throw new 同时被改();
+      const 理由 = 选.值 ?? 撤?.原文 ?? null;
+      for (const 段 of 分片(会标ids)) await tx.entPoolInvalidLog.createMany({ data: 段.map((customerId) => ({ customerId, at: 现在, byUserId: me.id, reason: 理由 })) });
       归类号 = [];
       if (选.手写) for (const id of 会标ids) 归类号.push(await 记原因待归(tx, { 来源: "判无效", sourceId: 公海标号(id), 原文: 选.值!, authorId: me.id }));
       return { 错: null, r } as const;
@@ -171,6 +177,14 @@ export async function 恢复有效客户(ids: string[], 附言?: string): Promis
   }
 }
 
+/** 每位最近一条还没恢复的标无效记录补上恢复时刻和人（T-1629 壬）；上线前标的没有记录，不补造 */
+async function 留痕记恢复(tx: Prisma.TransactionClient, 们: string[], byUserId: string) {
+  const 开着 = await 分段查(们, (段) => tx.entPoolInvalidLog.findMany({ where: { customerId: { in: 段 }, restoredAt: null }, orderBy: { at: "desc" }, select: { id: true, customerId: true } }));
+  const 最近 = new Map<string, string>();
+  for (const x of 开着) if (!最近.has(x.customerId)) 最近.set(x.customerId, x.id);
+  for (const 段 of 分片([...最近.values()])) await tx.entPoolInvalidLog.updateMany({ where: { id: { in: 段 } }, data: { restoredAt: new Date(), restoredById: byUserId } });
+}
+
 async function 恢复有效内(me: Awaited<ReturnType<typeof requireUser>>, org: Awaited<ReturnType<typeof 权限组织>>, 们: string[], 附话?: string): Promise<标记结果> {
   // 设了业务线的回收站副手（销管、条线总管理）只能恢复本业务线的（P-公海-07）；系统管理员不限
   const 别线 = await 公海按线拦(prisma, me, org, { 客户: 们 }, "恢复");
@@ -178,8 +192,12 @@ async function 恢复有效内(me: Awaited<ReturnType<typeof requireUser>>, org:
   const 读 = 读附言(附话);
   if (!读.ok) return { ok: false, error: 读.error };
   const { 附言 } = 读;
-  const 要恢复 = (await 分段查(们, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, poolInvalidAt: { not: null } }, select: { id: true } }))).map((c) => c.id);
-  const r = await prisma.customer.updateMany({ where: { id: { in: 们 }, poolInvalidAt: { not: null } }, data: { poolInvalidAt: null } });
+  const { 要恢复, r } = await prisma.$transaction(async (tx) => {
+    const 要恢复 = (await 分段查(们, (段) => tx.customer.findMany({ where: { id: { in: 段 }, poolInvalidAt: { not: null } }, select: { id: true } }))).map((c) => c.id);
+    const r = await tx.customer.updateMany({ where: { id: { in: 们 }, poolInvalidAt: { not: null } }, data: { poolInvalidAt: null } });
+    await 留痕记恢复(tx, 要恢复, me.id);
+    return { 要恢复, r };
+  });
   if (r.count) {
     await recordAudit({
       user: me, action: "pool-restore", entity: "Customer", entityId: 们.length === 1 ? 们[0] : null, targets: { ids: 要恢复 },

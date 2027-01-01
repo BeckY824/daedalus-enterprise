@@ -18,14 +18,14 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 现在的公海回避 } from "@/lib/team-scope";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 市场成员key } from "@/lib/biz-core/market";
 import { 无负责人占位邮箱, 自动理由 } from "@/lib/pool";
 import { 读公海页, 读公海页先出行, 公海取上限, 候选上限 } from "@/lib/enterprise/unified-pool-db";
 import { 内存读公海页, 设内存上限 } from "./helpers/unified-pool-mem";
-import { 系统操作人, 快捷们, type 公海筛选 } from "@/lib/enterprise/unified-pool";
+import { 快捷们, type 公海筛选 } from "@/lib/enterprise/unified-pool"; import { 系统操作人 } from "@/lib/biz-core/leave-reasons";
 import { 旧读公海页 } from "./helpers/unified-pool-old";
 
 type 人 = { id: string; name: string; role: string };

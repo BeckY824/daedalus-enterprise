@@ -25,18 +25,18 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 批量客户自动分配预看, 设线部门 } from "@/app/(app)/leads/assign-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 要按方向指定, 指定方向候选表 } from "@/lib/enterprise/assign-direction-pick";
 import { 市场分配指定挡, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
 import { 新建算指定分配 } from "@/lib/enterprise/direct-assign";
-import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
-import { 系统建项目分配方式 } from "@/lib/project/self-assign-mode";
+import { 新建分配方式数据 } from "@/lib/flows/after-create-assign";
+import { 系统建项目分配方式 } from "@/lib/biz-core/self-assign-mode";
 
 afterAll(() => prisma.$disconnect());
 

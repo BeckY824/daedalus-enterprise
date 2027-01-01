@@ -15,40 +15,40 @@
  * 第二批（合并申请、并进另一个项目）用同一张合并单：kind / parentId / approvals / status 留了口子，这里不写。
  */
 import { 表 } from "./merge-table";
-import { 还项目负责人 } from "./merge-owner-return";
-import { 客户有未裁定异议 } from "./objection-guard"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
+import { 还项目负责人 } from "./merge-owner-return"; import { 撞键来访 } from "@/lib/enterprise/merge-visit-clash";
+import { 客户有未裁定异议 } from "@/lib/biz-core/objection-guard"; import { 照原样搬 } from "@/lib/name-restore";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { beijingDay } from "@/lib/business-clock";
 import { 人名们 } from "./merge-user-names";
-import { 客户单, 联系人单, 项目单, 单已合并, 单已撤回 } from "./merge-kinds";
-import { 看已删, 回收站保留天数 } from "./soft-delete-core";
+import { 客户单, 联系人单, 项目单, 单已合并, 单已撤回 } from "@/lib/biz-core/merge-kinds";
+import { 看已删, 回收站保留天数 } from "@/lib/biz-core/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "./org";
-import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "./permissions";
-import type { 组织 } from "./org";
-import { 在推项目条件 } from "@/lib/project/active";
-import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "./handover-db";
-import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
-import { 合并后客户分配, 项目变了 } from "./assign-write";
-import { 归一分配落库 } from "./assign-five-db";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "@/lib/biz-core/permissions";
+import type { 组织 } from "@/lib/biz-core/org";
+import { 在推项目条件 } from "@/lib/project-core/active";
+import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "@/lib/biz-core/handover-db";
+import { 跟着项目重算, 客户状态自动 } from "@/lib/biz-core/cust-status-auto-db";
+import { 合并后客户分配, 项目变了 } from "@/lib/biz-core/assign-write";
+import { 归一分配落库 } from "@/lib/biz-core/assign-five-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
-import { 不是同号留痕 } from "./same-number-mark";
+import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 按能开发 } from "./notice-open";
-import { 通知里的客户名 } from "./notice-mask";
+import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 同事项目几个话 } from "@/lib/carry-over";
-import { 忘掉企业版范围 } from "./visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 合成一对, 拆开一对, 类叫 } from "./contact-merge";
 import { 挂靠联系人不能合成 } from "./merge-hints";
-import { 号码脱敏器按客户, 联系方式脱敏, 在公海的客户们 } from "./phone-mask";
+import { 号码脱敏器按客户, 联系方式脱敏, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 撞上别的写入 } from "@/lib/check-then-write";
 import { 档案号格, 号记给谁, 要另记的号, 两个号都留, type 号留 } from "./merge-keep-numbers";
 import { 拍原样, 还原合并号码, type 合并原样 } from "./merge-undo-numbers";
 import { 序号撞了 } from "./repeat-inquiry";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 分段, 随留下的 } from "./merge-undo-stay";
 import { 项目附属改客户 } from "./project-attached";
@@ -371,7 +371,7 @@ const 改指表 = [
   ["contactMethod", "customerId"], ["customerOwnerLog", "customerId"], ["entBlocker", "customerId"],
   ["unassignedContact", "fromCustomerId"], ["customer", "referrerCustomerId"], ["customer", "attributionCustomerId"],
   ["contactCustomer", "customerId"], ["projectCustomer", "customerId"], ["entDupeHit", "customerId"],
-  ["entInvalidProof", "customerId"], ["entCustomerResearch", "customerId"], ["entCustomerBilling", "customerId"], ["entRepeatTodo", "customerId"],
+  ["entInvalidProof", "customerId"], ["entPoolInvalidLog", "customerId"], ["entCustomerResearch", "customerId"], ["entCustomerBilling", "customerId"], ["entRepeatTodo", "customerId"], ["entChannelVisit", "customerId"],
 ] as const;
 export type 改指表名 = (typeof 改指表)[number][0];
 const 改指键 = (t: string, 列: string) => `${t}.${列}`;
@@ -601,7 +601,7 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
   // 其余只改一格的
   for (const [t, 列] of 改指表) {
     if (改指键(t, 列) in 明.改指) continue;
-    明.改指[改指键(t, 列)] = await 改指(tx, t, 列, B.id, A.id, t === "customer" ? [A.id, B.id] : []);
+    明.改指[改指键(t, 列)] = await 改指(tx, t, 列, B.id, A.id, t === "customer" ? [A.id, B.id] : t === "entChannelVisit" ? await 撞键来访(tx, A.id, B.id) : []);
   }
   明.对照 = (await tx.entExternalRef.findMany({ where: { entity: "customer", targetId: B.id }, select: { id: true } })).map((x) => x.id);
   if (明.对照.length) await tx.entExternalRef.updateMany({ where: { id: { in: 明.对照 } }, data: { targetId: A.id } });

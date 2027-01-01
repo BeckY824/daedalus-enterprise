@@ -21,7 +21,7 @@ const 动态参数: Readonly<Record<string, string>> = {
   "src/app/(app)/settings/scene-pack-actions.ts:k": "先查过在能力表里",
   "src/app/(app)/settings/scene-pack-state.ts:k": "遍历场景包的能力键，类型就是能力表的键",
   "src/app/(app)/settings/switch-overview-actions.ts:k": "遍历能力表",
-  "src/lib/enterprise/paid-assign.ts:key": "形参类型就是能力表的键，调用处传的是 能力表.<名>",
+  "src/lib/biz-core/paid-assign.ts:key": "形参类型就是能力表的键，调用处传的是 能力表.<名>",
   "src/lib/enterprise/settings-effective-caps.ts:键": "只问设置注册表的「需能力」键，下面单独核它们都登记了",
   "src/lib/enterprise/switch-license.ts:x.键": "先查过在能力表里",
 };

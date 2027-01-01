@@ -5,7 +5,7 @@ export { useViewAs } from "@/components/ViewAsContext";
 import { Select, Input, Checkbox, Button } from "antd";
 import { MinusCircleOutlined, PlusOutlined } from "@/components/icons";
 import { 线索号码种类, 线索号码上限, type 线索联系方式 } from "@/lib/agent/proposals";
-import { 号码上限 } from "@/lib/enterprise/customer-v2";
+import { 号码上限 } from "@/lib/biz-core/customer-v2";
 
 /** 联系方式几行：类型下拉（号码类型字典默认八项，顺序同取值表）+ 号码；至少一行，最多 线索号码上限 行（同联系人表单） */
 export function 联系方式格({ 行们, 改 }: { 行们: 线索联系方式[]; 改: (行们: 线索联系方式[]) => void }) {

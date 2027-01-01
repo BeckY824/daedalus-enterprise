@@ -26,7 +26,7 @@ import { 聚焦问话框 } from "@/app/(app)/dashboard/home-look";
 import { 列对话, 读对话, type 对话概要 } from "@/app/(app)/dashboard/threads";
 import { dayjs } from "@/lib/utils";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图AI对话话 } from "@/lib/enterprise/view-as-words";
+import { 视图AI对话话 } from "@/lib/biz-core/view-as-words";
 
 /** 下拉里列几条。再多就该去首页那条列表了 */
 const 条数 = 10;

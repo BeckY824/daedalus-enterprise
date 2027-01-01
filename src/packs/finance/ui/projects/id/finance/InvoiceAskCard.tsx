@@ -10,8 +10,8 @@ import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { useFormDraft } from "@/components/FormDraft";
 import { 币种选项, 金额 } from "@/lib/currency";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
-import { 开票申请落点 } from "@/lib/project/proof-card";
-import { 开票意向们 } from "@/lib/project/finance-board/states";
+import { 开票申请落点 } from "@/lib/biz-core/proof-card";
+import { 开票意向们 } from "@/lib/biz-core/finance-states";
 import type { 开票卡数据 } from "@/packs/finance/lib/board/invoice-ask-db";
 import { 存开票意向Action, 提开票申请Action, 撤回开票申请Action } from "@/packs/finance/ui/projects/id/finance/invoice-ask-actions";
 
@@ -58,6 +58,7 @@ function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开�
       <Segmented key={退回次} aria-label="开票状态" disabled={!数据.能改意向 || !!忙} value={开票意向们.find((x) => x === 忙) ?? 数据.意向} options={[...开票意向们]} onChange={(v) => void 办(String(v), () => 存开票意向Action(projectId, String(v)))} />
       {数据.外贸 && 数据.意向 === "还没定" && <div className="muted">外贸以 PI 为准，结清不查开票；要开票就选要票</div>}
       {数据.没合同 && <div className="muted">这一单还没有合同金额</div>}
+      {数据.取消后看票 && <div role="status" className="muted">订单已取消，核完看要不要作废或开红字</div>}
       {数据.申请们.map((x) => (
         <div key={x.id} data-testid="invoice-ask-row">
           <b>{x.票已作废 ? "票已作废" : x.status}</b> {x.title} · {x.invoiceKind}{x.taxRate != null ? ` ${x.taxRate}%` : ""} · {金额(x.amount, x.currency)}

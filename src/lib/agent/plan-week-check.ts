@@ -5,7 +5,7 @@
  * 给的是今天或以后的也不动（宁可漏改，不把对的改错）。
  */
 import dayjs from "dayjs";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 解析相对日期 } from "./plan-relative-date";
 import { 去过期日子, 在旧聊天里 } from "./past-day";
 import { 像粘贴的聊天 } from "./direct-write";

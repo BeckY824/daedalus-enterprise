@@ -3,8 +3,8 @@
  */
 import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 视图外部拒 } from "@/lib/biz-core/view-as";
 import { 看全部 } from "@/lib/team-scope";
 import { 待固定的项目 } from "@/packs/finance/lib/commission-autofix";
 import { 两位 } from "@/packs/finance/lib/commission";
@@ -13,9 +13,9 @@ import { 公式问题, 系统项名, 规整公式, type 公式, type 公式取�
 import { 取公式取值, 读公式费用项们 } from "@/packs/finance/lib/commission-formula-calc";
 import { 就绪, 旧公式算不出的 } from "@/packs/finance/lib/commission-formula-db";
 import { 订单展示金额含来源, 订单金额列of, 结算状态值 } from "@/lib/project/order-amount";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 每人选口径开着 } from "@/lib/project/settle-pick-switch";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 每人选口径开着 } from "@/lib/project-core/settle-pick-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 
 const prisma = 包库("财务");
 

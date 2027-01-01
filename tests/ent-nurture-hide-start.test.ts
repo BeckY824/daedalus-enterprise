@@ -10,16 +10,16 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 分配方式叫法 } from "@/lib/enterprise/dict";
-import { 新项目起点, 待分配停线索验证 } from "@/lib/project/first-node-db";
-import { 补潜客培育 } from "@/lib/project/nurture";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 分配方式叫法 } from "@/lib/biz-core/dict";
+import { 新项目起点, 待分配停线索验证 } from "@/lib/biz-core/first-node-db";
+import { 补潜客培育 } from "@/lib/biz-core/nurture";
 import { 线索建项目 } from "@/lib/project/from-lead";
 import { 查重领取建线索项目 } from "@/lib/enterprise/dedupe-claim";
-import { 新项目第一个节点 } from "@/lib/project/nodes";
+import { 新项目第一个节点 } from "@/lib/project-core/nodes";
 import { 能判, buildProjectProposal } from "@/lib/agent/project-proposals";
-import { 仅记录用来源 } from "@/lib/project/system-created";
+import { 仅记录用来源 } from "@/lib/project-core/system-created";
 
 const 设隐藏 = async (on: boolean) => {
   await setSetting("orgRules", { ...默认组织规则, 阶段: { ...默认组织规则.阶段, 隐藏潜客培育: on } });

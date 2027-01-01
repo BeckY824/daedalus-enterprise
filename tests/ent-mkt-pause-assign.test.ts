@@ -13,19 +13,19 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
 import { setSetting, getSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 设自动分配参与, 本月分配情况, 分配候选人, 设不设配额, 设线部门, 设配额 } from "@/app/(app)/leads/assign-actions";
 import { 设规则, 建部门 } from "@/app/(app)/settings/org-actions";
-import { 自动分配不参与key, 起算时刻key, 参与改动挡, 参与可选, 不设配额key } from "@/lib/enterprise/lead-assign";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 改权限key } from "@/lib/enterprise/edit-perm-table";
+import { 自动分配不参与key, 起算时刻key, 参与改动挡, 参与可选, 不设配额key } from "@/lib/biz-core/lead-assign";
+import { 只看某人键 } from "@/lib/project-core/org-core";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 改权限key } from "@/lib/biz-core/edit-perm-table";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 
 let 外贸市场: string, 老板: string, 市场: string, 市场兼渠运: string, 销管: string, 销售: string, 销售乙: string, 渠运: string, 名字: Record<string, string>;
 

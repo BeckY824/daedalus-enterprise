@@ -8,10 +8,10 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { savePlan } from "@/app/(app)/customers/[id]/actions";
-import { 确认过的卡, 凭据对应卡 } from "@/lib/enterprise/ai-card-seen";
+import { 确认过的卡, 凭据对应卡 } from "@/lib/flows/ai-card-seen";
 import { 北京日 } from "./helpers/beijing-date";
 
 afterAll(() => prisma.$disconnect());

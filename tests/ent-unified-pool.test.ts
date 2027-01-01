@@ -9,7 +9,7 @@
  *   - 无效：老板、主管能标；标了领不了、分不了；只有老板能恢复；都留审计
  *   - 筛排：属性 → 关键词 → 快捷 → 排序；按钮上的数不受快捷本身影响
  */
-import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -22,7 +22,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
@@ -393,7 +393,7 @@ describe("无效客户", () => {
 
     当(丙);
     const 领 = await 领取([c]);
-    expect(领).toEqual({ ok: false, error: "标了无效的客户不能领取，要系统管理员先恢复" });
+    expect(领).toEqual({ ok: false, error: expect.stringMatching(/^标了无效的客户不能领取；\d+月\d+日标的(，原因：.+)?；要系统管理员先恢复$/) });
     expect(await 负责人(c)).toBe((await prisma.user.findUniqueOrThrow({ where: { email: 无负责人占位邮箱 } })).id); // 进公海负责人已清空（M-公海-03），被拦不动
     当(老板);
     expect(await 分配公海([c], 丙.id)).toMatchObject({ ok: false });

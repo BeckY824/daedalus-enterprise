@@ -9,8 +9,8 @@
  * 服务端动作和页面都从这里取，别各写一份。
  */
 import { 有规矩 } from "@/lib/house-rules";
-import { 管理员类别, 权限组织 } from "./org";
-import { 是系统管理员, 只看的人, 只看某人话 } from "./permissions";
+import { 管理员类别, 权限组织 } from "@/lib/biz-core/org";
+import { 是系统管理员, 只看的人, 只看某人话 } from "@/lib/biz-core/permissions";
 
 type 谁 = { id: string; role: string };
 

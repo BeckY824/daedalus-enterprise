@@ -9,7 +9,7 @@
  *   - 作废按状态判（钟上每遍先扫一次）：凡清了待分配标记（转客户、改负责人、领取、进公海、离职交接、手动分）、有了结局、转了商机、
  *     进了回收站的，定时两列一起清掉，不再到点执行
  *
- * 到点（钟上每分钟一遍，lib/project/nightly.ts，多进程只一个进程跑）：按到点时的规则执行——指定分配给选的那位（照查持有上限、
+ * 到点（钟上每分钟一遍，lib/flows/nightly.ts，多进程只一个进程跑）：按到点时的规则执行——指定分配给选的那位（照查持有上限、
  * 接手人在不在、有没有业务角色），自动分配那时再挑人（候选、参与状态照当时；市场成员建的照样按客户区域定事业部 P-转-26，看建线索的人）；
  * 照常发「分给你」的提醒（站内 + 飞书），多一句「按定时分配，原定 HH:mm」；操作人记「系统」；市场分给销售客户随行（X-18）。
  * 分不出去：不分、留在待分配，提醒能分配的人和录入人，写明原定时间和原因（「线索分配」开关关着只提醒总管理员，X-79）；不自动改分给别人。
@@ -20,24 +20,24 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "./soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图中跳过 } from "./view-as";
-import { 读组织 } from "./org";
-import { 规则开着 } from "./rules";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { 发待分配提醒 } from "./lead-full-notice";
-import { 挑不到原因, 待分配链接 } from "./await-assign-core";
+import { 挑不到原因, 待分配链接 } from "@/lib/biz-core/await-assign-core";
 import { 在一轮里, 记或发, 列项, type 汇总种 } from "./digest-round";
 import { notify } from "./notify";
 import { 定时分配令牌 } from "./scheduled-assign-token";
-import { 系统 } from "@/lib/project/timeout";
-import { 短时刻 } from "@/lib/project/time-fields";
+import { 系统 } from "@/lib/project-core/timeout";
+import { 短时刻 } from "@/lib/project-core/time-fields";
 import { 定时分出去 } from "@/app/(app)/leads/assign-actions";
 import type { SessionUser } from "@/lib/auth";
-import type { 组织 } from "./org";
-import { 能分配 } from "./lead-assign";
-import { 只读角色 } from "./permissions";
-import { 是系统管理员of } from "./org-core";
+import type { 组织 } from "@/lib/biz-core/org";
+import { 能分配 } from "@/lib/biz-core/lead-assign";
+import { 只读角色 } from "@/lib/biz-core/permissions";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 /** 后台执行时的操作人：「系统」（同超时回收，QA #16）。不是真账号，留痕显示「系统」 */

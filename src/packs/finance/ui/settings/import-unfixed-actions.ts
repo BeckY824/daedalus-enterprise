@@ -1,8 +1,8 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能填结算 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能填结算 } from "@/lib/biz-core/permissions";
 import { 导入后没固定, type 没固定名单 } from "@/packs/finance/lib/import-unfixed";
 import { 包没装 } from "@/lib/packs-off";
 

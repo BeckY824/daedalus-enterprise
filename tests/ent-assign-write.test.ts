@@ -8,11 +8,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 重算客户分配, 项目变了, 收集后重算, 编码还原, 还原客户分配, 合并后客户分配 } from "@/lib/enterprise/assign-write";
-import { 人工锁定 } from "@/lib/enterprise/assign-derive";
-import { 写公海捞取 } from "@/lib/enterprise/customer-assign-way";
-import { 补潜客培育 } from "@/lib/project/nurture";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 重算客户分配, 项目变了, 收集后重算, 编码还原, 还原客户分配, 合并后客户分配 } from "@/lib/biz-core/assign-write";
+import { 人工锁定 } from "@/lib/biz-core/assign-derive";
+import { 写公海捞取 } from "@/lib/biz-core/customer-assign-way";
+import { 补潜客培育 } from "@/lib/biz-core/nurture";
 import { 线索建项目 } from "@/lib/project/from-lead";
 import { 查重领取建线索项目 } from "@/lib/enterprise/dedupe-claim";
 import { 源文件们, 找写处 } from "./helpers/source-scan";
@@ -260,7 +260,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
     expect(读("leads/assign-actions.ts")).toMatch(/改方式\) await 项目变了\(/);
     expect(读("customers/pool-actions.ts")).toMatch(/改项目分配方式\(tx, a\.me, id, a\.way, "领取"\);[^\n]*\n\s*await 项目变了\(/);
     expect(读("enterprise/auto-assign-undo.ts")).toMatch(/还了\.count\) await 项目变了\(/);
-    expect(读("project/new-cust-assign.ts")).toMatch(/await 项目变了\(tx, \[x\.customerId\]\)/);
+    expect(读("flows/new-cust-assign.ts")).toMatch(/await 项目变了\(tx, \[x\.customerId\]\)/);
   });
 
   it("市场转销售不再一律补指定分配；撤销用 还原客户分配；导入一趟用 收集后重算；合并不取较早值", () => {
@@ -283,11 +283,12 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
   it("读客户分配方式的地方只有这些文件（都读 Customer.assignWay 这一格）；新增读处要先过这里", () => {
     const 读处 = 文件们.filter((f) => /\bassignWay\b/.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(path.join(__dirname, "..", "src"), f).split(path.sep).join("/")).sort();
     expect(读处).toEqual([
-      "app/(app)/customers/CustomerForm.tsx", "app/(app)/customers/CustomersView.tsx", "app/(app)/customers/[id]/RecordView.tsx", "app/(app)/customers/[id]/page.tsx",
-      "app/(app)/customers/actions.ts", "app/(app)/customers/extra-filters.ts", "app/(app)/customers/query.ts", "app/(app)/projects/new/ProjectWizard.tsx", "lib/agent/query.ts", "lib/concurrency.ts",
-      "lib/enterprise-import/apply.ts", "lib/enterprise-import/clean.ts", "lib/enterprise-import/mapping.ts", "lib/enterprise-import/revert-followup-back.ts", "lib/enterprise-import/revert.ts", "lib/enterprise-import/types.ts",
-      "lib/enterprise/assign-derive.ts", "lib/enterprise/assign-lock.ts", "lib/enterprise/assign-write.ts", "lib/enterprise/customer-assign-way.ts", "lib/enterprise/customer-merge.ts",
-      "lib/enterprise/dict-kinds.ts", "lib/enterprise/dict.ts", "lib/enterprise/list-cols-table.ts", "lib/project/db.ts", "lib/project/new-cust-assign.ts", "lib/project/required-fill.ts", "lib/project/required.ts",
+      "app/(app)/customers/CustomerForm.tsx", "app/(app)/customers/CustomersView.tsx", "app/(app)/customers/[id]/RecordView.tsx", "app/(app)/customers/[id]/page.tsx", "app/(app)/customers/actions.ts",
+      "app/(app)/customers/extra-filters.ts", "app/(app)/customers/query.ts", "app/(app)/projects/new/ProjectWizard.tsx", "lib/agent/query.ts", "lib/biz-core/assign-derive.ts",
+      "lib/biz-core/assign-write.ts", "lib/biz-core/customer-assign-way.ts", "lib/biz-core/dict-kinds.ts", "lib/biz-core/dict.ts", "lib/biz-core/required.ts",
+      "lib/concurrency.ts", "lib/enterprise-import/apply.ts", "lib/enterprise-import/clean.ts", "lib/enterprise-import/mapping.ts", "lib/enterprise-import/revert-followup-back.ts",
+      "lib/enterprise-import/revert.ts", "lib/enterprise-import/types.ts", "lib/enterprise/assign-lock.ts", "lib/enterprise/customer-merge.ts", "lib/enterprise/list-cols-table.ts",
+      "lib/flows/new-cust-assign.ts", "lib/project/db.ts", "lib/project/required-fill.ts",
       "lib/team-scope.ts", // 兼教练建项目那笔事务放行「按项目重算」这一格，只认字段名、不读值
     ]);
   });

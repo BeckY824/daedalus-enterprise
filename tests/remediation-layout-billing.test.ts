@@ -7,8 +7,8 @@ vi.mock("@/lib/prisma", () => { const prisma = { customer: { count: async () => 
 vi.mock("@/lib/scope-sql", () => ({ 看得到的客户数: async () => {state.queries.push("customer");return 1} }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/research/ent-switch", () => ({ 客户背调开着: async () => false }));
-vi.mock("@/lib/favorites", () => ({ 读项目收藏: async () => {state.queries.push("project-favorites");return []} }));
-vi.mock("@/lib/reminders-db", () => ({ 取提醒项: async () => [], 数提醒: async () => ({ 逾期: 0, 今天: 0 }), 数角标: async () => ({ 逾期: 0, 今天: 0, 通知未读: undefined }) }));
+vi.mock("@/lib/enterprise/favorites", () => ({ 读项目收藏: async () => {state.queries.push("project-favorites");return []} }));
+vi.mock("@/lib/enterprise/reminders-db", () => ({ 取提醒项: async () => [], 数提醒: async () => ({ 逾期: 0, 今天: 0 }), 数角标: async () => ({ 逾期: 0, 今天: 0, 通知未读: undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => state.business }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, listModelOptions: async () => [] }));
 vi.mock("@/lib/ai-meter", () => ({ 读AI计次: async () => ({}), 不计次: {} }));
@@ -19,7 +19,7 @@ vi.mock("@/lib/project/invoice-list", () => ({ 能用开票列表: async () => f
 // 企业版首页背调入口要读组织权限（layout 11-12 起），这条只数左栏的查询，不管它
 // 视图切换菜单要读组织名单，这条不管它
 vi.mock("@/lib/enterprise/view-as-menu", async (原) => ({ ...(await 原<object>()), 读视图名单: async () => null }));
-vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 权限组织: async () => null, 读组织: async () => ({ 成员: new Map(), 部门: new Map() }) }));
+vi.mock("@/lib/biz-core/org", async (原) => ({ ...(await 原<object>()), 权限组织: async () => null, 读组织: async () => ({ 成员: new Map(), 部门: new Map() }) }));
 vi.mock("@/lib/research/ent-store", () => ({ 能首页背调: () => true }));
 vi.mock("@/lib/enterprise/receive-create-ui", () => ({ 自建会被拦: async () => false, 自建提前话: async () => null }));
 vi.mock("@/lib/enterprise/notify", () => ({ 未读通知数: async () => 0 }));

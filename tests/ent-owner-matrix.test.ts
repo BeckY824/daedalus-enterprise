@@ -25,10 +25,10 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 无负责人占位名, 无负责人占位邮箱 } from "@/lib/pool";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 改项目, 放回公海, 领取公海项目, 公海超时收回 } from "@/lib/project/db";
 import { 分配线索, 向导自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
@@ -36,8 +36,8 @@ import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/cu
 import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
 import { 交接客户 } from "./helpers/offboard-auto-confirm";
 import { 停用分拣 } from "@/lib/offboard-db";
-import { 离职放进公海 } from "@/lib/offboard-move";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 离职放进公海 } from "@/lib/enterprise/offboard-move";
+import { 全局搜索 } from "@/actions/global-search";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

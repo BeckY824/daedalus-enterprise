@@ -6,9 +6,9 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { notify } from "./notify"; import { 打得开链接的 } from "./notice-open";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 通知里的客户名, 通知里的项目名 } from "./notice-mask";
-import { 公海名打码 } from "./phone-mask";
-import { 北京时刻话 } from "./cn-workday";
+import { 通知里的客户名, 通知里的项目名 } from "@/lib/biz-core/notice-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 北京时刻话 } from "@/lib/biz-core/cn-workday";
 
 const 客户列 = { id: true, name: true, shortName: true, customerNo: true } as const;
 

@@ -9,7 +9,7 @@
  * 规矩在 src/lib/enterprise/pool-owner-backfill.ts（有单测），这里只管开关和打印。
  */
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/switch";
 import { 补记存量公海客户 } from "@/lib/enterprise/pool-owner-backfill";
 
 async function main() {

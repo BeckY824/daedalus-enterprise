@@ -19,25 +19,25 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我, 看全部 } from "@/lib/team-scope";
 import { parseScheduleDate, calendarDay } from "@/lib/schedule-date";
 import { recordAudit } from "@/lib/audit";
-import { 查重提示 } from "./contact-format";
+import { 查重提示 } from "@/lib/biz-core/contact-format";
 import { 全公司查号, 撞号结论, 首条撞的, 回收站撞没撞 } from "./contact-dedupe";
 import { notify } from "./notify";
 import { 同号再次录入, 我刚领取新建, type 录入信息 } from "./same-number-collab";
 import { 已批准二次新建可放行, 撞的都点过否, 点过不是的客户 } from "./repeat-inquiry-v1";
 import { 查重可领, 查重可领销售, 查重可恢复 } from "./dedupe-claim";
-import { 退回公海AI话 } from "./pool-rules";
+import { 退回公海AI话 } from "@/lib/project-core/pool-rules";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "./repeat-inquiry";
 
 // 认备注里的号码是纯函数，11-17 搬到 remark-numbers.ts（新线索卡的必填在浏览器里也要用）；这里照旧导出
 export { 认出备注里的号码, type 认出的号 } from "./remark-numbers";
 import type { 认出的号 } from "./remark-numbers";
-import { 全称或显名 } from "./customer-title";
+import { 全称或显名 } from "@/lib/biz-core/customer-title";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "./org";
-import { 能领公海 } from "./permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能领公海 } from "@/lib/biz-core/permissions";
 import { 公海提示按能领 } from "./pool-say";
-import { 后售客户们 } from "@/lib/project/after-sale";
+import { 后售客户们 } from "@/lib/project-core/after-sale";
 import { 撞上客户, 负责人一行, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";
 
 /** 挨个查，撞了回给录入的人看的话（不建档）；都没撞回 null */
@@ -76,7 +76,7 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
     // 公海里已标无效的（X-137）：话照「已标无效」；有恢复权限的另带 无效，卡上给「恢复有效」，没权限的只说找谁
     if (结论.状态 === "公海待捞" && 结论.已标无效 && (await 查重可恢复(我, 号))) return { 话: 结论.提示, 无效: 号, ...带上 };
     // 没恢复权限的：话末补「请找系统管理员恢复」，和建档向导、首页「+」查重框对齐
-    if (结论.状态 === "公海待捞" && 结论.已标无效) return { 话: 查重提示.已标无效找人, ...带上 };
+    if (结论.状态 === "公海待捞" && 结论.已标无效) return { 话: 结论.无效说明 ? `${结论.提示}；${查重提示.找管理员恢复}` : 查重提示.已标无效找人, ...带上 };
     // 公海待捞且原负责人是我（撞号结论 已按 我回避的 判过，系统管理员 / 只读管理员也照样标）：回「在公海 + 是你退回的、不能领回 + 没建」整句，不说「可去公海领取」；卡片不加客户链接、不带公海直达链接。市场可领的上一行已先走
     if (结论.状态 === "公海待捞") {
       // 别线公海：只回那一句（客户名、在哪条线的公海），不带公海直达、不说找谁领

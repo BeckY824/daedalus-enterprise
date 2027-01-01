@@ -16,8 +16,8 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 改项目 } from "@/lib/project/db";
 import { 规整向导 } from "@/lib/project/wizard";
-import { 北京墙钟转时刻, 时刻转北京墙钟, 规整指定回复, 指定回复文字, 回复晚于回收 } from "@/lib/project/time-fields";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 北京墙钟转时刻, 时刻转北京墙钟, 规整指定回复, 指定回复文字, 回复晚于回收 } from "@/lib/project-core/time-fields";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 describe("北京墙钟（待客户方确认：问题 3，按北京时间）", () => {
   it("YYYY-MM-DD HH:mm 按 UTC+8 认成时刻，来回不变；T 写法、带秒也认", () => {

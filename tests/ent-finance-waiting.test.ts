@@ -8,15 +8,15 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 
 const T0 = 1_900_000_000_000, 时 = 3_600_000, 天 = 24 * 时;
 /** T0 + n 天的北京 10:46（T0 本身是周一凌晨） */

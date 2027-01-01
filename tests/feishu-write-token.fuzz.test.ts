@@ -25,10 +25,10 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => ({ id: 身.我, name: "测试销售", email: "me", role: "SALES", title: "" }) }));
 
-import * as 提醒模块 from "@/lib/project/db";
+import * as 提醒模块 from "@/lib/biz-core/reclaim-day";
 import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
 import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";

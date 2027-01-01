@@ -3,9 +3,9 @@ import { 单开头, 我的单, 记日志, 放行办结, 补记签收, 规整, ty
 import type { Prisma } from "@/generated/prisma";
 import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 重算发货应收 } from "@/packs/finance/lib/board/stage-db";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 按单办, 公海话 } from "@/packs/finance/lib/board/write";
 import { 当场推进, 退完重算, type 推进结果 } from "@/packs/finance/lib/board/shipment-push";
@@ -56,7 +56,7 @@ async function 撤单(me: 发货操作人, shipmentId: string, 动作: "撤回�
     const 改好 = await 改单(tx, { 动作, id: 单.id, me, 见: 单, data });
     if (!改好.ok) return 改好;
     await 记日志(tx, me, p, 记);
-    return { ...改好, 补签: 动作 === "取消" && !改好.物流改过 && (await 补记签收(tx, p.id)) };
+    return { ...改好, 补签: 动作 === "取消" && !改好.物流改过 && (await 补记签收(tx, me, p.id)) };
   });
   const r = await (财 ? 按单办(me, org, p.id, () => 看全部(办)) : 办());
   if (!r.ok) return r;

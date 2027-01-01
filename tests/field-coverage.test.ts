@@ -42,13 +42,13 @@ function 标量字段(): Record<string, string[]> {
 const 可写: Record<string, string[]> = {
   // 企业版组织架构（2026-10-24）：设置 → 组织架构（settings/org-actions.ts）
   EntDept: ["name", "parentId"],
-  EntMember: ["deptId", "bizRole", "line", "bothLines", "managerId", "dottedManagerId", "noSettings"],
+  EntMember: ["deptId", "bizRole", "line", "bothLines", "canCoach", "managerId", "dottedManagerId", "noSettings"],
   // 岗位接任（T-0565②）：设置 → 组织架构「岗位接任」（settings/post-handover-actions.ts）
   EntPostHandover: ["fromUserId", "toUserId", "operatorId"],
   // 企业版线索分配（2026-10-24）：leads/assign-actions.ts 的 分配线索 / 设配额
   EntLeadAssign: ["leadId", "toUserId", "line", "kind"],
   EntLeadQuota: ["userId", "quota"],
-  // 企业版卡点（11-01 改版）：projects/blocker-actions.ts 的 发布（类型、影响、标题、描述、资源申请）/ 我已完成（最后一位写解决方案、解决结果）
+  // 企业版卡点（11-01 改版）：actions/blocker-actions.ts 的 发布（类型、影响、标题、描述、资源申请）/ 我已完成（最后一位写解决方案、解决结果）
   EntBlocker: ["type", "impact", "title", "description", "resourceRequest", "solution", "result"],
   // 我已完成时写的备注（blocker-actions.ts 完成卡点Action）
   EntBlockerClaim: ["note"],
@@ -64,6 +64,8 @@ const 可写: Record<string, string[]> = {
   // 打法（T-0670）：话术库「打法」页签里填；退回时填意见（packs/coach/ui/playbook-actions.ts）
   EntPlaybook: ["title", "bizLine", "stage", "signal"],
   EntPlaybookVersion: ["judge", "say", "avoid", "rejectNote"],
+  // 打法把关打分（T-1817）：分和意见由人填（playbook-actions.ts 打法打分）
+  EntPlaybookScore: ["score", "note"],
   // 话术库（2026-12-11）：新建 / 编辑话术、场景改名（script-library/actions.ts → packs/coach/lib/script-lib.ts）
   EntScript: ["title", "body", "sceneId", "bizLine"],
   EntScriptScene: ["name"],
@@ -97,7 +99,7 @@ const 可写: Record<string, string[]> = {
     // 企业版渠道触点（迁移 116，P-渠道-08）：客户表单 / 建档向导 / 首页 AI 建档的 saveCustomer（公司资源 / 客户介绍）
     "touchpoint"],
   // 渠道改版（2026-10-29）：渠道表单收 渠道属性 / 渠道名称 / 结束日期；全称还是 name
-  Channel: ["name", "phone", "remark", "channelOwnerId", "active", "attr", "platform", "endDate", "strategies"],
+  Channel: ["name", "phone", "remark", "channelOwnerId", "active", "attr", "platform", "endDate", "strategies", "balanceLine", "balanceLineCurrency"],
   // 企业版主渠道（2026-11-08 渠道两层）：渠道页「主渠道」里建、改名、拨开关（channels/actions.ts 的 saveMainChannel / toggleMainChannel）
   // 11-10（迁移 118）：主渠道自己的负责人、渠道属性（获客方式），同一个 saveMainChannel 收
   EntChannelMain: ["name", "allowSub", "selfDev", "category", "active", "ownerId", "attr"],
@@ -130,7 +132,7 @@ const 可写: Record<string, string[]> = {
   CustomerExtra: ["country", "whatsapp", "wechat", "email", "source", "level", "website", "alibabaId"],
   // 外贸订单 / 供应商整套 7 张表 2026-10-29 删了（迁移 066），这里和 派生 里都不再列
   // 团队版项目模式 1a（2026-10-23）：建档向导、项目详情（编辑项目 / 改节点 / 勾交付 / 项目组）、设置里的「项目模式」一栏
-  Project: ["name", "contactId", "ownerId", "phase", "node", "result", "exceptionCategoryId", "exceptionReason", "balanceSettled", "acceptancePassed", "amount", "currency", "remark", "expectedDealAt", "channelId",
+  Project: ["aiLevel", "name", "contactId", "ownerId", "phase", "node", "result", "exceptionCategoryId", "exceptionReason", "balanceSettled", "acceptancePassed", "amount", "currency", "remark", "expectedDealAt", "channelId",
     // 指定回复时间（企业版 11-17，迁移 148）：新建时填、详情「指定回复」就地改（lib/project/db.ts 改项目）
     "replyStartAt", "replyEndAt",
     // 企业版项目画像（P11，迁移 087）：详情页「项目画像」卡改一项存一项（projects/actions.ts 改项目画像Action → lib/project/profile.ts）
@@ -165,7 +167,7 @@ const 可写: Record<string, string[]> = {
 
 /** 派生 / 只读：写明为什么不能直接改 */
 const 派生: Record<string, Record<string, string>> = {
-  // 批量操作记录的对象清单（1213A-B3，迁移 20261213200100）：只由 recordAudit 在写批量日志时一并记（lib/enterprise/audit-targets.ts）和回填脚本写，不给人改
+  // 批量操作记录的对象清单（1213A-B3，迁移 20261213200100）：只由 recordAudit 在写批量日志时一并记（lib/audit-targets.ts）和回填脚本写，不给人改
   AuditLogTarget: {
     auditLogId: "哪一条批量操作日志（AuditLog.id），写日志时系统带上",
     entity: "涉及的对象类型（Customer / Project），写日志时系统带上",
@@ -211,6 +213,7 @@ const 派生: Record<string, Record<string, string>> = {
   },
   EntLeadQuota: { setById: "最后改配额的人，当前登录账号" },
   Channel: {
+    balanceLowAt: "余额第一次低于提醒线时系统记下的时刻，回到线上清空，同一次低只提醒一次（balance-notice.ts）",
     createdById: "新建时打上当前登录账号；批量导入时按表里「创建人」对上的员工，对不上留空",
     mainId: "按选的主渠道（platform）找到的那一行，表单里不直接交 id；客户表单就地建的按名字当场挂（channel-main.ts 建渠道挂主）",
   },
@@ -326,7 +329,7 @@ const 派生: Record<string, Record<string, string>> = {
     at: "领走的那一刻，自动掉公海从它算起",
     prevCustStatus: "出客户公海前客户存的状态，企业版领取 / 分配时系统记，撤销时原样还回（迁移 169，cust-status-undo.ts）",
   },
-  // 公海认领评级（T-1176）：两张整行都是系统按评级和领取规则写的（lib/enterprise/pool-rating-db.ts），没有人手改的入口
+  // 公海认领评级（T-1176）：两张整行都是系统按评级和领取规则写的（lib/biz-core/pool-rating-db.ts），没有人手改的入口
   CustomerPoolRating: {
     customerId: "哪位公海客户，重算评级时系统建",
     grade: "认领评级 A / B / C，系统按评级规则算",
@@ -485,7 +488,7 @@ const 派生: Record<string, Record<string, string>> = {
     judgedById: "谁裁定的（B 段），系统打上",
   },
   /*
-    企业版点数账本（P2-L1 阶段 2，迁移 20261205150000-ent-credit）：「账」，只能走 lib/enterprise/credit.ts 的入账 / 冻结 / 结算 / 退回，没有直接改某一格的入口。
+    企业版点数账本（P2-L1 阶段 2，迁移 20261205150000-ent-credit）：「账」，只能走 lib/biz-core/credit.ts 的入账 / 冻结 / 结算 / 退回，没有直接改某一格的入口。
   */
   EntCreditAccount: {
     balance: "企业池余额，只有入账、冻结、结算、退回四个动作用条件 UPDATE 改",
@@ -712,7 +715,7 @@ const 派生: Record<string, Record<string, string>> = {
     nextStepAt: "记沟通时填的下一步时间，跟着最近一条沟通写；企业版超时回收用",
     nextStepText: "记沟通时填的下一步做什么，跟 nextStepAt 一起写、一起清",
     deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）",
-    bizLine: "新建线索 / 项目时必选的业务线（内贸 / 外贸 / 暂不分配），建的那一刻记下，自动分配按它分线，之后不改（11-01 清单 A1，迁移 106，lib/enterprise/assign-line.ts）",
+    bizLine: "新建线索 / 项目时必选的业务线（内贸 / 外贸 / 暂不分配），建的那一刻记下，自动分配按它分线，之后不改（11-01 清单 A1，迁移 106，lib/biz-core/assign-line.ts）",
     awaitAssignAt: "建好没分出去（暂不分配、自动分配没人可分 / 业务线是「暂不分配」）那一刻系统打上；有人分出去时清掉（lib/enterprise/await-assign.ts）",
   },
   ProjectMember: { projectId: "哪个项目的组员，加人时定", userId: "哪位成员，加人时定；换人 = 删了再加", invitedById: "谁拉进来的，加人时打上" },
@@ -837,6 +840,9 @@ const 派生: Record<string, Record<string, string>> = {
     layer: "行业 / 教练，新建时定，之后不能换层", authorId: "教练层的作者，新建时当前登录账号；行业层空",
     liveVersion: "正在用第几版：审过、退回到某版时系统改", deletedAt: "只打删除记号，系统写",
   },
+  EntPlaybookScore: {
+    versionId: "给哪一版打的，打分时定", side: "把关人 / Claude，打分时选的边", byUserId: "打分（或代录）的人，当前登录账号", at: "打分时刻，系统写",
+  },
   EntPlaybookVersion: {
     playbookId: "哪条打法的版本，系统定", no: "第几版，系统递增", editorId: "这一版最后改的人，当前登录账号",
     editorIds: "改过这一版的所有人，系统记；这些人都不能审", status: "草稿 / 待审 / 生效……：送审、撤回、审过、退回时系统改",
@@ -929,7 +935,7 @@ const 派生: Record<string, Record<string, string>> = {
     followUpId: "哪条沟通，保存时判和自己上一条一字不差系统建（迁移 197）", prevId: "对上的上一条沟通编号，系统写", at: "判出重复的那一刻，系统写",
   },
   EntLeadMakeup: {
-    userId: "补给谁：判无效时线索的负责人，系统记（lib/enterprise/invalid-makeup.ts，迁移 155）",
+    userId: "补给谁：判无效时线索的负责人，系统记（lib/biz-core/invalid-makeup.ts，迁移 155）",
     projectId: "哪条线索判了无效，判死时系统记",
     line: "分配方向，从那条线索算数的分配记录抄过来",
     usedAt: "自动分配用掉的那一刻，系统写；撤销自动分配时清掉",
@@ -945,7 +951,7 @@ const 派生: Record<string, Record<string, string>> = {
     toUserId: "转给了谁，转成时系统写", makeupId: "给放弃人记的那条待补，系统写",
   },
   EntRequiredBlock: {
-    at: "被拦的那一刻，系统写（lib/project/required-block.ts，迁移 164）", userId: "谁被拦的，当前登录账号", projectId: "哪个项目，系统写",
+    at: "被拦的那一刻，系统写（lib/biz-core/required-block.ts，迁移 164）", userId: "谁被拦的，当前登录账号", projectId: "哪个项目，系统写",
     customerId: "那一刻项目挂的客户，系统照抄", phase: "被拦时项目的阶段，系统照抄", node: "被拦时项目的节点，系统照抄",
     toPhase: "想推到的阶段，系统按入口写；不知道的留空", toNode: "想推到的节点，同上",
     kind: "节点必填 / 线索验证 / 本节点沟通，按哪道关拦下系统写", missing: "缺哪几项（显示名），系统按那一刻的必填算",
@@ -1027,6 +1033,10 @@ const 派生: Record<string, Record<string, string>> = {
     memberUserId: "邀请协同选的人，或超时默认协同加进来的直属上级", remindCount: "已提醒几次，钟上系统加", nextRemindAt: "下次提醒的时刻，系统算（每 30 分钟）",
     dueAt: "90 分钟到点的时刻，系统算", decidedAt: "选定或超时默认的时刻，系统写", createdAt: "系统写",
   },
+  EntChannelTenure: { channelId: "哪个渠道，系统带", userId: "这一任渠道负责人，跟着渠道表单、离职交接写", startAt: "接手时刻，系统写", regularAt: "转正日，还没有页面填，不填按接手满 3 个月", endAt: "换走时刻，系统写", byUserId: "做这次换人的人，当前登录账号", createdAt: "系统写" },
+  EntChannelVisit: { customerId: "再来访的客户，系统带", projectId: "这次挂到的项目，系统带", followUpId: "这次记下的沟通，系统带", channelId: "录入时选的渠道", channelOwnerId: "写入那一刻渠道的负责人，系统读", at: "来访时刻，系统写", byUserId: "录入人，当前登录账号", entry: "从哪个入口录的，系统写", state: "判分支时的客户状态，系统写", stuck: "沉睡客户这次没收回公海，系统写", diffPhone: "合并核实时系统写（下一张单）", mergedAt: "合并核实时系统写（下一张单）", releaseLogId: "这次收回公海的留痕，系统写" },
+  EntChannelCreditOk: { projectId: "协助奖那一行的项目，系统带", visitId: "协助奖那一行的来访，系统带", ok: "市场管理点的算 / 不算", note: "市场管理写的原因，不算必填", byUserId: "定的人，当前登录账号", at: "定的时刻，系统写" },
+  EntPoolInvalidLog: { customerId: "被标无效的客户，系统带", at: "标的时刻，系统写", byUserId: "标的人，当前登录账号", reason: "标无效时写的原因，可不写", restoredAt: "恢复时刻，系统写", restoredById: "恢复的人，当前登录账号" },
   EntRepeatEntry: {
     followUpId: "那条重复咨询沟通的 id，系统写（一条沟通一行）", userId: "录入的人（重复咨询触发人），系统写", customerId: "撞到的客户，系统写", ownerId: "沟通记到谁名下（撞号那一刻的现负责人），系统写", createdAt: "系统写",
   },
@@ -1100,7 +1110,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   Customer: {
     poolPrevOwnerId: {
-      写入方: ["src/lib/owner-log-db.ts", "src/lib/enterprise/pool-owner-backfill.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
+      写入方: ["src/lib/biz-core/owner-log-db.ts", "src/lib/enterprise/pool-owner-backfill.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
       说明: "最近一次放进公海时的原负责人（迁移 20261203220100，E-417 包 1）：和 pool-release 留痕同一笔事务写（owner-log-db.ts 记客户放回人），出公海不清；老数据由 scripts/pool-prev-owner-backfill.ts 回填",
     },
     flowLine: {
@@ -1113,7 +1123,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "分配方式「人工锁定」标记（迁移 20261213200000，1213A-B3）：有人在页面上手动改分配方式时系统写（assign-lock.ts），「跟项目推」的重算跳过它；存量由 scripts/ent-assign-lock-backfill.ts 另写",
     },
     assignWay: {
-      写入方: ["src/lib/enterprise/customer-assign-way.ts", "src/lib/enterprise-import/clean.ts"],
+      写入方: ["src/lib/biz-core/customer-assign-way.ts", "src/lib/enterprise-import/clean.ts"],
       说明: "客户分配（怎么到销售手上）：分配 / 领取 / 市场转销售时系统按字典「客户分配」当时的叫法写（customer-assign-way.ts）；导入时按「分配方式」一列写（clean.ts）；表单上也能手改",
     },
     channelOwnerId: {
@@ -1124,7 +1134,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   Project: {
     signOwnerId: {
-      写入方: ["src/lib/project/sign-owner.ts", "src/lib/enterprise-import/project-target.ts"],
+      写入方: ["src/lib/project-core/sign-owner.ts", "src/lib/enterprise-import/project-target.ts"],
       说明: "签约负责人（迁移 20261228120000，T-1487）：进订单那一刻系统写当时的负责人，划出订单清空",
     },
     poolPrevOwnerId: {
@@ -1137,8 +1147,8 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       仓库外: "老数据由一次性定线脚本回填（r20-按线定线）",
     },
     assignMode: {
-      写入方: ["src/lib/project/proj-fields.ts", "src/lib/enterprise/market-transfer.ts"],
-      说明: "新建线索 / 项目时选的分配方式，建的那一刻记下，之后不改（11-01 会议 §3，lib/project/after-create-assign.ts）；市场转销售带走的线索补写。" +
+      写入方: ["src/lib/project-core/proj-fields.ts", "src/lib/enterprise/market-transfer.ts"],
+      说明: "新建线索 / 项目时选的分配方式，建的那一刻记下，之后不改（11-01 会议 §3，lib/flows/after-create-assign.ts）；市场转销售带走的线索补写。" +
         "线索转化（project/from-lead.ts 按建给谁）、导入建项目（enterprise-import/apply.ts 导入分配方式，按原表那一行）也经 proj-fields.ts 新项目默认值 写（11-17 复盘第 5 类补上）",
       漏写: "仓库里的建项目路径都写了；仓库外的潜客培育补数脚本（fill-nurture.mjs，按 nurture.ts 约定）建的项目不写，补写之前的存量也没回填：11-17 补数前正式库 6,799 个项目里只有 124 个有值",
     },
@@ -1151,12 +1161,12 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "导入线索待办类（迁移 194，E-577）：历史待补 / 待认领，只在一次性回填里按「创建人 vs 负责人」给外贸线负责人名下的老导入项目定下、静态不变（新导入 / 同步一律留空）；是不是还算待办现算（import-history.ts）",
     },
     poolTagAt: {
-      写入方: ["src/lib/project/import-history-db.ts"],
+      写入方: ["src/lib/project/import-history-db.ts", "src/lib/biz-core/import-history-read.ts"],
       说明: "导入后未沟通即放回公海小标（迁移 197，E-604 三）：导入的线索项目手动放回公海那一刻、负责人在这位客户上没记过有效沟通就写当时的 pooledAt；只有 poolTagAt = pooledAt 才算现在带着，被领走再进公海自动失效",
       仓库外: "历史已放回的不补标，除非跑 导入未沟通放回标回填（默认不跑，要 CRM_POOL_TAG_BACKFILL=1 并先向客户报数和名单）",
     },
     historyHideAt: {
-      写入方: ["src/lib/enterprise/history-hide.ts"],
+      写入方: ["src/lib/biz-core/history-hide.ts"],
       说明: "历史导入隐藏标记（迁移 20261203000000，客户 E-679）：服务方批量写入的时刻，公海页默认据此隐藏「全项目都没人动过」的客户；代码里只有 清历史隐藏标记 一处会清（写沟通、删 / 撤销 / 合并 / 软删重算的入口都调它，tests/history-hide-guard.test.ts 守着），没有编辑入口",
       仓库外: "标记由服务方的一次性写入脚本（e62k-write，客户目录里）写，仓库里的代码不写；不进团队同步（企业版不同步）",
     },
@@ -1166,7 +1176,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
     source: {
       写入方: [],
-      说明: "项目来源（迁移 151）：「历史沟通分析」= history-analysis（lib/project/system-created.ts 历史分析来源），建好不改；项目详情只读显示「数据来源：历史分析」标签",
+      说明: "项目来源（迁移 151）：「历史沟通分析」= history-analysis（lib/project-core/system-created.ts 历史分析来源），建好不改；项目详情只读显示「数据来源：历史分析」标签",
       仓库外: "只有一次性回填脚本写（客户目录里的脚本直接写库，照 system-created.ts 的回填约定），仓库里的建项目路径都不写；空 = 系统里建的",
     },
     repeatOfCustomerId: {
@@ -1189,7 +1199,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "待办 / 计划选填的项目（T-1360，E-1666）：建、改框里人选，记沟通顺手建的带沟通挂的项目；只用来显示",
     },
     carriedFrom: {
-      写入方: ["src/lib/project/carry-tasks.ts"],
+      写入方: ["src/lib/biz-core/carry-tasks.ts"],
       说明: "从谁手里接手带来（迁移 195，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
     },
   },
@@ -1205,7 +1215,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "待办 / 计划选填的项目（T-1360，E-1666）：建、改框里人选，记沟通顺手建的带沟通挂的项目；只用来显示",
     },
     carriedFrom: {
-      写入方: ["src/lib/project/carry-tasks.ts"],
+      写入方: ["src/lib/biz-core/carry-tasks.ts"],
       说明: "从谁手里接手带来（迁移 196，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
     },
     afterSaleProjectId: {

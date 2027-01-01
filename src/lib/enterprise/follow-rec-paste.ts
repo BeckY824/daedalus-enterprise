@@ -7,8 +7,8 @@ import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { AI沟通纪要, 纪要字数上限, 太长话, 太长错, 纪要正文字数 } from "./follow-rec-summary";
 import { 回的不对错, 最少可总结字数 } from "./recording/rec-summary";
 import { 不能录沟通话, 沟通录音开着, 沟通录音没开放话 } from "./follow-rec";
-import { 读组织 } from "./org";
-import { 正在切换视图 } from "./view-as";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import type { 人 } from "./recording/rec-db";
 
 export async function 贴纪要整理(me: 人, 输入: { projectId?: unknown; 文?: unknown }): Promise<{ ok: true; 纪要: string } | { ok: false; error: string }> {

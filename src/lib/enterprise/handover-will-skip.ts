@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读ids, 离职范围of, 是分线行, 分线记 } from "@/lib/enterprise/handover-db";
+import { 读ids, 离职范围of, 是分线行, 分线记 } from "@/lib/biz-core/handover-db";
 import { 离职段 } from "@/lib/enterprise/offboard-handover";
 
 export const 列几位 = 10;

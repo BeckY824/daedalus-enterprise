@@ -5,7 +5,7 @@
  * 只在「多合同」+「财务管理」开着、且有权看合同金额的人面前由 load.ts 给数据（p.合同卡），关着整块不存在。
  * 写在 contract-actions.ts（服务端判权限）；这里只管摆：列、合计、新建 / 改 / 作废、保存失败不丢内容。
  */
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select } from "antd";
 import type { DefaultOptionType } from "antd/es/select";
@@ -17,27 +17,19 @@ import { 金额重填话 } from "@/lib/disabled-why";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 问同款合同再录, 没录话 } from "@/components/pay-dup-confirm";
 import { 币种选项, 金额, 默认币种 } from "@/lib/currency";
-import { 合同类型们 } from "@/lib/project/contracts";
-import { 刚有人改过话, 合同金额字, 合同排序, 结算已确认提示, 作废原因选项, 发起变更事件, 变更卡落点, type 合同卡条, type 合同卡数据 } from "@/lib/project/contract-card";
-import { useCardName } from "./card-names";
+import { 合同类型们 } from "@/lib/project-core/contracts";
+import { 刚有人改过话, 合同金额字, 合同排序, 结算已确认提示, 发起变更事件, 变更卡落点, type 合同卡条, type 合同卡数据 } from "@/lib/project/contract-card";
+import { 作废原因选项 } from "@/lib/project-core/contract-card";
+import { useCardName } from "@/components/project/card-names";
 import { ContractNoForm } from "./ContractNoForm";
-import { 计数题 } from "./ProjectFold";
+import { 计数题 } from "@/components/project/ProjectFold";
 import { 定位到模块 } from "./ProjectFillRequired";
 import { 去价卡 } from "@/packs/price-cards";
 import { useContractOcr } from "@/packs/contract-ocr";
+import { 合同卡落点, 合同格 } from "@/components/project/contract-cell";
 import { 建合同Action, 改合同Action, 作废合同Action } from "./contract-actions";
 
-export const 合同卡落点 = "project-contracts-fold";
-
-/** 项目上的「合同金额」那一格在有合同行时的样子：只读，金额是合计；点一下跳到合同卡（不许两处各改各的） */
-export function 合同格(金额字: ReactNode, 份数: number) {
-  return (
-    <span className="pc-cell">
-      <span className="num pc-amt">{金额字}</span>
-      <Button type="link" size="small" className="pc-jump" data-testid="contract-cell-jump" aria-label={份数 ? `合同金额取自 ${份数} 份合同，去合同卡` : "这个项目的合同都作废了，去合同卡"} onClick={() => 定位到模块(合同卡落点)}>{份数 ? `${份数} 份合同` : "这个项目的合同都作废了"}</Button>
-    </span>
-  );
-}
+export { 合同卡落点, 合同格 };
 
 type 草稿 = { 号: string; kind: string; 减: boolean; 数: number | null; 币: string };
 const 空草稿 = (币: string): 草稿 => ({ 号: "", kind: "主合同", 减: false, 数: null, 币 });

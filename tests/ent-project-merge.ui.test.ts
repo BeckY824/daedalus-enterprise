@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -27,7 +28,7 @@ const plugin: Plugin = { name: "project-merge", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import MergeHost from '@/app/(app)/customers/[id]/MergeHost';import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';
+    import MergeHost from '@/app/(app)/customers/[id]/MergeHost';import {合并桥} from '@/components/customer/merge-bridge';
     function 壳({请求}){const [r,setR]=React.useState(请求);
       return <合并桥.Provider value={{请求:r,收:()=>setR(null)}}><MergeHost customerId="a" 客户名=""/></合并桥.Provider>}
     window.__render=(请求)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><壳 请求={{...请求,次:1}}/></App></ConfigProvider>);
@@ -71,7 +72,7 @@ async function 选(page: Page, 词: string) {
   const 框 = page.getByLabel("留下的项目");
   await 框.click();
   await page.keyboard.type(词);
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 词 }).first().click();
+  await 选到(page, 框, 词);
   // 选了就收起，不压着下面的预览
   await page.waitForFunction(() => ![...document.querySelectorAll(".ant-select-dropdown")].some((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility !== "hidden" && !e.classList.contains("ant-select-dropdown-hidden")));
 }

@@ -28,8 +28,8 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 改项目 } from "@/lib/project/db";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { dayjs } from "@/lib/utils";
 
 const 怪字 = `销售甲's "单" <script>alert(1)</script> \\路径\\ 😀👍🏻 \n第二行\t制表 & ; -- '`;

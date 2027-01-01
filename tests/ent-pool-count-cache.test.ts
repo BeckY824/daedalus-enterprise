@@ -1,5 +1,5 @@
 /**
- * 公海分组计数的短时缓存（8.5 万客户提速第二轮，11-14，lib/enterprise/pool-count-cache.ts）：
+ * 公海分组计数的短时缓存（8.5 万客户提速第二轮，11-14，lib/pool-count-cache.ts）：
  * 同一句同一组参数几秒内只查一次；参数不同（回避掉的人不同）各算各的；经限定层的任何写都让缓存作废；过了存活时间重查；查出错不留；
  * 交互式事务里写了、提交前别人读到旧数存进缓存的那份，事务结束后作废；命中 / 未命中 / 作废有计数。
  */
@@ -9,7 +9,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 缓存分组数, 测试里开公海分组缓存, 写库版本, 公海分组缓存统计 } from "@/lib/enterprise/pool-count-cache";
+import { 缓存分组数, 测试里开公海分组缓存, 写库版本, 公海分组缓存统计 } from "@/lib/pool-count-cache";
 import { PrismaClient } from "@/generated/prisma";
 import { 分组数SQL } from "@/lib/enterprise/unified-pool-sql";
 

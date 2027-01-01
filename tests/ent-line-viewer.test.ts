@@ -1,5 +1,5 @@
 /**
- * 企业版「按线只读」（11-02，lib/enterprise/line-viewer.ts + visibility.ts + team-scope）：业务角色 管理员 + 业务线。
+ * 企业版「按线只读」（11-02，lib/biz-core/line-viewer.ts + visibility.ts + team-scope）：业务角色 管理员 + 业务线。
  * 钉的是：负责人或创建人是这条线的成员、标签是这条线、下属的、公海的都看得到，别的看不到；一律不能改；
  * 看板选人框有这条线的成员；切视图、设置不给；没设业务线的管理员照旧看全部；另一条线设上人就对称生效。
  * 用拷出来的一份库、显式单连接，不碰共用的测试库。
@@ -28,14 +28,14 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能看全部, 能看项目, 能进设置, 只读角色, 只读按线, 只读角色话 } from "@/lib/enterprise/permissions";
-import { 按线的线, 按线范围of } from "@/lib/enterprise/line-viewer";
-import { 能切换视图 } from "@/lib/enterprise/view-as";
-import { 看板范围of } from "@/lib/project/board-member";
-import { 卡点权限, 卡点看板范围 } from "@/lib/project/blocker";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能看全部, 能看项目, 能进设置, 只读角色, 只读按线, 只读角色话 } from "@/lib/biz-core/permissions";
+import { 按线的线, 按线范围of } from "@/lib/biz-core/line-viewer";
+import { 能切换视图 } from "@/lib/biz-core/view-as";
+import { 看板范围of } from "@/lib/biz-core/board-member";
+import { 卡点权限, 卡点看板范围 } from "@/lib/biz-core/blocker";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 
 const 线管 = "lv_view"; // 管理员 + 外贸

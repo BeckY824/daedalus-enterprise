@@ -1,6 +1,6 @@
 import { 服务端零散口 } from "@/packs/misc-server-steps";
-import { 读组织 } from "./org";
-import { 是系统管理员 } from "./permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
 
 /** 部署时建的运维号登录名（prisma/seed.ts USERS） */
 const 运维号 = "admin";

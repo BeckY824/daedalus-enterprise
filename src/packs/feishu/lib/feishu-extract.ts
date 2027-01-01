@@ -11,13 +11,13 @@
 import { 四边形转框 } from "@/lib/card-scan/parse";
 import { 框们成文字 } from "@/lib/ask-image";
 import { 文件字数上限 } from "@/lib/ask-files";
-import { 去乱码 } from "@/lib/enterprise/ocr-garbled";
+import { 去乱码 } from "@/lib/ocr-garbled";
 import { 入站凭据, 飞书租户令牌 } from "@/packs/feishu/lib/feishu-push";
-import { 压缩包上限字节, 开微信压缩包, 解析聊天记录, 识别图片们, 拼文, 附件清单, 消息条数上限, type 微信条 } from "@/lib/enterprise/wechat-zip";
-import { 像WhatsApp, 解析WhatsApp, 聊天提示 } from "@/lib/enterprise/chat-export";
+import { 压缩包上限字节, 开微信压缩包, 解析聊天记录, 识别图片们, 拼文, 附件清单, 消息条数上限, type 微信条 } from "@/lib/wechat-zip";
+import { 像WhatsApp, 解析WhatsApp, 聊天提示 } from "@/lib/chat-export";
 import { 开暂存, 清暂存, 读暂存字节, 暂存根 } from "@/packs/feishu/lib/feishu-attach";
 import { 附件上限字节 } from "@/lib/attachment-rules";
-import { 原件留下话 } from "@/lib/enterprise/feishu-raw-note";
+import { 原件留下话 } from "@/lib/biz-core/feishu-raw-note";
 
 export type 飞书子消息 = { id: string; 类型: string; 内容: string; 发送人: string; 上级: string | null };
 export type 飞书接口 = {

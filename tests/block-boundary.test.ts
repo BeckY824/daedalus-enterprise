@@ -1,6 +1,7 @@
 /**
  * 块和块的界线（解耦，T-1703）：两块代码互相引用，就拆不成能单独装的包。
- * 一块 = src/lib/<目录>、src/app/(app)/<板块>、src/components；lib 下散着的单个文件算「lib/(根)」。
+ * 一块 = src/lib/<目录>、src/app/(app)/<板块>、src/components、src/actions；lib 下散着的单个文件算「lib/(根)」。
+ * src/lib/flows 是办事流程：把项目和企业版串起来的那几份，只给页面、接口、夜扫入口用；别的块引它会冒出新的一对，当场红。
  * 拦三件事：① 新冒出一对互相引用的块 ② 已有的一对里，引用少的那个方向又多了 ③ 减少了却没把基线调小（不然以后能悄悄涨回去）。
  * 红了怎么办：把要共用的那段挪到更底下的块，或改成由调用方传进来；不许把基线调大。
  * 调小：BLOCK_BOUNDARY_WRITE=1 跑一次本文件会重写基线，提交前看 diff，只能有变小和删掉的行。
@@ -50,7 +51,7 @@ function 引用(们: readonly 文件[]): [string, string][] {
 }
 
 /** 装配层：专门把各包接到底座上，引谁都行；它引出去的不算块和块、包和包的引用。底座里能引它的只有下面这几个文件 */
-const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/ask-finance-card.tsx", "src/packs/assembly.ts", "src/packs/attach-upload.ts", "src/packs/attachment-steps.ts", "src/packs/board-steps.ts", "src/packs/channel-form.ts", "src/packs/channel-steps.ts", "src/packs/coach-cards.tsx", "src/packs/coach-confirm-card.tsx", "src/packs/coach-todo-card.tsx", "src/packs/coach-topics.ts", "src/packs/contract-ocr.ts", "src/packs/contract-steps.ts", "src/packs/customer-history.ts", "src/packs/feishu-push-hook.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/price-cards.tsx", "src/packs/project-actions.ts", "src/packs/project-cards.tsx", "src/packs/project-css.ts", "src/packs/project-page.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts", "src/packs/recording-star-card.tsx", "src/packs/settings-cards.tsx", "src/packs/settings-server.ts", "src/packs/shell-cards.tsx", "src/packs/shell-entries.ts"];
+const 装配表们 = ["src/packs/channel-tenure-steps.ts", "src/packs/channel-visit-steps.ts", "src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/ask-finance-card.tsx", "src/packs/assembly.ts", "src/packs/attach-upload.ts", "src/packs/attachment-steps.ts", "src/packs/board-steps.ts", "src/packs/channel-form.ts", "src/packs/channel-steps.ts", "src/packs/coach-cards.tsx", "src/packs/coach-confirm-card.tsx", "src/packs/coach-todo-card.tsx", "src/packs/coach-topics.ts", "src/packs/contract-ocr.ts", "src/packs/contract-steps.ts", "src/packs/customer-history.ts", "src/packs/feishu-push-hook.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/price-cards.tsx", "src/packs/project-actions.ts", "src/packs/project-cards.tsx", "src/packs/project-css.ts", "src/packs/project-page.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts", "src/packs/recording-star-card.tsx", "src/packs/settings-cards.tsx", "src/packs/settings-server.ts", "src/packs/shell-cards.tsx", "src/packs/shell-entries.ts"];
 const 可引装配表的底座 = [
   "src/lib/agent/apply-project.ts",
   "src/lib/agent/follow-board.ts",
@@ -62,12 +63,14 @@ const 可引装配表的底座 = [
   "src/lib/agent/run.ts",
   "src/lib/agent/tools.ts",
   "src/lib/agent/usage-tool.ts",
-  "src/lib/carry-over-batch.ts",
-  "src/lib/carry-over-db.ts",
+  "src/lib/biz-core/node-write.ts",
   "src/lib/draft-jobs.ts",
   "src/lib/enterprise-import/contract-cell-skip.ts",
   "src/lib/enterprise-import/project-target.ts",
   "src/lib/enterprise-import/revert.ts",
+  "src/lib/enterprise/carry-over-batch.ts",
+  "src/lib/enterprise/carry-over-db.ts",
+  "src/lib/enterprise/channel-main.ts", // 改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/enterprise/digest-round.ts",
   "src/lib/enterprise/legacy-transfer.ts",
   "src/lib/enterprise/log-read.ts",
@@ -77,31 +80,35 @@ const 可引装配表的底座 = [
   "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/notify.ts",
   "src/lib/enterprise/objection-judge.ts",
+  "src/lib/enterprise/offboard-move.ts", // 离职交接改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/enterprise/password-login.ts",
   "src/lib/enterprise/pool-assign-projects.ts",
   "src/lib/enterprise/project-merge.ts",
   "src/lib/enterprise/push-out.ts",
   "src/lib/enterprise/recording/rec.ts",
+  "src/lib/enterprise/repeat-inquiry-v1-run.ts", // 沉睡收回后要记渠道来访，渠道包没装就不记（T-1629）
+  "src/lib/enterprise/repeat-inquiry-v1.ts", // 活跃客户再来要记渠道来访，渠道包没装就不记（T-1629）
   "src/lib/enterprise/reply-overdue.ts",
   "src/lib/enterprise/review-topics.ts",
   "src/lib/enterprise/soft-delete.ts",
   "src/lib/enterprise/unread-cc.ts",
+  "src/lib/flows/nightly.ts",
+  "src/lib/import/undo-batch.ts", // 撤销导入删客户时一起删渠道来访，渠道包没装就不删（T-1629）
   "src/lib/project/attach-kind-db.ts",
   "src/lib/project/broker-contact.ts",
   "src/lib/project/contract-card-change.ts",
   "src/lib/project/contracts-db.ts",
   "src/lib/project/db.ts",
   "src/lib/project/ideas-db.ts", // 首页新想法：打法在教练包、看得到金额在财务包，没装就不带（T-1691）
-  "src/lib/project/nightly.ts",
   "src/lib/project/node-back-gate.ts",
-  "src/lib/project/node-write.ts",
   "src/lib/project/sign-date-db.ts",
+  "src/lib/shared-ws/dataset.ts", // 演示数据建渠道要记历任，渠道包没装就不记（T-1629）
 ];
 const 是装配表 = (到: string) => 装配表们.includes(到) || 装配表们.includes(`${到}.ts`) || 装配表们.includes(`${到}.tsx`);
 
-/** 底座里（不算 src/app、src/components）引了装配表的文件；包里的文件也算，包不许引它 */
+/** 底座里（不算 src/app、src/actions、src/components）引了装配表的文件；包里的文件也算，包不许引它 */
 export function 引装配表的(们: readonly 文件[]): string[] {
-  return [...new Set(引用(们).filter(([路径, 到]) => 是装配表(到) && !/^src\/(app|components)\//.test(路径)).map(([路径]) => 路径))].sort();
+  return [...new Set(引用(们).filter(([路径, 到]) => 是装配表(到) && !/^src\/(app|actions|components)\//.test(路径)).map(([路径]) => 路径))].sort();
 }
 
 /** 装配层以外把登记表再导出去的文件（别人经它绕着拿，上一条就管不住了） */
@@ -122,8 +129,9 @@ export function 再导出登记表的(们: readonly 文件[]): string[] {
 
 type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 
-/** 页面层（src/app、src/components）里能引装配表的文件 */
+/** 页面层（src/app、src/actions、src/components）里能引装配表的文件 */
 const 可引装配表的页面 = [
+  "src/actions/notice-actions.ts",
   "src/app/(app)/customers/CustomerForm.tsx",
   "src/app/(app)/customers/[id]/CustomerDetail.tsx",
   "src/app/(app)/customers/[id]/actions.ts",
@@ -133,22 +141,22 @@ const 可引装配表的页面 = [
   "src/app/(app)/customers/board-actions.ts",
   "src/app/(app)/customers/form-data-action.ts",
   "src/app/(app)/customers/handover-accept.ts",
+  "src/app/(app)/customers/import-actions.ts", // 导入新建的客户要记渠道来访，渠道包没装就不记（T-1629）
   "src/app/(app)/customers/page.tsx",
+  "src/app/(app)/customers/pool-actions.ts", // 查重领取带新渠道要记来访，渠道包没装就不记（T-1629）
   "src/app/(app)/dashboard/HomeTodoGroup.tsx",
   "src/app/(app)/dashboard/apply-by-card.ts",
   "src/app/(app)/dashboard/apply.ts",
   "src/app/(app)/dashboard/dots-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/layout.tsx",
-  "src/app/(app)/notice-actions.ts",
   "src/app/(app)/projects/[id]/CoachRecUpload.tsx",
   "src/app/(app)/projects/[id]/ProjectAttachUpload.tsx",
   "src/app/(app)/projects/[id]/ProjectContractsCard.tsx",
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/ProjectExtras.tsx",
   "src/app/(app)/projects/[id]/ProjectFillRequired.tsx",
-  "src/app/(app)/projects/[id]/ProjectInlineField.tsx",
-  "src/app/(app)/projects/[id]/detail-note.tsx",
+  "src/app/(app)/projects/[id]/load-menus.ts",
   "src/app/(app)/projects/[id]/load.ts",
   "src/app/(app)/projects/[id]/page.tsx",
   "src/app/(app)/projects/actions.ts",
@@ -164,6 +172,7 @@ const 可引装配表的页面 = [
   "src/app/(app)/settings/actions.ts",
   "src/app/(app)/settings/audit-customer-actions.ts",
   "src/app/(app)/settings/audit-fee-more-actions.ts",
+  "src/app/(app)/settings/member-status-actions.ts", // 点「恢复」时还财务的到账提醒，同 settings/actions.ts 那条恢复路（T-1741）
   "src/app/(app)/settings/org-actions.ts",
   "src/app/(app)/settings/paste-switch-actions.ts",
   "src/app/(app)/settings/seg/DetailSwitches.tsx",
@@ -175,8 +184,10 @@ const 可引装配表的页面 = [
   "src/app/login/page.tsx",
   "src/components/FollowAttachments.tsx",
   "src/components/ProposalCard.tsx",
+  "src/components/project/ProjectInlineField.tsx",
+  "src/components/project/detail-note.tsx",
 ];
-const 是页面 = (路径: string) => /^src\/(app|components)\//.test(路径);
+const 是页面 = (路径: string) => /^src\/(app|actions|components)\//.test(路径);
 export function 页面引装配表的(们: readonly 文件[]): string[] {
   return [...new Set(引用(们).filter(([路径, 到]) => 是装配表(到) && 是页面(路径)).map(([路径]) => 路径))].sort();
 }
@@ -205,7 +216,7 @@ export function 越包(们: readonly 文件[], 表: 包表): Record<string, numb
     const 实 = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((e) => 到 + e).find((p) => 有.has(p));
     const 它 = 实 && 归包(实, 表)[0];
     if (!它) continue;
-    const 我 = 归包(路径, 表)[0] ?? (是页面(路径) ? "页面" : "底座"); // 页面：不归任何包的 src/app、src/components
+    const 我 = 归包(路径, 表)[0] ?? (是页面(路径) ? "页面" : "底座"); // 页面：不归任何包的 src/app、src/actions、src/components
     if (我 !== 它) 数.set(`${我} → ${它}`, (数.get(`${我} → ${它}`) ?? 0) + 1);
   }
   return Object.fromEntries([...数].sort(([a], [b]) => (a < b ? -1 : 1)));

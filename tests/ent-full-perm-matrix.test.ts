@@ -40,17 +40,17 @@ vi.mock("@/lib/business", async (原) => {
 import { SignJWT } from "jose";
 import { defaultClient as raw } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
-import { 回收站保留天数 } from "@/lib/enterprise/soft-delete-core";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 回收站保留天数 } from "@/lib/biz-core/soft-delete-core";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 编辑项目, 删除项目 } from "@/app/(app)/projects/actions";
 import { assignSalesOwner, deleteCustomers, 删除前清点 } from "@/app/(app)/customers/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
-import { 可选项 } from "@/lib/enterprise/dict";
+import { 可选项 } from "@/lib/biz-core/dict";
 import { 补内贸线 } from "./helpers/seed-line";
 
 const 人 = {

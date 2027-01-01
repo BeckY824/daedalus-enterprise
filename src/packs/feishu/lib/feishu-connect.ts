@@ -10,7 +10,7 @@
  * 只读飞书、不往飞书写。凭据从库里（密文）或环境变量来，和通讯录同步、导入同一份。
  */
 import { 包库 } from "@/lib/pack-db";
-import { getSetting, invalidateSettingsCache } from "@/lib/settings";
+import { getSetting, setSetting } from "@/lib/settings";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { 连接键, 当前联网, 读连接配置 } from "@/lib/enterprise-import/adapter";
 import { 飞书适配器, type 飞书表 } from "@/lib/enterprise-import/feishu";
@@ -235,9 +235,8 @@ export async function 存飞书表(p: { 链接: string; 选: Record<string, stri
       ...(旧?.viewId && 旧.tableId === tableId && 旧.appToken === t.appToken ? { viewId: 旧.viewId } : {}),
     });
   }
-  const value = JSON.stringify({ ...原, 多维表格: t.appToken, 表们, 备用表: 备用 });
-  await prisma.setting.upsert({ where: { key: 连接键("feishu") }, update: { value }, create: { key: 连接键("feishu"), value } });
-  invalidateSettingsCache();
+  const 值 = { ...原, 多维表格: t.appToken, 表们, 备用表: 备用 };
+  await setSetting(连接键("feishu"), 值);
   await recordAudit({
     user: 用户,
     action: "update",

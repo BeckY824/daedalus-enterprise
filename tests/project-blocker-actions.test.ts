@@ -1,5 +1,5 @@
 /**
- * 卡点接口（projects/blocker-actions.ts，11-01 改版）：项目模式关着、不是企业版一律拦、一行不写；做成了留一条操作记录。
+ * 卡点接口（actions/blocker-actions.ts，11-01 改版）：项目模式关着、不是企业版一律拦、一行不写；做成了留一条操作记录。
  * 11-01 起没有指认 / 接受 / 转让 / 退回 / 改进度 / 可选的人：只剩发布、认领、我已完成，加设置和原因字典
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -18,11 +18,11 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 记项目沟通 } from "@/lib/project/db";
-import * as 接口 from "@/app/(app)/projects/blocker-actions";
+import * as 接口 from "@/actions/blocker-actions";
 import {
   发布卡点Action, 认领卡点Action, 完成卡点Action, 存卡点默认Action, 存卡点角色开关Action,
   新增原因Action, 改原因名Action, 改原因状态Action, 删原因Action, 合并原因Action,
-} from "@/app/(app)/projects/blocker-actions";
+} from "@/actions/blocker-actions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期 } from "./helpers/beijing-date";
 

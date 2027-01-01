@@ -147,9 +147,11 @@ describe("申请超时作废 → 接手人也收到", () => {
   };
 
   it("作废那一遍给接手人记一条「已作废、不用确认」；再扫不重发；作废前（预告期）不发", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_700_020_000_000 }); // 注入的固定时钟（北京上午）：到点落在夜里会推到早上（T-1781）
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
     const h = await 过审();
+    await prisma.entHandover.update({ where: { id: h.id }, data: { createdAt: h.reviewedAt! } }); // 落库时刻由数据库按真钟记，挪到注入的钟上
     await 过了(h, 6 * 天 + 60_000);
     expect(await 作废接手们(接手.id, h.id)).toHaveLength(0);
     expect(await 过了(h, 7 * 天 + 60_000)).toBe(1);

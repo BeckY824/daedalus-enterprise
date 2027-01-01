@@ -1,4 +1,4 @@
-import { 公海附件名, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
+import { 公海附件名, 附件客户在公海 } from "@/lib/biz-core/pool-attach-name";
 import { 附件口 } from "@/packs/attachment-steps";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -12,9 +12,9 @@ import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
 import { 纪要原文给人看 } from "@/lib/enterprise/follow-rec-saved";
 import { 是附件编号, 是图片, 是音频, 纪要原文分类, 读大小, 名片打不开话 } from "@/lib/attachment-rules";
 import { 打不开的名片 } from "@/lib/enterprise/card-photo-mask";
-import { 解析范围 } from "@/app/ocr-files/[...path]/route";
+import { 解析范围 } from "@/lib/http-range";
 import { 认附件父记录, 认凭证附件 } from "../access";
-import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";

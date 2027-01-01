@@ -1,5 +1,5 @@
 /** 导入 / 撤回 / 恢复时「没导入、没撤、没恢复」的原因文案（页面和报告照这里写） */
-import { 有低价记录话 } from "../enterprise/confirmed-payment-guard";
+import { 有低价记录话 } from "@/lib/biz-core/confirmed-payment-guard";
 
 /** 导入的沟通没对上项目（原系统没挂商机，或挂的商机没建成这位客户的项目）：这一行不导 */
 export const 沟通没对上项目话 = "沟通记录没对上项目，没导入（沟通必须挂项目：先在原系统把它挂到商机 / 项目上，或导入后到项目里补记）";

@@ -1,9 +1,9 @@
 "use client";
 
-import type { 原因门槛 } from "@/lib/enterprise/reason-text";
+import type { 原因门槛 } from "@/lib/biz-core/reason-text";
 import { useState } from "react";
-import { useCardName } from "@/app/(app)/projects/[id]/card-names";
-import { 计数题 } from "@/app/(app)/projects/[id]/ProjectFold";
+import { useCardName } from "@/components/project/card-names";
+import { 计数题 } from "@/components/project/ProjectFold";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Select, Space } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
@@ -16,7 +16,7 @@ import CountUp from "@/components/CountUp";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 币种选项, 金额, 合计文字, 按币种合计, 默认币种, 是币种 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
-import { 减退款, 待确认字, type 已退款 } from "@/packs/finance/lib/payment-pct"; import { 钱字 } from "@/app/(app)/projects/[id]/money-cell";
+import { 减退款, 待确认字, type 已退款 } from "@/packs/finance/lib/payment-pct"; import { 钱字 } from "@/components/project/money-cell";
 import type { 回款 } from "@/packs/finance/lib/payment-db";
 import { 还应收, 回款少于应收, type 应收依据 } from "@/packs/finance/lib/payment-hint";
 import { 记回款, 删回款 } from "@/packs/finance/ui/projects/payment-actions";
@@ -27,7 +27,7 @@ import { 问同款回款再记, 没记话 } from "@/components/pay-dup-confirm";
 import { useReceiptShot } from "@/packs/finance/ui/projects/id/finance/ReceiptShot";
 import { PayFxLine, PayFxSum } from "@/packs/finance/ui/projects/id/PaymentFx"; import { 原因上限 } from "@/packs/finance/lib/payment-fx"; import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { PayCheckState } from "@/packs/finance/ui/projects/id/PayCheckState"; import { 到账落点, 待我确认的回款 } from "@/packs/finance/ui/projects/id/finance/pay-wait";
 import { PayProof, PayRevokeOnly } from "@/packs/finance/ui/projects/id/PayProof"; import { BankFee } from "@/packs/finance/ui/projects/id/BankFee";
-import { 回款凭证按钮, type 回款凭证数据 } from "@/lib/project/proof-card";
+import { 回款凭证按钮, type 回款凭证数据 } from "@/lib/biz-core/proof-card";
 
 const 满宽样: React.CSSProperties = { width: "100%" };
 const 流水样: React.CSSProperties = { width: 160 };

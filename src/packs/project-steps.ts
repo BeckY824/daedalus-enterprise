@@ -21,7 +21,7 @@ import { 补底价提醒标已读 } from "@/packs/finance/lib/commission-offline
 import { 合同附件后推进 } from "@/packs/finance/lib/payment-db";
 import { 进订单补取 } from "@/packs/finance/lib/order-fx-db";
 import { 读底价格, 缺必填话 } from "@/packs/finance/lib/base-price-required";
-import { 拼缺必填话 } from "@/lib/project/required";
+import { 拼缺必填话 } from "@/lib/biz-core/required";
 import type { 包名 } from "@/lib/pack-slots";
 
 export function 项目口of(装: (包: 包名) => boolean = 装着, 用: (包: 包名) => boolean = 装 === 装着 ? 在用 : 装) {

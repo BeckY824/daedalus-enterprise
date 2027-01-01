@@ -6,15 +6,15 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 import { 按人异常of, 超时未跟项目of, 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 复盘待办of, 复盘待办计数, 复盘逾期按人of } from "@/packs/board/lib/board-todos-db";
 import { dayjs } from "@/lib/utils";
 import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 
 const 年 = 2099;
 const 今 = new Date(Date.UTC(年, 2, 25, 4, 0, 0));

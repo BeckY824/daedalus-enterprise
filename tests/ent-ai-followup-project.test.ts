@@ -11,14 +11,14 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => mocks.企业版 }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 沟通要选项目话 } from "@/lib/biz-core/follow-needs-project";
 
 let 销售: string, 客户: string;
 let 序 = 0;

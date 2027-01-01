@@ -16,15 +16,15 @@ vi.mock("@/lib/llm", () => ({
   },
   chatTextStream: async (_m: unknown, _o: unknown, token: (t: string) => void) => { for (const ch of model.answer) token(ch); return model.answer; },
 }));
-vi.mock("@/lib/enterprise/pool-line-gate", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/pool-line-gate")>();
+vi.mock("@/lib/biz-core/pool-line-gate", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/pool-line-gate")>();
   return { ...m, 开AI口: async (x: Parameters<typeof m.开AI口>[0]) => ({ ...(await m.开AI口(x)), 收着: 口子.收着 }) };
 });
 
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 别线公海没算句, 补别线句, 说过别线没算 } from "@/lib/agent/pool-line-note";
 import { resetDb } from "./reset";
 

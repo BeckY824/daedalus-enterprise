@@ -2,6 +2,7 @@
  * 首页改期卡（T-1373）真渲染：说清改哪件、能说「不是改期」、被退回时换卡面。
  * 真浏览器 + 真卡片，服务端动作换成桩（服务端怎么记在 ent-plan-to-project-t0563 里验）
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -23,9 +24,9 @@ const plugin: Plugin = { name: "plan-resched", setup(b) {
   stub(/^next\/dynamic$/, "export default function d(){return function N(){return null}}");
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[]});"));
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "", "async()=>null"));
-  stub(/dashboard\/plan-target-actions$/, "export const 计划可选项目=async()=>({ok:true,默认:'x1',项目们:[{id:'x1',name:'甲项目',原下一步文字:'寄样'},{id:'x2',name:'乙项目'}]});");
-  stub(/dashboard\/candidates$/, "export const 取候选客户们=async(id)=>window.__取候选?.(id)??null;export const 取换人现值=async()=>null;");
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "", "async()=>null"));
+  stub(/(^|\/)plan-target-actions$/, "export const 计划可选项目=async()=>({ok:true,默认:'x1',项目们:[{id:'x1',name:'甲项目',原下一步文字:'寄样'},{id:'x2',name:'乙项目'}]});");
+  stub(/(^|\/)candidates$/, "export const 取候选客户们=async(id)=>window.__取候选?.(id)??null;export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async p=>{window.__交.push(p);return await window.__回()};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
@@ -44,7 +45,7 @@ beforeAll(async () => {
     window.__render=(卡)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <div className="cli-col">{Array.isArray(卡)?<ProposalBatch key={++n} proposals={卡} 记号前缀="t"/>:<ProposalCard key={++n} proposal={卡}/>}</div>
     </BusinessProvider></App></ConfigProvider>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -139,8 +140,7 @@ it("8：卡上换日子，那句跟着变；换项目后不再说改期", async 
   // 打月日、打全年份都收，框里显示一律带年份（T-1648）
   expect(await 格.inputValue()).toMatch(/^\d{4}-03-25 10:00$/);
   await page.getByTestId("plan-resched-line").getByText(/改到 (\d{4}-)?03-25/).waitFor();
-  await page.locator(".prop-f").filter({ hasText: "写到项目" }).locator(".ant-select").click();
-  await page.locator(".ant-select-item-option").getByText("乙项目").click();
+  await 选到(page, page.locator(".prop-f").filter({ hasText: "写到项目" }).locator(".ant-select"), "乙项目");
   await page.getByTestId("plan-resched").waitFor({ state: "detached" });
   await 确认(page);
   expect((await 交了(page))[0].projectId).toBe("x2");

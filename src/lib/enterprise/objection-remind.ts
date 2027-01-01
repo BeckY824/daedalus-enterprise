@@ -1,5 +1,5 @@
 /**
- * E-436 二 / E-444 ⑦：转让异议的两类提醒（客户 11-28 E-444 第 7 条）。都挂在每分钟的钟上（lib/project/nightly.ts），北京 08:30 后才发（T-0672，原 08:00；只是发出时刻，工作日数按北京日算，不受影响）、一天最多算一遍；
+ * E-436 二 / E-444 ⑦：转让异议的两类提醒（客户 11-28 E-444 第 7 条）。都挂在每分钟的钟上（lib/flows/nightly.ts），北京 08:30 后才发（T-0672，原 08:00；只是发出时刻，工作日数按北京日算，不受影响）、一天最多算一遍；
  * 多进程只在拿到 jobs 锁的那个进程里跑（钟本身就只在那个进程里起，instrumentation.ts）。只提醒，不改任何异议的结果。
  * 工作日 = 扣法定节假日、认调休上班（cn-workday.ts，和超时自动转同一张表）。
  *
@@ -14,15 +14,15 @@ import type { EntTransferObjection } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 过了早间提醒时刻 } from "./morning-notice-time";
+import { 过了早间提醒时刻 } from "@/lib/biz-core/morning-notice-time";
 import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";
 import { 异议通知 } from "./objection-notify";
-import { 读组织 } from "./org";
-import { 系统管理员们 } from "./tri-state-people";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 重算裁定人们 } from "./objection";
-import { 是工作日, 北京日, 下一天, 刷新公司自定日 } from "./cn-workday";
-import { 异议待裁定, 异议待手工退回, 对象叫, 异议叫, 合并异议类 } from "./objection-core";
+import { 是工作日, 北京日, 下一天, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
+import { 异议待裁定, 异议待手工退回, 对象叫, 异议叫, 合并异议类 } from "@/lib/biz-core/objection-core";
 
 /** 待裁定每满几个工作日提醒一次 */
 export const 待裁提醒工作日 = 5;

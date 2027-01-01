@@ -1,5 +1,5 @@
 /**
- * 企业版超时回收（D-34，lib/project/timeout.ts + lib/project/db.ts 公海超时收回 / 超时预览 / 记项目沟通）。
+ * 企业版超时回收（D-34，lib/project-core/timeout.ts + lib/project/db.ts 公海超时收回 / 超时预览 / 记项目沟通）。
  *   - 回收日：起点 + 节点天数；下一步时间只提醒、不收回（11-18 客户定），填没填、过没过都不改回收日
  *   - 扫库：没开不扫；订单阶段、有结局的、已在公海的不收；没设时长的节点企业版按默认 7 天（见 project-stages-enterprise.test.ts）；收了留痕（理由写超时）+ 负责人一条待办
  *   - 一天按同一份规则扫一次，规则改了当天再扫；团队模式只扫自己名下的
@@ -7,17 +7,17 @@
  *   - 不是企业版（CRM_ENTERPRISE 不设）：Setting 里开着也不扫、记沟通不要下一步时间
  */
 import "./helpers/ent-off"; // 照没开企业版写的
-import { 沟通不是组员话, 沟通项目在公海话 } from "@/lib/project/follow-needs-project";
+import { 沟通不是组员话, 沟通项目在公海话 } from "@/lib/biz-core/follow-needs-project";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 公海超时收回, 超时预览, 记项目沟通 } from "@/lib/project/db";
-import { 超时回收日, 节点超时天数, 已超时, 超时理由, 超时起点, 计时起点, 是超时自动转痕, 超时自动转理由, 系统 } from "@/lib/project/timeout";
+import { 超时回收日, 节点超时天数, 已超时, 超时理由, 超时起点, 计时起点, 是超时自动转痕, 超时自动转理由, 系统 } from "@/lib/project-core/timeout";
 import { 即将逾期的项目 } from "@/lib/project/home-cards-db";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 import { 要下一步时间, 规整向导 } from "@/lib/project/wizard";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";

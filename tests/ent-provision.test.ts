@@ -25,7 +25,7 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma } from "@/lib/prisma";
 import { 开通, 组织键, 口令最短 } from "../scripts/ent-provision";
 import { 签发授权, type 授权 } from "@/lib/license";
-import { 包能力值 } from "@/lib/scene-packs";
+import { 包能力值 } from "@/lib/enterprise/scene-packs";
 import { 新客户默认关, 能力层级, 能力表 } from "@/lib/capability-data";
 
 const 根 = path.resolve(__dirname, "..");

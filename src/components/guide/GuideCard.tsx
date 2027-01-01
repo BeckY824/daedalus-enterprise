@@ -7,7 +7,7 @@ import { useCloseFocus } from "@/lib/close-focus";
 import { 引导文案, 跳过文案, 选节点, type 引导事实, type 引导身份 } from "@/lib/enterprise/guide-core";
 import { 取引导视频 } from "@/lib/enterprise/guide-video";
 import { 记一次使用 } from "@/lib/use-count-client";
-import { 跳过引导 } from "@/app/(app)/guide-actions";
+import { 跳过引导 } from "@/actions/guide-actions";
 
 /**
  * 场景引导浮层（7.1）：非阻断——不是模态框、不盖遮罩、不抢焦点，下面的页面照常能点；

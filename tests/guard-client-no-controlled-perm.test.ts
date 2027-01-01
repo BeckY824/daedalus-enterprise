@@ -30,8 +30,8 @@ const 指令 = (p: string) => 读(p).match(文头)?.[2];
 const 去注释 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 /** 受控判定的根：直接读 新功能开着 / 查表 的那几个（permissions.ts、permissions-delete.ts 里按 新功能开着(策略表开关) 分叉的） */
-const 判定文件 = ["src/lib/enterprise/permissions.ts", "src/lib/enterprise/permissions-delete.ts"];
-const 不往里追 = new Set([...判定文件, "src/lib/enterprise/policy-table.ts", "src/lib/new-feature-gate.ts"]);
+const 判定文件 = ["src/lib/biz-core/permissions.ts", "src/lib/biz-core/permissions-delete.ts"];
+const 不往里追 = new Set([...判定文件, "src/lib/biz-core/policy-table.ts", "src/lib/new-feature-gate.ts"]);
 
 /**
  * 把源码切成「顶层函数 / 常量」块：名 -> 去注释后的源码。
@@ -177,7 +177,7 @@ describe("5 个客户端组件的受控判定都在服务端算好再传（读�
 
 describe("守卫自身的解析（预防性漏网写法，小用例）", () => {
   it("export * from 判定文件：识别成 * 引用", () => {
-    expect(引用们of(`export * from "@/lib/enterprise/permissions";`)).toEqual([{ 路径: "@/lib/enterprise/permissions", 名们: ["*"] }]);
+    expect(引用们of(`export * from "@/lib/biz-core/permissions";`)).toEqual([{ 路径: "@/lib/biz-core/permissions", 名们: ["*"] }]);
     expect(引用们of(`export { 能管公海 } from "./permissions";`)[0].名们).toEqual(["能管公海"]);
     expect(引用们of(`export * as P from "./permissions";`)[0].名们).toEqual(["*"]);
   });

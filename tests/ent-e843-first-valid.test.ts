@@ -6,16 +6,16 @@ import { 首条步后, 首条提醒到期, 首条转出到期, 首条该做, 超
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 待回复客户of } from "@/lib/enterprise/reply-notice";
 import { 记重复标记, 记无效标记 } from "@/lib/enterprise/meaningless-dup";
-import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
-import { 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
+import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { readFileSync } from "node:fs";
-import { 截止钟点话 } from "@/lib/project/time-fields";
-import { 无效沟通原因of, 默认占位词, 默认敷衍词, 带敷衍词, 挂词表属性, 门槛of, 判沟通无意义, 首条状态of, 附件认法, 附件类型们, type 判定词表 as 词表类型 } from "@/lib/enterprise/tri-state-quota";
+import { 截止钟点话 } from "@/lib/project-core/time-fields";
+import { 无效沟通原因of, 默认占位词, 默认敷衍词, 带敷衍词, 挂词表属性, 门槛of, 判沟通无意义, 首条状态of, 附件认法, 附件类型们, type 判定词表 as 词表类型 } from "@/lib/biz-core/tri-state-quota";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
@@ -285,7 +285,7 @@ describe("E-848 附件类型 / 截图配字 / 状态条文案", () => {
     expect(状("好的").算).toBe(false);
   });
   it("下一步时间 + 下一步动作不顶替有效沟通：判定入口没有这类输入，源码里判有效的几处也不读下一步", () => {
-    for (const f of ["src/lib/enterprise/tri-state-quota.ts", "src/lib/enterprise/reply-notice.ts", "src/lib/enterprise/meaningless-dup.ts"]) {
+    for (const f of ["src/lib/biz-core/tri-state-quota.ts", "src/lib/enterprise/reply-notice.ts", "src/lib/enterprise/meaningless-dup.ts"]) {
       expect(readFileSync(f, "utf8"), f).not.toMatch(/nextStep|nextAction|下一步时间|下一步动作/);
     }
     expect(状("", {}).算).toBe(false);

@@ -30,11 +30,11 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能看项目, 能编辑项目, 能转让项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
-import { 全局搜索, 最近客户, type 全局搜索结果 } from "@/app/(app)/global-search";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能看项目, 能编辑项目, 能转让项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
+import { 全局搜索, 最近客户, type 全局搜索结果 } from "@/actions/global-search";
 
 const 销售A = "ga_a";
 const 销售B = "ga_b";

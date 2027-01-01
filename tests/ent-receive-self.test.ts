@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import {
   存本人接收, 读本人接收, 读本人接收表, 本人不接收问题, 本人自领问题, 本人不接收名单, 此刻不接收, 默认本人接收, 不接收话,
 } from "@/lib/enterprise/receive-self";

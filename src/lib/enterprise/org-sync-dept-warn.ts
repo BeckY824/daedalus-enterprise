@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit, type Actor } from "@/lib/audit";
-import { 系统 } from "@/lib/project/timeout";
-import { 丢掉的兜底键 } from "@/lib/enterprise/assign-line";
+import { 系统 } from "@/lib/project-core/timeout";
+import { 丢掉的兜底键 } from "@/lib/biz-core/assign-line";
 
 /** 同步里关键部门名（线索分配按名兜底在用的）被改掉 / 删掉：新名 null = 部门被删 */
 export type 关键名变动 = { deptId: string; 旧名: string; 新名: string | null };
@@ -12,8 +12,8 @@ export type 关键名变动 = { deptId: string; 旧名: string; 新名: string |
  */
 export async function 提醒关键部门名变动(源: string, 来源名: string, 变动们: 关键名变动[], 用户: Actor | null): Promise<void> {
   try {
-    const { 读组织于 } = await import("@/lib/enterprise/org");
-    const { 能改后台设置 } = await import("@/lib/enterprise/permissions");
+    const { 读组织于 } = await import("@/lib/biz-core/org");
+    const { 能改后台设置 } = await import("@/lib/biz-core/permissions");
     const { notify } = await import("@/lib/enterprise/notify");
     const org = await 读组织于(prisma);
     const 管们 = [...org.成员.keys()].filter((id) => 能改后台设置({ id }, org));

@@ -24,8 +24,8 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 市场成员key } from "@/lib/biz-core/market";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 
 let 主管: string, 小市: string, 小李: string, 小王: string, 外人: string;

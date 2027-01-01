@@ -2,45 +2,47 @@
 
 /**
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
- * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
+ * 规矩在 lib/pool.ts、自动掉公海在 lib/enterprise/pool-db.ts。
  */
-import { 公海行撞了 } from "@/lib/enterprise/pool-conflict";
-import { 等确认的分错线 } from "@/lib/enterprise/objection-guard";
-import { 客户冷却问题, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
+import { 来访口 } from "@/packs/channel-visit-steps";
+import { 公海行撞了 } from "@/lib/enterprise/pool-conflict"; import { 无效拒话 } from "@/lib/enterprise/pool-invalid-why";
+import { 等确认的分错线 } from "@/lib/biz-core/objection-guard";
+import { 客户冷却问题, 读冷却设置 } from "@/lib/biz-core/return-cooldown-db";
 import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup"; import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
-import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
-import { 客户跨线问题, 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
+import { 客户跨线问题, 项目跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
-import { 申请们的客户ids } from "@/lib/enterprise/release-cap-targets"; import { 归谁of } from "@/lib/enterprise/release-cap-words";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 放回公海 } from "@/lib/project/db";
+import { 申请们的客户ids } from "@/lib/release-cap-targets"; import { 归谁of } from "@/lib/biz-core/release-cap-words";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 放回公海, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db"; import { 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
 import { notify } from "@/lib/enterprise/notify";
-import { 能管公海, 能恢复, 能放回客户公海, 只读角色, 只读话of, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能恢复, 能放回客户公海, 只读角色, 只读话of, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话 } from "@/lib/biz-core/permissions";
 import { requireUser } from "@/lib/auth"; import { getBusiness } from "@/lib/business";
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 带走并记下在事务里, 还带过来的活, 还项目, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
-import { 记换负责人, 是我刚换的, 撤销时限毫秒, 公海前负责人, 公海客户放回人们, 删被撤的换负责人记录, 还原进公海前负责人 } from "@/lib/owner-log-db";
+import { 带走并记下在事务里, 还带过来的活, 还项目, 带走公海项目, type 带走的 } from "@/lib/enterprise/carry-over-db";
+import { 记换负责人, 是我刚换的, 撤销时限毫秒, 公海前负责人, 公海客户放回人们, 删被撤的换负责人记录, 还原进公海前负责人 } from "@/lib/biz-core/owner-log-db";
 import type { 公海结果 as 公海动作结果 } from "@/lib/enterprise/pool-result";
-import { 拦原负责人, 原负责人不能领回提示, 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 拦原负责人, 原负责人不能领回提示, 公海规则 } from "@/lib/project-core/pool-rules";
 import { 无效的, 无效回执 } from "@/lib/enterprise/pool-invalid";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 进公海前复核, 变动话, 都变了话, 离开原主了, type 变动 } from "@/lib/enterprise/pool-recheck";
-import { 带待办勾, 换人带待办开着, 跟着客户痕, 公海分配痕, 出公海带回客户待办, 再关客户待办, type 重开的 } from "@/lib/project/carry-tasks";
-import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo"; import { 出公海删行, 出公海前那一行 } from "@/lib/enterprise/pool-exit-row";
-import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
+import { 带待办勾, 跟着客户痕, 公海分配痕, 出公海带回客户待办, 再关客户待办, 换负责人待办 } from "@/lib/biz-core/carry-tasks";
+import { 换人带待办开着, type 重开的 } from "@/lib/project-core/carry-tasks";
+import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo"; import { 出公海删行, 出公海前那一行 } from "@/lib/pool-exit-row";
+import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz-core/pool-word";
 import { 还原收着的录音 } from "@/lib/enterprise/recording/rec-restore"; import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 记退回计数 } from "@/lib/enterprise/pool-returns";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
-import { 可选项, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/enterprise/dict";
-import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
+import { 可选项, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/biz-core/dict";
+import { 标导入未沟通放回 } from "@/lib/biz-core/import-history-read";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
-import { 回收原因前缀 } from "@/lib/project/timeout";
+import { 回收原因前缀 } from "@/lib/project-core/timeout";
 import { 要选退回原因提示, 有订单不能放提示, 交接中不能放提示, 放进公海一次最多 } from "@/lib/enterprise/unified-pool";
 import { 收原因, 收手写, 请归原因, 登客户退回, 带手写标, 申请原因种, type 已审原因 } from "@/lib/enterprise/reason-write";
 import { 公海分配通知, 客户放回公海通知, 项目放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources"; import { 超时录音收起通知, 人退回录音通知, 并成一条录音通知 } from "@/lib/enterprise/recording/rec-notice";
@@ -48,63 +50,62 @@ import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall"; im
 import { 负责人被改过, 培育项目动过, 撤销公海话 } from "@/lib/enterprise/pool-undo-words";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 在事务里分公海项目们, type 分项目上下文, type 分项目们结果 } from "@/lib/enterprise/pool-assign-projects";
-import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或不做, 整批超上限, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 能进公海的阶段, 整批或不做, 整批超上限 } from "@/lib/project-core/db";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
-import { 公海按线拦, 公海领取按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 公海按线拦, 公海领取按线拦 } from "@/lib/biz-core/pool-line-guard";
 import { 回避的公海项目, 回避的公海客户, 回避分客户话, 对随带, 分配冷却, 记接手冷却, 接手冷却话, 领回避话们, 领回避回执 } from "@/lib/enterprise/pool-assign-avoid";
-import { 还原清掉的组员 } from "@/lib/project/pool-owner";
-import { 换负责人待办 } from "@/lib/project/carry-tasks";
-import { 读附言 } from "@/lib/enterprise/reject-reason";
-import { 占额度们, 通知待审批, 作废已放回, 算放回额度, type 放回额度, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人批准, 通知驳回, 通知没放成, 每日上限, 客户不在名下说明, 离开名下说明, 离开原主说明, 提交时负责人, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
+import { 还原清掉的组员 } from "@/lib/biz-core/pool-owner";
+import { 读附言 } from "@/lib/biz-core/reject-reason";
+import { 占额度们, 通知待审批, 作废已放回, 算放回额度, type 放回额度, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人批准, 通知驳回, 通知没放成, 每日上限, 客户不在名下说明, 离开名下说明, 离开原主说明, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap"; import { 提交时负责人 } from "@/lib/biz-core/release-cap-pending";
 import { 查完再写, 连着出错 } from "@/lib/check-then-write";
 import { 领取顺带 } from "@/lib/enterprise/claim-carry";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看不到但在公海 } from "@/lib/enterprise/pool-mine-gone";
-import { 有同事在推的客户, 同事在推不能放公海话, 同事在推项目说法, 订单项目说法 } from "@/lib/enterprise/colleague-projects";
-import { 交接中的客户 } from "@/lib/enterprise/handover-db";
-import { 客户验证中不能放公海 } from "@/lib/project/lead-verify-guard";
+import { 有同事在推的客户, 同事在推不能放公海话, 同事在推项目说法, 订单项目说法 } from "@/lib/colleague-projects";
+import { 交接中的客户 } from "@/lib/biz-core/handover-db";
+import { 客户验证中不能放公海 } from "@/lib/project-core/lead-verify-guard";
 import { Prisma } from "@/generated/prisma";
 import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 import { 客户退回前查联系方式, 退回号码种类表, 退回微信撞号, 退回写回微信, 记退回写回, type 微信写回痕 } from "@/lib/enterprise/return-contact-check";
-import { 还负责人 } from "@/lib/project/owner-write";
-import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育, 培育有低价话 } from "@/lib/project/nurture";
-import { 系统分配方式 } from "@/lib/project/proj-fields";
-import { 写项目公海捞取, 改项目分配方式 } from "@/lib/enterprise/pool-way";
-import { 写公海捞取, 还公海捞取前的客户分配, type 出公海原值 } from "@/lib/enterprise/customer-assign-way";
-import { 项目变了 } from "@/lib/enterprise/assign-write";
-import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 还负责人 } from "@/lib/project-core/owner-write";
+import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育, 培育有低价话 } from "@/lib/biz-core/nurture";
+import { 系统分配方式 } from "@/lib/biz-core/proj-fields";
+import { 写项目公海捞取, 改项目分配方式 } from "@/lib/biz-core/pool-way";
+import { 写公海捞取, 还公海捞取前的客户分配, type 出公海原值 } from "@/lib/biz-core/customer-assign-way";
+import { 项目变了 } from "@/lib/biz-core/assign-write";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 全公司查号, 首条撞的 } from "@/lib/enterprise/contact-dedupe";
 import { 名字钥匙, 查重领取找公海客户 } from "@/lib/enterprise/dedupe-claim-find";
-import { 认跟进方式 } from "@/lib/enterprise/dict";
+import { 认跟进方式 } from "@/lib/biz-core/dict";
 import { 规整沟通 } from "@/lib/project/wizard";
-import { 规则开着 } from "@/lib/enterprise/rules";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { 备退回判断, 记退回判断, 撤退回判断, 申请带的判断, 退回线索判断预告, type 退回判断预告, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";
 import { 恢复过要计数, 仍在项目公海的最晚一条, 记恢复分配, 退公海已分, 重建公海时刻, 预读恢复时段 } from "@/lib/enterprise/restore-count";
-import { 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
+import { 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/biz-core/lead-assign";
 import { 读挑人底子, 不设配额开着, 指定满额问题 } from "@/lib/enterprise/assign-eta";
-import { 找待用补位, 用掉补位 } from "@/lib/enterprise/invalid-makeup";
-import { 分配通知 } from "@/lib/enterprise/notice-sources"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
+import { 找待用补位, 用掉补位 } from "@/lib/biz-core/invalid-makeup";
+import { 分配通知 } from "@/lib/enterprise/notice-sources"; import { 挡缺手机号 } from "@/lib/biz-core/wa-need-phone";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
-import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
-import { 读客户状态, 项目的客户们, 原状态记到出公海痕, 存原状态, 读原状态, 写回出公海前状态, 写回进公海前状态 } from "@/lib/enterprise/cust-status-undo";
+import { 进出公海重算 } from "@/lib/biz-core/cust-status-auto-db";
+import { 读客户状态, 项目的客户们, 原状态记到出公海痕, 存原状态, 读原状态, 写回出公海前状态, 写回进公海前状态 } from "@/lib/biz-core/cust-status-undo";
 import {
   能查重领取, 不是市场成员查重领取话, 没撞上公海话, 查重领取作废, 查重领取换人, 最近的在推项目,
   查重领取候选们, 查重领取挑, 查重领取复核, 查重领取写照记, 查重领取理由, 候选挑不到为什么, 挑不到话, 查重领取记沟通, 查重领取口径, 撞上的联系人, 查重领取建线索项目, 认对接人, 落对接人, 发起人领不回, type 认好的对接人, type 录的对接人,
-} from "@/lib/enterprise/dedupe-claim"; import { 记成进程话 } from "@/lib/enterprise/follow-contact-gate-words";
+} from "@/lib/enterprise/dedupe-claim"; import { 记成进程话 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 落到渠道, 新数据渠道不行 } from "@/lib/enterprise/channel-main";
-import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
+import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/biz-core/market-assign-node";
 import type { 可选渠道 } from "@/components/ChannelPicker";
 
-import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 号码型名打码, 公海名打码 } from "@/lib/pool-phone-mask"; import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 号码型名打码, 公海名打码 } from "@/lib/pool-phone-mask"; import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
-import { 自动分配写时能用, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 自动分配写时能用, 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 查重领取回避, 查重领取方式问题, 指定领候选, 指定领问题, 指定领超了话, 指定的人还能接, 没指定成话, 请选接手人话, 规则没开话, 自动分配刚打开话, type 指定领框 } from "@/lib/enterprise/dedupe-claim-designate";
-import { 挑人理由话 } from "@/lib/enterprise/paid-assign"; import { 退回预告录音数 } from "@/lib/enterprise/recording/rec-count";
+import { 挑人理由话 } from "@/lib/biz-core/paid-assign"; import { 退回预告录音数 } from "@/lib/enterprise/recording/rec-count";
 import { 放回办结 } from "@/lib/enterprise/notice-settle";
 import { 重复咨询收回拦 } from "@/lib/enterprise/repeat-recall-block";
 export type 公海结果 = 公海动作结果;
@@ -433,7 +434,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   const 无效 = await 无效的(ids);
   const 原负责人的 = 不能领.size, 回避话 = await 领回避话们([...不能领].filter((x) => !无效.has(x)), me.id); // T-1085：放回过的那几位各自那一句带回页面
   for (const id of 无效) 不能领.add(id);
-  if (不能领.size && 不能领.size === new Set(ids).size) return { ok: false, error: 原负责人的 ? 原负责人不能领回提示 : 无效.size === 不能领.size && 无效.size > 1 ? `${((await 无效回执(无效, ids, "领")).无效说明 ?? "")}；${await 先恢复话(me)}` : `标了无效的客户不能领取，${await 先恢复话(me)}` };
+  if (不能领.size && 不能领.size === new Set(ids).size) return { ok: false, error: 原负责人的 ? 原负责人不能领回提示 : 无效.size === 不能领.size && 无效.size > 1 ? `${((await 无效回执(无效, ids, "领")).无效说明 ?? "")}；${await 先恢复话(me)}` : await 无效拒话("领取", [...无效][0], await 先恢复话(me)) };
   // E-926 二：领取也挡公海转回冷却（P-公海-04 只认最近一次放进公海的人，A 收回→B 领→B 放回→A 就领得回；冷却按名单挡）。
   // 本人领不算上级（经上级 = false，不然公海客户没有现负责人会被当成上级放行）；回避开关关了冷却照挡（冷却自己有开关）；先回收暂停（上面自领停）、再冷却
   let 冷却话: string | null = null;
@@ -673,7 +674,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   // 放在「只能分本线的」「移交中」两道之后（1212A-70i）：看不到的客户不能从这句提示里知道客户名
   const 跨线 = (await 客户跨线问题(给.id, 剩, prisma, org)) ?? (await 项目跨线问题(给.id, 剩项目, prisma, org));
   if (跨线) return { ok: false, error: 跨线 };
-  if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；${await 先恢复话(me)}` : `标了无效的客户不能分配，${await 先恢复话(me)}` };
+  if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；${await 先恢复话(me)}` : await 无效拒话("分配", [...无效][0], await 先恢复话(me)) };
   if ((回避.size || 冷.挡?.size) && !项目们.length && !剩.length) return { ok: false, error: [回避.size ? 回避分客户话(回避.size) : "", ...(ids.length > 1 ? [await 接手冷却话(冷.挡)] : new Set(冷.挡?.values()))].filter(Boolean).join("；") }; // 项目行的回避在 在事务里分公海项目们 里各说各的原因（挡）
   await 钉住老签约();
   // 恢复过的客户分配也计本月已分（E-666 七）：分配方式叫法、不设配额开着事务外读好（事务里读设置会等到超时），一起勾的项目行用同一份
@@ -1050,7 +1051,7 @@ async function 查重领取校验挑客户(类型: string, 值: string, me: Awai
   // 打开框就说清领不了的（交的时候 查重领取 照样再判）：分配方式用不了、移交中、标了无效
   const 不行 = (await 查重领取方式问题(me, !自动分配能用())) ?? (await 移交中不能领([挑.id], "领"));
   if (不行) return { ok: false as const, error: 不行 };
-  if ((await 无效的([挑.id])).size) return { ok: false as const, error: `标了无效的客户不能领取，${await 先恢复话(me)}` };
+  if ((await 无效的([挑.id])).size) return { ok: false as const, error: await 无效拒话("领取", 挑.id, await 先恢复话(me)) };
   return { ok: true as const, 挑, 号 };
 }
 
@@ -1128,7 +1129,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   if (!指定 && !自动分配能用()) return { ok: false, error: 请选接手人话 };
   const 不行 = (await 查重领取方式问题(me, !!指定)) ?? (await 移交中不能领([cid], "领"));
   if (不行) return { ok: false, error: 不行 };
-  if ((await 无效的([cid])).size) return { ok: false, error: `标了无效的客户不能领取，${await 先恢复话(me)}` };
+  if ((await 无效的([cid])).size) return { ok: false, error: await 无效拒话("领取", cid, await 先恢复话(me)) };
   // 对接人以这次录的为准：同名挂原人（不改原信息）、不同名在客户下新建（事务里建，挑不到人一起回滚）
   let 对接人: 认好的对接人 | null = null;
   if (新建) {
@@ -1205,6 +1206,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
           if (补位id && !挂.公海 && !(await 用掉补位(tx, 补位id, 记.id, 项目id))) throw new 查重领取换人(false);
           // 新建线索项目那条路：沟通是建项目带出的首条（M-公海-54）；领旧项目的不是
           沟通id = await 查重领取记沟通(tx, me.id, 项目id, 好, new Date(), 新建);
+          if (新建) await 来访口.记来访(tx, { customerId: cid, 渠道, at: new Date(), byUserId: me.id, entry: "查重领取", state: "公海", projectId: 项目id, followUpId: 沟通id || null }); // T-1629
         },
       });
       // 挑中的这位超了持有上限（M-公海-18）：整笔回滚，顺延下一位
@@ -1218,7 +1220,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
         底 = await 读挑人底子(候.人们, 候.月, 候.补位);
         continue;
       }
-      if (e instanceof 查重领取作废) return e.缺号 ?? { ok: false, error: (await 无效的([cid])).size ? `标了无效的客户不能领取，${await 先恢复话(me)}` : e.message };
+      if (e instanceof 查重领取作废) return e.缺号 ?? { ok: false, error: (await 无效的([cid])).size ? await 无效拒话("领取", cid, await 先恢复话(me)) : e.message };
       throw e;
     }
     const 人 = await prisma.user.findUnique({ where: { id: 谁 }, select: { name: true } });

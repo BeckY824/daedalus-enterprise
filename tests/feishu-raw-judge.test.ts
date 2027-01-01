@@ -1,6 +1,6 @@
 /** 有效沟通按聊天原文判（242-1）：附件里有聊天原文时，纪要字数不算、「聊天记录」附件不自动算有效；重算结果不变 */
 import { describe, it, expect } from "vitest";
-import { 无效沟通原因of, 去说话人, 有内容的沟通 } from "@/lib/enterprise/tri-state-quota";
+import { 无效沟通原因of, 去说话人, 有内容的沟通 } from "@/lib/biz-core/tri-state-quota";
 import { 北京日 } from "./helpers/beijing-date";
 import { 是聊天原文附件, 读聊天原文们 } from "@/lib/enterprise/feishu-raw-judge";
 

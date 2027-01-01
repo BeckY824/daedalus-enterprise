@@ -9,9 +9,9 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 公司自定日key, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 公司自定日key, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 算分配回复提示 } from "@/lib/enterprise/assign-reply-hint";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);

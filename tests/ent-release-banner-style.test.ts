@@ -8,7 +8,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 二次新建放行, 查重提示 } from "@/lib/enterprise/contact-format";
+import { 二次新建放行, 查重提示 } from "@/lib/biz-core/contact-format";
 
 const 根 = path.resolve(__dirname, "..");
 const 读 = (f: string) => fs.readFileSync(path.join(根, f), "utf8");

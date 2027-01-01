@@ -22,7 +22,7 @@ const 桩: Plugin = { name: "ui22", setup(b) {
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
   stub(/projects\/NewProjectFlow$/, "export default function F(){return null}");
@@ -52,7 +52,7 @@ beforeAll(async () => {
   签包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {ProjectSwitch} from '@/app/(app)/customers/[id]/ProjectZone';import ProjectStages from '@/app/(app)/projects/[id]/ProjectStages';
-    import {字典of} from '@/lib/project/stage-dict';
+    import {字典of} from '@/lib/project-core/stage-dict';
     const 典=字典of(true,{商机:['商机赢单赢得很长啊啊啊',null]});
     const 长=(i)=>'某某超长贸易进出口有限公司的长项目名称'+i;
     window.__render=(参)=>createRoot(document.getElementById('root')).render(<App><div id="box" style={{padding:'0 16px'}}>

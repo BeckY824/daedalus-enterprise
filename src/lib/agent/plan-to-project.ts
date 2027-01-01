@@ -6,25 +6,25 @@
  * 进行中 = 不在公海、没有结局。写权限同项目页改下一步（能改项目下一步时间：负责人本人且是业务角色）。
  * 时间一律按北京墙钟（D15），「现在」由调用方注入，不读宿主时区。只由 dashboard/apply.ts 的 add_plan 分支调。
  */
-import { 指纹 } from "@/lib/enterprise/follow-next-step";
-import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 指纹 } from "@/lib/biz-core/follow-next-step";
+import { 记卡记号 } from "@/lib/biz-core/ai-card-once";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只看换话 } from "@/lib/enterprise/permissions";
-import { 能改项目下一步时间 } from "@/lib/project/db";
-import { 计划内容列, 计划版of } from "@/lib/project/clash-plan";
-import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
-import { 解析下一步时间 } from "@/lib/project/next-step-time";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只看换话 } from "@/lib/biz-core/permissions";
+import { 能改项目下一步时间 } from "@/lib/biz-core/project-can";
+import { 计划内容列, 计划版of } from "@/lib/project-core/clash-plan";
+import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
+import { 解析下一步时间 } from "@/lib/project-core/next-step-time";
 import { 下一步不能早于今天 } from "@/lib/project/wizard";
 import { 空值符 } from "@/lib/empty-value";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 下一步文字上限 } from "@/lib/project/project-fields";
-import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
-import { 教练文字打码法 } from "@/lib/enterprise/name-mask";
+import { 下一步文字上限 } from "@/lib/project-core/project-fields";
+import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
+import { 公海码换回, 打码不能存话 } from "@/lib/biz-core/pool-mask-restore";
+import { 教练文字打码法 } from "@/lib/biz-core/name-mask";
 import { 下一步给看 } from "./plan-reschedule";
 import { AI计划卡来源, 下一步方式, 不核同刻, 拦同刻, 要核标题, 核同刻, 记同刻落点, 这张方式 } from "./plan-same-time";
 

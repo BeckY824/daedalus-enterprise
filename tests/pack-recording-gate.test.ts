@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import { 录音口of } from "@/packs/recording-gate";
 import { 能发主题 } from "@/packs/coach/lib/coach-topic";
 

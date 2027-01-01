@@ -1,7 +1,8 @@
 import type { Prisma } from "@/generated/prisma";
-import { 历史成交无合同的, 是历史成交无合同 } from "./system-created";
-import { 别币种们 } from "./contracts";
-import { 合同行排除of, 取带合同的项目们 } from "./contracts-sql";
+import { 历史成交无合同的, 是历史成交无合同 } from "@/lib/project-core/system-created";
+import { 别币种们 } from "@/lib/project-core/contracts";
+import { 合同行排除of, 取带合同的项目们 } from "@/lib/project-core/contracts-sql";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
 
 /**
  * 订单阶段的金额口径（客户 12-01 定；12-12 金额第一刀加「结算」一支，E-1250）：订单阶段按三支取数，互斥、先到先得：
@@ -113,9 +114,6 @@ export function 待核算数(p: 带金额的项目 & { amountPending?: boolean |
 export function 无合同单条件of(结算开: boolean): Prisma.ProjectWhereInput {
   return 结算开 ? { AND: [历史成交无合同的, { NOT: 订单取结算条件 }] } : 历史成交无合同的;
 }
-
-/** 取这几列就够订单展示金额用（select 里展开）。关着「财务管理」用它（没有结算三列 = 视同没有新列） */
-export const 订单金额列 = { phase: true, amount: true, currency: true, contractAmount: true, contractCurrency: true } as const;
 /** 合计用（合计金额）还要多取来源 */
 export const 合计金额列 = { ...订单金额列, source: true } as const;
 /** 结算三列：只在「财务管理」开着时放进 select */

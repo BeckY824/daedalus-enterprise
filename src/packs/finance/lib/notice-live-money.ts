@@ -7,9 +7,9 @@ import { 读项目, 读附件 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 已取消项目 } from "@/lib/project/finance-board/states";
+import { 已取消项目 } from "@/lib/biz-core/finance-states";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import type { 消息现况 } from "@/lib/enterprise/notice-live";
 import type { 现况条 } from "@/lib/enterprise/notice-live-ship";
 

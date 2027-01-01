@@ -1,11 +1,11 @@
 "use client";
 
-import TransferModal from "./TransferModal"; import HandoverWaiting from "../../customers/[id]/HandoverWaiting"; import { 发起项目移交 } from "../project-handover-actions"; import { 送出话, 移交中灰话, type 转法, type 项目移交行 } from "@/lib/enterprise/project-handover-text"; import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import TransferModal from "./TransferModal"; import HandoverWaiting from "../../customers/[id]/HandoverWaiting"; import { 发起项目移交 } from "../project-handover-actions"; import { 送出话, 移交中灰话, type 转法, type 项目移交行 } from "@/lib/biz-core/project-handover-text"; import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving"; import { 列表种of } from "@/lib/list-return";
 import PastedChatAsk from "@/components/PastedChatAsk"; import ReplyDraftBox from "@/components/ReplyDraftBox"; import { 像一段聊天, 要问聊天 } from "@/lib/enterprise/chat-shape";
-import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
-import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 记滚过 } from "@/components/scroll-fade"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
-import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/biz-core/finance-states";
+import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 记滚过 } from "@/components/scroll-fade"; import { 带录音话, 卡点字 } from "@/lib/biz-core/follow-contact-gate-words";
+import type { 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { 留落地话 } from "@/lib/landing-note";
 import { 位置文字, 换人文字, type 放回方式 } from "@/lib/project/node-log-text";
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
@@ -22,13 +22,13 @@ import { useMotionTheme } from "@/components/MotionTheme";
 import { 少动 } from "@/lib/reduced-motion";
 import { useConsequence } from "@/components/ConsequenceDialog"; import { 退回确认 } from "./node-back";
 import InvalidProofList from "@/components/InvalidProofList";
-import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
+import { 需附件的无效原因 } from "@/lib/biz-core/invalid-attach-texts";
 import { showUndo } from "@/components/UndoBar";
-import { 自动推进话of } from "@/lib/project/auto-advance-text";
-import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
+import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
+import { 不填项, 去不填, 未选占位 } from "@/lib/biz-core/dict-kinds";
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
-import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
-import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
+import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/project-core/pool-rules";
+import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/biz-core/required";
 import { 财务卡口, type 财务板块数据 } from "@/packs/project-cards";
 import { PageHead, CustomerLink } from "@/components/ui";
 import { useBusiness } from "@/lib/business-client";
@@ -40,94 +40,95 @@ import FollowMethodSelect, { InitiatorSelect, useFollowHabit, useFollowInitiator
 import { 对得上的方式, 方式对类型 } from "@/lib/follow-method";
 import { 外贸精简 } from "@/lib/business-config";
 import { 默认币种 } from "@/lib/currency";
-import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止结局, 下一步, 停在前阶段, 节点序号, 节点总数of, 原因上限, 要写原因, 字典of, 结局叫法, 是交付, 团队版字典, type 位置, type 阶段字典, 是阶段, 本套位置 } from "@/lib/project/nodes";
-import { 超时理由 } from "@/lib/project/timeout";
-import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止结局, 下一步, 停在前阶段, 节点序号, 节点总数of, 原因上限, 要写原因, 字典of, 结局叫法, 是交付, 团队版字典, type 位置, type 阶段字典, 是阶段, 本套位置 } from "@/lib/project-core/nodes";
+import { 超时理由 } from "@/lib/project-core/timeout";
+import { 短沟通话of } from "@/lib/biz-core/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import TimelineList, { ProcessDone, ContactPick, KindPick, PhoneGlance } from "./Timeline"; import { 记项目进程Action } from "../process-actions";
-import { 默认进程类型, 记为进程钮, 沟通提示, 进程提示, type 进程行, type 进程类型 } from "@/lib/project/process-note-words";
+import { 默认进程类型, 记为进程钮, 沟通提示, 进程提示, type 进程行, type 进程类型 } from "@/lib/project-core/process-note-words";
 import { 请拒绝提示 } from "@/lib/enterprise/refusal-ai-client"; import TalkRow from "./TalkRow"; import { useFollowResend } from "@/components/FollowAttachResend";
-import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
-import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
-import { 阶段与进程, 带流失细分, type 出口叫法改动 } from "@/lib/project/stage-dict";
-import { 有效线索节点, 缺有效沟通还差 } from "@/lib/project/stage-gates";
+import { 进公海理由显示 } from "@/lib/biz-core/tri-state-label";
+import { 阶段与进程, 带流失细分, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
+import { 有效线索节点, 缺有效沟通还差 } from "@/lib/biz-core/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 import type { 验证钟步 } from "@/lib/project/lead-verify-creator";
 import LeadVerifyPanel from "./LeadVerifyPanel";
 import { EndReasonModal, ReleaseReason, 放回原因不行 } from "./ReasonBoxes"; import ReasonClass from "@/components/ReasonClass"; import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate"; import type { 类别现状 } from "@/lib/enterprise/reason-class-edit";
-import { 历史待补详情提示 } from "@/lib/project/import-history";
+import { 历史待补详情提示 } from "@/lib/project-core/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
-import { NoReachField, useNoReach } from "@/components/NoReachField"; import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地回执 } from "./detail-note";
-import { useViewAs, 看别人时收, 项目只看 } from "./view-only"; import { useOwnEditWindow } from "./own-edit-window"; import NextStepFocus from "./NextStepFocus"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
-import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
+import { NoReachField, useNoReach } from "@/components/NoReachField"; import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地回执 } from "@/components/project/detail-note";
+import { useViewAs, 看别人时收, 项目只看 } from "./view-only"; import { useOwnEditWindow } from "./own-edit-window"; import NextStepFocus from "./NextStepFocus"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "@/components/project/ProjectFold";
+import { 卡名Provider, 客户详情卡点, 项目卡名 } from "@/components/project/card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { useFocusLoop } from "@/components/FocusLoop";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格, 去提成卡填底价, 开右栏格 } from "./ProjectFillRequired";
 import { CustomerReadonlyCard } from "./CustomerReadonlyCard";
 import { 填法表, 客户格, type 窗外去处, type 草稿们, type 已签收格 } from "@/lib/project/required-fill";
 import ProjectStages from "./ProjectStages";
-import 只显已填 from "./OnlyFilled";
+import 只显已填 from "@/components/project/OnlyFilled";
 import ProjectStarButton from "./ProjectStarButton";
 import { 两行, 等复核说法, 能项目转让, 项目转让灰话, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
-import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
+import { 合并桥, type 合并请求 } from "@/components/customer/merge-bridge";
 import AiWait from "@/components/AiWait"; import { useRecTimeText } from "@/components/FollowRec/use-rec-time"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, useRecShown, useFrec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是音频, 猜音频类型 } from "@/lib/attachment-rules"; import { 是原文件 } from "@/components/FollowRec/pending-original";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 import { clearJob, runJob } from "@/lib/ai-jobs";
-import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
+import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import AddressInput from "@/components/AddressInput";
-import { 线下拉选项, 建议业务线, 所在地提示 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 建议业务线, 所在地提示 } from "@/lib/biz-core/assign-line";
 import { useLineLock } from "@/components/use-line-lock";
-import { 拼地址, 企业级别, 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
+import { 拼地址, 企业级别, 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 级别星 } from "@/lib/enterprise/level-stars";
-import CommQuick from "@/app/(app)/customers/[id]/CommQuick";
+import CommQuick from "@/components/customer/CommQuick";
 import ReplyWindowInput, { type 回复两格 } from "@/components/ReplyWindowInput";
 import { 定时时刻格 } from "@/components/ScheduleAssignInput";
 import { 改定时分配, 取消定时分配, 定时分配现在分 } from "../../leads/schedule-actions";
-import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时刻, 客户在谁名下话 } from "@/lib/project/time-fields";
+import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时刻, 客户在谁名下话 } from "@/lib/project-core/time-fields";
 import type { 关着可开票格 } from "@/packs/project-cards"; import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
-import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
-import { 已开票撤回天数, type 已开票格 } from "@/lib/project/invoiced-words";
+import { 待核角标字, 待核角标说明 } from "@/lib/project-core/amount-pending-words";
+import { 已开票撤回天数, type 已开票格 } from "@/lib/project-core/invoiced-words";
 import StockWhere, { 备货下拉 } from "./StockWhere";
-import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
+import { 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/biz-core/proj-fields";
+import { 合同状态们, 默认运输中 } from "@/lib/project-core/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
-import { 文字格改动, 沟通正文改动 } from "@/lib/project/inline-edit"; import { 文字格看到的, type 刚存的 } from "@/lib/project/edit-seen";
-import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
-import { 钱格存法 } from "./money-cell";
-import { 折叠合同与财务 } from "@/lib/project/money-fold";
-import { 底价名, 结算底价名 } from "@/lib/project/settle-names";
+import { 文字格改动, 沟通正文改动 } from "@/lib/project-core/inline-edit"; import { 文字格看到的, type 刚存的 } from "@/lib/project-core/edit-seen";
+import ProjectInlineField, { type 编辑器参数 } from "@/components/project/ProjectInlineField";
+import { 钱格存法 } from "@/components/project/money-cell";
+import { 折叠合同与财务 } from "@/lib/project-core/money-fold";
+import { 底价名, 结算底价名 } from "@/lib/project-core/settle-names";
 import type { 结算格 } from "@/packs/project-cards";
-import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
-import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
-import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
+import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project-core/project-fields";
+import { 补默认钟点, 选择器取值 } from "@/lib/project-core/next-step-time";
+import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project-core/next-step-picker";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
-import { 预告话 as 预告话of, 项目退回说明, 领回话 } from "@/lib/enterprise/release-cap-words"; import ReturnJudgeField, { 能退回了, 收判断选项, 是判无效, type 单条判断 } from "./ReturnJudgeField"; import { 删除录音话, 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
-import { 问删项目, type 删除设定 } from "@/components/DeleteAsk"; import DeletePendingLine, { type 在途删除 } from "@/components/DeletePendingLine"; import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/wait-words"; import { useFillAdvance, 没推报错, 带已存, 取消推话, 补填首焦点, 滚到联系人, 点的是补联系方式 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 项目沟通须知, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
+import { 预告话 as 预告话of, 项目退回说明, 领回话 } from "@/lib/biz-core/release-cap-words"; import ReturnJudgeField, { 能退回了, 收判断选项, 是判无效, type 单条判断 } from "./ReturnJudgeField"; import { 删除录音话, 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
+import { 问删项目, type 删除设定 } from "@/components/DeleteAsk"; import DeletePendingLine, { type 在途删除 } from "@/components/DeletePendingLine"; import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project-core/wait-words"; import { useFillAdvance, 没推报错, 带已存, 取消推话, 补填首焦点, 滚到联系人, 点的是补联系方式 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 项目沟通须知, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
-import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "../BlockerPanel";
-import { 卡点类型们, 影响等级们, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
+import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "@/components/project/BlockerPanel";
+import { 卡点类型们, 影响等级们, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project-core/blocker-rules";
 import type { 附件 } from "@/lib/attachment-rules";
 import { 选沟通附件 as 选沟通附件框 } from "@/components/FollowAttachments";
-import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
-import { ContactAttachmentsButton } from "../../customers/[id]/ContactAttachments";
+import { 附件of, 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
+import { ContactAttachmentsButton } from "@/components/customer/ContactAttachments";
 import type { 提成卡 } from "@/packs/project-cards";
 import { CoachTopics, StartReviewButton, type 项目主题们 } from "@/packs/coach-cards";
 import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
 import { 合同卡落点 } from "./ProjectContractsCard";
-import { 发票卡落点 } from "@/lib/project/card-anchors";
-import type { 凭证卡数据 } from "@/lib/project/proof-card";
+import { 发票卡落点 } from "@/lib/project-core/card-anchors";
+import type { 凭证卡数据 } from "@/lib/biz-core/proof-card";
 import type { 合同卡数据 } from "@/lib/project/contract-card";
 import { ProjectAttachmentsCard, ProjectProfileCard, type 沟通附件组, type 项目画像 } from "./ProjectExtras";
-import { 词们, 对得上, 沟通字段, 卡点字段, 沟通来源, 能隐藏接手前 } from "@/lib/project/detail-search";
-import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { 沟通卡落点, 点评落点, 提成落点, 项目组落点, 验证落点, 交付落点 } from "@/lib/project/proof-card";
+import { 词们, 对得上, 沟通字段, 卡点字段, 沟通来源, 能隐藏接手前 } from "@/lib/project-core/detail-search";
+import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { 沟通卡落点, 点评落点, 提成落点, 项目组落点, 验证落点, 交付落点 } from "@/lib/biz-core/proof-card";
 import type { 已退款 } from "@/packs/project-cards";
 import type { 回款 } from "@/packs/project-cards";
 import ProjectRelate from "./ProjectRelate";
@@ -136,8 +137,8 @@ import { 问放弃 } from "@/lib/discard-ask";
 import { 有字 } from "@/lib/form-draft"; import { useListKeep } from "@/lib/list-keep";
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy"; import { 认动作错 } from "@/lib/action-error";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
-import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words"; import { 滚到并闪 } from "@/lib/flash"; import { 露出资料格, useReport资料缺 } from "@/lib/profile-row";
-import QuickDays from "@/components/QuickDays"; import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver"; import { 原约提示, 清掉约话, 带清约 } from "@/components/OldAppointment";
+import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project-core/lead-verify-words"; import { 滚到并闪 } from "@/lib/flash"; import { 露出资料格, useReport资料缺 } from "@/lib/profile-row";
+import QuickDays from "@/components/QuickDays"; import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver"; import { 原约提示, 清掉约话, 带清约 } from "@/components/OldAppointment";
 
 const { 有财务, ProjectContractsCard, ProjectPaymentsCard, ProjectAmountCard, FinanceSlots, 进程尾条, AcceptDayCell, ProjectCommissionCard, ProjectInvoiceCard, 摆金额总览卡, 预计成交行, 钱组行, 回款行, 已开票行 } = 财务卡口;
 
@@ -180,7 +181,7 @@ export type 项目详情 = {
   exceptionReason: string | null; exceptionCategory: string | null;
   /** 在项目公海里；能放公海 = 我是负责人且在线索 / 商机阶段；能领取 = 在公海里，且我不是原负责人（企业版按 pool-rules.ts） */
   pooled: boolean; 能放公海: boolean; 能领取: boolean;
-  /** 看的人就是当前负责人（沟通卡头「隐藏接手前」只给他，lib/project/detail-search.ts 能隐藏接手前） */
+  /** 看的人就是当前负责人（沟通卡头「隐藏接手前」只给他，lib/project-core/detail-search.ts 能隐藏接手前） */
   我是负责人?: boolean;
   /** 企业版原负责人领不回时那句话：领取按钮照样摆、灰着，悬停给这句；null = 不用灰 */
   领取不给: string | null;
@@ -366,7 +367,9 @@ export type 项目详情 = {
     /** 有效沟通二期（P-沟通-16）：判成无效，行上标「未计入」 */
     未计入?: 无效沟通原因;
     /** AI 复核后改判有效（T-0532）：行上挂「AI 复核」小标 */
-    AI算有效?: boolean }[];
+    AI算有效?: boolean;
+    /** 太短送了 AI 却没看成（T-1384）：「未计入」的悬浮另说一句 */
+    AI没看成?: boolean }[];
   members: 组员[];
   /** 企业版提成卡：不是企业版、我看不了（不是组长 / 组员 / 管理员 / 上级）= null，卡片不出 */
   提成: 提成卡 | null;
@@ -390,7 +393,7 @@ export type 项目详情 = {
   合同卡?: 合同卡数据;
   /** 金额第二刀 B2：发票卡 + 回款凭证 / 确认（凭证开着且有权看合同金额才有；关着不传） */
   凭证卡?: 凭证卡数据;
-  撤销原因门槛?: import("@/lib/enterprise/reason-text").原因门槛; // 原因填写开着时跟着 撤销确认入口 一起给
+  撤销原因门槛?: import("@/lib/biz-core/reason-text").原因门槛; // 原因填写开着时跟着 撤销确认入口 一起给
   撤销确认入口?: string[]; // 凭证关着、财务管理开着时，系统管理员能撤销的已确认回款 id（没有就不传）
 };
 
@@ -455,7 +458,7 @@ function 删除说明(n: 项目详情["删前清点"], 客户叫法: string, 进
 /**
  * 下拉里的去处：每个阶段的节点，加上这个阶段的「没走成」结局（订单阶段是成功交付和异常状态）。
  * 异常状态只在项目已经在订单阶段时出现，线索、商机阶段不给这个入口。
- * 往前只能一步（比现在多走超过一步的灰着），往后随便退——和 lib/project/nodes.ts 改节点问题 同一条规矩。
+ * 往前只能一步（比现在多走超过一步的灰着），往后随便退——和 lib/project-core/nodes.ts 改节点问题 同一条规矩。
  * 企业版（字典跨阶段不能退）：前面阶段的节点、结局都灰着；线索、商机阶段多列一条「→ 转商机 / → 赢单」，
  * 选它 = 进下一阶段第一个节点（和直接选那个节点一样），让「线索只能流失或转商机、商机只能流失或赢单」在下拉里看得见
  */
@@ -2973,7 +2976,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
   const 解析中 = Boolean(解析 && !解析.结果 && !解析.出错);
   const 任务键 = `project-followup-parse:${p.id}`;
   /** 解析途中弹窗关了 / 又点了一次：旧的那轮回来不许再往格子里填 */
-  const 这一次 = useRef(0);
+  const 这一次 = useRef(0), 卡号 = useRef<string>(undefined); // 麦麦整理原稿的卡号（T-1830）
   const 关 = () => {
     这一次.current++;
     clearJob(任务键);
@@ -3001,7 +3004,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     }
     if (轮 !== 这一次.current) return;
     if (!r.ok) return set解析({ 起, 出错: r.error });
-    const 填 = 项目沟通预填(r.draft, 能选类型.map((t) => t.value));
+    卡号.current = r.卡号; const 填 = 项目沟通预填(r.draft, 能选类型.map((t) => t.value));
     // AI 认不出方式（回 OTHER）：留着现在的（个人习惯 / 默认），不改成「其他」
     if (填.type && 填.type !== "OTHER") { setType(填.type); setMethod(null); 人改过方式.current = true; }
     // 从内容框整理的：原话挪进 AI 录入那一框留着；等的时候人又改了内容就不盖
@@ -3114,8 +3117,8 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     // 发版后老页面交的（lib/stale-deploy.ts）：填的字一直在存草稿，刷新后点开接着填；截图录音存不进来，说一句
     const 报错 = (话: string | null) => set交错(顺.收错(话) ? null : 话 === 刷新再提交话 ? `${话}（${附件们.length ? "填的字刷新后还在，截图 / 录音要重新选" : "填的内容刷新后还在"}）` : 话);
     const ok = await 跑(async () => (回.r = await 记项目沟通Action(p.id, 售后
-      ? 沟通.带号({ 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, 售后回访: true, ...(摆下次回访 && 下次回访 ? { 下次回访 } : {}), ...带人 }, 附)
-      : { ...沟通.带号({ ...顺.入参(), 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}), ...(摆联系人 && 联系人 !== (主联?.id ?? null) ? { 额外: { contactId: 联系人 } } : {}), ...带人 }, 附), ...(p.组员记沟通 ? {} : { 下一步版: 开时版.版 }) }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错, 不刷新: 附件们.length > 0 });
+      ? 沟通.带号({ 卡号: 卡号.current, 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, 售后回访: true, ...(摆下次回访 && 下次回访 ? { 下次回访 } : {}), ...带人 }, 附)
+      : { ...沟通.带号({ ...顺.入参(), 卡号: 卡号.current, 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}), ...(摆联系人 && 联系人 !== (主联?.id ?? null) ? { 额外: { contactId: 联系人 } } : {}), ...带人 }, 附), ...(p.组员记沟通 ? {} : { 下一步版: 开时版.版 }) }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错, 不刷新: 附件们.length > 0 });
     const r = 回.r; if (r) 问.收(r, 点的人);
     if (ok && r?.ok) {
       存后换版(p.id, 开时版.页面的, r);

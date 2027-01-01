@@ -1,7 +1,7 @@
 /**
  * T-0759 甲单（含 T-0766、T-0783 项目详情两格）：别线公海里自己的项目打得开，沟通按记录人给。
  * 项目不在公海、客户在别线公海：负责人和上级四路都停在项目页；本人写的沟通给正文、号码打码，别人写的只给条数和最近时间；联系人、别人的附件不给。
- * 项目自己在别线公海、客户不在：只给项目名、客户名。90 天回避优先于「自己写的」。判定表见 src/lib/enterprise/pool-line-scope.ts
+ * 项目自己在别线公海、客户不在：只给项目名、客户名。90 天回避优先于「自己写的」。判定表见 src/lib/biz-core/pool-line-scope.ts
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import fs from "node:fs";
@@ -35,28 +35,28 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 项目页去向, 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import PoolLineReadonly from "@/app/(app)/customers/[id]/PoolLineReadonly";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { 编辑项目, 记项目沟通Action, 改项目节点, 看板补必填料 } from "@/app/(app)/projects/actions";
 import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
 import { 认父记录 } from "@/app/api/attachments/access";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { loadCustomerFeed, loadFollowHistory, readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
-import { 判沟通档, 沟通给看档, 项目给看档 } from "@/lib/enterprise/pool-line-scope";
+import { 判沟通档, 沟通给看档, 项目给看档 } from "@/lib/biz-core/pool-line-scope";
 import { 我写的沟通 } from "@/lib/enterprise/pool-line-own-talk";
 import { 项目行地址 } from "@/lib/project/customer-detail-href";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 读客户历史, 读项目历史, 读项目历史们 } from "@/app/(app)/customers/[id]/history-actions";
 import { 历史入口摘要, 给明细的项目 } from "@/app/(app)/customers/[id]/history-pool-line";
 import { 列表最近一句们, 客户页沟通两样, 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import { 项目合并单们 } from "@/app/(app)/customers/merge-actions";
-import { 项目单 } from "@/lib/enterprise/project-merge-guard";
+import { 项目单 } from "@/lib/biz-core/project-merge-guard";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
@@ -65,12 +65,12 @@ import { 读项目列表, 读名单项目 } from "@/lib/project/list";
 import { 附件文件 } from "@/lib/attachments";
 import { GET as 取附件, HEAD as 探附件, DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";
 import { GET as 列附件口 } from "@/app/api/attachments/route";
-import { 字典of } from "@/lib/project/stage-dict";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 字典of } from "@/lib/project-core/stage-dict";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 项目菜单项们 } from "@/app/(app)/projects/[id]/project-menu";
-import { 客户在公海项目不单领提示, 无效客户项目不能转提示 } from "@/lib/enterprise/pool-rules";
+import { 客户在公海项目不单领提示, 无效客户项目不能转提示 } from "@/lib/project-core/pool-rules";
 
 const 此刻 = new Date(1_700_000_000_000); // 注入的固定时钟
 const 老板 = "t0759_boss", 内管 = "t0759_mgr_in", 内销 = "t0759_in", 旁人 = "t0759_in2", 组员 = "t0759_member", 大管 = "t0759_mgr_top", 外管 = "t0759_mgr_out", 外销 = "t0759_out";

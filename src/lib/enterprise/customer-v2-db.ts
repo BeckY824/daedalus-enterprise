@@ -8,20 +8,20 @@
  *   联系人挂靠回填 —— 每位联系人的主客户补一行 ContactCustomer（2026-10-29 P13：联系人能挂多位客户）
  *   客户的联系人们 / 联系人另挂 —— 客户页联系人卡：挂靠到这位的那几位；主客户是这位的另外还挂在哪（主客户是这位的照旧跟客户一起取）
  */
-import type { Prisma } from "@/generated/prisma"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import type { Prisma } from "@/generated/prisma"; import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 同事的客户 } from "@/lib/team-scope";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 有规矩 } from "@/lib/house-rules";
-import { 企业字典, 页面字典 } from "./dict";
+import { 企业字典, 页面字典 } from "@/lib/biz-core/dict";
 import { 号码归属地 } from "./phone-region";
-import { 认号码种类, 验一行号码, 老三格, 内置号码种类, 已去掉的号码种类, 自定种类前缀, 每人最多号码, 另一头, 联系人号查重键, type 号码种类 } from "./customer-v2";
-import { 内置号码叫法 } from "./dict-kinds";
+import { 认号码种类, 验一行号码, 老三格, 内置号码种类, 已去掉的号码种类, 自定种类前缀, 每人最多号码, 另一头, 联系人号查重键, type 号码种类 } from "@/lib/biz-core/customer-v2";
+import { 内置号码叫法 } from "@/lib/biz-core/dict-kinds";
 import { 默认号排前, 是默认号 } from "./default-number";
-import { 清微信 } from "./contact-format";
+import { 清微信 } from "@/lib/biz-core/contact-format";
 
-import { 客户显名, 显名列 } from "./customer-title";
-import { 公海名打码 } from "./phone-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 // ---------- 级别 D → C ----------
 
 export const 级别改过记号键 = "entCust.levelD2C";

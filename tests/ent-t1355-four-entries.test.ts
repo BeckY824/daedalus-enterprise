@@ -11,7 +11,7 @@ import { dayjs } from "@/lib/utils";
 
 const mocks = vi.hoisted(() => ({ 模型次数: 0, 推进调用: 0, 模型中: null as null | (() => Promise<void>), 当前人: { id: "", name: "", role: "SALES" } }));
 const 开关 = new Map<string, boolean>();
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 视图中跳过: async () => false, 视图拒绝响应: async () => null }));
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 视图中跳过: async () => false, 视图拒绝响应: async () => null }));
 vi.mock("@/lib/capability-store", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 读能力开关: (k: string) => 开关.get(k) }));
 vi.mock("@/lib/business", async (orig) => {
   const m = await orig<typeof import("@/lib/business")>();
@@ -21,7 +21,7 @@ vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => true,
   chatJSON: async () => { mocks.模型次数++; await mocks.模型中?.(); return { 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "预算批下来了" }] }; },
 }));
-vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
+vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 按必填推进详: async () => { mocks.推进调用++; return { 到: ["编的下一节点"] }; } }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => mocks.当前人, requireUser: async () => mocks.当前人 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -103,12 +103,13 @@ describe.each(入口们)("%s", (_, 记) => {
     expect((await 撤回画像卡(甲, { projectId: 项目, 号: r.已填!.号 })).ok).toBe(true);
     expect(await 预算()).toBeNull();
   });
-  it("同一条沟通重试：只填一次、最多推一格", async () => {
+  // T-0662 口径变了：企业版常规自动只填不代推，推进次数是 0
+  it("同一条沟通重试：只填一次、不代推", async () => {
     const n = await 记完(记);
     带号(n);
     await Promise.all([调(n), 调(n)]);
     await 调(n);
-    expect(mocks.推进调用).toBe(1);
+    expect(mocks.推进调用).toBe(0);
     expect(await prisma.auditLog.count({ where: { action: "ai_apply", summary: { startsWith: "AI 按沟通自动填入" } } })).toBe(1);
   });
   it("开关关着：不填不推", async () => {

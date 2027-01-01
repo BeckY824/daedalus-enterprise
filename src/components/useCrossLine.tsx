@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { 转走项目预览 } from "@/lib/carry-over";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 import type { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import CrossLineConfirm, { type 线确认结果 } from "./CrossLineConfirm";
 

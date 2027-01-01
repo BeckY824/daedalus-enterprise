@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -26,7 +27,7 @@ const plugin: Plugin = { name: "contact-v2-boundaries", setup(b) {
         {contactId:'p1',name:'张三',customerId:'k1',customerName:'甲公司'.repeat(8),同事:'销售',kind:'phone',value:'13900000001'},
         {contactId:null,name:null,customerId:null,customerName:null,同事:'销售B',kind:'email',value:'a@x.com'}]};};
   `);
-  stub(/^\.\/number-actions$/, "export const 从回收站捞回=async(类型,值)=>{window.__捞={类型,值};return {ok:true,提示:'已捞回',已不在:false,查:{}}};export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
+  stub(/(^\.\/|customers\/)number-actions$/, "export const 从回收站捞回=async(类型,值)=>{window.__捞={类型,值};return {ok:true,提示:'已捞回',已不在:false,查:{}}};export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/^\.\/contact-link-actions$/, `
     const 记=(名)=>async(...a)=>{(window.__挂=window.__挂||[]).push([名,...a]);return {ok:true}};
     export const 挂到客户=记('挂'),改挂靠说明=记('说明'),解除挂靠=记('解除'),换主客户=记('换'),设为主号=记('主号');
@@ -314,8 +315,7 @@ it("挂靠一段：挂来的摆主客户和说明、能解除不能换；自家�
 
     // 挂到别的客户：挑一位、填说明
     await 自家.getByRole("button", { name: "关联到别的客户" }).click();
-    await 自家.getByRole("combobox").click();
-    await page.locator(".ant-select-item-option", { hasText: "别的客户" }).click();
+    await 选到(page, 自家.getByRole("combobox"), "别的客户");
     await 自家.getByLabel("在那位客户那边的职务").fill("顾问");
     await 自家.getByRole("button", { name: /^关\s?联$/ }).click();
     await page.waitForFunction(() => (window as unknown as { __挂: unknown[] }).__挂.length === 2);
@@ -333,7 +333,7 @@ it("企业版「职务」：下拉给字典 19 项（打字筛）、选得上；
     expect(await 项.first().innerText()).toBe("董事长");
     // 下拉是虚拟列表，只渲染看得见的几行：打字筛到最后一项，证明 19 项都在
     await 格.fill("场馆");
-    await page.locator(".ant-select-item-option", { hasText: "场馆经理" }).click();
+    await 选到(page, 格, "场馆经理");
     expect(await 格.inputValue()).toBe("场馆经理");
     // 手填字典外的叫法，提交时原样带上
     await 格.fill("外聘顾问");
@@ -397,8 +397,7 @@ it("D3 · M4-c 组头「⋯」：挂到别的客户 / 换主客户收进菜单�
     expect(await 自家.getByRole("alert").innerText()).toBe("先挑一位客户");
     expect(await 自家.locator(".ant-select-status-error").count()).toBe(1);
     expect(await page.evaluate(() => (window as unknown as { __挂?: unknown[] }).__挂 ?? [])).toEqual([]);
-    await 自家.getByRole("combobox").click();
-    await page.locator(".ant-select-item-option", { hasText: "别的客户" }).click();
+    await 选到(page, 自家.getByRole("combobox"), "别的客户");
     expect(await 自家.getByRole("alert").count()).toBe(0);
     await 自家.getByLabel("在那位客户那边的职务").fill("顾问");
     await 自家.getByRole("button", { name: /^关\s?联$/ }).click();

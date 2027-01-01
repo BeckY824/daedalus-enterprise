@@ -49,15 +49,15 @@ vi.mock("@/lib/enterprise/recording/rec-store", async (原) => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 录音进度, 录音点评开关键, 停用成员录音, 忘掉存储情况, 我的录音草稿, 没发出的录音数, 传完 as 传完库, 存录音草稿 } from "@/lib/enterprise/recording/rec-db";
 import { 删主题的录音文件 } from "@/lib/enterprise/recording/rec-read";
 import { 清理一轮 } from "@/lib/enterprise/recording/rec-housekeep";
 import { 还原收着的录音 } from "@/lib/enterprise/recording/rec-restore";
 import { 录音根, 录音目录 } from "@/lib/enterprise/recording/rec-store";
-import { 放弃没发出的录音, 进公海关主题 } from "@/lib/project/pool-owner";
+import { 放弃没发出的录音, 进公海关主题 } from "@/lib/biz-core/pool-owner";
 import { 录音整理好了通知 } from "@/lib/enterprise/notice-sources";
 import { 超时录音收起通知 } from "@/lib/enterprise/recording/rec-notice";
 import { 读转写设置 } from "@/lib/enterprise/recording/rec-asr-settings";

@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { 读最近客户 } from "@/lib/recent-customers";
-import type { 搜到的一条 } from "../global-search";
+import type { 搜到的一条 } from "@/actions/global-search";
 
 const 不听 = () => () => {};
 

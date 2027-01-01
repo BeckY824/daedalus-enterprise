@@ -14,15 +14,15 @@
  * 超时回收、离职交接、导入、撤销、跟着客户 / 项目一起进公海的、建项目向导「公海捞取」（分配放行）不走这里。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 像账号名, 要手机号话 } from "./at-name";
+import { 像账号名, 要手机号话 } from "@/lib/at-name";
 import { 看全部 } from "@/lib/team-scope";
 import type { Actor } from "@/lib/audit";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 清微信 } from "./contact-format";
+import { 清微信 } from "@/lib/biz-core/contact-format";
 import { 联系人查重 } from "./contact-dedupe";
-import { 联系人号查重键 } from "./customer-v2";
+import { 联系人号查重键 } from "@/lib/biz-core/customer-v2";
 import { 联系方式文, 记联系号码改动 } from "./contact-change-log";
-import { 验一行号码, 内置号码种类, 自定种类前缀, type 号码种类 } from "./customer-v2";
+import { 验一行号码, 内置号码种类, 自定种类前缀, type 号码种类 } from "@/lib/biz-core/customer-v2";
 import { 号码种类表, 种类叫法, 联系人号码们 } from "./customer-v2-db";
 
 type 库 = Pick<Prisma.TransactionClient, "customer" | "project">;

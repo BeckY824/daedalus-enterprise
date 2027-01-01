@@ -27,7 +27,7 @@ import type { Suggestion } from "@/app/(app)/dashboard/HomeChat";
 import type HomeChatType from "@/app/(app)/dashboard/HomeChat";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
-import { 认页面 } from "@/lib/ai-context-page";
+import { 认页面 } from "@/lib/enterprise/ai-context-page";
 import { 订阅页面行, 读页面行, 读详情名 } from "@/lib/page-rows";
 import { useThread } from "@/lib/home-thread";
 import { useRunningKey } from "@/lib/ai-jobs";

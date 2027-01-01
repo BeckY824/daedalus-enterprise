@@ -1,6 +1,6 @@
 import { 分片 } from "@/lib/sql-chunk"; import { 认名称条件, 各关联, 项目下的客户关联 } from "./name-conditions";
 import { 端口 } from "@/packs/agent-ports";
-import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
+import { 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
 import { 非历史创建人账号 } from "@/lib/pool";
 import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
 /**
@@ -38,10 +38,10 @@ import {
   FOLLOW_METHODS,
   FOLLOW_RECORD_STATUSES,
 } from "../constants";
-import { 同名们, 后售培育名 } from "../project/stage-dict"; import { 步存名们, 步存名含, 步认不出话 } from "../project/lead-verify-words";
-import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
-import { 项目画像项, 字典定义 } from "../enterprise/dict-kinds";
-import { 不算补建, 不进统计, 历史分析留痕人 } from "../project/system-created";
+import { 同名们, 后售培育名 } from "@/lib/project-core/stage-dict"; import { 步存名们, 步存名含, 步认不出话 } from "@/lib/project-core/lead-verify-words";
+import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz-core/pool-word";
+import { 项目画像项, 字典定义 } from "@/lib/biz-core/dict-kinds";
+import { 不算补建, 不进统计, 历史分析留痕人 } from "../project-core/system-created";
 import { 解JSON } from "./parse-json";
 
 /* ---------- 字段白名单 ---------- */
@@ -1050,7 +1050,7 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
 /**
  * 项目表按「创建时间」筛 = 问的是「新建了多少」（11-17 复盘第 9 类）：补零项目客户补建的潜客培育项目
  * （creatorId = 补建创建人，createdAt 记客户建档时间）、历史沟通分析回填的（source = 历史分析来源）不是这段时间新建的，
- * 同数据页 / 首页卡「本月新增」一样排掉（lib/project/system-created.ts 的 不算补建）。不带创建时间的（现在一共多少）照旧全算
+ * 同数据页 / 首页卡「本月新增」一样排掉（lib/project-core/system-created.ts 的 不算补建）。不带创建时间的（现在一共多少）照旧全算
  */
 export function 按新建数项目(s: 查询规格, b?: BusinessConfig): boolean {
   return s.表 === "项目" && s.条件.some((c) => 认字段(s.表, c.字段, b).列 === "createdAt");

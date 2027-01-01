@@ -8,14 +8,14 @@ import { defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { getSetting } from "@/lib/settings";
 import { 带钩写 } from "@/lib/check-then-write";
-import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
-import { 是交付 } from "@/lib/project/stage-dict";
+import { 能往项目记沟通, 核售后回访 } from "@/lib/biz-core/follow-needs-project";
+import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 能力 } from "@/lib/capability";
-import { 是录音编号 } from "./rec-words";
-import { 沟通录音开关键 } from "./follow-rec-list";
-import type { 组织 } from "./org-core";
-import type { 谁 } from "./permissions";
-import type { 沟通附件 } from "./tri-state-quota";
+import { 是录音编号 } from "@/lib/biz-core/rec-words";
+import { 沟通录音开关键 } from "@/lib/follow-rec-list";
+import type { 组织 } from "@/lib/project-core/org-core";
+import type { 谁 } from "@/lib/biz-core/permissions";
+import type { 沟通附件 } from "@/lib/biz-core/tri-state-quota";
 
 export { 沟通录音开关键 };
 export async function 沟通录音开着(): Promise<boolean> {

@@ -67,9 +67,9 @@ vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 看全部 } from "@/lib/team-scope";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota, consumeAiQuota, AI_LIMIT } from "@/lib/ai-quota";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
@@ -81,9 +81,9 @@ import { 转写一轮, 清转写内存, 大文件交法键, 读任务们, 拼全
 import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败, 上次测试键 } from "@/lib/enterprise/recording/rec-asr-settings";
 import { 通道错, 请求体上限字节, type 转写通道, type 提交输入, type 查询结果 } from "@/lib/enterprise/asr/channel";
 import { 腾讯云通道 } from "@/lib/enterprise/asr/tencent";
-import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
-import { 入账, 冻结, 结算 } from "@/lib/enterprise/credit";
-import { 改月上限 } from "@/lib/enterprise/credit-cap";
+import { 清授权缓存 } from "@/lib/biz-core/credit-meter";
+import { 入账, 冻结, 结算 } from "@/lib/biz-core/credit";
+import { 改月上限 } from "@/lib/biz-core/credit-cap";
 import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
 import { 签取文件地址 } from "@/lib/enterprise/recording/rec-sign";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
@@ -664,6 +664,12 @@ describe("设置「语音转文字」", () => {
     expect(r).toMatchObject({ ok: true, 重试了: 1, 跳过: 1 });
     expect((await 行(好)).status).toBe("转写中");
     expect((await 行(坏)).status).toBe("整理失败");
+    // T-1816：录的人关了「能用教练」，管理员重试也不再转写
+    await raw.entCoachRecording.update({ where: { id: 好 }, data: { status: "整理失败" } });
+    await raw.entMember.update({ where: { userId: (await 行(好)).authorId }, data: { canCoach: false } });
+    忘掉企业版范围();
+    expect(await 重试转写失败(我("老板"))).toMatchObject({ ok: true, 重试了: 0, 跳过: 2 });
+    expect((await 行(好)).status).toBe("整理失败");
   });
 
   it.skipIf(!有ffmpeg)("测试连接：两条路都测（假通道）；没配地址的签名地址那条写为什么；样例测完删；结果存起来", async () => {

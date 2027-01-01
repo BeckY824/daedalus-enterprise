@@ -5,10 +5,10 @@
 import { prisma } from "@/lib/prisma";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 负责人显示名 } from "@/lib/pool";
-import { 在公海的客户们, 公海名打码 } from "./phone-mask";
-import { 别线公海客户们 } from "./pool-line-view";
-import type { 谁 } from "./permissions";
-import { 名字打码器 } from "./name-mask";
+import { 在公海的客户们, 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
+import type { 谁 } from "@/lib/biz-core/permissions";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 
 const 按钮宽 = 34;
 /**

@@ -43,9 +43,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 盯夜扫任务, 重置夜扫连败 } from "@/lib/telemetry/job-error";
 import { 三态夜扫, 三态扫过键, 夜扫回海批 } from "@/lib/enterprise/tri-state-db";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 
 const 记 = vi.hoisted(() => ({ 行: [] as Record<string, unknown>[] }));
 vi.mock("@/lib/telemetry/store", async (原) => ({ ...(await 原<object>()), 遥测开着: () => true, 写一条: (x: Record<string, unknown>) => { 记.行.push(x); return true; } }));

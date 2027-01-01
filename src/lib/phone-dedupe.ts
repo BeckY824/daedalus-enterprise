@@ -12,7 +12,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { getSetting, setSetting } from "./settings";
 import { 主号, 号键, 号键替换 } from "./phone";
-import { 视图中跳过 } from "./enterprise/view-as";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 分段查 } from "./sql-chunk";
 
 const 键 = "phone.extKeptSince";

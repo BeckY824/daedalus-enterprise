@@ -1,6 +1,6 @@
 "use client";
 
-import { 钻链 } from "@/app/(app)/overview/multi-drill";
+import { 钻链 } from "@/components/overview/multi-drill";
 import { RightOutlined } from "@/components/icons";
 import { useOptimistic, useTransition } from "react";
 import { useNavGo } from "@/lib/nav-pending";
@@ -19,12 +19,12 @@ import {
 import type { 缺沟通 } from "@/lib/project/review-extras";
 import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
-import { 沟通按天, 有字 } from "@/lib/project/talk-days";
+import { 沟通按天, 有字 } from "@/lib/project-core/talk-days";
 import { 项目名另写 } from "@/packs/board/lib/board-todos";
 import { TalkKindSwitch } from "@/packs/board/ui/overview/BoardTopics";
 import FilterSelect from "@/components/FilterSelect";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
-import { usePendingParams } from "@/app/(app)/overview/pending-params";
+import { usePendingParams } from "@/components/overview/pending-params";
 
 /**
  * 复盘页「沟通」页签（P7 U-复盘-01；11-01 参考复盘稿融合改成时间线）：这一圈负责人的项目上记的跟进（谁记的都算：11-03 C6-2 推翻了 11-02「别人记的不算」，换负责人后前任记的跟着项目走；首页 AI 的「跟进次数」只数本人记的，口径不同），时间倒序。

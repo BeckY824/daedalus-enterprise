@@ -6,9 +6,9 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 条线范围of } from "@/lib/enterprise/line-viewer";
-import { 能转让客户, type 谁 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 条线范围of } from "@/lib/biz-core/line-viewer";
+import { 能转让客户, type 谁 } from "@/lib/biz-core/permissions";
 
 /**
  * 只认「条线总管理 + 负责人在他的转让名单里（条线范围of 转让人们：本人、实线下属、本线成员；别线虚线下属不在）+ 能转让客户 过」的那几位，

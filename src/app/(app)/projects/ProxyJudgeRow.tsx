@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Modal } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import type { 已传凭证 } from "@/components/InvalidProofUpload";
-import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
+import { 凭证无效话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-texts";
 import { useReasonGate } from "@/components/ReasonWriteGate";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 线索代判Action } from "./actions";

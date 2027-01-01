@@ -2,8 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 分错线页 } from "@/lib/enterprise/line-fix-core";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 分错线页 } from "@/lib/biz-core/line-fix-core";
 import { 能报分错线, 提交分错线, 撤回分错线, 同意分错线, 退回分错线, type 可报, type 结果 } from "@/lib/enterprise/line-fix";
 
 /** 分错业务线的四个动作（T-0435）：规矩、日志、通知都在 lib/enterprise/line-fix.ts；这里只取身份、拦切换视角、刷新 */

@@ -45,11 +45,11 @@ import { 待确认的交接, 确认交接, 撤回交接, 拒收交接, 改接手
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 挂起移交作废, 移交作废键, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
-import { 自动掉公海 } from "@/lib/pool-db";
+import { 自动掉公海 } from "@/lib/enterprise/pool-db";
 import { 公海超时收回 } from "@/lib/project/db";
 import { 单项目客户跟进公海 } from "@/lib/enterprise/pool-link";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
@@ -613,7 +613,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     let 撞了 = false;
     撞车.读完后 = async () => {
       撞了 = true;
-      await prisma.entHandover.update({ where: { id: h.id }, data: { status: "已确认", doneById: 接手.id, doneAt: new Date() } });
+      await prisma.entHandover.update({ where: { id: h.id }, data: { status: "已确认", doneById: 接手.id, doneAt: vi.getMockedSystemTime()! } });
     };
     expect(await 过了(h, 7 * 天 + 60_000)).toBe(0);
     expect(撞了).toBe(true);

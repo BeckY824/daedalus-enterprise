@@ -30,13 +30,13 @@ import { prisma } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
-import { 项目链接们, 改直达链接们, 补项目去, 项目页地址 } from "@/lib/project/customer-detail-direct";
-import { 读我的通知 } from "@/app/(app)/notice-actions";
+import { 改直达链接们, 补项目去 } from "@/lib/project/customer-detail-direct"; import { 项目链接们, 项目页地址 } from "@/lib/biz-core/project-links";
+import { 读我的通知 } from "@/actions/notice-actions";
 import { 缺沟通of } from "@/packs/board/lib/review-extras-db";
-import { 读项目收藏, 项目收藏键 } from "@/lib/favorites";
+import { 读项目收藏, 项目收藏键 } from "@/lib/enterprise/favorites";
 import { 项目名单数据 } from "@/app/(app)/@pane/roster-data";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

@@ -7,12 +7,12 @@ import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 入账, 余额, 冻结, 对账 } from "@/lib/enterprise/credit";
-import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
+import { 入账, 余额, 冻结, 对账 } from "@/lib/biz-core/credit";
+import { 清授权缓存 } from "@/lib/biz-core/credit-meter";
 import { 重置模型探测 } from "@/lib/llm";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { setSetting } from "@/lib/settings";
-import { 点数配置键 } from "@/lib/enterprise/credit-meter";
+import { 点数配置键 } from "@/lib/biz-core/credit-meter";
 
 let 授权态: 授权状态 = { 状态: "缺失", 原因: "x" };
 const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: new Date().toISOString(), ...改 });
@@ -30,7 +30,7 @@ vi.mock("@/lib/business", async () => {
   const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
   return { getBusiness: async () => (业务.次数++, { ...DEFAULT_BUSINESS, projectMode: 业务.项目模式 }) };
 });
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/view-as")>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/biz-core/view-as")>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
 const 频控 = vi.hoisted(() => ({ 等: null as number | null }));
 vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => 频控.等 }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
@@ -235,7 +235,7 @@ describe("点数不足 / 重复请求", () => {
     expect(await 余额()).toBe(85);
     // 原笔收口后就不是重复了：已收口 → 请求号错，也不调模型
     const h = await prisma.entCreditHold.findFirstOrThrow();
-    const { 退回 } = await import("@/lib/enterprise/credit");
+    const { 退回 } = await import("@/lib/biz-core/credit");
     await 退回(h.id, "测试");
     const r2 = await 问({ questionId: "q-dupe-0001" });
     expect(r2.事件[0]).toMatchObject({ type: "result", ok: false });

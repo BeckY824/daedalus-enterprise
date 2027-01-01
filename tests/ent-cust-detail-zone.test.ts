@@ -24,12 +24,12 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => null }));
 
 import type { ReactElement } from "react";
-import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
+import { 沟通都不能记话 } from "@/lib/project-core/follow-needs-project-text";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 只看某人键 } from "@/lib/project-core/org-core";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import type { 项目区数据 } from "@/app/(app)/customers/[id]/ProjectZone";
@@ -37,7 +37,7 @@ import { 转走回执条 } from "@/app/(app)/customers/[id]/ProjectZone";
 import { renderToStaticMarkup } from "react-dom/server";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 读项目区, 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId?: string): Promise<人> => {

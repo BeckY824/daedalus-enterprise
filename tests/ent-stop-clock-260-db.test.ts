@@ -12,11 +12,11 @@ import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { resetDb } from "./reset";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天 } from "@/lib/biz-core/cn-workday";
 import { 首条提醒到期, 首条步后, 收回落点 } from "@/lib/enterprise/reply-overdue";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules-table";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules-table";
 import { 存回收上限, 记回收, 撤回收, 解除回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 设停表开关, 读停表起, 读停表上下文, 下一步时刻, 同步管理员暂停, 扫管理员暂停, 停表起key, 停表开关key } from "@/lib/enterprise/stop-clock-settings";
 

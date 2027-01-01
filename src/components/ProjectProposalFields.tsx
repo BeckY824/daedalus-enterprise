@@ -1,7 +1,7 @@
 "use client";
 
-import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
-import { 选择器取值 } from "@/lib/project/next-step-time";
+import { 下一步选择器属性 } from "@/lib/project-core/next-step-picker";
+import { 选择器取值 } from "@/lib/project-core/next-step-time";
 import { useEffect, useRef, useState } from "react";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -14,12 +14,12 @@ import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 读项目客户上一条 } from "@/app/(app)/projects/actions";
 import { 币种符号 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
-import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project/blocker-rules";
-import { 性别们 } from "@/lib/enterprise/customer-v2";
+import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project-core/blocker-rules";
+import { 性别们 } from "@/lib/biz-core/customer-v2";
 import ReasonWrite from "@/components/ReasonWrite";
 import { 手写设定 } from "@/components/ReasonWriteGate";
 import { 手写来源, 卡上摆, 能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
-import { 叫停话, 清取消金额话, 留下待核话 } from "@/lib/project/finance-board/states";
+import { 叫停话, 清取消金额话, 留下待核话 } from "@/lib/biz-core/finance-states";
 
 /**
  * 全页面 AI 的项目类建议卡（project-proposals.ts）在卡片上的那几格。

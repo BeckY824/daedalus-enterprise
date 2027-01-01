@@ -11,21 +11,21 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 自动分配线索, 设线部门 } from "@/app/(app)/leads/assign-actions";
-import { 按行数已分, 起算补, 挑接手人, 前面几条, 满了, 排序数, 不设配额key, 自动分配不参与key, type 候选人, type 分配行 } from "@/lib/enterprise/lead-assign";
+import { 按行数已分, 起算补, 挑接手人, 前面几条, 满了, 排序数, 不设配额key, 自动分配不参与key, type 候选人, type 分配行 } from "@/lib/biz-core/lead-assign";
 import { 时段of, 当前时段, 是非日常 } from "@/lib/enterprise/assign-slot";
-import { 刷新公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
+import { 刷新公司自定日, 设免打扰 } from "@/lib/biz-core/cn-workday";
 import { 找日 } from "./offhours-clock";
 import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 估算轮到, 读挑人底子, 快轮到提醒 } from "@/lib/enterprise/assign-eta";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 快轮到kind } from "@/lib/enterprise/assign-eta";
 
 const 日 = 24 * 3600 * 1000;

@@ -1,21 +1,19 @@
-import { 读离职交接批 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接批 } from "@/lib/biz-core/offboard-trace";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { cache } from "react";
-import { 是停用直属上级 } from "@/lib/enterprise/offboard-scope";
-import { 创建人只读看, 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 本套位置, 节点序号 } from "./nodes";
-import { 企业版字典, 字典of, 显示节点名 } from "./stage-dict";
-import { 后售项目们 } from "./after-sale";
+import { 是停用直属上级 } from "@/lib/biz-core/offboard-scope";
+import { 创建人只读看, 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 本套位置 } from "@/lib/project-core/nodes";
+import { 企业版字典, 字典of, 显示节点名 } from "@/lib/project-core/stage-dict";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 阶段进程条件 } from "./list";
 import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/search-keyword";
 import { 名字数字串, 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-
-/** 页签、列表「当前节点」上写的节点：有结局写结局，异常写「异常 · 节点」（同客户详情项目区页签） */
-export const 节点字 = (p: { node: string; result: string | null }) => (p.result === "异常状态" ? `异常 · ${p.node}` : p.result ?? p.node);
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 节点字, 最近有动静的 } from "@/lib/project-core/customer-list-projects";
 
 /** 客户列表一行的项目概况（11-12 客户详情合并第 3 批）：只数我能看的、不在公海的项目 */
 export type 客户项目概况 = { 项目数: number; 当前节点: string | null; 当前阶段: string | null };
@@ -40,21 +38,6 @@ export async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereI
   // 只靠创建人才看得到的（E-846 只读视图）不进客户列表的项目数、节点。上面 where 已限 pooledAt 为空，不在公海的不存在「回避下靠创建人豁免」（E-857 只管公海），不用传第 4 参数
   const 痕 = await 读离职交接批(org, me.id, 行); // T-0643
   return 行.filter((r) => { const q = { ...r, 已加入: r.members.map((m) => m.userId), 离职交接自: 痕.get(r.id) ?? [] }; return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
-}
-
-/**
- * 一位客户有几个我能看的项目时，「当前节点」写哪一个（11-12 用户定「按第 1 种做」）：最近有动静的那个——
- * 「最近有动静」沿用项目看板、客户详情页签顺序的口径（Project.updatedAt，list.ts 默认序）；
- * 一样新的取节点更靠后的那个（nodes.ts 节点序号：线索 → 商机 → 订单、阶段里按字典顺序）
- */
-export function 最近有动静的<T extends { phase: string; node: string; result: string | null; updatedAt: Date }>(们: readonly T[]): T | null {
-  let 选: T | null = null;
-  for (const p of 们) {
-    if (!选) { 选 = p; continue; }
-    const 差 = p.updatedAt.getTime() - 选.updatedAt.getTime();
-    if (差 > 0 || (差 === 0 && 节点序号(p, 企业版字典) > 节点序号(选, 企业版字典))) 选 = p;
-  }
-  return 选;
 }
 
 /**

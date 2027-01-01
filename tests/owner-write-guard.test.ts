@@ -1,6 +1,6 @@
 /**
  * 守门（P-转-21、X-68，11-10）：src 里凡是改 Project.ownerId 的 update / updateMany / upsert，data 要经
- * lib/project/owner-write.ts 的 换负责人（顺手清待分配）或 还负责人（撤销回滚）。
+ * lib/project-core/owner-write.ts 的 换负责人（顺手清待分配）或 还负责人（撤销回滚）。
  * 直接写 ownerId 就报错；data 是变量、或摊开一个变量（...x）看不出有没有 ownerId 的，要在下面白名单里说清楚为什么不碰负责人。
  * 也不许用原生 SQL 改 Project。
  */
@@ -76,7 +76,7 @@ const 白名单: { 文件: string; 片段: string; 为什么: string }[] = [
   { 文件: "lib/pack-write/project.ts", 片段: "data", 为什么: "包改项目的写口：写之前按 能写的格 逐格核，表里没有 ownerId，多一格就抛错（T-1799）" },
   { 文件: "lib/project/profile.ts", 片段: "Object.fromEntries(变了", 为什么: "只写画像字段（画像字段表里没有 ownerId）" },
   { 文件: "lib/project/db.ts", 片段: "...谁勾", 为什么: "勾交付：只写交付项和勾的人、时间" },
-  { 文件: "lib/project/node-write.ts", 片段: "...另写", 为什么: "节点写入收口（2C）：只写阶段、节点，加调用方给的结局 / 异常 / 下一步那几列（改节点、按必填推进详），负责人不动" },
+  { 文件: "lib/biz-core/node-write.ts", 片段: "...另写", 为什么: "节点写入收口（2C）：只写阶段、节点，加调用方给的结局 / 异常 / 下一步那几列（改节点、按必填推进详），负责人不动" },
   { 文件: "lib/project/db.ts", 片段: "...新, ...(日变了", 为什么: "改项目：新 是 规整项目 的出参，自带 ownerId（取自传入值）；没换人时它等于原负责人（写回原值），换人时摊开顺序在前、被最后一项 ...(换人 ? 换负责人(新.ownerId) : {}) 覆盖并顺手清待分配。这一处摊开变量里有 ownerId 是已知的，别处不许照抄" },
   { 文件: "lib/enterprise/scheduled-assign.ts", 片段: "清定时", 为什么: "清定时分配两列（scheduledAssignAt、scheduledAssignTo，常量在同文件），负责人到点由 分给 / 自动分给 经 换负责人 改" },
   { 文件: "app/(app)/leads/schedule-actions.ts", 片段: "清定时", 为什么: "取消定时：只清定时分配两列（scheduled-assign.ts 的常量），负责人不动、留在待分配" },
@@ -159,7 +159,7 @@ describe("Project.ownerId 只经 换负责人 / 还负责人 写（P-转-21）",
   it("不用原生 SQL 改 Project", () => {
     // 唯一放行：字典改名只改合同状态 / 备货状态这一列（整句逐字对，多写一列就红）。别的写法一律不许
     const 放行 = /UPDATE "Project" SET "(contractStatus|stockStatus)" = \$\{新值\} WHERE "\1" = \$\{旧值\}`/g;
-    const 放行文件 = path.join("lib", "enterprise", "status-dict-write.ts");
+    const 放行文件 = path.join("lib", "biz-core", "status-dict-write.ts");
     const 坏 = 文件们.filter((f) => {
       const 文 = fs.readFileSync(f, "utf8");
       return /UPDATE\s+["`]?Project["`]?\s/i.test(f.endsWith(放行文件) ? 文.replace(放行, "") : 文);

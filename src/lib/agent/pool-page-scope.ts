@@ -10,7 +10,7 @@
  * 同一问里公海页只读一次（读过）：先取前几行和总数，30 行装得下就不再读；太多的看总数就报，不先取满 400 行。
  */
 import { 能力 } from "@/lib/capability";
-import { 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 别线项目不算说明 } from "../enterprise/pool-line-gate"; import { 别线客户不算说明 } from "./pool-line-note";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view"; import { 别线项目不算说明 } from "@/lib/biz-core/pool-line-gate"; import { 别线客户不算说明 } from "./pool-line-note";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { dayjs } from "@/lib/utils";
@@ -21,9 +21,9 @@ import { 读公海页筛, 公海页读参 } from "@/app/(app)/pool/filters";
 import { 公海筛选说法, 公海页不是筛选, 按本页说法, type 公海页面筛选, type 页面客户筛选 } from "../ai-page-filters";
 import { 读公海页 } from "../enterprise/unified-pool-db";
 import { 不含已隐藏句 } from "../enterprise/history-hide-text";
-import { 能看公海小标 } from "../enterprise/permissions";
-import { 权限组织 } from "../enterprise/org";
-import { 生效组织规则 } from "../project/org-rules-store";
+import { 能看公海小标 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 生效组织规则 } from "../project-core/org-rules-store";
 import { 并入id们 } from "../pool-name-exception";
 import { 问回收吗 } from "./recycle-answer";
 import type { BusinessConfig } from "../business-config";

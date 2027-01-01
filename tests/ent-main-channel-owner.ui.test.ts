@@ -6,6 +6,7 @@
  *   拨开关不带这两样（服务端 不交 = 不动，不会被冲掉）
  *   1024 / 1280 / 1366 宽：超长主渠道名、超长人名、超长属性一行省略，弹窗不出视口、表格不横滚、页面不横滚
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -16,7 +17,7 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "main-channel-owner-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});");
-  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "export const saveMainChannel=async x=>{(window.__存=window.__存||[]).push(x);return{ok:true}},toggleMainChannel=async()=>({ok:true}),deleteMainChannel=async()=>({ok:true}),listChannelFunnel=async()=>[];");
+  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "export const setChannelBalanceLine=async()=>({ok:true});export const saveMainChannel=async x=>{(window.__存=window.__存||[]).push(x);return{ok:true}},toggleMainChannel=async()=>({ok:true}),deleteMainChannel=async()=>({ok:true}),listChannelFunnel=async()=>[];");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -58,8 +59,7 @@ const 行 = (page: Page, 名: string) => page.locator(".ant-table-tbody tr.ant-t
 /** 弹窗开场动画放完（antd 放完会再落一次焦点，这之前点开的下拉会被抢焦点关掉；人手没这么快，只有测试要等） */
 const 开完 = (弹窗: ReturnType<Page["locator"]>) => 弹窗.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))).then(() => new Promise((r) => setTimeout(r, 150))));
 async function 选(page: Page, 弹窗: ReturnType<Page["locator"]>, 项: string, 值: string) {
-  await 弹窗.locator(".ant-form-item", { hasText: 项 }).locator(".ant-select").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 值 }).first().click();
+  await 选到(page, 弹窗.locator(".ant-form-item", { hasText: 项 }).locator(".ant-select"), 值);
 }
 const 存的 = (page: Page) => page.evaluate(() => (window as unknown as { __存?: Record<string, unknown>[] }).__存 ?? []);
 

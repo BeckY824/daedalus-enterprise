@@ -23,15 +23,15 @@ vi.mock("@/lib/llm", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则, 规则开着 } from "@/lib/enterprise/rules";
-import { 二期起键, 整词起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
-import { 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { 规则, 规则开着 } from "@/lib/biz-core/rules";
+import { 二期起键, 整词起键, 首条起键 } from "@/lib/biz-core/tri-state-quota";
+import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 沟通无意义挡, 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 意义话of, 规整判定, 拦与状态同因 } from "@/components/FollowMeaningLine";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { beijingDay } from "@/lib/business-clock";
-import { 首条状态of, 短句待看话 } from "@/lib/enterprise/tri-state-quota";
-import { 短句起键 } from "@/lib/enterprise/short-judge";
+import { 首条状态of, 短句待看话 } from "@/lib/biz-core/tri-state-quota";
+import { 短句起键 } from "@/lib/biz-core/short-judge-keys";
 import { AI复核并重判, 设AI复核调度 } from "@/lib/enterprise/ai-judge-run";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -39,7 +39,7 @@ import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
 import { 设规则 } from "@/app/(app)/settings/org-actions";
 import { 规则设置项们 } from "@/lib/enterprise/settings-registry";
 import { 开关表 } from "@/lib/enterprise/switch-table";
-import { 包开关值 } from "@/lib/scene-packs";
+import { 包开关值 } from "@/lib/enterprise/scene-packs";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
 vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);

@@ -1,7 +1,7 @@
 /** new-feature-gate 的三种情况：没注册 = 关；注册的函数抛异常 = 关；加载 capability 后与它自己的 新功能开着 一致（开、关都测）。 */
 import { describe, it, expect, vi, afterEach } from "vitest";
 
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { 新功能开着 as 门 } from "@/lib/new-feature-gate";
 

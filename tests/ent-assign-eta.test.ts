@@ -13,16 +13,16 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 分配线索, 自动分配线索, 本月分配情况, 设线部门 } from "@/app/(app)/leads/assign-actions";
-import { 前面几条, 自动分配不参与key, 不设配额key, type 候选人 } from "@/lib/enterprise/lead-assign";
+import { 前面几条, 自动分配不参与key, 不设配额key, type 候选人 } from "@/lib/biz-core/lead-assign";
 import { 估算轮到, 我的轮到, 能看轮到, 快轮到kind, 轮到话, 快轮到提醒 } from "@/lib/enterprise/assign-eta";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 北京日期 } from "./helpers/beijing-date";
 
 const 当 = (id: string, name: string) => { mocks.user = { ...mocks.user, id, name }; };

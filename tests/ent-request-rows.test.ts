@@ -24,8 +24,8 @@ vi.mock("@/lib/team-scope", async (orig) => {
 
 // 只有一条用例打开「现判那层一律放过」，单看查询层挡不挡得住
 const 现判 = vi.hoisted(() => ({ 放过: false }));
-vi.mock("@/lib/enterprise/permissions", async (orig) => {
-  const 原 = await orig<typeof import("@/lib/enterprise/permissions")>();
+vi.mock("@/lib/biz-core/permissions", async (orig) => {
+  const 原 = await orig<typeof import("@/lib/biz-core/permissions")>();
   return { ...原, 能看项目: (...a: Parameters<typeof 原.能看项目>) => 现判.放过 || 原.能看项目(...a) };
 });
 
@@ -45,14 +45,14 @@ vi.mock("@/lib/prisma", async (orig) => {
 
 import { prisma } from "@/lib/prisma";
 import { 全部里的一行, 范围里的一行 } from "@/lib/request-rows";
-import { 打得开项目 } from "@/lib/project/finance-board/visible";
+import { 打得开项目 } from "@/lib/biz-core/visible";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 看全部 } from "@/lib/team-scope";
 import { 看得到金额 } from "@/packs/finance/lib/fee-values";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 看已删, 看待确认 } from "@/lib/enterprise/soft-delete-core";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 看已删, 看待确认 } from "@/lib/biz-core/soft-delete-core";
 
 describe("同一次打开里按 id 取一行（T-1759）", () => {
   it("同一行只查一次；拿到的是复制件", async () => {

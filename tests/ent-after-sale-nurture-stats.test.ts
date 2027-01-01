@@ -9,15 +9,15 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { businessDayjs, businessValueOf } from "@/lib/business-clock";
 import { prisma } from "@/lib/prisma";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { resetDb } from "./reset";
 import { 项目现在, 项目一段, 线索节点of, 统计节点们, type 项目现在 as 现在, type 线索节点格 } from "@/packs/board/ui/overview/project-stats";
-import { 后售培育名, 企业版字典 } from "@/lib/project/stage-dict";
-import { 仅记录用来源, 历史分析来源 } from "@/lib/project/system-created";
+import { 后售培育名, 企业版字典 } from "@/lib/project-core/stage-dict";
+import { 仅记录用来源, 历史分析来源 } from "@/lib/project-core/system-created";
 
 let 王: string, 李: string, 后客: string, 新客: string, 空客: string, 交付结清: string;
 let 序 = 0;

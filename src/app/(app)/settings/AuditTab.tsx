@@ -13,7 +13,7 @@ import { AI明细行们 } from "./audit-ai-detail";
 import AuditProfileUndo from "./AuditProfileUndo";
 import AuditCustomerFilter from "./AuditCustomerFilter";
 import AuditFeeMore from "./AuditFeeMore";
-import { 结算底价名 } from "@/lib/project/settle-names";
+import { 结算底价名 } from "@/lib/project-core/settle-names";
 
 /** 设置 · 操作日志：每一次改动的记录，只增不改不删。最近 200 条由 SettingsBody 取好传进来 */
 
@@ -47,7 +47,7 @@ const ACTION_LABEL: Record<string, string> = {
   "merge-undo": "撤回合并", "project-move-customer": "项目换客户", "project-move-customer-undo": "撤销换客户",
   // 项目「已开票」勾选（12-15 第三批，packs/finance/lib/invoiced.ts 已开票动作们）
   invoice: "标已开票", "invoice-undo": "取消已开票标记", "invoice-amount": "改可开票金额", "invoice-create": "录发票", "invoice-update": "改发票", "recon-money": "照核对表改合同金额 / 居间费", "recon-payment": "照核对表改回款", "recon-import": "导入核对表", "recon-undo": "撤回核对表导入", "invoice-void": "作废发票", "invoice-wish": "改开票状态", "invoice-ask": "提开票申请", "invoice-ask-withdraw": "撤回开票申请", "invoice-ask-return": "退回开票申请", "refund-confirm": "确认退款", "refund-void": "作废退款单", "refund-restore": "恢复作废的退款单", "refund-revoke": "撤销退款确认", "fee-field-value": "改费用字段金额",
-  // 财务管理·结算（金额第一刀，lib/project/settle-words.ts 结算动作们）
+  // 财务管理·结算（金额第一刀，lib/project-core/settle-words.ts 结算动作们）
   "settle-fill": "填结算", "settle-confirm": "确认结算", "settle-revoke": "撤销结算确认", "settle-exit": "退出订单退回结算确认", "settle-invoiced": "改已开票金额", "settle-base": `补${结算底价名}`, "settle-revoke-commission": "撤销结算退回已更正提成", "commission-formula": "改提成公式", "commission-autofix": "配比例补固定提成", "settle-migrate": "结算-历史迁移", "settle-migrate-revert": "结算-历史迁移撤回",
   // 项目「提成已线下结清」标记（E-564，packs/finance/lib/commission-offline.ts）
   "commission-offline": "标提成已线下结清", "commission-offline-undo": "撤销提成已线下结清",
@@ -90,7 +90,7 @@ const ENTITY_LABEL: Record<string, string> = {
   EntBlockerReason: "阻碍原因", EntProjectPayment: "回款", EntDictItem: "字典", EntOrgSync: "通讯录同步", EntConn: "连接设置",
   EntChannelMain: "主渠道", EntDupeHit: "重复客户处理", EntCoachTopic: "教练主题", EntCoachRecording: "点评录音", EntScript: "话术", EntScriptScene: "话术场景", EntPlaybook: "打法", EntRecordingStar: "录音加精", EntSkillScore: "能力打分",
   // 合并台账导出（12-02，lib/enterprise/merge-ledger.ts）
-  EntCustomerMerge: "合并台账", ReconSheet: "财务核对表",
+  EntCustomerMerge: "合并台账", ReconSheet: "财务核对表", EntChannelCredit: "渠道归属名单", EntChannelCreditOk: "协助奖确认",
 };
 const 是补画像 = (r: AuditRow) => r.action === "ai_apply" && !!r.detail && r.detail.includes('"画像"');
 

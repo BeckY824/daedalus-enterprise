@@ -1,10 +1,10 @@
 "use client";
 
-import { 钻格, 钻链 } from "@/app/(app)/overview/multi-drill";
+import { 钻格, 钻链 } from "@/components/overview/multi-drill";
 import { InfoCircleOutlined, RightOutlined } from "@/components/icons";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
-import { 待核旁注 } from "@/lib/project/amount-pending-words";
+import { 待核旁注 } from "@/lib/project-core/amount-pending-words";
 import type { ReactNode } from "react";
 import { Button, Grid, Row, Col, Table, Tooltip } from "antd";
 import { 三率列们, 三率小字, 三率说明 } from "@/packs/board/ui/overview/OwnerRates";
@@ -24,10 +24,10 @@ import ProjectFunnel from "@/packs/board/ui/overview/ProjectFunnel";
 import LeadWaterfall, { 图提示, 后售悬停字 } from "@/packs/board/ui/overview/LeadWaterfall";
 import { 复盘概况排, 复盘提醒排, 客户分布排, KPI排, type 复盘概况数 } from "@/packs/board/ui/overview/ReviewSummary";
 import type { 客户分布 } from "@/lib/project/review-extras";
-import { 字典of, 结局叫法, 后售培育名, type 出口叫法改动 } from "@/lib/project/stage-dict";
-import { 带批次 } from "@/lib/project/import-batch";
-import { 带统计起算, 带汇总标 } from "@/lib/enterprise/stats-start-pure";
-import { 已排除历史导入字 } from "@/lib/project/system-created";
+import { 字典of, 结局叫法, 后售培育名, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
+import { 带批次 } from "@/lib/project-core/import-batch";
+import { 带统计起算, 带汇总标 } from "@/lib/biz-core/stats-start-pure";
+import { 已排除历史导入字 } from "@/lib/project-core/system-created";
 
 /** 按人金额下面那行「含待核 N 单」；没有不出 */
 const 待核行 = (n?: number) => (n ? <div className="muted" data-testid="owner-amount-pending">{待核旁注(n)}</div> : null);
@@ -155,7 +155,7 @@ function 漏斗与瀑布({ 数, 漏斗说明, 瀑布说明, 空, 脚 }: { 数: {
 
 /**
  * 概况：复盘页（企业版按项目）才传——最上面一排 KPI + 下面卡点分布、超时预警（11-01 参考复盘稿融合）；不传就是原样。
- * 批次：数据页在按导入批次筛（地址栏 batch= 的值，lib/project/import-batch.ts），卡片、名字点进列表都带上，列表按同一批筛
+ * 批次：数据页在按导入批次筛（地址栏 batch= 的值，lib/project-core/import-batch.ts），卡片、名字点进列表都带上，列表按同一批筛
  */
 export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位币, 单人, 概况, 客户, 出口叫法, 批次, 起算, 多位, 限人 }: { /** 没带人但卡只数了一部分人（业务员、销售管理）：卡的名单带 open=mine，只列这些人名下的 */ 限人?: boolean; 多位?: string; 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目现在; 本位币: string; 单人: boolean; 概况?: 复盘概况数; 客户?: 客户分布; 出口叫法?: 出口叫法改动; 批次?: string; 起算?: boolean }) {
   const 链 = (href: string) => 带批次(带汇总标(带统计起算(href, 起算)), 批次);

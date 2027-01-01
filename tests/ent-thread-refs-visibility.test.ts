@@ -14,16 +14,16 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 // 「公海按业务线」的别线判定：测里指定哪几位算别线公海（null = 走真判定）；别线判定本身另有用例（ent-ai-pool-line 等）
 const 别 = vi.hoisted(() => ({ ids: null as Set<string> | null }));
-vi.mock("@/lib/enterprise/pool-line-view", async (orig) => {
-  const m = await orig<typeof import("@/lib/enterprise/pool-line-view")>();
+vi.mock("@/lib/biz-core/pool-line-view", async (orig) => {
+  const m = await orig<typeof import("@/lib/biz-core/pool-line-view")>();
   return { ...m, 别线公海客户们: async (...a: Parameters<typeof m.别线公海客户们>) => (别.ids ? new Set(a[1].filter((id) => 别.ids!.has(id))) : m.别线公海客户们(...a)) };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 读对话 } from "@/app/(app)/dashboard/threads";
 

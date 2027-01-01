@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { 按主渠道算看板, 算看板, 漏斗柱宽类, 合并期数, type 看板底数, type 渠道期数, type 看板子渠道 } from "@/packs/channels/lib/channel-dash";
-import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import type { 主渠道行 } from "@/lib/biz-core/channel-main-core";
 
 const 数 = (线索: number, 商机: number, 订单 = 0, 名单?: 渠道期数["名单"]): 渠道期数 => ({
   线索, 已判定: 线索, 有效: 商机, 商机, 订单, 成交: 订单 ? [{ 币种: "CNY", 合计: 订单 * 100 }] : [], 投入: [], 起线索: 线索, 起有效: 商机, 起转商机: 商机, 起有效转商机: 商机, ...(名单 ? { 名单 } : {}),

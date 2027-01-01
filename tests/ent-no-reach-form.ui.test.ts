@@ -1,4 +1,5 @@
 /* T-1372 乙：记沟通勾「没联系上」——项目页和客户页两个框。时刻按注入的时钟算，不写日历日期 */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -11,7 +12,7 @@ const plugin: Plugin = { name: "no-reach-form", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f,认可回复动作=f,撤回认可动作=f,改一句动作=f;");
   for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, ""));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/follow-contact-actions$/, "export const 读联系人闸=async()=>null;");
   stub(/(^|\/)process-actions$/, 补全动作桩("src/app/(app)/projects/process-actions.ts", "export const 记项目进程Action=async(...a)=>{(window.__记进程||=[]).push(a);return{ok:true}};"));
   stub(/^next\/navigation$/, // 照 Next：push 换参数不重挂；replaceState 原样传带 __NA 的 state 就不同步 useSearchParams，传 null 才同步
@@ -29,7 +30,7 @@ const plugin: Plugin = { name: "no-reach-form", setup(b) {
   stub(/contract-actions$/, 补全动作桩("src/app/(app)/projects/[id]/contract-actions.ts", ""));
   stub(/proof-actions$/, 补全动作桩("src/packs/finance/ui/projects/id/proof-actions.ts", ""));
   stub(/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
-  stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,卡点登记料Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
+  stub(/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,卡点登记料Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=f,解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=f,解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
@@ -90,8 +91,7 @@ const 项目框 = async (page: Page) => {
 const 客户框 = async (page: Page) => {
   await page.evaluate(() => (window as unknown as { __客户表: (x: boolean) => void }).__客户表(true));
   await page.locator(".ant-modal-footer .save-btn").waitFor();
-  await page.locator(".ant-form-item", { hasText: "关联项目" }).locator(".ant-select").click();
-  await page.locator(".ant-select-item-option", { hasText: "甲项目" }).click();
+  await 选到(page, page.locator(".ant-form-item", { hasText: "关联项目" }).locator(".ant-select"), "甲项目");
   await page.locator(".ant-modal .ant-form-item", { hasText: "关联项目" }).locator(".ant-select", { hasText: "甲项目" }).waitFor(); // 点中了再往下走
 };
 const 勾 = (page: Page) => page.getByRole("checkbox", { name: "没联系上" });
@@ -237,8 +237,7 @@ it("客户页记沟通框：同一块，两个字段一起交，回执写在框�
 /** 附一张截图，类型选「通话记录」 */
 const 附记录 = async (page: Page, 框: string) => {
   await page.locator(`${框} input[type=file]`).last().setInputFiles({ ...图, name: "记录.png" });
-  await page.locator(".follow-att-type", { has: page.getByLabel("记录.png 的类型") }).click();
-  await page.locator(".ant-select-item-option", { hasText: "通话记录" }).click();
+  await 选到(page, page.locator(".follow-att-type", { has: page.getByLabel("记录.png 的类型") }), "通话记录");
 };
 const 二选一 = (page: Page) => page.getByRole("radiogroup", { name: "这通电话" });
 

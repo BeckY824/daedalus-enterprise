@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { 教练发起标签 } from "@/packs/coach/lib/coach-topic";
 import { 发起标 } from "@/packs/coach/ui/projects/id/CoachTopics";
-import { 客户详情待办 } from "@/app/(app)/projects/[id]/card-names";
+import { 客户详情待办 } from "@/components/project/card-names";
 
 const 读 = (p: string) => fs.readFileSync(p, "utf8");
 const 页 = "src/app/(app)/customers/[id]";
@@ -71,6 +71,6 @@ describe("2-二-2d 点评徽章 / 计数即时", () => {
 describe("2-二-2e 新建卡点弹窗", () => {
   it("挂在哪条沟通：已选和候选都一行省略，下拉不超视口", () => {
     expect(css).toContain(".pd-blk-pop { max-width: min(480px, calc(100vw - 32px)); }");
-    expect(读("src/app/(app)/projects/BlockerPanel.tsx")).toContain('classNames={{ popup: { root: "pd-blk-pop" } }}');
+    expect(读("src/components/project/BlockerPanel.tsx")).toContain('classNames={{ popup: { root: "pd-blk-pop" } }}');
   });
 });

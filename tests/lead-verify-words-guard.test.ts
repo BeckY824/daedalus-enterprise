@@ -1,6 +1,6 @@
 /**
  * 界面文字不许直接写线索验证的旧步名（T-0886）：销售初判 / 市场复核 / 销售终验 / 总管理终判 / 销售认领是存库的键，
- * 给人看一律走 lib/project/lead-verify-words.ts 的 步叫法（旧痕、旧日志用同文件的 痕备注 / 节点理由显示 / 操作日志显示）。
+ * 给人看一律走 lib/project-core/lead-verify-words.ts 的 步叫法（旧痕、旧日志用同文件的 痕备注 / 节点理由显示 / 操作日志显示）。
  *
  * 用语法树扫 src（注释不算），三种写法会红：
  *   1. 一段文字里夹着旧步名（`送市场复核`），整段恰好等于步名的当键、不算；
@@ -12,7 +12,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { 步叫法, 痕备注, 节点理由显示, 操作日志显示 } from "@/lib/project/lead-verify-words";
+import { 步叫法, 痕备注, 节点理由显示, 操作日志显示 } from "@/lib/project-core/lead-verify-words";
 
 const 旧步们 = ["销售初判", "市场复核", "销售终验", "总管理终判", "销售认领"];
 const 旧步名 = new RegExp(旧步们.join("|"));
@@ -25,14 +25,14 @@ const 放行: Record<string, Record<string, string>> = {
   "app/(app)/settings/org-actions.ts": { "不做市场复核": 规则名理由 },
   "app/(app)/settings/seg/OrphanReviewer.tsx": { "交市场复核时": 规则名理由 },
   "app/(app)/settings/seg/LeadAssignSeg.tsx": { "照旧交市场复核": 规则名理由 },
-  "lib/enterprise/rules-table.ts": { "无效线索要市场复核": 规则名理由 },
+  "lib/biz-core/rules-table.ts": { "无效线索要市场复核": 规则名理由 },
   "lib/enterprise/switch-table.ts": { "无效线索要市场复核": 规则名理由 },
   "lib/agent/project-tools.ts": { "做验证这一步": "给模型看的工具说明：员工用旧说法也要认得", "市场复核、总管理终判 有效/无效": "同上，每步能判什么" },
   "lib/agent/material.ts": { "${每步能判[步]": "给模型看的提示词：每步能判什么，员工用旧说法也要认得" },
   "lib/enterprise/notice-verify-owner.ts": { "`verify:${v.projectId}:${步}:": "通知去重的键，只存库不显示" },
   "lib/enterprise/notice-settle.ts": { "`verify:${项目}:销售认领:`": "通知去重的键" },
   "lib/enterprise/notice-sources.ts": { "`verify:${projectId}:${步}:": "通知去重的键" },
-  "lib/project/lead-verify-timeout.ts": { "[验证时限] ${c.id} 等${c.步}": "服务器日志，员工看不到" },
+  "lib/flows/lead-verify-timeout.ts": { "[验证时限] ${c.id} 等${c.步}": "服务器日志，员工看不到" },
   "lib/agent/project-proposals.ts": { "没有「${步}」这一步": "原样念出不认得的那个词", "送市场复核": "卡里存的预告值（键），显示时在 describeProposal 换成「会送管理员复核」" },
   "lib/project/lead-verify-terminate.ts": { "送市场复核": "同一个预告值（键）" },
   "app/(app)/projects/actions.ts": {
@@ -42,7 +42,7 @@ const 放行: Record<string, Record<string, string>> = {
     "判无效，送${r.送复核": "同上",
   },
   "lib/project/lead-verify.ts": { "${步}判无效": "写进项目节点记录的原因（库里不改），显示时 节点理由显示 换", "等${步}超过时限": "同上", "撤回前等${": "写进验证痕的备注（库里不改），显示时 痕备注 换" },
-  "lib/project/lead-verify-guard.ts": { "清之前等${v.pending}": "写进验证痕的备注（库里不改），显示时 痕备注 换" },
+  "lib/project-core/lead-verify-guard.ts": { "清之前等${v.pending}": "写进验证痕的备注（库里不改），显示时 痕备注 换" },
 };
 
 type 处 = { 行: number; 文: string };
@@ -104,7 +104,7 @@ describe("线索验证旧步名不直接给人看", () => {
         if (!中.length) 违.push(`${名}:${c.行} ${c.文.slice(0, 160)}`);
       }
     }
-    expect(违, "给人看的步名用 步叫法（lib/project/lead-verify-words.ts）").toEqual([]);
+    expect(违, "给人看的步名用 步叫法（lib/project-core/lead-verify-words.ts）").toEqual([]);
     expect(Object.entries(放行).flatMap(([名, 们]) => Object.keys(们).map((k) => `${名} ← ${k}`)).filter((k) => !用过.has(k)), "放行名单里用不上的删掉").toEqual([]);
   });
 

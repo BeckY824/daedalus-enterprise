@@ -4,7 +4,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
-import { 名字打码器, 认不出也打, 链接编号 } from "@/lib/enterprise/name-mask";
+import { 名字打码器, 认不出也打, 链接编号 } from "@/lib/biz-core/name-mask";
 
 const prisma = 包库("财务");
 

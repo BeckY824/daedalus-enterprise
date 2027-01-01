@@ -1,7 +1,7 @@
 "use client";
 
 import FilterChip from "@/components/kit/FilterChip";
-import { 读批次, 批次名 } from "@/lib/project/import-batch";
+import { 读批次, 批次名 } from "@/lib/project-core/import-batch";
 
 /**
  * 列表页头「「只看 / 不含：导入批次 某批 ×」」（11-19，数据页按导入批次点进来带 batch=）：项目列表、新线索、公海页共用。

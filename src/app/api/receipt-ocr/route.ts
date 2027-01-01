@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
+import { 读项目 } from "@/lib/pack-read";
 import { 建限次 } from "@/lib/card-scan/server/auth";
 import { 取识别池 } from "@/lib/card-scan/server/pool";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
-import { 权限组织 } from "@/lib/enterprise/org";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
+import { 权限组织 } from "@/lib/biz-core/org";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { getCurrentUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 到账截图开着 } from "@/lib/project/receipt-ocr-switch";
-import { 能管项目 } from "@/lib/project/db";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 能传回款凭证, 财务能管回款 } from "@/packs/finance/lib/proof-db";
 import { 处理本机识图 } from "@/lib/local-ocr/handle";
 import { 认收款 } from "@/packs/finance/lib/local-ocr/receipt";
@@ -35,7 +36,7 @@ async function 认人() {
 }
 
 async function 能用(me: 谁 & { id: string; role: string }, projectId: string): Promise<boolean> {
-  const p = await prisma.project.findUnique({ where: { id: projectId }, include: { members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } });
+  const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, include: { members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } });
   if (!p) return false;
   const org = await 权限组织();
   if (!能传回款凭证(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return false;

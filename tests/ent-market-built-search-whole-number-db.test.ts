@@ -15,9 +15,9 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 客户沟通汇总 } from "@/lib/enterprise/customer-follow-feed";
-import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户全集 } from "@/lib/biz-core/phone-mask";
 import { 客户关键词条件, 客户号码条件, 联系人号码微信条件 } from "@/lib/search-keyword";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

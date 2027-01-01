@@ -1,12 +1,12 @@
 /** 首款 / 结清两道拦、节点必填要的财务数据（T-1056）。总开关关着第一行就返回，新表一行不读 */
 import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 订单展示金额含来源, 订单金额列of } from "@/lib/project/order-amount";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 方案敲定老单 } from "@/packs/finance/lib/board/order-age-db";
 import { 底价情况, 免参考底价 } from "@/packs/finance/lib/board/price-relief";
-import { type 财务必填数据 } from "@/lib/project/finance-board/required-slots";
+import { type 财务必填数据 } from "@/lib/biz-core/required-slots";
 import { 外贸项目 } from "@/lib/project/foreign-line";
 
 export type 免查读库 = Pick<包库型<"财务">, "entProjectFinance" | "entPaymentStage" | "project" | "entProjectContract" | "entShipment" | "projectNodeLog" | "setting" | "entMember" | "entDictItem">;

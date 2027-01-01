@@ -10,14 +10,14 @@
  * 设计语言 H-A（11-21，H-新13 / 新14）：量词写「N 条」、时间走 smartTime、时间挪到名字前面（窄屏名字长也不把时间挤掉）
  */
 import { RightOutlined } from "@/components/icons";
-import { 沟通卡落点 } from "@/lib/project/card-anchors";
+import { 沟通卡落点 } from "@/lib/project-core/card-anchors";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { InfoTip, SchemeChip } from "@/components/SchemeC";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 import { 展示兜底 } from "@/lib/display-guard";
-import { 时段smart, 带钟点smart, 剩余话 } from "./todo-time";
+import { 时段smart, 带钟点smart, 剩余话 } from "@/lib/todo-time";
 
 /** 剩余时间每分钟刷新一次（不加秒级计时器）；没有截止的不起定时器 */
 function useNow(要刷新: boolean): number {

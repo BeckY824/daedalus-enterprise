@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { 现在 } from "./helpers/score-clock";
 import { 北京日 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 项目换客户, 项目换客户预览, 撤销换客户, 挂靠说明 } from "@/lib/enterprise/project-move-customer";
 import { 记项目沟通 } from "@/lib/project/db";

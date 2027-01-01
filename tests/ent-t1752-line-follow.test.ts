@@ -24,15 +24,15 @@ import { prisma } from "@/lib/prisma";
 import { 都等齐, 是连接探测 } from "./query-log";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 批量转让项目 } from "@/app/(app)/projects/bulk-transfer-actions";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 冷项目分档, 冷项目行文字, 选择结果文字 } from "@/lib/enterprise/cold-project-remind";
 import { 读冷项目列表 } from "@/lib/enterprise/cold-choice-list";
 import { 冷项目三选一开关, 记三选一 } from "@/lib/enterprise/cold-choice";
 import { 注入开关读取 } from "@/lib/capability";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { beijingDay } from "@/lib/business-clock";
 
 const 天 = 86_400_000;

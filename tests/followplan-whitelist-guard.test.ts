@@ -18,13 +18,13 @@ const 白名单 = new Set<string>([
   "src/app/(app)/customers/actions.ts",
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/customers/[id]/todo-project-actions.ts", // 只读这一条计划现在挂在哪个项目（T-1360），不判有没有下一步
-  "src/app/(app)/demo-data.ts",
+  "src/actions/demo-data.ts",
   "src/app/(app)/follow-ups/plans/load.ts",
   "src/lib/agent/plan-to-project-undo.ts", // 撤回写进项目下一步的计划卡：下一步本身经 下一步留痕 退回；followPlan 只按留痕 id 收掉本卡另记的那一条，不判有没有下一步
   "src/lib/agent/query.ts",
   "src/lib/agent/tools.ts",
-  "src/lib/carry-over-batch.ts",
-  "src/lib/carry-over-db.ts",
+  "src/lib/enterprise/carry-over-batch.ts",
+  "src/lib/enterprise/carry-over-db.ts",
   "src/lib/enterprise/ai-card-after.ts", // 只核 AI 卡记的那条记录还在不在（客户计划、项目两张表都查），不判有没有下一步
   "src/lib/enterprise/auto-assign-undo.ts",
   "src/lib/enterprise/contact-merge.ts",
@@ -38,27 +38,30 @@ const 白名单 = new Set<string>([
   "src/lib/enterprise/handover-split.ts", // 分两条线交接时，只按计划挂的客户 / 项目认它跟哪一笔走（T-1734）；不判有没有下一步，项目下一步是项目自己的字段，随项目转
   "src/lib/enterprise/plan-project-guard.ts",
   "src/lib/enterprise/prebrief-push.ts", // 见面提醒只认计划的「方式」是见面、线上会议（T-0738）；项目下一步没有方式这一格，认不出是不是见面
+  "src/lib/pack-read/index.ts", // 只是只读表名的类型声明（和 pack-tables 同类），不查计划
   "src/lib/pack-tables.ts", // 只是各功能包能碰哪些表的声明，不查计划
   "src/lib/enterprise/project-attached.ts", // 只把计划的所属客户跟着项目改（T-0767 / T-0775），不判有没有下一步
   "src/lib/enterprise/project-merge.ts",
+  "src/lib/enterprise/project-merge-tables.ts", // 只是合并时要搬哪些表的名单（T-1629 从 project-merge.ts 搬出），不判有没有下一步
   "src/lib/enterprise/project-merge-words.ts", // project-merge 挪出来的叫法表：followPlan 只是字典键，不读写
-  "src/lib/enterprise/pool-line-ai.ts", // 只认计划挂在哪个项目、要不要遮主题（T-0803），不列计划；别线公海项目的下一步由各调用处按项目判
+  "src/lib/biz-core/pool-line-ai.ts", // 只认计划挂在哪个项目、要不要遮主题（T-0803），不列计划；别线公海项目的下一步由各调用处按项目判
   "src/lib/offboard-db.ts",
-  "src/lib/offboard-move.ts",
+  "src/lib/enterprise/offboard-move.ts",
   "src/lib/overdue.ts",
   "src/lib/page-version.ts",
   "src/lib/plans-page.ts",
-  "src/lib/project/after-sale-plan.ts", // 只给交付结清的项目建一条售后回访（T-1381），项目已结束、没有下一步可看
-  "src/lib/project/carry-tasks.ts",
+  "src/lib/flows/after-sale-plan.ts", // 只给交付结清的项目建一条售后回访（T-1381），项目已结束、没有下一步可看
+  "src/lib/project-core/carry-tasks.ts",
+  "src/lib/biz-core/carry-tasks.ts",
   "src/lib/project/db.ts",
   "src/lib/project/ideas-db.ts", // 首页「见面」想法只认计划的「方式」是面谈（T-1691）；项目下一步没有方式这一格，也不据此判有没有下一步
-  "src/lib/project/lost-tasks.ts",
+  "src/lib/biz-core/lost-tasks.ts",
   "src/lib/project/mql.ts",
   "src/lib/project/nurture-hide-move.ts",
-  "src/lib/project/nurture-plan.ts",
-  "src/lib/project/pool-owner.ts",
+  "src/lib/project-core/nurture-plan.ts",
+  "src/lib/biz-core/pool-owner.ts",
   "src/lib/project/wizard.ts",
-  "src/lib/reminders-db.ts",
+  "src/lib/enterprise/reminders-db.ts",
   "src/lib/sentinel-data.ts",
   "src/lib/shared-ws/dataset.ts",
 ]);

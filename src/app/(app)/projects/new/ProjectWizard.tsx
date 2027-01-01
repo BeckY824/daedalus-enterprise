@@ -2,8 +2,8 @@
 
 import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
 import ReceiveOffNotice, { 向导提前拦负责人 } from "@/components/ReceiveOffNotice";
-import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
-import { 选择器取值 } from "@/lib/project/next-step-time";
+import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project-core/next-step-picker";
+import { 选择器取值 } from "@/lib/project-core/next-step-time";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
@@ -23,27 +23,28 @@ import { 跟进类型们 } from "@/lib/constants";
 import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
 import { 对得上的方式 } from "@/lib/follow-method";
 import { 币种选项, 默认币种 } from "@/lib/currency";
-import { 置顶, type 常用项 } from "@/lib/enterprise/recent-pick";
+import { 置顶 } from "@/lib/biz-core/recent-pick";
 import { 金额格式 } from "@/lib/money-input";
 import { 成员选项, 独自一人, dayjs, type 可选成员 } from "@/lib/utils";
 import { 外贸精简 } from "@/lib/business-config";
 import { 没记的, 清掉记了的, type 记哪几样 } from "./slots/market-unrecorded";
-import { 项目名上限, 备注上限, 占位名提示 } from "@/lib/project/wizard"; import { 是缺手机号, 领给别人补号话, 重复咨询补号话 } from "@/lib/enterprise/wa-need-phone-text";
-import { 显示节点名, 企业版字典 } from "@/lib/project/stage-dict";
-import { 是占位值 } from "@/lib/project/required";
-import { 有效线索节点, 建档不能过线索验证 } from "@/lib/project/stage-gates";
-import { 下一步文字上限 } from "@/lib/project/project-fields";
+import { 备注上限, 占位名提示 } from "@/lib/project/wizard";
+import { 项目名上限 } from "@/lib/project-core/wizard"; import { 是缺手机号, 领给别人补号话, 重复咨询补号话 } from "@/lib/biz-core/wa-need-phone-text";
+import { 显示节点名, 企业版字典 } from "@/lib/project-core/stage-dict";
+import { 是占位值 } from "@/lib/biz-core/required";
+import { 有效线索节点, 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";
+import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { checkDuplicate, 推荐人候选, type DuplicateHit } from "../../customers/actions";
-import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/enterprise/touchpoint";
+import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/biz-core/touchpoint";
 import { 向导查号码, 向导查客户名, type 查号码结果 } from "../../customers/number-actions";
 import { 不算提交 } from "@/lib/stale-submit";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import QuickInput from "./quick-input"; import { 打字把手 } from "./quick-handle"; import QuickPopup from "./quick-popup"; import AttachEntry, { 我名下入口, 我名下几位 } from "./AttachEntry";
-import 本人另建 from "./OwnNotSame";
+import 本人另建 from "./OwnNotSame"; import { useMove换公司, 带人条 } from "./ChangeCompany";
 import PoolSameNameEntry from "./PoolSameNameEntry";
 import { 并入企业查号, 并入联系人电话, 并进当前稿, 提交用稿, 取当前号们 } from "./wizard-merge-phone"; import { 跟名写稿, 跟全, 跟着客户名, 撤跟名, 待补全名, 重跟 } from "./wizard-name";
-import { 向导能选类型, 带进联系人, 号码类型叫法, 二次新建已转审批话 } from "@/lib/enterprise/contact-format";
-import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
+import { 向导能选类型, 带进联系人, 号码类型叫法, 二次新建已转审批话 } from "@/lib/biz-core/contact-format";
+import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/biz-core/customer-v2";
 import { 线索号码种类 } from "@/lib/agent/proposals";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import WizardCustomerAddress, { 向导客户地址值, type 向导客户地址 } from "./WizardCustomerAddress";
@@ -53,21 +54,21 @@ import { 判定表单, type 提交结果, type 槽句柄 } from "./new-form-stat
 import PoolClaimSales, { 有要存的 } from "./slots/PoolClaimSales";
 import PoolClaimMarket from "./slots/PoolClaimMarket";
 import OwnCustomer from "./slots/OwnCustomer";
-import { 新提交号, 认出要带, 还原老带, 剩下的稿, 只记沟通时手填的, 剩下的项目, 记到现有项目, 记到哪个, 回复换话, 换提交号 } from "./wizard-t1214"; import { useWizardNoReach } from "./useWizardNoReach"; import { NoReachField } from "@/components/NoReachField";
+import { 新提交号, 认出要带, 还原老带, 还原换带, 剩下的稿, 只记沟通时手填的, 剩下的项目, 记到现有项目, 记到哪个, 回复换话, 换提交号 } from "./wizard-t1214"; import { useWizardNoReach } from "./useWizardNoReach"; import { NoReachField } from "@/components/NoReachField";
 import { 建档向导, 建档只建客户 } from "../actions";
 import { 搜客户, type 可挑客户 } from "../../customers/[id]/pick";
 import { 给客户建项目, 领取并保存, 建项目带走的项目, 新项目分配数据 } from "../../customers/[id]/project-actions";
-import { useCarryConfirm } from "../../customers/useCarryConfirm";
+import { useCarryConfirm } from "@/components/customer/useCarryConfirm";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
-import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
+import type { 指定候选表 } from "@/lib/biz-core/assign-direction-pick-core";
 import { useCreateLineLock } from "@/components/use-line-lock";
-import { useSameLineOwner } from "../../customers/use-same-line-owner";
-import { 线下拉选项, 两条线, 分配说明, 业务线必填, 客户业务线必填, 建议业务线, 所在地预填, 所在地提示, 新客户分配方式们, 新客户默认分配方式 } from "@/lib/enterprise/assign-line";
-import { 区域分配说明, 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
-import type { 线 } from "@/lib/enterprise/lead-assign";
+import { useSameLineOwner } from "@/components/customer/use-same-line-owner";
+import { 线下拉选项, 两条线, 分配说明, 业务线必填, 客户业务线必填, 建议业务线, 所在地预填, 所在地提示, 新客户分配方式们, 新客户默认分配方式 } from "@/lib/biz-core/assign-line";
+import { 区域分配说明, 默认分配方向, 方向来源说明 } from "@/lib/biz-core/customer-region";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 import AddressInput, { 空地址 } from "@/components/AddressInput";
 import { 详细地址上限, 详细地址提示 } from "@/lib/project/profile-rules";
-import { 没业务角色不能新建话 } from "@/lib/enterprise/permissions";
+import { 没业务角色不能新建话 } from "@/lib/biz-core/permissions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useWizardDraftRef } from "./useWizardDraftRef";
 import { 格里该聚焦的, hasVisibleText } from "@/lib/form-validation";
@@ -75,14 +76,16 @@ import { 找字段, type 字段对照 } from "@/lib/form-reject";
 import { 滚法 } from "@/lib/reduced-motion";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import type { 多的号, 稿 } from "./wizard-draft-type";
+import type { 企业建档, 建档数据 } from "@/lib/flows/wizard-data-type";
+export type { 企业建档, 建档数据 };
 import ReplyWindowInput from "@/components/ReplyWindowInput";
-import AssignReplyHint from "@/components/AssignReplyHint"; import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project/time-fields";
+import AssignReplyHint from "@/components/AssignReplyHint"; import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project-core/time-fields";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 判定格们 } from "@/components/MarketJudgeFields";
-import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
+import { 终止确认话 } from "@/lib/biz-core/market-judge-core";
 import { 判定交, 判定还差, 判显值, 市场分配选项, 选分配后, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
-import { 附件of } from "@/lib/follow-attach-kind"; import { 提醒未计入 } from "@/components/NotCountedTag";
+import { 附件of } from "@/lib/enterprise/follow-attach-kind"; import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
@@ -95,32 +98,6 @@ const 时间格式 = "YYYY-MM-DD HH:mm";
 /** 第一行号码类型 → 多加一行默认的 kind（跟第一行同类） */
 const 第一行的kind = (t?: string) => 内置号码种类.find((x) => x.验 && x.验 === t)?.kind;
 export type { 稿 };
-/** 企业版新建线索（10-26）：负责人、渠道必选；只留联系方式、首次沟通记录、跟进节点、下一步这几格预设 */
-/** 分配方式们：这个人能用、还启用着的分配方式（10-27 A7：五种都生效，只有「指定分配」要选负责人） */
-/** 默认分配方式：按业务角色（11-01 会议 §1 / §3：市场 → 自动分配，销售 → 个人自持，其他 → 暂不分配）；是销售：选自动分配要再确认（A9） */
-export type 企业建档 = { 常用?: 常用项; 渠道们: 可选渠道[]; 节点们: readonly string[]; 分配方式们: { i: number; 名: string }[]; 默认分配方式?: number | null; 是销售?: boolean; 没角色?: boolean;
-  /** 市场成员（按岗位：市场管理、渠道运营）：选自动分配时业务线换成「分配方向」，默认按客户区域 → 电话 → 本人事业部（P-转-26，11-18） */
-  按区域?: boolean;
-  /** 本人事业部（分配方向的第三步默认，after-create-assign 新建分配方式数据） */
-  本人线?: 线 | null;
-  /** 销售录线索时业务线默认带本人那条（多条线的认不出 = null，仍留空必填） */
-  销售线?: 线 | null;
-  /** 企业版普通销售（10-27 会议）：新建客户负责人只能是自己，没开项目时「客户负责人」不摆（wizard-data.ts） */
-  客户只给自己?: boolean;
-  /** 市场成员（市场管理、渠运、按部门 / 逐人认的，X-93）：没开项目时摆「项目分配方式」（11-18，new-cust-assign.ts） */
-  是市场?: boolean;
-  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true，分配方式那一格多摆「终止」；别的人 / 开关关着没有这格，界面和原来一样（after-create-assign 新建分配方式数据） */
-  市场判定?: boolean;
-  /** 指定分配的负责人下拉只列这些人（审核 11-18 追加，after-create-assign 新建分配方式数据 → assign-eta 可指定的人）；没给 = 不筛 */
-  可指定?: string[];
-  /** 除了被管理员暂停其余都合格的人：下拉里只许灰着露这些（T-0384 审后改） */
-  暂停可指定?: string[];
-  /** 市场成员指定分配按方向筛（P-转-26，11-20）：业务线选了内贸 / 外贸，负责人下拉再只留这个方向能挑的人；没给 = 不按方向筛 */
-  指定候选表?: 指定候选表 | null; 暂停候选表?: 指定候选表 | null;
-  /** 新建项目的回收日预估（wizard-data.ts 回收预估）：起点日 + 各进程天数（内贸 / 外贸）；超时回收关着 = null */
-  回收预估?: { 起点日: string; 内贸: Record<string, number>; 外贸: Record<string, number> } | null } | null;
-/** 向导要的服务端数据（wizard-data.ts 建档向导数据）：页面和弹窗共用 */
-export type 建档数据 = { users: 可选成员[]; 要下一步: boolean; 企业: 企业建档 };
 /** 弹窗里摆向导（U-新建-01，10-31 会议）：不摆页头，「存草稿离开」改成关弹窗，建好了先关再跳 */
 type 弹窗模式 = { 关: () => void } | null;
 /**
@@ -379,7 +356,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 上次没填完的接着填
   const [原稿, 置稿] = useState<稿>(() => {
     if (!旧) return 新稿();
-    const 合 = { ...新稿(), ...旧 };
+    const 合 = 还原换带({ ...新稿(), ...旧 });
     // F-063：上线前老草稿里手选的分配方向（旧「分配方向」格）= 业务线手选，界面上显示的就是将来按它分的那条线
     const 旧方向 = 旧.只建分配?.方向;
     return 还原老带(旧方向 && !旧.项目?.业务线手选 ? { ...合, 项目: { ...合.项目, 业务线: 旧方向, 业务线手选: true } } : 合);
@@ -522,6 +499,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
 
   /** 不经 改 的改稿（改 会清掉刚写的提示）：改完存草稿 */
   const 静改 = (变: (o: 稿) => 稿, 存 = 把.存稿口()) => setD((o) => { const n = 跟全(o, 变(o), 企业版); 存(n); return n; });
+  const 换 = useMove换公司(查过键(d, 企业版), 静改); // T-1335
   const 取号 = () => { const 号 = dRef.current.提交号 ?? 新提交号(); 静改((o) => ({ ...o, 提交号: 号 })); return 号; };
   const 查次 = useRef(0);
   const 点着 = useRef(false);
@@ -544,7 +522,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         set领成话("");
         set已查(查过键(稿面, true));
         const 现稿 = 读稿();
-        if (r.ok && r.状态 === "我的通讯录已有" && r.撞?.id && r.撞.name && !r.撞.名下 && 能挑老客户 && !老客户 && !放行们.includes(`本人:${号}`) && 现稿.phone.trim() === 号 && 现稿.号码类型 === 稿面.号码类型) {
+        if (r.ok && r.状态 === "我的通讯录已有" && r.撞?.id && r.撞.name && !r.撞.名下 && 能挑老客户 && !老客户 && !换.交(查过键(稿面, true)).换公司 && !放行们.includes(`本人:${号}`) && 现稿.phone.trim() === 号 && 现稿.号码类型 === 稿面.号码类型) {
           set号认老(r.撞.id);
           记到我名下({ 客户id: r.撞.id, 客户名: r.撞.name });
         }
@@ -591,7 +569,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 号查过 = 已查 === 查过键(d, 企业版) && !!d.phone.trim();
   // 撞号确认卡点了「不是」+ 理由、服务端记下（填理由新建）的台账行：这几行不再拦保存，往下走 30 天二次新建（进审批 / 没审批人自动通过，服务端判）
   const 已放行 = (id: string | null | undefined, 已选?: string, 已批准?: boolean) => 已选 === "填理由新建" || !!已批准 || (!!id && 放行们.includes(id));
-  const 号放行 = !!企查 && 企查.ok && (企查.状态 === "我的通讯录已有" && 放行们.includes(`本人:${d.phone.trim()}`) || (企查.状态 === "重复" || 企查.状态 === "我的通讯录已有") && !!企查.挂靠 && 已放行(企查.挂靠.撞号id, 企查.挂靠.重复咨询已选, 企查.挂靠.二次新建已批准));
+  const 号放行 = !!换.带人 || !!企查 && 企查.ok && (企查.状态 === "我的通讯录已有" && 放行们.includes(`本人:${d.phone.trim()}`) || (企查.状态 === "重复" || 企查.状态 === "我的通讯录已有") && !!企查.挂靠 && 已放行(企查.挂靠.撞号id, 企查.挂靠.重复咨询已选, 企查.挂靠.二次新建已批准));
   const 号拦 = 号查过 && !号放行 && (企业版 ? !!企查 && !(企查.ok && 企查.状态 === "首次录入") : !!撞);
   const 撞我 = 名查?.撞 && "我名下" in 名查.撞 ? 名查.撞.我名下 : null;
   const 名对上 = !!名查 && 名查.名 === d.客户.name.trim() && 名查.号键 === 取当前号们(d).join("|");
@@ -695,7 +673,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 不收: 记哪几样 = { 渠道: false, 对接人名: false, 附件: true, 项目: !只记沟通, 客户名: !!老客户 || d.客户.name.trim() === ((企查?.ok && 企查.撞?.name) || "") };
   const 算不记 = (o: 稿) => (老客户 || 领槽 === "销售领取" ? 没记的(查稿(o), 起稿, 不收, 附件们.length, b.customer) : []), 不记们 = 算不记(d);
   const 收稿 = () => {
-    const 稿面 = 读稿(), 有剩 = 算不记(稿面).length > 0 || !!回复没记.current;
+    const 稿面 = 还原换带(读稿()), 有剩 = 算不记(稿面).length > 0 || !!回复没记.current;
     set办完(true); 丢稿(true); set已存(false);
     if (有剩) 存草稿(全名, { 稿: 剩下的稿(稿面, 起稿, !!不收.客户名, 只记沟通 ? 剩下的项目(查稿(稿面), 稿面, !!回复没记.current) : undefined) });
   };
@@ -904,10 +882,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             ...(企业 ? { channelId: 项目渠道 || 稿面.客户.渠道 || null } : {}),
           },
           跟进,
-          向导页: true,
+          向导页: true, ...换.交(查过键(稿面, 企业版)),
           ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}),
         })
-        : await 建档只建客户({ 客户, 联系人, 跟进, ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}) }); });
+        : await 建档只建客户({ 客户, 联系人, 跟进, ...换.交(查过键(稿面, 企业版)), ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}) }); });
       if (!r.ok && "同号协同" in r) {
         // 同号再次录入：没新建，记录已写进现有项目（查重之后才有人录同号时走到这）。那句写在底栏上面，点「知道了」再关框
         丢稿(true);
@@ -1165,7 +1143,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             <span className="cr-old-name" title={[老客户.name, 老客户.附注].filter(Boolean).join(" · ")}>{老客户.name}{老客户.附注 ? ` · ${老客户.附注}` : ""}</span>
           </div>
         ) : null}
-        {认出的 && <本人另建 查={企查} 另建了={另建了} />}
+        {认出的 && <本人另建 查={企查} 另建了={另建了} 号={{ 类型: d.号码类型 ?? "", 值: d.phone.trim() }} 带={(人) => { 退认老(); 换.带(人); }} />}
+        {换.带人 && <带人条 人={换.带人} 不带={() => { const c = 企查?.ok ? 企查.撞 : null; 换.撤(); if (c?.id) { set号认老(c.id); 记到我名下({ 客户id: c.id, 客户名: c.name ?? "" }); } }} />}
         {认出的 && (
           <OwnCustomer ref={槽} 态={态} 客户id={认出的.id} 资料={老的?.资料} 项目id={记到项?.id} set选的={set记到选} 只记现有={只记现有} set只记现有={(v) => { set只记现有(v); set带项目(!v); set交错(""); }} 建项目={() => void 给老客户建(认出的)}
             内容={d.跟进.content} 附件们={附件们} set交中={set交中} 办了={办了} 记好了={(pid, 话) => void 记现有好了(认出的.id, pid, 接.好话(话))}
@@ -1216,7 +1195,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             />}</QuickInput>
           ), true, true)}
           {企业版 && 更多号码格}
-          {企业版 && 态.判定话 && (
+          {企业版 && 态.判定话 && !换.带人 && (
             <div className="cr-wide">
               <NumberVerdict 色={态.色} 话={恢复话 && 恢复话.查 === 企查 ? 去符号(恢复话.话) : 态.判定话} testid={领成话 ? "dedupe-claim-done" : undefined}
                 下方={几位 ? <><我名下几位 们={几位} 共={几位.length} 记到={(c) => { set号认老(c.客户id); 记到我名下(c); }} />{企查?.ok && 企查.挂靠 && <AttachEntry key={企查.挂靠.撞号id ?? 企查.值} 露出={企查.挂靠} 不给打开 取材料={取录入材料} 选了不是={记放行} />}</> : 企查?.ok && 号查过 && !领成话 && (企查.挂靠 || 企查.可协同) ? <>

@@ -16,14 +16,14 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 设新建限角色 } from "@/app/(app)/settings/create-roles-actions";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 被新建限角色拦, 角色不能新建话, 能新建, 能新建和领取 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 被新建限角色拦, 角色不能新建话, 能新建, 能新建和领取 } from "@/lib/biz-core/permissions";
 
 afterAll(() => prisma.$disconnect());
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });

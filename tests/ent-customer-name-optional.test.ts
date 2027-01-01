@@ -19,7 +19,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { buildProposal, missingFields } from "@/lib/agent/proposals";
@@ -28,7 +28,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 客户名查重, 名撞说法 } from "@/lib/enterprise/dupe-ledger";
 import { 读导入查重索引 } from "@/lib/enterprise-import/dedup";
 import { 撞已有客户 } from "@/lib/enterprise-import/clean";
-import { 客户显名, 客户引, 全称或显名, 客户抬头 } from "@/lib/enterprise/customer-title";
+import { 客户显名, 客户引, 全称或显名, 客户抬头 } from "@/lib/biz-core/customer-title";
 import { 分给你通知 } from "@/lib/enterprise/notice-sources";
 import { 全称像人名, 全称提示, 没填全称提示, 像人名提示, 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 import { 摊开 } from "@/lib/import/plan";
@@ -614,7 +614,7 @@ describe("复审 11-19：放公海同事在推、AI 删客户卡、导出、移�
   it("全局搜索：按简称也搜得到没全称客户的项目", async () => {
     const c = await 光客户(58, { shortName: "编的简称" });
     await prisma.project.create({ data: { name: "一单", customerId: c.id, ownerId: "tester-id", creatorId: "tester-id" } });
-    const { 全局搜索 } = await import("@/app/(app)/global-search");
+    const { 全局搜索 } = await import("@/actions/global-search");
     const r = await 全局搜索("编的简称");
     expect(JSON.stringify(r)).toContain("一单");
   });

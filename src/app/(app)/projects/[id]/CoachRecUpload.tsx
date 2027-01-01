@@ -36,7 +36,7 @@ import { 别窗在录, 占录音锁 } from "@/components/CoachRecorder/rec-lock"
 import { useHeldFiles } from "@/components/FormDraft";
 import { 写记, 文件指纹, 读记 } from "@/components/CoachRecorder/upload-mark";
 import { 是这个文件, 同文件话 } from "./coach-rec-same-file";
-import { 文件名打码 } from "@/lib/enterprise/notice-mask";
+import { 文件名打码 } from "@/lib/biz-core/notice-mask";
 /** 字节数没有（空、0）写「—」，不写成 1KB */
 const 读大小 = (n: number | null | undefined) => (!n ? "—" : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
 const 读时长 = (秒: number) => `${Math.floor(秒 / 60)}:${String(Math.floor(秒 % 60)).padStart(2, "0")}`;
@@ -321,6 +321,9 @@ export function PendingCard({ 录, 删, 可提交 = false, 开确认, 补段 }: 
   );
 }
 
+/** 已经交上去整理的（转写中、整理中、待确认、整理失败）：停了也照常看、照常确认 */
+const 交过 = (d: 录音给界面) => d.status !== "上传中" && d.status !== "待提交";
+
 /**
  * 沟通卡最上面的录音草稿条（只有录的人自己看得到）：没传完的写「上次传到 62%」+「接着传」「删掉」；传完待提交的出待提交卡
  */
@@ -516,10 +519,10 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   };
   return (
     <div className="crec-drafts" data-testid="crec-drafts" aria-label="我的录音草稿">
-      {已暂停 && <div className="crec-hint" data-testid="crec-paused">录音点评已暂停，这些草稿只能保存或删掉，不能新录</div>}
+      {已暂停 && 草稿们.some((d) => !交过(d)) && <div className="crec-hint" data-testid="crec-paused">录音点评已暂停，这些草稿只能保存或删掉，不能新录</div>}
       {草稿们.map((d) => (
         <div key={d.id} className="crec-draft" data-testid="crec-draft">
-          {已暂停 ? (
+          {已暂停 && !交过(d) ? (
             <div className="crec-draft-row">
               <span className="crec-draft-t" data-testid="crec-paused-row">{d.status === "上传中" ? `上次录音没传完，已传上去 ${读大小(d.已收字节)}` : "录音已保存，还没提交"}</span>
               <span className="crec-acts">
@@ -544,7 +547,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
               </span>
             </div>
           ) : (
-            <PendingCard 录={d} 删={() => set问删(d.id)} 可提交={可提交} 开确认={set确认} 补段={开补} />
+            <PendingCard 录={d} 删={() => set问删(d.id)} 可提交={可提交} 开确认={set确认} 补段={已暂停 ? undefined : 开补} />
           )}
           {!已暂停 && 补?.id !== d.id && !(d.status === "上传中" && d.sourceKind !== "上传" && 面板在录()) && 暂存们.filter((g) => g.录音 === d.id).map((g) => (
             <div key={g.录音} className="crec-draft-row" data-testid="crec-local-left">

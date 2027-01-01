@@ -12,7 +12,7 @@ import { chromium, type Browser } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "import-trash-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^\.\/number-actions$/, "export const 从回收站捞回=async()=>window.__捞回;export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
+  stub(/(^\.\/|customers\/)number-actions$/, "export const 从回收站捞回=async()=>window.__捞回;export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/^\.\/import-actions$/, "export {};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -20,7 +20,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import RescueKey from '@/app/(app)/customers/RescueKey';
+    import RescueKey from '@/components/customer/RescueKey';
     import {确认,回收站提示} from '@/app/(app)/customers/import-steps';
     const root=createRoot(document.getElementById('root'));
     const 看={新建:1,已在库里:1,可补空:1,补空:0,跳过:3,说不清:0,进不了:0,合掉几行:0,待复核:[],挡下:[],回收站里:2,回收站行号:[2,5],没对上的列名:[]};

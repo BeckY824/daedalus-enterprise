@@ -3,7 +3,7 @@
  * 定时分配到点前改 / 取消 / 改成现在分配（11-17，两字段方案 PR3；机制见 lib/enterprise/scheduled-assign.ts）。
  * 谁能动：录入人（还占着负责人一格的那位）和能分配的人（市场管理、销售管理、总管理员）；到点执行了（定时两列清了）就不能再改。
  */
-import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
+import { 项目冷却问题 } from "@/lib/biz-core/return-cooldown-db";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -11,13 +11,13 @@ import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
-import { 挑不到原因 } from "@/lib/enterprise/await-assign-core";
+import { 挑不到原因 } from "@/lib/biz-core/await-assign-core";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 执行一条定时, 清定时, 能动定时 as 能动 } from "@/lib/enterprise/scheduled-assign";
-import { 认定时分配, 短时刻 } from "@/lib/project/time-fields";
-import { 自动分配没开通话, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 认定时分配, 短时刻 } from "@/lib/project-core/time-fields";
+import { 自动分配没开通话, 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 
 type 结果 = { ok: true; 提示?: string } | { ok: false; error: string };
 const 不在 = "这条定时分配已经执行、取消了，或者你看不到它，刷新看看";

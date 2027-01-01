@@ -18,13 +18,13 @@ vi.mock("@/lib/enterprise/notice-live", async (orig) => {
     return 探.抛 ? Promise.reject(new Error("测试：现况判不出")) : 真.消息现况们(...a);
   } };
 });
-vi.mock("@/lib/enterprise/name-mask", async (orig) => {
-  const 真 = await orig<typeof import("@/lib/enterprise/name-mask")>();
+vi.mock("@/lib/biz-core/name-mask", async (orig) => {
+  const 真 = await orig<typeof import("@/lib/biz-core/name-mask")>();
   return { ...真, 认不出也打: (...a: Parameters<typeof 真.认不出也打>) => 真.认不出也打(...a) + (a[1] ? 探.码 : "") };
 });
 
 import { prisma } from "@/lib/prisma";
-import { 读消息页 } from "@/app/(app)/notice-actions";
+import { 读消息页 } from "@/actions/notice-actions";
 import { 类别表, 通知类别 } from "@/lib/enterprise/notice-category";
 
 const 我 = "msg_me", 别人 = "msg_other";

@@ -5,16 +5,16 @@ import { requireUser } from "@/lib/auth";
 import { 搜索词, 号码藏着, 联系人号码微信条件, 散联系人号码条件, 客户名或整号 } from "@/lib/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
-import { 公海文字打码, 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海名打码, 在公海的客户们, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 公海文字打码, 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海名打码, 在公海的客户们, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 被新建限角色拦, 只看的人, 只读角色 } from "@/lib/enterprise/permissions"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
-import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 页面可选项 } from "@/lib/enterprise/dict";
-import { 名字打码页, 名字打码器, 备注打码 } from "@/lib/enterprise/name-mask";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 被新建限角色拦, 只看的人, 只读角色 } from "@/lib/biz-core/permissions"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
+import { 页面可选项 } from "@/lib/biz-core/dict";
+import { 名字打码页, 名字打码器, 备注打码 } from "@/lib/biz-core/name-mask";
 
 export const dynamic = "force-dynamic";
 

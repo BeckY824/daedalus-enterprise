@@ -4,6 +4,7 @@
  *   - 批量转让框（TransferDialog）：选中的都标同一条线 → 同上；混着两条线 → 两条都不能选、写清各几位、确认键点不了
  *   - 交上去的方向就是标签那条线；1280 / 1440 / 390 不横滚、框不撑出
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
@@ -65,7 +66,7 @@ it("单个转让框：客户标外贸，方向里内贸不能选、写原因；�
       await page.keyboard.press("Escape");
       await 框.getByLabel("转给谁").click();
       await expect.poll(async () => (await page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).map((x) => x.trim())).toEqual(["小李"]);
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小李" }).click();
+      await 选到(page, 框.getByLabel("转给谁"), "小李");
       expect(await 横滚(page)).toBeLessThanOrEqual(0);
       expect(await 框内(page)).toBe(true);
       await 框.getByRole("button", { name: /^转\s*让$|^转让$/ }).click();
@@ -101,7 +102,7 @@ it("批量转让框：选中的 3 位都标外贸 → 内贸不能选，写 3 �
     await page.keyboard.press("Escape");
     await 框.getByLabel("转给谁").click();
     await expect.poll(async () => (await page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).map((x) => x.trim())).toEqual(["小李"]);
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小李" }).click();
+    await 选到(page, 框.getByLabel("转给谁"), "小李");
     await 框.getByRole("button", { name: /^转给/ }).click();
     await expect.poll(() => page.evaluate(() => Reflect.get(window, "__做"))).toEqual({ to: "u3", 向: "外贸" });
     expect(errors).toEqual([]);

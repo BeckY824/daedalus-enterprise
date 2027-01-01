@@ -17,7 +17,7 @@ vi.mock("@/lib/llm", () => ({
   },
   chatTextStream: async (_m: unknown, _o: unknown, token: (t: string) => void) => { for (const ch of 模型.答) token(ch); return 模型.答; },
 }));
-vi.mock("@/lib/project/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => true }));
+vi.mock("@/lib/project-core/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => true }));
 
 const 甲 = "c000000000000000000000001", 乙 = "c000000000000000000000002";
 

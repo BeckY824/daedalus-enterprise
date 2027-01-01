@@ -1,5 +1,5 @@
 /**
- * 企业版切换视图（M-权限-08，lib/enterprise/view-as.ts）：
+ * 企业版切换视图（M-权限-08，lib/biz-core/view-as.ts）：
  *   - 只有业务角色总管理、管理员能切（11-01：账号 ADMIN 不算，没设业务角色的不能）；别人直接 POST action 也拒，不出票
  *   - 切换期间 getCurrentUser 回被看的人（带 视图由 = 真身），读按他的范围照常
  *   - **切换期间服务端所有写一律拒**：create / update / upsert / delete、$executeRaw、写库的 $queryRaw；还有走 action 的那一路
@@ -28,18 +28,18 @@ import { readSecret } from "@/lib/secret";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 系统写 } from "@/lib/team-scope";
-import { 企业字典 } from "@/lib/enterprise/dict";
+import { 企业字典 } from "@/lib/biz-core/dict";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";
 import { getCurrentUser, destroySession } from "@/lib/auth";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能切换视图, 视图票, 签视图票, 当前视图 } from "@/lib/enterprise/view-as";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能切换视图, 视图票, 签视图票, 当前视图 } from "@/lib/biz-core/view-as";
 import { 读视图名单 } from "@/lib/enterprise/view-as-menu";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 三态继续持有, 三态暂缓回收, 三态让同事结束项目 } from "@/app/(app)/customers/tri-state-actions";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 
 const 人 = { 老板: "", 总管: "", 甲: "", 乙: "", 光账号: "" };
 let 甲的客户 = "";

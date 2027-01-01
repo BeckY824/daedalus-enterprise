@@ -8,7 +8,7 @@
  */
 import { Prisma } from "@/generated/prisma";
 import { 号码库类型, 跨类键, type 验好的号 } from "../enterprise/contact-dedupe";
-import { 验号码 } from "../enterprise/contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 号码行 } from "./apply";
 import { 解 } from "./revert-parts";
 import type { 值表 } from "./values";

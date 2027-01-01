@@ -9,8 +9,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 vi.mock("@/lib/settings", async (原) => ({ ...(await 原<object>()), getSetting: async () => null }));
 
 const 记了 = vi.hoisted(() => ({ 用量: 0, 明细: 0, 失败: 0 }));
-vi.mock("@/lib/enterprise/credit-meter-ctx", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/credit-meter-ctx")>();
+vi.mock("@/lib/credit-meter-ctx", async (原) => {
+  const m = await 原<typeof import("@/lib/credit-meter-ctx")>();
   return { ...m, 记模型用量: (...a: Parameters<typeof m.记模型用量>) => { 记了.用量++; return m.记模型用量(...a); } };
 });
 vi.mock("@/lib/ai-call-log", async (原) => {
@@ -46,7 +46,7 @@ function 桩() {
     return new Response(文, { headers: { "content-type": "text/event-stream" } });
   });
 }
-async function 问(补: { question?: string; history?: { q: string; a: string; 断?: true }[] } = {}) {
+async function 问(补: { question?: string; history?: { q: string; a: string; 断?: true; 已完?: true }[] } = {}) {
   const { runAgent } = await import("@/lib/agent/run");
   let 屏 = "";
   const r = await runAgent(
@@ -299,7 +299,7 @@ describe("让接着写时把断掉的那一答给全（实操：第四块断在�
     expect(两轮[1]).toEqual({ q: "接着写", a: `又一段${正文}`, 断: true });
   });
 
-  it("超过一万二照样封顶；没写满、或这次不是让接着写：和原来一样截", async () => {
+  it("超过一万二照样封顶；这次不是让接着写：和原来一样截", async () => {
     const { 收上文们, 收上文答, 写满话, 接写上限 } = await import("@/lib/agent/answer-cap");
     const 巨 = `${"长".repeat(50_000)}断\n\n${写满话}`;
     const 封 = 收上文们([{ q: 要求, a: 巨 }], "接着写", 200, 600)[0];
@@ -307,7 +307,10 @@ describe("让接着写时把断掉的那一答给全（实操：第四块断在�
     expect(封.a.endsWith("断")).toBe(true);
     const 满 = `${正文}\n\n${写满话}`;
     expect(收上文们([{ q: 要求, a: 满 }], "公海现在多少位", 200, 600)).toEqual([{ q: 要求.slice(0, 200), a: 收上文答(满, 600) }]);
-    expect(收上文们([{ q: 要求, a: 正文 }], "接着写", 200, 600)).toEqual([{ q: 要求.slice(0, 200), a: 正文.slice(0, 600) }]);
+    // 写完的长稿、人还说接着写：带全并标已完（实操：只带开头，模型从第四节起重写了一遍）；短答、别的问句照旧
+    expect(收上文们([{ q: 要求, a: 正文 }], "接着写", 200, 600)).toEqual([{ q: 要求.slice(0, 200), a: 正文, 已完: true }]);
+    expect(收上文们([{ q: 要求, a: 正文 }], "公海现在多少位", 200, 600)).toEqual([{ q: 要求.slice(0, 200), a: 正文.slice(0, 600) }]);
+    expect(收上文们([{ q: "写一句", a: "好" }], "接着写", 200, 600)).toEqual([{ q: "写一句", a: "好" }]);
     expect(收上文们([], "接着写", 200, 600)).toEqual([]);
   });
 
@@ -315,7 +318,7 @@ describe("让接着写时把断掉的那一答给全（实操：第四块断在�
     const { 收上文们, 写满话 } = await import("@/lib/agent/answer-cap");
     const { 补筛选句, 补别线句 } = await import("@/lib/agent/pool-line-note");
     const { 补本人句, 只算本人句 } = await import("@/lib/agent/follow-mine");
-    const { 补范围注, AI仅限范围话 } = await import("@/lib/enterprise/coach-scope");
+    const { 补范围注, AI仅限范围话 } = await import("@/lib/biz-core/coach-scope");
     const 收 = (文: string) => 收上文们([{ q: 要求, a: `${文}\n\n${写满话}` }], "接着写", 200, 600)[0].a;
     const 叠 = 补范围注(补别线句(补筛选句(补本人句(正文, { 跟进算的是谁: new Set([只算本人句]) } as never), ["地区"]), true), `（${AI仅限范围话}）`);
     expect(叠.length).toBeGreaterThan(正文.length + 60);
@@ -353,6 +356,9 @@ describe("正式回答看到的对话", () => {
     决策话 = "短草稿"; // 接着写时短草稿也不带：带了照样漏一小截
     await 问({ question: "接着写", history: [{ q: "写四块", a: "断在这", 断: true }] });
     expect(回答时对话).not.toContain("短草稿");
+    await 问({ question: "接着写", history: [{ q: "写四块", a: "四块都写好，收尾", 已完: true }] });
+    expect(回答时对话).toContain("已经写完整了，没有被截断，结尾是「四块都写好，收尾」");
+    expect(回答时对话).not.toContain("从断的地方接着往下写");
     await 问({ history: [{ q: "甲", a: "乙" }] });
     expect(回答时对话).toContain("不要重复回答里面的内容");
     expect(回答时对话).not.toContain("从断的地方接着往下写");

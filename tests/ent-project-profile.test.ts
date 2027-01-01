@@ -17,10 +17,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 阶段与进程, 团队版字典, 企业版字典, 字典of, type 阶段字典 } from "@/lib/project/stage-dict";
+import { 阶段与进程, 团队版字典, 企业版字典, 字典of, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import { 读产品需求, 存产品需求 } from "@/lib/project/profile-rules";
 import { 改项目画像 } from "@/lib/project/profile";
-import { 企业字典, 字典定义, 项目画像项, 未选占位, 不填值, 不填项, 去不填, 去多选不填, type 字典种类 } from "@/lib/enterprise/dict";
+import { 企业字典, 字典定义, 项目画像项, 未选占位, 不填值, 不填项, 去不填, 去多选不填, type 字典种类 } from "@/lib/biz-core/dict";
 
 describe("阶段与进程：阶段、进程分两格", () => {
   it("进行中：阶段 = phase，进程 = node，没有结局", () => {

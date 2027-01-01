@@ -2,11 +2,11 @@
 
 import type { 粘贴开关键 } from "@/lib/enterprise/paste-switches";
 import type { 起算时刻们 } from "@/lib/enterprise/since-readonly";
-import { type 组织部门 } from "@/lib/enterprise/org-tree";
-import { type 规则名 } from "@/lib/enterprise/rules-table";
-import type { 免打扰时段 } from "@/lib/enterprise/quiet-hours";
-import { type 字段配置 } from "@/lib/enterprise/field-perm-table";
-import { type 改权限配置 } from "@/lib/enterprise/edit-perm-table";
+import { type 组织部门 } from "@/lib/project-core/org-tree";
+import { type 规则名 } from "@/lib/biz-core/rules-table";
+import type { 免打扰时段 } from "@/lib/biz-core/quiet-hours";
+import { type 字段配置 } from "@/lib/biz-core/field-perm-table";
+import { type 改权限配置 } from "@/lib/biz-core/edit-perm-table";
 import { type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
 import { type 历史起算 } from "./HistoryFromRow";
 import { Card } from "antd";
@@ -32,7 +32,7 @@ export type 组织架构 = {
   起算时刻?: 起算时刻们;
   部门: 组织部门[];
   /** 在职的人；managerId = 手填的直属上级（停用了的当没填） */
-  成员: { id: string; name: string; deptId: string | null; bizRole: string; line: string | null; bothLines?: boolean; managerId: string | null; dottedManagerId: string | null }[];
+  成员: { id: string; name: string; deptId: string | null; bizRole: string; line: string | null; bothLines?: boolean; 教练关了?: true; managerId: string | null; dottedManagerId: string | null }[];
   能改: boolean;
   /** 账号管理员：总管理、管理员两个角色只有老板能给、能动 */
   是老板: boolean;

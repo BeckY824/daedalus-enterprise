@@ -1,5 +1,5 @@
 /**
- * 企业版客户状态按项目自动算（10-30，lib/enterprise/cust-status-auto.ts 纯函数）。
+ * 企业版客户状态按项目自动算（10-30，lib/biz-core/cust-status-auto.ts 纯函数）。
  *   - 交付个数：1 交付、2 复购、≥3 忠诚，有交付的不看别的项目
  *   - 没交付：异常 > 丢单 > 流失 > 成交（首款支付 / 进了订单）> 意向（进了商机）> 潜在（都在线索）
  *   - 在推项目优先（重复咨询第一步，11-23）：名下有在推项目（没结局、不在公海）时按在推项目定，已结束的丢单 / 流失不再压过它；交付、异常照旧最先
@@ -8,9 +8,9 @@
  *   - 仅记录用（X-147，来源仅记录用、还停在 线索 · 潜客培育）不参与、不算在推；只剩它 = null 且 只剩仅记录用（写库那一半不清旧值）；推进出去照常算
  */
 import { describe, it, expect } from "vitest";
-import { 算客户状态, 在推, 只剩仅记录用, 客户状态序号 as 序, 客户状态id } from "@/lib/enterprise/cust-status-auto";
-import { 仅记录用来源 } from "@/lib/project/system-created";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 算客户状态, 在推, 只剩仅记录用, 客户状态序号 as 序, 客户状态id } from "@/lib/biz-core/cust-status-auto";
+import { 仅记录用来源 } from "@/lib/project-core/system-created";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 
 const 项 = (phase: string, node: string, result: string | null = null, deletedAt: Date | null = null) => ({ phase, node, result, deletedAt });
 const 交付 = () => 项("订单", "尾款结算", "成功交付");

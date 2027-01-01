@@ -6,13 +6,13 @@
  * 一个都没勾的线：退回按成员的内贸 / 外贸标记分，这里提示「还没勾部门」。部门名不写死，全在后台勾。
  * 只有总管理员能改（服务端 设线部门 按业务角色挡）；打开时自己取一遍设置，组织架构页不用多传
  */
-import { CardSave, DirtyMark } from "./SaveBar";
+import { CardSave, DirtyMark } from "@/components/settings/SaveBar";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Select, Space } from "antd";
-import { 拆角色 } from "@/lib/enterprise/org-core";
-import { 两条线, 线部门们, type 线部门 } from "@/lib/enterprise/assign-line";
-import type { 组织部门 } from "@/lib/enterprise/org-tree";
+import { 拆角色 } from "@/lib/project-core/org-core";
+import { 两条线, 线部门们, type 线部门 } from "@/lib/biz-core/assign-line";
+import type { 组织部门 } from "@/lib/project-core/org-tree";
 import { 读线部门设置, 设线部门, type 线部门设置 } from "../leads/assign-actions";
 import SaveButton from "@/components/SaveButton";
 import { 动作出错话 } from "@/lib/stale-deploy";

@@ -12,9 +12,9 @@ import { 能力 } from "@/lib/capability";
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 恢复回来通知 } from "@/lib/enterprise/notice-restored";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 恢复后下一步空着 } from "@/lib/enterprise/follow-next-step";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 恢复后下一步空着 } from "@/lib/biz-core/follow-next-step";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import {
   回收站列表, 恢复, 彻底删除, 能管回收站, 能彻底删除, 回收站叫法, 软删表,
   type 回收站条目, type 软删表名,

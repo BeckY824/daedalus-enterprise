@@ -2,15 +2,15 @@
 
 import { prisma } from "@/lib/prisma";
 import { 计划页收窄 } from "./plan-scope";
-import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
-import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
+import { 别线计划们 } from "@/lib/biz-core/pool-line-ai";
+import { 别线内容不显示 } from "@/lib/biz-core/pool-line-view";
 import { requireUser } from "@/lib/auth";
 import { 取详情 } from "@/lib/plans-page";
-import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
+import { 带回访去处 } from "@/lib/biz-core/after-sale-plan-link";
 import { 有规矩 } from "@/lib/house-rules";
 import { 取项目行 } from "./project-rows";
 import { 带项目字 } from "@/lib/enterprise/todo-project";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 
 /**
  * 跟进计划页分批时，页面上要摆、手里却没有详情的那几条（2026-10-24）：

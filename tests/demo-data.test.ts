@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 查演示数据状态, 灌一套演示数据, 清除演示数据 } from "@/app/(app)/demo-data";
+import { 查演示数据状态, 灌一套演示数据, 清除演示数据 } from "@/actions/demo-data";
 
 const 原值 = process.env.DESKTOP_LOCAL;
 

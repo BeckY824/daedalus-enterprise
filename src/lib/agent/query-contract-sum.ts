@@ -5,7 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 分段查, 分片 } from "../sql-chunk";
-import { 多合同开着 } from "../project/contracts-switch";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 合同金额们of } from "../project/contracts-db";
 import { 合同格列, 合同金额列名, 按展示金额分组含待核, type 项目合同格 } from "../project/order-amount";
 import { 认字段, type 查询规格, type 条件 } from "./query";

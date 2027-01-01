@@ -17,13 +17,13 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 已开票合计of, 确认后不能改话, 发票号码要填话, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 同号声明不能改话, 已开票跟发票走话 } from "@/lib/project/proof-rules";
-import { 改开票要原因话 } from "@/lib/project/settle-words";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 已开票合计of, 确认后不能改话, 发票号码要填话, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 同号声明不能改话, 已开票跟发票走话 } from "@/lib/project-core/proof-rules";
+import { 改开票要原因话 } from "@/lib/project-core/settle-words";
 import { 口径, 列发票, 建发票, 改发票, 作废发票, 改写已开票列, 已开票合计们of, 发票已开票合计 } from "@/packs/finance/lib/proof-db";
 import { 改已开票金额 } from "@/packs/finance/lib/settle-write";
 
@@ -91,7 +91,7 @@ describe("① 结算确认后发票只能作废 + 新增", () => {
     expect(await 录(项目甲, "A2", { amount: 650 })).toMatchObject({ ok: true, 合计: { 数: 650, 来源: "发票" } });
   });
   it("卡数据里给界面的旗：确认后「改」不摆、作废还在（纯函数）", async () => {
-    const { 发票行按钮 } = await import("@/lib/project/proof-card");
+    const { 发票行按钮 } = await import("@/lib/biz-core/proof-card");
     expect(发票行按钮(true, false, true)).toMatchObject({ 改: false, 作废: true, 传附件: true });
     expect(发票行按钮(true, false)).toMatchObject({ 改: true, 作废: true });
     expect(发票行按钮(true, true, false)).toMatchObject({ 改: false, 作废: false });

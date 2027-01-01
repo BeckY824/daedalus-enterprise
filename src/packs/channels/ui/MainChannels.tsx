@@ -18,7 +18,7 @@ import { saveMainChannel, toggleMainChannel, deleteMainChannel } from "@/packs/c
 import SaveButton from "@/components/SaveButton";
 import InlineConfirm from "@/components/InlineConfirm";
 import { isFormValidationError, 跳到第一处 } from "@/lib/form-validation";
-import { 主渠道名上限, 分类文字, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import { 主渠道名上限, 分类文字, type 主渠道行 } from "@/lib/biz-core/channel-main-core";
 import { 成员选项, type 可选成员 } from "@/lib/utils";
 import { 真回车 } from "@/lib/enter-key";
 

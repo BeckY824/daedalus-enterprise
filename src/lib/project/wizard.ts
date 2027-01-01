@@ -4,33 +4,33 @@
  * 先把交上来的规整好、该拦的先拦，再给 saveCustomer 一个「接着建」，在建客户的同一个事务里写下去。
  * 中途哪一步失败整笔回滚：客户、联系人、项目、跟进一行不留（tests/project-wizard.test.ts）。
  */
-import { 清微信 } from "../enterprise/contact-format";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 清微信 } from "@/lib/biz-core/contact-format";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import type { Prisma } from "@/generated/prisma";
 import { hasVisibleText } from "../form-validation";
 import { 规整手机号 } from "../phone";
 import { parseDateInput } from "../date-input";
-import { 解析下一步时间 } from "./next-step-time";
+import { 解析下一步时间 } from "@/lib/project-core/next-step-time";
 import { FOLLOW_TYPES } from "../constants";
 import { 是币种, 默认币种 } from "../currency";
 import { dayjs } from "../utils";
-import { 第一个节点, 企业版字典, 节点序号 } from "./nodes";
-import { 有效线索节点, 建档不能过线索验证, 记沟通标记 } from "./stage-gates";
-import { 登记接着建, type 接着建 } from "./hook";
-import { 记沟通编号 } from "./followup-meta";
-import { 下一步文字上限 } from "./project-fields";
-import { 是占位值 } from "./required";
-import { 新项目默认值 } from "./proj-fields";
-import type { 补潜客培育 } from "./nurture";
-import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
-import { 认业务线, 业务线不认得, type 项目线 } from "@/lib/enterprise/assign-line";
+import { 第一个节点, 企业版字典, 节点序号 } from "@/lib/project-core/nodes";
+import { 有效线索节点, 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";
+import { 记沟通标记 } from "@/lib/project-core/stage-gates";
+import { 登记接着建, type 接着建 } from "@/lib/project-core/hook";
+import { 记沟通编号 } from "@/lib/project-core/followup-meta";
+import { 下一步文字上限 } from "@/lib/project-core/project-fields";
+import { 是占位值 } from "@/lib/biz-core/required";
+import { 新项目默认值 } from "@/lib/project-core/proj-fields";
+import type { 补潜客培育 } from "@/lib/biz-core/nurture";
+import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
+import { 认业务线, 业务线不认得, type 项目线 } from "@/lib/biz-core/assign-line";
 import { 新项目所在地, type 新项目所在地输入 } from "./profile-rules";
-import { 联系人姓名问题, type 客户地址 } from "@/lib/enterprise/customer-v2";
-import { 规整指定回复, type 指定回复 } from "./time-fields";
+import { 联系人姓名问题, type 客户地址 } from "@/lib/biz-core/customer-v2";
+import { 规整指定回复, type 指定回复 } from "@/lib/project-core/time-fields";
 // 清历史隐藏标记 只引类型：history-hide.ts 带 prisma / team-scope（Node API），ProjectDetail 等客户端组件会经本文件把它打进浏览器包；由调用方（projects/actions.ts）传进来，同 建潜客培育
-import type { 清历史隐藏标记 as 清标记函数 } from "@/lib/enterprise/history-hide";
-
-export const 项目名上限 = 60;
+import type { 清历史隐藏标记 as 清标记函数 } from "@/lib/biz-core/history-hide";
+import { 项目名上限, type 规整好的沟通 } from "@/lib/project-core/wizard";
 export const 备注上限 = 500;
 
 /** address：联系人所在区域 / 地址（一格文字，11-04 首页录入把国家城市放这）；向导界面不传 = 不存 */
@@ -57,7 +57,7 @@ export type 向导项目 = { name: string; ownerId?: string | null; amount?: num
    */
   所在地?: 新项目所在地输入 | null;
   /**
-   * 指定回复时间（企业版，11-17）：客户要求联系的开始 / 结束，北京墙钟「YYYY-MM-DD HH:mm」，都选填、填一个也行（lib/project/time-fields.ts）。
+   * 指定回复时间（企业版，11-17）：客户要求联系的开始 / 结束，北京墙钟「YYYY-MM-DD HH:mm」，都选填、填一个也行（lib/project-core/time-fields.ts）。
    * 三处新建（建档向导、客户页新增项目、首页 AI 新线索卡）同一份；团队版不传、不认
    */
   指定回复开始?: string | null;
@@ -82,12 +82,12 @@ export type 向导项目 = { name: string; ownerId?: string | null; amount?: num
    * { 去向?: 终止, 原因?: 终止原因 }（合格 / 不合格按分配方式推出，老前端交的结论忽略）；口径见 lib/enterprise/market-judge-core.ts。建档向导、首页 AI 新线索卡共用
    */
   市场判定?: unknown };
-/** 下一步时间：企业版开了超时回收时线索、商机阶段必填（lib/project/timeout.ts），没开可不填 */
+/** 下一步时间：企业版开了超时回收时线索、商机阶段必填（lib/project-core/timeout.ts），没开可不填 */
 /**
  * 阶段：企业版记沟通必选（lib/project/stage-gates.ts 的 记沟通阶段问题），团队版不传、不看。
  * 明确回复：11-05 起不再问（有效沟通改看线索验证的必填项），老草稿、老调用方传了也不认
  */
-export type 向导跟进 = { 提交号?: string; /** 沟通录音（T-0519）：和这条沟通同一事务存，见 follow-rec.ts */ 录音id?: string; type: string;
+export type 向导跟进 = { 提交号?: string; /** 麦麦整理原稿的卡号（T-1830） */ 卡号?: string; /** 沟通录音（T-0519）：和这条沟通同一事务存，见 follow-rec.ts */ 录音id?: string; type: string;
   /** 企业版沟通方式（10-31）：服务端先过 认跟进方式（dict.ts）定好方式和类型，这里只照带；别的版本不传 */
   method?: string | null;
   /** 企业版发起主体（11-01，迁移 105）：认跟进方式 里定好（没选补「我方发起」），这里只照带；别的版本不传 */
@@ -144,8 +144,6 @@ export type 规整好的 = {
 export function 项目来源默认(项目选的: string | null | undefined, 客户来源: string | null | undefined): string | null {
   return 文字(项目选的) || 文字(客户来源) || null;
 }
-
-export type 规整好的沟通 = { type: string; method: string | null; initiator: string | null; content: string; occurredAt: Date; nextStepAt: Date | null; nextStepText: string | null };
 
 export const 要下一步时间 = "开了超时回收：线索、商机阶段的项目记沟通要填下一步时间";
 export const 要下一步文字 = "请写下一步计划";
@@ -283,10 +281,13 @@ export type 记重复 = (tx: Prisma.TransactionClient, followUpId: string) => Pr
 /** 隐藏潜客培育的落点（first-node-db.ts 新项目起点）由服务端调用方传进来：这个文件浏览器也引，不能直接引带 prisma 的那份 */
 export type 起点节点 = (分配方式名: string | null | undefined, 原节点: string) => Promise<string>;
 
-export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>, 清历史隐藏标记: typeof 清标记函数, 记重复?: 记重复, 起点?: 起点节点): 接着建 {
+/** 换公司带联系人（T-1335）：给了就把这位挪到新客户上，不新建联系人。同样由服务端传（这个文件浏览器也引） */
+export type 沿用联系人 = (tx: Prisma.TransactionClient, customerId: string) => Promise<{ id: string }>;
+
+export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>, 清历史隐藏标记: typeof 清标记函数, 记重复?: 记重复, 起点?: 起点节点, 沿用?: 沿用联系人): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
-    const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
-    await 记主客户挂靠(tx, 联系人.id, customerId);
+    const 联系人 = 沿用 ? await 沿用(tx, customerId) : await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
+    if (!沿用) await 记主客户挂靠(tx, 联系人.id, customerId);
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
     // 企业版建档选了跟进节点就落在那，团队版一律潜客培育
     const 原节点 = 好.企业?.节点 ?? 第一个节点.node;
@@ -361,10 +362,10 @@ export type 建好的客户 = { contactId: string; followUpId: string; planId: s
  * 建潜客培育 由服务端调用方传进来（lib/project/nurture.ts 的 补潜客培育）：这个文件新建弹窗（浏览器）也引，
  * 直接引 nurture 会把 team-scope、同步那一串服务端代码拖进前端包
  */
-export function 只建客户接着建(me: { id: string }, 好: 规整好的只建客户, 出参: Partial<建好的客户>, 清历史隐藏标记: typeof 清标记函数, 建潜客培育?: typeof 补潜客培育, 记重复?: 记重复): 接着建 {
+export function 只建客户接着建(me: { id: string }, 好: 规整好的只建客户, 出参: Partial<建好的客户>, 清历史隐藏标记: typeof 清标记函数, 建潜客培育?: typeof 补潜客培育, 记重复?: 记重复, 沿用?: 沿用联系人): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
-    const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
-    await 记主客户挂靠(tx, 联系人.id, customerId);
+    const 联系人 = 沿用 ? await 沿用(tx, customerId) : await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
+    if (!沿用) await 记主客户挂靠(tx, 联系人.id, customerId);
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
     const 跟进 = await tx.followUp.create({
       data: { type: 好.跟进.type, method: 好.跟进.method, initiator: 好.跟进.initiator, content: 好.跟进.content, occurredAt: 好.跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人.id, ownerId: me.id },

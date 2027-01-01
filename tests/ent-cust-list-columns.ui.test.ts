@@ -5,6 +5,7 @@
  *   筛选行一行放不下时自动收进「更多筛选」（筛选行始终一行）；1920 宽摆得下就在外面。
  * 数据怎么算（只算我能看的、最近有动静的那个）在 tests/ent-customer-list-queries.test.ts。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -29,8 +30,8 @@ const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) { 时间线
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^\.\/|customers\/)pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   // 表单那两份料点开才取（11-15，form-data-action.ts）：首屏给了 channels 的用例用不上；没给的点开拿这一份
   stub(/(^\.|\/customers)\/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>({channels:window.__表单渠道??[],建档:window.__表单建档??null});", "async()=>null"));
@@ -47,7 +48,7 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot,hydrateRoot} from 'react-dom/client';import {renderToString} from 'react-dom/server';import {createCache,extractStyle,StyleProvider} from '@ant-design/cssinjs';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import CustomersView from '@/app/(app)/customers/CustomersView';import TruncTip from '@/components/TruncTip';import {看板工具位} from '@/app/(app)/customers/board-slot';import {createPortal} from 'react-dom';
+    import CustomersView from '@/app/(app)/customers/CustomersView';import TruncTip from '@/components/TruncTip';import {看板工具位} from '@/components/customer/board-slot';import {createPortal} from 'react-dom';
     // 看板视图最坏情况（11-12 审查）：看板往筛选行右端那一格放「分配」「我分出去的」（ProjectsView 客户页筛到线索、能分配时）
     const 假看板=()=>{const 位=React.useContext(看板工具位);const [有,set有]=React.useState(!!window.__看板工具);React.useEffect(()=>{window.__切工具=set有},[]);return <div className='fake-board'>项目看板{window.__卡&&['c1','c2','c3'].map(k=><div key={k} className='pipe-card' data-morph-key={k}>{k}</div>)}{有&&位&&createPortal(<><button type='button' className='ant-btn ant-btn-default'><span>分配</span></button><button type='button' className='ant-btn ant-btn-default'><span>我分出去的</span></button></>,位)}</div>};
     const 长='某某超长贸易进出口有限公司'.repeat(6);
@@ -365,8 +366,7 @@ it("久未跟进筛选在更多筛选里，选上顺手按最近跟进正序；�
     await page.locator("tr.ant-table-row").first().waitFor();
     const 去了 = () => page.evaluate(() => (window as unknown as { __push?: string }).__push ?? "");
     await page.getByRole("button", { name: /^更多筛选/ }).click();
-    await page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "超过 30 天没跟进" }).first().click();
+    await 选到(page, page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }), "超过 30 天没跟进");
     await expect.poll(去了).toContain("idleDays=30");
     expect(new URLSearchParams((await 去了()).split("?")[1]).get("sort")).toBe("follow-asc");
     // 再点一下「更多筛选」收起弹层（弹层开着会盖住表头）
@@ -395,7 +395,7 @@ it("久未跟进自定义天数：选「自定义天数…」填 45 回车写 id
       await page.locator("tr.ant-table-row").first().waitFor();
       await page.getByRole("button", { name: /^更多筛选/ }).click();
       await page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }).click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "自定义天数…" }).first().click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "自定义天数…" }).first().click(); // 选完格子换成填天数的框
       const 框 = page.getByRole("spinbutton", { name: "久未跟进天数" });
       await expect.poll(() => 框.evaluate((el) => document.activeElement === el), { message: `宽 ${w} 框拿到焦点` }).toBe(true);
       await 框.fill("45");

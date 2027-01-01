@@ -6,19 +6,19 @@ import { 叫法格, 摊平叫法, type 规则表 } from "@/lib/project/org-rules
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, Input, InputNumber, Radio, Switch } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
-import { 字数上限最大, 推进权限们, type 推进权限, type 组织规则, type 规则改动 } from "@/lib/project/org-rules";
+import { 字数上限最大, 推进权限们, type 推进权限, type 组织规则, type 规则改动 } from "@/lib/project-core/org-rules";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 开关后果of } from "@/lib/enterprise/switch-table";
 import SaveButton from "@/components/SaveButton";
-import { CardSave } from "../SaveBar";
+import { CardSave } from "@/components/settings/SaveBar";
 import NurtureHidePanel from "../NurtureHidePanel";
-import { 企业版字典, 字典of, 出口叫法上限 } from "@/lib/project/stage-dict";
-import { 要沟通的节点 } from "@/lib/project/stage-gates";
-import { 存法, 结果 } from "./project-shared";
+import { 企业版字典, 字典of, 出口叫法上限 } from "@/lib/project-core/stage-dict";
+import { 要沟通的节点 } from "@/lib/biz-core/stage-gates";
+import { 存法, 结果 } from "@/components/settings/project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";
-import { useFlip } from "../use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 const 推进权限说明: Record<推进权限, string> = {
   负责人可推: "负责人自己、系统管理员能往前推（直属上级只看、只转让）",

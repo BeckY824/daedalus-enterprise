@@ -1,11 +1,11 @@
 "use client";
 /**
  * 跟进活跃点阵（T-1093）：最近 28 天每天一格，颜色深浅按当天条数分 4 档，旁边一句本周对上周同期。悬停 / 手机点一下说哪天几条。
- * 数由服务端算好（lib/project/follow-dots.ts），这里只画。
+ * 数由服务端算好（lib/project-core/follow-dots.ts），这里只画。
  */
 import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "antd";
-import { 周比话, 点阵天数, type 点阵 } from "@/lib/project/follow-dots";
+import { 周比话, 点阵天数, type 点阵 } from "@/lib/project-core/follow-dots";
 
 function Body里面({ 数 }: { 数: 点阵 }) {
   /** 整块只占一次 Tab：停在这一格（默认今天），方向键移动 */

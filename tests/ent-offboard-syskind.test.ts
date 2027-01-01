@@ -8,12 +8,12 @@ import { PrismaClient } from "@/generated/prisma";
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: (f: unknown) => f }));
 
 import { prisma } from "@/lib/prisma";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 读离职交接自, 读离职交接批 } from "@/lib/enterprise/offboard-trace";
-import { 停用建项目条件, 交接痕起键 } from "@/lib/enterprise/offboard-creator";
-import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
-import { 转项目 } from "@/lib/carry-over-db";
-import { 离职交接痕 } from "@/lib/project/transfer-log-text";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 读离职交接自, 读离职交接批 } from "@/lib/biz-core/offboard-trace";
+import { 停用建项目条件, 交接痕起键 } from "@/lib/offboard-creator";
+import { 离职交接不放行条件 } from "@/lib/biz-core/offboard-hidden";
+import { 转项目 } from "@/lib/enterprise/carry-over-db";
+import { 离职交接痕 } from "@/lib/project-core/transfer-log-text";
 import { 记交接痕起点, 写能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { invalidateSettingsCache, getSetting } from "@/lib/settings";

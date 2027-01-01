@@ -79,7 +79,7 @@ describe("待办选填项目", () => {
     expect(await 项目字(我, 客, 项)).toBe("项目甲");
     expect(await 项目字(我, 客, 别项)).toBeNull();
     const 外人 = (await raw.user.create({ data: { name: "外人", email: "x@t.local", password: "x", role: "SALES" } })).id;
-    const { 以谁的身份, 忘掉企业版范围 } = await import("@/lib/enterprise/visibility");
+    const { 以谁的身份, 忘掉企业版范围 } = await import("@/lib/biz-core/visibility");
     忘掉企业版范围();
     expect(await 以谁的身份(外人, () => 项目字({ id: 外人, role: "SALES" }, 客, 项))).toBe(有项目话);
     忘掉企业版范围();
@@ -179,7 +179,7 @@ const 建外人 = async () => {
   const id = (await raw.user.create({ data: { name: "外人", email: "w@t.local", password: "x", role: "SALES" } })).id;
   await raw.entMember.create({ data: { userId: id, bizRole: "sales" } });
   // 不开这条规则时有业务角色的人看得到全部客户，「看不到」就造不出来
-  const { 规则 } = await import("@/lib/enterprise/rules");
+  const { 规则 } = await import("@/lib/biz-core/rules");
   await raw.setting.create({ data: { key: 规则.按组织看客户.key, value: "true" } });
   return id;
 };
@@ -187,7 +187,7 @@ const 建外人 = async () => {
 describe("看不到原项目的人", () => {
   it("接口里没有编号；改标题原项目不丢；代号存到别的待办上当没选", async () => {
     const { 待办项目选项 } = await import("@/app/(app)/customers/[id]/todo-project-actions");
-    const { 以谁的身份, 忘掉企业版范围 } = await import("@/lib/enterprise/visibility");
+    const { 以谁的身份, 忘掉企业版范围 } = await import("@/lib/biz-core/visibility");
     const 外 = await 建外人();
     // 外人是这位客户的负责人（能改客户下的待办），「项目甲」是别人的、自己没进组，看不到
     await raw.customer.update({ where: { id: 客 }, data: { salesOwnerId: 外 } });
@@ -212,7 +212,7 @@ describe("一批客户取名", () => {
   it("语句数不随客户数涨；看得到的结果和逐位判一致", async () => {
     const { 项目字们 } = await import("@/lib/enterprise/todo-project");
     const { 客户页可见项目ids } = await import("@/lib/enterprise/customer-follow-feed");
-    const { 以谁的身份, 忘掉企业版范围 } = await import("@/lib/enterprise/visibility");
+    const { 以谁的身份, 忘掉企业版范围 } = await import("@/lib/biz-core/visibility");
     const g = globalThis as unknown as { 句数: number };
     const 外 = await 建外人();
     const 条: { id: string; customerId: string; tagProjectId: string }[] = [];

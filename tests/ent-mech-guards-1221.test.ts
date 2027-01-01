@@ -32,8 +32,7 @@ describe("P-界面-78 UI 改版直接替换现有界面：不做开关、不并�
   it("开关表和设置页里没有「新界面 / 旧界面 / 切回旧版」类开关", () => {
     const 表 = 读("src/lib/enterprise/switch-table.ts");
     expect(表, "P-界面-78 期望开关表无界面版本开关").not.toMatch(/新界面|旧界面|切回旧|旧版界面|UI改版/);
-    const 设置目录 = path.join(根, "src/app/(app)/settings");
-    for (const f of readdirSync(设置目录).filter((n) => /\.tsx$/.test(n))) {
+    for (const 设置目录 of ["src/app/(app)/settings", "src/components/settings"].map((d) => path.join(根, d))) for (const f of readdirSync(设置目录).filter((n) => /\.tsx$/.test(n))) {
       expect(readFileSync(path.join(设置目录, f), "utf8"), `${f} 期望无界面版本开关`).not.toMatch(/切回旧版|新旧界面|旧界面开关/);
     }
   });

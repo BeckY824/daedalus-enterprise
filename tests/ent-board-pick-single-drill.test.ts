@@ -14,21 +14,21 @@ vi.mock("next/navigation", () => ({
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 存组织规则 } from "@/lib/project/org-rules-store";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 读项目列表 } from "@/lib/project/list";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
-import { 看板的人 } from "@/lib/project/board-member";
-import { 多位串 } from "@/lib/project/board-pick";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
+import { 看板的人 } from "@/lib/biz-core/board-member";
+import { 多位串 } from "@/lib/biz-core/board-pick";
 import { ProjectNowView } from "@/packs/board/ui/overview/ProjectStatsView";
 import BoardTalks from "@/packs/board/ui/overview/BoardTalks";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 公海不能点话, 带人串 } from "@/app/(app)/overview/drill-one";
+import { 公海不能点话, 带人串 } from "@/components/overview/drill-one";
 
 const 天 = 86_400_000;
 const 此刻 = 北京时刻(`${北京日期(0)} 12:00`);

@@ -10,8 +10,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 const 判过 = vi.hoisted(() => ({ n: 0 }));
-vi.mock("@/lib/enterprise/lost-split", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/lost-split")>();
+vi.mock("@/lib/biz-core/lost-split", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/lost-split")>();
   return {
     ...m,
     线索流失细分: ((行们: readonly unknown[], ...rest: unknown[]) => { 判过.n += 行们.length; return (m.线索流失细分 as (...a: unknown[]) => unknown)(行们, ...rest); }) as typeof m.线索流失细分,
@@ -22,11 +22,11 @@ vi.mock("@/lib/enterprise/lost-split", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 细分候选行, 线索流失细分详 } from "@/lib/enterprise/lost-split";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 细分候选行, 线索流失细分详 } from "@/lib/biz-core/lost-split";
 import { 读项目列表, 读看板一列 } from "@/lib/project/list";
 import { 流失细分列键, 看板分列 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 
 const 被并数 = 600; // > 500

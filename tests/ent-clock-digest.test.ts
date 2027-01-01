@@ -17,21 +17,22 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 是工作日 } from "@/lib/enterprise/cn-workday";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 是工作日 } from "@/lib/biz-core/cn-workday";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完, notify } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
 import { 挂起移交作废, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 钟上扫库检测 } from "@/lib/enterprise/scan-notice";
-import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project/lead-verify-timeout";
+import { 验证时限扫一遍, 验证时限通知种类 } from "@/lib/flows/lead-verify-timeout";
+import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project-core/lead-verify-timeout";
 import { 销售初判 } from "@/lib/project/lead-verify";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
-import { 月份 } from "@/lib/enterprise/lead-assign";
+import { 月份 } from "@/lib/biz-core/lead-assign";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 const 京外 = 京;
@@ -168,6 +169,9 @@ describe("① 指定回复提醒", () => {
 
 describe("② 交接预告 / 作废", () => {
   const 天 = 24 * 3_600_000;
+  // 到点落在夜里会推到早上：从固定的北京上午起算，和跑用例的钟点无关（T-1781）
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: 1_700_020_000_000 }); });
+  afterEach(() => { vi.useRealTimers(); });
   async function 建交接(from: string, to: string, 前: number) {
     const 现在 = new Date();
     return prisma.entHandover.create({ data: { kind: "转让", fromUserId: from, toUserId: to, byUserId: from, customerIds: JSON.stringify([await 客户(from)]), createdAt: new Date(现在.getTime() - 前) } });

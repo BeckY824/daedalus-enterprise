@@ -17,7 +17,7 @@
  */
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
-import { 规则, 规则开着 } from "./rules";
+import { 规则, 规则开着 } from "@/lib/biz-core/rules";
 import { 认一人, 读本人接收表, 周末开于key } from "./receive-self";
 
 export const 周末钟起key = "enterprise.weekend_clock.since";

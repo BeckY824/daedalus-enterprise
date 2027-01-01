@@ -6,7 +6,7 @@ import FilterSelect from "@/components/FilterSelect";
 import { WhyOff } from "@/components/SchemeC";
 import type { useConsequence } from "@/components/ConsequenceDialog";
 import { useBusiness } from "@/lib/business-client";
-import { 没同线可选话, type 线名 } from "@/lib/enterprise/owner-same-line-core";
+import { 没同线可选话, type 线名 } from "@/lib/biz-core/owner-same-line-core";
 import type { 离职待交接, 等确认 } from "@/lib/enterprise/offboard-handover";
 import type { 同线料 } from "./HandoverView";
 import { 交接分线 } from "./actions";

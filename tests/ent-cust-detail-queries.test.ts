@@ -29,7 +29,7 @@ vi.mock("@/generated/prisma", async (原) => {
   return { ...m, PrismaClient: 记数Client };
 });
 const 桩 = vi.hoisted(() => ({ 手写开: false }));
-vi.mock("@/lib/enterprise/reason-text-db", async (原) => ({ ...(await 原<object>()), 原因填写开着: () => 桩.手写开 }));
+vi.mock("@/lib/biz-core/reason-text-db", async (原) => ({ ...(await 原<object>()), 原因填写开着: () => 桩.手写开 }));
 vi.mock("react", async (原) => {
   const m = await 原<typeof import("react")>();
   const cache = <A extends unknown[], R>(fn: (...a: A) => R) => (...a: A): R => {
@@ -63,16 +63,16 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
-import { 指纹 } from "@/lib/enterprise/ai-judge";
+import { 指纹 } from "@/lib/biz-core/ai-judge";
 import { resetDb } from "./reset";
 import { 都等齐, 是连接探测 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 兜底毫秒 } from "@/lib/capability-store";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
-import { 企业字典, 页面字典, 预读页面字典, 字典种类们 } from "@/lib/enterprise/dict";
+import { 企业字典, 页面字典, 预读页面字典, 字典种类们 } from "@/lib/biz-core/dict";
 
 /**
  * 上限：11-12 改完实测 92 条（客户层 52、项目区 40）+ 小余量。改前主干 184 条（#270 之前 77 条）。

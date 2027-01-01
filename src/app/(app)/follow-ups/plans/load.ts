@@ -5,28 +5,28 @@ import { 挑头, 压项目, type 项目轻 } from "@/lib/plans-project-light";
 import { 限定的我 } from "@/lib/team-scope";
 import { 计划页收窄 } from "./plan-scope";
 import { 缓存着 } from "@/lib/home-cache";
-import { 带过来的客户 } from "@/lib/options";
+import { 带过来的客户 } from "@/lib/enterprise/options";
 import { 取计划页 } from "@/lib/plans-page";
 import { 压轻 } from "@/lib/plans-light";
 import { 读每组 } from "@/lib/plans-groups";
-import { 进行中有下一步 } from "@/lib/project/next-step-time";
+import { 进行中有下一步 } from "@/lib/project-core/next-step-time";
 import { 北京今天零点 } from "@/lib/roster-week";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 是系统管理员, 只读角色, 只看的人, 只看某人要改话 } from "@/lib/enterprise/permissions";
-import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
-import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 是系统管理员, 只读角色, 只看的人, 只看某人要改话 } from "@/lib/biz-core/permissions";
+import { 别线计划们 } from "@/lib/biz-core/pool-line-ai";
+import { 别线内容不显示 } from "@/lib/biz-core/pool-line-view";
 import { 有规矩 } from "@/lib/house-rules";
 import { 名下事项够不着 } from "@/lib/enterprise/follow-perm";
-import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
+import { 带回访去处 } from "@/lib/biz-core/after-sale-plan-link";
 import { 带项目字, 项目字们 } from "@/lib/enterprise/todo-project";
 
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 
 import type { ComponentProps } from "react";
 import type { requireUser } from "@/lib/auth";
 import type PlansView from "./PlansView";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 
 /** 跟进计划页 / 客户页右侧抽屉共用的取数（抽屉走 plans-drawer-actions.ts）。可见范围、口径与整页完全一致；两个函数型 prop（存下一步、补详情）不能跨服务端动作返回，由调用方补 */
 export type 计划页属性 = Omit<ComponentProps<typeof PlansView>, "存下一步" | "补详情">;

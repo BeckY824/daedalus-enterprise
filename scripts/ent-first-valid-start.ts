@@ -18,7 +18,7 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
-import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
 
 const 参 = process.argv.slice(2);
 const 日志位 = 参.indexOf("--log");

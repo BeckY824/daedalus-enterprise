@@ -1,8 +1,8 @@
-import { 名字打码器, 名字打码页, 认不出也打 } from "@/lib/enterprise/name-mask";
+import { 名字打码器, 名字打码页, 认不出也打 } from "@/lib/biz-core/name-mask";
 import { 读提醒间隔 } from "@/lib/enterprise/receive-remind";
 import { 设置口 } from "@/packs/settings-server";
 import { 到期提前天数键, 催验收天数键 } from "@/lib/settings-pack-words";
-import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
+import { 发票识别开着 } from "@/lib/project-core/invoice-ocr-switch";
 import { prisma } from "@/lib/prisma";
 import { 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
@@ -10,11 +10,11 @@ import SettingsView from "./SettingsView";
 import { 系统管理员提供 } from "./ProfileTab";
 import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
-import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
-import { 各人待认领数 } from "@/lib/project/pending-claim-db";
-import { 成员表项目数条件 } from "@/lib/project/pending-claim";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
-import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
+import { 角色字典, 异常类别字典 } from "@/lib/project/db"; import { 算持有 } from "@/lib/biz-core/holding-cap";
+import { 各人待认领数 } from "@/lib/project-core/pending-claim-db";
+import { 成员表项目数条件 } from "@/lib/project-core/pending-claim";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
+import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/biz-core/blocker";
 import { 有规矩 } from "@/lib/house-rules";
 import { 冷项目新口径开着, 冷项目新口径说明 } from "@/lib/enterprise/cold-days";
 import { 成员入职们 } from "@/lib/enterprise/tenure-db";
@@ -23,17 +23,17 @@ import { 停表开着 } from "@/lib/enterprise/stop-clock-settings";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
 import { 不渲染设置项 } from "@/lib/enterprise/settings-not-rendered";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
-import { 免打扰key, 规整免打扰 } from "@/lib/enterprise/quiet-hours";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
+import { 免打扰key, 规整免打扰 } from "@/lib/biz-core/quiet-hours";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 不能当负责人 } from "@/lib/owners";
-import { 市场判定开着 } from "@/lib/enterprise/market-judge";
+import { 市场判定开着 } from "@/lib/biz-core/market-judge";
 import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
-import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
-import { 公海评级开着 } from "@/lib/enterprise/pool-rating-db";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
+import { 公海评级开着 } from "@/lib/biz-core/pool-rating-db";
 import { 新建限角色开着 } from "@/lib/enterprise/create-roles-switch";
-import { 教练范围开关key, 教练范围名单key, 解教练范围名单 } from "@/lib/enterprise/coach-scope";
+import { 教练范围开关key, 教练范围名单key, 解教练范围名单 } from "@/lib/biz-core/coach-scope";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
 import { 新功能开着, 能力, 能力表, 授权允许 } from "@/lib/capability";
 import { 认豁免次数, 豁免次数key } from "@/lib/enterprise/lead-giveup-core";
@@ -56,44 +56,44 @@ import { 查附件占比 } from "./attach-usage-actions";
 import { 能看附件占比 } from "@/lib/enterprise/attach-usage";
 import { 查功能使用 } from "./feature-usage-actions";
 import { 能看功能使用 } from "@/lib/enterprise/use-count-report";
-import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
-import { 是状态类, 系统用项, 项值 } from "@/lib/enterprise/status-dict";
+import { 全部企业字典, 读分配谁能用 } from "@/lib/biz-core/dict";
+import { 是状态类, 系统用项, 项值 } from "@/lib/biz-core/status-dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
-import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
-import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
+import { 规则开着, 规则名们 } from "@/lib/biz-core/rules";
+import { 每人限额能用 } from "@/lib/biz-core/paid-assign";
 import { 同名带邮箱 } from "@/lib/utils";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
-import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
-import { 能进设置, 是系统管理员, 能进开票名单, 打开后不能新建的人们, 是教练, 只看的人, 财务的, 开票列表财务, 没设业务角色 } from "@/lib/enterprise/permissions";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/biz-core/org";
+import { 拆角色, 是系统管理员of } from "@/lib/project-core/org-core";
+import { 能进设置, 是系统管理员, 能进开票名单, 打开后不能新建的人们, 是教练, 只看的人, 财务的, 开票列表财务, 没设业务角色 } from "@/lib/biz-core/permissions";
 import { 读指定人原文 } from "@/lib/enterprise/finance-people";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
-import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
-import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
+import { 规整字段配置, 字段权限key } from "@/lib/biz-core/field-perm";
+import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/biz-core/market";
 import { getSetting } from "@/lib/settings";
 import { 读列表默认列配置 } from "@/lib/enterprise/list-cols";
-import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, type 设置项名 } from "@/lib/enterprise/edit-perm";
+import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, type 设置项名 } from "@/lib/biz-core/edit-perm";
 import type { 组织架构 } from "./OrgTab";
-import { 计量开着 } from "@/lib/enterprise/credit-meter";
-import { 读月上限们 } from "@/lib/enterprise/credit-cap";
+import { 计量开着 } from "@/lib/biz-core/credit-meter";
+import { 读月上限们 } from "@/lib/biz-core/credit-cap";
 import { 我的AI用量 } from "@/lib/enterprise/my-ai-usage";
 import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
 import { 项目口 } from "@/packs/project-steps";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 读占位词 } from "@/lib/enterprise/tri-state-db";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
+import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 成员表有效沟通, 只算无效, 沟通没删 } from "@/lib/enterprise/meaningless-dup";
 import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
-import { 操作日志显示 } from "@/lib/project/lead-verify-words";
+import { 操作日志显示 } from "@/lib/project-core/lead-verify-words";
 import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
-import { 读统计起算日 } from "@/lib/enterprise/stats-start";
+import { 读统计起算日 } from "@/lib/biz-core/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
 import { 整理授权信息 } from "@/lib/license-view";
-import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 授权未含的 } from "@/lib/enterprise/switch-license";
 
 /**
@@ -152,7 +152,7 @@ async function SettingsBody() {
           .then((rows) => new Map(rows.map((g) => [g.ownerId, g._count._all])))
       : null,
     // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
-    // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）
+    // 按三阶段分开数；别的版本照旧数老商机（lib/project-core/member-count.ts）
     (async () => {
       const 项目数 = (await 企业版只用项目())
         // 11-30（E-564）：照原口径（没结局、不在公海，三阶段含订单，弹层按阶段分）减掉仅记录用的和待认领，待认领单列一格（各人待认领数）。
@@ -355,7 +355,7 @@ async function SettingsBody() {
             const 指定 = 直属上级of(org, u.id);
             return {
               // m.bizRole 只是主角色；角色框是多选，要给全（逗号串）——给主角色的话兼的角色刷新就不见了，再改一次就被冲掉
-              id: u.id, name: 名.get(u.id)!, deptId: m.deptId, bizRole: m.角色们.join(","), line: m.line, bothLines: m.两边,
+              id: u.id, name: 名.get(u.id)!, deptId: m.deptId, bizRole: m.角色们.join(","), line: m.line, bothLines: m.两边, 教练关了: m.教练关了,
               managerId: 指定, dottedManagerId: 虚线上级of(org, u.id),
             };
           }),

@@ -3,20 +3,20 @@
  * 项目范围和渠道列表的统计是同一个条件（channel-stats-db.ts 的 渠道项目条件），也同样走带企业版范围扩展的 prisma，
  * 所以看板和列表数的是同一批项目。
  */
-import { 有效类别们, 留痕号, 待归纳类, type 生效类别 } from "@/lib/enterprise/reason-class-read";
+import { 有效类别们, 留痕号, 待归纳类, type 生效类别 } from "@/lib/biz-core/reason-class-read";
 import { 包库 } from "@/lib/pack-db";
 import { 读项目 } from "@/lib/pack-read";
-import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 统计起算条件 } from "@/lib/biz-core/stats-start";
 import { 项目算哪个渠道 } from "@/packs/channels/lib/channel-stats";
 import { 渠道项目条件, 取渠道底, type 渠道底 } from "@/packs/channels/lib/channel-stats-db";
 import { 算看板底数, 算公海底数, type 看板底数, type 看板区间, type 看板入池, type 公海底数, type 入池方式, type 看板项目 } from "@/packs/channels/lib/channel-dash";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 离职理由们, 系统操作人, 拆退回原因 } from "@/lib/enterprise/unified-pool";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 拆退回原因 } from "@/lib/enterprise/unified-pool"; import { 离职理由们, 系统操作人 } from "@/lib/biz-core/leave-reasons";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
-import { 是补建 } from "@/lib/project/system-created";
+import { 是补建 } from "@/lib/project-core/system-created";
 import { 合计金额, 计入别币, 待核算数 } from "@/lib/project/order-amount";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 
 const prisma = 包库("渠道");
 

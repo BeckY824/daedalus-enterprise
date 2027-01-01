@@ -39,21 +39,21 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围, 创建人只读话 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 以谁的身份, 忘掉企业版范围, 创建人只读话 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
+import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 客户沟通汇总, 客户页沟通两样, 客户跟进可见条件, 跨客户跟进可见条件, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
-import { 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
+import { 被遮的沟通们 } from "@/lib/biz-core/market-view-db";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 读项目历史们, 读项目历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
-import { 能看项目, 能编辑项目 } from "@/lib/enterprise/permissions";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 能看项目, 能编辑项目 } from "@/lib/biz-core/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
 
 const 渠运 = "e745_qy";
 const 他渠运 = "e745_qy2";

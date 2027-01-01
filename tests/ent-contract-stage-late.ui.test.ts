@@ -89,10 +89,10 @@ it("卡晚 1 秒挂上：先转圈，挂上就打开并带初值，不出提示"
   await page.close();
 }, 30_000);
 
-it("一直没挂上：5 秒后才说打不开；之后挂上也不自己弹", async () => {
+it("一直没挂上：10 秒后才说打不开；之后挂上也不自己弹", async () => {
   const page = await 开();
   await 钮(page).click();
-  await page.clock.fastForward(3000);
+  await page.clock.fastForward(8000);
   expect(await page.getByText(打不开).count()).toBe(0);
   await page.clock.fastForward(2500);
   await page.getByText(打不开).waitFor();
@@ -102,11 +102,17 @@ it("一直没挂上：5 秒后才说打不开；之后挂上也不自己弹", as
   await page.close();
 }, 30_000);
 
-it("这一单没有付款阶段卡：马上说打不开，不转圈", async () => {
+it("存的是第一份合同：点的时候这张卡还没有，数据过 3 秒刷回来照样打开带初值", async () => {
   const page = await 开(null);
   await 钮(page).click();
-  await page.getByText(打不开).waitFor();
-  expect(await page.locator(".ant-btn-loading").count()).toBe(0);
+  await page.locator(".ant-btn-loading", { hasText: "填付款阶段" }).waitFor();
+  await page.clock.fastForward(3000);
+  expect(await page.getByText(打不开).count()).toBe(0);
+  await 画(page, 卡({ 已有阶段: false }), 阶段数据);
+  await 挂上(page);
+  await 框(page).waitFor();
+  expect(await page.getByLabel("第 1 段名称").inputValue()).toBe("定金");
+  expect(await page.getByText(打不开).count()).toBe(0);
   await page.close();
 }, 30_000);
 

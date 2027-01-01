@@ -7,8 +7,8 @@ import { recordAudit } from "@/lib/audit";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 认顺延次数原文, 是顺延次数, 顺延次数key, 最多顺延次数 } from "@/lib/enterprise/no-reach-core";
 
 export async function 设顺延次数(次数: number, 基于: number): Promise<{ ok: boolean; error?: string }> {

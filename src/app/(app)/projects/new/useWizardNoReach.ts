@@ -3,9 +3,9 @@
 /** 向导「只记到现有项目」的接通 / 没接通（T-1383）：用法同项目页沟通框；只在带着通话记录时问，换了项目选过的还在 */
 import { useEffect, useRef, useState } from "react";
 import { useNoReach } from "@/components/NoReachField";
-import { 附件of } from "@/lib/follow-attach-kind";
+import { 附件of } from "@/lib/enterprise/follow-attach-kind";
 import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core";
-import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver";
+import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver";
 import { 项目沟通须知 } from "../actions";
 
 type 结果 = { ok: boolean; error?: string };

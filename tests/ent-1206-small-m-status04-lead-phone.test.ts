@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { getBusiness } from "@/lib/business";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { TOOLS } from "@/lib/agent/tools";

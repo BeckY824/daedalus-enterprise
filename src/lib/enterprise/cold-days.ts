@@ -9,7 +9,7 @@
  * 本文件是叶子模块（只依赖开关和规则类型），tri-state-detail / cold-choice / cold-project-remind 都从这里取数。
  */
 import { 新功能开着 } from "@/lib/capability";
-import { 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 
 /** 开关键（已登记能力表，T-0818）。冷项目三选一也挂在它下面，不另设开关 */
 export const 冷项目新口径开关 = "cold-21-43";

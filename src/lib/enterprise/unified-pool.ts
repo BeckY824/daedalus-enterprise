@@ -26,11 +26,12 @@
  */
 import { 自动理由 } from "@/lib/pool";
 import { 跟进范围算, 跟进中 } from "./pool-follow-filter";
-import { 阶段们, 企业版字典, 阶段与进程 } from "@/lib/project/stage-dict";
-import { 回收原因前缀 } from "@/lib/project/timeout";
+import { 阶段们, 企业版字典, 阶段与进程 } from "@/lib/project-core/stage-dict";
+import { 回收原因前缀 } from "@/lib/project-core/timeout";
 import { 看成客户编号 } from "@/lib/customer-no";
 import { 拆搜索词 } from "@/lib/search-terms";
 import { 公海名中词, 公海分段名中 } from "@/lib/pool-phone-mask";
+import { 离职理由们, 系统操作人 } from "@/lib/biz-core/leave-reasons";
 
 export const 公海属性们 = ["线索池", "商机池", "订单池", "客户池"] as const;
 export type 公海属性 = (typeof 公海属性们)[number];
@@ -63,11 +64,6 @@ export type 排序基 = (typeof 排序们)[number]["value"];
 export type 排序 = 排序基 | `${排序基}-asc` | "rating" | "rating-asc";
 export const 默认排序: 排序 = "pooled";
 const 排序白名单 = new Set<string>([...排序们.flatMap((o) => [o.value, `${o.value}-asc`]), "rating", "rating-asc"]);
-
-/** 离职交接放进来的那两句（lib/offboard-db.ts）。这里抄一份不引过来：那边引了 prisma，浏览器用不了 */
-export const 离职理由们: readonly string[] = ["成员停用，放进公海", "成员停用，放回项目公海", "成员停用，从回收站恢复时放进公海"];
-/** 超时回收在项目留痕里记的操作人（lib/project/timeout.ts 系统） */
-export const 系统操作人 = "system";
 
 const 是自动理由 = (reason: string) => /^\d+ 天没跟进，自动放进公海$/.test(reason) || reason === 自动理由(0);
 

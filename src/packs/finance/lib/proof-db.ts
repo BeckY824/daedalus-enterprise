@@ -18,45 +18,46 @@
  */
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目, 读附件 } from "@/lib/pack-read"; import { 包没装 } from "@/lib/packs-off";
-import { 核对标记of, 照记过 } from "@/packs/finance/lib/proof-input";
+import { 核对标记of, 照记过, 单取消了, 开票问话 } from "@/packs/finance/lib/proof-input";
 import { 条件确认, 条件撤销 } from "@/packs/finance/lib/payment-confirm-step";
-import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
+import { 金额改过话, type 看到的钱 } from "@/lib/biz-core/finance-states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle"; import { 撤回后还合并条 } from "@/packs/finance/lib/board/finance-swap";
-import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
+import { 附件名公海码, 附件客户在公海 } from "@/lib/biz-core/pool-attach-name";
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { getCurrentUser } from "@/lib/auth";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { notify } from "@/lib/enterprise/notify";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import { 凭证写, 看全部 } from "@/lib/team-scope";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 给界面, 存附件, 删附件 } from "@/lib/attachments";
 import { 不收说明, 每条最多, 规整文件名 } from "@/lib/attachment-rules";
 import { 改写合同列, type 合同项目 } from "@/lib/project/contracts-db";
 import { 能看凭证, 能写发票, 能传回款凭证, 能确认回款, 能撤销回款确认 } from "@/packs/finance/lib/proof-perm";
-import { 凭证开着, 口径, 发票合计生效, 财务板块开着 } from "@/lib/project/proof-switch";
+import { 凭证开着, 口径, 发票合计生效, 财务板块开着 } from "@/lib/project-core/proof-switch";
 import { 重冲付款阶段, 记阶段事件, 重算开票事件, 老单吗 } from "@/packs/finance/lib/board/stage-db";
 import { 原件拿得到 } from "@/packs/finance/lib/board/invoice-file";
 import { 提醒撤了到账 } from "@/packs/finance/lib/board/shipment-unpaid";
 import { 提醒结算后撤了回款 } from "@/packs/finance/lib/board/settle-unpaid";
 import { 撤销后理退款, 有已确认退款, 退款话, 通知作废 } from "@/packs/finance/lib/board/refund-db";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 汇率待补 } from "@/packs/finance/lib/payment-fx";
-import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
-import { 核手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
+import { 核手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
 import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
-import { 凭证不收说明, 发票作废原因选项, 退回原因选项, 到卡, 回款落点 } from "@/lib/project/proof-card";
+import { 凭证不收说明, 到卡, 回款落点 } from "@/lib/biz-core/proof-card";
+import { 发票作废原因选项, 退回原因选项 } from "@/lib/project-core/proof-card";
 import { 发票合计们, 超开提醒 } from "@/packs/finance/lib/proof-invoice-sum";
 import { 旧金额过期, 判改金额, 规整开票日 } from "@/packs/finance/lib/invoice-change";
 import { 按身份写 } from "@/packs/finance/lib/board/write";
 import { 对申请话, 对上申请, 退回待开, 通知开好了, 通知票作废了 } from "@/packs/finance/lib/board/invoice-ask-db";
-import { 读附言 } from "@/lib/enterprise/reject-reason";
+import { 读附言 } from "@/lib/biz-core/reject-reason";
 import { 开票恢复 } from "@/packs/finance/lib/board/notice-settle-finance";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 通知到账, 发票附加, 同号别行们, 整张动不了话, 作废要报的项目 } from "@/packs/finance/lib/board/proof-extra"; import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";
@@ -65,8 +66,7 @@ import { 红字要问, 红字问话, 作废要问, 红冲过还作废话,
   规整原因, 其他原因前缀, 外币没汇率不能确认话, 凭证关着话, 不能看凭证话, 不能传凭证话, 只有财务传凭证话, 不能写发票话, 不能确认回款话, 不能撤销回款确认话, 撤销要原因话, 原因太长话, 作废要原因话, 发票已作废话,
   发票号码要填话, 同号声明不能改话, 已录说明, 同号币种不同话, 同号超整张话, 同号被引用话, 同号先到话, 确认后不能改话, 确认后发票附件不能删话,
   已确认锁住话, 没确认不能撤销话, 确认后还能补凭证, 还欠凭证, 是无凭证原因, 没凭证要选话, 退回要原因话, 凭证已退回话, 已确认不能退回话, 不能退回凭证话, 退回的不能删话, 结算确认后不能改发票话, 回款不在话, 发票不在话, 项目不在话, 公海里不能写话, 附件不在话,
-  type 已开票合计结果, type 无凭证原因, type 已录项,
-} from "@/lib/project/proof-rules";
+  type 已开票合计结果, type 无凭证原因, type 已录项, } from "@/lib/project-core/proof-rules";
 import { 查号, 组首, 金额和, type 号三列, 判号, 撞同号, 声明不一致, 按订单清单, 是红字, 红字同号话 } from "@/packs/finance/lib/proof-number";
 export { 同号指纹 } from "@/packs/finance/lib/proof-number";
 
@@ -175,16 +175,17 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
     const 号 = 判号(await 查号(tx, 好.invoiceNo, null), p.id, 好, 核对标记of(x));
     if ("error" in 号) return 拒(号.error, 号.需核对, 号.核对指纹);
     const 票们 = await 本单票(tx, p.id), 要问 = 红字要问(票们, null, 好.amount, 好.currency);
-    if (要问 && !照记过(x)) return 问(红字问话(票们, null, 好.amount!, 好.currency));
     if (申请号) {
       if (是红字(好)) return 拒("红字发票不对开票申请");
       const 话 = await 对申请话(tx, 申请号, p.id);
       if (话) return 拒(话);
-      // 处理开票申请时附的一句（T-1853）：权限判过才看它
-      const 附 = 读附言((x as { 附言?: unknown }).附言);
+      const 附 = 读附言((x as { 附言?: unknown }).附言); // 处理开票申请时附的一句（T-1853）：权限判过才看它
       if (!附.ok) return 拒(附.error);
       说 = 附.附言;
     }
+    const 取消了 = !!申请号 && (await 单取消了(tx, p.id));
+    const 问话 = 开票问话(取消了, 要问 ? 红字问话(票们, null, 好.amount!, 好.currency) : "");
+    if (问话 && !照记过(x)) return 问(问话);
     const i = await tx.entProjectInvoice.create({ data: { projectId: p.id, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate, invoiceNo: 好.invoiceNo, ...号, createdById: me.id } });
     if (申请号) await 对上申请(tx, 申请号, p.id, i.id, me.id, new Date());
     // 对上申请先抄一份票种税点，表单里改过的以表单为准

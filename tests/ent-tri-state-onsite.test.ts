@@ -22,17 +22,17 @@ vi.mock("@/lib/enterprise/release-cap", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 三态夜扫, 收三态客户 } from "@/lib/enterprise/tri-state-db";
-import { 算三态, 驻场暂缓顺延天, 加天, type 三态事实 } from "@/lib/enterprise/tri-state";
+import { 算三态, 驻场暂缓顺延天, 加天, type 三态事实 } from "@/lib/biz-core/tri-state";
 import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 某人现在暂缓中, 恢复影响of, 影响话, 客户的暂缓段们, 规整存档, 预览填错撤销 } from "@/lib/enterprise/tri-state-onsite";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 import { 三态标们, 三态筛选条件 } from "@/lib/enterprise/tri-state-list";
 import { 读三态条 } from "@/lib/enterprise/tri-state-detail";
-import { 三态标字 } from "@/lib/enterprise/tri-state-label";
+import { 三态标字 } from "@/lib/biz-core/tri-state-label";
 import { beijingDay } from "@/lib/business-clock";
 
 const 事实 = (改: Partial<三态事实> = {}): 三态事实 => ({
@@ -675,7 +675,7 @@ describe("驻场暂缓 · 落库", () => {
     });
 
     it("[T-0898] 停用负责人没有直属上级：条线总管理打不开那位客户，不发给他，改发系统管理员", async () => {
-      await setSetting((await import("@/lib/enterprise/rules-table")).规则.按组织看客户.key, true);
+      await setSetting((await import("@/lib/biz-core/rules-table")).规则.按组织看客户.key, true);
       await 备([42]);
       await 过一天(0);
       const 丁 = (await prisma.user.create({ data: { email: "丁", name: "丁", title: "", role: "SALES", password: "x" } })).id;

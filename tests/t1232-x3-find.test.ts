@@ -23,7 +23,7 @@ vi.mock("@/lib/llm", () => ({
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOL_MAP } from "@/lib/agent/tools";
 import type { ToolContext } from "@/lib/agent/tool-context";
 import { 认意图 } from "@/lib/agent/intents";

@@ -4,15 +4,16 @@
  * 沟通没带联系人时就地让人定（T-0727）：点一位联系人记成沟通，或点「记为项目进程」。
  * 闸在服务端（lib/enterprise/follow-contact-gate.ts），这里只摆它回的清单；正文由各入口拿着，这里不清。
  */
+import ChatSeenAsk from "@/components/ChatSeenAsk";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Select, Space } from "antd";
 import { useViewAs } from "@/components/ViewAsContext";
 import { KindPick } from "@/app/(app)/projects/[id]/Timeline";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
-import { 默认进程类型, 记为进程钮, type 进程类型 } from "@/lib/project/process-note-words";
-import { 缺联系人of, 进程正文, 进程记法话, type 缺联系人, type 进程附带 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 默认进程类型, 记为进程钮, type 进程类型 } from "@/lib/project-core/process-note-words";
+import { 缺联系人of, 进程正文, 进程记法话, type 缺联系人, type 进程附带 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { 是没填好话 } from "@/lib/form-validation";
 
 type 哪样 = "人" | "进程";
@@ -85,10 +86,10 @@ export function useContactAsk(a: {
   return { 缺, 忙, 错, 起, 收, 清, 续 };
 }
 
-export default function FollowContactAsk({ 问, customerId, 提交号, content, occurredAt, disabled, onPick, onNoted, 记进程: 另记, 建时记进程, 拦进程, 附, 记法, 卡号, 段号 }: {
+export default function FollowContactAsk({ 问, customerId, 提交号, content, occurredAt, disabled, onPick, onNoted, 记进程: 另记, 建时记进程, 拦进程, 附, 记法, 卡号, 段 }: {
   /** AI 卡编号（T-1361） */
   卡号?: string;
-  段号?: string;
+  段?: { 段号?: string; 行纹?: string[]; 段批?: string };
   问: ReturnType<typeof useContactAsk>;
   customerId: string;
   /** 给函数 = 点的那一下才取（大表单边改边存） */
@@ -116,19 +117,22 @@ export default function FollowContactAsk({ 问, customerId, 提交号, content, 
   /** 拦进程 那一句（不走在途） */
   const [挡话, set挡话] = useState("");
   const { 缺, 忙, 续 } = 问;
+  const [记过, set记过] = useState("");
   const 视图中 = useViewAs();
   if (!缺 || 视图中) return null;
   const 错 = 挡话 || 问.错;
   const 项目id = 缺.项目们.some((p) => p.id === 选的项目) ? 选的项目! : 缺.项目们[0]?.id;
   const 说 = 记法 ?? 进程记法话(附);
 
-  function 记进程() {
+  function 记进程(再记?: boolean) {
     if (!项目id) return;
     if (拦进程) return void set挡话(拦进程);
+    set记过("");
     void 续("进程", async () => {
       const 正文 = 进程正文((typeof content === "function" ? content() : content).trim(), 附);
       const 时 = typeof occurredAt === "function" ? occurredAt() : occurredAt;
-      const r: { ok: boolean; error?: string } = await (另记 ? 另记(项目id) : 记项目进程Action(项目id, { kind: 类型, content: 正文, ...(卡号 ? { 卡号 } : {}), ...(段号 ? { 段号 } : {}), ...(时 ? { occurredAt: 时 } : {}), ...(提交号 ? { 提交号: 提交号([项目id, 类型, 正文, 时?.slice(0, 16)]) } : {}) }));
+      const r: { ok: boolean; error?: string; 记过?: boolean } = await (另记 ? 另记(项目id) : 记项目进程Action(项目id, { kind: 类型, content: 正文, ...(卡号 ? { 卡号 } : {}), ...(段?.段号 ? 段 : {}), ...(再记 ? { 再记 } : {}), ...(时 ? { occurredAt: 时 } : {}), ...(提交号 ? { 提交号: 提交号([项目id, 类型, 正文, 时?.slice(0, 16)]) } : {}) }));
+      if (r.记过) return void set记过(r.error ?? "");
       if (!r.ok) return { ok: false, error: r.error ?? "没记上，请稍后重试" };
       await onNoted();
     });
@@ -151,11 +155,12 @@ export default function FollowContactAsk({ 问, customerId, 提交号, content, 
             {缺.项目们.length === 1 && <span>记到项目「{缺.项目们[0].name}」</span>}
             {缺.项目们.length > 1 && <Select size="small" aria-label="记到哪个项目" className="fca-pick" value={项目id} onChange={set项目} options={缺.项目们.map((p) => ({ value: p.id, label: p.name }))} />}
             <KindPick 值={类型} 改={set类型} />
-            <Button size="small" loading={忙 === "进程"} disabled={disabled || !!忙} onClick={记进程}>{记为进程钮}</Button>
+            <Button size="small" loading={忙 === "进程"} disabled={disabled || !!忙} onClick={() => 记进程()}>{记为进程钮}</Button>
           </Space>
           {说 && <div className="fm-help">{说}</div>}
         </div>
       )}
+      {记过 && <ChatSeenAsk 话={记过} disabled={disabled || !!忙} 不用={() => set记过("")} 再记={() => 记进程(true)} />}
       {错 && <div role="alert" className="cd-task-err">{错}</div>}
     </div>
   );

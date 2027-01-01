@@ -1,25 +1,25 @@
 "use client";
 
-import { 理由上限, 缺无效理由话 } from "@/lib/enterprise/reject-reason";
+import { 理由上限, 缺无效理由话 } from "@/lib/biz-core/reject-reason";
 import { 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
 import { 看别人时收 } from "@/components/ViewAsContext";
-import { 线索退回后果 } from "@/lib/enterprise/release-cap-words";
-import { 步叫法 } from "@/lib/project/lead-verify-words";
+import { 线索退回后果 } from "@/lib/biz-core/release-cap-words";
+import { 步叫法 } from "@/lib/project-core/lead-verify-words";
 import { useState } from "react";
 import { Button, Input, Modal, Tag, Timeline } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import DatePicker from "@/components/BusinessDatePicker";
 import DictSelect from "@/components/DictSelect";
 import { dayjs, fmtDateTime } from "@/lib/utils";
-import { 原因上限 } from "@/lib/project/nodes";
-import { 有效线索节点 } from "@/lib/project/stage-gates";
+import { 原因上限 } from "@/lib/project-core/nodes";
+import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 import { 线索验证依据 } from "@/lib/project/lead-verify-basis";
-import type { 必填项 } from "@/lib/project/required";
+import type { 必填项 } from "@/lib/biz-core/required";
 import { 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action, 项目放回额度预告, 撤回验证Action, 线索代判Action } from "../actions";
 import { ProxyInvalidBody } from "../ProxyInvalidBody";
 import { ProxyJudgeButtons, 代判无效标题, 无效原因写好, type 代判资格 } from "../ProxyJudgeParts";
-import { 框里原因, 跑给按钮, type 跑法 } from "./detail-note";
+import { 框里原因, 跑给按钮, type 跑法 } from "@/components/project/detail-note";
 import { useFormDraft } from "@/components/FormDraft";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InvalidProofList from "@/components/InvalidProofList";
@@ -28,7 +28,7 @@ import ReasonClass from "@/components/ReasonClass";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import type { 类别现状 } from "@/lib/enterprise/reason-class-edit";
 import InvalidProofUpload, { 丢弃凭证, useBoxGen, type 已传凭证 } from "@/components/InvalidProofUpload";
-import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
+import { 凭证无效话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-texts";
 import InlineConfirm from "@/components/InlineConfirm";
 
 

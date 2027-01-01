@@ -31,7 +31,7 @@ vi.mock("@/lib/enterprise/tri-state-hold", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { patchCustomer, patchCustomerRegion, type PatchableKey } from "@/app/(app)/customers/actions";
 import { saveFollowUp, saveTask, savePlan, completePlan } from "@/app/(app)/customers/[id]/actions";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";

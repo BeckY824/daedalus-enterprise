@@ -13,15 +13,15 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 再看一列 } from "@/app/(app)/customers/board-actions";
 import { 再看项目页一列 } from "@/app/(app)/projects/board-actions";
 import { 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 import { 客户页看板首屏条件 } from "@/app/(app)/customers/board-query";
 import { 看板查询串 } from "@/lib/board-more-keep";
-import { 认页面 } from "@/lib/ai-context-page";
+import { 认页面 } from "@/lib/enterprise/ai-context-page";
 
 const 段 = "1390000";
 const 固定 = Date.UTC(2020, 0, 1);

@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button, Drawer, Segmented } from "antd";
 import { CloseOutlined, DownOutlined, FilterOutlined, CheckOutlined, RightOutlined, UpOutlined } from "@/components/icons";
-import { 卡点类型们, 影响等级们, type 卡点状态 } from "@/lib/project/blocker-rules";
-import type { 看板筛选, 看板统计 } from "@/lib/project/blocker";
-import { BlockerList, BlockerTable, type 卡点卡 } from "@/app/(app)/projects/BlockerPanel";
+import { 卡点类型们, 影响等级们, type 卡点状态 } from "@/lib/project-core/blocker-rules";
+import type { 看板筛选, 看板统计 } from "@/lib/biz-core/blocker";
+import { BlockerList, BlockerTable, type 卡点卡 } from "@/components/project/BlockerPanel";
 import { useListKeep } from "@/lib/list-keep";
 import FilterSelect from "@/components/FilterSelect";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
-import { usePendingParams } from "@/app/(app)/overview/pending-params";
+import { usePendingParams } from "@/components/overview/pending-params";
 
 /**
  * 复盘页「卡点」页签（11-01 定稿 B15）：三栏看板（待接受 / 处理中 / 已解决）+ 筛选 + 统计。

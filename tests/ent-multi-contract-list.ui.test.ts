@@ -16,17 +16,17 @@ const 区桩: Plugin = { name: "money-rows", setup(b) {
   const 壳: Record<string, string> = {
     ProjectInlineField: "export default function F(p){return <span>{p.显示(p.值)}</span>}",
     ProjectSettle: "export default ()=>null", ProjectInvoicedRow: "export default ()=>null", ProjectSignDateRow: "export default ()=>null", OnlyFilled: "export default p=>p.children",
-    ProjectFeeRows: "export const 币种不同提示=()=>null,FeeRows=()=>null;", ProjectContractsCard: "export const 合同格=(字)=>字;", ProjectInvoiceCard: "export const 发票卡落点='';",
-    ProjectFillRequired: "export const 定位到模块=()=>{};", OrderFx: "export const 折人民币后缀=()=>null,OrderFxDetail=()=>null;", "money-cell": "export const 钱编辑器=()=>null,钱字=(x)=>x,费编辑器=()=>null;",
+    ProjectFeeRows: "export const 币种不同提示=()=>null,FeeRows=()=>null;", "contract-cell": "export const 合同格=(字)=>字;", ProjectInvoiceCard: "export const 发票卡落点='';",
+    "locate-block": "export const 定位到模块=()=>{};", OrderFx: "export const 折人民币后缀=()=>null,OrderFxDetail=()=>null;", "money-cell": "export const 钱编辑器=()=>null,钱字=(x)=>x,费编辑器=()=>null;",
   };
   const 名 = (p: string) => p.slice(p.lastIndexOf("/") + 1);
-  b.onResolve({ filter: /^(\.|@\/packs\/finance\/ui\/projects\/id|@\/app\/\(app\)\/projects\/\[id\])\// }, (a) => (壳[名(a.path)] ? { path: a.path, namespace: "shell", pluginData: 壳[名(a.path)] } : undefined));
+  b.onResolve({ filter: /^(\.|@\/packs\/finance\/ui\/projects\/id|@\/app\/\(app\)\/projects\/\[id\]|@\/components\/project)\// }, (a) => (壳[名(a.path)] ? { path: a.path, namespace: "shell", pluginData: 壳[名(a.path)] } : undefined));
   b.onLoad({ filter: /.*/, namespace: "shell" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 const 详情桩: Plugin = { name: "customer-modules", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)InlineField$/, "export default function Inline(p){return <div className='rec-field' data-field={p.field}>{p.label}: {p.value}</div>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>\"/customers/x\";");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");

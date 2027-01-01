@@ -31,14 +31,14 @@ import { resetDb } from "./reset";
 import { 都等齐, 是连接探测 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 历史成交无合同来源 } from "@/lib/project/system-created";
+import { 历史成交无合同来源 } from "@/lib/project-core/system-created";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 人们: Record<string, 人> = {};

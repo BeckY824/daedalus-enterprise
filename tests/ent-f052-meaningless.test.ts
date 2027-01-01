@@ -15,16 +15,16 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则, 规则开着, 默认开的规则 } from "@/lib/enterprise/rules";
-import { 首条起键, 占位词键, 默认敷衍词, 判沟通无意义, 沟通意义提示, 无意义不能存话 } from "@/lib/enterprise/tri-state-quota";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则, 规则开着, 默认开的规则 } from "@/lib/biz-core/rules";
+import { 首条起键, 占位词键, 默认敷衍词, 判沟通无意义, 沟通意义提示, 无意义不能存话 } from "@/lib/biz-core/tri-state-quota";
 import { 有效沟通标准话 } from "@/lib/enterprise/reply-overdue";
 import { 开关of } from "@/lib/enterprise/switch-table";
 import { 规整判定 } from "@/components/FollowMeaningLine";
 import { saveFollowUp, 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
-import { 沟通判定须知 } from "@/app/(app)/follow-method-actions";
-import { 沟通项目在公海话 } from "@/lib/project/follow-needs-project-text";
+import { 沟通判定须知 } from "@/actions/follow-method-actions";
+import { 沟通项目在公海话 } from "@/lib/project-core/follow-needs-project-text";
 
 describe("判沟通无意义（一期判据：不足 4 个字）", () => {
   it("太短、空 = 无意义，带还差几个字；有效的、占位词、只有链接不算无意义", () => {

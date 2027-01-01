@@ -14,6 +14,8 @@ import fs from "node:fs";
 import { 导出名 } from "./helpers/action-stubs";
 
 const 命名空间 = "auto-use-server-stub";
+/** 返回值会被直接拿去画的动作：给 {ok:true} 会让整页画崩，默认给空结果 */
+const 特别默认: Record<string, string> = { 读知晓: "async()=>({项:[],还有:0})" };
 
 vi.mock("esbuild", async (importOriginal) => {
   const real = await importOriginal<typeof import("esbuild")>();
@@ -33,7 +35,7 @@ vi.mock("esbuild", async (importOriginal) => {
       });
       b.onLoad({ filter: /.*/, namespace: 命名空间 }, (a) => {
         const 名们 = 导出名(fs.readFileSync(a.path, "utf8"));
-        const 代码 = 名们.map((n) => (n === "default" ? "export default async()=>({ok:true});" : `export const ${n}=async()=>({ok:true});`)).join("");
+        const 代码 = 名们.map((n) => (n === "default" ? "export default async()=>({ok:true});" : `export const ${n}=${特别默认[n] ?? "async()=>({ok:true})"};`)).join("");
         return { contents: 代码, loader: "js" };
       });
     },

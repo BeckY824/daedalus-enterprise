@@ -1,11 +1,11 @@
 /** 处理页和首页进口要的数（T-1025）。开关关着回 null / 空：页面不开、首页不画。时间在这里写成北京时间的字 */
 import { beijingWallIso } from "@/lib/business-clock";
-import { 处理页看谁的, 能处理删除申请, 待处理的删除申请, 我提交的删除申请 } from "@/lib/enterprise/delete-request";
+import { 处理页看谁的, 能处理删除申请, 待处理的删除申请, 我提交的删除申请 } from "@/lib/flows/delete-request";
 import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
-import { 原因填写开着 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着 } from "@/lib/biz-core/reason-text-db";
 import { 读类别现状, type 类别现状 } from "@/lib/enterprise/reason-class-edit";
-import type { 组织 } from "@/lib/enterprise/org-core";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 组织 } from "@/lib/project-core/org-core";
+import type { 谁 } from "@/lib/biz-core/permissions";
 
 type 看的人 = 谁 & { 视图由?: unknown };
 const 时 = (d: Date) => beijingWallIso(d).slice(0, 16).replace("T", " ");

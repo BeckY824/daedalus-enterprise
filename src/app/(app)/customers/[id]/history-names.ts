@@ -3,7 +3,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 无负责人占位名 } from "@/lib/pool";
-import { 人名显示 } from "@/lib/project/system-created";
+import { 人名显示 } from "@/lib/project-core/system-created";
 
 /** 人名：一次查齐；system 叫「系统」，查不到叫「已不在的成员」，公海占位账号叫「无负责人」。原名 = 账号现在的名字原样（认批量用），查不到 null */
 export type 叫人 = ((id: string | null | undefined, 创建人?: boolean) => string | null) & { 原名: (id: string | null | undefined) => string | null };

@@ -17,12 +17,12 @@ import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
 import { 有规矩 } from "@/lib/house-rules";
-import { 系统 } from "@/lib/project/timeout";
-import { 读组织 } from "../org";
-import { 权限项目选, type 谁 } from "../permissions";
-import { 文件名打码, 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了 } from "../notice-mask";
-import { 正在切换视图 } from "../view-as"; import { 收掉到期提醒 } from "./rec-notice";
-import { 项目给看档 } from "../pool-line-scope";
+import { 系统 } from "@/lib/project-core/timeout";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 权限项目选, type 谁 } from "@/lib/biz-core/permissions";
+import { 文件名打码, 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了 } from "@/lib/biz-core/notice-mask";
+import { 正在切换视图 } from "@/lib/biz-core/view-as"; import { 收掉到期提醒 } from "./rec-notice";
+import { 项目给看档 } from "@/lib/biz-core/pool-line-scope";
 import {
   不能开始话, 不能传片话, 能看录音进度, 不能放弃话, 能听原声, 给人看的文件名, 给人看的文字, 规整文件名, 开始输入问题, 片们问题,
   认录音格式, 片上限字节, 文件上限字节, 每人未完成上限, 草稿状态, 是录音格式, 是录音编号, 拼合占位毫秒,
@@ -33,7 +33,7 @@ import { 读磁盘剩, 不让新录话 } from "./rec-storage"; export { 读存�
 import { 没声音话 } from "./rec-sound";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { 选通道 } from "../asr/channel";
-import { 主题标题上限, 主题内容上限, type 主题项目 } from "../rec-words";
+import { 主题标题上限, 主题内容上限, type 主题项目 } from "@/lib/biz-core/rec-words";
 
 /** 存草稿：主题、要点都能空（下次接着写），不超上限 */
 function 草稿输入问题(x: { title?: unknown; body?: unknown }): string | null {

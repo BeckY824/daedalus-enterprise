@@ -7,15 +7,15 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ viewing: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/view-as")>()), 正在切换视图: async () => mocks.viewing }));
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/biz-core/view-as")>()), 正在切换视图: async () => mocks.viewing }));
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { beijingDay } from "@/lib/business-clock";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 注入开关读取 } from "@/lib/capability";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 冷项目三选一开关, 读三选一卡, 看不到客户写法 } from "@/lib/enterprise/cold-choice";
 import { 冷项目新天数 } from "@/lib/enterprise/cold-days";

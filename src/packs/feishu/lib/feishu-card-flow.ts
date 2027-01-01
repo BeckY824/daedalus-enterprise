@@ -20,18 +20,18 @@ import { 附件上限字节, 每条最多, 读大小 } from "@/lib/attachment-ru
 import { 没总结话 } from "@/packs/feishu/lib/feishu-summary";
 import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 挂聊天原文, 原文附件名, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
 import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "@/packs/feishu/lib/feishu-card";
-import { 条数统计, type 微信条 } from "@/lib/enterprise/wechat-zip";
+import { 条数统计, type 微信条 } from "@/lib/wechat-zip";
 import type { 微信解出 } from "@/packs/feishu/lib/feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "@/packs/feishu/lib/feishu-push";
 import { 回执待挑页路径 } from "@/packs/feishu/lib/feishu-receipt-text";
 import type { 项目判 } from "@/packs/feishu/lib/feishu-project-pick";
 import { 并补拟, 约了时间, 挂没拟出话 } from "@/packs/feishu/lib/feishu-late-plan-state";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
-import { 显示原因 } from "@/lib/enterprise/feishu-raw-note";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
+import { 显示原因 } from "@/lib/biz-core/feishu-raw-note";
 
 export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null; /** 暂存大小（字节） */ 大小?: number };
 import type { 选联系人 } from "@/packs/feishu/lib/feishu-contact-pick";
-import { 已记进程话 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 已记进程话 } from "@/lib/biz-core/follow-contact-gate-words";
 
 const prisma = 包库("飞书");
 
@@ -423,7 +423,7 @@ export async function 昵称候选(条: 微信条[] | null, 发送人昵称们: 
   return 出.slice(0, 5);
 }
 async function 真搜(名: string, 我: string): Promise<string[]> {
-  const [{ 找人详 }, { 号码脱敏器按客户全集 }] = await Promise.all([import("@/lib/agent/find-name"), import("@/lib/enterprise/phone-mask")]);
+  const [{ 找人详 }, { 号码脱敏器按客户全集 }] = await Promise.all([import("@/lib/agent/find-name"), import("@/lib/biz-core/phone-mask")]);
   const 按 = await 号码脱敏器按客户全集(我);
   const r = await 找人详(名, 按(null), (v) => v, 我, 按);
   const ids = r.命中.filter((h) => h.表 === "客户").flatMap((h) => h.记录.map((x) => String(x.id ?? ""))).filter(Boolean);

@@ -4,13 +4,13 @@
  */
 import { 分段查 } from "@/lib/sql-chunk";
 import { prisma } from "@/lib/prisma";
-import type { 组织 } from "@/lib/enterprise/org-core";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
-import { 财务板块开着 } from "./finance-board/switch";
-import { 丢单话, 不能发起话, 先撤结算话 } from "./contract-words";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
+import { 丢单话, 不能发起话, 先撤结算话 } from "@/lib/project-core/contract-words";
 import { 合同口 } from "@/packs/contract-steps";
-import { 签订合同已完成, 丢了 } from "./nodes";
-import { 合计合同, type 合同行 } from "./contracts";
+import { 签订合同已完成, 丢了 } from "@/lib/project-core/nodes";
+import { 合计合同, type 合同行 } from "@/lib/project-core/contracts";
 import type { 合同操作人 } from "./contracts-db";
 import type { 合同卡数据 } from "./contract-card";
 

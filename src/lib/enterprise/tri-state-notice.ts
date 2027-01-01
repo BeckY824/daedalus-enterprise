@@ -17,38 +17,38 @@
  *   - 记什么：发成了（这位客户的收件人都记上了）才在钟上记 lastNoticeDay = 今天；待回收提醒另记 noticeCount = 第几次（算三态() 靠它排下一次、判能不能进公海）；被挡请裁决不记
  *   - 第 2 次被三态自动收回起，「已回公海」抄原负责人的直属上级（原负责人停用了按他停用前填的上级，M-公海-28）
  */
-import { 刷新公司自定日 } from "./cn-workday";
+import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 看全部 } from "@/lib/team-scope";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay } from "@/lib/business-clock";
-import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
-import { 历史不算话, type 历史不算 } from "./tri-state-quota";
-import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
+import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "@/lib/biz-core/tri-state";
+import { 历史不算话, type 历史不算 } from "@/lib/biz-core/tri-state-quota";
+import { 通知里的客户名, 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 离职交接链接 } from "./offboard-notice-link";
-import { 有效历史标记, 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db";
-import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "./tri-state";
-import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
-import type { 组织规则 } from "@/lib/project/org-rules";
-import { 读组织, type 组织 } from "./org";
+import { 有效历史标记, 收三态客户, 候选客户, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db"; import { 分批, 分段查 } from "@/lib/biz-core/chunk-400";
+import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "@/lib/biz-core/tri-state";
+import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "@/lib/biz-core/handover-db";
+import type { 组织规则 } from "@/lib/project-core/org-rules";
+import { 读组织, type 组织 } from "@/lib/biz-core/org";
 import { 能代选了 } from "./tri-state-hold";
-import { 能代选三态 } from "./permissions";
+import { 能代选三态 } from "@/lib/biz-core/permissions";
 import { 新功能开着 } from "@/lib/capability";
 import { 冷项目三选一开关 } from "./cold-choice";
 import { 冷档of } from "./cold-days";
 import { 催停用前上级 } from "./handover-superior-nudge";
-import { 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
+import { 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 停用收件人, 能办交接的 } from "./tri-state-stopped";
 import { 在一轮里, 记或发, 列项, 按rowId改家数和名, type 一轮, type 汇总种 } from "./digest-round";
 import { 有规矩 } from "@/lib/house-rules";
-import { 公海规则 } from "./pool-rules";
-import { 原负责人冷却天数 } from "./pool-cooldown";
-import { 读冷却天数 } from "./return-cooldown-setting";
-import { 隔几天 } from "./pending-claim-remind-core";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
+import { 原负责人冷却天数 } from "@/lib/biz-core/pool-cooldown";
+import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
+import { 隔几天 } from "@/lib/biz-core/pending-claim-remind-core";
 import { 冷项目分档, 按人写客户名, 冷项目行文字, 冷项目行排序, 新口径冷行们, 三选一行文字, 选择结果文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
-import { 早间提醒时刻, 过了早间提醒时刻 } from "./morning-notice-time";
+import { 早间提醒时刻, 过了早间提醒时刻 } from "@/lib/biz-core/morning-notice-time";
 import { 收进上限 } from "./digest-fit";
 
 /** 每日汇总（含冷项目行、交接挂起兜底）发出的北京时刻：= 早间提醒时刻（morning-notice-time.ts，E-1475 起 08:30，原 08:00；扫库、异议、待认领同一个值） */
@@ -66,7 +66,7 @@ export function 过了三态提醒时刻(现在: Date): boolean {
   return 过了早间提醒时刻(现在);
 }
 
-export { 找条线总管理, 找直属上级 } from "./tri-state-people";
+export { 找条线总管理, 找直属上级 } from "@/lib/biz-core/tri-state-people";
 
 /** 一条提醒的级别 → 具体的人（主送、抄送合在一起，去重） */
 export function 提醒发给(org: 组织, 提醒: 今天提醒, c: { salesOwnerId: string; bizLine: string | null }): string[] {

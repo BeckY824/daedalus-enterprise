@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { 算渠道统计, 合并统计, 市场合格率, SQL有效率, type 统计用项目, type 统计用渠道 } from "@/packs/channels/lib/channel-stats";
 import { 算分期统计, 算看板底数, 算看板, type 看板项目 } from "@/packs/channels/lib/channel-dash";
-import { 起算后的判定 } from "@/lib/enterprise/market-judge-core";
+import { 起算后的判定 } from "@/lib/biz-core/market-judge-core";
 import { 列表目录 } from "@/lib/enterprise/list-cols-table";
 
 const H = 3_600_000;

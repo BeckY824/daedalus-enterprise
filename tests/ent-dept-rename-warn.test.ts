@@ -1,6 +1,6 @@
 /** B-09：改部门名前的提醒（旧名是线索分配按名兜底在用的才提醒；只提醒，兜底逻辑不动） */
 import { describe, expect, it } from "vitest";
-import { 改名兜底提醒 } from "@/lib/enterprise/assign-line";
+import { 改名兜底提醒 } from "@/lib/biz-core/assign-line";
 
 describe("改名兜底提醒", () => {
   it("营销企划部、义乌档口改成别的名字：有提醒", () => {

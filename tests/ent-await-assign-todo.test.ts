@@ -16,17 +16,17 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 数待分配, 读项目列表 } from "@/lib/project/list";
-import { 待分配筛 } from "@/lib/enterprise/await-assign-core";
+import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 看全部 } from "@/lib/team-scope";
-import { 短时刻 } from "@/lib/project/time-fields";
+import { 短时刻 } from "@/lib/project-core/time-fields";
 import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 let 老板: 人, 外条线: 人, 市场管: 人, 内管: 人, 内销: 人, 外管: 人, 外销: 人;

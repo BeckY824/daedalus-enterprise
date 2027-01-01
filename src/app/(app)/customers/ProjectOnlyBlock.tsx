@@ -4,7 +4,7 @@ import { Tag } from "antd";
 import { RowLink } from "@/components/ui";
 import { 有值 } from "@/lib/empty-value";
 import { 客户编号显示 } from "@/lib/customer-no";
-import { 客户抬头 } from "@/lib/enterprise/customer-title";
+import { 客户抬头 } from "@/lib/biz-core/customer-title";
 import type { 仅项目列表行 } from "@/lib/enterprise/project-only-list-rows";
 
 /** 一格：一行、放不下省略号、悬停看全文 */

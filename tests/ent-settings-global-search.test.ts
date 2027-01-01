@@ -6,7 +6,7 @@ import { 段别名 } from "@/lib/enterprise/settings-groups";
 import { 只个人可见段, 设置项们, 说明关键词, 搜设置 } from "@/lib/enterprise/settings-registry";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 设置范围of, type 设置范围 } from "@/lib/enterprise/settings-scope";
 
 // 身份用真实 设置范围of 按业务角色算，不手写对象（手写的「只读管理员 可看=true」与真实相反）
@@ -124,7 +124,7 @@ describe("E-1026 顶部全局搜索的「设置」一组", () => {
   });
 
   it("接线：服务端动作用设置页同一个 设置范围of，CommandBar 多一组「设置」", () => {
-    const g = fs.readFileSync(path.join(__dirname, "../src/app/(app)/global-search.ts"), "utf8");
+    const g = fs.readFileSync(path.join(__dirname, "../src/actions/global-search.ts"), "utf8");
     expect(g).toContain("设置范围of(me,");
     expect(g).toContain("全局设置命中(");
     const c = fs.readFileSync(path.join(__dirname, "../src/components/CommandBar.tsx"), "utf8");

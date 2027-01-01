@@ -29,11 +29,11 @@ import { undoProposal } from "@/app/(app)/dashboard/apply";
 import { 能交接 } from "@/lib/enterprise/offboard-handover";
 import { 不能导入导出 } from "@/lib/enterprise/import-perm";
 import { 不能改客户事项话 } from "@/lib/enterprise/follow-perm";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 彻底删除 } from "@/lib/enterprise/soft-delete";
 import { 将回公海of } from "@/packs/board/lib/review-extras-db";
-import { 存组织规则 } from "@/lib/project/org-rules-store";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 存组织规则 } from "@/lib/project-core/org-rules-store";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 
 let 系管 = "", 经理 = "", 下属 = "", 销售 = "";
 let 序 = 0;
@@ -95,10 +95,10 @@ describe("权限 P1-4 / P2-7 saveFollowUp", () => {
 describe("权限 P1-5 老读接口按项目可见滤（P-看-12）", () => {
   it("客户负责人读不到同一客户下同事负责的项目上的沟通；自己项目上的、不挂项目的照出", async () => {
     await setSetting("business", { projectMode: true });
-    const { 规则 } = await import("@/lib/enterprise/rules");
+    const { 规则 } = await import("@/lib/biz-core/rules");
     await prisma.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
     invalidateSettingsCache();
-    const { 以谁的身份, 忘掉企业版范围 } = await import("@/lib/enterprise/visibility");
+    const { 以谁的身份, 忘掉企业版范围 } = await import("@/lib/biz-core/visibility");
     忘掉企业版范围();
     const c = await 客户(下属);
     const 同事项目 = await prisma.project.create({ data: { name: "同事项目", customerId: c, ownerId: 销售, creatorId: 销售, phase: "商机", node: "明确需求" } });
@@ -168,7 +168,7 @@ describe("权限 P2-9 离职交接发起人", () => {
     expect(await 能交接(当前.me, 走的)).toBe(true);
     await setSetting(只看某人键, JSON.stringify({ [经理]: 销售 }));
     invalidateSettingsCache();
-    const { 忘掉企业版范围 } = await import("@/lib/enterprise/visibility");
+    const { 忘掉企业版范围 } = await import("@/lib/biz-core/visibility");
     忘掉企业版范围();
     expect(await 能交接(当前.me, 走的)).toBe(false);
   });

@@ -1,7 +1,7 @@
 /**
  * 号码要打码时（企业版字段权限里电话「藏」的角色），WhatsApp 也是号码，每个出口都和电话一样打码（2026-10-06 测试分期 G.1）。
  *
- * 打码的代码各出口都有（lib/enterprise/phone-mask.ts 的 号码脱敏器；原在网页共享试用区那份 lib/shared-ws/current.ts）。
+ * 打码的代码各出口都有（lib/biz-core/phone-mask.ts 的 号码脱敏器；原在网页共享试用区那份 lib/shared-ws/current.ts）。
  * 这里让脱敏器一律打码，一次查完：客户列表 / 导出（同一个 成客户行）、导出第二张跟进表、AI 读客户、AI 找客户、
  * WhatsApp 链接（打过码的不给 wa.me，剩下几位拼出来是个陌生号）、编辑框交回打码值时库里不变。
  *
@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, requireAdmin: async () => mocks.user }));
-vi.mock("@/lib/enterprise/phone-mask", async (原) => {
+vi.mock("@/lib/biz-core/phone-mask", async (原) => {
   const { maskPhone } = await import("@/lib/utils");
   return {
     ...(await 原<object>()),
@@ -31,7 +31,7 @@ import { BUSINESS_PRESETS } from "@/lib/business-config";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { TOOLS } from "@/lib/agent/tools";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { WhatsApp网址 } from "@/lib/customer-extra";
 
 const 全号 = "+971 50 123 4567";

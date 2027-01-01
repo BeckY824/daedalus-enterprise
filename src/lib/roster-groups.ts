@@ -10,7 +10,7 @@
  * - 前后带空格的按去掉空格后的认，「 跟进中」不另起一个看着一模一样的组。
  */
 import { FOLLOW_STATUSES } from "./constants";
-import { 阶段们 } from "./project/stage-dict";
+import { 阶段们 } from "@/lib/project-core/stage-dict";
 import { 去空 } from "./empty-value";
 
 export const 未填写组 = "未填写";

@@ -17,16 +17,16 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 项目合并预览, 留下在等的原因, 执行项目合并, 撤回项目合并, 能并进的项目, 项目的合并单, 项目合并通知种类, 阶段和钱拦, 项目合并验证步, 项目合并撤回过期话 } from "@/lib/enterprise/project-merge";
-import { 项目单, 被并项目拦, 换客户合并拦 } from "@/lib/enterprise/project-merge-guard";
+import { 项目单, 被并项目拦, 换客户合并拦 } from "@/lib/biz-core/project-merge-guard";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
-import { 改节点, 删项目, 只有负责人改进程 } from "@/lib/project/db";
-import { 复核判死拦 } from "@/lib/project/lead-verify-guard";
+import { 改节点, 只有负责人改进程 } from "@/lib/project/db"; import { 删项目 } from "@/lib/flows/delete-project-flow";
+import { 复核判死拦 } from "@/lib/biz-core/lead-verify-guard";
 import { 销售初判 } from "@/lib/project/lead-verify";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 选重复咨询待办, 扫重复咨询待办 } from "@/lib/enterprise/repeat-inquiry-v1";
@@ -903,7 +903,7 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
       if (c && 模型) 列们.push(`${模型}.${c[1]}`);
     }
     // 挪（project-merge.ts 挪表 / 去重表；FollowPlan.projectId 是 挪 里单独处理：A 在潜客培育才挪，不在就撤，E-396）
-    const 挪 = ["FollowUpProject.projectId", "EntFollowUpMark.projectId", "EntFollowUpMeta.projectId", "Attachment.projectId", "EntInvalidProof.projectId", "EntCoachRecording.projectId", "EntCoachTopic.projectId", "EntBlocker.projectId", "EntRepeatTodo.projectId", "ProjectContact.projectId", "ProjectCustomer.projectId", "FollowPlan.projectId", "EntProjectNote.projectId", "FollowPlan.tagProjectId", "Task.tagProjectId"];
+    const 挪 = ["FollowUpProject.projectId", "EntChannelVisit.projectId", "EntFollowUpMark.projectId", "EntFollowUpMeta.projectId", "Attachment.projectId", "EntInvalidProof.projectId", "EntCoachRecording.projectId", "EntCoachTopic.projectId", "EntBlocker.projectId", "EntRepeatTodo.projectId", "ProjectContact.projectId", "ProjectCustomer.projectId", "FollowPlan.projectId", "EntProjectNote.projectId", "FollowPlan.tagProjectId", "Task.tagProjectId"];
     // 人勾的
     const 勾 = ["ProjectMember.projectId"];
     // 不挪 / 不涉及（规划逐表清单）：项目自己的经历、前提拦住的回款提成（金额第二刀 A 单：合同、发票同回款，钱() 数到就拦合并）、售后列、AI 对话自己的项目
@@ -930,6 +930,8 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
       "EntNoReach.projectId",
       // 分错业务线申请（T-0435）：不挪。只收名下唯一一个项目的客户，等确认时项目多了、少了、挪走了都由复核作废；处理完的留着当历史
       "EntLineFix.projectId",
+      // 协助奖算不算（T-1629）：不挪。认的是那个项目那一次成交；并走后名单挂到留下的项目上，没有确认就写「待确认」，由市场管理重新定。撤回合并后原来那条照旧认得
+      "EntChannelCreditOk.projectId",
     ];
     // 这里只扫列名带 projectId 的。不叫 projectId、也会指项目的几处（2a 审查人工核过，处理写在 project-merge.ts 去重表旁边）：
     //   多态 targetId —— EntExternalRef（opportunity 的挪，再同步记冲突不写）、EntImportRow（不挪，整批撤回跳过合并单里的项目）、

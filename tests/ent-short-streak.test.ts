@@ -6,12 +6,12 @@ import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 二期起键, 整词起键, 首条起键, 无效原因话 } from "@/lib/enterprise/tri-state-quota";
-import { 读占位词, 读沟通附件们, 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
+import { 二期起键, 整词起键, 首条起键, 无效原因话 } from "@/lib/biz-core/tri-state-quota";
+import { 读沟通附件们, 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
-import { 落AI复核 } from "@/lib/enterprise/ai-judge";
-import { 短句起键 } from "@/lib/enterprise/short-judge";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 落AI复核 } from "@/lib/biz-core/ai-judge";
+import { 短句起键 } from "@/lib/biz-core/short-judge-keys";
+import { 规则 } from "@/lib/biz-core/rules";
 
 const 长 = "和客户确认了下周到厂看生产线的时间安排";
 let 乙 = "", 甲户 = "", 乙户 = "", 序 = 0;

@@ -8,7 +8,7 @@
  * 颜色都取主题变量；字一律正文色 / 次要色，不拿系列色写字。
  */
 import { RightOutlined } from "@/components/icons";
-import { 待核旁注 } from "@/lib/project/amount-pending-words";
+import { 待核旁注 } from "@/lib/project-core/amount-pending-words";
 import { useListKeep } from "@/lib/list-keep";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Modal, Segmented, Tooltip } from "antd";
@@ -30,7 +30,7 @@ import CountUp from "@/components/CountUp";
 import Skeleton from "@/components/Skeleton";
 import FilterSelect from "@/components/FilterSelect";
 import { MetricStrip, type Metric } from "@/components/kit";
-import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import type { 主渠道行 } from "@/lib/biz-core/channel-main-core";
 
 /** 零值漏斗层的柱宽 0：样式表里漏斗柱没有 chan-w0 这一档（globals.css 随 UI-04 补），先用这个常量，不新增行内样式字面量 */
 const 零宽 = { width: 0 } as const;

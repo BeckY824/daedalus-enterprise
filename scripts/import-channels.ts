@@ -19,9 +19,10 @@ import path from "node:path";
 import { PrismaClient } from "@/generated/prisma";
 import { 读xlsx带行号 } from "@/lib/import/xlsx";
 import { 解码CSV, 解析CSV带行号 } from "@/lib/import/parse";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 import { 排导入, 计划报告, 认人 } from "@/packs/channels/lib/channel-import";
 import { 建渠道挂主 } from "@/lib/enterprise/channel-main";
+import { 历任口 } from "@/packs/channel-tenure-steps";
 
 function 用法(话?: string): never {
   if (话) console.error(话);
@@ -87,6 +88,7 @@ async function main() {
             data: { name: c.name, attr: c.attr, ...挂, active: c.active, endDate: c.endDate, channelOwnerId: c.channelOwnerId, createdById: c.createdById },
             select: { id: true },
           });
+          await 历任口.换人(tx, 建.id, c.channelOwnerId, 兜底.id, new Date());
           await tx.auditLog.create({
             data: {
               userId: 兜底.id,

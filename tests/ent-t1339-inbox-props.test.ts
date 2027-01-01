@@ -35,10 +35,10 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
 import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 import { 处理飞书入站, 挑客户写入飞书入站, 飞书入站记进程 } from "@/packs/feishu/ui/feishu-inbox/actions";
 import type { 入站行 } from "@/packs/feishu/lib/feishu-inbox";

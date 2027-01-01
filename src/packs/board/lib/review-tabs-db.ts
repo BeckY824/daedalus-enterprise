@@ -1,13 +1,13 @@
 import type { Prisma } from "@/generated/prisma";
-import { 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
+import { 统计起算条件, 统计起算沟通条件 } from "@/lib/biz-core/stats-start";
 import { 包库 } from "@/lib/pack-db";
 import { 读沟通原文, 读附件 } from "@/lib/pack-read";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
 import { 有规矩 } from "@/lib/house-rules";
-import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 沟通给看档, 收起话 } from "@/lib/enterprise/pool-line-scope";
-import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
+import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
+import { 沟通给看档, 收起话 } from "@/lib/biz-core/pool-line-scope";
+import type { 谁 as 看的人 } from "@/lib/biz-core/permissions";
 import { 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 看全部 } from "@/lib/team-scope";
 import {
@@ -16,9 +16,9 @@ import {
 } from "@/packs/board/lib/review-tabs";
 import type { 日期段 } from "@/lib/custom-date-range";
 import { beijingDay } from "@/lib/business-clock";
-import { 算点阵, 点阵起日, type 点阵 } from "@/lib/project/follow-dots";
+import { 算点阵, 点阵起日, type 点阵 } from "@/lib/project-core/follow-dots";
 
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 
 const prisma = 包库("看板");
 /**

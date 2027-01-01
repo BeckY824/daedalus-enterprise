@@ -12,44 +12,44 @@
  * 11-20 之前是「本月配额 +1」（lead-assign.ts 加一条配额，没设配额的不加、不设配额模式下不起作用），已停用。
  * 每一步记一行 EntLeadVerifyLog（谁、何时、判了什么、说明），详情页小时间线读它。不是企业版一律拦，一行不写。
  */
-import { 读理由, 缺无效理由话 } from "@/lib/enterprise/reject-reason";
+import { 无效交给, 实际待 } from "@/lib/biz-core/lead-verify-route";
+import { 读理由, 缺无效理由话 } from "@/lib/biz-core/reject-reason";
 import { 额度话 } from "@/lib/enterprise/release-cap";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope"; import { 分段查 } from "../sql-chunk";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 读组织, 管理员类别们of, 能市场复核, 市场复核要读的, type 复核看的项目, type 组织 } from "@/lib/enterprise/org";
-import { 市场复核人们, 是系统管理员of, 初判代判者, 是市场成员of } from "@/lib/enterprise/org-core";
-import { 同名们 } from "./stage-dict";
-import { 是仅记录用 } from "./system-created";
-import { 系统 } from "./timeout";
-import { 规则开着 } from "@/lib/enterprise/rules";
-import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 可选项, 选的原因 } from "@/lib/enterprise/dict"; import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write"; import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run"; import { 无效说明前缀 } from "@/lib/enterprise/reason-class"; import { 指纹 } from "@/lib/enterprise/ai-judge"; import { 挡字段 } from "@/lib/enterprise/field-perm";
-import { 核无效原因附件, 挂无效凭证, 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-gate";
-import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view"; import { 占过名额 } from "@/lib/enterprise/lead-assign";
-import { 记补位 } from "@/lib/enterprise/invalid-makeup";
-import { 改项目节点 } from "./node-write";
-import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 读组织, 能市场复核, 市场复核要读的, type 复核看的项目, type 组织 } from "@/lib/biz-core/org";
+import { 市场复核人们, 是系统管理员of, 初判代判者, 是市场成员of } from "@/lib/project-core/org-core";
+import { 同名们 } from "@/lib/project-core/stage-dict";
+import { 是仅记录用 } from "@/lib/project-core/system-created";
+import { 系统 } from "@/lib/project-core/timeout";
+import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
+import { 可选项, 选的原因 } from "@/lib/biz-core/dict"; import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write"; import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run"; import { 无效说明前缀 } from "@/lib/enterprise/reason-class"; import { 指纹 } from "@/lib/biz-core/ai-judge"; import { 挡字段 } from "@/lib/biz-core/field-perm";
+import { 核无效原因附件, 挂无效凭证, 凭证无效话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-gate";
+import { 待复核带凭证 } from "@/lib/biz-core/invalid-proof-view"; import { 占过名额 } from "@/lib/biz-core/lead-assign";
+import { 记补位 } from "@/lib/biz-core/invalid-makeup";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
+import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
 import { 改节点, 能改节点, 放回公海 } from "./db";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 判MQL, MQL合格去 } from "./mql";
-import { 有效线索节点 } from "./stage-gates";
-import { 生效组织规则 } from "./org-rules-store";
-import { 原因上限 } from "./nodes";
-import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
+import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 原因上限 } from "@/lib/project-core/nodes";
+import { 市场判定步 } from "@/lib/biz-core/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
-import { 步叫法, 痕备注 } from "./lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "./lead-verify-reopen"; import { 在等判的 } from "./lead-verify-guard";
-import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
-import { 验证结果叫法, type 验证痕, type 线索验证, type 待复核项 } from "./lead-verify-shapes";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 步叫法, 痕备注 } from "@/lib/project-core/lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "@/lib/project-core/lead-verify-reopen"; import { 在等判的 } from "@/lib/biz-core/lead-verify-guard";
+import { 被并项目拦 } from "@/lib/biz-core/project-merge-guard";
+import { type 待复核项 } from "./lead-verify-shapes";
+import { 验证结果叫法, type 验证痕, type 线索验证 } from "@/lib/project-core/lead-verify-shapes";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { type 待哪步 } from "@/lib/project-core/lead-verify";
 export { 验证结果叫法, type 验证痕, type 线索验证, type 待复核项 };
 
 export type 谁 = { id: string; role: string };
 export type 结果 = { ok: true; 自动推到?: string[] } | { ok: false; error: string };
-
-export type 待哪步 = "市场复核" | "销售终验" | "总管理终判" | "销售认领";
 export type 验证步 = "销售初判" | 待哪步;
 /** 痕里的步：四步之外还有撤回验证 */
 type 痕步 = 验证步 | "撤回验证";
@@ -57,23 +57,6 @@ export const 说明上限 = 原因上限;
 const 作废 = { ok: false as const, error: "这条线索已经不在「线索验证」了（可能改了进程、点了结局或回了公海），这次复核作废，刷新看看" };
 /** 同一步两个人前后脚判（X-81，M-线索-02）：后到的写不进去，回这句，不盖先到的 */
 export const 判过了 = { ok: false as const, error: "这条线索已被别人判过，刷新看看" };
-
-/** 组织里有没有在职的「市场管理」 */
-export function 有市场管理(org: 组织): boolean {
-  for (const id of org.成员.keys()) if (管理员类别们of(org, id).has("市场管理")) return true;
-  return false;
-}
-
-/** 销售判无效交给谁：规则开着且组织里有市场管理 → 市场复核，不然 → 总管理终判 */
-export async function 无效交给(org: 组织): Promise<"市场复核" | "总管理终判"> {
-  return (await 规则开着("市场复核")) && 有市场管理(org) ? "市场复核" : "总管理终判";
-}
-
-/** 存着「市场复核」但规则后来关了、或市场管理都走了：按总管理终判算，不让它卡死 */
-export function 实际待(存的: string | null, 交给: "市场复核" | "总管理终判"): 待哪步 | null {
-  if (!存的) return null;
-  return 存的 === "市场复核" && 交给 !== "市场复核" ? "总管理终判" : (存的 as 待哪步);
-}
 
 /**
  * 创建人是销售（业务角色 销售成员 / 销售管理）：线索验证初判即终判（11-01 定）——判有效、判无效都不再走市场复核、总管理终判，

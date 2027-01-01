@@ -1,10 +1,10 @@
 /**
- * 客户三态计时（lib/enterprise/tri-state.ts，纯函数）：推演稿 S1–S7、边界日、成交客户、换负责人归零上限、继续持有额度、跨线取较长、改天数跟着变。
+ * 客户三态计时（lib/biz-core/tri-state.ts，纯函数）：推演稿 S1–S7、边界日、成交客户、换负责人归零上限、继续持有额度、跨线取较长、改天数跟着变。
  * 「第 N 天」都从 2026-11-01（系统起算日）数，除非另说。
  */
 import { describe, it, expect } from "vitest";
-import { 算三态, 换负责人归零, 成交条件满足, 加天, 加月, type 三态事实, type 三态结果, type 三态项目 } from "@/lib/enterprise/tri-state";
-import { 默认三态规则, type 三态规则 } from "@/lib/project/org-rules";
+import { 算三态, 换负责人归零, 成交条件满足, 加天, 加月, type 三态事实, type 三态结果, type 三态项目 } from "@/lib/biz-core/tri-state";
+import { 默认三态规则, type 三态规则 } from "@/lib/project-core/org-rules";
 
 const 起 = "2026-11-01";
 const 日 = (n: number) => 加天(起, n);

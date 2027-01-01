@@ -8,14 +8,14 @@ import { afterAll, describe, it, expect, beforeEach, afterEach, vi } from "vites
 import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 事务超时错误, 库忙错误, 库忙话 } from "@/lib/check-then-write";
 import { 改节点 } from "@/lib/project/db";
-import { 计步, 设计时注入, 慢步毫秒, type 慢步记录 } from "@/lib/project/step-timing";
+import { 计步, 设计时注入, 慢步毫秒, type 慢步记录 } from "@/lib/biz-core/step-timing";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 let 乙: { id: string; name: string; role: string };

@@ -18,9 +18,9 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 记号码, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
-import { 了结, 交接中的客户 } from "@/lib/enterprise/handover-db";
+import { 了结, 交接中的客户 } from "@/lib/biz-core/handover-db";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 小王: 人, 小李: 人;

@@ -15,16 +15,16 @@ vi.mock("@/lib/telemetry/store", async (原) => ({ ...(await 原<object>()), 遥
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 回收站副手键 } from "@/lib/enterprise/org-core";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 回收站副手键 } from "@/lib/project-core/org-core";
 import { deleteContact, deleteUnassignedContact, restoreContact } from "@/app/(app)/customers/[id]/actions";
 import { 删完提示 } from "@/app/(app)/customers/[id]/useContactRemoval";
 import { 能选字 } from "@/app/(app)/projects/cold/ColdListView";
 import { 盯夜扫任务, 重置夜扫连败 } from "@/lib/telemetry/job-error";
-import { 夜里扫三态 } from "@/lib/project/nightly";
+import { 夜里扫三态 } from "@/lib/flows/nightly";
 import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 钟上扫库检测 } from "@/lib/enterprise/scan-notice";
 import { 扫库检测开关key } from "@/lib/enterprise/scan-query";

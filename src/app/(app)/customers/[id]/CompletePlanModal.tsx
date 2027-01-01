@@ -1,13 +1,13 @@
 "use client";
 
 import DatePicker from "@/components/BusinessDatePicker";
-import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话of } from "@/lib/biz-core/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
-import { 自动推进话of } from "@/lib/project/auto-advance-text";
+import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Input, Segmented, Button, Space, Typography, Select, App } from "antd";
 import SaveButton from "@/components/SaveButton";
@@ -19,15 +19,15 @@ import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSe
 import { 对得上的方式 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
-import { hasVisibleText, 没填好话, 是没填好话 } from "@/lib/form-validation"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import { hasVisibleText, 没填好话, 是没填好话 } from "@/lib/form-validation"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { saveFollowUp, savePlan, 撤销记一笔, 沟通可选项目, 读同客户上一条 } from "./actions";
 import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
-import { 已记进程话 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 已记进程话 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 给人看的错 } from "@/lib/action-error";
-import { 售后回访主题 } from "@/lib/project/follow-needs-project-text";
+import { 售后回访主题 } from "@/lib/project-core/follow-needs-project-text";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 真回车 } from "@/lib/enter-key";

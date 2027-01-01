@@ -24,7 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { 档案格索引名 } from "@/lib/email-dedupe";
 import { AI建档查重, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 查重提示 } from "@/lib/enterprise/contact-format";
+import { 查重提示 } from "@/lib/biz-core/contact-format";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 
 let 甲: string;

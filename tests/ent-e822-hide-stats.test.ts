@@ -13,11 +13,11 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
-import { 不进统计, 已排除历史导入字, 历史分析来源, 留痕不算历史分析 } from "@/lib/project/system-created";
+import { 不进统计, 已排除历史导入字, 历史分析来源, 留痕不算历史分析 } from "@/lib/project-core/system-created";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { 范围含六万批, 六万批 } from "@/lib/project/import-batch";
-import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
+import { 范围含六万批, 六万批 } from "@/lib/project-core/import-batch";
+import { 数已排除历史导入 } from "@/lib/biz-core/history-hide";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 编译, 校验规格 } from "@/lib/agent/query";

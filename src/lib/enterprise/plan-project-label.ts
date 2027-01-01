@@ -1,9 +1,9 @@
 import { defaultClient } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 后售项目们 } from "@/lib/project/after-sale";
-import { 企业版字典 } from "@/lib/project/nodes";
-import { 显示节点名 } from "@/lib/project/stage-dict";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
+import { 企业版字典 } from "@/lib/project-core/nodes";
+import { 显示节点名 } from "@/lib/project-core/stage-dict";
 import { 同事项目标签 } from "@/lib/enterprise/plan-owner-view";
 
 /**

@@ -4,10 +4,10 @@
  */
 import { 读客户 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/lib/agent/apply-result";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 包库 } from "@/lib/pack-db";
-import { 可记沟通项目们 } from "@/lib/project/follow-needs-project";
+import { 可记沟通项目们 } from "@/lib/biz-core/follow-needs-project";
 import { 有规矩 } from "@/lib/house-rules";
 import { 取本人判, 是本人的, type 挑客户结果 } from "@/packs/feishu/lib/feishu-inbox";
 import { 项目钮字 } from "@/packs/feishu/lib/feishu-card";

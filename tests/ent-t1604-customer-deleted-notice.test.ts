@@ -9,7 +9,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { deleteCustomers } from "@/app/(app)/customers/actions";
 
 const 当 = (id: string, role: string) => { mocks.user = { ...mocks.user, id, name: id, role }; };

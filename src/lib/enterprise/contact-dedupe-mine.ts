@@ -2,8 +2,8 @@
 import type { Prisma } from "@/generated/prisma";
 import type { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 分段查 } from "@/lib/enterprise/tri-state-db";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 客户编号文字 } from "@/lib/customer-no";
 
 /** 撞到的里头我名下、不在公海的全部，建档早的在前。附注 = 名字 · 客户编号（界面一位一行就靠它分辨） */

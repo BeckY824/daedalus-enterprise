@@ -12,16 +12,16 @@ vi.mock("@/lib/llm", async (原) => ({
   llmEnabled: async () => true,
   chatJSON: async (prompt: string) => { mocks.词.push(prompt); return mocks.回; },
 }));
-vi.mock("@/lib/enterprise/credit-meter", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/credit-meter")>();
+vi.mock("@/lib/biz-core/credit-meter", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/credit-meter")>();
   return { ...m, 计量调用: (参数: Parameters<typeof m.计量调用>[0], fn: () => Promise<unknown>) => { mocks.计.push(参数.入口); return m.计量调用(参数, fn); } };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 原因字典 } from "@/lib/project/blocker";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 原因字典 } from "@/lib/biz-core/blocker";
 import { 找卡点 } from "@/app/(app)/customers/[id]/stuck-ai";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

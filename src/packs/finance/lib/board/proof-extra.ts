@@ -4,21 +4,21 @@
  */
 import { 读人员, 读项目 } from "@/lib/pack-read";
 import { 查一条通知 } from "@/lib/pack-write/notice";
-import { 到卡, 金额总览落点 } from "@/lib/project/proof-card";
+import { 到卡, 金额总览落点 } from "@/lib/biz-core/proof-card";
 import { 到账待办 } from "@/packs/finance/lib/board/todo-notice";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { notify } from "@/lib/enterprise/notify";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 import { 告诉收到过的人 } from "@/packs/finance/lib/board/told-correction";
-import { 打得开的 } from "@/lib/project/finance-board/visible";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 附言尾 } from "@/lib/enterprise/reject-reason";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 打得开的 } from "@/lib/biz-core/visible";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 
 const prisma = 包库("财务");
 

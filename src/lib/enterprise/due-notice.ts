@@ -1,7 +1,7 @@
 /**
  * 企业版到期提醒（2026-11-02）：跟进计划、项目下一步今天到期或昨天逾期，进站内通知（铃铛），飞书推送开着时 notify 顺带推。
  *
- * 只从夜扫那个钟上触发（lib/project/nightly.ts），不挂任何页面、动作：切换视图（只读预览）碰不到它，这里再防一道。
+ * 只从夜扫那个钟上触发（lib/flows/nightly.ts），不挂任何页面、动作：切换视图（只读预览）碰不到它，这里再防一道。
  *
  * 提醒什么（「今天」「昨天」一律按北京日历，lib/business-clock.ts）：
  *   - 跟进计划 FollowPlan：没完成、客户不在公海、计划日是今天。给 ownerId
@@ -11,7 +11,7 @@
  *   卡点到期日不提醒：界面上看不到这个日期，也和「不设解决时限」的定稿冲突
  *   已删的经 加上限定 自动滤掉；停用的人不收。企业版项目模式是锁死开着的（企业版锁定），这里不用再看
  *
- * F-062（E-792）：项目下一步这一档从 08:30 起扫，到「下一步有效时刻」才发（老数据北京 00:00 = 08:30，设了 15:00 就 15:00，lib/project/next-step-time.ts）；
+ * F-062（E-792）：项目下一步这一档从 08:30 起扫，到「下一步有效时刻」才发（老数据北京 00:00 = 08:30，设了 15:00 就 15:00，lib/project-core/next-step-time.ts）；
  *   跟进计划和逾期两档仍 09:00 起，08:30–09:00 的扫不挪水位。去重键不变。
  * 什么时候：每天北京 09:00 起，钟每 5 分钟扫一遍。起得晚当天照样补；白天才改成今天到期的，下一遍提醒。
  * 平时只认「到期日 == 今天」和「到期日 == 昨天」：更早的历史逾期不补发，头一次上线不会轰炸。
@@ -41,23 +41,23 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { calendarDay } from "@/lib/schedule-date";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
-import { 通知文字打码, 通知里的项目名, 下一步有话 } from "./notice-mask";
-import { 分段查 } from "./tri-state-db";
+import { 通知文字打码, 通知里的项目名, 下一步有话 } from "@/lib/biz-core/notice-mask";
+import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 到期记号键前缀, 清空已读时刻 } from "./notify";
 import { randomUUID } from "node:crypto";
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
-import { 读组织, 负责人和上级, type 组织 } from "./org";
+import { 读组织, 负责人和上级, type 组织 } from "@/lib/biz-core/org";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图中跳过 } from "./view-as";
-import { 别线计划们 } from "./pool-line-ai";
-import { 以谁的身份 } from "./visibility";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 别线计划们 } from "@/lib/biz-core/pool-line-ai";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 项目字们, 有项目话 } from "./todo-project";
-import { 客户引, 全称或显名, 显名列 } from "./customer-title";
-import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
+import { 客户引, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 回访计划去项目 } from "@/lib/biz-core/after-sale-plan-link";
 import { 记夜扫结果, 记夜扫没跑, 夜扫刚出错 } from "@/lib/telemetry/job-error";
 
 export const 提醒时刻 = { 时: 9, 分: 0 } as const;

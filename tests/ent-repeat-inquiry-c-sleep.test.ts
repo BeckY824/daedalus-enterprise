@@ -19,17 +19,17 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser:
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import { 出口C沉睡预告话 } from "@/lib/enterprise/repeat-inquiry";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 import { 走重复咨询分支 } from "@/lib/enterprise/repeat-inquiry-v1-run";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 // 固定在 2000 年：库里 createdAt 默认走真钟，固定时刻早于它，「撞号记录 24 小时内」这类判断才不会随跑的日子变
 const 现在 = 952_308_000_000;
 const 今天 = beijingDay(new Date(现在));

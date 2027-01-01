@@ -9,8 +9,8 @@ process.env.CRM_CROSS_REQ_CACHE = "0";
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 读客户, 读联系人号码, 读金额, 读沟通原文 } from "@/lib/pack-read";
 import { 包要看, type 资料类 } from "@/packs/needs";

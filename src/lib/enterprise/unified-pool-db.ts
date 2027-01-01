@@ -17,50 +17,50 @@
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避, 项目读条件 } from "@/lib/team-scope";
-import { 岗位账号公海页 } from "@/lib/project/finance-board/post-scope";
+import { 岗位账号公海页 } from "@/lib/project-core/finance-board/post-scope";
 import { 只警告一次 } from "./pool-warn-once";
 import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
 import { type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
-import { 公海评级开着, 看不到评级的公海客户 } from "./pool-rating-db";
-import { 有联系方式们 } from "./contact-has";
+import { 公海评级开着, 看不到评级的公海客户 } from "@/lib/biz-core/pool-rating-db";
+import { 有联系方式们 } from "@/lib/biz-core/contact-has";
 import { 跟进范围算 } from "./pool-follow-filter";
-import { 缓存分组数, 计数存活毫秒 } from "./pool-count-cache";
-import { 公海段, 记公海标 } from "./pool-timing";
+import { 缓存分组数, 计数存活毫秒 } from "@/lib/pool-count-cache";
+import { 公海段, 记公海标 } from "@/lib/pool-timing";
 import { 公海数依赖, 现数分组, 现数分组带隐, type 分组行 } from "./pool-kw-count";
 
-import { 库里有历史隐藏标记 } from "./history-hide";
-import { 按主键取没删的 } from "./soft-delete-core";
-import { 公海客户放回人们 } from "@/lib/owner-log-db";
-import { 看得到的客户, 露客户, 公海超时收回 } from "@/lib/project/db";
-import { 字典of, 本套位置 } from "@/lib/project/nodes";
-import { 阶段与进程, 阶段们, 归阶段的结局, 企业版字典 } from "@/lib/project/stage-dict";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 自动掉公海 } from "@/lib/pool-db";
+import { 库里有历史隐藏标记 } from "@/lib/biz-core/history-hide";
+import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
+import { 公海客户放回人们 } from "@/lib/biz-core/owner-log-db";
+import { 公海超时收回 } from "@/lib/project/db"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 露客户 } from "@/lib/project-core/db";
+import { 字典of, 本套位置 } from "@/lib/project-core/nodes";
+import { 阶段与进程, 阶段们, 归阶段的结局, 企业版字典 } from "@/lib/project-core/stage-dict";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 自动掉公海 } from "@/lib/enterprise/pool-db";
 import { 分片 } from "@/lib/sql-chunk";
 import { 沾到公海客户 } from "@/lib/enterprise/pool-line-touch";
-import { 拦原负责人 } from "./pool-rules";
-import { 能看公海小标 } from "./permissions";
-import { 创建人算市场成员 } from "./creator-market";
-import { 公海按线开着 } from "./pool-by-line-switch";
-import { 公海别线的, 公海操作限线 } from "./pool-line-guard";
-import { 别线公海客户们, 非别线公海客户条件 } from "./pool-line-view";
-import { 权限组织 } from "./org";
-import { 原负责人回避, 回避豁免, 一批id数 } from "@/lib/project/pool-owner";
+import { 拦原负责人 } from "@/lib/project-core/pool-rules";
+import { 能看公海小标 } from "@/lib/biz-core/permissions";
+import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
+import { 公海别线的, 公海操作限线 } from "@/lib/biz-core/pool-line-guard";
+import { 别线公海客户们, 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 回避豁免 } from "@/lib/biz-core/pool-owner";
+import { 原负责人回避, 一批id数 } from "@/lib/project-core/pool-owner";
 import type { Prisma } from "@/generated/prisma";
-import { 公海名单条件, 公海名单候选, type 公海名单筛 } from "@/lib/project/list";
-import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 公海名单条件, 公海名单候选, type 公海名单筛 } from "@/lib/biz-core/pool-list-cond";
+import { 统计起算条件 } from "@/lib/biz-core/stats-start";
 import {
   客户定状态, 客户公海属性, 进程显示项目, 进程格, 客户入池类, 项目入池类, 入池原因文字, 归到快捷, 筛排, 并客户池, 没项目进程, 项目行属性,
   规整公海属性, 是快捷, 规整排序, 公海词们, 默认排序,
   type 公海行, type 公海筛选, type 入池类, type 公海属性, type 快捷,
 } from "./unified-pool";
-
-import { 客户显名 } from "./customer-title";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
 import { 号码型名打码, 名字数字串, 公海分段名中, 名整号SQL } from "@/lib/pool-phone-mask";
-import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 后售项目们 } from "@/lib/project/after-sale";
-import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
-import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
+import { 还在冷却 } from "@/lib/biz-core/pool-cooldown";
+import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 /**
  * 改前（11-14 以前）客户公海、项目公海各最多取这么多（按入池时间新的在前），更早入池的搜不到、也不进各池的数。
  * 现在不再截：客户行在库里筛、数、分页（unified-pool-sql.ts），项目行、渠道名单的行量小，全取。只留给 tests/helpers 里改前的写法对拍用

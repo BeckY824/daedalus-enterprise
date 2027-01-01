@@ -20,19 +20,19 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键, 权限组织 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 合计合同, 规整合同, 取项目合同金额, type 合同行 } from "@/lib/project/contracts";
-import { 多合同开着 } from "@/lib/project/contracts-switch";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 合计合同, 规整合同, 取项目合同金额, type 合同行 } from "@/lib/project-core/contracts";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import {
   改写合同列, 合同金额们of, 列合同, 建合同, 改合同, 作废合同, 能写合同, 能看合同, 带入计数, 带入现有单合同, 多合同关着话, 不能写合同话,
 } from "@/lib/project/contracts-db";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { dbFxCache, 汇率缓存键 } from "@/lib/project/fx-cache-db";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { dbFxCache, 汇率缓存键 } from "@/lib/project-core/fx-cache-db";
 
 const ROOT = path.resolve(__dirname, "..");
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

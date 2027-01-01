@@ -1,27 +1,27 @@
 /**
- * 统一权限表第一步（3.2）的等价证明：lib/enterprise/policy-table.ts 的查表结果，和 edit-perm / field-perm 现有判定逐格相同。
+ * 统一权限表第一步（3.2）的等价证明：lib/biz-core/policy-table.ts 的查表结果，和 edit-perm / field-perm 现有判定逐格相同。
  * 身份 = perm-matrix 的 7 个（未登录没有格，其余 6 个）+ 兼角色组合（E-821、P-判定-01、P-教练-25 至 27）。
  * 不连库：组织用 建组织 在内存里搭，字段权限of 的读库部分（规则、组织、配置）用 vi.mock 换成内存值。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const mem = vi.hoisted(() => ({ 规则开: false, 组织: null as unknown, 配置: undefined as unknown, 当前: null as string | null }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
-vi.mock("@/lib/enterprise/rules", () => ({ 规则开着: async () => mem.规则开 }));
-vi.mock("@/lib/enterprise/org", () => ({ 读组织: async () => mem.组织 }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/biz-core/rules", () => ({ 规则开着: async () => mem.规则开 }));
+vi.mock("@/lib/biz-core/org", () => ({ 读组织: async () => mem.组织 }));
 vi.mock("@/lib/settings", () => ({ getSetting: async () => mem.配置 }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => (mem.当前 ? { id: mem.当前 } : null) }));
 
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
-import { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删, 能转出自己的, 是经理, 能进设置, 能改后台设置, 是管理层, 有管理范围 } from "@/lib/enterprise/permissions";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删, 能转出自己的, 是经理, 能进设置, 能改后台设置, 是管理层, 有管理范围 } from "@/lib/biz-core/permissions";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 import { 业务角色, type 业务角色 as 角色 } from "@/lib/role-policy";
-import { 设置项们, 设置项, 能改设置, 谁能改, type 改权限配置, type 能改的人 } from "@/lib/enterprise/edit-perm-table";
-import { 字段名们, 字段, 推荐字段配置, 客户列字段, 项目列字段, 字段级别of, 教练字段级别, 规整字段配置, type 字段配置 } from "@/lib/enterprise/field-perm-table";
-import { 字段权限of } from "@/lib/enterprise/field-perm";
+import { 设置项们, 设置项, 能改设置, 谁能改, type 改权限配置, type 能改的人 } from "@/lib/biz-core/edit-perm-table";
+import { 字段名们, 字段, 推荐字段配置, 客户列字段, 项目列字段, 字段级别of, 教练字段级别, 规整字段配置, type 字段配置 } from "@/lib/biz-core/field-perm-table";
+import { 字段权限of } from "@/lib/biz-core/field-perm";
 import {
   策略表数据, 动作能力名们, 查谁能改, 查能改设置, 查字段级别, 查字段级别规则关, 查角色格, 查动作能力,
-} from "@/lib/enterprise/policy-table";
+} from "@/lib/biz-core/policy-table";
 
 /** 7 身份（perm-matrix：销售、市场、经理、老板、只读管理员、渠道运营；未登录无格）+ 兼角色组合 */
 const 人们: { 名: string; 角色们: string; line?: string; sys?: boolean; 不管设置?: boolean }[] = [

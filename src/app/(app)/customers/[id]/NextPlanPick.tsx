@@ -2,13 +2,13 @@
 
 /**
  * 记沟通弹窗底部「顺便排下次跟进」（T-0283，UI-1209 U-54）：3 天后 / 7 天后 / 自定义 + 主题，选填。
- * 只管摆和写进表单的三格（顺排选 / 顺排日 / 顺排主题）；换算与校验在 lib/follow-next-plan.ts，保存时由 FollowUpForm 经 saveFollowUp 附带.plan 同事务落库。
+ * 只管摆和写进表单的三格（顺排选 / 顺排日 / 顺排主题）；换算与校验在 lib/project-core/follow-next-plan.ts，保存时由 FollowUpForm 经 saveFollowUp 附带.plan 同事务落库。
  */
 import { Button, Checkbox, Form, Input, Space } from "antd";
 import DatePicker from "@/components/BusinessDatePicker";
 import type { FormInstance } from "antd";
 import { dayjs, fmtDateTime } from "@/lib/utils";
-import { 顺排预设, 顺排日, 顺排日已过, type 顺排选 } from "@/lib/follow-next-plan";
+import { 顺排预设, 顺排日, 顺排日已过, type 顺排选 } from "@/lib/project-core/follow-next-plan";
 
 export function 顺排下次跟进({ form, 选, 改了 }: { form: FormInstance; 选: 顺排选 | undefined; 改了: () => void }) {
   const 点 = (值: 顺排选) => { form.setFieldsValue({ 顺排选: 选 === 值 ? undefined : 值, ...(值 === "自定义" ? {} : { 顺排日: undefined }) }); 改了(); };

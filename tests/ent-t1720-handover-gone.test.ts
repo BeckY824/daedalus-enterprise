@@ -7,7 +7,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 最近移交结局 } from "@/app/(app)/customers/handover-gone-actions";
 import { 客户移交中 } from "@/lib/enterprise/handover-waiting";
 

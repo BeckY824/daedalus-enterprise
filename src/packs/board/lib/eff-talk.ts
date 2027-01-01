@@ -1,5 +1,5 @@
 import { 加天, 周一of } from "@/lib/business-clock";
-import type { 组织 } from "@/lib/enterprise/org";
+import type { 组织 } from "@/lib/biz-core/org";
 
 /**
  * 复盘页「沟通」页签里的「有效沟通」一档（T-0206，E-1137 第五节）：每位销售每周记了多少条跟进，直接写「有效 X 条、无效 Y 条」，不算百分比；

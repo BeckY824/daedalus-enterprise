@@ -1,15 +1,16 @@
 "use client";
 
 import { 停链 } from "@/components/StopLink";
-import { 钻格, 钻链 } from "@/app/(app)/overview/multi-drill";
+import { 钻格, 钻链 } from "@/components/overview/multi-drill";
 import { RightOutlined } from "@/components/icons";
-import { 带统计起算 } from "@/lib/enterprise/stats-start-pure";
+import { 带统计起算 } from "@/lib/biz-core/stats-start-pure";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Tooltip } from "antd";
 import { 金额, 金额缩写 } from "@/lib/currency";
-import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
+import { 项目页回收筛 } from "@/lib/project/home-cards";
+import { 即将逾期天数 } from "@/lib/project-core/home-cards";
 import EmptyState from "@/components/EmptyState";
 import Section from "@/components/kit/Section";
 import { InfoTip } from "@/components/SchemeC";
@@ -83,7 +84,7 @@ export function KPI排({ 格们, 名 }: { 格们: 格[]; 名: string }) {
 }
 
 /**
- * 数据页按导入批次筛着时（11-19，lib/project/import-batch.ts），卡点分布、超时预警、客户分布这几块不跟批次走（按人、按客户数，不是按项目批次），
+ * 数据页按导入批次筛着时（11-19，lib/project-core/import-batch.ts），卡点分布、超时预警、客户分布这几块不跟批次走（按人、按客户数，不是按项目批次），
  * 标题旁写一句灰字说清，数不改
  */
 const 不跟批次话 = "不跟导入批次";

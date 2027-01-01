@@ -35,7 +35,7 @@ describe("飞书直写总闸结构守卫", () => {
     const 自动 = 读("feishu-direct.ts");
     expect(自动).toMatch(/export async function 默认写卡\(我: SessionUser, 卡: Proposal, 凭据: 写入凭据(?:, 选项\?: \{[^}]*\})?\)/); // T-0563：可选第 4 参只带「同批已占客户」，凭据仍必填
     expect(自动).toMatch(/\(依赖\.写卡 \?\? 默认写卡\)\(我, 卡, 凭据\)/);
-    expect(读("feishu-card-action.ts")).toMatch(/默认写卡\)\(我, c, \{ 种: "人点" \}\)/);
+    expect(读("feishu-card-action.ts")).toMatch(/留底写卡\(依赖\.写卡 \?\? 默认写卡, [^\n]*?\)\(我, c, \{ 种: "人点" \}\)/);
     // 凭据只在总闸放行时才有
     expect(自动).toMatch(/凭据: 写入凭据 \| null = 闸果 && 闸果\.过 \? \{ 种: "过闸", 闸: 闸果 \} : null/);
   });

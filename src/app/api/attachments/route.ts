@@ -1,4 +1,4 @@
-import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
+import { 附件名公海码, 附件客户在公海 } from "@/lib/biz-core/pool-attach-name";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -17,8 +17,8 @@ import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 凭票认首条沟通 } from "@/lib/enterprise/first-follow-ticket";
 import { 首条附件票头 } from "@/lib/attachment-rules";
 import { 有规矩 } from "@/lib/house-rules";
-import { 正在切换视图, 视图拒绝响应 } from "@/lib/enterprise/view-as";
-import { 是附件分类, 是项目附件分类, 算必填的项目附件分类 } from "@/lib/enterprise/customer-v2";
+import { 正在切换视图, 视图拒绝响应 } from "@/lib/biz-core/view-as";
+import { 是附件分类, 是项目附件分类, 算必填的项目附件分类 } from "@/lib/biz-core/customer-v2";
 import { 项目口 } from "@/packs/project-steps";
 import { 附件口 } from "@/packs/attachment-steps";
 import { 记这个项目的自动推进 } from "@/lib/project/auto-advance";

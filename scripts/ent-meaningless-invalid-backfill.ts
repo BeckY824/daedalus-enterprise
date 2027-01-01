@@ -14,7 +14,7 @@
  * 幂等：再跑一遍只补差异。后台改了占位词 / 敷衍词表时服务端会自己重算（tri-state-actions.ts 词表改了），这个脚本只给存量和上线首次用。
  */
 import { DatabaseSync } from "node:sqlite";
-import { 二期起键, 占位词键, 敷衍词键, 默认占位词, 默认敷衍词, 规整占位词, 无效沟通原因of, 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
+import { 二期起键, 占位词键, 敷衍词键, 默认占位词, 默认敷衍词, 规整占位词, 无效沟通原因of, 不算沟通的类型 } from "@/lib/biz-core/tri-state-quota";
 
 const 参 = process.argv.slice(2);
 const 库路径 = 参.find((x) => !x.startsWith("--"));

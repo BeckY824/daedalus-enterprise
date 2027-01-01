@@ -10,7 +10,7 @@ import { 登记付款阶段卡 } from "@/packs/finance/ui/projects/id/finance/st
 import { useBusyRefresh, useCloseWhenFresh } from "@/lib/busy-refresh";
 import { 展开并滚 } from "@/lib/flash";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
-import { 付款阶段落点 } from "@/lib/project/proof-card";
+import { 付款阶段落点 } from "@/lib/biz-core/proof-card";
 import { Button, Card, Checkbox, ConfigProvider, Input, InputNumber, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -19,7 +19,7 @@ import { 给人看的错 } from "@/lib/action-error";
 import { businessDayjs } from "@/lib/business-clock";
 import { 没说原因 } from "@/lib/confirm-result";
 import { 币种名, 金额 } from "@/lib/currency";
-import { 阶段触发们, 天数算法们 } from "@/lib/project/finance-board/states";
+import { 阶段触发们, 天数算法们 } from "@/lib/biz-core/finance-states";
 import type { 付款阶段卡数据 } from "@/packs/finance/lib/board/stage-card";
 import type { 阶段输入 } from "@/packs/finance/lib/board/stage-db";
 import { 存付款阶段Action, 改冲抵Action } from "@/packs/finance/ui/projects/id/finance/stage-actions";

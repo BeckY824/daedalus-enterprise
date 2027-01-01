@@ -5,8 +5,8 @@ import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const 挡 = vi.hoisted(() => ({ 开: false, 别线客: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/enterprise/pool-line-view", async (orig) => {
-  const m = await orig<typeof import("@/lib/enterprise/pool-line-view")>();
+vi.mock("@/lib/biz-core/pool-line-view", async (orig) => {
+  const m = await orig<typeof import("@/lib/biz-core/pool-line-view")>();
   return { ...m, 别线公海只给名: async (...a: Parameters<typeof m.别线公海只给名>) => (挡.别线客 ? new Set(a[1]) : m.别线公海只给名(...a)), 非别线公海项目条件: async (...a: Parameters<typeof m.非别线公海项目条件>) => (挡.开 ? { name: { not: "别线柏叶" } } : m.非别线公海项目条件(...a)), 非别线公海客户条件: async (...a: Parameters<typeof m.非别线公海客户条件>) => (挡.别线客 ? { id: "别线的都不给" } : m.非别线公海客户条件(...a)) };
 });
 
@@ -14,11 +14,11 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京时刻 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { 回款直答 } from "@/packs/finance/lib/agent/payment-direct";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";

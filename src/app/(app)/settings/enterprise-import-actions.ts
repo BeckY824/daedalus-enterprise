@@ -1,10 +1,10 @@
 "use server";
 
 import { 培育行 } from "@/lib/enterprise-import/nurture-rows";
-import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
+import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk"; import { 照原样搬 } from "@/lib/name-restore";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 重新试跑, type 试跑报告, type 映射改动 } from "@/lib/enterprise-import/report";
 import { 等着写的, 提醒设置页撞上的 } from "@/lib/enterprise-import/hit-report";
 import { 写一批, 定这批业务线, 在撤话, type 写入结果 } from "@/lib/enterprise-import/apply";
@@ -20,7 +20,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 来源们, 来源名, type 来源, type 值对照名 } from "@/lib/enterprise-import/types";
 import { 最高管理, 导入挡话 } from "@/lib/enterprise/import-perm";
 import { 导入分配方式已锁话 } from "@/lib/enterprise/assign-lock";
-import { 视图外部拦 } from "@/lib/enterprise/view-as";
+import { 视图外部拦 } from "@/lib/biz-core/view-as";
 import { 接口接好了 } from "@/lib/enterprise-import/adapter";
 import { 业务拒绝转原因, 拒了, type 导入拒绝 } from "@/lib/enterprise-import/refuse";
 

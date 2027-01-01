@@ -51,9 +51,9 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { 算客户状态, 客户状态id, 客户状态序号, type 算状态的项目, type 客户状态序号 as 序号 } from "@/lib/enterprise/cust-status-auto";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
-import { 企业版字典, 本套名, 是交付 } from "@/lib/project/stage-dict";
+import { 算客户状态, 客户状态id, 客户状态序号, type 算状态的项目, type 客户状态序号 as 序号 } from "@/lib/biz-core/cust-status-auto";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
+import { 企业版字典, 本套名, 是交付 } from "@/lib/project-core/stage-dict";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 
 const 脚本 = "ent-e220-status-backfill.ts";
@@ -68,7 +68,7 @@ const 试点数 = 200, 试点近沟通 = 30, 每批 = 1000, 每天批数 = 3, �
 const 七家 = [1478, 10911, 11248, 18816, 28649, 63213, 64338] as const;
 const 七家批 = "e220-7";
 
-/* ---------- main 上的旧规则（ent/main 3e26a613 src/lib/enterprise/cust-status-auto.ts 算客户状态，逐字） ---------- */
+/* ---------- main 上的旧规则（ent/main 3e26a613 src/lib/biz-core/cust-status-auto.ts 算客户状态，逐字） ---------- */
 type 旧项目 = { phase: string; node: string; result: string | null; deletedAt?: Date | null };
 function 旧付了首款(p: 旧项目): boolean {
   return p.result == null && (p.phase === "订单" || (p.phase === "商机" && 本套名(p.node, 企业版字典) === "首款到账"));

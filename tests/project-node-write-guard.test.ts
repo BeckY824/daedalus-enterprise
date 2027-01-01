@@ -1,5 +1,5 @@
 /**
- * 守门（2C，2026-11-29）：Project 的 phase / node / result 只能经收口函数写（src/lib/project/node-write.ts 的 改项目节点），
+ * 守门（2C，2026-11-29）：Project 的 phase / node / result 只能经收口函数写（src/lib/biz-core/node-write.ts 的 改项目节点），
  * 联动（提成、撤培育计划、作废补位、节点变更留痕、客户状态）才不会在新入口漏掉（E-396 漏撤培育计划那类）。
  *
  * src 里凡是 project update / updateMany / upsert / create / createMany 的 data 里写到 node / result / phase（或 data 是变量、摊开变量看不出写没写）的地方，
@@ -18,7 +18,7 @@ const 嵌套写法 = () => /\bprojects?\s*:\s*\{(?=(?:[^{}]|\{[^{}]*\})*?\b(?:up
 const 写处们 = 找写处(文件们, 写法());
 const 嵌套写处们 = 找写处(文件们, 嵌套写法());
 
-const 收口文件 = "lib/project/node-write.ts";
+const 收口文件 = "lib/biz-core/node-write.ts";
 /** 收口里只有这两个函数可以写节点（豁免按函数，不按整文件） */
 const 收口函数们 = ["改项目节点", "批量改项目节点"];
 /** 收口函数的名字（在别的函数里调它 = 走收口） */
@@ -30,12 +30,12 @@ const 白名单: { 文件: string; 函数: string; 类: "建档" | "撤销" | "�
   { 文件: "lib/enterprise-import/project-target.ts", 函数: "建项目", 类: "建档", 为什么: "导入新建行，可带结局，批尾统一重算客户状态" },
   { 文件: "lib/enterprise-import/project-target.ts", 函数: "建回项目", 类: "建档", 为什么: "撤回导入时把删掉的项目建回，按原样还原" },
   { 文件: "lib/project/from-lead.ts", 函数: "线索建项目", 类: "建档", 为什么: "新建行，没有「从」" },
-  { 文件: "lib/project/nurture.ts", 函数: "补潜客培育", 类: "建档", 为什么: "新建行，没有「从」" },
+  { 文件: "lib/biz-core/nurture.ts", 函数: "补潜客培育", 类: "建档", 为什么: "新建行，没有「从」" },
   { 文件: "lib/project/wizard.ts", 函数: "向导接着建", 类: "建档", 为什么: "新建行，没有「从」" },
-  { 文件: "lib/enterprise/market-assign-node.ts", 函数: "推回潜客培育", 类: "撤销", 为什么: "撤销分配：还原已记的留痕，联动刻意不对称（计划硬删不重建）" },
+  { 文件: "lib/biz-core/market-assign-node.ts", 函数: "推回潜客培育", 类: "撤销", 为什么: "撤销分配：还原已记的留痕，联动刻意不对称（计划硬删不重建）" },
   { 文件: "lib/enterprise/project-merge.ts", 函数: "在事务里撤回项目合并", 类: "撤销", 为什么: "撤回合并：结局清回原值，联动刻意不对称" },
   { 文件: "app/(app)/leads/schedule-actions.ts", 函数: "取消定时分配", 类: "不写节点", 为什么: "data 是变量（清定时那几列）" },
-  { 文件: "lib/carry-over-db.ts", 函数: "还项目", 类: "不写节点", 为什么: "data 是变量（还负责人那几列）" },
+  { 文件: "lib/enterprise/carry-over-db.ts", 函数: "还项目", 类: "不写节点", 为什么: "data 是变量（还负责人那几列）" },
   { 文件: "lib/enterprise/scheduled-assign.ts", 函数: "作废失效定时", 类: "不写节点", 为什么: "data 是变量（清定时那几列）" },
   { 文件: "lib/enterprise/scheduled-assign.ts", 函数: "执行一条定时", 类: "不写节点", 为什么: "data 是变量（清定时那几列）" },
   { 文件: "lib/enterprise/soft-delete.ts", 函数: "只恢复", 类: "不写节点", 为什么: "data 是变量（换负责人那几列）" },
@@ -107,7 +107,7 @@ describe("Project 的节点 / 结局只经收口函数写（2C）", () => {
   });
 
   it("判死、挪、市场分配进线索验证（2C 批 2）不再自己写节点 / 结局，走收口", () => {
-    for (const [文件, 函数] of [["lib/project/lead-verify.ts", "判死"], ["lib/enterprise/project-merge.ts", "挪"], ["lib/enterprise/market-assign-node.ts", "市场分配进线索验证"]]) {
+    for (const [文件, 函数] of [["lib/project/lead-verify.ts", "判死"], ["lib/enterprise/project-merge.ts", "挪"], ["lib/biz-core/market-assign-node.ts", "市场分配进线索验证"]]) {
       expect([函数, 写处们.filter((w) => w.文件 === 文件 && w.函数 === 函数 && 写节点(w)).map((w) => w.位置)]).toEqual([函数, []]);
       const s = fs.readFileSync(文件们.find((f) => f.endsWith(文件))!, "utf8");
       const i = s.search(new RegExp(`function ${函数}\\(`));
@@ -135,7 +135,7 @@ describe("Project 的节点 / 结局只经收口函数写（2C）", () => {
   it("不用原生 SQL 改 Project（UPDATE / INSERT INTO / REPLACE INTO，含 \"main\".\"Project\"）", () => {
     const 坏 = 文件们.filter((f) => SQL写Project.test(fs.readFileSync(f, "utf8")));
     // 唯一例外：字典项改名要连回收站里的项目一起改、又不刷新 updatedAt，只好直接写；只许写合同状态 / 备货状态这两列
-    const 例外 = 坏.filter((f) => f.endsWith("lib/enterprise/status-dict-write.ts"));
+    const 例外 = 坏.filter((f) => f.endsWith("lib/biz-core/status-dict-write.ts"));
     expect(坏.filter((f) => !例外.includes(f))).toEqual([]);
     expect(例外.length).toBe(1);
     const 句们 = fs.readFileSync(例外[0], "utf8").match(/(UPDATE|INSERT INTO|REPLACE INTO)\s+"Project"[^`]*/gi) ?? [];

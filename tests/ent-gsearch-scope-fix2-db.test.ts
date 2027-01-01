@@ -16,10 +16,10 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-scope";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 仅市管建项目看得到的 } from "@/lib/biz-core/market-built-scope";
 import { 客户沟通汇总, 客户跟进可见条件, 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
-import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户 } from "@/lib/biz-core/phone-mask";
 import { loadFollowHistory } from "@/app/(app)/customers/[id]/follow-history-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

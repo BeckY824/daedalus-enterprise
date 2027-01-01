@@ -9,11 +9,11 @@ import { 按编号取人名 } from "@/lib/enterprise/member-names";
 import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import type { 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
-import { 打得开项目 } from "@/lib/project/finance-board/visible";
+import type { 谁 } from "@/lib/biz-core/permissions";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 打得开项目 } from "@/lib/biz-core/visible";
 import { 发货停了, 待办条件 } from "@/packs/finance/lib/board/shipment-gate";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 
 const prisma = 包库("财务");

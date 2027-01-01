@@ -19,9 +19,9 @@ vi.mock("@/app/(app)/projects/actions", async (原) => {
   const m = await 原<typeof import("@/app/(app)/projects/actions")>();
   return { ...m, 改项目节点: vi.fn(m.改项目节点), 终止项目进程: vi.fn(m.终止项目进程), 记项目沟通Action: vi.fn(m.记项目沟通Action), 线索初判Action: vi.fn(m.线索初判Action) };
 });
-vi.mock("@/app/(app)/projects/blocker-actions", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/projects/blocker-actions")>();
-  return { ...m, 完成卡点Action: vi.fn(m.完成卡点Action) };
+vi.mock("@/lib/enterprise/blocker-finish", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/blocker-finish")>();
+  return { ...m, 完成卡点并收尾: vi.fn(m.完成卡点并收尾) };
 });
 vi.mock("@/packs/finance/ui/projects/payment-actions", async (原) => {
   const m = await 原<typeof import("@/packs/finance/ui/projects/payment-actions")>();
@@ -39,8 +39,8 @@ vi.mock("@/app/(app)/customers/actions", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { 这一家的工具 } from "@/lib/agent/run";
 import { buildProposal, missingFields, describeProposal, type Proposal } from "@/lib/agent/proposals";
@@ -48,15 +48,15 @@ import { 不可撤销, 跨阶段提醒, type 项目卡 } from "@/lib/agent/proje
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import * as 项目动作 from "@/app/(app)/projects/actions";
-import * as 卡点动作 from "@/app/(app)/projects/blocker-actions";
+import * as 卡点动作 from "@/lib/enterprise/blocker-finish";
 import * as 回款动作 from "@/packs/finance/ui/projects/payment-actions";
 import * as 联系人动作 from "@/app/(app)/customers/[id]/actions";
 import * as 客户动作 from "@/app/(app)/customers/actions";
 import { 记回款 as 库记回款 } from "@/packs/finance/lib/payment-db";
 import { 记项目沟通 } from "@/lib/project/db";
-import { 发卡点判断, 能发卡点 } from "@/lib/project/blocker";
-import { 字典of } from "@/lib/project/nodes";
-import { 可选项 } from "@/lib/enterprise/dict";
+import { 发卡点判断, 能发卡点 } from "@/lib/biz-core/blocker";
+import { 字典of } from "@/lib/project-core/nodes";
+import { 可选项 } from "@/lib/biz-core/dict";
 import { 本轮点名 } from "@/lib/agent/project-tools";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 
@@ -663,7 +663,7 @@ describe("解决卡点", () => {
     expect(missingFields((r as { proposal: Proposal }).proposal)).toEqual(["解决方案", "解决结果"]);
   });
 
-  it("唯一认领人确认：转给 完成卡点Action（我已完成），变已解决；不是认领人的确认一行不写", async () => {
+  it("唯一认领人确认：转给 完成卡点并收尾（我已完成），变已解决；不是认领人的确认一行不写", async () => {
     const k = await 一个处理中的卡点(乙.id);
     const { 卡 } = await 出("propose_blocker_resolve", { project: "云帆一期", reason: "人说解决了" });
     expect(卡).toMatchObject({ kind: "blocker_resolve", targetId: k.id });
@@ -675,7 +675,7 @@ describe("解决卡点", () => {
 
     const r = await 确认(填好, 乙);
     expect(r).toMatchObject({ ok: true });
-    expect(卡点动作.完成卡点Action).toHaveBeenCalledWith(k.id, { note: "客户接受", solution: "降价 5%", result: "客户接受" });
+    expect(卡点动作.完成卡点并收尾).toHaveBeenCalledWith(expect.objectContaining({ name: expect.any(String) }), k.id, { note: "客户接受", solution: "降价 5%", result: "客户接受" });
     expect((await prisma.entBlocker.findUniqueOrThrow({ where: { id: k.id } })).status).toBe("已解决");
   });
 });

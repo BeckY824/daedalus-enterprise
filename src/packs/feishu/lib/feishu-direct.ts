@@ -17,13 +17,13 @@ import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 读成员, 认发送人, 取UnionId, 记成员id, 读行成员id, 读行甲号, 盖成员id, 成员键, type 认人依赖 } from "@/packs/feishu/lib/feishu-identity";
 import { 读机器人配置 } from "@/packs/feishu/lib/feishu-bot";
 import { runAgent, AI写不了 } from "@/lib/agent/run";
-import { 只读角色话, 教练只读话, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 只读角色话, 教练只读话, 只看某人话 } from "@/lib/biz-core/permissions";
 import { 断线重试一次 } from "@/lib/agent/ai-retry";
 import { 认客户, 直写功能键 } from "@/lib/agent/direct-write"; import { 新功能开着 } from "@/lib/capability";
 import { 分客, 带上两位, 提到几位, 归位分开, 另一位话 } from "@/packs/feishu/lib/feishu-two-customers"; import { 按昵称定客户, 归位到定客户, 直写总闸, 文中点名的本人客户, type 定客户结果, type 写入凭据 } from "@/packs/feishu/lib/feishu-who";
 import type { Proposal } from "@/lib/agent/proposals";
-import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
-import { 读能力开关 } from "@/lib/capability-store"; import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 号码脱敏器按客户全集 } from "@/lib/biz-core/phone-mask";
+import { 读能力开关 } from "@/lib/capability-store"; import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 回执, type 回执发送 } from "@/packs/feishu/lib/feishu-receipt";
 import {
   回执AI没跑完话,
@@ -42,6 +42,7 @@ import {
 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
+import { 直写要先问 } from "@/lib/project/direct-write-ask";
 import {
   事件取文字,
   没取下来话,
@@ -50,8 +51,8 @@ import {
   type 飞书接口,
   type 识图函数,
 } from "@/packs/feishu/lib/feishu-extract";
-import { 围住聊天 } from "@/lib/enterprise/wechat-zip"; import { 留最近 } from "@/lib/enterprise/chat-export"; import { 围住文件, 文件字数上限 } from "@/lib/ask-files"; import { 按收到日换算 } from "@/lib/enterprise/feishu-paste-day"; import { 计划换算说明 } from "@/lib/enterprise/feishu-summary-date"; import { 按旧聊天拟, 记过期 } from "@/lib/agent/past-day"; import { 过去也拟, 能记数, 过期句, 接过期句 } from "@/packs/feishu/lib/feishu-todo-past"; import { 聊天记法, 约了就拟, 聊天下次 } from "@/packs/feishu/lib/feishu-card-prompt";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import { 围住聊天 } from "@/lib/wechat-zip"; import { 留最近 } from "@/lib/chat-export"; import { 围住文件, 文件字数上限 } from "@/lib/ask-files"; import { 按收到日换算 } from "@/lib/enterprise/feishu-paste-day"; import { 计划换算说明 } from "@/lib/enterprise/feishu-summary-date"; import { 按旧聊天拟, 记过期 } from "@/lib/agent/past-day"; import { 过去也拟, 能记数, 过期句, 接过期句 } from "@/packs/feishu/lib/feishu-todo-past"; import { 聊天记法, 约了就拟, 聊天下次 } from "@/packs/feishu/lib/feishu-card-prompt";
+import type { ApplyResult } from "@/lib/agent/apply-result";
 import { 判项目 } from "@/packs/feishu/lib/feishu-project-pick";
 import { 写入记号, 按编号认, 令条件, 带令, 新令 } from "@/packs/feishu/lib/feishu-write-mark";
 import { 回执客户名, 回执名字, 收到时间文, 本人私有客户, 兜底卡 } from "@/packs/feishu/lib/feishu-receipt-names";
@@ -105,7 +106,7 @@ export async function 默认写卡(我: SessionUser, 卡: Proposal, 凭据: 写�
   // 凭据必填（类型守着）：自动写带总闸放行的结果，人点的写带「人点」；运行时再核一遍，防被强转绕过
   if (凭据.种 === "过闸" ? 凭据.闸.过 !== true : 凭据.种 !== "人点") return { ok: false, error: "没有总闸放行的凭据，不写入" } as ApplyResult;
   const { applyProposal } = await import("@/app/(app)/dashboard/apply");
-  return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡, 选项)));
+  return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡, 凭据.种 === "过闸" ? { ...选项, 来源: "飞书直写" } : 选项)));
 }
 
 /** 漏网抛出的只读权限错误（写拦截的那句话）：按权限原因回，不落到通用失败 */
@@ -389,7 +390,7 @@ export async function 处理入站消息(
         // 沟通必须挂项目：客户定下来、能记的在推项目有几个，直写 / 写前确认都要看（T-0398）。几个 = 不许瞎挂，改出选项目的卡；一个 = 照旧自动挂
         const 现在 = (依赖.卡?.现在 ?? Date.now)();
         const 项目 = (判.状态 === "唯一" || 判.状态 === "要确认") && 卡 ? await 判项目(我, 判.客户id, 现在).catch(() => null) : null;
-        const 要选项目 = 判.状态 === "唯一" && !!卡 && 项目?.种 === "多个";
+        const 要选项目 = 判.状态 === "唯一" && !!卡 && (项目?.种 === "多个" || (await 直写要先问(我, 判.客户id))); // 每步都问的项目也等人点（T-0662）
         if (判.状态 === "唯一" && 卡 && 凭据 && 读能力开关(飞书写前确认键) !== true && !要选项目) {
           // 写之前发令号（同页上挑客户写入）：记编号、标已写入、落 draft 都只认它；写跟进的事务里把编号记到入站行，出错后按编号认，不落 draft、不写第二条
           const 令 = 新令(Date.now());
@@ -410,7 +411,7 @@ export async function 处理入站消息(
             let 后话 = "", 填了 = "", 没填: { 话: string; 项目: string } | undefined;
             try {
               const 后 = await 粘贴直写后续(我, { 跟进id: 写.撤销.id, 业务: await getBusiness(), 入口: "飞书" });
-              后话 = 后.话 ?? ""; if (后.画像项?.length) 填了 = 后话.replace(`；${后.没填}`, ""); // 没填那句卡上另有一行
+              后话 = 后.话 ?? ""; 填了 = 后.画像项?.length ? 后话.replace(`；${后.没填}`, "") : 后.问 ?? ""; // 没填那句卡上另有一行
               if (后.没填 && 后.项目) 没填 = { 话: 后.没填, 项目: 后.项目 };
             } catch (e) {
               console.warn(

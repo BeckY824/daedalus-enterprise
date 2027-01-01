@@ -7,8 +7,8 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 没设业务角色 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 没设业务角色 } from "@/lib/biz-core/permissions";
 import { 挂靠页 } from "@/lib/enterprise/attach-approval";
 import { 补建待补建记录, 不补建待补建记录, type 补建结果 } from "@/lib/enterprise/repeat-unbuilt";
 

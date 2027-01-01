@@ -12,12 +12,12 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
@@ -146,6 +146,22 @@ describe("改回进行中告诉收过「先停下」的接着办（T-1617）", (
     expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: "ship-resume:" } } })).toBe(0);
   });
 
+  it("货已发出：改回就收起「货在路上」，再取消只剩新的一条没读", async () => {
+    const id = await 到已放行();
+    await prisma.entShipment.update({ where: { id }, data: { status: "已发货" } });
+    const 没读 = async () => (await 停(发运)).filter((x) => !x.readAt).length;
+    过(); await 取消(); expect(await 没读()).toBe(1);
+    过(); await 改回(); expect(await 没读()).toBe(0);
+    过(); await 取消(); expect(await 没读()).toBe(1);
+  });
+  it("货已发出：取消改到项目停滞、再取消，「货在路上」只剩新的一条没读", async () => {
+    const id = await 到已放行();
+    await prisma.entShipment.update({ where: { id }, data: { status: "已发货" } });
+    过(); await 取消();
+    过(); await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { exceptionCategoryId: null } }));
+    过(); await 取消();
+    expect((await 停(发运)).filter((x) => !x.readAt)).toHaveLength(1);
+  });
   it("改到丢单、交付结清不发；之后改回进行中才发", async () => {
     await 申请(); 过(); await 取消();
     for (const result of ["丢单", "交付结清"]) { 过(); await 以(销售, () => 改项目节点(项目id, { ...节点, result }, { 备注: "编造原因" })); }

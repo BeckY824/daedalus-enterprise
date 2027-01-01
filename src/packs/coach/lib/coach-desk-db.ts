@@ -5,14 +5,14 @@
  * 「没沟通」按最近一条沟通记录（挂项目、没删、不是任务 / 提醒）的生效时刻算，不看内容长短（简化，和冷项目那套不同）。
  */
 import { 包库不限范围带原始 } from "@/lib/pack-db";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 读沟通原文, 读人员, 读项目 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能发主题, type 主题项目 } from "@/packs/coach/lib/coach-topic";
-import { 带已加入, 权限项目选, type 谁 } from "@/lib/enterprise/permissions";
+import { 带已加入, 权限项目选, type 谁 } from "@/lib/biz-core/permissions";
 import { 转时刻 } from "@/lib/enterprise/tri-state-db";
-import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 教练文字打码法 } from "@/lib/enterprise/name-mask";
+import { 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 教练文字打码法 } from "@/lib/biz-core/name-mask";
 import { 教练台开着, 读触发配置 } from "@/packs/coach/lib/coach-desk-config";
 import { 能看教练台, 我带的人, type 带人来源 } from "@/packs/coach/lib/coach-desk";
 import { 判项目, type 命中, type 触发配置, type 卡点事实, type 主题事实, type 项目事实 } from "@/packs/coach/lib/coach-desk-rules";

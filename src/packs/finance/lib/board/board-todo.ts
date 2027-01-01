@@ -8,32 +8,32 @@ import { 读项目, 读附件, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import type { SessionUser } from "@/lib/auth";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 汇率待补 } from "@/packs/finance/lib/payment-fx";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
 import { 待核取消们 } from "@/packs/finance/lib/board/cancel-pending";
 import { 平台单卡链, 平台待核取消们, 待确认退货们, 填退货时间 } from "@/packs/finance/lib/board/platform-todo";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 发货停了 } from "@/packs/finance/lib/board/shipment-gate";
 import { 丢了 } from "@/packs/finance/lib/board/change-guard";
 import { 读老订单提成待定, type 老订单提成 } from "@/packs/finance/lib/board/pending-judge";
 import { 放行摆数们, type 放行数 } from "@/packs/finance/lib/board/shipment-db";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 待填底价们 } from "@/packs/finance/lib/board/price-ask";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 打得开项目的, 改直达链接们 } from "@/lib/project/customer-detail-direct";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 改直达链接们 } from "@/lib/project/customer-detail-direct"; import { 打得开项目的 } from "@/lib/biz-core/project-links";
 import { 能填参考底价 } from "@/packs/finance/lib/board/price-rules";
 import { 合同格列, 合同格币种, type 项目合同格 } from "@/lib/project/order-amount";
-import { 取项目合同金额 } from "@/lib/project/contracts";
+import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 读待开申请们, type 待开行 } from "@/packs/finance/lib/board/invoice-ask-db";
-import { 变更状态们, 退款状态们, 发货状态们, 发货卡落点, type 变更状态 } from "@/lib/project/finance-board/states";
+import { 已取消项目, 变更状态们, 退款状态们, 发货状态们, 发货卡落点, type 变更状态 } from "@/lib/biz-core/finance-states";
 import { 变更卡落点 } from "@/lib/project/contract-card";
-import { 到账落点, 退款卡落点, 金额总览落点 } from "@/lib/project/proof-card";
+import { 到账落点, 退款卡落点, 金额总览落点 } from "@/lib/biz-core/proof-card";
 
 const prisma = 包库("财务");
 
@@ -69,7 +69,7 @@ export type 待办行 = {
 export type 放行行 = 待办行 & { projectId: string; 版本: string; 期望日: string | null; 数: 放行数 | null; 默认追款人: string; 默认币: string };
 export type 到账行 = 待办行 & { 付款方: string | null; 到账日: string; 凭证: { id: string; name: string }[]; 凭证退回过: boolean; 平台单: boolean; 汇率待补?: boolean; 补汇率链?: string };
 /** 申请金额 / 申请币种：只有待重审（金额 是签回的数）且存了原申请数才带 */
-export type 合同行 = 待办行 & { projectId: string; 看到的: 变更状态; 自己提: boolean; 丢单?: true; 种类?: string; 申请金额?: number | null; 申请币种?: string | null };
+export type 合同行 = 待办行 & { projectId: string; 看到的: 变更状态; 自己提: boolean; 只能拒?: string; 种类?: string; 申请金额?: number | null; 申请币种?: string | null };
 
 export type 财务待办数据 = {
   放行: 放行行[];
@@ -116,7 +116,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
       凭证开着() && 打开 ? prisma.entProjectPayment.findMany({ where: { confirmedAt: null, createdAt: { gte: 打开 }, ...活着 }, include: { project: 项目选 } }) : [],
       prisma.entPlatformReceipt.findMany({ where: { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } }, include: { settle: { select: { platform: true, batchNo: true } } } }),
       prisma.entRefund.findMany({ where: { status: 退款状态们[0], ...活着 }, include: { project: 项目选 } }),
-      prisma.entContractChange.findMany({ where: { status: { in: [变更状态们[0], 变更状态们[2]] }, ...活着 }, include: { project: { select: { ...项目选.select, result: true } } } }),
+      prisma.entContractChange.findMany({ where: { status: { in: [变更状态们[0], 变更状态们[2]] }, ...活着 }, include: { project: { select: { ...项目选.select, result: true, exceptionCategoryId: true } } } }),
       Promise.all([待核取消们(), 平台待核取消们()]).then((两) => 两.flat()).then((ids) => 分段查(ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...项目选.select, closedAt: true } }))),
       // 打开以后点了结清、结算还没确认的（不分新老单）；打开前就结清的不列
       打开
@@ -201,7 +201,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
         ...(重审 && r.askedAmount !== null && { 申请金额: r.askedAmount, 申请币种: r.askedCurrency ?? r.oldCurrency }),
         提人: 谁提(r.byUserId), 天: 天数(起, 现在), 附注: [重审 ? "签回金额不同" : r.kind, r.reason].filter(Boolean).join(" · "),
         看到的: r.status as 变更状态, 能办: r.byUserId !== me.id, 自己提: r.byUserId === me.id, 种类: r.kind,
-        ...(丢了(r.project) && { 丢单: true as const }),
+        ...(丢了(r.project) ? { 只能拒: "项目已丢单，只能不同意" } : 已取消项目(r.project) ? { 只能拒: "订单已取消，只能不同意" } : {}),
       };
     })).map(({ 起: _, ...r }): 合同行 => r);
 

@@ -9,7 +9,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => null, currentUser: async
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完, notify } from "@/lib/enterprise/notify";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 活跃支重复咨询, 选重复咨询待办, 扫重复咨询待办, 超时分钟 } from "@/lib/enterprise/repeat-inquiry-v1";

@@ -8,10 +8,10 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 在推项目条件 } from "@/lib/project/active";
-import { 能进公海的阶段 } from "@/lib/project/db";
-import { 客户验证中不能放公海 } from "@/lib/project/lead-verify-guard";
-import { 交接中的客户 } from "./handover-db";
+import { 在推项目条件 } from "@/lib/project-core/active";
+import { 能进公海的阶段 } from "@/lib/project-core/db";
+import { 客户验证中不能放公海 } from "@/lib/project-core/lead-verify-guard";
+import { 交接中的客户 } from "@/lib/biz-core/handover-db";
 
 export type 变动 = "换人" | "已在公海" | "不在了" | "订单" | "同事在推" | "交接中" | "验证中";
 

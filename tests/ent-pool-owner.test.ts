@@ -1,5 +1,5 @@
 /**
- * 企业版项目进公海清负责人（11-01 会议 C-01，lib/project/pool-owner.ts）：
+ * 企业版项目进公海清负责人（11-01 会议 C-01，lib/biz-core/pool-owner.ts）：
  *   - 进公海（放回、超时回收、离职放进公海）把 Project.ownerId 清成空串，原负责人只记在 pool-release 留痕里 = 历史负责人
  *   - 历史负责人领不回、别人能领；只认最后一次进公海前的那位
  *   - 历史负责人看不到：项目列表、统一公海页、按单个项目认权限（详情 / 附件）都挡；老板、主管不挡
@@ -19,14 +19,15 @@ import { prisma } from "@/lib/prisma";
 import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 放回公海, 领取公海项目, 加组员, 移出组员, 换组员角色, 能加组员 } from "@/lib/project/db";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
-import { 历史负责人, 我回避的公海项目, 原负责人挡着, 公海无负责人, 清组员快照 } from "@/lib/project/pool-owner";
+import { 公海规则, 进公海关待办尾 } from "@/lib/project-core/pool-rules";
+import { 我回避的公海项目, 原负责人挡着, 清组员快照 } from "@/lib/biz-core/pool-owner";
+import { 历史负责人, 公海无负责人 } from "@/lib/project-core/pool-owner";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 补内贸线 } from "./helpers/seed-line";
 
@@ -234,7 +235,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
     invalidateSettingsCache();
     const { 放进公海, 撤销公海 } = await import("@/app/(app)/customers/pool-actions");
     const { 停用成员录音 } = await import("@/lib/enterprise/recording/rec-db");
-    const { 放弃没发出的录音 } = await import("@/lib/project/pool-owner");
+    const { 放弃没发出的录音 } = await import("@/lib/biz-core/pool-owner");
     const { 恢复 } = await import("@/lib/enterprise/soft-delete");
     const { reactivateUser } = await import("@/app/(app)/settings/member-status-actions");
     const c = await 客户(乙.id);
@@ -273,7 +274,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
 
   it("超时回收进公海：没发出的录音给录的人一条通知「没发出的录音 1 天后删」", async () => {
     const { 公海超时收回 } = await import("@/lib/project/db");
-    const { 默认组织规则 } = await import("@/lib/project/org-rules");
+    const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
     invalidateSettingsCache();
     const 今 = 拨钟();
@@ -285,8 +286,8 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
   });
 
   it("超时收起的不被后来的删除、恢复带回来（领回不还原）；这次删时收起的照常回来", async () => {
-    const { 进公海关主题 } = await import("@/lib/project/pool-owner");
-    const { 删项目 } = await import("@/lib/project/db");
+    const { 进公海关主题 } = await import("@/lib/biz-core/pool-owner");
+    const { 删项目 } = await import("@/lib/flows/delete-project-flow");
     const { 恢复 } = await import("@/lib/enterprise/soft-delete");
     拨钟();
     const c = await 客户(乙.id);
@@ -348,7 +349,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
 
   it("超时回收把客户也带进公海：名下跟着进的别的项目，录音的人一样收到通知", async () => {
     const { 公海超时收回 } = await import("@/lib/project/db");
-    const { 默认组织规则 } = await import("@/lib/project/org-rules");
+    const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
     invalidateSettingsCache();
     const 原 = 公海规则.单项目客户跟着进公海;
@@ -369,8 +370,8 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
 
   it("超时回收进公海也清组员（快照记在系统名下）", async () => {
     const { 公海超时收回 } = await import("@/lib/project/db");
-    const { 默认组织规则 } = await import("@/lib/project/org-rules");
-    const { 系统 } = await import("@/lib/project/timeout");
+    const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
+    const { 系统 } = await import("@/lib/project-core/timeout");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
     invalidateSettingsCache();
     const 今 = new Date();
@@ -383,7 +384,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
   });
 
   it("离职放进公海也清组员", async () => {
-    const { 离职放进公海 } = await import("@/lib/offboard-move");
+    const { 离职放进公海 } = await import("@/lib/enterprise/offboard-move");
     const { 停用分拣 } = await import("@/lib/offboard-db");
     const p = await 项目(乙.id, await 客户(老板.id));
     await prisma.projectMember.create({ data: { projectId: p, userId: 丙.id, inviteStatus: "JOINED" } });

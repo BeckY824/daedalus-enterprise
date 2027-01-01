@@ -41,12 +41,12 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 三态夜扫, 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
-import { 加天 } from "@/lib/enterprise/tri-state";
-import { 二期起键 } from "@/lib/enterprise/tri-state-quota";
-import { 读占位词, 存敷衍词 } from "@/lib/enterprise/tri-state-db";
+import { 加天 } from "@/lib/biz-core/tri-state";
+import { 二期起键 } from "@/lib/biz-core/tri-state-quota";
+import { 存敷衍词 } from "@/lib/enterprise/tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 重算无效标记, 记无效标记, 记重复标记, 未计入原因们, 只算有效, 只算无效, 沟通没删, 成员表有效沟通 } from "@/lib/enterprise/meaningless-dup";
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -344,7 +344,7 @@ describe("二期启用时刻、无效标记与统计分列", () => {
   it("报告 runQuery 的跟进次数只算有效", async () => {
     await 记跟进("客户确认下周来厂验货");
     await 记跟进("哈哈哈哈哈哈");
-    const { runQuery } = await import("@/lib/report-run");
+    const { runQuery } = await import("@/lib/agent/report-run");
     const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
     const 行 = await runQuery({ metric: "followups_count", groupBy: null, from: null, to: null }, DEFAULT_BUSINESS);
     expect(行.reduce((n, x) => n + x.value, 0)).toBe(1);
@@ -367,7 +367,7 @@ describe("E-564 起 5 个入口都标「未计入」；待定表（迁移 199）
   /** 四个入口各建一条沟通，回 [入口名, 沟通 id] */
   async function 四条() {
     const { 向导接着建, 只建客户接着建 } = await import("@/lib/project/wizard");
-    const { 清历史隐藏标记 } = await import("@/lib/enterprise/history-hide");
+    const { 清历史隐藏标记 } = await import("@/lib/biz-core/history-hide");
     const { 线索建项目 } = await import("@/lib/project/from-lead");
     const { 查重领取记沟通 } = await import("@/lib/enterprise/dedupe-claim");
     const 出: [string, string][] = [];

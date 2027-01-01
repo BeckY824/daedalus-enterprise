@@ -9,6 +9,7 @@
  *
  * 1024 / 1280 / 1366 三个宽度都量（scrollWidth 看横滚）
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -22,10 +23,10 @@ const plugin: Plugin = { name: "main-only-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "export default function D(){return null}");
   stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const 记=(名)=>async x=>{(window.__存=window.__存||[]).push([名,x]);return{ok:true,id:'x'}};
-    export const saveChannel=记('saveChannel'),toggleChannel=记('toggleChannel'),deleteChannel=记('deleteChannel'),saveMainChannel=记('saveMainChannel'),toggleMainChannel=记('toggleMainChannel'),deleteMainChannel=记('deleteMainChannel');`);
+    export const setChannelBalanceLine=记('setChannelBalanceLine'),saveChannel=记('saveChannel'),toggleChannel=记('toggleChannel'),deleteChannel=记('deleteChannel'),saveMainChannel=记('saveMainChannel'),toggleMainChannel=记('toggleMainChannel'),deleteMainChannel=记('deleteMainChannel');`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -83,8 +84,7 @@ it("新建渠道：选了主渠道，属性、负责人先带主渠道的；自�
     await expect.poll(async () => (await 选着(弹窗, "渠道属性")).trim()).toBe("主动自拓");
     expect((await 选着(弹窗, "负责人")).trim()).toBe("运营甲");
     // 自己把属性改成别的，再换主渠道：属性不被盖，负责人没动过的照带
-    await 弹窗.locator(".ant-form-item", { has: page.locator('label[title="渠道属性"]') }).locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "公域引流" }).first().click();
+    await 选到(page, 弹窗.locator(".ant-form-item", { has: page.locator('label[title="渠道属性"]') }).locator(".ant-select"), "公域引流");
     await 弹窗.getByLabel("主渠道").fill("抖音");
     await expect.poll(async () => (await 选着(弹窗, "负责人")).trim()).toBe("小王");
     expect((await 选着(弹窗, "渠道属性")).trim()).toBe("公域引流");
@@ -186,8 +186,7 @@ for (const width of [1024, 1280, 1366]) {
       expect(await 页不横滚(page)).toBe(true);
 
       // 筛负责人 = 运营甲：抖音（子渠道都是小王的）不出，只有主渠道的百度、停了的空主渠道按自己的负责人出
-      await page.getByLabel("渠道负责人", { exact: true }).click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运营甲" }).first().click();
+      await 选到(page, page.getByLabel("渠道负责人", { exact: true }), "运营甲");
       await expect.poll(() => 行名们(page)).toEqual(["百度", "停了的空主渠道"]);
       expect(await 页不横滚(page)).toBe(true);
 

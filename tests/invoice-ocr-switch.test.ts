@@ -8,7 +8,7 @@ import path from "node:path";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
+import { 发票识别开着 } from "@/lib/project-core/invoice-ocr-switch";
 import { 能力表, 新功能默认关, 现状放行新增 } from "@/lib/capability-data";
 import { 开关表 } from "@/lib/enterprise/switch-table";
 import { 设置项们 } from "@/lib/enterprise/settings-registry";

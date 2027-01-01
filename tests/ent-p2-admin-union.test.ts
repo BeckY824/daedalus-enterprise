@@ -4,16 +4,16 @@
  *   P-角色-02 存角色、看全部；P-判定-02 编辑；P-转-01 转让；P-转-08 接手人；P-公海-01 领公海。后台设置、导入导出仍只给总管理。
  */
 import { describe, it, expect } from "vitest";
-import { 建组织, 管理员类别of } from "@/lib/enterprise/org-core";
+import { 建组织, 管理员类别of } from "@/lib/project-core/org-core";
 import {
   只读角色, 是兼管理员, 管理员看全部, 兼看全部, 能看全部, 能看项目, 能编辑项目, 能转让项目, 能转让客户, 能改客户, 能当负责人, 不能当负责人话,
   公海分不给话, 能领公海, 能新建和领取, 能进设置, 能改后台设置, 是系统管理员,
-} from "@/lib/enterprise/permissions";
+} from "@/lib/biz-core/permissions";
 import { 角色组合问题, 是只读角色们, 是兼管理员们, 是兼教练们 } from "@/lib/role-policy";
-import { 按教练字段 } from "@/lib/enterprise/field-perm-table";
-import { 能用分配方式, 分配方式id } from "@/lib/enterprise/assign-use";
-import { 管理员同事只读话 } from "@/lib/enterprise/visibility";
-import { 组织范围of } from "@/lib/enterprise/visibility";
+import { 按教练字段 } from "@/lib/biz-core/field-perm-table";
+import { 能用分配方式, 分配方式id } from "@/lib/biz-core/assign-use";
+import { 管理员同事只读话 } from "@/lib/biz-core/visibility";
+import { 组织范围of } from "@/lib/biz-core/visibility";
 import { 设置范围of, 我能做什么 } from "@/lib/enterprise/settings-scope";
 
 process.env.CRM_ENTERPRISE = "1";

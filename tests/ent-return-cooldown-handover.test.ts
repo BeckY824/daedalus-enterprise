@@ -8,8 +8,8 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 // 模拟「事务前读的冷却表之后名单变过」：开了就让 客户冷却表 回空表（分配时看不到冷却），事务里的兜底核仍读真库
-vi.mock("@/lib/enterprise/return-cooldown-db", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/return-cooldown-db")>();
+vi.mock("@/lib/biz-core/return-cooldown-db", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/return-cooldown-db")>();
   return { ...m, 客户冷却表: async (...a: Parameters<typeof m.客户冷却表>) => (mocks.冷表看空 ? new Map<string, Set<string>>() : m.客户冷却表(...a)) };
 });
 
@@ -19,7 +19,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接平均, 交接客户, 交接全部, 交接项目 } from "@/app/(app)/projects/handover/actions";
 import { 平均接手人们 } from "@/lib/enterprise/offboard-handover";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 补内贸线 } from "./helpers/seed-line";
 
 let 系统: string, 上级: string, 离职: string, 甲: string, 乙: string, 丙: string;

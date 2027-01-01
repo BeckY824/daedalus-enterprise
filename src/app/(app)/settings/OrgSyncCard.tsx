@@ -1,6 +1,6 @@
 "use client";
 
-import { DirtyMark } from "./SaveBar";
+import { DirtyMark } from "@/components/settings/SaveBar";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select, Space, Switch, Tag } from "antd";
@@ -9,14 +9,14 @@ import { HeadBadge, LastLine } from "./SegExtras";
 import { 部门最多层数 } from "@/lib/role-policy";
 import { 通讯录概况, 飞书表概况, 设通讯录同步, 立即同步通讯录, 设职务对照, 设通讯录凭据, 设通讯录间隔, type 通讯录一栏 } from "./org-actions";
 import { 设置卡口 } from "@/packs/settings-cards";
-import { createSharedRead } from "./seg/shared-read";
+import { createSharedRead } from "@/components/settings/shared-read";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
-import { useSettingsNote } from "./InlineNote";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
-import { useFlip } from "./use-flip";
+import { useFlip } from "@/components/settings/use-flip";
 
 /**
  * 设置 → 组织架构 →「通讯录同步」（企业版 F1，10-26）：飞书 / 钉钉的部门、成员、直属上级、职务每小时（可改每半小时）拉一次，写进组织架构。

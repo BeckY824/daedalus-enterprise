@@ -20,12 +20,12 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 看全部 } from "@/lib/team-scope";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 停用的同事 } from "@/lib/offboard-db";
-import { 公海客户原负责人是 } from "@/lib/owner-log-db";
-import { 离职交接中 } from "@/lib/enterprise/handover-db";
+import { 公海客户原负责人是 } from "@/lib/biz-core/owner-log-db";
+import { 离职交接中 } from "@/lib/biz-core/handover-db";
 import { 读离职交接, 待交接人数, type 离职待交接 } from "@/lib/enterprise/offboard-handover";
 
 type 人 = { id: string; role: string };

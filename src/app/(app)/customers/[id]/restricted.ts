@@ -9,27 +9,27 @@
  * 受限页不出「项目已转走」回执（会带出同客户别的项目名和现负责人名，和「只给我自己的项目」不符），读项目区传 不取回执。
  * 客户本身照旧改不了：客户 update / 转让 / 放公海 / 删除 / 三态都走限定层，这里不开任何写入口。
  */
-import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
-import { 后售项目们 } from "@/lib/project/after-sale";
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { scheduleValue } from "@/lib/schedule-date";
-import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
+import { 仅项目可见 } from "@/lib/biz-core/project-only-customers";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
-import { 号码脱敏器按客户, 微信类, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 微信类, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
 export { 受限页头名 } from "@/lib/pool-phone-mask";
 import { 联系人号码们, 页面号码种类表 } from "@/lib/enterprise/customer-v2-db";
-import { 页面可选项, 预读页面字典 } from "@/lib/enterprise/dict";
-import { 企业版字典, 本套位置 } from "@/lib/project/nodes";
+import { 页面可选项, 预读页面字典 } from "@/lib/biz-core/dict";
+import { 企业版字典, 本套位置 } from "@/lib/project-core/nodes";
 import { 读项目区 } from "./project-zone";
 import { 项目详情字典们 } from "../../projects/[id]/load";
 import type { 项目区数据 } from "./ProjectZone";
 import type { ContactRow } from "./types";
-import { 客户抬头, 抬头节点们 } from "@/lib/enterprise/customer-title";
+import { 客户抬头, 抬头节点们 } from "@/lib/biz-core/customer-title";
 import { 项目字们 } from "@/lib/enterprise/todo-project";
 import { 转让置灰话 } from "@/lib/enterprise/transfer-why-off";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 
 /** 我这几个项目上的一条沟通（只读，按项目摆） */
 export type 受限沟通 = { id: string; 项目: { id: string; 名: string }; occurredAt: string; type: string; method: string | null; content: string; who: string };

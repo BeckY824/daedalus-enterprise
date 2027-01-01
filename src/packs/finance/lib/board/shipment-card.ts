@@ -2,20 +2,21 @@
  * 项目页「发货」卡的读法（T-1056）。看得到哪些单按 项目发货单们（金额和放行原因在那里抹掉）；
  * 每颗按钮显不显只看这里回的「能」，和服务端动作判的是同一套条件（动作自己照拦）
  */
+import { 有权撤签, 撤签挡 } from "@/packs/finance/lib/board/shipment-unsign";
 import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 还能追的 } from "@/lib/project/finance-board/visible";
+import { 还能追的 } from "@/lib/biz-core/visible";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 在财务名单, 是系统管理员 } from "@/lib/enterprise/permissions";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 在财务名单, 是系统管理员 } from "@/lib/biz-core/permissions";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 项目发货单们, 能撤发货 } from "@/packs/finance/lib/board/shipment-read";
 import { 放行摆数, type 放行数 } from "@/packs/finance/lib/board/shipment-db";
 import { 发货停了, 过了备货, 备货位 } from "@/packs/finance/lib/board/shipment-gate";
-import { 发货表, 原状态, type 发货原状态 } from "@/lib/project/finance-board/states";
+import { 发货表, 原状态, type 发货原状态 } from "@/lib/biz-core/finance-states";
 import { 老单吗 } from "@/packs/finance/lib/board/stage-db";
 
 const prisma = 包库("财务");
@@ -25,7 +26,7 @@ export type 发货行 = {
   content: string | null; method: string | null; expectedDay: string | null; address: string | null; receiverName: string | null; receiverPhone: string | null;
   trackingNo: string | null; pickupAt: string | null; arrangeNote: string | null; shippedDay: string | null; signedDay: string | null;
   verdict: string | null; verdictReason: string | null; owedAmount: number | null; owedCurrency: string | null; promisedDay: string | null; 追款人: string | null;
-  cancelReason: string | null; withdrawReason: string | null; 撤回人: string | null; 已请代办: boolean; 可撤: boolean; 退回原因: string | null; 可记退回: boolean;
+  cancelReason: string | null; withdrawReason: string | null; 撤回人: string | null; 已请代办: boolean; 可撤: boolean; 可撤签: boolean; 撤签挡: string | null; 退回原因: string | null; 可记退回: boolean;
 };
 
 export type 发货能 = { 存货: boolean; 提: boolean; 改: boolean; 再提: boolean; 撤回: boolean; 取消: boolean; 财务撤回: boolean; 请代办: boolean; 填自提时间: boolean; 签收: boolean; 放行: boolean; 标开通前: boolean; 退回: boolean };
@@ -115,6 +116,7 @@ export async function 读发货卡(me: SessionUser, projectId: string): Promise<
       追款人: !x.chasedById ? null : !org || !还能追 || x.verdict !== "先发" || 还能追.has(x.id) ? (追款名.get(x.chasedById) ?? null)
         : p.pooledAt ? "财务" : org.成员.has(p.ownerId) ? (追款名.get(p.ownerId) ?? null) : "负责人的上级和系统管理员",
       cancelReason: x.cancelReason, withdrawReason: x.withdrawReason, 撤回人: x.withdrawnById ? (追款名.get(x.withdrawnById) ?? null) : null, 已请代办: x.adminAsked, 可撤: 能撤发货(x, p, me, org),
+      ...(x.status === "已签收" && 有权撤签(p, me, org) ? { 可撤签: !撤签挡(x, p), 撤签挡: 撤签挡(x, p) } : { 可撤签: false, 撤签挡: null }),
       退回原因: x.returnedAt ? x.returnReason : null, 可记退回: (负责 || 代) && (x.status === "已发货" || x.status === "已签收"),
     })),
     当前: 当?.id ?? null,

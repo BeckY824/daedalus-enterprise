@@ -29,7 +29,7 @@ beforeAll(async () => {
     import ChannelDash from '@/packs/channels/ui/ChannelDash';
     import DataShell from '@/packs/board/ui/overview/DataShell';
     import CreatedRangeFilter from '@/components/CreatedRangeFilter';
-    import {批次下拉项} from '@/lib/project/import-batch';
+    import {批次下拉项} from '@/lib/project-core/import-batch';
     const root=createRoot(document.getElementById('root'));
     const 包=(x)=><ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={DEFAULT_BUSINESS}>{x}</BusinessProvider></App></ConfigProvider>;
     const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0,起有效转商机:0};

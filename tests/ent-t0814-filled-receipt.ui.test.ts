@@ -15,17 +15,17 @@ const plugin: Plugin = { name: "d2-host", setup(b) {
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
   stub(/projects\/actions$/, "export const 忽略画像建议Action=async()=>({ok:true});export const 取恢复回执Action=async(id)=>{(window.__取们=window.__取们||[]).push(id);return window.__恢复||[]};export const 读项目客户上一条=async()=>({ok:true,复制:false});export const 补填项目底价=async()=>({ok:true});");
-  stub(/dashboard\/candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
+  stub(/(^|\/)candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
-  stub(/customers\/RescueKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
   stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
-  stub(/customers\/RestoreInvalidKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RestoreInvalidKey$/, "export default function R(){return null}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
-  stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -76,6 +76,34 @@ it.each([1440, 390])("%i 宽：回执写项目、项名和新值，不自动收�
     expect(await 卡.innerText()).toContain("价格感知：写入后又改过，没退");
     await page.locator(".profile-suggest-one-close").click();
     expect(await page.getByTestId("profile-suggest-host").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("在项目页的补画像记录里退了：这张跟着写已撤回，别的记录的不动（T-1884）", async () => {
+  const page = await 开(390, 回执);
+  try {
+    await page.getByTestId("profile-filled-receipt").waitFor();
+    const 喊 = (号: string) => page.evaluate(([n, 号, projectId]) => { window.dispatchEvent(new CustomEvent(n, { detail: { 号, projectId, 全退: true, 退了: [], 没退: [] } })); }, ["ent-profile-undone", 号, 回执.撤销!.projectId] as const);
+    await 喊("别的号");
+    expect(await page.getByRole("button", { name: "撤回这几项" }).count()).toBe(1);
+    await 喊(回执.撤销!.号);
+    await page.getByTestId("profile-filled-undone").waitFor();
+  } finally { await page.close(); }
+});
+
+it("在项目页只退了几项：退了的、没退的都写；分两次退的不互相盖（T-1884）", async () => {
+  const 三项 = { ...回执, 画像项: [["a", "甲项"], ["b", "乙项"], ["c", "丙项"]].map(([键, 名]) => ({ 键, 名, 旧文: "—", 新文: "新" })) };
+  const page = await 开(390, 三项);
+  try {
+    const 卡 = page.getByTestId("profile-filled-receipt");
+    await 卡.waitFor();
+    const 喊 = (退了: string[], 没退: { 键: string }[]) => page.evaluate(([n, 撤销, 退了, 没退]) => { window.dispatchEvent(new CustomEvent(n, { detail: { ...撤销, 全退: false, 退了, 没退 } })); }, ["ent-profile-undone", 回执.撤销!, 退了, 没退] as const);
+    await 喊(["a"], [{ 键: "c" }]);
+    await page.getByText("甲项：已在项目页退回").waitFor();
+    expect(await 卡.innerText()).toContain("丙项：写入后又改过，没退");
+    await 喊(["b"], []);
+    await page.getByText("甲项、乙项：已在项目页退回").waitFor();
+    expect(await 卡.innerText()).toContain("丙项：写入后又改过，没退");
   } finally { await page.close(); }
 });
 

@@ -11,9 +11,9 @@
  */
 import { pathToFileURL } from "node:url";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
-import { 加字典项 } from "@/lib/enterprise/dict";
-import { 挡改设置 } from "@/lib/enterprise/edit-perm";
+import { 企业版 } from "@/lib/switch";
+import { 加字典项 } from "@/lib/biz-core/dict";
+import { 挡改设置 } from "@/lib/biz-core/edit-perm";
 
 export const 丢单原因六项 = ["价格超预算", "选了别家", "项目取消或延期", "需求不匹配", "联系不上", "其他"] as const;
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { App } from "antd";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
-import { 发货卡落点 } from "@/lib/project/finance-board/states";
+import { 发货卡落点 } from "@/lib/biz-core/finance-states";
 import { 建议价落点 } from "@/lib/project/finance-board/price-words";
 
 export default function CardMissing({ projectId, 在 }: { projectId: string; 在: { 发货: boolean; 建议成交价: boolean } }) {

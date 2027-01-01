@@ -7,8 +7,8 @@
 import { describe, it, expect } from "vitest";
 import { 设置项们, 搜设置, 开关项id, 开关搜索词 } from "@/lib/enterprise/settings-registry";
 import { 开关表 } from "@/lib/enterprise/switch-table";
-import { 规则名们 } from "@/lib/enterprise/rules-table";
-import { 字典种类们, 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 规则名们 } from "@/lib/biz-core/rules-table";
+import { 字典种类们, 字典定义 } from "@/lib/biz-core/dict-kinds";
 
 const 全段 = new Set(设置项们.flatMap((x) => [x.段, ...(x.也在段 ?? [])]));
 const 搜到 = (词: string) => 搜设置(词, 全段).map((h) => h.项.id);

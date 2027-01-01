@@ -28,8 +28,8 @@ vi.mock("@/lib/prisma", async () => {
 
 import { dayjs } from "@/lib/utils";
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 
 const 组员 = "e1218_member"; // 组员 A：进了 B 项目组，不是客户负责人也不是项目负责人
 const 负责人 = "e1218_owner"; // 客户负责人 B（也是项目负责人）

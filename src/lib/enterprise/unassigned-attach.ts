@@ -11,7 +11,7 @@ import { 号键 } from "@/lib/phone";
 import { 有规矩 } from "@/lib/house-rules";
 import { 种类叫法, 号码种类表 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人回收站撞话 } from "@/lib/enterprise/contact-dedupe";
-import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
+import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
 import { 读快照, 还原号码, 主行们, 接回关联, 号标 } from "@/lib/enterprise/unassigned-snapshot";
 
 /**

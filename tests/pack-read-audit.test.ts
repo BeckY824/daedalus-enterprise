@@ -40,4 +40,23 @@ describe("pack-read-audit", () => {
   it("行对象上同名的字段不算查库", () => {
     expect(查库处("a.ts", `行.customer.name; const { contact } = 行; 行.customer!["name"]; 行[k];`, 模型, "看板")).toEqual([]);
   });
+
+  it.each([
+    ["写“金额”类的合同读", "金额", "entProjectContract"],
+    ["读 entMember", "人员", "entMember"],
+    ["读 projectMember", "项目", "projectMember"],
+  ])("事务里读一整句不计：%s", (_, 类名, 表) => {
+    const 正文 = `import { 事务里读 } from "@/lib/pack-read"; 事务里读("看板", "${类名}", tx).${表}.findMany({});`;
+    expect(查库处("a.ts", 正文, ["EntProjectContract", "EntMember", "ProjectMember"], "看板")).toEqual([]);
+  });
+
+  it.each([
+    ["项目", "entProjectContract"],
+    ["金额", "entMember"],
+    ["人员", "projectMember"],
+    ["金额", "contract"],
+  ])("事务里读类和表对不上照记一处：%s 读 %s", (类名, 表) => {
+    const 正文 = `import { 事务里读 } from "@/lib/pack-read"; 事务里读("看板", "${类名}", tx).${表}.findMany({});`;
+    expect(查库处("a.ts", 正文, ["EntProjectContract", "EntMember", "ProjectMember", "Contract"], "看板")).toHaveLength(1);
+  });
 });

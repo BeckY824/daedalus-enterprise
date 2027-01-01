@@ -1,6 +1,6 @@
 /** 回款合计（从 review-extras 挪出，T-1706）。纯函数，复盘页、数据页和 X³ 查回款共用同一个 */
 import { 原到账编号 } from "./finance-board/origin-no";
-import { 已取消项目 } from "./finance-board/states";
+import { 已取消项目 } from "@/lib/biz-core/finance-states";
 import type { 已退款 } from "../stat-types";
 
 /** 不算待回款的单：没成的项目合同不会再回款——线索流失，或已取消（丢单、纠纷取消、作废） */

@@ -8,8 +8,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 let 客户名 = "";
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/lib/license", () => ({ 读授权: () => (客户名 ? { 状态: "有效", 授权: { 客户: 客户名 } } : { 状态: "缺失", 原因: "无" }) }));
-vi.mock("@/app/(app)/projects/[id]/ProjectInlineField", () => ({ default: () => null }));
-vi.mock("@/app/(app)/projects/[id]/ProjectSignDateRow", () => ({ default: () => null }));
+vi.mock("@/components/project/ProjectInlineField", () => ({ default: () => null }));
+vi.mock("@/components/project/ProjectSignDateRow", () => ({ default: () => null }));
 vi.mock("@/packs/finance/ui/projects/id/ProjectFeeRows", () => ({ FeeRows: () => null, 币种不同提示: () => null }));
 
 import { readFileSync } from "node:fs";

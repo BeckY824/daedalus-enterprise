@@ -6,13 +6,13 @@
  */
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { 可选渠道 } from "@/lib/options";
+import { 可选渠道 } from "@/lib/enterprise/options";
 import { 渠道口 } from "@/packs/channel-steps";
 import { 我可跨线分出, 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 接手线成员 } from "@/lib/enterprise/owner-same-line-pick";
-import { 建档向导数据 } from "../projects/new/wizard-data";
-import type { 建档数据 } from "../projects/new/ProjectWizard";
+import { 建档向导数据 } from "@/app/(app)/projects/new/wizard-data";
+import type { 建档数据 } from "@/lib/flows/wizard-data-type";
 
 export type 客户页表单料 = { channels: { id: string; name: string; 常用序?: number }[]; 建档: 建档数据 | null };
 

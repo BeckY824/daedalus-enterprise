@@ -12,7 +12,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import {
   detachContact, undoDetachContact, saveUnassignedContact, deleteContact, restoreContact, deleteUnassignedContact,

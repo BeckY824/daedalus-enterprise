@@ -6,17 +6,17 @@
  *   - 占位值（暂无、- 等）不算填了；销售本人填齐了能手动完成节点
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { 缺有效沟通还差 } from "@/lib/project/stage-gates";
+import { 缺有效沟通还差 } from "@/lib/biz-core/stage-gates";
 
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改节点, 改项目, 记项目沟通, 终止进程, 异常类别字典, 只有负责人改进程 } from "@/lib/project/db";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
-import { 是占位值, 还差, type 必填数据 } from "@/lib/project/required";
-import { 终止结局, 下一步, 是往前推 } from "@/lib/project/nodes";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
+import { 是占位值, 还差, type 必填数据 } from "@/lib/biz-core/required";
+import { 终止结局, 下一步, 是往前推 } from "@/lib/project-core/nodes";
 import { 认目标 } from "@/lib/agent/project-proposals";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";

@@ -1,5 +1,5 @@
 /**
- * 企业版「字段权限」（角色 × 字段，lib/enterprise/field-perm.ts）。
+ * 企业版「字段权限」（角色 × 字段，lib/biz-core/field-perm.ts）。
  * 钉的是：规则没开 = 现在的行为，谁都能改；开了按表管，「只能看」的字段改不了、别的照改；
  * 电话「看不到」从 号码脱敏器 这一个出口打码；总管理不受字段表限（表里没总管理那一列），但照样只能看、不能改内容（C2）；
  * 没设业务角色 = 字段一律看不到（11-01 兜底不留）；设置页交来的表先规整再存，只有总管理能存。
@@ -12,14 +12,14 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => mocks.企业版 }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 规整字段配置, 字段级别of, 改不了的话, 字段权限of, 字段权限key, 推荐字段配置 } from "@/lib/enterprise/field-perm";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 规整字段配置, 字段级别of, 改不了的话, 字段权限of, 字段权限key, 推荐字段配置 } from "@/lib/biz-core/field-perm";
+import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { patchCustomer, assignSalesOwner, bulkFollowStatus } from "@/app/(app)/customers/actions";
 import { 设字段权限 } from "@/app/(app)/settings/org-actions";
 import { 改节点, 改项目 } from "@/lib/project/db";

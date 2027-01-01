@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 视图: false, 认: null as null | (() => Promise<unknown>) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图 }));
 vi.mock("@/lib/card-scan/server/pool", async (原) => ({
   ...(await 原<object>()),
   取识别池: () => ({ 认: async () => mocks.认 ? mocks.认() : ["转账成功", "金额 USD 500.00"].map((text, i) => ({ text, poly: [[10, i * 30], [300, i * 30], [300, i * 30 + 14], [10, i * 30 + 14]] })) }),
@@ -13,14 +13,14 @@ vi.mock("@/lib/card-scan/server/pool", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 识图最大字节 } from "@/lib/local-ocr/handle";
 import { GET, POST } from "@/app/api/receipt-ocr/route";
 import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
 import { 认收款 } from "@/packs/finance/lib/local-ocr/receipt";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

@@ -1,5 +1,5 @@
 /**
- * 企业版「市场成员」（2026-10-31，lib/enterprise/market.ts + visibility.ts + team-scope）。
+ * 企业版「市场成员」（2026-10-31，lib/biz-core/market.ts + visibility.ts + team-scope）。
  * 钉的是：市场部门（没设 = 名字带「市场」的部门和下级；设了按设的）的人，自己建的（已有负责人、不在公海）、负责的客户转给销售后还看得到
  * （11-04 起只负责 / 建过项目的客户不再算，项目本身照看得到），
  * 连同项目，只能看（改、转、记沟通都拦）；市场管理看得到市场圈（本人 + 实线下属，11-05）里市场成员看得到的；市场部门以外的人照旧；
@@ -30,11 +30,11 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 建组织 } from "@/lib/enterprise/org-core";
-import { 市场部门们, 市场成员们, 规整市场部门, 市场部门key, 市场成员key, 市场只读话 } from "@/lib/enterprise/market";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 建组织 } from "@/lib/project-core/org-core";
+import { 市场部门们, 市场成员们, 规整市场部门, 市场部门key, 市场成员key, 市场只读话 } from "@/lib/biz-core/market";
 import { 只读客户, 只读话, 有市场只读 } from "@/lib/team-scope";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 设市场部门 } from "@/app/(app)/settings/org-actions";
 

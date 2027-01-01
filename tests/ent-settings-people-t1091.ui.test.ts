@@ -3,6 +3,7 @@
  * 部门一行只有名字和人数、操作收进「⋯」；成员表默认只列在用的、搜姓名和登录名、角色小标签不截；
  * 点一行开抽屉，账号字段和部门 / 角色 / 上级一处改，新建也用这个抽屉。写入仍走现有动作（这里是桩）。
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
@@ -36,8 +37,7 @@ const 开 = async (w = 1366, props: object = {}) => {
 const 行 = (page: Page, 名: string) => page.locator(".member-table tr.ant-table-row", { hasText: 名 });
 const 名们 = (page: Page) => page.locator(".member-table tr.ant-table-row .member-name-btn").allInnerTexts().then((x) => x.map((t) => t.trim().split("\n").pop()));
 const 选项 = async (page: Page, 锚: string, 字: string) => {
-  await page.locator(`[data-set-id="${锚}"]`).first().click();
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: 字 }).first().click();
+  await 选到(page, page.locator(`[data-set-id="${锚}"]`).first(), 字);
 };
 const 调 = async (page: Page, n: string) => (await 调用们(page)).filter(([x]) => x === n).map(([, a]) => a);
 const 开抽屉 = async (page: Page, 名: string) => {

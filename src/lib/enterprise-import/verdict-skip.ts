@@ -3,8 +3,8 @@
  * 销售初判判死的、项目合并的照旧能改；撤回导入是还原，调用方不来问。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 复核判死拦 } from "../project/lead-verify-guard";
-import { 企业版字典, 本套名 } from "../project/nodes";
+import { 复核判死拦 } from "@/lib/biz-core/lead-verify-guard";
+import { 企业版字典, 本套名 } from "@/lib/project-core/nodes";
 import { 判死开头 as 开头 } from "./cell-skip";
 import type { 失败明细 } from "./apply";
 import type { 实体 } from "./types";

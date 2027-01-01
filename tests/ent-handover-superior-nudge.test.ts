@@ -7,10 +7,10 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
-import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
-import { 工作日数 } from "@/lib/enterprise/tri-state";
+import { 待交接理由 } from "@/lib/biz-core/tri-state-quota";
+import { 工作日数 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）

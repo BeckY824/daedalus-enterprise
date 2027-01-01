@@ -7,7 +7,7 @@ vi.mock("@/lib/agent/run", async (原) => ({
   runAgent: async (x: { question: string; 原话: string }) => { 问过.push(x); return { text: "", records: [], customers: [], proposals: [], steps: 0 }; },
 }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => ({ id: "u1", name: "乙" }) }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
 vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => null }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
@@ -15,7 +15,7 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true
 import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { POST } from "@/app/api/ai/stream/route";
 import { resetDb } from "./reset";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import type { SessionUser } from "@/lib/auth";
 
 const 日 = 86_400_000;

@@ -9,15 +9,15 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 
 // 数「离职交接中的客户」被调了几次、每次带几位：一次查完，不逐位查
 const 查过 = vi.hoisted(() => [] as number[]);
-vi.mock("@/lib/enterprise/handover-db", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/handover-db")>();
+vi.mock("@/lib/biz-core/handover-db", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/handover-db")>();
   return { ...m, 离职交接中的客户: (...a: Parameters<typeof m.离职交接中的客户>) => { 查过.push(a[0].length); return m.离职交接中的客户(...a); } };
 });
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 取离职交接数 } from "@/app/(app)/customers/pick-actions";
 
 let 主管: string, 离职: string, 在职: string, 外人: string;

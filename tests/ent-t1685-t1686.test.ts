@@ -7,7 +7,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 二次新建挡号码, 审二次新建 } from "@/lib/enterprise/repeat-inquiry-v1";
 

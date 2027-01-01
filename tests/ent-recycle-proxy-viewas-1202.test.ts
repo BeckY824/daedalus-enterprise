@@ -21,12 +21,12 @@ import { prisma } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 开始视图 } from "@/app/(app)/view-as-actions";
 import { 三态继续持有 } from "@/app/(app)/customers/tri-state-actions";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
-import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 

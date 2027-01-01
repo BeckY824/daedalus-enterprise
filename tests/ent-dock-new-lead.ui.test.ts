@@ -4,6 +4,7 @@
  *   取到了：分配方式、当前进程带默认值，人改过的字还在，补的默认值不算草稿
  *   没有可选分配方式的人：不出那格；记沟通卡不受影响
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -20,18 +21,18 @@ const plugin: Plugin = { name: "dock-new-lead", setup(b) {
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>(window.__可选??{ok:true,项目们:null,能建项目:true});"));
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/dashboard\/candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
+  stub(/(^|\/)candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞同事)return{ok:false,error:'这个号码已有同事在跟',同事号:{类型:'手机号',值:'13812000000',负责人名:'乙'}};if(window.__撞挂靠)return{ok:false,error:'小甲 · 销售成员 · 在职已有该客户信息，请及时核对',挂靠:{撞号id:'h1',负责人:{姓名:'小甲'}}};if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async(挂,f,类,票)=>{(window.__传??=[]).push({挂,名:f.name,票});return{ok:true}};");
-  stub(/customers\/RescueKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
   stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
-  stub(/customers\/RestoreInvalidKey$/, "export default function R(p){return <button data-testid='restore-stub' onClick={()=>p.恢复了(window.__恢复回,window.__恢复提示,window.__已不在)}>恢复有效</button>}");
+  stub(/(^|\/)RestoreInvalidKey$/, "export default function R(p){return <button data-testid='restore-stub' onClick={()=>p.恢复了(window.__恢复回,window.__恢复提示,window.__已不在)}>恢复有效</button>}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(p){return <button data-testid='repeat-stub' onClick={()=>!window.__不建&&p.建了&&p.建了('已交给销售')}/>}");
-  stub(/customers\/DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'>{p.卡上指定了人?'，卡上指定的人不生效':''}</span>}");
+  stub(/(^|\/)DedupeClaimKey$/, "export default function D(p){window.__领附件=p.带来的附件?p.带来的附件.map(f=>f.name):null;return <span data-testid='claim-stub'>{p.卡上指定了人?'，卡上指定的人不生效':''}</span>}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
-  stub(/dashboard\/new-lead-data$/, "export const 取面板新线索数据=()=>new Promise((ok,no)=>{window.__到=ok;window.__错=no;});");
+  stub(/(^|\/)new-lead-data$/, "export const 取面板新线索数据=()=>new Promise((ok,no)=>{window.__到=ok;window.__错=no;});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -71,8 +72,7 @@ const 到 = (page: Page, 分配方式们: { i: number; 名: string }[], 默认�
   (Reflect.get(window, "__到") as (v: unknown) => void)({ 渠道名们: ["展会"], 要下一步: false, 新线索企业: { 成员: [{ value: "u1", label: "乙" }, { value: "u2", label: "丙" }], 分配方式们: a, 默认分配方式: b, 是销售: false } });
 }, [分配方式们, 默认分配方式] as const);
 async function 选业务线(page: Page) {
-  await 格(page, "业务线").locator(".ant-select").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "外贸" }).first().click();
+  await 选到(page, 格(page, "业务线").locator(".ant-select"), "外贸");
 }
 const 两种 = [{ i: 0, 名: "指定分配" }, { i: 1, 名: "自动分配" }];
 
@@ -112,8 +112,7 @@ it("没取到时整张不给改、带着草稿也不露清空；到了草稿带�
     await expect.poll(() => page.locator('.prop input[value="甲公司"]').isDisabled()).toBe(false);
     expect(await 格(page, "业务线").innerText()).toContain("内贸");
     await page.locator('.prop input[value="甲公司"]').fill("甲公司华东");
-    await 格(page, "项目负责人").locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "丙" }).first().click();
+    await 选到(page, 格(page, "项目负责人").locator(".ant-select"), "丙");
     await expect.poll(() => 格(page, "项目负责人").innerText()).toContain("丙");
     await page.reload(); await 装(page, "线索");
     expect(await page.getByRole("button", { name: "清空" }).count()).toBe(0);
@@ -148,8 +147,7 @@ it("没有可选分配方式的人：不出分配方式、不因它拦；照首�
     expect(await 格(page, "分配方式").count()).toBe(0);
     await 选业务线(page);
     expect(await page.locator(".prop-note").innerText()).not.toContain("分配方式");
-    await 格(page, "项目负责人").locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "乙" }).first().click();
+    await 选到(page, 格(page, "项目负责人").locator(".ant-select"), "乙");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
@@ -170,8 +168,7 @@ it("原话说了分给乙、人改成丙：刷新后仍是指定分配给丙", a
   try {
     await 到(page, 两种, 1);
     await expect.poll(() => 格(page, "项目负责人").innerText()).toContain("乙");
-    await 格(page, "项目负责人").locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "丙" }).first().click();
+    await 选到(page, 格(page, "项目负责人").locator(".ant-select"), "丙");
     await expect.poll(() => 格(page, "项目负责人").innerText()).toContain("丙");
     await 选业务线(page);
     await page.reload(); await 装(page, "线索"); await 到(page, 两种, 1);
@@ -188,8 +185,7 @@ it("原话说了分给乙、人改选自动分配：刷新后仍是自动分配�
   try {
     await 到(page, 两种, 1);
     await expect.poll(() => 格(page, "分配方式").innerText()).toContain("指定分配");
-    await 格(page, "分配方式").locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "自动分配" }).first().click();
+    await 选到(page, 格(page, "分配方式").locator(".ant-select"), "自动分配");
     await 选业务线(page);
     await page.reload(); await 装(page, "线索"); await 到(page, 两种, 1);
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);

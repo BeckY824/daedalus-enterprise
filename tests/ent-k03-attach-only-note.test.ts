@@ -13,8 +13,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 首条起键, 无效沟通原因of, 挂词表属性, 默认占位词 } from "@/lib/enterprise/tri-state-quota";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 首条起键, 无效沟通原因of, 挂词表属性, 默认占位词 } from "@/lib/biz-core/tri-state-quota";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 规整沟通 } from "@/lib/project/wizard";
@@ -109,7 +109,7 @@ describe("服务端（企业版）", () => {
   });
 
   it("无意义拦的开关关着：无附件空文字仍报必填（规整沟通那句），带附件空文字照存", async () => {
-    const { 规则 } = await import("@/lib/enterprise/rules");
+    const { 规则 } = await import("@/lib/biz-core/rules");
     await setSetting(规则.无意义沟通拦.key, false);
     invalidateSettingsCache();
     const a = await 线索();

@@ -2,6 +2,7 @@
  * /feishu-inbox 手机排版（T-0488 第 4 条）：390 宽每行一张卡，外层不横滚、按钮高 ≥40、长摘要一行省略号；
  * 1280 宽版面不变（表头在、表格不窄于 900、按钮仍是小号）。真浏览器实量（playwright），server action 换假的；页面 css 由 page.tsx 引，这里照加。
  */
+import { 选到 } from "./helpers/pick-option";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser } from "playwright";
@@ -81,8 +82,7 @@ describe("飞书消息页：手机排版", () => {
           ? { ok: false, error: "请选联系人", 联系人: { 客户id: "c2", 项们, 进程项目们: [{ id: "p1", name: "示例项目一" }, { id: "p2", name: "示例项目二" }] } }
           : { ok: true });
       });
-      await 头行.locator(".ant-select").first().click();
-      await page.locator(".ant-select-item-option", { hasText: "示例展会客户乙" }).click();
+      await 选到(page, 头行.locator(".ant-select").first(), "示例展会客户乙");
       await 头行.getByRole("button", { name: /写\s*入/ }).click();
       await page.locator(".fi-ask .fca .ant-space button.ant-btn").first().waitFor();
       const r = await page.evaluate(() => {

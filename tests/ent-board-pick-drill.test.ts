@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ProjectNowView, ProjectPeriodView } from "@/packs/board/ui/overview/ProjectStatsView";
 import BoardTodos from "@/packs/board/ui/overview/BoardTodos";
 import BoardTalks from "@/packs/board/ui/overview/BoardTalks";
-import { 多位串 } from "@/lib/project/board-pick";
+import { 多位串 } from "@/lib/biz-core/board-pick";
 
 // T-1765 钻取：选了多位时，只认一个负责人的名单页不做成链接，复盘页自己的链接带上人
 vi.mock("next/navigation", () => ({

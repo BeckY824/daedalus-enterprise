@@ -18,23 +18,23 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SA
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
-vi.mock("@/lib/enterprise/field-perm", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/field-perm")>();
+vi.mock("@/lib/biz-core/field-perm", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/field-perm")>();
   return { ...m, 字段权限of: async () => (_: string) => "改" };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 读开票页 } from "@/packs/finance/lib/invoice-list";
 import { 记回款, 列回款 } from "@/packs/finance/lib/payment-db";
 import { 重取回款汇率 } from "@/packs/finance/lib/payment-fx-db";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 确认回款, 撤销回款确认, 换已开票合计 } from "@/packs/finance/lib/proof-db";
 import { 改可开票金额 } from "@/packs/finance/lib/invoice-adjust";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";

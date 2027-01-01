@@ -6,7 +6,7 @@
  *   node scripts/ent-updown2-impact.cjs <库文件> [输出 CSV]
  *
  * 只出登录名（User.email）和计数，不出真名、不出客户 / 项目名。库文件用 node:sqlite 只读打开（readOnly）。
- * 纯 JS、不引业务代码：下面「全部下级」是 src/lib/enterprise/org-core.ts 全部下级 的同算法镜像，
+ * 纯 JS、不引业务代码：下面「全部下级」是 src/lib/project-core/org-core.ts 全部下级 的同算法镜像，
  * tests/ent-updown2-impact-script.test.ts 拿同一份小库对拍（脚本数 = 业务函数数），防两份算法跑偏。
  *
  * 范围：有市场管理角色的在职账号（没设「只看某人」的都算；设了的跳过，输出里逐个写出登录名和原因）。

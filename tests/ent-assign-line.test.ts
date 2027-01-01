@@ -1,5 +1,5 @@
 /**
- * 企业版项目业务线和按部门挑候选（lib/enterprise/assign-line.ts，11-01 清单 A1–A6、16:1x 拍板）：纯函数。
+ * 企业版项目业务线和按部门挑候选（lib/biz-core/assign-line.ts，11-01 清单 A1–A6、16:1x 拍板）：纯函数。
  * 钉的是：业务线三选一（内贸 / 外贸 / 暂不分配），老项目没填按负责人的线、再没有按内贸；地址只给建议（台湾按外贸）；
  * 各条线勾的部门连下级、成环不死循环；勾了按部门 + 销售角色挑，没勾退回成员标记；分配方式默认值按角色。
  */
@@ -7,9 +7,9 @@ import { describe, it, expect } from "vitest";
 import {
   项目业务线, 认业务线, 是项目线, 建议业务线, 台湾算, 规整线部门, 线部门们, 线勾了部门, 按部门候选, 默认分配方式, 分配方式序号, 是销售角色,
   自动可接, 本人事业部,
-} from "@/lib/enterprise/assign-line";
-import { 建组织 } from "@/lib/enterprise/org-core";
-import { 自动候选人们 } from "@/lib/enterprise/lead-assign";
+} from "@/lib/biz-core/assign-line";
+import { 建组织 } from "@/lib/project-core/org-core";
+import { 自动候选人们 } from "@/lib/biz-core/lead-assign";
 
 const 成员行 = (userId: string, bizRole: string, deptId: string | null = null, line: string | null = null) =>
   ({ userId, deptId, bizRole, line, managerId: null, dottedManagerId: null });

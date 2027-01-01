@@ -20,9 +20,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { readSecret } from "@/lib/secret";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 看得到的客户数, 看得到的公海数 } from "@/lib/scope-sql";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 
@@ -91,7 +91,7 @@ describe("岗位账号逐个入口", () => {
   });
   it("搜索、导出：动作直接调也跳走", async () => {
     await 登录(岗);
-    const { 全局搜索 } = await import("@/app/(app)/global-search");
+    const { 全局搜索 } = await import("@/actions/global-search");
     const { 导出客户, 开始完整导出 } = await import("@/app/(app)/customers/export-action");
     const { 导出核对表Action } = await import("@/packs/finance/ui/invoicing/actions");
     for (const 做 of [() => 全局搜索("编的"), () => 导出客户({}), () => 开始完整导出({}), () => 导出核对表Action()]) expect(await 去处(做)).toBe("/shipping");

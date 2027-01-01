@@ -16,21 +16,21 @@
  */
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma";
-import { 记转让 } from "@/lib/project/db";
-import { 改项目节点 } from "@/lib/project/node-write";
-import { 带走并记下在事务里 } from "@/lib/carry-over-db";
-import { 是已分出的项目 } from "@/lib/enterprise/owner-sales-only";
-import { 换负责人 } from "@/lib/project/owner-write";
-import { 进公海后负责人, 进公海清组员, 进公海关主题, 进公海关待办 } from "@/lib/project/pool-owner";
-import { 进公海清验证 } from "@/lib/project/lead-verify-guard";
-import { 项目们撤培育计划 } from "@/lib/project/nurture-plan";
+import { 记转让 } from "@/lib/biz-core/owner-trace-write";
+import { 改项目节点 } from "@/lib/biz-core/node-write";
+import { 带走并记下在事务里 } from "@/lib/enterprise/carry-over-db";
+import { 是已分出的项目 } from "@/lib/biz-core/owner-sales-only";
+import { 换负责人 } from "@/lib/project-core/owner-write";
+import { 进公海后负责人, 进公海清组员, 进公海关主题, 进公海关待办 } from "@/lib/biz-core/pool-owner";
+import { 进公海清验证 } from "@/lib/project-core/lead-verify-guard";
+import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
 import { 单项目客户跟进公海 } from "@/lib/enterprise/pool-link";
-import { 进出公海重算, 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 进出公海重算, 客户状态自动 } from "@/lib/biz-core/cust-status-auto-db";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check";
-import { 交接中的客户 } from "@/lib/enterprise/handover-db";
-import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
+import { 交接中的客户 } from "@/lib/biz-core/handover-db";
+import { 标导入未沟通放回 } from "@/lib/biz-core/import-history-read";
 import { 有规矩 } from "@/lib/house-rules";
 import { 拍表, 算改动, 按改动还原, 回滚冲突, type 表快照, type 改动 } from "@/lib/enterprise/owner-fix-snap";
 

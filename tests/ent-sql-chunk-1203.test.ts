@@ -17,11 +17,11 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 超时转扫一遍, 超时转生效key, 起链截止, 起链截止们, 我超时未跟进的 } from "@/lib/enterprise/reply-overdue";
 import { 还成暂不分配 } from "@/lib/enterprise/market-transfer";
-import { 还补的客户分配 } from "@/lib/enterprise/customer-assign-way";
+import { 还补的客户分配 } from "@/lib/biz-core/customer-assign-way";
 
 afterAll(() => prisma.$disconnect());
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);

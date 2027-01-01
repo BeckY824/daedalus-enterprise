@@ -6,6 +6,7 @@
  *   老卡（只有电话 / 微信那几格）：并成几行，电话当手机，交上去不再带老格
  *   Windows 1024 / 1280 / 1366：加满几行、超长号码也不横向撑出，「确认」点得中
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -22,16 +23,16 @@ const plugin: Plugin = { name: "ai-lead-numbers-boundaries", setup(b) {
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>(window.__可选??{ok:true,项目们:null,能建项目:true});"));
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/dashboard\/candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
+  stub(/(^|\/)candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const 记AI有用=async()=>({ok:true});export const applyProposal=async p=>{window.__交=p;return{ok:true}};export const undoProposal=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
-  stub(/customers\/RescueKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
   stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
-  stub(/customers\/RestoreInvalidKey$/, "export default function R(){return null}");
+  stub(/(^|\/)RestoreInvalidKey$/, "export default function R(){return null}");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
-  stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -73,8 +74,7 @@ const 不横撑 = (page: Page) => page.evaluate(() => {
 const 下拉都收了 = (page: Page) => expect.poll(() => page.locator(".ant-select-dropdown:visible").count()).toBe(0);
 async function 选类型(page: Page, i: number, 项: string) {
   await 下拉都收了(page);
-  await 行(page).nth(i).locator(".ant-select").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: new RegExp(`^${项}$`) }).first().click();
+  await 选到(page, 行(page).nth(i).locator(".ant-select"), new RegExp(`^${项}$`));
 }
 
 it("类型下拉六种、可改；可加多条、可删；联系人不填也能确认，交上去按类型（1024 / 1280 / 1366）", async () => {
@@ -88,7 +88,7 @@ it("类型下拉六种、可改；可加多条、可删；联系人不填也能�
       await page.locator(".ant-select-dropdown:visible .ant-select-item-option").first().waitFor();
       // 下拉刚打开、还在展开动画时 innerText 可能是空的：等到文字出来再比
       await expect.poll(() => page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).toEqual(["手机", "座机", "微信", "邮箱", "阿里国际站ID", "传真"]);
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^微信$/ }).click();
+      await 选到(page, 行(page).nth(0).locator(".ant-select"), /^微信$/);
       // 加两条：座机 + 超长邮箱
       await page.getByRole("button", { name: "加一个联系方式" }).click();
       await 选类型(page, 1, "座机");

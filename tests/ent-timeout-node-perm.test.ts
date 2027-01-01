@@ -1,5 +1,5 @@
 /**
- * 节点时限按节点拆（10-27 批注，lib/enterprise/edit-perm-table.ts 时限可改节点 / 挡时限改动）。
+ * 节点时限按节点拆（10-27 批注，lib/biz-core/edit-perm-table.ts 时限可改节点 / 挡时限改动）。
  * 11-03 D3-7 ①：项目模式设置只给系统管理员——销售管理、市场管理、条线总管理一个节点都改不了（按节点拆的那张表留着不用）；
  * 交来的是整张天数表，没变的节点不算改；拦下一行不写；不是企业版照旧整块拦。
  */
@@ -19,10 +19,10 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 改组织规则, 预览超时回收 } from "@/app/(app)/projects/actions";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
-import { 默认三态规则 } from "@/lib/project/org-rules";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能改时限的节点, 挡时限改动 } from "@/lib/enterprise/edit-perm";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
+import { 默认三态规则 } from "@/lib/project-core/org-rules";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能改时限的节点, 挡时限改动 } from "@/lib/biz-core/edit-perm";
 
 let 老板: string, 总管: string, 条线总管: string, 销售经理: string, 市场经理: string, 销售: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };

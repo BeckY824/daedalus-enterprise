@@ -12,18 +12,18 @@ vi.mock("@/lib/check-then-write", async (原) => {
   return { ...m, 查完再写: (async (fn, 选项) => { const f = 当前.插队; 当前.插队 = null; await f?.(); return m.查完再写(fn, 选项); }) as typeof m.查完再写 };
 });
 // 坏 = 事务里最后一步出错
-vi.mock("@/lib/enterprise/cust-status-undo", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/cust-status-undo")>();
+vi.mock("@/lib/biz-core/cust-status-undo", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/cust-status-undo")>();
   return { ...m, 原状态记到出公海痕: (async (...a) => { if (当前.坏) throw new Error("中途失败"); return m.原状态记到出公海痕(...a); }) as typeof m.原状态记到出公海痕 };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
-import { 缺确认话, 线已变话, 线名不认话, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import { 缺确认话, 线已变话, 线名不认话, type 线确认 } from "@/lib/biz-core/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
 const 人们: [string, string, 线 | null, string | null][] = [

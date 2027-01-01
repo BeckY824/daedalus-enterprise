@@ -2,7 +2,7 @@
  * 开关全览的纯函数（P2-3.3 阶段一）：来源判定、值话（数从传入的组织规则读、不写死）、功能模块行。
  */
 import { describe, it, expect } from "vitest";
-import { 全览, 值话of, type 全览入参 } from "@/lib/switch-overview";
+import { 全览, 值话of, type 全览入参 } from "@/lib/enterprise/switch-overview";
 import { 开关表, type 开关键 } from "@/lib/enterprise/switch-table";
 
 const 默认值 = Object.fromEntries(开关表.map((s) => [s.k, s.默认])) as Record<开关键, boolean | string>;

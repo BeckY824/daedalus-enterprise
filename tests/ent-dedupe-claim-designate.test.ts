@@ -22,13 +22,13 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key, 不设配额key, 本月已分 } from "@/lib/enterprise/lead-assign";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 自动分配不参与key, 不设配额key, 本月已分 } from "@/lib/biz-core/lead-assign";
 import { 查重领取口径 } from "@/lib/enterprise/dedupe-claim";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 查重领取, 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
 

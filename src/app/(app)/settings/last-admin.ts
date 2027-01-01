@@ -1,7 +1,7 @@
 /** 从 actions.ts 搬出（T-1056，只为它不再变长） */
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织, 能管设置of, 有人能管设置 } from "@/lib/enterprise/org";
+import { 读组织, 能管设置of, 有人能管设置 } from "@/lib/biz-core/org";
 
 /**
  * 拦住「把最后一个管理员弄没」的操作。

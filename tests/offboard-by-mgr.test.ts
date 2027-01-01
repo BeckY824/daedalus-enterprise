@@ -22,7 +22,7 @@ import { setSetting } from "@/lib/settings";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 停用清点, 批量停用 } from "@/app/(app)/settings/member-status-actions";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
-import { 月份, 本月已分 } from "@/lib/enterprise/lead-assign";
+import { 月份, 本月已分 } from "@/lib/biz-core/lead-assign";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 经理: 人, 组长: 人, 虚: 人, 销售: 人, 同事: 人, 管: 人;

@@ -16,8 +16,8 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { beijingWallClock } from "@/lib/business-clock";
 import { notify } from "./notify";
-import { 本人不接收问题, 本人自领问题, type 接收方式 } from "./receive-self";
-import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
+import { 本人不接收问题, 本人自领问题 } from "./receive-self"; import { type 接收方式 } from "@/lib/biz-core/receive-way";
+import { 直属上级of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 
 export type 回收种 = "超时" | "沉睡";
 export type 回收上限设置 = {
@@ -299,8 +299,8 @@ async function 通知本次(userId: string, 种: 回收种, 对象: string, 现�
     }
     return;
   }
-  const { 读组织 } = await import("./org");
-  const { 系统管理员们 } = await import("./tri-state-people");
+  const { 读组织 } = await import("@/lib/biz-core/org");
+  const { 系统管理员们 } = await import("@/lib/biz-core/tri-state-people");
   const org = await 读组织();
   const 名 = (await prisma.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "同事";
   const 上 = 确认恢复人of(org, userId);
@@ -325,6 +325,6 @@ export async function 我的回收暂停(userId: string, 现在: Date = new Date
   // 之前月份触发的：数到那个月月末为止（下月月初前 1 毫秒）
   const 数到 = 上月的 ? new Date(月起点(new Date(月起点(new Date(起于)).getTime() + 32 * 日)).getTime() - 1) : 现在;
   const 停 = 算次数(设, 事件们, 解除表, userId, 数到);
-  const org = await (await import("./org")).读组织();
+  const org = await (await import("@/lib/biz-core/org")).读组织();
   return { 次数: 停.超时 + 停.沉睡, 由: 确认恢复人of(org, userId) ? "直属上级" : "系统管理员", ...(上月的 ? { 月: beijingWallClock(new Date(起于)).getUTCMonth() + 1 } : {}) };
 }

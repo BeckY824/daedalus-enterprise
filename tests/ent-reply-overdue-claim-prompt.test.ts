@@ -12,9 +12,9 @@ import { readFileSync } from "node:fs";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 超时转扫一遍, 超时转生效key, 起链话, 起链截止 } from "@/lib/enterprise/reply-overdue";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);

@@ -6,13 +6,15 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { getCurrentUser } from "@/lib/auth";
-import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 包没装 } from "@/lib/packs-off";
 import { 录音点评开着, 没开放话, 读录音 } from "@/lib/enterprise/recording/rec-db";
 import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 是已存沟通录音 } from "@/lib/enterprise/follow-rec-saved";
 import { 进程并发片数, 每人并发片数 } from "@/lib/enterprise/recording/rec";
-import { 解析范围 } from "@/app/ocr-files/[...path]/route";
+import { 解析范围 } from "@/lib/http-range";
+
+import { 能用教练 } from "@/packs/coach/lib/can-coach";
 
 export type 登录的人 = { id: string; name: string; role: string };
 
@@ -27,6 +29,13 @@ export async function 先过(关着也行 = false, 只看的录音?: string): Pr
   const 拒 = await 视图拒绝响应();
   if (拒 && !(只看的录音 && 是已存沟通录音(await 读录音(只看的录音)))) return 拒;
   return me as 登录的人;
+}
+
+/** 成员「能用教练」关了的（T-1816）：会花钱的几步（开始、接着录、交、重试）对点评拒；记沟通的录音、看以前的照常 */
+export async function 拦点评(me: 登录的人, 问: { 用途?: unknown; 录音?: string }): Promise<Response | null> {
+  const 用途 = 问.录音 ? (await 读录音(问.录音))?.purpose : 问.用途;
+  if (用途 === "沟通" || (await 能用教练(me.id))) return null;
+  return Response.json({ error: 没开放话 }, { status: 404 });
 }
 
 const 不缓存 = { "Cache-Control": "no-store" } as const;

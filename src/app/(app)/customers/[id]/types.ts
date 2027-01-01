@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import type { 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import type { 附件 } from "@/lib/attachment-rules";
 import type { 可选成员 } from "@/lib/utils";
 import type { ContractRow } from "./ContractForm";
 import type { CustomerRow } from "../CustomerForm";
-import type { 抬头节点格 } from "@/lib/enterprise/customer-title";
+import type { 抬头节点格 } from "@/lib/biz-core/customer-title";
 
 export type FollowUpRow = {
   id: string;
@@ -49,6 +49,8 @@ export type FollowUpRow = {
   未计入?: 无效沟通原因;
   /** AI 复核后改判有效的（T-0532）：列表上挂「AI 复核」小标，悬浮写「AI 复核：算有效」 */
   AI算有效?: boolean;
+  /** 太短送了 AI 却没看成（T-1384）：「未计入」的悬浮另说一句 */
+  AI没看成?: boolean;
   /**
    * 企业版客户页「沟通记录」汇总时：这条沟通上的截图、录音（F-047）。只给挂在我看得到的项目上的沟通（同 api/attachments/access.ts 认沟通），
    * 没附件的不带这个字段；汇总里只看、看大图、下载，传和删回项目详情
@@ -121,7 +123,7 @@ export type RecordProps = {
   换人箭头?: ReactNode;
   /** 原始转化线索；没有关联或已删除时为空，不用推荐关系推断。 */
   sourceLead?: import("@/lib/customer-lead-origin").CustomerLeadOrigin | null;
-  /** 这位我点没点星标（lib/favorites.ts） */
+  /** 这位我点没点星标（lib/enterprise/favorites.ts） */
   已收藏?: boolean;
   /**
    * 同事的客户、我只能看和加跟进（团队开了互看、我是业务员、这位不归我也不在公海，2026-10-20）。
@@ -184,17 +186,17 @@ export type RecordProps = {
    */
   自动分配?: (customerId: string, 原因: string | null, 方向?: "内贸" | "外贸") => Promise<import("../../leads/assign-actions").客户自动分配结果>;
   /** 自动分配时「分配方向」的默认值和来源（11-18，lib/enterprise/assign-direction-db.ts 客户默认分配方向）；框里可以改 */
-  自动分配方向?: import("@/lib/enterprise/customer-region").分配方向;
+  自动分配方向?: import("@/lib/biz-core/customer-region").分配方向;
   /**
    * 市场成员指定分配暂不分配的客户也先定方向（P-转-26，11-18）：每个方向能挑的人 + 默认方向。给了转让框「指定」那边也摆方向格、
    * 下拉只列这个方向能接的人；不给 = 照原来（服务端 assignSalesOwner 另核）
    */
-  指定定向?: { 候选表: import("@/lib/enterprise/assign-direction-pick-core").指定候选表; 暂停候选表?: import("@/lib/enterprise/assign-direction-pick-core").指定候选表; 默认方向: import("@/lib/enterprise/customer-region").分配方向 };
+  指定定向?: { 候选表: import("@/lib/biz-core/assign-direction-pick-core").指定候选表; 暂停候选表?: import("@/lib/biz-core/assign-direction-pick-core").指定候选表; 默认方向: import("@/lib/biz-core/customer-region").分配方向 };
   /** 转让框摆了「指定 / 自动」时，选指定的接手人只列这些人（参与状态正常，审核 11-18 追加，assign-eta 可指定的人）；没给 = 不筛 */
   自动指定候选?: string[];
   /** 除了被管理员暂停其余都合格的人：转让框里只许灰着露这些（T-0384 审后改） */
   自动暂停可指定?: string[];
-  /** 企业版：在公海里、我是原负责人——领取按钮灰着，悬停说「原负责人不能领回」（lib/enterprise/pool-rules.ts） */
+  /** 企业版：在公海里、我是原负责人——领取按钮灰着，悬停说「原负责人不能领回」（lib/project-core/pool-rules.ts） */
   原负责人领不回?: boolean;
   /**
    * 公海回收站里的无效客户（P-公海-09）：系统管理员、回收站副手（本业务线，P-公海-07）在详情页也能「恢复」，同公海列表 P-界面-44。
@@ -321,7 +323,7 @@ export type RecordProps = {
   /** F-062：能改时待办「项目」行把下一步时刻存回去。不传 = 纯文字 */
   存下一步?: import("@/components/NextStepTimeButton").存下一步时间;
   /** 「跟进」菜单里「转让」用：转让原因字典 + 我是谁（同客户列表 useTransferConfirm） */
-  转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/enterprise/reason-text").原因门槛 };
+  转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/biz-core/reason-text").原因门槛 };
   /** 1212A-70c：转让框只列和这位客户同线的人（服务端算好的）；可选 = null 不筛，话 = 筛完没人的原因 */
   转让同线?: { 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> };
   /** T-1752：给了 = 转让框接手人别线时做「业务线确认」 */

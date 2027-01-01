@@ -12,7 +12,7 @@
  */
 
 import { 能力表 } from "./capability-data";
-import { 交接痕起键 } from "./enterprise/offboard-creator";
+import { 交接痕起键 } from "@/lib/offboard-creator";
 export const 能力键前缀 = "enterprise.cap.";
 /** 缓存最长用多久（毫秒），到了后台重读 */
 export const 兜底毫秒 = 3_000;

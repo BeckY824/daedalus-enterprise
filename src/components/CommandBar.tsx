@@ -1,7 +1,7 @@
 "use client";
 
 import { 页面没装 } from "@/lib/pack-keys";
-import { 项目视图地址 } from "@/lib/enterprise/project-view";
+import { 项目视图地址 } from "@/lib/project-view";
 import { useModifierKey } from "./Shortcut";
 import { 交给首页问 } from "@/lib/home-ask";
 
@@ -16,7 +16,7 @@ import { 换一位 } from "@/lib/roster";
 import { 公海入口 } from "@/lib/enterprise/nav";
 import { 没找到说法 } from "@/lib/cmdk";
 // 只引类型：搜索动作由 layout（服务端）当 prop 传进来，客户端包里不带服务端代码
-import type { 全局搜索结果, 搜到的一条 } from "@/app/(app)/global-search";
+import type { 全局搜索结果, 搜到的一条 } from "@/actions/global-search";
 import { usePathname } from "next/navigation";
 import { 读最近客户, 记最近客户, 详情页客户id } from "@/lib/recent-customers";
 import { 记一次使用 } from "@/lib/use-count-client";

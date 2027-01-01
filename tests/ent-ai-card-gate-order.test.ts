@@ -11,10 +11,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 对账 } from "@/lib/enterprise/credit";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 对账 } from "@/lib/biz-core/credit";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
-import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
+import { 清授权缓存 } from "@/lib/biz-core/credit-meter";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { beijingDay } from "@/lib/business-clock";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
@@ -34,8 +34,8 @@ vi.mock("@/lib/llm", () => ({
 }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人, name: "测试人", role: "SALES" }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/enterprise/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/view-as")>();
+vi.mock("@/lib/biz-core/view-as", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
   return { ...m, 视图外部拒: async () => (mocks.视图拒 ? { ok: false as const, error: "切换视图中不能生成" } : null) };
 });
 vi.mock("@/lib/business", async (原) => {

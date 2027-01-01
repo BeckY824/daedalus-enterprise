@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const 态 = vi.hoisted(() => ({ 开: false, 数据: null as unknown }));
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: () => 态.开 }));
-vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读组织: async () => ({}) }));
+vi.mock("@/lib/biz-core/org", async (原) => ({ ...(await 原<object>()), 读组织: async () => ({}) }));
 vi.mock("@/packs/coach/lib/script-roles", async (原) => ({ ...(await 原<object>()), 能进话术库: async () => false }));
 vi.mock("@/packs/coach/lib/recording-star", async (原) => ({ ...(await 原<object>()), 能进待确认: async () => false }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); } }));

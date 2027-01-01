@@ -1,17 +1,17 @@
 /** 发货单的通知：发给谁、怎么发（shipment-db.ts 用） */
 import { 查通知, 删通知们 } from "@/lib/pack-write/notice";
-import { 到卡 } from "@/lib/project/proof-card";
-import type { 组织 } from "@/lib/enterprise/org-core";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 到卡 } from "@/lib/biz-core/proof-card";
+import type { 组织 } from "@/lib/project-core/org-core";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
-import type { 指定人岗位 } from "@/lib/enterprise/finance-people-core";
+import type { 指定人岗位 } from "@/lib/biz-core/finance-people-core";
 import { notify } from "@/lib/enterprise/notify";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 名字是号码, 通知里的客户名 } from "@/lib/enterprise/notice-mask";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 名字是号码, 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import type { 项目 } from "@/packs/finance/lib/board/shipment-write";
-import { 发货卡落点, type 发货收 } from "@/lib/project/finance-board/states";
+import { 发货卡落点, type 发货收 } from "@/lib/biz-core/finance-states";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 import { 包库 } from "@/lib/pack-db";
 

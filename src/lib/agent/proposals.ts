@@ -11,18 +11,18 @@
  * 校验放在纯函数里，生成时和落库时各跑一遍——卡片上的值人能改，改完的同样不可信。
  */
 import { 解析相对日期 } from "./plan-relative-date";
-import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-time";
+import { 解析下一步时间, 补默认钟点 } from "@/lib/project-core/next-step-time";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES, GRADES } from "../constants";
 import { DEFAULT_BUSINESS, statusLabel, 签约叫, type BusinessConfig } from "../business-config";
 import { dayjs } from "../utils";
 import { 是币种, 金额 } from "../currency";
 import { 金额字带币, 币种对不上话 } from "../money-input";
-import { 有效线索节点, 建档不能过线索验证 } from "../project/stage-gates";
+import { 有效线索节点, 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";
 import { 是项目卡, buildProjectProposal, 项目卡缺, 描述项目卡, type 项目卡, type 项目卡Kind } from "./project-proposals";
-import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "../enterprise/customer-v2";
-import { 内置号码叫法 } from "../enterprise/dict-kinds"; import { 建档不收, 要手机号话 } from "../enterprise/at-name";
+import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "@/lib/biz-core/customer-v2";
+import { 内置号码叫法 } from "@/lib/biz-core/dict-kinds"; import { 建档不收, 要手机号话 } from "@/lib/at-name";
 import { 认出备注里的号码 } from "../enterprise/remark-numbers";
-import { 没国家认得出 } from "../enterprise/cn-place";
+import { 没国家认得出 } from "@/lib/biz-core/cn-place";
 import { 对得上的方式, 卡上编号 } from "../follow-method";
 import { hasVisibleText } from "../form-validation";
 import { 有规矩 } from "@/lib/house-rules";
@@ -109,7 +109,7 @@ type Base = {
   /** T-1361：服务端出卡时发的随机编号，确认时当「卡号」交回；老卡没有 */
   卡号?: string; /** 记了原样（T-1672），忽略时回报 */ 留样?: true;
   /** T-1431：原话段号和「刚记过」那句，服务端出卡时给 */
-  段号?: string; 记过?: string;
+  段号?: string; 行纹?: string[]; 段批?: string; 记过?: string;
 };
 
 export type Proposal =
@@ -228,7 +228,7 @@ export const 区域去处叫法: Record<区域去处, string> = { 客户: "客�
 export type 线索建档格 = { /** 市场判定（E-951）：卡上市场成员选的去向（终止 + 原因），原样交给建档向导（服务端按开关和市场成员认，不是大模型生成） */ 市场判定?: unknown; 分配方式?: number; ownerId?: string; 业务线?: string; 节点?: string; 下一步?: string; 区域去处?: 区域去处[];
   /** 原话里说的「分给谁」（模型原样给的名字，1E）：卡上按负责人候选认出唯一一位才预选指定分配 + 那一位（assign-line.ts 认分给），落库只认 分配方式 / ownerId */
   分给?: string;
-  /** 指定回复时间（11-17，选填）：卡上人选的两格，北京墙钟「YYYY-MM-DD HH:mm」（lib/project/time-fields.ts） */
+  /** 指定回复时间（11-17，选填）：卡上人选的两格，北京墙钟「YYYY-MM-DD HH:mm」（lib/project-core/time-fields.ts） */
   指定回复开始?: string; 指定回复结束?: string;
   /** 指定分配时间（11-17 PR3，选填）：卡上选「指定时间」时的北京墙钟；空 = 现在分配 */
   定时分配?: string;
@@ -311,11 +311,11 @@ function 收线索建档格(args: Record<string, unknown>): 线索建档格 {
 export type ProposalResult = { ok: true; proposal: Proposal } | { ok: false; error: string };
 
 import { parseDateInput } from "@/lib/date-input";
-import { 北京墙钟转时刻 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻 } from "@/lib/project-core/time-fields";
 import { 收金额 } from "./take-amount"; import { 改期标记 } from "./plan-order";
 import type { 改下一步标记 } from "./plan-to-project";
 import { 沟通不在将来 } from "./follow-not-future";
-import { 线索号码行, type 线索联系方式 } from "@/lib/enterprise/lead-contact-rows";
+import { 线索号码行, type 线索联系方式 } from "@/lib/biz-core/lead-contact-rows";
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 

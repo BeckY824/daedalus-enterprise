@@ -3,12 +3,12 @@
 /**
  * 「指定回复时间」两格（企业版，11-17）：开始、结束，各是日期 + 时刻（到分钟），填一个也行。
  * 建档向导、客户页新增项目（同一张向导）、首页 AI 新线索卡、项目资料卡就地改共用。
- * 值是北京墙钟「YYYY-MM-DD HH:mm」（lib/project/time-fields.ts；待客户方确认：问题 3 时区）。窄宽度两格自动折成两行，不横滚
+ * 值是北京墙钟「YYYY-MM-DD HH:mm」（lib/project-core/time-fields.ts；待客户方确认：问题 3 时区）。窄宽度两格自动折成两行，不横滚
  */
 import type { CSSProperties } from "react";
 import DatePicker from "@/components/BusinessDatePicker";
 import { dayjs } from "@/lib/utils";
-import { 录入时区叫法 } from "@/lib/project/time-fields";
+import { 录入时区叫法 } from "@/lib/project-core/time-fields";
 
 export type 回复两格 = { 开始: string | null; 结束: string | null };
 const 式 = "YYYY-MM-DD HH:mm";

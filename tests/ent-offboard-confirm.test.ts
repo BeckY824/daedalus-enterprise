@@ -38,8 +38,8 @@ vi.mock("@/lib/auth", async (原) => {
   (globalThis as unknown as { __谁: typeof 谁 }).__谁 = 谁;
   return { ...(await 原<object>()), requireUser: async () => 谁.getStore() ?? mocks.user, requireAdmin: async () => 谁.getStore() ?? mocks.user };
 });
-vi.mock("@/lib/offboard-move", async (原) => {
-  const m = await 原<typeof import("@/lib/offboard-move")>();
+vi.mock("@/lib/enterprise/offboard-move", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/offboard-move")>();
   return { ...m, 离职带走一批客户: async (...a: Parameters<typeof m.离职带走一批客户>) => { if (mocks.炸) throw new Error("带走一位炸了"); return m.离职带走一批客户(...a); } };
 });
 vi.mock("@/lib/enterprise/notice-sources", async (原) => {
@@ -88,8 +88,8 @@ import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 离职交接中的 } from "@/lib/enterprise/tri-state-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 待交接理由 } from "@/lib/biz-core/tri-state-quota";
 
 let 系统: string, 上级: string, 离职: string, 接手: string, 别的销售: string;
 let 号 = 0;
@@ -465,7 +465,7 @@ describe("不作废、挂起天数、恢复启用、三态", () => {
 
   it("设置里不加开关：规则表里没有交接确认的开关", async () => {
     const { readFile } = await import("node:fs/promises");
-    const rules = await readFile("src/lib/enterprise/rules.ts", "utf8");
+    const rules = await readFile("src/lib/biz-core/rules.ts", "utf8");
     expect(rules).not.toContain("handover_confirm");
   });
 });

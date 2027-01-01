@@ -20,11 +20,11 @@ vi.mock("@/packs/finance/lib/payment-fx-db", async (原) => ({
 import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 可标已开票键, 权限组织 } from "@/lib/biz-core/org";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
 import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
 import { 录赢单汇率, 重取赢单汇率, 补取赢单汇率 } from "@/packs/finance/lib/order-fx-db";
@@ -36,7 +36,7 @@ import { 项目口of } from "@/packs/project-steps";
 import { 包没装 } from "@/lib/packs-off";
 import { 遮日志底价 } from "@/packs/finance/lib/base-price-log-mask";
 import { TOOLS } from "@/lib/agent/tools";
-import { 没固定原因 } from "@/lib/project/settle-words";
+import { 没固定原因 } from "@/lib/project-core/settle-words";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 算提成, 算分档溢价, 溢价分档问题, 规整按人提成比例, 取提成比例, 分到每人, 默认提成比例, 两位, 看到的溢价of, 固定行说明, type 溢价档 } from "@/packs/finance/lib/commission";
 

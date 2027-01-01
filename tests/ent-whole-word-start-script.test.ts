@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { describe, it, expect } from "vitest";
-import { 整词起键 } from "@/lib/enterprise/tri-state-quota";
+import { 整词起键 } from "@/lib/biz-core/tri-state-quota";
 
 const 跑 = (库: string, ...额外: string[]) => {
   const r = spawnSync("npx", ["tsx", "scripts/ent-whole-word-start.ts", 库, ...额外], { encoding: "utf8" });

@@ -122,7 +122,7 @@ function ChangeRow({ projectId, c, 完, 撤了 }: { projectId: string; c: 变更
   const 超 = 文件 ? 超限说明(文件.name, 文件.size) : null;
   return (
     <div className="pc-row" data-testid="change-row">
-      <div><b>{c.kind}</b>{c.合同名 === c.kind || c.合同名.startsWith(`${c.kind} `) ? c.合同名.slice(c.kind.length) : ` · ${c.合同名}`} · {状态字[c.status] ?? c.status}</div>
+      <div><b>{c.kind}</b>{c.合同名 === c.kind || c.合同名.startsWith(`${c.kind} `) ? c.合同名.slice(c.kind.length) : ` · ${c.合同名}`} · {c.作废了 ? "财务同意了" : (状态字[c.status] ?? c.status)}</div>
       <div className="num">{c.旧 && <>{c.旧} → </>}{c.kind !== "作废" && c.kind !== "补充协议" ? c.新 : null}（{c.差}）</div>
       <div>{c.发起人} {时刻字(c.发起时间)} 发起：{c.原因}</div>
       {c.审人 && <div>{c.审人} 审过{c.审备注 ? `：${c.审备注}` : ""}</div>}

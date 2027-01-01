@@ -18,8 +18,8 @@ vi.mock("@/app/(app)/projects/[id]/load", async (o) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 注入授权读取 } from "@/lib/capability";
 import { 钟上见面提醒 } from "@/lib/enterprise/prebrief-push";
@@ -27,7 +27,7 @@ import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 const 基 = new Date(Date.now());
 const 分 = (n: number) => new Date(基.getTime() + n * 60_000);

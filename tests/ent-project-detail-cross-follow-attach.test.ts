@@ -18,10 +18,10 @@ vi.mock("@/lib/business", async (原) => {
 vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 

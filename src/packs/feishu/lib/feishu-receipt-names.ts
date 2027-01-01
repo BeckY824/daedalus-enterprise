@@ -2,8 +2,8 @@
 import { 读客户, 读沟通原文 } from "@/lib/pack-read";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 包库 } from "@/lib/pack-db";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 在公海的客户们, 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 在公海的客户们, 公海名打码 } from "@/lib/biz-core/phone-mask";
 
 const prisma = 包库("飞书");
 

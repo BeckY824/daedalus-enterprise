@@ -6,14 +6,14 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 const 关口 = vi.hoisted(() => ({ 开: null as boolean | null, 视图: false }));
 vi.mock("@/lib/enterprise/reply-overdue", async (原) => { const m = await 原<typeof import("@/lib/enterprise/reply-overdue")>(); return { ...m, 超时自动转开着: async () => 关口.开 ?? m.超时自动转开着() }; });
-vi.mock("@/lib/enterprise/view-as", async (原) => { const m = await 原<typeof import("@/lib/enterprise/view-as")>(); return { ...m, 视图中跳过: async () => 关口.视图 || m.视图中跳过() }; });
+vi.mock("@/lib/biz-core/view-as", async (原) => { const m = await 原<typeof import("@/lib/biz-core/view-as")>(); return { ...m, 视图中跳过: async () => 关口.视图 || m.视图中跳过() }; });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 改节点 } from "@/lib/project/db";
 import { 销售初判, 市场复核, 读线索验证 } from "@/lib/project/lead-verify";
-import { 验证时限扫一遍 } from "@/lib/project/lead-verify-timeout";
+import { 验证时限扫一遍 } from "@/lib/flows/lead-verify-timeout";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 终止项目进程, 改项目节点 } from "@/app/(app)/projects/actions";
 

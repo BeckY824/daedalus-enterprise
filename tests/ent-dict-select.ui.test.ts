@@ -1,4 +1,5 @@
 /** 企业版字典下拉（10-27 批注，components/DictSelect.tsx）：能搜；选「其他」出一个必填框，给出去的是「其他：xxx」；外面清空跟着清 */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, it, expect } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -29,7 +30,7 @@ it("搜索、选其他要写、外面清空跟着清", async () => {
   // 选其他：多一个框，没写给出去的是「其他」
   await page.keyboard.press("Escape");
   await 框.fill("其他");
-  await page.locator(".ant-select-item-option", { hasText: "其他" }).click();
+  await 选到(page, 框, "其他");
   await expect.poll(() => page.locator("#out").textContent()).toBe("其他");
   const 写 = page.getByLabel("回收原因：其他的具体内容");
   await 写.fill("客户搬家");

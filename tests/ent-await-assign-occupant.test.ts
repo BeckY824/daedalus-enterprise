@@ -15,15 +15,15 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 销售初判, 读线索验证 } from "@/lib/project/lead-verify";
-import { 改节点, 改项目, 终止进程, 删项目, 记项目沟通 } from "@/lib/project/db";
+import { 改节点, 改项目, 终止进程, 记项目沟通 } from "@/lib/project/db"; import { 删项目 } from "@/lib/flows/delete-project-flow";
 import dayjs from "dayjs";
 import { 先过审核话 } from "@/lib/project/handover";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 待分配不能动 } from "@/lib/enterprise/await-assign";
-import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
@@ -144,7 +144,7 @@ describe("待分配期间占位的建的人：不能记沟通、不能转让 / �
   });
 
   it("客户页记沟通：选了待分配项目被拒；没选项目（只剩这一个）也说待分配；库里不新增沟通行", async () => {
-    const { 核沟通项目, 定沟通挂哪个项目, 可记沟通项目们 } = await import("@/lib/project/follow-needs-project");
+    const { 核沟通项目, 定沟通挂哪个项目, 可记沟通项目们 } = await import("@/lib/biz-core/follow-needs-project");
     const id = await 待分配线索();
     const 客户id = (await 项(id)).customerId;
     expect((await 可记沟通项目们(销售, 客户id)).可记).toEqual([]);
@@ -158,15 +158,15 @@ describe("待分配期间占位的建的人：不能记沟通、不能转让 / �
   });
 
   it("能转让项目 / 能往项目记沟通 对占位的人为假，对不占位的人照旧", async () => {
-    const { 能转让项目 } = await import("@/lib/enterprise/permissions");
-    const { 能往项目记沟通 } = await import("@/lib/project/follow-needs-project");
-    const { 权限组织 } = await import("@/lib/enterprise/org");
+    const { 能转让项目 } = await import("@/lib/biz-core/permissions");
+    const { 能往项目记沟通 } = await import("@/lib/biz-core/follow-needs-project");
+    const { 权限组织 } = await import("@/lib/biz-core/org");
     const org = await 权限组织();
     const 待 = { ownerId: 销售.id, awaitAssignAt: new Date(), pooledAt: null };
     const 正常 = { ownerId: 销售.id, awaitAssignAt: null, pooledAt: null };
     expect(能转让项目(销售, 待, org)).toBe(false);
     // 放回公海口径没挡占位人（保持 29M 前，放回即清待分配）
-    expect((await import("@/lib/enterprise/permissions")).能放回公海(销售, 待, org)).toBe(true);
+    expect((await import("@/lib/biz-core/permissions")).能放回公海(销售, 待, org)).toBe(true);
     expect(能往项目记沟通(销售, 待, org, null)).toBe(false);
     expect(能转让项目(销售, 正常, org)).toBe(true);
     expect(能往项目记沟通(销售, 正常, org, null)).toBe(true);

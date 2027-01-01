@@ -14,7 +14,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { fmtDateTime } from "@/lib/utils";
 import { 撤回客户合并申请, 处理客户合并申请, type 合并申请一条 } from "../merge-actions";
-import { 凭叫法, 等待工作日, 撤回天数, 拒绝原因上限, 看别人视角话 } from "../merge-request-words";
+import { 凭叫法, 等待工作日, 撤回天数, 拒绝原因上限, 看别人视角话 } from "@/lib/enterprise/merge-request-words";
 import "../merge.css";
 import { WhyOff } from "@/components/SchemeC";
 
@@ -44,8 +44,8 @@ const 状态色: Record<string, string> = { 待同意: "orange", 执行中: "blu
 type 带显示 = 合并申请一条 & { 显示状态?: string };
 const 显示状态 = (r: 带显示) => r.显示状态 ?? r.状态;
 
-/** 一位同意人：「张三 同意」「李四 待同意」「王五 拒绝：原因」 */
-const 同意人话 = (x: 合并申请一条["同意人"][number]) => `${x.名} ${x.状态}${x.状态 === "拒绝" && x.一句 ? `：${x.一句}` : ""}`;
+/** 一位同意人：「张三 同意」「张三 同意：附的一句」「李四 待同意」「王五 拒绝：原因」 */
+const 同意人话 = (x: 合并申请一条["同意人"][number]) => `${x.名} ${x.状态}${x.一句 && (x.状态 === "拒绝" || x.状态 === "同意") ? `：${x.一句}` : ""}`;
 
 /** 我为什么要同意：「并进来那家的客户负责人；2 个项目：项目一、项目二」 */
 export function 我的身份话(r: 合并申请一条, 我: string): string {

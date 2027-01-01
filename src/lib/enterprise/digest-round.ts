@@ -12,7 +12,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { notify, 挂后台推, type 通知 } from "./notify";
 import { 推通知们, 推汇总 } from "@/packs/push";
 import { 推送先后 } from "./notice-kinds";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 
 /** 汇总里最多列几项 */
 export const 汇总列几项 = 5;

@@ -1,5 +1,5 @@
 /**
- * 企业版节点必填 + 自动推进（D-37，lib/project/required.ts + lib/project/db.ts 按必填推进）。
+ * 企业版节点必填 + 自动推进（D-37，lib/biz-core/required.ts + lib/project/db.ts 按必填推进）。
  *   - 填齐了自动往前推一步、留一行节点变更（理由写自动推进）；一次只推一格（客户 11-19 定稿），下一个节点也齐了等下次保存再推
  *   - 没齐照样能保存，只是不推；退回来的节点不自动推
  *   - 配了必填的节点，缺着必填谁手动往前推都被拦（列还差；客户 11-19 定稿全员统一，销售管理、系统管理员也不例外）；往后退照旧
@@ -12,7 +12,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改节点, 改项目, 记项目沟通, 勾交付, 客户项目按必填推进, 自动推进理由, 只有负责人改进程 } from "@/lib/project/db";
-import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";

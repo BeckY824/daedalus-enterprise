@@ -1,6 +1,6 @@
 "use client";
 
-import { 理由上限, 缺无效理由话 } from "@/lib/enterprise/reject-reason";
+import { 理由上限, 缺无效理由话 } from "@/lib/biz-core/reject-reason";
 import { RightOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -10,8 +10,8 @@ import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Modal, Space, Tag } from "antd";
 import { fmtDate, smartTime } from "@/lib/utils";
-import { 原因上限 } from "@/lib/project/nodes";
-import { 步叫法 as 步名 } from "@/lib/project/lead-verify-words";
+import { 原因上限 } from "@/lib/project-core/nodes";
+import { 步叫法 as 步名 } from "@/lib/project-core/lead-verify-words";
 import ProxyJudgeRow, { type 代判区 } from "./ProxyJudgeRow";
 import { 市场复核Action, 总管理终判Action } from "./actions";
 import { showUndo } from "@/components/UndoBar";

@@ -2,17 +2,18 @@
 
 /**
  * 团队版项目模式 1a 的写（2026-10-23，D-31）。开关关着时每个动作都直接拦，一行不写。
- * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
+ * 规矩在 lib/project-core/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
-import { 自己负责的项目 } from "@/lib/enterprise/own-project-follow";
+import { 自己负责的项目 } from "@/lib/biz-core/own-project-follow";
 import { 二次新建挡号码, 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 额度话 } from "@/lib/enterprise/release-cap"; import { 单条退回预告 } from "@/lib/enterprise/return-judge"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
+import { 额度话 } from "@/lib/enterprise/release-cap"; import { 单条退回预告 } from "@/lib/enterprise/return-judge"; import { 公海码换回, 打码不能存话 } from "@/lib/biz-core/pool-mask-restore";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
-import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
-import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话, 看不到客户改不了, 看不到客户改不了话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 带出下一步, 下一步版of } from "@/lib/enterprise/follow-next-step";
+import { 核换公司, 去掉带走的号, 沿用换公司, 换公司变了, 换后姓名 } from "@/lib/enterprise/change-company";
+import { 能往项目记沟通, 核售后回访 } from "@/lib/biz-core/follow-needs-project"; import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
+import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话, 看不到客户改不了, 看不到客户改不了话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 带出下一步, 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { 留记of, 改前留下同事的, type 被顶的下一步 } from "@/lib/project/next-step-clash";
 import { 撞上话 } from "@/lib/project/next-step-clash-note";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -26,105 +27,107 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 空值符 } from "@/lib/empty-value";
-import { 不算沟通的类型, type 沟通附件 } from "@/lib/enterprise/tri-state-quota";
-import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 不算沟通的类型, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
+import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { beijingDay } from "@/lib/business-clock";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 只读客户, 只读话, 看全部, 读的我 } from "@/lib/team-scope";
-import { 验号码, 号码类型叫法 } from "@/lib/enterprise/contact-format";
+import { 验号码, 号码类型叫法 } from "@/lib/biz-core/contact-format";
 import { 公海话按角色 } from "@/lib/enterprise/pool-say";
-import { 验联系人号码, 企业号码查重, 全公司查号, 撞号结论, 记号码, 联系人号码撞了, 库类型到号码类型, 一行号全公司查, type 联系人的号, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
+import { 验联系人号码, 企业号码查重, 全公司查号, 撞号结论, 记号码, 联系人号码撞了, 库类型到号码类型, type 联系人的号, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
 import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
-import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
-import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
+import { 验联系人号码们, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
+import { 每人最多号码 } from "@/lib/biz-core/customer-v2";
 import type { Prisma } from "@/generated/prisma";
-import { 登记接着建, 记已判负责人, 记会分出去, 记联系人带号, 记接着号们, 记接着联系人名们 } from "@/lib/project/hook";
+import { 登记接着建, 记已判负责人, 记会分出去, 记联系人带号, 记接着号们, 记接着联系人名们 } from "@/lib/project-core/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止, 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
-import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
-import { 记卡记号, 记分配完, 带分配 } from "@/lib/enterprise/ai-card-once";
+import { 合成建档提示, 判不合格 } from "@/lib/biz-core/market-judge-core";
+import { 记卡记号, 记分配完, 带分配 } from "@/lib/biz-core/ai-card-once";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
 import { hasVisibleText } from "@/lib/form-validation";
+import { 别的号撞了, 记别的号行 } from "@/lib/enterprise/wizard-numbers";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint"; import { 核客户名 } from "@/lib/enterprise/customer-name-rule";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
-import { 补潜客培育 } from "@/lib/project/nurture";
-import { 新项目起点 } from "@/lib/project/first-node-db";
+import { 补潜客培育 } from "@/lib/biz-core/nurture";
+import { 新项目起点 } from "@/lib/biz-core/first-node-db";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
-import { 项目变了 } from "@/lib/enterprise/assign-write";
-import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
-import { 带待办勾 } from "@/lib/project/carry-tasks";
-import { 改沟通的下一步, 设出下一步的沟通, type 下一步痕 } from "@/lib/project/follow-next-step-write";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
+import { 项目变了 } from "@/lib/biz-core/assign-write";
+import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
+import { 带待办勾 } from "@/lib/biz-core/carry-tasks";
+import { 改沟通的下一步, 设出下一步的沟通, type 下一步痕 } from "@/lib/project-core/follow-next-step-write";
 import { 项目动作口, type 结算填入, type 判定选择 } from "@/packs/project-actions";
 import { 项目口 } from "@/packs/project-steps";
 import { 切金额待核 } from "@/lib/project/amount-pending";
-import { 核无效原因附件, 要附件佐证, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
+import { 核无效原因附件, 要附件佐证, 凭证附件编号 } from "@/lib/biz-core/invalid-attach-gate";
 import { 说撞车 } from "@/lib/project/edit-seen-db";
-import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 申请入组, 批入组申请, 撤回入组申请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
-import { 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
+import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 申请入组, 批入组申请, 撤回入组申请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 记项目沟通, 超时预览, 公海超时收回, type 交付项 } from "@/lib/project/db"; import { 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进 } from "@/lib/biz-core/reclaim-day"; import { 删项目 } from "@/lib/flows/delete-project-flow"; import { 能管项目, 能改项目下一步时间 } from "@/lib/biz-core/project-can"; import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
+import { 写前核上限, 整批超上限 } from "@/lib/project-core/db";
+import { 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project-core/org-rules";
 import { 冷项目新口径开着 } from "@/lib/enterprise/cold-days";
-import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff"; import { 回复留痕 } from "@/lib/project/reply-audit";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff"; import { 回复留痕 } from "@/lib/project-core/reply-audit";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 规则表of, type 看到的规则 } from "@/lib/project/org-rules-merge"; import { 合着存组织规则, 试算组织规则 } from "@/lib/project/org-rules-save";
-import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
+import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz-core/pool-word";
 import { 能力, 能力表 } from "@/lib/capability";
-import { 不能新建项目话, 只看换话 } from "@/lib/enterprise/permissions";
-import { 是历史成交无合同 } from "@/lib/project/system-created";
+import { 不能新建项目话, 只看换话 } from "@/lib/biz-core/permissions";
+import { 是历史成交无合同 } from "@/lib/project-core/system-created";
 import { 补填留痕类 } from "@/lib/project/history-deal-fill";
-import { 挡改设置, 读改权限, 能改时限的节点, type 设置项名 } from "@/lib/enterprise/edit-perm";
-import { 读组织, 权限组织 } from "@/lib/enterprise/org";
+import { 挡改设置, 读改权限, 能改时限的节点, type 设置项名 } from "@/lib/biz-core/edit-perm";
+import { 读组织, 权限组织 } from "@/lib/biz-core/org";
 import { 新数据渠道不行, 落到渠道 } from "@/lib/enterprise/channel-main";
-import { 是主渠道入口 } from "@/lib/enterprise/channel-main-core";
-import { 认渠道触点, 渠道触点们, 新建来源还差 } from "@/lib/enterprise/touchpoint";
+import { 是主渠道入口 } from "@/lib/biz-core/channel-main-core";
+import { 认渠道触点, 渠道触点们, 新建来源还差 } from "@/lib/biz-core/touchpoint";
 import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new";
-import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
-import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
+import { 客户跨线问题 } from "@/lib/biz-core/owner-same-line";
+import { 会分出去, 标签相反话 } from "@/lib/biz-core/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
-import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
-import { 超时回收日, 超时起点, 节点超时天数, 计时起点, 记沟通要下一步时间 } from "@/lib/project/timeout";
-import { 项目按必填走, 节点推进管, 按必填走, 是占位值, 还差 as 必填还差, 必填叫法 } from "@/lib/project/required";
-import { 是导入项目 } from "@/lib/project/imported-db";
-import { 字典of, 是交付 } from "@/lib/project/stage-dict";
+import { 市场分配进线索验证 } from "@/lib/biz-core/market-assign-node";
+import { 超时回收日, 超时起点, 节点超时天数, 计时起点, 记沟通要下一步时间 } from "@/lib/project-core/timeout";
+import { 项目按必填走, 节点推进管, 按必填走, 是占位值, 还差 as 必填还差, 必填叫法 } from "@/lib/biz-core/required";
+import { 是导入项目 } from "@/lib/project-core/imported-db";
+import { 字典of, 是交付 } from "@/lib/project-core/stage-dict";
 import type { 回收预演底子 } from "@/lib/enterprise/recycle-text";
-import { 要写原因, 改节点问题, 本套位置, 节点序号, 是往前推, 下一步, type 位置 } from "@/lib/project/nodes"; import { 下一步墙钟 } from "@/lib/project/next-step-time";
-import { 记必填拦截, 认入口 } from "@/lib/project/required-block"; import { 计整次 } from "@/lib/project/step-timing";
-import { 企业版推进关, 缺本节点沟通 } from "@/lib/project/stage-gates";
+import { 要写原因, 改节点问题, 本套位置, 节点序号, 是往前推, 下一步, type 位置 } from "@/lib/project-core/nodes"; import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
+import { 记必填拦截, 认入口 } from "@/lib/biz-core/required-block"; import { 计整次 } from "@/lib/biz-core/step-timing";
+import { 企业版推进关, 缺本节点沟通 } from "@/lib/biz-core/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 判MQL, MQL合格去, MQL不合格去 } from "@/lib/project/mql";
 import { 创建人代判, type 验证钟步, type 代判选 } from "@/lib/project/lead-verify-creator";
 import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 撤回验证, type 初判, type 谁 as 验证谁 } from "@/lib/project/lead-verify";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 入组申请结果通知, 邀请被拒通知, 原因和附, 组员说法 } from "@/lib/enterprise/notice-invite-answer";
 import { 改送市场复核 } from "@/lib/project/lead-verify-terminate";
 import { saveCustomer, type CustomerInput } from "../customers/actions";
 import { saveFollowUp, deleteFollowUp } from "../customers/[id]/actions";
 import { scheduleValue, calendarDay } from "@/lib/schedule-date";
-import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/project/after-create-assign";
-import { 认业务线, 业务线必填 } from "@/lib/enterprise/assign-line";
-import { 按区域分配of, 默认分配方向, 认分配方向, type 分配方向, type 定线号 } from "@/lib/enterprise/customer-region";
+import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/flows/after-create-assign";
+import { 认业务线, 业务线必填 } from "@/lib/biz-core/assign-line";
+import { 按区域分配of, 默认分配方向, 认分配方向, type 分配方向, type 定线号 } from "@/lib/biz-core/customer-region";
 import { 本人线of } from "@/lib/enterprise/assign-direction-db";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
-import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/enterprise/dict";
+import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/biz-core/dict";
 import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
-import { 合无效原因 } from "@/lib/project/end-reason";
+import { 合无效原因 } from "@/lib/flows/end-reason";
 import { 挂项目单 } from "@/lib/project/handover";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
-import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
-import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
+import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/biz-core/blocker";
+import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project-core/blocker-rules";
 import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
-import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue"; import { 备没联系上, 读没联系上, type 没联系上入参 } from "@/lib/enterprise/no-reach-save"; import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
-import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow"; import { 只有原文话 } from "@/lib/follow-attach-kind"; import { 带号记沟通 } from "@/lib/enterprise/submit-follow";
+import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue"; import { 备没联系上, 读没联系上, type 没联系上入参 } from "@/lib/enterprise/no-reach-save"; import { 记表单结果 } from "@/lib/enterprise/ai-draft-keep"; import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core"; import { 挡缺手机号 } from "@/lib/biz-core/wa-need-phone";
+import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow"; import { 只有原文话 } from "@/lib/enterprise/follow-attach-kind"; import { 带号记沟通 } from "@/lib/enterprise/submit-follow";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码还原 } from "@/lib/name-phone"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 项目链接们 } from "@/lib/biz-core/project-links"; import { 名字打码还原 } from "@/lib/name-phone"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 邀请办结, 入组办结, 认领办结, 下一步办结 } from "@/lib/enterprise/notice-settle"; import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 const 没开 = { ok: false as const, error: 项目模式没开提示 };
@@ -140,7 +143,7 @@ function 刷新项目(projectId?: string, customerId?: string) {
 }
 
 /** 要传附件：弹窗里给首条沟通挑了截图 / 附件（11-18）。交了 true 才回一张附件票（lib/enterprise/first-follow-ticket.ts），建好由浏览器凭票接着传 */
-export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 首条沟通挑的附件类型（附件建好后才传，不算有效沟通的判断要带上） */ 附件摘要?: 沟通附件; /** 首页 AI 线索卡交 true：卡上已让人勾过区域去处，项目所在地没勾就不跟客户国家走（T-0251） */ 卡上已选区域?: true; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
+export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 换公司带联系人（T-1335）：原联系人从这家老客户挪过来，不新建 */ 换公司?: { 原客户id: string }; /** 首条沟通挑的附件类型（附件建好后才传，不算有效沟通的判断要带上） */ 附件摘要?: 沟通附件; /** 首页 AI 线索卡交 true：卡上已让人勾过区域去处，项目所在地没勾就不跟客户国家走（T-0251） */ 卡上已选区域?: true; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
 
 /**
  * 同一号码 30 天内第二次新建（E-850 v1）：拦下，转新建人直属上级审批（24 小时没处理转总管理）；批准后同一人同一号码 30 天内可重新提交。
@@ -290,7 +293,8 @@ export async function 建档向导(输入: 建档向导输入) {
       if (到点不行) return { ok: false as const, error: 到点不行 };
     }
     // 「指定分配 + 指定时间」先建在我名下、到点给 定时.接手人：业务线定好了，同样先核方向（P-转-26，11-20 审查）
-    if (有规矩("项目") && 定时?.接手人) {
+    const 企 = 有规矩("项目");
+    if (企 && 定时?.接手人) {
       const 方向不符 = await 新建指定方向挡(me, await 读组织(), 定时.接手人, 好.企业?.业务线);
       if (方向不符) return { ok: false as const, error: 方向不符 };
       const 跨线 = await 新建跨线问题(me.id, 定时.接手人, 好.企业?.业务线); // 1212A-70：不跨业务线当负责人（指定时间的接手人）
@@ -325,7 +329,9 @@ export async function 建档向导(输入: 建档向导输入) {
       和第一步选了号码类型的那个号同一套；事务里再比一次（查完再写），建好后记进联系方式子表、挂在这位联系人上。
       开关关着不走：联系人的号和原来一样不查
     */
-    const 企 = 有规矩("项目");
+    const 换 = 输入.换公司 ? await 核换公司(me, 输入.换公司.原客户id, { 企业号码: input.客户.企业号码, phone: input.联系人?.phone }, 输入) : null;
+    if (换 && !换.ok) return { ok: false as const, error: 换.error };
+    const 带走 = (键: string) => !!换?.号键们.has(键); // 跟着联系人过去的号，下面的查重都跳过
     const 第一步 = 企 && input.客户.企业号码 ? 验号码(input.客户.企业号码.类型, input.客户.企业号码.值) : null;
     const 联号 = 企 ? 验联系人号码(好.联系人, 第一步?.ok ? 第一步 : null) : [];
     if ("error" in 联号) return { ok: false as const, error: 联号.error };
@@ -333,16 +339,16 @@ export async function 建档向导(输入: 建档向导输入) {
     const 号码行 = 企 ? await 并号码行(input.联系人?.号码们, 联号, 第一步?.ok ? 第一步 : null) : null;
     if (号码行 && "error" in 号码行) return { ok: false as const, error: 号码行.error };
     const 别的号行 = 号码行?.别的 ?? [];
-    const 别撞 = await 别的号撞了(别的号行, me.id);
+    const 别撞 = await 别的号撞了(别的号行.filter((行) => !带走(行.numberKey)), me.id);
     if (别撞) return { ok: false as const, error: 别撞 };
     // 撞到有人在跟的客户：这次录的写进现有项目（同号再次录入），不建；公海、占位、停用的照原来的提示拦
     const 同号录入 = { 入口: "手工建档", 渠道id: input.客户.channelId, 内容: 好.跟进.content };
-    if (第一步?.ok) {
+    if (第一步?.ok && !带走(第一步.键)) {
       const 结论 = await 企业号码查重(prisma, 第一步, me.id, await 读的我(defaultClient));
       const 协同 = 结论.状态 !== "首次录入" ? await 同号再次录入(me, 第一步, 同号录入) : null;
       if (协同?.走) return { ok: false as const, error: 协同.反馈, 同号协同: true as const };
     }
-    const 要查 = 联号.filter((号) => !号.同第一步);
+    const 要查 = 联号.filter((号) => !号.同第一步 && !带走(号.键));
     for (const 号 of 要查) {
       const 结论 = await 企业号码查重(prisma, 号, me.id, await 读的我(defaultClient));
       if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 号.类型, 号.值, 号.键), 号.值))) {
@@ -354,7 +360,7 @@ export async function 建档向导(输入: 建档向导输入) {
 
     const 缺号 = await 挡缺手机号({ 沟通: 好.跟进, 记录人: me.id, 新项目: { bizLine: 好.企业?.业务线, ownerId: 好.项目.ownerId }, 新号们: 向导新号们(input) }); if (缺号) return 缺号; const 自建 = 分配 && 过渡建(分配.i, 定时) ? null : await 自建不接收问题(me.id, 好.项目.ownerId); if (自建) return { ok: false as const, error: 自建 };
     const 建了: Partial<建好的> = {};
-    const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node);
+    const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node, 换 ? 沿用换公司(me, 换, 好.联系人) : undefined);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
     const 状态开 = 企 && (await 客户状态自动());
     const 线组织 = 转客户 ? await 读组织() : null; // 1212A-70i：组织在事务外读好传入
@@ -384,13 +390,13 @@ export async function 建档向导(输入: 建档向导输入) {
       // 市场指定给销售：刚建的项目停在潜客培育的进线索验证（审核 11-18，market-assign-node.ts）
       if (转客户) await 市场分配进线索验证(tx, [建了.projectId], 好.项目.ownerId, me.id);
       for (const 号 of 联号) await 记号码(tx, { 刚建的: customerId }, 建了.contactId ?? null, 号);
-      await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
+      await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行, 换?.联系人.id);
       await 跟着项目重算(tx, 状态开, [customerId]);
     }));
     if (分出去) 记会分出去(接着);
     记已判负责人(接着); // 上面已按最终负责人判过接收（指定看那位、留自己看自己、过渡建不判）；客户那一步不再按自建重判
     // 联系人带着号：第一行可以空着（M-必填-01 任一联系方式；只有座机这类占不了企业号码的号也能建）。第一行的号建好也记到主要联系人（saveCustomer，E-260）
-    if (号码行?.有) 记联系人带号(接着);
+    if (号码行?.有 || 换) 记联系人带号(接着);
     记接着号们(接着, 向导号字们(input)); 记接着联系人名们(接着, [好.联系人.name]);
     let r: Awaited<ReturnType<typeof saveCustomer>>;
     try {
@@ -403,17 +409,18 @@ export async function 建档向导(输入: 建档向导输入) {
       // 企业版指定给别人：项目归接手人，客户不跟着改（P-转-03，三处同一条）。总管理不走 新建只给自己，这里统一落到建的人
       const 客户负责人 = 企 && 好.项目.ownerId !== me.id ? { salesOwnerId: me.id } : {};
       // 项目分配（新建客户给市场成员的那一格，11-18）只给只建客户用：带项目的分配方式在 项目.分配方式，这里不认客户上交的
-      r = await saveCustomer({ ...input.客户, ...客户线, ...客户负责人, 项目分配: undefined, id: undefined, updatedAt: null, base: null }, 接着, input.向导页 ? 入口建档向导 : undefined);
+      r = await saveCustomer({ ...(换 ? 去掉带走的号(input.客户, 换.号键们) : input.客户), ...客户线, ...客户负责人, 项目分配: undefined, id: undefined, updatedAt: null, base: null }, 接着, input.向导页 ? 入口建档向导 : undefined);
     } catch (e) {
       if (e instanceof 整批超上限) return { ok: false as const, error: e.话 };
+      if (e instanceof 换公司变了) return { ok: false as const, error: e.message };
       if (!(e instanceof 联系人号码撞了)) throw e;
       return { ok: false as const, error: `${e.格}：${await 公海话按角色((await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示, me, { 类型: "手机号", 值: e.号值 ?? "" })}` };
     }
     if (!r.ok) return r;
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: 建了.projectId,
-      summary: `建档：新建项目「${好.项目.name}」（负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}），连同主要联系人「${好.联系人.name || "—"}」和首条跟进`,
-      detail: { 项目: 好.项目.name, 负责人: 负责人.name, 金额: 好.项目.amount, 币种: 好.项目.currency, 联系人: 好.联系人.name, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目?.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...带出下一步(建了.projectId, 好.跟进) },
+      summary: `建档：新建项目「${好.项目.name}」（负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}），连同主要联系人「${(换 && 换后姓名(换.联系人.name, 好.联系人.name)) || 换?.联系人.name || 好.联系人.name || "—"}」和首条跟进`,
+      detail: { 项目: 好.项目.name, 负责人: 负责人.name, 金额: 好.项目.amount, 币种: 好.项目.currency, 联系人: (换 && 换后姓名(换.联系人.name, 好.联系人.name)) || (换?.联系人.name ?? 好.联系人.name), ...(换 ? { 换公司原客户: 换.原.日志名, ...(换后姓名(换.联系人.name, 好.联系人.name) ? { 联系人原名: 换.联系人.name } : {}) } : {}), ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目?.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...带出下一步(建了.projectId, 好.跟进) },
     });
     // 首条跟进记在潜客培育上：配的必填建档时就齐了的，接着往前推。
     // 客户是刚建的、名下只有这一个项目；指定给了别人时在我这儿已只读，放开范围，不然推进被拦、静默跳过
@@ -505,26 +512,6 @@ async function 并号码行(行们: 向导联系人["号码们"], 联号: 联系
   if (联号.length + 别的.length + 第一行另算 > 每人最多号码) return { error: `一位联系人最多记 ${每人最多号码} 个号码` };
   return { 别的, 有: 验.行们.length > 0 };
 }
-/**
- * 别的类型的号（座机、WhatsApp、传真、Telegram、自定的）也全公司查重（11-17）：座机、WhatsApp 和手机共用号键，
- * 撞了客户电话、联系人、子表里的同号都算；在用的撞了说首条那位（同第一行号码的提示）。没撞回 null
- */
-async function 别的号撞了(行们: readonly 验好的行[], 我: string): Promise<string | null> {
-  if (!行们.length) return null;
-  const 表 = await 号码种类表();
-  for (const 行 of 行们) {
-    const ids = await 一行号全公司查(prisma, 行);
-    const 论 = ids.length && !(await 撞的都点过否(prisma, 我, ids, 行.value)) ? await 撞号结论(prisma, ids, 我, await 读的我(defaultClient), 行.value) : null;
-    if (论 && 论.状态 !== "首次录入") return `联系人${种类叫法(表, 行.kind)}：${await 公海话按角色(论.提示, { id: 我 }, { 类型: 行.kind, 值: 行.value, 键: 行.numberKey })}`;
-  }
-  return null;
-}
-async function 记别的号行(tx: Prisma.TransactionClient, customerId: string, contactId: string | null, 行们: readonly 验好的行[]) {
-  for (const 行 of 行们) {
-    await tx.contactMethod.create({ data: { customerId, contactId, kind: 行.kind, value: 行.value, numberKey: 行.numberKey, formatStatus: "ok", region: 行.region } });
-  }
-}
-
 async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输入: 只建客户输入) {
   const 企 = 有规矩("项目");
   let 客户 = 输入.客户;
@@ -552,6 +539,9 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   const 好 = 规整只建客户({ 联系人: 输入.联系人, 跟进: 认 ?? undefined }, new Date(), 企);
   if ("error" in 好) return { ok: false as const, error: 好.error };
 
+  const 换 = 输入.换公司 ? await 核换公司(me, 输入.换公司.原客户id, { 企业号码: 客户.企业号码, phone: 输入.联系人?.phone }, 输入) : null;
+  if (换 && !换.ok) return { ok: false as const, error: 换.error };
+  const 带走 = (键: string) => !!换?.号键们.has(键); // 带过去的号本来就在老客户名下：下面的查重都跳过
   // 号码：第一步那个号、联系人的号按类型验格式、全公司查重（同建档）；撞到有人在跟的走同号再次录入，不建
   const 第一步 = 企 && 客户.企业号码 ? 验号码(客户.企业号码.类型, 客户.企业号码.值) : null;
   const 联号 = 企 ? 验联系人号码(好.联系人, 第一步?.ok ? 第一步 : null) : [];
@@ -559,15 +549,15 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   const 号码行 = 企 ? await 并号码行(输入.联系人?.号码们, 联号, 第一步?.ok ? 第一步 : null) : null;
   if (号码行 && "error" in 号码行) return { ok: false as const, error: 号码行.error };
   const 别的号行 = 号码行?.别的 ?? [];
-  const 别撞 = await 别的号撞了(别的号行, me.id);
+  const 别撞 = await 别的号撞了(别的号行.filter((行) => !带走(行.numberKey)), me.id);
   if (别撞) return { ok: false as const, error: 别撞 };
   const 同号录入 = { 入口: "手工建档", 渠道id: 客户.channelId, 内容: 好.跟进.content };
-  if (第一步?.ok) {
+  if (第一步?.ok && !带走(第一步.键)) {
     const 结论 = await 企业号码查重(prisma, 第一步, me.id, await 读的我(defaultClient));
     const 协同 = 结论.状态 !== "首次录入" ? await 同号再次录入(me, 第一步, 同号录入) : null;
     if (协同?.走) return { ok: false as const, error: 协同.反馈, 同号协同: true as const };
   }
-  const 要查 = 联号.filter((号) => !号.同第一步);
+  const 要查 = 联号.filter((号) => !号.同第一步 && !带走(号.键));
   for (const 号 of 要查) {
     const 结论 = await 企业号码查重(prisma, 号, me.id, await 读的我(defaultClient));
     if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 号.类型, 号.值, 号.键), 号.值))) {
@@ -579,7 +569,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
 
   const 缺号 = await 挡缺手机号({ 沟通: 好.跟进, 记录人: me.id, 新项目: { bizLine: 认业务线(客户.企业资料?.bizLine), ownerId: String(客户.salesOwnerId || me.id) }, 新号们: 向导新号们({ 客户, 联系人: 输入.联系人! }) }); if (缺号) return 缺号; const 自建 = 客户.项目分配 ? null : await 自建不接收问题(me.id, String(客户.salesOwnerId || me.id)); if (自建) return { ok: false as const, error: 自建 };
   const 建了: Partial<建好的客户> = {};
-  const 建 = 只建客户接着建(me, 好, 建了, 清历史隐藏标记, 补潜客培育, 记重复标记);
+  const 建 = 只建客户接着建(me, 好, 建了, 清历史隐藏标记, 补潜客培育, 记重复标记, 换 ? 沿用换公司(me, 换, 好.联系人) : undefined);
   // 只写刚建的这个客户和它名下的东西，放开范围（同建档：负责人不是我时客户一建好在我这儿可能是只读的）
   const 接着 = 登记接着建((tx, customerId) => 看全部(async () => {
     for (const 号 of 要查) {
@@ -588,24 +578,25 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     }
     await 建(tx, customerId);
     for (const 号 of 联号) await 记号码(tx, { 刚建的: customerId }, 建了.contactId ?? null, 号);
-    await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
+    await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行, 换?.联系人.id);
   }));
-  if (号码行?.有) 记联系人带号(接着);
+  if (号码行?.有 || 换) 记联系人带号(接着);
   记接着号们(接着, 向导号字们({ 客户, 联系人: 输入.联系人 })); 记接着联系人名们(接着, [好.联系人.name]);
   let r: Awaited<ReturnType<typeof saveCustomer>>;
   try {
     // 项目分配里的 下一步已填 只认服务端按首条沟通的下一步算的（E-951 市场判定要看），浏览器交的盖掉
     const 项分配 = 客户.项目分配 && typeof 客户.项目分配 === "object" ? { ...客户.项目分配, 下一步已填: !!好.跟进.nextStepText } : 客户.项目分配;
-    r = await saveCustomer({ ...客户, ...(项分配 !== undefined ? { 项目分配: 项分配 } : {}), id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
+    r = await saveCustomer({ ...(换 ? 去掉带走的号(客户, 换.号键们) : 客户), ...(项分配 !== undefined ? { 项目分配: 项分配 } : {}), id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
   } catch (e) {
+    if (e instanceof 换公司变了) return { ok: false as const, error: e.message };
     if (!(e instanceof 联系人号码撞了)) throw e;
     return { ok: false as const, error: `${e.格}：${await 公海话按角色((await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示, me, { 类型: "手机号", 值: e.号值 ?? "" })}` };
   }
   if (!r.ok) return r;
   await recordAudit({
     user: me, action: "create", entity: "Customer", entityId: r.id,
-    summary: `新建客户${String(客户.name ?? "").trim() ? `「${String(客户.name ?? "").trim()}」` : "（没填名称）"}，连同主要联系人「${好.联系人.name || "—"}」和首条沟通（${建了.projectId ? "挂在潜客培育项目上" : "没建项目"}）`,
-    detail: { 联系人: 好.联系人.name, 下一步时间: 好.跟进.nextStepAt ? calendarDay(好.跟进.nextStepAt) : null, ...带出下一步(建了.projectId, 好.跟进) },
+    summary: `新建客户${String(客户.name ?? "").trim() ? `「${String(客户.name ?? "").trim()}」` : "（没填名称）"}，连同主要联系人「${(换 && 换后姓名(换.联系人.name, 好.联系人.name)) || 换?.联系人.name || 好.联系人.name || "—"}」和首条沟通（${建了.projectId ? "挂在潜客培育项目上" : "没建项目"}）`,
+    detail: { 联系人: (换 && 换后姓名(换.联系人.name, 好.联系人.name)) || (换?.联系人.name ?? 好.联系人.name), ...(换 ? { 换公司原客户: 换.原.日志名, ...(换后姓名(换.联系人.name, 好.联系人.name) ? { 联系人原名: 换.联系人.name } : {}) } : {}), 下一步时间: 好.跟进.nextStepAt ? calendarDay(好.跟进.nextStepAt) : null, ...带出下一步(建了.projectId, 好.跟进) },
   });
   await 存沟通后重算三态(r.id);
   // 流转线（32G）：只建客户带的潜客培育项目，新增按建的人所在事业部
@@ -1143,7 +1134,7 @@ export async function 改项目画像Action(projectId: string, patch: 画像改�
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       刷新项目(projectId, p?.customerId);
     }
-    return r.ok ? { ok: true as const, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.原约 ? { 原约: r.原约 } : {}) } : r;
+    return r.ok ? { ok: true as const, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.原约 ? { 原约: r.原约 } : {}), ...(r.推前 ? { 推前: r.推前, 推记: r.推记 } : {}) } : r;
   } catch (e) { return 不在了(e); }
 }
 
@@ -1431,7 +1422,7 @@ async function 算规则参(me: { id: string; role: string }, 改: 规则改动,
   return { 改, 看到的, 范围: 能改时限的节点(org, me, 配置), 选项: { 冷新口径开: 冷项目新口径开着() } };
 }
 
-/** 企业版组织规则（持有上限等）：不是企业版改不了；谁能改见 挡组织规则，每条默认关（lib/project/org-rules.ts）。
+/** 企业版组织规则（持有上限等）：不是企业版改不了；谁能改见 挡组织规则，每条默认关（lib/project-core/org-rules.ts）。
  *  看到的 = 页面打开时的那几张表：交了就按格合进最新的，同一格被别人改过就整笔不存（org-rules-merge.ts）；存成多回合出来的 表 */
 export async function 改组织规则(改: 规则改动, 看到的?: 看到的规则) {
   try {
@@ -1491,7 +1482,7 @@ export async function 预览客户回收(改: 规则改动) {
 
 /**
  * 在项目上记一条沟通（项目详情「记一条」）。下一步做什么必填一句话；开了超时回收的线索 / 商机阶段还要带下一步时间。
- * 10-31 F-跟进-08：可顺带一个卡点（类型「暂无」就不生成；11-19 起选了类型阻碍原因必填，lib/project/blocker-rules.ts 沟通卡点）。
+ * 10-31 F-跟进-08：可顺带一个卡点（类型「暂无」就不生成；11-19 起选了类型阻碍原因必填，lib/project-core/blocker-rules.ts 沟通卡点）。
  * 卡点先验好再记沟通；沟通记上了、卡点没发成（比如没有发卡点的权限）不回滚沟通，回一句 卡点没发 给界面提示
  */
 /**
@@ -1509,7 +1500,7 @@ async function 项目能记沟通(me: Awaited<ReturnType<typeof requireUser>>, p
 }
 
 /** 附件摘要（E-843）：这条沟通保存后要传的附件按 附件of 折出的类型（录音 / 通话记录 / 聊天记录文件算有效），服务端拦「无意义」时和前端同一个结论 */
-export async function 记项目沟通Action(projectId: string, input: 向导跟进 & 没联系上入参, 卡点?: 沟通卡点输入, 附件摘要?: 沟通附件, /** 从哪位客户的页面记的（T-0838） */ 客户页?: string) { return 带号记沟通(input, projectId, [卡点, 附件摘要], () => 记项目沟通本体(projectId, input, 卡点, 附件摘要, 客户页)); } async function 记项目沟通本体(projectId: string, input: 向导跟进 & 没联系上入参, 卡点?: 沟通卡点输入, 附件摘要?: 沟通附件, 客户页?: string) {
+export async function 记项目沟通Action(projectId: string, input: 向导跟进 & 没联系上入参, 卡点?: 沟通卡点输入, 附件摘要?: 沟通附件, /** 从哪位客户的页面记的（T-0838） */ 客户页?: string) { const 存 = await 带号记沟通(input, projectId, [卡点, 附件摘要], () => 记项目沟通本体(projectId, input, 卡点, 附件摘要, 客户页)); await 记表单结果(存, input); return 存; } async function 记项目沟通本体(projectId: string, input: 向导跟进 & 没联系上入参, 卡点?: 沟通卡点输入, 附件摘要?: 沟通附件, 客户页?: string) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;

@@ -17,15 +17,15 @@ import { prisma } from "@/lib/prisma";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 北京日, 是工作日, 是放假日, 下一天, 刷新公司自定日, 读免打扰, 在用免打扰, 在途算 } from "./cn-workday";
+import { 北京日, 是工作日, 是放假日, 下一天, 刷新公司自定日, 读免打扰, 在用免打扰, 在途算 } from "@/lib/biz-core/cn-workday";
 import { 本人接收key, 管理员改标记, 读本人接收表, 记翻开, type 不接收原因 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
 import { 管理员暂停种of } from "./receive-pause";
-import { 规则, 按值判规则 } from "./rules";
+import { 规则, 按值判规则 } from "@/lib/biz-core/rules";
 import { 已暂停, 回收上限key, 回收事件key, 回收解除key, 认回收上限, 认回收事件, 认回收解除 } from "./recycle-cap";
 import { 认停表设置, 追加版本, 取快照, 读版本们, 认版本行, 版本缓存, 失效版本缓存 } from "./stop-clock-version";
 import { 接收日历开着, 标准版分配上下文, 记档位, 读档位们, 按档分段 } from "./receive-tier";
-import { 不执行钟, 顺延钟, 首条提醒到期, 首条步后, 收回落点, 首条步分钟, 超时提醒分钟, 超时转出分钟 } from "./reply-overdue";
+import { 首条提醒到期, 首条步后, 收回落点, 首条步分钟, 超时提醒分钟, 超时转出分钟 } from "./reply-overdue"; import { 不执行钟, 顺延钟 } from "@/lib/biz-core/rest-clock";
 import { 走表毫秒, 到点可执行, 到点分段, 此刻可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
 
 export const 停表开关key = "enterprise.stop_clock.on";
@@ -195,7 +195,7 @@ type Tx = Parameters<Parameters<typeof 查完再写>[0]>[0];
  * 不碰外面的连接（CRM_READ_POOL=0 时外面读会和写事务自锁）、也不吃缓存。新状态（手拨入口传）= 刚拨成的状态，盖过表里这个人的那一格。
  */
 async function 暂停于事务(tx: Tx, userId: string, 现在: Date, 新状态?: string): Promise<boolean> {
-  const { 认参与状态, 自动分配不参与key } = await import("./lead-assign");
+  const { 认参与状态, 自动分配不参与key } = await import("@/lib/biz-core/lead-assign");
   const { 管全部接收的状态 } = await import("./receive-pause");
   const 行 = new Map((await tx.setting.findMany({ where: { key: { in: [规则["线索分配"].key, 自动分配不参与key, 回收上限key, 回收事件key, 回收解除key] } } })).map((r) => [r.key, r.value]));
   const 读 = (key: string): unknown => { try { const v = 行.get(key); return v === undefined ? null : JSON.parse(v); } catch { return null; } };

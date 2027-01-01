@@ -2,7 +2,7 @@
 
 import { useNarrow } from "@/lib/roster";
 import { Read钮 } from "@/components/ViewAsContext";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "@/components/settings/InlineNote";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Table, Button, Space, Tag, Modal, Form, Select, Row as 行, Alert, Typography, Grid, Popover, Tooltip, type TableColumnsType as ColumnsType } from "antd";
@@ -17,9 +17,9 @@ import { reactivateUser, 停用清点, 批量停用 } from "./member-status-acti
 import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words";
 import { 停用转让后果 } from "@/lib/enterprise/offboard-void-words";
 import { 设不管设置, 设系统管理员 } from "./org-actions";
-import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
+import { 按阶段说, 三阶段 } from "@/lib/project-core/member-count";
 import { 按部门分组 } from "@/lib/enterprise/settings-page";
-import type { 组织部门 } from "@/lib/enterprise/org-tree";
+import type { 组织部门 } from "@/lib/project-core/org-tree";
 import { 角色名, 是只读角色们, type 业务角色 } from "@/lib/role-policy";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import FilterSelect from "@/components/FilterSelect";

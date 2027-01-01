@@ -14,8 +14,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser:
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 记使用, 记当前人使用, 刷入使用计数, 钟上清使用计数, 使用计数保留天数, 并回上限键数 } from "@/lib/enterprise/use-count";
 import { 使用功能表, 登记了, 页面功能 } from "@/lib/enterprise/use-count-registry";
 import { 前几天 } from "@/lib/enterprise/scan-notice";
@@ -58,7 +58,7 @@ describe("记使用：累加、两天、登记", () => {
   });
 
   it("记一次不碰库、不让缓存重算：写库版本不动、库文件指纹不变；成批刷入也不加写库版本（走底层客户端）", async () => {
-    const { 写库版本 } = await import("@/lib/enterprise/pool-count-cache");
+    const { 写库版本 } = await import("@/lib/pool-count-cache");
     const { 库指纹 } = await import("@/lib/home-cache");
     const 现在 = 北京时刻(`${基准日} 10:00`);
     await 刷入使用计数();

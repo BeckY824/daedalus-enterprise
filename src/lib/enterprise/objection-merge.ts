@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { notify } from "./notify";
 import { 异议通知 } from "./objection-notify";
-import { 合并异议类, 异议可提, 异议待裁定, 异议已撤销, 异议因撤回终止, 终止说明, 异议链接 } from "./objection-core";
+import { 合并异议类, 异议可提, 异议待裁定, 异议已撤销, 异议因撤回终止, 终止说明, 异议链接 } from "@/lib/biz-core/objection-core";
 import { 重算裁定人们 } from "./objection";
 
 type Tx = Prisma.TransactionClient;

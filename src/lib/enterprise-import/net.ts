@@ -1,7 +1,7 @@
 /**
  * 飞书 / 钉钉适配器共用的联网小件：fetch、等待、时钟都能换（契约测试换成录好的响应，不联网、不真等）。
  */
-import { 视图外部拦 } from "@/lib/enterprise/view-as";
+import { 视图外部拦 } from "@/lib/biz-core/view-as";
 import { 退避, 请求超时毫秒, 连不上重试 } from "./net-limits";
 import { beijingWallClock } from "@/lib/business-clock";
 

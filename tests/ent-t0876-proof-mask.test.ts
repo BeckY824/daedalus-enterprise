@@ -13,14 +13,14 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 认凭证附件, 认附件父记录 } from "@/app/api/attachments/access";
-import { 列无效凭证, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-gate";
+import { 列无效凭证, 需附件的无效原因 } from "@/lib/biz-core/invalid-attach-gate";
 import { 市场复核, 待我复核的 } from "@/lib/project/lead-verify";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";
-import { 无主线索复核人键, 只看某人键 } from "@/lib/enterprise/org-core";
+import { 无主线索复核人键, 只看某人键 } from "@/lib/project-core/org-core";
 
 type 人 = { id: string; name: string; role: string };
 const 刻 = new Date(1_000_000_000_000);
@@ -53,7 +53,7 @@ type 料 = Awaited<ReturnType<typeof 造>>;
 const 沟通图 = async (u: 人, x: 料) => !("错" in (await 作为(u, () => 认附件父记录(x.图, false))));
 const 凭证图 = async (u: 人, x: 料) => { const r = await 作为(u, () => 认凭证附件(x.证.id, false)); return !!r && !("错" in r); };
 const 列表 = async (u: 人, x: 料) => {
-  const { 看得到的凭证们 } = await import("@/lib/enterprise/invalid-proof-view");
+  const { 看得到的凭证们 } = await import("@/lib/biz-core/invalid-proof-view");
   return (await 作为(u, async () => 看得到的凭证们(u, await 列无效凭证({ customerId: x.c })))).length;
 };
 
@@ -218,7 +218,7 @@ describe("「待复核的线索」里直接摆凭证", () => {
     await setSetting("enterprise.pool_by_line.on", 开);
     await prisma.entMember.update({ where: { userId: 渠运.id }, data: { line: "外贸" } });
     invalidateSettingsCache();
-    const { 待复核带凭证 } = await import("@/lib/enterprise/invalid-proof-view");
+    const { 待复核带凭证 } = await import("@/lib/biz-core/invalid-proof-view");
     const 们: { projectId: string; 步: string }[] = [];
     const 加 = async () => { const x = await 造(甲, 甲, 渠运); await 等市场复核(x); 们.push({ projectId: x.p, 步: "市场复核" }); };
     const 数 = async () => {

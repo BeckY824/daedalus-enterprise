@@ -4,7 +4,7 @@
  * 只多遮不多露。不是被遮身份直接回 false，不查项目。抹用 ai-card-money.ts 的 抹金额。
  */
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 新增金额遮名单, 新增金额遮条件, 金额遮角色, 金额遮的项目ids } from "@/lib/project/amount-mask";
 import { 分段查 } from "@/lib/sql-chunk";
 

@@ -33,8 +33,8 @@ import {
 import EnterpriseImportReport from "./EnterpriseImportReport";
 import { 设置卡口 } from "@/packs/settings-cards";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
-import { useSettingsNote } from "./InlineNote"; import { useFlip } from "./use-flip";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
+import { useSettingsNote } from "@/components/settings/InlineNote"; import { useFlip } from "@/components/settings/use-flip";
 import { 出错原话 } from "@/lib/stale-deploy"; import { AI页签名 } from "@/lib/ai-tab-name";
 import { 切换按钮样式 } from "@/lib/ent-import-switch";
 import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写标题, 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip"; import { SchemeAct, SchemeBar, WhyOff } from "@/components/SchemeC";

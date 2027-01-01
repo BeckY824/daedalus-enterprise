@@ -1,7 +1,7 @@
 /**
  * 设置页「一页连续」用到的两个纯函数（12-07 设置页改版）。客户端组件也用，别 import 服务端的东西。
  */
-import { 部门树, type 组织部门 } from "./org-tree";
+import { 部门树, type 组织部门 } from "@/lib/project-core/org-tree";
 
 /** 带上级路径的部门名：外贸事业部 / 销售部。成环、断链时走到重复就停 */
 export function 部门路径(部门: readonly 组织部门[], id: string): string {

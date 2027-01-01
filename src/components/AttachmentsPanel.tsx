@@ -11,7 +11,7 @@ import { 格里查不了话 } from "@/lib/project/attach-retry";
 import { 记下失败, 面板重试前查, type 失败记 } from "@/lib/project/attach-panel-retry";
 import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 
 declare global {
   interface Window {

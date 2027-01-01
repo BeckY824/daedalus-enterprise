@@ -15,20 +15,21 @@ import { 收公海页面筛选, 收客户页面筛选 } from "@/lib/ai-page-filt
 import { AI文本输入错误 } from "@/lib/ai-input";
 import { 背调一次 } from "@/lib/research/stream";
 import { 有规矩 } from "@/lib/house-rules";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { missingFields } from "@/lib/agent/proposals";
 import { 收名片卡们, 名片要查, 名片提示词 } from "@/lib/card-scan/agent-prompt";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
-import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
-import { 发卡号 } from "@/lib/enterprise/ai-card-once";
-import { 记原卡 } from "@/lib/enterprise/ai-card-trace";
+import { 号码脱敏器按客户全集 } from "@/lib/biz-core/phone-mask";
+import { 发卡号 } from "@/lib/biz-core/ai-card-once";
+import { 记原卡 } from "@/lib/biz-core/ai-card-trace";
 import { 带段号 } from "@/lib/enterprise/chat-segment";
 import { 网页问话 } from "@/lib/enterprise/feishu-paste-day";
+import { 直写要先问 } from "@/lib/project/direct-write-ask";
 import { 判直写, 像粘贴的聊天, 没认出话, 直写功能键 } from "@/lib/agent/direct-write";
 import { 新功能开着 } from "@/lib/capability";
-import { 计量调用, 计量回执, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 计量回执, 取预估点数 } from "@/lib/biz-core/credit-meter";
 import { 存停下的一轮 } from "@/app/(app)/dashboard/stopped-turn";
 
 /** 一个问题最多多长。300 太短，一句完整的业务问题经常就写不下 */
@@ -169,6 +170,9 @@ export async function POST(req: Request) {
               粘了一大段聊天却没出卡 / 没认出时补一句固定的「没有写入」，不让人以为写进去了
             */
             const 直 = 名片 || body.入口 !== "首页AI框" || r.写不了 || !新功能开着(直写功能键) ? null : await 号码脱敏器按客户全集().then((按) => 判直写({ 原话, 卡们: r.proposals, 我: user.id, 号: 按(null), 按客户: 按, 名片: false }));
+            // 挂到的项目设了每步都问：不自己点，卡留着等人确认（T-0662）
+            const 直写卡 = 直?.直写 ? r.proposals.find((c) => c.id === 直.卡id) : undefined;
+            const 自己写 = 直写卡?.kind === "add_followup" && !(await 直写要先问(user, 直写卡.customerId, 直写卡.projectId));
             // 一张卡都没出时（含写前确认开着），且看得出是想记跟进（话里说要记 / 回答提到卡片或说写了）时补；单纯粘一段聊天问问题不补
             const 想记跟进 = /(记|写|录|存|登记|保存|添加).{0,6}(跟进|沟通|记录)|跟进.{0,4}(记|写|录|存)/.test(原话) || /卡片|建议卡|已(经)?.{0,6}(记|写|保存|录)/.test(r.text);
             const 补话 = 直 && !直.直写 && 像粘贴的聊天(原话) && 想记跟进 && r.proposals.length === 0 ? `\n\n${没认出话}` : "";
@@ -183,7 +187,7 @@ export async function POST(req: Request) {
             if (尾) send({ type: "token", text: 尾 });
             return {
               ok: true as const,
-              answer: { text: r.text + 尾, ...(直?.直写 ? { 直写: 直.卡id } : {}), records: r.records, customers: r.customers, ...(r.同名 ? { 同名: r.同名 } : {}), proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
+              answer: { text: r.text + 尾, ...(直?.直写 && 自己写 ? { 直写: 直.卡id } : {}), records: r.records, customers: r.customers, ...(r.同名 ? { 同名: r.同名 } : {}), proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
             };
                 },
               ),

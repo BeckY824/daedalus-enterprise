@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { 建限次 } from "@/lib/card-scan/server/auth";
 import { 取识别池, 太忙 } from "@/lib/card-scan/server/pool";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能填结算, type 谁 } from "@/lib/enterprise/permissions";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能填结算, type 谁 } from "@/lib/biz-core/permissions";
 import { getCurrentUser } from "@/lib/auth";
-import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
+import { 发票识别开着 } from "@/lib/project-core/invoice-ocr-switch";
 import { 处理发票识别 } from "@/packs/finance/lib/invoice-ocr/handle";
 import { 外贸项目 } from "@/lib/project/foreign-line";
 import { 包库 } from "@/lib/pack-db";

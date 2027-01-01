@@ -73,7 +73,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 都等齐 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { SECRET, getCurrentUser, requireUser } from "@/lib/auth";
 import AppLayout from "@/app/(app)/layout";
 import DashboardPage from "@/app/(app)/dashboard/page";
@@ -181,8 +181,8 @@ describe("一次请求里参考数据只读一遍（F1）", () => {
   });
 
   it("同一请求里库没变：会话用户、市场成员设置各只查一遍；换一次请求重查", async () => {
-    const { 读市场成员们 } = await import("@/lib/enterprise/market-db");
-    const { 读组织 } = await import("@/lib/enterprise/org");
+    const { 读市场成员们 } = await import("@/lib/biz-core/market-members-db");
+    const { 读组织 } = await import("@/lib/biz-core/org");
     const 数 = async () => {
       // 同 量()：开开关后先等齐再清空，跑完、关开关前再等齐才数（晚到的日志进来时开关已关会被丢掉，数少）
       记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];

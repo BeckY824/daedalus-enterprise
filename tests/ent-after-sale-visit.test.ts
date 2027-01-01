@@ -1,5 +1,5 @@
 /**
- * 企业版售后回访（11-25，客户 E-282 / E-283 / E-286；P-沟通-03 的例外，lib/project/follow-needs-project.ts 能记售后回访）：
+ * 企业版售后回访（11-25，客户 E-282 / E-283 / E-286；P-沟通-03 的例外，lib/biz-core/follow-needs-project.ts 能记售后回访）：
  *   - 交付结清的项目只能记标了售后回访的沟通（不标被拦）；丢单 / 线索流失 / 异常状态照旧不能记；在推项目上标了被拦
  *   - 记了项目仍是交付结清、不重开：不写项目任何一格（updatedAt、下一步都不变）、不跑自动推进，客户状态不变
  *   - 谁能记：客户不在公海时项目负责人、已进组的组员、客户负责人；客户整体进公海（交付结清项目的 pooledAt 仍空）三种人都不能记
@@ -26,32 +26,32 @@ vi.mock("@/lib/enterprise/follow-perm", async (原) => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { saveFollowUp, 沟通可选项目, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通, 改节点, 客户在公海不能改回话, 项目回收日, 算超时要的, 补回收起点留痕, 回收认的最近跟进, 回收认的最近跟进们, 公海超时收回明细 } from "@/lib/project/db";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 将回收提醒 } from "@/lib/project/timeout";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 记项目沟通, 改节点, 客户在公海不能改回话, 公海超时收回明细 } from "@/lib/project/db"; import { 项目回收日, 算超时要的, 补回收起点留痕, 回收认的最近跟进, 回收认的最近跟进们 } from "@/lib/biz-core/reclaim-day";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 将回收提醒 } from "@/lib/project-core/timeout";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 客户页沟通两样, 客户沟通汇总, 客户沟通汇总一条, 客户跟进可见条件, 汇总的项目, 汇总每页 } from "@/lib/enterprise/customer-follow-feed";
 import { readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
-import { 同号标题 } from "@/lib/enterprise/same-number-mark";
+import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 认父记录 } from "@/app/api/attachments/access";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 看全部 } from "@/lib/team-scope";
 import { 不能改客户事项话 } from "@/lib/enterprise/follow-perm";
 import {
   交付结清要售后回访话, 核沟通项目, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后回访主题, 售后客户在公海话, 下次回访早于今天话, 下次回访日期不对话, 沟通项目已结束话, 能记售后回访, 售后客户,
-} from "@/lib/project/follow-needs-project";
+} from "@/lib/biz-core/follow-needs-project";
 
 const 今天 = beijingDay(new Date());
 const 那天 = (n: number) => new Date(`${加天(今天, -n)}T00:00:00+08:00`);

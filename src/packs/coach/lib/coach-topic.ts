@@ -15,11 +15,11 @@
  *   Q8 改删                  → 主题能改删、能删主题、主题进回收站
  *   Q11 通知谁               → 发起通知谁、回复通知谁、关闭通知谁（coach-topic-db.ts 照这几个发）
  */
-import { 业务线放行, 只读角色, 有教练身份, 是系统管理员, 只看的人, 没设业务角色, 能看项目, 创建人只读看, type 谁, type 权限项目 } from "@/lib/enterprise/permissions";
-import { 条线范围of } from "@/lib/enterprise/line-viewer";
-import { 实线下属, 全部下级, type 组织 } from "@/lib/enterprise/org-core";
-import { 主题标题上限, 主题内容上限, type 主题项目 } from "@/lib/enterprise/rec-words";
-export { 主题标题上限, 主题内容上限, 进公海自动关, type 主题项目 } from "@/lib/enterprise/rec-words";
+import { 业务线放行, 只读角色, 有教练身份, 是系统管理员, 只看的人, 没设业务角色, 能看项目, 创建人只读看, type 谁, type 权限项目 } from "@/lib/biz-core/permissions";
+import { 条线范围of } from "@/lib/biz-core/line-viewer";
+import { 实线下属, 全部下级, type 组织 } from "@/lib/project-core/org-core";
+import { 主题标题上限, 主题内容上限, type 主题项目 } from "@/lib/biz-core/rec-words";
+export { 主题标题上限, 主题内容上限, 进公海自动关, type 主题项目 } from "@/lib/biz-core/rec-words";
 
 /** Q2（11-17 定，客户方原话「包括实线上级或者虚线上级」）：虚线上级能对虚线下属（和他们的实线下属）负责的项目发主题；虚线下属的别的数据照旧只读 */
 export const 虚线上级能发 = true;

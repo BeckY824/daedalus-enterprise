@@ -15,29 +15,31 @@ import { 包库 } from "@/lib/pack-db";
 import { 读沟通原文, 读联系人号码, 读客户, 读项目, 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 新功能开着 } from "@/lib/capability";
 import { beijingDay } from "@/lib/business-clock";
 import { chatJSON, llmEnabled } from "@/lib/llm";
 import { recordAiUse } from "@/lib/ai-usage";
-import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
-import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 计量回执, 计量调用, 取预估点数 } from "@/lib/biz-core/credit-meter";
+import { 带已加入, 权限项目选 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 项目金额遮 } from "@/lib/project/amount-mask";
-import { 隔级才看得到 } from "@/lib/enterprise/cross-level-view";
-import { 创建人只读看带豁免, 露沟通判, 原负责人回避, 回避豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";
-import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
-import { 露客户, 看得到的客户 } from "@/lib/project/db";
+import { 隔级才看得到 } from "@/lib/biz-core/cross-level-view";
+import { 创建人只读看带豁免, 露沟通判, 回避豁免, 项目回避人含老数据 } from "@/lib/biz-core/pool-owner";
+import { 原负责人回避 } from "@/lib/project-core/pool-owner";
+import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
+import { 露客户 } from "@/lib/project-core/db";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 计入别币, 订单展示金额含来源, 订单金额列of, type 带别币金额 } from "@/lib/project/order-amount";
 import { 换合同合计 } from "@/lib/project/contracts-db";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 节点理由显示 } from "@/lib/project/lead-verify-words";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 节点理由显示 } from "@/lib/project-core/lead-verify-words";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
 import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
-import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
-import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
+import { AI可读沟通 } from "@/lib/biz-core/pool-line-ai";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 抹金额 } from "@/lib/ai-card-money";
 
 const prisma = 包库("看板");
@@ -141,7 +143,7 @@ const 截 = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s)
 async function 取已知联系方式(projectId: string, customerId: string, contactId: string | null): Promise<string[]> {
   return 看全部(async () => {
     const [关联客户行, 关联联系人行] = await Promise.all([
-      prisma.projectCustomer.findMany({ where: { projectId }, select: { customerId: true } }),
+      读客户("看板").projectCustomer.findMany({ where: { projectId }, select: { customerId: true } }),
       读联系人号码("看板").projectContact.findMany({ where: { projectId }, select: { contactId: true } }),
     ]);
     const 客户ids = [...new Set([customerId, ...关联客户行.map((r) => r.customerId)].filter(Boolean))];

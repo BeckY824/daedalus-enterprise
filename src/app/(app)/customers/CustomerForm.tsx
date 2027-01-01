@@ -23,7 +23,7 @@ import { useBusiness } from "@/lib/business-client";
 import { statusLabel, 外贸精简 } from "@/lib/business-config";
 import { 国家候选, 改过的档案, 客户等级, 客户等级说明, 规整官网, type 外贸档案 } from "@/lib/customer-extra";
 import { 查电话 } from "@/lib/phone";
-import { 验客户电话 } from "@/lib/enterprise/contact-format";
+import { 验客户电话 } from "@/lib/biz-core/contact-format";
 import { 推荐方式 } from "@/lib/referrer-kind";
 import { 带走说法 } from "@/lib/carry-over";
 import { 聚焦首项 } from "@/lib/modal-focus";
@@ -31,14 +31,14 @@ import { 去空, 有值 } from "@/lib/empty-value";
 import { useFormGuard } from "@/lib/form-guard";
 import { 字段是公司, 字段是行业 } from "@/lib/lead-convert";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
-import { 级别选项, 企业级别, 国内叫法, 是国内, 地址每格上限, 地址叫法, 详细地址上限, 简称上限 } from "@/lib/enterprise/customer-v2";
-import { 客户业务线必填, 建议业务线, 所在地提示, 线下拉选项, 线锁说明 } from "@/lib/enterprise/assign-line";
+import { 级别选项, 企业级别, 国内叫法, 是国内, 地址每格上限, 地址叫法, 详细地址上限, 简称上限 } from "@/lib/biz-core/customer-v2";
+import { 客户业务线必填, 建议业务线, 所在地提示, 线下拉选项, 线锁说明 } from "@/lib/biz-core/assign-line";
 import { useCreateLineLock, useLineLock } from "@/components/use-line-lock";
-import { useSameLineOwner } from "./use-same-line-owner";
+import { useSameLineOwner } from "@/components/customer/use-same-line-owner";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import { InfoTip } from "@/components/SchemeC";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
-import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
+import { 渠道触点们, 客户介绍触点 } from "@/lib/biz-core/touchpoint";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import { 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
@@ -114,7 +114,7 @@ export type CustomerRow = {
   updatedAt: string;
 };
 
-/** 渠道候选：企业版选渠道要按「主渠道 → 子渠道」两级点，多带属性、主渠道名、启用（lib/options.ts 的 可选渠道） */
+/** 渠道候选：企业版选渠道要按「主渠道 → 子渠道」两级点，多带属性、主渠道名、启用（lib/enterprise/options.ts 的 可选渠道） */
 type Option = { id: string; name: string; attr?: string | null; platform?: string | null; active?: boolean; 常用序?: number; mainId?: string | null; 主负责人?: string | null };
 
 type FormProps = {

@@ -40,8 +40,8 @@ vi.mock("@/lib/enterprise/dedupe-claim", async (原) => {
   };
   return { ...m, 查重领取建线索项目: 建 };
 });
-vi.mock("@/lib/project/db", async (原) => {
-  const m = await 原<typeof import("@/lib/project/db")>();
+vi.mock("@/lib/biz-core/holding-cap", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/holding-cap")>();
   const { prisma: 库 } = await import("@/lib/prisma");
   const 起点: typeof m.持有上限起点 = async (db, 规则, userId) => {
     if (钩.事务里 && db !== 库) { const f = 钩.事务里; 钩.事务里 = null; await f(db); }
@@ -49,8 +49,8 @@ vi.mock("@/lib/project/db", async (原) => {
   };
   return { ...m, 持有上限起点: 起点 };
 });
-vi.mock("@/lib/enterprise/handover-db", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/handover-db")>();
+vi.mock("@/lib/biz-core/handover-db", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/handover-db")>();
   const 查: typeof m.交接中的客户 = async (...a) => {
     if (钩.交接前) { const f = 钩.交接前; 钩.交接前 = null; await f(); }
     return m.交接中的客户(...a);
@@ -69,20 +69,20 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import { 出口C项目名, 负责人接不了为什么, 负责人到上限为什么 } from "@/lib/enterprise/repeat-inquiry";
 import { 补建待补建, 不补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
 import {
   读待补建栏, 待补建栏链接, 不能处理待补建话, 不补建要原因话, 已被处理话, 补建成了话, 手选的人接不了话,
 } from "@/lib/enterprise/repeat-unbuilt";
-import { 读未建线索, 未建键, 进公海关原因 } from "@/lib/enterprise/unbuilt-record";
-import { 记换负责人 } from "@/lib/owner-log-db";
-import { 重复咨询来源 } from "@/lib/project/system-created";
+import { 读未建线索, 未建键, 进公海关原因 } from "@/lib/biz-core/unbuilt-record";
+import { 记换负责人 } from "@/lib/biz-core/owner-log-db";
+import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import type { Prisma } from "@/generated/prisma";
 
 type 人 = { id: string; name: string };

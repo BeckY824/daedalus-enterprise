@@ -3,7 +3,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { EditOutlined } from "@/components/icons";
 import AddressInput from "@/components/AddressInput";
-import { 拼地址, type 客户地址 } from "@/lib/enterprise/customer-v2";
+import { 拼地址, type 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 有值, 空值符 } from "@/lib/empty-value";
 import { 只读上下文, 只能看的格上下文, 资料改挡上下文 } from "./read-only";
 import { patchCustomerRegion } from "../actions";

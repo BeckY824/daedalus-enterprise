@@ -1,5 +1,5 @@
 /**
- * 静态守门（不连库，T-0803）：AI 侧读项目、读跟进只能走统一出口 src/lib/enterprise/pool-line-gate.ts。
+ * 静态守门（不连库，T-0803）：AI 侧读项目、读跟进只能走统一出口 src/lib/biz-core/pool-line-gate.ts。
  * 以前每个工具各自遮，审一轮就在别的工具里又冒出一处；现在新写一处直接查的就红。
  * 过关 = 这一句的查询条件里有 口.项目 / 口.项目下的 / 口.沟通（写在句子里，或同一个函数里先并进某个变量）。
  * 确实不用过的登记在下面，条数要对得上，并写清为什么。
@@ -10,13 +10,13 @@ import path from "node:path";
 
 const 根 = path.resolve(__dirname, "..");
 /** 不直接调模型、但取的数是给 AI 用的 */
-const 另加 = ["src/lib/report-run.ts", "src/lib/project/next-step-ai.ts", "src/app/(app)/customers/[id]/pick.ts"];
+const 另加 = ["src/lib/agent/report-run.ts", "src/lib/project/next-step-ai.ts", "src/app/(app)/customers/[id]/pick.ts"];
 
 /** 文件 → [没过口子的条数, 理由] */
 const 例外: Record<string, [number, string]> = {
   "src/app/(app)/customers/[id]/history-why-actions.ts": [1, "只查 客户页可看项目 里不是「只给名」的那几个项目的换人留痕"],
   "src/app/(app)/customers/[id]/stuck-ai.ts": [1, "只数这位客户有没有项目，用来挑「没有你能记的项目」还是「先建项目」那句话，数目和名字都不带出去"],
-  "src/lib/agent/apply-project.ts": [14, "人点了确认以后按卡上的项目 id 写库、核对和留痕（其中一处只数看不看得到，回「不在了」），能不能写由各个写入动作自己判，不回给模型"],
+  "src/lib/agent/apply-project.ts": [19, "人点了确认以后按卡上的项目 id 写库、核对和留痕（其中一处只数看不看得到，回「不在了」），能不能写由各个写入动作自己判，不回给模型；整卡撤回时先判过能不能管这个项目，再查当时顺带推的那一步、推之后有没有人动过（T-1670），只用来判断退不退"],
   "src/lib/agent/customer-money-mask.ts": [2, "取沟通挂的项目 id 和查有没有要遮的项目，只回要不要抹金额的是或否，项目内容不带出去；不限公海是为了多遮，过口子会少看到项目、变成少遮"],
   "src/lib/agent/autofilled-note.ts": [1, "只认查项目、问数已经过了口子查出来的那几个项目 id，再按上下级和公海收窄，只回哪几格是自动填的"],
   "src/packs/coach/lib/agent/coach-topic-tool.ts": [1, "只按 找项目 过了口子的项目 id 排掉已删的"],
@@ -38,7 +38,7 @@ const 例外: Record<string, [number, string]> = {
   "src/lib/project/next-step-ai.ts": [1, "只按过了口子的项目 id 取权限行"],
   "src/lib/project/profile-suggest.ts": [4, "在公海的一律不出建议，只给项目负责人本人"],
   "src/packs/board/lib/review-card.ts": [5, "别线公海项目在 生成() 里整张拒，过了才读材料；沟通再过 AI可读沟通"],
-  "src/lib/report-run.ts": [6, "条件由调用处传（项目挡、沟通挡），本守卫查每一处 runQuery 都带了口子；沟通条数另两处是同一组条件（沟通挡 都带着），用来分出看得到和看不到的（T-1507）"],
+  "src/lib/agent/report-run.ts": [6, "条件由调用处传（项目挡、沟通挡），本守卫查每一处 runQuery 都带了口子；沟通条数另两处是同一组条件（沟通挡 都带着），用来分出看得到和看不到的（T-1507）"],
 };
 
 export function 全部(目录: string): string[] {

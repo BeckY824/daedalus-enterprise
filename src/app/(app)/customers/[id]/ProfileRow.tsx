@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRead资料缺 } from "@/lib/profile-row";
-import { 连体箭头 } from "../../projects/[id]/ProjectFold";
+import { 连体箭头 } from "@/components/project/ProjectFold";
 
 /**
  * 手机单栏时「客户资料」卡的那一行开关（T-1107）：抬头下面，默认收起，露全称和分配方式。

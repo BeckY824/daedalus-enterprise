@@ -33,13 +33,13 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围, 组员只读话 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围, 组员只读话 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { dayjs } from "@/lib/utils";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 只读客户 } from "@/lib/team-scope";
 import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
-import { 沟通项目已结束话 } from "@/lib/project/follow-needs-project";
+import { 沟通项目已结束话 } from "@/lib/biz-core/follow-needs-project";
 import { 本人改沟通过时话 } from "@/lib/enterprise/follow-perm";
 
 const 负责人 = "cm_owner";

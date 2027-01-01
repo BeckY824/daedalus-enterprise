@@ -1,7 +1,7 @@
 /** T-1376：停用同事名下客户的「转让」置灰话——直属上级走离职交接，不说「直属上级能转让」；不放权 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { 建组织 } from "@/lib/enterprise/org-core";
-import { 能转让客户, 非上级不能转让话 } from "@/lib/enterprise/permissions";
+import { 建组织 } from "@/lib/project-core/org-core";
+import { 能转让客户, 非上级不能转让话 } from "@/lib/biz-core/permissions";
 import fs from "node:fs";
 import { 别人的转让话, 转让置灰话 } from "@/lib/enterprise/transfer-why-off";
 

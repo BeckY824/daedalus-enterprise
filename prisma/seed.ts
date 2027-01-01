@@ -13,7 +13,7 @@
  */
 import { PrismaClient } from "../src/generated/prisma";
 import bcrypt from "bcryptjs";
-import { 企业版 } from "../src/lib/enterprise/switch";
+import { 企业版 } from "@/lib/switch";
 
 const prisma = new PrismaClient();
 

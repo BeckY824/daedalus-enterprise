@@ -2,9 +2,9 @@
  * 新建客户弹窗「粘贴聊天」「拍名片」（T-1457）：认出几样东西 → 只填空着的格。纯函数，组件在 projects/new/WizardPrefill.tsx
  */
 import type { 稿, 多的号, 名片记 } from "@/app/(app)/projects/new/wizard-draft-type";
-import { 带进联系人 } from "./contact-format";
+import { 带进联系人 } from "@/lib/biz-core/contact-format";
 import { 全称像人名 } from "./fullname-hint";
-import { 每人最多号码 } from "./customer-v2";
+import { 每人最多号码 } from "@/lib/biz-core/customer-v2";
 
 export type 认出的号 = { kind: "phone" | "landline" | "whatsapp"; value: string };
 export type 认出 = { 公司?: string; 联系人?: string; 电话们: 认出的号[]; 微信?: string; 没认准?: boolean };

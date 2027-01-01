@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db";
 import { 看板推进预检, 补填项目底价 } from "@/app/(app)/projects/actions";
 import { 商机漏底价 } from "@/packs/finance/lib/base-price-required";
@@ -22,8 +22,8 @@ import { 填底价后推进 } from "@/lib/project/auto-advance";
 import { 存项目底价 } from "@/packs/finance/ui/projects/commission-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 as 开关规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 as 开关规则 } from "@/lib/biz-core/rules";
 
 type 人 = { id: string; name: string; role: string };
 let 乙: 人, 上级: 人;

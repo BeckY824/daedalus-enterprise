@@ -11,7 +11,7 @@ import {
   回收事件key, 我的回收暂停,
 } from "@/lib/enterprise/recycle-cap";
 import { 参与状态表 } from "@/lib/enterprise/assign-eta";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 
 const 日 = 24 * 3600 * 1000;
 const 基 = 月起点(new Date()).getTime() + 10 * 日; // 钉在北京月中：偏移 -5 … +9 日都不跨月，月底跑也不偶发红

@@ -9,28 +9,28 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能进设置 } from "@/lib/enterprise/permissions";
-import { 规则, 规则名们 } from "@/lib/enterprise/rules-table";
-import { 规则开着 } from "@/lib/enterprise/rules";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能进设置 } from "@/lib/biz-core/permissions";
+import { 规则, 规则名们 } from "@/lib/biz-core/rules-table";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { 不设配额存的, 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
-import { 市场判定开着 } from "@/lib/enterprise/market-judge";
-import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
-import { 待认领提醒开关key } from "@/lib/enterprise/pending-claim-remind-core";
-import { 公海按线开着, 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
-import { 公海评级开着, 公海评级开关key } from "@/lib/enterprise/pool-rating-db";
+import { 市场判定开着 } from "@/lib/biz-core/market-judge";
+import { 市场判定开关key } from "@/lib/biz-core/market-judge-core";
+import { 待认领提醒开关key } from "@/lib/biz-core/pending-claim-remind-core";
+import { 公海按线开着, 公海按线开关key } from "@/lib/pool-by-line-switch";
+import { 公海评级开着, 公海评级开关key } from "@/lib/biz-core/pool-rating-db";
 import { 新建限角色开着, 新建限角色开关key } from "@/lib/enterprise/create-roles-switch";
-import { 教练范围开关key } from "@/lib/enterprise/coach-scope";
-import { 不设配额key } from "@/lib/enterprise/lead-assign";
-import { 读组织规则 } from "@/lib/project/org-rules-store";
-import { 规整组织规则, 到上限的人数, type 组织规则 } from "@/lib/project/org-rules";
+import { 教练范围开关key } from "@/lib/biz-core/coach-scope";
+import { 不设配额key } from "@/lib/biz-core/lead-assign";
+import { 读组织规则 } from "@/lib/project-core/org-rules-store";
+import { 规整组织规则, 到上限的人数, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 组织规则改动 } from "@/lib/project/org-rules-diff";
-import { 字典of } from "@/lib/project/stage-dict";
-import { 算持有 } from "@/lib/project/db";
-import { 待审批的项目ids } from "@/lib/enterprise/release-cap";
+import { 字典of } from "@/lib/project-core/stage-dict";
+import { 算持有 } from "@/lib/biz-core/holding-cap";
+import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending";
 import { getSetting } from "@/lib/settings";
 import { 读库能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 粘贴开关们, 粘贴开关值of, type 粘贴开关键 } from "@/lib/enterprise/paste-switches";
@@ -38,18 +38,18 @@ import { 新功能开着 } from "@/lib/capability";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
 import { 停表开着, 停表开关key } from "@/lib/enterprise/stop-clock-settings";
-import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
+import { 规整字段配置, 字段权限key } from "@/lib/biz-core/field-perm";
 import { 飞书推送开关键 } from "@/lib/settings-pack-words";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 沟通录音开关键 } from "@/lib/enterprise/follow-rec";
 import { 读转写设置 } from "@/lib/enterprise/recording/rec-asr-settings";
-import { 读飞书推送 } from "../notice-actions";
+import { 读飞书推送 } from "@/actions/notice-actions";
 import { 通讯录概况 } from "./org-actions";
-import type { 开关键 } from "@/lib/enterprise/switch-table";
+import type { 开关键, 一次改动, 开关改动 } from "@/lib/enterprise/switch-table";
 import { 规则开关 } from "@/lib/enterprise/rule-switch-map";
 import { 通道密钥状态 } from "@/lib/enterprise/asr/channel";
 import { 读起算时刻, type 起算时刻们 } from "@/lib/enterprise/since-readonly";
-import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 授权未含的 } from "@/lib/enterprise/switch-license";
 
 type 拒 = { ok: false; status: 403 | 404; error: string };
@@ -191,9 +191,6 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
   };
 }
 
-/** 比不出 = 组织规则这一行或上一行读不出整份规则：不知道是哪一行改的，卡上只写「操作日志里比不出」，不挂人名和时间 */
-export type 一次改动 = { 谁: string; at: string; 动作: string } | { 比不出: true };
-export type 开关改动 = { ok: true; 上次: Partial<Record<开关键, 一次改动>> };
 
 /** 单键开关的设置键 → 总览开关；摘要都是「打开 / 关掉」打头（不设配额是「改成不设配额 / 改回按配额」） */
 const 单键开关: Record<string, 开关键> = {

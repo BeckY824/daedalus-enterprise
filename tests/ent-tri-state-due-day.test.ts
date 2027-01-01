@@ -18,8 +18,8 @@ import { 钟上三态提醒, 三态提醒时刻 } from "@/lib/enterprise/tri-sta
 import { 继续持有 } from "@/lib/enterprise/tri-state-hold";
 import { 三态标们 } from "@/lib/enterprise/tri-state-list";
 import { 读三态条 } from "@/lib/enterprise/tri-state-detail";
-import { 加天, 差天, 待回收最早进公海日 } from "@/lib/enterprise/tri-state";
-import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 加天, 差天, 待回收最早进公海日 } from "@/lib/biz-core/tri-state";
+import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 

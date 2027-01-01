@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { 跟名, 撤跟名, 跟名写稿, 待补全名, 重跟 } from "@/app/(app)/projects/new/wizard-name";
 import type { 稿 } from "@/app/(app)/projects/new/wizard-draft-type";
-import { 项目名上限 } from "@/lib/project/wizard";
+import { 项目名上限 } from "@/lib/project-core/wizard";
 
 const 造 = (客: string, 项: string) => ({ 客户: { name: 客 }, 项目: { name: 项 } }) as unknown as 稿;
 const 打 = (o: 稿, 客: string) => 跟名(o, { ...o, 客户: { ...o.客户, name: 客 } });

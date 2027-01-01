@@ -55,7 +55,7 @@ import { useKeyboardLift } from "@/lib/useKeyboardLift";
 import { AiMeterBar } from "./AiCost";
 import RailResizer from "./RailResizer";
 import CommandBar from "./CommandBar";
-import type { 全局搜索结果, 搜到的一条 } from "@/app/(app)/global-search";
+import type { 全局搜索结果, 搜到的一条 } from "@/actions/global-search";
 import Shortcut, { useModifierKey } from "./Shortcut";
 import { useBusiness } from "@/lib/business-client";
 import { DockOpenContext, useNarrow, usePageOwnsCmdK } from "@/lib/roster";
@@ -91,12 +91,12 @@ declare global {
 
 type Props = {
   user: SessionUser;
-  /** 左栏「收藏的项目」（11-02）。没收藏过就整栏不出现。去 = 点了去哪（lib/favorites.ts 读项目收藏：项目页会跳去的客户页地址；没给 = /projects/<id>） */
+  /** 左栏「收藏的项目」（11-02）。没收藏过就整栏不出现。去 = 点了去哪（lib/enterprise/favorites.ts 读项目收藏：项目页会跳去的客户页地址；没给 = /projects/<id>） */
   项目收藏?: { id: string; name: string; 去?: string }[];
   /** 导航项右边的数（2026-10-02 照毛玻璃原型）：客户总数、在谈的商机。只给有意义的那几项 */
   计数?: Partial<Record<string, 或晚到<number>>>;
   /**
-   * 要跟的：我名下逾期 + 今天到期、还没做的计划和待办（lib/reminders-db.ts）。
+   * 要跟的：我名下逾期 + 今天到期、还没做的计划和待办（lib/enterprise/reminders-db.ts）。
    * 和桌面端 Dock 上的数是同一个——左栏「跟进」、手机顶栏的跟进计划按钮（日历图标，11-03 C8-2 和通知铃铛分开）都挂它，人在 Dock 上看见 1，打开应用能顺着找到那个 1
    */
   要跟: 或晚到<要跟数据>;

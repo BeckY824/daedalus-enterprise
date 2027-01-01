@@ -18,16 +18,16 @@ import { resetDb } from "./reset";
 import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 撤销公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
 import { 放回项目公海 } from "@/app/(app)/projects/actions";
 import { 放回公海 } from "@/lib/project/db";
 import { saveBusiness, getBusiness } from "@/lib/business";
-import { 持有数 } from "@/lib/project/db";
-import { 待审批的项目ids, 待我批的放回 } from "@/lib/enterprise/release-cap";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 持有数 } from "@/lib/biz-core/holding-cap";
+import { 待我批的放回 } from "@/lib/enterprise/release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { beijingDay } from "@/lib/business-clock";
 
 type 人 = { id: string; name: string; role: string };
@@ -362,7 +362,7 @@ describe("E-612 不计入的入口", () => {
     expect(读("src/app/(app)/customers/pool-actions.ts").match(/占额度们\(/g)).toHaveLength(1);
     const 超时 = 读("src/lib/project/db.ts").split("export async function 公海超时收回(")[1].split("\nexport async function ")[0];
     expect(超时).not.toContain("占额度们");
-    expect(读("src/lib/offboard-move.ts")).not.toContain("release-cap");
+    expect(读("src/lib/enterprise/offboard-move.ts")).not.toContain("release-cap");
     expect(读("src/lib/enterprise/pool-link.ts")).not.toContain("release-cap");
   });
 

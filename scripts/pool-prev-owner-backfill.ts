@@ -20,7 +20,7 @@
  */
 import fs from "node:fs";
 import { defaultClient as db } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/switch";
 import { 算回填计划, 写回填, 汇总表, 北京时刻 } from "@/lib/enterprise/pool-prev-owner-backfill";
 
 /** 连着的那个库的真实文件路径（问库自己，不猜 DATABASE_URL 的相对路径） */

@@ -1,67 +1,67 @@
 "use server";
 
+import { 记表单结果 } from "@/lib/enterprise/ai-draft-keep";
 import { 定项目 } from "@/lib/enterprise/todo-project";
-import { 自己负责的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
+import { 自己负责的项目, 自己项目上我记的 } from "@/lib/biz-core/own-project-follow"; import { 照原样搬 } from "@/lib/name-restore";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
-import { 带卡记号, 记卡记号 } from "@/lib/enterprise/ai-card-once";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 带卡记号, 记卡记号 } from "@/lib/biz-core/ai-card-once";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { hasVisibleText } from "@/lib/form-validation";
-
 import { 不在了 } from "@/lib/not-there"; import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 只读客户, 只读话, 读的我, 看全部, 同事的客户, 教练可建项目 } from "@/lib/team-scope";
 import type { Prisma } from "@/generated/prisma"; import { requireUser } from "@/lib/auth";
 import { FOLLOW_TYPES, FOLLOW_RECORD_STATUSES } from "@/lib/constants";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
-import { 客户跟进后勾掉将回收提醒 } from "@/lib/project/db"; import { recordAudit } from "@/lib/audit";
+import { 客户跟进后勾掉将回收提醒 } from "@/lib/biz-core/reclaim-day"; import { recordAudit } from "@/lib/audit";
 import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/enterprise/contact-change-log";
 import { 领取 } from "../pool-actions"; import { 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
 import { 认回删掉的 } from "@/lib/enterprise/contact-delete-record";
-import { 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 有规矩 } from "@/lib/house-rules"; import { 待分配不能动 } from "@/lib/enterprise/await-assign";
-import { 定沟通方式, 定发起主体 } from "@/lib/enterprise/dict";
+import { 定沟通方式, 定发起主体 } from "@/lib/biz-core/dict";
 import { 软删开着, 撤销软删, 删除挡, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of, 能给客户建项目 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
-import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules"; import { 这人公海记沟通话, 记沟通卡没项目话, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of, 能给客户建项目 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
+import { 无效客户不能记沟通话 } from "@/lib/project-core/pool-rules"; import { 这人公海记沟通话, 记沟通卡没项目话, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
-import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 看不到客户改不了, 看不到客户改不了话, 不能改沟通话, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 记沟通编号 } from "@/lib/project/followup-meta";
-import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
-import { 卡点脱离沟通 } from "@/lib/project/blocker"; import { 在推项目条件 } from "@/lib/project/active";
-import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 售后公海话, 别线不能领话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/project/follow-needs-project"; import { 联系人总闸 } from "@/lib/enterprise/follow-contact-gate";
-import { 记沟通标记 } from "@/lib/project/stage-gates";
+import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 看不到客户改不了, 看不到客户改不了话, 不能改沟通话, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 记沟通编号 } from "@/lib/project-core/followup-meta";
+import { 删沟通带走下一步 } from "@/lib/biz-core/follow-next-step";
+import { 卡点脱离沟通 } from "@/lib/biz-core/blocker-owner"; import { 在推项目条件 } from "@/lib/project-core/active";
+import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 售后公海话, 别线不能领话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/biz-core/follow-needs-project"; import { 联系人总闸 } from "@/lib/biz-core/follow-contact-gate";
+import { 记沟通标记 } from "@/lib/project-core/stage-gates";
 import { 版本冲突, 版本条件, 推进版本 } from "@/lib/edit-version"; import { dayjs } from "@/lib/utils";
 import { parseScheduleDate } from "@/lib/schedule-date";
 import { 是逾期 } from "@/lib/overdue"; import { parseDateInput } from "@/lib/date-input";
 import { 联系人电话, 未归属联系人电话, 规整, 规整企业联系人, type 联系人字段, type 企业联系人资料 } from "./contact-input";
 export type { 企业联系人资料 } from "./contact-input";
 import { 验联系人号码们, 清过标, 存联系人号码, 种类叫法, 号码种类表, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
-import { 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
+import { 联系人姓名问题 } from "@/lib/biz-core/customer-v2";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
 import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人回收站撞话, type 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
 import { 事务里再查, 新出现的号, 遮清过的, 遮清过的回收站, 老号撞了留原样, 联系人事务里撞了 } from "@/lib/enterprise/contact-dedupe-tx";
-import { 企业版字典, 本套名, 同名们 } from "@/lib/project/stage-dict";
+import { 企业版字典, 本套名, 同名们 } from "@/lib/project-core/stage-dict";
 import { AI复核中带, 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
-import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue"; import { 备没联系上 } from "@/lib/enterprise/no-reach-save"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
+import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue"; import { 备没联系上 } from "@/lib/enterprise/no-reach-save"; import { 挡缺手机号 } from "@/lib/biz-core/wa-need-phone";
 import { 沟通无意义挡, 读沟通判定须知, 规整附件摘要, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow"; import { 并已存录音 } from "@/lib/enterprise/follow-rec"; import { 标没主的沟通录音 } from "@/lib/enterprise/follow-rec-clean";
-import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota"; import { 只有原文话 } from "@/lib/follow-attach-kind";
+import { 不算沟通的类型 } from "@/lib/biz-core/tri-state-quota"; import { 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
 
-import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask"; import { 收起的不能改, 沟通公海码换回 } from "@/lib/enterprise/pool-mask-restore";
-import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题, 是同号留痕, 同号首行换回, 同号首行没了, 同号首行不能改话 } from "@/lib/enterprise/same-number-mark";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 客户显名, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask"; import { 收起的不能改, 沟通公海码换回 } from "@/lib/biz-core/pool-mask-restore";
+import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题, 是同号留痕, 同号首行换回, 同号首行没了, 同号首行不能改话 } from "@/lib/project-core/same-number-mark";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup"; import { 沟通认号, 建一次 } from "@/lib/enterprise/submit-follow";
-import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
-import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
+import { 点评后有进展 } from "@/lib/biz-core/review-progress-notice";
+import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
 import { 名字打码还原 } from "@/lib/name-phone";
 import { 拍快照, 号标, 封快照, 拆快照 } from "@/lib/enterprise/unassigned-snapshot";
 import { 只留这一个关键, 挂上, 挂回查重, 移出前盘号 } from "@/lib/enterprise/unassigned-attach";
-import { 名字打过码, 名字打码器, 按客户打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码, 名字打码器, 按客户打过码 } from "@/lib/biz-core/name-mask";
 import { 计划办结, 计划恢复, 计划日期变了 } from "@/lib/enterprise/notice-settle";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
@@ -91,9 +91,9 @@ function 类型名(v: string): string {
 /* ---------------- 跟进记录 ---------------- */
 
 export type FollowUpInput = {
-  id?: string;
+  id?: string; /** 麦麦整理原稿的卡号（T-1830） */ 卡号?: string;
   /** 待传附件的类型摘要（E-843，前端 附件of 折出来）：带录音 / 通话记录 / 聊天记录文件算有效，不被「无意义」拦；落库后以真正的附件为准 */
-  附件摘要?: import("@/lib/enterprise/tri-state-attach-type").沟通附件;
+  附件摘要?: import("@/lib/biz-core/tri-state-attach-type").沟通附件;
   customerId: string;
   type: string;
   /** 企业版沟通方式（企业字典 followMethod 的选项名，10-31）：有它时 type 按它对出来；没有就按 type 补。别的版本不认 */
@@ -122,7 +122,7 @@ export type FollowUpInput = {
    * 售后回访（11-25，E-283）：新记的挂在交付结清的项目上时必须带 true（不带被拦），挂在推项目上带 true 被拦；没给项目带 true 要人选（不自动挂）。
    * 带了：这条打上 FollowUp.afterSale、不跑自动推进；顺手排的计划主题带「售后回访 · 项目名」、记下 afterSaleProjectId（下次回访）。编辑时忽略，标记不给手改
    */
-  售后回访?: boolean | null; /** 从首页 AI 卡、飞书卡来的：公海客户记不了时说「先到客户页点」（T-0893），只影响这句话 */ 不在客户页?: boolean;
+  售后回访?: boolean | null; /** 从首页 AI 卡、飞书卡来的：公海客户记不了时说「先到客户页点」（T-0893），只影响这句话 */ 不在客户页?: boolean; /** AI 直写、没人点过确认：每步都问的项目不写，写了也不代推（T-0662） */ 直写?: boolean;
   participants?: string | null;
   /**
    * 速记解析时粘贴的原文（聊天记录 / 口述）。只在新建且经 AI 起草时有值，
@@ -407,7 +407,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     const 要售后 = !input.id && 有规矩("客户") && input.售后回访 === true && 要挂项目的类型(方式.type);
     // 客户不在 / 看不到（目标 = null）不在这里说，交给事务里那句「不在了 / 没权限」
     if (!input.id && (目标 || 自己项目) && 有规矩("客户") && !免挂项目中() && (给的项目 || 要挂项目的类型(方式.type))) {
-      const 定 = await 定沟通挂哪个项目(user, input.customerId, 给的项目, 要售后);
+      const 定 = await 定沟通挂哪个项目(user, input.customerId, 给的项目, 要售后, input.直写 === true);
       // 组员来记：没有我能记的在推项目 = 这位客户我只能看，照旧说只读（不叫他去建项目）；几个要选、选的不行照说。
       // 有我能记售后回访的交付结清项目（组员进了那个项目的组）照原话说，让他选
       if (!定.ok && 组员来记 && !定.售后?.length && (定.没项目 || 定.error === 沟通都不能记话)) return { ok: false as const, error: await 只读话(defaultClient) };
@@ -532,7 +532,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     });
     if (!result.ok) return (await 号.再认()) ?? result;
     for (const audit of result.audits) await recordAudit(audit);
-    刷新待办(input.customerId);
+    刷新待办(input.customerId); await 记表单结果(result, input);
     // 客户最近跟进往后推了 = 名下项目的回收时钟续了：「再不跟进」的提醒跟着勾掉（11-03 B3-1）。按推进前的节点找提醒，放在自动推进前面
     // 售后回访不续在推项目的回收钟（E-318，回收起点不认它：lib/project/db.ts 回收认的最近跟进们），兄弟项目的提醒也不勾
     if (!售后) await 客户跟进后勾掉将回收提醒(input.customerId, now);
@@ -545,7 +545,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     */
     // 售后回访不跑（11-25 口径 5：项目仍是交付结清、不重开；这条和在推项目无关，不顺手推它们）
     if (result.完成计划id) await 计划办结([result.完成计划id]);
-    const 自动推进 = 本人窗口内 || 组员来记 || 售后 ? [] : await 客户存了推项目(user, input.customerId, { 沟通: result.id });
+    const 自动推进 = 本人窗口内 || 组员来记 || 售后 ? [] : await 客户存了推项目(user, input.customerId, { 沟通: result.id, 直写: input.直写 === true });
     // 客户三态：新建 / 改了一条沟通，马上重算这位的钟（不等夜扫；关着不查库，出错不影响保存）
     await 存沟通后重算三态(input.customerId);
     // 新记的这条不算有效沟通，回原因给前端一句轻提示（不拦）：挂的线索正在超时未跟进计时的，不看三态开关、说计时不会停（E-259）；
@@ -1164,7 +1164,7 @@ export async function detachContact(id: string) {
     if (挡) return { ok: false as const, error: 挡 };
     const 跟进 = await prisma.followUp.findMany({ where: { contactId: id }, select: { id: true } });
     const { 移出备注, 全号, 免查, 免查回收, lines } = await 移出前盘号(id, c);
-    // 函数式事务：数组式在托管版的工作区代理下会抛错（见 lib/carry-over-db.ts 带走没做完的）
+    // 函数式事务：数组式在托管版的工作区代理下会抛错（见 lib/enterprise/carry-over-db.ts 带走没做完的）
     await 照原样搬(() => prisma.$transaction(async (tx) => {
       const 快 = await 拍快照(tx, id, { lines, 免查, 免查回收 });
       await tx.unassignedContact.create({

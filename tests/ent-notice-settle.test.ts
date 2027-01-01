@@ -6,13 +6,13 @@ let 看别人 = false;
 let 未读键: string[] = [];
 let 项目行: { id: string; result: string | null; nextStepAt: Date | null }[] = [];
 vi.mock("@/lib/prisma", () => ({ prisma: { entNotice: { updateMany: (x: unknown) => 更新(x), findMany: async () => 未读键.map((dedupeKey) => ({ dedupeKey })) }, project: { findMany: async () => 项目行 }, entShareConfirm: { count: () => 还待() } } }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/enterprise/notice-live", () => ({ 消息现况们: async () => ({}) }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u-jia" }) }));
-vi.mock("@/lib/enterprise/view-as", () => ({ 正在切换视图: async () => 看别人 }));
+vi.mock("@/lib/biz-core/view-as", () => ({ 正在切换视图: async () => 看别人 }));
 
 import { 划转办结, 共享办结, 计划办结, 下一步办结, 标这些已读 } from "@/lib/enterprise/notice-settle";
-import { 看过消息 } from "@/app/(app)/notice-seen-actions";
+import { 看过消息 } from "@/actions/notice-seen-actions";
 import { 动作改过数据 } from "@/lib/page-fresh";
 import { calendarDay } from "@/lib/schedule-date";
 

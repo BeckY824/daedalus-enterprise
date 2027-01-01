@@ -8,11 +8,11 @@ import path from "node:path";
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 清能力缓存 } from "@/lib/capability-store";
 import { 注入授权读取, 现状放行新增, 能力表 } from "@/lib/capability";
 import { 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
-import { 读组织于 } from "@/lib/enterprise/org";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 查话术, 删话术 } from "@/packs/coach/lib/script-lib";
 import { 能改话术 } from "@/packs/coach/lib/script-perm";
 import {

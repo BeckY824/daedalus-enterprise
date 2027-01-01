@@ -8,7 +8,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, requireAdmin
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 三方合整份 } from "@/lib/settings-three-way";
 import { getBusiness } from "@/lib/business";
 import { 设字段权限, 设改权限, 设回收站副手, 设职务对照 } from "@/app/(app)/settings/org-actions";
@@ -17,9 +17,9 @@ import { 存公司自定日 } from "@/app/(app)/settings/holiday-actions";
 import { 存重要日子, 读重要日子 } from "@/app/(app)/settings/important-days-actions";
 import { saveChannel, saveMainChannel } from "@/packs/channels/ui/actions";
 import { 版本冲突 } from "@/lib/edit-version";
-import { 字段权限key } from "@/lib/enterprise/field-perm-table";
-import { 改权限key } from "@/lib/enterprise/edit-perm-table";
-import { 公司自定日key } from "@/lib/enterprise/cn-workday";
+import { 字段权限key } from "@/lib/biz-core/field-perm-table";
+import { 改权限key } from "@/lib/biz-core/edit-perm-table";
+import { 公司自定日key } from "@/lib/biz-core/cn-workday";
 import { 通讯录键 } from "@/lib/enterprise/org-sync";
 
 const 撞 = (哪: string) => ({ ok: false, error: `「${哪}」刚被别人改过，没存上。刷新后再改` });

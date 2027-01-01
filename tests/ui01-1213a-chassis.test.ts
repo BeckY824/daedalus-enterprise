@@ -21,7 +21,7 @@ describe("UI-01 · 1-五 深色（现在的页面仍走 token）", () => {
 
 describe("1-一-3 卡点「级别与影响」一行省略", () => {
   it("列表那一列和卡片上的影响都不换行：nowrap + 省略号；全文走 Tooltip（不加原生 title）", () => {
-    const 面 = 读("src/app/(app)/projects/BlockerPanel.tsx");
+    const 面 = 读("src/components/project/BlockerPanel.tsx");
     expect(面).toContain('className="rbk-tbl-lvl"');
     expect(面).toContain('className="rbk-tbl-lvl-t"');
     expect(面).toContain('className="bk-imp"');

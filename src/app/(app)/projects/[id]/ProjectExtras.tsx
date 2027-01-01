@@ -1,22 +1,24 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { 计数题 } from "./ProjectFold";
+import { 计数题 } from "@/components/project/ProjectFold";
 import { useRouter } from "next/navigation";
 import { Button, Card, Select } from "antd";
 import AttachmentsPanel from "@/components/AttachmentsPanel";
 import FollowAttachments from "@/components/FollowAttachments";
 import { 附件上限字节, 读大小, type 附件 } from "@/lib/attachment-rules";
-import { 未选占位, 不填项, 去不填, 去多选不填, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
+import { 未选占位, 不填项, 去不填, 去多选不填, type 项目画像键 } from "@/lib/biz-core/dict-kinds";
 import { 金额 } from "@/lib/currency";
 import { dayjs, fmtMonthDayTime } from "@/lib/utils";
 import type { 回款 } from "@/packs/project-cards";
 import { 改项目画像Action, 撤回补画像Action } from "../actions";
 import ProfileUndoList from "@/components/ProfileUndoList";
 import type { 项去向 } from "@/lib/project/profile-receipts";
-import type { 撤销指引 } from "@/lib/project/profile-undo-hint";
-import ProjectInlineField from "./ProjectInlineField";
-import { 回款凭证按钮, type 凭证卡数据 } from "@/lib/project/proof-card";
+import type { 撤销指引 } from "@/lib/project-core/profile-undo-hint";
+import ProjectInlineField from "@/components/project/ProjectInlineField";
+import AiLevelPick from "./AiLevelPick";
+import type { 放权选项 } from "@/lib/project/ai-level-pick";
+import { 回款凭证按钮, type 凭证卡数据 } from "@/lib/biz-core/proof-card";
 import { 可选类型 } from "@/lib/project/attach-kind-rules";
 import { ProjectAttachUpload } from "./ProjectAttachUpload";
 import { AttachKindChange } from "./AttachKindChange";
@@ -24,6 +26,8 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 
 /** 项目画像（企业版 P11）：各项字典（10-31 起十二项，见 项目画像项）（所在地、级别在编辑项目框里改）。选项 = 启用着的 + 这个项目已经存着、后来停用的（不然下拉里显示不出来） */
 export type 项目画像 = {
+  /** T-0662 放权档：企业版且麦麦开着才有 */
+  放权?: 放权选项;
   项们: { 键: 项目画像键; 名: string; 多选: boolean; 选项: string[] }[];
   值: Partial<Record<Exclude<项目画像键, "productNeeds">, string | null>> & { productNeeds: string[] };
   /** AI 补画像记录（D2，新到旧，最多 50 条）：没补过 = 没有这一格。本人 = 确认写入的是我（才有退回 / 撤销） */
@@ -145,6 +149,7 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
           </div>
         ))}
       </div>
+      {画像.放权 && <AiLevelPick projectId={projectId} 放权={画像.放权} />}
       {!!画像.补记录们?.length && (
         <div className="proj-profile-ai" data-testid="profile-last-ai">
           {(展开记录 ? 画像.补记录们 : 画像.补记录们.slice(0, 1)).map((r) => (
@@ -167,7 +172,7 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
   );
 }
 
-/** 挂在一条沟通上的附件（F-项目-18）：来源 = 「谁 · 什么时候 · 头几个字」（lib/project/detail-search.ts 沟通来源） */
+/** 挂在一条沟通上的附件（F-项目-18）：来源 = 「谁 · 什么时候 · 头几个字」（lib/project-core/detail-search.ts 沟通来源） */
 export type 沟通附件组 = { followUpId: string; 来源: string; 附件: 附件[] };
 type 项目附件格 = "合同" | "方案" | "验收报告" | "其它";
 /**

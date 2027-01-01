@@ -1,77 +1,82 @@
-import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
-import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
+import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
+import { 离职交接不放行条件 } from "@/lib/biz-core/offboard-hidden";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
+import { 市场判定步 } from "@/lib/biz-core/market-judge-core";
 import { 搜索词, 拆搜索词, 全半角写法, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
 import { 负责人候选 } from "@/lib/owners";
 import { 项目行电话, 行批量位 } from "./list-row-extras";
 import { 看板落列, 看板列键们, 看板卡片版, 未填标签, 流失细分列键, 拆出的流失of, type 项目行, type 看板合计组, type 看板卡片, type 拆出的流失 } from "./board";
 export { 看板卡片版 };
-import { 线索流失细分, 细分候选行 } from "../enterprise/lost-split";
-import { 重复线索名们 } from "../enterprise/cust-status-auto-db";
-import type { 阶段 } from "./nodes";
-import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 待我批的申请, 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, 能改项目下一步时间, type 回收起点留痕 } from "./db";
-import { 下一步墙钟 } from "./next-step-time";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 页面字典 } from "@/lib/enterprise/dict";
-import { 状态选项们 } from "@/lib/enterprise/status-dict";
-import { 即将回收 } from "./timeout";
+import { 线索流失细分, 细分候选行 } from "@/lib/biz-core/lost-split";
+import { 重复线索名们 } from "@/lib/biz-core/cust-status-auto-db";
+import type { 阶段 } from "@/lib/project-core/nodes";
+import { 公海超时收回, 待我回的邀请, 待我批的申请 } from "./db"; import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, type 回收起点留痕 } from "@/lib/biz-core/reclaim-day"; import { 能改项目下一步时间 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
+import { 露客户 } from "@/lib/project-core/db";
+import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 页面字典 } from "@/lib/biz-core/dict";
+import { 状态选项们 } from "@/lib/biz-core/status-dict";
+import { 即将回收 } from "@/lib/project-core/timeout";
 import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含待核, 订单展示金额含来源, 结算金额列, 计入别币 } from "./order-amount";
-import { 结算开着 } from "./settle-switch";
-import { 多合同开着 } from "./contracts-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 换合同合计 } from "./contracts-db";
 import { SQL_每段, 分片, 分段查 } from "@/lib/sql-chunk";
-import { 生效组织规则 } from "./org-rules-store";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { dayjs } from "@/lib/utils";
-import { 已立项天数 } from "./project-fields";
+import { 已立项天数 } from "@/lib/project-core/project-fields";
 import { 回填一次 } from "./expected-deal";
-import { 数收回次数, 合收回次数, 收回次数筛 } from "./recycle-count";
-import { 认首页卡, 首页卡条件, 即将逾期, 即将逾期紧筛 } from "./home-cards";
-import { 首页卡的人, 暂未跟进负责人们 } from "./home-cards-db"; import { 签约圈 } from "./sign-stats-db";
-import { 字典of, 阶段与进程, 阶段们, 同名们, 归阶段的结局, type 阶段字典 } from "./stage-dict";
-import { 本套位置 } from "./nodes";
-import { 后售条件, 潜客不含后售条件, 后售项目们 } from "./after-sale";
+import { 数收回次数, 合收回次数, 收回次数筛 } from "@/lib/project-core/recycle-count";
+import { 认首页卡, 即将逾期, 即将逾期紧筛 } from "./home-cards";
+import { 首页卡条件 } from "@/lib/project-core/home-cards";
+import { 首页卡的人, 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people"; import { 签约圈 } from "./sign-stats-db";
+import { 字典of, 阶段与进程, 同名们, type 阶段字典 } from "@/lib/project-core/stage-dict";
+import { 本套位置 } from "@/lib/project-core/nodes";
+import { 后售条件, 潜客不含后售条件, 后售项目们 } from "@/lib/project-core/after-sale";
 import type { Prisma } from "@/generated/prisma";
-import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify"; import { 并代判, 我能代判的稳 } from "./lead-verify-proxy-list";
+import { 待我复核的, 验证结果叫法 } from "./lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route"; import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
-import { 看板的人, 负责人是 } from "./board-member";
-import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
-import { 读市场身份, 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
-import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 读冷却天数, 名单天数 } from "@/lib/enterprise/return-cooldown-setting";
-import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 历史负责人们, 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 原负责人回避 } from "./pool-owner";
-import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
+import { 看板的人, 负责人是 } from "@/lib/biz-core/board-member";
+import { 仅项目客户们 } from "@/lib/biz-core/project-only-customers";
+import { 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/biz-core/market-view-db"; import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
+import { 市场项目条件, 本人放回的公海项目, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/biz-core/market-view"; import { 只看进度 } from "@/lib/biz-core/market-view-core"; import { 读冷却天数, 名单天数 } from "@/lib/biz-core/return-cooldown-setting";
+import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
+import { 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人 } from "@/lib/biz-core/pool-owner";
+import { 历史负责人们, 原负责人回避 } from "@/lib/project-core/pool-owner";
+import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
-import { 企业级别 } from "@/lib/enterprise/customer-v2";
-import { 未分级 } from "@/app/(app)/customers/query-shared";
+import { 企业级别 } from "@/lib/biz-core/customer-v2";
+import { 未分级 } from "@/lib/project-core/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
-import { 待认领条件 } from "./pending-claim";
+import { 待认领条件 } from "@/lib/project-core/pending-claim";
 import { 待认领的ids } from "./pending-claim-db";
-import { 认待认领筛 } from "@/lib/enterprise/pending-claim-remind-core";
+import { 认待认领筛 } from "@/lib/biz-core/pending-claim-remind-core";
 import { 待认领筛条件 as 待认领筛条件of, 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
-import { 历史待补的ids, 历史待补列表条件 } from "./import-history-db";
-import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "./system-created";
+import { 历史待补列表条件 } from "./import-history-db"; import { 历史待补的ids } from "@/lib/biz-core/import-history-read";
+import { 不算补建, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 读批次, 批次参数, 批次条件 } from "./import-batch";
-import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
-import { 指定回复文字, 短时刻 } from "./time-fields";
-import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
-import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 读批次, 批次参数, 批次条件 } from "@/lib/project-core/import-batch";
+import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/biz-core/stats-start";
+import { 指定回复文字, 短时刻 } from "@/lib/project-core/time-fields";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
+import { 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 待分配范围 } from "@/lib/biz-core/await-assign-scope";
+import { 待分配筛, type 待分配数 } from "@/lib/biz-core/await-assign-core";
+import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目金额遮 } from "./amount-mask";
-import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
-import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
-import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
-import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件, 非别线项目条件 } from "@/lib/enterprise/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
-import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "./node-filter";
+import { 教练收窄中 } from "@/lib/biz-core/coach-scope";
+import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
+import { 汇总点开的名单 } from "@/lib/biz-core/stats-start-pure";
+import { 别线公海客户们, 非别线公海客户条件, 非别线项目条件 } from "@/lib/biz-core/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/biz-core/pool-line-scope";
+import { 认来源筛选 } from "@/lib/biz-core/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "@/lib/project-core/node-filter";
 import { 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
 import { 认项目排序, 认列表排序, type 项目排序, 默认序, 列表默认序, 排序of, 列表排序of, 按最近改过排, 按列表默认排 } from "./list-sort-keys";
 export { 项目排序们, 认项目排序, 认列表排序, type 项目排序 } from "./list-sort-keys";
-import { 步叫法, 痕备注 } from "@/lib/project/lead-verify-words"; import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 步叫法, 痕备注 } from "@/lib/project-core/lead-verify-words"; import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
+import { 露客户条件 } from "@/lib/project-core/list";
+import { 阶段条件 } from "@/lib/biz-core/pool-list-cond";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
 const 带原因的叫法: ReadonlySet<验证结果叫法> = new Set<验证结果叫法>(["初验无效", "终验无效", "无效线索"]);
@@ -119,7 +124,7 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
   /** 创建时间（11-11，渠道页点数字进来要按时间分）：两个日历日，两头都算，北京日界线（custom-date-range.ts 创建时间段） */
   createdFrom?: string; createdTo?: string;
   /**
-   * onlyNew=1：从「新建」类的数点进来的（渠道看板 / 渠道列表分档，channel-stats.ts 带时段）：按创建时间筛时排掉补建的项目（project/system-created.ts），
+   * onlyNew=1：从「新建」类的数点进来的（渠道看板 / 渠道列表分档，channel-stats.ts 带时段）：按创建时间筛时排掉补建的项目（project-core/system-created.ts），
    * 条数和卡上一致。自己在「更多筛选」里选创建时间的不带它，照旧不排
    */
   onlyNew?: string;
@@ -181,19 +186,6 @@ export async function 阶段进程条件(sp: { phase?: string; node?: string; op
   return { 阶段, 进程: 写多选(们.map((x) => x.进程)), where };
 }
 
-/** 只按阶段 + open=1 筛（不看进程，同步；公海名单候选用）。阶段进程条件 先走这一段 */
-function 阶段条件(sp: { phase?: string; open?: string; node?: string }, 字典: 阶段字典): { 阶段: 阶段 | ""; where: Prisma.ProjectWhereInput[] } {
-  const 阶段 = (阶段们 as readonly string[]).includes(sp.phase ?? "") ? (sp.phase as 阶段) : "";
-  const where: Prisma.ProjectWhereInput[] = [];
-  if (阶段) {
-    // 和渠道统计同一句（stage-dict.ts 项目在阶段）：没结局看 phase，有结局看结局归哪个阶段
-    where.push({ OR: [{ phase: 阶段, result: null }, { result: { in: 归阶段的结局(字典, 阶段) } }] });
-  }
-  // 渠道页「关联线索」点进来（open=1）：只看没结局的。open=mine = 看板阶段卡点进来、只列卡上数到的人（列表条件 再加负责人）；异常状态卡本身是有结局的，不加这句
-  if (sp.open === "1" || (sp.open === "mine" && sp.node !== "异常状态")) where.push({ result: null });
-  return { 阶段, where };
-}
-
 /** 项目详情页中栏名单最多列这么多个项目（新建的在前，读名单项目）；项目列表 11-11 起服务端分页，不再受它限 */
 export const 项目上限 = 500;
 /** 中栏名单先筛后截时最多往后取几批（每批 项目上限 个，最多扫 2000 行；读名单项目） */
@@ -239,16 +231,6 @@ export function 测试用设客户名单一次取全线(n: number) { 客户名�
 export function 测试用设一次取全行数上限(n: number) { 一次取全行数上限 = n; }
 /** 看板列头的金额合计按分取整：一次取全在内存里逐行相加、分列各取是库里 SUM，相加顺序不同、非整数金额末位会差，取整后两条路一样 */
 const 到分 = (x: number) => Math.round(x * 100) / 100;
-
-/**
- * 「露客户」（db.ts 露客户）的库里写法：客户在我读客户的范围里，或项目不在公海、负责人是我。不限定（全看得到）= null。
- * 项目列表按客户名搜、按号码筛、按客户来源算渠道时，客户不露的不算中（不然拿名字 / 号码 / 渠道试得出同事客户挂着哪些项目）；
- * 原来取回 500 条后在内存里滤，11-11 挪进 where，count 和分页才对得上
- */
-export async function 露客户条件(me: { id: string }): Promise<Prisma.ProjectWhereInput | null> {
-  const 范围 = await 客户读条件(defaultClient);
-  return 范围 ? { OR: [{ customer: 范围 as Prisma.CustomerWhereInput }, { ...项目不在公海, ownerId: me.id }] } : null;
-}
 
 /** X³ 经客户关联筛时的两份范围（T-1234）：露客户 = 按项目算；露名 = 按客户算（多认本人负责、不在公海的项目的客户）。不限定 = null */
 export async function 认人条件(me: { id: string }): Promise<{ 露客户: Prisma.ProjectWhereInput | null; 露名: Prisma.CustomerWhereInput | null }> {
@@ -444,7 +426,7 @@ export async function 数待分配(me: Parameters<typeof 列表条件>[0]): Prom
 export async function 待分配看得到的(人们: readonly string[], projectIds: readonly string[]): Promise<Map<string, string[]>> {
   const 出 = new Map<string, string[]>();
   if (!人们.length || !projectIds.length) return 出;
-  const { 以谁的身份 } = await import("@/lib/enterprise/visibility");
+  const { 以谁的身份 } = await import("@/lib/biz-core/visibility");
   const users = await 看全部(() => prisma.user.findMany({ where: { id: { in: [...人们] }, active: true }, select: { id: true, role: true, name: true } }));
   for (const u of users) {
     if (!(await 待分配范围(u))) continue;
@@ -1164,48 +1146,6 @@ export async function 列表里的项目(me: { id: string; role?: string }, 候�
     select: { id: true },
   });
   return new Set(行.map((r) => r.id));
-}
-
-/**
- * 渠道页「另 M 条在公海」（11-11）：一批候选项目里，在公海、并且会出现在公海页「渠道名单」里的那些（P-看-03 公海只在公海页出现，不放进项目列表）。
- * 和项目列表按渠道筛同一条归属规则：项目自己选了来源的照算；没选、跟客户来源算的，客户要露（露客户条件；公海里的项目只认客户看不看得到）。
- * 公海按业务线开着、限线的人：别线的不算（非别线公海项目条件）。可见范围（含原负责人回避）由限定层管，这里不另放宽。公海页渠道名单（unified-pool-db.ts 读公海页 的 名单）用同一句，条数对得上。不按线：调用方自己在客户上加按线条件（公海名单客户条件）
- */
-export async function 公海名单条件(me: { id: string }, 候选: Prisma.ProjectWhereInput, 不按线 = false): Promise<Prisma.ProjectWhereInput> {
-  const [露, 非别] = await Promise.all([露客户条件(me), 不按线 ? null : 非别线公海项目条件(me)]);
-  return { AND: [候选, { ...项目在公海 }, ...(露 ? [{ OR: [{ channelId: { not: null } }, 露] }] : []), ...(非别 ? [非别] : [])] };
-}
-
-/** 公海页按项目一条一行时的筛选（地址栏 projChannel / phase / createdFrom / createdTo / batch / open）；空的那项不筛 */
-export type 公海名单筛 = { channelId?: string; phase?: string; createdFrom?: string; createdTo?: string; /** 同 项目筛选.onlyNew */ onlyNew?: string; /** 同 项目筛选.open */ open?: string;
-  /** 同 项目筛选.batch（数据页「线索池」点进来带的，11-19）：只看 / 排掉某一批；带了也按项目一条一行 */
-  batch?: string;
-  /** 同 项目筛选.ss（数据页「公海里还有 N 个」点进来，启用了数据核算起始时间时带）：读公海页 另套统计起算条件 */
-  ss?: string };
-
-/**
- * 公海页渠道名单的候选：这个渠道（项目来源优先，没填跟客户来源）+ 同口径的阶段（阶段进程条件）+ 项目创建时间段
- * （北京日，和项目列表 createdFrom / createdTo 同一个 创建时间段）。哪项都没有 = null（不按名单列）
- */
-export function 公海名单候选(f: 公海名单筛): Prisma.ProjectWhereInput | null {
-  const 建于 = 创建时间段(f.createdFrom, f.createdTo);
-  const 批 = 读批次(f.batch);
-  const 渠道们 = [...new Set((f.channelId ?? "").split(",").map((x) => x.trim()).filter((x) => /^[\w-]{1,40}$/.test(x)))].slice(0, 150);
-  const 渠道支: Prisma.ProjectWhereInput[] = [];
-  for (const 段 of 分片(渠道们, 400)) 渠道支.push({ channelId: { in: 段 } }, { channelId: null, customer: { channelId: { in: 段 } } });
-  const 并: Prisma.ProjectWhereInput[] = [
-    // 渠道名单不列历史分析回填的、仅记录用的（渠道页数的 渠道项目条件 不算它们，点进来条数要对得上；X-147 不进统计）
-    // channelId 可带逗号分隔的一批（渠道页漏斗「另 M 条在公海」，最多 150 个）；给了但一个都没通过格式校验 = 匹配 0 条（不丢掉条件退回整个公海）
-    ...(渠道们.length ? [{ OR: 渠道支, ...不进统计 }] : f.channelId?.trim() ? [{ id: { in: [] as string[] } }] : []),
-    ...(建于 ? [{ createdAt: 建于, ...(f.onlyNew === "1" ? 不算补建 : {}) }] : []),
-    // 导入批次：数据页的线索池数不算历史分析回填的，点进来同样排掉，条数对得上
-    ...(批 ? [批次条件(批)!, 不进统计] : []),
-    // 只带 open=1（数据页没选导入批次时「公海里还有 N 个 ›」点进来，3703 实操）：公海里没结局的项目一个一行，
-    // 同 项目现在 的「公海」那个数——不算历史分析回填的，条数对得上；open 跟着渠道 / 时间段 / 批次来的照旧只是附加条件
-    ...(f.open === "1" && !渠道们.length && !建于 && !批 ? [不进统计] : []),
-  ];
-  if (!并.length) return null;
-  return { AND: [...并, ...(f.phase || f.open ? 阶段条件({ phase: f.phase, open: f.open }, 字典of(true)).where : [])] };
 }
 
 /**

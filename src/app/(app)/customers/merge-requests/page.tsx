@@ -1,11 +1,11 @@
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 名字打码页 } from "@/lib/biz-core/name-mask";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只读角色, 只看的人, 只看某人话, 是教练 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只读角色, 只看的人, 只看某人话, 是教练 } from "@/lib/biz-core/permissions";
 import { 等我同意的合并申请, 我发起的合并申请, 等我确认的跨并申请, 我发起的跨并申请, 待确认的跨并申请们 } from "../merge-actions";
-import { 只读管理员话, 教练只读话 } from "../merge-request-words";
+import { 只读管理员话, 教练只读话 } from "@/lib/enterprise/merge-request-words";
 import MergeRequestsView from "./MergeRequestsView";
 import ProjectMergeRequests from "./ProjectMergeRequests";
 

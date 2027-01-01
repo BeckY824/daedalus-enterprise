@@ -7,9 +7,9 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 新功能开着 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织 } from "./org";
-import { 是系统管理员 } from "./permissions";
-import type { 组织 } from "./org-core";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 /** 已登记能力表（T-0810），按授权模式还要授权文件含它 */
 export const 附件占比键 = "attach-usage";

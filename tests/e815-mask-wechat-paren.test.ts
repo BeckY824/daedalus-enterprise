@@ -4,8 +4,8 @@
  * 2. 全角括号区号 （０２１）５５５５１２３４ 不再把括号和区号吞掉，样子和半角 (021)55551234 一致；通知文字打码两边都成立。
  */
 import { describe, expect, it } from "vitest";
-import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 
 describe("E-815 公海文字打码：微信号后的混写账号", () => {
   const 例: [string, string][] = [

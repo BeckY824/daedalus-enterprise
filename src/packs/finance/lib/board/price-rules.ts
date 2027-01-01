@@ -1,8 +1,8 @@
 /** 参考底价的纯规则（T-1056）：谁能看、比价怎么算。不碰库 */
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 在财务名单, 可标已开票的人, 能进开票名单 } from "@/lib/enterprise/permissions";
-import type { 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import { 在财务名单, 可标已开票的人, 能进开票名单 } from "@/lib/biz-core/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 币种不同话, 要附同意话, 不能低于话, 没设财务话 } from "@/lib/project/finance-board/price-words";
 
 export { 币种不同话, 要附同意话, 不能低于话, 没设财务话 };

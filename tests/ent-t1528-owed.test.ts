@@ -8,14 +8,14 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 算回款 } from "@/lib/project/review-extras";
 import { 回款 } from "@/lib/review/metrics";
 import { 回款合计 } from "@/packs/finance/lib/agent/payment-totals";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 
 import { 北京时刻 } from "./helpers/beijing-date";
 const 老板 = "t1528_boss";

@@ -1,5 +1,5 @@
 /**
- * 新建客户给市场成员的「项目分配方式」（11-18 用户，lib/project/new-cust-assign.ts）：
+ * 新建客户给市场成员的「项目分配方式」（11-18 用户，lib/flows/new-cust-assign.ts）：
  *   新建客户（没开项目：只建客户 + 自带潜客培育项目）时市场成员选 指定分配 / 自动分配 / 暂不分配，行为和建档向导一样
  *   - 指定分配：客户和潜客培育给选的销售（市场转一位），记 1 条指定分配
  *   - 自动分配：建好按分配方向分出去（没改按 区域 → 电话 → 本人事业部；改了按改的、存 assignDir），写分配记录
@@ -22,18 +22,18 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 市场成员key } from "@/lib/enterprise/market";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 市场成员key } from "@/lib/biz-core/market";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 页面可自动分配 } from "@/lib/enterprise/cust-auto-assign";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { 市场判定开关key, 市场判定起点key, 市场判定步 } from "@/lib/enterprise/market-judge-core";
+import { 市场判定开关key, 市场判定起点key, 市场判定步 } from "@/lib/biz-core/market-judge-core";
 import { 判定还差 } from "@/lib/enterprise/market-judge-ui";
 import { saveCustomer } from "@/app/(app)/customers/actions";
-import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
-import { 新客户默认分配方式, 新客户分配方式们 } from "@/lib/enterprise/assign-line";
+import { 新建分配方式数据 } from "@/lib/flows/after-create-assign";
+import { 新客户默认分配方式, 新客户分配方式们 } from "@/lib/biz-core/assign-line";
 
 afterAll(() => prisma.$disconnect());
 

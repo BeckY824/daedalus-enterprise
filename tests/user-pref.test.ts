@@ -27,8 +27,8 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { resetDb } from "./reset";
 import { getCurrentUser } from "@/lib/auth";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 等拦下留痕 } from "@/lib/enterprise/view-as";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 等拦下留痕 } from "@/lib/biz-core/view-as";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
 import { 存我的偏好, 改我的常用筛选 } from "@/app/(app)/pref-actions";
 import { 读账号偏好, 首次带上 } from "@/lib/user-pref-db";
@@ -79,7 +79,7 @@ describe("键和值", () => {
   it("src 里每个 DataList 的页、每个 useCustomFilters 的页都在白名单（漏登记的页会悄悄只存本机）", () => {
     const 源们 = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "generated" ? [] : 源们(path.join(d, e.name))) : e.name.endsWith(".tsx") ? [path.join(d, e.name)] : []));
     const 列页 = new Set<string>(), 筛页 = new Set<string>();
-    for (const f of [...源们("src/app"), ...源们("src/packs")]) {
+    for (const f of [...源们("src/app"), ...源们("src/packs"), ...源们("src/actions"), ...源们("src/components/overview"), ...源们("src/components/project")]) {
       const s = fs.readFileSync(f, "utf8");
       if (/<DataList[\s<]/.test(s)) for (const m of s.matchAll(/\s页=(?:"([^"]+)"|\{([^}]*)\})/g)) for (const k of m[1] ? [m[1]] : [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1])) 列页.add(k);
       for (const m of s.matchAll(/useCustomFilters\(\s*([^[]*?)\[/g)) for (const k of m[1].matchAll(/"([^"]+)"/g)) 筛页.add(k[1]);

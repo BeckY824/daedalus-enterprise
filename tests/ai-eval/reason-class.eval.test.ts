@@ -2,7 +2,7 @@
  * AI 评测（真接口）：T-1041 手填原因归类。无 LLM_API_KEY 整档跳过。样本全部编造。判据：12 条里归对 ≥ 10 条，且没有名单外的答案。
  */
 import { describe, expect, it } from "vitest";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 import { 默认丢单类别 } from "@/lib/enterprise/reason-class";
 import { 归类超时毫秒, 真归类判官 } from "@/lib/enterprise/reason-class-run";
 

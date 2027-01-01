@@ -2,7 +2,7 @@
 
 import BackToList from "@/components/BackToList";
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
-import { 去掉汇总标 } from "@/lib/enterprise/stats-start-pure";
+import { 去掉汇总标 } from "@/lib/biz-core/stats-start-pure";
 import { 统计和结局标参, type 名下式 } from "./open-chip";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
@@ -18,7 +18,7 @@ import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList"; import EmptyState from "@/components/EmptyState";
 import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
-import { 搜索时显示的列 } from "@/lib/project/board-search";
+import { 搜索时显示的列 } from "@/lib/project-core/board-search";
 import { BoardSlider } from "@/components/BoardScroll";
 import { useKanbanMoreCols, 列底再看, 看板搜索无结果, 看板搜到几个 } from "./BoardParts";
 import { 分配果标 } from "./AssignResultTag";
@@ -34,46 +34,46 @@ import { 截止说法 } from "@/lib/deadline";
 import { 下一步时刻, type 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 金额, 合计文字 } from "@/lib/currency";
 import { 订单展示金额 } from "@/lib/project/order-amount"; import OtherCurrency, { 别币话 } from "@/components/OtherCurrency";
-import { 待核旁注, 列头金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
+import { 待核旁注, 列头金额说明, 待核角标字, 待核角标说明 } from "@/lib/project-core/amount-pending-words";
 import { 认首页卡, 项目页卡口径 } from "@/lib/project/home-cards";
-import { 企业级别, 企业级别说明, 级别选项 } from "@/lib/enterprise/customer-v2";
-import { 未分级 } from "@/app/(app)/customers/query-shared";
+import { 企业级别, 企业级别说明, 级别选项 } from "@/lib/biz-core/customer-v2";
+import { 未分级 } from "@/lib/project-core/query-shared";
 import { 级别星 } from "@/lib/enterprise/level-stars";
-import { 重复咨询来源, 仅记录用来源, 历史成交无合同来源, 来源字 } from "@/lib/project/system-created";
-import { 主渠道显示名, 渠道显示名 } from "@/lib/enterprise/channel-main-core";
+import { 重复咨询来源, 仅记录用来源, 历史成交无合同来源, 来源字 } from "@/lib/project-core/system-created";
+import { 主渠道显示名, 渠道显示名 } from "@/lib/biz-core/channel-main-core";
 import { 回公海文案 } from "@/lib/enterprise/recycle-text";
 import { 卡片小字, 拆出的流失of, 未填标签, type 项目行, type 看板一列, type 看板卡片 } from "@/lib/project/board";
 import { 项目行地址 } from "@/lib/project/customer-detail-href";
 import { 换市场视图, 市场视图名, 市场视图参数 } from "@/lib/customers-view-pref";
-import { 待分配筛, 待分配筛名, 待分配筛说明, type 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 字典of, 结局叫法, 阶段与进程, 阶段们, 后售培育名, type 阶段, type 阶段字典, type 出口叫法改动 } from "@/lib/project/stage-dict";
+import { 待分配筛, 待分配筛名, 待分配筛说明, type 待分配数 } from "@/lib/biz-core/await-assign-core";
+import { 字典of, 结局叫法, 阶段与进程, 阶段们, 后售培育名, type 阶段, type 阶段字典, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
 import InviteInbox, { type 邀请行, type 申请行 } from "./InviteInbox";
 import VerifyInbox, { type 待复核行 } from "./VerifyInbox";
 import { 自动分配线索, 撤销自动分配, 分配带走的项目, type 自动分配结果 } from "../leads/assign-actions";
-import { useCarryConfirm } from "../customers/useCarryConfirm";
+import { useCarryConfirm } from "@/components/customer/useCarryConfirm";
 import { AssignLeadModal, AssignedOutButton, useBatchAutoAssign } from "../leads/AssignLead";
 import AwaitAssignTodo from "../leads/AwaitAssignTodo";
 import { 滚法, 少动 } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
 import CountUp from "@/components/CountUp";
 import { 量变形起点, 放变形 } from "./view-morph";
-import { 看板要点, 三态标说明, type 三态标 } from "@/lib/enterprise/tri-state-label";
+import { 看板要点, 三态标说明, type 三态标 } from "@/lib/biz-core/tri-state-label";
 import { 再看一列 } from "../customers/board-actions";
 import { 看板查询串, 读看板位置, 写看板位置, 刷新则清, 设看板用户 } from "@/lib/board-more-keep";
 import { 再看项目页一列, 项目标签筛选项 } from "./board-actions";
 import { 停用选项 } from "@/lib/enterprise/old-options";
 import { useProjectBulk } from "./useProjectBulk";
 import { useNewProjectFlow } from "./NewProjectFlow";
-import { 项目视图参数 } from "@/lib/enterprise/project-view";
+import { 项目视图参数 } from "@/lib/project-view";
 import { 离开项目视图 } from "@/lib/customers-view-pref";
 import { showUndo } from "@/components/UndoBar";
 import NewMenuButton from "@/components/NewMenuButton";
-import { 看板工具位 } from "../customers/board-slot";
+import { 看板工具位 } from "@/components/customer/board-slot";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import FilterSelect from "@/components/FilterSelect";
-import { 待认领筛名, 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
-import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project/import-history"; import { 记一次使用 } from "@/lib/use-count-client";
+import { 待认领筛名, 待认领筛选项of } from "@/lib/biz-core/pending-claim-remind-core";
+import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project-core/import-history"; import { 记一次使用 } from "@/lib/use-count-client";
 import { 等到就闪 } from "@/lib/flash";
 import FilterChip from "@/components/kit/FilterChip";
 import { 项目电话列 } from "./project-phone-column";
@@ -138,7 +138,7 @@ export default 看别人时收(function ProjectsView({
   users: 可选成员[];
   /** f：企业版首页指标卡点进来的筛选（lib/project/home-cards.ts），或首页待办「待分配新线索」点进来的 await-assign，页头标出来、能清掉 */
   filters: { keyword: string; ownerId: string; pool: string; recycled: string; f: string; phase: string; node: string; creator?: string; channelId?: string; channelIds?: string; level?: string; projTag?: string; source?: string; createdFrom?: string; createdTo?: string; phone?: string;
-    /** 导入批次（11-19，lib/project/import-batch.ts）：数据页卡片点进来带的，页头挂一枚能关掉的标签，不进筛选栏 */
+    /** 导入批次（11-19，lib/project-core/import-batch.ts）：数据页卡片点进来带的，页头挂一枚能关掉的标签，不进筛选栏 */
     batch?: string; histTodo?: string;
     /** 渠道页点进来带的口径（stat=1 统计口径 / open=1 只看没结局 / onlyNew=1 排掉补建）：不进筛选栏，随翻页、排序、改筛选回传，页头各挂一枚能去掉的标签 */
     stat?: string; open?: string; onlyNew?: string; dz?: string;
@@ -892,7 +892,7 @@ export default 看别人时收(function ProjectsView({
 
   /* 客户页看板视图（11-12 用户：「看板的新建也同步，把新增项目去掉」）：新增项目进了客户页页头，看板上面原来那一行只剩
      「分配」「我分出去的」（阶段筛到线索、能分配时）、「回到看板」（分配临时切成列表时），挪进客户页筛选行右端那一格
-     （customers/board-slot.ts），不再单独占一行。外面没给那一格时照原来摆在看板上面。
+     （components/customer/board-slot.ts），不再单独占一行。外面没给那一格时照原来摆在看板上面。
      「→ 还有 N 列」不进那一格（11-12 审查）：三样都挤进筛选行时 1024 宽会把筛选项收进「更多筛选」、滑到最右后放不回来；
      它摆回看板上方，只在右边还有列时出现，右对齐一行小字，不出现时不占位 */
   const 工具位 = useContext(看板工具位);

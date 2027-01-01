@@ -7,9 +7,9 @@
 import { beijingDay } from "@/lib/business-clock";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 读组织 } from "./org";
-import { 算三态, 加天, 待回收最早进公海日 } from "./tri-state";
+import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 算三态, 加天, 待回收最早进公海日 } from "@/lib/biz-core/tri-state";
 import { 收三态客户 } from "./tri-state-db";
 
 /** 客户 id → 预计进公海那天（北京日）；算不出的不在 Map 里 */

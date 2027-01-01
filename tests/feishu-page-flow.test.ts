@@ -17,7 +17,7 @@ vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<obje
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 二期起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 二期起键, 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 未计入话of } from "@/packs/feishu/lib/feishu-short-raw";
 import { 页上挑客户写入, 页上处理入站 } from "@/packs/feishu/lib/feishu-page-flow";
 import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";

@@ -4,7 +4,7 @@
  */
 import type { 合并预览结果 } from "./customer-merge";
 import type { 合并申请预览结果 } from "./merge-request";
-import { 名字打码器, 名字打过码, 备注打码 } from "./name-mask";
+import { 名字打码器, 名字打过码, 备注打码 } from "@/lib/biz-core/name-mask";
 
 export async function 合并预览打过码(p: 合并预览结果, 留下id: string, 并掉id: string): Promise<合并预览结果> {
   const 打 = await 名字打码器();

@@ -1,6 +1,6 @@
 /**
  * T-1059 审查必改：切换视角看别人时，不摆点了没用的钮；只看的内容照旧看得到。
- * 每条都同时钉本人视角（没切换一切照旧）。服务端动作一律自动打桩，拒绝不在这里测（lib/enterprise/view-as.ts 管）。
+ * 每条都同时钉本人视角（没切换一切照旧）。服务端动作一律自动打桩，拒绝不在这里测（lib/biz-core/view-as.ts 管）。
  */
 import fs from "node:fs";
 import path from "node:path";

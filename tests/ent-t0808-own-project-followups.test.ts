@@ -32,8 +32,8 @@ vi.mock("@/lib/enterprise/tri-state-db", async (原) => ({ ...(await 原<object>
   补记首次有效: async (db: { followUp: { findUnique: (x: unknown) => Promise<unknown> } }, id: string) => { 补记.读到.push(!!(await db.followUp.findUnique({ where: { id } }))); return false; } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => (登录.有 ? 登录.user : null), requireUser: async () => { if (!登录.有) throw new Error("REDIRECT:/login"); return 登录.user; } }));
 // 真的写拦认 cookie；这里没有请求，照登录人身上的 视图由 判（真票那条路在 ent-view-as.test.ts）
-vi.mock("@/lib/enterprise/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/view-as")>();
+vi.mock("@/lib/biz-core/view-as", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
   return { ...m, 视图写拦: async () => { if ((登录.user as { 视图由?: unknown }).视图由) throw new m.视图只读错误(); } };
 });
 vi.mock("@/lib/prisma", async () => {
@@ -44,7 +44,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { 改项目沟通, 删项目沟通, 记项目沟通Action } from "@/app/(app)/projects/actions";
@@ -54,11 +54,11 @@ import { GET as 取 } from "@/app/api/attachments/[id]/route";
 import { TOOLS } from "@/lib/agent/tools";
 import { 挂后收尾 } from "@/packs/feishu/lib/feishu-attach";
 import { 本人改沟通过时话 } from "@/lib/enterprise/follow-edit-text";
-import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 附件文件 } from "@/lib/attachments";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 读选项表 } from "@/lib/project/profile-suggest";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 

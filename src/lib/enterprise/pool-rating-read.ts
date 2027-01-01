@@ -4,13 +4,13 @@
  */
 import { prisma } from "../prisma";
 import { 分段查 } from "../sql-chunk";
-import { 名字打码器 } from "./name-mask";
-import { 别线公海客户们 } from "./pool-line-view";
-import { 读组织, 是系统管理员of } from "./org";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
+import { 读组织, 是系统管理员of } from "@/lib/biz-core/org";
 import { 上级链 } from "./tri-state-detail";
-import { 找条线总管理 } from "./tri-state-people";
-import { 公海评级开着, 看不到评级的公海客户 } from "./pool-rating-db";
-import type { 级, 依据项 } from "./pool-rating";
+import { 找条线总管理 } from "@/lib/biz-core/tri-state-people";
+import { 公海评级开着, 看不到评级的公海客户 } from "@/lib/biz-core/pool-rating-db";
+import type { 级, 依据项 } from "@/lib/biz-core/pool-rating";
 import { 别线切分of, 回避掉的公海客户 } from "./unified-pool-db";
 import { 底, type 客户行筛 } from "./unified-pool-sql";
 

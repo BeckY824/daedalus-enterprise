@@ -5,7 +5,7 @@
  */
 import { 读客户 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
-import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 
 const prisma = 包库("飞书");
 

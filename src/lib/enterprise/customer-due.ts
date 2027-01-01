@@ -2,14 +2,14 @@ import { cache } from "react";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { businessValueOf } from "@/lib/business-clock";
 import { 虚线只读的 } from "@/lib/team-scope";
-import { 可记沟通项目们 } from "@/lib/project/follow-needs-project";
+import { 可记沟通项目们 } from "@/lib/biz-core/follow-needs-project";
 import { 客户id集合 } from "@/lib/search-keyword";
-import { 权限组织 } from "./org";
-import { 只读角色 } from "./permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只读角色 } from "@/lib/biz-core/permissions";
 import { dayjs } from "@/lib/utils";
 import { 分组 } from "@/lib/plans-groups";
 import { calendarDay, scheduleValue } from "@/lib/schedule-date";
-import { 进行中有下一步 } from "@/lib/project/next-step-time";
+import { 进行中有下一步 } from "@/lib/project-core/next-step-time";
 
 /** 三处到期来源一次取齐（跟进计划、待办、项目下一步），请求内只查一遍：范围条件、默认排序、名单行上那句「原定」、接力抬头都从这一份出 */
 const 读到期 = cache(async (me: string) => {

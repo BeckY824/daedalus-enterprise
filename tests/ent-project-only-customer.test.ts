@@ -26,11 +26,11 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 仅项目客户们, 仅项目可见, 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/project-only-customers";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/project-only-customers"; import { 仅项目客户们, 仅项目可见 } from "@/lib/biz-core/project-only-customers";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
 import { 再看一列 } from "@/app/(app)/customers/board-actions";
@@ -42,17 +42,17 @@ import { 挂到客户, 换主客户 } from "@/app/(app)/customers/[id]/contact-l
 import { patchCustomer, assignSalesOwner, deleteCustomers } from "@/app/(app)/customers/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 三态暂缓回收, 三态继续持有 } from "@/app/(app)/customers/tri-state-actions";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
-import { 客户页签数 } from "@/lib/pool-db";
+import { 客户页签数 } from "@/lib/enterprise/pool-db";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/biz-core/project-links";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 读受限客户详情, type 受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { 北京日期 } from "./helpers/beijing-date";
-import { 非上级不能转让话 } from "@/lib/enterprise/permissions";
+import { 非上级不能转让话 } from "@/lib/biz-core/permissions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人, 销售管理: 人, 虚线管理: 人, 甲: 人, 乙: 人, 丙: 人;

@@ -39,12 +39,12 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 客户沟通汇总, 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 列表最近一句们, 跨客户跟进可见条件, 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
-import { 被遮沟通条件宽, 被遮项目们, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
+import { 被遮沟通条件宽, 被遮项目们, 被遮的沟通们 } from "@/lib/biz-core/market-view-db";
 import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
 
 const 渠运 = "fatt_qy";

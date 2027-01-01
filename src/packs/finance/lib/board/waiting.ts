@@ -8,17 +8,17 @@
  *   - 回款凭证被退回、还没补（T-1456，proof-returned.ts）：改催负责人补传，从退回起算，满 2 个再告诉直属上级（没有就系统管理员）；在公海没有负责人，满 1 个告诉系统管理员一次。补传后转回催财务，从补传起算
  */
 import { 包库 } from "@/lib/pack-db";
-import { 北京日, 下一天, 是工作日 } from "@/lib/enterprise/cn-workday";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 北京日, 下一天, 是工作日 } from "@/lib/biz-core/cn-workday";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 启用时间, 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 发货停了 } from "@/packs/finance/lib/board/shipment-gate";
-import { 变更状态们, 开票申请状态们, 退款状态们, 发货状态们 } from "@/lib/project/finance-board/states";
+import { 变更状态们, 开票申请状态们, 退款状态们, 发货状态们 } from "@/lib/biz-core/finance-states";
 import type { 提醒条 } from "@/packs/finance/lib/board/due-remind";
-import type { 组织 } from "@/lib/enterprise/org";
+import type { 组织 } from "@/lib/biz-core/org";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { 能看的财务 } from "@/packs/finance/lib/board/finance-send";
 import { 退回过的回款, 跟单人们, 上级或管理员 } from "@/packs/finance/lib/board/proof-returned";
-import { 到卡, 回款落点 } from "@/lib/project/proof-card";
+import { 到卡, 回款落点 } from "@/lib/biz-core/proof-card";
 
 const prisma = 包库("财务");
 

@@ -36,12 +36,12 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 读待补建栏, 补建待补建记录 } from "@/lib/enterprise/repeat-unbuilt";
-import { 忘掉兼教练号码缓存 } from "@/lib/enterprise/coach-union-phone";
+import { 忘掉兼教练号码缓存 } from "@/lib/biz-core/coach-union-phone";
 
 const 人 = { 总管: "cm_boss", 市管: "cm_mkt", 主管: "cm_lead", 停用销售: "cm_s", 接手: "cm_s2" } as const;
 type 谁 = keyof typeof 人;

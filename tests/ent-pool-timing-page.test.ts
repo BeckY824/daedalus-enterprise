@@ -1,5 +1,5 @@
 /**
- * 公海分段计时接在公海页上（T-0747 第一步，lib/enterprise/pool-timing.ts）：
+ * 公海分段计时接在公海页上（T-0747 第一步，lib/pool-timing.ts）：
  * 开关开着，每打开一次公海、等计数到齐打一行；行里只有段名、毫秒、次数和 0 / 1，没有名字、搜索词、id；
  * 开关关着一行不打；开和关页面拿到的东西一样；计数晚到、计数失败都不改页面。
  */
@@ -26,10 +26,10 @@ import type { ReactElement } from "react";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 测试里开公海分组缓存 } from "@/lib/enterprise/pool-count-cache";
+import { 测试里开公海分组缓存 } from "@/lib/pool-count-cache";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 公海页主体 } from "@/app/(app)/pool/pool-body";
 import type { 公海页地址 } from "@/app/(app)/pool/filters";

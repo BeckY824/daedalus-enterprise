@@ -1,5 +1,5 @@
 /**
- * 企业版只用项目时老入口加闸（10-28 定版前收口，src/lib/enterprise/project-only.ts 只用项目挡老入口）。
+ * 企业版只用项目时老入口加闸（10-28 定版前收口，src/lib/biz-core/project-only.ts 只用项目挡老入口）。
  *
  *   合同（saveContract / deleteContract）、商机（setOppStatus；新建 / 拖阶段 / 撤销删除那几个入口 2026-11-11 连代码删了）、
  *   只用项目时拒绝、一行不写（订单页和它的写入口 2026-10-28 已整页删除）
@@ -18,7 +18,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
+import { 只用项目挡老入口 } from "@/lib/biz-core/project-only";
 import { saveContract, deleteContract } from "@/app/(app)/customers/actions";
 import { setOppStatus } from "@/app/(app)/opportunities/actions";
 

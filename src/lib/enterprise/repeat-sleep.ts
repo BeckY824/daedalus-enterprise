@@ -28,23 +28,23 @@ import { recordAudit } from "@/lib/audit";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织 } from "./org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { notify } from "./notify";
 import { 分配通知 } from "./notice-sources";
-import { 通知里的客户名 } from "./notice-mask";
+import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 系统操作人 } from "./scheduled-assign";
 import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 读一位三态 } from "./tri-state-hold";
-import { 分段查, 存沟通后重算三态 } from "./tri-state-db";
+import { 存沟通后重算三态 } from "./tri-state-db"; import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 客户随线索, 客户在谁名下话 } from "./reply-overdue";
 import { 出口C没人接收件人, 该交上级的原因 } from "./repeat-inquiry";
 import { 按能开发 } from "./notice-open";
-import { 规则开着 } from "./rules";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
 import { 重复咨询沉睡开着 } from "./repeat-sleep-switch";
-import type { 三态 } from "./tri-state";
-import { 自动分配没开通话, 自动分配能用 } from "./auto-assign-on";
+import type { 三态 } from "@/lib/biz-core/tri-state";
+import { 自动分配没开通话, 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 
 /**
  * 挑人时不把项目分给录入人本人（客户 E-714 第 3 条，我方建议排除，客户还没回；回了不同意就改成 false）。

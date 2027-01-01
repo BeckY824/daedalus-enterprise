@@ -34,8 +34,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 客户关键词SQL, 设三字索引 } from "@/lib/search-keyword";
 import { 客户筛选条件, 关键词分页, type 客户条件 } from "@/app/(app)/customers/query";
 import { 设项目名候选先取 } from "@/lib/project/customer-list-projects";

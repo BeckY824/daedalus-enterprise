@@ -13,8 +13,8 @@ import { 交接客户, 交接全部, 交接人工指定 } from "@/app/(app)/proj
 import { 确认交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
 import { 交接跨线预看 } from "@/app/(app)/projects/handover/cross-line-preview";
 import { 选过线不能换话 } from "@/lib/enterprise/handover-line-chosen";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 
 type 线 = "内贸" | "外贸";
 let 老板 = "", 走 = "", 内 = "", 内2 = "", 外 = "", 双 = "", 客 = "", 项 = "";

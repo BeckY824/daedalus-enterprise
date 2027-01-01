@@ -9,7 +9,7 @@ import path from "node:path";
 
 const 根 = path.resolve(__dirname, "../src");
 const 走出口: Record<string, number> = {
-  "app/(app)/global-search.ts": 1,
+  "actions/global-search.ts": 1,
   "app/(app)/customers/[id]/pick.ts": 1,
   "packs/feishu/lib/feishu-inbox.ts": 1,
   "lib/agent/find-name.ts": 1,

@@ -11,10 +11,10 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 没设业务角色, 只读角色, 只读话of, 能领公海 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 没设业务角色, 只读角色, 只读话of, 能领公海 } from "@/lib/biz-core/permissions";
 import { 公海提示按能领 } from "@/lib/enterprise/pool-say";
-import type { 退回来由 } from "@/lib/enterprise/pool-rules";
+import type { 退回来由 } from "@/lib/project-core/pool-rules";
 import { 查重捞回, 回收站叫法 } from "@/lib/enterprise/soft-delete";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我 } from "@/lib/team-scope";
@@ -23,7 +23,7 @@ import { 记查询, 号码撞别组, 名字撞别组 } from "@/lib/enterprise/sc
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 恢复回来通知 } from "@/lib/enterprise/notice-restored";
 import { 名键 } from "@/lib/enterprise-import/clean";
-import { 验号码, 查重提示, 二次新建放行 } from "@/lib/enterprise/contact-format";
+import { 验号码, 查重提示, 二次新建放行 } from "@/lib/biz-core/contact-format";
 import { 记撞号确认, 窗内同号已推, 是本人名下, 本人不能点是话 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 是无台账凭据, 验无台账凭据, 记否 } from "@/lib/enterprise/dedup-off-pass";
 import { 分类撞客户 } from "@/lib/enterprise/dupe-ledger";
@@ -59,7 +59,7 @@ export type 查号码结果 =
    * 在推个数 = 我是市场成员、撞上本机的客户（重复 / 公海待捞 / 我的通讯录已有）：这位客户名下在推的项目个数，含 0（repeat-inquiry.ts 撞号在推个数）。
    *   只有个数，不带项目名；不是市场成员、回收站里的、团队版服务端撞的没有这格
    */
-  | { ok: true; 状态: "首次录入" | "公海待捞" | "我的通讯录已有" | "重复" | "回收站里有"; 提示: string; 值: string; 撞: 撞到的人 | null; 归属地: string | null; 可协同?: true; 协同?: 协同情况; 原负责人是我?: true; 代退?: 退回来由; 已标无效?: true; 可恢复?: true; 挂靠?: 撞号露出; 市场可领?: true; 销售可领?: string; 不能领?: true; 出口C?: 出口C按钮; 在推个数?: number };
+  | { ok: true; 状态: "首次录入" | "公海待捞" | "我的通讯录已有" | "重复" | "回收站里有"; 提示: string; 值: string; 撞: 撞到的人 | null; 归属地: string | null; 可协同?: true; 协同?: 协同情况; 原负责人是我?: true; 代退?: 退回来由; 已标无效?: true; 无效说明?: string; 可恢复?: true; 挂靠?: 撞号露出; 市场可领?: true; 销售可领?: string; 不能领?: true; 出口C?: 出口C按钮; 在推个数?: number };
 
 export async function 查号码(类型: string, 值: string): Promise<查号码结果> {
   return 查号码内核(类型, 值, true);
@@ -95,7 +95,7 @@ async function 查号码内核(类型: string, 值: string, 记: boolean, 入口
   const 在推个数 = 结论.状态 === "重复" || 结论.状态 === "公海待捞" || 结论.状态 === "我的通讯录已有" ? await 撞号在推个数(me.id, 号) : null;
   // E-850：已批准二次新建放行了的，卡头不再挂「本次录入已拦截」（放行判断同保存，来自 挂靠.二次新建已批准）
   const 提示 = 结论.状态 === "重复" && 挂靠 && 二次新建放行(挂靠) ? 查重提示.重复已批准(挂靠.负责人.姓名, 挂靠.客户名) : 公海提示按能领(结论.提示, !不能领);
-  return { ok: true, 状态: 结论.状态, 提示, 值: 号.值, 撞: 结论.撞, 归属地: 号码归属地(号.类型, 号.值)?.文字 ?? null, ...(结论.状态 === "公海待捞" && 结论.已标无效 ? { 已标无效: true as const, ...(可恢复 ? { 可恢复: true as const } : {}) } : {}), ...(结论.状态 === "公海待捞" && 结论.原负责人是我 && !市场可领 && !销售可领 ? { 原负责人是我: true as const, ...(结论.代退 ? { 代退: 结论.代退 } : {}) } : {}), ...(协同 ? { 可协同: true as const, 协同 } : {}), ...(挂靠 ? { 挂靠 } : {}), ...(市场可领 ? { 市场可领: true as const } : {}), ...(销售可领 ? { 销售可领 } : {}), ...(不能领 ? { 不能领: true as const } : {}), ...(出口C ? { 出口C } : {}), ...(在推个数 != null ? { 在推个数 } : {}) };
+  return { ok: true, 状态: 结论.状态, 提示, 值: 号.值, 撞: 结论.撞, 归属地: 号码归属地(号.类型, 号.值)?.文字 ?? null, ...(结论.状态 === "公海待捞" && 结论.已标无效 ? { 已标无效: true as const, ...(结论.无效说明 ? { 无效说明: 结论.无效说明 } : {}), ...(可恢复 ? { 可恢复: true as const } : {}) } : {}), ...(结论.状态 === "公海待捞" && 结论.原负责人是我 && !市场可领 && !销售可领 ? { 原负责人是我: true as const, ...(结论.代退 ? { 代退: 结论.代退 } : {}) } : {}), ...(协同 ? { 可协同: true as const, 协同 } : {}), ...(挂靠 ? { 挂靠 } : {}), ...(市场可领 ? { 市场可领: true as const } : {}), ...(销售可领 ? { 销售可领 } : {}), ...(不能领 ? { 不能领: true as const } : {}), ...(出口C ? { 出口C } : {}), ...(在推个数 != null ? { 在推个数 } : {}) };
 }
 
 const 是名字键 = (键类型: string) => 键类型 === "客户名" || 键类型 === "公司名";

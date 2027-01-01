@@ -20,7 +20,7 @@ import { PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { beijingDay } from "@/lib/business-clock";
 import { recordAiUse } from "@/lib/ai-usage";
 import { 我的AI用量, 用量条件, type 我的用量 } from "@/lib/enterprise/my-ai-usage";

@@ -17,7 +17,7 @@ import { useFormDraft } from "@/components/FormDraft";
 import { 金额 } from "@/lib/currency";
 import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
-import { 无凭证原因字, 没凭证要选话, 其他原因前缀, 其他原因上限, type 无凭证原因 } from "@/lib/project/proof-rules";
+import { 无凭证原因字, 没凭证要选话, 其他原因前缀, 其他原因上限, type 无凭证原因 } from "@/lib/project-core/proof-rules";
 import type { 财务待办数据, 待办行, 待办类, 到账行, 放行行, 合同行 } from "@/packs/finance/lib/board/board-todo";
 import { 补充 } from "@/packs/finance/lib/board/contract-delta";
 import InvoiceAskList from "@/packs/finance/ui/invoicing/InvoiceAskList";
@@ -31,7 +31,7 @@ import TodoDrawer from "@/packs/finance/ui/invoicing/board/TodoDrawer";
 import { 同意后果 } from "@/packs/finance/ui/invoicing/board/agree-consequence";
 import ReasonWrite, { 填写缺话 } from "@/components/ReasonWrite";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
-import { 规整手填原因 } from "@/lib/enterprise/reason-text";
+import { 规整手填原因 } from "@/lib/biz-core/reason-text";
 import TodoOldOrders from "@/packs/finance/ui/invoicing/board/TodoOldOrders";
 import { 确认退货Action } from "@/packs/finance/ui/projects/id/finance/platform-actions";
 import type { 面板类 } from "@/packs/finance/lib/board/todo-detail";
@@ -288,14 +288,14 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
       <节 类="合同" 数={数据.合同.length}>
         {数据.合同.map((x) => (
           <行 key={x.id} x={x} 错={错们[x.id]} 看={() => 看("合同", x)}
-            下={(x.自己提 || x.丢单) && <span className="ftd-sub ftd-wrap">{x.自己提 ? "您发起的，要另一位审" : "项目已丢单，只能不同意"}</span>}
+            下={(x.自己提 || x.只能拒) && <span className="ftd-sub ftd-wrap">{x.自己提 ? "您发起的，要另一位审" : x.只能拒}</span>}
             子={x.能办 && (
               <>
-                {!x.丢单 && (
+                {!x.只能拒 && (
                   <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙}
                     onClick={() => void 问同意(x)}>同意</Button>
                 )}
-                {!x.丢单 && 附一句格(x.id)}
+                {!x.只能拒 && 附一句格(x.id)}
                 <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "合同", 行: x }); }}>不同意</Button>
               </>
             )} />

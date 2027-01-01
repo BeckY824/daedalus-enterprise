@@ -7,8 +7,8 @@
  * 称呼定一种（OrgTab「只有总管理能改」、IdentityTabs「总管理（系统管理员）」）：见 改的人 / 只有总管理能改
  */
 
-import { 原底价名, 结算底价名 } from "@/lib/project/settle-names";
-import { 谁能配比例 } from "@/lib/project/commission-rate-words"; // 纯常量文件（不碰库），浏览器包里也安全
+import { 原底价名, 结算底价名 } from "@/lib/project-core/settle-names";
+import { 谁能配比例 } from "@/lib/project-core/commission-rate-words"; // 纯常量文件（不碰库），浏览器包里也安全
 import { AI页签名 } from "@/lib/ai-tab-name";
 
 /** 身份名：谁能改这些开关 */
@@ -253,10 +253,10 @@ export const 开关表: readonly 开关定义[] = [
     影响: "项目负责人本人记的沟通", when: "立即", 默认: true,
     off: "关掉以后不再直接填；已经填进去的留着。手动记沟通仍会出建议卡，点确认才写" },
   { k: "paste_autoadvance", g: "paste", 名: "自动推进（付费）", alias: "自动推进 推进 进程 必填 补画像 粘贴 记沟通 飞书 home-paste-autoadvance",
-    what: "开着：首页粘贴、飞书转发、手动记沟通自动填完后，当前节点的必填齐了就往前推一格。",
-    开后果: "打开后，自动填入补齐当前节点必填时，项目按推进规则往前推一格（推了就不能一键撤回填的字段）。",
+    what: "首页粘贴、飞书转发、手动记沟通之后，看每个项目选的档：常规自动 = 沟通和画像字段自动写，必填齐了先问一句再推；每步都问 = 都等人点。AI 不会自己推进阶段。",
+    开后果: "打开后，推进阶段照旧先问一句，不会自己推；要改哪个项目怎么自动，在那个项目里选档。",
     影响: "自动填入过字段的项目", when: "立即；需「自动填入字段」开着", 默认: true,
-    off: "关掉以后只填字段、不顺带推进；记沟通本来就有的那一次推进不受影响" },
+    off: "关掉以后也一样：AI 只填字段、不推进；人自己记沟通带的那一次推进不受影响" },
   // 飞书入站总入口（12-08 P-全局-18 现状放行新增）：库里是能力开关键 enterprise.cap.feishu-inbound，没设 = 关，显式 true 才开
   { k: "feishu_inbound", g: "paste", 名: "飞书消息直写（总入口）", alias: "飞书 消息 直写 入站 机器人 待挑 待确认 总入口 feishu-inbound feishu-inbox",
     what: "开着：飞书发来的消息进待挑页（/feishu-inbox），在那里挑客户后再写；关着飞书消息不进待挑页，页面打不开。",
@@ -458,3 +458,7 @@ export const 开关话 = (话: string, 没限额: boolean): string => (没限额
 
 /** 父开关关着：子开关只拦「打开」，开着的照样能关（主动放弃的原卡不跟父开关灰，OrgTab） */
 export const 父关着打不开 = (父名: string) => `先打开「${父名}」才起作用`;
+
+/** 比不出 = 组织规则这一行或上一行读不出整份规则：不知道是哪一行改的，卡上只写「操作日志里比不出」，不挂人名和时间 */
+export type 一次改动 = { 谁: string; at: string; 动作: string } | { 比不出: true };
+export type 开关改动 = { ok: true; 上次: Partial<Record<开关键, 一次改动>> };

@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -12,7 +13,7 @@ const plugin: Plugin = { name: "form-actions", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}}),usePathname=()=>\"/\",useSearchParams=()=>new URLSearchParams();");
   // 联系人表单撞回收站摆「从回收站捞回」（审核 11-18 新建入口 P2-6）：RescueKey 引的服务端动作
   stub(/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
-  stub(/^\.\/number-actions$/, "export const 从回收站捞回=async()=>({ok:false,error:'桩'});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
+  stub(/(^\.\/|customers\/)number-actions$/, "export const 从回收站捞回=async()=>({ok:false,error:'桩'});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   stub(/^@\/app\/\(app\)\/customers\/\[id\]\/pick$/, "const rows=[{id:'original',name:'原客户',附注:null},{id:'new',name:'新客户',附注:null}];export const 搜客户=async()=>rows,取客户选项=async id=>rows.find(r=>r.id===id)??null;");
@@ -21,7 +22,7 @@ const plugin: Plugin = { name: "form-actions", setup(b) {
   stub(/^\.\.\/channels\/actions$/, "export const saveChannel=async()=>({ok:true});");
   stub(/^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `
     const save=async x=>{window.__calls.push(x);if(window.__fail)throw Error('network');return {ok:true,id:'saved'}};
-    export const savePlan=save,deletePlan=save,saveTask=save,saveContact=save,saveUnassignedContact=save,联系人号码先查=async()=>({ok:true,撞了:[]}),saveChannel=save,改我的资料=save,submitPayment=save;
+    export const savePlan=save,deletePlan=save,saveTask=save,saveContact=save,saveUnassignedContact=save,联系人号码先查=async()=>({ok:true,撞了:[]}),saveChannel=save,setChannelBalanceLine=save,改我的资料=save,submitPayment=save;
     export const saveCustomer=save,checkDuplicate=async()=>null,推荐人候选=async()=>{if(window.__refFail){window.__refFail--;throw Error('network')}return [{id:'self',name:'我自己'},{id:'other',name:'推荐人甲'}]};
     export const patchCustomer=async(id,key,value)=>save({id,key,value});
     export const saveContract=async x=>window.__duplicate&&!x.force?{duplicate:{amount:123,currency:'CNY',signedAt:new Date().toISOString()}}:save(x);
@@ -68,12 +69,12 @@ it.each([true, null])("J-022 挂回原客户预选关键身份=%s，换客户不
   await page.route("http://forms.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://forms.test"); await page.evaluate(wasPrimary => Object.assign(window, { __kind: "detached", __calls: [], __fail: false, __saved: 0, __wasPrimary: wasPrimary }), wasPrimary);
   await page.addScriptTag({ content: bundle });
-  await page.locator("#customerId").click(); await page.locator(".ant-select-item-option-content").getByText("原客户", { exact: true }).click();
+  await 选到(page, page.locator("#customerId"), new RegExp(`^${"原客户"}$`));
   const toggle = page.getByRole("switch"); await toggle.waitFor(); expect(await toggle.getAttribute("aria-checked")).toBe(String(wasPrimary === true));
   if (wasPrimary === null) expect(await page.getByText("移出前是否关键未记录，请核对后选择").count()).toBe(1);
-  await page.locator("#customerId").click(); await page.locator(".ant-select-item-option-content").getByText("新客户", { exact: true }).click();
+  await 选到(page, page.locator("#customerId"), new RegExp(`^${"新客户"}$`));
   expect(await toggle.getAttribute("aria-checked")).toBe("false");
-  await page.locator("#customerId").click(); await page.locator(".ant-select-item-option-content").getByText("原客户", { exact: true }).click();
+  await 选到(page, page.locator("#customerId"), new RegExp(`^${"原客户"}$`));
   if (wasPrimary === true) await toggle.click();
   await page.getByRole("button", { name: /保\s*存/ }).click();
   await expect.poll(() => page.evaluate(() => window.__calls.length)).toBe(1);
@@ -117,8 +118,7 @@ it.each([
   if (kind === "channel") {
     await page.getByRole("button", { name: /新建渠道/ }).click();
     await page.locator("#source").fill("官方账号");
-    await page.locator("#attr").click();
-    await page.locator(".ant-select-item-option-content").getByText("公域引流", { exact: true }).click();
+    await 选到(page, page.locator("#attr"), new RegExp(`^${"公域引流"}$`));
   }
   const input = page.locator(`#${field}`);
   await input.fill("");

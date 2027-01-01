@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => mocks.企业版 }));
 vi.mock("@/lib/enterprise/restore-number-to-contact", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/restore-number-to-contact")>();
   return { ...m, 捞回客户号落主联系人: vi.fn(m.捞回客户号落主联系人) };
@@ -24,7 +24,8 @@ import { resetDb } from "./reset";
 import { deleteCustomers, 删除前清点 } from "@/app/(app)/customers/actions";
 import { deleteContact, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 关键词分页 } from "@/app/(app)/customers/query";
-import { 删项目, 项目不能删提示 } from "@/lib/project/db";
+import { 删项目 } from "@/lib/flows/delete-project-flow";
+import { 项目不能删提示 } from "@/lib/project-core/db";
 import { 看得到的客户数, 看得到的跟进数 } from "@/lib/scope-sql";
 import { 全公司查号, 回收站里查号 } from "@/lib/enterprise/contact-dedupe";
 import { 回收站列表, 恢复, 彻底删除, 清过期, 每天清一次, 看已删, 能管回收站, 能彻底删除 } from "@/lib/enterprise/soft-delete";
@@ -33,7 +34,7 @@ import { 回收站列表动作, 恢复回收站, 彻底删除回收站 } from "@
 import { 从回收站捞回 } from "@/app/(app)/customers/number-actions";
 import { 删除项目 } from "@/app/(app)/projects/actions";
 import { 捞回客户号落主联系人 } from "@/lib/enterprise/restore-number-to-contact";
-import { 只读角色话 } from "@/lib/enterprise/permissions";
+import { 只读角色话 } from "@/lib/biz-core/permissions";
 
 let 老板: string, 管员: string, 总管: string, 销售经理: string, 市场: string, 销售: string, 主管: string;
 let 张三: string, 李四: string, 联系人: string, 李四本人: string, 记录: string, 项目: string;
