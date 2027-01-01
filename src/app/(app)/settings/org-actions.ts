@@ -8,6 +8,7 @@
  * 设成员 只在「他是唯一一位能管设置的系统管理员」时设线自动带上标记（不带就一位不剩）；还有别的系统管理员时设线照旧变成条线总管理，要并存由别的系统管理员打开开关。
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
+import type { 成员改动 } from "./member-change";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 存指定人 } from "@/lib/enterprise/finance-people"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
@@ -152,19 +153,6 @@ export async function 删部门(id: string): Promise<结果> {
     return 不在了(e);
   }
 }
-
-export type 成员改动 = {
-  deptId?: string | null;
-  /** 业务角色可多选（10-27），存逗号串；传数组也收 */
-  bizRole?: string | string[];
-  line?: string | null;
-  /** 两边都做（T-1755）：传 true 时业务线一并清空 */
-  bothLines?: boolean;
-  /** 能用教练（T-1816） */
-  canCoach?: boolean;
-  managerId?: string | null;
-  dottedManagerId?: string | null;
-};
 
 const 可改字段 = ["deptId", "bizRole", "line", "bothLines", "canCoach", "managerId", "dottedManagerId"] as const;
 
