@@ -200,6 +200,18 @@ it("桩缺名报得出来，补齐、看不透的不报，两条都接得住认�
   expect(样(接(`"export const 无关=1;"`) + " const a={setup(b){}}, c={setup(b){}};")).toEqual([]);
 });
 
+it("pluginData 里直接写的字面量、补全动作桩(…) 认得出缺名，传变量的看不透", () => {
+  const 样 = (数据: string) =>
+    核用例(
+      path.join(__dirname, "x-ui.test.ts"),
+      `import { build } from "esbuild"; const p={setup(b){ b.onResolve({filter:/^next\\/navigation$/},a=>({path:a.path,namespace:"f",pluginData:${数据}})); b.onLoad({filter:/.*/,namespace:"f"},a=>({contents:a.pluginData as string})); }}; const 入 = 'import "@/packs/channels/ui/ChannelsView"; createRoot';`,
+    )!;
+  for (const 写 of [`"export const 无关=1;"`, `补全动作桩("src/actions/merge-actions.ts", "")`]) {
+    expect(样(写).缺名.join()).toMatch(/next\/navigation（桩在 .+缺 .*useRouter/);
+  }
+  expect(样("造()")).toMatchObject({ 缺名: [], 看不透: [expect.any(String)] });
+});
+
 it("读源码做断言的路径不当入口，entryPoints 里的才算", () => {
   const 样 = (打包: string) =>
     核用例(path.join(__dirname, "x-ui.test.ts"), `import { build } from "esbuild"; stub(/^无$/, ""); ${打包}`)?.缺名 ?? null;
