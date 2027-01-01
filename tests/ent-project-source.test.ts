@@ -26,7 +26,7 @@ import { 项目算哪个渠道 } from "@/packs/channels/lib/channel-stats";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 项目来源默认 } from "@/lib/project/wizard";
-import { 项目来源不能改 } from "@/lib/project/db"; import { 改项目, 项目来源不能清空 } from "@/lib/flows/edit-project";
+import { 改项目, 项目来源不能改, 项目来源不能清空 } from "@/lib/flows/edit-project";
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 已立项天数, 按预计成交排, 项目沟通预填 } from "@/lib/project-core/project-fields";

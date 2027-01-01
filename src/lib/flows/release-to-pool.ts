@@ -10,7 +10,7 @@ import { 等复核拦 } from "@/lib/biz-core/lead-verify-guard";
 import { 进公海清验证 } from "@/lib/project-core/lead-verify-guard";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 占额度们, 每日上限, 通知待审批, 额度话, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap";
+import { 占额度们, 每日上限, 通知待审批, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 额度话 } from "@/lib/biz-core/release-cap-words";
 import { 归谁of, type 归谁 } from "@/lib/biz-core/release-cap-words";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release";
 import { 备单条判断, 记退回判断, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";

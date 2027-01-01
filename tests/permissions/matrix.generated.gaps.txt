@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 264 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 266 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -106,7 +106,9 @@
     src/lib/enterprise/cross-line-transfer.ts
     src/lib/enterprise/cust-auto-assign.ts
     src/lib/enterprise/customer-delete-entry.ts
+    src/lib/enterprise/customer-list-query.ts
     src/lib/enterprise/customer-merge.ts
+    src/lib/enterprise/customer-recycle-within.ts
     src/lib/enterprise/customer-scope-where.ts
     src/lib/enterprise/dedupe-claim.ts
     src/lib/enterprise/demo-switch.ts
