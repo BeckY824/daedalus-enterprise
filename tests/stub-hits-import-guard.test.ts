@@ -99,7 +99,8 @@ function 取正则(名: string, 源: string): { 正则: string[]; 认不出: str
 const 名单: [string, string, string][] = [];
 const 名单上限 = 0;
 
-const 用例 = fs.readdirSync(__dirname).filter((n) => n.endsWith(".ui.test.ts"));
+// 项目详情 4 份用例的桩放在公用文件里，一起扫
+const 用例 = [...fs.readdirSync(__dirname).filter((n) => n.endsWith(".ui.test.ts")), "helpers/project-detail-page.ts"];
 const 结果 = 用例.map((n) => ({ 名: n, ...取正则(n, fs.readFileSync(path.join(__dirname, n), "utf8")) }));
 const 全部 = 结果.flatMap((r) => r.正则.map((正则) => [r.名, 正则] as const));
 const 挂空 = [...new Set(全部.filter(([, x]) => !配得上(转正则(x))).map(([f, x]) => `${f} ${x}`))];
