@@ -53,7 +53,7 @@ describe("服务端重收", () => {
     expect(出.every((x) => x.q.length <= 带法.近问 && x.a.length <= 带法.近答)).toBe(true);
   });
   it("刚好到总长上限不减，超一个字先减早先最早那一答", () => {
-    const 造 = (多: number) => [...Array.from({ length: 8 }, () => ({ q: "问".repeat(600), a: "答".repeat(120) })), ...Array.from({ length: 8 }, (_, i) => ({ q: "问", a: "答".repeat(i ? 1200 : 带法.总 - 8 * 720 - 7 * 1200 - 8 + 多) }))];
+    const 造 = (多: number) => [...Array.from({ length: 8 }, () => ({ q: "问".repeat(600), a: "答".repeat(120) })), ...Array.from({ length: 8 }, (_, i) => ({ q: "问".repeat(100), a: "答".repeat(i ? 1200 : 带法.总 - 8 * 720 - 7 * 1300 - 100 + 多) }))];
     const 满 = 收带上文(造(0), "呢");
     expect([总长(满), 满.every((x) => x.a)]).toEqual([带法.总, true]);
     const 超 = 收带上文(造(1), "呢");
