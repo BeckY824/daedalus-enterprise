@@ -144,6 +144,37 @@ it("三下存上：勾、附截图、记下；回执写到几点", async () => {
   } finally { await context.close(); }
 }, 30_000);
 
+it("停着没有钟点：说明不写到几点；回执让尽快记有效沟通", async () => {
+  const { page, context } = await open(须知({ 到: null }));
+  try {
+    await 项目框(page);
+    await 勾(page).check();
+    await page.getByText("多给半小时；只有一次").waitFor();
+    expect(await page.getByTestId("no-reach").innerText()).not.toContain("，到");
+    await page.locator(".follow-modal input[type=file]").last().setInputFiles(图);
+    await page.evaluate(() => Reflect.set(window, "__记沟通回", { ok: true, followUpId: "fk", 多给到: null }));
+    await 记下(page);
+    await page.getByText("多给半小时，请尽快记一条有效沟通").waitFor();
+  } finally { await context.close(); }
+}, 30_000);
+
+it("只记的线索：勾选旁写明不再加时间，不提示附凭据；存后说明同一句", async () => {
+  const 只记话 = "这条线索不再加时间，只记一笔";
+  const { page, context } = await open(须知({ 上限: 1, 已用: 1, 到: null, 只记: true }));
+  try {
+    await 项目框(page);
+    await page.getByTestId("no-reach").getByText(只记话).waitFor();
+    await 勾(page).check();
+    const 块 = await page.getByTestId("no-reach").innerText();
+    for (const 不该 of ["附上截图", "还没附凭据", "已经多给过"]) expect(块).not.toContain(不该);
+    await page.getByRole("textbox", { name: "沟通内容" }).fill("打了两次没人接");
+    await page.evaluate((x) => Reflect.set(window, "__记沟通回", { ok: true, followUpId: "fk", 没顺延: x }), 只记话);
+    await 记下(page);
+    await page.locator(".pd-note", { hasText: 只记话 }).waitFor();
+    expect((await 记的(page))[0][1]).toMatchObject({ 没联系上: true });
+  } finally { await context.close(); }
+}, 30_000);
+
 it("服务端拒存：字和附件留着、错话看得到", async () => {
   const { page, context } = await open(须知());
   try {
