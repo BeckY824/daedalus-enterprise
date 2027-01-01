@@ -31,9 +31,9 @@ export function 挑带上文(轮: readonly { q: string; a: string }[], 问: stri
   });
 }
 
-/** 查数、打听的问法，而且不带定主意、定规矩的话：超长时先丢这种 */
+/** 查数、打听的问法，而且不带定主意、定规矩、改口、做选择的话：超长时先丢这种。拿不准的不算，宁可多带 */
 const 是闲问 = (q: string): boolean =>
-  /[?？吗呢]\s*$|多少|哪些|哪个|哪几|几个|几位|几家|查一?下|看一?下|看看|列一?下/.test(q) && !/别|不要|不用|记住|记一下|以后|定了|决定|就按|改成|改为|先不|只要|必须|我要|我想|我打算/.test(q);
+  /[?？吗呢]\s*$|多少|哪些|哪个|哪几|几个|几位|几家|查一?下|看一?下|看看|列一?下/.test(q) && !/别|不要|不用|记住|记一下|以后|定了|决定|就按|改成|改为|先不|只要|必须|我要|我想|我打算|换|还是|改|选|按|照|用|统一|先|[行好]吗|可以吗|对吗|行不行|好不好/.test(q);
 
 /** 服务端那头：浏览器带来的一律当不可信输入，条数、每条、总长重新卡一遍 */
 export function 收带上文(v: readonly unknown[], 问: string): 带的轮[] {
@@ -55,6 +55,7 @@ export function 收带上文(v: readonly unknown[], 问: string): 带的轮[] {
   if (接) 原.push(...原.splice(接.断, 1));
   const 链 = new Set(接?.链.map((i) => 轮[i]));
 
+  const 链序 = new Set([...链].map((x) => x.序));
   const 分段 = 收.length > 带法.近轮;
   let 出: 带的轮[] = 收.map((x, i) => {
     if (i >= 收.length - 带法.近轮) return 分段 ? { ...x, 序: 原[i].序 } : x;
@@ -66,7 +67,7 @@ export function 收带上文(v: readonly unknown[], 问: string): 带的轮[] {
   const 改 = (x: 带的轮, k: "q" | "a", 新: string) => { 总 -= x[k].length - 新.length; x[k] = 新; };
   const 丢早 = (要丢: (x: 带的轮) => boolean) => {
     出 = 出.filter((x) => {
-      if (!超() || !x.早 || !要丢(x)) return true;
+      if (!超() || !x.早 || 链序.has(x.序!) || !要丢(x)) return true; // 接着写那条链不丢：里头有原来要写什么
       总 -= x.q.length + x.a.length;
       return false;
     });
