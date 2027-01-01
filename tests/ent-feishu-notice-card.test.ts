@@ -819,7 +819,7 @@ describe("页面动作没登记（T-1798）：回没办成，库里不动", () =
   });
 
   it("改飞书记进项目的沟通内容：回没接上的话，原文不动", async () => {
-    const f = await prisma.followUp.create({ data: { customerId: await 客("sales"), ownerId: 人.sales, type: "跟进", method: "电话沟通", content: "原来的内容", occurredAt: new Date(T0) } });
+    const f = await prisma.followUp.create({ data: { customerId: await 客("sales"), ownerId: 人.sales, type: "跟进", method: "电话沟通", title: "原来的标题", content: "原来的内容", occurredAt: new Date(T0) } });
     const 我 = await prisma.user.findUniqueOrThrow({ where: { id: 人.sales } });
     expect(await 真改内容(我, f.id, "改后的内容")).toContain("页面动作「saveFollowUp」没接上");
     expect(await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } })).toEqual(f);
