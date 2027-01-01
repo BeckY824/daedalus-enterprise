@@ -13,6 +13,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 发起合并申请, 合并申请通知种类 } from "@/lib/enterprise/merge-request";
 import { 处理客户合并申请 } from "@/app/(app)/customers/merge-actions";
+import { 恢复有效客户 } from "@/app/(app)/pool/actions";
+import { 申请动作, 恢复回执种类 } from "@/lib/enterprise/restore-request";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 乙: 人, 丙: 人, 丁: 人;
@@ -79,5 +81,34 @@ describe("客户合并申请：同意时附一句", () => {
     expect(await 同意(丙, id)).toMatchObject({ ok: true });
     expect((await 日志(丙))[0]).toEqual({ requestId: id });
     expect((await 收到(乙, 合并申请通知种类)).at(-1)).toBe("还差 1 位同意");
+  });
+});
+
+describe("恢复申请：通过（恢复）时附一句", () => {
+  async function 有申请() {
+    const a = await 客户("");
+    await raw.customer.update({ where: { id: a }, data: { poolInvalidAt: new Date(1_700_020_000_000) } });
+    await raw.auditLog.create({ data: { userId: 乙.id, userName: 乙.name, action: 申请动作, entity: "Customer", entityId: a, summary: "申请恢复" } });
+    登录.人 = 老板;
+    return a;
+  }
+  const 日志 = async () => JSON.parse((await raw.auditLog.findFirstOrThrow({ where: { action: "pool-restore" } })).detail!);
+
+  it("恢复：附了一句进操作记录和「已恢复」通知，手机号打码", async () => {
+    const a = await 有申请();
+    expect(await 恢复有效客户([a], "查过了，13900009999 是本人")).toMatchObject({ ok: true, updated: 1 });
+    expect((await 日志()).附言).toBe("查过了，13900009999 是本人");
+    const [正文] = await 收到(乙, 恢复回执种类);
+    expect(正文).toMatch(/按查重结果继续。 附言：查过了/);
+    expect(正文).not.toContain("13900009999");
+  });
+
+  it("恢复：超过 100 字拒、状态不变；没写照旧一字不差", async () => {
+    const a = await 有申请();
+    expect(await 恢复有效客户([a], "字".repeat(101))).toEqual({ ok: false, error: "附的话最多 100 字" });
+    expect((await raw.customer.findUniqueOrThrow({ where: { id: a } })).poolInvalidAt).not.toBeNull();
+    expect(await 恢复有效客户([a])).toMatchObject({ ok: true, updated: 1 });
+    expect(await 日志()).toEqual({ ids: [a] });
+    expect(await 收到(乙, 恢复回执种类)).toEqual(["客户已回到公海，可再查一次这个号码，按查重结果继续。"]);
   });
 });

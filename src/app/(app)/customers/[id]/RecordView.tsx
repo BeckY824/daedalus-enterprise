@@ -1,5 +1,6 @@
 "use client";
 
+import ApproveNote from "@/components/ApproveNote";
 import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving";
 import { 留落地话 } from "@/lib/landing-note";
 import PastedChatAsk from "@/components/PastedChatAsk"; import { 像一段聊天, 要问聊天 } from "@/lib/enterprise/chat-shape";
@@ -767,11 +768,12 @@ export default 看别人时收(function RecordView({
   }
   /** 公海回收站里的无效客户恢复成有效（系统管理员、回收站副手；同公海列表行上的「恢复」）：成了刷新，标和灰着的领取一起没了，没成原因写在页头下面 */
   const [恢复中, set恢复中] = useState(false);
+  const [恢复附言, set恢复附言] = useState("");
   async function 恢复这位() {
     if (!恢复无效 || 恢复中) return;
     set恢复中(true);
     try {
-      const r = await 恢复无效([customer.id]);
+      const r = await 恢复无效([customer.id], 驳回申请 && 恢复附言.trim() ? 恢复附言.trim() : undefined);
       if (!r.ok) return void 说就地(r.error, true);
       if (!r.updated) return void 说就地("已经恢复过了，刷新看看");
       说就地("已恢复成有效客户，还在公海里，能领取了");
@@ -1634,6 +1636,7 @@ export default 看别人时收(function RecordView({
               ? (恢复无效
                 ? <>
                     <Button size="small" type="link" loading={恢复中} onClick={() => void 恢复这位()}>恢复</Button>
+                    {驳回申请 && <ApproveNote 值={恢复附言} 改={set恢复附言} 忙={恢复中} />}
                     {驳回申请 && <Button size="small" type="link" onClick={() => void 驳回这批申请()} data-testid="reject-restore">驳回申请</Button>}
                   </>
                 : 管理员只读 || !能领 ? null

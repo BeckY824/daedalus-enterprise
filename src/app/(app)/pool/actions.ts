@@ -6,6 +6,7 @@
  * 规矩：老板、主管能标无效；恢复 = 系统管理员、回收站副手（V3.5.1）。只认还在客户公海里的客户（项目行的客户归别人，不在这里标）。
  * 先拦权限、再看参数：权限矩阵拿空参数调，得先说「无权」（tests/permissions/matrix.test.ts）
  */
+import { 读附言 } from "@/lib/enterprise/reject-reason";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -155,7 +156,7 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
  * 系统管理员、回收站副手能恢复：清掉无效标记，客户还在公海里，照常能领。
  * 只读管理员当回收站副手也能恢复（P-删-02）：恢复这一个动作的写放行（恢复写，判过 能恢复 才进）；领取、分配、彻底删照旧拦
  */
-export async function 恢复有效客户(ids: string[]): Promise<标记结果> {
+export async function 恢复有效客户(ids: string[], 附言?: string): Promise<标记结果> {
   const me = await requireUser();
   const org = await 权限组织();
   if (!能恢复(me, org)) return { ok: false, error: "只有系统管理员或回收站副手能恢复无效客户" };
@@ -163,26 +164,29 @@ export async function 恢复有效客户(ids: string[]): Promise<标记结果> {
   const 们 = 规整ids(ids);
   if (!们.length) return { ok: true, updated: 0, unchanged: 0 };
   try {
-    return await 恢复写(() => 恢复有效内(me, org, 们));
+    return await 恢复写(() => 恢复有效内(me, org, 们, 附言));
   } catch (e) {
     if (e instanceof 只读错误) return { ok: false, error: e.message };
     throw e;
   }
 }
 
-async function 恢复有效内(me: Awaited<ReturnType<typeof requireUser>>, org: Awaited<ReturnType<typeof 权限组织>>, 们: string[]): Promise<标记结果> {
+async function 恢复有效内(me: Awaited<ReturnType<typeof requireUser>>, org: Awaited<ReturnType<typeof 权限组织>>, 们: string[], 附话?: string): Promise<标记结果> {
   // 设了业务线的回收站副手（销管、条线总管理）只能恢复本业务线的（P-公海-07）；系统管理员不限
   const 别线 = await 公海按线拦(prisma, me, org, { 客户: 们 }, "恢复");
   if (别线) return { ok: false, error: 别线 };
+  const 读 = 读附言(附话);
+  if (!读.ok) return { ok: false, error: 读.error };
+  const { 附言 } = 读;
   const 要恢复 = (await 分段查(们, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, poolInvalidAt: { not: null } }, select: { id: true } }))).map((c) => c.id);
   const r = await prisma.customer.updateMany({ where: { id: { in: 们 }, poolInvalidAt: { not: null } }, data: { poolInvalidAt: null } });
   if (r.count) {
     await recordAudit({
       user: me, action: "pool-restore", entity: "Customer", entityId: 们.length === 1 ? 们[0] : null, targets: { ids: 要恢复 },
       summary: `把 ${r.count} 名无效客户恢复成有效`,
-      detail: { ids: 们 },
+      detail: { ids: 们, ...(附言 ? { 附言 } : {}) },
     });
-    await 恢复了回给申请人(me, 们);
+    await 恢复了回给申请人(me, 们, 附言);
     刷新();
   }
   return { ok: true, updated: r.count, unchanged: 们.length - r.count, 能撤: 能管公海(me, org) };
