@@ -16,6 +16,7 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 建发票 } from "@/packs/finance/lib/proof-db";
 import { 提开票申请, 撤回开票申请, 退回开票申请, 退回待开, 读待开申请们, 读开票卡 } from "@/packs/finance/lib/board/invoice-ask-db";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 改项目节点 as 收口改节点 } from "@/lib/project/node-write";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 
@@ -179,5 +180,22 @@ describe("待开的开票申请遇到丢单", () => {
     await 板块(false);
     expect(await 丢单()).toMatchObject({ ok: true });
     expect(await 状态们()).toEqual(["待开"]);
+  });
+  it("已开票、取消还没核：开票卡提示看要不要作废或开红字；核过的、不用核的、没开票的不挂", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货" } });
+    await prisma.projectExceptionCategory.upsert({ where: { id: "dispute-cancel" }, update: {}, create: { id: "dispute-cancel", name: "编造取消类" } });
+    await 记启用时间(new Date(0));
+    const 挂 = async () => !!(await 以(销售, () => 读开票卡(销售, 项目id)))!.取消后看票;
+    const 取消 = () => 以(销售, () => 改项目节点(项目id, { phase: "订单", node: "生产备货", result: "异常状态" }, { categoryId: "dispute-cancel", 备注: "客户取消" }));
+    const 开 = await 提好();
+    expect(await 以(财务, () => 建发票(财务, 项目id, { amount: 50, currency: "CNY", invoiceDate: 北京日期(), invoiceNo: "A0001", askId: 开 }))).toMatchObject({ ok: true });
+    expect(await 挂()).toBe(false);
+    expect(await 取消()).toMatchObject({ ok: true });
+    expect(await 挂()).toBe(true);
+    await 看全部(() => prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { cancelStatus: "已核" } }));
+    expect(await 挂()).toBe(false); // 核过了
+    await 看全部(() => prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { cancelStatus: null } }));
+    await 看全部(() => prisma.entProjectInvoice.updateMany({ data: { voidedAt: new Date() } }));
+    expect(await 挂()).toBe(false); // 票作废了
   });
 });
