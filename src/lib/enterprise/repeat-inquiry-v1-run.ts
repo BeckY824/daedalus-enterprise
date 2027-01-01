@@ -128,11 +128,12 @@ export async function 没存上话(customerId: string, 提示: string): Promise<
  * 回给录入人的话；null = 不走这条（负责人能接、没有负责人 / 占位、录入人就是负责人、客户在转让交接中），照原规则
  */
 /** 这次没推给谁（录入人就是负责人、没有能接的人、转上级手动指定）也记渠道来访（T-1629）；记不上只写日志、不挡主流程 */
-export async function 只记来访(byUserId: string, customerId: string, 入口: string, 现在: Date, 渠道: string | null | undefined): Promise<void> {
+export async function 只记来访(byUserId: string, customerId: string, 入口: string, 现在: Date, 渠道: string | null | undefined, 交到?: { projectId?: string | null; followUpId?: string; state?: 客户状态 }): Promise<void> {
   if (!渠道) return;
   try {
-    const 状态 = await 客户当前状态(customerId, 现在);
-    await 看全部(() => prisma.$transaction((tx) => 来访口.记来访(tx, { customerId, 渠道, at: 现在, byUserId, entry: 入口, state: 状态, stuck: 状态 !== "活跃" })));
+    const 状态 = 交到?.state ?? await 客户当前状态(customerId, 现在);
+    // 交到人手里的（出口 C 建了线索、补记）不算没推出去
+    await 看全部(() => prisma.$transaction((tx) => 来访口.记来访(tx, { customerId, 渠道, at: 现在, byUserId, entry: 入口, state: 状态, stuck: !交到 && 状态 !== "活跃", projectId: 交到?.projectId, followUpId: 交到?.followUpId })));
   } catch (e) {
     console.error("[重复咨询] 记渠道来访出错（不挡主流程）", (e as { code?: string })?.code ?? "未知错误");
   }
