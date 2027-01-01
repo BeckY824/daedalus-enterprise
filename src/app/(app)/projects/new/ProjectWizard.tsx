@@ -40,7 +40,7 @@ import { 向导查号码, 向导查客户名, type 查号码结果 } from "../..
 import { 不算提交 } from "@/lib/stale-submit";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import QuickInput from "./quick-input"; import { 打字把手 } from "./quick-handle"; import QuickPopup from "./quick-popup"; import AttachEntry, { 我名下入口, 我名下几位 } from "./AttachEntry";
-import 本人另建 from "./OwnNotSame"; import { useMove换公司, 带人条, 还原换带 } from "./ChangeCompany";
+import 本人另建 from "./OwnNotSame"; import { useMove换公司, 带人条 } from "./ChangeCompany";
 import PoolSameNameEntry from "./PoolSameNameEntry";
 import { 并入企业查号, 并入联系人电话, 并进当前稿, 提交用稿, 取当前号们 } from "./wizard-merge-phone"; import { 跟名写稿, 跟全, 跟着客户名, 撤跟名, 待补全名, 重跟 } from "./wizard-name";
 import { 向导能选类型, 带进联系人, 号码类型叫法, 二次新建已转审批话 } from "@/lib/biz-core/contact-format";
@@ -54,7 +54,7 @@ import { 判定表单, type 提交结果, type 槽句柄 } from "./new-form-stat
 import PoolClaimSales, { 有要存的 } from "./slots/PoolClaimSales";
 import PoolClaimMarket from "./slots/PoolClaimMarket";
 import OwnCustomer from "./slots/OwnCustomer";
-import { 新提交号, 认出要带, 还原老带, 剩下的稿, 只记沟通时手填的, 剩下的项目, 记到现有项目, 记到哪个, 回复换话, 换提交号 } from "./wizard-t1214"; import { useWizardNoReach } from "./useWizardNoReach"; import { NoReachField } from "@/components/NoReachField";
+import { 新提交号, 认出要带, 还原老带, 还原换带, 剩下的稿, 只记沟通时手填的, 剩下的项目, 记到现有项目, 记到哪个, 回复换话, 换提交号 } from "./wizard-t1214"; import { useWizardNoReach } from "./useWizardNoReach"; import { NoReachField } from "@/components/NoReachField";
 import { 建档向导, 建档只建客户 } from "../actions";
 import { 搜客户, type 可挑客户 } from "../../customers/[id]/pick";
 import { 给客户建项目, 领取并保存, 建项目带走的项目, 新项目分配数据 } from "../../customers/[id]/project-actions";
@@ -673,7 +673,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 不收: 记哪几样 = { 渠道: false, 对接人名: false, 附件: true, 项目: !只记沟通, 客户名: !!老客户 || d.客户.name.trim() === ((企查?.ok && 企查.撞?.name) || "") };
   const 算不记 = (o: 稿) => (老客户 || 领槽 === "销售领取" ? 没记的(查稿(o), 起稿, 不收, 附件们.length, b.customer) : []), 不记们 = 算不记(d);
   const 收稿 = () => {
-    const 稿面 = 读稿(), 有剩 = 算不记(稿面).length > 0 || !!回复没记.current;
+    const 稿面 = 还原换带(读稿()), 有剩 = 算不记(稿面).length > 0 || !!回复没记.current;
     set办完(true); 丢稿(true); set已存(false);
     if (有剩) 存草稿(全名, { 稿: 剩下的稿(稿面, 起稿, !!不收.客户名, 只记沟通 ? 剩下的项目(查稿(稿面), 稿面, !!回复没记.current) : undefined) });
   };

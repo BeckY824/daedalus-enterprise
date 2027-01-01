@@ -7,15 +7,9 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 查能换公司 } from "../change-company-actions";
 import type { 稿 } from "./wizard-draft-type";
+import { 还原换带 } from "./wizard-t1214";
 
 export type 带的人 = { 原客户id: string; 原客户名: string; 姓名: string; 职位: string };
-
-/** 撤掉带进来的姓名职位、换回本人点之前填的；带进来以后人改过的那格不动 */
-export function 还原换带(o: 稿): 稿 {
-  if (!o.换带) return o;
-  const { 带, 原 } = o.换带, 人 = o.联系人;
-  return { ...o, 换带: undefined, 联系人: { ...人, name: 人.name === 带.name ? 原.name : 人.name, position: 人.position === 带.position ? 原.position : 人.position } };
-}
 
 export function Change换公司按钮({ 原客户id, 原客户名, 号, 带 }: { 原客户id: string; 原客户名: string; 号: { 类型: string; 值: string }; 带: (人: 带的人) => void }) {
   const 视图中 = useViewAs();

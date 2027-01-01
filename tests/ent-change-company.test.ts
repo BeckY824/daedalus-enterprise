@@ -20,6 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 核换公司 } from "@/lib/enterprise/change-company";
+import { 剩下的稿, 还原换带 } from "@/app/(app)/projects/new/wizard-t1214";
 import { 补内贸线 } from "./helpers/seed-line";
 
 const 此刻 = new Date(1_700_020_000_000);
@@ -344,5 +345,22 @@ describe("只建客户带换公司", () => {
     expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/30 天内已经新建过/) });
     await 没动();
     expect(await prisma.project.count()).toBe(1);
+  });
+});
+
+describe("带进来的姓名职位：撤掉、存成剩下的稿都换回本人原填的", () => {
+  const 空人 = { name: "", position: "", phone: "", email: "", wechat: "" };
+  const 稿 = (联系人: object, 换带?: object) => ({ phone: "13800000001", 联系人: { ...空人, ...联系人 }, 换带, 客户: { name: "示例", school: "", remark: "" }, 项目: { name: "", ownerId: "", amount: null, currency: "CNY", remark: "" }, 跟进: { type: "", content: "", occurredAt: "" } }) as unknown as Parameters<typeof 还原换带>[0];
+  const 换带 = { 带: { name: "张三", position: "总监" }, 原: { name: "王五", position: "" } };
+  it("没改过的两格都换回；改过的姓名留着、职位照退；没带过的原样", () => {
+    expect(还原换带(稿({ name: "张三", position: "总监" }, 换带))).toMatchObject({ 换带: undefined, 联系人: { name: "王五", position: "" } });
+    expect(还原换带(稿({ name: "李四", position: "总监" }, 换带)).联系人).toMatchObject({ name: "李四", position: "" });
+    const 没带 = 稿({ name: "张三", position: "总监" });
+    expect(还原换带(没带)).toBe(没带);
+  });
+  it("带人后改选另一家老客户、办完留下的草稿里没有老联系人", () => {
+    const 剩 = 剩下的稿(稿({ name: "张三", position: "总监" }, 换带), 稿({}), true);
+    expect(剩.联系人).toMatchObject({ name: "王五", position: "" });
+    expect(剩.换带).toBeUndefined();
   });
 });
