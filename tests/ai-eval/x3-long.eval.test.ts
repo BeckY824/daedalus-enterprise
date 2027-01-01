@@ -24,13 +24,13 @@ import { readSecret } from "@/lib/secret";
 import { AI_LIMIT, AI_WINDOW_MS } from "@/lib/ai-quota";
 import { POST } from "@/app/api/ai/stream/route";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 挑上文轮 } from "@/lib/agent/answer-cap";
+import { 挑带上文 } from "@/lib/agent/carry-turns";
 import { 基准 } from "./x3-bank/时钟";
 import { 判, 全部轮, 题表, type 长题 } from "./x3-long/题";
 import { 造长世界 } from "./x3-long/世界";
 
 /** 首页取上文的那一步（useHomeTurns.收集上下文 末尾）。首页换了取法，这里跟着换 */
-const 带上文 = (t: 长题) => 挑上文轮(全部轮(t).map(([q, a]) => ({ q, a })), t.问, 6);
+const 带上文 = (t: 长题) => 挑带上文(全部轮(t).map(([q, a]) => ({ q, a })), t.问);
 
 const 次数 = Number(process.env.X3_TIMES ?? 2);
 const 并发 = Number(process.env.X3_PAR ?? 5);
@@ -62,7 +62,7 @@ describe.skipIf(!process.env.X3_SELFTEST && !process.env.LLM_API_KEY)("麦麦长
     expect(题表.filter((t) => 判(t, t.对).length).map((t) => `${t.号} ${判(t, t.对).join("、")}`)).toEqual([]);
     expect(题表.flatMap((t) => t.错.filter((s) => !判(t, s).length).map((s) => `${t.号} 错答判过：${s}`))).toEqual([]);
   });
-  it("题面自检：每段 12 到 20 轮，现在的取法带不到开头那几轮", () => {
+  it("题面自检：每段 12 到 20 轮，要紧的话在开头几轮", () => {
     for (const t of 题表) {
       const 轮 = 全部轮(t).length + 1;
       expect(轮, `第 ${t.号} 段`).toBeGreaterThanOrEqual(12);

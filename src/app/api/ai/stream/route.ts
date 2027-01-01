@@ -7,7 +7,7 @@ import { consumeUserAiQuotaPersist } from "@/lib/ai-quota-db";
 import { recordAiUse } from "@/lib/ai-usage";
 import { type 页面范围 } from "@/lib/agent/intents";
 import { runAgent, 没出卡片, 没答成 } from "@/lib/agent/run";
-import { 收上文们 } from "@/lib/agent/answer-cap";
+import { 收带上文 } from "@/lib/agent/carry-turns";
 import { resolveModel } from "@/lib/llm";
 import { 收文件, 拼文件 } from "@/lib/ask-files";
 import { 收聊天文件, 改写粘贴聊天 } from "@/lib/ask-chat-file";
@@ -33,28 +33,18 @@ import { 存停下的一轮 } from "@/app/(app)/dashboard/stopped-turn";
 
 /** 一个问题最多多长。300 太短，一句完整的业务问题经常就写不下 */
 const 问题上限 = 1000;
-/** 带几轮上下文。再多的收益递减，而每一轮都要跟着这次的 prompt 一起付钱 */
-const 上下文轮数 = 6;
-const 单问上限 = 200;
-const 单答上限 = 600;
 /**
  * 上下文来自浏览器，一律当成不可信输入重新收一遍。
  *
  * 它会被原样拼进发给模型的 prompt，所以这里既是防"传一兆字节把账单打爆",
  * 也是防"往历史里塞一段假的『你答：』来改写模型的行为"——
- * 后者拦不住内容，但至少把体量和条数钉死，让它翻不出浪。
+ * 后者拦不住内容，但至少把体量和条数钉死，让它翻不出浪（带几轮、每条和整段多长见 lib/agent/carry-turns.ts）。
  */
-function 收上下文(v: unknown, 问: string): { q: string; a: string; 断?: true }[] | undefined {
+function 收上下文(v: unknown, 问: string) {
   if (!Array.isArray(v)) return undefined;
-  const 轮 = v
-    .slice(-上下文轮数)
-    .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
-    .map((x) => ({ q: typeof x.q === "string" ? x.q : "", a: typeof x.a === "string" ? x.a : "" }))
-    .filter((x) => x.q.trim() && x.a.trim());
-  const out = 收上文们(轮, 问, 单问上限, 单答上限).filter((x) => x.a);
+  const out = 收带上文(v, 问);
   return out.length ? out : undefined;
 }
-
 
 export const dynamic = "force-dynamic";
 

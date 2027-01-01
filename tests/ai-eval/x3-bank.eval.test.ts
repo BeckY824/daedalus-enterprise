@@ -1,5 +1,5 @@
 /**
- * X³ 固定题 32 道一键跑分（真接口）。首页题走 /api/ai/stream 真入口（上文只带 6 轮、同名表照页面带回），飞书题走 处理入站消息 真入口。
+ * X³ 固定题 32 道一键跑分（真接口）。首页题走 /api/ai/stream 真入口（上文照页面的带法、同名表照页面带回），飞书题走 处理入站消息 真入口。
  * 没有 LLM_API_KEY 整档跳过（CI 不跑）。跑法同 push-next-real.eval.test.ts 文件头那一条命令，文件换成本文件。
  * 变量：X3_OUT 输出目录；X3_ONLY=1-10,23 只跑这些题（成绩按目录里已有的题汇总）；X3_TIMES 每题次数(不设：按题，默认 2)；X3_PAR 并发(4)；
  * X3_BASE=旧成绩.json 列出和它比的变化；X3_SELFTEST=1 不调模型，只核判分（错答必须判错）和造数（提问人查得到每题要用的数据）。
@@ -35,7 +35,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 新功能开着 } from "@/lib/capability";
 import { 直写功能键 } from "@/lib/agent/direct-write";
-import { 挑上文轮 } from "@/lib/agent/answer-cap";
+import { 挑带上文 } from "@/lib/agent/carry-turns";
 import { 补序号, 收同名表 } from "@/lib/enterprise/same-name";
 import { 回收匹配们 } from "@/lib/agent/recycle-answer";
 import { 基准, 日串 } from "./x3-bank/时钟";
@@ -93,7 +93,7 @@ async function 网页(t: 题, 甲: string): Promise<跑出> {
   let 同名: unknown, 步 = 0;
   for (const q of t.问) {
     放慢();
-    const res = await POST(new Request("http://x/api/ai/stream", { method: "POST", body: JSON.stringify({ mode: "agent", question: q, history: 挑上文轮(轮, q, 6), 同名, 入口: "首页AI框" }) }));
+    const res = await POST(new Request("http://x/api/ai/stream", { method: "POST", body: JSON.stringify({ mode: "agent", question: q, history: 挑带上文(轮, q), 同名, 入口: "首页AI框" }) }));
     if (!res.ok) throw new Error(`接口 ${res.status}`);
     const 事件 = (await res.text()).split("\n\n").filter((s) => s.startsWith("data: ")).map((s) => JSON.parse(s.slice(6)));
     const 果 = 事件.find((e) => e.type === "result");
