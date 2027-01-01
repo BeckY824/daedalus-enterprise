@@ -11,7 +11,7 @@ import { 新功能开着 } from "@/lib/capability";
 import { 全进程上下文 } from "@/lib/process-als";
 import { 出卡留底功能键, 记撤销, 记确认 } from "./ai-card-trace";
 
-type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string; /** 确认时交来的整张卡：出卡留底用（T-1672） */ 交?: object; /** 确认选项，出卡留底取其中几项 */ 附?: { 初稿?: unknown; 来源?: unknown } };
+type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string; /** 行纹和段批（T-1674，chat-segment.ts） */ 行纹?: string[]; 段批?: string; /** 确认时交来的整张卡：出卡留底用（T-1672） */ 交?: object; /** 确认选项，出卡留底取其中几项 */ 附?: { 初稿?: unknown; 来源?: unknown } };
 export const 卡写记号 = 全进程上下文<卡记号>("AI卡记号");
 /** 带卡记号 写之前在同一事务里先跑的核对，抛错就不写（plan-same-time.ts 用） */
 export const 写前核 = 全进程上下文<(tx: Prisma.TransactionClient) => Promise<void>>("AI卡写前核");
@@ -24,7 +24,7 @@ export function 带分配<方 extends 待分["方向"]>(分配: { i: number; 名
   if (!分配 || !(分配.i === 1 || 分配.i === 2 || 定时)) return {};
   return { 分配: { i: 分配.i, 名: 分配.名, 项目名, 业务线: 业务线 ?? null, 定时: 定时 ? { at: 定时.at.toISOString(), 接手人: 定时.接手人 } : null, ...(方向 ? { 方向 } : {}) } };
 }
-export type 记下的卡 = 写到 & { 段号?: string; 摘要: string; /** 整张卡走完后补记：撤销凭据 */ 撤销?: unknown };
+export type 记下的卡 = 写到 & { 段号?: string; 行纹?: string[]; 段批?: string; 摘要: string; /** 整张卡走完后补记：撤销凭据 */ 撤销?: unknown };
 
 export const 卡摘要 = (卡: object): string => createHash("sha256").update(JSON.stringify({ ...卡, 现值: undefined })).digest("hex");
 
@@ -33,7 +33,7 @@ type 记事务 = { entAiCardOnce: { create: (a: { data: { userId: string; key: s
 export async function 记卡记号(tx: 记事务, 用户id: string, 到: 写到): Promise<void> {
   const 记 = 卡写记号.getStore();
   if (!记 || 记.用户id !== 用户id) return;
-  await tx.entAiCardOnce.create({ data: { userId: 用户id, key: 记.key, result: JSON.stringify({ ...到, 摘要: 记.摘要, ...(记.段号 ? { 段号: 记.段号 } : {}) } satisfies 记下的卡), at: new Date() } });
+  await tx.entAiCardOnce.create({ data: { userId: 用户id, key: 记.key, result: JSON.stringify({ ...到, 摘要: 记.摘要, ...(记.段号 ? { 段号: 记.段号, 行纹: 记.行纹, 段批: 记.段批 } : {}) } satisfies 记下的卡), at: new Date() } });
   if (记.交) await 记确认(tx as unknown as Prisma.TransactionClient, 用户id, 记.key.replace(/:1$/, ""), 记.交, 记.附);
 }
 
