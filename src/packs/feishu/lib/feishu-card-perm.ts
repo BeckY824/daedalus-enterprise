@@ -7,7 +7,7 @@ import { 能改这条沟通, 本人限时改挡, 看不到客户改不了, 看�
 const prisma = 包库("飞书");
 
 export async function 真能删附件(附件id: string, 跟进id: string): Promise<string | null> {
-  const { 认附件父记录 } = await import("@/app/api/attachments/access");
+  const { 认附件父记录 } = await import("@/lib/biz-core/attach-parent-enroll");
   const a = await 读附件("飞书").attachment.findFirst({ where: { id: 附件id, followUpId: 跟进id } });
   if (!a) return null; // 已经不在了，不算拦
   const 父 = await 认附件父记录(a, "删");

@@ -11,7 +11,7 @@ import { 读附件 } from "@/lib/pack-read";
 import { 不在了 } from "@/lib/not-there";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
-import { 认附件父记录 } from "@/app/api/attachments/access";
+import { 认附件父记录 } from "@/lib/biz-core/attach-parent-enroll";
 import {
   录音加精开着, 读按钮状态, 提名, 撤销提名, 驳回提名, 确认提名, 查待确认, 读确认设置, 存确认设置,
   type 按钮状态, type 待确认行, type 确认角色, type 可见判,

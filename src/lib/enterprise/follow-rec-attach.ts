@@ -8,7 +8,7 @@ import { defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 沟通给看档 } from "@/lib/biz-core/pool-line-scope";
 import { 主题写 } from "@/lib/team-scope";
-import { 认附件父记录 } from "@/app/api/attachments/access";
+import { 认附件父记录 } from "@/lib/biz-core/attach-parent-enroll";
 import { 不算沟通的类型 } from "@/lib/biz-core/tri-state-quota";
 import { 是录音编号 } from "@/lib/biz-core/rec-words";
 import { 沟通录音开着, 沟通录音没开放话, 沟通录音变了话 } from "./follow-rec";

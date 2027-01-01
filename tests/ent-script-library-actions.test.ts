@@ -5,6 +5,7 @@
  *   ③ 撤销提名：旁人被拒、提名人成功；待确认行只对能撤销的人带「能撤销」
  * 不依赖日期；开关用注入的能力载入器。
  */
+import "@/app/api/attachments/access"; // 生产上开机时登记（instrumentation-node），用例里照样接上
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null } as Record<string, unknown> }));

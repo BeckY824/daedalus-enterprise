@@ -70,6 +70,12 @@ export async function register() {
   } catch (e) {
     console.error("[渠道筛选] 启动时没接上", e);
   }
+  // 认附件父记录「加载即登记」（T-1798）：lib 和功能包经 biz-core 的登记口调它；失败不挡启动，没接上时一律不给看
+  try {
+    await import("./app/api/attachments/access");
+  } catch (e) {
+    console.error("[附件权限] 启动时没接上", e);
+  }
   // 超时回收「加载即登记」给 timeout-sweep-port（统一公海页和 X³ 经它先收再列，T-1798）；失败不挡启动，用到时打日志
   try {
     await import("./lib/flows/timeout-reclaim");
