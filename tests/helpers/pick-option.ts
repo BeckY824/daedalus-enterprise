@@ -2,7 +2,8 @@ import type { Locator, Page } from "playwright";
 
 /**
  * 单选下拉里选一项，确认真选上了才走。
- * 下拉带进场动画，机器慢时点下去可能落空：没选上就再点，下拉收了就再打开（最多 20 秒）。
+ * 只点这一格自己的下拉（按输入框 id 对 aria-controls 指的那块），收起动画中的那块不算；这一格没开着就马上打开。
+ * 下拉带进场动画，机器慢时点下去可能落空：没选上就再点（最多 20 秒）。
  */
 export async function 选到(page: Page, 格: Locator, 字: string | RegExp) {
   // 传进来的可能是下拉本身、里面的输入框，或外面包的一层。先记住是哪个节点：按占位字找的，选上以后占位字没了就再也找不到
@@ -11,9 +12,13 @@ export async function 选到(page: Page, 格: Locator, 字: string | RegExp) {
     const 文 = await 节点.evaluate((e) => e.textContent ?? "");
     return typeof 字 === "string" ? 文.includes(字) : 字.test(文);
   };
-  const 项 = page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 字 });
+  const 号 = await 节点.evaluate((e) => (e as Element).querySelector("input[role=combobox]")?.id ?? "");
+  const 自己的 = 号 ? `:has([id="${号}_list"])` : "";
+  const 项 = page.locator(`.ant-select-dropdown:visible:not([class*="-leave"])${自己的} .ant-select-item-option`).filter({ hasText: 字 });
+  // 认不出是哪一格的（不是 antd 下拉）：照旧按看不看得到这一项判
+  const 开着 = async () => 号 ? 节点.evaluate((e) => (e as Element).classList.contains("ant-select-open")) : (await 项.count()) > 0;
   for (let 次 = 0; 次 < 10; 次++) {
-    if (!(await 项.count())) await 节点.asElement()!.click();
+    if (!(await 开着())) await 节点.asElement()!.click();
     await 项.click({ timeout: 2000 }).catch(() => {});
     for (let 等 = 0; 等 < 10; 等++) {
       if (await 选上()) return;

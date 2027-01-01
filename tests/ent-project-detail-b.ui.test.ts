@@ -515,27 +515,28 @@ it("R5 完成节点 / 终止进程（M-节点-04/05）：必填齐了一步推�
   } finally { await page.close(); }
 });
 
-it("T-1295 异常框选纠纷取消 / 作废、这单要财务确认留下多少时补一句；别的类别、服务端没说要（财务关着、没签约）不显示", async () => {
+it.each([
+  ["要", true],
+  ["不要（财务关着、没签约）", false],
+])("T-1295 异常框选纠纷取消 / 作废、这单要财务确认留下多少时补一句；别的类别不显示：服务端说%s", async (_名, 要) => {
   const { page, errors } = await open(true, 1280);
   try {
     const 话 = "留下多少由财务确认，确认后应收按留下的算。";
-    for (const 要 of [true, false]) {
-      await page.evaluate((要) => { const w = window as unknown as { __类别们: unknown; __over: (x: unknown) => void };
-        w.__类别们 = [{ id: "dispute-cancel", name: "纠纷取消" }, { id: "void", name: "作废" }, { id: "stalled", name: "项目停滞" }];
-        w.__over(要 ? { 财务板块: { 卡: {}, 取消要核: true, 没发批数: 2 } } : { 财务板块: undefined }); }, 要);
-      await page.getByRole("button", { name: "更多进程操作" }).click();
-      await page.getByRole("menuitem", { name: /终止进程/ }).click();
-      await page.getByRole("dialog").filter({ hasText: "终止进程？" }).getByRole("button", { name: /继\s*续/ }).click();
-      const 框 = page.getByRole("dialog").filter({ hasText: "终止进程：进异常状态" });
-      await 框.waitFor();
-      for (const [类, 有] of [["纠纷取消", 要], ["项目停滞", false], ["作废", 要]] as const) {
-        await 选到(page, 框.getByRole("combobox", { name: "异常类别" }), new RegExp(`^${类}$`));
-        await expect.poll(() => 框.getByText(话).count(), { message: `${要}·${类}`, timeout: 10_000 }).toBe(有 ? 1 : 0);
-        expect(await 框.getByText("还有 2 批没发出，取消后会通知经手的人先停下。").count(), `批数·${要}·${类}`).toBe(有 ? 1 : 0);
-      }
-      await 框.getByRole("button", { name: /取\s*消/ }).last().click();
-      await 框.waitFor({ state: "hidden" });
+    await page.evaluate((要) => { const w = window as unknown as { __类别们: unknown; __over: (x: unknown) => void };
+      w.__类别们 = [{ id: "dispute-cancel", name: "纠纷取消" }, { id: "void", name: "作废" }, { id: "stalled", name: "项目停滞" }];
+      w.__over(要 ? { 财务板块: { 卡: {}, 取消要核: true, 没发批数: 2 } } : { 财务板块: undefined }); }, 要);
+    await page.getByRole("button", { name: "更多进程操作" }).click();
+    await page.getByRole("menuitem", { name: /终止进程/ }).click();
+    await page.getByRole("dialog").filter({ hasText: "终止进程？" }).getByRole("button", { name: /继\s*续/ }).click();
+    const 框 = page.getByRole("dialog").filter({ hasText: "终止进程：进异常状态" });
+    await 框.waitFor();
+    for (const [类, 有] of [["纠纷取消", 要], ["项目停滞", false], ["作废", 要]] as const) {
+      await 选到(page, 框.getByRole("combobox", { name: "异常类别" }), new RegExp(`^${类}$`));
+      await expect.poll(() => 框.getByText(话).count(), { message: `${要}·${类}`, timeout: 10_000 }).toBe(有 ? 1 : 0);
+      expect(await 框.getByText("还有 2 批没发出，取消后会通知经手的人先停下。").count(), `批数·${要}·${类}`).toBe(有 ? 1 : 0);
     }
+    await 框.getByRole("button", { name: /取\s*消/ }).last().click();
+    await 框.waitFor({ state: "hidden" });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
