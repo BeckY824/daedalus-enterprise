@@ -162,7 +162,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 链表统计保鲜 } from "./reply-overdue-stats";
 import { 读组织于, 权限组织 } from "./org";
-import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别们of, type 组织 } from "./org-core";
+import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别们of, type 组织 } from "@/lib/project-core/org-core";
 import { 只留销售 } from "./assign-line";
 import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰, 在夜里, 在夜里时段, 每份都在夜里, 在途算, 逐份顺延 } from "./cn-workday";
 import { 攒已记, type 汇总种 } from "./digest-round";

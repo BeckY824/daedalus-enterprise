@@ -15,7 +15,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能看项目, 带已加入, 权限项目选, 有业务角色, 是系统管理员, 能填结算, type 谁, type 权限项目 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 创建人只读看带豁免 } from "@/lib/project/pool-owner";
 import { 停用下属的项目原上级可看, 是停用直属上级 } from "@/lib/enterprise/offboard-scope";
 import { 项目金额遮 } from "@/lib/project/amount-mask";

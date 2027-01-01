@@ -24,7 +24,7 @@ import { 项目不能删提示 } from "@/lib/project/db";
 import { 删项目内, 项目删除拦, 最后项目话 } from "@/lib/project/delete-project";
 import { 看已删 } from "./soft-delete-core";
 import { 读组织, 读组织于 } from "./org";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 是教练, 是系统管理员, 只读角色, 只看的人, type 谁 } from "./permissions";
 import { 删除走法, 能当删除申请人 } from "./permissions-delete";
 import { 按线的线, 按线范围of } from "./line-viewer";

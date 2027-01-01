@@ -4,7 +4,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 角色们算市场成员 } from "@/lib/enterprise/org-core";
+import { 角色们算市场成员 } from "@/lib/project-core/org-core";
 import { 市场判定开着, 记市场判定 } from "./market-judge";
 import { 认市场判定, 判不合格, type 认好的判定 } from "./market-judge-core";
 import { 终止进程 } from "@/lib/project/db";

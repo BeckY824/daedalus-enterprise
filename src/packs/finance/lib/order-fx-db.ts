@@ -10,7 +10,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import type { FxDeps } from "@/lib/fx";
 import { 默认币种 } from "@/lib/currency";
 import { 权限组织 } from "@/lib/enterprise/org";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能填结算, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 回款汇率写 } from "@/lib/team-scope";

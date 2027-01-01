@@ -24,7 +24,7 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员of } from "@/lib/enterprise/org-core";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 读草稿 } from "@/packs/feishu/lib/feishu-direct";
 import { 按选定分, 另一位话 } from "@/packs/feishu/lib/feishu-two-customers";

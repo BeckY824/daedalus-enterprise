@@ -16,7 +16,7 @@ import { 发起时审核人, 审核通知, 自己转不另审 } from "@/lib/ente
 import { 是项目单 } from "@/lib/enterprise/handover-object";
 import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
-import { 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
+import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 名下挂着移交, 客户移交中项目话, 接手人刚停用话 } from "@/lib/enterprise/transfer-recheck";
 

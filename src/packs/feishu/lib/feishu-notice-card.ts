@@ -28,7 +28,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask"; import { 按收件人打通知 } from "@/lib/enterprise/name-mask";
 import { 通知显示, 通知种类显示 } from "@/lib/enterprise/notice-display";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 负责人和上级 } from "@/lib/enterprise/org-core";
+import { 负责人和上级 } from "@/lib/project-core/org-core";
 import { 客户事项挡of } from "@/lib/enterprise/follow-perm";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";

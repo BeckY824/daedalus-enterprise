@@ -26,7 +26,7 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 读已结项转手, 取已结项转手, 忘掉已结项转手缓存, 转手缓存上限, 转手指纹复查毫秒 } from "@/lib/enterprise/coach-scope-closed";
 import { 教练结项修正, 教练名单内项目, 填教练范围 } from "@/lib/enterprise/coach-scope";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 
 const 人 = ["u1", "u2", "u3", "u4", "u5"];
 const 时 = (n: number) => new Date(n * 1000);

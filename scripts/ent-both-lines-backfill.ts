@@ -17,7 +17,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import * as 前缀件 from "./ent-batch-audit-prefix";
-import { 拆角色 } from "../src/lib/enterprise/org-core";
+import { 拆角色 } from "@/lib/project-core/org-core";
 
 const argv = process.argv.slice(2);
 const 带值参数 = ["--expect-rows", "--undo", "--approver", "--basis", "--backup-dir"];

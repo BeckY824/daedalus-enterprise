@@ -13,7 +13,7 @@ import { 别币种们 } from "@/lib/project-core/contracts";
 import { 合同金额们of, 能看合同 } from "@/lib/project/contracts-db";
 import { 订单金额列 } from "@/lib/project/order-amount";
 import { 指纹 } from "./ai-judge";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 带已加入, 能看项目, 权限项目选, type 谁 } from "./permissions";
 
 export type 处理页列 = {

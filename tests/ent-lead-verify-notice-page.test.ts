@@ -29,7 +29,7 @@ import { 北京日, 北京日期 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 是工作日 } from "@/lib/enterprise/cn-workday";
-import { 无主线索复核人键 } from "@/lib/enterprise/org-core";
+import { 无主线索复核人键 } from "@/lib/project-core/org-core";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 销售初判, 市场复核, 读线索验证 } from "@/lib/project/lead-verify";

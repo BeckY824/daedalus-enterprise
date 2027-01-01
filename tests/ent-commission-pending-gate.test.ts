@@ -20,7 +20,7 @@ import { 判项目提成待判定, 标项目提成已线下结清 } from "@/app/
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 只有财务能判话 } from "@/lib/project-core/commission-offline-words";
-import { 开票列表财务 } from "@/lib/project/finance-board/people";
+import { 开票列表财务 } from "@/lib/project-core/finance-board/people";
 import { 结算状态值 } from "@/lib/project/order-amount";
 import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 北京时刻 } from "./helpers/beijing-date";

@@ -7,7 +7,7 @@
 import { 读附件 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 是系统管理员of, 直属上级of, 离职直属上级, 负责人和上级, type 组织 } from "@/lib/enterprise/org-core";
+import { 是系统管理员of, 直属上级of, 离职直属上级, 负责人和上级, type 组织 } from "@/lib/project-core/org-core";
 import { 凭证开着 } from "@/lib/project-core/proof-switch";
 
 const prisma = 包库("财务");

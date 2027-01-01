@@ -11,7 +11,7 @@ import type { SessionUser } from "@/lib/auth";
 import { 打得开的 } from "@/lib/project/finance-board/visible";
 import { 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "./org";
-import { 直属上级of } from "./org-core";
+import { 直属上级of } from "@/lib/project-core/org-core";
 import { notify } from "./notify";
 import { 能转让客户 } from "./permissions";
 import { 分段查 } from "./tri-state-db";

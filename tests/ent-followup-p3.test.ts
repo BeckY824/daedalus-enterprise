@@ -34,7 +34,7 @@ import { deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { undoProposal } from "@/app/(app)/dashboard/apply";
 import { 沟通卡点, 默认卡点默认, 缺原因话, 卡点角色键, 默认卡点角色开关 } from "@/lib/project-core/blocker-rules";
 import { 能改沟通of, 能删沟通of, 负责人能改of, 能改这条沟通, 能删沟通, 不能改沟通话, 不能删沟通话, 本人改沟通过时话 } from "@/lib/enterprise/follow-perm";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import { 回收站列表 } from "@/lib/enterprise/soft-delete";
 import { 清孤儿 } from "@/lib/attachments";
 import { POST as 传, GET as 列 } from "@/app/api/attachments/route";

@@ -26,7 +26,7 @@
  *   老板、总管理员看全部，别人只数自己和下属的。这个文件只管算，不管范围。
  */
 import type { 转化 } from "@/lib/stat-types";
-import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
+import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 项目在阶段, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import {
   产出比 as 层产出比, 产出比分布数, 进累计成交, 判定已落定, 合并渠道数, 按币种合计, 是有效线索 as 层有效线索, 最远阶段 as 层最远阶段,

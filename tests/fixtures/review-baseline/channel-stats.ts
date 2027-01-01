@@ -27,7 +27,7 @@
  *   老板、总管理员看全部，别人只数自己和下属的。这个文件只管算，不管范围。
  */
 import { businessTimeZone } from "@/lib/business-clock";
-import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
+import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 字典of, 项目在阶段, type 阶段字典 } from "@/lib/project-core/stage-dict";
 
 /**

@@ -17,7 +17,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
 import { 全进程上下文 } from "../process-als";
 import { 权限组织 } from "../enterprise/org";
-import type { 组织 } from "../enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 占着待分配, 能编辑项目, 只读角色, 没设业务角色, 只看的人, 只看某人话, type 谁 } from "../enterprise/permissions";
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 待分配不能动 } from "../enterprise/await-assign";

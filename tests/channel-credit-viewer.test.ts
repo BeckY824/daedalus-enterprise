@@ -23,7 +23,7 @@ import { requireUser } from "@/lib/auth";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 开始视图 } from "@/app/(app)/view-as-actions";
 import { 能看归属名单 } from "@/packs/channels/lib/credit-access";

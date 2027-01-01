@@ -1,6 +1,6 @@
 /** 数据范围层（lib/enterprise/visibility.ts）用的两种「几乎什么都看不到」和认岗位账号（T-1056） */
 import type { 限定 } from "@/lib/team-scope";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 填指定人 } from "@/lib/enterprise/finance-people-fill";
 import { 财务板块库里开着 } from "@/lib/project-core/finance-board/switch";
 

@@ -17,7 +17,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { beijingWallClock } from "@/lib/business-clock";
 import { notify } from "./notify";
 import { 本人不接收问题, 本人自领问题, type 接收方式 } from "./receive-self";
-import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
+import { 直属上级of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 
 export type 回收种 = "超时" | "沉睡";
 export type 回收上限设置 = {

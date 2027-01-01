@@ -29,7 +29,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
-import { 是市场成员of, type 组织 } from "./org-core";
+import { 是市场成员of, type 组织 } from "@/lib/project-core/org-core";
 import { 自动分配池, 读线部门, 读挑人底子, 补记销售管理起算, 本月分配行 } from "./assign-eta";
 import { 挑并照记, 读照记, 写照记, type 照记表 } from "./assign-skip";
 import { 待用补位行 } from "./invalid-makeup";

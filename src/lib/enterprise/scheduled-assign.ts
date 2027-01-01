@@ -37,7 +37,7 @@ import type { SessionUser } from "@/lib/auth";
 import type { 组织 } from "./org";
 import { 能分配 } from "./lead-assign";
 import { 只读角色 } from "./permissions";
-import { 是系统管理员of } from "./org-core";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 /** 后台执行时的操作人：「系统」（同超时回收，QA #16）。不是真账号，留痕显示「系统」 */

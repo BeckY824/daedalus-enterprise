@@ -19,7 +19,7 @@ import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 能管项目 } from "./db";
 import { 有效线索节点 } from "./stage-gates";
 import { 项目列, 无效交给, 实际待, 能拍板, type 待复核项, type 谁 } from "./lead-verify";
-import { 初判代判者 } from "@/lib/enterprise/org-core";
+import { 初判代判者 } from "@/lib/project-core/org-core";
 
 /** 列表最多摆几条；还有更多时页面写「只列前 N 条」 */
 export const 代判最多列 = 20;

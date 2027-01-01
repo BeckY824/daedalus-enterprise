@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import { 全部下级, type 组织, type 组织成员 } from "@/lib/enterprise/org-core";
+import { 全部下级, type 组织, type 组织成员 } from "@/lib/project-core/org-core";
 
 const 脚本 = createRequire(import.meta.url)("../scripts/ent-updown2-impact.cjs") as {
   全部下级: (实边: Map<string, string[]>, 虚边: Map<string, string[]>, 我: string) => { 实线: Set<string>; 经虚线: Set<string> };

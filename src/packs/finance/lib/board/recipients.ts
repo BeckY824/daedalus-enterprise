@@ -1,7 +1,7 @@
 /** 补底价提醒的收件人（packs/finance/lib/commission-db.ts 用） */
 import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 可标已开票键 } from "@/lib/enterprise/org-core";
+import { 可标已开票键 } from "@/lib/project-core/org-core";
 import { 能填结算, 可标已开票的人 } from "@/lib/enterprise/permissions";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";

@@ -22,7 +22,7 @@ type 查角色 = (userId: string) => Promise<string | null>;
 /** 默认：查 EntMember。用到才引 prisma（单测换成假的） */
 const 查库角色: 查角色 = async (userId) => {
   const { prisma } = await import("../prisma");
-  const { 拆角色 } = await import("../enterprise/org-core");
+  const { 拆角色 } = await import("@/lib/project-core/org-core");
   const m = await prisma.entMember.findUnique({ where: { userId }, select: { bizRole: true } });
   const 们 = 拆角色(m?.bizRole);
   return 们.length ? 们.join(",") : null;

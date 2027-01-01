@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";

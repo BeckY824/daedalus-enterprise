@@ -18,7 +18,7 @@ import { 系统 } from "@/lib/project-core/timeout";
 import { 规则开着 } from "./rules";
 import { 读组织于 } from "./org";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 直属上级of, type 组织 } from "./org-core";
+import { 直属上级of, type 组织 } from "@/lib/project-core/org-core";
 import { 不能当负责人话 } from "./permissions";
 import { 受线管的线, 新建别线话 } from "./owner-same-line-core";
 import { 系统管理员们 } from "./tri-state-people";

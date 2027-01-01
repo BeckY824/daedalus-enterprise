@@ -3,10 +3,10 @@
  * 「写集合」= 自己 + 按业务线滤过的实线下属，数据层 组织范围of 和详情 能看项目原路径 共用这一个函数，不各算一份。
  * 只放「看」：编辑 / 转让 / 推进照旧按在职成员判，接手走离职交接（P-转-14）。
  */
-import { 全部下级, 管理员类别们of, type 组织 } from "./org-core";
+import { 全部下级, 管理员类别们of, type 组织 } from "@/lib/project-core/org-core";
 import { 业务线放行, 市场管理看的下级 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
-import { 前任们of, 接任可看的人们 } from "./post-handover-core";
+import { 前任们of, 接任可看的人们 } from "@/lib/project-core/post-handover-core";
 
 const 缓存 = new WeakMap<组织, Map<string, ReadonlySet<string>>>();
 

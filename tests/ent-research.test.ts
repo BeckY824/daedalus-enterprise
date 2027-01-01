@@ -18,7 +18,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 
 const 桩 = vi.hoisted(() => {
   const 库 = {

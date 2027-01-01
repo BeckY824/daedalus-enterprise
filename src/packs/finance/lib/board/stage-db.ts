@@ -15,7 +15,7 @@ import { notify } from "@/lib/enterprise/notify";
 import { 财务收件人们 } from "@/packs/finance/lib/board/recipients";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import type { 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 是工作日, 下一天, 北京日 } from "@/lib/enterprise/cn-workday";
 import { 是首款节点 } from "@/packs/finance/lib/finance-required";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";

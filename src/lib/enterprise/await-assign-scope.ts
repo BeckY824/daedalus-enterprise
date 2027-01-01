@@ -16,7 +16,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
 import { 规则开着 } from "./rules";
 import { 能分配线索, 是系统管理员, type 谁 } from "./permissions";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 待分配在等 } from "./await-assign-core";
 import { 本线待分配条件 } from "./await-assign-open";
 

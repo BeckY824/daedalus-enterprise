@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 策略表开关 } from "@/lib/enterprise/policy-table";
 import { 能导入, 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 只看某人话 } from "@/lib/enterprise/permissions";

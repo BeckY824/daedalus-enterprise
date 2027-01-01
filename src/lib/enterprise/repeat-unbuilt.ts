@@ -33,7 +33,7 @@ import { 持有上限起点, 写前核上限, 整批或不做 } from "@/lib/proj
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
-import { 是系统管理员of, 管理员类别们of, type 组织 } from "./org-core";
+import { 是系统管理员of, 管理员类别们of, type 组织 } from "@/lib/project-core/org-core";
 import { 能分配线索, 不能当负责人话, 只读角色, 只读话of, 能看项目, 权限项目选, 带已加入 } from "./permissions";
 import { 市场进不了详情的 } from "./market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";

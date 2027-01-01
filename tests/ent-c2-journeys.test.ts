@@ -17,7 +17,7 @@ import { 设C2全部 } from "./helpers/c2-switches";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 清能力缓存 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 教练范围名单key } from "@/lib/enterprise/coach-scope";

@@ -24,7 +24,7 @@ import { 待确认 } from "@/lib/enterprise/handover-db";
 import { 客户跨线问题, 项目跨线问题, 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 同线话, 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
 import { 新建跨线问题 } from "@/lib/enterprise/owner-same-line-new";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 内甲: 人, 内乙: 人, 外甲: 人, 无线: 人;

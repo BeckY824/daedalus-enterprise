@@ -5,7 +5,7 @@
 import { 是系统管理员, type 谁 } from "./permissions";
 import { 删除走法 } from "./permissions-delete";
 import { 删除申请开着 } from "./delete-request-core";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 export function 详情能删客户(me: 谁 & { 视图由?: unknown }, org: 组织 | null, 客户: { salesOwnerId: string | null; 在公海: boolean }): boolean {
   if (me.视图由 || 删除走法(me, org, 客户.在公海 ? null : 客户.salesOwnerId) === "不能") return false;

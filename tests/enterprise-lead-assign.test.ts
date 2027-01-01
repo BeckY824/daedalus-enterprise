@@ -27,7 +27,7 @@ import { 分配线索, 设配额, 我分出去的线索, 本月分配情况, 自
 import { 线部门key } from "@/lib/enterprise/assign-line";
 import { getSetting } from "@/lib/settings";
 import { 企划线索计数key, 月份, 月初of, 计不计数, 满了, 有配额, 挑接手人, 挑的理由, 自动分配不参与key, 认参与状态, 不设配额key, 自动候选人们 } from "@/lib/enterprise/lead-assign";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import { 规则 } from "@/lib/enterprise/rules";
 import { saveLead } from "@/app/(app)/leads/actions";
 import { 改项目 } from "@/lib/project/db";

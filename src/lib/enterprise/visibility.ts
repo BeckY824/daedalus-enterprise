@@ -29,7 +29,7 @@ import { readSecret } from "@/lib/secret";
 import { 看得到, type 限定, type 条线建的读, type 创建人客户读 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 创建人算市场成员 } from "./creator-market";
-import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 全部下级, 实线隔级下属, 管理员类别们of, type 组织 } from "./org-core";
+import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 全部下级, 实线隔级下属, 管理员类别们of, type 组织 } from "@/lib/project-core/org-core";
 import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建的项目条件, 本线建的客户条件, type 按线范围 } from "./line-viewer";
 import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
@@ -40,7 +40,7 @@ import { 取已结项转手, 忘掉已结项转手缓存 } from "./coach-scope-c
 import { 市场管理看的下级, 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 写集合of, 条线并市管, 停用直属下属们 } from "./offboard-scope";
-import { 要读接任表 } from "./post-handover-core";
+import { 要读接任表 } from "@/lib/project-core/post-handover-core";
 import { 市管建仅带 } from "./market-built-scope";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";

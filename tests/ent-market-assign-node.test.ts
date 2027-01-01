@@ -349,7 +349,7 @@ describe("V 判无效交市场复核：收通知的 = 能拍板的", () => {
       ],
       [],
     );
-    const { 市场复核人们 } = await import("@/lib/enterprise/org-core");
+    const { 市场复核人们 } = await import("@/lib/project-core/org-core");
     expect(市场复核人们(org, { creatorId: "gone", ownerId: "s" })).toEqual(["mm"]);
     expect(市场复核人们({ ...org, 无主线索复核人: "s" }, { creatorId: "system", ownerId: "s" })).toEqual(["dir"]);
     expect(市场复核人们({ ...org, 无主线索复核人: "mm" }, { creatorId: "system", ownerId: "s", customer: { creator: null } })).toEqual(["mm"]);

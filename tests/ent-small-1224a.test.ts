@@ -19,7 +19,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 回收站副手键 } from "@/lib/enterprise/org-core";
+import { 回收站副手键 } from "@/lib/project-core/org-core";
 import { deleteContact, deleteUnassignedContact, restoreContact } from "@/app/(app)/customers/[id]/actions";
 import { 删完提示 } from "@/app/(app)/customers/[id]/useContactRemoval";
 import { 能选字 } from "@/app/(app)/projects/cold/ColdListView";

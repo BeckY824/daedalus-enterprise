@@ -8,7 +8,7 @@
  *   M（市场管理）挂在 B 的虚线下：不是销售 / 销售管理，不算「带的人」
  */
 import { describe, it, expect } from "vitest";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import { 我带的人 } from "@/packs/coach/lib/coach-desk";
 
 process.env.CRM_ENTERPRISE = "1";

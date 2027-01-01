@@ -11,7 +11,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 是币种 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";

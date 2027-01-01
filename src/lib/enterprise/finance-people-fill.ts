@@ -1,8 +1,8 @@
 /** 读组织时把三份名单和岗位账号填进组织（T-1056，org.ts 两处读组织、visibility.ts 共用）。不看总开关：组织表是缓存的，开没开由用的地方现判 */
 import { 指定人原文of, 解指定人 } from "./finance-people-core";
 import { 没设业务角色 } from "./permissions";
-import { 是系统管理员of, type 组织 } from "./org-core";
-import { 开票列表财务 } from "@/lib/project/finance-board/people";
+import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
+import { 开票列表财务 } from "@/lib/project-core/finance-board/people";
 
 export function 填指定人(org: 组织, 原文: string | null | undefined): void {
   org.指定人 = 解指定人(原文, org);

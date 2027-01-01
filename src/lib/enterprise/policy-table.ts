@@ -18,7 +18,7 @@
  *
  * 纯数据和纯函数，客户端组件也能 import：只 import 两张 *-table.ts 和 org-core，不碰读库的模块。
  */
-import { 管理员类别们of, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "./org-core";
+import { 管理员类别们of, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 设置项, 设置项们, type 改权限配置, type 设置项名, type 能改的人 } from "./edit-perm-table";
 import {
   字段, 字段名们, 推荐字段配置, 客户列字段, 项目列字段, 教练固定字段, 按教练字段,

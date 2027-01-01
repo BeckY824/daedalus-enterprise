@@ -76,7 +76,7 @@ beforeAll(async () => {
     { userId: 下属, bizRole: "sales", line: "内贸", managerId: 内管 },
   ] });
   const { setSetting } = await import("@/lib/settings");
-  const { 系统管理员标记键 } = await import("@/lib/enterprise/org-core");
+  const { 系统管理员标记键 } = await import("@/lib/project-core/org-core");
   await setSetting(系统管理员标记键, [线老板]);
   渠道 = (await raw.channel.create({ data: { name: "渠道甲", channelOwnerId: 老板 } })).id;
   let 号 = 0;

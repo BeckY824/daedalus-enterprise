@@ -17,7 +17,7 @@ import { 规整号码值 } from "./repeat-inquiry-v1";
 import { 待补建数 } from "./repeat-unbuilt";
 import { 上次被拒话 } from "./repeat-reject";
 import { 只读角色, type 谁 } from "./permissions";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 export type 重复咨询待办行 = { id: string; 项目id: string; 客户名: string; 项目名: string; 收到时间: Date; 到期时间: Date; 触发人: string };
 export type 二次新建审批行 = { id: string; 申请人: string; 号码: string; 上次新建: Date; 提交时间: Date; 转来的: boolean; 新客户名: string; 理由: string; 上次被拒: string };

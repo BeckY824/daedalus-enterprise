@@ -23,7 +23,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
+import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 北京日, 下一天, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";

@@ -4,7 +4,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 待审核, 读ids } from "@/lib/enterprise/handover-db";
 import { 在途单们 } from "@/lib/enterprise/handover-mine";
 import { 审核人们, 自己转不另审 } from "@/lib/enterprise/handover-review";
-import { 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
+import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 本人要移交 } from "./handover";
 import type { 转法, 项目移交行 } from "@/lib/enterprise/project-handover-text";
 

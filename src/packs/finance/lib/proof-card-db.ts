@@ -11,7 +11,7 @@ import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-tex
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { businessDayjs } from "@/lib/business-clock";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 能看凭证, 能写发票, 能传回款凭证, 能确认回款, 能撤销回款确认, 口径 } from "@/packs/finance/lib/proof-db";
 import { 凭证开着 } from "@/lib/project-core/proof-switch";

@@ -13,7 +13,7 @@ import { 待分配停线索验证 } from "./first-node-db";
 import { 挑不到原因 } from "@/lib/enterprise/await-assign-core";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 默认分配方式, 是销售角色, 算市场, type 项目线 } from "@/lib/enterprise/assign-line";
-import { 角色们算市场成员 } from "@/lib/enterprise/org-core";
+import { 角色们算市场成员 } from "@/lib/project-core/org-core";
 import { 向导自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 标定时分配 } from "@/lib/enterprise/scheduled-assign";
 import { 认定时分配, 短时刻 } from "@/lib/project-core/time-fields";

@@ -64,7 +64,7 @@ import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
 import { 同名带邮箱 } from "@/lib/utils";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
-import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
+import { 拆角色, 是系统管理员of } from "@/lib/project-core/org-core";
 import { 能进设置, 是系统管理员, 能进开票名单, 打开后不能新建的人们, 是教练, 只看的人, 财务的, 开票列表财务, 没设业务角色 } from "@/lib/enterprise/permissions";
 import { 读指定人原文 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";

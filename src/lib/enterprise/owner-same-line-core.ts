@@ -9,7 +9,7 @@
  * - 只拦「新写入」：对象已归接手人的不算换；存量跨线的负责人照常能看、能改资料，保存没改负责人的表单不拦。
  * 不碰数据库；查库那层在 owner-same-line.ts。
  */
-import { 是市场成员of, 是系统管理员of, 管理指定不限of, type 组织 } from "./org-core";
+import { 是市场成员of, 是系统管理员of, 管理指定不限of, type 组织 } from "@/lib/project-core/org-core";
 import { 是业务线 } from "./assign-line";
 import type { 业务角色 } from "@/lib/role-policy";
 

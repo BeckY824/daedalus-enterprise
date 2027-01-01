@@ -4,7 +4,7 @@
  * 只是条线总管理（没兼能删的角色）照旧不能删，系统管理员照旧都能删。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { 建组织, 填组织设置, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, 填组织设置, type 组织 } from "@/lib/project-core/org-core";
 import { 能删除, 能删一些 } from "@/lib/enterprise/permissions";
 
 type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null };

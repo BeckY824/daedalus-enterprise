@@ -14,7 +14,7 @@ import { 金额 } from "@/lib/currency";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";

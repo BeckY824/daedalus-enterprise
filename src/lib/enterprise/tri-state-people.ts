@@ -8,7 +8,7 @@
  *            都没有 → 往上一级 = 条线总管理（再没有就系统管理员）
  *   本人：负责人在职才发（停用了不发）
  */
-import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
+import { 直属上级of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 条线的线 } from "./line-viewer";
 
 const 是线 = (x: string | null | undefined): x is "内贸" | "外贸" => x === "内贸" || x === "外贸";

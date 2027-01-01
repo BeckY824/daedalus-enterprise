@@ -3,7 +3,7 @@
  * 周 = 北京时间周一零点起的七天；北京零点前后一分钟、跨年周、周一当天、周日深夜都钉。
  */
 import { describe, expect, it } from "vitest";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import {
   周一of, 加天, 最近几周, 读周数, 读哪一周, 读状态, 组长of, 看得到的组们, 收到这一组, 拼人行, 数的写法, 默认周数,
 } from "@/packs/board/lib/eff-talk";

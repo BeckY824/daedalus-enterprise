@@ -4,7 +4,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { randomUUID } from "node:crypto";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
+import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { notify } from "@/lib/enterprise/notify";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 打得开的 } from "@/lib/project/finance-board/visible";

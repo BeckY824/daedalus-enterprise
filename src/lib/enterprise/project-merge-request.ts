@@ -20,7 +20,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, 是系统管理员of, type 组织 } from "./org";
-import { 管理员类别们of, 直属上级of } from "./org-core";
+import { 管理员类别们of, 直属上级of } from "@/lib/project-core/org-core";
 import { 只读角色, 只看的人 } from "./permissions";
 import { 岗位问题 } from "./lead-assign";
 import { 条线的线 } from "./line-viewer";

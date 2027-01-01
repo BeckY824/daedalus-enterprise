@@ -18,7 +18,7 @@ import { 读付款阶段卡 } from "@/packs/finance/lib/board/stage-card";
 import { 读平台单卡 } from "@/packs/finance/lib/board/platform-card";
 import { 读退款卡 } from "@/packs/finance/lib/board/refund-card";
 import { 读发货卡 } from "@/packs/finance/lib/board/shipment-card";
-import { 在财务名单 } from "@/lib/project/finance-board/people";
+import { 在财务名单 } from "@/lib/project-core/finance-board/people";
 import type { 财务步 } from "@/packs/finance/lib/finance-required";
 import type { SessionUser } from "@/lib/auth";
 

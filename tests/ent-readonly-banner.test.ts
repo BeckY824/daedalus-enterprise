@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
 import { 虚线只读话, 组员只读话, 虚线或市场只读话 } from "@/lib/enterprise/visibility";
 import { 市场只读话 } from "@/lib/enterprise/market";

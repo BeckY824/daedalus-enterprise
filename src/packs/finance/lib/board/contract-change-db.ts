@@ -22,7 +22,7 @@ import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 合同写, 凭证写, 看全部 } from "@/lib/team-scope";
 import { 记操作 } from "@/lib/pack-write/notice";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 钱没变, 连带提示, 跟着办的事, 看不全提示, 丢单话 } from "@/packs/finance/lib/board/change-guard";
 import { 签订合同已完成, 丢了 } from "@/lib/project-core/nodes";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";

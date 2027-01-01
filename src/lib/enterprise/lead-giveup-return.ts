@@ -20,7 +20,7 @@ import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
-import { 管理员类别们of } from "./org-core";
+import { 管理员类别们of } from "@/lib/project-core/org-core";
 import { 读组织于 } from "./org";
 import { 接手人的线 } from "./owner-same-line-core";
 import { 系统管理员们 } from "./tri-state-people";

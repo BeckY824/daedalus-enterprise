@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, 权限组织 } from "./org";
-import { 直属上级of, type 组织 } from "./org-core";
+import { 直属上级of, type 组织 } from "@/lib/project-core/org-core";
 import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
 import { 通知里的客户名, 撞的写法 } from "./notice-mask";

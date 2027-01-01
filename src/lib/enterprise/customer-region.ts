@@ -13,7 +13,7 @@ import { 是国内, type 客户地址 } from "./customer-v2";
 import { 验客户电话 } from "./contact-format";
 import { 全角数字转半角 } from "../fullwidth";
 import { 港澳台地名 } from "./cn-place";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 线 } from "./lead-assign";
 
 export type 客户区域 = "大陆" | "非大陆" | "未知";

@@ -25,7 +25,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of, 能给客户建项目 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
 import { 无效客户不能记沟通话 } from "@/lib/project-core/pool-rules"; import { 这人公海记沟通话, 记沟通卡没项目话, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
 import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 看不到客户改不了, 看不到客户改不了话, 不能改沟通话, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 记沟通编号 } from "@/lib/project-core/followup-meta";

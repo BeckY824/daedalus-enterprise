@@ -15,7 +15,7 @@ import { 能管项目, 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 权限组织 } from "@/lib/enterprise/org";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 原负责人挡着 } from "@/lib/project/pool-owner";
 import type { 归属 } from "@/lib/attachment-rules";
 import { 能改这条沟通 } from "@/lib/enterprise/follow-perm";

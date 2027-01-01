@@ -21,7 +21,7 @@ import { 都等齐 } from "./query-log";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 可标已开票键 } from "@/lib/enterprise/org-core";
+import { 可标已开票键 } from "@/lib/project-core/org-core";
 import { 开票列表财务, 能进设置 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";

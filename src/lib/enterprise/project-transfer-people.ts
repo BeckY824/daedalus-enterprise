@@ -1,7 +1,7 @@
 // 项目详情页「项目转让 / 换负责人」下拉列哪些人（从 projects/[id]/load.ts 拆出）
 import { 能申请跨线 } from "./cross-line-transfer";
 import { 原负责人在市场手里 } from "./market-transfer";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 对象的线, 只留同线 } from "./owner-same-line-core";
 
 /** T-1752、T-1777：能申请跨线的人（负责人本人要过审核，上级、管理当场）两条线都列，和服务端同一个判断，转时在框里确认业务线；其余只列同线和现任 */

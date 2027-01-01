@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => (mem.当前 ? { id: m
 
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删, 能转出自己的, 是经理, 能进设置, 能改后台设置, 是管理层, 有管理范围 } from "@/lib/enterprise/permissions";
-import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 import { 业务角色, type 业务角色 as 角色 } from "@/lib/role-policy";
 import { 设置项们, 设置项, 能改设置, 谁能改, type 改权限配置, type 能改的人 } from "@/lib/enterprise/edit-perm-table";
 import { 字段名们, 字段, 推荐字段配置, 客户列字段, 项目列字段, 字段级别of, 教练字段级别, 规整字段配置, type 字段配置 } from "@/lib/enterprise/field-perm-table";

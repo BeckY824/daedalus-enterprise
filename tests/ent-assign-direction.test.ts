@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 默认分配方向, 电话定线, 认分配方向, 认交来的方向, 方向来源说明, 方向分配理由, 本人事业部, 区域未填提示 } from "@/lib/enterprise/customer-region";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 
 describe("电话定线", () => {
   it("大陆手机（含 +86 / 0086 / 空格横线）→ 内贸", () => {

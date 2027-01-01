@@ -29,7 +29,7 @@ import { 客户名尾, 再建正文 } from "./notice-named";
 import { 通知文字打码 } from "./notice-mask";
 import { 读附言, 附言尾 } from "./reject-reason";
 import { 上次被拒话, 拒绝原因上限 } from "./repeat-reject";
-import { 直属上级of } from "./org-core";
+import { 直属上级of } from "@/lib/project-core/org-core";
 import { 验号码 } from "./contact-format";
 import { 全公司查号 } from "./contact-dedupe";
 import { 规整手机号, 同号写法 } from "@/lib/phone";

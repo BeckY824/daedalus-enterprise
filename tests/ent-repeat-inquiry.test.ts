@@ -71,7 +71,7 @@ import { 读项目列表 } from "@/lib/project/list";
 import { 分配线索, 项目分配线, 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
 import { 公海项目市场转 } from "@/lib/enterprise/market-transfer";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员of } from "@/lib/enterprise/org-core";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 线索初判Action, 编辑项目 } from "@/app/(app)/projects/actions";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";

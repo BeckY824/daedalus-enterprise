@@ -13,7 +13,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
-import { 直属上级of, 离职直属上级 } from "./org-core";
+import { 直属上级of, 离职直属上级 } from "@/lib/project-core/org-core";
 import { 系统管理员们 } from "./tri-state-people";
 import { 在一轮里, 列项, type 一轮, type 汇总种 } from "./digest-round";
 import { 分段查 } from "./tri-state-db";

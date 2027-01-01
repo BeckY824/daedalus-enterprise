@@ -5,7 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 读线部门 } from "./assign-eta";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 默认分配方向, 本人事业部, type 分配方向, type 定线号 } from "./customer-region";
 import type { 线 } from "./lead-assign";
 import { 项目线是推的 } from "./owner-same-line";

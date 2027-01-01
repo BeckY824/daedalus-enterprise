@@ -8,7 +8,7 @@ import type { ColumnsType } from "antd/es/table";
 import { UserCell } from "@/components/ui";
 import { 角色名, 角色组合问题 } from "@/lib/role-policy";
 import { 部门路径 } from "@/lib/enterprise/settings-page";
-import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
+import { 拆角色, 合角色 } from "@/lib/project-core/org-core";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 总管级, 业务角色选项 } from "../BizRoleSelect";
 import { 设成员 } from "../org-actions";

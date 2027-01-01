@@ -13,7 +13,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 带暂停, 成员选项 } from "@/lib/utils";
 import { 项目回避人 } from "@/lib/project/pool-owner";
 import { 读组织 } from "./org";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 挡分配方式, 我能用的分配方式, 分配方式叫法 } from "./dict";
 import { 规则开着 } from "./rules";
 import { 可指定的人, 指定问题 } from "./assign-eta";

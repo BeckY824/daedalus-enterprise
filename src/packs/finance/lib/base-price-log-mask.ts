@@ -11,7 +11,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 分段查 } from "@/lib/sql-chunk";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 快照话, type 快照 } from "@/lib/enterprise/merge-request";
 import { 一律看得到底价, 能看提成, 底价对我隐藏们 } from "@/packs/finance/lib/commission-db";

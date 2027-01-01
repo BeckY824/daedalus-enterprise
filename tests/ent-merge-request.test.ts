@@ -21,7 +21,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 合并通知种类 } from "@/lib/enterprise/customer-merge";
 import { 撤回合并, 合并预览, 并掉看不到话 } from "@/lib/enterprise/customer-merge";

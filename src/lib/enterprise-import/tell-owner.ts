@@ -15,7 +15,7 @@ import { 号键 } from "@/lib/phone";
 import { 是占位号 } from "@/lib/placeholder-phone";
 import { notify } from "@/lib/enterprise/notify";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 离职直属上级 } from "@/lib/enterprise/org-core";
+import { 离职直属上级 } from "@/lib/project-core/org-core";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/pool-phone-mask";

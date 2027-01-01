@@ -9,7 +9,7 @@ import type { 消息现况, 判料, 现况条 } from "@/lib/pack-slots";
 import { 只看, 要办, 已办 } from "@/lib/enterprise/notice-live-base";
 import { 本次读组织 } from "@/lib/enterprise/notice-live-org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
-import { 是系统管理员of } from "@/lib/enterprise/org-core";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 已取消项目, 还没发出 } from "@/lib/project/finance-board/states";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 

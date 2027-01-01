@@ -6,7 +6,7 @@
  * 组织对象上的 新建限角色开着 由 org.ts 读组织 填（同一句 findMany）；这里是设置页读写单项用。
  */
 import { getSetting } from "../settings";
-import { 新建限角色开关key } from "./org-core";
+import { 新建限角色开关key } from "@/lib/project-core/org-core";
 
 export { 新建限角色开关key };
 

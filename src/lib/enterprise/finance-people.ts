@@ -10,7 +10,7 @@ import { 财务板块开着, 财务板块库里开着 } from "@/lib/project-core
 import { 开票列表财务, 在财务名单, 财务的, 能填结算, 是系统管理员, 是教练, 只看的人, 没设业务角色, type 谁 } from "./permissions";
 import { 合名单, 缺业务角色话, 指定人键, 指定人原文of, type 指定人原文, type 指定人岗位 } from "./finance-people-core";
 import { 能力有效 } from "@/lib/capability";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 /** 设置页用：三份原文（含停用的人）；财务没设过时给写死的两位 */
 export async function 读指定人原文(): Promise<Record<指定人岗位, string[]>> {

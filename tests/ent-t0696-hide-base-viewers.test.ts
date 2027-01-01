@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 可标已开票键 } from "@/lib/enterprise/org-core";
+import { 可标已开票键 } from "@/lib/project-core/org-core";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";

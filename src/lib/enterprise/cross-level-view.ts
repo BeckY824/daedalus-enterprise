@@ -6,7 +6,7 @@
  * 纯市场管理（市场视角）原本就按「负责人在不在圈里」挡，不走这里（market-view-db 被遮项目们 只给兼角色用）。
  */
 import { 能看项目原路径, 有, 老, type 谁, type 权限项目 } from "./permissions";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 
 export function 隔级才看得到(me: 谁, p: 权限项目, org: 组织 | null): boolean {
   if (老() || !org || p.pooledAt || !p.creatorId || p.creatorId === me.id) return false;

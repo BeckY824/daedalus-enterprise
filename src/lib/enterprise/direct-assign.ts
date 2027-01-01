@@ -22,7 +22,7 @@ import { getSetting } from "@/lib/settings";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 按区域分配of, 默认分配方向, 本人事业部, type 定线号 } from "./customer-region";
 import type { 客户地址 } from "./customer-v2";
 import { 分配方式叫法 } from "./dict";

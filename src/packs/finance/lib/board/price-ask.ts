@@ -9,7 +9,7 @@ import { 看全部, 照限定, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织, 读组织于 } from "@/lib/enterprise/org";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
 import { 读离职交接批 } from "@/lib/enterprise/offboard-trace";
 import { notify } from "@/lib/enterprise/notify";

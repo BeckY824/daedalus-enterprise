@@ -34,7 +34,7 @@ import { 客户编号文字 } from "@/lib/customer-no";
 import { 重复线索名们 } from "./cust-status-auto-db";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
-import { 是市场成员of, 角色们算市场成员, 是系统管理员of, 管理员类别们of, 直属上级of, 离职直属上级, type 组织 } from "./org-core";
+import { 是市场成员of, 角色们算市场成员, 是系统管理员of, 管理员类别们of, 直属上级of, 离职直属上级, type 组织 } from "@/lib/project-core/org-core";
 import { 系统管理员们 } from "./tri-state-people";
 import { 不能当负责人话, 能分配线索, 只看的人, 只看某人话 } from "./permissions";
 import { 手动指定问题, 读线部门 } from "./assign-eta";

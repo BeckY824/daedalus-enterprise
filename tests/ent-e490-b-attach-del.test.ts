@@ -29,7 +29,7 @@ import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 沟通附件删权of, 沟通附件超时话, 附件带删权 } from "@/lib/enterprise/follow-attach-del";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import { setSetting } from "@/lib/settings";
 import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";

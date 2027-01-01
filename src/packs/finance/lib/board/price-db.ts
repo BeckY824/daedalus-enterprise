@@ -11,7 +11,7 @@ import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { 是币种, 默认币种, 金额 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
 import type { 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 存附件, 附件文件 } from "@/lib/attachments";

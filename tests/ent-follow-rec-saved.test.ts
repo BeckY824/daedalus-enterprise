@@ -42,7 +42,7 @@ vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => ({ ...(await 原<object>()
 vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) }; });
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { SignJWT } from "jose";
 import { readSecret } from "@/lib/secret";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";

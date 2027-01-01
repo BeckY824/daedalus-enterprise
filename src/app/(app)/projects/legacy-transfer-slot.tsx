@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { beijingDay } from "@/lib/business-clock";
 import { 权限组织 } from "@/lib/enterprise/org";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 待我审的划转, 项目页划转状态 } from "@/lib/enterprise/legacy-transfer";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";

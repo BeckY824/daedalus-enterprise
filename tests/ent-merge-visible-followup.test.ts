@@ -17,7 +17,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围, 并入留下客户, 并入留下项目, 企业版范围 } from "@/lib/enterprise/visibility";
 import { 照限定 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";

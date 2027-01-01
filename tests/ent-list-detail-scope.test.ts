@@ -23,7 +23,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 以谁的身份, 忘掉企业版范围, 组织范围of, 条线只读话, 条线或市场只读话 } from "@/lib/enterprise/visibility";
 import { 条线范围of, 本线建的客户条件 } from "@/lib/enterprise/line-viewer";
 import { 读组织 } from "@/lib/enterprise/org";

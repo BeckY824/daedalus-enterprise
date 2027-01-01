@@ -1,4 +1,4 @@
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 只看的人, 只看某人话, 只看某人要改话, 只读角色, 只读话of, 没设业务角色, 能新建, 没业务角色不能新建话, 角色不能新建话 } from "./permissions";
 
 /** 新建按钮灰着写的那句：只有设了「只看某人」的给（T-0929）；别的不能新建的人照旧不摆 = undefined */

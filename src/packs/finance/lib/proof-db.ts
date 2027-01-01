@@ -34,7 +34,7 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 凭证写, 看全部 } from "@/lib/team-scope";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 给界面, 存附件, 删附件 } from "@/lib/attachments";
 import { 不收说明, 每条最多, 规整文件名 } from "@/lib/attachment-rules";
 import { 改写合同列, type 合同项目 } from "@/lib/project/contracts-db";

@@ -39,7 +39,7 @@ import { 设为主号 } from "@/app/(app)/customers/[id]/contact-link-actions";
 import { 联系人号码们, 存联系人号码 } from "@/lib/enterprise/customer-v2-db";
 import { 是默认号, 默认号排前 } from "@/lib/enterprise/default-number";
 import { 合成一对, 拆开一对 } from "@/lib/enterprise/contact-merge";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 const 销售A = "dn_a";

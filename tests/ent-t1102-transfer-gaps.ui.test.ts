@@ -11,7 +11,7 @@ import { build } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
-import { 建组织 } from "@/lib/enterprise/org-core";
+import { 建组织 } from "@/lib/project-core/org-core";
 import { 非上级不能转让话, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
 import { 转让置灰话 } from "@/lib/enterprise/transfer-why-off";
 

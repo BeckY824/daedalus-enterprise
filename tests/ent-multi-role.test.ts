@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 拆角色, 合角色, 建组织, 管理员类别们of, 管理员类别of, type 组织 } from "@/lib/enterprise/org-core";
+import { 拆角色, 合角色, 建组织, 管理员类别们of, 管理员类别of, type 组织 } from "@/lib/project-core/org-core";
 import { 能改设置, 能改时限的节点 } from "@/lib/enterprise/edit-perm-table";
 import { 能分配, 能改参与, 接手问题 } from "@/lib/enterprise/lead-assign";
 import { 能用分配方式, 分配方式id } from "@/lib/enterprise/assign-use";

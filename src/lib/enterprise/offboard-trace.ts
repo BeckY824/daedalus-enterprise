@@ -8,7 +8,7 @@ import type { 只读库 } from "@/lib/pack-db";
 import { defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 是停用直属上级 } from "./offboard-scope";
 import { 交接痕条件 } from "./offboard-creator";
 

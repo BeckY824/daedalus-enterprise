@@ -19,7 +19,7 @@ import { 换联网, 连接键 } from "@/lib/enterprise-import/adapter";
 import { 同步通讯录 } from "@/lib/enterprise/org-sync";
 import { 设成员 } from "@/app/(app)/settings/org-actions";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 建组织, 是系统管理员of } from "@/lib/enterprise/org-core";
+import { 建组织, 是系统管理员of } from "@/lib/project-core/org-core";
 import { 假网, type 录制 } from "./helpers/ent-fake-net";
 
 let 老板: string;

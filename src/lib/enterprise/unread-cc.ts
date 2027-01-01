@@ -24,7 +24,7 @@
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 读组织于 } from "./org";
-import { 直属上级of, 离职直属上级 } from "./org-core";
+import { 直属上级of, 离职直属上级 } from "@/lib/project-core/org-core";
 import { 视图中跳过 } from "./view-as";
 import { 分段查 } from "./tri-state-db";
 import { 北京日, 是工作日, 刷新公司自定日 } from "./cn-workday";

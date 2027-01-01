@@ -5,7 +5,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
 import { 同客户一起分记号 } from "@/lib/project-core/transfer-log-text";
 import type { 留下的活, 同事待分配条 } from "./notice-sources";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 有规矩 } from "@/lib/house-rules";
 import { 编码还原, 还原客户分配, 重算客户分配 } from "./assign-write";

@@ -6,7 +6,7 @@
  * 仍是纯函数、不 import prisma（permissions.ts 也被客户端组件 import）。
  */
 import type { Prisma } from "@/generated/prisma";
-import type { 组织 } from "./org-core";
+import type { 组织 } from "@/lib/project-core/org-core";
 import { 三种业务线, 是业务线, 项目业务线 } from "./assign-line";
 import type { 线 } from "./lead-assign";
 import { 待分配在等 } from "./await-assign-core";

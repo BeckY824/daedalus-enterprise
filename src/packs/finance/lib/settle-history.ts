@@ -22,7 +22,7 @@ import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 是系统管理员of } from "@/lib/enterprise/org-core";
+import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 结算状态值 } from "@/lib/project/order-amount";

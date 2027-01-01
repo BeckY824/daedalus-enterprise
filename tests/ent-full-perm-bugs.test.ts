@@ -49,7 +49,7 @@ import { patchCustomer } from "@/app/(app)/customers/actions";
 import { restoreContact, 撤销记一笔, type 删掉的联系人 } from "@/app/(app)/customers/[id]/actions";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 认父记录 } from "@/app/api/attachments/access";
-import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 只看某人话 } from "@/lib/enterprise/permissions";
 
 /** 人：代称 → 用户 id */

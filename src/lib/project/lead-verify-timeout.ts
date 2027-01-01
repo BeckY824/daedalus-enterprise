@@ -21,7 +21,7 @@ import { getSetting, invalidateSettingsCache } from "../settings";
 import { 看全部 } from "../team-scope";
 import { 分段查 } from "../sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 初判代判者, 直属上级of } from "@/lib/enterprise/org-core";
+import { 初判代判者, 直属上级of } from "@/lib/project-core/org-core";
 import { 市场复核要读的 } from "@/lib/enterprise/org";
 import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, 换手时刻们, 代判缺有效沟通, 代判列表链接, type 节拍, type 验证钟步 } from "./lead-verify-creator";
 import { 在一轮里, 列项, 汇总列几项, type 汇总种 } from "@/lib/enterprise/digest-round";
