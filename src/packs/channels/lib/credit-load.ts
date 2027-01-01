@@ -38,9 +38,8 @@ const 分组 = <T>(行们: readonly T[], 键: (r: T) => string) => {
 };
 
 /** 客户ids 不传 = 全部：有成交项目的，加上有来访记录的 */
-export async function 取归属名单(入: { 看的人: { id: string }; 客户ids?: readonly string[]; 标无效?: ReadonlyMap<string, readonly number[]> }): Promise<名单行[]> {
-  // 标无效时刻的表另一位在加，先从参数传进来，默认空
-  const { 看的人, 客户ids, 标无效 = new Map<string, readonly number[]>() } = 入;
+export async function 取归属名单(入: { 看的人: { id: string }; 客户ids?: readonly string[] }): Promise<名单行[]> {
+  const { 看的人, 客户ids } = 入;
   const 开 = 结算开着();
   const 项目表 = 读项目("渠道", "不限范围");
   const 选 = {
@@ -69,6 +68,8 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
     select: { id: true, createdAt: true, channelId: true, attributionChannelId: true, channelOwnerId: true },
   }));
   const 公海们 = await 分段查(ids, (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" }, select: { id: true, customerId: true, at: true, reason: true } }));
+  // 标过无效、还没恢复的才算；恢复过的那条记录不删，只补了 restoredAt
+  const 无效们 = await 分段查(ids, (段) => prisma.entPoolInvalidLog.findMany({ where: { customerId: { in: 段 }, restoredAt: null }, select: { customerId: true, at: true } }));
   const 线索们 = await 分段查(ids, (段) => 项目表.project.findMany({ where: { customerId: { in: 段 } }, select: { id: true, customerId: true } }));
   const 项目客户 = new Map(线索们.map((p) => [p.id, p.customerId]));
   const 判定们 = await 分段查([...项目客户.keys()], (段) => 项目表.entLeadVerify.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, finalResult: true, finalAt: true, invalidReason: true } }));
@@ -81,6 +82,7 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
   const 会遮 = !!金额遮角色(org, 看的人.id);
   const 成交按客户 = 分组(成交行, (p) => p.customerId);
   const 访按客户 = 分组(访行, (v) => v.customerId);
+  const 无效按客户 = 分组(无效们, (l) => l.customerId);
   const 公海按客户 = 分组(公海们, (l) => l.customerId);
   const 判按客户 = 分组(判定们, (v) => 项目客户.get(v.projectId)!);
   const 出: 名单行[] = [];
@@ -106,7 +108,7 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
       来访,
       进公海: (公海按客户.get(c.id) ?? []).map((l) => ({ 时刻: l.at.getTime(), 原因: l.reason ?? "", 因来访Id: 释放访.get(l.id) })),
       判定: (判按客户.get(c.id) ?? []).flatMap((v) => (v.finalAt && (v.finalResult === "有效" || v.finalResult === "无效") ? [{ 时刻: v.finalAt.getTime(), 结果: v.finalResult as "有效" | "无效", 无效原因: v.invalidReason }] : [])),
-      标无效时刻: 标无效.get(c.id) ?? [],
+      标无效时刻: (无效按客户.get(c.id) ?? []).map((l) => l.at.getTime()),
     };
     const 取历任 = (访: 渠道来访) => 历任.get(访渠道.get(访.id)!) ?? [];
     const 记过 = new Set<string>();
