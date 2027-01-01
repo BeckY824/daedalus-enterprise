@@ -27,7 +27,7 @@ import { 客户关键词条件, 搜索词 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 别线公海只读, 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
-import { 给明细的项目 } from "./[id]/history-pool-line";
+import { 给明细的项目 } from "@/lib/enterprise/history-detail-projects";
 import { 客户编号文字 } from "@/lib/customer-no";
 import {
   合并预览, 执行合并, 撤回合并, 合成联系人, 撤回期限天数, 客户单, 联系人单, 读没还原,

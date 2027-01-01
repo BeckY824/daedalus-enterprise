@@ -15,7 +15,7 @@ const 允许: Record<string, number> = {
   "app/(app)/customers/[id]/page.tsx": 1,
   "app/(app)/customers/[id]/project-zone.ts": 3,
   "app/(app)/customers/[id]/restricted.ts": 1,
-  "app/(app)/customers/merge-actions.ts": 1,
+  "actions/merge-actions.ts": 1,
   "app/(app)/customers/pool-actions.ts": 3,
   "app/(app)/follow-ups/plans/project-rows.ts": 1,
   "app/(app)/leads/assign-actions.ts": 3,

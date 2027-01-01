@@ -109,6 +109,7 @@ import { 查重领取回避, 查重领取方式问题, 指定领候选, 指定�
 import { 挑人理由话 } from "@/lib/biz-core/paid-assign"; import { 退回预告录音数 } from "@/lib/enterprise/recording/rec-count";
 import { 放回办结 } from "@/lib/enterprise/notice-settle";
 import { 重复咨询收回拦 } from "@/lib/enterprise/repeat-recall-block";
+import type { 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 export type 公海结果 = 公海动作结果;
 
 function 刷新(ids: string[]) {
@@ -1012,8 +1013,6 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
   };
 }
 
-/** 查重领取那条沟通（同记沟通的必填：沟通方式 / 类型、内容、时间）；下一步是接手人的格，这里不收 */
-export type 查重领取沟通 = { type: string; method?: string | null; initiator?: string | null; content: string; occurredAt: string };
 /**
  * 新建线索项目那条路要的（查重领取口径.新建线索项目）：这次的渠道（必填，不默认带客户来源；新建线索那套主 / 子渠道，主渠道占位 id 也认）、
  * 这次的对接人（必填：选客户原有的联系人就挂他、不改他；选「新的人」填名字新建，见 dedupe-claim.ts 认对接人）

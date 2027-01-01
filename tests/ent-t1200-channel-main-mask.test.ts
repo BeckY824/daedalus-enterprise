@@ -54,7 +54,7 @@ import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 两级渠道树 } from "@/components/ChannelPicker";
 import { 忘掉兼教练号码缓存 } from "@/lib/biz-core/coach-union-phone";
-import { 预览合并 } from "@/app/(app)/customers/merge-actions";
+import { 预览合并 } from "@/actions/merge-actions";
 
 const 人 = { 总管: "cm_boss", 市管: "cm_mkt", 销售: "cm_s", 兼教练: "cm_cs", 教练: "cm_coach" } as const;
 type 谁 = keyof typeof 人;

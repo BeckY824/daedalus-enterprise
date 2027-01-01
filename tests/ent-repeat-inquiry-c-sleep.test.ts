@@ -25,7 +25,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
-import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
+import { 出口C建线索, 出口C框数据 } from "@/actions/repeat-inquiry-actions";
 import { 出口C沉睡预告话 } from "@/lib/enterprise/repeat-inquiry";
 import { 确认重复咨询 } from "@/actions/number-actions";
 import { 走重复咨询分支 } from "@/lib/enterprise/repeat-inquiry-v1-run";

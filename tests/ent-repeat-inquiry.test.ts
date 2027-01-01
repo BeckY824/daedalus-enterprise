@@ -1,5 +1,5 @@
 /**
- * 重复咨询第一步 · 出口 C（lib/enterprise/repeat-inquiry.ts、customers/repeat-inquiry-actions.ts）：
+ * 重复咨询第一步 · 出口 C（lib/enterprise/repeat-inquiry.ts、actions/repeat-inquiry-actions.ts）：
  *   - 市场成员查号码撞上同事名下的客户：负责人能接指定分配时 查号码 带 出口C（按钮），框数据给负责人名、渠道、有没有撞上的联系人
  *   - 建：客户 = 撞上的那位、负责人 = 客户负责人、创建人 = 市场成员、渠道 = 这次选的、分配方式 = 指定分配、标「老客户重复咨询」；
  *     记一条算数的分配记录（计入负责人本月已分）、进线索验证、沟通记在新线索上（记录人 = 市场成员）；客户的负责人、来源、联系人、旧项目不改
@@ -62,8 +62,8 @@ import { 自动分配不参与key, 本月已分 } from "@/lib/biz-core/lead-assi
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 查号码 } from "@/actions/number-actions";
-import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
-import type { 查重领取沟通 } from "@/app/(app)/customers/pool-actions";
+import { 出口C建线索, 出口C框数据 } from "@/actions/repeat-inquiry-actions";
+import type { 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 import { 不是市场成员出口C话, 出口C作废话, 负责人到上限话, 负责人到上限预告话, 负责人到上限为什么, 客户其他在推项目, 出口C已转话, 出口C已转过话, 出口C项目名, 重复咨询原始客户, 出口C没人接话, 出口C没人接预告话, 负责人接不了为什么, 待补建没写成话, 待补建没写成交的人话 } from "@/lib/enterprise/repeat-inquiry";
 import { 查重领取 } from "@/app/(app)/customers/pool-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";

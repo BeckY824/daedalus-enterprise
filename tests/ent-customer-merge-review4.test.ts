@@ -23,7 +23,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并, 合成联系人, 撤回合并序号被占话 } from "@/lib/enterprise/customer-merge";
 import { 项目换客户, 撤销换客户, 序号被占话 } from "@/lib/enterprise/project-move-customer";
-import { 并进来的合并单 } from "@/app/(app)/customers/merge-actions";
+import { 并进来的合并单 } from "@/actions/merge-actions";
 import { 定冲突, 已并入话 } from "@/lib/enterprise-import/resolve";
 
 type 人 = { id: string; name: string; role: string };

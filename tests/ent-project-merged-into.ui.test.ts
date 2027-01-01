@@ -13,7 +13,7 @@ const 动作 = `
   export const 撤回项目合并单=async(id)=>{(window.__调??=[]).push(['撤回',id]);return window.__撤回结果??{ok:true,没还原:[]}};`;
 const plugin: Plugin = { name: "merged-into", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/(^|\/)merge-actions$/, 补全动作桩("src/app/(app)/customers/merge-actions.ts", 动作));
+  stub(/(^|\/)merge-actions$/, 补全动作桩("src/actions/merge-actions.ts", 动作));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){},replace(){},prefetch(){}});");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

@@ -35,7 +35,7 @@ import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 查重领取 } from "@/app/(app)/customers/pool-actions";
-import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
+import { 出口C建线索 } from "@/actions/repeat-inquiry-actions";
 import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
 import { 去补手机号 } from "@/actions/follow-method-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";

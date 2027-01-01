@@ -32,7 +32,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key, 本月已分 } from "@/lib/biz-core/lead-assign";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 查重领取, 查重领取框数据, 查重领取复制上一条, 领取, type 查重领取沟通, type 查重领取新项目 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取, 查重领取框数据, 查重领取复制上一条, 领取, type 查重领取新项目 } from "@/app/(app)/customers/pool-actions"; import { type 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 import { 查号码 } from "@/actions/number-actions";
 import { AI建档查重, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 不是市场成员查重领取话, 没撞上公海话, 查重领取口径, 落对接人, 查重领取作废 } from "@/lib/enterprise/dedupe-claim";

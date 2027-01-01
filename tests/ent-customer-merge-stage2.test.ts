@@ -23,7 +23,7 @@ import { readFileSync } from "node:fs";
 import { 项目换客户, 项目换客户预览, 挂靠说明 } from "@/lib/enterprise/project-move-customer";
 import { 恢复, 彻底删除, 回收站列表 } from "@/lib/enterprise/soft-delete";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
-import { 预览合并, 合并客户, 搜合并候选, 并进来的合并单 } from "@/app/(app)/customers/merge-actions";
+import { 预览合并, 合并客户, 搜合并候选, 并进来的合并单 } from "@/actions/merge-actions";
 import { 全局搜索 } from "@/actions/global-search";
 
 type 人 = { id: string; name: string; role: string };

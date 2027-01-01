@@ -1,4 +1,5 @@
 {
+  "src/actions/merge-actions.ts": 718,
   "src/app/(app)/customers/CustomerForm.tsx": 1271,
   "src/app/(app)/customers/CustomersView.tsx": 1837,
   "src/app/(app)/customers/ImportDrawer.tsx": 703,
@@ -10,7 +11,6 @@
   "src/app/(app)/customers/actions.ts": 2776,
   "src/app/(app)/customers/import-actions.ts": 862,
   "src/app/(app)/customers/import-steps.tsx": 717,
-  "src/app/(app)/customers/merge-actions.ts": 718,
   "src/app/(app)/customers/pool-actions.ts": 1399,
   "src/app/(app)/customers/query.ts": 675,
   "src/app/(app)/dashboard/Composer.tsx": 738,

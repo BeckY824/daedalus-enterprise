@@ -34,7 +34,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-collab";
 import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
 import { 重复咨询沉睡口径, 重复咨询换人排除录入人, 挑要换的项目, 是已触发, 录入人不触发, 首次沉睡已触发 } from "@/lib/enterprise/repeat-sleep";
-import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
+import { 出口C建线索, 出口C框数据 } from "@/actions/repeat-inquiry-actions";
 import { 出口C沉睡预告话 } from "@/lib/enterprise/repeat-inquiry";
 import { 设重复咨询沉睡自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";

@@ -1,5 +1,5 @@
 /** 合并预览里号码两格的说明（MergeHost.tsx） */
-import type { 预览合并 } from "../merge-actions";
+import type { 预览合并 } from "@/actions/merge-actions";
 
 type 预览 = Extract<Awaited<ReturnType<typeof 预览合并>>, { ok: true }>["预览"];
 

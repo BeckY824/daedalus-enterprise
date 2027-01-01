@@ -48,7 +48,7 @@ import { 查占写档案 } from "@/lib/enterprise/customer-extra-save";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 待确认 } from "@/lib/biz-core/handover-db";
 import { 待确认的交接, 确认交接 } from "@/actions/handover-actions";
-import { 撤回合并单 } from "@/app/(app)/customers/merge-actions";
+import { 撤回合并单 } from "@/actions/merge-actions";
 import { 名字在别处 } from "@/lib/agent/find-name";
 import { 落点保住脚本 } from "@/lib/link-focus-head";
 import { convertLead } from "@/app/(app)/leads/actions";
@@ -65,7 +65,7 @@ import { mergeLeadInto } from "@/app/(app)/leads/actions";
 import { 读我的通知 } from "@/actions/notice-actions";
 import { 列对话, 读对话 } from "@/app/(app)/dashboard/threads";
 import { 名字打过码 } from "@/lib/biz-core/name-mask";
-import { 并进来的合并单, 项目合并单们 } from "@/app/(app)/customers/merge-actions";
+import { 并进来的合并单, 项目合并单们 } from "@/actions/merge-actions";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import Markdown from "@/components/Markdown";
@@ -491,7 +491,7 @@ import { 读现值 } from "@/lib/agent/current-values";
 import { TOOLS, TOOL_MAP } from "@/lib/agent/tools";
 import { getBusiness } from "@/lib/business";
 import { 造打码器 } from "@/lib/biz-core/name-mask";
-import { 合并客户 as 合并客户2 } from "@/app/(app)/customers/merge-actions";
+import { 合并客户 as 合并客户2 } from "@/actions/merge-actions";
 import CustomersPage2 from "@/app/(app)/customers/page";
 describe("第二轮审查：合并补简称、列表里的别家客户名、带星原名照搬", () => {
   const 建客 = (name: string, 属: 谁, 别 = {}) => raw.customer.create({ data: { name, phone: "", salesOwnerId: 人[属], ...别 } });
@@ -609,7 +609,7 @@ describe("飞书选人卡、挂靠只读卡、X³ 项目建议卡", () => {
   });
   it("合并客户框：兼教练拿自己的客户并同事的，并排里对方客户名打码、自己的给全名；负责人对方看自己的照给", async () => {
     const 自客 = (await raw.customer.create({ data: { name: "探客兼13611112222", phone: "", salesOwnerId: 人.兼管 } })).id;
-    const { 预览合并, 预览合并申请 } = await import("@/app/(app)/customers/merge-actions");
+    const { 预览合并, 预览合并申请 } = await import("@/actions/merge-actions");
     const 名格 = (p: { 并排: { 格: string; 留下: string; 并掉: string }[] } | null | undefined) => p?.并排.find((r) => r.格 === "客户名称");
     try {
       忘掉企业版范围();

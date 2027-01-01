@@ -52,8 +52,8 @@ import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 客户引 } from "@/lib/biz-core/customer-title";
 import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import { getBusiness } from "@/lib/business";
-import type { 可选渠道 } from "@/components/ChannelPicker";
-import type { 查重领取沟通 } from "./pool-actions";
+import type { 可选渠道 } from "@/lib/biz-core/channel-main-core";
+import type { 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 
 /**
  * 框打开时取：负责人名字（按钮、框头）、交销售（负责人接不了，新线索按区域自动分给销售）、能选的渠道、号码有没有撞上一位联系人
