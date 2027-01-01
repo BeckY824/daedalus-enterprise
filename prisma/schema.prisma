@@ -3761,6 +3761,22 @@ model EntRepeatEntry {
   @@index([userId, customerId, createdAt])
 }
 
+/// T-1629 渠道历任：每一任渠道负责人从接手到换走（渠道包自己的表）。不建外键
+model EntChannelTenure {
+  id        String    @id @default(cuid())
+  channelId String
+  userId    String
+  startAt   DateTime
+  /// 转正日，空 = 接手满 3 个月那天
+  regularAt DateTime?
+  /// 换走时刻，空 = 还在这个渠道
+  endAt     DateTime?
+  byUserId  String
+  createdAt DateTime  @default(now())
+
+  @@index([channelId, startAt])
+}
+
 /// T-1629 渠道来访：老客户再来访时记下这次从哪个渠道来、当时渠道归谁管（渠道包自己的表，只记不改）。不建外键
 model EntChannelVisit {
   id             String    @id @default(cuid())

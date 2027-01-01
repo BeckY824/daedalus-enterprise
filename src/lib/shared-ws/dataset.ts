@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 带客户编号 } from "@/lib/customer-no";
+import { 历任口 } from "@/packs/channel-tenure-steps";
 
 /**
  * 网页那个共享工作区的演示数据。**通用销售口径**（公司 / 职位 / 行业），
@@ -94,8 +95,12 @@ export async function 灌演示数据(db: PrismaClient, ownerUserId: string): Pr
       { name: "老客户·小禾科技", phone: "13701002003", remark: "用了两年，主动帮忙推荐同行", 负责: 0 },
       { name: "行业交流群", phone: "13701002004", remark: "客户自发建的群，问题多、线索也多", 负责: 2 },
     ].map((c) =>
-      db.channel.create({
-        data: { name: c.name, phone: c.phone, remark: c.remark, channelOwnerId: 销售[c.负责].id },
+      db.$transaction(async (tx) => {
+        const 建 = await tx.channel.create({
+          data: { name: c.name, phone: c.phone, remark: c.remark, channelOwnerId: 销售[c.负责].id },
+        });
+        await 历任口.换人(tx, 建.id, 销售[c.负责].id, ownerUserId, new Date());
+        return 建;
       }),
     ),
   );

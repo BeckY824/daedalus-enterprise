@@ -6,7 +6,7 @@ import { hasVisibleText } from "@/lib/form-validation";
 
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
 import { revalidatePath } from "next/cache";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, 包库带原始 } from "@/lib/pack-db";
 import { 读客户, 读人员, 读项目 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 认回打码号, 录入电话 } from "@/lib/phone";
@@ -23,12 +23,14 @@ import { 拼全称, 全称上限, 能录投入, 不能录投入, 能管渠道, �
 import { 看全部 } from "@/lib/team-scope";
 import { 找或建主渠道, 建渠道挂主 } from "@/lib/enterprise/channel-main";
 import { 读漏斗名单, type 漏斗名单参数, type 漏斗名单行 } from "@/packs/channels/lib/channel-funnel-list";
+import { 换人 } from "@/packs/channels/lib/tenure-db";
 import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 规整币种, 是币种 } from "@/lib/currency";
 import { 包没装 } from "@/lib/packs-off";
 
 const prisma = 包库("渠道");
+const 事务库 = 包库带原始("渠道"); // 改负责人要和历任在同一个事务里写
 
 /**
  * 成功时回传渠道 id（新建是新 id，编辑是原 id）。
@@ -192,7 +194,13 @@ export async function saveChannel(input: {
   if (input.id) {
     const 改前 = await prisma.channel.findUnique({ where: { id: input.id }, select: { channelOwnerId: true } });
     if (!改前) return { ok: false, error: "这个渠道已经不在了（可能已删除）" };
-    const 写了 = await prisma.channel.updateMany({ where: { id: input.id, ...版本条件(input.版本) }, data });
+    const 写了 = await 事务库.$transaction(async (tx) => {
+      // 事务里再读一次原负责人：没变的不记历任
+      const 前 = await tx.channel.findUnique({ where: { id: input.id }, select: { channelOwnerId: true } });
+      const r = await tx.channel.updateMany({ where: { id: input.id, ...版本条件(input.版本) }, data });
+      if (r.count && 前 && 前.channelOwnerId !== channelOwnerId) await 换人(tx, input.id!, channelOwnerId, me.id, new Date());
+      return r;
+    });
     if (写了.count === 0) return { ok: false, error: 版本冲突 };
     /**
      * 改渠道负责人**不再**连带改写已有学员。
@@ -213,7 +221,11 @@ export async function saveChannel(input: {
       detail: { name, 原负责人: 改前?.channelOwnerId, 新负责人: channelOwnerId, 已有学员不受影响: 已有 },
     });
   } else {
-    const c = await prisma.channel.create({ data: { ...data, createdById: me.id } });
+    const c = await 事务库.$transaction(async (tx) => {
+      const 建 = await tx.channel.create({ data: { ...data, createdById: me.id } });
+      await 换人(tx, 建.id, channelOwnerId, me.id, new Date());
+      return 建;
+    });
     新建id = c.id;
     await recordAudit({
       user: me, action: "create", entity: "Channel", entityId: c.id,
