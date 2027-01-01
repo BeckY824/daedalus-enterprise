@@ -9,7 +9,7 @@ import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人
 import { 号码脱敏器按客户, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 读市场身份, 市场进不了详情的, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
 import { 项目页关键词落地条件 } from "@/lib/project/list";
-import { 客户范围条件 } from "./customers/query";
+import { 客户范围条件 } from "@/lib/enterprise/customer-scope-where";
 import { 默认客户范围 } from "@/lib/enterprise/customer-scope";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";

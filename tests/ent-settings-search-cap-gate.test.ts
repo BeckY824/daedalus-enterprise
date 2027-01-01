@@ -75,7 +75,7 @@ describe("两处调用方都要传生效能力（源码守卫）", () => {
   const 读 = (p: string) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
   it("SettingsView 的搜索、global-search 的设置组都带上", () => {
     expect(读("src/app/(app)/settings/SettingsView.tsx")).toMatch(/搜设置\([^\n]*生效能力/);
-    expect(读("src/app/(app)/global-search.ts")).toMatch(/全局设置命中\([^\n]*生效能力of\(\)/);
+    expect(读("src/actions/global-search.ts")).toMatch(/全局设置命中\([^\n]*生效能力of\(\)/);
     expect(读("src/app/(app)/settings/SettingsBody.tsx")).toMatch(/生效能力=\{[^}]*生效能力of\(\)/);
   });
 });

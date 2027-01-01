@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "stale-submit", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/customers\/pool-actions$/, 动作 + "export const 领取=async()=>({ok:true,updated:1});");
   stub(/(^|\/)proof-actions$/, `${引发}export const 列凭证Action=(...a)=>发('/list',...a),删凭证Action=async()=>({ok:true}),退回凭证Action=删凭证Action,记手续费Action=删凭证Action;`);
-  stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts", `${引发}export const 读通知动静=()=>发('/bell'),读我的通知=()=>发('/bell'),读消息页=(...a)=>发('/bell',...a).then(()=>window.__消息数据),标已读=async()=>0,全部标已读=async()=>0,不再提醒点评进展=async()=>({ok:true}),驳回恢复申请=async()=>({ok:true});`));
+  stub(/notice-actions$/, 补全动作桩("src/actions/notice-actions.ts", `${引发}export const 读通知动静=()=>发('/bell'),读我的通知=()=>发('/bell'),读消息页=(...a)=>发('/bell',...a).then(()=>window.__消息数据),标已读=async()=>0,全部标已读=async()=>0,不再提醒点评进展=async()=>({ok:true}),驳回恢复申请=async()=>({ok:true});`));
   stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -299,7 +299,7 @@ const 真表单桩: Plugin = { name: "stale-real-forms", setup(b) { 时间线动
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新??0)+1},push(u){(window.__跳=window.__跳??[]).push(u)},replace(u){(window.__跳=window.__跳??[]).push(u)}});export const usePathname=()=>'/customers/a';");
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   // 新客户那条路的动作：这里一条都不该走到，走到就记下来
   stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return {ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return {ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");

@@ -8,7 +8,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 身份.me }));
 import { prisma } from "@/lib/prisma";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 放回办结 } from "@/lib/enterprise/notice-settle";
-import { 读我的通知 } from "@/app/(app)/notice-actions";
+import { 读我的通知 } from "@/actions/notice-actions";
 
 const 旧 = process.env.CRM_ENTERPRISE;
 const 人 = ["nl_u1", "nl_u2"];

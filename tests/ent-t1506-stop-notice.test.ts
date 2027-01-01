@@ -25,7 +25,7 @@ import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
-import { 读消息页 } from "@/app/(app)/notice-actions";
+import { 读消息页 } from "@/actions/notice-actions";
 import { 我的停下通知 } from "@/packs/finance/lib/board/stop-notice";
 import { 知道停下了动作 } from "@/packs/finance/ui/shipping/stop-actions";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { 取候选客户们, 取换人现值, type 候选客户们 } from "@/app/(app)/dashboard/candidates";
+import { 取候选客户们, 取换人现值, type 候选客户们 } from "@/actions/candidates";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 是项目卡 } from "@/lib/agent/project-proposals";
 import type { 同换 } from "@/components/swap-store";

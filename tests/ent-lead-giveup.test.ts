@@ -35,7 +35,7 @@ import {
   放弃线索, 放弃资格, 认放弃原因, 新分配时刻, 放弃原因们, 走判无效话, 本月用过话, 放弃通知种类, 在放弃窗口, 放弃资格明细, 不给放弃话,
   我能放弃的, 首页放弃最多, 放弃被异议拦话,
 } from "@/lib/enterprise/lead-giveup";
-import { 读我的通知 } from "@/app/(app)/notice-actions";
+import { 读我的通知 } from "@/actions/notice-actions";
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
 import { 放弃线索Action, 放弃说明Action } from "@/app/(app)/projects/[id]/giveup-actions";
 import { 刷新页面 } from "@/lib/revalidate-safe";

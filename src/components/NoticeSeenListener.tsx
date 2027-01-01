@@ -1,7 +1,7 @@
 "use client";
 /** 首页提醒条、待办抽屉、邀请条点开某件事（lib/enterprise/notice-seen.ts 点开即读）→ 标那条消息已读；真标掉了发一次数据失效事件 */
 import { useEffect } from "react";
-import { 看过消息 } from "@/app/(app)/notice-seen-actions";
+import { 看过消息 } from "@/actions/notice-seen-actions";
 import { 看过事件, type 看过详情 } from "@/lib/enterprise/notice-seen";
 import { 数据失效事件 } from "@/lib/page-fresh";
 

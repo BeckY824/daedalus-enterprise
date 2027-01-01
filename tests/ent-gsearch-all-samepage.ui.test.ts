@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "ent-board-no-skeleton-flash", setup(b) { 时间�
   // router.push 回一个等测试放行的 promise：startTransition 一直挂着 = 「等筛选回包」；放行时把新一屏画上去
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(u){(window.__去||=[]).push(u);return new Promise(r=>{window.__放=(新)=>{window.__画(新);r()}})},refresh(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "", "async()=>({ok:true})"));
   stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "const 好=async()=>({ok:true});export const 编辑项目=好,改项目画像Action=好,勾项目交付=好,补填项目底价=好;export const 项目沟通须知=async()=>({ok:false});");
   stub(/assign-actions$/, "export const 分配线索=async()=>({ok:true}),自动分配线索=async()=>({ok:true}),撤销自动分配=async()=>({ok:true}),批量自动分配=async()=>({ok:true,结果:[]}),分配候选人=async()=>[],我分出去的线索=async()=>[],项目分配线=async()=>null,分配带走的项目=async()=>({项目数:0,项目:[]});");

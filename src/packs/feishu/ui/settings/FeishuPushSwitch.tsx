@@ -4,7 +4,7 @@ import { useState } from "react";
 import { createSharedRead } from "@/app/(app)/settings/seg/shared-read";
 import { Switch, Tag } from "antd";
 import { HeadBadge, LastLine } from "@/app/(app)/settings/SegExtras";
-import { 读飞书推送, 设飞书推送, type 飞书推送概况 } from "@/app/(app)/notice-actions";
+import { 读飞书推送, 设飞书推送, type 飞书推送概况 } from "@/actions/notice-actions";
 import { useSettingsNote } from "@/app/(app)/settings/InlineNote";
 import { useFlip } from "@/app/(app)/settings/use-flip";
 

@@ -42,7 +42,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 读组织 } from "@/lib/enterprise/org";
 import { patchCustomer } from "@/app/(app)/customers/actions";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 读市场停用建 } from "@/lib/enterprise/market-view-db";
 import { 岗位接任 } from "@/app/(app)/settings/post-handover-actions";
 import { 遮金额的下级们 } from "@/lib/project/amount-mask";

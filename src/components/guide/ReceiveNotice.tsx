@@ -4,7 +4,7 @@ import { App, Button } from "antd";
 import { BellOutlined } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { 接收提示话 } from "@/lib/enterprise/receive-notice-text";
-import { 已看接收提示 } from "@/app/(app)/guide-actions";
+import { 已看接收提示 } from "@/actions/guide-actions";
 
 /**
  * 新成员首次登录提示一次（E-1240）：antd 通知，宽度随屏（手机不超出）、不盖遮罩、不抢焦点；放右上，免得和右下的场景引导卡（guide-card，右 16 下 120）叠在一起。

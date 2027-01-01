@@ -22,7 +22,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 公海脱敏, 联系方式脱敏, 在公海的客户们, 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 
 type 人 = { id: string; name: string; role: string };
 async function 造人(key: string, 业务: { bizRole: string; managerId?: string }): Promise<人> {

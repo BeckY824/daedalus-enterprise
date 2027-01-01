@@ -10,7 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 
 import { 带人 } from "@/lib/list-return";
 import { 闪一下 } from "@/lib/flash";
 import type { 通知行 } from "@/lib/enterprise/notify";
-import type { 消息页数据 } from "@/app/(app)/notice-actions";
+import type { 消息页数据 } from "@/actions/notice-actions";
 
 type 锚 = { id: string; 顶: number };
 /** 原有钮 = 这一行在屏上摆过行内钮、后来那件事办结了（服务端不再给按钮字段）：结果话写在原来钮的位置 */

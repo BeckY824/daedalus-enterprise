@@ -41,7 +41,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 读组织 } from "@/lib/enterprise/org";
 import { patchCustomer } from "@/app/(app)/customers/actions";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 读市场停用建, 读离职交接自, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
 import { 结算啥也不见 } from "@/lib/project-core/settle-words";

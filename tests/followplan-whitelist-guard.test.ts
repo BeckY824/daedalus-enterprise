@@ -18,7 +18,7 @@ const 白名单 = new Set<string>([
   "src/app/(app)/customers/actions.ts",
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/customers/[id]/todo-project-actions.ts", // 只读这一条计划现在挂在哪个项目（T-1360），不判有没有下一步
-  "src/app/(app)/demo-data.ts",
+  "src/actions/demo-data.ts",
   "src/app/(app)/follow-ups/plans/load.ts",
   "src/lib/agent/plan-to-project-undo.ts", // 撤回写进项目下一步的计划卡：下一步本身经 下一步留痕 退回；followPlan 只按留痕 id 收掉本卡另记的那一条，不判有没有下一步
   "src/lib/agent/query.ts",

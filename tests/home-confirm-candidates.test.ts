@@ -21,7 +21,7 @@ import { 名字很像, 像的客户们 } from "@/lib/enterprise/customer-lookali
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 补内贸线 } from "./helpers/seed-line";
-import { 取候选客户们, 取换人现值 } from "@/app/(app)/dashboard/candidates";
+import { 取候选客户们, 取换人现值 } from "@/actions/candidates";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 
 afterAll(async () => { await prisma.$disconnect(); });

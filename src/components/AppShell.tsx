@@ -55,7 +55,7 @@ import { useKeyboardLift } from "@/lib/useKeyboardLift";
 import { AiMeterBar } from "./AiCost";
 import RailResizer from "./RailResizer";
 import CommandBar from "./CommandBar";
-import type { 全局搜索结果, 搜到的一条 } from "@/app/(app)/global-search";
+import type { 全局搜索结果, 搜到的一条 } from "@/actions/global-search";
 import Shortcut, { useModifierKey } from "./Shortcut";
 import { useBusiness } from "@/lib/business-client";
 import { DockOpenContext, useNarrow, usePageOwnsCmdK } from "@/lib/roster";

@@ -498,7 +498,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
   });
 
   it("全局搜索：客户、项目、联系人都只剩名单里的人 + 公海", async () => {
-    const { 全局搜索 } = await import("@/app/(app)/global-search");
+    const { 全局搜索 } = await import("@/actions/global-search");
     当("纯教练");
     const r = await 以谁的身份(人.纯教练, () => 全局搜索("客户"));
     expect(r.客户.map((x) => x.name).sort()).toEqual(["公海客户", "甲客户"]);

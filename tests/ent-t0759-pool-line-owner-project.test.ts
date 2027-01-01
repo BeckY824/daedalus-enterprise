@@ -50,7 +50,7 @@ import { 判沟通档, 沟通给看档, 项目给看档 } from "@/lib/enterprise
 import { 我写的沟通 } from "@/lib/enterprise/pool-line-own-talk";
 import { 项目行地址 } from "@/lib/project/customer-detail-href";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 读客户历史, 读项目历史, 读项目历史们 } from "@/app/(app)/customers/[id]/history-actions";
 import { 历史入口摘要, 给明细的项目 } from "@/app/(app)/customers/[id]/history-pool-line";
 import { 列表最近一句们, 客户页沟通两样, 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";

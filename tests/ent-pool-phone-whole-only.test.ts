@@ -19,7 +19,7 @@ import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 全局搜索 } from "@/app/(app)/global-search";
+import { 全局搜索 } from "@/actions/global-search";
 import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";

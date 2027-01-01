@@ -12,7 +12,7 @@ const plugin: Plugin = { name: "no-reach-form", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f,认可回复动作=f,撤回认可动作=f,改一句动作=f;");
   for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, ""));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/follow-contact-actions$/, "export const 读联系人闸=async()=>null;");
   stub(/(^|\/)process-actions$/, 补全动作桩("src/app/(app)/projects/process-actions.ts", "export const 记项目进程Action=async(...a)=>{(window.__记进程||=[]).push(a);return{ok:true}};"));
   stub(/^next\/navigation$/, // 照 Next：push 换参数不重挂；replaceState 原样传带 __NA 的 state 就不同步 useSearchParams，传 null 才同步

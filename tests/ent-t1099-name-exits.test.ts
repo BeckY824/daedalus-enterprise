@@ -62,7 +62,7 @@ import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import { detachContact, undoDetachContact, deleteUnassignedContact, restoreContact } from "@/app/(app)/customers/[id]/actions";
 import { 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
 import { mergeLeadInto } from "@/app/(app)/leads/actions";
-import { 读我的通知 } from "@/app/(app)/notice-actions";
+import { 读我的通知 } from "@/actions/notice-actions";
 import { 列对话, 读对话 } from "@/app/(app)/dashboard/threads";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 并进来的合并单, 项目合并单们 } from "@/app/(app)/customers/merge-actions";

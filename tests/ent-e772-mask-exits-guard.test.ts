@@ -9,7 +9,7 @@ import path from "node:path";
 
 const 打码写法 = /号码型名打码|公海名打码|详情展示名|抬头里的号码型名|引号里的号码型名|受限页头名|notice-mask|通知打码|公海通知名/;
 const 出口 = [
-  "src/app/(app)/global-search.ts",
+  "src/actions/global-search.ts",
   "src/app/(app)/customers/query.ts",
   "src/app/(app)/customers/export-action.ts",
   "src/app/(app)/follow-ups/plans/load.ts", // 取数从 page.tsx 挪到 load.ts（客户页右侧抽屉共用，UI-1208e B1）

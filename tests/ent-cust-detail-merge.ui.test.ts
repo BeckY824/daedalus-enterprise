@@ -24,7 +24,7 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   // 兼教练「新建项目」入口（1212A）：表单换成探针，只看开没开、锁的是哪位客户
   stub(/(^|\/)NewProjectEntry$/, "export default function N({open,customer}){return open?<div data-testid='new-project-probe' data-customer={customer.id}/>:null}");
   for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, ""));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)InlineField$/, "export default function Inline(p){return <div className='rec-field' data-field={p.field}>{p.label}: {p.value}</div>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__去=u},replace(u){window.__换=u},prefetch(){}});export const usePathname=()=>\"/customers/a\";export const useSearchParams=()=>new URLSearchParams(window.__sp||'');");
   stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,href,...p}){return <a href={href} {...p} onClick={String(p.className||'').includes('cd-pj-pill')?(e=>{e.preventDefault();window.__换=href}):undefined}/>}");

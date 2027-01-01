@@ -99,7 +99,7 @@ describe("5 个节点（验收 5）", () => {
     expect(s).toMatch(/unstable_rethrow\(e\)/);
   });
   it("跳过：切换视图拒绝；记跳过用条件更新，不丢并发的一个", () => {
-    expect(读("src/app/(app)/guide-actions.ts")).toMatch(/me\.视图由\) return \{ ok: false \}/);
+    expect(读("src/actions/guide-actions.ts")).toMatch(/me\.视图由\) return \{ ok: false \}/);
     expect(读("src/lib/enterprise/guide.ts")).toMatch(/updateMany\(\{\s*where: \{ id: userId, guideDone: u\.guideDone \}/);
   });
   it("补画像卡在时藏起引导卡；AI 节点改叫「试试首页 AI」", () => {
@@ -144,7 +144,7 @@ describe("非阻断与开关（验收 6 / 9）", () => {
     expect(能力来源["onboarding-guide"]).toBe("新增");
   });
   it("没写示例数据：引导代码不创建客户 / 项目", () => {
-    const s = 读("src/lib/enterprise/guide.ts") + 读("src/app/(app)/guide-actions.ts");
+    const s = 读("src/lib/enterprise/guide.ts") + 读("src/actions/guide-actions.ts");
     expect(s).not.toMatch(/\.(customer|project|lead)\.(create|createMany)/);
   });
 });

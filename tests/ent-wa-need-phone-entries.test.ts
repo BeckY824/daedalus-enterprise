@@ -37,7 +37,7 @@ import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 查重领取 } from "@/app/(app)/customers/pool-actions";
 import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
-import { 去补手机号 } from "@/app/(app)/follow-method-actions";
+import { 去补手机号 } from "@/actions/follow-method-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";

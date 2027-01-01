@@ -42,7 +42,7 @@ import HomeCards from "./HomeCards";
 import HomeDots from "./HomeDots";
 import TodaySentence from "./TodaySentence";
 import RecentCustomers from "./RecentCustomers";
-import type { 搜到的一条 } from "../global-search";
+import type { 搜到的一条 } from "@/actions/global-search";
 import ChatHead from "./ChatHead";
 import ToLatest, { useToLatestKey } from "./ToLatest";
 import { 截标题 } from "./home-look";

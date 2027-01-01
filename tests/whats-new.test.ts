@@ -11,7 +11,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u", name: "甲", role: "ADMIN" }) }));
 
 import { 切更新记录, 只留桌面端, 并成段 } from "@/lib/changelog";
-import { 全部更新记录 } from "@/app/(app)/whats-new-actions";
+import { 全部更新记录 } from "@/actions/whats-new-actions";
 
 const MD = `# 更新记录
 

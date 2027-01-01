@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { 取面板新线索数据 } from "@/app/(app)/dashboard/new-lead-data";
+import { 取面板新线索数据 } from "@/actions/new-lead-data";
 
 type 数据 = NonNullable<Awaited<ReturnType<typeof 取面板新线索数据>>>;
 

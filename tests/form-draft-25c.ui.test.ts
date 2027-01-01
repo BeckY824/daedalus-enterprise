@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "form-draft-25c-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/coach-topic-actions$/, 补全动作桩("src/packs/coach/ui/customers/id/coach-topic-actions.ts", "export const 回复主题动作=async(...a)=>{(window.__回||=[]).push(a);return{ok:true}};"));
   stub(/same-number-actions$/, 补全动作桩("src/app/(app)/customers/same-number-actions.ts", "export const 同号协同录入=async(...a)=>{(window.__同号||=[]).push(a);return{ok:true,反馈:'已写进现有项目'}};"));
-  stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
+  stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

@@ -18,7 +18,7 @@ let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-notice-bell", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "import {useSyncExternalStore} from 'react';const 记=(u)=>{(window.__去||(window.__去=[])).push(u)};export const useRouter=()=>({push:记,refresh(){window.__刷=(window.__刷||0)+1},replace:记});export const usePathname=()=>useSyncExternalStore((f)=>{addEventListener('popstate',f);return ()=>removeEventListener('popstate',f)},()=>location.pathname);export const useSearchParams=()=>new URLSearchParams(location.search);");
-  stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts",
+  stub(/notice-actions$/, 补全动作桩("src/actions/notice-actions.ts",
     "export const 读通知动静=async()=>{if(window.__闸)await window.__闸;return {未读:window.__未,最新:window.__新||0}};"));
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

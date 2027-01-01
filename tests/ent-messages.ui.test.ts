@@ -15,7 +15,7 @@ let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-messages", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "const 记=(u)=>{(window.__去||(window.__去=[])).push(u)};const 器={push:记,replace:记,refresh(){window.__刷=(window.__刷||0)+1}};export const useRouter=()=>器;export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
-  stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts", `
+  stub(/notice-actions$/, 补全动作桩("src/actions/notice-actions.ts", `
     import { 消息类别们, 通知类别 } from '@/lib/enterprise/notice-category';
     // 现判在服务端（notice-live.ts），不打进浏览器包：桩里只把带现判字段的判成要办
     const 消息现况们=async(_me,行们)=>Object.fromEntries(行们.map(r=>[r.id,{态:r.放弃项目||r.驳回客户||(r.静音项目&&!r.已静音)?'要办':'只看'}]));
@@ -58,7 +58,7 @@ beforeAll(async () => {
     import NoticeBell from '@/components/NoticeBell';
     import { 切换视图Provider } from '@/components/ViewAsContext';
     import MessagesView from '@/app/(app)/messages/MessagesView';
-    import { 读消息页 } from '@/app/(app)/notice-actions';
+    import { 读消息页 } from '@/actions/notice-actions';
     import { 装取数记录 } from '@/lib/page-fresh';
     window.__装=装取数记录;
     window.__画=async(o)=>{

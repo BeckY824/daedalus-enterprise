@@ -12,7 +12,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u-jia" }) }));
 vi.mock("@/lib/enterprise/view-as", () => ({ 正在切换视图: async () => 看别人 }));
 
 import { 划转办结, 共享办结, 计划办结, 下一步办结, 标这些已读 } from "@/lib/enterprise/notice-settle";
-import { 看过消息 } from "@/app/(app)/notice-seen-actions";
+import { 看过消息 } from "@/actions/notice-seen-actions";
 import { 动作改过数据 } from "@/lib/page-fresh";
 import { calendarDay } from "@/lib/schedule-date";
 
