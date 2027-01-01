@@ -1,8 +1,8 @@
 {
   "app/(根) ↔ app/customers": 1,
   "app/customers ↔ app/follow-ups": 1,
-  "app/customers ↔ app/projects": 15,
-  "app/customers ↔ components": 6,
+  "app/customers ↔ app/projects": 14,
+  "app/customers ↔ components": 2,
   "app/dashboard ↔ app/projects": 2,
   "app/dashboard ↔ components": 6,
   "app/leads ↔ app/projects": 3,

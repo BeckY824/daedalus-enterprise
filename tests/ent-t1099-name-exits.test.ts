@@ -60,7 +60,7 @@ import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import { detachContact, undoDetachContact, deleteUnassignedContact, restoreContact } from "@/app/(app)/customers/[id]/actions";
-import { 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取框数据 } from "@/actions/dedupe-claim-actions";
 import { mergeLeadInto } from "@/app/(app)/leads/actions";
 import { 读我的通知 } from "@/actions/notice-actions";
 import { 列对话, 读对话 } from "@/actions/chat-threads";

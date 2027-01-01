@@ -14,7 +14,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 放进公海, 领取, 撤销公海, 查重领取 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取 } from "@/actions/dedupe-claim-actions"; import { 放进公海, 领取, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";

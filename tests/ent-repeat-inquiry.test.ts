@@ -65,7 +65,7 @@ import { 查号码 } from "@/actions/number-actions";
 import { 出口C建线索, 出口C框数据 } from "@/actions/repeat-inquiry-actions";
 import type { 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 import { 不是市场成员出口C话, 出口C作废话, 负责人到上限话, 负责人到上限预告话, 负责人到上限为什么, 客户其他在推项目, 出口C已转话, 出口C已转过话, 出口C项目名, 重复咨询原始客户, 出口C没人接话, 出口C没人接预告话, 负责人接不了为什么, 待补建没写成话, 待补建没写成交的人话 } from "@/lib/enterprise/repeat-inquiry";
-import { 查重领取 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取 } from "@/actions/dedupe-claim-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";

@@ -31,7 +31,7 @@ import { 查重领取口径 } from "@/lib/enterprise/dedupe-claim";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 盘点超时链, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 超时提醒到期 } from "@/lib/biz-core/overdue-clock";
-import { 查重领取, 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取, 查重领取框数据 } from "@/actions/dedupe-claim-actions";
 
 const 此刻 = new Date(1_700_013_600_000); // 编的工作日上午
 const 键 = "auto-assign", 库键 = "enterprise.cap.auto-assign";

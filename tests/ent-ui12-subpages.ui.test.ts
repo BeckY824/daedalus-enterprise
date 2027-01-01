@@ -90,7 +90,7 @@ const plugin: Plugin = { name: "ui12", setup(b) {
   stub(/handover-actions$/, `${记}export const 确认交接=记('a'),撤回交接=记('b'),拒收交接=记('c'),改接手人=记('d');`);
   stub(/(^|\/)merge-actions$/, 补全动作桩("src/actions/merge-actions.ts", "export const 搜合并候选=async()=>[];"));
   stub(/(^|\/)dupe-actions$/, 补全动作桩("src/app/(app)/customers/dupe-actions.ts", "export const 标为不是同一个人=async()=>({ok:true,对们:[]});"));
-  stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 领取=async()=>({ok:true,updated:1,unchanged:0,没权限:0});"));
+  stub(/dedupe-claim-actions$|(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 领取=async()=>({ok:true,updated:1,unchanged:0,没权限:0});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 const 打包 = async (contents: string) => (await build({

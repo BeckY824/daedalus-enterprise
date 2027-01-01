@@ -37,7 +37,7 @@ import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 import { 查号码 } from "@/actions/number-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 认客户 } from "@/lib/agent/direct-write";
-import { 查重领取, 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取, 查重领取框数据 } from "@/actions/dedupe-claim-actions";
 import { 事务里再查, 联系人事务里撞了 } from "@/lib/enterprise/contact-dedupe-tx";
 
 const 老板 = "t1153t_boss", 内销 = "t1153t_in", 总管 = "t1153t_mgr", 系管 = "t1153t_adm", 外销 = "t1153t_out", 市场 = "t1153t_mkt", 条线总 = "t1153t_dir";

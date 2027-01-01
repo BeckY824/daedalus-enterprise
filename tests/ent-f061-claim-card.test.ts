@@ -21,7 +21,7 @@ import { 自动分配不参与key, 本月已分 } from "@/lib/biz-core/lead-assi
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 我刚领取新建 } from "@/lib/enterprise/same-number-collab";
-import { 查重领取, 查重领取框数据, 领取, type 查重领取新项目 } from "@/app/(app)/customers/pool-actions"; import { type 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
+import { 查重领取, 查重领取框数据, type 查重领取新项目 } from "@/actions/dedupe-claim-actions"; import { 领取 } from "@/app/(app)/customers/pool-actions"; import { type 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 import { 查号码 } from "@/actions/number-actions";
 import { 不是市场成员查重领取话, 没撞上公海话, 查重领取口径, 落对接人, 查重领取作废 } from "@/lib/enterprise/dedupe-claim";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
