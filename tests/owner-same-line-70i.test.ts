@@ -28,7 +28,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";

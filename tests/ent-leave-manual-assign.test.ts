@@ -18,7 +18,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接人工指定, 交接全部 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接, 改接手人 } from "@/actions/handover-actions";
 import { 接手状况of, 人工指定前缀 } from "@/lib/enterprise/leave-manual-assign";
 import dayjs from "dayjs";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";

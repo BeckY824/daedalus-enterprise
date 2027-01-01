@@ -11,7 +11,7 @@
   "app/(app)/customers/[id]/project-zone.ts": 1,
   "app/(app)/customers/[id]/restricted.ts": 4,
   "app/(app)/customers/actions.ts": 19,
-  "app/(app)/customers/handover-actions.ts": 1,
+  "actions/handover-actions.ts": 1,
   "app/(app)/customers/import-actions.ts": 6,
   "app/(app)/customers/merge-actions.ts": 9,
   "app/(app)/customers/page.tsx": 1,

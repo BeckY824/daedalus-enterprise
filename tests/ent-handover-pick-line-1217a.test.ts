@@ -12,7 +12,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 改接手人 } from "@/app/(app)/customers/handover-actions";
+import { 改接手人 } from "@/actions/handover-actions";
 import { 取改接手人候选 } from "@/app/(app)/customers/handover-pick-actions";
 
 const 名: Record<string, string> = {};

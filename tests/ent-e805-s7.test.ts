@@ -25,7 +25,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接平均, 交接客户 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 将回收提醒 } from "@/lib/project-core/timeout";
 import { 离职带走一批客户 } from "@/lib/enterprise/offboard-move";
 

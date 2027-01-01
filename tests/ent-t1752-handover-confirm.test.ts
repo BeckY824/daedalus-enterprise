@@ -12,7 +12,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 交接客户, 交接人工指定 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接, 撤回交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接, 撤回交接 } from "@/actions/handover-actions";
 import { 条线撤回转让 } from "@/app/(app)/customers/actions";
 
 let 走 = "", 接 = "", 客 = "";

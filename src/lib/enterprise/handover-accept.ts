@@ -37,7 +37,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 客户有验证中线索 } from "@/lib/biz-core/lead-verify-guard";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 尽力读名单, type 接手名单 } from "./handover-taken-list";
+import { 尽力读名单, type 接手名单 } from "@/lib/enterprise/handover-taken-list";
 import { 待审核, 待确认, 了结, 读ids, 分线全部 } from "@/lib/biz-core/handover-db";
 import { 确认离职交接, 确认超上限尾, 留交接备注 } from "@/lib/enterprise/offboard-handover";
 import { 公海分不给话 } from "@/lib/biz-core/permissions";

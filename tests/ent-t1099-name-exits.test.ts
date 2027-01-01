@@ -47,7 +47,7 @@ import { 读的我 } from "@/lib/team-scope";
 import { 查占写档案 } from "@/lib/enterprise/customer-extra-save";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 待确认 } from "@/lib/biz-core/handover-db";
-import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 待确认的交接, 确认交接 } from "@/actions/handover-actions";
 import { 撤回合并单 } from "@/app/(app)/customers/merge-actions";
 import { 名字在别处 } from "@/lib/agent/find-name";
 import { 落点保住脚本 } from "@/lib/link-focus-head";

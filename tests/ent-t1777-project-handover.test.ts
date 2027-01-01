@@ -24,7 +24,7 @@ import { 交接中的客户, 移交中的项目 } from "@/lib/biz-core/handover-
 import { 移交落点 } from "@/lib/biz-core/handover-object";
 import { 停用作废转让, 旧转让作废通知 } from "@/lib/enterprise/offboard-void";
 import { 项目换客户预览 } from "@/lib/enterprise/project-move-customer";
-import { 待确认的交接, 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 待确认的交接, 撤回交接, 确认交接 } from "@/actions/handover-actions";
 import { 挂起移交作废, 移交作废天数 } from "@/lib/enterprise/handover-expire";
 
 type 线 = "内贸" | "外贸";

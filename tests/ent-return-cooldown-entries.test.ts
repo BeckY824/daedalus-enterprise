@@ -16,7 +16,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 撤回交接 } from "@/app/(app)/customers/handover-actions";
+import { 撤回交接 } from "@/actions/handover-actions";
 import { 客户移交中 } from "@/lib/enterprise/handover-waiting";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 改项目 } from "@/lib/flows/edit-project";

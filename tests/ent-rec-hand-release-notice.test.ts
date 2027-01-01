@@ -17,7 +17,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 撤销公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 放回项目公海 } from "@/app/(app)/projects/actions";
 import { saveBusiness, getBusiness } from "@/lib/business";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 批准放回 } from "@/app/(app)/customers/pool-actions";
 import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
 import { setSetting } from "@/lib/settings";

@@ -18,7 +18,7 @@ import HandoverReviewRow from "./HandoverReviewRow";
 import type { 审核行, 审核相关 } from "./handover-review-read";
 import { 待交接说, type 待交接口径 } from "@/lib/enterprise/handover-count";
 import ApproveNote from "@/components/ApproveNote";
-import { 确认交接, 撤回交接, 拒收交接, 改接手人, type 交接行, type 接手名单 } from "./handover-actions";
+import { 确认交接, 撤回交接, 拒收交接, 改接手人, type 交接行, type 接手名单 } from "@/actions/handover-actions";
 
 const 线撤框 = dynamic(() => import("./HandoverLineWithdrawDialog"));
 const 拒收框 = dynamic(() => import("./HandoverRejectDialog"));

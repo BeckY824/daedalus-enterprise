@@ -332,7 +332,7 @@ async function 剧本开() {
   const 持有数 = await 要("lib/project/db", "持有数", "D-35");
   const 停用清点 = await 要("app/(app)/settings/member-status-actions", "停用清点", "D-36");
   const 发起全部交给 = await 要("app/(app)/projects/handover/actions", "交接全部", "B7-2");
-  const 确认交接 = await 要("app/(app)/customers/handover-actions", "确认交接", "11-13 离职交接要接手人确认");
+  const 确认交接 = await 要("actions/handover-actions", "确认交接", "11-13 离职交接要接手人确认");
   // 11-13 起离职交接交了只是发起，接手人确认了才转：发起 + 接手人确认一起做
   const 交接全部 = async (from: string, to: string) => {
     const 发起人 = mocks.user;
@@ -574,7 +574,7 @@ async function 补查() {
   const 放客户进公海 = await 要("app/(app)/customers/pool-actions", "放进公海", "D-36");
   const 退回原因选项 = await 要("app/(app)/customers/pool-actions", "退回原因选项", "D-36");
   const 发起全部交给 = await 要("app/(app)/projects/handover/actions", "交接全部", "B7-2");
-  const 确认交接 = await 要("app/(app)/customers/handover-actions", "确认交接", "11-13 离职交接要接手人确认");
+  const 确认交接 = await 要("actions/handover-actions", "确认交接", "11-13 离职交接要接手人确认");
   // 11-13 起离职交接交了只是发起，接手人确认了才转：发起 + 接手人确认一起做
   const 交接全部 = async (from: string, to: string) => {
     const 发起人 = mocks.user;

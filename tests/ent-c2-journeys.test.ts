@@ -37,7 +37,7 @@ import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 填项目结算, 确认项目结算 } from "@/actions/project-settle-actions";
 import { 自动分配线索, 分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接客户 } from "@/app/(app)/projects/handover/actions";
 import { 建合同Action } from "@/app/(app)/projects/[id]/contract-actions";

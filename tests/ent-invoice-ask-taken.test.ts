@@ -14,7 +14,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 转项目通知 } from "@/lib/enterprise/notice-sources";
 import { 接手退回开票键头, 收回接手退回开票 } from "@/packs/finance/lib/board/invoice-ask-taken";

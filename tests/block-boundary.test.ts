@@ -72,6 +72,7 @@ const 可引装配表的底座 = [
   "src/lib/enterprise/carry-over-db.ts",
   "src/lib/enterprise/channel-main.ts", // 改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/enterprise/digest-round.ts",
+  "src/lib/enterprise/handover-accept.ts", // 接手那段从 app/customers 搬来（T-1798），引客户历史装配口
   "src/lib/enterprise/legacy-transfer.ts",
   "src/lib/enterprise/log-read.ts",
   "src/lib/enterprise/merge-owner-return.ts",
@@ -145,7 +146,6 @@ const 可引装配表的页面 = [
   "src/app/(app)/customers/[id]/page.tsx",
   "src/app/(app)/customers/board-actions.ts",
   "src/app/(app)/customers/form-data-action.ts",
-  "src/app/(app)/customers/handover-accept.ts",
   "src/app/(app)/customers/import-actions.ts", // 导入新建的客户要记渠道来访，渠道包没装就不记（T-1629）
   "src/app/(app)/customers/page.tsx",
   "src/app/(app)/customers/pool-actions.ts", // 查重领取带新渠道要记来访，渠道包没装就不记（T-1629）

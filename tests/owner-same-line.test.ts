@@ -19,7 +19,7 @@ import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 待确认 } from "@/lib/biz-core/handover-db";
 import { 客户跨线问题, 项目跨线问题, 交接跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { 同线话, 对象的线, 只留同线 } from "@/lib/biz-core/owner-same-line-core";

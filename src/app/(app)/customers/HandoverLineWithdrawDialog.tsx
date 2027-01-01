@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Input, Modal, Typography } from "antd";
 import { 交的 } from "./handover-total";
-import type { 交接行 } from "./handover-actions";
+import type { 交接行 } from "@/actions/handover-actions";
 
 /** 条线总管理撤回本线同事发起的待生效交接：开框填理由（P-转-59），理由空时「撤回」灰。从 HandoverPending 拆出按需加载 */
 export default function HandoverLineWithdrawDialog({ 行, 忙, 错, 办, 关 }: {

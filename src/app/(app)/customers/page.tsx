@@ -9,7 +9,7 @@ import CustomersView from "./CustomersView";
 import "./cust-default-cols.css";
 import VerifyInbox from "../projects/VerifyInbox";
 import HandoverPending from "./HandoverPendingLazy"; import { Fragment } from "react"; import LandingNote from "@/components/LandingNote";
-import { 待确认的交接 } from "./handover-actions"; import { 审核相关 } from "./handover-review-read";
+import { 待确认的交接 } from "@/actions/handover-actions"; import { 审核相关 } from "./handover-review-read";
 import { 有规矩 } from "@/lib/house-rules";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";

@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 交接客户, 交接全部, 交接人工指定 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接, 改接手人 } from "@/actions/handover-actions";
 import { 交接跨线预看 } from "@/app/(app)/projects/handover/cross-line-preview";
 import { 选过线不能换话 } from "@/lib/enterprise/handover-line-chosen";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
