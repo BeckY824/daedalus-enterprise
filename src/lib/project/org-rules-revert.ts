@@ -6,7 +6,7 @@
  * 现在的设置和最近一行留的整份对不上（脚本直接改过库）也不回，免得把别人的改动一起抹掉。
  */
 import { prisma } from "../prisma";
-import { 字典of } from "./stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 规整组织规则, type 组织规则 } from "./org-rules";
 import { 组织规则改动 } from "./org-rules-diff";
 import { 读组织规则 } from "./org-rules-store";

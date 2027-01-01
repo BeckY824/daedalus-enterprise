@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { 搜索时显示的列 } from "@/lib/project/board-search";
+import { 搜索时显示的列 } from "@/lib/project-core/board-search";
 import { 造组字筛 } from "@/lib/composition-search";
 
 const 列 = (名: string, 数: number, 卡数 = 0) => ({ 名, 数, 行: Array.from({ length: 卡数 }) });

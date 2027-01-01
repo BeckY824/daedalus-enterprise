@@ -29,7 +29,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {BlockerList,PublishBlockerModal} from '@/app/(app)/projects/BlockerPanel';import Settings from '@/app/(app)/settings/ProjectSettingsTab';
-    import {默认卡点默认,默认卡点角色开关} from '@/lib/project/blocker-rules';
+    import {默认卡点默认,默认卡点角色开关} from '@/lib/project-core/blocker-rules';
     const root=createRoot(document.getElementById('root'));
     const 串='卡在哪'.repeat(40)+'X'.repeat(120), 天前=n=>new Date(Date.now()-n*86400000).toISOString();
     const 长名='认领人'+'X'.repeat(60);

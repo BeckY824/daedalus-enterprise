@@ -4,12 +4,12 @@
  */
 import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import { 金额 } from "@/lib/currency";
-import { 手填话, 其他原因项, 其他原因前缀, 其他原因上限 } from "./proof-rules";
+import { 手填话, 其他原因项, 其他原因前缀, 其他原因上限 } from "@/lib/project-core/proof-rules";
 
 /** 给原因框：末尾「其他原因」要写一句、必填、最多 50 字 */
 export const 原因其他设定 = { 项: 其他原因项, 前缀: 其他原因前缀, 上限: 其他原因上限 } as const;
 
-export * from "./card-anchors";
+export * from "@/lib/project-core/card-anchors";
 export const 发票作废原因选项 = ["开错了", "客户退票", "重新开具", "金额调整", 其他原因项] as const;
 /** 改发票金额的原因（T-0751，E-1492）：写法和作废原因一致 */
 export const 发票改金额原因选项 = ["金额录错了", "币种选错了", "和发票票面对不上", 其他原因项] as const;

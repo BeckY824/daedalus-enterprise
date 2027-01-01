@@ -8,9 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { 搜索词, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
 import { 负责人候选 } from "@/lib/owners";
 import type { 项目行 } from "@/lib/project/board";
-import type { 阶段 } from "@/lib/project/nodes";
+import type { 阶段 } from "@/lib/project-core/nodes";
 import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 项目回收日, 超时成员线, 能改项目下一步时间 } from "@/lib/project/db";
-import { 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 即将回收 } from "@/lib/project/timeout";
@@ -18,13 +18,13 @@ import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { dayjs } from "@/lib/utils";
-import { 已立项天数 } from "@/lib/project/project-fields";
+import { 已立项天数 } from "@/lib/project-core/project-fields";
 import { 回填一次 } from "@/lib/project/expected-deal";
-import { 数收回次数, 合收回次数, 收回次数筛 } from "@/lib/project/recycle-count";
+import { 数收回次数, 合收回次数, 收回次数筛 } from "@/lib/project-core/recycle-count";
 import { 认首页卡, 首页卡条件, 即将逾期 } from "@/lib/project/home-cards";
 import { 首页卡范围 } from "@/lib/project/home-cards-db";
-import { 字典of } from "@/lib/project/stage-dict";
-import { 本套位置 } from "@/lib/project/nodes";
+import { 字典of } from "@/lib/project-core/stage-dict";
+import { 本套位置 } from "@/lib/project-core/nodes";
 import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "@/lib/project/lead-verify";
 import { 读市场身份 } from "@/lib/enterprise/market-view-db";
@@ -36,7 +36,7 @@ import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 阶段进程条件, 读验证痕们, 验证摘要, type 项目筛选 } from "@/lib/project/list";
 // 指定回复时间（11-17）：新列表加了这一格，旧实现照样带上，逐格比对口径不变
-import { 指定回复文字 } from "@/lib/project/time-fields";
+import { 指定回复文字 } from "@/lib/project-core/time-fields";
 const 项目上限 = 500;
 
 /**

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button, Drawer, Segmented } from "antd";
 import { CloseOutlined, DownOutlined, FilterOutlined, CheckOutlined, RightOutlined, UpOutlined } from "@/components/icons";
-import { 卡点类型们, 影响等级们, type 卡点状态 } from "@/lib/project/blocker-rules";
+import { 卡点类型们, 影响等级们, type 卡点状态 } from "@/lib/project-core/blocker-rules";
 import type { 看板筛选, 看板统计 } from "@/lib/project/blocker";
 import { BlockerList, BlockerTable, type 卡点卡 } from "@/app/(app)/projects/BlockerPanel";
 import { useListKeep } from "@/lib/list-keep";

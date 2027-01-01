@@ -13,7 +13,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 盘点超时链, 超时转扫一遍, 超时转生效key, 历史起算key } from "@/lib/enterprise/reply-overdue";
-import { 手动转让痕 } from "@/lib/project/transfer-log-text";
+import { 手动转让痕 } from "@/lib/project-core/transfer-log-text";
 import { 导入标记回填 } from "@/lib/project/import-history-db";
 
 let 王: string, 李: string;

@@ -18,7 +18,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 算法设置键, 财务名单键 } from "@/packs/finance/lib/fee-algo";
-import { 公式没固定找谁话 } from "@/lib/project/settle-words";
+import { 公式没固定找谁话 } from "@/lib/project-core/settle-words";
 import { 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 没算出来的提成 } from "@/packs/finance/lib/agent/commission-unfixed";
 import { 确认结算 } from "@/packs/finance/lib/settle-write";

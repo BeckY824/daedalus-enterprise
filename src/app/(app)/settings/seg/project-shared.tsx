@@ -6,7 +6,7 @@ import { useSettingsNote } from "../InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 import { type CSSProperties } from "react";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 
 export type 字典项 = { id: string; name: string; active: boolean; 用的人: number; /** 系统用：有逻辑跟着走的项，写原因；只能改显示名、不能停用（合同状态 / 备货状态，4.1） */ 系统用?: string };
 export type 存结果 = { ok: boolean; error?: string };

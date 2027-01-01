@@ -5,7 +5,7 @@
  * 要在他这一轮的飞书发出去之前改（飞书照通知行发）
  */
 import { prisma } from "@/lib/prisma";
-import { 客户在谁名下话 } from "@/lib/project/time-fields";
+import { 客户在谁名下话 } from "@/lib/project-core/time-fields";
 
 /** 转的那一刻客户还在原负责人名下的一条：原话 = 原负责人那条通知里客户那半句；收回 / 接手 = 两条通知的行 id */
 export type 客户话条 = { customerId: string; 原: string; 原名: string; 接手人: string; 原话: string; 收回?: string; 接手?: string };

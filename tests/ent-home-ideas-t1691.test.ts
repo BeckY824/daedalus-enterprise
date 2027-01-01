@@ -2,7 +2,7 @@
  * T-1691 首页「可能性」的规则：吃数据的纯函数，时钟由参数传入。样本全是编的，时间都按注入的「现在」往前后推。
  */
 import { describe, expect, it } from "vitest";
-import { 想法规则, 出想法, 记看过, 开关类别, 读想法偏好, 北京日, type 想法料 } from "@/lib/project/ideas-rules";
+import { 想法规则, 出想法, 记看过, 开关类别, 读想法偏好, 北京日, type 想法料 } from "@/lib/project-core/ideas-rules";
 
 const 天 = 86_400_000;
 // 固定的一个周三 10:00（北京）：按纪元起第几天算（第 0 天是周四，余 6 的是周三），不读今天

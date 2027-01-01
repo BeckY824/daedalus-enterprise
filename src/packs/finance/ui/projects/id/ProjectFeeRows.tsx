@@ -11,7 +11,7 @@ import { Select } from "antd";
 import { 金额 } from "@/lib/currency";
 import { 空值符 } from "@/lib/empty-value";
 import { 币种不同话 } from "@/packs/finance/lib/fee-formula";
-import type { 钱格值 } from "@/lib/project/inline-edit";
+import type { 钱格值 } from "@/lib/project-core/inline-edit";
 import type { 金额格上下文 } from "@/packs/finance/ui/projects/id/ProjectAmountCard";
 import ProjectInlineField from "@/app/(app)/projects/[id]/ProjectInlineField";
 import { 存费用值Action, 存承接联系人Action } from "@/packs/finance/ui/projects/id/fee-actions";

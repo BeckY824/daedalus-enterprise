@@ -15,7 +15,7 @@ import { getBusiness } from "@/lib/business";
 import { 清能力缓存 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 字典of } from "@/lib/project/nodes";
+import { 字典of } from "@/lib/project-core/nodes";
 import { runQuery } from "@/lib/report-run";
 import { 发起划转, 批准划转 } from "@/lib/enterprise/legacy-transfer";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";

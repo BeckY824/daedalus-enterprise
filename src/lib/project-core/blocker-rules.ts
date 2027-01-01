@@ -10,9 +10,9 @@
  * - 11-19：选了类型，阻碍原因必填；标题、卡在哪儿（描述）界面上去掉，显示名用 卡点显示名（类型 + 原因）
  * 管理员的默认（默认类型 / 影响）存 Setting 的 entBlockerDefaults；角色开关存 entBlockerRoles
  */
-import { dayjs } from "../utils";
-import { 文字里有号码 } from "../pool-phone-mask";
-import { 业务角色 as 业务角色们, 是只读角色们, type 业务角色 } from "../role-policy";
+import { dayjs } from "@/lib/utils";
+import { 文字里有号码 } from "@/lib/pool-phone-mask";
+import { 业务角色 as 业务角色们, 是只读角色们, type 业务角色 } from "@/lib/role-policy";
 
 export const 卡点类型们 = ["暂无卡点", "轻度卡点", "中度卡点", "重要卡点"] as const;
 export const 影响等级们 = ["短期不影响", "项目暂停", "项目终止", "可能丢单"] as const;

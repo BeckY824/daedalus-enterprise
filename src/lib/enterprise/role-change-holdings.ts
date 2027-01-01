@@ -3,7 +3,7 @@
  * 为什么问：改成市场的，之后再转客户时待办不跟着走（P-转-10）；改成教练、只读的，自己办不了这些活。改成总管理照样能办，调用方不问。公海里的客户、公海和已结束的项目不算，删掉的客户连同它的项目、待办也不算
  */
 import type { Prisma } from "@/generated/prisma";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 看全部 } from "@/lib/team-scope";
 
 export type 名下提醒 = { 话: string; 去处?: { 字: string; 链接: string } };

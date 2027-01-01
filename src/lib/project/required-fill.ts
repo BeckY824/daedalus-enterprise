@@ -10,7 +10,7 @@
 import { 必填项们, 是占位值, type 必填项 } from "./required";
 import { 登录失效话 } from "@/lib/login-expired";
 import { 生效的合同状态, 已备货的备货状态, 默认已签收, 默认运输中, type 状态下拉行 } from "./proj-fields";
-import { 钱格改动, 文字格改动, type 钱格值 } from "./inline-edit";
+import { 钱格改动, 文字格改动, type 钱格值 } from "@/lib/project-core/inline-edit";
 import { 订单展示金额 } from "./order-amount";
 import { 规整地址, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 默认币种 } from "@/lib/currency";

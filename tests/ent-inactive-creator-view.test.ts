@@ -44,7 +44,7 @@ import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 全局搜索 } from "@/app/(app)/global-search";
 import { 读市场停用建, 读离职交接自, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
-import { 结算啥也不见 } from "@/lib/project/settle-words";
+import { 结算啥也不见 } from "@/lib/project-core/settle-words";
 import { 读签约日期Action } from "@/app/(app)/projects/sign-date-actions";
 import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
 import { 取AI项目下一步 } from "@/lib/project/next-step-ai";
@@ -61,7 +61,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
 import { 分片 } from "@/lib/sql-chunk";
 import { DEFAULT_BUSINESS } from "@/lib/business";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 读项目费用, 存项目费用值, 只能看话 } from "@/packs/finance/lib/fee-values";
 
 const 市管 = "t565_sg";

@@ -10,7 +10,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 金额遮角色, 项目金额遮 } from "@/lib/project/amount-mask";
 import { 换合同合计 } from "@/lib/project/contracts-db";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 订单展示金额, 计入别币, 结算金额列 } from "@/lib/project/order-amount";
 import { 订单落段, 老订单落段, 算哪天 } from "@/lib/project/sign-date";
 import { 判归属到人, 认状态, type 渠道来访, type 归属事实 } from "./credit-core";

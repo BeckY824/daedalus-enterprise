@@ -7,9 +7,9 @@ import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 移交中的项目, 项目移交中话 } from "@/lib/enterprise/handover-db";
 import { 跟着项目重算, type 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
-import { 步叫法 } from "@/lib/project/lead-verify-words";
+import { 步叫法 } from "@/lib/project-core/lead-verify-words";
 import { 放弃没发出的录音 } from "./pool-owner";
-import { 项目们撤培育计划 } from "./nurture-plan";
+import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
 
 export type 删项目行 = { id: string; name: string; customerId: string; ownerId: string; pooledAt: Date | null; awaitAssignAt: Date | null };
 

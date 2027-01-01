@@ -2,7 +2,7 @@
  * 记沟通顺带按必填把节点推了一格，不能悄悄推（11-20）：每个记沟通的入口推了都回「推到哪」，界面 / AI 卡拿去说一句。真库：
  *   - 客户上记（saveFollowUp：客户页、完成计划、速记、首页 AI 记沟通卡 add_followup）回 自动推进（哪个项目、推到哪）
  *   - 首页 AI 记沟通卡（add_followup）、项目上的 AI 记沟通卡（project_followup）确认后回 推进 那一句
- *   - 文案共用一处（lib/project/auto-advance-text.ts）
+ *   - 文案共用一处（lib/project-core/auto-advance-text.ts）
  * 另：项目来源有没有值，节点必填和项目页同一个判断（项目没选跟客户来源也算有，同渠道统计）
  * 11-20 审查补：组员记沟通不推（P-沟通-05）；同一次保存刚写的下一步不被这次自动推进清掉；
  *   撤销回到这次推之前的节点、带回被清掉的下一步，项目已经被改过就不撤
@@ -26,7 +26,7 @@ import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { buildProposal, type Proposal } from "@/lib/agent/proposals";
 import { 北京日期 } from "./helpers/beijing-date";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 自动推进话, 自动推进话of } from "@/lib/project/auto-advance-text";
+import { 自动推进话, 自动推进话of } from "@/lib/project-core/auto-advance-text";
 import { 项目来源有值, 还差, type 必填数据 } from "@/lib/project/required";
 import { 读必填数据 } from "@/lib/project/db";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";

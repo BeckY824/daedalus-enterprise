@@ -14,7 +14,7 @@ import { 记重复标记, 记无效标记 } from "@/lib/enterprise/meaningless-d
 import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
 import { readFileSync } from "node:fs";
-import { 截止钟点话 } from "@/lib/project/time-fields";
+import { 截止钟点话 } from "@/lib/project-core/time-fields";
 import { 无效沟通原因of, 默认占位词, 默认敷衍词, 带敷衍词, 挂词表属性, 门槛of, 判沟通无意义, 首条状态of, 附件认法, 附件类型们, type 判定词表 as 词表类型 } from "@/lib/enterprise/tri-state-quota";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

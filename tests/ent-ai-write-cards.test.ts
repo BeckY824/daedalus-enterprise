@@ -55,7 +55,7 @@ import * as 客户动作 from "@/app/(app)/customers/actions";
 import { 记回款 as 库记回款 } from "@/packs/finance/lib/payment-db";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 发卡点判断, 能发卡点 } from "@/lib/project/blocker";
-import { 字典of } from "@/lib/project/nodes";
+import { 字典of } from "@/lib/project-core/nodes";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 本轮点名 } from "@/lib/agent/project-tools";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";

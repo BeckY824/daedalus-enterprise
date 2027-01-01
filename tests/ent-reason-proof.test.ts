@@ -28,7 +28,7 @@ import { 能力键前缀 } from "@/lib/capability-store";
 import { 交接痕起键 } from "@/lib/enterprise/offboard-creator";
 import { 来源登记 } from "@/lib/enterprise/reason-class";
 import { 指纹 } from "@/lib/enterprise/ai-judge";
-import { 没凭证要选话, 退回要原因话, 已确认不能退回话, 退回的不能删话, 已确认锁住话, 凭证已退回话, 不能退回凭证话 } from "@/lib/project/proof-rules";
+import { 没凭证要选话, 退回要原因话, 已确认不能退回话, 退回的不能删话, 已确认锁住话, 凭证已退回话, 不能退回凭证话 } from "@/lib/project-core/proof-rules";
 import { 彻底删除, 清过期, 恢复, 回收站列表 } from "@/lib/enterprise/soft-delete";
 import fs from "node:fs";
 import os from "node:os";

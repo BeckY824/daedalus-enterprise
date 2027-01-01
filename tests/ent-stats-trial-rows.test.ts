@@ -18,7 +18,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读项目列表 } from "@/lib/project/list";
 import { 首页卡条件 } from "@/lib/project/home-cards";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 统计起算key, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 试算起算日 } from "@/lib/enterprise/stats-start-trial";

@@ -7,7 +7,7 @@
  */
 import { 是国内, 联系人地址上限, 规整地址, 认企业级别, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 默认币种, 是币种 } from "@/lib/currency";
-import { 两位 } from "@/lib/project/invoice-amount";
+import { 两位 } from "@/lib/project-core/invoice-amount";
 
 /** 详细地址（定位）最多几个字：和联系人地址一个上限 */
 export const 详细地址上限 = 联系人地址上限;

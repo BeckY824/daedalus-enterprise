@@ -3,7 +3,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 事务里负责人的口径 } from "@/packs/finance/lib/commission-db";
 import { 结算状态值 } from "@/lib/project/order-amount";
-import { 每人选口径开着 } from "@/lib/project/settle-pick-switch";
+import { 每人选口径开着 } from "@/lib/project-core/settle-pick-switch";
 
 const prisma = 包库("财务");
 

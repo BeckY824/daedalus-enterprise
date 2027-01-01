@@ -1,6 +1,6 @@
 import { 读全局样式 } from "./css-read";
 import { 带录音话 } from "@/lib/enterprise/follow-contact-gate-words";
-import { 记为进程钮 } from "@/lib/project/process-note-words";
+import { 记为进程钮 } from "@/lib/project-core/process-note-words";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";

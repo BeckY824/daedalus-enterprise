@@ -6,7 +6,7 @@
  * 「同事」= 负责人不是客户负责人；项目公海里没负责人（空串）的不算。Prisma 比不了两列，取出来在内存里比
  */
 import type { Prisma } from "@/generated/prisma";
-import { 在推项目条件 } from "@/lib/project/active";
+import { 在推项目条件 } from "@/lib/project-core/active";
 import { 看全部 } from "@/lib/team-scope";
 import { 同事项目名单话, 同事项目列几个, type 同事项目条 } from "@/lib/carry-over";
 import { 分段查 } from "@/lib/sql-chunk";

@@ -17,7 +17,7 @@ import { 创建人只读看带豁免 } from "@/lib/project/pool-owner";
 import { 抹联系方式 } from "@/lib/agent/prebrief";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
-import { 进行中有下一步, 下一步墙钟 } from "./next-step-time";
+import { 进行中有下一步, 下一步墙钟 } from "@/lib/project-core/next-step-time";
 
 export const AI项目下一步每段上限 = 10;
 

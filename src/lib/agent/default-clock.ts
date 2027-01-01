@@ -1,6 +1,6 @@
 /** 只说了「今天」没说几点、默认 08:30 又已经过了：不填过去的时刻，空着让人补（T-1445 记沟通卡、T-1529 新线索卡）。时钟走参数 */
-import { 解析下一步时间 } from "@/lib/project/next-step-time";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 解析下一步时间 } from "@/lib/project-core/next-step-time";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 export const 默认已过话 = "08:30 今天已经过了，卡上下一步时间空着、让人补；回答里照实说，别说已定在 08:30。";
 

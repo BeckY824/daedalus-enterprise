@@ -1,6 +1,6 @@
 import { 分片 } from "@/lib/sql-chunk"; import { 认名称条件, 各关联, 项目下的客户关联 } from "./name-conditions";
 import { 端口 } from "@/packs/agent-ports";
-import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
+import { 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
 import { 非历史创建人账号 } from "@/lib/pool";
 import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
 /**
@@ -38,7 +38,7 @@ import {
   FOLLOW_METHODS,
   FOLLOW_RECORD_STATUSES,
 } from "../constants";
-import { 同名们, 后售培育名 } from "../project/stage-dict"; import { 步存名们, 步存名含, 步认不出话 } from "../project/lead-verify-words";
+import { 同名们, 后售培育名 } from "@/lib/project-core/stage-dict"; import { 步存名们, 步存名含, 步认不出话 } from "@/lib/project-core/lead-verify-words";
 import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 项目画像项, 字典定义 } from "../enterprise/dict-kinds";
 import { 不算补建, 不进统计, 历史分析留痕人 } from "../project/system-created";

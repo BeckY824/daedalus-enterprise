@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import type { 组织 } from "@/lib/enterprise/org-core";
-import { 多合同开着 } from "./contracts-switch";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 对象的线 } from "@/lib/enterprise/owner-same-line-core";
 import { 合同识别开着 } from "./contract-ocr-switch";
 import { 能看合同, 能写合同, type 合同操作人, type 合同项目 } from "./contracts-db";

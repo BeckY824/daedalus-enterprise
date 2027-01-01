@@ -84,7 +84,7 @@ import {
   认参与状态, 参与状态of, 是参与状态, type 参与状态, 不设配额key, 自动候选人们, 起算时刻key,
   type 分出去的线索, type 线, type 候选人,
 } from "@/lib/enterprise/lead-assign";
-import { 换负责人 } from "@/lib/project/owner-write";
+import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 定时分配令牌, 超时转令牌, 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
 import { 公海按线开着, 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";

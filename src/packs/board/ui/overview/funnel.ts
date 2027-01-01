@@ -13,7 +13,7 @@
  */
 
 import { 漏斗 } from "@/lib/review/metrics";
-import { 转化率字 } from "@/lib/project/stage-reach";
+import { 转化率字 } from "@/lib/project-core/stage-reach";
 
 export const 漏斗段们 = ["线索", "商机", "订单", "交付"] as const;
 export type 漏斗段 = (typeof 漏斗段们)[number];

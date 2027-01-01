@@ -4,8 +4,8 @@
  * 存在 Setting 的 orgRules 一个 key 里（业务配置 getBusiness 会丢掉不认识的 key，不混进去）。
  * 这里只管规整，界面也引（不能碰 prisma）；读写库在 org-rules-store.ts，规矩在 lib/project/db.ts 里用
  */
-import { 阶段们 } from "./nodes";
-import { 出口叫法上限, 团队版字典, 企业版字典, 企业版旧名换新名, 按本套名, type 出口叫法改动, type 阶段字典 } from "./stage-dict";
+import { 阶段们 } from "@/lib/project-core/nodes";
+import { 出口叫法上限, 团队版字典, 企业版字典, 企业版旧名换新名, 按本套名, type 出口叫法改动, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import { 必填项名们, 能配必填的节点 } from "./required";
 
 /** 持有上限最多填多少：防手滑多打几个 0。填满 999 = 不限（10-26 用户定）：分配、领取、指派都不再卡这个人 */

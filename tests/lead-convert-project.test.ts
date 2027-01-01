@@ -31,7 +31,7 @@ import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
 import LeadsPage from "@/app/(app)/leads/page";
 import LeadsView from "@/app/(app)/leads/LeadsView";
 import ProjectsView from "@/app/(app)/projects/ProjectsView";
-import { 第一个节点 } from "@/lib/project/nodes";
+import { 第一个节点 } from "@/lib/project-core/nodes";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { dayjs } from "@/lib/utils";

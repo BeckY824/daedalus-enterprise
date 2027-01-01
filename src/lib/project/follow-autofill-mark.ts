@@ -8,7 +8,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 项目画像项 } from "@/lib/enterprise/dict-kinds";
 import { 读现值, 同值 } from "./profile-suggest";
-import { 推记号 } from "./follow-push-mark";
+import { 推记号 } from "@/lib/project-core/follow-push-mark";
 
 export const 自动记号 = "ai_profile_auto";
 export const 确认记号 = "ai_profile_confirm";

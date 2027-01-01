@@ -25,7 +25,7 @@ import { 撤销回款确认 } from "@/packs/finance/lib/proof-db";
 import { 带确认拒话, 接着写拒话 } from "@/packs/finance/lib/recon-formula-note";
 import { 导入拒, 比对带原行, 没写的, 退没看过, 外币缺汇率话, 没取到汇率不固定话, 要汇率的格, type 核对计划 } from "@/packs/finance/lib/recon-import";
 import type { 读到的表 } from "@/packs/finance/lib/recon-read";
-import { 核对写 } from "@/lib/project/recon-scope";
+import { 核对写 } from "@/lib/project-core/recon-scope";
 import type { 数据页 } from "@/packs/finance/lib/recon-sheet";
 import { 不在范围话, 做快照, 拆两表, 排步骤, 核期, 组of, 落盘话, 写一步, 读现状, 还项目, type 列值, type 快照, type 操作人, type 步, type 现状 } from "@/packs/finance/lib/recon-steps";
 import { 撤销确认结算 } from "@/packs/finance/lib/settle-write";

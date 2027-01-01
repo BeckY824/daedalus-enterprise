@@ -15,7 +15,7 @@ import { 公海客户原负责人是 } from "@/lib/owner-log-db";
 import { 离职转给接手人, 离职带走一批客户 } from "@/lib/offboard-move";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
-import { 建留下判 } from "@/lib/project/carry-stay";
+import { 建留下判 } from "@/lib/project-core/carry-stay";
 import { 撞了 } from "@/lib/enterprise/handover-clash";
 import { 待确认, 了结, 读ids, 离职范围of, 是分线行, 分线记, 离职盖住的客户, 离职盖住的项目, 离职段 } from "@/lib/enterprise/handover-db";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
@@ -50,7 +50,7 @@ import { 筛中 } from "@/lib/enterprise/handover-filter";
 import { 筛了 as 筛选了, 线合, 客户交接行, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 沉默天数, 读交接最近有效沟通 } from "@/lib/enterprise/handover-silence";
 import { 汇总待交接, type 待交接口径 } from "@/lib/enterprise/handover-count";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 /**
  * 离职交接看板（11-03 B7-2）：办离职时名下客户、项目原地不动（负责人仍是他，C4-4），

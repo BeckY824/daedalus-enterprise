@@ -19,7 +19,7 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 填数对不上话 } from "@/lib/project/settle-words";
+import { 填数对不上话 } from "@/lib/project-core/settle-words";
 import { 能补底价 } from "@/packs/finance/lib/settle-view";
 import { 填结算, 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
 import { 存项目底价, 更正实际提成, 提醒补底价, 补底价键 } from "@/packs/finance/lib/commission-db";

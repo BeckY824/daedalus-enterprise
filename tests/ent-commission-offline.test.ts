@@ -26,7 +26,7 @@ import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 只有财务能判话 } from "@/lib/project/commission-offline-words";
+import { 只有财务能判话 } from "@/lib/project-core/commission-offline-words";
 import { 开票列表财务 } from "@/lib/project/finance-board/people";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

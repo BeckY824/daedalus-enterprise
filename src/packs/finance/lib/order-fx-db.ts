@@ -14,7 +14,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能填结算, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 回款汇率写 } from "@/lib/team-scope";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 汇率补上补固定 } from "@/packs/finance/lib/commission-fx-autofix";
 import { 取回款汇率, 日字 } from "@/packs/finance/lib/payment-fx-db";
 import { 差得多话, 原因上限话, 手录要原因话, 手录原因上限, 汇率变了话, 没取到话, 不知哪天话 } from "@/packs/finance/lib/order-fx";

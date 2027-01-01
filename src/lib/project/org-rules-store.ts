@@ -3,7 +3,7 @@ import type { 只读库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { getSetting, setSetting, invalidateSettingsCache } from "../settings";
 import { 规整组织规则, type 组织规则 } from "./org-rules";
-import { 字典of } from "./stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 
 /** 这套（企业版 / 通用版）的节点字典 */
 const 本套 = () => 字典of(true);

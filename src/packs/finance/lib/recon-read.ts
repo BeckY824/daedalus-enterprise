@@ -6,9 +6,9 @@
 import { 认币种 } from "@/lib/currency";
 import { 行数上限 } from "@/lib/import/parse";
 import { 读xlsx各表, 读不出来 } from "@/lib/import/xlsx";
-import { 合同类型们 } from "@/lib/project/contracts";
+import { 合同类型们 } from "@/lib/project-core/contracts";
 import { 规整手填 } from "@/packs/finance/lib/payment-fx";
-import { 规整发票号码 } from "@/lib/project/proof-rules";
+import { 规整发票号码 } from "@/lib/project-core/proof-rules";
 import {
   作废字, 各版表头, 底价头们, 校验头, 核对列们, 核对表版本, 编号头, 规整文字, 规整数字, 规整日期, 页名, 确认写法, 已确认字,
   type 格值, type 核对列, type 数据页,

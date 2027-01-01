@@ -20,7 +20,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 订单展示金额, 按展示金额分组, 展示外币条件 } from "@/lib/project/order-amount";
 import { 读项目列表, 测试用设客户名单一次取全线 } from "@/lib/project/list";
 import { 看板分列 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 读项目提成, 节点变了的提成, 存项目底价 } from "@/packs/finance/lib/commission-db";

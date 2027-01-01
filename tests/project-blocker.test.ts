@@ -37,7 +37,7 @@ import { 卡点改版, 卡点改版记号键 } from "@/lib/project/blocker-migra
 import {
   时限提醒of, 编号日, 规整发布, 卡点显示名, 清原因名, 清原因们, 规整原因名, 规整原因们, 默认卡点默认, 改版后, 原因种子们, 会签进度, 默认卡点角色开关, 卡点权限of,
   卡点只读, 能管卡点, 未分类原因id, 未分类原因名,
-} from "@/lib/project/blocker-rules";
+} from "@/lib/project-core/blocker-rules";
 import { 清过期 } from "@/lib/enterprise/soft-delete";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 组织范围of } from "@/lib/enterprise/visibility";

@@ -6,7 +6,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import type { Proposal } from "@/lib/agent/proposals";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 默认出卡, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
 import { 补拟料 } from "@/packs/feishu/lib/feishu-two-customers";
 import { 回执客户名 } from "@/packs/feishu/lib/feishu-receipt-names";

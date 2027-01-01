@@ -1,10 +1,10 @@
 /**
- * 团队版项目模式 1a：阶段 / 节点 / 结局的规矩（lib/project/nodes.ts）。
+ * 团队版项目模式 1a：阶段 / 节点 / 结局的规矩（lib/project-core/nodes.ts）。
  * 钉的是总控 10-23 的规则：节点不能往前跳（往后随便退）、成功交付两项都勾才让点、
  * 异常要选类别（备注可空）、已转商机 / 赢单是进下一阶段不是结局、看板每张卡落在哪一列。
  */
 import { describe, it, expect } from "vitest";
-import { 改节点问题, 企业版字典, 能改到的阶段, 要写原因, 原因上限, 交付还差, 下一步, 看板列, 节点序号, 节点总数, 节点们, 阶段们, 第一个节点 } from "@/lib/project/nodes";
+import { 改节点问题, 企业版字典, 能改到的阶段, 要写原因, 原因上限, 交付还差, 下一步, 看板列, 节点序号, 节点总数, 节点们, 阶段们, 第一个节点 } from "@/lib/project-core/nodes";
 
 /** 项目在哪 + 两个勾；默认停在订单最后一个节点，这样往哪都不算往前跳，单测别的规矩 */
 const 在 = (phase: string, node: string, 勾: { balanceSettled: boolean; acceptancePassed: boolean }, result: string | null = null) => ({ phase, node, result, ...勾 });

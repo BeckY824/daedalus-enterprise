@@ -1,5 +1,5 @@
 /**
- * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
+ * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project-core/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
 import { 读答复 } from "@/lib/enterprise/reject-reason";
@@ -25,9 +25,9 @@ import { 改成别线问题 } from "./../enterprise/owner-same-line";
 import { 写确认线, 接线已变 } from "./../enterprise/cross-line-confirm";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题, 项目冷却问题们 } from "@/lib/enterprise/return-cooldown-db";
-import { type 看到值 } from "./edit-seen"; import { 分出看到的, 换回公海打码, 撞车不写 } from "./edit-seen-write";
+import { type 看到值 } from "@/lib/project-core/edit-seen"; import { 分出看到的, 换回公海打码, 撞车不写 } from "./edit-seen-write";
 import { 查完再写 } from "../check-then-write";
-import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 是往前推, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
+import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 是往前推, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "@/lib/project-core/nodes";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 import { 入组结束话 } from "@/lib/project/apply-ended-words";
 import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 按必填走, 有效线索判定, 有效沟通还差, type 必填数据 } from "./required";
@@ -63,22 +63,22 @@ import { 标导入未沟通放回 } from "./import-history-db";
 import { 选的原因, 认跟进方式, 已签收物流状态, 运输中物流状态, type 已签收认法结果 } from "@/lib/enterprise/dict";
 import { 去不填 } from "@/lib/enterprise/dict-kinds";
 import { 生效组织规则 } from "./org-rules-store";
-import { 拼备注 } from "./note-join";
+import { 拼备注 } from "@/lib/project-core/note-join";
 import { 仅记录用的, 是仅记录用 } from "./system-created";
 import { 待认领条件 } from "./pending-claim";
 import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提醒头, 超时理由, 超时起点, 系统, 回收原因前缀, 算回收起点的留痕, 记沟通要下一步时间, 超时回收在跑 } from "./timeout";
 import { getSetting, setSetting } from "../settings"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { recordAudit } from "../audit";
-import { 项目们撤培育计划 } from "./nurture-plan";
+import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
 import { dayjs } from "../utils";
 import { 看全部, 只读身份中, 系统写 } from "../team-scope";
 import { 条线的线, 条线范围of } from "@/lib/enterprise/line-viewer";
 import { 正在切换视图, 视图中跳过, 视图只读错误 } from "@/lib/enterprise/view-as";
 import { FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP } from "../constants";
-import { 记沟通编号 } from "./followup-meta";
-import { 下一步文字上限 } from "./project-fields";
+import { 记沟通编号 } from "@/lib/project-core/followup-meta";
+import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { 改项目节点 } from "./node-write";
-import { 记推记号 } from "./follow-push-mark";
+import { 记推记号 } from "@/lib/project-core/follow-push-mark";
 import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带超上限 } from "@/lib/enterprise/pool-link";
 import { 移交中的项目, 项目移交中话 } from "@/lib/enterprise/handover-db";
@@ -98,13 +98,13 @@ import { 收回提醒尾, 旧收回提醒尾 } from "./self-reminders";
 import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
 import { 项目有未裁定异议, 等确认的分错线, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
-import { 换负责人 } from "@/lib/project/owner-write";
-import { 结算开着 } from "./settle-switch";
+import { 换负责人 } from "@/lib/project-core/owner-write";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 合同格被占话 } from "./contract-card-db";
 import { 改写合同列 } from "./contracts-db";
-import { 订单预计金额只读话 } from "./settle-words";
+import { 订单预计金额只读话 } from "@/lib/project-core/settle-words";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
-import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields";
+import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "@/lib/project-core/time-fields";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 import { 回收通知收件人, type 回收收件人查 } from "./reclaim-recipients";

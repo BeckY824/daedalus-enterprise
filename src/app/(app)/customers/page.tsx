@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
-import { 后售项目们 } from "@/lib/project/after-sale";
+import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign"; import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";

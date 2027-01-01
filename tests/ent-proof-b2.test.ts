@@ -25,7 +25,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 口径, 建发票, 作废发票, 传凭证附件 } from "@/packs/finance/lib/proof-db";
 import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
-import { 手填话 } from "@/lib/project/proof-rules";
+import { 手填话 } from "@/lib/project-core/proof-rules";
 import { 发票排序, 发票合计分行, 凭证不收说明, 发票行按钮, 回款凭证按钮, 核对话of } from "@/lib/project/proof-card";
 import { 读必填数据 } from "@/lib/project/db";
 import { 齐了 } from "@/lib/project/required";

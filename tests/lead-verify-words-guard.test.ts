@@ -1,6 +1,6 @@
 /**
  * 界面文字不许直接写线索验证的旧步名（T-0886）：销售初判 / 市场复核 / 销售终验 / 总管理终判 / 销售认领是存库的键，
- * 给人看一律走 lib/project/lead-verify-words.ts 的 步叫法（旧痕、旧日志用同文件的 痕备注 / 节点理由显示 / 操作日志显示）。
+ * 给人看一律走 lib/project-core/lead-verify-words.ts 的 步叫法（旧痕、旧日志用同文件的 痕备注 / 节点理由显示 / 操作日志显示）。
  *
  * 用语法树扫 src（注释不算），三种写法会红：
  *   1. 一段文字里夹着旧步名（`送市场复核`），整段恰好等于步名的当键、不算；
@@ -12,7 +12,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { 步叫法, 痕备注, 节点理由显示, 操作日志显示 } from "@/lib/project/lead-verify-words";
+import { 步叫法, 痕备注, 节点理由显示, 操作日志显示 } from "@/lib/project-core/lead-verify-words";
 
 const 旧步们 = ["销售初判", "市场复核", "销售终验", "总管理终判", "销售认领"];
 const 旧步名 = new RegExp(旧步们.join("|"));
@@ -104,7 +104,7 @@ describe("线索验证旧步名不直接给人看", () => {
         if (!中.length) 违.push(`${名}:${c.行} ${c.文.slice(0, 160)}`);
       }
     }
-    expect(违, "给人看的步名用 步叫法（lib/project/lead-verify-words.ts）").toEqual([]);
+    expect(违, "给人看的步名用 步叫法（lib/project-core/lead-verify-words.ts）").toEqual([]);
     expect(Object.entries(放行).flatMap(([名, 们]) => Object.keys(们).map((k) => `${名} ← ${k}`)).filter((k) => !用过.has(k)), "放行名单里用不上的删掉").toEqual([]);
   });
 

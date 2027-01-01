@@ -12,7 +12,7 @@ import { 权限组织 } from "../enterprise/org";
 import { 项目变了重算 } from "../enterprise/cust-status-auto-db";
 import { 生效组织规则 } from "./org-rules-store";
 import { 节点必填 } from "./required";
-import type { 自动推进了 } from "./auto-advance-text";
+import type { 自动推进了 } from "@/lib/project-core/auto-advance-text";
 
 export async function 记自动推进(me: Actor, 项目们: { id: string; name: string; 到: string[] }[]) {
   for (const p of 项目们) {
@@ -73,7 +73,7 @@ export async function 客户存了推项目(me: Actor, customerId: string | null
     await 记自动推进(me, 推了);
     revalidatePath("/projects");
     for (const p of 推了) revalidatePath(`/projects/${p.id}`);
-    // 推了哪几个、推到哪：调用方拿去给人一句提示（记沟通推了节点不能悄悄推，lib/project/auto-advance-text.ts）
+    // 推了哪几个、推到哪：调用方拿去给人一句提示（记沟通推了节点不能悄悄推，lib/project-core/auto-advance-text.ts）
     return 推了;
   } catch (e) {
     console.error("[节点必填] 客户存了之后推项目失败", e);

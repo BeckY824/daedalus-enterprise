@@ -3,7 +3,7 @@
  * 纯函数，服务端和浏览器都能用；不碰库。
  */
 import { dayjs } from "@/lib/utils";
-import { 补默认钟点 } from "@/lib/project/next-step-time";
+import { 补默认钟点 } from "@/lib/project-core/next-step-time";
 import type { FollowUpDraft } from "@/lib/ai-draft";
 
 /** 已立项几天：按自然日数（建项目当天 = 0），时间点在今天之后（时钟拨过）也算 0。时区跟进程走（业务时区） */

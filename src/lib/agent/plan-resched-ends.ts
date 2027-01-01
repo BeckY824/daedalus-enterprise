@@ -1,5 +1,5 @@
 /** 改期卡「从哪天改到哪天」的两头：网页卡和飞书卡同一个写法 */
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 /** 从哪天改到哪天；同一天同一钟点（或卡上只给了日期）= 不算改期，回 null */
 export function 改期两头(原ISO: string, plannedAt: string): [string, string] | null {

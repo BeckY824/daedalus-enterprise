@@ -8,7 +8,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 有规矩 } from "@/lib/house-rules";
 import { 能改项目下一步时间 } from "@/lib/project/db";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
 import { 客户材料金额遮 } from "./customer-money-mask";

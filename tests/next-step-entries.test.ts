@@ -3,13 +3,13 @@
  * 禁选今天已过去的钟点、提醒正文带钟点。纯函数，不靠宿主时区。
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { 补默认钟点, 选择器取值, 解析下一步时间 } from "@/lib/project/next-step-time";
-import { 禁已过钟点, 几天后默认钟点, 下一步选择器属性 } from "@/lib/project/next-step-picker";
+import { 补默认钟点, 选择器取值, 解析下一步时间 } from "@/lib/project-core/next-step-time";
+import { 禁已过钟点, 几天后默认钟点, 下一步选择器属性 } from "@/lib/project-core/next-step-picker";
 import { 收下一步时间, buildProposal } from "@/lib/agent/proposals";
 import { buildProjectProposal, 项目卡缺 } from "@/lib/agent/project-proposals";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { BusinessConfig } from "@/lib/business";
-import { 项目沟通预填 } from "@/lib/project/project-fields";
+import { 项目沟通预填 } from "@/lib/project-core/project-fields";
 import { dayjs } from "@/lib/utils";
 import { 北京日 } from "./helpers/beijing-date";
 

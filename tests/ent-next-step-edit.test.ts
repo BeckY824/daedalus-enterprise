@@ -57,7 +57,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { beijingDay } from "@/lib/business-clock";
 import { 下一步不能早于今天 } from "@/lib/project/wizard";
 

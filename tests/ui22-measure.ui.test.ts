@@ -52,7 +52,7 @@ beforeAll(async () => {
   签包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {ProjectSwitch} from '@/app/(app)/customers/[id]/ProjectZone';import ProjectStages from '@/app/(app)/projects/[id]/ProjectStages';
-    import {字典of} from '@/lib/project/stage-dict';
+    import {字典of} from '@/lib/project-core/stage-dict';
     const 典=字典of(true,{商机:['商机赢单赢得很长啊啊啊',null]});
     const 长=(i)=>'某某超长贸易进出口有限公司的长项目名称'+i;
     window.__render=(参)=>createRoot(document.getElementById('root')).render(<App><div id="box" style={{padding:'0 16px'}}>

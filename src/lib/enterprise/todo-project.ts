@@ -9,10 +9,10 @@ import { 客户页可见项目ids } from "@/lib/enterprise/customer-follow-feed"
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
 import { 能记售后回访 } from "@/lib/project/follow-needs-project";
-import { 是交付 } from "@/lib/project/stage-dict";
+import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 export const 有项目话 = "有项目";
 /** 看不到的项目给页面的固定代号（不给真实编号）；存回来当「不动」 */

@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "./tri-state-db";
 import { 规则开着 } from "./rules";
 import { 附件认法 } from "./tri-state-attach-type";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 /** 勾了却没附凭据，多久以后当没顺延（凭据是沟通保存后才传的，留给上传的时间） */
 export const 补凭据分钟 = 5;

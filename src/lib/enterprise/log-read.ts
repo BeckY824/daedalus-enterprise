@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import type { 日志范围 } from "./log-scope";
 import { 项目口 } from "@/packs/project-steps";
-import { 提成公式动作, 费用值动作 } from "@/lib/project/settle-words";
+import { 提成公式动作, 费用值动作 } from "@/lib/project-core/settle-words";
 import { 权限组织 } from "./org";
 import { 公海名打码, 在公海的客户们 } from "./phone-mask";
 import { 出公海那一行动作 } from "./pool-exit-row";

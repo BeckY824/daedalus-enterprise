@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 
 import { 财务关着话 } from "./notice-category";

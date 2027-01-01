@@ -8,7 +8,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 在推项目条件 } from "@/lib/project/active";
+import { 在推项目条件 } from "@/lib/project-core/active";
 import { 能进公海的阶段 } from "@/lib/project/db";
 import { 客户验证中不能放公海 } from "@/lib/project/lead-verify-guard";
 import { 交接中的客户 } from "./handover-db";

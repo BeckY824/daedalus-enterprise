@@ -20,7 +20,7 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 读开票页 } from "@/packs/finance/lib/invoice-list";
 import { 勾开票列表 } from "@/packs/finance/ui/invoicing/actions";
-import { 可开票金额 } from "@/lib/project/invoice-amount";
+import { 可开票金额 } from "@/lib/project-core/invoice-amount";
 import { 已开票了, 原勾没填金额, 开票按金额开着, 开票状态of, 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import { 编译 } from "@/lib/agent/query";
 import { 阶段和钱拦 } from "@/lib/enterprise/project-merge";

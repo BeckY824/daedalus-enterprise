@@ -22,7 +22,7 @@ import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";
-import { 导入订单金额已锁话, 导入撤回填过结算话, 导入撤回订单金额已锁话 } from "@/lib/project/settle-words";
+import { 导入订单金额已锁话, 导入撤回填过结算话, 导入撤回订单金额已锁话 } from "@/lib/project-core/settle-words";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 const 我 = { id: "tester-id", name: "测试员" };

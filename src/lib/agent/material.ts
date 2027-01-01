@@ -7,7 +7,7 @@ import { buildSystemPrompt } from "../llm";
 import { proposalVocab } from "./tools";
 import { 端口 } from "@/packs/agent-ports";
 import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals";
-import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
+import { 卡点类型们, 影响等级们 } from "@/lib/project-core/blocker-rules";
 import { 操作步骤表, 填冷却天数 } from "./howto";
 import { 查询表 } from "./query";
 import { 按本页说法 } from "../ai-page-filters";

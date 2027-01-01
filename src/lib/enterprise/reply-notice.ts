@@ -36,7 +36,7 @@ import { 读占位词, 分段查, 读沟通附件们 } from "./tri-state-db";
 import { 没联系上的沟通 } from "./no-reach";
 export { 读沟通附件们 };
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
-import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 截止钟点话 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 截止钟点话 } from "@/lib/project-core/time-fields";
 import { 空值符 } from "@/lib/empty-value";
 import { 我超时未跟进的, 超时自动转开着, 首条步分钟, 起链截止们 } from "./reply-overdue";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";

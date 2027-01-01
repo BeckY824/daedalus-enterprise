@@ -7,7 +7,7 @@ import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
-import { 自动推进话of } from "@/lib/project/auto-advance-text";
+import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Input, Segmented, Button, Space, Typography, Select, App } from "antd";
 import SaveButton from "@/components/SaveButton";

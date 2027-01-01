@@ -17,7 +17,7 @@ import { useFormDraft } from "@/components/FormDraft";
 import { 金额 } from "@/lib/currency";
 import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
-import { 无凭证原因字, 没凭证要选话, 其他原因前缀, 其他原因上限, type 无凭证原因 } from "@/lib/project/proof-rules";
+import { 无凭证原因字, 没凭证要选话, 其他原因前缀, 其他原因上限, type 无凭证原因 } from "@/lib/project-core/proof-rules";
 import type { 财务待办数据, 待办行, 待办类, 到账行, 放行行, 合同行 } from "@/packs/finance/lib/board/board-todo";
 import { 补充 } from "@/packs/finance/lib/board/contract-delta";
 import InvoiceAskList from "@/packs/finance/ui/invoicing/InvoiceAskList";

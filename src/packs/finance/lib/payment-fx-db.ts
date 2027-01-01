@@ -15,8 +15,8 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能填结算, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 回款汇率写 } from "@/lib/team-scope";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
-import { dbFxCache } from "@/lib/project/fx-cache-db";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
+import { dbFxCache } from "@/lib/project-core/fx-cache-db";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 回款汇率可改, 规整手填, 手填来源 } from "@/packs/finance/lib/payment-fx";
 

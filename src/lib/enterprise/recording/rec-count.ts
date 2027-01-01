@@ -7,7 +7,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
 import { 能进公海的阶段 } from "@/lib/project/db";
-import { 在推项目条件 } from "@/lib/project/active";
+import { 在推项目条件 } from "@/lib/project-core/active";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 显名列 } from "../customer-title";
 import { 没发出条件 } from "./rec";

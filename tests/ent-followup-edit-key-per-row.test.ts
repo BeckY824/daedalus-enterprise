@@ -45,7 +45,7 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
 import { 改删不了的沟通们 } from "@/lib/enterprise/follow-perm";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 const 此刻 = new Date(1_700_000_000_000); // 注入的固定时钟

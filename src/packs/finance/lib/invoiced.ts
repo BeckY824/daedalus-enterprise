@@ -25,17 +25,17 @@ import { fmtDateTime } from "@/lib/utils";
 import { 看全部, 开票写 } from "@/lib/team-scope";
 import { 包库 } from "@/lib/pack-db";
 import { 已成交条件 } from "@/packs/finance/lib/invoice-list";
-import { 可开票币种, 可开票金额 } from "@/lib/project/invoice-amount";
+import { 可开票币种, 可开票金额 } from "@/lib/project-core/invoice-amount";
 import { 读算法包, 带自定义费用 } from "@/packs/finance/lib/fee-algo";
 import { 开票按金额开着, 已开票了, 原勾没填金额, 原勾没填金额话, 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import { 金额 } from "@/lib/currency";
-import { 结算动作们, 是结算动作, 结算历史文, type 结算可见 } from "@/lib/project/settle-words";
-import { 已开票撤回天数, 不能标已开票话, 不再是财务话, type 已开票格, type 已开票记录 } from "@/lib/project/invoiced-words";
+import { 结算动作们, 是结算动作, 结算历史文, type 结算可见 } from "@/lib/project-core/settle-words";
+import { 已开票撤回天数, 不能标已开票话, 不再是财务话, type 已开票格, type 已开票记录 } from "@/lib/project-core/invoiced-words";
 
 const prisma = 包库("财务");
 
 export { 已开票了, 开票按金额开着, 费用口径of } from "@/packs/finance/lib/invoiced-state";
-export { 已开票撤回天数, 不能标已开票话, 不再是财务话, 名单只限财务话, 已开票不能合并, 已开票拦合并, type 已开票格, type 已开票记录 } from "@/lib/project/invoiced-words";
+export { 已开票撤回天数, 不能标已开票话, 不再是财务话, 名单只限财务话, 已开票不能合并, 已开票拦合并, type 已开票格, type 已开票记录 } from "@/lib/project-core/invoiced-words";
 
 type 结果 = { ok: true; 变了: boolean } | { ok: false; error: string };
 

@@ -1,4 +1,4 @@
-import { 下一步有效时刻 } from "@/lib/project/next-step-time";
+import { 下一步有效时刻 } from "@/lib/project-core/next-step-time";
 
 /**
  * 客户名单的「下一步」（「本周要跟」页签和右下角圆点看它）：客户上最近一条没做的计划，和该客户名下进行中项目的下一步时间，取最早的一个。

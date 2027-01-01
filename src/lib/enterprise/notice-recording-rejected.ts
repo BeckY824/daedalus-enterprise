@@ -4,7 +4,7 @@ import { notify } from "./notify";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 稳, 带池, 叫客 } from "./notice-sources";
 import { 附言尾 } from "./reject-reason";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 /**
  * 录音加精提名被驳回（recording-star.ts 驳回提名 写成后调，T-1195）：只给提名人；自己驳回自己的、提名人已停用的不发。

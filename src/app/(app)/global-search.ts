@@ -25,7 +25,7 @@ import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
 import { 不渲染设置项 } from "@/lib/enterprise/settings-not-rendered";
 import { 全局设置命中, type 设置命中 } from "@/lib/enterprise/settings-global-search";
 import type { Prisma } from "@/generated/prisma";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 /**

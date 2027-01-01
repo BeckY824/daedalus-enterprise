@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 词们, 对得上, 沟通字段, 卡点字段, 沟通来源, 能隐藏接手前 } from "@/lib/project/detail-search";
+import { 词们, 对得上, 沟通字段, 卡点字段, 沟通来源, 能隐藏接手前 } from "@/lib/project-core/detail-search";
 
 /* 10-31 会议 1.0（U-项目-04、F-项目-18）：项目详情顶部搜索、附件块里的「来自沟通」 */
 describe("项目详情搜索", () => {

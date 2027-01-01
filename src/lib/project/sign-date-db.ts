@@ -2,7 +2,7 @@
  * 项目「签约日期」的写入口（188）：谁能填 = 能改项目合同金额的人（能管项目 + 字段权限里「商机金额」是「改」）。
  * 只企业版；不能填未来；填 / 改 / 清都写操作日志（订单阶段只许改、不许清空）。纯规则在 sign-date.ts。
  */
-import { 签约日期开着 } from "@/lib/project/sign-date-on";
+import { 签约日期开着 } from "@/lib/project-core/sign-date-on";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";

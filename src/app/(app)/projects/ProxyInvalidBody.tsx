@@ -9,7 +9,7 @@ import { Input } from "antd";
 import DictSelect from "@/components/DictSelect";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
 import { 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
-import { 原因上限 } from "@/lib/project/nodes";
+import { 原因上限 } from "@/lib/project-core/nodes";
 import ReasonWrite from "@/components/ReasonWrite";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 

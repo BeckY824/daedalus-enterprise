@@ -13,7 +13,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
-import { 是交付 } from "./stage-dict";
+import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 项目链接们 } from "./customer-detail-direct";
 
 type 谁 = { id: string; role: string };

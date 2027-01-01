@@ -17,7 +17,7 @@ import { prisma, defaultClient } from "../prisma";
 import { dayjs } from "../utils";
 import { 看全部, 恢复写 } from "../team-scope";
 import { 分段写, 分段查, 分片 } from "../sql-chunk";
-import { 项目们撤培育计划 } from "../project/nurture-plan";
+import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
 import { 系统 } from "../project/timeout";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
@@ -33,7 +33,7 @@ import { 回收站里查号, 回收站里带号的联系人, type 验好的号 }
 import { 摘联系人号 } from "./contact-number-detach";
 import { 扫描没扫成告警, 扫描扫成了 } from "../upstream-alert";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
-import { 换负责人 } from "@/lib/project/owner-write";
+import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 对象的线, 接手人对线 } from "./owner-same-line-core";
 import { 项目口 } from "@/packs/project-steps";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";

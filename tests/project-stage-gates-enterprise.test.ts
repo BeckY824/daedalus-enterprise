@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改节点, 改项目, 记项目沟通, 终止进程, 删项目, 放回公海 } from "@/lib/project/db";
 import { 判MQL } from "@/lib/project/mql";
-import { 撤培育计划, 项目们撤培育计划 } from "@/lib/project/nurture-plan";
+import { 撤培育计划, 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
 import { 恢复, 软删客户, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 改项目 as 导入改项目, 读项目 as 导入读项目 } from "@/lib/enterprise-import/project-target";
 import { 缺有效沟通还差, 记沟通阶段问题, 缺本节点沟通, 要沟通的节点 } from "@/lib/project/stage-gates";

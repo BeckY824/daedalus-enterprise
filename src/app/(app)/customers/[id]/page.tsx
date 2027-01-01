@@ -3,7 +3,7 @@ import { 客户移交两样 } from "@/lib/enterprise/handover-waiting"; import {
 import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "@/packs/project-css"; // 项目页会跳到这里显示同一套卡（T-0832）
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
-import { 后售项目们 } from "@/lib/project/after-sale"; import { 负责人显示名 } from "@/lib/pool";
+import { 后售项目们 } from "@/lib/project-core/after-sale"; import { 负责人显示名 } from "@/lib/pool";
 import { notFound, redirect } from "next/navigation";
 import { 并入去向, 并入后去处, 并入提示 } from "@/lib/enterprise/customer-merge";
 import { 本客户疑似重复 } from "@/lib/enterprise/dupe-groups";
@@ -44,7 +44,7 @@ import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db"; import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db"; import { 分段查 } from "@/lib/sql-chunk";
-import { 在推项目条件 } from "@/lib/project/active";
+import { 在推项目条件 } from "@/lib/project-core/active";
 import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的, 教练可建项目 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅, 只读能转话 } from "@/lib/enterprise/readonly-reason";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
@@ -77,9 +77,9 @@ import { 联系人分类附件数 } from "@/lib/attachments"; import { 标名片
 import { 关联客户们, 页面号码种类表, 联系人号码们, 客户的联系人们, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 页面分配方式五值, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";
-import { 企业版字典, 本套位置 } from "@/lib/project/nodes";
+import { 企业版字典, 本套位置 } from "@/lib/project-core/nodes";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 客户参与的项目 } from "@/lib/project/relate";
 import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
 import { 客户显名, 抬头节点们, 只留看得见的项目名 } from "@/lib/enterprise/customer-title";

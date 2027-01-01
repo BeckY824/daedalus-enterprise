@@ -13,7 +13,7 @@ import { 数没填签约两类 } from "@/lib/project/home-cards-db";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats"; import { 数据页批次 } from "@/packs/board/ui/overview/import-batches";
 import { 带三率 } from "@/lib/enterprise/response-rates";
 import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
-import { 批次参数, 范围含六万批 } from "@/lib/project/import-batch";
+import { 批次参数, 范围含六万批 } from "@/lib/project-core/import-batch";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import 起算小字 from "@/packs/board/ui/overview/SinceNote";
 import { ProjectNowView, ProjectPeriodView } from "@/packs/board/ui/overview/ProjectStatsView";
@@ -220,7 +220,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     );
   }
 
-  // 导入批次（11-19，lib/project/import-batch.ts）：看得到全部的人（总管理、管理员）才有这个下拉；地址栏 batch= 只认库里有的批次，别的当「全部」
+  // 导入批次（11-19，lib/project-core/import-batch.ts）：看得到全部的人（总管理、管理员）才有这个下拉；地址栏 batch= 只认库里有的批次，别的当「全部」
   const [业务, { 批, 下拉: 批次 }] = await Promise.all([getBusiness(), 数据页批次(人.全看, sp.batch)]);
   const 本位币 = 业务.currency;
   const 链批 = 批次参数(批) || undefined;

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { chartColors, palette } from "@/lib/palette";
 import { 少动 } from "@/lib/reduced-motion";
 import type { 分布条 } from "@/lib/project/review-extras";
-import { 地图数据, 地图提示, 色档们, type 地图区, type 地图要素 } from "@/lib/project/customer-map";
+import { 地图数据, 地图提示, 色档们, type 地图区, type 地图要素 } from "@/lib/project-core/customer-map";
 
 /**
  * 复盘页「客户分布 · 按国家」的世界地图（11-03 客户反馈：「要是像地图那种的呈现」）。

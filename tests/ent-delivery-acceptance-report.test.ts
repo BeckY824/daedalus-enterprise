@@ -8,8 +8,8 @@ import { afterAll, describe, it, expect, beforeEach, afterEach, vi } from "vites
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改节点 } from "@/lib/project/db";
-import { 改节点问题, 交付还差话 } from "@/lib/project/nodes";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 改节点问题, 交付还差话 } from "@/lib/project-core/nodes";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 let 乙: { id: string; name: string; role: string };

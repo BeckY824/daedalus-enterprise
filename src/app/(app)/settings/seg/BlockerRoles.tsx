@@ -8,7 +8,7 @@ import SaveButton from "@/components/SaveButton";
 import { CardSave } from "../SaveBar";
 import { 角色名, 业务角色 as 业务角色们 } from "@/lib/role-policy";
 import { 存卡点角色开关Action } from "@/app/(app)/projects/blocker-actions";
-import { type 卡点角色开关, type 卡点范围 } from "@/lib/project/blocker-rules";
+import { type 卡点角色开关, type 卡点范围 } from "@/lib/project-core/blocker-rules";
 import { 存法 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";

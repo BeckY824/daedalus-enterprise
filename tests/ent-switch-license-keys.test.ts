@@ -17,7 +17,7 @@ import { 全部key, 二阶段前已有, 现状放行新增, 新功能默认关, 
 import { 粘贴开关们 } from "@/lib/enterprise/paste-switches";
 import { 全览 } from "@/lib/switch-overview";
 import { 凭证开着 } from "@/lib/project/proof-switch";
-import { 每人选口径开着, 隐底价开着 } from "@/lib/project/settle-pick-switch";
+import { 每人选口径开着, 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
 import { 授权要写的能力 } from "@/lib/scene-packs";
 
 const 键们 = ["settle-pick", "settle-base-off", "payment-fx", "attach-usage", "home-paste-direct-write",

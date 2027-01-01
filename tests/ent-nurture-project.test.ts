@@ -21,7 +21,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { 要补潜客培育, 补潜客培育 } from "@/lib/project/nurture";
-import { 第一个节点 } from "@/lib/project/nodes";
+import { 第一个节点 } from "@/lib/project-core/nodes";
 import { 补内贸线 } from "./helpers/seed-line";
 
 let 销售: string;

@@ -7,7 +7,7 @@
 import { Button } from "antd";
 import { 其他没写好 } from "@/lib/enterprise/dict-kinds";
 import { 手填原因缺话, type 原因门槛 } from "@/lib/enterprise/reason-text";
-import { 步叫法 } from "@/lib/project/lead-verify-words";
+import { 步叫法 } from "@/lib/project-core/lead-verify-words";
 import { 缺有效沟通还差 } from "@/lib/project/stage-gates";
 import type { 验证钟步 } from "@/lib/project/lead-verify-creator";
 

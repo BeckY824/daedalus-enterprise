@@ -14,7 +14,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 同名们 } from "@/lib/project/stage-dict";
+import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 权限组织 } from "./org";
 import { 是销售角色 } from "./permissions";
 import type { 组织 } from "./org-core";

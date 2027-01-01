@@ -2,7 +2,7 @@
  * 企业版沟通记录 P3（10-31）：F-跟进-08 记沟通时顺手标卡点、F-跟进-07 沟通记录挂截图 / 录音、M-权限-09 谁能改删沟通。
  *
  * 钉的是：
- *   - 卡点（lib/project/blocker-rules.ts 沟通卡点）：没给、类型「暂无卡点」或没选 → 不生成（描述写了也不生成，11-01 答复 #5）；选了别的类型 → 生成，
+ *   - 卡点（lib/project-core/blocker-rules.ts 沟通卡点）：没给、类型「暂无卡点」或没选 → 不生成（描述写了也不生成，11-01 答复 #5）；选了别的类型 → 生成，
  *     影响没选按默认；11-19 起阻碍原因必填（没选 / 纯空格报「请选阻碍原因」）、标题和描述不再要、不写占位；坏取值报错、一行不写
  *   - 记项目沟通Action 带卡点：生成的卡点挂在这条沟通上、标题存空、显示名「类型 · 原因」；暂无 + 空描述一个卡点都不建；没选原因整条不记；客户页带的标题 / 状态 / 时长 / 参与人 / 联系人一次存好
  *   - 附件：?followUpId= 记这条的本人能传截图、录音（m4a 没类型按扩展名认），别的文件 415；同事传 403；
@@ -32,7 +32,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 记项目沟通Action, 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
 import { deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { undoProposal } from "@/app/(app)/dashboard/apply";
-import { 沟通卡点, 默认卡点默认, 缺原因话, 卡点角色键, 默认卡点角色开关 } from "@/lib/project/blocker-rules";
+import { 沟通卡点, 默认卡点默认, 缺原因话, 卡点角色键, 默认卡点角色开关 } from "@/lib/project-core/blocker-rules";
 import { 能改沟通of, 能删沟通of, 负责人能改of, 能改这条沟通, 能删沟通, 不能改沟通话, 不能删沟通话, 本人改沟通过时话 } from "@/lib/enterprise/follow-perm";
 import { 建组织 } from "@/lib/enterprise/org-core";
 import { 回收站列表 } from "@/lib/enterprise/soft-delete";

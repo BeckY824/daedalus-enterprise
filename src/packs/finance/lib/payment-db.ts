@@ -20,13 +20,13 @@ import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-st
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 能管项目, 按必填推进, 带推进 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 回款汇率列of, 到账日变了重取, 日字, 空列, type 回款汇率列 } from "@/packs/finance/lib/payment-fx-db";
 import { 回款汇率可改, 规整手填, 手填来源, 月日 } from "@/packs/finance/lib/payment-fx";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 能填结算, 是系统管理员 } from "@/lib/enterprise/permissions";
-import { 回款已确认, 已确认锁住话 } from "@/lib/project/proof-rules";
+import { 回款已确认, 已确认锁住话 } from "@/lib/project-core/proof-rules";
 import { 财务能管回款 } from "@/packs/finance/lib/proof-db";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 刚有人改过话 } from "@/lib/project/contract-card";

@@ -9,13 +9,13 @@
  */
 import { 分片 } from "@/lib/sql-chunk";
 import { 其他费用已迁出镜像 } from "@/packs/finance/lib/fee-other-mirror";
-import { 结算开着 } from "@/lib/project/settle-switch";
-import { 开票按金额开着 } from "@/lib/project/invoice-by-amount-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
+import { 开票按金额开着 } from "@/lib/project-core/invoice-by-amount-switch";
 import { 发票合计生效 } from "@/lib/project/proof-switch";
-import type { 费用扣口径 } from "@/lib/project/invoice-amount";
-import type { 开票三态 } from "@/lib/project/invoiced-words";
+import type { 费用扣口径 } from "@/lib/project-core/invoice-amount";
+import type { 开票三态 } from "@/lib/project-core/invoiced-words";
 
-export { 开票按金额键, 开票按金额开着 } from "@/lib/project/invoice-by-amount-switch";
+export { 开票按金额键, 开票按金额开着 } from "@/lib/project-core/invoice-by-amount-switch";
 
 /**
  * 已开票合计（金额第二刀 M）：行里的 invoicedAmount。有有效发票的项目（凭证开着）这一格已由 proof-db 的 改写已开票列 换成发票合计，
@@ -35,7 +35,7 @@ export const 原勾没填金额 = (p: { invoiced?: boolean | null; invoicedAmoun
 
 
 // 常量放在 invoiced-words.ts（不碰库，界面共用）；这里转出，服务端照旧从本文件取
-export { 原勾没填金额话, 开票三态们, 开票三态字, type 开票三态 } from "@/lib/project/invoiced-words";
+export { 原勾没填金额话, 开票三态们, 开票三态字, type 开票三态 } from "@/lib/project-core/invoiced-words";
 
 /**
  * 未开 / 部分 / 已开满 / 币种不同（按金额算，开票页筛选用）：

@@ -22,10 +22,10 @@ import { 项目金额遮 } from "@/lib/project/amount-mask";
 import { 公式补齐补固定 } from "@/packs/finance/lib/commission-formula-autofix";
 import { 业务角色 } from "@/lib/role-policy";
 import { 认币种, 默认币种, 金额 } from "@/lib/currency";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 读费用字段们, 财务名单键, 费用不可填角色, type 费用字段行 } from "@/packs/finance/lib/fee-algo";
 
-import { 费用值动作, 没看到话, 只能看话 } from "@/lib/project/settle-words";
+import { 费用值动作, 没看到话, 只能看话 } from "@/lib/project-core/settle-words";
 import type { 金额尺行 } from "@/lib/pack-slots";
 
 const prisma = 包库("财务");

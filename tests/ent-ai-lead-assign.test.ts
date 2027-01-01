@@ -20,7 +20,7 @@ import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { missingFields } from "@/lib/agent/proposals";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 建档不能过线索验证 } from "@/lib/project/stage-gates";
 import { 区域未填提示 } from "@/lib/enterprise/customer-region";
 import { 超时转出, 自动分配线索, 批量自动分配, 定时分出去 } from "@/app/(app)/leads/assign-actions";

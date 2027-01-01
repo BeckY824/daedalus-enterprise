@@ -1133,7 +1133,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   Project: {
     signOwnerId: {
-      写入方: ["src/lib/project/sign-owner.ts", "src/lib/enterprise-import/project-target.ts"],
+      写入方: ["src/lib/project-core/sign-owner.ts", "src/lib/enterprise-import/project-target.ts"],
       说明: "签约负责人（迁移 20261228120000，T-1487）：进订单那一刻系统写当时的负责人，划出订单清空",
     },
     poolPrevOwnerId: {

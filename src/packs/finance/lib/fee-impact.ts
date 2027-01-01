@@ -6,7 +6,7 @@
 import { 包库 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
-import { 可开票金额, type 可开票算法 } from "@/lib/project/invoice-amount";
+import { 可开票金额, type 可开票算法 } from "@/lib/project-core/invoice-amount";
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 读已存算法设置, 默认算法设置, 规整算法设置, type 算法设置, type 费用库 } from "@/packs/finance/lib/fee-algo";
 

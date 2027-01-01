@@ -15,10 +15,10 @@ import { 提成负责人, 读分配快照, 快照分配 } from "@/packs/finance/
 import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
 import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
 import { 去掉离职组员 } from "@/lib/enterprise/left-members";
-import { 公式没算出来话, 没固定原因 } from "@/lib/project/settle-words";
-import { 每人选口径开着 } from "@/lib/project/settle-pick-switch";
+import { 公式没算出来话, 没固定原因 } from "@/lib/project-core/settle-words";
+import { 每人选口径开着 } from "@/lib/project-core/settle-pick-switch";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 结算状态值, 订单金额列of } from "@/lib/project/order-amount";
 
 const prisma = 包库("财务");

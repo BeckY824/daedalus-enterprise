@@ -21,8 +21,8 @@
  */
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 去空 } from "@/lib/empty-value";
-import { 本套位置, 节点序号 } from "@/lib/project/nodes";
-import { 企业版字典, 显示节点名 } from "@/lib/project/stage-dict";
+import { 本套位置, 节点序号 } from "@/lib/project-core/nodes";
+import { 企业版字典, 显示节点名 } from "@/lib/project-core/stage-dict";
 
 /** 段与段之间的分隔符：半角竖线、两边不加空格 */
 export const 抬头分隔 = "|";

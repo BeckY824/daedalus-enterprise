@@ -1,8 +1,8 @@
 import { 规整公海属性, 是快捷, 规整排序, 默认排序 } from "@/lib/enterprise/unified-pool";
-import { 阶段们 } from "@/lib/project/stage-dict";
+import { 阶段们 } from "@/lib/project-core/stage-dict";
 import { 是跟进档 } from "@/lib/enterprise/pool-follow-filter";
 import { 是日期 } from "@/lib/custom-date-range";
-import { 读批次, 批次参数 } from "@/lib/project/import-batch";
+import { 读批次, 批次参数 } from "@/lib/project-core/import-batch";
 
 /** 公海页地址栏（page.tsx 的 searchParams）：attr 公海属性、quick 快捷按钮、sort pooled / follow / created，其余见各字段 */
 export type 公海页地址 = { keyword?: string; attr?: string; quick?: string; sort?: string; channelId?: string; page?: string; pageSize?: string;
@@ -24,7 +24,7 @@ export type 公海页地址 = { keyword?: string; attr?: string; quick?: string;
   hist?: string;
   /** 最后一条跟进时间（E-679 阶段 3）：follow 快选档（7 / 30 / 90 / over90 / over180 / none），followFrom / followTo 自定义起止日（北京日）；快选优先 */
   follow?: string; followFrom?: string; followTo?: string;
-  /** 导入批次（11-19，lib/project/import-batch.ts）：数据页「公海里还有 N 个」点进来带的；带了按项目一条一行，同项目列表 batch */
+  /** 导入批次（11-19，lib/project-core/import-batch.ts）：数据页「公海里还有 N 个」点进来带的；带了按项目一条一行，同项目列表 batch */
   batch?: string;
   /** 认领评级 A / B / C（T-1176），开关开着页面才摆 */
   grade?: string };

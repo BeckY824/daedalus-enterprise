@@ -20,14 +20,14 @@ import { defaultClient, prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 限定的我, 看全部, 只读客户 } from "@/lib/team-scope";
 import { 能往项目记沟通, 能记售后回访 } from "@/lib/project/follow-needs-project";
-import { 是交付 } from "@/lib/project/stage-dict";
+import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 看得到的客户 } from "@/lib/project/db";
 import { 本人改沟通窗口分钟, 本人改沟通过时话, 本人改沟通项目话, 本人改公海话 } from "./follow-edit-text";
 import { 全进程上下文 } from "@/lib/process-als";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 同号标题 } from "./same-number-collab";
 import type { Prisma } from "@/generated/prisma";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 export const 不能改沟通话 = "沟通记录只有管理（销售管理、市场管理、总管理）能改";
 export const 看不到客户改不了话 = "你看不到这位客户，改不了这条沟通";

@@ -32,7 +32,7 @@ import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版
 import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, type 录音给界面 } from "@/lib/enterprise/recording/rec-db";
 import { 删主题的录音文件 } from "@/lib/enterprise/recording/rec-read";
 import { 能听原声, 给人看的文字 } from "@/lib/enterprise/recording/rec";
-import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project/topic-list";
+import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project-core/topic-list";
 import { 主题办结 } from "@/packs/coach/lib/coach-topic-settle";
 
 const prisma = 包库带原始("教练");

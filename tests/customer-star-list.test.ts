@@ -1,6 +1,6 @@
 /** T-0553 客户星标：列表取数（只看点亮的、点亮的排前、下一步时间），列表 / 快路 / 上下位 / 全选 / 导出一致 */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
-import { 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null },

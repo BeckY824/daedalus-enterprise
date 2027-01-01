@@ -19,7 +19,7 @@ import { 看全部, 开票写 } from "@/lib/team-scope";
 import { 金额 } from "@/lib/currency";
 import { 已成交条件 } from "@/packs/finance/lib/invoice-list";
 import { 改可开票金额动作 } from "@/packs/finance/lib/invoiced";
-import { 可开票币种, 可开票金额, 手改原因上限, 认手改金额 } from "@/lib/project/invoice-amount";
+import { 可开票币种, 可开票金额, 手改原因上限, 认手改金额 } from "@/lib/project-core/invoice-amount";
 import { 读算法包, 带自定义费用 } from "@/packs/finance/lib/fee-algo";
 import { 开票按金额开着, 已开票了, 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import { 改写合同列 } from "@/lib/project/contracts-db";

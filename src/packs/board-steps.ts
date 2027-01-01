@@ -4,7 +4,7 @@ import { 装着 } from "./installed";
 import { 复盘点阵of } from "@/packs/board/lib/review-tabs-db";
 import { 看板三态点 } from "@/packs/board/lib/board-tri-dots";
 import { 生成项目复盘卡, type 复盘结果 } from "@/packs/board/lib/review-card";
-import { 算点阵 } from "@/lib/project/follow-dots";
+import { 算点阵 } from "@/lib/project-core/follow-dots";
 import type { 包名 } from "@/lib/pack-slots";
 
 export type { 复盘结果 };

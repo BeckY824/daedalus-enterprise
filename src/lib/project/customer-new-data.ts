@@ -1,6 +1,6 @@
 /** 客户页「新增项目」弹窗要的只读数据（从 customers/[id]/project-actions.ts 抽出，动作仍在那边） */
-import { 后售客户们 } from "@/lib/project/after-sale";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 后售客户们 } from "@/lib/project-core/after-sale";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 可记沟通项目们 } from "@/lib/project/follow-needs-project";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";

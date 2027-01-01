@@ -8,7 +8,7 @@
  *
  * 引用联系人的写法对方还没确认：要换只改 引用联系人 这一个函数（显示姓名、姓名像人名 是它用的零件），调用方都只认它
  */
-import { 阶段与进程, 团队版字典, type 阶段字典 } from "./stage-dict";
+import { 阶段与进程, 团队版字典, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import { 项目区域, 读产品需求 } from "./profile-rules";
 import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 

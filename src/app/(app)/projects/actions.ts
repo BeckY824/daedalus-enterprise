@@ -2,7 +2,7 @@
 
 /**
  * 团队版项目模式 1a 的写（2026-10-23，D-31）。开关关着时每个动作都直接拦，一行不写。
- * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
+ * 规矩在 lib/project-core/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
 import { 自己负责的项目 } from "@/lib/enterprise/own-project-follow";
 import { 二次新建挡号码, 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
@@ -27,7 +27,7 @@ import { recordAudit } from "@/lib/audit";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 空值符 } from "@/lib/empty-value";
 import { 不算沟通的类型, type 沟通附件 } from "@/lib/enterprise/tri-state-quota";
-import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { beijingDay } from "@/lib/business-clock";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 不在了 } from "@/lib/not-there";
@@ -40,7 +40,7 @@ import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
-import { 登记接着建, 记已判负责人, 记会分出去, 记联系人带号, 记接着号们, 记接着联系人名们 } from "@/lib/project/hook";
+import { 登记接着建, 记已判负责人, 记会分出去, 记联系人带号, 记接着号们, 记接着联系人名们 } from "@/lib/project-core/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止, 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 记卡记号, 记分配完, 带分配 } from "@/lib/enterprise/ai-card-once";
@@ -57,7 +57,7 @@ import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
-import { 改沟通的下一步, 设出下一步的沟通, type 下一步痕 } from "@/lib/project/follow-next-step-write";
+import { 改沟通的下一步, 设出下一步的沟通, type 下一步痕 } from "@/lib/project-core/follow-next-step-write";
 import { 项目动作口, type 结算填入, type 判定选择 } from "@/packs/project-actions";
 import { 项目口 } from "@/packs/project-steps";
 import { 切金额待核 } from "@/lib/project/amount-pending";
@@ -66,7 +66,7 @@ import { 说撞车 } from "@/lib/project/edit-seen-db";
 import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 申请入组, 批入组申请, 撤回入组申请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
 import { 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
 import { 冷项目新口径开着 } from "@/lib/enterprise/cold-days";
-import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff"; import { 回复留痕 } from "@/lib/project/reply-audit";
+import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff"; import { 回复留痕 } from "@/lib/project-core/reply-audit";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 规则表of, type 看到的规则 } from "@/lib/project/org-rules-merge"; import { 合着存组织规则, 试算组织规则 } from "@/lib/project/org-rules-save";
 import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
@@ -92,9 +92,9 @@ import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node
 import { 超时回收日, 超时起点, 节点超时天数, 计时起点, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 项目按必填走, 节点推进管, 按必填走, 是占位值, 还差 as 必填还差, 必填叫法 } from "@/lib/project/required";
 import { 是导入项目 } from "@/lib/project/imported-db";
-import { 字典of, 是交付 } from "@/lib/project/stage-dict";
+import { 字典of, 是交付 } from "@/lib/project-core/stage-dict";
 import type { 回收预演底子 } from "@/lib/enterprise/recycle-text";
-import { 要写原因, 改节点问题, 本套位置, 节点序号, 是往前推, 下一步, type 位置 } from "@/lib/project/nodes"; import { 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 要写原因, 改节点问题, 本套位置, 节点序号, 是往前推, 下一步, type 位置 } from "@/lib/project-core/nodes"; import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 记必填拦截, 认入口 } from "@/lib/project/required-block"; import { 计整次 } from "@/lib/project/step-timing";
 import { 企业版推进关, 缺本节点沟通 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
@@ -118,7 +118,7 @@ import { 合无效原因 } from "@/lib/project/end-reason";
 import { 挂项目单 } from "@/lib/project/handover";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
-import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
+import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project-core/blocker-rules";
 import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue"; import { 备没联系上, 读没联系上, type 没联系上入参 } from "@/lib/enterprise/no-reach-save"; import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow"; import { 只有原文话 } from "@/lib/follow-attach-kind"; import { 带号记沟通 } from "@/lib/enterprise/submit-follow";
@@ -1491,7 +1491,7 @@ export async function 预览客户回收(改: 规则改动) {
 
 /**
  * 在项目上记一条沟通（项目详情「记一条」）。下一步做什么必填一句话；开了超时回收的线索 / 商机阶段还要带下一步时间。
- * 10-31 F-跟进-08：可顺带一个卡点（类型「暂无」就不生成；11-19 起选了类型阻碍原因必填，lib/project/blocker-rules.ts 沟通卡点）。
+ * 10-31 F-跟进-08：可顺带一个卡点（类型「暂无」就不生成；11-19 起选了类型阻碍原因必填，lib/project-core/blocker-rules.ts 沟通卡点）。
  * 卡点先验好再记沟通；沟通记上了、卡点没发成（比如没有发卡点的权限）不回滚沟通，回一句 卡点没发 给界面提示
  */
 /**

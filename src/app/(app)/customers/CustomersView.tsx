@@ -79,7 +79,7 @@ import { useViewAs, 看别人时收 } from "@/components/ViewAsContext"; import 
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 归档档位们 } from "@/lib/enterprise/archive-tier";
 import { 三态筛选值们, 三态标字, 三态标说明, 三态显示名, 进公海理由显示, type 三态标 } from "@/lib/enterprise/tri-state-label";
-import { 字典of, 阶段们, 后售培育名, type 阶段, type 出口叫法改动 } from "@/lib/project/stage-dict";
+import { 字典of, 阶段们, 后售培育名, type 阶段, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
 import type { 客户项目概况 } from "@/lib/project/customer-list-projects";
 import { 电话列宽, 电话判断宽 } from "@/lib/phone-col-width";
 import { 最近跟进格 } from "./LastFollowCell";

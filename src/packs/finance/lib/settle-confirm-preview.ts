@@ -16,9 +16,9 @@ import { 算固定 } from "@/packs/finance/lib/commission-db";
 import { 全部费用看得到, 我看得到的费用字段集 } from "@/packs/finance/lib/fee-values";
 import { 确认汇率门 } from "@/packs/finance/lib/order-fx-db";
 import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
-import { 每人选口径开着 } from "@/lib/project/settle-pick-switch";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
-import { 确认会固定话, 确认不固定话, 提成设置刚改过话, 汇率刚改过话 } from "@/lib/project/settle-words";
+import { 每人选口径开着 } from "@/lib/project-core/settle-pick-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
+import { 确认会固定话, 确认不固定话, 提成设置刚改过话, 汇率刚改过话 } from "@/lib/project-core/settle-words";
 
 export type 确认后提成 = { 会固定: boolean; 话: string; 核对码?: string };
 type 看得到集 = ReadonlySet<string> | undefined;

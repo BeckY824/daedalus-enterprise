@@ -21,7 +21,7 @@ import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 取项目合同金额 } from "@/lib/project/contracts";
+import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 还能开of } from "@/packs/finance/lib/board/invoice-room";

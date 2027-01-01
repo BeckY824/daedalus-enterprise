@@ -17,7 +17,7 @@ import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 计划可选项目 } from "@/app/(app)/dashboard/plan-target-actions";
 import { 默认落点项目, 写项目下一步 } from "@/lib/agent/plan-to-project";
 import { readFileSync } from "node:fs";
-import { 下一步文字上限 } from "@/lib/project/project-fields";
+import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { 解析相对日期 } from "@/lib/agent/plan-relative-date";
 import { 北京日 } from "./helpers/beijing-date";
 import { buildProposal, type Proposal } from "@/lib/agent/proposals";

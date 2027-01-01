@@ -47,7 +47,7 @@ import { 无负责人占位名 } from "../pool";
 import { 导入落暂停话 } from "../enterprise/receive-pause";
 import { 旧分配方式转五值 } from "../enterprise/dict-kinds";
 import { 拆多人, 进备注, 输单, 对客户类型, 客户类型留空, 客户类型未定, 客户类型等级, 值说法, 说明键, 规则对负责人, type 成员 } from "./mapping";
-import { 第一个节点, 是结局 } from "../project/nodes";
+import { 第一个节点, 是结局 } from "@/lib/project-core/nodes";
 import { 结局默认节点, 节点所在阶段 } from "./project-values";
 import { 规整地址, 简称上限, 性别们, 爱好上限, 联系人地址上限, 认生日, 是国内, 国内叫法, type 客户地址 } from "../enterprise/customer-v2";
 import { 没国家认得出, 国内地名级别 } from "../enterprise/cn-place";

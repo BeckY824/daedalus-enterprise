@@ -15,7 +15,7 @@ import { 读离职交接批 } from "@/lib/enterprise/offboard-trace";
 import { notify } from "@/lib/enterprise/notify";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
-import { 同名们 } from "@/lib/project/stage-dict";
+import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 方案敲定老单, 方案敲定老单们 } from "@/packs/finance/lib/board/order-age-db";
@@ -26,7 +26,7 @@ import { 打得开项目, 打得开的 } from "@/lib/project/finance-board/visib
 import { 建议价落点, 汇率链 } from "@/lib/project/finance-board/price-words";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { 是币种, 默认币种 } from "@/lib/currency";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 
 const prisma = 包库("财务");

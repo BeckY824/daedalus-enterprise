@@ -18,7 +18,7 @@
  * 选项来自企业字典 projCustRole / projContactRole / projStance（设置里改、能停用）：新选的得是启用着的，已经存着、后来停用的
  * 不动就留着（同 改项目画像）。字典校验要读库，放在事务外
  */
-import { 后售项目们 } from "./after-sale"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 后售项目们 } from "@/lib/project-core/after-sale"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
@@ -30,7 +30,7 @@ import { 读产品需求 as 读多选, 存产品需求 as 存多选 } from "./pr
 import { 客户显名, 引用联系人, 短号, 概览名称 } from "./relate-names";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 显名列 } from "@/lib/enterprise/customer-title";
-import type { 阶段字典 } from "./stage-dict";
+import type { 阶段字典 } from "@/lib/project-core/stage-dict";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只看换话 } from "@/lib/enterprise/permissions";
 

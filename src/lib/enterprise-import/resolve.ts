@@ -22,7 +22,7 @@ import { 来源名, 实体名, type 来源, type 实体, type 映射, type 待�
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的 } from "./nurture-rows";
 import { 导入不换项目客户话, 是项目, 订单金额锁住, 跳过位置格 } from "./project-target";
-import { 导入订单金额已锁话 } from "../project/settle-words";
+import { 导入订单金额已锁话 } from "@/lib/project-core/settle-words";
 import { 导入移交没了结话 } from "../enterprise/transfer-recheck";
 import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";

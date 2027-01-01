@@ -11,7 +11,7 @@
  *   卡点到期日不提醒：界面上看不到这个日期，也和「不设解决时限」的定稿冲突
  *   已删的经 加上限定 自动滤掉；停用的人不收。企业版项目模式是锁死开着的（企业版锁定），这里不用再看
  *
- * F-062（E-792）：项目下一步这一档从 08:30 起扫，到「下一步有效时刻」才发（老数据北京 00:00 = 08:30，设了 15:00 就 15:00，lib/project/next-step-time.ts）；
+ * F-062（E-792）：项目下一步这一档从 08:30 起扫，到「下一步有效时刻」才发（老数据北京 00:00 = 08:30，设了 15:00 就 15:00，lib/project-core/next-step-time.ts）；
  *   跟进计划和逾期两档仍 09:00 起，08:30–09:00 的扫不挪水位。去重键不变。
  * 什么时候：每天北京 09:00 起，钟每 5 分钟扫一遍。起得晚当天照样补；白天才改成今天到期的，下一遍提醒。
  * 平时只认「到期日 == 今天」和「到期日 == 昨天」：更早的历史逾期不补发，头一次上线不会轰炸。
@@ -41,8 +41,8 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { calendarDay } from "@/lib/schedule-date";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
 import { 通知文字打码, 通知里的项目名, 下一步有话 } from "./notice-mask";

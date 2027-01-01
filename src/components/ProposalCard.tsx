@@ -3,8 +3,8 @@
 import { 去价链 } from "@/packs/price-cards"; import { 提醒未计入 } from "@/components/NotCountedTag";
 import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
-import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
-import { 选择器取值 } from "@/lib/project/next-step-time";
+import { 下一步选择器属性 } from "@/lib/project-core/next-step-picker";
+import { 选择器取值 } from "@/lib/project-core/next-step-time";
 import DatePicker, { PastDatePicker } from "@/components/BusinessDatePicker";
 import OptionInput from "@/components/OptionInput";
 import Shortcut from "./Shortcut"; import AssignReplyHint from "./AssignReplyHint";
@@ -56,14 +56,14 @@ import { useMotionTheme } from "@/components/MotionTheme";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
 import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
 import { useSameLineOwner } from "@/app/(app)/customers/use-same-line-owner";
-import { 企业版字典, 显示节点名 } from "@/lib/project/stage-dict";
+import { 企业版字典, 显示节点名 } from "@/lib/project-core/stage-dict";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 钟点注 } from "@/lib/agent/plan-clock-note";
 import { 是项目卡, 不可撤销, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 落印行们 } from "@/lib/agent/seal-lines";
 // 回执里的「撤不掉怎么办」说明：只在补画像回执出来后才画，那一串文案不进首页首屏 JS（速度闸门 A，PR #596）
 const ProfileUndoHint = dynamic(() => import("@/components/ProfileUndoHint").catch(() => ({ default: () => null })));
-import { 画像入口名 } from "@/lib/project/profile-entry-name";
+import { 画像入口名 } from "@/lib/project-core/profile-entry-name";
 import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
 import dynamic from "next/dynamic";
 import { 新线索来源, 新线索要下一步, 新线索企业, 新线索取数 } from "@/components/new-lead-context";

@@ -28,7 +28,7 @@ import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 读项目列表 } from "@/lib/project/list";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { dayjs } from "@/lib/utils";
 import { setSetting } from "@/lib/settings";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";

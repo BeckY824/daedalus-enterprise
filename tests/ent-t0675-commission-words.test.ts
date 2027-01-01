@@ -1,12 +1,12 @@
 /**
  * T-0675（T-0497 跟进）：开态提成卡文案。
- *   一、「谁能配每人提成比例」只在 lib/project/commission-rate-words.ts 一处定（T-0697 放开财务时只改那里）
+ *   一、「谁能配每人提成比例」只在 lib/project-core/commission-rate-words.ts 一处定（T-0697 放开财务时只改那里）
  *   二、固定行说明自己不带括号（卡上外面已包一层「（…）」，不出双层括号）
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { 固定行说明 } from "@/packs/finance/lib/commission";
-import { 谁能配比例, 待配比例话, 只有谁能改话 } from "@/lib/project/commission-rate-words";
+import { 谁能配比例, 待配比例话, 只有谁能改话 } from "@/lib/project-core/commission-rate-words";
 
 const 底价实际 = { 成交金额: 200000, 项目底价: 100000, 项目溢价: 100000, 底价提成: 2000, 溢价提成: 30000, 合计: 32000, 比例: { 底价比例: 2, 溢价比例: 30 }, 固定于: "x" };
 

@@ -7,7 +7,7 @@
  *
  * 落库前把卡按库里此刻的样子再核一遍：项目进程、验证走到哪步变了就不写（卡是几分钟前按旧样子出的）。
  */
-import { 步叫法 } from "@/lib/project/lead-verify-words";
+import { 步叫法 } from "@/lib/project-core/lead-verify-words";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 留痕带号 } from "@/lib/enterprise/ai-card-once";
@@ -16,14 +16,14 @@ import { 看全部, 只读客户, 只读话 } from "@/lib/team-scope";
 import { 选的人删了 } from "@/lib/enterprise/follow-contact-gate";
 import { 客户卡转走话, 项目卡转走话, 撤销转走话, 签出卡负责 } from "@/lib/enterprise/own-project-follow";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 字典of, 本套位置 } from "@/lib/project/nodes";
+import { 字典of, 本套位置 } from "@/lib/project-core/nodes";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 在潜客培育, 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
-import { 自动推进话of } from "@/lib/project/auto-advance-text";
+import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
 import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
-import { 默认进程类型 } from "@/lib/project/process-note-words";
+import { 默认进程类型 } from "@/lib/project-core/process-note-words";
 import { 记成进程提示, 缺联系人of, 进程正文, 卡上附带 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 无效要附件话, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { 读落笔底子, 画像落笔, 读现值, 同值 } from "@/lib/project/profile-suggest";
@@ -31,7 +31,7 @@ import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 带事务内留痕 } from "@/lib/project/profile";
 import { 沟通落笔钩子, 自动记号, 确认记号 } from "@/lib/project/follow-autofill-mark";
 import { 取撤销现况, 取改过说明 } from "@/lib/project/profile-receipts";
-import { 推进状态话, 推进下一步, 项目管不了话, 合一句 } from "@/lib/project/profile-undo-hint";
+import { 推进状态话, 推进下一步, 项目管不了话, 合一句 } from "@/lib/project-core/profile-undo-hint";
 import { 合同锁列, 合同锁着 } from "@/lib/project/node-back";
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";

@@ -1,8 +1,8 @@
-/** 可开票金额纯函数（E-628，lib/project/invoice-amount.ts）和历史变更里的手改 / 勾的文字（packs/finance/lib/invoiced.ts 已开票历史文）。数据都是编的 */
+/** 可开票金额纯函数（E-628，lib/project-core/invoice-amount.ts）和历史变更里的手改 / 勾的文字（packs/finance/lib/invoiced.ts 已开票历史文）。数据都是编的 */
 import { describe, it, expect } from "vitest";
-import { 可开票金额, 可开票币种, 认手改金额 } from "@/lib/project/invoice-amount";
+import { 可开票金额, 可开票币种, 认手改金额 } from "@/lib/project-core/invoice-amount";
 import { 已开票历史文, 改可开票金额动作, 已开票动作们 } from "@/packs/finance/lib/invoiced";
-import { 钱格改动 } from "@/lib/project/inline-edit";
+import { 钱格改动 } from "@/lib/project-core/inline-edit";
 
 const 底 = { contractAmount: null, brokerFee: null, otherFee: null, invoiceAmountOverride: null };
 

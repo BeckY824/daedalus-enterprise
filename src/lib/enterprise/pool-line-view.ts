@@ -13,7 +13,7 @@ import { 公海按线开关key } from "./pool-by-line-switch";
 import { 在公海的客户们 } from "./phone-mask";
 import type { 谁 } from "./permissions";
 import { 分段查 } from "../sql-chunk";
-import { 项目不在公海 } from "../project/pool-cond";
+import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 看全部, 组员的客户 } from "../team-scope";
 
 /** 别线公海客户上的事项 / 沟通正文，行要留着（条数对得上）时正文位置写这句 */

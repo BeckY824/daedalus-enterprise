@@ -41,7 +41,7 @@ import { 合项目 } from "@/lib/plans-project-light";
 import { 数角标, 数提醒, 照数 } from "@/lib/reminders-db";
 import { 今天要跟句 } from "@/lib/follow-sentence";
 import { 北京今天零点 } from "@/lib/roster-week";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 const 现在 = new Date(1_700_000_000_000); // 北京 06:13（早于 08:30）
 const 零点 = 北京今天零点(现在);

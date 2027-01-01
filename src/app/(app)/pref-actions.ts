@@ -7,9 +7,9 @@ import { 不在了 } from "@/lib/not-there";
 import { 读偏好文, 验偏好, type 偏好值 } from "@/lib/user-pref";
 import { 是胶囊页, type 胶囊, type 胶囊操作, type 胶囊页 } from "@/lib/quick-chips";
 import { 写账号偏好, 改账号常用, 首次带上 } from "@/lib/user-pref-db";
-import { 改想法偏好 } from "@/lib/project/ideas-pref";
+import { 改想法偏好 } from "@/lib/project-core/ideas-pref";
 import { getBusiness } from "@/lib/business";
-import { 开关类别, 想法类别, 是想法键, 记看过, type 想法类 } from "@/lib/project/ideas-rules";
+import { 开关类别, 想法类别, 是想法键, 记看过, type 想法类 } from "@/lib/project-core/ideas-rules";
 
 /**
  * 存自己的一项界面偏好（T-0289，UserPref 的写入口都在本文件）。存谁的只认会话，不收编号；切换视图时拒。

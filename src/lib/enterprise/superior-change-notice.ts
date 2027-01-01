@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 字典of } from "@/lib/project/nodes";
+import { 字典of } from "@/lib/project-core/nodes";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 权限组织 } from "./org";
 import { 直属上级of } from "./org-core";

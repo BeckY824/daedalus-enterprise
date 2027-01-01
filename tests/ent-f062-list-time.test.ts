@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表 } from "@/lib/project/list";
-import { 北京墙钟转时刻 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻 } from "@/lib/project-core/time-fields";
 import { beijingDay } from "@/lib/business-clock";
 
 afterAll(async () => { await prisma.$disconnect(); });

@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Button, DatePicker } from "antd";
 import { dayjs, fmtDateTime } from "@/lib/utils";
 import { 截止说法, 已过期 } from "@/lib/deadline";
-import { 选择器取值 } from "@/lib/project/next-step-time";
-import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
+import { 选择器取值 } from "@/lib/project-core/next-step-time";
+import { 下一步选择器属性 } from "@/lib/project-core/next-step-picker";
 import { 空值符 } from "@/lib/empty-value";
 
 export type 改下一步结果 = { ok: true } | { ok: false; error: string };

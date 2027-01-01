@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 新功能开着, 能力表, 现状放行新增, 二阶段前已有 } from "@/lib/capability";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import {
   订单展示金额, 订单展示金额含来源, 合计金额, 订单金额列, 订单金额列of, 合计金额列, 合计金额列of,
   订单取合同条件, 订单不取合同条件, 订单取结算条件, 订单取合同条件of, 订单不取合同条件of, 展示外币条件, 按展示金额分组, 按展示金额分组含待核, 展示币种SQL, 展示金额SQL,
@@ -264,8 +264,8 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/packs/finance/lib/fee-algo.ts": "1217A-187：可开票算法的取数，合同金额只是交给唯一出口 可开票金额() 的入参类型，不展示、不合计",
     "src/packs/finance/lib/fee-card.ts": "1217A-196：总览卡费用卡，把这一行的合同金额等原样交给唯一出口 可开票金额() 算币种不同项数，不展示、不合计",
     "src/packs/finance/lib/invoice-list.ts": "D：财务页取数，加结算 / 已开票金额 / 开票%",
-    "src/lib/project/contracts.ts": "多合同纯计算（金额第二刀 A 单）：读 contractAmount 只是「项目上那一格」的退路类型，合计在这里算，不是展示金额分支",
-    "src/lib/project/contracts-sql.ts": "多合同 SQL 孪生（金额第二刀 G 单）：取带合同行的项目时 select 项目上那一格做合计的退路 / 展示金额的列，合计本身走 contracts.ts 合计合同 + order-amount 订单展示金额含来源",
+    "src/lib/project-core/contracts.ts": "多合同纯计算（金额第二刀 A 单）：读 contractAmount 只是「项目上那一格」的退路类型，合计在这里算，不是展示金额分支",
+    "src/lib/project-core/contracts-sql.ts": "多合同 SQL 孪生（金额第二刀 G 单）：取带合同行的项目时 select 项目上那一格做合计的退路 / 展示金额的列，合计本身走 contracts.ts 合计合同 + order-amount 订单展示金额含来源",
     "src/packs/finance/lib/finance-required-db.ts": "推进必填财务项（T-0573）：读合同金额只作回款收齐的分母（回款比），不做展示 / 合计",
     "src/packs/finance/lib/proof-number.ts": "发票号归组（proof-db 超行拆出）：读的是发票表的金额（amount: true），不读合同金额",
     "src/packs/finance/lib/proof-db.ts": "发票、回款凭证、财务确认（金额第二刀 B1 单）：读的是发票表的金额（amount: true）和项目上手填的已开票金额，不读合同金额做展示 / 合计",
@@ -276,7 +276,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise-import/contract-cell-skip.ts": "导入跳过合同金额格（金额第二刀 H 单）：写入侧判断，不是展示金额",
     "src/packs/finance/ui/projects/id/finance/ContractExtraCard.tsx": "写入：合同金额是 0 的已签单从卡上补成正数，只提交、不展示（T-1056）",
     "src/lib/project/contracts-db.ts": "多合同取数（金额第二刀 A 单）：统一取合同金额的函数本身（改写合同列 / 合同金额们of），读项目上那一格做退路、带入计数按它数",
-    "src/lib/project/invoice-amount.ts": "不改：可开票金额按合同金额算（开票口径，和展示金额无关）",
+    "src/lib/project-core/invoice-amount.ts": "不改：可开票金额按合同金额算（开票口径，和展示金额无关）",
     "src/packs/finance/lib/other-fee-migrate.ts": "不改：迁移空跑只为算迁后可开票金额会不会变，读合同金额按开票口径，不做展示或合计（T-0499）",
     "src/packs/finance/lib/fee-impact.ts": "不改：改算法前算影响个数，按合同金额走同一个 可开票金额()（开票口径，不是展示金额）",
     "src/packs/finance/lib/invoice-closed.ts": "不改：财务管理关着时可开票金额由服务端按旧算式给，开票口径（1217A-211）",
@@ -289,7 +289,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise-import/clean.ts": "C：导入清洗",
     "src/lib/enterprise-import/mapping.ts": "C：导入列映射",
     "src/lib/project/profile-rules.ts": "C：项目资料字段规则（写）",
-    "src/lib/project/inline-edit.ts": "C：就地改（写）",
+    "src/lib/project-core/inline-edit.ts": "C：就地改（写）",
     "src/lib/project/db.ts": "C：改项目字段的服务端（写），订单阶段预计成交金额只读在这里拦",
     "src/lib/project/required.ts": "不改：必填「金额」发生在赢单前（拆单第 3 节）",
     "src/lib/project/payment-sum.ts": "从 review-extras.ts 原样搬来（T-1706丁），不改（B 单核过）：复盘待办的回款判断，按合同金额算应收（回款口径），不是展示金额；第二刀回款凭证再议",
@@ -309,7 +309,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise/merge-request.ts": "误中：项目回款（entProjectPayment）的 amount，不是项目金额",
     "src/lib/agent/project-tools.ts": "误中：项目回款的 amount",
     "src/lib/enterprise-import/apply.ts": "C：导入写入侧；这里命中的 amount: true 是商机预览读数，不是展示金额",
-    "src/lib/project/edit-seen.ts": "编辑项目防互相盖掉（T-1222）：合同金额只列进连格组、按原值比对有没有被别人改过（撞车提示里回的也是这一格原值），不取项目金额做展示或合计",
+    "src/lib/project-core/edit-seen.ts": "编辑项目防互相盖掉（T-1222）：合同金额只列进连格组、按原值比对有没有被别人改过（撞车提示里回的也是这一格原值），不取项目金额做展示或合计",
     "src/packs/finance/lib/recon-import.ts": "核对表导入（T-0576）：读合同金额只作写前校验和核对有没有人改过，不展示、不合计",
     "src/packs/finance/lib/recon-steps.ts": "核对表写入、撤回（T-0576）：改合同金额的写入口、快照和日志，不合计",
     "src/lib/project/amount-mask.ts": "遮金额（E-1266）：只把金额 / 合同金额 / 结算各列在读出来的行上清零，不取数、不做展示（并车 1213-t2）",

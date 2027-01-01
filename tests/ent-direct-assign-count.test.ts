@@ -33,7 +33,7 @@ import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
-import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 afterAll(() => prisma.$disconnect());
 

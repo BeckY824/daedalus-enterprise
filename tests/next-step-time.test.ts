@@ -3,7 +3,7 @@
  * （vitest 把 TZ 钉成 Asia/Shanghai，所以在用例里改 process.env.TZ）。
  */
 import { describe, it, expect, afterAll } from "vitest";
-import { 下一步有效时刻, 下一步墙钟, 解析下一步时间 } from "@/lib/project/next-step-time";
+import { 下一步有效时刻, 下一步墙钟, 解析下一步时间 } from "@/lib/project-core/next-step-time";
 import { 截止说法, 已过期 } from "@/lib/deadline";
 import { dayjs } from "@/lib/utils";
 import { 规整沟通 } from "@/lib/project/wizard";

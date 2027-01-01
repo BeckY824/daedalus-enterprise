@@ -8,7 +8,7 @@ import { Fragment } from "react";
 import { Select } from "antd";
 import AmountInput, { 金额框挡住话, 金额认不出 } from "@/components/AmountInput";
 import { 币种选项 } from "@/lib/currency";
-import { 钱格改动, type 钱格值 } from "@/lib/project/inline-edit";
+import { 钱格改动, type 钱格值 } from "@/lib/project-core/inline-edit";
 import type { 编辑器参数 } from "./ProjectInlineField";
 
 /**

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSaved, 存记 } from "@/lib/settings-draft";
-import { 只有总管理能改话 } from "@/lib/project/commission-rate-words";
+import { 只有总管理能改话 } from "@/lib/project-core/commission-rate-words";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card } from "antd";
@@ -11,8 +11,8 @@ import { 改提成比例 } from "@/packs/finance/ui/projects/commission-actions"
 import { 提成范围们, type 三套提成比例, type 三套提成提交, type 提成范围 } from "@/packs/finance/lib/commission";
 import { 存法 } from "@/app/(app)/settings/seg/project-shared";
 import RateInput from "@/app/(app)/settings/seg/RateInput";
-import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
-import { 原底价名 } from "@/lib/project/settle-names";
+import { 比例格问题, type 比例格 } from "@/lib/project-core/rate-input";
+import { 原底价名 } from "@/lib/project-core/settle-names";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 
@@ -39,7 +39,7 @@ export default function RatesCard({
   比例, 能改, 忙, 存, 底价叫 = 原底价名,
 }: {
   比例: 三套提成比例; 能改: boolean; 忙: boolean; 存: 存法;
-  /** 底价叫：「财务管理」开着叫结算底价，关着仍是项目底价（lib/project/settle-names.ts 一处定） */
+  /** 底价叫：「财务管理」开着叫结算底价，关着仍是项目底价（lib/project-core/settle-names.ts 一处定） */
   底价叫?: string;
 }) {
   const [草稿, set草稿] = useState<草稿比例>({});

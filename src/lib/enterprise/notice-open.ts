@@ -6,7 +6,7 @@ import { 仅项目客户们 } from "./project-only-customers";
 import { 以谁的身份 } from "./visibility";
 import { notify } from "./notify";
 import { 成立后的客户 } from "./share-confirm";
-import { 项目在公海 } from "@/lib/project/pool-cond";
+import { 项目在公海 } from "@/lib/project-core/pool-cond";
 
 /** 这几个人里谁打得开这个链接。只判项目页、客户页，别的链接原样给；没判成当打不开 */
 export async function 打得开链接的(人们: readonly string[], link: string): Promise<Set<string>> {

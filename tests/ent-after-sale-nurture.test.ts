@@ -25,10 +25,10 @@ import { setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 仅记录用来源 } from "@/lib/project/system-created";
-import { 企业版字典, 团队版字典, 阶段与进程, 显示节点名, 后售培育名 } from "@/lib/project/stage-dict";
+import { 企业版字典, 团队版字典, 阶段与进程, 显示节点名, 后售培育名 } from "@/lib/project-core/stage-dict";
 import {
   老项目算后售, 判后售, 后售客户们, 后售项目们, 后售条件, 潜客不含后售条件, 停在潜客培育, 是停在潜客培育, 交付结清的项目,
-} from "@/lib/project/after-sale";
+} from "@/lib/project-core/after-sale";
 
 let 我: string, 同事: string, 客户: string, 别的客户: string;
 let 序 = 0;
@@ -201,7 +201,7 @@ describe("按库判（批量 + 条件版，两条路说同一句话）", () => {
 
   it("T-0570 售后回访那把尺不放宽：客户名下只有订单在途时，交付结清的项目列表是空的", async () => {
     await 建({ phase: "订单", node: "生产备货" });
-    const { 客户名下交付结清 } = await import("@/lib/project/after-sale");
+    const { 客户名下交付结清 } = await import("@/lib/project-core/after-sale");
     expect(await 客户名下交付结清(客户)).toEqual([]);
   });
 

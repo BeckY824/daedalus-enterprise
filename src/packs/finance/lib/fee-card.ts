@@ -7,7 +7,7 @@ import { 读项目费用, type 项目费用格 } from "@/packs/finance/lib/fee-v
 import { 读承接联系人, type 承接联系人读 } from "@/lib/project/broker-contact";
 import type { 算法包 } from "@/packs/finance/lib/fee-algo";
 import { 算式文字 } from "@/packs/finance/lib/fee-formula";
-import { 可开票金额, type 可开票底子 } from "@/lib/project/invoice-amount";
+import { 可开票金额, type 可开票底子 } from "@/lib/project-core/invoice-amount";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import type { 谁 } from "@/lib/enterprise/permissions";
 

@@ -8,7 +8,7 @@ import { 口径, 发票合计生效 } from "@/lib/project/proof-switch";
 import { 开票分母含算法 } from "@/packs/finance/lib/fee-algo";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import { 开票超可开票话 } from "@/packs/finance/lib/settle-view";
-import { 已开票合计of, 超可开票, type 已开票合计结果 } from "@/lib/project/proof-rules";
+import { 已开票合计of, 超可开票, type 已开票合计结果 } from "@/lib/project-core/proof-rules";
 
 const prisma = 包库("财务");
 

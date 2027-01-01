@@ -26,7 +26,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 超时转扫一遍 } from "@/lib/enterprise/reply-overdue";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";
-import { 合计合同 } from "@/lib/project/contracts";
+import { 合计合同 } from "@/lib/project-core/contracts";
 import { 数角标 } from "@/lib/reminders-db";
 import { prisma } from "@/lib/prisma";
 import { TOOLS } from "@/lib/agent/tools";

@@ -20,7 +20,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";
 import { 确认回款, 建发票, 改发票, 作废发票 } from "@/packs/finance/lib/proof-db";
 import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
-import { 自动对申请 } from "@/lib/project/proof-rules";
+import { 自动对申请 } from "@/lib/project-core/proof-rules";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 存付款阶段 } from "@/packs/finance/lib/board/stage-db";
 

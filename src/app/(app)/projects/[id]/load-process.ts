@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { dayjs, fmtMonthDay } from "@/lib/utils";
 import { 读项目进程, 读项目进程批, 数项目进程批, type 进程范围 } from "@/lib/project/process-note";
-import type { 进程行 } from "@/lib/project/process-note-words";
+import type { 进程行 } from "@/lib/project-core/process-note-words";
 import type { SessionUser } from "@/lib/auth";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";

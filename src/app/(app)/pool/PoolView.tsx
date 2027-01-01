@@ -96,7 +96,7 @@ type Props = {
     hist?: string;
     /** 最后一条跟进时间（E-679 阶段 3）：follow 快选档，followFrom / followTo 自定义起止日（北京日）；两种写法互不叠加 */
     follow?: string; followFrom?: string; followTo?: string;
-    /** 导入批次（11-19，lib/project/import-batch.ts）：数据页点进来带的；不进筛选栏，页头挂一枚能关掉的标签 */
+    /** 导入批次（11-19，lib/project-core/import-batch.ts）：数据页点进来带的；不进筛选栏，页头挂一枚能关掉的标签 */
     batch?: string;
     /**
      * open=1 只看没结局的、onlyNew=1 按创建时间筛时排掉补建（filters.ts 读公海页筛）：不进筛选栏；open 单独带着也算在筛（重置键亮），

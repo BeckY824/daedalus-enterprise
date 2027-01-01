@@ -27,7 +27,7 @@
  */
 import type { 转化 } from "@/lib/stat-types";
 import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
-import { 项目在阶段, type 阶段字典 } from "@/lib/project/stage-dict";
+import { 项目在阶段, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import {
   产出比 as 层产出比, 产出比分布数, 进累计成交, 判定已落定, 合并渠道数, 按币种合计, 是有效线索 as 层有效线索, 最远阶段 as 层最远阶段,
   有效线索格, 市场合格率 as 层市场合格率, SQL有效率 as 层SQL有效率, 渠道列表数, 渠道转化, 消耗投入 as 层消耗投入, 运营天数 as 层运营天数,

@@ -31,7 +31,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import DataShell from '@/packs/board/ui/overview/DataShell';import BatchFilterTag from '@/components/BatchFilterTag';import {PageHead} from '@/components/ui';
-    import {批次下拉项} from '@/lib/project/import-batch';
+    import {批次下拉项} from '@/lib/project-core/import-batch';
     import {复盘提醒排,客户分布排} from '@/packs/board/ui/overview/ReviewSummary';
     import {useUrlFilters} from '@/lib/url-filters';import {读公海页筛} from '@/app/(app)/pool/filters';
     const root=createRoot(document.getElementById('root'));

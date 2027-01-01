@@ -10,7 +10,7 @@ import { 在带钩写里 } from "@/lib/check-then-write"; import { 事务里读 
 import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 补固定名下, type 补固定条 } from "@/packs/finance/lib/commission-autofix";
 import { 结算状态值 } from "@/lib/project/order-amount";
-import { 每人选口径开着 } from "@/lib/project/settle-pick-switch";
+import { 每人选口径开着 } from "@/lib/project-core/settle-pick-switch";
 import type { 包库型 } from "@/lib/pack-db";
 
 type 操作人 = { id: string; name?: string };

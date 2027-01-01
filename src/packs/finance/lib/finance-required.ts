@@ -8,19 +8,19 @@
  * 已过这两步的项目不回头拦（只在离开首款到账 / 点结清那一刻判）；停在这两步上还没过的照样要补齐；
  * 例外：财务板块开着时的老单（打开前就到了首款到账或更后面），两道拦只提醒不拦（finance-board/order-age-db 两道拦老单）。
  */
-import { 同名们 } from "@/lib/project/stage-dict";
+import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 回款分母of, 减退款, type 已退款 } from "@/packs/finance/lib/payment-pct";
 import { 原到账编号 } from "@/packs/finance/lib/board/money";
 import { 折人民币 } from "@/packs/finance/lib/payment-fx";
 import { 默认币种 } from "@/lib/currency";
-import { 财务等待话, 没人接话 } from "@/lib/project/wait-words";
+import { 财务等待话, 没人接话 } from "@/lib/project-core/wait-words";
 export { 财务等待话 };
-import { 首款节点, 是首款节点 } from "@/lib/project/first-pay-node";
+import { 首款节点, 是首款节点 } from "@/lib/project-core/first-pay-node";
 import { 首款不要回款, 不查开票, 平台结清点了, type 免查数据 } from "@/lib/project/finance-board/gate-rules";
 
 // 单拎在 first-pay-node.ts：节点必填的纯规则只要这一句，不把这份连同凭证换算带进首屏
 export { 首款节点, 是首款节点 };
-import type { 财务步 } from "@/lib/project/wait-words";
+import type { 财务步 } from "@/lib/project-core/wait-words";
 export type { 财务步 };
 
 /** 缺项的叫法（拦截记录、提示、通知共用） */

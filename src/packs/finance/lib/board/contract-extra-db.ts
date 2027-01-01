@@ -16,11 +16,11 @@ import { 在财务名单, 是系统管理员, type 谁 } from "@/lib/enterprise/
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
-import { 取项目合同金额 } from "@/lib/project/contracts";
+import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 合同格币种 } from "@/lib/project/order-amount";
-import { 节点序号 } from "@/lib/project/nodes";
+import { 节点序号 } from "@/lib/project-core/nodes";
 import { 订单金额列 } from "@/lib/project/order-amount";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 合同附件后推进 } from "@/packs/finance/lib/payment-db";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 按身份写, 按单办, 看不到, 看不到项目话 } from "@/packs/finance/lib/board/write";

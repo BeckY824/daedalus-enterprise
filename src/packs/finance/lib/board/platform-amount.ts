@@ -6,8 +6,8 @@
 import { 改项目 } from "@/lib/pack-write/project";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
-import { 节点序号 } from "@/lib/project/nodes";
-import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 节点序号 } from "@/lib/project-core/nodes";
+import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 合同格列 } from "@/lib/project/order-amount";
 import { 查低价, 单笔 } from "@/packs/finance/lib/board/price-db";
 import { 平台单照比话 } from "@/lib/project/finance-board/price-words";

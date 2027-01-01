@@ -1,7 +1,7 @@
 /** 改期没说钟点沿用原钟点（T-1445）：直接调定时间的函数，时钟注入 */
 import { describe, expect, it } from "vitest";
 import { 沿用钟点 } from "@/lib/agent/plan-keep-clock";
-import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 
 const 基 = new Date(1_900_000_000_000);
 const 日 = (n: number) => 时刻转北京墙钟(new Date(基.getTime() + n * 86400000).toISOString())!.slice(0, 10);

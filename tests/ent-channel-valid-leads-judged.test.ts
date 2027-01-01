@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { 算渠道统计, 合并统计, 有效线索显示, type 统计用项目 } from "@/packs/channels/lib/channel-stats";
 import { 算分期统计 } from "@/packs/channels/lib/channel-dash";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 
 const 今 = new Date("2026-11-18T10:00:00+08:00");
 const 本月 = new Date("2026-11-05T10:00:00+08:00");

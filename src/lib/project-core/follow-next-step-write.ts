@@ -1,7 +1,7 @@
 /** 改沟通时把下一步同步到项目（projects/actions.ts 用；都在调用方的事务里跑，权限和资格由调用方先核过；不带 "use server"） */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 下一步有效时刻 } from "@/lib/project/next-step-time";
+import { 下一步有效时刻 } from "@/lib/project-core/next-step-time";
 
 export type 下一步痕 = { 项目: string; 改了: string[]; 原下一步: string | null; 原下一步时间: string | null };
 

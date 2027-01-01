@@ -18,7 +18,7 @@ import { 待补数们 } from "@/lib/enterprise/invalid-makeup";
 import { 月份 } from "@/lib/enterprise/lead-assign";
 import { 市场分配进线索验证, 市场分配进验证理由 } from "@/lib/enterprise/market-assign-node";
 import { 执行项目合并 } from "@/lib/enterprise/project-merge";
-import { 培育计划来源 } from "@/lib/project/nurture-plan";
+import { 培育计划来源 } from "@/lib/project-core/nurture-plan";
 
 type 人 = { id: string; role: string; name?: string };
 let 市场: 人, 乙: 人, 丙: 人;

@@ -18,12 +18,12 @@ import type { BusinessConfig } from "@/lib/business-config";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读产品需求 } from "@/lib/project/profile-rules";
 import { 改项目画像 } from "@/lib/project/profile";
-import { 推进下一步, 拿回项目话, 拿回话, 改过下一步, 项目管不了话, 待裁定半句 } from "@/lib/project/profile-undo-hint";
+import { 推进下一步, 拿回项目话, 拿回话, 改过下一步, 项目管不了话, 待裁定半句 } from "@/lib/project-core/profile-undo-hint";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 整理建议, 画像落笔, 取画像建议, 忽略动作 } from "@/lib/project/profile-suggest";
 import { 项目卡缺, buildProjectProposal, 不可撤销 } from "@/lib/agent/project-proposals";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 换负责人 } from "@/lib/project/owner-write";
+import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 进公海后负责人 } from "@/lib/project/pool-owner";
 import { invalidateSettingsCache } from "@/lib/settings";
 

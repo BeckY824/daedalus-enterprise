@@ -6,7 +6,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
-import { 合计合同, 规整合同 } from "@/lib/project/contracts";
+import { 合计合同, 规整合同 } from "@/lib/project-core/contracts";
 import { 改合同, 建合同 } from "@/lib/project/contracts-db";
 import { 应收of } from "@/packs/finance/lib/board/money";
 import { resetDb } from "./reset";

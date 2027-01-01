@@ -1,5 +1,5 @@
 /**
- * T-0641 守门：项目「在公海 / 不在公海」的 Prisma 条件走 src/lib/project/pool-cond.ts 的 项目在公海 / 项目不在公海，
+ * T-0641 守门：项目「在公海 / 不在公海」的 Prisma 条件走 src/lib/project-core/pool-cond.ts 的 项目在公海 / 项目不在公海，
  * 不许新写 `pooledAt: null` / `pooledAt: { not: null }`。已有未换的按文件记条数（T-0641 第 2 包逐步换掉）。
  * 清单只减不增：新文件不许出现；清单内文件条数超过记录即红；换掉了就把记录改小（条数少于记录也红，逼着同步收紧）。
  */
@@ -9,7 +9,7 @@ import path from "node:path";
 
 const 根 = path.join(process.cwd(), "src");
 const 正则 = /pooledAt:\s*(null\b|\{\s*not:\s*null)/g;
-const 常量文件 = "lib/project/pool-cond.ts";
+const 常量文件 = "lib/project-core/pool-cond.ts";
 /** 相对 src 的路径 -> 允许的手写条数（T-0641 第 2 包） */
 const 允许: Record<string, number> = {
   "app/(app)/customers/[id]/page.tsx": 1,
@@ -78,7 +78,7 @@ const 允许: Record<string, number> = {
   "lib/enterprise/unified-pool-db.ts": 2,
   "lib/enterprise/visibility.ts": 1,
   "lib/offboard-db.ts": 3,
-  "lib/project/active.ts": 1,
+  "lib/project-core/active.ts": 1,
   "lib/project/amount-mask.ts": 2,
   "packs/finance/lib/commission-baseprice-resend.ts": 1,
   "lib/project/customer-list-projects.ts": 1,
@@ -91,7 +91,7 @@ const 允许: Record<string, number> = {
   "packs/finance/lib/invoice-list.ts": 1,
   "lib/project/lead-verify-guard.ts": 3,
   "lib/project/lead-verify-timeout.ts": 1,
-  "lib/project/next-step-time.ts": 1,
+  "lib/project-core/next-step-time.ts": 1,
   "lib/project/nurture-hide-move.ts": 1,
   "lib/project/nurture.ts": 2,
   "lib/project/pending-claim-db.ts": 1,

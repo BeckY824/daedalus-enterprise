@@ -22,8 +22,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 市场成员key } from "@/lib/enterprise/market";
 import { 读项目列表, 认每页, 认项目排序, 认列表排序 } from "@/lib/project/list";
 import { 看板分列, type 项目行 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/stage-dict";
-import { 按预计成交排 } from "@/lib/project/project-fields";
+import { 字典of } from "@/lib/project-core/stage-dict";
+import { 按预计成交排 } from "@/lib/project-core/project-fields";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 名单链接, 名单键们, 不点开键, type 名单键 } from "@/packs/channels/lib/channel-stats";
 import { 存组织规则 } from "@/lib/project/org-rules-store";

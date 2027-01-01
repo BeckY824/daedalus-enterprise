@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Popover } from "antd";
 import FollowDots from "@/components/FollowDots";
-import { 周比话, 点阵天数, type 点阵 } from "@/lib/project/follow-dots";
+import { 周比话, 点阵天数, type 点阵 } from "@/lib/project-core/follow-dots";
 
 export default function HomeDots({ 取 }: { 取: () => Promise<点阵 | null> }) {
   const [数, set数] = useState<点阵 | null>(null);

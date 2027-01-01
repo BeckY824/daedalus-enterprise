@@ -3,7 +3,7 @@ import { 能编辑项目, 能填结算, 能撤销结算确认, 是系统管理�
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 能看合同, type 合同项目 } from "@/lib/project/contracts-db";
 import { 口径 } from "@/lib/project/proof-switch";
-import { 能传凭证口径, type 凭证上传口径 } from "@/lib/project/proof-rules";
+import { 能传凭证口径, type 凭证上传口径 } from "@/lib/project-core/proof-rules";
 
 // ---------------------------------------------------------------- 谁能做什么（纯函数，服务端判）
 

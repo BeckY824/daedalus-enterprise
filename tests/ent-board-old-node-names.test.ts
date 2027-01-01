@@ -19,7 +19,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表, 读看板一列, 每列条数 } from "@/lib/project/list";
 import { 看板分列, 卡片小字 } from "@/lib/project/board";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 
 let 销售: { id: string; name: string; role: string };
 const 作为 = <T,>(fn: () => Promise<T>) => {

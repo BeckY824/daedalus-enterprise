@@ -12,7 +12,7 @@
  * 所有天数都从规则里取，不写死 90 / 180 / 210（M-公海-37：改了天数当晚按新天数重算）。
  */
 import type { 三态规则, 三态天数 } from "@/lib/project/org-rules";
-import type { 阶段 } from "@/lib/project/stage-dict";
+import type { 阶段 } from "@/lib/project-core/stage-dict";
 import type { 项目线 } from "./assign-line";
 import { 三态显示名 } from "./tri-state-label";
 import { 待回收提醒日 } from "./recycle-remind-days";

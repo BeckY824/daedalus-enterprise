@@ -27,7 +27,7 @@ import { 看全部, 看得到, 读的我, 只读身份中, 只读错误 } from "
 import { 查完再写 } from "@/lib/check-then-write";
 import { recordAudit } from "@/lib/audit";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 记沟通编号 } from "@/lib/project/followup-meta";
+import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 入组申请状态, 申请已过期 } from "@/lib/project/db"; // 撞号不碰待批的入组申请：保留 APPLYING，批不批由项目负责人定，改成邀请会悄悄吃掉申请
 import { 有规矩 } from "@/lib/house-rules";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";

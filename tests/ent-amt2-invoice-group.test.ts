@@ -22,8 +22,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 已开票合计of, 确认后不能改话, 发票号码要填话, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 同号声明不能改话, 已开票跟发票走话 } from "@/lib/project/proof-rules";
-import { 改开票要原因话 } from "@/lib/project/settle-words";
+import { 已开票合计of, 确认后不能改话, 发票号码要填话, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 同号声明不能改话, 已开票跟发票走话 } from "@/lib/project-core/proof-rules";
+import { 改开票要原因话 } from "@/lib/project-core/settle-words";
 import { 口径, 列发票, 建发票, 改发票, 作废发票, 改写已开票列, 已开票合计们of, 发票已开票合计 } from "@/packs/finance/lib/proof-db";
 import { 改已开票金额 } from "@/packs/finance/lib/settle-write";
 

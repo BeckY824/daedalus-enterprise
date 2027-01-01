@@ -2,8 +2,8 @@
 
 import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
 import ReceiveOffNotice, { 向导提前拦负责人 } from "@/components/ReceiveOffNotice";
-import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
-import { 选择器取值 } from "@/lib/project/next-step-time";
+import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project-core/next-step-picker";
+import { 选择器取值 } from "@/lib/project-core/next-step-time";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
@@ -29,10 +29,10 @@ import { 成员选项, 独自一人, dayjs, type 可选成员 } from "@/lib/util
 import { 外贸精简 } from "@/lib/business-config";
 import { 没记的, 清掉记了的, type 记哪几样 } from "./slots/market-unrecorded";
 import { 项目名上限, 备注上限, 占位名提示 } from "@/lib/project/wizard"; import { 是缺手机号, 领给别人补号话, 重复咨询补号话 } from "@/lib/enterprise/wa-need-phone-text";
-import { 显示节点名, 企业版字典 } from "@/lib/project/stage-dict";
+import { 显示节点名, 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 是占位值 } from "@/lib/project/required";
 import { 有效线索节点, 建档不能过线索验证 } from "@/lib/project/stage-gates";
-import { 下一步文字上限 } from "@/lib/project/project-fields";
+import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { checkDuplicate, 推荐人候选, type DuplicateHit } from "../../customers/actions";
 import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/enterprise/touchpoint";
 import { 向导查号码, 向导查客户名, type 查号码结果 } from "../../customers/number-actions";
@@ -76,7 +76,7 @@ import { 滚法 } from "@/lib/reduced-motion";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import type { 多的号, 稿 } from "./wizard-draft-type";
 import ReplyWindowInput from "@/components/ReplyWindowInput";
-import AssignReplyHint from "@/components/AssignReplyHint"; import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project/time-fields";
+import AssignReplyHint from "@/components/AssignReplyHint"; import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project-core/time-fields";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 判定格们 } from "@/components/MarketJudgeFields";
 import { 终止确认话 } from "@/lib/enterprise/market-judge-core";

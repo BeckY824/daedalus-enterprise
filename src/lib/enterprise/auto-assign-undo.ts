@@ -16,7 +16,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 撤销时限毫秒, 删被撤的换负责人记录 } from "@/lib/owner-log-db";
-import { 还负责人 } from "@/lib/project/owner-write";
+import { 还负责人 } from "@/lib/project-core/owner-write";
 import { 将回收提醒跟着换人 } from "@/lib/project/db";
 import { 卡点随项目换人, 转让接手理由 } from "@/lib/project/blocker";
 import { 带过来对不上, 还带过来的活, 还项目, type 带走的 } from "@/lib/carry-over-db";

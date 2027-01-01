@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Checkbox, Segmented } from "antd";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 短时刻 } from "@/lib/project/time-fields";
+import { 短时刻 } from "@/lib/project-core/time-fields";
 import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core";
 import { 只记话 } from "@/lib/enterprise/no-reach-core";
 import { 请选接通话 } from "@/lib/enterprise/tri-state-attach-type";

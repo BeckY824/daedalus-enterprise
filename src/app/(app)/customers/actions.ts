@@ -110,7 +110,7 @@ import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-numbe
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
 import { 入口建档向导, 号码撞上, 客户名查重, 同名客户们, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
-import { 认得, 已判负责人, 记过会分出去, 联系人带号, 接着号们, 接着联系人名们 } from "@/lib/project/hook";
+import { 认得, 已判负责人, 记过会分出去, 联系人带号, 接着号们, 接着联系人名们 } from "@/lib/project-core/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 看得到的客户, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
@@ -318,7 +318,7 @@ export type SaveCustomerResult =
 
 /**
  * 第二个参数只给项目模式的建档向导用：新建时在建客户的同一个事务里接着建联系人、项目、首条跟进，
- * 它抛错整笔回滚、一行不留。只认 lib/project/hook.ts 登记过的；编辑不调
+ * 它抛错整笔回滚、一行不留。只认 lib/project-core/hook.ts 登记过的；编辑不调
  */
 /**
  * 企业版客户名称、备注长度上限（11-02）：名称 200、备注 2000。只看新建和这次改动了的——导进来的老数据里有超长的（3702 最长名称 130 字），

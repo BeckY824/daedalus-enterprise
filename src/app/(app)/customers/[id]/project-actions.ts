@@ -18,8 +18,8 @@ import { 认记号, 只办一次, 占号办, 事务里记, 记回执, type 记�
 import { 领取顺带 } from "@/lib/enterprise/claim-carry"; import { 领取 } from "../pool-actions"; import { 记项目沟通Action } from "../../projects/actions";
 import { 查重领取记沟通, 最近的在推项目, 接着存核记 } from "@/lib/enterprise/dedupe-claim"; import { 名字打码还原 } from "@/lib/name-phone"; import { maskPhone } from "@/lib/utils"; import { 公海打码号 } from "@/lib/pool-phone-mask";
 import { 首条沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 建时记进程 } from "@/lib/project/process-note";
-import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project/after-sale";
+import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project-core/after-sale";
 import { 可记沟通项目们, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
 import { 要确认一键话 } from "@/lib/project/follow-needs-project-text";
 import { 记沟通要下一步时间 } from "@/lib/project/timeout";
@@ -43,10 +43,10 @@ import { 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某�
 import { 认跟进方式 } from "@/lib/enterprise/dict";
 import { 规整项目, 规整沟通, 项目来源默认, 项目名上限, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 新数据渠道不行 } from "@/lib/enterprise/channel-main";
-import { 企业版字典, 第一个节点 } from "@/lib/project/nodes";
+import { 企业版字典, 第一个节点 } from "@/lib/project-core/nodes";
 import { 记沟通标记 } from "@/lib/project/stage-gates";
 import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
-import { 记沟通编号 } from "@/lib/project/followup-meta";
+import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 新项目所在地 } from "@/lib/project/profile-rules";
@@ -77,7 +77,7 @@ import { 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 规整附件摘要, 沟通无意义挡 } from "@/lib/enterprise/meaningless-follow"; import { 写了下一步标记 } from "@/lib/enterprise/follow-edited";
 import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 要待确认, 记待确认, 申请收尾 } from "@/lib/enterprise/share-confirm";
-import { 规整指定回复 } from "@/lib/project/time-fields";
+import { 规整指定回复 } from "@/lib/project-core/time-fields";
 import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
@@ -337,7 +337,7 @@ async function 建给客户(
     // 项目所在地（11-02，选填）：和编辑项目同一套规整；没填五格都是 null
     const 地 = 新项目所在地(输入.项目.所在地);
     if (!地.ok) return { ok: false, error: 地.error };
-    // 指定回复时间（11-17，选填）：和建档向导同一份规整（lib/project/time-fields.ts）
+    // 指定回复时间（11-17，选填）：和建档向导同一份规整（lib/project-core/time-fields.ts）
     const 回复 = 规整指定回复(输入.项目.指定回复开始, 输入.项目.指定回复结束);
     if (!回复.ok) return { ok: false, error: 回复.error };
     // 业务线：企业版新弹窗（带了分配方式）必填三选一。

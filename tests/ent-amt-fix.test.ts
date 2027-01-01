@@ -34,7 +34,7 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 读开票页 } from "@/packs/finance/lib/invoice-list";
 import { 记回款, 列回款 } from "@/packs/finance/lib/payment-db";
 import { 重取回款汇率 } from "@/packs/finance/lib/payment-fx-db";
-import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 确认回款, 撤销回款确认, 换已开票合计 } from "@/packs/finance/lib/proof-db";
 import { 改可开票金额 } from "@/packs/finance/lib/invoice-adjust";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";

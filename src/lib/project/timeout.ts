@@ -17,7 +17,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { dayjs } from "@/lib/utils";
 import type { 组织规则 } from "./org-rules";
-import { 团队版字典, 同名们, type 阶段字典 } from "./stage-dict";
+import { 团队版字典, 同名们, type 阶段字典 } from "@/lib/project-core/stage-dict";
 // system-created.ts 也引这里的 系统（只在函数里用），两边都不在模块顶层用对方的值，互引安全
 import { 是仅记录用 } from "./system-created";
 

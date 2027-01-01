@@ -10,7 +10,7 @@ import { LinkPending } from "@/components/NavProgress";
 import { InfoTip, SchemeChip } from "@/components/SchemeC";
 import { smartTime } from "@/lib/utils";
 import { 展示兜底 } from "@/lib/display-guard";
-import { 点评落点 } from "@/lib/project/card-anchors";
+import { 点评落点 } from "@/lib/project-core/card-anchors";
 import type { 待回复主题数 } from "@/lib/enterprise/coach-todo-type";
 
 export type { 待回复主题数 };

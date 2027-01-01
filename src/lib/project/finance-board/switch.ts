@@ -1,6 +1,6 @@
 import { 新功能开着, 能力有效 } from "@/lib/capability";
 import { 能力键前缀, 解析能力值 } from "@/lib/capability-store";
-import { 结算开着 } from "../settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 包没装 } from "@/lib/packs-off";
 
 export const 财务板块键 = "finance-board";

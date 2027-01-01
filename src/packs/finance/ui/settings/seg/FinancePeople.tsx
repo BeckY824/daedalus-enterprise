@@ -6,7 +6,7 @@ import { Button, Card, Select, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
-import { 结算底价名 } from "@/lib/project/settle-names";
+import { 结算底价名 } from "@/lib/project-core/settle-names";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { useSaved } from "@/lib/settings-draft";
 import { CardSave } from "@/app/(app)/settings/SaveBar";

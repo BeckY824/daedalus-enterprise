@@ -10,7 +10,7 @@
  * 设计语言 H-A（11-21，H-新13 / 新14）：量词写「N 条」、时间走 smartTime、时间挪到名字前面（窄屏名字长也不把时间挤掉）
  */
 import { RightOutlined } from "@/components/icons";
-import { 沟通卡落点 } from "@/lib/project/card-anchors";
+import { 沟通卡落点 } from "@/lib/project-core/card-anchors";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";

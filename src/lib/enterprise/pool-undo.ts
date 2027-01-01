@@ -12,7 +12,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 进公海清负责人, 公海无负责人 } from "@/lib/project/pool-owner";
-import { 还负责人 } from "@/lib/project/owner-write";
+import { 还负责人 } from "@/lib/project-core/owner-write";
 import { 再关项目待办 } from "@/lib/project/carry-tasks";
 import { 进出公海重算 } from "./cust-status-auto-db";
 import { 还项目公海捞取 } from "./pool-way";

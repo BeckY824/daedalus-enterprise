@@ -22,7 +22,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 首页卡条件, 在推 } from "@/lib/project/home-cards";
 import { 首页卡的人, 首页卡范围, 暂未跟进负责人们, 将回公海的客户们 } from "@/lib/project/home-cards-db";
-import { 字典of } from "@/lib/project/stage-dict";
+import { 字典of } from "@/lib/project-core/stage-dict";
 import { 补建批次, 历史分析来源, 仅记录用来源 } from "@/lib/project/system-created";
 import { 归组, 跟进组们, type 跟进组 } from "@/lib/roster-groups";
 import { 组尺, 认组, 数各组, 分组取数, 每组上限 } from "@/app/(app)/@pane/roster-group";

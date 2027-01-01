@@ -2,7 +2,7 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 发票合计生效, 口径 } from "@/lib/project/proof-switch";
-import { 已开票合计of } from "@/lib/project/proof-rules";
+import { 已开票合计of } from "@/lib/project-core/proof-rules";
 
 /** 红字发票把已开票合计冲到 0 以下的项目（开票条件 用；和页面同一把尺 已开票合计of）。没有红字票只查一句 */
 export async function 红冲清零号们(db: { entProjectInvoice: PrismaClient["entProjectInvoice"] }): Promise<string[]> {

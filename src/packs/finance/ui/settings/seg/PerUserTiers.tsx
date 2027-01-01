@@ -5,9 +5,9 @@ import { useState, type ReactNode } from "react";
 import { Button } from "antd";
 import AmountInput from "@/components/AmountInput";
 import RateInput from "@/app/(app)/settings/seg/RateInput";
-import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
+import { 比例格问题, type 比例格 } from "@/lib/project-core/rate-input";
 import { 溢价分档问题, 算分档溢价, type 溢价档 } from "@/packs/finance/lib/commission";
-import { 结算底价名 } from "@/lib/project/settle-names";
+import { 结算底价名 } from "@/lib/project-core/settle-names";
 
 /** 正在填的一档：起点没填 = null、认不出 = NaN；比例同 RateInput（错的留原文） */
 export type 档草稿 = { 起: number | null; 比例: 比例格 };

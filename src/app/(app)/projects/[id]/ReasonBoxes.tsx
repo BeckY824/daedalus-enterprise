@@ -6,7 +6,7 @@ import DictSelect from "@/components/DictSelect";
 import ReasonWrite, { 填写缺话 } from "@/components/ReasonWrite";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import { 其他没写好 } from "@/lib/enterprise/dict-kinds";
-import { 原因上限 } from "@/lib/project/nodes";
+import { 原因上限 } from "@/lib/project-core/nodes";
 import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import { 框里原因 } from "./detail-note";
 

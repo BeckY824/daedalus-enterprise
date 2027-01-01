@@ -2,7 +2,7 @@ import { 名字打码器, 名字打码页, 认不出也打 } from "@/lib/enterpr
 import { 读提醒间隔 } from "@/lib/enterprise/receive-remind";
 import { 设置口 } from "@/packs/settings-server";
 import { 到期提前天数键, 催验收天数键 } from "@/lib/settings-pack-words";
-import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
+import { 发票识别开着 } from "@/lib/project-core/invoice-ocr-switch";
 import { prisma } from "@/lib/prisma";
 import { 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
@@ -62,7 +62,7 @@ import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
 import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
 import { 同名带邮箱 } from "@/lib/utils";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 能进设置, 是系统管理员, 能进开票名单, 打开后不能新建的人们, 是教练, 只看的人, 财务的, 开票列表财务, 没设业务角色 } from "@/lib/enterprise/permissions";
@@ -88,7 +88,7 @@ import { 成员表有效沟通, 只算无效, 沟通没删 } from "@/lib/enterpr
 import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
-import { 操作日志显示 } from "@/lib/project/lead-verify-words";
+import { 操作日志显示 } from "@/lib/project-core/lead-verify-words";
 import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
@@ -152,7 +152,7 @@ async function SettingsBody() {
           .then((rows) => new Map(rows.map((g) => [g.ownerId, g._count._all])))
       : null,
     // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
-    // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）
+    // 按三阶段分开数；别的版本照旧数老商机（lib/project-core/member-count.ts）
     (async () => {
       const 项目数 = (await 企业版只用项目())
         // 11-30（E-564）：照原口径（没结局、不在公海，三阶段含订单，弹层按阶段分）减掉仅记录用的和待认领，待认领单列一格（各人待认领数）。

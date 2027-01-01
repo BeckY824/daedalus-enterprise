@@ -39,7 +39,7 @@ beforeAll(async () => {
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
     import DataShell from '@/packs/board/ui/overview/DataShell';import BoardTodos from '@/packs/board/ui/overview/BoardTodos';import BoardTalks from '@/packs/board/ui/overview/BoardTalks';
     import BoardTopics from '@/packs/board/ui/overview/BoardTopics';import BoardEffTalk from '@/packs/board/ui/overview/BoardEffTalk';import BoardBlockers from '@/packs/board/ui/overview/BoardBlockers';
-    import {ProjectNowView,ProjectPeriodView} from '@/packs/board/ui/overview/ProjectStatsView';import {项目漏斗of} from '@/packs/board/ui/overview/funnel';import {阶段们,节点们} from '@/lib/project/nodes';
+    import {ProjectNowView,ProjectPeriodView} from '@/packs/board/ui/overview/ProjectStatsView';import {项目漏斗of} from '@/packs/board/ui/overview/funnel';import {阶段们,节点们} from '@/lib/project-core/nodes';
     import ChannelsView from '@/packs/channels/ui/ChannelsView';
     import CoachDeskView from '@/packs/coach/ui/coach-desk/CoachDeskView';import CoachPreviewView from '@/packs/coach/ui/coach-preview/CoachPreviewView';import SkillScorePage from '@/app/(app)/skill-score/page';
     import ScriptLibraryView from '@/packs/coach/ui/script-library/ScriptLibraryView';import ScriptRolesCard from '@/packs/coach/ui/script-library/ScriptRolesCard';import StarTabs from '@/packs/coach/ui/script-library/StarTabs';import { PageHead } from '@/components/ui';

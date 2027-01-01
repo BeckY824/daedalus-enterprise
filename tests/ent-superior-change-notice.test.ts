@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 字典of } from "@/lib/project/nodes";
+import { 字典of } from "@/lib/project-core/nodes";
 import { 发起划转, 撤回划转, 通知审核人, 能审 } from "@/lib/enterprise/legacy-transfer";
 import { 设成员 } from "@/app/(app)/settings/org-actions";
 import { 岗位接任 } from "@/app/(app)/settings/post-handover-actions";

@@ -23,7 +23,7 @@ import { getBusiness } from "@/lib/business";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 字典of } from "@/lib/project/nodes";
+import { 字典of } from "@/lib/project-core/nodes";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 改节点 } from "@/lib/project/db";
 import { 存项目底价, 补底价键 } from "@/packs/finance/lib/commission-db";

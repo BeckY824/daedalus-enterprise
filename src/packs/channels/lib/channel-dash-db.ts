@@ -16,7 +16,7 @@ import { 离职理由们, 系统操作人, 拆退回原因 } from "@/lib/enterpr
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 是补建 } from "@/lib/project/system-created";
 import { 合计金额, 计入别币, 待核算数 } from "@/lib/project/order-amount";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project-core/settle-switch";
 
 const prisma = 包库("渠道");
 

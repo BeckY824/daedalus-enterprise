@@ -9,10 +9,10 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "../currency";
-import { 第一个节点 } from "./nodes";
+import { 第一个节点 } from "@/lib/project-core/nodes";
 import { 新项目起点, 隐藏潜客培育开着 } from "./first-node-db";
 import { 分配方式叫法 } from "../enterprise/dict";
-import { 新项目第一个节点 } from "./nodes";
+import { 新项目第一个节点 } from "@/lib/project-core/nodes";
 
 const 验证起点节点 = 新项目第一个节点(true, true).node;
 import { 项目名上限 } from "./wizard";

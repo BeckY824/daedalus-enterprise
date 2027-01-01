@@ -20,7 +20,7 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 读操作日志 } from "@/lib/enterprise/log-read";
 import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
-import { 没固定原因, 提成公式动作 } from "@/lib/project/settle-words";
+import { 没固定原因, 提成公式动作 } from "@/lib/project-core/settle-words";
 import { 读项目提成, 读底价提示, 提醒补底价 } from "@/packs/finance/lib/commission-db";
 import { 读底价格 } from "@/packs/finance/lib/base-price-required";
 import { 存提成公式 as 存公式库 } from "@/packs/finance/lib/commission-formula-db";

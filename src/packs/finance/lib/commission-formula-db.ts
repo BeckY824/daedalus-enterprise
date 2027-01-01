@@ -14,8 +14,8 @@ import { 格of, 读对象, 读某人公式, 读公式费用项们 } from "@/pack
 import { 写回按人设置 } from "@/packs/finance/lib/commission-tiers-db";
 import { 公式一样, 公式引用, 公式问题, 看到的版本of, 规整存的公式, 规整公式, type 公式, type 公式费用项, type 存的公式 } from "@/packs/finance/lib/commission-formula";
 import { 结算状态值 } from "@/lib/project/order-amount";
-import { 每人选口径开着 } from "@/lib/project/settle-pick-switch";
-import { 提成公式动作 } from "@/lib/project/settle-words";
+import { 每人选口径开着 } from "@/lib/project-core/settle-pick-switch";
+import { 提成公式动作 } from "@/lib/project-core/settle-words";
 import type { 包库型 } from "@/lib/pack-db";
 
 type 谁 = { id: string; role: string; name?: string };

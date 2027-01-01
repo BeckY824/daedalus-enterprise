@@ -29,7 +29,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 重复咨询来源 } from "./system-created";
 import { 有效线索节点 } from "./stage-gates";
-import { 本人提醒, 上级提醒, 代判提醒, type 提醒话 } from "./lead-verify-words";
+import { 本人提醒, 上级提醒, 代判提醒, type 提醒话 } from "@/lib/project-core/lead-verify-words";
 import { 生效组织规则 } from "./org-rules-store";
 import { 实际待, 无效交给, 能拍板, type 待哪步 } from "./lead-verify";
 import { 打得开项目的 } from "./customer-detail-direct";

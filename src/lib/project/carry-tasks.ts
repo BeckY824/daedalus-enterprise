@@ -11,7 +11,7 @@
  * 没传勾只剩两种：公海出公海的自动分配（不碰）；市场首次分给销售（X-18，手动、自动都算，分项目给 不看弹窗的勾，待办、计划还归原负责人，P-转-10）。
  * 不在公海的项目换人（手动、自动分配、超时转、定时分配到点）不看勾一律搬，同转让（11-30 客户 E-597 四.3）；搬过去的待办、计划标 carriedFrom（标接手带来）
  */
-import { 建留下判 } from "@/lib/project/carry-stay";
+import { 建留下判 } from "@/lib/project-core/carry-stay";
 import { 去掉合并挪来的 } from "@/lib/enterprise/merge-moved-logs";
 import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
@@ -94,7 +94,7 @@ export function 待办痕(带: boolean | undefined, 几条: number | null): stri
  * 换人留痕原因的几种开头（随客户痕、跟着客户痕、离职交接痕、公海分配痕、线索公海分配痕、手动转让痕）：搬到 transfer-log-text.ts
  * （纯数据，项目详情客户端组件也要认它们定标题），口径说明在那边；这里照旧 export，老的 import 不用改
  */
-export { 随客户痕, 跟着客户痕, 离职交接痕, 公海分配痕, 线索公海分配痕, 手动转让痕 } from "./transfer-log-text";
+export { 随客户痕, 跟着客户痕, 离职交接痕, 公海分配痕, 线索公海分配痕, 手动转让痕 } from "@/lib/project-core/transfer-log-text";
 
 /** 留痕原来的说明后面接上 待办痕 */
 export function 接上待办痕(reason: string | null, 痕: string | null): string | null {
