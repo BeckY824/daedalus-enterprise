@@ -72,7 +72,8 @@ export function 换成本人话(话: string, 本人: boolean): string {
 }
 /** 候选名单只留同线的人（对象线 null 不筛）；全空时给一句说明。手动指定留下「两边都做」的人，自动挑人（自动 = true）不给他们 */
 export function 只留同线<T extends { id: string }>(人们: readonly T[], org: 组织, 对象线: 线名 | null, 自动 = false): T[] {
-  return 对象线 ? 人们.filter((u) => (自动 ? 接手人的线(org, u.id) : 接手人对线(org, u.id, 对象线)) === 对象线) : [...人们];
+  const 池 = 自动 ? 人们.filter((u) => !真两边(org, u.id)) : [...人们]; // 判不出线时也不给
+  return 对象线 ? 池.filter((u) => 接手人对线(org, u.id, 对象线) === 对象线) : 池;
 }
 /** 候选筛完没人时下拉里写的原因（1212A-70c） */
 export const 没同线可选话 = (线: 线名) => `没有${线}线的可选同事`;
