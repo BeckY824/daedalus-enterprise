@@ -12,7 +12,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 是余额不足 } from "../upstream-alert";
+import { 是余额不足 } from "@/lib/enterprise/upstream-alert";
 
 type 账户 = { baseUrl: string; apiKey: string };
 type 断供 = { 次: string; 上次失败: number; 恢复于?: number };

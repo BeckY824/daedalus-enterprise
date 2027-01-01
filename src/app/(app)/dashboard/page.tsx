@@ -8,7 +8,7 @@ import { 唯一负责人 } from "@/lib/owners";
 import { dayjs } from "@/lib/utils";
 import { getBusiness } from "@/lib/business";
 import { statusLabel, 外贸订单 } from "@/lib/business-config";
-import { loadWatchlistPage } from "@/lib/sentinel-data";
+import { loadWatchlistPage } from "@/lib/biz-core/sentinel-data";
 import { 取新线索卡数据 } from "@/lib/flows/new-lead-card-data";
 import HomeChat from "./HomeChat"; import type { Suggestion } from "@/lib/agent/suggestion";
 import StartCard from "./StartCard";
@@ -151,7 +151,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
       **一条业务数据都没有**的时候，第一次打开的人最需要的是一个起点——所以空库时不论配没配 AI，
       首页都是那张「开始」卡。配了 AI 的那条路在 HomeChat 里做同样的判断。
     */
-    // 看得到的客户数（= prisma.customer.count()）：限定了的人拆两路数，不带「OR 在公海」整表扫（第三轮 11-14，lib/scope-sql.ts）
+    // 看得到的客户数（= prisma.customer.count()）：限定了的人拆两路数，不带「OR 在公海」整表扫（第三轮 11-14，lib/biz-core/scope-sql.ts）
     const 学员数 = await 客户总数();
     if (学员数 === 0 && (await 数线索(只用项目)) === 0) {
       // StartCard 自带那句「欢迎使用 <产品名>」，这里不再叠一个页头

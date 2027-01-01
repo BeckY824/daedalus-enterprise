@@ -161,7 +161,7 @@ const 读 = new Set([
   "src/lib/enterprise/unified-pool-db.ts",
   "src/lib/enterprise/unified-pool-sql.ts", // 别线切分 SQL 只读 pool-release 判线（1212A-64），不写
   "src/lib/enterprise/unified-pool.ts",
-  "src/lib/offboard-db.ts",
+  "src/lib/biz-core/offboard-db.ts",
   "src/lib/owner-log.ts",
   "src/lib/biz-core/carry-tasks.ts",
   "src/lib/project/import-history-db.ts", // 只读最近一条 pool-release 标「导入未沟通放回」，不写
@@ -232,7 +232,7 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
     expect(源("src/lib/biz-core/owner-trace-write.ts")).toMatch(/限定层回避条件会挡住刚进公海的行/);
     expect(源("src/lib/biz-core/owner-trace-write.ts")).not.toMatch(/退回按留痕/);
     expect(源("src/lib/biz-core/owner-log-db.ts")).toMatch(/不再过上限退回按留痕/);
-    const 离职 = 源("src/lib/offboard-db.ts");
+    const 离职 = 源("src/lib/biz-core/offboard-db.ts");
     expect(离职).toMatch(/有意保留/);
     expect(离职).toMatch(/不是回避读取/);
     expect(离职).toMatch(/公海客户原负责人是\(db, \[id\]\)/);

@@ -1,6 +1,6 @@
 import { dayjs } from "@/lib/utils";
 import { 分组, 组名, type 组 } from "@/lib/plans-groups";
-import type { 轻项 } from "@/lib/plans-page";
+import type { 轻项 } from "@/lib/biz-core/plans-page";
 
 /**
  * 企业版复盘页「待办」页签（P15，10-29 改成两个页签）：没做完的跟进计划 + 待办事项，合在一起。

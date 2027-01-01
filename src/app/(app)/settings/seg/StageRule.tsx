@@ -1,7 +1,7 @@
 "use client";
 
 import { 存记 } from "@/lib/settings-draft";
-import { useCellDraft, 回表 } from "@/lib/three-way-draft";
+import { useCellDraft, 回表 } from "@/lib/project/three-way-draft";
 import { 叫法格, 摊平叫法, type 规则表 } from "@/lib/project/org-rules-merge";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, Input, InputNumber, Radio, Switch } from "antd";

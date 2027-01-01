@@ -11,7 +11,7 @@ import PlansPage from "@/app/(app)/follow-ups/plans/page";
 import { 取提醒项 } from "@/lib/enterprise/reminders-db";
 import { 算提醒 } from "@/lib/reminders";
 import { 数逾期跟进, 是逾期 } from "@/lib/overdue";
-import { loadWatchlistPage } from "@/lib/sentinel-data";
+import { loadWatchlistPage } from "@/lib/biz-core/sentinel-data";
 import { buildWatchlist } from "@/lib/sentinel";
 import { buildProposal } from "@/lib/agent/proposals";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

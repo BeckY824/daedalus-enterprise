@@ -39,7 +39,7 @@ import { 测试里开公海分组缓存 } from "@/lib/pool-count-cache";
 import { 分组数SQL, 按快捷分组数SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
 import { 拆开数分组 } from "@/lib/enterprise/unified-pool-db";
 import { 离职理由们 } from "@/lib/biz-core/leave-reasons";
-import { 公海全部跟进数SQL, 公海全部跟进数SQL_改前 } from "@/lib/scope-sql";
+import { 公海全部跟进数SQL, 公海全部跟进数SQL_改前 } from "@/lib/biz-core/scope-sql";
 import { 客户行字段 } from "@/lib/enterprise/customer-list-query";
 import { 看全部 } from "@/lib/team-scope";
 import { 等日志齐 } from "./query-log";

@@ -3,7 +3,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { businessValueOf } from "@/lib/business-clock";
 import { 虚线只读的 } from "@/lib/team-scope";
 import { 可记沟通项目们 } from "@/lib/biz-core/follow-needs-project";
-import { 客户id集合 } from "@/lib/search-keyword";
+import { 客户id集合 } from "@/lib/biz-core/search-keyword";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 只读角色 } from "@/lib/biz-core/permissions";
 import { dayjs } from "@/lib/utils";

@@ -26,9 +26,9 @@ import { 金额能排 } from "@/lib/flows/amount-sort-gate"; import { 客户节�
 import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序, 客户转入分页, 取转入时间, 认得的xf, 按排好的ids取行 } from "@/lib/enterprise/customer-list-query"; import { 待跟排序ids, 带到期 } from "@/lib/enterprise/customer-due-list";
 import type { Prisma } from "@/generated/prisma";
 import { 规整币种 } from "@/lib/currency";
-import { 号码藏着 } from "@/lib/search-keyword";
+import { 号码藏着 } from "@/lib/biz-core/search-keyword";
 import { 自动掉公海, 客户页签数 } from "@/lib/enterprise/pool-db";
-import { 看得到的下拉值 } from "@/lib/scope-sql";
+import { 看得到的下拉值 } from "@/lib/biz-core/scope-sql";
 import { getBusiness } from "@/lib/business";
 import { 读的我, 虚线只读的 } from "@/lib/team-scope";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
@@ -61,7 +61,7 @@ import { 我的组邀请 } from "@/lib/project/my-invites";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 客户页看板首屏条件 } from "./board-query";
-import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步, 带星, 缺时间要排前, 缺时间前行 } from "@/lib/enterprise/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
+import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/biz-core/customer-star-filter"; import { 星前行, 带下一步, 带星, 缺时间要排前, 缺时间前行 } from "@/lib/enterprise/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 是部门市场无市场角色 } from "@/lib/biz-core/market-view-db"; import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
 import type { SessionUser } from "@/lib/auth";
@@ -292,7 +292,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
     // 新建 / 编辑表单的渠道候选、建档向导数据：首屏用不上，点开时再取（form-data-action.ts，11-15）；进来就开表单（?new=1）的照旧一起给
     直接开表单 ? 可选渠道().then((cs) => 渠道口.带常用(cs, me.id)) : undefined,
     // 下拉只要去重后的值：用 groupBy 在库里去重。Prisma 的 distinct 是整列拉回来在 JS 里去重，10 倍数据一次 50–60 ms（2026-10-25）。
-    // 第三轮（11-14）起按这个人的范围进 60 秒的进程内缓存、写过库就作废（lib/scope-sql.ts 看得到的下拉值）
+    // 第三轮（11-14）起按这个人的范围进 60 秒的进程内缓存、写过库就作废（lib/biz-core/scope-sql.ts 看得到的下拉值）
     看得到的下拉值("grade"),
     // 国家筛选只给库里真有的（外贸，2026-10-05）：一百多个国家摆一长串，挑到的多半是 0 条。
     // 企业版（1C，11-16）按客户地址里的国家（列表「国家」一列那一格），不再取外贸档案的国家（企业版不用它）

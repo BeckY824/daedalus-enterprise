@@ -22,12 +22,12 @@
  * 没做：「❎首次录入，但与 X 存在重复」（要按客户名查重，清单 A8 定了不做）；「📁请上传二维码图片」
  * 「🔀请选择号码类型」两条是格式那一半的（contact-format.ts）
  */
-import { 恢复进公海理由 } from "@/lib/offboard-db";
+import { 恢复进公海理由 } from "@/lib/biz-core/offboard-db";
 import type { Prisma } from "@/generated/prisma";
 import { 负责人显示名 } from "@/lib/pool";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 号键 } from "@/lib/phone";
-import { 号键SQL } from "@/lib/phone-dedupe";
+import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
 import { 同邮箱条件, 同微信条件 } from "@/lib/email-dedupe";
 import { 看全部, 看得到, 限定的我, 只读错误, type 谁 } from "@/lib/team-scope";
 import { 公海客户放回人们 } from "@/lib/biz-core/owner-log-db";

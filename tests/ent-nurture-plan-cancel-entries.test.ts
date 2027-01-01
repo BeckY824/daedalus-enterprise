@@ -17,7 +17,7 @@ import { 软删客户 } from "@/lib/enterprise/soft-delete";
 import { 客户名下在推项目进公海 } from "@/lib/enterprise/pool-link";
 import { 离职放进公海 } from "@/lib/enterprise/offboard-move";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
-import type { 停用分拣结果 } from "@/lib/offboard-db";
+import type { 停用分拣结果 } from "@/lib/biz-core/offboard-db";
 
 let 序号 = 0;
 const 人 = async (key: string, name: string, role = "SALES") => {

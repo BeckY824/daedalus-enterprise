@@ -37,7 +37,7 @@ vi.mock("@/lib/biz-core/visible-customers", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 清孤儿 } from "@/lib/attachments";
+import { 清孤儿 } from "@/lib/biz-core/attachments";
 import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 项目附件入口 } from "@/app/api/attachments/access";

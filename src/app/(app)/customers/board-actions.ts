@@ -19,7 +19,7 @@ import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 可选项 } from "@/lib/biz-core/dict";
 import { 补停用字, type 停用筛选 } from "@/lib/enterprise/old-options";
-import { 看得到的状态类型 } from "@/lib/scope-sql";
+import { 看得到的状态类型 } from "@/lib/biz-core/scope-sql";
 
 /** 停用或改名前的客户状态、客户类型，我看得到的客户还用着的（T-1504）：点开筛选下拉才取。只读 */
 export async function 客户停用筛选项(): Promise<停用筛选> {

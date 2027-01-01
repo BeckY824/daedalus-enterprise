@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { 负责人显示名 } from "@/lib/pool";
-import { 最近跟进的客户, 不限定时最近跟进的客户, 看得到的非公海数 } from "@/lib/scope-sql";
+import { 最近跟进的客户, 不限定时最近跟进的客户, 看得到的非公海数 } from "@/lib/biz-core/scope-sql";
 import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -99,7 +99,7 @@ async function 造行函数(me: 登录人, 企业: boolean, 客户们: 名单客
  */
 async function 客户名单数据未打码(): Promise<{ data: CustomerRosterData; 默认页签: "全部" | "我的" }> {
   const me = await requireUser();
-  // 业务员（带范围）先用裸 SQL 挑出那 50 位的编号再按编号取，免得范围那句 OR 把客户表整张扫两遍（lib/scope-sql.ts）
+  // 业务员（带范围）先用裸 SQL 挑出那 50 位的编号再按编号取，免得范围那句 OR 把客户表整张扫两遍（lib/biz-core/scope-sql.ts）
   const 企业 = 有规矩("首页和外壳");
   /*
     公海不进这张名单（P-看-03「公海只在公海页签出现」，11-11 实点：总数和「全部」混进公海、「我的」从 50 位里筛成空）：

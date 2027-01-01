@@ -1,7 +1,7 @@
 /** 全公司查重里「只比联系人表」的那一段，从 contact-dedupe.ts 拆出来（那边到行数上限了） */
 import type { Prisma } from "@/generated/prisma";
 import type { prisma } from "@/lib/prisma";
-import { 号键SQL } from "@/lib/phone-dedupe";
+import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
 import { 在看已删 } from "@/lib/biz-core/soft-delete-core";
 
 type 库 = Prisma.TransactionClient | typeof prisma;

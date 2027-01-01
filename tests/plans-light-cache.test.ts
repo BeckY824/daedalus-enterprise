@@ -1,5 +1,5 @@
 /**
- * 跟进计划页轻列表的短时缓存（lib/plans-page.ts 取计划页 的 共用、lib/plans-light.ts 压轻 只压一次）。钉的是：
+ * 跟进计划页轻列表的短时缓存（lib/biz-core/plans-page.ts 取计划页 的 共用、lib/biz-core/plans-light.ts 压轻 只压一次）。钉的是：
  * - 对拍：开着缓存和关着，取计划页给的 plans / tasks / 轻 / 负责人一模一样；不同的人共用一份轻列表，「我的」那组照各自挑
  * - 刚写的马上反映：新建计划、做完、改负责人、新建待办，下一次就是新的
  * - 限定可见范围的人（页面不传 共用）不走缓存，取的是限定后的行
@@ -27,8 +27,8 @@ const 临时 = vi.hoisted(() => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { 关读通道 } from "@/lib/read-pool";
 import { 缓存着, 清首页缓存, 首页缓存条数 } from "@/lib/home-cache";
-import { 取计划页, type 计划页 } from "@/lib/plans-page";
-import { 压轻 } from "@/lib/plans-light";
+import { 取计划页, type 计划页 } from "@/lib/biz-core/plans-page";
+import { 压轻 } from "@/lib/biz-core/plans-light";
 import { 读每组 } from "@/lib/plans-groups";
 import { 北京日 } from "./helpers/beijing-date";
 

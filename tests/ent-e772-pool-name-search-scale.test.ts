@@ -10,7 +10,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 客户名或整号, 项目关键词条件, 公海名字例外 } from "@/lib/search-keyword";
+import { 客户名或整号, 项目关键词条件, 公海名字例外 } from "@/lib/biz-core/search-keyword";
 import { 排除id们, 并入id们 } from "@/lib/pool-name-exception";
 
 const 普通数 = 1200;

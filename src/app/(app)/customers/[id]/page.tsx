@@ -73,7 +73,7 @@ import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 驳回恢复申请 } from "@/actions/notice-actions";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 客户自动分配 } from "../../leads/assign-actions";
-import { 联系人分类附件数 } from "@/lib/attachments"; import { 标名片打不开 } from "@/lib/enterprise/card-photo-mask";
+import { 联系人分类附件数 } from "@/lib/biz-core/attachments"; import { 标名片打不开 } from "@/lib/enterprise/card-photo-mask";
 import { 关联客户们, 页面号码种类表, 联系人号码们, 客户的联系人们, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 页面分配方式五值, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/biz-core/dict";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";
@@ -95,7 +95,7 @@ import { AI写不了 } from "@/lib/agent/run";
 import { 别线客户页 } from "./pool-line-gate"; import { 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason"; import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import OutOfCoachScope from "../../projects/[id]/OutOfCoachScope";
 import { 客户在教练范围外 } from "@/lib/enterprise/coach-scope-notice"; import { 名字打码页, 名字打码器, 备注打码 } from "@/lib/biz-core/name-mask";
-import { 转让框料 } from "./transfer-box-data"; import { 页面计步, 页面看钟, 记页面慢步 } from "@/lib/customer-page-timing";
+import { 转让框料 } from "./transfer-box-data"; import { 页面计步, 页面看钟, 记页面慢步 } from "@/lib/biz-core/customer-page-timing";
 
 export const dynamic = "force-dynamic";
 

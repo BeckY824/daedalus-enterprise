@@ -5,7 +5,7 @@ import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace"
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
-import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件, 项目关键词条件 } from "@/lib/search-keyword";
+import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件, 项目关键词条件 } from "@/lib/biz-core/search-keyword";
 import { 号码脱敏器按客户, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 隔级才看得到 } from "@/lib/biz-core/market-view-db"; import { 读市场身份, 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
 import { 项目页关键词落地条件 } from "@/lib/project/list";

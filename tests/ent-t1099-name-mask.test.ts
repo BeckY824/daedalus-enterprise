@@ -66,7 +66,7 @@ import { 北京日期 } from "./helpers/beijing-date";
 import { TOOL_MAP } from "@/lib/agent/tools";
 import { 生成战前速览 } from "@/lib/agent/prebrief";
 import { 读对话 } from "@/actions/chat-threads";
-import { 客户关键词条件 } from "@/lib/search-keyword";
+import { 客户关键词条件 } from "@/lib/biz-core/search-keyword";
 import { getBusiness } from "@/lib/business";
 import { 能力表 } from "@/lib/capability";
 import { 字段权限key } from "@/lib/biz-core/field-perm";

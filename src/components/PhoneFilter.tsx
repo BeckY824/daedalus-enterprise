@@ -7,7 +7,7 @@ import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 列表「手机号」筛选（11-11，P-界面-12 自选筛选里的一项）：输号码（可以只输后几位、中间一段，带空格、横杠、+86 都行），
- * 回车或点开别处就筛，点小叉清掉。比法在服务端 lib/search-keyword.ts 客户号码SQL，地址栏 phone= 由调用方写。
+ * 回车或点开别处就筛，点小叉清掉。比法在服务端 lib/biz-core/search-keyword.ts 客户号码SQL，地址栏 phone= 由调用方写。
  * 不像搜索框那样打字停一下就筛：它常收在「更多筛选」弹层里，每个字都刷一趟页面会把弹层里的输入打断
  */
 export default function PhoneFilter({ value, 改, style }: { value: string; 改: (v: string) => void; style?: CSSProperties }) {

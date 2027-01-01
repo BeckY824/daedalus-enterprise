@@ -1,5 +1,5 @@
-import { 按市管仅 } from "./search-pool-sql";
-import { 公海联系人整号命中, 子表号码联系人ids, 子表微信联系人ids } from "./search-keyword";
+import { 按市管仅 } from "@/lib/search-pool-sql";
+import { 公海联系人整号命中, 子表号码联系人ids, 子表微信联系人ids } from "@/lib/biz-core/search-keyword";
 
 /**
  * AI 按条件查「联系人」表时，电话 / 微信 / 邮箱「包含」那一格要并进来的联系人 id（F-058 余项 1213A）：

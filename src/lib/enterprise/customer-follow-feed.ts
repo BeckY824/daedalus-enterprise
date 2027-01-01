@@ -20,7 +20,7 @@ import { 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
 import { 沟通标记们, 标记字段 } from "./follow-marks";
-import { 沟通附件们 } from "@/lib/attachments";
+import { 沟通附件们 } from "@/lib/biz-core/attachments";
 import { 附件带删权 } from "./follow-attach-del";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";

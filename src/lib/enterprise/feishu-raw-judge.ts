@@ -15,7 +15,7 @@ export type 读字节 = (附件id: string) => Promise<Uint8Array | null>;
 
 export const 真读字节: 读字节 = async (id) => {
   try {
-    const { 附件文件 } = await import("@/lib/attachments");
+    const { 附件文件 } = await import("@/lib/biz-core/attachments");
     return await readFile(附件文件(id));
   } catch {
     return null;

@@ -32,7 +32,7 @@ import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 确认离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 离职转给接手人 } from "@/lib/enterprise/offboard-move";
-import type { 停用分拣结果 } from "@/lib/offboard-db";
+import type { 停用分拣结果 } from "@/lib/biz-core/offboard-db";
 import { 定时分出去 } from "@/app/(app)/leads/assign-actions";
 import { 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";

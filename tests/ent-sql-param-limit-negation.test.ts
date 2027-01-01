@@ -13,7 +13,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 数转走的项目, 数进手的持有项目, 分配带走的同事项目 } from "@/lib/enterprise/carry-over-db";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 离职带走待分配通知 } from "@/lib/enterprise/notice-sources";
 
 const N = 1200;

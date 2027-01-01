@@ -22,7 +22,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 附件文件 } from "@/lib/attachments";
+import { 附件文件 } from "@/lib/biz-core/attachments";
 import { 清理老数据, 清理一次, 清理记号键, 忘掉清理 } from "@/lib/enterprise/legacy-cleanup";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";

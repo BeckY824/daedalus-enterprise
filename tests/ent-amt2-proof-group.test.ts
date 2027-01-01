@@ -30,7 +30,7 @@ import { 彻底删除, 清过期, 恢复, 回收站列表 } from "@/lib/enterpri
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { 清孤儿, 附件文件 } from "@/lib/attachments";
+import { 清孤儿, 附件文件 } from "@/lib/biz-core/attachments";
 import { 有已确认回款话 } from "@/lib/biz-core/confirmed-payment-guard";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

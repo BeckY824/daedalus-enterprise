@@ -58,7 +58,7 @@ import { 读项目列表 } from "@/lib/project/list";
 import { saveTask, deleteTask, savePlan, deletePlan } from "@/app/(app)/customers/[id]/actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
 import { 交接客户, 交接项目, 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 离职放进公海 } from "@/lib/enterprise/offboard-move";
 import { 暂不分配提示 } from "@/lib/flows/after-create-assign";
 import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/biz-core/self-reminders";

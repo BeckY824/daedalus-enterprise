@@ -58,7 +58,7 @@ import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, �
 import { 金额 as 显示金额, 是币种, 规整币种 } from "@/lib/currency";
 import { statusLabel, 签约叫 } from "@/lib/business-config";
 import { 查电话, 规整手机号, 认回打码号 } from "@/lib/phone";
-import { 同号条件, 分机留存起 } from "@/lib/phone-dedupe";
+import { 同号条件, 分机留存起 } from "@/lib/biz-core/phone-dedupe";
 import { 同邮箱条件, 同微信条件, 同阿里条件, 邮箱键 } from "@/lib/email-dedupe";
 import { 转让说明上限, type 带走数, type 转走项目预览, type 同事在推条 } from "@/lib/carry-over";
 import { 分片, 分段查 } from "@/lib/sql-chunk";

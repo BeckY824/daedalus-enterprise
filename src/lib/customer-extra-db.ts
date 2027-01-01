@@ -4,8 +4,8 @@
  * 团队同步里插入带着全部列，会把同事那边同时填的格子冲掉（lib/sync/local.ts 回放那条规矩只管插入撞已有行）
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "./prisma";
-import { 外贸键, 空档案, type 外贸档案 } from "./customer-extra";
+import { prisma } from "@/lib/prisma";
+import { 外贸键, 空档案, type 外贸档案 } from "@/lib/customer-extra";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 

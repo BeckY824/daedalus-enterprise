@@ -44,7 +44,7 @@ import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 做项目卡 } from "@/lib/agent/apply-project";
 import { getBusiness } from "@/lib/business";
-import { 附件文件 } from "@/lib/attachments";
+import { 附件文件 } from "@/lib/biz-core/attachments";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

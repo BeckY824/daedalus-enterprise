@@ -13,7 +13,7 @@ const 出口 = [
   "src/lib/enterprise/customer-list-query.ts",
   "src/app/(app)/customers/export-action.ts",
   "src/app/(app)/follow-ups/plans/load.ts", // 取数从 page.tsx 挪到 load.ts（客户页右侧抽屉共用，UI-1208e B1）
-  "src/lib/plans-page.ts",
+  "src/lib/biz-core/plans-page.ts",
   "src/lib/enterprise/reminders-db.ts",
   "src/lib/enterprise/notice-sources.ts",
   "src/packs/feishu/lib/feishu-push.ts",
@@ -38,7 +38,7 @@ describe("E-772 公海号码型名字打码出口守卫", () => {
     });
   }
   it("搜索入口不再把公海普通名拼成 id 列表（只取号码型例外）", () => {
-    const 源 = readFileSync(path.resolve(__dirname, "../src/lib/search-keyword.ts"), "utf8");
+    const 源 = readFileSync(path.resolve(__dirname, "../src/lib/biz-core/search-keyword.ts"), "utf8");
     expect(源).not.toContain("公海名字命中");
     expect(源).toContain("公海名字例外");
   });

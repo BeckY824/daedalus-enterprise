@@ -18,7 +18,7 @@ import { 停用记离职, 恢复开段 } from "@/lib/enterprise/tenure-db";
 
 
 import { 规则开着 } from "@/lib/biz-core/rules";
-import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
+import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/biz-core/offboard-db";
 import { 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 停用作废转让, 旧转让作废通知, 停用待交接通知 } from "@/lib/enterprise/offboard-void";
 import { 离职转给接手人, 离职放进公海 } from "@/lib/enterprise/offboard-move";
@@ -280,7 +280,7 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
       计划、待办 —— 只转没完成的；完成了的是他做的
       已有客户身上的渠道负责人 —— **不改写**：那是业绩归属，不是活。原来这里一起改了，
         他带来的学员整批算到接手人头上（签约的业绩现在按签约那一刻记，见 lib/contract-owner.ts）
-    企业版离职交接（D-36）多了「放进公海」方式，哪些给接手人、哪些进公海见 lib/offboard-db.ts 停用分拣。
+    企业版离职交接（D-36）多了「放进公海」方式，哪些给接手人、哪些进公海见 lib/biz-core/offboard-db.ts 停用分拣。
     转走了哪些记下 id，留痕里查得到，要手工退回也有据可依。
   */
   // 转之前先钉住老签约「签约那一刻是谁的」：停用留痕说「历史业绩不动」，就得真不动（2026-10-02 排查 X1）

@@ -12,7 +12,7 @@ import { 进公海清负责人, 公海无负责人 } from "@/lib/project-core/po
 import { 进公海清验证 } from "@/lib/project-core/lead-verify-guard";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 月份 } from "@/lib/biz-core/lead-assign";
-import { 停用进公海理由, 停用项目进公海理由, 停用的同事, type 停用分拣结果 } from "@/lib/offboard-db";
+import { 停用进公海理由, 停用项目进公海理由, 停用的同事, type 停用分拣结果 } from "@/lib/biz-core/offboard-db";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 进出公海重算 } from "@/lib/biz-core/cust-status-auto-db";

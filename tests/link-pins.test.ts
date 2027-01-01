@@ -159,7 +159,7 @@ describe("L-051 建议卡确认 / 撤销之后刷新这一页", () => {
 
 describe("L-045 首页「正在被遗忘」先只数我的、再排前几位", () => {
   it("同事名下 10 位分更高的被遗忘客户、我名下 1 位：我的那位在，同事的一位都不混进来", async () => {
-    const { loadWatchlistPage } = await import("@/lib/sentinel-data");
+    const { loadWatchlistPage } = await import("@/lib/biz-core/sentinel-data");
     const { dayjs } = await import("@/lib/utils");
     const 同事 = await prisma.user.create({ data: { email: "co@x", name: "同事", title: "销售", role: "SALES", password: "x" } });
     const 早 = (天: number) => new Date(Date.now() - 天 * 86400000);

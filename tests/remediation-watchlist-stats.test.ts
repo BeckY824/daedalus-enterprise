@@ -20,7 +20,7 @@ vi.mock("next/link", async () => {
 });
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { loadWatchlistPage } from "@/lib/sentinel-data";
+import { loadWatchlistPage } from "@/lib/biz-core/sentinel-data";
 import { dayjs } from "@/lib/utils";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";

@@ -22,7 +22,7 @@ import { recordAudit, type Actor } from "../audit";
 import { 查完再写 } from "../check-then-write";
 import { 分片 } from "../sql-chunk";
 import { 看全部 } from "../team-scope";
-import { 外贸键 } from "../customer-extra";
+import { 外贸键 } from "@/lib/customer-extra";
 import { 读现值, 改, 引用键, 摘联系人号, 记客户号, 记联系人号, 读换人带走, 换人带走键, 撤回补的子表号, type 改的批 } from "./apply";
 import { 换负责人碰上移交 } from "./owner-blocks";
 import { 对照数据, 对照没动, 退对照 } from "./revert-ref";

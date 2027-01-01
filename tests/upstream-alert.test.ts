@@ -1,8 +1,8 @@
 /**
- * 中转站余额不足的告警（lib/upstream-alert.ts）：认得出几家的说法、每次打日志、邮件 30 分钟最多一封
+ * 中转站余额不足的告警（lib/enterprise/upstream-alert.ts）：认得出几家的说法、每次打日志、邮件 30 分钟最多一封
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { 是余额不足, 余额告警, 设置告警发信, 扫描没扫成告警, 扫描扫成了, 清扫描告警记录 } from "@/lib/upstream-alert";
+import { 是余额不足, 余额告警, 设置告警发信, 扫描没扫成告警, 扫描扫成了, 清扫描告警记录 } from "@/lib/enterprise/upstream-alert";
 
 const 有SMTP = { SMTP_HOST: "smtp.x", SMTP_USER: "u", SMTP_PASS: "p", SMTP_FROM: "a@x", ALERT_TO: "ops@x" } as unknown as NodeJS.ProcessEnv;
 

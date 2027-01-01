@@ -29,7 +29,7 @@ import { 条线范围of, 本线建的客户条件 } from "@/lib/biz-core/line-vi
 import { 读组织 } from "@/lib/biz-core/org";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 项目页去向 } from "@/lib/biz-core/project-page-where";
-import { 看得到的范围SQL } from "@/lib/scope-sql";
+import { 看得到的范围SQL } from "@/lib/biz-core/scope-sql";
 import { 限定条件, 只读客户, 现在的条线建的客户, 只读话, 虚线只读挡 } from "@/lib/team-scope";
 import { 全局搜索 } from "@/actions/global-search";
 import { 关键词分页 } from "@/lib/enterprise/customer-list-query";

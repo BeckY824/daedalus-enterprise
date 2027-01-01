@@ -9,7 +9,7 @@ import { 有邮箱SQL } from "../enterprise/contact-dedupe-contact";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 号键变体 } from "@/lib/biz-core/customer-v2";
 import { 清微信 } from "@/lib/biz-core/contact-format";
-import { 号键SQL } from "../phone-dedupe";
+import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
 import { 公海打码号, 公海名打码 } from "../pool-phone-mask";
 import { 分段查, 分片 } from "../sql-chunk";
 import type { 待写 } from "./types";

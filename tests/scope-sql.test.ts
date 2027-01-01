@@ -28,7 +28,7 @@ import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 看得到的客户数, 最近跟进的客户 } from "@/lib/scope-sql";
+import { 看得到的客户数, 最近跟进的客户 } from "@/lib/biz-core/scope-sql";
 
 const 老板 = "e_boss";
 const 总管 = "e_dir";

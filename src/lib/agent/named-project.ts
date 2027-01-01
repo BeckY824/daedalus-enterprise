@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma";
 import type { AI口 } from "@/lib/biz-core/pool-line-gate";
 import { 仅创建人条件 } from "@/lib/project/list";
 import { 露客户条件 } from "@/lib/project-core/list";
-import { 公海名字例外 } from "@/lib/search-keyword";
+import { 公海名字例外 } from "@/lib/biz-core/search-keyword";
 import { 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";

@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 离职放进公海 } from "@/lib/enterprise/offboard-move";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";

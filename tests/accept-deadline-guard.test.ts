@@ -101,7 +101,7 @@ const 例外: Record<string, [number, string]> = {
   "lib/import/staging.ts": [1, "导入暂存保留时长"],
   "lib/biz-core/owner-log-db.ts": [1, "负责人变更撤销时限"],
   "lib/research/ent-limits.ts": [1, "调研客户锁超时"],
-  "lib/upstream-alert.ts": [1, "告警邮件间隔"],
+  "lib/enterprise/upstream-alert.ts": [1, "告警邮件间隔"],
   "lib/use-count-client.ts": [1, "页面使用计数去重"],
   "packs/feishu/lib/feishu-reply-name.ts": [1, "飞书回复有效期"],
   "packs/feishu/lib/feishu-wrong-customer.ts": [1, "刚写错客户可改的窗口"],

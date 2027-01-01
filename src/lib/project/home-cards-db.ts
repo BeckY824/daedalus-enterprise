@@ -20,7 +20,7 @@ import { 起算截的卡, 即将逾期, 即将逾期紧筛, 首页摆的卡, typ
 import { 首页卡条件, 即将逾期天数 } from "@/lib/project-core/home-cards";
 import { 统计按未收窄范围算, 按名单收窄算 } from "@/lib/biz-core/coach-scope-stats";
 import { 回收匹配们, type 回收匹配 } from "@/lib/agent/recycle-answer";
-import { 客户id集合 } from "@/lib/search-keyword";
+import { 客户id集合 } from "@/lib/biz-core/search-keyword";
 import { beijingDay } from "@/lib/business-clock";
 import { 统计起算条件, 统计起算客户条件 } from "@/lib/biz-core/stats-start";
 import { 批次条件, type 批次筛 } from "@/lib/project-core/import-batch";

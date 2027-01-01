@@ -1,5 +1,5 @@
 /**
- * 跟进记录页的总数（2026-10-28 企业版，lib/scope-sql.ts 看得到的跟进数，customerId IN 看得到的客户）在「按组织看客户」
+ * 跟进记录页的总数（2026-10-28 企业版，lib/biz-core/scope-sql.ts 看得到的跟进数，customerId IN 看得到的客户）在「按组织看客户」
  * 开着 / 关着、开关关着时逐个身份、逐种筛选（不筛 / 类型 / 负责人 / 两个都筛）和 Prisma 老路对拍。
  * 用拷出来的一份库、显式单连接，不碰共用的测试库。
  */
@@ -28,7 +28,7 @@ import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 看得到的跟进数 } from "@/lib/scope-sql";
+import { 看得到的跟进数 } from "@/lib/biz-core/scope-sql";
 
 const 老板 = "e_boss";
 const 总管 = "e_dir";

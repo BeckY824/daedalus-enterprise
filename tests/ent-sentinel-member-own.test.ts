@@ -97,8 +97,8 @@ afterAll(async () => {
 
 
 const 逾期客户们 = (items: { kind: string; customerId: string }[]) => items.filter((x) => x.kind === "overdue_plan").map((x) => x.customerId).sort();
-const 看团队 = async (id: string) => 以(id, async () => (await import("@/lib/sentinel-data")).loadWatchlistPage(dayjs(基准), {}, 0, 50));
-const 看自己 = async (id: string) => 以(id, async () => (await import("@/lib/sentinel-data")).loadWatchlistPage(dayjs(基准), { ownerId: id }, 0, 50));
+const 看团队 = async (id: string) => 以(id, async () => (await import("@/lib/biz-core/sentinel-data")).loadWatchlistPage(dayjs(基准), {}, 0, 50));
+const 看自己 = async (id: string) => 以(id, async () => (await import("@/lib/biz-core/sentinel-data")).loadWatchlistPage(dayjs(基准), { ownerId: id }, 0, 50));
 
 describe("E-1218 首页 AI 盯盘（团队范围）逾期计划", () => {
   it("组员 A：别人在这位客户上建的逾期计划不给他", async () => {

@@ -1,4 +1,4 @@
-import { 号码藏着 } from "@/lib/search-keyword";
+import { 号码藏着 } from "@/lib/biz-core/search-keyword";
 
 /** 旧页面带回的条件里有电话类筛选、而电话已经对他藏着时，各入口回的那句话 */
 export const 筛选变了话 = "筛选条件变了，请刷新";

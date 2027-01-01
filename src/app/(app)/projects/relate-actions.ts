@@ -16,7 +16,7 @@ import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 引用联系人 } from "@/lib/project/relate-names";
 import { 显名列 } from "@/lib/biz-core/customer-title";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
-import { 客户名或整号 } from "@/lib/search-keyword";
+import { 客户名或整号 } from "@/lib/biz-core/search-keyword";
 import { 加关联客户, 改客户身份, 解除关联客户, 加关联联系人, 改联系人角色立场, 解除关联联系人 } from "@/lib/project/relate";
 
 /** 项目页、项目列表、这几位客户的页（客户页上有「参与的项目」）都刷新 */

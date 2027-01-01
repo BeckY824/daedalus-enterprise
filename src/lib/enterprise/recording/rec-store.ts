@@ -15,7 +15,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { 附件目录 } from "@/lib/attachments";
+import { 附件目录 } from "@/lib/biz-core/attachments";
 import { 是录音编号, 录音月份, 是录音格式, 认录音格式, 片上限字节, 片读超时毫秒, 片总时长毫秒, type 录音格式 } from "./rec";
 
 /** 数据目录下的 coach-rec/（和 attachments/ 同级） */

@@ -36,7 +36,7 @@ import { 撞号提醒尾 } from "@/lib/biz-core/contact-format";
 import { 带走一位, 还带过来的活 } from "@/lib/enterprise/carry-over-db";
 import { 将回收提醒头 } from "@/lib/project-core/timeout";
 import { 离职转给接手人 } from "@/lib/enterprise/offboard-move";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; role: string };

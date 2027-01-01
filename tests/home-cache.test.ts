@@ -32,7 +32,7 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { PrismaClient } from "@/generated/prisma";
 import { 关读通道, 读通道 } from "@/lib/read-pool";
 import { 库指纹, shm路径, 缓存着, 首页缓存开着, 清首页缓存, 首页缓存条数 } from "@/lib/home-cache";
-import { _内部 as 盯盘, loadWatchlistPage } from "@/lib/sentinel-data";
+import { _内部 as 盯盘, loadWatchlistPage } from "@/lib/biz-core/sentinel-data";
 import { dayjs } from "@/lib/utils";
 import nativeDayjs from "dayjs";
 import { 今天零点 } from "@/lib/overdue";

@@ -6,8 +6,8 @@ import { 限定的我 } from "@/lib/team-scope";
 import { 计划页收窄 } from "./plan-scope";
 import { 缓存着 } from "@/lib/home-cache";
 import { 带过来的客户 } from "@/lib/enterprise/options";
-import { 取计划页 } from "@/lib/plans-page";
-import { 压轻 } from "@/lib/plans-light";
+import { 取计划页 } from "@/lib/biz-core/plans-page";
+import { 压轻 } from "@/lib/biz-core/plans-light";
 import { 读每组 } from "@/lib/plans-groups";
 import { 进行中有下一步 } from "@/lib/project-core/next-step-time";
 import { 北京今天零点 } from "@/lib/roster-week";
@@ -100,7 +100,7 @@ async function 取计划页属性未打码(me: Awaited<ReturnType<typeof require
   // T-0615：先单独读一次组织（带出已结项转手 = 轻指纹两句并写缓存），再并发其余；否则下面几路并发读者缓存没写就各算一遍指纹（冷开多花约 1 s）
   await 权限组织();
   const [{ plans, tasks, 轻, 负责人 }, [teamPlans, myPlans], [teamTasks, myTasks], 预选客户, 项目下一步, 够不着] = await Promise.all([
-    // 不限定（老板、个人版、企业版没开按组织看）时轻列表走短时缓存（lib/plans-page.ts）
+    // 不限定（老板、个人版、企业版没开按组织看）时轻列表走短时缓存（lib/biz-core/plans-page.ts）
     (async () => 取计划页(prisma, 每组, me.id, (await 限定的我(defaultClient)) ? undefined : 缓存着, 组员收窄))(),
     团队和我的(completedPlans), 团队和我的(completedTasks),
     带过来的客户(sp.customer),
@@ -110,7 +110,7 @@ async function 取计划页属性未打码(me: Awaited<ReturnType<typeof require
   const 当前组织 = await 权限组织();
   const 我是系统管理员 = 是系统管理员(me, 当前组织);
 
-  // 轻列表按列压紧再给页面（lib/plans-light.ts）：企业版 1.5 万条时页面小一半；压不了的照原样给
+  // 轻列表按列压紧再给页面（lib/biz-core/plans-light.ts）：企业版 1.5 万条时页面小一半；压不了的照原样给
   const 紧 = 轻 && 负责人 ? 压轻(轻, 负责人) : null;
   // 回访计划（E-283 第 3 条）：核得过的带 回访去，行上的客户名点了去那个交付结清项目（lib/project/after-sale-plan-link.ts）
   // 同事挂在别线公海项目上的计划（T-0803）：行和条数不变，主题不给

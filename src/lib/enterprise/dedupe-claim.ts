@@ -50,7 +50,7 @@ import { 新项目默认值 } from "@/lib/project-core/proj-fields";
 import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 默认币种 } from "@/lib/currency";
 import { 号键 } from "@/lib/phone";
-import { 号键SQL } from "@/lib/phone-dedupe";
+import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 全公司查号, 首条撞的, 我回避的, type 验好的号 } from "./contact-dedupe";

@@ -31,7 +31,7 @@ const 代码 = (p: string) => fs.readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*
 describe("找客户的入口都走别线出口", () => {
   const 用到 = Object.fromEntries(文件们(根).flatMap((p) => {
     const 名 = path.relative(根, p).split(path.sep).join("/");
-    const 处 = 名 === "lib/search-keyword.ts" ? 0 : (代码(p).match(/客户关键词(条件|SQL)\(/g)?.length ?? 0);
+    const 处 = 名 === "lib/biz-core/search-keyword.ts" ? 0 : (代码(p).match(/客户关键词(条件|SQL)\(/g)?.length ?? 0);
     return 处 ? [[名, 处] as const] : [];
   }));
   it("调全字段关键词的文件和处数都登记过", () => {

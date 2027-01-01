@@ -9,7 +9,7 @@ import { 本套位置 } from "@/lib/project-core/nodes";
 import { 企业版字典, 字典of, 显示节点名 } from "@/lib/project-core/stage-dict";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 阶段进程条件 } from "./list";
-import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/search-keyword";
+import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/biz-core/search-keyword";
 import { 名字数字串, 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";

@@ -35,7 +35,7 @@ import { 字段表, 猜列 } from "@/lib/import/fields";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 取提醒项 } from "@/lib/enterprise/reminders-db";
 import { 数逾期跟进 } from "@/lib/overdue";
-import { loadWatchlistPage } from "@/lib/sentinel-data";
+import { loadWatchlistPage } from "@/lib/biz-core/sentinel-data";
 import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { dayjs } from "@/lib/utils";

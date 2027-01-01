@@ -10,7 +10,7 @@
  * AI 用客户自己的 Key（getLlmConfig），没配 Key 就只走规则。测试不花钱：ENT_IMPORT_AI=mock 或调用方传一个 清洗器。
  * AI 失败只加一条提醒、照规则走，绝不挡导入。
  */
-import { 认国家 } from "../customer-extra";
+import { 认国家 } from "@/lib/customer-extra";
 import { 认日期 } from "../import/plan";
 import { 查电话, 号键 } from "../phone";
 import { 国家们, 拆, 来源们, 校验格式, 认时间, 认金额 } from "./clean";

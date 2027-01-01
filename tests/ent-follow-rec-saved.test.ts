@@ -79,7 +79,7 @@ import { 被遮项目们 } from "@/lib/biz-core/market-view-db";
 import { 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 认父记录 } from "@/app/api/attachments/access";
-import { 沟通附件们 } from "@/lib/attachments";
+import { 沟通附件们 } from "@/lib/biz-core/attachments";
 import { 附件带删权 } from "@/lib/enterprise/follow-attach-del";
 import { 录音根 } from "@/lib/enterprise/recording/rec-store";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";

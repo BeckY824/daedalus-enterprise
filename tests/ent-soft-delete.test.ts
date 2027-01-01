@@ -26,7 +26,7 @@ import { deleteContact, deleteFollowUp } from "@/app/(app)/customers/[id]/action
 import { 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { 项目不能删提示 } from "@/lib/project-core/db";
-import { 看得到的客户数, 看得到的跟进数 } from "@/lib/scope-sql";
+import { 看得到的客户数, 看得到的跟进数 } from "@/lib/biz-core/scope-sql";
 import { 全公司查号, 回收站里查号 } from "@/lib/enterprise/contact-dedupe";
 import { 回收站列表, 恢复, 彻底删除, 清过期, 每天清一次, 看已删, 能管回收站, 能彻底删除 } from "@/lib/enterprise/soft-delete";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";

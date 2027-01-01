@@ -19,7 +19,7 @@ import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { 查号码, 从回收站捞回 } from "@/actions/number-actions";
 import { 全公司查号, 撞号结论, 回收站里有提示, 联系人查重, 联系人撞号话, 联系人回收站撞, 一行号全公司查, 一行号回收站查, 跨类键, 跨类SQL, 回收站里查号, 回收站撞没撞 } from "@/lib/enterprise/contact-dedupe";
-import { 号键SQL } from "@/lib/phone-dedupe";
+import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
 import fs from "node:fs";
 import path from "node:path";
 import { 档案格索引名 } from "@/lib/email-dedupe";

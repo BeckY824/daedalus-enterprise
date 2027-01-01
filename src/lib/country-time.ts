@@ -7,8 +7,8 @@
  * 时区名写 IANA 的代表城市（华盛顿用 America/New_York，堪培拉用 Australia/Sydney，巴西利亚用 America/Sao_Paulo）。
  * 夏令时交给 Intl 算，不自己维护偏移。
  */
-import { businessTimeZone } from "./business-clock";
-import { 认国家 } from "./customer-extra";
+import { businessTimeZone } from "@/lib/business-clock";
+import { 认国家 } from "@/lib/customer-extra";
 
 export const 国家时区: Record<string, string> = {
   // 北美 / 欧洲

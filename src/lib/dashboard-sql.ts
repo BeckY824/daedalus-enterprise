@@ -1,5 +1,5 @@
 /**
- * 裸 SQL 里按日期数数用的两个小件（盯盘清单 lib/sentinel-data.ts 在用）。
+ * 裸 SQL 里按日期数数用的两个小件（盯盘清单 lib/biz-core/sentinel-data.ts 在用）。
  *
  * 原来这里还有老数据看板（dashboard/Board.tsx）「数客户」「全部商机」的库里算法，
  * 看板 2026-10-28 删了（企业版只用项目，首页、数据页都不走它），只留下面两个。

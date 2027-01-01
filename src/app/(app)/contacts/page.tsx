@@ -2,7 +2,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { prisma } from "@/lib/prisma";
 import { 负责人显示名 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
-import { 搜索词, 号码藏着, 联系人号码微信条件, 散联系人号码条件, 客户名或整号 } from "@/lib/search-keyword";
+import { 搜索词, 号码藏着, 联系人号码微信条件, 散联系人号码条件, 客户名或整号 } from "@/lib/biz-core/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
 import { 公海文字打码, 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海名打码, 在公海的客户们, 微信脱敏器 } from "@/lib/biz-core/phone-mask";

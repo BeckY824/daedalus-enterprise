@@ -1,5 +1,5 @@
 /** 客户页地址上认的参数（从 page.tsx 拆出） */
-import type { 星条件键 } from "@/lib/customer-star-filter";
+import type { 星条件键 } from "@/lib/biz-core/customer-star-filter";
 
 export type SP = Promise<星条件键 & {
   keyword?: string;
@@ -27,7 +27,7 @@ export type SP = Promise<星条件键 & {
   /** 创建（入库）时间段（11-11）：YYYY-MM-DD 两个日历日，两头都算，北京日 */
   createdFrom?: string;
   createdTo?: string;
-  /** 「手机号」筛选（11-11）：只比号码，口径见 lib/search-keyword.ts 客户号码SQL；电话藏着的人不认 */
+  /** 「手机号」筛选（11-11）：只比号码，口径见 lib/biz-core/search-keyword.ts 客户号码SQL；电话藏着的人不认 */
   phone?: string;
   /** 「全部阶段」「全部进程」（企业版项目模式，11-12 第 3 批）：名下有一个我能看的项目在这个阶段 / 进程上 */
   phase?: string;

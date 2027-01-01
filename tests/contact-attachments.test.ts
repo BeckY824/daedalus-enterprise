@@ -35,7 +35,7 @@ vi.mock("@/lib/team-scope", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 客户附件个数, 清孤儿, 附件文件 } from "@/lib/attachments";
+import { 客户附件个数, 清孤儿, 附件文件 } from "@/lib/biz-core/attachments";
 import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { convertLead, mergeLeadInto, saveLead } from "@/app/(app)/leads/actions";

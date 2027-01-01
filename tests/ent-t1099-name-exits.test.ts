@@ -744,7 +744,7 @@ describe("X³ 报错话、写入卡、读数里的自由文字", () => {
     // 同一条计划标题在「我待跟的」原定、接力抬头、首页建议句、复盘看板
     await raw.followPlan.updateMany({ where: { ownerId: 人.兼管, customerId: { in: [甲客, 乙客] } }, data: { plannedAt: new Date(Date.now() - 3 * 86_400_000) } });
     const { 带到期, 接力抬头 } = await import("@/lib/enterprise/customer-due-list");
-    const { loadWatchlistPage } = await import("@/lib/sentinel-data");
+    const { loadWatchlistPage } = await import("@/lib/biz-core/sentinel-data");
     const 我 = { id: 人.兼管, role: "SALES" };
     const 处 = await 以("兼管", async () => ({
       原定: await 带到期(true, 我.id, [甲客, 乙客].map((id) => ({ id, salesOwnerId: "别人" }))),

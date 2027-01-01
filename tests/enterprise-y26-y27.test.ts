@@ -51,7 +51,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 客户筛选条件, 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 最近批次, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 不能导入导出 } from "@/lib/enterprise/import-perm";
-import { 线索关键词条件, 号码藏着 } from "@/lib/search-keyword";
+import { 线索关键词条件, 号码藏着 } from "@/lib/biz-core/search-keyword";
 import { 跑工具 } from "@/lib/mcp/tools";
 import { maskPhone } from "@/lib/utils";
 

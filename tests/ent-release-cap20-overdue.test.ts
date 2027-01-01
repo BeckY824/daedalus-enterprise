@@ -22,7 +22,7 @@ import { 候选客户, 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 加天 } from "@/lib/biz-core/tri-state";
-import { 清扫描告警记录 } from "@/lib/upstream-alert";
+import { 清扫描告警记录 } from "@/lib/enterprise/upstream-alert";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 let 老板: string, 甲: string, 乙: string;

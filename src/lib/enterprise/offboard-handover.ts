@@ -7,7 +7,7 @@ import { 转项目, 别线判 } from "@/lib/enterprise/carry-over-db";
 import { 离职交接痕 } from "@/lib/project-core/transfer-log-text";
 import { 看全部 } from "@/lib/team-scope";
 import { 无负责人占位邮箱, 是历史创建人账号, 非历史创建人账号 } from "@/lib/pool";
-import { 停用分拣, 停用的同事 } from "@/lib/offboard-db";
+import { 停用分拣, 停用的同事 } from "@/lib/biz-core/offboard-db";
 import { 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
 import { 整批超上限 } from "@/lib/project-core/db";
 import { 查完再写 } from "@/lib/check-then-write";

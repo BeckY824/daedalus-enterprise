@@ -22,7 +22,7 @@ import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 客户进公海清负责人, 单项目客户跟进公海 } from "@/lib/enterprise/pool-link";
 import { 恢复后停用负责人去向 } from "@/lib/enterprise/restore-inactive-owner";
 import { 离职放进公海 } from "@/lib/enterprise/offboard-move";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 三态夜扫, 三态扫过键 } from "@/lib/enterprise/tri-state-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 北京日 } from "./helpers/beijing-date";

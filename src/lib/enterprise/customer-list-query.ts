@@ -5,7 +5,7 @@ import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
 import { 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, type 号码出口, type 微信出口 } from "@/lib/biz-core/phone-mask";
 import { 带币种, 签约金额, 签约合计, 签约币种 } from "@/lib/money-db";
-import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 号码藏着, 搜索词 } from "@/lib/search-keyword";
+import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 号码藏着, 搜索词 } from "@/lib/biz-core/search-keyword";
 import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的创建人客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
 import { 项目阶段客户条件, 项目名另比 } from "@/lib/project/customer-list-projects";
@@ -22,10 +22,10 @@ import { 创建时间段 } from "@/lib/custom-date-range";
 import { 将回公海条件 } from "@/lib/enterprise/customer-recycle-within";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 是三态筛选值 } from "@/lib/biz-core/tri-state-label";
-import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core"; import { 星SQL, 星筛选, type 星条件键 } from "@/lib/customer-star-filter";
+import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core"; import { 星SQL, 星筛选, type 星条件键 } from "@/lib/biz-core/customer-star-filter";
  
 import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers"; import { 待补名条件 } from "@/lib/enterprise/name-todo";
-import { 看得到的范围SQL } from "@/lib/scope-sql";
+import { 看得到的范围SQL } from "@/lib/biz-core/scope-sql";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 客户范围条件 } from "@/lib/enterprise/customer-scope-where";
 
@@ -74,7 +74,7 @@ export type 客户条件 = 星条件键 & {
   createdTo?: string;
   /** 「更多筛选」里按字段类型筛的那批（1214A-filt，extra-filters.ts）：一个参数装全部，看不到的字段这里当没写 */
   xf?: string;
-  /** 「手机号」筛选（11-11）：只比号码，口径见 lib/search-keyword.ts 客户号码SQL */
+  /** 「手机号」筛选（11-11）：只比号码，口径见 lib/biz-core/search-keyword.ts 客户号码SQL */
   phone?: string;
   /**
    * 「全部阶段」「全部进程」（企业版项目模式，11-12 客户详情合并第 3 批）：名下有一个我能看的项目在这个阶段 / 进程上。

@@ -4,7 +4,7 @@
  */
 import type { PrismaClient } from "@/generated/prisma";
 import { 包库带原始 } from "@/lib/pack-db";
-import { 删附件 } from "@/lib/attachments";
+import { 删附件 } from "@/lib/biz-core/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";

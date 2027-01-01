@@ -34,7 +34,7 @@ import { dayjs } from "../utils";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 名字打码器 as 取打码器, 教练文字打码, type 名字打码器 } from "@/lib/biz-core/name-mask";
-import { 项目关键词条件, 客户名或整号 } from "@/lib/search-keyword";
+import { 项目关键词条件, 客户名或整号 } from "@/lib/biz-core/search-keyword";
 import type { Prisma } from "@/generated/prisma";
 import { 在推项目条件 } from "@/lib/project-core/active";
 import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/biz-core/follow-needs-project";

@@ -32,7 +32,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 字段权限of } from "@/lib/biz-core/field-perm";
 import { 字段权限key } from "@/lib/biz-core/field-perm-table";
-import { 号码藏着 } from "@/lib/search-keyword";
+import { 号码藏着 } from "@/lib/biz-core/search-keyword";
 import { 看板的人, 复盘负责人of } from "@/lib/biz-core/board-member";
 import { invalidateSettingsCache } from "@/lib/settings";
 

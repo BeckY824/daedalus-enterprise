@@ -11,7 +11,7 @@ import { useFreshRoster } from "@/lib/roster-refresh";
 import { Tag, Drawer } from "antd";
 import { CloseOutlined, SearchOutlined, TableOutlined, DownOutlined, RightOutlined } from "@/components/icons";
 import { 跟进方式名 } from "@/lib/follow-method";
-import { 项目名单分组, 未填写组 } from "@/lib/roster-groups";
+import { 项目名单分组, 未填写组 } from "@/lib/biz-core/roster-groups";
 import { avatarColor, initial, smartTime, AVATAR_TEXT } from "@/lib/utils";
 import { 开名单, 关名单, 登记换一位, useNarrow } from "@/lib/roster";
 import { 名单回车去处 } from "@/lib/cmdk";
@@ -34,7 +34,7 @@ const 叫 = "项目列表";
  * 收起 / 抽屉 / ⌘\ / ⌘K 全走客户名单那套（lib/middle-pane.ts、lib/roster.ts），收起记在同一个开关上：
  * 两张详情页的中栏是同一个位置，在一边收了另一边还摊着反倒奇怪。
  *
- * 不搜时按「当前阶段」分组（线索 / 商机 / 订单，三大阶段的顺序，lib/roster-groups.ts 项目名单分组），
+ * 不搜时按「当前阶段」分组（线索 / 商机 / 订单，三大阶段的顺序，lib/biz-core/roster-groups.ts 项目名单分组），
  * 组头写阶段名和条数，可以折叠（记在这台电脑上）；每行右边写当前进程（阶段里的节点，有结局写结局）。
  */
 export default function ProjectRoster({ data: 服务端给的 }: { data: ProjectRosterData }) {

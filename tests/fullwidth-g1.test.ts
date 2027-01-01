@@ -13,7 +13,7 @@
 import { describe, expect, it } from "vitest";
 import { 规整手机号 } from "@/lib/phone";
 import { 是占位号 } from "@/lib/placeholder-phone";
-import { 号码片段 } from "@/lib/search-keyword";
+import { 号码片段 } from "@/lib/biz-core/search-keyword";
 import { 文字里号码打码 } from "@/lib/utils";
 import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 认归档档位 } from "@/lib/enterprise/archive-tier";
@@ -98,7 +98,7 @@ describe("只转数字的五处", () => {
     `);
   });
 
-  it("号码片段（lib/search-keyword.ts）", () => {
+  it("号码片段（lib/biz-core/search-keyword.ts）", () => {
     expect(录([...通用, "１３８　００００", "＋８６１３８００００１１１１", "（０１０）１２３", "１３８－００００", "１３８．００００", "Ａ１３８", "１２"], 号码片段)).toMatchInlineSnapshot(`
       {
         """": null,

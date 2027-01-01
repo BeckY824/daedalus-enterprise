@@ -1,5 +1,5 @@
 /** 跨类型查重的比法（从 contact-dedupe.ts 挪出，给文件行数让路）：跨类比的键、几句裸 SQL；跨类查 本身留在那边 */
-import { 号键SQL } from "@/lib/phone-dedupe";
+import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
 import { 全角转半角 } from "@/lib/fullwidth";
 import { 有邮箱SQL } from "./contact-dedupe-contact";
 import { 通号键 } from "@/lib/biz-core/customer-v2";

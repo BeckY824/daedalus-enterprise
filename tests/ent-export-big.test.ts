@@ -11,7 +11,7 @@ import { 客户行字段, 成客户行 } from "@/lib/enterprise/customer-list-qu
 import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 主联系人号码选, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
 import { 全称或显名 } from "@/lib/biz-core/customer-title";
-import { 客户附件个数 } from "@/lib/attachments";
+import { 客户附件个数 } from "@/lib/biz-core/attachments";
 
 /*
   11-25 3703 实操：总管理「客户完整导出」1.5 万 / 1.95 万位失败（Prisma 查询引擎 panic：record.rs:69 no entry found for key）。

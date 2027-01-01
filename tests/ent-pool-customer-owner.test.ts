@@ -25,7 +25,7 @@ import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 公海客户原负责人是, 历史负责人of, 我放出去的公海客户 } from "@/lib/biz-core/owner-log-db";
 import { 历史负责人们 } from "@/lib/owner-log";
 import { 补记存量公海客户 } from "@/lib/enterprise/pool-owner-backfill";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 旧收回提醒尾, 收回提醒尾 } from "@/lib/biz-core/self-reminders";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

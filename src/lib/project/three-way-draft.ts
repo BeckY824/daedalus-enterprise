@@ -4,8 +4,8 @@
  * 「看到的」是动手改那格时页面上的值，不跟着刷新走：跟了，下次保存就会悄悄盖掉别人在同一格的改动
  */
 import { useState } from "react";
-import { 同格, 同表, 键们 } from "./three-way";
-import type { 规则表 } from "./project/org-rules-merge";
+import { 同格, 同表, 键们 } from "@/lib/three-way";
+import type { 规则表 } from "@/lib/project/org-rules-merge";
 
 type 表<V> = Record<string, V>;
 type 态<V> = { 串: string; 新: 表<V>; 看: 表<V>; 我: 表<V> };

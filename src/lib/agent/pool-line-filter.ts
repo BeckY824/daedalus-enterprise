@@ -8,7 +8,7 @@ import type { BusinessConfig } from "../business-config";
 import { 别线项目看得到的列 } from "@/lib/biz-core/pool-line-gate";
 import { 并入id们, 排除id们 } from "../pool-name-exception";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
-import { 公海名字例外 } from "../search-keyword";
+import { 公海名字例外 } from "@/lib/biz-core/search-keyword";
 import { 认字段, type 查询规格 } from "./query";
 
 /** list_projects 里不透露别线项目情况的参数：按名字找、只看公海里的。没登记的参数一律当会透露 */

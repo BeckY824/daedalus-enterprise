@@ -9,7 +9,7 @@ import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 存附件 } from "@/lib/attachments";
+import { 存附件 } from "@/lib/biz-core/attachments";
 import { 不收说明, 规整文件名, 超限说明, 每条最多 } from "@/lib/attachment-rules";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { notify } from "@/lib/enterprise/notify";

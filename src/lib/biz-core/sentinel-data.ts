@@ -2,18 +2,18 @@
  * 盯盘清单的取数：从库里捞出三类原料，交给 sentinel.ts 的纯规则打分。
  * 首页（AI 对话的建议 chip）和 AI 的 get_watchlist 共用，避免各写一遍查询（盯盘清单页 11-15 删了）。
  */
-import { scheduleValue } from "./schedule-date";
+import { scheduleValue } from "@/lib/schedule-date";
 import { 负责人显示名 } from "@/lib/pool";
-import { 今天零点, 逾期条件 } from "./overdue";
-import { prisma, defaultClient } from "./prisma";
-import { 限定的我, 组员只看自己条件 } from "./team-scope";
-import { 毫秒, 第几天 } from "./dashboard-sql";
-import { 缓存着 } from "./home-cache";
-import { dayjs } from "./utils";
+import { 今天零点, 逾期条件 } from "@/lib/overdue";
+import { prisma, defaultClient } from "@/lib/prisma";
+import { 限定的我, 组员只看自己条件 } from "@/lib/team-scope";
+import { 毫秒, 第几天 } from "@/lib/dashboard-sql";
+import { 缓存着 } from "@/lib/home-cache";
+import { dayjs } from "@/lib/utils";
 import type { Dayjs } from "dayjs";
-import { buildWatchlist, 盯盘排序, STALE_DAYS, STATUS_WEIGHT, type SentinelInput, type WatchItem } from "./sentinel";
-import { getBusiness } from "./business";
-import { statusLabel, type BusinessConfig } from "./business-config";
+import { buildWatchlist, 盯盘排序, STALE_DAYS, STATUS_WEIGHT, type SentinelInput, type WatchItem } from "@/lib/sentinel";
+import { getBusiness } from "@/lib/business";
+import { statusLabel, type BusinessConfig } from "@/lib/business-config";
 
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 名字打码器, 备注打码 } from "@/lib/biz-core/name-mask";

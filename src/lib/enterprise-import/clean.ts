@@ -34,7 +34,7 @@
 import { 去掉跳过行的备注提醒, 系统ID话 } from "./skip-words"; import { 清微信 } from "@/lib/biz-core/contact-format";
 import { createHash } from "node:crypto"; import { 拆出账号名, 是用户名值, 要手机号话 } from "@/lib/at-name";
 import { FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY } from "../constants";
-import { 认国家 } from "../customer-extra";
+import { 认国家 } from "@/lib/customer-extra";
 import { 联系人号查重键 } from "@/lib/biz-core/customer-v2";
 import { businessDayjs } from "../business-clock";
 import { 认日期 } from "../import/plan";

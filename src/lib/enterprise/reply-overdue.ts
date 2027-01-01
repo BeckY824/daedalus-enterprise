@@ -157,7 +157,7 @@ import { 算起算, type 换人痕, type 客户换人, type 分配行, 加时后
 export { 算起算 };
 import { 同号节点 } from "./same-number-collab";
 import { 读占位词 } from "@/lib/biz-core/judge-words"; import { 分段查 } from "@/lib/biz-core/chunk-400";
-import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
+import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/enterprise/upstream-alert";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 链表统计保鲜 } from "./reply-overdue-stats";

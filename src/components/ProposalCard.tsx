@@ -26,7 +26,7 @@ import { CheckOutlined, CloseOutlined, RightOutlined } from "@/components/icons"
 import { motion } from "motion/react";
 import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/components/ProposalCandidates";
 import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-store";
-import { 备注还差 } from "@/lib/swap-remark";
+import { 备注还差 } from "@/lib/agent/swap-remark";
 import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "@/lib/swap-state";
 import { 请画像建议 } from "@/lib/profile-suggest-event"; import { useUndoEcho } from "@/components/profile-undo-event";
 import ChatSeenAsk, { useChatSeen } from "@/components/ChatSeenAsk";

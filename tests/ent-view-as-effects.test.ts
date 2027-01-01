@@ -43,7 +43,7 @@ import { 请求, type 联网 } from "@/lib/enterprise-import/net";
 import { 立即同步通讯录 } from "@/app/(app)/settings/org-actions";
 import { 测试飞书连接动作 } from "@/actions/feishu-connect-actions";
 import { 导出客户, 开始完整导出 } from "@/app/(app)/customers/export-action";
-import { 存附件 } from "@/lib/attachments";
+import { 存附件 } from "@/lib/biz-core/attachments";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { POST as 传导入表 } from "@/app/api/enterprise-import/upload/route";

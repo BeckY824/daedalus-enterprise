@@ -4,7 +4,7 @@
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 沟通附件们 } from "@/lib/attachments";
+import { 沟通附件们 } from "@/lib/biz-core/attachments";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/lib/biz-core/follow-history-query";
 import type { FollowUpRow } from "@/lib/biz-core/follow-row-type";
 import { 附件名公海码 } from "@/lib/biz-core/pool-attach-name";

@@ -1,5 +1,5 @@
 /**
- * 跟进计划页分好的组记在共用的轻列表上（lib/plans-page.ts 取计划页 的 分好、lib/plans-groups.ts 分组日键，2026-10-25 企业版压测）。钉的是：
+ * 跟进计划页分好的组记在共用的轻列表上（lib/biz-core/plans-page.ts 取计划页 的 分好、lib/plans-groups.ts 分组日键，2026-10-25 企业版压测）。钉的是：
  * - 对拍：同一份轻列表跨过几个时刻（同一天里、北京零点前后、周日到周一、伦敦零点）、几个人轮着开，
  *   共用时摆出来的详情和老写法（每次两种看法现分一遍）挑出来的一样，整份和不共用的逐字一样
  * - 同一天同一个人再开不再分；换个人只分他「我的」那一份；北京零点一过整份重分
@@ -14,7 +14,7 @@ vi.mock("@/lib/plans-groups", async (原) => {
   return { ...m, 分组: ((...a: Parameters<typeof m.分组>) => (计数.分组++, m.分组(...a))) as typeof m.分组 };
 });
 
-import { 取计划页, 取详情 } from "@/lib/plans-page";
+import { 取计划页, 取详情 } from "@/lib/biz-core/plans-page";
 import { 分组, 分组日键, 读每组, 组名 } from "@/lib/plans-groups";
 import { scheduleValue } from "@/lib/schedule-date";
 

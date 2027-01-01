@@ -1,13 +1,13 @@
 /**
- * 解轻 记住上一次解的那份（lib/plans-light.ts）。钉的是：
+ * 解轻 记住上一次解的那份（lib/biz-core/plans-light.ts）。钉的是：
  * - 内容一样（过一遍 JSON 的新对象）：直接给上一次的结果，和现解的一字不差
  * - 键、时、单位、人、负责人任何一处差一点：重新解，和原来的解法对拍
  * - 解完调用方改了传进来的 紧：下一次照改过的解，不被记住的那份骗
  * - 两份来回换、空的
  */
 import { describe, it, expect } from "vitest";
-import { 压轻, 解轻, type 紧轻 } from "@/lib/plans-light";
-import type { 轻行 } from "@/lib/plans-page";
+import { 压轻, 解轻, type 紧轻 } from "@/lib/biz-core/plans-light";
+import type { 轻行 } from "@/lib/biz-core/plans-page";
 
 /** 改之前的 解轻，原样抄来当裁判 */
 function 原解轻(紧: 紧轻): { key: string; 时间: string | null; ownerId: string }[] {

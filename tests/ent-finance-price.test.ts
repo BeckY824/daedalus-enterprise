@@ -34,7 +34,7 @@ import { 改价记录们 } from "@/packs/finance/lib/board/price-read";
 import { 设低价办法 } from "@/packs/finance/lib/board/settings";
 import { 设低价办法动作 } from "@/packs/finance/ui/settings/finance-gate-actions";
 import { 要附同意话, 不能低于话 } from "@/packs/finance/lib/board/price-rules";
-import { 附件文件, 清孤儿 } from "@/lib/attachments";
+import { 附件文件, 清孤儿 } from "@/lib/biz-core/attachments";
 import { 彻底删除, 清过期, 回收站列表 } from "@/lib/enterprise/soft-delete";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 有低价记录话 } from "@/lib/biz-core/confirmed-payment-guard";

@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { 客户关键词条件 } from "@/lib/search-keyword";
+import { 客户关键词条件 } from "@/lib/biz-core/search-keyword";
 import { 按线找客户, 别线保底 } from "@/lib/enterprise/pool-line-search";
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";

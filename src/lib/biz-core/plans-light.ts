@@ -1,4 +1,4 @@
-import type { 轻行 } from "@/lib/plans-page";
+import type { 轻行 } from "@/lib/biz-core/plans-page";
 
 /**
  * 跟进计划页轻列表的紧凑写法（2026-10-25 企业版压测）。

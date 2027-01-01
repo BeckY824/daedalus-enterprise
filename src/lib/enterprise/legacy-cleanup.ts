@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import { prisma } from "../prisma";
 import { getSetting, setSetting } from "../settings";
-import { 附件文件 } from "../attachments";
+import { 附件文件 } from "@/lib/biz-core/attachments";
 import { 有规矩 } from "@/lib/house-rules";
 
 // v2（10-28）：老入口加闸前可能又写进来的，再扫一次

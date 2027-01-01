@@ -59,7 +59,7 @@ import { 本人改沟通过时话 } from "@/lib/enterprise/follow-edit-text";
 import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { Proposal } from "@/lib/agent/proposals";
-import { 附件文件 } from "@/lib/attachments";
+import { 附件文件 } from "@/lib/biz-core/attachments";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 读选项表 } from "@/lib/project/profile-suggest";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

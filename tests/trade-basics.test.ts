@@ -34,7 +34,7 @@ import { 对方当地, 国家时区 } from "@/lib/country-time";
 import { 国家候选 } from "@/lib/customer-extra";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP, FOLLOW_METHODS, 跟进类型们 } from "@/lib/constants";
 import { 方式到类型, 下次主题, 默认完成类型 } from "@/app/(app)/customers/[id]/CompletePlanModal";
-import { 客户关键词条件, 网址域名 } from "@/lib/search-keyword";
+import { 客户关键词条件, 网址域名 } from "@/lib/biz-core/search-keyword";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 const 关键词 = async (k: string) => (await prisma.customer.findMany({ where: await 客户关键词条件(k), select: { id: true } })).map((x) => x.id);

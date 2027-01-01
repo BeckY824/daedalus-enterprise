@@ -60,7 +60,7 @@ import { 查完再写, 连着出错 } from "@/lib/check-then-write";
 import { 领取顺带 } from "@/lib/enterprise/claim-carry";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看不到但在公海 } from "@/lib/enterprise/pool-mine-gone";
-import { 有同事在推的客户, 同事在推不能放公海话, 同事在推项目说法, 订单项目说法 } from "@/lib/colleague-projects";
+import { 有同事在推的客户, 同事在推不能放公海话, 同事在推项目说法, 订单项目说法 } from "@/lib/biz-core/colleague-projects";
 import { 交接中的客户 } from "@/lib/biz-core/handover-db";
 import { 客户验证中不能放公海 } from "@/lib/project-core/lead-verify-guard";
 import { Prisma } from "@/generated/prisma";

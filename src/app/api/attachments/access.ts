@@ -7,7 +7,7 @@ import { 别线公海只读, 别线公海项目只给名 } from "@/lib/biz-core/
 import { 沟通给看档 } from "@/lib/biz-core/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
-import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
+import { 附件个数, 项目分类附件数 } from "@/lib/biz-core/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 附件口 } from "@/packs/attachment-steps";

@@ -29,7 +29,7 @@ import { 解析CSV, 成表 } from "@/lib/import/parse";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 号键, 规整手机号 } from "@/lib/phone";
-import { 号键SQL, 号键索引名, 按号键找SQL, 认人表 } from "@/lib/phone-dedupe";
+import { 号键SQL, 号键索引名, 按号键找SQL, 认人表 } from "@/lib/biz-core/phone-dedupe";
 
 const 一天前 = new Date(Date.now() - 86400_000);
 

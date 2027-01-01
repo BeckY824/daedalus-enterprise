@@ -35,7 +35,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 等日志齐 } from "./query-log";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 看得到的客户数, 看得到的跟进数, 看得到的下拉值, 看得到的非公海数 } from "@/lib/scope-sql";
+import { 看得到的客户数, 看得到的跟进数, 看得到的下拉值, 看得到的非公海数 } from "@/lib/biz-core/scope-sql";
 import { 测试里开公海分组缓存 } from "@/lib/pool-count-cache";
 import { 限在非公海, 看全部 } from "@/lib/team-scope";
 import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";

@@ -79,7 +79,7 @@ const 允许: Record<string, number> = {
   "lib/enterprise/tri-state-list.ts": 2,
   "lib/enterprise/unified-pool-db.ts": 2,
   "lib/biz-core/visibility.ts": 1,
-  "lib/offboard-db.ts": 3,
+  "lib/biz-core/offboard-db.ts": 3,
   "lib/project-core/active.ts": 1,
   "lib/project/amount-mask.ts": 2,
   "packs/finance/lib/commission-baseprice-resend.ts": 1,

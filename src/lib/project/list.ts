@@ -2,7 +2,7 @@ import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace"
 import { 离职交接不放行条件 } from "@/lib/biz-core/offboard-hidden";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 市场判定步 } from "@/lib/biz-core/market-judge-core";
-import { 搜索词, 拆搜索词, 全半角写法, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
+import { 搜索词, 拆搜索词, 全半角写法, 客户号码条件, 号码藏着 } from "@/lib/biz-core/search-keyword";
 import { 负责人候选 } from "@/lib/owners";
 import { 项目行电话, 行批量位 } from "./list-row-extras";
 import { 看板落列, 看板列键们, 看板卡片版, 未填标签, 流失细分列键, 拆出的流失of, type 项目行, type 看板合计组, type 看板卡片, type 拆出的流失 } from "./board";
@@ -145,7 +145,7 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
   open?: string;
   /** dz=1：从数据页 / 复盘概况点开的名单（coach-scope-stats.ts 汇总点开的名单）：设了名单的教练照汇总范围列行，点进去走提示页 */
   dz?: string;
-  /** 「手机号」筛选（11-11）：项目的客户号码对得上的（同客户列表，lib/search-keyword.ts 客户号码SQL）；客户不露的不算 */
+  /** 「手机号」筛选（11-11）：项目的客户号码对得上的（同客户列表，lib/biz-core/search-keyword.ts 客户号码SQL）；客户不露的不算 */
   phone?: string;
   /**
    * 导入批次（11-19，import-batch.ts）：batch=批次号 只看这一批、batch=-批次号 排掉这一批（importBatch 为空的留着）。

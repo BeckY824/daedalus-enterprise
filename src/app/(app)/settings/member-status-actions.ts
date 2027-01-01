@@ -12,7 +12,7 @@ import { 是系统管理员of, 读组织于 } from "@/lib/biz-core/org";
 import { 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 恢复开段, 上次离职们, 入职日错 } from "@/lib/enterprise/tenure-db";
 import { 入职日问题 } from "@/lib/enterprise/tenure";
-import { 停用分拣, type 停用方式 } from "@/lib/offboard-db";
+import { 停用分拣, type 停用方式 } from "@/lib/biz-core/offboard-db";
 import { 停用会作废的转让 } from "@/lib/enterprise/offboard-void";
 import { 离职交接中, 了结 } from "@/lib/biz-core/handover-db";
 import { 恢复启用撤回交接通知 } from "@/lib/enterprise/notice-sources";

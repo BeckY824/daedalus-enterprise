@@ -18,7 +18,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 规则开着 } from "@/lib/biz-core/rules";
 import { 读附言 } from "@/lib/biz-core/reject-reason";
-import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
+import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/biz-core/offboard-db";
 import { 离职转给接手人, 离职放进公海 } from "@/lib/enterprise/offboard-move"; import { 人退回录音通知 } from "@/lib/enterprise/recording/rec-notice";
 import { 交接卡点 } from "@/lib/biz-core/blocker";
 import { 带走并记下在事务里 } from "@/lib/enterprise/carry-over-db";

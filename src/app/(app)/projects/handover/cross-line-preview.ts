@@ -18,7 +18,7 @@ import { 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
 import { 能交接, 筛后名下客户ids } from "@/lib/enterprise/offboard-handover";
 import { 发起核线确认, 整批预核, 整批范围, 范围of, 未在等的, type 单条对象 } from "@/lib/enterprise/handover-line-confirm";
 import { 整理筛选, 筛选了, type 交接筛选 } from "@/lib/enterprise/handover-filter";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { getBusiness } from "@/lib/business";
 import { 平均预看, type 分法 } from "@/lib/enterprise/handover-average-send";
 import { 整理线筛选, type 线筛选 } from "@/lib/enterprise/handover-line-filter";

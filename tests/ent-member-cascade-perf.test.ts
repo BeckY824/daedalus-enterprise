@@ -20,7 +20,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 现在的组员客户, 限定条件 } from "@/lib/team-scope";
-import { 看得到的客户数 } from "@/lib/scope-sql";
+import { 看得到的客户数 } from "@/lib/biz-core/scope-sql";
 import { 加组员, 回邀请, 移出组员 } from "@/lib/project/db"; import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { notify } from "@/lib/enterprise/notify";

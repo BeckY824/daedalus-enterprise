@@ -1,4 +1,4 @@
-import { 按市管仅, 池内SQL, 池外SQL } from "./search-pool-sql";
+import { 按市管仅, 池内SQL, 池外SQL } from "@/lib/search-pool-sql";
 import { 分片 } from "@/lib/sql-chunk";
 import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
 /**
@@ -10,16 +10,16 @@ import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-
  * 3. SQLite 的 LIKE 里 % 和 _ 是通配符，Prisma 不转义：搜「100%」把「100分客户」也搜出来，搜「a_b」连「axb」也算。
  */
 import { 有规矩 } from "@/lib/house-rules";
-import { 号键SQL } from "./phone-dedupe";
-import { prisma } from "./prisma";
+import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
+import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { 看成客户编号 } from "./customer-no";
-import { 搜索词, 拆搜索词, 号码片段, 整号键们, 网址域名 } from "./search-terms";
-import { 名字数字串, 名整号SQL, 是号码名SQL } from "./pool-phone-mask";
-import { 圈范围式, 圈得少 } from "./search-narrow";
+import { 看成客户编号 } from "@/lib/customer-no";
+import { 搜索词, 拆搜索词, 号码片段, 整号键们, 网址域名 } from "@/lib/search-terms";
+import { 名字数字串, 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
+import { 圈范围式, 圈得少 } from "@/lib/search-narrow";
 
 // 纯文本那几样挪到了 search-terms.ts（23D：统一公海的 筛排 在浏览器里也要拆词），这里原样再导出，老的 import 不用改
-export { 搜索词, 规整搜索词, 拆搜索词, 最多几个词, 号码片段, 整号键们, 网址域名, 含词, 全半角写法 } from "./search-terms";
+export { 搜索词, 规整搜索词, 拆搜索词, 最多几个词, 号码片段, 整号键们, 网址域名, 含词, 全半角写法 } from "@/lib/search-terms";
 
 // SQLite GLOB 按Unicode码点匹配，但不折叠大小写。字符组补齐单码点大小写等价类；
 // 不把ß改成SS等多字符展开，不改变原文，也不要求旧库重新写入搜索索引。
@@ -172,13 +172,13 @@ export async function 号码藏着(userId?: string): Promise<boolean> {
   // 只看角色组合，不跑全量号码集合；认人失败照 phone-mask.ts 把 Next 的动态信号抛回去
   let id = userId;
   if (id === undefined) {
-    try { id = (await (await import("./auth")).getCurrentUser())?.id; } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return false; }
+    try { id = (await (await import("@/lib/auth")).getCurrentUser())?.id; } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return false; }
   }
   if (!id) return false;
   // 「按组织看客户」关着时兼教练不受限（号码不会按组织收窄，没有试出别人号码的口子）
   if (!(await (await import("@/lib/biz-core/rules")).规则开着("按组织看客户"))) return false;
   const 们 = (await (await import("@/lib/biz-core/org")).读组织()).成员.get(id)?.角色们;
-  return !!们 && (await import("./role-policy")).是兼教练们(们);
+  return !!们 && (await import("@/lib/role-policy")).是兼教练们(们);
 }
 
 /** 小in组成一个OR，整条查询保留一次全局orderBy/skip/take。 */

@@ -9,7 +9,7 @@
  * 绕开限定层读的地方一律写明 select 白名单。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 搜索词 } from "@/lib/search-keyword";
+import { 搜索词 } from "@/lib/biz-core/search-keyword";
 import type { 客户条件 } from "@/lib/enterprise/customer-list-query";
 
 /**

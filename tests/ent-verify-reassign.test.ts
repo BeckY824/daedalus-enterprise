@@ -235,7 +235,7 @@ describe("9f 线索进公海清掉旧验证状态", () => {
 
   it("离职放进公海：验证中的也清，痕里记清之前在等哪步", async () => {
     const { 离职放进公海 } = await import("@/lib/enterprise/offboard-move");
-    const { 停用分拣 } = await import("@/lib/offboard-db");
+    const { 停用分拣 } = await import("@/lib/biz-core/offboard-db");
     const p = await 项目(await 客户(老板.id), 销售.id);
     await 挂验证(p, "销售终验");
     await 以谁的身份(老板.id, () => prisma.$transaction(async (tx) => 离职放进公海(tx, await 停用分拣(tx, 销售.id, "公海", true), 老板.id)));

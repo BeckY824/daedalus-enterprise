@@ -13,7 +13,7 @@
  * 本文件只在服务端用（连库）；条目名单在 extra-filters.ts。
  */
 import { prisma } from "@/lib/prisma";
-import { 客户id集合 } from "@/lib/search-keyword";
+import { 客户id集合 } from "@/lib/biz-core/search-keyword";
 import type { Prisma } from "@/generated/prisma";
 import { 分片 } from "@/lib/sql-chunk";
 import { 旧占位词 } from "@/lib/empty-value";

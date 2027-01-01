@@ -23,7 +23,7 @@ import { POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取件 } from "@/app/api/attachments/[id]/route";
 import { 确认回款Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { 确认退款 } from "@/packs/finance/ui/projects/id/finance/refund-actions";
-import { 附件文件 } from "@/lib/attachments";
+import { 附件文件 } from "@/lib/biz-core/attachments";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import fs from "node:fs";
 import path from "node:path";

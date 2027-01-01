@@ -10,10 +10,10 @@
  * 记不到的库（还没打开过页面）当成没有老记录：只按整串比，宁可漏认、不认错人。
  */
 import type { Prisma } from "@/generated/prisma";
-import { getSetting, setSetting } from "./settings";
-import { 主号, 号键, 号键替换 } from "./phone";
+import { getSetting, setSetting } from "@/lib/settings";
+import { 主号, 号键, 号键替换 } from "@/lib/phone";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
-import { 分段查 } from "./sql-chunk";
+import { 分段查 } from "@/lib/sql-chunk";
 
 const 键 = "phone.extKeptSince";
 

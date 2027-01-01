@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { requireUser } from "@/lib/auth";
 import { 星的来处 } from "@/lib/biz-core/favorites-read";
-import { 客户id集合 } from "@/lib/search-keyword";
+import { 客户id集合 } from "@/lib/biz-core/search-keyword";
 
 /**
  * 客户列表按星标取数的两个条件键（T-0553）：star=1 只看本人点亮的；starTop=1 点亮的排前、各自保持原来的排序。

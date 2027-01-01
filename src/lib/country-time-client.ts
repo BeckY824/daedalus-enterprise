@@ -5,7 +5,7 @@
  * 服务端那一版不画时间（快照给 0）：服务端和浏览器差几秒就会对不上，水合报错；进了浏览器再补上。
  */
 import { useSyncExternalStore } from "react";
-import { 对方当地, type 当地时间 } from "./country-time";
+import { 对方当地, type 当地时间 } from "@/lib/country-time";
 
 let 现在分 = 0;
 const 听的 = new Set<() => void>();

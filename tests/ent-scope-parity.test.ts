@@ -24,7 +24,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 看得到, 读的我, 现在的组员客户, 现在的创建人客户, 现在的条线建的客户, 现在的公海回避 } from "@/lib/team-scope";
-import { 看得到的客户数, 看得到的非公海数 } from "@/lib/scope-sql";
+import { 看得到的客户数, 看得到的非公海数 } from "@/lib/biz-core/scope-sql";
 import { 读客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";

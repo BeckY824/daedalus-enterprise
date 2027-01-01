@@ -49,7 +49,7 @@ import { 通知文字打码, 通知里的项目名, 下一步有话 } from "@/li
 import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 到期记号键前缀, 清空已读时刻 } from "./notify";
 import { randomUUID } from "node:crypto";
-import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
+import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/enterprise/upstream-alert";
 import { 读组织, 负责人和上级, type 组织 } from "@/lib/biz-core/org";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";

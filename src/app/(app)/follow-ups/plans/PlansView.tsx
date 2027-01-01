@@ -18,9 +18,9 @@ import { businessValueOf } from "@/lib/business-clock";
 import EmptyState from "@/components/EmptyState";
 import { dayjs, fmtDateTime } from "@/lib/utils";
 import { 每批, 组名, 写每组, 分组 } from "@/lib/plans-groups";
-import type { 轻行 as 轻列表行 } from "@/lib/plans-page";
+import type { 轻行 as 轻列表行 } from "@/lib/biz-core/plans-page";
 import { 类型对方式 } from "@/lib/follow-method";
-import { 解轻, type 紧轻 } from "@/lib/plans-light";
+import { 解轻, type 紧轻 } from "@/lib/biz-core/plans-light";
 import { deletePlan, deleteTask } from "../../customers/[id]/actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
 import { 给人看的错 } from "@/lib/action-error";
 import TaskForm from "../../customers/[id]/TaskForm";
@@ -147,7 +147,7 @@ export type 事项 = {
 
 export type { 项目下一步 };
 
-/** 分组只要这三样：分批时页面手里只有「全部」的这三样，详情只有要摆出来的那些（lib/plans-page.ts） */
+/** 分组只要这三样：分批时页面手里只有「全部」的这三样，详情只有要摆出来的那些（lib/biz-core/plans-page.ts） */
 type 轻事项 = { key: string; 时间: string | null; ownerId: string };
 
 const 计划成事项 = (p: Plan): 事项 => ({
@@ -229,13 +229,13 @@ export default 看别人时收(function PlansView({
   /** ?scope=mine：从客户页头「跟进计划」进来，强制「我的」，只管这一次进入（盖掉 list-keep:plans:scope 的记忆） */
   只看我的?: boolean;
   /**
-   * 分批（2026-10-24 企业版压测，lib/plans-page.ts）：事项太多时 plans / tasks 只有每组前 N 条的详情，
+   * 分批（2026-10-24 企业版压测，lib/biz-core/plans-page.ts）：事项太多时 plans / tasks 只有每组前 N 条的详情，
    * 轻 是全部未完成事项的 [key, 时间, 负责人下标]，组头条数、「我的 / 全部成员」都在它上面算。
    * 全取回来了的时候（个人版几乎都是）这四样都不带，页面和原来一模一样。
    */
   轻?: 轻列表行[];
   负责人?: string[];
-  /** 同一份轻列表的紧凑写法（lib/plans-light.ts），页面用的是它；给了它就不看 轻 / 负责人 */
+  /** 同一份轻列表的紧凑写法（lib/biz-core/plans-light.ts），页面用的是它；给了它就不看 轻 / 负责人 */
   紧?: 紧轻;
   /** 每组摆几条（逾期、今天、本周、以后），「再看 50 条」加一批 */
   每组?: number[];

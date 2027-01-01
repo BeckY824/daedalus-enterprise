@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
+import { 附件文件, 删附件, 确保文件 } from "@/lib/biz-core/attachments";
 import { 纪要原文给人看 } from "@/lib/enterprise/follow-rec-saved";
 import { 是附件编号, 是图片, 是音频, 纪要原文分类, 读大小, 名片打不开话 } from "@/lib/attachment-rules";
 import { 打不开的名片 } from "@/lib/enterprise/card-photo-mask";

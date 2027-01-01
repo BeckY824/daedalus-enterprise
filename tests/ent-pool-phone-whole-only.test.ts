@@ -24,7 +24,7 @@ import { 搜客户 } from "@/actions/customer-pick";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 名字在别处, 找人详 } from "@/lib/agent/find-name";
-import { 客户关键词SQL, 客户号码SQL, 设三字索引 } from "@/lib/search-keyword";
+import { 客户关键词SQL, 客户号码SQL, 设三字索引 } from "@/lib/biz-core/search-keyword";
 
 let 总管理 = "";
 const 池 = { phone: "13866665678", landline: "01088886666", wx: "WxPool9981", name: "池客户丙" };

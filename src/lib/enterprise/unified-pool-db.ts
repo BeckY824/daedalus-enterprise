@@ -19,7 +19,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避, 项目读条件 } from "@/lib/team-scope";
 import { 岗位账号公海页 } from "@/lib/project-core/finance-board/post-scope";
 import { 只警告一次 } from "./pool-warn-once";
-import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
+import { 包含模式, 客户名索引式 } from "@/lib/biz-core/search-keyword";
 import { type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 公海评级开着, 看不到评级的公海客户 } from "@/lib/biz-core/pool-rating-db";
 import { 有联系方式们 } from "@/lib/biz-core/contact-has";

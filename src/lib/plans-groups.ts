@@ -4,7 +4,7 @@ import { 逾期判定, 今天零点 } from "@/lib/overdue";
 import { calendarDay } from "@/lib/schedule-date";
 
 /**
- * 跟进计划页的「每组摆几条」（页面和服务端都用，不碰库；取数在 lib/plans-page.ts）。
+ * 跟进计划页的「每组摆几条」（页面和服务端都用，不碰库；取数在 lib/biz-core/plans-page.ts）。
  */
 
 export const 每批 = 50;
@@ -33,7 +33,7 @@ export function 写每组(每组: readonly number[]): string {
  */
 /**
  * 分组只看 now 的这四样：今天零点、今天结束、本周结束（分组自己用）和今天的日历日（逾期判定用）。
- * 同一个键分出来的一定一样，lib/plans-page.ts 按它把分好的组记在共用的轻列表上。
+ * 同一个键分出来的一定一样，lib/biz-core/plans-page.ts 按它把分好的组记在共用的轻列表上。
  */
 export function 分组日键(now = dayjs()): string {
   return `${今天零点(now.toDate()).getTime()}|${now.endOf("day").valueOf()}|${now.endOf("week").valueOf()}|${calendarDay(now.toDate())}`;

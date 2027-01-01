@@ -33,7 +33,7 @@ import { 复盘待办of, 复盘看板of } from "@/packs/board/lib/board-todos-db
 import { 读项目列表, 读名单项目, 列表里的项目 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 字典of } from "@/lib/project-core/stage-dict";
-import { loadWatchlistPage } from "@/lib/sentinel-data";
+import { loadWatchlistPage } from "@/lib/biz-core/sentinel-data";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
 import { dayjs } from "@/lib/utils";

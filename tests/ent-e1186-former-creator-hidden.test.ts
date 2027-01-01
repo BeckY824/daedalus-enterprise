@@ -29,7 +29,7 @@ import { saveUser } from "@/app/(app)/settings/actions";
 import { reactivateUser } from "@/app/(app)/settings/member-status-actions";
 import { login } from "@/app/login/actions";
 import { 哈希密码 } from "@/lib/password";
-import { 停用的同事 } from "@/lib/offboard-db";
+import { 停用的同事 } from "@/lib/biz-core/offboard-db";
 import { 读离职交接, 能交接, 待交接人数 } from "@/lib/enterprise/offboard-handover";
 import { 负责人候选 } from "@/lib/owners";
 import { 编译, 校验规格 } from "@/lib/agent/query";

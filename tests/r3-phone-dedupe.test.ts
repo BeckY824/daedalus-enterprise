@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { checkDuplicate } from "@/app/(app)/customers/actions";
-import { 认人表, 记下分机留存起, 分机留存起 } from "@/lib/phone-dedupe";
+import { 认人表, 记下分机留存起, 分机留存起 } from "@/lib/biz-core/phone-dedupe";
 
 const 一天前 = new Date(Date.now() - 86400_000);
 

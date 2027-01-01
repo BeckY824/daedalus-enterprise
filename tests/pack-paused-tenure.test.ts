@@ -11,7 +11,7 @@ import { 停用话 } from "@/lib/packs-off";
 import { 搬归属, 补渠道段, 记历任段 } from "@/lib/packs-paused";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 主渠道入口前缀 } from "@/lib/biz-core/channel-main-core";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 离职转给接手人 } from "@/lib/enterprise/offboard-move";
 import { 停用记离职 } from "@/lib/enterprise/tenure-db";
 import { 来访口 } from "@/packs/channel-visit-steps";

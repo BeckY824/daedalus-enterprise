@@ -171,7 +171,7 @@ describe("T-1358 移出再挂回", () => {
   });
 
   it("移出的人名下的名片、相册不当孤儿清掉", async () => {
-    const { 清孤儿 } = await import("@/lib/attachments");
+    const { 清孤儿 } = await import("@/lib/biz-core/attachments");
     const { mkdtempSync, rmSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const 目录 = mkdtempSync(`${tmpdir()}/t1358-`);

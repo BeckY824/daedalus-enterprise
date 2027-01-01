@@ -20,7 +20,7 @@ import { 权限组织, type 组织 } from "@/lib/biz-core/org";
 import { 算市场转客户, 市场转一位, 客户层分配方式 } from "@/lib/enterprise/market-transfer";
 import { 重算客户分配, 编码还原 } from "@/lib/biz-core/assign-write";
 import { 同事待分配随客户通知, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
-import { 停用的同事 } from "@/lib/offboard-db";
+import { 停用的同事 } from "@/lib/biz-core/offboard-db";
 import { 换负责人, 还负责人 } from "@/lib/project-core/owner-write";
 import { 项目口 } from "@/packs/project-steps";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";

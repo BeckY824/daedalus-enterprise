@@ -67,7 +67,7 @@ import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
 import { 最近几周 } from "@/packs/board/lib/eff-talk";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
-import { 附件文件 } from "@/lib/attachments";
+import { 附件文件 } from "@/lib/biz-core/attachments";
 import { GET as 取附件, HEAD as 探附件, DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";
 import { GET as 列附件口 } from "@/app/api/attachments/route";
 import { 字典of } from "@/lib/project-core/stage-dict";

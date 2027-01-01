@@ -37,7 +37,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 回避豁免 } from "@/lib/biz-core/pool-owner";
 import { 只读客户 } from "@/lib/team-scope";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 客户关键词条件, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
+import { 客户关键词条件, 客户号码条件, 号码藏着 } from "@/lib/biz-core/search-keyword";
 import { 找人详 } from "@/lib/agent/find-name";
 
 const 销 = "s3_sales"; // sales + coach

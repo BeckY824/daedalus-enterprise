@@ -9,9 +9,9 @@
  *   导入时拿 "-" 占位的也算没填（11-01，lib/empty-value.ts），不单成一个「-」组；
  * - 前后带空格的按去掉空格后的认，「 跟进中」不另起一个看着一模一样的组。
  */
-import { FOLLOW_STATUSES } from "./constants";
+import { FOLLOW_STATUSES } from "@/lib/constants";
 import { 阶段们 } from "@/lib/project-core/stage-dict";
-import { 去空 } from "./empty-value";
+import { 去空 } from "@/lib/empty-value";
 
 export const 未填写组 = "未填写";
 

@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { getBusiness } from "@/lib/business";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";

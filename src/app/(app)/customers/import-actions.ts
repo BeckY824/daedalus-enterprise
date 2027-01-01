@@ -45,7 +45,7 @@ import { recordAudit } from "@/lib/audit";
 import { 唯一负责人 } from "@/lib/owners"; import { 导入新建被拦话 } from "@/lib/enterprise/receive-create"; import { 预览新建被拦 } from "@/lib/enterprise/receive-create-ui";
 import { 字段表, type 字段名 } from "@/lib/import/fields";
 import { 摊开, 并重复行, 添行, type 排布 } from "@/lib/import/plan";
-import { 认人表, 分机留存起, 同号条件, 这一批同号的 } from "@/lib/phone-dedupe"; import { 提醒撞上的负责人 } from "@/lib/enterprise-import/tell-owner";
+import { 认人表, 分机留存起, 同号条件, 这一批同号的 } from "@/lib/biz-core/phone-dedupe"; import { 提醒撞上的负责人 } from "@/lib/enterprise-import/tell-owner";
 import { 查完再写 } from "@/lib/check-then-write"; import { 撤这一批, 读批次, 导入联系人键, 导入联系人写后键, 同号备注行, 写前键, 档案前缀, 补空字段名单, type 撤批结果 } from "@/lib/import/undo-batch";
 import { 收块, 取暂存, type 一块 } from "@/lib/import/staging";
 import { 撞已有客户 } from "@/lib/enterprise-import/clean";

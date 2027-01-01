@@ -1,7 +1,7 @@
 import { 号码脱敏器按客户 } from "@/lib/biz-core/phone-mask";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { 线索关键词条件 } from "@/lib/search-keyword";
+import { 线索关键词条件 } from "@/lib/biz-core/search-keyword";
 import { getBusiness } from "@/lib/business";
 import LeadsView from "./LeadsView";
 import type { Prisma } from "@/generated/prisma";

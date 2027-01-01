@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
-import { 列附件, 存附件, 清孤儿 } from "@/lib/attachments";
+import { 列附件, 存附件, 清孤儿 } from "@/lib/biz-core/attachments";
 import { 打不开的名片 } from "@/lib/enterprise/card-photo-mask";
 import { 附件上限字节, 每条最多, 超限说明, 规整文件名, 读大小, 不收说明, 是沟通附件类型, 纪要原文分类, 原文功能已关话, 收所有文件, 猜音频类型 } from "@/lib/attachment-rules";
 import { 读归属, 认父记录, 签好件看不了 } from "./access";

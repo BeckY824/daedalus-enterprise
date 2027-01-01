@@ -21,7 +21,7 @@ vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => state.user, requireUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 附件上限字节, 超限说明, 读大小, 换成jpg, 是附件编号, 规整文件名, 可以压, 要重画, 不收说明 } from "@/lib/attachment-rules";
-import { 存附件, 列附件, 删附件, 附件个数, 客户附件个数, 清孤儿, 附件文件, 确保文件 } from "@/lib/attachments";
+import { 存附件, 列附件, 删附件, 附件个数, 客户附件个数, 清孤儿, 附件文件, 确保文件 } from "@/lib/biz-core/attachments";
 import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 客户导出表, 附件个数说法 } from "@/app/(app)/customers/export-table";

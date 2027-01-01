@@ -15,7 +15,7 @@
 import { prisma, defaultClient } from "@/lib/prisma"; import { 照原样搬 } from "@/lib/name-restore";
 import { 读的我 } from "@/lib/team-scope";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 分机留存起, 同号条件 } from "@/lib/phone-dedupe";
+import { 分机留存起, 同号条件 } from "@/lib/biz-core/phone-dedupe";
 import { 线索建项目 } from "@/lib/project/from-lead";
 import { 系统建项目分配方式, type 建给自己记 } from "@/lib/biz-core/self-assign-mode";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";

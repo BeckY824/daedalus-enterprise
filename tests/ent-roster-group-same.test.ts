@@ -24,7 +24,7 @@ import { 首页卡条件, 在推 } from "@/lib/project-core/home-cards";
 import { 首页卡范围, 将回公海的客户们 } from "@/lib/project/home-cards-db"; import { 首页卡的人, 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 补建批次, 历史分析来源, 仅记录用来源 } from "@/lib/project-core/system-created";
-import { 归组, 跟进组们, type 跟进组 } from "@/lib/roster-groups";
+import { 归组, 跟进组们, type 跟进组 } from "@/lib/biz-core/roster-groups";
 import { 组尺, 认组, 数各组, 分组取数, 每组上限 } from "@/app/(app)/@pane/roster-group";
 
 // —— 改前的取法（312dda9def 的 roster-group.ts，原样） ——

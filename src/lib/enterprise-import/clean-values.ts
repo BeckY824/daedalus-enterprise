@@ -1,6 +1,6 @@
 /** 企业版导入清洗：一格一格认值的纯函数（是否、赢率、时间、状态、级别、按类校验；从 clean.ts 搬出来，行为不变） */
 import { CUSTOMER_SOURCES, TRADE_SOURCES } from "../constants";
-import { 国家候选 } from "../customer-extra";
+import { 国家候选 } from "@/lib/customer-extra";
 import { businessDayjs } from "../business-clock";
 import { parseDateInput } from "../date-input";
 import { 认日期 } from "../import/plan";

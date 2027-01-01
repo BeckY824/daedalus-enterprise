@@ -53,7 +53,7 @@ function 共享判定文件() {
   const 包根 = path.join(源根, "packs");
   const 目录们 = [path.join(源根, "lib/enterprise"), path.join(源根, "lib/biz-core"), path.join(源根, "lib/project-core"), path.join(源根, "lib/flows"), ...fs.readdirSync(包根).map((n) => path.join(包根, n, "lib")).filter((d) => fs.existsSync(d))];
   for (const 目录 of 目录们) for (const n of fs.readdirSync(目录)) if (n.endsWith(".ts") && 名.test(n)) 集.add(相对(path.join(目录, n)));
-  for (const f of [path.join(源根, "lib/auth.ts"), path.join(源根, "lib/team-scope.ts"), path.join(源根, "lib/scope-sql.ts")]) if (fs.existsSync(f)) 集.add(相对(f));
+  for (const f of [path.join(源根, "lib/auth.ts"), path.join(源根, "lib/team-scope.ts"), path.join(源根, "lib/biz-core/scope-sql.ts")]) if (fs.existsSync(f)) 集.add(相对(f));
   return [...集].sort();
 }
 

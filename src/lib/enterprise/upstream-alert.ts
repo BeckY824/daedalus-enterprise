@@ -7,8 +7,8 @@
  *   - 每次都打一行 `[告警][中转站余额不足]`，运维 grep 告警 就能捞到；
  *   - 配了 SMTP 的，最多每 30 分钟发一封告警邮件给 ALERT_TO（没配就发给线索邮箱，lib/lead.ts 的 收件人）。
  */
-import { smtpConfigured, 建立SMTP } from "./tenant/notify";
-import { 收件人 } from "./lead";
+import { smtpConfigured, 建立SMTP } from "@/lib/tenant/notify";
+import { 收件人 } from "@/lib/lead";
 
 /** 各家中转站 / OpenAI 兼容接口说「钱不够了」的几种说法 */
 const 余额不足的说法 = /insufficient[_ ]user[_ ]quota|insufficient[_ ](balance|quota|credit)|credit insufficient|exceeded your current quota|quota (has been )?exceeded|余额不足|额度不足/i;

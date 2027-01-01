@@ -66,7 +66,7 @@
   "src/lib/project/list.ts": 1322,
   "src/lib/research/run.ts": 919,
   "src/lib/review/metrics.ts": 820,
-  "src/lib/search-keyword.ts": 686,
+  "src/lib/biz-core/search-keyword.ts": 686,
   "src/lib/team-scope.ts": 1149,
   "src/packs/channels/ui/ChannelsView.tsx": 1052,
   "src/packs/finance/lib/commission-db.ts": 898,

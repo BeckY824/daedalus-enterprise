@@ -21,7 +21,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 列附件, 存附件 } from "@/lib/attachments";
+import { 列附件, 存附件 } from "@/lib/biz-core/attachments";
 import { 传凭证附件, 建发票 } from "@/packs/finance/lib/proof-db";
 import { 列凭证Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { GET as 列, POST as 传 } from "@/app/api/attachments/route";

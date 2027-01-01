@@ -5,7 +5,7 @@
  * F-062 s3b 对拍伴随：企业版行多「下一步墙钟」「能改下一步」，和 list.ts 同一个函数同步算。这不是产品入口。
  */
 import { prisma } from "@/lib/prisma";
-import { 搜索词, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
+import { 搜索词, 客户号码条件, 号码藏着 } from "@/lib/biz-core/search-keyword";
 import { 负责人候选 } from "@/lib/owners";
 import type { 项目行 } from "@/lib/project/board";
 import type { 阶段 } from "@/lib/project-core/nodes";
