@@ -26,6 +26,7 @@ import { 加精写 } from "@/lib/team-scope";
 import { 教练范围人们 } from "@/lib/enterprise/coach-scope";
 import { 有业务角色, 是系统管理员, 能改后台设置, 只读角色, 是教练, 只读角色话, type 谁 } from "@/lib/enterprise/permissions";
 import { 条线范围of } from "@/lib/enterprise/line-viewer";
+import { 读理由 } from "@/lib/enterprise/reject-reason";
 import { 通知文字打码, 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { 新建话术, 业务线们 } from "@/packs/coach/lib/script-lib";
 import { 录音提名驳回通知 } from "@/lib/enterprise/notice-recording-rejected";
@@ -242,11 +243,12 @@ export async function 驳回提名(me: 人, org: 组织 | null, starId: string, 
   if (!(await 可见(s.attachmentId))) return { ok: false, error: "你看不到这条录音" };
   const p = await 算进度(me, org, s);
   if (!p.我能确认) return { ok: false, error: "你不是这条录音的确认人" };
-  const 说 = 通知文字打码((理由 ?? "").trim());
-  if (说.length > 提名理由上限) return { ok: false, error: `驳回理由最多 ${提名理由上限} 字` };
-  const n = await 加精写(() => prisma.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "驳回", decidedById: me.id, decidedAt: 现在, rejectNote: 说 || null } }));
+  const 写了 = 读理由(理由);
+  if (!写了.ok) return 写了;
+  const 说 = 通知文字打码(写了.理由);
+  const n = await 加精写(() => prisma.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "驳回", decidedById: me.id, decidedAt: 现在, rejectNote: 说 } }));
   if (n.count !== 1) return { ok: false, error: "这条提名已经处理过了，刷新看看" };
-  await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: "驳回录音加精提名" });
+  await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: "驳回录音加精提名", detail: { 原因: 说 } });
   await 录音提名驳回通知(me.id, s, 说);
   return { ok: true };
 }

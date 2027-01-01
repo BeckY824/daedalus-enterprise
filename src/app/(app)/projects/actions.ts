@@ -86,7 +86,7 @@ import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
-import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 入组申请结果通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
+import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 入组申请结果通知, 邀请被拒通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 超时回收日, 超时起点, 节点超时天数, 计时起点, 记沟通要下一步时间 } from "@/lib/project/timeout";
@@ -101,6 +101,7 @@ import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 判MQL, MQL合格去, MQL不合格去 } from "@/lib/project/mql";
 import { 创建人代判, type 验证钟步, type 代判选 } from "@/lib/project/lead-verify-creator";
 import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 撤回验证, type 初判, type 谁 as 验证谁 } from "@/lib/project/lead-verify";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 改送市场复核 } from "@/lib/project/lead-verify-terminate";
 import { saveCustomer, type CustomerInput } from "../customers/actions";
 import { saveFollowUp, deleteFollowUp } from "../customers/[id]/actions";
@@ -1216,7 +1217,7 @@ export async function 判MQLAction(projectId: string, 合格: boolean, 下一步
 }
 
 /** 线索验证（P12）五个入口共用：登录、项目模式、企业版，成了记审计（谁判了什么）、刷新列表和详情 */
-async function 验证一步(projectId: string, 说法: (项目: string) => string, 做: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<{ ok: true; 自动推到?: string[] } | { ok: false; error: string }>, 凭证?: unknown) {
+async function 验证一步(projectId: string, 说法: (项目: string) => string, 做: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<{ ok: true; 自动推到?: string[] } | { ok: false; error: string }>, 凭证?: unknown, 无效理由?: unknown) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -1225,7 +1226,7 @@ async function 验证一步(projectId: string, 说法: (项目: string) => strin
     if (r.ok) {
       const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } }));
       const 附 = await 凭证附件编号([凭证], { 用户: me.id, 项目: projectId });
-      await recordAudit({ user: me, action: "update", entity: "EntLeadVerify", entityId: projectId, summary: 说法(p?.name ?? ""), ...(附.length ? { detail: { 凭证附件: 附 } } : {}) });
+      await recordAudit({ user: me, action: "update", entity: "EntLeadVerify", entityId: projectId, summary: 说法(p?.name ?? ""), ...(附.length || 无效理由 ? { detail: { ...(附.length ? { 凭证附件: 附 } : {}), ...(无效理由 ? { 原因: 通知文字打码(String(无效理由).trim()) } : {}) } } : {}) });
       await 验证待办通知(me, projectId);
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       刷新项目(projectId, p?.customerId);
@@ -1248,8 +1249,8 @@ export async function 线索初判Action(
 
 /** 2. 市场复核：判有效（回销售终验）/ 判无效（线索流失） */
 export async function 市场复核Action(projectId: string, 有效: boolean, reviewNote?: string | null) {
-  return 验证一步(projectId, (名) => `项目「${名}」市场复核：判${有效 ? "有效" : "无效"}${reviewNote ? `；${短(reviewNote)}` : ""}`,
-    (me) => 市场复核(me, projectId, 有效 === true, reviewNote));
+  return 验证一步(projectId, (名) => `项目「${名}」市场复核：判${有效 ? "有效" : "无效"}${reviewNote ? `；${短(通知文字打码(String(reviewNote)))}` : ""}`,
+    (me) => 市场复核(me, projectId, 有效 === true, reviewNote), undefined, 有效 === true ? undefined : reviewNote);
 }
 
 /** 3. 销售终验：接受复核（推到线索推进）/ 提交异议（要说明，交总管理终判） */
@@ -1260,8 +1261,8 @@ export async function 销售终验Action(projectId: string, 接受: boolean, dis
 
 /** 4. 总管理终判：判有效（回销售认领）/ 判无效（线索流失） */
 export async function 总管理终判Action(projectId: string, 有效: boolean, finalNote?: string | null) {
-  return 验证一步(projectId, (名) => `项目「${名}」总管理终判：判${有效 ? "有效" : "无效"}${finalNote ? `；${短(finalNote)}` : ""}`,
-    (me) => 总管理终判(me, projectId, 有效 === true, finalNote));
+  return 验证一步(projectId, (名) => `项目「${名}」总管理终判：判${有效 ? "有效" : "无效"}${finalNote ? `；${短(通知文字打码(String(finalNote)))}` : ""}`,
+    (me) => 总管理终判(me, projectId, 有效 === true, finalNote), undefined, 有效 === true ? undefined : finalNote);
 }
 
 /** E-1006 创建人（或兜底人）90 分钟后代判：初判 / 市场复核只给有效 / 无效，销售终验只给接受复核，总管理终判不能代判；资格全在服务端核 */
@@ -1317,15 +1318,17 @@ export async function 加项目组员(projectId: string, userId: string, roleId?
 }
 
 /** 企业版：被邀请的人点同意 / 拒绝 */
-export async function 回项目邀请(memberId: string, 同意: boolean) {
+export async function 回项目邀请(memberId: string, 同意: boolean, 理由?: string) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!有规矩("项目")) return { ok: false as const, error: "项目组邀请是企业版的功能" };
-    const r = await 回邀请(me, memberId, 同意 === true);
+    const r = await 回邀请(me, memberId, 同意 === true, 理由);
     if (r.ok && r.projectId) {
       await 邀请办结(r.projectId, me.id);
-      await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "同意加入" : "拒绝加入"}${await 组员说法(r.projectId, me.id)}` });
+      const 原因 = 同意 === true ? "" : 通知文字打码(String(理由 ?? "").trim());
+      await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "同意加入" : "拒绝加入"}${await 组员说法(r.projectId, me.id)}${原因 ? `；理由：${原因}` : ""}`, ...(原因 ? { detail: { 原因 } } : {}) });
+      if (原因) await 邀请被拒通知(me, memberId, 原因);
       刷新项目(r.projectId);
     }
     // 同意了：给项目页会跳去的地址（加入以后现算，跳转优化 PR-A：打开项目不经过 /projects/<id> 的重定向那段空白）
@@ -1351,16 +1354,17 @@ export async function 申请入项目组(projectId: string) {
 }
 
 /** 企业版：项目负责人批准 / 拒绝入组申请（批准 = 进组，同被邀请同意） */
-export async function 批项目入组申请(memberId: string, 同意: boolean) {
+export async function 批项目入组申请(memberId: string, 同意: boolean, 理由?: string) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!能力(能力表.项目)) return { ok: false as const, error: "入组申请是企业版的功能" };
-    const r = await 批入组申请(me, memberId, 同意 === true);
+    const r = await 批入组申请(me, memberId, 同意 === true, 理由);
     if (r.ok && r.projectId && r.申请人 && r.申请于) {
       await 入组办结(r.projectId, r.申请人);
-      await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "批准" : "拒绝"}${await 组员说法(r.projectId, r.申请人)}加入` });
-      await 入组申请结果通知(r.projectId, r.申请人, r.项目名 ?? "", 同意 === true, r.申请于);
+      const 原因 = 同意 === true ? "" : 通知文字打码(String(理由 ?? "").trim());
+      await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "批准" : "拒绝"}${await 组员说法(r.projectId, r.申请人)}加入${原因 ? `；理由：${原因}` : ""}`, ...(原因 ? { detail: { 原因 } } : {}) });
+      await 入组申请结果通知(r.projectId, r.申请人, r.项目名 ?? "", 同意 === true, r.申请于, 原因);
       刷新项目(r.projectId);
     }
     return r.ok ? { ok: true as const } : r;

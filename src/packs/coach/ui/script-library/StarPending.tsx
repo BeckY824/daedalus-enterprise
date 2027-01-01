@@ -44,7 +44,7 @@ export default function StarPending({ 场景们, 视图中 }: { 场景们: 场�
     void 问后果({
       题: "驳回这条提名？",
       后果: [{ 标: "之后", 级: "警", 话: "这条录音以后不能再提名" }, ...(r.本人提名 ? [] : [{ 标: "通知", 话: "提名人会收到通知；还看得到这位客户的，也会收到理由" }])],
-      补充: <Input placeholder="驳回理由（选填，不要写电话）" maxLength={100} onChange={(e) => { 理由 = e.target.value; }} />,
+      补充: <Input placeholder="驳回理由（必填，不要写电话）" maxLength={100} onChange={(e) => { 理由 = e.target.value; }} />,
       是: "驳回",
       做: () => 交(() => 驳回录音提名(r.id, 理由), "已驳回"),
     });
