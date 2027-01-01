@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 266 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 270 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -54,6 +54,7 @@
     src/lib/biz-core/creator-market.ts
     src/lib/biz-core/credit-meter.ts
     src/lib/biz-core/customer-region.ts
+    src/lib/biz-core/customer-star-filter.ts
     src/lib/biz-core/dict.ts
     src/lib/biz-core/edit-perm-table.ts
     src/lib/biz-core/edit-perm.ts
@@ -72,6 +73,7 @@
     src/lib/biz-core/objection-core.ts
     src/lib/biz-core/objection-guard.ts
     src/lib/biz-core/org.ts
+    src/lib/biz-core/owner-candidates.ts
     src/lib/biz-core/owner-same-line-core.ts
     src/lib/biz-core/pending-claim-remind-core.ts
     src/lib/biz-core/permissions-delete.ts
@@ -84,14 +86,15 @@
     src/lib/biz-core/project-page-where.ts
     src/lib/biz-core/proof-card.ts
     src/lib/biz-core/rules-table.ts
+    src/lib/biz-core/search-keyword.ts
     src/lib/biz-core/self-assign-mode.ts
     src/lib/biz-core/tri-state-people.ts
     src/lib/biz-core/view-as.ts
     src/lib/biz-core/visibility.ts
     src/lib/card-scan/server/auth.ts
     src/lib/constants.ts
-    src/lib/customer-star-filter.ts
     src/lib/enterprise-import/apply.ts
+    src/lib/enterprise-import/org-sync.ts
     src/lib/enterprise-import/report.ts
     src/lib/enterprise/ai-draft-keep.ts
     src/lib/enterprise/already-moved.ts
@@ -126,7 +129,9 @@
     src/lib/enterprise/handover-line-confirm.ts
     src/lib/enterprise/handover-review.ts
     src/lib/enterprise/health-run.ts
+    src/lib/enterprise/home-cards-db.ts
     src/lib/enterprise/import-perm.ts
+    src/lib/enterprise/last-admin.ts
     src/lib/enterprise/lead-full-notice.ts
     src/lib/enterprise/lead-giveup-return.ts
     src/lib/enterprise/leave-manual-assign.ts
@@ -136,6 +141,7 @@
     src/lib/enterprise/list-cols-table.ts
     src/lib/enterprise/log-scope.ts
     src/lib/enterprise/market-transfer.ts
+    src/lib/enterprise/member-gate.ts
     src/lib/enterprise/merge-ledger.ts
     src/lib/enterprise/merge-request.ts
     src/lib/enterprise/my-ai-usage.ts
@@ -147,10 +153,10 @@
     src/lib/enterprise/offboard-handover.ts
     src/lib/enterprise/offboard-void.ts
     src/lib/enterprise/org-edit-gate.ts
-    src/lib/enterprise/org-sync.ts
     src/lib/enterprise/owner-fix-e1157.ts
     src/lib/enterprise/owner-same-line-new.ts
     src/lib/enterprise/owner-same-line-pick.ts
+    src/lib/enterprise/owners.ts
     src/lib/enterprise/password-login.ts
     src/lib/enterprise/pending-claim-remind.ts
     src/lib/enterprise/plan-owner-view.ts
@@ -186,6 +192,7 @@
     src/lib/enterprise/use-count-report.ts
     src/lib/enterprise/use-count.ts
     src/lib/enterprise/view-as-menu.ts
+    src/lib/finance-write-scopes.ts
     src/lib/flows/after-create-assign.ts
     src/lib/flows/ai-card-seen.ts
     src/lib/flows/claim-pool-project.ts
@@ -198,6 +205,7 @@
     src/lib/flows/new-cust-assign.ts
     src/lib/flows/new-lead-card-data.ts
     src/lib/flows/nightly.ts
+    src/lib/flows/pool-claim-core.ts
     src/lib/flows/project-follow.ts
     src/lib/flows/project-handover.ts
     src/lib/flows/quick-project-check.ts
@@ -205,7 +213,6 @@
     src/lib/flows/wizard-data-type.ts
     src/lib/import/undo-batch.ts
     src/lib/line-scope-client.tsx
-    src/lib/owners.ts
     src/lib/project-core/blocker-rules.ts
     src/lib/project-core/finance-board/people.ts
     src/lib/project-core/import-history.ts
@@ -214,26 +221,23 @@
     src/lib/project-core/org-core.ts
     src/lib/project-core/post-handover-core.ts
     src/lib/project-core/proof-rules.ts
-    src/lib/project-core/recon-scope.ts
     src/lib/project/amount-pending.ts
     src/lib/project/contract-card-change.ts
     src/lib/project/contracts-db.ts
     src/lib/project/customer-list-projects.ts
     src/lib/project/db.ts
-    src/lib/project/finance-board/write-scopes.ts
-    src/lib/project/home-cards-db.ts
     src/lib/project/import-history-db.ts
     src/lib/project/lead-verify-creator.ts
     src/lib/project/lead-verify.ts
     src/lib/project/profile-receipts.ts
     src/lib/reason-write-scope.ts
+    src/lib/recon-scope.ts
     src/lib/research/ent-store.ts
     src/lib/research/stream.ts
     src/lib/role-policy.ts
-    src/lib/search-keyword.ts
     src/lib/shipping-entry.ts
     src/lib/team-scope.ts
-    src/lib/telemetry/fields.ts
+    src/lib/telemetry-fields.ts
     src/lib/telemetry/who.ts
     src/packs/board/lib/eff-talk.ts
     src/packs/channels/lib/channel-gate.ts
