@@ -14,10 +14,12 @@ import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 到账待办, 平台批对一下 } from "@/packs/finance/lib/board/todo-notice";
+import { 到账待办, 平台到账待办, 平台批对一下 } from "@/packs/finance/lib/board/todo-notice";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 设指定人 } from "@/app/(app)/settings/org-actions";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser, saveUser } from "@/app/(app)/settings/actions";
+import { 删回款 } from "@/packs/finance/lib/payment-db";
+import { 撤销回款确认 } from "@/packs/finance/lib/proof-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 甲: 人, 乙: 人, 销售: 人, 项目id = "";
@@ -84,7 +86,7 @@ describe("财务换人补到账提醒", () => {
     const ids: string[] = [];
     for (let i = 0; i < 21; i++) ids.push(await 记款());
     await 名单(乙);
-    expect((await 行(乙)).map((r) => [r.title, r.link, r.readAt])).toEqual([["有 21 笔到账待确认", `/invoicing?tab=${encodeURIComponent("待办")}`, null]]);
+    expect((await 行(乙)).map((r) => [r.title, r.link, r.readAt])).toEqual([["有多笔到账待确认", `/invoicing?tab=${encodeURIComponent("待办")}`, null]]);
     expect(await 未读(甲)).toEqual([]);
     await 名单(甲); await 名单(乙);
     expect(await 行(乙)).toHaveLength(1);
@@ -129,5 +131,56 @@ describe("财务换人补到账提醒", () => {
     expect(await 以管(() => deactivateUser(甲.id, 乙.id))).toMatchObject({ ok: true });
     expect(await 未读(乙)).toEqual([`pay-confirm:${p.id}`]);
     expect(await 未读(甲)).toEqual([]);
+  });
+  const 停用 = async (u: 人, 接: 人) => { expect(await 以管(() => deactivateUser(u.id, 接.id))).toMatchObject({ ok: true }); };
+  const 启用 = async (u: 人) => { expect(await 以管(() => saveUser({ id: u.id, name: u.name, email: u.email, title: u.title, role: u.role, active: true }))).toMatchObject({ ok: true }); };
+  const 记多笔 = async (n: number) => { const ids: string[] = []; for (let i = 0; i < n; i++) ids.push(await 记款()); return ids; };
+  const 确认 = async (ids: string[]) => { await prisma.entProjectPayment.updateMany({ where: { id: { in: ids } }, data: { confirmedAt: 现在 } }); await 到账待办(管.id, ids[0]); };
+  it("停用甲再启用甲：没确认的回款和平台批款回到未读，不多出一条", async () => {
+    const id = await 记款();
+    const 批 = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY", createdById: 销售.id } });
+    const 款 = await prisma.entPlatformReceipt.create({ data: { settleId: 批.id, amount: 10, currency: "CNY", paidAt: 现在, createdById: 销售.id } });
+    await 平台到账待办(销售.id, 款.id);
+    const 键 = [`pay-confirm:${id}`, `plat-pay:${款.id}`].sort();
+    expect(await 未读(甲)).toEqual(键);
+    await 停用(甲, 乙);
+    expect(await 未读(甲)).toEqual([]);
+    await 启用(甲);
+    expect(await 未读(甲)).toEqual(键);
+    expect(await 行(甲)).toHaveLength(2);
+  });
+  it("停用再启用一位不是财务的人：什么都不发", async () => {
+    await 记款();
+    await 停用(乙, 甲);
+    const 前 = await prisma.entNotice.findMany({ where: { OR: 到账键 }, orderBy: { id: "asc" } });
+    await 启用(乙);
+    expect(await prisma.entNotice.findMany({ where: { OR: 到账键 }, orderBy: { id: "asc" } })).toEqual(前);
+  });
+  it("乙手上有未读合并条，另一位财务停用：只有那一条，不逐条新建", async () => {
+    const ids = await 记多笔(21);
+    await 名单(甲, 乙);
+    await 确认(ids.slice(0, 10));
+    expect(await 未读(乙)).toEqual(["pay-backlog:"]);
+    await 停用(甲, 乙);
+    expect(await 未读(乙)).toEqual(["pay-backlog:"]);
+    expect(await 行(乙)).toHaveLength(1);
+  });
+  it("最后一笔没确认的回款被删：合并条标已读", async () => {
+    const ids = await 记多笔(21);
+    await 名单(乙);
+    await 确认(ids.slice(1));
+    expect(await 未读(乙)).toEqual(["pay-backlog:"]);
+    mocks.user = { ...销售 };
+    expect(await 以谁的身份(销售.id, () => 删回款(销售, ids[0]))).toMatchObject({ ok: true });
+    expect(await 未读(乙)).toEqual([]);
+  });
+  it("只收过合并条的人，最后一笔确认后又撤回：合并条回到未读；走掉的人不恢复", async () => {
+    const ids = await 记多笔(21);
+    await 名单(乙);
+    await 确认(ids);
+    expect(await 未读(乙)).toEqual([]);
+    expect(await 以管(() => 撤销回款确认(管, ids[0], "编造原因", 现在))).toMatchObject({ ok: true });
+    expect(await 未读(乙)).toEqual(["pay-backlog:"]);
+    expect((await 行(甲)).filter((r) => r.dedupeKey === "pay-backlog:" && !r.readAt)).toEqual([]);
   });
 });
