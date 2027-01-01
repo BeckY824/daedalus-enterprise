@@ -36,7 +36,7 @@ afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
 
 const 全员 = ["boss", "n1", "n2", "w1", "both", "bare"].sort();
 const 排 = (x: string[] | null) => [...(x ?? [])].sort();
-const 内贸人 = ["n1", "n2"];
+const 内贸人 = ["both", "n1", "n2"]; // 手动指定：同线的，加上勾了两边都做的（T-1755）
 
 describe("取同线可选人", () => {
   it("换人＋两线：两条线的人都在、各带线；线空没勾的标没设、勾了的标两边都做，没设角色的是 null；停用的不在", async () => {
@@ -45,7 +45,7 @@ describe("取同线可选人", () => {
     expect(r.线).toEqual({ boss: "没设", n1: "内贸", n2: "内贸", w1: "外贸", both: "两边都做", bare: null });
     expect(r.话).toBeNull();
   });
-  it("不传两线：和改前一样，只同线、不带线", async () => {
+  it("不传两线：同线的加上两边都做的、不带线", async () => {
     const r = await 以("boss", () => 取同线可选人({ 客户: [客.内], 换人: true }));
     expect(排(r.可选)).toEqual(内贸人);
     expect(r).not.toHaveProperty("线");
@@ -56,7 +56,7 @@ describe("取同线可选人", () => {
     expect(排(r.可选)).toEqual(内贸人);
     expect(r).not.toHaveProperty("线");
   });
-  it("线索分配（传项目）仍只同线", async () => {
+  it("线索分配（传项目）：同线的加上两边都做的", async () => {
     const r = await 以("boss", () => 取同线可选人({ 项目: [项目id], 两线: true }));
     expect(排(r.可选)).toEqual(内贸人);
     expect(r).not.toHaveProperty("线");
@@ -84,7 +84,7 @@ describe("取改接手人候选", () => {
     expect(r.线).toMatchObject({ n2: "内贸", w1: "外贸", both: "两边都做" });
     expect(r.话).toBeNull();
   });
-  it("分线行：仍只那条线，不带线", async () => {
+  it("分线行：那条线的加上两边都做的，不带线", async () => {
     const h = await 建单("离职", "分线全部", JSON.stringify({ 分线: 1 }));
     const r = await 以("boss", () => 取改接手人候选(h.id));
     if (!r.ok) throw new Error(r.error);
