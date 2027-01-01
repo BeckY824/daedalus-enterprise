@@ -30,7 +30,7 @@ import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 import { 市场部门key } from "@/lib/biz-core/market";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
-import { assignSalesOwner, deleteCustomers } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, deleteCustomers } from "@/actions/customer-actions";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 销售: 人, 销售二: 人, 渠运: 人, 另一渠运: 人, 市管: 人, 看客: 人, 只读管: 人;

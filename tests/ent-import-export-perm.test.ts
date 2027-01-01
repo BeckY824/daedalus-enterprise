@@ -22,7 +22,7 @@ import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 最高管理, 能导入导出, 新建只给自己, 不能导入导出 } from "@/lib/enterprise/import-perm";
 import { 预览导入, 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 导出客户, 开始完整导出 } from "@/app/(app)/customers/export-action";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 企业版导入概况 } from "@/app/(app)/settings/enterprise-import-actions";
 import { 补内贸线 } from "./helpers/seed-line";
 

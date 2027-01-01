@@ -19,8 +19,8 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 只用项目挡老入口 } from "@/lib/biz-core/project-only";
-import { saveContract, deleteContract } from "@/app/(app)/customers/actions";
-import { setOppStatus } from "@/app/(app)/opportunities/actions";
+import { saveContract, deleteContract } from "@/actions/customer-actions";
+import { setOppStatus } from "@/actions/opportunity-actions";
 
 let 客户 = "";
 

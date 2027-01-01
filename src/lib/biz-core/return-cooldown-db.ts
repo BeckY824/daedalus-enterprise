@@ -6,7 +6,7 @@
  *
  * 接入口清单（给「接入口」那一单；入口已按下面清单接上（见 入口清单-冷却.md）；入口调 取客户冷却 / 取项目冷却 → 冷却挡，挡住回 结果.原因）：
  *  客户换负责人
- *   - src/app/(app)/customers/actions.ts：assignSalesOwner（批量转、转让）、patchCustomer（改负责人那一格）
+ *   - src/actions/customer-actions.ts：assignSalesOwner（批量转、转让）、patchCustomer（改负责人那一格）
  *   - src/actions/handover-accept.ts 确认交接、handover-actions.ts 改接手人（发起转让交接的入口同走 assignSalesOwner）
  *   - src/app/(app)/customers/pool-actions.ts：分配公海（上级分配；经上级 = true）；领取 / 查重领取也挡冷却（领取经上级 = false；查重领取自动挑人跳过冷却中的人，创建人豁免在冷却期内不放行）
  *   - src/lib/enterprise/handover-average-send.ts：发起平均交给（逐位客户跳过冷却中的接手人，谁都接不了的客户单列「需单独交接」；分完按每人实际拿到的那批再核）。offboard-handover.ts：平均接手人们（名单层只排除对这批客户全部都在冷却的人）；交接全部带筛选只核筛中的客户

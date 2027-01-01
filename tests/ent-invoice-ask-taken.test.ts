@@ -13,7 +13,7 @@ import { 补内贸线 } from "./helpers/seed-line";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 确认交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 转项目通知 } from "@/lib/enterprise/notice-sources";

@@ -17,9 +17,9 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { saveContract, listContractLinks, deleteContract } from "@/app/(app)/customers/actions";
+import { saveContract, listContractLinks, deleteContract } from "@/actions/customer-actions";
 // 商机的保存 / 拖阶段入口 2026-11-11 删了（企业版只用项目，走不到）；人手动改状态这里都走 setOppStatus
-import { setOppStatus } from "@/app/(app)/opportunities/actions";
+import { setOppStatus } from "@/actions/opportunity-actions";
 
 let jia: { id: string };
 

@@ -20,7 +20,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 认渠道触点, 渠道触点们 } from "@/lib/biz-core/touchpoint";
 import { 还差, type 必填数据 } from "@/lib/biz-core/required";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 
 describe("认渠道触点", () => {
   it("只认两个取值；空 = 没填；别的认不出", () => {

@@ -38,7 +38,7 @@ import { resetDb } from "./reset";
 import { 客户附件个数, 清孤儿, 附件文件 } from "@/lib/biz-core/attachments";
 import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
-import { convertLead, mergeLeadInto, saveLead } from "@/app/(app)/leads/actions";
+import { convertLead, mergeLeadInto, saveLead } from "@/actions/lead-actions";
 import { 附件个数说法 } from "@/app/(app)/customers/export-table";
 import { 联系人附件入口 } from "@/app/api/attachments/access";
 

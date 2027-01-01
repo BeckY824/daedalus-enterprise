@@ -32,7 +32,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 找人详 } from "@/lib/agent/find-name";
 import { TOOLS, proposalVocab } from "@/lib/agent/tools";
 import { buildProposal } from "@/lib/agent/proposals";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { checkDuplicate } from "@/actions/customer-check-actions";
 import { 软删客户, 软删一条, 恢复 } from "@/lib/enterprise/soft-delete";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";

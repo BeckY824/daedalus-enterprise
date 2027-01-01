@@ -21,7 +21,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 无负责人占位邮箱, 负责人显示名, 无负责人占位名, 公海标签 } from "@/lib/pool";
 import { 放进公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 公海客户原负责人是, 历史负责人of, 我放出去的公海客户 } from "@/lib/biz-core/owner-log-db";
 import { 历史负责人们 } from "@/lib/owner-log";
 import { 补记存量公海客户 } from "@/lib/enterprise/pool-owner-backfill";

@@ -15,7 +15,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 提异议 as 提异议动作 } from "@/app/(app)/objections/actions";
 import { 提异议, 我的异议 } from "@/lib/enterprise/objection";
 import { 算裁定人, 异议期天数, 异议理由上限 } from "@/lib/biz-core/objection-core";

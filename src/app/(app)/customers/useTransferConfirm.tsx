@@ -1,6 +1,6 @@
 "use client";
 
-import { 转走项目预览of } from "./actions";
+import { 转走项目预览of } from "@/actions/customer-actions";
 import { useCarryConfirm } from "@/components/customer/useCarryConfirm";
 
 /**

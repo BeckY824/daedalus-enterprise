@@ -5,7 +5,7 @@ import {chromium,type Browser} from "playwright";
 let browser:Browser,bundle:string;
 const plugin:Plugin={name:"auth-prefill-boundaries",setup(b){
  const stub=(filter:RegExp,contents:string)=>{b.onResolve({filter},a=>({path:a.path,namespace:"stub",pluginData:contents}))};
- stub(/customer-detail-actions$|^\.\/actions$/,`const call=(name,...args)=>{window.__calls.push({name,args});return Promise.resolve(window.__坏?{ok:false,error:window.__坏}:{ok:true})};export const login=(...a)=>call('login',...a);`);
+ stub(/^\.\/actions$/,`const call=(name,...args)=>{window.__calls.push({name,args});return Promise.resolve(window.__坏?{ok:false,error:window.__坏}:{ok:true})};export const login=(...a)=>call('login',...a);`);
  stub(/^next\/navigation$/,`export const useRouter=()=>({refresh(){}});`);
  stub(/^\.\/after-login$/,"export const 登录之后=async()=>{};");stub(/AuthSide$/,"export default()=>null;");
  stub(/^next\/link$/,"import React from 'react';export default({href,children,onClick,...p})=>React.createElement('a',{href,...p,onClick:e=>{onClick?.(e);e.preventDefault();history.pushState({},'',href);window.__render('login')}},children);");

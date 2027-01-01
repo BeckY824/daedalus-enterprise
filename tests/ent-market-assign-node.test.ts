@@ -25,7 +25,7 @@ import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 分配线索, 设线部门, 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
-import { saveCustomer, assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { saveCustomer, assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 设无主线索复核人 } from "@/app/(app)/settings/org-actions";

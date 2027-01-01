@@ -30,7 +30,7 @@ import { 客户状态id } from "@/lib/biz-core/cust-status-auto";
 import { 改节点 } from "@/lib/project/db"; import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
-import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 仅记录用来源 } from "@/lib/project-core/system-created";
 

@@ -48,7 +48,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 删除项目 } from "@/app/(app)/projects/actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
-import { assignSalesOwner, deleteCustomers, 删除前清点 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, deleteCustomers, 删除前清点 } from "@/actions/customer-actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 可选项 } from "@/lib/biz-core/dict";

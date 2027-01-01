@@ -20,7 +20,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { getSetting, setSetting } from "@/lib/settings";
-import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 提异议 as 提异议动作 } from "@/app/(app)/objections/actions";
 import { 提异议 as 提异议核, 我的异议 } from "@/lib/enterprise/objection";
 import { 裁定, 待我裁定, 全部待裁定, 待手工退回们, 评估退回, 标记已手工退回, 钟上特殊裁定月通知, 特殊裁定月通知水位键, 本人裁定标注, 特殊裁定台账 as 台账们 } from "@/lib/enterprise/objection-judge";

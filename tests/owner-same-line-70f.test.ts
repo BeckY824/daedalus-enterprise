@@ -21,7 +21,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, patchCustomer } from "@/actions/customer-actions";
 import { 确认交接 } from "@/actions/handover-actions";
 import { 自动分配线索, 重复咨询收回后分配 } from "@/app/(app)/leads/assign-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";

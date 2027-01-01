@@ -30,7 +30,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, patchCustomer } from "@/actions/customer-actions";
 import { 改项目 } from "@/lib/flows/edit-project";
 import { 存本人接收, 不接收话 } from "@/lib/enterprise/receive-self";
 import fs from "node:fs";
@@ -207,7 +207,7 @@ describe("1213A-small4 审后修 2：接待分配写在事务里再核一次负�
   });
 
   it("写库那段不再整个套看全部：只有放行的那几位走看全部", () => {
-    const 源 = fs.readFileSync(path.join(__dirname, "../src/app/(app)/customers/actions.ts"), "utf8");
+    const 源 = fs.readFileSync(path.join(__dirname, "../src/actions/customer-actions.ts"), "utf8");
     expect(源).not.toContain("await 看全部(() => 接待分配写(");
     expect(源).toContain("没被别人转走");
   });

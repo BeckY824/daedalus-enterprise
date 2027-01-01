@@ -24,7 +24,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/biz-core/lead-assign";
 import { 我能放弃的, 首页放弃最多 } from "@/lib/enterprise/lead-giveup";
 import { 凭证附件编号 } from "@/lib/biz-core/invalid-attach-gate";
-import { bulkFollowStatus } from "@/app/(app)/customers/actions";
+import { bulkFollowStatus } from "@/actions/customer-actions";
 import { 撤销公海项目 } from "@/app/(app)/pool/actions";
 
 afterAll(() => prisma.$disconnect());

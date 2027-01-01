@@ -36,7 +36,7 @@ import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 分配线索, 向导自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 放进公海, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
-import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 交接客户 } from "./helpers/offboard-auto-confirm";
 import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 离职放进公海 } from "@/lib/enterprise/offboard-move";

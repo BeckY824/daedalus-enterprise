@@ -23,9 +23,9 @@ import { resetDb } from "./reset";
 import {
   saveCustomer, deleteCustomers, assignSalesOwner, bulkFollowStatus,
   patchCustomer,
-} from "@/app/(app)/customers/actions";
+} from "@/actions/customer-actions";
 import { saveFollowUp, saveContact } from "@/actions/customer-detail-actions";
-import { convertLead } from "@/app/(app)/leads/actions";
+import { convertLead } from "@/actions/lead-actions";
 import { deactivateUser, saveUser, changeMyPassword } from "@/app/(app)/settings/actions";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
 

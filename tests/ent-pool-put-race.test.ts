@@ -34,7 +34,7 @@ vi.mock("@/lib/check-then-write", async (原) => {
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";

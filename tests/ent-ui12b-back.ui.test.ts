@@ -29,7 +29,7 @@ const plugin = (去掉返回: boolean): Plugin => ({ name: "ui12b", setup(b) {
   if (去掉返回) stub(/components\/PageBack$/, "export default function P(){return null}");
   stub(/(^|\/)merge-actions$/, 补全动作桩("src/actions/merge-actions.ts"));
   stub(/pool-claim-actions$|dedupe-claim-actions$|(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts"));
-  stub(/customer-detail-actions$|^\.\/actions$/, 补全动作桩("src/app/(app)/projects/attach/actions.ts"));
+  stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/projects/attach/actions.ts"));
   stub(/^\.\/repeat-actions$/, 补全动作桩("src/app/(app)/projects/attach/repeat-actions.ts"));
   stub(/^\.\/unbuilt-actions$/, 补全动作桩("src/app/(app)/projects/attach/unbuilt-actions.ts"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

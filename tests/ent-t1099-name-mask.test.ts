@@ -53,7 +53,7 @@ import { 字典of } from "@/lib/project-core/stage-dict";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import CustomersPage from "@/app/(app)/customers/page";
-import { patchCustomer, saveCustomer } from "@/app/(app)/customers/actions";
+import { patchCustomer, saveCustomer } from "@/actions/customer-actions";
 import { saveContact } from "@/actions/customer-detail-actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { saveChannel } from "@/packs/channels/ui/actions";
@@ -74,7 +74,7 @@ import { 提议卡打过码, 行备注打过码 } from "@/lib/biz-core/name-mask
 import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 合并单打过码 } from "@/lib/enterprise/merge-mask";
 import { 查合并台账, 导出合并台账Action } from "@/app/(app)/settings/merge-ledger-actions";
-import { 客户删除预检, 转走项目预览of } from "@/app/(app)/customers/actions";
+import { 客户删除预检, 转走项目预览of } from "@/actions/customer-actions";
 import { 推荐人候选 } from "@/actions/customer-check-actions";
 import DeleteRequestsPage from "@/app/(app)/delete-requests/page";
 import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";

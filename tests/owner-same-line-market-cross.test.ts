@@ -21,7 +21,7 @@ import { 待分配占着 } from "@/lib/enterprise/await-assign";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 算持有底 } from "@/lib/project-core/db";
 import { 留自己名下话 } from "@/lib/biz-core/owner-same-line-core";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 取我的线锁 } from "@/actions/line-lock-actions";
 import { 新建线锁of } from "@/components/use-line-lock";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";

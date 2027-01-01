@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 建档只建客户 } from "@/app/(app)/projects/actions";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 分配线索, 客户自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 afterAll(() => prisma.$disconnect());

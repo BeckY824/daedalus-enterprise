@@ -17,7 +17,7 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibilit
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 客户名查重, 名撞说法, 撞号预警, 负责人一行, 撞上客户, 申请挂靠 as 记申请挂靠 } from "@/lib/enterprise/dupe-ledger";
 import { 查号码, 查客户名, 申请挂靠 } from "@/actions/number-actions";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 
 type 人 = { id: string; name: string; role: string; email: string };
 async function 人(id: string, name: string, bizRole: string, 额外: { active?: boolean; managerId?: string } = {}): Promise<人> {

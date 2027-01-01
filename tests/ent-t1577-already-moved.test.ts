@@ -13,7 +13,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, patchCustomer } from "@/actions/customer-actions";
 import { 已经转走话 } from "@/lib/enterprise/already-moved";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 补内贸线 } from "./helpers/seed-line";

@@ -35,7 +35,7 @@ import { 可选项 } from "@/lib/biz-core/dict";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 放进公海, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 无负责人占位邮箱, 无负责人占位名 } from "@/lib/pool";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 补内贸线 } from "./helpers/seed-line";
 

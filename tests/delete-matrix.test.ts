@@ -29,12 +29,12 @@ for (const m of [
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 造本人, 造商机 } from "./r2-data-helpers";
-import { deleteCustomers, saveContract, deleteContract } from "@/app/(app)/customers/actions";
+import { deleteCustomers, saveContract, deleteContract } from "@/actions/customer-actions";
 import {
   saveFollowUp, deleteFollowUp, savePlan, deletePlan, saveTask, deleteTask,
   saveContact, detachContact, undoDetachContact, saveUnassignedContact, deleteContact, deleteUnassignedContact, restoreContact,
 } from "@/actions/customer-detail-actions";
-import { saveLead, convertLead, deleteLeads } from "@/app/(app)/leads/actions";
+import { saveLead, convertLead, deleteLeads } from "@/actions/lead-actions";
 import { saveChannel, deleteChannel } from "@/packs/channels/ui/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";

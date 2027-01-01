@@ -40,7 +40,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { assignSalesOwner, patchCustomer, saveCustomer, deleteCustomers, 撤销改负责人, 转走项目预览of } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, patchCustomer, saveCustomer, deleteCustomers, 撤销改负责人, 转走项目预览of } from "@/actions/customer-actions";
 import { 待确认的交接, 确认交接, 撤回交接, 拒收交接, 改接手人 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 挂起移交作废, 移交作废键, 移交预告键 } from "@/lib/enterprise/handover-expire";

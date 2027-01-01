@@ -54,7 +54,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { 不能导入导出 } from "@/lib/enterprise/import-perm";
-import { patchCustomer } from "@/app/(app)/customers/actions";
+import { patchCustomer } from "@/actions/customer-actions";
 import { deleteContact, restoreContact } from "@/actions/customer-detail-actions";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 主联系人号码选, 客户电话 } from "@/lib/biz-core/primary-contact-phone";

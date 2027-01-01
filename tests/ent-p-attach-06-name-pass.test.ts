@@ -20,7 +20,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 客户名查重, 名撞说法, 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 向导查客户名 } from "@/actions/number-actions";
 

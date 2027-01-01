@@ -16,9 +16,9 @@ import { resetDb } from "./reset";
 // 商机的拖阶段撤销（D6）、删除撤销（D2）、编辑框版本闸门（D3 商机两条）随入口 2026-11-11 删了：企业版只用项目，走不到
 import { saveContact } from "@/actions/customer-detail-actions";
 import { saveChannel } from "@/packs/channels/ui/actions";
-import { saveLead } from "@/app/(app)/leads/actions";
+import { saveLead } from "@/actions/lead-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { assignSalesOwner, bulkFollowStatus, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, bulkFollowStatus, 撤销改负责人 } from "@/actions/customer-actions";
 
 let 客户: { id: string };
 

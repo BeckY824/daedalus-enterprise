@@ -35,8 +35,8 @@ vi.mock("@/actions/customer-detail-actions", async (原) => {
   const m = await 原<typeof import("@/actions/customer-detail-actions")>();
   return { ...m, saveContact: vi.fn(m.saveContact) };
 });
-vi.mock("@/app/(app)/customers/actions", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/customers/actions")>();
+vi.mock("@/actions/customer-actions", async (原) => {
+  const m = await 原<typeof import("@/actions/customer-actions")>();
   return { ...m, deleteCustomers: vi.fn(m.deleteCustomers) };
 });
 
@@ -56,7 +56,7 @@ import * as 记沟通动作 from "@/actions/project-followup-actions";
 import * as 卡点动作 from "@/lib/enterprise/blocker-finish";
 import * as 回款动作 from "@/packs/finance/ui/projects/payment-actions";
 import * as 联系人动作 from "@/actions/customer-detail-actions";
-import * as 客户动作 from "@/app/(app)/customers/actions";
+import * as 客户动作 from "@/actions/customer-actions";
 import { 记回款 as 库记回款 } from "@/packs/finance/lib/payment-db";
 import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 发卡点判断, 能发卡点 } from "@/lib/biz-core/blocker";

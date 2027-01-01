@@ -32,7 +32,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, patchCustomer } from "@/actions/customer-actions";
 import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };

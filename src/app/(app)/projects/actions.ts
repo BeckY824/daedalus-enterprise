@@ -111,7 +111,7 @@ import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 入组申请结果通知, 邀请被拒通知, 原因和附, 组员说法 } from "@/lib/enterprise/notice-invite-answer";
 import { 改送市场复核 } from "@/lib/project/lead-verify-terminate";
-import { saveCustomer, type CustomerInput } from "../customers/actions";
+import { saveCustomer, type CustomerInput } from "@/actions/customer-actions";
 import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { scheduleValue, calendarDay } from "@/lib/schedule-date";
 import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/flows/after-create-assign";

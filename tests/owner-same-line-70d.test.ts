@@ -21,7 +21,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 仅项目客户们, 仅项目可见 } from "@/lib/biz-core/project-only-customers";
 import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 带走一位 } from "@/lib/enterprise/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";

@@ -23,7 +23,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 同名客户们, 客户名查重, 名撞说法 } from "@/lib/enterprise/dupe-ledger";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 确认重复咨询 } from "@/actions/number-actions";
 
 const 名 = "编的同名客户甲";

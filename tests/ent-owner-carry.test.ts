@@ -48,7 +48,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 分配线索, 自动分配线索, 向导自动分配, 批量自动分配, 项目分配线, 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
 import { 自动分配不参与key, 不设配额key, 本月加额, 本月已分, 我分出去的 } from "@/lib/biz-core/lead-assign";
-import { assignSalesOwner, patchCustomer, saveCustomer, 撤销改负责人, 转走项目预览of } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, patchCustomer, saveCustomer, 撤销改负责人, 转走项目预览of } from "@/actions/customer-actions";
 import { 待确认的交接, 确认交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 批量结果说法, 转走项目说法 } from "@/lib/carry-over";

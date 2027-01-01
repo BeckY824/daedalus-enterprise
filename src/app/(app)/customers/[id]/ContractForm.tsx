@@ -11,7 +11,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { dayjs, fmtDate } from "@/lib/utils";
 import { 金额 } from "@/lib/currency";
 import CurrencySelect from "@/components/CurrencySelect";
-import { saveContract, listContractLinks, type 签约联动, type 签约联动结果 } from "../actions";
+import { saveContract, listContractLinks, type 签约联动, type 签约联动结果 } from "@/actions/customer-actions";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸订单 } from "@/lib/business-config";
 import { StageTag } from "@/components/ui";

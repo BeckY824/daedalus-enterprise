@@ -15,11 +15,11 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { saveCustomer, saveContract } from "@/app/(app)/customers/actions";
+import { saveCustomer, saveContract } from "@/actions/customer-actions";
 import { resolveAttribution } from "@/lib/attribution";
 import { 推荐方式 } from "@/lib/referrer-kind";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { convertLead, saveLead } from "@/app/(app)/leads/actions";
+import { convertLead, saveLead } from "@/actions/lead-actions";
 import { 查电话, 认回打码号 } from "@/lib/phone";
 import { saveContact, detachContact, saveUnassignedContact } from "@/actions/customer-detail-actions";
 

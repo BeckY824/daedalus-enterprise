@@ -26,7 +26,7 @@ import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
-import { saveCustomer, assignSalesOwner } from "@/app/(app)/customers/actions";
+import { saveCustomer, assignSalesOwner } from "@/actions/customer-actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 
 const 现在 = new Date(1_700_013_600_000);

@@ -17,10 +17,10 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { saveCustomer, deleteCustomers, saveContract, assignSalesOwner } from "@/app/(app)/customers/actions";
-import { setOppStatus } from "@/app/(app)/opportunities/actions";
+import { saveCustomer, deleteCustomers, saveContract, assignSalesOwner } from "@/actions/customer-actions";
+import { setOppStatus } from "@/actions/opportunity-actions";
 import { saveFollowUp, deleteFollowUp, saveTask, deleteTask, savePlan, saveContact, deleteContact } from "@/actions/customer-detail-actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
-import { saveLead } from "@/app/(app)/leads/actions";
+import { saveLead } from "@/actions/lead-actions";
 import { recordAudit } from "@/lib/audit";
 
 let jia: { id: string };

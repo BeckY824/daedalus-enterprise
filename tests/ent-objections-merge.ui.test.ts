@@ -13,7 +13,7 @@ const 动作 = `
   export const 已手工退回=async(id,说明)=>{(window.__调??=[]).push(['已手工退回',id,说明]);return {ok:true}};`;
 const plugin: Plugin = { name: "objections", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/customer-detail-actions$|^\.\/actions$/, 补全动作桩("src/app/(app)/objections/actions.ts", 动作));
+  stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/objections/actions.ts", 动作));
   stub(/^next\/navigation$/, `import {useSyncExternalStore as u} from 'react';const r={refresh(){window.__刷新=(window.__刷新||0)+1},push(){},replace(){},prefetch(){}};export const useRouter=()=>r;
     const 听=new Set();const 原=history.replaceState.bind(history);history.replaceState=(...a)=>{原(...a);听.forEach(f=>f())};
     export const useSearchParams=()=>new URLSearchParams(u(f=>{听.add(f);return()=>听.delete(f)},()=>location.search));`);

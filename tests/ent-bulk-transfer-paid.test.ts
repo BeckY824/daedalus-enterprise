@@ -24,7 +24,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";
-import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import LeadAssignCard from "@/app/(app)/settings/LeadAssignCard";
 import { 批量客户自动分配, 分配线索, 自动分配线索, 设配额, 设不设配额, 读不设配额, 本月分配情况, 分配候选人 } from "@/app/(app)/leads/assign-actions";

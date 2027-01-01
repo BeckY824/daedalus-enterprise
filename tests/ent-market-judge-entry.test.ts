@@ -29,7 +29,7 @@ import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 写市场判定开关 } from "@/lib/biz-core/market-judge";
 import { 市场判定步, 市场终止成功提示, 终止占位话 } from "@/lib/biz-core/market-judge-core";
 import { 暂不分配提示 } from "@/lib/flows/after-create-assign";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 读验证痕们 } from "@/lib/project/list";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";

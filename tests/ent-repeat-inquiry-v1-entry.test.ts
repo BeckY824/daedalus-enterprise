@@ -21,7 +21,7 @@ import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 入口走v1key } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { AI建档查重 } from "@/lib/enterprise/ai-lead-dedupe";
 
 const 号码 = "13800138000";

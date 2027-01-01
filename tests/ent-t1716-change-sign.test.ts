@@ -32,7 +32,7 @@ import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
-import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 发起变更, 审变更, 撤回变更, 传签好件 } from "@/packs/finance/lib/board/contract-change-db";
 import { 告诉接手人要传签好件 } from "@/packs/finance/lib/board/change-sign-taken";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";

@@ -25,7 +25,7 @@ import { 执行导入, type 导入方案 } from "@/app/(app)/customers/import-ac
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { getBusiness } from "@/lib/business";
 import { 清空暂存 } from "@/lib/import/staging";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";

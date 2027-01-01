@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { BUSINESS_PRESETS, DEFAULT_BUSINESS } from "@/lib/business-config";
-import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
 import { saveFollowUp, savePlan, 撤销记一笔 } from "@/actions/customer-detail-actions";
 import { 取客户近况 } from "@/actions/customer-pick";
 import { 执行导入 } from "@/app/(app)/customers/import-actions";

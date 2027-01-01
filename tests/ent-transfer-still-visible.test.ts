@@ -15,7 +15,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 
 const 造人 = async (id: string, bizRole: string, 额外: Record<string, unknown> = {}) => {

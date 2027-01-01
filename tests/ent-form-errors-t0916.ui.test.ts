@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "form-err-t0916", setup(b) {
   stub(/^\.\/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
   stub(/customer-detail-actions$|^\.\/actions$/, `const f=async x=>{window.__次=(window.__次||0)+1;await window.__等;return window.__回};
     export const saveTask=f,savePlan=f,saveContact=f,saveUnassignedContact=f,deletePlan=async()=>({ok:true}),联系人号码先查=async()=>({ok:true,撞了:[]});`);
-  stub(/^\.\.\/actions$/, `export const saveContract=async x=>{window.__次=(window.__次||0)+1;return window.__回},listContractLinks=async()=>({商机:[],计划:[],待办:[]});`);
+  stub(/customer-actions$|^\.\.\/actions$/, `export const saveContract=async x=>{window.__次=(window.__次||0)+1;return window.__回},listContractLinks=async()=>({商机:[],计划:[],待办:[]});`);
   stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true});");
   stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
   stub(/(^|\/)CustomerPick$/, "export default function P(){return null}");

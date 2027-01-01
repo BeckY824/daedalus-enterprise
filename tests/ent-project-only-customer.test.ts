@@ -40,7 +40,7 @@ import type { ReactElement } from "react";
 import { 新增仅项目联系人Action, 改仅项目联系人Action } from "@/app/(app)/customers/[id]/project-only-contact-actions";
 import { deleteContact, detachContact } from "@/actions/customer-detail-actions";
 import { 挂到客户, 换主客户 } from "@/app/(app)/customers/[id]/contact-link-actions";
-import { patchCustomer, assignSalesOwner, deleteCustomers } from "@/app/(app)/customers/actions";
+import { patchCustomer, assignSalesOwner, deleteCustomers } from "@/actions/customer-actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 三态暂缓回收, 三态继续持有 } from "@/app/(app)/customers/tri-state-actions";
 import { 全局搜索 } from "@/actions/global-search";

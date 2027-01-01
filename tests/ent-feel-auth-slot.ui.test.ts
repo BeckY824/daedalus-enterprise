@@ -8,7 +8,7 @@ import { 读全局样式 } from "./css-read";
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "auth-slot", setup(b) {
   const stub = (filter: RegExp, contents: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: contents }));
-  stub(/customer-detail-actions$|^\.\/actions$/, "export const login=async()=>({ok:true});");
+  stub(/^\.\/actions$/, "export const login=async()=>({ok:true});");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){}});");
   stub(/^\.\/after-login$/, "export const 登录之后=async()=>{};");
   stub(/AuthSide$/, "export default()=>null;");

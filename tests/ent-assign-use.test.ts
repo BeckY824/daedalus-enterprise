@@ -39,10 +39,10 @@ import { 新建分配方式数据, 暂不分配提示 } from "@/lib/flows/after-
 import { 区域未填提示 } from "@/lib/biz-core/customer-region";
 import { 改项目 } from "@/lib/flows/edit-project";
 import { 没业务角色不能新建话, 只读角色话 } from "@/lib/biz-core/permissions";
-import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
 import { 客户业务线必填 } from "@/lib/biz-core/assign-line";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
-import { convertLead } from "@/app/(app)/leads/actions";
+import { convertLead } from "@/actions/lead-actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 市场成员key } from "@/lib/biz-core/market";
 

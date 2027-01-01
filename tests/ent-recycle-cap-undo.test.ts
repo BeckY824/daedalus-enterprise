@@ -17,7 +17,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 超时转出, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
-import { 条线撤回转让, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { 条线撤回转让, 撤销改负责人 } from "@/actions/customer-actions";
 import { 客户随线索 } from "@/lib/enterprise/reply-overdue";
 import { 超时转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";

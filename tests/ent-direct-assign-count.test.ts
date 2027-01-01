@@ -23,7 +23,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 建档向导, 建档只建客户, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 记新建指定分配, 新建算指定分配, 新建指定方向 } from "@/lib/enterprise/direct-assign";
 import { 本月已分, 月份, 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 估算轮到, 快轮到kind } from "@/lib/enterprise/assign-eta";

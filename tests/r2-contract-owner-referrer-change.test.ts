@@ -35,7 +35,7 @@ afterAll(async () => {
 
 describe("复查：改推荐链没钉住老签约", () => {
   it("把来源渠道从甲改成乙（负责人不动）：老签约的渠道业绩应仍是张三", async () => {
-    const { saveCustomer } = await import("@/app/(app)/customers/actions");
+    const { saveCustomer } = await import("@/actions/customer-actions");
     const c = await prisma.customer.findUniqueOrThrow({ where: { id: 客户 } });
     const r = await saveCustomer({
       id: 客户, updatedAt: c.updatedAt.toISOString(), name: c.name, phone: c.phone, school: null, grade: null, major: null,

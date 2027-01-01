@@ -26,7 +26,7 @@ import { prisma } from "@/lib/prisma";
 import { 注入开关读取, 注入授权读取 } from "@/lib/capability";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { 条线撤回转让 } from "@/app/(app)/customers/actions";
+import { 条线撤回转让 } from "@/actions/customer-actions";
 import { 接手方在跟进话, 自发起话, 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";

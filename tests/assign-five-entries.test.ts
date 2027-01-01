@@ -9,7 +9,7 @@ import path from "node:path";
 const 读 = (p: string) => readFileSync(path.resolve(__dirname, "..", p), "utf8");
 
 describe("客户分配方式的写入口都接了五值闸", () => {
-  const actions = 读("src/app/(app)/customers/actions.ts");
+  const actions = 读("src/actions/customer-actions.ts");
   it("编辑页 / 保存（规整企业资料）与行内改都走 核分配方式落值，不再直接拿「可选项(assign)」比", () => {
     expect((actions.match(/核分配方式落值\(/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(actions).not.toMatch(/可选项\(\s*(字典|"assign")\s*\)\)\.includes\(v\)[^\n]*分配方式/);
@@ -34,7 +34,7 @@ describe("客户分配方式的写入口都接了五值闸", () => {
  * 扫不到的：整行对象原样写（{ ...快照 }）且文件里不提 assignWay 的，如 建回 那类要人工看。
  */
 const 登记: Record<string, { 处: number; 闸: string[] }> = {
-  "src/app/(app)/customers/actions.ts": { 处: 2, 闸: ["核分配方式落值("] },
+  "src/actions/customer-actions.ts": { 处: 2, 闸: ["核分配方式落值("] },
   "src/lib/enterprise-import/apply.ts": { 处: 6, 闸: ["归一分配落库("] }, // 含 客户新列 循环写；读现值、建也用它
   "src/lib/enterprise-import/revert.ts": { 处: 3, 闸: ["归一分配落库(", "跟实写("] }, // 建回客户 + 记账
   "src/lib/biz-core/assign-write.ts": { 处: 7, 闸: ["是五值(", "是客户分配项("] },

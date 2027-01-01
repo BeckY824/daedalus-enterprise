@@ -25,7 +25,7 @@ import { 能导入, 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 只看某人话 } from "@/lib/biz-core/permissions";
 import { 企业版导入概况, 正式导入一段, 下载快照 } from "@/app/(app)/settings/enterprise-import-actions";
 import { 不是市场成员出口C话 } from "@/lib/enterprise/repeat-inquiry";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 最近批次 } from "@/app/(app)/customers/import-actions";
 import { 建档只建客户, 建档向导 } from "@/app/(app)/projects/actions";
 import { 给客户建项目, 一键建培育项目 } from "@/actions/customer-project-actions";

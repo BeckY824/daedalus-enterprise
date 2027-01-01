@@ -107,7 +107,7 @@ import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterpr
 import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-number";
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
 import { 入口建档向导, 号码撞上, 客户名查重, 同名客户们, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
-import { setOppStatus } from "../opportunities/actions";
+import { setOppStatus } from "@/actions/opportunity-actions";
 import { 认得, 已判负责人, 记过会分出去, 联系人带号, 接着号们, 接着联系人名们 } from "@/lib/project-core/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/biz-core/market-judge-core";

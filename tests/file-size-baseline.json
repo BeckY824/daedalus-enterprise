@@ -8,7 +8,7 @@
   "src/components/customer/MergeHost.tsx": 951,
   "src/app/(app)/customers/[id]/RecordView.tsx": 2433,
   "src/app/(app)/customers/[id]/page.tsx": 637,
-  "src/app/(app)/customers/actions.ts": 2690,
+  "src/actions/customer-actions.ts": 2690,
   "src/app/(app)/customers/import-actions.ts": 862,
   "src/app/(app)/customers/import-steps.tsx": 717,
   "src/app/(app)/customers/pool-actions.ts": 1399,

@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
+import { convertLead, mergeLeadInto } from "@/actions/lead-actions";
 
 const 提示话 = "邮箱已被别的客户使用，没有带过去";
 let 对方: string;

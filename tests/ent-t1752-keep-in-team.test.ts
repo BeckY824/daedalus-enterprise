@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { assignSalesOwner, 撤销改负责人, 条线撤回转让, 转走项目预览of } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人, 条线撤回转让, 转走项目预览of } from "@/actions/customer-actions";
 import { 提异议 } from "@/lib/enterprise/objection";
 import { 裁定 } from "@/lib/enterprise/objection-judge";
 import { 确认交接, 待确认的交接 } from "@/actions/handover-actions";

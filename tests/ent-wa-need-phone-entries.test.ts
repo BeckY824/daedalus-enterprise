@@ -36,7 +36,7 @@ import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 查重领取 } from "@/actions/dedupe-claim-actions";
 import { 出口C建线索 } from "@/actions/repeat-inquiry-actions";
-import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
+import { convertLead, mergeLeadInto } from "@/actions/lead-actions";
 import { 去补手机号 } from "@/actions/follow-method-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import type { Proposal } from "@/lib/agent/proposals";

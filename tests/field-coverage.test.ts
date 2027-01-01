@@ -1127,7 +1127,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "客户分配（怎么到销售手上）：分配 / 领取 / 市场转销售时系统按字典「客户分配」当时的叫法写（customer-assign-way.ts）；导入时按「分配方式」一列写（clean.ts）；表单上也能手改",
     },
     channelOwnerId: {
-      写入方: ["src/lib/attribution.ts", "src/app/(app)/customers/actions.ts", "src/lib/enterprise-import/apply.ts"],
+      写入方: ["src/lib/attribution.ts", "src/actions/customer-actions.ts", "src/lib/enterprise-import/apply.ts"],
       说明: "渠道负责人：按来源渠道当时的负责人系统带出（attribution.ts 算，保存客户 / 导入时写）；表单上也能手改",
       漏写: "11-17 复盘第 6 类：正式库 1,658 位客户有来源渠道、渠道负责人是空的，推断是迁移脚本直接写库漏的（仓库里的路径都会写）",
     },

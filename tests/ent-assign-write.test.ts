@@ -283,7 +283,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
   it("读客户分配方式的地方只有这些文件（都读 Customer.assignWay 这一格）；新增读处要先过这里", () => {
     const 读处 = 文件们.filter((f) => /\bassignWay\b/.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(path.join(__dirname, "..", "src"), f).split(path.sep).join("/")).sort();
     expect(读处).toEqual([
-      "app/(app)/customers/CustomerForm.tsx", "app/(app)/customers/CustomersView.tsx", "app/(app)/customers/[id]/RecordView.tsx", "app/(app)/customers/[id]/page.tsx", "app/(app)/customers/actions.ts",
+      "app/(app)/customers/CustomerForm.tsx", "app/(app)/customers/CustomersView.tsx", "app/(app)/customers/[id]/RecordView.tsx", "app/(app)/customers/[id]/page.tsx", "actions/customer-actions.ts",
       "lib/enterprise/customer-extra-filters.ts", "lib/enterprise/customer-list-query.ts", "app/(app)/projects/new/ProjectWizard.tsx", "lib/agent/query.ts", "lib/biz-core/assign-derive.ts",
       "lib/biz-core/assign-write.ts", "lib/biz-core/customer-assign-way.ts", "lib/biz-core/dict-kinds.ts", "lib/biz-core/dict.ts", "lib/biz-core/required.ts",
       "lib/concurrency.ts", "lib/enterprise-import/apply.ts", "lib/enterprise-import/clean.ts", "lib/enterprise-import/mapping.ts", "lib/enterprise-import/revert-followup-back.ts",

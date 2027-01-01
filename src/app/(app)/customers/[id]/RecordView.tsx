@@ -99,7 +99,7 @@ import BackToList from "@/components/BackToList";
 import { 登记详情名 } from "@/lib/page-rows";
 import Heat, { 冷热说法, 要看冷热 } from "@/components/Heat";
 import { 跨线转的, 跨线尾 } from "@/lib/enterprise/cross-line-changed"; import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
-import { deleteContract, 删签约前清点, assignSalesOwner, 撤销改负责人, 转走项目预览of } from "../actions";
+import { deleteContract, 删签约前清点, assignSalesOwner, 撤销改负责人, 转走项目预览of } from "@/actions/customer-actions";
 import type { RecordProps, ContactRow } from "./types";
 import type { FollowUpRow } from "@/lib/biz-core/follow-row-type";
 import TriStateBar from "./TriStateBar";
@@ -2337,7 +2337,7 @@ function StatusPicker({
         onClick: async ({ key }) => {
           if (key === value) return;
           setSaving(true);
-          const { patchCustomer } = await import("../actions");
+          const { patchCustomer } = await import("@/actions/customer-actions");
           const res = await patchCustomer(customerId, field, key);
           setSaving(false);
           if (!res.ok) { set错(res.error); setTimeout(() => set错(null), 5000); }

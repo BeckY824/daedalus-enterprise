@@ -32,7 +32,7 @@ import DataList, { type 列 } from "@/components/DataList";
 import type { CustomerRow } from "./CustomerForm";
 import { 签约各币 } from "./export-table";
 import { 跨线转的, 跨线尾 } from "@/lib/enterprise/cross-line-changed";
-import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, 转走项目预览of, type BulkResult } from "./actions";
+import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, 转走项目预览of, type BulkResult } from "@/actions/customer-actions";
 import { useDeleteCustomers } from "./useDeleteCustomers"; import type { 删除设定 } from "@/components/DeleteAsk"; import 删申名 from "./DeletePendingName";
 import { useTransferConfirm } from "./useTransferConfirm";
 import { 转让草稿键 } from "@/lib/enterprise/transfer-ref";

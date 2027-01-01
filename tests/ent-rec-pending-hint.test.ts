@@ -17,7 +17,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 删客户录音数 } from "@/lib/enterprise/recording/rec-count";
 import { 放回额度预告 } from "@/app/(app)/customers/pool-actions";
-import { 删除前清点 } from "@/app/(app)/customers/actions";
+import { 删除前清点 } from "@/actions/customer-actions";
 import { 项目放回额度预告 } from "@/app/(app)/projects/actions";
 import { 删除录音话, 退回客户录音话, 退回项目录音话, 停用录音后果, 申请删除录音话, 记下停用清理 } from "@/lib/enterprise/rec-pending-words";
 import { 补内贸线 } from "./helpers/seed-line";

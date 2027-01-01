@@ -16,7 +16,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 收回改负责人通知, 收回市场改分通知 } from "@/lib/enterprise/notice-recall";
 import { 驳回恢复申请 } from "@/lib/enterprise/restore-request";
@@ -174,7 +174,7 @@ describe("T-0443 接线", () => {
     const { readFileSync } = await import("node:fs");
     const 派 = readFileSync("src/app/(app)/leads/assign-actions.ts", "utf8");
     expect(派).toMatch(/收回市场改分通知\(\[projectId\], new Date\(\), r\.转让时刻\)/);
-    const 客 = readFileSync("src/app/(app)/customers/actions.ts", "utf8");
+    const 客 = readFileSync("src/actions/customer-actions.ts", "utf8");
     expect(客).toMatch(/收回撤销转让的通知\(退了, 新负责人, 转让时刻\)/);
   });
 });

@@ -29,7 +29,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 沟通挂潜客培育 } from "@/lib/biz-core/nurture";
 import { 第一个节点 } from "@/lib/project-core/nodes";
-import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, patchCustomer } from "@/actions/customer-actions";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批, 带走对不上话 } from "@/lib/enterprise-import/revert";

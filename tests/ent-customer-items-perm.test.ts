@@ -43,7 +43,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { saveTask, deleteTask, savePlan, deletePlan, detachContact, undoDetachContact, saveUnassignedContact } from "@/actions/customer-detail-actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
-import { bulkFollowStatus } from "@/app/(app)/customers/actions";
+import { bulkFollowStatus } from "@/actions/customer-actions";
 import { 北京日期 } from "./helpers/beijing-date";
 
 /** 人：代称 → 用户 id */

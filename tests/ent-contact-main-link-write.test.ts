@@ -14,7 +14,7 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { convertLead } from "@/app/(app)/leads/actions";
+import { convertLead } from "@/actions/lead-actions";
 import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
 
 beforeEach(async () => {

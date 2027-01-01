@@ -19,7 +19,7 @@ import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-r
 import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 入口走v1key } from "@/lib/enterprise/repeat-inquiry-v1";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { AI建档查重 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";

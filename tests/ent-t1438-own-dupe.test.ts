@@ -17,7 +17,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 确认重复咨询 } from "@/actions/number-actions";
 import { 号码撞上, 分类撞客户 } from "@/lib/enterprise/dupe-ledger";
 import { 查号码 } from "@/actions/number-actions";

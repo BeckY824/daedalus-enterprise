@@ -34,7 +34,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 放进公海, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };

@@ -21,7 +21,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 编辑项目 } from "@/actions/project-edit-actions";
-import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 角色字典 } from "@/lib/project/db";

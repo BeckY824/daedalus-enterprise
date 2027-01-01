@@ -17,7 +17,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 分配线索, 自动分配线索, 撤销自动分配, type 自动分配结果 } from "@/app/(app)/leads/assign-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
-import { assignSalesOwner, saveCustomer, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, saveCustomer, 撤销改负责人 } from "@/actions/customer-actions";
 import { 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";

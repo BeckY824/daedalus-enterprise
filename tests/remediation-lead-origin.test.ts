@@ -12,7 +12,7 @@ vi.mock("@/app/(app)/customers/[id]/RecordView",()=>({default:()=>null}));
 import {defaultClient as db} from "@/lib/prisma";
 import {resetDb} from "./reset";
 import Detail from "@/app/(app)/customers/[id]/page";
-import {convertLead} from "@/app/(app)/leads/actions";
+import {convertLead} from "@/actions/lead-actions";
 import {TOOLS,type ToolContext} from "@/lib/agent/tools";
 import {DEFAULT_BUSINESS} from "@/lib/business-config";
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"crm-origin-"));

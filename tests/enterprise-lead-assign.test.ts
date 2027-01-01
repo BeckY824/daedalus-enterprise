@@ -29,7 +29,7 @@ import { getSetting } from "@/lib/settings";
 import { 企划线索计数key, 月份, 月初of, 计不计数, 满了, 有配额, 挑接手人, 挑的理由, 自动分配不参与key, 认参与状态, 不设配额key, 自动候选人们 } from "@/lib/biz-core/lead-assign";
 import { 建组织 } from "@/lib/project-core/org-core";
 import { 规则 } from "@/lib/biz-core/rules";
-import { saveLead } from "@/app/(app)/leads/actions";
+import { saveLead } from "@/actions/lead-actions";
 import { 改项目 } from "@/lib/flows/edit-project";
 import { 进公海关待办尾 } from "@/lib/project-core/pool-rules";
 import { 存组织规则 } from "@/lib/project-core/org-rules-store";

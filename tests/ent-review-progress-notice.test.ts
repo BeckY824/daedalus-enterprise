@@ -19,7 +19,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 改项目节点, 批量改项目节点 } from "@/lib/biz-core/node-write";
 import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
-import { patchCustomer } from "@/app/(app)/customers/actions";
+import { patchCustomer } from "@/actions/customer-actions";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 点评后有进展, 点评进展种类, 合成摘要, 静音点评进展, 静音键, 静音项目of, 进展键 } from "@/lib/biz-core/review-progress-notice";

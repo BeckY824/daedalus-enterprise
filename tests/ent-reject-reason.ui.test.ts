@@ -10,7 +10,7 @@ const plugin: Plugin = { name: "reject-reason", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/customer-detail-actions$|project-edit-actions$|^\.\.?\/actions$/, "const r=(n)=>async(...a)=>{(window.__calls||(window.__calls=[])).push([n,...a]);return {ok:true}};export const 回项目邀请=r('回邀请'),批项目入组申请=r('批入组申请'),编辑项目=r('编辑'),加项目组员=r('加'),换项目组员角色=r('换'),移出项目组员=r('移'),申请入项目组=r('申请'),撤回项目入组申请=r('撤');");
+  stub(/project-edit-actions$|^\.\.?\/actions$/, "const r=(n)=>async(...a)=>{(window.__calls||(window.__calls=[])).push([n,...a]);return {ok:true}};export const 回项目邀请=r('回邀请'),批项目入组申请=r('批入组申请'),编辑项目=r('编辑'),加项目组员=r('加'),换项目组员角色=r('换'),移出项目组员=r('移'),申请入项目组=r('申请'),撤回项目入组申请=r('撤');");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

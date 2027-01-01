@@ -24,10 +24,10 @@ for (const m of [
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 造本人, 造客户, 造商机 } from "./r2-data-helpers";
-import { deleteCustomers, 删除前清点, saveContract } from "@/app/(app)/customers/actions";
+import { deleteCustomers, 删除前清点, saveContract } from "@/actions/customer-actions";
 import { saveFollowUp, deleteFollowUp, savePlan, saveTask, saveContact, deleteContact, restoreContact, detachContact } from "@/actions/customer-detail-actions";
-import { setOppStatus } from "@/app/(app)/opportunities/actions";
-import { saveLead, convertLead, deleteLeads } from "@/app/(app)/leads/actions";
+import { setOppStatus } from "@/actions/opportunity-actions";
+import { saveLead, convertLead, deleteLeads } from "@/actions/lead-actions";
 import { saveChannel, deleteChannel, toggleChannel } from "@/packs/channels/ui/actions";
 import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 解析CSV, 成表 } from "@/lib/import/parse";

@@ -9,7 +9,7 @@ import { 签约叫 } from "@/lib/business-config";
 import { 问后果 } from "@/components/dialog-host";
 import type { 后果条 } from "@/components/ConsequenceDialog";
 import { 删除原因格, 问申请删除, type 删除设定 } from "@/components/DeleteAsk";
-import { deleteCustomers, 删除前清点, 客户删除预检, type 删除清点 } from "./actions";
+import { deleteCustomers, 删除前清点, 客户删除预检, type 删除清点 } from "@/actions/customer-actions";
 import { 删除录音话 } from "@/lib/enterprise/rec-pending-words";
 
 /** 框的标题：动作 + 那几位（后果框口径，不写「确认……？」）。名字太长由框自己折行 */

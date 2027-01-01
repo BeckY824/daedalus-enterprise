@@ -50,7 +50,7 @@ import { 项目页 } from "@/app/(app)/projects/board-page";
 import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { saveChannel, saveMainChannel } from "@/packs/channels/ui/actions";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 两级渠道树 } from "@/components/ChannelPicker";
 import { 忘掉兼教练号码缓存 } from "@/lib/biz-core/coach-union-phone";

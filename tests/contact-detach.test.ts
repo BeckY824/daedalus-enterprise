@@ -17,7 +17,7 @@ vi.mock("@/app/(app)/contacts/ContactsView", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { deleteCustomers, saveCustomer } from "@/app/(app)/customers/actions";
+import { deleteCustomers, saveCustomer } from "@/actions/customer-actions";
 import ContactsPage from "@/app/(app)/contacts/page";
 import {
   detachContact, undoDetachContact, saveUnassignedContact,

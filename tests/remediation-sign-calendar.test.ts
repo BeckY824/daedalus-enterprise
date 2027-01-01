@@ -6,7 +6,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => state.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveCustomer, patchCustomer, type CustomerInput } from "@/app/(app)/customers/actions";
+import { saveCustomer, patchCustomer, type CustomerInput } from "@/actions/customer-actions";
 import { 客户行字段, 成客户行 } from "@/lib/enterprise/customer-list-query";
 import { 客户导出表 } from "@/app/(app)/customers/export-table";
 import { 执行导入, 预览导入, 撤销批次, type 导入方案 } from "@/app/(app)/customers/import-actions";

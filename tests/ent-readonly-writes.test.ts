@@ -47,7 +47,7 @@ import { 卡点权限, 认领卡点, 发卡点预检, 能写卡点 } from "@/lib
 import { 本人限时改挡 } from "@/lib/enterprise/follow-perm";
 import { saveFollowUp, type FollowUpInput } from "@/actions/customer-detail-actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";

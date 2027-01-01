@@ -20,7 +20,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { saveCustomer, bulkFollowStatus } from "@/app/(app)/customers/actions";
+import { saveCustomer, bulkFollowStatus } from "@/actions/customer-actions";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
 
 const 人数 = 5;

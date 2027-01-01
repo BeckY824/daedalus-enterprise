@@ -22,7 +22,7 @@ import { 改节点, 读必填数据 } from "@/lib/project/db"; import { 改项�
 import { 还差, 节点必填, 节点推进生效 } from "@/lib/biz-core/required";
 import { 建合同, 改合同 } from "@/lib/project/contracts-db";
 import { 写一步, 核对改项目钱 } from "@/packs/finance/lib/recon-steps";
-import { saveContract } from "@/app/(app)/customers/actions";
+import { saveContract } from "@/actions/customer-actions";
 import { 存建议价, 附同意, 读建议价, 查低价, type 同意图 } from "@/packs/finance/lib/board/price-db";
 import { 读建议价Action, 存建议价Action } from "@/packs/finance/ui/projects/id/finance/price-actions";
 import { 读财务挂载 } from "@/packs/finance/ui/projects/id/finance/load";

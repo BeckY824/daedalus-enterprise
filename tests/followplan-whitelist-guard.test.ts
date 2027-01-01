@@ -15,7 +15,7 @@ const 白名单 = new Set<string>([
   "src/actions/customer-detail-actions.ts",
   "src/app/(app)/customers/[id]/page.tsx",
   "src/app/(app)/customers/[id]/restricted.ts",
-  "src/app/(app)/customers/actions.ts",
+  "src/actions/customer-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/customers/[id]/todo-project-actions.ts", // 只读这一条计划现在挂在哪个项目（T-1360），不判有没有下一步
   "src/actions/demo-data.ts",

@@ -38,7 +38,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 只能动自己的话, 名下事项够不着 } from "@/lib/enterprise/follow-perm";
 import { 同事项目标签们 } from "@/lib/enterprise/plan-project-label";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
-import { saveContract } from "@/app/(app)/customers/actions";
+import { saveContract } from "@/actions/customer-actions";
 import { 取客户近况 } from "@/actions/customer-pick";
 import { savePlan, deletePlan, saveFollowUp, 撤销记一笔, saveTask, deleteTask, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { completePlan, toggleTask } from "@/actions/task-actions";

@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 改成别线问题 } from "@/lib/biz-core/owner-same-line";
 import { 受线管的线, 新建别线话, 改成别线话, 留自己名下话 } from "@/lib/biz-core/owner-same-line-core";

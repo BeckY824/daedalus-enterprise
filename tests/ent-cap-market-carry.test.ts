@@ -17,7 +17,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 领取 } from "@/actions/pool-claim-actions";
 import { 超上限标记 } from "@/lib/enterprise/market-transfer";
 

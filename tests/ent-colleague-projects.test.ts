@@ -23,7 +23,7 @@ import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 放进公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
-import { deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
+import { deleteCustomers, 客户删除预检 } from "@/actions/customer-actions";
 import { 有同事在推的客户 } from "@/lib/biz-core/colleague-projects";
 
 type 人 = { id: string; name: string; role: string };

@@ -13,7 +13,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { deleteCustomers, 删除前清点 } from "@/app/(app)/customers/actions";
+import { deleteCustomers, 删除前清点 } from "@/actions/customer-actions";
 
 let 张三: { id: string };
 

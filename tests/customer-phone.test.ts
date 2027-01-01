@@ -19,7 +19,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { checkDuplicate } from "@/actions/customer-check-actions";
 import { 查电话, 规整手机号, 像手机号 } from "@/lib/phone";
 import * as 导入 from "@/lib/import/plan";

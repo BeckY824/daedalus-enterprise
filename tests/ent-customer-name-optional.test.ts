@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { buildProposal, missingFields } from "@/lib/agent/proposals";
 import { SCHEMAS } from "@/lib/agent/schemas";
@@ -163,7 +163,7 @@ describe("新建：企业版名称必填（E-1033，12-08 取代 11-19 选填；
     // 只用项目时老线索入口整个挡着；转化走的是项目模式关着的老路
     await setSetting("business", { projectMode: false });
     invalidateSettingsCache();
-    const { convertLead } = await import("@/app/(app)/leads/actions");
+    const { convertLead } = await import("@/actions/lead-actions");
     const lead = await prisma.lead.create({ data: { name: "  ", phone: "13800000051", ownerId: "tester-id", status: "待跟进" } });
     const r = await convertLead(lead.id);
     expect(r).toMatchObject({ ok: false });
