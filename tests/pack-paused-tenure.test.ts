@@ -8,7 +8,7 @@ vi.hoisted(() => void (process.env.CRM_PACKS_PAUSED = "渠道"));
 
 import { prisma } from "@/lib/prisma";
 import { 停用话 } from "@/lib/packs-off";
-import { 搬归属 } from "@/lib/packs-paused";
+import { 搬归属, 记历任段 } from "@/lib/packs-paused";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 离职转给接手人 } from "@/lib/offboard-move";
 import { 停用记离职 } from "@/lib/enterprise/tenure-db";
@@ -52,6 +52,13 @@ describe("渠道停了", () => {
     await expect(搬归属(新段)).rejects.toThrow(话);
     await expect(prisma.entChannelTenure.updateMany({ where: { channelId: 渠 }, data: { endAt: 时 } })).rejects.toThrow(话);
     await expect(prisma.channel.create({ data: { name: "编造渠道二", createdById: 管 } })).rejects.toThrow(话);
+    expect(await prisma.entChannelTenure.count()).toBe(1);
+  });
+
+  it("记历任那段里写别的渠道表、删改历任照拒", async () => {
+    await expect(记历任段(() => prisma.channel.create({ data: { name: "编造渠道二", createdById: 管 } }))).rejects.toThrow(话);
+    await expect(记历任段(() => prisma.channel.updateMany({ where: { id: 渠 }, data: { channelOwnerId: 乙 } }))).rejects.toThrow(话);
+    await expect(记历任段(() => prisma.entChannelTenure.deleteMany({ where: { channelId: 渠 } }))).rejects.toThrow(话);
     expect(await prisma.entChannelTenure.count()).toBe(1);
   });
 });
