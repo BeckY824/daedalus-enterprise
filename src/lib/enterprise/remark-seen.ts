@@ -12,6 +12,11 @@ export type 备注撞了 = { ok: false; error: string; 现: string | null };
 
 const 齐 = (v: string | null | undefined) => (v ?? "").replace(/\r\n?/g, "\n").trim();
 
+function 留痕新值(detail: string | null, 字段名: string): string | null {
+  const 项 = (JSON.parse(detail ?? "[]") as { 字段: string; 新值?: string }[]).find((x) => x.字段 === 字段名);
+  return 项?.新值 === undefined ? null : 齐(项.新值 === "（空）" ? "" : 项.新值);
+}
+
 async function 比(客户: string, 看到的: string | null, 要存: string | null, 字段名: string): Promise<{ 撞: 备注撞了 } | { 旧: string | null }> {
   const 行 = await prisma.customer.findUnique({ where: { id: 客户 }, select: { remark: true, pool: true } });
   const 旧 = 行?.remark ?? null;
@@ -20,9 +25,11 @@ async function 比(客户: string, 看到的: string | null, 要存: string | nu
   const 记 = await 看全部(() => prisma.auditLog.findFirst({
     where: { entity: "Customer", entityId: 客户, detail: { contains: `"字段":"${字段名}"` } },
     orderBy: { at: "desc" },
-    select: { userName: true },
+    select: { userName: true, detail: true },
   }));
-  return { 撞: { ok: false, error: `这段刚被 ${记?.userName || "别人"} 改过，先看看新的再存`, 现: 显 } };
+  // 最近那条留痕不一定就是这回的改动（交接、号码并进备注不留痕；先写库后记痕）：新值对得上现值才报名字
+  const 名 = 记 && 留痕新值(记.detail, 字段名) === 齐(旧) ? 记.userName : null;
+  return { 撞: { ok: false, error: `这段刚被${名 ? ` ${名} ` : "别人或系统"}改过，先看看新的再存`, 现: 显 } };
 }
 
 /** 写 收到要并进 where 的条件（比完到写之间又被人改了，写不到行 = 同样算撞）。撞了返回要回给页面的话，写成了返回 null */
