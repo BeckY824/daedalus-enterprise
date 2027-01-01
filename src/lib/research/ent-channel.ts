@@ -16,7 +16,7 @@
 import type { LlmConfig } from "../llm-config";
 import type { 背调通道 } from "./channel";
 import { DEFAULT_MODEL } from "../llm-config";
-import { 认余额不足, 记AI恢复 } from "@/lib/ai-balance";
+import { 认余额不足, 记AI恢复 } from "../enterprise/ai-balance";
 import { gpt搜索, 卡了重搜一次, 搜索出错, type 搜索服务 } from "./providers";
 import { 搜索上限, 搜索结果量 } from "./price";
 import { 读网页 } from "./read-page";

@@ -22,7 +22,7 @@ import type { AI功能 } from "./ai-features";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 降输出上限, type 输出封顶 } from "./llm-token-cap";
 import { 视图外部拦 } from "@/lib/biz-core/view-as";
-import { 换断供话, 记上游错, 记AI恢复 } from "@/lib/ai-balance";
+import { 换断供话, 记上游错, 记AI恢复 } from "./enterprise/ai-balance";
 import { 备用给多久, 备用模型名, 到截止, 换备用的原因 } from "./llm-fallback";
 import { AI未启用说法 } from "@/lib/ai-tab-name";
 

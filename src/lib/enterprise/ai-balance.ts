@@ -12,7 +12,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 是余额不足 } from "@/lib/upstream-alert";
+import { 是余额不足 } from "../upstream-alert";
 
 type 账户 = { baseUrl: string; apiKey: string };
 type 断供 = { 次: string; 上次失败: number; 恢复于?: number };
@@ -118,7 +118,7 @@ export async function 认余额不足(c: 账户, status: number, 正文: string,
 async function 发断供通知(c: 账户, now: number): Promise<string> {
   try {
     const 次 = await 记失败(断供键(c), now);
-    const [管们, { notify }] = await Promise.all([能管设置的人(), import("@/lib/enterprise/notify")]);
+    const [管们, { notify }] = await Promise.all([能管设置的人(), import("./notify")]);
     const key = `ai-balance:${次}`;
     await notify(管们, {
       kind: "设置",
