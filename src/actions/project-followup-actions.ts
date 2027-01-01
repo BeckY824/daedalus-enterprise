@@ -42,6 +42,8 @@ import { 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
 import { 带号记沟通 } from "@/lib/enterprise/submit-follow";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 下一步办结 } from "@/lib/enterprise/notice-settle";
+import { 写了下一步标记 } from "@/lib/enterprise/follow-edited";
+import { 带出下一步 } from "@/lib/biz-core/follow-next-step";
 
 const 没开 = { ok: false as const, error: 项目模式没开提示 };
 
