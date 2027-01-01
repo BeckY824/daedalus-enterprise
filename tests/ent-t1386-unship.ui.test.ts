@@ -202,6 +202,36 @@ describe("点「安排」存成了看得见（T-1896）", () => {
     expect(await page.getByLabel("物流单号").inputValue()).toBe("编造单号2");
     await page.close();
   });
+  it("存的这会儿又打的字留在格里，本机草稿里也要有；之后再打的也要有", async () => {
+    const page = await 开("发运", false);
+    const 草稿们 = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.includes("发运安排")).map(([, v]) => v).join());
+    await page.evaluate(() => { (window as unknown as { __慢: number }).__慢 = 1200; });
+    await 备注(page).fill("编造新备注");
+    await expect.poll(草稿们).toContain("编造新备注");
+    await 安排钮(page).click();
+    await 备注(page).fill("编造新备注，又补一句");
+    await expect.poll(草稿们).toContain("又补一句");
+    await page.locator('.save-btn[data-state="成了"]').waitFor();
+    await page.waitForTimeout(300);
+    const 一 = await 草稿们();
+    await 备注(page).fill("编造新备注，又补一句，再补");
+    await page.waitForTimeout(300);
+    const 二 = await 草稿们();
+    expect({ 格里: await 备注(page).inputValue(), 存成后: 一.includes("又补一句"), 再打后: 二.includes("再补") }).toEqual({ 格里: "编造新备注，又补一句，再补", 存成后: true, 再打后: true });
+    await page.close();
+  });
+  it("什么都没改就点安排，之后打的字照样留草稿；全交上去了草稿就没了", async () => {
+    const page = await 开("发运", false);
+    const 草稿们 = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.includes("发运安排")).map(([, v]) => v).join());
+    await 安排钮(page).click();
+    await 存成(page);
+    await 备注(page).fill("编造后打的");
+    await expect.poll(草稿们).toContain("编造后打的");
+    await 安排钮(page).click();
+    await 存成(page);
+    expect(await 草稿们()).not.toContain("编造后打的");
+    await page.close();
+  });
   it("看别人视角：只摆字，没有钮", async () => {
     const page = await 开("发运", false, undefined, { 看: true });
     await page.getByText("单号 编造单号1").waitFor();

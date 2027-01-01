@@ -2,7 +2,7 @@
 /** 生产管理、发运的发货待办（T-1056）。只摆服务端给岗位的那几格；能办什么按服务端给的 备 / 运 两个标志 */
 import { 收件串 } from "@/packs/finance/lib/board/receiver-key";
 import { useViewAs } from "@/components/ViewAsContext";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { 连着才刷新 } from "@/lib/refresh-online";
 import { Button, Input, Select, Tooltip } from "antd";
@@ -127,8 +127,14 @@ function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; �
   const 稿 = useFormDraft({ 键: `发运安排:${x.id}`, 值: 改, 带回: (v) => set改((d) => ({ ...d, ...v })) });
   // 填的单号和别人安排时的不同：同「安排」，看过原单号后再点一次才盖
   const [看过单号, set看过单号] = useState<string | null>(null);
-  // 只清点下去那一刻交上去的几格：存的这会儿又往格子里打的字留着
-  const 存好 = () => { 稿.存好了(); set改((现) => Object.fromEntries(Object.entries(现).filter(([格, 字]) => 字 !== 改[格 as keyof typeof 改]))); set看过安排(null); set看过单号(null); };
+  const 现改 = useRef(改);
+  useEffect(() => { 现改.current = 改; });
+  // 只清点下去那一刻交上去的几格：存的这会儿又往格子里打的字留着；还有字留着就不算存完，草稿照旧跟着
+  const 存好 = () => {
+    const 剩 = Object.fromEntries(Object.entries(现改.current).filter(([格, 字]) => 字 !== 改[格 as keyof typeof 改]));
+    if (Object.keys(改).length && !Object.keys(剩).length) 稿.存好了();
+    set改(剩); set看过安排(null); set看过单号(null);
+  };
   const 发走 = async () => {
     const r = await 办事(x.id, () => 点已发货动作(x.id, { trackingNo: 改.单号, 看过收件: 收件串(x), ...(看过单号 ? { overwrite: true, 看过单号 } : {}) }), 存好);
     if (r && !r.ok && r.原单号) set看过单号(r.原单号);
