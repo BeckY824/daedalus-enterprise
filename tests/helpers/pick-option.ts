@@ -21,7 +21,11 @@ export async function 选到(page: Page, 格: Locator, 字: string | RegExp) {
     if (!(await 开着())) await 节点.asElement()!.click();
     await 项.click({ timeout: 2000 }).catch(() => {});
     for (let 等 = 0; 等 < 10; 等++) {
-      if (await 选上()) return;
+      if (await 选上()) {
+        // 值先显示、下拉晚一拍才收：等它收了再走，不然紧接着再选这一格会当它还开着，白等 2 秒
+        for (let 收 = 0; 收 < 20 && (await 开着()); 收++) await new Promise((r) => setTimeout(r, 50));
+        return;
+      }
       await new Promise((r) => setTimeout(r, 100));
     }
   }
