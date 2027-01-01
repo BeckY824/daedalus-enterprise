@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 注入授权读取 } from "@/lib/capability";
 import { 载入能力开关, 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
-import { 包开关值 } from "@/lib/scene-packs";
+import { 包开关值 } from "@/lib/enterprise/scene-packs";
 import { 应用场景包, 预览场景包 } from "@/app/(app)/settings/scene-pack-actions";
 import { 读开关全览 } from "@/app/(app)/settings/switch-overview-actions";
 

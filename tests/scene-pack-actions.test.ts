@@ -25,7 +25,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 注入授权读取, 注入能力来源, 新功能开着, 能力, 能力来源, 能力表 } from "@/lib/capability";
 import { 载入能力开关, 能力键前缀, 清能力缓存, 读能力开关 } from "@/lib/capability-store";
-import { 包开关值, 包能力值 } from "@/lib/scene-packs";
+import { 包开关值, 包能力值 } from "@/lib/enterprise/scene-packs";
 import { 应用场景包, 预览场景包 } from "@/app/(app)/settings/scene-pack-actions";
 import { 开关现状 } from "@/app/(app)/settings/switch-actions";
 import { 规则 } from "@/lib/enterprise/rules-table";

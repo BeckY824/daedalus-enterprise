@@ -25,7 +25,7 @@ import { 能进设置 } from "@/lib/enterprise/permissions";
 import { 新功能开着, 授权允许 } from "@/lib/capability";
 import { 能力表, 能力层级, type 能力key } from "@/lib/capability-data";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 包名们, 预览, 高危等级, 指纹of, type 包名, type 场景包预览, type 预览条 } from "@/lib/scene-packs";
+import { 包名们, 预览, 高危等级, 指纹of, type 包名, type 场景包预览, type 预览条 } from "@/lib/enterprise/scene-packs";
 import { 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
 import type { 规则名 } from "@/lib/enterprise/rules-table";
 import type { 规则改动 } from "@/lib/project-core/org-rules";

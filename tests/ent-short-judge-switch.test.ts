@@ -39,7 +39,7 @@ import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
 import { 设规则 } from "@/app/(app)/settings/org-actions";
 import { 规则设置项们 } from "@/lib/enterprise/settings-registry";
 import { 开关表 } from "@/lib/enterprise/switch-table";
-import { 包开关值 } from "@/lib/scene-packs";
+import { 包开关值 } from "@/lib/enterprise/scene-packs";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
 vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);

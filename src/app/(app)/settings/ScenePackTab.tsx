@@ -10,7 +10,7 @@ import { 记一次使用 } from "@/lib/use-count-client";
 import { useExposeCount } from "@/components/UseCount";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input, Modal, Tooltip } from "antd";
-import { 包名们, type 包名, type 场景包预览 } from "@/lib/scene-packs";
+import { 包名们, type 包名, type 场景包预览 } from "@/lib/enterprise/scene-packs";
 import type { 全览行 } from "@/lib/enterprise/switch-overview";
 import { 能力表 } from "@/lib/capability-data";
 import { 开关话 } from "@/lib/enterprise/switch-table";
