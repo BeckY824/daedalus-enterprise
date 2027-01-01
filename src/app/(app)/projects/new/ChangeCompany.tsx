@@ -46,8 +46,9 @@ export function useMove换公司(键: string, 写人: (变: <T extends 人格>(�
   const [待清, set待清] = useState<带的人 | null>(null);
   // 号码换了：渲染时就撤掉带人，稿里带进来的那两格交给下面的 effect 清
   if (存 && !带人) { set存(null); set待清(存); }
-  // 只清带进来、人没改过的
-  const 清 = (带的: 带的人) => 写人((人) => ({ ...人, name: 人.name === 带的.姓名 ? "" : 人.name, position: 人.position === 带的.职位 ? "" : 人.position }));
+  // 点按钮之前本人填的两格；只还原带进来、人没改过的
+  const 原填 = useRef<人格>({ name: "", position: "" });
+  const 清 = (带的: 带的人) => 写人((人) => ({ ...人, name: 人.name === 带的.姓名 ? 原填.current.name : 人.name, position: 人.position === 带的.职位 ? 原填.current.position : 人.position }));
   const 清口 = useRef(清);
   useEffect(() => { 清口.current = 清; });
   useEffect(() => { if (待清) 清口.current(待清); }, [待清]);
@@ -61,7 +62,10 @@ export function useMove换公司(键: string, 写人: (变: <T extends 人格>(�
     撤,
     带: (人: 带的人) => {
       set存({ ...人, 键 });
-      写人((o) => ({ ...o, name: 人.姓名, position: 人.职位 }));
+      写人((o) => {
+        if (!存) 原填.current = { name: o.name, position: o.position };
+        return { ...o, name: 人.姓名, position: 人.职位 };
+      });
     },
     /** 提交时带的那一格；提交的号和带人时不是同一个就不带 */
     交: (交的键: string) => (存?.键 === 交的键 ? { 换公司: { 原客户id: 存.原客户id } } : {}),
