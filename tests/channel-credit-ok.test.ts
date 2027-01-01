@@ -3,9 +3,14 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "人", email: "a@x", role: "MEMBER", title: "", avatar: null as string | null, 视图由: undefined as { id: string; name: string } | undefined } }));
+const mocks = vi.hoisted(() => ({ 看不到: false, user: { id: "", name: "人", email: "a@x", role: "MEMBER", title: "", avatar: null as string | null, 视图由: undefined as { id: string; name: string } | undefined } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+
+vi.mock("@/lib/biz-core/visible-customers", async (原) => {
+  const 真 = await 原<typeof import("@/lib/biz-core/visible-customers")>();
+  return { ...真, 看得到的客户: async (...a: Parameters<typeof 真.看得到的客户>) => (mocks.看不到 ? new Set<string>() : 真.看得到的客户(...a)) };
+});
 
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
@@ -13,6 +18,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 取归属名单 } from "@/packs/channels/lib/credit-load";
+import { 读归属显示名单 } from "@/packs/channels/lib/credit-list";
 import { 该给多少 } from "@/packs/channels/lib/credit-pay";
 import { decideChannelAssist } from "@/packs/channels/ui/credit-actions";
 
@@ -41,6 +47,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   vi.useFakeTimers({ toFake: ["Date"], now: 天(30) });
   mocks.user.视图由 = undefined;
+  mocks.看不到 = false;
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -109,6 +116,14 @@ describe("协助奖确认", () => {
     expect(await 行数()).toBe(0);
   });
 
+  it("市场管理看不到这位客户时直接调：拒绝、不落行", async () => {
+    // 看得到谁由限定层定，这里只换掉那一格结果，验动作认不认它
+    mocks.看不到 = true;
+    const 看 = (await 读归属显示名单(市管)).find((r) => r.种类 === "协助奖")!;
+    expect(看.customerId).toBeNull();
+    expect((await 定(市管, true)).ok).toBe(false);
+    expect(await 行数()).toBe(0);
+  });
   it("不是协助奖的行（老客户从公海再来，只出提成、贡献奖）：拒绝", async () => {
     await prisma.entChannelVisit.update({ where: { id: 来访Id }, data: { state: "公海" } });
     const 行 = await 取归属名单({ 看的人: 市管 });
