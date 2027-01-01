@@ -1006,6 +1006,8 @@ export async function 起链截止们(projectIds: readonly string[], 现在: Dat
         if (停) { if (停.收回) 结果.set(p.id, 停.收回); else 停着?.add(p.id); continue; }
         结果.set(p.id, 在途算(基!, () => 首条转出到期({ overdueAt: 首条提醒到期(口.since, 口.休息日照常) }, 口.休息日照常)));
       } });
+      // 第一次提醒之前就记了没联系上：倒计时指向多给半小时以后那一刻（T-1815）
+      await (await import("./no-reach-start")).起链前按顺延(候选, 结果, 停着, 现在);
     });
   } catch {
     结果.clear(); 停着?.clear();

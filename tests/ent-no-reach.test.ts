@@ -29,7 +29,7 @@ import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings"
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules";
-import { 转满汇总前缀, 忘掉已提醒转满, 超时转扫一遍, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的, 超时短沟通提示, 附件落库后重算停表, 超时时限们, 我超时未跟进们, 盘点超时链 } from "@/lib/enterprise/reply-overdue";
+import { 转满汇总前缀, 忘掉已提醒转满, 超时转扫一遍, 起链截止们, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的, 超时短沟通提示, 附件落库后重算停表, 超时时限们, 我超时未跟进们, 盘点超时链 } from "@/lib/enterprise/reply-overdue";
 import { 是有效沟通, 已回复的 } from "@/lib/enterprise/reply-notice";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import { 读占位词, 读沟通附件们 } from "@/lib/enterprise/tri-state-db";
@@ -505,6 +505,12 @@ describe("顺延着的首次跟进链", () => {
     const 时限 = async (t: string) => (await 超时时限们([{ id: a.id, 接手于: 建时() }], 天(t))).get(a.id);
     const 首页 = async (t: string) => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(天(t)); try { return (await 我超时未跟进们([甲.id])).get(甲.id); } finally { vi.useRealTimers(); } };
     expect(await 首页("10:20")).toBeUndefined();
+    // 第一次提醒之前，首页「待首步跟进，还剩…」也按多给半小时以后算；没勾的照原来
+    const 没勾 = await 建线索(甲, { createdAt: 建时() });
+    const 起前 = await 起链截止们([a.id, 没勾.id], 天("10:20"));
+    expect([起前.get(a.id), 起前.get(没勾.id)]).toEqual([天("12:00"), 天("11:30")]);
+    await 开(false); expect((await 起链截止们([a.id], 天("10:20"))).get(a.id)).not.toEqual(天("12:00")); await 开(true);
+    await prisma.project.delete({ where: { id: 没勾.id } });
     await 扫("10:30");
     expect(await 时限("10:40")).toEqual({ 种: "转走", 截止: 天("12:00") });
     expect(await 首页("10:40")).toMatchObject([{ id: a.id, 转走于: 天("12:00") }]);
