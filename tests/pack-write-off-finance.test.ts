@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 建合同 } from "@/lib/pack-write/contract";
 import { 改附件们 } from "@/lib/pack-write/attachment";
+import { 数批, 按批归导入行 } from "@/lib/pack-write/import-batch";
+import { 没有才存设置原文 } from "@/lib/settings";
 
 let 项目id = "";
 const 没装财务 = () => vi.stubEnv("CRM_PACKS_OFF", "财务");
@@ -38,5 +40,24 @@ describe("没装财务包", () => {
     vi.stubEnv("CRM_PACKS_OFF", "");
     expect(await 挂()).toEqual({ count: 1 });
     expect(await 现状()).toEqual([{ contractId: "编造合同" }]);
+  });
+
+  // 这两个是读口，装没装走同一句守卫；同步抛，不是回一个失败的 promise
+  it("数批抛错", () => {
+    没装财务();
+    expect(() => 数批("财务", prisma, {})).toThrow("财务包没装，不能读写导入批次");
+  });
+
+  it("按批归导入行抛错", () => {
+    没装财务();
+    expect(() => 按批归导入行("财务", prisma, {})).toThrow("财务包没装，不能读写导入批次");
+  });
+
+  // 现状说明：设置是底座的表，这个写口不收包名、不判装没装，照常写是对的
+  it("没有才存设置原文照常建；已有的原样留着并回那一行", async () => {
+    没装财务();
+    expect(await 没有才存设置原文(prisma, "编造键", "甲")).toMatchObject({ key: "编造键", value: "甲" });
+    expect(await 没有才存设置原文(prisma, "编造键", "乙")).toMatchObject({ key: "编造键", value: "甲" });
+    expect(await prisma.setting.count({ where: { key: "编造键" } })).toBe(1);
   });
 });
