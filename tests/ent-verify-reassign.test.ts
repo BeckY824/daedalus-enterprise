@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 恢复, 看已删 } from "@/lib/enterprise/soft-delete";

@@ -24,7 +24,7 @@ export const 客户项目动作 = /^\.\/project-actions$|customers\/\[id\]\/proj
 /** 项目详情页带进来的两份移交动作（T-1777）：打包 ProjectDetail 的用例写 for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, "")); */
 export const 项目移交桩: [RegExp, string][] = [
   [/(^|\/)project-handover-actions$/, "src/app/(app)/projects/project-handover-actions.ts"],
-  [/(^|\/)handover-actions$/, "src/app/(app)/customers/handover-actions.ts"],
+  [/(^|\/)handover-actions$/, "src/actions/handover-actions.ts"],
 ];
 
 /** 动作文件拆成几份后，界面用例仍用一段桩接这几份（匹配式把新文件名一起写上）：补导出时把拆出去那几份的名字也算上（T-1798） */

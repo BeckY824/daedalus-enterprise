@@ -123,7 +123,7 @@ const 读 = new Set([
   "scripts/backfill-direct-assign-202611.cjs",
   "scripts/check-invariants.mjs",
   "src/app/(app)/customers/[id]/history-data.ts",
-  "src/app/(app)/customers/handover-actions.ts",
+  "src/actions/handover-actions.ts",
   "src/app/(app)/customers/pool-actions.ts",
   "src/app/(app)/pool/actions.ts",
   "src/app/(app)/projects/cold-choice-actions.ts", // 冷项目三选一入口的放回：只 import 记放回留痕，本身不写留痕；放回调 lib/flows/release-to-pool.ts 放回公海（跳过每日额度，写列照旧）

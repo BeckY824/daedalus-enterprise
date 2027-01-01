@@ -66,7 +66,7 @@ import { 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/tra
 import { 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 合并项目 } from "@/app/(app)/customers/merge-actions";
 import { 交接全部 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 夜里扫超时 } from "@/lib/flows/nightly";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";

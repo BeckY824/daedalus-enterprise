@@ -82,7 +82,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { reactivateUser } from "@/app/(app)/settings/member-status-actions";
 import { 交接客户, 交接项目, 交接全部 } from "@/app/(app)/projects/handover/actions";
-import { 待确认的交接, 确认交接, 撤回交接, 拒收交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
+import { 待确认的交接, 确认交接, 撤回交接, 拒收交接, 改接手人 } from "@/actions/handover-actions";
 import { 读离职交接, 交接备注行 } from "@/lib/enterprise/offboard-handover";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 离职交接中的 } from "@/lib/enterprise/tri-state-db";

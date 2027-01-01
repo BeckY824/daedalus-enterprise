@@ -27,7 +27,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { reactivateUser } from "@/app/(app)/settings/member-status-actions";
 import { 交接客户 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接, 撤回交接, 拒收交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接, 撤回交接, 拒收交接 } from "@/actions/handover-actions";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 

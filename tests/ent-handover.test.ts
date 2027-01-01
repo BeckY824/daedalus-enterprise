@@ -24,7 +24,7 @@ import { setSetting } from "@/lib/settings";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { reactivateUser, 停用清点 } from "@/app/(app)/settings/member-status-actions";
 import { assignSalesOwner, patchCustomer, saveCustomer, deleteCustomers } from "@/app/(app)/customers/actions";
-import { 待确认的交接, 确认交接, 撤回交接, 拒收交接 } from "@/app/(app)/customers/handover-actions";
+import { 待确认的交接, 确认交接, 撤回交接, 拒收交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 了结, 交接中的客户 } from "@/lib/biz-core/handover-db";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";

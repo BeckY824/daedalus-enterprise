@@ -14,7 +14,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { assignSalesOwner, 撤销改负责人, 条线撤回转让, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 提异议 } from "@/lib/enterprise/objection";
 import { 裁定 } from "@/lib/enterprise/objection-judge";
-import { 确认交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接, 待确认的交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 

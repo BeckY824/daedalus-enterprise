@@ -11,7 +11,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 交接客户, 交接项目, 交接全部 } from "@/app/(app)/projects/handover/actions";
 import { 交接平均, 交接分线 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接, 改接手人 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 客户跨线问题 } from "@/lib/biz-core/owner-same-line";

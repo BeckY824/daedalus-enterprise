@@ -6,7 +6,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 跑出原因 } from "@/lib/confirm-result";
 import { 等审核话 } from "@/lib/biz-core/project-handover-text";
-import { 撤回交接 } from "../handover-actions";
+import { 撤回交接 } from "@/actions/handover-actions";
 
 /** 销售负责人那一格底下：发起人看得见移交还没生效，能当场撤回（T-1217） */
 export default function HandoverWaiting({ id, 给, 位数, 审核中, 审核人, 量词 = "位", 能撤 = true }: { id: string; 给: string; 位数: number; 审核中?: boolean; 审核人?: string[]; 量词?: "位" | "个"; 能撤?: boolean }) {

@@ -14,7 +14,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 
 import { 交接全部, 交接平均, 交接客户, 交接人工指定 } from "@/app/(app)/projects/handover/actions";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 
 let 走 = "", 接 = "", 客 = "";
 const 建人 = async (email: string, bizRole: string, line: "内贸" | "外贸", active = true, managerId: string | null = null, role = "SALES") => {

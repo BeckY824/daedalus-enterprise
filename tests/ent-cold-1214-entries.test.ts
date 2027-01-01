@@ -26,7 +26,7 @@ import { 本轮三选一 } from "@/lib/enterprise/cold-choice";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 领取项目 } from "@/app/(app)/projects/actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 交接客户 } from "@/app/(app)/projects/handover/actions";

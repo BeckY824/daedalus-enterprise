@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 待分配不能转让, 待分配转让不能生效, 待分配占位的客户, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
 import { 补内贸线 } from "./helpers/seed-line";

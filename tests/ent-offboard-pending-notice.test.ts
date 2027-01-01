@@ -17,7 +17,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接客户, 交接全部 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 
 let 系统: string, 上级: string, 离职: string, 接手: string, 同事: string, 停用同事: string;
 let 号 = 0;

@@ -11,7 +11,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 交接平均 } from "@/app/(app)/projects/handover/actions";
 import { 交接平均预看 } from "@/app/(app)/projects/handover/cross-line-preview";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
