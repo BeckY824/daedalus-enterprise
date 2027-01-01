@@ -56,7 +56,14 @@ describe("首页首屏不带财务板块的表单和规则", () => {
     expect(链.filter((f) => /components\/Proposal(Card|Batch)\.tsx$/.test(f))).toEqual([]);
   });
   it("没有财务表单、金额核算、发票凭证规则、改密码表单", () => {
-    const 不许 = /projects\/(\[id\]|id)\/finance\/(?!PriceLink)|invoicing\/|settings\/PasswordTab|packs\/finance\/lib\/board\/money\.ts|lib\/(project\/)?(finance-required|payment-pct|payment-fx|proof-rules)\.ts/;
+    const 不许 = /projects\/(\[id\]|id)\/finance\/(?!PriceLink)|invoicing\/|settings\/PasswordTab|packs\/finance\/lib\/board\/money\.ts|lib\/(project(-core)?\/)?(finance-required|payment-pct|payment-fx|proof-rules)\.ts/;
+    // 名单里的文件真在，正则也认得：以后挪地方这里先红，不会变成什么都不查
+    const 全部 = fs.readdirSync("src/lib", { recursive: true }).map((f) => `lib/${String(f)}`);
+    for (const 名 of ["finance-required", "payment-pct", "payment-fx", "proof-rules"]) {
+      const 在 = 全部.filter((f) => f.endsWith(`/${名}.ts`));
+      expect(在.length, 名).toBeGreaterThan(0);
+      expect(在.filter((f) => !不许.test(f)), 名).toEqual([]);
+    }
     expect(链.filter((f) => 不许.test(f))).toEqual([]);
   });
 });
