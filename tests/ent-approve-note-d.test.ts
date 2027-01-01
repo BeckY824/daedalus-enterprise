@@ -14,6 +14,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 发起变更, 审变更 } from "@/packs/finance/lib/board/contract-change-db";
+import { 确认退款 } from "@/packs/finance/lib/board/refund-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 项目id = "", 合同id = "";
@@ -66,5 +67,45 @@ describe("合同变更同意附一句", () => {
     expect(await 同意(id, "  ")).toMatchObject({ ok: true });
     expect(await 记()).not.toHaveProperty("附言");
     expect((await 通知正文("合同变更")).join("")).toBe("");
+  });
+});
+
+describe("确认退款附一句", () => {
+  /** 一张待确认退款单：合同 100、到账 150，多收 50；登记人可以不是项目负责人 */
+  const 造单 = async (登记人: string) => {
+    const 款 = await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: 现在, currency: "CNY", amount: 150, userId: 销售.id, confirmedAt: 现在, confirmedById: 财务.id } });
+    return (await prisma.entRefund.create({ data: { projectId: 项目id, kind: "退多付", paymentId: 款.id, amount: 50, currency: "CNY", reason: "编造：多付了", byUserId: 登记人 } })).id;
+  };
+  const 确认 = (id: string, 附言?: string) => 以(财务, () => 确认退款(财务, id, 现在, undefined, 附言));
+  const 单状态 = async (id: string) => (await prisma.entRefund.findUniqueOrThrow({ where: { id } })).status;
+  const 确认日志 = async () => JSON.stringify(await prisma.auditLog.findMany({ where: { action: "refund-confirm" } }));
+
+  it("附了一句：操作记录和给申请人的通知都带上，号码打码", async () => {
+    const id = await 造单(销售.id);
+    expect(await 确认(id, "  周五到账，问 13912345678  ")).toMatchObject({ ok: true });
+    expect(await 确认日志()).toContain("周五到账，问 13912345678");
+    const 正文 = await 通知正文("财务待办");
+    expect(正文).toHaveLength(1);
+    expect(正文[0]).toMatch(/^请到项目页查看。 附言：周五到账，问 /);
+    expect(正文[0]).not.toContain("13912345678");
+  });
+
+  it("超过 100 字拒且状态不变；没写照旧，操作记录没有附言键", async () => {
+    const id = await 造单(销售.id);
+    expect(await 确认(id, "长".repeat(101))).toEqual({ ok: false, error: "附的话最多 100 字" });
+    expect(await 单状态(id)).toBe("待确认");
+    expect(await 确认(id)).toMatchObject({ ok: true });
+    expect(await 确认日志()).not.toContain("附言");
+    expect(await 通知正文("财务待办")).toEqual(["请到项目页查看。"]);
+  });
+
+  it("登记人不是负责人：写了附言才给 TA 另发一条", async () => {
+    const 登 = await 造人("s3", "ADMIN", "director");
+    const 给登 = () => prisma.entNotice.findMany({ where: { userId: 登.id, kind: "财务待办" } });
+    expect(await 确认(await 造单(登.id))).toMatchObject({ ok: true });
+    expect(await 给登()).toHaveLength(0);
+    await prisma.entRefund.deleteMany({});
+    expect(await 确认(await 造单(登.id), "已打款")).toMatchObject({ ok: true });
+    expect((await 给登()).map((n) => n.body)).toEqual(["请到项目页查看。 附言：已打款"]);
   });
 });

@@ -16,6 +16,7 @@ import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import RefundForm from "@/packs/finance/ui/projects/id/finance/RefundForm";
 import { 付足话 } from "@/packs/finance/ui/projects/id/finance/contract-paid-words";
 import { 确认退款, 作废退款单, 撤销退款确认, 退回退款Action, 撤回退款Action, 确认取消Action, 改留下金额Action } from "@/packs/finance/ui/projects/id/finance/refund-actions";
+import ApproveNote from "@/components/ApproveNote";
 
 type 回 = { ok: boolean; error?: string };
 type 框 = { 类: "登记" } | { 类: "取消" } | { 类: "退回" | "作废" | "撤销"; id: string };
@@ -28,6 +29,7 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
   const 看 = useViewAs();
   useLinkFocus(退款卡落点, projectId, (u) => 指着(u, 退款卡落点)); // 财务待办「打开」
   const [框, set框] = useState<框 | null>(null);
+  const [附言, set附言] = useState<Record<string, string>>({});
   const [稿值, set稿值] = useState<稿值型>(空稿);
   // 打开框时看到的留下金额定住，别人改过就被服务端拒
   const [看到, set看到] = useState<number | null>(null);
@@ -99,7 +101,8 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
             {r.能作废 && <Button size="small" onClick={() => 开({ 类: "作废", id: r.id })}>作废</Button>}
             {r.能撤回 && <Button size="small" type="link" loading={忙 === r.id} onClick={() => 办(r.id, () => 撤回退款Action(r.id))}>撤回</Button>}
             {r.能撤销 && <Button size="small" onClick={() => 开({ 类: "撤销", id: r.id })}>撤销确认</Button>}
-            {r.能确认 && <Button size="small" type="primary" loading={忙 === r.id} onClick={() => 办(r.id, () => 确认退款(r.id))}>确认退款 {金额(r.amount, r.currency)}</Button>}
+            {r.能确认 && <ApproveNote 值={附言[r.id] ?? ""} 改={(v) => set附言((a) => ({ ...a, [r.id]: v }))} 忙={忙 === r.id} />}
+            {r.能确认 && <Button size="small" type="primary" loading={忙 === r.id} onClick={() => 办(r.id, () => 确认退款(r.id, undefined, 附言[r.id]))}>确认退款 {金额(r.amount, r.currency)}</Button>}
           </div>
         )
       )}
