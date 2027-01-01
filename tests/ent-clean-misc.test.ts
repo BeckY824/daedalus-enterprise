@@ -20,7 +20,7 @@ afterEach(() => {
 describe("开关本身", () => {
   it("开着：企业版() 为真，简报名() 是「智能总结」", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "1");
-    const { 企业版 } = await import("@/lib/enterprise/switch");
+    const { 企业版 } = await import("@/lib/switch");
     const { 简报名 } = await import("@/lib/ai-usage");
     expect(企业版()).toBe(true);
     expect(简报名()).toBe("智能总结");
@@ -28,7 +28,7 @@ describe("开关本身", () => {
 
   it("关着：企业版() 为假，简报名() 是「简报」", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
-    const { 企业版 } = await import("@/lib/enterprise/switch");
+    const { 企业版 } = await import("@/lib/switch");
     const { 简报名 } = await import("@/lib/ai-usage");
     expect(企业版()).toBe(false);
     expect(简报名()).toBe("简报");

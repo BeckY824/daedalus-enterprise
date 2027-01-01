@@ -24,7 +24,7 @@ vi.mock("@/lib/prisma", () => {
 });
 vi.mock("@/lib/settings", async (原) => ({ ...(await 原<object>()), getSetting: async () => null, setSetting: async () => {}, invalidateSettingsCache: () => {} }));
 vi.mock("@/lib/read-pool", () => ({ 换读通道: () => {} }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/enterprise/cn-workday", async (原) => ({ ...(await 原<object>()), 刷新公司自定日: async () => {} }));
 vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读组织于: async () => ({ 成员: new Map(), 部门: new Map() }) }));
 vi.mock("@/lib/enterprise/tri-state-people", async (原) => ({ ...(await 原<object>()), 系统管理员们: () => [] }));

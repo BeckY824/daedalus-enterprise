@@ -1,6 +1,6 @@
 /** 换回原号（name-restore.ts）的认法：假读数，只看认得准不准。号码都是编的 */
 import { describe, it, expect, vi } from "vitest";
-vi.mock("@/lib/enterprise/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
+vi.mock("@/lib/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
 import { 名字写前把关, 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 名字号打码, 名字里逐个号码, 名字号规整 } from "@/lib/name-phone";
 import { 公海名打码 } from "@/lib/pool-phone-mask";

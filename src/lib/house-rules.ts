@@ -6,7 +6,7 @@
  * 具体的数（天数、上限、谁能领）仍在组织规则和设置里，不放这儿；新的付费功能走 capability.ts 的 能力()，也不放这儿。
  * 只在服务端读；浏览器要用由服务端组件当 prop 传。加新的一组要先登进下面这张表。
  */
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/switch";
 
 export const 规矩表 = {
   部署: "登录页、品牌、不带云端的那些页",

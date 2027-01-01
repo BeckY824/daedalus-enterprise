@@ -11,7 +11,7 @@
  * 规矩在 src/packs/finance/lib/commission-baseprice-resend.ts 的 补发补底价提醒（有单测）。正式库先备份、先报再写。
  */
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/switch";
 import { 补底价键 } from "@/packs/finance/lib/commission-db";
 import { 补发补底价提醒 } from "@/packs/finance/lib/commission-baseprice-resend";
 

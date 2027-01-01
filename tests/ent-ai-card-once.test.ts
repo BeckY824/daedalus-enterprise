@@ -6,7 +6,7 @@ const 留底 = vi.hoisted(() => ({ 开: false }));
 vi.mock("@/lib/capability", async (原) => { const 真 = await 原<typeof import("@/lib/capability")>(); return { ...真, 新功能开着: (k: Parameters<typeof 真.新功能开着>[0]) => (k === "ai-card-trace" ? 留底.开 : 真.新功能开着(k)) }; });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/business", async (原) => ({ ...(await 原<object>()), getBusiness: async () => ({ ...(await import("@/lib/business-config")).DEFAULT_BUSINESS, projectMode: true }) }));
 
 import { prisma } from "@/lib/prisma";

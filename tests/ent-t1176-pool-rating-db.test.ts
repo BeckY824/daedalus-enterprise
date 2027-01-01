@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "内销", email: "s1", r
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

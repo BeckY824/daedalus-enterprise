@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const mem = vi.hoisted(() => ({ 规则开: false, 组织: null as unknown, 配置: undefined as unknown, 当前: null as string | null }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/enterprise/rules", () => ({ 规则开着: async () => mem.规则开 }));
 vi.mock("@/lib/enterprise/org", () => ({ 读组织: async () => mem.组织 }));
 vi.mock("@/lib/settings", () => ({ getSetting: async () => mem.配置 }));

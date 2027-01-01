@@ -3,7 +3,7 @@
  * 用法：node scripts/ent-rule-audit.mjs [--list 甲|乙|丙|丁]
  *
  * 甲 本仓永远为真、去掉判断行为不变。依据：有规矩() 只回 企业版()（src/lib/house-rules.ts），
- *    企业版() 只认 CRM_ENTERPRISE=1（src/lib/enterprise/switch.ts），本仓只发企业版、部署都开（.github/workflows/ci.yml 头部 10-28 说明；
+ *    企业版() 只认 CRM_ENTERPRISE=1（src/lib/switch.ts），本仓只发企业版、部署都开（.github/workflows/ci.yml 头部 10-28 说明；
  *    scripts/ent-provision.ts 第 17 行）。单测默认也设为 1（vitest.config.ts）：直接引到这个文件且显式设假的用例另列出来。
  * 乙 同一个条件里还读开关，或「部署」组（各家不同），该走 能力()
  * 丙 财务 / 教练 / 看板 / 渠道 / 飞书组：问的是装没装包，该走已装清单（src/packs/installed.ts）
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const 根 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/house-rules.ts"]);
+export const 定义文件 = new Set(["src/lib/switch.ts", "src/lib/house-rules.ts"]);
 const 包组 = new Set(["财务", "教练", "看板", "渠道", "飞书"]);
 const 读开关 = /能力\(|新功能开着\(|开着\(|开关|规则\./;
 

@@ -17,7 +17,7 @@ const 活 = vi.hoisted(() => (名: string, 返 = null as unknown) => async () =>
   return 返;
 });
 
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
 vi.mock("@/lib/project/db", () => ({ 公海超时收回明细: 活("超时回收", { 收回: 0, 将回收提醒: 0, 上次扫: null, 漏扫天数: 0, 补提醒: 0 }) }));
 vi.mock("@/lib/project-core/timeout", () => ({ 系统: { id: "sys" }, 回收原因前缀: "回收原因：" }));

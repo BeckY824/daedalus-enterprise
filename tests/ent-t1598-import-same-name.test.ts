@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "总管", email: "dir@x", role: "ADMIN", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, requireAdmin: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";

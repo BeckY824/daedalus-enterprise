@@ -22,7 +22,7 @@ vi.mock("@/lib/prisma", () => {
   return { prisma: new Proxy({ project: 项目 }, { get: (t, k) => (k in t ? (t as Record<string | symbol, unknown>)[k] : p) }), defaultClient: p };
 });
 vi.mock("@/lib/settings", () => ({ getSetting: async () => null, setSetting: async () => {} }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/enterprise/view-as", () => ({ 视图中跳过: async () => false, 正在切换视图: () => false }));
 vi.mock("@/lib/enterprise/org", async (orig) => ({ ...(await orig<object>()), 读组织: async () => 抛() }));
 vi.mock("@/lib/telemetry/store", () => ({

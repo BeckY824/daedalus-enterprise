@@ -11,7 +11,7 @@ vi.mock("@/lib/project-core/settle-pick-switch", async (原) => ({
   隐底价开着: () => 开.隐,
   结算口径开关: () => ({ 每人选: false, 隐底价: 开.隐 }),
 }));
-vi.mock("@/lib/enterprise/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
+vi.mock("@/lib/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
 vi.mock("@/lib/project-core/settle-switch", () => ({ 结算开着: () => false }));
 // 谁算财务：用例里拨（org 给个空壳，只让它不是 null）
 vi.mock("@/lib/enterprise/permissions", async (原) => ({

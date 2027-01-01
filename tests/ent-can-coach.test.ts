@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图拒绝响应: async () => null }));
 vi.mock("@/packs/coach/lib/playbook-gate", () => ({ 打法开着: () => true, 读我跟的教练: async () => null }));
 vi.mock("@/packs/coach/lib/playbook-db", () => ({ 取生效的: async () => [{ title: "行业打法" }] }));
