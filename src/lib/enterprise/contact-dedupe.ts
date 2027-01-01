@@ -30,7 +30,7 @@ import { 号键 } from "@/lib/phone";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件 } from "@/lib/email-dedupe";
 import { 看全部, 看得到, 限定的我, 只读错误, type 谁 } from "@/lib/team-scope";
-import { 公海客户放回人们 } from "@/lib/owner-log-db";
+import { 公海客户放回人们 } from "@/lib/enterprise/owner-log-db";
 import { 查重提示, 验号码, type 号码类型 } from "./contact-format";
 import { 跨类键, 跨类SQL, 按原值比的种类SQL, 占位 } from "./contact-dedupe-cross";
 export { 跨类键, 跨类SQL, 按原值比的种类SQL } from "./contact-dedupe-cross";

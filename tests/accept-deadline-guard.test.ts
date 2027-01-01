@@ -99,7 +99,7 @@ const 例外: Record<string, [number, string]> = {
   "lib/enterprise/recording/rec-shrink.ts": [2, "录音压缩超时、放多久才压"],
   "lib/enterprise/soft-delete.ts": [1, "清理失败重试间隔"],
   "lib/import/staging.ts": [1, "导入暂存保留时长"],
-  "lib/owner-log-db.ts": [1, "负责人变更撤销时限"],
+  "lib/enterprise/owner-log-db.ts": [1, "负责人变更撤销时限"],
   "lib/research/ent-limits.ts": [1, "调研客户锁超时"],
   "lib/upstream-alert.ts": [1, "告警邮件间隔"],
   "lib/use-count-client.ts": [1, "页面使用计数去重"],

@@ -30,7 +30,7 @@ import { recordAudit } from "@/lib/audit";
 import { 转项目, 不跟着转的提醒 } from "@/lib/carry-over-db";
 import { 换负责人待办, 待办痕, 接上待办痕 } from "@/lib/project/carry-tasks";
 import { 手动转让痕, 跟着客户痕 } from "@/lib/project-core/transfer-log-text";
-import { 记换负责人 } from "@/lib/owner-log-db";
+import { 记换负责人 } from "@/lib/enterprise/owner-log-db";
 import { 有规矩 } from "@/lib/house-rules";
 import { 看已删 } from "./soft-delete-core";
 import { notify } from "./notify";

@@ -81,7 +81,7 @@ import {
   读待补建栏, 待补建栏链接, 不能处理待补建话, 不补建要原因话, 已被处理话, 补建成了话, 手选的人接不了话,
 } from "@/lib/enterprise/repeat-unbuilt";
 import { 读未建线索, 未建键, 进公海关原因 } from "@/lib/enterprise/unbuilt-record";
-import { 记换负责人 } from "@/lib/owner-log-db";
+import { 记换负责人 } from "@/lib/enterprise/owner-log-db";
 import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import type { Prisma } from "@/generated/prisma";
 

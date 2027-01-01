@@ -14,7 +14,7 @@ const 出口 = [
   "src/app/(app)/customers/export-action.ts",
   "src/app/(app)/follow-ups/plans/load.ts", // 取数从 page.tsx 挪到 load.ts（客户页右侧抽屉共用，UI-1208e B1）
   "src/lib/plans-page.ts",
-  "src/lib/reminders-db.ts",
+  "src/lib/enterprise/reminders-db.ts",
   "src/lib/enterprise/notice-sources.ts",
   "src/packs/feishu/lib/feishu-push.ts",
   "src/lib/enterprise/digest-round.ts",

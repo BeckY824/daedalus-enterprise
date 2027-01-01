@@ -2,7 +2,7 @@
  * 「要跟的数」只有一个：Dock 上的、左栏「跟进」上的、手机顶栏铃铛上的（跟进记录页 11-15 删了，它那颗「计划」按钮一起没了）。
  * 2026-09-29 用户：Dock 上挂着 1，打开应用不知道去哪儿看、去哪儿处理——那时应用里没有任何地方写着这个 1，
  * 手机顶栏的铃铛倒有个数，数的却是「全部没做完的待办」，又是另一个意思。
- * 这里钉住：三处都走 lib/reminders-db.ts 的 取提醒项 + lib/reminders.ts 的 算提醒，谁换了口径就红。
+ * 这里钉住：三处都走 lib/enterprise/reminders-db.ts 的 取提醒项 + lib/reminders.ts 的 算提醒，谁换了口径就红。
  * 左栏只要两个数，改在库里数（数提醒，和 算提醒 共用 今天界线）；两边数出来一样由 tests/reminder-count.test.ts 对拍。
  */
 import { describe, it, expect } from "vitest";
@@ -17,7 +17,7 @@ describe("要跟的数：一个口径、处处一样", () => {
     const 布局 = 读("src/app/(app)/layout.tsx");
     // 11-16 起左栏走 数角标（跟进的数 + 未读通知一句 SQL），数提醒 就是它去掉未读通知（同一条今天界线）
     expect(布局).toContain("数角标(user.id,");
-    const 库 = 读("src/lib/reminders-db.ts");
+    const 库 = 读("src/lib/enterprise/reminders-db.ts");
     expect(库).toMatch(/export async function 数提醒[\s\S]*今天界线\(now\)/);
     expect(读("src/lib/reminders.ts")).toMatch(/export function 算提醒[^]*?今天界线\(now\)/);
     // 原来铃铛数的是「全部没做完的待办」

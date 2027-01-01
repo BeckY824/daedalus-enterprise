@@ -80,7 +80,7 @@ describe("L-043 首页欢迎句的「今天要跟 N 条」和左栏角标、Dock
     const 左栏 = readFileSync(path.join(ROOT, "src/app/(app)/layout.tsx"), "utf8");
     expect(首页).toMatch(/数提醒\(user\.id\)/);
     expect(左栏).toMatch(/数角标\(user\.id,/);
-    expect(readFileSync(path.join(ROOT, "src/lib/reminders-db.ts"), "utf8")).toMatch(/export async function 数提醒[^]*?await 数角标\(ownerId, false, now\)/);
+    expect(readFileSync(path.join(ROOT, "src/lib/enterprise/reminders-db.ts"), "utf8")).toMatch(/export async function 数提醒[^]*?await 数角标\(ownerId, false, now\)/);
     expect(首页).not.toMatch(/取提醒项|算提醒\(/);
     // 句子本身挪到 lib/follow-sentence.ts（T-0560 审后：要带出项目下一步那部分），首页仍用 数提醒 的结果拼
     expect(首页).toMatch(/今天要跟句\(要跟\)/);

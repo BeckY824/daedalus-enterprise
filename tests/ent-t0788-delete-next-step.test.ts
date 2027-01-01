@@ -25,7 +25,7 @@ import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 带出下一步, 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
 import { 明细文字 } from "@/lib/audit-detail";
-import { 照数 } from "@/lib/reminders-db";
+import { 照数 } from "@/lib/enterprise/reminders-db";
 import { 复盘项目下一步逾期of } from "@/packs/board/lib/board-project-next-db";
 import { 到期提醒扫一遍 } from "@/lib/enterprise/due-notice";
 import { 北京日期 } from "./helpers/beijing-date";

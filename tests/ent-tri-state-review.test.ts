@@ -38,7 +38,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
-import { 删被撤的换负责人记录, 记换负责人 } from "@/lib/owner-log-db";
+import { 删被撤的换负责人记录, 记换负责人 } from "@/lib/enterprise/owner-log-db";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
 const 起 = "2026-11-01";

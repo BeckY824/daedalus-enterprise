@@ -59,7 +59,7 @@ const 白名单 = new Set<string>([
   "src/lib/project-core/nurture-plan.ts",
   "src/lib/project/pool-owner.ts",
   "src/lib/project/wizard.ts",
-  "src/lib/reminders-db.ts",
+  "src/lib/enterprise/reminders-db.ts",
   "src/lib/sentinel-data.ts",
   "src/lib/shared-ws/dataset.ts",
 ]);

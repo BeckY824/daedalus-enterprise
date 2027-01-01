@@ -33,7 +33,7 @@ import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions
 import { 解析CSV, 成表 } from "@/lib/import/parse";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 取提醒项 } from "@/lib/reminders-db";
+import { 取提醒项 } from "@/lib/enterprise/reminders-db";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
 import { 加载复盘 } from "@/packs/board/ui/overview/data";

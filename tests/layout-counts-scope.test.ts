@@ -1,7 +1,7 @@
 /**
  * 左栏的数（2026-10-28 企业版 P1）在「按组织看客户」开着 / 关着时逐个身份和 Prisma 老路对拍：
- * 客户角标（lib/pool-db.ts 客户总数 → 裸 SQL）、
- * 跟进红数字（lib/reminders-db.ts 数提醒：名下的人在读的范围里就不再套钩子的范围）。
+ * 客户角标（lib/enterprise/pool-db.ts 客户总数 → 裸 SQL）、
+ * 跟进红数字（lib/enterprise/reminders-db.ts 数提醒：名下的人在读的范围里就不再套钩子的范围）。
  * 用拷出来的一份库、显式单连接，不碰共用的测试库。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
@@ -29,8 +29,8 @@ import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 客户总数 } from "@/lib/pool-db";
-import { 数提醒, 取提醒项 } from "@/lib/reminders-db";
+import { 客户总数 } from "@/lib/enterprise/pool-db";
+import { 数提醒, 取提醒项 } from "@/lib/enterprise/reminders-db";
 import { 算提醒 } from "@/lib/reminders";
 
 const 老板 = "e_boss";

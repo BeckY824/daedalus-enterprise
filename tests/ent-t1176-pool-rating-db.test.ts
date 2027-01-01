@@ -15,7 +15,7 @@ import { 公海评级开关key, 公海评级钟一遍, 重算公海评级, 待�
 import { 客户有电话们 } from "@/lib/enterprise/unified-pool-db";
 import { 读公海评级, 读公海按评级 } from "@/lib/enterprise/pool-rating-read";
 import { 公海数依赖 } from "@/lib/enterprise/pool-kw-count";
-import { 记换负责人 } from "@/lib/owner-log-db";
+import { 记换负责人 } from "@/lib/enterprise/owner-log-db";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 规则 } from "@/lib/enterprise/rules";

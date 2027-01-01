@@ -21,7 +21,7 @@ import { 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 收回改负责人通知, 收回市场改分通知 } from "@/lib/enterprise/notice-recall";
 import { 驳回恢复申请 } from "@/lib/enterprise/restore-request";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 撤销时限毫秒 } from "@/lib/owner-log-db";
+import { 撤销时限毫秒 } from "@/lib/enterprise/owner-log-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人;

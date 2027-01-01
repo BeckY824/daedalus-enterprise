@@ -20,7 +20,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 成组, 疑似重复页, 本客户疑似重复, 忘掉疑似重复缓存, 标不是同一个人, 对id, type 成员行 } from "@/lib/enterprise/dupe-groups";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 自动掉公海 } from "@/lib/pool-db";
+import { 自动掉公海 } from "@/lib/enterprise/pool-db";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 疑似重复清单, 核对清单合并 } from "@/app/(app)/customers/dupe-actions";
 import { 合并客户 } from "@/app/(app)/customers/merge-actions";

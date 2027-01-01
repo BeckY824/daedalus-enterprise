@@ -15,7 +15,7 @@
  * 从公海里分出来的（原来 pooledAt 有值）不在这里撤：那一下连客户可能一起出了客户公海，回原因让人到公海里放回。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 撤销时限毫秒, 删被撤的换负责人记录 } from "@/lib/owner-log-db";
+import { 撤销时限毫秒, 删被撤的换负责人记录 } from "@/lib/enterprise/owner-log-db";
 import { 还负责人 } from "@/lib/project-core/owner-write";
 import { 将回收提醒跟着换人 } from "@/lib/project-core/db";
 import { 卡点随项目换人, 转让接手理由 } from "@/lib/project/blocker";

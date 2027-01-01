@@ -1109,7 +1109,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   Customer: {
     poolPrevOwnerId: {
-      写入方: ["src/lib/owner-log-db.ts", "src/lib/enterprise/pool-owner-backfill.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
+      写入方: ["src/lib/enterprise/owner-log-db.ts", "src/lib/enterprise/pool-owner-backfill.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
       说明: "最近一次放进公海时的原负责人（迁移 20261203220100，E-417 包 1）：和 pool-release 留痕同一笔事务写（owner-log-db.ts 记客户放回人），出公海不清；老数据由 scripts/pool-prev-owner-backfill.ts 回填",
     },
     flowLine: {

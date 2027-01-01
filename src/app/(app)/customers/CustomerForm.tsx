@@ -114,7 +114,7 @@ export type CustomerRow = {
   updatedAt: string;
 };
 
-/** 渠道候选：企业版选渠道要按「主渠道 → 子渠道」两级点，多带属性、主渠道名、启用（lib/options.ts 的 可选渠道） */
+/** 渠道候选：企业版选渠道要按「主渠道 → 子渠道」两级点，多带属性、主渠道名、启用（lib/enterprise/options.ts 的 可选渠道） */
 type Option = { id: string; name: string; attr?: string | null; platform?: string | null; active?: boolean; 常用序?: number; mainId?: string | null; 主负责人?: string | null };
 
 type FormProps = {

@@ -22,7 +22,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 无负责人占位邮箱, 负责人显示名, 无负责人占位名, 公海标签 } from "@/lib/pool";
 import { 放进公海, 领取, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 公海客户原负责人是, 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
+import { 公海客户原负责人是, 历史负责人of, 我放出去的公海客户 } from "@/lib/enterprise/owner-log-db";
 import { 历史负责人们 } from "@/lib/owner-log";
 import { 补记存量公海客户 } from "@/lib/enterprise/pool-owner-backfill";
 import { 停用分拣 } from "@/lib/offboard-db";

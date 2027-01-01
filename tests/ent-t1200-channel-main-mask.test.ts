@@ -38,7 +38,7 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 可选渠道 } from "@/lib/options";
+import { 可选渠道 } from "@/lib/enterprise/options";
 import { 可选渠道们, 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 规则 } from "@/lib/enterprise/rules";

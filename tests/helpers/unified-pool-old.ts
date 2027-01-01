@@ -8,12 +8,12 @@
 import { prisma } from "@/lib/prisma";
 import { 加有电话 } from "./unified-pool-mem";
 import { 看全部 } from "@/lib/team-scope";
-import { 公海客户原负责人是 } from "@/lib/owner-log-db";
+import { 公海客户原负责人是 } from "@/lib/enterprise/owner-log-db";
 import { 看得到的客户, 露客户, 公海超时收回 } from "@/lib/project/db";
 import { 字典of, 本套位置 } from "@/lib/project-core/nodes";
 import { 阶段与进程 } from "@/lib/project-core/stage-dict";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import { 自动掉公海 } from "@/lib/pool-db";
+import { 自动掉公海 } from "@/lib/enterprise/pool-db";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { 回避豁免 } from "@/lib/project/pool-owner";
 import { 原负责人回避 } from "@/lib/project-core/pool-owner";

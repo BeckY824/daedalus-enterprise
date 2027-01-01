@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 开始完整导出, 读取完整导出批次, 校验完整导出, 导出客户 } from "@/app/(app)/customers/export-action";
 import { 客户筛选条件, 关键词分页, 只按页签, 在看子集, type 客户条件 } from "@/app/(app)/customers/query";
-import { 客户页签数 } from "@/lib/pool-db";
+import { 客户页签数 } from "@/lib/enterprise/pool-db";
 
 /*
   11-03：列表 122 条、导出 121 条。导出的客户条件原来多套一层「截止前创建或改过」，

@@ -29,7 +29,7 @@ import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo";
 import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
-import { 撤销时限毫秒 } from "@/lib/owner-log-db";
+import { 撤销时限毫秒 } from "@/lib/enterprise/owner-log-db";
 import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { type 重开的 } from "@/lib/project-core/carry-tasks";

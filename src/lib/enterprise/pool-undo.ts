@@ -10,7 +10,7 @@
  * 谁撤的由调用方记操作日志。在调用方的事务里调，调用方包 看全部（撤完项目回公海，限定着查会查不到）
  */
 import type { Prisma } from "@/generated/prisma";
-import { 撤销时限毫秒 } from "@/lib/owner-log-db";
+import { 撤销时限毫秒 } from "@/lib/enterprise/owner-log-db";
 import { 进公海清负责人, 公海无负责人 } from "@/lib/project-core/pool-owner";
 import { 还负责人 } from "@/lib/project-core/owner-write";
 import { 再关项目待办 } from "@/lib/project-core/carry-tasks";

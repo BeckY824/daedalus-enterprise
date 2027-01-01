@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 统计起算key } from "@/lib/enterprise/stats-start";
-import { runQuery } from "@/lib/report-run";
+import { runQuery } from "@/lib/agent/report-run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 复盘概况of, 卡点分布of } from "@/packs/board/lib/review-extras-db";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";

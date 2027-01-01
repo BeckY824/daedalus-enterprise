@@ -26,7 +26,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
-import { 删被撤的换负责人记录, 记换负责人 } from "@/lib/owner-log-db";
+import { 删被撤的换负责人记录, 记换负责人 } from "@/lib/enterprise/owner-log-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有内容的沟通, 拨钟的沟通, 默认占位词, 英文单词数 } from "@/lib/enterprise/tri-state-quota";
 import { 读占位词, 存占位词 } from "@/lib/enterprise/tri-state-db";

@@ -27,7 +27,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由, 原负责人不能领回提示, 无效跳过话, 项目不能单独领提示, 客户在公海项目不单领提示, 进公海关待办尾 } from "@/lib/project-core/pool-rules";
 import { 系统, 超时理由 } from "@/lib/project-core/timeout";
-import { 自动掉公海 } from "@/lib/pool-db";
+import { 自动掉公海 } from "@/lib/enterprise/pool-db";
 import { 放回公海, 领取公海项目, 公海超时收回 } from "@/lib/project/db";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";

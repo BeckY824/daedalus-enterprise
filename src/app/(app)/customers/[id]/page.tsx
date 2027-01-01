@@ -9,7 +9,7 @@ import { 并入去向, 并入后去处, 并入提示 } from "@/lib/enterprise/cu
 import { 本客户疑似重复 } from "@/lib/enterprise/dupe-groups";
 import { 收藏了吗 } from "@/lib/favorites";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db"; import { 读公海评级, 读领取评级 } from "@/lib/enterprise/pool-rating-read";
+import { 历史负责人of, 我放出去的公海客户 } from "@/lib/enterprise/owner-log-db"; import { 读公海评级, 读领取评级 } from "@/lib/enterprise/pool-rating-read";
 import { 有规矩 } from "@/lib/house-rules";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 改客户挡, 页面客户事项挡, 改不了事项的客户 } from "@/lib/enterprise/follow-perm";
@@ -38,7 +38,7 @@ import SameNumberBanner from "../../projects/[id]/SameNumberBanner";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
 import { 负责人候选 } from "@/lib/owners";
 import { 暂停置灰话们, 暂停可指定的人, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
-import { 可选渠道 } from "@/lib/options"; import { llmEnabled } from "@/lib/llm";
+import { 可选渠道 } from "@/lib/enterprise/options"; import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
 import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们, 藏全部号, 微信脱敏器 } from "@/lib/enterprise/phone-mask"; import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-scope";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db"; import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";

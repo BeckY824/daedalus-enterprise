@@ -1,7 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { 取首页提醒项, 数本人到期, 数本人没做完, 数提醒 } from "@/lib/reminders-db";
+import { 取首页提醒项, 数本人到期, 数本人没做完, 数提醒 } from "@/lib/enterprise/reminders-db";
 import { 项目字们 } from "@/lib/enterprise/todo-project";
 import { 算提醒 } from "@/lib/reminders";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";

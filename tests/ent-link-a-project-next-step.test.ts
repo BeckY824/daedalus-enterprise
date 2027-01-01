@@ -38,7 +38,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
 import { 补计划详情 } from "@/app/(app)/follow-ups/plans/plan-rows";
 import { 合项目 } from "@/lib/plans-project-light";
-import { 数角标, 数提醒, 照数 } from "@/lib/reminders-db";
+import { 数角标, 数提醒, 照数 } from "@/lib/enterprise/reminders-db";
 import { 今天要跟句 } from "@/lib/follow-sentence";
 import { 北京今天零点 } from "@/lib/roster-week";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";

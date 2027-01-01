@@ -17,7 +17,7 @@ import { 这条记了补位 } from "./invalid-makeup";
 import { 验证标题, 补验证待办 } from "./notice-verify-owner";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
 import { 有规矩 } from "@/lib/house-rules";
-import { 撤销时限毫秒 } from "@/lib/owner-log-db";
+import { 撤销时限毫秒 } from "@/lib/enterprise/owner-log-db";
 import { 公海入口 } from "./nav";
 import { 能改后台设置, 只读角色, 是销售角色 } from "./permissions";
 import { 无效交给, 实际待 } from "@/lib/project/lead-verify";

@@ -1,10 +1,10 @@
-import { prisma } from "./prisma";
-import { 可选渠道条件, 主渠道入口们, 来源选项列, 带主属性 } from "./enterprise/channel-main";
+import { prisma } from "@/lib/prisma";
+import { 可选渠道条件, 主渠道入口们, 来源选项列, 带主属性 } from "@/lib/enterprise/channel-main";
 import { 有规矩 } from "@/lib/house-rules";
-import { 客户显名, 显名列 } from "./enterprise/customer-title";
-import { 公海名打码 } from "./enterprise/phone-mask";
+import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
-import { 渠道清单打过码 } from "./enterprise/channel-mask";
+import { 渠道清单打过码 } from "@/lib/enterprise/channel-mask";
 
 /**
  * 表单下拉里「选一个渠道 / 选一个客户」的候选。几张页面都要，口径放在一处：

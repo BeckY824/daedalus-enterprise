@@ -7,7 +7,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
 import { TOOLS } from "@/lib/agent/tools";
-import { runQuery, type 签约组成 } from "@/lib/report-run";
+import { runQuery, type 签约组成 } from "@/lib/agent/report-run";
 import { 看板的人 } from "@/lib/project/board-member";
 import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
 import { 读组织 } from "@/lib/enterprise/org";

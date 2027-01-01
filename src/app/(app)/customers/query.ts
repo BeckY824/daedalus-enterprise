@@ -117,7 +117,7 @@ export function 久未跟进天数(raw: string | undefined): number | null {
 
 /**
  * 「超过 N 天没跟进」（1I）：最近跟进（Customer.lastFollowAt，记沟通时随手写的那一格）早于「今天往前数 N 天的 0 点」；
- * 从没跟进过的按建档时间算（同 lib/pool-db.ts 按天扫、M-公海-29「没有跟进记录的按建档日」）——昨天刚建、还没来得及跟的不算。
+ * 从没跟进过的按建档时间算（同 lib/enterprise/pool-db.ts 按天扫、M-公海-29「没有跟进记录的按建档日」）——昨天刚建、还没来得及跟的不算。
  * 北京日界线：今天 11-16、N = 30，10-16 及更早跟进过的算，10-17 跟进过的不算。
  * 只收窄这个人本来看得到的那些（条件并进 AND，范围由限定层管），不碰公海这一层
  */
@@ -149,7 +149,7 @@ function 公海条件(sp: 客户条件): Prisma.CustomerWhereInput {
 
 /**
  * 这份条件除了页签本身什么都没筛：给「客户」/「公海」两个字之一，筛了别的给 null。
- * 列表页拿它省一次 count——没筛时列表总数就是页签上的数（lib/pool-db.ts 客户页签数），不用再数一遍
+ * 列表页拿它省一次 count——没筛时列表总数就是页签上的数（lib/enterprise/pool-db.ts 客户页签数），不用再数一遍
  */
 export function 只按页签(where: Prisma.CustomerWhereInput): "非公海" | "公海" | null {
   const { AND, pool, ...别的 } = where;

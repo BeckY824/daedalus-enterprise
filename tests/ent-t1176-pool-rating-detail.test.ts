@@ -22,7 +22,7 @@ import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 换负责人一句, type 换负责人记录 } from "@/lib/owner-log";
-import { 记换负责人 } from "@/lib/owner-log-db";
+import { 记换负责人 } from "@/lib/enterprise/owner-log-db";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 客户历史页, 看得到的客户 } from "@/app/(app)/customers/[id]/history-data";
 

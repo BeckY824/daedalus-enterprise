@@ -5,7 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 公海记沟通话 } from "@/lib/project-core/follow-needs-project-text";
-import { 我放出去的公海客户 } from "@/lib/owner-log-db";
+import { 我放出去的公海客户 } from "@/lib/enterprise/owner-log-db";
 import { 权限组织 } from "./org";
 import { 能恢复, 能领公海, 只读角色, 只读话of, 没设业务角色, 没业务角色不能领话, type 谁 } from "./permissions";
 import { 公海别线的, 公海领取按线拦 } from "./pool-line-guard";

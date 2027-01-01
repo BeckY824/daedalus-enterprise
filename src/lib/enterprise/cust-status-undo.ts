@@ -12,7 +12,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 撤销时限毫秒 } from "@/lib/owner-log-db";
+import { 撤销时限毫秒 } from "@/lib/enterprise/owner-log-db";
 import { 有规矩 } from "@/lib/house-rules";
 
 type 库 = Prisma.TransactionClient;

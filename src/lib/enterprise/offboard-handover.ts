@@ -12,7 +12,7 @@ import { 持有上限起点, 整批核上限 } from "@/lib/project/db";
 import { 整批超上限 } from "@/lib/project-core/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import { 公海客户原负责人是 } from "@/lib/owner-log-db";
+import { 公海客户原负责人是 } from "@/lib/enterprise/owner-log-db";
 import { 离职转给接手人, 离职带走一批客户 } from "@/lib/project/offboard-move";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
