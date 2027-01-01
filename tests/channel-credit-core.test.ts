@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 判归属, type 归属事实, type 渠道来访 } from "@/packs/channels/lib/credit-core";
+import { 认状态, 判归属, type 归属事实, type 渠道来访 } from "@/packs/channels/lib/credit-core";
 
 /** 时刻只用相对先后：第 n 天 */
 const 天 = (n: number) => n * 86_400_000;
@@ -110,4 +110,9 @@ describe("按成交那天算", () => {
     expect(判({ ...事, 成交时刻: 天(8) })).toMatchObject({ 运营Id: "运营A", 奖: [] });
     expect(判({ ...事, 成交时刻: 天(25) }).运营Id).toBe("运营B");
   });
+});
+
+it("库里认不出的状态字当活跃：不算带回、不多发奖；认得的照原样", () => {
+  expect(["在公海", "", "toString"].map(认状态)).toEqual(["活跃", "活跃", "活跃"]);
+  expect(["公海", "新客户", "沉睡"].map(认状态)).toEqual(["公海", "新客户", "沉睡"]);
 });

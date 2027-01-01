@@ -4,6 +4,7 @@
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
+import { 来访口 } from "@/packs/channel-visit-steps";
 import { 公海行撞了 } from "@/lib/enterprise/pool-conflict";
 import { 等确认的分错线 } from "@/lib/enterprise/objection-guard";
 import { 客户冷却问题, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
@@ -1205,6 +1206,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
           if (补位id && !挂.公海 && !(await 用掉补位(tx, 补位id, 记.id, 项目id))) throw new 查重领取换人(false);
           // 新建线索项目那条路：沟通是建项目带出的首条（M-公海-54）；领旧项目的不是
           沟通id = await 查重领取记沟通(tx, me.id, 项目id, 好, new Date(), 新建);
+          if (新建) await 来访口.记来访(tx, { customerId: cid, 渠道, at: new Date(), byUserId: me.id, entry: "查重领取", state: "公海", projectId: 项目id, followUpId: 沟通id || null }); // T-1629
         },
       });
       // 挑中的这位超了持有上限（M-公海-18）：整笔回滚，顺延下一位
