@@ -19,7 +19,7 @@ import { 是系统管理员, 能删除, 有业务角色, 只读角色, 只读话
 import { defaultClient, prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 限定的我, 看全部, 只读客户 } from "@/lib/team-scope";
-import { 能往项目记沟通, 能记售后回访 } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通, 能记售后回访 } from "@/lib/biz-core/follow-needs-project";
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 看得到的客户 } from "@/lib/project/db";
 import { 本人改沟通窗口分钟, 本人改沟通过时话, 本人改沟通项目话, 本人改公海话 } from "./follow-edit-text";

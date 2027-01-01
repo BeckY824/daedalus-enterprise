@@ -10,7 +10,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 能恢复, 能领公海, 只读角色, 只读话of, 没设业务角色, 没业务角色不能领话, type 谁 } from "@/lib/biz-core/permissions";
 import { 公海别线的, 公海领取按线拦 } from "./pool-line-guard";
 import { 公海按线开着 } from "./pool-by-line-switch";
-import { 没在推的话, type 可记沟通项目们 } from "@/lib/project/follow-needs-project";
+import { 没在推的话, type 可记沟通项目们 } from "@/lib/biz-core/follow-needs-project";
 import { 项目在公海 } from "@/lib/project-core/pool-cond";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";

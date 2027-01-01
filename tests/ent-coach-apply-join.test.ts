@@ -33,7 +33,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 能看项目, 有教练身份 } from "@/lib/biz-core/permissions";
-import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 申请入组, 待我批的申请, 批入组申请, 加组员, 能申请入组 } from "@/lib/project/db";
 import { 入组申请有效天 } from "@/lib/project-core/db";

@@ -57,7 +57,7 @@ import { 全公司查号, 首条撞的, 我回避的, type 验好的号 } from "
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能恢复, 占着待分配, type 谁 } from "@/lib/biz-core/permissions";
 import { 待分配不能动 } from "./await-assign";
-import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
 import { 沟通不是组员话 } from "@/lib/project-core/follow-needs-project-text";
 import { 公海别线的 } from "./pool-line-guard";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";

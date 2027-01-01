@@ -10,7 +10,7 @@ import { 改节点计时 } from "./step-timing";
 import { 带交接痕于 } from "@/lib/biz-core/offboard-trace";
 import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
-import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟通项目已结束话, 沟通不是组员话, 售后只在交付结清话 } from "./follow-needs-project";
+import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟通项目已结束话, 沟通不是组员话, 售后只在交付结清话 } from "@/lib/biz-core/follow-needs-project";
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "@/lib/project-core/follow-needs-project-text";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedule-date";

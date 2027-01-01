@@ -9,7 +9,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 能力, 能力表 } from "@/lib/capability";
 import { getBusiness } from "@/lib/business";
-import { 可记沟通项目们, 免挂项目中 } from "@/lib/project/follow-needs-project";
+import { 可记沟通项目们, 免挂项目中 } from "@/lib/biz-core/follow-needs-project";
 import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import { 缺联系人话, 首条缺联系人话, 项目没联系人话, type 缺联系人 } from "./follow-contact-gate-words";
 

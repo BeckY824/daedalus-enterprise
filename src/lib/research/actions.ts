@@ -23,7 +23,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "../auth";
 import { prisma } from "../prisma";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 不挂项目也能存 } from "@/lib/project/follow-needs-project";
+import { 不挂项目也能存 } from "@/lib/biz-core/follow-needs-project";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 选通道 } from "./channel";
 import { 认背调状态 } from "./state";

@@ -1,5 +1,5 @@
 /**
- * 企业版售后回访（11-25，客户 E-282 / E-283 / E-286；P-沟通-03 的例外，lib/project/follow-needs-project.ts 能记售后回访）：
+ * 企业版售后回访（11-25，客户 E-282 / E-283 / E-286；P-沟通-03 的例外，lib/biz-core/follow-needs-project.ts 能记售后回访）：
  *   - 交付结清的项目只能记标了售后回访的沟通（不标被拦）；丢单 / 线索流失 / 异常状态照旧不能记；在推项目上标了被拦
  *   - 记了项目仍是交付结清、不重开：不写项目任何一格（updatedAt、下一步都不变）、不跑自动推进，客户状态不变
  *   - 谁能记：客户不在公海时项目负责人、已进组的组员、客户负责人；客户整体进公海（交付结清项目的 pooledAt 仍空）三种人都不能记
@@ -51,7 +51,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 不能改客户事项话 } from "@/lib/enterprise/follow-perm";
 import {
   交付结清要售后回访话, 核沟通项目, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后回访主题, 售后客户在公海话, 下次回访早于今天话, 下次回访日期不对话, 沟通项目已结束话, 能记售后回访, 售后客户,
-} from "@/lib/project/follow-needs-project";
+} from "@/lib/biz-core/follow-needs-project";
 
 const 今天 = beijingDay(new Date());
 const 那天 = (n: number) => new Date(`${加天(今天, -n)}T00:00:00+08:00`);

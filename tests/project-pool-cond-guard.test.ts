@@ -85,7 +85,7 @@ const 允许: Record<string, number> = {
   "lib/project-core/db.ts": 1,
   "lib/project/db.ts": 6,
   "lib/project/first-node-db.ts": 1,
-  "lib/project/follow-needs-project.ts": 1,
+  "lib/biz-core/follow-needs-project.ts": 1,
   "lib/project-core/home-cards.ts": 1,
   "lib/project/import-history-db.ts": 3,
   "lib/project-core/import-history.ts": 1,

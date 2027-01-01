@@ -8,7 +8,7 @@ import { defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { getSetting } from "@/lib/settings";
 import { 带钩写 } from "@/lib/check-then-write";
-import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通, 核售后回访 } from "@/lib/biz-core/follow-needs-project";
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 能力 } from "@/lib/capability";
 import { 是录音编号 } from "@/lib/biz-core/rec-words";

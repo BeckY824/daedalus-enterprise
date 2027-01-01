@@ -3,7 +3,7 @@
  * 常规自动：记沟通、填字段自动写，推进阶段只问一句、不代推。每步都问：不自动写，出建议卡让人点。
  */
 import { prisma } from "@/lib/prisma";
-import { 放权档们, 默认放权档, 读放权档, type 放权档 } from "./ai-level-read";
+import { 放权档们, 默认放权档, 读放权档, type 放权档 } from "@/lib/biz-core/ai-level-read";
 import { recordAudit } from "@/lib/audit";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 权限组织 } from "@/lib/biz-core/org";

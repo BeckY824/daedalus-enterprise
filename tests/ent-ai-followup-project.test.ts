@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 沟通要选项目话 } from "@/lib/biz-core/follow-needs-project";
 
 let 销售: string, 客户: string;
 let 序 = 0;

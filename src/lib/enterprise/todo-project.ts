@@ -9,7 +9,7 @@ import { 客户页可见项目ids } from "@/lib/enterprise/customer-follow-feed"
 import { 看得到的客户 } from "@/lib/project/db";
 import { 露客户 } from "@/lib/project-core/db";
 import { 回避豁免, 我回避的公海项目 } from "@/lib/biz-core/pool-owner";
-import { 能记售后回访 } from "@/lib/project/follow-needs-project";
+import { 能记售后回访 } from "@/lib/biz-core/follow-needs-project";
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 分段查 } from "@/lib/sql-chunk";

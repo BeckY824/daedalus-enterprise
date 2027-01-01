@@ -11,7 +11,7 @@ import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
 import { 核换公司, 去掉带走的号, 沿用换公司, 换公司变了 } from "@/lib/enterprise/change-company";
-import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
+import { 能往项目记沟通, 核售后回访 } from "@/lib/biz-core/follow-needs-project"; import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
 import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话, 看不到客户改不了, 看不到客户改不了话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 带出下一步, 下一步版of } from "@/lib/enterprise/follow-next-step";
 import { 留记of, 改前留下同事的, type 被顶的下一步 } from "@/lib/project/next-step-clash";

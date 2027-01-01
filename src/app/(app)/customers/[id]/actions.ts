@@ -31,7 +31,7 @@ import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改�
 import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
 import { 卡点脱离沟通 } from "@/lib/project/blocker"; import { 在推项目条件 } from "@/lib/project-core/active";
-import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 售后公海话, 别线不能领话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/project/follow-needs-project"; import { 联系人总闸 } from "@/lib/enterprise/follow-contact-gate";
+import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 售后公海话, 别线不能领话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/biz-core/follow-needs-project"; import { 联系人总闸 } from "@/lib/enterprise/follow-contact-gate";
 import { 记沟通标记 } from "@/lib/project-core/stage-gates";
 import { 版本冲突, 版本条件, 推进版本 } from "@/lib/edit-version"; import { dayjs } from "@/lib/utils";
 import { parseScheduleDate } from "@/lib/schedule-date";

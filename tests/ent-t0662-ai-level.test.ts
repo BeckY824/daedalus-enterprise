@@ -26,7 +26,7 @@ const { 沟通后补画像 } = await import("@/lib/project/follow-autofill");
 const { 粘贴直写后续 } = await import("@/lib/agent/paste-autofill");
 const { getBusiness } = await import("@/lib/business");
 const { applyProposal } = await import("@/app/(app)/dashboard/apply");
-const { 直写要先问 } = await import("@/lib/project/follow-needs-project");
+const { 直写要先问 } = await import("@/lib/project/direct-write-ask");
 
 const 现在 = 1_700_020_000_000;
 const 问 = "要填的都齐了，要不要往下推？";

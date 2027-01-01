@@ -49,7 +49,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 签视图票, 视图票 } from "@/lib/biz-core/view-as";
 import { 公海客户先领取话 } from "@/lib/project-core/pool-rules";
 import { 看全部 } from "@/lib/team-scope";
-import { 沟通都不能记话 } from "@/lib/project/follow-needs-project";
+import { 沟通都不能记话 } from "@/lib/biz-core/follow-needs-project";
 import { 不是这位客户项目话, 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project-core/follow-needs-project-text";
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";

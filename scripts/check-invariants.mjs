@@ -63,7 +63,7 @@ export const 不变量们 = [
     项: "沟通记录挂的项目属于同一位客户",
     级别: "违规",
     // 复盘 附录 C「沟通挂在别家客户的项目上」违规 4 条（来源待查）；第 5 类「沟通有 10 条写入路径，只有一部分走共用守门」
-    // （src/lib/project/follow-needs-project.ts）。沟通的 customerId 和挂的项目的 customerId 必须相同
+    // （src/lib/biz-core/follow-needs-project.ts）。沟通的 customerId 和挂的项目的 customerId 必须相同
     依据: "复盘 附录 C、第 5 类；follow-needs-project.ts",
     sql: `SELECT f.id FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp.followUpId JOIN "Project" p ON p.id = fp.projectId
           WHERE f.deletedAt IS NULL AND p.customerId <> f.customerId`,

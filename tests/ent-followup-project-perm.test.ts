@@ -1,5 +1,5 @@
 /**
- * 客户页记沟通挂项目的权限（X-143 11-15 → 11-17 客户定「沟通必须挂项目」改口径，lib/project/follow-needs-project.ts）。
+ * 客户页记沟通挂项目的权限（X-143 11-15 → 11-17 客户定「沟通必须挂项目」改口径，lib/biz-core/follow-needs-project.ts）。
  *   - 组员可记：别人名下的项目，已进组（JOINED）的组员能把沟通挂上去，记录的 ownerId 是记的人、项目负责人不变；
  *     只是被邀请（INVITED）、不在组里的不能挂，整条不存
  *   - 选的项目已结束 / 在公海 / 关联进来的（别的客户名下）：不存（X-144「照存客户沟通」作废），说清楚
@@ -20,7 +20,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
 import { 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
-import { 沟通不是组员话, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话 } from "@/lib/project/follow-needs-project";
+import { 沟通不是组员话, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话 } from "@/lib/biz-core/follow-needs-project";
 
 let 我: string, 同事: string, 客户: string, 别的客户: string;
 const 项目 = (customerId: string, ownerId: string, 补: Record<string, unknown> = {}) =>

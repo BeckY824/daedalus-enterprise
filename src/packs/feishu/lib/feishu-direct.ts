@@ -42,7 +42,7 @@ import {
 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
-import { 直写要先问 } from "@/lib/project/follow-needs-project";
+import { 直写要先问 } from "@/lib/project/direct-write-ask";
 import {
   事件取文字,
   没取下来话,

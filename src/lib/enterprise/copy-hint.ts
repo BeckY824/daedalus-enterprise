@@ -14,7 +14,7 @@ import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
 import { 只读客户, 改得了客户, 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 没设业务角色, 只读角色, 只看的人, 能领公海, 能编辑项目 } from "@/lib/biz-core/permissions";
-import { 定沟通挂哪个项目, 核沟通项目 } from "@/lib/project/follow-needs-project";
+import { 定沟通挂哪个项目, 核沟通项目 } from "@/lib/biz-core/follow-needs-project";
 import { 沟通要选项目话 } from "@/lib/project-core/follow-needs-project-text";
 
 export type 上一条结果 = { ok: true; 复制: boolean } | { ok: false; error: string };
