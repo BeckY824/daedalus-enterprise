@@ -1,5 +1,6 @@
 "use server";
 
+import { 记表单结果 } from "@/lib/enterprise/ai-draft-keep";
 import { 定项目 } from "@/lib/enterprise/todo-project";
 import { 自己负责的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
@@ -91,7 +92,7 @@ function 类型名(v: string): string {
 /* ---------------- 跟进记录 ---------------- */
 
 export type FollowUpInput = {
-  id?: string;
+  id?: string; /** 麦麦整理原稿的卡号（T-1830） */ 卡号?: string;
   /** 待传附件的类型摘要（E-843，前端 附件of 折出来）：带录音 / 通话记录 / 聊天记录文件算有效，不被「无意义」拦；落库后以真正的附件为准 */
   附件摘要?: import("@/lib/enterprise/tri-state-attach-type").沟通附件;
   customerId: string;
@@ -532,7 +533,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     });
     if (!result.ok) return (await 号.再认()) ?? result;
     for (const audit of result.audits) await recordAudit(audit);
-    刷新待办(input.customerId);
+    刷新待办(input.customerId); await 记表单结果(result, input);
     // 客户最近跟进往后推了 = 名下项目的回收时钟续了：「再不跟进」的提醒跟着勾掉（11-03 B3-1）。按推进前的节点找提醒，放在自动推进前面
     // 售后回访不续在推项目的回收钟（E-318，回收起点不认它：lib/project/db.ts 回收认的最近跟进们），兄弟项目的提醒也不勾
     if (!售后) await 客户跟进后勾掉将回收提醒(input.customerId, now);

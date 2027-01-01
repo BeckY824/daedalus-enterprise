@@ -9,7 +9,7 @@ import { useRef, useState } from "react";
 
 export type 后步 = { 类: string; 做: () => Promise<{ ok: boolean }> };
 
-const 不算 = ["id", "版本", "sourceText", "附带", "附件摘要", "确认过期待办", "阶段", "录音id"];
+const 不算 = ["卡号", "id", "版本", "sourceText", "附带", "附件摘要", "确认过期待办", "阶段", "录音id"];
 const 指纹 = (v: unknown) => {
   const s = JSON.stringify(v, (k, x) => (不算.includes(k) ? undefined : k === "occurredAt" ? String(x).slice(0, 16) : x));
   let h = 0x811c9dc5;
