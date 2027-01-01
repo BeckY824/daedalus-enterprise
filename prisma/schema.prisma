@@ -4267,6 +4267,20 @@ model EntPlaybook {
   @@index([authorId])
 }
 
+/// 打法把关打分（T-1817）：每次打分一行，不覆盖；同一次送审里每边最后一行算数
+model EntPlaybookScore {
+  id        String   @id @default(cuid())
+  versionId String
+  /// 把关人 / Claude
+  side      String
+  score     Int
+  note      String
+  byUserId  String
+  at        DateTime
+
+  @@index([versionId, at])
+}
+
 /// 打法的一版：草稿 / 待审 / 生效过 / 没通过 / 作废
 model EntPlaybookVersion {
   id          String    @id @default(cuid())

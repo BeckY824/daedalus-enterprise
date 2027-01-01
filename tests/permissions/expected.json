@@ -777,6 +777,7 @@
     "动作 packs/coach/ui/playbook-actions.ts#列打法": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","注":"能力「打法」默认关：先判开没开（playbook-actions.ts 进门），没开一律回没开通；开了以后按 playbook-gate.ts：能写行业 / 教练、能审（T-0670）"},
     "动作 packs/coach/ui/playbook-actions.ts#存打法草稿": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","注":"能力「打法」默认关：先判开没开（playbook-actions.ts 进门），没开一律回没开通；开了以后按 playbook-gate.ts：能写行业 / 教练、能审（T-0670）"},
     "动作 packs/coach/ui/playbook-actions.ts#审过打法": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","注":"能力「打法」默认关：先判开没开（playbook-actions.ts 进门），没开一律回没开通；开了以后按 playbook-gate.ts：能写行业 / 教练、能审（T-0670）"},
+    "动作 packs/coach/ui/playbook-actions.ts#打法打分": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","注":"能力「打法」默认关：先判开没开（playbook-actions.ts 进门），没开一律回没开通；开了以后按 playbook-gate.ts：能写行业 / 教练、能审（T-0670）"},
     "动作 packs/coach/ui/playbook-actions.ts#打法退回到某版": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","注":"能力「打法」默认关：先判开没开（playbook-actions.ts 进门），没开一律回没开通；开了以后按 playbook-gate.ts：能写行业 / 教练、能审（T-0670）"},
     "动作 packs/coach/ui/playbook-actions.ts#撤回打法": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","注":"能力「打法」默认关：先判开没开（playbook-actions.ts 进门），没开一律回没开通；开了以后按 playbook-gate.ts：能写行业 / 教练、能审（T-0670）"},
     "动作 packs/coach/ui/playbook-actions.ts#退回打法": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","注":"能力「打法」默认关：先判开没开（playbook-actions.ts 进门），没开一律回没开通；开了以后按 playbook-gate.ts：能写行业 / 教练、能审（T-0670）"},

@@ -4,6 +4,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 补两边分 } from "./playbook-scores";
 import { 存草稿, 送审, 撤回, 审过, 退回修改, 退回到某一版, 取生效的, type 草稿入 } from "@/packs/coach/lib/playbook-db";
 
 const 时 = (n: number) => new Date(1_000_000_000_000 + n * 60_000);
@@ -36,7 +37,10 @@ async function 存并送(改: Partial<草稿入> = {}, t = 2) {
   expect(await 送审(作者, r.versionId, 时(t))).toEqual({ ok: true });
   return r;
 }
-const 批 = (versionId: string, t = 2, 人_ = 审人, 能审 = true) => 审过(人_, { versionId, 送审于: 时(t), 能审 }, 时(10));
+const 批 = async (versionId: string, t = 2, 人_ = 审人, 能审 = true) => {
+  await 补两边分(versionId);
+  return 审过(人_, { versionId, 送审于: 时(t), 能审 }, 时(10));
+};
 const 版 = (id: string) => raw.entPlaybookVersion.findUniqueOrThrow({ where: { id } });
 const 停用 = () => raw.user.update({ where: { id: 作者.id }, data: { active: false } });
 const 错 = (r: { ok: boolean; error?: string }) => (r.ok ? "" : r.error!);

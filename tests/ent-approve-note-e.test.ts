@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 补两边分 } from "./playbook-scores";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import * as 打法 from "@/packs/coach/lib/playbook-db";
@@ -29,6 +30,7 @@ async function 送审版() {
   const r = await 打法.存草稿(人.写, { 层: "行业", 标题: "嫌价格高", 业务线: null, 阶段: null, 信号: "客户说贵", 怎么判断: "先分清原因", 怎么说: "讲清差别", 不许说: "不承诺" }, 现在);
   if (!r.ok) throw new Error(r.error);
   await 打法.送审(人.送, r.versionId, 现在);
+  await 补两边分(r.versionId);
   return r.versionId;
 }
 const 通知们 = () => raw.entNotice.findMany({ select: { userId: true, body: true } });

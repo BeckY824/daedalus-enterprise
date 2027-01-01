@@ -44,7 +44,7 @@ const 手机号样 = /(?<!\d)(?:1[3-9]\d{9}|0\d{9,11})(?!\d)|\+\d{8,}/;
 const 邮箱样 = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 
 /** 逐格查号码、邮箱、客户全名；有就返回指明哪一格的话 */
-async function 查真数据(db: 库, 格们: readonly (readonly [string, string])[]): Promise<string | null> {
+export async function 查真数据(db: 库, 格们: readonly (readonly [string, string])[]): Promise<string | null> {
   for (const [格, 原] of 格们) {
     const 文 = 原.normalize("NFKC");
     const 是什么 = 邮箱样.test(文) ? "邮箱" : 手机号样.test(去分隔(文)) ? "手机号" : null;
@@ -55,9 +55,9 @@ async function 查真数据(db: 库, 格们: readonly (readonly [string, string]
 }
 
 /** 事务里发现状态已变：抛出去整笔回滚 */
-class 拒 extends Error {}
+export class 拒 extends Error {}
 
-async function 事务<T>(fn: (tx: 库) => Promise<T>): Promise<T | { ok: false; error: string }> {
+export async function 事务<T>(fn: (tx: 库) => Promise<T>): Promise<T | { ok: false; error: string }> {
   try {
     return await 打法写(() => prisma.$transaction((tx) => fn(tx as 库), { maxWait: 10_000, timeout: 15_000 }));
   } catch (e) {
@@ -66,11 +66,11 @@ async function 事务<T>(fn: (tx: 库) => Promise<T>): Promise<T | { ok: false; 
   }
 }
 
-const 改到 = (r: { count: number }) => {
+export const 改到 = (r: { count: number }) => {
   if (r.count === 0) throw new 拒(过期话);
 };
 
-async function 记(tx: 库, 人: 操作人, action: "create" | "update", id: string, summary: string, 附言?: string) {
+export async function 记(tx: 库, 人: 操作人, action: "create" | "update", id: string, summary: string, 附言?: string) {
   await 事务里记日志(tx, 人, { action, entity: "EntPlaybook", entityId: id, summary, ...(附言 ? { detail: JSON.stringify({ 附言 }) } : {}) });
 }
 
@@ -80,14 +80,14 @@ async function 读条(tx: 库, id: string) {
   return 条;
 }
 
-async function 读版(tx: 库, versionId: string) {
+export async function 读版(tx: 库, versionId: string) {
   const 版 = await tx.entPlaybookVersion.findUnique({ where: { id: versionId } });
   if (!版) throw new 拒("没有这一版");
   return { 版, 条: await 读条(tx, 版.playbookId) };
 }
 
 /** 改过这一版的所有人 */
-function 改过的人(版: { editorId: string | null; editorIds: string | null }): string[] {
+export function 改过的人(版: { editorId: string | null; editorIds: string | null }): string[] {
   const 列表 = 版.editorIds ? (JSON.parse(版.editorIds) as string[]) : [];
   return [...new Set([...列表, ...(版.editorId ? [版.editorId] : [])])];
 }
@@ -162,29 +162,52 @@ export async function 撤回(人: 操作人, versionId: string): Promise<结果>
   });
 }
 
+export type 打分边 = "把关人" | "Claude";
+
+/** 这一次送审以后的打分，每边最后一行算数；撤回改过再送的，旧分不算。总分 = 两边平均，缺一边是 null */
+export async function 本轮两边(tx: 库, 版: { id: string; submittedAt: Date | null }) {
+  const 行们 = 版.submittedAt
+    ? await tx.entPlaybookScore.findMany({ where: { versionId: 版.id, at: { gte: 版.submittedAt } }, orderBy: [{ at: "asc" }, { id: "asc" }] })
+    : [];
+  const 把关人 = 行们.findLast((x) => x.side === "把关人");
+  const claude = 行们.findLast((x) => x.side === "Claude");
+  return { 把关人, claude, 总分: 把关人 && claude ? (把关人.score + claude.score) / 2 : null };
+}
+/** 总分高于它才生效 */
+export const 生效线 = 90;
+
 /** 审过和退回修改共用：定这一版的去向。作者停用的当场作废（这一笔要落库，所以是返回而不是抛） */
-async function 定稿(人: 操作人, 入: 审入, 现在: Date, 结论: { status: "生效过" } | { status: "没通过"; rejectNote: string }, 附言 = ""): Promise<结果<{ 通过?: { playbookId: string; 标题: string; 第几版: number; editorId: string | null; authorId: string | null } }>> {
+type 结论型 = { status: "生效过" } | { status: "没通过"; rejectNote: string };
+type 定稿结果 = 结果<{ 通过?: { playbookId: string; 标题: string; 第几版: number; editorId: string | null; authorId: string | null } }>;
+
+async function 定稿(人: 操作人, 入: 审入, 现在: Date, 结论: 结论型, 附言 = ""): Promise<定稿结果> {
   if (!入.能审) return { ok: false, error: "你不能审打法" };
-  return 事务(async (tx) => {
-    const { 版, 条 } = await 读版(tx, 入.versionId);
-    if (条.authorId === 人.id || 改过的人(版).includes(人.id)) throw new 拒("自己写的要由别人审");
-    const 还是那次 = { id: 版.id, status: "待审", submittedAt: 入.送审于 };
-    if (条.authorId && !(await 账号在用(tx, 条.authorId))) {
-      改到(await tx.entPlaybookVersion.updateMany({ where: 还是那次, data: { status: "作废" } }));
-      await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版作废（作者账号已停用）`);
-      return { ok: false as const, error: "作者账号已停用，这一版已作废" };
-    }
-    if (结论.status === "没通过") {
-      const 错 = await 查真数据(tx, [["退回意见", 结论.rejectNote]]);
-      if (错) throw new 拒(错);
-    }
-    改到(await tx.entPlaybookVersion.updateMany({ where: 还是那次, data: { ...结论, reviewerId: 人.id, reviewedAt: 现在 } }));
-    if (结论.status === "生效过") {
-      改到(await tx.entPlaybook.updateMany({ where: { id: 条.id, deletedAt: null }, data: { liveVersion: 版.no, updatedAt: 现在 } }));
-    }
-    await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版${结论.status === "生效过" ? "审过生效" : "退回修改"}`, 附言);
-    return { ok: true as const, ...(附言 ? { 通过: { playbookId: 条.id, 标题: 条.title, 第几版: 版.no, editorId: 版.editorId, authorId: 条.authorId } } : {}) };
-  });
+  return 事务((tx) => 定在事务里(tx, 人, 入, 现在, 结论, 附言));
+}
+
+/** 定稿的事务体：打分凑齐两边时在同一事务里走这里。审人id 记为审的人、不能是写的人；操作日志记 人 */
+export async function 定在事务里(tx: 库, 人: 操作人, 入: 审入, 现在: Date, 结论: 结论型, 附言 = "", 审人id = 人.id): Promise<定稿结果> {
+  const { 版, 条 } = await 读版(tx, 入.versionId);
+  if (条.authorId === 审人id || 改过的人(版).includes(审人id)) throw new 拒("自己写的要由别人审");
+  const 还是那次 = { id: 版.id, status: "待审", submittedAt: 入.送审于 };
+  if (条.authorId && !(await 账号在用(tx, 条.authorId))) {
+    改到(await tx.entPlaybookVersion.updateMany({ where: 还是那次, data: { status: "作废" } }));
+    await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版作废（作者账号已停用）`);
+    return { ok: false as const, error: "作者账号已停用，这一版已作废" };
+  }
+  if (结论.status === "没通过") {
+    const 错 = await 查真数据(tx, [["退回意见", 结论.rejectNote]]);
+    if (错) throw new 拒(错);
+  }
+  改到(await tx.entPlaybookVersion.updateMany({ where: 还是那次, data: { ...结论, reviewerId: 审人id, reviewedAt: 现在 } }));
+  if (结论.status === "生效过") {
+    // 放在认出「还是那次送审」之后：旧页面照旧报「被改过」，不过就整笔回滚
+    const { 总分 } = await 本轮两边(tx, { id: 版.id, submittedAt: 入.送审于 });
+    if (总分 === null || 总分 <= 生效线) throw new 拒("要两边打完分、总分高于 90 才生效");
+    改到(await tx.entPlaybook.updateMany({ where: { id: 条.id, deletedAt: null }, data: { liveVersion: 版.no, updatedAt: 现在 } }));
+  }
+  await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版${结论.status === "生效过" ? "审过生效" : "退回修改"}`, 附言);
+  return { ok: true as const, ...(附言 ? { 通过: { playbookId: 条.id, 标题: 条.title, 第几版: 版.no, editorId: 版.editorId, authorId: 条.authorId } } : {}) };
 }
 
 export async function 审过(人: 操作人, 入: 审入 & { 附言?: unknown }, 现在: Date): Promise<结果> {
@@ -260,7 +283,10 @@ export async function 查层(问: { id: string } | { versionId: string }): Promi
 export async function 列(谁: { id: string; 能写行业: boolean; 能写教练: boolean; 能审: boolean }) {
   const 条们 = await prisma.entPlaybook.findMany({ where: { deletedAt: null }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 取打法上限 });
   const 版们 = await 分段查(条们.map((x) => x.id), (段) => prisma.entPlaybookVersion.findMany({ where: { playbookId: { in: 段 } }, orderBy: { no: "desc" } }));
-  const 人ids = [...条们.flatMap((x) => (x.authorId ? [x.authorId] : [])), ...版们.flatMap((v) => (v.reviewerId ? [v.reviewerId] : []))];
+  const 分们 = 谁.能审
+    ? await 分段查(版们.map((v) => v.id), (段) => prisma.entPlaybookScore.findMany({ where: { versionId: { in: 段 } }, orderBy: [{ at: "asc" }, { id: "asc" }] }))
+    : [];
+  const 人ids = [...条们.flatMap((x) => (x.authorId ? [x.authorId] : [])), ...版们.flatMap((v) => (v.reviewerId ? [v.reviewerId] : [])), ...分们.map((f) => f.byUserId)];
   const 名表 = await 账号名们(prisma, 人ids);
   return 条们.flatMap((x) => {
     const 是我的 = x.layer === "行业" ? 谁.能写行业 : 谁.能写教练 && x.authorId === 谁.id;
@@ -273,6 +299,10 @@ export async function 列(谁: { id: string; 能写行业: boolean; 能写教练
         id: v.id, 第几版: v.no, 状态: v.status, 怎么判断: v.judge, 怎么说: v.say, 不许说: v.avoid,
         审人: v.reviewerId ? (名表.get(v.reviewerId) ?? null) : null, 审于: v.reviewedAt,
         自己写的: x.authorId === 谁.id || 改过的人(v).includes(谁.id),
+        ...(谁.能审 ? { 打分: 分们.filter((f) => f.versionId === v.id).map((f) => ({
+          边: f.side as 打分边, 分: f.score, 意见: f.note, 打分人: 名表.get(f.byUserId) ?? null, 时刻: f.at,
+          本轮: !!v.submittedAt && f.at >= v.submittedAt,
+        })) } : {}),
         ...(是我的 || 谁.能审 ? { 送审于: v.submittedAt, 退回意见: v.rejectNote } : {}),
       })),
     }];

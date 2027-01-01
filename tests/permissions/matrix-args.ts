@@ -316,6 +316,7 @@ export const 入参表: Record<string, 入参条目> = {
   "动作 packs/coach/ui/playbook-actions.ts#撤回打法": ["x"],
   "动作 packs/coach/ui/playbook-actions.ts#审过打法": ["x", "x"],
   "动作 packs/coach/ui/playbook-actions.ts#退回打法": ["x", "x", "改一下"],
+  "动作 packs/coach/ui/playbook-actions.ts#打法打分": ["x", "x", "把关人", 95, ""],
   "动作 packs/coach/ui/playbook-actions.ts#打法退回到某版": ["x", 1],
   "动作 packs/coach/ui/playbook-actions.ts#列打法": [],
   "动作 packs/coach/ui/playbook-actions.ts#选教练打法": [""],
