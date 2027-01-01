@@ -5,6 +5,7 @@
  * 打开前的原值记在这次的操作日志里（detail.前：原文，null = 没有这个键），撤回照它还原，不另存文件。
  * 返回的码：0 好（含「已经是了，不动」）/ 1 动手了但没写成（已整笔回滚）或读回不对 / 2 没动手（前置不满足、参数不对）。
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";

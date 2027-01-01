@@ -19,6 +19,12 @@ export async function register() {
   } catch (e) {
     console.error("[X³ 页面动作] 启动时没接上", e);
   }
+  // 调模型底层的切换视图拦截、余额提醒「加载即登记」给 lib/ai-call-hooks（T-1798）：不看企业版开关；没接上时对话请求一律不发
+  try {
+    await import("./flows-boot/ai-call-hooks");
+  } catch (e) {
+    console.error("[AI 调用口] 启动时没接上", e);
+  }
   // 慢请求日志（CRM_REQ_LOG=1 才开，见 lib/request-log.ts）：不看企业版开关，开着就记
   if (process.env.CRM_REQ_LOG === "1") await (await import("./lib/request-log")).开请求日志();
   // 事件循环堵塞记录（T-0747，lib/loop-delay.ts）：每个进程都开；慢查询、慢事务那两种行在 lib/prisma 建客户端时挂（lib/slow-log.ts）

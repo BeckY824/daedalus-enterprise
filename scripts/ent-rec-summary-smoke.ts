@@ -5,6 +5,7 @@
  *   set -a; source ~/CRM/ent-demo-data/.llm-env; set +a; NODE_USE_ENV_PROXY=1 npx tsx scripts/ent-rec-summary-smoke.ts [次数=3]
  * 只在本机跑，不连 c2、不写库（直接 fetch 一次原始请求看 token，再走 AI整理 的真路径）。
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import { 整理提示词 } from "@/lib/enterprise/recording/rec-summary";
 
 const 编造句 = [
