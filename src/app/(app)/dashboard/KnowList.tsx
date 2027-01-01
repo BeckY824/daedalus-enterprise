@@ -2,6 +2,7 @@
 /** 抽屉「今天」的「知晓」组（T-1690 四）：只看的消息点开才取；关抽屉时把这次画出来的（编号 + 版本）标已读，下次就没了。不进待办数 */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { LinkPending } from "@/components/NavProgress";
 import { GroupTitle } from "@/components/kit/TaskRow";
 import { useViewAs } from "@/components/ViewAsContext";
 import { businessDayjs } from "@/lib/business-clock";
@@ -47,7 +48,7 @@ export default function KnowList({ 开, 去了 }: { 开: boolean; 去了: () => 
       <div className="cli-head-pop-l">
         {数据.项.map((x) => (
           <p key={x.id} className="notice-empty" data-testid="home-know-item">
-            {x.链接 ? <Link className="link-strong" href={去放弃参数(x.链接)} onClick={去了}>{x.标题}</Link> : x.标题} <span className="muted">{几点(x.时)}</span>
+            {x.链接 ? <Link className="link-strong" href={去放弃参数(x.链接)} onClick={去了}>{x.标题}<LinkPending /></Link> : x.标题} <span className="muted">{几点(x.时)}</span>
           </p>
         ))}
         {数据.还有 > 0 && <Link className="link-strong home-todo-proj" data-testid="home-know-more" href="/messages" onClick={去了}>还有 {数据.还有} 条，去消息看</Link>}

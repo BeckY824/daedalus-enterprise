@@ -4,6 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button, Pagination, Skeleton, Space } from "antd";
+import { LinkPending } from "@/components/NavProgress";
 import FilterSelect from "@/components/FilterSelect";
 import SideDrawer from "@/components/kit/SideDrawer";
 import { beijingDay } from "@/lib/business-clock";
@@ -54,16 +55,16 @@ export default function CreditList({ 取 }: { 取: () => Promise<归属名单结
           <span className="muted">还没有</span>
         ) : (
           <>
-            <Space size={8} wrap style={{ marginBottom: 8 }}>
-              <FilterSelect aria-label="哪一种" placeholder="全部种类" allowClear style={{ width: 140 }} value={种类} onChange={选(set种类)} options={选项([...new Set(全.map((r) => r.种类))])} />
-              <FilterSelect aria-label="归谁" placeholder="归谁" allowClear popupMatchSelectWidth={false} style={{ width: 160 }} value={给} onChange={选(set给)} options={人们} />
-              <FilterSelect aria-label="月份" placeholder="全部月份" allowClear style={{ width: 130 }} value={月} onChange={选(set月)} options={选项([...new Set(全.map((r) => 日(r).slice(0, 7)))].sort().reverse())} />
+            <Space size={8} wrap className="chan-credit-filters">
+              <FilterSelect aria-label="哪一种" placeholder="全部种类" allowClear className="chan-credit-kind" value={种类} onChange={选(set种类)} options={选项([...new Set(全.map((r) => r.种类))])} />
+              <FilterSelect aria-label="归谁" placeholder="归谁" allowClear popupMatchSelectWidth={false} className="chan-credit-who" value={给} onChange={选(set给)} options={人们} />
+              <FilterSelect aria-label="月份" placeholder="全部月份" allowClear className="chan-credit-month" value={月} onChange={选(set月)} options={选项([...new Set(全.map((r) => 日(r).slice(0, 7)))].sort().reverse())} />
             </Space>
             {!中.length && <div className="muted">没有符合筛选的</div>}
             {中.slice((页 - 1) * 每页, 页 * 每页).map((r) => (
-              <div key={r.键} data-credit-row style={{ padding: "8px 0", borderBottom: "1px solid var(--border)", overflowWrap: "anywhere" }}>
+              <div key={r.键} data-credit-row className="chan-credit-row">
                 <div>
-                  {r.customerId ? <Link href={`/customers/${r.customerId}`}>{r.客户名}</Link> : <span className="muted">你看不到这位客户</span>}
+                  {r.customerId ? <Link href={`/customers/${r.customerId}`}>{r.客户名}<LinkPending /></Link> : <span className="muted">你看不到这位客户</span>}
                   {r.customerId && <> · {r.项目名 ?? "—"}</>}
                   {r.金额 && r.种类 === "渠道提成" && <> · <span className="nowrap">{合计文字(r.金额.map((x) => ({ 币种: x.币种, 合计: x.数 })))}</span></>}
                 </div>
@@ -74,7 +75,7 @@ export default function CreditList({ 取 }: { 取: () => Promise<归属名单结
                 </div>
               </div>
             ))}
-            {中.length > 每页 && <Pagination size="small" current={页} pageSize={每页} total={中.length} onChange={set页} showSizeChanger={false} style={{ marginTop: 8 }} />}
+            {中.length > 每页 && <Pagination size="small" current={页} pageSize={每页} total={中.length} onChange={set页} showSizeChanger={false} className="chan-credit-page" />}
           </>
         )}
       </SideDrawer>

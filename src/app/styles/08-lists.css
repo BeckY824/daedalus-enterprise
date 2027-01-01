@@ -161,13 +161,20 @@
 .chan-bal { margin: 4px 0 12px; }
 .chan-bal-nums { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-bottom: 8px; }
 .chan-bal-name { font-size: var(--fs-note); }
-.chan-bal-num { font-size: 20px; font-weight: 600; }
+.chan-bal-num { font-size: var(--fs-title); font-weight: var(--fw-strong); }
 .chan-bal-low { color: var(--danger); }
 .chan-bal-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .chan-bal-input { width: 120px; }
 .chan-bal-cell { display: block; }
 .chan-bal-tag { margin-inline: 6px 0; }
 .chan-num { font-variant-numeric: tabular-nums; }
+/* 渠道归属名单（CreditList.tsx） */
+.chan-credit-filters { margin-bottom: 8px; }
+.chan-credit-kind { width: 140px; }
+.chan-credit-who { width: 160px; }
+.chan-credit-month { width: 130px; }
+.chan-credit-row { padding: 8px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.chan-credit-page { margin-top: 8px; }
 /* 选渠道弹层顶上的「常用」（T-0252 / T-0280）：本人最近用过的前 3 个，点一下就选上；无框、浅底小胶囊，一行、放不下省略号 */
 .chan-recent { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); min-width: 0; }
 .chan-recent-t { flex: none; color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }
