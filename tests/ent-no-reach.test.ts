@@ -947,6 +947,36 @@ describe("记沟通时勾「没联系上」", () => {
       }
       expect({ 勾: 首.get(a.id)?.toISOString(), 没勾: 首.get(没.id)?.toISOString() }).toEqual({ 勾: 实, 没勾: 没实 });
     });
+    it("关开接收以后发的头两次提醒，写的时刻等于实际收走", async () => {
+      await 停表开({});
+      钟("10:05");
+      const a = await 建线索(甲, { createdAt: 建时() });
+      await 记("项目页", a); await 补录音();
+      vi.setSystemTime(天("10:10")); await 存停表设置(甲.id, { 接收: false }, 天("10:10"));
+      vi.setSystemTime(天("11:10")); await 存停表设置(甲.id, { 接收: true }, 天("11:10"));
+      let 实 = "";
+      for (let m = 12; m < 170 && !实; m++) {
+        const t = new Date(天("11:00").getTime() + m * 60_000); vi.setSystemTime(t); await 超时转扫一遍(t);
+        if ((await prisma.project.findUnique({ where: { id: a.id } }))!.ownerId !== 甲.id) 实 = new Date(t.getTime() + 8 * 3600_000).toISOString().slice(11, 16);
+      }
+      const 文 = (await prisma.entNotice.findMany({ where: { userId: 甲.id, kind: 超时通知种类 }, orderBy: { createdAt: "asc" } })).map((n) => `${new Date(n.createdAt.getTime() + 8 * 3600_000).toISOString().slice(11, 16)} 发，写 ${n.body.match(/(?:最晚|请在) ([^记前]*)/)?.[1]?.trim()}`);
+      expect({ 实, 文 }).toEqual({ 实, 文: 文.map((x) => x.replace(/\d\d:\d\d$/, 实)) });
+    });
+    it("约了回复时间的：关开接收以后发的提醒，写的时刻也等于实际收走", async () => {
+      await 停表开({});
+      钟("10:05");
+      const a = await 建线索(甲, { createdAt: 建时(), replyEndAt: 天("10:30") });
+      await 记("项目页", a); await 补录音();
+      vi.setSystemTime(天("10:10")); await 存停表设置(甲.id, { 接收: false }, 天("10:10"));
+      vi.setSystemTime(天("11:10")); await 存停表设置(甲.id, { 接收: true }, 天("11:10"));
+      let 实 = "";
+      for (let m = 12; m < 170 && !实; m++) {
+        const t = new Date(天("11:00").getTime() + m * 60_000); vi.setSystemTime(t); await 超时转扫一遍(t);
+        if ((await prisma.project.findUnique({ where: { id: a.id } }))!.ownerId !== 甲.id) 实 = new Date(t.getTime() + 8 * 3600_000).toISOString().slice(11, 16);
+      }
+      const 文 = (await prisma.entNotice.findMany({ where: { userId: 甲.id, kind: 超时通知种类 }, orderBy: { createdAt: "asc" } })).map((n) => `${new Date(n.createdAt.getTime() + 8 * 3600_000).toISOString().slice(11, 16)} 发，写 ${n.body.match(/(?:最晚|请在) ([^记前]*)/)?.[1]?.trim()}`);
+      expect({ 实, 文 }).toEqual({ 实, 文: 文.map((x) => x.replace(/\d\d:\d\d$/, 实)) });
+    });
     it("第一次提醒以后才关开接收：首页、倒计时、实际收走三处同一刻（T-1815）", async () => {
       await 停表开({});
       钟("10:05");
