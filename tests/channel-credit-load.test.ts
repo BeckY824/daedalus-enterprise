@@ -72,6 +72,12 @@ describe("归属名单取数", () => {
     expect(行.filter((r) => r.种类 === "贡献奖")).toHaveLength(1);
   });
 
+  it("没填成交金额（库里是 0）：出一行，金额是空的，不写 0", async () => {
+    const k = await 客户(await 渠道("编造渠道甲", "甲"));
+    await 成交(k.id, 20, 0);
+    expect((await 取()).filter((r) => r.种类 === "渠道提成").map((r) => r.金额)).toEqual([[]]);
+  });
+
   it("渠道当时没有负责人：写由部门分配", async () => {
     const k = await 客户({ id: (await 渠道("编造无人渠道", "甲")).id, channelOwnerId: null });
     await 成交(k.id, 20);
