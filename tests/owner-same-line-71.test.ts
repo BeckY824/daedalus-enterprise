@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { saveCustomer } from "@/actions/customer-actions";
-import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
+import { 建档向导, 建档只建客户 } from "@/actions/project-create-actions";
 import { 设新建限角色 } from "@/app/(app)/settings/create-roles-actions";
 import { setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";

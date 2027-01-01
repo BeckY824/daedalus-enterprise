@@ -7,7 +7,7 @@ import type { 已传凭证 } from "@/components/InvalidProofUpload";
 import { 凭证无效话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-texts";
 import { useReasonGate } from "@/components/ReasonWriteGate";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 线索代判Action } from "./actions";
+import { 线索代判Action } from "@/actions/project-verify-actions";
 import { ProxyJudgeButtons, 代判无效标题, 无效原因写好, type 代判资格 } from "./ProxyJudgeParts";
 
 export type 代判区 = 代判资格 & { 原因选项: string[]; 原因字数上限: number | null; 能传凭证: boolean };

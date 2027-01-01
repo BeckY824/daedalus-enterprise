@@ -25,7 +25,7 @@ import { 分给你通知 } from "@/lib/enterprise/notice-sources";
 import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 import { assignSalesOwner, patchCustomer, saveCustomer } from "@/actions/customer-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 无负责人占位邮箱 } from "@/lib/pool";

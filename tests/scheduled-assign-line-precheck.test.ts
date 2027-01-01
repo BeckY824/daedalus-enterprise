@@ -17,7 +17,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
-import { 建档向导 } from "@/app/(app)/projects/actions";
+import { 建档向导 } from "@/actions/project-create-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

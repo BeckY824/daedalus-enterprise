@@ -18,7 +18,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { 确认重复咨询, 向导查号码 } from "@/actions/number-actions";
 import { 北京时刻话 } from "@/lib/biz-core/cn-workday";
 

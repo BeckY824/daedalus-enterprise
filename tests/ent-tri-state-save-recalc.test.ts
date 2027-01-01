@@ -660,8 +660,8 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
   /** 写沟通的那段跑在调用方事务里（或是通用表映射）：调用方这些函数里要调。线索建项目另有导入、启动时一次性转项目两个调用方，都是整批、夜扫补 */
   const 调用方接: Record<string, string[]> = {
     "lib/flows/project-follow.ts#记项目沟通": ["actions/project-followup-actions.ts#记项目沟通Action"],
-    "lib/project/wizard.ts#向导接着建": ["app/(app)/projects/actions.ts#建档向导"],
-    "lib/project/wizard.ts#只建客户接着建": ["app/(app)/projects/actions.ts#只建客户写"],
+    "lib/project/wizard.ts#向导接着建": ["actions/project-create-actions.ts#建档向导"],
+    "lib/project/wizard.ts#只建客户接着建": ["actions/project-create-actions.ts#只建客户写"],
     "lib/project/from-lead.ts#线索建项目": ["actions/lead-actions.ts#转项目之后"],
     "lib/enterprise/soft-delete.ts#表": ["lib/enterprise/soft-delete.ts#恢复后续"],
     "lib/enterprise/dedupe-claim.ts#查重领取记沟通": ["app/(app)/customers/pool-actions.ts#查重领取"],

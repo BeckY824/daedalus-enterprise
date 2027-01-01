@@ -26,7 +26,7 @@ import { 短沟通话of, 未计入of } from "@/lib/biz-core/tri-state-quota";
 import { saveLead } from "@/actions/lead-actions";
 import { 卡写记号, 画像卡撤了, 删卡记号, 第二笔, 状态记录, 本次卡号, 留痕带号, 撤键, 认卡号 } from "@/lib/biz-core/ai-card-once";
 import { 改期结果, 下一步样, 确认过的卡, 卡记多久, 记下确认过, 凭据对应卡, 凭据键, 放掉凭据, 查看直达 } from "@/lib/flows/ai-card-seen";
-import { 建档向导 } from "../projects/actions";
+import { 建档向导 } from "@/actions/project-create-actions";
 import { 给客户建项目, type 给客户建项目输入 } from "@/actions/customer-project-actions";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 客户名查重, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";

@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "cold-card", setup(b) {
   stub(/components\/NavProgress$/, "export const LinkPending=()=>null;export const useNavProgress=()=>({start(){},done(){}});");
   stub(/components\/DictSelect$/, "export default function D({onChange,options,'aria-label':l}){return <button aria-label={l} onClick={()=>onChange(options[0])}>选原因</button>}");
   stub(/^\.\/cold-choice-actions$/, 补全动作桩("src/app/(app)/projects/cold-choice-actions.ts", "export const 冷项目三选一=async(...a)=>{(window.__调||=[]).push(a);return window.__回};"));
-  stub(/project-member-actions$|project-rule-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目放回额度预告=async()=>({录音:1});"));
+  stub(/project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目放回额度预告=async()=>({录音:1});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

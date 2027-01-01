@@ -6,6 +6,7 @@ import { 登记页面动作 } from "@/lib/biz-core/page-acts";
 
 const 过程 = () => import("@/actions/project-process-actions");
 const 项目 = () => import("@/app/(app)/projects/actions");
+const 验证 = () => import("@/actions/project-verify-actions");
 const 画像 = () => import("@/actions/project-profile-actions");
 const 沟通 = () => import("@/actions/project-followup-actions");
 const 客户页 = () => import("@/actions/customer-detail-actions");
@@ -19,11 +20,11 @@ type 动作们 = {
   改项目画像Action: Awaited<ReturnType<typeof 画像>>["改项目画像Action"];
   改项目节点: Awaited<ReturnType<typeof 项目>>["改项目节点"];
   终止项目进程: Awaited<ReturnType<typeof 项目>>["终止项目进程"];
-  线索初判Action: Awaited<ReturnType<typeof 项目>>["线索初判Action"];
-  市场复核Action: Awaited<ReturnType<typeof 项目>>["市场复核Action"];
-  销售终验Action: Awaited<ReturnType<typeof 项目>>["销售终验Action"];
-  总管理终判Action: Awaited<ReturnType<typeof 项目>>["总管理终判Action"];
-  销售认领Action: Awaited<ReturnType<typeof 项目>>["销售认领Action"];
+  线索初判Action: Awaited<ReturnType<typeof 验证>>["线索初判Action"];
+  市场复核Action: Awaited<ReturnType<typeof 验证>>["市场复核Action"];
+  销售终验Action: Awaited<ReturnType<typeof 验证>>["销售终验Action"];
+  总管理终判Action: Awaited<ReturnType<typeof 验证>>["总管理终判Action"];
+  销售认领Action: Awaited<ReturnType<typeof 验证>>["销售认领Action"];
   记项目沟通Action: Awaited<ReturnType<typeof 沟通>>["记项目沟通Action"];
   saveFollowUp: Awaited<ReturnType<typeof 客户页>>["saveFollowUp"];
   saveCustomer: Awaited<ReturnType<typeof 客户>>["saveCustomer"];
@@ -45,11 +46,11 @@ declare module "@/lib/biz-core/page-acts" {
   改项目画像Action: async (...a) => (await 画像()).改项目画像Action(...a),
   改项目节点: async (...a) => (await 项目()).改项目节点(...a),
   终止项目进程: async (...a) => (await 项目()).终止项目进程(...a),
-  线索初判Action: async (...a) => (await 项目()).线索初判Action(...a),
-  市场复核Action: async (...a) => (await 项目()).市场复核Action(...a),
-  销售终验Action: async (...a) => (await 项目()).销售终验Action(...a),
-  总管理终判Action: async (...a) => (await 项目()).总管理终判Action(...a),
-  销售认领Action: async (...a) => (await 项目()).销售认领Action(...a),
+  线索初判Action: async (...a) => (await 验证()).线索初判Action(...a),
+  市场复核Action: async (...a) => (await 验证()).市场复核Action(...a),
+  销售终验Action: async (...a) => (await 验证()).销售终验Action(...a),
+  总管理终判Action: async (...a) => (await 验证()).总管理终判Action(...a),
+  销售认领Action: async (...a) => (await 验证()).销售认领Action(...a),
   记项目沟通Action: async (...a) => (await 沟通()).记项目沟通Action(...a),
   saveFollowUp: async (...a) => (await 客户页()).saveFollowUp(...a),
   saveCustomer: async (...a) => (await 客户()).saveCustomer(...a),

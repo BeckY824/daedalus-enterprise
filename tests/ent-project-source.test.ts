@@ -30,7 +30,7 @@ import { 改项目, 项目来源不能改, 项目来源不能清空 } from "@/li
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 已立项天数, 按预计成交排, 项目沟通预填 } from "@/lib/project-core/project-fields";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { parseFollowUpDraft } from "@/actions/follow-draft-actions";
 import type { FollowUpDraft } from "@/lib/ai-draft";
 

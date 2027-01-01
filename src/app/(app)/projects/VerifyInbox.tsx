@@ -13,7 +13,7 @@ import { fmtDate, smartTime } from "@/lib/utils";
 import { 原因上限 } from "@/lib/project-core/nodes";
 import { 步叫法 as 步名 } from "@/lib/project-core/lead-verify-words";
 import ProxyJudgeRow, { type 代判区 } from "./ProxyJudgeRow";
-import { 市场复核Action, 总管理终判Action } from "./actions";
+import { 市场复核Action, 总管理终判Action } from "@/actions/project-verify-actions";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";

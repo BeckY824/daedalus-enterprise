@@ -25,7 +25,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { saveCustomer, patchCustomer, assignSalesOwner } from "@/actions/customer-actions";
 import { 领取 } from "@/actions/pool-claim-actions";
 import { convertLead } from "@/actions/lead-actions";
-import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
+import { 建档向导, 建档只建客户 } from "@/actions/project-create-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 执行合并 } from "@/lib/enterprise/customer-merge";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
