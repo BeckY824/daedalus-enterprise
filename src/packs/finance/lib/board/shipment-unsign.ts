@@ -7,7 +7,7 @@ import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 已签收物流状态 } from "@/lib/enterprise/dict";
-import { 包库, type 包库型 } from "@/lib/pack-db";
+import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写, 财务板块写 } from "@/lib/team-scope";
 import { 本套位置 } from "@/lib/project-core/nodes";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
@@ -18,7 +18,7 @@ import { 签前们, 没用过的, 记用过 } from "@/packs/finance/lib/board/sh
 import { 字 } from "@/packs/finance/lib/board/shipment-form";
 import { 重算发货应收在 } from "@/packs/finance/lib/board/ship-due";
 
-const prisma = 包库("财务");
+const prisma = 包库带原始("财务");
 
 export const 撤签话 = {
   谁能撤: "只有项目现在的负责人或系统管理员能撤已签收",
