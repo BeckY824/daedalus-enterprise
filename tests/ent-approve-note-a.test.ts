@@ -117,9 +117,7 @@ describe("项目合并", () => {
 });
 
 describe("删除申请", () => {
-  let 管: 人;
   beforeEach(async () => {
-    管 = await 造人("adm", "管理员某", "ADMIN", "ops");
     await 写能力开关(能力表.删除申请, true); await 载入能力开关(); 忘掉企业版范围();
   });
   const 造申请 = async (名: string) => {
@@ -128,7 +126,7 @@ describe("删除申请", () => {
     if (!r.ok || !r.成的.length) throw new Error(JSON.stringify(r));
     return (await raw.entDeleteRequest.findFirstOrThrow({ where: { targetId: c.id } })).id;
   };
-  const 批 = (ids: string[], 附言?: string, u = 管) => 以(u, () => 同意删除(ids, 附言));
+  const 批 = (ids: string[], 附言?: string, u = 总管) => 以(u, () => 同意删除(ids, 附言));
   const 记录们 = async () => (await raw.auditLog.findMany({ where: { action: "delete", summary: { startsWith: "同意 " } } })).map((a) => JSON.parse(a.detail ?? "{}"));
 
   it("删除：附一句，批量每条都带上，通知末尾有，号码打码", async () => {
