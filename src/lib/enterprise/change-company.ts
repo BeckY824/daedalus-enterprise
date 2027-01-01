@@ -6,6 +6,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { requireUser } from "@/lib/auth";
 import { 看全部, 读的我 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
 import { 号键 } from "@/lib/phone";
 import { 验号码 } from "@/lib/enterprise/contact-format";
@@ -51,7 +52,7 @@ export async function 核换公司(
   // 只收紧：别人名下（含公海）带这个号的客户照拦，本人点过「不是」的除外
   const 撞ids = (await 看全部(() => 全公司查号(prisma, 号.类型, 号.值, 号.键))).filter((id) => id !== 原客户id);
   const 别人的 = 撞ids.length
-    ? (await 看全部(() => prisma.customer.findMany({ where: { id: { in: 撞ids } }, select: { id: true, salesOwnerId: true } }))).filter((c) => c.salesOwnerId !== me.id).map((c) => c.id)
+    ? (await 看全部(() => 分段查(撞ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } })))).filter((c) => c.salesOwnerId !== me.id).map((c) => c.id)
     : [];
   const 点过 = await 点过不是的客户(prisma, me.id, 别人的, 号.值);
   const 剩 = 别人的.filter((id) => !点过.has(id));

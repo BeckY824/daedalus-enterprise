@@ -130,7 +130,7 @@ function 输入(补: Partial<只建客户输入> = {}, 名 = "新东家"): 只�
       企业号码: { 类型: "手机号", 值: 号 },
     },
     联系人: { name: "张三", position: "总监", phone: 号 },
-    跟进: { type: "PHONE", content: "换了东家，约下周再聊一次需求", occurredAt: "" },
+    跟进: { type: "PHONE", content: "换了东家，约下周再聊一次需求", occurredAt: 此刻.toISOString() },
     换公司: { 原客户id: A },
     ...补,
   };

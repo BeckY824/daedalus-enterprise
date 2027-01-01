@@ -36,9 +36,9 @@ import { getBusiness } from "@/lib/business";
 import { 只读客户, 只读话, 看全部, 读的我 } from "@/lib/team-scope";
 import { 验号码, 号码类型叫法 } from "@/lib/enterprise/contact-format";
 import { 公海话按角色 } from "@/lib/enterprise/pool-say";
-import { 验联系人号码, 企业号码查重, 全公司查号, 撞号结论, 记号码, 联系人号码撞了, 库类型到号码类型, 一行号全公司查, type 联系人的号, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
+import { 验联系人号码, 企业号码查重, 全公司查号, 撞号结论, 记号码, 联系人号码撞了, 库类型到号码类型, type 联系人的号, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
 import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
-import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
+import { 验联系人号码们, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
 import { 登记接着建, 记已判负责人, 记会分出去, 记联系人带号, 记接着号们, 记接着联系人名们 } from "@/lib/project-core/hook";
@@ -48,6 +48,7 @@ import { 记卡记号, 记分配完, 带分配 } from "@/lib/enterprise/ai-card-
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { hasVisibleText } from "@/lib/form-validation";
+import { 别的号撞了, 记别的号行 } from "@/lib/enterprise/wizard-numbers";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint"; import { 核客户名 } from "@/lib/enterprise/customer-name-rule";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
@@ -291,7 +292,8 @@ export async function 建档向导(输入: 建档向导输入) {
       if (到点不行) return { ok: false as const, error: 到点不行 };
     }
     // 「指定分配 + 指定时间」先建在我名下、到点给 定时.接手人：业务线定好了，同样先核方向（P-转-26，11-20 审查）
-    if (有规矩("项目") && 定时?.接手人) {
+    const 企 = 有规矩("项目");
+    if (企 && 定时?.接手人) {
       const 方向不符 = await 新建指定方向挡(me, await 读组织(), 定时.接手人, 好.企业?.业务线);
       if (方向不符) return { ok: false as const, error: 方向不符 };
       const 跨线 = await 新建跨线问题(me.id, 定时.接手人, 好.企业?.业务线); // 1212A-70：不跨业务线当负责人（指定时间的接手人）
@@ -326,7 +328,6 @@ export async function 建档向导(输入: 建档向导输入) {
       和第一步选了号码类型的那个号同一套；事务里再比一次（查完再写），建好后记进联系方式子表、挂在这位联系人上。
       开关关着不走：联系人的号和原来一样不查
     */
-    const 企 = 有规矩("项目");
     const 第一步 = 企 && input.客户.企业号码 ? 验号码(input.客户.企业号码.类型, input.客户.企业号码.值) : null;
     const 联号 = 企 ? 验联系人号码(好.联系人, 第一步?.ok ? 第一步 : null) : [];
     if ("error" in 联号) return { ok: false as const, error: 联号.error };
@@ -506,26 +507,6 @@ async function 并号码行(行们: 向导联系人["号码们"], 联号: 联系
   if (联号.length + 别的.length + 第一行另算 > 每人最多号码) return { error: `一位联系人最多记 ${每人最多号码} 个号码` };
   return { 别的, 有: 验.行们.length > 0 };
 }
-/**
- * 别的类型的号（座机、WhatsApp、传真、Telegram、自定的）也全公司查重（11-17）：座机、WhatsApp 和手机共用号键，
- * 撞了客户电话、联系人、子表里的同号都算；在用的撞了说首条那位（同第一行号码的提示）。没撞回 null
- */
-async function 别的号撞了(行们: readonly 验好的行[], 我: string): Promise<string | null> {
-  if (!行们.length) return null;
-  const 表 = await 号码种类表();
-  for (const 行 of 行们) {
-    const ids = await 一行号全公司查(prisma, 行);
-    const 论 = ids.length && !(await 撞的都点过否(prisma, 我, ids, 行.value)) ? await 撞号结论(prisma, ids, 我, await 读的我(defaultClient), 行.value) : null;
-    if (论 && 论.状态 !== "首次录入") return `联系人${种类叫法(表, 行.kind)}：${await 公海话按角色(论.提示, { id: 我 }, { 类型: 行.kind, 值: 行.value, 键: 行.numberKey })}`;
-  }
-  return null;
-}
-async function 记别的号行(tx: Prisma.TransactionClient, customerId: string, contactId: string | null, 行们: readonly 验好的行[]) {
-  for (const 行 of 行们) {
-    await tx.contactMethod.create({ data: { customerId, contactId, kind: 行.kind, value: 行.value, numberKey: 行.numberKey, formatStatus: "ok", region: 行.region } });
-  }
-}
-
 async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输入: 只建客户输入) {
   const 企 = 有规矩("项目");
   let 客户 = 输入.客户;
