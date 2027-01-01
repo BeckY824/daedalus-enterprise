@@ -137,7 +137,6 @@ const 可引装配表的页面 = [
   "src/actions/finance-people-actions.ts", // 财务指定人的动作从 settings/org-actions.ts 搬来（T-1798）
   "src/actions/notice-actions.ts",
   "src/actions/project-settle-actions.ts", // 结算动作从 projects/actions.ts 搬来（T-1798）
-  "src/actions/project-followup-actions.ts", // 记项目沟通三个动作从 projects/actions.ts 搬来（T-1798）
   "src/app/(app)/customers/CustomerForm.tsx",
   "src/app/(app)/customers/[id]/CustomerDetail.tsx",
   "src/app/(app)/customers/[id]/actions.ts",

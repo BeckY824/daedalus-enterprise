@@ -20,10 +20,11 @@ import { 记回款 } from "@/packs/finance/ui/projects/payment-actions";
 import { 建发票Action, 确认回款Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { 需要发货动作 } from "@/packs/finance/ui/projects/id/finance/shipment-actions";
 import { resetDb } from "./reset";
+import { 北京日 } from "./helpers/beijing-date";
 
 const 停 = (v: string) => void (process.env.CRM_PACKS_PAUSED = v);
 let 渠 = "";
-const 投 = () => addChannelInvest({ channelId: 渠, amount: 100, date: new Date(1_700_000_000_000).toISOString().slice(0, 10) });
+const 投 = () => addChannelInvest({ channelId: 渠, amount: 100, date: 北京日(1_700_000_000_000) });
 const 数 = async () => [await prisma.channel.findMany({ select: { name: true, active: true } }), await prisma.entChannelMain.count(), await prisma.entChannelInvest.count(), await prisma.setting.findMany({ select: { key: true, value: true } })];
 
 beforeAll(async () => {

@@ -5,7 +5,7 @@ import { getBusiness } from "@/lib/business";
 import { 项目模式没开提示 } from "@/lib/business-tab-name";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/biz-core/follow-needs-project";
 import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec";
-import { 记到别家挡 } from "@/app/(app)/customers/[id]/follow-other-customer";
+import { 记到别家挡 } from "@/lib/flows/follow-other-customer";
 import { 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { 留记of } from "@/lib/project/next-step-clash";
 import { 撞上话 } from "@/lib/project/next-step-clash-note";
