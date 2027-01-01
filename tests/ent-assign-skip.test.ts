@@ -217,11 +217,11 @@ describe("连库", () => {
     await 存本人接收(甲, { 接收: false });
     await 分几条(2);
     expect(await 甲日常()).toBe(1);
-    await 分几条(1);
     const p = await 建项目();
     const 前 = await 甲日常();
     const r = await 分(p);
     const 后 = await 甲日常();
+    expect(后).toBe(前 + 1);
     expect(await 撤(p, r)).toEqual({ ok: true });
     expect(await 甲日常()).toBe(前);
     expect((await 撤(p, r)).ok).toBe(false);
