@@ -583,10 +583,45 @@ describe("记沟通时勾「没联系上」", () => {
       it("第二次再勾：存上、不再加，说已经多给过 1 次；到点时刻不变", async () => {
         const a = await 起();
         await 记(路, a);
+        await prisma.attachment.create({ data: { followUpId: (await 行们())[0].followUpId, name: "通话.m4a", mime: "audio/mp4", size: 1, sha256: "x", userId: 甲.id } });
         钟("10:40");
         expect(await 记(路, a, { content: "又打了一次还是没有人接听" })).toMatchObject({ ok: true, 没顺延: "已经多给过 1 次半小时，这次记了也不再加" });
         expect((await 行们()).map((x) => [x.deferred, x.callbackAt])).toEqual([[true, 天("11:30")], [false, 天("11:30")]]);
         expect(await prisma.followUp.count()).toBe(2);
+      });
+      it("附件没传上不算用掉：过了补凭据的几分钟再勾并附截图，这次给半小时", async () => {
+        const a = await 起();
+        await 记(路, a);
+        钟("10:08");
+        expect((await 读没联系上(甲.id, a.id))?.已用, "还在补凭据的几分钟里").toBe(1);
+        钟("10:40");
+        expect((await 读没联系上(甲.id, a.id))?.已用).toBe(0);
+        expect(await 记(路, a, { 凭据: "图片", content: "又打了一次还是没有人接听" })).toMatchObject({ ok: true, 多给到: 天("12:00").toISOString() });
+        expect((await 行们()).at(-1)).toMatchObject({ deferred: true, callbackAt: 天("11:30") });
+      });
+      for (const 凭 of ["附件", "录音"] as const) {
+        it(`第一条有凭据（${凭}），过几分钟再勾：不给第二次`, async () => {
+          const a = await 起();
+          await 记(路, a);
+          const { followUpId } = (await 行们())[0];
+          if (凭 === "附件") await prisma.attachment.create({ data: { followUpId, name: "截图.png", mime: "image/png", size: 1, sha256: "x", userId: 甲.id } });
+          else await prisma.entCoachRecording.create({ data: { followUpId, purpose: "沟通", projectId: a.id, authorId: 甲.id, sourceKind: "上传" } });
+          钟("10:40");
+          expect((await 读没联系上(甲.id, a.id))?.已用).toBe(1);
+          expect(await 记(路, a, { 凭据: "图片", content: "又打了一次还是没有人接听" })).toMatchObject({ ok: true, 没顺延: "已经多给过 1 次半小时，这次记了也不再加" });
+        });
+      }
+      it("提醒发过以后删掉附件再勾：不给第二次", async () => {
+        const a = await 起();
+        await 记(路, a);
+        const { followUpId } = (await 行们())[0];
+        const 件 = await prisma.attachment.create({ data: { followUpId, name: "截图.png", mime: "image/png", size: 1, sha256: "x", userId: 甲.id } });
+        for (const t of ["10:30", "11:00", "11:30"]) await 超时转扫一遍(天(t));
+        expect((await 行们())[0].remindedAt).toEqual(天("11:30"));
+        await prisma.attachment.delete({ where: { id: 件.id } });
+        钟("11:40");
+        expect((await 读没联系上(甲.id, a.id))?.已用).toBe(1);
+        expect(await 记(路, a, { 凭据: "图片", content: "又打了一次还是没有人接听" })).toMatchObject({ ok: true, 没顺延: "已经多给过 1 次半小时，这次记了也不再加" });
       });
       it("附了通话记录没说接没接通：不存；选了再存只记一条；两个都说按没接通", async () => {
         const a = await 起();
