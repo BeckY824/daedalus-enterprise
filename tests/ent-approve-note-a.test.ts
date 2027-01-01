@@ -1,0 +1,77 @@
+/**
+ * T-1853 乙二甲：历史划转、项目合并、删除申请，通过时可附一句。不写 = 和原来一字不差。时钟由测试注入。
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const 罐 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 罐.user }));
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
+
+import { defaultClient as raw } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 字典of } from "@/lib/project/nodes";
+import { 发起划转 } from "@/lib/enterprise/legacy-transfer";
+import { 批准划转申请 } from "@/app/(app)/projects/legacy-actions";
+
+type 人 = typeof 罐.user;
+let 总管: 人, 上级: 人, 乙: 人, 丙: 人;
+const 字典 = 字典of(true);
+const T0 = new Date(1_700_020_000_000);
+const 号 = "138" + "0000" + "1234"; // 编造号段
+const 长话 = "长".repeat(101);
+
+async function 造人(key: string, name: string, role: string, bizRole: string, managerId?: string): Promise<人> {
+  const u = await raw.user.create({ data: { email: `${key}@x`, name, title: "", role, password: "x" } });
+  await raw.entMember.create({ data: { userId: u.id, bizRole, managerId: managerId ?? null } });
+  return { id: u.id, name, email: `${key}@x`, role, title: "", avatar: null };
+}
+const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { 罐.user = { ...u }; return 以谁的身份(u.id, fn); };
+const 最新通知 = (userId: string, kind: string) => raw.entNotice.findFirst({ where: { userId, kind }, orderBy: { createdAt: "desc" } });
+const 记录 = async (action: string) => JSON.parse((await raw.auditLog.findFirstOrThrow({ where: { action } })).detail ?? "{}");
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  总管 = await 造人("dir", "总管某", "ADMIN", "director");
+  上级 = await 造人("mgr", "上级某", "MANAGER", "sales_mgr", 总管.id);
+  乙 = await 造人("yi", "销售乙", "SALES", "sales", 上级.id);
+  丙 = await 造人("bing", "销售丙", "SALES", "sales", 上级.id);
+});
+afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
+
+describe("历史划转", () => {
+  const 造申请 = async () => {
+    const c = await raw.customer.create({ data: { name: "留存客户", phone: "", salesOwnerId: 乙.id } });
+    const p = await raw.project.create({ data: { name: "留存项目", customerId: c.id, ownerId: 乙.id, creatorId: 乙.id, legacyAt: T0 } });
+    const r = await 以(乙, async () => 发起划转(乙, await 权限组织(), p.id, { phase: "订单", node: 字典.节点们.订单[0] }, "搬迁时已在这一步", 字典, T0));
+    if (!r.ok) throw new Error(r.error);
+    return (await raw.entLegacyTransfer.findFirstOrThrow({ where: { projectId: p.id } })).id;
+  };
+  const 批 = (id: string, 附言?: string, u = 上级) => 以(u, () => 批准划转申请(id, 附言));
+
+  it("划转：附一句，进操作记录和通知末尾，号码打码", async () => {
+    expect(await 批(await 造申请(), ` 核过了 ${号} `)).toEqual({ ok: true });
+    expect(await 记录("legacy-transfer-approve")).toMatchObject({ 附言: `核过了 ${号}` });
+    const body = (await 最新通知(乙.id, "划转审核"))!.body;
+    expect(body).toContain("批准了，项目已划到新的进程。 附言：核过了 ");
+    expect(body).not.toContain(号);
+  });
+  it("划转：不写照旧；超过 100 字拒、状态不变；没权限的人先报权限", async () => {
+    const id = await 造申请();
+    expect(await 批(id, 长话)).toEqual({ ok: false, error: "附的话最多 100 字" });
+    const 越权 = await 批(id, 长话, 丙);
+    expect(越权.ok).toBe(false);
+    expect(越权).not.toEqual({ ok: false, error: "附的话最多 100 字" });
+    expect((await raw.entLegacyTransfer.findUniqueOrThrow({ where: { id } })).status).toBe("待审核");
+    expect(await 批(id, "  ")).toEqual({ ok: true });
+    expect(await 记录("legacy-transfer-approve")).not.toHaveProperty("附言");
+    expect((await 最新通知(乙.id, "划转审核"))!.body).toBe("上级某 批准了，项目已划到新的进程。");
+  });
+});
