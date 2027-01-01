@@ -26,7 +26,7 @@ const 整理 = async (稿: string) => {
   return r;
 };
 const 存 = async (content: string, 卡号?: string) => {
-  const r = await saveFollowUp({ customerId: 客, type: "PHONE", title: "", content, status: "已完成", occurredAt: new Date().toISOString(), 卡号 });
+  const r = await saveFollowUp({ customerId: 客, type: "PHONE", title: "", content, status: "已完成", occurredAt: new Date(1_700_020_000_000).toISOString(), 卡号 });
   expect(r).toMatchObject({ ok: true });
 };
 

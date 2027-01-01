@@ -613,7 +613,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     let 撞了 = false;
     撞车.读完后 = async () => {
       撞了 = true;
-      await prisma.entHandover.update({ where: { id: h.id }, data: { status: "已确认", doneById: 接手.id, doneAt: new Date() } });
+      await prisma.entHandover.update({ where: { id: h.id }, data: { status: "已确认", doneById: 接手.id, doneAt: vi.getMockedSystemTime()! } });
     };
     expect(await 过了(h, 7 * 天 + 60_000)).toBe(0);
     expect(撞了).toBe(true);
