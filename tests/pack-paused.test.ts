@@ -8,7 +8,12 @@ vi.hoisted(() => void (process.env.CRM_PACKS_PAUSED = "财务"));
 
 import { defaultClient, prisma } from "@/lib/prisma";
 import { 包停了, 停着的, 读没装 } from "@/lib/packs-off";
-import { 停用挡, 停用话, 停用表 } from "@/lib/packs-paused";
+import { 停用挡, 停用话, 停用表, 搬归属 } from "@/lib/packs-paused";
+import { 进公海关主题 } from "@/lib/project/pool-owner";
+import { 离职转给接手人 } from "@/lib/offboard-move";
+import { 整理一轮, 转写一轮 } from "@/lib/enterprise/recording/rec-jobs";
+import { 清理一轮 } from "@/lib/enterprise/recording/rec-housekeep";
+import { 夜间任务在 } from "../src/packs/assembly";
 import { register } from "../src/instrumentation";
 import { resetDb } from "./reset";
 
@@ -139,5 +144,59 @@ describe("又打开、没装、写错", () => {
     await register().catch(() => {});
     expect(记.mock.calls.map((c) => String(c[0]))).toContain("停用清单里有不认得的包：财物");
     记.mockRestore();
+  });
+});
+
+describe("底座顺带搬归属：放行段只放 update / updateMany", () => {
+  it("停教练、渠道：段里改归属照常成，段外、新建、删除仍拒", async () => {
+    停("");
+    const 渠 = (await prisma.channel.create({ data: { name: "编的渠道", channelOwnerId: 人 } })).id;
+    停("教练,渠道");
+    const 改 = () => prisma.channel.updateMany({ where: { id: 渠 }, data: { channelOwnerId: 人 } });
+    await expect(改()).rejects.toThrow(停用话("渠道"));
+    await expect(搬归属(改)).resolves.toEqual({ count: 1 });
+    await expect(搬归属(() => prisma.$transaction((tx) => tx.channel.update({ where: { id: 渠 }, data: { channelOwnerId: 人 } })))).resolves.toBeTruthy();
+    await expect(搬归属(() => prisma.channel.create({ data: { name: "又一个", channelOwnerId: 人 } }))).rejects.toThrow(停用话("渠道"));
+    await expect(搬归属(() => prisma.channel.deleteMany({}))).rejects.toThrow(停用话("渠道"));
+    await expect(改()).rejects.toThrow(停用话("渠道"));
+    expect(停用挡("EntCoachTopic", "create")).toBe(停用话("教练"));
+    停("");
+    await prisma.channel.delete({ where: { id: 渠 } });
+  });
+
+  it("停教练：项目进公海（关主题、收录音）照常成", async () => {
+    停("教练");
+    await expect(prisma.$transaction((tx) => 进公海关主题(tx, [项], 人, 时刻))).resolves.toBeUndefined();
+  });
+
+  it("停渠道：离职移交照常成", async () => {
+    停("");
+    const 接 = (await prisma.user.create({ data: { email: "next@example.test", name: "接手测试员", password: "x" } })).id;
+    const 渠 = (await prisma.channel.create({ data: { name: "编的移交渠道", channelOwnerId: 人 } })).id;
+    const 主 = (await prisma.entChannelMain.create({ data: { name: "编的主渠道", ownerId: 人 } })).id;
+    停("渠道");
+    const 分 = { 客户: [], 待办: [], 计划: [], 线索: [], 渠道: [渠], 主渠道: [主], 项目: [], 清待分配: [], 停用同事: [] };
+    await prisma.$transaction((tx) => 离职转给接手人(tx, 分 as never, 人, 接, 人, false));
+    expect((await prisma.channel.findUnique({ where: { id: 渠 } }))?.channelOwnerId).toBe(接);
+    expect((await prisma.entChannelMain.findUnique({ where: { id: 主 } }))?.ownerId).toBe(接);
+  });
+});
+
+describe("停着的包不跑定时任务", () => {
+  const 位置们 = ["回收站清理前", "到期提醒后", "一遍末尾"] as const;
+  const 名 = () => 位置们.flatMap((w) => 夜间任务在(w, () => true).map((t) => t.名));
+
+  it("停财务：财务那项跳过、别的照跑；又打开照常", () => {
+    停("财务");
+    expect(名()).toEqual(["飞书暂存清理", "飞书推送", "飞书补推"]);
+    停("");
+    expect(名()).toContain("财务提醒");
+  });
+
+  it("停教练：录音的转写、整理、清理都不动", async () => {
+    停("教练");
+    expect(await 转写一轮({ 现在: 时刻.getTime() })).toEqual({ 交: 0, 查: 0 });
+    expect(await 整理一轮({ 现在: 时刻.getTime() })).toBe(0);
+    expect((await 清理一轮({ 现在: 时刻.getTime() })).超量提醒).toBe(false);
   });
 });
