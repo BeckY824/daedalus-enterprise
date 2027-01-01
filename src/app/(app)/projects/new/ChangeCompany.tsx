@@ -43,13 +43,19 @@ export function Change换公司按钮({ 原客户id, 原客户名, 号, 带 }: {
 export function useMove换公司(键: string, 写人: (变: <T extends 人格>(人: T) => T) => void) {
   const [存, set存] = useState<(带的人 & { 键: string }) | null>(null);
   const 带人 = 存?.键 === 键 ? 存 : null;
+  const [待清, set待清] = useState<带的人 | null>(null);
+  // 号码换了：渲染时就撤掉带人，稿里带进来的那两格交给下面的 effect 清
+  if (存 && !带人) { set存(null); set待清(存); }
+  // 只清带进来、人没改过的
+  const 清 = (带的: 带的人) => 写人((人) => ({ ...人, name: 人.name === 带的.姓名 ? "" : 人.name, position: 人.position === 带的.职位 ? "" : 人.position }));
+  const 清口 = useRef(清);
+  useEffect(() => { 清口.current = 清; });
+  useEffect(() => { if (待清) 清口.current(待清); }, [待清]);
   const 撤 = () => {
     if (!存) return;
     set存(null);
-    // 只清带进来、人没改过的
-    写人((人) => ({ ...人, name: 人.name === 存.姓名 ? "" : 人.name, position: 人.position === 存.职位 ? "" : 人.position }));
+    清(存);
   };
-  useEffect(() => { if (存 && !带人) 撤(); });
   return {
     带人,
     撤,
