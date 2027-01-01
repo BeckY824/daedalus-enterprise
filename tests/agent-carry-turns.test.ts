@@ -103,3 +103,11 @@ describe("服务端重收", () => {
     expect(走一遍([{ q: "甲", a: 半 }, ...轮们(9)])[0].a.startsWith("（这一答被中途停掉了")).toBe(true);
   });
 });
+
+it("长稿写完了还说接着写：浏览器到服务端一路带全、标已完；别的问句照旧只带开头", () => {
+  const 稿 = `第一节${"写".repeat(6000)}第十五节收尾。`;
+  const 走 = (问: string) => 收带上文(挑带上文([{ q: "写十五节", a: 稿 }], 问), 问).at(-1)!;
+  expect(走("接着写")).toMatchObject({ a: 稿, 已完: true });
+  expect(走("公海多少位")).toMatchObject({ a: 稿.slice(0, 带法.近答) });
+  expect(走("公海多少位").已完).toBeUndefined();
+});

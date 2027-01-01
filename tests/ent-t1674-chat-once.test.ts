@@ -78,7 +78,7 @@ describe("同一段聊天只记一次", () => {
     const r = await 记(await 出());
     await 代某人跑(甲, () => undoProposal((r as { 撤销: Parameters<typeof undoProposal>[0] }).撤销));
     expect((await 记(await 出())).ok).toBe(true);
-    await prisma.followUp.updateMany({ data: { deletedAt: new Date() } });
+    await prisma.followUp.updateMany({ data: { deletedAt: 现在 } });
     expect((await 记(await 出())).ok).toBe(true);
   });
   it("别人记过同一段：不提示", async () => {

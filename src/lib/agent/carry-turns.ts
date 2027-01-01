@@ -3,14 +3,14 @@
  * 最近几轮照原样；更早的带「本人说过的话」，麦麦的答只留开头；整段超了按 收带上文 里的顺序减。
  * 接着写（断、长）那套还在 answer-cap.ts。
  */
-import { 找接写链, 挑上文轮, 收上文们, 收上文答, 接写上限 } from "./answer-cap";
+import { 找接写链, 挑上文轮, 收上文们, 收上文答, 写完还接着写, 接写上限 } from "./answer-cap";
 
 export const 带法 = { 近轮: 8, 近问: 1000, 近答: 1200, 早轮: 60, 早问: 600, 早答: 120, 总: 16_000 };
 const 最多轮 = 带法.近轮 + 带法.早轮;
 /** 一条伪造的超长上文先砍到这么长再做别的处理；真的一答到不了 */
 const 原文封顶 = 接写上限.答 * 3;
 
-export type 带的轮 = { q: string; a: string; 断?: true; 长?: string; 早?: true; 序?: number };
+export type 带的轮 = { q: string; a: string; 断?: true; 已完?: true; 长?: string; 早?: true; 序?: number };
 type 问答 = { q: string; a: string; 序: number };
 
 /** 长的话（粘进来的聊天记录）留头留尾：要求常写在开头或末尾 */
@@ -24,6 +24,7 @@ export function 留头尾(s: string, 限: number): string {
 export function 挑带上文(轮: readonly { q: string; a: string }[], 问: string): { q: string; a: string; 序: number }[] {
   const 带 = 挑上文轮(轮.map((x, i) => ({ q: x.q, a: x.a, 序: i + 1 })), 问, 最多轮);
   const 链 = new Set(找接写链(带, 问)?.链);
+  if (写完还接着写(带, 问, 带法.近答)) 链.add(带.length - 1); // 写完的长稿也给全，服务端好说清已经写完
   return 带.map((x, i) => {
     if (链.has(i)) return x;
     const 早 = i < 带.length - 带法.近轮;
@@ -77,7 +78,7 @@ export function 收带上文(v: readonly unknown[], 问: string): 带的轮[] {
   for (const x of 出.slice(0, -1)) if (超() && !x.早 && !x.断) 改(x, "a", 收上文答(x.a, 300));
   丢早((x) => 是闲问(x.q));
   丢早(() => true);
-  for (const x of 出) if (超() && !x.断) 改(x, "a", 收上文答(x.a, 带法.早答));
+  for (const x of 出) if (超() && !x.断 && !x.已完) 改(x, "a", 收上文答(x.a, 带法.早答));
   for (const x of 出) if (超() && !x.断) 改(x, "q", 留头尾(x.q, 200));
   return 出;
 }

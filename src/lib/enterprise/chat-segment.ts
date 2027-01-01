@@ -5,7 +5,7 @@
  * 行纹 = 原话按行取的短 hash，多带几句也认得出；段批 = 同一次出的几张卡同一个号，互相不算重复。
  */
 import { createHash, randomUUID } from "node:crypto";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { prisma } from "@/lib/prisma";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { 看全部, 看得到 } from "@/lib/team-scope";
@@ -92,14 +92,15 @@ export async function 记过话(userId: string, 料: 段料, 现在: Date = new 
   }
 }
 
+const 判重开 = () => 有规矩("麦麦");
 /** 确认写入时再判一次；不是企业版不判 */
-export const 重记话 = async (userId: string, 料: 段料, 现在?: Date) => (企业版() ? 记过话(userId, 料, 现在) : undefined);
+export const 重记话 = async (userId: string, 料: 段料, 现在?: Date) => (判重开() ? 记过话(userId, 料, 现在) : undefined);
 
 /** 出卡时给两种记沟通卡带上段号、行纹和提示 */
 export async function 带段号<T extends { kind: string }>(卡们: T[], userId: string, 原话: string | undefined, 现在: Date = new Date()): Promise<(T & 段料 & { 记过?: string })[]> {
   const 段号 = 原话 === undefined ? undefined : 段号of(原话);
   if (!段号 || !卡们.some(是沟通卡)) return 卡们;
-  const 料: 段料 = { 段号, ...(企业版() ? { 行纹: 行纹of(原话!), 段批: randomUUID() } : {}) };
+  const 料: 段料 = { 段号, ...(判重开() ? { 行纹: 行纹of(原话!), 段批: randomUUID() } : {}) };
   const 记过 = await 记过话(userId, 料, 现在);
   return 卡们.map((c) => (是沟通卡(c) ? { ...c, ...料, ...(记过 ? { 记过 } : {}) } : c));
 }
