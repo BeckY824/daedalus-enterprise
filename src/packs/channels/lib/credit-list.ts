@@ -13,7 +13,7 @@ import { 取归属名单, type 名单行 } from "./credit-load";
 export type 归属显示行 = {
   键: string;
   种类: 名单行["种类"];
-  /** 看不到这位客户时三样都是 null */
+  /** 看不到这位客户时这三样和金额都是 null */
   customerId: string | null;
   客户名: string | null;
   项目名: string | null;
@@ -58,7 +58,7 @@ export async function 读归属显示名单(me: { id: string }): Promise<归属�
         客户名: 露 ? 名(客户显名(c)) : null,
         项目名: 露 && p ? 名(p.name) : null,
         给: r.给, 给名: r.给 ? 人.get(r.给) ?? "已删除的人" : null,
-        时刻: r.时刻, 理由: r.理由, 提示: r.提示 ?? null, 要市场管理确认: r.要市场管理确认, 金额: r.金额,
+        时刻: r.时刻, 理由: r.理由, 提示: r.提示 ?? null, 要市场管理确认: r.要市场管理确认, 金额: 露 ? r.金额 : null,
       };
     });
 }
