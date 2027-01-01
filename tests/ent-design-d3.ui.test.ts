@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "d3-boundaries", setup(b) { 时间线动作桩(b)
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>\"/customers/x\";");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
   stub(/(^|\/)ContactForm$/, "export default function F(){return null}");
-  stub(/(^|\/)(TaskForm|PlanForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|LinkedCustomers|NewProjectEntry)$/, "export default function Empty(){return null}");
+  stub(/(^|\/)(TaskForm|PlanForm|ContractForm|CustomerForm|AiPanel|StarButton|CustomerPick|LinkedCustomers|NewProjectEntry)$/, "export default function Empty(){return null}");
   // 联系人每人一组经 ContactLinks 摆组头和行
   stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}<i data-testid='cl' data-readonly={p.只读?'1':'0'} hidden/>{p.children}</>}");
   stub(/(^|\/)AttachmentsPanel$/, "export default function P(p){return <div data-testid='att-panel' data-readonly={p.只读?'1':'0'} data-can-del={p.能删?'1':'0'}/>}");
@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "d3-boundaries", setup(b) { 时间线动作桩(b)
   stub(/^\.\/useCustomerResearch$/, "export function CustomerResearchCard(){return null} export function CustomerResearchTag(){return null}");
   stub(/^\.\/EntResearchCard$/, "export default function EntResearchCard(){return null}");
   stub(/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
-  stub(/board-fill-action$|\/project-actions$|project-followup-actions$|projects\/actions$/, "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true});export const 补填项目底价=async()=>({ok:true});");
+  stub(/board-fill-action$|\/project-actions$|project-followup-actions$/, "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true});export const 补填项目底价=async()=>({ok:true});");
   stub(/customer-detail-actions$|follow-pick-actions$|^\.\/actions$|actions\/task-actions$/, "export const 读同客户上一条=async()=>({ok:true,复制:false});export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false}),toggleTask=async()=>({ok:true}),deleteTask=toggleTask,deletePlan=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask,转走项目预览of=async()=>({项目数:0,项目:[]}),saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

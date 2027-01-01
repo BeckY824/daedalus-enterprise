@@ -5,7 +5,7 @@ import path from "node:path";
 import { chromium, type Browser } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "stub-actions", setup(b) {
-  b.onResolve({ filter: /\/projects\/actions$|\/ent-dict-actions$|\/nurture-hide-actions$|\/blocker-actions$|\/commission-actions$|^next\/navigation$/ }, (a) => ({ path: a.path, namespace: "fixture" }));
+  b.onResolve({ filter: /\/ent-dict-actions$|\/nurture-hide-actions$|\/blocker-actions$|\/commission-actions$|^next\/navigation$/ }, (a) => ({ path: a.path, namespace: "fixture" }));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ loader: "js", contents: `
     const 空=async()=>({ok:true});
     export const 读挪动清单=async()=>({ok:false}),确认挪动潜客培育=async()=>({ok:false}),加组员角色=空, 改组员角色=空, 加项目异常类别=空, 改项目异常类别=空, 改组织规则=空, 预览超时回收=async()=>({ok:true,项目:[]}), 存卡点默认Action=空, 存卡点角色开关Action=空, 新增原因Action=空, 改原因名Action=空, 改原因状态Action=空, 删原因Action=空, 合并原因Action=空, 改提成比例=空, 改按人提成比例=空;

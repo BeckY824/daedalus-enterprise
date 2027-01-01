@@ -29,7 +29,7 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__去=u},replace(u){window.__换=u},prefetch(){}});export const usePathname=()=>\"/customers/a\";export const useSearchParams=()=>new URLSearchParams(window.__sp||'');");
   stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,href,...p}){return <a href={href} {...p} onClick={String(p.className||'').includes('cd-pj-pill')?(e=>{e.preventDefault();window.__换=href}):undefined}/>}");
   stub(/(^|\/)TaskForm$/, "export default function T({open}){return open?<div data-testid='task-form-open'/>:null}");
-  stub(/(^|\/)(PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
+  stub(/(^|\/)(PlanForm|ContactForm|ContractForm|CustomerForm|AiPanel|StarButton|CustomerPick|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
   // 联系人组头和行经 ContactLinks 摆（D3 · 方案 A 的「⋯」在它里面）：桩照样把头和行摆出来，只是不给菜单
   // 12-02：「和另一位合成」递了什么（合成 = 能点、合成灰 = 置灰的原因）写在一只探针上；菜单本身的样子在 ent-contact-v2.ui 里钉
   stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}{p.children}{(p.合成||p.合成灰)&&<button type='button' hidden data-testid={'synth-'+p.c.id} data-gray={p.合成灰||''} onClick={()=>p.合成&&p.合成()}/>}</>}");
@@ -43,7 +43,7 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
   stub(/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:window.__更早??[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:window.__那条??null});");
   // customers/actions（RecordView 的 ../actions）和 projects/actions（ProjectDetail 的 ../actions）都是 ../actions：并成一份桩
-  stub(/board-fill-action$|\/project-actions$|project-rule-actions$|project-member-actions$|project-create-actions$|project-verify-actions$|customer-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\.\/actions$|projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", `const f=${空跑};
+  stub(/board-fill-action$|\/project-actions$|project-rule-actions$|project-member-actions$|project-create-actions$|project-verify-actions$|customer-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\.\/actions$/, 补全动作桩("src/actions/project-actions.ts", `const f=${空跑};
     export const 转走项目预览of=async()=>({项目数:0,项目:[]}),deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=f;
     export const 条线撤回转让=async(...a)=>{(window.__撤回调用||=[]).push(a);return window.__撤回结果??{ok:true}};
     export const 项目沟通须知=async()=>window.__须知??({ok:true,能记:false}),记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return {ok:true,followUpId:'f1'}};

@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "hydration", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/todo-actions$/, "export const 取首页待办=async()=>({项:[],总数:0,到期:{逾期:0,今天:0}});");
-  stub(/customers\/\[id\]\/actions$|actions\/task-actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});");
+  stub(/actions\/task-actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});");
   stub(/customer-actions$|project-followup-actions$|^\.\.\/actions$/, "export const patchCustomer=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/research-actions$/, `export const 企业客户背调=async()=>({上次:null,在跑:null,能发起:true});
     export const 背调价目=async()=>({可用:true,扣次:1,还剩:7,模拟:false,每日上限:10});

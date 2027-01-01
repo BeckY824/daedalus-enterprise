@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "reason-hit", setup(b) {
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const L=React.lazy(f);return (p)=><React.Suspense fallback={null}><L {...p}/></React.Suspense>};"); // 卡里的项目格是懒加载的，照样画出来
   stub(/components\/NavProgress$/, "export const LinkPending=()=>null;export const useNavProgress=()=>({start(){},done(){}});");
   // 服务端动作一律空跑
-  b.onResolve({ filter: /(actions|dashboard\/apply|dashboard\/candidates)$/ }, (a) => {
+  b.onResolve({ filter: /actions$/ }, (a) => {
     const 底 = a.path.startsWith("@/") ? path.resolve("src", a.path.slice(2)) : path.resolve(a.resolveDir, a.path);
     const 文 = [`${底}.ts`, `${底}.tsx`].find((f) => fs.existsSync(f));
     return 文 ? { path: 文, namespace: "fixture", pluginData: 补全动作桩(path.relative(process.cwd(), 文), "") } : undefined;

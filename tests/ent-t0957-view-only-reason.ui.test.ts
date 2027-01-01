@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "view-only", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){}});export const usePathname=()=>location.pathname;");
   stub(/components\/DataList$/, "export default function D(p){return <div data-testid='empty'>{p.空库&&p.空态.primary?p.空态.primary.label:''}</div>}");
   stub(/\/ContactForm$/, "export default function F(p){return p.open===false?null:<div data-testid='form'>表单</div>}");
-  stub(/customer-detail-actions$|\[id\]\/actions$/, "export const deleteUnassignedContact=async()=>({ok:true}),restoreContact=async()=>({ok:true});");
+  stub(/customer-detail-actions$/, "export const deleteUnassignedContact=async()=>({ok:true}),restoreContact=async()=>({ok:true});");
   stub(/\/enterprise-import-actions$/, `const n=async()=>null;const w=window;
     export const 企业版导入概况=async()=>w.概况, 取试跑报告=async()=>({状态:"preview",报告:w.报告}), 撤回一段=async()=>Array.isArray(w.撤回)?w.撤回.shift():w.撤回,
       丢掉试跑=n,正式导入一段=n,恢复一段=n,冲突列表=async()=>({总数:0,条目:[]}),定这些冲突=n,改同步=n,立即同步=n,从接口拉全量=n,切换这个来源=n,下载快照=n,

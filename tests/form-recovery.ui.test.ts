@@ -19,7 +19,6 @@ const plugin: Plugin = { name: "form-actions", setup(b) {
   stub(/^@\/actions\/customer-pick$/, "const rows=[{id:'original',name:'原客户',附注:null},{id:'new',name:'新客户',附注:null}];export const 搜客户=async()=>rows,取客户近况=async()=>null,取客户选项=async id=>rows.find(r=>r.id===id)??null;");
   stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true}),改挂靠说明=挂到客户,解除挂靠=挂到客户,换主客户=挂到客户,设为主号=挂到客户;");
   stub(/^@\/components\/DataList$/, "export default function C(){return null}");
-  stub(/^\.\.\/channels\/actions$/, "export const saveChannel=async()=>({ok:true});");
   stub(/member-admin-actions$|customer-actions$|customer-detail-actions$|customer-check-actions$|^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `
     const save=async x=>{window.__calls.push(x);if(window.__fail)throw Error('network');return {ok:true,id:'saved'}};
     export const savePlan=save,deletePlan=save,saveTask=save,saveContact=save,saveUnassignedContact=save,联系人号码先查=async()=>({ok:true,撞了:[]}),saveChannel=save,setChannelBalanceLine=save,改我的资料=save,submitPayment=save;

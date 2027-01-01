@@ -37,8 +37,6 @@ beforeAll(async () => {
     [/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}"],
     [/^next\/navigation$/, 路由],
     [/\/ContactForm$/, "export default function F(){return null}"],
-    [/\[id\]\/actions$/, "export const deleteUnassignedContact=async()=>({ok:true}),restoreContact=async()=>({ok:true});"],
-    [/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;"],
   ], `${壳头}import Contacts from '@/app/(app)/contacts/ContactsView';
     const base={phone:null,email:null,wechat:null,isPrimary:false,remark:null,updatedAt:'2026-10-01T00:00:00.000Z',未归属:false,原来:null,customerId:'c',school:null,ownerName:'甲',ownerId:'a',ownerEmail:'a'};
     const rows=Array.from({length:30},(_,i)=>({...base,id:'k'+i,name:'联系人'+String(i+1).padStart(2,'0'),position:i<25?'采购':'财务',customerName:'某某公司'}));
@@ -46,7 +44,6 @@ beforeAll(async () => {
   包.渠道 = await 打包("keep-channels", [
     [/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}"],
     [/^next\/navigation$/, 路由],
-    [/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;"],
     [/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "export default function D({row}){return <aside data-testid='抽屉'>{row.name}</aside>}"],
     [/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "const f=async()=>({ok:true});export const setChannelBalanceLine=f,saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f;"],
   ], `${壳头}import ChannelsView from '@/packs/channels/ui/ChannelsView';
@@ -60,9 +57,7 @@ beforeAll(async () => {
     [/^next\/navigation$/, 路由],
     [/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}"],
     [/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null")],
-    [/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;"],
-    [/follow-pick-actions$|(customers\/\[id\]\/|^\.\/)actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=toggleTask,deletePlan=toggleTask,deleteTask=toggleTask,saveFollowUp=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"],
-    [/customers\/\[id\]\/(PlanForm|TaskForm)$/, "export default function C(){return null}"],
+    [/follow-pick-actions$|^\.\/actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=toggleTask,deletePlan=toggleTask,deleteTask=toggleTask,saveFollowUp=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"],
   ], `${壳头}import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
     const 老='2020-01-01T00:00:00.000Z';
     const 计划=(id,o,on)=>({id,subject:'回访'+id,plannedAt:老,plannedHasTime:true,method:'电话沟通',updatedAt:老,customerId:'c'+id,customerName:'客户'+id,ownerId:o,ownerName:on});

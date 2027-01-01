@@ -22,12 +22,12 @@ const plugin: Plugin = { name: "plan-resched", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "export default function d(){return function N(){return null}}");
-  stub(/customer-detail-actions$|follow-pick-actions$|customers\/\[id\]\/actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[]});"));
-  stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
+  stub(/customer-detail-actions$|follow-pick-actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[]});"));
+  stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "", "async()=>null"));
   stub(/(^|\/)plan-target-actions$/, "export const 计划可选项目=async()=>({ok:true,默认:'x1',项目们:[{id:'x1',name:'甲项目',原下一步文字:'寄样'},{id:'x2',name:'乙项目'}]});");
   stub(/(^|\/)candidates$/, "export const 取候选客户们=async(id)=>window.__取候选?.(id)??null;export const 取换人现值=async()=>null;");
-  stub(/ai-apply$|dashboard\/apply$/, "export const applyProposal=async p=>{window.__交.push(p);return await window.__回()};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");
+  stub(/ai-apply$/, "export const applyProposal=async p=>{window.__交.push(p);return await window.__回()};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/project\/AttachEntry$/, "export default function A(){return null}");

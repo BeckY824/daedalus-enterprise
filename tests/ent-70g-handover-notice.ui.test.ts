@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "70g-notice", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/member-admin-actions$|settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
+  stub(/member-admin-actions$/, "export const deactivateUser=async()=>({ok:true});");
   stub(/^\.\/actions$/, `
     const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return window.__回||{ok:true,message:'好了'}};
     export const 交接分线=async()=>({ok:true}),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定');`);
@@ -28,7 +28,7 @@ const plugin: Plugin = { name: "70g-notice", setup(b) {
   stub(/^\.\/trash-actions$/, `
     export const 回收站列表动作=async()=>({ok:true,能彻底删除:false,条目:[{表:'Customer',id:'k1',名称:'某客户',客户:null,deletedAt:new Date(0).toISOString(),剩几天:20}]});
     export const 恢复回收站=async()=>window.__恢复;export const 彻底删除回收站=async()=>({ok:true});`);
-  stub(/project-verify-actions$|projects\/actions$/, "export const 撤回验证Action=async()=>({ok:true});");
+  stub(/project-verify-actions$/, "export const 撤回验证Action=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
