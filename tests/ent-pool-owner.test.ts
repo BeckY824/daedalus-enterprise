@@ -25,7 +25,7 @@ import { 放回公海, 领取公海项目, 加组员, 移出组员, 换组员角
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 进公海关待办尾 } from "@/lib/project-core/pool-rules";
 import { 历史负责人, 我回避的公海项目, 原负责人挡着, 公海无负责人, 清组员快照 } from "@/lib/project/pool-owner";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 补内贸线 } from "./helpers/seed-line";

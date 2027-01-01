@@ -7,7 +7,7 @@
 import { 存通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 财务收件人们 } from "@/packs/finance/lib/board/recipients";
 import { 财务收件于 } from "@/packs/finance/lib/board/finance-send";
 import { 读组织于 } from "@/lib/enterprise/org";

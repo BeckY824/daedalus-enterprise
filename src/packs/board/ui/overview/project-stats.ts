@@ -1,5 +1,5 @@
 import { 读项目, 读人员 } from "@/lib/pack-read";
-import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
+import { 待认领条件, 数据页按人排待认领 } from "@/lib/project-core/pending-claim";
 import { 包库 } from "@/lib/pack-db";
 import { 成员选项 } from "@/lib/utils";
 import { 一段合计, 线索瀑布, 现状转商机数 } from "@/lib/review/metrics";

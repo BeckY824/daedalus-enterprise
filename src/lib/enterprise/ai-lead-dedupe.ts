@@ -25,7 +25,7 @@ import { notify } from "./notify";
 import { 同号再次录入, 我刚领取新建, type 录入信息 } from "./same-number-collab";
 import { 已批准二次新建可放行, 撞的都点过否, 点过不是的客户 } from "./repeat-inquiry-v1";
 import { 查重可领, 查重可领销售, 查重可恢复 } from "./dedupe-claim";
-import { 退回公海AI话 } from "./pool-rules";
+import { 退回公海AI话 } from "@/lib/project-core/pool-rules";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "./repeat-inquiry";
 
 // 认备注里的号码是纯函数，11-17 搬到 remark-numbers.ts（新线索卡的必填在浏览器里也要用）；这里照旧导出

@@ -12,7 +12,7 @@ import { notify } from "@/lib/enterprise/notify";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 财务收件, 财务收件于 } from "@/packs/finance/lib/board/finance-send";
 import { 岗位人 } from "@/packs/finance/lib/board/shipment-notify";
 import { 发项目通知, 停用话 } from "@/packs/finance/lib/board/owner-notify";

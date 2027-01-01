@@ -42,7 +42,7 @@ import { 找条线总管理, 找直属上级, 本人在职, 系统管理员们 }
 import { 停用收件人, 能办交接的 } from "./tri-state-stopped";
 import { 在一轮里, 记或发, 列项, 按rowId改家数和名, type 一轮, type 汇总种 } from "./digest-round";
 import { 有规矩 } from "@/lib/house-rules";
-import { 公海规则 } from "./pool-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 原负责人冷却天数 } from "./pool-cooldown";
 import { 读冷却天数 } from "./return-cooldown-setting";
 import { 隔几天 } from "./pending-claim-remind-core";

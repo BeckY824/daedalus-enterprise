@@ -39,7 +39,7 @@ import { 建档向导, 改项目节点, 放回项目公海, 领取项目, 编辑
 import { saveLead, convertLead } from "@/app/(app)/leads/actions";
 import { dayjs } from "@/lib/utils";
 import { 收回提醒尾 } from "@/lib/project/db";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";

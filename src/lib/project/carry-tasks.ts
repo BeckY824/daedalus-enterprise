@@ -7,7 +7,7 @@
  * 再加标题结尾 进公海关待办尾。关哪些在进公海那一刻定（进公海关待办），这里不重算：领取时他的项目、客户归属都可能变了。
  * 同一刻进公海的几个项目（超时回收一次扫的、客户整包）是同一批：标题只点了别的项目名的留给那个项目，没点名的、同时点了这个项目的谁先出公海谁带走。
  * 已经做完的待办（doneAt 对不上、标题没那句尾巴）不会被重新打开。
- * 开关在 lib/enterprise/pool-rules.ts（换负责人带待办、带待办默认勾）；不是企业版、开关关着都不碰；调用方没传勾只对公海领取 / 分配成立，项目转让和不在公海的分配线索一律搬。
+ * 开关在 lib/project-core/pool-rules.ts（换负责人带待办、带待办默认勾）；不是企业版、开关关着都不碰；调用方没传勾只对公海领取 / 分配成立，项目转让和不在公海的分配线索一律搬。
  * 没传勾只剩两种：公海出公海的自动分配（不碰）；市场首次分给销售（X-18，手动、自动都算，分项目给 不看弹窗的勾，待办、计划还归原负责人，P-转-10）。
  * 不在公海的项目换人（手动、自动分配、超时转、定时分配到点）不看勾一律搬，同转让（11-30 客户 E-597 四.3）；搬过去的待办、计划标 carriedFrom（标接手带来）
  */
@@ -15,7 +15,7 @@ import { 建留下判 } from "@/lib/project-core/carry-stay";
 import { 去掉合并挪来的 } from "@/lib/enterprise/merge-moved-logs";
 import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/project-core/pool-rules";
 import { 是将回收提醒 } from "@/lib/project-core/timeout";
 import { 看全部 } from "@/lib/team-scope";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";

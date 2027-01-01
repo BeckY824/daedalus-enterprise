@@ -17,7 +17,7 @@ import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 方案敲定老单, 方案敲定老单们 } from "@/packs/finance/lib/board/order-age-db";
 import { 没设财务 } from "@/packs/finance/lib/board/price-rules";
 import { 底价情况, 底价情况们, 免参考底价, 结清要底价 } from "@/packs/finance/lib/board/price-relief";

@@ -19,7 +19,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务, 在财务名单 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 存指定人, 能办, 读指定人原文, 指定人们 } from "@/lib/enterprise/finance-people";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按身份写, 不能办话, 看不到项目话 } from "@/packs/finance/lib/board/write";
 import { 财务板块写 } from "@/lib/team-scope";
 import { 岗位发货单们, 项目发货单们 } from "@/packs/finance/lib/board/shipment-read";

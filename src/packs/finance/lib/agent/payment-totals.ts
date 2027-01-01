@@ -10,7 +10,7 @@ import { 合计文字 } from "@/lib/currency";
 import { 算回款 } from "@/lib/project/payment-sum";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 原到账编号 } from "@/packs/finance/lib/board/money";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
 import { 凭证开着 } from "@/lib/project/proof-switch";

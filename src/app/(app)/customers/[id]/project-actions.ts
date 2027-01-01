@@ -21,7 +21,7 @@ import { 首条沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import {
 import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project-core/after-sale";
 import { 可记沟通项目们, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
-import { 要确认一键话 } from "@/lib/project/follow-needs-project-text";
+import { 要确认一键话 } from "@/lib/project-core/follow-needs-project-text";
 import { 记沟通要下一步时间 } from "@/lib/project-core/timeout";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { revalidatePath } from "next/cache";
@@ -38,7 +38,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 公海客户先领取话 } from "@/lib/enterprise/pool-rules";
+import { 公海客户先领取话 } from "@/lib/project-core/pool-rules";
 import { 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 认跟进方式 } from "@/lib/enterprise/dict";
 import { 规整项目, 规整沟通, 项目来源默认, 项目名上限, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";

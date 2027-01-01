@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 批量判老订单提成, 读老订单提成待定, type 批量结果, type 老订单提成 } from "@/packs/finance/lib/board/pending-judge";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 
 export async function 读老订单提成待定Action(页: number): Promise<老订单提成 | null> {

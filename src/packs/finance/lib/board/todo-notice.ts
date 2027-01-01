@@ -13,7 +13,7 @@ import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 财务收件, 财务收件于 } from "@/packs/finance/lib/board/finance-send";
 import { 是待核取消 } from "@/packs/finance/lib/board/cancel-pending";
 import { 平台待核取消们, 平台单卡链, 平台退货对一下 } from "@/packs/finance/lib/board/platform-todo";

@@ -29,7 +29,7 @@ import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 能看合同, type 合同操作人 } from "@/lib/project/contracts-db";
 import { 规整合同, 合计合同, 取项目合同金额, 两位, 变成混币, 减款混币话 } from "@/lib/project-core/contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 不能发起话, 先撤结算话 } from "@/lib/project-core/contract-words";
 import { 调平付款阶段, 后来签过加款 } from "@/packs/finance/lib/board/stage-db";
 import type { 加回标记 } from "@/lib/pack-slots";

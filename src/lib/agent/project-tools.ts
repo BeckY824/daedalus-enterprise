@@ -42,7 +42,7 @@ import { 按最近在跟排, 最近在跟们, 能往项目记沟通, 能记售�
 import { 是交付, 同名们 } from "@/lib/project-core/stage-dict";
 import { 有规矩 } from "@/lib/house-rules";
 import { 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 去默认钟点, 默认已过话 } from "./default-clock"; import { 开AI口 } from "../enterprise/pool-line-gate";
-import { 沟通不是组员话 } from "../project/follow-needs-project-text";
+import { 沟通不是组员话 } from "@/lib/project-core/follow-needs-project-text";
 import { 本轮点名 } from "./project-named";
 export { 本轮点名 } from "./project-named";
 const str = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v) : "");

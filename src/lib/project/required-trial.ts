@@ -8,7 +8,7 @@ import { 读必填数据 } from "./db";
 import { 已签收物流状态 } from "@/lib/enterprise/dict";
 import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 必填叫法, 还差, 项目按必填走, 能配必填的节点 } from "./required";
-import { 导入项目ids } from "./imported-db";
+import { 导入项目ids } from "@/lib/project-core/imported-db";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
 
 export type 试算节点 = { 节点: string; 数: number };

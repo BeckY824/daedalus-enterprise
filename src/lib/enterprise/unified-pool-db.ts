@@ -38,7 +38,7 @@ import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 自动掉公海 } from "@/lib/pool-db";
 import { 分片 } from "@/lib/sql-chunk";
 import { 沾到公海客户 } from "@/lib/enterprise/pool-line-touch";
-import { 拦原负责人 } from "./pool-rules";
+import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { 能看公海小标 } from "./permissions";
 import { 创建人算市场成员 } from "./creator-market";
 import { 公海按线开着 } from "./pool-by-line-switch";

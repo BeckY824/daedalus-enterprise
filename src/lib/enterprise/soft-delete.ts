@@ -40,7 +40,7 @@ import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 import { 企业版只用项目 } from "./project-only";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
-import { 不是同号留痕 } from "./same-number-mark";
+import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 捞回客户号落主联系人 } from "./restore-number-to-contact";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 

@@ -8,7 +8,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser:
 import { renderToStaticMarkup } from "react-dom/server";
 import SameNumberBanner from "@/app/(app)/projects/[id]/SameNumberBanner";
 import { resetDb } from "./reset";
-import { 同号首行打码, 同号首行换回 } from "@/lib/enterprise/same-number-mark";
+import { 同号首行打码, 同号首行换回 } from "@/lib/project-core/same-number-mark";
 import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";

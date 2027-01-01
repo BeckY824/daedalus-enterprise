@@ -22,12 +22,12 @@ import { 卡点看板范围 } from "@/lib/project/blocker";
 import { 复盘待办计数, 复盘逾期按人of } from "@/packs/board/lib/board-todos-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 仅记录用的 } from "@/lib/project-core/system-created";
-import { 待认领条件 } from "@/lib/project/pending-claim";
+import { 待认领条件 } from "@/lib/project-core/pending-claim";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 type 谁 = { id: string; role: string };
 import {

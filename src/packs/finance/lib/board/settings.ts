@@ -4,7 +4,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 import type { 财务步 } from "@/packs/finance/lib/finance-required";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import type { 低价办法 } from "@/packs/finance/lib/board/price-rules";
 
 const prisma = 包库("财务");

@@ -8,7 +8,7 @@ import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import type { SessionUser } from "@/lib/auth";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { 核售后回访 } from "./follow-needs-project";
-import { 售后回访主题 } from "./follow-needs-project-text";
+import { 售后回访主题 } from "@/lib/project-core/follow-needs-project-text";
 
 /**
  * 沟通记成售后回访后，飞书卡点「记下这条待办」（T-1381 二）：每条都是客户跟进计划，主题「售后回访 · 项目名 · 原话」，

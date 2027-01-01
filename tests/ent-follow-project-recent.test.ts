@@ -18,7 +18,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 可记沟通项目们, 最近在跟们, 定沟通挂哪个项目, 系统写沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 import { 本套名, 字典of } from "@/lib/project-core/nodes";
 import { 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
-import { 同号标题 } from "@/lib/enterprise/same-number-mark";
+import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 活跃支重复咨询 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 记沉睡材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";

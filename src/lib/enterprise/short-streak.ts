@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "./tri-state-db";
-import { 不是同号留痕 } from "./same-number-mark";
+import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 不算沟通的类型, 无效沟通原因of, type 判定词表, type 沟通附件 } from "./tri-state-quota";
 
 export type 认真行 = { id: string; customerId: string | null; createdAt: Date; type: string; title: string; content: string | null; source?: unknown; dup?: unknown };

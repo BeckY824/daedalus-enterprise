@@ -9,7 +9,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";
 
 const prisma = 包库("财务");

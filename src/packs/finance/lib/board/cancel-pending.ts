@@ -3,7 +3,7 @@ import { 读项目 } from "@/lib/pack-read";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import type { PrismaClient } from "@/generated/prisma";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 还没发出, 已取消项目 } from "@/lib/project/finance-board/states";
 import { 待核取消SQL, 挑待核取消, 签过或有钱SQL } from "@/packs/finance/lib/board/cancel-rule.mjs";
 

@@ -45,7 +45,7 @@ import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 企业级别 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/lib/project-core/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
-import { 待认领条件 } from "./pending-claim";
+import { 待认领条件 } from "@/lib/project-core/pending-claim";
 import { 待认领的ids } from "./pending-claim-db";
 import { 认待认领筛 } from "@/lib/enterprise/pending-claim-remind-core";
 import { 待认领筛条件 as 待认领筛条件of, 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";

@@ -1,7 +1,7 @@
 /** 一键建培育项目能不能走（从 customers/[id]/project-actions.ts 抽出，动作仍在那边） */
 import { 新建时不在公海 } from "@/lib/project-core/pool-cond";
 import { 可记沟通项目们, 能往项目记沟通 } from "@/lib/project/follow-needs-project";
-import { 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project/follow-needs-project-text";
+import { 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project-core/follow-needs-project-text";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 建给自己的分配方式 } from "@/lib/project/self-assign-mode";

@@ -8,7 +8,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 是首款节点 } from "@/packs/finance/lib/finance-required";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 付款情况 } from "@/packs/finance/lib/board/stage-view-db";
 import { 老单吗, 段版本, 读钱, 分组 } from "@/packs/finance/lib/board/stage-db";
 import { 原到账编号 } from "@/packs/finance/lib/board/money";

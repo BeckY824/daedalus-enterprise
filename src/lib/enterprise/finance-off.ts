@@ -4,7 +4,7 @@
  * 到账确认认「财务确认」、结算确认认「财务管理」：这两件板块关着、各自开关开着时项目页上还能办，不收。提成底价、待判定和财务板块无关，不收。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 

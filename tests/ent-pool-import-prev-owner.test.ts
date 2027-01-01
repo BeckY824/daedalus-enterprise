@@ -24,7 +24,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示 } from "@/lib/project-core/pool-rules";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 系统 } from "@/lib/project-core/timeout";

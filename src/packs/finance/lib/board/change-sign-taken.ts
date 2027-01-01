@@ -15,7 +15,7 @@ import { 通知里的项目名 } from "@/lib/enterprise/notice-mask";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 到卡 } from "@/lib/project/proof-card";
 import { 变更卡落点 } from "@/lib/project/contract-card";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 丢了 } from "@/packs/finance/lib/board/change-guard";
 import { 已取消项目 } from "@/lib/project/finance-board/states";
 

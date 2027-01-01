@@ -18,7 +18,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 企业字典 } from "@/lib/enterprise/dict";
 import { 需附件的无效原因, 无效要附件话, 核无效原因附件 } from "@/lib/enterprise/invalid-attach-gate";
-import { 同号标题 } from "@/lib/enterprise/same-number-mark";
+import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 标无效客户 } from "@/app/(app)/pool/actions";
 import { 改项目节点, 终止项目进程 } from "@/app/(app)/projects/actions";

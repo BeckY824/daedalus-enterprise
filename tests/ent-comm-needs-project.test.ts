@@ -32,7 +32,7 @@ import { 存背调到客户 } from "@/lib/research/actions";
 import { 初始状态 } from "@/lib/research/state";
 import { 设客户背调 } from "@/lib/research/ent-switch";
 import { 背调权限话 } from "@/lib/research/ent-store";
-import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
+import { 无效客户不能记沟通话 } from "@/lib/project-core/pool-rules";
 import {
   不挂项目也能存, 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海话, 沟通要选项目话, 沟通都不能记话, 沟通项目已结束话, 沟通不是组员话, 待办改沟通话,
 } from "@/lib/project/follow-needs-project";

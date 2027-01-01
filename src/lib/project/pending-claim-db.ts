@@ -2,8 +2,8 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 补建批次 } from "@/lib/project-core/system-created";
-import { 待认领条件 } from "./pending-claim";
-import { 导入待办类们 } from "./import-history";
+import { 待认领条件 } from "@/lib/project-core/pending-claim";
+import { 导入待办类们 } from "@/lib/project-core/import-history";
 import { 看全部 } from "../team-scope";
 import { 算持有底 } from "./db";
 

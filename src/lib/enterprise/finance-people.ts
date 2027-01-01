@@ -6,7 +6,7 @@ import { 包没装 } from "@/lib/packs-off";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 财务板块开着, 财务板块库里开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着, 财务板块库里开着 } from "@/lib/project-core/finance-board/switch";
 import { 开票列表财务, 在财务名单, 财务的, 能填结算, 是系统管理员, 是教练, 只看的人, 没设业务角色, type 谁 } from "./permissions";
 import { 合名单, 缺业务角色话, 指定人键, 指定人原文of, type 指定人原文, type 指定人岗位 } from "./finance-people-core";
 import { 能力有效 } from "@/lib/capability";

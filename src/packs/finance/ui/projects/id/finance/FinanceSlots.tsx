@@ -5,7 +5,7 @@
  */
 import { 财务等待话, 财务提醒话 } from "@/packs/finance/lib/finance-required";
 import { 老单建议价提醒话 } from "@/lib/project/finance-board/price-words";
-import { 导入项目灰字 } from "@/lib/project/imported";
+import { 导入项目灰字 } from "@/lib/project-core/imported";
 import type { ReactNode } from "react";
 import { ProjectFold } from "@/app/(app)/projects/[id]/ProjectFold";
 import { 建议价落点 } from "@/packs/finance/ui/projects/id/finance/PriceJump";

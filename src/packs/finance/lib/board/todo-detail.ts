@@ -10,7 +10,7 @@ import { 能办 } from "@/lib/enterprise/finance-people";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import type { SessionUser } from "@/lib/auth";
 import { 凭证开着 } from "@/lib/project/proof-switch";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 付款情况 } from "@/packs/finance/lib/board/stage-view-db";
 import { 读付款阶段卡 } from "@/packs/finance/lib/board/stage-card";
 import { 换段, 段归, 老单吗 } from "@/packs/finance/lib/board/stage-db";

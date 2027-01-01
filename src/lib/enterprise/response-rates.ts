@@ -18,7 +18,7 @@ import { 超时基准, 超时提醒到期, 超时转出到期, 被指定者照�
 import { 是有效沟通, 不是沟通的类型 } from "./reply-notice";
 import { 读沟通附件们 } from "./tri-state-attach";
 import { 读占位词, 分段查 } from "./tri-state-db";
-import { 同号标题, 同号节点 } from "./same-number-mark";
+import { 同号标题, 同号节点 } from "@/lib/project-core/same-number-mark";
 import { 刷新公司自定日 } from "./cn-workday";
 import { 读周末钟 } from "./weekend-clock";
 import { 看全部 } from "@/lib/team-scope";

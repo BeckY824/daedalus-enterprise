@@ -6,7 +6,7 @@ import { 客户总数 } from "@/lib/pool-db";
 import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { 能看发货待办 } from "@/lib/enterprise/finance-people";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { PostShell } from "@/packs/shell-cards";
 import { 外壳口 } from "@/packs/shell-entries";
 import AppShell from "@/components/AppShell";

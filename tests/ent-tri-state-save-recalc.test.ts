@@ -60,7 +60,7 @@ import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions
 import { 记项目沟通 } from "@/lib/project/db";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 同号再次录入, 同号只记备注 } from "@/lib/enterprise/same-number-collab";
-import { 同号节点, 同号标题不许用话, 同号留痕标题不能改话, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
+import { 同号节点, 同号标题不许用话, 同号留痕标题不能改话, 同号标题问题 } from "@/lib/project-core/same-number-mark";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读冷项目 } from "@/lib/enterprise/tri-state-detail";

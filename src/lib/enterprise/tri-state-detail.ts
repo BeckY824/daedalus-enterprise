@@ -40,7 +40,7 @@ import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-s
 import { 读组织, 是系统管理员of, type 组织 } from "./org";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 读驻场暂缓, 客户在暂缓, 某人现在暂缓中, 客户的暂缓段们 } from "./tri-state-onsite";
-import { 不是同号留痕SQL } from "./same-number-mark";
+import { 不是同号留痕SQL } from "@/lib/project-core/same-number-mark";
 import { AI复核中带 } from "./ai-judge-run";
 export { AI复核中带 }; // 保存返回值并 AI复核中 用（调用方不用多开一行 import）
 

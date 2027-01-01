@@ -6,7 +6,7 @@ import { Button } from "antd";
 import { LinkPending } from "@/components/NavProgress";
 import CopyValue from "@/components/CopyValue";
 import { 查重提示 } from "@/lib/enterprise/contact-format";
-import { 退回公海提示 } from "@/lib/enterprise/pool-rules";
+import { 退回公海提示 } from "@/lib/project-core/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";
 import type { 查号码结果 } from "../../customers/number-actions";
 import RescueKey from "../../customers/RescueKey";

@@ -11,7 +11,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由 } from "./pool-rules";
+import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由 } from "@/lib/project-core/pool-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 换人带待办开着 } from "@/lib/project/carry-tasks";

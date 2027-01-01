@@ -70,7 +70,7 @@ import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 项目菜单项们 } from "@/app/(app)/projects/[id]/project-menu";
-import { 客户在公海项目不单领提示, 无效客户项目不能转提示 } from "@/lib/enterprise/pool-rules";
+import { 客户在公海项目不单领提示, 无效客户项目不能转提示 } from "@/lib/project-core/pool-rules";
 
 const 此刻 = new Date(1_700_000_000_000); // 注入的固定时钟
 const 老板 = "t0759_boss", 内管 = "t0759_mgr_in", 内销 = "t0759_in", 旁人 = "t0759_in2", 组员 = "t0759_member", 大管 = "t0759_mgr_top", 外管 = "t0759_mgr_out", 外销 = "t0759_out";

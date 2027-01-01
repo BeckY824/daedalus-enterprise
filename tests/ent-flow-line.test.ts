@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 建组织 } from "@/lib/enterprise/org-core";
 import { 换人后的线, 新建线of, 超时转的线 } from "@/lib/enterprise/flow-line-core";
 import { 新建后定线, 写流转线 } from "@/lib/enterprise/flow-line";

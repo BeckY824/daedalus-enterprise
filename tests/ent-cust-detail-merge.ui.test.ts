@@ -7,7 +7,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩, 项目移交桩 } from "./helpers/action-stubs";
-import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
+import { 沟通都不能记话 } from "@/lib/project-core/follow-needs-project-text";
 /* 11-12 客户详情合并第 2 批（定稿 UI 客户详情-定稿UI-20261112.html）：客户和项目合成一页。
    真 CustomerDetail（RecordView + ProjectZone + 嵌入版 ProjectDetail）+ globals.css，只桩掉服务端动作。钉的是：
    页签切换后左栏「关键」跟着换；项目各动作、客户的动作都收进右上角「更多操作 ▾」（11-12 用户两颗「项目操作 / 客户操作」，11-21 教练点评改版 PR1 合成一颗、分组）；

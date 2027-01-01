@@ -6,7 +6,7 @@ import { 读沟通原文, 读项目, 读人员 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 成员表有效沟通, 沟通没删, 只算无效 } from "@/lib/enterprise/meaningless-dup";
-import { 不是同号留痕 } from "@/lib/enterprise/same-number-mark";
+import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import type { 组织 } from "@/lib/enterprise/org";

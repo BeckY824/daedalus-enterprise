@@ -9,8 +9,8 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 补建批次, 仅记录用的 } from "@/lib/project-core/system-created";
-import { 同号标题 } from "@/lib/enterprise/same-number-mark";
-import { 导入待认领条件, 没推进过节点 } from "./import-history";
+import { 同号标题 } from "@/lib/project-core/same-number-mark";
+import { 导入待认领条件, 没推进过节点 } from "@/lib/project-core/import-history";
 import { 取补建起点 } from "@/lib/project-core/pending-claim-start";
 
 /**

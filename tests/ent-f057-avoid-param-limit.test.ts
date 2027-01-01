@@ -18,7 +18,7 @@ import { 读项目列表 } from "@/lib/project/list";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
 import { 汇总的项目, 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 卡点看板, 交接卡点 } from "@/lib/project/blocker";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 不回避条件, 是我放回的公海项目条件 } from "@/lib/project/pool-owner";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";

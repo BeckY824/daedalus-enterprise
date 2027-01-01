@@ -48,7 +48,7 @@ import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 自动掉公海 } from "@/lib/pool-db";
 import { 公海超时收回 } from "@/lib/project/db";
 import { 单项目客户跟进公海 } from "@/lib/enterprise/pool-link";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 补内贸线 } from "./helpers/seed-line";
 

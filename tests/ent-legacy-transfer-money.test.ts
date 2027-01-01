@@ -30,7 +30,7 @@ import { 存项目底价, 补底价键 } from "@/packs/finance/lib/commission-db
 import { 标提成已线下结清 } from "@/packs/finance/lib/commission-offline";
 import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 改按人提成比例 } from "@/packs/finance/ui/projects/commission-actions";
-import { 是导入项目, 导入项目ids } from "@/lib/project/imported-db";
+import { 是导入项目, 导入项目ids } from "@/lib/project-core/imported-db";
 import { 未填签约日期条件 } from "@/lib/project/sign-date";
 import { 首页卡条件 } from "@/lib/project/home-cards";
 import { 数没填签约两类 } from "@/lib/project/home-cards-db";

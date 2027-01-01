@@ -86,7 +86,7 @@ export type 统计用项目 = {
   createdAt?: Date;
   /** 补建的（老客户补的潜客培育，project-core/system-created.ts）：不是这段时间新建的，分档的「关联项目」不算它，「全部」照算 */
   补建?: boolean;
-  /** 待认领（project/pending-claim.ts，E-564）：11-17 补建批次里没人接手的。不进任何一格统计，只在 渠道统计.待认领 里单列个数 */
+  /** 待认领（project-core/pending-claim.ts，E-564）：11-17 补建批次里没人接手的。不进任何一格统计，只在 渠道统计.待认领 里单列个数 */
   待认领?: boolean;
   /** 建项目时落在哪个阶段（建项目那条节点日志的 toPhase）；不给当「线索」——手动建、线索转项目、向导都从线索起 */
   起步阶段?: string;

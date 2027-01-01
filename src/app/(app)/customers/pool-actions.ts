@@ -28,7 +28,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
 import { 记换负责人, 是我刚换的, 撤销时限毫秒, 公海前负责人, 公海客户放回人们, 删被撤的换负责人记录, 还原进公海前负责人 } from "@/lib/owner-log-db";
 import type { 公海结果 as 公海动作结果 } from "@/lib/enterprise/pool-result";
-import { 拦原负责人, 原负责人不能领回提示, 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 拦原负责人, 原负责人不能领回提示, 公海规则 } from "@/lib/project-core/pool-rules";
 import { 无效的, 无效回执 } from "@/lib/enterprise/pool-invalid";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 进公海前复核, 变动话, 都变了话, 离开原主了, type 变动 } from "@/lib/enterprise/pool-recheck";

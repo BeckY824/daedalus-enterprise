@@ -12,7 +12,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { notify } from "@/lib/enterprise/notify";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 import { 告诉收到过的人 } from "@/packs/finance/lib/board/told-correction";
 import { 打得开的 } from "@/lib/project/finance-board/visible";

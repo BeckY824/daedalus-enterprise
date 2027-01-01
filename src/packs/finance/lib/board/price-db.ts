@@ -18,7 +18,7 @@ import { 存附件, 附件文件 } from "@/lib/attachments";
 import { 是图片, 规整文件名, 超限说明, 每条最多 } from "@/lib/attachment-rules";
 import fs from "node:fs";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按身份写 } from "@/packs/finance/lib/board/write";
 import { 底价填好通知, 汇率改好通知 } from "@/packs/finance/lib/board/price-ask";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";

@@ -4,7 +4,7 @@
  */
 import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 老单吗, 读变更 } from "@/packs/finance/lib/board/stage-receivable";
 import { 读钱 } from "@/packs/finance/lib/board/stage-db";
 import { 总览收吗 } from "@/packs/finance/lib/board/board-sum";

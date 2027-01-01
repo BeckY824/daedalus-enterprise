@@ -25,7 +25,7 @@ import { 客户跨线问题 } from "./owner-same-line";
 import { 同线可选人 } from "./owner-same-line-pick";
 import { 客户默认分配方向 } from "./assign-direction-db";
 import { 客户冷却中的人们, 项目冷却中的人们 } from "./return-cooldown-db";
-import { 拦原负责人 } from "./pool-rules";
+import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { 公海客户的原负责人, 客户创建人, 最近的公海项目, 要回避, 查重领取作废 } from "./dedupe-claim";
 import { 自动分配不参与key, 认参与状态, 参与状态of, type 线 } from "./lead-assign";
 import type { 选项 } from "./designate-options";

@@ -47,9 +47,9 @@ import { 空值符 } from "@/lib/empty-value";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/app/(app)/customers/[id]/follow-history-query";
 import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
 import type { 附件 } from "@/lib/attachment-rules";
-import { 是同号留痕 } from "./same-number-mark";
+import { 是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 本人限时可改of, 本人可改到, 系统记的沟通们 } from "./follow-perm";
-import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
+import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 
 export type 沟通游标 = { occurredAt: string; id: string };
 /** 一页汇总。被遮 = 市场成员看已分给销售的客户时，已分出去的项目上的沟通只给条数和最近一次时间（不分谁记的）（P-看-20，正文、截图、附件一概不带；没有被遮的不给这一格；创建人只读那支 = 别人记的那几条，翻页不带，本人记的不进这一格） */

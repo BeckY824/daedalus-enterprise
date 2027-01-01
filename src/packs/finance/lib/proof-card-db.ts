@@ -5,7 +5,7 @@
  */
 import { 读附件, 读人员 } from "@/lib/pack-read";
 import { 发票补充们, 重号话们 } from "@/packs/finance/lib/board/proof-extra";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 原件拿得到 } from "@/packs/finance/lib/board/invoice-file";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 包库 } from "@/lib/pack-db";

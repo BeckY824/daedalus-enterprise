@@ -4,7 +4,7 @@
  */
 import { 结算开着 } from "@/lib/project-core/settle-switch"; import { 事务里读 } from "@/lib/pack-read";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 是老单 } from "@/packs/finance/lib/board/order-age";
 import { 取新老单时刻 } from "@/packs/finance/lib/board/order-age-db";
 import { 取项目合同金额, 减款混币, 有钱的生效 } from "@/lib/project-core/contracts";

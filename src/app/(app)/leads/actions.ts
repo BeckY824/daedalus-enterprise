@@ -32,7 +32,7 @@ import { getBusiness } from "@/lib/business";
 import { 线索转档案 } from "@/lib/lead-convert";
 import { 有规矩 } from "@/lib/house-rules";
 import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
-import { 公海线索先领取话 } from "@/lib/enterprise/pool-rules";
+import { 公海线索先领取话 } from "@/lib/project-core/pool-rules";
 import { 公海客户要先领取 } from "@/lib/enterprise/pool-customer-guard";
 import { 公海名打码 } from "@/lib/pool-phone-mask"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 真删挡 } from "@/lib/enterprise/soft-delete";

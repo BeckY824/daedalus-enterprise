@@ -26,7 +26,7 @@ import { 留痕说法, 能看理由 } from "@/lib/enterprise/tri-state-detail";
 import { 读领取评级 } from "@/lib/enterprise/pool-rating-read";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
-import { 同号标题 } from "@/lib/enterprise/same-number-mark";
+import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 批量批次, 批量说明, 折批量 } from "@/lib/enterprise/history-batch";
 import { 换负责人怎么来的, 出公海怎么来的, 转让留痕一句 } from "@/lib/owner-log";
 import { 历史分析来源, 补建创建人, 补建批次, 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project-core/system-created";

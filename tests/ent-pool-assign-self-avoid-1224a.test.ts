@@ -18,7 +18,7 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 原负责人挡着 } from "@/lib/project/pool-owner";
-import { 领不回几句 } from "@/lib/enterprise/pool-rules";
+import { 领不回几句 } from "@/lib/project-core/pool-rules";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统管理员: 人, 销管: 人, 销售: 人;

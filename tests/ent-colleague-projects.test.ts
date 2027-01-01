@@ -18,7 +18,7 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 公海规则, 客户整体进公海理由 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 客户整体进公海理由 } from "@/lib/project-core/pool-rules";
 import { 放回公海, 公海超时收回 } from "@/lib/project/db";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 放进公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";

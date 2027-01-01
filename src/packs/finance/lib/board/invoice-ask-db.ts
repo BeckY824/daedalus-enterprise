@@ -23,7 +23,7 @@ import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 还能开of } from "@/packs/finance/lib/board/invoice-room";
 import { 按身份写, 按单办, 接拒 } from "@/packs/finance/lib/board/write";
 import { 应收of, 算一份, 分, 填了合同金额, type 币额, type 到账 } from "@/packs/finance/lib/board/money";

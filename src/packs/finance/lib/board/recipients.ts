@@ -4,7 +4,7 @@ import { 读组织于 } from "@/lib/enterprise/org";
 import { 可标已开票键 } from "@/lib/enterprise/org-core";
 import { 能填结算, 可标已开票的人 } from "@/lib/enterprise/permissions";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 
 /**
  * 补底价提醒发给谁（「财务管理」开着时）：设置「可标已开票」名单（= 财务名单，Setting enterprise.invoice_markers，JSON 数组 userId）里在职的人，

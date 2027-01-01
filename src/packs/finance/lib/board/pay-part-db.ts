@@ -12,7 +12,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 能管项目 } from "@/lib/project/db";
 import { 财务能管回款 } from "@/packs/finance/lib/proof-db";
 import { 回款已确认, 已确认锁住话 } from "@/lib/project-core/proof-rules";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 两份欠款, 老单吗 } from "@/packs/finance/lib/board/stage-db";
 import type { 归哪份 } from "@/packs/finance/lib/board/money";
 

@@ -17,8 +17,8 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi@x", ro
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 // 包一层只数调用，行为照旧（公海项目不该走到查库这一步）
-vi.mock("@/lib/project/imported-db", async (原) => {
-  const m = await 原<typeof import("@/lib/project/imported-db")>();
+vi.mock("@/lib/project-core/imported-db", async (原) => {
+  const m = await 原<typeof import("@/lib/project-core/imported-db")>();
   return { ...m, 是导入项目: vi.fn(m.是导入项目) };
 });
 vi.mock("@/lib/business", async (原) => {
@@ -39,8 +39,8 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 import { 历史分析来源, 历史成交无合同来源, 重复咨询来源, 仅记录用来源 } from "@/lib/project-core/system-created";
 import { 公海无负责人 } from "@/lib/project/pool-owner";
-import { 是导入来源标记 } from "@/lib/project/imported";
-import { 是导入项目, 导入项目ids } from "@/lib/project/imported-db";
+import { 是导入来源标记 } from "@/lib/project-core/imported";
+import { 是导入项目, 导入项目ids } from "@/lib/project-core/imported-db";
 import { 豁免节点必填, 项目按必填走 } from "@/lib/project/required";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";

@@ -31,7 +31,7 @@ import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 归原因, 记原因待归 } from "@/lib/enterprise/reason-class-run";
 import { 来源登记, 公海标号, 接上的来源 } from "@/lib/enterprise/reason-class";
 import { 规整手填原因, type 原因来源 } from "@/lib/enterprise/reason-text";
-import { 单项目客户进公海理由, 客户整体进公海理由 } from "@/lib/enterprise/pool-rules";
+import { 单项目客户进公海理由, 客户整体进公海理由 } from "@/lib/project-core/pool-rules";
 import { 定类别 } from "@/lib/enterprise/reason-class-edit";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 线索流失细分 } from "@/lib/enterprise/lost-split";

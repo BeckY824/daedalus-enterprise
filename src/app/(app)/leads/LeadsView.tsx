@@ -33,7 +33,7 @@ import { AssignLeadModal, AssignedOutButton, useBatchAutoAssign } from "./Assign
 import ConvertProjectModal from "./ConvertProjectModal"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useNewProjectFlow } from "../projects/NewProjectFlow";
 import type { 向导跟进 } from "@/lib/project/wizard";
-import { 公海线索先领取话 } from "@/lib/enterprise/pool-rules";
+import { 公海线索先领取话 } from "@/lib/project-core/pool-rules";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import FilterSelect from "@/components/FilterSelect";
 

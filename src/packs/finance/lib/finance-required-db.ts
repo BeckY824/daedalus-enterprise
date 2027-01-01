@@ -11,7 +11,7 @@ import { 凭证开着, 口径 } from "@/lib/project/proof-switch";
 import { 已开票合计of } from "@/lib/project-core/proof-rules";
 import { 回款分母of } from "@/packs/finance/lib/payment-pct";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 默认币种 } from "@/lib/currency";
 import { 节点推进管 } from "@/lib/project/required";

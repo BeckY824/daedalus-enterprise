@@ -9,7 +9,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { notify, type 通知 } from "@/lib/enterprise/notify";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 打得开的 } from "@/lib/project/finance-board/visible";
 
 const prisma = 包库("财务");

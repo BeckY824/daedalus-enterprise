@@ -5,7 +5,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 财务收件于 } from "@/packs/finance/lib/board/finance-send";
 import { 打得开的 } from "@/lib/project/finance-board/visible";
 import { 丢了 } from "@/packs/finance/lib/board/change-guard";

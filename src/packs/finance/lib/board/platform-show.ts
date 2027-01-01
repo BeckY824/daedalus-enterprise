@@ -5,7 +5,7 @@
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 算批次 } from "@/packs/finance/lib/board/platform-db";
 import { 换已开票合计 } from "@/packs/finance/lib/proof-db";
 import { 元 } from "@/packs/finance/lib/board/money";

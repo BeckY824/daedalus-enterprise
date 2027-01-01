@@ -12,7 +12,7 @@ import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
 import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
 import { 各人待认领数 } from "@/lib/project/pending-claim-db";
-import { 成员表项目数条件 } from "@/lib/project/pending-claim";
+import { 成员表项目数条件 } from "@/lib/project-core/pending-claim";
 import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 有规矩 } from "@/lib/house-rules";
@@ -67,7 +67,7 @@ import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文id
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 能进设置, 是系统管理员, 能进开票名单, 打开后不能新建的人们, 是教练, 只看的人, 财务的, 开票列表财务, 没设业务角色 } from "@/lib/enterprise/permissions";
 import { 读指定人原文 } from "@/lib/enterprise/finance-people";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";

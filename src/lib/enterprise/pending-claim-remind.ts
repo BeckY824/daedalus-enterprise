@@ -11,7 +11,7 @@ import type { Prisma } from "@/generated/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay } from "@/lib/business-clock";
 import { 看全部 } from "@/lib/team-scope";
-import { 待认领条件 } from "@/lib/project/pending-claim";
+import { 待认领条件 } from "@/lib/project-core/pending-claim";
 import { 还在走 } from "@/lib/project/pending-claim-db";
 import { 算持有底 } from "@/lib/project/db";
 import { 读组织 } from "./org";

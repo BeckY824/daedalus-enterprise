@@ -20,7 +20,7 @@ import { AI可用 } from "./ai-judge-llm";
 import { 看全部 } from "@/lib/team-scope";
 import { getSetting } from "@/lib/settings";
 import { 短句起键 } from "./short-judge";
-import { 不是同号留痕 } from "./same-number-mark";
+import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 
 type 库 = Pick<Prisma.TransactionClient, "followUp" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "attachment" | "setting" | "entNoReach">;
 

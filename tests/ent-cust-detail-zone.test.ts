@@ -24,7 +24,7 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => null }));
 
 import type { ReactElement } from "react";
-import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
+import { 沟通都不能记话 } from "@/lib/project-core/follow-needs-project-text";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

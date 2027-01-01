@@ -16,7 +16,7 @@ import { 按教练字段 } from "./field-perm-table";
 import { 兼教练放行号码 } from "./phone-mask";
 import { 去序号, 同名编号 } from "./same-name";
 import { 正文键, 正文号打码 } from "./talk-mask";
-import { 是同号留痕, 同号首行打码 } from "./same-number-mark";
+import { 是同号留痕, 同号首行打码 } from "@/lib/project-core/same-number-mark";
 
 /** 这些键装的是名字（客户、项目、联系人、介绍人、渠道、主渠道），或由名字拼的一行（待办、跟进计划的标题） */
 const 名字键 = /(?:names?|title)$|^(?:label|subject|标题|customer|project|客户|项目|所属客户|所属项目|联系人|附注|全称|简称|付款方们)$|名称$|名$|名字|显名|抬头$|^学员$|^platform$|^项目来源$/i;

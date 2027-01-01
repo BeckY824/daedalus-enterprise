@@ -11,7 +11,7 @@ import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 默认异常类别id } from "@/lib/project/db";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 平台待核取消SQL, 平台待确认退货SQL } from "@/packs/finance/lib/board/platform-rule.mjs";
 

@@ -3,13 +3,13 @@
  *   - 清空：Project.ownerId 是非空列、没有外键（迁移只能加不能改约束，见 migrations/README.md），所以写空串 = 没人负责；
  *   - 历史负责人 = 最后一次进公海前的负责人 = 最近一条 pool-release 的 fromOwnerId（放回、超时回收、离职放进公海都记这一行）；
  *   - 历史负责人领不回（pool-rules 原负责人能领回）、看不到（原负责人看得到公海项目），没做完的待办进公海时关掉。
- * 开关都在 lib/enterprise/pool-rules.ts；不是企业版 ownerId 照旧留着放回去的人，历史负责人照样按留痕认（两边一样）
+ * 开关都在 lib/project-core/pool-rules.ts；不是企业版 ownerId 照旧留着放回去的人，历史负责人照样按留痕认（两边一样）
  */
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import type { Prisma } from "@/generated/prisma";
 import { 请求内记住 } from "@/lib/request-memo";
 import { 有规矩 } from "@/lib/house-rules";
-import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 进公海关待办尾 } from "@/lib/project-core/pool-rules";
 import { 看全部, 主题写 } from "@/lib/team-scope";
 import { 搬归属 } from "@/lib/packs-paused";
 import { 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-where";

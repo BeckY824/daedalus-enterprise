@@ -15,7 +15,7 @@ import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/Proje
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 异议页名, 异议页地址 } from "@/lib/project-core/profile-undo-hint";
-import { 只看进度能售后话, 只看进度记不了话 } from "@/lib/project/follow-needs-project-text";
+import { 只看进度能售后话, 只看进度记不了话 } from "@/lib/project-core/follow-needs-project-text";
 import type { 项目区槽 } from "./types";
 import type { 能一键 } from "./project-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";

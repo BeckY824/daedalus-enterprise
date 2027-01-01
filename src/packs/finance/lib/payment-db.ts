@@ -34,7 +34,7 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { 归份要看老单, 归份选法of, 认归份, 要选话 } from "@/packs/finance/lib/board/pay-part-db";
 import { 回款附加, 重号话们, 通知到账, 通知删了到账 } from "@/packs/finance/lib/board/proof-extra";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 启用后登记, 启用时间 } from "@/packs/finance/lib/board/settings";
 import type { 已退款 } from "@/packs/finance/lib/payment-pct";
 import type { 归哪份 } from "@/packs/finance/lib/board/money";

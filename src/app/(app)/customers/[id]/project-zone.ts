@@ -22,7 +22,7 @@ import { 短时刻 } from "@/lib/project-core/time-fields";
 import { 显示节点名 } from "@/lib/project-core/stage-dict";
 import { 企业版字典 } from "@/lib/project-core/nodes";
 import { 能一键建培育 } from "./project-actions";
-import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
+import { 沟通都不能记话 } from "@/lib/project-core/follow-needs-project-text";
 import type { 项目区数据 } from "./ProjectZone";
 import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 默认页签 } from "@/lib/project/customer-detail-href";

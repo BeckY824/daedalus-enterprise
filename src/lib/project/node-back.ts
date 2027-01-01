@@ -9,7 +9,7 @@ import { 同名们, 企业版字典, type 阶段字典 } from "@/lib/project-cor
 import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 合同格列, type 项目合同格 } from "./order-amount";
 import { 签订合同已完成 } from "@/lib/project-core/nodes";
-import { 财务板块开着 } from "./finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 
 type 合同项目 = 项目合同格 & { currency: string };
 /** 查库判 合同锁着 要取的列 */

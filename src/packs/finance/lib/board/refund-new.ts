@@ -15,7 +15,7 @@ import { 取消类别, 已取消项目 } from "@/lib/project/finance-board/state
 import { 能核取消 } from "@/packs/finance/lib/board/cancel-pending";
 import { 看得到金额 } from "@/packs/finance/lib/fee-values";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按身份写, 按单办, 看不到项目话 } from "@/packs/finance/lib/board/write";
 import { 看全部 } from "@/lib/team-scope";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";

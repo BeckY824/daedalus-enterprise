@@ -9,7 +9,7 @@ import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 默认币种 } from "@/lib/currency";
 import { 合同格币种, 合同格列 } from "@/lib/project/order-amount";
 import { 看得到金额 } from "@/packs/finance/lib/fee-values";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 元, 原到账编号 } from "@/packs/finance/lib/board/money";
 import { 老单吗 } from "@/packs/finance/lib/board/stage-db";
 import { 读应收 } from "@/packs/finance/lib/board/stage-receivable";

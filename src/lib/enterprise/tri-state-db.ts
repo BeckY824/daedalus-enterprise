@@ -60,7 +60,7 @@ import { 忘掉企业版范围 } from "./visibility";
 import { recordAudit } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings"; import { 短句键们, 挂短句 } from "./short-judge";
 import { 记回收 } from "./recycle-cap"; import { 超时录音收起通知 } from "./recording/rec-notice";
-import { 不是同号留痕SQL } from "./same-number-mark";
+import { 不是同号留痕SQL } from "@/lib/project-core/same-number-mark";
 import { beijingDay } from "@/lib/business-clock";
 import { 是仅记录用 } from "@/lib/project-core/system-created";
 import { 待审批的客户ids } from "./release-cap";

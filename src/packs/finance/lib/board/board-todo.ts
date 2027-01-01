@@ -18,7 +18,7 @@ import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
 import { 待核取消们 } from "@/packs/finance/lib/board/cancel-pending";
 import { 平台单卡链, 平台待核取消们, 待确认退货们, 填退货时间 } from "@/packs/finance/lib/board/platform-todo";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 发货停了 } from "@/packs/finance/lib/board/shipment-gate";
 import { 丢了 } from "@/packs/finance/lib/board/change-guard";
 import { 读老订单提成待定, type 老订单提成 } from "@/packs/finance/lib/board/pending-judge";

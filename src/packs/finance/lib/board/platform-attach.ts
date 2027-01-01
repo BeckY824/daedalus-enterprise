@@ -9,7 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 作废批次话 } from "@/packs/finance/lib/board/platform-db";
 
 const prisma = 包库带原始("财务");

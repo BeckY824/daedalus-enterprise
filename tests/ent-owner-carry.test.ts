@@ -69,7 +69,7 @@ import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 放进公海, 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 放回公海, 改项目, 领取公海项目, 公海超时收回 } from "@/lib/project/db";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 公海规则, 客户在公海项目不单领提示, 客户在公海找销管提示, 进公海关待办尾, 无效客户项目不能转提示 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 客户在公海项目不单领提示, 客户在公海找销管提示, 进公海关待办尾, 无效客户项目不能转提示 } from "@/lib/project-core/pool-rules";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 给客户建项目, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";

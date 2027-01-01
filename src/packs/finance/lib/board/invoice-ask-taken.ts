@@ -13,7 +13,7 @@ import { 显名列 } from "@/lib/enterprise/customer-title";
 import { 通知里的客户名, 通知里的项目名 } from "@/lib/enterprise/notice-mask";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 到卡, 开票申请落点 } from "@/lib/project/proof-card";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 还等重提的 } from "@/packs/finance/lib/board/invoice-ask-again";
 import { 告诉接手人要传签好件, 收回接手签好件 } from "@/packs/finance/lib/board/change-sign-taken";
 

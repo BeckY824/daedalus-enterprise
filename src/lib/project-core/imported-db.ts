@@ -6,8 +6,8 @@
  * 不认 Project.importBatch，不用 Project.importedAt。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 分段查 } from "../sql-chunk";
-import { 是导入来源标记, 留存划转前缀 } from "./imported";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 是导入来源标记, 留存划转前缀 } from "@/lib/project-core/imported";
 
 export type 导入查库 = Pick<Prisma.TransactionClient, "entExternalRef" | "entImportRow" | "projectNodeLog">;
 export type 导入判项目 = { id: string; source?: string | null };

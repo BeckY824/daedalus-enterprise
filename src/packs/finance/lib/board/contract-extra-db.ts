@@ -22,7 +22,7 @@ import { 节点序号 } from "@/lib/project-core/nodes";
 import { 订单金额列 } from "@/lib/project/order-amount";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 合同附件后推进 } from "@/packs/finance/lib/payment-db";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按身份写, 按单办, 看不到, 看不到项目话 } from "@/packs/finance/lib/board/write";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";
 import { 项目选, 丢了, type 项目 } from "@/packs/finance/lib/board/contract-change-db";

@@ -29,7 +29,7 @@ import { 验号码 } from "./contact-format";
 import { 撞上的联系人 } from "./dedupe-claim";
 import { 名字号打码 } from "@/lib/name-phone"; import { 新数据渠道不行, 认渠道值, 主渠道入口们 } from "./channel-main"; import { 有打码样子 } from "./name-restore";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 同号标题, 同号节点 } from "./same-number-mark";
+import { 同号标题, 同号节点 } from "@/lib/project-core/same-number-mark";
 import { 系统写沟通挂哪个项目, 按最近在跟排, 最近在跟们 } from "@/lib/project/follow-needs-project";
 import { 活跃支重复咨询, 查重键行, 客户当前状态, 沉睡收回原因, 沉睡支算名额, type 客户状态 } from "./repeat-inquiry-v1";
 import { 自动分配没开通话 } from "./auto-assign-on";

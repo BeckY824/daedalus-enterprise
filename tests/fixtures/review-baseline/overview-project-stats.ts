@@ -1,5 +1,5 @@
 // 守卫基线（4.3 C）：改前 project-stats.ts 整文件原样拷贝（git show 3ab16de2f），只改了相对 import 路径；别改算法，不被任何页面 import。
-import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
+import { 待认领条件, 数据页按人排待认领 } from "@/lib/project-core/pending-claim";
 import { prisma } from "@/lib/prisma";
 import { 成员选项 } from "@/lib/utils";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project-core/nodes";

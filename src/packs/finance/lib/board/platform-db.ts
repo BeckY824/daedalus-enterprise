@@ -16,7 +16,7 @@ import { 能办 } from "@/lib/enterprise/finance-people";
 import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 订单取消了, 平台取消对一下, 平台退货对一下 } from "@/packs/finance/lib/board/platform-todo";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按身份写, 接拒 } from "@/packs/finance/lib/board/write"; import { 办批次的单 } from "@/packs/finance/lib/board/platform-claim";
 import { 平台到账待办, 平台批对一下, 取消对一下 } from "@/packs/finance/lib/board/todo-notice"; import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";
 import { 批次作废不能确认话, 期初选项们 } from "@/lib/project/finance-board/states";

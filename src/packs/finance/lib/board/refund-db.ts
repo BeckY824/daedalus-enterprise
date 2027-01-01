@@ -16,7 +16,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { notify } from "@/lib/enterprise/notify";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 打得开的 } from "@/lib/project/finance-board/visible";
 import { 读附言, 附言尾 } from "@/lib/enterprise/reject-reason";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";

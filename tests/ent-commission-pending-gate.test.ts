@@ -15,7 +15,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 判项目提成待判定, 标项目提成已线下结清 } from "@/app/(app)/projects/actions";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 规则 } from "@/lib/enterprise/rules";

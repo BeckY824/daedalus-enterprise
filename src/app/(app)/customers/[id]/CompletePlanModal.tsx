@@ -27,7 +27,7 @@ import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 给人看的错 } from "@/lib/action-error";
-import { 售后回访主题 } from "@/lib/project/follow-needs-project-text";
+import { 售后回访主题 } from "@/lib/project-core/follow-needs-project-text";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 真回车 } from "@/lib/enter-key";

@@ -31,7 +31,7 @@ import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 到期记号键前缀, 清空已读时刻 } from "@/lib/enterprise/notify";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 发货卡落点 } from "@/lib/project/finance-board/states";
 import { 发货停了 } from "@/packs/finance/lib/board/shipment-gate";
 import { 岗位人, 代收因, 去哪设话 } from "@/packs/finance/lib/board/shipment-notify";

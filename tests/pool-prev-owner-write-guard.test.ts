@@ -127,7 +127,7 @@ const 读 = new Set([
   "src/lib/project/lost-tasks.ts", // 丢单收待办：只把 pool-release 传给 不跟着转的提醒 当筛选条件，不写留痕
   "src/lib/enterprise/pool-mine-gone.ts", // 只读「从我手里进的公海」，不写（T-0942）
   "src/lib/enterprise/pool-prev-owner-compare.ts", // 对拍的旧算法集合：只读最近一条 pool-release（去掉导入写的），不写
-  "src/lib/enterprise/pool-rules.ts",
+  "src/lib/project-core/pool-rules.ts",
   "src/lib/enterprise/pool-undo.ts",
   "src/lib/enterprise/restore-inactive-owner.ts",
   "src/lib/enterprise/return-cooldown-db.ts", // 只读留痕推「被收回人名单」（E-926 二），不写

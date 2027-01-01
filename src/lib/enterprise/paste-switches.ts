@@ -32,7 +32,7 @@ export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: s
   // 每人选结算口径（T-0497）：库里是能力开关键 enterprise.cap.settle-pick，没设 = 关；财务管理也开着才生效；隐藏结算底价是它的子项（settle-base-off），父没开不生效（lib/project-core/settle-pick-switch.ts）
   { k: "settle_pick", 键: "settle-pick", 名: "每人选结算口径", 默认: false },
   { k: "settle_base_off", 键: "settle-base-off", 名: `隐藏${结算底价名}`, 默认: false },
-  // 财务板块（T-1056）：库里是能力开关键 enterprise.cap.finance-board，没设 = 关；财务管理也开着才生效（lib/project/finance-board/switch.ts）
+  // 财务板块（T-1056）：库里是能力开关键 enterprise.cap.finance-board，没设 = 关；财务管理也开着才生效（lib/project-core/finance-board/switch.ts）
   { k: "finance_board", 键: "finance-board", 名: "财务板块", 默认: false },
   // 到账截图识别（T-1182）：库里是能力开关键 enterprise.cap.receipt-ocr，没设 = 关；财务板块也开着才生效（lib/project/receipt-ocr-switch.ts）
   { k: "receipt_ocr", 键: "receipt-ocr", 名: "到账截图识别", 默认: false },

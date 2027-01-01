@@ -2,7 +2,7 @@
 import type { 限定 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 填指定人 } from "@/lib/enterprise/finance-people-fill";
-import { 财务板块库里开着 } from "./switch";
+import { 财务板块库里开着 } from "@/lib/project-core/finance-board/switch";
 
 export { 指定人键 } from "@/lib/enterprise/finance-people-core";
 

@@ -28,7 +28,7 @@ import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 分配谁能用key } from "@/lib/enterprise/assign-use";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示 } from "@/lib/project-core/pool-rules";
 import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 /** pool-actions.ts 里的那句（"use server" 文件不导出常量） */
 const 无效不能领提示 = "标了无效的客户不能领取，要系统管理员先恢复";

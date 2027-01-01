@@ -11,7 +11,7 @@ import type { SessionUser } from "@/lib/auth";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 在财务名单, 是系统管理员 } from "@/lib/enterprise/permissions";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 项目发货单们, 能撤发货 } from "@/packs/finance/lib/board/shipment-read";
 import { 放行摆数, type 放行数 } from "@/packs/finance/lib/board/shipment-db";
 import { 发货停了, 过了备货, 备货位 } from "@/packs/finance/lib/board/shipment-gate";

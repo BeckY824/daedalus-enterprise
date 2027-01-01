@@ -43,7 +43,7 @@ import { 申请删除, 同意删除, 拒绝删除, 撤回我的删除申请 } fr
 import { 这一家的工具 } from "@/lib/agent/run";
 import { 作废失效申请, 待处理的删除申请, 我提交的删除申请, 对象的删除申请, 申请话, 提交删除申请, 拒绝删除申请, 申请预检 } from "@/lib/enterprise/delete-request";
 import { 要走申请话 } from "@/lib/enterprise/delete-request-core";
-import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示 } from "@/lib/project-core/pool-rules";
 import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
 import { 读处理页, 读删除待办, 读可改类别 } from "@/app/(app)/delete-requests/load";
 import { 读删除头, 带删除标 } from "@/app/(app)/delete-requests/setting";

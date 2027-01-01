@@ -12,7 +12,7 @@ import type { 推后记录 } from "./tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 首条默认字数, 无效原因话, 有效沟通最少字数, 短句连续话, type 无效沟通原因 } from "./not-counted-words";
 export { 首条默认字数, 无效原因话, 有效沟通最少字数, type 无效沟通原因 };
-import { 是同号留痕 } from "./same-number-mark";
+import { 是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 去占位句, 没读出占位句 } from "./feishu-raw-note";
 

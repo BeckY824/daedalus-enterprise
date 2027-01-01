@@ -18,7 +18,7 @@ import { 先过审核话 } from "@/lib/project/handover";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 限定条件 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: { id: string; role: string };

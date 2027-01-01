@@ -36,7 +36,7 @@ import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 节点超时天数, 算回收起点的留痕, 超时回收在跑 } from "@/lib/project-core/timeout";
 import { 同名们, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import { 不算补建, 补建的, 历史分析的, 仅记录用的 } from "@/lib/project-core/system-created";
-import { 待认领条件 } from "./pending-claim";
+import { 待认领条件 } from "@/lib/project-core/pending-claim";
 
 const 有过沟通 = { followUps: { some: { deletedAt: null } } } satisfies Prisma.CustomerWhereInput;
 

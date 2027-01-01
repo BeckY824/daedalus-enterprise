@@ -25,7 +25,7 @@ import { 规整合同 } from "@/lib/project-core/contracts";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 项目钱要走改合同, 要走改合同话 } from "@/packs/finance/lib/board/change-guard";
 import { 签订合同已完成 } from "@/lib/project-core/nodes";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 已成交条件 } from "@/packs/finance/lib/invoice-list";
 import { 开票按金额开着 } from "@/packs/finance/lib/invoiced-state";
 import { 平台单们 } from "@/packs/finance/lib/board/platform-show";

@@ -24,7 +24,7 @@ import { 读组织 } from "./org";
 import { recordAudit } from "@/lib/audit";
 import { 清历史隐藏标记 } from "./history-hide";
 import { 记重复标记, 内容是复制上一条 } from "./meaningless-dup";
-import { 不是同号留痕 } from "./same-number-mark";
+import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 定沟通方式, 定发起主体 } from "./dict";
 import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "./permissions";
 import { notify } from "./notify";

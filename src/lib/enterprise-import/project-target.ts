@@ -12,7 +12,7 @@ import { 别处补过 } from "./revert-attached";
 import { 当时的签约人 } from "@/lib/project-core/sign-owner";
 import { 项目口 } from "@/packs/project-steps";
 import { 过拦 } from "@/packs/guards";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";

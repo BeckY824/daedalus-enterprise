@@ -19,7 +19,7 @@ import { 分配线索, 批量自动分配, 分配候选人, 我分出去的线�
 import type { 项目线 } from "@/lib/enterprise/assign-line";
 import type { 分出去的线索 } from "@/lib/enterprise/lead-assign";
 import { 标收回 } from "@/lib/enterprise/pool-back-say";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 转走项目说法 } from "@/lib/carry-over";
 import { 动作出错话 } from "@/lib/stale-deploy";
 

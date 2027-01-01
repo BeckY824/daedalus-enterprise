@@ -24,7 +24,7 @@ import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 看得到的客户 } from "@/lib/project/db";
 import { 本人改沟通窗口分钟, 本人改沟通过时话, 本人改沟通项目话, 本人改公海话 } from "./follow-edit-text";
 import { 全进程上下文 } from "@/lib/process-als";
-import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
+import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import { 同号标题 } from "./same-number-collab";
 import type { Prisma } from "@/generated/prisma";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";

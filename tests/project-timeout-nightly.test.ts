@@ -21,7 +21,7 @@ import { 夜里扫超时, 启动夜扫, 停夜扫, 夜扫在跑, 过了夜扫时
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 超时理由, 将回收提醒, 即将回收 } from "@/lib/project-core/timeout";
 import { 读项目列表 } from "@/lib/project/list";
-import { 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 进公海关待办尾 } from "@/lib/project-core/pool-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 

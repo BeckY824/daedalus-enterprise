@@ -25,7 +25,7 @@ import { 离职放进公海 } from "@/lib/project/offboard-move";
 import type { 停用分拣结果 } from "@/lib/offboard-db";
 import { 无主项目进公海 } from "@/lib/enterprise-import/project-target";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 记换负责人 } from "@/lib/owner-log-db";
 import { saveBusiness, DEFAULT_BUSINESS } from "@/lib/business";

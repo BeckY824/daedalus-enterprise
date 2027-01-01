@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 公海记沟通话 } from "@/lib/project/follow-needs-project-text";
+import { 公海记沟通话 } from "@/lib/project-core/follow-needs-project-text";
 import { 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { 权限组织 } from "./org";
 import { 能恢复, 能领公海, 只读角色, 只读话of, 没设业务角色, 没业务角色不能领话, type 谁 } from "./permissions";
@@ -12,7 +12,7 @@ import { 公海别线的, 公海领取按线拦 } from "./pool-line-guard";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 没在推的话, type 可记沟通项目们 } from "@/lib/project/follow-needs-project";
 import { 项目在公海 } from "@/lib/project-core/pool-cond";
-import { 拦原负责人 } from "./pool-rules";
+import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { 客户分出后只能销售 } from "./owner-sales-only";
 
 /** 这个人领这位公海客户会不会按业务线被拦：和领取时同一处判（公海领取按线拦；开关关着、没设线、判不出线 = 不拦），只要是否，不带出客户名 */

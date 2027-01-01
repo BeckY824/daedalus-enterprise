@@ -61,7 +61,7 @@ import { 列表不问归属 } from "@/lib/solo";
 import { 公海标签, type 客户页签归属 } from "@/lib/pool";
 import { 放进公海, 领取, 分配公海, 撤销公海, type 公海结果 } from "./pool-actions";
 import { 标收回 } from "@/lib/enterprise/pool-back-say";
-import { 原负责人不能领回提示, 并入无效说明, 领不回几句 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示, 并入无效说明, 领不回几句 } from "@/lib/project-core/pool-rules";
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
@@ -326,7 +326,7 @@ type Props = {
   只读能转ids?: string[];
   /** 只读管理员 / 纯销售教练（服务端写全拦，同 permissions.ts 只读角色）：行上不摆「编辑」，写「只能看」；不是企业版 false */
   只能看?: boolean;
-  /** 企业版这一页公海里原负责人是我的：领取按钮灰着、悬停说「原负责人不能领回」（lib/enterprise/pool-rules.ts）。别的版本一律空 */
+  /** 企业版这一页公海里原负责人是我的：领取按钮灰着、悬停说「原负责人不能领回」（lib/project-core/pool-rules.ts）。别的版本一律空 */
   原负责人领不回ids?: string[];
   /** 企业版批量转给别人时可选的转让原因（字典「转让原因」）；选项空 = 不问（别的版本） */
   转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/enterprise/reason-text").原因门槛 };
