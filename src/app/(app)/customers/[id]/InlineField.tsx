@@ -7,14 +7,14 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { 只读上下文, 只能看的格上下文, 资料改挡上下文 } from "./read-only";
 import { 是空值, 有值, 空值符 } from "@/lib/empty-value";
 import { useRouter } from "next/navigation";
-import { AutoComplete, Input, Select } from "antd";
+import { AutoComplete, Button, Input, Select } from "antd";
 import { EditOutlined } from "@/components/icons";
 import { dayjs } from "@/lib/utils";
 import { patchCustomer, type PatchableKey } from "../actions";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 带走说法 } from "@/lib/carry-over";
 import { useTransferConfirm } from "../useTransferConfirm";
-import Shortcut from "@/components/Shortcut";
+import Shortcut, { useModifierKey } from "@/components/Shortcut";
 import { 释义下拉 } from "@/components/DictNote";
 import { 不填项, 去不填 } from "@/lib/enterprise/dict-kinds";
 import { useFormDraft } from "@/components/FormDraft";
@@ -103,6 +103,16 @@ export default function InlineField({
   /** combo 那一格眼下的值。回车 / 失焦晚一拍提交时读它，不读闭包里那个旧的 draft */
   const 最新 = useRef<string>(value ?? "");
   /*
+    备注（T-1740）：打开那一刻看到的，跟着存给服务端比。别人刚改过就不写，框不关、字不清、带上现在的内容；
+    撞了以后没再改字的失焦不交（点一下别处不能把别人的盖掉），要照自己的存按 ⌘↵ 或点「照我的存」。
+    撞过这件事跟着草稿走，离开再回来一样拦；等回包时框只读，免得接着打的字被收框丢掉
+  */
+  const 守 = field === "remark";
+  const [看到, set看到] = useState("");
+  const [开时, set开时] = useState(value);
+  const [撞, set撞] = useState<{ 错: string; 现: string | null; 稿: string | null } | null>(null);
+  const 键 = useModifierKey();
+  /*
     打字的两种格（text / textarea）留草稿（11-17，components/FormDraft.tsx）：没存上（发版后老页面、没权限……）、刷新了，
     再点开这一格带回打过的字。存上了 / Esc 放弃就删
   */
@@ -110,9 +120,15 @@ export default function InlineField({
   const 稿 = useFormDraft({
     键: 打字格 ? `客户:${customerId}:就地:${field}` : null,
     开: editing,
-    值: { v: draft },
+    // 备注连「看到」一起存进草稿：带回来时按当初看到的比；没存过的老草稿按现在的值算
+    值: 守 ? { v: draft, 看: 看到 as string | null, 撞 } : { v: draft },
+    起始: 守 ? { v: 开时, 看: null, 撞: null } : undefined,
+    算填过: 守 ? (改) => !!改.v?.trim() : undefined,
     带回: (x) => {
       if (typeof x.v === "string") setDraft(x.v);
+      // 看 是 null = 点了「清空」，回到打开时的样子
+      if ("看" in x) set看到(typeof x.看 === "string" ? x.看 : (开时 ?? ""));
+      if ("撞" in x) set撞(x.撞 ?? null);
     },
     紧凑: true,
   });
@@ -121,24 +137,34 @@ export default function InlineField({
     放弃了.current = false;
     交过了.current = false;
     最新.current = value ?? "";
-    setDraft(value);
+    const 起 = 守 && 待显 && 待显.基准 === value ? 待显.值 : value;
+    set看到(起 ?? "");
+    set开时(起);
+    set撞(null);
+    setDraft(起);
     setEditing(true);
   }
   function 放弃() {
     放弃了.current = true;
     稿.丢掉();
+    set撞(null);
     setDraft(value);
     setEditing(false);
   }
 
   /** 这一次编辑交过了没有：combo 的选中 / 回车 / 失焦可能接连到，只交一次 */
   const 交过了 = useRef(false);
-  async function commit(next: string | null) {
+  async function commit(next: string | null, 失焦 = false) {
     if (放弃了.current || 交过了.current) return;
+    if (失焦 && 撞 && next === 撞.稿) return;
     交过了.current = true;
-    setEditing(false);
+    // 备注等服务端回了再收框：撞了框要留着
+    if (!守) setEditing(false);
     const normalized = next?.trim() ? next.trim() : null;
-    if ((normalized ?? null) === (value ?? null)) return void 稿.丢掉();
+    if ((normalized ?? null) === (value ?? null) || (守 && (normalized ?? "") === 看到.trim())) {
+      setEditing(false);
+      return void 稿.丢掉();
+    }
     // 换销售负责人：客户名下的项目跟着走（企业版同事负责的留下，P-转-07），先列出来问一句（D-36）；取消 = 不改
     if (field === "salesOwnerId" && normalized && !(await 先问转走的项目([customerId], normalized))) {
       setDraft(value);
@@ -146,8 +172,20 @@ export default function InlineField({
     }
     if (field !== "salesOwnerId") set待显({ 值: normalized, 基准: value });
     setSaving(true);
-    const res = await 问单位名再存((确认) => (确认 ? patchCustomer(customerId, field, normalized, 确认) : patchCustomer(customerId, field, normalized))).catch((e) => ({ ok: false as const, error: 动作出错话(e, "没存上，请稍后再试") }));
+    const res = await 问单位名再存((确认) => (守 ? patchCustomer(customerId, field, normalized, 确认, 看到) : 确认 ? patchCustomer(customerId, field, normalized, 确认) : patchCustomer(customerId, field, normalized))).catch((e) => ({ ok: false as const, error: 动作出错话(e, "没存上，请稍后再试") }));
     setSaving(false);
+    if (守 && !res.ok && "现" in res && !放弃了.current) {
+      set待显(null);
+      set看到(res.现 ?? "");
+      set撞({ 错: res.error, 现: res.现, 稿: next });
+      交过了.current = false;
+      router.refresh();
+      return;
+    }
+    if (守) {
+      setEditing(false);
+      set撞(null);
+    }
     if (!res.ok) {
       // 打的字还在草稿里：再点开这一格会带回来
       if (打字格 && 有值(next)) 说({ 话: `${res.error}（打的字还留着，再点开这一格接着改）`, 错: true });
@@ -294,8 +332,9 @@ export default function InlineField({
             {...common}
             autoSize={{ minRows: 2, maxRows: 8 }}
             value={draft ?? ""}
+            readOnly={守 && saving}
             onChange={(e) => setDraft(e.target.value)}
-            onBlur={() => void commit(draft)}
+            onBlur={() => void commit(draft, true)}
             onKeyDown={(e) => {
               if (e.key === "Escape") 放弃();
               if (真回车(e) && (e.metaKey || e.ctrlKey)) {
@@ -304,7 +343,14 @@ export default function InlineField({
               }
             }}
           />
-          <div className="rec-field-hint"><Shortcut>⌘↵</Shortcut> 保存 · Esc 放弃</div>
+          <div className="rec-field-hint">{守 && saving ? "正在存…" : <><Shortcut>⌘↵</Shortcut> 保存 · Esc 放弃</>}</div>
+          {撞 && (
+            <>
+              <div role="alert" className="cd-task-err rec-field-said">{`${撞.错}。现在是：「${撞.现 || "（空）"}」。你写的还在框里，改好按 ${键}↵ 存`}</div>
+              {/* 按下时不让框失焦：手机上没有组合键，不改字也得存得上 */}
+              <Button size="small" disabled={saving} onMouseDown={(e) => e.preventDefault()} onClick={() => void commit(draft)}>照我的存</Button>
+            </>
+          )}
         </div>
       )}
       {kind === "text" && (
@@ -319,7 +365,7 @@ export default function InlineField({
           }}
         />
       )}
-      {稿.提示}
+      {!(守 && saving) && 稿.提示}
     </div>
   );
 }
