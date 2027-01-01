@@ -31,7 +31,7 @@ import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 已立项天数, 按预计成交排, 项目沟通预填 } from "@/lib/project-core/project-fields";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
-import { parseFollowUpDraft } from "@/app/(app)/customers/[id]/ai";
+import { parseFollowUpDraft } from "@/actions/follow-draft-actions";
 import type { FollowUpDraft } from "@/lib/ai-draft";
 
 let 甲: string;

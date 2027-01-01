@@ -106,7 +106,7 @@ import type { 结算格 } from "@/packs/project-cards";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { 补默认钟点, 选择器取值 } from "@/lib/project-core/next-step-time";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project-core/next-step-picker";
-import { parseFollowUpDraft } from "../../customers/[id]/ai";
+import { parseFollowUpDraft } from "@/actions/follow-draft-actions";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 预告话 as 预告话of, 项目退回说明, 领回话 } from "@/lib/biz-core/release-cap-words"; import ReturnJudgeField, { 能退回了, 收判断选项, 是判无效, type 单条判断 } from "./ReturnJudgeField"; import { 删除录音话, 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
 import { 问删项目, type 删除设定 } from "@/components/DeleteAsk"; import DeletePendingLine, { type 在途删除 } from "@/components/DeletePendingLine"; import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project-core/wait-words"; import { useFillAdvance, 没推报错, 带已存, 取消推话, 补填首焦点, 滚到联系人, 点的是补联系方式 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 改项目沟通, 删项目沟通, 改项目下一步时间 } from "../actions"; import { 编辑项目 } from "@/actions/project-edit-actions"; import { 记项目沟通Action, 项目沟通须知, 读项目客户上一条 } from "@/actions/project-followup-actions";

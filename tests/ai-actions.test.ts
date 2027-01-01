@@ -16,7 +16,8 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-import { parseFollowUpDraft, generateBrief } from "@/app/(app)/customers/[id]/ai";
+import { parseFollowUpDraft } from "@/actions/follow-draft-actions";
+import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { draftWakeup } from "@/actions/draft-wakeup";
 import { draftInvite } from "@/packs/channels/ui/ai";
 import { llmEnabled } from "@/lib/llm";

@@ -102,7 +102,7 @@ describe("AI 解析 / 简报：中转站慢时最多两趟，输出预算不被�
         throw 超时();
       },
     });
-    const { parseFollowUpDraft } = await import("@/app/(app)/customers/[id]/ai");
+    const { parseFollowUpDraft } = await import("@/actions/follow-draft-actions");
     const r = await parseFollowUpDraft({ customerId: 客户, text: "今天下午打电话聊了预算，他说下周三再约" });
     expect(r.ok).toBe(false);
     expect(r.ok ? "" : r.error).toContain("超时");
@@ -114,7 +114,8 @@ describe("AI 解析 / 简报：中转站慢时最多两趟，输出预算不被�
     const { prisma } = await import("@/lib/prisma");
     await prisma.followUp.create({ data: { customerId: 客户, ownerId: "tester-id", type: "CALL", title: "电话", content: "聊了预算", status: "已完成", occurredAt: new Date() } });
     const 线 = 接线({ 上游: () => 回文本('{"type":"CALL","title":"电话","content":"聊了预算"}') });
-    const { parseFollowUpDraft, generateBrief } = await import("@/app/(app)/customers/[id]/ai");
+    const { parseFollowUpDraft } = await import("@/actions/follow-draft-actions");
+    const { generateBrief } = await import("@/app/(app)/customers/[id]/ai");
     await parseFollowUpDraft({ customerId: 客户, text: "今天下午打电话聊了预算，他说下周三再约" });
     await generateBrief({ customerId: 客户 });
     expect(线.云端.map((g) => g.feature)).toEqual(expect.arrayContaining(["parse", "brief"]));
