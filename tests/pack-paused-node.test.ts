@@ -1,17 +1,18 @@
 /** 停财务时推节点照常成、财务的表一行不动（T-1813 审一必改 1）；没停时那些行照建，证明开关真开着。数据编造。 */
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.hoisted(() => { process.env.CRM_PACKS_PAUSED = "财务"; process.env.CRM_ENTERPRISE = "1"; });
-vi.mock("@/lib/new-feature-gate", async (o) => ({ ...(await o<object>()), 新功能开着: () => true }));
-vi.mock("@/lib/capability", async (o) => ({ ...(await o<object>()), 新功能开着: () => true }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 import { defaultClient as db } from "@/lib/prisma";
 import { 改项目节点 } from "@/lib/project/node-write";
+import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { resetDb } from "./reset";
 const at = new Date(1_700_000_000_000); // 注入的固定时钟
 let 人 = "", 客 = "";
 const 停 = (v: string) => void (process.env.CRM_PACKS_PAUSED = v);
 beforeAll(async () => {
   停(""); await resetDb();
-  const g = globalThis as never as { __newFeatureGate: unknown; __capabilityGate: unknown }; g.__newFeatureGate = () => true; g.__capabilityGate = () => true;
+  for (const k of ["finance-mgmt", "finance-board", "payment-fx"] as const) await 写能力开关(k, true);
+  await 载入能力开关();
   人 = (await db.user.create({ data: { email: "s@example.test", name: "编的", password: "x", role: "ADMIN" } })).id;
   客 = (await db.customer.create({ data: { name: "编的客户", phone: "", salesOwnerId: 人 } })).id;
 });
@@ -21,21 +22,21 @@ const 走 = (id: string, 从: [string, string], 到: [string, string], result: s
 for (const 态 of ["", "财务"]) {
   const 名 = 态 ? "停财务" : "没停";
   it(`${名}：推进到生产备货`, async () => {
-    停(""); const id = await 造("订单", "合同签订"); 停(态);
-    await 走(id, ["订单", "合同签订"], ["订单", "生产备货"]);
+    停(""); const id = await 造("商机", "签订合同"); 停(态);
+    await 走(id, ["商机", "签订合同"], ["订单", "生产备货"]);
     expect(await db.entShipment.count({ where: { projectId: id } })).toBe(态 ? 0 : 1);
     expect((await db.project.findUnique({ where: { id } }))?.node).toBe("生产备货");
   });
   it(`${名}：外币项目成单`, async () => {
     停(""); const id = await 造("商机", "方案敲定"); 停(态);
-    await 走(id, ["商机", "方案敲定"], ["订单", "合同签订"]);
+    await 走(id, ["商机", "方案敲定"], ["订单", "生产备货"]);
     expect(await db.entProjectFx.count({ where: { projectId: id } })).toBe(态 ? 0 : 1);
     expect((await db.project.findUnique({ where: { id } }))?.phase).toBe("订单");
   });
   it(`${名}：有待开票申请的丢单`, async () => {
-    停(""); const id = await 造("订单", "合同签订");
-    await db.entInvoiceRequest.create({ data: { projectId: id, status: "待开", title: "编的抬头", invoiceKind: "专票", amount: 1, currency: "USD", byUserId: 人 } as never }).catch((e) => console.log("造申请失败", String(e).slice(-200)));
-    停(态); await 走(id, ["订单", "合同签订"], ["订单", "合同签订"], "丢单");
+    停(""); const id = await 造("订单", "生产备货");
+    await db.entInvoiceRequest.create({ data: { projectId: id, status: "待开", title: "编的抬头", invoiceKind: "专票", amount: 1, currency: "USD", byUserId: 人 } as never });
+    停(态); await 走(id, ["订单", "生产备货"], ["订单", "生产备货"], "丢单");
     expect((await db.project.findUnique({ where: { id } }))?.result).toBe("丢单");
     expect((await db.entInvoiceRequest.findFirstOrThrow({ where: { projectId: id } })).status === "待开").toBe(!!态);
   });
