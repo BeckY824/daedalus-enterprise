@@ -3,7 +3,7 @@
  * 钟口径 = reply-overdue.ts 首条* 那一组 + 首条口径 + weekend-clock.ts 他休息日照常。DB 链路见 ent-weekend-clock-db.test.ts。
  */
 import { describe, expect, it, afterEach } from "vitest";
-import { 首条提醒到期, 首条转出到期, 首条该做, 首条口径, 顺延钟, 不执行钟, 不执行, 首条步后 } from "@/lib/enterprise/reply-overdue";
+import { 首条提醒到期, 首条转出到期, 首条该做, 首条口径, 不执行, 首条步后 } from "@/lib/enterprise/reply-overdue"; import { 顺延钟, 不执行钟 } from "@/lib/biz-core/rest-clock";
 import { 他休息日照常, 关着的周末钟, type 周末钟 } from "@/lib/enterprise/weekend-clock";
 import { 设免打扰, 设公司自定日, 北京日, 是工作日 } from "@/lib/biz-core/cn-workday";
 

@@ -16,7 +16,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma";
-import { 记转让 } from "@/lib/project/db";
+import { 记转让 } from "@/lib/biz-core/owner-trace-write";
 import { 改项目节点 } from "@/lib/project/node-write";
 import { 带走并记下在事务里 } from "@/lib/enterprise/carry-over-db";
 import { 是已分出的项目 } from "@/lib/biz-core/owner-sales-only";

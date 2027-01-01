@@ -1,6 +1,6 @@
 /**
  * E-283 第 3 条：回访计划（售后回访顺手排的、带 afterSaleProjectId）去哪——到期提醒、数据页待办、计划页行链接三处同一个口径
- * （lib/project/after-sale-plan-link.ts 回访计划去项目）：
+ * （lib/biz-core/after-sale-plan-link.ts 回访计划去项目）：
  *   带 afterSaleProjectId、项目没删、仍是交付结清、项目客户 = 计划客户、看的人看得到这个项目 → 去这个交付结清项目；
  *   核不过的不再按「客户最近动过的在推项目」猜（原来会带到无关的在推项目上），回落客户页（进不去的照各处原来的回落）。
  * 普通计划（不带 afterSaleProjectId）照旧。
@@ -20,7 +20,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
-import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
+import { 回访计划去项目 } from "@/lib/biz-core/after-sale-plan-link";
 import { 到期提醒扫一遍, 忘掉到期提醒节流 } from "@/lib/enterprise/due-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import PlansPage from "@/app/(app)/follow-ups/plans/page";

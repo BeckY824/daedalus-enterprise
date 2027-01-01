@@ -57,7 +57,7 @@ import { 别线计划们 } from "@/lib/biz-core/pool-line-ai";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 项目字们, 有项目话 } from "./todo-project";
 import { 客户引, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
-import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
+import { 回访计划去项目 } from "@/lib/biz-core/after-sale-plan-link";
 import { 记夜扫结果, 记夜扫没跑, 夜扫刚出错 } from "@/lib/telemetry/job-error";
 
 export const 提醒时刻 = { 时: 9, 分: 0 } as const;

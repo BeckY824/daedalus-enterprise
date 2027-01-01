@@ -169,6 +169,7 @@ import { 攒已记, type 汇总种 } from "./digest-round";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 客户跨线问题 } from "./owner-same-line";
 import { 读周末钟, 他休息日照常, type 周末钟 } from "./weekend-clock";
+import { 京偏, 不执行钟, 顺延钟 } from "@/lib/biz-core/rest-clock";
 
 /**
  * 总开关 = 组织规则「超时未跟进自动转」（rules-table.ts，设置 → 组织架构里系统管理员拨，默认开）。
@@ -249,8 +250,6 @@ export const 历史基准 = (历史: Date, 生效: Date, 建于: Date): Date => 
 
 const 分 = 60_000;
 const 天 = 86_400_000;
-const 京偏 = 8 * 3_600_000;
-
 /**
  * 北京时间夜里不执行：[起, 止) 点（默认 22:00–08:30，可配）；周末、法定节假日整天不执行（见 不执行）。落在这些时段的一步不顺延着执行，
  * 而是在下一个工作日的 止 点（08:30）从头重新计时（11-22，见文件头规则 1）
@@ -410,28 +409,6 @@ export function 该做(s: { since: Date; overdueAt: Date | null }, 现在: Date,
  * 约定时间 +1 小时提醒、再 +30 分钟收回，没有第二次提醒，起链窗口 60 分钟。30/60/90 只给按分配和自建 / 自领（含历史起算、驳回重计）
  */
 export const 首条步分钟 = 30;
-/**
- * 1213A-69 首次跟进钟按人算「休息日也计时」：下面首条* 这一组都多一个尾参 休息日照常（默认 false = 和以前一样，休息日整天不执行）。
- * 休息日照常 = 这位负责人开着「周末、节假日也接收」且组织规则「周末白天计时」开着（weekend-clock.ts 他休息日照常 + 下面 首条口径）：
- * 休息日里只有夜里时段（免打扰设定）不计，白天照常；夜里无论开不开都不计。只有首次跟进这条链用，别的钟（约了回复时间、线索验证、
- * 重复咨询验证、待确认移交）仍走 不执行 / 顺延到可执行（休息日整天不执行）。
- */
-export function 不执行钟(t: Date, 休息日照常: boolean): boolean {
-  if (在夜里(t)) return true;
-  if (是工作日(北京日(t))) return false;
-  // 休息日：照常的人只看免打扰设的起止（免打扰关着也不变成全天），不照常的整天不执行
-  return !休息日照常 || 在夜里时段(t);
-}
-/** 同 顺延到可执行：落在不执行时段的顺延到下一个能执行日的 止 点（08:30）；休息日照常 = 休息日也是能执行日 */
-export const 顺延钟 = (始: Date, 休息日照常: boolean): Date => 逐份顺延(始, (t) => {
-  if (!不执行钟(t, 休息日照常)) return t;
-  const 止 = 读免打扰().止;
-  let 日 = 北京日(t);
-  const 墙 = new Date(t.getTime() + 京偏);
-  if (墙.getUTCHours() + 墙.getUTCMinutes() / 60 >= 止) 日 = 下一天(日);
-  while (!休息日照常 && !是工作日(日)) 日 = 下一天(日);
-  return new Date(Date.UTC(+日.slice(0, 4), +日.slice(5, 7) - 1, +日.slice(8, 10)) + 止 * 3_600_000 - 京偏);
-});
 export const 首条步后 = (前: Date, 休息日照常 = false): Date => {
   const t = new Date(前.getTime() + 首条步分钟 * 分);
   return 不执行钟(t, 休息日照常) ? 顺延钟(t, 休息日照常) : t;

@@ -31,7 +31,8 @@ function 扫(dir: string, 出: string[] = []): string[] {
 type 形态 = { re: RegExp; n: number; /** true = 这一处是「直接写留痕」，必须各有一次 记放回人 / 记客户放回人 / 直接写列 对上 */ 对应?: boolean };
 /** 字面量 "pool-release" 在文件里出现的总次数（不管换行、先赋值再写、createMany，多写一处就红）；无主留痕( 同理 */
 const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = {
-  "src/lib/project/db.ts": { 总: 5 },
+  "src/lib/project/db.ts": { 总: 2 },
+  "src/lib/biz-core/owner-trace-write.ts": { 总: 3 }, // T-1798 从 project/db 搬来的 记转让、记放回人
   "src/lib/project/offboard-move.ts": { 总: 1 },
   "src/lib/enterprise-import/project-target.ts": { 总: 3, 无主留痕: 3 }, // 定义 1 + 调用 2
   "src/lib/biz-core/owner-log-db.ts": { 总: 6 },
@@ -47,6 +48,13 @@ const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数
     形态: [
       { re: /转让痕\([^\n]*"pool-release"/g, n: 0 },
       { re: /记转让\([^\n]*"pool-release"/g, n: 2 },
+      { re: /kind: "pool-release"/g, n: 0 },
+    ],
+    放回人: /await 记放回人\(/g, 放回人次数: 0,
+  },
+  "src/lib/biz-core/owner-trace-write.ts": {
+    形态: [
+      { re: /转让痕\([^\n]*"pool-release"/g, n: 0 },
       { re: /kind === "pool-release"\) await 记放回人\(/g, n: 1, 对应: true },
       { re: /kind: "pool-release"/g, n: 0 },
     ],
@@ -208,10 +216,10 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
   }
 
   it("公共函数里的列写法没被改掉：记转让 / 记换负责人 都调了 记放回人 / 记客户放回人，写的是 poolPrevOwnerId", () => {
-    expect(源("src/lib/project/db.ts")).toMatch(/data: \{ poolPrevOwnerId: 人 \}/);
+    expect(源("src/lib/biz-core/owner-trace-write.ts")).toMatch(/data: \{ poolPrevOwnerId: 人 \}/);
     expect(源("src/lib/biz-core/owner-log-db.ts")).toMatch(/data: \{ poolPrevOwnerId: 人 \}/);
-    expect(源("src/lib/project/db.ts")).toMatch(/限定层回避条件会挡住刚进公海的行/);
-    expect(源("src/lib/project/db.ts")).not.toMatch(/退回按留痕/);
+    expect(源("src/lib/biz-core/owner-trace-write.ts")).toMatch(/限定层回避条件会挡住刚进公海的行/);
+    expect(源("src/lib/biz-core/owner-trace-write.ts")).not.toMatch(/退回按留痕/);
     expect(源("src/lib/biz-core/owner-log-db.ts")).toMatch(/不再过上限退回按留痕/);
     const 离职 = 源("src/lib/offboard-db.ts");
     expect(离职).toMatch(/有意保留/);
