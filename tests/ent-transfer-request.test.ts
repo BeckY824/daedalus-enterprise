@@ -67,6 +67,9 @@ const 归谁 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ 
 const 一笔 = () => prisma.entHandover.findFirstOrThrow();
 const 通知 = (userId: string, 事件: string, hid: string) => prisma.entNotice.findFirst({ where: { userId, dedupeKey: `handover:${hid}:${事件}` } });
 
+/** 同一天的北京 09:30：单子的时刻跟着真实时钟走，夜里跑会落进免打扰（到点的推到早上，E-1786） */
+const 归白天 = (d: Date) => new Date(Math.floor((d.getTime() + 8 * 3_600_000) / 86_400_000) * 86_400_000 + 5_400_000);
+
 /** 负责人本人发起的先过审核（T-1752）：记下的直属上级（没有就总管理）走真的 审核通过交接；审完换回原来登录的人，返回审过的那一行 */
 async function 过审() {
   const h = await prisma.entHandover.findFirstOrThrow({ where: { status: "待审核" } });
@@ -74,7 +77,8 @@ async function 过审() {
   当(h.reviewerId ? { id: h.reviewerId, role: "MANAGER" } : 老板);
   expect(await 审核通过交接(h.id, h.toUserId)).toMatchObject({ ok: true });
   mocks.user = 原;
-  return prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } });
+  const 审过 = await prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } });
+  return prisma.entHandover.update({ where: { id: h.id }, data: { createdAt: 归白天(审过.createdAt), reviewedAt: 归白天(审过.reviewedAt!) } });
 }
 
 beforeEach(async () => {
@@ -680,7 +684,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     expect(await 过了(重审后, 7 * 天 + 12 * 3_600_000 + 60_000)).toBe(1);
     // 两位都停用：没人可预告，满 7 天直接作废
     vi.useRealTimers();
-    const 没人 = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 同事.id, toUserId: 接手.id, byUserId: 同事.id, customerIds: JSON.stringify([b.id]) } });
+    const 没人 = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 同事.id, toUserId: 接手.id, byUserId: 同事.id, customerIds: JSON.stringify([b.id]), createdAt: 归白天(new Date()) } });
     await prisma.user.updateMany({ where: { id: { in: [同事.id, 接手.id] } }, data: { active: false } });
     expect(await 过了(没人, 7 * 天 + 60_000)).toBe(1);
     expect(await prisma.entNotice.count({ where: { dedupeKey: 移交预告键(没人.id) } })).toBe(0);

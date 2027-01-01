@@ -63,7 +63,9 @@ const SQL写Project = /(?:\bUPDATE\b|\bINSERT\s+(?:OR\s+\w+\s+)?INTO\b|\bREPLACE
 
 const 摘 = (w: 写处) => `${w.位置}（${w.函数}）  ${(w.data ?? w.参数).replace(/\s+/g, " ").slice(0, 80)}`;
 /** 要管、又不是收口本体、又不在白名单里的写处 */
-const 违规们 = (ws: 写处[]) => ws.filter((w) => 要管(w) && !走收口(w) && !白(w)).map(摘);
+/** 包写口（T-1799）：data 是变量，但只放行 能写的格 里列的格（运行时 准写 拦），表里没有节点 / 结局 / 阶段由下面单独一条用例钉住 */
+const 走包写口 = (w: 写处) => w.文件 === "lib/pack-write/project.ts" && ["改项目", "改项目们"].includes(w.函数) && w.data === "data";
+const 违规们 = (ws: 写处[]) => ws.filter((w) => 要管(w) && !走收口(w) && !走包写口(w) && !白(w)).map(摘);
 /** 「不写节点」类白名单条目：对应函数里不许有写节点的写处 */
 const 不写节点类违规 = (名单: typeof 白名单, ws: 写处[]) => 名单.filter((x) => x.类 === "不写节点").flatMap((x) => ws.filter((w) => w.文件 === x.文件 && w.函数 === x.函数 && 写节点(w)).map(摘));
 /** 嵌套写：一律算违规（现在没有）；参数是整个关系块 */
@@ -116,6 +118,14 @@ describe("Project 的节点 / 结局只经收口函数写（2C）", () => {
   it("白名单每条都还用得上（代码改了就删掉），写节点类的确实写了节点", () => {
     for (const x of 白名单) expect([x.文件, x.函数, 写处们.some((w) => w.文件 === x.文件 && w.函数 === x.函数 && 要管(w))]).toEqual([x.文件, x.函数, true]);
     for (const x of 白名单.filter((y) => y.类 === "撤销" || (y.类 === "待迁" && y.函数 !== "改项目"))) expect([x.文件, x.函数, 写处们.some((w) => w.文件 === x.文件 && w.函数 === x.函数 && 写节点(w))]).toEqual([x.文件, x.函数, true]);
+  });
+
+  it("包写口：可写格里没有 node / result / phase，两个写函数写之前都过 准写", () => {
+    const s = fs.readFileSync(文件们.find((f) => f.endsWith("lib/pack-write/project.ts"))!, "utf8");
+    const 表 = /const 能写的格 = \{[^]*?\} as const/.exec(s)![0];
+    expect(表).not.toMatch(/["'`](node|result|phase)["'`]|\.\.\./);
+    expect(s.match(/准写\(包, data\);\s*return db\.project\.update(Many)?\(/g)).toHaveLength(2);
+    expect(写处们.filter(走包写口)).toHaveLength(2);
   });
 
   it("白名单只减不增", () => {

@@ -15,7 +15,7 @@ import { 存回收上限, 记回收, 解除回收暂停 } from "@/lib/enterprise
 import { 停用待交接通知 } from "@/lib/enterprise/offboard-void";
 import { 出错告诉管理员 } from "@/lib/enterprise/scheduled-assign";
 
-const T0 = 1_900_000_000_000;
+const T0 = 1_900_030_000_000; // 北京上午：夜里不算到期（T-1781），时刻落在凌晨「已过期」那一格判不出来
 const 刻 = (分: number) => new Date(T0 + 分 * 60_000);
 type 人 = { id: string; name: string; role: string };
 let 管: 人, 上: 人, 甲: 人, 乙: 人, 号 = 0;

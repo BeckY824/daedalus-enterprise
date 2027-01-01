@@ -143,15 +143,17 @@ it("接手人已停用：不通过，说明原因，单子仍待审核", async (
 });
 
 it("通过后满 7 天才过期：审核前已经挂了多久不算", async () => {
+  const 午 = new Date(此刻.getTime() + 6 * 3600_000); // 北京中午：到点落在夜里的要等天亮才作废（T-1787）
+  vi.setSystemTime(午);
   await 单();
-  await prisma.entHandover.update({ where: { id: "h" }, data: { createdAt: new Date(此刻.getTime() - 8 * 天) } });
+  await prisma.entHandover.update({ where: { id: "h" }, data: { createdAt: new Date(午.getTime() - 8 * 天) } });
   expect((await 过("mgr")).ok).toBe(true);
-  vi.setSystemTime(new Date(此刻.getTime() + 6 * 天 + 3600_000));
+  vi.setSystemTime(new Date(午.getTime() + 6 * 天 + 3600_000));
   await 挂起移交作废(new Date()); // 头一轮只发预告，满一天的下一轮才作废
-  vi.setSystemTime(new Date(此刻.getTime() + 7 * 天 - 1000));
+  vi.setSystemTime(new Date(午.getTime() + 7 * 天 - 1000));
   await 挂起移交作废(new Date());
   expect((await 看()).status).toBe("待确认");
-  vi.setSystemTime(new Date(此刻.getTime() + 7 * 天 + 2 * 3600_000));
+  vi.setSystemTime(new Date(午.getTime() + 7 * 天 + 2 * 3600_000));
   await 挂起移交作废(new Date());
   expect((await 看()).status).toBe("已作废");
 });

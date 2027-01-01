@@ -297,8 +297,11 @@ it("撤回：负责人不变，之后能重新发起", async () => {
 
 it("到天数没审完：作废，负责人不变，通知说项目", async () => {
   await 发起();
-  const h = await 只一张();
   const 天 = 86_400_000;
+  // 发起时刻归到同一天北京 09:00：跟着真实时钟走的话，夜里跑会落进免打扰（到点的推到早上，E-1786）
+  const { id, createdAt } = await 只一张();
+  const h = { createdAt: new Date(Math.floor((createdAt.getTime() + 8 * 3_600_000) / 天) * 天 + 3_600_000) };
+  await prisma.entHandover.update({ where: { id }, data: h });
   await 挂起移交作废(new Date(h.createdAt.getTime() + (移交作废天数 - 0.5) * 天)); // 先发预告
   expect((await 只一张()).status).toBe("待审核");
   await 挂起移交作废(new Date(h.createdAt.getTime() + (移交作废天数 + 1) * 天));

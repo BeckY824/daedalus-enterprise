@@ -66,7 +66,7 @@ it("上级审核条：写项目名、能改线、能通过", async () => {
   await page.getByRole("radiogroup", { name: "项目 编的项目一 转后业务线" }).getByRole("radio", { name: "内贸" }).click();
   await 钮(page, "通过").click();
   await expect.poll(() => 行(page, "a").count()).toBe(0);
-  expect(await 调(page)).toEqual([["通过", "a", "u9", [{ 种: "项目", id: "p1", 新线: "内贸" }, { 种: "项目", id: "p2", 新线: "外贸" }]]]);
+  expect(await 调(page)).toEqual([["通过", "a", "u9", [{ 种: "项目", id: "p1", 新线: "内贸" }, { 种: "项目", id: "p2", 新线: "外贸" }], ""]]);
   expect(errors).toEqual([]); await page.close();
 });
 
@@ -86,7 +86,7 @@ it("接手人待确认条：看得到项目名和总数，能接受、能拒绝�
   expect(await page.locator(".ant-modal").innerText()).toContain("项目仍归原负责人");
   await page.getByLabel("拒绝原因").fill("先不接");
   await page.locator(".ant-modal-footer .ant-btn-primary").click();
-  await expect.poll(() => 调(page)).toEqual([["确认交接", "a"], ["拒收交接", "b", "先不接"]]);
+  await expect.poll(() => 调(page)).toEqual([["确认交接", "a", undefined], ["拒收交接", "b", "先不接"]]);
   expect(errors).toEqual([]); await page.close();
 });
 

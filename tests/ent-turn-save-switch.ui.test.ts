@@ -184,7 +184,7 @@ for (const [名, 窄, 手机] of [["首页", false, false], ["首页手机抽屉
         await page.locator(".cli-stopped", { hasText: "已停止" }).waitFor();
         await 发(page, "接着问");
         const 带上的 = await page.evaluate(() => (window as unknown as { __历: { q: string; a: string }[][] }).__历.at(-1));
-        expect(带上的).toEqual([{ q: "会停的一问", a: "（这一答被中途停掉了，下面只是半截，不是完整回答）半截" }]);
+        expect(带上的).toEqual([{ q: "会停的一问", a: "（这一答被中途停掉了，下面只是半截，不是完整回答）半截", 序: 1 }]); // 序：第几轮（T-1829）
         await 新起(page);
         const at = new Date(10957 * 86_400_000).toISOString();
         await page.evaluate((at) => (window as unknown as W).__屏.翻("旧", [
@@ -193,7 +193,7 @@ for (const [名, 窄, 手机] of [["首页", false, false], ["首页手机抽屉
         ]), at);
         await page.locator(".cli-stopped", { hasText: "已停止" }).waitFor();
         await 发(page, "再接着问");
-        expect(await page.evaluate(() => (window as unknown as { __历: { q: string; a: string }[][] }).__历.at(-1))).toEqual([{ q: "旧问", a: "（这一问还没回答就被停掉了）" }]);
+        expect(await page.evaluate(() => (window as unknown as { __历: { q: string; a: string }[][] }).__历.at(-1))).toEqual([{ q: "旧问", a: "（这一问还没回答就被停掉了）", 序: 1 }]);
         await page.evaluate(() => Object.entries((window as unknown as W).__完).at(-1)![1]());
         await page.getByRole("button", { name: "重新回答" }).first().click();
         await 静(page);

@@ -158,8 +158,8 @@ describe("意图直连（J-148 / J-149）", () => {
     // 没被直连接走：第一步照常问了模型，而且一个渠道清单都没查
     expect(决策轮次.length).toBeGreaterThanOrEqual(1);
     expect(r.steps).toBe(0);
-    // 上下文照样带给了模型——在系统提示词里，不在问题里
-    expect(决策轮次[0][0].content).toContain("有什么渠道");
+    // 上下文照样带给了模型：全文只在问题旁边给一遍（T-1828），问的那句仍是最后一句
+    expect(决策轮次[0].map((m) => m.content).join("\n")).toContain("有什么渠道");
     expect(决策轮次[0][1].content.trimEnd().endsWith("张三怎么样了")).toBe(true);
   });
 });
