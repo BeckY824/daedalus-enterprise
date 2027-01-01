@@ -9,6 +9,7 @@ import { 记没数出 } from "@/lib/enterprise/recording/rec-count";
 import { 还原收着的录音 } from "@/lib/enterprise/recording/rec-restore";
 import { beijingDay } from "@/lib/business-clock";
 import { 是系统管理员of, 读组织于 } from "@/lib/enterprise/org";
+import { 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 恢复开段, 上次离职们, 入职日错 } from "@/lib/enterprise/tenure-db";
 import { 入职日问题 } from "@/lib/enterprise/tenure";
 import { 停用分拣, type 停用方式 } from "@/lib/offboard-db";
@@ -82,6 +83,7 @@ export async function reactivateUser(id: string, 入职日?: string) {
   // 带「还停着」条件改：两人同时恢复，只有真恢复的那次开新段、记日志
   const 真恢复 = async (tx: Parameters<typeof 恢复开段>[0]) =>
     (await tx.user.updateMany({ where: { id, active: false }, data: { active: true } })).count ? 恢复开段(tx, id, me.id, 入职日) : null;
+  const 原财务 = 指定人们("财务", await 读组织于(prisma));
   let 段: Awaited<ReturnType<typeof 真恢复>>;
   // 企业版「交接中」：人回来了，还没确认的离职交接都撤回（不然接手人之后一确认，在职的人名下的东西被转走）；撤了的合成一条告诉每位接手人（11-13）
   const 撤了: { id: string; toUserId: string }[] = [];
@@ -98,6 +100,7 @@ export async function reactivateUser(id: string, 入职日?: string) {
     throw error;
   }
   if (!段) return { ok: true as const };
+  await 服务端零散口.财务换人(原财务); // 停用时标掉的到账提醒还给 TA（T-1741），同 saveUser 那条恢复路
   // 企业版：停用时系统管理员标记不摘，复职回来还是系统管理员，留痕里说一句（P-判定-06）
   const 仍是系管 = 有规矩("权限") && 是系统管理员of(await 读组织于(prisma), id);
   await recordAudit({
