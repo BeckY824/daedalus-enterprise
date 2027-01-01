@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
-import { type 公海页地址 } from "./filters";
+import { type 公海页地址 } from "@/lib/enterprise/pool-page-filters";
 import { 公海页主体 } from "./pool-body";
 import { 名字打码页 } from "@/lib/biz-core/name-mask";
 import "./pool-page.css";

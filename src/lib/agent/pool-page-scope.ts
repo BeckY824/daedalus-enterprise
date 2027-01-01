@@ -17,7 +17,7 @@ import { dayjs } from "@/lib/utils";
 import { 客户筛选条件, 在看子集 } from "@/app/(app)/customers/query";
 import { 范围身份 } from "../enterprise/customer-scope-server";
 import { 生效客户范围 } from "../enterprise/customer-scope";
-import { 读公海页筛, 公海页读参 } from "@/app/(app)/pool/filters";
+import { 读公海页筛, 公海页读参 } from "@/lib/enterprise/pool-page-filters";
 import { 公海筛选说法, 公海页不是筛选, 按本页说法, type 公海页面筛选, type 页面客户筛选 } from "../ai-page-filters";
 import { 读公海页 } from "../enterprise/unified-pool-db";
 import { 不含已隐藏句 } from "../enterprise/history-hide-text";

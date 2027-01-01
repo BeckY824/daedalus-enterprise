@@ -16,7 +16,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 规则 } from "@/lib/biz-core/rules";
 import type { 公海筛选 } from "@/lib/enterprise/unified-pool";
-import { 读公海页筛, 公海页读参 } from "@/app/(app)/pool/filters";
+import { 读公海页筛, 公海页读参 } from "@/lib/enterprise/pool-page-filters";
 
 const 时刻 = (n: number) => new Date(n * 60_000);
 let 我: string, 占位: string;

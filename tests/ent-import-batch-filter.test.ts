@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 导入批次们, 数据页批次 } from "@/packs/board/ui/overview/import-batches";
 import { 看板的人 } from "@/lib/biz-core/board-member";
-import { 读公海页筛, 按名单 } from "../src/app/(app)/pool/filters";
+import { 读公海页筛, 按名单 } from "../src/lib/enterprise/pool-page-filters";
 import { 读批次, 批次参数, 批次条件, 批次名, 批次下拉项, 带批次 } from "@/lib/project-core/import-batch";
 import { 补建批次, 补建创建人, 历史分析来源 } from "@/lib/project-core/system-created";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";

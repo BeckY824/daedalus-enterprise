@@ -14,7 +14,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 读公海页筛, 公海页读参 } from "@/app/(app)/pool/filters";
+import { 读公海页筛, 公海页读参 } from "@/lib/enterprise/pool-page-filters";
 import { 公海筛选说法, 收公海页面筛选 } from "@/lib/ai-page-filters";
 import { 认页面 } from "@/lib/enterprise/ai-context-page";
 import { 补筛选句 } from "@/lib/agent/pool-line-note";
