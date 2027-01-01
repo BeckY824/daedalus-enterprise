@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CloseOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
+import { useUndoEcho } from "@/components/profile-undo-event";
 import type { 已填回执 } from "@/lib/project/follow-autofill";
 
 export default function ProfileFilledReceipt({ 回执, 关 }: { 回执: 已填回执; 关: () => void }) {
@@ -15,6 +16,11 @@ export default function ProfileFilledReceipt({ 回执, 关 }: { 回执: 已填�
   const 视图中 = useViewAs();
   const [态, set态] = useState<"可撤" | "撤中" | "已撤">("可撤");
   const [话, set话] = useState("");
+  // 在项目页的补画像记录里退了：这张跟着变（T-1884）
+  useUndoEcho(态 === "已撤" ? undefined : 回执.撤销, () => { set态("已撤"); set话(""); }, (项态) => {
+    const 退了 = 回执.画像项.filter((x) => 项态[x.键] === "已退").map((x) => x.名);
+    if (退了.length) set话(`${退了.join("、")}：已在项目页退回`);
+  });
 
   async function 撤() {
     if (!回执.撤销) return;
