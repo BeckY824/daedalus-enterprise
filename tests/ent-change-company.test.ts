@@ -127,6 +127,7 @@ function 输入(补: Partial<只建客户输入> = {}, 名 = "新东家"): 只�
       name: 名, phone: 号, school: null, grade: null, major: null,
       followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
       salesOwnerId: 我, channelId: null, referrerCustomerId: null, touchpoint: "公司资源",
+      企业资料: { bizLine: "内贸" },
       企业号码: { 类型: "手机号", 值: 号 },
     },
     联系人: { name: "张三", position: "总监", phone: 号 },
