@@ -285,6 +285,7 @@ jobs:
   e2e-web-ent-build:
     name: E2E 网页·企业版开 打包
     needs: unit-first
+    timeout-minutes: 25 # 卡住别等到 GitHub 默认的 6 小时；冷缓存也打得完
     if: ${{ !cancelled() && needs.unit-first.outputs.reuse != 'true' }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
     env:
@@ -319,7 +320,7 @@ jobs:
           # 用例的浏览器固定 Asia/Shanghai，服务端也要一致，否则日期文案水合失配
           TZ: Asia/Shanghai
       # 用 tar 打包：upload-artifact 不保软链和执行位。ocr 两个目录是 next.config 打包时生成的
-      - run: tar -czf web-ent-build.tgz --exclude=.next/cache .next public/ocr ocr-server
+      - run: tar -czf web-ent-build.tgz --exclude=.next/cache --exclude=.next/standalone .next public/ocr ocr-server
       - uses: actions/upload-artifact@v4
         with:
           name: web-ent-build
