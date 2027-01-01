@@ -2,7 +2,6 @@
  * 企业版节点必填（D-37）：保存后项目自动往前推了，记操作日志、刷新页面。
  * 推进本身在 lib/project/db.ts 的 按必填推进；这里给项目页、客户页的写共用（不放 "use server" 文件里，免得被当成能直接调的动作）
  */
-import { 有规矩 } from "@/lib/house-rules";
 import { revalidatePath } from "next/cache";
 import { prisma } from "../prisma";
 import { recordAudit, type Actor } from "../audit";
@@ -65,8 +64,8 @@ export async function 填底价后推进(me: Actor & { role: string }, projectId
  * 新建的 = 这一次刚建的项目（建档、客户页新建项目、线索转化）：指定给了别人也照推（客户项目按必填推进）。
  * 不是企业版、项目模式没开：直接回，不查库。出错不影响客户那边已经存好的
  */
-export async function 客户存了推项目(me: Actor, customerId: string | null | undefined, opt: { 新建的?: string; 沟通?: string; /** AI 直写的沟通：企业版不代推，由后面那步问一句（T-0662） */ 直写?: boolean } = {}): Promise<自动推进了[]> {
-  if (!customerId || (opt.直写 && 有规矩("项目"))) return [];
+export async function 客户存了推项目(me: Actor, customerId: string | null | undefined, opt: { 新建的?: string; 沟通?: string; /** AI 直写的沟通：不代推，由后面那步问一句（T-0662） */ 直写?: boolean } = {}): Promise<自动推进了[]> {
+  if (!customerId || opt.直写) return [];
   try {
     if ((await getBusiness()).projectMode !== true) return [];
     const 推了 = await 客户项目按必填推进(me, customerId, opt);

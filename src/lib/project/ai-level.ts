@@ -3,7 +3,6 @@
  * 常规自动：记沟通、填字段自动写，推进阶段只问一句、不代推。每步都问：不自动写，出建议卡让人点。
  */
 import { prisma } from "@/lib/prisma";
-import { 有规矩 } from "@/lib/house-rules";
 import { 放权档们, 默认放权档, 读放权档, type 放权档 } from "./ai-level-read";
 import { recordAudit } from "@/lib/audit";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -39,15 +38,16 @@ export async function 推进问(me: { id: string }, projectId: string): Promise<
 export async function 改放权档(
   me: { id: string; name: string; role: string }, projectId: string, 档: unknown,
 ): Promise<{ ok: true; 变了: boolean; 客户id: string } | { ok: false; error: string }> {
-  if (!有规矩("项目")) return { ok: false, error: "这个版本没有放权设置" };
+  const 原档 = await 读放权档(String(projectId ?? ""));
+  if (!原档) return { ok: false, error: "这个版本没有放权设置" };
   if (await 视图中跳过()) return { ok: false, error: "切换视图时只能看，不能改" };
   if (!放权档们.includes(档 as 放权档)) return { ok: false, error: `只能选${放权档们.join("、")}` };
   const org = await 权限组织();
   // 按可见范围读：看不到的项目和不存在一样
-  const p = await prisma.project.findFirst({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, aiLevel: true } });
+  const p = await prisma.project.findFirst({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true } });
   if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
   if (!能管项目(me, p, org)) return { ok: false, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人能改" };
-  if ((p.aiLevel ?? 默认放权档) === 档) return { ok: true, 变了: false, 客户id: p.customerId };
+  if (原档 === 档) return { ok: true, 变了: false, 客户id: p.customerId };
   // 带上读到的负责人和公海状态：刚被转走、放公海的不写
   const { count } = await prisma.project.updateMany({ where: { id: p.id, ownerId: p.ownerId, pooledAt: p.pooledAt }, data: { aiLevel: 档 as 放权档 } });
   if (!count) return { ok: false, error: "这个项目刚变过，刷新看看" };

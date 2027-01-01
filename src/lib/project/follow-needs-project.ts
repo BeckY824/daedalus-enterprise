@@ -10,7 +10,6 @@
  * 组员看客户是连带只读（P-看-08，限定层拦在下面新建）：核过「能往项目记沟通」的那一笔，两条写入路各自按全部写（只写沟通和连带几样），
  * 组员在只读客户上只能新记沟通，改已有的、建待办 / 计划照旧只读（P-沟通-04）。
  */
-import { 有规矩 } from "@/lib/house-rules";
 import { 读放权档, 直写要先问话 } from "./ai-level-read";
 import { 看不到客户话 } from "./follow-needs-project-text";
 import { prisma } from "../prisma";
@@ -267,7 +266,6 @@ export async function 定沟通挂哪个项目(
 
 /** 直写之前问：这条会挂到的项目是不是每步都问。挂不上的不在这里说，写的时候自有话 */
 export async function 直写要先问(me: 谁, customerId: string, projectId?: string | null): Promise<boolean> {
-  if (!有规矩("客户")) return false;
   const 定 = await 定项目(me, customerId, projectId);
   return 定.ok && (await 读放权档(定.projectId)) === "每步都问";
 }
