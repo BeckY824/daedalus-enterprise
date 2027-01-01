@@ -3,6 +3,8 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PackPausedBar from "@/components/PackPausedBar";
+import { useFollowRec } from "@/components/FollowRec/use-follow-rec";
+import { 读沟通录音入口, 通知录音不能填话 } from "@/lib/enterprise/follow-rec-entry";
 import { 页面停着 } from "@/lib/pack-keys";
 import { 停用话 } from "@/lib/packs-off";
 import { 财务卡口of } from "@/packs/project-cards";
@@ -113,5 +115,33 @@ describe("项目详情的财务卡", () => {
     停("");
     expect(画卡("ProjectInvoiceCard")).toBe("卡");
     expect(开着的(收到.值)).toContain("能写");
+  });
+});
+
+describe("停教练时的沟通录音", () => {
+  const 我 = { id: "u1" } as Parameters<typeof 读沟通录音入口>[0];
+  const 交的编号 = () => {
+    let 号: string | undefined;
+    const 探 = () => {
+      号 = useFollowRec("p1", { 初: "r1", 入口: "t", 附件: { 们: [], 改: () => {} } as unknown as Parameters<typeof useFollowRec>[1]["附件"] }).id;
+      return null;
+    };
+    renderToStaticMarkup(h(探));
+    return 号;
+  };
+
+  it("录音块不摆（连草稿一起）；点旧通知进来看到停用的原话", async () => {
+    停("教练");
+    expect(await 读沟通录音入口(我, "p1")).toBeNull();
+    expect(await 通知录音不能填话(我, "p1", "r1")).toBe(停用话("教练"));
+  });
+
+  it("停着时带回的录音编号不交；没停、打开以后照交", () => {
+    停("教练");
+    expect(交的编号()).toBeUndefined();
+    停("财务");
+    expect(交的编号()).toBe("r1");
+    停("");
+    expect(交的编号()).toBe("r1");
   });
 });

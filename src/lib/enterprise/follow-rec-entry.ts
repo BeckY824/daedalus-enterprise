@@ -1,5 +1,6 @@
 /** 记沟通时录音 / 传录音 / 贴纪要（T-0519 单 3）给界面用的三步（走 /api/coach-rec/follow）；保存仍走 记项目沟通Action（带录音id），这里不写沟通 */
 import { defaultClient } from "@/lib/prisma";
+import { 停用话, 包停了 } from "@/lib/packs-off";
 import { 贴纪要整理 } from "./follow-rec-paste";
 import { 会议纪要原文名 } from "./follow-rec-summary";
 import { 不能录沟通话, 沟通录音开着 } from "./follow-rec";
@@ -15,6 +16,8 @@ export type 沟通录音入口 = { 账号: string; /** 不能记这个项目 / �
 
 /** 开关关着且没有本人草稿 = null，界面什么都不摆。没选项目也问（只为知道开没开） */
 export async function 读沟通录音入口(me: 人, projectId: string | null): Promise<沟通录音入口 | null> {
+  // 停着教练（T-1813）：草稿也写不进去，整块不摆
+  if (包停了("教练")) return null;
   if (!(await 沟通录音开着())) {
     const 留着 = typeof projectId === "string" && projectId ? await 我的录音草稿(me, projectId, "沟通") : [];
     return 留着.length ? { 账号: me.id, 已关: true, ...(await 页面停用清理() ? { 留旧: true as const } : {}), 不能: null, 录音不能: null, 草稿们: 留着 } : null;
@@ -33,6 +36,7 @@ export async function 贴纪要给界面(me: 人, projectId: unknown, 文: unkno
 
 /** 点「整理好了」通知进来：能填 = null，不能 = 一句人话。别人的和编号不存在说同一句，不透露有没有这条 */
 export async function 通知录音不能填话(me: 人, projectId: string, 号: string): Promise<string | null> {
+  if (包停了("教练")) return 停用话("教练");
   if (!(await 沟通录音开着())) return "沟通录音现在没开放";
   if (await 正在切换视图()) return "切换视图时打不开录音，请先退出切换视图";
   const r = 是录音编号(号) ? await defaultClient.entCoachRecording.findUnique({
