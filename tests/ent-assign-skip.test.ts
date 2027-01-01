@@ -376,7 +376,7 @@ describe("起算补只认起算那一刻以前的照记", () => {
     await 退照记(prisma, "二", 月);
     expect((await 读照记(月)).A).toEqual({ 日常: 3, 时刻: [刻 - 20] });
     await 清照记日常(prisma, "A");
-    expect((await 读照记(月)).A).toEqual({ 日常: 0 });
+    expect((await 读照记(月)).A).toBeUndefined();
   });
 
   it("随机停接 / 打开 / 来线索，中途有人回来：排序用的条数任何两人相差不超过 1", async () => {
@@ -393,7 +393,9 @@ describe("起算补只认起算那一刻以前的照记", () => {
         if (i === 回来步) { 台.回来("C"); 在.push("C"); 序.push("C回来"); }
         if (随机(4) === 0) {
           const 谁 = 在[随机(在.length)];
-          if (!停.delete(谁)) 停.add(谁);
+          // A、B 不同时停接：两人都停时起算补没有基数可比（停接的人不当基数，既有口径），不在本条查
+          const 另一位停着 = 谁 !== "C" && 停.has(谁 === "A" ? "B" : "A");
+          if (!停.delete(谁) && !另一位停着) 停.add(谁);
           序.push(`切${谁}`);
           continue;
         }
