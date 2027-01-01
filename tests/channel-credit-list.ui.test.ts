@@ -4,6 +4,8 @@ import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
+import { readFileSync } from "node:fs";
+import { 读xlsx } from "@/lib/import/xlsx";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser, bundle: string;
@@ -17,7 +19,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import CreditList from '@/packs/channels/ui/CreditList';
-    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><CreditList 取={async()=>window.__取()} 定={window.__定&&((...a)=>window.__定(...a))} 钱={window.__读钱&&{读:async()=>window.__读钱(),存:async(v)=>window.__存钱(v)}}/></App></ConfigProvider>);
+    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><CreditList 取={async()=>window.__取()} 导={window.__导&&(async(k)=>window.__导(k))} 定={window.__定&&((...a)=>window.__定(...a))} 钱={window.__读钱&&{读:async()=>window.__读钱(),存:async(v)=>window.__存钱(v)}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", plugins: [plugin], alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" } })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -303,5 +305,52 @@ it("协助奖 390 宽：钮和原因框不横滚", async () => {
   await page.getByRole("textbox", { name: "不算的原因" }).fill("很长的原因".repeat(40));
   await 钮(page, "确定").click({ trial: true });
   expect(await page.locator(".ant-drawer-body").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  await page.close();
+}, 30_000);
+
+it("导出：只交筛后的全部行（跨页也在），表里看不到的客户只写那句话、没填的金额空着、= 开头不当公式", async () => {
+  const 们 = [...Array.from({ length: 60 }, (_, i) => 行(i + 1)), 行(61, { 种类: "小额奖", customerId: null, 客户名: null, 项目名: null, 金额: null }), 行(62, { 种类: "小额奖", 客户名: "=1+1", 金额: [] })];
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(5000);
+  await page.route("http://credit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://credit.test/channels");
+  await page.evaluate((x) => {
+    const w = window as unknown as { __取: () => unknown; __导: (k: string[]) => unknown; __键: string[][] };
+    w.__键 = [];
+    w.__取 = () => ({ ok: true, 行: x });
+    w.__导 = (k) => { w.__键.push(k); return { ok: true, 行: x.filter((r) => k.includes(r.键)) }; };
+  }, 们);
+  await page.addScriptTag({ content: bundle });
+  await page.getByRole("button", { name: "渠道归属" }).click();
+  const 导一次 = async () => {
+    const [d] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /导\s*出/ }).click()]);
+    return 读xlsx(readFileSync(await d.path()));
+  };
+  await 导一次();
+  await 选到(page, page.locator(".chan-credit-kind"), "小额奖");
+  const 表 = await 导一次();
+  const 键 = await page.evaluate(() => (window as unknown as { __键: string[][] }).__键);
+  expect(键.map((k) => k.length)).toEqual([62, 2]);
+  const 格 = 表;
+  expect(格[1].slice(0, 3)).toEqual(["小额奖", "你看不到这位客户", ""]);
+  expect(格[2][1]).toBe("=1+1"); // 当公式读的话这里是空的
+  expect(格[2][5] ?? "").toBe("");
+  await page.close();
+}, 30_000);
+
+it("导出：名单空没有钮；看别人时钮灰着", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(5000);
+  await page.route("http://credit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  for (const [行们, 看别人, 几个] of [[[], false, 0], [[行(1)], true, 1]] as const) {
+    await page.goto("http://credit.test/channels");
+    await page.evaluate(([x, 看]) => Object.assign(window, { __取: () => ({ ok: true, 行: x }), __导: () => ({ ok: true, 行: x }), __看别人: 看 }), [行们, 看别人] as const);
+    await page.addScriptTag({ content: bundle });
+    await page.getByRole("button", { name: "渠道归属" }).click();
+    await (几个 ? page.locator("[data-credit-row]").first() : page.getByText("还没有")).waitFor();
+    const 钮 = page.getByRole("button", { name: /导\s*出/ });
+    expect(await 钮.count()).toBe(几个);
+    if (几个) expect(await 钮.isDisabled()).toBe(true);
+  }
   await page.close();
 }, 30_000);

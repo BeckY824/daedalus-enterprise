@@ -25,6 +25,20 @@ export async function listChannelCredits(): Promise<归属名单结果> {
   return { ok: true, 行: await 读归属显示名单(me) };
 }
 
+/** 导出：名单重新取一遍，只给键对得上的行；导一次记一行导出日志（设置 → 导出记录 看得到） */
+export async function exportChannelCredits(键们: string[]): Promise<归属名单结果> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
+  const me = await requireUser();
+  if (!(await 能看归属名单(me))) return { ok: false, error: "归属名单只有市场和能看全公司的人能看" };
+  if (me.视图由) return { ok: false, error: "看别人的视图时不能导出" };
+  if (!Array.isArray(键们)) return { ok: false, error: "没有收到要导出的行" };
+  const 要 = new Set(键们);
+  const 行 = (await 读归属显示名单(me)).filter((r) => 要.has(r.键));
+  if (!行.length) return { ok: false, error: "这些行已经不在名单上，刷新看看" };
+  await recordAudit({ user: me, action: "export", entity: "EntChannelCredit", summary: `导出渠道归属名单，${行.length} 行`, detail: { 行数: 行.length } });
+  return { ok: true, 行 };
+}
+
 export async function readCreditPay(): Promise<{ ok: true; 设置: 奖励设置; 能改: boolean } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();

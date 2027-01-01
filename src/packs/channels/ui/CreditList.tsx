@@ -1,6 +1,6 @@
 "use client";
 
-/** 渠道页「渠道归属」钮和抽屉里的名单（T-1629 癸）：只看不改；取数和谁能看在服务端动作。动作由页面传进来，客户端包不直接引它 */
+/** 渠道页「渠道归属」钮和抽屉里的名单（T-1629 癸）：名单本身不在这里改；取数和谁能看在服务端动作。动作由页面传进来，客户端包不直接引它 */
 import { useState } from "react";
 import { useViewAs } from "@/components/ViewAsContext";
 import Link from "next/link";
@@ -12,6 +12,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 合计文字 } from "@/lib/currency";
 import CreditPayBox, { type 奖励动作 } from "@/packs/channels/ui/CreditPayBox";
 import CreditAssistOk, { type 定动作 } from "@/packs/channels/ui/CreditAssistOk";
+import CreditExport, { type 导动作 } from "@/packs/channels/ui/CreditExport";
 import type { 归属名单结果 } from "@/packs/channels/ui/credit-actions";
 import type { 归属显示行 } from "@/packs/channels/lib/credit-list";
 
@@ -20,7 +21,7 @@ const 日 = (r: 归属显示行) => beijingDay(new Date(r.时刻));
 const 归谁 = (r: 归属显示行) => r.给名 ?? "由部门分配";
 const 选项 = (值们: string[]) => 值们.map((v) => ({ value: v, label: v }));
 
-export default function CreditList({ 取, 钱, 定 }: { 取: () => Promise<归属名单结果>; 钱?: 奖励动作; 定?: 定动作 }) {
+export default function CreditList({ 取, 钱, 定, 导 }: { 取: () => Promise<归属名单结果>; 钱?: 奖励动作; 定?: 定动作; 导?: 导动作 }) {
   const 视图中 = useViewAs();
   const [开, set开] = useState(false);
   const [行, set行] = useState<归属显示行[] | null>(null);
@@ -65,6 +66,7 @@ export default function CreditList({ 取, 钱, 定 }: { 取: () => Promise<归�
               <FilterSelect aria-label="哪一种" placeholder="全部种类" allowClear className="chan-credit-kind" value={种类} onChange={选(set种类)} options={选项([...new Set(全.map((r) => r.种类))])} />
               <FilterSelect aria-label="归谁" placeholder="归谁" allowClear popupMatchSelectWidth={false} className="chan-credit-who" value={给} onChange={选(set给)} options={人们} />
               <FilterSelect aria-label="月份" placeholder="全部月份" allowClear className="chan-credit-month" value={月} onChange={选(set月)} options={选项([...new Set(全.map((r) => 日(r).slice(0, 7)))].sort().reverse())} />
+              {导 && !!中.length && <CreditExport 键们={中.map((r) => r.键)} 导={导} 视图中={视图中} />}
             </Space>
             {!中.length && <div className="muted">没有符合筛选的</div>}
             {中.slice((页 - 1) * 每页, 页 * 每页).map((r) => (

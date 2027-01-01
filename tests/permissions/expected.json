@@ -89,6 +89,7 @@
     "动作 packs/channels/ui/actions.ts#toggleChannel": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
     "动作 packs/channels/ui/actions.ts#toggleMainChannel": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
     "动作 packs/channels/ui/credit-actions.ts#listChannelCredits": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
+    "动作 packs/channels/ui/credit-actions.ts#exportChannelCredits": {"未登录":"401","销售":"403","市场":"400","经理":"403","老板":"400","注":"权限先判；矩阵没给要导出的行，过了权限门才回 400"},
     "动作 packs/channels/ui/credit-actions.ts#readCreditPay": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
     "动作 packs/channels/ui/credit-actions.ts#decideChannelAssist": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
     "动作 packs/channels/ui/credit-actions.ts#saveCreditPay": {"未登录":"401","销售":"403","市场":"允许","经理":"403","老板":"允许"},
