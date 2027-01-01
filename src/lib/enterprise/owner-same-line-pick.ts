@@ -10,7 +10,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
 import { 交接范围对象, type 交接范围 } from "./owner-same-line";
-import { 对象的线, 接手人的线, 没同线可选话, 分开转话, type 线名 } from "./owner-same-line-core";
+import { 对象的线, 接手人的线, 接手人对线, 真两边, 没同线可选话, 分开转话, type 线名 } from "./owner-same-line-core";
 
 export type 同线可选 = {
   /** 能接的人 id；null = 不筛 */
@@ -75,16 +75,19 @@ export async function 两线可选人(范围: { 客户?: readonly string[]; 项�
 
 /** 纯：按各线个数算可选的人（拆出来给用例直接测） */
 export function 按线列人(org: Parameters<typeof 接手人的线>[0], 数: { 内贸: number; 外贸: number }): 同线可选 {
-  if (数.内贸 && 数.外贸) return { 可选: [], 话: 分开转话(数.内贸, 数.外贸), 各线数: 数 };
+  if (数.内贸 && 数.外贸) {
+    const 两边的 = [...org.成员.keys()].filter((id) => 真两边(org, id)); // 两条线混着一批只有他们接得了
+    return { 可选: 两边的, 话: 两边的.length ? null : 分开转话(数.内贸, 数.外贸), 各线数: 数 };
+  }
   const 线: 线名 | null = 数.内贸 ? "内贸" : 数.外贸 ? "外贸" : null;
   if (!线) return { ...不筛, 各线数: 数 };
   const 人们 = 接手线成员(org, 线);
   return { 可选: 人们, 话: 人们.length ? null : 没同线可选话(线), 各线数: 数 };
 }
 
-/** 这条线上的组织成员 id（接手人只能是同线的人） */
+/** 能接这条线的组织成员 id（同线的人，加上两边都做的人） */
 export function 接手线成员(org: Parameters<typeof 接手人的线>[0], 线: 线名): string[] {
-  return [...org.成员.keys()].filter((id) => 接手人的线(org, id) === 线);
+  return [...org.成员.keys()].filter((id) => 接手人对线(org, id, 线) === 线);
 }
 
 /** 改接手人下拉用：一笔交接真会换人的那批对象（和 交接跨线问题 同一份范围）里能接的人；点开「改接手人」时才取 */

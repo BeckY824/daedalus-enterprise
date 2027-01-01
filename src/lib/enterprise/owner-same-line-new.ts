@@ -6,7 +6,7 @@
  *    市场管理、渠道运营（可跨线分出）例外：这次新建会分出去（自动分配、指定给别人）就放行，会留在自己名下的拒（E-1535）。
  */
 import { 权限组织 } from "./org";
-import { 同线话, 接手人的线, 受线管的线, 新建别线话, 可跨线分出, 留自己名下话, 定时线不符话, type 线名 } from "./owner-same-line-core";
+import { 同线话, 接手人对线, 受线管的线, 新建别线话, 可跨线分出, 留自己名下话, 定时线不符话, type 线名 } from "./owner-same-line-core";
 import { 算市场转客户 } from "./market-transfer";
 import { 是业务线 } from "./assign-line";
 import { 自动分配能用 } from "./auto-assign-on";
@@ -15,7 +15,7 @@ export async function 新建跨线问题(我: string, 负责人: string, 表单�
   const org = await 权限组织();
   if (!org || (表单线 !== "内贸" && 表单线 !== "外贸")) return null;
   if (负责人 === 我) return null;
-  return 同线话(表单线, 接手人的线(org, 负责人), "客户");
+  return 同线话(表单线, 接手人对线(org, 负责人, 表单线), "客户");
 }
 
 /**
@@ -40,7 +40,7 @@ export async function 定时建前问题(定时: { 接手人: string | null } | 
   const org = 定时 ? await 权限组织() : null;
   if (!定时 || !org || !客户 || !是业务线(客户.bizLine)) return null;
   if (是业务线(项目线) && 项目线 !== 客户.bizLine) return 定时线不符话(客户.bizLine, 项目线);
-  return 定时.接手人 && 算市场转客户(org, 客户, 定时.接手人) ? 同线话(客户.bizLine, 接手人的线(org, 定时.接手人), "客户") : null;
+  return 定时.接手人 && 算市场转客户(org, 客户, 定时.接手人) ? 同线话(客户.bizLine, 接手人对线(org, 定时.接手人, 客户.bizLine), "客户") : null;
 }
 
 /** 导入按表里的负责人判：导入的人是系统管理员，要看的是这一行落在谁名下。负责人不在组织里（占位账号）= 不拦 */

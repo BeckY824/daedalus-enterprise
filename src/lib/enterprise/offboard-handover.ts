@@ -410,11 +410,11 @@ async function 交接跨线问题待(我: string, toId: string, fromId: string, 
   }
   if (对象?.全部 && 筛选了(对象.筛)) {
     const ids = await 筛后名下客户ids(fromId, 对象.筛, org);
-    return 整批挡((await 批两线问题(ids, prisma, org)) ?? (await 交接跨线问题(toId, { 客户: ids }, prisma, org)), org, 我, fromId, toId, ids, 确认);
+    return 整批挡((await 批两线问题(ids, prisma, org, toId)) ?? (await 交接跨线问题(toId, { 客户: ids }, prisma, org)), org, 我, fromId, toId, ids, 确认);
   }
   // 整包全部：旧守卫只判客户；别线的在推项目（含挂在别人客户上的）和单条交项目一样要先选线（T-1752）
   const ids = await 名下客户ids(fromId);
-  return 整批挡((await 批两线问题(ids, prisma, org)) ?? (await 交接跨线问题(toId, { 名下客户: fromId }, prisma, org)), org, 我, fromId, toId, ids, 确认, true);
+  return 整批挡((await 批两线问题(ids, prisma, org, toId)) ?? (await 交接跨线问题(toId, { 名下客户: fromId }, prisma, org)), org, 我, fromId, toId, ids, 确认, true);
 }
 
 async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象: 交接对象 | undefined, 现在: Date): Promise<string | null> {
