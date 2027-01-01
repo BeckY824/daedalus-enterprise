@@ -75,7 +75,7 @@ describe("推 main 能否复用 PR 全套（scripts/ci/reuse-pr-run.mjs）", () 
     const 原文 = fs.readFileSync(path.resolve(__dirname, "../.github/workflows/ci.yml"), "utf8");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 工作流 YAML 结构随意，只在守卫里读
     const { jobs } = yaml.load(原文) as { jobs: Record<string, any> };
-    for (const j of ["unit", "e2e-web-ent", "e2e-ent-flow", "e2e-layout", "perf", "perf-b"]) expect(jobs[j].if, j).toMatch(/outputs\.reuse != 'true'/);
+    for (const j of ["unit", "e2e-web-ent-build", "e2e-web-ent", "e2e-ent-flow", "e2e-layout", "perf", "perf-b"]) expect(jobs[j].if, j).toMatch(/outputs\.reuse != 'true'/);
     for (const j of ["lint", "gitleaks"]) expect(jobs[j].if, j).toBeUndefined();
     expect(jobs["perf-b-retry"].if).toContain("!cancelled()");
     for (const j of ["check", "e2e"]) expect(jobs[j].needs, j).toContain("select");

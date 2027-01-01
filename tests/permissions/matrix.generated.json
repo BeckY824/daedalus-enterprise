@@ -242,6 +242,7 @@
       "src/lib/agent/reply-actions.ts": "8a62b6b9875f173a",
       "src/lib/agent/run.ts": "bf303cef5eb8d07f",
       "src/lib/agent/tools.ts": "d4ea9af621d4d38a",
+      "src/lib/agent/tools.ts": "6ec91fb66b76193c",
       "src/lib/agent/usage-guide.ts": "e1d6335d61b1464f",
       "src/lib/agent/usage-tool.ts": "62bb737a72ce34b6",
       "src/lib/ai-quota.ts": "5e67ae0dc3992fbc",
