@@ -9,7 +9,7 @@ import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
 import { 项目链接们 } from "@/lib/biz-core/project-links";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import type { 谁 } from "@/lib/biz-core/permissions";
-import type { 项目下一步 } from "@/app/(app)/follow-ups/plans/PlansView";
+import type { 项目下一步 } from "@/lib/plan-next-type";
 
 const prisma = 包库("看板");
 
