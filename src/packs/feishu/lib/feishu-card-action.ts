@@ -1,4 +1,4 @@
-import { 读沟通原文 } from "@/lib/pack-read";
+import { 读沟通原文 } from "@/lib/pack-read"; import { 留底写卡, 沟通原稿 } from "@/packs/feishu/lib/feishu-card-trace";
 import { 选定后 } from "@/packs/feishu/lib/feishu-two-customers"; import { createHash } from "node:crypto";
 import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 /**
@@ -296,7 +296,7 @@ async function 候选名们(入站id: string, 态: 卡片态, 我: SessionUser):
 
 async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUser, 计: 计划, 现在: number, 依赖: 回调依赖): Promise<结果> {
   const { 态, 行 } = 抢;
-  const 写卡 = (c: Proposal) => (依赖.写卡 ?? 默认写卡)(我, c, { 种: "人点" });
+  const 写卡 = (c: Proposal) => 留底写卡(依赖.写卡 ?? 默认写卡, 入站id, () => 沟通原稿(行.draftJson, 态.项目))(我, c, { 种: "人点" });
   switch (点.act) {
     case "undo":
       return 撤这条(入站id, 态, 行, 我, 依赖.撤销);
@@ -334,7 +334,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
         // 飞书卡上没有补「方式」的地方：聊天没说用什么方式就按「其他方式」记，不然点了存不进去（T-1249）
         const 补方式 = 卡.kind === "add_plan" && !卡.method ? { method: "其他方式" } : {};
         const 净 = 去原有(卡), 写的 = 点.act === "move" ? ({ ...净, 改下一步: { ...原有!.标, 只换日子: true }, projectId: 原有!.标.项目, plannedAt: 改成时刻((卡 as { plannedAt: string }).plannedAt, 原有!.标.时) } as Proposal) : 净;
-        const 改前 = 点.act === "move" ? await 读改前(原有!.标.项目) : null; const r = 日子已过((写的 as { plannedAt?: unknown }).plannedAt, 现在) ? { ok: false as const, error: 日子过了话 } : await (依赖.写卡 ?? 默认写卡)(我, { ...写的, ...补方式, customerId: 行.customerId! } as Proposal, { 种: "人点" }, { 同批已占客户: [...同批已占客户], ...(来源项目 ? { 来源项目 } : {}), ...(同批多张 ? { 同批多张 } : {}), ...(首项目 ? { 同批项目: 首项目 } : {}), ...(来源?.afterSale && 来源项目 ? { 回访项目: 来源项目 } : {}) }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "出错" }));
+        const 改前 = 点.act === "move" ? await 读改前(原有!.标.项目) : null; const r = 日子已过((写的 as { plannedAt?: unknown }).plannedAt, 现在) ? { ok: false as const, error: 日子过了话 } : await 留底写卡(依赖.写卡 ?? 默认写卡, 入站id, () => ({ 号源: 净, 稿: { customerId: 行.customerId, ...补方式, ...写的 } }))(我, { ...写的, ...补方式, customerId: 行.customerId! } as Proposal, { 种: "人点" }, { 同批已占客户: [...同批已占客户], ...(来源项目 ? { 来源项目 } : {}), ...(同批多张 ? { 同批多张 } : {}), ...(首项目 ? { 同批项目: 首项目 } : {}), ...(来源?.afterSale && 来源项目 ? { 回访项目: 来源项目 } : {}) }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "出错" }));
         if (r.ok) {
           成++; const 改了 = 改前 ? await 记改日(原有!.标.项目, 改前) : null; if (改了) 态.改日 = [...(态.改日 ?? []), 改了];
           if (卡.kind === "add_plan" && r.项目) { 同批已占客户.push(行.customerId!); 首项目 ??= r.项目; if (r.项目话) 项目写话.push({ 项目: r.项目, 件: 卡.subject, 话: r.项目话 }); }
