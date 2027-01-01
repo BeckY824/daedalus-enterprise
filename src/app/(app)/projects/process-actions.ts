@@ -7,13 +7,13 @@ import { recordAudit } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { 记项目进程, 改项目进程, type 进程输入 } from "@/lib/project/process-note";
 import { 认记号, 占号办 } from "@/lib/enterprise/submit-once";
-import { 卡写记号, 卡摘要, 认卡号, 读卡记号, 排队办 } from "@/lib/enterprise/ai-card-once"; import { 认段号 } from "@/lib/enterprise/chat-segment";
+import { 卡写记号, 卡摘要, 认卡号, 读卡记号, 排队办 } from "@/lib/enterprise/ai-card-once"; import { 认段料, 重记话 } from "@/lib/enterprise/chat-segment";
 import { 记的还在, 记过删了话 } from "@/lib/enterprise/ai-card-after";
 import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 const 没开 = { ok: false as const, error: 项目模式没开提示 };
 
-export async function 记项目进程Action(projectId: string, input: 进程输入 & { 提交号?: string; /** AI 卡编号（T-1361） */ 卡号?: string; /** 原话段号（T-1431） */ 段号?: string }) {
+export async function 记项目进程Action(projectId: string, input: 进程输入 & { 提交号?: string; /** AI 卡编号（T-1361） */ 卡号?: string; /** 原话段号（T-1431） */ 段号?: string; 行纹?: string[]; 段批?: string; /** 点了「还是再记一条」（T-1674） */ 再记?: boolean }) {
   const me = await requireUser();
   if ((await getBusiness()).projectMode !== true) return 没开;
   const 卡号 = 认卡号(input?.卡号);
@@ -23,7 +23,7 @@ export async function 记项目进程Action(projectId: string, input: 进程输�
 }
 
 /** AI 卡的「记成进程」：和同一张卡的确认认同一个记号，只落一次（T-1361） */
-function 卡上记进程(me: Awaited<ReturnType<typeof requireUser>>, projectId: string, input: 进程输入 & { 段号?: string }, 卡号: string) {
+function 卡上记进程(me: Awaited<ReturnType<typeof requireUser>>, projectId: string, input: 进程输入 & { 段号?: string; 行纹?: string[]; 段批?: string; 再记?: boolean }, 卡号: string) {
   const key = `${卡号}:1`;
   return 排队办(`${me.id}:${key}`, async () => {
     const 认 = async () => {
@@ -33,14 +33,20 @@ function 卡上记进程(me: Awaited<ReturnType<typeof requireUser>>, projectId:
     };
     const 先 = await 认();
     if (先) return 先;
+    const 料 = 认段料(input);
+    // 和首页确认同一条队：判重和写入不被另一张卡插进来
+    return 排队办(`${me.id}:沟通判重`, async () => {
+    const 记过 = input.再记 ? undefined : await 重记话(me.id, 料);
+    if (记过) return { ok: false as const, error: 记过, 记过: true as const };
     try {
       const 摘要 = 卡摘要({ projectId, kind: input.kind, content: input.content });
-      return await 卡写记号.run({ 用户id: me.id, key, 摘要, 段号: 认段号(input.段号) }, async () => await 写进程(me, projectId, input));
+      return await 卡写记号.run({ 用户id: me.id, key, 摘要, ...料 }, async () => await 写进程(me, projectId, input));
     } catch (e) {
       const 上 = await 认();
       if (上) return 上;
       throw e;
     }
+    });
   });
 }
 

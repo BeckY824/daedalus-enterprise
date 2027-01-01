@@ -17,7 +17,7 @@ type 留底库 = Pick<Prisma.TransactionClient, "entAiCardTrace">;
 type 格们 = Record<string, unknown>;
 
 /** 卡上这几格不是人能改的内容（或是系统带的、提交时才有的），不参与比对 */
-const 不比 = new Set(["id", "卡号", "段号", "记过", "现值", "reason", "候选", "换自", "customerName", "targetName", "手写门槛", "录音", "走申请", "留样", "待确认"]);
+const 不比 = new Set(["id", "卡号", "段号", "行纹", "段批", "记过", "现值", "reason", "候选", "换自", "customerName", "targetName", "手写门槛", "录音", "走申请", "留样", "待确认"]);
 
 /**
  * 事务外的留底走单独一条连接，等写锁最多 1 秒：主连接只有一条、等锁 15 秒，留底排在上面会拖住出卡和后面的查询。

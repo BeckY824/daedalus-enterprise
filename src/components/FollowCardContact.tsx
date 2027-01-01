@@ -7,12 +7,12 @@ import { 进程记法话, 请设主联系人话, 选不了联系人话, type 进
 import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
 import { 不算提交 } from "@/lib/stale-submit";
 
-export default function FollowCardContact({ customerId, type, contactId, projectId, content, occurredAt, onPick, onNoted, 记中, 按项目, 附, 卡号, 段号, 没存上 }: {
+export default function FollowCardContact({ customerId, type, contactId, projectId, content, occurredAt, onPick, onNoted, 记中, 按项目, 附, 卡号, 段, 没存上 }: {
   /** 确认被拦的话：有了就重取一次（出卡后联系人被删，当场换成清单让人选，不用刷新丢卡，T-1583） */
   没存上?: string;
   /** AI 卡编号（T-1361）：记成进程也认同一张卡 */
   卡号?: string;
-  段号?: string;
+  段?: { 段号?: string; 行纹?: string[]; 段批?: string };
   /** 按项目 时给空串，客户由服务端按项目查 */
   customerId: string;
   按项目?: boolean;
@@ -67,7 +67,7 @@ export default function FollowCardContact({ customerId, type, contactId, project
   return (
     <div className="prop-f-block">
       <div role="note">{判.error}</div>
-      <FollowContactAsk 问={问} customerId={判.customerId} content={content} occurredAt={occurredAt} 附={附} 卡号={卡号} 段号={段号} onPick={onPick} onNoted={onNoted} />
+      <FollowContactAsk 问={问} customerId={判.customerId} content={content} occurredAt={occurredAt} 附={附} 卡号={卡号} 段={段} onPick={onPick} onNoted={onNoted} />
     </div>
   );
 }

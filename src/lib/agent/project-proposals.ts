@@ -45,7 +45,7 @@ type 项目Base = {
   /** T-1361：服务端出卡时发的随机编号，确认时当「卡号」交回；老卡没有 */
   卡号?: string; /** 记了原样（T-1672），忽略时回报 */ 留样?: true;
   /** T-1431：原话段号和「刚记过」那句，服务端出卡时给 */
-  段号?: string;
+  段号?: string; 行纹?: string[]; 段批?: string;
   记过?: string;
   customerId: string;
   customerName: string;
