@@ -10,7 +10,7 @@ import { 改项目 } from "@/lib/pack-write/project";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 节点序号, 是交付 } from "@/lib/project/nodes";
+import { 节点序号, 是交付, 是往前推 } from "@/lib/project/nodes";
 import { 企业版字典 } from "@/lib/project/stage-dict";
 import { 已备货的备货状态 } from "@/lib/project/proj-fields";
 import { 备货位, 过了备货, 还要备货 } from "@/packs/finance/lib/board/shipment-gate";
@@ -18,19 +18,34 @@ import { 有财务记录的自动建单人 as 自动建单人 } from "@/packs/fi
 
 const prisma = 包库带原始("财务");
 
-/** 现在停在生产备货、没删、没结局、没有没取消的发货单、没标「开通前已发货」 */
+/** 能补的底子：现在停在生产备货、没删、没结局、没有没取消的发货单、没标「开通前已发货」 */
 const 该补的: Prisma.ProjectWhereInput = {
   deletedAt: null, phase: 备货位.phase, node: 备货位.node, result: null,
   entShipments: { none: { status: { not: "已取消" } } },
   NOT: { entFinance: { is: { preShipped: true } } },
 };
 
-export type 补发货单名单 = { 补单: string[]; 交财务: string[] };
+export type 补发货单名单 = { 补单: string[]; 停用前就在: string[]; 交财务: string[] };
 
-/** 只读。交财务 = 停用期间走过生产备货、现在已往后走的（货多半发了，不补空单） */
+/** 停用期间走进生产备货的（认法同 进生产备货建发货单：退回来的不算） */
+async function 期间走进的(停用: Date, 恢复: Date, 库: Pick<typeof prisma, "projectNodeLog"> = prisma, projectId?: string): Promise<Set<string>> {
+  const 记录 = await 库.projectNodeLog.findMany({
+    where: { at: { gte: 停用, lte: 恢复 }, toPhase: 备货位.phase, toNode: 备货位.node, ...(projectId ? { projectId } : {}) },
+    select: { projectId: true, fromPhase: true, fromNode: true },
+  });
+  const 备 = 节点序号(备货位, 企业版字典);
+  return new Set(记录.filter((l) => {
+    const 从 = { phase: l.fromPhase ?? "", node: l.fromNode ?? "" };
+    return 节点序号(从, 企业版字典) < 备 || 是往前推(备货位, 从, 企业版字典);
+  }).map((l) => l.projectId));
+}
+
+/** 只读。停用前就在 = 现在停在生产备货、停用期间没走进来过的，不补；交财务 = 停用期间走过生产备货、现在已往后走的（货多半发了，不补空单） */
 export async function 查补发货单(停用: Date, 恢复: Date): Promise<补发货单名单> {
   return 系统写(() => 看全部(async () => {
-    const 补单 = (await prisma.project.findMany({ where: 该补的, select: { id: true }, orderBy: { id: "asc" } })).map((p) => p.id);
+    const 停着 = (await prisma.project.findMany({ where: 该补的, select: { id: true }, orderBy: { id: "asc" } })).map((p) => p.id);
+    const 走进 = await 期间走进的(停用, 恢复);
+    const 补单 = 停着.filter((id) => 走进.has(id)), 停用前就在 = 停着.filter((id) => !走进.has(id));
     const 记录 = await prisma.projectNodeLog.findMany({
       where: { at: { gte: 停用, lte: 恢复 }, toPhase: 备货位.phase },
       select: { projectId: true, fromPhase: true, fromNode: true, toPhase: true, toNode: true },
@@ -45,7 +60,7 @@ export async function 查补发货单(停用: Date, 恢复: Date): Promise<补�
       select: { id: true, phase: true, node: true, result: true },
     }));
     const 交财务 = 现在.filter((p) => (!p.result || 是交付(p.result)) && 过了备货(p)).map((p) => p.id).sort();
-    return { 补单, 交财务 };
+    return { 补单, 停用前就在, 交财务 };
   }));
 }
 
@@ -53,11 +68,12 @@ export type 建好的单 = { projectId: string; shipmentId: string; seq: number;
 
 /**
  * 给一个项目补一张单，单子和操作日志同一个事务（中途出错，已提交的都带日志，再跑只补剩下的）。
- * 事务里重查条件：已经有单、走开了的回 null，不写
+ * 事务里重查条件：已经有单、走开了、停用期间没走进来的回 null，不写
  */
-export async function 补一张发货单(projectId: string, 日志: (单: 建好的单) => Prisma.AuditLogUncheckedCreateInput): Promise<建好的单 | null> {
+export async function 补一张发货单(projectId: string, 停用: Date, 恢复: Date, 日志: (单: 建好的单) => Prisma.AuditLogUncheckedCreateInput): Promise<建好的单 | null> {
   return 系统写(() => 看全部(() => prisma.$transaction(async (tx) => {
     if (!(await tx.project.count({ where: { AND: [{ id: projectId }, 该补的] } }))) return null;
+    if (!(await 期间走进的(停用, 恢复, tx, projectId)).has(projectId)) return null;
     const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { stockStatus: true } });
     const 末 = await tx.entShipment.findFirst({ where: { projectId }, orderBy: { seq: "desc" }, select: { seq: true } });
     const 备了 = !(await 还要备货(tx, projectId, null));

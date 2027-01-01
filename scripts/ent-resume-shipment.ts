@@ -39,6 +39,8 @@ async function main(): Promise<number> {
   const 名单 = await 查补发货单(停用, 恢复);
   console.log(`要补发货单 ${名单.补单.length} 单`);
   for (const id of 名单.补单) console.log(`  ${id}`);
+  console.log(`停用前就在这里（停用期间没走进生产备货，不补）${名单.停用前就在.length} 单`);
+  for (const id of 名单.停用前就在) console.log(`  ${id}`);
   console.log(`停用期间走过生产备货、交财务按「开通前已发货」处理（不补单）${名单.交财务.length} 单`);
   for (const id of 名单.交财务) console.log(`  ${id}`);
   const 不能写 = !财务板块开着() ? "财务板块没开" : 包停了("财务") ? "财务还停着（CRM_PACKS_PAUSED）" : "";
@@ -58,7 +60,7 @@ async function main(): Promise<number> {
 
   const 写了: string[] = [];
   for (const projectId of 名单.补单) {
-    const 单 = await 补一张发货单(projectId, (d) => ({
+    const 单 = await 补一张发货单(projectId, 停用, 恢复, (d) => ({
       userId: "system", userName: "Becky（服务方）", action: "create", entity: "Project", entityId: d.projectId,
       summary: 前缀件.加前缀(批次, 依据, `停付费恢复补发货单（${批准人} 批准）`),
       detail: JSON.stringify(前缀件.加键({

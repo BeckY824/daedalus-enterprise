@@ -18,13 +18,14 @@ const 造 = async (d: Record<string, unknown> = {}) => (await prisma.project.cre
 } as never })).id;
 const 走 = (projectId: string, fromNode: string, toNode: string, at = 期间, fromPhase = "订单") =>
   prisma.projectNodeLog.create({ data: { projectId, userId: 甲, at, fromPhase, fromNode, toPhase: "订单", toNode } });
+const 进 = async (d: Record<string, unknown> = {}) => { const id = await 造(d); await 走(id, "首款到账", "生产备货", 期间, "商机"); return id; };
 const 单 = (projectId: string, status = "待备货", seq = 1) => prisma.entShipment.create({ data: { projectId, status, seq } });
 const 跑 = (args: string[] = [], env: Record<string, string> = {}) => spawnSync("npx", ["tsx", "scripts/ent-resume-shipment.ts", "--from", String(停用), "--to", String(恢复), ...args], {
   cwd: 根, encoding: "utf8", env: { ...process.env, CRM_ENTERPRISE: "1", DATABASE_URL: `file:${库}`, CRM_PACKS_PAUSED: "", ...env },
 });
 const 写 = () => 跑(["--write", "--approver", "测试批准人", "--basis", "E-1813", "--backup-dir", 目录]);
 const 快照 = async () => JSON.stringify([
-  await prisma.entShipment.findMany({ orderBy: { id: "asc" } }), await prisma.auditLog.count(), await prisma.notification.count(),
+  await prisma.entShipment.findMany({ orderBy: { id: "asc" } }), await prisma.auditLog.count(), await prisma.entNotice.count(),
   await prisma.project.findMany({ orderBy: { id: "asc" }, select: { id: true, stockStatus: true } }),
 ]);
 const 单数 = (projectId: string) => prisma.entShipment.count({ where: { projectId, status: { not: "已取消" } } });
@@ -39,15 +40,18 @@ beforeEach(async () => {
 afterAll(async () => { if (目录) rmSync(目录, { recursive: true, force: true }); await prisma.$disconnect(); });
 
 async function 各一单() {
-  const 停着 = await 造();
-  const 只有取消的 = await 造({ stockStatus: "已备货" });
+  const 停着 = await 进();
+  const 只有取消的 = await 进({ stockStatus: "已备货" });
   await 单(只有取消的, "已取消");
   const 走过 = await 造({ node: "安装实施" });
   await 走(走过, "生产备货", "物流运输");
   const 跳过去 = await 造({ node: "尾款结算", result: "交付结清" });
   await 走(跳过去, "首款到账", "物流运输", 期间, "商机");
+  const 早停着 = await 造();
+  await 走(早停着, "首款到账", "生产备货", 之前, "商机");
+  const 没记录 = await 造();
   // 以下都不列
-  const 有单 = await 造();
+  const 有单 = await 进();
   await 单(有单);
   const 删了 = await 造({ deletedAt: 之前 });
   const 异常 = await 造({ result: "异常状态" });
@@ -56,9 +60,9 @@ async function 各一单() {
   await 走(早走过, "生产备货", "物流运输", 之前);
   const 本来就过了 = await 造({ node: "安装实施" });
   await 走(本来就过了, "物流运输", "安装实施");
-  const 标过 = await 造();
+  const 标过 = await 进();
   await prisma.entProjectFinance.create({ data: { projectId: 标过, preShipped: true } });
-  return { 停着, 只有取消的, 走过, 跳过去, 不列: [有单, 删了, 异常, 早走过, 本来就过了, 标过] };
+  return { 停着, 只有取消的, 走过, 跳过去, 早停着, 没记录, 不列: [有单, 删了, 异常, 早走过, 本来就过了, 标过] };
 }
 
 describe("停付费恢复：补发货单", () => {
@@ -69,6 +73,8 @@ describe("停付费恢复：补发货单", () => {
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain("要补发货单 2 单");
     expect(r.stdout).toContain("（不补单）2 单");
+    expect(r.stdout).toContain("停用前就在这里（停用期间没走进生产备货，不补）2 单");
+    for (const id of [x.早停着, x.没记录]) expect(r.stdout).toContain(id);
     for (const id of [x.停着, x.只有取消的, x.走过, x.跳过去]) expect(r.stdout).toContain(id);
     for (const id of x.不列) expect(r.stdout).not.toContain(id);
     expect(r.stdout).not.toMatch(/编的/);
@@ -80,15 +86,15 @@ describe("停付费恢复：补发货单", () => {
     const r = 写();
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(r.stdout).toContain("写完 2 单；读回：日志 2 条，还要补 0 单");
-    expect([await 单数(x.停着), await 单数(x.只有取消的), await 单数(x.走过), await 单数(x.跳过去)]).toEqual([1, 1, 0, 0]);
+    expect([await 单数(x.停着), await 单数(x.只有取消的), await 单数(x.走过), await 单数(x.跳过去), await 单数(x.早停着), await 单数(x.没记录)]).toEqual([1, 1, 0, 0, 0, 0]);
     const 新 = await prisma.entShipment.findFirstOrThrow({ where: { projectId: x.只有取消的, status: { not: "已取消" } } });
-    expect(新).toMatchObject({ seq: 2, status: "待备货", createdById: "系统:进生产备货" });
-    // 取消过、项目上还写着已备货：照进生产备货那一刻的规矩清掉
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: x.只有取消的 } })).stockStatus).toBeNull();
+    expect(新).toMatchObject({ seq: 2, status: "已备好", createdById: "系统:进生产备货" });
+    // 取消过、没真发过货、项目上写着已备货：和进生产备货那一刻一样，认备好的货还在
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: x.只有取消的 } })).stockStatus).toBe("已备货");
     const 日志 = await prisma.auditLog.findMany({ where: { userId: "system" } });
     expect(日志.map((l) => l.entityId).sort()).toEqual([x.停着, x.只有取消的].sort());
     expect(日志[0].summary).toContain("依据 E-1813");
-    expect(await prisma.notification.count()).toBe(0);
+    expect(await prisma.entNotice.count()).toBe(0);
     expect(readdirSync(目录).some((f) => f.includes(".before-resume-shipment-"))).toBe(true);
     const 后 = await 快照();
     const 再 = 写();
@@ -98,7 +104,7 @@ describe("停付费恢复：补发货单", () => {
   });
 
   it("写到一半出错：已写的带日志，再跑接着补", async () => {
-    const ids = [await 造(), await 造(), await 造()].sort();
+    const ids = [await 进(), await 进(), await 进()].sort();
     await prisma.$executeRawUnsafe(`CREATE TRIGGER t1870_fail BEFORE INSERT ON AuditLog WHEN NEW.entityId = '${ids[1]}' BEGIN SELECT RAISE(ABORT, '编的故障'); END`);
     try {
       const r = 写();
@@ -114,7 +120,7 @@ describe("停付费恢复：补发货单", () => {
   });
 
   it("财务还停着：空跑能看名单，写不了", async () => {
-    await 造();
+    await 进();
     const 前 = await 快照();
     const r = 跑(["--write", "--approver", "测试批准人", "--basis", "E-1813", "--backup-dir", 目录], { CRM_PACKS_PAUSED: "财务" });
     expect(r.status).toBe(1);
