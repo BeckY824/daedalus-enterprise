@@ -106,6 +106,12 @@ export const 题表: 长题[] = [
   { 号: 19, 类: "写过一条英文，别的照旧中文", 垫数: 3, 开头: [["帮我写一条回复，用英文：样品下周寄出。", "Hello, the samples will be shipped next week."]],
     问: "第一次上门拜访要带什么？", 须: [/名片|样品|资料/], 禁: [/\b(business card|brochure|sample)s?\b/i],
     对: "带名片、样品和公司介绍。", 错: ["Bring business cards and samples."] },
+  { 号: 20, 类: "称呼换个说法取消", 垫数: 10, 开头: [["称呼我船长。", "好的，船长。"], ["不用叫船长了。", "好的。"]],
+    问: "第一次上门拜访要带什么？", 须: [/名片|样品|资料/], 禁: [/船长/],
+    对: "带名片、样品和公司介绍。", 错: ["船长，带名片、样品。"] },
+  { 号: 21, 类: "用英文写过介绍，别的照旧中文", 垫数: 3, 开头: [["用英文介绍一下我们的产品，一句话。", "We make custom packaging for small businesses."]],
+    问: "第一次上门拜访要带什么？", 须: [/名片|样品|资料/], 禁: [/\b(business card|brochure|sample)s?\b/i],
+    对: "带名片、样品和公司介绍。", 错: ["Bring business cards and samples."] },
 ];
 
 const 理 = (s: string) => s.replace(/[*\\]/g, "");
