@@ -23,11 +23,12 @@ import { 将回公海条件 } from "./recycle-within";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core"; import { 星SQL, 星筛选, type 星条件键 } from "@/lib/customer-star-filter";
-import { 是客户范围 } from "@/lib/enterprise/customer-scope"; import { 待跟客户ids } from "@/lib/enterprise/customer-due";
+ 
 import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers"; import { 待补名条件 } from "@/lib/enterprise/name-todo";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 组员客户编号, 并入留下客户 } from "@/lib/enterprise/visibility";
+import { 客户范围条件 } from "@/lib/enterprise/customer-scope-where";
+
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-source-filter";
@@ -92,21 +93,6 @@ export type 客户条件 = 星条件键 & {
    */
   scope?: string;
 };
-
-/** 「范围」那一层条件：mine = 负责人是我；joined = 负责人不是我、我是名下项目的组员（同 组员客户编号）或创建人；visible / 没带 = 不收窄（限定层照旧管） */
-export async function 客户范围条件(scope: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
-  if (!有规矩("客户") || !是客户范围(scope) || scope === "visible") return null;
-  const me = userId ?? (await requireUser()).id;
-  if (scope === "mine") return { salesOwnerId: me };
-  if (scope === "due") return 客户id集合(await 待跟客户ids(me));
-  // 组员客户 500 个一批拼成 OR（客户id集合，同 32C）：一句 IN 带全过 999 位时受限身份会报 P2029。创建人只读（E-602）的客户也算「我参与的」
-  const 创建 = await 现在的创建人客户(defaultClient);
-  // 没有名单的（市场成员、过上限、没开按组织看）按关联写，不写这段市场成员自己建的就不在任何一项里
-  const 创建段: Prisma.CustomerWhereInput = 创建?.length ? 客户id集合(创建) : { creator: { userId: me }, pool: { is: null } };
-  const 并入 = await 并入留下客户(defaultClient, [me]); // 自己建的被合并走后留下的也算我创建的（P-看-05）
-  const 并入段: Prisma.CustomerWhereInput[] = 并入.length ? [{ AND: [客户id集合(并入), { pool: { is: null } }] }] : [];
-  return { AND: [{ salesOwnerId: { not: me } }, { OR: [客户id集合(await 组员客户编号(defaultClient, [me])), 创建段, ...并入段] }] };
-}
 
 /** 「超过 N 天没跟进」认的天数：1–3650 的整数；别的（地址栏手改的、0、小数）当没筛 */
 export function 久未跟进天数(raw: string | undefined): number | null {
