@@ -91,6 +91,22 @@ it("在项目页的补画像记录里退了：这张跟着写已撤回，别的�
   } finally { await page.close(); }
 });
 
+it("在项目页只退了几项：退了的、没退的都写；分两次退的不互相盖（T-1884）", async () => {
+  const 三项 = { ...回执, 画像项: [["a", "甲项"], ["b", "乙项"], ["c", "丙项"]].map(([键, 名]) => ({ 键, 名, 旧文: "—", 新文: "新" })) };
+  const page = await 开(390, 三项);
+  try {
+    const 卡 = page.getByTestId("profile-filled-receipt");
+    await 卡.waitFor();
+    const 喊 = (退了: string[], 没退: { 键: string }[]) => page.evaluate(([n, 撤销, 退了, 没退]) => { window.dispatchEvent(new CustomEvent(n, { detail: { ...撤销, 全退: false, 退了, 没退 } })); }, ["ent-profile-undone", 回执.撤销!, 退了, 没退] as const);
+    await 喊(["a"], [{ 键: "c" }]);
+    await page.getByText("甲项：已在项目页退回").waitFor();
+    expect(await 卡.innerText()).toContain("丙项：写入后又改过，没退");
+    await 喊(["b"], []);
+    await page.getByText("甲项、乙项：已在项目页退回").waitFor();
+    expect(await 卡.innerText()).toContain("丙项：写入后又改过，没退");
+  } finally { await page.close(); }
+});
+
 it("推进了的：写明推到哪、去哪退，没有撤回钮", async () => {
   const page = await 开(390, { ...回执, 可撤: false, 撤销: undefined, 推进: "方案敲定" });
   try {
