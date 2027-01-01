@@ -1,9 +1,9 @@
 /** 从 lib/project/proj-fields 拆出来、企业版也要用的那几个：只靠底层，说明见原文件 */
 
 /** 合同状态七项，顺序固定（界面下拉就按这个排） */
-export export const 合同状态们 = ["起草中", "待对方确认", "待我方确认", "对方修改中", "我方修改中", "已生效", "已终止"] as const;
+export const 合同状态们 = ["起草中", "待对方确认", "待我方确认", "对方修改中", "我方修改中", "已生效", "已终止"] as const;
 
-export export type 合同状态 = (typeof 合同状态们)[number];
+export type 合同状态 = (typeof 合同状态们)[number];
 
 export const 默认合同状态: 合同状态 = "起草中";
 

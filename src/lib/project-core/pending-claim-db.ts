@@ -6,7 +6,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 算持有底 } from "@/lib/project-core/db";
 
 /** 「还在走」：没结局、不在公海、不在回收站。公海 / 已结局 / 回收站里的补建项目不带待认领小标，也不进「待认领 N」 */
-export export const 还在走 = { result: null, pooledAt: null, deletedAt: null } satisfies Prisma.ProjectWhereInput;
+export const 还在走 = { result: null, pooledAt: null, deletedAt: null } satisfies Prisma.ProjectWhereInput;
 
 /** 每人待认领几个（负责人在 ownerIds 里、还在走：没结局、不在公海、线索 / 商机阶段，同 算持有 去掉待认领那条）；不给 ownerIds = 全部有负责人的 */
 export async function 各人待认领数(ownerIds?: readonly string[], db: Pick<Prisma.TransactionClient, "project"> = prisma): Promise<Record<string, number>> {

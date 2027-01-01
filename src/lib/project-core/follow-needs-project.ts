@@ -22,7 +22,7 @@ export const 最近在跟SQL = (n: number): string =>
  * 每个项目「最近在跟」的时间（毫秒）：该项目上最近一条沟通的发生时间。一句 SQL 按项目取 MAX（候选再多也只查一次）。
  * 不算沟通的：待办 / 提醒、已删、同号再次录入的系统留痕、发生时间在「现在」之后的（还没发生）；项目上没有这样的沟通就不在结果里（排序时退回项目更新时间）
  */
-export export async function 最近在跟们(项目ids: string[], 现在: Date, db: 读沟通的库 = prisma): Promise<Map<string, number>> {
+export async function 最近在跟们(项目ids: string[], 现在: Date, db: 读沟通的库 = prisma): Promise<Map<string, number>> {
   const 出 = new Map<string, number>();
   if (!项目ids.length) return 出;
   const 行们 = await 看全部(() => db.$queryRawUnsafe<{ pid: string; at: unknown }[]>(
@@ -42,7 +42,7 @@ export export async function 最近在跟们(项目ids: string[], 现在: Date, 
  * 键相同再按项目更新时间、最后按 id（后建的在前，和更新时间同向：同一毫秒建的两个也不换序），顺序稳定。记沟通选项目认这一个顺序的几处：可记沟通项目们（飞书卡按钮、飞书待挑页等读它）、
  * 客户页记沟通框（customer-follow-feed.ts 带记序）、X³ 记沟通 / 加卡点卡的候选（agent/project-tools.ts 排候选）
  */
-export export function 按最近在跟排<T extends { id: string; updatedAt: Date }>(项目们: T[], 最近: Map<string, number>): T[] {
+export function 按最近在跟排<T extends { id: string; updatedAt: Date }>(项目们: T[], 最近: Map<string, number>): T[] {
   const 键 = (p: T) => 最近.get(p.id) ?? p.updatedAt.getTime();
   return [...项目们].sort((a, b) => 键(b) - 键(a) || b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id > b.id ? -1 : a.id < b.id ? 1 : 0));
 }

@@ -47,7 +47,7 @@ export const 签约日期未来话 = "签约日期不能填未来的日子";
 export const 签约日期格式话 = "签约日期要写成年-月-日";
 
 /** 填的签约日期：空 = 清掉；格式不对 / 未来 = 说原因。「今天」由调用方传（测试注入固定时钟） */
-export export function 认签约日期(输入: unknown, 现在: Date): { ok: true; 值: Date | null } | { ok: false; error: string } {
+export function 认签约日期(输入: unknown, 现在: Date): { ok: true; 值: Date | null } | { ok: false; error: string } {
   if (输入 === null || 输入 === undefined || (typeof 输入 === "string" && !输入.trim())) return { ok: true, 值: null };
   const 串 = typeof 输入 === "string" ? 输入.trim() : "";
   const 日 = /^\d{4}-\d{2}-\d{2}$/.test(串) ? new Date(`${串}T00:00:00+08:00`) : null;

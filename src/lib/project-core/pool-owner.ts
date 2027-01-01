@@ -5,15 +5,15 @@ import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 看全部 } from "@/lib/team-scope";
 
 /** 项目在公海里时 ownerId 写这个 */
-export export const 公海无负责人 = "";
+export const 公海无负责人 = "";
 
 /** 企业版、且规则要进公海清负责人 */
-export export function 进公海清负责人(): boolean {
+export function 进公海清负责人(): boolean {
   return 有规矩("公海") && 公海规则.进公海清负责人;
 }
 
 /** 企业版、且规则不让历史负责人看公海里的这个项目 */
-export export function 原负责人回避(): boolean {
+export function 原负责人回避(): boolean {
   return 有规矩("公海") && !公海规则.原负责人看得到公海项目;
 }
 
@@ -23,7 +23,7 @@ type 读痕 = Pick<Prisma.TransactionClient, "projectNodeLog">;
  * 按 id 查的大名单一批多少个：SQLite 一句最多 999 个参数，留足范围层那些条件的位置（11-02）。
  * 过限交给 Prisma 自己拆不靠谱：条件带否定拆不了（P2029），orderBy 字段没 select 拆完合不上（panic「no entry found for key」）
  */
-export export const 一批id数 = 400;
+export const 一批id数 = 400;
 
 /** 几个项目各自的历史负责人（最近一条 pool-release 的 fromOwnerId）。没放回过的不在里面 */
 export async function 历史负责人们(db: 读痕, projectIds: string[]): Promise<Map<string, string>> {

@@ -4,7 +4,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 步叫法 } from "@/lib/project-core/lead-verify-words";
 
-export export const 等复核的 = ["市场复核", "总管理终判"] as const;
+export const 等复核的 = ["市场复核", "总管理终判"] as const;
 
 /**
  * 验证中（等复核、等销售：pending 有值）的线索不能分配、不能改负责人（X-77、M-线索-02）：复核人、终验销售跟着负责人走，改派会把在等的那一步换了人。

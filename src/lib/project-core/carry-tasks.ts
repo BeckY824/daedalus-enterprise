@@ -6,10 +6,10 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /** 转让搬走的待办、计划（撤销自动分配的还原单用）：id + 搬之前各自的 carriedFrom（原标，没有 = null），撤销时原样还回去 */
-export export type 搬走的 = { 待办: string[]; 计划: string[]; 原标: Record<string, string | null> };
+export type 搬走的 = { 待办: string[]; 计划: string[]; 原标: Record<string, string | null> };
 
 /** 界面上出不出「待办一起转」这个勾 */
-export export function 换人带待办开着(): boolean {
+export function 换人带待办开着(): boolean {
   return 有规矩("移交") && 公海规则.换负责人带待办;
 }
 
@@ -18,7 +18,7 @@ export export function 换人带待办开着(): boolean {
  * 待办痕 只在碰了待办时才有：「换负责人带待办」开关（换人带待办开着）关掉、或没传带待办（只对分配线索、公海领取 / 分配成立，项目转让一律搬），改项目 的手动转让原因就会变空，
  * 超时未跟进自动转就不起算了——所以 改项目 那时改记 手动转让痕（下面），不靠这一句
  */
-export export const 待办痕头 = "原负责人没做完的待办";
+export const 待办痕头 = "原负责人没做完的待办";
 
 export const 带回待办动作 = "pool-todo-reopen";
 
@@ -40,4 +40,4 @@ export async function 再关项目待办(tx: Prisma.TransactionClient, projectId
 }
 
 /** 领客户时重新打开的客户层那一批（撤销领取按它关回去）。留原 = 其中仍归原负责人的（挂在已结束的别线项目上的） */
-export export type 重开的 = { 待办: string[]; 计划: string[]; 留原?: { 待办: string[]; 计划: string[] } };
+export type 重开的 = { 待办: string[]; 计划: string[]; 留原?: { 待办: string[]; 计划: string[] } };

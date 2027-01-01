@@ -8,7 +8,7 @@ export type 卡点流转 = { id: string; action: string; at: Date; 谁: string; 
 
 export type 认领行 = { userId: string; 名字: string; done: boolean; note: string | null; doneAt: Date | null; 是我: boolean };
 
-export export type 卡点视图 = {
+export type 卡点视图 = {
   /** 显示名（blocker-rules.ts 卡点显示名）：老卡点的标题；新卡点「类型 · 原因」。通知、AI 候选、搜索都用它 */
   id: string; code: string; title: string; projectId: string; 项目: string; followUpId: string | null; phase: string;
   /** 库里存着标题（11-19 前的老卡点）：卡片头才加粗写 title；新卡点标签已经有类型和原因，不重复 */

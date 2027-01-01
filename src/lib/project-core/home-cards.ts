@@ -11,15 +11,15 @@ import { 待认领条件 } from "@/lib/project-core/pending-claim";
 const 有过沟通 = { followUps: { some: { deletedAt: null } } } satisfies Prisma.CustomerWhereInput;
 
 /** 能当项目页筛选（/projects?f=…）的卡 */
-export export const 项目卡键们 = ["month-new", "key", "no-follow", "due-soon", "month-won", "no-sign-date"] as const;
+export const 项目卡键们 = ["month-new", "key", "no-follow", "due-soon", "month-won", "no-sign-date"] as const;
 
-export export type 项目卡键 = (typeof 项目卡键们)[number];
+export type 项目卡键 = (typeof 项目卡键们)[number];
 
 /** 「重点项目」认的项目级别（Project.level，大写）：S、A 两档；项目标签（projTag）不算进来 */
-export export const 重点级别 = ["S", "A"] as const;
+export const 重点级别 = ["S", "A"] as const;
 
 /** 「即将逾期」：回收日离今天还剩几天以内（含当天）。项目页「即将回收」标签是 1 天，这里放宽到 3 天 */
-export export const 即将逾期天数 = 3;
+export const 即将逾期天数 = 3;
 
 /** 本月起止（北京时间）：[起, 止) */
 export function 本月起止(今: Date | string = new Date()): { 起: Date; 止: Date } {
