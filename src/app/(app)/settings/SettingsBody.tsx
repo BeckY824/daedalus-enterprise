@@ -1,4 +1,5 @@
 import { 名字打码器, 名字打码页, 认不出也打 } from "@/lib/enterprise/name-mask";
+import { 读提醒间隔 } from "@/lib/enterprise/receive-remind";
 import { 设置口 } from "@/packs/settings-server";
 import { 到期提前天数键, 催验收天数键 } from "@/lib/settings-pack-words";
 import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
@@ -467,7 +468,7 @@ async function SettingsBody() {
   const 用量明细 = 有规矩("设置") && 计量开着() && 可看 ? await 用量报表(new Date()) : undefined;
   // 接收设置·本人开关（E-1141）：企业版里能当负责人的人才有这一栏；管理员暂停（回收次数满）另标出来，本人开关解不开
   const 接收设置 = 有规矩("设置") && !(await 不能当负责人(me.id))
-    ? { ...(await 读本人接收(me.id)), 管理员暂停: !!(await 我的回收暂停(me.id)) }
+    ? { ...(await 读本人接收(me.id)), 提醒间隔: await 读提醒间隔(me.id), 管理员暂停: !!(await 我的回收暂停(me.id)) }
     : null;
   const 接收档 = 接收设置 && (await 停表开着()) ? { 付费: 接收日历开着(), 今天: 北京日(接收现在()) } : null;
   const 不渲染项 = await 不渲染设置项(有规矩("设置"), 可看 && !只读, me.id);
