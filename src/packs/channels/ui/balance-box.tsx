@@ -33,28 +33,28 @@ export default function BalanceBox({ channelId, 投入, 线, 线币种, 能改, 
   }
 
   return (
-    <div style={{ margin: "4px 0 12px" }}>
+    <div className="chan-bal">
       {余.map((x) => {
         const 充值 = 充.find((y) => y.币种 === x.币种)?.合计 ?? 0;
         const 低 = 已存.线 !== null && 已存.币种 === x.币种 && x.合计 < 已存.线;
         return (
-          <div key={x.币种} style={{ display: "flex", flexWrap: "wrap", gap: "8px 32px", marginBottom: 8 }}>
+          <div key={x.币种} className="chan-bal-nums">
             {([["充值合计", 充值], ["消耗合计", Math.round((充值 - x.合计) * 100) / 100], ["余额", x.合计]] as const).map(([名, n]) => (
               <div key={名}>
-                <div className="muted" style={{ fontSize: 12 }}>{名}</div>
-                <div className="chan-num" style={{ fontSize: 20, fontWeight: 600, ...(名 === "余额" && 低 ? { color: "var(--danger)" } : {}) }}>{钱(x.币种, n)}</div>
+                <div className="muted chan-bal-name">{名}</div>
+                <div className={`chan-num chan-bal-num${名 === "余额" && 低 ? " chan-bal-low" : ""}`}>{钱(x.币种, n)}</div>
               </div>
             ))}
           </div>
         );
       })}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+      <div className="chan-bal-line">
         <span className="muted">提醒线</span>
         {能改 ? (
           <>
             <span>低于</span>
             <CurrencySelect aria-label="提醒线币种" value={币种} onChange={(v: string) => set币种(v)} />
-            <AmountInput aria-label="提醒线金额" placeholder="不提醒" min={0} precision={2} style={{ width: 120 }} currency={币种} value={值} onChange={(v) => set值(typeof v === "number" || typeof v === "string" ? (v as number) : null)} />
+            <AmountInput aria-label="提醒线金额" placeholder="不提醒" min={0} precision={2} className="chan-bal-input" currency={币种} value={值} onChange={(v) => set值(typeof v === "number" || typeof v === "string" ? (v as number) : null)} />
             <span>提醒</span>
             <SaveButton 做={存}>保存</SaveButton>
           </>

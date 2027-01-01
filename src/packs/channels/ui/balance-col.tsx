@@ -14,9 +14,9 @@ export function 余额列<T extends { 余额?: 余额格[] }>(本位币: string,
     render: (_: unknown, r: T) => (无统计(r) || !r.余额?.length ? 无 : (
       <span className="chan-num-money">
         {r.余额.map((x) => (
-          <span key={x.币种} className="nowrap" style={{ display: "block" }}>
-            <span className="chan-num" style={x.低 ? { color: "var(--danger)" } : undefined}>{合计文字([x], 本位币)}</span>
-            {x.低 && <Tag color="error" style={{ marginInlineStart: 6, marginInlineEnd: 0 }}>余额低</Tag>}
+          <span key={x.币种} className="nowrap chan-bal-cell">
+            <span className={x.低 ? "chan-num chan-bal-low" : "chan-num"}>{合计文字([x], 本位币)}</span>
+            {x.低 && <Tag color="error" className="chan-bal-tag">余额低</Tag>}
           </span>
         ))}
       </span>

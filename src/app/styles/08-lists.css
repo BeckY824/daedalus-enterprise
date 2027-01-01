@@ -157,6 +157,16 @@
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item-content { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 手机（F-080）：「常用」一排按内容撑弹层，比屏幕宽时 antd 把弹层往左推出屏幕；弹层最宽 = 视口减两边留白，常用折行、胶囊一行省略 */
 .chan-picker-pop.ant-cascader-dropdown { max-width: calc(100vw - 16px); }
+/* 渠道余额（T-1135）：详情三个数、提醒线，列表一格 */
+.chan-bal { margin: 4px 0 12px; }
+.chan-bal-nums { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-bottom: 8px; }
+.chan-bal-name { font-size: var(--fs-note); }
+.chan-bal-num { font-size: 20px; font-weight: 600; }
+.chan-bal-low { color: var(--danger); }
+.chan-bal-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chan-bal-input { width: 120px; }
+.chan-bal-cell { display: block; }
+.chan-bal-tag { margin-inline: 6px 0; }
 .chan-num { font-variant-numeric: tabular-nums; }
 /* 选渠道弹层顶上的「常用」（T-0252 / T-0280）：本人最近用过的前 3 个，点一下就选上；无框、浅底小胶囊，一行、放不下省略号 */
 .chan-recent { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); min-width: 0; }

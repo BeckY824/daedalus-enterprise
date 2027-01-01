@@ -97,7 +97,7 @@ const 可写: Record<string, string[]> = {
     // 企业版渠道触点（迁移 116，P-渠道-08）：客户表单 / 建档向导 / 首页 AI 建档的 saveCustomer（公司资源 / 客户介绍）
     "touchpoint"],
   // 渠道改版（2026-10-29）：渠道表单收 渠道属性 / 渠道名称 / 结束日期；全称还是 name
-  Channel: ["name", "phone", "remark", "channelOwnerId", "active", "attr", "platform", "endDate", "strategies"],
+  Channel: ["name", "phone", "remark", "channelOwnerId", "active", "attr", "platform", "endDate", "strategies", "balanceLine", "balanceLineCurrency"],
   // 企业版主渠道（2026-11-08 渠道两层）：渠道页「主渠道」里建、改名、拨开关（channels/actions.ts 的 saveMainChannel / toggleMainChannel）
   // 11-10（迁移 118）：主渠道自己的负责人、渠道属性（获客方式），同一个 saveMainChannel 收
   EntChannelMain: ["name", "allowSub", "selfDev", "category", "active", "ownerId", "attr"],
@@ -211,6 +211,7 @@ const 派生: Record<string, Record<string, string>> = {
   },
   EntLeadQuota: { setById: "最后改配额的人，当前登录账号" },
   Channel: {
+    balanceLowAt: "余额第一次低于提醒线时系统记下的时刻，回到线上清空，同一次低只提醒一次（balance-notice.ts）",
     createdById: "新建时打上当前登录账号；批量导入时按表里「创建人」对上的员工，对不上留空",
     mainId: "按选的主渠道（platform）找到的那一行，表单里不直接交 id；客户表单就地建的按名字当场挂（channel-main.ts 建渠道挂主）",
   },

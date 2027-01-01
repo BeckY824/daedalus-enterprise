@@ -8,6 +8,8 @@ import { chromium, type Browser } from "playwright";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "bal", setup(b) {
+  b.onResolve({ filter: /^next\/navigation$/ }, (a) => ({ path: a.path, namespace: "nav" }));
+  b.onLoad({ filter: /.*/, namespace: "nav" }, () => ({ contents: "export const useRouter=()=>({refresh(){},push(){},replace(){}});export const usePathname=()=>'/channels';export const useSearchParams=()=>new URLSearchParams();export const useParams=()=>({});", loader: "js" }));
   b.onResolve({ filter: /^@\/packs\/channels\/ui\/actions$/ }, (a) => ({ path: a.path, namespace: "f" }));
   b.onLoad({ filter: /.*/, namespace: "f" }, () => ({ contents: "export const setChannelBalanceLine=async(...a)=>{window.calls.push(a);return window.fail?{ok:false,error:'没存上'}:{ok:true}};", loader: "js" }));
 } };
@@ -26,13 +28,13 @@ const entry = `
     <div id="box"><BalanceBox channelId="a" 投入={投} 线={5000} 线币种="CNY" 能改={!q.get('ro')} 存了={()=>{}}/></div></BusinessProvider>);
 `;
 beforeAll(async () => {
-  bundle = (await build({ stdin: { contents: entry, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", plugins: [plugin], loader: { ".css": "empty" }, alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' } })).outputFiles[0].text;
+  bundle = (await build({ stdin: { contents: entry, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", plugins: [plugin], loader: { ".css": "empty" }, alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" } })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
 async function open(hash = "") {
-  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  const page = await browser.newPage(); page.setDefaultTimeout(5000); page.on("pageerror", (e) => console.error("页面报错", String(e).slice(0, 300)));
   await page.route("http://bal.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://bal.test/#${hash}`);
   await page.addScriptTag({ content: bundle });

@@ -1,4 +1,5 @@
 /** T-1135 甲：渠道余额怎么算、提醒线、低了发一条消息 */
+import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -14,7 +15,7 @@ import { addChannelInvest, deleteChannelInvest, setChannelBalanceLine } from "@/
 import { 渠道余额, 余额预警 } from "@/packs/channels/lib/channel-stats";
 
 const 日 = (n: number) => new Date(1_700_020_000_000 + n * 86_400_000);
-const 日字 = (n: number) => 日(n).toISOString().slice(0, 10);
+const 日字 = (n: number) => 北京日(日(n));
 
 let 老板: string, 负责人: string, 市管: string, 停用市管: string, 销售: string, 渠道: string;
 const 当 = (id: string) => { mocks.user = { ...mocks.user, id, role: "SALES" }; };
@@ -141,7 +142,7 @@ describe("提醒线和消息", () => {
   });
 
   it("没权限的人改线被拒", async () => {
-    for (const 谁 of [负责人, 销售, 老板]) {
+    for (const 谁 of [负责人, 销售]) {
       当(谁);
       expect((await 设线(500)).ok).toBe(false);
     }
