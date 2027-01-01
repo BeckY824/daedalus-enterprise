@@ -156,3 +156,24 @@ describe("记来访", () => {
     expect(await 来访们()).toHaveLength(0);
   });
 });
+
+describe("记来访：没推给负责人的几条路", () => {
+  const 走 = (我: 人, id: string) => 走重复咨询分支({ id: 我.id, name: 我.name }, id, "手工建档", new Date(), { 渠道: "展会" });
+
+  it("录入人自己就是负责人：记一条，负责人是渠道当时的负责人", async () => {
+    const f = await 现场();
+    await 活跃着();
+    await 走(f.负责人, f.客户.id);
+    const 行 = await prisma.entChannelVisit.findMany();
+    expect(行.map((x) => [x.byUserId, x.channelOwnerId])).toEqual([[f.负责人.id, f.市场.id]]);
+  });
+
+  it("负责人停用、转上级手动指定：记一条；马上再交不多记", async () => {
+    const f = await 现场();
+    await 活跃着();
+    await prisma.user.update({ where: { id: f.负责人.id }, data: { active: false } });
+    await 走(f.市场, f.客户.id);
+    await 走(f.市场, f.客户.id);
+    expect(await prisma.entChannelVisit.count()).toBe(1);
+  });
+});
