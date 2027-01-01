@@ -5,7 +5,7 @@
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
 import { 来访口 } from "@/packs/channel-visit-steps";
-import { 公海行撞了 } from "@/lib/enterprise/pool-conflict";
+import { 公海行撞了 } from "@/lib/enterprise/pool-conflict"; import { 无效拒话 } from "@/lib/enterprise/pool-invalid-why";
 import { 等确认的分错线 } from "@/lib/enterprise/objection-guard";
 import { 客户冷却问题, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup"; import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
@@ -30,7 +30,6 @@ import { 记换负责人, 是我刚换的, 撤销时限毫秒, 公海前负责�
 import type { 公海结果 as 公海动作结果 } from "@/lib/enterprise/pool-result";
 import { 拦原负责人, 原负责人不能领回提示, 公海规则 } from "@/lib/project-core/pool-rules";
 import { 无效的, 无效回执 } from "@/lib/enterprise/pool-invalid";
-import { 无效拒话 } from "@/lib/enterprise/pool-invalid-why";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 进公海前复核, 变动话, 都变了话, 离开原主了, type 变动 } from "@/lib/enterprise/pool-recheck";
 import { 带待办勾, 换人带待办开着, 跟着客户痕, 公海分配痕, 出公海带回客户待办, 再关客户待办, type 重开的 } from "@/lib/project/carry-tasks";

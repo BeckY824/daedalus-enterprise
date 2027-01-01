@@ -175,17 +175,15 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
     const 号 = 判号(await 查号(tx, 好.invoiceNo, null), p.id, 好, 核对标记of(x));
     if ("error" in 号) return 拒(号.error, 号.需核对, 号.核对指纹);
     const 票们 = await 本单票(tx, p.id), 要问 = 红字要问(票们, null, 好.amount, 好.currency);
-    let 取消了 = false;
     if (申请号) {
       if (是红字(好)) return 拒("红字发票不对开票申请");
       const 话 = await 对申请话(tx, 申请号, p.id);
       if (话) return 拒(话);
-      // 处理开票申请时附的一句（T-1853）：权限判过才看它
-      const 附 = 读附言((x as { 附言?: unknown }).附言);
+      const 附 = 读附言((x as { 附言?: unknown }).附言); // 处理开票申请时附的一句（T-1853）：权限判过才看它
       if (!附.ok) return 拒(附.error);
       说 = 附.附言;
-      取消了 = await 单取消了(tx, p.id);
     }
+    const 取消了 = !!申请号 && (await 单取消了(tx, p.id));
     const 问话 = 开票问话(取消了, 要问 ? 红字问话(票们, null, 好.amount!, 好.currency) : "");
     if (问话 && !照记过(x)) return 问(问话);
     const i = await tx.entProjectInvoice.create({ data: { projectId: p.id, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate, invoiceNo: 好.invoiceNo, ...号, createdById: me.id } });
