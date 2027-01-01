@@ -1,3 +1,4 @@
+import { 其他在推带去处, 客户名下提示, 放弃入口of } from "./load-small";
 import { 一起取, 留痕概况 } from "./load-together";
 import { 已并入of, 并进菜单, 跨并菜单 } from "./load-menus";
 import { 下一步版of } from "@/lib/enterprise/follow-next-step"; import { 读放权选项 } from "@/lib/project/ai-level-pick"; import { 项目转让两样 } from "@/lib/project/handover-page";
@@ -26,7 +27,7 @@ import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { llmEnabled } from "@/lib/llm";
 import { 已立项天数 } from "@/lib/project-core/project-fields";
 import { 来源字, 人名显示, 是重复咨询, 是仅记录用, 仅记录用来源, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project-core/system-created";
-import { 客户其他在推项目, 重复咨询原始客户 } from "@/lib/enterprise/repeat-inquiry";
+import { 重复咨询原始客户 } from "@/lib/enterprise/repeat-inquiry";
 import { 页面可选项, 预读页面字典, 页面字典, 可选名们, 已签收认法, 运输中认法, type 字典种类 } from "@/lib/enterprise/dict";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 读项目类别现状 } from "@/lib/enterprise/reason-class-edit";
@@ -87,10 +88,8 @@ import { 去空, 有值 } from "@/lib/empty-value";
 import { 客户页项目地址, 带通知参数, type 通知参数 } from "@/lib/project/customer-detail-href";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
-import { 能动定时 } from "@/lib/enterprise/scheduled-assign"; import { 客户在谁名下 } from "@/lib/enterprise/reply-overdue";
-import { 放弃资格 } from "@/lib/enterprise/lead-giveup";
-import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
-import { 补项目去 } from "@/lib/project/customer-detail-direct";
+import { 能动定时 } from "@/lib/enterprise/scheduled-assign"; 
+
 import { 改写合同列, 套合同合计 } from "@/lib/project/contracts-db";
 import { 合同卡数据of } from "@/lib/project/contract-card-db";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch"; import { 凭证开着 } from "@/lib/project-core/proof-switch";
@@ -98,27 +97,6 @@ import { 多合同开着 } from "@/lib/project-core/contracts-switch"; import { 
 import { 能切金额待核 } from "@/lib/project/amount-pending"; import { 节点理由显示 } from "@/lib/project-core/lead-verify-words";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 流失细分of } from "./lost-detail";
-
-/**
- * 重复咨询「其他在推项目」那一格：看得到的那几个补上直达地址（补项目去，同 repeat-unbuilt.ts 待补建一栏），
- * 链接不先进 /projects/<id> 再跳客户页（跳转优化 PR-A：RedirectBoundary 那段约 130ms 空白）
- */
-async function 其他在推带去处(me: SessionUser, projectId: string, customerId: string) {
-  const r = await 客户其他在推项目(projectId, customerId);
-  return { ...r, 看得到: await 补项目去(me, r.看得到, (x) => x.id) };
-}
-
-/** 「该客户在 XXX 名下」那一格（超时未跟进自动转，11-17）：不用提示就不带这一格 */
-async function 客户名下提示(p: { id: string; ownerId: string; customer: { salesOwnerId: string; pool: unknown } }): Promise<{ 客户在谁名下?: string }> {
-  const 名 = await 客户在谁名下(p);
-  return 名 ? { 客户在谁名下: 名 } : {};
-}
-
-/** 「放弃（豁免）」入口（32H，lead-giveup.ts）：不给就不带这一格；给了带能不能点、为什么 */
-async function 放弃入口of(me: SessionUser, projectId: string): Promise<{ 放弃?: 放弃入口 }> {
-  const r = await 放弃资格(me, projectId);
-  return r ? { 放弃: { 可: r.可, 本月已用: r.本月已用, 次: r.次, ...(r.为什么 ? { 为什么: r.为什么 } : {}) } } : {};
-}
 
 /**
  * 项目详情的取数（原 page.tsx 的整段，11-12 客户详情合并第 2 批抽出来）：项目详情页和客户详情的项目区共用，权限、露不露、各卡的数据一个算法。
@@ -566,6 +544,31 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 照组织规则里「线索验证」节点配的必填写线索验证面板的「判定依据」（员工反馈 #7；和 有效沟通差 同一份配置）
   const 线索验证必填 = 线索验证 && 节点推进管(规则, p) ? 节点必填(规则, 有效线索节点) : [];
   const 教练码 = await 教练文字打码法([p.remark, p.dealDemand, p.painPoints], me.id);
+  // 下面两个对象要的取数互不用对方结果、都只读，一起取（T-0747）；项目收藏了吗 第一次读会补记（搬旧收藏），留在原处
+  const 果 = await 一起取({
+    重复咨询: async () => 企业 && 是重复咨询(p) && !创建只读 ? { 重复咨询: await 其他在推带去处(me, p.id, p.customerId) } : {},
+    重复来自: async () => 企业 && 是重复咨询(p) && !创建只读 && p.repeatOfCustomerId ? { 重复咨询来自: await 重复咨询原始客户(p) } : {},
+    后售: async () => 企业 && (await 后售项目们([p])).has(p.id) ? { 后售: true as const } : {},
+    待补: async () => 企业 && !占位 && p.importTodo === "历史待补" && (await 历史待补的ids([p])).has(p.id) ? { 历史待补: true as const } : {},
+    并进: async () => 企业 && !占位 ? { 并进: await 并进菜单(me, org, p) } : {},
+    跨并: async () => 企业 && !占位 ? { 跨并: await 跨并菜单(me, org, p), 跨并待确认: await 跨并待确认of(me, org, p.id) } : {},
+    已并入: async () => 企业 && !占位 && p.result ? { 已并入: await 已并入of(me, p.id) } : {},
+    流失: async () => 企业 && !占位 && p.result === "线索流失" ? await 流失细分of(p) : {},
+    渠道: async () => 企业 && 能改 ? { 渠道们: await 可选渠道们(p.channelId) } : {},
+    并入自: async () => 企业 ? await 项目来历(prisma, p.id, p.customerId, async (id) => (await 页面看得到的客户([id])).has(id)).then(async (x) => x && { ...x, 话: await 单名打过码(x.话, p.customerId, me.id) }) : undefined,
+    ai: async () => 企业 ? (能记沟通 || 能记售后回访) && 露资料 ? await llmEnabled() : false : undefined,
+    标签: async () => 企业 ? await 字典格("projTag", p.projTag) : undefined,
+    备货: async () => 企业 ? 能改 ? await 项目页口.挂备货灰项(await 备货物流格(p), p, { me, org }) : await 备货物流格(p) : undefined,
+    下一步码: async () => 教练文字打码法([p.nextStepText], me.id),
+    名下: async () => 企业 && !公海 && p.ownerId === me.id ? await 客户名下提示(p) : {},
+    放弃: async () => 企业 && !公海 && p.ownerId === me.id && p.phase === "线索" ? await 放弃入口of(me, p.id) : {},
+    转让两样: async () => 企业 && org && !创建只读 ? await 项目转让两样(org, me.id, p, 能转) : {},
+    验收日: async () => 企业 ? await 项目页口.读验收日格(p) : {},
+    已开票: async () => 企业 && !钱遮 ? { 已开票: await 项目页口.已开票格of(me, org, (await 项目页口.改写已开票列([p]))[0], 叫(p.invoicedById)) } : {},
+    可选联系人: async () => 企业 && !能改 && 露资料 && 能记沟通 ? await 可选联系人of(p.customerId) : {},
+    记沟通联系人: async () => 能记沟通 && !别线客户 && 客户入口 !== "详情" && p.contactId ? await 记沟通联系人of(p.contactId, (名) => 公海名打码(名, !!p.customer.pool)) : {},
+    看不到: async () => 能改 && p.contactId && (别线客户 || !露 || !p.contact) ? await 主联系人看不到of(p.contactId) : {},
+  });
   const 企业项目字段 = !企业 ? {} : {
     // 有没有值和节点必填同一个判断（required.ts 项目来源有值，是项目本身的属性，不随看的人变），不然这里显示有、必填说没填（或反过来）。
     // 跟客户来源的渠道名只给看得到客户的人（11-12 审查）；看不到客户的（只负责项目的人、实线上级）：11-20 总控判定「只露有无，不露来源值」——
@@ -578,37 +581,31 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 仅记录用（X-147）推进出潜客培育后照常统计：标签照留、后面说一句
     ...(p.source ? { 数据来源: p.source === 仅记录用来源 && !是仅记录用(p) ? `${来源字(p.source)}（已推进，照常统计）` : p.source === 历史成交无合同来源 && !是历史成交无合同(p) ? `${来源字(p.source)}（已填合同金额，照常计入合计）` : 来源字(p.source) } : {}),
     // 老客户重复咨询（重复咨询第一步）：现算这位客户别的在推项目，给负责人判是不是同一需求；验证框里提示选「重复线索」
-    ...(是重复咨询(p) && !创建只读 ? { 重复咨询: await 其他在推带去处(me, p.id, p.customerId) } : {}),
+    ...果.重复咨询, ...果.重复来自, ...果.后售, ...果.待补,
     // 只读来源字段（迁移 163，客户 E-218）：原始客户编号 + 第几次；没有编辑入口，改项目的动作都不写这两列
-    ...(是重复咨询(p) && !创建只读 && p.repeatOfCustomerId ? { 重复咨询来自: await 重复咨询原始客户(p) } : {}),
     // 合并客户第一批（11-25）：从另一位客户挪过来的（合并客户 / 项目换客户）写「从 NO.xxxxx「B」并入」；原客户名字只给看得到它的人
     // 后售培育（P-界面-63）：停在潜客培育、客户名下有订单阶段在途或交付结清的，进程条第一格和「现在在」写后售培育；存的仍是潜客培育。不停在潜客培育的不查库
-    ...(企业 && (await 后售项目们([p])).has(p.id) ? { 后售: true as const } : {}),
     // 历史沟通待补（E-577）：导入标了「历史待补」的才查库，现算（客户名下有了有效沟通就自动没了）
-    ...(企业 && !占位 && p.importTodo === "历史待补" && (await 历史待补的ids([p])).has(p.id) ? { 历史待补: true as const } : {}),
-    并入自: await 项目来历(prisma, p.id, p.customerId, async (id) => (await 页面看得到的客户([id])).has(id)).then(async (x) => x && { ...x, 话: await 单名打过码(x.话, p.customerId, me.id) }),
+    并入自: 果.并入自!,
     // 「换客户」：看得到客户、客户负责人本人（能删客户的角色）或系统管理员才摆；同事负责没结束的、交接中、业务线不同……在预览里说（同 project-move-customer.ts 拦的原因）
     能换客户: 看得到客户.has(p.customerId) && !!org && !只读角色(me, org) && !只看的人(org, me.id)
       && (是系统管理员(me, org) || (!p.customer.pool && 能删除(me, org, p.customer.salesOwnerId) && (!!p.result || 公海 || !p.ownerId || p.ownerId === me.id))),
     // 合并客户第二批 2a「并进另一个项目」：只摆给负责人本人或系统管理员（同 能并进的项目）；结束了、不在线索阶段、没有可并进的项目时灰着写原因。能不能并整套在预览里再判
-    ...(企业 && !占位 ? { 并进: await 并进菜单(me, org, p) } : {}),
+    ...果.并进, ...果.跨并, ...果.已并入, ...果.流失,
     // 跨负责人合并（E-380 阶段 2）：留下项目的负责人本人或系统管理员摆「把同事的项目并进来」；这个项目顶上的待确认申请一行（等谁确认、验证计时暂停）
-    ...(企业 && !占位 ? { 跨并: await 跨并菜单(me, org, p), 跨并待确认: await 跨并待确认of(me, org, p.id) } : {}),
     // 合并客户第二批 2a：被并掉的项目（结束为重复线索、合并单没撤回）顶上一行「已并入 → 留下的项目」；留下的项目不给。没结束的不查库
-    ...(企业 && !占位 && p.result ? { 已并入: await 已并入of(me, p.id) } : {}),
     // 线索流失拆出的两类（P-界面-66，同看板列）：结局是线索流失才现算（lost-split.ts 一批三句 + 字典一句），其他线索流失不带
-    ...(企业 && !占位 && p.result === "线索流失" ? await 流失细分of(p) : {}),
     已立项天数: 已立项天数(p.createdAt),
     // 当前节点停了几天：从最近一次节点变更（超时自动转那行不算，同回收起点）按自然日数，没有变更就从建项目那天
     节点停留天数: 已立项天数(超时起点(p.createdAt, 概况 ? 概况.回收起点留痕 : p.logs.find((l) => !是超时自动转痕(l))?.at)),
-    ...(能改 ? { 渠道们: await 可选渠道们(p.channelId) } : {}),
-    aiEnabled: (能记沟通 || 能记售后回访) && 露资料 ? await llmEnabled() : false,
+    ...果.渠道,
+    aiEnabled: 果.ai!,
     // 项目级别、所在地（P11 定稿 -2 版，迁移 093）：级别是项目自己的，都给看；所在地跟客户资料一样，公海里同事客户的项目没领之前不给
     level: p.level,
     // 项目标签（迁移 153，F-项目-14）：和级别各一列、各自填，同样都给看。选项 = 字典里启用着的 + 这个项目存着、后来停用的那项（同项目画像）
-    项目标签: await 字典格("projTag", p.projTag),
+    项目标签: 果.标签!,
     // 备货状态、物流状态、物流单号（迁移 154，客户 11-19）：项目自己的，都给看；物流状态选项同项目标签（字典 projLogistics）
-    备货物流: 能改 ? await 项目页口.挂备货灰项(await 备货物流格(p), p, { me, org }) : await 备货物流格(p),
+    备货物流: 果.备货!,
     // 业务线（11-02）：编辑框里能改（改了不重新自动分配）；老项目没填是 null
     bizLine: p.bizLine,
     所在地: 露资料 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : 自己干活 ? 空所在地(p, 必填差) : null,
@@ -676,7 +673,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 下一步时间只有日子：在服务端按业务日排成 YYYY-MM-DD，和回收日同一个钟，浏览器在别的时区也不差一天
     nextStepAt: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
     // F-062：顶部「下一步」显示用，北京墙钟 YYYY-MM-DD HH:mm；老数据北京 00:00 = 只有日期，显示当天 08:30
-    nextStepShow: 下一步墙钟(p.nextStepAt), nextStepText: (await 教练文字打码法([p.nextStepText], me.id))(码(p.nextStepText ?? null), p.customerId), ...(企业 ? { 下一步版: 下一步版of(p.id, p) } : {}),
+    nextStepShow: 下一步墙钟(p.nextStepAt), nextStepText: 果.下一步码(码(p.nextStepText ?? null), p.customerId), ...(企业 ? { 下一步版: 下一步版of(p.id, p) } : {}),
     // 一页一次问切换视图，资格和改项目下一步时间是同一个函数。售后阶段不另加限制
     能改下一步时间: 企业 && !(await 视图中跳过()) && 能改项目下一步时间(me, p, org),
     回收日, 验证不收, 回收预演,
@@ -684,9 +681,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 指定回复时间（11-17）：北京墙钟「YYYY-MM-DD HH:mm」，没填 null（lib/project-core/time-fields.ts）
     ...(企业 ? { 指定回复: { 开始: 时刻转北京墙钟(p.replyStartAt), 结束: 时刻转北京墙钟(p.replyEndAt) } } : {}),
     // 超时未跟进自动转过、客户留在别人名下（11-17，规则 3 的例外）：负责人本人看到「该客户在 XXX 名下」
-    ...(企业 && !公海 && p.ownerId === me.id ? await 客户名下提示(p) : {}),
+    ...果.名下, ...果.放弃,
     // 主动放弃（豁免，32H）：负责人本人、新分配、还没记有效沟通才有
-    ...(企业 && !公海 && p.ownerId === me.id && p.phase === "线索" ? await 放弃入口of(me, p.id) : {}),
     // 指定分配时间（PR3）：还没到点的定时，详情上写时间和分给谁；录入人、能分配的人能改 / 取消 / 改成现在分配
     ...(企业 && p.scheduledAssignAt && p.awaitAssignAt && !p.pooledAt ? { 定时分配: {
       时间: 时刻转北京墙钟(p.scheduledAssignAt)!, 给谁: p.scheduledAssignTo ? 叫(p.scheduledAssignTo) ?? "已不在的成员" : null, 能动: !!org && 能动定时(me, p, org), ...(!p.scheduledAssignTo && !自动分配能用() ? { 没开通: true as const } : {}),
@@ -698,7 +694,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(有规矩("项目") && 能转 && org && 原负责人在市场手里(org, p.ownerId) ? { 原是市场成员: true } : {}),
     // 自己是创建人（E-846）：转给谁都还能只读看，不逐人列（逐个列 = 把全员 id 摆进受限详情页数据，哨兵不放行），只给一个「都能看」
     ...(有规矩("项目") && 能转 && p.creatorId === me.id && 创建人算市场成员(org, me.id) ? { 转后都能看: true } : {}),
-    ...(钱遮 ? { 钱不给: true as const } : {}), ...(企业 && org && !创建只读 ? await 项目转让两样(org, me.id, p, 能转) : {}), // 单独转让先审核还是直接确认、正在移交的那一笔（T-1777）
+    ...(钱遮 ? { 钱不给: true as const } : {}), ...果.转让两样, // 单独转让先审核还是直接确认、正在移交的那一笔（T-1777）
     ...(有规矩("项目") && 能转 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id)) ? { 转后还能看: 候选.filter((c) => 能看项目(me, { ...p, ...换负责人(c.id), 已加入 }, org)).map((c) => c.id) } : {}),
     能放公海: !公海 && 能放回公海(me, p, org) && (能进公海的阶段 as readonly string[]).includes(p.phase) && !(企业 && p.result), // 已结束的不能单独放回（X-70）
     // 企业版删项目：项目负责人本人或系统管理员（V3.5.1，进回收站）；别的版本照旧按 能改
@@ -717,9 +713,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 最近放回认的是不限条数的放回留痕；系统超时收回的操作人是「系统」，不算我；没留痕的老数据按原负责人认
     放回的是我: 公海 && (最近放回 ? 最近放回.userId === me.id : 上一任 === me.id),
     balanceSettled: p.balanceSettled, balanceSettledBy: 叫(p.balanceSettledById), balanceSettledAt: p.balanceSettledAt?.toISOString() ?? null,
-    acceptancePassed: p.acceptancePassed, acceptancePassedBy: 叫(p.acceptancePassedById), acceptancePassedAt: p.acceptancePassedAt?.toISOString() ?? null, ...(企业 ? await 项目页口.读验收日格(p) : {}),
+    acceptancePassed: p.acceptancePassed, acceptancePassedBy: 叫(p.acceptancePassedById), acceptancePassedAt: p.acceptancePassedAt?.toISOString() ?? null, ...果.验收日,
     // 已开票（12-15 第三批）：企业版才有；创建人只读不下发（E-1122，和金额同类，记录里还带负责人名）；能不能勾 / 取消按 packs/finance/lib/invoiced.ts（服务端 勾已开票 再判一遍）
-    ...(企业 && !钱遮 ? { 已开票: await 项目页口.已开票格of(me, org, (await 项目页口.改写已开票列([p]))[0], 叫(p.invoicedById)) } : {}), ...(企业 && (项目页口.开票按金额开着() || 迁出其他费用) ? { 费用显: { ...项目页口.费用口径of(), 其他费用: 项目页口.费用口径of().其他费用 && !迁出其他费用 } } : {}), // 费用显：居间费 / 其他费用摆不摆（金额第二刀 F；其他费用已迁成自定义字段 T-0499 也不摆）
+    ...果.已开票, ...(企业 && (项目页口.开票按金额开着() || 迁出其他费用) ? { 费用显: { ...项目页口.费用口径of(), 其他费用: 项目页口.费用口径of().其他费用 && !迁出其他费用 } } : {}), // 费用显：居间费 / 其他费用摆不摆（金额第二刀 F；其他费用已迁成自定义字段 T-0499 也不摆）
     // 金额待核（E-658 二）：企业版才有；角标谁都看得到，切换只给系统管理员（服务端 切金额待核 再判一遍）
     ...(企业 && !钱遮 ? { 金额待核: { 待核: p.amountPending, 能切: 能切金额待核(me, org) } } : {}),
     logs: p.logs.map((l) => ({
@@ -732,9 +728,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
       ...(l.kind === "pool-release" ? { 放回方式: 认放回(l.reason) } : {}),
     })),
     ...进程段,
-    ...(企业 && !能改 && 露资料 && 能记沟通 ? await 可选联系人of(p.customerId) : {}),
-    ...(能记沟通 && !别线客户 && 客户入口 !== "详情" && p.contactId ? await 记沟通联系人of(p.contactId, (名) => 公海名打码(名, !!p.customer.pool)) : {}),
-    ...(能改 && p.contactId && (别线客户 || !露 || !p.contact) ? await 主联系人看不到of(p.contactId) : {}),
+    ...果.可选联系人, ...果.记沟通联系人, ...果.看不到,
     followUps: 可见沟通
       .map((f) => {
         const 编 = 编号.get(f.followUp.id);
