@@ -9,7 +9,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 星的条件, type 星条件键 } from "./customer-star-filter";
-import { 这几位里点亮的 } from "@/lib/enterprise/favorites";
+import { 这几位里点亮的 } from "@/lib/biz-core/favorites-read";
 
 /** 改下一步时间的权限判定要有角色 */
 type 谁 = { id: string; role: string };
