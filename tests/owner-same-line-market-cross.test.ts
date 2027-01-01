@@ -25,7 +25,7 @@ import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 取我的线锁 } from "@/actions/line-lock-actions";
 import { 新建线锁of } from "@/components/use-line-lock";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 分配线索, 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";

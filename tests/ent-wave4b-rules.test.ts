@@ -22,7 +22,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 验号码 } from "@/lib/biz-core/contact-format";
-import { saveContact, 联系人号码先查 } from "@/app/(app)/customers/[id]/actions";
+import { saveContact, 联系人号码先查 } from "@/actions/customer-detail-actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 负责人和上级, 在职负责人或上级 } from "@/lib/project-core/org-core";

@@ -11,7 +11,7 @@ vi.mock("@/app/(app)/customers/[id]/RecordView", () => ({ default: () => null })
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { loadFollowHistory, readFollowHistoryRow, type FollowHistoryCursor } from "@/actions/follow-history-actions";
-import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
 import DetailPage from "@/app/(app)/customers/[id]/page";
 import {客户删除预检,deleteCustomers} from "@/app/(app)/customers/actions";
 import { 搜客户, 取客户选项 } from "@/actions/customer-pick";

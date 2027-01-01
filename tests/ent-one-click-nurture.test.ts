@@ -57,8 +57,8 @@ import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 不算补建 } from "@/lib/project-core/system-created";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 一键建培育项目, 能一键建培育, 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
+import { 一键建培育项目, 能一键建培育, 给客户建项目 } from "@/actions/customer-project-actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 北京日期 } from "./helpers/beijing-date";
 

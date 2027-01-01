@@ -10,7 +10,7 @@ vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveFollowUp, saveTask, savePlan } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, saveTask, savePlan } from "@/actions/customer-detail-actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 
 let 客户: string, 项目: string;

@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "after-sale-complete-plan", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/follow-pick-actions$|^\.\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const saveFollowUp=async x=>{if(window.__断网)throw new TypeError('Failed to fetch');window.__存=x;return{ok:true,id:'f1'}};export const 撤销记一笔=async()=>({ok:true});export const 沟通可选项目=async(c,计划)=>{window.__问=计划;return window.__可选};"));
+  stub(/customer-detail-actions$|follow-pick-actions$|^\.\/actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const saveFollowUp=async x=>{if(window.__断网)throw new TypeError('Failed to fetch');window.__存=x;return{ok:true,id:'f1'}};export const 撤销记一笔=async()=>({ok:true});export const 沟通可选项目=async(c,计划)=>{window.__问=计划;return window.__可选};"));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

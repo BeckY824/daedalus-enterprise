@@ -50,7 +50,7 @@ import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 读项目历史们, 读项目历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
-import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 能看项目, 能编辑项目 } from "@/lib/biz-core/permissions";
 import { 读组织 } from "@/lib/biz-core/org";

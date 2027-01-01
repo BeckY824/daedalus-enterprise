@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
-import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { loadFollowHistory, readFollowHistoryRow } from "@/actions/follow-history-actions";
 import { 取客户近况 } from "@/actions/customer-pick";
 import { 撤销批次 } from "@/app/(app)/customers/import-actions";

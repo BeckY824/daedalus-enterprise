@@ -21,7 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
-import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, type FollowUpInput } from "@/actions/customer-detail-actions";
 import { 沟通可选项目 } from "@/actions/follow-pick-actions";
 import { 领取 } from "@/actions/pool-claim-actions";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";

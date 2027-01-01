@@ -6,7 +6,7 @@ import type { 稿 } from "./ProjectWizard";
 import * as 项目动作 from "../actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 项目沟通须知 } from "@/actions/project-followup-actions";
-import { 记项目沟通一次 } from "../../customers/[id]/project-actions";
+import { 记项目沟通一次 } from "@/actions/customer-project-actions";
 import { 北京墙钟转时刻, 指定回复文字 } from "@/lib/project-core/time-fields";
 import type { 老带值 } from "@/lib/enterprise/wizard-draft-type";
 

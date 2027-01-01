@@ -13,7 +13,7 @@ vi.mock("@/lib/auth", () => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
+import { saveUnassignedContact } from "@/actions/customer-detail-actions";
 import { 未归属联系人电话 } from "@/lib/enterprise/contact-input";
 
 beforeEach(async () => {

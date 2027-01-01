@@ -42,7 +42,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { dayjs } from "@/lib/utils";
 import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
-import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { scheduleValue } from "@/lib/schedule-date";
 import { 待办改沟通话 } from "@/lib/project-core/follow-needs-project-text";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";

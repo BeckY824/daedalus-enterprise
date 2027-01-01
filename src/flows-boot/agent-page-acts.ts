@@ -8,7 +8,7 @@ const 过程 = () => import("@/actions/project-process-actions");
 const 项目 = () => import("@/app/(app)/projects/actions");
 const 画像 = () => import("@/actions/project-profile-actions");
 const 沟通 = () => import("@/actions/project-followup-actions");
-const 客户页 = () => import("@/app/(app)/customers/[id]/actions");
+const 客户页 = () => import("@/actions/customer-detail-actions");
 const 客户 = () => import("@/app/(app)/customers/actions");
 const 线索 = () => import("@/app/(app)/leads/assign-actions");
 const 删申 = () => import("@/app/(app)/delete-requests/actions");

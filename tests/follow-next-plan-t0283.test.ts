@@ -59,7 +59,7 @@ describe("接线（撤掉这些改动会红）", () => {
     expect(顺排段).not.toContain("savePlan");
   });
   it("服务端 saveFollowUp 的 附带.plan 在事务里建（沟通与计划同成同败）", () => {
-    const a = 读("src/app/(app)/customers/[id]/actions.ts");
+    const a = 读("src/actions/customer-detail-actions.ts");
     const 事务起 = a.indexOf("tx.followPlan.create");
     expect(事务起).toBeGreaterThan(0);
     expect(a.slice(0, 事务起)).toMatch(/\$transaction\(/);

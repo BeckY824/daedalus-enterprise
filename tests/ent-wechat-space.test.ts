@@ -21,7 +21,7 @@ import { 规整外贸格 } from "@/lib/customer-extra";
 import { 认微信截图 } from "@/lib/card-scan/wechat";
 import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
-import { saveContact, 联系人号码先查 } from "@/app/(app)/customers/[id]/actions";
+import { saveContact, 联系人号码先查 } from "@/actions/customer-detail-actions";
 
 const 验 = (v: string) => 验号码("微信", v);
 const 提示 = (v: string) => { const r = 验(v); return r.ok ? "" : r.提示; };

@@ -33,7 +33,7 @@ import { deleteCustomers, saveContract, deleteContract } from "@/app/(app)/custo
 import {
   saveFollowUp, deleteFollowUp, savePlan, deletePlan, saveTask, deleteTask,
   saveContact, detachContact, undoDetachContact, saveUnassignedContact, deleteContact, deleteUnassignedContact, restoreContact,
-} from "@/app/(app)/customers/[id]/actions";
+} from "@/actions/customer-detail-actions";
 import { saveLead, convertLead, deleteLeads } from "@/app/(app)/leads/actions";
 import { saveChannel, deleteChannel } from "@/packs/channels/ui/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";

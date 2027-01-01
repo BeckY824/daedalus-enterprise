@@ -28,7 +28,7 @@ import { 二期起键, 整词起键, 首条起键 } from "@/lib/biz-core/tri-sta
 import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 沟通无意义挡, 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 意义话of, 规整判定, 拦与状态同因 } from "@/components/FollowMeaningLine";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { beijingDay } from "@/lib/business-clock";
 import { 首条状态of, 短句待看话 } from "@/lib/biz-core/tri-state-quota";
 import { 短句起键 } from "@/lib/biz-core/short-judge-keys";

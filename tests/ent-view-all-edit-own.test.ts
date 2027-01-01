@@ -40,7 +40,7 @@ import { 同事项目标签们 } from "@/lib/enterprise/plan-project-label";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { saveContract } from "@/app/(app)/customers/actions";
 import { 取客户近况 } from "@/actions/customer-pick";
-import { savePlan, deletePlan, saveFollowUp, 撤销记一笔, saveTask, deleteTask, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { savePlan, deletePlan, saveFollowUp, 撤销记一笔, saveTask, deleteTask, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { completePlan, toggleTask } from "@/actions/task-actions";
 
 const 销售A = "e1005_a";

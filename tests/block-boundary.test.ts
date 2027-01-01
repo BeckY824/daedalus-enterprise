@@ -141,7 +141,7 @@ const 可引装配表的页面 = [
   "src/actions/project-settle-actions.ts", // 结算动作从 projects/actions.ts 搬来（T-1798）
   "src/app/(app)/customers/CustomerForm.tsx",
   "src/app/(app)/customers/[id]/CustomerDetail.tsx",
-  "src/app/(app)/customers/[id]/actions.ts",
+  "src/actions/customer-detail-actions.ts",
   "src/app/(app)/customers/[id]/history-actions.ts",
   "src/app/(app)/customers/[id]/history-data.ts",
   "src/app/(app)/customers/[id]/page.tsx",

@@ -23,7 +23,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 新建分配方式数据 } from "@/lib/flows/after-create-assign";
 import { 写市场判定开关 } from "@/lib/biz-core/market-judge";
 import { 市场判定步, 背调要先判话 } from "@/lib/biz-core/market-judge-core";

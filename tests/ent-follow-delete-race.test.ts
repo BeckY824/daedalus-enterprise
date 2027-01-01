@@ -51,7 +51,7 @@ vi.mock("@/lib/prisma", async (原) => {
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { deleteFollowUp } from "@/actions/customer-detail-actions";
 
 let 老板: string, 销售: string, 客户: string;
 const 天 = 86_400_000;

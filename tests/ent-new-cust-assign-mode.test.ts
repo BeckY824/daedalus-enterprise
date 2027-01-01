@@ -28,7 +28,7 @@ import { 市场成员key } from "@/lib/biz-core/market";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 页面可自动分配 } from "@/lib/enterprise/cust-auto-assign";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 市场判定开关key, 市场判定起点key, 市场判定步 } from "@/lib/biz-core/market-judge-core";
 import { 判定还差 } from "@/lib/enterprise/market-judge-ui";
 import { saveCustomer } from "@/app/(app)/customers/actions";

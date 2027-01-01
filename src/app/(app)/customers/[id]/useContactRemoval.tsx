@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import InlineConfirm from "@/components/InlineConfirm";
 import { showUndo } from "@/components/UndoBar";
 import { useBusiness } from "@/lib/business-client";
-import { deleteContact, deleteUnassignedContact, detachContact, restoreContact, undoDetachContact } from "./actions";
+import { deleteContact, deleteUnassignedContact, detachContact, restoreContact, undoDetachContact } from "@/actions/customer-detail-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 /** 删完那一句：能恢复的摆撤销条；没有恢复权的（企业版只有系统管理员、回收站副手能恢复，P-删-02）不摆：挂在客户上的进了回收站，写找谁；未归属的是真删、回收站里没有，写不能找回 */

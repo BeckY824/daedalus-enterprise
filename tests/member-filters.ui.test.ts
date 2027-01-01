@@ -13,7 +13,7 @@ const plugin: Plugin = { name: "members-ui", setup(b) {
   // 删完提示 照真实分支：能撤摆撤销条，不能撤的未归属写不能找回、别的写找谁
   stub(/\/useContactRemoval$/, "import {showUndo} from '@/components/UndoBar';export const useContactRemoval=()=>({彻底删(){}});export function 删完提示(message,r,话,撤销){if(r.能撤)showUndo({话,毫秒:8000,撤销});else message.success(话+(r.快照?.哪种==='未归属'?'，不能找回':'，要找回请联系系统管理员'))}");
   // PR5b ls.ct.orphan：联系人页直接调删除 / 恢复两个动作（不再经 useContactRemoval）
-  stub(/\[id\]\/actions$/, "export const deleteUnassignedContact=async()=>({ok:true}),restoreContact=async()=>({ok:true});");
+  stub(/customer-detail-actions$|\[id\]\/actions$/, "export const deleteUnassignedContact=async()=>({ok:true}),restoreContact=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

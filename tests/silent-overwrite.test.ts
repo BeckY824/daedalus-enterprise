@@ -21,7 +21,7 @@ import { 推荐方式 } from "@/lib/referrer-kind";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { convertLead, saveLead } from "@/app/(app)/leads/actions";
 import { 查电话, 认回打码号 } from "@/lib/phone";
-import { saveContact, detachContact, saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact, detachContact, saveUnassignedContact } from "@/actions/customer-detail-actions";
 
 let 甲: { id: string };
 let 乙: { id: string };

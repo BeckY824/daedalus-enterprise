@@ -32,7 +32,7 @@ import { 提示词系统, 短句提示词系统 } from "@/lib/biz-core/ai-judge"
 import { AI复核并重判, 设AI复核调度 } from "@/lib/enterprise/ai-judge-run";
 import { 真判官 } from "@/lib/enterprise/ai-judge-llm";
 import { beijingDay } from "@/lib/business-clock";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
 const 短句 = "去考察了";

@@ -14,7 +14,7 @@ const plugin: Plugin = { name: "draft-tag", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){}});export const usePathname=()=>'/';");
   stub(/^\.\/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
-  stub(/^\.\/actions$/, "export const saveTask=async(x)=>{(window.__存||=[]).push(x);return{ok:true}};");
+  stub(/customer-detail-actions$|^\.\/actions$/, "export const saveTask=async(x)=>{(window.__存||=[]).push(x);return{ok:true}};");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
 import { saveCustomer } from "@/app/(app)/customers/actions";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 执行导入, 预览导入 } from "@/app/(app)/customers/import-actions";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 摊开, 并重复行 } from "@/lib/import/plan";

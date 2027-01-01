@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 造本人, 造客户, 结局 } from "./r2-data-helpers";
 import { saveCustomer, saveContract, patchCustomer, checkDuplicate } from "@/app/(app)/customers/actions";
-import { saveFollowUp, saveTask, savePlan, saveContact } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, saveTask, savePlan, saveContact } from "@/actions/customer-detail-actions";
 import { saveLead, convertLead } from "@/app/(app)/leads/actions";
 import { saveChannel } from "@/packs/channels/ui/actions";
 import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";

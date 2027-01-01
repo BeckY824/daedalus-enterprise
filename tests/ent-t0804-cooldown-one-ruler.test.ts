@@ -30,7 +30,7 @@ import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 认父记录 } from "@/app/api/attachments/access";
 import { 取客户近况 } from "@/actions/customer-pick";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { 读最近背调 } from "@/lib/research/latest";
 import { 企业客户背调 } from "@/actions/research-actions";

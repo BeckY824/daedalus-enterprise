@@ -42,7 +42,7 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
-import { 联系人号码先查, saveContact } from "@/app/(app)/customers/[id]/actions";
+import { 联系人号码先查, saveContact } from "@/actions/customer-detail-actions";
 import { 沟通可选项目 } from "@/actions/follow-pick-actions";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { parseFollowUpDraft } from "@/actions/follow-draft-actions";

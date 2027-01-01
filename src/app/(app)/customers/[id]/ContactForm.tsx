@@ -13,7 +13,7 @@ import { MinusCircleOutlined, PlusOutlined } from "@/components/icons";
 import DatePicker from "@/components/BusinessDatePicker";
 import { dayjs } from "@/lib/utils";
 import { 性别们, 爱好上限, 联系人地址上限, 号码上限, 每人最多号码, 联系人姓名问题, 姓名号码至少一项, 撞号怎么办, 回收站话, 联系人显名 } from "@/lib/biz-core/customer-v2";
-import { saveContact, saveUnassignedContact, 联系人号码先查 } from "./actions";
+import { saveContact, saveUnassignedContact, 联系人号码先查 } from "@/actions/customer-detail-actions";
 import { 同名没号码的 } from "./contact-nonumber";
 import { 不算提交 } from "@/lib/stale-submit";
 import { 挂到客户 } from "./contact-link-actions";

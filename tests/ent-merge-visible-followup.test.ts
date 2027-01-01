@@ -29,7 +29,7 @@ import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 import { 市场部门key } from "@/lib/biz-core/market";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { assignSalesOwner, deleteCustomers } from "@/app/(app)/customers/actions";
 
 type 人 = { id: string; name: string; role: string };

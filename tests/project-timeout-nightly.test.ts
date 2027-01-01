@@ -24,7 +24,7 @@ import { 超时理由, 将回收提醒, 即将回收 } from "@/lib/project-core/
 import { 读项目列表 } from "@/lib/project/list";
 import { 进公海关待办尾 } from "@/lib/project-core/pool-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 
 const 开着 = (节点天数: Record<string, number>): 组织规则 => ({ ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数 } });
 /** 服务器本地时间 */

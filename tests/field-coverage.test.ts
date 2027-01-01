@@ -1195,7 +1195,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   Task: {
     tagProjectId: {
-      写入方: ["src/app/(app)/customers/[id]/actions.ts"],
+      写入方: ["src/actions/customer-detail-actions.ts"],
       说明: "待办 / 计划选填的项目（T-1360，E-1666）：建、改框里人选，记沟通顺手建的带沟通挂的项目；只用来显示",
     },
     carriedFrom: {
@@ -1205,13 +1205,13 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   FollowUp: {
     afterSale: {
-      写入方: ["src/lib/flows/project-follow.ts", "src/app/(app)/customers/[id]/actions.ts"],
+      写入方: ["src/lib/flows/project-follow.ts", "src/actions/customer-detail-actions.ts"],
       说明: "售后回访（迁移 172，客户 E-282 / E-283）：挂在交付结清的项目上记的沟通，记的那一刻系统打上（项目页 记项目沟通、客户页 saveFollowUp），之后不改、不给手改；项目撤回交付结清了也留着",
     },
   },
   FollowPlan: {
     tagProjectId: {
-      写入方: ["src/app/(app)/customers/[id]/actions.ts"],
+      写入方: ["src/actions/customer-detail-actions.ts"],
       说明: "待办 / 计划选填的项目（T-1360，E-1666）：建、改框里人选，记沟通顺手建的带沟通挂的项目；只用来显示",
     },
     carriedFrom: {
@@ -1219,7 +1219,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "从谁手里接手带来（迁移 196，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
     },
     afterSaleProjectId: {
-      写入方: ["src/app/(app)/customers/[id]/actions.ts"],
+      写入方: ["src/actions/customer-detail-actions.ts"],
       说明: "下次回访（迁移 173）：记售后回访时顺手排的计划，系统记下是给哪个交付结清项目排的（saveFollowUp 附带计划），完成计划时默认挂回它；不建外键，核不过当普通计划",
     },
     projectId: {

@@ -19,7 +19,7 @@ import { showUndo } from "@/components/UndoBar";
 import { DownOutlined, ThunderboltOutlined } from "@/components/icons";
 import { FOLLOW_TYPES, FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP, 跟进类型们 } from "@/lib/constants";
 import { dayjs, fmtDateTime } from "@/lib/utils";
-import { saveFollowUp, saveTask, savePlan } from "./actions"; import { 读同客户上一条 } from "@/actions/follow-pick-actions"; import { completePlan } from "@/actions/task-actions";
+import { saveFollowUp, saveTask, savePlan } from "@/actions/customer-detail-actions"; import { 读同客户上一条 } from "@/actions/follow-pick-actions"; import { completePlan } from "@/actions/task-actions";
 import { 请画像建议 } from "@/lib/profile-suggest-event"; import { 请拒绝提示 } from "@/lib/enterprise/refusal-ai-client";
 import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "@/actions/project-followup-actions";
 import { 回公海文案, 回公海颜色, 预演回收日 } from "@/lib/enterprise/recycle-text";

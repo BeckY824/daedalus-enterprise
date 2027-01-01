@@ -292,7 +292,7 @@ describe("1215A-07b 手机、首页 AI 的领取 / 分配走同一个出口", ()
     expect(读("src/components/customer/SalesClaimKey.tsx")).toMatch(/import \{ 领取 \} from "@\/actions\/pool-claim-actions"/);
     expect(读("src/app/(app)/dashboard/DedupeKey.tsx")).toMatch(/DedupeClaimKey[^]*SalesClaimKey/);
     expect(读("src/components/customer/DedupeClaimKey.tsx")).toMatch(/查重领取[^]*from "@\/actions\/dedupe-claim-actions"/);
-    expect(读("src/app/(app)/customers/[id]/actions.ts")).toMatch(/import \{ 领取 \} from "@\/actions\/pool-claim-actions"/);
+    expect(读("src/actions/customer-detail-actions.ts")).toMatch(/import \{ 领取 \} from "@\/actions\/pool-claim-actions"/);
     // 首页 AI 助手的工具表里没有领取 / 分配公海的写入口
     expect(读("src/lib/agent/tools.ts")).not.toMatch(/customerPool\.(delete|deleteMany)/);
     expect(读("src/lib/agent/tools.ts")).not.toMatch(/from "@\/app\/\(app\)\/customers\/pool-actions"/);

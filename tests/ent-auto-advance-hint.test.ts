@@ -21,7 +21,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 as 开关 } from "@/lib/biz-core/rules";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { buildProposal, type Proposal } from "@/lib/agent/proposals";
 import { 北京日期 } from "./helpers/beijing-date";

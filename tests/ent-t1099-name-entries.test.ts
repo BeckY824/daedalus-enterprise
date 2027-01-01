@@ -39,7 +39,7 @@ import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 名字号打码 } from "@/lib/name-phone";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { patchCustomer, saveCustomer, assignSalesOwner } from "@/app/(app)/customers/actions";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact } from "@/actions/customer-detail-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 合并客户 } from "@/actions/merge-actions";
 import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";

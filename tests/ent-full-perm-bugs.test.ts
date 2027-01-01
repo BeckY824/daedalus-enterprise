@@ -46,7 +46,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { patchCustomer } from "@/app/(app)/customers/actions";
-import { restoreContact, 撤销记一笔, type 删掉的联系人 } from "@/app/(app)/customers/[id]/actions";
+import { restoreContact, 撤销记一笔, type 删掉的联系人 } from "@/actions/customer-detail-actions";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 认父记录 } from "@/app/api/attachments/access";
 import { 只看某人键 } from "@/lib/project-core/org-core";

@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "balance-line", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `const f=async()=>({ok:true,id:'x'});
+  stub(/customer-detail-actions$|^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `const f=async()=>({ok:true,id:'x'});
     export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,addChannelInvest=f,deleteChannelInvest=f,listChannelFunnel=async()=>[];
     export const listChannelInvests=async()=>({ok:true,能录:window.__o.能录,rows:window.__o.投入});
     export const setChannelBalanceLine=async(...a)=>{window.__调.push(a);return window.__o.失败?{ok:false,error:'没有权限改这个渠道'}:{ok:true}};`);

@@ -28,9 +28,9 @@ import {
 import { 级别D改C, 级别改过记号键, 号码种类表, 种类叫法, 验联系人号码们, 联系人号码们, 关联客户们 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人分类附件数 } from "@/lib/biz-core/attachments";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact } from "@/actions/customer-detail-actions";
 import { 关联客户, 改关联说明, 取消关联 } from "@/app/(app)/customers/[id]/link-actions";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 企业档案改动 } from "@/app/(app)/customers/CustomerForm";
 
 let 销售: string;

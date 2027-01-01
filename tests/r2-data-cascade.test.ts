@@ -25,7 +25,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 造本人, 造客户, 造商机 } from "./r2-data-helpers";
 import { deleteCustomers, 删除前清点, saveContract } from "@/app/(app)/customers/actions";
-import { saveFollowUp, deleteFollowUp, savePlan, saveTask, saveContact, deleteContact, restoreContact, detachContact } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, deleteFollowUp, savePlan, saveTask, saveContact, deleteContact, restoreContact, detachContact } from "@/actions/customer-detail-actions";
 import { setOppStatus } from "@/app/(app)/opportunities/actions";
 import { saveLead, convertLead, deleteLeads } from "@/app/(app)/leads/actions";
 import { saveChannel, deleteChannel, toggleChannel } from "@/packs/channels/ui/actions";

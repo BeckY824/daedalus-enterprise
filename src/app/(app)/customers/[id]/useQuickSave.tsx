@@ -9,7 +9,7 @@ import { 短沟通话of } from "@/lib/biz-core/tri-state-quota";
 import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
 import { 已记进程话 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { saveFollowUp } from "./actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 
 export function useQuickSave(x: {

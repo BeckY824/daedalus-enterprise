@@ -38,7 +38,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { dayjs } from "@/lib/utils";
 import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 只读客户 } from "@/lib/team-scope";
-import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, type FollowUpInput } from "@/actions/customer-detail-actions";
 import { 沟通项目已结束话 } from "@/lib/biz-core/follow-needs-project";
 import { 本人改沟通过时话 } from "@/lib/enterprise/follow-perm";
 

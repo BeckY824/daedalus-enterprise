@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "chou2", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}export const useLinkStatus=()=>({pending:false});");
   stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
-  stub(/^\.\/actions$/, "const 好=async()=>({ok:true});export const 交接分线=async()=>({ok:true}),交接客户=好,交接项目=好,交接全部=好,交接平均=好,交接人工指定=好;");
+  stub(/customer-detail-actions$|^\.\/actions$/, "const 好=async()=>({ok:true});export const 交接分线=async()=>({ok:true}),交接客户=好,交接项目=好,交接全部=好,交接平均=好,交接人工指定=好;");
   stub(/handover-actions$/, "export const 确认交接=async()=>({ok:true}),撤回交接=确认交接,拒收交接=确认交接,改接手人=确认交接;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

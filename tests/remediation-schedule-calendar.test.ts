@@ -6,7 +6,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => state.user }));
 vi.mock("@/app/(app)/follow-ups/plans/PlansView", () => ({ default: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { savePlan, saveTask, saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { savePlan, saveTask, saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
 import PlansPage from "@/app/(app)/follow-ups/plans/page";
 import { 取提醒项 } from "@/lib/enterprise/reminders-db";
 import { 算提醒 } from "@/lib/reminders";

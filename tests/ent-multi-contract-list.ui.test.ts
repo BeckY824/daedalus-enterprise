@@ -20,7 +20,7 @@ const 区桩: Plugin = { name: "money-rows", setup(b) {
     "locate-block": "export const 定位到模块=()=>{};", OrderFx: "export const 折人民币后缀=()=>null,OrderFxDetail=()=>null;", "money-cell": "export const 钱编辑器=()=>null,钱字=(x)=>x,费编辑器=()=>null;",
   };
   const 名 = (p: string) => p.slice(p.lastIndexOf("/") + 1);
-  b.onResolve({ filter: /^(\.|@\/packs\/finance\/ui\/projects\/id|@\/app\/\(app\)\/projects\/\[id\]|@\/components\/project)\// }, (a) => (壳[名(a.path)] ? { path: a.path, namespace: "shell", pluginData: 壳[名(a.path)] } : undefined));
+  b.onResolve({ filter: /customer-detail-actions$|customer-project-actions$|^(\.|@\/packs\/finance\/ui\/projects\/id|@\/app\/\(app\)\/projects\/\[id\]|@\/components\/project)\// }, (a) => (壳[名(a.path)] ? { path: a.path, namespace: "shell", pluginData: 壳[名(a.path)] } : undefined));
   b.onLoad({ filter: /.*/, namespace: "shell" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 const 详情桩: Plugin = { name: "customer-modules", setup(b) { 时间线动作桩(b);
@@ -43,7 +43,7 @@ const 详情桩: Plugin = { name: "customer-modules", setup(b) { 时间线动作
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));
-  stub(/follow-pick-actions$|^\.\/actions$|actions\/task-actions$/, `
+  stub(/customer-detail-actions$|follow-pick-actions$|^\.\/actions$|actions\/task-actions$/, `
     export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
     export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,deletePlan=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});

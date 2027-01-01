@@ -21,7 +21,7 @@ import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
-import { savePlan } from "@/app/(app)/customers/[id]/actions"; import { completePlan } from "@/actions/task-actions";
+import { savePlan } from "@/actions/customer-detail-actions"; import { completePlan } from "@/actions/task-actions";
 import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 北京日 } from "./helpers/beijing-date";
 

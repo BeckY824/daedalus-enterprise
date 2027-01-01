@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { saveCustomer, deleteCustomers, saveContract, assignSalesOwner } from "@/app/(app)/customers/actions";
 import { setOppStatus } from "@/app/(app)/opportunities/actions";
-import { saveFollowUp, deleteFollowUp, saveTask, deleteTask, savePlan, saveContact, deleteContact } from "@/app/(app)/customers/[id]/actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
+import { saveFollowUp, deleteFollowUp, saveTask, deleteTask, savePlan, saveContact, deleteContact } from "@/actions/customer-detail-actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
 import { saveLead } from "@/app/(app)/leads/actions";
 import { recordAudit } from "@/lib/audit";
 

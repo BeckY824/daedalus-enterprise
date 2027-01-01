@@ -32,7 +32,7 @@ import { deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actio
 import { 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { DELETE as 删附件接口 } from "@/app/api/attachments/[id]/route";
 import { 合并客户, 合并项目 } from "@/actions/merge-actions";
-import { deleteContact, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { deleteContact, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { 项目换客户 } from "@/lib/enterprise/project-move-customer";
 import { 处理页列们 } from "@/lib/flows/delete-request-list";
 import { TOOL_MAP } from "@/lib/agent/tools";

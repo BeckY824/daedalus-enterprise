@@ -32,7 +32,7 @@ import { 额度沟通日of } from "@/lib/biz-core/tri-state-quota";
 import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 线索建项目 } from "@/lib/project/from-lead";
 import { 规整沟通 } from "@/lib/project/wizard";

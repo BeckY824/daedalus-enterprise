@@ -14,7 +14,7 @@ const plugin: Plugin = { name: "d2-host", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){}});export const usePathname=()=>window.__路径||'/p';export const useSearchParams=()=>new URLSearchParams(window.__查询||'');");
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
-  stub(/follow-pick-actions$|customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
+  stub(/customer-detail-actions$|follow-pick-actions$|customers\/\[id\]\/actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
   stub(/project-profile-actions$|project-followup-actions$|projects\/actions$/, "export const 忽略画像建议Action=async()=>({ok:true});export const 取恢复回执Action=async(id)=>{(window.__取们=window.__取们||[]).push(id);return window.__恢复||[]};export const 读项目客户上一条=async()=>({ok:true,复制:false});export const 补填项目底价=async()=>({ok:true});");
   stub(/(^|\/)candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");

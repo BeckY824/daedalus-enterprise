@@ -12,7 +12,7 @@ vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<typeof impor
 vi.mock("@/lib/llm", async (orig) => ({ ...(await orig<typeof import("@/lib/llm")>()), chatJSON: async () => ({ followUp: { type: "PHONE", content: 境.稿, status: "已完成" }, tasks: [], plan: null }) }));
 
 import { parseFollowUpDraft } from "@/actions/follow-draft-actions";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 关留底连接 } from "@/lib/biz-core/ai-card-trace";
 import { 记表单结果 } from "@/lib/enterprise/ai-draft-keep";
 import { resetDb } from "./reset";

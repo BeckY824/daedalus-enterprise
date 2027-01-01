@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
-import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, type FollowUpInput } from "@/actions/customer-detail-actions";
 import { 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
 import { 沟通不是组员话, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话 } from "@/lib/biz-core/follow-needs-project";
 

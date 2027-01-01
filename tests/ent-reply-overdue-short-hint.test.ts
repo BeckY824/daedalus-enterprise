@@ -25,7 +25,7 @@ import {
 } from "@/lib/enterprise/reply-overdue";
 import { 短沟通话of, 超时短沟通话of, 超时短沟通话, 短沟通话 } from "@/lib/biz-core/tri-state-quota";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);

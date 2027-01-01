@@ -23,7 +23,7 @@ import { saveLead } from "@/app/(app)/leads/actions";
 import { 待我回的邀请, 读必填数据 } from "@/lib/project/db";
 import { 入组申请有效天 } from "@/lib/project-core/db";
 import { saveCustomer } from "@/app/(app)/customers/actions";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 执行导入 } from "@/app/(app)/customers/import-actions";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { getBusiness } from "@/lib/business";

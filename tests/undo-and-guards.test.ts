@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 // 商机的拖阶段撤销（D6）、删除撤销（D2）、编辑框版本闸门（D3 商机两条）随入口 2026-11-11 删了：企业版只用项目，走不到
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact } from "@/actions/customer-detail-actions";
 import { saveChannel } from "@/packs/channels/ui/actions";
 import { saveLead } from "@/app/(app)/leads/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";

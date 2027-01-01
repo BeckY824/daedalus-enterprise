@@ -64,7 +64,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(
 afterAll(async () => { await prisma.$disconnect(); });
 
 
-import { deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { deleteFollowUp } from "@/actions/customer-detail-actions";
 import { 读改前, 记改日, 退改日 } from "@/packs/feishu/lib/feishu-late-resched-undo";
 import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 确认过的卡, 凭据对应卡 } from "@/lib/flows/ai-card-seen";

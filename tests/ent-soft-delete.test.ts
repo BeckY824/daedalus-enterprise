@@ -22,7 +22,7 @@ vi.mock("@/lib/enterprise/restore-number-to-contact", async (原) => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { deleteCustomers, 删除前清点 } from "@/app/(app)/customers/actions";
-import { deleteContact, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { deleteContact, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { 项目不能删提示 } from "@/lib/project-core/db";

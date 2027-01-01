@@ -168,7 +168,7 @@ describe("项目页沟通的「修改」「删除」按条给，和服务端一�
 describe("看不到客户被拒时说清原因（T-1466）", () => {
   const 话 = "你看不到这位客户，改不了这条沟通";
   const 客户页改 = async (谁: string, f: string) => {
-    const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp } = await import("@/actions/customer-detail-actions");
     return 以(谁, () => saveFollowUp({ id: f, customerId: 别人客, type: "PHONE", title: "", content: "改后的内容，约了下次看样", status: "已完成", occurredAt: 此刻.toISOString() } as never));
   };
   const 卡片改 = async (谁: string, id: string) => {

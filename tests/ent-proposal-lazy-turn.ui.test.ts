@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "proposal-lazy-turn", setup(b) {
     contents: readFileSync(a.path, "utf8").replace(/import\("(@\/components\/Proposal\w+)"\)(?=\.catch)/g, 'window.__载(()=>import("$1"))') }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}}),usePathname=()=>'/',useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
-  stub(/follow-pick-actions$|customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[{id:'j1',name:'项目甲'}],能建项目:true});"));
+  stub(/customer-detail-actions$|follow-pick-actions$|customers\/\[id\]\/actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[{id:'j1',name:'项目甲'}],能建项目:true});"));
   stub(/project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "", "async()=>null"));
   stub(/(^|\/)candidates$/, "export const 取候选客户们=()=>Promise.resolve(null);export const 取换人现值=async()=>null;");

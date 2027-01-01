@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 同意, 拒绝, 钟上共享确认, 我要处理的待确认, 项目待确认页, 确认人们, 抄送上级们 } from "@/lib/enterprise/share-confirm";
 import { 读组织于 } from "@/lib/biz-core/org";
 import { 看待确认 } from "@/lib/biz-core/soft-delete-core";

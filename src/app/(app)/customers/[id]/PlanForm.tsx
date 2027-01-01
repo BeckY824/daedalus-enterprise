@@ -14,7 +14,7 @@ import { showUndo } from "@/components/UndoBar";
 import { FOLLOW_METHODS } from "@/lib/constants";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { dayjs } from "@/lib/utils";
-import { savePlan, deletePlan } from "./actions";
+import { savePlan, deletePlan } from "@/actions/customer-detail-actions";
 import CustomerPick, { type 客户近况 } from "./CustomerPick";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";

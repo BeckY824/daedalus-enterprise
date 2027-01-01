@@ -53,7 +53,7 @@ import { 读账号偏好 } from "@/lib/user-pref-db";
 import { 存我的偏好, 改我的常用筛选 } from "./pref-actions";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
 import { QuickNurtureProvider } from "@/components/QuickNurture";
-import { 一键建培育项目, 能一键建培育 } from "./customers/[id]/project-actions";
+import { 一键建培育项目, 能一键建培育 } from "@/actions/customer-project-actions";
 import { ResearchEntryProvider } from "@/components/research/ResearchEntry";
 import TruncTip from "@/components/TruncTip";
 import { 槽位 } from "@/components/SlotSkeleton";

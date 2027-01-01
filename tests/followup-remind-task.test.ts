@@ -24,7 +24,7 @@ afterAll(async () => {
 
 describe("跟进提醒顺带建待办", () => {
   it("新建「跟进提醒」带时间、没做完：多一条待办，时间对得上，归我", async () => {
-    const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp } = await import("@/actions/customer-detail-actions");
     const 到点 = new Date(Date.now() + 5 * 60_000).toISOString();
     const r = await saveFollowUp({ customerId, type: "REMIND", title: "回电话", content: "下午回电话", status: "待处理", occurredAt: new Date().toISOString(), dueAt: 到点 });
     expect(r.ok && "待办id" in r && r.待办id).toBeTruthy();
@@ -34,7 +34,7 @@ describe("跟进提醒顺带建待办", () => {
   });
 
   it("已完成的、没填时间的、别的类型、编辑老记录：都不建", async () => {
-    const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp } = await import("@/actions/customer-detail-actions");
     const 时 = new Date().toISOString();
     await saveFollowUp({ customerId, type: "REMIND", content: "x", status: "已完成", occurredAt: 时, dueAt: 时 });
     await saveFollowUp({ customerId, type: "TASK", content: "x", status: "待处理", occurredAt: 时 });

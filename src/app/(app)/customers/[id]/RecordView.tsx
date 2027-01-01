@@ -84,7 +84,7 @@ import LevelLetter from "@/components/LevelLetter";
 import PoolRatingChip from "@/components/PoolRatingChip";
 import StarButton from "./StarButton";
 import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
-import { deleteTask, deleteFollowUp, deletePlan, 撤销记一笔 } from "./actions"; import { toggleTask, completePlan } from "@/actions/task-actions"; import { useQuickSave } from "./useQuickSave";
+import { deleteTask, deleteFollowUp, deletePlan, 撤销记一笔 } from "@/actions/customer-detail-actions"; import { toggleTask, completePlan } from "@/actions/task-actions"; import { useQuickSave } from "./useQuickSave";
 import { 给人看的错, 认动作错 } from "@/lib/action-error";
 import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";

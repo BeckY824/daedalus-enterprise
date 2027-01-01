@@ -28,7 +28,7 @@ import { 不是市场成员出口C话 } from "@/lib/enterprise/repeat-inquiry";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 最近批次 } from "@/app/(app)/customers/import-actions";
 import { 建档只建客户, 建档向导 } from "@/app/(app)/projects/actions";
-import { 给客户建项目, 一键建培育项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目, 一键建培育项目 } from "@/actions/customer-project-actions";
 import { 出口C建线索 } from "@/actions/repeat-inquiry-actions";
 
 // 固定时钟，不读真实今天（只换 Date，定时器照旧）

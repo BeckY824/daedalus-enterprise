@@ -26,7 +26,7 @@ import { 待确认的交接, 确认交接, 撤回交接 } from "@/actions/handov
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 交接客户 as 真交接客户, 交接项目 as 真交接项目, 交接全部 as 真交接全部 } from "@/app/(app)/projects/handover/actions";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人;

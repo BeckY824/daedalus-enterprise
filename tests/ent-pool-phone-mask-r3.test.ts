@@ -33,7 +33,7 @@ import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 按序取客户行, 成列表行 } from "@/lib/enterprise/customer-list-query";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
-import { deleteContact } from "@/app/(app)/customers/[id]/actions";
+import { deleteContact } from "@/actions/customer-detail-actions";
 
 const 备注号 = "13711112222";
 const 沟通号 = "13722223333";

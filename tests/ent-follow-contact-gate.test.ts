@@ -33,7 +33,7 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { dayjs } from "@/lib/utils";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 查重领取记沟通 } from "@/lib/enterprise/dedupe-claim";
 import { applyProposal } from "@/app/(app)/dashboard/apply";

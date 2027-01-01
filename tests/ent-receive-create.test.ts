@@ -73,7 +73,7 @@ describe("入口都接了同一处判（接线守卫）", () => {
   it.each([
     ["src/app/(app)/customers/actions.ts", "新建客户（含首页 AI 建档、手机）"],
     ["src/app/(app)/projects/actions.ts", "建档向导 / 只建客户"],
-    ["src/app/(app)/customers/[id]/project-actions.ts", "客户下新建项目（含 AI 项目卡）"],
+    ["src/actions/customer-project-actions.ts", "客户下新建项目（含 AI 项目卡）"],
     ["src/app/(app)/leads/actions.ts", "线索录入 / 转化"],
   ])("%s 调了 自建不接收问题（%s）", (p) => { expect(读(p)).toContain("自建不接收问题("); });
   it("Excel 导入调了 导入新建被拦话 且新行只挡自己的", () => {

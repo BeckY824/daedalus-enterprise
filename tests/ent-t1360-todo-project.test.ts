@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { saveTask, savePlan } from "@/app/(app)/customers/[id]/actions";
+import { saveTask, savePlan } from "@/actions/customer-detail-actions";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
 vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);

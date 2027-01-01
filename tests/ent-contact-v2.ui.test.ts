@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "contact-v2-boundaries", setup(b) {
   // 联系人页上挑客户（没给 customerId 时才摆）：一颗键，点了挑 k5
   stub(/(^|\/)CustomerSearchSelect$/, "export default function S({value,onChange}){return <button type='button' data-testid='pick-k5' onClick={()=>onChange&&onChange('k5')}>{value||'挑客户'}</button>}");
   stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[{id:'k9',name:'别的客户',附注:null}];");
-  stub(/^\.\/actions$/, `
+  stub(/customer-detail-actions$|^\.\/actions$/, `
     export const saveUnassignedContact=async()=>({ok:true});
     // dt.contact：号码失焦先查（默认没撞；__先查撞 给了就撞那几位）
     export const 联系人号码先查=async(们,除了,客户)=>{(window.__先查=window.__先查||[]).push([们,除了,客户]);return {ok:true,撞了:window.__先查撞||[],...(window.__先查回收站?{回收站:window.__先查回收站}:{})};};

@@ -36,7 +36,7 @@ import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
 import { 读组织于, 市场复核要读的, 建组织 } from "@/lib/biz-core/org";
 import { 市场分配进验证理由, 算市场分给销售, 推回潜客培育 } from "@/lib/biz-core/market-assign-node";
 import { 补建创建人, 补建批次, 补建的, 不算补建, 是补建, 仅记录用来源 } from "@/lib/project-core/system-created";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 

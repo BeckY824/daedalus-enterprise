@@ -15,8 +15,8 @@ const 不用清: Record<string, string> = {
 };
 /** 必须调帮手的现有入口（钉住，防正则失效后守卫形同虚设） */
 const 必调 = [
-  "src/app/(app)/customers/[id]/actions.ts",
-  "src/app/(app)/customers/[id]/project-actions.ts",
+  "src/actions/customer-detail-actions.ts",
+  "src/actions/customer-project-actions.ts",
   "src/lib/flows/project-follow.ts",
   "src/lib/project/wizard.ts",
   "src/lib/project/from-lead.ts",

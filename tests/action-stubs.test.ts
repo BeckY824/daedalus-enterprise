@@ -47,7 +47,7 @@ describe("补全动作桩", () => {
 
 describe("客户项目动作", () => {
   it("只认客户详情的 project-actions，不误替同尾名的别的模块", () => {
-    for (const p of ["./project-actions", "../../customers/[id]/project-actions", "@/app/(app)/customers/[id]/project-actions"]) expect(客户项目动作.test(p), p).toBe(true);
+    for (const p of ["./project-actions", "../../customers/[id]/project-actions", "@/actions/customer-project-actions"]) expect(客户项目动作.test(p), p).toBe(true);
     for (const p of ["./todo-project-actions", "@/packs/project-actions"]) expect(客户项目动作.test(p), p).toBe(false);
   });
 });

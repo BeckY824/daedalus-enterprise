@@ -31,7 +31,7 @@ import { 地址每格上限 } from "@/lib/biz-core/customer-v2";
 import { 改项目 } from "@/lib/flows/edit-project";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 
 const 空 = { addrCountry: null, addrProvince: null, addrCity: null, addrDistrict: null, location: null };
 

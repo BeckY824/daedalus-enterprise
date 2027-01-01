@@ -34,7 +34,7 @@ import { 只看某人话, 只看某人要改话 } from "@/lib/biz-core/permissio
 import { 能改沟通of } from "@/lib/enterprise/follow-perm";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { AI写不了 } from "@/lib/agent/run";
-import { saveTask, savePlan, saveFollowUp } from "@/app/(app)/customers/[id]/actions"; import { toggleTask } from "@/actions/task-actions";
+import { saveTask, savePlan, saveFollowUp } from "@/actions/customer-detail-actions"; import { toggleTask } from "@/actions/task-actions";
 
 const 固定此刻 = 1_700_013_600_000; // 注入的时钟，服务端代码读的也是它
 const 只看 = "t0920_watch";

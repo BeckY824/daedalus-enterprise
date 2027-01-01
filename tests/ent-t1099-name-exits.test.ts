@@ -52,14 +52,14 @@ import { 撤回合并单 } from "@/actions/merge-actions";
 import { 名字在别处 } from "@/lib/agent/find-name";
 import { 落点保住脚本 } from "@/lib/link-focus-head";
 import { convertLead } from "@/app/(app)/leads/actions";
-import { 一键建培育项目, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 一键建培育项目, 建项目带走的项目 } from "@/actions/customer-project-actions";
 import { businessDayjs } from "@/lib/business-clock";
 import { 读名单项目 } from "@/lib/project/list";
 import { 点得开的项目 } from "@/lib/enterprise/favorites";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
-import { detachContact, undoDetachContact, deleteUnassignedContact, restoreContact } from "@/app/(app)/customers/[id]/actions";
+import { detachContact, undoDetachContact, deleteUnassignedContact, restoreContact } from "@/actions/customer-detail-actions";
 import { 查重领取框数据 } from "@/actions/dedupe-claim-actions";
 import { mergeLeadInto } from "@/app/(app)/leads/actions";
 import { 读我的通知 } from "@/actions/notice-actions";
@@ -71,7 +71,7 @@ import { createElement } from "react";
 import Markdown from "@/components/Markdown";
 import { 按客户编号读操作日志 } from "@/app/(app)/settings/audit-customer-actions";
 import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
-import { saveTask, savePlan, saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveTask, savePlan, saveFollowUp } from "@/actions/customer-detail-actions";
 import { 分配带走的项目, 批量客户自动分配预看, 批量客户自动分配, 我分出去的线索 } from "@/app/(app)/leads/assign-actions";
 
 const 人 = { 老板: "nm_boss", 教练: "nm_coach", 兼管: "nm_cm", 甲: "nm_a", 乙: "nm_b" } as const;
@@ -486,7 +486,7 @@ describe("带星原名照搬、别家名字按对方打码", () => {
   });
 });
 
-import { saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
+import { saveUnassignedContact } from "@/actions/customer-detail-actions";
 import { 读现值 } from "@/lib/agent/current-values";
 import { TOOLS, TOOL_MAP } from "@/lib/agent/tools";
 import { getBusiness } from "@/lib/business";

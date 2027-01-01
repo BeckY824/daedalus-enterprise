@@ -19,9 +19,9 @@ const 写处们 = 找写处(文件们, /\.followUp\.(create|createMany|createMan
 type 类 = "过守门" | "同事务建项目" | "找不到项目改挂潜客培育" | "系统写入模式" | "系统豁免";
 /** 文件 + 所在顶层函数 → 走哪条路；须含 = 所在函数里必须看得到的写法（守门真的在用，不是只写了个名字） */
 const 清单: { 文件: string; 函数: string; 类: 类; 须含: RegExp[]; 为什么: string }[] = [
-  { 文件: "app/(app)/customers/[id]/actions.ts", 函数: "saveFollowUp", 类: "过守门", 须含: [/定沟通挂哪个项目\(/], 为什么: "客户页记沟通、AI 卡、完成跟进计划都走这里" },
+  { 文件: "actions/customer-detail-actions.ts", 函数: "saveFollowUp", 类: "过守门", 须含: [/定沟通挂哪个项目\(/], 为什么: "客户页记沟通、AI 卡、完成跟进计划都走这里" },
   { 文件: "lib/flows/project-follow.ts", 函数: "记项目沟通", 类: "过守门", 须含: [/能往项目记沟通\(/, /followUpProject\.create\(/], 为什么: "项目详情记沟通：挂的就是这个项目，核过在推、能记" },
-  { 文件: "app/(app)/customers/[id]/project-actions.ts", 函数: "建给客户", 类: "同事务建项目", 须含: [/\.project\.create\(/, /followUpProject\.create\(/], 为什么: "客户页新开项目连同首条沟通" },
+  { 文件: "actions/customer-project-actions.ts", 函数: "建给客户", 类: "同事务建项目", 须含: [/\.project\.create\(/, /followUpProject\.create\(/], 为什么: "客户页新开项目连同首条沟通" },
   { 文件: "lib/project/wizard.ts", 函数: "向导接着建", 类: "同事务建项目", 须含: [/\.project\.create\(/, /followUpProject\.create\(/], 为什么: "建档向导：客户、项目、首条沟通一起建" },
   { 文件: "lib/project/wizard.ts", 函数: "只建客户接着建", 类: "同事务建项目", 须含: [/建潜客培育\(/, /followUpProject\.create\(/], 为什么: "只建客户：企业版首条沟通挂新客户自带的潜客培育项目（21D）" },
   { 文件: "lib/project/from-lead.ts", 函数: "线索建项目", 类: "同事务建项目", 须含: [/\.project\.create\(/, /followUpProject\.create\(/], 为什么: "线索转化：项目和首条跟进一起建" },

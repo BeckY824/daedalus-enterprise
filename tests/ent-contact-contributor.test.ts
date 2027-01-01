@@ -20,7 +20,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveContact, deleteContact, deleteUnassignedContact, detachContact, restoreContact, undoDetachContact, saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact, deleteContact, deleteUnassignedContact, detachContact, restoreContact, undoDetachContact, saveUnassignedContact } from "@/actions/customer-detail-actions";
 import { 执行导入, type 导入方案 } from "@/app/(app)/customers/import-actions";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { getBusiness } from "@/lib/business";

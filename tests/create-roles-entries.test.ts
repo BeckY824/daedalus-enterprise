@@ -23,7 +23,7 @@ describe("服务端新建入口都过 新建限角色 这一关", () => {
     expect(去注释(读("src/app/(app)/projects/[id]/load.ts"))).toMatch(/const 能领 = !企业 \|\| \(能新建和领取\(me, org\) && 能领公海\(me, org\)\);/);
   });
   it("给客户建项目 / 导入 / 查重领取并自动分配 不引用 新建限角色（照旧放行）", () => {
-    for (const f of ["src/app/(app)/customers/[id]/project-actions.ts", "src/lib/enterprise/dedupe-claim.ts", "src/app/(app)/customers/import-actions.ts", "src/lib/enterprise-import/apply.ts"]) {
+    for (const f of ["src/actions/customer-project-actions.ts", "src/lib/enterprise/dedupe-claim.ts", "src/app/(app)/customers/import-actions.ts", "src/lib/enterprise-import/apply.ts"]) {
       expect(去注释(读(f)), f).not.toMatch(/被新建限角色拦|角色不能新建话|能新建\(/);
     }
   });

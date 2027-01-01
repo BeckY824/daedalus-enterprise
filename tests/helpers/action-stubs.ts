@@ -18,8 +18,8 @@ import { buildSync } from "esbuild";
 const 仓库 = path.resolve(__dirname, "../..");
 export const 空跑 = "async()=>({ok:true})";
 
-/** 客户详情的 project-actions：按完整模块匹配。写 /project-actions$/ 会连 todo-project-actions、packs/project-actions 一起替掉（T-1190） */
-export const 客户项目动作 = /^\.\/project-actions$|customers\/\[id\]\/project-actions$/;
+/** 给客户建项目那份动作：按完整模块名匹配。写 /project-actions$/ 会连 todo-project-actions、packs/project-actions 一起替掉（T-1190） */
+export const 客户项目动作 = /\/customer-project-actions$/;
 
 /** 项目详情页带进来的两份移交动作（T-1777）：打包 ProjectDetail 的用例写 for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, "")); */
 export const 项目移交桩: [RegExp, string][] = [
@@ -32,7 +32,7 @@ export const 拆出去的: Record<string, string[]> = {
   "src/app/(app)/customers/pool-actions.ts": ["src/actions/dedupe-claim-actions.ts", "src/actions/pool-claim-actions.ts"],
   "src/app/(app)/customers/form-data-action.ts": ["src/actions/line-lock-actions.ts"],
   "src/app/(app)/projects/actions.ts": ["src/actions/project-followup-actions.ts", "src/actions/project-profile-actions.ts", "src/actions/project-edit-actions.ts"],
-  "src/app/(app)/customers/[id]/actions.ts": ["src/actions/follow-pick-actions.ts"],
+  "src/actions/customer-detail-actions.ts": ["src/actions/follow-pick-actions.ts"],
   "src/app/(app)/customers/[id]/ai.ts": ["src/actions/follow-draft-actions.ts"],
 };
 

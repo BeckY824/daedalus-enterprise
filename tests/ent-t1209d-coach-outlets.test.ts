@@ -29,7 +29,7 @@ import { 取首页待办 } from "@/app/(app)/dashboard/todo-actions";
 import { 生成战前速览 } from "@/lib/agent/prebrief";
 import { 读我的通知 } from "@/actions/notice-actions";
 import { 正文号打码 } from "@/lib/biz-core/talk-mask";
-import { saveFollowUp, savePlan, saveTask } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, savePlan, saveTask } from "@/actions/customer-detail-actions";
 import { TOOL_MAP } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { setSetting } from "@/lib/settings";

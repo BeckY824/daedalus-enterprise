@@ -31,7 +31,7 @@ const plugin: Plugin = { name: "d5-boundaries", setup(b) {
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
   stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[];");
   // 待办框（客户页「新建待办」、跟进计划页「改待办」同一个 TaskForm）的 ./actions：只认 TaskForm 引的那一个，别的 ./actions 照旧
-  b.onResolve({ filter: /^\.\/actions$/ }, a => (/TaskForm\.tsx$/.test(a.importer) ? { path: a.path, namespace: "fixture", pluginData: "export const saveTask=async(...a)=>{(window.__存待办||=[]).push(a);return{ok:true}};" } : undefined));
+  b.onResolve({ filter: /customer-detail-actions$|^\.\/actions$/ }, a => (/TaskForm\.tsx$/.test(a.importer) ? { path: a.path, namespace: "fixture", pluginData: "export const saveTask=async(...a)=>{(window.__存待办||=[]).push(a);return{ok:true}};" } : undefined));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

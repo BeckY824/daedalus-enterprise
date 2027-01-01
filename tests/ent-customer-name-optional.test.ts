@@ -410,7 +410,7 @@ describe("没名客户：名单、挂联系人、公海、建项目、AI 找人�
   it("未归属联系人挂到没名客户：提示叫客户编号，日志不出空白", async () => {
     const c = await 光客户(33);
     await prisma.unassignedContact.create({ data: { id: "u1", name: "张伟", phone: "13800000071" } });
-    const { saveUnassignedContact } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveUnassignedContact } = await import("@/actions/customer-detail-actions");
     const r = await saveUnassignedContact({ id: "u1", customerId: c.id, name: "张伟", position: null, phone: "13800000071", email: null, wechat: null, remark: null } as never);
     expect(r).toMatchObject({ ok: true, 挂到: "NO.00033" });
     const 记 = await 日志();
@@ -434,7 +434,7 @@ describe("没名客户：名单、挂联系人、公海、建项目、AI 找人�
     const r0 = await 建老空名客户();
     if (!r0.ok) throw new Error(r0.error);
     const c = await prisma.customer.findFirstOrThrow();
-    const { 给客户建项目 } = await import("@/app/(app)/customers/[id]/project-actions");
+    const { 给客户建项目 } = await import("@/actions/customer-project-actions");
     const r = await 给客户建项目({
       customerId: c.id,
       项目: { name: "新一单", amount: 0, currency: "CNY", ownerId: "tester-id", 业务线: "内贸" },
@@ -580,7 +580,7 @@ describe("复审 11-19：放公海同事在推、AI 删客户卡、导出、移�
   it("把联系人移出没全称的客户：未归属那一行记的原客户名是客户编号；有全称的记全称", async () => {
     const c = await 光客户(56, { shortName: "编的简称", name: "编的单位全称" });
     const 人 = await prisma.contact.create({ data: { customerId: c.id, name: "张伟", phone: "13800000156" } });
-    const { detachContact } = await import("@/app/(app)/customers/[id]/actions");
+    const { detachContact } = await import("@/actions/customer-detail-actions");
     expect(await detachContact(人.id)).toMatchObject({ ok: true });
     expect((await prisma.unassignedContact.findFirstOrThrow()).fromCustomerName).toBe("编的单位全称");
     // 没全称的一半：记客户编号（有简称也不用简称，存进库的文字口径是全称或显名 = 全称空着才兜显名）

@@ -17,7 +17,7 @@ import { 放弃参数 } from "@/lib/biz-core/giveup-link";
 import { 异议页名, 异议页地址 } from "@/lib/project-core/profile-undo-hint";
 import { 只看进度能售后话, 只看进度记不了话 } from "@/lib/project-core/follow-needs-project-text";
 import type { 项目区槽 } from "./types";
-import type { 能一键 } from "./project-actions";
+import type { 能一键 } from "@/actions/customer-project-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
 import { 落过的币 } from "@/lib/link-focus";
 export type { 同事项目行 };

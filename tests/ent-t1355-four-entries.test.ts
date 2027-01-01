@@ -27,7 +27,7 @@ vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => mocks.当前人, requ
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 const { POST } = await import("@/app/api/profile-suggest/route");
-const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+const { saveFollowUp } = await import("@/actions/customer-detail-actions");
 const { applyProposal, undoProposal } = await import("@/app/(app)/dashboard/apply");
 const { 记项目沟通Action } = await import("@/actions/project-followup-actions");
 const { 撤回画像卡 } = await import("@/lib/agent/apply-project");

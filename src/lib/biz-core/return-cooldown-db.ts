@@ -12,7 +12,7 @@
  *   - src/lib/enterprise/handover-average-send.ts：发起平均交给（逐位客户跳过冷却中的接手人，谁都接不了的客户单列「需单独交接」；分完按每人实际拿到的那批再核）。offboard-handover.ts：平均接手人们（名单层只排除对这批客户全部都在冷却的人）；交接全部带筛选只核筛中的客户
  *   - src/lib/enterprise/offboard-move.ts：离职转给接手人、离职带走一批客户（接手人换人；放进公海那一支不用）
  *   - src/lib/enterprise/customer-merge.ts：执行合并（合并后负责人会是名单里的人时拦或要先换人；预览 / 申请拦的原因 同步提示）
- *   - src/lib/flows/new-cust-assign.ts、src/app/(app)/projects/actions.ts、src/app/(app)/customers/[id]/project-actions.ts：首页 AI 建档、新建向导指定负责人（走 assign-eta.ts 指定问题，同一个闸）
+ *   - src/lib/flows/new-cust-assign.ts、src/app/(app)/projects/actions.ts、src/actions/customer-project-actions.ts：首页 AI 建档、新建向导指定负责人（走 assign-eta.ts 指定问题，同一个闸）
  *  项目换负责人
  *   - src/lib/project/db.ts：改项目（ownerId 变了那段，约 :742）、领取公海项目 / 领取公海项目们（在 src/lib/flows/claim-pool-project.ts；本人领，经上级 = false，领公海项目准备 事务外查好）
  *   - src/app/(app)/pool/actions.ts：分配公海项目（经上级 = true）

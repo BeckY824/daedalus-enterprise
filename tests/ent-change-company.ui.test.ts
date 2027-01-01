@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "ent-change-company", setup(b) { 时间线动作�
   stub(/form-data-action$|line-lock-actions$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>({channels:[],建档:null});", "async()=>null"));
   stub(/channels\/actions$|^@\/packs\/channels\/ui\/actions$/, `export const saveChannel=${空};`);
   // 向导（../actions = 建档向导）和客户页表单（./actions、../actions = 保存）共用一份
-  stub(/project-followup-actions$|^(\.\/|\.\.\/)actions$|customers\/actions$/, `const 记=(n,x)=>(window.__调||=[]).push([n,x]);
+  stub(/customer-detail-actions$|project-followup-actions$|^(\.\/|\.\.\/)actions$|customers\/actions$/, `const 记=(n,x)=>(window.__调||=[]).push([n,x]);
     export const 建档向导=async(x)=>{记('建档向导',x);return {ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{记('建档只建客户',x);return {ok:true,customerId:'c1'}};export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});
     export const saveCustomer=async(x)=>{记('保存',x);return window.__放行?{ok:true,id:'new'}:{ok:false,error:'这个号码在你名下的客户上',撞号:{撞:((v)=>(${本人查}).挂靠)('')}}};
     export const checkDuplicate=async()=>null,推荐人候选=async()=>[],供应商候选=async()=>[];`);
@@ -31,7 +31,7 @@ const plugin: Plugin = { name: "ent-change-company", setup(b) { 时间线动作�
   stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[];");
-  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,项目:[]});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 能一键建培育=async()=>({能:false});"));
+  stub(/customer-project-actions$|customers\/\[id\]\/project-actions$/, 补全动作桩("src/actions/customer-project-actions.ts", "export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,项目:[]});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 能一键建培育=async()=>({能:false});"));
   stub(/same-number-actions$/, `export const 同号协同录入=${空};`);
   stub(/change-company-actions$/, `export const 查能换公司=async(...a)=>{(window.__调||=[]).push(['查换',a]);return window.__换||{ok:true,联系人:{id:'ct1',name:'张三',position:'总监'},原客户名:window.__长名||'示例老客户'}};`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

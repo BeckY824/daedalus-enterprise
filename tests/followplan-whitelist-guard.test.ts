@@ -12,7 +12,7 @@ import path from "node:path";
 const 根 = path.resolve(__dirname, "..");
 const 白名单 = new Set<string>([
   "src/app/(app)/@pane/roster-data.ts",
-  "src/app/(app)/customers/[id]/actions.ts",
+  "src/actions/customer-detail-actions.ts",
   "src/app/(app)/customers/[id]/page.tsx",
   "src/app/(app)/customers/[id]/restricted.ts",
   "src/app/(app)/customers/actions.ts",

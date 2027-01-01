@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, createSessio
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { saveCustomer, saveContract, deleteContract } from "@/app/(app)/customers/actions";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 
 const 固定 = new Date(1_700_000_000_000); // 注入的固定时钟
 /** 固定那天起第几天的几点几分（本地时区） */

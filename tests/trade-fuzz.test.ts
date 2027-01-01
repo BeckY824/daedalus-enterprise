@@ -24,7 +24,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
 import { saveContract, deleteContract, patchCustomer } from "@/app/(app)/customers/actions";
-import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { setOppStatus } from "@/app/(app)/opportunities/actions";
 
 const 种子数 = Number(process.env.FUZZ_SEEDS ?? 3);

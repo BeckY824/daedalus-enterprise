@@ -22,7 +22,7 @@ import { BUSINESS_PRESETS, DEFAULT_BUSINESS, 外贸订单, 签约叫, 外贸精�
 import { saveContract, deleteContract, patchCustomer, saveCustomer } from "@/app/(app)/customers/actions";
 import { TOOLS } from "@/lib/agent/tools";
 import { 文字里号码打码 } from "@/lib/utils";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { setOppStatus } from "@/app/(app)/opportunities/actions";
 import { 补来源 } from "@/lib/customer-extra-db";
 import { saveBusinessSettings } from "@/app/(app)/settings/actions";

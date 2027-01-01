@@ -37,7 +37,7 @@ import { 最近客户 } from "@/actions/global-search";
 import { 最近背调, 企业客户背调 } from "@/actions/research-actions";
 import { 并进来的合并单, 预览合并 } from "@/actions/merge-actions";
 import { 问为什么 } from "@/app/(app)/customers/[id]/history-why-actions";
-import { 新项目分配数据, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 新项目分配数据, 建项目带走的项目 } from "@/actions/customer-project-actions";
 import { 读客户上一条 } from "@/app/(app)/projects/actions";
 import { 取抽屉计划 } from "@/app/(app)/follow-ups/plans/plans-drawer-actions";
 import { 补计划详情 } from "@/app/(app)/follow-ups/plans/plan-rows";

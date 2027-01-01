@@ -56,7 +56,7 @@ import { 沟通生效时刻 } from "@/lib/biz-core/tri-state-quota";
 import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
-import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 同号再次录入, 同号只记备注 } from "@/lib/enterprise/same-number-collab";
@@ -645,7 +645,7 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
     "actions/demo-data.ts#清除演示数据": "清演示数据，整批",
     "lib/import/undo-batch.ts#撤这一批": "导入撤销，整批，夜扫补",
     "lib/enterprise/unassigned-attach.ts#挂上": "未归属的人挂回客户时把沟通接回去，只补 contactId，不改沟通内容和时间；三态不按联系人算",
-    "app/(app)/customers/[id]/actions.ts#restoreContact": "恢复联系人时把沟通挂回去，只改 contactId",
+    "actions/customer-detail-actions.ts#restoreContact": "恢复联系人时把沟通挂回去，只改 contactId",
     "lib/shared-ws/dataset.ts#灌演示数据": "桌面端示例数据，不跑三态",
     "lib/enterprise/legacy-cleanup.ts#清理老数据": "只把沟通从商机上解挂，不改内容和日期",
     "lib/enterprise/same-number-collab.ts#同号只记备注": "只有导入在用（apply.ts），整批；系统留痕不算沟通，夜扫也按标题排除",

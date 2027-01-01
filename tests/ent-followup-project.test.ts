@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
-import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, type FollowUpInput } from "@/actions/customer-detail-actions";
 
 let 销售: string, 客户: string, 别的客户: string;
 const 项目 = (customerId: string, 补: Record<string, unknown> = {}) =>

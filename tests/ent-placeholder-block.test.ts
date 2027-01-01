@@ -20,7 +20,7 @@ import { 查电话 } from "@/lib/phone";
 import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 验一行号码 } from "@/lib/biz-core/customer-v2";
 import { saveCustomer } from "@/app/(app)/customers/actions";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact } from "@/actions/customer-detail-actions";
 
 describe("纯函数的几道关", () => {
   it("查电话：占位号拦下、提示填真实号码；真号照过；放过占位的（老数据检查）不拦", () => {

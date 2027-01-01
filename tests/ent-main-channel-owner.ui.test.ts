@@ -17,7 +17,7 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "main-channel-owner-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});");
-  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "export const setChannelBalanceLine=async()=>({ok:true});export const saveMainChannel=async x=>{(window.__存=window.__存||[]).push(x);return{ok:true}},toggleMainChannel=async()=>({ok:true}),deleteMainChannel=async()=>({ok:true}),listChannelFunnel=async()=>[];");
+  stub(/customer-detail-actions$|^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "export const setChannelBalanceLine=async()=>({ok:true});export const saveMainChannel=async x=>{(window.__存=window.__存||[]).push(x);return{ok:true}},toggleMainChannel=async()=>({ok:true}),deleteMainChannel=async()=>({ok:true}),listChannelFunnel=async()=>[];");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

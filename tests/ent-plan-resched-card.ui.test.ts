@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "plan-resched", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "export default function d(){return function N(){return null}}");
-  stub(/follow-pick-actions$|customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[]});"));
+  stub(/customer-detail-actions$|follow-pick-actions$|customers\/\[id\]\/actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[]});"));
   stub(/project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "", "async()=>null"));
   stub(/(^|\/)plan-target-actions$/, "export const 计划可选项目=async()=>({ok:true,默认:'x1',项目们:[{id:'x1',name:'甲项目',原下一步文字:'寄样'},{id:'x2',name:'乙项目'}]});");

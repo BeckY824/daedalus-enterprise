@@ -11,7 +11,7 @@ import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 执行导入 } from "@/app/(app)/customers/import-actions";
 import { 猜列, 字段表 } from "@/lib/import/fields";
 import { getBusiness } from "@/lib/business";
-import { detachContact } from "@/app/(app)/customers/[id]/actions";
+import { detachContact } from "@/actions/customer-detail-actions";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";

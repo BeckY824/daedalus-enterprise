@@ -20,7 +20,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 改项目沟通 } from "@/app/(app)/projects/actions";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 读名单项目 } from "@/lib/project/list";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";

@@ -55,7 +55,7 @@ import { 批量结果说法, 转走项目说法 } from "@/lib/carry-over";
 import { 换负责人怎么来的 } from "@/lib/owner-log";
 import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 读项目列表 } from "@/lib/project/list";
-import { saveTask, deleteTask, savePlan, deletePlan } from "@/app/(app)/customers/[id]/actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
+import { saveTask, deleteTask, savePlan, deletePlan } from "@/actions/customer-detail-actions"; import { toggleTask, completePlan } from "@/actions/task-actions";
 import { 交接客户, 交接项目, 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 停用分拣 } from "@/lib/biz-core/offboard-db";
@@ -74,7 +74,7 @@ import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 公海规则, 客户在公海项目不单领提示, 客户在公海找销管提示, 进公海关待办尾, 无效客户项目不能转提示 } from "@/lib/project-core/pool-rules";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
-import { 给客户建项目, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目, 建项目带走的项目 } from "@/actions/customer-project-actions";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 补内贸线 } from "./helpers/seed-line";
 /** 11-09 起销售成员默认不能「指定」：这几条钉的是销售指定给同事以后怎么走，先按管理员把「指定」开给销售成员存一份 */

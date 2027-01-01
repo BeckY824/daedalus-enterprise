@@ -40,7 +40,7 @@ describe("号码脱敏器 调用点", () => {
     expect(Object.entries(登记).filter(([, 理由]) => /待续|待核/.test(理由) || !理由.trim())).toEqual([]);
   });
   it("原待续清单里的客户号码出口都已改按客户版（不含 号码脱敏器( 直接调用，且用了按客户版）", () => {
-    for (const r of ["app/(app)/customers/[id]/actions.ts", "app/(app)/leads/page.tsx", "app/(app)/contacts/page.tsx", "actions/candidates.ts", "app/api/ai/stream/route.ts", "packs/feishu/lib/feishu-direct.ts", "lib/enterprise/customer-merge.ts", "packs/feishu/lib/feishu-card-flow.ts", "lib/agent/tool-context.ts"]) {
+    for (const r of ["actions/customer-detail-actions.ts", "app/(app)/leads/page.tsx", "app/(app)/contacts/page.tsx", "actions/candidates.ts", "app/api/ai/stream/route.ts", "packs/feishu/lib/feishu-direct.ts", "lib/enterprise/customer-merge.ts", "packs/feishu/lib/feishu-card-flow.ts", "lib/agent/tool-context.ts"]) {
       const 码 = 代码行(fs.readFileSync(path.join(根, r), "utf8")).join("\n");
       expect(码, r).not.toMatch(/号码脱敏器\(/);
       expect(码, r).toMatch(/号码脱敏器按客户(全集)?\(/);

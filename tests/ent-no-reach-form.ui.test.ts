@@ -36,7 +36,7 @@ const plugin: Plugin = { name: "no-reach-form", setup(b) {
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
   stub(/^\.\.\/\.\.\/projects\/actions$/, `export const 项目沟通须知=async()=>{await window.__须知等;return window.__须知},记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fk'}};`);
   // 两处都写 ./actions：客户页的和 projects/sign-date-prompt.tsx 的，按谁引的分开
-  b.onResolve({ filter: /^\.\/actions$/ }, a => { const 客 = a.importer.includes("/customers/"); return { path: 客 ? "客户动作" : "项目动作", namespace: "fixture", pluginData: 补全动作桩(客 ? "src/app/(app)/customers/[id]/actions.ts" : "src/app/(app)/projects/actions.ts", 客 ? "export const saveFollowUp=async()=>{await window.__放行;return{ok:true,id:'fs'}};" : "") }; });
+  b.onResolve({ filter: /customer-detail-actions$|^\.\/actions$/ }, a => { const 客 = a.importer.includes("/customers/"); return { path: 客 ? "客户动作" : "项目动作", namespace: "fixture", pluginData: 补全动作桩(客 ? "src/actions/customer-detail-actions.ts" : "src/app/(app)/projects/actions.ts", 客 ? "export const saveFollowUp=async()=>{await window.__放行;return{ok:true,id:'fs'}};" : "") }; });
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[];");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

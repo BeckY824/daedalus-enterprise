@@ -31,14 +31,14 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/project-only-customers"; import { 仅项目客户们, 仅项目可见 } from "@/lib/biz-core/project-only-customers";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact } from "@/actions/customer-detail-actions";
 import { 客户页看板条件 } from "@/lib/enterprise/customer-board-query";
 import { 再看一列 } from "@/actions/customer-board-actions";
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import type { ReactElement } from "react";
 import { 新增仅项目联系人Action, 改仅项目联系人Action } from "@/app/(app)/customers/[id]/project-only-contact-actions";
-import { deleteContact, detachContact } from "@/app/(app)/customers/[id]/actions";
+import { deleteContact, detachContact } from "@/actions/customer-detail-actions";
 import { 挂到客户, 换主客户 } from "@/app/(app)/customers/[id]/contact-link-actions";
 import { patchCustomer, assignSalesOwner, deleteCustomers } from "@/app/(app)/customers/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";

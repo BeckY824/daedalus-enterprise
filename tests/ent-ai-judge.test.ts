@@ -22,7 +22,7 @@ import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 打码, 解析判官回答, 复核一条, 指纹 } from "@/lib/biz-core/ai-judge";
 import { AI复核并重判, 设AI复核调度 } from "@/lib/enterprise/ai-judge-run";
 import { beijingDay } from "@/lib/business-clock";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
 describe("纯判定：AI 只能把软无效改有效", () => {

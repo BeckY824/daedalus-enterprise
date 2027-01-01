@@ -39,7 +39,7 @@ import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 查号码 } from "@/actions/number-actions";
 import { prisma } from "@/lib/prisma";
 import { checkDuplicate } from "@/app/(app)/customers/actions";
-import { 联系人号码先查, saveContact } from "@/app/(app)/customers/[id]/actions";
+import { 联系人号码先查, saveContact } from "@/actions/customer-detail-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 认客户 } from "@/lib/agent/direct-write";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";

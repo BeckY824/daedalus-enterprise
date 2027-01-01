@@ -20,7 +20,7 @@ vi.mock("@/actions/project-profile-actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   改项目画像Action: async (id: string, patch: never) => 改项目画像(mocks.当前人, id, patch),
 }));
-vi.mock("@/app/(app)/customers/[id]/actions", async (orig) => ({
+vi.mock("@/actions/customer-detail-actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   deleteFollowUp: async (id: string) => { await prisma.followUp.update({ where: { id }, data: { deletedAt: businessDayjs().toDate() } }); return { ok: true }; },
 }));

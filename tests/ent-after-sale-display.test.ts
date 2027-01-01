@@ -42,7 +42,7 @@ import { 认目标 } from "@/lib/agent/project-proposals";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 项目阶段客户条件, 客户项目概况们 } from "@/lib/project/customer-list-projects";
 import { 抬头节点们 } from "@/lib/biz-core/customer-title";
-import { 新项目分配数据 } from "@/app/(app)/customers/[id]/project-actions";
+import { 新项目分配数据 } from "@/actions/customer-project-actions";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 客户参与的项目 } from "@/lib/project/relate";

@@ -45,8 +45,8 @@ import { 加组员, 能加组员 } from "@/lib/project/db"; import { 改项目 }
 import { 能往项目记沟通, 可记沟通项目们, 核沟通项目 } from "@/lib/biz-core/follow-needs-project";
 import { 卡点权限, 认领卡点, 发卡点预检, 能写卡点 } from "@/lib/biz-core/blocker";
 import { 本人限时改挡 } from "@/lib/enterprise/follow-perm";
-import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { saveFollowUp, type FollowUpInput } from "@/actions/customer-detail-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 认附件父记录 } from "@/app/api/attachments/access";

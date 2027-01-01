@@ -16,7 +16,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import {
   detachContact, undoDetachContact, saveUnassignedContact, deleteContact, restoreContact, deleteUnassignedContact,
-} from "@/app/(app)/customers/[id]/actions";
+} from "@/actions/customer-detail-actions";
 import ContactsPage from "@/app/(app)/contacts/page";
 
 let A: string, B: string, C: string, 王: string, 项1: string, 项2: string, 别项: string;

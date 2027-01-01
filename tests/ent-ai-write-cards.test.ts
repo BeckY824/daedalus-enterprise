@@ -31,8 +31,8 @@ vi.mock("@/packs/finance/ui/projects/payment-actions", async (原) => {
   const m = await 原<typeof import("@/packs/finance/ui/projects/payment-actions")>();
   return { ...m, 记回款: vi.fn(m.记回款), 删回款: vi.fn(m.删回款) };
 });
-vi.mock("@/app/(app)/customers/[id]/actions", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/customers/[id]/actions")>();
+vi.mock("@/actions/customer-detail-actions", async (原) => {
+  const m = await 原<typeof import("@/actions/customer-detail-actions")>();
   return { ...m, saveContact: vi.fn(m.saveContact) };
 });
 vi.mock("@/app/(app)/customers/actions", async (原) => {
@@ -55,7 +55,7 @@ import * as 项目动作 from "@/app/(app)/projects/actions";
 import * as 记沟通动作 from "@/actions/project-followup-actions";
 import * as 卡点动作 from "@/lib/enterprise/blocker-finish";
 import * as 回款动作 from "@/packs/finance/ui/projects/payment-actions";
-import * as 联系人动作 from "@/app/(app)/customers/[id]/actions";
+import * as 联系人动作 from "@/actions/customer-detail-actions";
 import * as 客户动作 from "@/app/(app)/customers/actions";
 import { 记回款 as 库记回款 } from "@/packs/finance/lib/payment-db";
 import { 记项目沟通 } from "@/lib/flows/project-follow";

@@ -20,7 +20,7 @@ import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 回收站副手键 } from "@/lib/project-core/org-core";
-import { deleteContact, deleteUnassignedContact, restoreContact } from "@/app/(app)/customers/[id]/actions";
+import { deleteContact, deleteUnassignedContact, restoreContact } from "@/actions/customer-detail-actions";
 import { 删完提示 } from "@/app/(app)/customers/[id]/useContactRemoval";
 import { 能选字 } from "@/app/(app)/projects/cold/ColdListView";
 import { 盯夜扫任务, 重置夜扫连败 } from "@/lib/telemetry/job-error";

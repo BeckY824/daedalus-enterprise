@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact } from "@/actions/customer-detail-actions";
 import { 一行号全公司查, 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import { 像微信号提示 } from "@/lib/biz-core/contact-format";
 

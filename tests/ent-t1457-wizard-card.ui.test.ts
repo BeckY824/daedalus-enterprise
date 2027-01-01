@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "ent-t1457-wizard-card", setup(b) { 时间线动�
   stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[{id:'c9',name:'华东展具',附注:null}];");
-  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);return {ok:true,projectId:'np9'}};export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'外贸',客户区域线:null,客户有地址:false,客户电话线:null,客户渠道:'ch1'});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
+  stub(/customer-project-actions$|customers\/\[id\]\/project-actions$/, 补全动作桩("src/actions/customer-project-actions.ts", "export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);return {ok:true,projectId:'np9'}};export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'外贸',客户区域线:null,客户有地址:false,客户电话线:null,客户渠道:'ch1'});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/card-scan\/ocr$/, "export const 认名片=async()=>{if(window.__认错)throw new Error(window.__认错);return {框数:1,框们:[],字段:{}}};export const AI整理=async()=>null;export const 没整理的原因=()=>window.__没整理??'';");
   stub(/card-scan\/wechat$/, "export const 认微信截图=()=>window.__微信??null;");
   stub(/wizard-prefill-card$/, "export const 名片认出=()=>({联系人:window.__名片人??'编造人',微信:window.__名片微信,电话们:[{kind:'phone',value:window.__名片号??'13900001234'}]});");

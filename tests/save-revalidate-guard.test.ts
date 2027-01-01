@@ -33,7 +33,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { patchCustomer, patchCustomerRegion, type PatchableKey } from "@/app/(app)/customers/actions";
-import { saveFollowUp, saveTask, savePlan } from "@/app/(app)/customers/[id]/actions"; import { completePlan } from "@/actions/task-actions";
+import { saveFollowUp, saveTask, savePlan } from "@/actions/customer-detail-actions"; import { completePlan } from "@/actions/task-actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 三态继续持有, 三态暂缓回收, 三态让同事结束项目 } from "@/app/(app)/customers/tri-state-actions";
 

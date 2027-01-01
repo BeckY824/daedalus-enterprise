@@ -38,7 +38,7 @@ import { 设顺延次数 } from "@/app/(app)/settings/no-reach-actions";
 import { 北京日 as 时刻北京日, 北京日期 } from "./helpers/beijing-date";
 import { 是工作日, 节假日表, 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 补内贸线 } from "./helpers/seed-line";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 记到现有项目 } from "@/app/(app)/projects/new/wizard-t1214";
 import { randomUUID } from "node:crypto";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";

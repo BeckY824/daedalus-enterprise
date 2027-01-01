@@ -40,7 +40,7 @@ import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 全局搜索 } from "@/actions/global-search";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { patchCustomer } from "@/app/(app)/customers/actions";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 确认回款Action } from "@/packs/finance/ui/projects/id/proof-actions";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
