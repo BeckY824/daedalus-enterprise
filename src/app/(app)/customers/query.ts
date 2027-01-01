@@ -10,7 +10,7 @@ import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建�
 import { requireUser } from "@/lib/auth";
 import { 项目阶段客户条件, 项目名另比 } from "@/lib/project/customer-list-projects";
 import { 取档案 } from "@/lib/customer-extra-db";
-import { 多选条件, 多选键们, 档案条件, 等级条件, 规整多选 } from "./multi-filters";
+import { 多选条件, 多选键们, 档案条件, 等级条件, 规整多选 } from "@/lib/enterprise/customer-multi-filters";
 import { 读多选 } from "@/lib/multi-value";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户额外条目们 } from "./extra-filters";

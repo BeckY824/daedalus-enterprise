@@ -162,7 +162,7 @@ describe("认不出的整个拒绝，不丢掉它照选、照导", () => {
     expect((await 作为(总, () => 导出客户(sp))).ok).toBe(false);
   });
   it("列表按认得的那几个筛，和页面回显一致", async () => {
-    const { 规整多选条件 } = await import("@/app/(app)/customers/multi-filters");
+    const { 规整多选条件 } = await import("@/lib/enterprise/customer-multi-filters");
     const 原 = { level: "~A,Z", node: "~线索推进,没有的节点", country: "中国" };
     const 整 = 规整多选条件(原);
     expect(整).toEqual({ level: "A", node: "线索推进", country: "中国" });
