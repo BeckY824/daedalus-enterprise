@@ -151,7 +151,9 @@ describe("L-051 建议卡确认 / 撤销之后刷新这一页", () => {
     // 成功那一支收尾处直接刷：按缩进认那一句本身，附件存完的回调里那两处 router.refresh() 不算数
     expect(确认.slice(成)).toMatch(/^if \(r\.ok\) \{\n(?: {6}.*\n|\n)*? {6}router\.refresh\(\);\n {6}return true;\n {4}\}\n/);
     const 撤销 = s.slice(s.indexOf("async function undo("), s.indexOf("if (state === \"denied\")"));
-    expect(撤销).toMatch(/\n {4}router\.refresh\(\);\n {4}return true;\n {2}\}/);
+    // 撤成那一支走共用的收尾（撤回重开也走它），刷新在收尾里
+    expect(撤销).toMatch(/\n {4}撤完收尾\(r\.另说\); return true;\n {2}\}/);
+    expect(撤销).toMatch(/function 撤完收尾\([^\n]*\n(?: {4}.*\n)*? {4}router\.refresh\(\);\n {2}\}/);
   });
 });
 

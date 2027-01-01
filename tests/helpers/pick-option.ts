@@ -22,3 +22,18 @@ export async function 选到(page: Page, 格: Locator, 字: string | RegExp) {
   }
   throw new Error(`下拉里没选上「${字}」`);
 }
+
+/**
+ * 选完不留选中值的下拉（批量条这类：选完就弹确认框，值退回占位字）：点到那一项、看到下拉收起就算数。
+ * 点空了（下拉还开着）才再点，不会把选过的再选一遍。
+ */
+export async function 点到(page: Page, 格: Locator, 字: string | RegExp) {
+  const 项 = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 字 }).first();
+  if (!(await 项.isVisible())) await 格.click();
+  for (let 次 = 0; 次 < 10; 次++) {
+    const 点了 = await 项.click({ timeout: 2000 }).then(() => true, () => false);
+    if (点了 && (await 项.waitFor({ state: "hidden", timeout: 2000 }).then(() => true, () => false))) return;
+    if (!(await 项.isVisible())) await 格.click({ timeout: 2000 }).catch(() => {});
+  }
+  throw new Error(`下拉里没点到「${字}」`);
+}
