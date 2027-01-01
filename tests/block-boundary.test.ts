@@ -80,6 +80,7 @@ const 可引装配表的底座 = [
   "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/notify.ts",
   "src/lib/enterprise/objection-judge.ts",
+  "src/lib/enterprise/offboard-move.ts", // 离职交接改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/enterprise/password-login.ts",
   "src/lib/enterprise/pool-assign-projects.ts",
   "src/lib/enterprise/project-merge.ts",
@@ -100,7 +101,6 @@ const 可引装配表的底座 = [
   "src/lib/project/db.ts",
   "src/lib/project/ideas-db.ts", // 首页新想法：打法在教练包、看得到金额在财务包，没装就不带（T-1691）
   "src/lib/project/node-back-gate.ts",
-  "src/lib/enterprise/offboard-move.ts", // 离职交接改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/project/sign-date-db.ts",
   "src/lib/shared-ws/dataset.ts", // 演示数据建渠道要记历任，渠道包没装就不记（T-1629）
 ];
