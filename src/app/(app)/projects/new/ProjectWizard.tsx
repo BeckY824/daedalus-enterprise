@@ -39,7 +39,7 @@ import { 向导查号码, 向导查客户名, type 查号码结果 } from "../..
 import { 不算提交 } from "@/lib/stale-submit";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import QuickInput from "./quick-input"; import { 打字把手 } from "./quick-handle"; import QuickPopup from "./quick-popup"; import AttachEntry, { 我名下入口, 我名下几位 } from "./AttachEntry";
-import 本人另建 from "./OwnNotSame"; import { use换公司, 带人条 } from "./ChangeCompany";
+import 本人另建 from "./OwnNotSame"; import { useMove换公司, 带人条 } from "./ChangeCompany";
 import PoolSameNameEntry from "./PoolSameNameEntry";
 import { 并入企业查号, 并入联系人电话, 并进当前稿, 提交用稿, 取当前号们 } from "./wizard-merge-phone"; import { 跟名写稿, 跟全, 跟着客户名, 撤跟名, 待补全名, 重跟 } from "./wizard-name";
 import { 向导能选类型, 带进联系人, 号码类型叫法, 二次新建已转审批话 } from "@/lib/enterprise/contact-format";
@@ -522,7 +522,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
 
   /** 不经 改 的改稿（改 会清掉刚写的提示）：改完存草稿 */
   const 静改 = (变: (o: 稿) => 稿, 存 = 把.存稿口()) => setD((o) => { const n = 跟全(o, 变(o), 企业版); 存(n); return n; });
-  const 换 = use换公司(查过键(d, 企业版), (变) => 静改((o) => ({ ...o, 联系人: 变(o.联系人) }))); // T-1335
+  const 换 = useMove换公司(查过键(d, 企业版), (变) => 静改((o) => ({ ...o, 联系人: 变(o.联系人) }))); // T-1335
   const 取号 = () => { const 号 = dRef.current.提交号 ?? 新提交号(); 静改((o) => ({ ...o, 提交号: 号 })); return 号; };
   const 查次 = useRef(0);
   const 点着 = useRef(false);

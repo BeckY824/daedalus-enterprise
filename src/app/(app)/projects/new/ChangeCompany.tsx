@@ -10,7 +10,7 @@ import { 查能换公司 } from "../change-company-actions";
 export type 带的人 = { 原客户id: string; 原客户名: string; 姓名: string; 职位: string };
 type 人格 = { name: string; position: string };
 
-export function 换公司按钮({ 原客户id, 原客户名, 号, 带 }: { 原客户id: string; 原客户名: string; 号: { 类型: string; 值: string }; 带: (人: 带的人) => void }) {
+export function Change换公司按钮({ 原客户id, 原客户名, 号, 带 }: { 原客户id: string; 原客户名: string; 号: { 类型: string; 值: string }; 带: (人: 带的人) => void }) {
   const 视图中 = useViewAs();
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
@@ -40,7 +40,7 @@ export function 换公司按钮({ 原客户id, 原客户名, 号, 带 }: { 原�
 }
 
 /** 键 = 当前号码（类型 + 号）；写人 = 改稿里的联系人那一段 */
-export function use换公司(键: string, 写人: (变: <T extends 人格>(人: T) => T) => void) {
+export function useMove换公司(键: string, 写人: (变: <T extends 人格>(人: T) => T) => void) {
   const [存, set存] = useState<(带的人 & { 键: string }) | null>(null);
   const 带人 = 存?.键 === 键 ? 存 : null;
   const 撤 = () => {
