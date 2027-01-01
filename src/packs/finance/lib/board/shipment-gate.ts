@@ -48,6 +48,7 @@ export const 备货位 = { phase: "订单", node: "生产备货" };
 export const 发货停了 = (p: { phase: string; result: string | null }): boolean => p.phase !== "订单" || (!!p.result && !是交付(p.result));
 
 export const 过了备货 = (p: 位) => 节点序号(p, 企业版字典) > 节点序号(备货位, 企业版字典);
+export const 过了运输 = (p: 位) => 节点序号(p, 企业版字典) > 节点序号({ phase: "订单", node: "物流运输" }, 企业版字典);
 
 const 放过的 = ["已放行", "已安排", "已发货", "已签收"];
 export const 放过了 = (status: string): boolean => 放过的.includes(status);

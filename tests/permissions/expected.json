@@ -458,6 +458,7 @@
     "动作 packs/finance/ui/projects/id/finance/shipment-actions.ts#放行摆数动作": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许","注":"非财务调得通但只回空，不下发任何金额，钉在 tests/ent-finance-shipment.test.ts"},
     "动作 packs/finance/ui/projects/id/finance/shipment-actions.ts#点已发货动作": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 packs/finance/ui/projects/id/finance/shipment-actions.ts#签收动作": {"未登录":"401","销售":"允许","市场":"403","经理":"403","老板":"403"},
+    "动作 packs/finance/ui/projects/id/finance/shipment-actions.ts#撤销已签收动作": {"未登录":"401","销售":"允许","市场":"403","经理":"403","老板":"403"},
     "动作 packs/finance/ui/projects/id/finance/shipment-actions.ts#请代办动作": {"未登录":"401","销售":"允许","市场":"403","经理":"403","老板":"403"},
     "动作 packs/finance/ui/projects/id/finance/shipment-actions.ts#财务撤回放行动作": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 packs/finance/ui/projects/id/finance/shipment-actions.ts#货已备好动作": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},

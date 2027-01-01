@@ -11,7 +11,7 @@ const plugin: Plugin = { name: "stub", setup(b) {
   stub(/^next\/navigation$/, "const r={refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}};export const useRouter=()=>r;export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/\.css$/, "");
   stub(/shipment-actions$/, 记("点已发货动作", "{ok:true}") + 记("撤销已发货动作", "window.__回||{ok:true}") + 记("客户退回动作", "{ok:true}") + 记("改备货状态动作", "window.__回||{ok:true}")
-    + "const f=async()=>({ok:true});export const 改完再提动作=f,撤销备好动作=f,货已备好动作=f,安排发车动作=f,只存货动作=f,需要发货动作=f,改发货申请动作=f,再提发货动作=f,撤回发货动作=f,财务撤回放行动作=f,取消发货动作=f,请代办动作=f,填自提时间动作=f,签收动作=f,开通前已发货动作=f,退回开通前已发货动作=f,放行摆数动作=f,放行发货动作=f;");
+    + "const f=async()=>({ok:true});export const 改完再提动作=f,撤销备好动作=f,货已备好动作=f,安排发车动作=f,只存货动作=f,需要发货动作=f,改发货申请动作=f,再提发货动作=f,撤回发货动作=f,财务撤回放行动作=f,取消发货动作=f,请代办动作=f,填自提时间动作=f,签收动作=f,撤销已签收动作=f,开通前已发货动作=f,退回开通前已发货动作=f,放行摆数动作=f,放行发货动作=f;");
   b.onLoad({ filter: /.*/, namespace: "fx" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

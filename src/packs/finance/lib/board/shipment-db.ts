@@ -38,6 +38,7 @@ import { 发货表, 原状态, 放行结论们, type 发货收, type 发货动�
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 读点前, 记点前 } from "@/packs/finance/lib/board/shipment-ready-before";
 import { 读发前, 写并记发前 } from "@/packs/finance/lib/board/shipment-ship-before";
+import { 签收写物流, 记签前 } from "@/packs/finance/lib/board/shipment-sign-before";
 import { 放行后改收件, 撤回发货, 财务撤回放行, 取消发货 } from "@/packs/finance/lib/board/shipment-withdraw";
 import { 字, 时间, 规整, type 发货表单 } from "@/packs/finance/lib/board/shipment-form";
 
@@ -255,11 +256,14 @@ export async function 改完再提(me: 发货操作人, shipmentId: string, x: �
 
 /** 撤回、取消共用：按表写单子、退节点，回要通知的人 */
 /** 先签了第一批、后取消第二批：剩下的都签收了，项目这时才记「已签收」。只动还停在运输中的，手改过的不碰 */
-export async function 补记签收(tx: 事务, projectId: string): Promise<boolean> {
-  const 单们 = await tx.entShipment.findMany({ where: { projectId, status: { not: "已取消" }, returnedAt: null }, select: { status: true } });
+export async function 补记签收(tx: 事务, me: 发货操作人, projectId: string): Promise<boolean> {
+  const 单们 = await tx.entShipment.findMany({ where: { projectId, status: { not: "已取消" }, returnedAt: null }, select: { id: true, status: true, signedAt: true }, orderBy: { signedAt: "desc" } });
   if (!单们.length || 单们.some((x) => x.status !== "已签收")) return false;
   const 运输中 = [...(await 运输中物流状态(tx)).名们], 已签收名 = (await 已签收物流状态(tx)).现名;
+  const 原 = (await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: projectId }, select: { logisticsStatus: true } }))).logisticsStatus;
   const r = await 分段写(运输中, (段) => 改项目们("财务", tx, { id: projectId, logisticsStatus: { in: 段 } }, { logisticsStatus: 已签收名 }));
+  const 末 = 单们[0];
+  if (r.count && 末.signedAt) await 记签前(tx, me, projectId, { 单号: 末.id, 签于: 末.signedAt.getTime(), 原, 写: 已签收名 });
   return r.count > 0;
 }
 
@@ -307,7 +311,7 @@ export async function 签收(me: 发货操作人, shipmentId: string, 现在: Da
     const 改好 = await 改单(tx, { 动作: "签收", id: 单.id, me, 条件: { returnedAt: null }, data: { signedById: me.id, signedAt: 现在 } });
     if (!改好.ok) return 改好;
     // 还有别的批没签收：项目不算签收完，等最后一批
-    if (!(await tx.entShipment.count({ where: { projectId: p.id, status: 走着, returnedAt: null } }))) await 改项目("财务", tx, p.id, { logisticsStatus: (await 已签收物流状态(tx)).现名 });
+    if (!(await tx.entShipment.count({ where: { projectId: p.id, status: 走着, returnedAt: null } }))) await 签收写物流(tx, me, p.id, 单.id, 现在, (await 已签收物流状态(tx)).现名);
     await 看全部(() => 收起通知("财务", tx, { dedupeKey: { startsWith: `ship-stop:${单.id}:` } }, 现在)); // 取消后说的「货在路上」（T-1880）
     await 记日志(tx, me, p, "点了已签收");
     return { ok: true as const };
