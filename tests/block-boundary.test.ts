@@ -1,6 +1,6 @@
 /**
  * 块和块的界线（解耦，T-1703）：两块代码互相引用，就拆不成能单独装的包。
- * 一块 = src/lib/<目录>、src/app/(app)/<板块>、src/components；lib 下散着的单个文件算「lib/(根)」。
+ * 一块 = src/lib/<目录>、src/app/(app)/<板块>、src/components、src/actions；lib 下散着的单个文件算「lib/(根)」。
  * 拦三件事：① 新冒出一对互相引用的块 ② 已有的一对里，引用少的那个方向又多了 ③ 减少了却没把基线调小（不然以后能悄悄涨回去）。
  * 红了怎么办：把要共用的那段挪到更底下的块，或改成由调用方传进来；不许把基线调大。
  * 调小：BLOCK_BOUNDARY_WRITE=1 跑一次本文件会重写基线，提交前看 diff，只能有变小和删掉的行。
@@ -105,9 +105,9 @@ const 可引装配表的底座 = [
 ];
 const 是装配表 = (到: string) => 装配表们.includes(到) || 装配表们.includes(`${到}.ts`) || 装配表们.includes(`${到}.tsx`);
 
-/** 底座里（不算 src/app、src/components）引了装配表的文件；包里的文件也算，包不许引它 */
+/** 底座里（不算 src/app、src/actions、src/components）引了装配表的文件；包里的文件也算，包不许引它 */
 export function 引装配表的(们: readonly 文件[]): string[] {
-  return [...new Set(引用(们).filter(([路径, 到]) => 是装配表(到) && !/^src\/(app|components)\//.test(路径)).map(([路径]) => 路径))].sort();
+  return [...new Set(引用(们).filter(([路径, 到]) => 是装配表(到) && !/^src\/(app|actions|components)\//.test(路径)).map(([路径]) => 路径))].sort();
 }
 
 /** 装配层以外把登记表再导出去的文件（别人经它绕着拿，上一条就管不住了） */
@@ -128,7 +128,7 @@ export function 再导出登记表的(们: readonly 文件[]): string[] {
 
 type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 
-/** 页面层（src/app、src/components）里能引装配表的文件 */
+/** 页面层（src/app、src/actions、src/components）里能引装配表的文件 */
 const 可引装配表的页面 = [
   "src/app/(app)/customers/CustomerForm.tsx",
   "src/app/(app)/customers/[id]/CustomerDetail.tsx",
@@ -186,7 +186,7 @@ const 可引装配表的页面 = [
   "src/components/FollowAttachments.tsx",
   "src/components/ProposalCard.tsx",
 ];
-const 是页面 = (路径: string) => /^src\/(app|components)\//.test(路径);
+const 是页面 = (路径: string) => /^src\/(app|actions|components)\//.test(路径);
 export function 页面引装配表的(们: readonly 文件[]): string[] {
   return [...new Set(引用(们).filter(([路径, 到]) => 是装配表(到) && 是页面(路径)).map(([路径]) => 路径))].sort();
 }
@@ -215,7 +215,7 @@ export function 越包(们: readonly 文件[], 表: 包表): Record<string, numb
     const 实 = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((e) => 到 + e).find((p) => 有.has(p));
     const 它 = 实 && 归包(实, 表)[0];
     if (!它) continue;
-    const 我 = 归包(路径, 表)[0] ?? (是页面(路径) ? "页面" : "底座"); // 页面：不归任何包的 src/app、src/components
+    const 我 = 归包(路径, 表)[0] ?? (是页面(路径) ? "页面" : "底座"); // 页面：不归任何包的 src/app、src/actions、src/components
     if (我 !== 它) 数.set(`${我} → ${它}`, (数.get(`${我} → ${它}`) ?? 0) + 1);
   }
   return Object.fromEntries([...数].sort(([a], [b]) => (a < b ? -1 : 1)));

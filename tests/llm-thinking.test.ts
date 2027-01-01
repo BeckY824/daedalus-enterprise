@@ -172,7 +172,7 @@ describe("出 JSON 的那几处不许把输出上限压到默认以下（D-063�
         else if (/\.tsx?$/.test(e.name)) 文件们.push(p);
       }
     };
-    走(path.join(根, "app")); 走(path.join(根, "packs"));
+    走(path.join(根, "app")); 走(path.join(根, "packs")); 走(path.join(根, "actions"));
     let 调用数 = 0;
     const 坏的: string[] = [];
     for (const f of 文件们) {

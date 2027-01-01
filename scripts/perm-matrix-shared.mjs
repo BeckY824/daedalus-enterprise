@@ -20,8 +20,8 @@ export function 矩阵相关(root, rel) {
   if (!/^src\/.+\.tsx?$/.test(rel) || rel.includes("/generated/")) return false;
   if (/(^|\/)route\.ts$/.test(rel)) return true;
   const f = path.join(root, rel);
-  // 文件已删（无内容可读）：src/app/ 或 src/lib/ 下任何 .ts/.tsx 被删都算矩阵相关（route.ts 上面已按路径判）；宁多选不漏选
-  if (!fs.existsSync(f)) return /^src\/(app|lib|packs)\//.test(rel);
+  // 文件已删（无内容可读）：src/app/、src/actions/ 或 src/lib/ 下任何 .ts/.tsx 被删都算矩阵相关（route.ts 上面已按路径判）；宁多选不漏选
+  if (!fs.existsSync(f)) return /^src\/(app|actions|lib|packs)\//.test(rel);
   const s = fs.readFileSync(f, "utf8");
   return 是动作文件(s) || (是库文件(rel) && 判断特征.test(s));
 }
