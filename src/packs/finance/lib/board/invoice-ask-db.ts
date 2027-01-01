@@ -27,6 +27,7 @@ import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 还能开of } from "@/packs/finance/lib/board/invoice-room";
 import { 按身份写, 按单办, 接拒 } from "@/packs/finance/lib/board/write";
 import { 应收of, 算一份, 分, 填了合同金额, type 币额, type 到账 } from "@/packs/finance/lib/board/money";
+import { 能核取消 } from "@/packs/finance/lib/board/cancel-pending";
 import { 开票意向们, 订单取消了, type 开票意向, type 开票申请状态 } from "@/lib/project/finance-board/states";
 import { 开票办结, 退回开票办结 } from "@/packs/finance/lib/board/notice-settle-finance";
 import { 停用话, 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
@@ -264,6 +265,8 @@ export type 开票卡数据 = {
   还能开?: { 数: number; 币种: string } | null;
   /** 外贸项目：卡上写一句以 PI 为准 */
   外贸?: boolean;
+  /** 订单取消了、有没作废的票、取消还没核且要财务核（T-1880） */
+  取消后看票?: true;
   抬头们: { name: string; taxNo: string | null; billingInfo: string | null; invoiceKind: string | null; taxRate: number | null }[];
   付款方们: string[];
   申请们: 申请条[];
@@ -304,6 +307,7 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
     const 去重 = 资料.filter((x) => { const k = `${x.kind}\n${x.name}`; if (名们.has(k)) return false; 名们.add(k); return true; });
     return {
       意向, 能改意向: true, 能提: 是负责人(me, p) && 意向 === "要票" && !在途 && !(丢了(项!) && !丢单留了钱(f)), 能撤: 是负责人(me, p), 能退: 财务,
+      ...(订单取消了(项!) && 票.length && (await 能核取消(p.id)) ? { 取消后看票: true as const } : {}),
       没合同: 应 === null, 默认币: 币, 外贸: await 外贸项目(prisma, p.id),
       还能开: 是负责人(me, p) ? await 还能开of(p.id, 单们) : null,
       抬头们: 去重.filter((x) => x.kind === "抬头").map((x) => ({ name: x.name, taxNo: x.taxNo, billingInfo: x.billingInfo, invoiceKind: x.invoiceKind, taxRate: x.taxRate })),
