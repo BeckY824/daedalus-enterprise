@@ -6,6 +6,7 @@ import { Checkbox, Segmented } from "antd";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 短时刻 } from "@/lib/project/time-fields";
 import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core";
+import { 只记话 } from "@/lib/enterprise/no-reach-core";
 import { 请选接通话 } from "@/lib/enterprise/tri-state-attach-type";
 
 const 默认下一步 = "再联系客户";
@@ -93,8 +94,9 @@ export function NoReachField({ 顺 }: { 顺: ReturnType<typeof useNoReach> }) {
       <Checkbox checked={勾} disabled={视图中 || undefined} onChange={(e) => 顺.切(e.target.checked)} className="nr-check">
         没联系上
       </Checkbox>
-      {用满 && <span className="fm-help">已经多给过 {须知.已用} 次半小时，再记也不加</span>}
-      {勾 && !用满 && (
+      {须知.只记 && <span className="fm-help">{只记话}</span>}
+      {!须知.只记 && 用满 && <span className="fm-help">已经多给过 {须知.已用} 次半小时，再记也不加</span>}
+      {!须知.只记 && 勾 && !用满 && (
         <div className="nr-grid">
           <div className="fm-help">附上截图、录音或通话记录，多给半小时{须知.到 ? `，到 ${短时刻(须知.到)}` : ""}；{须知.上限 === 1 ? "只有一次" : `最多 ${须知.上限} 次，已用 ${须知.已用} 次`}</div>
           {!顺.有凭据 && <div className="fm-help" role="status">还没附凭据，保存后不多给时间</div>}

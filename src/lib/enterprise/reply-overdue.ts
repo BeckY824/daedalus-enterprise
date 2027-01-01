@@ -736,7 +736,7 @@ export type 超时时限 = { 种: "超时" | "转走"; 截止: Date | null };
  *     计时起点 = 基准和 接手于（这位负责人接手那一刻）取晚的（同 走一步 新起链）
  *   - 链在走、持有人换了（手动换人还没扫到）：从 接手于 起算
  */
-export async function 超时时限们(们: readonly { id: string; 接手于: Date }[], 现在: Date = new Date(), 收回于们?: Map<string, { 原: Date; 加: Date | null; 续: Date | null }>): Promise<Map<string, 超时时限>> {
+export async function 超时时限们(们: readonly { id: string; 接手于: Date }[], 现在: Date = new Date(), 收回于们?: Map<string, { 原: Date; 加: Date | null; 续: Date | null; 不收回?: true }>): Promise<Map<string, 超时时限>> {
   // 收回于们（T-1815，保存「没联系上」用）：这条链原本几时收回（原）、多给半小时后几时收回（加，null = 现在停着、没有钟点）、那次提醒已经发过的按它算几时收回（续）
   const 结果 = new Map<string, 超时时限>();
   if (!们.length || !有规矩("跟进") || !(await 超时自动转开着())) return 结果;
@@ -774,6 +774,8 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
   }
   for (const p of 行们) {
     const 行 = p.replyOverdue;
+    const 不收回 = !!收回于们 && ((转次数们.get(p.id) ?? 0) >= 自动转上限 || !(await 可转of(org, p)));
+    if (不收回) 收回于们!.set(p.id, { 原: 现在, 加: null, 续: null, 不收回: true });
     const 接手 = 接手of.get(p.id) ?? 现在;
     // E-615：驳回后重新计时：在走的链基准和重计起点对不上 = 下一遍扫会整行重来，这里同口径按新起点算（同 链上的）
     const 新 = 算链基(p, 记录, 导入.has(p.id), org, 生效, 历史);
@@ -784,7 +786,7 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
       const 照常 = 被指定者照常({ 按分配: 新.按分配 }, 起, 行 && !行.stoppedAt && !重来 ? 行.anchorAt : 新.基!);
       const k = 在途算(起, () => 新.按分配 ? 首条口径(钟, p.ownerId, { since: 起, overdueAt: 提醒于, overdue2At: 二提醒于 }) : { since: 起, 休息日照常: false });
       const 加后 = (t: Date) => 加时后收回(p.ownerId, t, { 按分配: 新.按分配, since: 起, 照常 }, 现在, 停起, () => 在途算(起, () => 顺延后收回于(新.按分配, t, 照常, k.休息日照常)));
-      if (收回于们 && (转次数们.get(p.id) ?? 0) < 自动转上限 && (await 可转of(org, p))) { // 不会再收回的（转满、自留）不带，保存时就不多给
+      if (收回于们 && !不收回) { // 不会再收回的（转满、自留）上面已带「不收回」，保存时只记不加
         const 估 = await 停估(p.ownerId, { 按分配: 新.按分配, since: 起, overdueAt: 提醒于, overdue2At: 二提醒于, 夜里照常: 照常 }, "转走");
         const 原 = 估 instanceof Date ? 估 : 在途算(起, () => 新.按分配 ? 首条转出到期({ overdueAt: 提醒于 ?? 首条提醒到期(k.since, k.休息日照常), overdue2At: 二提醒于 }, k.休息日照常) : 超时转出到期(提醒于 ?? 超时提醒到期(起, 照常), 照常));
         收回于们.set(p.id, { 原, 加: await 加后(晚的(原, 现在)), 续: 约?.remindedAt ? await 加后(约.remindedAt) : null });

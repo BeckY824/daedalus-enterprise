@@ -10,7 +10,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 规则开着 } from "./rules";
 import { beijingWallIso } from "@/lib/business-clock";
-import { 顺延判断, 认顺延次数原文, 顺延次数key, type 没联系上须知 } from "./no-reach-core";
+import { 顺延判断, 认顺延次数原文, 顺延次数key, 只记话, type 没联系上须知 } from "./no-reach-core";
 import { 算用掉的, 补凭据分钟 } from "./no-reach";
 import { 接手时刻, 超时时限们, 负责人跟过的 } from "./reply-overdue";
 import { 请选接通话, type 沟通附件 } from "./tri-state-attach-type";
@@ -21,11 +21,10 @@ export type 没联系上入参 = { 没联系上?: boolean; 再联系时间?: str
 export const 不是负责人话 = "你不是这条线索现在的负责人，这次照普通沟通记，不多给时间";
 export const 过了线索话 = "这个项目不在线索阶段了，这次照普通沟通记，不多给时间";
 export const 没在计时话 = "首次跟进现在没有在计时，这次照普通沟通记，不多给时间";
-export const 不会收回话 = "这条线索不会再自动收回，不用多给时间，这次照普通沟通记";
 export const 没凭据话 = "没附截图、录音或通话记录，这次不多给时间，照原来的时间算";
 
 /** 首次跟进还在计时、本人是现负责人、还在线索阶段 = 回收回时刻（原 = 本来几时收回，加 = 多给半小时后，null = 现在停着、没有钟点；续 = 那次提醒已经发过的，按它算几时收回）；不然回为什么不多给。项目读不到 = ""（让保存那边去说） */
-async function 收回时刻或因为(userId: string, projectId: string, 现在: Date): Promise<{ 原: Date; 加: Date | null; 续: Date | null } | string> {
+async function 收回时刻或因为(userId: string, projectId: string, 现在: Date): Promise<{ 原: Date; 加: Date | null; 续: Date | null; 不收回?: true } | string> {
   return 看全部(async () => {
     const p = await prisma.project.findUnique({
       where: { id: projectId },
@@ -35,9 +34,9 @@ async function 收回时刻或因为(userId: string, projectId: string, 现在: 
     if (p.ownerId !== userId) return 不是负责人话;
     if (p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.deletedAt || p.customer.pool) return 过了线索话;
     // 链还没起（第一次提醒以前）也要从接手那刻算，不是从勾的这一刻；查不到接手记录 = 按计时基准
-    const 收 = new Map<string, { 原: Date; 加: Date | null; 续: Date | null }>(), 接手于 = (await 接手时刻(p.id, p.ownerId)) ?? new Date(0);
+    const 收 = new Map<string, { 原: Date; 加: Date | null; 续: Date | null; 不收回?: true }>(), 接手于 = (await 接手时刻(p.id, p.ownerId)) ?? new Date(0);
     if (!(await 超时时限们([{ id: p.id, 接手于 }], 现在, 收)).has(p.id) || (await 负责人跟过的([p])).has(p.id)) return 没在计时话;
-    return 收.get(p.id) ?? 不会收回话;
+    return 收.get(p.id) ?? 没在计时话;
   });
 }
 
@@ -49,7 +48,7 @@ export async function 读没联系上(userId: string, projectId: string, 现在 
   const 行们 = await prisma.entNoReach.findMany({ where: { projectId, ownerId: userId, deferred: true }, select: { followUpId: true, createdAt: true, remindedAt: true } });
   const 已用 = (await 算用掉的(行们, 现在)).length;
   const 上限 = 认顺延次数原文((await prisma.setting.findUnique({ where: { key: 顺延次数key } }))?.value);
-  return { 上限, 已用, 到: 收.加?.toISOString() ?? null };
+  return { 上限, 已用, 到: 收.加?.toISOString() ?? null, ...(收.不收回 ? { 只记: true as const } : {}) };
 }
 
 export async function 备没联系上(x: 没联系上入参 & { userId: string; projectId: string; 附件?: 沟通附件; 录音id?: string | null; 现在?: Date }) {
@@ -74,8 +73,8 @@ export async function 备没联系上(x: 没联系上入参 & { userId: string; 
       const p = await tx.project.findUnique({ where: { id: x.projectId }, select: { ownerId: true } });
       if (p && p.ownerId !== x.userId) { 话 = 不是负责人话; return; }
       let 顺延 = false, 约 = 收.原, 提醒于: Date | null = null;
-      话 = 没凭据话;
-      if (有凭据) {
+      话 = 收.不收回 ? 只记话 : 没凭据话;
+      if (有凭据 && !收.不收回) {
         const 行们 = await tx.entNoReach.findMany({ where: { projectId: x.projectId, ownerId: x.userId, deferred: true }, select: { id: true, followUpId: true, callbackAt: true, createdAt: true, endedAt: true, remindedAt: true }, orderBy: { createdAt: "desc" } });
         // 连点两下、两个标签同时存（几分钟内）：算一次，次数和计时挪到后存的这条上
         const 同一次 = 行们.filter((r) => !r.endedAt && 现在.getTime() - r.createdAt.getTime() <= 补凭据分钟 * 60_000);

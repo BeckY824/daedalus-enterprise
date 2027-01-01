@@ -9,4 +9,7 @@ export function 顺延判断(已顺延: number, 上限: number): { 顺延: true 
 }
 
 /** 记沟通界面摆不摆「没联系上」（服务端给，null = 整个不出）：次数上限、已用、勾了以后最晚几时记（ISO，null = 现在停着、没有钟点） */
-export type 没联系上须知 = { 上限: number; 已用: number; 到: string | null };
+export type 没联系上须知 = { 上限: number; 已用: number; 到: string | null; 只记?: true };
+
+/** 转满、自留这类不会再收回的线索：能勾，只记不加时间（界面和保存后的说明同一句） */
+export const 只记话 = "这条线索不再加时间，只记一笔";
