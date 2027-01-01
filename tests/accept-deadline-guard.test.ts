@@ -47,7 +47,7 @@ function 命中行(源码: string): string[] {
 const 例外: Record<string, [number, string]> = {
   // 和接收时限沾边的合法用处
   "lib/enterprise/no-reach.ts": [3, "补凭据分钟的窗口两处（记录多久内补凭据才算数）；停表结束把 callbackAt / remindedAt 整体后挪停掉的时长一处"],
-  "lib/enterprise/stop-clock-settings.ts": [1, "按人停表的引擎：停表走不满时从前一步重走 首条步分钟，加时后收回 就是调它"],
+  "lib/enterprise/stop-clock-settings.ts": [3, "按人停表的引擎（加时后收回 就是调它）：按分钟往后走一步、停表走不满时重走 首条步分钟、到点可执行 传步长"],
   "lib/enterprise/recording/rec.ts": [1, "录音草稿的 remindedAt：草稿保留几天，和线索无关"],
   // 别的业务的时限，不决定线索几时收回
   "lib/enterprise/follow-attach-del.ts": [1, "沟通附件本人可删窗口"],
@@ -62,7 +62,10 @@ const 例外: Record<string, [number, string]> = {
   "lib/project/process-note.ts": [1, "过程备注本人可改窗口"],
   "lib/shared-ws/dataset.ts": [1, "演示造数"],
   "packs/feishu/lib/feishu-undo-window.ts": [1, "飞书卡片撤销窗口"],
-  // 北京时区换算，结果存成变量后再读，正则排不掉
+  "components/FollowAttachments.tsx": [1, "沟通附件本人可删截止（刚传的还没有服务端截止）"],
+  // 北京时区 / 日界换算，正则排不掉
+  "lib/agent/follow-not-future.ts": [1, "算北京第几天"],
+  "lib/enterprise/pending-claim-remind-core.ts": [1, "待确认提醒的北京日界"],
   "lib/enterprise/credit.ts": [1, "时区换算"],
   "lib/paste-upload.ts": [1, "时区换算"],
   "packs/feishu/lib/feishu-receipt-names.ts": [1, "时区换算"],
