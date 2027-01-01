@@ -5,11 +5,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { 包名 } from "@/lib/pack-slots";
 import { 包表 } from "@/lib/pack-tables";
-import { 停着的 } from "@/lib/packs-off";
+import { 停用话, 停着的 } from "@/lib/packs-off";
 
 export const 停用表 = (包: 包名): readonly string[] => 包表[包].自己的;
 
-export const 停用话 = (包: 包名): string => `『${包}』已停用，以前的数据还能看；续费后接着用`;
+export { 停用话 };
 
 const 写操作 = new Set(["create", "createMany", "createManyAndReturn", "update", "updateMany", "updateManyAndReturn", "upsert", "delete", "deleteMany"]);
 

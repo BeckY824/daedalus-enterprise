@@ -42,3 +42,6 @@ export function 停着的(): ReadonlySet<包名> {
 }
 
 export const 包停了 = (包: 包名): boolean => 停着的().has(包);
+
+/** 停用时界面和服务端报的同一句。放这里：客户端组件能引（packs-paused 带 node:async_hooks） */
+export const 停用话 = (包: 包名): string => `『${包}』已停用，以前的数据还能看；续费后接着用`;

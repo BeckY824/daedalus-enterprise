@@ -1,6 +1,7 @@
 "use client";
 
 import { 页面没装 } from "@/lib/pack-keys";
+import PackPausedBar from "@/components/PackPausedBar";
 import { 记下停用清理 } from "@/lib/enterprise/rec-pending-words";
 import { cloneElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
@@ -758,6 +759,7 @@ export default function AppShell({ user, 项目收藏 = [], 计数 = {}, 要跟,
       */}
       <ListMemory 自然={自然亮} />
       <PageFade 页={底下那页} style={淡样}>
+        <PackPausedBar />
         <槽位 名="main"><我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟到了 ?? 要跟未到}>{children}</要跟Context.Provider></我Provider></槽位>
       </PageFade>
     </ShellFrame>
