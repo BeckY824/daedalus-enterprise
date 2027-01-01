@@ -22,7 +22,7 @@ export type 接入管理 = {
 };
 
 const 记 = (me: SessionUser, entityId: string, summary: string) => recordAudit({ user: me, action: "update", entity: "Setting", entityId, summary });
-async function 是总管理(me: SessionUser) {
+async function 能改接入的(me: SessionUser) {
   const org = await 权限组织(); // 非企业版是 null
   return !!org && 能改后台设置(me, org);
 }
@@ -58,7 +58,7 @@ export async function 撤销我的钥匙(): Promise<结果> {
 /** null = 看的人改不了（只读管理员、普通成员、非企业版），管理块不出现 */
 export async function 查接入管理(): Promise<接入管理 | null> {
   const me = await requireUser();
-  if (!(await 是总管理(me))) return null;
+  if (!(await 能改接入的(me))) return null;
   const 开 = await 读开通();
   const 钥匙 = new Map((await 钥匙们()).map(({ userId, ...k }) => [userId, k]));
   const 人: 接入管理["人"] = [];
@@ -73,7 +73,7 @@ export async function 查接入管理(): Promise<接入管理 | null> {
 /** 三个总管理写动作的门：先认人、再认切换视图 */
 async function 总管理门(): Promise<{ me: SessionUser } | { 拒: { ok: false; error: string } }> {
   const me = await requireUser();
-  if (!(await 是总管理(me))) return { 拒: { ok: false, error: "只有总管理能改外部 AI 工具接入" } };
+  if (!(await 能改接入的(me))) return { 拒: { ok: false, error: "只有总管理能改外部 AI 工具接入" } };
   const 拒 = await 视图外部拒();
   return 拒 ? { 拒 } : { me };
 }

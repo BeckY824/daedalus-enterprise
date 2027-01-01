@@ -2,6 +2,7 @@
  * 客户退回（T-1386-五）：只在发货单上记一笔，单子状态、应收日、到账、业绩、提成都不动。
  * 负责人记（停用时系统管理员代办）；原因给 null = 记错了，去掉
  */
+import { 读人员 } from "@/lib/pack-read";
 import { 是系统管理员, 能编辑项目 } from "@/lib/enterprise/permissions";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 包库带原始 } from "@/lib/pack-db";
@@ -20,7 +21,7 @@ export async function 客户退回(me: 发货操作人, shipmentId: string, 原�
   const 头 = await 单开头(me, shipmentId);
   if (!头.ok) return 头;
   const { 单, p, org } = 头;
-  const 代 = !!org && 是系统管理员(me, org) && !(await prisma.user.count({ where: { id: p.ownerId, active: true } }));
+  const 代 = !!org && 是系统管理员(me, org) && !(await 读人员("财务").user.count({ where: { id: p.ownerId, active: true } }));
   if (!(me.id === p.ownerId && 能编辑项目(me, p, org)) && !代) return 拒(发货话.只负责人);
   const 去掉 = 原因 === null;
   const 因 = typeof 原因 === "string" ? 原因.trim().slice(0, 200) : "";

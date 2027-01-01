@@ -61,7 +61,7 @@ export class 一轮 {
       return notify(人们, n);
     }
     // 调用方自己说了只记站内：只记，不进汇总、飞书不推
-    if (n.不推飞书) return notify(人们, n);
+    if (n.不推飞书 || n.早上再推) return notify(人们, n); // 夜里先不推的不进这一轮汇总，早上补推
     let 数 = 0;
     for (const u of new Set(人们.filter((x): x is string => typeof x === "string" && x !== ""))) {
       const ids: string[] = [];

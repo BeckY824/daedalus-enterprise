@@ -3,6 +3,7 @@
  * 不认聊天里的字、不替人决定改不改：卡上的待办和这位客户唯一能写的进行中项目的下一步是同一件事、日子又不同才记。
  * 记在单独的字段上，人不点就什么都不变。
  */
+import { 读客户 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { getBusiness } from "@/lib/business";
 import { 认改期 } from "@/lib/agent/plan-reschedule";
@@ -35,7 +36,7 @@ export async function 记原有(卡们: Proposal[], x: { 客户id: string; 我id
     if ((await getBusiness()).projectMode !== true) return 净卡;
     const 认 = await 认改期(x.我id, x.客户id);
     if (!认) return 净卡;
-    const 客 = await prisma.customer.findUnique({ where: { id: x.客户id }, select: { name: true, contacts: { select: { name: true } } } });
+    const 客 = await 读客户("飞书").customer.findUnique({ where: { id: x.客户id }, select: { name: true, contacts: { select: { name: true } } } });
     const 名们 = [客?.name ?? "", ...(客?.contacts ?? []).map((c) => c.name)];
     const 原日 = 北京日(认.标.时);
     return 净卡.map((c) => {

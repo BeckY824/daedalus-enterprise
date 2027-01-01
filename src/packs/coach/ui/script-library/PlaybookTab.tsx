@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { App, Button, Input, Select } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
 import SideDrawer from "@/components/kit/SideDrawer";
+import ApproveNote from "@/components/ApproveNote";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useViewAs } from "@/components/ViewAsContext";
@@ -35,6 +36,8 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
   // id null = 新写一条
   const [开, 设开] = useState<{ id: string | null; 改: boolean } | null>(null);
   const [忙, 设忙] = useState(false);
+  /** 通过时附的一句，按版本记：换一条看不串 */
+  const [附言, 设附言] = useState<Record<string, string>>({});
   const 锁 = useRef(false);
   const 改过 = useRef(false);
   const [问后果, 后果框] = useConsequence();
@@ -146,7 +149,8 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
               {是我的 && v.状态 === "待审" && <Button loading={忙} onClick={() => void 做(() => 撤回打法(v.id), "已撤回")}>撤回</Button>}
               {能审 && v.状态 === "待审" && !v.自己写的 && (
                 <>
-                  <Button type="primary" loading={忙} onClick={() => void 做(() => 审过打法(v.id, v.送审于!), "已审过")}>审过</Button>
+                  <Button type="primary" loading={忙} onClick={() => void 做(() => 审过打法(v.id, v.送审于!, 附言[v.id]), "已审过")}>审过</Button>
+                  <ApproveNote 值={附言[v.id] ?? ""} 改={(t) => 设附言((m) => ({ ...m, [v.id]: t }))} 忙={忙} />
                   <Button disabled={忙} onClick={() => 退回(x)}>退回</Button>
                 </>
               )}

@@ -1,4 +1,5 @@
 /** 发货单的通知：发给谁、怎么发（shipment-db.ts 用） */
+import { 查通知, 删通知们 } from "@/lib/pack-write/notice";
 import { 到卡 } from "@/lib/project/proof-card";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
@@ -92,8 +93,8 @@ export async function 告诉退回(我: string, 单: 退回单, p: 项目, 因: 
 export async function 告诉退回记错(我: string, 单: 退回单, p: 项目, 记于: Date, 现在: Date) {
   try {
     const dedupeKey = 退回键(单, 记于);
-    await prisma.entNotice.deleteMany({ where: { dedupeKey, readAt: null, feishuStatus: { notIn: ["已推", "推送中"] } } });
-    const 看过 = (await prisma.entNotice.findMany({ where: { dedupeKey }, select: { userId: true } })).map((n) => n.userId).filter((id) => id !== 我);
+    await 删通知们("财务", prisma, { dedupeKey, readAt: null, feishuStatus: { notIn: ["已推", "推送中"] } });
+    const 看过 = (await 查通知("财务", prisma, { where: { dedupeKey }, select: { userId: true } })).map((n) => n.userId).filter((id) => id !== 我);
     await 发(p, 看过, { kind: 发货待办通知种类, title: "刚才那条客户退回记错了，不用收货", body: `${发货叫客户(p.customer)}${批叫法(单)}。`, link: "/shipping", key: `ship-return-undone:${单.id}:${现在.getTime()}` });
   } catch (e) { console.warn("[发货] 退回记错的通知没发出：", e); }
 }

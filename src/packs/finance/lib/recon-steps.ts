@@ -4,7 +4,9 @@
  *   - 每步写着「写之前库里该是什么」（期）：比对时读下来的原样，前面几步写过的换成写过的数。和库里不一样 = 有人在页面上改过，以页面为准、不写。
  *   - 快照按组存：金额和它的币种、回款和它的汇率是一组，撤回时整组比、整组还。
  */
-import type { Prisma } from "@/generated/prisma";
+import { 改项目, 改项目们 } from "@/lib/pack-write/project";
+import { 记操作 } from "@/lib/pack-write/notice";
+import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import { parseDateInput } from "@/lib/date-input";
 import type { FxDeps } from "@/lib/fx";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -81,14 +83,14 @@ export type 现状 = { 列: 列值; 项: { id: string; name: string; 在: boolea
 export async function 读现状(tx: 包库型<"财务">, 实: 实体, id: string): Promise<现状 | null> {
   return 看全部(async () => {
     const 行 = 实 === "项目" ? { projectId: id }
-      : 实 === "合同" ? await tx.entProjectContract.findUnique({ where: { id } })
+      : 实 === "合同" ? await 事务里读("财务", "金额", tx).entProjectContract.findUnique({ where: { id } })
       : 实 === "回款" ? await tx.entProjectPayment.findUnique({ where: { id } })
       : await tx.entProjectInvoice.findUnique({ where: { id } });
     if (!行) return null;
-    const p = await tx.project.findUnique({ where: { id: 行.projectId } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: 行.projectId } });
     if (!p) return null;
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id } });
-    const 在 = (await tx.project.count({ where: { AND: [已成交条件, { id: p.id }] } })) === 1;
+    const 在 = (await 事务里读("财务", "项目", tx).project.count({ where: { AND: [已成交条件, { id: p.id }] } })) === 1;
     return {
       列: 实 === "项目" ? { ...化行(p), [合币列]: 可开票币种((await 改写合同列([p], tx))[0]), ...空底价行, ...(c ? 化行(c, 底) : {}) } : 化行(行),
       项: { id: p.id, name: p.name, 在, 已确认: p.settleStatus === 已确认字, 固定: !!c?.fixedAt },
@@ -114,11 +116,11 @@ export function 拆两表(数据: 列值): { 主: Record<string, unknown>; 底�
 /** 撤回时还项目那几列。列名写明（没给的是 undefined = 不动）：project-node-write-guard 要看得出没写节点、结局 */
 export async function 还项目(tx: 包库型<"财务">, id: string, 主: Record<string, unknown>): Promise<void> {
   const 列 = 主 as Prisma.ProjectUncheckedUpdateInput;
-  await tx.project.update({ where: { id }, data: {
+  await 改项目("财务", tx, id, {
     contractAmount: 列.contractAmount, contractCurrency: 列.contractCurrency, brokerFee: 列.brokerFee, invoiceAmountOverride: 列.invoiceAmountOverride, invoicedAmount: 列.invoicedAmount,
     settleAmount: 列.settleAmount, settleCurrency: 列.settleCurrency, settleStatus: 列.settleStatus, settleConfirmedAt: 列.settleConfirmedAt,
     settleSource: 列.settleSource, settleById: 列.settleById, settleAt: 列.settleAt, settleConfirmedById: 列.settleConfirmedById,
-  } });
+  });
 }
 
 // ---------------------------------------------------------------- 排步骤
@@ -231,9 +233,9 @@ export async function 核对改项目钱(me: 操作人, projectId: string, 改: 
   await 视图写拦("Project.settle");
   if (!能填结算(me, await 权限组织())) return { ok: false, error: 不能导入话 };
   return 结算写(() => 查完再写((tx) => 看全部(async () => {
-    const p = await tx.project.findFirst({ where: { AND: [已成交条件, { id: projectId }] }, select: { id: true, name: true, phase: true, node: true, currency: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findFirst({ where: { AND: [已成交条件, { id: projectId }] }, select: { id: true, name: true, phase: true, node: true, currency: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true } });
     if (!p) return { ok: false as const, error: 不在范围话 };
-    if ((改.contractAmount !== undefined || 改.contractCurrency !== undefined) && 多合同开着() && (await tx.entProjectContract.count({ where: { projectId: p.id } }))) return { ok: false as const, error: 去合同明细话 };
+    if ((改.contractAmount !== undefined || 改.contractCurrency !== undefined) && 多合同开着() && (await 事务里读("财务", "金额", tx).entProjectContract.count({ where: { projectId: p.id } }))) return { ok: false as const, error: 去合同明细话 };
     const 好 = 项目成交钱改成(改, p);
     if (!好.ok) return 好;
     const 挡改 = 项目钱要走改合同(p, 好.值, 改.contractAmount !== undefined || 改.contractCurrency !== undefined);
@@ -243,14 +245,14 @@ export async function 核对改项目钱(me: 操作人, projectId: string, 改: 
     // 改合同金额同样和建议成交价比（T-1056，关着时 查低价 直接放行）
     const 低 = 后.contractAmount != null && 后.contractAmount > 0 && (前.contractAmount !== 后.contractAmount || 前.contractCurrency !== 后.contractCurrency) ? await 查低价(tx, p.id, 单笔(后.contractAmount, 后.contractCurrency || p.currency), (前.contractAmount ?? 0) > 0 ? 单笔(前.contractAmount, 前.contractCurrency || p.currency) : null) : null;
     if (低) return { ok: false as const, error: 低 };
-    const 赢 = await tx.project.updateMany({ where: { id: p.id, ...前 }, data: { contractAmount: 后.contractAmount, contractCurrency: 后.contractCurrency, brokerFee: 后.brokerFee } });
+    const 赢 = await 改项目们("财务", tx, { id: p.id, ...前 }, { contractAmount: 后.contractAmount, contractCurrency: 后.contractCurrency, brokerFee: 后.brokerFee });
     if (赢.count !== 1) return { ok: false as const, error: 刚有人改过话 };
     const 字 = (n: number | null, 币: string | null) => (n === null ? "空" : 金额(n, 币 || p.currency));
     const 说 = [
       前.contractAmount !== 后.contractAmount || 前.contractCurrency !== 后.contractCurrency ? `合同金额 ${字(前.contractAmount, 前.contractCurrency)} → ${字(后.contractAmount, 后.contractCurrency)}` : "",
       前.brokerFee !== 后.brokerFee ? `居间费 ${字(前.brokerFee, 前.contractCurrency)} → ${字(后.brokerFee, 后.contractCurrency)}` : "",
     ].filter(Boolean).join("，");
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-money", entity: "Project", entityId: p.id, summary: `照核对表改了${说}（${p.name}）`, detail: JSON.stringify({ 改前: 前, 改后: 后 }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "recon-money", entity: "Project", entityId: p.id, summary: `照核对表改了${说}（${p.name}）`, detail: JSON.stringify({ 改前: 前, 改后: 后 }) });
     return { ok: true as const };
   })));
 }

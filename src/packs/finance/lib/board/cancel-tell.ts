@@ -1,9 +1,11 @@
 /** 订单取消 / 丢单后告诉该办的人（T-1432）：生产、发运先停；开票比留下的多告诉财务；要退的钱告诉负责人。通知只发站内（飞书单条推送不发） */
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 到卡, 提成落点 } from "@/lib/project/proof-card";
 import { 还没发出 } from "@/lib/project/finance-board/states";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
+import { 发通知, 收起通知, 改一条通知, 查通知, 有通知 } from "@/lib/pack-write/notice";
 import { 指定人们 } from "@/lib/enterprise/finance-people";
 import { 读组织, 读组织于 } from "@/lib/enterprise/org";
 import { notify } from "@/lib/enterprise/notify";
@@ -28,7 +30,7 @@ const prisma = 包库("财务");
 export async function 取消叫停发货(tx: 包库型<"财务">, projectId: string, 原已取消: boolean, 现在: Date = new Date()): Promise<void> {
   if (!财务板块开着()) return;
   await 看全部(async () => {
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true } });
     if (!p || !已取消项目(p)) return;
     const 单们 = await tx.entShipment.findMany({ where: { projectId, status: 还没发出 }, select: { id: true } });
     if (!单们.length) return;
@@ -38,16 +40,13 @@ export async function 取消叫停发货(tx: 包库型<"财务">, projectId: str
     const title = 通知文字打码(`项目「${p.name}」取消了，先停下，不用再备货、叫车`);
     for (const { id } of 单们) {
       const 本单 = { AND: [{ dedupeKey: { startsWith: "ship-" } }, { dedupeKey: { contains: `:${id}` } }] };
-      if (原已取消 && (await tx.entNotice.findFirst({ where: { dedupeKey: { startsWith: `ship-stop:${id}:` } }, select: { id: true } }))) continue;
-      const 收过 = await 分段查(岗, (段) => tx.entNotice.findMany({ where: { userId: { in: 段 }, ...本单 }, select: { userId: true }, distinct: ["userId"] }));
-      await tx.entNotice.updateMany({ where: { ...本单, readAt: null }, data: { readAt: 现在 } });
-      const 在职 = await 分段查(收过.map((x) => x.userId), (段) => tx.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }));
+      if (原已取消 && (await 有通知("财务", tx, { dedupeKey: { startsWith: `ship-stop:${id}:` } }))) continue;
+      const 收过 = await 分段查(岗, (段) => 查通知("财务", tx, { where: { userId: { in: 段 }, ...本单 }, select: { userId: true }, distinct: ["userId"] }));
+      await 收起通知("财务", tx, 本单, 现在);
+      const 在职 = await 分段查(收过.map((x) => x.userId), (段) => 事务里读("财务", "人员", tx).user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }));
       const dedupeKey = `ship-stop:${id}:${现在.getTime()}`;
       for (const { id: userId } of 在职) {
-        await tx.entNotice.upsert({
-          where: { userId_dedupeKey: { userId, dedupeKey } }, update: {}, select: { id: true },
-          create: { userId, dedupeKey, kind: 发货待办通知种类, title, body: "", link: "/shipping", feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
-        });
+        await 发通知("财务", tx, { userId, dedupeKey, kind: 发货待办通知种类, title, body: "", link: "/shipping", feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 });
       }
     }
   });
@@ -60,7 +59,7 @@ export async function 取消前提成(tx: 包库型<"财务">, projectId: string
   if (!财务板块开着()) return { 算定于: null, 线下结清于: null };
   return 看全部(async () => ({
     算定于: (await tx.entCommission.findUnique({ where: { projectId }, select: { fixedAt: true } }))?.fixedAt ?? null,
-    线下结清于: (await tx.project.findUnique({ where: { id: projectId }, select: { commissionOfflineSettledAt: true } }))?.commissionOfflineSettledAt ?? null,
+    线下结清于: (await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { commissionOfflineSettledAt: true } }))?.commissionOfflineSettledAt ?? null,
   }));
 }
 
@@ -71,21 +70,18 @@ export async function 取消前提成(tx: 包库型<"财务">, projectId: string
 export async function 取消提醒提成(tx: 包库型<"财务">, projectId: string, 原结局: string | null, 前: 提成前, 现在: Date = new Date()): Promise<void> {
   if (!财务板块开着()) return;
   await 看全部(async () => {
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true } });
     if (!p) return;
     const 头 = `commission-cancel:${projectId}:`;
-    if (!已取消项目(p)) { await tx.entNotice.updateMany({ where: { dedupeKey: { startsWith: 头 }, readAt: null }, data: { readAt: 现在 } }); return; }
+    if (!已取消项目(p)) { await 收起通知("财务", tx, { dedupeKey: { startsWith: 头 } }, 现在); return; }
     if (!前.算定于 && !前.线下结清于) return;
-    if (原结局 && (await tx.entNotice.findFirst({ where: { dedupeKey: { startsWith: 头 } }, select: { id: true } }))) return;
+    if (原结局 && (await 有通知("财务", tx, { dedupeKey: { startsWith: 头 } }))) return;
     const org = await 读组织于(tx);
     const 财 = await 财务收件于(tx, org, (await 财务名单们(tx, org)).map((u) => u.id), projectId, 现在);
     const title = 通知文字打码(`项目「${p.name}」取消了，${前.线下结清于 ? "提成已在线下结清，请处理" : "提成已经算定；如果已经发过，请处理"}`);
     const dedupeKey = `${头}${现在.getTime()}`;
     for (const userId of 财) {
-      await tx.entNotice.upsert({
-        where: { userId_dedupeKey: { userId, dedupeKey } }, update: {}, select: { id: true },
-        create: { userId, dedupeKey, kind: "财务待办", title, body: "", link: 到卡(projectId, 提成落点), feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
-      });
+      await 发通知("财务", tx, { userId, dedupeKey, kind: "财务待办", title, body: "", link: 到卡(projectId, 提成落点), feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 });
     }
   });
 }
@@ -123,7 +119,7 @@ export async function 取消后对一下(projectId: string, 现在: Date = new D
   if (!财务板块开着()) return;
   try {
     await 看全部(async () => {
-      const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, deletedAt: true, result: true, exceptionCategoryId: true } });
+      const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, deletedAt: true, result: true, exceptionCategoryId: true } });
       const f = await prisma.entProjectFinance.findUnique({ where: { projectId }, select: { platformOrder: true, cancelStatus: true, cancelKeepAmount: true, cancelKeepCurrency: true, cancelAt: true } });
       if (!p || p.deletedAt || !已取消项目(p) || f?.cancelStatus !== "已核") return;
       if (f.cancelKeepAmount == null) { await 旧的标读(`cancel-invoice:${projectId}:`, [], 现在); await 旧的标读(`cancel-refund:${projectId}:`, [], 现在); return; }
@@ -164,7 +160,7 @@ export async function 取消后对一下(projectId: string, 现在: Date = new D
 /** 这一类里和现在的差额对不上的，标已读 */
 async function 旧的标读(头: string, 现: string[], 现在: Date): Promise<void> {
   const 现有 = new Set(现); // 现 可能过 999 个，取出来在内存里剔
-  const 旧 = (await prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: 头 }, NOT: { dedupeKey: { contains: ":过:" } } }, select: { id: true, dedupeKey: true, readAt: true } })).filter((x) => !现有.has(x.dedupeKey!));
+  const 旧 = (await 查通知("财务", prisma, { where: { dedupeKey: { startsWith: 头 }, NOT: { dedupeKey: { contains: ":过:" } } }, select: { id: true, dedupeKey: true, readAt: true } })).filter((x) => !现有.has(x.dedupeKey!));
   // 键让出来：差额再回到这个数时能重新发
-  for (const x of 旧) await prisma.entNotice.update({ where: { id: x.id }, data: { dedupeKey: `${x.dedupeKey}:过:${x.id}`, readAt: x.readAt ?? 现在 } });
+  for (const x of 旧) await 改一条通知("财务", prisma, x.id, { dedupeKey: `${x.dedupeKey}:过:${x.id}`, readAt: x.readAt ?? 现在 });
 }

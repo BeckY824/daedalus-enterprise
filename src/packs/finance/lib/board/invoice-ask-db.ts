@@ -3,6 +3,8 @@
  * 负责人改意向、提申请、撤回；财务改意向、退回；录发票时对上申请（proof-db 建发票）→ 已开，发票作废 → 回到待开。税点只记下来，不进提成。
  * 总开关关着：一次不查、一次不写。通知不带金额。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 事务里读, 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 到卡, 发票卡落点, 开票申请落点 } from "@/lib/project/proof-card";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
@@ -14,6 +16,8 @@ import { 能办 } from "@/lib/enterprise/finance-people";
 import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
+import { 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -53,7 +57,7 @@ type 项目 = { id: string; name: string; ownerId: string; pooledAt: Date | null
 
 const 是负责人 = (me: 谁, p: 项目) => p.ownerId === me.id && !p.pooledAt;
 const 读项目 = (projectId: unknown) =>
-  看全部(() => prisma.project.findFirst({ where: { id: String(projectId ?? ""), deletedAt: null }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true } }));
+  看全部(() => 读项目表("财务").project.findFirst({ where: { id: String(projectId ?? ""), deletedAt: null }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true } }));
 
 /** 关着返回拒绝话；财务（含系统管理员）的写走 按身份写，负责人走平时的写权限 */
 async function 开头(me: 操作人, projectId: unknown) {
@@ -67,7 +71,7 @@ async function 开头(me: 操作人, projectId: unknown) {
 }
 
 const 记日志 = (tx: Pick<包库型<"财务">, "auditLog">, me: 操作人, p: { id: string; name: string }, action: string, 摘要: string) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）` } });
+  记操作("财务", tx, { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）` });
 
 export async function 存开票意向(me: 操作人, projectId: string, 意向: unknown, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 开头(me, projectId);
@@ -121,7 +125,7 @@ export async function 提开票申请(me: 操作人, projectId: string, x: 申�
   const [title, 付款方] = 认.值, 值 = { ...判.值, title };
   const r = await 头.写(() => prisma.$transaction(async (tx) => {
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true, cancelStatus: true, cancelKeepAmount: true } });
-    const 项 = await tx.project.findUnique({ where: { id: p.id }, select: { result: true } });
+    const 项 = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: p.id }, select: { result: true } });
     if (项 && 丢了(项) && !丢单留了钱(f)) return 拒(丢单不开话);
     if (f?.invoiceWish !== "要票") return 拒(只要票话);
     if (await tx.entInvoiceRequest.count({ where: { projectId: p.id, status: "待开" } })) return 拒(已有在途话);
@@ -190,7 +194,7 @@ export async function 退回开票申请(me: 操作人, requestId: string, 原�
   }));
   if (r.ok) {
     await 开票办结(单.id);
-    const 主在职 = !p.ownerId || !!(await prisma.user.findUnique({ where: { id: p.ownerId }, select: { active: true } }))?.active;
+    const 主在职 = !p.ownerId || !!(await 读人员("财务").user.findUnique({ where: { id: p.ownerId }, select: { active: true } }))?.active;
     await 发项目通知(p, [单.byUserId, p.ownerId], { kind: "财务待办", title: `项目「${p.name}」的开票申请被退回`, body: 主在职 ? `原因：${reason}` : `原因：${reason}\n负责人已停用，要由上级先把项目转给在职同事，接手的人改好重提`, link: 到卡(p.id, 开票申请落点), key: `invoice-ask-return:${单.id}` });
   }
   return r;
@@ -219,7 +223,7 @@ export async function 退回待开(tx: 事务, projectId: string, invoiceId: str
   if (!单们.length) return null;
   const f = await tx.entProjectFinance.findUnique({ where: { projectId }, select: { invoiceWish: true, cancelStatus: true, cancelKeepAmount: true } });
   if (f?.invoiceWish !== "要票") return 不要票了话;
-  const 项 = await tx.project.findUnique({ where: { id: projectId }, select: { result: true } });
+  const 项 = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { result: true } });
   if (项 && 丢了(项) && !丢单留了钱(f)) return 丢单不退回话; // 丢了的单不再催财务开（T-1411）
   if (await tx.entInvoiceRequest.count({ where: { projectId, status: "待开" } })) return 已有新申请话;
   回来了.push(...单们.filter((x) => x.projectId === projectId).map((x) => x.id));
@@ -227,13 +231,13 @@ export async function 退回待开(tx: 事务, projectId: string, invoiceId: str
   return null;
 }
 
-export async function 通知开好了(askId: string) {
+export async function 通知开好了(askId: string, 附言 = "") {
   await 开票办结(askId); // 走到这里 = 票开好了，开票待办办结
   const 单 = await 看全部(() => prisma.entInvoiceRequest.findUnique({ where: { id: askId }, select: { byUserId: true, invoiceId: true, project: { select: { id: true, name: true, ownerId: true } } } }));
   if (!单) return;
   // 停用了的申请人不发；他就是现负责人时留着，发项目通知 会改发他的上级
   const 提的人 = 单.byUserId === 单.project.ownerId || !(await 停用话(单.byUserId)) ? 单.byUserId : null;
-  await 发项目通知(单.project, [提的人, 单.project.ownerId], { kind: "财务待办", title: `项目「${单.project.name}」的发票开好了`, body: "请到项目页查看。", link: 到卡(单.project.id, 发票卡落点), key: `invoice-ask-done:${单.invoiceId}` });
+  await 发项目通知(单.project, [提的人, 单.project.ownerId], { kind: "财务待办", title: `项目「${单.project.name}」的发票开好了`, body: `请到项目页查看。${附言尾(通知文字打码(附言))}`, link: 到卡(单.project.id, 发票卡落点), key: `invoice-ask-done:${单.invoiceId}` });
 }
 
 /** 告诉过「开好了」的那张又被作废了：再告诉一声（T-1543）。分给几单的每单各说各的 */
@@ -274,8 +278,8 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
   return 看全部(async () => {
     const [f, 项, 合同们, 单们, 资料, 票, 收] = await Promise.all([
       prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true, cancelStatus: true, cancelKeepAmount: true } }),
-      prisma.project.findUnique({ where: { id: p.id }, select: { result: true, currency: true, ...合同格列 } }),
-      prisma.entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } }),
+      读项目表("财务").project.findUnique({ where: { id: p.id }, select: { result: true, currency: true, ...合同格列 } }),
+      事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } }),
       prisma.entInvoiceRequest.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
       prisma.entCustomerBilling.findMany({ where: { customerId: p.customerId }, orderBy: [{ lastUsedAt: "desc" }] }),
       prisma.entProjectInvoice.findMany({ where: { projectId: p.id, voidedAt: null }, select: { id: true, amount: true, currency: true } }),
@@ -329,7 +333,7 @@ export async function 读待开申请们(me: 谁): Promise<待开行[] | null> {
       include: { project: { select: { name: true, customer: { select: 显名列 } } } },
     });
     const [人们, 已开们] = await Promise.all([
-      分段查(单们.map((x) => x.byUserId), (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
+      分段查(单们.map((x) => x.byUserId), (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
       分段查(单们.map((x) => x.projectId), (段) => prisma.entInvoiceRequest.findMany({ where: { projectId: { in: 段 }, status: "已开", invoiceId: { not: null } }, select: { projectId: true, invoiceId: true } })),
     ]);
     const 废票 = await 分段查(已开们.map((x) => x.invoiceId!), (段) => prisma.entProjectInvoice.findMany({ where: { id: { in: 段 }, voidedAt: { not: null } }, select: { id: true, voidedAt: true } }));

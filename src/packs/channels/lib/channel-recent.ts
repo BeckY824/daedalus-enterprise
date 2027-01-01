@@ -3,11 +3,9 @@
  * 数据 = 这个人名下最近的项目来源（Project.channelId，我创建的）和客户来源（Customer.channelId，我负责的），
  * 各取最近 30 条、按时间合在一起、去重取前 3。只在打开新建客户 / 新建项目时算一次，不进列表每行。
  */
-import { 包库 } from "@/lib/pack-db";
-import { 读客户 } from "@/lib/pack-read";
+import { 读客户, 读项目 } from "@/lib/pack-read";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
 
-const prisma = 包库("渠道");
 
 export const 常用条数 = 3;
 
@@ -46,7 +44,7 @@ export function 我的最近用过(userId: string): Promise<最近用过> {
 }
 async function 算最近用过(userId: string): Promise<最近用过> {
   const [项目们, 客户们] = await Promise.all([
-    prisma.project.findMany({ where: { creatorId: userId, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 30, select: { channelId: true, bizLine: true, createdAt: true } }),
+    读项目("渠道").project.findMany({ where: { creatorId: userId, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 30, select: { channelId: true, bizLine: true, createdAt: true } }),
     读客户("渠道").customer.findMany({ where: { salesOwnerId: userId, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 30, select: { channelId: true, addrCountry: true, bizLine: true, createdAt: true } }),
   ]);
   const 合 = [

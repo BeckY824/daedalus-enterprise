@@ -1,6 +1,7 @@
 import { 新功能开着, 能力有效 } from "@/lib/capability";
 import { 能力键前缀, 解析能力值 } from "@/lib/capability-store";
 import { 结算开着 } from "../settle-switch";
+import { 包没装 } from "@/lib/packs-off";
 
 export const 财务板块键 = "finance-board";
 
@@ -9,7 +10,7 @@ export const 财务板块键 = "finance-board";
  * 关着：12 张新表、Attachment / EntProjectInvoice / EntProjectPayment 新加的列整套不读不写，指定人名单也不认，行为和改前一样。
  * 不带着「财务确认」「发票识别」：那两个开关各管各的，要用到它们的地方自己再判。不看日期。
  */
-export const 财务板块开着 = (): boolean => 结算开着() && 新功能开着(财务板块键);
+export const 财务板块开着 = (): boolean => !包没装("财务") && 结算开着() && 新功能开着(财务板块键);
 
 type 设置库 = { setting: { findMany(a: { where: { OR: { key: string }[] }; select: { key: true; value: true } }): PromiseLike<{ key: string; value: string }[]> } };
 /**

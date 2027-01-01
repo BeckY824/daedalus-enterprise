@@ -2,6 +2,7 @@
  * 对账导入照记的红字（T-1396）：页面上录红字、作废原票前会问一句，导入直接照记，所以在导入结果里把「原票已作废」的那几张红字列出来。
  * 按读结果时的发票现状算，只给订单名和发票号码；不落批次表。
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -41,7 +42,7 @@ export async function 照记的红字(批次Id: string, 步们: 步[]): Promise<
       }
     }
     if (!红们.size) return [];
-    const 单们 = await 分段查([...new Set([...红们.values()].map((x) => x.projectId))], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, pooledAt: true, customer: { select: { pool: { select: { customerId: true } } } } } }));
+    const 单们 = await 分段查([...new Set([...红们.values()].map((x) => x.projectId))], (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, pooledAt: true, customer: { select: { pool: { select: { customerId: true } } } } } }));
     const 名们 = new Map(单们.map((p) => [p.id, 单名(p)]));
     return [...红们.values()].map((x) => ({ 订单: 名们.get(x.projectId) ?? "认不出的订单", 号码: x.号码 })).sort((a, b) => a.号码.localeCompare(b.号码));
   });

@@ -75,6 +75,7 @@ const 不用进容器: Record<string, string> = {
   ENT_TENCENT_ASR_ENGINE_8K: "8k 录音用的腾讯云引擎名覆盖，不设 = 8k_zh_large；企业版按需写在服务器的 .secret-env 里，不经 compose（lib/enterprise/asr/tencent.ts）",
   ENT_TENCENT_ASR_ENGINE_16K: "16k 录音用的腾讯云引擎名覆盖，不设 = 16k_zh_en_2.0；企业版按需写在服务器的 .secret-env 里，不经 compose（lib/enterprise/asr/tencent.ts）",
   CRM_PACKS_OFF: "装机清单：写哪几个功能包没装，不设 = 全装（lib/packs-off.ts）；只在企业版生效，按家写在私有部署服务器的 .env 里，不经 compose",
+  CRM_PACKS_PAUSED: "停付费清单：写哪几个功能包停用，不设 = 都在用（lib/packs-off.ts）；同上，按家写在私有部署服务器的 .env 里，不经 compose",
   CRM_TELEMETRY: "企业版运行记录（页面报错、慢请求落盘）的关闭开关：企业版默认开，设成 0 才关；根目录各 compose 不开企业版、读了也不起作用（lib/telemetry/store.ts）",
   CRM_TELEMETRY_DIR: "企业版运行记录的落盘目录，不设就放库文件旁边的 telemetry/（跟着数据卷走）；只在要另指位置时配（lib/telemetry/store.ts）",
   CRM_TELEMETRY_SLOW_MS: "企业版运行记录里「慢请求」的门槛，默认 500 毫秒；只在排查时调（lib/telemetry/server.ts）",

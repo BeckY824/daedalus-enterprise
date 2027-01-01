@@ -5,6 +5,7 @@
  * 项目清单存在卡片态里，回调只带序号；点的时候服务端重核（客户没变、没过期、项目仍属这位客户且我仍能记，最后一步在 saveFollowUp 里再核）。
  * 不看真实今天：现在由调用方传。
  */
+import { 读客户, 读项目 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
 import { 可记沟通项目们, 定沟通挂哪个项目, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
@@ -39,7 +40,7 @@ export async function 飞书记不了话(我: { id: string; role?: string }, 客
   if (定.ok) return "";
   const org = await 权限组织();
   if (只读角色(我, org)) return 只读话of(我, org);
-  if (!(await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true } }))) return 看不到客户话;
+  if (!(await 读客户("飞书").customer.findUnique({ where: { id: 客户id }, select: { id: true } }))) return 看不到客户话;
   return (定.没项目 || 定.error === 沟通都不能记话 ? await 这人公海记沟通话(我, 客户id, true) : null) ?? 定.error;
 }
 
@@ -71,7 +72,7 @@ export async function 判项目(我: SessionUser, 客户id: string, 现在: numb
 
 /** 看得到、不在公海、能给 TA 建项目（同客户页记沟通卡的判法）。只决定出不出链接，建项目时服务端照旧再判 */
 async function 能去建项目(我: SessionUser, 客户id: string): Promise<boolean> {
-  const c = await prisma.customer.findFirst({ where: { id: 客户id }, select: { pool: { select: { customerId: true } } } });
+  const c = await 读客户("飞书").customer.findFirst({ where: { id: 客户id }, select: { pool: { select: { customerId: true } } } });
   if (!c || c.pool) return false;
   const 只读 = (await 同事的客户(整库不限范围("飞书"), 客户id)) && !(await 教练可建项目(整库不限范围("飞书"), 客户id));
   return 能给客户建项目(我, await 权限组织(), 只读);
@@ -108,7 +109,7 @@ export type 项目在推态 = "在推" | "结束" | "公海" | "不在" | "没�
  */
 export async function 查项目在推(项目id: string, 客户id: string): Promise<项目在推态> {
   try {
-    const p = await 看全部(() => prisma.project.findUnique({ where: { id: 项目id }, select: { customerId: true, pooledAt: true, result: true } }));
+    const p = await 看全部(() => 读项目("飞书").project.findUnique({ where: { id: 项目id }, select: { customerId: true, pooledAt: true, result: true } }));
     if (!p || p.customerId !== 客户id) return "不在";
     if (p.pooledAt) return "公海";
     if (p.result) return "结束";

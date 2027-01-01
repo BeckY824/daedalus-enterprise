@@ -4,6 +4,7 @@
  * 查询条件里只认两类（按打不开的项目的别的字段筛，有没有命中本身就会露出那些字段）：定格时间两段都收（问更新时间的也按定格时间收）；带了项目条件时打不开的不给、看得到的按它收。
  * 带了「成员 / 归属人」而且筛的不是本人：两段都不给。比例、设置人、金额等一律不套（套了会漏单）
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 一段, 本人提成说明 } from "@/lib/pack-slots";
 import { 包库不限范围 } from "@/lib/pack-db";
@@ -71,7 +72,7 @@ export async function 打不开的本人提成(userId: string, 看得到提成: 
   // 只因建档看得到的项目，提成、提成分配两张表不出它（tools.ts 创建人钱表），这里也算打不开
   const 仅创 = await 仅创建人ids({ id: userId });
   const 建档查 = [...new Set([...记着的.map((c) => c.projectId), ...看得到提成])];
-  const 只建档 = 仅创.size ? new Set((await 分段查(建档查, (段) => defaultClient.project.findMany({ where: { AND: [{ id: { in: 段 } }, 仅创建人条件({ id: userId }, 仅创)] }, select: { id: true } }))).map((p) => p.id)) : new Set<string>();
+  const 只建档 = 仅创.size ? new Set((await 分段查(建档查, (段) => 读项目("财务", "不限范围").project.findMany({ where: { AND: [{ id: { in: 段 } }, 仅创建人条件({ id: userId }, 仅创)] }, select: { id: true } }))).map((p) => p.id)) : new Set<string>();
   const 看得到 = new Set(看得到提成.filter((id) => !只建档.has(id)));
   // 看得到的按看得到的项目取（分配行一条都没有的负责人单也要算上）：老单没记快照的，照提成卡用现在的分配和组员算
   const 查到 = (await 分段查([...看得到], (段) => defaultClient.entCommission.findMany({ where: { ...固定过, projectId: { in: 段 }, AND: [...项目段, ...时间段] }, select: 列们 })))

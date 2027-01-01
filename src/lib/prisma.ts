@@ -1,5 +1,7 @@
 import { PrismaClient } from "@/generated/prisma";
-import { 加上限定 } from "./team-scope";
+import { 加上限定, 只读错误 } from "./team-scope";
+import { 停着的 } from "./packs-off";
+import { 停用挡 } from "./packs-paused";
 import { 有规矩 } from "@/lib/house-rules";
 import { 单连接, 等锁秒 } from "./sqlite-url";
 import { 日志档, 藏值 } from "./prisma-log-mask";
@@ -12,16 +14,36 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /**
+ * 停付费的包不许写（lib/packs-paused.ts）。和切换视图只读一样拦在 $extends、抛同一类错；但套在最底下这一层：
+ * 限定层包着它，直接拿 defaultClient 写的（教练录音等）也过得着，事务里的 tx 同样带着。启动时没有停用的包就不套。
+ * 裸 SQL 认不出写哪张表、嵌套写只看外层模型名，这两种不拦
+ */
+function 套停用拦(c: PrismaClient): PrismaClient {
+  if (!停着的().size) return c;
+  return c.$extends({
+    query: {
+      $allModels: {
+        async $allOperations({ model, operation, args, query }) {
+          const 话 = 停用挡(model, operation);
+          if (话) throw new 只读错误(话);
+          return query(args);
+        },
+      },
+    },
+  }) as unknown as PrismaClient;
+}
+
+/**
  * 默认库，全程用它。
  */
 const defaultClient =
   globalForPrisma.prisma ??
-  计时(藏值(new PrismaClient({
+  套停用拦(计时(藏值(new PrismaClient({
     // 只开 1 个连接：多个连接在 Linux 上会让交互式事务和别的写库互相卡死（见 lib/sqlite-url）
     datasourceUrl: 单连接(process.env.DATABASE_URL),
     // 报错不带值（客户名、号码、金额）：lib/prisma-log-mask
     log: 日志档(),
-  })), "主", 1);
+  })), "主", 1));
 
 /**
  * SQLite 默认是 delete 日志模式：写入时独占整个库，读操作被阻塞；

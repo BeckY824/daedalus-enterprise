@@ -9,6 +9,7 @@
  * 并发（正式系统 4 个服务进程）：全靠库里条件更新（状态仍是 draft 且草稿还是读到的那份才改），不靠进程内变量；
  * 同一张卡同时在网页被写入 / 飞书被点，只有一边成，另一边回「这张卡已处理过」。
  */
+import { 读客户 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
 import { 候选按钮文们 } from "@/lib/enterprise/customer-candidate-label";
@@ -135,7 +136,7 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
   // 两个字的词：要和客户名 / 简称 / 联系人名全同才算唯一，否则只出候选（不直接出确认卡）
   let 只出候选 = false;
   if (们.length === 1 && [...键].length === 2) {
-    const 同 = await prisma.customer.findFirst({ where: { id: 们[0].id, OR: [{ name: 词.trim() }, { shortName: 词.trim() }, { contacts: { some: { deletedAt: null, name: 词.trim() } } }] }, select: { id: true } }).catch(() => null);
+    const 同 = await 读客户("飞书").customer.findFirst({ where: { id: 们[0].id, OR: [{ name: 词.trim() }, { shortName: 词.trim() }, { contacts: { some: { deletedAt: null, name: 词.trim() } } }] }, select: { id: true } }).catch(() => null);
     只出候选 = !同;
   }
   // 条件更新：状态仍是 draft 且草稿还是读到的那份才改；变了重读重来，最多 3 次，再不成 / 已被处理 = 回「已处理过」

@@ -6,7 +6,7 @@
  *   - 是系统在补，写的人有没有结算权限都一样；留痕写清哪次改动触发的，只写合计，不写底价、各项的值
  *   - 核对表导入（带钩写）里不触发：一单分好几步写，写到一半就固定会拿半新半旧的数，预演也没数进去
  */
-import { 在带钩写里 } from "@/lib/check-then-write";
+import { 在带钩写里 } from "@/lib/check-then-write"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 补固定名下, type 补固定条 } from "@/packs/finance/lib/commission-autofix";
 import { 结算状态值 } from "@/lib/project/order-amount";
@@ -19,7 +19,7 @@ async function 补(tx: 包库型<"财务">, me: 操作人, ownerId: string, 触�
   // 动态引：commission-db → commission-formula-calc → contracts-db → 本文件
   const { 固定实际提成, 事务里负责人的口径 } = await import("@/packs/finance/lib/commission-db");
   if ((await 事务里负责人的口径(tx, ownerId)).口径 !== "公式") return [];
-  const 名 = me.name ?? (await tx.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name;
+  const 名 = me.name ?? (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name;
   return 补固定名下(tx, { id: me.id, name: 名 }, ownerId, (t, id) => 固定实际提成(t, id, 现在), (项目名, 钱) => ({
     summary: `系统补固定（${触发}触发）：项目「${项目名}」按公式的提成已固定：${钱}`, detail: { 触发 },
   }), { settleStatus: 结算状态值.已确认, ...(只这单 ? { id: 只这单 } : {}) });
@@ -29,7 +29,7 @@ async function 补(tx: 包库型<"财务">, me: 操作人, ownerId: string, 触�
 export async function 公式补齐补固定(tx: 包库型<"财务">, me: 操作人, projectId: string, 触发: string, 现在: Date = new Date()): Promise<补固定条[]> {
   if (!每人选口径开着() || 在带钩写里()) return [];
   return 结算写(() => 看全部(async () => {
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { ownerId: true, phase: true, settleStatus: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { ownerId: true, phase: true, settleStatus: true } });
     return p?.ownerId && p.phase === "订单" && p.settleStatus === 结算状态值.已确认 ? 补(tx, me, p.ownerId, 触发, 现在, projectId) : [];
   }));
 }

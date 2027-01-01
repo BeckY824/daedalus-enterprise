@@ -305,7 +305,7 @@ describe("企业版线索有效性验证", () => {
       const a = await 项目();
       await 占额度(a, 乙.id);
       await 判无效(a);
-      await 市场复核(市场, a, false);
+      await 市场复核(市场, a, false, "信息不实");
       expect(await 待补(乙.id)).toBe(1);
       expect(await 本月加额(乙.id)).toBe(0);
       expect(await 配额of(乙.id)).toBe(5);
@@ -314,7 +314,7 @@ describe("企业版线索有效性验证", () => {
       await 判无效(b);
       await 市场复核(市场, b, true);
       await 销售终验(乙, b, false, "坚持");
-      await 总管理终判(总管, b, false);
+      await 总管理终判(总管, b, false, "信息不实");
       expect(await 待补(乙.id)).toBe(2);
       expect(await prisma.entLeadAssign.count({ where: { toUserId: 乙.id, counted: true } })).toBe(2);
     });
@@ -341,7 +341,7 @@ describe("企业版线索有效性验证", () => {
       await 判无效(id);
       expect((await 状态(id))?.pending).toBe("总管理终判");
       expect((await 市场复核(市场, id, false)).ok).toBe(false);
-      expect((await 总管理终判(老板, id, false)).ok).toBe(true);
+      expect((await 总管理终判(老板, id, false, "信息不实")).ok).toBe(true);
       expect((await 现(id)).result).toBe("线索流失");
       expect((await 痕(id)).map((l) => `${l.step}:${l.verdict}`)).toEqual(["销售初判:无效", "总管理终判:无效"]);
     });

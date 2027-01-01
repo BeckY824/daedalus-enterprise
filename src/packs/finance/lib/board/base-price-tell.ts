@@ -1,4 +1,6 @@
 /** 算提成的底价低于参考底价：告诉财务，不拦（T-1434）。事务提交后调，从不抛。两个价都不写进通知；不看「已附同意」（那是给成交价用的） */
+import { 改通知们 } from "@/lib/pack-write/notice";
+import { 读项目 } from "@/lib/pack-read";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -20,7 +22,7 @@ export async function 底价低了告财务(projectId: string, 现在: Date = ne
   if (!财务板块开着() || 静默.getStore()) return;
   try {
     await 看全部(async () => {
-      const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, currency: true, deletedAt: true } });
+      const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { name: true, currency: true, deletedAt: true } });
       if (!p || p.deletedAt) return;
       const c = await prisma.entCommission.findUnique({ where: { projectId }, select: { basePrice: true, basePriceCurrency: true } });
       const f = await prisma.entProjectFinance.findUnique({ where: { projectId }, select: { suggestedPrice: true, suggestedCurrency: true } });
@@ -33,7 +35,7 @@ export async function 底价低了告财务(projectId: string, 现在: Date = ne
         if (数 == null) return;
         if (Math.round(数 * 100) < Math.round(f.suggestedPrice * 100)) key = `${头}${c.basePrice}:${币}:${f.suggestedPrice}:${f.suggestedCurrency}`;
       }
-      await prisma.entNotice.updateMany({ where: { dedupeKey: { startsWith: 头, notIn: [key || ""] }, readAt: null }, data: { readAt: 现在 } });
+      await 改通知们("财务", prisma, { dedupeKey: { startsWith: 头, notIn: [key || ""] }, readAt: null }, { readAt: 现在 });
       if (!key) return;
       const org = await 读组织();
       const 财 = await 财务收件(org, (await 财务名单们(prisma, org)).map((u) => u.id), projectId, 现在);

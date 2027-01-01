@@ -12,6 +12,7 @@
 import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 包库带原始, 包库不限范围 } from "@/lib/pack-db";
+import { 读人员, 读项目 as 读项目表 } from "@/lib/pack-read";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 有规矩 } from "@/lib/house-rules";
@@ -64,7 +65,7 @@ const 判项目 = (p: 项目行): 主题项目 & { id: string } => ({ ...p, 已�
 
 async function 读项目(projectId: string): Promise<项目行 | null> {
   if (typeof projectId !== "string" || !projectId) return null;
-  return defaultClient.project.findUnique({ where: { id: projectId }, select: 项目选 }) as Promise<项目行 | null>;
+  return 读项目表("教练", "不限范围").project.findUnique({ where: { id: projectId }, select: 项目选 }) as Promise<项目行 | null>;
 }
 
 export type 主题人 = { id: string; name: string; 身份: string };
@@ -139,7 +140,7 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
     if (t.closedById) 人id.add(t.closedById);
     for (const r of t.replies) for (const x of [r, ...r.nods, ...r.edits]) 人id.add(x.userId);
   }
-  const 账号们 = await defaultClient.user.findMany({ where: { id: { in: [...人id].filter(Boolean) } }, select: { id: true, name: true, role: true } });
+  const 账号们 = await 读人员("教练", "不限范围").user.findMany({ where: { id: { in: [...人id].filter(Boolean) } }, select: { id: true, name: true, role: true } });
   const 名 = new Map(账号们.map((u) => [u.id, u.name]));
   const 账号 = new Map(账号们.map((u) => [u.id, u.role]));
   const 叫 = (id: string | null | undefined) => (id ? 名.get(id) ?? "已不在的成员" : "—");
@@ -252,7 +253,7 @@ async function 读主题(topicId: string) {
 export async function 过能看项目的收件人(收件人: readonly string[], p: Parameters<typeof 判项目>[0], org: 组织 | null): Promise<string[]> {
   const ids = [...new Set(收件人.filter(Boolean))];
   if (!ids.length) return [];
-  const 们 = await 分段查(ids, (段) => defaultClient.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }));
+  const 们 = await 分段查(ids, (段) => 读人员("教练", "不限范围").user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }));
   const 判 = 判项目(p);
   // 停用下级建的项目离职交接走后，旧上级不再收（T-0643）：逐个带转让痕判；在途（已发出的通知）不追删，交接和发通知同时发生以先提交的为准
   const 出: string[] = [];
@@ -382,7 +383,7 @@ export async function 回复主题(me: 人, topicId: string, body: unknown): Pro
   if (status !== "待回复") await 主题办结(x.t.id, me.id);
   // 负责人回了、发起人已经看不到项目（换了带教教练、停用）：回复照存，告诉他对方收不到（T-1609）
   if (me.id === x.p.ownerId && x.t.authorId !== me.id && !(await 过能看项目的收件人([x.t.authorId], x.p, org)).length) {
-    const 发起人 = await defaultClient.user.findUnique({ where: { id: x.t.authorId }, select: { name: true } });
+    const 发起人 = await 读人员("教练", "不限范围").user.findUnique({ where: { id: x.t.authorId }, select: { name: true } });
     return { ok: true, status, 提示: `发起点评的 ${发起人?.name ?? "已不在的成员"} 已看不到这个项目，收不到这条回复；谈完可以直接关闭` };
   }
   return { ok: true, status };
@@ -537,7 +538,7 @@ export async function 复盘主题of(
   const 总数 = 看得到.length;
   const 页 = 夹页(q.页 ?? 1, 总数, 每页);
   const 这页 = 看得到.slice((页 - 1) * 每页, 页 * 每页);
-  const 账号们 = await defaultClient.user.findMany({ where: { id: { in: [...new Set(这页.map((t) => t.authorId))] } }, select: { id: true, name: true, role: true } });
+  const 账号们 = await 读人员("教练", "不限范围").user.findMany({ where: { id: { in: [...new Set(这页.map((t) => t.authorId))] } }, select: { id: true, name: true, role: true } });
   const 名 = new Map(账号们.map((u) => [u.id, u.name]));
   const 账号 = new Map(账号们.map((u) => [u.id, u.role]));
   // 录音点评发出的主题：销售教练看到的标题号码打码（PR5 审查，同沟通卡）

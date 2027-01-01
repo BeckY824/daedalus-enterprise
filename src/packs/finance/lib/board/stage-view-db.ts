@@ -1,7 +1,8 @@
 /**
  * 付款阶段的多收处理和读取（从 stage-db.ts 分出来）：多收转抵还是退、退款单盖不盖得住、给界面和发货放行读的 付款情况。
  */
-import { 包库, type 包库型 } from "@/lib/pack-db";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -12,8 +13,8 @@ import { 凭证写 } from "@/lib/team-scope";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 按身份写, 看不到项目话, 公海话 } from "@/packs/finance/lib/board/write";
 import { 手续费抵 } from "@/packs/finance/lib/board/bank-fee";
-import { 分, 元, 冲抵, 款齐of, 整单款齐of, 算一份, 原到账编号, 一份多收, 摊到上限, type 到账, type 退款 } from "@/packs/finance/lib/board/money";
-import { 阶段话, 项目列, 读钱, 老单吗, 重算冲抵, 段查, 换段, 段归, 底of, 组键, 调过的组, 分组, 欠着, 结算段, 能改, 换退款, type 钱, type 阶段操作人 } from "@/packs/finance/lib/board/stage-db";
+import { 组键, 分, 元, 冲抵, 款齐of, 整单款齐of, 算一份, 原到账编号, 一份多收, 摊到上限, type 到账, type 退款 } from "@/packs/finance/lib/board/money";
+import { 阶段话, 项目列, 读钱, 老单吗, 重算冲抵, 段查, 换段, 段归, 底of, 调过的组, 分组, 欠着, 结算段, 能改, 换退款, type 钱, type 阶段操作人 } from "@/packs/finance/lib/board/stage-db";
 
 const prisma = 包库("财务");
 
@@ -92,7 +93,7 @@ async function 处理多收(me: 阶段操作人, projectId: string, 币种: stri
   if (!能办("财务", me, org)) return 拒(阶段话.只财务选);
   const id = String(projectId ?? ""), 老 = await 老单吗(id);
   return 按身份写("财务", me, org, () => 凭证写(() => 查完再写(async (tx): Promise<{ ok: true } | 错> => {
-    const p = await tx.project.findUnique({ where: { id }, select: { id: true, name: true, deletedAt: true, pooledAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id }, select: { id: true, name: true, deletedAt: true, pooledAt: true } });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (p.pooledAt) return 拒(公海话);
     const 钱 = await 读钱(tx, id, 老), 多 = 多收of(钱, String(币种));
@@ -101,7 +102,7 @@ async function 处理多收(me: 阶段操作人, projectId: string, 币种: stri
     if ("ok" in 果) return 果;
     await 重算冲抵(tx, id, 老);
     // 日志全员可能看到，不写金额
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "payment-surplus", entity: "Project", entityId: id, at: 现在, summary: `${果.话}（${p.name}）`, detail: JSON.stringify(果.记) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "payment-surplus", entity: "Project", entityId: id, at: 现在, summary: `${果.话}（${p.name}）`, detail: JSON.stringify(果.记) });
     return { ok: true };
   })), [id]);
 }
@@ -145,7 +146,7 @@ export async function 付款情况(me: 谁, projectId: string, 预?: { db: Tx; o
   if (!财务板块开着()) return null;
   const org = 预 ? 预.org : await 权限组织();
   const tx = 预?.db ?? prisma;
-  const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
   if (!p || p.deletedAt || !能改(me, org, p)) return null;
   const 老 = 预 ? 预.老单(p.id) : await 老单吗(p.id);
   const [段们, 钱, 手] = await Promise.all([段查(tx, p.id), 读钱(tx, p.id, 老), tx.entPaymentAlloc.findMany({ where: { projectId: p.id, manual: true } })]);

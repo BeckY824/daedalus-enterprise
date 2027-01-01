@@ -14,7 +14,9 @@
  * | 别的附件改成验收                   | 它比原依据都早：晚于它的挪；对不上凭据的也挪 | 它比原依据都早：晚于它的挪；没记过的记上 |
  * | 人改验收日期                       | 挪                                           | 挪                                       |
  */
-import { 包库, type 包库型 } from "@/lib/pack-db";
+import { 改项目, 改项目们 } from "@/lib/pack-write/project";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { beijingDay } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -39,9 +41,9 @@ const 报告条件 = (projectId: string, 不算?: string) => ({ projectId, tag: 
 
 /** 验收的凭据：没勾也没报告 = null（填过的日期也不算数）。填 = 人填的日期；记到 = 勾的时刻和最早报告里更早的；日们 = 勾的那天和各份报告的那天。不算 = 当这份附件不在 */
 async function 凭据(db: 读口, projectId: string, 不算?: string): Promise<{ 填: Date | null; 记到: Date | null; 日们: Set<string> } | null> {
-  const p = await db.project.findUnique({ where: { id: projectId }, select: { acceptancePassed: true, acceptancePassedAt: true, acceptanceDate: true } });
+  const p = await 事务里读("财务", "项目", db).project.findUnique({ where: { id: projectId }, select: { acceptancePassed: true, acceptancePassedAt: true, acceptanceDate: true } });
   if (!p) return null;
-  const 报告们 = await db.attachment.findMany({ where: 报告条件(projectId, 不算), select: { createdAt: true } });
+  const 报告们 = await 事务里读("财务", "附件", db).attachment.findMany({ where: 报告条件(projectId, 不算), select: { createdAt: true } });
   if (!p.acceptancePassed && !p.acceptancePassedAt && !报告们.length) return null;
   const 时刻们 = [p.acceptancePassedAt, ...报告们.map((x) => x.createdAt)].filter((x): x is Date => !!x).sort((a, b) => a.getTime() - b.getTime());
   return { 填: p.acceptanceDate, 记到: 时刻们[0] ?? null, 日们: new Set(时刻们.map((x) => beijingDay(x))) };
@@ -77,7 +79,7 @@ export async function 验收勾选事件在(tx: 包库型<"财务">, p: { id: st
   }
   await 撤验收事件在(tx, p.id, p.acceptancePassedAt, p.acceptanceDate);
   // 还有验收报告的，日期留着；没有的清掉（开关关着也清，免得以后打开时冒出旧日期）
-  if (p.acceptanceDate && !(await tx.attachment.count({ where: 报告条件(p.id) }))) await tx.project.update({ where: { id: p.id }, data: { acceptanceDate: null } });
+  if (p.acceptanceDate && !(await 事务里读("财务", "附件", tx).attachment.count({ where: 报告条件(p.id) }))) await 改项目("财务", tx, p.id, { acceptanceDate: null });
 }
 
 /**
@@ -88,7 +90,7 @@ export async function 对齐验收在(tx: 包库型<"财务">, projectId: string
   const 后 = await 凭据(tx, projectId);
   if (!后) {
     await 清验收事件在(tx, projectId);
-    await tx.project.updateMany({ where: { id: projectId, acceptanceDate: { not: null } }, data: { acceptanceDate: null } });
+    await 改项目们("财务", tx, { id: projectId, acceptanceDate: { not: null } }, { acceptanceDate: null });
     return;
   }
   const 新 = 后.填 ?? 后.记到;
@@ -122,15 +124,15 @@ export async function 改验收日期(me: Parameters<typeof 能管项目>[0] & {
   if (日 > beijingDay(现在)) return { ok: false, error: 验收日话.未来 };
   const org = await 权限组织();
   return 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p || p.deletedAt) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (!能管项目(me, p, org)) return { ok: false as const, error: 只看换话(org, me.id, 验收日话.只负责人) };
     const 前 = await 验收时刻(tx, p.id);
     if (!前) return { ok: false as const, error: 验收日话.没验收 };
     if (p.acceptanceDate && beijingDay(p.acceptanceDate) === 日) return { ok: true as const, 变了: false };
-    await tx.project.update({ where: { id: p.id }, data: { acceptanceDate: 时 } });
+    await 改项目("财务", tx, p.id, { acceptanceDate: 时 });
     await 重算验收事件在(tx, p.id, 时);
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "acceptance-date", entity: "Project", entityId: p.id, at: 现在, summary: `改了验收日期（${p.name}）：${beijingDay(前)} → ${日}`, detail: JSON.stringify({ 改前: beijingDay(前), 改后: 日 }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "acceptance-date", entity: "Project", entityId: p.id, at: 现在, summary: `改了验收日期（${p.name}）：${beijingDay(前)} → ${日}`, detail: JSON.stringify({ 改前: beijingDay(前), 改后: 日 }) });
     return { ok: true as const, 变了: true };
   });
 }

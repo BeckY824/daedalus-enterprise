@@ -1,4 +1,5 @@
 /** 消息点进来带的 ?todo=<类>:<id>（T-1237）：认出类和编号，看这一条还在不在待办里；开票清单分页，顺带算在第几页；不在的说清为什么 */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -57,7 +58,7 @@ const 查记录: Record<待办类, (id: string) => Promise<记录>> = {
   },
   // 走到异常又不在待办里 = 财务核过了
   取消: async (id) => {
-    const p = await prisma.project.findUnique({ where: { id }, select: { result: true } });
+    const p = await 读项目("财务").project.findUnique({ where: { id }, select: { result: true } });
     return p && { 项目号: id, 办: p.result === "异常状态" };
   },
   退货: async (id) => {
@@ -65,7 +66,7 @@ const 查记录: Record<待办类, (id: string) => Promise<记录>> = {
     return r && { 项目号: r.projectId, 办: !!r.returnConfirmedAt };
   },
   结算: async (id) => {
-    const p = await prisma.project.findUnique({ where: { id }, select: { settleStatus: true } });
+    const p = await 读项目("财务").project.findUnique({ where: { id }, select: { settleStatus: true } });
     return p && { 项目号: id, 办: p.settleStatus === "已确认" };
   },
 };
@@ -79,7 +80,7 @@ export async function 说办不了(me: SessionUser, 数据: 财务待办数据 |
     const r = await 查记录[类 as 待办类](id);
     if (!r) return 没有;
     if (!r.项目号) return { 话: r.办 ? 办完话 : 不用办话 };
-    const p = await prisma.project.findUnique({ where: { id: r.项目号 }, select: { deletedAt: true, result: true } });
+    const p = await 读项目("财务").project.findUnique({ where: { id: r.项目号 }, select: { deletedAt: true, result: true } });
     if (!p || !(await 打得开项目(me, await 读组织(), r.项目号))) return 没有;
     if (p.deletedAt) return { 话: 回收站话 };
     if (r.办) return { 话: 办完话 };

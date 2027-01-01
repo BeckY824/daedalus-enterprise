@@ -11,7 +11,7 @@ import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 能进话术库, 读话术库角色, 话术库可选角色 } from "@/packs/coach/lib/script-roles";
 import NoScriptAccess from "@/packs/coach/ui/script-library/NoScriptAccess";
 import ScriptRolesCard from "@/packs/coach/ui/script-library/ScriptRolesCard";
-import { 包库 } from "@/lib/pack-db";
+import { 读附件 } from "@/lib/pack-read";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 录音加精开着, 能进待确认 } from "@/packs/coach/lib/recording-star";
 import ScriptLibraryView from "@/packs/coach/ui/script-library/ScriptLibraryView";
@@ -25,7 +25,6 @@ import { 销售角色们 } from "@/lib/role-policy";
 import "@/packs/coach/ui/script-library/playbook.css";
 import "@/packs/coach/ui/script-library/script-library-page.css";
 
-const prisma = 包库("教练");
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +61,7 @@ async function ScriptLibraryPage({ searchParams }: { searchParams: Promise<{ q?:
   // 来源录音能不能听：按附件同一个可见判定（看不到那条沟通记录的人只看文字）
   const 可听 = async (id: string | null) => {
     if (!id) return false;
-    const a = await prisma.attachment.findFirst({ where: { id } });
+    const a = await 读附件("教练").attachment.findFirst({ where: { id } });
     return !!a && !("错" in (await 认附件父记录(a, false)));
   };
   const 行们 = await Promise.all(话术们.filter((r) => 能看这条话术(me, org, r, 设)).map(async (r) => ({ ...r, 能改: !视图中 && 能改话术(me, org, r, 设), 来源可听: await 可听(r.来源录音) })));

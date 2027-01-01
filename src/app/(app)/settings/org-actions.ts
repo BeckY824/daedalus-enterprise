@@ -9,7 +9,7 @@
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 存指定人 } from "@/lib/enterprise/finance-people"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
+import { 存指定人, 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 标记名单, 存标记 } from "./org-marks";
 import { 指定人岗位们, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
@@ -158,11 +158,13 @@ export type 成员改动 = {
   /** 业务角色可多选（10-27），存逗号串；传数组也收 */
   bizRole?: string | string[];
   line?: string | null;
+  /** 两边都做（T-1755）：传 true 时业务线一并清空 */
+  bothLines?: boolean;
   managerId?: string | null;
   dottedManagerId?: string | null;
 };
 
-const 可改字段 = ["deptId", "bizRole", "line", "managerId", "dottedManagerId"] as const;
+const 可改字段 = ["deptId", "bizRole", "line", "bothLines", "managerId", "dottedManagerId"] as const;
 
 /** 改完会不会让这个人不再是系统管理员：改自己的先要确认（界面弹二次确认，确认了带 确认 再来一次） */
 const 自己失去话 = (line: string | null | undefined) =>
@@ -195,6 +197,10 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
     改.bizRole = 合角色(新角色们);
   }
   if (改.line !== undefined && 改.line !== null && 改.line !== "内贸" && 改.line !== "外贸") return { ok: false, error: "业务线只能是内贸、外贸或两边都做" };
+  if (改.bothLines !== undefined && typeof 改.bothLines !== "boolean") return { ok: false, error: "两边都做只能是或否" };
+  // T-1755：设两边 = 线清空；改了线（设成一条线或清空）没说两边 = 不是两边
+  if (改.bothLines && 改.line === undefined) 改.line = null;
+  if (改.line !== undefined) 改.bothLines = !改.line && 改.bothLines === true;
   try {
     const 带项目 = !!新角色们 && !确认 && (await getBusiness()).projectMode === true;
     const r = await prisma.$transaction(async (tx) => {
@@ -210,6 +216,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
         userId,
         deptId: 旧行?.deptId ?? null,
         line: 旧行?.line ?? null,
+        bothLines: 旧行?.bothLines ?? false,
         managerId: 旧行?.managerId ?? null,
         dottedManagerId: 旧行?.dottedManagerId ?? null,
         ...改,
@@ -244,7 +251,8 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
       await tx.entMember.upsert({ where: { userId }, create: 新行, update: { ...改, bizRole: 新角色们 ? 合角色(新角色们) : undefined } });
       // 写完重查：并发里别人刚把另一位关掉，这里照样能看出一位不剩
       if (原有 && !有人能管设置(await 读组织于(tx))) throw new 留一位系统管理员错(留一位总管);
-      return { ok: true as const, 人名: 人.name, users, depts, 新线: 新是总管理 ? 新线 : null, 失去, 保留: 标记变了 && 新标记.has(userId), 标记变了 };
+      const 新行业务线话 = 新线 ?? (新行.bothLines ? "两边都做" : "没设");
+      return { ok: true as const, 新行业务线话, 人名: 人.name, users, depts, 新线: 新是总管理 ? 新线 : null, 失去, 保留: 标记变了 && 新标记.has(userId), 标记变了 };
     }, 事务选项);
     if (!r.ok) return r;
     if (r.标记变了) invalidateSettingsCache();
@@ -253,7 +261,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
     const 说 = [
       改.deptId !== undefined && `部门 → ${改.deptId ? r.depts.find((d) => d.id === 改.deptId)!.name : "未分部门"}`,
       新角色们 && `角色 → ${新角色们.map((x) => 角色名[x]).join("、")}`,
-      改.line !== undefined && `业务线 → ${改.line ?? "两边都做"}`,
+      (改.line !== undefined || 改.bothLines !== undefined) && `业务线 → ${r.新行业务线话}`,
       改.managerId !== undefined && `直属上级 → ${名(改.managerId)}`,
       改.dottedManagerId !== undefined && `虚线上级 → ${名(改.dottedManagerId)}`,
       r.保留 && "仍是系统管理员",
@@ -613,8 +621,8 @@ export async function 设指定人(岗位: 指定人岗位, ids: unknown, 看到
   if (!财务板块开着()) return { ok: false, error: "财务板块没开，名单改不了" }; // 非企业版恒关
   const me = await requireUser();
   const 是名单 = (xs: unknown): xs is string[] => Array.isArray(xs) && xs.every((x) => typeof x === "string"); if (!指定人岗位们.includes(岗位) || !是名单(ids) || (看到的 !== undefined && !是名单(看到的))) return { ok: false, error: "名单格式不对，刷新再试" };
-  const r = await 存指定人(me, await 权限组织(), 岗位, ids, 看到的);
-  if (r.ok) 改完了();
+  const org = await 权限组织(), 前 = 指定人们("财务", org), r = await 存指定人(me, org, 岗位, ids, 看到的);
+  if (r.ok) { 改完了(); if (岗位 === "财务") await 服务端零散口.财务换人(前); }
   return r;
 }
 

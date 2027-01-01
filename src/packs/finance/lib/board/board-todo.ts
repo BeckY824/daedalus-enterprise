@@ -4,6 +4,7 @@
  * 打开前登记的回款不进待办（老单不补资料，在总览「历史未核」，项目页照样能确认）。
  * 只读，不记启用时间（没记下就当全是打开前的：回款、打开后结清的单都不列）。
  */
+import { 读项目, 读附件, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -116,10 +117,10 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
       prisma.entPlatformReceipt.findMany({ where: { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } }, include: { settle: { select: { platform: true, batchNo: true } } } }),
       prisma.entRefund.findMany({ where: { status: 退款状态们[0], ...活着 }, include: { project: 项目选 } }),
       prisma.entContractChange.findMany({ where: { status: { in: [变更状态们[0], 变更状态们[2]] }, ...活着 }, include: { project: { select: { ...项目选.select, result: true } } } }),
-      Promise.all([待核取消们(), 平台待核取消们()]).then((两) => 两.flat()).then((ids) => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...项目选.select, closedAt: true } }))),
+      Promise.all([待核取消们(), 平台待核取消们()]).then((两) => 两.flat()).then((ids) => 分段查(ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...项目选.select, closedAt: true } }))),
       // 打开以后点了结清、结算还没确认的（不分新老单）；打开前就结清的不列
       打开
-        ? prisma.project.findMany({
+        ? 读项目("财务").project.findMany({
           where: 待结算条件(打开),
           select: { id: true, ...项目选.select, closedAt: true, settleStatus: true, settleAmount: true, settleCurrency: true, settleById: true },
         })
@@ -128,12 +129,12 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
       平台待核取消们().then((ids) => new Set(ids)),
       待确认退货们(),
     ]);
-    const 退货项目 = new Map((await 分段查([...new Set(退货们.map((r) => r.projectId))], (段) => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, ...项目选.select } }))).map((p) => [p.id, p]));
+    const 退货项目 = new Map((await 分段查([...new Set(退货们.map((r) => r.projectId))], (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, ...项目选.select } }))).map((p) => [p.id, p]));
     const 退货时 = await 填退货时间([...退货项目.keys()]);
     const 放着 = 发货们.filter((r) => !发货停了(r.project));
     const 回款号 = 回款们.map((r) => r.id);
     const [凭证们, 财务们] = await Promise.all([
-      分段查(回款号, (段) => prisma.attachment.findMany({ where: { paymentId: { in: 段 } }, select: { id: true, name: true, paymentId: true, returnedAt: true }, orderBy: { createdAt: "asc" } })),
+      分段查(回款号, (段) => 读附件("财务").attachment.findMany({ where: { paymentId: { in: 段 } }, select: { id: true, name: true, paymentId: true, returnedAt: true }, orderBy: { createdAt: "asc" } })),
       分段查(回款们.map((r) => r.projectId), (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 }, platformOrder: true }, select: { projectId: true } })),
     ]);
     const 平台单 = new Set(财务们.map((x) => x.projectId));
@@ -141,7 +142,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
       ...放着.map((r) => r.requestedById), ...回款们.map((r) => r.userId), ...批款们.map((r) => r.createdById), ...退款们.map((r) => r.byUserId),
       ...变更们.map((r) => r.byUserId), ...取消们.map((p) => p.ownerId), ...退货们.map((r) => r.returnById), ...结清们.map((r) => r.settleById ?? r.ownerId), ...缺价.map((r) => r.ownerId),
     ].filter((x): x is string => !!x);
-    const 名 = new Map((await 分段查([...new Set(人号)], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+    const 名 = new Map((await 分段查([...new Set(人号)], (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
     const 谁提 = (id: string | null) => (id ? (名.get(id) ?? null) : null);
 
     const 放行: 放行行[] = [];
@@ -240,7 +241,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
 
     return {
       放行, 底价, 到账, 退款, 合同, 开票: 开票 ?? [], 取消, 退货, 结算, 老订单: await 读老订单提成待定(me, 现在),
-      追款人们: 放行.length ? await prisma.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
+      追款人们: 放行.length ? await 读人员("财务").user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
     };
   });
 }

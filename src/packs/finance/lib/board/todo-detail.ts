@@ -2,6 +2,7 @@
  * 财务页「待办」右侧对照面板的读法（T-1077）：到账 / 退款 / 合同三类，一次读一条。只读，钱一律走现成读法和 money.ts。
  * 关着回 null；非财务 / 系统管理员拒；办过的回「已经处理」。附件只给编号和名字，取文件仍走 /api/attachments/[id] 的权限。
  */
+import { 读附件, 读项目, 读人员, 事务里读 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -70,7 +71,7 @@ function 段们的数(段: string, 币种: string, 们: readonly 阶段[], 已�
 const 读回款 = (id: string) => prisma.entProjectPayment.findUnique({ where: { id }, include: { project: { select: { deletedAt: true } } } });
 type 回款行 = NonNullable<Awaited<ReturnType<typeof 读回款>>>;
 
-const 凭证件 = async (paymentId: string) => (凭证开着() ? prisma.attachment.findMany({ where: { paymentId, returnedAt: null }, select: 附件列, orderBy: { createdAt: "asc" } }) : []);
+const 凭证件 = async (paymentId: string) => (凭证开着() ? 读附件("财务").attachment.findMany({ where: { paymentId, returnedAt: null }, select: 附件列, orderBy: { createdAt: "asc" } }) : []);
 
 async function 款信息(r: 回款行) {
   return { 付款方: r.payerName, 到账日: 北京日(r.paidAt), 流水号: r.receiptNo, 重号: (await 重号话们([r.id])).get(r.id) ?? null, 原件: await 凭证件(r.id) };
@@ -78,7 +79,7 @@ async function 款信息(r: 回款行) {
 
 /** 合同待审看的件：这份变更签回的；没有就给项目里现在的合同件 */
 async function 合同件们(c: { id: string; projectId: string; contractId: string | null }) {
-  const 件 = (where: object) => prisma.attachment.findMany({
+  const 件 = (where: object) => 读附件("财务").attachment.findMany({
     where: { projectId: c.projectId, ...where }, select: { ...附件列, createdAt: true, contractVersion: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
   const 签回 = await 件({ contractChangeId: c.id });
@@ -103,7 +104,7 @@ async function 退完(f: { projectId: string; amount: number; currency: string }
 export async function 待办原件(me: SessionUser, id: string) {
   if (!财务板块开着() || !能办("财务", me, await 读组织())) return null;
   return 看全部(async () => {
-    const a = await prisma.attachment.findUnique({ where: { id } });
+    const a = await 读附件("财务").attachment.findUnique({ where: { id } });
     if (!a || a.returnedAt) return null;
     if (a.paymentId) {
       const r = await 读回款(a.paymentId);
@@ -184,7 +185,7 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
       return { ok: true, ...空, 现: { 金额: r.returnAmount, 币种: r.settle.currency }, 原件叫: "", 原件: [], 段: [] };
     }
     if (类 === "取消") {
-      const p = await prisma.project.findUnique({ where: { id: 号 }, select: { id: true, deletedAt: true, pooledAt: true, currency: true, settleStatus: true, settleAmount: true, settleCurrency: true, ...合同格列 } });
+      const p = await 读项目("财务").project.findUnique({ where: { id: 号 }, select: { id: true, deletedAt: true, pooledAt: true, currency: true, settleStatus: true, settleAmount: true, settleCurrency: true, ...合同格列 } });
       const 平台 = (await 平台待核取消们(号)).length > 0;
       if (!p || p.deletedAt || !(平台 || (await 是待核取消(号)))) return 办过;
       if (p.pooledAt) return 在公海;
@@ -201,13 +202,13 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
       return { ok: true, ...空, 现: { 金额: 额 == null ? null : 元(额), 币种: 币 }, 原件叫: "", 原件: [], 段: [], 已收 };
     }
     if (类 === "结算") {
-      const p = await prisma.project.findUnique({ where: { id: 号 } });
+      const p = await 读项目("财务").project.findUnique({ where: { id: 号 } });
       if (!p || p.deletedAt) return 办过;
-      const 叫们 = new Map((await prisma.user.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+      const 叫们 = new Map((await 读人员("财务").user.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]));
       const 叫 = (u: string | null) => (u ? 叫们.get(u) ?? "已不在的成员" : null);
       if (p.settleStatus === "已确认") return { ok: false, error: `已由 ${叫(p.settleConfirmedById) ?? "别人"} 确认过了` };
       const 打开 = await 启用时间();
-      if (!打开 || !(await prisma.project.count({ where: { AND: [{ id: 号 }, 待结算条件(打开)] } }))) return 办过;
+      if (!打开 || !(await 读项目("财务").project.count({ where: { AND: [{ id: 号 }, 待结算条件(打开)] } }))) return 办过;
       if (p.pooledAt) return 在公海;
       const 合同后 = (await 改写合同列([{ id: p.id, contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, currency: p.currency }]))[0];
       const 行 = (await 改写已开票列([套合同合计(p, 合同后)]))[0];
@@ -219,7 +220,7 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
       // 清单列谁就开给谁：判断用清单那一个函数（丢单、公海、填过的它都不列）；前面几问只为把拒的原因说清，话里不带数
       const org = (await 读组织())!;
       if (!(await 打得开项目(me, org, 号))) return { ok: false, error: "这个项目您打不开" };
-      const p = await prisma.project.findUnique({ where: { id: 号 }, select: { deletedAt: true, pooledAt: true } });
+      const p = await 读项目("财务").project.findUnique({ where: { id: 号 }, select: { deletedAt: true, pooledAt: true } });
       if (!p || p.deletedAt) return 办过;
       if (p.pooledAt) return 在公海;
       const 页 = await 读建议价(me, 号);
@@ -227,7 +228,7 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
       if (页.价) return { ok: false, error: "已经填过了，刷新看看" };
       // 旧通知点进来、现在不用填的，说清为什么，别说成「处理过了」
       if (!(await 待填底价们(me, org)).some((x) => x.id === 号)) return 页.话 ? { ok: false, error: 页.话 } : 办过;
-      const 方案 = await prisma.attachment.findMany({ where: { projectId: 号, tag: "方案", returnedAt: null }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
+      const 方案 = await 读附件("财务").attachment.findMany({ where: { projectId: 号, tag: "方案", returnedAt: null }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
       return { ok: true, ...空, 现: { 金额: 页.成交.amount, 币种: 页.成交.currency }, 原件叫: "", 原件: [], 段: [], 底价: { 页, 方案 } };
     }
     if (类 !== "合同") return 办过;
@@ -236,7 +237,7 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
     const { 签回, 件们 } = await 合同件们(c);
     const 重审 = c.status === 变更状态们[2];
     const 现额 = 重审 ? c.signedAmount : c.newAmount, 现币 = (重审 ? c.signedCurrency : c.newCurrency) ?? c.oldCurrency;
-    const 们 = await prisma.entProjectContract.findMany({ where: { projectId: c.projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+    const 们 = await 事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: c.projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     const 原 = 合计合同(们, c.project), 后 = c.kind === "作废" || (现额 != null && 现币) ? 合计合同(改后合同们(们, { ...c, newAmount: 现额, newCurrency: 现币 }), c.project) : null;
     const 合计: 合计们 | undefined = c.kind === "补充协议" && 后 ? { 原: 原.分币种, 后: 后.分币种 } : undefined;
     // 审之前就写清改完要跟着办什么（T-1569）；带已收、已开票的数，看不到项目的财务只给一句不带数的

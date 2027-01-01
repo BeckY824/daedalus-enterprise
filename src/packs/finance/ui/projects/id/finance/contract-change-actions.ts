@@ -34,7 +34,7 @@ export async function 撤回变更Action(projectId: string, changeId: string, �
   } catch (e) { return 不在了(e); }
 }
 
-export async function 审变更Action(projectId: string, changeId: string, x: { 同意: boolean; 原因?: string; 看到的: 变更状态; 看到的钱?: { 金额?: number | null; 币种?: string | null } }) {
+export async function 审变更Action(projectId: string, changeId: string, x: { 同意: boolean; 原因?: string; 附言?: string; 看到的: 变更状态; 看到的钱?: { 金额?: number | null; 币种?: string | null } }) {
   if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const r = await 审变更(await requireUser(), changeId, x);

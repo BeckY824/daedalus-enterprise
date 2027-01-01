@@ -27,11 +27,16 @@ import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
 import { 无负责人占位邮箱 } from "@/lib/pool"; import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, 直属上级of, 是系统管理员of, type 组织 } from "./org";
 import { 只读角色, 只看的人 } from "./permissions"; import { 岗位问题, type 线 } from "./lead-assign";
-import { 是项目线 } from "./assign-line"; import { 加天 } from "./tri-state";
-import { 是工作日, 刷新公司自定日 } from "./cn-workday";
+import { 是项目线 } from "./assign-line";
+import { 刷新公司自定日 } from "./cn-workday"; import { 在夜里 } from "./quiet-hours";
+import { 申请到期, 到期了, 等待工作日 } from "./merge-expiry"; export { 到期时刻, 申请到期, 到期了, 等待工作日 } from "./merge-expiry";
 import { 通知里的客户名 } from "./notice-mask"; import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
 import { 合并申请页, 凭叫法, 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
+import { 读附言, 附言尾 } from "./reject-reason";
+import { 比四项, type 变动项, type 客户快照, type 快照, type 项目快照 } from "./merge-snapshot";
+export { 比四项 };
+export type { 变动项, 快照 };
 import { 合并办结 } from "@/lib/enterprise/notice-settle";
 import {
   读客户, 申请拦的原因, 来源或创建人不同, 执行合并, 合并事务选项, 并发失败话, 已核对话, 刚被改过话, 合并预览, 并掉看不到话,
@@ -49,8 +54,6 @@ export const 申请状态 = { 待同意: "待同意", 执行中: "执行中", �
 /** 同意人那一行的状态（EntMergeApprover.status） */
 /** 不用处理：申请已结束（拒绝 / 失效 / 撤回 / 作废 / 已合并）时，还没处理的同意人那一行改成这个，不再显示「待同意」（E-428 阶段 3 审查可改 3） */
 export const 同意状态 = { 待同意: "待同意", 同意: "同意", 拒绝: "拒绝", 不用处理: "不用处理" } as const;
-/** 等待期：5 个工作日（E-331 一.1） */
-export const 等待工作日 = 5;
 /** 一位发起人同时挂着的待同意申请上限（我方定，防拿申请当查询用） */
 export const 每人最多待同意 = 5;
 /** 重发限制（E-428 阶段 3）：同一对客户（两个方向都算）被拒后 24 小时内不能再发；30 天内最多 3 张，第 3 张交系统管理员判 */
@@ -64,9 +67,6 @@ export const 没勾已问过话of = (负责人数: number) => `同意前要先�
 export const 没勾已问过话 = 没勾已问过话of(2);
 export const 没有管理员话 = "没有可用的系统管理员，没法交他判";
 export type 重发限制 = { 状态: "正常" | "要等" | "已满" | "管理员判"; 话: string };
-/** 执行前再判只认这四项（E-331 一.1：「四项任一变化才重判，否则会无限重来」） */
-export const 四项 = ["负责人", "阶段", "回款或提成", "被判无效"] as const;
-export type 变动项 = (typeof 四项)[number];
 
 export type 凭 = "留下客户负责人" | "被并客户负责人" | "项目负责人" | "系统管理员";
 export type 涉及项目 = { id: string; name: string; customerId: string };
@@ -172,54 +172,6 @@ export function 算同意人(
   return [...们.values()];
 }
 
-/**
- * 到期的那一刻：从发起那天（北京时间的日子）往后数第 5 个工作日的同一时刻，周末、法定节假日不算，调休上班的周末算（E-428 ①，只对新发起的算；已存的 expiresAt 不重算）。
- * 周五 15:00 发起 → 下周五 15:00；周六发起 → 下周五同一时刻
- */
-export function 到期时刻(发起: Date, 工作日 = 等待工作日): Date {
-  const 起 = beijingDay(发起);
-  let k = 0, 数 = 0;
-  // 扣法定节假日、调休上班的周末算工作日（cn-workday 节假日表，E-428 ①）；k < 120 只是防表错了死循环
-  while (数 < 工作日 && k < 120) { k++; if (是工作日(加天(起, k))) 数++; }
-  if (数 < 工作日) console.error(`[合并申请] 数满 ${k} 天仍不够 ${工作日} 个工作日，节假日表可能录错了，按 ${k} 天兜底`);
-  return new Date(发起.getTime() + k * 86_400_000);
-}
-export const 到期了 = (r: { expiresAt: Date }, 现在: Date) => 现在.getTime() >= r.expiresAt.getTime();
-
-/** 合并前快照：再判只比四项；其余（客户状态、节点、名字）只为留痕 */
-export type 客户快照 = { 名: string; 负责人: string; 无效: boolean; 状态: string | null };
-export type 项目快照 = {
-  客户: string; 名: string; 负责人: string; 阶段: string; 节点: string; 结局: string | null;
-  /** 给人看的：「无」「2 笔 CNY 1000」；键 = 比对用（每笔 id、币种、金额、日子） */
-  回款: string; 回款键: string;
-  提成: string; 提成键: string;
-  无效: boolean;
-};
-export type 快照 = { 客户: Record<string, 客户快照>; 项目: Record<string, 项目快照> };
-
-/**
- * 两份快照比四项（E-331 一.1）。同意人变了（重算出来的人和申请里的不一样：新来了同事项目、同事项目结束……）算「负责人」变了。
- * 快照之后新建 / 删掉的项目本身不算变动，只经 同意人变了 起作用；节点、客户状态、名字变了不重判
- */
-export function 比四项(旧: 快照, 新: 快照, 同意人变了 = false): 变动项[] {
-  const 变 = new Set<变动项>();
-  if (同意人变了) 变.add("负责人");
-  for (const [id, o] of Object.entries(旧.客户)) {
-    const n = 新.客户[id];
-    if (!n) continue;
-    if (o.负责人 !== n.负责人) 变.add("负责人");
-    if (o.无效 !== n.无效) 变.add("被判无效");
-  }
-  for (const [id, o] of Object.entries(旧.项目)) {
-    const n = 新.项目[id];
-    if (!n) continue;
-    if (o.负责人 !== n.负责人 || o.客户 !== n.客户) 变.add("负责人");
-    if (o.阶段 !== n.阶段 || o.结局 !== n.结局) 变.add("阶段");
-    if (o.回款键 !== n.回款键 || o.提成键 !== n.提成键) 变.add("回款或提成");
-    if (o.无效 !== n.无效) 变.add("被判无效");
-  }
-  return 四项.filter((x) => 变.has(x));
-}
 
 /** 申请里的同意人和重算出来的比：只比人（凭、项目列表变了而人没变的，靠四项里的负责人 / 阶段兜住） */
 export const 同意人对不上 = (旧: readonly string[], 新: readonly 同意人[]) => {
@@ -336,7 +288,7 @@ export async function 发起合并申请(
       const 人们 = 判.人们;
       if (来源或创建人不同(A!, B!) && !opt.已核对) throw new 拦下(`两家的来源或创建人不一样，请先勾选「${已核对话}」`);
       const 快 = await 读快照(tx, A!, B!);
-      const expiresAt = 到期时刻(现在);
+      const expiresAt = 申请到期(现在);
       const 单 = await tx.entMergeRequest.create({
         data: {
           fromId: B!.id, intoId: A!.id, byUserId: me.id, status: 申请状态.待同意, at: 现在, expiresAt,
@@ -541,7 +493,7 @@ const 只读身份 = (me: 合并人, org: 组织 | null) => !!org && (只读角�
  * 拒绝：整张申请「已拒绝」，可写一句原因
  */
 export async function 处理合并申请(
-  db: 库, requestId: string, me: 合并人, 结论: "同意" | "拒绝", opt: { 原因?: string; 已问过?: boolean; 现在?: Date } = {},
+  db: 库, requestId: string, me: 合并人, 结论: "同意" | "拒绝", opt: { 原因?: string; 已问过?: boolean; 现在?: Date; 附言?: string } = {},
 ): Promise<结果<处理完>> {
   if (!有规矩("查重合并")) return { ok: false, error: "只有企业版有合并申请" };
   const 现在 = opt.现在 ?? new Date();
@@ -550,6 +502,7 @@ export async function 处理合并申请(
   if (只读身份(me, org)) return { ok: false, error: `你现在是只读身份，不能${结论}合并申请` };
   if (结论 === "拒绝" && !opt.原因?.trim()) return { ok: false, error: 拒绝要写原因话 };
   if (结论 === "拒绝" && (opt.原因?.trim().length ?? 0) > 拒绝原因上限) return { ok: false, error: 拒绝原因超话 };
+  let 附言 = "";
   let 失效: string | null = null;
   let 该执行 = false;
   let 我的行 = "";
@@ -580,6 +533,9 @@ export async function 处理合并申请(
         return 申请状态.已拒绝;
       }
       if (管理员判 && !opt.已问过) throw new 拦下(没勾已问过话of((await 管理员判背景of(tx, r)).负责人们.length));
+      const 读 = 读附言(opt.附言);
+      if (!读.ok) throw new 拦下(读.error);
+      附言 = 读.附言;
       const 变 = await 再判(tx, r, me, org);
       if (变) {
         await 结束(tx, r, 申请状态.已失效, 变, null, "merge-request-void", 现在);
@@ -596,13 +552,13 @@ export async function 处理合并申请(
         data: [r.intoId, r.fromId].map((entityId) => ({
           userId: me.id, userName: me.name, action: "merge-approve", entity: "Customer", entityId, at: 现在,
           summary: 问过 ? `同意合并申请（${me.name} 在 ${北京时刻(现在)} 勾选了「已问过${问过.负责人们.length > 1 ? "两位" : ""}负责人（${问过.负责人们.join("、")}）」）` : `同意合并申请`,
-          detail: JSON.stringify(问过 ? { requestId: r.id, 已问过两位负责人: 问过 } : { requestId: r.id }),
+          detail: JSON.stringify({ requestId: r.id, ...(问过 ? { 已问过两位负责人: 问过 } : {}), ...(附言 ? { 附言 } : {}) }),
         })),
       });
       // 管理员判（第 3 张）：任一位系统管理员同意即全同意
       const 还等 = 管理员判 ? 0 : await tx.entMergeApprover.count({ where: { requestId: r.id, status: { not: 同意状态.同意 } } });
       if (还等) {
-        事后 = { 事: "同意" };
+        事后 = { 事: "同意", 原因: 附言 };
         return 申请状态.待同意;
       }
       // 两个同意同时到：只有把状态从待同意改成执行中的那一次往下走
@@ -621,7 +577,7 @@ export async function 处理合并申请(
     if (话) return { ok: false, error: 话 };
     throw e;
   }
-  return 执行申请(db, requestId, 我的行, me, 现在);
+  return 执行申请(db, requestId, 我的行, me, 现在, 附言);
 }
 
 /**
@@ -656,7 +612,7 @@ async function 读执行用(db: 库, requestId: string) {
  * 全同意、抢到执行权以后：照第一批 执行合并（me = 发起人），成了记已合并 + 留痕，拦下记已失效。
  * 撞上别的写入（这次什么都没写）或意外的错：申请放回待同意、最后这位的同意也放回待同意，他再点一次就行
  */
-async function 执行申请(db: 库, requestId: string, 我的行: string, me: 合并人, 现在: Date): Promise<结果<处理完>> {
+async function 执行申请(db: 库, requestId: string, 我的行: string, me: 合并人, 现在: Date, 附言 = ""): Promise<结果<处理完>> {
   const 放回 = () => db.$transaction(async (tx) => {
     await tx.entMergeRequest.updateMany({ where: { id: requestId, status: 申请状态.执行中 }, data: { status: 申请状态.待同意 } });
     await tx.entMergeApprover.update({ where: { id: 我的行 }, data: { status: 同意状态.待同意, decidedAt: null } });
@@ -722,7 +678,7 @@ async function 执行申请(db: 库, requestId: string, 我的行: string, me: �
     })),
   });
   // 最后这位也收一条（原型：「你同意的合并申请已合并，30 天内发起人可撤回」），不按「自己做的不通知自己」排掉
-  await 申请通知(db, r.id, "合并", null);
+  await 申请通知(db, r.id, "合并", null, 附言);
   return { ok: true, 状态: 申请状态.已合并, mergeId: 结.mergeId };
 }
 
@@ -786,6 +742,8 @@ export async function 钟上扫过期合并申请(现在: Date = new Date()): Pr
 /** 到期扫一遍：待同意、过了到期时刻的都记已失效（同意 / 拒绝那一刻也会当场判；每分钟的钟调 钟上扫过期合并申请） */
 export async function 扫过期合并申请(db: 库, 现在: Date = new Date()): Promise<number> {
   if (!有规矩("查重合并")) return 0;
+  await 刷新公司自定日();
+  if (在夜里(现在)) return 0; // 夜里到点的等免打扰结束后第一遍再办（E-1786）
   const 们 = await db.entMergeRequest.findMany({ where: { status: 申请状态.待同意, expiresAt: { lte: 现在 } }, select: { id: true, fromId: true, intoId: true, byUserId: true, choices: true } });
   let n = 0;
   for (const r of 们) {
@@ -893,7 +851,7 @@ async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 
       case "同意": {
         if (r.status !== 申请状态.待同意) return;
         const 还差 = r.approvers.filter((x) => x.status !== 同意状态.同意).length;
-        await 发([r.byUserId], `${谁名}同意了你的合并申请：${给发}`, `还差 ${还差} 位同意`, `同意:${谁?.id ?? ""}`);
+        await 发([r.byUserId], `${谁名}同意了你的合并申请：${给发}`, `还差 ${还差} 位同意${附言尾(一句)}`, `同意:${谁?.id ?? ""}`);
         return;
       }
       case "拒绝": {
@@ -919,7 +877,7 @@ async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 
         await 发(别的同意人, `${发起人名}撤回了合并申请：${给别人}`, "不用再处理", "结束");
         return;
       case "合并":
-        await 发([r.byUserId], `你发起的合并申请${给发}已合并`, `${撤回期限天数} 天内可在留下那家的「历史变更」里整单撤回`, "结束");
+        await 发([r.byUserId], `你发起的合并申请${给发}已合并`, `${撤回期限天数} 天内可在留下那家的「历史变更」里整单撤回${附言尾(一句)}`, "结束");
         await 发(r.approvers.filter((x) => !读选择(r.choices).管理员判 || x.status === 同意状态.同意).map((x) => x.userId), `你同意的合并申请${给别人}已合并`, `${撤回期限天数} 天内发起人可撤回`, "结束");
         return;
     }

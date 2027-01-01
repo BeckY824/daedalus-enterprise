@@ -2,6 +2,7 @@
  * T-0814：飞书卡上人点了确认才写成的沟通，同手动记沟通补项目画像（人已确认，不看「写入前确认」；自动填入关着不请模型）。
  * 写成的卡先回，补完再换卡；出错只当没补，不影响已写成的沟通。
  */
+import { 读沟通原文 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
@@ -22,7 +23,7 @@ export async function 写后补画像(入站id: string, act: string, 态: { 模�
   try {
     const 跟进id = (await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { followUpId: true } }))?.followUpId;
     if (!跟进id) return;
-    const 项目id = (await prisma.followUpProject.findUnique({ where: { followUpId: 跟进id }, select: { projectId: true } }))?.projectId;
+    const 项目id = (await 读沟通原文("飞书").followUpProject.findUnique({ where: { followUpId: 跟进id }, select: { projectId: true } }))?.projectId;
     if (!项目id) return;
     const { 已填 } = await 沟通后补画像(我, await getBusiness(), 项目id, 跟进id, Date.now(), true);
     if (!已填) return;

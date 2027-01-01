@@ -3,6 +3,7 @@
  * 只看本人名下、没删、不在公海的客户（客户名 / 简称）；AI 给没给客户名都一样，直接从原话里认。
  * 只有一位对得上的不在这里处理（照原有规矩）。
  */
+import { 读客户 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 
@@ -48,7 +49,7 @@ export async function 半截名相似的本人客户(我id: string, 原文: stri
   const 全: 处[] = [];
   let 游标: string | undefined;
   for (let 页 = 0; 页 < 10; 页++) {
-    const 批 = await prisma.customer.findMany({
+    const 批 = await 读客户("飞书").customer.findMany({
       where: { salesOwnerId: 我id, deletedAt: null },
       select: { id: true, name: true, shortName: true },
       orderBy: { id: "asc" },

@@ -462,3 +462,6 @@ export function 摊到上限(分到: readonly { paymentId: string; 分: number }
 
 /** 登记到账时默认选哪份：启用后有增加 = 新加的 */
 export const 默认归 = (启用后应收: readonly 币额[]): 归哪份 => (启用后应收.some((r) => r.分 > 0) ? "新加的" : "原来的");
+
+/** 同一份、同一币种算一组 */
+export const 组键 = (part: string | null, 币: string) => `${part ?? ""}|${币}`;

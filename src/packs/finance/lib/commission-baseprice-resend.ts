@@ -1,5 +1,5 @@
 /** 补底价提醒的存量补发（E-534），从 commission-db.ts 搬出 */
-import { 分段查, 分片 } from "@/lib/sql-chunk";
+import { 分段查, 分片 } from "@/lib/sql-chunk"; import { 事务里读 } from "@/lib/pack-read";
 import { 不催底价, 提醒补底价 } from "@/packs/finance/lib/commission-db";
 import type { 包库型 } from "@/lib/pack-db";
 
@@ -12,14 +12,14 @@ export async function 补发补底价提醒(
   db: 包库型<"财务">, 写: boolean, since: Date, 逐行?: (projectId: string, 新记: boolean) => void,
 ): Promise<{ 符合: number; 新记: number; 来源: { 节点记录: number; 创建时间: number } }> {
   if (!(since instanceof Date) || Number.isNaN(since.getTime())) throw new Error("补发补底价提醒：since 必须是有效日期");
-  const 们 = await db.project.findMany({
+  const 们 = await 事务里读("财务", "项目", db).project.findMany({
     where: { phase: "订单", deletedAt: null, pooledAt: null, awaitAssignAt: null, OR: [{ entCommission: null }, { entCommission: { is: { fixedAt: null, OR: [{ basePrice: null }, { basePrice: { lte: 0 } }] } } }] },
     select: { id: true, ownerId: true, createdAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true }, orderBy: { id: "asc" },
   });
-  const 在职 = new Set((await 分段查([...new Set(们.map((x) => x.ownerId))], (段) => db.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }))).map((u) => u.id));
+  const 在职 = new Set((await 分段查([...new Set(们.map((x) => x.ownerId))], (段) => 事务里读("财务", "人员", db).user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }))).map((u) => u.id));
   const 进订单 = new Map<string, Date>();
   for (const 段 of 分片(们.map((x) => x.id))) {
-    const 组 = await db.projectNodeLog.groupBy({
+    const 组 = await 事务里读("财务", "项目", db).projectNodeLog.groupBy({
       by: ["projectId"], _max: { at: true },
       where: { projectId: { in: 段 }, kind: "node", toPhase: "订单", OR: [{ fromPhase: null }, { fromPhase: { not: "订单" } }] },
     });

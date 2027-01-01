@@ -1,3 +1,4 @@
+import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分片 } from "@/lib/sql-chunk";
 import { 照限定, 财务板块写 } from "@/lib/team-scope";
@@ -22,13 +23,13 @@ export async function 按身份写<T>(岗位: 指定人岗位, me: 谁, org: 组
   if (!能办(岗位, me, org)) throw new Error(不能办话);
   const 要核 = [...new Set(项目们)];
   let 看得到 = 0;
-  for (const 段 of 分片(要核)) 看得到 += await 照限定(() => prisma.project.count({ where: { id: { in: 段 }, deletedAt: null } }));
+  for (const 段 of 分片(要核)) 看得到 += await 照限定(() => 读项目("财务").project.count({ where: { id: { in: 段 }, deletedAt: null } }));
   if (看得到 !== 要核.length) throw new Error(看不到项目话);
   return 财务板块写(岗位, 要核, fn);
 }
 
 /** 这个请求自己看不看得到这个项目（外面包了 看全部 也照限定数） */
-export const 看不到 = async (projectId: string): Promise<boolean> => !(await 照限定(() => prisma.project.count({ where: { id: projectId, deletedAt: null } })));
+export const 看不到 = async (projectId: string): Promise<boolean> => !(await 照限定(() => 读项目("财务").project.count({ where: { id: projectId, deletedAt: null } })));
 
 /**
  * 已经交到财务手里的单（待办里列得出来的）：财务看不看得到项目都要办得完。调用方先用单号从库里认出项目，不许直接拿页面传来的项目号；

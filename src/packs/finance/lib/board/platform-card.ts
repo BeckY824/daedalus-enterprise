@@ -1,4 +1,5 @@
 /** 项目页平台单卡（界面-06）的读法：包 读平台单，补取消、退货和能点哪几个按钮。看不看得到在 读平台单 里判；回 null 就不下发、不画 */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 默认币种 } from "@/lib/currency";
@@ -32,7 +33,7 @@ export async function 读平台单卡(me: SessionUser, projectId: string): Promi
   if (!r || (!r.平台单 && !r.能标)) return null;
   const [org, p, f, it] = await Promise.all([
     读组织(),
-    看全部(() => prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { ownerId: true, pooledAt: true, currency: true, result: true, exceptionCategoryId: true } })),
+    看全部(() => 读项目("财务").project.findFirst({ where: { id: projectId, deletedAt: null }, select: { ownerId: true, pooledAt: true, currency: true, result: true, exceptionCategoryId: true } })),
     看全部(() => prisma.entProjectFinance.findUnique({ where: { projectId }, select: { cancelStatus: true, cancelKeepAmount: true } })),
     看全部(() => prisma.entPlatformSettleItem.findFirst({ where: { projectId, settle: { status: { not: "已作废" } } }, select: { settleId: true, returnAmount: true, returnConfirmedAt: true } })),
   ]);

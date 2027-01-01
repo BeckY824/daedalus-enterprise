@@ -1,6 +1,7 @@
 /**
  * 设置页配提成公式时的两样只读数（T-0699）：拿他名下真实项目试算要的取值、存了会当场固定几个。只给能配公式的人（能配每人提成比例），切换视图里不给；一个字不写库
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
@@ -40,8 +41,8 @@ export async function 读公式试算(me: { id: string; role: string }, userId: 
     if (问题) return { ok: false as const, error: 问题 };
     const 开 = 结算开着(), where = { ownerId: userId, phase: { in: ["商机", "订单"] }, result: null, deletedAt: null, commissionOfflineSettledAt: null, commissionOfflinePendingAt: null, ...项目不在公海 };
     const [们, 共] = await Promise.all([
-      prisma.project.findMany({ where, select: { id: true, name: true, ...订单金额列of(开), entCommission: { select: { basePrice: true, basePriceCurrency: true } } }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 试算项目上限 }),
-      prisma.project.count({ where }),
+      读项目("财务").project.findMany({ where, select: { id: true, name: true, ...订单金额列of(开), entCommission: { select: { basePrice: true, basePriceCurrency: true } } }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 试算项目上限 }),
+      读项目("财务").project.count({ where }),
     ]);
     const 项目们: 试算项目[] = [];
     for (const p of 们) {

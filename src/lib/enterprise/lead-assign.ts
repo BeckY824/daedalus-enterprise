@@ -21,7 +21,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
 import { 人工待补种类, 是补发来的 } from "./invalid-makeup";
 import { 直属上级of, 虚线上级of, type 组织 } from "./org-core";
-import { 能分配线索, 能拨参与暂停, 是总管理, 不能当负责人话 } from "./permissions";
+import { 能分配线索, 能拨参与暂停, 是系统管理员, 不能当负责人话 } from "./permissions";
 import { 能改设置, type 改权限配置 } from "./edit-perm-table";
 
 export const 线索种类 = ["营销", "营销企划"] as const;
@@ -84,7 +84,7 @@ export function 能设配额同线(org: 组织, 我: { id: string; role: string 
  * 按最严：我没设业务线、或目标没设业务线 = 不管（没设线的销售只给系统管理员）。条线总管理看全部还是本线、无线市场管理，待问 Even
  */
 export function 管这条线的人(org: 组织, 我: { id: string; role?: string | null }, 目标: string): boolean {
-  if (是总管理(我, org)) return true;
+  if (是系统管理员(我, org)) return true;
   const 我线 = org.成员.get(我.id)?.line ?? null;
   const 他线 = org.成员.get(目标)?.line ?? null;
   return !!我线 && 我线 === 他线;
@@ -170,6 +170,8 @@ export type 候选人 = {
   起算?: number;
   /** 起算补 补了几条（只影响排序；按配额分时满没满按实数 = 已分 − 补） */
   补?: number;
+  /** 停接期间轮到时照记了几条（assign-skip.ts；已分、补 已经含这几条），给 挑的理由 说明用 */
+  照记?: number;
   /**
    * 判无效待补（invalid-makeup.ts，M-线索-02 补「优先」）：方向对得上这次分配的待用补位，各自判无效的时刻，从早到晚。
    * 有的人在合格候选里优先，多人按最早那个先；挑中就用掉最早一个，这条是补发、不算本月已分（前面几条 模拟时也一样）
@@ -304,7 +306,7 @@ export function 挑的理由(候选: 候选人[], 不参与: ReadonlySet<string>
     }
     return `判无效补发：他有 ${他.待补.length} 条线索最终判了无效、待补，优先补给他${别的待补 ? `（还有 ${别的待补} 人待补，按判无效先后）` : ""}；补发不算本月已分（现在 ${他.已分} 条），本轮正常轮到他照常给`;
   }
-  const 起算话 = 他.起算 !== undefined ? `，中途回来按 ${他.起算} 条起算` : "";
+  const 起算话 = (他.起算 !== undefined ? `，中途回来按 ${他.起算} 条起算` : "") + (他.照记 ? `，含停接时轮到照记的 ${他.照记} 条` : "");
   // 非日常（夜间 / 休息日）轮次：不比条数，比最近一次夜间 / 休息日分到的时刻，早的先
   if (他.本次非日常) {
     const 并列 = 可.filter((c) => 非日常差(c, 他) === 0).length;
@@ -327,12 +329,12 @@ export function 挑的理由(候选: 候选人[], 不参与: ReadonlySet<string>
 }
 
 /**
- * 能把销售「参与状态」改成任何一态（正常 / 暂停 / 禁止）的人：只有系统管理员（11-01 16:1x 拍板，A9；permissions.ts 是总管理）。
+ * 能把销售「参与状态」改成任何一态（正常 / 暂停 / 禁止）的人：只有系统管理员（11-01 16:1x 拍板，A9；permissions.ts 是系统管理员）。
  * 市场管理只能在「允许 / 暂停」之间拨（客户 11-21 选 A，见 参与改动挡）；销售管理只能手动指派、不能改参与状态；直属上级只能看；
  * 管理员（admin）只读。只认业务角色，账号 ADMIN 不放行
  */
 export function 能改参与(org: 组织, 我: { id: string; role?: string | null }): boolean {
-  return 是总管理(我, org);
+  return 是系统管理员(我, org);
 }
 
 /** 市场管理碰到「禁止」时那一句 */

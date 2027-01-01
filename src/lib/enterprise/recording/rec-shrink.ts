@@ -22,6 +22,7 @@ import { 探, 读时长, ffmpeg自检 } from "../asr/ffmpeg";
 import { 开着的用途 } from "./rec-db";
 import { 用途条件, 磁盘至少剩字节 } from "./rec";
 import { 录音根, 录音目录, 认录音文件, 删录音文件, 写盘同步目录, 磁盘剩字节, 压缩件名 } from "./rec-store";
+import { 包停了 } from "@/lib/packs-off";
 
 const 半截名 = "asr-s.part";
 const 记账名 = "asr-s.json";
@@ -208,7 +209,7 @@ export async function 压缩一轮(opt: { 现在?: number; 压?: 压法 } = {}):
 
 /** 转写钟每 5 秒拍一下：没活、没成的隔一分钟再看，别的下一拍接着来 */
 export function 拍压缩(): void {
-  if (存.在跑 || Date.now() < 存.下次看) return;
+  if (包停了("教练") || 存.在跑 || Date.now() < 存.下次看) return;
   压缩一轮()
     .then((果) => { if (果 === "没活" || 果 === "没成") 存.下次看 = Date.now() + 没活等毫秒; })
     .catch((e) => {

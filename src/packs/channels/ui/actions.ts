@@ -7,7 +7,7 @@ import { hasVisibleText } from "@/lib/form-validation";
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
 import { revalidatePath } from "next/cache";
 import { 包库 } from "@/lib/pack-db";
-import { 读客户 } from "@/lib/pack-read";
+import { 读客户, 读人员, 读项目 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 认回打码号, 录入电话 } from "@/lib/phone";
 import { requireUser } from "@/lib/auth";
@@ -274,12 +274,12 @@ export async function deleteChannel(id: string): Promise<{ ok: true } | { ok: fa
   if (投入 > 0) return { ok: false, error: `该渠道已录了 ${投入} 笔投入，不能删除。如需停用请点「停用」` };
   // 项目来源挂在这个渠道上的也不删（11-03 A1-1）：项目来源可以和客户来源不同，外键 SetNull 会把项目来源悄悄清空、渠道统计少算。
   // 和数客户一样数全部项目，不按看得见的范围
-  const 项目 = await 看全部(() => prisma.project.count({ where: { channelId: id } }));
+  const 项目 = await 看全部(() => 读项目("渠道").project.count({ where: { channelId: id } }));
   if (项目 > 0) return { ok: false, error: `该渠道是 ${项目} 个项目的项目来源，不能删除。如需停用请点「停用」` };
   // 回收站里的客户、项目 30 天内还能恢复、合并还能撤回：渠道先没了，回来就丢了来源（T-1607）
   const [回收客, 回收项] = await 看全部(() => 看已删(() => Promise.all([
     读客户("渠道").customer.count({ where: { deletedAt: { not: null }, OR: [{ channelId: id }, { attributionChannelId: id }] } }),
-    prisma.project.count({ where: { deletedAt: { not: null }, channelId: id } }),
+    读项目("渠道").project.count({ where: { deletedAt: { not: null }, channelId: id } }),
   ])));
   if (回收客 + 回收项 > 0) {
     const 有 = [回收客 ? `${回收客} 名${b.customer}` : "", 回收项 ? `${回收项} 个项目` : ""].filter(Boolean).join("、");
@@ -491,7 +491,7 @@ export async function listChannelInvests(channelId: string): Promise<{ ok: true;
   // 明细全部列出（含起算日之前的，标出来、可删）；合计、产出比、看板才截
   const 截 = (await 投入起算条件读())?.date.gte;
   const 行 = await prisma.entChannelInvest.findMany({ where: { channelId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
-  const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行.map((r) => r.userId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 人 = new Map((await 读人员("渠道").user.findMany({ where: { id: { in: [...new Set(行.map((r) => r.userId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   return {
     ok: true,
     能录: !("error" in 查),

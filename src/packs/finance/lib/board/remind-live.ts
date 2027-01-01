@@ -2,6 +2,7 @@
  * 财务提醒的铃铛合并行进不进「要处理」（T-1467）：当天并进这一行的「过了预计发货日还没发」里，
  * 有此刻停在待放行、预计发货日没改过、本人是能放行的财务的单，才算要办；其余提醒和其余收件人只是告知。按单子现在的状态判，放行、改期后自动退出。
  */
+import { 查通知 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -25,7 +26,7 @@ export async function 财务要办的提醒(me: { id: string }, 行们: readonly
   const org = await 读组织();
   if (!指定人们("财务", org).includes(me.id) || !能办("财务", { id: me.id, role: "" }, org)) return [];
   const 零点 = (日: string) => new Date(`${日}T00:00:00+08:00`).getTime();
-  const 记 = await prisma.entNotice.findMany({
+  const 记 = await 查通知("财务", prisma, {
     where: { userId: me.id, dedupeKey: { startsWith: 迟发记号 }, OR: 行们.map((x) => ({ createdAt: { gte: new Date(零点(x.日)), lt: new Date(零点(x.日) + 天) } })) },
     select: { dedupeKey: true, createdAt: true },
   });

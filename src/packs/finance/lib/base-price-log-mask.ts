@@ -72,6 +72,7 @@ async function 遮别人的提成<T extends 日志>(me: 谁 & { role: string }, 
   const 合并 = new Map<日志, 快照 | null>(行们.filter((r) => r.action === 合并通过动作).map((r) => [r, 合并前of(r.detail)]));
   if (!中.length && !合并.size) return 行们;
   const ids = [...new Set([...中.map((r) => r.entityId), ...[...合并.values()].flatMap((s) => Object.keys(s?.项目 ?? {}))].filter((x): x is string => !!x))];
+  // 不走读取口：没装财务的部署，旧日志里的底价也要照样遮（读取口没装时会抛）
   const 项目 = new Map((await 看全部(() => 看已删(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, pooledAt: true, entCommission: { select: { fixedAt: true, fixedOwnerId: true } }, members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } } } }))))).map((p) => [p.id, p]));
   /** 看不到 = true；项目没了、判不出 = undefined */
   const 看不到 = (id: string | null) => { const p = 项目.get(id ?? ""); return p && !能看提成(me, p, new Set(p.members.map((m) => m.userId)), org, 提成负责人(p.ownerId, p.entCommission)); };

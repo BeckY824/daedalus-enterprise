@@ -3,6 +3,8 @@
  * 全部挂在回款汇率开关（随「财务管理」）后：关着不登记、不读、不写。取汇率一律经 payment-fx-db 的 取回款汇率（现有那一处），测试里注入假汇率源和时钟。
  * 退回再进订单：没确认的重置重取（日期换成再进那天），已确认的不动。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import type { FxDeps } from "@/lib/fx";
@@ -33,7 +35,7 @@ type 币库 = Pick<包库型<"财务">, "project" | "entProjectContract">;
 
 /** 写操作日志（动作名作参数传，和回款汇率那几条同写法；操作日志统计登记表不需要加行） */
 async function 记日志(tx: Pick<包库型<"财务">, "auditLog">, me: 写人, action: string, projectId: string, summary: string, detail: unknown, at: Date) {
-  await tx.auditLog.create({ data: { userId: me.id, userName: me.name ?? "", action, entity: "Project", entityId: projectId, at, summary, detail: JSON.stringify(detail) } });
+  await 记操作("财务", tx, { userId: me.id, userName: me.name ?? "", action, entity: "Project", entityId: projectId, at, summary, detail: JSON.stringify(detail) });
 }
 
 /**
@@ -41,15 +43,15 @@ async function 记日志(tx: Pick<包库型<"财务">, "auditLog">, me: 写人, 
  * 读的时候现算，不看进订单那一刻的快照；不再用的币种不在里面（不显示、不催）
  */
 export async function 外币们(tx: 币库, projectId: string): Promise<string[]> {
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { currency: true, contractCurrency: true, settleCurrency: true } });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { currency: true, contractCurrency: true, settleCurrency: true } });
   if (!p) return [];
-  const 行 = await tx.entProjectContract.findMany({ where: { projectId, status: "生效", amount: { not: 0 } }, select: { currency: true } });
+  const 行 = await 事务里读("财务", "金额", tx).entProjectContract.findMany({ where: { projectId, status: "生效", amount: { not: 0 } }, select: { currency: true } });
   return [...new Set([p.contractCurrency || p.currency, p.settleCurrency, ...行.map((x) => x.currency || p.currency)].filter((c): c is string => !!c && c !== 默认币种))].sort();
 }
 
 /** 最近一次「进订单」的节点记录那天（北京日）；查不到 = null（老单 / 导入直接建成订单）。绝不拿今天顶 */
 export async function 赢单日(db: Pick<包库型<"财务">, "projectNodeLog">, projectId: string): Promise<string | null> {
-  const 记录 = await db.projectNodeLog.findFirst({ where: { projectId, toPhase: "订单", OR: [{ fromPhase: null }, { fromPhase: { not: "订单" } }] }, orderBy: { at: "desc" }, select: { at: true } });
+  const 记录 = await 事务里读("财务", "项目", db).projectNodeLog.findFirst({ where: { projectId, toPhase: "订单", OR: [{ fromPhase: null }, { fromPhase: { not: "订单" } }] }, orderBy: { at: "desc" }, select: { at: true } });
   return 记录 ? 日字(记录.at) : null;
 }
 
@@ -132,7 +134,7 @@ export async function 录赢单汇率(me: 写人, projectId: string, currency: s
   if (!(能填结算(me, org) || 是系统管理员(me, org))) return 拒(不能录话);
   const 说 = typeof 选项.原因 === "string" ? 选项.原因.trim() : "";
   const 结 = await 回款汇率写(() => 查完再写(async (tx): Promise<{ ok: true; projectId: string; rate: number } | 错> => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, settleStatus: true, settleConfirmedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, settleStatus: true, settleConfirmedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } });
     if (!p || p.deletedAt) return 拒(项目不在话);
     if (!能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能录话);
     const 币 = String(currency ?? "");
@@ -169,7 +171,7 @@ export async function 重取赢单汇率(me: 写人, projectId: string, deps?: P
   await 视图写拦("EntProjectFx.update");
   const org = await 权限组织();
   if (!(能填结算(me, org) || 是系统管理员(me, org))) return 拒(不能录话);
-  const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } });
+  const p = await 读项目("财务").project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } });
   if (!p || p.deletedAt) return 拒(项目不在话);
   if (!能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能录话);
   const { 取到: 新取, 原因 } = await 补取赢单汇率明细(p.id, deps, me);
@@ -264,7 +266,7 @@ export async function 读赢单汇率(db: 读库, me: 谁, org: 组织 | null, p
   const 管 = 是系统管理员(me, org);
   let 能改锁定 = false;
   if (管 && 出.some((r) => r.确认于)) {
-    const p = await db.project.findUnique({ where: { id: projectId }, select: { settleStatus: true, settleConfirmedAt: true } });
+    const p = await 事务里读("财务", "项目", db).project.findUnique({ where: { id: projectId }, select: { settleStatus: true, settleConfirmedAt: true } });
     const c = await db.entCommission.findUnique({ where: { projectId }, select: { fixedAt: true } });
     能改锁定 = !!p && 锁定可直改(p, c);
   }

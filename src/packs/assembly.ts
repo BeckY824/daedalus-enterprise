@@ -9,6 +9,7 @@ import { 处理重推请求 } from "@/packs/feishu/lib/feishu-repush";
 import { 财务通知判 } from "@/packs/finance/lib/board/notice-judge";
 import { 钟上财务提醒 } from "@/packs/finance/lib/board/due-remind";
 import { 装着 } from "./installed";
+import { 包停了 } from "@/lib/packs-off";
 import type { 包名, 夜间任务, 夜间位置, 通知判 } from "@/lib/pack-slots";
 
 export { 装着 };
@@ -25,9 +26,9 @@ const 夜间任务表: readonly 夜间任务[] = [
   { 名: "飞书补推", 包: "飞书", 位置: "一遍末尾", 跑: (现在) => 处理重推请求(现在), 出错话: "[飞书补推] 出错" },
 ];
 
-/** 这个位置上装着的那几件 */
+/** 这个位置上装着、没停的那几件（停着的包跳过，不算失败；打开后下一轮照常） */
 export function 夜间任务在(位置: 夜间位置, 装: (包: 包名) => boolean = 装着): 夜间任务[] {
-  return 夜间任务表.filter((t) => t.位置 === 位置 && 装(t.包));
+  return 夜间任务表.filter((t) => t.位置 === 位置 && 装(t.包) && !包停了(t.包));
 }
 
 /** 各包的「这条通知还要不要办」（enterprise/notice-live.ts 取） */

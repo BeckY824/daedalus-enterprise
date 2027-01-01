@@ -1,5 +1,6 @@
 import nativeDayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
+import { 有规矩 } from "./house-rules";
 
 nativeDayjs.extend(utc);
 const offsetMinutes = 480;
@@ -64,7 +65,7 @@ export const beijingDay = (at: Date): string => beijingWallIso(at).slice(0, 10);
  */
 export function businessTimeZone(): "Asia/Shanghai" | null {
   return typeof window === "undefined" && typeof process !== "undefined" && process.versions?.node
-    ? process.env.CRM_ENTERPRISE === "1" ? "Asia/Shanghai" : null : browserTimeZone;
+    ? 有规矩("部署") ? "Asia/Shanghai" : null : browserTimeZone;
 }
 export function configureBrowserBusinessTimeZone(zone: "Asia/Shanghai" | null): void {
   // Worker没有window/process，同样使用调用页面显式传入的业务钟。

@@ -5,6 +5,7 @@
  * 谁能做、关着拦、留痕、已确认锁住都在 packs/finance/lib/proof-db.ts（服务端判，不靠界面）；这里只管登录、原因必填、刷新页面。
  * 传凭证走 /api/proof-attachments（要传文件字节，不走 server action）。
  */
+import { 读附件 } from "@/lib/pack-read";
 import { 包没装 } from "@/lib/packs-off";
 import { type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
@@ -27,7 +28,7 @@ function 刷新(projectId: string) {
   revalidatePath("/invoicing");
 }
 
-type 发票提交 = { amount?: number | null; currency?: string; invoiceDate?: string | null; invoiceNo?: string; orderCount?: number | null; invoiceTotal?: number | null; red?: boolean; crossChecked?: string; /** 问过「原票已作废」之后照记 */ redChecked?: boolean; /** 财务板块开着：对上哪张开票申请 */ askId?: string; /** 只有改发票用：改金额的原因、打开表单时看到的旧金额 */ amountReason?: string; prevAmount?: number | null; prevCurrency?: string; prevInvoiceTotal?: number | null };
+type 发票提交 = { amount?: number | null; currency?: string; invoiceDate?: string | null; invoiceNo?: string; orderCount?: number | null; invoiceTotal?: number | null; red?: boolean; crossChecked?: string; /** 问过「原票已作废」之后照记 */ redChecked?: boolean; /** 处理开票申请时附的一句 */ 附言?: string; /** 财务板块开着：对上哪张开票申请 */ askId?: string; /** 只有改发票用：改金额的原因、打开表单时看到的旧金额 */ amountReason?: string; prevAmount?: number | null; prevCurrency?: string; prevInvoiceTotal?: number | null };
 const 原因of = (x: unknown) => (typeof x === "string" ? x.trim().slice(0, 撤销原因上限) : "");
 
 export async function 建发票Action(projectId: string, x: 发票提交) {
@@ -63,11 +64,11 @@ export async function 作废发票Action(invoiceId: string, 原因: string, 照�
 }
 
 /** 无凭证选：回款上一个有效凭证都没有时必填，cash（现金，没有凭证）或 later（凭证后补） */
-export async function 确认回款Action(paymentId: string, 无凭证选?: string, 看到的?: 看到的钱) {
+export async function 确认回款Action(paymentId: string, 无凭证选?: string, 看到的?: 看到的钱, 附言?: string) {
   if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
-    const r = await 确认回款(me, paymentId, new Date(), 无凭证选, 看到的);
+    const r = await 确认回款(me, paymentId, new Date(), 无凭证选, 看到的, 附言);
     if (r.ok) 刷新(r.projectId);
     return r.ok ? { ok: true as const, 变了: r.变了 } : r;
   } catch (e) { return 不在了(e); }
@@ -104,7 +105,7 @@ export async function 列凭证Action(挂: 凭证挂在) {
     const me = await requireUser();
     const r = await 列凭证附件(me, 挂);
     if (!r.ok) return r;
-    const 传的人 = new Map((await 分段查(r.附件们.map((a) => a.id), (段) => prisma.attachment.findMany({ where: { id: { in: 段 } }, select: { id: true, userId: true, returnedAt: true, returnReason: true } }))).map((a) => [a.id, a]));
+    const 传的人 = new Map((await 分段查(r.附件们.map((a) => a.id), (段) => 读附件("财务").attachment.findMany({ where: { id: { in: 段 } }, select: { id: true, userId: true, returnedAt: true, returnReason: true } }))).map((a) => [a.id, a]));
     const 系管 = 是系统管理员(me, await 权限组织());
     return { ok: true as const, 能传: r.能传, 能退回: r.能退回, ...(r.原因门槛 ? { 原因门槛: r.原因门槛 } : {}), 附件们: r.附件们.map((a) => { const 行 = 传的人.get(a.id); return { id: a.id, name: a.name, mime: a.mime, size: a.size, ...("sha256" in a ? { sha256: a.sha256 } : {}), 删得了: r.能删 && !行?.returnedAt && (系管 || 行?.userId === me.id), 已退回: !!行?.returnedAt, 退回原因: 行?.returnReason ?? null }; }) };
   } catch (e) { return 不在了(e); }

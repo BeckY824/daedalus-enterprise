@@ -1,4 +1,5 @@
 // T-1462：一张图（或一份聊天）里说到两位客户时，选定哪位就只记哪位。纯文字那条路另在 挡两位客户。
+import { 读客户 } from "@/lib/pack-read";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 包库 } from "@/lib/pack-db";
 
@@ -74,7 +75,7 @@ const 分过 = (draftJson: string | null | undefined) => 有记号(draftJson, "�
  */
 export async function 补拟料(draftJson: string | null | undefined, 客户id: string): Promise<string | undefined> {
   if (!读原卡(draftJson).length) return undefined;
-  const 选 = await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true, name: true } });
+  const 选 = await 读客户("飞书").customer.findUnique({ where: { id: 客户id }, select: { id: true, name: true } });
   if (!选) return "";
   if (!按选定分(draftJson, 选).另一位) return undefined;
   return 读原卡(draftJson).filter((c) => c.kind === "add_followup" && !是别人(c, 选)).map((c) => 名(c.content)).filter(Boolean).join("\n");
@@ -124,7 +125,7 @@ export function 归位分开<T extends { 卡们: Proposal[] }>(出原: T, 定: {
 /** 卡片侧用：这条入站选了这位之后，待办卡去掉明确写着别人的 */
 export async function 选定后(入站id: string, 客户id: string, 待办卡: Proposal[]): Promise<{ 另一位: boolean; 内容: string; 待办卡: Proposal[] }> {
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
-  const 选 = await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true, name: true } });
+  const 选 = await 读客户("飞书").customer.findUnique({ where: { id: 客户id }, select: { id: true, name: true } });
   const 分 = 选 ? 按选定分(行?.draftJson, 选) : null;
   const 原 = 读原卡(行?.draftJson);
   if (!选 || !原.length) return { 另一位: false, 内容: "", 待办卡 };

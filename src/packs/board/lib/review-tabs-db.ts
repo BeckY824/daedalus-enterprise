@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
 import { 包库 } from "@/lib/pack-db";
-import { 读沟通原文 } from "@/lib/pack-read";
+import { 读沟通原文, 读附件 } from "@/lib/pack-read";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
 import { 有规矩 } from "@/lib/house-rules";
@@ -100,7 +100,7 @@ async function 取沟通(
   const 遮 = (f: { id: string }) => { const 话 = 收起话(档.get(f.id)); return 话 ? { 标题: "", 内容: 话, 附件: 0 } : {}; };
   const 码 = (f: { id: string; customerId: string | null }) => (!!f.customerId && 公海们.has(f.customerId)) || !!档.get(f.id)?.打码;
   const 附件数 = new Map(
-    (await prisma.attachment.groupBy({ by: ["followUpId"], where: { followUpId: { in: 们.map((f) => f.id) } }, _count: { _all: true } }))
+    (await 读附件("看板").attachment.groupBy({ by: ["followUpId"], where: { followUpId: { in: 们.map((f) => f.id) } }, _count: { _all: true } }))
       .map((g) => [g.followUpId, g._count._all] as const),
   );
   return {

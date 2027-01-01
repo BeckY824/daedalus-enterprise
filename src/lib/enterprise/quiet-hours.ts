@@ -102,6 +102,13 @@ function 落在(t: Date, { 起, 止 }: 免打扰时段): boolean {
 }
 /** 北京时间夜里（免打扰 [起, 止) 点，开关关 = 没有夜里，E-978 1A）；周末、节假日不归它管 */
 export const 在夜里 = (t: Date): boolean => 在用免打扰().some((m) => m.开着 && 落在(t, m));
+/** 落在夜里就推到免打扰结束那一刻（默认 08:30），白天原样还回来；起止都是整点或半点，按半点往后找 */
+export function 推出夜里(t: Date): Date {
+  const 半 = 30 * 60_000;
+  let x = t;
+  for (let i = 0; i < 49 && 在夜里(x); i++) x = new Date((Math.floor(x.getTime() / 半) + 1) * 半);
+  return x;
+}
 /** 几份都算夜里才算（夜里照常计时的判断用：有一份不算夜里 = 那时是按白天约的，不能改成夜里照常收回） */
 export const 每份都在夜里 = (t: Date): boolean => 在用免打扰().every((m) => m.开着 && 落在(t, m));
 

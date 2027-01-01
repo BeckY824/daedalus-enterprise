@@ -12,7 +12,7 @@ import { notify } from "./notify";
 import { 读组织于 } from "./org";
 import { 直属上级of, type 组织 } from "./org-core";
 import { 条线的线, 条线范围of } from "./line-viewer";
-import { 只读角色, 是总管理 } from "./permissions";
+import { 只读角色, 是系统管理员 } from "./permissions";
 
 /** 在职、能改数据的才能审；只能看的人不审，换总管理审 */
 const 能当审核人 = (org: 组织, u: string): boolean => org.成员.has(u) && !只读角色({ id: u }, org);
@@ -25,7 +25,7 @@ export function 组织里的审核人(org: 组织, h: { fromUserId: string; revi
   // 用 转让人们（同 能发起跨线）：虚线下属只给看，别条线的总管理不因此审他的
   const 本线 = 们.filter((u) => 条线范围of(org, u)?.转让人们.includes(h.fromUserId));
   if (本线.length) return 本线;
-  return 们.filter((u) => 是总管理({ id: u }, org));
+  return 们.filter((u) => 是系统管理员({ id: u }, org));
 }
 
 export async function 审核人们(org: 组织, h: { fromUserId: string; reviewerId: string | null }): Promise<string[]> {
@@ -35,10 +35,10 @@ export async function 审核人们(org: 组织, h: { fromUserId: string; reviewe
 }
 
 /** 自己转自己的客户不另审：系统管理员、条线总管理（E-1747） */
-export const 自己转不另审 = (org: 组织, u: string): boolean => 是总管理({ id: u }, org) || !!条线的线(org, u);
+export const 自己转不另审 = (org: 组织, u: string): boolean => 是系统管理员({ id: u }, org) || !!条线的线(org, u);
 
 /** 发起、换接手人时记下的审核人：直属上级；发起人自己是总管理的不记（由别的总管理审） */
-export const 发起时审核人 = (org: 组织, 发起人: string): string | null => (是总管理({ id: 发起人 }, org) ? null : 直属上级of(org, 发起人) ?? null);
+export const 发起时审核人 = (org: 组织, 发起人: string): string | null => (是系统管理员({ id: 发起人 }, org) ? null : 直属上级of(org, 发起人) ?? null);
 
 /** 待审核的单发起后（换了接手人也是）：只告诉审核人，接手人这时还不知道。事务提交后调，没发成只记日志 */
 export async function 审核通知(me: { id: string; name: string }, handoverId: string): Promise<void> {

@@ -35,7 +35,7 @@ export const 规矩表 = {
 export type 规矩组 = keyof typeof 规矩表;
 
 // 参数现在只用来分组和给守门核对；答案都一样，所以不查表
-export function 有规矩(组: 规矩组): boolean {
+export function 有规矩(组: 规矩组, env?: Record<string, string | undefined>): boolean {
   void 组;
-  return 企业版();
+  return 企业版(env);
 }

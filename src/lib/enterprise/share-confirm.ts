@@ -41,6 +41,7 @@ import { 新建后定线 } from "./flow-line";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { type 待确认行, 共享确认通知种类, 走待确认, 自建的分配方式, 该作废, 该提醒, 剩余话, 拒绝要写理由话, 理由最长, 负责人叫法, type 状态 } from "./share-confirm-core";
 import { 共享办结 } from "@/lib/enterprise/notice-settle";
+import { 读附言, 附言尾 } from "./reject-reason";
 
 type 谁 = { id: string; name: string };
 type 结果 = { ok: true; 提示?: string } | { ok: false; error: string };
@@ -158,13 +159,16 @@ async function 作废收尾(行: { projectId: string; creatorId: string; project
  * 成立这一刻 = 项目、首条沟通、建档节点留痕的起算时刻（createdAt / at 都记成同意时刻：首次跟进钟、冷项目、三态、节点停留天数都从这里数；
  * 申请时刻留在 EntShareConfirm.createdAt，沟通的 occurredAt 不动）
  */
-export async function 同意(me: 谁, projectId: string, 现在: Date = new Date()): Promise<结果> {
+export async function 同意(me: 谁, projectId: string, 现在: Date = new Date(), 附话?: string): Promise<结果> {
   if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
   const 行 = await 读行(projectId);
   if (!行 || 行.state !== "待确认") return { ok: false, error: 已处理话 };
   const org = await 读组织于(prisma);
   const 负责人 = await 客户负责人of(行.customerId);
   if (!能处理(org, me.id, 负责人, 行.creatorId)) return { ok: false, error: 行.creatorId === me.id ? "不能确认自己建的项目，请客户负责人处理" : "只有这位客户的负责人（或系统管理员）能确认" };
+  const 读 = 读附言(附话);
+  if (!读.ok) return 读;
+  const { 附言 } = 读;
   const 状态开 = await 客户状态自动();
   const 成 = await 系统写(() => 看全部(() => 看待确认(() => prisma.$transaction(async (tx): Promise<事务结果> => {
     const 满 = 该作废(行.createdAt, 现在);
@@ -213,11 +217,12 @@ export async function 同意(me: 谁, projectId: string, 现在: Date = new Date
   await 共享办结(projectId, me.id);
   await recordAudit({
     user: me, action: "share-confirm-approve", entity: "Project", entityId: projectId,
-    summary: `同意在别人客户下新建的项目「${行.project.name}」，项目正式成立`, detail: { 项目: 行.project.name },
+    summary: `同意在别人客户下新建的项目「${行.project.name}」，项目正式成立`, detail: { 项目: 行.project.name, ...(附言 ? { 附言 } : {}) },
   });
+  const 正文 = ([起话, 终止话].filter(Boolean).join("；") + 附言尾(附言)).trim();
   await notify([行.creatorId], {
     kind: 共享确认通知种类, title: `你建的项目「${行.project.name}」已被确认，正式成立`,
-    ...([起话, 终止话].filter(Boolean).length ? { body: [起话, 终止话].filter(Boolean).join("；") } : {}), link: 链接(projectId), key: `share-confirm:ok:${projectId}`,
+    ...(正文 ? { body: 正文 } : {}), link: 链接(projectId), key: `share-confirm:ok:${projectId}`,
   });
   return { ok: true };
 }

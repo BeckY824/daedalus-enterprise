@@ -53,8 +53,8 @@ export default function OrgRulesCard({ ctx, 题 = "组织规则", 只: 只摆, �
   const 存顺延次数 = async (填的: string) => {
     const n = 填的.trim() ? Number(填的) : NaN, 原 = value.顺延次数!;
     if (n === 原) return;
-    if (!是顺延次数(n)) 就地.error(`顺延次数填 1 到 ${最多顺延次数} 的整数，没保存，已还原成 ${原} 次`);
-    else if (await 跑("顺延次数", () => 设顺延次数(n, 原), `没联系上顺延次数上限改成 ${n} 次`)) return;
+    if (!是顺延次数(n)) 就地.error(`次数填 1 到 ${最多顺延次数} 的整数，没保存，已还原成 ${原} 次`);
+    else if (await 跑("顺延次数", () => 设顺延次数(n, 原), `没联系上多给半小时改成最多 ${n} 次`)) return;
     set顺延还原((x) => x + 1);
   };
   /** 说明里的钟点照现在设的免打扰时段写 */
@@ -124,9 +124,9 @@ export default function OrgRulesCard({ ctx, 题 = "组织规则", 只: 只摆, �
               )}
               {名 === "没联系上顺延" && 开着(名) && value.顺延次数 != null && (
                 <div className="org-rule org-rule-sub">
-                  <span className="org-rule-name">最多顺延</span>
+                  <span className="org-rule-name">多给半小时，最多</span>
                   <InputNumber data-set-id="org.rule.no_reach_max" key={`${value.顺延次数}-${顺延还原}`} size="small" defaultValue={value.顺延次数} disabled={!能改 || 忙("顺延次数")}
-                    aria-label="没联系上顺延次数上限" data-testid="org-rule-no-reach-max"
+                    aria-label="没联系上多给半小时的次数" data-testid="org-rule-no-reach-max"
                     onBlur={(e) => void 存顺延次数(e.target.value)} />
                   <span className="org-rule-name">次</span>
                   <p className="muted org-rule-say">1 到 {最多顺延次数} 次，同一条线索、同一位负责人分别算；改了立即生效。</p>

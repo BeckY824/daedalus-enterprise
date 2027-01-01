@@ -1,5 +1,5 @@
 /** 同号发票：查现在已录的、判能不能用这个号码、要不要财务核对（从 proof-db.ts 拆出）。服务端专用，只给 proof-db.ts 用 */
-import { createHash } from "node:crypto";
+import { createHash } from "node:crypto"; import { 事务里读 } from "@/lib/pack-read";
 import type { PrismaClient } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
@@ -21,7 +21,7 @@ export const 查号 = (tx: { entProjectInvoice: PrismaClient["entProjectInvoice"
     });
     const 人 = new Map<string, string>();
     const ids = [...new Set(行们.map((r) => r.createdById).filter((x): x is string => !!x))];
-    if (ids.length) for (const u of await 分段查(ids, (s) => tx.user.findMany({ where: { id: { in: s } }, select: { id: true, name: true } }))) 人.set(u.id, u.name);
+    if (ids.length) for (const u of await 分段查(ids, (s) => 事务里读("财务", "人员", tx).user.findMany({ where: { id: { in: s } }, select: { id: true, name: true } }))) 人.set(u.id, u.name);
     return 行们.map((r): 号行 => {
       const 公海 = !!r.project.pooledAt || !!r.project.customer?.pool;
       return {

@@ -42,7 +42,7 @@ function 标量字段(): Record<string, string[]> {
 const 可写: Record<string, string[]> = {
   // 企业版组织架构（2026-10-24）：设置 → 组织架构（settings/org-actions.ts）
   EntDept: ["name", "parentId"],
-  EntMember: ["deptId", "bizRole", "line", "managerId", "dottedManagerId", "noSettings"],
+  EntMember: ["deptId", "bizRole", "line", "bothLines", "managerId", "dottedManagerId", "noSettings"],
   // 岗位接任（T-0565②）：设置 → 组织架构「岗位接任」（settings/post-handover-actions.ts）
   EntPostHandover: ["fromUserId", "toUserId", "operatorId"],
   // 企业版线索分配（2026-10-24）：leads/assign-actions.ts 的 分配线索 / 设配额
@@ -973,9 +973,9 @@ const 派生: Record<string, Record<string, string>> = {
     approverId: "审批人（直属上级），发起时系统按组织架构算；没有 / 停用 = 空交总管理", decidedById: "批准 / 驳回的人，当前登录账号", decidedAt: "批准 / 驳回 / 作废的时刻，系统写",
     note: "驳回理由（上级写）/ 作废原因（系统写）",
   },
-  // 首次跟进「没联系上」记录（T-1372）：人勾选、填再联系时间，其余系统写
+  // 首次跟进「没联系上」记录（T-1372）：人勾选，其余系统写
   EntNoReach: {
-    followUpId: "哪条沟通勾的，系统写", projectId: "哪个项目，系统写", ownerId: "记的时候的负责人，当前登录账号", callbackAt: "记沟通时填的再联系时间", saidAt: "填的那个时刻原样留一份给通知用，系统写",
+    followUpId: "哪条沟通勾的，系统写", projectId: "哪个项目，系统写", ownerId: "记的时候的负责人，当前登录账号", callbackAt: "原来的收回时刻，系统算", saidAt: "原来的收回时刻，系统算",
     deferred: "这次顺延没有（次数没用完），系统算", createdAt: "系统写", remindedAt: "约的时间过了、提醒发出的那一刻，钟上系统写", endedAt: "这次顺延结束的那一刻，系统写",
   },
   // 手填原因的类别（T-1041）：系统写，人只改类别

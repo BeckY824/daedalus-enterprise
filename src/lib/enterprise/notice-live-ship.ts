@@ -7,6 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 到期了 } from "./merge-expiry";
 import { 本次读组织 } from "./notice-live-org";
 import { 只看, 要办, 已办 } from "./notice-live-base";
 import type { 消息现况 } from "./notice-live";
@@ -42,7 +43,7 @@ export async function 审批发运现况(me: { id: string; role: string }, 条�
       const r = 申.get(x.件);
       if (r?.status === 跨并状态.执行中) 出.set(x.id, 只看); // 没并成会退回待确认
       else if (r?.status !== 跨并状态.待确认) 出.set(x.id, 已办("已处理"));
-      else if (r.expiresAt <= 现在) 出.set(x.id, 已办("已过期"));
+      else if (到期了(r, 现在)) 出.set(x.id, 已办("已过期"));
       else 出.set(x.id, 是确认人of(org, r, 线.get(r.fromProjectId), me.id) ? 要办 : 只看);
     }
   }

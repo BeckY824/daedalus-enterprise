@@ -4,6 +4,7 @@
  *   - 文件不存服务器：预览和确认各传一次，靠 摘要 认出是不是同一张。
  *   - 确认时带回财务看过的格（键），只写这些；预览之后变了的不写，和别的没写的一起由 写核对批次 的结果列出（另没写）。
  */
+import { 读人员 } from "@/lib/pack-read";
 import { createHash } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
 import { beijingWallIso } from "@/lib/business-clock";
@@ -137,7 +138,7 @@ export async function 列核对批次(me: 谁): Promise<批次行[]> {
   const 们 = [...(await 查(["applying", "reverting"], 20)), ...做完的];
   if (!们.length) return [];
   const 有确认 = new Set((await 分段查(们.map((b) => b.id), (段) => prisma.entImportRow.groupBy({ by: ["batchId"], where: { batchId: { in: 段 }, entity: { in: ["recon:结算确认", "recon:回款确认"] } } }))).map((x) => x.batchId));
-  const 名 = new Map((await 分段查(们.flatMap((b) => b.userId ?? []), (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 分段查(们.flatMap((b) => b.userId ?? []), (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 不能写 = await 接着写拒们(们.map((b) => b.id));
   const 现 = Date.now();
   return 们.map((b) => {

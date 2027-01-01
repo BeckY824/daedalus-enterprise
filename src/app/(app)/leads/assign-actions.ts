@@ -11,7 +11,7 @@ import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 同线可选人, 各对象的线 } from "@/lib/enterprise/owner-same-line-pick";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题, 项目目标线, 项目线是推的, 标签冲突话 } from "@/lib/enterprise/owner-same-line";
-import { 标签相反话, 只留同线, 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
+import { 标签相反话, 只留同线, 真两边, 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
 import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
 import { 市场判定开着, 写市场判定开关 } from "@/lib/enterprise/market-judge";
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
@@ -26,7 +26,8 @@ import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules"; import { 规则名话 } from "@/lib/enterprise/rules-table";
 import { 等确认的分错线 } from "@/lib/enterprise/objection-guard"; import { 名下挂着移交, 客户移交中项目话 } from "@/lib/enterprise/transfer-recheck"; import { 读组织, type 组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 只看的人, 是系统管理员, 是市场角色, 是销售角色, 能管公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只看的人, 是系统管理员, 是市场角色, 是销售角色, 能管公海 } from "@/lib/enterprise/permissions";
+import { 虚线只读挡 } from "@/lib/enterprise/dotted-guard";
 import { 已被分配, 已被分配之后, 待分配已被分走 } from "@/lib/enterprise/assign-stale";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读改权限, 谁能改的话 } from "@/lib/enterprise/edit-perm";
@@ -44,7 +45,7 @@ import { 刚放回过 } from "@/lib/enterprise/pool-just-released";
 import { 项目冷却问题, 项目冷却中的人们, 客户冷却问题, 客户冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
 import { 回收暂停问题, 回收暂停们, 读回收上限, 存回收上限, 解除回收暂停, 回收上限key, 能解除回收暂停, 确认恢复人of, type 回收次数 } from "@/lib/enterprise/recycle-cap";
 import { 暂停可指定的人 } from "@/lib/enterprise/leave-manual-assign";
-import { 读线部门, 手拨参与状态表, 不参与名单, 不设配额开着, 自动分配池, 读挑人底子, 本月分配行, 补记销售管理起算, 指定问题, 可指定的人, 估算轮到, 本月夜间条数们, 能看轮到, 当前时段, type 轮到, type 分配时段 } from "@/lib/enterprise/assign-eta";
+import { 读线部门, 手拨参与状态表, 不参与名单, 不设配额开着, 自动分配池, 读挑人底子, 挑并照记, 读照记, 写照记, 清照记日常, type 照记表, 本月分配行, 补记销售管理起算, 指定问题, 可指定的人, 估算轮到, 本月夜间条数们, 能看轮到, 当前时段, type 轮到, type 分配时段 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行, 待补数们, 本月另补们 } from "@/lib/enterprise/invalid-makeup";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
 import { 验证中不能改派, 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
@@ -79,7 +80,7 @@ import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾, type 搬�
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 拼还原单, 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
 import {
-  企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 查满额, 接手问题, 岗位问题, 管这条线的人, 能分配, 能设配额, 能设配额同线, 能改参与, 线索种类, 计不计数, 挑接手人, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
+  企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 查满额, 接手问题, 岗位问题, 管这条线的人, 能分配, 能设配额, 能设配额同线, 能改参与, 线索种类, 计不计数, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
   认参与状态, 参与状态of, 是参与状态, type 参与状态, 不设配额key, 自动候选人们, 起算时刻key,
   type 分出去的线索, type 线, type 候选人,
 } from "@/lib/enterprise/lead-assign";
@@ -136,7 +137,7 @@ async function 指派可选(org: 组织, 线: 项目线): Promise<string[]> {
   const [设, 不参与] = await Promise.all([读线部门(), 不参与名单()]);
   const 不 = new Set(不参与);
   const 人们 = 是业务线(线)
-    ? [...new Set([...按部门候选(org, null, 线, 设, 自动候选人们), ...自动候选人们(org, null, null).filter((id) => 本人事业部(org, 设, id) === 线)])]
+    ? [...new Set([...按部门候选(org, null, 线, 设, 自动候选人们), ...自动候选人们(org, null, null).filter((id) => 真两边(org, id) || 本人事业部(org, 设, id) === 线)])]
     : 自动候选人们(org, null, null);
   return 人们.filter((id) => !不.has(id));
 }
@@ -193,18 +194,6 @@ export async function 分配线索(input: { leadId?: string; projectId?: string;
 }
 
 /**
- * 虚线上级只读（E-1226 二）：新线索（项目）已有负责人、不在公海、不是待分配（= 已分给人）时，对负责人只是虚线上级的人不能改派 / 重新分配（和转让同一条：只能看）。
- * 公海里的、待分配的、没负责人的照旧能分；系统管理员、市场管理（P-转-40）、实线直属上级、本线总管理照旧（判定在 permissions.ts 虚线上级只读改派）。
- * 不挡的是系统动作：定时分配、超时转出、重复咨询转出这几条是系统按设置在分，不是某个人在改别人的下属名下的线索，不走这里。
- * 只挡「点了换负责人」的这几个口子：分配线索、自动分配线索、批量自动分配。回话 = 现成的 虚线上级只读转让话；不拦 = null
- */
-async function 虚线只读挡(me: SessionUser, org: 组织, projectId: string): Promise<string | null> {
-  const p = await prisma.project.findFirst({ where: { id: projectId }, select: { ownerId: true, pooledAt: true, awaitAssignAt: true } });
-  if (!p || !p.ownerId || p.pooledAt || p.awaitAssignAt) return null;
-  return 虚线上级只读改派(me, p.ownerId, org) ? 虚线上级只读转让话 : null;
-}
-
-/**
  * 分配线索()、自动分配线索() 共用的那一段：进门、能不能分已经查过。
  * 配额检查和写入在同一个事务里（查完再写）：两个人同时把线索分给同一个人，后到的那个查的时候先到的已经写完，不会超配额。
  * 分满了（配额满、或项目的持有上限到了）带 满: true，自动分配据此顺延到下一个人。
@@ -226,7 +215,7 @@ type 复核挑人 = (tx: Prisma.TransactionClient) => Promise<boolean>;
 type 用补位 = { 线: 线 | null };
 const 换人: { ok: false; error: string; 换人: true } = { ok: false, error: "刚才同时有别的分配，按最新的数重挑", 换人: true };
 async function 分给(
-  me: SessionUser, org: 组织, input: 目标 & { toUserId: string; 标准版转?: true; line: 线 | null; kind: 线索种类; 自动: boolean; 查线?: 线 | null; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段?: 分配时段; 同批?: 同批勾选; 跟着?: true },
+  me: SessionUser, org: 组织, input: 目标 & { toUserId: string; 标准版转?: true; line: 线 | null; kind: 线索种类; 自动: boolean; 查线?: 线 | null; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 写照记?: (tx: Prisma.TransactionClient, 行id: string) => Promise<void>; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段?: 分配时段; 同批?: 同批勾选; 跟着?: true },
 ): Promise<分给结果> {
   // 查线：核对接手人内贸 / 外贸标记用的线；这条线勾了部门时传 null（按部门挑，不看标记）。没传 = 就用 line
   const 问题 = 接手问题(org, input.toUserId, input.查线 === undefined ? input.line : input.查线);
@@ -287,9 +276,10 @@ async function 分给(
     // 写的时候 where 带上刚读到的负责人：中间被别人改了就一行都不动
     const 改 = await tx.lead.updateMany({ where: { id: lead.id, ownerId: 现在.ownerId }, data: { ownerId: input.toUserId } });
     if (改.count !== 1) return 已被分配;
-    await tx.entLeadAssign.create({
+    const 记 = await tx.entLeadAssign.create({
       data: { leadId: lead.id, toUserId: input.toUserId, fromUserId: 现在.ownerId, byUserId: me.id, line: input.line, kind: input.kind, counted, month: 月, way, slot: 时段 },
     });
+    if (counted) await input.写照记?.(tx, 记.id); // 不算数的这条不动轮次，照记也不写
     return { ok: true, fromUserId: 现在.ownerId };
   }));
   if (!落库.ok) return 落库;
@@ -348,7 +338,7 @@ async function 线索公海挡(me: SessionUser, org: 组织, projectId: string):
 type 定线法 = "不改" | { 方向: 线 | null };
 
 async function 分项目给(
-  me: SessionUser, org: 组织, input: { projectId: string; 分错线改派?: true; toUserId: string; 标准版转?: true; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段: 分配时段; 同批?: 同批勾选; 跟着?: true },
+  me: SessionUser, org: 组织, input: { projectId: string; 分错线改派?: true; toUserId: string; 标准版转?: true; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 写照记?: (tx: Prisma.TransactionClient, 行id: string) => Promise<void>; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段: 分配时段; 同批?: 同批勾选; 跟着?: true },
 ): Promise<分给结果> {
   const p0 = await prisma.project.findFirst({ where: { id: input.projectId }, select: { id: true, name: true, customerId: true, awaitAssignAt: true } });
   if (!p0) return { ok: false, error: 项目不在 };
@@ -475,6 +465,7 @@ async function 分项目给(
       data: { projectId: p.id, toUserId: input.toUserId, fromUserId: 原, byUserId: me.id, line: input.line, kind: input.kind, counted: 这条算数, month: 月, way: input.way, slot: input.时段 },
       select: { id: true },
     });
+    if (这条算数) await input.写照记?.(tx, 记.id); // 不算数的（公海、补发）不动轮次，照记也不写
     // 判无效补发：标这个待补用在这条分配上（撤销自动分配时退回）。没标上（事务排着队，按说不会）= 抛错整笔回滚，不留没扣待补的补发
     if (补位id && !(await 用掉补位(tx, 补位id, 记.id, p.id))) throw new Error("待补刚被别的分配用掉了，这条没分出去，请再点一次自动分配");
     // 还原单（撤销自动分配整批还原用，auto-assign-undo.ts）：分之前的负责人、待分配 / 入池时刻、市场转销售连带过去的客户和活
@@ -637,11 +628,9 @@ const 标了待分配话 = (为什么: string, 冲突?: true) => `${为什么}�
 async function 挑不到就标(projectId: string, r: 内部自动结果): Promise<内部自动结果> {
   if (r.ok || !r.要标) return r;
   // 标不上（这一下被改了阶段、进了公海、有了结局）：不说「已标成」，也不发提醒（去掉 要标）
-  if (!(await 标待分配(projectId, null))) {
-    const { 要标: _不标, ...原样 } = r;
-    return 原样;
-  }
-  return { ...r, error: 标了待分配话(r.要标.为什么, r.要标.冲突) };
+  const { 要标, ...原样 } = r;
+  if (!(await 标待分配(projectId, null))) return 原样;
+  return { ...r, error: 标了待分配话(要标.为什么, 要标.冲突) };
 }
 
 /**
@@ -850,14 +839,14 @@ async function 自动分给(
   } else {
     人们 = 自动可接(org, 自动候选人们(org, 看.ownerId, line), line, await 读线部门()).filter((id) => !在不进自动分配部门(org, id));
   }
-  if (排除?.length) 人们 = 人们.filter((id) => !排除.includes(id));
+  人们 = 人们.filter((id) => !真两边(org, id) && !排除?.includes(id)); // 两边都做的人只由人手动指（T-1755）
   // 1212A-70：自动挑人只在同线的人里挑；项目标了内贸 / 外贸以标签为准，没标按这次定的方向。一个同线的都没有 = 走下面原来的「挑不到人」，不硬塞
   if (哪条.projectId !== undefined) 人们 = await 自动候选只留同线(人们, 哪条.projectId, line, prisma, org);
   // 1212A-70f：重复咨询沉睡自动分出去时客户整包换负责人，候选也只留和客户同线的人（没有 = 走下面「挑不到」，客户留在公海）
   if (沉睡收回 && 哪条.projectId !== undefined) {
     const 客id = (await 看全部(() => prisma.project.findUnique({ where: { id: 哪条.projectId! }, select: { customerId: true } })))?.customerId;
     const 客线 = 客id ? (await 各对象的线([客id], [])).get(`c:${客id}`) ?? null : null;
-    人们 = 只留同线(人们.map((id) => ({ id })), org, 客线).map((x) => x.id);
+    人们 = 只留同线(人们.map((id) => ({ id })), org, 客线, true).map((x) => x.id);
   }
   // 公海里的项目自动分配不挑把它放回公海的人（P-公海-04 回避；上级指定分回给他另说，X-67）
   if (看.公海 && 哪条.projectId !== undefined && 原负责人回避()) {
@@ -880,16 +869,17 @@ async function 自动分给(
   // 超时自动转不用（P-转-29 ②）：接手那条照算本月已分，不优先、不消耗待补
   const 补位 = 哪条.projectId !== undefined && !看.公海 && !不用补位 ? { 线: line, kind } : null;
   let 底 = await 读挑人底子(人们, 月, 补位);
-  const { 额, 建号, 不参与, 企划算数, 不限额 } = 底;
+  const { 额, 建号, 不参与, 停接, 企划算数, 不限额 } = 底;
   let 候选: 候选人[] = 底.排位();
   const 跳过 = new Set(不参与);
+  const 管理员不参与 = () => new Set([...跳过].filter((id) => !停接.has(id)));
   const 查满 = 计不计数(kind, 企划算数);
   let 重挑 = 0;
   // 每轮要么分成、要么把挑中的人加进跳过，挑接手人不会再挑他：最多轮完一遍候选；
   // 事务里复核挑人对不上（同一刻别的自动分配先写了）就重读再挑，最多重挑 5 次
   for (;;) {
     const 要跟 = 跟随 ? await 看全部(() => 跟随(prisma)) : null, 跟着 = !!要跟 && 人们.includes(要跟) && !跳过.has(要跟);
-    const 谁 = 跟着 ? 要跟 : 挑接手人(候选, 跳过, 查满, 不限额);
+    const 谁 = 跟着 ? 要跟 : 挑并照记(候选, 管理员不参与(), 停接, 查满, 不限额, Date.now()).谁;
     if (!谁) {
       // 不设配额（默认）：没有满额一说，也不看持有上限（A10 / A11）。挑不到 = 这条线的人都暂停 / 禁止了，或者这条线没有人
       if (不限额) return 挑不到(`没有能接的人：${line ?? "这条线"}的人都暂停或禁止了自动分配，或者这条线还没有人`);
@@ -908,11 +898,19 @@ async function 自动分给(
     const 为什么 = 跟着 ? "同一位客户的第一条给了他" : 按区域 && 向 ? `${挑的理由(候选, 跳过, 查满, 谁, 不限额)}；${方向分配理由(向)}` : 挑的理由(候选, 跳过, 查满, 谁, 不限额);
     // 事务里按重读的本月分配数再挑一遍：还是他才写（审核 11-18 P1-1）
     // 待补也在事务里重读：同一刻别的自动分配用掉了他的待补，就按最新的重挑
-    const 复核 = async (tx: Prisma.TransactionClient): Promise<boolean> =>
-      (!跟随 || (await 跟随(tx)) === 要跟) && (跟着 || 挑接手人(底.排位(undefined, await 本月分配行(人们, 月, tx), 底.用补位 ? await 待用补位行(人们, tx) : undefined), 跳过, 查满, 不限额) === 谁);
+    // 停接的人轮到了照记（T-1814）也按事务里重读的算，写分配记录时一起写
+    let 要记: 照记表 = {};
+    const 复核 = async (tx: Prisma.TransactionClient): Promise<boolean> => {
+      if (跟随 && (await 跟随(tx)) !== 要跟) return false;
+      if (跟着) return true;
+      const 新排 = 底.排位(undefined, await 本月分配行(人们, 月, tx), 底.用补位 ? await 待用补位行(人们, tx) : undefined, undefined, await 读照记(月, tx));
+      const 再挑 = 挑并照记(新排, 管理员不参与(), 停接, 查满, 不限额, Date.now());
+      要记 = 再挑.照记;
+      return 再挑.谁 === 谁;
+    };
     // 流转线（32G）：超时转不改线；别的自动分配按这次定的方向（市场按区域那一支 = 向，别的 = 项目业务线那条），判不出按接收人事业部
     const 定线: 定线法 = 流转线 !== undefined ? "不改" : { 方向: 按区域 ? (向?.线 ?? null) : line };
-    const r = await 分给(me, org, { ...哪条, toUserId: 谁, line, 查线, kind, 自动: true, 原负责人: 比谁, 复核, 定线, 月, ...(跟着 ? { 跟着 } : {}), ...(标准版转 ? { 标准版转 } : {}), ...(沉睡收回 ? { 沉睡收回, 公海客户: "整包" as const } : {}), ...(备注 ? { 备注 } : {}), ...(底.用补位 ? { 用补位: { 线: line } } : {}), 时段: 底.时段 });
+    const r = await 分给(me, org, { ...哪条, toUserId: 谁, line, 查线, kind, 自动: true, 原负责人: 比谁, 复核, 写照记: (tx, 行id) => 写照记(tx, 要记, 月, 行id), 定线, 月, ...(跟着 ? { 跟着 } : {}), ...(标准版转 ? { 标准版转 } : {}), ...(沉睡收回 ? { 沉睡收回, 公海客户: "整包" as const } : {}), ...(备注 ? { 备注 } : {}), ...(底.用补位 ? { 用补位: { 线: line } } : {}), 时段: 底.时段 });
     if (r.ok) {
       return { ok: true, toUserId: 谁, 接手人: 建号.find((u) => u.id === 谁)?.name ?? 谁, 已分: await 本月已分(谁, 月), 配额: 不限额 ? null : (额.get(谁) ?? null), ...不显配额标(), 为什么: 挑人理由话(为什么), ...通知字段(r), ...(r.还原 ? { 还原: r.还原 } : {}), ...(区域未填 ? { 区域未填: true as const } : {}) };
     }
@@ -1338,6 +1336,7 @@ export async function 设自动分配参与(userId: string, 状态: 参与状态
         try { const v: unknown = 起行 ? JSON.parse(起行.value) : {}; if (v && typeof v === "object" && !Array.isArray(v)) 起 = v as Record<string, unknown>; } catch { /* 坏了当空 */ }
         const 起值 = JSON.stringify({ ...起, [userId]: new Date().toISOString() });
         await tx.setting.upsert({ where: { key: 起算时刻key }, update: { value: 起值 }, create: { key: 起算时刻key, value: 起值 } });
+        await 清照记日常(tx, userId); // 起算补已经补到同池最少，停接时照记的不重复加
       }
       const 原: 参与状态 = 参与状态of(现在, userId);
       return 原 !== 新状态 ? { 留痕: 原 } : "只换格式";
@@ -1596,7 +1595,7 @@ export async function 我分出去的线索(): Promise<分出去的线索[] | nu
 export type 分配情况 = {
   userId: string;
   name: string;
-  line: string | null; /** 部门带上级路径（定稿 3c 名单列）；没部门不带 */ 部门路径?: string;
+  line: string | null; /** 勾了两边都做（T-1755） */ bothLines?: boolean; /** 部门带上级路径（定稿 3c 名单列）；没部门不带 */ 部门路径?: string;
   已分: number; /** 其中夜间、休息日接的 */ 夜间: number;
   /** 生效配额 = 设的每月配额 + 本月加额；没设 = null。规则里选了「不设配额」也是 null（不限） */
   配额: number | null;
@@ -1685,7 +1684,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
     .filter((m) => 人.has(m.userId))
     .sort((a, b) => 人.get(a.userId)!.createdAt.getTime() - 人.get(b.userId)!.createdAt.getTime())
     .map((m) => ({
-      userId: m.userId, name: 人.get(m.userId)!.name, line: m.line, ...(m.deptId ? { 部门路径: 部门路径([...org.部门.values()], m.deptId) } : {}),
+      userId: m.userId, name: 人.get(m.userId)!.name, line: m.line, bothLines: m.两边, ...(m.deptId ? { 部门路径: 部门路径([...org.部门.values()], m.deptId) } : {}),
       已分: 数.get(m.userId) ?? 0, 夜间: 夜们.get(m.userId) ?? 0,
       配额: 不限额 ? null : 生效配额(额.get(m.userId) ?? null, 加额.get(m.userId) ?? 0),
       设的配额: 限额开 ? 额.get(m.userId) ?? null : null, ...不显配额标(),

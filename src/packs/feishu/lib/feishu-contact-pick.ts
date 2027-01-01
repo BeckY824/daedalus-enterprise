@@ -2,6 +2,7 @@
  * 飞书卡片选联系人 / 记为项目进程（T-0727）：判断就是 saveFollowUp 那道总闸，这里只在写之前先问一句，好把按钮摆出来。
  * 清单存在卡片态里，回调只带序号；写的时候总闸和写入链照样重核。都在发送人身份下调。
  */
+import { 读项目, 读沟通原文, 读客户 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -54,7 +55,7 @@ async function 记成进程(我: SessionUser, 入站id: string, 项: { id: strin
     return { ok: false, error: r.error };
   }
   // 按钮上的名字可能打过码：审计按编号取原名
-  const 原 = await prisma.project.findUnique({ where: { id: 项.id }, select: { name: true } }).catch(() => null);
+  const 原 = await 读项目("飞书").project.findUnique({ where: { id: 项.id }, select: { name: true } }).catch(() => null);
   await recordAudit({ user: 我, action: "create", entity: "EntProjectNote", entityId: r.id, summary: `在项目「${原?.name ?? ""}」记了一条项目进程（${来处}）` }).catch(() => null);
   return { ok: true };
 }
@@ -86,7 +87,7 @@ export async function 刚记过一样的沟通(我: SessionUser, 入站id: strin
   if (!ids.length) return false;
   const 判 = 联系人id ? null : await 联系人总闸(我, { customerId: 客户id, projectId: 项目id }, "OTHER");
   const 联系人 = 联系人id ?? (判?.ok ? 判.contactId : null);
-  return (await 分段查(ids, (段) => prisma.followUp.findMany({ where: { id: { in: 段 }, contactId: 联系人, deletedAt: null, createdAt: { gte: 起 } }, select: { id: true }, take: 1 }))).length > 0;
+  return (await 分段查(ids, (段) => 读沟通原文("飞书").followUp.findMany({ where: { id: { in: 段 }, contactId: 联系人, deletedAt: null, createdAt: { gte: 起 } }, select: { id: true }, take: 1 }))).length > 0;
 }
 
 /** 飞书消息页：这条是不是我的、客户我看不看得到（要问联系人 本身不核，卡上那条路回调里核过了） */
@@ -94,7 +95,7 @@ async function 页上核(我: SessionUser, 入站id: string, 客户id: string) {
   if ((我 as { 视图由?: unknown }).视图由 || typeof 入站id !== "string" || !入站id || typeof 客户id !== "string" || !客户id) return null;
   const 行 = await prisma.inboundCommunicationIngest.findFirst({ where: { id: 入站id, channel: "feishu" }, select: { senderExternalId: true, draftJson: true } });
   if (!行 || !是本人的(行, await 取本人判(我.id), 我.id)) return null;
-  return (await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true } })) ? 行 : null;
+  return (await 读客户("飞书").customer.findUnique({ where: { id: 客户id }, select: { id: true } })) ? 行 : null;
 }
 
 /** 飞书消息页点「写入」、还没点联系人时先问一句（和转发卡同一套判断）；null = 不用问，照旧写 */
@@ -116,7 +117,7 @@ export async function 页上记进程(我: SessionUser, 入站id: string, 客户
   const 草 = 读草稿(行.draftJson);
   const 内容 = (态 && 进程正文(态)) || (草?.文 ? 按总结文组(草.总结, 草.文) : "");
   if (!内容) return { ok: false, error: "这条消息没有读出内容，请到项目里记进程" };
-  const 一样 = 再记 ? null : await prisma.entProjectNote.findFirst({ where: { projectId: 项.id, ownerId: 我.id, content: 内容.slice(0, 5000).trim(), createdAt: { gte: new Date(现在.getTime() - 一样的窗毫秒) } }, select: { id: true } });
+  const 一样 = 再记 ? null : await 读沟通原文("飞书").entProjectNote.findFirst({ where: { projectId: 项.id, ownerId: 我.id, content: 内容.slice(0, 5000).trim(), createdAt: { gte: new Date(现在.getTime() - 一样的窗毫秒) } }, select: { id: true } });
   if (一样) return { ok: false, error: 刚记过一样的话, 重复: true };
   const r = await 记成进程(我, 入站id, 项, 内容, "飞书消息页");
   if (!r.ok) return r;

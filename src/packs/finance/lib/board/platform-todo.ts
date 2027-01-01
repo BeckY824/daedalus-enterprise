@@ -1,4 +1,6 @@
 /** 平台单等财务办的两样（T-1441 / T-1442）：整单取消、本单退货。待办、通知现值都从这里读；通知只发站内 */
+import { 查操作 } from "@/lib/pack-write/notice";
+import { 读项目, 读人员 } from "@/lib/pack-read";
 import type { 查库 } from "@/packs/finance/lib/board/cancel-pending";
 import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -43,7 +45,7 @@ export const 读待确认退货 = async (id: string) =>
 
 /** 这几单最近一次「填退货」是什么时候（明细行上不记时间，取操作记录） */
 export async function 填退货时间(projectIds: string[]): Promise<Map<string, Date>> {
-  const 行们 = await 分段查(projectIds, (段) => prisma.auditLog.findMany({ where: { entity: "Project", action: "platform-return", entityId: { in: 段 } }, select: { entityId: true, at: true }, orderBy: { at: "asc" } }));
+  const 行们 = await 分段查(projectIds, (段) => 查操作("财务", prisma, { where: { entity: "Project", action: "platform-return", entityId: { in: 段 } }, select: { entityId: true, at: true }, orderBy: { at: "asc" } }));
   return new Map(行们.map((x) => [x.entityId!, x.at]));
 }
 
@@ -70,11 +72,11 @@ export async function 平台退货对一下(settleId: string, projectId: string,
     const 等着 = it.returnAmount != null && !it.returnConfirmedAt && it.settle.status !== "已作废";
     if (!等着 || 发) await 标这些已读({ 前缀: [头] });
     if (!等着 || !发) return;
-    const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, deletedAt: true } }));
+    const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId }, select: { name: true, deletedAt: true } }));
     if (!p || p.deletedAt) return;
     const org = await 读组织();
     // 财务自己填的不发（别的财务在待办里看得到）
-    const 填的人 = await prisma.user.findUnique({ where: { id: 发.byId }, select: { id: true, role: true } });
+    const 填的人 = await 读人员("财务").user.findUnique({ where: { id: 发.byId }, select: { id: true, role: true } });
     if (填的人 && 能办("财务", 填的人, org)) return;
     const 能办的 = 指定人们("财务", org).filter((id) => 能办("财务", { id, role: "" }, org));
     const 收 = await 财务收件(org, 能办的, projectId, 发.现在);

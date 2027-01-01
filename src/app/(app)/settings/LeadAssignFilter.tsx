@@ -9,14 +9,14 @@ export type 名单条件 = { 词: string; 线: "全部" | "内贸" | "外贸" | 
 export const 不筛: 名单条件 = { 词: "", 线: "全部", 态: "全部" };
 
 /**
- * 线：选内贸 / 外贸时带上两边都做的人（他们也接这条线）。
+ * 线：选内贸 / 外贸时带上两边都做和没设的人；选两边都做只出勾了两边的。
  * 参与：按那一行现在的样子认。回收次数已满被暂停的算「暂停」；设了「只看某人」的写着不参与，三态里都不算。
  */
 export function 筛名单(rows: 分配情况, { 词, 线, 态 }: 名单条件): 分配情况 {
   const 要 = 词.trim().toLowerCase();
   return rows.filter((r) => {
     if (要 && !r.name.toLowerCase().includes(要)) return false;
-    if (线 === "两边都做" ? r.line !== null : 线 !== "全部" && r.line !== null && r.line !== 线) return false;
+    if (线 === "两边都做" ? !r.bothLines : 线 !== "全部" && r.line !== null && r.line !== 线) return false;
     if (态 === "全部") return true;
     if (r.只看某人) return false;
     return (r.回收暂停 && r.参与状态 === "允许" ? "暂停" : r.参与状态) === 态;

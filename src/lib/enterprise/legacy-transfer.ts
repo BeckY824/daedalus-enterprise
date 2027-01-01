@@ -41,6 +41,7 @@ import { 项目合并单们, 已并入拦话 } from "./project-merge-guard";
 import { 交接挡住的 } from "./tri-state-db";
 import { 客户在公海不能改回话 } from "./pool-rules";
 import { 划转办结 } from "@/lib/enterprise/notice-settle";
+import { 读附言, 附言尾 } from "./reject-reason";
 
 export const 划转审核页 = "/pool/approvals";
 export const 理由上限 = 200;
@@ -249,7 +250,7 @@ async function 清理失效申请内(字典: 阶段字典, 现在: Date, db: 库
   return 数;
 }
 
-export type 审核结果 = { ok: true; 通知: string; 项目名: string; projectId: string; customerId: string; 从: string; 到: string; 打了提成标记: boolean; 清了提成标记: boolean } | { ok: false; error: string };
+export type 审核结果 = { ok: true; 通知: string; 项目名: string; projectId: string; customerId: string; 从: string; 到: string; 打了提成标记: boolean; 清了提成标记: boolean; 附言: string } | { ok: false; error: string };
 
 async function 进审核门(me: 谁, org: 组织 | null, id: string, db: 库) {
   if (!能用(org)) return { ok: false as const, error: 话.没开 };
@@ -266,10 +267,12 @@ async function 进审核门(me: 谁, org: 组织 | null, id: string, db: 库) {
  * 客户状态重算开关由调用方读好传入（事务里不另走连接）
  */
 async function 批准划转内(
-  me: 谁 & { name?: string }, org: 组织 | null, id: string, 字典: 阶段字典, 状态重算开: boolean, 现在: Date,
+  me: 谁 & { name?: string }, org: 组织 | null, id: string, 字典: 阶段字典, 状态重算开: boolean, 现在: Date, 附言原文?: string,
 ): Promise<审核结果> {
   const 门 = await 进审核门(me, org, id, prisma);
   if (!门.ok) return 门;
+  const 附 = 读附言(附言原文);
+  if (!附.ok) return 附;
   const 行 = 门.行, 隐 = await 隐藏潜客培育开着();
   return 查完再写(async (tx): Promise<审核结果> => {
     if (!(await tx.entLegacyTransfer.count({ where: { id: 行.id, status: 状态.待 } }))) return { ok: false, error: 话.刚处理过 };
@@ -325,7 +328,7 @@ async function 批准划转内(
         detail: JSON.stringify({ 提成已线下结清: 打标, 负责人: p.ownerId, 来自划转: 行.id, ...(清标 ? { 原标记时刻: p.commissionOfflineSettledAt?.toISOString() } : {}) }),
       },
     });
-    return { ok: true, 通知: 行.byUserId, 项目名: p.name, projectId: p.id, customerId: p.customerId, 从: 位字(现), 到: 位字(到), 打了提成标记: 打标, 清了提成标记: 清标 };
+    return { ok: true, 通知: 行.byUserId, 项目名: p.name, projectId: p.id, customerId: p.customerId, 从: 位字(现), 到: 位字(到), 打了提成标记: 打标, 清了提成标记: 清标, 附言: 附.附言 };
   });
 }
 
@@ -397,11 +400,11 @@ export async function 项目页划转状态(me: 谁, org: 组织 | null, project
   return p ? 读划转状态(me, org, p, 字典, 现在) : null;
 }
 
-export async function 通知申请人结果(申请人: string, 批: boolean, 项目名: string, 审核人名: string, id: string, 理由?: string, projectId?: string): Promise<void> {
+export async function 通知申请人结果(申请人: string, 批: boolean, 项目名: string, 审核人名: string, id: string, 理由?: string, projectId?: string, 附言 = ""): Promise<void> {
   await notify([申请人], {
     kind: "划转审核",
     title: 批 ? `历史留存项目「${项目名}」的划转已获批准` : `历史留存项目「${项目名}」的划转没有批准`,
-    body: 批 ? `${审核人名} 批准了，项目已划到新的进程。` : `${审核人名} 驳回了：${理由 ?? ""}。项目仍在原来的进程。`,
+    body: 批 ? `${审核人名} 批准了，项目已划到新的进程。${附言尾(附言)}` : `${审核人名} 驳回了：${理由 ?? ""}。项目仍在原来的进程。`,
     link: projectId ? `/projects/${projectId}` : null, key: `legacy-transfer-done:${id}`,
   });
 }

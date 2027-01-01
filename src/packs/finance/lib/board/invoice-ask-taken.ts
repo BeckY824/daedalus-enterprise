@@ -2,6 +2,8 @@
  * 接手客户后，之前被退回、还没重提的开票申请告诉接手人（T-1555）：退回那条只发给了原来的人，接手人不知道要重提。
  * 按接手人现在名下的项目认，每个项目只看最近一张；不写金额。从不抛，接手照样算成。
  */
+import { 查通知, 删通知们 } from "@/lib/pack-write/notice";
+import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -25,8 +27,8 @@ async function 等重提的(接手人: string, 给: { 客户?: readonly string[]
   const 列 = { id: true, name: true, result: true, customer: { select: 显名列 } } as const;
   const 归他 = { ownerId: 接手人, deletedAt: null, ...项目不在公海 };
   const 项们 = [
-    ...(await 分段查([...new Set(给.客户 ?? [])], (段) => prisma.project.findMany({ where: { ...归他, customerId: { in: 段 } }, select: 列 }))),
-    ...(await 分段查([...new Set(给.项目 ?? [])], (段) => prisma.project.findMany({ where: { ...归他, id: { in: 段 } }, select: 列 }))),
+    ...(await 分段查([...new Set(给.客户 ?? [])], (段) => 读项目("财务").project.findMany({ where: { ...归他, customerId: { in: 段 } }, select: 列 }))),
+    ...(await 分段查([...new Set(给.项目 ?? [])], (段) => 读项目("财务").project.findMany({ where: { ...归他, id: { in: 段 } }, select: 列 }))),
   ];
   const 项 = new Map(项们.map((p) => [p.id, p]));
   if (!项.size) return [];
@@ -38,7 +40,7 @@ export async function 告诉接手人退回的开票(接手人: string, 给: { �
   if (!只开票) await 告诉接手人要传签好件(接手人, 给, 现在); // 同一批接手的另一件活（T-1716）
   try {
     await 看全部(async () => {
-      const u = await prisma.user.findUnique({ where: { id: 接手人 }, select: { active: true, email: true } });
+      const u = await 读人员("财务").user.findUnique({ where: { id: 接手人 }, select: { active: true, email: true } });
       if (!u?.active || u.email === 无负责人占位邮箱) return;
       const 们 = await 等重提的(接手人, 给);
       if (!们.length) return;
@@ -61,16 +63,16 @@ export async function 告诉接手人退回的开票(接手人: string, 给: { �
 export async function 收回接手退回开票(接手人: string): Promise<void> {
   await 收回接手签好件(接手人);
   try {
-    const 们 = await prisma.entNotice.findMany({ where: { userId: 接手人, readAt: null, dedupeKey: { startsWith: 接手退回开票键头 } }, select: { id: true, dedupeKey: true } });
+    const 们 = await 查通知("财务", prisma, { where: { userId: 接手人, readAt: null, dedupeKey: { startsWith: 接手退回开票键头 } }, select: { id: true, dedupeKey: true } });
     if (!们.length) return;
     const 指 = (k: string) => k.slice(接手退回开票键头.length).split(":")[0].split(",");
-    const 还归他 = new Set((await 看全部(() => 分段查([...new Set(们.flatMap((n) => 指(n.dedupeKey)))], (段) => prisma.project.findMany({ where: { id: { in: 段 }, ownerId: 接手人, deletedAt: null }, select: { id: true } })))).map((p) => p.id));
+    const 还归他 = new Set((await 看全部(() => 分段查([...new Set(们.flatMap((n) => 指(n.dedupeKey)))], (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 }, ownerId: 接手人, deletedAt: null }, select: { id: true } })))).map((p) => p.id));
     const 剩 = new Set<string>();
     for (const n of 们) {
       const ids = 指(n.dedupeKey);
       const 留几 = ids.filter((id) => 还归他.has(id)).length;
       if (留几 === ids.length || (留几 && !财务板块开着())) continue; // 板块关着发不出新的，先留着旧的
-      const { count } = await prisma.entNotice.deleteMany({ where: { id: n.id, readAt: null } });
+      const { count } = await 删通知们("财务", prisma, { id: n.id, readAt: null });
       if (count) for (const id of ids) if (还归他.has(id)) 剩.add(id);
     }
     if (剩.size) await 告诉接手人退回的开票(接手人, { 项目: [...剩] }, undefined, true); // 签好件是一单一条，剩下的没删，不重发

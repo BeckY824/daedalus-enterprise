@@ -7,7 +7,8 @@
  *   - 撤回倒着来，只还「现在仍是当时写进去的」那几组；后来被改过、被确认、提成已固定的留着并列出。
  *   - 批次表里只有编号和值：plan = 步骤，note = 没写成的，report = 数目和没打算写的格、行，finishedAt = 最近一次进度（写完后就是写完时刻），mapping = 执行号。没有客户名、订单名、备注。
  */
-import { 红冲清零号们 } from "@/packs/finance/lib/red-zero";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 红冲清零号们 } from "@/packs/finance/lib/red-zero"; import { 事务里读 } from "@/lib/pack-read";
 import { 照记的红字, type 照记红字 } from "@/packs/finance/lib/recon-red";
 import { randomUUID } from "node:crypto";
 import type { EntImportBatch, Prisma } from "@/generated/prisma";
@@ -54,7 +55,7 @@ async function 占住(tx: 包库型<"财务">, 自己?: string): Promise<string 
   const 别的 = await tx.entImportBatch.findMany({ where: { kind: "recon", ...在动的, ...(自己 ? { id: { not: 自己 } } : {}) }, select: { id: true, userId: true, status: true, createdAt: true, finishedAt: true } });
   const 忙 = 别的.find(还新);
   if (忙) {
-    const 谁 = 忙.userId ? (await tx.user.findUnique({ where: { id: 忙.userId }, select: { name: true } }))?.name : null;
+    const 谁 = 忙.userId ? (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: 忙.userId }, select: { name: true } }))?.name : null;
     return `${谁 ?? "有人"}正在${忙.status === "applying" ? "写入" : "撤回"}一批核对表（批次 ${忙.id}），等它完了再来`;
   }
   for (const b of 别的) await tx.entImportBatch.updateMany({ where: { kind: "recon", ...在动的, id: b.id }, data: { mapping: null } });
@@ -226,7 +227,7 @@ async function 收尾(me: 操作人, 批次Id: string, 执行: string, 报告: �
     await 走(tx, 批次Id, 执行, "applying", {}, { status: "done", mapping: null, report: JSON.stringify({ ...报告, 固定了, 没固定 }) });
     const b = await tx.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
     const { 另没写: _清单, ...账 } = 报; // 逐格清单只留在批次里，不进操作日志
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-import", entity: "ReconSheet", entityId: 批次Id, summary: `导入核对表（${报告.依据}）：要写 ${报告.预演.单} 单 ${报告.预演.格} 格，写成 ${b.updated} 步，没写成 ${b.failed} 步，跳过 ${b.skipped} 格，固定提成 ${固定了} 单`, detail: JSON.stringify({ 批次: 批次Id, ...账, 固定了, 没固定, 写成步: b.updated, 没写步: b.failed, 跳过格: b.skipped }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "recon-import", entity: "ReconSheet", entityId: 批次Id, summary: `导入核对表（${报告.依据}）：要写 ${报告.预演.单} 单 ${报告.预演.格} 格，写成 ${b.updated} 步，没写成 ${b.failed} 步，跳过 ${b.skipped} 格，固定提成 ${固定了} 单`, detail: JSON.stringify({ 批次: 批次Id, ...账, 固定了, 没固定, 写成步: b.updated, 没写步: b.failed, 跳过格: b.skipped }) });
   });
 }
 async function 写的结果(批次Id: string): Promise<写结果> {
@@ -283,7 +284,7 @@ export async function 撤核对批次(me: 操作人, 批次Id: string, 原因: s
         await 查完再写(async (tx) => {
           await 走(tx, 批次Id, 执行, "reverting", {}, { status: "reverted", mapping: null, revertedAt: new Date() });
           const 撤了 = await tx.entImportRow.count({ where: { batchId: 批次Id, undo: "撤了" } });
-          await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-undo", entity: "ReconSheet", entityId: 批次Id, summary: `撤回核对表导入：撤了 ${撤了} 步，留下 ${留们.length} 处（原因：${说}）`, detail: JSON.stringify({ 批次: 批次Id, 撤了步: 撤了, 留下: 留们.length }) } });
+          await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "recon-undo", entity: "ReconSheet", entityId: 批次Id, summary: `撤回核对表导入：撤了 ${撤了} 步，留下 ${留们.length} 处（原因：${说}）`, detail: JSON.stringify({ 批次: 批次Id, 撤了步: 撤了, 留下: 留们.length }) });
         });
       } else await 放开(批次Id, 执行);
     } catch (e) {
@@ -335,7 +336,7 @@ async function 撤一步(me: 操作人, s: 步, i: number, 照: 快照, 说: str
       }
       if (Object.keys(底价行).length) await tx.entCommission.updateMany({ where: { projectId: s.行编号 }, data: 底价行 });
       // 摘要只写改了哪几样，不写数：里面可能有底价
-      await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-undo", entity: "Project", entityId: 现.项.id, summary: `撤回核对表导入：${名们.join("、")}还原成导入前的（${现.项.name}）`, detail: JSON.stringify({ 行: s.行编号, 还原: 名们 }) } });
+      await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "recon-undo", entity: "Project", entityId: 现.项.id, summary: `撤回核对表导入：${名们.join("、")}还原成导入前的（${现.项.name}）`, detail: JSON.stringify({ 行: s.行编号, 还原: 名们 }) });
     }
     await 记(tx, 名们.length > 0, 留);
     return null;
@@ -346,7 +347,7 @@ async function 撤一步(me: 操作人, s: 步, i: number, 照: 快照, 说: str
 async function 整步不能撤(tx: 包库型<"财务">, s: 步, 照: 快照, 现: 现状): Promise<string | null> {
   if (照.组.includes("固定的提成")) return "补底价那一刻固定了提成，由系统管理员撤销确认后再改";
   if (["结算", "补底价", "已开票"].includes(s.类) && ((现.项.已确认 && !照.已确认) || (现.项.固定 && !照.固定))) return 先撤确认话;
-  if (s.类 === "可开票" && (await tx.project.count({ where: { AND: [{ id: s.行编号 }, 开票条件.已开(await 红冲清零号们(tx))] } }))) return "写入后这一单已经开过票，可开票金额留着现在的";
+  if (s.类 === "可开票" && (await 事务里读("财务", "项目", tx).project.count({ where: { AND: [{ id: s.行编号 }, 开票条件.已开(await 红冲清零号们(tx))] } }))) return "写入后这一单已经开过票，可开票金额留着现在的";
   if (s.实体 === "回款" && 现.列.confirmedAt !== null) return "写入后这笔回款已确认，先由系统管理员撤销回款确认";
   if (s.类 === "合同" && 现.列.status !== "生效") return "这份合同后来作废了";
   if (s.实体 !== "发票") return null;

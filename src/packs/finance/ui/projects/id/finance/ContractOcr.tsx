@@ -19,7 +19,8 @@ import { 币种名, 金额 } from "@/lib/currency";
 import { 千分位 } from "@/lib/money-input";
 import type { 合同认到, 金额项, 项 } from "@/lib/contract-ocr/fields";
 import { 不一样话, 两格, 动, 拦币话, 认出的币, type 一对, type 动作 } from "@/lib/contract-ocr/pair";
-import { 带初值打开付款阶段, type 带来的段 } from "@/packs/finance/ui/projects/id/finance/StageCard";
+import type { 带来的段 } from "@/packs/finance/ui/projects/id/finance/StageCard";
+import { 带初值打开付款阶段 } from "@/packs/finance/ui/projects/id/finance/stage-prefill";
 
 export const 等久话 = "还在认，前面可能还有一份，请稍等";
 export const 大小话 = "最多 10 MB，扫描件大就分几份传";
@@ -103,6 +104,15 @@ export function useContractOcr<T extends 草稿格 & { kind: string }>({ project
   const [附件, set附件] = useState<{ 话: string; 重传?: File } | null>(null);
   const [问阶段, set问阶段] = useState<{ 行们: 带来的段[]; 漏: number; 原有: boolean } | null>(null);
   const [阶段话, set阶段话] = useState<string | null>(null);
+  // 点了「填付款阶段」、卡还没挂上：记下问的是哪一次；不问了、换项目、离开页面都不再等
+  const [等卡, set等卡] = useState<typeof 问阶段>(null);
+  useEffect(() => {
+    if (!等卡 || 等卡 !== 问阶段) return;
+    return 带初值打开付款阶段(projectId, 等卡.行们, (开了) => {
+      set等卡(null);
+      set阶段话(开了 ? null : "这里打不开付款阶段，请到「财务办理」里的付款阶段填");
+    });
+  }, [projectId, 等卡, 问阶段]);
   const 备 = useRef<备好的 | undefined>(undefined);
   const 试过们 = useRef<试过[]>([]);
   const 传着 = useRef(false);
@@ -310,7 +320,7 @@ export function useContractOcr<T extends 草稿格 & { kind: string }>({ project
       {问阶段 && (问阶段.原有 ? <div role="status" className="cocr-after" data-testid="cocr-stage-ask">{已有阶段话}</div> : !识别?.已有阶段 && (
         <div className="cocr-after" data-testid="cocr-stage-ask">
           {问阶段.行们.length > 0 && <><span>付款阶段也按这个填吗</span>
-            <Button size="small" type="primary" onClick={() => set阶段话(带初值打开付款阶段(projectId, 问阶段.行们) ? null : "这里打不开付款阶段，请到「财务办理」里的付款阶段填")}>填付款阶段</Button></>}
+            <Button size="small" type="primary" loading={等卡 === 问阶段} onClick={() => { set阶段话(null); set等卡(问阶段); }}>填付款阶段</Button></>}
           {问阶段.漏 > 0 && <span className="muted">有 {问阶段.漏} 段没确认，没带过去</span>}
           <Button size="small" type="link" onClick={() => set问阶段(null)}>不用</Button>
           {阶段话 && <span className="cocr-warn">{阶段话}</span>}

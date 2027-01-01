@@ -1,4 +1,5 @@
 /** 飞书直写的回执名字、收到时间文、本人私有客户判断、兜底卡（从 feishu-direct 搬出，只搬不改） */
+import { 读客户, 读沟通原文 } from "@/lib/pack-read";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 包库 } from "@/lib/pack-db";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
@@ -9,7 +10,7 @@ const prisma = 包库("飞书");
 /** 回执里的客户名：走发送人身份的带范围 prisma（看不见的不露）；公海里整串是号码的打码，名字里夹的号按发送人打（T-1193）。
  * 送模型 = 这个名字只喂给 AI 出要点 / 待办（出来的字会写进库），不按人打 */
 export async function 回执客户名(客户id: string, 送模型 = false): Promise<string> {
-  const c = await prisma.customer.findUnique({
+  const c = await 读客户("飞书").customer.findUnique({
     where: { id: 客户id },
     select: { name: true },
   });
@@ -22,7 +23,7 @@ export async function 回执客户名(客户id: string, 送模型 = false): Prom
 /** 写成后回执里的客户名 / 项目名 */
 export async function 回执名字(客户id: string, 跟进id: string) {
   const 名 = await 回执客户名(客户id);
-  const 链 = await prisma.followUpProject.findUnique({
+  const 链 = await 读沟通原文("飞书").followUpProject.findUnique({
     where: { followUpId: 跟进id },
     select: { project: { select: { name: true } } },
   });
@@ -40,7 +41,7 @@ export function 收到时间文(d: Date | null | undefined): string | undefined 
 
 /** 这位客户是不是「发送人本人负责、不在公海」（带范围的 prisma：看不到的客户当不是） */
 export async function 本人私有客户(我id: string, 客户id: string): Promise<boolean> {
-  const c = await prisma.customer.findFirst({ where: { id: 客户id, deletedAt: null }, select: { salesOwnerId: true } }).catch(() => null);
+  const c = await 读客户("飞书").customer.findFirst({ where: { id: 客户id, deletedAt: null }, select: { salesOwnerId: true } }).catch(() => null);
   if (!c || c.salesOwnerId !== 我id) return false;
   return !(await 在公海的客户们([客户id]).catch(() => new Set<string>())).has(客户id);
 }

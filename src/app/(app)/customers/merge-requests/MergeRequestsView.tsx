@@ -9,6 +9,7 @@ import EmptyBlock from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
 import PageBack from "@/components/PageBack";
+import ApproveNote from "@/components/ApproveNote";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { fmtDateTime } from "@/lib/utils";
@@ -98,6 +99,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
   const [框错, set框错] = useState<string | null>(null);
   /** 管理员判的申请同意前必勾「已问过两位负责人」（E-431 ③） */
   const [问过, set问过] = useState(false);
+  const [附言, set附言] = useState("");
   const 稿 = useFormDraft({ 键: 开着?.种 === "拒绝" ? `拒绝客户合并:${开着.行.id}` : null, 开: 开着?.种 === "拒绝", 值: { 原因 }, 带回: (v) => { if (v.原因 !== undefined) set原因(v.原因); } });
 
   const 撤 = async (id: string) => {
@@ -118,6 +120,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
     set原因("");
     set框错(null);
     set问过(false);
+    set附言("");
   };
   const 关 = () => {
     if (忙) return;
@@ -136,7 +139,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
     set框错(null);
     const 后 = 种 === "同意" ? 同意后果(行, 我) : null;
     let 抛: unknown;
-    const r = await 处理客户合并申请(行.id, 种, 种 === "拒绝" ? 原因.trim() : undefined, 种 === "同意" && 行.管理员判 ? 问过 : undefined).catch((e) => { 抛 = e; return { ok: false as const, error: 网断话 }; });
+    const r = await 处理客户合并申请(行.id, 种, 种 === "拒绝" ? 原因.trim() : undefined, 种 === "同意" && 行.管理员判 ? 问过 : undefined, 种 === "同意" && 附言.trim() ? 附言.trim() : undefined).catch((e) => { 抛 = e; return { ok: false as const, error: 网断话 }; });
     set忙(null);
     if (!r.ok) {
       set框错(r.error);
@@ -282,6 +285,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
         maskClosable={!忙}
         footer={(
           <div className="mrg-foot">
+            {开着?.种 === "同意" && <ApproveNote 值={附言} 改={set附言} 忙={!!忙} />}
             <span className="mrg-foot-sp" />
             <Button onClick={关} disabled={!!忙}>取消</Button>
             {开着?.种 === "拒绝"

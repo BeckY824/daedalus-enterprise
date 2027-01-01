@@ -2,7 +2,8 @@
  * 平台单和平台结算批次（T-1056，方案定稿「二之二」第 6 条）。负责人标平台单、填订单金额；财务建批次、记开票 / 优惠 / 到账 / 结清 / 作废。
  * 订单金额和退货按单记；开票、优惠、到账只记在批次上，不拆到单，不写项目的回款和发票。算钱全走 money.ts，币种分开列，不折人民币。
  */
-import type { Prisma } from "@/generated/prisma";
+import { 记操作 } from "@/lib/pack-write/notice";
+import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -38,7 +39,6 @@ export type 结果 = { ok: true } | { ok: false; error: string };
 const 拒 = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const 好 = { ok: true as const };
 
-
 /** 大于 0、到分；认不出 = null */
 const 正数 = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && 分(v) > 0 ? 元(分(v)) : null);
 /** 打开框时看到的数和库里还是不是一个；没带当空 */
@@ -46,12 +46,12 @@ const 还是那个数 = (看到: unknown, 库里: number | null) => (看到 == n
 const 字 = (v: unknown, 长 = 200): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, 长) : null);
 
 const 记 = (tx: Pick<Tx, "auditLog">, me: 操作人, entity: "Project" | "PlatformSettle", entityId: string, action: string, summary: string) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity, entityId, summary, detail: JSON.stringify({ 金额: "已隐藏" }) } });
+  记操作("财务", tx, { userId: me.id, userName: me.name, action, entity, entityId, summary, detail: JSON.stringify({ 金额: "已隐藏" }) });
 
 /* ───────── 订单：标平台单、订单金额 ───────── */
 
 const 项目列 = { id: true, name: true, ownerId: true, pooledAt: true, result: true, exceptionCategoryId: true } as const;
-export const 找项目 = (db: Pick<Tx, "project">, id: unknown) => 看全部(() => db.project.findFirst({ where: { id: String(id ?? ""), deletedAt: null }, select: 项目列 }));
+export const 找项目 = (db: Pick<Tx, "project">, id: unknown) => 看全部(() => 事务里读("财务", "项目", db).project.findFirst({ where: { id: String(id ?? ""), deletedAt: null }, select: 项目列 }));
 const 在批 = (db: Pick<Tx, "entPlatformSettleItem">, projectId: string) =>
   看全部(() => db.entPlatformSettleItem.findFirst({ where: { projectId, settle: { status: { not: "已作废" } } }, select: { id: true, settleId: true } }));
 

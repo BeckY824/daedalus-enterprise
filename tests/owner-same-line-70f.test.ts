@@ -293,6 +293,16 @@ describe("8 回收站恢复项目：别线不跟客户走", () => {
     await 以(系统, () => 恢复回收站("Project", p));
     expect((await prisma.project.findUnique({ where: { id: p } }))?.ownerId).toBe(内甲.id);
   });
+  it("客户现负责人勾了两边都做、项目是别的线、原负责人已停用：恢复后项目跟客户现负责人（T-1755）", async () => {
+    await prisma.entMember.update({ where: { userId: 内乙.id }, data: { line: null, bothLines: true } });
+    忘掉企业版范围();
+    const c = await 客户(内乙.id, "内贸");
+    const p = await 项目(c, 离职.id, "外贸");
+    await 删(p);
+    const r = await 以(系统, () => 恢复回收站("Project", p));
+    expect(r.ok).toBe(true);
+    expect((await prisma.project.findUnique({ where: { id: p } }))?.ownerId).toBe(内乙.id);
+  });
   it("原负责人已停用 + 别线 + 线索阶段：进待分配，原因写在返回里", async () => {
     const c = await 客户(内乙.id, "内贸");
     const p = await 线索项目(c, 离职.id, "外贸");

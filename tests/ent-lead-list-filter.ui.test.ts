@@ -23,7 +23,7 @@ const 行 = (userId: string, name: string, line: string | null, 参与状态: st
 const 行们 = [
   行("a", "成员甲", "外贸", "允许", "外贸事业部 / 销售部 / 一战队"),
   行("b", "成员乙", "内贸", "暂停", "内贸事业部 / 销售部"),
-  行("c", "成员丙", null, "禁止"),
+  行("c", "成员丙", null, "禁止", undefined, { bothLines: true }),
   行("d", "测试丁", "内贸", "允许", "内贸事业部 / 销售部", { 回收暂停: { 本月次数: { 超时: 3, 沉睡: 0 }, 能确认恢复: true, 由: "系统管理员" } }),
 ];
 
@@ -120,3 +120,16 @@ for (const w of [390, 1024, 1366]) {
     } finally { await page.close(); }
   });
 }
+
+it("业务线一列：勾了两边的写「两边都做」，空着的写「没设」（T-1755）", async () => {
+  const { page, errors } = await 开页(browser, 包, { rows: [行("c", "成员丙", null, "允许", undefined, { bothLines: true }), 行("e", "成员戊", null, "允许")] });
+  try {
+    await page.getByTestId("org-lead-assign").waitFor();
+    expect(await page.locator("[data-testid=org-lead-assign] td[data-label=业务线]").allInnerTexts()).toEqual(["两边都做", "没设"]);
+    await 选(page, "org-lead-line", "内贸");
+    expect(await 在场(page)).toEqual(["c", "e"]);
+    await 选(page, "org-lead-line", "两边都做");
+    expect(await 在场(page)).toEqual(["c"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

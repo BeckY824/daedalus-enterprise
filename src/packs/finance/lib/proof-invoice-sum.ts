@@ -1,4 +1,5 @@
 /** 录 / 改发票后回给界面的已开票合计和超开提醒。从 proof-db.ts 搬出（T-1056，只为它不再变长） */
+import { 读项目 } from "@/lib/pack-read";
 import { 范围里的一行 } from "@/lib/request-rows";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -55,7 +56,7 @@ export async function 已开票合计们of(rows: readonly 带开票行[]): Promi
 export async function 换已开票合计(rows: Record<string, unknown>[]): Promise<void> {
   if (!发票合计生效() || !rows.length) return;
   const 币们 = new Map<string, { currency: string | null; contractCurrency: string | null }>();
-  for (const x of await 分段查(rows.map((r) => String(r.id)), (段) => 看全部(() => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, currency: true, contractCurrency: true } })))) 币们.set(x.id, x);
+  for (const x of await 分段查(rows.map((r) => String(r.id)), (段) => 看全部(() => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: { id: true, currency: true, contractCurrency: true } })))) 币们.set(x.id, x);
   const 们 = await 已开票合计们of(rows.map((r) => {
     const 底 = 币们.get(String(r.id));
     const 合同币 = typeof r.contractCurrency === "string" && r.contractCurrency ? r.contractCurrency : 底?.contractCurrency ?? null;

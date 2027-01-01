@@ -6,6 +6,8 @@
  * - 动作走网页同一份：completePlan / savePlan（代某人跑 + 以谁的身份），权限、版本闸、操作日志都用它们自己的，日志摘要标「来自飞书卡片」
  * - 重复点、网页先改过：已完成就不再写；计划日已不是提醒里那天就不动；顺延带版本，两端同时点只成一次
  */
+import { 查一条通知 } from "@/lib/pack-write/notice";
+import { 读人员 } from "@/lib/pack-read";
 import { 是岗位账号 } from "@/lib/enterprise/finance-people";
 import { 包库 } from "@/lib/pack-db";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
@@ -94,11 +96,11 @@ async function 办(我: SessionUser, 键: { 计划id: string; 日: string }, act
 export async function 处理通知卡点击(事件: Record<string, unknown>, 依赖: { 现在?: () => number } = {}): Promise<点击响应> {
   const 点 = 读点击(事件);
   if (!点) return { toast: 吐("error", 不能操作话) };
-  const 人们 = await prisma.user.findMany({ where: { feishuOpenId: 点.openId, active: true }, take: 2 });
+  const 人们 = await 读人员("飞书").user.findMany({ where: { feishuOpenId: 点.openId, active: true }, take: 2 });
   if (人们.length !== 1 || (await 是岗位账号(人们[0].id)) || !(await 提醒按钮对他开着(人们[0].email))) return { toast: 吐("warning", 请到系统办话) };
   const u = 人们[0];
   const 我: SessionUser = { id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, avatar: u.avatar };
-  const 行 = await prisma.entNotice.findFirst({ where: { id: 点.n, userId: 我.id }, select: { dedupeKey: true } });
+  const 行 = await 查一条通知("飞书", prisma, { where: { id: 点.n, userId: 我.id }, select: { dedupeKey: true } });
   const 键 = 行 && 解计划键(行.dedupeKey);
   if (!键) return { toast: 吐("error", 不能操作话) };
   return 代某人跑(我, () => 以谁的身份(我.id, async () => {

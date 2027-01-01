@@ -4,6 +4,7 @@
  *   - 补传 = 现有的有效凭证都是退回之后才传的
  *   - 退回一张时手里还有别的有效凭证、从没退回、从没传过：都不在返回里，照原来算
  */
+import { 读附件 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 是系统管理员of, 直属上级of, 离职直属上级, 负责人和上级, type 组织 } from "@/lib/enterprise/org-core";
@@ -18,7 +19,7 @@ export async function 退回过的回款(回款: readonly { id: string; confirme
   // 「财务确认」关着没人能退回、确认，一律照原来算
   const ids = 凭证开着() ? 回款.filter((r) => !r.confirmedAt).map((r) => r.id) : [];
   if (!ids.length) return 出;
-  const 证 = await 分段查(ids, (段) => prisma.attachment.findMany({ where: { paymentId: { in: 段 } }, select: { paymentId: true, createdAt: true, returnedAt: true } }));
+  const 证 = await 分段查(ids, (段) => 读附件("财务").attachment.findMany({ where: { paymentId: { in: 段 } }, select: { paymentId: true, createdAt: true, returnedAt: true } }));
   for (const id of new Set(证.filter((a) => a.returnedAt).map((a) => a.paymentId!))) {
     const 本 = 证.filter((a) => a.paymentId === id);
     const 退 = 本.flatMap((a) => (a.returnedAt ? [a.returnedAt.getTime()] : []));

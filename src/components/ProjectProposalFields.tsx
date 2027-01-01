@@ -227,7 +227,7 @@ export default function ProjectProposalFields({ draft, setDraft, 没存上 }: { 
               </F>
             </>
           )}
-          <F label={draft.判 === "异议" ? "说明" : "说明（可不填）"} block>
+          <F label={draft.判 === "异议" || (draft.判 === "无效" && (draft.步 === "市场复核" || draft.步 === "总管理终判")) ? "说明" : "说明（可不填）"} block>
             <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 4 }} value={draft.说明} onChange={(e) => 设({ 说明: e.target.value })} />
           </F>
         </>

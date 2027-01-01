@@ -1,5 +1,6 @@
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 包库 } from "@/lib/pack-db";
+import { 读人员, 读项目 } from "@/lib/pack-read";
 import { requireUser } from "@/lib/auth";
 import ChannelsView from "@/packs/channels/ui/ChannelsView";
 import { listChannelFunnel } from "@/packs/channels/ui/actions";
@@ -83,7 +84,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
     // 总览看板（11-03）：每个渠道 × 本月 / 本季 / 全部（带了「自定义」再加那一段）的底数，界面按列表的筛选结果再合，口径见 channel-dash.ts；
     // 带上是谁在看：TOP5 每行拆「项目列表里 N 条、另 M 条在公海」（11-11）
     有规矩("渠道") ? 读看板底数(渠道ids, new Date(), 区间, me, 底) : Promise.resolve(null),
-    prisma.user.findMany({
+    读人员("渠道").user.findMany({
       where: { id: { in: [...new Set(channels.map((c) => c.createdById).filter((x): x is string => Boolean(x)))] } },
       select: { id: true, name: true },
     }),
@@ -93,14 +94,14 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
     读客户数们(),
     prisma.entChannelInvest.groupBy({ by: ["channelId"], _count: { _all: true } }),
     // 项目来源挂在渠道上的项目（11-03 A1-1），同样数全部
-    看全部(() => prisma.project.groupBy({ by: ["channelId"], where: { channelId: { not: null } }, _count: { _all: true } })),
+    看全部(() => 读项目("渠道").project.groupBy({ by: ["channelId"], where: { channelId: { not: null } }, _count: { _all: true } })),
     // 行上「录投入」给谁摆：和 挡投入 同一个口径
     (async () => (有规矩("渠道") ? 能录投入(await 读组织(), me) : me.role === "ADMIN"))(),
     // 新建、编辑、停用、删除给谁摆（10-30 B1）：和 actions.ts 的 挡管 同一个口径；团队版照旧谁都摆
     (async () => !有规矩("渠道") || 能管渠道(await 读组织(), me))(),
     // 进公海那一段（11-04 P-界面-09）：只给市场成员 / 市场管理，按创建人归
     市场 ? 读公海底数(渠道ids, 市场.圈, new Date(), 区间) : Promise.resolve(null),
-    市场?.视角 === "市场管理" ? prisma.user.findMany({ where: { id: { in: 市场.圈 } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
+    市场?.视角 === "市场管理" ? 读人员("渠道").user.findMany({ where: { id: { in: 市场.圈 } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     有规矩("渠道") ? 读主渠道们() : Promise.resolve([]),
     有规矩("渠道") ? 可选项("channelStrategy") : Promise.resolve([] as string[]),
     有规矩("渠道") ? 读创成底(渠道ids, new Date(), 区间, me, 底) : Promise.resolve(null),

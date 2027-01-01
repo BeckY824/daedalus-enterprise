@@ -533,7 +533,7 @@ describe("企业版项目组：邀请 → 同意 / 拒绝（10-26）", () => {
     expect(await 待我回的邀请(乙)).toEqual([]);
     // 别人替他点不行
     expect(await 回邀请(乙, m.id, true)).toMatchObject({ ok: false });
-    expect(await 回邀请(丙, m.id, false)).toEqual({ ok: true, projectId: p.id });
+    expect(await 回邀请(丙, m.id, false, "信息不实")).toEqual({ ok: true, projectId: p.id });
     expect((await prisma.projectMember.findUniqueOrThrow({ where: { id: m.id } })).inviteStatus).toBe("DECLINED");
     expect(await 回邀请(丙, m.id, true)).toMatchObject({ ok: false, error: expect.stringContaining("拒绝过") });
     expect(await 待我回的邀请(丙)).toEqual([]);

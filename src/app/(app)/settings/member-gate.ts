@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, 直属上级of, 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是总管理, 只读角色 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 是系统管理员, 只读角色 } from "@/lib/enterprise/permissions";
 
 // 设置动作共用的权限判断（从 actions.ts 搬出来）。不是 "use server" 文件：这几个不能变成可直接调的接口
 
@@ -31,6 +31,6 @@ export async function 能办离职(id: string) {
   if (能改后台设置(me, org)) return requireAdmin();
   // 11-01 只认业务角色：上级不能停用总管理（原来看账号 ADMIN）；管理员 admin 只读，当了上级也不能办
   const 有人 = typeof id === "string" && id ? await prisma.user.count({ where: { id } }) : 0;
-  if (有人 && org && !是总管理({ id, role: "" }, org) && !只读角色(me, org) && 直属上级of(await 读组织(), id) === me.id) return me;
+  if (有人 && org && !是系统管理员({ id, role: "" }, org) && !只读角色(me, org) && 直属上级of(await 读组织(), id) === me.id) return me;
   throw new Error("FORBIDDEN");
 }

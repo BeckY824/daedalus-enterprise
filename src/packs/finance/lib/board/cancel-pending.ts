@@ -1,4 +1,5 @@
 /** 等财务确认的普通单取消（T-1056）：规则在 cancel-rule.mjs，这里只接库和启用时间。回收站里的不算 */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import type { PrismaClient } from "@/generated/prisma";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
@@ -51,6 +52,6 @@ export async function 取消前没发批数(projectId: string): Promise<number> 
   if (!财务板块开着()) return 0;
   const n = await prisma.entShipment.count({ where: { projectId, status: 还没发出 } });
   if (!n) return 0;
-  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { result: true, exceptionCategoryId: true } });
+  const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { result: true, exceptionCategoryId: true } });
   return p && !已取消项目(p) ? n : 0;
 }

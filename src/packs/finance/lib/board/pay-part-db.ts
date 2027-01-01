@@ -2,6 +2,8 @@
  * 老单启用后又加了新的：每笔回款收的是「原来的」还是「新加的」（EntProjectPayment.part，空 = 原来的）。
  * 总开关关着、新单、没加过钱的老单：这里一律回 null，登记回款和以前一样、part 不写。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 权限组织, type 组织 } from "@/lib/enterprise/org";
 import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
@@ -51,7 +53,7 @@ export async function 读回款归份(me: 谁, projectId: string): Promise<归�
   if (!老) return null;
   const org = await 权限组织();
   if (改不了的话(await 字段权限of(me.id), ["商机金额"])) return null;
-  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId } }));
+  const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId } }));
   if (!p || p.deletedAt || !(await 能记(包库("财务"), me, org, p))) return null;
   const 选法 = await 归份选法of(包库("财务"), projectId, 老);
   if (!选法) return null;
@@ -82,7 +84,7 @@ export async function 改回款归属(me: 谁 & { name: string }, paymentId: str
     const 原 = 认归份(r.part) ?? "原来的";
     if (原 === 份) return { ok: true as const, projectId: p.id };
     if ((await tx.entProjectPayment.updateMany({ where: { id: r.id, part: r.part, confirmedAt: null }, data: { part: 份 } })).count !== 1) return { ok: false as const, error: "刚有人改过这笔回款，刷新看看" };
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "update", entity: "Project", entityId: p.id, summary: `项目「${p.name}」一笔回款从收${原}改成收${份}`, detail: JSON.stringify({ 回款: r.id, 改前: 原, 改后: 份 }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "update", entity: "Project", entityId: p.id, summary: `项目「${p.name}」一笔回款从收${原}改成收${份}`, detail: JSON.stringify({ 回款: r.id, 改前: 原, 改后: 份 }) });
     return { ok: true as const, projectId: p.id };
   }));
 }

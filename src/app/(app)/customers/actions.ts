@@ -15,7 +15,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 import { 已确认单位名话, 改名同名话, 判客户名, 简称格, type 确认单位名, type 名称挡 } from "@/lib/enterprise/customer-name-rule";
-import { 改名撞同名, 核存的客户名, 核改的名 } from "@/lib/enterprise/customer-name-db";
+import { 改名撞同名, 核存的客户名, 核改的名 } from "@/lib/enterprise/customer-name-db"; import { 备注守着写, type 备注撞了 } from "@/lib/enterprise/remark-seen";
 
 import { scheduleValue, parseSignDate } from "@/lib/schedule-date";
 
@@ -2395,7 +2395,7 @@ export type PatchableKey = (typeof PATCHABLE)[number];
  * 就地改一格。ok 时带回 值 = 服务端最后存下的样子（规整过的；没动 = 库里现值）：格子按它显示，不按人敲的那串（11-17 员工反馈：
  * 电话格敲了带字母的串，原来显示到刷新才变回去）。不是一串字的格（日期、负责人）不带
  */
-export async function patchCustomer(id: string, key: PatchableKey, value: string | null, 确认?: 确认单位名): Promise<{ ok: true; 值?: string | null; 带走?: 带走数; 交接中?: number; 交接已在路上?: number; 申请移交?: boolean } | 名称挡> {
+export async function patchCustomer(id: string, key: PatchableKey, value: string | null, 确认?: 确认单位名, 看到的?: string | null): Promise<{ ok: true; 值?: string | null; 带走?: 带走数; 交接中?: number; 交接已在路上?: number; 申请移交?: boolean } | 名称挡 | 备注撞了> {
   const me = await requireUser();
   const b = await getBusiness();
   if (!PATCHABLE.includes(key) || (企业版才有的格.includes(key) && !有规矩("客户"))) return { ok: false, error: "这个字段不能在这里改" };
@@ -2634,7 +2634,10 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
       return false;
     });
     if (撞) return { ok: false, error: 改名同名话 };
-  } else await 带卡记号(me.id, (db) => db.customer.update({ where: { id }, data }), () => ({ 记录: 状态记录(id, key), 客户: id, 种类: "改档" }));
+  } else {
+    const 撞 = await 备注守着写(id, key === "remark" ? 看到的 : undefined, v, customerFieldLabels(b).remark, (条件) => 带卡记号(me.id, (db) => db.customer.update({ where: { id, ...条件 }, data }), () => ({ 记录: 状态记录(id, key), 客户: id, 种类: "改档" })));
+    if (撞) return 撞;
+  }
   const labels = customerFieldLabels(b);
   await recordAudit({
     user: me, action: "update", entity: "Customer", entityId: id,

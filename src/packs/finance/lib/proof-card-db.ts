@@ -3,6 +3,7 @@
  * 看不到金额的人（遮角色 / 金额遮 / 创建人只读视图 / 市场管理 / 渠道运营）= null，整块不给。
  * 「能写 / 能传 / 能确认」全部在这里按三处口径算好再给界面，界面只认旗。
  */
+import { 读附件, 读人员 } from "@/lib/pack-read";
 import { 发票补充们, 重号话们 } from "@/packs/finance/lib/board/proof-extra";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 原件拿得到 } from "@/packs/finance/lib/board/invoice-file";
@@ -36,9 +37,9 @@ export async function 凭证卡数据of(me: 谁 & { id: string }, org: 组织 | 
     prisma.entProjectInvoice.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
     prisma.entProjectPayment.findMany({ where: { projectId: p.id }, select: { id: true, confirmedById: true, confirmedAt: true, noProofKind: true } }),
     // 凭证附件写的时候带 projectId：一句按项目分组，不逐笔查
-    prisma.attachment.groupBy({ by: ["paymentId", "invoiceId"], where: { projectId: p.id, OR: [{ paymentId: { not: null } }, { invoiceId: { not: null } }] }, _count: { _all: true } }),
+    读附件("财务").attachment.groupBy({ by: ["paymentId", "invoiceId"], where: { projectId: p.id, OR: [{ paymentId: { not: null } }, { invoiceId: { not: null } }] }, _count: { _all: true } }),
     // 被退回的回款凭证个数（不算有效凭证）
-    prisma.attachment.groupBy({ by: ["paymentId"], where: { projectId: p.id, paymentId: { not: null }, returnedAt: { not: null } }, _count: { _all: true } }),
+    读附件("财务").attachment.groupBy({ by: ["paymentId"], where: { projectId: p.id, paymentId: { not: null }, returnedAt: { not: null } }, _count: { _all: true } }),
   ]);
   const 个数 = new Map<string, number>();
   for (const g of 个数们) { const k = g.paymentId ?? g.invoiceId; if (k) 个数.set(k, (个数.get(k) ?? 0) + g._count._all); }
@@ -46,7 +47,7 @@ export async function 凭证卡数据of(me: 谁 & { id: string }, org: 组织 | 
   for (const g of 退回们) if (g.paymentId) 退回数.set(g.paymentId, g._count._all);
   const 人ids = [...new Set([...发票行们.flatMap((i) => [i.createdById, i.voidedById]), ...回款行们.map((r) => r.confirmedById)].filter((x): x is string => !!x))];
   const 人名 = new Map<string, string>();
-  if (人ids.length) for (const u of await 分段查(人ids, (s) => prisma.user.findMany({ where: { id: { in: s } }, select: { id: true, name: true } }))) 人名.set(u.id, u.name);
+  if (人ids.length) for (const u of await 分段查(人ids, (s) => 读人员("财务").user.findMany({ where: { id: { in: s } }, select: { id: true, name: true } }))) 人名.set(u.id, u.name);
   const 名 = (id: string | null) => (id ? 人名.get(id) ?? "已不在的成员" : null);
 
   const 系管 = 是系统管理员(me, org);

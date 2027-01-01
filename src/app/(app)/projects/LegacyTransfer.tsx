@@ -8,6 +8,7 @@ import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Modal, Tag, message } from "antd";
+import ApproveNote from "@/components/ApproveNote";
 import DictSelect from "@/components/DictSelect";
 import { SchemeBar } from "@/components/SchemeC";
 import { LinkPending } from "@/components/NavProgress";
@@ -51,8 +52,9 @@ function ReviewButtons({ id }: { id: string }) {
   const [忙, 开始] = useTransition();
   const [驳, set驳] = useState(false);
   const [原因, set原因] = useState("");
+  const [附言, set附言] = useState("");
   const 批 = () => 开始(async () => {
-    const r = await 办(() => 批准划转申请(id));
+    const r = await 办(() => 附言 ? 批准划转申请(id, 附言) : 批准划转申请(id));
     if (r.ok) message.success("已批准"); else message.error(r.error);
     router.refresh();
   });
@@ -67,6 +69,7 @@ function ReviewButtons({ id }: { id: string }) {
     <div className="cd-cold-choice-btns">
       <Button size="small" {...灰} disabled={视图中 || 忙} onClick={() => { set原因(""); set驳(true); }} data-testid="legacy-reject">驳回</Button>
       <Button size="small" type="primary" loading={忙 && !驳} {...灰} onClick={批} data-testid="legacy-approve">批准</Button>
+      {!视图中 && <ApproveNote 值={附言} 改={set附言} 忙={忙} />}
       <Modal open={驳} title="驳回划转" okText="驳回" okButtonProps={{ loading: 忙, disabled: !hasVisibleText(原因) }} onCancel={() => { if (!忙) set驳(false); }} onOk={驳回} destroyOnHidden>
         <Input.TextArea rows={3} maxLength={理由上限} showCount value={原因} onChange={(e) => set原因(e.target.value)} placeholder="驳回原因（必填）" aria-label="驳回原因" />
       </Modal>

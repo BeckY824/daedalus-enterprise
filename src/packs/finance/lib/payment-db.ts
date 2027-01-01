@@ -4,7 +4,8 @@
  * 记了一笔、传了合同附件，项目配了节点必填（「回款」「合同附件」）就按必填推一次。
  * 这里不管登录、不管开关，界面的写在 packs/finance/ui/projects/payment-actions.ts
  */
-import { 标这些已读 } from "@/lib/enterprise/notice-settle";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 标这些已读 } from "@/lib/enterprise/notice-settle"; import { 事务里读 } from "@/lib/pack-read"; import { 清积压 } from "@/packs/finance/lib/board/todo-notice";
 import type { EntProjectPayment } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包库 } from "@/lib/pack-db";
@@ -150,7 +151,7 @@ export async function 记回款(me: 谁, projectId: string, x: unknown, deps?: P
   const 老 = await 归份要看老单(String(projectId ?? ""));
   // 凭证写：财务名单里的人（只读管理员）经 财务能管回款 记回款时，只放回款 / 发票 / 附件三张表；能管项目的人走原来的路，不受影响
   const 结果 = await 凭证写(() => 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p || p.deletedAt) return 不在;
     const 负责 = 能管项目(me, p, org);
     if (!负责 && !(await 财务能管回款(tx, me, org, p.id))) return 挡 ? { ok: false as const, error: 挡 } : 管不了(p);
@@ -162,7 +163,7 @@ export async function 记回款(me: 谁, projectId: string, x: unknown, deps?: P
     // 财务板块开着：缺汇率不许提交（T-1138，EV-164）；有手填权限的可以同时交汇率和原因
     let 手填: { rate: number; reason: string } | null = null;
     if (汇率.待补 && 财务板块开着()) {
-      const 能手填 = (能填结算(me, org) || 是系统管理员(me, org)) && await tx.projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } }).then((m) => 能看合同(me, org, { ...p, 已加入: m.map((x) => x.userId) }));
+      const 能手填 = (能填结算(me, org) || 是系统管理员(me, org)) && await 事务里读("财务", "项目", tx).projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } }).then((m) => 能看合同(me, org, { ...p, 已加入: m.map((x) => x.userId) }));
       const 交 = x as { fxRate?: unknown; fxReason?: unknown };
       if (!能手填 || 交.fxRate === undefined) return { ok: false as const, error: 缺汇率话(好.currency, 输入日(x, 好.paidAt), 能手填, 汇率.原因, deps), 缺汇率: true as const };
       const 规整 = 规整手填(交.fxRate, 交.fxReason);
@@ -172,7 +173,7 @@ export async function 记回款(me: 谁, projectId: string, x: unknown, deps?: P
     const 同款 = await 查同款回款(tx, me, org, p, 好, (x as { 照记?: unknown }).照记);
     if (同款) return { ok: false as const, error: 同款话(同款), 同款 };
     const r = await tx.entProjectPayment.create({ data: { projectId: p.id, ...好, userId: me.id, ...汇率.列, ...(手填 ? { fxRate: 手填.rate, fxSource: 手填来源, fxManual: true, fxManualReason: 手填.reason } : {}), ...(归 ? { part: 归 } : {}), ...回款附加(x) } });
-    if (手填) await tx.auditLog.create({ data: { userId: me.id, userName: (me as { name?: string }).name ?? "", action: "payment-fx-manual", entity: "Project", entityId: p.id, summary: `手填了一笔回款的汇率：1 ${好.currency} = ${手填.rate} 元（${p.name}）`, detail: JSON.stringify({ 回款: r.id, 币种: 好.currency, 改后: { fxRate: 手填.rate }, 原因: 手填.reason }) } });
+    if (手填) await 记操作("财务", tx, { userId: me.id, userName: (me as { name?: string }).name ?? "", action: "payment-fx-manual", entity: "Project", entityId: p.id, summary: `手填了一笔回款的汇率：1 ${好.currency} = ${手填.rate} 元（${p.name}）`, detail: JSON.stringify({ 回款: r.id, 币种: 好.currency, 改后: { fxRate: 手填.rate }, 原因: 手填.reason }) });
     await 记卡记号(tx, me.id, { 记录: r.id, 客户: p.customerId, 项目: p.id, 种类: "回款", 额: 回款额(r) }); // AI 卡只落一次（T-1361）
     // 财务名单的人只记回款这一行，不替负责人推进节点
     const 推进 = 负责 ? await 按必填推进(tx, 规则, me, p.id) : [];
@@ -205,7 +206,7 @@ export async function 删回款(me: 谁, paymentId: string): Promise<写结果 &
     if ((await tx.entProjectPayment.deleteMany({ where: { id: r.id, confirmedAt: null } })).count !== 1) return { ok: false as const, error: 已确认锁住话 };
     return { ok: true as const, projectId: p.id, name: p.name, customerId: p.customerId, 笔: { paidAt: r.paidAt, currency: r.currency, amount: r.amount } };
   }));
-  if (果.ok) await 标这些已读({ 键: [`pay-confirm:${String(paymentId)}`] });
+  if (果.ok) await 标这些已读({ 键: [`pay-confirm:${String(paymentId)}`] }).then(清积压).catch((e) => console.warn("[回款] 删后标已读没做成：", e));
   // 已经删成了，通知出错不能报成没删
   if (果.ok && 果.projectId) await 通知删了到账(me.id, 果.projectId, String(paymentId)).catch((e) => console.warn("[回款] 删了一笔的通知没发出：", e));
   return 果;
@@ -217,7 +218,7 @@ export async function 合同附件后推进(me: 谁, projectId: string): Promise
   const 规则 = await 生效组织规则();
   const 状态开 = await 客户状态自动();
   return 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, customerId: true, ownerId: true, pooledAt: true, deletedAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { id: true, customerId: true, ownerId: true, pooledAt: true, deletedAt: true } });
     if (!p || p.deletedAt || !能管项目(me, p, org)) return [];
     const 推进 = await 按必填推进(tx, 规则, me, p.id);
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
@@ -283,7 +284,7 @@ export async function 核对改回款(me: 谁 & { name: string }, paymentId: str
     const 赢 = await tx.entProjectPayment.updateMany({ where: { id: r.id, paidAt: 先.paidAt, currency: 先.currency, amount: 先.amount, fxRate: 先.fxRate, fxManual: 先.fxManual, confirmedAt: null }, data: 数据 });
     if (赢.count !== 1) return { ok: false as const, error: 刚有人改过话 };
     const 要 = (x: { paidAt: Date; currency: string; amount: number; fxRate?: number | null }) => ({ paidAt: x.paidAt.toISOString(), currency: x.currency, amount: x.amount, fxRate: x.fxRate ?? null });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-payment", entity: "Project", entityId: r.projectId, summary: `照核对表改了一笔回款（${r.project.name}）`, detail: JSON.stringify({ 回款: r.id, 改前: 要(r), 改后: 要({ ...r, ...数据 }) }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "recon-payment", entity: "Project", entityId: r.projectId, summary: `照核对表改了一笔回款（${r.project.name}）`, detail: JSON.stringify({ 回款: r.id, 改前: 要(r), 改后: 要({ ...r, ...数据 }) }) });
     return { ok: true as const, projectId: r.projectId, 汇率待补: 汇.待补 };
   })));
 }

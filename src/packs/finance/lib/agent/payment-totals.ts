@@ -2,6 +2,7 @@
  * X³ 查「项目回款」时的合计：和数据页「已回款」同一口径、同一个函数（算回款），已确认的退款从里面减。
  * 只算调用处交来的 where（和列出的明细同一套可见范围），退款只认这些到账上的。合计同数据页不含公海项目、起算日前建档的项目。
  */
+import { 读项目 } from "@/lib/pack-read";
 import dayjs from "dayjs";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -87,7 +88,7 @@ export async function 回款合计(where: unknown, 本位币: string, 口: AI口
   const 没减的 = 退款.filter((r) => r.currency !== 本位币 && !(折算 && (到账.find((x) => x.id === 原到账编号(r.paymentId))?.fxRate ?? 0) > 0));
   const 没减退款 = 没减的.length;
   if (收) {
-    const 计 = 问到 ? await 分段查(问到.项目们.map((x) => x.id), (段) => prisma.project.findMany({ where: 口.项目({ AND: [{ id: { in: 段 } }, 项目不在公海, ...(起算 ? [起算] : [])] }), select: { id: true } })) : [];
+    const 计 = 问到 ? await 分段查(问到.项目们.map((x) => x.id), (段) => 读项目("财务").project.findMany({ where: 口.项目({ AND: [{ id: { in: 段 } }, 项目不在公海, ...(起算 ? [起算] : [])] }), select: { id: true } })) : [];
     const 笔们 = 到账.map((x) => ({ projectId: x.projectId, paidAt: x.paidAt, amount: x.amount, currency: x.currency, fxRate: x.fxRate, 项目: x.project.name })).sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime());
     const 折得了 = (x: { currency: string; fxRate: number | null }) => x.currency === 本位币 || (折算 && (x.fxRate ?? 0) > 0);
     收({ 问到, 计项目: new Set(计.map((x) => x.id)), 笔: 笔们.filter(折得了), 未折: 笔们.filter((x) => !折得了(x)) });
@@ -119,7 +120,7 @@ export async function 回款合计(where: unknown, 本位币: string, 口: AI口
   }) : null;
   // 合成一个数时写明是哪个（哪几个）项目的
   // 几个项目的合计只数计入的：公海项目、起算日前建档的没算进这个数（T-1235）
-  const 在内 = new Set((await 分段查(项目们.map((p) => p.id), (段) => prisma.project.findMany({ where: 口.项目({ AND: [{ id: { in: 段 } }, 项目不在公海, ...(起算 ? [起算] : [])] }), select: { id: true } }))).map((p) => p.id));
+  const 在内 = new Set((await 分段查(项目们.map((p) => p.id), (段) => 读项目("财务").project.findMany({ where: 口.项目({ AND: [{ id: { in: 段 } }, 项目不在公海, ...(起算 ? [起算] : [])] }), select: { id: true } }))).map((p) => p.id));
   const 看得到钱 = 项目们.filter((p) => !p.钱看不到);
   const 计的 = 看得到钱.filter((p) => 在内.has(p.id)).map((p) => `「${p.项目}」`);
   const 全不计 = 计的.length ? [] : 看得到钱.map((p) => `「${p.项目}」`);

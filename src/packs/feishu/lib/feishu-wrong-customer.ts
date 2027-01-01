@@ -2,6 +2,7 @@
  * T-1576：飞书里刚记完沟通，接着回一句「记错了，是某某」：不当新沟通记，只回一句怎么改。
  * 只认本人单聊里自己打的一条短文字（转发、图片、群里的不算），且 30 分钟内刚由飞书写进过一条；别的一律照旧。
  */
+import { 读沟通原文 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { SessionUser } from "@/lib/auth";
@@ -78,7 +79,7 @@ export async function 挡记错(入: { 行: { id: string; senderExternalId: stri
   // 引用了某一条：只说那一条，多早都认；绝不拿最近那条顶替（会叫人撤掉记对的）
   const 引行 = 引用 ? await 引用的行(行.id, 行.senderExternalId, 引用) : null;
   const 们 = 引行?.followUpId && !近.some((r) => r.id === 引行.id) ? [...近, 引行] : 近;
-  const 跟进 = new Map((await 分段查(们.map((r) => r.followUpId!), (段) => prisma.followUp.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, createdAt: true } }))).map((f) => [f.id, f.createdAt.getTime()]));
+  const 跟进 = new Map((await 分段查(们.map((r) => r.followUpId!), (段) => 读沟通原文("飞书").followUp.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, createdAt: true } }))).map((f) => [f.id, f.createdAt.getTime()]));
   const 写过们 = 们
     .map((r) => ({ r, 时: 跟进.get(r.followUpId!) ?? r.updatedAt.getTime(), 在: r.status === "confirmed" && 跟进.has(r.followUpId!) }))
     .filter((x) => 现在 - x.时 <= 刚写毫秒 || x.r.id === 引行?.id)

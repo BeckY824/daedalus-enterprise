@@ -2,7 +2,8 @@
  * 发货堵旁路（T-1056）：开关开着才拦。「已备货」只能由发货申请点出来；财务没放行（也不是「开通前已发货」），
  * 物流状态改不成运输中 / 已签收，停在「生产备货」的也走不下去。总开关关着第一行就返回，一个库不读
  */
-import type { Prisma } from "@/generated/prisma";
+import { 查一条操作, 记操作 } from "@/lib/pack-write/notice";
+import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import type { 包库型 } from "@/lib/pack-db";
 import { 运输中物流状态, 已签收物流状态 } from "@/lib/enterprise/dict";
 import { 看全部 } from "@/lib/team-scope";
@@ -87,7 +88,7 @@ type 记账库 = Pick<包库型<"财务">, "auditLog" | "user">;
 
 /** 没有记录、或已经作废 = null */
 export async function 读备着的货(tx: Pick<记账库, "auditLog">, projectId: string): Promise<(备着的 & { 时: Date }) | null> {
-  const 末 = await 看全部(() => tx.auditLog.findFirst({ where: { action: 备记号, entity: "Project", entityId: projectId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true, detail: true } }));
+  const 末 = await 看全部(() => 查一条操作("财务", tx, { where: { action: 备记号, entity: "Project", entityId: projectId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true, detail: true } }));
   const x = JSON.parse(末?.detail ?? "null") as 备着的 | null;
   return x && { ...x, 时: 末!.at };
 }
@@ -95,8 +96,8 @@ export async function 读备着的货(tx: Pick<记账库, "auditLog">, projectId
 /** x = null：作废（本来就没有的不写） */
 export async function 记备着的货(tx: 记账库, me: { id: string; name?: string }, projectId: string, x: 备着的 | null): Promise<void> {
   if (!x && !(await 读备着的货(tx, projectId))) return;
-  const userName = me.name ?? (await tx.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "";
-  await tx.auditLog.create({ data: { userId: me.id, userName, action: 备记号, entity: "Project", entityId: projectId, summary: x ? "记下备着的这批货" : "备着的货作废，再发要重新备货", detail: JSON.stringify(x) } });
+  const userName = me.name ?? (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "";
+  await 记操作("财务", tx, { userId: me.id, userName, action: 备记号, entity: "Project", entityId: projectId, summary: x ? "记下备着的这批货" : "备着的货作废，再发要重新备货", detail: JSON.stringify(x) });
 }
 
 /** 人手改备货状态、把「已备货」改掉了：记录作废。改项目写库以后、同一事务里调 */
@@ -109,7 +110,7 @@ export async function 手清备货(tx: 记账库, me: { id: string }, projectId:
  * 内容 = 这次要发的货和数量（走进生产备货时还没有，给 null）。「已备货」还在、记录有效，就只比内容
  */
 export async function 还要备货(tx: 查单库 & Pick<包库型<"财务">, "project" | "auditLog">, projectId: string, 内容: string | null): Promise<boolean> {
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { stockStatus: true } });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { stockStatus: true } });
   if (p?.stockStatus !== 已备货的备货状态) return true;
   const 记 = await 读备着的货(tx, projectId);
   if (记) return 记.货 !== null && 记.货 !== 内容;
@@ -146,7 +147,7 @@ export async function 备货点不了(tx: 查单库, projectId: string): Promise
 export async function 发货堵改(tx: 库, p: 位 & { id: string }, 变了: readonly string[], 新: { stockStatus?: string | null; logisticsStatus?: string | null }, 人?: { me: 谁; org: 组织 | null }): Promise<string | null> {
   if (!财务板块开着()) return null;
   if (变了.includes("stockStatus")) {
-    const 原 = (await tx.project.findUnique({ where: { id: p.id }, select: { stockStatus: true } }))?.stockStatus;
+    const 原 = (await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: p.id }, select: { stockStatus: true } }))?.stockStatus;
     // 发过货、这一格不是「已备货」的（误提又取消、发货前手改过、取消的那批留下「生产中」），谁能改项目谁能补成「已备货」：货已发出，备货必然完成
     const 补 = 原 !== 已备货的备货状态 && 新.stockStatus === 已备货的备货状态 && (await 发过货(tx, p.id));
     if (!补) {

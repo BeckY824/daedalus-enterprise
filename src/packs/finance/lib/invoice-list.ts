@@ -8,6 +8,7 @@
  *   - 勾 / 取消：走 勾已开票（packs/finance/lib/invoiced.ts，全部订单=true 越过读范围），身份、30 天、操作日志（谁、何时、哪张订单、勾 / 取消）都在那里
  *   - 订单号：库里项目没有单独的订单号列，用项目名；列头写「项目 / 订单」（Even E-599 三.1）
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 红冲清零号们 } from "@/packs/finance/lib/red-zero";
 import { 改写合同列 } from "@/lib/project/contracts-db";
@@ -191,15 +192,15 @@ export async function 读开票页(
   let 取原: 开票源行[];
   if (全) {
     // 合同金额、已开票金额先换成合计（多合同 / 发票）再分档；不换会拿项目上手填那一格去比
-    const 一批 = await 改写已开票列(await 改写合同列(await 看全部(() => prisma.project.findMany({ where: 查, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: 选 }))));
+    const 一批 = await 改写已开票列(await 改写合同列(await 看全部(() => 读项目("财务").project.findMany({ where: 查, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: 选 }))));
     包 = await 读算法包(一批.map((p) => p.id));
     const 对上 = 一批.filter((p) => 开票状态of(p.invoicedAmount, 可开票金额(带自定义费用(p, 包), 扣, 包?.算法).值, p.已开币种 ?? 可开票币种(p), 可开票币种(p)) === 状态);
     总数 = 对上.length;
     取原 = 对上.slice((页 - 1) * 每页, 页 * 每页);
   } else {
     [总数, 取原] = await 看全部(() => Promise.all([
-      prisma.project.count({ where: 查 }),
-      prisma.project.findMany({
+      读项目("财务").project.count({ where: 查 }),
+      读项目("财务").project.findMany({
         where: 查,
         orderBy: [{ createdAt: "desc" }, { id: "asc" }],
         skip: (页 - 1) * 每页,

@@ -31,7 +31,7 @@ import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/enterp
 import { 选过线了 } from "@/lib/enterprise/handover-line-chosen";
 import { 交接跨线问题, 批两线问题 } from "@/lib/enterprise/owner-same-line";
 import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
-import { 能改后台设置, 只读角色, 公海分不给话, 是总管理, 是销售角色, type 谁 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只读角色, 公海分不给话, 是系统管理员, 是销售角色, type 谁 } from "@/lib/enterprise/permissions";
 import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
 import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
@@ -203,7 +203,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
       })));
     }
     // 撤回别人发起的：总管理（同 了结 / 能撤回别人的交接），组织上面已经读过
-    const 管 = !!org && 是总管理(me, org);
+    const 管 = !!org && 是系统管理员(me, org);
     const 交接of = new Map<string, (typeof 交接们)[number][]>();
     for (const h of 交接们) 交接of.set(h.fromUserId, [...(交接of.get(h.fromUserId) ?? []), h]);
     const 上级ids = [...new Set([...上级of.values(), ...交接们.map((h) => h.toUserId)].filter((x): x is string => !!x))];
@@ -410,11 +410,11 @@ async function 交接跨线问题待(我: string, toId: string, fromId: string, 
   }
   if (对象?.全部 && 筛选了(对象.筛)) {
     const ids = await 筛后名下客户ids(fromId, 对象.筛, org);
-    return 整批挡((await 批两线问题(ids, prisma, org)) ?? (await 交接跨线问题(toId, { 客户: ids }, prisma, org)), org, 我, fromId, toId, ids, 确认);
+    return 整批挡((await 批两线问题(ids, prisma, org, toId)) ?? (await 交接跨线问题(toId, { 客户: ids }, prisma, org)), org, 我, fromId, toId, ids, 确认);
   }
   // 整包全部：旧守卫只判客户；别线的在推项目（含挂在别人客户上的）和单条交项目一样要先选线（T-1752）
   const ids = await 名下客户ids(fromId);
-  return 整批挡((await 批两线问题(ids, prisma, org)) ?? (await 交接跨线问题(toId, { 名下客户: fromId }, prisma, org)), org, 我, fromId, toId, ids, 确认, true);
+  return 整批挡((await 批两线问题(ids, prisma, org, toId)) ?? (await 交接跨线问题(toId, { 名下客户: fromId }, prisma, org)), org, 我, fromId, toId, ids, 确认, true);
 }
 
 async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象: 交接对象 | undefined, 现在: Date): Promise<string | null> {

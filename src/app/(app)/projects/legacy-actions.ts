@@ -48,17 +48,17 @@ export async function 撤回划转申请(id: string): Promise<回> {
   } catch (e) { return 不在了(e); }
 }
 
-export async function 批准划转申请(id: string): Promise<回> {
+export async function 批准划转申请(id: string, 附言?: string): Promise<回> {
   try {
     const me = await requireUser();
     await 视图写拦("EntLegacyTransfer.approve");
-    const r = await 批准划转(me, await 权限组织(), String(id ?? ""), await 字典(), await 客户状态自动(), new Date());
+    const r = await 批准划转(me, await 权限组织(), String(id ?? ""), await 字典(), await 客户状态自动(), new Date(), 附言);
     if (!r.ok) { revalidatePath(划转审核页); return r; }
-    await 通知申请人结果(r.通知, true, r.项目名, me.name ?? "", id, undefined, r.projectId);
+    await 通知申请人结果(r.通知, true, r.项目名, me.name ?? "", id, undefined, r.projectId, r.附言);
     await recordAudit({
       user: me, action: "legacy-transfer-approve", entity: "Project", entityId: r.projectId,
       summary: `批准历史留存项目「${r.项目名}」的划转（免必填）：${r.从} → ${r.到}${r.打了提成标记 ? "，标为提成已线下结清" : r.清了提成标记 ? "，撤销提成已线下结清" : ""}`,
-      detail: { 申请: id, 从: r.从, 到: r.到, 打了提成标记: r.打了提成标记, 清了提成标记: r.清了提成标记 },
+      detail: { 申请: id, 从: r.从, 到: r.到, 打了提成标记: r.打了提成标记, 清了提成标记: r.清了提成标记, ...(r.附言 ? { 附言: r.附言 } : {}) },
     });
     revalidatePath(划转审核页);
     revalidatePath("/projects");

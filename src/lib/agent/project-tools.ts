@@ -21,10 +21,12 @@ import { 认金额, 金额字带币 } from "../money-input";
 import { 在潜客培育, 潜客不出卡话, 有等着判的, 读线索验证, 待我复核的 } from "../project/lead-verify";
 import { 推进卡提示 } from "./project-node-hints";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
-import { 可选项 } from "../enterprise/dict"; import { 下一步版of } from "../enterprise/follow-next-step";
+import { 下一步版of } from "../enterprise/follow-next-step";
+import { buildProposal, describeProposal } from "./proposals";
 import { 收手写 } from "../enterprise/reason-write";
 import { 读原因门槛 } from "../enterprise/reason-text-db";
-import { buildProposal, describeProposal } from "./proposals";
+import { 理由上限 } from "../enterprise/reject-reason";
+import { 带理由, 无效原因选项 } from "./lead-verify-note";
 import { 认签约日期 } from "@/lib/project/sign-date";
 import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals"; import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们, 新原因说明 } from "../project/blocker-rules";
@@ -383,9 +385,7 @@ export const 项目写工具: Tool[] = ([
       const 没有话 = 潜客话 || (找.ok ? `「${名 || str(a.projectId)}」现在不在「${有效线索节点}」，或者已经验证完了` : 找.话);
       if (!候们.length) return { summary: 没有话, data: { error: 没有话 } };
       const 判 = str(a.判, 10);
-      // T-1086：开关开着收手写整句，不按字典拦、卡上不给下拉
-      const 门 = 收手写() ? await 读原因门槛() : null;
-      const 原因们 = 门 ? [] : await 可选项("invalid");
+      const { 门, 原因们 } = await 无效原因选项();
       const 无效原因 = str(a.无效原因, 门 ? 200 : 100);
       if (无效原因 && 原因们.length && !原因们.includes(无效原因)) return { summary: "无效原因不认得", data: { error: `无效原因只能选：${原因们.join(" / ")}` } };
       const 隐藏培育 = await 隐藏潜客培育开着();
@@ -393,12 +393,12 @@ export const 项目写工具: Tool[] = ([
       if (候们.length === 1) {
         const c = 候们[0];
         if (判 && !能判(c.步, 隐藏培育).includes(判)) return { summary: "这一步判不了这个", data: { error: `这条线索现在该「${步叫法[c.步] ?? c.步}」，只能判 ${能判(c.步, 隐藏培育).join(" / ")}` } };
-        return 出卡(ctx, "lead_verify", { id: c.客户.customerId, name: c.客户.customerName }, { ...共, targetId: c.id, targetName: c.名, projectId: c.id, 步: c.步 },
+        return 出卡(ctx, "lead_verify", { id: c.客户.customerId, name: c.客户.customerName }, { ...共, targetId: c.id, targetName: c.名, projectId: c.id, 步: c.步, ...带理由(判, c.步, str(a.说明, 理由上限) || str(a.reason, 理由上限)) },
           c.我能 ? "" : `注意：这一步（${步叫法[c.步] ?? c.步}）现在不归你拍板，确认时会被拒，回答里照实说。`);
       }
       return 出卡(ctx, "lead_verify", { id: "", name: "" }, {
         ...共, targetId: "", targetName: "", 步: "",
-        候选: await Promise.all(候们.map(async (c): Promise<候选> => ({ id: c.id, 名: c.名, 说明: c.我能 ? c.说明 : `${c.说明}（你现在不能做这一步）`, 补: { ...c.客户, projectId: c.id, 步: c.步, ...(c.步 === "销售认领" ? { 录音: await 将收起的录音数([c.id]) } : {}) } }))),
+        候选: await Promise.all(候们.map(async (c): Promise<候选> => ({ id: c.id, 名: c.名, 说明: c.我能 ? c.说明 : `${c.说明}（你现在不能做这一步）`, 补: { ...c.客户, projectId: c.id, 步: c.步, ...带理由(判, c.步, str(a.说明, 理由上限) || str(a.reason, 理由上限)), ...(c.步 === "销售认领" ? { 录音: await 将收起的录音数([c.id]) } : {}) } }))),
       });
     },
   },

@@ -1,6 +1,7 @@
 /**
  * 项目页「付款阶段」卡的读法（T-1056 界面-04）。看不看得到、能点什么都在这里按 付款情况 和业务角色判；算钱不在这里。
  */
+import { 读项目 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -31,7 +32,7 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
   if ((await 读应收(包库("财务"), projectId)) === "平台单") return null;
   const [org, p, 老, 款们, 冲行们, 票们] = await Promise.all([
     权限组织(),
-    prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { ...项目列, invoicedAmount: true } }),
+    读项目("财务").project.findUniqueOrThrow({ where: { id: projectId }, select: { ...项目列, invoicedAmount: true } }),
     老单吗(projectId),
     prisma.entProjectPayment.findMany({ where: { projectId, confirmedAt: { not: null } }, orderBy: [{ paidAt: "asc" }, { id: "asc" }], select: { id: true, paidAt: true, amount: true, currency: true, part: true } }),
     prisma.entPaymentAlloc.findMany({ where: { projectId } }),

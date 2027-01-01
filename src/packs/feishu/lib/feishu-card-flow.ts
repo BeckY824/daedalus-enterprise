@@ -7,6 +7,7 @@
  * 写入（写前确认 / 选人）靠入站行状态 draft → processing 抢占（挑客户写入 里）。
  * 发卡 / 更新卡片失败不抛：调用方退回文字回执。不看真实今天：现在由调用方传。
  */
+import { 读沟通原文, 读附件, 读客户 } from "@/lib/pack-read";
 import { 读原有 } from "@/packs/feishu/lib/feishu-late-resched";
 import { 过期的, 挂过期话 } from "@/packs/feishu/lib/feishu-todo-past";
 import { 另一位话, 原文有别人, 是文字文件 } from "@/packs/feishu/lib/feishu-two-customers";
@@ -375,8 +376,8 @@ export async function 挂附件并转已写入(入站id: string, 我: SessionUse
   // 聊天原文.txt 默认必挂（不受勾选影响）；挂不上写进卡片，原文仍留在入站行
   try {
     const 原文 = (() => { try { return String((JSON.parse(行?.draftJson ?? "null") as { 文?: unknown } | null)?.文 ?? ""); } catch { return ""; } })();
-    const 跟进 = 原文 ? await prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true } }) : null;
-    const 已有同名 = 原文 ? (await prisma.attachment.count({ where: { followUpId: 跟进id, name: 原文附件名 } })) > 0 : false;
+    const 跟进 = 原文 ? await 读沟通原文("飞书").followUp.findUnique({ where: { id: 跟进id }, select: { content: true } }) : null;
+    const 已有同名 = 原文 ? (await 读附件("飞书").attachment.count({ where: { followUpId: 跟进id, name: 原文附件名 } })) > 0 : false;
     if (有别人 && 原文.trim() && !已有同名) 原文未挂 = true;
     const r = 有别人 ? { 结果: "不用挂" as const } : await 挂聊天原文({ followUpId: 跟进id, 原文, 正文: 跟进?.content ?? "", 已挂名们: 态.附.filter((a) => !!a.附件id || 存了.has(a.序号)).map((a) => a.名), 已有同名 }, await (依赖.挂依赖 ?? 真挂依赖)(我));
     if (r.结果 === "没挂") 没存.push({ 名: 原文附件名, 原因: `${r.原因}（原文在飞书聊天里，可看你发的原消息）` });
@@ -427,7 +428,7 @@ async function 真搜(名: string, 我: string): Promise<string[]> {
   const r = await 找人详(名, 按(null), (v) => v, 我, 按);
   const ids = r.命中.filter((h) => h.表 === "客户").flatMap((h) => h.记录.map((x) => String(x.id ?? ""))).filter(Boolean);
   // 再过一遍带范围的 prisma：看不见的不当候选
-  const 见 = await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }));
+  const 见 = await 分段查(ids, (段) => 读客户("飞书").customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }));
   return 见.map((c) => c.id);
 }
 

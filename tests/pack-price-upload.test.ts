@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const 装 = vi.hoisted(() => ({ 开: true }));
 const 假 = vi.hoisted(() => ({ 列: vi.fn(), 排: vi.fn(), 记: vi.fn(), 键: vi.fn(), 推: vi.fn(), 凭: vi.fn() }));
-vi.mock("@/packs/installed", () => ({ 装着: () => 装.开 }));
+vi.mock("@/packs/installed", () => ({ 装着: () => 装.开, 在用: () => 装.开 }));
 vi.mock("@/packs/finance/ui/projects/id/finance/PriceJump", () => ({ 去价卡: () => null }));
 vi.mock("@/packs/finance/ui/projects/id/finance/PriceLink", () => ({ 去价链: () => null }));
 vi.mock("@/packs/finance/ui/projects/id/finance/AskFinance", () => ({ default: () => null }));

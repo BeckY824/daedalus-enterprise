@@ -3,6 +3,7 @@
  * 钱一律用 money.ts 算（应收of / 算一份 / 合计们 / 拆老单 / 冲抵 / 平台合计），这里只批量取数、分栏。
  * 应收直接走项目页的 读钱（stage-db.ts 读应收，含负数、混币的规整），数据用 预读款项 一批读好；出去的金额是元。
  */
+import { 读项目 as 读项目表 } from "@/lib/pack-read";
 import { 起算叫法 } from "@/packs/finance/lib/board/ship-due";
 import type { SessionUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
@@ -87,7 +88,7 @@ const 收单条件 = (旧款: ReturnType<typeof 旧款条件>) => ({ deletedAt: 
 /** 财务总览收不收这一单；提成卡「没到账」那行用同一个条件（T-1398） */
 export async function 总览收吗(projectId: string): Promise<boolean> {
   const 条件 = 收单条件(旧款条件(await 启用时间()));
-  return (await 看全部(() => prisma.project.count({ where: { id: projectId, ...条件 } }))) > 0;
+  return (await 看全部(() => 读项目表("财务").project.count({ where: { id: projectId, ...条件 } }))) > 0;
 }
 
 /**
@@ -99,14 +100,14 @@ async function 读项目(打开: Date | null) {
   // 打开后又登记、确认过新款的，照原来的分法走（新款要进「启用后」）
   const 不算旧款单 = 打开 ? { OR: [...签约条件, { entPayments: { some: { createdAt: { gte: 打开 }, confirmedAt: { not: null } } } }] } : {};
   const [项目们, 旧款们, 签过们] = await 看全部(() => Promise.all([
-    prisma.project.findMany({
+    读项目表("财务").project.findMany({
       where: 收单条件(旧款),
       select: { id: true, name: true, customerId: true, currency: true, settleAmount: true, settleCurrency: true, settleStatus: true, ...合同格列, customer: { select: { name: true } } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     }),
     // 不用 NOT：结局、合同状态这些空着的列会让整行两头都不算
-    旧款 ? prisma.project.findMany({ where: { deletedAt: null, ...旧款 }, select: { id: true } }) : [],
-    旧款 ? prisma.project.findMany({ where: { deletedAt: null, AND: [旧款, 不算旧款单] }, select: { id: true } }) : [],
+    旧款 ? 读项目表("财务").project.findMany({ where: { deletedAt: null, ...旧款 }, select: { id: true } }) : [],
+    旧款 ? 读项目表("财务").project.findMany({ where: { deletedAt: null, AND: [旧款, 不算旧款单] }, select: { id: true } }) : [],
   ]));
   const 签过 = new Set(签过们.map((p) => p.id));
   return { 项目们, 旧款单: new Set(旧款们.map((p) => p.id).filter((id) => !签过.has(id))) };

@@ -5,6 +5,7 @@
  */
 import { 有效类别们, 留痕号, 待归纳类, type 生效类别 } from "@/lib/enterprise/reason-class-read";
 import { 包库 } from "@/lib/pack-db";
+import { 读项目 } from "@/lib/pack-read";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 项目算哪个渠道 } from "@/packs/channels/lib/channel-stats";
 import { 渠道项目条件, 取渠道底, type 渠道底 } from "@/packs/channels/lib/channel-stats-db";
@@ -66,8 +67,8 @@ export async function 读公海底数(渠道ids: string[], 圈: readonly string[
   const 谁建的 = { creatorId: { in: [...圈] }, ...渠道项目条件(渠道ids, await 统计起算条件()) };
   const 渠道列 = { channelId: true, creatorId: true, customer: { select: { channelId: true } } } as const;
   const [线索们, 留痕们, 删了的, 验证们] = await 看全部(() => Promise.all([
-    看已删(() => prisma.project.findMany({ where: 谁建的, select: { ...渠道列, createdAt: true } })),
-    prisma.projectNodeLog.findMany({
+    看已删(() => 读项目("渠道").project.findMany({ where: 谁建的, select: { ...渠道列, createdAt: true } })),
+    读项目("渠道").projectNodeLog.findMany({
       // 导入时没负责人直接落进公海的不算「进」。别写 NOT: { reason }：SQL 里 reason 空的那几条也会被一起滤掉
       // 只要现在还在公海的项目（pooledAt 有值）；回收站里的项目连它的留痕一起被软删扩展滤掉，另走下面那趟
       where: { kind: "pool-release", project: { ...谁建的, pooledAt: { not: null } }, OR: [{ reason: null }, { reason: { not: 无主入池理由 } }] },
@@ -76,8 +77,8 @@ export async function 读公海底数(渠道ids: string[], 圈: readonly string[
         project: { select: { ...渠道列, customer: { select: { channelId: true, poolInvalidAt: true } }, entLeadVerify: { select: { invalidReason: true } } } },
       },
     }),
-    看已删(() => prisma.project.findMany({ where: { ...谁建的, deletedAt: { not: null } }, select: { id: true, deletedAt: true, ...渠道列 } })),
-    prisma.entLeadVerify.findMany({
+    看已删(() => 读项目("渠道").project.findMany({ where: { ...谁建的, deletedAt: { not: null } }, select: { id: true, deletedAt: true, ...渠道列 } })),
+    读项目("渠道").entLeadVerify.findMany({
       // 判死时 verdict、finalResult 一起写成 无效线索、项目结局记 线索流失；后来被恢复（结局改了）就不算了
       where: { OR: [{ finalResult: "无效线索" }, { verdict: "无效线索" }], project: { ...谁建的, result: "线索流失", pooledAt: null } },
       select: { projectId: true, invalidReason: true, finalAt: true, reviewedAt: true, verifiedAt: true, updatedAt: true, project: { select: 渠道列 } },

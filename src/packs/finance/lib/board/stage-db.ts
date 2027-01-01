@@ -3,6 +3,8 @@
  * 算钱全走 money.ts。总开关关着每个入口第一句就返回，一次库都不查。
  * 系统带出来的写（调平、冲抵、事件）跟在已经判过权限的动作后面：能办财务的人走 按身份写，其余走他自己平时的写权限。
  */
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 到卡, 付款阶段落点 } from "@/lib/project/proof-card";
 import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { 查完再写 } from "@/lib/check-then-write";
@@ -23,7 +25,7 @@ import { 财务板块写, 看全部 } from "@/lib/team-scope";
 import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 阶段触发们, 天数算法们 } from "@/lib/project/finance-board/states";
 import { 分段写 } from "@/lib/sql-chunk";
-import { 分, 元, 冲抵, 按底调到应收, 按减款前调到应收, 拆转抵, 原到账编号, type 币额, type 阶段 } from "@/packs/finance/lib/board/money";
+import { 组键, 分, 元, 冲抵, 按底调到应收, 按减款前调到应收, 拆转抵, 原到账编号, type 币额, type 阶段 } from "@/packs/finance/lib/board/money";
 import { 项目列, 读应收, 老单吗, 启用后, 换到账, 换退款, 读变更 } from "@/packs/finance/lib/board/stage-receivable";
 
 export { 项目列, 老单吗, 两份欠款, 欠着, 换退款 } from "@/packs/finance/lib/board/stage-receivable";
@@ -36,7 +38,6 @@ export { 阶段话 };
 
 export type 阶段操作人 = 谁 & { name: string };
 type 错 = { ok: false; error: string };
-export type { 加回标记 };
 const 拒 = (error: string): 错 => ({ ok: false, error });
 type Tx = 包库型<"财务">;
 
@@ -67,7 +68,6 @@ export type 钱 = Awaited<ReturnType<typeof 读钱>>;
 /** EntPaymentStage.source：结算确认时系统开的追加款 */
 export const 结算段 = "结算";
 /** 调过的组（同一份同一币种里有一段现值和录的数不一样）：整组的比例都不显示，录的比例留着 */
-export const 组键 = (part: string | null, 币: string) => `${part ?? ""}|${币}`;
 export const 调过的组 = (段们: readonly 段行[]) => new Set(段们.filter((s) => 分(s.amount ?? 0) !== 分(底of(s))).map((s) => 组键(s.part, s.currency)));
 
 /** 打开编辑时看到的段们长什么样：只认人能改的内容（到没到、应收日跟着事件走的不算）。调过的组比例本来就不显示，也不算进来 */
@@ -146,7 +146,7 @@ async function 已发生(tx: Tx, p: { id: string; signDate: Date | null }): Prom
 
 /** 这份减款之后还签过同币种的加款没有（同一毫秒算之后，偏严） */
 export const 后来签过加款 = async (tx: Tx, c: { id: string; projectId: string; currency: string; createdAt: Date }) =>
-  (await tx.entProjectContract.count({ where: { id: { not: c.id }, projectId: c.projectId, status: "生效", kind: "补充协议", currency: c.currency, amount: { gt: 0 }, createdAt: { gte: c.createdAt } } })) > 0;
+  (await 事务里读("财务", "金额", tx).entProjectContract.count({ where: { id: { not: c.id }, projectId: c.projectId, status: "生效", kind: "补充协议", currency: c.currency, amount: { gt: 0 }, createdAt: { gte: c.createdAt } } })) > 0;
 
 // ---------------------------------------------------------------- 系统带出来的写
 
@@ -165,7 +165,7 @@ async function 不连累<T>(fn: () => Promise<T>, 出错了?: () => Promise<void
 /** 减款撤掉 / 改小时调平出错、各段又没记减款前的数：下次重算不知道要加回，请财务核对（T-1112） */
 async function 调平没成待核(projectId: string): Promise<void> {
   if (await prisma.entPaymentStage.count({ where: { projectId, preCutAmount: { not: null } } })) return;
-  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true } });
+  const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { name: true } });
   await notify(await 财务收件(await 权限组织(), await 财务收件人们(包库("财务")), projectId), { kind: "财务待办", title: `项目「${p?.name ?? ""}」付款阶段没调好`, body: "减款撤掉或改小后，付款阶段没有跟着调好，系统不会自己补。请财务核对各段金额和「发货前要收」。", link: 到卡(projectId, 付款阶段落点) });
 }
 
@@ -445,7 +445,7 @@ export async function 带验收事件<T>(projectId: string, 时刻: Date, 写: (
 /** 项目上的签约日期写过以后调；没填就什么都不做 */
 export async function 记签约事件(me: 谁, projectId: string): Promise<void> {
   if (!财务板块开着()) return;
-  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { signDate: true } });
+  const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { signDate: true } });
   if (p?.signDate) await 记阶段事件(me, projectId, "签约", p.signDate);
 }
 
@@ -464,7 +464,7 @@ const 钱话 = (n: number, 币: string) => `${元(n).toLocaleString("zh-CN", { m
 /** 段名是页面默认填的打码名时认回原名（T-1099） */
 async function 认段名(projectId: string, 行们: readonly 阶段输入[]): Promise<{ ok: true; 行们: readonly 阶段输入[] } | 错> {
   const 认 = await 看全部(async () => {
-    const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
+    const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { customerId: true } });
     if (!p) return null; // 项目没了：后面照常拒
     const 旧 = await prisma.entPaymentStage.findMany({ where: { projectId }, select: { name: true } });
     return 认回打码名(prisma as unknown as 名字读, p.customerId, 旧.map((s) => s.name), 行们.map((x) => x.name ?? ""));
@@ -482,7 +482,7 @@ export async function 存付款阶段(me: 阶段操作人, projectId: string, �
   if (!认.ok) return 认;
   行们 = 认.行们;
   const 跑 = () => 查完再写(async (tx): Promise<{ ok: true } | 错> => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (!能改(me, org, p)) return 拒(阶段话.不能改);
     if (p.pooledAt) return 拒(公海话);
@@ -554,7 +554,7 @@ export async function 存付款阶段(me: 阶段操作人, projectId: string, �
     if (照 && JSON.stringify(旧.map((s) => [s.id, ...形(s)])) !== JSON.stringify(写.map((w) => [w.id, ...形(w.data)]))) await 写快照(tx, p.id, { ...照, 阶段改过: true });
     await 重算冲抵(tx, p.id, 老);
     // 日志全员可能看到，不写金额
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "payment-stage-save", entity: "Project", entityId: p.id, at: 现在, summary: `改了付款阶段（${p.name}）${原因 ? `，原因：${原因}` : ""}`, detail: JSON.stringify({ 段数: 写.length, 原因: 原因 || null, 改期: 写.filter((w) => w.延).map((w) => ({ 段: w.id, 原应收日: w.延!.delayedFrom?.toISOString() ?? null, 现应收日: (w.data.dueAt as Date | null)?.toISOString() ?? null })) }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "payment-stage-save", entity: "Project", entityId: p.id, at: 现在, summary: `改了付款阶段（${p.name}）${原因 ? `，原因：${原因}` : ""}`, detail: JSON.stringify({ 段数: 写.length, 原因: 原因 || null, 改期: 写.filter((w) => w.延).map((w) => ({ 段: w.id, 原应收日: w.延!.delayedFrom?.toISOString() ?? null, 现应收日: (w.data.dueAt as Date | null)?.toISOString() ?? null })) }) });
     return { ok: true };
   });
   return 能办("财务", me, org) ? 按身份写("财务", me, org, 跑, [String(projectId ?? "")]) : 跑();
@@ -594,7 +594,7 @@ export async function 改冲抵(me: 阶段操作人, paymentId: string, 分法: 
     const 照 = await 读快照(tx, r.projectId);
     if (照) await 写快照(tx, r.projectId, { ...照, 手改: 照.手改.filter((x) => x.paymentId !== paymentId) });
     await 重算冲抵(tx, r.projectId, 老);
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "payment-alloc", entity: "Project", entityId: r.projectId, at: 现在, summary: `改了一笔回款冲哪一段（${款.project.name}）`, detail: JSON.stringify({ 回款: paymentId, 段: 分法.map((x) => x.stageId) }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "payment-alloc", entity: "Project", entityId: r.projectId, at: 现在, summary: `改了一笔回款冲哪一段（${款.project.name}）`, detail: JSON.stringify({ 回款: paymentId, 段: 分法.map((x) => x.stageId) }) });
     return { ok: true };
   }), [r.projectId]);
 }

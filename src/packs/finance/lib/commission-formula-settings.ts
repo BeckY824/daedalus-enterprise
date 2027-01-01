@@ -1,4 +1,5 @@
 /** 设置页「提成比例 · 按人设置」的公式数据（T-0699 U3）。只在服务端用；只下发给能配的人（读按人提成数据 里判），不能配的人一个字都不给 */
+import { 事务里读 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
 import type { 组织 } from "@/lib/enterprise/org";
@@ -40,7 +41,7 @@ export async function 读按人提成数据(me: { id: string; role: string }, or
   const 在内 = users.filter((u) => org.成员.has(u.id)), 开关 = 结算口径开关();
   const 停 = users.filter((u) => !u.active && !org.成员.has(u.id) && Object.hasOwn(比例, u.id)), 名 = 同名带邮箱([...在内, ...停]);
   // 停用的人不在组织成员里：业务线直接读成员表
-  const 停线 = new Map((await 分段查(停.map((u) => u.id), (段) => prisma.entMember.findMany({ where: { userId: { in: 段 } }, select: { userId: true, line: true } }))).map((m) => [m.userId, m.line]));
+  const 停线 = new Map((await 分段查(停.map((u) => u.id), (段) => 事务里读("财务", "人员", prisma).entMember.findMany({ where: { userId: { in: 段 } }, select: { userId: true, line: true } }))).map((m) => [m.userId, m.line]));
   return {
     比例, 开关, 项目数,
     公式: 开关.每人选 && 能配每人提成比例(me, org) ? await 读公式设置([...在内, ...停], org) : undefined,

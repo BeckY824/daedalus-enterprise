@@ -19,6 +19,7 @@ import { 停用记离职, 恢复开段 } from "@/lib/enterprise/tenure-db";
 
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
+import { 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 停用作废转让, 旧转让作废通知, 停用待交接通知 } from "@/lib/enterprise/offboard-void";
 import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move";
 import { 离职交接中 } from "@/lib/enterprise/handover-db";
@@ -31,6 +32,7 @@ import { 不能当负责人 } from "@/lib/owners";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 存本人接收, 读本人接收, 记新成员待提示 } from "@/lib/enterprise/receive-self";
+import { 读提醒间隔, 存提醒间隔 } from "@/lib/enterprise/receive-remind";
 import { requireUser, 岗位登录人 } from "@/lib/auth";
 import { 能改设置, requireAdmin, 能办离职 } from "./member-gate";
 import { ROLES } from "@/lib/constants";
@@ -183,6 +185,7 @@ export async function saveUser(input: {
     if (!之前) return { ok: false, error: "这个成员已不存在，请刷新重试" };
     const occupied = await prisma.user.findUnique({ where: { email: base.email }, select: { id: true } });
     if (occupied && occupied.id !== input.id) return { ok: false, error: "该登录用户名已被占用" };
+    const 原财务 = !之前.active && input.active ? 指定人们("财务", await 读组织于(prisma)) : null;
     try {
       const 新密码 = input.password ? await 哈希密码(input.password) : null;
       await prisma.$transaction(async (tx) => {
@@ -199,6 +202,7 @@ export async function saveUser(input: {
       if (error && typeof error === "object" && "code" in error && error.code === "P2002") return { ok: false, error: "该登录用户名已被占用" };
       throw error;
     }
+    if (原财务) await 服务端零散口.财务换人(原财务); // 停用时标掉的到账提醒还给 TA（T-1741）
   } else {
     if (!input.password) return { ok: false as const, error: "新成员必须设置初始密码" };
     const exists = await prisma.user.findUnique({ where: { email: base.email } });
@@ -353,6 +357,7 @@ async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, i
     return { ok: false as const, error: "这位成员的离职交接还在等接手人确认：先在客户页「交接中」里撤回，再重新办" };
   }
   let 分: Awaited<ReturnType<typeof 停用分拣>>;
+  const 原财务 = 指定人们("财务", await 读组织于(prisma));
   let 删了钥匙 = false;
   let 真停了 = false, 作废了: Awaited<ReturnType<typeof 停用作废转让>> = [];
   try {
@@ -382,6 +387,7 @@ async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, i
     summary: `停用成员「${被停.name}」：名下 ${分.客户.length} 位客户` + (项目 ? `、${项目} 个项目` : "") + "原地不动（负责人仍是 TA），到「离职交接」里交给接手人" + (作废了.length ? `；${作废了.length} 笔没确认的转让作废` : "") + (删了钥匙 ? 停用带钥匙话 : ""),
     detail: { userId: id, ...(作废了.length ? { 作废转让: 作废了.map((h) => h.id) } : {}), 原地不动: { 客户: 分.客户.length, 项目, 商机: 分.商机.length, 线索: 分.线索.length, 渠道: 分.渠道.length } },
   });
+  await 服务端零散口.财务换人(原财务);
   await 旧转让作废通知(作废了, id, me.id);
   await 停用待交接通知(id, 被停.name, { 客户: 分.客户.length, 项目 }, me.id);
   for (const p of ["/settings", "/customers", "/leads", "/channels", "/projects", "/projects/handover"]) revalidatePath(p);
@@ -452,16 +458,24 @@ export async function 改我的资料(input: { name: string; title?: string }) {
  * 谁能用：企业版里能当负责人的（销售、销售管理）；别人没有这一栏。管理员暂停（回收次数满）本人开着也解不开，读的时候才合并（receive-self.ts）。
  * 切换视图（只读）拦；留一条操作记录（谁、何时、原 → 新）
  */
-export async function 改我的接收设置(input: { 接收?: boolean; 周末假日接收?: boolean }) {
+export async function 改我的接收设置(input: { 接收?: boolean; 周末假日接收?: boolean; 提醒间隔?: number }) {
   const me = await requireUser();
   if (await 正在切换视图()) return { ok: false as const, error: new 视图只读错误().message };
   if (!有规矩("设置")) return { ok: false as const, error: "这个版本没有接收设置" };
   const 新: { 接收?: boolean; 周末假日接收?: boolean } = {};
   if (typeof input?.接收 === "boolean") 新.接收 = input.接收;
   if (typeof input?.周末假日接收 === "boolean") 新.周末假日接收 = input.周末假日接收;
-  if (新.接收 === undefined && 新.周末假日接收 === undefined) return { ok: false as const, error: "没有要改的" };
+  const 间隔 = input?.提醒间隔;
+  if (新.接收 === undefined && 新.周末假日接收 === undefined && 间隔 === undefined) return { ok: false as const, error: "没有要改的" };
   const 不行 = await 不能当负责人(me.id);
   if (不行) return { ok: false as const, error: "你的身份不接收新的线索，没有这一项设置" };
+  if (间隔 !== undefined) {
+    const 原间隔 = await 读提醒间隔(me.id);
+    if (!(await 存提醒间隔(me.id, 间隔))) return { ok: false as const, error: "关着接收时才能改提醒，天数填 0 到 7" };
+    await recordAudit({ user: me, action: "update", entity: "User", entityId: me.id, summary: `改了自己的接收关闭提醒间隔：${原间隔} → ${间隔}（天，0 = 不提醒）`, detail: { from: 原间隔, to: 间隔 } });
+    revalidatePath("/", "layout");
+    return { ok: true as const, 设置: await 读本人接收(me.id) };
+  }
   const 旧 = await 读本人接收(me.id);
   const 出 = await 存本人接收(me.id, 新);
   if (旧.接收 !== 出.接收 || 旧.周末假日接收 !== 出.周末假日接收) {

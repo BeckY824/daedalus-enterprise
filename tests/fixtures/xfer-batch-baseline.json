@@ -2410,6 +2410,7 @@
   "EntMember": [
    {
     "bizRole": "director",
+    "bothLines": "0",
     "deptId": null,
     "dottedManagerId": null,
     "line": null,
@@ -2420,6 +2421,7 @@
    },
    {
     "bizRole": "sales",
+    "bothLines": "0",
     "deptId": null,
     "dottedManagerId": null,
     "line": "内贸",
@@ -2430,6 +2432,7 @@
    },
    {
     "bizRole": "sales",
+    "bothLines": "0",
     "deptId": null,
     "dottedManagerId": null,
     "line": "内贸",
@@ -2440,6 +2443,7 @@
    },
    {
     "bizRole": "sales",
+    "bothLines": "0",
     "deptId": null,
     "dottedManagerId": null,
     "line": "内贸",
@@ -2450,6 +2454,7 @@
    },
    {
     "bizRole": "sales",
+    "bothLines": "0",
     "deptId": null,
     "dottedManagerId": null,
     "line": "内贸",

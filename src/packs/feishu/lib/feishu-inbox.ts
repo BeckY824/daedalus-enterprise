@@ -8,6 +8,7 @@
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
+import { 读客户, 读项目, 读人员 } from "@/lib/pack-read";
 import { 公海附件名 } from "@/lib/enterprise/pool-attach-name";
 import { 总结首行, 按总结文组, 没总结话 } from "@/packs/feishu/lib/feishu-summary";
 import { 飞书记不了话, 查项目在推, 不在推话, 暂时没取到话 } from "@/packs/feishu/lib/feishu-project-pick";
@@ -148,12 +149,12 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   // 范围内的客户 / 项目（带范围的 prisma：和客户列表、项目列表同一套可见规则）
   const 客户ids = [...new Set(候选.map((r) => r.customerId).filter((x): x is string => Boolean(x)))];
   const 项目ids = [...new Set(候选.map((r) => r.projectId).filter((x): x is string => Boolean(x)))];
-  const 客户们 = await 分段查(客户ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
-  const 项目们 = await 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true } }));
+  const 客户们 = await 分段查(客户ids, (段) => 读客户("飞书").customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
+  const 项目们 = await 分段查(项目ids, (段) => 读项目("飞书").project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true } }));
   const 草稿们 = new Map(候选.map((r) => [r.id, 读草稿(r.draftJson)] as const));
   // 候选客户名：走带范围的 prisma，本人看不见的候选不露
   const 候选ids = [...new Set([...草稿们.values()].flatMap((d) => d?.候选 ?? []))];
-  const 候选客户 = await 分段查(候选ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerNo: true } }));
+  const 候选客户 = await 分段查(候选ids, (段) => 读客户("飞书").customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerNo: true } }));
   // 公海客户号码型名字整串打码；别线公海客户只给客户名，不给编号（同 global-search）
   const 候选公海 = await 在公海的客户们(候选客户.map((c) => c.id));
   const 候选别线 = await 别线公海客户们({ id: me.id }, 候选客户.map((c) => c.id), 候选公海);
@@ -163,13 +164,13 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   const 姓名表 = new Map<string | null, string>();
   if (!判.乙) {
     const 号们 = [...new Set(过.map((r) => r.senderExternalId).filter((x): x is string => Boolean(x)))];
-    const 成员们 = await 分段查(号们, (段) => prisma.user.findMany({ where: { feishuOpenId: { in: 段 } }, select: { feishuOpenId: true, name: true } }));
+    const 成员们 = await 分段查(号们, (段) => 读人员("飞书").user.findMany({ where: { feishuOpenId: { in: 段 } }, select: { feishuOpenId: true, name: true } }));
     for (const u of 成员们) 姓名表.set(u.feishuOpenId, u.name);
   }
   const 成员名表 = new Map<string, string>();
   if (判.乙) {
     const ids = [...new Set(过.map((r) => 读行成员id(r.draftJson)).filter((x): x is string => Boolean(x)))];
-    const 成员们 = await 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
+    const 成员们 = await 分段查(ids, (段) => 读人员("飞书").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
     for (const u of 成员们) 成员名表.set(u.id, u.name);
   }
   const 发送人of = (r: 入站原行): string => {
@@ -303,7 +304,7 @@ export async function 搜客户(q: string, me?: { id: string }): Promise<搜到�
         : me
           ? { pool: { is: null }, salesOwnerId: 哪 === "我的" ? me.id : { not: me.id } }
           : { pool: { is: null } };
-    const 们 = await prisma.customer.findMany({ where: { AND: [条件, 归属条件, ...(线 ? [线.非别] : [])] }, orderBy: 排, take: 10 - 出.length, select: 选 });
+    const 们 = await 读客户("飞书").customer.findMany({ where: { AND: [条件, 归属条件, ...(线 ? [线.非别] : [])] }, orderBy: 排, take: 10 - 出.length, select: 选 });
     for (const c of 们) {
       出.push({ id: c.id, name: 客户显名(c), 编号: 客户编号显示(c), ...(me ? { 归属: 哪 } : {}) });
     }
@@ -322,7 +323,7 @@ export async function 搜客户(q: string, me?: { id: string }): Promise<搜到�
   await 取("同事");
   await 取("公海");
   if (线) {
-    const 别 = await 分段查(await 线.别线({}, Math.max(10 - 出.length, 别线保底)), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, orderBy: [{ name: "asc" }, { id: "asc" }], select: 选 }));
+    const 别 = await 分段查(await 线.别线({}, Math.max(10 - 出.length, 别线保底)), (段) => 读客户("飞书").customer.findMany({ where: { id: { in: 段 } }, orderBy: [{ name: "asc" }, { id: "asc" }], select: 选 }));
     for (const c of 别) 出.push({ id: c.id, name: 客户显名(c) });
   }
   return 收尾();
@@ -370,7 +371,7 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   const 有附件 = (读卡片态(草稿json)?.附.length ?? 0) > 0;
   if (!草稿读?.文 && !有附件) return { ok: false, error: 没读出无附件话 };
   let 草稿 = { 文: 草稿读?.文 || 没读出写入话, 卡: 草稿读?.文 ? 草稿读.卡 : null };
-  const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });
+  const 客户 = await 读客户("飞书").customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });
   if (!客户) return { ok: false, error: 看不到客户话 };
   const 占 = await 占位(id);
   if (!占) return { ok: false, error: "这条消息已被处理，请刷新" };

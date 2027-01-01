@@ -2,6 +2,7 @@
  * 「飞书消息」页记售后回访（T-1381）：客户只有交付结清的项目能记时，页上列出这些项目让人点，点了记成售后回访。
  * 规矩和飞书卡同一套（只有一个也不自动记、点时按现在的项目重判），页上放得下就全列。能不能记仍由 saveFollowUp 再核。
  */
+import { 读客户 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import type { Proposal } from "@/lib/agent/proposals";
@@ -24,7 +25,7 @@ async function 能判(我: SessionUser, 入站id: string, 客户id: string): Pro
   if (!有规矩("飞书") || typeof 入站id !== "string" || !入站id || typeof 客户id !== "string" || !客户id) return false;
   const 行 = await prisma.inboundCommunicationIngest.findFirst({ where: { id: 入站id, channel: "feishu", status: "draft" }, select: { senderExternalId: true, draftJson: true } });
   if (!行 || !是本人的(行, await 取本人判(我.id), 我.id)) return false;
-  return !!(await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true } }));
+  return !!(await 读客户("飞书").customer.findUnique({ where: { id: 客户id }, select: { id: true } }));
 }
 
 /**

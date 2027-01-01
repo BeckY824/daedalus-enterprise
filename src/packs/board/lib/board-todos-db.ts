@@ -1,3 +1,4 @@
+import { 读项目 } from "@/lib/pack-read";
 import { 包库, 整库不限范围 } from "@/lib/pack-db";
 import { 限定的我 } from "@/lib/team-scope";
 import { 缓存着 } from "@/lib/home-cache";
@@ -85,7 +86,7 @@ async function 补详情(要: readonly { key: string; 组: 组 }[], 给的我id?
   const { plans, tasks } = await 取详情(prisma, 要.map((x) => x.key));
   const 客户们 = [...new Set([...plans.map((p) => p.customerId), ...tasks.map((t) => t.customerId)])];
   // Task / FollowPlan 不挂项目：客户有进行中的项目就带它的名字、点了去项目页；同一个客户几个都在进行的，取最近动过的那个
-  const 项目们 = await prisma.project.findMany({
+  const 项目们 = await 读项目("看板").project.findMany({
     where: { customerId: { in: 客户们 }, result: null },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
     select: { id: true, name: true, customerId: true, level: true, pooledAt: true },
@@ -98,7 +99,7 @@ async function 补详情(要: readonly { key: string; 组: 组 }[], 给的我id?
   const 进不去 = 客户们.filter((c) => !项目of.has(c) && !进得去.has(c));
   const 退路 = new Map<string, string>();
   if (进不去.length)
-    for (const p of await prisma.project.findMany({
+    for (const p of await 读项目("看板").project.findMany({
       where: { customerId: { in: 进不去 } },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       select: { id: true, customerId: true },

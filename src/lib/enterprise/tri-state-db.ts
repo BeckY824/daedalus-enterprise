@@ -34,7 +34,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
-import { 算三态, 沟通是计时起点, 加天, 起算偏移上限天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state";
+import { 算三态, 沟通是计时起点, 加天, 起算偏移上限天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state"; import { 在夜里 } from "./quiet-hours";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
@@ -865,7 +865,7 @@ async function 收完一批后(收了: readonly 自动收了[], org: 组织, 今
   await (await import("./attach-approval")).进公海挂靠通知(ids);
   // 「已回公海」单独一条（M-公海-26），第 2 次起抄原负责人的直属上级（M-公海-28）。动态引：通知那边引着本文件
   // 补发（三态 = null）是隔天才发的：标题带上客户进公海那天的日期，不写「今天」
-  await (await import("./tri-state-notice")).已回公海通知(收了, org, 今天, 三态 ? undefined : 今天.slice(5));
+  await (await import("./tri-state-notice")).已回公海通知(收了, org, 今天, 三态 ? undefined : 今天.slice(5), 在夜里(new Date())); // 夜里站内当场有、飞书早上补推（E-1786）
   await recordAudit({
     user: 系统, action: "pool", entity: "Customer", entityId: ids.length === 1 ? ids[0] : null, targets: { ids },
     summary: `${ids.length} 位客户即将回收阶段期满、提醒后没人处理，自动进客户公海`,

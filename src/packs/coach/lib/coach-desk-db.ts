@@ -4,9 +4,9 @@
  * 「在推」= 没有结局、不在公海、没进回收站。命中的判定全在 coach-desk-rules.ts，这里只负责把事实凑齐。
  * 「没沟通」按最近一条沟通记录（挂项目、没删、不是任务 / 提醒）的生效时刻算，不看内容长短（简化，和冷项目那套不同）。
  */
-import { 包库, 包库不限范围带原始 } from "@/lib/pack-db";
+import { 包库不限范围带原始 } from "@/lib/pack-db";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 读沟通原文 } from "@/lib/pack-read";
+import { 读沟通原文, 读人员, 读项目 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能发主题, type 主题项目 } from "@/packs/coach/lib/coach-topic";
 import { 带已加入, 权限项目选, type 谁 } from "@/lib/enterprise/permissions";
@@ -17,7 +17,6 @@ import { 教练台开着, 读触发配置 } from "@/packs/coach/lib/coach-desk-c
 import { 能看教练台, 我带的人, type 带人来源 } from "@/packs/coach/lib/coach-desk";
 import { 判项目, type 命中, type 触发配置, type 卡点事实, type 主题事实, type 项目事实 } from "@/packs/coach/lib/coach-desk-rules";
 
-const prisma = 包库("教练");
 const defaultClient = 包库不限范围带原始("教练");
 
 export type 教练台项目 = {
@@ -49,7 +48,7 @@ export async function 读教练台(me: 谁 & { name?: string }, 现在: Date = n
   const 人们 = 我带的人(me, org);
   if (!人们.length) return { 行们: [], 配置, 取数时刻: 现在.toISOString() };
 
-  const 查到 = (await 分段查(人们.map((x) => x.id), (段) => prisma.project.findMany({ where: { ownerId: { in: 段 }, ...在推条件 }, select: 项目列 }))).slice(0, 最多项目);
+  const 查到 = (await 分段查(人们.map((x) => x.id), (段) => 读项目("教练").project.findMany({ where: { ownerId: { in: 段 }, ...在推条件 }, select: 项目列 }))).slice(0, 最多项目);
   // 下一步手写的号码、微信号：教练看别人客户的按人打（下面的行、项目、命中理由都从这份取）
   const 教练码 = await 教练文字打码法(查到.map((p) => p.nextStepText), me.id);
   const 项目库 = 查到
@@ -57,7 +56,7 @@ export async function 读教练台(me: 谁 & { name?: string }, 现在: Date = n
     .map((p) => ({ ...p, name: 公海名打码(p.name, !!p.customer.pool), nextStepText: 教练码(公海文字打码(p.nextStepText, !!p.customer.pool), p.customerId) }));
   const 客户在公海 = new Set(项目库.filter((p) => p.customer.pool).map((p) => p.id));
   const ids = 项目库.map((p) => p.id);
-  const 名 = new Map((await 分段查(人们.map((x) => x.id), (段) => defaultClient.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 分段查(人们.map((x) => x.id), (段) => 读人员("教练", "不限范围").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
 
   const 最近沟通 = new Map<string, Date>();
   const 节点起 = new Map<string, Date>();
@@ -73,10 +72,10 @@ export async function 读教练台(me: 谁 & { name?: string }, 现在: Date = n
       if (!旧 || t.getTime() > 旧.getTime()) 最近沟通.set(r.pid, t);
     }
     // 进入当前节点的时刻 = 最近一次「改到当前节点」的日志；没有（建档就在这个节点）用建档时刻
-    const 节点行 = (await 分段查(ids, (段) => defaultClient.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "node" }, select: { projectId: true, toNode: true, at: true } }))).sort((a, b) => b.at.getTime() - a.at.getTime());
+    const 节点行 = (await 分段查(ids, (段) => 读项目("教练", "不限范围").projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "node" }, select: { projectId: true, toNode: true, at: true } }))).sort((a, b) => b.at.getTime() - a.at.getTime());
     const 现节点 = new Map(项目库.map((p) => [p.id, p.node]));
     for (const l of 节点行) if (!节点起.has(l.projectId) && l.toNode === 现节点.get(l.projectId)) 节点起.set(l.projectId, l.at);
-    for (const b of await 分段查(ids, (段) => defaultClient.entBlocker.findMany({ where: { projectId: { in: 段 }, status: { not: "已解决" } }, select: 卡点列 }))) 卡点们.push({ projectId: b.projectId, title: 公海文字打码(b.title, 客户在公海.has(b.projectId)) || 公海文字打码(b.description, 客户在公海.has(b.projectId)).slice(0, 20), type: b.type, 影响: b.impact, dueAt: b.dueAt, 建于: b.createdAt });
+    for (const b of await 分段查(ids, (段) => 读项目("教练", "不限范围").entBlocker.findMany({ where: { projectId: { in: 段 }, status: { not: "已解决" } }, select: 卡点列 }))) 卡点们.push({ projectId: b.projectId, title: 公海文字打码(b.title, 客户在公海.has(b.projectId)) || 公海文字打码(b.description, 客户在公海.has(b.projectId)).slice(0, 20), type: b.type, 影响: b.impact, dueAt: b.dueAt, 建于: b.createdAt });
     for (const t of await 分段查(ids, (段) => defaultClient.entCoachTopic.findMany({ where: { projectId: { in: 段 }, status: "待回复", deletedAt: null }, select: { projectId: true, title: true, createdAt: true } }))) 主题们.push({ ...t, title: 公海文字打码(t.title, 客户在公海.has(t.projectId)) });
   }
 

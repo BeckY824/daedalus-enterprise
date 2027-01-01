@@ -2,6 +2,7 @@
  * 财务待办「老订单提成待定」（T-1488，E-1692）：已交付结清、还没选线下 / 系统算的老订单，财务逐个或勾多个一起选。
  * 看得到 = 能判待判定（财务名单和系统管理员）且打得开这个项目。选的时候逐个走 判待判定提成，这里不另写判定。
  */
+import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
@@ -45,7 +46,7 @@ export async function 读老订单提成待定(me: 判的人, 现在: Date = new
   const org = await 读组织();
   if (!能判待判定(me, org)) return null;
   return 看全部(async () => {
-    const 候选 = await prisma.project.findMany({
+    const 候选 = await 读项目("财务").project.findMany({
       where: { commissionOfflinePendingAt: { not: null }, commissionOfflineSettledAt: null, deletedAt: null, result: { in: ["交付结清", "成功交付"] } },
       select: { id: true, closedAt: true, commissionOfflinePendingAt: true },
     });
@@ -57,14 +58,14 @@ export async function 读老订单提成待定(me: 判的人, 现在: Date = new
     const 总数 = 开得了.length;
     const 第几页 = Math.min(Math.max(1, Math.floor(页) || 1), Math.max(1, Math.ceil(总数 / 老订单每页)));
     const 这页 = 开得了.slice((第几页 - 1) * 老订单每页, 第几页 * 老订单每页);
-    const 库 = await 分段查(这页.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } },
+    const 库 = await 分段查(这页.map((p) => p.id), (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } },
       select: {
         id: true, name: true, ownerId: true, result: true, currency: true, signDate: true, settleStatus: true, settleAmount: true, settleCurrency: true,
         commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, ...合同格列, customer: { select: { name: true } },
       },
     }));
     const 项目of = new Map(库.map((p) => [p.id, p]));
-    const 人 = await 分段查([...new Set(库.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
+    const 人 = await 分段查([...new Set(库.map((p) => p.ownerId))], (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
     const 名 = new Map(人.map((u) => [u.id, u.name]));
     const 行: 老订单行[] = [];
     for (const c of 这页) {

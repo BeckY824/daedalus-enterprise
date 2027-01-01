@@ -1,4 +1,5 @@
 /** 项目页退款卡（界面-05）的读法：退款单、能退的到账、普通单取消，连同能点哪几个按钮。只给能看合同金额的人；回 null 就不下发、不画 */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -46,7 +47,7 @@ export async function 读退款卡(me: SessionUser, projectId: string): Promise<
   if (!(await 看得到金额(me, org, projectId))) return null;
   const tx = prisma;
   const [p, f, 单们, 款们] = await Promise.all([
-    prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { ownerId: true, pooledAt: true, currency: true, result: true, exceptionCategoryId: true, ...合同格列 } }),
+    读项目("财务").project.findFirst({ where: { id: projectId, deletedAt: null }, select: { ownerId: true, pooledAt: true, currency: true, result: true, exceptionCategoryId: true, ...合同格列 } }),
     prisma.entProjectFinance.findUnique({ where: { projectId }, select: { platformOrder: true, cancelStatus: true, cancelKeepAmount: true, cancelKeepCurrency: true } }),
     prisma.entRefund.findMany({ where: { projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
     prisma.entProjectPayment.findMany({ where: { projectId, confirmedAt: { not: null } }, select: { id: true, paidAt: true, currency: true, amount: true, payerName: true } }),

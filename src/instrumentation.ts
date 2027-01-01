@@ -27,7 +27,7 @@ export async function onRequestError(
   }
   // 企业版运行记录（28-⑤）：渲染、路由、动作出错都落一行（只记路由模式、错误名、脱敏首行、digest、角色，lib/telemetry/server.ts）
   if (process.env.NEXT_RUNTIME !== "edge") {
-    if (process.env.CRM_ENTERPRISE !== "1" || process.env.CRM_TELEMETRY === "0") return;
+    if (!(await import("./lib/house-rules")).有规矩("部署") || process.env.CRM_TELEMETRY === "0") return;
     try {
       await (await import("./lib/telemetry/server")).记服务端出错(err, request, context);
     } catch {

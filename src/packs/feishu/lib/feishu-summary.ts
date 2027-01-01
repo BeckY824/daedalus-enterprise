@@ -8,6 +8,7 @@
  * 我方是谁由代码按发送人系统姓名认出来给模型，群聊写清是谁说的。
  * 不看真实今天；模型调用可注入。
  */
+import { 读人员 } from "@/lib/pack-read";
 import { 夹带规则 } from "@/lib/enterprise/rec-words";
 import { chatJSON, getLlmConfig } from "@/lib/llm";
 import { 换算说明, 校对日期 } from "@/lib/enterprise/feishu-summary-date";
@@ -126,7 +127,7 @@ async function 取我方(我: { id: string; name: string }): Promise<我方信�
   try {
     if (!我.name) return null;
     const prisma = (await import("@/lib/pack-db")).包库("飞书");
-    const 号 = (await prisma.user.findUnique({ where: { id: 我.id }, select: { feishuOpenId: true } }))?.feishuOpenId ?? "";
+    const 号 = (await 读人员("飞书").user.findUnique({ where: { id: 我.id }, select: { feishuOpenId: true } }))?.feishuOpenId ?? "";
     const { 推我方昵称含两人 } = await import("@/packs/feishu/lib/feishu-who");
     return { 姓名: 我.name, 昵称们: [...(await 推我方昵称含两人(号).catch(() => new Set<string>()))] };
   } catch {

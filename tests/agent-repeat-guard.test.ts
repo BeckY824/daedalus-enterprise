@@ -15,7 +15,8 @@
  * 所以第二次同样的调用不再执行，改成告诉它**下一步该干什么**：
  * 换参数、或者换一张表，并且把可用的工具列出来。空泛的禁止改不了它的选择。
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from "vitest";
+import { prisma } from "@/lib/prisma";
 
 /** 每一轮决策模型要调什么。null = 空手（它认为够了） */
 let 剧本: ({ name: string; args: string } | null)[] = [];
@@ -43,11 +44,18 @@ const user = { id: "u1", name: "张三" };
 const 问 = async (q: string, 页面上下文?: string) => {
   process.env.AGENT_INTENTS = "0";
   const { runAgent } = await import("@/lib/agent/run");
-  return runAgent({ question: q, user, b, 页面上下文 });
+  const { 代某人跑 } = await import("@/lib/auth");
+  // 没有网页请求，和飞书入口一样指明代谁问
+  return 代某人跑(user as never, () => runAgent({ question: q, user, b, 页面上下文 }));
 };
 
 /** 这一轮里，模型最后收到的那条消息 */
 const 末条 = (轮: number) => 决策轮次[轮]?.[决策轮次[轮].length - 1]?.content ?? "";
+
+// 同一批里别的用例会把这条规则留在开着：固定打开跑，不看前面谁跑过
+const 规则键 = "enterprise.rule.field_perm";
+beforeAll(() => prisma.setting.upsert({ where: { key: 规则键 }, create: { key: 规则键, value: "true" }, update: { value: "true" } }));
+afterAll(() => prisma.setting.deleteMany({ where: { key: 规则键 } }));
 
 beforeEach(() => {
   剧本 = [];
@@ -96,8 +104,9 @@ describe("页面上下文进系统提示词", () => {
     const { 认页面 } = await import("@/lib/ai-context-page");
     await 问("Steven是哪家公司的?", 认页面("/leads", null)!.提示);
 
-    const 系统 = 决策轮次[0][0].content;
-    expect(系统).toContain("list_leads");
-    expect(系统).toContain("两张不同的表");
+    // 页面说明全文只在问题旁边给一遍（T-1828）
+    const 问旁 = 决策轮次[0].filter((m) => m.role === "user").at(-1)!.content;
+    expect(问旁).toContain("list_leads");
+    expect(问旁).toContain("两张不同的表");
   });
 });

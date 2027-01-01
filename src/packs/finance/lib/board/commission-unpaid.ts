@@ -2,6 +2,7 @@
  * 提成卡那一行「还有 ¥X 没到账」（T-1398，E-1671）：发提成的人发放前看得见。只读，不拦发放、不碰提成怎么算。
  * 应收、已收都是财务板块现成的算法（读钱、拆老单、算一份），已收按扣掉退款的净额；老单只算启用后那份。
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 老单吗, 读变更 } from "@/packs/finance/lib/board/stage-receivable";
@@ -30,7 +31,7 @@ async function 算未到账(projectId: string, 金额遮: boolean): Promise<未�
   if (!(await 总览收吗(projectId))) return null;
   // 丢单、异常状态：财务核过「留下多少」之前不出（核过后应收就是留下的数）
   // cancelStatus 可能是空的，放进 NOT 里会漏掉，读出来比
-  const 丢 = await prisma.project.findFirst({ where: { id: projectId, result: { in: ["丢单", "异常状态"] } }, select: { entFinance: { select: { cancelStatus: true } } } });
+  const 丢 = await 读项目("财务").project.findFirst({ where: { id: projectId, result: { in: ["丢单", "异常状态"] } }, select: { entFinance: { select: { cancelStatus: true } } } });
   if (丢 && 丢.entFinance?.cancelStatus !== "已核") return null;
   const 老 = await 老单吗(projectId);
   const x = await 读钱(包库("财务"), projectId, 老);

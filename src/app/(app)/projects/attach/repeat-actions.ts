@@ -40,11 +40,11 @@ export async function 选待办(待办id: string, 邀请?: string | null): Promi
   } catch (e) { return 不在了(e); }
 }
 
-export async function 审二次新建申请(审批id: string, 批: boolean, 原因?: string): Promise<结果> {
+export async function 审二次新建申请(审批id: string, 批: boolean, 原因?: string, 附言?: string): Promise<结果> {
   try {
     const g = await 进门();
     if (!g.过) return { ok: false, error: g.错 };
-    const r = await 审二次新建(g.me, String(审批id ?? ""), !!批, String(原因 ?? ""));
+    const r = await 审二次新建(g.me, String(审批id ?? ""), !!批, String(原因 ?? ""), String(附言 ?? ""));
     if (r.ok) revalidatePath(挂靠页);
     return r;
   } catch (e) { return 不在了(e); }

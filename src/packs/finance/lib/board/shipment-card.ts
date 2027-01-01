@@ -2,6 +2,7 @@
  * 项目页「发货」卡的读法（T-1056）。看得到哪些单按 项目发货单们（金额和放行原因在那里抹掉）；
  * 每颗按钮显不显只看这里回的「能」，和服务端动作判的是同一套条件（动作自己照拦）
  */
+import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 还能追的 } from "@/lib/project/finance-board/visible";
 import { 包库 } from "@/lib/pack-db";
@@ -55,7 +56,7 @@ const 时刻 = (d: Date | null) => (d ? 北京(d).slice(0, 16).replace("T", " ")
 export async function 读发货卡(me: SessionUser, projectId: string): Promise<发货卡数据 | null> {
   if (!财务板块开着()) return null;
   const org = await 读组织();
-  const p = await 看全部(() => prisma.project.findFirst({
+  const p = await 看全部(() => 读项目("财务").project.findFirst({
     where: { id: projectId, deletedAt: null }, select: { id: true, ownerId: true, pooledAt: true, phase: true, node: true, result: true, currency: true, contractCurrency: true },
   }));
   if (!p) return null;
@@ -74,7 +75,7 @@ export async function 读发货卡(me: SessionUser, projectId: string): Promise<
   const 已提 = 负责 && !!在走 && !没提;
 
   const 标记 = await 看全部(() => prisma.entProjectFinance.findUnique({ where: { projectId }, select: { preShipped: true, preShippedDay: true, preShippedBackAt: true, preShippedBackReason: true } }));
-  const 代 = !负责 && !!org && 是系统管理员(me, org) && !(await prisma.user.count({ where: { id: p.ownerId, active: true } }));
+  const 代 = !负责 && !!org && 是系统管理员(me, org) && !(await 读人员("财务").user.count({ where: { id: p.ownerId, active: true } }));
   const 可补录 = (负责 || 代) && 订单中 && ["生产备货", "物流运输"].includes(p.node) && !标记?.preShipped && (await 老单吗(p.id));
   const 标开通前 = 可补录 && !原单.some((x) => x.status !== "已取消" && x.status !== "已签收");
   // 负责人自己存过货、还没提申请的草稿（系统建的空单没有货）：也能取消
@@ -102,7 +103,7 @@ export async function 读发货卡(me: SessionUser, projectId: string): Promise<
   if (!原单.length && !能.提 && !能.标开通前 && !标记?.preShipped && !退因) return null;
 
   const 追款号 = [...new Set(原单.flatMap((x) => [x.chasedById, x.withdrawnById, x.chasedById && p.ownerId].filter((id): id is string => !!id)))];
-  const 追款名 = new Map(追款号.length ? (await 分段查(追款号, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]) : []);
+  const 追款名 = new Map(追款号.length ? (await 分段查(追款号, (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]) : []);
   // 原来那位停用了、或已经打不开这个项目：催款改发现任负责人，卡上也写现任
   const 还能追 = org ? await 还能追的(org, 原单.filter((x) => x.verdict === "先发").map((x) => ({ id: x.id, projectId, chasedById: x.chasedById }))) : null;
   return {
@@ -122,7 +123,7 @@ export async function 读发货卡(me: SessionUser, projectId: string): Promise<
     先取消才能标: 可补录 && 能.取消 && 没提,
     开通前: 标记?.preShipped ? { day: 日(标记.preShippedDay) } : null,
     摆数: 能.放行 ? await 放行摆数(me, projectId) : null,
-    追款人们: 能.放行 ? await prisma.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
+    追款人们: 能.放行 ? await 读人员("财务").user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
     默认追款人: p.ownerId,
     默认币: p.contractCurrency ?? p.currency ?? "CNY",
   };

@@ -159,7 +159,7 @@ describe("恢复后的分配计入本月已分（E-666 七）", () => {
     await prisma.project.update({ where: { id: p.id }, data: { node: "线索验证" } });
     expect((await 待补数们([外一.id])).get(外一.id) ?? 0).toBe(0);
     expect((await 以(外一, () => 销售初判({ id: 外一.id, role: 外一.role }, p.id, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" }))).ok).toBe(true);
-    expect((await 以(市场, () => 市场复核({ id: 市场.id, role: 市场.role }, p.id, false))).ok).toBe(true);
+    expect((await 以(市场, () => 市场复核({ id: 市场.id, role: 市场.role }, p.id, false, "信息不实"))).ok).toBe(true);
     expect((await 待补数们([外一.id])).get(外一.id) ?? 0).toBe(1);
   });
 

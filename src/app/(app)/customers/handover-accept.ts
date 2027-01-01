@@ -17,6 +17,7 @@ import { 待分配转让不能生效, 待分配占位的客户 } from "@/lib/ent
 import { 有规矩 } from "@/lib/house-rules";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 规则开着 } from "@/lib/enterprise/rules";
+import { 读附言 } from "@/lib/enterprise/reject-reason";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
 import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move"; import { 人退回录音通知 } from "@/lib/enterprise/recording/rec-notice";
 import { 交接卡点 } from "@/lib/project/blocker";
@@ -85,11 +86,14 @@ export async function 读原负责人名(id: string): Promise<string> {
 export type 过审条件 = { 接手人: string; 原确认: string | null; 新确认: string | null };
 
 /** 起 = 待审核：审核人本人就是接手人，审核通过和接手在同一个事务里（T-1752），任何一步不成单子仍待审核 */
-export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: string, 起态: typeof 待确认 | typeof 待审核, 审?: 过审条件): Promise<结果> {
+export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: string, 起态: typeof 待确认 | typeof 待审核, 审?: 过审条件, 附言原?: string): Promise<结果> {
   if (!有规矩("移交") || typeof id !== "string" || !id) return { ok: false, error: 已处理 };
   const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id } }));
   if (!h || h.status !== 起态 || (起态 === 待审核 && h.kind !== "转让")) return { ok: false, error: 已处理 };
   if (h.toUserId !== me.id) return { ok: false, error: "只有接手人自己能确认" };
+  const 附 = 读附言(附言原);
+  if (!附.ok) return { ok: false, error: 附.error };
+  const 附记 = 附.附言 ? { 附言: 附.附言 } : {};
   const 项目单 = 是项目单(h); // T-1777：只转项目、客户不动
   if (项目单) { const 变 = await 项目单变了(prisma, h); if (变) return { ok: false, error: 变 }; }
   // 接手人此刻还得能接（发起之后被停用、摘了业务角色、改成只读的，确认不了），同看板发起时那道闸；交接留在待确认。
@@ -119,7 +123,7 @@ export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: st
     if (冷) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${冷}）；交接还在等确认，请发起人${发起人怎么办(h)}` };
   }
   if (项目单) {
-    const r = await 确认项目单(me, h, 单.lineConfirm, (项目) => 客户历史口.告诉接手人退回的开票(me.id, { 项目 }), 起态 === 待审核 ? (tx) => 过审(tx, h.id, me.id, 审) : undefined);
+    const r = await 确认项目单(me, h, 单.lineConfirm, (项目) => 客户历史口.告诉接手人退回的开票(me.id, { 项目 }), 起态 === 待审核 ? (tx) => 过审(tx, h.id, me.id, 审) : undefined, 附.附言);
     if (!r) return { ok: false, error: 已处理 };
     if (!r.ok) return r;
     刷新();
@@ -146,12 +150,12 @@ export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: st
     await 尽力("写审计", () => recordAudit({
       user: me, action: "handover", entity: "User", entityId: h.fromUserId,
       summary: `确认接手离职成员「${从}」的交接：${r.段 || "没有转成的"}` + (r.跳过 ? `（${r.跳过}在交接期间已退回公海、换了人或结束了，没转）` : "") + (r.留别线 ? `；${留别线话(r.留别线)}` : ""),
-      detail: { 留别线: r.留别线 ?? 0, 交接: h.id, way: h.way, from: h.fromUserId, to: me.id, 发起人: h.byUserId, 客户: r.客户, 项目: r.项目, 跳过: r.跳过, ...(r.分 ? { 待办: r.分.待办.length, 计划: r.分.计划.length, 线索: r.分.线索.length, 渠道: r.分.渠道.length, 主渠道: r.分.主渠道.length, 渠道清单: r.分.渠道, 主渠道清单: r.分.主渠道, ...渠道名 } : {}) },
+      detail: { ...附记, 留别线: r.留别线 ?? 0, 交接: h.id, way: h.way, from: h.fromUserId, to: me.id, 发起人: h.byUserId, 客户: r.客户, 项目: r.项目, 跳过: r.跳过, ...(r.分 ? { 待办: r.分.待办.length, 计划: r.分.计划.length, 线索: r.分.线索.length, 渠道: r.分.渠道.length, 主渠道: r.分.主渠道.length, 渠道清单: r.分.渠道, 主渠道清单: r.分.主渠道, ...渠道名 } : {}) },
     }));
     if (r.改线?.length) await 尽力("写审计", () => 记确认线审计(me, h.id, 从, r.改线!, h.byUserId));
     // 随客户带走了在职同事待分配的项目：事务提交了告诉这位同事（E-339）
     if (r.同事待分配.length) await 尽力("带走待分配通知", () => 离职带走待分配通知(h.fromUserId, me.id, r.同事待分配));
-    await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, r.客户, { 段: r.段, 跳过: r.跳过 }));
+    await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, r.客户, { 段: r.段, 跳过: r.跳过 }, undefined, undefined, 附.附言));
     await 客户历史口.告诉接手人退回的开票(me.id, r);
     刷新();
     try { revalidatePath("/projects/handover"); } catch (e) { console.error("[确认交接] 刷新缓存失败（客户已转成，只记日志）", e); }
@@ -192,9 +196,9 @@ export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: st
       user: me, action: "deactivate", entity: "User", entityId: h.fromUserId,
       summary: `确认接手离职成员「${从}」的交接：${分.客户.length} 位${b.customer}、${分.商机.length} 个进行中商机、` +
         `${分.计划.length + 分.待办.length} 条没完成的计划和待办、${分.线索.length} 条线索、${分.渠道.length} 个渠道` + (项目.length ? `、${项目.length} 个项目` : ""),
-      detail: { 交接: h.id, userId: h.fromUserId, transferToId: me.id, 方式, 客户: 分.客户, 商机: 分.商机, 待办: 分.待办, 计划: 分.计划, 线索: 分.线索, 渠道: 分.渠道, 项目, 进公海客户: 分.进公海客户, 进公海项目: 分.进公海项目 },
+      detail: { ...附记, 交接: h.id, userId: h.fromUserId, transferToId: me.id, 方式, 客户: 分.客户, 商机: 分.商机, 待办: 分.待办, 计划: 分.计划, 线索: 分.线索, 渠道: 分.渠道, 项目, 进公海客户: 分.进公海客户, 进公海项目: 分.进公海项目 },
     }));
-    await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, 分.客户));
+    await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, 分.客户, undefined, undefined, undefined, 附.附言));
     await 客户历史口.告诉接手人退回的开票(me.id, { 客户: 分.客户, 项目 });
     刷新();
     return { ok: true, 客户: 分.客户.length, ...(await 尽力读名单(分.客户, 项目)) };
@@ -257,9 +261,9 @@ export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: st
   await 尽力("写审计", () => recordAudit({
     user: me, action: "assign", entity: "Customer", targets: { ids: 转成了 },
     summary: `确认接手「${从}」转来的 ${转成了.length} 名${b.customer}，销售负责人改为「${me.name}」` + (名单.length > 转成了.length ? `（${名单.length - 转成了.length} 名在交接期间已换了人或进了公海，没动）` : ""),
-    detail: { 交接: h.id, ids: 转成了, salesOwnerId: me.id, 原负责人: 转成了.map((id) => ({ id, salesOwnerId: h.fromUserId })), 带走: 数, 带过来: 记下, ...(改线.length ? { 改线: 改线.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })), 确认人: me.id } : {}), ...(进组.length ? { 进项目组: 进组 } : {}) },
+    detail: { ...附记, 交接: h.id, ids: 转成了, salesOwnerId: me.id, 原负责人: 转成了.map((id) => ({ id, salesOwnerId: h.fromUserId })), 带走: 数, 带过来: 记下, ...(改线.length ? { 改线: 改线.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })), 确认人: me.id } : {}), ...(进组.length ? { 进项目组: 进组 } : {}) },
   }));
-  await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", 留下, 转成了));
+  await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", 留下, 转成了, undefined, undefined, undefined, 附.附言));
   await 客户历史口.告诉接手人退回的开票(me.id, { 客户: 转成了 });
   刷新();
   return { ok: true, 客户: 转成了.length, ...(await 尽力读名单(转成了)), ...(await 少转了(me.id, [...去掉, ...名单], 转成了)) };

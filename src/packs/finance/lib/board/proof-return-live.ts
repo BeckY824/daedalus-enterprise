@@ -3,6 +3,7 @@
  * 补传、确认、删回款、进公海、转给别人后自动退出；退回消息只发给上传人，所以同一笔我传的退过几张时，只有最后被别人退的那条算；别人传的、自己退自己的不拿来比。
  * 只读。「退回没补」和催补用同一份判断（proof-returned.ts）。
  */
+import { 读附件 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -18,13 +19,13 @@ export async function 退回凭证现况(me: { id: string; role: string }, 附�
   const 出 = new Map(附件ids.map((id) => [id, "已处理"]));
   if (!附件ids.length || !凭证开着()) return new Map();
   const [证, org] = await Promise.all([
-    看全部(() => 分段查([...附件ids], (段) => prisma.attachment.findMany({ where: { id: { in: 段 } }, select: { id: true, paymentId: true } }))),
+    看全部(() => 分段查([...附件ids], (段) => 读附件("财务").attachment.findMany({ where: { id: { in: 段 } }, select: { id: true, paymentId: true } }))),
     读组织(),
   ]);
   const 款ids = [...new Set(证.flatMap((a) => (a.paymentId ? [a.paymentId] : [])))];
   const [款们, 退们] = await 看全部(() => Promise.all([
     分段查(款ids, (段) => prisma.entProjectPayment.findMany({ where: { id: { in: 段 } }, select: { id: true, confirmedAt: true, project: { select: { ownerId: true, pooledAt: true, deletedAt: true } } } })),
-    分段查(款ids, (段) => prisma.attachment.findMany({ where: { paymentId: { in: 段 }, returnedAt: { not: null }, userId: me.id }, select: { id: true, paymentId: true, returnedAt: true, returnedById: true } })),
+    分段查(款ids, (段) => 读附件("财务").attachment.findMany({ where: { paymentId: { in: 段 }, returnedAt: { not: null }, userId: me.id }, select: { id: true, paymentId: true, returnedAt: true, returnedById: true } })),
   ]));
   const 况 = await 看全部(() => 退回过的回款(款们));
   // 同「谁能传凭证」（proof-perm.ts）：不看财务板块开没开

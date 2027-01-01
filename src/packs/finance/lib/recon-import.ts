@@ -8,6 +8,7 @@
  *   - 「确认结算」和「已确认单补底价」会当场固定提成：不带 带确认 时一律暂缓，只列出；会固定几单照 固定实际提成 同一个判断（算固定）数。
  *   - 外币结算没有赢单日汇率：知道哪天进的订单 = 写之前自动取；不知道 = 这一单不写，先在项目里补。
  */
+import { 读项目, 读附件, 事务里读 } from "@/lib/pack-read";
 import { createHash } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -115,11 +116,11 @@ export type 原行们 = Awaited<ReturnType<typeof 读原行>>;
 const 按号 = <T extends { id: string }>(们: T[]) => new Map(们.map((x) => [x.id, x]));
 async function 读原行(ids: readonly string[]) {
   return 看全部(async () => ({
-    项目: 按号(await 分段查(ids, (s) => prisma.project.findMany({ where: { AND: [已成交条件, { id: { in: s } }] }, select: 单选 }))),
+    项目: 按号(await 分段查(ids, (s) => 读项目("财务").project.findMany({ where: { AND: [已成交条件, { id: { in: s } }] }, select: 单选 }))),
     提成: new Map((await 分段查(ids, (s) => prisma.entCommission.findMany({ where: { projectId: { in: s } } }))).map((c) => [c.projectId, c])),
     回款: 按号(await 分段查(ids, (s) => prisma.entProjectPayment.findMany({ where: { projectId: { in: s } } }))),
     发票: 按号(await 分段查(ids, (s) => prisma.entProjectInvoice.findMany({ where: { projectId: { in: s } } }))),
-    合同: 按号(await 分段查(ids, (s) => prisma.entProjectContract.findMany({ where: { projectId: { in: s } } }))),
+    合同: 按号(await 分段查(ids, (s) => 事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: { in: s } } }))),
     汇率: new Set((await 分段查(ids, (s) => prisma.entProjectFx.findMany({ where: { projectId: { in: s }, rate: { not: null } }, select: { projectId: true, currency: true } }))).map((x) => `${x.projectId} ${x.currency}`)),
   }));
 }
@@ -165,7 +166,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
   const ids = 要.filter((id) => 单们.has(id));
   const 现行: 核对行们 = await 取核对行们(me, org, ids, 现在);
   const 现表 = Object.fromEntries(数据页们.map((页) => [页, new Map(现行[页].map((r) => [String(r[编号头]), r]))])) as Record<数据页, Map<string, Record<string, 格值>>>;
-  const 凭证数 = new Map((await 分段查(填行们.filter((r) => r.页 === "回款").map((r) => r.行编号), (s) => prisma.attachment.groupBy({ by: ["paymentId"], where: { paymentId: { in: s }, returnedAt: null }, _count: { _all: true } }))).map((c) => [c.paymentId, c._count._all]));
+  const 凭证数 = new Map((await 分段查(填行们.filter((r) => r.页 === "回款").map((r) => r.行编号), (s) => 读附件("财务").attachment.groupBy({ by: ["paymentId"], where: { paymentId: { in: s }, returnedAt: null }, _count: { _all: true } }))).map((c) => [c.paymentId, c._count._all]));
   const 有合同行 = new Set([...原行.合同.values()].map((c) => c.projectId));
   const 有票单 = new Set([...票行.values()].map((x) => x.projectId)); // 有过发票（含全作废）= 已开票金额跟发票走
 

@@ -18,11 +18,15 @@ export async function register() {
   // 事件循环堵塞记录（T-0747，lib/loop-delay.ts）：每个进程都开；慢查询、慢事务那两种行在 lib/prisma 建客户端时挂（lib/slow-log.ts）
   (await import("./lib/loop-delay")).起堵塞监视();
   // 企业版运行记录（28-⑤，lib/telemetry/server.ts）：超过 500 ms 的请求按路由落盘，每个进程都开；不是企业版、CRM_TELEMETRY=0 不开
-  if (process.env.CRM_ENTERPRISE === "1" && process.env.CRM_TELEMETRY !== "0") await (await import("./lib/telemetry/server")).开慢请求记录();
-  if (process.env.CRM_ENTERPRISE !== "1") return;
+  const 企业部署 = (await import("./lib/house-rules")).有规矩("部署");
+  if (企业部署 && process.env.CRM_TELEMETRY !== "0") await (await import("./lib/telemetry/server")).开慢请求记录();
+  if (!企业部署) return;
   // 装机清单里写错的名字当没写，这里说一句，不拦启动
-  const { 不认得 } = (await import("./lib/packs-off")).读没装(process.env.CRM_PACKS_OFF);
+  const { 读没装 } = await import("./lib/packs-off");
+  const { 不认得 } = 读没装(process.env.CRM_PACKS_OFF);
   if (不认得.length) console.error(`装机清单里有不认得的包：${不认得.join("、")}`);
+  const { 不认得: 停里不认得 } = 读没装(process.env.CRM_PACKS_PAUSED);
+  if (停里不认得.length) console.error(`停用清单里有不认得的包：${停里不认得.join("、")}`);
   // 能力注册表的授权读取（P2）：读授权文件 + 验签，按 mtime 缓存；没有授权文件（c2 现状）= 缺失 = 新增 key 仍关。同步注入，失败不挡启动
   try {
     await (await import("./lib/capability-license")).接上能力授权();

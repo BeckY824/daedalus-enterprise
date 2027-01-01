@@ -5,6 +5,7 @@
  * 项目模式没开、不是企业版：每个动作直接拦，一行不写、不记操作记录。
  * 读写和谁能改在 packs/finance/lib/commission-db.ts、算法在 packs/finance/lib/commission.ts，这里只管登录、开关、操作记录和刷新
  */
+import { 读人员 } from "@/lib/pack-read";
 import { revalidatePath } from "next/cache";
 import { 包库 } from "@/lib/pack-db";
 import { requireUser } from "@/lib/auth";
@@ -98,7 +99,7 @@ export async function 存提成分配(projectId: string, 分: 分配) {
     if (r.ok && r.变了) {
       const 后 = r.后 ?? {};
       const ids = [...new Set([...Object.keys(后), ...Object.keys(r.前 ?? {})])];
-      const 名 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+      const 名 = new Map((await 看全部(() => 读人员("财务").user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
       const 给出去 = Object.values(后).reduce((a, v) => a + Math.round(v * 100), 0) / 100;
       const 说 = [...Object.entries(后).map(([uid, v]) => `${名.get(uid) ?? "已不在的成员"} ${v}%`), `项目负责人 ${Math.round((100 - 给出去) * 100) / 100}%`].join("，");
       await recordAudit({
@@ -157,7 +158,7 @@ export async function 改按人提成比例(input: 按人提成提交) {
     if (!有规矩("财务")) return 不是企业版;
     const r = await 改按人(me, input ?? {});
     if (r.ok && r.变了) {
-      const 名 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: r.改了.map((x) => x.userId) } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+      const 名 = new Map((await 看全部(() => 读人员("财务").user.findMany({ where: { id: { in: r.改了.map((x) => x.userId) } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
       await recordAudit({
         user: me, action: "update", entity: "Setting", entityId: "entCommissionRatesByUser",
         summary: `按人提成比例：${r.改了.map((x) => `${名.get(x.userId) ?? "已不在的成员"} ${变了的项(x).map((项) => `${项[1]} ${单设话(x.前, 项)} → ${单设话(x.后, 项)}`).join("，")}`).join("；")}${r.补固定.length ? `；顺带给 ${new Set(r.补固定.map((x) => x.userId)).size} 位补固定了名下待配比例的项目，共补固定 ${r.补固定.length} 个` : ""}`,

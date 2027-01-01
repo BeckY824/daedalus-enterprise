@@ -6,6 +6,8 @@
  * 看 = 先看得到这个项目的金额（能看项目 + 不被金额遮 + 不是创建人只读，同项目页那把尺），再过字段自己的谁能看（没设 = 到此为止）；
  * 填 = 字段启用 + 我有可填角色 + 我看得到这个项目的金额。全部随「财务管理」：关着 = 回空 / 拒绝
  */
+import { 查操作, 记操作 } from "@/lib/pack-write/notice";
+import { 读项目 } from "@/lib/pack-read";
 import { 读离职交接批, 带交接痕, 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { 包库 } from "@/lib/pack-db";
 import { 范围里的一行 } from "@/lib/request-rows";
@@ -48,7 +50,7 @@ export async function 看得到金额的(me: 谁, org: 组织 | null, 行们: re
 }
 
 export async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string; 只能看: boolean } | null> {
-  const r = await 范围里的一行(prisma, "金额项目", projectId, () => prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { name: true, poolPrevOwnerId: true, ...权限项目选 } }));
+  const r = await 范围里的一行(prisma, "金额项目", projectId, () => 读项目("财务").project.findFirst({ where: { id: projectId, deletedAt: null }, select: { name: true, poolPrevOwnerId: true, ...权限项目选 } }));
   if (!r) return null;
   const p = await 带交接痕于(org, me.id, { ...带已加入(r), id: projectId }); // T-0643：交接走的旧上级不再看到金额
   if (!(await 金额看得见(me, org, p))) return null;
@@ -97,7 +99,7 @@ export async function 存项目费用值(me: 谁 & { name: string }, projectId: 
     if ((旧?.amount ?? null) === 数 && (旧?.currency ?? 默认币种) === 新币) return { ok: true as const, 变了: false };
     await tx.entProjectFeeValue.upsert({ where: { fieldId_projectId: { fieldId: f.id, projectId } }, update: { amount: 数, currency: 新币, updatedById: me.id }, create: { fieldId: f.id, projectId, amount: 数, currency: 新币, updatedById: me.id } });
     const 字 = (v: number | null, c: string) => (v === null ? "—" : 金额(v, c));
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 费用值动作, entity: "Project", entityId: projectId, at: 现在, summary: `项目「${项目.name}」${f.name}：${字(旧?.amount ?? null, 旧?.currency ?? 新币)} → ${字(数, 新币)}`, detail: JSON.stringify({ 字段Id: f.id, 字段名: f.name, 改前: 旧?.amount ?? null, 改后: 数, 改前币种: 旧?.currency ?? null, 币种: 新币, 负责人: 项目.ownerId }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: 费用值动作, entity: "Project", entityId: projectId, at: 现在, summary: `项目「${项目.name}」${f.name}：${字(旧?.amount ?? null, 旧?.currency ?? 新币)} → ${字(数, 新币)}`, detail: JSON.stringify({ 字段Id: f.id, 字段名: f.name, 改前: 旧?.amount ?? null, 改后: 数, 改前币种: 旧?.currency ?? null, 币种: 新币, 负责人: 项目.ownerId }) });
     await 公式补齐补固定(tx, me, projectId, "改费用", 现在);
     return { ok: true as const, 变了: true };
   });
@@ -131,7 +133,7 @@ export async function 读费用日志(me: 谁, projectId: string): Promise<{ id:
   if (!(await 看得到金额(me, org, projectId))) return [];
   const 可 = new Set((await 读费用字段们()).filter((f) => 能看字段(me, org, f)).map((f) => f.id));
   if (!可.size) return [];
-  const 行们 = await prisma.auditLog.findMany({ where: { entity: "Project", entityId: projectId, action: 费用值动作 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, at: true, userId: true, userName: true, summary: true, detail: true } });
+  const 行们 = await 查操作("财务", prisma, { where: { entity: "Project", entityId: projectId, action: 费用值动作 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, at: true, userId: true, userName: true, summary: true, detail: true } });
   return 行们.filter((a) => { try { return 可.has((JSON.parse(a.detail ?? "{}") as { 字段Id?: string }).字段Id ?? ""); } catch { return false; } })
     .map((a) => ({ id: a.id, at: a.at.toISOString(), 谁: a.userName ?? "已不在的成员", 文: a.summary }));
 }
@@ -166,7 +168,7 @@ export async function 读可见费用日志页带扫到(me: 谁, 人们: readonl
     if (页数 >= 费用日志翻页上限) { 到上限 = true; break; }
     页数 += 1;
     // 带上 entity 走 (entity, entityId) 索引（写这类行的只有上面存值一处，entity 都是 Project），不再沿 at 索引翻整张日志表（T-1309）
-    const 页 = await prisma.auditLog.findMany({ where: { entity: "Project", action: 费用值动作, ...(截止 ? { OR: [{ at: { lt: 截止.at } }, { at: 截止.at, id: { lt: 截止.id } }] } : {}) }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 要几条, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
+    const 页 = await 查操作("财务", prisma, { where: { entity: "Project", action: 费用值动作, ...(截止 ? { OR: [{ at: { lt: 截止.at } }, { at: 截止.at, id: { lt: 截止.id } }] } : {}) }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 要几条, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
     if (!页.length) break;
     扫到 = { at: 页[页.length - 1].at, id: 页[页.length - 1].id };
     for (const a of 页) {

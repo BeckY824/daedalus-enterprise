@@ -6,6 +6,7 @@
  *   - 币种不相加：主币种占数字格，别的币种写在「其他币种…」那一列。空 = 没填，0 = 填了 0。
  *   - 大表：先只取 id，再每 500 单一批取数，批与批之间让出进程。
  */
+import { 读项目, 事务里读 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { recordAudit } from "@/lib/audit";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
@@ -66,7 +67,7 @@ export async function 取核对行们(me: 谁, org: 组织 | null, ids: readonly
   for (const 段 of 分片(ids)) {
     await 看全部(async () => {
       const 选 = { ...开票行选, deletedAt: true, settleAmount: true, settleCurrency: true, settleStatus: true } as const;
-      const 源们 = await 分段查(段, (s) => 按主键取没删的(() => prisma.project.findMany({ where: { id: { in: s } }, select: 选 })), { 保序: (p) => p.id });
+      const 源们 = await 分段查(段, (s) => 按主键取没删的(() => 读项目("财务").project.findMany({ where: { id: { in: s } }, select: 选 })), { 保序: (p) => p.id });
       const 源 = new Map(源们.map((p) => [p.id, p]));
       const { 行: 开票行 } = await 开票行们of(me, org, 源们, await 读算法包(源们.map((p) => p.id)), 现在);
       const 有 = 开票行.map((r) => r.id);
@@ -76,7 +77,7 @@ export async function 取核对行们(me: 谁, org: 组织 | null, ids: readonly
       const 回款们 = await 列回款们(有);
       const 底价 = new Map(!看底价 ? [] : (await 分段查(有, (s) => prisma.entCommission.findMany({ where: { projectId: { in: s } }, select: { projectId: true, basePrice: true, basePriceCurrency: true, fixedAt: true } }))).map((c) => [c.projectId, c]));
       const 序 = [{ createdAt: "asc" as const }, { id: "asc" as const }];
-      const 合同行 = 多合同 ? await 分段查(有, (s) => prisma.entProjectContract.findMany({ where: { projectId: { in: s } }, orderBy: 序 })) : [];
+      const 合同行 = 多合同 ? await 分段查(有, (s) => 事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: { in: s } }, orderBy: 序 })) : [];
       const 发票行 = 凭证 ? await 分段查(有, (s) => prisma.entProjectInvoice.findMany({ where: { projectId: { in: s } }, orderBy: 序 })) : [];
       const 名 = new Map(开票行.map((r) => [r.id, { 客户: r.客户, "项目 / 订单": r.订单号 }]));
       const 位 = new Map(有.map((id, i) => [id, i]));
@@ -123,7 +124,7 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
   const 看底价 = 看得到底价(me, org);
   const 多合同 = 多合同开着(), 凭证 = 凭证开着(), 汇率 = 回款汇率开着();
 
-  const ids = (await 看全部(() => prisma.project.findMany({ where: 已成交条件, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 核对表上限 + 1, select: { id: true } }))).map((p) => p.id);
+  const ids = (await 看全部(() => 读项目("财务").project.findMany({ where: 已成交条件, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 核对表上限 + 1, select: { id: true } }))).map((p) => p.id);
   if (ids.length > 核对表上限) return { ok: false, error: `订单超过 ${核对表上限.toLocaleString("en-US")} 笔，一次导不完，请联系系统管理员` };
 
   const { 主表: 主, 回款: 回, 发票: 票, 合同: 合 } = await 取核对行们(me, org, ids, 现在);

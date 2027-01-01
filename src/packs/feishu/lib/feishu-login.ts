@@ -14,6 +14,7 @@
  * 宁可登不进，也不能登成别人。导入建的号邮箱多是占位，所以邮箱认不出时还按姓名。
  * 手机号：CRM 的账号没有手机号这一格，没法按它认。
  */
+import { 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 非历史创建人账号 } from "@/lib/pool";
 import { recordAudit } from "@/lib/audit";
@@ -114,7 +115,7 @@ export async function 换飞书身份(code: string, redirectUri: string, 凭据:
 
 /** 把飞书身份认成 CRM 账号；认不出就抛 飞书登录出错，带原因 */
 export async function 认飞书用户(身份: 飞书身份): Promise<{ id: string; name: string }> {
-  const 绑过 = await prisma.user.findUnique({ where: { feishuOpenId: 身份.openId }, select: { id: true, name: true, active: true } });
+  const 绑过 = await 读人员("飞书").user.findUnique({ where: { feishuOpenId: 身份.openId }, select: { id: true, name: true, active: true } });
   if (绑过) {
     if (!绑过.active) throw new 飞书登录出错("inactive");
     return { id: 绑过.id, name: 绑过.name };
@@ -122,14 +123,14 @@ export async function 认飞书用户(身份: 飞书身份): Promise<{ id: strin
   // 按邮箱认（登录名存的是小写）：在用的正好一个才绑；对上的都停用了说停用；一个没对上再按姓名
   const 邮箱们 = (身份.邮箱们 ?? []).map((x) => x.trim().toLowerCase()).filter(Boolean);
   if (邮箱们.length) {
-    const 对上 = await prisma.user.findMany({ where: { email: { in: 邮箱们 } }, select: { id: true, name: true, active: true, feishuOpenId: true } });
+    const 对上 = await 读人员("飞书").user.findMany({ where: { email: { in: 邮箱们 } }, select: { id: true, name: true, active: true, feishuOpenId: true } });
     const 在用 = 对上.filter((u) => u.active);
     if (在用.length > 1) throw new 飞书登录出错("dup");
     if (在用.length === 1) return 绑上(在用[0], 身份.openId, "邮箱");
     if (对上.length) throw new 飞书登录出错("inactive");
   }
   if (!身份.name) throw new 飞书登录出错("nomatch");
-  const 同名 = await prisma.user.findMany({
+  const 同名 = await 读人员("飞书").user.findMany({
     where: { name: 身份.name, active: true },
     select: { id: true, name: true, feishuOpenId: true },
     take: 2,
@@ -137,7 +138,7 @@ export async function 认飞书用户(身份: 飞书身份): Promise<{ id: strin
   if (同名.length === 0) {
     // 同名的号有，但停用了：说清是停用，而不是「没对上」
     // 历史创建人账号（原表标离职的创建人，E-1186 / E-1194）不是同事，不算「同名的号停用了」
-    const 停用 = await prisma.user.count({ where: { name: 身份.name, active: false, ...非历史创建人账号 } });
+    const 停用 = await 读人员("飞书").user.count({ where: { name: 身份.name, active: false, ...非历史创建人账号 } });
     throw new 飞书登录出错(停用 ? "inactive" : "nomatch");
   }
   if (同名.length > 1) throw new 飞书登录出错("dup");
