@@ -18,7 +18,8 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { 新功能开着, 授权允许, 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 包库不限范围, 包库 } from "@/lib/pack-db";
+import { 包库 } from "@/lib/pack-db";
+import { 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能给他打, 能被打分, 有能打的直属上级 } from "@/packs/coach/lib/skill-score-who";
@@ -31,7 +32,6 @@ import {
   type 比例待, type 待权重, type 参与方, type 月快照, type 权重, type 权重存档, type 选用套, type 五项分, type 打分方,
 } from "@/packs/coach/lib/skill-score-rules";
 
-const defaultClient = 包库不限范围("教练");
 const prisma = 包库("教练");
 
 type 人 = Actor & { role: string };
@@ -50,6 +50,7 @@ export async function 读权重存档(): Promise<权重存档> {
   return 存档;
 }
 /** 权重存档的库里原文（不走缓存）：改的时候拿它当「读到的版本」，写时比对，别人刚改过就写不进去 */
+// 设置的读写这里直接查：比对后写要库里没走缓存的原文，底座没有现成函数（参与方那一组同理）
 export async function 读权重原文(): Promise<string | null> {
   return (await prisma.setting.findUnique({ where: { key: 权重键 } }))?.value ?? null;
 }
@@ -62,6 +63,7 @@ function 解读原文(原文: string | null): 权重存档 {
  * 比对后写：只有库里还是读到的那份原文才写成（没有这个 key 时靠主键撞来判断别人刚建过）。
  * 12-12 修：原先 读存档 → 改 → setSetting 是读改写，两位同时改会丢一份、还会出两个同样的「第 N 版」；这里一句 SQL 判定，不会。
  */
+// （比对后写：setSetting 没有「原值对得上才写」）
 export async function 写权重存档CAS(原文: string | null, 后: 权重存档): Promise<boolean> {
   const 新文 = JSON.stringify(后);
   const 成 = 原文 == null
@@ -159,7 +161,7 @@ async function 概况of(me: 人, 现在: Date): Promise<打分设置概况> {
   const 待权重 = 原.待 && 原.待.起 > 现月 ? 原.待 : null;
   const 目标按人 = 待权重 ? 待权重.按人 : 已.按人;
   const ids = org ? [...org.成员.keys()].filter((id) => 能被打分(org, id)) : [];
-  const 名 = new Map((await 分段查(ids, (段) => defaultClient.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 分段查(ids, (段) => 读人员("教练", "不限范围").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 参与基准 = 解读参与原文(await 读参与原文());
   const { 参与方: 基, 比例待: 原待比例 } = 参与基准;
   const 参 = 折比例(基, 原待比例, 现月);
@@ -279,7 +281,7 @@ export async function 设个人权重(me: 人, userId: unknown, 交来: unknown,
     return { ...底, 按人 };
   });
   if (!落) return { ok: true, 概况: await 概况of(me, 现在) };
-  const 名 = (await defaultClient.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? userId;
+  const 名 = (await 读人员("教练", "不限范围").user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? userId;
   if (!(await 写权重存档CAS(原文, 落.后))) return 别人刚改;
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 权重键, summary: `能力打分「${名}」${说}（第 ${落.后.版本} 版）${生效话(落.起, 立即)}`, detail: { 对象: userId, 前, 后: 校验后, 版本: 落.后.版本, 生效月: 落.起 ?? 现月 } });
   return { ok: true, 概况: await 概况of(me, 现在) };
@@ -455,7 +457,7 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
   if (!人们.some((x) => x.id === me.id) && org.成员.has(me.id) && (我的分 || (参.自评 && 能被打分(org, me.id)))) 人们.push({ id: me.id, 来源: "本人" });
   const 分们 = await 读月分们(月, 人们.map((x) => x.id));
   const 打分人ids = [...new Set([...分们.values()].flat().map((r) => r.raterId))];
-  const 名 = new Map((await 分段查([...new Set([...人们.map((x) => x.id), ...打分人ids])], (段) => defaultClient.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 分段查([...new Set([...人们.map((x) => x.id), ...打分人ids])], (段) => 读人员("教练", "不限范围").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 单元 = (r: 分行 | undefined, 不计入: boolean): 打分单元 | null => (r ? { 分: 五项of(r), 打分人: 名.get(r.raterId) ?? "已不在的成员", 于: r.ratedAt.toISOString(), 次: r.revision, 不计入 } : null);
   const 行们: 矩阵行[] = 人们.map(({ id, 来源 }) => {
     const 本月 = (分们.get(id) ?? []).slice().sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));

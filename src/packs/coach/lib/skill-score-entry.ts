@@ -14,7 +14,7 @@
  *     不拷同月别的行（本人自评行不能带上级那行的快照）。管理侧综合分按本月第一行的快照算，之后改权重 / 比例不回改这个月。存分和留痕在同一个事务里
  */
 import type { Actor } from "@/lib/audit";
-import { 包库不限范围 } from "@/lib/pack-db";
+import { 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
@@ -22,7 +22,6 @@ import { 能力打分开着, 读参与方, 读权重存档 } from "@/packs/coach
 import { 能给他打 } from "@/packs/coach/lib/skill-score-who";
 import { 能力们, 打分方们, 月份标签, 校验分数, 选用权重, type 五项分, type 打分方 } from "@/packs/coach/lib/skill-score-rules";
 
-const defaultClient = 包库不限范围("教练");
 
 type 人 = Actor & { role: string };
 export type 提交结果 = { ok: true; 覆盖了他人: boolean; 次: number; 月: string } | { ok: false; error: string };
@@ -51,7 +50,7 @@ export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new 
   if (typeof o.页面月 !== "string" || !o.页面月) return 拒("提交的内容不对");
   if (o.页面月 !== 月) return 拒("月份已经变了（现在是新的一个月），请刷新页面后再打分");
   const 存档 = await 读权重存档();
-  const 名 = (await defaultClient.user.findUnique({ where: { id: 被评人 }, select: { name: true } }))?.name ?? 被评人;
+  const 名 = (await 读人员("教练", "不限范围").user.findUnique({ where: { id: 被评人 }, select: { name: true } }))?.name ?? 被评人;
   const 参串 = JSON.stringify(参);
   const 重试 = Symbol("重试");
   const 锁住 = Symbol("锁住");
@@ -86,6 +85,7 @@ export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new 
         }
       }
       const 覆盖了他人 = !!旧 && (旧.raterId !== me.id || (页面版本 !== null && 页面版本 !== 旧.revision));
+      // 留痕要和打分同一个事务，recordAudit 不收事务，直接写
       await tx.auditLog.create({
         data: {
           userId: me.id, userName: me.name, action: 旧 ? "update" : "create", entity: "EntSkillScore", entityId: 行id,

@@ -40,19 +40,23 @@ export function 读金额(包: 包名): 只读表<
   return prisma;
 }
 
-export function 读人员(包: 包名): 只读表<"user" | "entTenure"> {
+/** 人员、项目、附件三类：默认带按请求的可见范围；原来读不带范围那个客户端的，调用处明写 "不限范围" */
+type 范围 = "不限范围";
+const 取 = (范?: 范围) => (范 === "不限范围" ? defaultClient : prisma);
+
+export function 读人员(包: 包名, 范?: 范围): 只读表<"user" | "entTenure"> {
   准看(包, "人员");
-  return prisma;
+  return 取(范);
 }
 
-export function 读项目(包: 包名): 只读表<"project" | "projectNodeLog" | "entBlocker" | "entLeadVerify"> {
+export function 读项目(包: 包名, 范?: 范围): 只读表<"project" | "projectNodeLog" | "entBlocker" | "entLeadVerify"> {
   准看(包, "项目");
-  return prisma;
+  return 取(范);
 }
 
-export function 读附件(包: 包名): 只读表<"attachment"> {
+export function 读附件(包: 包名, 范?: 范围): 只读表<"attachment"> {
   准看(包, "附件");
-  return prisma;
+  return 取(范);
 }
 
 export function 读沟通原文(包: 包名, 看的人?: 看的人) {

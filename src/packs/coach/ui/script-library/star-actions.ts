@@ -7,7 +7,7 @@
  */
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { 包库 } from "@/lib/pack-db";
+import { 读附件 } from "@/lib/pack-read";
 import { 不在了 } from "@/lib/not-there";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
@@ -18,14 +18,13 @@ import {
 } from "@/packs/coach/lib/recording-star";
 import { 包没装 } from "@/lib/packs-off";
 
-const prisma = 包库("教练");
 
 type 结果 = { ok: true } | { ok: false; error: string };
 const 没开话 = "话术库或录音加精没有开通";
 const 文 = (v: unknown) => (typeof v === "string" ? v : "");
 
 const 可见: 可见判 = async (attachmentId) => {
-  const a = await prisma.attachment.findFirst({ where: { id: attachmentId } });
+  const a = await 读附件("教练").attachment.findFirst({ where: { id: attachmentId } });
   if (!a) return false;
   return !("错" in (await 认附件父记录(a, false)));
 };

@@ -5,6 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 包库带原始 } from "@/lib/pack-db";
+import { 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -83,7 +84,7 @@ export async function 查话术(c: 查询条件): Promise<话术行[]> {
   const 在用 = new Set(在用ids);
   const 全 = await prisma.entScript.findMany({ where: { AND: and }, orderBy: { updatedAt: "desc" }, ...(未分类 ? {} : { take: 列表上限 }) });
   const rows = (未分类 ? 全.filter((r) => !r.sceneId || !在用.has(r.sceneId)) : 全).slice(0, 列表上限);
-  const users = await 分段查([...new Set(rows.map((r) => r.createdById))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
+  const users = await 分段查([...new Set(rows.map((r) => r.createdById))], (段) => 读人员("教练").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
   const 名 = new Map(users.map((u) => [u.id, u.name]));
   const 场景名 = new Map(场景们.filter((s) => s.在用).map((s) => [s.id, s.name]));
   return rows.map((r) => ({

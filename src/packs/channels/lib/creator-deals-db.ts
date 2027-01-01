@@ -4,7 +4,7 @@
  * 发给浏览器的只到看的人该看的：看不到的项目单数合到同事行、金额只合到渠道；看不到业绩的同事（能看谁同数据页 看板范围of）换成「其他同事」。
  * 设了「带哪些人」的教练：汇总不收窄、逐笔按收窄后的范围（E-1220）。
  */
-import { 包库 } from "@/lib/pack-db";
+import { 读人员, 读项目 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看板项目们 } from "@/packs/channels/lib/channel-dash-db";
@@ -21,15 +21,14 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 算不算个人, type 在职段 } from "@/lib/enterprise/tenure";
 import { 其他同事id, type 创成单, type 创成合单, type 创成底 } from "@/packs/channels/lib/creator-deals";
 
-const prisma = 包库("渠道");
 
 export async function 读创成底(渠道ids: string[], 今: Date, 区间: 看板区间 | null | undefined, 看的人: { id: string }, 底: Promise<渠道底>): Promise<创成底> {
   const d = await 底;
   const 要 = new Set(渠道ids);
   const 创建人 = new Map(d.行.map((p) => [p.id, p.creatorId]));
   const [段行, 用户们, 组织] = await Promise.all([
-    prisma.entTenure.findMany({ select: { userId: true, startAt: true, endAt: true } }),
-    prisma.user.findMany({ select: { id: true, name: true, active: true } }),
+    读人员("渠道").entTenure.findMany({ select: { userId: true, startAt: true, endAt: true } }),
+    读人员("渠道").user.findMany({ select: { id: true, name: true, active: true } }),
     读组织(),
   ]);
   const { 全看, 可选 } = 看板范围of(组织, null, 看的人.id);
@@ -90,7 +89,7 @@ export async function 读创成底(渠道ids: string[], 今: Date, 区间: 看�
 
   const 单项 = [...new Map(要名.map((x) => [x.p.id, x])).values()];
   const [名行, 打] = await Promise.all([
-    看全部(() => 分段查(单项.map((x) => x.p.id), (一段) => prisma.project.findMany({ where: { id: { in: 一段 } }, select: { id: true, name: true, customerId: true, customer: { select: { pool: { select: { customerId: true } } } } } }))),
+    看全部(() => 分段查(单项.map((x) => x.p.id), (一段) => 读项目("渠道").project.findMany({ where: { id: { in: 一段 } }, select: { id: true, name: true, customerId: true, customer: { select: { pool: { select: { customerId: true } } } } } }))),
     名字打码器(看的人.id),
   ]);
   const 名 = new Map(名行.map((p) => [p.id, 打.名(公海名打码(p.name, !!p.customer.pool), p.customerId)]));

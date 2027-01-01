@@ -14,7 +14,7 @@
  */
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 包库 } from "@/lib/pack-db";
-import { 读客户 } from "@/lib/pack-read";
+import { 读客户, 读项目 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 统计起算条件, 投入起算条件读 } from "@/lib/enterprise/stats-start";
 import { 算渠道统计, 项目算哪个渠道, type 统计用渠道, type 统计用项目, type 渠道统计 } from "@/packs/channels/lib/channel-stats";
@@ -55,7 +55,7 @@ export async function 名单落点(渠道ids: string[], 看的人?: { id: string
   if (!看的人 || !有规矩("渠道") || 渠道ids.length === 0) return null;
   const [列表里, 公海里] = await Promise.all([
     列表里的项目(看的人, 渠道项目条件(渠道ids, 起算)),
-    公海名单条件(看的人, 渠道项目条件(渠道ids, 起算)).then((where) => prisma.project.findMany({ where, select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
+    公海名单条件(看的人, 渠道项目条件(渠道ids, 起算)).then((where) => 读项目("渠道").project.findMany({ where, select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
   ]);
   return { 列表里, 公海里 };
 }
@@ -76,7 +76,7 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
   const 投入起算 = await 投入起算条件读();
   // 名单（11-11）：企业版带了是谁在看，再取一趟「这些里哪些在他的项目列表上」，界面上每个数点进去对得上、对不上说清差在哪
   const [行0, 落点, 全投入] = await Promise.all([
-    prisma.project.findMany({
+    读项目("渠道").project.findMany({
       where: 渠道项目条件(渠道ids, 起算),
       select: {
         id: true, signDate: true, createdAt: true, creatorId: true, ownerId: true, pooledAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, importBatch: true, importTodo: true,
@@ -190,7 +190,7 @@ export async function 读客户数们(限定: { deletedAt?: { not: null } } = {}
 export async function 读回收站用量(): Promise<{ 客户: Map<string, number>; 项目: Map<string, number> }> {
   const [客户, 项目] = await 看已删(() => Promise.all([
     读客户数们({ deletedAt: { not: null } }),
-    看全部(() => prisma.project.groupBy({ by: ["channelId"], where: { deletedAt: { not: null }, channelId: { not: null } }, _count: { _all: true } })),
+    看全部(() => 读项目("渠道").project.groupBy({ by: ["channelId"], where: { deletedAt: { not: null }, channelId: { not: null } }, _count: { _all: true } })),
   ]));
   return { 客户, 项目: new Map(项目.map((x) => [x.channelId!, x._count._all])) };
 }

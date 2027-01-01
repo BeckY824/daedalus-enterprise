@@ -16,7 +16,7 @@
  * 看不到那条沟通记录的人：话术里只给文字，不给来源录音（判定在调用方注入 可见，这里不碰登录态，便于测）
  */
 import { 包库带原始 } from "@/lib/pack-db";
-import { 读客户, 读沟通原文 } from "@/lib/pack-read";
+import { 读客户, 读沟通原文, 读人员, 读附件 } from "@/lib/pack-read";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
@@ -145,7 +145,7 @@ export async function 算进度(me: 谁, org: 组织 | null, 星: { id: string; 
 }
 
 async function 读录音(attachmentId: string) {
-  const a = await prisma.attachment.findFirst({ where: { id: attachmentId } });
+  const a = await 读附件("教练").attachment.findFirst({ where: { id: attachmentId } });
   if (!a?.followUpId || !是音频(a.mime)) return null;
   return a as typeof a & { followUpId: string };
 }
@@ -170,7 +170,7 @@ export async function 读按钮状态(me: 谁, org: 组织 | null, attachmentId:
   const a = await 读录音(attachmentId);
   if (!a || !(await 可见(attachmentId))) return null;
   const s = await prisma.entRecordingStar.findUnique({ where: { attachmentId } });
-  const 提名人 = s ? (await prisma.user.findUnique({ where: { id: s.nominatorId }, select: { name: true } }))?.name ?? null : null;
+  const 提名人 = s ? (await 读人员("教练").user.findUnique({ where: { id: s.nominatorId }, select: { name: true } }))?.name ?? null : null;
   const 删了 = !!s && (await 话术已删(s));
   const 状态 = 删了 ? null : ((s?.status as 加精状态 | undefined) ?? null);
   return {
@@ -321,10 +321,10 @@ export async function 查待确认(me: 谁, org: 组织 | null, 可见: 可见�
     const 进 = await 算进度(me, org, s);
     if (s.nominatorId !== me.id && !进.我能确认) continue;
     if (!(await 可见(s.attachmentId))) continue;
-    const a = await prisma.attachment.findFirst({ where: { id: s.attachmentId }, select: { name: true } });
+    const a = await 读附件("教练").attachment.findFirst({ where: { id: s.attachmentId }, select: { name: true } });
     const f = await 读沟通原文("教练").followUp.findFirst({ where: { id: s.followUpId }, select: { customerId: true } });
     const c = f?.customerId ? await 读客户("教练").customer.findUnique({ where: { id: f.customerId }, select: { name: true } }) : null;
-    const u = await prisma.user.findUnique({ where: { id: s.nominatorId }, select: { name: true } });
+    const u = await 读人员("教练").user.findUnique({ where: { id: s.nominatorId }, select: { name: true } });
     出.push({ id: s.id, attachmentId: s.attachmentId, 录音名: 文件名打码(a?.name ?? "录音"), 提名人: u?.name ?? "—", 理由: s.note, 提名于: s.updatedAt.toISOString(), 客户: c?.name ?? "—", 默认业务线: await 默认业务线(s.followUpId), 进度: 进, 能撤销: s.nominatorId === me.id || 是系统管理员(me, org), 本人提名: s.nominatorId === me.id });
   }
   return 出;

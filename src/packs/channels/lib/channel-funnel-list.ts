@@ -3,6 +3,7 @@
  * 只列看的人在项目列表或公海页里看得到的；两边都列不出的不给，也不说有几个。客户名露不露、打码照项目列表。
  */
 import { 包库 } from "@/lib/pack-db";
+import { 读项目 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户, 露客户 } from "@/lib/project/db";
@@ -37,7 +38,7 @@ export async function 读漏斗名单(me: { id: string }, 参: 漏斗名单参�
     if (p.名单 && p.channelId && ids.has(p.channelId) && t !== undefined && t >= 起 && t <= 止) 中.set(p.id, { 到达: t, 公海: p.名单 === "公海" });
   }
   // 能列谁上面已经按看的人定好了，这里只按这些 id 取名字
-  const 行 = await 看全部(() => 分段查([...中.keys()], (段) => prisma.project.findMany({ where: { id: { in: 段 } },
+  const 行 = await 看全部(() => 分段查([...中.keys()], (段) => 读项目("渠道").project.findMany({ where: { id: { in: 段 } },
     select: { id: true, name: true, phase: true, ownerId: true, pooledAt: true, customerId: true, customer: { select: { name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } } } },
   })));
   const 可见 = await 看得到的客户(行.map((p) => p.customerId));
