@@ -81,9 +81,8 @@ export async function 强退备货(tx: 事务, me: 人, projectId: string): Prom
   if (await 视图中跳过()) return null;
   return 系统写(() => 看全部(async () => {
     // 真发过货的：物流状态和单号说的是发出去的那批，不清
-    const p = (await 查真发过(tx, projectId))
-      ? await 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: projectId } })
-      : await 改项目("财务", tx, projectId, { logisticsStatus: null, trackingNo: null });
+    if (!(await 查真发过(tx, projectId))) await 改项目("财务", tx, projectId, { logisticsStatus: null, trackingNo: null });
+    const p = await 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: projectId } });
     if ((p.result && 是交付(p.result)) || !过了备货(p)) return null;
     await 退节点(tx, me, projectId, { phase: p.phase, node: 本套位置({ phase: p.phase, node: p.node, result: null }, 企业版字典).node }, 备货位, p.result);
     return p.customerId;

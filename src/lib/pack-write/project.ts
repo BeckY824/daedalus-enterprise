@@ -12,6 +12,7 @@ const 能写的格 = {
     "invoiced", "invoicedAmount", "invoicedAt", "invoicedById", "invoiceAmountOverride",
     "settleStatus", "settleAmount", "settleCurrency", "settleSource", "settleAt", "settleById", "settleConfirmedAt", "settleConfirmedById",
     "commissionOfflinePendingAt", "commissionOfflineSettledAt", "commissionOfflineSettledById",
+    "updatedAt", // 历史结算补写和撤回要保住原来的更新时刻
   ],
 } as const satisfies Record<string, readonly (keyof Prisma.ProjectUncheckedUpdateManyInput)[]>;
 type 能写的包 = keyof typeof 能写的格;
