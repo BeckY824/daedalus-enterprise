@@ -19,7 +19,7 @@ import { 发起项目移交 } from "@/app/(app)/projects/project-handover-action
 import { 审核通过交接, 审核驳回交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
-import { 放回公海, 删项目 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/project/db"; import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { 交接中的客户, 移交中的项目 } from "@/lib/biz-core/handover-db";
 import { 移交落点 } from "@/lib/biz-core/handover-object";
 import { 停用作废转让, 旧转让作废通知 } from "@/lib/enterprise/offboard-void";
