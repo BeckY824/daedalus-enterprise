@@ -360,10 +360,11 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/review/metrics.ts": { 处: 4, 因: "（1214A amtFix 多一处：外币回款先冲同币种合同，要判项目有没有这个币种的合同）回款：应收 = 合同金额 − 已回款，是回款口径不是展示金额；第二刀回款凭证上线后再议是否改按结算（B 单定：第一刀不接，需总控 / Even 确认）" },
   };
   const 直读行数 = (文: string) => 文.split("\n").filter((l) => 命中.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l)).length;
-  const 引唯一函数 = (文: string) => /from ["'](?:@\/lib\/project|\.)\/order-amount["']/.test(文);
+  const 本体 = new Set(["src/lib/project/order-amount.ts", "src/lib/project-core/order-amount.ts"]);
+  const 引唯一函数 = (文: string) => /from ["'](?:@\/lib\/project(?:-core)?|\.)\/order-amount["']/.test(文);
 
   it("读 contractAmount / 合计项目金额的文件：要么 import order-amount，要么在白名单（新增的不许悄悄自己取）", () => {
-    const 野 = 全.filter((x) => 命中.test(x.文) && !引唯一函数(x.文) && x.相对 !== "src/lib/project/order-amount.ts" && !(x.相对 in 白名单)).map((x) => x.相对);
+    const 野 = 全.filter((x) => 命中.test(x.文) && !引唯一函数(x.文) && !本体.has(x.相对) && !(x.相对 in 白名单)).map((x) => x.相对);
     expect(野, "新增文件直接读合同金额 / 项目金额做展示或合计：改走 lib/project/order-amount.ts，写入 / 非展示的才进白名单并写明理由").toEqual([]);
   });
   it("白名单不许发霉：名单里的文件都还在、还命中、还没接唯一函数（接上了就从名单删）", () => {
@@ -380,12 +381,12 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
   });
   it("已接文件也逐处登记：import 了唯一函数不等于整个放行——每个文件里仍直读 contractAmount / amount 的处数钉住，多一处就红（要写理由）", () => {
     const 实: Record<string, number> = {};
-    for (const x of 全) if (引唯一函数(x.文) && x.相对 !== "src/lib/project/order-amount.ts" && 直读行数(x.文) > 0) 实[x.相对] = 直读行数(x.文);
+    for (const x of 全) if (引唯一函数(x.文) && !本体.has(x.相对) && 直读行数(x.文) > 0) 实[x.相对] = 直读行数(x.文);
     expect(实).toEqual(Object.fromEntries(Object.entries(已接仍直读).map(([k, v]) => [k, v.处])));
     for (const [k, v] of Object.entries(已接仍直读)) expect(v.因.length, k).toBeGreaterThan(5);
   });
   it("已经走唯一函数的文件不许绕回：它们不再手写「合同金额优先」那套（contractAmount ?? / != null 取数）", () => {
-    const 已接 = 全.filter((x) => 引唯一函数(x.文) && x.相对 !== "src/lib/project/order-amount.ts");
+    const 已接 = 全.filter((x) => 引唯一函数(x.文) && !本体.has(x.相对));
     expect(已接.length).toBeGreaterThan(5);
     // 只看最典型的手写取法：`contractAmount != null ? … : …amount`；这些文件现在都没有
     const 手写 = 已接.filter((x) => /contractAmount\s*(!=|!==)\s*null\s*\?/.test(x.文)).map((x) => x.相对);
