@@ -114,9 +114,9 @@ export async function 建好再分(me: 我, 分配: 定好的分配, projectId: 
     // 市场成员按客户区域分（P-转-26）、客户没填区域时两条线都算：提示里说一句，建议补区域
     if (r.ok) return { 提示: `已按「${分配.名}」分给 ${r.接手人}${r.区域未填 ? `（${区域未填提示}）` : ""}`, 转走: true };
     // 只交原因本身：r.error 带着「这条新线索留在原处，可以手动指派」，和「已留在新线索待分配」一句里两种说法（11-21）
-    // 抛错可能发生在分完之后：项目已经不在我名下就别标待分配
+    // 抛错可能发生在分完之后：项目有负责人、且已经不是我，就别标待分配
     const 现 = await prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true } });
-    if (现 && 现.ownerId !== me.id) return { 提示: `已按「${分配.名}」分出去了`, 转走: true };
+    if (现?.ownerId && 现.ownerId !== me.id) return { 提示: `已按「${分配.名}」分出去了`, 转走: true };
     const 为什么 = 挑不到原因(r.error);
     await 标待分配(projectId, { org: await 读组织(), 名: 项目名, 谁建的: me.name, 为什么 });
     await 待分配停线索验证(projectId, me.id);
