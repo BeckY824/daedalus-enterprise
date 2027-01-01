@@ -1,7 +1,6 @@
 "use server";
 /**
  * 企业版线索分配的写操作（2026-10-24）：分配线索、设每人每月配额、看我分出去的线索、看本月分配情况。
- *
  * 生效条件 = 企业版() 且规则「线索分配和配额」开着（lib/enterprise/rules.ts），否则一律拒。
  * 企业版只用项目（10-26「线索也要去项目里面作为三阶段」）：分的是线索阶段的项目，传 projectId；老的 Lead 传 leadId，两条路配额、留痕一样。
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
@@ -85,9 +84,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 拼还原单, 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
 import {
   企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 查满额, 接手问题, 岗位问题, 管这条线的人, 能分配, 能设配额, 能设配额同线, 能改参与, 线索种类, 计不计数, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
-  认参与状态, 参与状态of, 是参与状态, type 参与状态, 不设配额key, 自动候选人们, 起算时刻key,
-  type 分出去的线索, type 线, type 候选人,
-} from "@/lib/enterprise/lead-assign";
+  认参与状态, 参与状态of, 是参与状态, type 参与状态, 不设配额key, 自动候选人们, 起算时刻key, type 分出去的线索, type 线, type 候选人, } from "@/lib/enterprise/lead-assign";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 定时分配令牌, 超时转令牌, 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";

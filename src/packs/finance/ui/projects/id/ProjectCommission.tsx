@@ -7,8 +7,8 @@
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useCardName } from "@/app/(app)/projects/[id]/card-names";
-import { 计数题 } from "@/app/(app)/projects/[id]/ProjectFold";
+import { useCardName } from "@/components/project/card-names";
+import { 计数题 } from "@/components/project/ProjectFold";
 import { Button, Card, Input, Modal, Space, Tag } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import { 金额重填话 } from "@/lib/disabled-why";

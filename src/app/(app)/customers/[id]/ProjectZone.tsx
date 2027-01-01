@@ -10,7 +10,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "antd";
 import { SchemeChip, WhyOff } from "@/components/SchemeC";
 import { FolderAddOutlined, LeftOutlined, RightOutlined } from "@/components/icons";
-import { FoldSplit, ProjectFold, 模块钮色 } from "../../projects/[id]/ProjectFold";
+import { FoldSplit, ProjectFold, 模块钮色 } from "@/components/project/ProjectFold";
 import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/ProjectDetail";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";

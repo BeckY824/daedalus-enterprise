@@ -23,7 +23,6 @@ import { 同事待分配随客户通知, type 留下的活, type 同事待分配
 import { 停用的同事 } from "@/lib/offboard-db";
 import { 换负责人, 还负责人 } from "@/lib/project-core/owner-write";
 import { 项目口 } from "@/packs/project-steps";
-
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask"; import { 名字打码器 } from "@/lib/enterprise/name-mask"; import type { 名字打码器 as 打码器 } from "@/lib/enterprise/name-mask";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -35,8 +34,7 @@ import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-con
 /**
  * 客户换了销售负责人，原负责人在他身上**没做完的活**跟着走（2026-10-02 排查 B3）：
  * 没完成的计划、待办，进行中的商机。原来不跟：客户转给李四以后，到点提醒、早报还发给张三，李四收不到。
- * 只动原负责人名下的——别的同事挂在这位客户上的活不碰；做完的、赢单丢单的是历史，不动。
- * 项目（团队版项目模式）不一样，见 跟着客户转的项目：团队版整体转；企业版见 带走一位（转客户连同事在推的一起带，P-转-07）。
+ * 只动原负责人名下的——别的同事挂在这位客户上的活不碰；做完的、赢单丢单的是历史，不动。；项目（团队版项目模式）不一样，见 跟着客户转的项目：团队版整体转；企业版见 带走一位（转客户连同事在推的一起带，P-转-07）。
  */
 export async function 带走没做完的(换: { customerId: string; 旧: string }[], 新: string, 操作人?: string): Promise<带走数> {
   return (await 带走并记下(换, 新, 操作人)).数;

@@ -3,7 +3,6 @@
  *
  * 和 tools.ts 的 proposeTool 同一个分寸：工具只按名字找到那一条、算好落点、往 ctx.proposals 里放一张卡，
  * 一个字都不写库。人在卡上确认后才由 dashboard/apply.ts → agent/apply-project.ts 转给页面上同一个 server action。
- *
  * 找人找项目都走带团队范围的 prisma（看不到的找不到）；公海里同事客户的项目不露客户名（和 list_projects 一个规矩）。
  * 找到不止一个不猜：全放进 候选，人在卡上挑。
  */

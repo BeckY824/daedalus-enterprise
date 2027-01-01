@@ -9,8 +9,8 @@ import { 查重提示 } from "@/lib/enterprise/contact-format";
 import { 退回公海提示 } from "@/lib/project-core/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";
 import type { 查号码结果 } from "../../customers/number-actions";
-import RescueKey from "../../customers/RescueKey";
-import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
+import RescueKey from "@/components/customer/RescueKey";
+import RestoreInvalidKey from "@/components/customer/RestoreInvalidKey";
 import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import type { 表单态 } from "./new-form-state";
 

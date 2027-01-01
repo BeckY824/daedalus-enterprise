@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { 计数题 } from "./ProjectFold";
+import { 计数题 } from "@/components/project/ProjectFold";
 import { useRouter } from "next/navigation";
 import { Button, Card, Select } from "antd";
 import AttachmentsPanel from "@/components/AttachmentsPanel";

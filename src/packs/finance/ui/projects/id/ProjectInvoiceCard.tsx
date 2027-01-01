@@ -25,9 +25,9 @@ import { 发票号码提示, 发票号码软提示, 发票号码要填话, 整�
 import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 原因其他设定, 改金额字, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/project/proof-card";
 import { 发票作废原因选项, 发票改金额原因选项 } from "@/lib/project-core/proof-card";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
-import { useCardName } from "@/app/(app)/projects/[id]/card-names";
+import { useCardName } from "@/components/project/card-names";
 import { useInvoiceOcr, OcrBar, 格子 } from "@/packs/finance/ui/projects/id/InvoiceOcr";
-import { 计数题 } from "@/app/(app)/projects/[id]/ProjectFold";
+import { 计数题 } from "@/components/project/ProjectFold";
 import { ProofFiles, 按扩展认 } from "@/packs/finance/ui/projects/id/ProofFiles";
 import { 超限说明 } from "@/lib/attachment-rules";
 import { 凭证不收说明 } from "@/lib/project/proof-card";

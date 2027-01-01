@@ -752,7 +752,7 @@ it("只读（没权限）：连体只剩右半那颗收起钮，照样能收起�
   } finally { await page.close(); }
 });
 
-/* 11-12 用户：客户详情三栏的叫法——左栏客户的、中栏待办是客户全部 / 卡点是当前项目、右栏都带「项目」（src/app/(app)/projects/[id]/card-names.tsx） */
+/* 11-12 用户：客户详情三栏的叫法——左栏客户的、中栏待办是客户全部 / 卡点是当前项目、右栏都带「项目」（src/components/project/card-names.tsx） */
 it("客户详情三栏叫法：左栏客户资料 / 客户联系人 / 关联组织；中栏待办、当前卡点、沟通记录不改；右栏卡名都带「项目」", async () => {
   const { page, errors } = await 开(1366);
   try {

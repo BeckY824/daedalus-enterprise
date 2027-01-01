@@ -26,7 +26,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';import InviteInbox from '@/app/(app)/projects/InviteInbox';import RepeatCards from '@/app/(app)/projects/attach/RepeatCards';
-    import {Card} from 'antd';import {ProjectFold} from '@/app/(app)/projects/[id]/ProjectFold';import NextStepFocus from '@/app/(app)/projects/[id]/NextStepFocus';
+    import {Card} from 'antd';import {ProjectFold} from '@/components/project/ProjectFold';import NextStepFocus from '@/app/(app)/projects/[id]/NextStepFocus';
     const 项目=(开,有)=><><div style={{height:1500}}/><ProjectFold 名="资料" 默认开={开}><Card title="资料">{有&&<div data-focus="next"><span><NextStepFocus/>下一步</span><span className="proj-next">{'约客户看样并确认报价'.repeat(6)}</span></div>}</Card></ProjectFold><div style={{height:900}}/></>;
     const 老='2020-01-01T00:00:00.000Z';
     const 计划=(id,ownerId)=>({id,subject:'回访'+id,plannedAt:老,plannedHasTime:true,method:'电话沟通',updatedAt:老,customerId:'c'+id,customerName:'客户'+id,ownerId,ownerName:ownerId});

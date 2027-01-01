@@ -46,7 +46,6 @@ import { 到卡, 提成落点 } from "@/lib/project/proof-card"; import { type �
   type 提成比例, type 三套提成比例, type 分配, type 提成卡, type 按人提成比例, type 按人提成提交, type 单设比例, type 三套提成提交,
 } from "@/packs/finance/lib/commission";
 import type { 包库型 } from "@/lib/pack-db";
-
 type 谁 = { id: string; role: string; name?: string };
 type 错 = { ok: false; error: string };
 const 没开企业版: 错 = { ok: false, error: "提成是企业版的功能" };

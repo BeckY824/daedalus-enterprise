@@ -2,8 +2,8 @@
 
 import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import { useState } from "react";
-import { useCardName } from "@/app/(app)/projects/[id]/card-names";
-import { 计数题 } from "@/app/(app)/projects/[id]/ProjectFold";
+import { useCardName } from "@/components/project/card-names";
+import { 计数题 } from "@/components/project/ProjectFold";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Select, Space } from "antd";
 import { useFormDraft } from "@/components/FormDraft";

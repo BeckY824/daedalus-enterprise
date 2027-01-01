@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { 教练发起标签 } from "@/packs/coach/lib/coach-topic";
 import { 发起标 } from "@/packs/coach/ui/projects/id/CoachTopics";
-import { 客户详情待办 } from "@/app/(app)/projects/[id]/card-names";
+import { 客户详情待办 } from "@/components/project/card-names";
 
 const 读 = (p: string) => fs.readFileSync(p, "utf8");
 const 页 = "src/app/(app)/customers/[id]";
