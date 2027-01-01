@@ -25,16 +25,21 @@ import type { Proposal } from "@/lib/agent/proposals";
 const 现在 = 1_700_020_000_000;
 const 号 = "ou_me";
 const 话 = "客户说下周再看样品";
-let 我 = "", 客户 = "", 另客户 = "", 项目 = "", 序 = 0, 写不成 = false;
+let 我 = "", 客户 = "", 另客户 = "", 项目 = "", 序 = 0, 写不成 = false, 撤不成 = false, 过了 = 0;
 const 更新们: unknown[] = [];
 const 依赖: 回调依赖 = {
-  现在: () => 现在,
+  现在: () => 现在 + 过了,
   更新卡: async (_号, 卡) => { 更新们.push(卡); },
   写卡: async (_u, c) => {
     if (写不成) return { ok: false as const, error: "撞了" };
     if (c.kind !== "add_followup") return { ok: true as const, message: "已记" };
-    const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: 话, status: "已完成", customerId: (c as { customerId: string }).customerId, ownerId: 我 } });
+    const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: 话, status: "已完成", customerId: (c as { customerId: string }).customerId, ownerId: 我, createdAt: new Date(现在) } });
     return { ok: true as const, message: "已记", 撤销: { kind: "add_followup" as const, customerId: 客户, id: f.id } };
+  },
+  撤销: async (_u, f) => {
+    if (撤不成) return { ok: false as const, error: "已被改过" };
+    await prisma.followUp.update({ where: { id: f.id }, data: { deletedAt: new Date(现在) } });
+    return { ok: true as const };
   },
 };
 
@@ -64,6 +69,8 @@ beforeEach(async () => {
   开关.set("ai-card-trace", true);
   更新们.length = 0;
   写不成 = false;
+  撤不成 = false;
+  过了 = 0;
   我 = (await prisma.user.create({ data: { email: "me", name: "编的销售", title: "销售", role: "SALES", password: "x", feishuOpenId: 号 } })).id;
   await prisma.entMember.create({ data: { userId: 我, bizRole: "sales" } });
   const 建 = async (name: string) => {
@@ -142,5 +149,62 @@ describe("飞书确认卡留底", () => {
     const t = await 行们();
     expect(t).toHaveLength(1);
     expect(t[0]).toMatchObject({ kind: "add_plan", result: "确认", changed: "" });
+  });
+
+  const 记了 = async () => {
+    const 行 = await 草稿行("选人");
+    await 点(行.消息号, "pick", 0);
+    return 行;
+  };
+  const 跟进撤了没 = async (id: string) => {
+    const { followUpId } = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
+    return (await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).status === "discarded";
+  };
+
+  it("确认后撤销成功：只有那条沟通改记撤销，同一张卡上的待办仍是确认；点两次只记一次", async () => {
+    const 行 = await 记了();
+    await prisma.entAiCardTrace.create({ data: { userId: 我, cardNo: `飞书:${行.id}:todo`, kind: "add_plan", card: "{}", result: "确认" } });
+    await 点(行.消息号, "undo");
+    expect(await 跟进撤了没(行.id)).toBe(true);
+    const 看 = async () => (await prisma.entAiCardTrace.findMany({ orderBy: { kind: "asc" } })).map((t) => [t.kind, t.result, t.decidedAt?.getTime()]);
+    const 一次 = await 看();
+    expect(一次).toEqual([["add_followup", "撤销", 现在], ["add_plan", "确认", undefined]]);
+    vi.setSystemTime(现在 + 1000);
+    await 点(行.消息号, "undo");
+    expect(await 看()).toEqual(一次);
+  });
+
+  it("撤销没成功（已被改过、过了时限）：留底不动", async () => {
+    const 行 = await 记了();
+    撤不成 = true;
+    await 点(行.消息号, "undo");
+    撤不成 = false;
+    过了 = 11 * 60_000;
+    await 点(行.消息号, "undo");
+    expect(await 跟进撤了没(行.id)).toBe(false);
+    expect((await 行们()).map((t) => t.result)).toEqual(["确认"]);
+  });
+
+  it("撤销时开关关着：留底一行不改", async () => {
+    const 行 = await 记了();
+    开关.clear();
+    await 点(行.消息号, "undo");
+    expect(await 跟进撤了没(行.id)).toBe(true);
+    expect((await 行们()).map((t) => t.result)).toEqual(["确认"]);
+  });
+
+  it("留底写失败：撤销照常成功", async () => {
+    const 行 = await 记了();
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER t1830_noupd BEFORE UPDATE ON "EntAiCardTrace" BEGIN SELECT RAISE(ABORT, 'no'); END`);
+    const 错 = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await 点(行.消息号, "undo");
+      expect(await 跟进撤了没(行.id)).toBe(true);
+      expect((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).status).toBe("discarded");
+      expect((await 行们()).map((t) => t.result)).toEqual(["确认"]);
+    } finally {
+      错.mockRestore();
+      await prisma.$executeRawUnsafe(`DROP TRIGGER t1830_noupd`);
+    }
   });
 });

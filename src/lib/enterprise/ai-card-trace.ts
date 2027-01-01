@@ -133,3 +133,14 @@ export async function 记撤销(userId: string, 卡号们: string[]): Promise<vo
     记错("记撤销", e);
   }
 }
+
+/** 只知道卡号开头（飞书卡是「飞书:入站id:」）时：那一种里已确认的记撤销 */
+export async function 记撤销按前缀(userId: string, 前缀: string, kind: string): Promise<void> {
+  if (!新功能开着(出卡留底功能键)) return;
+  try {
+    const 行 = await 旁路().entAiCardTrace.findMany({ where: { userId, kind, cardNo: { startsWith: 前缀 }, result: "确认" }, select: { cardNo: true } });
+    await 记撤销(userId, 行.map((x) => x.cardNo));
+  } catch (e) {
+    记错("记撤销按前缀", e);
+  }
+}
