@@ -62,7 +62,6 @@
 .nr-fill { width: 100%; }
 :root:root .nr-seg .ant-segmented-item-label { display: flex; align-items: center; justify-content: center; min-height: 44px; }
 :root:root .nr-check { min-height: 44px; align-items: center; }
-:root:root .nr-pick { width: 100%; min-height: 44px; }
 :root:root .rec-holder-line { --field-k: 6.5em; }
 .imp-page { max-width: 640px; }
 .imp-block { display: grid; gap: 12px; padding: 16px 20px; }
