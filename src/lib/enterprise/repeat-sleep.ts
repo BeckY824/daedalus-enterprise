@@ -26,7 +26,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";
+import { 重复咨询转出 } from "@/lib/biz-core/assign-enroll";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/biz-core/org";
 import { notify } from "./notify";

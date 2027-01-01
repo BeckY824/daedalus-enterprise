@@ -82,6 +82,13 @@ export async function register() {
   } catch (e) {
     console.error("[超时回收] 启动时没接上", e);
   }
+  // 系统分配动作「加载即登记」（T-1798）：夜扫和每分钟那一遍经 biz-core/assign-enroll.ts 调，要在起钟之前；失败不挡启动，用到时抛错
+  try {
+    await import("./app/(app)/leads/assign-actions");
+    await import("./app/(app)/customers/pool-actions");
+  } catch (e) {
+    console.error("[分配动作] 启动时没接上", e);
+  }
   // 待认领两个沟通起点 + 导入回填两个起点（共四个键）存在 Setting（12-05 起不写死在代码里）：待认领条件 是同步取用的 where，每个进程启动先把设置读进来（读设置时会顺手换上，见 lib/settings.ts）
   // 读失败再重试一次（只一次、不循环），仍失败才记日志：读不到期间待认领项目不算待认领、计入持有 / 在跟，可能有人超持有上限、卡着项目计入回复超时起算
   const 预读起点 = async () => {
