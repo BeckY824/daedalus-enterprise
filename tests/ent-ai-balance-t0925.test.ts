@@ -19,7 +19,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { chatJSON, chatTextStream, testLlm } from "@/lib/llm";
 import { 企业通道 } from "@/lib/research/ent-channel";
 import { AI整理名片 } from "@/lib/card-scan/server/ai-call";
-import { 认余额不足, 记AI恢复, 静默毫秒, AI停用话 } from "@/lib/enterprise/ai-balance";
+import { 认余额不足, 记AI恢复, 静默毫秒, AI停用话 } from "@/lib/ai-balance";
 
 const 账户 = { baseUrl: "https://relay.example.com/v1", apiKey: "test-key", model: "m" };
 const 正文 = '{"error":{"code":"insufficient_user_quota","message":"credit insufficient balance: balance=12 required=34"}}';

@@ -8,7 +8,7 @@
  * 名片文字只在这次请求里：不落盘、不打日志（出错只记状态码）。
  */
 import { 读网关配置 } from "@/lib/gateway";
-import { 认余额不足, 记AI恢复 } from "@/lib/enterprise/ai-balance";
+import { 认余额不足, 记AI恢复 } from "@/lib/ai-balance";
 import { 有规矩 } from "@/lib/house-rules";
 import { 记调用, 记输入字符 } from "@/lib/ai-call-log";
 import { getLlmConfig, type LlmConfig } from "@/lib/llm-config";

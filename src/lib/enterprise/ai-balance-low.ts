@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果
 import { invalidateSettingsCache } from "@/lib/settings";
 import { getLlmConfig } from "@/lib/llm-config";
 import { recordAudit } from "@/lib/audit";
-import { 断供键, 能管设置的人 } from "./ai-balance";
+import { 断供键, 能管设置的人 } from "@/lib/ai-balance";
 import { AI页签名 } from "@/lib/ai-tab-name";
 
 export const 余额提醒键 = "aiBalanceLow";
