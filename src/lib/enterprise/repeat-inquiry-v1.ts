@@ -243,7 +243,7 @@ export async function 记撞号确认(hitId: string, userId: string, 是重复�
 const 重复提交窗口分钟 = 10;
 /** 判重用录入人 id（同名两人不误判）：存在 EntRepeatEntry（结构化），沟通正文只写姓名行，不带 id（时间线、导出、AI 读沟通都会露出正文） */
 
-export type 活跃支入参 = { /** T-1629：渠道来访要记的入口和判分支时的状态 */ 来访?: { entry: string; state: string; stuck: boolean }; 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date; 号码?: string | null };
+export type 活跃支入参 = { /** T-1629：渠道来访要记的入口和判分支时的状态 */ 来访?: { entry: string; state: 客户状态; stuck: boolean }; 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date; 号码?: string | null };
 
 /** 查重键的子密钥：服务端密钥派生，域前缀和其它子密钥隔离（号码空间小，不加密钥的哈希能被穷举反查） */
 const 查重键密钥 = () => `dedup-off-key:${readSecretStrict()}`;

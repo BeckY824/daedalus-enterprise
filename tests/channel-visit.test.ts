@@ -220,6 +220,24 @@ describe("记来访：手工建档撞到别人的客户", () => {
     expect(行).toHaveLength(0);
   });
 
+  it("客户已经在公海，另一渠道再带来：不走协同，来访记「公海」；重复咨询入口也一样", async () => {
+    const f = await 现场();
+    await 活跃着();
+    const 另 = await prisma.channel.create({ data: { name: "另一展会", channelOwnerId: f.总管.id } });
+    await prisma.contact.create({ data: { name: "编的人", phone: "13800000001", customerId: f.客户.id } });
+    await prisma.customerPool.create({ data: { customerId: f.客户.id, reason: "手动", userId: f.负责人.id } });
+    const 号 = 验号码("手机号", "13800000001");
+    if (!号.ok) throw new Error(号.提示);
+    const r = await 以谁的身份(f.市场.id, () => 同号再次录入(f.市场, 号, { 入口: "手工建档", 渠道id: 另.id }));
+    expect(r).toMatchObject({ 走: false, 原因: "在公海" });
+    const 记 = [["公海", f.总管.id, false]];
+    expect((await 来访们()).map((x) => [x.state, x.channelOwnerId, x.stuck])).toEqual(记);
+    await prisma.entChannelVisit.deleteMany();
+    const 走 = await 以谁的身份(f.市场.id, () => 走重复咨询分支(f.市场, f.客户.id, "手工建档", 钟, 规整材料({ 渠道: 另.name })));
+    expect(走).toMatchObject({ 走了: "公海支" });
+    expect((await 来访们()).map((x) => [x.state, x.channelOwnerId, x.stuck])).toEqual(记);
+  });
+
   it("二次新建已批准：老客户上不记来访", async () => {
     const { r, 行 } = await 撞({ 删项目: true, 批准: true });
     expect(r).toMatchObject({ 走: false, 原因: "二次新建已批准" });

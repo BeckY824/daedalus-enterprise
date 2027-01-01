@@ -28,12 +28,18 @@ const 历任放行 = new Set(["create", "updateMany"]);
 /** 离职交接改渠道负责人时记历任（T-1629）：段里只放行渠道历任表的新建和关旧段，别的表照拒。只给装配层的历任口用 */
 export const 记历任段 = <T>(fn: () => PromiseLike<T>): Promise<T> => 历任段.run(true, async () => await fn());
 
+const 删来访段 = new AsyncLocalStorage<true>();
+
+/** 撤销导入把客户彻底删掉时，来访跟着删（T-1629，留着就是没主的行）：段里只放行渠道来访表的 deleteMany。只给装配层的来访口用 */
+export const 删来访放行 = <T>(fn: () => PromiseLike<T>): Promise<T> => 删来访段.run(true, async () => await fn());
+
 /** 这一下写的是停用包自己的表：回要报的话；读、别的表、没有包停用都回 undefined。model 是 Prisma 模型名（首字母大写） */
 export function 停用挡(model: string, operation: string): string | undefined {
   const 停着 = 停着的();
   if (!停着.size || !写操作.has(operation)) return;
   if (归属段.getStore() && 段里放行.has(operation)) return;
   if (历任段.getStore() && model === "EntChannelTenure" && 历任放行.has(operation)) return;
+  if (删来访段.getStore() && model === "EntChannelVisit" && operation === "deleteMany") return;
   const 表 = model[0].toLowerCase() + model.slice(1);
   for (const 包 of 停着) if (停用表(包).includes(表)) return 停用话(包);
 }

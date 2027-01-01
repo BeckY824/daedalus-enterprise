@@ -7,6 +7,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段写 } from "@/lib/sql-chunk";
+import { 搬归属 } from "@/lib/packs-paused";
 import { 看已删 } from "./soft-delete-core";
 import { 异议可提, 异议待裁定, 异议待手工退回 } from "./objection-core";
 import { 撞键来访 } from "./merge-visit-clash";
@@ -79,7 +80,7 @@ export async function 项目附属改客户(tx: Tx, projectId: string, 从: stri
       await 分段写(任务们, (段) => tx.task.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
       await 分段写(待办们, (段) => tx.entRepeatTodo.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
       await 分段写(异议们, (段) => tx.entTransferObjection.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
-      await 分段写(来访们, (段) => tx.entChannelVisit.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
+      await 分段写(来访们, (段) => 搬归属(() => tx.entChannelVisit.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data })));
       return { 沟通们, 卡点们, 凭证们, 计划们, 任务们, 待办们, 异议们 };
     }),
   );

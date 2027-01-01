@@ -3,10 +3,14 @@
  * 规则全文见回给 Even 的《撞单渠道归属和奖励》第一、二部分（判归属）；渠道运营换人（第三部分）在 credit-tenure.ts，经 判归属到人 接上。
  * 时刻一律是毫秒数。
  */
+import type { 客户状态 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 判运营, type 任期 } from "./credit-tenure";
 
 /** 这次来的那一刻，客户（归属方那一位）是什么状态 */
-export type 当时状态 = "新客户" | "在公海" | "活跃" | "沉睡" | "即将回收";
+export type 当时状态 = 客户状态 | "新客户";
+const 状态们: Record<当时状态, true> = { 新客户: true, 活跃: true, 沉睡: true, 即将回收: true, 公海: true };
+/** 库里的字认成状态；认不出的当「活跃」：不算带回，不多发奖 */
+export const 认状态 = (字: string): 当时状态 => (Object.hasOwn(状态们, 字) ? (字 as 当时状态) : "活跃");
 
 export type 渠道来访 = {
   id: string;
@@ -91,7 +95,7 @@ export function 判归属(事: 归属事实): 归属结果 {
       进过 = 时刻;
       continue;
     }
-    const 带回 = B.状态 === "在公海" || ((B.状态 === "沉睡" || B.状态 === "即将回收") && !B.收不回来);
+    const 带回 = B.状态 === "公海" || ((B.状态 === "沉睡" || B.状态 === "即将回收") && !B.收不回来);
     if (带回) {
       const A: 渠道来访 | null = 本轮 ?? 上轮;
       // 同一位客户只记一次贡献奖

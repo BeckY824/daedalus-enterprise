@@ -129,7 +129,7 @@ export async function 只记来访(byUserId: string, customerId: string, 入口:
   try {
     const 状态 = 交到?.state ?? await 客户当前状态(customerId, 现在);
     // 交到人手里的（出口 C 建了线索、补记）不算没推出去
-    await 看全部(() => prisma.$transaction((tx) => 来访口.记来访(tx, { customerId, 渠道, at: 现在, byUserId, entry: 入口, state: 状态, stuck: !交到 && 状态 !== "活跃", projectId: 交到?.projectId, followUpId: 交到?.followUpId })));
+    await 看全部(() => prisma.$transaction((tx) => 来访口.记来访(tx, { customerId, 渠道, at: 现在, byUserId, entry: 入口, state: 状态, stuck: !交到 && 状态 !== "活跃" && 状态 !== "公海", projectId: 交到?.projectId, followUpId: 交到?.followUpId })));
   } catch (e) {
     console.error("[重复咨询] 记渠道来访出错（不挡主流程）", (e as { code?: string })?.code ?? "未知错误");
   }
@@ -190,6 +190,8 @@ export async function 走重复咨询分支(我: { id: string; name: string }, c
 
 async function 按状态走(我: { id: string; name: string }, customerId: string, 入口: string, 现在: Date = new Date(), 材料: 咨询材料 = {}): Promise<走分支结果> {
   const 状态 = await 客户当前状态(customerId, 现在);
+  // 公海里的客户被另一个渠道再带来也记一次来访，归属要看它（T-1629）
+  if (状态 === "公海") await 只记来访(我.id, customerId, 入口, 现在, 材料.渠道);
   if (状态 === "公海") return { 状态, 走了: "公海支", 提示: "客户已在公海：按公海领取 / 分配走，你这次录入就是新项目的创建人", 已推: false };
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true } }));
   if (!c) return { 状态, 走了: "活跃支", 提示: "客户已经不在了，刷新看看", 已推: false };

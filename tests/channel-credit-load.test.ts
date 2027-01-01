@@ -54,7 +54,7 @@ describe("归属名单取数", () => {
   it("没成交、有两个渠道来访：只出贡献奖、小额奖", async () => {
     const a = await 渠道("编造渠道甲", "甲"), b = await 渠道("编造渠道乙", "乙"), c = await 渠道("编造渠道丙", "丙");
     const k = await 客户(a);
-    await 来访(k.id, b, 10, { state: "在公海" });
+    await 来访(k.id, b, 10, { state: "公海" });
     await 来访(k.id, c, 20, { diffPhone: true, mergedAt: 天(21) });
     expect(await 摘()).toEqual(["小额奖:丙", "贡献奖:甲"]);
     expect((await 取()).every((r) => r.projectId === null && r.金额 === null)).toBe(true);
@@ -63,7 +63,7 @@ describe("归属名单取数", () => {
   it("一位客户成交两单：渠道提成两行，贡献奖一行", async () => {
     const a = await 渠道("编造渠道甲", "甲"), b = await 渠道("编造渠道乙", "乙");
     const k = await 客户(a);
-    await 来访(k.id, b, 10, { state: "在公海" });
+    await 来访(k.id, b, 10, { state: "公海" });
     const p1 = await 成交(k.id, 20, 1000), p2 = await 成交(k.id, 30, 2000);
     const 行 = await 取();
     const 提 = 行.filter((r) => r.种类 === "渠道提成");

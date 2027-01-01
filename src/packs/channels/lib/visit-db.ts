@@ -1,5 +1,6 @@
 /** 渠道来访（T-1629 丁）：老客户再来时记下渠道和当时的渠道负责人。只记数据，不给人看 */
 import type { Prisma } from "@/generated/prisma";
+import type { 当时状态 } from "./credit-core";
 
 /** 同一录入人、同一客户、同一渠道在这段时间里再交一次算重复提交（同重复咨询的 10 分钟窗口） */
 const 重复窗口毫秒 = 10 * 60_000;
@@ -13,7 +14,7 @@ export type 来访料 = {
   at: Date;
   byUserId: string;
   entry: string;
-  state: string;
+  state: 当时状态;
   stuck?: boolean;
   releaseLogId?: string | null;
 };

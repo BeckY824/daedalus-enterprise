@@ -120,7 +120,7 @@ async function 找目标(号: 验好的号) {
     if (!ids.length) return { 走: false as const, 原因: "没撞号" };
     const 首条 = await 首条撞的(prisma, ids);
     if (!首条) return { 走: false as const, 原因: "没撞号" };
-    if (首条.pool) return { 走: false as const, 原因: "在公海" };
+    if (首条.pool) return { 走: false as const, 原因: "在公海", 公海客户: 首条.id };
     if (!首条.salesOwnerId) return { 走: false as const, 原因: "没有负责人" };
     const 负责人 = await prisma.user.findUnique({ where: { id: 首条.salesOwnerId }, select: { id: true, name: true, email: true, active: true } });
     if (!负责人 || 负责人.email === 无负责人占位邮箱) return { 走: false as const, 原因: "负责人是占位账号" };
@@ -222,6 +222,11 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   if (没设业务角色(组织, 我.id) || 只看的人(组织, 我.id)) return { 走: false, 原因: "没设业务角色或只看某人" };
   const 找 = await 找目标(号);
   const 目标 = 找.走 ? 找 : 找.停用;
+  // 公海里的客户不走协同，渠道来访照记（T-1629）
+  if (!找.走 && 找.公海客户) {
+    const { 只记来访 } = await import("./repeat-inquiry-v1-run");
+    await 只记来访(我.id, 找.公海客户, 录入.入口, new Date(), await 这次来源(prisma, 录入));
+  }
   if (!目标) return { 走: false, 原因: 找.走 ? "" : 找.原因 };
   let { 首条, 负责人名, 项目 } = 目标;
   const { 待分配 } = 目标;

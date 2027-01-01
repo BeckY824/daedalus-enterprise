@@ -12,7 +12,7 @@ import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 订单展示金额, 计入别币, 结算金额列 } from "@/lib/project/order-amount";
 import { 订单落段, 老订单落段, 算哪天 } from "@/lib/project/sign-date";
-import { 判归属到人, type 当时状态, type 渠道来访, type 归属事实 } from "./credit-core";
+import { 判归属到人, 认状态, type 渠道来访, type 归属事实 } from "./credit-core";
 import { 读历任 } from "./tenure-db";
 
 export type 名单行 = {
@@ -102,7 +102,7 @@ export async function 取归属名单(入: { 看的人: { id: string }; 客户id
       if (!认得.has(v.channelId)) continue;
       访渠道.set(v.id, v.channelId);
       if (v.releaseLogId) 释放访.set(v.releaseLogId, v.id);
-      来访.push({ id: v.id, 时刻: v.at.getTime(), 负责人Id: v.channelOwnerId, 状态: v.state as 当时状态, 收不回来: v.stuck, 不同号码: v.diffPhone, 合并核实时刻: v.mergedAt?.getTime() ?? null });
+      来访.push({ id: v.id, 时刻: v.at.getTime(), 负责人Id: v.channelOwnerId, 状态: 认状态(v.state), 收不回来: v.stuck, 不同号码: v.diffPhone, 合并核实时刻: v.mergedAt?.getTime() ?? null });
     }
     const 基: Omit<归属事实, "成交时刻"> = {
       来访,

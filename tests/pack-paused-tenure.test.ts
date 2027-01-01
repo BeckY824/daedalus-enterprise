@@ -12,6 +12,8 @@ import { 搬归属, 记历任段 } from "@/lib/packs-paused";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 离职转给接手人 } from "@/lib/offboard-move";
 import { 停用记离职 } from "@/lib/enterprise/tenure-db";
+import { 来访口 } from "@/packs/channel-visit-steps";
+import { 项目附属改客户 } from "@/lib/enterprise/project-attached";
 import { resetDb } from "./reset";
 
 const 时 = new Date(1_700_020_000_000);
@@ -60,5 +62,33 @@ describe("渠道停了", () => {
     await expect(记历任段(() => prisma.channel.updateMany({ where: { id: 渠 }, data: { channelOwnerId: 乙 } }))).rejects.toThrow(话);
     await expect(记历任段(() => prisma.entChannelTenure.deleteMany({ where: { channelId: 渠 } }))).rejects.toThrow(话);
     expect(await prisma.entChannelTenure.count()).toBe(1);
+  });
+
+  const 来访行 = async (customerId: string, projectId?: string) => {
+    vi.stubEnv("CRM_PACKS_PAUSED", "");
+    await prisma.entChannelVisit.create({ data: { customerId, projectId, channelId: 渠, channelOwnerId: 甲, at: 时, byUserId: 管, entry: "导入", state: "新客户" } });
+    vi.stubEnv("CRM_PACKS_PAUSED", "渠道");
+  };
+  const 客 = async (name: string) => (await prisma.customer.create({ data: { name, phone: "", salesOwnerId: 甲 } })).id;
+
+  it("来访：停着不记新的、不带累建客户；撤销导入照删；别的路新建和删都拒", async () => {
+    const id = await prisma.$transaction(async (tx) => {
+      const c = await tx.customer.create({ data: { name: "编的客户", phone: "", salesOwnerId: 甲 } });
+      await 来访口.记来访(tx, { customerId: c.id, 渠道: 渠, at: 时, byUserId: 管, entry: "导入", state: "新客户" });
+      return c.id;
+    });
+    expect(await prisma.entChannelVisit.count()).toBe(0);
+    await 来访行(id);
+    await expect(prisma.entChannelVisit.deleteMany({ where: { customerId: id } })).rejects.toThrow(话);
+    await expect(prisma.entChannelVisit.create({ data: { customerId: id, channelId: 渠, at: 时, byUserId: 管, entry: "x", state: "活跃" } })).rejects.toThrow(话);
+    expect(await prisma.$transaction((tx) => 来访口.删来访(tx, [id]))).toEqual({ count: 1 });
+  });
+
+  it("有来访的项目换客户：成功，来访跟着走", async () => {
+    const [从, 到] = [await 客("编的客户甲"), await 客("编的客户乙")];
+    const p = await prisma.project.create({ data: { name: "编的项目", customerId: 从, ownerId: 甲, creatorId: 甲, phase: "线索", node: "潜客培育" } });
+    await 来访行(从, p.id);
+    await prisma.$transaction((tx) => 项目附属改客户(tx, p.id, 从, 到));
+    expect((await prisma.entChannelVisit.findMany()).map((v) => v.customerId)).toEqual([到]);
   });
 });
