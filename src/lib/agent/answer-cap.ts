@@ -91,7 +91,7 @@ function 找断(轮: readonly 问答[], 到: number): number {
 }
 
 /** 这次接着写的是哪一答（断），和一路接过来的各轮（链，从最早那句要求到 断）。不是接着写 = null */
-function 找接写链(轮: readonly 问答[], 问: string): { 断: number; 链: number[] } | null {
+export function 找接写链(轮: readonly 问答[], 问: string): { 断: number; 链: number[] } | null {
   if (!要接着写(问)) return null;
   const 断 = 找断(轮, 轮.length - 1);
   if (断 < 0 || (断 < 轮.length - 1 && !说了写(问))) return null;

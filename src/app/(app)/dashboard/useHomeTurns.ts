@@ -9,7 +9,7 @@ import { dequeueTurn, 首页屏, useThread, 设落库参数, type Turn } from "@
 import { 载入历史, 末个同名, type AgentAnswer, type 历史消息 } from "@/lib/thread-history";
 import { useAiOutOfCredits } from "@/components/AiCost";
 import { Esc归别人 } from "@/lib/esc";
-import { 挑上文轮 } from "@/lib/agent/answer-cap";
+import { 挑带上文 } from "@/lib/agent/carry-turns";
 import { 落盘, 订阅落库 } from "./save-turns";
 
 /**
@@ -76,7 +76,7 @@ export function useHomeTurns({ 会话, scope, model, 模式, 上下文提示, �
    * 把这一问之前已经答完的几轮带上去，模型才接得住「他」「那个」「再约一下」。
    *
    * 还在流的不带：文本是半截的，喂回去只会让它照着半截往下编。停下的带上，开头写明是停掉的半截（T-1219）。
-   * 条数和长度这里先收一道，服务端还会再收一道——上下文是要按 token 付钱的，
+   * 条数和长度这里先收一道（lib/agent/carry-turns.ts），服务端还会再收一道——上下文是要按 token 付钱的，
    * 而且它会原样进 prompt，两边都不能只信对方。
    */
   function 收集上下文(到: string, 问: string): { q: string; a: string }[] {
@@ -87,12 +87,12 @@ export function useHomeTurns({ 会话, scope, model, 模式, 上下文提示, �
       const 停了 = job?.value?.停了 || job?.value?.answer?.停了;
       if (job?.status !== "done" && !停了) continue;
       const 字 = (job?.value?.answer?.text ?? job?.value?.text ?? "").trim();
-      // 记号放开头：服务端只留开头几百字
+      // 记号放开头：服务端只留开头
       const 卡 = 卡片记号((job?.value?.answer?.proposals ?? []).map((p) => 建议结果(`home:${t.id}:${p.id}`)));
       const a = !停了 ? 卡 + 字 : 字 ? `（这一答被中途停掉了，下面只是半截，不是完整回答）${卡}${字}` : `（这一问还没回答就被停掉了）${卡}`;
       if (a) out.push({ q: t.question, a });
     }
-    return 挑上文轮(out, 问, 6); // 接着写时最早那句要求、断掉的那一答不被挤掉（T-0927）
+    return 挑带上文(out, 问); // 最近几轮照原样、更早的只留要紧的（T-1829）；接着写时最早那句要求、断掉的那一答不被挤掉（T-0927）
   }
 
   function start(turn: Turn) {
