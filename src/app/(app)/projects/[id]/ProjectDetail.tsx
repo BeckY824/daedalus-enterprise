@@ -2975,7 +2975,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
   const 解析中 = Boolean(解析 && !解析.结果 && !解析.出错);
   const 任务键 = `project-followup-parse:${p.id}`;
   /** 解析途中弹窗关了 / 又点了一次：旧的那轮回来不许再往格子里填 */
-  const 这一次 = useRef(0);
+  const 这一次 = useRef(0), 卡号 = useRef<string>(undefined); // 麦麦整理原稿的卡号（T-1830）
   const 关 = () => {
     这一次.current++;
     clearJob(任务键);
@@ -3003,7 +3003,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     }
     if (轮 !== 这一次.current) return;
     if (!r.ok) return set解析({ 起, 出错: r.error });
-    const 填 = 项目沟通预填(r.draft, 能选类型.map((t) => t.value));
+    卡号.current = r.卡号; const 填 = 项目沟通预填(r.draft, 能选类型.map((t) => t.value));
     // AI 认不出方式（回 OTHER）：留着现在的（个人习惯 / 默认），不改成「其他」
     if (填.type && 填.type !== "OTHER") { setType(填.type); setMethod(null); 人改过方式.current = true; }
     // 从内容框整理的：原话挪进 AI 录入那一框留着；等的时候人又改了内容就不盖
@@ -3116,8 +3116,8 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     // 发版后老页面交的（lib/stale-deploy.ts）：填的字一直在存草稿，刷新后点开接着填；截图录音存不进来，说一句
     const 报错 = (话: string | null) => set交错(顺.收错(话) ? null : 话 === 刷新再提交话 ? `${话}（${附件们.length ? "填的字刷新后还在，截图 / 录音要重新选" : "填的内容刷新后还在"}）` : 话);
     const ok = await 跑(async () => (回.r = await 记项目沟通Action(p.id, 售后
-      ? 沟通.带号({ 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, 售后回访: true, ...(摆下次回访 && 下次回访 ? { 下次回访 } : {}), ...带人 }, 附)
-      : { ...沟通.带号({ ...顺.入参(), 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}), ...(摆联系人 && 联系人 !== (主联?.id ?? null) ? { 额外: { contactId: 联系人 } } : {}), ...带人 }, 附), ...(p.组员记沟通 ? {} : { 下一步版: 开时版.版 }) }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错, 不刷新: 附件们.length > 0 });
+      ? 沟通.带号({ 卡号: 卡号.current, 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, 售后回访: true, ...(摆下次回访 && 下次回访 ? { 下次回访 } : {}), ...带人 }, 附)
+      : { ...沟通.带号({ ...顺.入参(), 卡号: 卡号.current, 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}), ...(摆联系人 && 联系人 !== (主联?.id ?? null) ? { 额外: { contactId: 联系人 } } : {}), ...带人 }, 附), ...(p.组员记沟通 ? {} : { 下一步版: 开时版.版 }) }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错, 不刷新: 附件们.length > 0 });
     const r = 回.r; if (r) 问.收(r, 点的人);
     if (ok && r?.ok) {
       存后换版(p.id, 开时版.页面的, r);

@@ -138,7 +138,7 @@ type Rec = {
 };
 
 /** AI 速记解析出的"顺带创建"项，勾选后随跟进一起保存 */
-type Extras = {
+type Extras = { 卡号?: string;
   tasks: { title: string; dueAt: string | null; checked: boolean }[];
   plan: { subject: string; plannedAt: string; method: string; checked: boolean } | null;
   followStatusSuggestion: string | null;
@@ -514,7 +514,7 @@ export default function FollowUpForm({
     );
     form.setFieldsValue(填); if ("type" in 填) 人改过类型.current = true; // AI 认出的方式也算定了：一键建好项目时不冲回默认
     setExtras({
-      tasks: d.tasks.map((t) => ({ ...t, checked: true })),
+      卡号: res.卡号, tasks: d.tasks.map((t) => ({ ...t, checked: true })),
       plan: d.plan ? { ...d.plan, checked: true } : null,
       followStatusSuggestion: d.followStatusSuggestion,
       decisionStatusSuggestion: d.decisionStatusSuggestion,
@@ -700,7 +700,7 @@ export default function FollowUpForm({
       ...(projects ? (!record?.id ? { projectId: v.projectId ?? null } : {}) : { opportunityId: v.opportunityId ?? null }),
       participants: v.participants ?? null,
       // 经 AI 解析过才带原文：手工写的跟进没有"原文"这个概念
-      sourceText: !record?.id && extras ? aiText : null,
+      sourceText: !record?.id && extras ? aiText : null, 卡号: extras?.卡号,
       ...(!record?.id && 附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
       ...(!record?.id ? { 附带: {
         tasks: 只读 ? [] : extras?.tasks.filter((t) => t.checked).map(({ title, dueAt }) => ({ title, dueAt })) ?? [],
@@ -773,7 +773,7 @@ export default function FollowUpForm({
       customerId: 谁, type: v.type, method: 方式名, initiator: v.initiator ?? null, title: v.title, content: v.content ?? "", status: v.status ?? "已完成",
       durationMinutes: v.durationMinutes ?? null, occurredAt: v.occurredAt.toISOString(), contactId: v.contactId ?? null, participants: v.participants ?? null,
       projectId: v.projectId, 售后回访: true, ...(附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
-      sourceText: extras ? aiText : null,
+      sourceText: extras ? aiText : null, 卡号: extras?.卡号,
       附带: {
         tasks: 只读 ? [] : extras?.tasks.filter((t) => t.checked).map(({ title, dueAt }) => ({ title, dueAt })) ?? [],
         plan: 只读 ? null : 下次 ? { subject: 售后回访主题(项目名), plannedAt: 下次.format("YYYY-MM-DD"), method: 计划方式 }
@@ -826,7 +826,7 @@ export default function FollowUpForm({
     if (须知.卡点默认 && 卡点.type !== "暂无卡点" && !卡点.reasons.length) return { ok: false, error: 缺原因话 };
     // 标题、另选的联系人、状态、时长、参与人随这一次一起交（服务端 认沟通额外），不再事后拿 saveFollowUp 补——普通成员不能改沟通了（M-权限-09）
     const 参 = 沟通.带号({
-      ...顺.入参(), 录音id: 录音.id, type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
+      ...顺.入参(), 卡号: extras?.卡号, 录音id: 录音.id, type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
       阶段: 须知.phase,
       下一步: v.下一步, 下一步时间: v.下一步时间 ? v.下一步时间.format("YYYY-MM-DD HH:mm") : null,
       额外: {
