@@ -5,6 +5,7 @@
  * 规矩在 lib/pool.ts、自动掉公海在 lib/enterprise/pool-db.ts。
  */
 import { 来访口 } from "@/packs/channel-visit-steps";
+import { 登记分配动作 } from "@/lib/biz-core/assign-enroll";
 import { 公海行撞了 } from "@/lib/enterprise/pool-conflict"; import { 无效拒话 } from "@/lib/enterprise/pool-invalid-why";
 import { 等确认的分错线 } from "@/lib/biz-core/objection-guard";
 import { 客户冷却问题, 读冷却设置 } from "@/lib/biz-core/return-cooldown-db";
@@ -1397,3 +1398,6 @@ export async function 驳回放回(ids: string[], 理由原文: string): Promise
   revalidatePath(审批页);
   return { ok: true, 批了: 0, 没成: [] };
 }
+
+// 系统任务经 biz-core 的登记口调它（T-1798）
+登记分配动作({ 重复咨询收回公海 });

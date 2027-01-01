@@ -7,6 +7,7 @@
  */
 import { 原因填写开着, 收可不填原因 } from "@/lib/biz-core/reason-text-db"; import { 按客户打过码, 名字打码器, 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
+import { 登记分配动作 } from "@/lib/biz-core/assign-enroll";
 import { 同线可选人, 各对象的线 } from "@/lib/enterprise/owner-same-line-pick";
 import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题, 项目目标线, 项目线是推的, 标签冲突话 } from "@/lib/biz-core/owner-same-line";
@@ -1817,3 +1818,6 @@ export async function 解除回收暂停动作(userId: string): Promise<结果> 
   await recordAudit({ user: me, action: "update", entity: "EntLeadAssign", entityId: userId, summary: `确认恢复「${人?.name ?? userId}」的回收次数暂停（本月从现在起重新计数）` });
   return { ok: true };
 }
+
+// 系统任务经 biz-core 的登记口调这几个（T-1798）
+登记分配动作({ 超时转出, 定时分出去, 重复咨询转出, 重复咨询收回后分配 });
