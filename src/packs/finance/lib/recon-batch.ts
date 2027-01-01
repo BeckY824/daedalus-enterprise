@@ -8,6 +8,8 @@
  *   - 批次表里只有编号和值：plan = 步骤，note = 没写成的，report = 数目和没打算写的格、行，finishedAt = 最近一次进度（写完后就是写完时刻），mapping = 执行号。没有客户名、订单名、备注。
  */
 import { 记操作 } from "@/lib/pack-write/notice";
+import { 建批, 改批, 改批们, 查批们, 查一批, 取一批, 记导入行, 改导入行们, 查导入行们, 数导入行 } from "@/lib/pack-write/import-batch";
+import { 改合同 } from "@/lib/pack-write/contract";
 import { 红冲清零号们 } from "@/packs/finance/lib/red-zero"; import { 事务里读 } from "@/lib/pack-read";
 import { 照记的红字, type 照记红字 } from "@/packs/finance/lib/recon-red";
 import { randomUUID } from "node:crypto";
@@ -52,18 +54,18 @@ const 在动的: Prisma.EntImportBatchWhereInput = { OR: 在动.map((status) => 
 const 还新 = (b: { finishedAt: Date | null; createdAt: Date }) => Date.now() - (b.finishedAt ?? b.createdAt).getTime() < 断了毫秒;
 /** 占住：别的批次最近有进度 = 拒；断了的那些把执行号抹掉（旧进程醒来就让出）。要在事务里、写自己那行之前调 */
 async function 占住(tx: 包库型<"财务">, 自己?: string): Promise<string | null> {
-  const 别的 = await tx.entImportBatch.findMany({ where: { kind: "recon", ...在动的, ...(自己 ? { id: { not: 自己 } } : {}) }, select: { id: true, userId: true, status: true, createdAt: true, finishedAt: true } });
+  const 别的 = await 查批们("财务", tx, { where: { kind: "recon", ...在动的, ...(自己 ? { id: { not: 自己 } } : {}) }, select: { id: true, userId: true, status: true, createdAt: true, finishedAt: true } });
   const 忙 = 别的.find(还新);
   if (忙) {
     const 谁 = 忙.userId ? (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: 忙.userId }, select: { name: true } }))?.name : null;
     return `${谁 ?? "有人"}正在${忙.status === "applying" ? "写入" : "撤回"}一批核对表（批次 ${忙.id}），等它完了再来`;
   }
-  for (const b of 别的) await tx.entImportBatch.updateMany({ where: { kind: "recon", ...在动的, id: b.id }, data: { mapping: null } });
+  for (const b of 别的) await 改批们("财务", tx, { kind: "recon", ...在动的, id: b.id }, { mapping: null });
   return null;
 }
 /** 往前走：执行号、状态、位置都对得上才算数，对不上 = 别处接走了，这一笔整个回滚 */
 async function 走(tx: 包库型<"财务">, id: string, 执行: string, 状态: string, 位: { 从?: number }, data: Prisma.EntImportBatchUpdateManyMutationInput): Promise<void> {
-  const n = await tx.entImportBatch.updateMany({ where: { id, status: 状态, mapping: 执行, ...(位.从 !== undefined ? { cursor: 位.从 } : {}) }, data: { finishedAt: new Date(), ...data } });
+  const n = await 改批们("财务", tx, { id, status: 状态, mapping: 执行, ...(位.从 !== undefined ? { cursor: 位.从 } : {}) }, { finishedAt: new Date(), ...data });
   if (n.count !== 1) throw new 让位();
 }
 const 让一下 = () => new Promise<void>((r) => setImmediate(r));
@@ -118,7 +120,7 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
   return 核对写(() => 查完再写((tx) => 看全部(async () => {
     const 忙 = await 占住(tx);
     if (忙) return 拒(忙);
-    const b = await tx.entImportBatch.create({ data: { source: "recon", kind: "recon", status: "applying", userId: me.id, plan: JSON.stringify(步们), report: JSON.stringify(报告), finishedAt: new Date(), total: 步们.length, skipped: 计划.格们.length - 要.length } });
+    const b = await 建批("财务", tx, { source: "recon", kind: "recon", status: "applying", userId: me.id, plan: JSON.stringify(步们), report: JSON.stringify(报告), finishedAt: new Date(), total: 步们.length, skipped: 计划.格们.length - 要.length });
     return { ok: true as const, 批次Id: b.id, 计划 };
   })));
 }
@@ -131,7 +133,7 @@ export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步
 async function 找批(me: 操作人, id: string): Promise<{ b: EntImportBatch; 管: boolean } | 错> {
   const 挡 = await 导入拒(me);
   if (挡) return 拒(挡);
-  const b = await prisma.entImportBatch.findUnique({ where: { id } });
+  const b = await 查一批("财务", prisma, id);
   if (!b || b.kind !== "recon") return 拒("找不到这一批核对表");
   const 管 = 是系统管理员(me, await 权限组织());
   return 管 || b.userId === me.id ? { b, 管 } : 拒("只有导入的人或系统管理员能接着写或撤回这一批");
@@ -141,16 +143,16 @@ async function 找批(me: 操作人, id: string): Promise<{ b: EntImportBatch; �
 async function 接上(id: string, 从状态: readonly string[], 到状态: string): Promise<{ 执行: string } | 错> {
   const 执行 = randomUUID();
   return 查完再写((tx) => 看全部(async () => {
-    const b = await tx.entImportBatch.findUniqueOrThrow({ where: { id } });
+    const b = await 取一批("财务", tx, id);
     if (!从状态.includes(b.status)) return 拒(让位话);
     const 忙 = (b.mapping && 在动.includes(b.status) && 还新(b) ? `这一批（批次 ${id}）正在别处做，断了的话 5 分钟后可以接着来` : null) ?? (await 占住(tx, id));
     if (忙) return 拒(忙);
-    await tx.entImportBatch.update({ where: { id }, data: { status: 到状态, mapping: 执行, finishedAt: new Date() } });
+    await 改批("财务", tx, id, { status: 到状态, mapping: 执行, finishedAt: new Date() });
     return { 执行 };
   }));
 }
 /** 这一段做完了还没全完：放开执行号，本人接着调就能进 */
-const 放开 = (id: string, 执行: string) => prisma.entImportBatch.updateMany({ where: { id, mapping: 执行 }, data: { mapping: null, finishedAt: new Date() } });
+const 放开 = (id: string, 执行: string) => 改批们("财务", prisma, { id, mapping: 执行 }, { mapping: null, finishedAt: new Date() });
 
 /** 写这一批（或接着写）：到段长就回来，完了 = false 时再调一次。库忙这类临时的错照抛，已写的都记着账，再调接着来 */
 export async function 写核对批次(me: 操作人, 批次Id: string, 选: { 段长毫秒?: number; 取汇率?: Partial<FxDeps> } = {}): Promise<写结果> {
@@ -164,7 +166,7 @@ export async function 写核对批次(me: 操作人, 批次Id: string, 选: { �
     const 接 = await 接上(批次Id, ["applying"], "applying");
     if ("ok" in 接) return 接;
     const { 执行 } = 接;
-    const b = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
+    const b = await 取一批("财务", prisma, 批次Id);
     const 步们 = 解<步[]>(b.plan, []), 记 = 解<{ i: number; 因: string }[]>(b.note, []), 报告 = 解<批报告 | null>(b.report, null)!;
     const 依据 = `核对表导入 ${报告.依据}`;
     const 截止 = Date.now() + (选.段长毫秒 ?? 默认段长);
@@ -204,7 +206,7 @@ async function 走一步(me: 操作人, 批次Id: string, 执行: string, i: num
       if ((r as { ok?: unknown } | null)?.ok !== true) return;
       const 后 = (await 读现状(tx, s.实体, s.行编号))!;
       const 照: 快照 = 做快照(s.实体, 前!, 后);
-      await tx.entImportRow.create({ data: { batchId: 批次Id, entity: `${前缀}${s.类}`, externalId: String(i), targetId: s.行编号, kind: "update", before: JSON.stringify(照.前), written: JSON.stringify(照) } });
+      await 记导入行("财务", tx, { batchId: 批次Id, entity: `${前缀}${s.类}`, externalId: String(i), targetId: s.行编号, kind: "update", before: JSON.stringify(照.前), written: JSON.stringify(照) });
       await 走(tx, 批次Id, 执行, "applying", { 从: i }, { cursor: i + 1, updated: { increment: 1 } });
     },
   };
@@ -220,18 +222,18 @@ async function 走一步(me: 操作人, 批次Id: string, 执行: string, i: num
 
 async function 收尾(me: 操作人, 批次Id: string, 执行: string, 报告: 批报告): Promise<void> {
   await 查完再写(async (tx) => {
-    const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: { in: [`${前缀}结算确认`, `${前缀}补底价`] } }, select: { targetId: true, written: true } });
+    const 行们 = await 查导入行们("财务", tx, { where: { batchId: 批次Id, entity: { in: [`${前缀}结算确认`, `${前缀}补底价`] } }, select: { targetId: true, written: true } });
     const 固定行 = 行们.filter((r) => { const 照 = 解<快照 | null>(r.written, null); return !!照 && 照.组.includes("固定的提成") && 照.固定; });
     const 固定了 = 固定行.length, 固定单 = new Set(固定行.map((r) => r.targetId)), { 会固定单 = [], ...报 } = 报告;
     const 没固定 = 会固定单.filter((id) => !固定单.has(id));
     await 走(tx, 批次Id, 执行, "applying", {}, { status: "done", mapping: null, report: JSON.stringify({ ...报告, 固定了, 没固定 }) });
-    const b = await tx.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
+    const b = await 取一批("财务", tx, 批次Id);
     const { 另没写: _清单, ...账 } = 报; // 逐格清单只留在批次里，不进操作日志
     await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "recon-import", entity: "ReconSheet", entityId: 批次Id, summary: `导入核对表（${报告.依据}）：要写 ${报告.预演.单} 单 ${报告.预演.格} 格，写成 ${b.updated} 步，没写成 ${b.failed} 步，跳过 ${b.skipped} 格，固定提成 ${固定了} 单`, detail: JSON.stringify({ 批次: 批次Id, ...账, 固定了, 没固定, 写成步: b.updated, 没写步: b.failed, 跳过格: b.skipped }) });
   });
 }
 async function 写的结果(批次Id: string): Promise<写结果> {
-  const b = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
+  const b = await 取一批("财务", prisma, 批次Id);
   const 报告 = 解<批报告 | null>(b.report, null)!;
   const { 格们, 行们 } = 报告.另没写 ?? { 格们: [], 行们: [] };
   const 步们 = 解<步[]>(b.plan, []);
@@ -253,14 +255,14 @@ export async function 撤核对批次(me: 操作人, 批次Id: string, 原因: s
   const 找 = await 找批(me, 批次Id);
   if ("ok" in 找) return 找;
   if (找.b.status === "reverted") return 拒("这一批已经撤回过了");
-  if (!找.管 && (await prisma.entImportRow.count({ where: { batchId: 批次Id, entity: { in: [`${前缀}结算确认`, `${前缀}回款确认`] } } }))) return 拒(含确认不能撤话);
+  if (!找.管 && (await 数导入行("财务", prisma, { batchId: 批次Id, entity: { in: [`${前缀}结算确认`, `${前缀}回款确认`] } }))) return 拒(含确认不能撤话);
   return 核对写(async () => {
     const 接 = await 接上(批次Id, ["applying", "done", "reverting"], "reverting");
     if ("ok" in 接) return 接;
     const { 执行 } = 接;
-    const b = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
+    const b = await 取一批("财务", prisma, 批次Id);
     const 步们 = 解<步[]>(b.plan, []), 留们 = 解<留[]>(b.revertNote, []);
-    const 行们 = (await prisma.entImportRow.findMany({ where: { batchId: 批次Id, undo: null } })).sort((x, y) => Number(y.externalId) - Number(x.externalId));
+    const 行们 = (await 查导入行们("财务", prisma, { where: { batchId: 批次Id, undo: null } })).sort((x, y) => Number(y.externalId) - Number(x.externalId));
     const 截止 = Date.now() + (选.段长毫秒 ?? 默认段长);
     let 做了 = 0;
     try {
@@ -270,7 +272,7 @@ export async function 撤核对批次(me: 操作人, 批次Id: string, 原因: s
         let 待: 留[] = [];
         const 记 = async (tx: 包库型<"财务">, 撤了: boolean, 新留: 留[]) => {
           待 = 新留; // 事务撞上别的写入会整段重来：先放一边，提交了再并进去
-          const n = await tx.entImportRow.updateMany({ where: { id: 行.id, undo: null }, data: { undo: 撤了 ? "撤了" : "留下" } });
+          const n = await 改导入行们("财务", tx, { id: 行.id, undo: null }, { undo: 撤了 ? "撤了" : "留下" });
           if (n.count !== 1) throw new 让位();
           await 走(tx, 批次Id, 执行, "reverting", {}, { revertNote: JSON.stringify([...留们, ...新留]) });
         };
@@ -283,7 +285,7 @@ export async function 撤核对批次(me: 操作人, 批次Id: string, 原因: s
       if (做了 >= 行们.length) {
         await 查完再写(async (tx) => {
           await 走(tx, 批次Id, 执行, "reverting", {}, { status: "reverted", mapping: null, revertedAt: new Date() });
-          const 撤了 = await tx.entImportRow.count({ where: { batchId: 批次Id, undo: "撤了" } });
+          const 撤了 = await 数导入行("财务", tx, { batchId: 批次Id, undo: "撤了" });
           await 记操作("财务", tx, { userId: me.id, userName: me.name, action: "recon-undo", entity: "ReconSheet", entityId: 批次Id, summary: `撤回核对表导入：撤了 ${撤了} 步，留下 ${留们.length} 处（原因：${说}）`, detail: JSON.stringify({ 批次: 批次Id, 撤了步: 撤了, 留下: 留们.length }) });
         });
       } else await 放开(批次Id, 执行);
@@ -292,8 +294,8 @@ export async function 撤核对批次(me: 操作人, 批次Id: string, 原因: s
       await 放开(批次Id, 执行).catch(() => {});
       throw e;
     }
-    const 后 = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
-    return { ok: true as const, 批次Id, 完了: 后.status === "reverted", 撤了步: await prisma.entImportRow.count({ where: { batchId: 批次Id, undo: "撤了" } }), 留下: 列出(步们, 解<留[]>(后.revertNote, [])) };
+    const 后 = await 取一批("财务", prisma, 批次Id);
+    return { ok: true as const, 批次Id, 完了: 后.status === "reverted", 撤了步: await 数导入行("财务", prisma, { batchId: 批次Id, undo: "撤了" }), 留下: 列出(步们, 解<留[]>(后.revertNote, [])) };
   });
 }
 
@@ -330,7 +332,7 @@ async function 撤一步(me: 操作人, s: 步, i: number, 照: 快照, 说: str
       const { 主, 底价行 } = 拆两表(还), where = { id: s.行编号 };
       if (Object.keys(主).length) {
         if (s.实体 === "项目") await 还项目(tx, s.行编号, 主);
-        else if (s.实体 === "合同") await tx.entProjectContract.update({ where, data: 主 });
+        else if (s.实体 === "合同") await 改合同("财务", tx, s.行编号, 主);
         else if (s.实体 === "回款") await tx.entProjectPayment.update({ where, data: 主 });
         else await tx.entProjectInvoice.update({ where, data: 主 });
       }

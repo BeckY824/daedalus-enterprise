@@ -36,7 +36,6 @@
   "packs/finance/lib/other-fee-migrate.ts": 9,
   "packs/finance/lib/payment-db.ts": 1,
   "packs/finance/lib/proof-db.ts": 2,
-  "packs/finance/lib/recon-batch.ts": 21,
   "packs/finance/lib/recon-export.ts": 1,
   "packs/finance/lib/recon-formula-note.ts": 1,
   "packs/finance/lib/recon-import.ts": 1,
