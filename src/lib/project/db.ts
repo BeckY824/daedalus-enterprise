@@ -2123,13 +2123,14 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
 export async function 回邀请(me: 谁, memberId: string, 同意: boolean, 理由?: string): Promise<结果 & { projectId?: string }> {
   // 切换视图（总管在看别人视角）是只读预览，本人回应不能替被看的人写库
   if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
-  const 写了 = 同意 ? null : 读理由(理由);
-  if (写了 && !写了.ok) return 写了;
   return 查完再写(async (tx) => {
     // 同意前看不到项目（团队范围里只算 JOINED 的组员），这一行按 id 取、只认本人
     const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, select: { id: true, userId: true, projectId: true, inviteStatus: true } }));
     if (!m || m.userId !== me.id) return { ok: false as const, error: "这个邀请已经不在了，刷新看看" };
     if (m.inviteStatus !== "INVITED") return { ok: false as const, error: m.inviteStatus === "JOINED" ? "你已经在项目组里了" : "你已经拒绝过这个邀请了" };
+    // 拒绝要写理由（T-1853）：认过本人、邀请还在才判缺不缺
+    const 写了 = 同意 ? null : 读理由(理由);
+    if (写了 && !写了.ok) return 写了;
     // 回邀请的是本人（上面认过 userId），纯教练是只读角色：这一行是他自己的进组回复，不是改项目数据
     await 系统写(() => 看全部(() => tx.projectMember.update({ where: { id: m.id }, data: { inviteStatus: 同意 ? "JOINED" : "DECLINED" } })));
     return { ok: true as const, projectId: m.projectId };
@@ -2232,8 +2233,6 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
   const org = await 权限组织();
   if (!org) return { ok: false, error: "入组申请是企业版的功能" };
   if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
-  const 写了 = 同意 ? null : 读理由(理由);
-  if (写了 && !写了.ok) return 写了;
   const r = await 查完再写(async (tx) => {
     const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true, deletedAt: true, result: true } } } }));
     if (!m || m.inviteStatus !== 入组申请状态) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
@@ -2241,6 +2240,9 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
     if (m.project.deletedAt) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (m.project.pooledAt) return { ok: false as const, error: "项目在公海里，先领取再处理申请" };
     if (m.project.ownerId !== me.id) return { ok: false as const, error: "只有项目负责人能批入组申请" };
+    // 拒绝要写理由（T-1853）：先认负责人再判缺不缺
+    const 写了 = 同意 ? null : 读理由(理由);
+    if (写了 && !写了.ok) return 写了;
     // 12-10 补：项目已结束（含丢单 / 线索流失 / 异常、合并后的重复线索）时批同意一律作废：清掉这行并说原因；拒绝照常
     if (同意 && m.project.result) {
       await 看全部(() => tx.projectMember.deleteMany({ where: { id: m.id, inviteStatus: 入组申请状态 } }));
