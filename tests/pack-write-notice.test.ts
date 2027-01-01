@@ -45,7 +45,9 @@ afterEach(() => { 开票列表财务.delete("fin"); vi.useRealTimers(); vi.unstu
 afterAll(async () => { await prisma.$disconnect(); });
 
 /** 随机生成的编号换成固定记号，行按内容排 */
-const 抹 = (行们: unknown[]) => 行们.map((x) => JSON.stringify(x).replace(/c[a-z0-9]{24}/g, "<id>")).sort();
+const 抹 = (行们: unknown[]) => 行们.map((x) => JSON.stringify(x).replace(/c[a-z0-9]{24}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "<id>")
+  // 快照里不留日历日期：写成离注入时刻差几毫秒
+  .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, (t) => `T0+${Date.parse(t) - T0}`)).sort();
 async function 现状() {
   const 通知 = await prisma.entNotice.findMany({ select: { userId: true, dedupeKey: true, kind: true, title: true, body: true, link: true, readAt: true, createdAt: true, feishuStatus: true, feishuError: true } });
   const 记录 = await prisma.auditLog.findMany({ where: { entity: "Project" }, select: { userId: true, userName: true, action: true, entityId: true, summary: true, detail: true } });
