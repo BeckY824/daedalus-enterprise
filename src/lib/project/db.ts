@@ -2,7 +2,7 @@
  * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
-import { 读理由 } from "@/lib/enterprise/reject-reason";
+import { 读理由, 读附言 } from "@/lib/enterprise/reject-reason";
 import { 记卡记号 } from "@/lib/enterprise/ai-card-once"; import { 记时转走话 } from "@/lib/enterprise/own-project-follow";
 import { 退回解锁拦 } from "./node-back-gate";
 import { 项目沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import type { 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; 
@@ -2120,7 +2120,7 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
 }
 
 /** 企业版：被邀请的人回邀请。只有本人能回、只回还在等的；同意 = 进组（JOINED），拒绝 = DECLINED（负责人那边看得到「没接受」，能再邀） */
-export async function 回邀请(me: 谁, memberId: string, 同意: boolean, 理由?: string): Promise<结果 & { projectId?: string }> {
+export async function 回邀请(me: 谁, memberId: string, 同意: boolean, 理由?: string, 附言?: string): Promise<结果 & { projectId?: string }> {
   // 切换视图（总管在看别人视角）是只读预览，本人回应不能替被看的人写库
   if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
   return 查完再写(async (tx) => {
@@ -2129,8 +2129,8 @@ export async function 回邀请(me: 谁, memberId: string, 同意: boolean, 理�
     if (!m || m.userId !== me.id) return { ok: false as const, error: "这个邀请已经不在了，刷新看看" };
     if (m.inviteStatus !== "INVITED") return { ok: false as const, error: m.inviteStatus === "JOINED" ? "你已经在项目组里了" : "你已经拒绝过这个邀请了" };
     // 拒绝要写理由（T-1853）：认过本人、邀请还在才判缺不缺
-    const 写了 = 同意 ? null : 读理由(理由);
-    if (写了 && !写了.ok) return 写了;
+    const 写了 = 同意 ? 读附言(附言) : 读理由(理由);
+    if (!写了.ok) return 写了;
     // 回邀请的是本人（上面认过 userId），纯教练是只读角色：这一行是他自己的进组回复，不是改项目数据
     await 系统写(() => 看全部(() => tx.projectMember.update({ where: { id: m.id }, data: { inviteStatus: 同意 ? "JOINED" : "DECLINED" } })));
     return { ok: true as const, projectId: m.projectId };
@@ -2228,7 +2228,7 @@ export async function 待我批的申请(me: 谁): Promise<待批申请[]> {
 }
 
 /** 批准 / 拒绝入组申请：只有该项目负责人（不在公海）。批的时候再核申请人仍是销售教练（不是了就当没这回事、清掉这行）、仍不在组（行还是 APPLYING 才算没进组）。批准 = 进组（JOINED，同被邀请同意）；拒绝 = 删这行（可再申请）；过期的一律「已作废」 */
-export async function 批入组申请(me: 谁, memberId: string, 同意: boolean, 理由?: string): Promise<(结果 & { projectId?: string; 申请人?: string; 项目名?: string; 申请于?: number; /** 这一行已被清掉（作废）：前端要把卡片收掉并刷新，不留「同意 / 拒绝」 */ 已清掉?: true })> {
+export async function 批入组申请(me: 谁, memberId: string, 同意: boolean, 理由?: string, 附言?: string): Promise<(结果 & { projectId?: string; 申请人?: string; 项目名?: string; 申请于?: number; /** 这一行已被清掉（作废）：前端要把卡片收掉并刷新，不留「同意 / 拒绝」 */ 已清掉?: true })> {
   if (!能力(能力表.项目)) return { ok: false, error: "入组申请是企业版的功能" };
   const org = await 权限组织();
   if (!org) return { ok: false, error: "入组申请是企业版的功能" };
@@ -2241,8 +2241,8 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
     if (m.project.pooledAt) return { ok: false as const, error: "项目在公海里，先领取再处理申请" };
     if (m.project.ownerId !== me.id) return { ok: false as const, error: "只有项目负责人能批入组申请" };
     // 拒绝要写理由（T-1853）：先认负责人再判缺不缺
-    const 写了 = 同意 ? null : 读理由(理由);
-    if (写了 && !写了.ok) return 写了;
+    const 写了 = 同意 ? 读附言(附言) : 读理由(理由);
+    if (!写了.ok) return 写了;
     // 12-10 补：项目已结束（含丢单 / 线索流失 / 异常、合并后的重复线索）时批同意一律作废：清掉这行并说原因；拒绝照常
     if (同意 && m.project.result) {
       await 看全部(() => tx.projectMember.deleteMany({ where: { id: m.id, inviteStatus: 入组申请状态 } }));
