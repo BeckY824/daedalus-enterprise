@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 预览客户回收 } from "@/app/(app)/projects/actions";
+import { 预览客户回收 } from "@/actions/project-rule-actions";
 import { 读组织规则 } from "@/lib/project-core/org-rules-store";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 

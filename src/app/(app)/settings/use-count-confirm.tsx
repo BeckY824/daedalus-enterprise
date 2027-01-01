@@ -8,7 +8,7 @@
  *   持有上限：打开前按存着的上限数已经到上限的人（org-rules.ts 到上限的人数），后果框里写几人暂时领不了公海
  */
 import { useConsequence } from "@/components/ConsequenceDialog";
-import { 预览超时回收 } from "@/app/(app)/projects/actions";
+import { 预览超时回收 } from "@/actions/project-rule-actions";
 import { 是不限, type 组织规则, type 规则改动 } from "@/lib/project-core/org-rules";
 import type { 看到的规则 } from "@/lib/project/org-rules-merge";
 

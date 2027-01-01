@@ -19,7 +19,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 种消息, 读了 } from "./helpers/notice-wiring";
-import { 改组织规则, 预览超时回收 } from "@/app/(app)/projects/actions";
+import { 改组织规则, 预览超时回收 } from "@/actions/project-rule-actions";
 import { 加项目组员, 换项目组员角色, 移出项目组员, 回项目邀请 } from "@/actions/project-member-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
