@@ -621,10 +621,8 @@ export async function 设指定人(岗位: 指定人岗位, ids: unknown, 看到
   if (!财务板块开着()) return { ok: false, error: "财务板块没开，名单改不了" }; // 非企业版恒关
   const me = await requireUser();
   const 是名单 = (xs: unknown): xs is string[] => Array.isArray(xs) && xs.every((x) => typeof x === "string"); if (!指定人岗位们.includes(岗位) || !是名单(ids) || (看到的 !== undefined && !是名单(看到的))) return { ok: false, error: "名单格式不对，刷新再试" };
-  const org = await 权限组织(), 前 = 指定人们("财务", org);
-  const r = await 存指定人(me, org, 岗位, ids, 看到的);
-  if (r.ok) 改完了();
-  if (r.ok && 岗位 === "财务") await 服务端零散口.财务换人(前);
+  const org = await 权限组织(), 前 = 指定人们("财务", org), r = await 存指定人(me, org, 岗位, ids, 看到的);
+  if (r.ok) { 改完了(); if (岗位 === "财务") await 服务端零散口.财务换人(前); }
   return r;
 }
 

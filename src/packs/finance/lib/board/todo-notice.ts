@@ -24,8 +24,15 @@ const 链 = (类: string, id: string) => `/invoicing?tab=${encodeURIComponent("�
 
 /** 换财务时超过 20 笔合成的那一条（finance-swap.ts）；没有待确认的了就标已读 */
 export const 积压键 = "pay-backlog:";
+/** 平时会发提醒、还没确认的回款（条件同 到账待办）；凭证没开或没启用 = null。清积压和换人补发共用 */
+export async function 等确认回款条件() {
+  const 打开 = await 启用时间();
+  return 凭证开着() && 打开 ? { confirmedAt: null, createdAt: { gte: 打开 }, project: { pooledAt: null } } : null;
+}
+export const 等确认批款条件 = { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } };
 async function 清积压(): Promise<void> {
-  const n = await 看全部(async () => (await prisma.entProjectPayment.count({ where: { confirmedAt: null, project: { pooledAt: null } } })) + (await prisma.entPlatformReceipt.count({ where: { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } } })));
+  const 回款 = await 等确认回款条件();
+  const n = await 看全部(async () => (回款 ? await prisma.entProjectPayment.count({ where: 回款 }) : 0) + (await prisma.entPlatformReceipt.count({ where: 等确认批款条件 })));
   if (!n) await 标这些已读({ 键: [积压键] });
 }
 
@@ -112,6 +119,7 @@ export async function 平台批对一下(settleId: string): Promise<void> {
   if (!财务板块开着()) return;
   const ids = (await 看全部(() => prisma.entPlatformReceipt.findMany({ where: { settleId }, select: { id: true } }))).map((x) => x.id);
   await 标这些已读({ 键: ids.map((id) => `plat-pay:${id}`) });
+  await 清积压();
   for (const x of await 看全部(() => prisma.entPlatformSettleItem.findMany({ where: { settleId }, select: { projectId: true } }))) await 平台退货对一下(settleId, x.projectId);
 }
 

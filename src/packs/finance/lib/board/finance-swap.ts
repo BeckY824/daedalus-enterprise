@@ -7,11 +7,9 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 指定人们, 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
-import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 启用时间 } from "@/packs/finance/lib/board/settings";
 import { 能看的财务 } from "@/packs/finance/lib/board/finance-send";
-import { 到账待办, 平台到账待办, 积压键 } from "@/packs/finance/lib/board/todo-notice";
+import { 到账待办, 平台到账待办, 积压键, 等确认回款条件, 等确认批款条件 } from "@/packs/finance/lib/board/todo-notice";
 
 const prisma = 包库("财务");
 /** 一次换人超过这么多笔，合成一条 */
@@ -20,11 +18,11 @@ const 最多逐条 = 20;
 type 笔 = { 键: string; 项目: string | null; 发: (给: string) => Promise<void> };
 
 async function 没办完的(现在: Date): Promise<笔[]> {
-  const 打开 = await 启用时间();
-  const 回款 = 凭证开着() && 打开
-    ? await 看全部(() => prisma.entProjectPayment.findMany({ where: { confirmedAt: null, createdAt: { gte: 打开 }, project: { pooledAt: null } }, select: { id: true, projectId: true }, orderBy: { createdAt: "asc" } }))
+  const 条件 = await 等确认回款条件();
+  const 回款 = 条件
+    ? await 看全部(() => prisma.entProjectPayment.findMany({ where: 条件, select: { id: true, projectId: true }, orderBy: { createdAt: "asc" } }))
     : [];
-  const 批款 = await 看全部(() => prisma.entPlatformReceipt.findMany({ where: { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } }, select: { id: true }, orderBy: { createdAt: "asc" } }));
+  const 批款 = await 看全部(() => prisma.entPlatformReceipt.findMany({ where: 等确认批款条件, select: { id: true }, orderBy: { createdAt: "asc" } }));
   // 动手换人的那位不排除：补的不是他刚记的那一笔
   return [
     ...回款.map((r): 笔 => ({ 键: `pay-confirm:${r.id}`, 项目: r.projectId, 发: (给) => 到账待办("", r.id, 现在, [给]) })),

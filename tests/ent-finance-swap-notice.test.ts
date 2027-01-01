@@ -14,7 +14,7 @@ import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 到账待办 } from "@/packs/finance/lib/board/todo-notice";
+import { 到账待办, 平台批对一下 } from "@/packs/finance/lib/board/todo-notice";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 设指定人 } from "@/app/(app)/settings/org-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
@@ -35,7 +35,8 @@ const 记款 = async (确认 = false) => {
   await 到账待办(销售.id, p.id);
   return p.id;
 };
-const 行 = async (u: 人) => prisma.entNotice.findMany({ where: { userId: u.id, dedupeKey: { startsWith: "pay-" } } });
+const 到账键 = [{ dedupeKey: { startsWith: "pay-" } }, { dedupeKey: { startsWith: "plat-pay:" } }];
+const 行 = async (u: 人) => prisma.entNotice.findMany({ where: { userId: u.id, OR: 到账键 } });
 const 未读 = async (u: 人) => (await 行(u)).filter((r) => !r.readAt).map((r) => r.dedupeKey).sort();
 
 beforeEach(async () => {
@@ -92,13 +93,32 @@ describe("财务换人补到账提醒", () => {
     await 到账待办(乙.id, ids[0]);
     expect(await 未读(乙)).toEqual([]);
   });
+  it("只剩启用前的旧回款没确认：合并那条也标已读", async () => {
+    await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: 现在, currency: "CNY", amount: 10, userId: 销售.id, createdAt: new Date(现在.getTime() - 86_400_000) } });
+    const ids: string[] = [];
+    for (let i = 0; i < 21; i++) ids.push(await 记款());
+    await 名单(乙);
+    expect(await 未读(乙)).toEqual(["pay-backlog:"]);
+    await prisma.entProjectPayment.updateMany({ where: { id: { in: ids } }, data: { confirmedAt: 现在 } });
+    await 到账待办(乙.id, ids[0]);
+    expect(await 未读(乙)).toEqual([]);
+  });
+  it("合并那条里的平台批款整批作废后：没有别的待确认就标已读", async () => {
+    const 批 = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY", createdById: 销售.id } });
+    for (let i = 0; i < 21; i++) await prisma.entPlatformReceipt.create({ data: { settleId: 批.id, amount: 10, currency: "CNY", paidAt: 现在, createdById: 销售.id } });
+    await 名单(乙);
+    expect(await 未读(乙)).toEqual(["pay-backlog:"]);
+    await prisma.entPlatformSettle.updateMany({ data: { status: "已作废", voidedAt: 现在 } });
+    await 平台批对一下(批.id);
+    expect(await 未读(乙)).toEqual([]);
+  });
   it("财务板块没开：什么都不做", async () => {
     await 记款();
     await 开(false);
     const 前 = await prisma.entNotice.findMany({ orderBy: { id: "asc" } });
     await 以管(() => 设指定人("财务", [乙.id]));
     await 以管(() => deactivateUser(甲.id, 乙.id));
-    expect(await prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "pay-" } }, orderBy: { id: "asc" } })).toEqual(前);
+    expect(await prisma.entNotice.findMany({ where: { OR: 到账键 }, orderBy: { id: "asc" } })).toEqual(前);
   });
   it("停用甲，名单里的乙接着办：收到没办完的，甲的标已读", async () => {
     await setSetting(指定人键, { 财务: [甲.id, 乙.id] });
