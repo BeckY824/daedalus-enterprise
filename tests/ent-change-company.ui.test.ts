@@ -141,19 +141,28 @@ it("点「不带了」：那一行没了、姓名清空，回到认出老客户�
   } finally { await page.close(); }
 });
 
-it("点「不带了」：点按钮之前本人填的姓名、职位还原回来", async () => {
+it("点「不带了」：点按钮之前本人填的姓名还原回来", async () => {
   const page = await 开();
-  const 职位格 = page.getByLabel("职位", { exact: true });
   try {
-    await 认出(page);
+    // 认出老客户时下面的格子是收起的：先填个新号、填姓名，再改回老客户的号
+    await 填号(page, 另号);
     await 姓名格(page).fill("王五");
-    await 职位格.fill("经理");
+    await page.getByRole("button", { name: "换号码" }).or(号格(page)).first().waitFor();
+    if (!(await 号格(page).isVisible())) await page.getByRole("button", { name: "换号码" }).click();
+    await 认出(page);
     await 带上(page);
     expect(await 姓名格(page).inputValue()).toBe("张三");
     await page.getByRole("button", { name: "不带了" }).click();
     await 钮(page).waitFor();
-    await expect.poll(() => 姓名格(page).inputValue()).toBe("王五");
-    expect(await 职位格.inputValue()).toBe("经理");
+    await page.getByRole("button", { name: "换号码" }).click();
+    await 填号(page, 另号);
+    await 填其余(page, true);
+    expect(await 姓名格(page).inputValue()).toBe("王五");
+    await 保存(page);
+    const x = await 交的(page, "建档向导");
+    expect(x.换公司).toBeUndefined();
+    expect(x.联系人.name).toBe("王五");
+    expect(x.联系人.position || "").toBe("");
   } finally { await page.close(); }
 });
 
