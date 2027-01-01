@@ -10,7 +10,7 @@
  *   - src/app/(app)/customers/handover-accept.ts 确认交接、handover-actions.ts 改接手人（发起转让交接的入口同走 assignSalesOwner）
  *   - src/app/(app)/customers/pool-actions.ts：分配公海（上级分配；经上级 = true）；领取 / 查重领取也挡冷却（领取经上级 = false；查重领取自动挑人跳过冷却中的人，创建人豁免在冷却期内不放行）
  *   - src/lib/enterprise/handover-average-send.ts：发起平均交给（逐位客户跳过冷却中的接手人，谁都接不了的客户单列「需单独交接」；分完按每人实际拿到的那批再核）。offboard-handover.ts：平均接手人们（名单层只排除对这批客户全部都在冷却的人）；交接全部带筛选只核筛中的客户
- *   - src/lib/project/offboard-move.ts：离职转给接手人、离职带走一批客户（接手人换人；放进公海那一支不用）
+ *   - src/lib/enterprise/offboard-move.ts：离职转给接手人、离职带走一批客户（接手人换人；放进公海那一支不用）
  *   - src/lib/enterprise/customer-merge.ts：执行合并（合并后负责人会是名单里的人时拦或要先换人；预览 / 申请拦的原因 同步提示）
  *   - src/lib/flows/new-cust-assign.ts、src/app/(app)/projects/actions.ts、src/app/(app)/customers/[id]/project-actions.ts：首页 AI 建档、新建向导指定负责人（走 assign-eta.ts 指定问题，同一个闸）
  *  项目换负责人
