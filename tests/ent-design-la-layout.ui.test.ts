@@ -8,6 +8,7 @@
  *   L-新6 负责人下拉同名的带部门；L-新7 客户状态下拉释义一行；D37 「全部 X」一个颜色；D35 导入 / 导出图标分开；K9 390「我分出去的」标题不挤
  *   排版门槛：Windows 1024 / 1280 / 1366（左栏 220）+ 手机 390，超长客户名 / 同事名；页面不横滚、关键按钮 elementFromPoint 点得中
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -289,8 +290,7 @@ it("390：筛选项都在底部面板里、能选到并写进地址栏；已选�
     for (const 名 of ["只看星标", /重置/] as const) expect(await 面.getByRole("button", { name: 名 }).count(), String(名)).toBe(1);
     expect(await 面.locator('[aria-label="列表 / 看板 / 项目"]').count()).toBe(1);
     expect(await 面.innerText()).toContain("意向");
-    await 面.getByRole("combobox", { name: "负责人" }).click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "小王" }).first().click();
+    await 选到(page, 面.getByRole("combobox", { name: "负责人" }), "小王");
     await expect.poll(() => page.evaluate(() => decodeURIComponent((window as unknown as { __push?: string }).__push ?? ""))).toContain("salesOwnerId=me");
     await 面.getByRole("button", { name: /close|关闭/i }).click();
     await expect.poll(() => 面.getByRole("button", { name: "只看星标" }).isVisible()).toBe(false);

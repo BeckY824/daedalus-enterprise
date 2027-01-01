@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -34,7 +35,7 @@ async function open() {
 const 选币种 = async (page: import("playwright").Page, 名: string) => {
   await page.getByLabel("结算币种").click();
   await page.getByLabel("结算币种").fill(名);
-  await page.locator(".ant-select-item-option").filter({ hasText: 名 }).first().click();
+  await 选到(page, page.getByLabel("结算币种"), 名);
 };
 type 填调用 = [string, { 币种?: string; 汇率?: { rate: number; reason: string } }];
 describe("填结算：手录汇率两格", () => {

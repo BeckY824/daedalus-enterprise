@@ -6,6 +6,7 @@
  *   提成卡：算式 + 各行金额；藏底价的人只有合计
  *   390 / 1024 / 1280 / 1366 不横滚；键盘能拼
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -66,8 +67,7 @@ const 画图 = (page: Page, 画: string, 参: unknown[]) => page.evaluate(async 
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 }, [画, 参] as const);
 const 选 = async (page: Page, 框: string, 项: string) => {
-  await page.getByRole("combobox", { name: 框, exact: true }).click();
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 项 }).first().click();
+  await 选到(page, page.getByRole("combobox", { name: 框, exact: true }), 项);
   await page.waitForFunction(() => !document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")); // 收完再点下一个
 };
 const 填 = async (page: Page, 框: string, v: string) => { const x = page.getByLabel(框, { exact: true }); await x.fill(v); await x.blur(); };

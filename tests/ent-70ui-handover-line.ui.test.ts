@@ -5,6 +5,7 @@
  *   - 按业务线筛后「全部交给」「平均移交」只交筛出的、接手人只列这条线的，交上去带业务线条件
  *   - 1280 / 1440 / 390 不横滚、说明不被截断
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -56,8 +57,7 @@ const 调 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: 
 const 顶选 = (page: Page) => page.locator(".ant-card-body > div").first().locator(".ant-select").first();
 
 async function 选业务线(page: Page, 值: string) {
-  await page.locator(".ls-ho-filter-s").nth(5).click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: new RegExp(`^${值}$`) }).click();
+  await 选到(page, page.locator(".ls-ho-filter-s").nth(5), new RegExp(`^${值}$`));
   await page.keyboard.press("Escape");
   await expect.poll(() => page.locator(".ant-select-dropdown:visible").count()).toBe(0);
 }
@@ -94,7 +94,7 @@ it("按业务线筛内贸：全部交给两条线的人都列、名字后带线�
     expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(2);
     await 顶选(page).click();
     await expect.poll(() => 下拉项(page)).toEqual(["接手甲 · 内贸", "接手乙 · 两边都做", "接手丙 · 外贸"]); // T-1752
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲 · 内贸$/ }).click();
+    await 选到(page, 顶选(page), /^接手甲 · 内贸$/);
     await page.getByRole("button", { name: "全部交给（筛出 2 位）" }).click();
     const 弹 = page.locator(".ant-modal:visible");
     await 弹.waitFor();

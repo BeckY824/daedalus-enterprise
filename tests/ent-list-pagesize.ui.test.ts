@@ -8,6 +8,7 @@
  *
  * 每张表：多于一页的行 → 默认那么多行；换一个每页条数 → 行数跟着变；在后面的页上换每页条数 → 回第一页
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -69,8 +70,7 @@ const 行数 = (page: Page) => page.locator(".ant-table-tbody tr.ant-table-row")
 const 首行 = (page: Page) => page.locator(".ant-table-tbody tr.ant-table-row").first().innerText();
 /** 底部「条/页」下拉选一项 */
 async function 选每页(page: Page, 条: number) {
-  await page.locator(".ant-pagination-options .ant-select").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: `${条} 条/页` }).click();
+  await 选到(page, page.locator(".ant-pagination-options .ant-select"), `${条} 条/页`);
 }
 const 当前页 = (page: Page) => page.locator(".ant-pagination-item-active").innerText();
 

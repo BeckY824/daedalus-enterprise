@@ -2,6 +2,7 @@
  * 分配弹窗「待办一起转」的勾（11-09，P-转-10；P-转-53）：市场首次分给销售（X-18）不摆，也不传；项目不在公海一律搬、不摆；只有从公海分出去才摆。
  * 判断来自服务端 项目分配线 的 市场转客户，界面和服务端看同一个结论。
  */
+import { 选到 } from "./helpers/pick-option";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -136,8 +137,7 @@ const 确认框 = (page: Page) => page.getByRole("dialog").filter({ hasText: "�
 /** 批量自动分配那个先确认的框（标题「自动分配 N 条线索」） */
 const 批量框 = (page: Page) => page.getByRole("dialog").filter({ hasText: "自动分配 2 条线索" });
 const 选人再分 = async (page: Page) => {
-  await page.locator("#toUserId").click();
-  await page.locator(".ant-select-item-option", { hasText: "王一" }).click();
+  await 选到(page, page.locator("#toUserId"), "王一");
   await page.locator(".ant-modal-footer .ant-btn-primary").click();
 };
 
@@ -147,8 +147,7 @@ it("分配弹窗·只有同事在推的项目：框里写个数、写明一起�
   const { page, errors } = await 开页({ 带走: { 项目数: 1, 项目: [], 同事: 同事预览 } });
   await page.getByRole("button", { name: "开弹窗" }).click();
   await page.locator('[data-testid="assign-line-readonly"]', { hasText: "内贸" }).waitFor();
-  await page.locator("#toUserId").click();
-  await page.locator(".ant-select-item-option", { hasText: "王一" }).click();
+  await 选到(page, page.locator("#toUserId"), "王一");
   const 字 = await 框里(page).innerText();
   expect(字).toContain("有 1 个同事在推的项目，负责人会一起改成新负责人");
   expect(字).not.toContain("王二");
@@ -162,8 +161,7 @@ it("分配弹窗·有项目一起转：选了接手人框里就列出来（同�
   const { page, errors } = await 开页({ 带走: 带走预览 });
   await page.getByRole("button", { name: "开弹窗" }).click();
   await page.locator('[data-testid="assign-line-readonly"]', { hasText: "内贸" }).waitFor();
-  await page.locator("#toUserId").click();
-  await page.locator(".ant-select-item-option", { hasText: "王一" }).click();
+  await 选到(page, page.locator("#toUserId"), "王一");
   await 框里(page).waitFor();
   const 框字 = await 框里(page).innerText();
   expect(框字).toContain("会一起转走的 3 个项目");

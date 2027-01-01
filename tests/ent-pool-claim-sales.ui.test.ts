@@ -1,6 +1,7 @@
 /**
  * T-1214 槽一：新建表单里查到本线公海客户，销售点一次「领取并保存」= 领取 → 给客户建项目。服务端规则见 pool-actions / project-actions 的用例
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -59,8 +60,7 @@ const 键 = (框: 框, 字: string) => 框.getByRole("button", { name: 字, exac
 async function 填项目(page: Page, 框: 框) {
   await 框.getByLabel("项目名称").fill("示例项目");
   await 框.getByLabel("沟通内容").fill("约了下周看样品");
-  await 框.getByLabel("业务线", { exact: true }).click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "内贸" }).first().click();
+  await 选到(page, 框.getByLabel("业务线", { exact: true }), "内贸");
 }
 
 it("填了项目和沟通：点一次「领取并保存」= 领取 + 给客户建项目，页面到那位客户", async () => {
@@ -221,8 +221,7 @@ it("查号没回来时写的项目名、选的业务线，查完不被盖掉", a
   const { page, 框 } = await 开({ __查停: true, __我的: true });
   try {
     await 框.getByLabel("项目名称").fill("我写的项目");
-    await 框.getByLabel("业务线", { exact: true }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "外贸" }).first().click();
+    await 选到(page, 框.getByLabel("业务线", { exact: true }), "外贸");
     await page.evaluate(() => (window as unknown as { __放查: () => void }).__放查());
     await 框.getByTestId("wizard-own-number").waitFor();
     await page.waitForTimeout(300);

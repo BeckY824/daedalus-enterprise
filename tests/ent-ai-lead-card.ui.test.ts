@@ -8,6 +8,7 @@
  *   撞上公海转「按规则分配」（F-054）：勾了存截图把对话截图带进领取框，没勾不带
  *   撞号（重复咨询方案「撞号面板只露在推项目个数」）：服务端带 在推个数（市场成员，含 0）时错误下面写「在推项目 N 个」，不带就没有
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -72,8 +73,7 @@ const 不横撑 = (page: Page) => page.evaluate(() => {
   return { 页: document.documentElement.scrollWidth <= window.innerWidth, 出界 };
 });
 async function 选(page: Page, 名: string, 项: string) {
-  await 格(page, 名).locator(".ant-select").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 项 }).first().click();
+  await 选到(page, 格(page, 名).locator(".ant-select"), 项);
 }
 
 it("字段名、分配方式必选、指定才出负责人、国家 / 城市要选填到哪，填齐后确认交上去（1024 / 1280 / 1366）", async () => {

@@ -588,7 +588,7 @@ for (const 宽 of [390, 1366]) {
       const 选运输中 = async () => {
         await 卡.getByRole("button", { name: "改物流状态", exact: true }).click();
         await 卡.getByRole("combobox", { name: "物流状态" }).waitFor();
-        await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运输中" }).click();
+        await 选到(page, 卡.getByRole("combobox", { name: "物流状态" }), "运输中");
       };
       await 摆(null);
       await 卡.locator(".proj-stock-rows").waitFor();
@@ -644,7 +644,7 @@ it("刚存完物流单号、页面还没刷新回来就选运输中（11-26）�
     const 选运输中 = async () => {
       await 卡.getByRole("button", { name: "改物流状态", exact: true }).click();
       await 卡.getByRole("combobox", { name: "物流状态" }).waitFor();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运输中" }).click();
+      await 选到(page, 卡.getByRole("combobox", { name: "物流状态" }), "运输中");
     };
     await 摆(null);
     await 卡.locator(".proj-stock-rows").waitFor();
@@ -1637,8 +1637,7 @@ it.each([375, 1024, 1280, 1366])("新建沟通的卡点（11-19）%ipx：默认�
     await 窗.getByLabel("下一步计划").fill("周五前发报价单");
     const 记下 = 窗.getByRole("button", { name: /^保\s*存$/ });
     expect(await 记下.isDisabled()).toBe(false);
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "中度卡点" }).click();
+    await 选到(page, 类型, "中度卡点");
     const 影响 = 窗.getByRole("combobox", { name: "卡点影响" });
     const 原因 = 窗.getByRole("combobox", { name: "阻碍原因" });
     await 原因.waitFor();
@@ -1692,8 +1691,7 @@ it("记一条沟通的卡点（11-19）：选了类型、挑了原因再换回�
     await 类型.waitFor();
     await 选到(page, 类型, "重要卡点");
     const 原因 = 窗.getByRole("combobox", { name: "阻碍原因" });
-    await 原因.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await 选到(page, 原因, "价格");
     await page.keyboard.press("Escape");
     await 选到(page, 类型, "暂无卡点");
     expect(await 原因.count()).toBe(0);
@@ -2034,8 +2032,7 @@ it("T-1295 异常框选纠纷取消 / 作废、这单要财务确认留下多少
       const 框 = page.getByRole("dialog").filter({ hasText: "终止进程：进异常状态" });
       await 框.waitFor();
       for (const [类, 有] of [["纠纷取消", 要], ["项目停滞", false], ["作废", 要]] as const) {
-        await 框.getByRole("combobox", { name: "异常类别" }).click();
-        await page.locator(".ant-select-item-option-content:visible").getByText(类, { exact: true }).click();
+        await 选到(page, 框.getByRole("combobox", { name: "异常类别" }), new RegExp(`^${类}$`));
         await expect.poll(() => 框.getByText(话).count(), { message: `${要}·${类}`, timeout: 10_000 }).toBe(有 ? 1 : 0);
         expect(await 框.getByText("还有 2 批没发出，取消后会通知经手的人先停下。").count(), `批数·${要}·${类}`).toBe(有 ? 1 : 0);
       }
@@ -2537,8 +2534,7 @@ it("T-1752：项目页转让跨业务线出确认块，没选完点不了，选�
     await page.evaluate(() => { Reflect.set(window, "__跨位", [{ 客户id: "c1", 客户名: "客甲", 需确认: true, 四样: { 接手人线: "外贸" }, 对象: [{ 种: "项目", id: "p1", 原负责人: "qa", 原线: "内贸", 名: "项目甲" }] }]); (window as unknown as { __转: () => void }).__转(); });
     await page.locator(".page-head-a").getByRole("button", { name: "项目转让" }).click();
     const 窗 = page.getByRole("dialog").filter({ hasText: "项目转让" });
-    await 窗.getByRole("combobox", { name: "转给谁" }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: "接手乙" }).click();
+    await 选到(page, 窗.getByRole("combobox", { name: "转给谁" }), "接手乙");
     const 块 = 窗.getByTestId("cross-line");
     await 块.waitFor();
     const 确认 = 窗.getByRole("button", { name: /确认转让/ });
@@ -3505,6 +3501,23 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
     #402 实操：头一行字多时时间和 ⋮ 不折到第二行。11-25（方案-售后回访 第五节）起左边那段也不折：全站一行 + 省略号 + 悬停，
     放不下先省方式（再省发起、谁，最后提醒标），售后回访、阶段两块标不缩；手机（≤767）售后回访标排最前。390 / 768 / 1024 / 1199 / 1200 / 1240 / 1280 / 1440 / 1536 都不横滚（横滚 / 溢出类扫全宽）
   */
+  it.each([390, 1280])("沟通条目头一行 %ipx：售后回访、阶段、提醒三个标都在时提醒标完整；手机落到第二行，电脑仍一行", async (w) => {
+    const 条 = { id: "f3", type: "PHONE", method: "企业微信视频会议加屏幕共享演示", initiator: "客户主动发起联系", content: "跟进", occurredAt: new Date(1_791_000_000_000).toISOString(), who: "冯某某某", node: "交付结清", code: "FUL0001", 版本: "v", 售后回访: true, 提醒: { 级别: "拿捏", 文字: "下一步 11-24" } };
+    const { page, errors } = await 覆盖(w, { followUps: [条] }, 1_796_000_000_000);
+    try {
+      const 量 = await page.locator("#follow-f3 .proj-fu-l").evaluate((l) => {
+        const 盒 = (s: string) => l.querySelector(s)!.getBoundingClientRect();
+        const 标 = l.querySelector(".proj-fu-rem")!;
+        const r = 标.getBoundingClientRect();
+        return { 完整: 标.scrollWidth <= 标.clientWidth + 1 && r.right <= l.getBoundingClientRect().right + 1, 下一行: [".proj-fu-who", ".proj-fu-way", ".proj-fu-stage"].map((s) => r.top >= 盒(s).bottom - 1), 首行差: Math.abs(盒(".proj-fu-who").top - 盒(".proj-fu-way").top) };
+      });
+      expect(量.完整, "提醒标完整").toBe(true);
+      expect(量.下一行).toEqual(Array(3).fill(w === 390));
+      expect(量.首行差).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
   // 跨年：日期写全年份、宽约 50，标照样完整（T-1294）
   it.each([[390, false], [390, true], [768, false], [768, true], [1024, false], [1199, false], [1200, false], [1240, false], [1280, false], [1280, true], [1440, false], [1536, false]] as const)("沟通条目头一行 %ipx（跨年 %s）：带售后回访 + 发起 + 阶段（或提醒）字多也只占一行，放不下的「…」、悬停看全；标都完整，时间和 ⋮ 在这一行右边", async (w, 跨年) => {
     const 长方式 = "企业微信视频会议加屏幕共享演示";
@@ -4899,7 +4912,7 @@ it("T-0466 商机丢单：字典有「丢单原因」就能点选（390 / 1280 �
       await 框.getByRole("combobox", { name: "丢单原因" }).click();
       // 下拉还在展开时点会点空：等动画停了再点
       await page.waitForFunction(() => { const e = document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)"); return !!e && !/-(enter|appear)/.test(e.className) && e.getAnimations({ subtree: true }).every((a) => a.playState !== "running"); });
-      await page.locator(".ant-select-item-option").filter({ hasText: "选了别家" }).click();
+      await 选到(page, 框.getByRole("combobox", { name: "丢单原因" }), "选了别家");
       await expect.poll(() => 定.isDisabled(), { message: `宽 ${w} 选了原因，「确定」能点` }).toBe(false);
       expect(await page.evaluate(() => [...document.querySelectorAll(".ant-modal-content, .ant-modal-container, .pd-lost-reason")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5))).toBe(true);
       await 定.click();

@@ -4,6 +4,7 @@
  *   - 筛了：按钮写「全部交给（筛出 N 位）」「平均移交（筛出 N 位）」，预览写明线索 / 渠道 / 别人客户上的不动；确认带筛选条件（不带客户名单）
  *   - 清空后按钮回到原样；≤767 级别不占列、客户名后面一个小标签（没填不显示）
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -58,8 +59,7 @@ const 调 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: 
 
 
 async function 选省(page: Page, 值: string) {
-  await page.locator(".ls-ho-filter-s").nth(1).click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: new RegExp(`^${值}$`) }).click();
+  await 选到(page, page.locator(".ls-ho-filter-s").nth(1), new RegExp(`^${值}$`));
   await page.keyboard.press("Escape");
 }
 
@@ -99,8 +99,7 @@ it("筛了点「全部交给（筛出 N 位）」：后果框写明不动的、�
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
     const 顶选 = page.locator(".ant-card-body > div").first().locator(".ant-select").first();
-    await 顶选.click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲$/ }).click();
+    await 选到(page, 顶选, /^接手甲$/);
     await 选省(page, "上海");
     await page.getByRole("button", { name: "全部交给（筛出 2 位）" }).click();
     const 弹 = page.locator(".ant-modal:visible");

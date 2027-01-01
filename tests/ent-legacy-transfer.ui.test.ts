@@ -2,6 +2,7 @@
  * T-0219 历史留存划转的界面（projects/LegacyTransfer.tsx）：按钮给谁看、以他人视图时灰、签约日期预填和必填拦、撤回、批准 / 驳回。
  * 真浏览器，1280 和 390 两个宽度；数据编造，年份固定用 2001。谁能点由服务端给，规矩本身在 ent-legacy-transfer*.test.ts。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -61,8 +62,7 @@ async function 开(w: number, { 态, 视图, 行们, 回 }: 参): Promise<{ page
 }
 const 调了 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: unknown[] }).__调 ?? []);
 const 选 = async (page: Page, 名: string, 值: string) => {
-  await page.getByRole("combobox", { name: 名 }).click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: 值 }).click();
+  await 选到(page, page.getByRole("combobox", { name: 名 }), 值);
 };
 const 提交 = (page: Page) => page.locator(".ant-modal-footer .ant-btn-primary").click();
 

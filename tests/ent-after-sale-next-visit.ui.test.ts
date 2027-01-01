@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -168,8 +169,7 @@ const 听加 = () => { window.addEventListener("crm:add-contact", e => { (window
 /** 项目进程样式下没有上传框：真实走法是先点一位联系人、挂上文件，再清掉联系人（文件还在） */
 async function 挂上再清(page: import("playwright").Page, 框: import("playwright").Locator, 件: { name: string; mimeType: string; buffer: Buffer }) {
   const 格 = 框.locator('[data-fk="对接联系人"]');
-  await 格.locator(".ant-select").click();
-  await page.locator(".ant-select-dropdown .ant-select-item-option", { hasText: "联系人甲" }).click();
+  await 选到(page, 格.locator(".ant-select"), "联系人甲");
   await 框.locator('input[type="file"]').setInputFiles(件);
   await 框.getByText(件.name).waitFor();
   await 格.locator(".ant-select").hover();

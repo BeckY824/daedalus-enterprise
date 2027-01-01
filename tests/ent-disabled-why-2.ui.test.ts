@@ -2,6 +2,7 @@
  * T-0812 灰按钮说明第二批：设置、话术库、首页发送键和查重、项目交接、弹框底栏。
  * 真浏览器点真组件，数据编造；说明外壳自己的行为（悬停、触屏、弹层里收键）见 ent-disabled-why。
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
@@ -80,8 +81,7 @@ it("人工指定：没选人、没写原因各说各的", async () => {
   try {
     const 钮 = page.getByRole("button", { name: "人工指定并全部交给" });
     await 灰着说(page, 钮, "先选接手人");
-    await page.getByRole("combobox").click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "小张" }).click();
+    await 选到(page, page.getByRole("combobox"), "小张");
     await 灰着说(page, 钮, "先写原因");
     await page.getByPlaceholder("原因（必填）").fill("都暂停了");
     expect(await 钮.isEnabled()).toBe(true);

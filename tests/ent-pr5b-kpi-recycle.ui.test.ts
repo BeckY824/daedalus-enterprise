@@ -7,6 +7,7 @@
  *   沟通方式按个人习惯默认（11-18）：有习惯就选好它；习惯晚到、人先改过的不盖
  * 认元素用 role / 文字；.ant-message 只用来断言「没有」。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -210,8 +211,7 @@ it("ov.recycle：习惯晚到、人先改过方式 → 不盖人选的", async (
   await page.getByRole("button", { name: /潜客培育 · 7 天没跟进收回/ }).click();
   await page.getByRole("button", { name: "记一条沟通" }).first().click();
   const 方式 = page.locator(".ov-rc-form .ant-select").first();
-  await 方式.click();
-  await page.locator(".ant-select-item-option", { hasText: "上门拜访" }).click();
+  await 选到(page, 方式, "上门拜访");
   await page.waitForTimeout(1200);
   expect(await 方式.innerText()).toContain("上门拜访");
   await page.getByRole("textbox", { name: /沟通了什么/ }).fill("见面聊了");

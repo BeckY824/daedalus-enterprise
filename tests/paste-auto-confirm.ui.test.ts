@@ -5,6 +5,7 @@
  *   能确认为假（要选项目）不提交，之后补齐字段也不自动提交；
  *   ProposalBatch 多卡：不带 自动确认卡id 不提交；带了（待办卡 + 跟进卡）只自动提交那张跟进卡 1 次、写入中切走再切回不重交，待办卡等人点；手动点确认不带来源。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -114,8 +115,7 @@ it("能确认为假（要选两个项目里的一个）：不提交；人选了�
     await page.locator(".prop-ok").waitFor(); await 等一下(page);
     expect(await 次(page)).toBe(0);
     expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
-    await page.locator(".prop-proj-pick").click();
-    await page.locator(".ant-select-item-option", { hasText: "项目乙" }).click();
+    await 选到(page, page.locator(".prop-proj-pick"), "项目乙");
     await page.waitForFunction(() => !(document.querySelector(".prop-ok") as HTMLButtonElement).disabled);
     await 等一下(page);
     expect(await 次(page)).toBe(0);

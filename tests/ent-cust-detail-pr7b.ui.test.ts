@@ -11,6 +11,7 @@
  *     不给待办 / 提醒；一个能记的都没有就照旧说只能看
  *   Windows 1024 / 1280 / 1366 + 超长客户名：后果框不撑出页面、确认键点得到
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -265,8 +266,7 @@ async function 点转让(page: Page) {
   return 框;
 }
 async function 选人(page: Page, 框: import("playwright").Locator, 名: string) {
-  await 框.getByRole("combobox", { name: "转给谁" }).click();
-  await page.locator(".ant-select-item-option").filter({ hasText: 名 }).click();
+  await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), 名);
 }
 
 it("dt.transfer：选人、一起转走的项目、原因在同一个框；没选人发不了；取消 = 不生效", async () => {

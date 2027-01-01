@@ -5,6 +5,7 @@
  *   筛选行一行放不下时自动收进「更多筛选」（筛选行始终一行）；1920 宽摆得下就在外面。
  * 数据怎么算（只算我能看的、最近有动静的那个）在 tests/ent-customer-list-queries.test.ts。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -365,8 +366,7 @@ it("久未跟进筛选在更多筛选里，选上顺手按最近跟进正序；�
     await page.locator("tr.ant-table-row").first().waitFor();
     const 去了 = () => page.evaluate(() => (window as unknown as { __push?: string }).__push ?? "");
     await page.getByRole("button", { name: /^更多筛选/ }).click();
-    await page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "超过 30 天没跟进" }).first().click();
+    await 选到(page, page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }), "超过 30 天没跟进");
     await expect.poll(去了).toContain("idleDays=30");
     expect(new URLSearchParams((await 去了()).split("?")[1]).get("sort")).toBe("follow-asc");
     // 再点一下「更多筛选」收起弹层（弹层开着会盖住表头）
@@ -394,8 +394,7 @@ it("久未跟进自定义天数：选「自定义天数…」填 45 回车写 id
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
       await page.getByRole("button", { name: /^更多筛选/ }).click();
-      await page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }).click();
-      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "自定义天数…" }).first().click();
+      await 选到(page, page.locator(".ant-popover .ant-select", { has: page.getByRole("combobox", { name: "久未跟进" }) }), "自定义天数…");
       const 框 = page.getByRole("spinbutton", { name: "久未跟进天数" });
       await expect.poll(() => 框.evaluate((el) => document.activeElement === el), { message: `宽 ${w} 框拿到焦点` }).toBe(true);
       await 框.fill("45");

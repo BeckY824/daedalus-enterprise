@@ -2,6 +2,7 @@
  * T-0456 灰按钮说明为什么点不了：灰按钮悬停 / 触屏点一下 / 键盘 Tab 到，都弹一句浅色说明；能点了就不弹、不占 Tab。
  * 真浏览器点真组件，数据编造。列表批量条见 ent-mobile-batch-transfer，客户详情转让框见 ent-cust-transfer-auto，推节点见 ent-project-detail。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -146,8 +147,7 @@ it("批量转让框：没选人说先选接手人；选了「其他」没写说�
   try {
     const 框 = page.getByRole("dialog"); const 钮 = 框.locator(".csq-foot .ant-btn-primary");
     await 灰着说(page, 钮, "先选接手人");
-    await 框.getByRole("combobox", { name: "转给谁" }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小张" }).click();
+    await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), "小张");
     await 框.getByRole("radio", { name: "其他" }).click();
     await 灰着说(page, 钮, "转让选了「其他」，要写明原因");
     expect(errors).toEqual([]);

@@ -2,6 +2,7 @@
  * T-0736（E-1412-03）：手机宽（≤767）客户列表能进入勾选、选多位、批量转让、取消。
  * 走的是电脑端同一个批量转让框、同一个服务端动作、同一套「能不能转」判定；不能批量的人手机上看不到任何入口。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -106,8 +107,7 @@ it("P-界面-79 390：进入勾选、点卡即选、看到已选几位、转让�
     for (const 钮 of [/删除/, /退回公海/, /放回公海/]) expect(await 批量条(page).getByRole("button", { name: 钮 }).count()).toBe(0);
     await 批量条(page).getByRole("button", { name: /转让给同事$/ }).click();
     const 框 = page.getByRole("dialog");
-    await 框.getByRole("combobox", { name: "转给谁" }).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小张" }).click();
+    await 选到(page, 框.getByRole("combobox", { name: "转给谁" }), "小张");
     await 框.getByRole("button", { name: "转给小张" }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "转")?.slice(1, 3)).toEqual([["c1", "c2"], "u2"]);
     await expect.poll(() => page.locator(".dl-card .ant-checkbox").count()).toBe(0);

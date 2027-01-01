@@ -1,6 +1,7 @@
 /**
  * T-1752 客户页转让框接「业务线确认」：同线照旧；别线要选齐才能提交；换接手人 / 改随转清空且只重取一次；预看失败可重试；服务端拒后重看。数据全是编的。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
@@ -45,8 +46,7 @@ async function 开(设: Record<string, unknown> = {}) {
   return page;
 }
 const 选人 = async (p: Page, 名: string) => {
-  await p.getByRole("combobox", { name: "转给谁" }).click();
-  await p.locator(".ant-select-item-option", { hasText: 名 }).click();
+  await 选到(p, p.getByRole("combobox", { name: "转给谁" }), 名);
 };
 const 记 = (p: Page) => p.evaluate(() => Reflect.get(window, "__记") as { 看: [string, string[]][]; 取: unknown[]; 做: Record<string, unknown>[] });
 const 钮 = (p: Page) => p.locator(".ant-modal .ant-btn-primary");

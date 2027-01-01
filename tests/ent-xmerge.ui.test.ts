@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -75,7 +76,7 @@ const 请求 = { 种: "跨并项目", projectId: "pa", 名: "我的项目" };
 async function 选(page: Page, 词: string) {
   await page.getByLabel("并进来的项目").click();
   await page.keyboard.type(词);
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 词 }).first().click();
+  await 选到(page, 框, 词);
 }
 
 it("发起框：选同事的项目 → 预览写等谁确认 / 5 个工作日 / 验证计时暂停，按钮「发起合并申请」；发出后写申请已发出", async () => {

@@ -5,6 +5,7 @@
  *   - 接手人确认后的回执：确认交接 回的 说 末尾带同一句，横幅里写出来
  *   - 回收站恢复后：服务端回了 说明（别线不跟客户走的原因）就用提醒样式原样写出
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -63,8 +64,7 @@ const 调 = (page: Page) => page.evaluate(() => (Reflect.get(window, "__调") as
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 async function 选接手(page: Page) {
-  await page.locator(".ant-card-body > div").first().locator(".ant-select").first().click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲$/ }).click();
+  await 选到(page, page.locator(".ant-card-body > div").first().locator(".ant-select").first(), /^接手甲$/);
 }
 
 it("离职交接 全部交给：后果框不写「留在原处」；点确认才交；回执带 留别线 时卡顶写出来（1280 / 390 不横滚）", async () => {
@@ -92,8 +92,7 @@ it("离职交接 交这一位客户：点了直接交，不弹「留在原处」
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
     const 行 = page.locator(".ant-table-tbody tr.ant-table-row").first();
-    await 行.locator(".ant-select").click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲$/ }).click();
+    await 选到(page, 行.locator(".ant-select"), /^接手甲$/);
     await 行.getByRole("button", { name: "交给 接手甲" }).click();
     await expect.poll(() => 调(page)).toEqual([["交接客户", "a", "c1", "x"]]);
     expect(await page.locator(".ant-modal:visible").count()).toBe(0);

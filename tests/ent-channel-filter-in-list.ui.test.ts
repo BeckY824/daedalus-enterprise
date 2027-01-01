@@ -2,6 +2,7 @@
  * T-1179 渠道页筛选条放进下面的渠道列表：页头 → 总览 → 列表白块（列表头 + 筛选条 + 表格）。
  * 总览按全部渠道算，筛选只管列表。夹具同 ent-channel-h2-layout。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -78,8 +79,7 @@ const 量位 = (page: Page) => page.evaluate(() => {
 const 总览字 = (page: Page) => page.locator(".chan-dash").innerText();
 const 头数 = async (page: Page) => (await page.locator('[data-testid="chan-period-note"] .card-count').innerText()).replace(/[^0-9]/g, "");
 const 选属性 = async (page: Page) => {
-  await page.locator(".chan-list .list-bar .ant-select", { has: page.locator('[aria-label="属性"]') }).click();
-  await page.locator(".ant-select-item-option", { hasText: "公域引流" }).click();
+  await 选到(page, page.locator(".chan-list .list-bar .ant-select", { has: page.locator('[aria-label="属性"]') }), "公域引流");
 };
 
 for (const 宽 of [1366, 1024, 390]) {

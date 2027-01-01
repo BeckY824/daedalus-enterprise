@@ -250,8 +250,7 @@ for (const [宽, 摆] of [[1280, "卡"], [390, "首页"]] as const)
       await 确定.click();
       await 弹.getByRole("alert").filter({ hasText: "请先补一条带附件的沟通" }).waitFor();
       await page.evaluate(() => { delete (window as unknown as Record<string, unknown>).__reply; });
-      await 弹.getByRole("combobox").click();
-      await page.locator(".ant-select-item-option", { hasText: "联系方式无效" }).click();
+      await 选到(page, 弹.getByRole("combobox"), "联系方式无效");
       await 确定.click();
       await 行("d1").waitFor({ state: "detached" });
       await 弹.waitFor({ state: "hidden" }).catch(() => {});

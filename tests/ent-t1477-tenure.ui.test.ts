@@ -1,6 +1,7 @@
 /**
  * T-1477 界面：恢复确认框里的入职日期、成员资料「入职日期」、「就用这天」。1280 和 390 两个宽度。
  */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
@@ -30,8 +31,7 @@ const 开 = async (w = 1366, props: object = {}) => {
 };
 const 行 = (page: Page, 名: string) => page.locator(".member-table tr.ant-table-row", { hasText: 名 });
 const 选项 = async (page: Page, 锚: string, 字: string) => {
-  await page.locator(`[data-set-id="${锚}"]`).first().click();
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: 字 }).first().click();
+  await 选到(page, page.locator(`[data-set-id="${锚}"]`).first(), 字);
 };
 const 开抽屉 = async (page: Page, 名: string) => {
   await 行(page, 名).locator("td").nth(2).click();

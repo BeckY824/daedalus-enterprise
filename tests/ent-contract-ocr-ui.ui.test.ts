@@ -1,3 +1,4 @@
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -237,8 +238,7 @@ it("只写金额的段、天数两可：带过去后要点工作日还是自然�
   const 存段 = page.getByTestId("stage-form").getByRole("button", { name: /保\s*存/ });
   await 存段.waitFor();
   expect(await 存段.isDisabled()).toBe(true);
-  await page.getByLabel("第 1 段天数算法").click();
-  await page.locator(".ant-select-item-option:visible", { hasText: "工作日" }).click();
+  await 选到(page, page.getByLabel("第 1 段天数算法"), "工作日");
   await expect.poll(() => 存段.isDisabled()).toBe(false);
   await 存段.click();
   await expect.poll(async () => (await 调用(page)).some((c) => c[0] === "阶段")).toBe(true);

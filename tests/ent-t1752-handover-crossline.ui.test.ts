@@ -1,6 +1,7 @@
 /**
  * T-1752 离职交接单条的业务线确认框：不用确认的不弹；没选齐不能发；整批两个钮；换人清掉已选；拒 / 没发成写原因；390 点区够大。数据全是编的。
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -175,8 +176,7 @@ async function 开页(n: number, 要确认: boolean, width = 1280, mode = "light
   return { page, errors };
 }
 async function 选全部(page: Page) {
-  await page.locator(".ant-card-body > div").filter({ has: page.getByRole("button", { name: "全部交给", exact: true }) }).locator(".ant-select").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "接手乙 · 两边都做" }).click();
+  await 选到(page, page.locator(".ant-card-body > div").filter({ has: page.getByRole("button", { name: "全部交给", exact: true }) }).locator(".ant-select"), "接手乙 · 两边都做");
   await page.getByRole("button", { name: "全部交给", exact: true }).click();
 }
 

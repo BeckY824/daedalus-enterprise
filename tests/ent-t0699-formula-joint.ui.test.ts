@@ -3,6 +3,7 @@
  *   财务拼公式 → 试算（真的 读公式试算）→ 确认框写的笔数、合计 → 保存（真的 存提成公式）→ 库里当场固定的和框里写的一样
  *   提成卡拿 读项目提成 的真返回画：预估、没数的原因、确认了没固定时怎么办、固定后的算式；藏底价的人只有合计
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -124,8 +125,7 @@ async function 用(fn: (page: Page) => Promise<void>) {
   try { await fn(page); expect(errors).toEqual([]); } finally { await page.close(); }
 }
 const 选 = async (page: Page, 框: string, 项: string) => {
-  await page.getByRole("combobox", { name: 框, exact: true }).click();
-  await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 项 }).first().click();
+  await 选到(page, page.getByRole("combobox", { name: 框, exact: true }), 项);
   await page.waitForFunction(() => !document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)"));
 };
 

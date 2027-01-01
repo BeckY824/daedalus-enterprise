@@ -5,6 +5,7 @@
  *   T-0278 每页条数点一下选 50 → 记下；再进页地址没带条数 → 按记的查一次
  *   T-0252 常用渠道行点一下选上（真 ChannelPicker）
  */
+import { 选到 } from "./helpers/pick-option";
 import { readFileSync } from "node:fs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -146,8 +147,7 @@ it("T-0278 客户列表每页条数：点选 50 条/页 → 记下并按 50 查�
   const { page } = await 开(客户包, 1280, { 总: 120 });
   try {
     await 关卡片(page);
-    await page.locator(".ant-pagination .ant-select").first().click();
-    await page.locator(".ant-select-item-option", { hasText: "50 条/页" }).click();
+    await 选到(page, page.locator(".ant-pagination .ant-select").first(), "50 条/页");
     expect(await page.evaluate(() => localStorage.getItem("list-size:customers"))).toBe("50");
     expect(await page.evaluate(() => (window as unknown as { __pushed?: string[] }).__pushed ?? [])).toContainEqual(expect.stringContaining("pageSize=50"));
   } finally { await page.close(); }

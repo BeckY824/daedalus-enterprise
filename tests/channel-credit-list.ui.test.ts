@@ -1,4 +1,5 @@
 /** T-1629 癸：渠道归属抽屉的名单界面。数据全是编造的，时刻用固定时钟 */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -72,8 +73,7 @@ it("按种类筛；50 行一页", async () => {
   expect(await page.locator("[data-credit-row]").count()).toBe(50);
   await page.getByTitle("2").click();
   expect(await page.locator("[data-credit-row]").count()).toBe(11);
-  await page.getByRole("combobox", { name: "哪一种" }).click();
-  await page.locator(".ant-select-item-option", { hasText: "贡献奖" }).click();
+  await 选到(page, page.getByRole("combobox", { name: "哪一种" }), "贡献奖");
   expect(await page.locator("[data-credit-row]").count()).toBe(1);
   expect(errors).toEqual([]);
   await page.close();

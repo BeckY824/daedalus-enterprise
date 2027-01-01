@@ -1,4 +1,5 @@
 /** T-1734：离职交接页，内贸 / 外贸各选一位一次交完。数据编造 */
+import { 选到 } from "./helpers/pick-option";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { build, type Plugin } from "esbuild";
@@ -60,8 +61,7 @@ const 调 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: 
 const 交钮 = (page: Page) => page.locator(".ho-split-go");
 const 下拉 = (page: Page, 线: string) => page.getByTestId(`ho-split-${线}`).locator(".ant-select");
 async function 选(page: Page, 线: string, 名: string) {
-  await 下拉(page, 线).click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: new RegExp(`^${名}$`) }).click();
+  await 选到(page, 下拉(page, 线), new RegExp(`^${名}$`));
   await expect.poll(() => page.locator(".ant-select-dropdown:visible").count()).toBe(0);
 }
 const 两位都选 = async (page: Page) => { await 选(page, "内贸", "接手甲"); await 选(page, "外贸", "接手丙"); };
@@ -177,12 +177,10 @@ it("某条线没人能接：下拉灰着写原因；筛到另一条线仍能单�
     expect(await page.getByTestId("ho-split-外贸").locator(".ant-select-disabled").count()).toBe(1);
     await page.getByTestId("ho-split").locator(".ls-ho-avg-p").filter({ hasText: "外贸" }).first().waitFor();
     expect(await 交钮(page).isDisabled()).toBe(true);
-    await page.locator(".ls-ho-filter-s").nth(5).click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^内贸$/ }).click();
+    await 选到(page, page.locator(".ls-ho-filter-s").nth(5), /^内贸$/);
     await page.keyboard.press("Escape");
     await expect.poll(() => page.getByTestId("ho-split").count()).toBe(0);
-    await page.locator(".ant-card-body > div").first().locator(".ant-select").first().click();
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲$/ }).click();
+    await 选到(page, page.locator(".ant-card-body > div").first().locator(".ant-select").first(), /^接手甲$/);
     await page.getByRole("button", { name: "全部交给（筛出 2 位）" }).click();
     await page.locator(".ant-modal:visible").getByRole("button", { name: "全部交给" }).click();
     await expect.poll(() => 调(page)).toEqual([["交接全部", "a", "x", { 业务线: "内贸" }]]);

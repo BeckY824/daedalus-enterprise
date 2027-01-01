@@ -7,6 +7,7 @@
  *     编辑下拉 FollowMethodSelect 留空（占位「—」），不自动选上「其他方式」
  *   1024 / 1280 / 1366：金额框带着那句错话不横向撑出
  */
+import { 选到 } from "./helpers/pick-option";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -145,8 +146,7 @@ it.each([375, 1024, 1366])("AI 记沟通带卡点的卡（11-19）%ipx：没有�
     const 原因 = page.getByRole("combobox", { name: "阻碍原因" });
     await 原因.waitFor();
     expect(await page.getByText("卡点描述").count()).toBe(0);
-    await 原因.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "需求变更" }).click();
+    await 选到(page, 原因, "需求变更");
     await page.keyboard.type("   ");
     await page.keyboard.press("Enter");
     await page.keyboard.type("AI 卡上自填");
