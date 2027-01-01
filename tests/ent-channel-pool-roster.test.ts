@@ -23,7 +23,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 市场成员key } from "@/lib/biz-core/market";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 总线索只计数, 总线索只计数话, 漏斗公海链接, 漏斗链接, 名单链接, 公海名单链接, 数字链接, 名单段, 名单键们, 不点开键, type 名单键 } from "@/packs/channels/lib/channel-stats";
-import { 公海名单候选, 读项目列表 } from "@/lib/project/list";
+import { 读项目列表 } from "@/lib/project/list"; import { 公海名单候选 } from "@/lib/biz-core/pool-list-cond";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
