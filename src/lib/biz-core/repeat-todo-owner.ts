@@ -4,7 +4,7 @@
  * 和换负责人同一个事务里做：由 卡点随项目换人 / 它的整批版带着走，不另找入口
  */
 import type { Prisma } from "@/generated/prisma";
-import { 推出夜里 } from "./repeat-todo-clock";
+import { 推出夜里 } from "@/lib/biz-core/repeat-todo-clock";
 
 export async function 重复待办随项目换人(tx: Prisma.TransactionClient, projectId: Prisma.StringFilter | string, 新负责人: string): Promise<void> {
   await tx.entRepeatTodo.updateMany({ where: { projectId, status: "待选", ownerId: { not: 新负责人 } }, data: { ownerId: 新负责人, nextRemindAt: 推出夜里(new Date()) } });

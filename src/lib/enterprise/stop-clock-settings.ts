@@ -25,7 +25,7 @@ import { 规则, 按值判规则 } from "@/lib/biz-core/rules";
 import { 已暂停, 回收上限key, 回收事件key, 回收解除key, 认回收上限, 认回收事件, 认回收解除 } from "./recycle-cap";
 import { 认停表设置, 追加版本, 取快照, 读版本们, 认版本行, 版本缓存, 失效版本缓存 } from "./stop-clock-version";
 import { 接收日历开着, 标准版分配上下文, 记档位, 读档位们, 按档分段 } from "./receive-tier";
-import { 不执行钟, 顺延钟, 首条提醒到期, 首条步后, 收回落点, 首条步分钟, 超时提醒分钟, 超时转出分钟 } from "./reply-overdue";
+import { 首条提醒到期, 首条步后, 收回落点, 首条步分钟, 超时提醒分钟, 超时转出分钟 } from "./reply-overdue"; import { 不执行钟, 顺延钟 } from "@/lib/biz-core/rest-clock";
 import { 走表毫秒, 到点可执行, 到点分段, 此刻可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
 
 export const 停表开关key = "enterprise.stop_clock.on";

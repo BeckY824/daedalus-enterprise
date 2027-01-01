@@ -40,7 +40,7 @@ import { 系统写沟通挂哪个项目 } from "@/lib/project-core/follow-needs-
 import { 重复办结 } from "@/lib/enterprise/notice-settle";
 import { 二次新建已转审批话 } from "@/lib/biz-core/contact-format";
 import { 在夜里, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
-import { 新待办的钟, 挪出夜里, 提醒后下次, 跨夜, 到点话 } from "./repeat-todo-clock";
+import { 新待办的钟, 挪出夜里, 提醒后下次, 跨夜, 到点话 } from "@/lib/biz-core/repeat-todo-clock";
 
 export type 客户状态 = "活跃" | "沉睡" | "即将回收" | "公海";
 export type 撞号确认结果 = "确认重复咨询" | "填理由新建";

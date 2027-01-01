@@ -10,7 +10,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
-import { 挪出夜里 } from "./repeat-todo-clock";
+import { 挪出夜里 } from "@/lib/biz-core/repeat-todo-clock";
 import { 通知里的客户名, 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 申请内容里的客户名 } from "./notice-named";
 import { 规整号码值 } from "./repeat-inquiry-v1";

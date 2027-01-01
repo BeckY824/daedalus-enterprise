@@ -22,7 +22,7 @@ import { 统计起算条件 } from "@/lib/enterprise/stats-start";
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
-import { 重复待办随项目换人 } from "@/lib/enterprise/repeat-todo-owner";
+import { 重复待办随项目换人 } from "@/lib/biz-core/repeat-todo-owner";
 import { 查完再写 } from "../check-then-write";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 看全部, 系统写 } from "../team-scope";
