@@ -20,7 +20,7 @@ import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
-import { getSetting, invalidateSettingsCache } from "@/lib/settings";
+import { getSetting, invalidateSettingsCache, 读设置原文, 存设置原文 } from "@/lib/settings";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
 import { 财务收件人们 } from "@/packs/finance/lib/board/recipients";
@@ -131,8 +131,8 @@ export async function 读按人提成比例(): Promise<按人提成比例> {
 
 /** 事务里用 tx 读 Setting：getSetting 走事务外的连接和缓存，事务里只用 tx。坏 JSON 当没存 */
 async function 读库里设置(tx: Pick<包库型<"财务">, "setting">, key: string): Promise<unknown> {
-  const r = await tx.setting.findUnique({ where: { key } });
-  try { return r ? JSON.parse(r.value) : null; } catch { return null; }
+  const 原文 = await 读设置原文(key, tx);
+  try { return 原文 === null ? null : JSON.parse(原文); } catch { return null; }
 }
 
 async function 事务里的比例(tx: Pick<包库型<"财务">, "setting">): Promise<三套提成比例> {
@@ -236,7 +236,7 @@ export async function 改提成比例(me: 谁, input: unknown): Promise<错 | { 
     const 改了 = 提成范围们.filter((k) => !一样(前[k], 后[k]));
     if (!改了.length) return { ok: true as const, 变了: false, 前, 后, 改了 };
     const value = JSON.stringify(后);
-    await tx.setting.upsert({ where: { key: 提成比例键 }, update: { value }, create: { key: 提成比例键, value } });
+    await 存设置原文(tx, 提成比例键, value);
     return { ok: true as const, 变了: true, 前, 后, 改了 };
   });
   if (r.变了) invalidateSettingsCache();
@@ -310,7 +310,7 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
       else delete 后全[x.userId];
     }
     const value = JSON.stringify(写回按人设置(库里, 改了));
-    await tx.setting.upsert({ where: { key: 按人提成比例键 }, update: { value }, create: { key: 按人提成比例键, value } });
+    await 存设置原文(tx, 按人提成比例键, value);
     // T-0689：同一事务里补固定（读的是上面刚写的比例）；不论谁配都走这里，设置页只是入口之一
     const 补固定 = await 配好比例补固定(tx, me, 改了, 存的, 后全);
     return { ok: true as const, 变了: true, 改了, 补固定 };

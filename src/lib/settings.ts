@@ -18,6 +18,7 @@
  * 做 AES-256-GCM 加密，换了 AUTH_SECRET 旧 key 就解不出来——这是预期行为，
  * 重填一次即可。
  */
+import type { PrismaClient } from "@/generated/prisma";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { prisma } from "./prisma";
 import { readSecret } from "./secret";
@@ -149,8 +150,23 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
 }
 
 /** 库里此刻的原文，不走缓存；没有这个 key = null */
-export async function 读设置原文(key: string): Promise<string | null> {
-  return (await prisma.setting.findUnique({ where: { key } }))?.value ?? null;
+export async function 读设置原文(key: string, db: { setting: Pick<PrismaClient["setting"], "findUnique"> } = prisma): Promise<string | null> {
+  return (await db.setting.findUnique({ where: { key } }))?.value ?? null;
+}
+
+/* 下面三个在传进来的库（事务里传 tx）上写原文：不清缓存，事务提交后调用处自己调 invalidateSettingsCache */
+type 设置库 = { setting: PrismaClient["setting"] };
+/** 没有就建、有就盖 */
+export function 存设置原文(db: 设置库, key: string, value: string) {
+  return db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
+}
+/** 只改已有的，没有就抛错 */
+export function 改设置原文(db: 设置库, key: string, value: string) {
+  return db.setting.update({ where: { key }, data: { value } });
+}
+/** 删掉这个 key；没有也不报错，回删了几个 */
+export function 删设置(db: 设置库, key: string) {
+  return db.setting.deleteMany({ where: { key } });
 }
 
 /** 比对后写：只有库里还是读到的那份原文才写成（原文 null = 当时没有这个 key，靠主键撞来判别人刚建过） */
