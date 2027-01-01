@@ -68,8 +68,6 @@ export async function 撤销已签收(me: 发货操作人, shipmentId: string, �
   if (!头.ok) return 头;
   const { 单, p, org } = 头;
   if (!有权撤签(p, me, org)) return 拒(撤签话.谁能撤);
-  // 回包丢了重点的、别人先撤了的：已经回到已发货就算成
-  if (单.status === "已发货" && !单.signedAt) return { ok: true };
   if (单.status !== "已签收") return 拒(发货话.处理过);
   const 挡 = 撤签挡(单, p);
   if (挡) return 拒(挡);
@@ -90,9 +88,6 @@ export async function 撤销已签收(me: 发货操作人, shipmentId: string, �
     await 记日志(tx, me, p, `撤回了已签收：${为}`);
     return { ok: true as const, 话 };
   })));
-  if (!r.ok) {
-    const 现 = await 看全部(() => prisma.entShipment.findUnique({ where: { id: 单.id } }));
-    return 现?.status === "已发货" && !现.signedAt ? { ok: true } : r;
-  }
+  if (!r.ok) return r;
   return { ok: true, ...(r.话.length ? { 提示: r.话.join("；") } : {}) };
 }
