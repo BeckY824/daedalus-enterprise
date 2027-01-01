@@ -35,16 +35,16 @@ export const 货同 = (a: 项目货, b: 项目货) => a.logisticsStatus === b.lo
 /**
  * 这一批该还原成什么：它记下的「原」如果是另一批写的、而那一次发货已经不作数（撤回 / 取消了），顺着往回找。
  * 在发 = 现在还算数的发货（单号 → 发货时刻毫秒）。
- * 签.还对 = 别批里有签收的、没有还在路上的，「已签收」还说得通；说不通的退到那次签收之前，没记录可退回 null（T-1879）
+ * 签.还对 = 别批里有签收的、没有还在路上的，「已签收」还说得通；说不通的退到那次签收之前，没记录可退、又有货在路上的回 null（T-1879）
  */
-export function 追原(这: 发前, 全: readonly 发前[], 在发: ReadonlyMap<string, number>, 签: { 们: readonly 签前[]; 还对: boolean; 名们: readonly string[] }): 项目货 | null {
+export function 追原(这: 发前, 全: readonly 发前[], 在发: ReadonlyMap<string, number>, 签: { 们: readonly 签前[]; 还对: boolean; 路上: boolean; 名们: readonly string[] }): 项目货 | null {
   let 原 = 这.原, 于 = 这.发于;
   for (;;) {
     const 前 = 全.filter((r) => r.发于 < 于 && 在发.get(r.单号) !== r.发于 && 货同(r.写, 原)).sort((a, b) => b.发于 - a.发于)[0];
     if (!前) {
       if (签.还对 || !原.logisticsStatus || !签.名们.includes(原.logisticsStatus)) return 原;
       const 次 = 签.们.filter((r) => r.签于 < 于 && r.写 === 原.logisticsStatus).sort((a, b) => b.签于 - a.签于)[0];
-      if (!次) return null;
+      if (!次) return 签.路上 ? null : 原; // 没有在路上的：「已签收」是人手选的，照记下的还原
       原 = { ...原, logisticsStatus: 次.原 };
       于 = 次.签于;
       continue;

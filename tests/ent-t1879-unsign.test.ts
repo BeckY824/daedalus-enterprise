@@ -227,6 +227,56 @@ describe("撤回已签收", () => {
     expect(await 物流()).toBe(发后);
   });
 
+  it.each([["没有别批"], ["别批已退回"]])("手填：项目原来手选已签收，误点发货再撤，%s", async (样) => {
+    if (样 === "别批已退回") { const 一 = await 到放行(); await 发(一); expect((await 以(销售, () => 客户退回(销售, 一, "编造退回", 过(1)))).ok).toBe(true); }
+    await 改项({ logisticsStatus: await 已签收名() });
+    const 二 = await 到放行(); await 发(二, 2);
+    const r = await 以(发运, () => 撤销已发货(发运, 二, 过(3)));
+    expect({ r, 物: await 物流() }).toEqual({ r: { ok: true }, 物: await 已签收名() });
+  });
+
+  it("没记录：一签（删记录）二在路上，发三撤三：给提示，物流不动", async () => {
+    const 一 = await 到放行(); await 发(一); await 签(一);
+    await 系统写(() => 看全部(() => prisma.auditLog.deleteMany({ where: { action: "shipment-signed-before", entityId: 项目id } })));
+    const 三 = await 到放行(); await 发(三, 3);
+    expect((await 撤(一)).ok).toBe(true);
+    expect(await 以(发运, () => 撤销已发货(发运, 三, 过(4)))).toEqual({ ok: true, 提示: 撤签话.没记 });
+    expect(await 物流()).not.toBe(await 已签收名());
+  });
+
+  it.each([11, 23, 37, 41, 59, 67, 83, 97, 101, 113, 127, 139, 151, 163, 179, 191])("随机走步 种子 %i", async (种子) => {
+    let 种 = 种子;
+    const 掷 = (n: number) => (种 = (种 * 48271) % 2147483647) % n;
+    const 签名 = await 已签收名(), 初 = await 物流(), 批: string[] = [], 路: string[] = [], 计: Record<string, number> = {};
+    for (let k = 0; k < 50; k++) {
+      const d = 1 + k / 24, 们 = await Promise.all(批.map(单));
+      const 停 = 们.every((x) => ["已发货", "已签收", "已取消"].includes(x.status));
+      const 能: [string, number][] = [];
+      们.forEach((x, i) => {
+        if (x.status === "已放行" || x.status === "已安排") { 能.push(["发", i], ["发", i], ["发", i]); if (掷(8) === 0) 能.push(["取消", i]); }
+        if (x.status === "已发货" && !x.returnedAt) { 能.push(["签", i], ["签", i]); if (停) 能.push(["撤发", i], ["撤发", i]); if (掷(12) === 0) 能.push(["退回", i]); }
+        if (x.status === "已签收" && !x.returnedAt) 能.push(["撤签", i], ["撤签", i]);
+      });
+      if (停 && 批.length < 7) 能.push(["新", -1], ["新", -1]);
+      if (!能.length) break;
+      const [做, i] = 能[掷(能.length)];
+      let r: { ok: boolean; 提示?: string; error?: string } = { ok: true };
+      if (做 === "新") { const id = await 申请好(); if ((await 单(id)).status === "待备货") expect((await 备好(id)).ok).toBe(true); const f = await 放行(id); expect(f.ok, `放行 ${路.join(" ")} ${JSON.stringify(f)}`).toBe(true); 批.push(id); }
+      else if (做 === "发") await 发(批[i], d);
+      else if (做 === "签") await 签(批[i], d);
+      else if (做 === "撤签") r = await 撤(批[i]);
+      else if (做 === "撤发") r = await 以(发运, () => 撤销已发货(发运, 批[i], 过(d)));
+      else if (做 === "退回") r = await 以(销售, () => 客户退回(销售, 批[i], "编造退回", 过(d)));
+      else r = await 以(销售, () => 货.取消发货(销售, 批[i], "不发了", 过(d)));
+      路.push(`${做}${i < 0 ? 批.length : i + 1}${r.提示 ? `[${r.提示}]` : ""}`);
+      计[做] = (计[做] ?? 0) + 1;
+      expect(r.ok, `${路.join(" ")} ${r.error}`).toBe(true);
+      const 后 = await Promise.all(批.map(单)), 物 = await 物流();
+      if (后.some((x) => x.status === "已发货" && !x.returnedAt)) expect(物, `在路上 ${路.join(" ")}`).not.toBe(签名);
+      if (!后.some((x) => x.shippedAt)) expect(物, `全撤回 ${路.join(" ")}`).toBe(初);
+    }
+  }, 120000);
+
   it("有到账冲抵的段：应收日、冲抵、到账都不动，给提示", async () => {
     const { id } = await 签好();
     await 系统写(() => 看全部(async () => {

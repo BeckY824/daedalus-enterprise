@@ -78,8 +78,8 @@ export async function 撤销已发货(me: 发货操作人, shipmentId: string, �
       if (!更晚) {
         const 现 = await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: p.id }, select: { logisticsStatus: true, trackingNo: true } }));
         if (这 && 货同(现, 这.写)) {
-          const 还对 = 别批.some((x) => x.signedAt) && !别批.some((x) => !x.signedAt && !x.returnedAt);
-          const 退 = 追原(这, 全, new Map(别批.map((x) => [x.id, x.shippedAt!.getTime()])), { 们: await 签前们(tx, p.id), 还对, 名们: [...(await 已签收物流状态(tx)).名们] });
+          const 路上 = 别批.some((x) => !x.signedAt && !x.returnedAt), 还对 = !路上 && 别批.some((x) => x.signedAt);
+          const 退 = 追原(这, 全, new Map(别批.map((x) => [x.id, x.shippedAt!.getTime()])), { 们: await 签前们(tx, p.id), 还对, 路上, 名们: [...(await 已签收物流状态(tx)).名们] });
           if (退) await 写项目货(tx, p.id, 退);
           else 话.push(撤签话.没记);
         } else 话.push(发货话.物流改过);
