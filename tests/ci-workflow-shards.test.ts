@@ -126,13 +126,15 @@ describe("ci.yml 分片守卫", () => {
   });
 });
 
-it("拨钟切段：单份估 9 分钟以上的自成一段、时限 25 分钟，其余 13 分钟；一份不少（01-01：一份 14–17 分钟的每次都被掐断）", () => {
+it("拨钟切段：单份估 9 分钟以上的自成一段、时限 22 分钟，其余 13 分钟；一份不少（01-01：一份 14–17 分钟的每次都被掐断）", () => {
   const sh = fs.readFileSync("scripts/ci/clock-chunks.sh", "utf8");
   const js = sh.match(/<<'JS'[^\n]*\n([\s\S]*?)\nJS\n/)![1];
   const 大 = "tests/ent-project-detail.ui.test.ts", 小 = ["tests/ci-workflow-shards.test.ts", "tests/clock-aim.test.ts", "tests/ent-t0814-filled-receipt.ui.test.ts"];
   const 段 = execFileSync("node", ["-", 大, ...小], { input: js, encoding: "utf8" }).trim().split("\n").map((l) => l.split(" "));
   expect(段.flatMap((x) => x.slice(1)).sort()).toEqual([大, ...小].sort());
-  for (const [限, ...份] of 段) expect(限).toBe(份.includes(大) ? "1500" : "780");
+  for (const [限, ...份] of 段) expect(限).toBe(份.includes(大) ? "1320" : "780");
   expect(段.find((x) => x.includes(大))!.filter((f) => f.endsWith(".ui.test.ts"))).toEqual([大]);
   expect(sh).toContain('timeout -k 20 "$cap"');
+  expect(sh).toContain('[ "$rc" -eq 0 ] || bad=1'); // 超时（124）也算红
+  expect(sh.trimEnd().endsWith('exit "$bad"')).toBe(true);
 });

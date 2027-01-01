@@ -5,7 +5,7 @@
 # 只拨 40 天这一档常用；拨 400 天切了段照样有机器失联（12-31），别拿它当结论。
 # 为什么切段：钟拨出去几百天，GitHub 的证书在这台机器看来全过期，跑测试的机器和 GitHub 断了联系；一口气跑久了，
 # 那台就再也接不上，停不掉也不报错（12-31：拨 400 天有 3 台这样卡死）。每段估 5 分钟内，超过 13 分钟直接算红；
-# 单份就估 9 分钟以上的自成一段，时限放到 25 分钟（01-01：ent-project-detail 一份要 14–17 分钟，被 13 分钟掐断，怎么重跑都红）。
+# 单份就估 9 分钟以上的自成一段，时限放到 22 分钟（01-01：ent-project-detail 一份要 14–17 分钟，被 13 分钟掐断，怎么重跑都红）。
 set -u
 days=$1; name=$2; shift 2
 # 钟点填错一开始就退，不照旧跑
@@ -24,7 +24,7 @@ for (const f of process.argv.slice(2).sort((a, b) => secs(b) - secs(a))) {
   c.s[lane] += secs(f);
   c.f.push(f);
 }
-for (const c of chunks) console.log(Math.max(...c.s) > 540 ? 1500 : 780, c.f.join(" ")); // 每行开头是这段的时限（秒）
+for (const c of chunks) console.log(Math.max(...c.s) > 540 ? 1320 : 780, c.f.join(" ")); // 每行开头是这段的时限（秒）
 JS
 mapfile -t chunks < "$list"
 total=${#chunks[@]}; bad=0
