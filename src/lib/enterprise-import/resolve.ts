@@ -19,7 +19,7 @@ import { 不接收的负责人们, 导入落暂停话 } from "../enterprise/rece
 import { 写不进, 没处挂, 规, type 值表 } from "./values";
 import { 别的在写, 重算最近跟进, type 定的一笔 } from "./revert";
 import { 来源名, 实体名, type 来源, type 实体, type 映射, type 待写 } from "./types";
-import { 企业版只用项目 } from "../enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 补待补的 } from "./nurture-rows";
 import { 导入不换项目客户话, 是项目, 订单金额锁住, 跳过位置格 } from "./project-target";
 import { 导入订单金额已锁话 } from "@/lib/project-core/settle-words";

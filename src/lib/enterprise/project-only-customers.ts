@@ -16,7 +16,7 @@ import { 看全部, 限定的我 } from "@/lib/team-scope";
 import { 搜索词 } from "@/lib/search-keyword";
 import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import type { 客户条件 } from "@/app/(app)/customers/query";
-import { 企业版只用项目 } from "./project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 创建人只读看, 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/biz-core/permissions";
 import { 市场进不了详情的, 读市场身份 } from "@/lib/biz-core/market-detail-db";

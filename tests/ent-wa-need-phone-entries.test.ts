@@ -13,8 +13,8 @@ vi.mock("@/lib/enterprise/notify", async (原) => {
 });
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 老线索表的入口企业版一进门就拦：这里放开，只核转客户那一判（同 lead-convert-project.test.ts）
-vi.mock("@/lib/enterprise/project-only", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/project-only")>();
+vi.mock("@/lib/biz-core/project-only", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/project-only")>();
   return { ...m, 只用项目挡老入口: async (类: Parameters<typeof m.只用项目挡老入口>[0]) => (类 === "线索" ? null : m.只用项目挡老入口(类)) };
 });
 

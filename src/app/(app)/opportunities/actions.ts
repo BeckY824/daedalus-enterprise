@@ -19,7 +19,7 @@ import { recordAudit } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { 外贸订单 } from "@/lib/business-config";
 import type { Prisma } from "@/generated/prisma";
-import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
+import { 只用项目挡老入口 } from "@/lib/biz-core/project-only";
 
 /** 状态在界面上叫什么。日志是给人看的，不能写 WON / LOST */
 const 状态名: Record<string, string> = { OPEN: "进行中", WON: "赢单", LOST: "丢单" };

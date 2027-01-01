@@ -2,7 +2,7 @@
 
 /** 首页 AI 跟进计划卡：这位客户我能写下一步的进行中项目（T-0563 联动 D）。只读；不是企业版只用项目 / 看别人视角回 项目们 = null（卡照旧写客户跟进计划） */
 import { requireUser } from "@/lib/auth";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 读计划可选项目 } from "@/lib/agent/plan-to-project";
 

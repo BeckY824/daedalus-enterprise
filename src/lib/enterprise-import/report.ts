@@ -20,7 +20,7 @@ import { 清洗, 数一数, 名键, 联系人查重格, 归档号索引, type �
 import { 读回收站号键, 读备注号, 读已删客户 } from "./dedup";
 import { 联系人号查重键 } from "@/lib/biz-core/customer-v2";
 import { 成记录, 拆联系人, 拆出的客户ID列, type 读出的表 } from "./excel";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 可选项, 分配方式五值名 } from "@/lib/biz-core/dict";
 import { 有规矩 } from "@/lib/house-rules";
 import { 导入业务拒绝 } from "./refuse";

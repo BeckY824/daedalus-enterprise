@@ -26,7 +26,7 @@ import { 我的轮到 } from "@/lib/enterprise/assign-eta";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 我的接收状态 } from "@/lib/enterprise/receive-calendar";
 import { 不能当负责人 } from "@/lib/owners";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import NoAiHome from "./NoAiHome";
 import VerifyInbox from "../projects/VerifyInbox";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";

@@ -41,7 +41,7 @@ import { 卡点脱离沟通 } from "@/lib/biz-core/blocker-owner";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask"; import { 项目在公海 } from "@/lib/project-core/pool-cond";
-import { 企业版只用项目 } from "../enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 补待补的, 导入沟通挂潜客培育, 待收沟通补建, 收回沟通补建, 改记挂到, 客户在公海 } from "./nurture-rows";
 import { 培育留下话, 培育低价留下话, 沟通培育留下话, 沟通培育低价留下话, 沟通恢复客户在公海话, 带走对不上话, 沟通没对上项目话 } from "./left-text";
 import { 渠道被改过 } from "./channel-owner";

@@ -35,7 +35,7 @@ import { 联系人包含并入ids } from "../search-keyword-contact";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
 import { 渠道汇总 } from "../attribution";
-import { 企业版只用项目 } from "../enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 带币种, 签约币种, 签约金额, 签约合计 } from "../money-db";
 import { 合计文字 } from "../currency";
 import { 指标合计, 渠道合计行, 币额文字, 币额排序数 } from "./answer-totals";

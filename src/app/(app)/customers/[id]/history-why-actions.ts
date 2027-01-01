@@ -11,7 +11,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";

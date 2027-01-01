@@ -16,7 +16,7 @@ import { FOLLOW_TYPE_MAP } from "@/lib/constants";
 import { sumRows, rateRows, bucketMonth, 备注签订日期, type QuerySpec, type ResultRow, type GroupBy } from "@/lib/report-query";
 import type { BusinessConfig } from "@/lib/business-config";
 import { statusLabel } from "@/lib/business-config";
-import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 项目算哪个渠道 } from "@/lib/biz-core/channel-name";
 import { 渠道不进分组统计 } from "@/lib/biz-core/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "@/lib/project-core/system-created";
