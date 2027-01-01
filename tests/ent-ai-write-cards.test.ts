@@ -986,12 +986,13 @@ describe("记沟通卡：多个在推项目列候选、只列在推的、回话�
 
   it("按客户名找到几个项目：截断之前按最近在跟排，超过上限时最近在跟的不被项目更新时间挤掉（T-0668）", async () => {
     const 建 = await 一客多项("深湾", "13900000059");
-    for (let i = 1; i <= 11; i++) await 建(`深湾${i}号`, i);
+    const 号们: string[] = [];
+    for (let i = 1; i <= 11; i++) 号们.push(await 建(`深湾${i}号`, i));
     const 在跟 = await 建("深湾老项目", 300, 0.5); // 项目更新最早，半天前刚跟过
     const { 卡 } = await 出("propose_project_followup", { project: "深湾", ...沟通参 }, 乙, "给深湾记一下");
     expect(卡!.候选).toHaveLength(10);
     expect(卡!.候选![0].id).toBe(在跟);
-    expect(卡!.候选![1].名).toBe("深湾1号");
+    expect(卡!.候选![1].id).toBe(号们[0]);
   });
 
   it("加卡点：先筛能不能发再截 10 个，自己负责的不被更近在跟、但只是组员的项目挤掉；去掉的名字最多列 10 个（T-0711）", async () => {
@@ -1045,16 +1046,15 @@ describe("记沟通卡：多个在推项目列候选、只列在推的、回话�
     const 推1 = (await prisma.project.create({ data: { name: "远山一期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "线索", node: "潜客培育" } })).id;
     const 推2 = (await prisma.project.create({ data: { name: "远山二期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "痛点挖掘" } })).id;
     // 最后改的是已结束那个（updatedAt 最新），原来按 updatedAt 排它在最前
-    await prisma.project.create({ data: { name: "远山三期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "订单", node: "尾款结算", result: "交付结清" } });
+    const 结 = (await prisma.project.create({ data: { name: "远山三期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "订单", node: "尾款结算", result: "交付结清" } })).id;
     for (const 工具 of ["propose_project_followup", "propose_blocker_add"]) {
       const 参 = 工具 === "propose_blocker_add" ? { ...沟通参, 卡点类型: "中度卡点", 阻碍原因: ["价格预算分歧"] } : 沟通参;
       const { r, 卡 } = await 出(工具, { project: "远山", ...参 }, 乙);
       // 记沟通卡：交付结清的「远山三期」我能记售后回访（项目负责人、客户不在公海），进候选、排在在推的后面也行，候选上明写 售后回访
       const 售后 = 工具 === "propose_project_followup";
       const 名们 = 售后 ? ["远山一期", "远山三期", "远山二期"] : ["远山一期", "远山二期"];
-      expect(卡!.候选!.map((c) => c.名).sort()).toEqual(名们);
-      if (!售后) expect(卡!.候选!.map((c) => c.id).sort()).toEqual([推1, 推2].sort());
-      else expect(Object.fromEntries(卡!.候选!.map((c) => [c.名, (c.补 as { 售后回访?: boolean }).售后回访]))).toEqual({ 远山一期: false, 远山二期: false, 远山三期: true });
+      expect(卡!.候选!.map((c) => c.id).sort()).toEqual((售后 ? [推1, 推2, 结] : [推1, 推2]).sort());
+      if (售后) expect(Object.fromEntries(卡!.候选!.map((c) => [c.id, (c.补 as { 售后回访?: boolean }).售后回访]))).toEqual({ [推1]: false, [推2]: false, [结]: true });
       // 回话和卡对得上：返回里就是卡上那一份候选，并说只能提这几个
       const d = r.data as { note: string; 候选清单: string[] };
       expect(d.候选清单.map((x) => x.split("（")[0]).sort()).toEqual(名们);
