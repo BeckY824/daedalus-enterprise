@@ -10,6 +10,7 @@
  *   4. 拿 首条步分钟 / 超时转出分钟 自己做加法、乘法
  *   5. dayjs 式的 .add(N, "minute" / "hour")
  *   6. 倒着写的：60_000 * 30；时刻 + 60_000 * N
+ *   7. setMinutes / setHours 的参数里做加法
  * 认不出的：先把毫秒数存进别名常量、时长又不是 30 分钟的；拆成几行、时刻和单位不在一句里的。
  *
  * 例外按文件记命中行数：新文件不许出现，清单内超过记录即红，少于记录（陈旧）也红。
@@ -39,6 +40,7 @@ const 写法: RegExp[] = [
   new RegExp(`(?<![\\w$.\\u4e00-\\u9fff])(?:60_?000|60\\s*\\*\\s*1_?000|分)\\s*\\*\\s*30(?![\\w.])`, "g"),
   new RegExp(`${非换时区}(?:getTime\\(\\)|valueOf\\(\\)|Date\\.now\\(\\))\\s*\\+\\s*[^;,?:{}]*?${头单位}\\s*\\*`, "g"),
   new RegExp(`\\+\\s*\\(?\\s*${头单位}\\s*\\*\\s*${名}*(?:分钟|小时|[Mm]inutes|[Hh]ours)`, "g"),
+  /\.set(?:UTC)?(?:Minutes|Hours)\([^;\n]*?(?<![+'"`])\+(?![+='"`])/g,
 ];
 
 /** 返回命中的行（同一行中了几种写法只算一行） */
@@ -125,6 +127,8 @@ describe("接收时限只许一处算", () => {
       "const 半小时 = 60_000 * 30;",
       "const 转走于 = new Date(起.getTime() + 60_000 * N);",
       "const 转走于 = 起毫秒 + 60_000 * cfg.acceptMinutes;",
+      "转走于.setMinutes(转走于.getMinutes() + 30);",
+      "d.setHours(d.getHours() + N);",
     ]) expect(命中行(句), 句).toHaveLength(1);
   });
 
@@ -138,6 +142,7 @@ describe("接收时限只许一处算", () => {
       'const 到期 = dayjs(起).add(3, "day");',
       "const 五分钟 = 60_000 * 300;",
       "const 日 = new Date(t.getTime() + 3600_000 * 8).toISO" + "String();",
+      "界.setHours(0, 5, 0, 0);",
     ]) expect(命中行(句), 句).toEqual([]);
   });
 
