@@ -8,6 +8,7 @@ import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 写账号偏好 } from "@/lib/user-pref-db";
 import { 打法开着, 能写教练打法, 能写行业打法, 能审打法, 跟谁键 } from "@/packs/coach/lib/playbook-gate";
 import * as 库 from "@/packs/coach/lib/playbook-db";
+import { 打分 } from "@/packs/coach/lib/playbook-score";
 
 type 败 = { ok: false; error: string };
 type 人 = Awaited<ReturnType<typeof requireUser>>;
@@ -82,6 +83,12 @@ export async function 退回打法(versionId: string, 送审于: string | Date, 
   return "me" in 门 ? 库.退回修改(门.me, { versionId: 字(versionId), 送审于: 时刻(送审于), 能审: true, 意见: 字(意见) }, new Date()) : 门;
 }
 
+/** 把关打分：谁能打哪一边在 playbook-score.ts 里判 */
+export async function 打法打分(versionId: string, 送审于: string | Date, 边: 库.打分边, 分: number, 意见?: string) {
+  if (包没装("教练")) return 拒(没开话);
+  const 门 = await 进门(true);
+  return "me" in 门 ? 打分(门.me, { versionId: 字(versionId), 送审于: 时刻(送审于), 边, 分, 意见: 字(意见) }, new Date()) : 门;
+}
 export async function 打法退回到某版(id: string, 第几版: number) {
   if (包没装("教练")) return 拒(没开话);
   const 门 = await 审人进门();

@@ -21,6 +21,7 @@ import { SignJWT } from "jose";
 import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { resetDb } from "./reset";
+import { 补两边分 } from "./playbook-scores";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 能力表, 注入授权读取 } from "@/lib/capability";
@@ -54,6 +55,11 @@ async function 切到(k: string) {
   罐.票.set(视图票, await 签视图票(人们.director.id, 人们[k].id));
   忘掉企业版范围();
 }
+
+const 审过打法 = async (...参: Parameters<typeof 动作.审过打法>) => {
+  await 补两边分(参[0]);
+  return 动作.审过打法(...参);
+};
 
 beforeEach(async () => {
   await resetDb();
@@ -94,7 +100,7 @@ async function 存送(作者: string, 层: "行业" | "教练", 标题?: string)
 }
 async function 上线(作者: string, 层: "行业" | "教练", 标题?: string) {
   const r = await 存送(作者, 层, 标题);
-  expect(await 作为("gate", () => 动作.审过打法(r.versionId, r.送审于))).toEqual({ ok: true });
+  expect(await 作为("gate", () => 审过打法(r.versionId, r.送审于))).toEqual({ ok: true });
   return r;
 }
 const 取 = (k: string) => 作为(k, () => 备打法(agent端口(() => true).取打法, 人们[k].id, 问句));
@@ -104,7 +110,7 @@ const 八个 = (): (() => Promise<unknown>)[] => [
   () => 动作.存打法草稿(稿("教练")),
   () => 动作.送审打法("x"),
   () => 动作.撤回打法("x"),
-  () => 动作.审过打法("x", 固定时刻),
+  () => 审过打法("x", 固定时刻),
   () => 动作.退回打法("x", 固定时刻, "改一下"),
   () => 动作.打法退回到某版("x", 1),
   () => 动作.列打法(),
@@ -146,7 +152,7 @@ describe("打法动作：谁能写、谁能审", () => {
     for (const 层 of ["行业", "教练"] as const) expect(await 作为("sales", () => 动作.存打法草稿(稿(层)))).toEqual({ ok: false, error: "你不能写这一层的打法" });
     expect(await raw.entPlaybook.count()).toBe(0);
     const r = await 存送("coach", "教练");
-    for (const f of [() => 动作.审过打法(r.versionId, r.送审于), () => 动作.退回打法(r.versionId, r.送审于, "改"), () => 动作.打法退回到某版(r.id, 1)]) {
+    for (const f of [() => 审过打法(r.versionId, r.送审于), () => 动作.退回打法(r.versionId, r.送审于, "改"), () => 动作.打法退回到某版(r.id, 1)]) {
       expect(await 作为("sales", f)).toEqual({ ok: false, error: "你不能审打法" });
     }
     expect(await 作为("sales", () => 动作.送审打法(r.versionId))).toMatchObject({ ok: false });
@@ -160,7 +166,7 @@ describe("打法动作：谁能写、谁能审", () => {
       () => 动作.存打法草稿(稿("教练", "另一条")),
       () => 动作.送审打法(r.versionId),
       () => 动作.撤回打法(r.versionId),
-      () => 动作.审过打法(r.versionId, r.送审于),
+      () => 审过打法(r.versionId, r.送审于),
       () => 动作.退回打法(r.versionId, r.送审于, "改"),
       () => 动作.打法退回到某版(r.id, 1),
       () => 动作.选教练打法(""),
@@ -186,7 +192,7 @@ describe("打法动作：谁能写、谁能审", () => {
     await 把关([人们.coach.id]);
     for (const [作者, 层] of [["director", "行业"], ["coach", "教练"]] as const) {
       const r = await 存送(作者, 层, `${层}的一条`);
-      expect(await 作为(作者, () => 动作.审过打法(r.versionId, r.送审于))).toEqual({ ok: false, error: "自己写的要由别人审" });
+      expect(await 作为(作者, () => 审过打法(r.versionId, r.送审于))).toEqual({ ok: false, error: "自己写的要由别人审" });
       expect((await 版(r.versionId)).status).toBe("待审");
     }
   });
@@ -196,14 +202,14 @@ describe("打法动作：谁能写、谁能审", () => {
     忘掉企业版范围();
     expect(await 能审打法(人们.gate)).toBe(false);
     // 停用账号在认人那一步就被挡（跳登录页 = 抛错）
-    await expect(作为("gate", () => 动作.审过打法(r.versionId, r.送审于))).rejects.toThrow();
+    await expect(作为("gate", () => 审过打法(r.versionId, r.送审于))).rejects.toThrow();
     expect((await 版(r.versionId)).status).toBe("待审");
   });
   it("把关人通过动作审：能过；账号角色是 ADMIN 但没在名单、不是系统管理员的过不了", async () => {
     const r = await 存送("coach", "教练");
     await raw.user.update({ where: { id: 人们.sales.id }, data: { role: "ADMIN" } });
-    expect(await 作为("sales", () => 动作.审过打法(r.versionId, r.送审于))).toEqual({ ok: false, error: "你不能审打法" });
-    expect(await 作为("gate", () => 动作.审过打法(r.versionId, r.送审于))).toEqual({ ok: true });
+    expect(await 作为("sales", () => 审过打法(r.versionId, r.送审于))).toEqual({ ok: false, error: "你不能审打法" });
+    expect(await 作为("gate", () => 审过打法(r.versionId, r.送审于))).toEqual({ ok: true });
   });
 });
 
@@ -251,5 +257,12 @@ describe("打法动作：选教练、列、取", () => {
     expect(await 作为("sales", () => 动作.选教练打法(人们.coach.id))).toEqual({ ok: true });
     const 层们 = 标题们((await 取("sales")).段).map((x) => x.split(":")[0]);
     expect(层们).toEqual([...Array(6).fill("行业"), ...Array(4).fill("教练")]);
+  });
+});
+
+describe("打法打分动作（T-1817 甲）", () => {
+  it("切换视图、教练包停着照旧拒写（同审过打法的进门）", async () => {
+    await 切到("gate");
+    expect(await 动作.打法打分("x", 固定时刻, "把关人", 95)).toEqual({ ok: false, error: "正在切换视图，只能看不能改" });
   });
 });

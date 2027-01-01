@@ -4,15 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { App, Button, Input, Select } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
 import SideDrawer from "@/components/kit/SideDrawer";
-import ApproveNote from "@/components/ApproveNote";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 存打法草稿, 送审打法, 撤回打法, 审过打法, 退回打法, 打法退回到某版, 列打法, 选教练打法 } from "@/packs/coach/ui/playbook-actions";
+import { 存打法草稿, 送审打法, 撤回打法, 打法打分, 退回打法, 打法退回到某版, 列打法, 选教练打法 } from "@/packs/coach/ui/playbook-actions";
 import PlaybookForm, { type 表值 } from "@/packs/coach/ui/script-library/PlaybookForm";
 
 type 条 = Extract<Awaited<ReturnType<typeof 列打法>>, { ok: true }>["打法"][number];
-type 果 = { ok: true } | { ok: false; error: string };
+type 果 = { ok: true; 总分?: number | null } | { ok: false; error: string };
+type 版 = 条["版本"][number];
+type 边 = "把关人" | "Claude";
 
 const 日 = (d: Date | string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short" }).format(new Date(d));
 const 没成 = "没成功，请稍后再试";
@@ -26,8 +27,44 @@ const 状态们 = (x: 条) => {
 };
 const 出处 = (x: 条) => (x.层 === "行业" ? "行业打法" : (x.作者 ?? "教练"));
 
+/** 交完说的那句；线和服务端定稿一致（playbook-score.ts）：高于 90 生效，低于 60 没通过 */
+const 结果话 = (总分: number | null | undefined) =>
+  总分 == null ? "已记下，还差另一边" : `总分 ${总分}，${总分 > 90 ? "已生效" : 总分 < 60 ? "没通过" : "已退回去改"}`;
+
+/** 这一轮两边各打了几分：每边最后一次算数；服务端只给能审的人带打分 */
+function 分数栏({ v }: { v: 版 }) {
+  const 本轮 = v.打分?.filter((f) => f.本轮) ?? [];
+  if (!本轮.length) return null;
+  const 把关人 = 本轮.findLast((f) => f.边 === "把关人");
+  const claude = 本轮.findLast((f) => f.边 === "Claude");
+  return (
+    <div className="pb-field" data-testid="pb-scores">
+      <b>打分</b>
+      {[把关人, claude].map((f) => f && <div key={f.边} className="pb-text">{f.边} {f.分} 分 · {f.打分人 ?? "已离开的人"}{f.意见 ? `：${f.意见}` : ""}</div>)}
+      <div className="pb-text">{把关人 && claude ? `总分 ${(把关人.分 + claude.分) / 2}` : 把关人 ? "还差 Claude 的分" : "还差把关人的分"}</div>
+    </div>
+  );
+}
+
+/** 打分；系统管理员另能代录 Claude 那边，能不能打服务端照旧判 */
+function Score框({ 是管理员, 忙, 交 }: { 是管理员: boolean; 忙: boolean; 交: (边: 边, 分: number, 意见: string) => Promise<果> }) {
+  const [打哪边, 设边] = useState<边>("把关人");
+  const [分, 设分] = useState("");
+  const [意见, 设意见] = useState("");
+  const 能交 = /^\d{1,3}$/.test(分) && Number(分) <= 100;
+  const 交分 = () => void 交(打哪边, Number(分), 意见).then((r) => { if (r.ok) { 设分(""); 设意见(""); } });
+  return (
+    <div className="pb-score">
+      {是管理员 && <Select<边> aria-label="打的是哪一边" value={打哪边} disabled={忙} onChange={设边} options={[{ value: "把关人", label: "把关人" }, { value: "Claude", label: "Claude" }]} />}
+      <Input aria-label="分数" placeholder="分数（0 到 100）" inputMode="numeric" value={分} disabled={忙} onChange={(e) => 设分(e.target.value)} />
+      <Input.TextArea aria-label="打分意见" placeholder="意见（可不写）" autoSize={{ minRows: 2, maxRows: 6 }} maxLength={200} value={意见} disabled={忙} onChange={(e) => 设意见(e.target.value)} />
+      <Button type="primary" loading={忙} disabled={!能交} onClick={交分}>交分</Button>
+    </div>
+  );
+}
+
 /** 话术库「打法」页签（T-0670）：谁能写能审由页面传进来，规矩在服务端动作里 */
-export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, 销售, 跟谁 }: { 我: string; 能写行业: boolean; 能写教练: boolean; 能审: boolean; 销售: boolean; 跟谁: string }) {
+export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, 是管理员, 销售, 跟谁 }: { 我: string; 能写行业: boolean; 能写教练: boolean; 能审: boolean; 是管理员?: boolean; 销售: boolean; 跟谁: string }) {
   const { message } = App.useApp();
   const 视图中 = useViewAs();
   const [行们, 设行们] = useState<条[] | null>(null);
@@ -36,8 +73,6 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
   // id null = 新写一条
   const [开, 设开] = useState<{ id: string | null; 改: boolean } | null>(null);
   const [忙, 设忙] = useState(false);
-  /** 通过时附的一句，按版本记：换一条看不串 */
-  const [附言, 设附言] = useState<Record<string, string>>({});
   const 锁 = useRef(false);
   const 改过 = useRef(false);
   const [问后果, 后果框] = useConsequence();
@@ -54,13 +89,13 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
   useEffect(() => { void 刷(); }, []);
 
   /** 一次只发一个；不管成没成都重读列表（别人可能刚改过） */
-  const 做 = async (f: () => Promise<果>, 成功话: string): Promise<果> => {
+  const 做 = async (f: () => Promise<果>, 成功话: string | ((总分?: number | null) => string)): Promise<果> => {
     if (锁.current) return { ok: false, error: "正在处理，请稍等" };
     锁.current = true;
     设忙(true);
     try {
       const r = await f().catch((): 果 => ({ ok: false, error: 没成 }));
-      if (r.ok) message.success(成功话);
+      if (r.ok) message.success(typeof 成功话 === "string" ? 成功话 : 成功话(r.总分));
       else message.error(r.error);
       await 刷();
       return r;
@@ -141,6 +176,10 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
           {x.生效版 !== null && x.生效版 !== v.第几版 ? ` · 正在用第 ${x.生效版} 版` : ""}
           {审过的?.审于 ? ` · 第 ${审过的.第几版} 版由 ${审过的.审人 ?? "已离开的人"} 在 ${日(审过的.审于)} 审过` : ""}
         </p>
+        <分数栏 v={v} />
+        {!视图中 && 能审 && v.状态 === "待审" && !v.自己写的 && (
+          <Score框 key={`${v.id}:${String(v.送审于)}`} 是管理员={!!是管理员} 忙={忙} 交={(边, 分, 意见) => 做(() => 打法打分(v.id, v.送审于!, 边, 分, 意见), 结果话)} />
+        )}
         {!视图中 && (
           <>
             <div className="pb-acts">
@@ -148,11 +187,7 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
               {是我的 && v.状态 === "草稿" && <Button type="primary" loading={忙} onClick={() => void 做(() => 送审打法(v.id), "已送审")}>送审</Button>}
               {是我的 && v.状态 === "待审" && <Button loading={忙} onClick={() => void 做(() => 撤回打法(v.id), "已撤回")}>撤回</Button>}
               {能审 && v.状态 === "待审" && !v.自己写的 && (
-                <>
-                  <Button type="primary" loading={忙} onClick={() => void 做(() => 审过打法(v.id, v.送审于!, 附言[v.id]), "已审过")}>审过</Button>
-                  <ApproveNote 值={附言[v.id] ?? ""} 改={(t) => 设附言((m) => ({ ...m, [v.id]: t }))} 忙={忙} />
-                  <Button disabled={忙} onClick={() => 退回(x)}>退回</Button>
-                </>
+                <Button disabled={忙} onClick={() => 退回(x)}>退回</Button>
               )}
             </div>
             {能审 && v.状态 === "待审" && v.自己写的 && <p className="pb-meta">自己写的由别人审</p>}

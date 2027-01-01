@@ -21,6 +21,7 @@ import { SignJWT } from "jose";
 import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { resetDb } from "./reset";
+import { 补两边分 } from "./playbook-scores";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 能力表, 注入授权读取 } from "@/lib/capability";
@@ -54,6 +55,11 @@ async function 切到(k: string) {
   罐.票.set(视图票, await 签视图票(人们.director.id, 人们[k].id));
   忘掉企业版范围();
 }
+
+const 审过打法 = async (...参: Parameters<typeof 动作.审过打法>) => {
+  await 补两边分(参[0]);
+  return 动作.审过打法(...参);
+};
 
 beforeEach(async () => {
   await resetDb();
@@ -94,7 +100,7 @@ async function 存送(作者: string, 层: "行业" | "教练", 标题?: string)
 }
 async function 上线(作者: string, 层: "行业" | "教练", 标题?: string) {
   const r = await 存送(作者, 层, 标题);
-  expect(await 作为("gate", () => 动作.审过打法(r.versionId, r.送审于))).toEqual({ ok: true });
+  expect(await 作为("gate", () => 审过打法(r.versionId, r.送审于))).toEqual({ ok: true });
   return r;
 }
 const 取 = (k: string) => 作为(k, () => 备打法(agent端口(() => true).取打法, 人们[k].id, 问句));
@@ -104,7 +110,7 @@ const 八个 = (): (() => Promise<unknown>)[] => [
   () => 动作.存打法草稿(稿("教练")),
   () => 动作.送审打法("x"),
   () => 动作.撤回打法("x"),
-  () => 动作.审过打法("x", 固定时刻),
+  () => 审过打法("x", 固定时刻),
   () => 动作.退回打法("x", 固定时刻, "改一下"),
   () => 动作.打法退回到某版("x", 1),
   () => 动作.列打法(),
@@ -126,11 +132,11 @@ describe("打法回归", () => {
     const r2 = await 作为("sales", () => 动作.存打法草稿({ ...稿("行业"), id: r.id, 不许说: "不许直接降价。" }));
     expect(r2.ok).toBe(true);
     expect(await 作为("sales", () => 动作.送审打法(r.versionId))).toEqual({ ok: true });
-    const 审 = await 作为("director", async () => 动作.审过打法(r.versionId, (await 版(r.versionId)).submittedAt!));
+    const 审 = await 作为("director", async () => 审过打法(r.versionId, (await 版(r.versionId)).submittedAt!));
     expect(审.ok).toBe(false);
     const 送审于 = (await 版(r.versionId)).submittedAt!;
     for (const k of ["director", "sales"]) {
-      expect((await 作为(k, () => 动作.审过打法(r.versionId, 送审于))).ok).toBe(false);
+      expect((await 作为(k, () => 审过打法(r.versionId, 送审于))).ok).toBe(false);
       expect((await 作为(k, () => 动作.退回打法(r.versionId, 送审于, "再改改"))).ok).toBe(false);
     }
   });
@@ -143,7 +149,7 @@ describe("打法回归", () => {
     expect(r2.versionId).not.toBe(r.versionId);
     expect(await 作为("sales", () => 动作.送审打法(r2.versionId))).toEqual({ ok: true });
     const 送审于 = (await 版(r2.versionId)).submittedAt!;
-    expect((await 作为("director", () => 动作.审过打法(r2.versionId, 送审于))).ok).toBe(false);
+    expect((await 作为("director", () => 审过打法(r2.versionId, 送审于))).ok).toBe(false);
   });
   it("能用的全带给模型，对不对得上由模型判", async () => {
     await 上线("director", "行业", "催样品");
@@ -185,7 +191,7 @@ describe("打法回归：平常问法、多人改过", () => {
     if (!r.ok) throw new Error(r.error);
     expect(await 作为("director", () => 动作.送审打法(r.versionId))).toEqual({ ok: true });
     const 送审于 = (await 版(r.versionId)).submittedAt!;
-    expect(await 作为("gate", () => 动作.审过打法(r.versionId, 送审于))).toEqual({ ok: true });
+    expect(await 作为("gate", () => 审过打法(r.versionId, 送审于))).toEqual({ ok: true });
   };
   it.each([
     ["客户嫌贵怎么回", "嫌价格高", "客户说贵"],
@@ -214,7 +220,7 @@ describe("打法回归：平常问法、多人改过", () => {
     if (!r2.ok) throw new Error(r2.error);
     await 作为("director", () => 动作.送审打法(r2.versionId));
     const 送审于 = (await 版(r2.versionId)).submittedAt!;
-    expect(await 作为("gate", () => 动作.审过打法(r2.versionId, 送审于))).toEqual({ ok: true });
+    expect(await 作为("gate", () => 审过打法(r2.versionId, 送审于))).toEqual({ ok: true });
     expect(await 作为("gate", () => 动作.打法退回到某版(r.id, 1))).toEqual({ ok: true });
     expect((await 作为("director", () => 动作.打法退回到某版(r.id, 2))).ok).toBe(false);
   });

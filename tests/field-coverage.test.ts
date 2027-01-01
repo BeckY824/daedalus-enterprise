@@ -64,6 +64,8 @@ const 可写: Record<string, string[]> = {
   // 打法（T-0670）：话术库「打法」页签里填；退回时填意见（packs/coach/ui/playbook-actions.ts）
   EntPlaybook: ["title", "bizLine", "stage", "signal"],
   EntPlaybookVersion: ["judge", "say", "avoid", "rejectNote"],
+  // 打法把关打分（T-1817）：分和意见由人填（playbook-actions.ts 打法打分）
+  EntPlaybookScore: ["score", "note"],
   // 话术库（2026-12-11）：新建 / 编辑话术、场景改名（script-library/actions.ts → packs/coach/lib/script-lib.ts）
   EntScript: ["title", "body", "sceneId", "bizLine"],
   EntScriptScene: ["name"],
@@ -837,6 +839,9 @@ const 派生: Record<string, Record<string, string>> = {
   EntPlaybook: {
     layer: "行业 / 教练，新建时定，之后不能换层", authorId: "教练层的作者，新建时当前登录账号；行业层空",
     liveVersion: "正在用第几版：审过、退回到某版时系统改", deletedAt: "只打删除记号，系统写",
+  },
+  EntPlaybookScore: {
+    versionId: "给哪一版打的，打分时定", side: "把关人 / Claude，打分时选的边", byUserId: "打分（或代录）的人，当前登录账号", at: "打分时刻，系统写",
   },
   EntPlaybookVersion: {
     playbookId: "哪条打法的版本，系统定", no: "第几版，系统递增", editorId: "这一版最后改的人，当前登录账号",

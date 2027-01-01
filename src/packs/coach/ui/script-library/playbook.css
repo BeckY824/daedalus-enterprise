@@ -14,8 +14,10 @@
 .pb-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pb-err { color: var(--danger-text); font-size: var(--fs-note); }
 .pb-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--s3); }
+.pb-score { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: var(--s3); }
+.pb-score > .ant-input, .pb-score > .ant-input-textarea { width: 100%; }
 .pb-drawer .ant-drawer-title { white-space: normal; overflow-wrap: anywhere; }
 .pb-drawer .ant-select, .pb-drawer .pb-back { width: 100%; }
 @media (max-width: 767px) {
-  .pb-drawer .ant-btn, .pb-tools .ant-btn { min-height: 44px; }
+  .pb-drawer .ant-btn, .pb-tools .ant-btn, .pb-score > input.ant-input { min-height: 44px; }
 }
