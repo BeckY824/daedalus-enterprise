@@ -24,7 +24,7 @@ export function useMobileSort<T>(列们: 列<T>[], 行: T[]) {
 }
 
 /** 768–1199 默认不摆的次要列（子渠道表、主渠道表的键）：收进「列」里要看再勾（T-1096） */
-const 次要列 = new Set(["attr", "属性", "市场合格率", "当前投入", "产出比"]);
+const 次要列 = new Set(["attr", "属性", "市场合格率", "当前投入", "余额", "产出比"]);
 export function useMobile收次要() {
   const 窄 = useNarrow("(min-width: 768px) and (max-width: 1199px)");
   const 收次要 = <C extends { key?: unknown }>(列们: C[]) => (窄 ? 列们.map((c) => (次要列.has(String(c.key)) ? { ...c, 默认: false } : c)) : 列们);
