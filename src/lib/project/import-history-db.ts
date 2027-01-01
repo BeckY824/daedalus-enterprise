@@ -11,7 +11,7 @@ import { 取卡着起点, 取卡着建于起点, 取小标上线时刻, 待认�
 import { 是有效沟通, 不是沟通的类型 } from "@/lib/biz-core/effective-follow";
 import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
-import { 离职理由们, 系统操作人 } from "../enterprise/unified-pool";
+import { 离职理由们, 系统操作人 } from "@/lib/biz-core/leave-reasons";
 
 type 库 = Pick<Prisma.TransactionClient, "project" | "followUp">;
 
