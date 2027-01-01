@@ -80,9 +80,9 @@ import { 规整沟通 } from "@/lib/project/wizard";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 备退回判断, 记退回判断, 撤退回判断, 申请带的判断, 退回线索判断预告, type 退回判断预告, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";
 import { 恢复过要计数, 仍在项目公海的最晚一条, 记恢复分配, 退公海已分, 重建公海时刻, 预读恢复时段 } from "@/lib/enterprise/restore-count";
-import { 挑接手人, 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
-import { 本月分配行, 读挑人底子, 不设配额开着, 指定满额问题 } from "@/lib/enterprise/assign-eta";
-import { 找待用补位, 用掉补位, 待用补位行 } from "@/lib/enterprise/invalid-makeup";
+import { 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
+import { 读挑人底子, 不设配额开着, 指定满额问题 } from "@/lib/enterprise/assign-eta";
+import { 找待用补位, 用掉补位 } from "@/lib/enterprise/invalid-makeup";
 import { 分配通知 } from "@/lib/enterprise/notice-sources"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
@@ -90,7 +90,7 @@ import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕, 存原状态, 读原状态, 写回出公海前状态, 写回进公海前状态 } from "@/lib/enterprise/cust-status-undo";
 import {
   能查重领取, 不是市场成员查重领取话, 没撞上公海话, 查重领取作废, 查重领取换人, 最近的在推项目,
-  查重领取候选们, 查重领取理由, 候选挑不到为什么, 挑不到话, 查重领取记沟通, 查重领取口径, 撞上的联系人, 查重领取建线索项目, 认对接人, 落对接人, 发起人领不回, type 认好的对接人, type 录的对接人,
+  查重领取候选们, 查重领取挑, 查重领取复核, 查重领取写照记, 查重领取理由, 候选挑不到为什么, 挑不到话, 查重领取记沟通, 查重领取口径, 撞上的联系人, 查重领取建线索项目, 认对接人, 落对接人, 发起人领不回, type 认好的对接人, type 录的对接人,
 } from "@/lib/enterprise/dedupe-claim"; import { 记成进程话 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 落到渠道, 新数据渠道不行 } from "@/lib/enterprise/channel-main";
@@ -1167,7 +1167,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   let 带出 = 0;
   await 钉住老签约();
   for (;;) {
-    const 谁 = 指定 ?? 挑接手人(底.排位(), 跳过, 查满, 底.不限额);
+    const 谁 = 指定 ?? (await 查重领取挑(候, 底, 跳过, 查满)).谁;
     if (!谁) {
       // 超持有上限的那句（整批超上限）带着别的销售名下的数和上限，不给市场成员看：只说原因
       if (超上限) return { ok: false, error: 挑不到话("能接的销售名下客户都到持有上限了") };
@@ -1189,7 +1189,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
           // 没出来：事务里读到刚被标了无效（公海客户出手 跳过）或刚被别人领走；回滚后按哪种说（下面 catch）
           if (出.到.length !== 1) throw new 查重领取作废("这位客户刚被别人领走了，这次没领");
           // 事务里按重读的本月分配数再挑一遍：还是他才写（同 自动分给 的复核）
-          if (!指定 && 挑接手人(底.排位(undefined, await 本月分配行(候.人们, 候.月, tx), 底.用补位 ? await 待用补位行(候.人们, tx) : undefined), 跳过, 查满, 底.不限额) !== 谁) throw new 查重领取换人(false);
+          const 要记 = 指定 ? {} : await 查重领取复核(tx, 候, 底, 跳过, 查满, 谁);
           // 判无效补发（invalid-makeup.ts，用户 11-20）：他有方向对得上的待补 = 补发，不算本月已分、不查满额
           const 补位id = 底.用补位 ? await 找待用补位(tx, 谁, 候.向.线) : null;
           if (!补位id && 查满 && !底.不限额 && 满了(await 本月已分(谁, 候.月, tx), await 配额of(谁, tx))) throw new 查重领取换人(true);
@@ -1205,8 +1205,8 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
             data: { projectId: 项目id, toUserId: 谁, fromUserId: 原负责人, byUserId: me.id, line: 候.向.线, kind: "营销", counted: 算数, month: 候.月, way, slot: 底.时段 },
             select: { id: true },
           });
-          // 判无效补发：标这个待补用在这条分配上（同 assign-actions 分项目给）
-          // 没标上（按说不会）= 抛换人：整笔回滚、按最新的数重挑
+          if (算数) await 查重领取写照记(tx, 要记, 候.月, 记.id); // 停接的人轮到了照记（T-1814）；不算数的不动轮次、不写
+          // 判无效补发：标这个待补用在这条分配上（同 assign-actions 分项目给）；没标上（按说不会）= 抛换人：整笔回滚、按最新的数重挑
           if (补位id && !挂.公海 && !(await 用掉补位(tx, 补位id, 记.id, 项目id))) throw new 查重领取换人(false);
           // 新建线索项目那条路：沟通是建项目带出的首条（M-公海-54）；领旧项目的不是
           沟通id = await 查重领取记沟通(tx, me.id, 项目id, 好, new Date(), 新建);

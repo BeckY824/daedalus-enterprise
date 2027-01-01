@@ -226,7 +226,7 @@ type 复核挑人 = (tx: Prisma.TransactionClient) => Promise<boolean>;
 type 用补位 = { 线: 线 | null };
 const 换人: { ok: false; error: string; 换人: true } = { ok: false, error: "刚才同时有别的分配，按最新的数重挑", 换人: true };
 async function 分给(
-  me: SessionUser, org: 组织, input: 目标 & { toUserId: string; 标准版转?: true; line: 线 | null; kind: 线索种类; 自动: boolean; 查线?: 线 | null; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 写照记?: (tx: Prisma.TransactionClient) => Promise<void>; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段?: 分配时段; 同批?: 同批勾选; 跟着?: true },
+  me: SessionUser, org: 组织, input: 目标 & { toUserId: string; 标准版转?: true; line: 线 | null; kind: 线索种类; 自动: boolean; 查线?: 线 | null; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 写照记?: (tx: Prisma.TransactionClient, 行id: string) => Promise<void>; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段?: 分配时段; 同批?: 同批勾选; 跟着?: true },
 ): Promise<分给结果> {
   // 查线：核对接手人内贸 / 外贸标记用的线；这条线勾了部门时传 null（按部门挑，不看标记）。没传 = 就用 line
   const 问题 = 接手问题(org, input.toUserId, input.查线 === undefined ? input.line : input.查线);
@@ -287,10 +287,10 @@ async function 分给(
     // 写的时候 where 带上刚读到的负责人：中间被别人改了就一行都不动
     const 改 = await tx.lead.updateMany({ where: { id: lead.id, ownerId: 现在.ownerId }, data: { ownerId: input.toUserId } });
     if (改.count !== 1) return 已被分配;
-    await tx.entLeadAssign.create({
+    const 记 = await tx.entLeadAssign.create({
       data: { leadId: lead.id, toUserId: input.toUserId, fromUserId: 现在.ownerId, byUserId: me.id, line: input.line, kind: input.kind, counted, month: 月, way, slot: 时段 },
     });
-    if (counted) await input.写照记?.(tx); // 不算数的这条不动轮次，照记也不写
+    if (counted) await input.写照记?.(tx, 记.id); // 不算数的这条不动轮次，照记也不写
     return { ok: true, fromUserId: 现在.ownerId };
   }));
   if (!落库.ok) return 落库;
@@ -349,7 +349,7 @@ async function 线索公海挡(me: SessionUser, org: 组织, projectId: string):
 type 定线法 = "不改" | { 方向: 线 | null };
 
 async function 分项目给(
-  me: SessionUser, org: 组织, input: { projectId: string; 分错线改派?: true; toUserId: string; 标准版转?: true; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 写照记?: (tx: Prisma.TransactionClient) => Promise<void>; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段: 分配时段; 同批?: 同批勾选; 跟着?: true },
+  me: SessionUser, org: 组织, input: { projectId: string; 分错线改派?: true; toUserId: string; 标准版转?: true; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 写照记?: (tx: Prisma.TransactionClient, 行id: string) => Promise<void>; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段: 分配时段; 同批?: 同批勾选; 跟着?: true },
 ): Promise<分给结果> {
   const p0 = await prisma.project.findFirst({ where: { id: input.projectId }, select: { id: true, name: true, customerId: true, awaitAssignAt: true } });
   if (!p0) return { ok: false, error: 项目不在 };
@@ -476,7 +476,7 @@ async function 分项目给(
       data: { projectId: p.id, toUserId: input.toUserId, fromUserId: 原, byUserId: me.id, line: input.line, kind: input.kind, counted: 这条算数, month: 月, way: input.way, slot: input.时段 },
       select: { id: true },
     });
-    if (这条算数) await input.写照记?.(tx); // 不算数的（公海、补发）不动轮次，照记也不写
+    if (这条算数) await input.写照记?.(tx, 记.id); // 不算数的（公海、补发）不动轮次，照记也不写
     // 判无效补发：标这个待补用在这条分配上（撤销自动分配时退回）。没标上（事务排着队，按说不会）= 抛错整笔回滚，不留没扣待补的补发
     if (补位id && !(await 用掉补位(tx, 补位id, 记.id, p.id))) throw new Error("待补刚被别的分配用掉了，这条没分出去，请再点一次自动分配");
     // 还原单（撤销自动分配整批还原用，auto-assign-undo.ts）：分之前的负责人、待分配 / 入池时刻、市场转销售连带过去的客户和活
@@ -923,7 +923,7 @@ async function 自动分给(
     };
     // 流转线（32G）：超时转不改线；别的自动分配按这次定的方向（市场按区域那一支 = 向，别的 = 项目业务线那条），判不出按接收人事业部
     const 定线: 定线法 = 流转线 !== undefined ? "不改" : { 方向: 按区域 ? (向?.线 ?? null) : line };
-    const r = await 分给(me, org, { ...哪条, toUserId: 谁, line, 查线, kind, 自动: true, 原负责人: 比谁, 复核, 写照记: (tx) => 写照记(tx, 要记, 月), 定线, 月, ...(跟着 ? { 跟着 } : {}), ...(标准版转 ? { 标准版转 } : {}), ...(沉睡收回 ? { 沉睡收回, 公海客户: "整包" as const } : {}), ...(备注 ? { 备注 } : {}), ...(底.用补位 ? { 用补位: { 线: line } } : {}), 时段: 底.时段 });
+    const r = await 分给(me, org, { ...哪条, toUserId: 谁, line, 查线, kind, 自动: true, 原负责人: 比谁, 复核, 写照记: (tx, 行id) => 写照记(tx, 要记, 月, 行id), 定线, 月, ...(跟着 ? { 跟着 } : {}), ...(标准版转 ? { 标准版转 } : {}), ...(沉睡收回 ? { 沉睡收回, 公海客户: "整包" as const } : {}), ...(备注 ? { 备注 } : {}), ...(底.用补位 ? { 用补位: { 线: line } } : {}), 时段: 底.时段 });
     if (r.ok) {
       return { ok: true, toUserId: 谁, 接手人: 建号.find((u) => u.id === 谁)?.name ?? 谁, 已分: await 本月已分(谁, 月), 配额: 不限额 ? null : (额.get(谁) ?? null), ...不显配额标(), 为什么: 挑人理由话(为什么), ...通知字段(r), ...(r.还原 ? { 还原: r.还原 } : {}), ...(区域未填 ? { 区域未填: true as const } : {}) };
     }

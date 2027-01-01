@@ -14,9 +14,9 @@ vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 自动分配线索, 设自动分配参与 } from "@/app/(app)/leads/assign-actions";
+import { 自动分配线索, 撤销自动分配, 设自动分配参与 } from "@/app/(app)/leads/assign-actions";
 import { 挑接手人, 起算补, 月份, 自动分配不参与key, 不设配额key, 企划线索计数key, type 候选人 } from "@/lib/enterprise/lead-assign";
-import { 挑并照记, 加照记, 读照记, 写照记, 照记key } from "@/lib/enterprise/assign-skip";
+import { 挑并照记, 加照记, 读照记, 写照记, 退照记, 清照记日常, 照记key } from "@/lib/enterprise/assign-skip";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 规则 } from "@/lib/enterprise/rules";
 
@@ -192,7 +192,7 @@ describe("连库", () => {
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p } })).ownerId).toBe(市场);
     expect(await prisma.entLeadAssign.count()).toBe(0);
     await expect(prisma.$transaction(async (tx) => {
-      await 写照记(tx, { [甲]: { 日常: 1 } }, 月份());
+      await 写照记(tx, { [甲]: { 日常: 1 } }, 月份(), "行");
       throw new Error("退回");
     })).rejects.toThrow("退回");
     expect(await 存着()).toBeNull();
@@ -200,11 +200,117 @@ describe("连库", () => {
   it("跨月：日常条数从 0 起，夜间 / 休息日的先后留着；上个月的晚到一步不冲掉这个月的", async () => {
     const 月 = 月份(固定);
     const 下月 = 月份(new Date(刻 + 32 * 86_400_000));
-    await 写照记(prisma, { [甲]: { 日常: 3, 非日常末: 刻 } }, 月);
+    await 写照记(prisma, { [甲]: { 日常: 3, 非日常末: 刻 } }, 月, "行");
     expect(await 读照记(月)).toEqual({ [甲]: { 日常: 3, 非日常末: 刻 } });
     expect(await 读照记(下月)).toEqual({ [甲]: { 日常: 0, 非日常末: 刻 } });
-    await 写照记(prisma, { [甲]: { 日常: 1 } }, 下月);
-    await 写照记(prisma, { [甲]: { 日常: 1 } }, 月);
+    await 写照记(prisma, { [甲]: { 日常: 1 } }, 下月, "行");
+    await 写照记(prisma, { [甲]: { 日常: 1 } }, 月, "行");
     expect(await 读照记(下月)).toEqual({ [甲]: { 日常: 1, 非日常末: 刻 } });
+  });
+
+  const 撤 = async (p: string, r: Awaited<ReturnType<typeof 分>>) => {
+    if (!r.ok) throw new Error(r.error);
+    return 撤销自动分配(p, r.还原);
+  };
+  const 甲日常 = async () => (await 读照记(月份()))[甲]?.日常 ?? 0;
+  it("撤销自动分配再重分：停接的人只记一条；连着撤两次只退一次", async () => {
+    await 存本人接收(甲, { 接收: false });
+    await 分几条(2);
+    expect(await 甲日常()).toBe(1);
+    await 分几条(1);
+    const p = await 建项目();
+    const 前 = await 甲日常();
+    const r = await 分(p);
+    const 后 = await 甲日常();
+    expect(await 撤(p, r)).toEqual({ ok: true });
+    expect(await 甲日常()).toBe(前);
+    expect((await 撤(p, r)).ok).toBe(false);
+    expect(await 甲日常()).toBe(前);
+    expect((await 分(p)).ok).toBe(true);
+    expect(await 甲日常()).toBe(后);
+  });
+  it("头一条就轮到停接的人：分、撤、重分 3 遍，照记始终只有 1 条", async () => {
+    await 存本人接收(甲, { 接收: false });
+    const p = await 建项目();
+    for (let i = 0; i < 3; i++) {
+      const r = await 分(p);
+      expect(await 甲日常()).toBe(1);
+      expect(await 撤(p, r)).toEqual({ ok: true });
+      expect(await 甲日常()).toBe(0);
+    }
+    await 分(p);
+    expect(await 甲日常()).toBe(1);
+  });
+  it("撤销时已经跨月：照记不减，撤销照成、不报错", async () => {
+    await 存本人接收(甲, { 接收: false });
+    const p = await 建项目();
+    const r = await 分(p);
+    const 存的 = JSON.parse((await 存着())!.value);
+    const 上月的 = JSON.stringify({ ...存的, 月: 月份(固定) });
+    await prisma.setting.update({ where: { key: 照记key }, data: { value: 上月的 } });
+    expect(await 撤(p, r)).toEqual({ ok: true });
+    expect((await 存着())!.value).toBe(上月的);
+  });
+  it("没人停接：撤销不写照记这一格", async () => {
+    const p = await 建项目();
+    expect(await 撤(p, await 分(p))).toEqual({ ok: true });
+    expect(await 存着()).toBeNull();
+  });
+  it("夜间 / 休息日的时刻：撤最后一次退回上一次的；先撤前一次再撤后一次，退到头", async () => {
+    const 月 = 月份(固定);
+    const 末 = async () => (await 读照记(月))[甲]?.非日常末;
+    const 记两次 = async () => {
+      await 写照记(prisma, { [甲]: { 日常: 0, 非日常末: 刻 } }, 月, "一");
+      await 写照记(prisma, { [甲]: { 日常: 0, 非日常末: 刻 + 5 } }, 月, "二");
+    };
+    await 记两次();
+    await 退照记(prisma, "二", 月);
+    expect(await 末()).toBe(刻);
+    await 退照记(prisma, "一", 月);
+    expect(await 末()).toBeUndefined();
+    await 记两次();
+    await 退照记(prisma, "一", 月);
+    expect(await 末()).toBe(刻 + 5);
+    await 退照记(prisma, "二", 月);
+    expect(await 末()).toBeUndefined();
+  });
+  it("管理员拨回清掉日常以后，再撤之前那次不从新记的里减；只留最近 200 次", async () => {
+    const 月 = 月份(固定);
+    await 写照记(prisma, { [甲]: { 日常: 2 } }, 月, "旧");
+    await 清照记日常(prisma, 甲);
+    await 写照记(prisma, { [甲]: { 日常: 1 } }, 月, "新");
+    await 退照记(prisma, "旧", 月);
+    expect((await 读照记(月))[甲].日常).toBe(1);
+    for (let i = 0; i < 200; i++) await 写照记(prisma, { [甲]: { 日常: 1 } }, 月, `次${i}`);
+    expect(JSON.parse((await 存着())!.value).次).toHaveLength(200);
+    await 退照记(prisma, "新", 月); // 挤出去了，不动
+    expect((await 读照记(月))[甲].日常).toBe(201);
+    await 退照记(prisma, "次0", 月);
+    expect((await 读照记(月))[甲].日常).toBe(200);
+  });
+  it("随机写 / 撤（含重复撤）：条数永远等于没撤的那几次之和", async () => {
+    const 月 = 月份(固定);
+    for (let 种 = 1; 种 <= 8; 种++) {
+      await prisma.setting.deleteMany({ where: { key: 照记key } });
+      let x = 种;
+      const 随 = (n: number) => (x = (x * 48271) % 2147483647) % n;
+      const 账 = new Map<string, number>();
+      const 做过: string[] = [];
+      for (let i = 0; i < 25; i++) {
+        if (随(2) || !i) {
+          const 条 = 1 + 随(3);
+          await 写照记(prisma, { [甲]: { 日常: 条 } }, 月, `r${i}`);
+          账.set(`r${i}`, 条);
+          做过.push(`写 r${i} ${条}`);
+        } else {
+          const 行 = `r${随(i)}`;
+          await 退照记(prisma, 行, 月);
+          账.delete(行);
+          做过.push(`撤 ${行}`);
+        }
+        const 该 = [...账.values()].reduce((a, b) => a + b, 0);
+        expect((await 读照记(月))[甲]?.日常 ?? 0, `种子 ${种}：${做过.join("，")}`).toBe(该);
+      }
+    }
   });
 });

@@ -21,6 +21,9 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
+import { 读照记, 照记key } from "@/lib/enterprise/assign-skip";
+import { 存本人接收 } from "@/lib/enterprise/receive-self";
+import { 月份 } from "@/lib/enterprise/lead-assign";
 import { prisma } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { resetDb } from "./reset";
@@ -688,5 +691,36 @@ describe("查重领取用判无效待补", () => {
     if (!r.ok) throw new Error(r.error);
     expect(r.接手人).toBe(甲.name);
     expect((await prisma.entLeadMakeup.findFirstOrThrow()).usedAt).toBeNull();
+  });
+});
+
+describe("停接的人轮到公海自动分配（T-1814）", () => {
+  const 照记 = async () => (await 读照记(月份()))[甲.id]?.日常 ?? 0;
+  const 领 = async (c: Awaited<ReturnType<typeof 公海客户>>, 项目?: 查重领取新项目) => {
+    const r = await 查重领取("手机号", c.号, 沟通(), c.id, 项目);
+    if (!r.ok) throw new Error(r.error);
+    return prisma.entLeadAssign.findFirstOrThrow({ orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+  };
+  it("新建线索项目（算本月条数）：甲停接，给乙、给甲照记一条", async () => {
+    await 存本人接收(甲.id, { 接收: false });
+    当(市场);
+    const c = await 公海客户(总管.id);
+    expect(await 领(c, 新(c))).toMatchObject({ toUserId: 乙.id, counted: true });
+    expect(await 照记()).toBe(1);
+  });
+  it("只领旧的公海项目（不算本月条数）：甲停接，给乙、不写照记", async () => {
+    查重领取口径.新建线索项目 = false;
+    await 存本人接收(甲.id, { 接收: false });
+    当(市场);
+    const c = await 公海客户(总管.id);
+    await 公海项目(c.id, 总管.id, new Date(1_700_000_000_000));
+    expect(await 领(c)).toMatchObject({ toUserId: 乙.id, counted: false });
+    expect(await prisma.setting.findUnique({ where: { key: 照记key } })).toBeNull();
+  });
+  it("没人停接：照旧先给甲，不写照记", async () => {
+    当(市场);
+    const c = await 公海客户(总管.id);
+    expect(await 领(c, 新(c))).toMatchObject({ toUserId: 甲.id, counted: true });
+    expect(await prisma.setting.findUnique({ where: { key: 照记key } })).toBeNull();
   });
 });

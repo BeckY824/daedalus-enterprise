@@ -4,6 +4,7 @@ import { 刷新公司自定日 } from "./cn-workday";
 import { 接收现在 } from "./receive-clock";
 import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
+import { 退照记 } from "./assign-skip";
 import { 退回补位 } from "./invalid-makeup";
 import { 出公海前的入池时刻 } from "./pool-way";
 import { 本月已分, 配额of, 满了, 月份 } from "@/lib/enterprise/lead-assign";
@@ -91,11 +92,13 @@ export async function 记恢复分配(
 }
 
 /**
- * 删掉被撤的那条分配记录 = 接手人的已分退回一个（撤了 = 没分过），用掉的判无效待补一并退回待用。撤销自动分配、撤销公海分配共用。
+ * 删掉被撤的那条分配记录 = 接手人的已分退回一个（撤了 = 没分过），用掉的判无效待补一并退回待用，那次给停接的人照记的也退回（T-1814，跨月不减）。撤销自动分配、撤销公海分配共用。
  * 按行删，不减计数：行记在哪个月就退哪个月，跨月撤销不碰本月别的数；已经删过的删到 0 行，不多退。在撤销那笔事务里调，没撤成整笔回滚、一个不退
  */
-export async function 退已分(tx: Pick<Prisma.TransactionClient, "entLeadAssign" | "entLeadMakeup">, 行id: string): Promise<void> {
-  if ((await tx.entLeadAssign.deleteMany({ where: { id: 行id } })).count) await 退回补位(tx, [行id]);
+export async function 退已分(tx: Pick<Prisma.TransactionClient, "entLeadAssign" | "entLeadMakeup" | "setting">, 行id: string, 这月 = 月份()): Promise<void> {
+  if (!(await tx.entLeadAssign.deleteMany({ where: { id: 行id } })).count) return;
+  await 退回补位(tx, [行id]);
+  await 退照记(tx, 行id, 这月);
 }
 
 /**
@@ -104,7 +107,7 @@ export async function 退已分(tx: Pick<Prisma.TransactionClient, "entLeadAssig
  * 每人每月限额关着也退：自动分配照旧按本月已分谁少排，不退他会少派；撤销自动分配也一直是退的
  */
 export async function 退公海已分(
-  tx: Pick<Prisma.TransactionClient, "entLeadAssign" | "entLeadMakeup" | "project">,
+  tx: Pick<Prisma.TransactionClient, "entLeadAssign" | "entLeadMakeup" | "project" | "setting">,
   a: { customerId: string; 给: string; 操作人: string; 时刻: Date },
 ): Promise<void> {
   const 行 = await tx.entLeadAssign.findFirst({
