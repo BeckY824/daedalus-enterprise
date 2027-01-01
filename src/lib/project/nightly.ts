@@ -49,6 +49,7 @@ import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/t
 import { 钟上扫库检测, 钟上清扫库记录 } from "@/lib/enterprise/scan-notice";
 import { 钟上清使用计数 } from "@/lib/enterprise/use-count";
 import { 钟上待认领提醒 } from "@/lib/enterprise/pending-claim-remind";
+import { 钟上接收关着提醒 } from "@/lib/enterprise/receive-remind";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上见面提醒 } from "@/lib/enterprise/prebrief-push";
 import { 钟上定时分配, type 定时分配明细 } from "@/lib/enterprise/scheduled-assign";
@@ -179,6 +180,8 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>, �
       .then(() => undefined, (e) => console.error("[到期提醒] 出错，下一遍再试", e))
       .then(包的活("到期提醒后"))
       // 待认领提醒（E-885，开关默认关）：北京 08:30 起一天一遍，进这一轮的飞书汇总；自己按开关和水位判
+      .then(() => 盯夜扫任务("接收关着提醒", () => 钟上接收关着提醒(现在)))
+      .then(() => undefined, (e) => console.error("[接收关着提醒] 出错，下一遍再试", e))
       .then(() => 盯夜扫任务("待认领提醒", () => 钟上待认领提醒(现在)))
       .then(() => undefined, (e) => console.error("[待认领提醒] 出错，下一遍再试", e))
       // 重要日子提醒（T-0754，总开关默认关）：节假日 / 生日 / 自定义日期，早间提醒时刻起一天一遍

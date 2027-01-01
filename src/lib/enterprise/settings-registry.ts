@@ -75,6 +75,7 @@ const 原表: readonly 设置项[] = [
   {"id":"profile.title","段":"profile","名":"职位","别名":["岗位"],"说明":"职位由系统管理员改","类型":"字段","锚":"seg.profile"},
   {"id":"profile.mcp","段":"profile","名":"接外部 AI 工具","别名":["MCP","钥匙","令牌","Claude","Codex"],"说明":"生成、撤销自己的钥匙","类型":"按钮","锚":"profile.mcp","企业版专属":true},
   {"id":"profile.receive","段":"profile","名":"接收新线索","别名":["接收设置","暂停接收","不接收","本人开关","请假","出差"],"说明":"关了不再分给你，也不能自己去公海领","类型":"开关","锚":"profile.receive","企业版专属":true},
+  {"id":"profile.receive_remind","段":"profile","名":"隔几天提醒","别名":["接收设置","提醒","停接提醒"],"说明":"关着接收新线索时，隔几天提醒你一次；选不提醒就不发","类型":"下拉","锚":"profile.receive_remind","企业版专属":true},
   {"id":"profile.receive_weekend","段":"profile","名":"周末、节假日也接收","别名":["接收设置","周末","节假日","休息日"],"说明":"默认接收；关了周末、节假日不分给你","类型":"开关","锚":"profile.receive_weekend","企业版专属":true},
   {"id":"profile.receive_night","段":"profile","名":"夜间也接收","别名":["接收设置","夜间接收","接收日历"],"说明":"付费档：开 = 夜间也接收、照常计时；关 = 夜间停表（起止以管理员那边的夜间设置为准）","类型":"开关","锚":"profile.receive_night","企业版专属":true},
   {"id":"profile.receive_cal_weekend","段":"profile","名":"周末也接收（日历）","别名":["接收设置","周末","接收日历"],"说明":"付费档：关 = 周末不接收、停表；日历里可点亮 / 点灭某一天","类型":"开关","锚":"profile.receive_cal_weekend","企业版专属":true},

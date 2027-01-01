@@ -30,7 +30,9 @@ import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 是市场成员of, type 组织 } from "./org-core";
-import { 自动分配池, 读线部门, 读挑人底子, 补记销售管理起算 } from "./assign-eta";
+import { 自动分配池, 读线部门, 读挑人底子, 补记销售管理起算, 本月分配行 } from "./assign-eta";
+import { 挑并照记, 读照记, 写照记, type 照记表 } from "./assign-skip";
+import { 待用补位行 } from "./invalid-makeup";
 import { 两条线 } from "./assign-line";
 import { 计不计数, 月份, type 线 } from "./lead-assign";
 import { 方向分配理由, type 分配方向 } from "./customer-region";
@@ -242,6 +244,31 @@ export async function 查重领取候选们(org: 组织, 发起人: string, cust
   const 底 = await 读挑人底子(人们, 月, 补位);
   return { 人们, 向, 底, 查满: 计不计数("营销", 底.企划算数), 月, 补位 };
 }
+
+/**
+ * 挑接手人：本人停接的轮到了照记、给下一位（T-1814，同 assign-actions 自动分给）。
+ * 给 tx = 事务里复核：本月分配、待补、照记都按这一刻重读。跳过 里除了不参与的，还有这次超了持有上限、满了的
+ */
+export async function 查重领取挑(
+  候: 查重领取候选, 底: 查重领取候选["底"], 跳过: ReadonlySet<string>, 查满: boolean, tx?: Prisma.TransactionClient,
+): Promise<{ 谁: string | null; 照记: 照记表 }> {
+  const 管理员不参与 = new Set([...跳过].filter((id) => !底.停接.has(id)));
+  let 排 = 底.排位();
+  if (tx) {
+    排 = 底.排位(undefined, await 本月分配行(候.人们, 候.月, tx), 底.用补位 ? await 待用补位行(候.人们, tx) : undefined, undefined, await 读照记(候.月, tx));
+  }
+  return 挑并照记(排, 管理员不参与, 底.停接, 查满, 底.不限额, Date.now());
+}
+
+/** 事务里再挑一遍，还是 谁 才往下写（回这次要写的照记）；不是就抛换人，整笔回滚重挑 */
+export async function 查重领取复核(
+  tx: Prisma.TransactionClient, 候: 查重领取候选, 底: 查重领取候选["底"], 跳过: ReadonlySet<string>, 查满: boolean, 谁: string,
+): Promise<照记表> {
+  const 再挑 = await 查重领取挑(候, 底, 跳过, 查满, tx);
+  if (再挑.谁 !== 谁) throw new 查重领取换人(false);
+  return 再挑.照记;
+}
+export { 写照记 as 查重领取写照记 };
 
 export const 查重领取理由 = (c: 查重领取候选, 原因: string) => `${原因}；${方向分配理由(c.向)}`;
 
