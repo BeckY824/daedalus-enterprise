@@ -1239,7 +1239,7 @@ it("号码在别人名下：保存键置灰；改了号码立刻放开", async (
 });
 
 // T-1383：只记到现有项目、附了通话记录没录音 → 选「接通了 / 没接通」
-const 没联系上须知 = { 上限: 2, 已用: 0, 默认: new Date(1_949_767_200_000 + 3 * 3600_000).toISOString(), 最晚: new Date(1_949_767_200_000 + 2 * 864e5).toISOString() };
+const 没联系上须知 = { 上限: 2, 已用: 0, 到: new Date(1_949_767_200_000 + 3 * 3600_000).toISOString() };
 async function 附记录(w: number, 须知补: object) {
   const page = await 开(w, { ...自己的, __须知补: 须知补, __记回: { ok: true, followUpId: "f9" } });
   await 接上传(page, () => ({ status: 200, body: { ok: true } }));
@@ -1251,7 +1251,7 @@ async function 附记录(w: number, 须知补: object) {
   await 选(page, "需求.png 的类型", "通话记录");
   return { page, 框 };
 }
-type 记参 = [string, { 已接通?: boolean; 没联系上?: boolean; 再联系时间?: string; 下一步?: string | null }];
+type 记参 = [string, { 已接通?: boolean; 没联系上?: boolean; 下一步?: string | null }];
 const 记过 = async (page: Page) => (await 交过(page, "记项目沟通")) as 记参[];
 
 it("向导通话记录没选：说清要选、页面上有处可选，字和附件都在", async () => {
@@ -1276,7 +1276,7 @@ it.each([["接通了", false], ["没接通", false], ["没接通", true]] as con
     if (选项 === "接通了") { expect(交.已接通).toBe(true); expect(交.没联系上).toBeUndefined(); return; }
     expect(交).toMatchObject({ 没联系上: true, 下一步: "再联系客户" });
     expect(交.已接通).toBeUndefined();
-    expect(Date.parse(交.再联系时间!)).toBe(Date.parse(没联系上须知.默认));
+    expect("再联系时间" in 交).toBe(false);
   } finally { await page.close(); }
 });
 
@@ -1286,11 +1286,10 @@ it("向导选过以后换掉附件类型 / 删掉附件：不再问，之前选�
     await 框.getByTestId("no-reach").getByText("没接通", { exact: true }).click();
     await 选(page, "需求.png 的类型", "普通");
     await expect.poll(() => 框.getByRole("radiogroup", { name: "这通电话" }).count()).toBe(0);
-    expect(await 框.getByLabel("再联系时间").count()).toBe(0);
     await 框.getByRole("button", { name: "只记这次沟通" }).click();
     await expect.poll(async () => (await 记过(page)).length).toBe(1);
     const 交 = (await 记过(page))[0][1];
-    expect([交.已接通, 交.没联系上, 交.再联系时间]).toEqual([undefined, undefined, undefined]);
+    expect([交.已接通, 交.没联系上]).toEqual([undefined, undefined]);
   } finally { await page.close(); }
 });
 

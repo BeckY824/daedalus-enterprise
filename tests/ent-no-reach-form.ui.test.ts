@@ -67,8 +67,8 @@ afterAll(async () => { await browser?.close(); });
 
 /** 明天北京 10 点（固定注入给页面的钟） */
 const 现在 = (Math.floor(Date.now() / 86400e3) + 1) * 86400e3 + 2 * 3600e3;
-const 默认 = new Date(现在 + 3 * 3600e3).toISOString();
-const 须知 = (x: object = {}) => ({ 上限: 2, 已用: 0, 默认, 最晚: new Date(现在 + 86400e3 * 2).toISOString(), ...x });
+const 到 = new Date(现在 + 3.5 * 3600e3).toISOString();
+const 须知 = (x: object = {}) => ({ 上限: 1, 已用: 0, 到, ...x });
 const 京 = (iso: string) => new Date(Date.parse(iso) + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 const 回须知 = (没联系上?: object) => ({ ok: true, 能记: true, phase: "线索", 要下一步: false, 回收预演: null, contactId: "k1", 卡点默认: null, 卡点原因们: [], 组员记: false, ...(没联系上 ? { 没联系上 } : {}) });
 const 图 = { name: "通话截图.png", mimeType: "image/png", buffer: Buffer.from("png") };
@@ -95,6 +95,8 @@ const 客户框 = async (page: Page) => {
   await page.locator(".ant-modal .ant-form-item", { hasText: "关联项目" }).locator(".ant-select", { hasText: "甲项目" }).waitFor(); // 点中了再往下走
 };
 const 勾 = (page: Page) => page.getByRole("checkbox", { name: "没联系上" });
+const 回执话 = `多给半小时，最晚 ${京(到).slice(5)} 前记一条有效沟通`;
+const 没凭据话 = "没附截图、录音或通话记录，这次不多给时间，照原来的时间算";
 const 记的 = (page: Page) => page.evaluate(() => (Reflect.get(window, "__记沟通") ?? []) as [string, Record<string, unknown>, ...unknown[]][]);
 const 记下 = (page: Page) => page.locator(".follow-modal .ant-modal-footer .ant-btn-primary").click();
 
@@ -103,21 +105,22 @@ it("服务端没给：整个不出", async () => {
   try { await 项目框(page); await page.waitForTimeout(300); expect(await page.getByTestId("no-reach").count()).toBe(0); } finally { await context.close(); }
 }, 30_000);
 
-it("勾上展开、默认时间、没附提醒；取消勾收起；先写的字不丢", async () => {
-  const { page, context } = await open(须知({ 已用: 1 }));
+it("勾上出说明写到几点、没有时间格、没附提醒；取消勾收起；先写的字不丢", async () => {
+  const { page, context } = await open(须知({ 上限: 2, 已用: 1 }));
   try {
     await 项目框(page);
     const 字 = page.getByRole("textbox", { name: "沟通内容" }), 下 = page.getByRole("textbox", { name: "下一步计划" });
     await 字.fill("打了两次没人接");
     await 勾(page).check();
-    expect(await page.getByLabel("再联系时间").inputValue()).toBe(京(默认));
-    await page.getByText("附上截图、录音或通话记录，到这个时间前先不转走；最多顺延 2 次，已用 1 次").waitFor();
-    await page.getByText("还没附凭据，保存后不顺延").waitFor();
+    await page.getByText(`附上截图、录音或通话记录，多给半小时，到 ${京(到).slice(5)}；最多 2 次，已用 1 次`).waitFor();
+    expect(await page.getByLabel("再联系时间").count()).toBe(0);
+    expect(await page.locator("[data-testid=no-reach] .ant-picker").count()).toBe(0);
+    await page.getByText("还没附凭据，保存后不多给时间").waitFor();
     expect(await 下.inputValue()).toBe("再联系客户");
     await page.locator(".follow-modal input[type=file]").last().setInputFiles(图);
-    await expect.poll(() => page.getByText("还没附凭据，保存后不顺延").count()).toBe(0);
+    await expect.poll(() => page.getByText("还没附凭据，保存后不多给时间").count()).toBe(0);
     await 勾(page).uncheck();
-    expect(await page.getByLabel("再联系时间").count()).toBe(0);
+    expect(await page.getByText("附上截图、录音或通话记录").count()).toBe(0);
     expect(await 下.inputValue()).toBe("");
     expect(await 字.inputValue()).toBe("打了两次没人接");
     await 下.fill("发资料"); await 记下(page);
@@ -131,26 +134,72 @@ it("三下存上：勾、附截图、记下；回执写到几点", async () => {
   try {
     await 项目框(page);
     await 勾(page).check();
+    await page.getByText(`多给半小时，到 ${京(到).slice(5)}；只有一次`).waitFor();
     await page.locator(".follow-modal input[type=file]").last().setInputFiles(图);
+    await page.evaluate((x) => Reflect.set(window, "__记沟通回", { ok: true, followUpId: "fk", 多给到: x }), 到);
     await 记下(page);
-    await page.getByText(`先不转走，到 ${京(默认).slice(5)}`).waitFor();
-    expect((await 记的(page))[0][1]).toMatchObject({ 没联系上: true, 再联系时间: 默认 });
+    await page.getByText(回执话).waitFor();
+    expect((await 记的(page))[0][1]).toMatchObject({ 没联系上: true });
+    expect((await 记的(page))[0][1]).not.toHaveProperty("再联系时间");
   } finally { await context.close(); }
 }, 30_000);
 
-it("时间被拒写在时间格下面、字和附件留着；没顺延那句和存好一起、不自己收", async () => {
+it("停着没有钟点：说明不写到几点；回执让尽快记有效沟通", async () => {
+  const { page, context } = await open(须知({ 到: null }));
+  try {
+    await 项目框(page);
+    await 勾(page).check();
+    await page.getByText("多给半小时；只有一次").waitFor();
+    expect(await page.getByTestId("no-reach").innerText()).not.toContain("，到");
+    await page.locator(".follow-modal input[type=file]").last().setInputFiles(图);
+    await page.evaluate(() => Reflect.set(window, "__记沟通回", { ok: true, followUpId: "fk", 多给到: null }));
+    await 记下(page);
+    await page.getByText("多给半小时，请尽快记一条有效沟通").waitFor();
+  } finally { await context.close(); }
+}, 30_000);
+
+it("只记的线索：勾选旁写明不再加时间，不提示附凭据；存后说明同一句", async () => {
+  const 只记话 = "这条线索不再加时间，只记一笔";
+  const { page, context } = await open(须知({ 上限: 1, 已用: 1, 到: null, 只记: true }));
+  try {
+    await 项目框(page);
+    await page.getByTestId("no-reach").getByText(只记话).waitFor();
+    await 勾(page).check();
+    const 块 = await page.getByTestId("no-reach").innerText();
+    for (const 不该 of ["附上截图", "还没附凭据", "已经多给过"]) expect(块).not.toContain(不该);
+    await page.getByRole("textbox", { name: "沟通内容" }).fill("打了两次没人接");
+    await page.evaluate((x) => Reflect.set(window, "__记沟通回", { ok: true, followUpId: "fk", 没顺延: x }), 只记话);
+    await 记下(page);
+    await page.locator(".pd-note", { hasText: 只记话 }).waitFor();
+    expect((await 记的(page))[0][1]).toMatchObject({ 没联系上: true });
+  } finally { await context.close(); }
+}, 30_000);
+
+it("服务端拒存：字和附件留着、错话看得到", async () => {
   const { page, context } = await open(须知());
   try {
     await 项目框(page);
     await 勾(page).check();
     await page.getByRole("textbox", { name: "沟通内容" }).fill("打了两次没人接");
-    await page.evaluate(() => Reflect.set(window, "__记沟通回", { ok: false, error: "再联系的时间要晚于现在" }));
+    await page.locator(".follow-modal input[type=file]").last().setInputFiles(图);
+    await page.evaluate(() => Reflect.set(window, "__记沟通回", { ok: false, error: "这条沟通没存上，请再试一次" }));
     await 记下(page);
-    await page.getByTestId("no-reach").getByRole("alert").getByText("再联系的时间要晚于现在").waitFor();
+    await page.getByText("这条沟通没存上，请再试一次").waitFor();
     expect(await page.getByRole("textbox", { name: "沟通内容" }).inputValue()).toBe("打了两次没人接");
-    await page.evaluate(() => Reflect.set(window, "__记沟通回", { ok: true, followUpId: "fk", 没顺延: "没附截图、录音或通话记录，这次不顺延，照原来的时间算" }));
+    expect(await page.locator(".follow-modal").getByLabel("通话截图.png 的类型").count()).toBe(1);
+    expect(await 勾(page).isChecked()).toBe(true);
+  } finally { await context.close(); }
+}, 30_000);
+
+it("没附凭据：照样存好，没多给那句和存好一起、不自己收", async () => {
+  const { page, context } = await open(须知());
+  try {
+    await 项目框(page);
+    await 勾(page).check();
+    await page.getByRole("textbox", { name: "沟通内容" }).fill("打了两次没人接");
+    await page.evaluate((x) => Reflect.set(window, "__记沟通回", { ok: true, followUpId: "fk", 没顺延: x }), 没凭据话);
     await 记下(page);
-    const 条 = page.locator(".pd-note", { hasText: "这次不顺延" });
+    const 条 = page.locator(".pd-note", { hasText: "这次不多给时间" });
     await 条.waitFor();
     expect(await 条.innerText()).toContain("已记下这条沟通");
     await page.clock.runFor(10_000);
@@ -158,13 +207,15 @@ it("时间被拒写在时间格下面、字和附件留着；没顺延那句和�
   } finally { await context.close(); }
 }, 30_000);
 
-it("次数用满直接写明；390 宽不横滚、勾选和时间高不小于 44", async () => {
-  const { page, context } = await open(须知({ 已用: 2 }), 390);
+it("次数用满直接写明、勾了也不出说明；390 宽不横滚、勾选高不小于 44", async () => {
+  const { page, context } = await open(须知({ 上限: 2, 已用: 2 }), 390);
   try {
     await 项目框(page);
-    await page.getByText("已经顺延 2 次，再记也不顺延").waitFor();
+    await page.getByText("已经多给过 2 次半小时，再记也不加").waitFor();
     await 勾(page).check();
-    for (const 件 of [page.locator("[data-testid=no-reach] .ant-checkbox-wrapper"), page.locator("[data-testid=no-reach] .ant-picker")]) await expect.poll(async () => (await 件.boundingBox())!.height).toBeGreaterThanOrEqual(44); // 等弹窗缩放动画走完
+    expect(await page.getByText("附上截图、录音或通话记录").count()).toBe(0);
+    expect(await page.getByLabel("再联系时间").count()).toBe(0);
+    await expect.poll(async () => (await page.locator("[data-testid=no-reach] .ant-checkbox-wrapper").boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => [document.documentElement, document.querySelector(".follow-modal .ant-modal-body")!].every((e) => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
   } finally { await context.close(); }
 }, 30_000);
@@ -175,9 +226,11 @@ it("客户页记沟通框：同一块，两个字段一起交，回执写在框�
     await 客户框(page);
     await 勾(page).check();
     await page.locator(".ant-modal input[type=file]").last().setInputFiles(图);
+    await page.evaluate((x) => Reflect.set(window, "__记沟通回", { ok: true, followUpId: "fk", 多给到: x }), 到);
     await page.locator(".ant-modal-footer .save-btn").click();
-    await page.getByText(`先不转走，到 ${京(默认).slice(5)}`).waitFor();
-    expect((await 记的(page))[0][1]).toMatchObject({ 没联系上: true, 再联系时间: 默认, 下一步: "再联系客户" });
+    await page.getByText(回执话).waitFor();
+    expect((await 记的(page))[0][1]).toMatchObject({ 没联系上: true, 下一步: "再联系客户" });
+    expect((await 记的(page))[0][1]).not.toHaveProperty("再联系时间");
   } finally { await context.close(); }
 }, 30_000);
 
@@ -220,7 +273,7 @@ it("附了通话记录才问；没选存不了、字和附件留着；两边同�
     expect(await page.getByRole("textbox", { name: "沟通内容" }).inputValue()).toBe("打了两次没人接");
     await 二选一(page).getByText("没接通", { exact: true }).click();
     expect(await 勾(page).isChecked()).toBe(true);
-    await page.getByLabel("再联系时间").waitFor();
+    await page.getByText(`多给半小时，到 ${京(到).slice(5)}`).waitFor();
     await 二选一(page).getByText("接通了", { exact: true }).click();
     expect(await 勾(page).isChecked()).toBe(false);
     await page.evaluate(() => Reflect.set(window, "__记沟通回", undefined));
@@ -241,7 +294,8 @@ it("客户页：附通话记录选没接通，两个字段一起交", async () =
     await 二选一(page).getByText("没接通", { exact: true }).click();
     await page.locator(".ant-modal-footer .save-btn").click();
     await expect.poll(async () => (await 记的(page)).length).toBe(1);
-    expect((await 记的(page))[0][1]).toMatchObject({ 没联系上: true, 再联系时间: 默认 });
+    expect((await 记的(page))[0][1]).toMatchObject({ 没联系上: true });
+    expect((await 记的(page))[0][1]).not.toHaveProperty("再联系时间");
   } finally { await context.close(); }
 }, 30_000);
 
@@ -268,18 +322,21 @@ for (const [页, 开框, 框, 存键, 开框时] of [["项目页", 项目框, ".
       const 前 = (await 记的(page)).length;
       await page.locator(存键).click();
       await expect.poll(async () => (await 记的(page)).length).toBe(前 + 1);
-      expect((await 记的(page))[前][1]).toMatchObject({ 没联系上: true, 再联系时间: 默认 });
+      expect((await 记的(page))[前][1]).toMatchObject({ 没联系上: true });
+      expect((await 记的(page))[前][1]).not.toHaveProperty("再联系时间");
     } finally { await context.close(); }
   }, 30_000);
 }
 
-it("390 宽二选一：不横滚、两个选项高不小于 44", async () => {
+it("390 宽二选一、选没接通出说明：不横滚、两个选项高不小于 44", async () => {
   const { page, context } = await open(须知(), 390);
   try {
     await 项目框(page);
     await 附记录(page, ".follow-modal");
     await 二选一(page).waitFor();
     for (const 件 of await 二选一(page).locator(".ant-segmented-item").all()) await expect.poll(async () => (await 件.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await 二选一(page).getByText("没接通", { exact: true }).click();
+    await page.getByText(`多给半小时，到 ${京(到).slice(5)}`).waitFor();
     expect(await page.evaluate(() => [document.documentElement, document.querySelector(".follow-modal .ant-modal-body")!].every((e) => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
   } finally { await context.close(); }
 }, 30_000);
