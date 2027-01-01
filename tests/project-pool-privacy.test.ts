@@ -3,7 +3,8 @@
  * 看不看得到客户交给带限定的客户端（lib/team-scope.ts），这里只测怎么用它的结果。
  */
 import { describe, it, expect, vi } from "vitest";
-import { 露客户, 看得到的客户 } from "@/lib/project/db";
+import { 看得到的客户 } from "@/lib/project/db";
+import { 露客户 } from "@/lib/project-core/db";
 
 const 我 = { id: "u-me" };
 const 在公海 = new Date("2026-10-23T00:00:00Z");

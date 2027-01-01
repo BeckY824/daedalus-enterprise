@@ -4,7 +4,8 @@
 import { 读人员, 读客户, 读项目 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 看得到的客户, 露客户 } from "@/lib/project/db";
+import { 看得到的客户 } from "@/lib/project/db";
+import { 露客户 } from "@/lib/project-core/db";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";

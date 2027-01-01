@@ -32,7 +32,8 @@ import { 导入批次们 } from "@/packs/board/ui/overview/import-batches";
 import {
   仅记录用来源, 仅记录用的, 是仅记录用, 不进统计, 不算补建, 来源字, 历史分析来源, 是补建, 是仅记录用补建,
 } from "@/lib/project-core/system-created";
-import { 持有数, 算一个持有, 超上限, 记项目沟通, 客户项目按必填推进 } from "@/lib/project/db";
+import { 持有数, 超上限, 记项目沟通, 客户项目按必填推进 } from "@/lib/project/db";
+import { 算一个持有 } from "@/lib/project-core/db";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 渠道项目条件 } from "@/packs/channels/lib/channel-stats-db";
 import { 超时回收日, 记沟通要下一步时间 } from "@/lib/project-core/timeout";

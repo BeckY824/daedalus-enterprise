@@ -5,7 +5,8 @@ import { 转项目, 不跟着转的提醒, 别线判, 留别线项目条件 } fr
 import { 离职交接痕, 标接手带来 } from "@/lib/project/carry-tasks";
 import { 记换负责人 } from "@/lib/enterprise/owner-log-db";
 import { 是将回收提醒 } from "@/lib/project-core/timeout";
-import { 转让痕, 记放回人 } from "@/lib/project/db";
+import { 记放回人 } from "@/lib/project/db";
+import { 转让痕 } from "@/lib/project-core/db";
 import { 进公海清组员, 进公海关主题 } from "@/lib/project/pool-owner";
 import { 进公海清负责人, 公海无负责人 } from "@/lib/project-core/pool-owner";
 import { 进公海清验证 } from "@/lib/project-core/lead-verify-guard";

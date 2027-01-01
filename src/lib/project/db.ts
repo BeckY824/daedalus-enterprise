@@ -111,9 +111,7 @@ import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "@/lib/p
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 import { 回收通知收件人, type 回收收件人查 } from "./reclaim-recipients";
-import { 隐藏潜客培育不能进, 项目不能删提示, 能进公海的阶段, 算持有底, 整批超上限, 整批或不做, 将回收提醒跟着换人, 入组申请状态, 入组申请有效天, 申请已过期, 原下一步备注 } from "@/lib/project-core/db";
-
-type 谁 = { id: string; role: string };
+import { 隐藏潜客培育不能进, 项目不能删提示, 能进公海的阶段, 算持有底, 整批或不做, 将回收提醒跟着换人, 入组申请状态, 入组申请有效天, 申请已过期, 原下一步备注, type 持有判定项目, 抛整批超上限, 超了找谁话, type 整批动作, type 谁, 算一个持有含待认领, 转让痕 } from "@/lib/project-core/db";
 type 结果 = { ok: true } | { ok: false; error: string };
 
 /** 组员角色字典的默认 4 个。字典空着时第一次读顺手建上（迁移只建表、不写数据） */
@@ -197,14 +195,6 @@ export function 往前推不给(me: 谁, ownerId: string, org: 组织 | null, �
 /** 企业版「仅上级推」：没在公海、我是负责人的直属上级（只读角色：纯教练、只读管理员不算，不顺延）→ 这一步能往前推（只往前推，改节点里另拦往后退、点结局） */
 export function 上级只推(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, 推的组织: 组织 | null, 规则: 组织规则): boolean {
   return 有规矩("项目") && !!推的组织 && !负责人可推(规则) && !p.pooledAt && 直属上级of(推的组织, p.ownerId) === me.id && !只看的人(推的组织, me.id) && !只读角色(me, 推的组织);
-}
-
-/**
- * 项目公海里的项目谁都看得到（才能领），但客户可能是同事的：客户名、公司、联系人、沟通内容这时都不给，
- * 领了（成了负责人）再看（质量审 10-23）。看得到这位客户（自己的、客户公海里的、老板 / 主管、开了互看）照常给
- */
-export function 露客户(me: { id: string }, p: { customerId: string; ownerId: string; pooledAt?: Date | null }, 看得到的: ReadonlySet<string>): boolean {
-  return 看得到的.has(p.customerId) || (!p.pooledAt && p.ownerId === me.id);
 }
 
 /**
@@ -709,26 +699,6 @@ export async function 记放回人(tx: Pick<Prisma.TransactionClient, "project">
   }
 }
 
-/**
- * 记转让 写的那一行；一次转很多个（停用成员）时拼好用 createMany 一起写。
- * at 不传按库里默认（现在）；进公海传 pooledAt 那一刻，和关待办的 doneAt 对得上（出公海按这个认那一批，carry-tasks.ts）
- */
-export function 转让痕(
-  p: { id: string; phase: string; node: string; result: string | null },
-  操作人: string, 从: string | null, 到: string | null,
-  kind: "transfer" | "pool-release" | "pool-claim" = "transfer",
-  reason: string | null = null,
-  at?: Date,
-) {
-  // 节点、结局写新名（企业版 10-31 改名：库里存着旧名的项目按 本套位置 对上）
-  const 现 = 本套位置(p, 字典of(有规矩("项目")));
-  return {
-    projectId: p.id, userId: 操作人, kind, fromOwnerId: 从, toOwnerId: 到, reason, ...(at ? { at } : {}),
-    fromPhase: 现.phase, fromNode: 现.node, fromResult: 现.result ?? null,
-    toPhase: 现.phase, toNode: 现.node, toResult: 现.result ?? null,
-  };
-}
-
 /** 负责人、上级、组员都得是在职成员 */
 async function 在职(tx: Prisma.TransactionClient, userId: string) {
   return (await tx.user.findUnique({ where: { id: userId }, select: { active: true } }))?.active === true;
@@ -1065,31 +1035,6 @@ export async function 超上限(
   return 超上限n(db, 规则, userId, 1);
 }
 
-/** 算不算持有要的几样（source / node 不给 = 不是仅记录用） */
-export type 持有判定项目 = { phase: string; result: string | null; node?: string | null; source?: string | null; id?: string };
-/**
- * 算一个持有 再加一道：给了 id 的项目，补建批次里没人接手的（待认领，现算）也不算。核上限、领取、分配进手前用这个，
- * 和 持有数（排待认领）两边一致；没给 id（新建的项目）照 算一个持有
- */
-export async function 算一个持有含待认领(db: Pick<Prisma.TransactionClient, "project">, p: 持有判定项目): Promise<boolean> {
-  if (!算一个持有(p)) return false;
-  if (!p.id) return true;
-  return (await 看全部(() => db.project.count({ where: { id: p.id, ...待认领条件() } }))) === 0;
-}
-/**
- * 这一个项目进手算不算持有（同 算持有 / 算持有的项目 的口径，在内存里判）：线索 / 商机阶段、没结局、不是仅记录用（X-147 待定 5：
- * 持有数排掉了仅记录用的，单个指派 / 领取核上限时它也不 +1，两边一致）
- */
-export function 算一个持有(p: 持有判定项目): boolean {
-  if (p.result || !(能进公海的阶段 as readonly string[]).includes(p.phase)) return false;
-  return !是仅记录用({ source: p.source ?? null, phase: p.phase, node: p.node ?? null });
-}
-
-/** 超了持有上限的提示末尾：超了几个、找谁放宽（持有上限只有系统管理员能在设置里改；写角色名不写人名，客户 11-29） */
-export function 超了找谁话(超: number): string {
-  return `（这次会超出 ${超} 个；要放宽持有上限，请找系统管理员）`;
-}
-
 /**
  * 一次再给 userId 进 进 个算持有的项目，会不会超持有上限（同 超上限 的算法，进 = 1 时报错一字不差）。
  * 11-09 M-公海-18：领多项目的公海客户、确认交接、接待分配（客户换人带走同事待分配的项目）这三处一次进好几个，用这个拦
@@ -1120,25 +1065,6 @@ export async function 持有上限起点(
   return { userId, 上限, 有: await 持有数(db, userId) };
 }
 
-/** 整批超上限那句里的动词：领（自己领）、接（分给他）、分配（接待分配、建项目指派）、交接（确认交接、离职交接看板） */
-export type 整批动作 = "领" | "接" | "分配" | "交接";
-
-/**
- * 超了持有上限整批没做的那句：上限多少、现在名下多少、这次要进多少、最多还能进多少。
- * 尾：「超了上限，」后面那半句（这次什么没做、接下来怎么办），不给 = 「这一批一个都没X，先推进或放回一些，或者少选几个再X」
- */
-export function 整批超上限话(谁: string, 起: { 上限: number; 有: number }, 要: number, 动作: 整批动作 = "接", 尾?: string): string {
-  const 剩 = Math.max(0, 起.上限 - 起.有);
-  return `${谁}名下现在有 ${起.有} 个线索 / 商机阶段的项目，持有上限 ${起.上限} 个，这次要${动作} ${要} 个，最多还能${动作} ${剩} 个；超了上限，${尾 ?? `这一批一个都没${动作}，先推进或退回一些，或者少选几个再${动作}`}${超了找谁话(起.有 + 要 - 起.上限)}`;
-}
-
-async function 抛整批超上限(
-  tx: Pick<Prisma.TransactionClient, "user">, 起: { userId: string; 上限: number; 有: number }, 要: number, 动作: 整批动作, 尾?: string,
-): Promise<never> {
-  const 谁 = (await tx.user.findUnique({ where: { id: 起.userId }, select: { name: true } }))?.name ?? "这位成员";
-  throw new 整批超上限(整批超上限话(谁, 起, 要, 动作, 尾));
-}
-
 /** 全部写完再数（同一个事务里）：比原来多了、又超了上限就抛 整批超上限（调用方让事务回滚、回这句话） */
 export async function 整批核上限(
   tx: Pick<Prisma.TransactionClient, "project" | "user">, 起: { userId: string; 上限: number; 有: number } | null, 动作: 整批动作 = "接", 尾?: string,
@@ -1147,18 +1073,6 @@ export async function 整批核上限(
   const 现 = await 持有数(tx, 起.userId);
   if (现 <= 起.有 || 现 <= 起.上限) return;
   await 抛整批超上限(tx, 起, 现 - 起.有, 动作, 尾);
-}
-
-/**
- * 写之前在同一个事务里核（M-公海-18）：给只算一部分进手项目的地方用——接待分配只数同事待分配的、建项目指派只数新建的 1 个 + 市场转客户带的同事待分配的，
- * 原负责人自己的项目跟着客户走算持有但不拦（超了记超上限标记，记随转超上限），写完再数会把那些也算进去、拦多了。进 由调用方在同一个事务里、写之前数好；
- * 事务一个接一个跑，数的时候并发的那次要么还没开始、要么已经写完，不会两次都过
- */
-export async function 写前核上限(
-  tx: Pick<Prisma.TransactionClient, "user">, 起: { userId: string; 上限: number; 有: number } | null, 进: number, 动作: 整批动作, 尾?: string,
-): Promise<void> {
-  if (!起 || 进 <= 0 || 起.有 + 进 <= 起.上限) return;
-  await 抛整批超上限(tx, 起, 进, 动作, 尾);
 }
 
 /**

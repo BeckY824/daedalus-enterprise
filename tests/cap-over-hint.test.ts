@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 整批超上限话, 超了找谁话 } from "@/lib/project/db";
+import { 整批超上限话, 超了找谁话 } from "@/lib/project-core/db";
 
 describe("超上限提示写清超了几个、找谁放宽（客户 11-29）", () => {
   it("整批超上限话：上限、现有、要领、还能领、超了几个、找系统管理员", () => {
