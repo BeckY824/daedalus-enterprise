@@ -28,13 +28,67 @@ const 组: string[][] = [
   ["退费", "退款", "退课"],
 ];
 
+/** 企业版（外贸、工厂设备）那组（T-1827）。英文缩写按整词对，见 是缩写 */
+const 企业组: string[][] = [
+  ["账期", "付款方式", "付款条件", "结算方式", "付款", "定金", "订金", "预付", "尾款", "首款", "月结", "信用证", "TT", "T/T", "LC", "L/C"],
+  ["交期", "交货期", "货期", "工期", "发货时间", "什么时候到"],
+  ["样品", "打样", "寄样", "样件"],
+  ["报价", "价格", "预算", "多少钱", "单价", "底价"],
+  ["合同", "协议", "PI", "形式发票"],
+  ["发票", "开票", "税号", "专票"],
+  ["运费", "物流费", "海运费", "FOB", "CIF", "EXW"],
+  ["安装", "调试", "安调", "装机"],
+  ["质保", "保修", "售后", "维修"],
+  ["犹豫", "再想想", "考虑一下", "对比", "比价"],
+  ["微信", "加微", "vx", "wx", "WhatsApp", "WA"],
+];
+
+const 缩写们 = new Set(企业组.flat().filter((x) => /^[a-z/]+$/i.test(x)).map((x) => x.toLowerCase()));
+const 是缩写 = (x: string) => 缩写们.has(x.toLowerCase());
+/** 前后不挨着英文字母、数字才算（挨着汉字算）：「pi」不命中 pipe、copied */
+const 整词 = (缩写: string) => new RegExp(`(?<![a-z0-9])${缩写}(?![a-z0-9])`, "gi");
+
+/** 长的词先对，对上的字划掉：「形式发票」不再算「发票」，「定金发票」两组都扩 */
+function 扩企业词(w: string): string[] {
+  let 剩 = w.toLowerCase();
+  const 命中 = new Set<string[]>();
+  for (const { x, g } of 企业组.flatMap((g) => g.map((x) => ({ x: x.toLowerCase(), g }))).sort((a, b) => b.x.length - a.x.length)) {
+    const 后 = 剩.replace(是缩写(x) ? 整词(x) : x, " ");
+    if (后 !== 剩) { 剩 = 后; 命中.add(g); }
+  }
+  return [w, ...[...命中].flat().filter((x) => x.toLowerCase() !== w.toLowerCase())];
+}
+
+type 话 = { id: string; title: string | null; content: string | null };
+/**
+ * 跟进记录里「提到这些词」的查法。数据库只会「包含」，分不出整词：企业版的缩写先捞出含它的，在这里筛过再按 id 查。
+ * @param 捞 按「包含其中任一」取记录
+ * @returns 任一：提到任何一个词；原词：提到用户问的那个
+ */
+export async function 词条件(词们: string[], 企: boolean, 捞: (或: Record<string, unknown>[]) => Promise<话[]>) {
+  const 含 = (w: string) => [{ content: { contains: w } }, { title: { contains: w } }];
+  const 缩 = 企 ? 词们.filter(是缩写) : [];
+  const 捞到 = 缩.length ? await 捞(缩.flatMap(含)) : [];
+  const 查 = (ws: string[]): Record<string, unknown>[] => {
+    const 短 = ws.filter((w) => 缩.includes(w));
+    const 长 = ws.filter((w) => !缩.includes(w)).flatMap(含);
+    if (!短.length) return 长;
+    const 对 = 短.map(整词);
+    const ids = 捞到.filter((f) => 对.some((r) => [f.title, f.content].some((t) => t != null && t.search(r) !== -1))).map((f) => f.id);
+    return [...长, { id: { in: ids } }];
+  };
+  return { 任一: 查(词们), 原词: 查(词们.slice(0, 1)) };
+}
+
 /**
  * 一个关键词要搜哪些词：它自己 + 同组的其他词。
  * 不在表里就只搜它自己——**不猜**。
+ * @param 企 企业版用自己那组词（T-1827），别的版本照旧
  */
-export function 扩同义词(词: string): string[] {
+export function 扩同义词(词: string, 企 = false): string[] {
   const w = 词.trim();
   if (!w) return [];
+  if (企) return 扩企业词(w);
   const 命中 = 组.find((g) => g.some((x) => x === w || w.includes(x)));
   if (!命中) return [w];
   // 原词排第一：命中它的结果最该排在前面，也让调用方知道「用户问的是哪个」
@@ -45,9 +99,9 @@ export function 扩同义词(词: string): string[] {
  * 只列得下最近几条时，带原词的先列，剩下的位置再给同义词命中的（T-1236）：不然搜「样品」会被更新的「打样机」挤掉。
  * @param 查 按「另加的条件」取最近 n 条
  */
-export async function 原词先列<T extends { id: string }>(词们: string[], 最多: number, 查: (另加: Record<string, unknown>[], n: number) => Promise<T[]>): Promise<T[]> {
+export async function 原词先列<T extends { id: string }>(词们: string[], 原词: Record<string, unknown>[], 最多: number, 查: (另加: Record<string, unknown>[], n: number) => Promise<T[]>): Promise<T[]> {
   if (词们.length < 2) return 查([], 最多);
-  const 原 = await 查([{ OR: [{ content: { contains: 词们[0] } }, { title: { contains: 词们[0] } }] }], 最多);
+  const 原 = await 查([{ OR: 原词 }], 最多);
   if (原.length >= 最多) return 原;
   // 取最近 最多 条里去掉原词已列的，够补满剩下的位置
   const 列过 = new Set(原.map((x) => x.id));

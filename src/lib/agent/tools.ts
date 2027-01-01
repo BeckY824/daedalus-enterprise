@@ -82,7 +82,7 @@ import { 别线客户不算说明, 别线没找到说明, 按名字对上, type 
 import { 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name"; import { 名字在别处含项目, 补项目 } from "./find-project";
 import type { BusinessConfig } from "../business-config";
 import { 给AI日期 } from "../ai-date"; import type { BriefRecord } from "../ai-draft";
-import { 扩同义词, 原词先列 } from "./synonyms";
+import { 扩同义词, 词条件, 原词先列 } from "./synonyms";
 import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到的人名分用, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格 } from "./query";
 import { 离职交接不放行条件 } from "../enterprise/offboard-hidden";
 import { 限定的我, 现在的限定 } from "../team-scope";
@@ -107,6 +107,7 @@ export type { ToolContext } from "./tool-context";
 import { 外贸说法 } from "./prompt-words";
 import { 用到电话 } from "./query-uses-phone";
 const 只用项目 = (b: BusinessConfig) => 有规矩("麦麦") && b.projectMode === true;
+const 找话按企业 = () => 有规矩("麦麦"); // 找跟进用哪组换说法（T-1827）、公海的不搜
 export { proposalVocab } from "./prompt-words";
 
 const 丢单流失名们 = new Set([...同名们("线索流失"), ...同名们("丢单")]);
@@ -1163,7 +1164,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "search_followups",
-    description: "在**所有**跟进记录里按关键词跨人搜（「谁提过预算」「哪几个人说过要对比方案」），自动连同义词一起搜（预算＝费用＝学费＝价格），不用换词重试。读某一位客户的完整跟进用 get_customer。公海客户身上的不搜；每条带客户「归属」（我负责的 / 同事或下属负责的），回答按归属分开说。",
+    get description() { return `在**所有**跟进记录里按关键词跨人搜（「谁提过预算」「哪几个人说过要对比方案」），自动连同义词一起搜（${找话按企业() ? "账期＝付款方式＝定金＝信用证" : "预算＝费用＝学费＝价格"}），不用换词重试。读某一位客户的完整跟进用 get_customer。公海客户身上的不搜；每条带客户「归属」（我负责的 / 同事或下属负责的），回答按归属分开说。`; },
     args: '{"keyword": "内容里的关键词", "days": 最近多少天，可空, "mine": true|false 可空}',
     async run(args, ctx) {
       const q = str(args.keyword, 30);
@@ -1174,15 +1175,16 @@ export const TOOLS: Tool[] = [
         工具如实回「0 条」，模型只能停下来问人「要不要换个词再搜一遍」，
         而那次来回本来可以不发生（见 lib/agent/synonyms.ts）。
       */
-      const 词们 = 扩同义词(q);
-      const where: Prisma.FollowUpWhereInput = {
-        ...(词们.length ? { OR: 词们.flatMap((w) => [{ content: { contains: w } }, { title: { contains: w } }]) } : { id: { in: [] } }),
+      const 企 = 找话按企业(), 词们 = 扩同义词(q, 企);
+      const 底: Prisma.FollowUpWhereInput = {
         // 公海客户身上的沟通不跨人搜出来（P-看-03：公海只在公海页签；要看去公海页点那一位）
-        ...(有规矩("麦麦") ? { customer: { pool: { is: null } } } : {}),
+        ...(企 ? { customer: { pool: { is: null } } } : {}),
         // 「最近 N 天」从 N 天前的零点起算，和 my_recap、query_records 一个口径（排查 C7）
         ...(days ? { occurredAt: { gte: dayjs().subtract(days, "day").startOf("day").toDate() } } : {}),
         ...(args.mine === true ? { ownerId: ctx.userId } : {}),
       };
+      const 提到 = await 词条件(词们, 企, (或) => prisma.followUp.findMany({ where: { AND: [底, { OR: 或 }] }, select: { id: true, title: true, content: true } }));
+      const where: Prisma.FollowUpWhereInput = { ...底, OR: 提到.任一 };
       // 企业版：挂在我看不到的项目上的沟通不搜出来、也不进总数（P-看-12，同 get_customer）。非企业版 null 照旧
       const 可见跟进 = await 跨客户跟进可见条件(await 读我(ctx.userId));
       const 口 = await 开AI口(ctx.userId), 搜 = 口.沟通(where, 可见跟进), 打码外 = await 打码处搜不出(ctx.userId, 词们, 搜), 可搜 = { AND: [搜, 打码外.总] }; // 挂在别线公海项目上的只搜自己写的（T-0803）
@@ -1190,7 +1192,7 @@ export const TOOLS: Tool[] = [
       const [搜起算, 沟通起算搜] = [await 统计起算客户条件(), await 统计起算沟通条件()];
       const [total, rows] = await Promise.all([
         prisma.followUp.count({ where: 搜起算 ? { AND: [可搜, ...(沟通起算搜 ? [沟通起算搜] : [])] } : 可搜 }),
-        原词先列(词们, 15, (另加, n) => prisma.followUp.findMany({
+        原词先列(词们, 提到.原词, 15, (另加, n) => prisma.followUp.findMany({
           where: { AND: [可搜, ...另加, ...(另加.length ? [打码外.原词] : [])] }, orderBy: { occurredAt: "desc" }, take: n,
           select: { id: true, ownerId: true, customerId: true, content: true, type: true, occurredAt: true, customer: { select: { ...显名列, salesOwnerId: true } }, owner: { select: { name: true } } },
         })),
