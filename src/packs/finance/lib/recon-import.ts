@@ -32,7 +32,7 @@ import { 平台单们 } from "@/packs/finance/lib/board/platform-show";
 import { 规整回款 } from "@/packs/finance/lib/payment-db";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 项目成交钱改成 } from "@/lib/project/profile-rules";
-import { 发票作废原因选项 } from "@/lib/project/proof-card";
+import { 发票作废原因选项 } from "@/lib/project-core/proof-card";
 import { 凭证开着, 口径 } from "@/lib/project-core/proof-switch";
 import { 其他原因前缀, 发票已作废话, 已确认锁住话, 确认后不能改话, 确认后能改发票, 结算确认后不能改发票话, 规整发票, 规整原因 } from "@/lib/project-core/proof-rules";
 import { 看得到底价 } from "@/packs/finance/lib/settle-card";

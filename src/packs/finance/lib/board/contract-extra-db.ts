@@ -19,7 +19,7 @@ import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
 import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 合同格币种 } from "@/lib/project/order-amount";
 import { 节点序号 } from "@/lib/project-core/nodes";
-import { 订单金额列 } from "@/lib/project/order-amount";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 合同附件后推进 } from "@/packs/finance/lib/payment-db";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";

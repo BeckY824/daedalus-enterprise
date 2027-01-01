@@ -29,7 +29,8 @@ import { 底价情况 } from "@/packs/finance/lib/board/price-relief";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 改价记录们 } from "@/packs/finance/lib/board/price-read";
 import { 取项目合同金额 } from "@/lib/project-core/contracts";
-import { 合同格字段, 合同格币种, 订单金额列, type 项目合同格 } from "@/lib/project/order-amount";
+import { 合同格字段, 合同格币种, type 项目合同格 } from "@/lib/project/order-amount";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
 import { 能看建议价, 能填参考底价, 没设财务, 没设财务话, 比价, 币种不同话, 不能低于话, type 低价办法, type 比价步 } from "@/packs/finance/lib/board/price-rules";
 
 const prisma = 包库带原始("财务");

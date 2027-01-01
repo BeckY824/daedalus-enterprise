@@ -13,7 +13,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 生效的合同状态 } from "@/lib/project/proj-fields";
+import { 生效的合同状态 } from "@/lib/project-core/proj-fields";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";

@@ -13,7 +13,8 @@ import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 打得开的 } from "@/lib/project/finance-board/visible";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
-import { 订单展示金额含来源, 订单金额列 } from "@/lib/project/order-amount";
+import { 订单展示金额含来源 } from "@/lib/project/order-amount";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
 import { 到卡, 提成落点 } from "@/lib/project/proof-card";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 

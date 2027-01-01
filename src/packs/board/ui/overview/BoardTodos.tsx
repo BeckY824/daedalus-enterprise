@@ -45,7 +45,8 @@ import {
 import { 企业级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
 import { useListKeep } from "@/lib/list-keep";
 import { 超时回收被接管话, type 回收提醒 } from "@/lib/project/review-extras";
-import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
+import { 项目页回收筛 } from "@/lib/project/home-cards";
+import { 即将逾期天数 } from "@/lib/project-core/home-cards";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
 import { usePendingParams } from "@/app/(app)/overview/pending-params";
 

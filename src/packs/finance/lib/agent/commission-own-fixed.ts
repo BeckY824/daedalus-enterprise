@@ -14,7 +14,8 @@ import { 金额 as 金额格式, 按币种合计 } from "@/lib/currency";
 import { 分到每人, 读分配快照, 快照分配, 固定提成币种 } from "@/packs/finance/lib/commission";
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 仅创建人ids, 仅创建人条件 } from "@/lib/project/list";
-import { 订单展示金额含来源, 订单金额列 } from "@/lib/project/order-amount";
+import { 订单展示金额含来源 } from "@/lib/project/order-amount";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 不计提原因, 口径关着 } from "@/packs/finance/lib/agent/commission-unfixed";
 

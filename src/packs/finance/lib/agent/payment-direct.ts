@@ -15,7 +15,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
-import { 露客户条件 } from "@/lib/project/list";
+import { 露客户条件 } from "@/lib/project-core/list";
 import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import type { Prisma } from "@/generated/prisma";
 import type { BusinessConfig } from "@/lib/business-config";

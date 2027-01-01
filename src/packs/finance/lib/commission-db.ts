@@ -28,7 +28,8 @@ import { 财务收件于, 能看的财务 } from "@/packs/finance/lib/board/fina
 import { 底价低了告财务 } from "@/packs/finance/lib/board/base-price-tell";
 import { 是交付 } from "@/lib/project-core/nodes";
 import { 只读按线, 管理员看全部, 只读角色, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 在财务名单, 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
-import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "@/lib/project/order-amount";
+import { 订单展示金额, 订单展示金额含来源, 订单金额列of, 结算金额列, 结算状态值 } from "@/lib/project/order-amount";
+import { 订单金额列 } from "@/lib/project-core/order-amount";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 结算口径开关, 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
 import { 看全部, 结算写, 比例写 } from "@/lib/team-scope";
