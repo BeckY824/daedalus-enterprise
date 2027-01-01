@@ -229,16 +229,16 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   // 撞上几位、本人对其中一位点过「不是」的（T-1438）：同号协同认首条，会把这次内容写进刚说「不是」的那位。
   // 什么都不写：剩下没点过的由入口出下一位的卡，都点过的由入口放行
   if ((await 点过不是的客户(prisma, 我.id, 目标.ids, 号.值)).size) return { 走: false, 原因: "已填理由新建" };
-  // 录入人自己就是负责人：下面不推给任何人，渠道来访照记（T-1629）
-  if (首条.salesOwnerId === 我.id) {
-    const { 只记来访 } = await import("./repeat-inquiry-v1-run");
-    await 只记来访(我.id, 首条.id, 录入.入口, new Date(), await 这次来源(prisma, 录入));
-  }
   // E-850 重复咨询 v1：没有确认卡的入口（首页 AI、新建线索、建档 server action）撞到有人在跟的客户 = 按确认了重复咨询处理（按客户当前状态走三支）。
   // 之前点过「不是同一客户」填了理由的（24 小时内）放行，不再拦。录入人就是负责人、没有项目、待分配的仍走下面旧路径
   // 已批准的二次新建（P-挂靠-06，E-850 r3「批准即放行」）：与老客户有没有项目无关，批准过就放行新建，不写沟通、不通知
   if (await 已批准二次新建可放行(prisma, 我.id, 目标.ids, 号.值)) {
     return { 走: false, 原因: "二次新建已批准" };
+  }
+  // 录入人自己就是负责人：下面不推给任何人，渠道来访照记（T-1629）
+  if (首条.salesOwnerId === 我.id) {
+    const { 只记来访 } = await import("./repeat-inquiry-v1-run");
+    await 只记来访(我.id, 首条.id, 录入.入口, new Date(), await 这次来源(prisma, 录入));
   }
   // 待分配占着的照旧通知能分配的人；占着的人停用了 = 接不了
   const 可走v1 = (!待分配 || !找.走) && 首条.salesOwnerId !== 我.id && 项目?.ownerId !== 我.id && (await 入口走v1());
@@ -323,6 +323,12 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   } catch (e) {
     if (e instanceof 只读错误) return { 走: false, 原因: "只读身份" };
     throw e;
+  }
+
+  // 有在职负责人、客户名下没有在推项目：记在客户上、告诉负责人的这条路也记渠道来访（T-1629）。录入人就是负责人的上面记过了
+  if (找.走 && !项目 && !待分配 && 首条.salesOwnerId !== 我.id) {
+    const { 只记来访 } = await import("./repeat-inquiry-v1-run");
+    await 只记来访(我.id, 首条.id, 录入.入口, now, 来源, { followUpId: 记.followUpId });
   }
 
   // 客户三态：这条是系统留痕、不算沟通，不重算、不续钟（文件头；夜扫按标题排除它，见 same-number-mark.ts）

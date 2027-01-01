@@ -34,3 +34,8 @@ export async function 记来访(tx: Prisma.TransactionClient, 料: 来访料): P
   if (重) return;
   await tx.entChannelVisit.create({ data: { ...行, channelId: 认.id, channelOwnerId: 认.channelOwnerId } });
 }
+
+/** 客户被彻底删掉时（撤销导入）一起删：来访表没有外键。ids 由调用方分段给 */
+export function 删来访(tx: Prisma.TransactionClient, customerIds: string[]): Promise<{ count: number }> {
+  return tx.entChannelVisit.deleteMany({ where: { customerId: { in: customerIds } } });
+}

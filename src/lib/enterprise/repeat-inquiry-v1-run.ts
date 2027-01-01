@@ -123,10 +123,6 @@ export async function 没存上话(customerId: string, 提示: string): Promise<
     : `这次咨询没存上：${提示}。你填的内容还在这里，请重新查重后再试，还不行请找系统管理员`;
 }
 
-/**
- * 客户负责人接不了（活跃、沉睡、即将回收都一样）：不推给他、不收回公海、不由系统挑人，留待补建、通知他的直属上级手动指定（和出口 C 同一处判、同一个收尾）。
- * 回给录入人的话；null = 不走这条（负责人能接、没有负责人 / 占位、录入人就是负责人、客户在转让交接中），照原规则
- */
 /** 这次没推给谁（录入人就是负责人、没有能接的人、转上级手动指定）也记渠道来访（T-1629）；记不上只写日志、不挡主流程 */
 export async function 只记来访(byUserId: string, customerId: string, 入口: string, 现在: Date, 渠道: string | null | undefined, 交到?: { projectId?: string | null; followUpId?: string; state?: 客户状态 }): Promise<void> {
   if (!渠道) return;
@@ -139,6 +135,10 @@ export async function 只记来访(byUserId: string, customerId: string, 入口:
   }
 }
 
+/**
+ * 客户负责人接不了（活跃、沉睡、即将回收都一样）：不推给他、不收回公海、不由系统挑人，留待补建、通知他的直属上级手动指定（和出口 C 同一处判、同一个收尾）。
+ * 回给录入人的话；null = 不走这条（负责人能接、没有负责人 / 占位、录入人就是负责人、客户在转让交接中），照原规则
+ */
 export async function 接不了转手动指定(我: { id: string; name: string }, customerId: string, 入口: string, 现在: Date, 材料: 咨询材料): Promise<string | null> {
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, customerNo: true, salesOwnerId: true, salesOwner: { select: { name: true, email: true } } } }));
   const org = await 权限组织();
