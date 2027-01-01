@@ -45,6 +45,7 @@
 /* 放回公海审批页（E-612） */
 .ls-release-gap { margin-bottom: var(--wmod-gap); }
 .ls-release-ops { margin-bottom: 8px; }
+.ls-release-note { display: flex; width: 100%; }
 .ls-release-warn { margin-top: 8px; color: var(--warning-text); }
 .ls-release-sub { display: none; }
 /* 两张表的列宽（T-0444）：列上不写行内宽度，宽屏（≥768）固定列宽 + 省略号，窄屏（≤767）自适应并藏次要列，页面不横滚 */

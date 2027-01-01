@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { App, Input, Modal } from "antd";
 import { useNavGo } from "@/lib/nav-pending";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
+import ApproveNote from "@/components/ApproveNote";
 import { 点开即读 } from "@/lib/enterprise/notice-seen";
 import { 理由最长, 拒绝要写理由话, type 待确认行 } from "@/lib/enterprise/share-confirm-core";
 import { 共享确认同意Action, 共享确认拒绝Action } from "./share-confirm-actions";
@@ -23,6 +24,7 @@ function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: 待确认行; 能
   const [忙, set忙] = useState(false);
   const [拒开, set拒开] = useState(false);
   const [理由, set理由] = useState("");
+  const [附言, set附言] = useState("");
   const [错, set错] = useState<string | null>(null);
   const 完 = (话: string) => {
     set拒开(false);
@@ -31,7 +33,7 @@ function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: 待确认行; 能
   };
   const 同意 = async () => {
     set忙(true); set错(null);
-    const r = await 共享确认同意Action(行.projectId).catch(() => ({ ok: false as const, error: "没点成，刷新后再试" }));
+    const r = await 共享确认同意Action(行.projectId, 附言.trim() || undefined).catch(() => ({ ok: false as const, error: "没点成，刷新后再试" }));
     set忙(false);
     // 项目页上点的（没传 处理后）：处理人按项目权限看不到项目页了（客户负责人不是项目负责人）= 去客户详情的项目区，别刷成 404
     if (r.ok && !处理后 && r.去) { set拒开(false); message.success("已同意，项目已成立"); 去.push(r.去); }
@@ -59,6 +61,7 @@ function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: 待确认行; 能
       <SchemeBar
         kind="warn" label="待你确认" testid="share-confirm-bar" sub={行.剩余}
         actions={<>
+          <ApproveNote 值={附言} 改={set附言} 忙={忙} />
           <SchemeAct onClick={同意} disabled={忙} testid="share-confirm-ok">同意</SchemeAct>
           <SchemeAct 次 onClick={() => { 点开即读("共享确认", 行.projectId); set错(null); set拒开(true); }} disabled={忙} testid="share-confirm-no">拒绝</SchemeAct>
         </>}

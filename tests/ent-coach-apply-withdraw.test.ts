@@ -108,7 +108,7 @@ describe("入组申请：结局项目、撤回与同时处理（P-教练-28 12-1
     expect((await 作为(他, () => 待我批的申请(我(他)))).some((x) => [p1.id, p2.id].includes(x.projectId))).toBe(false);
     expect(await 作为(他, () => 批入组申请(我(他), 甲行.id, true))).toMatchObject({ ok: false, 已清掉: true, error: expect.stringContaining("已经结束") }); // 已清掉 = 前端据此收掉收件箱卡片
     expect(await 行(p1.id, 纯教)).toBeNull(); // 没进组、行已作废
-    expect(await 作为(他, () => 批入组申请(我(他), 乙行.id, false))).toMatchObject({ ok: true }); // 拒绝照常
+    expect(await 作为(他, () => 批入组申请(我(他), 乙行.id, false, "信息不实"))).toMatchObject({ ok: true }); // 拒绝照常
     expect(await 行(p2.id, 纯教)).toBeNull();
   });
 

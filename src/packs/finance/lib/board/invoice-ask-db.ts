@@ -16,6 +16,8 @@ import { 能办 } from "@/lib/enterprise/finance-people";
 import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
+import { 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -229,13 +231,13 @@ export async function 退回待开(tx: 事务, projectId: string, invoiceId: str
   return null;
 }
 
-export async function 通知开好了(askId: string) {
+export async function 通知开好了(askId: string, 附言 = "") {
   await 开票办结(askId); // 走到这里 = 票开好了，开票待办办结
   const 单 = await 看全部(() => prisma.entInvoiceRequest.findUnique({ where: { id: askId }, select: { byUserId: true, invoiceId: true, project: { select: { id: true, name: true, ownerId: true } } } }));
   if (!单) return;
   // 停用了的申请人不发；他就是现负责人时留着，发项目通知 会改发他的上级
   const 提的人 = 单.byUserId === 单.project.ownerId || !(await 停用话(单.byUserId)) ? 单.byUserId : null;
-  await 发项目通知(单.project, [提的人, 单.project.ownerId], { kind: "财务待办", title: `项目「${单.project.name}」的发票开好了`, body: "请到项目页查看。", link: 到卡(单.project.id, 发票卡落点), key: `invoice-ask-done:${单.invoiceId}` });
+  await 发项目通知(单.project, [提的人, 单.project.ownerId], { kind: "财务待办", title: `项目「${单.project.name}」的发票开好了`, body: `请到项目页查看。${附言尾(通知文字打码(附言))}`, link: 到卡(单.project.id, 发票卡落点), key: `invoice-ask-done:${单.invoiceId}` });
 }
 
 /** 告诉过「开好了」的那张又被作废了：再告诉一声（T-1543）。分给几单的每单各说各的 */

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button, Card } from "antd";
 import { LinkPending } from "@/components/NavProgress";
 import BackToList from "@/components/BackToList";
+import ApproveNote from "@/components/ApproveNote";
 import EmptyBlock from "@/components/EmptyBlock";
 import { PageHead } from "@/components/ui";
 import { useLineFixActs } from "@/components/LineFixActs";
@@ -13,6 +14,7 @@ import type { 分错线行 } from "@/lib/enterprise/line-fix";
 
 export default function LineFixesView({ 行们 }: { 行们: 分错线行[] }) {
   const [收了, set收了] = useState<readonly string[]>([]);
+  const [附言, set附言] = useState<Record<string, string>>({});
   const 处理 = useLineFixActs((id) => set收了((们) => [...们, id]));
   const 列 = 行们.filter((r) => !收了.includes(r.id));
   return (
@@ -29,7 +31,8 @@ export default function LineFixesView({ 行们 }: { 行们: 分错线行[] }) {
             </div>
             {r.能处理 && 处理.能办 && (
               <div className="obj-btns">
-                <Button type="primary" onClick={() => 处理.同意(r)}>同意</Button>
+                <ApproveNote 值={附言[r.id] ?? ""} 改={(v) => set附言((们) => ({ ...们, [r.id]: v }))} />
+                <Button type="primary" onClick={() => 处理.同意(r, 附言[r.id])}>同意</Button>
                 <Button onClick={() => 处理.退回(r)}>退回</Button>
               </div>
             )}

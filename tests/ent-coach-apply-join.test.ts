@@ -168,7 +168,7 @@ describe("教练申请入组", () => {
     expect((await 行(别人的项目.id, 纯教))?.inviteStatus).toBe("APPLYING");
     expect(await 作为(他, () => 批入组申请(我(他), 叠行.id, true))).toMatchObject({ ok: true, 申请人: 叠 });
     expect((await 行(别人的项目.id, 叠))?.inviteStatus).toBe("JOINED");
-    expect(await 作为(他, () => 批入组申请(我(他), 纯行.id, false))).toMatchObject({ ok: true });
+    expect(await 作为(他, () => 批入组申请(我(他), 纯行.id, false, "信息不实"))).toMatchObject({ ok: true });
     expect(await 行(别人的项目.id, 纯教)).toBeNull();
     expect(await 作为(他, () => 批入组申请(我(他), 纯行.id, true))).toMatchObject({ ok: false }); // 已处理过
     expect(await 申请(纯教, 别人的项目.id)).toMatchObject({ ok: true }); // 拒绝后可再申请

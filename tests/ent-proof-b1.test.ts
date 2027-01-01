@@ -39,8 +39,9 @@ import {
 } from "@/lib/project/proof-rules";
 import {
   口径, 列发票, 建发票, 改发票, 作废发票, 改写已开票列, 已开票合计们of, 传凭证附件, 删凭证附件, 列凭证附件, 认凭证挂件,
-  确认回款, 撤销回款确认, 列回款确认, 条件确认, 条件撤销,
+  确认回款, 撤销回款确认, 列回款确认,
 } from "@/packs/finance/lib/proof-db";
+import { 条件确认, 条件撤销 } from "@/packs/finance/lib/payment-confirm-step";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 销管: 人, 财务: 人, 只读: 人, 教练: 人, 市管: 人, 渠运: 人;

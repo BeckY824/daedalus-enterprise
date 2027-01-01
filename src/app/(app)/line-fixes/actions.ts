@@ -38,11 +38,11 @@ export async function 撤回分错线Action(id: string): Promise<结果> {
   } catch (e) { return 不在了(e); }
 }
 
-export async function 同意分错线Action(id: string): Promise<结果> {
+export async function 同意分错线Action(id: string, 附言?: string): Promise<结果> {
   try {
     const me = await requireUser();
     await 视图写拦("EntLineFix.approve");
-    const r = await 同意分错线(me, String(id ?? ""), new Date());
+    const r = await 同意分错线(me, String(id ?? ""), new Date(), 附言);
     刷新();
     return r;
   } catch (e) { return 不在了(e); }

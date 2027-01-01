@@ -247,6 +247,9 @@
 .sc-bar-sub { color: var(--text-muted); }
 .sc-bar-sub::before { content: " · "; }
 .sc-bar-act { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+/* 通过时「附一句」出了格：按钮组换到下一行、可缩，390 宽不横滚（T-1853） */
+.sc-bar:has(.sc-bar-act .ant-input) { flex-wrap: wrap; }
+.sc-bar-act:has(.ant-input) { flex: 1 1 280px; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
 /* 行内小钮不铺底（12-25 用户）：主动作主色字，次的（SchemeAct 的「次」）次文字色，悬停浅蓝底 */
 .sc-act { border: 0; background: none; color: var(--act); font-weight: var(--fw-strong); border-radius: var(--r-ctl); padding: 3px 8px; font-size: var(--fs-note); line-height: var(--lh); cursor: pointer; }
 .sc-act-sub { color: var(--text-muted); font-weight: var(--fw-regular); }

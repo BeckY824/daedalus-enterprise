@@ -200,7 +200,7 @@ export type RecordProps = {
    * 公海回收站里的无效客户（P-公海-09）：系统管理员、回收站副手（本业务线，P-公海-07）在详情页也能「恢复」，同公海列表 P-界面-44。
    * 页面把服务端动作（pool/actions 恢复有效客户）当参数递进来；不给 = 不摆，领取灰着、写原因
    */
-  恢复无效?: (ids: string[]) => Promise<{ ok: true; updated: number; unchanged: number } | { ok: false; error: string }>;
+  恢复无效?: (ids: string[], 附言?: string) => Promise<{ ok: true; updated: number; unchanged: number } | { ok: false; error: string }>;
   /**
    * 无效客户上有还在等的「申请恢复」、我是收到申请的在岗系统管理员（E-599 二）：详情页摆「驳回申请」，弹框写理由（预填可改、必填），申请人收到「未恢复」通知。
    * 页面把服务端动作（notice-actions 驳回恢复申请）当参数递进来；不给 = 不摆

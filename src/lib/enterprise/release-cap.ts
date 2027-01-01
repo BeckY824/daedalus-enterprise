@@ -27,6 +27,8 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 放回办结 } from "@/lib/enterprise/notice-settle";
+import { 附言尾 } from "./reject-reason";
+import { 通知文字打码 } from "./notice-mask";
 
 /** 每人每日放回上限：0 = 不限（E-984 取代 E-612 的 20 条；放回不再挂审批，仍照常记 EntReleaseCap 台账供查「谁哪天退回几条」，E-990）。改成正数 = 恢复限额 */
 export const 每日上限设置键 = "ent.releaseCapPerDay";
@@ -228,10 +230,10 @@ async function 现在归谁(行们: readonly Pick<申请目标, "kind" | "target
 }
 
 /** 批准放进公海了，通知申请人（同一批一条，key 按第一行） */
-export async function 通知申请人批准(申请人: string, n: number, 批人: string, 首行id: string, 行们: readonly Pick<申请目标, "kind" | "targetId">[] = []): Promise<void> {
+export async function 通知申请人批准(申请人: string, n: number, 批人: string, 首行id: string, 行们: readonly Pick<申请目标, "kind" | "targetId">[] = [], 附言 = ""): Promise<void> {
   const { 段 } = await 线索清单(行们, true);
   await notify([申请人], {
-    kind: "放回审批", title: `你的 ${n} 条退回公海申请已获批准`, body: `${批人} 批准了，已放进公海${段}。`,
+    kind: "放回审批", title: `你的 ${n} 条退回公海申请已获批准`, body: `${批人} 批准了，已放进公海${段}。${附言尾(通知文字打码(附言))}`,
     link: null, key: `release-cap-done:${首行id}`,
   });
 }

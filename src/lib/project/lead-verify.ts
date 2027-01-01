@@ -12,6 +12,7 @@
  * 11-20 之前是「本月配额 +1」（lead-assign.ts 加一条配额，没设配额的不加、不设配额模式下不起作用），已停用。
  * 每一步记一行 EntLeadVerifyLog（谁、何时、判了什么、说明），详情页小时间线读它。不是企业版一律拦，一行不写。
  */
+import { 读理由, 缺无效理由话 } from "@/lib/enterprise/reject-reason";
 import { 额度话 } from "@/lib/enterprise/release-cap";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
@@ -344,6 +345,8 @@ async function 核复核(me: 谁, projectId: string, 步: "市场复核" | "总�
 export async function 市场复核(me: 谁, projectId: string, 有效: boolean, reviewNote?: unknown): Promise<结果> {
   const 核 = await 核复核(me, projectId, "市场复核");
   if (!核.ok) return 核;
+  const 缺 = 有效 ? null : 读理由(reviewNote, 缺无效理由话);
+  if (缺 && !缺.ok) return 缺;
   const 说明 = 字(reviewNote, 说明上限);
   const 段 = { reviewResult: 有效 ? "有效" : "无效", reviewNote: 说明 || null, reviewedById: me.id, reviewedAt: new Date() };
   if (!有效) return 判死(me, 核.p.id, 核.读, "市场复核", 说明, 段);
@@ -354,6 +357,8 @@ export async function 市场复核(me: 谁, projectId: string, 有效: boolean, 
 export async function 总管理终判(me: 谁, projectId: string, 有效: boolean, finalNote?: unknown): Promise<结果> {
   const 核 = await 核复核(me, projectId, "总管理终判");
   if (!核.ok) return 核;
+  const 缺 = 有效 ? null : 读理由(finalNote, 缺无效理由话);
+  if (缺 && !缺.ok) return 缺;
   const 说明 = 字(finalNote, 说明上限);
   const 段 = { finalNote: 说明 || null, finalById: me.id, finalAt: new Date() };
   if (!有效) return 判死(me, 核.p.id, 核.读, "总管理终判", 说明, 段);

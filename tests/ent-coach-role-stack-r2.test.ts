@@ -131,7 +131,7 @@ describe("P-教练-28 教练申请入组", () => {
     expect(await 作为(叠, () => 批入组申请(我(叠), 纯行.id, true))).toMatchObject({ ok: false, error: expect.stringContaining("负责人") });
     expect(await 作为(他, () => 批入组申请(我(他), 叠行.id, true))).toMatchObject({ ok: true, 申请人: 叠 });
     expect((await 行(别人的项目.id, 叠))?.inviteStatus).toBe("JOINED");
-    expect(await 作为(他, () => 批入组申请(我(他), 纯行.id, false))).toMatchObject({ ok: true });
+    expect(await 作为(他, () => 批入组申请(我(他), 纯行.id, false, "信息不实"))).toMatchObject({ ok: true });
     expect(await 行(别人的项目.id, 纯教)).toBeNull();
     expect(await 作为(他, () => 批入组申请(我(他), 纯行.id, true))).toMatchObject({ ok: false }); // 已处理过
     expect(await 申请(纯教, 别人的项目.id)).toMatchObject({ ok: true }); // 拒绝后可再申请
@@ -156,7 +156,7 @@ describe("P-教练-28 教练申请入组", () => {
     // 再来一条：拒绝不受影响
     await raw.projectMember.create({ data: { projectId: 项目.id, userId: 例, inviteStatus: "APPLYING" } });
     const m2 = (await 行(项目.id, 例))!;
-    expect(await 作为(他, () => 批入组申请(我(他), m2.id, false))).toMatchObject({ ok: true });
+    expect(await 作为(他, () => 批入组申请(我(他), m2.id, false, "信息不实"))).toMatchObject({ ok: true });
     expect(await 行(项目.id, 例)).toBeNull();
   });
 
@@ -205,7 +205,7 @@ describe("P-教练-28 教练申请入组", () => {
     expect((await 行(正常.id, 停))?.inviteStatus).toBe("APPLYING"); // T-0333 版：停用只拒、不清行
     // 已结束项目上拒绝不受影响
     const m4 = await 申请行(结束.id, 纯教);
-    expect(await 作为(他, () => 批入组申请(我(他), m4, false))).toMatchObject({ ok: true });
+    expect(await 作为(他, () => 批入组申请(我(他), m4, false, "信息不实"))).toMatchObject({ ok: true });
     // 正常项目批同意成功；总管理（director）批别人项目的申请成功（口径：总管理改全部）
     const m5 = await 申请行(正常.id, 纯教);
     expect(await 作为(他, () => 批入组申请(我(他), m5, true))).toMatchObject({ ok: true });

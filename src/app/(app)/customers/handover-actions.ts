@@ -218,8 +218,8 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
  * 转让只转此刻还归原负责人的（中间被人改给了别人的不动），名下的活照老规矩一起走（项目只转自己的，同事在推的不随客户转，12-22）。
  * 「待确认 → 已确认」带着条件改，和撤回、拒收同时点只成一个
  */
-export async function 确认交接(id: string): Promise<结果> {
-  return 接手(await requireUser(), id, 待确认);
+export async function 确认交接(id: string, 附言?: string): Promise<结果> {
+  return 接手(await requireUser(), id, 待确认, undefined, 附言);
 }
 
 /** 发起人或总管理撤回：什么都不转，数据留在原负责人名下。离职的成员仍是停用的（要换接手人就再办一次离职，或恢复成员） */

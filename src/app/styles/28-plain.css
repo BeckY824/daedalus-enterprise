@@ -130,6 +130,9 @@
 .lfx-form { display: flex; flex-direction: column; gap: 8px; }
 .lfx-lines { font-weight: var(--fw-strong); color: var(--text); }
 .lfx-line, .lfx-row { min-width: 0; overflow-wrap: anywhere; }
+/* 通过时「附一句」出了格：按钮组换到下一行、可缩，390 宽不横滚（T-1853） */
+.lfx-row:has(.ant-input) { flex-wrap: wrap; }
+.lfx-row .obj-btns:has(.ant-input) { flex: 1 1 280px; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 767px) {
   .lfx-chip, .lfx-line .ant-btn, .lfx-row .ant-btn { min-height: 44px; }
 }
@@ -138,3 +141,9 @@
 .pay-fee { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; font-size: var(--fs-note); }
 .pay-fee-in { width: 150px; }
 .pay-fee-tip { flex-basis: 100%; }
+
+/* T-1853：驳回理由那一行、通过时附一句；窄屏换行不横滚 */
+.rr-row { flex: 1 1 100%; min-width: 0; }
+.rr-line { display: flex; flex-wrap: wrap; gap: 8px; }
+.rr-input { flex: 1 1 200px; min-width: 0; }
+.rr-note { max-width: 360px; }

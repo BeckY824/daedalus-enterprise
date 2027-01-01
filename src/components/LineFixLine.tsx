@@ -7,6 +7,7 @@ import { App, Button, Flex } from "antd";
 import { LinkPending } from "@/components/NavProgress";
 import { useLineFixActs } from "@/components/LineFixActs";
 import { useViewAs } from "@/components/ViewAsContext";
+import ApproveNote from "@/components/ApproveNote";
 import { 撤回分错线Action } from "@/app/(app)/line-fixes/actions";
 import type { 客户分错线 } from "@/lib/enterprise/line-fix";
 
@@ -15,6 +16,7 @@ export default function LineFixLine({ 待 }: { 待?: 客户分错线 | null }) {
   const { message } = App.useApp();
   const [忙, 开始] = useTransition();
   const [收了, set收了] = useState<string | null>(null);
+  const [附言, set附言] = useState("");
   const 处理 = useLineFixActs(set收了);
   const 画 = 待 && 待.id !== 收了 && (待.状态 === "待确认" || 待.状态 === "处理中" || 待.状态 === "已退回") ? 待 : null;
   const 视图中 = useViewAs();
@@ -42,7 +44,8 @@ export default function LineFixLine({ 待 }: { 待?: 客户分错线 | null }) {
               {画.能撤回 && !视图中 && <Button size="small" loading={忙} onClick={撤}>撤回</Button>}
               {画.能处理 && !视图中 && (
                 <>
-                  <Button size="small" type="primary" onClick={() => 处理.同意(画)}>同意</Button>
+                  <ApproveNote 值={附言} 改={set附言} />
+                  <Button size="small" type="primary" onClick={() => 处理.同意(画, 附言)}>同意</Button>
                   <Button size="small" onClick={() => 处理.退回(画)}>退回</Button>
                 </>
               )}

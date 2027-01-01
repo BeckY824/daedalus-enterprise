@@ -70,10 +70,10 @@ async function 审人进门(): Promise<{ me: 人 } | 败> {
   return (await 能审打法(门.me)) ? 门 : 拒("你不能审打法");
 }
 
-export async function 审过打法(versionId: string, 送审于: string | Date) {
+export async function 审过打法(versionId: string, 送审于: string | Date, 附言?: string) {
   if (包没装("教练")) return 拒(没开话);
   const 门 = await 审人进门();
-  return "me" in 门 ? 库.审过(门.me, { versionId: 字(versionId), 送审于: 时刻(送审于), 能审: true }, new Date()) : 门;
+  return "me" in 门 ? 库.审过(门.me, { versionId: 字(versionId), 送审于: 时刻(送审于), 能审: true, 附言 }, new Date()) : 门;
 }
 
 export async function 退回打法(versionId: string, 送审于: string | Date, 意见: string) {

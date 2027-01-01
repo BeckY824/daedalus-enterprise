@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Input, Modal, Space, Table, Typography } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import EmptyBlock from "@/components/EmptyBlock";
+import ApproveNote from "@/components/ApproveNote";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
 import PageBack from "@/components/PageBack";
@@ -31,19 +32,21 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
   const [话, set话] = useState<{ 型: "success" | "error" | "warning"; 字: string } | null>(null);
   const [驳, set驳] = useState<string[] | null>(null);
   const [理由, set理由] = useState("");
+  const [附言, set附言] = useState<Record<string, string>>({}); // 键：行 id；"批" = 批准选中共用的那一句
   const 稿 = useFormDraft({ 键: 驳 ? `驳回放回:${[...驳].sort().join(",")}` : null, 开: !!驳, 值: { 理由 }, 带回: (v) => { if (v.理由 !== undefined) set理由(v.理由); } });
 
   /** 这几条里有上级代退的：线索在原负责人名下，不在申请人名下（T-0965） */
   const 有代退 = (ids: string[]) => 行们.some((r) => r.代退 && ids.includes(r.id));
   const 归 = 行们.some((r) => r.代退) ? "原负责人" : "他";
 
-  const 批 = async (ids: string[]) => {
+  const 批 = async (ids: string[], 键: string) => {
     if (!ids.length || 忙) return;
     set忙(true);
-    const r = await 批准放回(ids).catch(() => ({ ok: false as const, error: "没办成，网络可能断了，再点一次" }));
+    const r = await 批准放回(ids, 附言[键]).catch(() => ({ ok: false as const, error: "没办成，网络可能断了，再点一次" }));
     set忙(false);
     if (!r.ok) return set话({ 型: "error", 字: r.error });
     set话({ 型: r.没成.length ? "warning" : "success", 字: 批准结果话(r.批了, r.没成) });
+    set附言({});
     set选([]);
     router.refresh();
   };
@@ -70,9 +73,10 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
     { title: "申请时间", dataIndex: "createdAt", render: (v: string) => dayjs(v).format("YYYY-MM-DD HH:mm") },
     {
       title: "", key: "op", render: (_, r) => (
-        <Space size={4}>
+        <Space size={4} wrap>
           <Button size="small" disabled={忙} onClick={() => set驳([r.id])}>驳回</Button>
-          <Button size="small" type="primary" disabled={忙} onClick={() => void 批([r.id])}>批准</Button>
+          <Button size="small" type="primary" disabled={忙} onClick={() => void 批([r.id], r.id)}>批准</Button>
+          <div className="ls-release-note"><ApproveNote 值={附言[r.id] ?? ""} 改={(v) => set附言((x) => ({ ...x, [r.id]: v }))} 忙={忙} /></div>
         </Space>
       ),
     },
@@ -90,8 +94,9 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
           <>
             {!视图中 && <Space className="ls-release-ops">
               <WhyOff why={!选.length && 没勾话}><Button disabled={!选.length || 忙} onClick={() => set驳(选)}>驳回选中</Button></WhyOff>
-              <WhyOff why={!选.length && 没勾话}><Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选)}>批准选中（{选.length}）</Button></WhyOff>
+              <WhyOff why={!选.length && 没勾话}><Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选, "批")}>批准选中（{选.length}）</Button></WhyOff>
             </Space>}
+            {!视图中 && !!选.length && <div className="ls-release-ops ls-release-note"><ApproveNote 值={附言["批"] ?? ""} 改={(v) => set附言((x) => ({ ...x, 批: v }))} 忙={忙} /></div>}
             <Table<行> className="ls-release-main" rowKey="id" size="small" pagination={false} tableLayout="fixed" columns={视图中 ? 列.filter((c) => c.key !== "op") : 列} dataSource={行们} rowSelection={视图中 ? undefined : { selectedRowKeys: 选, onChange: (k) => set选(k as string[]) }} />
           </>
         )}

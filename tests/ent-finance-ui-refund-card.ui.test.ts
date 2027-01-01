@@ -72,7 +72,7 @@ describe("钮序", () => {
   it("次钮在左、主钮在右：单行操作、原因框、确认取消框、登记框", async () => {
     const p = await 页(数({ 退款们: [条("r1")] }), 1280);
     const 行 = p.locator(".rf-acts").filter({ has: p.getByRole("button", { name: /^作\s?废$/ }) });
-    expect(await 左到右(行)).toEqual(["退回", "作废", "撤回", expect.stringMatching(/^确认退款/)]);
+    expect(await 左到右(行)).toEqual(["退回", "作废", "撤回", "附一句", expect.stringMatching(/^确认退款/)]);
     await 行.getByRole("button", { name: /^作\s?废$/ }).click();
     expect(await 左到右(p.locator(".rf-acts").filter({ has: p.getByRole("button", { name: /^返\s?回$/ }) }))).toEqual(["返回", "作废"]);
     await p.getByRole("button", { name: /^返\s?回$/ }).click();

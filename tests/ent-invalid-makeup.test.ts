@@ -60,7 +60,7 @@ const 分来又判死 = async (谁: 人, 补: { line?: string } = {}) => {
   const L = await 线索(await 客户(市场.id), 谁.id, 市场.id);
   await 分配行(L, 谁.id, 补);
   expect((await 销售初判(身份(谁), L, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" })).ok).toBe(true);
-  expect((await 市场复核(身份(市场), L, false)).ok).toBe(true);
+  expect((await 市场复核(身份(市场), L, false, "信息不实")).ok).toBe(true);
   return L;
 };
 /** 市场手上一条等分的新线索（潜客培育，市场建、市场名下） */
@@ -166,15 +166,15 @@ describe("判无效记待补", () => {
     const L = await 线索(await 客户(市场.id), 甲.id, 市场.id);
     await 分配行(L, 甲.id, { counted: false });
     expect((await 销售初判(身份(甲), L, "无效", { invalidReason: "联系方式无效" })).ok).toBe(true);
-    expect((await 市场复核(身份(市场), L, false)).ok).toBe(true);
+    expect((await 市场复核(身份(市场), L, false, "信息不实")).ok).toBe(true);
     expect(await 待补(甲)).toBe(0);
   });
-  it("判无效结果通知负责人，带「已记 1 条判无效待补」；没填说明句号收尾", async () => {
+  it("判无效结果通知负责人，带「已记 1 条判无效待补」；复核理由接在后面，句号收尾", async () => {
     const L = await 分来又判死(甲);
     await 验证待办通知({ id: 市场.id, name: 市场.name }, L);
     const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: 甲.id, kind: "线索验证" } });
     expect(n.title).toContain("最终判了无效");
-    expect(n.body).toBe(`${市场.name} 判了无效。已记 1 条判无效待补，下一条自动分配优先补给你。`);
+    expect(n.body).toBe(`${市场.name} 判了无效：信息不实。已记 1 条判无效待补，下一条自动分配优先补给你。`);
   });
   it("填了说明：说明后面有句号，再接待补那句", async () => {
     const L = await 线索(await 客户(市场.id), 甲.id, 市场.id);
@@ -339,7 +339,7 @@ describe("用户 11-20 两种情形：补发不影响轮转", () => {
     expect(第一.map(名)).toEqual(["甲"]);
     const L = (await prisma.entLeadAssign.findFirstOrThrow({ where: { toUserId: 甲.id } })).projectId!;
     expect((await 销售初判(身份(甲), L, "无效", { invalidReason: "联系方式无效" })).ok).toBe(true);
-    expect((await 市场复核(身份(市场), L, false)).ok).toBe(true);
+    expect((await 市场复核(身份(市场), L, false, "信息不实")).ok).toBe(true);
     // 接下来 4 条：补发给甲 1 条，然后乙、丙补齐本轮，再下一轮从甲开始
     expect((await 分几条(4)).map(名)).toEqual(["甲", "乙", "丙", "甲"]);
     const 行 = await 以(总管, () => 本月分配情况());
@@ -352,7 +352,7 @@ describe("用户 11-20 两种情形：补发不影响轮转", () => {
     // 丙判无效他第一轮那条
     const 丙那条 = (await prisma.entLeadAssign.findFirstOrThrow({ where: { toUserId: 丙.id } })).projectId!;
     expect((await 销售初判(身份(丙), 丙那条, "无效", { invalidReason: "联系方式无效" })).ok).toBe(true);
-    expect((await 市场复核(身份(市场), 丙那条, false)).ok).toBe(true);
+    expect((await 市场复核(身份(市场), 丙那条, false, "信息不实")).ok).toBe(true);
     // 下一条补发给丙；再下一条本轮正常轮到丙（他还是最少的 1 条），照常给；然后新一轮甲、乙
     expect((await 分几条(4)).map(名)).toEqual(["丙", "丙", "甲", "乙"]);
     const 行 = await 以(总管, () => 本月分配情况());
@@ -368,7 +368,7 @@ describe("用户 11-20 两种情形：补发不影响轮转", () => {
     // 补发来的那条进线索验证（市场分给销售），判无效 → 再记 1 个
     await prisma.project.update({ where: { id: N }, data: { node: "线索验证" } });
     expect((await 销售初判(身份(甲), N, "无效", { invalidReason: "联系方式无效" })).ok).toBe(true);
-    expect((await 市场复核(身份(市场), N, false)).ok).toBe(true);
+    expect((await 市场复核(身份(市场), N, false, "信息不实")).ok).toBe(true);
     expect(await 待补(甲)).toBe(1);
   });
 });

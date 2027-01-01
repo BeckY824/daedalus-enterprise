@@ -26,9 +26,10 @@ import { 加精写 } from "@/lib/team-scope";
 import { 教练范围人们 } from "@/lib/enterprise/coach-scope";
 import { 有业务角色, 是系统管理员, 能改后台设置, 只读角色, 是教练, 只读角色话, type 谁 } from "@/lib/enterprise/permissions";
 import { 条线范围of } from "@/lib/enterprise/line-viewer";
+import { 读理由, 读附言 } from "@/lib/enterprise/reject-reason";
 import { 通知文字打码, 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { 新建话术, 业务线们 } from "@/packs/coach/lib/script-lib";
-import { 录音提名驳回通知 } from "@/lib/enterprise/notice-recording-rejected";
+import { 录音提名驳回通知, 录音提名通过附言通知 } from "@/lib/enterprise/notice-recording-rejected";
 import type { 线部门 } from "@/lib/enterprise/assign-line";
 
 const prisma = 包库带原始("教练");
@@ -242,16 +243,17 @@ export async function 驳回提名(me: 人, org: 组织 | null, starId: string, 
   if (!(await 可见(s.attachmentId))) return { ok: false, error: "你看不到这条录音" };
   const p = await 算进度(me, org, s);
   if (!p.我能确认) return { ok: false, error: "你不是这条录音的确认人" };
-  const 说 = 通知文字打码((理由 ?? "").trim());
-  if (说.length > 提名理由上限) return { ok: false, error: `驳回理由最多 ${提名理由上限} 字` };
-  const n = await 加精写(() => prisma.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "驳回", decidedById: me.id, decidedAt: 现在, rejectNote: 说 || null } }));
+  const 写了 = 读理由(理由);
+  if (!写了.ok) return 写了;
+  const 说 = 通知文字打码(写了.理由);
+  const n = await 加精写(() => prisma.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "驳回", decidedById: me.id, decidedAt: 现在, rejectNote: 说 } }));
   if (n.count !== 1) return { ok: false, error: "这条提名已经处理过了，刷新看看" };
-  await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: "驳回录音加精提名" });
+  await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: "驳回录音加精提名", detail: { 原因: 说 } });
   await 录音提名驳回通知(me.id, s, 说);
   return { ok: true };
 }
 
-export type 摘要入 = { title: string; body: string; sceneId: string | null; bizLine: string | null };
+export type 摘要入 = { title: string; body: string; sceneId: string | null; bizLine: string | null; 附言?: unknown };
 
 /** 录音所属客户的业务线（内贸 / 外贸）；暂不分配 / 空 = null */
 export async function 默认业务线(followUpId: string): Promise<"内贸" | "外贸" | null> {
@@ -272,6 +274,9 @@ export async function 确认提名(me: 人, org: 组织 | null, starId: string, 
   const f = await 读沟通原文("教练").followUp.findFirst({ where: { id: s.followUpId }, select: { ownerId: true } });
   const 属 = 我的确认角色(me, org, f?.ownerId ?? null, (await 读确认设置()).角色);
   if (!属.length) return { ok: false, error: "你不是这条录音的确认人" };
+  const 附 = 读附言(入.附言);
+  if (!附.ok) return 附;
+  const 附言 = 通知文字打码(附.附言);
   const 标题 = 通知文字打码((入.title ?? "").trim());
   const 正文 = 通知文字打码((入.body ?? "").trim());
   if (!(业务线们 as readonly string[]).includes(入.bizLine ?? "")) return { ok: false, error: "请选业务线（内贸 / 外贸 / 通用）" };
@@ -298,7 +303,8 @@ export async function 确认提名(me: 人, org: 组织 | null, starId: string, 
   if ((默认 ?? "") !== (入.bizLine ?? "")) {
     await recordAudit({ user: me, action: "update", entity: "EntScript", entityId: scriptId, summary: `话术「${标题}」业务线 ${默认 ?? "（客户未分线）"} → ${入.bizLine}` });
   }
-  await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: `确认录音加精（${属.join("、")}），已进话术库` });
+  await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: `确认录音加精（${属.join("、")}），已进话术库`, ...(附言 ? { detail: { 附言 } } : {}) });
+  if (附言) await 录音提名通过附言通知(me.id, s, scriptId, 附言);
   return { ok: true, scriptId };
 }
 

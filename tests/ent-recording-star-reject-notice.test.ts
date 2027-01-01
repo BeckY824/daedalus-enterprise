@@ -65,11 +65,11 @@ describe("驳回提名 → 通知提名人", () => {
     expect((await 读按钮状态(人们.sales, await 组织(), 录音, 可见))?.驳回理由).toContain("听不清");
     expect((await 读按钮状态(人们.sales_mgr, await 组织(), 录音, 可见))?.驳回理由).toBeNull();
   });
-  it("没写理由", async () => {
+  it("没写理由驳不掉，不发通知", async () => {
     const id = await 提("sales");
-    await 驳("sales_mgr", id, "  ");
-    expect((await 通知们())[0].body).toBe("没写理由");
-    expect((await 读按钮状态(人们.sales, await 组织(), 录音, 可见))?.驳回理由).toBe("没写理由");
+    expect(await 驳("sales_mgr", id, "  ")).toEqual({ ok: false, error: "请写一句驳回理由" });
+    expect(await 通知们()).toHaveLength(0);
+    expect((await 读按钮状态(人们.sales, await 组织(), 录音, 可见))?.驳回理由).toBeNull();
   });
   it("两位确认人同时驳回只发一条", async () => {
     const id = await 提("sales");

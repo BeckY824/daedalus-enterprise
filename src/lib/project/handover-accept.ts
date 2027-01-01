@@ -38,7 +38,7 @@ const 读确认 = (文: string | null): 线确认[] => {
 
 /** 回 null = 单子已被别人处理。过审：审核人就是接手人时，审核和接手在同一个事务里 */
 export async function 确认项目单(
-  me: { id: string; name: string; role: string }, h: 单, 定的线: string | null, 退回提醒: (项目: string[]) => Promise<unknown>, 过审?: (tx: Prisma.TransactionClient) => Promise<boolean>,
+  me: { id: string; name: string; role: string }, h: 单, 定的线: string | null, 退回提醒: (项目: string[]) => Promise<unknown>, 过审?: (tx: Prisma.TransactionClient) => Promise<boolean>, 附言?: string,
 ): Promise<{ ok: true; 项目: string[] } | { ok: false; error: string } | null> {
   const 发起人 = await prisma.user.findUnique({ where: { id: h.fromUserId }, select: { id: true, name: true, role: true, active: true } });
   if (!发起人?.active) return { ok: false, error: "发起人已停用，这笔移交不能再确认；请管理员用离职交接转" };
@@ -75,9 +75,9 @@ export async function 确认项目单(
   await 稳("写审计", () => recordAudit({
     user: me, action: "assign", entity: "Project", targets: { ids },
     summary: `确认接手「${发起人.name}」转来的 ${ids.length} 个项目，负责人改为「${me.name}」`,
-    detail: { 交接: h.id, 项目: ids, ownerId: me.id, 原负责人: h.fromUserId, 确认人: me.id, ...(线们.length ? { 改线: 线们.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })) } : {}) },
+    detail: { ...(附言 ? { 附言 } : {}), 交接: h.id, 项目: ids, ownerId: me.id, 原负责人: h.fromUserId, 确认人: me.id, ...(线们.length ? { 改线: 线们.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })) } : {}) },
   }));
-  await 稳("交接通知", () => 交接通知(me, h.id, "已确认"));
+  await 稳("交接通知", () => 交接通知(me, h.id, "已确认", undefined, undefined, undefined, undefined, undefined, 附言));
   await 稳("退回开票提醒", () => 退回提醒(ids));
   await 稳("刷新", async () => {
     const 客 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { customerId: true } })));

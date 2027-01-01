@@ -13,7 +13,7 @@
 .mrg-title-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); font-weight: var(--fw-regular); }
 .mrg-modal .ant-modal-title { min-width: 0; overflow: hidden; }
 .mrg-modal .ant-modal-body { max-height: 70vh; overflow: auto; overscroll-behavior: contain; overflow-x: hidden; }
-.mrg-foot { display: flex; align-items: center; gap: var(--s2); }
+.mrg-foot { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .mrg-foot-sp { flex: 1; }
 
 .mrg-body { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }

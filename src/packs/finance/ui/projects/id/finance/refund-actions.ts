@@ -30,7 +30,7 @@ async function 办(做: (me: 退款操作人) => ReturnType<typeof 确认>) {
   }
 }
 
-export async function 确认退款(refundId: string, 看到的?: 看到的钱) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 办((me) => 确认(me, refundId, new Date(), 看到的)); }
+export async function 确认退款(refundId: string, 看到的?: 看到的钱, 附言?: string) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 办((me) => 确认(me, refundId, new Date(), 看到的, 附言)); }
 export async function 作废退款单(refundId: string, 原因: string) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 办((me) => 作废(me, refundId, 原因)); }
 export async function 撤销退款确认(refundId: string, 原因: string) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 办((me) => 撤销(me, refundId, 原因)); }
 export async function 发起退款Action(projectId: string, x: 退款申请) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 办((me) => 发起(me, projectId, x)); }

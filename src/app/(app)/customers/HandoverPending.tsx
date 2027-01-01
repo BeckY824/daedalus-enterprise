@@ -17,6 +17,7 @@ import { 一笔涉及客户数, 一笔项目数, 一起交的, 交接涉及客�
 import HandoverReviewRow from "./HandoverReviewRow";
 import type { 审核行, 审核相关 } from "./handover-review-read";
 import { 待交接说, type 待交接口径 } from "@/lib/enterprise/handover-count";
+import ApproveNote from "@/components/ApproveNote";
 import { 确认交接, 撤回交接, 拒收交接, 改接手人, type 交接行, type 接手名单 } from "./handover-actions";
 
 const 线撤框 = dynamic(() => import("./HandoverLineWithdrawDialog"));
@@ -49,6 +50,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const 视图中 = useViewAs();
   const router = useRouter();
   const [忙, set忙] = useState<string | null>(null);
+  const [附言, set附言] = useState<Record<string, string>>({});
   /**
    * 接手成了的那几笔：按钮原地变「✓ 已接手」（原型 cu.handover）。服务端回了一句「说」（接了哪些、几位在交接期间被处理没转）的，
    * 刷新后这笔已不在「等我确认」里，横幅照样留着把这句写出来，点 ✕ 才收；没有「说」的跟着刷新自己收
@@ -112,7 +114,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
     set错((e) => ({ ...e, [h.id]: "" }));
     let 抛: unknown;
     try {
-      const r = await (做 === "确认" ? 确认交接(h.id) : 做 === "拒收" ? 拒收交接(h.id, 理由 ?? "") : 撤回交接(h.id, 理由));
+      const r = await (做 === "确认" ? 确认交接(h.id, 附言[h.id]) : 做 === "拒收" ? 拒收交接(h.id, 理由 ?? "") : 撤回交接(h.id, 理由));
       if (!r.ok) {
         set错((e) => ({ ...e, [h.id]: r.error }));
         return { ok: false, error: r.error };
@@ -234,6 +236,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               <span className="cu-ho-desc">
                 {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? `${范围(h, true)}${h.reason ? `（${h.reason}）` : ""}` : ""}
               </span>
+              {!接了.has(h.id) && !视图中 && <ApproveNote 值={附言[h.id] ?? ""} 改={(v) => set附言((m) => ({ ...m, [h.id]: v }))} 忙={忙 === h.id} />}
               {接了.has(h.id) ? <span className="cu-ho-done cu-ho-acts" role="status"><CheckOutlined aria-hidden /> {是申请(h) ? "已接受" : "已接手"}</span> : 视图中 ? null : <span className="sc-bar-act cu-ho-acts">
                 <Button size="small" type="text" disabled={忙 === h.id} onClick={() => { set错((e) => ({ ...e, [h.id]: "" })); set拒(h); }}>{是申请(h) ? "拒绝" : "拒收"}</Button>
                 <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>

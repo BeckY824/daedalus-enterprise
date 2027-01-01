@@ -13,6 +13,8 @@ import { 存附件 } from "@/lib/attachments";
 import { 不收说明, 规整文件名, 超限说明, 每条最多 } from "@/lib/attachment-rules";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
+import { 读附言, 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
@@ -84,7 +86,7 @@ export function 改后合同们<T extends { id: string; contractNo: string | nul
 
 type 知会 = { projectId: string; name: string; ownerId: string | null; byUserId: string };
 /** 写完再发（事务外）。发起 → 财务；同意、拒绝 → 发起人和项目负责人；待重审 → 这两位加财务（该财务再审）。正文不带金额 */
-async function 通知变更(org: 组织, id: string, 状态: 变更状态, 知: 知会, 现在: Date) {
+async function 通知变更(org: 组织, id: string, 状态: 变更状态, 知: 知会, 现在: Date, 附言 = "") {
   const 发起 = 状态 === "待审";
   const 话 = 发起 ? "合同变更等财务审" : 状态 === "已同意" ? "合同变更财务同意了，签好后请上传" : 状态 === "已拒绝" ? "合同变更财务没同意" : "签好件金额和审过的不同，回财务重审";
   const 办的 = [知.byUserId, 知.ownerId];
@@ -93,7 +95,7 @@ async function 通知变更(org: 组织, id: string, 状态: 变更状态, 知: 
   // 财务先过「能看项目」；办这件事的两位照旧不筛
   const 财 = 发起 || 状态 === "待重审" ? await 财务收件(org, 指定人们("财务", org), 知.projectId, 现在) : [];
   const 收 = 发起 ? 财.filter((u) => u !== 知.byUserId) : 状态 === "待重审" ? [...new Set([...财, ...办的])] : 办的;
-  const n = { kind: "合同变更", title: `${话}：${知.name}`, link: 到卡(知.projectId, 变更卡落点), key: `contract-change:${id}:${状态}:${现在.getTime()}` };
+  const n = { kind: "合同变更", title: `${话}：${知.name}`, link: 到卡(知.projectId, 变更卡落点), key: `contract-change:${id}:${状态}:${现在.getTime()}`, ...(附言 ? { body: 附言尾(通知文字打码(附言)).trim() } : {}) };
   // 等财务审的两态：进得了财务页的直达待办页签；结果类通知照旧去项目页
   if (!发起 && 状态 !== "待重审") return void (await 发项目通知({ id: 知.projectId, ownerId: 知.ownerId }, 收, n));
   for (const 组 of 按财务页分(org, 收.filter((x): x is string => !!x), n.link, "待办", `合同:${id}`)) await 发项目通知({ id: 知.projectId, ownerId: 知.ownerId }, 组.人们, { ...n, link: 组.link });
@@ -200,14 +202,14 @@ export async function 撤回变更(me: 合同操作人, changeId: string, 看到
 }
 
 /** 财务同意 / 拒绝（拒绝写原因）。待审、待重审都在这里审 */
-export async function 审变更(me: 合同操作人, changeId: string, x: { 同意: boolean; 原因?: string; 看到的: 变更状态; 看到的钱?: { 金额?: number | null; 币种?: string | null } }, 现在: Date = new Date()): Promise<结果> {
+export async function 审变更(me: 合同操作人, changeId: string, x: { 同意: boolean; 原因?: string; 附言?: string; 看到的: 变更状态; 看到的钱?: { 金额?: number | null; 币种?: string | null } }, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 开头();
   if ("ok" in 头) return 头;
   const org = 头.org;
   const 原因 = String(x?.原因 ?? "").trim().slice(0, 500);
   if (!x.同意 && !原因) return 拒("不同意要写原因");
   const 到: 变更状态 = x.同意 ? "已同意" : "已拒绝";
-  let 知: 知会 | undefined;
+  let 知: 知会 | undefined, 附言 = "";
   const 结 = await 写新表(me, org, await 变更的项目(changeId), () => 查完再写(async (tx): Promise<结果> => {
     const c = await 取变更(tx, changeId);
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
@@ -215,6 +217,10 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
     if (c.byUserId === me.id) return 拒(不能审自己话);
     // 丢单的只拦同意：以前卡住的旧单要能「不同意」收掉（T-1395）
     if (x.同意 && 丢了(c.project)) return 拒(丢单话);
+    // 同意时可附一句（不同意走必填的原因）
+    const 附 = 读附言(x.同意 ? x.附言 : "");
+    if (!附.ok) return 拒(附.error);
+    附言 = 附.附言;
     // 待重审认的是签回金额，会再变、状态不变：同意时带页面上看到的数
     if (x.同意 && c.status === "待重审" && (x.看到的钱?.金额 !== c.newAmount || x.看到的钱?.币种 !== c.newCurrency)) return 拒(金额改过话);
     if (x.同意) {
@@ -223,12 +229,12 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
       if (低) return 拒(低);
     }
     // 已同意的不能再审（已同意 → 已拒绝 不在走向表里）
-    if (c.status !== x.看到的 || !(await 转(tx, c, 到, { reviewedById: me.id, reviewedAt: 现在, reviewNote: 原因 || null }))) return 拒(被抢话);
-    await 记日志(tx, me, "contract-change-review", c.project, x.同意 ? "同意了合同变更" : "没同意合同变更", { 变更: c.id, 原因 });
+    if (c.status !== x.看到的 || !(await 转(tx, c, 到, { reviewedById: me.id, reviewedAt: 现在, reviewNote: 附言 || 原因 || null }))) return 拒(被抢话);
+    await 记日志(tx, me, "contract-change-review", c.project, x.同意 ? "同意了合同变更" : "没同意合同变更", { 变更: c.id, 原因, ...(附言 ? { 附言 } : {}) });
     知 = 知of(c.project, c.byUserId);
     return { ok: true, id: c.id, status: 到 };
   }));
-  if (结.ok) await 通知变更(org, 结.id, 结.status, 知!, 现在);
+  if (结.ok) await 通知变更(org, 结.id, 结.status, 知!, 现在, 附言);
   return 结;
 }
 
