@@ -47,6 +47,7 @@ import { 退回过的回款, 跟单人们 } from "@/packs/finance/lib/board/proo
 import { 到期提前天数键 } from "@/lib/settings-pack-words";
 export { 到期提前天数键 };
 import { 催验收天数键 } from "@/lib/settings-pack-words";
+import { 发通知, 改一条通知, 改通知们, 查通知 } from "@/lib/pack-write/notice";
 
 const prisma = 包库("财务");
 
@@ -332,7 +333,7 @@ const 财务种: 汇总种 = {
 /** 铃铛里每人每天 1 行：按今天全部记号行重算；有新的并进来就重标未读。还催 = 这一遍付款到期还该催的（人\n键），不在里面的到期条（作废、收齐、取消、删段）不列；null = 这一遍没扫成，照旧全列 */
 async function 合并铃铛行(今: string, 还催: ReadonlySet<string> | null): Promise<void> {
   const 零点 = new Date(`${今}T00:00:00+08:00`);
-  const 记号们 = await prisma.entNotice.findMany({
+  const 记号们 = await 查通知("财务", prisma, {
     where: { dedupeKey: { startsWith: 记号前缀 }, createdAt: { gte: 零点, lt: new Date(零点.getTime() + 天) } },
     orderBy: [{ createdAt: "asc" }, { dedupeKey: "asc" }], select: { userId: true, dedupeKey: true, title: true, body: true, link: true, createdAt: true },
   });
@@ -342,22 +343,17 @@ async function 合并铃铛行(今: string, 还催: ReadonlySet<string> | null):
   for (const [userId, 全] of 按人) {
     const 行 = 全.filter((r) => !还催 || !r.dedupeKey.startsWith(`${记号前缀}due:`) || 还催.has(`${userId}\n${r.dedupeKey}`));
     // 一条不剩：标已读，不留一行未读催着已经没有的事（同 due-notice.ts）；人读过的也改记成清空，回来时照样重标未读
-    if (!行.length) { await prisma.entNotice.updateMany({ where: { userId, dedupeKey: 键, createdAt: { lte: 全[全.length - 1].createdAt } }, data: { readAt: 清空已读时刻 } }); continue; }
+    if (!行.length) { await 改通知们("财务", prisma, { userId, dedupeKey: 键, createdAt: { lte: 全[全.length - 1].createdAt } }, { readAt: 清空已读时刻 }); continue; }
     const 文 = 合并文(行.map((r) => ({ 标题: r.title, 正文: r.body })));
     const title = 通知文字打码(文.标题).slice(0, 200), body = 通知文字打码(文.正文).slice(0, 2000), link = 行[0].link;
     const 最新 = 行[行.length - 1].createdAt, id = randomUUID();
-    const r = await prisma.entNotice.upsert({
-      where: { userId_dedupeKey: { userId, dedupeKey: 键 } },
-      create: { id, userId, kind: "财务提醒", title, body, link, dedupeKey: 键, createdAt: 最新, feishuStatus: "没推", feishuError: "站内合并行不推（飞书走汇总）" },
-      update: {},
-      select: { id: true, createdAt: true, title: true, body: true, readAt: true },
-    });
+    const r = await 发通知("财务", prisma, { id, userId, kind: "财务提醒", title, body, link, dedupeKey: 键, createdAt: 最新, feishuStatus: "没推", feishuError: "站内合并行不推（飞书走汇总）" });
     if (r.id === id) continue;
     // 清空过又有内容了（到账误记删掉等）：重标未读。这一遍到期没扫成（还催 = null）时列的可能是已了结的，不翻
     const 回来了 = !!还催 && r.readAt?.getTime() === 清空已读时刻.getTime();
-    if (最新 > r.createdAt) await prisma.entNotice.update({ where: { id: r.id }, data: { title, body, link, readAt: null, createdAt: 最新 } });
+    if (最新 > r.createdAt) await 改一条通知("财务", prisma, r.id, { title, body, link, readAt: null, createdAt: 最新 });
     // 两边同时扫、先扫的后写完，会少几条：文字不同就改回来，不重标未读
-    else if (回来了 || r.title !== title || r.body !== body) await prisma.entNotice.update({ where: { id: r.id }, data: { title, body, link, ...(回来了 ? { readAt: null } : {}) } });
+    else if (回来了 || r.title !== title || r.body !== body) await 改一条通知("财务", prisma, r.id, { title, body, link, ...(回来了 ? { readAt: null } : {}) });
   }
 }
 

@@ -18,6 +18,7 @@ import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 合同写, 凭证写, 看全部 } from "@/lib/team-scope";
+import { 记操作 } from "@/lib/pack-write/notice";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 钱没变, 连带提示, 跟着办的事, 看不全提示, 丢单话 } from "@/packs/finance/lib/board/change-guard";
 import { 签订合同已完成, 丢了 } from "@/lib/project/nodes";
@@ -98,7 +99,7 @@ async function 通知变更(org: 组织, id: string, 状态: 变更状态, 知: 
 const 知of = (p: 项目, byUserId: string): 知会 => ({ projectId: p.id, name: p.name, ownerId: p.ownerId, byUserId });
 
 async function 记日志(tx: 包库型<"财务">, me: 合同操作人, action: string, p: { id: string; name: string }, 摘要: string, detail: unknown) {
-  await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify(detail) } });
+  await 记操作("财务", tx, { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify(detail) });
 }
 
 export type 发起提交 = { kind?: string; contractId?: string | null; amount?: number; currency?: string; contractNo?: string | null; reason?: string };
