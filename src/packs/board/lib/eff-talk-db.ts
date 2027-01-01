@@ -2,7 +2,7 @@ import { 统计起算沟通条件, 统计起算条件 } from "@/lib/enterprise/s
 import { 沟通给看档, 收起话 } from "@/lib/enterprise/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
 import { 包库 } from "@/lib/pack-db";
-import { 读沟通原文 } from "@/lib/pack-read";
+import { 读沟通原文, 读项目, 读人员 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 成员表有效沟通, 沟通没删, 只算无效 } from "@/lib/enterprise/meaningless-dup";
@@ -44,7 +44,7 @@ export async function 有效沟通of(
   const 范围 = 收.谁;
   const 组选项 = 看得到的组们(q.org, 谁);
   const 取沟通 = (where: object) => 读沟通原文("看板").followUp.groupBy({ by: ["ownerId"], where, _count: { _all: true } }).then((rs) => rs.map((r) => ({ id: r.ownerId as string | null, n: r._count._all })));
-  const 取转走 = (where: object) => prisma.projectNodeLog.groupBy({ by: ["fromOwnerId"], where, _count: { _all: true } }).then((rs) => rs.map((r) => ({ id: r.fromOwnerId, n: r._count._all })));
+  const 取转走 = (where: object) => 读项目("看板").projectNodeLog.groupBy({ by: ["fromOwnerId"], where, _count: { _all: true } }).then((rs) => rs.map((r) => ({ id: r.fromOwnerId, n: r._count._all })));
   const 落计数 = (行们: { id: string | null; n: number }[]) => {
     const m = new Map<string, number>();
     for (const r of 行们) if (r.id) m.set(r.id, (m.get(r.id) ?? 0) + r.n);
@@ -73,7 +73,7 @@ export async function 有效沟通of(
   for (const id of [...要摆, ...有数的]) { const g = 组长of(q.org, id); if (g) 组们.add(g); }
   for (const g of 组选项) 组们.add(g);
   const 要名 = [...new Set([...要摆, ...有数的, ...组们])];
-  const users = await 看全部(() => 分段查(要名, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, email: true } })));
+  const users = await 看全部(() => 分段查(要名, (段) => 读人员("看板").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, email: true } })));
   const 名们 = new Map(users.map((u) => [u.id, u.name || u.email] as const));
   const 组名们 = new Map([...组们].map((g) => [g, `${名们.get(g) ?? "—"} 组`] as const));
   const 行 = 拼人行(周们, 计数, 要摆, 名们, 组名们, (id) => 组长of(q.org, id));

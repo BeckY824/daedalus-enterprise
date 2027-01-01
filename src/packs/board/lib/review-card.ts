@@ -12,7 +12,7 @@
 import { X读进程, 沟通让出, 进程是资料 } from "@/lib/agent/process-notes";
 import type { SessionUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
-import { 读沟通原文, 读联系人号码, 读客户 } from "@/lib/pack-read";
+import { 读沟通原文, 读联系人号码, 读客户, 读项目, 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
@@ -177,14 +177,14 @@ export async function 读复盘材料(projectId: string, 已知值: string[], p:
   // 金额被遮的人（创建人只读 / 公海里的、下级建别人负责的，市场管理、渠道运营）：沟通原文里的钱数先抹掉再送模型；没被遮的不变
   const 洗 = (s: string) => (p.创建只读 ? 抹金额(脱敏(s, 已知值)) : 脱敏(s, 已知值));
   const [最近日志, 全挂行, 最近卡点] = await 看全部(() => Promise.all([
-    prisma.projectNodeLog.findMany({ where: { projectId }, orderBy: { at: "desc" }, take: 60, select: { id: true, at: true, kind: true, fromNode: true, toNode: true, toResult: true, reason: true, fromOwnerId: true, toOwnerId: true } }),
+    读项目("看板").projectNodeLog.findMany({ where: { projectId }, orderBy: { at: "desc" }, take: 60, select: { id: true, at: true, kind: true, fromNode: true, toNode: true, toResult: true, reason: true, fromOwnerId: true, toOwnerId: true } }),
     读沟通原文("看板").followUpProject.findMany({
       where: { projectId, followUp: { deletedAt: null } },
       orderBy: [{ followUp: { occurredAt: "desc" } }, { followUpId: "desc" }],
       take: 沟通取条数,
       select: { node: true, followUp: { select: { id: true, ownerId: true, customerId: true, occurredAt: true, type: true, method: true, content: true } } },
     }),
-    prisma.entBlocker.findMany({ where: { projectId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, type: true, impact: true, description: true, status: true, solution: true, result: true } }),
+    读项目("看板").entBlocker.findMany({ where: { projectId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, type: true, impact: true, description: true, status: true, solution: true, result: true } }),
   ]));
   // 沟通记在别线公海客户名下的老数据（T-0803）：别人写的不进材料，自己写的打码
   const 可读 = new Map((看的人 ? await AI可读沟通(看的人, 全挂行.map((x) => x.followUp), "") : 全挂行.map((x) => x.followUp)).map((f) => [f.id, f]));
@@ -257,10 +257,10 @@ export function 整理复盘卡(原始: unknown, 记录们: readonly 记录[], �
 
 async function 生成(projectId: string, userId: string, 现在?: Date): Promise<复盘结果> {
   const 无权 = { ok: false as const, error: "这个项目已经不在了，或者你没有查看权限" };
-  const 我 = await 看全部(() => prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, role: true, title: true, avatar: true, active: true } }));
+  const 我 = await 看全部(() => 读人员("看板").user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, role: true, title: true, avatar: true, active: true } }));
   if (!我 || !我.active) return 无权;
   return 以谁的身份(我.id, async () => {
-    const 项目 = await prisma.project.findFirst({
+    const 项目 = await 读项目("看板").project.findFirst({
       where: { id: projectId, deletedAt: null },
       select: { id: true, name: true, node: true, ...订单金额列of(结算开着()), nextStepText: true, createdAt: true, customerId: true, contactId: true, ...权限项目选 },
     });

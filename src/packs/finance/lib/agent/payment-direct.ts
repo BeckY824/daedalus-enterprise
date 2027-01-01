@@ -5,6 +5,7 @@
  * 比较只接「两位客户谁回款多」（T-1256），见 比两位。
  * 不说还差多少、应收多少；任何情况不写 0 元。
  */
+import { 读客户, 读人员, 读项目 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import dayjs from "dayjs";
 import { 包库 } from "@/lib/pack-db";
@@ -74,7 +75,7 @@ const 客户数 = (x: 查到) => new Set(x.料.问到!.项目们.map((p) => p.cu
 /** 名字对上哪一批项目：项目名、客户名、「客户 + 项目里的词」。"分不清" = 交给模型；null = 没对上 */
 async function 对名字(名: string, o: Parameters<typeof 查>[1], 疑 = false, 类 = false): Promise<查到 | "分不清" | null> {
   // 名字正好是某位客户的全称或简称（建项目默认同名）：按客户算。看不看得到仍由查询那一层判
-  const 正好 = await prisma.customer.findMany({ where: { OR: [{ name: 名 }, { shortName: 名 }] }, select: { id: true, name: true }, take: 5 });
+  const 正好 = await 读客户("财务").customer.findMany({ where: { OR: [{ name: 名 }, { shortName: 名 }] }, select: { id: true, name: true }, take: 5 });
   const 认到: 查到[] = [];
   for (const c of 正好) {
     const r = await 查([{ 字段: "客户名称", 值: c.name }], o);
@@ -108,7 +109,7 @@ async function 对名字(名: string, o: Parameters<typeof 查>[1], 疑 = false,
 }
 
 /** 是同事或部门的名字：问的是人，不是项目、客户 */
-const 是人或部门 = async (名: string) => (await prisma.user.count({ where: { name: 名 } })) + (await prisma.entDept.count({ where: { name: 名 } })) > 0;
+const 是人或部门 = async (名: string) => (await 读人员("财务").user.count({ where: { name: 名 } })) + (await prisma.entDept.count({ where: { name: 名 } })) > 0;
 
 type 笔 = 回款料["笔"][number];
 const 钱 = (x: { amount: number; currency: string }, 本位币: string) => 合计文字([{ 币种: x.currency, 合计: x.amount }], 本位币);
@@ -206,8 +207,8 @@ async function 认客户(名: string, o: Parameters<typeof 查>[1]): Promise<一
   const select = { id: true, name: true, shortName: true, salesOwnerId: true } as const;
   // 客户归同事、本人在下面有项目的也认（客户名项目页本来就给看，同 露客户；公海客户名要打码，不在内）
   const 找 = async (where: Prisma.CustomerWhereInput) => {
-    const 看得到 = await prisma.customer.findMany({ where, select });
-    const 项目的 = (await prisma.project.findMany({ where: { ownerId: o.userId, ...项目不在公海, deletedAt: null, customer: { is: where } }, select: { customer: { select } } })).map((p) => p.customer);
+    const 看得到 = await 读客户("财务").customer.findMany({ where, select });
+    const 项目的 = (await 读项目("财务").project.findMany({ where: { ownerId: o.userId, ...项目不在公海, deletedAt: null, customer: { is: where } }, select: { customer: { select } } })).map((p) => p.customer);
     const 藏 = await 在公海的客户们(项目的.map((c) => c.id));
     return [...new Map([...看得到, ...项目的.filter((c) => !藏.has(c.id))].map((c) => [c.id, c])).values()];
   };
@@ -271,7 +272,7 @@ async function 比两位(两: [一位, 一位], userId: string, 本位币: strin
   // 查到的项目之外、这两位名下还有不在公海的项目 = 按可见范围没给本人的
   const 查到的 = 两.flatMap((x) => x.查到.料.问到!.项目们.map((p) => p.id));
   const 口 = await 开AI口(userId);
-  const 有没算的 = await (await 看全部(() => 分段查(两.map((x) => x.id), (段) => prisma.project.findMany({ where: 口.项目({ customerId: { in: 段 }, deletedAt: null, ...项目不在公海 }), select: { id: true } })))).some((p) => !查到的.includes(p.id));
+  const 有没算的 = await (await 看全部(() => 分段查(两.map((x) => x.id), (段) => 读项目("财务").project.findMany({ where: 口.项目({ customerId: { in: 段 }, deletedAt: null, ...项目不在公海 }), select: { id: true } })))).some((p) => !查到的.includes(p.id));
   const 尾 = `${有看不到的范围 ? `按您看得到的项目算${结 ? `，${结}` : "。"}` : 结}${有没算的 ? "还有同事的项目没算在内。" : ""}`;
   return { text: [行们, 尾].filter(Boolean).join("\n\n"), customers };
 }

@@ -3,6 +3,7 @@
  * 全部挂在回款汇率开关（随「财务管理」）后：关着不登记、不读、不写。取汇率一律经 payment-fx-db 的 取回款汇率（现有那一处），测试里注入假汇率源和时钟。
  * 退回再进订单：没确认的重置重取（日期换成再进那天），已确认的不动。
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import type { FxDeps } from "@/lib/fx";
@@ -169,7 +170,7 @@ export async function 重取赢单汇率(me: 写人, projectId: string, deps?: P
   await 视图写拦("EntProjectFx.update");
   const org = await 权限组织();
   if (!(能填结算(me, org) || 是系统管理员(me, org))) return 拒(不能录话);
-  const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } });
+  const p = await 读项目("财务").project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } });
   if (!p || p.deletedAt) return 拒(项目不在话);
   if (!能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能录话);
   const { 取到: 新取, 原因 } = await 补取赢单汇率明细(p.id, deps, me);

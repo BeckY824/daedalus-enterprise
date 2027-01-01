@@ -3,6 +3,7 @@
  * 再加卡上那几条前提——行是已写入、卡片态还活着、跟进还在、正文还是我们写进去的那份、客户没变。算出来的是「离截止还剩多少毫秒」（服务器钟算好给页面倒计时，页面不比对两边时钟）。
  * 只读这几条跟进，不写库。时钟注入。
  */
+import { 读沟通原文 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
@@ -17,7 +18,7 @@ export async function 撤销剩余们(me: { id: string }, 行们: 行[], 现在:
   const 出 = new Map<string, number>();
   const 已写 = 行们.filter((r) => r.status === "confirmed" && r.followUpId);
   if (!已写.length) return 出;
-  const 跟进们 = await 分段查(已写.map((r) => r.followUpId!), (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, createdAt: true, deletedAt: true, content: true, customerId: true } }));
+  const 跟进们 = await 分段查(已写.map((r) => r.followUpId!), (段) => 读沟通原文("飞书").followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, createdAt: true, deletedAt: true, content: true, customerId: true } }));
   const 表 = new Map(跟进们.map((f) => [f.id, f]));
   for (const r of 已写) {
     const 态 = 读卡片态(r.draftJson);

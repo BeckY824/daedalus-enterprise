@@ -2,6 +2,7 @@
  * 退款单的后半程（T-1074）：撤销回款确认时怎么办、确认、作废、撤销确认。建单在 stage-db.ts 的 退多收。
  * 确认只减实收、不动应收，原到账行不改；日志和给负责人的通知不写金额。总开关关着全部拒。
  */
+import { 读人员 } from "@/lib/pack-read";
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -196,7 +197,7 @@ export async function 作废退款单(me: 退款操作人, refundId: string, 原
     await 退款办结(String(refundId));
     await 取消后对一下(r.projectId, 现在);
     // 和退回一样告诉登记的人（T-1626）；已经打不开这个项目的不带项目名和原因
-    const 登 = 登记人 !== me.id ? await prisma.user.findFirst({ where: { id: 登记人, active: true }, select: { id: true, name: true, role: true } }) : null;
+    const 登 = 登记人 !== me.id ? await 读人员("财务").user.findFirst({ where: { id: 登记人, active: true }, select: { id: true, name: true, role: true } }) : null;
     const 带名 = !!登 && (await 打得开的(await 权限组织(), [登], r.projectId)).length > 0;
     if (登) await 发(async () => [登.id], { kind: "财务待办", title: 带名 ? `项目「${项目名}」你登记的退款被财务作废` : "你登记的退款被财务作废", body: 带名 ? `原因：${说}。还要退的请重新登记。` : "这个项目现在由别人负责。", link: 带名 ? 到卡(r.projectId, 退款卡落点) : null, key: `refund-voided:${String(refundId)}` });
   }

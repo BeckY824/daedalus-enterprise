@@ -2,6 +2,7 @@
  * 回款和发票写口多出来的几样（T-1056 界面-11）：到账通知负责人、回单流水号和付款方、流水号查重、
  * 发票的票种税点、一张发票分给几单。服务端专用。总开关由这里或调用方判，关着什么都不做。
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 到卡, 金额总览落点 } from "@/lib/project/proof-card";
 import { 到账待办 } from "@/packs/finance/lib/board/todo-notice";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -46,7 +47,7 @@ export async function 重号话们(paymentIds: readonly string[]): Promise<Map<s
   const 撞 = 我的.map((r) => ({ r, 们: 别处.filter((o) => o.receiptNo === r.receiptNo && (o.splitFromId ?? o.id) !== (r.splitFromId ?? r.id)) }));
   // 另一单的名字只给打得开它的人：这一查不跨单，走看的人自己的数据范围（回收站里的也打不开）
   const 撞单 = [...new Set(撞.flatMap((x) => x.们.map((o) => o.projectId)))];
-  const 打得开 = new Set((await 分段查(撞单, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((p) => p.id));
+  const 打得开 = new Set((await 分段查(撞单, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((p) => p.id));
   for (const { r, 们 } of 撞) {
     const 重 = 们.find((o) => 打得开.has(o.projectId));
     if (重) 出.set(r.id, `流水号在「${单名(重.project)}」用过`);
@@ -60,14 +61,14 @@ export async function 重号话们(paymentIds: readonly string[]): Promise<Map<s
 export async function 通知到账(byId: string, projectId: string, paymentId: string): Promise<void> {
   if (!财务板块开着()) return;
   await 到账待办(byId, paymentId);
-  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true } }));
+  const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true } }));
   if (!p?.ownerId || p.ownerId === byId) return;
   await 发项目通知({ id: projectId, ownerId: p.ownerId }, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」有一笔回款记上了`, body: "请到项目页查看。", link: 到卡(projectId, 金额总览落点), key: `payment-recorded:${paymentId}` });
 }
 
 /** 告诉过「记上了」的那笔又被别人删了：再告诉一声（T-1541） */
 export async function 通知删了到账(byId: string, projectId: string, paymentId: string): Promise<void> {
-  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true } }));
+  const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId }, select: { name: true } }));
   if (p) await 告诉收到过的人(`payment-recorded:${paymentId}`, projectId, byId, { kind: "财务待办", title: `项目「${p.name}」有一笔回款被删了`, body: "之前告诉过你记上了的一笔回款，已经被删掉，当前回款以项目页为准。", link: 到卡(projectId, 金额总览落点), key: `payment-deleted:${paymentId}` });
 }
 

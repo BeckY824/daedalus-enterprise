@@ -3,6 +3,7 @@
  * 二期三条（凑字 / 敷衍短句 / 重复上一条 / 整词重复）之外，「太短 / 占位词」原本不弹，飞书转来的聊天要弹，并说清「聊天原文不足 N 个字」。
  * 页上弹窗（页上挑客户写入）与飞书卡上那一句（选客户写入、直写成功）共用 未计入判；网页表单不走这里。不看真实今天。
  */
+import { 读沟通原文 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读占位词, 读沟通附件们 } from "@/lib/enterprise/tri-state-db";
@@ -12,7 +13,7 @@ import { 中文字数, 英文单词数, 去说话人, 门槛of, 无效原因话,
 /** 没读出文字（正文是占位句、没补够字、附件也不算有效）：页上弹窗和卡上同一句 */
 export const 没读出未计入话 = "没读出文字，这条不算有效沟通；可以补上聊了什么";
 async function 没读出不算有效(跟进id: string): Promise<boolean> {
-  const f = await 看全部(() => prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true, createdAt: true } }));
+  const f = await 看全部(() => 读沟通原文("飞书").followUp.findUnique({ where: { id: 跟进id }, select: { content: true, createdAt: true } }));
   if (!f?.content.includes(没读出占位句)) return false;
   const 词 = await 读占位词();
   const 附 = (await 读沟通附件们([跟进id], 词)).get(跟进id);
@@ -25,7 +26,7 @@ const prisma = 包库("飞书");
 
 /** 有聊天原文、按原文判「太短 / 占位词」、且去掉说话人后不够门槛 = 原文不足的门槛字数；否则 null */
 export async function 原文不足字数(跟进id: string): Promise<number | null> {
-  const f = await 看全部(() => prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true, createdAt: true } }));
+  const f = await 看全部(() => 读沟通原文("飞书").followUp.findUnique({ where: { id: 跟进id }, select: { content: true, createdAt: true } }));
   if (!f) return null;
   const 词 = await 读占位词();
   const 附 = (await 读沟通附件们([跟进id], 词)).get(跟进id);
@@ -40,7 +41,7 @@ export async function 原文不足字数(跟进id: string): Promise<number | nul
 
 /** 挂完附件后按库里现状判：这条跟进现在算有效沟通吗（查不到 = null，不当「算有效」） */
 export async function 现状算有效(跟进id: string): Promise<boolean | null> {
-  const f = await 看全部(() => prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true, createdAt: true } }));
+  const f = await 看全部(() => 读沟通原文("飞书").followUp.findUnique({ where: { id: 跟进id }, select: { content: true, createdAt: true } }));
   if (!f) return null;
   const 词 = await 读占位词();
   const 附 = (await 读沟通附件们([跟进id], 词)).get(跟进id);

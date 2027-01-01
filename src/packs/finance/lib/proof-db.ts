@@ -16,6 +16,7 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
+import { 读项目, 读附件 } from "@/lib/pack-read";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
@@ -125,12 +126,12 @@ const 发票转 = (i: { id: string; amount: number | null; currency: string; inv
 export async function 列发票(me: 谁, projectId: string): Promise<发票列表结果> {
   if (!凭证开着()) return 拒(凭证关着话);
   const org = await 权限组织();
-  const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
+  const p = await 读项目("财务").project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
   if (!p || p.deletedAt) return 拒(项目不在话);
   if (!能看凭证(me, org, 项目权限(p))) return 拒(不能看凭证话);
   const 们 = await prisma.entProjectInvoice.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   const 个数 = new Map<string, number>();
-  if (们.length) for (const g of await 分段查(们.map((i) => i.id), (s) => prisma.attachment.groupBy({ by: ["invoiceId"], where: { invoiceId: { in: s } }, _count: { _all: true } }))) if (g.invoiceId) 个数.set(g.invoiceId, g._count._all);
+  if (们.length) for (const g of await 分段查(们.map((i) => i.id), (s) => 读附件("财务").attachment.groupBy({ by: ["invoiceId"], where: { invoiceId: { in: s } }, _count: { _all: true } }))) if (g.invoiceId) 个数.set(g.invoiceId, g._count._all);
   const 能写 = 能写发票(me, org, 项目权限(p));
   // 整张票金额减去自己这一行 = 别的订单的金额：只给能写的人，其余给 null（含几单可以留）
   const [项] = await 改写合同列([p]);
@@ -362,7 +363,7 @@ async function 找父(db: { entProjectPayment: typeof prisma.entProjectPayment; 
  * 不能因为知道号就读到金额 / 下载凭证。读取入口（列凭证附件、下载鉴权）都过这一句；写入口本来就按角色拦。
  */
 async function 项目看得到(projectId: string): Promise<boolean> {
-  return !!(await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } }));
+  return !!(await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { id: true } }));
 }
 
 /** 这个父记录上，这个人能不能传 / 删凭证附件；null = 能，否则一句话 */
@@ -439,7 +440,7 @@ export async function 列凭证附件(me: 谁, 挂: 凭证挂在): Promise<{ ok:
   if (!能看凭证(me, org, 项目权限(父.p))) return 拒(不能看凭证话);
   if (父.发票 && !(await 原件拿得到(me, org, 父.发票.id))) return 拒(附件不在话);
   const 键 = "paymentId" in 挂 ? { paymentId: 挂.paymentId } : { invoiceId: 挂.invoiceId };
-  const 行们 = await prisma.attachment.findMany({ where: 键, orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, size: true, width: true, height: true, createdAt: true, sha256: true } });
+  const 行们 = await 读附件("财务").attachment.findMany({ where: 键, orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, size: true, width: true, height: true, createdAt: true, sha256: true } });
   const 能退回 = !!父.回款 && !回款已确认(父.回款) && 能确认回款(me, org, 项目权限(父.p));
   return { ok: true, ...(能退回 && 原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}), 附件们: 附件名公海码(行们, await 附件客户在公海({ projectId: 父.p.id })).map(({ sha256, ...r }) => ({ ...给界面(r), ...("paymentId" in 挂 ? { sha256 } : {}) })), 能传: 凭证写权限(me, org, 父) === null, 能删: 凭证写权限(me, org, 父, "删") === null, 能退回 };
 }
@@ -631,14 +632,14 @@ export type 回款确认项 = { paymentId: string; 已确认: boolean; 确认人
 export async function 列回款确认(me: 谁, projectId: string): Promise<{ ok: true; 各笔: 回款确认项[]; 能确认: boolean; 能撤销: boolean; 能传: boolean } | 错> {
   if (!凭证开着()) return 拒(凭证关着话);
   const org = await 权限组织();
-  const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
+  const p = await 读项目("财务").project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
   if (!p || p.deletedAt) return 拒(项目不在话);
   const 权 = 项目权限(p);
   if (!能看凭证(me, org, 权)) return 拒(不能看凭证话);
   const 们 = await prisma.entProjectPayment.findMany({ where: { projectId: p.id }, orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }], select: { id: true, confirmedById: true, confirmedAt: true, noProofKind: true } });
   const 个数 = new Map<string, number>();
   const 有效 = new Map<string, number>();
-  if (们.length) for (const 段 of await 分段查(们.map((r) => r.id), (s) => prisma.attachment.groupBy({ by: ["paymentId", "returnedAt"], where: { paymentId: { in: s } }, _count: { _all: true } }))) if (段.paymentId) {
+  if (们.length) for (const 段 of await 分段查(们.map((r) => r.id), (s) => 读附件("财务").attachment.groupBy({ by: ["paymentId", "returnedAt"], where: { paymentId: { in: s } }, _count: { _all: true } }))) if (段.paymentId) {
     个数.set(段.paymentId, (个数.get(段.paymentId) ?? 0) + 段._count._all);
     if (!段.returnedAt) 有效.set(段.paymentId, (有效.get(段.paymentId) ?? 0) + 段._count._all);
   }

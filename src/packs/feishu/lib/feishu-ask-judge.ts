@@ -3,6 +3,7 @@
  * 入站行落「已忽略」（discarded，现有状态），不进待挑、不写跟进，回一句请到系统里问 X³。
  * 拿不准的一律当沟通：客户原话常是问句（「能不能便宜点？」「什么时候发货？」），问号结尾不算数。
  */
+import { 读客户 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 回执, type 回执发送 } from "@/packs/feishu/lib/feishu-receipt";
@@ -34,7 +35,7 @@ export async function 是提问(文: string): Promise<boolean> {
   const 某 = 近况.exec(t)?.[1];
   if (!某) return false;
   const 名 = 某.replace(通用词, "") ? { contains: 某 } : { equals: 某 };
-  return !!(await prisma.customer.findFirst({ where: { deletedAt: null, OR: [{ name: 名 }, { shortName: 名 }, { contacts: { some: { deletedAt: null, name: 某 } } }] }, select: { id: true } }));
+  return !!(await 读客户("飞书").customer.findFirst({ where: { deletedAt: null, OR: [{ name: 名 }, { shortName: 名 }, { contacts: { some: { deletedAt: null, name: 某 } } }] }, select: { id: true } }));
 }
 
 /** 是提问就落「已忽略」并回话；返回 true 时调用方不再往下走 */
@@ -57,7 +58,7 @@ export async function 挡两位客户(id: string, openId: string, 卡们: { kind
   await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing" }, data: { status: "discarded" } });
   const ids = [...客];
   // 按发送人自己的可见范围查（调用方已经以本人身份跑）；有一位看不到就不列名
-  const 名们 = (await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { name: true } }))).map((x) => x.name).sort();
+  const 名们 = (await 分段查(ids, (段) => 读客户("飞书").customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { name: true } }))).map((x) => x.name).sort();
   await 回执(id, openId, 名们.length === ids.length ? 对上几位话(名们) : 两位客户话, { 发 });
   return true;
 }

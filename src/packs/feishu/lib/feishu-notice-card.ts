@@ -17,6 +17,7 @@
  * - 同一条里的见面提醒（prebrief-push.ts）：还归他、看得到客户、没改期没取消的照写几点见谁，其余只算条数
  * - 客户给了别人、计划仍是本人的：网页也不让改期，只给「完成」
  */
+import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
@@ -131,7 +132,7 @@ async function 能改期的(谁: 我, 计划们: readonly 计划行[]): Promise<
   if (!计划们.length) return 出;
   const org = await 权限组织();
   let 取: Promise<{ customerId: string; ownerId: string }[]> | null = null;
-  const 项目们 = () => (取 ??= 看全部(() => 分段查([...new Set(计划们.map((p) => p.customerId))], (段) => prisma.project.findMany({ where: { customerId: { in: 段 }, ...项目不在公海 }, select: { customerId: true, ownerId: true } }))));
+  const 项目们 = () => (取 ??= 看全部(() => 分段查([...new Set(计划们.map((p) => p.customerId))], (段) => 读项目("飞书").project.findMany({ where: { customerId: { in: 段 }, ...项目不在公海 }, select: { customerId: true, ownerId: true } }))));
   for (const p of 计划们) {
     const 挡 = await 客户事项挡of(谁, { salesOwnerId: p.customer.salesOwnerId, 在公海: !!p.customer.pool }, org, async () => (await 项目们()).filter((x) => x.customerId === p.customerId).map((x) => x.ownerId));
     if (!挡) 出.add(p.id);
@@ -161,7 +162,7 @@ async function 归类们(谁: 我 & { name: string }, 行们: readonly 通知行
   const ids = (型: "plan" | "next") => [...new Set(解.filter((x) => x.k.型 === 型).map((x) => x.k.id))];
   const [计划们, 项目们, org] = await Promise.all([
     读计划们(ids("plan")),
-    分段查(ids("next"), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...项目不在公海, customer: { pool: null, deletedAt: null } }, select: { id: true, ownerId: true, result: true, nextStepAt: true } })),
+    分段查(ids("next"), (段) => 读项目("飞书").project.findMany({ where: { id: { in: 段 }, ...项目不在公海, customer: { pool: null, deletedAt: null } }, select: { id: true, ownerId: true, result: true, nextStepAt: true } })),
     权限组织(),
   ]);
   const 计划of = new Map(计划们.map((p) => [p.id, p])), 项目of = new Map(项目们.map((p) => [p.id, p]));
@@ -170,7 +171,7 @@ async function 归类们(谁: 我 & { name: string }, 行们: readonly 通知行
   const [同收, 下属人] = 逾期键.length
     ? await Promise.all([
         分段查(逾期键, (键段) => 分段查([...下属们], (段) => prisma.entNotice.findMany({ where: { userId: { in: 段 }, dedupeKey: { in: 键段 } }, select: { dedupeKey: true } }))),
-        分段查([...下属们], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { name: true } })),
+        分段查([...下属们], (段) => 读人员("飞书").user.findMany({ where: { id: { in: 段 } }, select: { name: true } })),
       ])
     : [[], []];
   const 下属收过 = new Set(同收.map((x) => x.dedupeKey)), 下属名 = new Set(下属人.map((u) => 通知文字打码(u.name)));
@@ -261,7 +262,7 @@ function 画(x: { 标题: string; 头文: string[]; 行们: readonly 卡行[]; n
 export async function 发前拼卡(userId: string, ids: readonly string[], m: { 标题: string; 正文: string; 链接: string | null }, 汇总: boolean): Promise<卡片 | null> {
   try {
     if (!新功能开着(能力表.飞书提醒按钮) || !回调密钥()) return null;
-    const 人 = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, email: true } });
+    const 人 = await 读人员("飞书").user.findUnique({ where: { id: userId }, select: { id: true, role: true, email: true } });
     if (!人 || !(await 提醒按钮对他开着(人.email))) return null;
     const 行们 = await 按收件人打通知(userId, await 分段查([...ids], (段) => prisma.entNotice.findMany({ where: { id: { in: 段 }, userId }, select: 通知列 })));
     const 解 = 行们.flatMap((r) => { const k = 解计划键(r.dedupeKey); return k ? [{ r, k }] : []; });

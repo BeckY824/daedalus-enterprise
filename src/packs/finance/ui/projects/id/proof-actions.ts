@@ -5,6 +5,7 @@
  * 谁能做、关着拦、留痕、已确认锁住都在 packs/finance/lib/proof-db.ts（服务端判，不靠界面）；这里只管登录、原因必填、刷新页面。
  * 传凭证走 /api/proof-attachments（要传文件字节，不走 server action）。
  */
+import { 读附件 } from "@/lib/pack-read";
 import { 包没装 } from "@/lib/packs-off";
 import { type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
@@ -104,7 +105,7 @@ export async function 列凭证Action(挂: 凭证挂在) {
     const me = await requireUser();
     const r = await 列凭证附件(me, 挂);
     if (!r.ok) return r;
-    const 传的人 = new Map((await 分段查(r.附件们.map((a) => a.id), (段) => prisma.attachment.findMany({ where: { id: { in: 段 } }, select: { id: true, userId: true, returnedAt: true, returnReason: true } }))).map((a) => [a.id, a]));
+    const 传的人 = new Map((await 分段查(r.附件们.map((a) => a.id), (段) => 读附件("财务").attachment.findMany({ where: { id: { in: 段 } }, select: { id: true, userId: true, returnedAt: true, returnReason: true } }))).map((a) => [a.id, a]));
     const 系管 = 是系统管理员(me, await 权限组织());
     return { ok: true as const, 能传: r.能传, 能退回: r.能退回, ...(r.原因门槛 ? { 原因门槛: r.原因门槛 } : {}), 附件们: r.附件们.map((a) => { const 行 = 传的人.get(a.id); return { id: a.id, name: a.name, mime: a.mime, size: a.size, ...("sha256" in a ? { sha256: a.sha256 } : {}), 删得了: r.能删 && !行?.returnedAt && (系管 || 行?.userId === me.id), 已退回: !!行?.returnedAt, 退回原因: 行?.returnReason ?? null }; }) };
   } catch (e) { return 不在了(e); }

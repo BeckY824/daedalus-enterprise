@@ -13,6 +13,7 @@
  * 每条只发一次：落成记号行（铃铛不算它），铃铛里每人每天并成 1 行（E-1508）；飞书进钟上那一轮，照现有推送开关走。
  * 只从夜扫的钟上触发，北京 09:00 起。总开关关着一句库都不查。
  */
+import { 读项目, 读附件, 读人员 } from "@/lib/pack-read";
 import { 到卡, 回款落点, 交付落点 } from "@/lib/project/proof-card";
 import { randomUUID } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
@@ -81,7 +82,7 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
   const ids = [...new Set(到期段.map((s) => s.projectId))];
   if (!ids.length) return [];
   const [项目们, 段们, 到们, 退们, 手们, 钱们, 合同们] = await Promise.all([
-    分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
+    分段查(ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
     分段查(ids, (段) => prisma.entPaymentStage.findMany({ where: { projectId: { in: 段 }, voidedAt: null }, orderBy: [{ sort: "asc" }, { id: "asc" }] })),
     分段查(ids, (段) => prisma.entProjectPayment.findMany({ where: { projectId: { in: 段 } }, orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] })),
     分段查(ids, (段) => prisma.entRefund.findMany({ where: { projectId: { in: 段 } } })),
@@ -151,8 +152,8 @@ async function 验收条们(org: 组织, 今: string): Promise<提醒条[]> {
   const ids = [...末].filter(([, t]) => 隔几天(北京日(t), 今) >= 过).map(([id]) => id);
   if (!ids.length) return [];
   const [项目们, 报告, 验过, 钱们] = await Promise.all([
-    分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
-    分段查(ids, (段) => prisma.attachment.findMany({ where: { projectId: { in: 段 }, tag: "验收报告", priceLogId: null }, select: { projectId: true } })),
+    分段查(ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
+    分段查(ids, (段) => 读附件("财务").attachment.findMany({ where: { projectId: { in: 段 }, tag: "验收报告", priceLogId: null }, select: { projectId: true } })),
     分段查(ids, (段) => prisma.entPaymentStage.findMany({ where: { projectId: { in: 段 }, voidedAt: null, triggerEvent: "验收", eventAt: { not: null } }, select: { projectId: true } })),
     分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 } } })),
   ]);
@@ -179,7 +180,7 @@ async function 先发条们(org: 组织, 今: string): Promise<提醒条[]> {
   if (!到日.length) return [];
   const ids = 到日.map((s) => s.projectId);
   const [项目们, 钱们] = await Promise.all([
-    分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
+    分段查(ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
     分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 } } })),
   ]);
   const 财务 = 在职财务们(org), 管 = 在职管理员们(org);
@@ -205,7 +206,7 @@ async function 先发条们(org: 组织, 今: string): Promise<提醒条[]> {
   });
   // 打不开这个项目的人不通知
   const 人号 = [...new Set(条们.flatMap((t) => t.人们))];
-  const 角色 = new Map((await 分段查(人号, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, role: true } }))).map((u) => [u.id, u.role]));
+  const 角色 = new Map((await 分段查(人号, (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 } }, select: { id: true, role: true } }))).map((u) => [u.id, u.role]));
   return Promise.all(条们.map(async (t) => {
     const 能 = await Promise.all(t.人们.map((id) => 打得开项目({ id, role: 角色.get(id) ?? "" }, org, t.projectId)));
     return { ...t, 人们: t.人们.filter((_, i) => 能[i]) };
@@ -236,7 +237,7 @@ async function 发货条们(org: 组织, 今: string): Promise<提醒条[]> {
   const ids = [...new Set(单们.map((s) => s.projectId))];
   if (!ids.length) return [];
   const [项目们, 钱们] = await Promise.all([
-    分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
+    分段查(ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
     分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 } } })),
   ]);
   return 单们.flatMap((s) => {
@@ -374,7 +375,7 @@ async function 发(条们: readonly 提醒条[], 现在: Date, 还催: ReadonlyS
 
 /** 项目负责人账号停用了的那些条，正文前面写明（T-1215）；收的人照 跟单人们，不动 */
 async function 注停用(条们: readonly 提醒条[]): Promise<提醒条[]> {
-  const 项目们 = await 分段查([...new Set(条们.flatMap((t) => t.projectId ?? []))], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true } }));
+  const 项目们 = await 分段查([...new Set(条们.flatMap((t) => t.projectId ?? []))], (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true } }));
   const 话 = new Map<string, string>();
   for (const id of new Set(项目们.map((p) => p.ownerId))) if (id) 话.set(id, await 停用话(id));
   return 条们.map((t) => ({ ...t, 正文: `${话.get(项目们.find((p) => p.id === t.projectId)?.ownerId ?? "") ?? ""}${t.正文}` }));

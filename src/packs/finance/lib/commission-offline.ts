@@ -8,6 +8,7 @@
  *   - 留痕：标、撤销各写一条操作日志（AuditLog entity Project，action commission-offline / commission-offline-undo），和改项目同一个事务
  *   - 存量：scripts/ent-commission-offline-mark.ts 按名单一次性打标；不进编辑项目、导入、批量
  */
+import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -115,12 +116,12 @@ export async function 待判定改由谁办(meId: string, projectId: string): Pr
   if (!有规矩("财务")) return null;
   const 收过 = await prisma.entNotice.findFirst({ where: { userId: meId, dedupeKey: { startsWith: `commission-pending:${projectId}:` } }, select: { id: true } });
   if (!收过) return null;
-  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true, deletedAt: true, commissionOfflinePendingAt: true, commissionOfflineSettledAt: true } }));
+  const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId }, select: { ownerId: true, deletedAt: true, commissionOfflinePendingAt: true, commissionOfflineSettledAt: true } }));
   const org = await 读组织();
   if (!org || !p || p.deletedAt || !p.commissionOfflinePendingAt || p.commissionOfflineSettledAt) return null;
   if (能判待判定({ id: meId, role: "" }, org)) return null;
   const 们 = await 待判定的人们(org, projectId);
-  const users = await 分段查(们, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { name: true } }));
+  const users = await 分段查(们, (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 } }, select: { name: true } }));
   return users.map((u) => u.name);
 }
 

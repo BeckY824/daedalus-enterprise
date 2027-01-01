@@ -1,4 +1,5 @@
 /** 提成固定以后改了分配（T-1572）或更正了合计（T-1573）：告诉金额变了的人和财务。只补通知，谁能改不变。改完、记完日志再调，从不抛 */
+import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -34,7 +35,7 @@ export const 提醒更正了合计 = (操作人: string, projectId: string, 固�
 async function 告诉(事: 事由, 操作人: string, projectId: string, 固定的: 改前后, 现在: Date = new Date()): Promise<void> {
   try {
     await 看全部(async () => {
-      const p = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, deletedAt: true, customer: { select: { id: true, name: true, shortName: true, customerNo: true } }, ...订单金额列 } });
+      const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { id: true, name: true, deletedAt: true, customer: { select: { id: true, name: true, shortName: true, customerNo: true } }, ...订单金额列 } });
       const c = await prisma.entCommission.findUnique({ where: { projectId }, select: { fixedMode: true, fixedCurrency: true, basePriceCurrency: true } });
       if (!p || p.deletedAt || !c) return;
       const 开 = 结算开着(), org = await 读组织();
@@ -42,7 +43,7 @@ async function 告诉(事: 事由, 操作人: string, projectId: string, 固定�
       const 币 = 固定提成币种(c, p.currency, 订单展示金额含来源((await 改写合同列([p], prisma))[0], 开).币种, 开);
       const 名 = 通知里的项目名(p.name, p.customer), link = 到卡(projectId, 提成落点), key = `${事.key}:${projectId}:${现在.getTime()}`;
       const 变的 = [...new Set([...固定的.前, ...固定的.后].map((x) => x.userId))].filter((id) => id !== 操作人 && 数of(固定的.前, id) !== 数of(固定的.后, id));
-      const 在职 = (await 分段查(变的, (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }))).filter((u) => !是教练(u, org));
+      const 在职 = (await 分段查(变的, (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }))).filter((u) => !是教练(u, org));
       const 能开 = new Set((await 打得开的(org, 在职, projectId)).map((u) => u.id));
       for (const { id } of 在职) {
         // 打不开项目的（退了组、项目转走了）也告诉本人那一份，不带链接（同 X³ 的 打不开的本人提成，T-1291）

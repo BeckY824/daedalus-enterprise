@@ -2,6 +2,7 @@
  * 告诉过人「办好了」、后来又撤了（回款删了、发票作废了）：把那条收掉，另告诉收到过的人一声（T-1541、T-1543）。
  * 认的是收到过原来那条的人（负责人停用由上级代收的也在内）；自己撤的、停用的、已经打不开这个项目的不发。从不抛
  */
+import { 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包库 } from "@/lib/pack-db";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -18,7 +19,7 @@ export async function 告诉收到过的人(原键: string, projectId: string, b
     const 收过 = [...new Set((await prisma.entNotice.findMany({ where: { dedupeKey: 原键 }, select: { userId: true } })).map((x) => x.userId))].filter((u) => u !== byId);
     await 标这些已读({ 键: [原键] });
     if (!收过.length) return;
-    const 人们 = await 分段查(收过, (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, name: true, role: true } }));
+    const 人们 = await 分段查(收过, (段) => 读人员("财务").user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, name: true, role: true } }));
     await notify((await 打得开的(await 读组织(), 人们, projectId)).map((u) => u.id), n);
   } catch (e) {
     console.warn("[项目通知] 撤了的那条没告诉到：", e instanceof Error ? e.message : e);

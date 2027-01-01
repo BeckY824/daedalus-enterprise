@@ -2,6 +2,7 @@
  * 退款单的前半程（T-1056）：负责人或财务登记、财务退回、发起人或现负责人撤回。确认、作废、撤销确认在 refund-db.ts。
  * 能退多少沿用 读能退（只能退多收的部分），在等确认的单先占掉。日志和通知不写金额。总开关关着全部拒。
  */
+import { 读人员 } from "@/lib/pack-read";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -152,7 +153,7 @@ async function 结掉(me: 退款操作人, refundId: string, x: { 状态: "已�
 export async function 退回退款(me: 退款操作人, refundId: string, 原因: unknown, 现在: Date = new Date()): Promise<结果> {
   const r = await 结掉(me, refundId, { 状态: "已退回", 原因: 理原因(原因), 现在 });
   // 登记的人可能已经不管这个项目了：打得开的才带项目名和原因（T-1545）
-  const 登 = r.ok && r.发起人 !== me.id ? await prisma.user.findUnique({ where: { id: r.发起人! }, select: { id: true, name: true, role: true } }) : null;
+  const 登 = r.ok && r.发起人 !== me.id ? await 读人员("财务").user.findUnique({ where: { id: r.发起人! }, select: { id: true, name: true, role: true } }) : null;
   const 带名 = !!登 && r.ok && (await 打得开的(await 权限组织(), [登], r.projectId)).length > 0;
   if (r.ok) await 发(async () => [r.发起人!].filter((u) => u !== me.id), { kind: "财务待办", title: 带名 ? `项目「${r.项目名}」你登记的退款被财务退回` : "你登记的退款被财务退回", body: 带名 ? `原因：${理原因(原因)}。请到项目页查看。` : "这个项目现在由别人负责。", link: 带名 ? 到卡(r.projectId, 退款卡落点) : null, key: `refund-return:${r.单号}` });
   return r.ok ? { ok: true, projectId: r.projectId } : r;

@@ -1,5 +1,6 @@
 "use server";
 /** 平台单和结算批次的读、写（T-1056）。谁能做什么、算钱、留痕都在 packs/finance/lib/board/platform-db.ts 服务端判 */
+import { 读项目 } from "@/lib/pack-read";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
@@ -40,7 +41,7 @@ async function 总账打码(userId: string, 账: Awaited<ReturnType<typeof 库.�
   const 打 = await 名字打码器(userId);
   if (!账 || !打.要打) return 账;
   const ids = [...账.批次.flatMap((b) => b.订单), ...账.没进批次].map((x) => x.projectId);
-  const 客 = new Map((await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } })))).map((p) => [p.id, p.customerId]));
+  const 客 = new Map((await 看全部(() => 分段查(ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } })))).map((p) => [p.id, p.customerId]));
   const 单 = <T extends { projectId: string; name: string }>(x: T): T => ({ ...x, name: 打.名(x.name, 客.get(x.projectId)) });
   return { ...账, 批次: 账.批次.map((b) => ({ ...b, 订单: b.订单.map(单) })), 没进批次: 账.没进批次.map(单) };
 }

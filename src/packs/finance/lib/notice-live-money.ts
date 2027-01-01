@@ -2,6 +2,7 @@
  * 消息「要处理」里财务板块的几类（T-1593）：取消的单要作废发票、要登记退款，请重传合同，退款被财务退回；
  * 另给「等财务放行」「请备货」收重：同一张发货单只留本人最新那条。只读；这一页真有哪类才查哪类
  */
+import { 读项目, 读附件 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -31,7 +32,7 @@ export async function 财务事现况(me: { id: string; role: string }, 条们: 
   const 件们 = (们: 现况条[]) => [...new Set(们.map((x) => x.件))];
   const 退款 = new Map((await 分段查(件们(回), (段) => prisma.entRefund.findMany({ where: { id: { in: 段 } }, select: { id: true, projectId: true, status: true, byUserId: true, createdAt: true } }))).map((r) => [r.id, r]));
   const 项ids = [...new Set([...件们(票), ...件们(退), ...件们(传), ...[...退款.values()].map((r) => r.projectId)])];
-  const 项 = new Map((await 看全部(() => 分段查(项ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, result: true, exceptionCategoryId: true, pooledAt: true, deletedAt: true } })))).map((p) => [p.id, p]));
+  const 项 = new Map((await 看全部(() => 分段查(项ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, result: true, exceptionCategoryId: true, pooledAt: true, deletedAt: true } })))).map((p) => [p.id, p]));
 
   if (票.length || 退.length) {
     const 核 = new Set((await 分段查([...件们(票), ...件们(退)], (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 }, cancelStatus: "已核" }, select: { projectId: true } }))).map((f) => f.projectId));
@@ -44,7 +45,7 @@ export async function 财务事现况(me: { id: string; role: string }, 条们: 
 
   if (传.length) {
     // 请重传以后又传过合同件 = 办过了，同合同补充卡（contract-extra-db.ts 传过了）
-    const 件 = await 看全部(() => 分段查(件们(传), (段) => prisma.attachment.findMany({ where: { projectId: { in: 段 }, tag: "合同" }, select: { projectId: true, createdAt: true } })));
+    const 件 = await 看全部(() => 分段查(件们(传), (段) => 读附件("财务").attachment.findMany({ where: { projectId: { in: 段 }, tag: "合同" }, select: { projectId: true, createdAt: true } })));
     const 新 = await 最新的(me.id, 传.map((x) => `contract-reupload:${x.件}:`));
     for (const x of 传) {
       const p = 项.get(x.件);

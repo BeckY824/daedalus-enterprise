@@ -6,6 +6,7 @@
  *     人点的行（选人卡、写前确认、待挑页）的原因是别的话；所以「原因非空且不等于直写预写原因」才算人点的。
  *  3. 聊天开始前后 24 小时内本人新建的客户（T-0513 · 231B B2）：列进候选、排在原有候选前面、按钮写「聊天那天新建·」，只当候选、不标「最像」、不直写。
  */
+import { 读客户, 读沟通原文 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
@@ -45,7 +46,7 @@ export async function 二字名点到的本人客户(我id: string, 原文: stri
   const 长键们 = new Set<string>();
   let 游标: string | undefined;
   for (let 页 = 0; 页 < 宽扫最多页; 页++) {
-    const 批 = await prisma.customer.findMany({
+    const 批 = await 读客户("飞书").customer.findMany({
       where: { salesOwnerId: 我id, deletedAt: null },
       select: { id: true, name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true }, take: 50 } },
       orderBy: { id: "asc" },
@@ -123,7 +124,7 @@ export async function 含我名的我方键们(我id: string, 我名: string, �
   }
   if (!原名们.size) return 出;
   const 写法们 = [...new Set([...原名们.values(), ...原名们.keys()])];
-  const 同名们 = await 分段查(写法们, (段) => prisma.customer.findMany({ where: { salesOwnerId: 我id, deletedAt: null, OR: [{ name: { in: 段 } }, { shortName: { in: 段 } }, { contacts: { some: { deletedAt: null, name: { in: 段 } } } }] }, select: { name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true }, take: 50 } } }));
+  const 同名们 = await 分段查(写法们, (段) => 读客户("飞书").customer.findMany({ where: { salesOwnerId: 我id, deletedAt: null, OR: [{ name: { in: 段 } }, { shortName: { in: 段 } }, { contacts: { some: { deletedAt: null, name: { in: 段 } } } }] }, select: { name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true }, take: 50 } } }));
   const 本人名键 = new Set(同名们.flatMap((c) => [c.name, c.shortName ?? "", ...c.contacts.map((x) => x.name)]).map((n) => 比对键(n)));
   for (const 键 of 原名们.keys()) if (!本人名键.has(键)) 出.add(键);
   return 出;
@@ -168,7 +169,7 @@ export async function 上次选的详(入: { 发送人号: string; 我: { id: st
     select: { draftJson: true, customerId: true, followUpId: true, receivedAt: true },
   });
   // 在系统里直接删掉的那条跟进，对应的「上次选的」不再算数（followUp 已删就跳过）
-  const 在的跟进 = new Set((await 分段查(行们0.map((r) => r.followUpId as string), (段) => prisma.followUp.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }))).map((f) => f.id));
+  const 在的跟进 = new Set((await 分段查(行们0.map((r) => r.followUpId as string), (段) => 读沟通原文("飞书").followUp.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }))).map((f) => f.id));
   // 点了「不是这位」后没写成 / 被忽略的行：否认也要记住（只记否认，不算选过）
   const 否认行们 = await prisma.inboundCommunicationIngest.findMany({
     where: { channel: "feishu", senderExternalId: 入.发送人号, status: { in: ["draft", "discarded", "seen", "failed"] }, draftJson: { contains: "\"否认\"" } },
@@ -186,7 +187,7 @@ export async function 上次选的详(入: { 发送人号: string; 我: { id: st
     for (const x of 读否认们(r.draftJson)) 否认.add(x);
   }
   if (!按序.length) return 没有;
-  const 在 = await 分段查(按序, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null, salesOwnerId: 入.我.id }, select: { id: true } }));
+  const 在 = await 分段查(按序, (段) => 读客户("飞书").customer.findMany({ where: { id: { in: 段 }, deletedAt: null, salesOwnerId: 入.我.id }, select: { id: true } }));
   const 海 = await 在公海的客户们(在.map((c) => c.id)).catch(() => new Set<string>());
   const 在集 = new Set(在.map((c) => c.id).filter((i) => !海.has(i)));
   const 原昵称 = 规整昵称((入.条.find((t) => 比对键(规整昵称(t.谁)) === 键)?.谁) ?? "");
@@ -226,7 +227,7 @@ export async function 建档邻近的本人客户(我id: string, 条: Pick<微�
   if (起 === null) return [];
   // 前后各取离聊天开始最近的 200 条（走 salesOwnerId+deletedAt+createdAt 组合索引），再合并按远近排；窗口内再多也不会把近的截掉
   const 查 = (createdAt: { gte: Date; lte: Date }, 序: "asc" | "desc") =>
-    prisma.customer.findMany({ where: { salesOwnerId: 我id, deletedAt: null, createdAt }, select: { id: true, createdAt: true }, orderBy: [{ createdAt: 序 }, { id: "asc" }], take: 200 });
+    读客户("飞书").customer.findMany({ where: { salesOwnerId: 我id, deletedAt: null, createdAt }, select: { id: true, createdAt: true }, orderBy: [{ createdAt: 序 }, { id: "asc" }], take: 200 });
   const [前, 后] = await Promise.all([查({ gte: new Date(起 - 建档窗口毫秒), lte: new Date(起) }, "desc"), 查({ gte: new Date(起 + 1), lte: new Date(起 + 建档窗口毫秒) }, "asc")]);
   const 们 = [...前, ...后];
   if (!们.length) return [];

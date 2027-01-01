@@ -2,6 +2,7 @@
  * 「改成这个日子」的撤回（T-1461）：点改时记改前、改后；撤销这条沟通时，下一步还是改后那个日子、事没变，才退回改前
  * （跟进里跟着挪的下次时间一起退）。中间被人改过、项目已不归我改：不动，只提醒。退回不受「不能早于今天」限制。
  */
+import { 读项目 as 读项目表 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 指纹, 退一笔 } from "@/lib/enterprise/follow-next-step";
@@ -16,7 +17,7 @@ const prisma = 包库("飞书");
 export type 改日记 = { 项目: string; 事指纹: string; 改前: string; 改后: string; 沟通?: string; 日志?: string };
 export const 没退回话 = "下一步日子没退回，请看一眼";
 
-const 读项目 = (id: string) => 看全部(() => prisma.project.findUnique({ where: { id }, select: { nextStepAt: true } }));
+const 读项目 = (id: string) => 看全部(() => 读项目表("飞书").project.findUnique({ where: { id }, select: { nextStepAt: true } }));
 
 /** 写之前读：现在的日子、会跟着一起挪的那条沟通（同 写项目下一步 的挑法） */
 export async function 读改前(项目id: string): Promise<{ at: Date; 沟通?: string } | null> {
@@ -28,7 +29,7 @@ export async function 读改前(项目id: string): Promise<{ at: Date; 沟通?: 
 
 /** 写成之后记一笔；日子没变不记 */
 export async function 记改日(项目id: string, 前: { at: Date; 沟通?: string }): Promise<改日记 | null> {
-  const 后 = await 看全部(() => prisma.project.findUnique({ where: { id: 项目id }, select: { nextStepAt: true, nextStepText: true } }));
+  const 后 = await 看全部(() => 读项目表("飞书").project.findUnique({ where: { id: 项目id }, select: { nextStepAt: true, nextStepText: true } }));
   if (!后?.nextStepAt || 后.nextStepAt.getTime() === 前.at.getTime()) return null;
   // 那次写入的操作日志：撤销日志指着它，两条相抵
   const 行 = await prisma.auditLog.findFirst({ where: { entity: "Project", entityId: 项目id, action: "update", detail: { contains: `"下一步时间":${JSON.stringify({ 原: 前.at.toISOString(), 新: 后.nextStepAt.toISOString() })}` } }, orderBy: { at: "desc" }, select: { id: true } });

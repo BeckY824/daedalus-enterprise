@@ -3,6 +3,7 @@
  * 其他人（含销售管理、条线总管理、直属上级）只知道「已附同意」有没有，价格和原因一个字不下发。
  * 身份在查库之前判完：看不了的那条路根本不查 EntPriceLog。开关关着时什么都不查。
  */
+import { 读项目, 读附件 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -23,7 +24,7 @@ export type 改价读出 = { 全: true; 已附同意: boolean; 记录们: 改价
 export async function 能看改价全部(projectId: string, me: 谁, org: 组织 | null): Promise<boolean> {
   if (!财务板块开着() || !org) return false;
   if (能办("财务", me, org) || 是系统管理员(me, org)) return true;
-  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true, pooledAt: true } }));
+  const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId }, select: { ownerId: true, pooledAt: true } }));
   return !!p && !p.pooledAt && p.ownerId === me.id;
 }
 
@@ -32,7 +33,7 @@ export async function 改价记录们(projectId: string, me: 谁, org: 组织 | 
   if (!财务板块开着() || !org) return null;
   const 全 = await 能看改价全部(projectId, me, org);
   if (!全 && !(await 打得开项目(me, org, projectId))) return null;
-  const 图 = await 看全部(() => prisma.attachment.findMany({ where: { projectId, priceLogId: { not: null } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, priceLogId: true } }));
+  const 图 = await 看全部(() => 读附件("财务").attachment.findMany({ where: { projectId, priceLogId: { not: null } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, priceLogId: true } }));
   if (!全) return { 全: false, 已附同意: 图.length > 0 };
   const 行们 = await 看全部(() => prisma.entPriceLog.findMany({
     where: { projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],

@@ -4,6 +4,7 @@
  * - 还没写入的（待挑）：只换草稿里的总结和卡上的正文；
  * - 连点只跑一次（同一条在跑时再点直接回「正在总结」）；AI 再失败说清楚、什么都不改。不看真实今天，模型可注入。
  */
+import { 读沟通原文 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
 import { 出总结, 带我方, 没总结话, type 总结依赖 } from "@/packs/feishu/lib/feishu-summary";
@@ -77,7 +78,7 @@ export async function 页上再总结(me: SessionUser, 入站id: string): Promis
 async function 客方名们(followUpId: string | null): Promise<string[]> {
   if (!followUpId) return [];
   try {
-    const f = await prisma.followUp.findUnique({ where: { id: followUpId }, select: { customer: { select: { name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true }, take: 50 } } } } });
+    const f = await 读沟通原文("飞书").followUp.findUnique({ where: { id: followUpId }, select: { customer: { select: { name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true }, take: 50 } } } } });
     const c = f?.customer;
     return c ? [c.name, c.shortName ?? "", ...c.contacts.map((x) => x.name)].filter(Boolean) : [];
   } catch { return []; }
@@ -92,7 +93,7 @@ async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, �
   if (!原文.trim()) return { ok: false, error: "这条没有保存聊天原文，没法再总结，请到系统里改" };
   const 写了 = 行.status === "confirmed" && !!行.followUpId;
   if (!写了 && 行.status !== "draft") return { ok: false, error: "这条消息已经处理过了，不能再总结" };
-  const 现正文 = 写了 ? (await prisma.followUp.findUnique({ where: { id: 行.followUpId! } })) : null;
+  const 现正文 = 写了 ? (await 读沟通原文("飞书").followUp.findUnique({ where: { id: 行.followUpId! } })) : null;
   if (写了 && (!现正文 || 现正文.deletedAt)) return { ok: false, error: "这条跟进已经不在了" };
   if (写了 ? 现正文!.content !== 没总结话 : 草?.总结 !== 没总结话) return { ok: false, error: 写了 ? 被改过话 : "这条已经有总结了" };
   if (写了) {
@@ -112,7 +113,7 @@ async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, �
   if (!现写了 && 回.status !== "draft") return { ok: false, error: "这条消息已经处理过了，不能再总结" };
   if (现写了) {
     // 写前再核：AI 出总结这会儿正文被人改过 / 变过版本就不盖
-    const 现 = await prisma.followUp.findUnique({ where: { id: 回.followUpId! } });
+    const 现 = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 回.followUpId! } });
     if (!现 || 现.deletedAt || 现.content !== 没总结话) return { ok: false, error: 被改过话 };
     if (写前态 && 现正文 && 现.updatedAt.toISOString() !== 现正文.updatedAt.toISOString()) return { ok: false, error: "这条跟进刚刚又变过，没有覆盖；请再点一次" };
     if (!写前态) { const 挡 = await (依赖.能改 ?? (async (f) => { const { 真能改内容 } = await import("@/packs/feishu/lib/feishu-card-perm"); return 真能改内容(me, f, 现在()); }))(现); if (挡) return { ok: false, error: 挡 }; }

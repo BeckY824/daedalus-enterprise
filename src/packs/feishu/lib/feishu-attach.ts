@@ -9,6 +9,7 @@
  *   - 撤掉附件：走 认附件父记录(…, "删") 同网页删附件的权限（上传本人 30 分钟内 / 系统管理员）。
  * 不看真实今天：现在由调用方传。
  */
+import { 读附件, 读沟通原文 } from "@/lib/pack-read";
 import fs from "node:fs";
 import path from "node:path";
 import { 附件目录 } from "@/lib/attachments";
@@ -271,7 +272,7 @@ export async function 真挂依赖(我: { id: string; name: string; email?: stri
       const 父 = await 认父记录({ followUpId }, true);
       return "错" in 父 ? 父.错 : null;
     },
-    已有: (followUpId) => prisma.attachment.count({ where: { followUpId } }),
+    已有: (followUpId) => 读附件("飞书").attachment.count({ where: { followUpId } }),
     占挂位: async (id, 现在) => (await import("@/packs/feishu/lib/feishu-write-mark")).占挂位(id, 现在),
     async 存(x) {
       const a = await 存附件(prisma, { 挂在: { followUpId: x.followUpId }, name: x.name, mime: x.mime, 字节: x.字节, userId: 我.id, tag: x.tag });
@@ -296,7 +297,7 @@ export async function 挂后收尾(followUpId: string): Promise<void> {
     // 248：附件是写完跟进才挂的，写的时候纪要短被判无效 → 挂完按原文再算一次首次有效（拨钟在下面的重算三态里一起补）
     const { 看全部 } = await import("@/lib/team-scope");
     await 看全部(() => 补记首次有效(整库("飞书"), followUpId)).catch(() => null); // 只负责项目的人限定读读不到这条（T-0808）
-    const f = await 看全部(() => prisma.followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } })); // 只负责项目的人看不到客户（T-0806）
+    const f = await 看全部(() => 读沟通原文("飞书").followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } })); // 只负责项目的人看不到客户（T-0806）
     await 存沟通后重算三态(f?.customerId);
   } catch (e) {
     console.warn("[feishu-attach] 挂附件后重算没跑完", e instanceof Error ? e.message : "");
@@ -314,7 +315,7 @@ export async function 撤附件(附件id: string, 我: { id: string; name: strin
   ]);
   const prisma = 包库("飞书");
   // 只删挂在这条跟进上的（附件 id 来自库里的清单，这里再核一次）
-  const a = await prisma.attachment.findFirst({ where: { id: 附件id, followUpId: 限定跟进id } });
+  const a = await 读附件("飞书").attachment.findFirst({ where: { id: 附件id, followUpId: 限定跟进id } });
   if (!a) return null;
   const 父 = await 认附件父记录(a, "删");
   if ("错" in 父) return 父.错;

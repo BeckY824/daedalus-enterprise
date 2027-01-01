@@ -1,6 +1,7 @@
 /**
  * 项目页「合同变更」卡的读（T-1056）。服务端专用：看不了合同的人回 null，金额在这里排好字再下发。
  */
+import { 读项目, 读附件, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
@@ -53,7 +54,7 @@ function 差话(c: { kind: string; oldAmount: number | null; oldCurrency: string
 
 export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Promise<变更卡数据 | null> {
   if (!org) return null;
-  const p = await prisma.project.findUnique({ where: { id: 行.id }, select: 项目选 });
+  const p = await 读项目("财务").project.findUnique({ where: { id: 行.id }, select: 项目选 });
   if (!p || !(await 打得开项目(me, org, p.id)) || !能看合同(me, org, 看项目(p))) return null;
   const 变更 = await prisma.entContractChange.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
   const 开了 = 多合同开着();
@@ -68,9 +69,9 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
     ? 合同们.filter((c) => c.status === "生效").map((c) => ({ id: c.id, 名: 名of(c), 币: c.currency, ...(变更.some((g) => g.contractId === c.id && 在走(g.status)) ? { 在走: true as const } : {}) }))
     : 格 != null && 格 > 0 ? [{ id: "", 名: `项目上的合同金额（${金额(格, 合同格币种(p))}）`, 币: 合同格币种(p) }] : [];
 
-  const 件 = 变更.length ? await prisma.attachment.findMany({ where: { projectId: p.id, contractChangeId: { not: null } }, select: { id: true, name: true, userId: true, createdAt: true, contractChangeId: true, contractVersion: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : [];
+  const 件 = 变更.length ? await 读附件("财务").attachment.findMany({ where: { projectId: p.id, contractChangeId: { not: null } }, select: { id: true, name: true, userId: true, createdAt: true, contractChangeId: true, contractVersion: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : [];
   const 人号 = [...new Set([...变更.flatMap((c) => [c.byUserId, c.reviewedById]), ...件.map((a) => a.userId)].filter((x): x is string => !!x))];
-  const 人 = new Map((await Promise.all(人号.map((id) => prisma.user.findUnique({ where: { id }, select: { name: true } })))).map((u, i) => [人号[i], u?.name ?? ""]));
+  const 人 = new Map((await Promise.all(人号.map((id) => 读人员("财务").user.findUnique({ where: { id }, select: { name: true } })))).map((u, i) => [人号[i], u?.name ?? ""]));
   const 现 = 合计合同(合同们, p);
   const 财 = 能办("财务", me, org) || 是系统管理员(me, org);
 

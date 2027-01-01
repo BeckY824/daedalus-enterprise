@@ -8,6 +8,7 @@
  *   页上和卡上同时点只有一边抢到入站行状态，另一边拿到「已被处理」，所以只生效一次。
  * 收尾出任何错都只记日志：跟进已经写成 / 消息已经忽略，页面照常返回成功。不看真实今天。
  */
+import { 读客户, 读沟通原文 } from "@/lib/pack-read";
 import { 选定后 } from "@/packs/feishu/lib/feishu-two-customers";
 import type { SessionUser } from "@/lib/auth";
 import { 认补拟, 后台补拟 } from "@/packs/feishu/lib/feishu-late-plan";
@@ -85,8 +86,8 @@ async function 挑后收尾(me: SessionUser, id: string, 依赖: 页依赖): Pro
   const 原 = 读卡片态(行.draftJson, 行.customerId);
   if (!原 || 原.终 || 原.模式 === "已写入") return;
   const 态 = 清别家补拟(原, 行.customerId);
-  const 客户 = 行.customerId ? await prisma.customer.findUnique({ where: { id: 行.customerId }, select: { id: true, name: true } }) : null;
-  const 跟进 = await prisma.followUp.findUnique({ where: { id: 行.followUpId }, select: { content: true } });
+  const 客户 = 行.customerId ? await 读客户("飞书").customer.findUnique({ where: { id: 行.customerId }, select: { id: true, name: true } }) : null;
+  const 跟进 = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 行.followUpId }, select: { content: true } });
   const 内容 = 跟进?.content ?? "";
   // 卡上显示的客户名走回执同一套打码（公海里整串是号码的名字不露）
   const 显名 = 客户 ? await 回执客户名(客户.id).catch(() => "该客户") : 态.客户名;

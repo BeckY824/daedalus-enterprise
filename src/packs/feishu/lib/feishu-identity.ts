@@ -17,6 +17,7 @@
  * （不加表不加列）；配了乙时，列表 / 能看这条 / 忽略 / 挑客户写入 / 发送人姓名列都只按这个成员 id 判，卡片点击也先按行上成员 id 查库。
  * 没记上的行（没绑定 / 暂时查不到）只有管理员看得到。真查有总时限（入站 10 秒、卡片同步段 2 秒），超时当「暂时查不到」。
  */
+import { 读人员 } from "@/lib/pack-read";
 import { 是岗位账号 } from "@/lib/enterprise/finance-people";
 import { 包库 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
@@ -28,7 +29,7 @@ const prisma = 包库("飞书");
 /** 库里按（甲）open_id 找在用的成员；没绑 / 停用 = null */
 export async function 读成员(openId: string): Promise<SessionUser | null> {
   if (!openId.trim()) return null;
-  const u = await prisma.user.findFirst({ where: { feishuOpenId: openId.trim(), active: true } });
+  const u = await 读人员("飞书").user.findFirst({ where: { feishuOpenId: openId.trim(), active: true } });
   // 岗位账号（T-1056）在飞书里也不认：不能转消息写跟进、点卡片
   return u && !(await 是岗位账号(u.id)) ? { id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, avatar: u.avatar } : null;
 }
@@ -189,7 +190,7 @@ export async function 认发送人(p: { openId: string; unionId: string | null }
 
 /** 没配乙时「本人的发送号们」= 本人库里的 feishuOpenId（同以前）。配了乙不用它：行上记了成员id，列表 / 动作按成员id判，不再遍历、不外呼飞书 */
 export async function 我的发送号们(meId: string): Promise<string[]> {
-  const 我 = await prisma.user.findUnique({ where: { id: meId }, select: { feishuOpenId: true } });
+  const 我 = await 读人员("飞书").user.findUnique({ where: { id: meId }, select: { feishuOpenId: true } });
   const 号 = 我?.feishuOpenId?.trim();
   return 号 ? [号] : [];
 }
@@ -236,7 +237,7 @@ export async function 记成员id(入站id: string, 成员id: string, 甲号: st
 /** 按行上成员 id 查库：在职、且当前绑定等于行上甲号才给（不等飞书）；解绑 / 停用 / 改绑 / 行上没记甲号 = null */
 export async function 按成员id读(成员id: string, 甲号: string | null): Promise<SessionUser | null> {
   if (!甲号) return null;
-  const u = await prisma.user.findFirst({ where: { id: 成员id, active: true, feishuOpenId: 甲号 } });
+  const u = await 读人员("飞书").user.findFirst({ where: { id: 成员id, active: true, feishuOpenId: 甲号 } });
   if (!u || (await 是岗位账号(u.id))) return null;
   return { id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, avatar: u.avatar };
 }

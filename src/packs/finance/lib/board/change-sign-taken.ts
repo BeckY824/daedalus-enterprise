@@ -3,6 +3,7 @@
  * 由 invoice-ask-taken.ts 的接手告知、收回带着走，不另开入口。键和同意时那条同式、尾上加「:接手」，
  * 要不要办由 notice-live 按现况认。不写金额。从不抛
  */
+import { 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段写, 分段查 } from "@/lib/sql-chunk";
@@ -35,7 +36,7 @@ export async function 告诉接手人要传签好件(接手人: string, 给: { �
         ...(await 分段查([...new Set(给.项目 ?? [])], (段) => prisma.entContractChange.findMany({ where: { ...条件, project: { ...归他, id: { in: 段 } } }, select: 列 }))),
       ].filter((c) => !丢了(c.project) && !已取消项目(c.project));
       if (!们.length) return;
-      const u = await prisma.user.findUnique({ where: { id: 接手人 }, select: { active: true, email: true } });
+      const u = await 读人员("财务").user.findUnique({ where: { id: 接手人 }, select: { active: true, email: true } });
       if (!u?.active || u.email === 无负责人占位邮箱) return;
       for (const c of 们) {
         await 按能开发([接手人], {

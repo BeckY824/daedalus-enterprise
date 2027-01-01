@@ -1,3 +1,4 @@
+import { 读人员, 读项目 } from "@/lib/pack-read";
 import { 记客户 } from "@/lib/enterprise/name-mask";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import type { Prisma } from "@/generated/prisma";
@@ -44,11 +45,11 @@ export async function 钱表收到项目(userId: string, 提成表: boolean, 查
   if (视) return { ids: [], 看得到提成: [], 拒: 视.error };
   // 限定的我 按可见范围认人，要整个客户端
   const 我 = await 限定的我(整库不限范围("财务"));
-  const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : null;
+  const 本人 = 提成表 ? await 读人员("财务").user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : null;
   // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
   if (我 === null && !(有规矩("财务") || 本人?.role !== "ADMIN")) return { ids: null, 看得到提成: [] };
   const 口 = await 开AI口(userId); // 别线公海项目的钱不给（T-0803）
-  const 项目们 = await prisma.project.findMany({ where: 口.项目(), select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true, entCommission: { select: { fixedMode: true, fixedAt: true, fixedOwnerId: true, fixedShares: true } } } });
+  const 项目们 = await 读项目("财务").project.findMany({ where: 口.项目(), select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true, entCommission: { select: { fixedMode: true, fixedAt: true, fixedOwnerId: true, fixedShares: true } } } });
   const 组员 = await 分段查(项目们.map((p) => p.id), (段) => prisma.projectMember.findMany({ where: { projectId: { in: 段 }, inviteStatus: "JOINED" }, select: { projectId: true, userId: true } }));
   const 在组of = new Map<string, Set<string>>();
   for (const m of 组员) (在组of.get(m.projectId) ?? 在组of.set(m.projectId, new Set()).get(m.projectId)!).add(m.userId);
@@ -109,12 +110,12 @@ export async function 没算出来的提成(userId: string, 看得到提成: str
     { OR: [{ entCommission: { is: null } }, { entCommission: { is: { fixedAt: null } } }, ...(每人选口径开着() ? [] : [{ entCommission: { is: { fixedMode: "公式" } } }]), { commissionOfflineSettledAt: { not: null } }, { commissionOfflinePendingAt: { not: null } }, { result: "异常状态" }] },
   ];
   const 口 = await 开AI口(userId);
-  const 们 = (await 分段查(看得到提成, (段) => prisma.project.findMany({ where: 口.项目({ AND: [{ id: { in: 段 } }, ...范围] }),
+  const 们 = (await 分段查(看得到提成, (段) => 读项目("财务").project.findMany({ where: 口.项目({ AND: [{ id: { in: 段 } }, ...范围] }),
     select: { id: true, name: true, result: true, ownerId: true, customerId: true, pooledAt: true, settleCurrency: true, settleStatus: true, settleAmount: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, updatedAt: true, ...订单金额列of(结算开着()), members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, entCommission: { select: { basePrice: true, fixedMode: true } } },
   }))).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   if (!们.length) return null;
   const 开 = 结算开着();
-  const 我 = await defaultClient.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
+  const 我 = await 读人员("财务", "不限范围").user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
   const 问的人 = 我 ?? { id: userId, role: "" }, org = await 读组织();
   const 藏 = await 底价对我隐藏们(问的人, 们.map((p) => p.ownerId), org, 包库不限范围("财务")), 藏公式 = !一律看得到底价(问的人, org);
   const 按公式的 = new Set<string>();

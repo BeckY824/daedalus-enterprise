@@ -13,6 +13,7 @@
  *   - 合并确认框里「两个项目都未开票」那条自查照留（E-363 四①：勾了直接拦，没勾的照旧要自查）；老项目不批量补勾
  *   - AI 只能查（agent/query.ts 项目.已开票），不能代勾；导入不开这一列；不做批量勾
  */
+import { 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -154,7 +155,7 @@ async function 已开票最近记录(projectId: string): Promise<已开票记录
   if (!痕.length) return [];
   const ids = new Set<string>();
   for (const a of 痕) for (const x of [a.userId, ...已开票明细人(a.detail)]) if (x) ids.add(x);
-  const 名 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 看全部(() => 读人员("财务").user.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 叫 = (id: string | null) => (id ? 名.get(id) ?? null : null);
   return 痕.map((a) => {
     const { 文, 因 } = 已开票历史文(a, 叫);

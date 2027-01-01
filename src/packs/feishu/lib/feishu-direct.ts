@@ -8,6 +8,7 @@
  *   - 「写入前确认」开关（home-paste-confirm-first，与首页同一个）开着 = 不直写，认出唯一的也进待挑页，候选就是那一位。直读 读能力开关，不经授权层。
  * 功能开关沿用 feishu-inbound（入口）+ home-paste-direct-write（认客户里判）。不看日期。
  */
+import { 读人员, 读沟通原文 } from "@/lib/pack-read";
 import { 飞书记过话 } from "@/lib/enterprise/chat-segment";
 import { 重算未计入话 } from "@/packs/feishu/lib/feishu-short-raw"; import { 出总结, 带我方, 总结文of, 按总结文组, type 总结依赖, type 总结结果 } from "@/packs/feishu/lib/feishu-summary";
 import { 包库 } from "@/lib/pack-db";
@@ -259,14 +260,14 @@ export async function 处理入站消息(
         const 谁 = async (号: string) => {
           if (!号) return "对方";
           if (号 === 行.senderExternalId) return 我.name;
-          if (!配乙) return (await prisma.user.findFirst({ where: { feishuOpenId: 号 }, select: { name: true } }))?.name ?? "对方";
+          if (!配乙) return (await 读人员("飞书").user.findFirst({ where: { feishuOpenId: 号 }, select: { name: true } }))?.name ?? "对方";
           const 候 = await prisma.inboundCommunicationIngest.findMany({ where: { channel: "feishu", senderExternalId: 号, draftJson: { contains: `"${成员键}":` } }, orderBy: { receivedAt: "desc" }, take: 20, select: { draftJson: true } });
           for (const r of 候) {
             const 成员 = 读行成员id(r.draftJson);
             const 甲 = 读行甲号(r.draftJson);
             if (!成员 || !甲) continue;
             // 只采信甲号仍与该成员当前绑定一致的行（误绑改正后不把别人的话署成旧归属）；已停用但没解绑的照旧显示姓名
-            const u = await prisma.user.findUnique({ where: { id: 成员 }, select: { name: true, feishuOpenId: true } });
+            const u = await 读人员("飞书").user.findUnique({ where: { id: 成员 }, select: { name: true, feishuOpenId: true } });
             if (u?.name && u.feishuOpenId === 甲) return u.name;
           }
           return "对方";
@@ -429,7 +430,7 @@ export async function 处理入站消息(
             // 挂附件不看发不发卡：不发卡 / 发卡失败也照挂（221）
             {
               try {
-                const 内容 = (await prisma.followUp.findUnique({ where: { id: 成跟进id }, select: { content: true } }))?.content ?? (卡 as { content?: string }).content ?? "";
+                const 内容 = (await 读沟通原文("飞书").followUp.findUnique({ where: { id: 成跟进id }, select: { content: true } }))?.content ?? (卡 as { content?: string }).content ?? "";
                 const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
                 let 态 = 初始态({ 模式: "已写入", 客户名: 名?.客户名 ?? "该客户", ...(名?.项目名 ? { 项目: { 种: "单个" as const, 项目名: 名.项目名 } } : {}), 要点: String((卡 as { content?: string }).content ?? 内容), 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办, 另一位: !!出.分原, 写入内容: 内容 , 收: { 文: 取.text, 时: 行.receivedAt } });
                 if (没填) 态.没填 = 没填; if (填了) 态.已填话 = 填了;

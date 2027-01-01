@@ -1,4 +1,5 @@
 /** 订单取消 / 丢单后告诉该办的人（T-1432）：生产、发运先停；开票比留下的多告诉财务；要退的钱告诉负责人。通知只发站内（飞书单条推送不发） */
+import { 读项目 } from "@/lib/pack-read";
 import { 到卡, 提成落点 } from "@/lib/project/proof-card";
 import { 还没发出 } from "@/lib/project/finance-board/states";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -118,7 +119,7 @@ export async function 取消后对一下(projectId: string, 现在: Date = new D
   if (!财务板块开着()) return;
   try {
     await 看全部(async () => {
-      const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, deletedAt: true, result: true, exceptionCategoryId: true } });
+      const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, deletedAt: true, result: true, exceptionCategoryId: true } });
       const f = await prisma.entProjectFinance.findUnique({ where: { projectId }, select: { platformOrder: true, cancelStatus: true, cancelKeepAmount: true, cancelKeepCurrency: true, cancelAt: true } });
       if (!p || p.deletedAt || !已取消项目(p) || f?.cancelStatus !== "已核") return;
       if (f.cancelKeepAmount == null) { await 旧的标读(`cancel-invoice:${projectId}:`, [], 现在); await 旧的标读(`cancel-refund:${projectId}:`, [], 现在); return; }

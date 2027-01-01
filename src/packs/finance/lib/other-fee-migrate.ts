@@ -14,6 +14,7 @@
  * 输出只有条数和项目 id，没有名称、号码、金额明细。时间由调用方给（脚本用当下，用例用固定时钟）。
  * 撤回：按名单，只撤「值仍是写入时那一格」的项目；设置仍是写入后的原文才还原；字段上没剩值才删。
  */
+import { 读人员 } from "@/lib/pack-read";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
@@ -155,7 +156,7 @@ async function 迁其他费用内(o: 迁移选项): Promise<迁移结果> {
     if (!角色.length) 原因.push("可填角色必选至少一个");
     else if (角色.some((k) => !可填角色键们.includes(k) || 费用不可填角色.includes(k))) 原因.push("可填角色里有认不出或只读的角色（管理员、销售教练不能填费用）");
   }
-  if (!(await prisma.user.findUnique({ where: { id: o.操作人.id }, select: { id: true } }))) 原因.push("操作人不在库里");
+  if (!(await 读人员("财务").user.findUnique({ where: { id: o.操作人.id }, select: { id: true } }))) 原因.push("操作人不在库里");
   if (原因.length) return { 状态: "停", 原因, 数 };
   if (数.项目数 === 0) return { 状态: "已写", 数, 写了: 0, 名单路径: null, 可填角色: 角色 };
 

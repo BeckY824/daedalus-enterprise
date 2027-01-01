@@ -4,6 +4,7 @@
  * 不列：经导入进订单的单（不计提成）、线下已发过提成和提成待判定的单——叫人撤销重确认也固定不了。
  * 同一套名单和原因，改完提成公式也用（T-1517，某人没固定）：只看这个人当负责人的单。
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
@@ -41,7 +42,7 @@ export const 缺汇率话 = "缺结算币种的赢单日汇率，请到项目页
 /** 照现在的数重确认就能固定（和确认结算同一个算固定）才叫人撤销确认；否则写卡在哪。只看得到 = 按看的人遮，同确认结算 */
 async function 那句(开头: string, projectId: string, 管理员: boolean, 只看得到: ReadonlySet<string> | undefined): Promise<string> {
   return 看全部(async () => {
-    const p = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { id: true, result: true, ownerId: true, currency: true, settleCurrency: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
+    const p = await 读项目("财务").project.findUniqueOrThrow({ where: { id: projectId }, select: { id: true, result: true, ownerId: true, currency: true, settleCurrency: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
     const 汇率错 = await 确认汇率门(prisma, p.id, p.settleCurrency);
     if (汇率错) return 开头 + 缺汇率话;
     const r = await 算固定(包库("财务"), p.id, undefined, undefined, undefined, true);
@@ -94,13 +95,13 @@ async function 摆名单(me: Parameters<typeof 是系统管理员>[0], 单: { id
 /** null = 没有要列的（财务管理关着也不列；「每人选结算口径」开没开都列） */
 export async function 导入后没固定(me: Parameters<typeof 是系统管理员>[0]): Promise<没固定名单 | null> {
   if (!结算开着()) return null;
-  const 单 = await 分段查(await 导入改过的(), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...没固定条件 }, select: 选列 }));
+  const 单 = await 分段查(await 导入改过的(), (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 }, ...没固定条件 }, select: 选列 }));
   return 摆名单(me, 单, 开头话);
 }
 
 /** 这个人当负责人（提成公式只管他名下）还没固定的单；一单一行，多人分成不重复数。谁能调由入口判 */
 export async function 某人没固定(me: Parameters<typeof 是系统管理员>[0], userId: string): Promise<没固定名单 | null> {
   if (!结算开着()) return null;
-  const 单 = await prisma.project.findMany({ where: { ownerId: userId, ...没固定条件, AND: [没固定条件.AND, 项目不在公海].flat() as Prisma.ProjectWhereInput[] }, select: 选列 });
+  const 单 = await 读项目("财务").project.findMany({ where: { ownerId: userId, ...没固定条件, AND: [没固定条件.AND, 项目不在公海].flat() as Prisma.ProjectWhereInput[] }, select: 选列 });
   return 摆名单(me, 单, "", 一人最多列);
 }

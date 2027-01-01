@@ -2,6 +2,7 @@
  * 批量「开通前已发货」页（T-1056）可点的单：订单阶段、无结局、停在生产备货 / 物流运输、老单、没标过、没有在走的发货单。
  * 谁看得到和 开通前已发货 同一套：自己负责的；系统管理员另看负责人已停用的。只取名字，金额、合同在查库那一步就不取
  */
+import { 读人员, 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
@@ -20,9 +21,9 @@ export type 可点的单 = { id: string; 项目: string; 客户: string | null; 
 export async function 开通前可点的单(me: 谁, org: 组织 | null): Promise<可点的单[]> {
   if (!财务板块开着()) return [];
   const 管 = !!org && 是系统管理员(me, org);
-  const 停用 = new Map(管 ? (await prisma.user.findMany({ where: { active: false }, select: { id: true, name: true } })).map((u) => [u.id, u.name]) : []);
+  const 停用 = new Map(管 ? (await 读人员("财务").user.findMany({ where: { active: false }, select: { id: true, name: true } })).map((u) => [u.id, u.name]) : []);
   const 人们 = [me.id, ...停用.keys()];
-  const 行们 = await 看全部(() => 分段查(人们, (段) => prisma.project.findMany({ where: { ownerId: { in: 段 }, deletedAt: null, phase: "订单", result: null, node: { in: ["生产备货", "物流运输"] }, ...项目不在公海 },
+  const 行们 = await 看全部(() => 分段查(人们, (段) => 读项目("财务").project.findMany({ where: { ownerId: { in: 段 }, deletedAt: null, phase: "订单", result: null, node: { in: ["生产备货", "物流运输"] }, ...项目不在公海 },
     select: { id: true, name: true, node: true, ownerId: true, customerId: true, customer: { select: { name: true } } },
   })));
   // 停用的人多时分段读，读完再排

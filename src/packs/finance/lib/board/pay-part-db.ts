@@ -2,6 +2,7 @@
  * 老单启用后又加了新的：每笔回款收的是「原来的」还是「新加的」（EntProjectPayment.part，空 = 原来的）。
  * 总开关关着、新单、没加过钱的老单：这里一律回 null，登记回款和以前一样、part 不写。
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 权限组织, type 组织 } from "@/lib/enterprise/org";
 import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
@@ -51,7 +52,7 @@ export async function 读回款归份(me: 谁, projectId: string): Promise<归�
   if (!老) return null;
   const org = await 权限组织();
   if (改不了的话(await 字段权限of(me.id), ["商机金额"])) return null;
-  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId } }));
+  const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId } }));
   if (!p || p.deletedAt || !(await 能记(包库("财务"), me, org, p))) return null;
   const 选法 = await 归份选法of(包库("财务"), projectId, 老);
   if (!选法) return null;

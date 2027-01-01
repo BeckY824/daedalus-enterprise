@@ -1,3 +1,4 @@
+import { 读沟通原文 } from "@/lib/pack-read";
 import { 选定后 } from "@/packs/feishu/lib/feishu-two-customers"; import { createHash } from "node:crypto";
 import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 /**
@@ -325,7 +326,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       // 补写（上次部分失败后再点）：已写的卡里有 add_plan，不知道它是写了项目还是客户计划，保守当作已占，这次的 add_plan 退回写客户计划
       if (态.待办卡.some((c, 序) => c.kind === "add_plan" && 已写.includes(String(序)))) 同批已占客户.push(行.customerId!);
       // T-1360：待办出自哪条沟通，那条记在哪个项目上就带哪个（项目下一步的落点照旧按卡上的 projectId）
-      const 来源 = 行.followUpId ? await prisma.followUp.findUnique({ where: { id: 行.followUpId }, select: { afterSale: true, projectNode: { select: { projectId: true } } } }) : null, 来源项目 = 来源?.projectNode?.projectId;
+      const 来源 = 行.followUpId ? await 读沟通原文("飞书").followUp.findUnique({ where: { id: 行.followUpId }, select: { afterSale: true, projectNode: { select: { projectId: true } } } }) : null, 来源项目 = 来源?.projectNode?.projectId;
       let 成 = 0;
       const 败: string[] = [];
       const 同批多张 = 能记数(态.待办卡) > 1;
@@ -470,7 +471,7 @@ async function 更新(入站id: string, 态: 卡片态, 行: 抢到["行"], 我:
   let 新内容 = 态.写入内容;
   if (计.要重出) {
     // 出要点之前先读一次：正文必须还是我们写进去的那份，并记下当时的 updatedAt 当「版本」，写的时候再核
-    const 始 = await prisma.followUp.findUnique({ where: { id: 行.followUpId! } });
+    const 始 = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 行.followUpId! } });
     if (!始 || 始.deletedAt || 始.content !== 态.写入内容) return { 变: 已变动话 };
     const 版本 = 始.updatedAt.toISOString();
     // 先出要点：AI 没跑成就什么都不改
@@ -487,13 +488,13 @@ async function 更新(入站id: string, 态: 卡片态, 行: 抢到["行"], 我:
     if (!要点) return { 败: "AI 这次没跑成，什么都没改；稍后再点一次" };
     // 写前再核：锁还在我手里、正文还是原来那份（AI 出要点期间有人改了就不盖）
     if (!(await 还持锁(入站id, 忙主))) return { 丢锁: true };
-    const 现 = await prisma.followUp.findUnique({ where: { id: 行.followUpId! } });
+    const 现 = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 行.followUpId! } });
     if (!现 || 现.deletedAt || 现.content !== 态.写入内容) return { 变: "AI 出要点期间这条跟进被改过，没有覆盖，附件也没动" };
     if (现.updatedAt.toISOString() !== 版本) return { 败: "这条跟进刚刚又变过，没有覆盖，什么都没改；请再点一次" };
     const 拒 = await (依赖.改内容 ?? 真改内容)(我, 行.followUpId!, 要点, 版本);
     if (拒) return { 败: 拒 };
     新要点 = 要点;
-    新内容 = (await prisma.followUp.findUnique({ where: { id: 行.followUpId! }, select: { content: true } }))?.content ?? 要点;
+    新内容 = (await 读沟通原文("飞书").followUp.findUnique({ where: { id: 行.followUpId! }, select: { content: true } }))?.content ?? 要点;
   }
   if (计.去附件们.length && !(await 还持锁(入站id, 忙主))) return { 丢锁: true };
   const 删败: string[] = [];
@@ -518,7 +519,7 @@ async function 更新(入站id: string, 态: 卡片态, 行: 抢到["行"], 我:
 
 /** 写成之后的刷新（revalidatePath）失败不算失败：库里已经是新内容就当成功 */
 export async function 真改内容(我: SessionUser, 跟进id: string, 新内容: string, 版本?: string): Promise<string | null> {
-  const f = await prisma.followUp.findUnique({ where: { id: 跟进id } });
+  const f = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 跟进id } });
   if (!f || f.deletedAt) return 已变动话;
   const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
   const r = await saveFollowUp({
@@ -527,7 +528,7 @@ export async function 真改内容(我: SessionUser, 跟进id: string, 新内容
     版本: 版本 ?? f.updatedAt.toISOString(),
   } as never).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "没改成" }));
   if (r.ok) return null;
-  const 后 = await prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true } });
+  const 后 = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 跟进id }, select: { content: true } });
   if (后?.content === 新内容 && f.content !== 新内容) return null; // 已经写进去了，只是写后的刷新没跑成
   return String((r as { error?: string }).error ?? "没改成");
 }
@@ -551,7 +552,7 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
   const 后 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id } });
   const 跟进id = 后?.followUpId;
   if (!跟进id) return { 败: "写入没有成功" };
-  const f = await prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true } });
+  const f = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 跟进id }, select: { content: true } });
   const 键们 = 项们of(态).map((x) => x.键);
   const 勾 = 展开勾(态, 点.表单 ? 读表单勾选(点.表单, 键们) : new Set(态.勾));
   const 分 = await 选定后(入站id, 后?.customerId ?? 客户id, 态.待办卡), 基: 卡片态 = {
@@ -579,7 +580,7 @@ export const 去项目 = (态: 卡片态): 卡片态 => {
 };
 
 export async function 记到哪个项目(跟进id: string): Promise<string | null> {
-  const 链 = await prisma.followUpProject.findUnique({ where: { followUpId: 跟进id }, select: { project: { select: { name: true } } } });
+  const 链 = await 读沟通原文("飞书").followUpProject.findUnique({ where: { followUpId: 跟进id }, select: { project: { select: { name: true } } } });
   return 链?.project?.name ?? null;
 }
 

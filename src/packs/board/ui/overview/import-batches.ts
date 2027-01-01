@@ -1,3 +1,4 @@
+import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 不进统计, 并条件 } from "@/lib/project/system-created";
 import { 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project/import-batch";
@@ -10,7 +11,7 @@ const prisma = 包库("看板");
  * 962 条补建那批（x147-）推进出去的项目照列（推进后照常算，只是不算新建）
  */
 export async function 导入批次们(): Promise<string[]> {
-  const gs = await prisma.project.groupBy({ by: ["importBatch"], where: 并条件({ importBatch: { not: null } }, 不进统计) });
+  const gs = await 读项目("看板").project.groupBy({ by: ["importBatch"], where: 并条件({ importBatch: { not: null } }, 不进统计) });
   return gs.map((g) => g.importBatch).filter((b): b is string => !!b).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
 }
 

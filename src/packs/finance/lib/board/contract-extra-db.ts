@@ -3,6 +3,7 @@
  * 无定金、订单确认认项目负责人（和系统管理员）；退回、请重传认财务。总开关关着读法回 null、动作全拒。
  * 页面看到的订单数（版）跟库里对不上就拒，别人改过的不盖。
  */
+import { 读附件 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -104,7 +105,7 @@ export async function 读合同补充卡(me: 谁, projectId: string): Promise<�
   if (!财 && !主) return null;
   const f = await 读订单(prisma, p.id);
   const 有 = await 有合同(prisma, p);
-  const 件们 = (await 看全部(() => prisma.attachment.findMany({ where: 件条件(p.id), orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 3, select: { name: true } }))).map((a) => a.name);
+  const 件们 = (await 看全部(() => 读附件("财务").attachment.findMany({ where: 件条件(p.id), orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 3, select: { name: true } }))).map((a) => a.name);
   const 画订单 = !有 && !f?.platformOrder;
   const 已确认 = !!f?.orderConfirmAt && f.orderAmount != null;
   const 币 = f?.orderCurrency || p.currency;
@@ -117,7 +118,7 @@ export async function 读合同补充卡(me: 谁, projectId: string): Promise<�
   const 能退回 = 财 && 已确认;
   const 重传 = await 原因于(p.id, "contract-reupload");
   // 请重传以后又传过合同件 = 办过了，不再挂着
-  const 传过了 = !!重传 && (await 看全部(() => prisma.attachment.count({ where: { projectId: p.id, tag: "合同", createdAt: { gt: 重传.at } } }))) > 0;
+  const 传过了 = !!重传 && (await 看全部(() => 读附件("财务").attachment.count({ where: { projectId: p.id, tag: "合同", createdAt: { gt: 重传.at } } }))) > 0;
   const 退回 = 画订单 && !已确认 && f?.orderAmount != null ? await 原因于(p.id, "order-confirm-return", "order-confirm") : null;
   // 名单外的系统管理员虽能代办财务的事，「已退回」那行不多给
   const 看退回 = 财 && 在财务名单(me.id, org);

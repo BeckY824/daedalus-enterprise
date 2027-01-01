@@ -1,3 +1,4 @@
+import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 北京今天零点 } from "@/lib/roster-week";
@@ -34,18 +35,18 @@ async function 内(只看: string | readonly string[] | undefined, 我: 谁, now
   const 人 = 范围 ? new Set(范围) : null;
   // 「我的」视角（只看 = 单个 id 且就是我）不含公海客户的项目（P-看-03，同日程页与红数）；团队 / 所选成员照旧保留并打码
   const 只有我 = !!范围 && 范围.length === 1 && 范围[0] === 我.id;
-  const 轻 = (await prisma.project.findMany({ where: { ...进行中有下一步, deletedAt: null, nextStepAt: { lt: 北京今天零点(now) } }, select: { id: true, nextStepAt: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } } }))
+  const 轻 = (await 读项目("看板").project.findMany({ where: { ...进行中有下一步, deletedAt: null, nextStepAt: { lt: 北京今天零点(now) } }, select: { id: true, nextStepAt: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } } }))
     .filter((r) => !人 || 人.has(r.ownerId))
     .filter((r) => !只有我 || !r.customer.pool)
     .sort((x, y) => (y.nextStepAt!.getTime() - x.nextStepAt!.getTime()) || (x.id < y.id ? 1 : x.id > y.id ? -1 : 0));
   const 总数 = 轻.length;
   const 选 = 轻.slice(0, 复盘项目下一步上限).map((r) => r.id);
   const 详情选 = { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } } as const;
-  const 详 = new Map((await 分段查(选, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 详情选 }))).map((r) => [r.id, r]));
+  const 详 = new Map((await 分段查(选, (段) => 读项目("看板").project.findMany({ where: { id: { in: 段 } }, select: 详情选 }))).map((r) => [r.id, r]));
   // 轻取与取详情之间项目被删：详情缺的行直接不出现
   const rows = 选.flatMap((id) => { const d = 详.get(id); return d ? [d] : []; });
   const ids = rows.map((r) => r.id);
-  const 名 = new Map((await 分段查([...new Set(rows.map((r) => r.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 分段查([...new Set(rows.map((r) => r.ownerId))], (段) => 读人员("看板").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const [进不了, 链] = ids.length ? await Promise.all([市场进不了详情的(我.id, ids), 项目链接们(我, ids)]) : [new Set<string>(), new Map<string, string>()];
   return {
     总数,

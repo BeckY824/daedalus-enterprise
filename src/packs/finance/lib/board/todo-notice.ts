@@ -1,4 +1,5 @@
 /** 到账、结算、取消三类财务待办的消息（T-1237）：只发站内；收件 = 能办财务 + 看得到这单，动手的人自己不收。办没办由 notice-live 现读 */
+import { 读项目 } from "@/lib/pack-read";
 import type { 查库 } from "@/packs/finance/lib/board/cancel-pending";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -74,7 +75,7 @@ export async function 节点财务待办(tx: 查库, projectId: string, 从: { r
 export async function 结算对一下(projectId: string): Promise<void> {
   if (!财务板块开着()) return;
   try {
-    const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { settleStatus: true } }));
+    const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId }, select: { settleStatus: true } }));
     const 头 = `settle-todo:${projectId}:`;
     if (p?.settleStatus === "已确认") await 标这些已读({ 前缀: [头] });
     else await prisma.entNotice.updateMany({ where: { dedupeKey: { startsWith: 头 }, readAt: { not: null } }, data: { readAt: null } });

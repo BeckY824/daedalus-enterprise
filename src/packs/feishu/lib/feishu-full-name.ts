@@ -3,6 +3,7 @@
  * 条件：纯文字（不是聊天包 / 文件，也没有带时间行的粘贴聊天）；看得到的全部客户里（含同事、公海），原文点到的全名（长名吞掉短名）只有一位，
  * 这位本人负责、不在公海、名字三个字以上且是强依据名；再过 直写总闸（确认）。任一条不满足原样返回。
  */
+import { 读客户 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Proposal } from "@/lib/agent/proposals";
@@ -22,7 +23,7 @@ async function 点到的唯一全名(我id: string, 原文: string) {
   const 中: { id: string; 名: string; 键: string }[] = [];
   let 游标: string | undefined;
   for (let i = 0; i < 最多页; i++) {
-    const 批 = await prisma.customer.findMany({ where: { deletedAt: null }, select: { id: true, name: true, shortName: true }, orderBy: { id: "asc" }, take: 页, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
+    const 批 = await 读客户("飞书").customer.findMany({ where: { deletedAt: null }, select: { id: true, name: true, shortName: true }, orderBy: { id: "asc" }, take: 页, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
     for (const c of 批) for (const 名 of [c.name, c.shortName ?? ""]) {
       const 键 = 宽松键(名);
       if ([...键].length >= 2 && 文键.includes(键)) 中.push({ id: c.id, 名: c.name, 键 });
@@ -45,12 +46,12 @@ export async function 认全名(入: { 判: 认客户结果; 出: { 卡们: Prop
   try {
     const 中 = await 点到的唯一全名(我.id, 文);
     if (!中) return 判;
-    const c = await prisma.customer.findFirst({ where: { id: 中.id, salesOwnerId: 我.id, deletedAt: null }, select: { id: true, name: true, shortName: true, customerNo: true } });
+    const c = await 读客户("飞书").customer.findFirst({ where: { id: 中.id, salesOwnerId: 我.id, deletedAt: null }, select: { id: true, name: true, shortName: true, customerNo: true } });
     if (!c || [...宽松键(c.name)].length < 3 || !原话里的强依据名(文, c, []).includes(c.name)) return 判;
     if ((await 在公海的客户们([c.id])).has(c.id)) return 判;
     // 模型给了另一位查得到的客户：不改判，出选人卡，两位都列上
     const 跟进们 = 出.卡们.filter((x) => x.kind === "add_followup");
-    const 另 = await 分段查(跟进们.map((x) => x.customerId).filter((id) => id !== c.id), (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }));
+    const 另 = await 分段查(跟进们.map((x) => x.customerId).filter((id) => id !== c.id), (段) => 读客户("飞书").customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }));
     if (另.length) return { 状态: "多候选", 候选: [...new Set([...另.map((x) => x.id), c.id, ...(判.状态 === "多候选" ? 判.候选 : [])])].slice(0, 5) };
     const 闸 = await 直写总闸({ 我, 客户id: c.id, 来源: { 种: "文本", 原文: 文 }, 确认: true });
     if (!闸.过) return 判;

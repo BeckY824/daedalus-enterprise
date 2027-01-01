@@ -1,4 +1,5 @@
 /** 财务提醒共用：项目还催不催（丢单、取消、退回商机的停）。发提醒的钟和铃铛「要处理」同一个判断 */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 发货停了 } from "@/packs/finance/lib/board/shipment-gate";
@@ -24,7 +25,7 @@ export function 停了(p: 项目, f: 钱行 | undefined): boolean {
 export async function 在走的项目(全: readonly string[]): Promise<Map<string, 项目>> {
   const ids = [...new Set(全)];
   const [项目们, 钱们] = await Promise.all([
-    分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
+    分段查(ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
     分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 } } })),
   ]);
   return new Map(项目们.filter((p) => { const f = 钱们.find((x) => x.projectId === p.id); return !f?.cancelStatus && !停了(p, f) && !发货停了(p); }).map((p) => [p.id, p]));

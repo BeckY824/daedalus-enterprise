@@ -2,6 +2,7 @@
  * 财务在批次页办平台单（T-1282）：批次页把全部平台单列给财务，看不看得到项目都要办得完。
  * 页面传来的项目号不直接信，先在库里认过才放进 按单办多。服务端专用
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -20,7 +21,7 @@ const prisma = 包库("财务");
  */
 async function 认单(项目们: readonly string[]) {
   const 要 = [...new Set(项目们)];
-  const 看得到 = new Set((await 分段查(要, (s) => 照限定(() => prisma.project.findMany({ where: { id: { in: s }, deletedAt: null }, select: { id: true } })))).map((p) => p.id));
+  const 看得到 = new Set((await 分段查(要, (s) => 照限定(() => 读项目("财务").project.findMany({ where: { id: { in: s }, deletedAt: null }, select: { id: true } })))).map((p) => p.id));
   const 余 = 要.filter((id) => !看得到.has(id));
   if (!余.length) return;
   const 单们 = await 分段查(余, (s) => 看全部(() => prisma.entProjectFinance.findMany({ where: { projectId: { in: s }, platformOrder: true, project: { deletedAt: null } }, select: { projectId: true, platformAt: true, project: { select: { pooledAt: true } } } })));

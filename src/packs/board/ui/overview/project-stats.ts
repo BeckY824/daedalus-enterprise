@@ -1,3 +1,4 @@
+import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
 import { 包库 } from "@/lib/pack-db";
 import { 成员选项 } from "@/lib/utils";
@@ -284,7 +285,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     }
     return [...出.values()];
   };
-  const 数结了 = (where: Prisma.ProjectWhereInput) => prisma.project.groupBy({ by: ["phase", "node", "result"], where, _count: { _all: true } });
+  const 数结了 = (where: Prisma.ProjectWhereInput) => 读项目("看板").project.groupBy({ by: ["phase", "node", "result"], where, _count: { _all: true } });
   const 不在公海条件 = 并条件(范围, 项目不在公海);
   const 在公海条件 = 并条件(范围, 项目在公海);
   // 线索瀑布：有结局的一组（流失怎么拆见 流失去向们）
@@ -293,7 +294,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
   // 后售培育拆行（后售行名）：四组要拆的（不在公海、在公海、结了、领走的历史）只多一句——范围 ∪ 领走的历史 里落在 后售那片 的项目，
   // 取回来按同样的五组、同样的键在内存里分组（后售分组），拆后售 从原组里减掉。后售那片只在线索 · 潜客培育这一格、客户名下有交付结清的，条数小；
   // 不按行查库，也不把五句分组数各套一遍（8.5 万客户量级上五句要多 40 ms，一句约 10 ms，tests/perf-85k-data-page.test.ts）
-  const 后售那些 = 后售那片().then((后) => prisma.project.findMany({
+  const 后售那些 = 后售那片().then((后) => 读项目("看板").project.findMany({
     where: 并条件({ OR: [范围, 领走的历史条件] }, 后),
     select: { id: true, phase: true, node: true, result: true, currency: true, ownerId: true, amount: true, contractAmount: true, contractCurrency: true, ...(开 ? 结算金额列 : {}), pooledAt: true, source: true },
   })).then(async (行们0) => {
@@ -309,7 +310,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     数结了(结了条件),
     // 遮住金额的项目不进外币数、待核数：数变不变就能看出它的结算币种、确认没有
     // 外币：在跟的、不是本位币、金额大于 0 的个数（分组的金额是合计，看不出哪几个是 0，单数）
-    prisma.project.count({ where: 并条件(在跟条件, 展示外币条件(本位币, 开, 合同开), { NOT: 无合同单条件of(开) }, ...(遮条 ? [{ NOT: 遮条 }] : [])) })
+    读项目("看板").project.count({ where: 并条件(在跟条件, 展示外币条件(本位币, 开, 合同开), { NOT: 无合同单条件of(开) }, ...(遮条 ? [{ NOT: 遮条 }] : [])) })
       .then(async (n) => (合同开 ? n + await 带合同行的外币个数(prisma, 并条件(在跟条件, ...(遮条 ? [{ NOT: 遮条 }] : [])), 本位币, 开) : n)),
     数组(领走的历史条件),
     后售那些,
@@ -348,7 +349,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
   // 待认领不算在这个人头上（算持有同口径），单列「待认领」；只有没排掉时才有，历史分析领走的那批本来就不是补建批次
   const 待认领组 = 数据页按人排待认领
     ? []
-    : await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 并条件(在跟条件, 待认领条件()), _count: { _all: true } });
+    : await 读项目("看板").project.groupBy({ by: ["ownerId", "phase"], where: 并条件(在跟条件, 待认领条件()), _count: { _all: true } });
   const 待 = new Map(待认领组.map((g) => [`${g.ownerId}|${g.phase}`, g._count._all]));
   for (const g of 待认领组) if (g.ownerId && !人.has(g.ownerId)) 人.set(g.ownerId, { id: g.ownerId, name: "", 线索: 0, 商机: 0, 订单: 0, 商机金额: 0, 订单金额: 0, 待认领: 0 });
   for (const g of 待认领组) if (g.ownerId) 人.get(g.ownerId)!.待认领 += g._count._all;
@@ -515,12 +516,12 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
   const 签 = 签约取数(只看 !== undefined);
   const 新条件 = 并条件({ createdAt: 段, ...负责, ...不算补建 }, 批, 起算);
   const [新全, 转商机们, 转订单们, 结原, 后售的, 流失] = await Promise.all([
-    prisma.project.findMany({
+    读项目("看板").project.findMany({
       where: 新条件,
       select: { id: true, ownerId: true, createdAt: true, phase: true, node: true, result: true, pooledAt: true },
     }),
     // 历史分析回填约定不写节点变更；万一写了（留痕人 = 历史分析留痕人）、或项目是历史分析的，都不算转商机 / 转订单（system-created.ts）
-    prisma.projectNodeLog.findMany({
+    读项目("看板").projectNodeLog.findMany({
       where: {
         kind: "node", fromPhase: "线索", toPhase: "商机", at: 段,
         userId: 留痕不算历史分析.userId,
@@ -539,9 +540,9 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
       orderBy: { at: "asc" },
     }).then((rs) => rs.map(按签约日落)).then((rs) => 并入老订单(rs, from, to, 并条件(签.没删, 签约谁, 批, 起算), 签.库)), // 193：老订单补了签约日期也进转订单
     // 结局按 closedAt 落段：历史分析回填的 closedAt 是当年的时间，不算（不然 2022–25 年各月凭空多出流失、丢单）
-    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批, 起算), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列of(开) } }).then((rs) => 换合同合计(rs)), // T-1034：多合同开着取合同合计（一句，不逐行）；关着原样
+    读项目("看板").project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批, 起算), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列of(开) } }).then((rs) => 换合同合计(rs)), // T-1034：多合同开着取合同合计（一句，不逐行）；关着原样
     // 线索瀑布的后售培育那行（后售行名）：这一段新建的里落在 后售那片 的（线索 · 潜客培育这一格、有没有结局都算，同 项目现在），条件版一句取 id、不按行查
-    后售那片().then((后) => prisma.project.findMany({ where: 并条件(新条件, 后), select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
+    后售那片().then((后) => 读项目("看板").project.findMany({ where: 并条件(新条件, 后), select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
     // 线索瀑布的流失拆项目合并 / 重复线索 / 判无效（P-界面-66，同 项目现在）
     流失去向们(新条件),
   ]);
@@ -588,7 +589,7 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
 
 /** 填上名字；同名的带上邮箱分开，人已经删了的写「已不在的成员」 */
 async function 起名<T extends { id: string; name: string }>(人: Map<string, T>): Promise<T[]> {
-  const users = await prisma.user.findMany({ where: { id: { in: [...人.keys()] } }, select: { id: true, name: true, email: true } });
+  const users = await 读人员("看板").user.findMany({ where: { id: { in: [...人.keys()] } }, select: { id: true, name: true, email: true } });
   const 标签 = new Map(成员选项(users).map((o) => [o.value, o.label]));
   return [...人.values()].map((r) => ({ ...r, name: 标签.get(r.id) ?? "已不在的成员" }));
 }

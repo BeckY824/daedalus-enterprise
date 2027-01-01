@@ -3,6 +3,7 @@
  * 算钱全走 money.ts。总开关关着每个入口第一句就返回，一次库都不查。
  * 系统带出来的写（调平、冲抵、事件）跟在已经判过权限的动作后面：能办财务的人走 按身份写，其余走他自己平时的写权限。
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 到卡, 付款阶段落点 } from "@/lib/project/proof-card";
 import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { 查完再写 } from "@/lib/check-then-write";
@@ -165,7 +166,7 @@ async function 不连累<T>(fn: () => Promise<T>, 出错了?: () => Promise<void
 /** 减款撤掉 / 改小时调平出错、各段又没记减款前的数：下次重算不知道要加回，请财务核对（T-1112） */
 async function 调平没成待核(projectId: string): Promise<void> {
   if (await prisma.entPaymentStage.count({ where: { projectId, preCutAmount: { not: null } } })) return;
-  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true } });
+  const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { name: true } });
   await notify(await 财务收件(await 权限组织(), await 财务收件人们(包库("财务")), projectId), { kind: "财务待办", title: `项目「${p?.name ?? ""}」付款阶段没调好`, body: "减款撤掉或改小后，付款阶段没有跟着调好，系统不会自己补。请财务核对各段金额和「发货前要收」。", link: 到卡(projectId, 付款阶段落点) });
 }
 
@@ -445,7 +446,7 @@ export async function 带验收事件<T>(projectId: string, 时刻: Date, 写: (
 /** 项目上的签约日期写过以后调；没填就什么都不做 */
 export async function 记签约事件(me: 谁, projectId: string): Promise<void> {
   if (!财务板块开着()) return;
-  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { signDate: true } });
+  const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { signDate: true } });
   if (p?.signDate) await 记阶段事件(me, projectId, "签约", p.signDate);
 }
 
@@ -464,7 +465,7 @@ const 钱话 = (n: number, 币: string) => `${元(n).toLocaleString("zh-CN", { m
 /** 段名是页面默认填的打码名时认回原名（T-1099） */
 async function 认段名(projectId: string, 行们: readonly 阶段输入[]): Promise<{ ok: true; 行们: readonly 阶段输入[] } | 错> {
   const 认 = await 看全部(async () => {
-    const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
+    const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, select: { customerId: true } });
     if (!p) return null; // 项目没了：后面照常拒
     const 旧 = await prisma.entPaymentStage.findMany({ where: { projectId }, select: { name: true } });
     return 认回打码名(prisma as unknown as 名字读, p.customerId, 旧.map((s) => s.name), 行们.map((x) => x.name ?? ""));

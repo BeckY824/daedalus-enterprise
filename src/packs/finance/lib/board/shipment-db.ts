@@ -3,6 +3,7 @@
  * 项目上的备货状态、物流状态、物流单号跟着这里走。给生产、发运的通知只写客户名，不带金额、欠款、原因、合同、项目名。
  * 改发货单一律走 shipment-write.ts 改单（按 states.ts 发货表）。总开关关着：一次不查、一次不写
  */
+import { 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { createHash } from "node:crypto";
@@ -57,7 +58,7 @@ const 拒 = (error: string): 错 => ({ ok: false, error });
 export type 发货操作人 = 谁 & { name: string };
 type 事务 = 包库型<"财务">;
 
-const 读项目 = (id: unknown) => 看全部(() => prisma.project.findFirst({ where: { id: String(id ?? ""), deletedAt: null }, select: 项目列 }));
+const 读项目 = (id: unknown) => 看全部(() => 读项目表("财务").project.findFirst({ where: { id: String(id ?? ""), deletedAt: null }, select: 项目列 }));
 const 读单 = (id: unknown) => 看全部(() => prisma.entShipment.findUnique({ where: { id: String(id ?? "") } }));
 const 是负责人 = (me: 谁, p: 项目) => p.ownerId === me.id && !p.pooledAt;
 const 走着 = { notIn: ["已取消", "已签收"] };
@@ -81,7 +82,7 @@ async function 负责人开头(me: 发货操作人, projectId: unknown) {
 async function 认收货人<T extends { receiverName: string }>(projectId: string, 值: T): Promise<{ ok: true; 值: T } | 错> {
   const 认 = await 看全部(async () => {
     const 旧 = await prisma.entShipment.findMany({ where: { projectId }, select: { receiverName: true } });
-    const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
+    const p = await 读项目表("财务").project.findUnique({ where: { id: projectId }, select: { customerId: true } });
     return 认回打码名(prisma as unknown as 名字读, p!.customerId, 旧.map((x) => x.receiverName), [值.receiverName]);
   });
   return 认.ok ? { ok: true, 值: { ...值, receiverName: 认.值[0] } } : 拒(认.error);
@@ -448,7 +449,7 @@ export async function 放行发货(me: 发货操作人, shipmentId: string, x: �
     if (!(n > 0 && n <= 1e12)) return 拒("写欠多少");
     if (!是币种(x.owedCurrency)) return 拒("币种不认得");
     if (!日) return 拒("写哪天付");
-    if (!(await prisma.user.count({ where: { id: 追, active: true } }))) return 拒("追款人不在了，换一位");
+    if (!(await 读人员("财务").user.count({ where: { id: 追, active: true } }))) return 拒("追款人不在了，换一位");
     欠 = { owedAmount: n, owedCurrency: x.owedCurrency as string, promisedPayAt: 日, chasedById: 追 };
   }
   if (x.version !== 内容版本(单)) return 拒(发货话.内容改过);
@@ -508,7 +509,7 @@ export async function 开通前已发货(me: 发货操作人, projectId: string,
   const p = await 读项目(projectId);
   if (!p) return 拒(发货话.只负责人);
   const 代 = !是负责人(me, p);
-  if (代 && !(org && 是系统管理员(me, org) && !(await prisma.user.count({ where: { id: p.ownerId, active: true } })))) return 拒(发货话.只负责人);
+  if (代 && !(org && 是系统管理员(me, org) && !(await 读人员("财务").user.count({ where: { id: p.ownerId, active: true } })))) return 拒(发货话.只负责人);
   const 节 = p.node;
   if (p.phase !== "订单" || p.result || !["生产备货", "物流运输"].includes(节) || !(await 老单吗(p.id))) return 拒(发货话.只老单);
   const 日 = 字(大概日期, 10) ? 时间(大概日期) : null;

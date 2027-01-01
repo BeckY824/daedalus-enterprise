@@ -2,6 +2,7 @@
  * 改合同（T-1056 方案二之 4）：发起 → 财务审 → 上传签好件生效。服务端专用，权限在这里判。
  * 状态只按 states.ts 的 变更走向 走，写库一律 updateMany 带原状态：改到 0 行 = 别人先点了。等审时合同行不动，金额照旧用原来的。
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 变更卡落点 } from "@/lib/project/contract-card";
 import { 到卡 } from "@/lib/project/proof-card";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
@@ -68,7 +69,7 @@ export const 是负责人 = (me: 合同操作人, p: 项目, org: 组织) => me.
 export const 能发起 = (me: 合同操作人, p: 项目, org: 组织) => 能看合同(me, org, 看项目(p)) && (是负责人(me, p, org) || 能办("财务", me, org) || 是系统管理员(me, org));
 async function 写新表<T>(me: 合同操作人, org: 组织, 项目id: string | null | undefined, fn: () => Promise<T>): Promise<T> {
   // 项目不在了的不包：里面自己回大白话，一行不写
-  const 在 = 项目id && 能办("财务", me, org) && (await prisma.project.findFirst({ where: { id: 项目id, deletedAt: null }, select: { id: true } }));
+  const 在 = 项目id && 能办("财务", me, org) && (await 读项目("财务").project.findFirst({ where: { id: 项目id, deletedAt: null }, select: { id: true } }));
   return 在 ? 按身份写("财务", me, org, fn, [在.id]) : fn();
 }
 /** 只带变更编号的入口：先认出是哪个项目 */

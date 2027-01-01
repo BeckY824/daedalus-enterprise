@@ -1,3 +1,4 @@
+import { 读人员, 读沟通原文 } from "@/lib/pack-read";
 import { randomUUID } from "node:crypto";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
@@ -79,7 +80,7 @@ async function 补一条(我: { id: string }, 跟进id: string, 客户名: strin
     select: { id: true },
   });
   if (已有) return;
-  const 人 = await prisma.user.findUnique({ where: { id: 我.id }, select: { id: true, name: true } });
+  const 人 = await 读人员("飞书").user.findUnique({ where: { id: 我.id }, select: { id: true, name: true } });
   if (!人) throw new Error("找不到记录人");
   const 号 = await recordAudit({ user: 人, action: "ai_apply", entity: "Ai", entityId: "add_followup", summary: `已记了${客户名}的一条跟进（飞书消息，写成后收尾出错，按编号补记留痕）`, detail: { 对象: 客户名, 来源: "飞书补记", 跟进: 跟进id } });
   if (!号) throw new Error("留痕没写上");
@@ -101,12 +102,12 @@ export async function 按编号认(me: { id: string }, id: string): Promise<认�
     const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { followUpId: true } });
     if (!行?.followUpId) return { 种: "没有" };
     const 编号 = 行.followUpId;
-    const f = await prisma.followUp.findFirst({ where: { id: 编号, ownerId: me.id }, select: { id: true, customerId: true, customer: { select: { name: true, pool: { select: { customerId: true } } } } } });
+    const f = await 读沟通原文("飞书").followUp.findFirst({ where: { id: 编号, ownerId: me.id }, select: { id: true, customerId: true, customer: { select: { name: true, pool: { select: { customerId: true } } } } } });
     if (!f) {
       await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: 编号 }, data: { status: "confirmed" } });
       return { 种: "认到", 看不到: true, 客户id: null, 客户名: null, 项目id: null, 项目名: null };
     }
-    const 项 = await prisma.followUpProject.findFirst({ where: { followUpId: f.id }, select: { projectId: true, project: { select: { name: true } } } });
+    const 项 = await 读沟通原文("飞书").followUpProject.findFirst({ where: { followUpId: f.id }, select: { projectId: true, project: { select: { name: true } } } });
     await 补写入留痕(me, f.id, f.customer?.name ?? "");
     const 打 = await 名字打码器(me.id); // 发送人电话是「藏」、同一条重复处理时，回执里的名字也打
     await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: f.id }, data: { status: "confirmed", customerId: f.customerId, projectId: null } });

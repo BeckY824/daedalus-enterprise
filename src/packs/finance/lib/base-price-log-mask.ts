@@ -6,6 +6,7 @@
  *   - 先按范围取好行、再在这里换字，不按底价筛行：有没有这一行、排第几都和底价多少无关
  *   - 不逐行查库：这一批涉及的项目一句、负责人一句、口径一句；开关关着、或这批没有带底价的行，一句不查、原样返回
  */
+import { 读项目 } from "@/lib/pack-read";
 import { 提成负责人 } from "@/packs/finance/lib/commission";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -72,7 +73,7 @@ async function 遮别人的提成<T extends 日志>(me: 谁 & { role: string }, 
   const 合并 = new Map<日志, 快照 | null>(行们.filter((r) => r.action === 合并通过动作).map((r) => [r, 合并前of(r.detail)]));
   if (!中.length && !合并.size) return 行们;
   const ids = [...new Set([...中.map((r) => r.entityId), ...[...合并.values()].flatMap((s) => Object.keys(s?.项目 ?? {}))].filter((x): x is string => !!x))];
-  const 项目 = new Map((await 看全部(() => 看已删(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, pooledAt: true, entCommission: { select: { fixedAt: true, fixedOwnerId: true } }, members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } } } }))))).map((p) => [p.id, p]));
+  const 项目 = new Map((await 看全部(() => 看已删(() => 分段查(ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, pooledAt: true, entCommission: { select: { fixedAt: true, fixedOwnerId: true } }, members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } } } }))))).map((p) => [p.id, p]));
   /** 看不到 = true；项目没了、判不出 = undefined */
   const 看不到 = (id: string | null) => { const p = 项目.get(id ?? ""); return p && !能看提成(me, p, new Set(p.members.map((m) => m.userId)), org, 提成负责人(p.ownerId, p.entCommission)); };
   const 遮这些 = new Set<日志>(中.filter((r) => 看不到(r.entityId) ?? r.entity !== "EntCommission"));
@@ -113,7 +114,7 @@ export async function 遮日志底价<T extends 日志>(看的人: 谁, org: 组
   const 中 = 行们.filter(带);
   if (!中.length) return 行们;
   const ids = [...new Set(中.map(项目of).filter((x): x is string => !!x))];
-  const 项目们 = ids.length ? await 看全部(() => 看已删(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, entCommission: { select: { fixedAt: true, fixedOwnerId: true } } } })))) : [];
+  const 项目们 = ids.length ? await 看全部(() => 看已删(() => 分段查(ids, (段) => 读项目("财务").project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, entCommission: { select: { fixedAt: true, fixedOwnerId: true } } } })))) : [];
   const 负责人 = new Map(项目们.map((p) => [p.id, 提成负责人(p.ownerId, p.entCommission)]));
   const 藏 = await 看全部(() => 底价对我隐藏们(me, [...负责人.values()], org, 包库("财务")));
   return 行们.map((r) => {
