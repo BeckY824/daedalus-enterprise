@@ -364,6 +364,12 @@ describe("271-5 聊天原文太短也弹", () => {
       await prisma.followUp.deleteMany();
     }
   });
+  it("T-1384 聊天原文全是占位词、够 10 个字（不弹窗）：另说一句不计入", async () => {
+    当前纪要 = "报价";
+    const { id, 客户 } = await 造行("选人", undefined, "客户：跟进跟进跟进跟进跟进");
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 带AI话写(看意思句[0]!), 卡: 依赖() });
+    expect(r).toMatchObject({ ok: true, message: "已记；聊天原文没写出具体内容，不计入有效沟通" });
+  });
   it("T-1384 聊天原文只有链接 + 返回话只有 AI 看意思一句：换成整句", async () => {
     当前纪要 = "报价";
     const { id, 客户 } = await 造行("选人", undefined, "客户：https://example.com/a");

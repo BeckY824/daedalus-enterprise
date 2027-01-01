@@ -56,13 +56,15 @@ export async function 页上挑客户写入(me: SessionUser, id: string, custome
   let 话 = r.message;
   if (原判) {
     话 = 去短沟通话(话);
-    // 只有链接不弹窗，去掉后要另说一句
-    if (原判.因 === "只有链接") 话 = 话 ? `${话}；${原文只有链接话}` : `已保存。${原文只有链接话}`;
+    // 不算有效又没弹窗的（只有链接、占位词写够 10 个字），去掉后要另说一句
+    const 补 = 因 ? null : 原判.因 === "只有链接" ? 原文只有链接话 : 原判.因 ? 原文没内容话 : null;
+    if (补) 话 = 话 ? `${话}；${补}` : `已保存。${补}`;
   }
   return 因 ? { ...r, message: 话, 未计入: 因.未计入, ...(因.原文不足 !== undefined ? { 原文不足: 因.原文不足 } : {}), ...(因.没读出 ? { 原因话: 没读出未计入话 } : {}) } : { ...r, message: 话 };
 }
 
 const 原文只有链接话 = "聊天原文只有链接，不计入有效沟通";
+const 原文没内容话 = "聊天原文没写出具体内容，不计入有效沟通";
 
 async function 页上原文判(入站id: string) {
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { followUpId: true } });
