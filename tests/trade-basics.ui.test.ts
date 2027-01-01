@@ -25,16 +25,16 @@ const plugin: Plugin = { name: "trade-basics-ui", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/follow-ups/plans';");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
   stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/board-fill-action$|project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x)=>{window.__项目存={id,...x};return{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
+  stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x)=>{window.__项目存={id,...x};return{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
   stub(/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
   stub(/customer-detail-actions$|follow-pick-actions$|(customers\/\[id\]\/|^\.\/)actions$|actions\/task-actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", `
     const 记=(名,参)=>{(window.__calls??=[]).push({名,参});return {ok:true,id:'f1'}};
     export const 撤销记一笔=async(x)=>记('撤销记一笔',x),沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});
     export const saveFollowUp=async(x)=>({...记('saveFollowUp',x),...(x.附带?.plan?{下次计划id:'n1'}:{})}),completePlan=async(id,完成=true)=>记('completePlan',{id,完成}),toggleTask=async(id,v)=>记('toggleTask',{id,v}),deletePlan=async()=>({ok:true}),deleteTask=deletePlan;
     export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});`));
-  stub(/customers\/\[id\]\/TaskForm$/, "export default function C(){return null}");
+  stub(/components\/customer\/TaskForm$/, "export default function C(){return null}");
   // 排下一次（撤销条上那颗键）开的新计划表单：只摆个记号，看给谁排的
-  stub(/customers\/\[id\]\/PlanForm$/, "export default function C(p){return p.open&&p.record===null&&p.customerId?<div data-testid='plan-next'>{p.customerId}</div>:null}");
+  stub(/components\/customer\/PlanForm$/, "export default function C(p){return p.open&&p.record===null&&p.customerId?<div data-testid='plan-next'>{p.customerId}</div>:null}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

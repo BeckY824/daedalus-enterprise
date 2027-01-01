@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "ent-home-list-new", setup(b) {
   stub(/(^|\/)ProposalBatch$/, "export default function B(){return null}");
   stub(/(^|\/)(ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");
   stub(/(^|\/)AiCost$/, "export default function Cost(){return null};export const useAiOutOfCredits=()=>false;export function AiRemaining(){return null};export function AiMeterBar(){return null}");
-  stub(/^@\/lib\/ai-stream$/, `import {runJob} from '@/lib/ai-jobs';
+  stub(/^@\/lib\/agent\/ai-stream$/, `import {runJob} from '@/lib/ai-jobs';
     window.__发了=[];window.__完={};
     export const cancelStream=()=>{};
     export function runStream(key,body,meta,标签){window.__发了.push(body.question);runJob(key,()=>new Promise((r)=>{window.__完[key]=()=>r({ok:true,value:{ms:10,text:'答：'+body.question,steps:[],answer:{text:'答：'+body.question,records:[],customers:[],proposals:window.__卡??[]}}})}),meta,标签);}`);

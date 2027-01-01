@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "ent-plans-layout", setup(b) {
   stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
   stub(/customer-detail-actions$|follow-pick-actions$|(customers\/\[id\]\/|^\.\/)actions$|actions\/task-actions$/, "const 记=(名,参)=>{(window.__calls??=[]).push([名,...参]);return {ok:true}};export const toggleTask=async(...a)=>记('toggleTask',a),completePlan=async(id,完成=true)=>记('completePlan',[id,完成]),deletePlan=async(...a)=>记('deletePlan',a),deleteTask=async(...a)=>记('deleteTask',a),saveFollowUp=async()=>({ok:true}),撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});");
-  stub(/customers\/\[id\]\/(PlanForm|TaskForm)$/, "export default function C(p){return p.open&&p.record?<div data-testid='edit-form'>{p.record.id}</div>:null}");
+  stub(/components\/customer\/(PlanForm|TaskForm)$/, "export default function C(p){return p.open&&p.record?<div data-testid='edit-form'>{p.record.id}</div>:null}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

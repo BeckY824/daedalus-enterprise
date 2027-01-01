@@ -25,7 +25,7 @@ const plugin: Plugin = { name: "ent-hc2a-retry", setup(b) {
   stub(/(^|\/)ProposalBatch$/, "export default function B(){return null}");
   stub(/(^|\/)(ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");
   stub(/(^|\/)AiCost$/, "export default function Cost(){return null};export const useAiOutOfCredits=()=>false;");
-  stub(/^@\/lib\/ai-stream$/, "export const cancelStream=()=>{};");
+  stub(/^@\/lib\/agent\/ai-stream$/, "export const cancelStream=()=>{};");
   stub(/^@\/lib\/ai-jobs$/, `import {useSyncExternalStore} from 'react';
     const 听=new Set();window.__jobs=window.__jobs||{};
     window.__设任务=(k,v)=>{window.__jobs={...window.__jobs,[k]:v};听.forEach((f)=>f());};
