@@ -124,6 +124,10 @@ it("同事自己转来的、主管转来的：接受之前都看得到完整的�
   expect(await 因.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).whiteSpace !== "nowrap")).toBe(true);
   expect(await page.getByTestId("cu-ho-why-h2").textContent()).toBe("转让原因：区域调整");
   expect(await page.getByTestId("cu-ho-why-h3").count()).toBe(0);
+  // 展开客户名单后原因仍只出现一次
+  await page.getByTestId("cu-ho-names-h2").click();
+  await page.getByTestId("cu-ho-namelist-h2").waitFor();
+  expect((await page.getByTestId("cu-ho-row-h2").innerText()).split("区域调整").length - 1).toBe(1);
   expect(errors).toEqual([]);
   await page.close();
 });
