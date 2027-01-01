@@ -85,6 +85,7 @@ describe("待开的开票申请遇到丢单", () => {
   it("订单取消后：开票页那行和开票卡标先别开，开票先问一句，照记才开；改回进程就不标了", async () => {
     await prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货" } });
     await prisma.projectExceptionCategory.upsert({ where: { id: "dispute-cancel" }, update: {}, create: { id: "dispute-cancel", name: "编造取消类" } });
+    await prisma.projectExceptionCategory.upsert({ where: { id: "void" }, update: {}, create: { id: "void", name: "编造作废类" } });
     const id = await 提好();
     const 行 = async () => (await 以(财务, () => 读待开申请们(财务)))![0].提示;
     const 卡 = async () => (await 以(销售, () => 读开票卡(销售, 项目id)))!.申请们[0].提醒;
