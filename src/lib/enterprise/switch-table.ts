@@ -458,3 +458,7 @@ export const 开关话 = (话: string, 没限额: boolean): string => (没限额
 
 /** 父开关关着：子开关只拦「打开」，开着的照样能关（主动放弃的原卡不跟父开关灰，OrgTab） */
 export const 父关着打不开 = (父名: string) => `先打开「${父名}」才起作用`;
+
+/** 比不出 = 组织规则这一行或上一行读不出整份规则：不知道是哪一行改的，卡上只写「操作日志里比不出」，不挂人名和时间 */
+export type 一次改动 = { 谁: string; at: string; 动作: string } | { 比不出: true };
+export type 开关改动 = { ok: true; 上次: Partial<Record<开关键, 一次改动>> };

@@ -62,7 +62,7 @@ const 桩: Plugin = { name: "t0882", setup(b) {
   stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "const f=async()=>({ok:true});export const 填项目结算=f,确认项目结算=async(...a)=>{(window.__确认||=[]).push(a);return window.__确认回??{ok:true}},撤销项目结算确认=f,改项目已开票金额=f,补填项目底价=f;export const 项目沟通须知=async()=>({ok:false});");
   stub(/^\.\.\/commission-actions$|^@\/packs\/finance\/ui\/projects\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
   stub(/^\.\/ProjectInvoiceCard$|^@\/packs\/finance\/ui\/projects\/id\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
-  stub(/^\.\/ProjectFillRequired$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectFillRequired$/, "export const 定位到模块=()=>{};");
+  stub(/^\.\/ProjectFillRequired$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectFillRequired$|^@\/components\/project\/locate-block$/, "export const 定位到模块=()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

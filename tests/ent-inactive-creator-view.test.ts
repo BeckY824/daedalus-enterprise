@@ -45,7 +45,7 @@ import { 全局搜索 } from "@/actions/global-search";
 import { 读市场停用建, 读离职交接自, 隔级才看得到 } from "@/lib/biz-core/market-view-db";
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
 import { 结算啥也不见 } from "@/lib/project-core/settle-words";
-import { 读签约日期Action } from "@/app/(app)/projects/sign-date-actions";
+import { 读签约日期Action } from "@/actions/sign-date-actions";
 import { 回访计划去项目 } from "@/lib/biz-core/after-sale-plan-link";
 import { 取AI项目下一步 } from "@/lib/project/next-step-ai";
 import { 取补画像记录们 } from "@/lib/project/profile-receipts";

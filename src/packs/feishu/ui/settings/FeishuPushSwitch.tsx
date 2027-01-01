@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createSharedRead } from "@/components/settings/shared-read";
 import { Switch, Tag } from "antd";
-import { HeadBadge, LastLine } from "@/app/(app)/settings/SegExtras";
+import { HeadBadge, LastLine } from "@/components/settings/seg-head";
 import { 读飞书推送, 设飞书推送, type 飞书推送概况 } from "@/actions/notice-actions";
 import { useSettingsNote } from "@/components/settings/InlineNote";
 import { useFlip } from "@/components/settings/use-flip";

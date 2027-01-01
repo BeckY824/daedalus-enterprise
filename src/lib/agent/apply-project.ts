@@ -2,7 +2,7 @@
  * 首页 AI 项目类建议卡的落库（全页面 AI 写入）：只由 dashboard/apply.ts 的 applyProposal 调，人点了确认才走到这里。
  *
  * 一条铁律和 apply.ts 一样：这里不自己写库，每一种卡都转给页面上同一个 server action
- * （改项目节点 / 终止项目进程 / 记项目沟通Action / 完成卡点Action / 记回款 / 删回款 / 线索验证几步 / saveContact / deleteCustomers），
+ * （改项目节点 / 终止项目进程 / 记项目沟通Action / 完成卡点并收尾 / 记回款 / 删回款 / 线索验证几步 / saveContact / deleteCustomers），
  * 权限、字段权限、团队范围、操作记录都在那里面，用的是确认人自己的身份。没权限 = 原样把那里的话回给卡片，什么都不写。
  *
  * 落库前把卡按库里此刻的样子再核一遍：项目进程、验证走到哪步变了就不写（卡是几分钟前按旧样子出的）。
@@ -36,7 +36,7 @@ import { 推进状态话, 推进下一步, 项目管不了话, 合一句 } from 
 import { 合同锁列, 合同锁着 } from "@/lib/project/node-back";
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
-import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
+import { 完成卡点并收尾 } from "@/lib/enterprise/blocker-finish";
 import { 端口, type 同款回款 } from "@/packs/agent-ports";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { deleteCustomers } from "@/app/(app)/customers/actions";
@@ -166,7 +166,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
     case "blocker_resolve": {
       const 卡点 = await prisma.entBlocker.findUnique({ where: { id: p.targetId }, select: { projectId: true } });
       // 「我已完成」：只点确认人自己那行；最后一个点的才写进 解决方案 / 解决结果，其余人的结果记成自己的处理说明
-      const 结 = await 完成卡点Action(p.targetId, { note: p.result, solution: p.solution, result: p.result });
+      const 结 = await 完成卡点并收尾(me, p.targetId, { note: p.result, solution: p.solution, result: p.result });
       if (!结.ok) return { ok: false, error: 话(结) };
       const 补 = "解决了" in 结 && 结.解决了 ? "；所有认领人都完成了，卡点已解决" : "；你这份已完成，还在等其他认领人";
       return { ok: true, ...(卡点?.projectId ? { 项目: 卡点.projectId } : {}), 补话: 补 };

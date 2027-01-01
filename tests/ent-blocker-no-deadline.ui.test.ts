@@ -14,7 +14,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
-import { 耗时文字 } from "@/app/(app)/projects/BlockerPanel";
+import { 耗时文字 } from "@/components/project/BlockerPanel";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "blocker-boundaries", setup(b) {
@@ -29,7 +29,7 @@ const plugin: Plugin = { name: "blocker-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import {BlockerList,PublishBlockerModal} from '@/app/(app)/projects/BlockerPanel';import Settings from '@/app/(app)/settings/ProjectSettingsTab';
+    import {BlockerList,PublishBlockerModal} from '@/components/project/BlockerPanel';import Settings from '@/app/(app)/settings/ProjectSettingsTab';
     import {默认卡点默认,默认卡点角色开关} from '@/lib/project-core/blocker-rules';
     const root=createRoot(document.getElementById('root'));
     const 串='卡在哪'.repeat(40)+'X'.repeat(120), 天前=n=>new Date(Date.now()-n*86400000).toISOString();

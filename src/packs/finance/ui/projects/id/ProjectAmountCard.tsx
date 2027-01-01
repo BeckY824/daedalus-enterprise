@@ -8,7 +8,7 @@
  * 取数不加新查询：全是 load.ts 已经给到 项目详情 里的数。
  */
 import { 生效份数 } from "@/lib/project/contract-card";
-import ProjectSignDateRow from "@/app/(app)/projects/[id]/ProjectSignDateRow";
+import ProjectSignDateRow from "@/components/project/ProjectSignDateRow";
 import type { CSSProperties, ReactNode } from "react";
 import { Button, Card } from "antd";
 import { 金额, 合计文字, 按币种合计, 默认币种 } from "@/lib/currency";
@@ -26,10 +26,10 @@ import ProjectInvoicedRow from "@/packs/finance/ui/projects/id/ProjectInvoicedRo
 import ProjectSettle from "@/packs/finance/ui/projects/id/ProjectSettle";
 import 只显已填 from "@/components/project/OnlyFilled";
 import { 币种不同提示, FeeRows } from "@/packs/finance/ui/projects/id/ProjectFeeRows";
-import { 合同格 } from "@/app/(app)/projects/[id]/ProjectContractsCard";
+import { 合同格 } from "@/components/project/contract-cell";
 import OtherCurrency from "@/components/OtherCurrency";
 import { 发票卡落点 } from "@/packs/finance/ui/projects/id/ProjectInvoiceCard";
-import { 定位到模块 } from "@/app/(app)/projects/[id]/ProjectFillRequired";
+import { 定位到模块 } from "@/components/project/locate-block";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import { 回款落点, 金额总览落点, 提成落点 } from "@/lib/biz-core/proof-card";
 import { 折人民币后缀, OrderFxDetail } from "@/packs/finance/ui/projects/id/OrderFx";

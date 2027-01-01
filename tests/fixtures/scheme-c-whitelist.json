@@ -89,7 +89,7 @@
   "src/packs/board/ui/overview/ProjectStatsView.tsx": 1,
   "src/app/(app)/pool/PoolAssignPicker.tsx": 2,
   "src/app/(app)/pool/PoolView.tsx": 17,
-  "src/app/(app)/projects/BlockerPanel.tsx": 4,
+  "src/components/project/BlockerPanel.tsx": 4,
   "src/app/(app)/projects/NewProjectFlow.tsx": 2,
   "src/app/(app)/projects/ProjectsView.tsx": 31,
   "src/app/(app)/projects/BoardParts.tsx": 1,

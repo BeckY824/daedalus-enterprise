@@ -16,8 +16,8 @@ const 区桩: Plugin = { name: "money-rows", setup(b) {
   const 壳: Record<string, string> = {
     ProjectInlineField: "export default function F(p){return <span>{p.显示(p.值)}</span>}",
     ProjectSettle: "export default ()=>null", ProjectInvoicedRow: "export default ()=>null", ProjectSignDateRow: "export default ()=>null", OnlyFilled: "export default p=>p.children",
-    ProjectFeeRows: "export const 币种不同提示=()=>null,FeeRows=()=>null;", ProjectContractsCard: "export const 合同格=(字)=>字;", ProjectInvoiceCard: "export const 发票卡落点='';",
-    ProjectFillRequired: "export const 定位到模块=()=>{};", OrderFx: "export const 折人民币后缀=()=>null,OrderFxDetail=()=>null;", "money-cell": "export const 钱编辑器=()=>null,钱字=(x)=>x,费编辑器=()=>null;",
+    ProjectFeeRows: "export const 币种不同提示=()=>null,FeeRows=()=>null;", "contract-cell": "export const 合同格=(字)=>字;", ProjectInvoiceCard: "export const 发票卡落点='';",
+    "locate-block": "export const 定位到模块=()=>{};", OrderFx: "export const 折人民币后缀=()=>null,OrderFxDetail=()=>null;", "money-cell": "export const 钱编辑器=()=>null,钱字=(x)=>x,费编辑器=()=>null;",
   };
   const 名 = (p: string) => p.slice(p.lastIndexOf("/") + 1);
   b.onResolve({ filter: /^(\.|@\/packs\/finance\/ui\/projects\/id|@\/app\/\(app\)\/projects\/\[id\]|@\/components\/project)\// }, (a) => (壳[名(a.path)] ? { path: a.path, namespace: "shell", pluginData: 壳[名(a.path)] } : undefined));

@@ -3,35 +3,23 @@
 /**
  * 设置页几件小东西（T-1100）：段头右侧的状态位（凭据自检）、开关下的「上次：谁 · 几点」、页顶返回、右侧按「只看开关」摆哪些段。
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { ArrowLeftOutlined } from "@/components/icons";
-import { fmtDateTime } from "@/lib/utils";
 import { 进设置前 } from "@/lib/list-return";
 import { useBackFrom } from "@/components/BackToList";
 import { 是左栏页返回 } from "@/lib/record-from";
-import { 读开关改动, type 开关改动 } from "./switch-actions";
+import { 读开关改动 } from "./switch-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
+import { HeadBadge, LastLine, 上次Ctx, type 上次表 } from "@/components/settings/seg-head";
+
+export { HeadBadge, LastLine };
 
 /** 段头右侧的空位；卡里用 HeadBadge 往这里放 */
 export function 段头位({ 段 }: { 段: string }) {
   return <div className="set-sec-badges" data-seg-head={段} />;
 }
-
-/** 卡里自己读到的状态挂到段头去（不另读一遍；卡保存后状态跟着变） */
-export function HeadBadge({ 段, children }: { 段: string; children: ReactNode }) {
-  const [位, set位] = useState<Element | null>(null);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    set位(document.querySelector(`[data-seg-head="${段}"]`));
-  }, [段]);
-  return 位 ? createPortal(children, 位) : null;
-}
-
-type 上次表 = Extract<开关改动, { ok: true }>["上次"];
-const 上次Ctx = createContext<{ 表: 上次表; 要: (k: 开关键, 值: boolean) => void } | null>(null);
 
 /** 开 = 这个身份看得到操作记录里的开关改动（服务端另判）；不开就一次也不读 */
 export function SwitchLastProvider({ 开, children }: { 开: boolean; children: ReactNode }) {
@@ -53,16 +41,6 @@ export function SwitchLastProvider({ 开, children }: { 开: boolean; children: 
   }, []);
   const v = useMemo(() => (开 ? { 表, 要 } : null), [开, 表, 要]);
   return <上次Ctx.Provider value={v}>{children}</上次Ctx.Provider>;
-}
-
-/** 开关下那一行；没记录、比不出、看不到的人：什么也不写 */
-export function LastLine({ k, 值 }: { k: 开关键; 值: boolean }) {
-  const ctx = useContext(上次Ctx);
-  const 要 = ctx?.要;
-  useEffect(() => 要?.(k, 值), [要, k, 值]);
-  const x = ctx?.表[k];
-  if (!x || "比不出" in x) return null;
-  return <p className="muted org-rule-say set-last" data-testid="set-last">上次：{x.谁} · {Number(fmtDateTime(x.at).slice(5, 7))} 月 {Number(fmtDateTime(x.at).slice(8, 10))} 日 {fmtDateTime(x.at).slice(11, 16)}</p>;
 }
 
 const 不订 = () => () => {};

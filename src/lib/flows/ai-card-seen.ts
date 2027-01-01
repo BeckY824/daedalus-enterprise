@@ -3,7 +3,7 @@ import type { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult, 撤销凭据 } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult, 撤销凭据 } from "@/lib/agent/apply-result";
 import { 项目链接们 } from "@/lib/biz-core/project-links";
 import type { 记下的卡 } from "@/lib/biz-core/ai-card-once";
 import { 有规矩 } from "@/lib/house-rules";

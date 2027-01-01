@@ -15,7 +15,7 @@ import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 import { 包库 } from "@/lib/pack-db";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/lib/agent/apply-result";
 import { recordAudit } from "@/lib/audit";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";

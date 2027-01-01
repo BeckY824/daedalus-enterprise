@@ -4,7 +4,7 @@
  */
 import { 读客户 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/lib/agent/apply-result";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 包库 } from "@/lib/pack-db";
 import { 可记沟通项目们 } from "@/lib/biz-core/follow-needs-project";

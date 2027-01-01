@@ -48,7 +48,7 @@ const 可写: Record<string, string[]> = {
   // 企业版线索分配（2026-10-24）：leads/assign-actions.ts 的 分配线索 / 设配额
   EntLeadAssign: ["leadId", "toUserId", "line", "kind"],
   EntLeadQuota: ["userId", "quota"],
-  // 企业版卡点（11-01 改版）：projects/blocker-actions.ts 的 发布（类型、影响、标题、描述、资源申请）/ 我已完成（最后一位写解决方案、解决结果）
+  // 企业版卡点（11-01 改版）：actions/blocker-actions.ts 的 发布（类型、影响、标题、描述、资源申请）/ 我已完成（最后一位写解决方案、解决结果）
   EntBlocker: ["type", "impact", "title", "description", "resourceRequest", "solution", "result"],
   // 我已完成时写的备注（blocker-actions.ts 完成卡点Action）
   EntBlockerClaim: ["note"],

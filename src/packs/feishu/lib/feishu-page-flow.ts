@@ -15,7 +15,7 @@ import { 认补拟, 后台补拟 } from "@/packs/feishu/lib/feishu-late-plan";
 import { 清别家补拟 } from "@/packs/feishu/lib/feishu-late-plan-state";
 import { 包库 } from "@/lib/pack-db";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/lib/agent/apply-result";
 import { 回执客户名 } from "@/packs/feishu/lib/feishu-receipt-names";
 import { recordAudit } from "@/lib/audit";
 import { 处理入站, 挑客户写入, 取本人判, 是本人的, type 入站动作, type 入站动作结果, type 挑客户结果 } from "@/packs/feishu/lib/feishu-inbox";

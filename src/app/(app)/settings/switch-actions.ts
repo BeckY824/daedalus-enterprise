@@ -45,7 +45,7 @@ import { 沟通录音开关键 } from "@/lib/enterprise/follow-rec";
 import { 读转写设置 } from "@/lib/enterprise/recording/rec-asr-settings";
 import { 读飞书推送 } from "@/actions/notice-actions";
 import { 通讯录概况 } from "./org-actions";
-import type { 开关键 } from "@/lib/enterprise/switch-table";
+import type { 开关键, 一次改动, 开关改动 } from "@/lib/enterprise/switch-table";
 import { 规则开关 } from "@/lib/enterprise/rule-switch-map";
 import { 通道密钥状态 } from "@/lib/enterprise/asr/channel";
 import { 读起算时刻, type 起算时刻们 } from "@/lib/enterprise/since-readonly";
@@ -191,9 +191,6 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
   };
 }
 
-/** 比不出 = 组织规则这一行或上一行读不出整份规则：不知道是哪一行改的，卡上只写「操作日志里比不出」，不挂人名和时间 */
-export type 一次改动 = { 谁: string; at: string; 动作: string } | { 比不出: true };
-export type 开关改动 = { ok: true; 上次: Partial<Record<开关键, 一次改动>> };
 
 /** 单键开关的设置键 → 总览开关；摘要都是「打开 / 关掉」打头（不设配额是「改成不设配额 / 改回按配额」） */
 const 单键开关: Record<string, 开关键> = {

@@ -337,7 +337,7 @@ export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到:
  * 只有发送人本人能点（管理员不行）；客户必须是本人看得见的（带范围的 prisma 查不到就拒）；写入走 applyProposal，
  * 先把状态 draft → processing 占位（连点不写两遍），写不成放回 draft 并带回原因。
  */
-export async function 挑客户写入(me: 当前人, id: string, customerId: string, 写卡?: (卡: import("@/lib/agent/proposals").Proposal) => Promise<import("@/app/(app)/dashboard/apply").ApplyResult>, 项目id?: string, 补取旧原件?: (id: string) => Promise<void>): Promise<挑客户结果> {
+export async function 挑客户写入(me: 当前人, id: string, customerId: string, 写卡?: (卡: import("@/lib/agent/proposals").Proposal) => Promise<import("@/lib/agent/apply-result").ApplyResult>, 项目id?: string, 补取旧原件?: (id: string) => Promise<void>): Promise<挑客户结果> {
   if (!飞书直写开着()) return { ok: false, error: "此功能未开放" };
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   if (typeof id !== "string" || !id || typeof customerId !== "string" || !customerId) return { ok: false, error: "这条消息不存在或你无权处理" };

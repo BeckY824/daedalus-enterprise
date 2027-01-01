@@ -10,39 +10,13 @@ import { requireUser, type SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
-import { getBusiness } from "@/lib/business";
-import { 有规矩 } from "@/lib/house-rules";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import {
-  发布卡点, 读卡点默认, 可选原因们, 认领卡点, 完成卡点, 删卡点, 存卡点默认, 存卡点角色开关, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因, 原因字典, 发卡点判断,
-  type 卡点结果,
+  发布卡点, 读卡点默认, 可选原因们, 认领卡点, 删卡点, 存卡点默认, 存卡点角色开关, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因, 原因字典, 发卡点判断,
 } from "@/lib/biz-core/blocker";
 import type { 发布输入 } from "@/lib/project-core/blocker-rules";
 import { 卡点发布通知, 卡点通知 } from "@/lib/enterprise/notice-sources";
-import { 业务页签名 } from "@/lib/business-tab-name";
-
-const 没开 = { ok: false as const, error: `项目模式没开：请总管理员在「设置 → ${业务页签名}」里打开` };
-const 不是企业版 = { ok: false as const, error: "卡点是企业版的功能" };
-
-async function 拦(): Promise<{ ok: false; error: string } | null> {
-  if (!((await getBusiness()).projectMode === true)) return 没开;
-  if (!有规矩("跟进")) return 不是企业版;
-  return null;
-}
-
-function 刷新(projectId: string) {
-  revalidatePath("/projects");
-  revalidatePath(`/projects/${projectId}`);
-  revalidatePath("/overview");
-}
-
-/** 动作做成了：记一行操作日志、刷新项目页 */
-async function 收尾(me: SessionUser, r: 卡点结果, 说: (code: string, 解决了: boolean) => string) {
-  if (!r.ok) return r;
-  await recordAudit({ user: me, action: "update", entity: "EntBlocker", entityId: r.projectId, summary: 说(r.code, !!r.解决了) });
-  刷新(r.projectId);
-  return { ok: true as const, 解决了: !!r.解决了 };
-}
+import { 拦, 刷新, 收尾, 完成卡点并收尾 } from "@/lib/enterprise/blocker-finish";
 
 /** 发布卡点：「暂无卡点」不生成记录，返回 ok 不带 code */
 export async function 发布卡点Action(followUpId: string, input: 发布输入) {
@@ -74,12 +48,7 @@ export async function 认领卡点Action(blockerId: string) {
 /** 我已完成：最后一位要带解决方案、解决结果 */
 export async function 完成卡点Action(blockerId: string, input: { note?: string; solution?: string; result?: string }) {
   try {
-    const me = await requireUser();
-    const 挡 = await 拦();
-    if (挡) return 挡;
-    const r = await 完成卡点(me, blockerId, input ?? {});
-    if (r.ok && r.解决了) await 卡点通知(me, r.code, "解决");
-    return 收尾(me, r, (c, 解决了) => (解决了 ? `卡点 ${c} 已解决` : `卡点 ${c} 我已完成`));
+    return await 完成卡点并收尾(await requireUser(), blockerId, input);
   } catch (e) { return 不在了(e); }
 }
 

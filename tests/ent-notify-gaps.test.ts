@@ -34,7 +34,7 @@ import { 发满额提醒, 发待分配提醒, 在谁名下话, 待分配汇总�
 import { 记项目沟通, 公海超时收回 } from "@/lib/project/db";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 系统 } from "@/lib/project-core/timeout";
-import { 发布卡点Action } from "@/app/(app)/projects/blocker-actions";
+import { 发布卡点Action } from "@/actions/blocker-actions";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";

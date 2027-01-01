@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "f23", setup(b) {
     export const setChannelBalanceLine=f,addChannelInvest=f,deleteChannelInvest=f;
     export const listChannelInvests=async()=>({ok:true,能录:true,rows:[]});`);
   stub(/notice-actions$/, 补全动作桩("src/actions/notice-actions.ts", `export const 读我的通知=async()=>({行们:[],未读:0}),读未读通知数=async()=>0,读通知动静=async()=>({未读:0,最新:0}),标已读=async()=>0,全部标已读=async()=>0,驳回恢复申请=async()=>({ok:true});`));
-  stub(/blocker-actions$/, 补全动作桩("src/app/(app)/projects/blocker-actions.ts", "export const 发布卡点Action=async()=>({ok:true});"));
+  stub(/blocker-actions$/, 补全动作桩("src/actions/blocker-actions.ts", "export const 发布卡点Action=async()=>({ok:true});"));
   stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", "export const 放弃线索Action=async()=>({ok:true});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -28,7 +28,7 @@ beforeAll(async () => {
     import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
     import ChannelDrawer from '@/packs/channels/ui/ChannelDrawer';
-    import SaveButton from '@/components/SaveButton';import {PublishBlockerModal} from '@/app/(app)/projects/BlockerPanel';import {没填好话,是没填好话} from '@/lib/form-validation';
+    import SaveButton from '@/components/SaveButton';import {PublishBlockerModal} from '@/components/project/BlockerPanel';import {没填好话,是没填好话} from '@/lib/form-validation';
     const 统={关联线索:3,有效线索:3,已判定:3,关联商机:1,关联订单:0,关联项目:3,累计成交:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:1,分母:3,比例:1/3},商机转订单:{分子:0,分母:0,比例:null}};
     const 行={id:'c1',name:'渠道一',phone:null,remark:null,active:true,attr:'公域引流',platform:'渠道一',mainId:null,strategies:[],endDate:null,createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',统计:统,客户数:0,投入数:0,项目数:0};
     const 壳=(x)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>{x}</我Provider></BusinessProvider></App></ConfigProvider>);
