@@ -12,6 +12,7 @@
  *   6. 倒着写的：60_000 * 30；时刻 + 60_000 * N
  *   7. setMinutes / setHours 的参数里做加法
  *   8. 相减后和写死的 N 分钟 / N 小时比大小（N 是数字，或变量名带 接收、收回）
+ *   9. SQL 里的分钟、小时间隔（interval、make_interval）
  * 认不出的：相减比较时右边是别名常量或别的名字的变量（撤销、缓存、限频几十处都这么写，认了全是误伤）；
  * 先把毫秒数存进别名常量、时长又不是 30 分钟的；1800e3 这类科学计数；addMinutes 之类别的库函数；拆成几行、时刻和单位不在一句里的。
  *
@@ -44,6 +45,7 @@ const 写法: RegExp[] = [
   new RegExp(`\\+\\s*\\(?\\s*${头单位}\\s*\\*\\s*${名}*(?:分钟|小时|[Mm]inutes|[Hh]ours)`, "g"),
   /\.set(?:UTC)?(?:Minutes|Hours)\([^;\n]*?(?<![+'"`])\+(?![+='"`])/g,
   new RegExp(`(?<![=\\-])-(?![-=>])[^;\\n<>=&|]*?(?:[<>]=?)\\s*(?:(?:\\d[\\d_]*\\s*\\*\\s*)+${单位}|${名}*(?:接收|收回)${名}*\\s*\\*\\s*${单位})`, "g"),
+  /\binterval\s+'[^'\n]*(?:minute|hour|分钟|小时)[^'\n]*'|'[^'\n]*(?:minutes?|hours?)\s*'\s*::\s*interval|\bmake_interval\s*\([^)\n]*\b(?:mins|hours)\s*(?:=>|:=)/gi,
 ];
 
 /** 返回命中的行（同一行中了几种写法只算一行） */
@@ -134,6 +136,8 @@ describe("接收时限只许一处算", () => {
       "d.setHours(d.getHours() + N);",
       "if (Date." + "now() - 起 > 60 * 60_000) 收回();",
       "const 过了 = 现在.getTime() - 起.getTime() >= 接收分钟 * 60_000;",
+      "await db.$queryRaw`SELECT x WHERE t < now() - interval '30 minutes'`;",
+      "const 句 = `t + make_interval(mins => ${N})`;",
     ]) expect(命中行(句), 句).toHaveLength(1);
   });
 
@@ -150,6 +154,7 @@ describe("接收时限只许一处算", () => {
       "界.setHours(0, 5, 0, 0);",
       "const 过了 = 现在 - 点过 > 撤销分钟 * 60_000;",
       "const 长 = (a: number) => a > 60 * 60_000;",
+      "const 句 = `t > now() - interval '7 days'`;",
     ]) expect(命中行(句), 句).toEqual([]);
   });
 
