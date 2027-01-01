@@ -3,6 +3,7 @@ import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 沟通后补画像 } from "@/lib/project/follow-autofill";
+import { 留草稿 } from "@/lib/enterprise/ai-draft-keep";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
     const 体 = (await req.json().catch(() => null)) as { projectId?: unknown; followUpId?: unknown; 仅自动填?: unknown } | null;
     if (!体 || typeof 体 !== "object") return 空();
     const r = await 沟通后补画像(me, b, String(体.projectId ?? ""), String(体.followUpId ?? ""), 收到, 体.仅自动填 === true);
+    if (r.卡) r.卡 = await 留草稿(me, r.卡);
     return Response.json(r, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return 空();
