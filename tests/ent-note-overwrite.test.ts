@@ -93,4 +93,11 @@ describe("公海客户：按打码的样子比和回", () => {
     expect(r).toMatchObject({ ok: false, 现: "插进来的" });
     expect(await 库里()).toBe("插进来的");
   });
+
+  it("后来是没留痕的改动（交接添行之类）：不报旧留痕里的人名", async () => {
+    expect(await 存("甲写的", "原来的")).toMatchObject({ ok: true });
+    await prisma.customer.update({ where: { id: 客 }, data: { remark: "甲写的\n系统添的一行" } });
+    当(乙, "测试乙");
+    expect(await 存("乙写的", "甲写的")).toMatchObject({ ok: false, error: "这段刚被别人或系统改过，先看看新的再存" });
+  });
 });
