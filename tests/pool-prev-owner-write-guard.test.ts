@@ -32,7 +32,6 @@ type 形态 = { re: RegExp; n: number; /** true = 这一处是「直接写留痕
 /** 字面量 "pool-release" 在文件里出现的总次数（不管换行、先赋值再写、createMany，多写一处就红）；无主留痕( 同理 */
 const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = {
   "src/lib/project/db.ts": { 总: 5 },
-  "src/lib/project-core/db.ts": { 总: 1 }, // 转让痕 的 kind 类型（T-1798 从 project/db 搬来，只拼行不写库）
   "src/lib/project/offboard-move.ts": { 总: 1 },
   "src/lib/enterprise-import/project-target.ts": { 总: 3, 无主留痕: 3 }, // 定义 1 + 调用 2
   "src/lib/enterprise/owner-log-db.ts": { 总: 6 },
@@ -94,6 +93,7 @@ const 豁免: Record<string, string> = {
   "scripts/ent-x147-record-only-backfill.ts": "一次性导入脚本（已跑完）：直接插 pool-release 且 fromOwnerId 恒为 null，新列默认就是 null，值一致",
 };
 const 读 = new Set([
+  "src/lib/project-core/db.ts", // 转让痕（T-1798 从 project/db 搬来）：只拼行不写库，"pool-release" 只在 kind 类型里
   "src/packs/channels/lib/credit-load.ts", // 撞单归属：只在查询里读进公海的时刻，不写（T-1629）
   "src/lib/enterprise/repeat-inquiry-v1-run.ts", // 重复咨询：只查客户是不是在公海里，不写（T-1629）
   "src/lib/enterprise/handover-average-send.ts", // 离职平均移交判线：只在查询里读 pool-release 的原负责人，不写（T-1752）
