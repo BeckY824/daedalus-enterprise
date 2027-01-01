@@ -27,7 +27,7 @@ import { 能删除 } from "@/lib/biz-core/permissions";
 import { 删除走法 } from "@/lib/biz-core/permissions-delete";
 import { 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 恢复, 彻底删除, 清过期 } from "@/lib/enterprise/soft-delete";
-import { 有低价记录话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 有低价记录话 } from "@/lib/biz-core/confirmed-payment-guard";
 import { deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { DELETE as 删附件接口 } from "@/app/api/attachments/[id]/route";
@@ -48,7 +48,7 @@ import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
 import { 读处理页, 读删除待办, 读可改类别 } from "@/app/(app)/delete-requests/load";
 import { 读删除头, 带删除标 } from "@/app/(app)/delete-requests/setting";
 import { 归原因, 设归类调度 } from "@/lib/enterprise/reason-class-run";
-import { 指纹 } from "@/lib/enterprise/ai-judge";
+import { 指纹 } from "@/lib/biz-core/ai-judge";
 
 type 人 = { id: string; name: string; role: string };
 let 管: 人, 管2: 人, 销管: 人, 乙: 人, 丙: 人, 渠运: 人, 教练: 人, 只读: 人, 条线: 人;

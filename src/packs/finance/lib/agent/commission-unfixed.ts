@@ -1,6 +1,6 @@
 import { 读人员, 读项目, 事务里读 } from "@/lib/pack-read";
 import { 记客户 } from "@/lib/biz-core/name-mask";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 import type { Prisma } from "@/generated/prisma";
 import type { 没算出来说明 } from "@/lib/pack-slots";
 import { 看得到的项目号 } from "@/lib/agent/records-reply";

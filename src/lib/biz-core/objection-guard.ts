@@ -7,9 +7,9 @@
  * 不是企业版一律不拦。
  */
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
-import { 分错线拦话 } from "./line-fix-core";
+import { 分错线拦话 } from "@/lib/biz-core/line-fix-core";
 import { 有规矩 } from "@/lib/house-rules";
-import { 合并异议类, 未落地状态们, 未裁定拦话, 异议待手工退回, 异议已退回 } from "./objection-core";
+import { 合并异议类, 未落地状态们, 未裁定拦话, 异议待手工退回, 异议已退回 } from "@/lib/biz-core/objection-core";
 import { 读组织, type 组织 } from "@/lib/biz-core/org";
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 分段查, 分片 } from "@/lib/sql-chunk";

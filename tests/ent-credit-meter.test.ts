@@ -6,8 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
-import { 计量调用, 计量回执, 点数不足错, 请求号错, 清授权缓存, 每点token, 漏记统计, 清漏记统计, 超时退回一轮, 启动超时退回钟 } from "@/lib/enterprise/credit-meter";
+import { 入账, 余额, 对账 } from "@/lib/biz-core/credit";
+import { 计量调用, 计量回执, 点数不足错, 请求号错, 清授权缓存, 每点token, 漏记统计, 清漏记统计, 超时退回一轮, 启动超时退回钟 } from "@/lib/biz-core/credit-meter";
 import { 整理请求号 } from "@/lib/enterprise/recording/rec-jobs";
 import { 记模型用量, 当前计量, 内容字符数, 标超时 } from "@/lib/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
@@ -197,7 +197,7 @@ describe("L1g 审查返工", () => {
   it("计量模式：挂钟，启动先收一遍，超过 30 分钟的冻结退回、没到的不动", async () => {
     await 入账({ 点数: 100, 来源: "月额" });
     // 造两笔悬挂：一笔 40 分钟前、一笔刚冻
-    const { 冻结 } = await import("@/lib/enterprise/credit");
+    const { 冻结 } = await import("@/lib/biz-core/credit");
     const a = await 冻结({ 入口: "t", 用户: "u1", 点数: 5, 授权: 基() });
     const b = await 冻结({ 入口: "t", 用户: "u1", 点数: 7, 授权: 基() });
     if (a.状态 !== "已冻结" || b.状态 !== "已冻结") throw new Error("冻结没成");
@@ -352,7 +352,7 @@ describe("L1g 审查返工", () => {
 
     it("AI 超时原因是「AI超时」，悬挂收回仍是「超时」，两条对得开", async () => {
       await 入账({ 点数: 100, 来源: "月额" });
-      const { 冻结 } = await import("@/lib/enterprise/credit");
+      const { 冻结 } = await import("@/lib/biz-core/credit");
       const h = await 冻结({ 入口: "t", 用户: "u9", 点数: 4, 授权: 基() });
       if (h.状态 !== "已冻结") throw new Error("冻结没成");
       await prisma.entCreditHold.update({ where: { id: h.冻结id }, data: { createdAt: new Date(Date.now() - 40 * 60_000) } });
@@ -366,7 +366,7 @@ describe("L1g 审查返工", () => {
     });
 
     it("是超时错处注明：任何 TimeoutError 都整笔退，新加计量入口要注意", () => {
-      const src = fs.readFileSync(path.resolve(__dirname, "../src/lib/enterprise/credit-meter.ts"), "utf8");
+      const src = fs.readFileSync(path.resolve(__dirname, "../src/lib/biz-core/credit-meter"), "utf8");
       expect(src).toContain("任何 TimeoutError 都整笔退，新加计量入口要注意。");
     });
 

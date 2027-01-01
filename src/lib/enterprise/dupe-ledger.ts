@@ -40,7 +40,7 @@ import { 客户编号文字 } from "@/lib/customer-no";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 号码脱敏器按客户 } from "@/lib/biz-core/phone-mask";
-import { 主联系人号码选, 客户电话 } from "./primary-contact-phone";
+import { 主联系人号码选, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
 import { 签无台账凭据 } from "./dedup-off-pass";
 
 /** 台账的键类型：号码四种照 号码类型 的叫法，名字两种 */

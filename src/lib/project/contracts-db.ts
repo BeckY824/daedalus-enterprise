@@ -9,7 +9,7 @@
  *   市场管理 / 渠道运营（只有这两个角色）看不到也写不了；只读管理员（非财务）、销售教练、创建人只读、只看某人的只读。
  * 谁能看 = 能看合同：同上去掉写的限制——不是金额遮、不是遮角色（兼项目组员的市场管理：自己负责或已加入的放过）、不是创建人只读视图；其余人看项目金额的规矩不变。
  */
-import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 核手填原因 } from "@/lib/biz-core/reason-text";
 import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { prisma } from "@/lib/prisma";

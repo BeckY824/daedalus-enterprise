@@ -31,7 +31,7 @@ import { 显示原因 } from "@/lib/biz-core/feishu-raw-note";
 
 export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null; /** 暂存大小（字节） */ 大小?: number };
 import type { 选联系人 } from "@/packs/feishu/lib/feishu-contact-pick";
-import { 已记进程话 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 已记进程话 } from "@/lib/biz-core/follow-contact-gate-words";
 
 const prisma = 包库("飞书");
 

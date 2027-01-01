@@ -35,7 +35,7 @@ import { 能看全部, 能看项目, 能进设置, 只读角色, 只读按线, �
 import { 按线的线, 按线范围of } from "@/lib/biz-core/line-viewer";
 import { 能切换视图 } from "@/lib/biz-core/view-as";
 import { 看板范围of } from "@/lib/biz-core/board-member";
-import { 卡点权限, 卡点看板范围 } from "@/lib/project/blocker";
+import { 卡点权限, 卡点看板范围 } from "@/lib/biz-core/blocker";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 
 const 线管 = "lv_view"; // 管理员 + 外贸

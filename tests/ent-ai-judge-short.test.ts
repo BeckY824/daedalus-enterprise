@@ -28,7 +28,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 二期起键, 整词起键, 首条起键, 无效沟通原因of, 可送AI复核, 挂词表属性, 抄词表 } from "@/lib/biz-core/tri-state-quota";
 import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
-import { 提示词系统, 短句提示词系统 } from "@/lib/enterprise/ai-judge";
+import { 提示词系统, 短句提示词系统 } from "@/lib/biz-core/ai-judge";
 import { AI复核并重判, 设AI复核调度 } from "@/lib/enterprise/ai-judge-run";
 import { 真判官 } from "@/lib/enterprise/ai-judge-llm";
 import { beijingDay } from "@/lib/business-clock";

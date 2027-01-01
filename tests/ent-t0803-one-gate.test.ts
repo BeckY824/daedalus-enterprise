@@ -37,7 +37,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 查询表, 关联们, type 表名 } from "@/lib/agent/query";
-import { 用到别的项目列 } from "@/lib/enterprise/pool-line-gate";
+import { 用到别的项目列 } from "@/lib/biz-core/pool-line-gate";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { 生成战前速览 } from "@/lib/agent/prebrief";
 import { resetAiQuota } from "@/lib/ai-quota";

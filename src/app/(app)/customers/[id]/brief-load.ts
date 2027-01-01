@@ -3,7 +3,7 @@
  * 不带 "use server"：导出的函数不能变成浏览器可直接调的动作。调用方先认人、先过 别线公海只读。
  */
 import { AI可读沟通, 别线计划们 } from "@/lib/biz-core/pool-line-ai";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { prisma } from "@/lib/prisma";

@@ -2,9 +2,9 @@
 import { prisma } from "@/lib/prisma";
 import { 旧单跨线, 旧单要确认话, 线变过话 } from "./cross-line-transfer";
 import { 交接跨线挡 } from "./handover-line-confirm";
-import { 换成本人话 } from "./owner-same-line-core";
-import { 读ids, 是分线行 } from "./handover-db";
-import { 发起人怎么办, 移交落点 } from "./handover-object";
+import { 换成本人话 } from "@/lib/biz-core/owner-same-line-core";
+import { 读ids, 是分线行 } from "@/lib/biz-core/handover-db";
+import { 发起人怎么办, 移交落点 } from "@/lib/biz-core/handover-object";
 import { 点名打过码 } from "@/lib/biz-core/name-mask";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { notify } from "./notify";

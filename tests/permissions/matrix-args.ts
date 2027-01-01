@@ -7,7 +7,7 @@
 import { 规则 } from "@/lib/biz-core/rules";
 import { 能力键前缀 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
-import { 指纹 } from "@/lib/enterprise/ai-judge";
+import { 指纹 } from "@/lib/biz-core/ai-judge";
 import { 回收上限key, 回收事件key, 回收解除key } from "@/lib/enterprise/recycle-cap";
 export const 夹具 = { 客户: "c_perm", 联系人: "ct_perm", 待办: "tk_perm", 项目: "pj_perm", 进程: "pn_perm" } as const;
 /** 关联客户用的另两家客户（不能关联项目自己的主客户）：客户2 = 没关联、给加关联用；客户3 = 已关联到 pj_perm、给解除关联用 */

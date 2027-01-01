@@ -6,9 +6,9 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 读线部门 } from "./assign-eta";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 默认分配方向, 本人事业部, type 分配方向, type 定线号 } from "./customer-region";
+import { 默认分配方向, 本人事业部, type 分配方向, type 定线号 } from "@/lib/biz-core/customer-region";
 import type { 线 } from "@/lib/biz-core/lead-assign";
-import { 项目线是推的 } from "./owner-same-line";
+import { 项目线是推的 } from "@/lib/biz-core/owner-same-line";
 
 /**
  * 客户的号，按这个顺序：客户电话、联系方式子表里的手机、各位联系人的电话（主要联系人先）；

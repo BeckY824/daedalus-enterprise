@@ -22,10 +22,10 @@ import { 系统 } from "../project-core/timeout";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能删除, 能删一些, 能真删, 能恢复 } from "@/lib/biz-core/permissions";
-import { 不能彻底删话, 算留住, 被留住, 留住候选 } from "./confirmed-payment-guard";
+import { 不能彻底删话, 算留住, 被留住, 留住候选 } from "@/lib/biz-core/confirmed-payment-guard";
 import { 看已删, 看待确认, 回收站保留天数, 客户连带, type 软删表名 } from "@/lib/biz-core/soft-delete-core";
-import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
-import { 项目变了 } from "./assign-write";
+import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
+import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 卡点脱离沟通 } from "@/lib/biz-core/blocker-owner";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 还原收着的录音 } from "./recording/rec-restore"; import { 放弃没发出的录音 } from "@/lib/biz-core/pool-owner";
@@ -34,7 +34,7 @@ import { 摘联系人号 } from "./contact-number-detach";
 import { 扫描没扫成告警, 扫描扫成了 } from "../upstream-alert";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 换负责人 } from "@/lib/project-core/owner-write";
-import { 对象的线, 接手人对线 } from "./owner-same-line-core";
+import { 对象的线, 接手人对线 } from "@/lib/biz-core/owner-same-line-core";
 import { 项目口 } from "@/packs/project-steps";
 import { 验证中不能改派 } from "@/lib/project-core/lead-verify-guard";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
@@ -42,7 +42,7 @@ import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/biz-c
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 捞回客户号落主联系人 } from "./restore-number-to-contact";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
 
 export { 看已删, 回收站保留天数, 软删表, type 软删表名 } from "@/lib/biz-core/soft-delete-core";
 

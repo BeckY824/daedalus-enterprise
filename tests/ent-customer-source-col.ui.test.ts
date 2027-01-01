@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
-import { 客户来源筛选项, 来源未填, 触点前缀 } from "@/lib/enterprise/customer-source-filter";
+import { 客户来源筛选项, 来源未填, 触点前缀 } from "@/lib/biz-core/customer-source-filter";
 import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser, bundle: string;

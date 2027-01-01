@@ -6,8 +6,8 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
-import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/enterprise/own-project-follow"; import { 核日子, 原话那天 } from "./plan-week-check"; import { 并同事计划, 卡序 } from "./plan-batch-dup"; import { 核改期 } from "./plan-reschedule"; import { 标默认钟点 } from "./plan-keep-clock"; import { 注出处 } from "./plan-date-said";
-import { 有效类别们, 待归纳类 } from "@/lib/enterprise/reason-class-read";
+import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/biz-core/own-project-follow"; import { 核日子, 原话那天 } from "./plan-week-check"; import { 并同事计划, 卡序 } from "./plan-batch-dup"; import { 核改期 } from "./plan-reschedule"; import { 标默认钟点 } from "./plan-keep-clock"; import { 注出处 } from "./plan-date-said";
+import { 有效类别们, 待归纳类 } from "@/lib/biz-core/reason-class-read";
 import { 合同金额说明, 已开票金额说明 } from "./query-contract-note"; import { 按合计查, 进库规格, 按合计的表 } from "./query-contract-sum";
 import { 状态条件换值, 状态现名 } from "./status-dict-names";
 import { 新客户卡尾 } from "@/lib/ai-feedback";
@@ -21,7 +21,7 @@ import { 后售条件, 后售项目们 } from "@/lib/project-core/after-sale";
 import type { Dayjs } from "dayjs";
 import { 负责人显示名 } from "@/lib/pool";
 import { 进公海关待办尾, 转让关待办尾, 丢单关待办尾 } from "@/lib/project-core/pool-rules";
-import { 隐藏历史客户条件, 数已排除历史导入 } from "@/lib/enterprise/history-hide";
+import { 隐藏历史客户条件, 数已排除历史导入 } from "@/lib/biz-core/history-hide";
 import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -53,8 +53,8 @@ import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用�
 import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz-core/pool-word";
 import { 成员表有效沟通, 只算无效 } from "../enterprise/meaningless-dup";
 import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
-import { 认渠道触点 } from "../enterprise/touchpoint";
-import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
+import { 认渠道触点 } from "@/lib/biz-core/touchpoint";
+import { 主联系人号码选, 主联系人电话, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
 import { 启用渠道条件 } from "../enterprise/channel-main";
 import { 渠道启用, 渠道不进分组统计 } from "@/lib/biz-core/channel-main-core";
 import { 无负责人占位邮箱, 非历史创建人账号 } from "../pool";
@@ -68,7 +68,7 @@ import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP, LEAD_STATUSES, 是待办类型, 待办走计划话 } from "../constants";
 import { formatTimeline } from "../ai-context"; import { X读进程, X读我的进程, 沟通让出 } from "./process-notes";
 import { runQuery, type 签约组成 } from "@/lib/agent/report-run";
-import { 读统计起算日, 统计起算客户条件, 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
+import { 读统计起算日, 统计起算客户条件, 统计起算条件, 统计起算沟通条件 } from "@/lib/biz-core/stats-start";
 import { 起算说明话, 起算时刻 } from "@/lib/biz-core/stats-start-pure";
 import { 签约组成回答, 待核数of, 指定负责人, 只列一部分, 看不到业绩的人 } from "./metric-parts";
 import { recapRange } from "./recap-range";
@@ -79,13 +79,13 @@ import { statusLabel, 外贸精简 } from "../business-config";
 import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 公海打码文字, 号码型名打码, 名字数字串 } from "../pool-phone-mask"; import { 名字号打码 } from "@/lib/name-phone";
 import { 公海客户先领取说 } from "../enterprise/pool-customer-guard";
-import { 别线客户不算说明, 别线没找到说明, 按名字对上, type 按名 } from "./pool-line-note"; import { 别线公海只给名, 别线内容不显示, 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view"; import { 按线找客户, 别线保底 } from "../enterprise/pool-line-search"; import { 开AI口, 别线项目不算说明 } from "../enterprise/pool-line-gate"; import { 项目不在公海 } from "@/lib/project-core/pool-cond"; import { 别线沟通给看, 收起话, 沟通给看档 } from "@/lib/biz-core/pool-line-scope"; import { 冷却内容不显示, 要判回避 } from "@/lib/biz-core/cooldown-talk-hide"; import { AI可读沟通, 别线计划们, 别线项目说明, 排掉遮主题的计划, 排掉这些行 } from "@/lib/biz-core/pool-line-ai"; import { 列项目只按名字, 查项目只按名字, 项目名关键词条件, 项目客户挡 } from "./pool-line-filter";
+import { 别线客户不算说明, 别线没找到说明, 按名字对上, type 按名 } from "./pool-line-note"; import { 别线公海只给名, 别线内容不显示, 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view"; import { 按线找客户, 别线保底 } from "../enterprise/pool-line-search"; import { 开AI口, 别线项目不算说明 } from "@/lib/biz-core/pool-line-gate"; import { 项目不在公海 } from "@/lib/project-core/pool-cond"; import { 别线沟通给看, 收起话, 沟通给看档 } from "@/lib/biz-core/pool-line-scope"; import { 冷却内容不显示, 要判回避 } from "@/lib/biz-core/cooldown-talk-hide"; import { AI可读沟通, 别线计划们, 别线项目说明, 排掉遮主题的计划, 排掉这些行 } from "@/lib/biz-core/pool-line-ai"; import { 列项目只按名字, 查项目只按名字, 项目名关键词条件, 项目客户挡 } from "./pool-line-filter";
 import { 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name"; import { 名字在别处含项目, 补项目 } from "./find-project";
 import type { BusinessConfig } from "../business-config";
 import { 给AI日期 } from "../ai-date"; import type { BriefRecord } from "../ai-draft";
 import { 扩同义词, 词条件, 原词先列 } from "./synonyms";
 import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到的人名分用, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格 } from "./query";
-import { 离职交接不放行条件 } from "../enterprise/offboard-hidden";
+import { 离职交接不放行条件 } from "@/lib/biz-core/offboard-hidden";
 import { 限定的我, 现在的限定 } from "../team-scope";
 import { 字段权限of } from "@/lib/biz-core/field-perm";
 import type { 没算出来说明, 本人提成说明 } from "@/lib/pack-slots";

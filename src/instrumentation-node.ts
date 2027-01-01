@@ -83,6 +83,6 @@ async function 跑后台任务() {
   const { 启动转写钟 } = await import("./lib/enterprise/recording/rec-jobs");
   启动转写钟();
   // AI 点数计量的超时退回（P2-L1g）：只在放了计量授权的进程里挂，没有授权文件（c2 现状）这里什么都不做
-  const { 启动超时退回钟 } = await import("./lib/enterprise/credit-meter");
+  const { 启动超时退回钟 } = await import("@/lib/biz-core/credit-meter");
   启动超时退回钟();
 }

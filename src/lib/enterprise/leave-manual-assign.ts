@@ -22,7 +22,7 @@ import type { 管理员暂停种 } from "./receive-pause";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 接手问题 } from "@/lib/biz-core/lead-assign";
 import { prisma } from "@/lib/prisma";
-import { 异议待手工退回 } from "./objection-core";
+import { 异议待手工退回 } from "@/lib/biz-core/objection-core";
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 分段查 } from "@/lib/sql-chunk";
 

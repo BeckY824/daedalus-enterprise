@@ -21,7 +21,7 @@ import { 导出客户, 开始完整导出 } from "@/app/(app)/customers/export-a
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
 import { 客户列表取页, 查询串of } from "@/app/(app)/customers/[id]/adjacent";
-import { 切我分出去的去掉 } from "@/lib/enterprise/customer-source-filter";
+import { 切我分出去的去掉 } from "@/lib/biz-core/customer-source-filter";
 import { 收客户页面筛选 } from "@/lib/ai-page-filters";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

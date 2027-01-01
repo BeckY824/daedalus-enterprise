@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { 记项目沟通Action, 改项目下一步时间, 删项目沟通, 项目沟通须知, 改项目沟通 } from "@/app/(app)/projects/actions";
-import { 下一步版of } from "@/lib/enterprise/follow-next-step";
+import { 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { 撞上话 } from "@/lib/project/next-step-clash-note";
 import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver";
 import { buildProjectProposal } from "@/lib/agent/project-proposals";

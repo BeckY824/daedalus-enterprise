@@ -4,7 +4,7 @@ import { beijingWallIso } from "@/lib/business-clock";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
 import { 我的异议 } from "@/lib/enterprise/objection";
-import { 异议期天数, 异议理由上限, 裁定说明上限 } from "@/lib/enterprise/objection-core";
+import { 异议期天数, 异议理由上限, 裁定说明上限 } from "@/lib/biz-core/objection-core";
 import { 待我裁定, 待手工退回们, 全部待裁定, 特殊裁定台账 } from "@/lib/enterprise/objection-judge";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";

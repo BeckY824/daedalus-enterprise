@@ -3,8 +3,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/objection-guard", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/objection-guard")>();
+vi.mock("@/lib/biz-core/objection-guard", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/objection-guard")>();
   return { ...m, 读全部待裁定行: vi.fn(m.读全部待裁定行), 项目有未裁定异议: vi.fn(m.项目有未裁定异议) };
 });
 
@@ -17,7 +17,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
-import { 读全部待裁定行, 项目有未裁定异议 } from "@/lib/enterprise/objection-guard";
+import { 读全部待裁定行, 项目有未裁定异议 } from "@/lib/biz-core/objection-guard";
 import { 超时转扫一遍, 客户随线索, 超时转生效key, 超时通知种类 } from "@/lib/enterprise/reply-overdue";
 
 /**

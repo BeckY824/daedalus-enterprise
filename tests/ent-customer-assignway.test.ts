@@ -22,7 +22,7 @@ import { 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-a
 import { 领取公海项目 } from "@/lib/project/db";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 企业字典 } from "@/lib/biz-core/dict";
-import { 推导客户分配 } from "@/lib/enterprise/assign-derive";
+import { 推导客户分配 } from "@/lib/biz-core/assign-derive";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人, 市场: 人, 甲: 人, 乙: 人, 丙: 人;

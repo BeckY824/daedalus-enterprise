@@ -5,7 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图写拦 } from "@/lib/biz-core/view-as";
-import { 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
+import { 客户状态自动 } from "@/lib/biz-core/cust-status-auto-db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of, type 位置 } from "@/lib/project-core/nodes";
 import { 发起划转, 撤回划转, 批准划转, 驳回划转, 通知审核人, 通知申请人结果, 划转审核页 } from "@/lib/enterprise/legacy-transfer";

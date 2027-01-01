@@ -9,7 +9,7 @@
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 查完再写 } from "@/lib/check-then-write";
 import { recordAudit } from "@/lib/audit";
-import { 单笔上限 } from "./credit";
+import { 单笔上限 } from "@/lib/biz-core/credit";
 
 export const 月上限键 = "entCreditMemberCap";
 

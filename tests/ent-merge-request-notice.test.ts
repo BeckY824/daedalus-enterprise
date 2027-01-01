@@ -13,8 +13,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 登录 = vi.hoisted(() => ({ 人: null as null | { id: string; name: string; role: string } }));
 /** 执行那一刻才进交接：从第 从第几次 次查「交接中的客户」起，把 客户id 算进交接中（0 = 照原样查） */
 const 交接钩 = vi.hoisted(() => ({ 客户id: "", 从第几次: 0, 已查: 0 }));
-vi.mock("@/lib/enterprise/handover-db", async (orig) => {
-  const 原 = await orig<typeof import("@/lib/enterprise/handover-db")>();
+vi.mock("@/lib/biz-core/handover-db", async (orig) => {
+  const 原 = await orig<typeof import("@/lib/biz-core/handover-db")>();
   return {
     ...原,
     交接中的客户: async (...a: Parameters<typeof 原.交接中的客户>) => {

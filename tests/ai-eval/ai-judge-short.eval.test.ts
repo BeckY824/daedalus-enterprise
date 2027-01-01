@@ -5,7 +5,7 @@
 import { appendFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { 真判官 } from "@/lib/enterprise/ai-judge-llm";
-import { 复核一条, AI复核超时毫秒 } from "@/lib/enterprise/ai-judge";
+import { 复核一条, AI复核超时毫秒 } from "@/lib/biz-core/ai-judge";
 
 const 记 = (x: string) => { console.log(x); if (process.env.EVAL_LOG) appendFileSync(process.env.EVAL_LOG, x + "\n"); };
 const 应当算 = ["去考察了", "寄了样", "客户说下月定", "看了他们车间", "报价发过去了", "觉得价高，要降两成", "样品测试没过", "当面谈了付款", "对方要改包装", "Visited their factory"];

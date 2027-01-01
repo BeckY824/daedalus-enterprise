@@ -8,8 +8,8 @@
  * 结论存 EntFollowAiJudge（带正文指纹，正文改了就不再算数）；各处现算只读它（读沟通附件们 带出 附件.AI复核），不再现调 AI。
  * 送 AI 的只有这条沟通正文（不带客户名、员工名；长数字串先打码），要求只回 {"认真": true/false}。
  */
-import type { 认真行 } from "./short-streak";
-import { 打码 } from "./mask-text";
+import type { 认真行 } from "@/lib/biz-core/short-streak";
+import { 打码 } from "@/lib/biz-core/mask-text";
 import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";

@@ -35,7 +35,7 @@ import { 要附同意话, 不能低于话 } from "@/packs/finance/lib/board/pric
 import { 附件文件, 清孤儿 } from "@/lib/attachments";
 import { 彻底删除, 清过期, 回收站列表 } from "@/lib/enterprise/soft-delete";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
-import { 有低价记录话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 有低价记录话 } from "@/lib/biz-core/confirmed-payment-guard";
 import { POST as 传同意图 } from "@/app/api/finance/price-agree/route";
 import { 看全部 } from "@/lib/team-scope";
 import { 改项目附件类型 } from "@/lib/project/attach-kind-db";

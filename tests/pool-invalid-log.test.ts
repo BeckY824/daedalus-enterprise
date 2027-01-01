@@ -6,8 +6,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 读完会标名单、写标记之前插一脚：模拟其中一位刚被领走
-vi.mock("@/lib/enterprise/invalid-attach-gate", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/invalid-attach-gate")>();
+vi.mock("@/lib/biz-core/invalid-attach-gate", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/invalid-attach-gate")>();
   return { ...m, 核无效原因附件: async (...a: Parameters<typeof m.核无效原因附件>) => { await mocks.中途?.(a[2]); return m.核无效原因附件(...a); } };
 });
 

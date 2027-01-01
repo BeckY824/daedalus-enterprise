@@ -9,7 +9,7 @@ import { 事务里记日志, 有客户全名, 账号在用, 账号名们 } from 
 import { 打法写 } from "@/lib/playbook-write-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 一条打法, 打法层 } from "@/lib/playbook-slot";
-import { 读附言 } from "@/lib/enterprise/reject-reason";
+import { 读附言 } from "@/lib/biz-core/reject-reason";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 打法通过附言通知 } from "@/lib/enterprise/notice-playbook-approved";
 

@@ -6,8 +6,8 @@
 import { prisma } from "@/lib/prisma";
 import { 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 待审核, 读ids } from "./handover-db";
-import { 移交几个, 移交物, 移交落点 } from "./handover-object"; import { 交接客户名 } from "./handover-names"; import { 待我审核链接 } from "./handover-link";
+import { 待审核, 读ids } from "@/lib/biz-core/handover-db";
+import { 移交几个, 移交物, 移交落点 } from "@/lib/biz-core/handover-object"; import { 交接客户名 } from "./handover-names"; import { 待我审核链接 } from "./handover-link";
 import { notify } from "./notify";
 import { 读组织于 } from "@/lib/biz-core/org";
 import { 直属上级of, type 组织 } from "@/lib/project-core/org-core";

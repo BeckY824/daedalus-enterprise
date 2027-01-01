@@ -37,7 +37,7 @@ import { 数没填签约两类 } from "@/lib/project/home-cards-db";
 import { runQuery } from "@/lib/agent/report-run";
 import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 一段合计, 留痕转化数 } from "@/lib/review/metrics";
-import { 点评进展种类 } from "@/lib/enterprise/review-progress-notice";
+import { 点评进展种类 } from "@/lib/biz-core/review-progress-notice";
 import { 发起划转, 撤回划转, 批准划转, 待我审的划转, 读划转状态 } from "@/lib/enterprise/legacy-transfer";
 import { beijingDay } from "@/lib/business-clock";
 import { 申请划转, 批准划转申请 } from "@/app/(app)/projects/legacy-actions";

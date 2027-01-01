@@ -4,7 +4,7 @@
  * 要不要确认只听 需确认；原线和接手人线相同的不列、按原线带进清单，其余由人选，不预选。
  */
 import { useEffect, useRef, useState } from "react";
-import type { 线确认, 跨线位 } from "@/lib/enterprise/cross-line-confirm";
+import type { 线确认, 跨线位 } from "@/lib/biz-core/cross-line-confirm";
 
 /** 同两个预看动作回的位（组件层不引业务块，这里照写） */
 type 预看位 = Omit<跨线位, "对象"> & { 客户名: string; /** 本人看不到、会一起转的项目数 */ 看不到?: number; 对象: (跨线位["对象"][number] & { 名: string })[] };

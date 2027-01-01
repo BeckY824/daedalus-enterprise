@@ -45,7 +45,7 @@ import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 客户沟通汇总, 客户页沟通两样, 客户跟进可见条件, 跨客户跟进可见条件, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
-import { 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
+import { 被遮的沟通们 } from "@/lib/biz-core/market-view-db";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 读项目历史们, 读项目历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";

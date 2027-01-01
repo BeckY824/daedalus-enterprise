@@ -6,7 +6,7 @@
  */
 import { prisma, defaultClient } from "../prisma";
 import { 限定的我 } from "../team-scope";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 import { 备注签订日期 } from "../report-query";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 待核旁注 } from "@/lib/project-core/amount-pending-words";

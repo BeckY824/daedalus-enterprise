@@ -1,6 +1,6 @@
-import { 卡点公海打码 } from "@/lib/enterprise/pool-mask-restore";
+import { 卡点公海打码 } from "@/lib/biz-core/pool-mask-restore";
 import { 全部看板范围 } from "@/lib/biz-core/pool-line-view";
-import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 统计起算条件 } from "@/lib/biz-core/stats-start";
 /**
  * 企业版卡点的读写和谁能动（2026-10-26 起，11-01 按定稿改版）。规矩（取值、编号、会签、角色开关）在 blocker-rules.ts。
  *
@@ -21,11 +21,11 @@ import { 统计起算条件 } from "@/lib/enterprise/stats-start";
  * 读写都包在 看全部 里：权限已经在这里明着查过，组员不一定看得到负责人的客户
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "../prisma";
-import { 查完再写 } from "../check-then-write";
+import { prisma } from "@/lib/prisma";
+import { 查完再写 } from "@/lib/check-then-write";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
-import { 看全部, 系统写 } from "../team-scope";
-import { getSetting, setSetting } from "../settings";
+import { 看全部, 系统写 } from "@/lib/team-scope";
+import { getSetting, setSetting } from "@/lib/settings";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 读组织, 直属上级of, 全部下级, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/biz-core/org";
 import type { 业务角色 } from "@/lib/role-policy";
@@ -526,8 +526,8 @@ export async function 交接卡点(tx: Prisma.TransactionClient, 走的人: stri
   });
 }
 
-export { 卡点给界面 } from "./blocker-view";
-export type { 卡点卡 } from "./blocker-view";
+export { 卡点给界面 } from "@/lib/biz-core/blocker-view";
+export type { 卡点卡 } from "@/lib/biz-core/blocker-view";
 
 async function 名字们(ids: (string | null)[]): Promise<Map<string, string>> {
   const 们 = [...new Set(ids.filter((x): x is string => !!x))];

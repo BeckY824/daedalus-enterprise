@@ -11,9 +11,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 对账 } from "@/lib/enterprise/credit";
+import { 对账 } from "@/lib/biz-core/credit";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
-import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
+import { 清授权缓存 } from "@/lib/biz-core/credit-meter";
 import type { 授权状态 } from "@/lib/license";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 

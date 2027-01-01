@@ -1,7 +1,7 @@
 /** 首页 AI 建线索：认卡上的渠道 / 渠道触点（apply.ts 建成项目 用） */
 import { 录入渠道们, 认打码渠道 } from "@/lib/enterprise/channel-main";
 import { 认渠道, 候选说明 } from "@/lib/enterprise/channel-match";
-import { 认渠道触点 } from "@/lib/enterprise/touchpoint";
+import { 认渠道触点 } from "@/lib/biz-core/touchpoint";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 有打码样子 } from "@/lib/name-restore";
 

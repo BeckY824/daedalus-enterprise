@@ -19,7 +19,7 @@ import { 新功能默认关 } from "@/lib/capability-data";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/biz-core/lead-assign";
-import { 客户有未裁定异议, 项目有未裁定异议, 读全部待裁定行 } from "@/lib/enterprise/objection-guard";
+import { 客户有未裁定异议, 项目有未裁定异议, 读全部待裁定行 } from "@/lib/biz-core/objection-guard";
 import { 能报分错线, 提交分错线, 同意分错线, 退回分错线, 撤回分错线, 作废失效分错线, 钟上分错线提醒, 客户的分错线, 待确认的分错线 } from "@/lib/enterprise/line-fix";
 import { 提交分错线Action } from "@/app/(app)/line-fixes/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";

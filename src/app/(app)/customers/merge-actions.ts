@@ -22,7 +22,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 是兼管理员, 是系统管理员, 只读角色, 只看的人 } from "@/lib/biz-core/permissions";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
-import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "@/lib/enterprise/handover-db";
+import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "@/lib/biz-core/handover-db";
 import { 客户关键词条件, 搜索词 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";

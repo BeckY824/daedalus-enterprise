@@ -7,7 +7,7 @@
 import { appendFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { 真判官 } from "@/lib/enterprise/ai-judge-llm";
-import { 复核一条, AI复核超时毫秒 } from "@/lib/enterprise/ai-judge";
+import { 复核一条, AI复核超时毫秒 } from "@/lib/biz-core/ai-judge";
 
 const 记 = (x: string) => { console.log(x); if (process.env.EVAL_LOG) appendFileSync(process.env.EVAL_LOG, x + "\n"); };
 const 有 = !!process.env.LLM_API_KEY;

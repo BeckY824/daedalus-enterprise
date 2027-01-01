@@ -5,13 +5,13 @@
 import type { Prisma } from "@/generated/prisma";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 角色们算市场成员 } from "@/lib/project-core/org-core";
-import { 市场判定开着, 记市场判定 } from "./market-judge";
-import { 认市场判定, 判不合格, type 认好的判定 } from "./market-judge-core";
+import { 市场判定开着, 记市场判定 } from "@/lib/biz-core/market-judge";
+import { 认市场判定, 判不合格, type 认好的判定 } from "@/lib/biz-core/market-judge-core";
 import { 终止进程 } from "@/lib/project/db";
 import { recordAudit } from "@/lib/audit";
 import { 收原因, 收手写 } from "./reason-write";
 import { 无效说明前缀 } from "./reason-class";
-import { 带止 } from "./reason-class-read";
+import { 带止 } from "@/lib/biz-core/reason-class-read";
 
 type 谁 = Parameters<typeof 终止进程>[0] & Parameters<typeof recordAudit>[0]["user"];
 

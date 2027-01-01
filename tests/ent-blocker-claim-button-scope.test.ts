@@ -25,7 +25,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 项目的卡点, 认领卡点 } from "@/lib/project/blocker";
+import { 项目的卡点, 认领卡点 } from "@/lib/biz-core/blocker";
 
 let ids: Record<string, string> = {};
 const 造人 = async (key: string, o: { 实?: string; 虚?: string } = {}) => {

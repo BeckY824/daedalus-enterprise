@@ -1,7 +1,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部 } from "@/lib/team-scope";
 import { 仅创建或市管 } from "@/lib/biz-core/market-built-scope";
-import { 给看的凭证们 } from "@/lib/enterprise/invalid-proof-view";
+import { 给看的凭证们 } from "@/lib/biz-core/invalid-proof-view";
 import { 有规矩 } from "@/lib/house-rules";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 import { 沟通给看档 } from "@/lib/biz-core/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
@@ -27,7 +27,7 @@ import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
 import { 能往项目记沟通, 核售后回访, 核沟通项目 } from "@/lib/biz-core/follow-needs-project";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 是交付 } from "@/lib/project-core/stage-dict";
-import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } from "@/lib/enterprise/market-view-db";
+import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } from "@/lib/biz-core/market-view-db";
 
 /** 删附件时带上：上传人和入库时刻（沟通附件限时删用） */
 type 删的附件 = { userId: string | null; createdAt: Date };

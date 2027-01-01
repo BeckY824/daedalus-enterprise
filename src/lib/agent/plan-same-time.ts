@@ -7,7 +7,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 全进程上下文 } from "@/lib/process-als";
-import { 写前核, 卡写记号 } from "@/lib/enterprise/ai-card-once";
+import { 写前核, 卡写记号 } from "@/lib/biz-core/ai-card-once";
 import { 看全部 } from "@/lib/team-scope";
 import { 解析下一步时间 } from "@/lib/project-core/next-step-time";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";

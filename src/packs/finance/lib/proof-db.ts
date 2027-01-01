@@ -22,7 +22,7 @@ import { 核对标记of, 照记过, 单取消了, 开票问话 } from "@/packs/f
 import { 条件确认, 条件撤销 } from "@/packs/finance/lib/payment-confirm-step";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle"; import { 撤回后还合并条 } from "@/packs/finance/lib/board/finance-swap";
-import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
+import { 附件名公海码, 附件客户在公海 } from "@/lib/biz-core/pool-attach-name";
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { getCurrentUser } from "@/lib/auth";
@@ -48,7 +48,7 @@ import { 撤销后理退款, 有已确认退款, 退款话, 通知作废 } from 
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 汇率待补 } from "@/packs/finance/lib/payment-fx";
-import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 核手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
 import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { 凭证不收说明, 到卡, 回款落点 } from "@/lib/biz-core/proof-card";
@@ -57,7 +57,7 @@ import { 发票合计们, 超开提醒 } from "@/packs/finance/lib/proof-invoice
 import { 旧金额过期, 判改金额, 规整开票日 } from "@/packs/finance/lib/invoice-change";
 import { 按身份写 } from "@/packs/finance/lib/board/write";
 import { 对申请话, 对上申请, 退回待开, 通知开好了, 通知票作废了 } from "@/packs/finance/lib/board/invoice-ask-db";
-import { 读附言 } from "@/lib/enterprise/reject-reason";
+import { 读附言 } from "@/lib/biz-core/reject-reason";
 import { 开票恢复 } from "@/packs/finance/lib/board/notice-settle-finance";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 通知到账, 发票附加, 同号别行们, 整张动不了话, 作废要报的项目 } from "@/packs/finance/lib/board/proof-extra"; import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";

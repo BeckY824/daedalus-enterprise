@@ -26,7 +26,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { 金额没算说明 } from "@/lib/agent/recap-sign";
 import { runQuery } from "@/lib/agent/report-run";
 import { 按币种合计, 合计文字 } from "@/lib/currency";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 const 工具 = (name: string) => TOOLS.find((x) => x.name === name)!;

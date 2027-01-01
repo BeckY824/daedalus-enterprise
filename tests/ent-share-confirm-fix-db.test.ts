@@ -15,8 +15,8 @@ vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
-vi.mock("@/lib/enterprise/assign-write", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/assign-write")>();
+vi.mock("@/lib/biz-core/assign-write", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/assign-write")>();
   return {
     ...m,
     项目变了: async (db: Parameters<typeof m.项目变了>[0], ids: readonly string[]) => {
@@ -45,7 +45,7 @@ import { 共享确认通知种类 } from "@/lib/enterprise/share-confirm-core";
 import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 凭票认首条沟通 } from "@/lib/enterprise/first-follow-ticket";
-import { 判不合格, 市场判定步 } from "@/lib/enterprise/market-judge-core";
+import { 判不合格, 市场判定步 } from "@/lib/biz-core/market-judge-core";
 import { 北京日期 } from "./helpers/beijing-date";
 
 const 分 = 60_000;

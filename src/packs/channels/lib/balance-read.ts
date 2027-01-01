@@ -1,7 +1,7 @@
 /** 渠道列表的余额（T-1135）：统计那一趟已读好的投入直接用，没在里面的渠道（历史渠道）才补读；按渠道分组，起算条件同「当前投入」；低 = 低于这个渠道自己的提醒线 */
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 投入起算条件读 } from "@/lib/enterprise/stats-start";
+import { 投入起算条件读 } from "@/lib/biz-core/stats-start";
 import { 渠道余额, 余额预警 } from "@/packs/channels/lib/channel-stats";
 import type { 余额格 } from "@/packs/channels/ui/channel-row";
 

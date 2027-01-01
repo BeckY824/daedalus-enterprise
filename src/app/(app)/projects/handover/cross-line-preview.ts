@@ -13,7 +13,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
-import { 算跨线, type 跨线位 } from "@/lib/enterprise/cross-line-confirm";
+import { 算跨线, type 跨线位 } from "@/lib/biz-core/cross-line-confirm";
 import { 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
 import { 能交接, 筛后名下客户ids } from "@/lib/enterprise/offboard-handover";
 import { 发起核线确认, 整批预核, 整批范围, 范围of, 未在等的, type 单条对象 } from "@/lib/enterprise/handover-line-confirm";

@@ -23,7 +23,7 @@ import { 转让框料 } from "@/app/(app)/customers/[id]/transfer-box-data";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
-import { 没同线可选话, 分开转话 } from "@/lib/enterprise/owner-same-line-core";
+import { 没同线可选话, 分开转话 } from "@/lib/biz-core/owner-same-line-core";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
 vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);

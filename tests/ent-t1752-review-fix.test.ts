@@ -18,7 +18,7 @@ import { 改接手人 } from "@/app/(app)/customers/handover-actions";
 import { 审核通过交接, 审核驳回交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
 // [编号, 业务角色, 业务线, 直属上级, 虚线上级]

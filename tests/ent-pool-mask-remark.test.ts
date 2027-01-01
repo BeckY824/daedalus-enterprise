@@ -21,13 +21,13 @@ import { 改项目沟通, 编辑项目 } from "@/app/(app)/projects/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 改项目 as 导入改项目, 读项目 as 导入读项目 } from "@/lib/enterprise-import/project-target";
 import { 客户页沟通两样, 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
-import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
+import { 公海码换回, 打码不能存话 } from "@/lib/biz-core/pool-mask-restore";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";
 import { 写项目下一步, 读计划可选项目 } from "@/lib/agent/plan-to-project";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 北京日 } from "./helpers/beijing-date";
-import { 可选原因们 } from "@/lib/project/blocker";
+import { 可选原因们 } from "@/lib/biz-core/blocker";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");
 const 刚才 = new Date(现在.getTime() - 600_000);

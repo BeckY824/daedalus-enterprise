@@ -17,8 +17,8 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 重复线索名们, 类是重复线索 } from "./cust-status-auto-db";
-import { 有效类别们, 留痕号, 留痕原文, 无效说明前缀 } from "./reason-class-read";
+import { 重复线索名们, 类是重复线索 } from "@/lib/biz-core/cust-status-auto-db";
+import { 有效类别们, 留痕号, 留痕原文, 无效说明前缀 } from "@/lib/biz-core/reason-class-read";
 import { 项目单 } from "@/lib/biz-core/project-merge-guard";
 
 export type 流失细分 = "项目合并" | "重复线索" | "其他线索流失";

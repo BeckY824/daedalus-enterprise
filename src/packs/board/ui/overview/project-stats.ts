@@ -19,10 +19,10 @@ import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 后售培育名, 同名们 } from "@/lib/project-core/stage-dict";
-import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-split";
-import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
+import { 线索流失细分详, 细分候选行 } from "@/lib/biz-core/lost-split";
+import { 重复线索名们 } from "@/lib/biz-core/cust-status-auto-db";
 import { 隐藏潜客培育开着 } from "@/lib/project-core/first-node-db";
-import { 在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start"; import { 限线公海数 } from "@/lib/enterprise/pool-open-count";
+import { 在跟口径, 统计起算条件 } from "@/lib/biz-core/stats-start"; import { 限线公海数 } from "@/lib/enterprise/pool-open-count";
 import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats"; import { 订单落段, 按签约日落, 并入老订单 } from "@/lib/project/sign-date-db"; import { 签约归谁 } from "@/lib/project-core/sign-owner"; import { 签约取数, 签约算这些人的 } from "@/lib/project/sign-stats-db";
 
 const prisma = 包库("看板");

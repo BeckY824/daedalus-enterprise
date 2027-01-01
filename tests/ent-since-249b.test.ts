@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 import { 按人异常of, 超时未跟项目of, 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 复盘待办of, 复盘待办计数, 复盘逾期按人of } from "@/packs/board/lib/board-todos-db";
 import { dayjs } from "@/lib/utils";

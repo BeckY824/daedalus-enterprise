@@ -42,7 +42,7 @@ import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/
 import { 读组织 } from "@/lib/biz-core/org";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 全局搜索 } from "@/actions/global-search";
-import { 读市场停用建, 读离职交接自, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
+import { 读市场停用建, 读离职交接自, 隔级才看得到 } from "@/lib/biz-core/market-view-db";
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
 import { 结算啥也不见 } from "@/lib/project-core/settle-words";
 import { 读签约日期Action } from "@/app/(app)/projects/sign-date-actions";
@@ -58,7 +58,7 @@ import { 写能力开关 } from "@/lib/capability-store";
 import { 点得开的项目 } from "@/lib/enterprise/favorites";
 import { 读名单项目, 项目页关键词落地条件 } from "@/lib/project/list";
 import { TOOLS } from "@/lib/agent/tools";
-import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
+import { 离职交接不放行条件 } from "@/lib/biz-core/offboard-hidden";
 import { 分片 } from "@/lib/sql-chunk";
 import { DEFAULT_BUSINESS } from "@/lib/business";
 import { 字典of } from "@/lib/project-core/stage-dict";

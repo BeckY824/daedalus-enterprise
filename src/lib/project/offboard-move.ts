@@ -15,7 +15,7 @@ import { 月份 } from "@/lib/biz-core/lead-assign";
 import { 停用进公海理由, 停用项目进公海理由, 停用的同事, type 停用分拣结果 } from "@/lib/offboard-db";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
-import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
+import { 进出公海重算 } from "@/lib/biz-core/cust-status-auto-db";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 历任口 } from "@/packs/channel-tenure-steps";

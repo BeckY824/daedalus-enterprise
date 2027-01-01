@@ -38,7 +38,7 @@ import { useSameLineOwner } from "@/components/customer/use-same-line-owner";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import { InfoTip } from "@/components/SchemeC";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
-import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
+import { 渠道触点们, 客户介绍触点 } from "@/lib/biz-core/touchpoint";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import { 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";

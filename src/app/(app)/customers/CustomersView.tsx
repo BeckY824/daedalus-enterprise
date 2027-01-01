@@ -1,6 +1,6 @@
 "use client";
 
-import { 待审批话, 待审批另 } from "@/lib/enterprise/release-cap-words";
+import { 待审批话, 待审批另 } from "@/lib/biz-core/release-cap-words";
 import { PickedReport, 导出怎么说, 导完话 } from "./export-picked";
 import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import LandingNote from "@/components/LandingNote";
@@ -94,7 +94,7 @@ import { 看板工具位 } from "@/components/customer/board-slot";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 客户抬头, 客户显名, type 抬头节点格 } from "@/lib/biz-core/customer-title";
 import { 出错原话 } from "@/lib/stale-deploy";
-import { 切我分出去的去掉, 触点显示名, type 来源筛选组 } from "@/lib/enterprise/customer-source-filter";
+import { 切我分出去的去掉, 触点显示名, type 来源筛选组 } from "@/lib/biz-core/customer-source-filter";
 import FilterSelect from "@/components/FilterSelect";
 import { TransferDialog, PrefetchOnPick } from "./transfer-lazy";
 

@@ -27,7 +27,7 @@ import { 来访口 } from "@/packs/channel-visit-steps";
 import { notify } from "./notify";
 import { 客户名尾, 再建正文 } from "./notice-named";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
-import { 读附言, 附言尾 } from "./reject-reason";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 上次被拒话, 拒绝原因上限 } from "./repeat-reject";
 import { 直属上级of } from "@/lib/project-core/org-core";
 import { 验号码 } from "@/lib/biz-core/contact-format";

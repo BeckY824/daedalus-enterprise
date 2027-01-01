@@ -1,5 +1,5 @@
 /**
- * 无效原因「销售自述客户终止、无沟通佐证」的附件门槛（E-637，lib/enterprise/invalid-attach-gate.ts）：
+ * 无效原因「销售自述客户终止、无沟通佐证」的附件门槛（E-637，lib/biz-core/invalid-attach-gate.ts）：
  *   选了这个原因，客户最近一条沟通（没删、不算任务提醒）要带附件；没附件、没沟通都拦；别的原因不受影响。
  *   四个服务端入口共用：公海标无效、线索初判、改项目节点、终止项目进程。
  */
@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 企业字典 } from "@/lib/biz-core/dict";
-import { 需附件的无效原因, 无效要附件话, 核无效原因附件 } from "@/lib/enterprise/invalid-attach-gate";
+import { 需附件的无效原因, 无效要附件话, 核无效原因附件 } from "@/lib/biz-core/invalid-attach-gate";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 标无效客户 } from "@/app/(app)/pool/actions";

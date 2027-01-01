@@ -33,7 +33,7 @@ import { 认号码, type 号码信息 } from "./person";
 import { 有规矩 } from "@/lib/house-rules";
 import { 无卡撞说法 } from "@/lib/enterprise/dupe-say";
 import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
-import { 背调要先判话 } from "@/lib/enterprise/market-judge-core";
+import { 背调要先判话 } from "@/lib/biz-core/market-judge-core";
 import { 是业务线 } from "@/lib/biz-core/assign-line";
 import { 客户背调开着, 背调未开话 } from "./ent-switch";
 import { 客户背调挡, 存企业背调, 校真实性, 最近企业背调, 能发起客户背调, type 企业上次背调, type 收起的背调 } from "./ent-store";

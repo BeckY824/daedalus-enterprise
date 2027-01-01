@@ -10,7 +10,7 @@ import { 客户编号文字, 短号 } from "@/lib/customer-no";
 import { notify } from "./notify";
 import { 稳 } from "./notice-sources";
 import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
-import { 待确认, 读ids, 离职盖住的客户 } from "./handover-db";
+import { 待确认, 读ids, 离职盖住的客户 } from "@/lib/biz-core/handover-db";
 import { 待我接手链接 } from "./handover-link";
 
 /** 这位现在看不看得到这位客户（同上，按他的身份查一遍；查不成按看不到算） */

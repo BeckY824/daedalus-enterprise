@@ -11,7 +11,7 @@
  */
 import { 能用教练 } from "./can-coach";
 import { 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
-import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 统计起算条件 } from "@/lib/biz-core/stats-start";
 import { 包库带原始, 包库不限范围 } from "@/lib/pack-db";
 import { 读人员, 读项目 as 读项目表 } from "@/lib/pack-read";
 import { 主题写 } from "@/lib/team-scope";

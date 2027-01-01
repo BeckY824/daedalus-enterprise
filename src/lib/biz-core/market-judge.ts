@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 市场判定开关key, 市场判定起点key, 市场判定步, 起算后的判定, type 认好的判定 } from "./market-judge-core";
+import { 市场判定开关key, 市场判定起点key, 市场判定步, 起算后的判定, type 认好的判定 } from "@/lib/biz-core/market-judge-core";
 
 export async function 市场判定开着(): Promise<boolean> {
   return (await getSetting<boolean>(市场判定开关key)) === true;

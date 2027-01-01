@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
-import { 复盘在跟口径, 统计起算条件, 统计起算客户条件 } from "@/lib/enterprise/stats-start";
+import { 复盘在跟口径, 统计起算条件, 统计起算客户条件 } from "@/lib/biz-core/stats-start";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
@@ -19,7 +19,7 @@ import { 字典of } from "@/lib/project-core/stage-dict";
 import { 即将逾期, 即将逾期紧筛 } from "@/lib/project/home-cards";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
-import { 卡点看板范围 } from "@/lib/project/blocker";
+import { 卡点看板范围 } from "@/lib/biz-core/blocker";
 import { 复盘待办计数, 复盘逾期按人of } from "@/packs/board/lib/board-todos-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 仅记录用的 } from "@/lib/project-core/system-created";

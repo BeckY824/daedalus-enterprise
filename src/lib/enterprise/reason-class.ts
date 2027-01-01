@@ -10,7 +10,7 @@ import type { 字典种类 } from "@/lib/biz-core/dict-kinds";
 import { 发票作废原因选项, 发票改金额原因选项, 撤销确认原因选项, 退回原因选项 } from "@/lib/project-core/proof-card";
 import { 作废原因选项 } from "@/lib/project-core/contract-card";
 import { 拆退回原因 } from "./unified-pool";
-import { 留痕号, 无效说明前缀, 留痕原文, 丢单原文 } from "./reason-class-read";
+import { 留痕号, 无效说明前缀, 留痕原文, 丢单原文 } from "@/lib/biz-core/reason-class-read";
 export { 留痕号, 无效说明前缀 };
 import type { 原因来源 } from "@/lib/biz-core/reason-text";
 

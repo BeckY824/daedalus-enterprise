@@ -9,14 +9,14 @@ import { 给AI日期 } from "@/lib/ai-date";
 import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 北京今天零点 } from "@/lib/roster-week";
-import { 被遮项目们 } from "@/lib/enterprise/market-view-db"; import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
+import { 被遮项目们 } from "@/lib/biz-core/market-view-db"; import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能看项目, 带已加入, 权限项目选 } from "@/lib/biz-core/permissions";
 import { 创建人只读看带豁免 } from "@/lib/biz-core/pool-owner";
 import { 抹联系方式 } from "@/lib/agent/prebrief";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 import { 进行中有下一步, 下一步墙钟 } from "@/lib/project-core/next-step-time";
 
 export const AI项目下一步每段上限 = 10;

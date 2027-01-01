@@ -16,7 +16,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 企业字典 } from "@/lib/biz-core/dict";
-import { 需附件的无效原因, 无效要附件话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
+import { 需附件的无效原因, 无效要附件话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-texts";
 import { TOOLS } from "@/lib/agent/tools";
 import type { Proposal } from "@/lib/agent/proposals";
 import { applyProposal } from "@/app/(app)/dashboard/apply";

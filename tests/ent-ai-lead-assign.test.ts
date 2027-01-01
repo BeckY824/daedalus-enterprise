@@ -22,7 +22,7 @@ import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { missingFields } from "@/lib/agent/proposals";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";
-import { 区域未填提示 } from "@/lib/enterprise/customer-region";
+import { 区域未填提示 } from "@/lib/biz-core/customer-region";
 import { 超时转出, 自动分配线索, 批量自动分配, 定时分出去 } from "@/app/(app)/leads/assign-actions";
 import { 超时转令牌, 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";

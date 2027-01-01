@@ -19,10 +19,10 @@ import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 
 import { 读组织, 权限组织 } from "@/lib/biz-core/org";
 import { 能看项目, 能管公海, 只看的人 } from "@/lib/biz-core/permissions";
 import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
-import { 附件名公海码 } from "./pool-attach-name";
-import { 列无效凭证 } from "./invalid-attach-gate";
+import { 附件名公海码 } from "@/lib/biz-core/pool-attach-name";
+import { 列无效凭证 } from "@/lib/biz-core/invalid-attach-gate";
 import { 仅创建或市管 } from "@/lib/biz-core/market-built-scope";
-import { 是市场创建全看客户, 被遮项目们 } from "./market-view-db"; import { 等我复核的 } from "@/lib/biz-core/market-detail-db";
+import { 是市场创建全看客户, 被遮项目们 } from "@/lib/biz-core/market-view-db"; import { 等我复核的 } from "@/lib/biz-core/market-detail-db";
 import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 

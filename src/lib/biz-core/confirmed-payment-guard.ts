@@ -6,8 +6,8 @@
  * 查的时候连回收站里的（已软删的）项目一起看，所以包在 看全部 + 看已删 里。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 看全部 } from "../team-scope";
-import { 分段查 } from "../sql-chunk";
+import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 
 type Tx = Prisma.TransactionClient;

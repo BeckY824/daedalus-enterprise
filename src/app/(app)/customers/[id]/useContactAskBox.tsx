@@ -6,7 +6,7 @@
  */
 import { App, Form, type FormInstance } from "antd";
 import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
-import { 已记进程话, 带录音话, 进程正文 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 已记进程话, 带录音话, 进程正文 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
 
 export function useContactAskBox(a: {

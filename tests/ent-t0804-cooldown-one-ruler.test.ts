@@ -18,7 +18,7 @@ import { dayjs } from "@/lib/utils";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 冷却收起的沟通 } from "@/lib/biz-core/cooldown-talk-hide";
-import { 沟通公海码换回 } from "@/lib/enterprise/pool-mask-restore";
+import { 沟通公海码换回 } from "@/lib/biz-core/pool-mask-restore";
 import { 客户沟通汇总, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
 import { TOOLS } from "@/lib/agent/tools";
 import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";

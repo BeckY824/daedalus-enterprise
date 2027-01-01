@@ -9,7 +9,7 @@ import { resetDb } from "./reset";
 import { 开始完整导出, 读取完整导出批次, 校验完整导出, 导出客户 } from "@/app/(app)/customers/export-action";
 import { 客户行字段, 成客户行 } from "@/app/(app)/customers/query";
 import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
-import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 主联系人号码选, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
 import { 全称或显名 } from "@/lib/biz-core/customer-title";
 import { 客户附件个数 } from "@/lib/attachments";
 

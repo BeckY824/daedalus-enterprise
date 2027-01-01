@@ -22,7 +22,7 @@
  *   「点数只记账」仍为 true 就拒绝；按上面规则找不到文件不拦（仍要 --yes-normal-mode）；点了 --license 但文件不在、或文件读不懂，也拒绝
  * - --dry 输出「冻结中 N 笔 / M 点」（不写）。真跑时有冻结中就拒绝，提示等跑完
  * - 真写在 BEGIN IMMEDIATE 事务里（--dry 只读打开、不开事务、不占写锁），和线上进程的写互斥；--db 指向的文件不存在就拒绝（不凭空建库）
- * 规则和 src/lib/enterprise/credit.ts 的 透支清零 是同一套（tests/ent-credit-zero-out.test.ts 两边都测）
+ * 规则和 src/lib/biz-core/credit.ts 的 透支清零 是同一套（tests/ent-credit-zero-out.test.ts 两边都测）
  * 退出码：0 成功（含不用清零 / 已清过）；2 用法不对，或拒绝（仍是只记账 / 有冻结中 / 授权文件读不懂）
  */
 import fs from "node:fs";
@@ -32,7 +32,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 export const 清零备注 = "只记账期间透支不收费（E-771）";
-/** 和 src/lib/enterprise/credit.ts 的 清零备注全 同一个写法 */
+/** 和 src/lib/biz-core/credit.ts 的 清零备注全 同一个写法 */
 export const 清零备注全 = (原值, 现在, 来源) => `${清零备注}；原值 ${原值}；清零时刻 ${new Date(现在).toISOString()}；来源 ${来源}`;
 export const 清零行id = (请求号) => `透支清零-${请求号}`;
 

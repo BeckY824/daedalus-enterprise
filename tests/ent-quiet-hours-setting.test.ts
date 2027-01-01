@@ -22,7 +22,7 @@ import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 超时转扫一遍, 超时转生效key, 超时通知种类 } from "@/lib/enterprise/reply-overdue";
 import { 设接收时钟, 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 刷新公司自定日, 北京日, 是工作日, 设免打扰, 设公司自定日, 读免打扰, 在夜里, 免打扰key } from "@/lib/biz-core/cn-workday";
-import { 过了早间提醒时刻, 早间提醒钟点of } from "@/lib/enterprise/morning-notice-time";
+import { 过了早间提醒时刻, 早间提醒钟点of } from "@/lib/biz-core/morning-notice-time";
 import { 按时段写, 免打扰时段问题 } from "@/lib/biz-core/quiet-hours";
 import { 钟上扫库检测, 扫库扫水位键 } from "@/lib/enterprise/scan-notice";
 import { 扫库检测开关key } from "@/lib/enterprise/scan-query";

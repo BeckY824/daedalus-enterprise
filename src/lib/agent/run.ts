@@ -25,7 +25,7 @@ import { 整轮失败也记 } from "../ai-call-log";
 import { 有规矩 } from "@/lib/house-rules"; import { 端口 } from "@/packs/agent-ports"; import { 视图中跳过 } from "@/lib/biz-core/view-as"; import { 视图只读话 } from "@/lib/biz-core/view-as-words"; import { 提议卡打过码 } from "@/lib/biz-core/name-mask";
 import { 新功能开着 } from "@/lib/capability";
 import { 按删除开关说, 项目写工具名, 原因名列多少 } from "./project-tools";
-import { 能写卡点, 启用原因名们 } from "../project/blocker";
+import { 能写卡点, 启用原因名们 } from "@/lib/biz-core/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers } from "./list-customers"; import { 新引 } from "./x3-cite"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/biz-core/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";

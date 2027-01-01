@@ -1,5 +1,5 @@
 /** 转让单交的是客户还是单独的项目（T-1777）：审核、通知、留痕、作废共用的说法。纯函数，不查库 */
-import { 读ids } from "./handover-db";
+import { 读ids } from "@/lib/biz-core/handover-db";
 
 type 单 = { kind: string; customerIds: string; projectIds: string };
 

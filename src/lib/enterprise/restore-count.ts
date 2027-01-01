@@ -6,7 +6,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 退照记 } from "./assign-skip";
 import { 退回补位 } from "@/lib/biz-core/invalid-makeup";
-import { 出公海前的入池时刻 } from "./pool-way";
+import { 出公海前的入池时刻 } from "@/lib/biz-core/pool-way";
 import { 本月已分, 配额of, 满了, 月份 } from "@/lib/biz-core/lead-assign";
 
 /**

@@ -22,7 +22,7 @@ import { 留痕方式, 暂缓回收, 让同事结束项目, 暂缓回收次数, 
 import { 收三态客户, 写钟, 三态开着, 存归零, type 三态客户 } from "./tri-state-db"; import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 读组织 } from "@/lib/biz-core/org";
 import { recordAudit } from "@/lib/audit";
-import { 清历史隐藏标记 } from "./history-hide";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
 import { 记重复标记, 内容是复制上一条 } from "./meaningless-dup";
 import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 定沟通方式, 定发起主体 } from "@/lib/biz-core/dict";

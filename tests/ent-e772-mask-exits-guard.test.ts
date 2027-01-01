@@ -26,7 +26,7 @@ const 出口 = [
   "src/lib/enterprise/customer-merge.ts",
   "src/lib/agent/find-name.ts",
   "src/packs/board/ui/overview/data.ts",
-  "src/lib/project/blocker.ts",
+  "src/lib/biz-core/blocker.ts",
   "src/packs/coach/lib/coach-topic-db.ts",
 ];
 

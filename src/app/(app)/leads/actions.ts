@@ -1,7 +1,7 @@
 "use server";
 
-import { 首条沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 照原样搬 } from "@/lib/name-restore";
-import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
+import { 首条沟通闸 } from "@/lib/biz-core/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/biz-core/follow-contact-gate-words"; import { 照原样搬 } from "@/lib/name-restore";
+import { 带出下一步 } from "@/lib/biz-core/follow-next-step";
 import { 只用项目挡老入口 } from "@/lib/biz-core/project-only";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
@@ -44,8 +44,8 @@ import { type 规整好的沟通 } from "@/lib/project-core/wizard";
 import { 超上限 } from "@/lib/biz-core/holding-cap";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
-import { 项目变了重算 } from "@/lib/enterprise/cust-status-auto-db";
-import { 规则开着 } from "@/lib/biz-core/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
+import { 项目变了重算 } from "@/lib/biz-core/cust-status-auto-db";
+import { 规则开着 } from "@/lib/biz-core/rules"; import { 挡缺手机号 } from "@/lib/biz-core/wa-need-phone";
 import { 读组织, 权限组织 } from "@/lib/biz-core/org";
 import { 被新建限角色拦, 角色不能新建话 } from "@/lib/biz-core/permissions";
 import { 能分配 } from "@/lib/biz-core/lead-assign";
@@ -54,11 +54,11 @@ import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import type { Prisma } from "@/generated/prisma";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
-import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 记卡记号 } from "@/lib/biz-core/ai-card-once";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 带客户编号 } from "@/lib/customer-no";
-import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
+import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
 
 /**
  * 企业版「线索分配和配额」开着时，负责人只能经「分配」换（F2，10-25 实测）：编辑、新建里随手改负责人

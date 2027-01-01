@@ -22,14 +22,14 @@ import { 收名片卡们, 名片要查, 名片提示词 } from "@/lib/card-scan/
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import { 号码脱敏器按客户全集 } from "@/lib/biz-core/phone-mask";
-import { 发卡号 } from "@/lib/enterprise/ai-card-once";
-import { 记原卡 } from "@/lib/enterprise/ai-card-trace";
+import { 发卡号 } from "@/lib/biz-core/ai-card-once";
+import { 记原卡 } from "@/lib/biz-core/ai-card-trace";
 import { 带段号 } from "@/lib/enterprise/chat-segment";
 import { 网页问话 } from "@/lib/enterprise/feishu-paste-day";
 import { 直写要先问 } from "@/lib/project/direct-write-ask";
 import { 判直写, 像粘贴的聊天, 没认出话, 直写功能键 } from "@/lib/agent/direct-write";
 import { 新功能开着 } from "@/lib/capability";
-import { 计量调用, 计量回执, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 计量回执, 取预估点数 } from "@/lib/biz-core/credit-meter";
 import { 存停下的一轮 } from "@/app/(app)/dashboard/stopped-turn";
 
 /** 一个问题最多多长。300 太短，一句完整的业务问题经常就写不下 */

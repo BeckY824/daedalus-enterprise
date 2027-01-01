@@ -2,7 +2,7 @@
 import { 分段查 } from "@/lib/sql-chunk";
 import { defaultClient } from "@/lib/prisma";
 import { 号码脱敏器按客户, 公海脱敏 } from "@/lib/biz-core/phone-mask";
-import { 客户电话, 主联系人号码选 } from "@/lib/enterprise/primary-contact-phone";
+import { 客户电话, 主联系人号码选 } from "@/lib/biz-core/primary-contact-phone";
 import { 能放回公海, 能转让项目 } from "@/lib/biz-core/permissions";
 import { 批量转让能用 } from "@/lib/biz-core/paid-assign";
 import type { 项目行 } from "./board";

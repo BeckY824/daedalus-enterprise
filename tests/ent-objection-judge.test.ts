@@ -4,8 +4,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 坏客户: "" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 // 逐位容错用例：设了 坏客户 时，整批调用和含这位客户的调用都抛错，别的照常
-vi.mock("@/lib/enterprise/objection-guard", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/objection-guard")>();
+vi.mock("@/lib/biz-core/objection-guard", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/objection-guard")>();
   return {
     ...m,
     改回异议人记已退回: (async (...a: Parameters<typeof m.改回异议人记已退回>) => {
@@ -24,11 +24,11 @@ import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/acti
 import { 提异议 as 提异议动作 } from "@/app/(app)/objections/actions";
 import { 提异议 as 提异议核, 我的异议 } from "@/lib/enterprise/objection";
 import { 裁定, 待我裁定, 全部待裁定, 待手工退回们, 评估退回, 标记已手工退回, 钟上特殊裁定月通知, 特殊裁定月通知水位键, 本人裁定标注, 特殊裁定台账 as 台账们 } from "@/lib/enterprise/objection-judge";
-import { 客户有未裁定异议, 项目有未裁定异议 } from "@/lib/enterprise/objection-guard";
+import { 客户有未裁定异议, 项目有未裁定异议 } from "@/lib/biz-core/objection-guard";
 
 import { 项目换客户 } from "@/lib/enterprise/project-move-customer";
 import { 裁定异议 } from "@/app/(app)/objections/actions";
-import { 裁定说明上限, 台账满了, 台账条数上限 } from "@/lib/enterprise/objection-core";
+import { 裁定说明上限, 台账满了, 台账条数上限 } from "@/lib/biz-core/objection-core";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; role: string; name: string };

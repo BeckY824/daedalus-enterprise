@@ -16,7 +16,7 @@ import { 发起身份of } from "@/packs/coach/lib/coach-topic";
 import { 按线范围of, 条线范围of } from "@/lib/biz-core/line-viewer";
 import { 只读原因of } from "@/lib/enterprise/readonly-reason";
 import { 复盘负责人of } from "@/lib/biz-core/board-member";
-import { 我的下属们, 我的下属们_改 } from "@/lib/project/blocker";
+import { 我的下属们, 我的下属们_改 } from "@/lib/biz-core/blocker";
 
 process.env.CRM_ENTERPRISE = "1";
 type 成 = { userId: string; deptId: null; bizRole: string; line: string | null; managerId: string | null; dottedManagerId: string | null };

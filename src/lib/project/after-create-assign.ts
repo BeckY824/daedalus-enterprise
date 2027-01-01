@@ -18,13 +18,13 @@ import { 向导自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 标定时分配 } from "@/lib/enterprise/scheduled-assign";
 import { 认定时分配, 短时刻 } from "@/lib/project-core/time-fields";
 import { prisma } from "@/lib/prisma";
-import { 按区域分配, 区域未填提示, type 分配方向 } from "@/lib/enterprise/customer-region";
+import { 按区域分配, 区域未填提示, type 分配方向 } from "@/lib/biz-core/customer-region";
 import { 本人线of } from "@/lib/enterprise/assign-direction-db";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 暂停可指定的人 } from "@/lib/enterprise/leave-manual-assign";
 import { 新建指定候选表, 指定方向暂停灰显表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
 import type { 线 } from "@/lib/biz-core/lead-assign";
-import { 市场判定开着 } from "@/lib/enterprise/market-judge";
+import { 市场判定开着 } from "@/lib/biz-core/market-judge";
 
 /** 新线索能手动分配 / 点自动分配的（A7）：和 lead-assign.ts 能分配 同一组业务角色 */
 /** 提醒谁（11-21 起按线索算，同首页「待分配新线索」：本线销售管理、条线总管理、系统管理员，市场管理只管自己圈里建的，P-转-42） */

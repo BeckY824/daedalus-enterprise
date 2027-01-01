@@ -16,7 +16,7 @@ import { 能办 } from "@/lib/enterprise/finance-people";
 import { 认回打码名, type 名字读 } from "@/lib/name-restore";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
-import { 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";

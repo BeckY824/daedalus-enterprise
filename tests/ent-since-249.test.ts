@@ -14,7 +14,7 @@ import { 加天, 三态扫过键 } from "@/lib/biz-core/tri-state";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";
 import { 数首页卡 } from "@/lib/project/home-cards-db";

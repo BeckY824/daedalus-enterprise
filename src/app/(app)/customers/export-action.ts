@@ -11,7 +11,7 @@ import { 负责人候选 } from "@/lib/owners";
 import type { 跟进导出行 } from "./export-table";
 import { 客户附件个数 } from "@/lib/attachments";
 import { 有规矩 } from "@/lib/house-rules";
-import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 主联系人号码选, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
 import { 视图外部拒, 视图外部拦 } from "@/lib/biz-core/view-as";
 import { recordAudit } from "@/lib/audit";
 import { 全称或显名 } from "@/lib/biz-core/customer-title";

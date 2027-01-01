@@ -17,7 +17,7 @@ import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 停表开关key, 停表起key } from "@/lib/enterprise/stop-clock-settings";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
-import { 市场判定开关key, 市场判定起点key } from "@/lib/enterprise/market-judge-core";
+import { 市场判定开关key, 市场判定起点key } from "@/lib/biz-core/market-judge-core";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 建议必填 } from "@/lib/biz-core/required";

@@ -72,7 +72,7 @@ import { 看板工具位 } from "@/components/customer/board-slot";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import FilterSelect from "@/components/FilterSelect";
-import { 待认领筛名, 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
+import { 待认领筛名, 待认领筛选项of } from "@/lib/biz-core/pending-claim-remind-core";
 import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project-core/import-history"; import { 记一次使用 } from "@/lib/use-count-client";
 import { 等到就闪 } from "@/lib/flash";
 import FilterChip from "@/components/kit/FilterChip";

@@ -50,7 +50,7 @@ import { 公海规则, 原负责人不能领回提示, 项目不能单独领提�
 import { 导入未沟通小标, 公海属性们, 快捷们, 默认排序, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
-import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
+import { 需附件的无效原因 } from "@/lib/biz-core/invalid-attach-texts";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
 import FilterSelect from "@/components/FilterSelect"; const 没展开: string[] = [];
 import FilterChip from "@/components/kit/FilterChip";

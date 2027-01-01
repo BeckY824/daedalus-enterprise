@@ -21,7 +21,7 @@ import dynamic from "next/dynamic";
 import { Button, Input, Modal, Select, Spin } from "antd";
 import ChannelPicker from "@/components/ChannelPicker";
 import DatePicker from "@/components/BusinessDatePicker";
-import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 领给别人补号话, 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 领给别人补号话, 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { useBusiness } from "@/lib/business-client";
 import { useAutoAssignOff } from "@/lib/auto-assign-client";
 import { 跟进类型们 } from "@/lib/constants";

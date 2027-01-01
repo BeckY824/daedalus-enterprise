@@ -5,8 +5,8 @@
  */
 import type { 线索验证 } from "@/lib/project-core/lead-verify-shapes";
 import { 名字打码器, 教练文字打码 } from "@/lib/biz-core/name-mask";
-import { 公海附件名 } from "./pool-attach-name";
-import { 卡点逐格打, 验证逐格打 } from "./pool-mask-restore";
+import { 公海附件名 } from "@/lib/biz-core/pool-attach-name";
+import { 卡点逐格打, 验证逐格打 } from "@/lib/biz-core/pool-mask-restore";
 import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 
 type 沟通 = { id: string; ownerId?: string; content: string; 附件?: { name: string }[] };

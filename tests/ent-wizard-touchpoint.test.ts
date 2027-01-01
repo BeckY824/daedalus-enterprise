@@ -1,7 +1,7 @@
 /**
  * 建档向导：渠道或渠道触点至少一个（P-渠道-08 / 09）。
  * 原来新建线索「渠道必填」，现在公司资源 / 客户介绍来的客户主渠道留空、选触点就能建；两样都空拦下、一行不写。
- * 向导第二步的「还差」和服务端是同一个 新建来源还差（lib/enterprise/touchpoint.ts）。
+ * 向导第二步的「还差」和服务端是同一个 新建来源还差（lib/biz-core/touchpoint.ts）。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 新建来源还差, 渠道或触点必填 } from "@/lib/enterprise/touchpoint";
+import { 新建来源还差, 渠道或触点必填 } from "@/lib/biz-core/touchpoint";
 
 let 甲: string;
 

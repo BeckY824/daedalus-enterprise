@@ -11,9 +11,9 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { KindPick } from "@/app/(app)/projects/[id]/Timeline";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
 import { 默认进程类型, 记为进程钮, type 进程类型 } from "@/lib/project-core/process-note-words";
-import { 缺联系人of, 进程正文, 进程记法话, type 缺联系人, type 进程附带 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 缺联系人of, 进程正文, 进程记法话, type 缺联系人, type 进程附带 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { 是没填好话 } from "@/lib/form-validation";
 
 type 哪样 = "人" | "进程";

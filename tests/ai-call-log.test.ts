@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 等记完, 在用量里, 算用量 } from "@/lib/ai-call-log";
-import { 计量调用 } from "@/lib/enterprise/credit-meter";
+import { 计量调用 } from "@/lib/biz-core/credit-meter";
 import { chatMessagesJSON, chatTextStream, chatTools } from "@/lib/llm";
 import { AI整理名片 } from "@/lib/card-scan/server/ai-call";
 import { 读操作日志 } from "@/lib/enterprise/log-read";

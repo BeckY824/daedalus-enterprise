@@ -31,7 +31,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { 清孤儿, 附件文件 } from "@/lib/attachments";
-import { 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 有已确认回款话 } from "@/lib/biz-core/confirmed-payment-guard";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 财务: 人;

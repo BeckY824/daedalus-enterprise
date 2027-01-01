@@ -5,7 +5,7 @@ import { InboxOutlined } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { 问后果 } from "@/components/dialog-host";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
-import { 预告话 } from "@/lib/enterprise/release-cap-words";
+import { 预告话 } from "@/lib/biz-core/release-cap-words";
 import { 批量退回题, 批量退回确认门槛 } from "@/lib/batch-release-words";
 import { 批量项目退回预告, 批量放回项目公海 } from "./bulk-release-actions";
 

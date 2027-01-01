@@ -4,7 +4,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
+import { 认来源筛选 } from "@/lib/biz-core/customer-source-filter";
 import { 认进程 } from "@/lib/project-core/node-filter";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 写多选, 或起来, 读多选 } from "@/lib/multi-value";

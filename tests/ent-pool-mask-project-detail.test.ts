@@ -24,7 +24,7 @@ import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 读名单项目 } from "@/lib/project/list";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";
-import { 可选原因们 } from "@/lib/project/blocker";
+import { 可选原因们 } from "@/lib/biz-core/blocker";
 import { 客户沟通汇总 } from "@/lib/enterprise/customer-follow-feed";
 import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
 
@@ -137,7 +137,7 @@ describe("改沟通：打码样子不落库", () => {
     expect(await 库里(f.id)).toBe(文);
   });
   it("下一步跟着改：只动时间，打码样子的下一步文字换回原文；动过还带码的拒", async () => {
-    const { 公海码换回 } = await import("@/lib/enterprise/pool-mask-restore");
+    const { 公海码换回 } = await import("@/lib/biz-core/pool-mask-restore");
     const { c } = await 造("客户在");
     expect(await 公海码换回(码文, 文, c.id)).toBe(文);
     expect(await 公海码换回(`${码文}。`, 文, c.id)).toBeNull();

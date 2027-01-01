@@ -14,7 +14,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { 人工改分配方式的锁, 带锁 } from "@/lib/enterprise/assign-lock";
-import { 人工锁定, 推导客户分配 } from "@/lib/enterprise/assign-derive";
+import { 人工锁定, 推导客户分配 } from "@/lib/biz-core/assign-derive";
 
 let 序 = 0;
 beforeEach(async () => {

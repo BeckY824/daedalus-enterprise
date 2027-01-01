@@ -6,13 +6,13 @@
  * - 每个函数都吞掉所有错误：通知只是顺带的，任何一步出错都不能连累已经做成的分配、验证、交接
  */
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
-import { 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
 import { prisma, defaultClient } from "@/lib/prisma"; import { 领不回冷却话 } from "@/lib/biz-core/return-cooldown"; import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { notify, type 通知 } from "./notify";
 import { 按能开发, 没负责人找 } from "./notice-open"; import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
-import { 离职段 } from "./handover-db"; import { 是项目单, 移交几个, 移交物, 移交落点 } from "./handover-object";
+import { 离职段 } from "@/lib/biz-core/handover-db"; import { 是项目单, 移交几个, 移交物, 移交落点 } from "@/lib/biz-core/handover-object";
 import { 这条记了补位 } from "@/lib/biz-core/invalid-makeup";
 import { 验证标题, 补验证待办 } from "./notice-verify-owner";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "@/lib/biz-core/org";
@@ -28,7 +28,7 @@ import { 合同口 } from "@/packs/contract-steps";
 import { 交接客户名 } from "./handover-names"; import { 撤回待审通知 } from "./handover-review"; import { 到卡, 点评落点, 沟通卡落点, 项目组落点, 验证落点 } from "@/lib/biz-core/proof-card";
 import { 不跟着转的提醒, 同事在推的项目 } from "@/lib/enterprise/carry-over-db";
 import { 快轮到提醒 } from "./assign-eta";
-import { 异议期天数, 异议链接 } from "./objection-core";
+import { 异议期天数, 异议链接 } from "@/lib/biz-core/objection-core";
 import { 客户显名, 客户引, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-mask";

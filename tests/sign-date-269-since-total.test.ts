@@ -13,7 +13,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { getBusiness } from "@/lib/business";
 import { runQuery, type 签约组成 } from "@/lib/agent/report-run";
 import { 签约组成回答 } from "@/lib/agent/metric-parts";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 
 const 日 = (s: string) => new Date(`${s}T00:00:00+08:00`);
 let 管 = "", 甲 = "", 客户 = "";

@@ -56,7 +56,7 @@ import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
-import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link"; import { 判导入行, 名称待核结果, type 待核行 } from "@/lib/enterprise-import/name-list";
+import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link"; import { 判导入行, 名称待核结果, type 待核行 } from "@/lib/enterprise-import/name-list";
 import { 邮箱那一批, 微信那一批, 阿里那一批 } from "./import-rows";
 
 /** 一次导入最多落多少条。和 parse.ts 的行数上限一致，服务端再收一道 */

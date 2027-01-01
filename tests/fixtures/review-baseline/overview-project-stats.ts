@@ -13,8 +13,8 @@ import { 批次条件, 读批次, 批次参数, 批次下拉项, type 批次筛 
 import { 后售客户片段 } from "@/lib/project-core/after-sale";
 import { 合计金额, 合计金额列, 按展示金额分组, 展示外币条件, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 后售培育名, 同名们 } from "@/lib/project-core/stage-dict";
-import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-split";
-import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
+import { 线索流失细分详, 细分候选行 } from "@/lib/biz-core/lost-split";
+import { 重复线索名们 } from "@/lib/biz-core/cust-status-auto-db";
 
 /**
  * 企业版只用项目时「数据」页的数（10-26 用户：「「数据」页改成按项目统计」，线索 / 商机 / 订单是项目的三大阶段）。
@@ -58,7 +58,7 @@ export type 项目现在 = {
  *   count     还停在这个节点、进行中、不在公海
  *   流失      在这个节点点了线索流失（不含下面三样）
  *   判无效    在这个节点被判成无效线索（线索验证的市场复核 / 总管理终判判无效，结局也记线索流失，单独拆出来；归到下面两类的不在这里）
- *   项目合并 / 重复线索（P-界面-66）：结局线索流失里这两类，口径同看板两列（lib/enterprise/lost-split.ts 线索流失细分，按 closedAt 对得上的那一次结束认）；
+ *   项目合并 / 重复线索（P-界面-66）：结局线索流失里这两类，口径同看板两列（lib/biz-core/lost-split.ts 线索流失细分，按 closedAt 对得上的那一次结束认）；
  *             剩下的里判无效 = 线索验证终判无效线索（同拆列前，不看时间对不对得上：拆列不改历史），流失 = 剩下的其余
  *   退回公海  停在这个节点、人已经放回公海了（还没结局）
  * 另外 线索转商机of：已经进了商机或订单的（线索阶段的好出口），摆在最后一条。都只用现成的列，不加表。

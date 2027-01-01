@@ -24,7 +24,7 @@ describe("客户分配方式的写入口都接了五值闸", () => {
     for (const f of ["src/app/(app)/customers/page.tsx", "src/app/(app)/customers/[id]/page.tsx"]) expect(读(f), f).not.toContain('页面可选项("assign")');
   });
   it("系统推导写客户值（重算客户分配）落值前过五值", () => {
-    expect(读("src/lib/enterprise/assign-write.ts")).toContain("是五值");
+    expect(读("src/lib/biz-core/assign-write.ts")).toContain("是五值");
   });
 });
 
@@ -37,8 +37,8 @@ const 登记: Record<string, { 处: number; 闸: string[] }> = {
   "src/app/(app)/customers/actions.ts": { 处: 2, 闸: ["核分配方式落值("] },
   "src/lib/enterprise-import/apply.ts": { 处: 6, 闸: ["归一分配落库("] }, // 含 客户新列 循环写；读现值、建也用它
   "src/lib/enterprise-import/revert.ts": { 处: 3, 闸: ["归一分配落库(", "跟实写("] }, // 建回客户 + 记账
-  "src/lib/enterprise/assign-write.ts": { 处: 7, 闸: ["是五值(", "是客户分配项("] },
-  "src/lib/enterprise/customer-assign-way.ts": { 处: 10, 闸: ["客户分配叫法(", "归一分配落库("] },
+  "src/lib/biz-core/assign-write.ts": { 处: 7, 闸: ["是五值(", "是客户分配项("] },
+  "src/lib/biz-core/customer-assign-way.ts": { 处: 10, 闸: ["客户分配叫法(", "归一分配落库("] },
   "src/lib/enterprise/customer-merge.ts": { 处: 2, 闸: ["合并后客户分配(", "归一分配落库("] },
   "src/lib/project/db.ts": { 处: 1, 闸: [] }, // 只读：拼必填核对用的行，不写客户这一格
 };

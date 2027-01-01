@@ -4,7 +4,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩, 项目移交桩 } from "./helpers/action-stubs";
-import { 要移交话, 移交中灰话 } from "@/lib/enterprise/project-handover-text";
+import { 要移交话, 移交中灰话 } from "@/lib/biz-core/project-handover-text";
 /* T-1777 项目页单独转让：本人转自己的先说要审核再确认；移交没走完时写等谁、能撤回、别的入口灰着；看别人时不摆撤回 */
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {

@@ -8,7 +8,7 @@
  * 只管客户：项目不带触点（P-渠道-08 我方定），项目列表的「渠道」筛选不用这个。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 渠道触点们 } from "@/lib/enterprise/touchpoint";
+import { 渠道触点们 } from "@/lib/biz-core/touchpoint";
 import { 或起来, 读多选 } from "@/lib/multi-value";
 
 export const 来源未填 = "未填";

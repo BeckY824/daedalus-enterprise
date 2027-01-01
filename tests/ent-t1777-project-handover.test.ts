@@ -20,8 +20,8 @@ import { 审核通过交接, 审核驳回交接 } from "@/app/(app)/customers/ha
 import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 放回公海, 删项目 } from "@/lib/project/db";
-import { 交接中的客户, 移交中的项目 } from "@/lib/enterprise/handover-db";
-import { 移交落点 } from "@/lib/enterprise/handover-object";
+import { 交接中的客户, 移交中的项目 } from "@/lib/biz-core/handover-db";
+import { 移交落点 } from "@/lib/biz-core/handover-object";
 import { 停用作废转让, 旧转让作废通知 } from "@/lib/enterprise/offboard-void";
 import { 项目换客户预览 } from "@/lib/enterprise/project-move-customer";
 import { 待确认的交接, 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";

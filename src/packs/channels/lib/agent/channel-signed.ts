@@ -5,7 +5,7 @@
  */
 import type { BusinessConfig } from "@/lib/business-config";
 import { runQuery } from "@/lib/agent/report-run";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 import { 仅创建人ids } from "@/lib/project/list";
 import { 已转行键 } from "@/lib/project/sign-stats-db";
 

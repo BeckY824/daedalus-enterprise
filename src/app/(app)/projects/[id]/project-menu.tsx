@@ -1,6 +1,6 @@
 import type { MenuProps } from "antd";
 import { 独自一人 } from "@/lib/utils";
-import { 移交中灰话 } from "@/lib/enterprise/project-handover-text";
+import { 移交中灰话 } from "@/lib/biz-core/project-handover-text";
 import type { 项目详情Props } from "./ProjectDetail";
 
 /**

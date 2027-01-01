@@ -17,8 +17,8 @@ vi.mock("@/lib/enterprise/restore-count", async (原) => {
   } };
 });
 
-vi.mock("@/lib/enterprise/cust-status-undo", async (原) => {
-  const 真 = await 原<typeof import("@/lib/enterprise/cust-status-undo")>();
+vi.mock("@/lib/biz-core/cust-status-undo", async (原) => {
+  const 真 = await 原<typeof import("@/lib/biz-core/cust-status-undo")>();
   return { ...真, 项目痕原状态: async (...a: Parameters<typeof 真.项目痕原状态>) => {
     if (a[1].some((id) => m.坏.has(id))) throw Object.assign(new Error("Transaction already closed"), { code: "P2028" });
     return 真.项目痕原状态(...a);

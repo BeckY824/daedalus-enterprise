@@ -21,7 +21,7 @@ import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 挑要换的项目, type 要换的项目 } from "./repeat-sleep";
 import { 重复咨询收回拦 } from "./repeat-recall-block";
 import { 权限组织, 读组织 } from "@/lib/biz-core/org";
-import { 交接中的客户 } from "./handover-db";
+import { 交接中的客户 } from "@/lib/biz-core/handover-db";
 import { 出口C没人接收件人, 该交上级的原因, 待指定收件人 } from "./repeat-inquiry";
 import { 没人接收尾 } from "./repeat-no-taker";
 import { 告诉等确认的接手人 } from "./repeat-handover-notice";

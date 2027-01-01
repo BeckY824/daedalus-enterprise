@@ -44,7 +44,7 @@ import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 领取, 撤销公海, 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
-import { 进出公海重算, 重算客户状态 } from "@/lib/enterprise/cust-status-auto-db";
+import { 进出公海重算, 重算客户状态 } from "@/lib/biz-core/cust-status-auto-db";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 看全部 } from "@/lib/team-scope";

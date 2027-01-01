@@ -3,7 +3,7 @@
  * 夹带指令那条规则和聊天总结共用一份（feishu-summary.ts 夹带规则）。超过 纪要字数上限 明说，不截断；不到 50 字不调模型。
  */
 import { 夹带规则 } from "@/lib/biz-core/rec-words";
-import { 计量调用, 取预估点数 } from "./credit-meter";
+import { 计量调用, 取预估点数 } from "@/lib/biz-core/credit-meter";
 import { 正文字数, 最少可总结字数, 首次预算, 重试预算, 回的不对话, 回的不对错 } from "./recording/rec-summary";
 
 export const 纪要字数上限 = 40_000;

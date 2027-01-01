@@ -22,7 +22,7 @@ import { 停用清点 } from "@/app/(app)/settings/member-status-actions";
 import { 发起交一位客户, 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 离职交接等谁 } from "@/lib/enterprise/handover-waiting";
 import { 挂移交 } from "@/lib/enterprise/transfer-recheck";
-import { 了结 } from "@/lib/enterprise/handover-db";
+import { 了结 } from "@/lib/biz-core/handover-db";
 import { 确认交接, 拒收交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";
 
 let 系统: string, 总上级: string, 上级: string, 离职: string, 接手: string;

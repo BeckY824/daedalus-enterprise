@@ -23,7 +23,7 @@ import { 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
 import { 管理员类别们of } from "@/lib/project-core/org-core";
 import { 读组织于 } from "@/lib/biz-core/org";
-import { 接手人的线 } from "./owner-same-line-core";
+import { 接手人的线 } from "@/lib/biz-core/owner-same-line-core";
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 规则开着 } from "@/lib/biz-core/rules";
 import { 只看的人 } from "@/lib/biz-core/permissions";

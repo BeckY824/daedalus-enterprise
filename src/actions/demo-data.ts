@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 灌演示数据 } from "@/lib/shared-ws/dataset";
 import { 有规矩 } from "@/lib/house-rules";
-import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 不能彻底删话 } from "@/lib/biz-core/confirmed-payment-guard";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能改后台设置 } from "@/lib/biz-core/permissions";
 

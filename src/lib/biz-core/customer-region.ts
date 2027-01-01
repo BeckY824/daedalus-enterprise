@@ -11,7 +11,7 @@
  */
 import { 是国内, type 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 验客户电话 } from "@/lib/biz-core/contact-format";
-import { 全角数字转半角 } from "../fullwidth";
+import { 全角数字转半角 } from "@/lib/fullwidth";
 import { 港澳台地名 } from "@/lib/biz-core/cn-place";
 import type { 组织 } from "@/lib/project-core/org-core";
 import type { 线 } from "@/lib/biz-core/lead-assign";

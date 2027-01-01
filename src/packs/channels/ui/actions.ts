@@ -16,7 +16,7 @@ import { 唯一负责人, 负责人候选 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 不在了 } from "@/lib/not-there";
 import { 有规矩 } from "@/lib/house-rules";
-import { 投入起算条件读 } from "@/lib/enterprise/stats-start";
+import { 投入起算条件读 } from "@/lib/biz-core/stats-start";
 import { 选的原因 } from "@/lib/biz-core/dict";
 import { 拼全称, 全称上限 } from "@/packs/channels/lib/channel-stats";
 import { 看全部 } from "@/lib/team-scope";

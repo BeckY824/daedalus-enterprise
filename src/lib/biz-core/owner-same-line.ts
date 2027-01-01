@@ -16,8 +16,8 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 是市场角色, 是销售角色 } from "@/lib/biz-core/permissions";
-import { 分配方式认名 } from "./assign-five-db";
-import { 同线话, 批不符话, 对象的线, 接手人对线, 只留同线, 真两边, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";
+import { 分配方式认名 } from "@/lib/biz-core/assign-five-db";
+import { 同线话, 批不符话, 对象的线, 接手人对线, 只留同线, 真两边, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "@/lib/biz-core/owner-same-line-core";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 

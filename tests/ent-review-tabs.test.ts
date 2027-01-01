@@ -17,7 +17,7 @@ import { dayjs } from "@/lib/utils";
 import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 沟通条件, 读卡点看板筛, 读沟通段, 夹页 } from "@/packs/board/lib/review-tabs";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
-import { 卡点看板, type 卡点看板数 } from "@/lib/project/blocker";
+import { 卡点看板, type 卡点看板数 } from "@/lib/biz-core/blocker";
 
 const 总管 = "rv_boss";
 const 经理 = "rv_mgr";

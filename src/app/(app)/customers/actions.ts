@@ -1,8 +1,8 @@
 "use server";
 
-import { 审核通知, 自己转不另审 } from "@/lib/enterprise/handover-review"; import { 带卡记号, 记卡记号, 状态记录, 卡写记号 } from "@/lib/enterprise/ai-card-once"; import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
-import { 原因填写开着, 收可不填原因, 转让原因缺 } from "@/lib/enterprise/reason-text-db"; import { 按客户打过码 } from "@/lib/biz-core/name-mask";
-import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 审核通知, 自己转不另审 } from "@/lib/enterprise/handover-review"; import { 带卡记号, 记卡记号, 状态记录, 卡写记号 } from "@/lib/biz-core/ai-card-once"; import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
+import { 原因填写开着, 收可不填原因, 转让原因缺 } from "@/lib/biz-core/reason-text-db"; import { 按客户打过码 } from "@/lib/biz-core/name-mask";
+import { 不能彻底删话 } from "@/lib/biz-core/confirmed-payment-guard";
 import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 企业清微信 } from "@/lib/biz-core/contact-format";
 import { 客户冷却问题 } from "@/lib/biz-core/return-cooldown-db";
@@ -29,7 +29,7 @@ import { 离职负责人找谁 } from "@/lib/enterprise/departed-owner";
 import { requireUser } from "@/lib/auth";
 import { 可选客户 } from "@/lib/enterprise/options";
 import { resolveAttribution, wouldCreateCycle } from "@/lib/attribution";
-import { 认渠道触点, 渠道触点们 } from "@/lib/enterprise/touchpoint";
+import { 认渠道触点, 渠道触点们 } from "@/lib/biz-core/touchpoint";
 import {
   conflictingFields,
   diffKeys,
@@ -47,11 +47,11 @@ import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners"
 import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
-import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
+import { 客户跨线问题, 改成别线问题 } from "@/lib/biz-core/owner-same-line";
 import { 认下的项目of, 发起跨线拒, 核并写确认线, 分组撤回要拒, 换人要确认, 撤回要拒, 改线说法, 请走转让话 } from "@/lib/enterprise/cross-line-transfer";
 import { 都是市场转销售 } from "@/lib/enterprise/market-transfer-all";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
-import { 会分出去, 换成本人话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
+import { 会分出去, 换成本人话, 标签相反话 } from "@/lib/biz-core/owner-same-line-core";
 import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { getBusiness } from "@/lib/business";
 import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
@@ -69,7 +69,7 @@ import { 原归项目, 按人留组, 撤回时撤留组, 有自己的项目 } fr
 import { 收回撤销转让的通知 } from "@/lib/enterprise/notice-recall";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
 import { 自动记已退回后补, 通知撤销作废异议 } from "@/lib/enterprise/objection-judge";
-import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放行手拨, 随转不放行补话 } from "@/lib/enterprise/objection-guard";
+import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放行手拨, 随转不放行补话 } from "@/lib/biz-core/objection-guard";
 import { 作废转让异议 } from "@/lib/enterprise/objection-void";
 import { 还待分配状态, 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/biz-core/owner-log-db";
@@ -93,12 +93,12 @@ import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/biz-core/project-only";
 import { 算市场建给销售, 新客户项目进线索验证 } from "@/lib/enterprise/market-assign-node";
-import { 交接中的客户 } from "@/lib/enterprise/handover-db";
+import { 交接中的客户 } from "@/lib/biz-core/handover-db";
 import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 选的原因, 可选项, 客户分配序号, 分配方式五值名 } from "@/lib/biz-core/dict";
 import { 核分配方式落值 } from "@/lib/biz-core/assign-five";
 import { 旧分配方式转五值 } from "@/lib/biz-core/dict-kinds";
-import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assign-way";
+import { 建档记自持, 补客户分配 } from "@/lib/biz-core/customer-assign-way";
 import { 人工改分配方式的锁, 带锁 } from "@/lib/enterprise/assign-lock";
 import { 验号码, 验客户电话 } from "@/lib/biz-core/contact-format";
 import { 客户电话撞号, 档案号撞着, 撞着话, 档案号动了 } from "@/lib/enterprise/customer-phone-db";
@@ -112,7 +112,7 @@ import { 入口建档向导, 号码撞上, 客户名查重, 同名客户们, 名
 import { setOppStatus } from "../opportunities/actions";
 import { 认得, 已判负责人, 记过会分出去, 联系人带号, 接着号们, 接着联系人名们 } from "@/lib/project-core/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
-import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
+import { 合成建档提示, 判不合格 } from "@/lib/biz-core/market-judge-core";
 import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
 import { 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project-core/db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
@@ -123,8 +123,8 @@ import { 挡字段, 客户列字段, type 字段名 } from "@/lib/biz-core/field
 import { 认企业级别, 规整地址, 规整详细地址, 简称上限, type 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 认业务线, 业务线不认得, 客户业务线必填 } from "@/lib/biz-core/assign-line";
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
-import { 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
-import { 原状态记到出公海痕, 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
+import { 客户状态自动 } from "@/lib/biz-core/cust-status-auto-db";
+import { 原状态记到出公海痕, 项目痕原状态, 写回出公海前状态 } from "@/lib/biz-core/cust-status-undo";
 import { 同事项目保留知会, 交接通知, 分给你通知, 收回分给你通知, 改负责人通知, 同事待分配随客户通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign"; import { 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 认新客户分配, 落新客户分配, 新客户建好再分, type 新客户分配交 } from "@/lib/project/new-cust-assign";
@@ -132,7 +132,7 @@ import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 市场指定方向挡, 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
-import { 认分配方向 } from "@/lib/enterprise/customer-region";
+import { 认分配方向 } from "@/lib/biz-core/customer-region";
 import { 市场分配指定挡 } from "@/lib/enterprise/cust-auto-assign";
 import { 批量转让写时能用, 没开通批量转让话 } from "@/lib/biz-core/paid-assign";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";

@@ -17,7 +17,7 @@ import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 类别条件 } from "./notice-category";
-import { 点评进展静音种类, 静音键, 静音项目of } from "./review-progress-notice";
+import { 点评进展静音种类, 静音键, 静音项目of } from "@/lib/biz-core/review-progress-notice";
 import { 通知兜底链接 } from "./offboard-notice-link";
 import { 关着办不了, 办不了条件, 数得进红数 } from "./finance-off";
 

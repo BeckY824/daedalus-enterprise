@@ -4,8 +4,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 入账, 对账 } from "@/lib/enterprise/credit";
-import { 计量调用, 清授权缓存 } from "@/lib/enterprise/credit-meter";
+import { 入账, 对账 } from "@/lib/biz-core/credit";
+import { 计量调用, 清授权缓存 } from "@/lib/biz-core/credit-meter";
 import { 记模型用量 } from "@/lib/credit-meter-ctx";
 import { 用量报表, 北京日 } from "@/lib/enterprise/credit-usage-report";
 import type { 授权状态 } from "@/lib/license";

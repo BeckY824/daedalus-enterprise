@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 锁定名们, 读现值, 引用键 } from "./apply";
 import { 不动, 解, 一致 } from "./revert-parts";
 import { 没处挂, type 值表 } from "./values";
-import { 锁定类 } from "../enterprise/assign-derive";
+import { 锁定类 } from "@/lib/biz-core/assign-derive";
 import type { 来源, 实体 } from "./types";
 
 type Tx = Prisma.TransactionClient;

@@ -6,7 +6,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 能力 } from "@/lib/capability";
-import { 下一步变了, 同事那件还在 } from "@/lib/enterprise/follow-next-step";
+import { 下一步变了, 同事那件还在 } from "@/lib/biz-core/follow-next-step";
 import { calendarDay, parseScheduleDate } from "@/lib/schedule-date";
 import { 看全部 } from "@/lib/team-scope";
 import { 计划内容列, 计划版of } from "@/lib/project-core/clash-plan";

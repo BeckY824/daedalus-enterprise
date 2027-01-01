@@ -17,7 +17,7 @@ import { 不进统计, 已排除历史导入字, 历史分析来源, 留痕不�
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { 范围含六万批, 六万批 } from "@/lib/project-core/import-batch";
-import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
+import { 数已排除历史导入 } from "@/lib/biz-core/history-hide";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 编译, 校验规格 } from "@/lib/agent/query";

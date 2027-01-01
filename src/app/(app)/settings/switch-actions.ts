@@ -17,9 +17,9 @@ import { 不设配额存的, 不设配额开着 } from "@/lib/enterprise/assign-
 import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
-import { 市场判定开着 } from "@/lib/enterprise/market-judge";
-import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
-import { 待认领提醒开关key } from "@/lib/enterprise/pending-claim-remind-core";
+import { 市场判定开着 } from "@/lib/biz-core/market-judge";
+import { 市场判定开关key } from "@/lib/biz-core/market-judge-core";
+import { 待认领提醒开关key } from "@/lib/biz-core/pending-claim-remind-core";
 import { 公海按线开着, 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 公海评级开着, 公海评级开关key } from "@/lib/biz-core/pool-rating-db";
 import { 新建限角色开着, 新建限角色开关key } from "@/lib/enterprise/create-roles-switch";

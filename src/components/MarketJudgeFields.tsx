@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from "react";
 import { Input } from "antd";
-import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
+import { 终止确认话 } from "@/lib/biz-core/market-judge-core";
 import type { 判定稿 } from "@/lib/enterprise/market-judge-ui";
 
 export type 判定格 = { key: "原因"; label: string; 必填: boolean; el: ReactNode; 注?: string };

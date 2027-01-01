@@ -42,7 +42,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 岗位接任, 读接任快照预览 } from "@/app/(app)/settings/post-handover-actions";
-import { 读市场停用建 } from "@/lib/enterprise/market-view-db";
+import { 读市场停用建 } from "@/lib/biz-core/market-view-db";
 
 const 甲 = "t674_a"; const 乙 = "t674_b"; const 丙 = "t674_c"; const 丁 = "t674_d";
 const 下 = (n: number) => `t674_s${n}`;

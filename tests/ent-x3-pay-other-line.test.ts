@@ -14,7 +14,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { 回款合计 } from "@/packs/finance/lib/agent/payment-totals";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 const 人: Record<string, { id: string; name: string }> = {};

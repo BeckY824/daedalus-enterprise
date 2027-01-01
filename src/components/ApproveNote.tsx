@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Input } from "antd";
-import { 理由上限 } from "@/lib/enterprise/reject-reason";
+import { 理由上限 } from "@/lib/biz-core/reject-reason";
 
 /** 「通过」按钮旁边的「附一句」：点了才出一格，不写也能通过；值放在调用处，点通过时一起交 */
 export default function ApproveNote({ 值, 改, 忙 }: { 值: string; 改: (v: string) => void; 忙?: boolean }) {

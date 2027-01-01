@@ -17,7 +17,7 @@ import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 import { 告诉收到过的人 } from "@/packs/finance/lib/board/told-correction";
 import { 打得开的 } from "@/lib/biz-core/visible";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 
 const prisma = 包库("财务");

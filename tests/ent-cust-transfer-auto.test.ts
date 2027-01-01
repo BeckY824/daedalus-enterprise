@@ -19,7 +19,7 @@ vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 指纹 } from "@/lib/enterprise/ai-judge";
+import { 指纹 } from "@/lib/biz-core/ai-judge";
 import { resetDb } from "./reset";
 import { 客户自动分配, 批量客户自动分配, 批量客户自动分配预看, 设线部门 } from "@/app/(app)/leads/assign-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";

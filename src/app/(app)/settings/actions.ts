@@ -1,7 +1,7 @@
 "use server";
 
 import { 验证待办跟人 } from "@/lib/enterprise/notice-sources";
-import { 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 交接跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { 补来源 } from "@/lib/customer-extra-db";
 
 import { 钉住老签约 } from "@/lib/contract-owner";
@@ -22,9 +22,9 @@ import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard
 import { 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 停用作废转让, 旧转让作废通知, 停用待交接通知 } from "@/lib/enterprise/offboard-void";
 import { 离职转给接手人, 离职放进公海 } from "@/lib/project/offboard-move";
-import { 离职交接中 } from "@/lib/enterprise/handover-db";
+import { 离职交接中 } from "@/lib/biz-core/handover-db";
 
-import { 交接卡点 } from "@/lib/project/blocker";
+import { 交接卡点 } from "@/lib/biz-core/blocker";
 import { 哈希密码, 核对密码串 } from "@/lib/password";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";

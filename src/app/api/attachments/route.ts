@@ -1,4 +1,4 @@
-import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
+import { 附件名公海码, 附件客户在公海 } from "@/lib/biz-core/pool-attach-name";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma, defaultClient } from "@/lib/prisma";

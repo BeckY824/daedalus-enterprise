@@ -1,7 +1,7 @@
 /** 删除框要的设定（T-1025），页面取数用：开关关着、没有删除资格 = null。删不删得了某一行仍由各页按 能删除 判 */
 import { 删除走法 } from "@/lib/biz-core/permissions-delete";
 import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
-import { 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "@/lib/biz-core/permissions";

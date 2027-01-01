@@ -6,8 +6,8 @@
 import type { EntHandover } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 请求内记住 } from "@/lib/request-memo";
-import { 在路上条件, 待审核, 待确认, 已作废 } from "./handover-db";
-import { 移交作废天数 } from "./handover-expire-days";
+import { 在路上条件, 待审核, 待确认, 已作废 } from "@/lib/biz-core/handover-db";
+import { 移交作废天数 } from "@/lib/biz-core/handover-expire-days";
 
 export const 已驳回 = "已驳回";
 const 起点 = () => new Date(Date.now() - 移交作废天数 * 24 * 3_600_000);

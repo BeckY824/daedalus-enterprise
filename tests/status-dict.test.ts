@@ -22,7 +22,7 @@ import { 企业字典, 改字典项, 加字典项 } from "@/lib/biz-core/dict";
 import { 备货状态们, 项目新字段改成, 备货单号改成 } from "@/lib/biz-core/proj-fields";
 import { 合同状态们 } from "@/lib/project-core/proj-fields";
 import { 状态选项们, 状态下拉, 状态可存, 认状态输入, 项值, 撞预设值, 挡系统用停用, 系统用项 } from "@/lib/biz-core/status-dict";
-import { 认状态写法 } from "@/lib/enterprise/status-dict-read";
+import { 认状态写法 } from "@/lib/biz-core/status-dict-read";
 import { 齐了 } from "@/lib/biz-core/required";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

@@ -10,7 +10,7 @@ import type { 待确认行 } from "@/packs/coach/lib/recording-star";
 import { 读待确认录音, 撤销录音提名, 驳回录音提名, 确认录音提名 } from "@/packs/coach/ui/script-library/star-actions";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import ApproveNote from "@/components/ApproveNote";
-import { 理由上限, 缺驳回理由话 } from "@/lib/enterprise/reject-reason";
+import { 理由上限, 缺驳回理由话 } from "@/lib/biz-core/reject-reason";
 import InlineConfirm from "@/components/InlineConfirm";
 
 const 时间文 = (iso: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));

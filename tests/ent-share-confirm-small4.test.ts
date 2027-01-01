@@ -29,7 +29,7 @@ import { 看待确认 } from "@/lib/biz-core/soft-delete-core";
 import { 共享确认通知种类 } from "@/lib/enterprise/share-confirm-core";
 import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 判不合格, 市场判定步 } from "@/lib/enterprise/market-judge-core";
+import { 判不合格, 市场判定步 } from "@/lib/biz-core/market-judge-core";
 import { 北京日期 } from "./helpers/beijing-date";
 
 const 分 = 60_000;

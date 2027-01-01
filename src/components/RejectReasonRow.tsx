@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Input, Space } from "antd";
-import { 理由上限, 缺驳回理由话 } from "@/lib/enterprise/reject-reason";
+import { 理由上限, 缺驳回理由话 } from "@/lib/biz-core/reject-reason";
 
 /** 点了「拒绝」就地出的一行：写了理由才交；没提交就什么都没发生 */
 export default function RejectReasonRow({ 忙, 交, 取消 }: { 忙?: boolean; 交: (理由: string) => void; 取消: () => void }) {

@@ -14,7 +14,7 @@ import type { 组织 } from "@/lib/project-core/org-core";
 import type { 谁 } from "@/lib/biz-core/permissions";
 import { 删除走法 } from "@/lib/biz-core/permissions-delete";
 import { 核手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
-import { 读原因门槛 } from "./reason-text-db";
+import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { notify } from "./notify";
 import { 记原因待归 } from "./reason-class-run";

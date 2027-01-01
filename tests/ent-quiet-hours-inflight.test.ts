@@ -25,7 +25,7 @@ import { 设接收时钟, 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 刷新公司自定日, 北京日, 是工作日, 设免打扰, 设公司自定日, 读免打扰, 在途算, 在用免打扰 } from "@/lib/biz-core/cn-workday";
 import { 时段缓存毫秒, 旧免打扰key } from "@/lib/biz-core/quiet-hours";
 import { 钟上待认领提醒 } from "@/lib/enterprise/pending-claim-remind";
-import { 待认领提醒开关key, 待认领提醒起点key } from "@/lib/enterprise/pending-claim-remind-core";
+import { 待认领提醒开关key, 待认领提醒起点key } from "@/lib/biz-core/pending-claim-remind-core";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/objection-remind";

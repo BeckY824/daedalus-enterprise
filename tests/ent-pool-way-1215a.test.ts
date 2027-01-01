@@ -17,7 +17,7 @@ import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
-import { 记分配方式历史 } from "@/lib/enterprise/pool-way";
+import { 记分配方式历史 } from "@/lib/biz-core/pool-way";
 import { 客户历史页, 项目历史页, 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
 import { readFileSync } from "node:fs";
 

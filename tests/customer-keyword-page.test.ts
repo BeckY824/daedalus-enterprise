@@ -41,7 +41,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 只读SQL } from "@/lib/read-pool";
 import { 客户筛选条件, 关键词分页, 按序取客户行, type 客户条件 } from "@/app/(app)/customers/query";
-import { 来源未填, 触点前缀 } from "@/lib/enterprise/customer-source-filter";
+import { 来源未填, 触点前缀 } from "@/lib/biz-core/customer-source-filter";
 
 const 老板 = "e_boss";
 const 总管 = "e_dir";

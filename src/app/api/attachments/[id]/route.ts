@@ -1,4 +1,4 @@
-import { 公海附件名, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
+import { 公海附件名, 附件客户在公海 } from "@/lib/biz-core/pool-attach-name";
 import { 附件口 } from "@/packs/attachment-steps";
 import fs from "node:fs";
 import { createHash } from "node:crypto";

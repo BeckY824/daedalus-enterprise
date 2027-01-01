@@ -1,7 +1,7 @@
-import type { 常用项 } from "@/lib/enterprise/recent-pick";
+import type { 常用项 } from "@/lib/biz-core/recent-pick";
 import type { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import type { 线 } from "@/lib/biz-core/lead-assign";
-import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
+import type { 指定候选表 } from "@/lib/biz-core/assign-direction-pick-core";
 import type { 可选成员 } from "@/lib/utils";
 
 /** 建档向导的服务端数据长什么样：单独放在不带组件的文件里，取数（wizard-data.ts）和动作引它，不用引向导组件 */

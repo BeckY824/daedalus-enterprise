@@ -10,7 +10,7 @@
  * - 驳回（E-599 二）：收到申请的系统管理员判定这个客户确实无效，写一句理由驳回，给还在等的申请人各发一条「未恢复」；
  *   驳回和恢复互斥：已恢复的不能驳回、已驳回的申请不再收「已恢复」回执、同一批申请重复驳回只生效一次；写操作日志 restore-reject
  */
-import { 附言尾 } from "./reject-reason";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { recordAudit } from "@/lib/audit";

@@ -1,7 +1,7 @@
 /**
  * 1213A-assignstock：客户分配方式按项目全量重算的存量脚本 scripts/ent-assign-derive-backfill.cjs（合成小库，不连真实数据；时钟注入固定毫秒数）。
  * 两部分：
- *   一、规则守卫：脚本里的「算」是 src/lib/enterprise/assign-derive.ts 的 cjs 版，逐种组合和 TS 版比对（含设置里改名后的名字表），改一边另一边红。
+ *   一、规则守卫：脚本里的「算」是 src/lib/biz-core/assign-derive.ts 的 cjs 版，逐种组合和 TS 版比对（含设置里改名后的名字表），改一边另一边红。
  *   二、脚本流程：前置拒跑 / 空跑只读 / 快照 / 写（只写现值还等于旧值、没锁定、项目没变的）/ 分段重试 / 写后核 / 撤。
  */
 import { describe, it, expect, beforeEach } from "vitest";
@@ -11,7 +11,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { 推导客户分配, 推导们, 锁定项id, 锁定名表认法, type 锁定名表 } from "@/lib/enterprise/assign-derive";
+import { 推导客户分配, 推导们, 锁定项id, 锁定名表认法, type 锁定名表 } from "@/lib/biz-core/assign-derive";
 import { 批量批次, 批量说明 } from "@/lib/enterprise/history-batch";
 
 type 钩子类型 = { 段前?: (段号: number, 次: number) => void; 段内?: (段号: number, 次: number, 已写: number) => void };

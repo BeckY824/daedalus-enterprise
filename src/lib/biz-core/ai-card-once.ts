@@ -3,13 +3,13 @@
  * 记上了 = 写成了（同一个事务）；没写成不留记号；撤销成功删记号。没交卡号（老卡、飞书入口）什么都不做。
  * 写法照 feishu-write-mark.ts：记号走进程内异步上下文。
  */
-import type { 分配方向 } from "./customer-region";
+import type { 分配方向 } from "@/lib/biz-core/customer-region";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 新功能开着 } from "@/lib/capability";
 import { 全进程上下文 } from "@/lib/process-als";
-import { 出卡留底功能键, 记撤销, 记确认 } from "./ai-card-trace";
+import { 出卡留底功能键, 记撤销, 记确认 } from "@/lib/biz-core/ai-card-trace";
 
 type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string; /** 行纹和段批（T-1674，chat-segment.ts） */ 行纹?: string[]; 段批?: string; /** 确认时交来的整张卡：出卡留底用（T-1672） */ 交?: object; /** 确认选项，出卡留底取其中几项 */ 附?: { 初稿?: unknown; 来源?: unknown } };
 export const 卡写记号 = 全进程上下文<卡记号>("AI卡记号");

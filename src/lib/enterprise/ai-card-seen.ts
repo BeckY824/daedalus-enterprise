@@ -5,7 +5,7 @@ import { 看全部 } from "@/lib/team-scope";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult, 撤销凭据 } from "@/app/(app)/dashboard/apply";
 import { 项目链接们 } from "@/lib/biz-core/project-links";
-import type { 记下的卡 } from "./ai-card-once";
+import type { 记下的卡 } from "@/lib/biz-core/ai-card-once";
 import { 有规矩 } from "@/lib/house-rules";
 import { 给人看的错 } from "@/lib/action-error";
 import { 记的还在, 补发卡点, 记过删了话, 记过改了话, 补分配, 项目在我名下 } from "./ai-card-after";

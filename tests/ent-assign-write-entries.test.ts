@@ -26,7 +26,7 @@ import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 as 只写一批, 定这批业务线, 分配方式被锁, 记没写的格 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
 import { 导入分配方式已锁话 } from "@/lib/enterprise/assign-lock";
-import { 收集后重算, 项目变了, 还原客户分配, 编码还原 } from "@/lib/enterprise/assign-write";
+import { 收集后重算, 项目变了, 还原客户分配, 编码还原 } from "@/lib/biz-core/assign-write";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
 

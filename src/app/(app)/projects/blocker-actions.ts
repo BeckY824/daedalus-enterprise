@@ -16,7 +16,7 @@ import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import {
   发布卡点, 读卡点默认, 可选原因们, 认领卡点, 完成卡点, 删卡点, 存卡点默认, 存卡点角色开关, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因, 原因字典, 发卡点判断,
   type 卡点结果,
-} from "@/lib/project/blocker";
+} from "@/lib/biz-core/blocker";
 import type { 发布输入 } from "@/lib/project-core/blocker-rules";
 import { 卡点发布通知, 卡点通知 } from "@/lib/enterprise/notice-sources";
 import { 业务页签名 } from "@/lib/business-tab-name";

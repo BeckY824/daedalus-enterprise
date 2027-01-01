@@ -18,7 +18,7 @@ import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 打得开的 } from "@/lib/biz-core/visible";
-import { 读附言, 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 按单办, 看不到项目话, 公海话 } from "@/packs/finance/lib/board/write";
 import { 老单吗, 重冲付款阶段 } from "@/packs/finance/lib/board/stage-db";

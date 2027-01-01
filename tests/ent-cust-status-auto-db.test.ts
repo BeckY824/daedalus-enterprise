@@ -1,5 +1,5 @@
 /**
- * 企业版客户状态按项目自动算：读写库这一半（10-30，lib/enterprise/cust-status-auto-db.ts + 各写入口）。
+ * 企业版客户状态按项目自动算：读写库这一半（10-30，lib/biz-core/cust-status-auto-db.ts + 各写入口）。
  *   - 重算：存字典这一项「现在的名字」（管理员改了名跟着走）；没项目清成 null；没变的不写
  *   - 写入口跟着算：客户页新建项目、改节点（推进 / 丢单）、回收站恢复（V3.5.1 负责人能软删自己的项目）
  *   - 全量重算：分页、返回改了几个
@@ -25,8 +25,8 @@ vi.mock("@/lib/business", async (orig) => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 重算客户状态, 全量重算客户状态, 项目变了重算, 客户状态名们, 客户状态自动, 显示用客户状态, 重复线索名们, 重复线索id } from "@/lib/enterprise/cust-status-auto-db";
-import { 客户状态id } from "@/lib/enterprise/cust-status-auto";
+import { 重算客户状态, 全量重算客户状态, 项目变了重算, 客户状态名们, 客户状态自动, 显示用客户状态, 重复线索名们, 重复线索id } from "@/lib/biz-core/cust-status-auto-db";
+import { 客户状态id } from "@/lib/biz-core/cust-status-auto";
 import { 改节点, 删项目 } from "@/lib/project/db";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";

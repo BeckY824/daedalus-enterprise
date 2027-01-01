@@ -6,7 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { 像国内地名, 港澳台地名, 国内名单 } from "@/lib/biz-core/cn-place";
 import { 城市表 } from "@/lib/enterprise/phone-region-data";
-import { 客户区域of, 区域线of } from "@/lib/enterprise/customer-region";
+import { 客户区域of, 区域线of } from "@/lib/biz-core/customer-region";
 import { 建议业务线 } from "@/lib/biz-core/assign-line";
 import { 线索卡地址 } from "@/lib/agent/proposals";
 

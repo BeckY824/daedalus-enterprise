@@ -18,7 +18,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 记项目沟通Action, 改项目下一步时间, 删项目沟通, 改项目沟通 } from "@/app/(app)/projects/actions";
 import { 写项目下一步 } from "@/lib/agent/plan-to-project";
-import { 下一步版of } from "@/lib/enterprise/follow-next-step";
+import { 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { 北京日 } from "./helpers/beijing-date";
 
 const 天 = 86_400_000;

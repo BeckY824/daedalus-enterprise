@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 认市场判定, 起算后的判定, 算MQL合格率, 判合格, 判不合格, 合成建档提示, 市场终止成功提示, 终止占位话, 自指话 } from "@/lib/enterprise/market-judge-core";
+import { 认市场判定, 起算后的判定, 算MQL合格率, 判合格, 判不合格, 合成建档提示, 市场终止成功提示, 终止占位话, 自指话 } from "@/lib/biz-core/market-judge-core";
 
 // 固定毫秒常量（不写日历日期）：起算时刻 T0，之后 / 之前各偏一小时
 const T0 = 1_000_000_000_000;

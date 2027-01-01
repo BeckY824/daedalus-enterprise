@@ -32,7 +32,7 @@ import { 读AI计次, 不计次 } from "@/lib/ai-meter";
 import { AiMeterProvider } from "@/components/AiCost";
 import { ReceiveOffProvider } from "@/components/ReceiveOffNotice";
 import { 原因手写Provider } from "@/components/ReasonWriteGate";
-import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 自建会被拦, 自建提前话 } from "@/lib/enterprise/receive-create-ui";
 import { 记下分机留存起 } from "@/lib/phone-dedupe";
 import { ShortcutProvider } from "@/components/Shortcut";

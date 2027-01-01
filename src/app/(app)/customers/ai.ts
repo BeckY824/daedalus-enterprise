@@ -24,7 +24,7 @@ import { 组提示词, 核对, 粘贴字数上限, 分批粘贴, 合并粘贴批
 import { AI文本输入错误 } from "@/lib/ai-input";
 import { 视图外部拒, 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 有规矩 } from "@/lib/house-rules";
-import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/biz-core/credit-meter";
 
 export type 粘贴回执 = ({ ok: true } & 粘贴结果) | { ok: false; error: string; 续作?: 粘贴续作 };
 

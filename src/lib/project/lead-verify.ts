@@ -13,7 +13,7 @@
  * 每一步记一行 EntLeadVerifyLog（谁、何时、判了什么、说明），详情页小时间线读它。不是企业版一律拦，一行不写。
  */
 import { 无效交给, 实际待 } from "@/lib/biz-core/lead-verify-route";
-import { 读理由, 缺无效理由话 } from "@/lib/enterprise/reject-reason";
+import { 读理由, 缺无效理由话 } from "@/lib/biz-core/reject-reason";
 import { 额度话 } from "@/lib/enterprise/release-cap";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
@@ -25,12 +25,12 @@ import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 是仅记录用 } from "@/lib/project-core/system-created";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
-import { 可选项, 选的原因 } from "@/lib/biz-core/dict"; import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write"; import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run"; import { 无效说明前缀 } from "@/lib/enterprise/reason-class"; import { 指纹 } from "@/lib/enterprise/ai-judge"; import { 挡字段 } from "@/lib/biz-core/field-perm";
-import { 核无效原因附件, 挂无效凭证, 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-gate";
-import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view"; import { 占过名额 } from "@/lib/biz-core/lead-assign";
+import { 可选项, 选的原因 } from "@/lib/biz-core/dict"; import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write"; import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run"; import { 无效说明前缀 } from "@/lib/enterprise/reason-class"; import { 指纹 } from "@/lib/biz-core/ai-judge"; import { 挡字段 } from "@/lib/biz-core/field-perm";
+import { 核无效原因附件, 挂无效凭证, 凭证无效话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-gate";
+import { 待复核带凭证 } from "@/lib/biz-core/invalid-proof-view"; import { 占过名额 } from "@/lib/biz-core/lead-assign";
 import { 记补位 } from "@/lib/biz-core/invalid-makeup";
 import { 改项目节点 } from "./node-write";
-import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
+import { 客户状态自动, 跟着项目重算 } from "@/lib/biz-core/cust-status-auto-db";
 import { 改节点, 能改节点, 放回公海 } from "./db";
 import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
@@ -38,7 +38,7 @@ import { 判MQL, MQL合格去 } from "./mql";
 import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 原因上限 } from "@/lib/project-core/nodes";
-import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
+import { 市场判定步 } from "@/lib/biz-core/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
 import { 步叫法, 痕备注 } from "@/lib/project-core/lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "@/lib/project-core/lead-verify-reopen"; import { 在等判的 } from "@/lib/biz-core/lead-verify-guard";
 import { 被并项目拦 } from "@/lib/biz-core/project-merge-guard";

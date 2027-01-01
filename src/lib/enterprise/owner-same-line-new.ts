@@ -6,7 +6,7 @@
  *    市场管理、渠道运营（可跨线分出）例外：这次新建会分出去（自动分配、指定给别人）就放行，会留在自己名下的拒（E-1535）。
  */
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 同线话, 接手人对线, 受线管的线, 新建别线话, 可跨线分出, 留自己名下话, 定时线不符话, type 线名 } from "./owner-same-line-core";
+import { 同线话, 接手人对线, 受线管的线, 新建别线话, 可跨线分出, 留自己名下话, 定时线不符话, type 线名 } from "@/lib/biz-core/owner-same-line-core";
 import { 算市场转客户 } from "./market-transfer";
 import { 是业务线 } from "@/lib/biz-core/assign-line";
 import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";

@@ -4,7 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import type { Proposal } from "@/lib/agent/proposals";
-import { 记原卡, 记确认, 记撤销按前缀 } from "@/lib/enterprise/ai-card-trace";
+import { 记原卡, 记确认, 记撤销按前缀 } from "@/lib/biz-core/ai-card-trace";
 import { 读草稿 } from "@/packs/feishu/lib/feishu-direct";
 import type { 项目判 } from "@/packs/feishu/lib/feishu-project-pick";
 

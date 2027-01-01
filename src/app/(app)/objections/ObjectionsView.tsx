@@ -9,7 +9,7 @@ import EmptyBlock, { FilterEmpty } from "@/components/EmptyBlock";
 import { PageHead } from "@/components/ui";
 import DatePicker from "@/components/BusinessDatePicker";
 import { dayjs } from "@/lib/utils";
-import { 事of, 台账满了, 台账条数上限 } from "@/lib/enterprise/objection-core";
+import { 事of, 台账满了, 台账条数上限 } from "@/lib/biz-core/objection-core";
 import type { 异议行 } from "@/lib/enterprise/objection";
 import type { 待裁定行, 特殊裁定行 } from "@/lib/enterprise/objection-judge";
 import { 提异议, 裁定异议, 已手工退回 } from "./actions";

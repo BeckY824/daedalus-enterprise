@@ -124,10 +124,10 @@ const 读 = new Set([
   "src/packs/channels/lib/channel-dash-db.ts",
   "src/packs/channels/lib/channel-dash.ts",
   "src/lib/biz-core/coach-scope-closed.ts", // 教练范围：只读结束后第一条转让 / pool-release 留痕的原负责人，不写
-  "src/lib/enterprise/cust-status-undo.ts",
+  "src/lib/biz-core/cust-status-undo.ts",
   "src/lib/enterprise/delete-request.ts", // 删除申请失效判定：只读最近一条 pool-release 的操作人（系统收回的保留），不写（T-1025）
   "src/lib/biz-core/line-viewer.ts",
-  "src/lib/enterprise/cross-line-confirm.ts", // 跨线确认：只读 pool-release 的原负责人判公海对象算哪条线，不写（T-1752）
+  "src/lib/biz-core/cross-line-confirm.ts", // 跨线确认：只读 pool-release 的原负责人判公海对象算哪条线，不写（T-1752）
   "src/lib/biz-core/merge-moved-logs.ts",
   "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/pool-prev-owner-backfill.ts", // 回填脚本的逻辑：读最近一条 pool-release 回填，只写列、不写留痕
@@ -141,8 +141,8 @@ const 读 = new Set([
   "src/lib/enterprise/restore-inactive-owner.ts",
   "src/lib/biz-core/return-cooldown-db.ts", // 只读留痕推「被收回人名单」（E-926 二），不写
   "src/lib/enterprise/owner-same-line-pick.ts", // 1212A-70c：只读 pool-release 的原负责人判公海对象算哪条线，不写
-  "src/lib/enterprise/own-project-follow.ts", // 记沟通时项目已转走 / 进公海：只读流转痕认「以前是我负责的」，不写（T-1562）
-  "src/lib/enterprise/owner-same-line.ts", // 1212A-70：只读 pool-release 的原负责人判公海客户 / 项目算哪条线，不写
+  "src/lib/biz-core/own-project-follow.ts", // 记沟通时项目已转走 / 进公海：只读流转痕认「以前是我负责的」，不写（T-1562）
+  "src/lib/biz-core/owner-same-line.ts", // 1212A-70：只读 pool-release 的原负责人判公海客户 / 项目算哪条线，不写
   "src/lib/biz-core/import-history-read.ts", // 历史待补的名单：只读留痕，不写
   "src/lib/biz-core/return-cooldown.ts", // 纯函数：留痕行转收回事件，不写
   "src/lib/enterprise/tri-state-db.ts",

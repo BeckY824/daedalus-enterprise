@@ -19,7 +19,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
 import { 金额遮这个项目 } from "@/lib/project/amount-mask";
-import { 市场可全看创建人们, 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
+import { 市场可全看创建人们, 是市场创建全看客户 } from "@/lib/biz-core/market-view-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, o: { managerId?: string; dottedManagerId?: string } = {}): Promise<人> => {

@@ -1,6 +1,6 @@
 /** 沟通行上的标记（未计入原因 + AI 改有效 + AI 没看成）一起读：项目页 / 客户页记录列表共用，并行查；没看成只在开关开着时查 */
 import { 未计入原因们 } from "./meaningless-dup";
-import { 读AI改有效们, 读AI没看成们 } from "./ai-judge";
+import { 读AI改有效们, 读AI没看成们 } from "@/lib/biz-core/ai-judge";
 import { 规则开着 } from "@/lib/biz-core/rules";
 import type { 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 

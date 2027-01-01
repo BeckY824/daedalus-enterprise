@@ -6,8 +6,8 @@
  * 进行中 = 不在公海、没有结局。写权限同项目页改下一步（能改项目下一步时间：负责人本人且是业务角色）。
  * 时间一律按北京墙钟（D15），「现在」由调用方注入，不读宿主时区。只由 dashboard/apply.ts 的 add_plan 分支调。
  */
-import { 指纹 } from "@/lib/enterprise/follow-next-step";
-import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 指纹 } from "@/lib/biz-core/follow-next-step";
+import { 记卡记号 } from "@/lib/biz-core/ai-card-once";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
@@ -23,7 +23,7 @@ import { 空值符 } from "@/lib/empty-value";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
-import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
+import { 公海码换回, 打码不能存话 } from "@/lib/biz-core/pool-mask-restore";
 import { 教练文字打码法 } from "@/lib/biz-core/name-mask";
 import { 下一步给看 } from "./plan-reschedule";
 import { AI计划卡来源, 下一步方式, 不核同刻, 拦同刻, 要核标题, 核同刻, 记同刻落点, 这张方式 } from "./plan-same-time";

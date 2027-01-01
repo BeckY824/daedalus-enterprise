@@ -79,7 +79,7 @@ import { 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 入参表, 财务夹具, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具, 交接夹具, 离职交接夹具, 公海夹具, 删除夹具, 错线夹具, 类别夹具, 类别原文, 审核夹具 } from "./matrix-args";
-import { 指纹 } from "@/lib/enterprise/ai-judge";
+import { 指纹 } from "@/lib/biz-core/ai-judge";
 
 vi.stubGlobal("fetch", async (u: unknown) => {
   throw new Error(`测试里不许连网：fetch ${String(u).slice(0, 80)}`);

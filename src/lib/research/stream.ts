@@ -10,7 +10,7 @@ import { chatMessagesJSON, chatTools } from "../llm";
 import { prisma } from "../prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 字段权限of } from "@/lib/biz-core/field-perm";
-import { 主联系人号码选, 客户电话 } from "../enterprise/primary-contact-phone";
+import { 主联系人号码选, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
 import { 选通道 } from "./channel";
 import { 老客户清单 } from "./similar";
 import { 跑背调 } from "./run";
@@ -30,7 +30,7 @@ import { 收尾挡话 } from "./stream-texts";
 import { 占一次, 锁客户 } from "./ent-limits";
 import { 客户背调开着, 背调未开话 } from "./ent-switch";
 import { 客户背调挡, 存企业背调, 首页背调挡 } from "./ent-store";
-import { 计量调用, 点数不足错, 今日点数用完错, 本月点数用完错, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 点数不足错, 今日点数用完错, 本月点数用完错, 取预估点数 } from "@/lib/biz-core/credit-meter";
 
 /** 存了 = 企业版跑完自动存进 EntCustomerResearch 的那一行（客户页发起的才有） */
 export type 背调回答 = { text: string; records: []; customers: { id: string; name: string; followStatus: string }[]; proposals: []; research: 背调状态; 存了?: { id: string; customerId: string } };

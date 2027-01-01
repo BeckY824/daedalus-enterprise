@@ -5,7 +5,7 @@
  */
 import { 签约日期开着 } from "@/lib/project-core/sign-date-on";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
 import { runQuery, type 签约组成 } from "@/lib/agent/report-run";
 import { 仅创建人ids } from "@/lib/project/list";
 import { 按币种合计, 合计文字, 规整币种 } from "@/lib/currency";

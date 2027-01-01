@@ -16,7 +16,7 @@ import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 包库 } from "@/lib/pack-db";
 import { 读客户, 读项目 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
-import { 统计起算条件, 投入起算条件读 } from "@/lib/enterprise/stats-start";
+import { 统计起算条件, 投入起算条件读 } from "@/lib/biz-core/stats-start";
 import { 算渠道统计, 项目算哪个渠道, type 统计用渠道, type 统计用项目, type 渠道统计 } from "@/packs/channels/lib/channel-stats";
 import { 有规矩 } from "@/lib/house-rules";
 import { 字典of } from "@/lib/project-core/stage-dict";
@@ -30,7 +30,7 @@ import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 金额遮角色, 项目金额遮, 清订单展示钱 } from "@/lib/project/amount-mask";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
-import { 市场判定开着, 读市场判定们 } from "@/lib/enterprise/market-judge";
+import { 市场判定开着, 读市场判定们 } from "@/lib/biz-core/market-judge";
 import { 看全部 } from "@/lib/team-scope";
 
 const prisma = 包库("渠道");

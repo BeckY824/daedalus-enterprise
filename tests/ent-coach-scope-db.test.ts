@@ -534,7 +534,7 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
   });
 
   it("线索待签收（待分配新线索）：纯教练没有这一行（不能分配线索），总管理照有", async () => {
-    const { 待分配范围 } = await import("@/lib/enterprise/await-assign-scope");
+    const { 待分配范围 } = await import("@/lib/biz-core/await-assign-scope");
     expect(await 以谁的身份(人.纯教练, () => 待分配范围(当("纯教练") as never))).toBeNull();
     expect(await 以谁的身份(人.老板, () => 待分配范围(当("老板") as never))).not.toBeNull();
   });

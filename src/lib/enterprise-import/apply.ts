@@ -23,7 +23,7 @@
  * 企业版客户没有电话（E-260，11-24 客户「客户没有电话这一说法」）：客户主表电话存空串，原系统交来的客户电话落到主联系人（见 号码待补）。
  * 对照表里照旧记原系统的客户电话（三方比对靠它认原系统改没改号）；导入记录里客户那一行记库里真写的（电话空），撤回比对才对得上
  */
-import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line"; import { 留真号 } from "./mask-cells";
+import { 客户跨线问题 } from "@/lib/biz-core/owner-same-line"; import { 留真号 } from "./mask-cells";
 import { 导入新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { revalidatePath } from "next/cache";
@@ -57,10 +57,10 @@ import { 记出公海待补, 回公海收回培育, 补待补的, 导入沟通�
 import { 带走并记下在事务里, 还带过来的活, 还项目, type 带走的 } from "@/lib/enterprise/carry-over-db";
 import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, 公海前负责人 } from "@/lib/biz-core/owner-log-db";
 import { 还待分配状态 } from "../enterprise/market-transfer";
-import { 收集后重算, 项目变了 } from "../enterprise/assign-write";
+import { 收集后重算, 项目变了 } from "@/lib/biz-core/assign-write";
 import { 不接收的负责人们, 导入落暂停话, type 导入不接收种 } from "../enterprise/receive-pause";
-import { 归一分配落库 } from "../enterprise/assign-five-db";
-import { 读锁定名表, 锁定类, type 锁定名表 } from "../enterprise/assign-derive";
+import { 归一分配落库 } from "@/lib/biz-core/assign-five-db";
+import { 读锁定名表, 锁定类, type 锁定名表 } from "@/lib/biz-core/assign-derive";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project-core/timeout";
 import { 导入分配方式 } from "@/lib/biz-core/proj-fields";
@@ -75,15 +75,15 @@ import { 对照被项目合并改指, 对照已随合并话 } from "@/lib/biz-co
 import { 是项目线 } from "@/lib/biz-core/assign-line";
 import { 公海客户要先领取, 公海客户先领取说 } from "../enterprise/pool-customer-guard";
 import { 负责人口径 } from "../owners";
-import { 客户状态自动, 项目变了重算 } from "../enterprise/cust-status-auto-db";
+import { 客户状态自动, 项目变了重算 } from "@/lib/biz-core/cust-status-auto-db";
 import { 企业版字典, 本套名 } from "@/lib/project-core/stage-dict";
 import { 记首次有效 } from "../enterprise/tri-state-db";
 import { 带客户编号 } from "@/lib/customer-no"; import { hasVisibleText } from "../form-validation";
 import { 换人带走键, 读换人带走, type 换人带走 } from "./carry-mark";
 import { 金额没写标记, 是金额没写标记, 金额没写指纹 } from "./amount-mark";
 import { 落主渠道来源 } from "./main-channel-source"; import { 导入业务拒绝, 核对表批次话 } from "./refuse";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
-import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
+import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
 
 type Tx = Prisma.TransactionClient;
 type 结果 = "新建" | "更新" | "跳过" | "冲突";

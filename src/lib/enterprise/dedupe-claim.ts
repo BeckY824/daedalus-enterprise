@@ -21,7 +21,7 @@
  */
 import { 别线公海只给名 } from "@/lib/biz-core/pool-line-view";
 import { 市场不分线 } from "./pool-line-search";
-import type { 缺手机号回 } from "./wa-need-phone-text";
+import type { 缺手机号回 } from "@/lib/biz-core/wa-need-phone-text";
 import { 还在冷却 } from "@/lib/biz-core/pool-cooldown";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import type { Prisma } from "@/generated/prisma";
@@ -34,9 +34,9 @@ import { 自动分配池, 读线部门, 读挑人底子, 补记销售管理起�
 import { 挑并照记, 读照记, 写照记, type 照记表 } from "./assign-skip";
 import { 待用补位行 } from "@/lib/biz-core/invalid-makeup";
 import { 两条线 } from "@/lib/biz-core/assign-line";
-import { 真两边 } from "./owner-same-line-core";
+import { 真两边 } from "@/lib/biz-core/owner-same-line-core";
 import { 计不计数, 月份, type 线 } from "@/lib/biz-core/lead-assign";
-import { 方向分配理由, type 分配方向 } from "./customer-region";
+import { 方向分配理由, type 分配方向 } from "@/lib/biz-core/customer-region";
 import { 客户默认分配方向 } from "./assign-direction-db";
 import { 本套名, 字典of } from "@/lib/project-core/nodes";
 import { 新项目起点 } from "@/lib/project/first-node-db";
@@ -44,10 +44,10 @@ import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 记沟通标记 } from "@/lib/project-core/stage-gates";
 import { 建时记进程 } from "@/lib/project-core/process-note";
-import { 项目沟通闸 } from "./follow-contact-gate";
+import { 项目沟通闸 } from "@/lib/biz-core/follow-contact-gate";
 import { 项目名上限, type 规整好的沟通 } from "@/lib/project-core/wizard";
 import { 新项目默认值 } from "@/lib/project-core/proj-fields";
-import { 项目变了 } from "./assign-write";
+import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 默认币种 } from "@/lib/currency";
 import { 号键 } from "@/lib/phone";
 import { 号键SQL } from "@/lib/phone-dedupe";
@@ -60,8 +60,8 @@ import { 待分配不能动 } from "./await-assign";
 import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
 import { 沟通不是组员话 } from "@/lib/project-core/follow-needs-project-text";
 import { 公海别线的 } from "@/lib/biz-core/pool-line-guard";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
-import { 点评后有进展 } from "./review-progress-notice";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
+import { 点评后有进展 } from "@/lib/biz-core/review-progress-notice";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 

@@ -22,7 +22,7 @@ import { setSetting } from "@/lib/settings";
 import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { 看板的人 } from "@/lib/biz-core/board-member";
-import { 卡点看板 } from "@/lib/project/blocker";
+import { 卡点看板 } from "@/lib/biz-core/blocker";
 import { 公海无负责人 } from "@/lib/project-core/pool-owner";
 
 const 人 = {

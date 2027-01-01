@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 import { runQuery } from "@/lib/agent/report-run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 复盘概况of, 卡点分布of } from "@/packs/board/lib/review-extras-db";

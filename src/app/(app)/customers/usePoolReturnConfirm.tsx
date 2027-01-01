@@ -6,7 +6,7 @@ import type { 后果条 } from "@/components/ConsequenceDialog";
 import type { 做的结果 } from "@/lib/confirm-result";
 import * as 池动作 from "./pool-actions";
 import { 退回原因选项 } from "./pool-actions";
-import { 预告话, 领不回话, 客户退回待办条, type 归谁 } from "@/lib/enterprise/release-cap-words";
+import { 预告话, 领不回话, 客户退回待办条, type 归谁 } from "@/lib/biz-core/release-cap-words";
 import { 退回判断说明 } from "@/lib/enterprise/return-judge-core";
 import { 退回客户录音话 } from "@/lib/enterprise/rec-pending-words";
 

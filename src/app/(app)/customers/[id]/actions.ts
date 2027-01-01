@@ -2,9 +2,9 @@
 
 import { 记表单结果 } from "@/lib/enterprise/ai-draft-keep";
 import { 定项目 } from "@/lib/enterprise/todo-project";
-import { 自己负责的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow"; import { 照原样搬 } from "@/lib/name-restore";
+import { 自己负责的项目, 自己项目上我记的 } from "@/lib/biz-core/own-project-follow"; import { 照原样搬 } from "@/lib/name-restore";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
-import { 带卡记号, 记卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 带卡记号, 记卡记号 } from "@/lib/biz-core/ai-card-once";
 import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 不在了 } from "@/lib/not-there"; import { revalidatePath } from "next/cache";
@@ -29,9 +29,9 @@ import type { 组织 } from "@/lib/project-core/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
 import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 看不到客户改不了, 看不到客户改不了话, 不能改沟通话, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 记沟通编号 } from "@/lib/project-core/followup-meta";
-import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
+import { 删沟通带走下一步 } from "@/lib/biz-core/follow-next-step";
 import { 卡点脱离沟通 } from "@/lib/biz-core/blocker-owner"; import { 在推项目条件 } from "@/lib/project-core/active";
-import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 售后公海话, 别线不能领话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/biz-core/follow-needs-project"; import { 联系人总闸 } from "@/lib/enterprise/follow-contact-gate";
+import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 售后公海话, 别线不能领话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/biz-core/follow-needs-project"; import { 联系人总闸 } from "@/lib/biz-core/follow-contact-gate";
 import { 记沟通标记 } from "@/lib/project-core/stage-gates";
 import { 版本冲突, 版本条件, 推进版本 } from "@/lib/edit-version"; import { dayjs } from "@/lib/utils";
 import { parseScheduleDate } from "@/lib/schedule-date";
@@ -45,19 +45,19 @@ import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人�
 import { 事务里再查, 新出现的号, 遮清过的, 遮清过的回收站, 老号撞了留原样, 联系人事务里撞了 } from "@/lib/enterprise/contact-dedupe-tx";
 import { 企业版字典, 本套名, 同名们 } from "@/lib/project-core/stage-dict";
 import { AI复核中带, 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
-import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue"; import { 备没联系上 } from "@/lib/enterprise/no-reach-save"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
+import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue"; import { 备没联系上 } from "@/lib/enterprise/no-reach-save"; import { 挡缺手机号 } from "@/lib/biz-core/wa-need-phone";
 import { 沟通无意义挡, 读沟通判定须知, 规整附件摘要, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow"; import { 并已存录音 } from "@/lib/enterprise/follow-rec"; import { 标没主的沟通录音 } from "@/lib/enterprise/follow-rec-clean";
 import { 不算沟通的类型 } from "@/lib/biz-core/tri-state-quota"; import { 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
-import { 公海名打码 } from "@/lib/biz-core/phone-mask"; import { 收起的不能改, 沟通公海码换回 } from "@/lib/enterprise/pool-mask-restore";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask"; import { 收起的不能改, 沟通公海码换回 } from "@/lib/biz-core/pool-mask-restore";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题, 是同号留痕, 同号首行换回, 同号首行没了, 同号首行不能改话 } from "@/lib/project-core/same-number-mark";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup"; import { 沟通认号, 建一次 } from "@/lib/enterprise/submit-follow";
-import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
-import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
+import { 点评后有进展 } from "@/lib/biz-core/review-progress-notice";
+import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
 import { 名字打码还原 } from "@/lib/name-phone";
 import { 拍快照, 号标, 封快照, 拆快照 } from "@/lib/enterprise/unassigned-snapshot";
 import { 只留这一个关键, 挂上, 挂回查重, 移出前盘号 } from "@/lib/enterprise/unassigned-attach";

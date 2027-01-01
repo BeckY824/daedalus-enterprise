@@ -1,12 +1,12 @@
 /**
- * 市场成员自动分配按客户区域定事业部（P-转-26 自动分配这一半，X-141 我方建议）：纯函数（lib/enterprise/customer-region.ts）。
+ * 市场成员自动分配按客户区域定事业部（P-转-26 自动分配这一半，X-141 我方建议）：纯函数（lib/biz-core/customer-region.ts）。
  * 钉的是：国家判大陆 / 非大陆（港澳台算非大陆，「中非」这类不算中国）；国家空有省市 = 大陆；全空 = 未知；客户全空退到项目所在地；
  * 市场成员按岗位认（市场管理、渠道运营）；候选去掉销售管理（兼着销售的也去）。
  */
 import { describe, it, expect } from "vitest";
 import {
   客户区域of, 区域定线, 区域of, 区域线of, 按区域分配, 按区域分配of, 去掉销售管理, 区域定线说明, 区域未填提示,
-} from "@/lib/enterprise/customer-region";
+} from "@/lib/biz-core/customer-region";
 import { 建组织 } from "@/lib/project-core/org-core";
 
 const 址 = (addrCountry: string | null, addrProvince: string | null = null, addrCity: string | null = null, addrDistrict: string | null = null) =>

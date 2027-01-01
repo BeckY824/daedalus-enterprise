@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 推导客户分配, 推导们, 最早有值的项目, 读并推导, 读锁定名表, 锁定名表认法, 锁定类, 锁定项id, 人工锁定, type 锁定名表 } from "@/lib/enterprise/assign-derive";
+import { 推导客户分配, 推导们, 最早有值的项目, 读并推导, 读锁定名表, 锁定名表认法, 锁定类, 锁定项id, 人工锁定, type 锁定名表 } from "@/lib/biz-core/assign-derive";
 import { 分配方式id } from "@/lib/biz-core/assign-use";
 
 const 起 = 1_000_000_000_000; // 固定基准毫秒，只比先后

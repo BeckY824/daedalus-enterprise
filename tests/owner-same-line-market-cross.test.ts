@@ -20,7 +20,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 待分配占着 } from "@/lib/enterprise/await-assign";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 算持有底 } from "@/lib/project-core/db";
-import { 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
+import { 留自己名下话 } from "@/lib/biz-core/owner-same-line-core";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 取我的线锁 } from "@/app/(app)/customers/form-data-action";
 import { 新建线锁of } from "@/components/use-line-lock";

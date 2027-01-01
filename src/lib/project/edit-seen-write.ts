@@ -1,7 +1,7 @@
 /**
  * 编辑项目「打开时看到的」写入侧（lib/project/db.ts 改项目 用；比对要在写的那个事务里调）：收下看到的、公海打码换回、撞车不写
  */
-import { 公海码换回 } from "@/lib/enterprise/pool-mask-restore";
+import { 公海码换回 } from "@/lib/biz-core/pool-mask-restore";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 旧整份提交, 旧页面话, 库里这行, 撞上的键, type 看到值 } from "@/lib/project-core/edit-seen";
 

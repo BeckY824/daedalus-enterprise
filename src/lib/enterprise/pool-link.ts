@@ -30,12 +30,12 @@ import { 系统 } from "@/lib/project-core/timeout";
 import { 有同事在推的客户 } from "@/lib/colleague-projects";
 import { 记换负责人, 记客户放回人, type 换负责人种类 } from "@/lib/biz-core/owner-log-db";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 交接中的客户 } from "./handover-db";
+import { 交接中的客户 } from "@/lib/biz-core/handover-db";
 import { 换负责人 } from "@/lib/project-core/owner-write";
-import { 写公海捞取 } from "./customer-assign-way";
+import { 写公海捞取 } from "@/lib/biz-core/customer-assign-way";
 import { 出公海删行 } from "@/lib/pool-exit-row";
-import { 写项目公海捞取 } from "./pool-way";
-import { 进出公海重算 } from "./cust-status-auto-db";
+import { 写项目公海捞取 } from "@/lib/biz-core/pool-way";
+import { 进出公海重算 } from "@/lib/biz-core/cust-status-auto-db";
 
 /**
  * 客户刚进了客户公海（手动放进公海、离职公海方式），同一笔事务里：负责人清空（M-公海-03）。

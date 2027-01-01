@@ -13,8 +13,8 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 备改项目 } from "./db";
 import { 整批或不做, 整批超上限 } from "@/lib/project-core/db";
 import { 记这个项目的自动推进 } from "./auto-advance";
-import { 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
-import { 了结, 读ids } from "@/lib/enterprise/handover-db";
+import { 线已变, type 线确认 } from "@/lib/biz-core/cross-line-confirm";
+import { 了结, 读ids } from "@/lib/biz-core/handover-db";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
 
 type 单 = { id: string; fromUserId: string; toUserId: string; projectIds: string; createdAt: Date };

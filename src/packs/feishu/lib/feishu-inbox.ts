@@ -9,14 +9,14 @@
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
 import { 读客户, 读项目, 读人员 } from "@/lib/pack-read";
-import { 公海附件名 } from "@/lib/enterprise/pool-attach-name";
+import { 公海附件名 } from "@/lib/biz-core/pool-attach-name";
 import { 总结首行, 按总结文组, 没总结话 } from "@/packs/feishu/lib/feishu-summary";
 import { 飞书记不了话, 查项目在推, 不在推话, 暂时没取到话 } from "@/packs/feishu/lib/feishu-project-pick";
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "@/packs/feishu/lib/feishu-identity";
 import { 读机器人配置 } from "@/packs/feishu/lib/feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 在公海的客户们, 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
-import { 沟通现客户们 } from "@/lib/enterprise/pool-mask-restore"; import { 记客户 } from "@/lib/biz-core/name-mask";
+import { 沟通现客户们 } from "@/lib/biz-core/pool-mask-restore"; import { 记客户 } from "@/lib/biz-core/name-mask";
 import { 按线找客户, 别线保底 } from "@/lib/enterprise/pool-line-search";
 import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 客户关键词条件 } from "@/lib/search-keyword";

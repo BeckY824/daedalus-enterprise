@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 我放出去的公海客户 } from "@/lib/biz-core/owner-log-db";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -42,10 +42,10 @@ import { 回显可见 } from "@/lib/biz-core/visibility";
 import { 规则开着 } from "@/lib/biz-core/rules";
 import { 分配方式字典全部名, 页面分配方式五值, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/biz-core/dict";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
-import { 客户来源筛选项 } from "@/lib/enterprise/customer-source-filter";
+import { 客户来源筛选项 } from "@/lib/biz-core/customer-source-filter";
 import { 建档向导数据 } from "../projects/new/wizard-data";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";
-import { 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
+import { 客户状态自动 } from "@/lib/biz-core/cust-status-auto-db";
 import { 能导入导出, 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 删除挡 } from "@/lib/enterprise/soft-delete";
 import { 客户项目概况们 } from "@/lib/project/customer-list-projects";
@@ -63,7 +63,7 @@ import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-l
 import { 客户页看板首屏条件 } from "./board-query";
 import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步, 带星, 缺时间要排前, 缺时间前行 } from "@/lib/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
-import { 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db"; import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
+import { 是部门市场无市场角色 } from "@/lib/biz-core/market-view-db"; import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
 import type { SessionUser } from "@/lib/auth";
 import { 三态标们, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 即将逾期天数 } from "@/lib/project-core/home-cards";

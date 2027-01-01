@@ -23,7 +23,7 @@ import { 请画像建议 } from "@/lib/profile-suggest-event";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
-import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { 跟进类型们 } from "@/lib/constants";
 import type { 预警行 } from "@/lib/project/review-extras";
 import { dayjs, fmtDateTime } from "@/lib/utils";

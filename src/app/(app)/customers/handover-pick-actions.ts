@@ -11,8 +11,8 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 待确认, 读ids, 能撤回别人的交接, 是分线行, 分线记 } from "@/lib/enterprise/handover-db";
-import { 交接范围对象 } from "@/lib/enterprise/owner-same-line";
+import { 待确认, 读ids, 能撤回别人的交接, 是分线行, 分线记 } from "@/lib/biz-core/handover-db";
+import { 交接范围对象 } from "@/lib/biz-core/owner-same-line";
 import { 能交接 } from "@/lib/enterprise/offboard-handover";
 import { 交接同线可选人, 两线可选人, type 同线可选, type 两线可选 } from "@/lib/enterprise/owner-same-line-pick";
 

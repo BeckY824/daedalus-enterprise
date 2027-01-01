@@ -15,7 +15,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
 import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 字段表, 猜列 } from "@/lib/import/fields";
-import { 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 有已确认回款话 } from "@/lib/biz-core/confirmed-payment-guard";
 
 const T0 = 1_900_000_000_000;
 const 表头 = ["姓名", "手机号", "备注"];

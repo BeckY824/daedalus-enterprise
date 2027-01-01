@@ -18,7 +18,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 读项目列表 } from "@/lib/project/list";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 统计起算key } from "@/lib/biz-core/stats-start";
 
 const 年 = 2099;
 const 起算日 = `${年}-03-10`;

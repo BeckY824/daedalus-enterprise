@@ -5,7 +5,7 @@
  */
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, Modal } from "antd";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 import CrossLineConfirm, { type 线确认结果 } from "@/components/CrossLineConfirm";
 import type { 交接平均预看, 交接跨线预看 } from "./cross-line-preview";
 

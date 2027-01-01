@@ -23,13 +23,13 @@ import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { 是占位值 } from "@/lib/biz-core/required";
 import { 新项目默认值 } from "@/lib/project-core/proj-fields";
 import type { 补潜客培育 } from "./nurture";
-import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
+import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
 import { 认业务线, 业务线不认得, type 项目线 } from "@/lib/biz-core/assign-line";
 import { 新项目所在地, type 新项目所在地输入 } from "./profile-rules";
 import { 联系人姓名问题, type 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 规整指定回复, type 指定回复 } from "@/lib/project-core/time-fields";
 // 清历史隐藏标记 只引类型：history-hide.ts 带 prisma / team-scope（Node API），ProjectDetail 等客户端组件会经本文件把它打进浏览器包；由调用方（projects/actions.ts）传进来，同 建潜客培育
-import type { 清历史隐藏标记 as 清标记函数 } from "@/lib/enterprise/history-hide";
+import type { 清历史隐藏标记 as 清标记函数 } from "@/lib/biz-core/history-hide";
 import { 项目名上限, type 规整好的沟通 } from "@/lib/project-core/wizard";
 export const 备注上限 = 500;
 

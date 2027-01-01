@@ -12,7 +12,7 @@ import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import { 冷项目三选一 } from "./cold-choice-actions";
 import { 项目放回额度预告 } from "./actions";
 import { 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
-import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
+import { 需附件的无效原因 } from "@/lib/biz-core/invalid-attach-texts";
 import type { 三选一卡 } from "@/lib/enterprise/cold-choice";
 
 /**

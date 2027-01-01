@@ -1,7 +1,7 @@
 /** 客户详情上「移交给某某，等对方确认」（T-1217）：给发起人本人看，系统管理员也看得到、能撤回（T-1588：提示里叫人找的就是 TA）；状态和撤回还是移交那一套（EntHandover、撤回交接） */
 import { prisma } from "@/lib/prisma";
-import { 待审核, 离职盖住的客户, 读ids } from "./handover-db";
-import { 在途单们 } from "./handover-mine";
+import { 待审核, 离职盖住的客户, 读ids } from "@/lib/biz-core/handover-db";
+import { 在途单们 } from "@/lib/biz-core/handover-mine";
 
 /** 位数 = 这一笔里一共几位客户（撤回是整笔撤） */
 export type 移交等确认 = { id: string; 给: string; 位数: number; /** 还没过审（T-1752）：写「等审核」，谁审看客户列表那条（审核人不一定是直属上级） */ 审核中?: true };

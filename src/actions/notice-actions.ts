@@ -21,7 +21,7 @@ import { 飞书推送开关键 } from "@/lib/settings-pack-words";
 import { 我能放弃的, 放弃链接项目, type 豁免次 } from "@/lib/enterprise/lead-giveup";
 import { 改直达链接们 } from "@/lib/project/customer-detail-direct";
 import { 申请通知种类, 还在等的申请通知, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
-import { 静音点评进展 } from "@/lib/enterprise/review-progress-notice";
+import { 静音点评进展 } from "@/lib/biz-core/review-progress-notice";
 import { 消息现况们, type 消息现况 } from "@/lib/enterprise/notice-live";
 import { 消息类别们, 类别条件, 静音不算要办, type 消息看 } from "@/lib/enterprise/notice-category";
 import { 通知显示 } from "@/lib/enterprise/notice-display";

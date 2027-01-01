@@ -19,7 +19,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 直属上级of, type 组织 } from "@/lib/project-core/org-core";
 import { 能看项目, 权限项目选, 带已加入, type 权限项目, type 谁 } from "@/lib/biz-core/permissions";
-import { 市场进不了详情 } from "./market-view-db";
+import { 市场进不了详情 } from "@/lib/biz-core/market-view-db";
 import { 拼地址 } from "@/lib/biz-core/customer-v2";
 import { 号码种类表, 种类叫法, 联系人号码们 } from "./customer-v2-db";
 

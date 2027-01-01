@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { notify } from "./notify";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 稳, 带池, 叫客 } from "./notice-sources";
-import { 附言尾 } from "./reject-reason";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 
 /**

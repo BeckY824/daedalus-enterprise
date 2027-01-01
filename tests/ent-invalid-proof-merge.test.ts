@@ -18,7 +18,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
-import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
+import { 列无效凭证 } from "@/lib/biz-core/invalid-attach-gate";
 import { 认凭证附件 } from "@/app/api/attachments/access";
 
 type 人 = { id: string; name: string; role: string };

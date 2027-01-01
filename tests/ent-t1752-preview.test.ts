@@ -16,10 +16,10 @@ import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
-import { 待审核 } from "@/lib/enterprise/handover-db";
+import { 待审核 } from "@/lib/biz-core/handover-db";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 转项目可选的人 } from "@/lib/enterprise/project-transfer-people";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
 const 人们: [string, string, 线 | null, string | null][] = [

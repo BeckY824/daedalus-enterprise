@@ -11,7 +11,7 @@ import { recordAudit } from "@/lib/audit";
 import { notify } from "./notify";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 去掉过的, 点名客户 } from "./handover-missed";
-import { 待审核, 已作废, 在路上, 在路上条件, 直转作废记号, 读ids } from "./handover-db";
+import { 待审核, 已作废, 在路上, 在路上条件, 直转作废记号, 读ids } from "@/lib/biz-core/handover-db";
 
 export type 等确认的申请 = { id: string; fromUserId: string; toUserId: string; byUserId: string; customerIds: string; counts: string };
 

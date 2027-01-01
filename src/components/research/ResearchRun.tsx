@@ -25,7 +25,7 @@ import type { 背调状态 } from "@/lib/research/state";
 import type { 邮件信号 } from "@/lib/research/verify/mail";
 import type { Turn } from "@/lib/home-thread";
 import { 报告文本 } from "@/lib/research/report";
-import { 背调要先判话 } from "@/lib/enterprise/market-judge-core";
+import { 背调要先判话 } from "@/lib/biz-core/market-judge-core";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 背调价目, 存背调到客户, 新建客户并存背调, 找同名客户, 认联系方式 } from "@/lib/research/actions";
 import { 真回车 } from "@/lib/enter-key";

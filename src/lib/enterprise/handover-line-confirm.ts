@@ -11,14 +11,14 @@ import { getBusiness } from "@/lib/business";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 离职盖住的客户, 待确认 } from "./handover-db";
+import { 离职盖住的客户, 待确认 } from "@/lib/biz-core/handover-db";
 import { 原负责人在市场手里 } from "./market-transfer";
 import { 能发起跨线, 请上级转话 } from "./cross-line-transfer";
-import { 交接跨线问题, 交接范围对象, type 交接范围, type 点名 } from "./owner-same-line";
-import { 两边都做 } from "./owner-same-line-core";
+import { 交接跨线问题, 交接范围对象, type 交接范围, type 点名 } from "@/lib/biz-core/owner-same-line";
+import { 两边都做 } from "@/lib/biz-core/owner-same-line-core";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 交接两线问题, type 交接线行 } from "./handover-line-filter";
-import { 算跨线, 对确认, 缺确认话, type 线确认, type 跨线位, type 跨线范围 } from "./cross-line-confirm";
+import { 算跨线, 对确认, 缺确认话, type 线确认, type 跨线位, type 跨线范围 } from "@/lib/biz-core/cross-line-confirm";
 
 export type 单条对象 = { 客户: string } | { 项目: string };
 type Db = Prisma.TransactionClient;

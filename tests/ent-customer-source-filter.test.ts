@@ -1,12 +1,12 @@
 /**
- * 客户列表「客户来源」筛选的取值（F-049，11-25，lib/enterprise/customer-source-filter.ts）：
+ * 客户列表「客户来源」筛选的取值（F-049，11-25，lib/biz-core/customer-source-filter.ts）：
  * 「未填」= 主渠道和渠道触点都空；「触点:xx」按渠道触点；别的当渠道 id。Prisma 条件和快路径 SQL 同一口径。
  * 连库的对拍在 customer-keyword-page.test.ts
  */
 import { describe, expect, it } from "vitest";
-import { 认来源筛选, 来源筛选条件, 来源筛选SQL, 客户来源筛选项, 来源未填, 触点前缀, 切我分出去的去掉, 触点显示名 } from "@/lib/enterprise/customer-source-filter";
+import { 认来源筛选, 来源筛选条件, 来源筛选SQL, 客户来源筛选项, 来源未填, 触点前缀, 切我分出去的去掉, 触点显示名 } from "@/lib/biz-core/customer-source-filter";
 import { 拆导出渠道 } from "@/app/(app)/customers/export-table";
-import { 渠道触点们 } from "@/lib/enterprise/touchpoint";
+import { 渠道触点们 } from "@/lib/biz-core/touchpoint";
 
 describe("客户来源筛选取值", () => {
   it("认三种值；空的、只写了前缀的当没筛", () => {

@@ -23,9 +23,9 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 管理指定不限of, type 组织 } from "@/lib/project-core/org-core";
 import { 能转让客户 } from "@/lib/biz-core/permissions";
 import { 客户在市场手里 } from "./market-transfer";
-import { 按区域分配of } from "./customer-region";
+import { 按区域分配of } from "@/lib/biz-core/customer-region";
 import { 挡分配方式 } from "@/lib/biz-core/dict";
-import { 分配方式认名 } from "./assign-five-db";
+import { 分配方式认名 } from "@/lib/biz-core/assign-five-db";
 import { 指定问题 } from "./assign-eta";
 
 const 暂不分配 = "暂不分配";

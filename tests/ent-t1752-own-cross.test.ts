@@ -17,7 +17,7 @@ import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 看得到的项目 } from "@/lib/enterprise/cross-line-transfer";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
 const 人们: [string, string, 线 | null, string | null][] = [

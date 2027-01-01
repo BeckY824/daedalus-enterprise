@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 改客户挡 } from "@/lib/enterprise/follow-perm";
-import { 公海里的 } from "@/lib/enterprise/wa-need-phone-text";
+import { 公海里的 } from "@/lib/biz-core/wa-need-phone-text";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
 import { 可选项 } from "@/lib/biz-core/dict";

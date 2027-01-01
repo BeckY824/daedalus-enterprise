@@ -1,6 +1,6 @@
 /** 离职交接发起前查撞车（offboard-handover.ts 三个发起入口在事务里调） */
 import type { Prisma } from "@/generated/prisma";
-import { 待确认, 离职范围of, 离职盖住的客户, 离职盖住的项目, 是分线行, 分线记 } from "./handover-db";
+import { 待确认, 离职范围of, 离职盖住的客户, 离职盖住的项目, 是分线行, 分线记 } from "@/lib/biz-core/handover-db";
 
 export type 待确认行 = { id: string; way: string | null; counts: string | null; toUserId: string; customerIds: string; projectIds: string };
 

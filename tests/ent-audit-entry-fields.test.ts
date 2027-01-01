@@ -35,7 +35,7 @@ import { 读回收站号键 } from "@/lib/enterprise-import/dedup";
 import { 读本地索引 } from "@/lib/enterprise-import/report";
 import type { 原始记录, 映射 } from "@/lib/enterprise-import/types";
 import { 规整地址 } from "@/lib/biz-core/customer-v2";
-import { 客户区域of, 电话定线, 默认分配方向 } from "@/lib/enterprise/customer-region";
+import { 客户区域of, 电话定线, 默认分配方向 } from "@/lib/biz-core/customer-region";
 import { 客户号们, 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 读必填数据 } from "@/lib/project/db";
 import { 有效沟通还差 } from "@/lib/biz-core/required";

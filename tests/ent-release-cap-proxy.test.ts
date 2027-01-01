@@ -20,7 +20,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
 import { 放回项目公海, 项目放回额度预告 } from "@/app/(app)/projects/actions";
-import { 待审批话, 待审批另, 预告话, 领不回话, 项目退回说明, 线索退回后果, 领回话 } from "@/lib/enterprise/release-cap-words";
+import { 待审批话, 待审批另, 预告话, 领不回话, 项目退回说明, 线索退回后果, 领回话 } from "@/lib/biz-core/release-cap-words";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 每日上限设置键, 今日已用, 清理离开名下的待审批, 待审批的客户ids, 重计时刻们, 待我批的放回 } from "@/lib/enterprise/release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending";
 import { 权限组织 } from "@/lib/biz-core/org";

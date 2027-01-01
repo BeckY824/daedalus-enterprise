@@ -19,7 +19,7 @@ vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<object>()),
 
 import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
 import { 存态, 初始态 } from "@/packs/feishu/lib/feishu-card-flow";
-import { 关留底连接 } from "@/lib/enterprise/ai-card-trace";
+import { 关留底连接 } from "@/lib/biz-core/ai-card-trace";
 import type { Proposal } from "@/lib/agent/proposals";
 
 const 现在 = 1_700_020_000_000;

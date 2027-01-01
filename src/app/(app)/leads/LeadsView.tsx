@@ -30,7 +30,7 @@ import { useFormGuard } from "@/lib/form-guard";
 import { 转化会带上 } from "@/lib/lead-convert";
 import { 自动分配线索, type 自动分配结果 } from "./assign-actions";
 import { AssignLeadModal, AssignedOutButton, useBatchAutoAssign } from "./AssignLead";
-import ConvertProjectModal from "./ConvertProjectModal"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import ConvertProjectModal from "./ConvertProjectModal"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { useNewProjectFlow } from "../projects/NewProjectFlow";
 import type { 向导跟进 } from "@/lib/project/wizard";
 import { 公海线索先领取话 } from "@/lib/project-core/pool-rules";

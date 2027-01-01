@@ -4,7 +4,7 @@
  *   node scripts/credit-code-issue.mjs --db <库文件路径> --points <点数> --days <有效天数> [--count <张数，默认 1>]
  *
  * - 码是随机的（16 位，去掉 0/O/1/I，4-4-4-4 分组），明文只在标准输出打印这一次，库里只写 sha256；丢了只能作废重发
- * - 哈希写法和 src/lib/enterprise/credit.ts 的 码哈希 一样：去空格、横线、转大写，sha256 十六进制（tests/ent-credit-code.test.ts 钉着两边一致）
+ * - 哈希写法和 src/lib/biz-core/credit.ts 的 码哈希 一样：去空格、横线、转大写，sha256 十六进制（tests/ent-credit-code.test.ts 钉着两边一致）
  * - 先在一个事务里全写完再打印，写失败一张都不打印；--db 指向的文件不存在就拒绝（不凭空建库）
  * 退出码：0 成功；2 用法不对
  */

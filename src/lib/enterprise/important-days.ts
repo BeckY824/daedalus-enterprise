@@ -15,7 +15,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
-import { 过了早间提醒时刻 } from "./morning-notice-time";
+import { 过了早间提醒时刻 } from "@/lib/biz-core/morning-notice-time";
 import { notify } from "./notify";
 import { 今天的事, 生日月日们, 认月日, 规整设置, 重要日子key, 重要日子已发key, 重要日子水位key } from "./important-days-core";
 

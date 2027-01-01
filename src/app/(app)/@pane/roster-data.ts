@@ -24,7 +24,7 @@ import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 客户显名 } from "@/lib/biz-core/customer-title";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
-import { 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
+import { 被遮的沟通们 } from "@/lib/biz-core/market-view-db";
 import { 别线沟通给看, 收起话 } from "@/lib/biz-core/pool-line-scope";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
 import type { ProjectRosterData } from "@/components/ProjectRoster";

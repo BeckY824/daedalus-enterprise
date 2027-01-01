@@ -15,7 +15,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 二期起键, 整词起键, 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
-import { 落AI复核, 复核一条, type AI结论 } from "@/lib/enterprise/ai-judge";
+import { 落AI复核, 复核一条, type AI结论 } from "@/lib/biz-core/ai-judge";
 import { 短句起键 } from "@/lib/biz-core/short-judge-keys";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 沟通标记们, 标记字段 } from "@/lib/enterprise/follow-marks";

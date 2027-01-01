@@ -1,8 +1,8 @@
 /** 带卡号的确认按库里的记号认（从 apply.ts 搬出；不带 "use server"，只给 applyProposal 调） */
 import type { requireUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
-import { 卡写记号, 卡摘要, 读卡记号, 补卡撤销, 排队办, 认卡号 } from "@/lib/enterprise/ai-card-once";
-import { 记确认 } from "@/lib/enterprise/ai-card-trace";
+import { 卡写记号, 卡摘要, 读卡记号, 补卡撤销, 排队办, 认卡号 } from "@/lib/biz-core/ai-card-once";
+import { 记确认 } from "@/lib/biz-core/ai-card-trace";
 import { 认段料, 重记话 } from "@/lib/enterprise/chat-segment";
 import { 已记下, 没写成 } from "@/lib/enterprise/ai-card-seen";
 import { 服务端零散口 } from "@/packs/misc-server-steps";

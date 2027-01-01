@@ -22,7 +22,7 @@ import { deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { undoProposal } from "@/app/(app)/dashboard/apply";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
-import { 带出下一步, 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
+import { 带出下一步, 删沟通带走下一步 } from "@/lib/biz-core/follow-next-step";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
 import { 明细文字 } from "@/lib/audit-detail";
 import { 照数 } from "@/lib/enterprise/reminders-db";

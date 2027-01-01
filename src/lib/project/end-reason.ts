@@ -1,10 +1,10 @@
-import { 要附件佐证 } from "@/lib/enterprise/invalid-attach-gate";
+import { 要附件佐证 } from "@/lib/biz-core/invalid-attach-gate";
 import { 选的原因 } from "@/lib/biz-core/dict";
 import { 收原因, 收手写, type 手写结束原因 } from "@/lib/enterprise/reason-write";
 import { 手填原因缺话 } from "@/lib/biz-core/reason-text";
-import { 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 无效说明前缀 } from "@/lib/enterprise/reason-class";
-import { 带止 } from "@/lib/enterprise/reason-class-read";
+import { 带止 } from "@/lib/biz-core/reason-class-read";
 
 /**
  * 判无效（dt.invalid，P-界面-42）：前端交「无效原因」（字典 invalid 里点选的一项，或「其他：xxx」），服务端照公海标无效同一个 选的原因("invalid") 核

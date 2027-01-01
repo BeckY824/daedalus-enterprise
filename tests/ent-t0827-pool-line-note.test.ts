@@ -16,8 +16,8 @@ vi.mock("@/lib/llm", () => ({
   },
   chatTextStream: async (_m: unknown, _o: unknown, token: (t: string) => void) => { for (const ch of model.answer) token(ch); return model.answer; },
 }));
-vi.mock("@/lib/enterprise/pool-line-gate", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/pool-line-gate")>();
+vi.mock("@/lib/biz-core/pool-line-gate", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/pool-line-gate")>();
   return { ...m, 开AI口: async (x: Parameters<typeof m.开AI口>[0]) => ({ ...(await m.开AI口(x)), 收着: 口子.收着 }) };
 });
 

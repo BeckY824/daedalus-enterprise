@@ -1,6 +1,6 @@
 import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
 import { 核手填原因 } from "@/lib/biz-core/reason-text";
-import { 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 
 /**
  * 删客户的原因（T-1025，开关 delete-request 开着才核）：字数同填写框，而且必须是人这一轮自己说的话，AI 编的理由不算。

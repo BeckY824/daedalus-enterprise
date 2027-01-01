@@ -6,7 +6,7 @@ import { 查一条操作 } from "@/lib/pack-write/notice";
 import { 读项目 as 读项目表, 读沟通原文 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 指纹, 退一笔 } from "@/lib/enterprise/follow-next-step";
+import { 指纹, 退一笔 } from "@/lib/biz-core/follow-next-step";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { recordAudit } from "@/lib/audit";
 import { 空值符 } from "@/lib/empty-value";

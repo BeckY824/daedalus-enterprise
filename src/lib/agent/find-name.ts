@@ -24,7 +24,7 @@ import { 号键SQL } from "@/lib/phone-dedupe";
 import { 按市管仅, 池内SQL, 池外SQL } from "@/lib/search-pool-sql";
 import { 渠道启用 } from "@/lib/biz-core/channel-main-core";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
-import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 主联系人号码选, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
 import { 公海脱敏, 公海名打码, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 公海打码文字, 名字数字串 } from "@/lib/pool-phone-mask";
 import { 别线公海只给名, 别线公海客户条件, 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";

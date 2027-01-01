@@ -7,7 +7,7 @@ import { fork, spawn } from "node:child_process";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 入账, 冻结, 结算, 退回, 余额, 超时退回, 对账, 单笔上限 } from "@/lib/enterprise/credit";
+import { 入账, 冻结, 结算, 退回, 余额, 超时退回, 对账, 单笔上限 } from "@/lib/biz-core/credit";
 import { 库忙错误 } from "@/lib/check-then-write";
 
 const 记账 = { 点数只记账: true };

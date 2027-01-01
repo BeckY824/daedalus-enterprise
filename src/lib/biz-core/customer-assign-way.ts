@@ -11,13 +11,13 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分段写 } from "@/lib/sql-chunk";
-import { 归一分配落库 } from "./assign-five-db";
+import { 归一分配落库 } from "@/lib/biz-core/assign-five-db";
 import { 客户分配叫法, 客户分配序号 } from "@/lib/biz-core/dict";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
 import { 是销售角色 } from "@/lib/biz-core/assign-line";
-import { 历史里的公海捞取叫法, 记分配方式历史, type 事由 } from "./pool-way";
+import { 历史里的公海捞取叫法, 记分配方式历史, type 事由 } from "@/lib/biz-core/pool-way";
 
 type 库 = Pick<Prisma.TransactionClient, "customer" | "entDictItem">;
 /** 带上就在同一笔事务里把「原值 → 公海捞取」记一条历史（1215A-07，pool-way.ts）；没带（老调用）只改值 */

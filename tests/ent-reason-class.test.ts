@@ -23,7 +23,7 @@ import { 忘掉跨请求记住的 } from "@/lib/request-memo";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 重复线索id } from "@/lib/enterprise/cust-status-auto-db";
+import { 重复线索id } from "@/lib/biz-core/cust-status-auto-db";
 import { chatMessagesJSON } from "@/lib/llm";
 import { 遮原文们 } from "@/lib/enterprise/reason-mask";
 import { 归原因, 钟上归原因, 请归原因, 记原因待归, 设归类调度, 占用毫秒, type 归类判官 } from "@/lib/enterprise/reason-class-run";

@@ -10,7 +10,7 @@ import { getBusiness } from "@/lib/business";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 异议待手工退回 } from "./objection-core";
+import { 异议待手工退回 } from "@/lib/biz-core/objection-core";
 import { 未建条们, 待补建标 } from "@/lib/biz-core/unbuilt-record";
 import type { 消息现况 } from "./notice-live";
 import type { 现况条 } from "./notice-live-ship";
@@ -40,7 +40,7 @@ async function 还没交(id: string): Promise<"有" | "等确认" | "没了" | n
     项目开 ? prisma.project.findMany({ where: { ownerId: id, ...项目不在公海, result: null }, select: { id: true, ownerId: true, customerId: true } }) : [],
   ]));
   if (!客户.length && !项目.length) return "没了";
-  const { 离职交接中的客户, 离职交接中的项目 } = await import("./handover-db");
+  const { 离职交接中的客户, 离职交接中的项目 } = await import("@/lib/biz-core/handover-db");
   const [客, 项] = await 看全部(() => Promise.all([离职交接中的客户(客户), 离职交接中的项目(项目)]));
   return 客户.some((c) => !客.has(c.id)) || 项目.some((p) => !项.has(p.id)) ? "有" : "等确认";
 }

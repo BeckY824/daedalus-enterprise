@@ -17,7 +17,7 @@ import { 分配带走的同事项目 } from "@/lib/enterprise/carry-over-db";
 import { 按客户打过码, 名字打码器 } from "@/lib/biz-core/name-mask";
 import type { 转走项目预览 } from "@/lib/carry-over";
 import { 是项目线, type 项目线 } from "@/lib/biz-core/assign-line";
-import { 区域线of, 按区域分配of, 电话定线 } from "@/lib/enterprise/customer-region";
+import { 区域线of, 按区域分配of, 电话定线 } from "@/lib/biz-core/customer-region";
 import { 客户号们 } from "@/lib/enterprise/assign-direction-db";
 import type { 线 } from "@/lib/biz-core/lead-assign";
 

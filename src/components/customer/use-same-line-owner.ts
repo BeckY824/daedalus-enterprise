@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { 本方向能选, 清空负责人话 } from "@/lib/enterprise/designate-options";
-import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
+import type { 指定候选表 } from "@/lib/biz-core/assign-direction-pick-core";
 import { 取业务线成员 } from "@/app/(app)/customers/form-data-action";
 import { useRawLineLock } from "@/components/use-line-lock";
 

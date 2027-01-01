@@ -18,7 +18,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import type { 同事待分配条 } from "./notice-sources";
-import { 合并异议类, 事of, 对象叫, 异议可提, 异议已撤销, 异议待裁定, 异议理由上限, 异议截止, 异议期天数, 算裁定人, type 裁定人结果 } from "./objection-core";
+import { 合并异议类, 事of, 对象叫, 异议可提, 异议已撤销, 异议待裁定, 异议理由上限, 异议截止, 异议期天数, 算裁定人, type 裁定人结果 } from "@/lib/biz-core/objection-core";
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 单已合并 } from "@/lib/biz-core/merge-kinds";

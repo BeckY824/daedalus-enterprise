@@ -23,7 +23,7 @@ import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 取新老单时刻 } from "@/packs/finance/lib/board/order-age-db";
 import { 是老单 } from "@/packs/finance/lib/board/order-age";
 import { 彻底删除, 清过期 } from "@/lib/enterprise/soft-delete";
-import { 不能彻底删话, 进了批次话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 不能彻底删话, 进了批次话 } from "@/lib/biz-core/confirmed-payment-guard";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 只读: 人, 生产: 人, 项目id = "", 客户id = "";

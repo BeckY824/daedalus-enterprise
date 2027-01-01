@@ -23,7 +23,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
 import { 算市场, 新客户分配可选, 是项目线, type 项目线 } from "@/lib/biz-core/assign-line";
 import { 是分配方式序号 } from "@/lib/biz-core/dict";
-import { 按区域分配of, 认分配方向, type 分配方向 } from "@/lib/enterprise/customer-region";
+import { 按区域分配of, 认分配方向, type 分配方向 } from "@/lib/biz-core/customer-region";
 import { 客户默认分配方向, 本人线of } from "@/lib/enterprise/assign-direction-db";
 import type { 线 } from "@/lib/biz-core/lead-assign";
 import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
@@ -32,7 +32,7 @@ import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node
 import { 转项目 } from "@/lib/enterprise/carry-over-db";
 import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
 import { 写前核上限 } from "@/lib/project-core/db";
-import { 项目变了 } from "@/lib/enterprise/assign-write";
+import { 项目变了 } from "@/lib/biz-core/assign-write";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 定分配方式, 建好再分, type 定好的分配 } from "./after-create-assign";
 

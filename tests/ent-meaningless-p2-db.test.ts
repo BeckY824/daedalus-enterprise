@@ -367,7 +367,7 @@ describe("E-564 起 5 个入口都标「未计入」；待定表（迁移 199）
   /** 四个入口各建一条沟通，回 [入口名, 沟通 id] */
   async function 四条() {
     const { 向导接着建, 只建客户接着建 } = await import("@/lib/project/wizard");
-    const { 清历史隐藏标记 } = await import("@/lib/enterprise/history-hide");
+    const { 清历史隐藏标记 } = await import("@/lib/biz-core/history-hide");
     const { 线索建项目 } = await import("@/lib/project/from-lead");
     const { 查重领取记沟通 } = await import("@/lib/enterprise/dedupe-claim");
     const 出: [string, string][] = [];

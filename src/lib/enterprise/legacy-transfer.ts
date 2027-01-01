@@ -41,7 +41,7 @@ import { 项目合并单们, 已并入拦话 } from "@/lib/biz-core/project-merg
 import { 交接挡住的 } from "./tri-state-db";
 import { 客户在公海不能改回话 } from "@/lib/project-core/pool-rules";
 import { 划转办结 } from "@/lib/enterprise/notice-settle";
-import { 读附言, 附言尾 } from "./reject-reason";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
 
 export const 划转审核页 = "/pool/approvals";
 export const 理由上限 = 200;

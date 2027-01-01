@@ -7,7 +7,7 @@
  * 只按名字问的（按名字列）有没有对上别线项目都不补：名字本来就会列，不是没算进来。
  * 出错、出卡、只读被拒、没答成由 runAgent 按程序状态判，不看答案的字；模型自己写的拒答才看 是拒答。
  */
-import { 别线项目不算说明 } from "../enterprise/pool-line-gate";
+import { 别线项目不算说明 } from "@/lib/biz-core/pool-line-gate";
 import { 客户按名条件 } from "@/lib/biz-core/customer-title";
 
 export const 别线公海没算句 = "别的业务线在公海的项目没有算进来。";

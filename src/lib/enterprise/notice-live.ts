@@ -19,7 +19,7 @@ import { 各人待认领数 } from "@/lib/project-core/pending-claim-db";
 import { 已回复的, 回复提醒时刻, 回复提前分钟 } from "./reply-notice";
 import { 分堆, 认在等的, 回执窗毫秒, 申请动作, 驳回动作 } from "./restore-request";
 import { 状态 as 划转状态 } from "./legacy-transfer";
-import { 异议待裁定, 异议待手工退回 } from "./objection-core";
+import { 异议待裁定, 异议待手工退回 } from "@/lib/biz-core/objection-core";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 在职负责人或上级, 是系统管理员of } from "@/lib/project-core/org-core";
 import { 能处理 } from "./share-confirm-who";

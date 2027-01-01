@@ -7,8 +7,8 @@ import { prisma } from "@/lib/prisma";
 const 开 = vi.hoisted(() => ({ v: true }));
 vi.mock("@/lib/capability", async (orig) => ({ ...(await orig<typeof import("@/lib/capability")>()), 新功能开着: () => 开.v }));
 
-import { 记原卡, 记忽略, 记确认, 逐格比, 关留底连接 } from "@/lib/enterprise/ai-card-trace";
-import { 卡写记号, 带卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 记原卡, 记忽略, 记确认, 逐格比, 关留底连接 } from "@/lib/biz-core/ai-card-trace";
+import { 卡写记号, 带卡记号 } from "@/lib/biz-core/ai-card-once";
 import { resetDb } from "./reset";
 import { 按卡号认 } from "@/app/(app)/dashboard/apply-by-card";
 

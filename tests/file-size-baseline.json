@@ -61,7 +61,7 @@
   "src/lib/enterprise/unified-pool-db.ts": 890,
   "src/lib/llm.ts": 690,
   "src/lib/project-core/org-rules.ts": 622,
-  "src/lib/project/blocker.ts": 810,
+  "src/lib/biz-core/blocker.ts": 810,
   "src/lib/project/db.ts": 2245,
   "src/lib/project/list.ts": 1322,
   "src/lib/research/run.ts": 919,

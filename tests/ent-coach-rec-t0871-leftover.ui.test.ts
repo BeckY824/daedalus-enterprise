@@ -41,7 +41,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
-import { 可选原因们 } from "@/lib/project/blocker";
+import { 可选原因们 } from "@/lib/biz-core/blocker";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读全局样式 } from "./css-read";
 

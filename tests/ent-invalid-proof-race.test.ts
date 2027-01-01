@@ -7,8 +7,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const 钩 = vi.hoisted(() => ({ 核完: null as null | (() => Promise<void>) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
-vi.mock("@/lib/enterprise/invalid-attach-gate", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/invalid-attach-gate")>();
+vi.mock("@/lib/biz-core/invalid-attach-gate", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/invalid-attach-gate")>();
   return { ...m, 核无效原因附件: async (...a: Parameters<typeof m.核无效原因附件>) => { const r = await m.核无效原因附件(...a); if (钩.核完) await 钩.核完(); return r; } };
 });
 
@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 企业字典 } from "@/lib/biz-core/dict";
-import { 需附件的无效原因, 凭证无效话 } from "@/lib/enterprise/invalid-attach-gate";
+import { 需附件的无效原因, 凭证无效话 } from "@/lib/biz-core/invalid-attach-gate";
 import { 销售初判 } from "@/lib/project/lead-verify";
 
 type 人 = { id: string; role: string; name: string };

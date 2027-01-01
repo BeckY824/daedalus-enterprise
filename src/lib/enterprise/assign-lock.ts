@@ -5,7 +5,7 @@
  * 值没变（点开又存回原值）不算改，不锁。新建客户时选的值不算「改」，不锁。
  * 返回要并进 update 的 data 里的片段（和分配方式同一条语句写，不另发一句、不多顶一次 updatedAt）。
  */
-import { 人工锁定 } from "./assign-derive";
+import { 人工锁定 } from "@/lib/biz-core/assign-derive";
 
 const 规整 = (v: unknown) => (v == null ? "" : String(v).trim());
 

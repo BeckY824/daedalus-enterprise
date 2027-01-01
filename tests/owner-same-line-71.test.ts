@@ -25,7 +25,7 @@ import { 设新建限角色 } from "@/app/(app)/settings/create-roles-actions";
 import { setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 角色不能新建话 } from "@/lib/biz-core/permissions";
-import { 新建别线话, 改成别线话, 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
+import { 新建别线话, 改成别线话, 留自己名下话 } from "@/lib/biz-core/owner-same-line-core";
 
 afterAll(() => prisma.$disconnect());
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });

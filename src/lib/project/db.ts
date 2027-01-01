@@ -2,13 +2,13 @@
  * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project-core/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
-import { 读答复 } from "@/lib/enterprise/reject-reason";
-import { 记卡记号 } from "@/lib/enterprise/ai-card-once"; import { 记时转走话 } from "@/lib/enterprise/own-project-follow";
+import { 读答复 } from "@/lib/biz-core/reject-reason";
+import { 记卡记号 } from "@/lib/biz-core/ai-card-once"; import { 记时转走话 } from "@/lib/biz-core/own-project-follow";
 import { 退回解锁拦 } from "./node-back-gate";
-import { 项目沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import type { 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; 
+import { 项目沟通闸 } from "@/lib/biz-core/follow-contact-gate"; import type { 缺联系人 } from "@/lib/biz-core/follow-contact-gate-words"; import { 打码不能存话 } from "@/lib/biz-core/pool-mask-restore"; 
 import { 改节点计时 } from "./step-timing";
 import { 带交接痕于 } from "@/lib/biz-core/offboard-trace";
-import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 不能彻底删话 } from "@/lib/biz-core/confirmed-payment-guard";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟通项目已结束话, 沟通不是组员话, 售后只在交付结清话 } from "@/lib/biz-core/follow-needs-project";
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "@/lib/project-core/follow-needs-project-text";
@@ -21,8 +21,8 @@ import { prisma, defaultClient } from "../prisma";
 import { 分段查 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
 import { 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
-import { 改成别线问题 } from "./../enterprise/owner-same-line";
-import { 写确认线, 接线已变 } from "./../enterprise/cross-line-confirm";
+import { 改成别线问题 } from "@/lib/biz-core/owner-same-line";
+import { 写确认线, 接线已变 } from "@/lib/biz-core/cross-line-confirm";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题, 项目冷却问题们 } from "@/lib/biz-core/return-cooldown-db";
 import { type 看到值 } from "@/lib/project-core/edit-seen"; import { 分出看到的, 换回公海打码, 撞车不写 } from "./edit-seen-write";
@@ -46,7 +46,7 @@ import { 落主渠道, 项目来源不能改 } from "./main-channel-fill";
 import { 是主渠道入口, 渠道启用 } from "@/lib/biz-core/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, type 组织 } from "@/lib/biz-core/org";
-import { 占额度们, 每日上限, 通知待审批, 额度话, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending"; import { 归谁of, type 归谁 } from "@/lib/enterprise/release-cap-words";
+import { 占额度们, 每日上限, 通知待审批, 额度话, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending"; import { 归谁of, type 归谁 } from "@/lib/biz-core/release-cap-words";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release"; import { 备单条判断, 记退回判断, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";
 import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date";
 import { 能转让项目, 能放回公海 as 能放回公海判, 是系统管理员, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
@@ -57,7 +57,7 @@ import { 核直接删, 直接删门槛, 直接删登记, 通知申请作废, typ
 import { 收原因, 请归原因, 登放回原因, 登结束原因, 带手写标, type 已审原因, type 手写结束原因 } from "@/lib/enterprise/reason-write";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 公海客户放回人们 } from "@/lib/biz-core/owner-log-db";
-import { 规则开着 } from "@/lib/biz-core/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
+import { 规则开着 } from "@/lib/biz-core/rules"; import { 挡缺手机号 } from "@/lib/biz-core/wa-need-phone";
 import { 挡改设置 } from "@/lib/biz-core/edit-perm";
 import { 标导入未沟通放回 } from "@/lib/biz-core/import-history-read";
 import { 选的原因, 认跟进方式, 已签收物流状态, 运输中物流状态, type 已签收认法结果 } from "@/lib/biz-core/dict";
@@ -80,14 +80,14 @@ import { 改项目节点 } from "./node-write";
 import { 记推记号 } from "@/lib/project-core/follow-push-mark";
 import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话, 客户在公海不能改回话 } from "@/lib/project-core/pool-rules";
 import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带超上限 } from "@/lib/enterprise/pool-link";
-import { 移交中的项目, 项目移交中话 } from "@/lib/enterprise/handover-db";
+import { 移交中的项目, 项目移交中话 } from "@/lib/biz-core/handover-db";
 import { 字段权限of, 改不了的话, 项目列字段 } from "@/lib/biz-core/field-perm";
 import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, type 项目级别和地址, type 项目成交钱 } from "./profile-rules";
-import { 读状态选项 } from "@/lib/enterprise/status-dict-read";
+import { 读状态选项 } from "@/lib/biz-core/status-dict-read";
 import { 状态可存 } from "@/lib/biz-core/status-dict";
 import { 备货状态们, 项目新字段改成, 备货单号改成, 运输中要单号, type 项目新字段, type 备货单号 } from "@/lib/biz-core/proj-fields";
-import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
-import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
+import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公海重算 } from "@/lib/biz-core/cust-status-auto-db";
+import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/biz-core/cust-status-undo";
 import { notify } from "@/lib/enterprise/notify";
 import { 项目口 } from "@/packs/project-steps";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
@@ -97,7 +97,7 @@ import { 历史负责人 } from "@/lib/project-core/pool-owner";
 import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/biz-core/self-reminders";
 import { 卡点随项目换人 } from "@/lib/biz-core/blocker-move";
 import { 移出组员接手理由 } from "@/lib/biz-core/blocker-owner";
-import { 项目有未裁定异议, 等确认的分错线, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
+import { 项目有未裁定异议, 等确认的分错线, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/biz-core/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "@/lib/biz-core/carry-tasks";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
@@ -106,8 +106,8 @@ import { 改写合同列 } from "./contracts-db";
 import { 订单预计金额只读话 } from "@/lib/project-core/settle-words";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "@/lib/project-core/time-fields";
-import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
-import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
+import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
+import { 点评后有进展 } from "@/lib/biz-core/review-progress-notice";
 import { 回收通知收件人, type 回收收件人查 } from "./reclaim-recipients";
 import { 隐藏潜客培育不能进, 项目不能删提示, 能进公海的阶段, 整批或不做, 将回收提醒跟着换人, 入组申请状态, 入组申请有效天, 申请已过期, 原下一步备注, type 谁 } from "@/lib/project-core/db";
 import { 超上限, 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
@@ -640,9 +640,9 @@ async function 在职(tx: Prisma.TransactionClient, userId: string) {
  * 别拿打开页面时的旧值把别人刚改的盖回去，也不会因为顺手带了只能看的金额被字段权限拦
  */
 export type 编辑项目改动 = Partial<向导项目> & { contactId?: string | null; expectedDealAt?: string | null; projTag?: string | null; logisticsStatus?: string | null } & Partial<Record<keyof 项目级别和地址, string | null>>
-  & Partial<{ [K in keyof 项目成交钱]: 项目成交钱[K] }> & Partial<项目新字段> & Partial<备货单号> & { 看到的?: 看到值; 确认?: import("./../enterprise/cross-line-confirm").线确认[] };
+  & Partial<{ [K in keyof 项目成交钱]: 项目成交钱[K] }> & Partial<项目新字段> & Partial<备货单号> & { 看到的?: 看到值; 确认?: import("@/lib/biz-core/cross-line-confirm").线确认[] };
 /** 选.只核（T-1777，只由服务端传）：本人移交项目前把闸全走一遍，不写库；不是本人要移交的直接拒 */
-export async function 改项目(me: 谁, projectId: string, patch: 编辑项目改动, 选?: { 只核?: boolean }): Promise<结果 & { 要审核?: { 线: import("./../enterprise/cross-line-confirm").线确认[] }; 变了?: string[]; 自动推到?: string[]; 原约?: string; 撞?: { 键: string[]; 现: 看到值; 在公海: boolean } }> {
+export async function 改项目(me: 谁, projectId: string, patch: 编辑项目改动, 选?: { 只核?: boolean }): Promise<结果 & { 要审核?: { 线: import("@/lib/biz-core/cross-line-confirm").线确认[] }; 变了?: string[]; 自动推到?: string[]; 原约?: string; 撞?: { 键: string[]; 现: 看到值; 在公海: boolean } }> {
   const 备 = await 备改项目(me, projectId, patch, 选);
   if (!备.ok) return 备;
   const 结果 = await 备.不加限定(() => 查完再写(备.写)).catch(接线已变);
@@ -772,7 +772,7 @@ export async function 备改项目(me: 谁, projectId: string, patch: 编辑项�
     if (变了.includes("ownerId") && 待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
     if (变了.includes("ownerId") && !能转) return { ok: false as const, error: "只有负责人本人、直属上级、条线总管理或系统管理员能转让这个项目" };
     if (变了.some((k) => k !== "ownerId" && !(录入人改回复 && (回复键们 as readonly string[]).includes(k))) && !能改) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, me.id, "只能转让负责人，项目内容只有负责人能改") };
-    let 确认线: import("./../enterprise/cross-line-confirm").线确认[] = [];
+    let 确认线: import("@/lib/biz-core/cross-line-confirm").线确认[] = [];
     // T-1777：本人转自己负责的项目不当场换，核完回「要审核」由调用方挂移交单；哪个入口调进来都一样
     const 移交口 = 好.ownerId !== p.ownerId && 有规矩("项目") ? await import("./handover") : null;
     const 本人移交 = !选?.确认移交 && !!移交口?.本人要移交(org, me.id, p);

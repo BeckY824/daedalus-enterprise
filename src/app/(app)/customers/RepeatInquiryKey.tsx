@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { Button, Input, Modal, Select, Spin } from "antd";
 import ChannelPicker from "@/components/ChannelPicker";
 import DatePicker from "@/components/BusinessDatePicker";
-import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { useBusiness } from "@/lib/business-client";
 import { 跟进类型们 } from "@/lib/constants";
 import { 外贸精简 } from "@/lib/business-config";
@@ -29,7 +29,7 @@ import { 认带进来的, 号哈希, type 带进来的渠道 } from "@/component
 import { 出口C说明 } from "@/components/customer/dedupe-claim-shared";
 export { 出口C说明 };
 import { WhyOff } from "@/components/SchemeC";
-import { 重复咨询补号话 } from "@/lib/enterprise/wa-need-phone-text";
+import { 重复咨询补号话 } from "@/lib/biz-core/wa-need-phone-text";
 
 const 时间格式 = "YYYY-MM-DD HH:mm";
 const 满宽 = { width: "100%" } as const;

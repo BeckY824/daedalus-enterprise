@@ -44,7 +44,7 @@ import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
 import { 查重领取记沟通 } from "@/lib/enterprise/dedupe-claim";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 改项目 } from "@/lib/project/db";
-import { 记成进程提示 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 记成进程提示 } from "@/lib/biz-core/follow-contact-gate-words";
 
 const 负责人 = "cb_owner", 别人 = "cb_other";
 let 客户: string, 序 = 0;

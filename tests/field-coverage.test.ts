@@ -488,7 +488,7 @@ const 派生: Record<string, Record<string, string>> = {
     judgedById: "谁裁定的（B 段），系统打上",
   },
   /*
-    企业版点数账本（P2-L1 阶段 2，迁移 20261205150000-ent-credit）：「账」，只能走 lib/enterprise/credit.ts 的入账 / 冻结 / 结算 / 退回，没有直接改某一格的入口。
+    企业版点数账本（P2-L1 阶段 2，迁移 20261205150000-ent-credit）：「账」，只能走 lib/biz-core/credit.ts 的入账 / 冻结 / 结算 / 退回，没有直接改某一格的入口。
   */
   EntCreditAccount: {
     balance: "企业池余额，只有入账、冻结、结算、退回四个动作用条件 UPDATE 改",
@@ -1122,7 +1122,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "分配方式「人工锁定」标记（迁移 20261213200000，1213A-B3）：有人在页面上手动改分配方式时系统写（assign-lock.ts），「跟项目推」的重算跳过它；存量由 scripts/ent-assign-lock-backfill.ts 另写",
     },
     assignWay: {
-      写入方: ["src/lib/enterprise/customer-assign-way.ts", "src/lib/enterprise-import/clean.ts"],
+      写入方: ["src/lib/biz-core/customer-assign-way.ts", "src/lib/enterprise-import/clean.ts"],
       说明: "客户分配（怎么到销售手上）：分配 / 领取 / 市场转销售时系统按字典「客户分配」当时的叫法写（customer-assign-way.ts）；导入时按「分配方式」一列写（clean.ts）；表单上也能手改",
     },
     channelOwnerId: {
@@ -1165,7 +1165,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       仓库外: "历史已放回的不补标，除非跑 导入未沟通放回标回填（默认不跑，要 CRM_POOL_TAG_BACKFILL=1 并先向客户报数和名单）",
     },
     historyHideAt: {
-      写入方: ["src/lib/enterprise/history-hide.ts"],
+      写入方: ["src/lib/biz-core/history-hide.ts"],
       说明: "历史导入隐藏标记（迁移 20261203000000，客户 E-679）：服务方批量写入的时刻，公海页默认据此隐藏「全项目都没人动过」的客户；代码里只有 清历史隐藏标记 一处会清（写沟通、删 / 撤销 / 合并 / 软删重算的入口都调它，tests/history-hide-guard.test.ts 守着），没有编辑入口",
       仓库外: "标记由服务方的一次性写入脚本（e62k-write，客户目录里）写，仓库里的代码不写；不进团队同步（企业版不同步）",
     },

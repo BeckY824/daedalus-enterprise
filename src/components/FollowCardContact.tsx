@@ -3,7 +3,7 @@
 /** AI 提议卡（首页、X³ 代记）上的一行（T-0727）：确认前写明会记成哪种；认不出联系人的就地点一个，或记为项目进程 */
 import { useEffect, useState } from "react";
 import FollowContactAsk, { useContactAsk } from "./FollowContactAsk";
-import { 进程记法话, 请设主联系人话, 选不了联系人话, type 进程附带 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 进程记法话, 请设主联系人话, 选不了联系人话, type 进程附带 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
 import { 不算提交 } from "@/lib/stale-submit";
 

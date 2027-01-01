@@ -17,7 +17,7 @@ import { 客户额外条目们 } from "./extra-filters";
 import { 取编号条件 } from "./extra-filter-sql";
 import { 解析额外筛选, 写额外筛选, 额外筛选条件 } from "@/lib/extra-filters";
 import { 分配方式字典全部名 } from "@/lib/biz-core/dict";
-import { 主联系人号码选, 主联系人姓名, 主联系人联系方式, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 主联系人号码选, 主联系人姓名, 主联系人联系方式, 客户电话 } from "@/lib/biz-core/primary-contact-phone";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 将回公海条件 } from "./recycle-within";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
@@ -31,7 +31,7 @@ import { 客户范围条件 } from "@/lib/enterprise/customer-scope-where";
 
 import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
-import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-source-filter";
+import { 来源筛选条件, 来源筛选SQL } from "@/lib/biz-core/customer-source-filter";
 
 /**
  * 客户列表的查询条件、取哪些字段、怎么变成一行——列表页和「导出」共用这一份（2026-10-02 排查）。

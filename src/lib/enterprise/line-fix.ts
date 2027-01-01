@@ -19,19 +19,19 @@ import type { 组织 } from "@/lib/project-core/org-core";
 import { 是系统管理员, 只读角色, 只看的人, type 谁 } from "@/lib/biz-core/permissions";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 核手填原因 } from "@/lib/biz-core/reason-text";
-import { 读原因门槛 } from "./reason-text-db";
+import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 人工待补种类, 是补发来的 } from "@/lib/biz-core/invalid-makeup";
 import { 转客户给销售 } from "./market-transfer";
-import { 客户有未裁定异议 } from "./objection-guard";
-import { 交接中的客户 } from "./handover-db";
+import { 客户有未裁定异议 } from "@/lib/biz-core/objection-guard";
+import { 交接中的客户 } from "@/lib/biz-core/handover-db";
 import { 待审批的客户ids } from "./release-cap";
 import { 删除申请状态 } from "./delete-request-core";
 import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { notify } from "./notify";
 import { 挑不到原因 } from "@/lib/biz-core/await-assign-core"; // 去掉「可以手动指派」「或者手动分」：等确认时别处也分不了
 import { 分错线办结 } from "./notice-settle";
-import { 读附言, 附言尾 } from "./reject-reason";
-import { 分错线状态 as 状态, 分错线页, 分错线开着, 另一条线 } from "./line-fix-core";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
+import { 分错线状态 as 状态, 分错线页, 分错线开着, 另一条线 } from "@/lib/biz-core/line-fix-core";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 在夜里 } from "@/lib/biz-core/quiet-hours";
 

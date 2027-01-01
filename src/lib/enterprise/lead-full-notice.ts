@@ -20,7 +20,7 @@ import { notify } from "./notify";
 import { 记或发, 列项, type 汇总种 } from "./digest-round";
 import { 规则开着 } from "@/lib/biz-core/rules";
 import { 挑不到原因, 待分配链接 } from "@/lib/biz-core/await-assign-core";
-import { 待分配范围 } from "./await-assign-scope";
+import { 待分配范围 } from "@/lib/biz-core/await-assign-scope";
 
 export type 提醒原因 = "满额" | "待分配";
 

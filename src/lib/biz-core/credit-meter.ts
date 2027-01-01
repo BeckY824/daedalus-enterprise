@@ -24,9 +24,9 @@
  * 点数换算（每功能几点、1 点多少 token）12-05 才定价，这里先占位：1 点 = 1000 token（每点token），向上取整、至少 1 点。
  */
 import { 读授权, type 授权, type 授权状态 } from "@/lib/license";
-import { 冻结, 结算, 退回, 超时退回, 单笔上限, 今日已用点数, 本月已用点数, 余额, 请求号已有冻结 } from "./credit";
-import { 取月上限 } from "./credit-cap";
-import { 在用量里 } from "../ai-call-log";
+import { 冻结, 结算, 退回, 超时退回, 单笔上限, 今日已用点数, 本月已用点数, 余额, 请求号已有冻结 } from "@/lib/biz-core/credit";
+import { 取月上限 } from "@/lib/biz-core/credit-cap";
+import { 在用量里 } from "@/lib/ai-call-log";
 import { 当前计量, 在计量里, 是超时错, 取实测用量, type 计量上下文 } from "@/lib/credit-meter-ctx";
 
 export { 当前计量 } from "@/lib/credit-meter-ctx";

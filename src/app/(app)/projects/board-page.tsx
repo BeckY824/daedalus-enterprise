@@ -17,7 +17,7 @@ import { 看板口 } from "@/packs/board-steps";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 数没填签约两类 } from "@/lib/project/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
 import { 读批次, 批次参数, 批次条件 } from "@/lib/project-core/import-batch";
-import { 读统计起算日, 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 读统计起算日, 统计起算条件 } from "@/lib/biz-core/stats-start";
 import ProjectsView from "./ProjectsViewLazy";
 import { 改项目下一步时间 } from "./actions";
 import { 项目页筛选 } from "./page-query";

@@ -34,7 +34,7 @@ import { 取简报材料 } from "./brief-load";
 import { 视图外部拒 } from "@/lib/biz-core/view-as";
 import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 备注打码, 名字打码器 } from "@/lib/biz-core/name-mask";
-import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/biz-core/credit-meter";
 import { 留草稿 } from "@/lib/enterprise/ai-draft-keep";
 
 /**

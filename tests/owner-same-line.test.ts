@@ -2,7 +2,7 @@
  * 不允许跨业务线当负责人（1212A-70，E-1245-回 01 选 A）：各写入口 同线过、跨线拒、暂不分配过、存量保存过；确认那一刻线已变的拒并通知发起人。
  * 公海领取本件不拦。数据全是编的，不依赖真实今天。
  */
-import { 缺确认话 } from "@/lib/enterprise/cross-line-confirm";
+import { 缺确认话 } from "@/lib/biz-core/cross-line-confirm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "ADMIN", title: "", avatar: null as string | null } }));
@@ -20,9 +20,9 @@ import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
-import { 待确认 } from "@/lib/enterprise/handover-db";
-import { 客户跨线问题, 项目跨线问题, 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
-import { 同线话, 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
+import { 待确认 } from "@/lib/biz-core/handover-db";
+import { 客户跨线问题, 项目跨线问题, 交接跨线问题 } from "@/lib/biz-core/owner-same-line";
+import { 同线话, 对象的线, 只留同线 } from "@/lib/biz-core/owner-same-line-core";
 import { 新建跨线问题 } from "@/lib/enterprise/owner-same-line-new";
 import type { 组织 } from "@/lib/project-core/org-core";
 

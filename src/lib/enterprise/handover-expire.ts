@@ -22,16 +22,16 @@ import { 交接客户名 } from "./handover-names";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 读组织于 } from "@/lib/biz-core/org";
 import { 审核人们 } from "./handover-review";
-import { 待审核, 已作废, 在路上条件, 读ids } from "./handover-db";
+import { 待审核, 已作废, 在路上条件, 读ids } from "@/lib/biz-core/handover-db";
 
-import { 移交作废天数 } from "./handover-expire-days";
-import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "./handover-object";
+import { 移交作废天数 } from "@/lib/biz-core/handover-expire-days";
+import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "@/lib/biz-core/handover-object";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 待我接手链接, 待我审核链接 } from "./handover-link";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 在夜里 } from "@/lib/biz-core/quiet-hours";
 
-export { 移交作废天数, 移交作废说法 } from "./handover-expire-days";
+export { 移交作废天数, 移交作废说法 } from "@/lib/biz-core/handover-expire-days";
 const 一天毫秒 = 24 * 60 * 60_000;
 
 export function 移交作废键(handoverId: string): string {

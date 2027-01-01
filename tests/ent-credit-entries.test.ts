@@ -7,8 +7,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 余额, 对账 } from "@/lib/enterprise/credit";
-import { 计量调用, 取预估点数, 默认预估点数, 点数配置键, 清授权缓存, type 计量入口名 } from "@/lib/enterprise/credit-meter";
+import { 余额, 对账 } from "@/lib/biz-core/credit";
+import { 计量调用, 取预估点数, 默认预估点数, 点数配置键, 清授权缓存, type 计量入口名 } from "@/lib/biz-core/credit-meter";
 import { setSetting } from "@/lib/settings";
 import type { 授权状态 } from "@/lib/license";
 
@@ -100,7 +100,7 @@ describe("点数基准走配置，读不到用默认", () => {
     vi.resetModules();
     vi.doMock("@/lib/settings", () => ({ getSetting: async () => { throw new Error("库忙"); } }));
     try {
-      const m = await import("@/lib/enterprise/credit-meter");
+      const m = await import("@/lib/biz-core/credit-meter");
       expect(await m.取预估点数("ai-ask")).toBe(1);
       expect(await m.取预估点数("ai-research")).toBe(10);
     } finally {

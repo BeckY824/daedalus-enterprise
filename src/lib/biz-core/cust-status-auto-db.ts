@@ -18,8 +18,8 @@ import { 看全部 } from "@/lib/team-scope";
 import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 有规矩 } from "@/lib/house-rules";
-import { 有效类别们 } from "./reason-class-read";
-import { 算客户状态, 只剩仅记录用, 客户状态id, type 算状态的项目 } from "./cust-status-auto";
+import { 有效类别们 } from "@/lib/biz-core/reason-class-read";
+import { 算客户状态, 只剩仅记录用, 客户状态id, type 算状态的项目 } from "@/lib/biz-core/cust-status-auto";
 
 type 库 = Prisma.TransactionClient;
 type 读库 = Pick<Prisma.TransactionClient, "entDictItem" | "entLeadVerify" | "entReasonClass">;

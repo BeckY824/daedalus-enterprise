@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, Input, Select, Typography } from "antd";
 import { 交接人工指定 } from "./actions";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import type { 线确认 } from "@/lib/biz-core/cross-line-confirm";
 import HandoverCrossLine, { useCrossAsk, type 交接预看函数, type 跨线单 } from "./HandoverCrossLine";
 import { WhyOff } from "@/components/SchemeC";
 import { 选接手人话 } from "@/lib/disabled-why";

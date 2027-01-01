@@ -1,6 +1,6 @@
 /** 导入换负责人的两道拦（从 apply.ts 搬出）：转让异议待裁定、现负责人的移交没了结。再导入、定冲突、恢复共用 */
 import type { Prisma } from "@/generated/prisma";
-import { 客户有未裁定异议, 项目有未裁定异议 } from "../enterprise/objection-guard";
+import { 客户有未裁定异议, 项目有未裁定异议 } from "@/lib/biz-core/objection-guard";
 import { 名下挂着移交 } from "../enterprise/transfer-recheck";
 import { 是项目 } from "./project-target";
 import type { 实体 } from "./types";

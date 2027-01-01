@@ -14,7 +14,7 @@ import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { recordAiUse } from "@/lib/ai-usage";
 import { recordAudit } from "@/lib/audit";
 import { chatJSON } from "@/lib/llm";
-import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/biz-core/credit-meter";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 金额遮角色 } from "@/lib/project/amount-mask";
 import { 抹金额 } from "@/lib/ai-card-money";

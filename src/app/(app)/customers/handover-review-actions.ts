@@ -1,10 +1,10 @@
 "use server";
 
 /** 企业版移交审核（T-1752）：审核通过、审核驳回两个动作（从 handover-actions.ts 拆出） */
-import { 读附言, 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 审核人们 } from "@/lib/enterprise/handover-review";
-import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "@/lib/enterprise/handover-object";
+import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "@/lib/biz-core/handover-object";
 import { 客户冷却问题, 项目冷却问题 } from "@/lib/biz-core/return-cooldown-db";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -18,7 +18,7 @@ import { 旧单跨线, 旧单要确认话, 线变过话 } from "@/lib/enterprise
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
-import { 待审核, 读ids } from "@/lib/enterprise/handover-db";
+import { 待审核, 读ids } from "@/lib/biz-core/handover-db";
 import { 确认超上限尾 } from "@/lib/enterprise/offboard-handover";
 import { 公海分不给话 } from "@/lib/biz-core/permissions";
 import { 交接通知 } from "@/lib/enterprise/notice-sources"; import { 交接客户名 } from "@/lib/enterprise/handover-names";

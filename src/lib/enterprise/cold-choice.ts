@@ -25,7 +25,7 @@ import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 权限组织, 读组织 } from "@/lib/biz-core/org";
 import { 只看换话 } from "@/lib/biz-core/permissions";
 import { 正在切换视图, 视图只读错误 } from "@/lib/biz-core/view-as";
-import { 项目跨线问题 } from "./owner-same-line";
+import { 项目跨线问题 } from "@/lib/biz-core/owner-same-line";
 import { 催办线, 本人在职 } from "@/lib/biz-core/tri-state-people";
 import { 读驻场暂缓, 客户在暂缓, 现在暂缓中们 } from "./tri-state-onsite";
 import { 离职交接中的 } from "./tri-state-db";

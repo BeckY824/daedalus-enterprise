@@ -5,8 +5,8 @@
  * 不依赖 handover-filter.ts 的 整理筛选 是否保留这一项：这里自己从传入的原始对象里取。
  */
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 对象的线, 批分两次交话, type 线行, type 线名 } from "./owner-same-line-core";
-import { 区域线of } from "./customer-region";
+import { 对象的线, 批分两次交话, type 线行, type 线名 } from "@/lib/biz-core/owner-same-line-core";
+import { 区域线of } from "@/lib/biz-core/customer-region";
 import type { 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 整理筛选, 筛选了, type 交接筛选 } from "./handover-filter";
 

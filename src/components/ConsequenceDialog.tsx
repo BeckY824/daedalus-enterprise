@@ -28,7 +28,7 @@ import ReasonWrite, { 填写缺话, type 填写设定 } from "@/components/Reaso
 import { 规整手填原因 } from "@/lib/biz-core/reason-text";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
-import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
+import { 凭证无效话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-texts";
 import InvalidProofUpload, { 丢弃凭证, useBoxGen, type 已传凭证 } from "@/components/InvalidProofUpload";
 
 export type 后果条 = {

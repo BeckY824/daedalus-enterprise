@@ -4,7 +4,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
-import { 缺手机号话 } from "@/lib/enterprise/wa-need-phone-text";
+import { 缺手机号话 } from "@/lib/biz-core/wa-need-phone-text";
 
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "actions", setup(b) {

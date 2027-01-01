@@ -4,7 +4,7 @@
 import type { 问到的 } from "@/lib/pack-slots";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import type { AI口 } from "@/lib/enterprise/pool-line-gate";
+import type { AI口 } from "@/lib/biz-core/pool-line-gate";
 import { 仅创建人条件 } from "@/lib/project/list";
 import { 露客户条件 } from "@/lib/project-core/list";
 import { 公海名字例外 } from "@/lib/search-keyword";
@@ -29,7 +29,7 @@ const 最多项目 = 30;
 export async function 去项目二字(规格: 查询规格, userId: string): Promise<查询规格> {
   const 要改 = (路径: string, c: 条件) => 是项目名(路径, c) && /.{2}项目$/.test(String(c.值));
   if (!各关联(规格).some((关) => 关.条件.some((c) => 要改(关.路径, c)))) return 规格;
-  const { 开AI口 } = await import("@/lib/enterprise/pool-line-gate");
+  const { 开AI口 } = await import("@/lib/biz-core/pool-line-gate");
   const 口 = await 开AI口(userId);
   const 换 = async (关: NonNullable<查询规格["关联"]>) => ({ ...关, 条件: await Promise.all(关.条件.map(async (c) =>
     要改(关.路径, c) && !(await prisma.project.count({ where: 口.项目({ name: { contains: String(c.值) } }) }))
@@ -44,7 +44,7 @@ export async function 换着认(规格: 查询规格, userId: string, b: Busines
   const 可换 = (路径: string, c: 条件) => (路径 === 项 && c.字段 === "名称" || 路径 === 客 && c.字段 === "姓名") && c.运算 === "包含" && typeof c.值 === "string" && !!c.值.trim();
   const 们 = 各关联(规格).flatMap((关) => 关.条件.filter((c) => 可换(关.路径, c)).map((c) => ({ 路径: 关.路径, 值: String(c.值) })));
   if (!们.length) return undefined;
-  const { 开AI口 } = await import("@/lib/enterprise/pool-line-gate");
+  const { 开AI口 } = await import("@/lib/biz-core/pool-line-gate");
   const 口 = await 开AI口(userId), 露客户 = await 露客户条件({ id: userId });
   const 对得上 = async (路径: string, 值: string) => {
     const { 关, 映射 } = await 按名(路径, 值, 露客户, b);

@@ -49,8 +49,8 @@ vi.mock("@/lib/biz-core/holding-cap", async (原) => {
   };
   return { ...m, 持有上限起点: 起点 };
 });
-vi.mock("@/lib/enterprise/handover-db", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/handover-db")>();
+vi.mock("@/lib/biz-core/handover-db", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/handover-db")>();
   const 查: typeof m.交接中的客户 = async (...a) => {
     if (钩.交接前) { const f = 钩.交接前; 钩.交接前 = null; await f(); }
     return m.交接中的客户(...a);

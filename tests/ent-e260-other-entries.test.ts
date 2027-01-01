@@ -35,7 +35,7 @@ import { buildProposal } from "@/lib/agent/proposals";
 import { saveCustomer, checkDuplicate } from "@/app/(app)/customers/actions";
 import { 软删客户, 软删一条, 恢复 } from "@/lib/enterprise/soft-delete";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
-import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 详情背调电话 } from "@/lib/biz-core/primary-contact-phone";
 import { 新建客户并存背调 } from "@/lib/research/actions";
 import { 设客户背调 } from "@/lib/research/ent-switch";
 import { 初始状态 } from "@/lib/research/state";

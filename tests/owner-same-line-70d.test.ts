@@ -28,9 +28,9 @@ import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 离职带走一批客户 } from "@/lib/project/offboard-move";
 import { 交接挡, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
-import { 批两线问题, 批客户线数 } from "@/lib/enterprise/owner-same-line";
+import { 批两线问题, 批客户线数 } from "@/lib/biz-core/owner-same-line";
 import { 客户随线索 } from "@/lib/enterprise/reply-overdue";
-import { 同线话, 对象的线, 批分两次交话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
+import { 同线话, 对象的线, 批分两次交话, 标签相反话 } from "@/lib/biz-core/owner-same-line-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统: 人, 市场: 人, 内甲: 人, 内乙: 人, 外丙: 人, 离职: 人;
@@ -116,7 +116,7 @@ describe("2 离职交客户：别线项目不带走", () => {
   it("留下的别线项目能单独交给那条线的人（交一个项目的跨线判：外贸的人接得了、内贸的人不行）", async () => {
     const c = await 客户(离职.id, "内贸");
     const 外 = await 项目(c, 离职.id, "外贸");
-    const { 项目跨线问题 } = await import("@/lib/enterprise/owner-same-line");
+    const { 项目跨线问题 } = await import("@/lib/biz-core/owner-same-line");
     expect(await 项目跨线问题(外丙.id, [外])).toBeNull();
     expect(await 项目跨线问题(内乙.id, [外])).not.toBeNull();
   });
@@ -245,7 +245,7 @@ describe("四 没设线的口径（各入口共用同一判定）", () => {
     expect(对象的线({ bizLine: "暂不分配", ownerId: 无线.id }, org)).toBeNull();
     expect(对象的线({ bizLine: null, ownerId: null, 在公海: true, 公海前负责人们: [] }, org)).toBeNull();
     const c = await 客户(内甲.id, "内贸");
-    const { 客户跨线问题 } = await import("@/lib/enterprise/owner-same-line");
+    const { 客户跨线问题 } = await import("@/lib/biz-core/owner-same-line");
     expect(await 客户跨线问题(无线.id, [c])).toContain("先给他设好业务线");
   });
 });

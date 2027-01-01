@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 兑换充值码, 码哈希, 余额, 对账 } from "@/lib/enterprise/credit";
+import { 兑换充值码, 码哈希, 余额, 对账 } from "@/lib/biz-core/credit";
 import { 签发, 码哈希 as 脚本码哈希, 生成码 } from "../scripts/credit-code-issue.mjs";
 
 const 日 = 86400_000;

@@ -4,7 +4,7 @@ import { 读人员, 读项目 } from "@/lib/pack-read";
 import { requireUser } from "@/lib/auth";
 import ChannelsView from "@/packs/channels/ui/ChannelsView";
 import { listChannelFunnel } from "@/packs/channels/ui/actions";
-import { 读统计起算日 } from "@/lib/enterprise/stats-start";
+import { 读统计起算日 } from "@/lib/biz-core/stats-start";
 import { 负责人候选 } from "@/lib/owners";
 import { 有规矩 } from "@/lib/house-rules";
 import { 可选项, 字典定义 } from "@/lib/biz-core/dict";

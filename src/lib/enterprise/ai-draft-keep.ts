@@ -1,7 +1,7 @@
 /** 首页对话流之外麦麦拟的稿（T-1830）：补上卡号、记原卡，确认和忽略走卡上现成的路 */
 import { 新功能开着 } from "@/lib/capability";
-import { 发卡号 } from "./ai-card-once";
-import { 出卡留底功能键, 记原卡, 记确认 } from "./ai-card-trace";
+import { 发卡号 } from "@/lib/biz-core/ai-card-once";
+import { 出卡留底功能键, 记原卡, 记确认 } from "@/lib/biz-core/ai-card-trace";
 import { getCurrentUser } from "@/lib/auth";
 
 /** 开关关着、切换视图、没记上：原样还回去，卡一字不动 */

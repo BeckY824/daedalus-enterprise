@@ -1,9 +1,9 @@
 "use client";
 
-import { 理由上限, 缺无效理由话 } from "@/lib/enterprise/reject-reason";
+import { 理由上限, 缺无效理由话 } from "@/lib/biz-core/reject-reason";
 import { 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
 import { 看别人时收 } from "@/components/ViewAsContext";
-import { 线索退回后果 } from "@/lib/enterprise/release-cap-words";
+import { 线索退回后果 } from "@/lib/biz-core/release-cap-words";
 import { 步叫法 } from "@/lib/project-core/lead-verify-words";
 import { useState } from "react";
 import { Button, Input, Modal, Tag, Timeline } from "antd";
@@ -28,7 +28,7 @@ import ReasonClass from "@/components/ReasonClass";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import type { 类别现状 } from "@/lib/enterprise/reason-class-edit";
 import InvalidProofUpload, { 丢弃凭证, useBoxGen, type 已传凭证 } from "@/components/InvalidProofUpload";
-import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
+import { 凭证无效话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-texts";
 import InlineConfirm from "@/components/InlineConfirm";
 
 

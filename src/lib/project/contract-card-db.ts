@@ -2,13 +2,13 @@
  * 项目详情「合同」卡取数（金额第二刀 H 单，服务端）：只在 多合同开着 时由 load.ts 调，关着不调、不多查一句。
  * 看不到金额的人（遮角色 / 金额遮 / 创建人只读视图）= null，整块不给；没有合同行又不能写的人也不给（没东西可看）。
  */
-import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
-import { 对象的线 } from "@/lib/enterprise/owner-same-line-core";
+import { 对象的线 } from "@/lib/biz-core/owner-same-line-core";
 import { 合同识别开着 } from "./contract-ocr-switch";
 import { 能看合同, 能写合同, type 合同操作人, type 合同项目 } from "./contracts-db";
 import { 合同卡变更of } from "./contract-card-change";

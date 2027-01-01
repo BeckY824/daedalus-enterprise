@@ -30,7 +30,7 @@ import { 拦下, 合并事务选项, 并发失败话, 刚被改过话, type 合�
 import { 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 import { 申请到期, 到期了, 到期话, 等待工作日 } from "./merge-request"; import { 还没到期条件 } from "@/lib/biz-core/merge-expiry";
 import { 跨并通知 } from "./project-merge-request-notice";
-import { 读附言 } from "./reject-reason";
+import { 读附言 } from "@/lib/biz-core/reject-reason";
 import { 管理员暂停接收问题 } from "./receive-pause";
 import { 拦的原因, 撤回过的跨并对, 撤回过不能直接并话, 读项目, 现在交给, 执行项目合并, 读快照, 比四项, 四项, 变动话, type 快照, type 变动项, type 项目快照, type 跨并信息, type 项目行, type 项目合并完 } from "./project-merge";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";

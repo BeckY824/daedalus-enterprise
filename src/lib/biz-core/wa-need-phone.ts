@@ -13,11 +13,11 @@ import { 方式对类型 } from "@/lib/follow-method";
 import { 是占位号 } from "@/lib/placeholder-phone";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目业务线, type 项目线 } from "@/lib/biz-core/assign-line";
-import { 有电话 } from "./contact-guard";
+import { 有电话 } from "@/lib/biz-core/contact-guard";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 号算数, 只差加号 } from "./phone-counts";
+import { 号算数, 只差加号 } from "@/lib/biz-core/phone-counts";
 import { 规则开着 } from "@/lib/biz-core/rules";
-import { 缺手机号话, 号没写加号话, type 缺手机号回 } from "./wa-need-phone-text";
+import { 缺手机号话, 号没写加号话, type 缺手机号回 } from "@/lib/biz-core/wa-need-phone-text";
 
 export { 缺手机号话, 号算数 };
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { 去补手机号 } from "@/actions/follow-method-actions";
-import { 公海里的, 公海补号话, 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import { 公海里的, 公海补号话, 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 
 export type 缺号给的 = { 话: string | null | undefined; customerId?: string | null; projectId?: string | null; /** 不用问去处、直接写这句（建档：号就在同一张表里填；领公海客户：领到才能补） */ 补法?: string };
 

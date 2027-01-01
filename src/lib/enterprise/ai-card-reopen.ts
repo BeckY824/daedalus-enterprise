@@ -4,7 +4,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 带卡记 } from "@/lib/ai-card-refs";
-import { 认卡号, type 记下的卡 } from "./ai-card-once";
+import { 认卡号, type 记下的卡 } from "@/lib/biz-core/ai-card-once";
 import { 记的还在, 项目在我名下, 记过改了话 } from "./ai-card-after";
 
 /** 话 = 写成过、后来删了并了进公海了（和再点时同一句），不带链接 */

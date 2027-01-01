@@ -4,7 +4,7 @@
  * 客户按 交接的线 分；项目、待办、计划跟客户走；判不出线的客户、线索、渠道、主渠道归「其余」那一笔。
  * 别人客户上的项目判得出线的归那条线，待办、计划跟项目；判不出的才归「其余」。
  */
-import { 两边都做 } from "./owner-same-line-core";
+import { 两边都做 } from "@/lib/biz-core/owner-same-line-core";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { getBusiness } from "@/lib/business";
@@ -14,7 +14,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 停用分拣, type 停用分拣结果 } from "@/lib/offboard-db";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 离职前了结旧转让, 旧转让作废通知, type 了结掉的 } from "@/lib/enterprise/offboard-void";
-import { 待确认, 分线全部, 读ids, 离职范围of, 是分线行, 离职盖住的客户, 离职盖住的项目, 离职段, 分线记 } from "@/lib/enterprise/handover-db";
+import { 待确认, 分线全部, 读ids, 离职范围of, 是分线行, 离职盖住的客户, 离职盖住的项目, 离职段, 分线记 } from "@/lib/biz-core/handover-db";
 import { 项目属线条件 } from "@/lib/biz-core/line-viewer";
 import { 分线在等话 } from "@/lib/enterprise/handover-clash";
 import { 交接的线, 客户交接行 } from "@/lib/enterprise/handover-line-filter";

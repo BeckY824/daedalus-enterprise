@@ -1,8 +1,8 @@
 "use server";
 
-import { type 缺联系人, 缺联系人of } from "@/lib/enterprise/follow-contact-gate-words"; import { 名字号打码 } from "@/lib/name-phone";
-import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
-import { 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
+import { type 缺联系人, 缺联系人of } from "@/lib/biz-core/follow-contact-gate-words"; import { 名字号打码 } from "@/lib/name-phone";
+import { 客户跨线问题 } from "@/lib/biz-core/owner-same-line";
+import { 换成本人话 } from "@/lib/biz-core/owner-same-line-core";
 import { scheduleValue } from "@/lib/schedule-date";
 import { 读现值, 字段名, 显示值 } from "@/lib/agent/current-values";
 import { 备注认回, 接备注, 认不回话 } from "@/lib/agent/remark-append";
@@ -24,7 +24,7 @@ import { 落计划卡, 计划时间转下一步, type 下一步撤记 } from "@/
 import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
 import { 短沟通话of, 未计入of } from "@/lib/biz-core/tri-state-quota";
 import { saveLead } from "../leads/actions";
-import { 卡写记号, 画像卡撤了, 删卡记号, 第二笔, 状态记录, 本次卡号, 留痕带号, 撤键, 认卡号 } from "@/lib/enterprise/ai-card-once";
+import { 卡写记号, 画像卡撤了, 删卡记号, 第二笔, 状态记录, 本次卡号, 留痕带号, 撤键, 认卡号 } from "@/lib/biz-core/ai-card-once";
 import { 改期结果, 下一步样, 确认过的卡, 卡记多久, 记下确认过, 凭据对应卡, 凭据键, 放掉凭据, 查看直达 } from "@/lib/enterprise/ai-card-seen";
 import { 建档向导 } from "../projects/actions";
 import { 给客户建项目, type 给客户建项目输入 } from "../customers/[id]/project-actions";
@@ -37,7 +37,7 @@ import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 有规矩 } from "@/lib/house-rules";
 import { 卡片刚记的能撤, 卡片撤销放行, 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 是业务线 } from "@/lib/biz-core/assign-line";
-import { 记沟通卡的项目, 客户卡转走话, 沟通卡没认上话, 自己项目上我记的, 撤不了的话, 凭据带签, 撤销转走话 } from "@/lib/enterprise/own-project-follow";
+import { 记沟通卡的项目, 客户卡转走话, 沟通卡没认上话, 自己项目上我记的, 撤不了的话, 凭据带签, 撤销转走话 } from "@/lib/biz-core/own-project-follow";
 import { 要下一步时间, 联系人地址上限 } from "@/lib/project/wizard";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
@@ -110,7 +110,7 @@ export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /*
   /** 粘贴直写第二步自动补进项目画像的（E-1084）：每项旧文 → 新文；可撤 = 操作记录里能逐项退回（带推进的退不了） */
   /** 原话对不上、没自动填的项：卡上单独一行，链到项目画像 */
   没填?: { 话: string; 项目: string };
-  自动填入?: { 项目: string; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 可撤: boolean; 撤销?: 撤销凭据 } } | { ok: false; error: string; /** 这一段聊天记过了（T-1674）：卡上问要不要再记一次 */ 记过?: boolean; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 公海去?: string; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; /** add_followup 没联系人被总闸拦下（T-0727） */ 缺联系人?: import("@/lib/enterprise/follow-contact-gate-words").缺联系人; /** add_plan 改期对不上：没写，卡换上这份新标记再确认一次（T-1373） */ 改下一步?: import("@/lib/agent/plan-to-project").改下一步标记; 同款?: import("@/lib/project-core/payment-dup-type").同款回款 };
+  自动填入?: { 项目: string; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 可撤: boolean; 撤销?: 撤销凭据 } } | { ok: false; error: string; /** 这一段聊天记过了（T-1674）：卡上问要不要再记一次 */ 记过?: boolean; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 公海去?: string; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; /** add_followup 没联系人被总闸拦下（T-0727） */ 缺联系人?: import("@/lib/biz-core/follow-contact-gate-words").缺联系人; /** add_plan 改期对不上：没写，卡换上这份新标记再确认一次（T-1373） */ 改下一步?: import("@/lib/agent/plan-to-project").改下一步标记; 同款?: import("@/lib/project-core/payment-dup-type").同款回款 };
 
 /**
  * 确认一张 AI 建议卡，把它真的写进去。

@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import { 带卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 带卡记号 } from "@/lib/biz-core/ai-card-once";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";

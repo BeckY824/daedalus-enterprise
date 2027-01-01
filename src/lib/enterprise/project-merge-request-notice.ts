@@ -10,7 +10,7 @@
  * 做这件事的人自己不收；系统判的（到期扫、执行时拦下）谁 = null。链接都落到合并申请页的「项目合并」那一节（#xmerge），确认人在那里点确认 / 拒绝。
  * 提交以后调，从不抛：通知不能连累已经做成的确认 / 拒绝。
  */
-import { 附言尾 } from "./reject-reason";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
 import type { PrismaClient } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";

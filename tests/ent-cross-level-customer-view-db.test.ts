@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 被遮项目们 } from "@/lib/enterprise/market-view-db";
+import { 被遮项目们 } from "@/lib/biz-core/market-view-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, o: { managerId?: string } = {}): Promise<人> => {

@@ -1,9 +1,9 @@
 /**
- * 分配方向（11-18 用户：市场分配时内贸 / 外贸可改，默认按「区域 → 电话 → 本人事业部」）：纯函数（lib/enterprise/customer-region.ts）。
+ * 分配方向（11-18 用户：市场分配时内贸 / 外贸可改，默认按「区域 → 电话 → 本人事业部」）：纯函数（lib/biz-core/customer-region.ts）。
  * 服务端（建档向导、AI 新线索卡、客户转让）见 ent-assign-use / ent-ai-lead-assign / ent-cust-transfer-auto；界面见各自 .ui 测试
  */
 import { describe, it, expect } from "vitest";
-import { 默认分配方向, 电话定线, 认分配方向, 认交来的方向, 方向来源说明, 方向分配理由, 本人事业部, 区域未填提示 } from "@/lib/enterprise/customer-region";
+import { 默认分配方向, 电话定线, 认分配方向, 认交来的方向, 方向来源说明, 方向分配理由, 本人事业部, 区域未填提示 } from "@/lib/biz-core/customer-region";
 import { 建组织 } from "@/lib/project-core/org-core";
 
 describe("电话定线", () => {

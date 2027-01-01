@@ -14,7 +14,7 @@ vi.mock("antd", async (原) => ({ ...(await 原<typeof import("antd")>()), Toolt
 
 import ChannelDash from "@/packs/channels/ui/ChannelDash";
 import { 算看板底数, 算看板, type 看板项目, type 看板渠道 } from "@/packs/channels/lib/channel-dash";
-import { 起算后的判定 } from "@/lib/enterprise/market-judge-core";
+import { 起算后的判定 } from "@/lib/biz-core/market-judge-core";
 
 const H = 3_600_000;
 const 今 = new Date(2_000_000_000_000);

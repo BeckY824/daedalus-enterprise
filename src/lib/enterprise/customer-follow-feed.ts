@@ -11,7 +11,7 @@
  * 项目 id 已经是上面滤过的，跟项目详情页「沟通」卡给的是同一批。
  */
 import { 沟通录音开着 } from "./follow-rec";
-import { 附件名公海码 } from "./pool-attach-name";
+import { 附件名公海码 } from "@/lib/biz-core/pool-attach-name";
 import { 汇总按档收 } from "./pool-line-own-talk";
 import { 读沟通底 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 挂项目的客户们 } from "./follow-feed-sql";
@@ -37,7 +37,7 @@ import { 客户名下交付结清 } from "@/lib/project-core/after-sale";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
-import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们, 市场可全看创建人们, 是市场创建全看客户, 是导入旧跟进们, 客户非导入跟进ids, 创建人们客户非导入跟进ids } from "./market-view-db";
+import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们, 市场可全看创建人们, 是市场创建全看客户, 是导入旧跟进们, 客户非导入跟进ids, 创建人们客户非导入跟进ids } from "@/lib/biz-core/market-view-db";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 
 /** 判客户看不看得到用哪个：服务端动作（翻页）现读 看得到的客户；客户页渲染传请求内缓存的 页面看得到的客户（lib/project/visible-customers.ts） */

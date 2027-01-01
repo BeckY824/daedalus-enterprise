@@ -15,8 +15,8 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
-import { 发卡号, 画像卡撤了, 删卡记号, 状态记录, 删本卡记号, 记卡记号, 卡写记号 } from "@/lib/enterprise/ai-card-once";
-import { 记原卡, 记确认, 关留底连接 } from "@/lib/enterprise/ai-card-trace";
+import { 发卡号, 画像卡撤了, 删卡记号, 状态记录, 删本卡记号, 记卡记号, 卡写记号 } from "@/lib/biz-core/ai-card-once";
+import { 记原卡, 记确认, 关留底连接 } from "@/lib/biz-core/ai-card-trace";
 
 let 客户 = "", 项目 = "";
 afterAll(() => 关留底连接());

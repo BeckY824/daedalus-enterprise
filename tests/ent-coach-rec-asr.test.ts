@@ -81,9 +81,9 @@ import { 转写一轮, 清转写内存, 大文件交法键, 读任务们, 拼全
 import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败, 上次测试键 } from "@/lib/enterprise/recording/rec-asr-settings";
 import { 通道错, 请求体上限字节, type 转写通道, type 提交输入, type 查询结果 } from "@/lib/enterprise/asr/channel";
 import { 腾讯云通道 } from "@/lib/enterprise/asr/tencent";
-import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
-import { 入账, 冻结, 结算 } from "@/lib/enterprise/credit";
-import { 改月上限 } from "@/lib/enterprise/credit-cap";
+import { 清授权缓存 } from "@/lib/biz-core/credit-meter";
+import { 入账, 冻结, 结算 } from "@/lib/biz-core/credit";
+import { 改月上限 } from "@/lib/biz-core/credit-cap";
 import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
 import { 签取文件地址 } from "@/lib/enterprise/recording/rec-sign";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";

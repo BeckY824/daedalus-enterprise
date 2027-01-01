@@ -5,7 +5,7 @@ import { Button } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 跑出原因 } from "@/lib/confirm-result";
-import { 等审核话 } from "@/lib/enterprise/project-handover-text";
+import { 等审核话 } from "@/lib/biz-core/project-handover-text";
 import { 撤回交接 } from "../handover-actions";
 
 /** 销售负责人那一格底下：发起人看得见移交还没生效，能当场撤回（T-1217） */

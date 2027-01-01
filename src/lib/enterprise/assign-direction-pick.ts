@@ -10,10 +10,10 @@
  */
 import { 读线部门, 不参与名单 } from "./assign-eta";
 import { 按部门候选, 自动可接 } from "@/lib/biz-core/assign-line";
-import { 按方向挑, 指定方向话, 新建方向不符话, type 指定候选表 } from "./assign-direction-pick-core";
-export { 按方向挑, 指定方向话, 新建方向不符话, type 指定候选表 } from "./assign-direction-pick-core";
+import { 按方向挑, 指定方向话, 新建方向不符话, type 指定候选表 } from "@/lib/biz-core/assign-direction-pick-core";
+export { 按方向挑, 指定方向话, 新建方向不符话, type 指定候选表 } from "@/lib/biz-core/assign-direction-pick-core";
 import { 自动候选人们, type 线 } from "@/lib/biz-core/lead-assign";
-import { 按区域分配of, type 分配方向 } from "./customer-region";
+import { 按区域分配of, type 分配方向 } from "@/lib/biz-core/customer-region";
 import { 客户在市场手里 } from "./market-transfer";
 import { 暂不分配项目of } from "./cust-auto-assign";
 import { 客户默认分配方向 } from "./assign-direction-db";

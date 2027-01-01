@@ -16,12 +16,12 @@ import { resetDb } from "./reset";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { beijingDay } from "@/lib/business-clock";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 早间提醒时刻, 早间提醒钟点, 过了早间提醒时刻 } from "@/lib/enterprise/morning-notice-time";
+import { 早间提醒时刻, 早间提醒钟点, 过了早间提醒时刻 } from "@/lib/biz-core/morning-notice-time";
 import { 三态提醒时刻 } from "@/lib/enterprise/tri-state-notice";
 import { 扫库发时刻, 钟上扫库检测, 扫库发水位键 } from "@/lib/enterprise/scan-notice";
 import { 扫库检测开关key } from "@/lib/enterprise/scan-query";
 import { 钟上待裁提醒, 钟上手工退回提醒, 待裁提醒水位键, 手工退回提醒水位键 } from "@/lib/enterprise/objection-remind";
-import { 提醒时刻 as 待认领提醒时刻, 待认领提醒水位key } from "@/lib/enterprise/pending-claim-remind-core";
+import { 提醒时刻 as 待认领提醒时刻, 待认领提醒水位key } from "@/lib/biz-core/pending-claim-remind-core";
 import { 写待认领提醒开关, 钟上待认领提醒, 过了提醒时刻 } from "@/lib/enterprise/pending-claim-remind";
 import { 补建批次 } from "@/lib/project-core/system-created";
 import { 注入待认领起点 } from "./helpers/pending-claim-start";
@@ -188,7 +188,7 @@ describe("文案与注释同步", () => {
   it("三类代码里不再各写一份 08:00 判断；repeat-sleep 注释同步", () => {
     expect(读("src/lib/enterprise/objection-remind.ts")).not.toContain('>= "08:00"');
     expect(读("src/lib/enterprise/scan-notice.ts")).not.toContain('"08:00"');
-    expect(读("src/lib/enterprise/pending-claim-remind-core.ts")).not.toContain("分: 0 }");
+    expect(读("src/lib/biz-core/pending-claim-remind-core.ts")).not.toContain("分: 0 }");
     expect(读("src/lib/enterprise/repeat-sleep.ts")).toContain("08:30 发提醒");
   });
 });

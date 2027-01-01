@@ -22,7 +22,7 @@ import { resetDb } from "./reset";
 import { 分配线索, 自动分配线索, 设线部门, 设自动分配参与 } from "@/app/(app)/leads/assign-actions";
 import { 不设配额key, 起算补, 挑接手人, 前面几条, 月份, 本月已分, 自动分配不参与key, type 候选人, type 分配行 } from "@/lib/biz-core/lead-assign";
 import { 估算轮到, 自动分配池, 读线部门, 指定问题, 可指定的人 } from "@/lib/enterprise/assign-eta";
-import { 本人事业部 } from "@/lib/enterprise/customer-region";
+import { 本人事业部 } from "@/lib/biz-core/customer-region";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 规则 } from "@/lib/biz-core/rules";
 

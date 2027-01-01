@@ -29,7 +29,7 @@ import { 通知里的客户名, 通知文字打码 } from "@/lib/biz-core/notice
 import { 离职交接链接 } from "./offboard-notice-link";
 import { 有效历史标记, 收三态客户, 候选客户, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db"; import { 分批, 分段查 } from "@/lib/biz-core/chunk-400";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "@/lib/biz-core/tri-state";
-import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
+import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "@/lib/biz-core/handover-db";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 读组织, type 组织 } from "@/lib/biz-core/org";
 import { 能代选了 } from "./tri-state-hold";
@@ -45,10 +45,10 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 原负责人冷却天数 } from "@/lib/biz-core/pool-cooldown";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
-import { 隔几天 } from "./pending-claim-remind-core";
+import { 隔几天 } from "@/lib/biz-core/pending-claim-remind-core";
 import { 冷项目分档, 按人写客户名, 冷项目行文字, 冷项目行排序, 新口径冷行们, 三选一行文字, 选择结果文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
-import { 早间提醒时刻, 过了早间提醒时刻 } from "./morning-notice-time";
+import { 早间提醒时刻, 过了早间提醒时刻 } from "@/lib/biz-core/morning-notice-time";
 import { 收进上限 } from "./digest-fit";
 
 /** 每日汇总（含冷项目行、交接挂起兜底）发出的北京时刻：= 早间提醒时刻（morning-notice-time.ts，E-1475 起 08:30，原 08:00；扫库、异议、待认领同一个值） */

@@ -51,7 +51,7 @@ import { 公海客户先领取话 } from "@/lib/project-core/pool-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 沟通都不能记话 } from "@/lib/biz-core/follow-needs-project";
 import { 不是这位客户项目话, 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project-core/follow-needs-project-text";
-import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
+import { 市场判定开关key } from "@/lib/biz-core/market-judge-core";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 持有数 } from "@/lib/biz-core/holding-cap";

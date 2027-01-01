@@ -16,8 +16,8 @@ vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
-vi.mock("@/lib/enterprise/assign-write", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/assign-write")>();
+vi.mock("@/lib/biz-core/assign-write", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/assign-write")>();
   return {
     ...m,
     项目变了: async (db: Parameters<typeof m.项目变了>[0], ids: readonly string[]) => {

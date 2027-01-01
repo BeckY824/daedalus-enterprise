@@ -17,7 +17,7 @@ vi.mock("@/lib/auth", () => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 认渠道触点, 渠道触点们 } from "@/lib/enterprise/touchpoint";
+import { 认渠道触点, 渠道触点们 } from "@/lib/biz-core/touchpoint";
 import { 还差, type 必填数据 } from "@/lib/biz-core/required";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { saveCustomer } from "@/app/(app)/customers/actions";

@@ -11,7 +11,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import SaveButton from "@/components/SaveButton";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { beijingDay } from "@/lib/business-clock";
-import type { 卡点卡 } from "@/lib/project/blocker";
+import type { 卡点卡 } from "@/lib/biz-core/blocker";
 import { 卡点类型们, 影响等级们, 动作叫法, 描述上限, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project-core/blocker-rules";
 import { 发布卡点Action, 认领卡点Action, 完成卡点Action, 删卡点Action } from "./blocker-actions";
 import { useFormDraft } from "@/components/FormDraft";

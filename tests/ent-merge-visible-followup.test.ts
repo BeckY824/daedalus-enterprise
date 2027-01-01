@@ -23,7 +23,7 @@ import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 import { 到卡, 退款卡落点 } from "@/lib/biz-core/proof-card";
 import { 我的通知 } from "@/lib/enterprise/notify";
-import { 市场进不了详情 } from "@/lib/enterprise/market-view-db";
+import { 市场进不了详情 } from "@/lib/biz-core/market-view-db";
 import { 读项目列表 } from "@/lib/project/list";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 改项目节点 } from "@/app/(app)/projects/actions";

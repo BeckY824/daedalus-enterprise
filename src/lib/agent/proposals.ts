@@ -315,7 +315,7 @@ import { 北京墙钟转时刻 } from "@/lib/project-core/time-fields";
 import { 收金额 } from "./take-amount"; import { 改期标记 } from "./plan-order";
 import type { 改下一步标记 } from "./plan-to-project";
 import { 沟通不在将来 } from "./follow-not-future";
-import { 线索号码行, type 线索联系方式 } from "@/lib/enterprise/lead-contact-rows";
+import { 线索号码行, type 线索联系方式 } from "@/lib/biz-core/lead-contact-rows";
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 

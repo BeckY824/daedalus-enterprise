@@ -22,12 +22,12 @@ import { 线索清单, 同批待审批 } from "./notice-named";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { getSetting } from "@/lib/settings";
 import { 申请带的判断, 认退回判断 } from "./return-judge-core";
-import { 归谁of, type 归谁 } from "./release-cap-words";
+import { 归谁of, type 归谁 } from "@/lib/biz-core/release-cap-words";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 放回办结 } from "@/lib/enterprise/notice-settle";
-import { 附言尾 } from "./reject-reason";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 提交时负责人, 行主, type 项目库, type 客户项目库, 在看全部 } from "@/lib/biz-core/release-cap-pending";
 

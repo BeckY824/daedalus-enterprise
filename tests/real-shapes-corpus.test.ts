@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { 解析判官回答, 打码, 提示词用户 } from "@/lib/enterprise/ai-judge";
+import { 解析判官回答, 打码, 提示词用户 } from "@/lib/biz-core/ai-judge";
 import { 解析DSML } from "@/lib/llm-dsml";
 import { 去裸JSON } from "@/lib/bare-json";
 import { 解析聊天记录 } from "@/lib/wechat-zip";

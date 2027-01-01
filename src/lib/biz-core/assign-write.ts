@@ -15,9 +15,9 @@ import { 分段写 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
 import { 分配方式五值名, 是客户分配项 } from "@/lib/biz-core/dict";
 import { 五种分配方式, 是五值 } from "@/lib/biz-core/assign-five";
-import { 还补的客户分配 } from "./customer-assign-way";
+import { 还补的客户分配 } from "@/lib/biz-core/customer-assign-way";
 import { 看全部 } from "@/lib/team-scope";
-import { 推导客户分配, 读并推导, 读锁定名表, 原名锁定名表, type 推导变动 } from "./assign-derive";
+import { 推导客户分配, 读并推导, 读锁定名表, 原名锁定名表, type 推导变动 } from "@/lib/biz-core/assign-derive";
 
 type 库 = Pick<Prisma.TransactionClient, "customer" | "project" | "entDictItem">;
 type 写库 = Pick<Prisma.TransactionClient, "customer" | "project" | "entDictItem">;

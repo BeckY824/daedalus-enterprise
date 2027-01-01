@@ -20,7 +20,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 记推过, 记放行时已过 } from "@/packs/finance/lib/board/shipment-push";
 import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 启用时间键, 读低价办法, 两道拦怎么拦, 设低价办法, 设两道拦 } from "@/packs/finance/lib/board/settings";
-import { 不能彻底删话, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 不能彻底删话, 有已确认回款话 } from "@/lib/biz-core/confirmed-payment-guard";
 
 const 库文件 = () => process.env.DATABASE_URL!.replace(/^file:/, "");
 const 临时 = mkdtempSync(path.join(tmpdir(), "T-1056-"));

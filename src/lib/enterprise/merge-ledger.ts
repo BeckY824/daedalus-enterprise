@@ -27,7 +27,7 @@ import { recordAudit } from "@/lib/audit";
 import { 是日期, 创建时间段 } from "@/lib/custom-date-range";
 import type { 合并人 } from "./customer-merge";
 
-import { 异议期天数, 撤合并结案记号 } from "./objection-core";
+import { 异议期天数, 撤合并结案记号 } from "@/lib/biz-core/objection-core";
 
 type 库 = Pick<PrismaClient, "entCustomerMerge" | "user" | "customer"> & Partial<Pick<PrismaClient, "entProjectMergeRequest" | "entTransferObjection">>;
 type 结果<T> = ({ ok: true } & T) | { ok: false; error: string };

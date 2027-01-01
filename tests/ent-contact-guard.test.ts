@@ -1,5 +1,5 @@
 /**
- * 企业版联系人「号码保护」（10-31）：只展示的小标签，判定是纯函数（lib/enterprise/contact-guard.ts）
+ * 企业版联系人「号码保护」（10-31）：只展示的小标签，判定是纯函数（lib/biz-core/contact-guard.ts）
  *
  * 钉的是：
  *   - 有电话：改版后的号码行里有手机或座机（值不空），或老的 phone 格不空；只有邮箱、微信不算
@@ -7,7 +7,7 @@
  *   - 公海里的客户即使还记着原负责人也算「已关闭」
  */
 import { describe, it, expect } from "vitest";
-import { 有电话, 号码保护of } from "@/lib/enterprise/contact-guard";
+import { 有电话, 号码保护of } from "@/lib/biz-core/contact-guard";
 
 describe("有电话", () => {
   it("号码行里有手机或座机才算；值是空白不算", () => {

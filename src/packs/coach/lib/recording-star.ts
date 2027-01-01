@@ -26,7 +26,7 @@ import { 加精写 } from "@/lib/team-scope";
 import { 教练范围人们 } from "@/lib/biz-core/coach-scope";
 import { 有业务角色, 是系统管理员, 能改后台设置, 只读角色, 是教练, 只读角色话, type 谁 } from "@/lib/biz-core/permissions";
 import { 条线范围of } from "@/lib/biz-core/line-viewer";
-import { 读理由, 读附言 } from "@/lib/enterprise/reject-reason";
+import { 读理由, 读附言 } from "@/lib/biz-core/reject-reason";
 import { 通知文字打码, 文件名打码 } from "@/lib/biz-core/notice-mask";
 import { 新建话术, 业务线们 } from "@/packs/coach/lib/script-lib";
 import { 录音提名驳回通知, 录音提名通过附言通知 } from "@/lib/enterprise/notice-recording-rejected";

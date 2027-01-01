@@ -4,8 +4,8 @@
  * 在原来几张表找完之后另加，不参与「原样没找到就模糊找」的判断，原来对得上的结果不变。
  */
 import { prisma } from "@/lib/prisma";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
-import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
+import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
+import { 离职交接不放行条件 } from "@/lib/biz-core/offboard-hidden";
 import { 别线项目说明 } from "@/lib/biz-core/pool-line-ai";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 记客户 } from "@/lib/biz-core/name-mask";

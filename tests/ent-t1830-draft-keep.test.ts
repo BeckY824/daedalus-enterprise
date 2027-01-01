@@ -12,7 +12,7 @@ const 建议 = () => ({ id: "project_profile-f1", kind: "project_profile", proje
 vi.mock("@/lib/project/follow-autofill", () => ({ 沟通后补画像: async () => ({ 卡: 建议() }) }));
 
 import { POST } from "@/app/api/profile-suggest/route";
-import { 记忽略, 记确认, 关留底连接 } from "@/lib/enterprise/ai-card-trace";
+import { 记忽略, 记确认, 关留底连接 } from "@/lib/biz-core/ai-card-trace";
 import { resetDb } from "./reset";
 
 type 卡 = ReturnType<typeof 建议> & { 卡号?: string; 留样?: true };

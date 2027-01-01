@@ -5,7 +5,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 核手填原因, 手填原因缺话, 原因门槛of, 原因来源们, 规整手填原因 } from "@/lib/biz-core/reason-text";
-import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 首条字数键, 首条词数键, 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 拆退回原因 } from "@/lib/enterprise/unified-pool";
 import { 回收原因前缀 } from "@/lib/project-core/timeout";

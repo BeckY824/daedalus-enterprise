@@ -29,7 +29,7 @@ import { 规则 } from "@/lib/biz-core/rules-table";
 import { 查重领取口径 } from "@/lib/enterprise/dedupe-claim";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 公海里的, 号没写加号话, 缺手机号话 } from "@/lib/enterprise/wa-need-phone-text";
+import { 公海里的, 号没写加号话, 缺手机号话 } from "@/lib/biz-core/wa-need-phone-text";
 import { 默认写卡 } from "@/packs/feishu/lib/feishu-direct";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";

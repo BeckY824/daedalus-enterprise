@@ -33,7 +33,7 @@ import { 申请到期, 到期了, 等待工作日 } from "@/lib/biz-core/merge-e
 import { 通知里的客户名 } from "@/lib/biz-core/notice-mask"; import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
 import { 合并申请页, 凭叫法, 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
-import { 读附言, 附言尾 } from "./reject-reason";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 比四项, type 变动项, type 客户快照, type 快照, type 项目快照 } from "./merge-snapshot";
 export { 比四项 };

@@ -75,7 +75,7 @@ import { 算三态 } from "@/lib/biz-core/tri-state";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/biz-core/org";
 import { beijingDay } from "@/lib/business-clock";
-import { 被遮项目们 } from "@/lib/enterprise/market-view-db";
+import { 被遮项目们 } from "@/lib/biz-core/market-view-db";
 import { 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 认父记录 } from "@/app/api/attachments/access";

@@ -18,8 +18,8 @@ import type { 权限组织 } from "@/lib/biz-core/org";
 import { notify } from "./notify";
 import { 待补建栏链接 } from "./repeat-unbuilt";
 import type { 未建线索记录 } from "@/lib/biz-core/unbuilt-record";
-import { WhatsApp缺手机号, 挡缺手机号, 是WhatsApp } from "./wa-need-phone";
-import { 号没写加号话, type 缺手机号回 } from "./wa-need-phone-text";
+import { WhatsApp缺手机号, 挡缺手机号, 是WhatsApp } from "@/lib/biz-core/wa-need-phone";
+import { 号没写加号话, type 缺手机号回 } from "@/lib/biz-core/wa-need-phone-text";
 
 type 组织 = NonNullable<Awaited<ReturnType<typeof 权限组织>>>;
 

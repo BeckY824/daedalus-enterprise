@@ -19,11 +19,11 @@ import { 分机留存起, 同号条件 } from "../phone-dedupe";
 import { 线索建项目 } from "../project/from-lead";
 import { 系统建项目分配方式, type 建给自己记 } from "@/lib/biz-core/self-assign-mode";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
-import { 重算客户状态 } from "./cust-status-auto-db";
+import { 重算客户状态 } from "@/lib/biz-core/cust-status-auto-db";
 import { 公海客户要先领取, 公海客户先领取说 } from "./pool-customer-guard";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户名拆人名 } from "./contact-name-from-customer";
-import { 记主客户挂靠 } from "./contact-main-link";
+import { 记主客户挂靠 } from "@/lib/biz-core/contact-main-link";
 import { 线索邮箱占着, 邮箱没带话 } from "./lead-email";
 
 export const 转项目记号键 = "entLeadToProject.v1";

@@ -14,8 +14,8 @@ vi.mock("@/lib/enterprise/recycle-cap", async (原) => {
   const 实 = await 原<typeof import("@/lib/enterprise/recycle-cap")>();
   return { ...实, 回收暂停问题: async (...参: Parameters<typeof 实.回收暂停问题>) => { const 做 = 审中.做; 审中.做 = null; await 做?.(); return 参[0] === 暂停.人 ? "回收次数已满，暂停接收" : 实.回收暂停问题(...参); } };
 });
-vi.mock("@/lib/enterprise/handover-db", async (原) => {
-  const 实 = await 原<typeof import("@/lib/enterprise/handover-db")>();
+vi.mock("@/lib/biz-core/handover-db", async (原) => {
+  const 实 = await 原<typeof import("@/lib/biz-core/handover-db")>();
   return { ...实, 了结: async (...参: Parameters<typeof 实.了结>) => { const 做 = 插队.做; 插队.做 = null; await 做?.(); return 实.了结(...参); } };
 });
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));

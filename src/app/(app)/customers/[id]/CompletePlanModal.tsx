@@ -19,10 +19,10 @@ import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSe
 import { 对得上的方式 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
-import { hasVisibleText, 没填好话, 是没填好话 } from "@/lib/form-validation"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import { hasVisibleText, 没填好话, 是没填好话 } from "@/lib/form-validation"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { saveFollowUp, savePlan, 撤销记一笔, 沟通可选项目, 读同客户上一条 } from "./actions";
 import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
-import { 已记进程话 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 已记进程话 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";

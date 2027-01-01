@@ -18,8 +18,8 @@ import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
 import { 冷项目三选一开关 } from "@/lib/enterprise/cold-choice";
 import { 冷项目新天数 } from "@/lib/enterprise/cold-days";
-import { 写市场判定开关 } from "@/lib/enterprise/market-judge";
-import { 有效类别们, 留痕号, 留痕原文 } from "@/lib/enterprise/reason-class-read";
+import { 写市场判定开关 } from "@/lib/biz-core/market-judge";
+import { 有效类别们, 留痕号, 留痕原文 } from "@/lib/biz-core/reason-class-read";
 import { 拆退回原因 } from "@/lib/enterprise/unified-pool";
 import { 回收原因前缀 } from "@/lib/project-core/timeout";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
@@ -34,7 +34,7 @@ import { 规整手填原因, type 原因来源 } from "@/lib/biz-core/reason-tex
 import { 单项目客户进公海理由, 客户整体进公海理由 } from "@/lib/project-core/pool-rules";
 import { 定类别 } from "@/lib/enterprise/reason-class-edit";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 线索流失细分 } from "@/lib/enterprise/lost-split";
+import { 线索流失细分 } from "@/lib/biz-core/lost-split";
 
 const 句 = "客户今年预算没批下来，明年再联系看看";
 const 短 = "不要了";

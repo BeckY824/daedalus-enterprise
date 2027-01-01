@@ -43,7 +43,7 @@ import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/
 import { 读组织 } from "@/lib/biz-core/org";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 全局搜索 } from "@/actions/global-search";
-import { 读市场停用建 } from "@/lib/enterprise/market-view-db";
+import { 读市场停用建 } from "@/lib/biz-core/market-view-db";
 import { 岗位接任 } from "@/app/(app)/settings/post-handover-actions";
 import { 遮金额的下级们 } from "@/lib/project/amount-mask";
 import { 建接任表, 前任们of, 接任问题 } from "@/lib/project-core/post-handover-core";

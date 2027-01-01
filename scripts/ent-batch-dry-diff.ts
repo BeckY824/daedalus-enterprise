@@ -7,7 +7,7 @@
  *   真写（事务里、写完后、COMMIT 之前）：核对清单或抛(清单路径, 脚本名, 真写的ids) → 不一致抛错，调用方照常 ROLLBACK，整单不写，报「多写了 / 少写了」哪些 id
  *   纯函数：差分(空跑ids, 真写ids) → { 多: 真写有空跑没有, 少: 空跑有真写没有 }
  * ② 时间参数：解析带时区时间("…T22:30+08:00") → 毫秒；没带时区（含只写日期、写 Z / ±hh:mm 之外的）一律抛错，不猜时区。
- *   按北京日界算「某天」用 src/lib/enterprise/credit.ts 的 北京今日零点（同一算法，不在这里另写一份）。
+ *   按北京日界算「某天」用 src/lib/biz-core/credit.ts 的 北京今日零点（同一算法，不在这里另写一份）。
  *   取时间参数(argv, 键) → 脚本入口用：没传返回 undefined，格式不对打印提示并 exit 2（和 核参数 同一口径）。
  */
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";

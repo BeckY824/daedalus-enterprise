@@ -11,7 +11,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 建议业务线, 是业务线 } from "@/lib/biz-core/assign-line";
-import { 同线话, 对象的线, 接手人的线, type 线名, type 线行 } from "./owner-same-line-core";
+import { 同线话, 对象的线, 接手人的线, type 线名, type 线行 } from "@/lib/biz-core/owner-same-line-core";
 
 export type 线确认 = { 种: "客户" | "项目"; id: string; 原负责人: string; 原线: string | null; 新线: 线名 };
 /** 要写标签的一个对象：线确认 去掉人要选的 新线 */

@@ -3,7 +3,7 @@
  * 只写 EntProjectNote 这一张表：项目、客户、沟通一个字不动，所以跟进计时、下一步时间、回收、有效跟进、自动推进都不受影响。
  * 谁能记 = 谁能在这个项目上记沟通；谁能看 = 谁能看这个项目的沟通（load.ts 传进来）。
  */
-import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 记卡记号 } from "@/lib/biz-core/ai-card-once";
 import { prisma } from "@/lib/prisma";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -12,7 +12,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
 import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 教练文字打码法 } from "@/lib/biz-core/name-mask";
-import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
+import { 公海码换回, 打码不能存话 } from "@/lib/biz-core/pool-mask-restore";
 import { 进程类型们, 本人可改分钟, type 进程行 } from "@/lib/project-core/process-note-words";
 
 type 谁 = { id: string; role: string };

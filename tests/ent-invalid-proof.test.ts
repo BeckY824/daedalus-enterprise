@@ -1,5 +1,5 @@
 /**
- * 客户终止凭证（E-637 新口径，lib/enterprise/invalid-attach-gate.ts + api/invalid-proof）：
+ * 客户终止凭证（E-637 新口径，lib/biz-core/invalid-attach-gate.ts + api/invalid-proof）：
  *   「销售自述客户终止、无沟通佐证」最近沟通没附件时，本次标无效上传一份凭证（图片 / PDF）也放行；凭证挂在这条无效记录上、不进沟通表。
  *   四个入口各一条 + 伪造、别人的、重复用、批量逐位、公海不领取可传、上传接口、读取权限。
  */
@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
   /** 核无效原因附件跑完之后插一手（模拟读名单之后的并发变化），参数是同一个事务 */
   核后: null as null | ((tx: unknown) => Promise<void>),
 }));
-vi.mock("@/lib/enterprise/invalid-attach-gate", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/invalid-attach-gate")>();
+vi.mock("@/lib/biz-core/invalid-attach-gate", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/invalid-attach-gate")>();
   return { ...m, 核无效原因附件: async (...a: Parameters<typeof m.核无效原因附件>) => { const r = await m.核无效原因附件(...a); await mocks.核后?.(a[2]); return r; } };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -23,7 +23,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 企业字典 } from "@/lib/biz-core/dict";
-import { 需附件的无效原因, 无效要附件话, 凭证无效话, 核无效原因附件, 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
+import { 需附件的无效原因, 无效要附件话, 凭证无效话, 核无效原因附件, 列无效凭证 } from "@/lib/biz-core/invalid-attach-gate";
 import { POST as 传凭证 } from "@/app/api/invalid-proof/route";
 import { GET as 取附件, DELETE as 删附件 } from "@/app/api/attachments/[id]/route";
 import fs from "node:fs";
@@ -186,7 +186,7 @@ describe("项目页入口：凭证", () => {
     expect((await 审(a)).some((d) => d.includes(号1))).toBe(true);
     expect((await 审(b)).some((d) => d.includes("终止进程") && d.includes(号2))).toBe(true);
     // 别人（老板）的凭证编号：不是本人上传，不进审计
-    const { 凭证附件编号 } = await import("@/lib/enterprise/invalid-attach-gate");
+    const { 凭证附件编号 } = await import("@/lib/biz-core/invalid-attach-gate");
     expect(await 凭证附件编号([p1], { 用户: 老板.id, 项目: a })).toEqual([]);
     expect(await 凭证附件编号([p1], { 用户: 乙.id, 项目: b })).toEqual([]);
     expect(await 凭证附件编号([p1], { 用户: 乙.id, 项目: a })).toEqual([号1]);

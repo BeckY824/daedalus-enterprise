@@ -19,7 +19,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 二期起键, 整词起键, 无效沟通原因of, AI复核原因们, 首条状态of } from "@/lib/biz-core/tri-state-quota";
 import { 读占位词 } from "@/lib/biz-core/judge-words";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
-import { 打码, 解析判官回答, 复核一条, 指纹 } from "@/lib/enterprise/ai-judge";
+import { 打码, 解析判官回答, 复核一条, 指纹 } from "@/lib/biz-core/ai-judge";
 import { AI复核并重判, 设AI复核调度 } from "@/lib/enterprise/ai-judge-run";
 import { beijingDay } from "@/lib/business-clock";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";

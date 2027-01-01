@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 起算条件, 起算时刻 } from "@/lib/biz-core/stats-start-pure";
-import { 在跟口径, 统计名单条件 } from "./stats-start";
+import { 在跟口径, 统计名单条件 } from "@/lib/biz-core/stats-start";
 import { 并条件, 不进统计 } from "@/lib/project-core/system-created";
 import { 首页卡条件, type 项目卡键 } from "@/lib/project-core/home-cards";
 import { 将回公海的客户们 } from "@/lib/project/home-cards-db"; import { 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";

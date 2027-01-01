@@ -37,7 +37,7 @@
  * 首页置顶条、铃铛按钮（11-21，客户「用最短的路径让销售触达」）：我能放弃的（只查本人、一批判，判一批 同单条一份判定）此刻能放弃的才出，
  * 原地弹同一个放弃框（projects/[id]/GiveUpDialog）
  */
-import { 原因填写开着, 读原因门槛 } from "./reason-text-db";
+import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 记原因待归, 请归原因 } from "./reason-class-run";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
@@ -48,7 +48,7 @@ import { 不刷新页面 } from "@/lib/revalidate-safe";
 import { 放弃转理由 } from "@/lib/project-core/timeout";
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { 有规矩 } from "@/lib/house-rules";
-import { 项目有未裁定异议 } from "./objection-guard";
+import { 项目有未裁定异议 } from "@/lib/biz-core/objection-guard";
 import { 规则开着 } from "@/lib/biz-core/rules";
 import { 授权允许 } from "@/lib/capability";
 import { 能力表 } from "@/lib/capability-data";

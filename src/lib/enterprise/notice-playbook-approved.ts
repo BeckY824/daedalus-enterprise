@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import { notify } from "./notify";
 import { 稳 } from "./notice-sources";
-import { 附言尾 } from "./reject-reason";
+import { 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 看全部 } from "@/lib/team-scope";
 

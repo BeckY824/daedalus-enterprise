@@ -17,7 +17,7 @@ import {
   type 复盘待办, type 复盘待办行, type 复盘看板, type 看板列, type 待办卡,
 } from "@/packs/board/lib/board-todos";
 import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
-import { 统计起算客户条件 } from "@/lib/enterprise/stats-start";
+import { 统计起算客户条件 } from "@/lib/biz-core/stats-start";
 
 const prisma = 包库("看板");
 

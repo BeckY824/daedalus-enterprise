@@ -43,7 +43,7 @@ export { 读沟通附件们, 补记首次有效 } from "./tri-state-attach";
 import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 占位词键, 敷衍词键, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "@/lib/biz-core/tri-state-quota";
 import { 项目业务线 } from "@/lib/biz-core/assign-line";
 import { 进公海理由句 } from "@/lib/biz-core/tri-state-label";
-import { 等确认的分错线 } from "./objection-guard"; import { 读组织, type 组织 } from "@/lib/biz-core/org";
+import { 等确认的分错线 } from "@/lib/biz-core/objection-guard"; import { 读组织, type 组织 } from "@/lib/biz-core/org";
 import { 读驻场暂缓, 客户在暂缓, 客户的暂缓段们, 驻场暂缓到期检查, 驻场暂缓开始检查, type 驻场暂缓存档 } from "./tri-state-onsite";
 import { 找直属上级, 本人在职 } from "@/lib/biz-core/tri-state-people";
 import { 是市场角色, 是销售角色 } from "@/lib/biz-core/permissions";
@@ -51,7 +51,7 @@ import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 交接中的客户, 待确认, 离职盖住的客户 } from "./handover-db";
+import { 交接中的客户, 待确认, 离职盖住的客户 } from "@/lib/biz-core/handover-db";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "./pool-link";
 import { 客户退回前查联系方式, 退回号码种类表 } from "./return-contact-check";
 import { 系统 } from "@/lib/project-core/timeout";

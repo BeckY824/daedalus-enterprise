@@ -16,7 +16,7 @@
  * 整个退回在一个事务里，任何一步对不上整笔回滚（不会退一半）。
  */
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
-import { 过了早间提醒时刻 } from "./morning-notice-time";
+import { 过了早间提醒时刻 } from "@/lib/biz-core/morning-notice-time";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
@@ -48,14 +48,14 @@ import { 项目合并单们 } from "@/lib/biz-core/project-merge-guard";
 import { 拦下 } from "./customer-merge";
 import { 合并撤不了的原因, 在事务里撤回项目合并, 发撤回通知, type 撤回通知要 } from "./project-merge";
 import { 记合并异议留痕 } from "./objection";
-import { 客户状态自动 } from "./cust-status-auto-db";
+import { 客户状态自动 } from "@/lib/biz-core/cust-status-auto-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
-import { 事of, 合并异议类, 对象叫, 异议因撤回终止, 异议链接, 撤合并结案记号 } from "./objection-core";
+import { 事of, 合并异议类, 对象叫, 异议因撤回终止, 异议链接, 撤合并结案记号 } from "@/lib/biz-core/objection-core";
 import { 合同口 } from "@/packs/contract-steps";
 import { 异议办结 } from "@/lib/enterprise/notice-settle";
 import {
   异议待裁定, 异议已撤销, 异议维持, 异议撤回, 异议待手工退回, 异议已退回, 裁定说明上限, 不能自动退话, 算不能自动退, 能裁定, 台账条数上限, type 不能自动退类, type 裁定人结果,
-} from "./objection-core";
+} from "@/lib/biz-core/objection-core";
 
 type Db = Prisma.TransactionClient;
 

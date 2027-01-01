@@ -22,7 +22,7 @@ import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
-import { 点评后有进展, 点评进展种类, 合成摘要, 静音点评进展, 静音键, 静音项目of, 进展键 } from "@/lib/enterprise/review-progress-notice";
+import { 点评后有进展, 点评进展种类, 合成摘要, 静音点评进展, 静音键, 静音项目of, 进展键 } from "@/lib/biz-core/review-progress-notice";
 import { 我的通知 } from "@/lib/enterprise/notify";
 import { 过能看项目的收件人 } from "@/packs/coach/lib/coach-topic-db";
 import { 读组织 } from "@/lib/biz-core/org";

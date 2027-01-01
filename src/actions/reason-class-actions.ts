@@ -6,7 +6,7 @@ import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图写拦 } from "@/lib/biz-core/view-as";
-import { 原因填写开着 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着 } from "@/lib/biz-core/reason-text-db";
 import { 定类别, type 类别入参 } from "@/lib/enterprise/reason-class-edit";
 
 type 回 = { ok: true } | { ok: false; error: string };

@@ -1,6 +1,6 @@
 "use client";
 
-import { 理由上限, 缺无效理由话 } from "@/lib/enterprise/reject-reason";
+import { 理由上限, 缺无效理由话 } from "@/lib/biz-core/reject-reason";
 import { RightOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useContext, useEffect, useRef, useState } from "react";

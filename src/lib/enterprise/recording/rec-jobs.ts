@@ -37,7 +37,7 @@ import { AI沟通纪要, 沟通没听清话, 太长错 } from "../follow-rec-sum
 import { 选通道, 通道错, 请求体上限字节, type 转写通道, type 转写句, type 交的音频 } from "../asr/channel";
 import { 规整, 全坏错, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "../asr/ffmpeg";
 import { 清理一轮, 清理间隔毫秒 } from "./rec-housekeep"; import { 拍压缩, 压缩让路 } from "./rec-shrink";
-import { 计量调用, 取预估点数, 转写点数, 点数不足错, 本月点数用完错, 转写前判月上限, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 取预估点数, 转写点数, 点数不足错, 本月点数用完错, 转写前判月上限, 请求号错, 记漏记, type 计量参数 } from "@/lib/biz-core/credit-meter";
 import { AI页签名 } from "@/lib/ai-tab-name";
 import { 包停了, 包没装 } from "@/lib/packs-off";
 

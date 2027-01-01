@@ -20,12 +20,12 @@ import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
-import { 过了早间提醒时刻 } from "./morning-notice-time";
+import { 过了早间提醒时刻 } from "@/lib/biz-core/morning-notice-time";
 import { 只代收一位停用者, 离职交接链接 } from "./offboard-notice-link";
 import {
   上抛天数, 提醒天数, 待认领提醒开关key, 待认领提醒水位key, 待认领提醒起点key, 待认领筛参数,
   满N天的界, 满几天, 今天命中, 补扫间隔, 起算时刻, 谁收, 是销售管理,
-} from "./pending-claim-remind-core";
+} from "@/lib/biz-core/pending-claim-remind-core";
 
 export const 待认领提醒kind = "待认领";
 

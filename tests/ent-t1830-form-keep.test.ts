@@ -13,7 +13,7 @@ vi.mock("@/lib/llm", async (orig) => ({ ...(await orig<typeof import("@/lib/llm"
 
 import { parseFollowUpDraft } from "@/app/(app)/customers/[id]/ai";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 关留底连接 } from "@/lib/enterprise/ai-card-trace";
+import { 关留底连接 } from "@/lib/biz-core/ai-card-trace";
 import { 记表单结果 } from "@/lib/enterprise/ai-draft-keep";
 import { resetDb } from "./reset";
 

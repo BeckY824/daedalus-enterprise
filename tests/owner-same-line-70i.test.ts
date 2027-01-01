@@ -37,7 +37,7 @@ import { 交接全部, 交接客户 } from "@/app/(app)/projects/handover/action
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
-import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
+import { 留别线话 } from "@/lib/biz-core/owner-same-line-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统: 人, 市场: 人, 内甲: 人, 内乙: 人, 外丙: 人, 无线: 人, 销管: 人, 离职: 人;

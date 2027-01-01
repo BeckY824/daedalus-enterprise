@@ -13,7 +13,7 @@ import { 存附件 } from "@/lib/attachments";
 import { 不收说明, 规整文件名, 超限说明, 每条最多 } from "@/lib/attachment-rules";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
-import { 读附言, 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 读附言, 附言尾 } from "@/lib/biz-core/reject-reason";
 import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 权限组织 } from "@/lib/biz-core/org";

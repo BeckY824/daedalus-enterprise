@@ -3,7 +3,7 @@
 import QuickChips, { SaveChip } from "@/components/QuickChips";
 import { 认选项, 都认, type 筛组 } from "@/lib/quick-chips";
 import { 级别选项 } from "@/lib/biz-core/customer-v2";
-import { 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
+import { 待认领筛选项of } from "@/lib/biz-core/pending-claim-remind-core";
 import { 未填标签 } from "@/lib/project/board";
 import { 阶段们 } from "@/lib/project-core/stage-dict";
 import { 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "@/lib/project-core/system-created";

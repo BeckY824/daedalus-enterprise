@@ -7,7 +7,7 @@ import { recordAudit } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { 记项目进程, 改项目进程, type 进程输入 } from "@/lib/project/process-note";
 import { 认记号, 占号办 } from "@/lib/submit-once";
-import { 卡写记号, 卡摘要, 认卡号, 读卡记号, 排队办 } from "@/lib/enterprise/ai-card-once"; import { 认段料, 重记话 } from "@/lib/enterprise/chat-segment";
+import { 卡写记号, 卡摘要, 认卡号, 读卡记号, 排队办 } from "@/lib/biz-core/ai-card-once"; import { 认段料, 重记话 } from "@/lib/enterprise/chat-segment";
 import { 记的还在, 记过删了话 } from "@/lib/enterprise/ai-card-after";
 import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
