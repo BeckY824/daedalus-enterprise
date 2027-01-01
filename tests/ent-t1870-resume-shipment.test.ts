@@ -118,6 +118,20 @@ describe("停付费恢复：补发货单", () => {
     expect(await Promise.all([导入新建, 导入改, 手推, 恢复后取消, 早取消].map(单数))).toEqual([0, 0, 1, 0, 1]);
   });
 
+  it("停用期间走进生产备货、退出、又走进一次：只补一张，再跑补 0", async () => {
+    const id = await 进();
+    await 走(id, "生产备货", "首款到账", new Date(期间.getTime() + 1000));
+    await 走(id, "首款到账", "生产备货", new Date(期间.getTime() + 2000));
+    const r = 写();
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain("写完 1 单；读回：日志 1 条，还要补 0 单");
+    expect(await prisma.entShipment.count({ where: { projectId: id } })).toBe(1);
+    const 再 = 写();
+    expect(再.status, 再.stderr).toBe(0);
+    expect(再.stdout).toContain("没有要写的");
+    expect(await prisma.entShipment.count({ where: { projectId: id } })).toBe(1);
+  });
+
   it("写到一半出错：已写的带日志，再跑接着补", async () => {
     const ids = [await 进(), await 进(), await 进()].sort();
     await prisma.$executeRawUnsafe(`CREATE TRIGGER t1870_fail BEFORE INSERT ON AuditLog WHEN NEW.entityId = '${ids[1]}' BEGIN SELECT RAISE(ABORT, '编的故障'); END`);
