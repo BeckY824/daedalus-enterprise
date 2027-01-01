@@ -29,7 +29,8 @@ import { 规整合同, 合计合同, 取项目合同金额, 两位, 变成混币
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 不能发起话, 先撤结算话 } from "@/lib/project/contract-words";
-import { 调平付款阶段, 后来签过加款, type 加回标记 } from "@/packs/finance/lib/board/stage-db";
+import { 调平付款阶段, 后来签过加款 } from "@/packs/finance/lib/board/stage-db";
+import type { 加回标记 } from "@/lib/pack-slots";
 import { 查低价 } from "@/packs/finance/lib/board/price-db";
 import { 按身份写, 按单办, 看不到 } from "@/packs/finance/lib/board/write";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";

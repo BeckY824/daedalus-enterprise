@@ -39,7 +39,6 @@ export type 结果 = { ok: true } | { ok: false; error: string };
 const 拒 = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const 好 = { ok: true as const };
 
-
 /** 大于 0、到分；认不出 = null */
 const 正数 = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && 分(v) > 0 ? 元(分(v)) : null);
 /** 打开框时看到的数和库里还是不是一个；没带当空 */
