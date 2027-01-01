@@ -169,6 +169,9 @@ describe("① 指定回复提醒", () => {
 
 describe("② 交接预告 / 作废", () => {
   const 天 = 24 * 3_600_000;
+  // 到点落在夜里会推到早上：从固定的北京上午起算，和跑用例的钟点无关（T-1781）
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: 1_700_020_000_000 }); });
+  afterEach(() => { vi.useRealTimers(); });
   async function 建交接(from: string, to: string, 前: number) {
     const 现在 = new Date();
     return prisma.entHandover.create({ data: { kind: "转让", fromUserId: from, toUserId: to, byUserId: from, customerIds: JSON.stringify([await 客户(from)]), createdAt: new Date(现在.getTime() - 前) } });
