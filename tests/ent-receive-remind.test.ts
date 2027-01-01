@@ -6,6 +6,8 @@ import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/enterprise
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 钟上接收关着提醒, 存提醒间隔, 读提醒间隔 } from "@/lib/enterprise/receive-remind";
 import { 存回收上限, 记回收, 月起点 } from "@/lib/enterprise/recycle-cap";
+import { setSetting } from "@/lib/settings";
+import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 
 const 日 = 24 * 3600 * 1000;
 const 起 = new Date(1_700_020_000_000); // 注入的固定时钟
@@ -68,6 +70,12 @@ describe("接收关着提醒", () => {
     await 存回收上限({ 超时: 1, 沉睡: null, 能自领公海: false }, new Date(月起点(时刻(k)).getTime() + 1000));
     await 记回收(暂停, "超时", "o1", new Date(月起点(时刻(k)).getTime() + 2000));
     expect(await 钟上接收关着提醒(时刻(k))).toBe(0);
+  });
+  it("管理员手拨暂停、手拨禁止、本人也关着：都不提醒", async () => {
+    const 暂停 = await 建人();
+    const 禁止 = await 建人();
+    await setSetting(自动分配不参与key, { [暂停]: "暂停", [禁止]: "禁止" });
+    expect(await 钟上接收关着提醒(时刻(找(1, 工)))).toBe(0);
   });
   it("重新关过的从头算；间隔只在关着时能改、只收 0 到 7", async () => {
     const id = await 建人();

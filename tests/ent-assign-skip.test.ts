@@ -63,7 +63,7 @@ describe("挑并照记（纯函数）", () => {
     const 月初 = new Date(刻 - 1000);
     const 候选 = [人("A", 0, { 进池: new Date(0) }), 人("B", 2, { 进池: new Date(0) }), 人("C", 0, { 进池: 固定 })];
     const 行 = [1, 2].map((i) => ({ toUserId: "B", at: new Date(刻 - i) }));
-    expect(起算补(候选, new Map(), 行, 无, 月初, { A: { 日常: 2 } }).find((c) => c.userId === "C")!.已分).toBe(2);
+    expect(起算补(候选, new Map(), 行, 无, 月初, { A: { 日常: 2, 时刻: [刻 - 2, 刻 - 1] } }).find((c) => c.userId === "C")!.已分).toBe(2);
   });
   it("随机停接 / 打开 / 来线索：给谁和直接去掉停接的人一样；连照记算，任何两人相差不超过 1 条", () => {
     for (let 种子 = 1; 种子 <= 40; 种子++) {
@@ -200,12 +200,12 @@ describe("连库", () => {
   it("跨月：日常条数从 0 起，夜间 / 休息日的先后留着；上个月的晚到一步不冲掉这个月的", async () => {
     const 月 = 月份(固定);
     const 下月 = 月份(new Date(刻 + 32 * 86_400_000));
-    await 写照记(prisma, { [甲]: { 日常: 3, 非日常末: 刻 } }, 月, "行");
-    expect(await 读照记(月)).toEqual({ [甲]: { 日常: 3, 非日常末: 刻 } });
+    await 写照记(prisma, { [甲]: { 日常: 3, 非日常末: 刻 } }, 月, "行", 刻);
+    expect(await 读照记(月)).toEqual({ [甲]: { 日常: 3, 时刻: [刻, 刻, 刻], 非日常末: 刻 } });
     expect(await 读照记(下月)).toEqual({ [甲]: { 日常: 0, 非日常末: 刻 } });
-    await 写照记(prisma, { [甲]: { 日常: 1 } }, 下月, "行");
-    await 写照记(prisma, { [甲]: { 日常: 1 } }, 月, "行");
-    expect(await 读照记(下月)).toEqual({ [甲]: { 日常: 1, 非日常末: 刻 } });
+    await 写照记(prisma, { [甲]: { 日常: 1 } }, 下月, "行", 刻 + 1);
+    await 写照记(prisma, { [甲]: { 日常: 1 } }, 月, "行", 刻 + 2);
+    expect(await 读照记(下月)).toEqual({ [甲]: { 日常: 1, 时刻: [刻 + 1], 非日常末: 刻 } });
   });
 
   const 撤 = async (p: string, r: Awaited<ReturnType<typeof 分>>) => {
@@ -310,6 +310,96 @@ describe("连库", () => {
         }
         const 该 = [...账.values()].reduce((a, b) => a + b, 0);
         expect((await 读照记(月))[甲]?.日常 ?? 0, `种子 ${种}：${做过.join("，")}`).toBe(该);
+      }
+    }
+  });
+});
+
+describe("起算补只认起算那一刻以前的照记", () => {
+  const 月 = 月份(固定);
+  const 月初 = new Date(刻 - 86_400_000);
+  const ids = ["A", "B", "C"];
+  beforeEach(async () => { await resetDb(); });
+
+  /** 按真分配的顺序走一遍：起算补 → 加照记 → 挑并照记 → 写照记；钟每走一步加 1 秒 */
+  function 台子() {
+    let 钟 = 刻;
+    let 第 = 0;
+    const 行: { toUserId: string; at: Date }[] = [];
+    const 起 = new Map<string, Date>();
+    const 走 = () => new Date((钟 += 1000));
+    const 记一条 = (u: string) => { 行.push({ toUserId: u, at: 走() }); };
+    const 排好 = async (在: readonly string[], 停: ReadonlySet<string>) => {
+      const 候 = 在.map((u) => 人(u, 行.filter((r) => r.toUserId === u).length, { 进池: new Date(ids.indexOf(u)) }));
+      const 记 = await 读照记(月);
+      return 加照记(起算补(候, 起, 行, 停, 月初, 记), 记);
+    };
+    const 分一条 = async (在: readonly string[], 停: ReadonlySet<string>) => {
+      const r = 挑并照记(await 排好(在, 停), 无, 停, true, true, 钟 + 1);
+      if (!r.谁) return null;
+      记一条(r.谁);
+      await 写照记(prisma, r.照记, 月, `行${++第}`, 钟);
+      return r.谁;
+    };
+    return { 记一条, 分一条, 排好, 回来: (u: string) => 起.set(u, 走()) };
+  }
+
+  it("停接照记后打开、另一人停接、还有人中途回来：两人轮流，不连拿", async () => {
+    const 台 = 台子();
+    for (let i = 0; i < 20; i++) { 台.记一条("A"); 台.记一条("B"); }
+    台.回来("C");
+    const 段 = async (n: number, 停: string[]) => {
+      let 串 = "";
+      for (let i = 0; i < n; i++) 串 += await 台.分一条(ids, new Set(停));
+      return 串;
+    };
+    await 段(6, []);
+    await 段(20, ["A"]);
+    const 后 = await 段(20, ["B"]);
+    expect(后).toMatch(/^(?!.*(AA|CC))[AC]{20}$/);
+  });
+
+  it("起算以前就有的照记算进基数，以后记的不算", async () => {
+    await 写照记(prisma, { A: { 日常: 2 } }, 月, "早", 刻 - 10);
+    await 写照记(prisma, { A: { 日常: 3 } }, 月, "晚", 刻 + 10);
+    const 候选 = [人("A", 0, { 进池: new Date(0) }), 人("C", 0, { 进池: 固定 })];
+    expect(起算补(候选, new Map(), [], 无, 月初, await 读照记(月))[1].补).toBe(2);
+  });
+
+  it("没有时刻的照记当 0 条早于起算，不报错；撤销时条数和时刻一起退最后一条", async () => {
+    await prisma.setting.create({ data: { key: 照记key, value: JSON.stringify({ 月, 人: { A: { 日常: 2 } }, 次: [] }) } });
+    const 候选 = [人("A", 0, { 进池: new Date(0) }), 人("C", 0, { 进池: 固定 })];
+    expect(起算补(候选, new Map(), [], 无, 月初, await 读照记(月))[1].补).toBeUndefined();
+    await 写照记(prisma, { A: { 日常: 1 } }, 月, "一", 刻 - 20);
+    await 写照记(prisma, { A: { 日常: 1 } }, 月, "二", 刻 - 10);
+    expect((await 读照记(月)).A).toEqual({ 日常: 4, 时刻: [刻 - 20, 刻 - 10] });
+    await 退照记(prisma, "二", 月);
+    expect((await 读照记(月)).A).toEqual({ 日常: 3, 时刻: [刻 - 20] });
+    await 清照记日常(prisma, "A");
+    expect((await 读照记(月)).A).toEqual({ 日常: 0 });
+  });
+
+  it("随机停接 / 打开 / 来线索，中途有人回来：排序用的条数任何两人相差不超过 1", async () => {
+    for (let 种子 = 1; 种子 <= 12; 种子++) {
+      await prisma.setting.deleteMany({ where: { key: 照记key } });
+      let x = 种子;
+      const 随机 = (n: number) => (x = (x * 48271) % 2147483647) % n;
+      const 台 = 台子();
+      const 在 = ["A", "B"];
+      const 停 = new Set<string>();
+      const 序: string[] = [];
+      const 回来步 = 5 + 随机(30);
+      for (let i = 0; i < 60; i++) {
+        if (i === 回来步) { 台.回来("C"); 在.push("C"); 序.push("C回来"); }
+        if (随机(4) === 0) {
+          const 谁 = 在[随机(在.length)];
+          if (!停.delete(谁)) 停.add(谁);
+          序.push(`切${谁}`);
+          continue;
+        }
+        序.push(`分${await 台.分一条(在, 停)}`);
+        const 数 = (await 台.排好(在, 停)).map((c) => c.已分);
+        expect(Math.max(...数) - Math.min(...数), `种子 ${种子}：${序.join(" ")}`).toBeLessThanOrEqual(1);
       }
     }
   });
