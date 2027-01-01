@@ -4,7 +4,7 @@ const state = vi.hoisted(() => ({ user: { id: "", name: "QA", email: "qa", role:
 vi.mock("@/lib/auth", () => ({ requireUser: async () => state.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, listModelOptions: async () => [] }));
 vi.mock("@/lib/enterprise/pool-db", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/pool-db")>()), 自动掉公海: async () => {} }));
-vi.mock("@/app/(app)/dashboard/threads", () => ({ 读对话: async () => null }));
+vi.mock("@/actions/chat-threads", () => ({ 读对话: async () => null }));
 vi.mock("@/app/(app)/dashboard/HomeChat", () => ({ default: () => null }));
 vi.mock("@/components/ui", async () => {
   const { createElement } = await import("react");

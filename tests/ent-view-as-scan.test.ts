@@ -375,7 +375,7 @@ describe("切换视图里调遍所有写入口，库一行不差", () => {
 
 describe("AI 对话：切换视图时看不到对方的", () => {
   it("列表回空、内容回 null（服务端取数处就不查）；对方自己登录照常看得到", async () => {
-    const { 列对话, 读对话 } = await import("@/app/(app)/dashboard/threads");
+    const { 列对话, 读对话 } = await import("@/actions/chat-threads");
     const c = await prisma.aiConversation.create({ data: { title: `${AI暗号}标题`, ownerId: 人.甲, scope: "home", messages: { create: [{ role: "user", text: `${AI暗号}问` }] } } });
     await 登录成(人.甲);
     expect((await 列对话()).map((r) => r.id)).toEqual([c.id]);
@@ -533,7 +533,7 @@ describe("视图票失效（过期、上线前签的没绑会话的旧票、退�
       const 前 = await 快照();
       // 写：库层拒、提示刷新；不记拦下留痕（不知道在看谁）
       await expect(prisma.customer.update({ where: { id: 物.客户 }, data: { remark: "以本人身份写" } })).rejects.toMatchObject({ code: "CRM_READONLY", message: "视角已失效，请刷新页面" });
-      const { 新建对话 } = await import("@/app/(app)/dashboard/threads");
+      const { 新建对话 } = await import("@/actions/chat-threads");
       await expect(新建对话("x")).rejects.toMatchObject({ code: "CRM_READONLY" });
       const { 切换收藏 } = await import("@/app/(app)/favorites");
       expect(await 切换收藏(物.客户)).toEqual({ ok: false, error: "视角已失效，请刷新页面" });

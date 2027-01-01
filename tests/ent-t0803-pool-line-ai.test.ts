@@ -43,7 +43,7 @@ import { 生成战前速览 } from "@/lib/agent/prebrief";
 import { 生成项目复盘卡 } from "@/packs/board/lib/review-card";
 import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
-import { 读对话 } from "@/app/(app)/dashboard/threads";
+import { 读对话 } from "@/actions/chat-threads";
 import { dayjs } from "@/lib/utils";
 import { draftWakeup } from "@/app/(app)/dashboard/ai";
 import { draftInvite } from "@/packs/channels/ui/ai";

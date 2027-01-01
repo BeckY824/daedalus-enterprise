@@ -109,7 +109,7 @@ import { 查重领取回避, 查重领取方式问题, 指定领候选, 指定�
 import { 挑人理由话 } from "@/lib/biz-core/paid-assign"; import { 退回预告录音数 } from "@/lib/enterprise/recording/rec-count";
 import { 放回办结 } from "@/lib/enterprise/notice-settle";
 import { 重复咨询收回拦 } from "@/lib/enterprise/repeat-recall-block";
-import type { 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
+import type { 查重领取沟通, 查重领取附件票 } from "@/lib/enterprise/dedupe-claim-talk";
 export type 公海结果 = 公海动作结果;
 
 function 刷新(ids: string[]) {
@@ -1018,11 +1018,6 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
  * 这次的对接人（必填：选客户原有的联系人就挂他、不改他；选「新的人」填名字新建，见 dedupe-claim.ts 认对接人）
  */
 export type 查重领取新项目 = { 渠道?: string | null; 对接人?: 录的对接人 | null };
-/**
- * 领取时记的那条沟通的附件票（员工反馈 F-054「最次得能加个图片」）：领了就分给销售，领取人不是负责人、按沟通附件原规矩传不上；
- * 照建档向导签一张首条附件票给领取人（lib/enterprise/first-follow-ticket.ts：只认他 + 这条沟通，15 分钟），浏览器凭票把框里挑的截图 / 录音传上去
- */
-export type 查重领取附件票 = { followUpId: string; 票: string };
 export type 查重领取结果 =
   | { ok: true; 提示: string; 接手人: string; 项目: string; 为什么: string; 首条附件票?: 查重领取附件票; 记成进程?: true }
   | { ok: false; error: string };

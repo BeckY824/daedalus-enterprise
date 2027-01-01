@@ -21,7 +21,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import type { Proposal } from "@/lib/agent/proposals";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 终止项目进程, 改项目节点, 线索初判Action, 市场复核Action } from "@/app/(app)/projects/actions";
-import { 标无效客户 } from "@/app/(app)/pool/actions";
+import { 标无效客户 } from "@/actions/pool-mark-actions";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 type 人 = { id: string; name: string; role: string };

@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "after-sale-next-visit", setup(b) {
   for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, ""));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/follow-contact-actions$/, "export const 读联系人闸=async()=>null;");
-  stub(/(^|\/)process-actions$/, 补全动作桩("src/app/(app)/projects/process-actions.ts", "export const 记项目进程Action=async(...a)=>{(window.__记进程||=[]).push(a);return{ok:true}};"));
+  stub(/(^|\/)project-process-actions$/, 补全动作桩("src/actions/project-process-actions.ts", "export const 记项目进程Action=async(...a)=>{(window.__记进程||=[]).push(a);return{ok:true}};"));
   stub(/^next\/navigation$/, // 照 Next：push 换参数不重挂；replaceState 原样传带 __NA 的 state 就不同步 useSearchParams，传 null 才同步
     `import {useMemo,useSyncExternalStore} from 'react';let 查=location.search;const 听=new Set();const 报=()=>{查=location.search;听.forEach(f=>f())};
     const 原换=history.replaceState.bind(history);原换({__NA:true},'');history.replaceState=(s,t,u)=>{原换(s?.__NA?s:{__NA:true},t,u);if(!s?.__NA)报()};

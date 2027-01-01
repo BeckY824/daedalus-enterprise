@@ -59,7 +59,7 @@ import { 勾掉将回收提醒 } from "@/lib/biz-core/reclaim-day"; import { 记
 import { 算一个持有含待认领, 将回收提醒跟着换人 } from "@/lib/project-core/db";
 import { 单项目客户跟着领, 领项目连带超上限, 客户整包出公海 } from "@/lib/enterprise/pool-link";
 import { 写项目公海捞取 } from "@/lib/biz-core/pool-way";
-import { 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海找销管提示 } from "@/lib/project-core/pool-rules";
+import { 拦客户公海里的项目, 公海客户拦的话, type 公海客户分法 } from "@/lib/project-core/pool-rules";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 原负责人在市场手里, 客户在市场手里, 算市场转客户, 客户是豁免带来的, 转客户给销售, 同批勾选记成分配, type 同批勾选, 暂不分配叫法们, 重复咨询不转客户 } from "@/lib/enterprise/market-transfer";
 import { 超时跟随人, 同客户多条的, 同客户一起分记号, 记超时回收, 在客户上占过名额 } from "@/lib/enterprise/overdue-follow";
@@ -490,15 +490,6 @@ async function 分项目给(
   // 定时分配到点时在后台钟上跑，没有请求上下文：刷新页面缓存那一步出错不算分配失败（lib/revalidate-safe.ts）
   刷新页面("/leads", "/projects");
   return { ok: true, ...通知字段(落库), 还原: 落库.还原 };
-}
-
-/**
- * 客户在客户公海里的项目怎么分（P-公海-10）：整包 = 销售管理 / 总管理指定分配，客户和名下公海项目一起给这位销售；
- * 找销管 = 市场管理指定分配，拦下、提示找销售管理；不传 = 自动分配等别的入口，照旧拦（项目跟客户走、不单分）
- */
-type 公海客户分法 = "整包" | "找销管";
-function 公海客户拦的话(分法?: 公海客户分法): string {
-  return 分法 === "找销管" ? 客户在公海找销管提示 : 客户在公海项目不单领提示;
 }
 
 /**

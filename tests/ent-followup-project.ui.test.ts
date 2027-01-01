@@ -33,8 +33,8 @@ const plugin: Plugin = { name: "followup-project-boundaries", setup(b) {
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>window.__解析??({ok:false,error:'no'});");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   // 缺联系人那一问（T-0727）用到的项目进程件：服务端动作和时间线不打进来
-  stub(/projects\/process-actions$/, 补全动作桩("src/app/(app)/projects/process-actions.ts", "export const 记项目进程Action=async()=>({ok:true});"));
-  stub(/projects\/\[id\]\/Timeline$/, "export const KindPick=()=>null;");
+  stub(/(^|\/)project-process-actions$/, 补全动作桩("src/actions/project-process-actions.ts", "export const 记项目进程Action=async()=>({ok:true});"));
+  stub(/(^|\/)KindPick$/, "export const KindPick=()=>null;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

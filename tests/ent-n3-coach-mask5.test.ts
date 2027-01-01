@@ -40,7 +40,7 @@ import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 批读进程 } from "@/lib/project/load-process";
 import { 改项目沟通 } from "@/app/(app)/projects/actions";
-import { 改项目进程Action } from "@/app/(app)/projects/process-actions";
+import { 改项目进程Action } from "@/actions/project-process-actions";
 import { X读进程 } from "@/lib/agent/process-notes";
 import { 沟通正文改动 } from "@/lib/project-core/inline-edit";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
