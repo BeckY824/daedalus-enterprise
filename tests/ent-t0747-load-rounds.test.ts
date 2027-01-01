@@ -137,3 +137,63 @@ describe("[T-0747] 项目详情并行取数", () => {
     }
   });
 });
+
+// 公海和下属项目：普通销售、主管、销售管理各打开一遍。号码全是编造的，客户在公海时整份返回里不许有整号
+const 号 = "13900000021";
+type 看的人 = "普通销售" | "主管" | "销售管理";
+type 哪个 = "本线公海" | "别线公海" | "下属项目";
+
+describe("[T-0747] 公海项目、下属项目打开", () => {
+  const 员 = {} as Record<看的人, string>;
+  const 案 = {} as Record<哪个, string>;
+
+  beforeEach(async () => {
+    await setSetting("enterprise.pool_by_line.on", true);
+    for (const [名, 业] of [["主管", "sales"], ["普通销售", "sales"], ["销售管理", "sales_mgr"]] as const) {
+      员[名] = (await prisma.user.create({ data: { email: `rd-pool-${业}-${员.主管 ?? "头"}-${Object.keys(员).indexOf(名)}`, name: `编造${名}`, title: "", role: "SALES", password: "x" } })).id;
+      await prisma.entMember.create({ data: { userId: 员[名], bizRole: 业, line: "内贸", managerId: 名 === "普通销售" ? 员.主管 : null } });
+    }
+    const 话 = `回电 ${号}`;
+    for (const [名, 线, 公海, 负责] of [["本线公海", "内贸", true, 人.负责人], ["别线公海", "外贸", true, 人.负责人], ["下属项目", "内贸", false, 员.普通销售]] as const) {
+      const 客户 = (await prisma.customer.create({ data: { name: `编造客户-${名}`, phone: 号, bizLine: 线, salesOwnerId: 负责 } })).id;
+      if (公海) await prisma.customerPool.create({ data: { customerId: 客户, at: 天前(2) } });
+      const id = (await prisma.project.create({ data: { name: `编造项目-${名} ${号}`, customerId: 客户, bizLine: 线, ownerId: 负责, creatorId: 人.负责人, phase: "商机", node: "方案报价", remark: 话, nextStepText: 话, exceptionReason: 话, painPoints: 话, dealDemand: 话, pooledAt: 公海 ? 天前(2) : null, createdAt: 天前(30) } })).id;
+      案[名] = id;
+      const f = await prisma.followUp.create({ data: { type: "PHONE", title: 话, content: 话, customerId: 客户, ownerId: 负责, createdAt: 天前(3) } });
+      await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: id, node: "方案报价" } });
+      await prisma.projectNodeLog.create({ data: { projectId: id, userId: 人.负责人, toPhase: "商机", toNode: "方案报价", note: 话, at: 天前(5) } });
+      if (公海) await prisma.projectNodeLog.create({ data: { projectId: id, userId: 人.负责人, kind: "pool-release", toPhase: "商机", toNode: "方案报价", note: 话, at: 天前(2) } });
+    }
+  });
+
+  const 开 = async (谁: 看的人, 件: 哪个) => {
+    const id = 员[谁];
+    mocks.user = { ...mocks.user, id, name: id };
+    invalidateSettingsCache();
+    清能力缓存();
+    忘掉企业版范围();
+    return 以谁的身份(id, () => 读项目详情(mocks.user as never, 案[件]));
+  };
+
+  // 上限按实量放宽几条
+  it.each([["普通销售", "本线公海", 99], ["主管", "本线公海", 99], ["销售管理", "本线公海", 99], ["主管", "下属项目", 99], ["销售管理", "下属项目", 99]] as const)("%s 打开%s：有内容、轮数不超过 %i", async (谁, 件, n) => {
+    await 开(谁, 件);
+    Object.assign(闸.s, { 开: true, 波: 0 });
+    const 载 = await 开(谁, 件).finally(() => { 闸.s.开 = false; });
+    console.log("波", 谁, 件, 闸.s.波, 载.种);
+    expect(载.种).toBe("有");
+    expect(闸.s.波).toBeLessThanOrEqual(n);
+    if (件 === "本线公海") {
+      const 全 = JSON.stringify(载);
+      expect(全).not.toContain(号);
+      expect(全).toContain("139****0021");
+    }
+  }, 90_000);
+
+  it.each(["普通销售", "主管", "销售管理"] as const)("%s 打开别线公海项目（客户也在别线公海）：只给名，不漏整号", async (谁) => {
+    const 载 = await 开(谁, "别线公海");
+    console.log("别线", 谁, 载.种);
+    expect(载.种).toBe("只给名");
+    expect(JSON.stringify(载)).not.toContain(号);
+  }, 90_000);
+});
