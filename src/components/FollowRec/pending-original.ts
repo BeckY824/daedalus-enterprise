@@ -5,7 +5,7 @@
 import { 存草稿, 清草稿, 草稿全名, 读草稿 } from "@/lib/form-draft";
 import { 传附件 } from "@/lib/attachment-upload";
 import { 会议纪要原文名, 纪要原文分类 } from "@/lib/attachment-rules";
-import { 文件类型, 文件类型们 } from "@/lib/follow-attach-kind";
+import { 文件类型, 文件类型们 } from "@/lib/enterprise/follow-attach-kind";
 
 type 谁 = string | undefined;
 const 文们 = new WeakMap<File, string>();

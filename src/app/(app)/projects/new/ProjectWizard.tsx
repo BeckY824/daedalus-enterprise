@@ -83,7 +83,7 @@ import { 判定格们 } from "@/components/MarketJudgeFields";
 import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
 import { 判定交, 判定还差, 判显值, 市场分配选项, 选分配后, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
-import { 附件of } from "@/lib/follow-attach-kind"; import { 提醒未计入 } from "@/components/NotCountedTag";
+import { 附件of } from "@/lib/enterprise/follow-attach-kind"; import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 问单位名再存 } from "@/components/unit-name-confirm";

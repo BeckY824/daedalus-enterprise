@@ -42,7 +42,7 @@ import { useFollowResend } from "@/components/FollowAttachResend";
 import { 短沟通话of, 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine"; import { 没联系上短句话 } from "@/lib/enterprise/tri-state-quota";
-import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
+import { 附件of, 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/project-core/same-number-mark";
