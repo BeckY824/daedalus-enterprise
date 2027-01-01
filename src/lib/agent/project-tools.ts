@@ -10,7 +10,8 @@ import { 删客户录音数, 将收起的录音数 } from "@/lib/enterprise/reco
 import type { Tool, ToolContext, ToolResult } from "./tools";
 import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "../enterprise/permissions";
 import { prisma } from "../prisma";
-import { 露客户, 看得到的客户, 异常类别字典, 能管项目 } from "../project/db";
+import { 看得到的客户, 异常类别字典, 能管项目 } from "../project/db";
+import { 露客户 } from "@/lib/project-core/db";
 import { 记沟通要下一步时间 } from "../project-core/timeout"; import { 核沟通日子 } from "./plan-week-check";
 import { 权限组织 } from "../enterprise/org"; import { 签出卡负责 } from "../enterprise/own-project-follow";
 import { 本套位置, 字典of, type 阶段字典 } from "@/lib/project-core/nodes";
