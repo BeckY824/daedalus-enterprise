@@ -560,9 +560,10 @@ describe("记沟通时勾「没联系上」", () => {
       it("晚上分来的：第 90 分钟落在夜里照本人那只钟顺，一样多给 30 分钟", async () => {
         await 开(true); 钟("21:12");
         const a = await 建线索(甲, { createdAt: 天("21:10") }, undefined, { 分于: 天("21:10") });
-        const 原 = new Map<string, { 原: Date; 加: Date }>();
+        const 原 = new Map<string, { 原: Date; 加: Date | null; 续: Date | null }>();
         await 超时时限们([{ id: a.id, 接手于: 天("21:10") }], 天("21:12"), 原);
-        const { 原: 本来, 加 } = 原.get(a.id)!;
+        const { 原: 本来, 加: 加后 } = 原.get(a.id)!;
+        const 加 = 加后!;
         expect(本来.getTime()).toBeGreaterThan(天("22:40").getTime()); // 顺过了夜里
         expect(加.getTime() - 本来.getTime()).toBe(30 * 60_000);
         expect(await 记(路, a)).toMatchObject({ ok: true, 多给到: 加.toISOString() });
