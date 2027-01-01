@@ -27,7 +27,7 @@ import { 查重提示 } from "@/lib/biz-core/contact-format";
 import { 同事撞号说法 } from "@/lib/dupe-words";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 确认重复咨询 } from "@/actions/number-actions";
-import { 新建客户并存背调 } from "@/lib/research/actions";
+import { 新建客户并存背调 } from "@/actions/research-actions";
 import { 设客户背调 } from "@/lib/research/ent-switch";
 import { 初始状态 } from "@/lib/research/state";
 

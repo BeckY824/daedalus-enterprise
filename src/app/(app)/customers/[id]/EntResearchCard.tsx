@@ -32,7 +32,7 @@ import { useCopy } from "@/lib/clipboard";
 import AiWait from "@/components/AiWait";
 import ResearchCard from "@/components/research/ResearchCard";
 import ResearchRun, { type 背调答案 } from "@/components/research/ResearchRun";
-import { 企业客户背调, 背调价目 } from "@/lib/research/actions";
+import { 企业客户背调, 背调价目 } from "@/actions/research-actions";
 import { 不算提交 } from "@/lib/stale-submit";
 import { patchCustomer } from "../actions";
 import type { 客户档案 } from "@/lib/research/subject";

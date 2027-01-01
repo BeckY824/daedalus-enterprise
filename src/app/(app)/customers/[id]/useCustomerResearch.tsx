@@ -10,7 +10,7 @@ import ResearchPerson from "@/components/research/ResearchPerson";
 import { useResearchEntry } from "@/components/research/ResearchEntry";
 import type { Turn } from "@/lib/home-thread";
 import { fmtMonthDay } from "@/lib/utils";
-import { 最近背调, 背调价目 } from "@/lib/research/actions";
+import { 最近背调, 背调价目 } from "@/actions/research-actions";
 import { 客户背调对象, 对象说明, type 客户档案 } from "@/lib/research/subject";
 import type { 最近背调结果 } from "@/lib/research/latest";
 

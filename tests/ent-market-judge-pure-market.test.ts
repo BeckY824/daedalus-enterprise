@@ -29,7 +29,7 @@ import { 写市场判定开关 } from "@/lib/biz-core/market-judge";
 import { 市场判定步, 背调要先判话 } from "@/lib/biz-core/market-judge-core";
 import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
-import { 新建客户并存背调, 认联系方式 } from "@/lib/research/actions";
+import { 新建客户并存背调, 认联系方式 } from "@/actions/research-actions";
 import { 设客户背调 } from "@/lib/research/ent-switch";
 import { 初始状态 } from "@/lib/research/state";
 

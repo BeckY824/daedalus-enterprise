@@ -34,7 +34,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 搜客户, 取客户选项, 取客户近况 } from "@/actions/customer-pick";
 import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
 import { 最近客户 } from "@/actions/global-search";
-import { 最近背调, 企业客户背调 } from "@/lib/research/actions";
+import { 最近背调, 企业客户背调 } from "@/actions/research-actions";
 import { 并进来的合并单, 预览合并 } from "@/actions/merge-actions";
 import { 问为什么 } from "@/app/(app)/customers/[id]/history-why-actions";
 import { 新项目分配数据, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";

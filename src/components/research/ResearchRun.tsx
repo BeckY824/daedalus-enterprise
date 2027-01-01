@@ -27,7 +27,7 @@ import type { Turn } from "@/lib/home-thread";
 import { 报告文本 } from "@/lib/research/report";
 import { 背调要先判话 } from "@/lib/biz-core/market-judge-core";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
-import { 背调价目, 存背调到客户, 新建客户并存背调, 找同名客户, 认联系方式 } from "@/lib/research/actions";
+import { 背调价目, 存背调到客户, 新建客户并存背调, 找同名客户, 认联系方式 } from "@/actions/research-actions";
 import { 真回车 } from "@/lib/enter-key";
 
 /** 存了 = 企业版客户页发起的跑完已经自动存进这位客户的背调（lib/research/stream.ts），不用再点「存进客户」 */

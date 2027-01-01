@@ -1,4 +1,4 @@
-import type { 背调价目 } from "./actions";
+import type { 背调价目 } from "@/actions/research-actions";
 
 /**
  * 背调模式下按发送（Enter / 点钮）去向：价目还没取回来（null）= 排队等，价目回来再发，不静默吞；

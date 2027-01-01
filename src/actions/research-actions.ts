@@ -20,29 +20,29 @@
  */
 import type { 名称挡, 确认单位名 } from "@/lib/enterprise/customer-name-rule";
 import { revalidatePath } from "next/cache";
-import { requireUser } from "../auth";
-import { prisma } from "../prisma";
+import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 不挂项目也能存 } from "@/lib/biz-core/follow-needs-project";
 import { saveCustomer } from "@/app/(app)/customers/actions";
-import { 选通道 } from "./channel";
-import { 认背调状态 } from "./state";
-import { 报告文本, 背调标题 } from "./report";
-import { 读最近背调, type 最近背调结果 } from "./latest";
-import { 认号码, type 号码信息 } from "./person";
+import { 选通道 } from "@/lib/research/channel";
+import { 认背调状态 } from "@/lib/research/state";
+import { 报告文本, 背调标题 } from "@/lib/research/report";
+import { 读最近背调, type 最近背调结果 } from "@/lib/research/latest";
+import { 认号码, type 号码信息 } from "@/lib/research/person";
 import { 有规矩 } from "@/lib/house-rules";
 import { 无卡撞说法 } from "@/lib/enterprise/dupe-say";
 import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
 import { 背调要先判话 } from "@/lib/biz-core/market-judge-core";
 import { 是业务线 } from "@/lib/biz-core/assign-line";
-import { 客户背调开着, 背调未开话 } from "./ent-switch";
-import { 客户背调挡, 存企业背调, 校真实性, 最近企业背调, 能发起客户背调, type 企业上次背调, type 收起的背调 } from "./ent-store";
-import { 今天还剩, 客户在跑, 每人每天背调上限 } from "./ent-limits";
+import { 客户背调开着, 背调未开话 } from "@/lib/research/ent-switch";
+import { 客户背调挡, 存企业背调, 校真实性, 最近企业背调, 能发起客户背调, type 企业上次背调, type 收起的背调 } from "@/lib/research/ent-store";
+import { 今天还剩, 客户在跑, 每人每天背调上限 } from "@/lib/research/ent-limits";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
 import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 只读客户 } from "@/lib/team-scope";
-import { defaultClient } from "../prisma";
+import { defaultClient } from "@/lib/prisma";
 
 export async function 背调价目(): Promise<{ 可用: true; 扣次: number; 还剩: number | null; 模拟: boolean; 每日上限?: number } | { 可用: false; 原因: string }> {
   const me = await requireUser();

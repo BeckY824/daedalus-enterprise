@@ -22,7 +22,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
-import { 最近背调 } from "@/lib/research/actions";
+import { 最近背调 } from "@/actions/research-actions";
 import { 读最近背调 } from "@/lib/research/latest";
 import { 背调标题前缀 } from "@/lib/research/report";
 import { 取首页待办 } from "@/app/(app)/dashboard/todo-actions";

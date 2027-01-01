@@ -30,7 +30,7 @@ import { 是刚交过来的 } from "@/lib/home-ask";
 import AskBox from "@/components/AskBox";
 import { 认背调意图 } from "@/lib/research/intent";
 import { 认背调对象 } from "@/lib/research/target";
-import { 背调价目 } from "@/lib/research/actions";
+import { 背调价目 } from "@/actions/research-actions";
 import { 排队后要发的字, 背调发送去向 } from "@/lib/research/send-gate";
 import MailPaste from "@/components/research/MailPaste";
 import { useResearchEntry } from "@/components/research/ResearchEntry";

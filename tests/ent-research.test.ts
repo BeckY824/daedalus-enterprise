@@ -70,7 +70,7 @@ import { 只读角色话 } from "@/lib/biz-core/permissions";
 import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 初始状态, 归约 } from "@/lib/research/state";
 import { 背调一次 } from "@/lib/research/stream";
-import { 存背调到客户, 背调价目 } from "@/lib/research/actions";
+import { 存背调到客户, 背调价目 } from "@/actions/research-actions";
 
 const cfg = { baseUrl: "https://relay.example/v1/", apiKey: "test-key", model: "deepseek-v4-flash" };
 
