@@ -9,6 +9,9 @@ import { 事务里记日志, 有客户全名, 账号在用, 账号名们 } from 
 import { 打法写 } from "@/lib/playbook-write-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 一条打法, 打法层 } from "@/lib/playbook-slot";
+import { 读附言 } from "@/lib/enterprise/reject-reason";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 打法通过附言通知 } from "@/lib/enterprise/notice-playbook-approved";
 
 const prisma = 包库带原始("教练");
 type 库 = Prisma.TransactionClient;
@@ -67,8 +70,8 @@ const 改到 = (r: { count: number }) => {
   if (r.count === 0) throw new 拒(过期话);
 };
 
-async function 记(tx: 库, 人: 操作人, action: "create" | "update", id: string, summary: string) {
-  await 事务里记日志(tx, 人, { action, entity: "EntPlaybook", entityId: id, summary });
+async function 记(tx: 库, 人: 操作人, action: "create" | "update", id: string, summary: string, 附言?: string) {
+  await 事务里记日志(tx, 人, { action, entity: "EntPlaybook", entityId: id, summary, ...(附言 ? { detail: JSON.stringify({ 附言 }) } : {}) });
 }
 
 async function 读条(tx: 库, id: string) {
@@ -160,16 +163,16 @@ export async function 撤回(人: 操作人, versionId: string): Promise<结果>
 }
 
 /** 审过和退回修改共用：定这一版的去向。作者停用的当场作废（这一笔要落库，所以是返回而不是抛） */
-async function 定稿(人: 操作人, 入: 审入, 现在: Date, 结论: { status: "生效过" } | { status: "没通过"; rejectNote: string }): Promise<结果> {
+async function 定稿(人: 操作人, 入: 审入, 现在: Date, 结论: { status: "生效过" } | { status: "没通过"; rejectNote: string }, 附言 = ""): Promise<结果<{ 通过?: { playbookId: string; 标题: string; 第几版: number; editorId: string | null; authorId: string | null } }>> {
   if (!入.能审) return { ok: false, error: "你不能审打法" };
-  return 事务(async (tx): Promise<结果> => {
+  return 事务(async (tx) => {
     const { 版, 条 } = await 读版(tx, 入.versionId);
     if (条.authorId === 人.id || 改过的人(版).includes(人.id)) throw new 拒("自己写的要由别人审");
     const 还是那次 = { id: 版.id, status: "待审", submittedAt: 入.送审于 };
     if (条.authorId && !(await 账号在用(tx, 条.authorId))) {
       改到(await tx.entPlaybookVersion.updateMany({ where: 还是那次, data: { status: "作废" } }));
       await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版作废（作者账号已停用）`);
-      return { ok: false, error: "作者账号已停用，这一版已作废" };
+      return { ok: false as const, error: "作者账号已停用，这一版已作废" };
     }
     if (结论.status === "没通过") {
       const 错 = await 查真数据(tx, [["退回意见", 结论.rejectNote]]);
@@ -179,19 +182,27 @@ async function 定稿(人: 操作人, 入: 审入, 现在: Date, 结论: { statu
     if (结论.status === "生效过") {
       改到(await tx.entPlaybook.updateMany({ where: { id: 条.id, deletedAt: null }, data: { liveVersion: 版.no, updatedAt: 现在 } }));
     }
-    await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版${结论.status === "生效过" ? "审过生效" : "退回修改"}`);
-    return { ok: true };
+    await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版${结论.status === "生效过" ? "审过生效" : "退回修改"}`, 附言);
+    return { ok: true as const, ...(附言 ? { 通过: { playbookId: 条.id, 标题: 条.title, 第几版: 版.no, editorId: 版.editorId, authorId: 条.authorId } } : {}) };
   });
 }
 
-export async function 审过(人: 操作人, 入: 审入, 现在: Date): Promise<结果> {
-  return 定稿(人, 入, 现在, { status: "生效过" });
+export async function 审过(人: 操作人, 入: 审入 & { 附言?: unknown }, 现在: Date): Promise<结果> {
+  if (!入.能审) return { ok: false, error: "你不能审打法" };
+  const 写了 = 读附言(入.附言);
+  if (!写了.ok) return 写了;
+  const 附言 = 通知文字打码(写了.附言);
+  const r = await 定稿(人, 入, 现在, { status: "生效过" }, 附言);
+  if (!r.ok) return r;
+  if (r.通过) await 打法通过附言通知(人.id, r.通过, 附言);
+  return { ok: true };
 }
 
 export async function 退回修改(人: 操作人, 入: 审入 & { 意见: string }, 现在: Date): Promise<结果> {
   const rejectNote = 入.意见.trim();
   if (!rejectNote) return { ok: false, error: "请写退回意见" };
-  return 定稿(人, 入, 现在, { status: "没通过", rejectNote });
+  const r = await 定稿(人, 入, 现在, { status: "没通过", rejectNote });
+  return r.ok ? { ok: true } : r;
 }
 
 /** 让审过的某一版重新生效；留痕在操作日志 */
