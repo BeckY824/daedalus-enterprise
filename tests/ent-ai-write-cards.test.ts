@@ -986,12 +986,13 @@ describe("记沟通卡：多个在推项目列候选、只列在推的、回话�
 
   it("按客户名找到几个项目：截断之前按最近在跟排，超过上限时最近在跟的不被项目更新时间挤掉（T-0668）", async () => {
     const 建 = await 一客多项("深湾", "13900000059");
-    for (let i = 1; i <= 11; i++) await 建(`深湾${i}号`, i);
+    const 号们: string[] = [];
+    for (let i = 1; i <= 11; i++) 号们.push(await 建(`深湾${i}号`, i));
     const 在跟 = await 建("深湾老项目", 300, 0.5); // 项目更新最早，半天前刚跟过
     const { 卡 } = await 出("propose_project_followup", { project: "深湾", ...沟通参 }, 乙, "给深湾记一下");
     expect(卡!.候选).toHaveLength(10);
     expect(卡!.候选![0].id).toBe(在跟);
-    expect(卡!.候选![1].名).toBe("深湾1号");
+    expect(卡!.候选![1].id).toBe(号们[0]);
   });
 
   it("加卡点：先筛能不能发再截 10 个，自己负责的不被更近在跟、但只是组员的项目挤掉；去掉的名字最多列 10 个（T-0711）", async () => {
