@@ -55,7 +55,7 @@ const 例外: Record<string, [number, string]> = {
   "lib/enterprise/merge-request.ts": [1, "合并申请被拒后多久能再提"],
   "lib/enterprise/notice-live.ts": [1, "通知里回复提醒的提前量"],
   "lib/enterprise/reply-notice.ts": [1, "约定回复时间前的提前提醒，只圈哪些快到点"],
-  "lib/enterprise/repeat-todo-clock.ts": [2, "重复咨询待办的提醒步长，只发提醒不收回"],
+  "lib/enterprise/repeat-todo-clock.ts": [2, "重复咨询二选一待办的钟（E-1001、E-1003），另一套口径，不决定线索接收时限"],
   "lib/enterprise/share-confirm-core.ts": [1, "共享确认申请几时作废"],
   "lib/project/blocker.ts": [1, "卡点的期限按天数"],
   "lib/project/lead-verify-creator.ts": [1, "线索核实里建单人的 90 分钟窗口"],
