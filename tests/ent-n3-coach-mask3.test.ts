@@ -24,7 +24,7 @@ import { 公海码换回 } from "@/lib/biz-core/pool-mask-restore";
 import { 读计划可选项目, 写项目下一步 } from "@/lib/agent/plan-to-project";
 import { 下一步给看 } from "@/lib/agent/plan-reschedule";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 说撞车 } from "@/lib/project/edit-seen-db";
 import { 文字格看到的 } from "@/lib/project-core/edit-seen";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";

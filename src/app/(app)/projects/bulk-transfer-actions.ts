@@ -12,7 +12,7 @@ import { 缺确认话, 线已变话, 批量超量话, 批量转让一次最多, 
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 挂项目单, 本人要移交, 核移交项目 } from "@/lib/flows/project-handover";
 import { revalidatePath } from "next/cache";
-import { 编辑项目 } from "./actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 
 const 批量缺确认话 = "跨业务线的要先确认业务线，这个没有转";
 const 没看到话 = "没带上打开时看到的负责人，请刷新页面再转";

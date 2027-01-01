@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";
 import { 可选原因们 } from "@/lib/biz-core/blocker";
 import { 改过的键 } from "@/lib/project-core/edit-seen";

@@ -26,7 +26,7 @@ import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-a
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 市场成员key } from "@/lib/biz-core/market";
 import { 市场改分通知 } from "@/lib/enterprise/notice-sources";
-import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: string, 市场: string, 经理: string, 小王: string, 小张: string;

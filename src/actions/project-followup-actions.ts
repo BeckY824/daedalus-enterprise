@@ -1,8 +1,5 @@
 "use server";
 /** 记项目沟通、记之前的须知、项目上「复制上一条」的页面入口（从 projects/actions.ts 搬出，T-1798） */
-import { revalidatePath } from "next/cache";
-import { getBusiness } from "@/lib/business";
-import { 项目模式没开提示 } from "@/lib/business-tab-name";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/biz-core/follow-needs-project";
 import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec";
 import { 记到别家挡 } from "@/lib/flows/follow-other-customer";
@@ -43,18 +40,7 @@ import { 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
 import { 带号记沟通 } from "@/lib/enterprise/submit-follow";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 下一步办结 } from "@/lib/enterprise/notice-settle";
-
-const 没开 = { ok: false as const, error: 项目模式没开提示 };
-
-async function 开着(): Promise<boolean> {
-  return (await getBusiness()).projectMode === true;
-}
-
-function 刷新项目(projectId?: string, customerId?: string) {
-  revalidatePath("/projects");
-  if (projectId) revalidatePath(`/projects/${projectId}`);
-  if (customerId) revalidatePath(`/customers/${customerId}`);
-}
+import { 没开, 开着, 刷新项目 } from "@/actions/project-action-common";
 
 /**
  * 在项目上记一条沟通（项目详情「记一条」）。下一步做什么必填一句话；开了超时回收的线索 / 商机阶段还要带下一步时间。

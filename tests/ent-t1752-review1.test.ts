@@ -22,7 +22,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, 撤销改负责人, 条线撤回转让 } from "@/app/(app)/customers/actions";
-import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 确认交接 } from "@/actions/handover-actions";
 import { 请上级转话, 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
 import { 跨线转的 } from "@/lib/enterprise/cross-line-changed";
