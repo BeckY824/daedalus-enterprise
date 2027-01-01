@@ -46,7 +46,7 @@ import { 看板时段, 周期们, 自定义, 档自地址, type 档, type 看板
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import FilterSelect from "@/components/FilterSelect";
-import { FilterEmpty } from "@/components/EmptyBlock";
+import { FilterEmpty } from "@/components/EmptyBlock"; import CreditList from "@/packs/channels/ui/CreditList";
 
 export type { 渠道行 };
 type Row = 渠道行;
@@ -102,7 +102,7 @@ function ChannelsView({
   users,
   属性选项 = [],
   能录 = false,
-  能管 = true,
+  能管 = true, 取归属,
   看板底数,
   看板段 = null, 创成 = null,
   公海 = null,
@@ -122,7 +122,7 @@ function ChannelsView({
    * 能不能新建、编辑、停用、删除渠道（10-30 B1）：企业版只有系统管理员、市场管理（channel-stats.ts 的 能管渠道），
    * 别人只读——「新建渠道」、空态的新建、行上「⋯」、抽屉里的「编辑」都不出。服务端 挡管 再挡一道
    */
-  能管?: boolean;
+  能管?: boolean; 取归属?: Parameters<typeof CreditList>[0]["取"];
   /** 总览看板的底数（企业版才有，channel-dash.ts）；没有就不摆看板 */
   看板底数?: 看板底数 | null;
   /** 看板选着「自定义」时那一段（服务端读好地址栏）；没选 = null */
@@ -821,14 +821,14 @@ function ChannelsView({
           </>
         }
         extra={
-          能管 && (
+          <>{取归属 && <CreditList 取={取归属} />}{能管 && (
             <Space size={8} wrap>
               {两层 && <Button onClick={() => set开主渠道(true)}>主渠道</Button>}
               <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm(null)}>
                 新建渠道
               </Button>
             </Space>
-          )
+          )}</>
         }
       />
 
