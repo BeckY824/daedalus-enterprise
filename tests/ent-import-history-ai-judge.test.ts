@@ -112,4 +112,7 @@ describe("开机登记", () => {
   it("instrumentation-node 直接加载读附件的登记处，不靠间接引用", () => {
     expect(readFileSync("src/instrumentation-node.ts", "utf8")).toContain('await import("./lib/enterprise/tri-state-attach")');
   });
+  it("超时回收也在开机时直接加载（用例的 setup 替它登记了，线上漏掉不会有别的用例红）", () => {
+    expect(readFileSync("src/instrumentation-node.ts", "utf8")).toContain('await import("./lib/flows/timeout-reclaim")');
+  });
 });
