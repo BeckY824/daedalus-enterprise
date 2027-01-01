@@ -4,7 +4,6 @@ import { defaultClient } from "@/lib/prisma";
 import { 事务里读 } from "@/lib/pack-read";
 import { 包要看 } from "@/packs/needs";
 import { resetDb } from "./reset";
-// @ts-expect-error 统计脚本没有类型
 import { 查库处 } from "../scripts/pack-read-audit.mjs";
 
 const 人 = "tx_a";
