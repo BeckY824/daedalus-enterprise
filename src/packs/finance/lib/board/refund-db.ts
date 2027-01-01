@@ -183,7 +183,7 @@ export async function 确认退款(me: 退款操作人, refundId: string, 现在
     await 发项目通知({ id: r.projectId, ownerId: 负责人 }, [负责人], { kind: "财务待办", title: `项目「${项目名}」有一笔退款已确认`, body: `请到项目页查看。${附言尾(通知文字打码(说))}`, link: 到卡(r.projectId, 退款卡落点), key: `refund-confirm:${单号}:${现在.getTime()}` });
     // 登记的人不是负责人也不是本人：原来不发，写了附言才发一条；打不开项目的照旧不发
     if (说 && 登记人 !== me.id && 登记人 !== 负责人) {
-      const 登 = await prisma.user.findFirst({ where: { id: 登记人, active: true }, select: { id: true, name: true, role: true } });
+      const 登 = await 读人员("财务").user.findFirst({ where: { id: 登记人, active: true }, select: { id: true, name: true, role: true } });
       if (登 && (await 打得开的(await 权限组织(), [登], r.projectId)).length > 0) await 发(async () => [登.id], { kind: "财务待办", title: `项目「${项目名}」你登记的退款已确认`, body: `请到项目页查看。${附言尾(通知文字打码(说))}`, link: `/projects/${r.projectId}` });
     }
   }
