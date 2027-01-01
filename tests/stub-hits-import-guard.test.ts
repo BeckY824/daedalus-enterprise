@@ -138,11 +138,15 @@ it("塞一条挂空的正则认得出来", () => {
 
 it("每份打包用例里，桩的导出名没有落到没接住的 \"use server\" 文件上", () => {
   // stub-*.test.ts 是守卫自己，里面的桩是样本
-  const 核过 = fs
+  const 结 = fs
     .readdirSync(__dirname)
     .filter((n) => /\.test\.tsx?$/.test(n) && !n.startsWith("stub-"))
-    .flatMap((n) => 核用例(path.join(__dirname, n)) ?? []);
+    .map((n) => [n, 核用例(path.join(__dirname, n))] as const);
+  const 核过 = 结.flatMap(([, r]) => r ?? []);
   expect(核过.length).toBeGreaterThan(400);
+  expect(核过.flatMap((r) => r.认不出)).toEqual([]);
+  // 无名 = 这份等于没按名字核
+  expect(结.filter(([, r]) => r?.无名).map(([n]) => n)).toEqual([]);
   expect(核过.flatMap((r) => r.对不上.map((x) => `${x.位} ${x.名.join(",")} -> ${x.写法.join(",")}（${x.文件}）`))).toEqual([]);
 }, 120_000);
 
@@ -162,4 +166,19 @@ it("别处有同名 const，循环里的桩照样认得出", () => {
     `import { build } from "esbuild"; for (const [r, 文] of [[/^\\.\\/actions$/, "export const saveChannel=1;"]]) stub(r, 文); const r = await h(); const 入 = 'import "@/packs/channels/ui/actions"; createRoot';`,
   )!.对不上.flatMap((x) => x.名);
   expect(出).toEqual(["saveChannel"]);
+});
+
+it("返回值写在 onLoad contents 里的桩接错地方认得出来，接对了不报", () => {
+  const 样 = (正则: string) =>
+    核用例(
+      path.join(__dirname, "x-ui.test.ts"),
+      `import { build } from "esbuild"; const p={setup(b){ b.onResolve({filter:${正则}},a=>({path:a.path,namespace:"f"})); b.onLoad({filter:/.*/,namespace:"f"},()=>({contents:"export const saveChannel=1;"})); }}; const 入 = 'import "@/packs/channels/ui/actions"; createRoot';`,
+    )!;
+  expect(样(String.raw`/^\.\/actions$/`).对不上.flatMap((x) => x.名)).toEqual(["saveChannel"]);
+  expect(样(String.raw`/channels\/ui\/actions$/`)).toEqual({ 对不上: [], 认不出: [], 无名: false });
+});
+
+it("认不出的桩写法报得出来", () => {
+  const r = 核用例(path.join(__dirname, "x-ui.test.ts"), `import { build } from "esbuild"; stub(造正则(), ""); const 入 = 'import "@/packs/channels/ui/actions"; createRoot';`)!;
+  expect(r.认不出).toHaveLength(1);
 });

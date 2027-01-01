@@ -1,7 +1,8 @@
 /**
  * 按一份界面用例实际走到的引用核桩（T-1798）：从用例里 esbuild 的入口出发逐文件走引用，桩正则接住的就停；
  * 走到没被接住的 "use server" 文件（全局会补空跑自动桩），而某个桩里手写的导出名在它身上也有，就是这个桩接错了地方。
- * 限度：靠名字重合判定，只有默认导出的组件桩搬了家认不出。
+ * 限度：靠名字重合判定，只有默认导出的组件桩搬了家认不出；桩写在 helpers 里只认用例直接引的那一层；
+ * 按来路分的桩（回调里看 importer）当成一律接住；onLoad 只认同一插件里 namespace 写成字符串字面量的。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -60,8 +61,9 @@ function 读(文件: string, 源: string) {
   走(s, (n) => {
     if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) 声明.set(n.name.text, n.initializer);
   });
-  const 名集 = (e: ts.Node | string | undefined, 深 = 0): Set<string> => {
+  const 名集 = (e: ts.Node | ts.Node[] | string | undefined, 深 = 0): Set<string> => {
     if (typeof e === "string") return 导出(e);
+    if (Array.isArray(e)) return new Set(e.flatMap((x) => [...名集(x, 深)]));
     const r = new Set<string>();
     if (!e || 深 > 3) return r;
     走(e, (x) => {
@@ -81,7 +83,41 @@ function 读(文件: string, 源: string) {
     }
     return undefined;
   };
-  const 收 = (e: ts.Expression, 内容: ts.Node | string | undefined): void => {
+  /** 一个节点里所有字符串常量（插件的 namespace 名） */
+  const 串们 = (n: ts.Node) => {
+    const r = new Set<string>();
+    走(n, (x) => void (ts.isStringLiteralLike(x) && r.add(x.text)));
+    return r;
+  };
+  /** onResolve 把引用改到某个 namespace 时，返回值写在同一插件 onLoad({ namespace }) 的 contents 里 */
+  const 装载 = (解: ts.CallExpression): ts.Node[] => {
+    const 回调 = 解.arguments[1];
+    if (!回调) return [];
+    const 空间 = 串们(回调);
+    let 插件: ts.Node = 解;
+    while (插件.parent && !ts.isFunctionLike(插件)) 插件 = 插件.parent;
+    const r: ts.Node[] = [];
+    走(插件, (x) => {
+      if (!ts.isCallExpression(x) || !x.expression.getText(s).endsWith(".onLoad") || !x.arguments[1]) return;
+      const o = x.arguments[0];
+      const p = ts.isObjectLiteralExpression(o) ? o.properties.find((y) => y.name?.getText(s) === "namespace") : undefined;
+      if (p && ts.isPropertyAssignment(p) && ts.isStringLiteralLike(p.initializer) && 空间.has(p.initializer.text)) r.push(x.arguments[1]);
+    });
+    return r;
+  };
+  /** stub 自己定义里的形参，不算认不出 */
+  const 是形参 = (n: ts.Node, 变量: string) => {
+    for (let p = n.parent; p; p = p.parent) if (ts.isFunctionLike(p) && p.parameters.some((x) => x.name.getText(s) === 变量)) return true;
+    return false;
+  };
+  const 认不出: string[] = [];
+  /** 收一个过滤写法；一条桩都没收出来的记进「认不出」 */
+  const 认 = (e: ts.Expression, 内容: Parameters<typeof 收>[1]) => {
+    const 前 = 桩.length;
+    收(e, 内容);
+    if (桩.length === 前 && !(ts.isIdentifier(e) && 是形参(e, e.text))) 认不出.push(`${path.relative(根, 文件)}:${行(e)} ${e.getText(s)}`);
+  };
+  const 收 = (e: ts.Expression, 内容: ts.Node | ts.Node[] | string | undefined): void => {
     const 加 = (re: RegExp, c = 内容) => void 桩.push({ re, 位: `${path.relative(根, 文件)}:${行(e)}`, 名: [...名集(c)] });
     const 加公用 = (k: string) => 公用[k].forEach(([re, 自带]) => 加(re, 自带 ?? 内容));
     if (ts.isRegularExpressionLiteral(e)) return 加(字面(e.text));
@@ -124,12 +160,12 @@ function 读(文件: string, 源: string) {
     if (ts.isImportDeclaration(n)) 引.push((n.moduleSpecifier as ts.StringLiteral).text);
     if (ts.isCallExpression(n)) {
       const 调 = n.expression.getText(s);
-      if ((调 === "stub" || 调 === "桩") && n.arguments[0]) 收(n.arguments[0], n.arguments[1]);
+      if ((调 === "stub" || 调 === "桩") && n.arguments[0]) 认(n.arguments[0], n.arguments[1]);
       if (调.endsWith(".onResolve")) {
         const o = n.arguments[0];
         const p = o && ts.isObjectLiteralExpression(o) ? o.properties.find((x) => x.name?.getText(s) === "filter") : undefined;
         if (p && ts.isPropertyAssignment(p)) {
-          if (p.initializer.getText(s) !== "/.*/") 收(p.initializer, n.arguments[1]);
+          if (p.initializer.getText(s) !== "/.*/") 认(p.initializer, [...n.arguments.slice(1, 2), ...装载(n)]);
         } else if (p) {
           // for (const [filter, code] of 清单)
           const f = 循环(n, "filter");
@@ -156,7 +192,7 @@ function 读(文件: string, 源: string) {
       if (t) for (const m of t.matchAll(/from\s*["'](@\/[^"'\n]+)["']/g)) 入口.push(m[1]);
     });
   }
-  return { 桩, 入口, 引 };
+  return { 桩, 入口, 引, 认不出 };
 }
 
 const 服务端缓 = new Map<string, Set<string> | null>();
@@ -192,8 +228,8 @@ const 解 = (i: string, 从: string) => {
     .find((x) => fs.statSync(x, { throwIfNoEntry: false })?.isFile());
 };
 
-/** 核一份用例。不打包或没有桩返回 null */
-export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8")): { 对不上: 对不上[] } | null {
+/** 核一份用例。不打包或没有桩返回 null；无名 = 桩一个导出名都没取到、源码里却写了导出 */
+export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8")): { 对不上: 对不上[]; 认不出: string[]; 无名: boolean } | null {
   if (!/esbuild|helpers\/project-detail-page/.test(源)) return null;
   const r = 读(文件, 源);
   // action-stubs 是工具函数，不是某份用例的桩
@@ -203,8 +239,9 @@ export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8"))
     const h = 读(f, fs.readFileSync(f, "utf8"));
     r.桩.push(...h.桩);
     r.入口.push(...h.入口);
+    r.认不出.push(...h.认不出);
   }
-  if (!r.桩.length || !r.入口.length) return null;
+  if ((!r.桩.length && !r.认不出.length) || !r.入口.length) return null;
   const 漏 = new Map<string, Set<string>>();
   const 看过 = new Set<string>();
   const 队: [string, string][] = [...new Set(r.入口)].filter((x) => !x.startsWith("0")).map((x) => [x.startsWith("src/") ? `./${x}` : x, 根]);
@@ -228,5 +265,6 @@ export function 核用例(文件: string, 源 = fs.readFileSync(文件, "utf8"))
       if (名.length) 出.push({ 位: x.位, 名, 写法: [...写法], 文件: path.relative(根, f) });
     }
   }
-  return { 对不上: 出 };
+  const 无名 = r.桩.every((x) => !x.名.length) && /export (const|let|async|function|\{)/.test(源);
+  return { 对不上: 出, 认不出: r.认不出, 无名 };
 }
