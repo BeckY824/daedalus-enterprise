@@ -147,10 +147,32 @@ export async function 读通知动静(): Promise<{ 未读: number; 最新: numbe
   return { 未读, 最新 };
 }
 
-export async function 标已读(id: string): Promise<number> {
+/** 抽屉「知晓」一次最多画几条、往回看几天（T-1690 四） */
+const 知晓条数 = 20, 知晓天数 = 14;
+
+/** 本人还没读、现况是「只看」的近 14 天消息；看别人时不取。现况没判成按出错报，免得把要办的当知晓标掉 */
+export async function 读知晓(): Promise<{ 项: { id: string; 标题: string; 时: string; 链接: string | null }[]; 还有: number }> {
+  if (!有规矩("通知")) return { 项: [], 还有: 0 };
+  const me = await requireUser();
+  if (me.视图由) return { 项: [], 还有: 0 };
+  const 起 = Date.now() - 知晓天数 * 86_400_000;
+  const 原 = (await 我的通知(me.id, 要办找几条, { 只未读: true, 上限: 要办找几条 })).filter((r) => Date.parse(r.createdAt) >= 起);
+  const 判 = await 判现况(me, 原);
+  if (判.没判成) throw new Error("消息现况没判成");
+  const 装 = await 装通知(me, 原.filter((r) => !判.补标.has(r.id)));
+  const 现况 = 静音不算要办(装, 判.现况);
+  const 看 = 装.filter((r) => 现况[r.id]?.态 === "只看").map(通知显示);
+  return {
+    项: 看.slice(0, 知晓条数).map((r) => ({ id: r.id, 标题: r.title, 时: r.createdAt, 链接: r.link })),
+    还有: Math.max(0, 看.length - 知晓条数),
+  };
+}
+
+/** 给一串编号 = 只标这几条（知晓组关抽屉时），最多一屏的量 */
+export async function 标已读(id: string | string[]): Promise<number> {
   if (!有规矩("通知")) return 0;
   const me = await requireUser();
-  await 标通知已读(me.id, id);
+  for (const x of (Array.isArray(id) ? id.slice(0, 知晓条数) : [id])) if (typeof x === "string") await 标通知已读(me.id, x);
   return 未读通知数(me.id);
 }
 

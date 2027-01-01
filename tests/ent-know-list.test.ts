@@ -39,7 +39,7 @@ beforeEach(async () => {
 describe("读知晓", () => {
   it("2 条只看 + 1 条要办：只出 2 条只看；别人的、超过 14 天的、读过的不出", async () => {
     await 建("kn_a", 1000); await 建("kn_b", 2000);
-    const 批 = await prisma.entReleaseCap.create({ data: { userId: "kn_u2", kind: "放回公海", status: "待审批" } as never });
+    const 批 = await prisma.entReleaseCap.create({ data: { userId: "kn_u2", kind: "放回公海", status: "待审批", day: "d", targetId: "t" } });
     await 建("kn_todo", 0, "kn_u1", `release-cap:${批.id}`);
     await 建("kn_old", 15 * 天); await 建("kn_other", 0, "kn_u2");
     await 建("kn_read", 0); await 标已读("kn_read");

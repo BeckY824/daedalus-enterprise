@@ -13,6 +13,9 @@ import { GroupTitle } from "@/components/kit/TaskRow";
 /** 本人待办点开才取（首页首屏用不着） */
 const TodoList = 可重试(() => dynamic(() => import("./TodoList").catch(() => 没取到("待办")), { ssr: false, loading: () => <p className="notice-empty muted">正在读取…</p> }));
 
+/** 「知晓」组也是点开才取 */
+const KnowList = 可重试(() => dynamic(() => import("./KnowList").catch(() => 没取到("知晓")), { ssr: false }));
+
 const 无订阅 = () => () => {};
 
 /** 抽屉里两组的内容和件数（不含本人待办）；另 = 两组下面不计数的那几行；没读出 = 这次取数出错的几种 */
@@ -75,6 +78,7 @@ export default function TodoChip({ 抽屉, 待办数 = 0, 到期, 相关客户, 
             {办数 > 0 && <GroupTitle>要办的</GroupTitle>}
             <div className="cli-head-pop-l">{抽屉?.办}</div>
             {开过 && <TodoList 开={开} 上面有={数 > 本人.总数} 相关客户={相关客户} 去了={() => set开(false)} 数到={(总数, 期) => set取到({ 总数, 逾期: 期.逾期, 今天: 期.今天, 底 })} />}
+            {开过 && <KnowList 开={开} 去了={() => set开(false)} />}
           </section>
           <div className="cli-head-pop-l">{抽屉?.另}</div>
           {抽屉?.没读出?.map((名) => <p key={名} className="notice-empty muted" data-testid="today-unread">{名}没读出来</p>)}
