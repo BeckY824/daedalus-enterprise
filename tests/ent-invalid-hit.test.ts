@@ -24,7 +24,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 查号码, 恢复无效并重查 } from "@/actions/number-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 查重提示 } from "@/lib/biz-core/contact-format";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 
 let 管: string, 销: string, 另: string, 客户id: string;
 const 当 = (id: string, name: string, role: string) => { mocks.user = { ...mocks.user, id, name, role }; };

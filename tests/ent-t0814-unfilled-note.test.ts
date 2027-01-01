@@ -28,7 +28,7 @@ import { 读卡片态, 画卡 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 
 const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-unfilled-"));
 afterAll(async () => {
@@ -97,7 +97,7 @@ describe("首页落印", () => {
   });
   it("apply 把没填带给卡，卡存进落印并链到那个项目", () => {
     const 读 = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
-    expect(读("src/app/(app)/dashboard/apply.ts")).toContain("没填: { 话: 后.没填, 项目: 后.项目");
+    expect(读("src/actions/ai-apply.ts")).toContain("没填: { 话: 后.没填, 项目: 后.项目");
     expect(读("src/components/ProposalCard.tsx")).toContain("没填: r.没填");
     expect(读("src/components/ProposalCard.tsx")).toContain("落印?.没填?.项目");
   });

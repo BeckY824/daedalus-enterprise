@@ -6,7 +6,7 @@ import { 记确认 } from "@/lib/biz-core/ai-card-trace";
 import { 认段料, 重记话 } from "@/lib/enterprise/chat-segment";
 import { 已记下, 没写成 } from "@/lib/flows/ai-card-seen";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
-import type { ApplyResult, 确认选项 } from "./apply";
+import type { ApplyResult, 确认选项 } from "@/actions/ai-apply";
 
 type 我 = Awaited<ReturnType<typeof requireUser>>;
 

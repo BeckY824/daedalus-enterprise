@@ -105,7 +105,7 @@ export { 读成员 };
 export async function 默认写卡(我: SessionUser, 卡: Proposal, 凭据: 写入凭据, 选项?: { 同批已占客户?: string[]; 来源项目?: string; 同批多张?: boolean; 同批项目?: string; 回访项目?: string }): Promise<ApplyResult> {
   // 凭据必填（类型守着）：自动写带总闸放行的结果，人点的写带「人点」；运行时再核一遍，防被强转绕过
   if (凭据.种 === "过闸" ? 凭据.闸.过 !== true : 凭据.种 !== "人点") return { ok: false, error: "没有总闸放行的凭据，不写入" } as ApplyResult;
-  const { applyProposal } = await import("@/app/(app)/dashboard/apply");
+  const { applyProposal } = await import("@/actions/ai-apply");
   return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡, 凭据.种 === "过闸" ? { ...选项, 来源: "飞书直写" } : 选项)));
 }
 

@@ -39,7 +39,7 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({
 import { 认客户, 直写功能键, 写前确认键 } from "@/lib/agent/direct-write";
 import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 
 const 卡 = (customerId: string): Proposal => ({ id: "followup-0-x", kind: "add_followup", customerId, customerName: "x", type: "微信沟通", title: "", content: "聊了报价", occurredAt: "", reason: "r" }) as unknown as Proposal;
 const 号我 = "ou_eval_me";

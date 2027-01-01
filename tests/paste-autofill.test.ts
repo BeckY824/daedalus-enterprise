@@ -210,7 +210,7 @@ describe("审后必改 B：并发只补空 / 回执照实 / 留痕失败", () =>
 
 describe("apply.ts 两次推进都露出来", () => {
   it("带自动填入把第一步和第二步的推进并在一起，不丢第二步", () => {
-    const 源 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/dashboard/apply.ts"), "utf8");
+    const 源 = fs.readFileSync(path.join(process.cwd(), "src/actions/ai-apply.ts"), "utf8");
     expect(源).toContain('[r.推进, 后.推进].filter(Boolean).join("；")');
   });
 });
@@ -251,7 +251,7 @@ describe("权限与失败不影响跟进", () => {
 });
 
 describe("apply.ts 只在直写写成后才接上", () => {
-  const 源 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/dashboard/apply.ts"), "utf8");
+  const 源 = fs.readFileSync(path.join(process.cwd(), "src/actions/ai-apply.ts"), "utf8");
   it("来源=粘贴直写 + add_followup + 撤销凭据是跟进（真写成）才调第二步", () => {
     expect(源).toContain('r.ok && 选项?.来源 === "粘贴直写" && input?.kind === "add_followup" && r.撤销?.kind === "add_followup"');
   });

@@ -1067,7 +1067,7 @@ describe("T-0440 写成后出错：按入站行上的跟进编号认", () => {
 
 describe("T-0440 二审探针", () => {
   const 门 = () => { let 开!: () => void; const 等 = new Promise<void>((r) => { 开 = r; }); return { 开, 等 }; };
-  const 真写 = async (c: unknown) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c as never);
+  const 真写 = async (c: unknown) => (await import("@/actions/ai-apply")).applyProposal(c as never);
   const 挑 = (id: string, 写: unknown = undefined, 谁客户 = 客户) => 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, id, 谁客户, 写 as never).then((r) => r as unknown, (e: Error) => ({ 抛: e.message })));
   const 等到处理中 = (id: string) => vi.waitFor(async () => { expect((await 读(id)).status).toBe("processing"); });
   // 注入的钟往后拨 3 分钟（只拨 Date.now，不等真实时间）

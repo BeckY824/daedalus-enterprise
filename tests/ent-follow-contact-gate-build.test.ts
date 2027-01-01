@@ -38,7 +38,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { dayjs } from "@/lib/utils";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { mergeLeadInto } from "@/actions/lead-actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 线索建项目 } from "@/lib/project/from-lead";
 import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
 import { 查重领取记沟通 } from "@/lib/enterprise/dedupe-claim";

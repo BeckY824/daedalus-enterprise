@@ -39,13 +39,13 @@ export async function 挑客户写入飞书入站(id: string, customerId: string
   const 人 = typeof 联系人id === "string" && 联系人id ? 联系人id : undefined;
   const 认 = await 页上认售后(me, id, customerId, 项, 售后 === true);
   if (认 && "回" in 认) return 按客户打过码(认.回, customerId, true);
-  const 套 = 认?.套(async (c) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c), 人);
+  const 套 = 认?.套(async (c) => (await import("@/actions/ai-apply")).applyProposal(c), 人);
   // 沟通须有联系人（T-0727）：认不出是哪位的先把清单带回页上，和转发卡同一套判断
   const 查 = 人 ? null : await 页上问联系人(me, id, customerId, 项);
   const 问 = 套 ? 套.问(查) : 查;
   if (问) return 按客户打过码({ ok: false as const, error: 问.话, 联系人: 问.联系人 }, customerId, true);
   if (!再记 && await 刚记过一样的沟通(me, id, customerId, 项, 人)) return { ok: false, error: 刚记过一样的话, 重复: true };
-  const r = await 页上挑客户写入(me, id, customerId, 套 ? { 写卡: 套.写卡 } : 人 ? { 写卡: async (c) => (await import("@/app/(app)/dashboard/apply")).applyProposal({ ...c, contactId: 人 } as typeof c) } : {}, 项);
+  const r = await 页上挑客户写入(me, id, customerId, 套 ? { 写卡: 套.写卡 } : 人 ? { 写卡: async (c) => (await import("@/actions/ai-apply")).applyProposal({ ...c, contactId: 人 } as typeof c) } : {}, 项);
   if (!r.ok) {
     if (套) return { ok: false, error: 套.换错(r.error) };
     const 建 = r.项目们 || r.项目已变 ? undefined : await 页上可建项目(me, customerId);

@@ -11,7 +11,7 @@ const 根 = path.resolve(__dirname, "../src");
 const 登记: Record<string, string> = {
   "app/(app)/customers/[id]/page.tsx": "客户详情页自己另用 藏全部号 + 仅市管建项目看得到的 处理（page.tsx）",
   "app/(app)/channels/page.tsx": "渠道页：号码是渠道（合作方、中介）自己的电话，不是客户号码，没有「所属客户」可按",
-  "app/(app)/dashboard/apply.ts": "只剩改渠道卡落库前的现值核对：渠道自己的电话，不是客户号码（客户卡的现值核对已走按客户版）",
+  "actions/ai-apply.ts": "只剩改渠道卡落库前的现值核对：渠道自己的电话，不是客户号码（客户卡的现值核对已走按客户版）",
   "lib/research/ent-store.ts": "调研存档，非客户号码",
 };
 const 代码行 = (s: string) => s.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l));

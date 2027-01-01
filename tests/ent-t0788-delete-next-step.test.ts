@@ -21,7 +21,7 @@ import { 改项目沟通, 改项目下一步时间, 删项目沟通 } from "@/ap
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { deleteFollowUp } from "@/actions/customer-detail-actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
-import { undoProposal } from "@/app/(app)/dashboard/apply";
+import { undoProposal } from "@/actions/ai-apply";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 带出下一步, 删沟通带走下一步 } from "@/lib/biz-core/follow-next-step";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";

@@ -25,7 +25,7 @@ import { saveFollowUp, type FollowUpInput } from "@/actions/customer-detail-acti
 import { 沟通可选项目 } from "@/actions/follow-pick-actions";
 import { 领取 } from "@/actions/pool-claim-actions";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";

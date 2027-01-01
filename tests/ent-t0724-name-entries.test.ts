@@ -26,7 +26,7 @@ import { saveCustomer, patchCustomer, assignSalesOwner } from "@/actions/custome
 import { 领取 } from "@/actions/pool-claim-actions";
 import { convertLead } from "@/actions/lead-actions";
 import { 建档向导, 建档只建客户 } from "@/actions/project-create-actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 执行合并 } from "@/lib/enterprise/customer-merge";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { 老线索转项目, 忘掉转项目 } from "@/lib/flows/lead-to-project";

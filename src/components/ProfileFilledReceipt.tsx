@@ -27,7 +27,7 @@ export default function ProfileFilledReceipt({ 回执, 关 }: { 回执: 已填�
     set态("撤中");
     set话("");
     try {
-      const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+      const { undoProposal } = await import("@/actions/ai-apply");
       const r = await undoProposal(回执.撤销);
       if (!r.ok) { set话(r.error); set态("可撤"); return; }
       set态("已撤");

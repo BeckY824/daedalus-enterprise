@@ -21,7 +21,7 @@ import { 原因填写开着 } from "@/lib/biz-core/reason-text-db";
 import { resetDb } from "./reset";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import type { Proposal } from "@/lib/agent/proposals";
 

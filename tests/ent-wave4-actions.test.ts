@@ -25,7 +25,7 @@ import { loadFollowHistory, readFollowHistoryRow } from "@/actions/follow-histor
 import { 取客户近况 } from "@/actions/customer-pick";
 import { 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 确认交接 } from "@/actions/handover-actions";
-import { undoProposal } from "@/app/(app)/dashboard/apply";
+import { undoProposal } from "@/actions/ai-apply";
 import { 能交接 } from "@/lib/enterprise/offboard-handover";
 import { 不能导入导出 } from "@/lib/enterprise/import-perm";
 import { 不能改客户事项话 } from "@/lib/enterprise/follow-perm";

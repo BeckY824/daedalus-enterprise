@@ -17,7 +17,7 @@ import { 改项目下一步时间, 删项目沟通 } from "@/app/(app)/projects/
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { buildProjectProposal } from "@/lib/agent/project-proposals";
-import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal, undoProposal } from "@/actions/ai-apply";
 
 const 天 = 86_400_000;
 /** 随便一个北京上午 10 点，只当固定时钟用 */

@@ -39,7 +39,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 读待补建栏, 补建待补建记录 } from "@/lib/enterprise/repeat-unbuilt";
 import { 忘掉兼教练号码缓存 } from "@/lib/biz-core/coach-union-phone";
 

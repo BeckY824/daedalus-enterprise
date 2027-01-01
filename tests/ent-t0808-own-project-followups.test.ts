@@ -46,7 +46,7 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal, undoProposal } from "@/actions/ai-apply";
 import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { saveFollowUp } from "@/actions/customer-detail-actions";

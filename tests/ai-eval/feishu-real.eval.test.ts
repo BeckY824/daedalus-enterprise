@@ -27,7 +27,7 @@ import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 
 afterAll(async () => { await prisma.$disconnect(); });
 

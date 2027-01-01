@@ -30,7 +30,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { 首条附件票头 } from "@/lib/attachment-rules";
 import { 读一个 } from "@/components/AskFiles";

@@ -34,7 +34,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 只看某人键, 无主线索复核人键 } from "@/lib/project-core/org-core";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 终止项目进程 } from "@/app/(app)/projects/actions";
 import { 线索初判Action, 市场复核Action, 销售终验Action, 销售认领Action, 总管理终判Action, 撤回验证Action, 线索代判Action } from "@/actions/project-verify-actions";

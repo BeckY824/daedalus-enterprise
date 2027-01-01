@@ -25,7 +25,7 @@ import { 撞上话 } from "@/lib/project/next-step-clash-note";
 import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver";
 import { buildProjectProposal } from "@/lib/agent/project-proposals";
 import { 记到现有项目, 新提交号 } from "@/app/(app)/projects/new/wizard-t1214";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 北京日 } from "./helpers/beijing-date";
 
 const 天 = 86_400_000;

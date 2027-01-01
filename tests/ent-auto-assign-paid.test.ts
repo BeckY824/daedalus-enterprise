@@ -33,7 +33,7 @@ import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-r
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { 北京日 } from "./helpers/beijing-date";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { assignSalesOwner } from "@/actions/customer-actions";
 import { 查重领取, 查重领取框数据 } from "@/actions/dedupe-claim-actions";
 import { 改定时分配, 取消定时分配, 定时分配现在分 } from "@/app/(app)/leads/schedule-actions";

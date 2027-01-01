@@ -49,7 +49,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { 这一家的工具 } from "@/lib/agent/run";
 import { buildProposal, missingFields, describeProposal, type Proposal } from "@/lib/agent/proposals";
 import { 不可撤销, 跨阶段提醒, type 项目卡 } from "@/lib/agent/project-proposals";
-import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal, undoProposal } from "@/actions/ai-apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import * as 项目动作 from "@/app/(app)/projects/actions";
 import * as 记沟通动作 from "@/actions/project-followup-actions";

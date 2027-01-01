@@ -27,7 +27,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { POST } from "@/app/api/ai/stream/route";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 核日子 } from "@/lib/agent/plan-week-check";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 北京日 } from "./helpers/beijing-date";

@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 写入记号 } from "@/packs/feishu/lib/feishu-write-mark";
 import { 卡键of } from "@/packs/feishu/lib/feishu-card-key";
 

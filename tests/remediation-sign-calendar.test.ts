@@ -16,7 +16,7 @@ import { 摊开 } from "@/lib/import/plan";
 import { TOOLS } from "@/lib/agent/tools";
 import { buildProposal } from "@/lib/agent/proposals";
 import { 读现值 } from "@/lib/agent/current-values";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 const originalTZ = process.env.TZ;
 beforeEach(async () => { await resetDb(); invalidateSettingsCache(); process.env.TZ = "Asia/Shanghai"; await prisma.user.create({ data: { ...state.user, password: "qa" } }); });
 afterEach(() => { process.env.TZ = originalTZ; }); afterAll(async () => { await prisma.$disconnect(); });

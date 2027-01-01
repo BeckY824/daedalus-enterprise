@@ -22,7 +22,7 @@ import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-ru
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 as 开关 } from "@/lib/biz-core/rules";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { buildProposal, type Proposal } from "@/lib/agent/proposals";
 import { 北京日期 } from "./helpers/beijing-date";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

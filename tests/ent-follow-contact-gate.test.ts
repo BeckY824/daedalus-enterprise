@@ -36,7 +36,7 @@ import { dayjs } from "@/lib/utils";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 查重领取记沟通 } from "@/lib/enterprise/dedupe-claim";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 要问联系人, 卡上记进程, 刚记过一样的沟通, 页上记进程, 刚记过一样的话 } from "@/packs/feishu/lib/feishu-contact-pick";
 
 const 负责人 = "cg_owner";

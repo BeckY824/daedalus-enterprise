@@ -18,7 +18,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { missingFields } from "@/lib/agent/proposals";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";

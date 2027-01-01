@@ -382,7 +382,7 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
     const 分 = 按选定分(占后 ?? 草稿json, 客户); // T-1462：图里两位客户，只记选定这位那张
     if (分.跟进) 草稿 = { 文: 草稿.文, 卡: 分.跟进 };
     const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿读?.文 ? 按总结文组(草稿读.总结, 草稿.文) : 草稿.文, 客户.id, 客户.name, 项目id || undefined, 行.receivedAt, 兜底方式(读自己打的字(行.rawContent, 行.attachmentRef)));
-    const 写 = await 写入记号.run({ 入站id: id, 用户id: me.id, 令: 占.令 }, async () => (await (写卡 ?? (async (c) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c)))(卡)));
+    const 写 = await 写入记号.run({ 入站id: id, 用户id: me.id, 令: 占.令 }, async () => (await (写卡 ?? (async (c) => (await import("@/actions/ai-apply")).applyProposal(c)))(卡)));
     if (写.ok && 写.撤销?.kind === "add_followup") {
       // 标已写入：只认这一次的令号（编号在写跟进的事务里已按令号记上；换过令号 / 已被别的一次接走 = 改到 0 行，什么都不动，读现状回话）
       const 标 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", draftJson: { contains: 占.令 }, OR: [{ followUpId: null }, { followUpId: 写.撤销.id }] }, data: { status: "confirmed", customerId: 客户.id, projectId: null, followUpId: 写.撤销.id } });

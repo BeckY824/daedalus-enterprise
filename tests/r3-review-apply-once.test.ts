@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal, undoProposal } from "@/actions/ai-apply";
 
 let 客户 = "";
 let 序 = 0;

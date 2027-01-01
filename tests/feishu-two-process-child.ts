@@ -29,7 +29,7 @@ it("子进程", async () => {
     const 我 = { id: m.我, name: "测试销售", email: "me", role: "SALES", title: "" } as never;
     const 写 = async (c: unknown) => {
       if (m.卡门) { 说({ 到门: m.号 }); if (!早开) await new Promise<void>((r) => { 门开 = r; }); }
-      return (await import("@/app/(app)/dashboard/apply")).applyProposal(c as never);
+      return (await import("@/actions/ai-apply")).applyProposal(c as never);
     };
     if (m.坏) vi.spyOn(提醒模块, "客户跟进后勾掉将回收提醒").mockRejectedValueOnce(new Error("库没通"));
     const r = m.直

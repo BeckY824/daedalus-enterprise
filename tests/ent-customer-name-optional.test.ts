@@ -21,7 +21,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { buildProposal, missingFields } from "@/lib/agent/proposals";
 import { SCHEMAS } from "@/lib/agent/schemas";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -463,7 +463,7 @@ describe("没名客户：名单、挂联系人、公海、建项目、AI 找人�
     const c = await prisma.customer.findFirstOrThrow();
     const 改成 = "跟进中";
     await prisma.customer.update({ where: { id: c.id }, data: { followStatus: 改成 } });
-    const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+    const { undoProposal } = await import("@/actions/ai-apply");
     const r = await undoProposal({ kind: "set_status", customerId: c.id, field: "followStatus", to: "待跟进", 改成 });
     expect(r).toMatchObject({ ok: true });
     expect(await 日志()).toContain(`撤销 AI 建议：${全称或显名(c)}的状态改动`);

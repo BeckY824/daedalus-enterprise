@@ -19,7 +19,7 @@ import { 企业字典 } from "@/lib/biz-core/dict";
 import { 需附件的无效原因, 无效要附件话, 要附件佐证 } from "@/lib/biz-core/invalid-attach-texts";
 import { TOOLS } from "@/lib/agent/tools";
 import type { Proposal } from "@/lib/agent/proposals";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 终止项目进程, 改项目节点 } from "@/app/(app)/projects/actions";
 import { 线索初判Action, 市场复核Action } from "@/actions/project-verify-actions";
 import { 标无效客户 } from "@/actions/pool-mark-actions";

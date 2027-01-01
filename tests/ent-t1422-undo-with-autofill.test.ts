@@ -29,7 +29,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 const { 粘贴直写后续 } = await import("@/lib/agent/paste-autofill");
 const { 撤回画像卡, 画像项名 } = await import("@/lib/agent/apply-project");
-const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+const { undoProposal } = await import("@/actions/ai-apply");
 const { 退这条自动填的 } = await import("@/lib/agent/undo-followup-autofill");
 
 const B = DEFAULT_BUSINESS as BusinessConfig;

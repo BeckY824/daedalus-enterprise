@@ -22,7 +22,7 @@ import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 回收站列表, 恢复 } from "@/lib/enterprise/soft-delete";
 import { 规整沟通, 要下一步文字 } from "@/lib/project/wizard";
-import { undoProposal } from "@/app/(app)/dashboard/apply";
+import { undoProposal } from "@/actions/ai-apply";
 import { 版本冲突 } from "@/lib/edit-version";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";

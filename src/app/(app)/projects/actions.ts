@@ -15,8 +15,6 @@ import { 留记of, 改前留下同事的, type 被顶的下一步 } from "@/lib/
 import { 写过下一步 } from "@/lib/enterprise/follow-edited";
 import { revalidatePath } from "next/cache";
 import { 没开, 开着, 刷新项目 } from "@/actions/project-action-common";
-import { 读项目详情 } from "./[id]/load";
-import type { 项目详情Props } from "./[id]/ProjectDetail";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { requireUser } from "@/lib/auth";
@@ -148,31 +146,6 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
  * 回还差哪几项（显示名）。缺着必填谁都不能推（客户 11-19 定稿，全员统一；原来总管理、销售管理能留空先推，去掉了）。
  * 只是预演：真推照旧走 改项目节点，权限、推进关、必填都在那里再判一遍；改不了进程的人这里就回那句原因，卡片弹回
  */
-/**
- * 看板拖动缺必填时就地补填（原型 pr.drag / cu.board「小框里直接填」）：给小框读和项目页同一份项目料（同一个 读项目详情，看得见才回）。
- * 能不能就地改的口径照项目页：能改 && 不在公海 && 企业版
- */
-export async function 看板补必填料(projectId: string): Promise<
-  | { ok: true; p: 项目详情Props["p"]; 联系人们: 项目详情Props["联系人们"]; 能就地改: boolean; 改不了话: string }
-  | { ok: false; error: string }
-> {
-  // 认人放在 try 外：没登录照常抛（按未登录处理），不被下面「没读到这个项目」那句盖住
-  const me = await requireUser();
-  try {
-    if (!(await 开着())) return 没开;
-    const r = await 读项目详情(me, String(projectId ?? ""));
-    if (r.种 !== "有") return { ok: false, error: "这个项目现在看不到，进项目里补" };
-    const { p, 能改, 联系人们 } = r.props;
-    return 名字打过码({
-      ok: true as const, p, 联系人们,
-      能就地改: 能改 && !p.pooled && !!p.企业版,
-      改不了话: p.改不了话 ? p.改不了话 : p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改",
-    });
-  } catch {
-    return { ok: false, error: "没读到这个项目，进项目里补" };
-  }
-}
-
 /** 补填框（完成节点、看板拖动共用）里填底价：就是提成卡那个 存项目底价，权限、留痕、自动推都在里面（T-0610）。按币种 = 框里写的「按 X 填」，和库里要记的币种不一样就拒；没带的（旧页面）也拒。看到的 = 订单阶段由负责人本人填时（隐藏结算底价开着）页面上的结算币种和底价，不带 = 按对不上拒 */
 export async function 补填项目底价(projectId: string, 底价: number | null, 按币种: string, 看到的?: Parameters<typeof 项目动作口.存项目底价>[2]) {
   if (typeof 按币种 !== "string" || !按币种) {
@@ -436,7 +409,7 @@ export async function 删除项目(projectId: string, 原因?: string) { // 原�
  * 和回执是同一个撤回函数、同一套权限校验（只限确认写入的本人）。动态引入：apply 那边已经引了本文件，不能静态互引
  */
 export async function 撤回补画像Action(projectId: string, 号: string, 项们?: string[]) {
-  const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+  const { undoProposal } = await import("@/actions/ai-apply");
   return undoProposal({ kind: "project_profile", customerId: "", projectId: String(projectId ?? ""), 号: String(号 ?? "") }, 项们);
 }
 

@@ -44,7 +44,7 @@ import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 合并客户 } from "@/actions/merge-actions";
 import { convertLead, mergeLeadInto } from "@/actions/lead-actions";
 import { 预览导入, 执行导入 } from "@/app/(app)/customers/import-actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { 挑客户写入飞书入站 } from "@/packs/feishu/ui/feishu-inbox/actions";
 import { 猜列, 字段表 } from "@/lib/import/fields";
 import { 导出客户, 开始完整导出, 读取完整导出批次 } from "@/app/(app)/customers/export-action";

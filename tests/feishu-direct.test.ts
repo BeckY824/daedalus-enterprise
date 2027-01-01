@@ -53,7 +53,7 @@ import {
 import { strToU8, zipSync } from "fflate";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 
 const 卡 = (customerId: string): Proposal =>
   ({

@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { saveContact } from "@/actions/customer-detail-actions";
 import { saveChannel } from "@/packs/channels/ui/actions";
 import { saveLead } from "@/actions/lead-actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { assignSalesOwner, bulkFollowStatus, 撤销改负责人 } from "@/actions/customer-actions";
 
 let 客户: { id: string };

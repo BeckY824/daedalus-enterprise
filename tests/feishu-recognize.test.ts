@@ -31,7 +31,7 @@ import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 import { 回执待挑话, 回执AI没跑完话, 给人看的原因 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 
 const 跟进卡 = (customerId: string): Proposal => ({ id: "c1", kind: "add_followup", customerId, customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" }) as unknown as Proposal;
 const 待办卡 = (customerId: string): Proposal => ({ id: "p1", kind: "add_plan", customerId, customerName: "x", subject: "回访", plannedAt: "", method: "电话", reason: "r" }) as unknown as Proposal;

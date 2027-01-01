@@ -40,7 +40,7 @@ import { 处理入站消息, 读草稿 } from "@/packs/feishu/lib/feishu-direct"
 import { 挑客户写入, 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 
 import { 没总结话, 出总结, 组正文 } from "@/packs/feishu/lib/feishu-summary";
 

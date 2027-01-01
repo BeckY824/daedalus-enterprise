@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { saveCustomer, saveContract } from "@/actions/customer-actions";
 import { resolveAttribution } from "@/lib/attribution";
 import { 推荐方式 } from "@/lib/referrer-kind";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { convertLead, saveLead } from "@/actions/lead-actions";
 import { 查电话, 认回打码号 } from "@/lib/phone";
 import { saveContact, detachContact, saveUnassignedContact } from "@/actions/customer-detail-actions";

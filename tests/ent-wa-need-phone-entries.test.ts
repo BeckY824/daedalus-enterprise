@@ -38,7 +38,7 @@ import { 查重领取 } from "@/actions/dedupe-claim-actions";
 import { 出口C建线索 } from "@/actions/repeat-inquiry-actions";
 import { convertLead, mergeLeadInto } from "@/actions/lead-actions";
 import { 去补手机号 } from "@/actions/follow-method-actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
 import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";

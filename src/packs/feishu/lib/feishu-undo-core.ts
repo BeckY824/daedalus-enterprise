@@ -24,7 +24,7 @@ export async function 读未变跟进(态: 卡片态, 行: 抢到["行"]) {
 /** 真撤销这条跟进：成功（或已落库、只是写后刷新没跑成）则入站行转已忽略、卡片态落「撤销」；没撤成回 败 */
 export async function 撤这条(入站id: string, 态: 卡片态, 行: 抢到["行"], 我: SessionUser, 撤销?: 撤依赖): Promise<{ 态: 卡片态 } | { 败: string }> {
   const 撤: 撤依赖 = 撤销 ?? (async (_我, f) => {
-    const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+    const { undoProposal } = await import("@/actions/ai-apply");
     return undoProposal({ kind: "add_followup", customerId: f.customerId, id: f.id });
   });
   const r = await 撤(我, { customerId: 行.customerId!, id: 行.followUpId! }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "没撤成" }));

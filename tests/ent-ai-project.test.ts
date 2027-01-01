@@ -23,7 +23,7 @@ import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { 这一家的工具, 换成项目, 页面说法换成项目 } from "@/lib/agent/run";
 import { 认页面 } from "@/lib/enterprise/ai-context-page";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 type 人 = { id: string; name: string };

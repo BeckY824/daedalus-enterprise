@@ -152,7 +152,7 @@ describe("AI 拟的跟进计划", () => {
   const 挂在 = async (subject: string) => (await raw.followPlan.findFirstOrThrow({ where: { subject } })).tagProjectId;
 
   it("写客户计划时：卡上或来源沟通明确是哪个项目才带；别家的、没说的空着", async () => {
-    const { applyProposal } = await import("@/app/(app)/dashboard/apply");
+    const { applyProposal } = await import("@/actions/ai-apply");
     // 同批已占客户 = 项目下一步这一批里写过了；现有那件同一天（不比它远），这几张才退回写客户跟进计划（T-1364）
     await raw.project.update({ where: { id: 项 }, data: { nextStepText: "这批先写的", nextStepAt: new Date(明天()) } });
     const 写 = (c: ReturnType<typeof 卡>, 来源项目?: string) => applyProposal(c as never, { 同批已占客户: [客], ...(来源项目 ? { 来源项目 } : {}) });
@@ -167,7 +167,7 @@ describe("AI 拟的跟进计划", () => {
   });
 
   it("项目模式开着写项目下一步，不另建客户计划", async () => {
-    const { applyProposal } = await import("@/app/(app)/dashboard/apply");
+    const { applyProposal } = await import("@/actions/ai-apply");
     expect(await applyProposal(卡("下一步做这个", 项) as never)).toMatchObject({ ok: true });
     expect((await raw.project.findUniqueOrThrow({ where: { id: 项 } })).nextStepText).toContain("下一步做这个");
     expect(await raw.followPlan.count()).toBe(0);

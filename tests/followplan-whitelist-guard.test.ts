@@ -87,7 +87,7 @@ describe("followPlan 白名单：新读 followPlan 的地方必须同时看项�
     expect([...白名单].filter((f) => !碰的.includes(f))).toEqual([]);
   });
   it("AI 跟进计划卡 add_plan 分支：企业版项目模式走 定计划落点，且两边（项目下一步 / 客户跟进计划）都有", () => {
-    const s = fs.readFileSync(path.join(根, "src/app/(app)/dashboard/apply.ts"), "utf8");
+    const s = fs.readFileSync(path.join(根, "src/actions/ai-apply.ts"), "utf8");
     const 分支 = s.slice(s.indexOf('p.kind === "add_plan"'), s.indexOf('p.kind === "add_lead"', s.indexOf('p.kind === "add_plan"')));
     expect(分支).toContain("落计划卡");
     expect(分支).toContain("savePlan");

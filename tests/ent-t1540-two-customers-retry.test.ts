@@ -24,7 +24,7 @@ import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 
 const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-t1540-"));
 const 拆触发 = () => prisma.$executeRawUnsafe("DROP TRIGGER IF EXISTS t1540");

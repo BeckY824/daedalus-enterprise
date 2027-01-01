@@ -48,7 +48,7 @@ import ChannelsPage from "@/app/(app)/channels/page";
 import DashboardPage from "@/app/(app)/dashboard/page";
 import { 项目页 } from "@/app/(app)/projects/board-page";
 import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { saveChannel, saveMainChannel } from "@/packs/channels/ui/actions";
 import { saveCustomer } from "@/actions/customer-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
