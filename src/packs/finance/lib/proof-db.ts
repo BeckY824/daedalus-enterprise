@@ -52,6 +52,7 @@ import { 发票合计们, 超开提醒 } from "@/packs/finance/lib/proof-invoice
 import { 旧金额过期, 判改金额 } from "@/packs/finance/lib/invoice-change";
 import { 按身份写 } from "@/packs/finance/lib/board/write";
 import { 对申请话, 对上申请, 退回待开, 通知开好了, 通知票作废了 } from "@/packs/finance/lib/board/invoice-ask-db";
+import { 读附言 } from "@/lib/enterprise/reject-reason";
 import { 开票恢复 } from "@/packs/finance/lib/board/notice-settle-finance";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 通知到账, 发票附加, 同号别行们, 整张动不了话, 作废要报的项目 } from "@/packs/finance/lib/board/proof-extra"; import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";
@@ -161,6 +162,7 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
   if ("ok" in h) return h;
   // 对开票申请（T-1056）：总开关关着不认
   const 申请号 = 财务板块开着() ? String((x as { askId?: unknown } | null)?.askId ?? "") : "";
+  let 说 = "";
   const 写 = () => 凭证写(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p) return 拒(项目不在话);
@@ -177,13 +179,17 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
       if (是红字(好)) return 拒("红字发票不对开票申请");
       const 话 = await 对申请话(tx, 申请号, p.id);
       if (话) return 拒(话);
+      // 处理开票申请时附的一句（T-1853）：权限判过才看它
+      const 附 = 读附言((x as { 附言?: unknown }).附言);
+      if (!附.ok) return 拒(附.error);
+      说 = 附.附言;
     }
     const i = await tx.entProjectInvoice.create({ data: { projectId: p.id, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate, invoiceNo: 好.invoiceNo, ...号, createdById: me.id } });
     if (申请号) await 对上申请(tx, 申请号, p.id, i.id, me.id, new Date());
     // 对上申请先抄一份票种税点，表单里改过的以表单为准
     if (Object.keys(附.列).length) await tx.entProjectInvoice.update({ where: { id: i.id }, data: 附.列 });
     // 第一张发票：手填数不动（已开票合计里带着原值，标「手填 X，请财务核对」），留痕里记一笔手填原值
-    await 记日志(tx, me, "invoice-create", p, 要问 ? "录了一张发票（提示过原票已作废，照记红字）" : "录了一张发票", { 发票: i.id, 号码: 好.invoiceNo, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate?.toISOString() ?? null, 含订单数: 号.orderCount, 整张票金额: 号.invoiceTotal, 手填: p.invoicedAmount, ...附.列 });
+    await 记日志(tx, me, "invoice-create", p, 要问 ? "录了一张发票（提示过原票已作废，照记红字）" : "录了一张发票", { 发票: i.id, 号码: 好.invoiceNo, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate?.toISOString() ?? null, 含订单数: 号.orderCount, 整张票金额: 号.invoiceTotal, 手填: p.invoicedAmount, ...附.列, ...(说 ? { 附言: 说 } : {}) });
     // 合同金额 / 币种按合同合计算（多合同开着；关着原样），和开票页、结算卡同一把尺
     const 项 = (await 改写合同列([p], tx))[0];
     const 合 = await 发票合计们(tx, 项);
@@ -194,7 +200,7 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
   if (!申请号) return 记事件(await 写());
   if (!能办("财务", me, h.org)) return 拒(只财务对话);
   const r = await 按身份写("财务", me, h.org, 写, [String(projectId ?? "")]);
-  if (r.ok) await 通知开好了(申请号);
+  if (r.ok) await 通知开好了(申请号, 说);
   return 记事件(r);
 }
 

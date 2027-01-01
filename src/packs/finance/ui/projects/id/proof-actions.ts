@@ -27,7 +27,7 @@ function 刷新(projectId: string) {
   revalidatePath("/invoicing");
 }
 
-type 发票提交 = { amount?: number | null; currency?: string; invoiceDate?: string | null; invoiceNo?: string; orderCount?: number | null; invoiceTotal?: number | null; red?: boolean; crossChecked?: string; /** 问过「原票已作废」之后照记 */ redChecked?: boolean; /** 财务板块开着：对上哪张开票申请 */ askId?: string; /** 只有改发票用：改金额的原因、打开表单时看到的旧金额 */ amountReason?: string; prevAmount?: number | null; prevCurrency?: string; prevInvoiceTotal?: number | null };
+type 发票提交 = { amount?: number | null; currency?: string; invoiceDate?: string | null; invoiceNo?: string; orderCount?: number | null; invoiceTotal?: number | null; red?: boolean; crossChecked?: string; /** 问过「原票已作废」之后照记 */ redChecked?: boolean; /** 处理开票申请时附的一句 */ 附言?: string; /** 财务板块开着：对上哪张开票申请 */ askId?: string; /** 只有改发票用：改金额的原因、打开表单时看到的旧金额 */ amountReason?: string; prevAmount?: number | null; prevCurrency?: string; prevInvoiceTotal?: number | null };
 const 原因of = (x: unknown) => (typeof x === "string" ? x.trim().slice(0, 撤销原因上限) : "");
 
 export async function 建发票Action(projectId: string, x: 发票提交) {

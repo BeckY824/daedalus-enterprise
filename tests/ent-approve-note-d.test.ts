@@ -15,6 +15,7 @@ import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 发起变更, 审变更 } from "@/packs/finance/lib/board/contract-change-db";
 import { 确认退款 } from "@/packs/finance/lib/board/refund-db";
+import { 建发票 } from "@/packs/finance/lib/proof-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 项目id = "", 合同id = "";
@@ -107,5 +108,34 @@ describe("确认退款附一句", () => {
     await prisma.entRefund.deleteMany({});
     expect(await 确认(await 造单(登.id), "已打款")).toMatchObject({ ok: true });
     expect((await 给登()).map((n) => n.body)).toEqual(["请到项目页查看。 附言：已打款"]);
+  });
+});
+
+describe("处理开票申请附一句", () => {
+  const 造申请 = async () => {
+    await 写能力开关("invoice-by-amount", true); await 写能力开关("finance-proof", true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    await prisma.entProjectFinance.create({ data: { projectId: 项目id, invoiceWish: "要票" } });
+    return (await prisma.entInvoiceRequest.create({ data: { projectId: 项目id, title: "编造抬头", invoiceKind: "普票", amount: 100, currency: "CNY", byUserId: 销售.id } })).id;
+  };
+  const 录 = (askId: string, 附言?: string) => 以(财务, () => 建发票(财务, 项目id, { amount: 100, currency: "CNY", invoiceDate: new Date(现在.getTime()).toISOString().slice(0, 10), invoiceNo: "A0001", askId, 附言 }));
+  const 记 = async () => JSON.parse((await prisma.auditLog.findFirstOrThrow({ where: { action: "invoice-create" } })).detail!);
+
+  it("附了一句：操作记录和给申请人的通知都带上，号码打码", async () => {
+    const id = await 造申请();
+    expect(await 录(id, "  原件已寄，问 13912345678  ")).toMatchObject({ ok: true });
+    expect((await 记()).附言).toBe("原件已寄，问 13912345678");
+    const 正文 = await 通知正文("财务待办");
+    expect(正文).toHaveLength(1);
+    expect(正文[0]).toMatch(/^请到项目页查看。 附言：原件已寄，问 /);
+    expect(正文[0]).not.toContain("13912345678");
+  });
+  it("超过 100 字拒且申请还是待开；没写：照样开，操作记录没有附言键，通知正文照旧", async () => {
+    const id = await 造申请();
+    expect(await 录(id, "字".repeat(101))).toMatchObject({ ok: false, error: "附的话最多 100 字" });
+    expect((await prisma.entInvoiceRequest.findUniqueOrThrow({ where: { id } })).status).toBe("待开");
+    expect(await prisma.entProjectInvoice.count()).toBe(0);
+    expect(await 录(id, "  ")).toMatchObject({ ok: true });
+    expect(await 记()).not.toHaveProperty("附言");
+    expect(await 通知正文("财务待办")).toEqual(["请到项目页查看。"]);
   });
 });

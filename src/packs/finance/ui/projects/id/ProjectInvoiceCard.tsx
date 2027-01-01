@@ -34,13 +34,14 @@ import { useInvoiceQueue, 取下一张发票, 清发票队 } from "@/packs/finan
 import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { 不算提交 } from "@/lib/stale-submit";
 import { useHeldFiles } from "@/components/FormDraft";
+import ApproveNote from "@/components/ApproveNote";
 import { 登记附件 } from "@/lib/form-draft";
 
 export { 发票卡落点 };
 
 /** 号：发票号码（必填）；跨订单声明：含几单（≥2）+ 整张票金额，只在这个号码第一次录时填 */
 type 草稿 = { 数: number | null; 币: string; 日: string | null; 号: string; 多单: boolean; 单数: number | null; 整张: number | null; /** 红字发票（财务板块开着时才勾得上） */ 红?: boolean; /** 对上哪张开票申请 */ askId?: string;
-  /** 以下只在财务板块开着时有：抬头只用来对申请、不入库；种 / 率 = 票种、税点；自动 = askId 是系统对上的 */ 抬头?: string; 种?: string | null; 率?: number | null; 自动?: boolean };
+  /** 以下只在财务板块开着时有：抬头只用来对申请、不入库；种 / 率 = 票种、税点；自动 = askId 是系统对上的 */ 抬头?: string; 种?: string | null; 率?: number | null; 自动?: boolean; /** 处理这张申请时附给申请人的一句 */ 附言?: string };
 type 可对申请 = Pick<开票卡数据["申请们"][number], "id" | "title" | "amount" | "currency" | "invoiceKind" | "taxRate">;
 /** 选了申请：金额、币种照申请带上 */
 const 带申请 = (d: 草稿, a: 可对申请 | undefined): 草稿 => (a ? { ...d, askId: a.id, 数: a.amount, 币: a.currency, 抬头: a.title, 种: a.invoiceKind, 率: a.taxRate, 自动: false } : { ...d, askId: undefined, 自动: false });
@@ -55,7 +56,7 @@ const 草稿of = (i: 发票卡条, 板块?: boolean): 草稿 => ({ ...(板块 ? 
 const 新草稿 = (币: string): 草稿 => ({ 数: null, 币, 日: null, 号: "", 多单: false, 单数: null, 整张: null });
 /** 标记：财务核对过「这个号码已经录在哪几个订单」之后带上的指纹（服务端随清单下发的：号码 + 已录发票 id 排序）；服务端保存时按现在的已录发票重算，对不上不存 */
 const 提交of = (d: 草稿, 录金额: boolean, 标记?: string) => ({
-  ...(d.askId && !d.红 ? { askId: d.askId } : {}),
+  ...(d.askId && !d.红 ? { askId: d.askId, ...(d.附言 ? { 附言: d.附言 } : {}) } : {}),
   ...(d.种 !== undefined ? { invoiceKind: d.种 } : {}), ...(d.率 !== undefined ? { taxRate: d.率 } : {}),
   ...(录金额 ? { amount: d.数 } : {}), currency: d.币, invoiceDate: d.日, invoiceNo: d.号,
   ...(d.多单 ? { orderCount: d.单数, ...(录金额 ? { invoiceTotal: d.整张 } : {}) } : {}),
@@ -174,6 +175,7 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
       )}
       <div className="pi-form-acts">
         <Button onClick={取消}>取消</Button>
+        {!!申请们 && !!值.askId && !红 && <ApproveNote 值={值.附言 ?? ""} 改={(v) => 改({ ...值, 附言: v })} />}
         {!核对 && !红问 && <SaveButton disabled={缺} 做={() => 存()} 已保存="已保存" 原因在别处={(原因) => 原因 === 作废过还录红字话 || 原因 === 重开后红字话 || 原因 === 同号要核对话 || 原因.startsWith(同号要核对话) || 拒.原因在别处(原因)}>{存字}</SaveButton>}
         {缺 && <span className="muted pi-miss" role="status" data-testid="invoice-missing">还差：{还差.join("；")}</span>}
       </div>
