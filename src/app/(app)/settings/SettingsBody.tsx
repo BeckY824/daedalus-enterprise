@@ -30,7 +30,7 @@ import { 不能当负责人 } from "@/lib/owners";
 import { 市场判定开着 } from "@/lib/enterprise/market-judge";
 import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
-import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 公海评级开着 } from "@/lib/biz-core/pool-rating-db";
 import { 新建限角色开着 } from "@/lib/enterprise/create-roles-switch";
 import { 教练范围开关key, 教练范围名单key, 解教练范围名单 } from "@/lib/biz-core/coach-scope";

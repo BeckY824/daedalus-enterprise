@@ -7,7 +7,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 全公司查号, 首条撞的 } from "./contact-dedupe";
 import { 同名客户们 } from "./dupe-ledger";
-import { 公海按线开着 } from "./pool-by-line-switch";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 公海别线的 } from "./pool-line-guard";
 import { 别线公海只给名 } from "./pool-line-view";
 import { 市场不分线 } from "./pool-line-search";

@@ -32,7 +32,7 @@ import { 数首页卡, 将回公海的客户们 } from "@/lib/project/home-cards
 import { 首页卡链接 } from "@/lib/project/home-cards";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 开始完整导出, 读取完整导出批次 } from "@/app/(app)/customers/export-action";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 
 type 人 = { id: string; name: string; role: string };
 const 人们 = {} as Record<string, 人>;

@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 客户名查重, 名撞说法 } from "@/lib/enterprise/dupe-ledger";
 import { 冷却设置键 } from "@/lib/biz-core/return-cooldown";
 import { beijingDay } from "@/lib/business-clock";

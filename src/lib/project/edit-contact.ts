@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { 能力, 能力表 } from "@/lib/capability";
-import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import type { 谁 } from "@/lib/biz-core/permissions";
 

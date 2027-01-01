@@ -16,7 +16,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
 import { dayjs } from "@/lib/utils";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 冷却收起的沟通 } from "@/lib/enterprise/cooldown-talk-hide";
 import { 沟通公海码换回 } from "@/lib/enterprise/pool-mask-restore";
 import { 客户沟通汇总, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";

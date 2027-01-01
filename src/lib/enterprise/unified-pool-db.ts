@@ -41,7 +41,7 @@ import { 沾到公海客户 } from "@/lib/enterprise/pool-line-touch";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { 能看公海小标 } from "@/lib/biz-core/permissions";
 import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
-import { 公海按线开着 } from "./pool-by-line-switch";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 公海别线的, 公海操作限线 } from "./pool-line-guard";
 import { 别线公海客户们, 非别线公海客户条件 } from "./pool-line-view";
 import { 权限组织 } from "@/lib/biz-core/org";

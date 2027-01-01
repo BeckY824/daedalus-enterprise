@@ -5,7 +5,7 @@ import { 给看的凭证们 } from "@/lib/enterprise/invalid-proof-view";
 import { 有规矩 } from "@/lib/house-rules";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
-import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";

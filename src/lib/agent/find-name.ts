@@ -28,7 +28,7 @@ import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-co
 import { 公海脱敏, 公海名打码, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 公海打码文字, 名字数字串 } from "@/lib/pool-phone-mask";
 import { 别线公海只给名, 别线公海客户条件, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
-import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 分段查 } from "@/lib/sql-chunk";
