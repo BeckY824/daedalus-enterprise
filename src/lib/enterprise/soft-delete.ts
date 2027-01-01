@@ -34,7 +34,7 @@ import { 摘联系人号 } from "./contact-number-detach";
 import { 扫描没扫成告警, 扫描扫成了 } from "../upstream-alert";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 换负责人 } from "@/lib/project/owner-write";
-import { 对象的线, 接手人的线 } from "./owner-same-line-core";
+import { 对象的线, 接手人对线 } from "./owner-same-line-core";
 import { 项目口 } from "@/packs/project-steps";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 import { 企业版只用项目 } from "./project-only";
@@ -210,7 +210,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
         // 1212A-70f：项目和客户现负责人不同线（负责人只能是同一条线的人）：照旧恢复、不跟客户走；
         // 没人接得住，进待分配（线索阶段），原因写进操作日志；别的阶段留在原名下，等系统管理员改负责人
         const 项目线 = 线组织 ? 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId }, 线组织) : null;
-        if (线组织 && 项目线 && 接手人的线(线组织, 到) !== 项目线) {
+        if (线组织 && 项目线 && 接手人对线(线组织, 到, 项目线) !== 项目线) {
           跨线留原 = p.phase === "线索" && !p.result
             ? { 待分配: true, 话: `项目是${项目线}线，客户现负责人不是${项目线}线，原负责人又已停用：恢复后项目进了待分配，请分给${项目线}线的同事` }
             : { 待分配: false, 话: `项目是${项目线}线，客户现负责人不是${项目线}线，原负责人又已停用：项目负责人没有跟客户走、仍写着原负责人，请系统管理员改给${项目线}线的同事` };
