@@ -154,6 +154,14 @@ describe("改回进行中告诉收过「先停下」的接着办（T-1617）", (
     过(); await 改回(); expect(await 没读()).toBe(0);
     过(); await 取消(); expect(await 没读()).toBe(1);
   });
+  it("货已发出：取消改到项目停滞、再取消，「货在路上」只剩新的一条没读", async () => {
+    const id = await 到已放行();
+    await prisma.entShipment.update({ where: { id }, data: { status: "已发货" } });
+    过(); await 取消();
+    过(); await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { exceptionCategoryId: null } }));
+    过(); await 取消();
+    expect((await 停(发运)).filter((x) => !x.readAt)).toHaveLength(1);
+  });
   it("改到丢单、交付结清不发；之后改回进行中才发", async () => {
     await 申请(); 过(); await 取消();
     for (const result of ["丢单", "交付结清"]) { 过(); await 以(销售, () => 改项目节点(项目id, { ...节点, result }, { 备注: "编造原因" })); }

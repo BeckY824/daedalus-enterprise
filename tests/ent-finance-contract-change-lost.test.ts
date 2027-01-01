@@ -61,7 +61,7 @@ describe("等审的合同变更遇到丢单 / 取消", () => {
   it("已卡住的旧单：财务同意不了，能「不同意」，待办行标着丢单", async () => {
     const r = await 发起() as { id: string };
     await prisma.project.update({ where: { id: 项目id }, data: { result: "丢单" } }); // 修之前落的丢单：变更还挂着
-    expect((await 以(财务, () => 读财务待办(财务)))!.合同).toMatchObject([{ id: r.id, 丢单: true }]);
+    expect((await 以(财务, () => 读财务待办(财务)))!.合同).toMatchObject([{ id: r.id, 只能拒: "项目已丢单，只能不同意" }]);
     expect(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" }))).toEqual({ ok: false, error: 丢单话 });
     expect(await 以(财务, () => 审变更(财务, r.id, { 同意: false, 原因: "单子丢了", 看到的: "待审" }))).toMatchObject({ ok: true });
     expect((await 变更())[0].status).toBe("已拒绝");
@@ -75,6 +75,7 @@ describe("等审的合同变更遇到丢单 / 取消", () => {
     const 话 = "订单已取消，不能同意，点不同意结掉";
     const 卡 = (await 以(财务, async () => 读合同变更卡({ me: 财务, org: await 读组织(), p: { id: 项目id } } as never)))!.变更们[0];
     expect(卡).toMatchObject({ 能审: true, 停: 话 });
+    expect((await 以(财务, () => 读财务待办(财务)))!.合同).toMatchObject([{ id: r.id, 只能拒: "订单已取消，只能不同意" }]);
     const 看到的 = status as "待审";
     expect(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的, 看到的钱: { 金额: 120, 币种: "CNY" } }))).toEqual({ ok: false, error: 话 });
     expect(await 以(财务, () => 审变更(财务, r.id, { 同意: false, 原因: "订单取消了", 看到的 }))).toMatchObject({ ok: true });

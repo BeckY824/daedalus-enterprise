@@ -288,14 +288,14 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
       <节 类="合同" 数={数据.合同.length}>
         {数据.合同.map((x) => (
           <行 key={x.id} x={x} 错={错们[x.id]} 看={() => 看("合同", x)}
-            下={(x.自己提 || x.丢单) && <span className="ftd-sub ftd-wrap">{x.自己提 ? "您发起的，要另一位审" : "项目已丢单，只能不同意"}</span>}
+            下={(x.自己提 || x.只能拒) && <span className="ftd-sub ftd-wrap">{x.自己提 ? "您发起的，要另一位审" : x.只能拒}</span>}
             子={x.能办 && (
               <>
-                {!x.丢单 && (
+                {!x.只能拒 && (
                   <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙}
                     onClick={() => void 问同意(x)}>同意</Button>
                 )}
-                {!x.丢单 && 附一句格(x.id)}
+                {!x.只能拒 && 附一句格(x.id)}
                 <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "合同", 行: x }); }}>不同意</Button>
               </>
             )} />

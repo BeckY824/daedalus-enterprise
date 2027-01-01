@@ -84,7 +84,7 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回, 办取消, 结算走, 结
   const 件 = 详?.ok ? 详.原件 : [];
   const 齐 = !!详?.ok && 件.every((a) => 到了的.includes(a.id));
   const 自己提 = 类 === "合同" && (x as 合同行).自己提;
-  const 丢单 = 类 === "合同" && !!(x as 合同行).丢单;
+  const 只能拒 = 类 === "合同" ? (x as 合同行).只能拒 : undefined;
   const 现 = 详?.ok ? 详.现 : undefined;
   const 现行 = 现 ? { ...x, 金额: 现.金额, 币种: 现.币种, ...(现.看到的 && { 看到的: 现.看到的 }) } : x;
   const 改过 = 类 !== "取消" && 类 !== "结算" && 类 !== "底价" && (现行.金额 !== x.金额 || 现行.币种 !== x.币种);
@@ -197,10 +197,10 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回, 办取消, 结算走, 结
         )}
       </div>
       <div className="ftd-dr-foot">
-        {(自己提 || 丢单 || 改过 || 打不开 || (错 && 类 !== "结算")) && (
+        {(自己提 || 只能拒 || 改过 || 打不开 || (错 && 类 !== "结算")) && (
           <div className="ftd-dr-say">
             {自己提 && <span className="ftd-dr-none">您发起的，要另一位审</span>}
-            {丢单 && !自己提 && <span className="ftd-dr-none">项目已丢单，只能不同意</span>}
+            {只能拒 && !自己提 && <span className="ftd-dr-none">{只能拒}</span>}
             {改过 && <span role="status" className="ftd-err">金额刚改过</span>}
             {打不开 && <span className="ftd-err">原件打不开</span>}
             {错 && 类 !== "结算" && <span role="alert" className="ftd-err">{错}</span>}
@@ -209,9 +209,9 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回, 办取消, 结算走, 结
         {x.能办 && !自己提 && 类 !== "取消" && 类 !== "结算" && 类 !== "底价" && (
           <>
             {退回 && <Button disabled={忙 || 在办} onClick={退回}>{类 === "合同" ? "不同意" : "退回"}</Button>}
-            {!丢单 && 附言格}
+            {!只能拒 && 附言格}
             {/* detail > 1 = 连点的第二下：上一条刚办完、按钮还在鼠标下，不算数 */}
-            {!丢单 && <Button type="primary" loading={忙 || 在办} disabled={忙 || 在办 || !齐} onClick={(e) => { if (e.detail <= 1) void 办(); }}>{类 === "合同" && !详?.ok ? "同意合同变更" : 确认字(类, 现行, 种类)}</Button>}
+            {!只能拒 && <Button type="primary" loading={忙 || 在办} disabled={忙 || 在办 || !齐} onClick={(e) => { if (e.detail <= 1) void 办(); }}>{类 === "合同" && !详?.ok ? "同意合同变更" : 确认字(类, 现行, 种类)}</Button>}
           </>
         )}
       </div>

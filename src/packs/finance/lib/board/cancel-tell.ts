@@ -56,7 +56,9 @@ export async function 取消叫停发货(tx: 包库型<"财务">, projectId: str
     }
     const 路上话 = 通知文字打码(`项目「${p.name}」取消了，货已经发出、还在路上，请和项目负责人定要不要追回`);
     for (const { id, shippedById } of 路上) {
-      if (!(await 发过(id))) await 发给(id, [...岗位人("发运", org), ...(shippedById ? [shippedById] : [])], 路上话);
+      if (await 发过(id)) continue;
+      await 收起通知("财务", tx, { dedupeKey: { startsWith: `ship-stop:${id}:` } }, 现在); // 中间改过项目停滞的，旧的那条还在
+      await 发给(id, [...岗位人("发运", org), ...(shippedById ? [shippedById] : [])], 路上话);
     }
   });
 }
