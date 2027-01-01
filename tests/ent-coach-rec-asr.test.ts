@@ -16,7 +16,7 @@
  * 用拷出来的一份库、显式单连接，数据目录用临时目录。要 ffmpeg 的几组本机没装就跳过。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -94,8 +94,8 @@ import { POST as 放弃 } from "@/app/api/coach-rec/[id]/abandon/route";
 import { POST as 提交 } from "@/app/api/coach-rec/[id]/submit/route";
 import { POST as 重试 } from "@/app/api/coach-rec/[id]/retry/route";
 import { GET as 取文件 } from "@/app/api/coach-rec/fetch/[id]/route";
+import { 有ffmpeg } from "./helpers/ffmpeg";
 
-const 有ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0 && spawnSync("ffprobe", ["-version"]).status === 0;
 const 人 = { 老板: "cra_boss", 甲: "cra_a", 管理员: "cra_adm", 教练: "cra_coach" } as const;
 type 谁 = keyof typeof 人;
 const 当 = (r: 谁) => { 登录.user = { id: 人[r], name: r, email: `${人[r]}@x.com`, role: r === "教练" ? "ADMIN" : "SALES", title: "", avatar: null }; 忘掉企业版范围(); };

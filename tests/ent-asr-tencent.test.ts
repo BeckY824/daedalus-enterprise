@@ -21,10 +21,10 @@ import { 读凭据, TC3签名, 认错误码, 失败话, 解析结果, 腾讯云�
 import { 通道错, 请求体上限字节, 选通道, 通道密钥状态 } from "@/lib/enterprise/asr/channel";
 import { 规整, 切段, 探, ffmpeg自检, 清自检缓存, 采样档 } from "@/lib/enterprise/asr/ffmpeg";
 import { 写一条, 加密 } from "../scripts/ent-secret-put.mjs";
+import { 有ffmpeg } from "./helpers/ffmpeg";
 
 const 假ID = "fake-test-only-id-zz";
 const 假KEY = "fake-test-only-key-zz";
-const 有ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0 && spawnSync("ffprobe", ["-version"]).status === 0;
 let 临时: string;
 beforeAll(() => {
   临时 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-asr-"));

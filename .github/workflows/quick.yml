@@ -196,4 +196,5 @@ jobs:
           DATE_GUARD_BASE: ${{ needs.prepare.outputs.date_base }}
         run: |
           read -ra files <<< "$FILES"
+          bash scripts/ci/ffmpeg-for.sh "${files[@]}"
           npx vitest run "${files[@]}"

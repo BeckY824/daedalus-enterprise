@@ -4,7 +4,7 @@
  * 声音现合成；用拷出来的一份库、单连接，时钟注入。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -43,8 +43,8 @@ import { 转写一轮, 清转写内存 } from "@/lib/enterprise/recording/rec-jo
 import { 压缩一轮, 压缩让路, 清压缩内存, 最多压几次, 目标码率, type 压法 } from "@/lib/enterprise/recording/rec-shrink";
 import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
 import { 录音根, 录音目录 } from "@/lib/enterprise/recording/rec-store";
+import { 有ffmpeg } from "./helpers/ffmpeg";
 
-const 有ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0 && spawnSync("ffprobe", ["-version"]).status === 0;
 const 天 = 86_400_000;
 const 定钟 = 20_000 * 天;
 const 半小时 = 30 * 60_000;
