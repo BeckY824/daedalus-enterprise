@@ -16,6 +16,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 可选项 } from "@/lib/biz-core/dict";
 import { saveCustomer } from "@/actions/customer-actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 
 const 钟 = 1_700_020_000_000;
 vi.useFakeTimers({ toFake: ["Date"], now: 钟 });
@@ -99,6 +100,32 @@ describe("真动作", () => {
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
     const 过 = await 保存后回读(提交, 读, 放过);
     console.log(`客户：比了 ${过.length} 个字段（${过.join("、")}），放过 ${Object.keys(放过).length} 个`);
+    expect(没变).toEqual([]);
+  });
+
+  it("改项目资料：每个能填的字段交一遍，回读一致", async () => {
+    const 客 = await prisma.customer.create({ data: { name: "QA项目客户公司", phone: "", salesOwnerId: mocks.user.id, bizLine: "内贸" } });
+    const 联系人 = await prisma.contact.create({ data: { customerId: 客.id, name: "王经理", phone: "" } });
+    const 渠 = await prisma.channel.create({ data: { name: "QA渠道", channelOwnerId: mocks.user.id } });
+    const 原 = await prisma.project.create({ data: { name: "QA改前项目", customerId: 客.id, ownerId: mocks.user.id, creatorId: mocks.user.id } });
+    const 字典首项 = async (k: Parameters<typeof 可选项>[0]) => { const v = (await 以我(() => 可选项(k)))[0]; expect(v, `字典 ${k} 没有可选项`).toBeTruthy(); return v!; };
+    const 提交: 回读行 = {
+      name: "QA改后项目", ownerId: mocks.user.id, amount: 12345.5, currency: "USD", remark: "改后备注", channelId: 渠.id, contactId: 联系人.id,
+      expectedDealAt: new Date(钟 + 30 * 864e5).toISOString(), projTag: await 字典首项("projTag"), logisticsStatus: "运输中", level: "A",
+      addrCountry: "中国", addrProvince: "广东省", addrCity: "深圳市", addrDistrict: "南山区", location: "QA路1号",
+      dealDemand: "QA需求", contractAmount: 20000, contractCurrency: "USD", depositAmount: 3000, depositCurrency: "USD", brokerFee: 100, otherFee: 50,
+      painPoints: "QA痛点", contractStatus: "已生效", stockStatus: "生产中", trackingNo: "QA-TRACK-1", bizLine: "内贸",
+    };
+    const 放过 = { ownerId: "换负责人走转让，这里交原值" };
+    const 读 = async () => (await prisma.project.findUnique({ where: { id: 原.id } })) as unknown as 回读行;
+    const { 对不上, 比了 } = 逐项比(提交, await 读(), 放过);
+    const 没变 = 比了.filter((k) => !对不上.includes(k));
+    console.log("项目：改前就一样的字段", 没变.join("、") || "无");
+
+    const r = await 以我(() => 编辑项目(原.id, 提交 as never));
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    const 过 = await 保存后回读(提交, 读, 放过);
+    console.log(`项目：比了 ${过.length} 个字段（${过.join("、")}），放过 ${Object.keys(放过).length} 个`);
     expect(没变).toEqual([]);
   });
 });
