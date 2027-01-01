@@ -113,7 +113,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
     // 回收站里还用着的，删除项一样先灰（T-1623）
     可管.then((能) => (能 ? 读回收站用量() : null)),
   ]);
-  const 余额们 = await 读渠道余额们(channels);
+  const 余额们 = await 读渠道余额们(channels, { ids: 渠道ids, 投入们: (await 底).投入们 });
   const 创建人 = new Map(创建人们.map((u) => [u.id, u.name]));
   const 投入数 = new Map(投入笔数.map((x) => [x.channelId, x._count._all]));
   const 项目数 = new Map(挂项目.map((x) => [x.channelId, x._count._all]));
