@@ -47,7 +47,7 @@ const 段 = async (channelId: string) =>
   (await prisma.entChannelTenure.findMany({ where: { channelId }, orderBy: { startAt: "asc" } })).map((r) => [r.userId, r.startAt.getTime(), r.endAt?.getTime() ?? null]);
 const 离职 = (userId: string, 接手人: string) =>
   prisma.$transaction(async (tx) => {
-    await 停用记离职(tx, userId, 管, new Date());
+    await 停用记离职(tx, userId, 管, vi.getMockedSystemTime()!);
     await 离职转给接手人(tx, await 停用分拣(tx, userId, "转交", false), userId, 接手人, 管, false);
   });
 
@@ -66,7 +66,7 @@ describe("渠道历任", () => {
   it("负责人清空：旧段关、不开新段", async () => {
     const id = await 建渠道("编造渠道二");
     到(1);
-    await prisma.$transaction((tx) => 历任口of(() => true).换人(tx, id, null, 管, new Date()));
+    await prisma.$transaction((tx) => 历任口of(() => true).换人(tx, id, null, 管, vi.getMockedSystemTime()!));
     expect(await 段(id)).toEqual([[甲, 起, 起 + 天]]);
   });
 
@@ -96,7 +96,7 @@ describe("渠道历任", () => {
 
   it("没装渠道包：不写这张表", async () => {
     const c = await prisma.channel.create({ data: { name: "编造渠道六", channelOwnerId: 甲, createdById: 管 } });
-    await prisma.$transaction((tx) => 历任口of(() => false).换人(tx, c.id, 甲, 管, new Date()));
+    await prisma.$transaction((tx) => 历任口of(() => false).换人(tx, c.id, 甲, 管, vi.getMockedSystemTime()!));
     expect(await prisma.entChannelTenure.count()).toBe(0);
   });
 });

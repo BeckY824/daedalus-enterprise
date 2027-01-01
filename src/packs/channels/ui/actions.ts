@@ -21,7 +21,7 @@ import { 选的原因 } from "@/lib/enterprise/dict";
 import { 拼全称, 全称上限 } from "@/packs/channels/lib/channel-stats";
 import { 看全部 } from "@/lib/team-scope";
 import { 找或建主渠道, 建渠道挂主 } from "@/lib/enterprise/channel-main";
-import { 挡管, 挡投入, 撞的是名字 } from "@/packs/channels/lib/channel-gate";
+import { 挡管, 挡管主渠道, 挡投入, 撞的是名字 } from "@/packs/channels/lib/channel-gate";
 import { 查余额提醒 } from "@/packs/channels/lib/balance-notice";
 import { 读漏斗名单, type 漏斗名单参数, type 漏斗名单行 } from "@/packs/channels/lib/channel-funnel-list";
 import { 换人 } from "@/packs/channels/lib/tenure-db";
@@ -330,9 +330,8 @@ export async function saveMainChannel(input: {
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
-  const 挡 = await 挡管(me);
+  const 挡 = await 挡管主渠道(me);
   if (挡) return { ok: false, error: 挡 };
-  if (!有规矩("渠道")) return { ok: false, error: "主渠道只在企业版里用" };
   const 不改名 = !!input.id && input.name === undefined;
   let name = (input.name ?? "").trim();
   if (!name && !不改名) return { ok: false, error: "请填写主渠道名" };
@@ -431,9 +430,8 @@ export async function saveMainChannel(input: {
 export async function toggleMainChannel(id: string, active: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
-  const 挡 = await 挡管(me);
+  const 挡 = await 挡管主渠道(me);
   if (挡) return { ok: false, error: 挡 };
-  if (!有规矩("渠道")) return { ok: false, error: "主渠道只在企业版里用" };
   let m: { name: string };
   try {
     m = await prisma.entChannelMain.update({ where: { id }, data: { active }, select: { name: true } });
@@ -453,9 +451,8 @@ export async function toggleMainChannel(id: string, active: boolean): Promise<{ 
 export async function deleteMainChannel(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
-  const 挡 = await 挡管(me);
+  const 挡 = await 挡管主渠道(me);
   if (挡) return { ok: false, error: 挡 };
-  if (!有规矩("渠道")) return { ok: false, error: "主渠道只在企业版里用" };
   const m = await prisma.entChannelMain.findUnique({ where: { id }, select: { name: true, _count: { select: { channels: true } } } });
   if (!m) return { ok: false, error: "这个主渠道已经不在了（可能在别处删了），刷新看看" };
   if (m._count.channels > 0) return { ok: false, error: `下面还挂着 ${m._count.channels} 个渠道，不能删；不用了就停用` };

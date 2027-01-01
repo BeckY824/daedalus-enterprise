@@ -4,6 +4,7 @@ import { useState } from "react";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import CurrencySelect from "@/components/CurrencySelect";
 import SaveButton from "@/components/SaveButton";
+import { useViewAs } from "@/components/ViewAsContext";
 import { useBusiness } from "@/lib/business-client";
 import { 合计文字 } from "@/lib/currency";
 import { 合计, 渠道余额 } from "@/packs/channels/lib/channel-stats";
@@ -15,6 +16,7 @@ export default function BalanceBox({ channelId, 投入, 线, 线币种, 能改, 
   channelId: string; 投入: 投[]; 线?: number | null; 线币种?: string | null; 能改: boolean; 存了: () => void;
 }) {
   const b = useBusiness();
+  const 视图中 = useViewAs();
   const [已存, set已存] = useState({ 线: 线 ?? null, 币种: 线币种 ?? b.currency });
   const [值, set值] = useState<number | null>(已存.线);
   const [币种, set币种] = useState(已存.币种);
@@ -50,7 +52,7 @@ export default function BalanceBox({ channelId, 投入, 线, 线币种, 能改, 
       })}
       <div className="chan-bal-line">
         <span className="muted">提醒线</span>
-        {能改 ? (
+        {能改 && !视图中 ? (
           <>
             <span>低于</span>
             <CurrencySelect aria-label="提醒线币种" value={币种} onChange={(v: string) => set币种(v)} />

@@ -15,6 +15,12 @@ export async function 挡管(me: { id: string; role: string }): Promise<string |
   return 能管渠道(await 读组织(), me) ? null : 不能管渠道;
 }
 
+/** 增改停删主渠道：先过 挡管，再认是不是企业版（主渠道只有企业版有） */
+export async function 挡管主渠道(me: { id: string; role: string }): Promise<string | null> {
+  const 挡 = await 挡管(me);
+  return 挡 ?? (有规矩("渠道") ? null : "主渠道只在企业版里用");
+}
+
 /**
  * 能不能给这个渠道录 / 删投入：只有系统管理员、市场管理（10-29 P16、11-19，channel-stats.ts 的 能录投入）。
  * 渠道负责人也不行了；按钮藏了，这里再挡直调。不是企业版（没有业务角色）只认老板

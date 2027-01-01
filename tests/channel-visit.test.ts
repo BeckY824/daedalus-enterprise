@@ -158,7 +158,7 @@ describe("记来访", () => {
 });
 
 describe("记来访：没推给负责人的几条路", () => {
-  const 走 = (我: 人, id: string) => 走重复咨询分支({ id: 我.id, name: 我.name }, id, "手工建档", new Date(), { 渠道: "展会" });
+  const 走 = (我: 人, id: string) => 走重复咨询分支({ id: 我.id, name: 我.name }, id, "手工建档", 钟, { 渠道: "展会" });
 
   it("录入人自己就是负责人：记一条，负责人是渠道当时的负责人", async () => {
     const f = await 现场();
