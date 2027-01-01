@@ -109,7 +109,7 @@ export default function ProfileSuggestHost() {
           if (r?.卡) 要聚焦.current = true;
           if (r?.卡) set卡们((cur) => [...cur.filter((c) => c.followUpId !== r.卡!.followUpId), r.卡!]);
           if (!r?.已填?.画像项.length) return;
-          if (r.已填.撤销 && 退掉.has(`${r.已填.撤销.号}|${d.projectId}`)) return; // 回执还在路上，那条沟通已经撤了、画像也退了（T-1884）
+          if (r.已填.撤销?.kind === "project_profile" && 退掉.has(`${r.已填.撤销.号}|${d.projectId}`)) return; // 回执还在路上，那条沟通已经撤了、画像也退了（T-1884）
           const 填 = { ...r.已填, followUpId: d.followUpId };
           set填们((cur) => [...cur.filter((x) => x.followUpId !== 填.followUpId), 填]);
           // 页面取新数；router.refresh 不清客户端状态，正在写的草稿还在

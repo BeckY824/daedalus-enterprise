@@ -152,7 +152,7 @@ describe("记沟通卡确认后撤销（T-1798）", () => {
   it("沟通确认后被本人改过：10 分钟内照样撤掉", async () => {
     const u = await 确认();
     const 原数 = await 还在();
-    const 改 = await 以(我, () => 改项目沟通(项, u.id, { type: "PHONE", content: "改过的内容，约了下周再看样", occurredAt: 此刻.toISOString(), contactId: 联 }));
+    const 改 = await 以(我, () => 改项目沟通(项, u.id, { type: "PHONE", content: "改过的内容，约了下周再看样", occurredAt: 此刻.toISOString() }));
     const r = await 以(我, () => undoProposal(u));
     expect(改).toMatchObject({ ok: true });
     expect(r).toEqual({ ok: true });
