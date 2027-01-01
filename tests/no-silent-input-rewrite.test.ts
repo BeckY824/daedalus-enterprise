@@ -84,7 +84,7 @@ describe("号码、金额不悄悄改写", () => {
 
   it("服务端动作（src/app）不截号码后把原文悄悄塞进备注", () => {
     const 犯: string[] = [];
-    for (const f of ["src/app", "src/actions", "src/packs"].flatMap((d) => [...源文件(path.join(根, d), /\.(ts|tsx)$/)])) {
+    for (const f of ["src/app", "src/actions", "src/packs", "src/components/overview", "src/components/project"].flatMap((d) => [...源文件(path.join(根, d), /\.(ts|tsx)$/)])) {
       const s = fs.readFileSync(f, "utf8");
       if (/号码带着字\(/.test(s) || /原始电话：/.test(s)) 犯.push(path.relative(根, f));
     }
