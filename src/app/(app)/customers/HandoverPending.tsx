@@ -179,7 +179,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
     );
   };
   const 名单展开 = (h: 交接行) => h.kind !== "离职" && h.客户.length > 0 && 展开名单.has(h.id) && (
-    <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-namelist-${h.id}`}>{h.客户.join("、")}{h.客户总数 > h.客户.length ? ` 等 ${h.客户总数} 位` : ""}{h.reason ? `（转让原因：${h.reason}）` : ""}</div>
+    <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-namelist-${h.id}`}>{h.客户.join("、")}{h.客户总数 > h.客户.length ? ` 等 ${h.客户总数} 位` : ""}</div>
   );
   const 项目名单 = (h: 交接行) => h.项目们 && <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-projects-${h.id}`}>{`项目：${列项目名(h.项目们, 一笔项目数(h))}`}</div>;
   // 过滤掉 0 位客户的空交接（离职交接不按客户数算；单独转项目的单没有客户，有项目就算）
@@ -284,7 +284,8 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               </span>}
               {名单展开(h)}
               {项目名单(h)}
-              {h.项目们 && h.reason && <div className="sc-panel-names sc-panel-full">{`转让原因：${h.reason}`}</div>}
+              {/* 原因只写这一处（展开的名单里不再带一遍）：单转项目常显，客户的单展开名单时看得到 */}
+              {h.kind === "转让" && h.reason && (h.项目们 || 展开名单.has(h.id)) && <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-why-${h.id}`}>{`转让原因：${h.reason}`}</div>}
               {错[h.id] && <div className="cu-ho-err sc-panel-full" role="alert">{错[h.id]}</div>}
             </div>
           ))}
