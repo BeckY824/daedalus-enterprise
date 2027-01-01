@@ -8,7 +8,7 @@ import { Button, Space } from "antd";
 export function useChatSeen() {
   const [记过问, set记过问] = useState<{ 话: string; 记到客户?: string; 首联?: { 联系人Id?: string; 记进程?: boolean } } | null>(null);
   const 再记Ref = useRef(false);
-  return { 记过问, set记过问, 再记Ref };
+  return { 记过问, set记过问, 要再记: () => 再记Ref.current, 定再记: () => { 再记Ref.current = true; } };
 }
 
 export default function ChatSeenAsk({ 话, disabled, 不用, 再记 }: { 话: string; disabled?: boolean; 不用: () => void; 再记: () => void }) {

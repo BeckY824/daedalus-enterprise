@@ -389,7 +389,7 @@ function Card({
      现在后果直接写在确认按钮上，点它就是那一个决定 */
   const 后果 = 企?.是销售 && 要提交的.kind === "add_lead" && 要提交的.分配方式 === 1 ? 自动分后果 : undefined;
 
-  const { 记过问, set记过问, 再记Ref } = useChatSeen(); // 这段聊天记过了（T-1674）
+  const { 记过问, set记过问, 要再记, 定再记 } = useChatSeen(); // 这段聊天记过了（T-1674）
 
   function confirm() {
     if (!能确认) return;
@@ -428,7 +428,7 @@ function Card({
     /* 断网 / 服务端抛错：卡片回到能再点一次的样子，原因写在卡上（不然一直「写入中…」，合并清单也跟着锁死） */
     let r: Awaited<ReturnType<typeof applyProposal>>;
     try {
-      const 选项 = { ...(proposal.卡号 ? { 卡号: proposal.卡号 } : {}), ...(proposal.段号 ? { 段号: proposal.段号, 行纹: proposal.行纹, 段批: proposal.段批 } : {}), ...(再记Ref.current ? { 再记: true } : {}), ...(proposal.留样 && 初稿.kind === "add_lead" ? { 初稿: Object.fromEntries(系统补格.map((k) => [k, 初稿[k]])) } : {}), ...(要存截图 || (记到客户 && 有名片原图(proposal.id)) ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(首联 ? { 首联 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}), ...(批?.已占客户 && 要提交的.kind === "add_plan" && 批.已占客户.current.size ? { 同批已占客户: [...批.已占客户.current] } : {}), ...(批 && 要提交的.kind === "add_plan" ? 批计划选项(批, 写给谁(读换(), proposal.id) || 要提交的.customerId) : {}) };
+      const 选项 = { ...(proposal.卡号 ? { 卡号: proposal.卡号 } : {}), ...(proposal.段号 ? { 段号: proposal.段号, 行纹: proposal.行纹, 段批: proposal.段批 } : {}), ...(要再记() ? { 再记: true } : {}), ...(proposal.留样 && 初稿.kind === "add_lead" ? { 初稿: Object.fromEntries(系统补格.map((k) => [k, 初稿[k]])) } : {}), ...(要存截图 || (记到客户 && 有名片原图(proposal.id)) ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(首联 ? { 首联 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}), ...(批?.已占客户 && 要提交的.kind === "add_plan" && 批.已占客户.current.size ? { 同批已占客户: [...批.已占客户.current] } : {}), ...(批 && 要提交的.kind === "add_plan" ? 批计划选项(批, 写给谁(读换(), proposal.id) || 要提交的.customerId) : {}) };
       // 写入用的客户编号只认换人状态里的那位
       const 写给 = 写给谁(读换(), proposal.id);
       // 换人刚落定、草稿（编号 / 现值 / 项目）还没跟上：不写，免得编号是新那位、现值和项目是旧那位
@@ -718,7 +718,7 @@ function Card({
       </div>
       <div className="prop-why">{draft.reason}</div>
       {稿.提示}
-      {记过问 && state !== "done" && state !== "denied" && <ChatSeenAsk 话={记过问.话} disabled={state === "saving"} 不用={() => { set记过问(null); setState("denied"); }} 再记={() => { 再记Ref.current = true; void 提交(记过问.记到客户, 记过问.首联); }} />}
+      {记过问 && state !== "done" && state !== "denied" && <ChatSeenAsk 话={记过问.话} disabled={state === "saving"} 不用={() => { set记过问(null); setState("denied"); }} 再记={() => { 定再记(); void 提交(记过问.记到客户, 记过问.首联); }} />}
       {proposal.记过 && !记过问 && <div className="prop-why" data-testid="chat-seen">{proposal.记过}</div>}
       {能换人 && <ProposalCandidates 最初={proposal} 原={proposal.customerId!} 现={draft} 忙={state === "saving"} 换={setDraft} 自己={proposal.id} 同换={库} 带条={!批} />}
 
