@@ -17,6 +17,7 @@ vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<obje
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
 
+import "@/app/api/attachments/access"; // 认附件父记录开机时登记，这里照样登记（T-1798）
 import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
 import { 存态, 读卡片态, 初始态, 忙超时毫秒, 画卡, 项们of, type 卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import type { Proposal } from "@/lib/agent/proposals";

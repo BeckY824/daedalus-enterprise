@@ -27,7 +27,7 @@ const 桩插件: Plugin = {
     const 桩 = (filter: RegExp, contents: string) => {
       b.onResolve({ filter }, (a) => ({ path: a.path + "#" + a.importer, namespace: "stub", pluginData: contents }));
     };
-    桩(/^\.\/actions$/, `
+    桩(/^@\/actions\/member-admin-actions$/, `
       const 好 = (回) => () => Promise.resolve(回);
       export const saveLlmSettings = 好({ ok: true });
       export const testLlmSettings = 好({ ok: true, ms: 1, reply: "ok" });

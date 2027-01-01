@@ -101,8 +101,10 @@ it("在项目页只退了几项：退了的、没退的都写；分两次退的�
     await 喊(["a"], [{ 键: "c" }]);
     await page.getByText("甲项：已退回").waitFor();
     expect(await 卡.innerText()).toContain("丙项：写入后又改过，没退");
+    expect(await page.getByRole("button", { name: "撤回这几项" }).count()).toBe(1); // 乙项还没着落，照样能撤
     await 喊(["b"], []);
     await page.getByText("甲项、乙项：已退回").waitFor();
+    await page.getByRole("button", { name: "撤回这几项" }).waitFor({ state: "detached" }); // 每项都有着落了，没东西可撤（T-1894）
     expect(await 卡.innerText()).toContain("丙项：写入后又改过，没退");
   } finally { await page.close(); }
 });

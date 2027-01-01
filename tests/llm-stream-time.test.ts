@@ -38,6 +38,8 @@ function 桩(剧: 剧本, 头秒 = 0) {
 /** 问一次，把假钟拨到 拨几秒；回：结果、收到的字、到第几秒收场（没收场 = null） */
 async function 问(拨几秒: number, opts: object = {}) {
   const { chatTextStream } = await import("@/lib/llm");
+  // 调模型的登记口用到时才引这两份（T-1798）：先引好，免得假钟在真读文件的工夫里空走
+  await Promise.all([import("@/lib/biz-core/view-as"), import("@/lib/enterprise/ai-balance")]);
   const 起 = Date.now();
   let 收 = "";
   let 收场: number | null = null;
