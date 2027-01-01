@@ -43,7 +43,7 @@ async function 登录(人: { id: string; name: string }) {
 
 async function 问一次(t: 长题): Promise<string> {
   // 产品按人限次照常开着：钉住的时钟每问往前拨一格
-  vi.setSystemTime(Date.now() + Math.ceil(AI_WINDOW_MS / (AI_LIMIT - 并发 - 1)) + 1000);
+  vi.setSystemTime(vi.getMockedSystemTime()!.getTime() + Math.ceil(AI_WINDOW_MS / (AI_LIMIT - 并发 - 1)) + 1000);
   const res = await POST(new Request("http://x/api/ai/stream", { method: "POST", body: JSON.stringify({ mode: "agent", question: t.问, history: 带上文(t), 入口: "首页AI框" }) }));
   if (!res.ok) throw new Error(`接口 ${res.status}`);
   const 事件 = (await res.text()).split("\n\n").filter((s) => s.startsWith("data: ")).map((s) => JSON.parse(s.slice(6)));
