@@ -1596,7 +1596,7 @@ export async function 我分出去的线索(): Promise<分出去的线索[] | nu
 export type 分配情况 = {
   userId: string;
   name: string;
-  line: string | null; /** 部门带上级路径（定稿 3c 名单列）；没部门不带 */ 部门路径?: string;
+  line: string | null; /** 勾了两边都做（T-1755） */ bothLines?: boolean; /** 部门带上级路径（定稿 3c 名单列）；没部门不带 */ 部门路径?: string;
   已分: number; /** 其中夜间、休息日接的 */ 夜间: number;
   /** 生效配额 = 设的每月配额 + 本月加额；没设 = null。规则里选了「不设配额」也是 null（不限） */
   配额: number | null;
@@ -1685,7 +1685,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
     .filter((m) => 人.has(m.userId))
     .sort((a, b) => 人.get(a.userId)!.createdAt.getTime() - 人.get(b.userId)!.createdAt.getTime())
     .map((m) => ({
-      userId: m.userId, name: 人.get(m.userId)!.name, line: m.line, ...(m.deptId ? { 部门路径: 部门路径([...org.部门.values()], m.deptId) } : {}),
+      userId: m.userId, name: 人.get(m.userId)!.name, line: m.line, bothLines: m.两边, ...(m.deptId ? { 部门路径: 部门路径([...org.部门.values()], m.deptId) } : {}),
       已分: 数.get(m.userId) ?? 0, 夜间: 夜们.get(m.userId) ?? 0,
       配额: 不限额 ? null : 生效配额(额.get(m.userId) ?? null, 加额.get(m.userId) ?? 0),
       设的配额: 限额开 ? 额.get(m.userId) ?? null : null, ...不显配额标(),
