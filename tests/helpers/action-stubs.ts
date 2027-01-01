@@ -18,7 +18,7 @@ import { buildSync } from "esbuild";
 const 仓库 = path.resolve(__dirname, "../..");
 export const 空跑 = "async()=>({ok:true})";
 
-/** 给客户建项目那份动作：按完整模块名匹配。写 /project-actions$/ 会连 todo-project-actions、packs/project-actions 一起替掉（T-1190） */
+/** 给客户建项目那份动作：按完整模块名匹配。写 /board-fill-action$|project-actions$/ 会连 todo-project-actions、packs/project-actions 一起替掉（T-1190） */
 export const 客户项目动作 = /\/customer-project-actions$/;
 
 /** 项目详情页带进来的两份移交动作（T-1777）：打包 ProjectDetail 的用例写 for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, "")); */

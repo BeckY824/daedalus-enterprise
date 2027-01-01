@@ -1,5 +1,5 @@
 // 自动生成：node scripts/rule-test-gen.mjs（别手改）。规则映射契约：映射期望 = expected.json 的格子（后者由 matrix.test.ts 对现行代码逐格）。
-// 映射指纹 c130f35ceda4c568
+// 映射指纹 69d0e92353431435
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

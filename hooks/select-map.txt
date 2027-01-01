@@ -9,7 +9,7 @@
 # 权限与可见类全档：权限、范围、可见、角色、归属（owner）、公海、权限矩阵
 ^src/lib/biz-core/	@perm
 ^src/lib/(enterprise|biz-core)/(permissions|visibility|customer-scope|log-scope|settings-scope|scope-epoch|edit-perm|edit-perm-table|field-perm|field-perm-table|follow-perm|import-perm|await-assign-scope|departed-owner|restore-inactive-owner|plan-owner-view)\.ts$	@perm
-^src/lib/(team-scope|finance-write-scopes|recon-scope|owners|owner-log|contract-owner|no-owner-db|auth)\.ts$	@perm
+^src/lib/(team-scope|finance-write-scopes|recon-scope|owners|owner-candidates|owner-log|contract-owner|no-owner-db|auth)\.ts$	@perm
 ^src/lib/(tenant|project|project-core|flows)/	@perm
 ^src/packs/	@perm
 ^src/lib/(enterprise|biz-core)/pool-	@perm

@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "pay-fx-form", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/(^|\/)proof-actions$/, `const f=${空跑};export const 退回凭证Action=f,建发票Action=f,改发票Action=f,作废发票Action=f,记手续费Action=async()=>({ok:true}),确认回款Action=f,撤销回款确认Action=f,删凭证Action=f,列凭证Action=f;`);
   stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, `const f=${空跑};export const 删回款=f,手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;export const 记回款=async(...a)=>{(window.__calls||=[]).push(a);return a[1].fxRate?{ok:true,id:'p1'}:{ok:false,error:'取不到汇率',缺汇率:true}};`);
-  stub(/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
+  stub(/board-fill-action$|project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

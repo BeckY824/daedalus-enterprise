@@ -1,12 +1,3 @@
 {
-  "app/customers ↔ components": 1,
-  "app/dashboard ↔ app/projects": 2,
-  "app/dashboard ↔ components": 4,
-  "app/leads ↔ app/projects": 3,
-  "app/projects ↔ app/settings": 2,
-  "app/projects ↔ components": 2,
-  "lib/(根) ↔ lib/biz-core": 15,
-  "lib/(根) ↔ lib/enterprise": 4,
-  "lib/(根) ↔ lib/project-core": 4,
-  "lib/card-scan ↔ lib/enterprise": 1
+  "lib/(根) ↔ lib/biz-core": 8
 }

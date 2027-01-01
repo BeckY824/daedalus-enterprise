@@ -11,7 +11,7 @@ const plugin: Plugin = { name: "actions", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>['手机通话','微信沟通','WhatsApp'];export const 发起主体选项=async()=>null;export const 去补手机号=async()=>window.__去;"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false});"));
+  stub(/board-fill-action$|project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false});"));
   stub(/customer-detail-actions$|follow-pick-actions$|^\.\/actions$|actions\/task-actions$/, `export const 读同客户上一条=async()=>({ok:true,上一条:null});export const saveFollowUp=async x=>{window.__calls.push(x);return x.method==='WhatsApp'&&!window.__有号?{ok:false,error:${JSON.stringify(缺手机号话)},缺手机号:true}:{ok:true,id:'f1'}};export const completePlan=async()=>({ok:true}),saveTask=completePlan,savePlan=completePlan;`);
   stub(/follow-draft-actions$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no'});");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");

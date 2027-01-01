@@ -132,13 +132,18 @@ type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 
 /** 页面层（src/app、src/actions、src/components）里能引装配表的文件 */
 const 可引装配表的页面 = [
+  "src/actions/ai-apply-by-card.ts",
+  "src/actions/ai-apply.ts",
   "src/actions/customer-board-actions.ts",
   "src/actions/customer-detail-actions.ts",
   "src/actions/dedupe-claim-actions.ts", // 查重领取带新渠道要记来访，渠道包没装就不记（T-1629）
   "src/actions/feishu-connect-actions.ts", // 飞书连接的动作从 settings/org-actions.ts 搬来（T-1798）
   "src/actions/finance-people-actions.ts", // 财务指定人的动作从 settings/org-actions.ts 搬来（T-1798）
   "src/actions/handover-accept.ts", // 接手那段从 app/customers 搬来（T-1798），引客户历史装配口
+  "src/actions/member-admin-actions.ts",
+  "src/actions/member-status-actions.ts", // 点「恢复」时还财务的到账提醒，同 settings/actions.ts 那条恢复路（T-1741）
   "src/actions/notice-actions.ts",
+  "src/actions/project-actions.ts",
   "src/actions/project-settle-actions.ts", // 结算动作从 projects/actions.ts 搬来（T-1798）
   "src/app/(app)/customers/CustomerForm.tsx",
   "src/app/(app)/customers/[id]/CustomerDetail.tsx",
@@ -149,8 +154,6 @@ const 可引装配表的页面 = [
   "src/app/(app)/customers/import-actions.ts", // 导入新建的客户要记渠道来访，渠道包没装就不记（T-1629）
   "src/app/(app)/customers/page.tsx",
   "src/app/(app)/dashboard/HomeTodoGroup.tsx",
-  "src/actions/ai-apply-by-card.ts",
-  "src/actions/ai-apply.ts",
   "src/app/(app)/dashboard/dots-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/layout.tsx",
@@ -161,7 +164,6 @@ const 可引装配表的页面 = [
   "src/app/(app)/projects/[id]/load-menus.ts",
   "src/app/(app)/projects/[id]/load.ts",
   "src/app/(app)/projects/[id]/page.tsx",
-  "src/actions/project-actions.ts",
   "src/app/(app)/projects/board-page.tsx",
   "src/app/(app)/projects/new/wizard-data.ts",
   "src/app/(app)/projects/review-card-actions.ts",
@@ -171,10 +173,8 @@ const 可引装配表的页面 = [
   "src/app/(app)/settings/ProjectSettingsTab.tsx",
   "src/app/(app)/settings/SettingsBody.tsx",
   "src/app/(app)/settings/SettingsView.tsx",
-  "src/actions/member-admin-actions.ts",
   "src/app/(app)/settings/audit-customer-actions.ts",
   "src/app/(app)/settings/audit-fee-more-actions.ts",
-  "src/actions/member-status-actions.ts", // 点「恢复」时还财务的到账提醒，同 settings/actions.ts 那条恢复路（T-1741）
   "src/app/(app)/settings/paste-switch-actions.ts",
   "src/app/(app)/settings/seg/DetailSwitches.tsx",
   "src/app/(app)/settings/seg/FeatureSwitches.tsx",

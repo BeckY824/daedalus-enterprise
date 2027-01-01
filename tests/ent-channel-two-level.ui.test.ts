@@ -38,7 +38,7 @@ const plugin: Plugin = { name: "two-level-boundaries", setup(b) { 时间线动�
   stub(/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "export default function D(){return null}");
   stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
   // 客户页、渠道页各自的 ./actions 都落到这一份
-  stub(/project-actions$|customer-actions$|customer-detail-actions$|customer-check-actions$|^(\.\/|\.\.\/)actions$|^(?:@\/app\/\(app\)\/projects\/actions|@\/packs\/channels\/ui\/actions)$/, `const f=${空跑};export const 改项目下一步时间=f;
+  stub(/board-fill-action$|project-actions$|customer-actions$|customer-detail-actions$|customer-check-actions$|^(\.\/|\.\.\/)actions$|^(?:@\/app\/\(app\)\/projects\/actions|@\/packs\/channels\/ui\/actions)$/, `const f=${空跑};export const 改项目下一步时间=f;
     export const saveCustomer=f,checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,assignSalesOwner=f,取全部客户ids=f,bulkFollowStatus=f,撤销改负责人=f,deleteCustomers=f,
     删除前清点=async()=>({}),客户删除预检=async()=>({ok:true}),转走项目预览of=async()=>({项目数:0,项目:[]}),供应商候选=async()=>[],
     saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,

@@ -1,6 +1,6 @@
 /**
  * 公海分配的原负责人回避（P-公海-04，T-1063）：操作人不能把自己名下进公海、还在回避期的客户 / 项目分出去（分给谁都一样）。
- * 和 leads/assign-actions.ts 线索公海挡 同一把尺；系统管理员、只读管理员豁免（回避豁免）。只管操作人；接手人是原负责人的，90 天内由冷却拦（E-928，return-cooldown）
+ * 和 actions/lead-assign-actions.ts 线索公海挡 同一把尺；系统管理员、只读管理员豁免（回避豁免）。只管操作人；接手人是原负责人的，90 天内由冷却拦（E-928，return-cooldown）
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
