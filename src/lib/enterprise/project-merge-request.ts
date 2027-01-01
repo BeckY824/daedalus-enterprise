@@ -30,6 +30,7 @@ import { 拦下, 合并事务选项, 并发失败话, 刚被改过话, type 合�
 import { 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
 import { 到期时刻, 到期了, 到期话, 等待工作日 } from "./merge-request";
 import { 跨并通知 } from "./project-merge-request-notice";
+import { 读附言 } from "./reject-reason";
 import { 管理员暂停接收问题 } from "./receive-pause";
 import { 拦的原因, 撤回过的跨并对, 撤回过不能直接并话, 读项目, 现在交给, 执行项目合并, 读快照, 比四项, 四项, 变动话, type 快照, type 变动项, type 项目快照, type 跨并信息, type 项目行, type 项目合并完 } from "./project-merge";
 
@@ -225,7 +226,7 @@ export type 处理完 = { 状态: (typeof 跨并状态)[keyof typeof 跨并状�
  * 确认人点确认 / 拒绝。确认：先条件置「执行中」，再比四项、调 执行项目合并（同事务挪完并置已合并）；
  * 失败（四项有变、被 拦的原因 拦下）= 已失效并写原因，返回 ok:false + 原因；「刚被别人改过」（并发）放回待确认。拒绝原因必填
  */
-export async function 处理跨并申请(db: 库, requestId: string, me: 合并人, 结论: "确认" | "拒绝", opt: { 原因?: string; 现在?: Date } = {}): Promise<结果<处理完>> {
+export async function 处理跨并申请(db: 库, requestId: string, me: 合并人, 结论: "确认" | "拒绝", opt: { 原因?: string; 附言?: string; 现在?: Date } = {}): Promise<结果<处理完>> {
   if (!有规矩("查重合并")) return { ok: false, error: "只有企业版有跨负责人合并" };
   const 现在 = opt.现在 ?? new Date();
   const org = await 权限组织();
@@ -237,6 +238,7 @@ export async function 处理跨并申请(db: 库, requestId: string, me: 合并�
     if (原因.length > 拒绝原因上限) return { ok: false, error: 拒绝原因超话 };
   }
   let 层: 确认人层级 | null = null;
+  let 附言 = "";
   try {
     const 态 = await 看全部(() => db.$transaction(async (tx): Promise<{ 结束: string } | { 继续: true; r: NonNullable<Awaited<ReturnType<Tx["entProjectMergeRequest"]["findUnique"]>>> }> => {
       const r = await tx.entProjectMergeRequest.findUnique({ where: { id: requestId } });
@@ -253,6 +255,11 @@ export async function 处理跨并申请(db: 库, requestId: string, me: 合并�
       const 我 = 存.find((x) => x.userId === me.id && org.成员.has(me.id)) ?? 现算.find((x) => x.userId === me.id);
       if (!我) throw new 拦下("你不是这张申请的确认人");
       层 = 我.层级;
+      if (结论 === "确认") {
+        const 附 = 读附言(opt.附言);
+        if (!附.ok) throw new 拦下(附.error);
+        附言 = 附.附言;
+      }
       if (结论 === "拒绝") {
         if (!(await 结束(tx, r, 跨并状态.待确认, 跨并状态.已拒绝, 原因, me, "project-merge-request-reject", 现在))) throw new 拦下(刚被改过话);
         return { 结束: 跨并状态.已拒绝 };
@@ -265,7 +272,7 @@ export async function 处理跨并申请(db: 库, requestId: string, me: 合并�
       if (态.结束 === 到期话) return { ok: false, error: 到期话 };
       return { ok: true, 状态: 跨并状态.已拒绝 };
     }
-    return await 执行申请(db, org, 态.r, me, 层 ?? 层级.管理员, 现在);
+    return await 执行申请(db, org, 态.r, me, 层 ?? 层级.管理员, 现在, 附言);
   } catch (e) {
     if (e instanceof 拦下) return { ok: false, error: e.message };
     const 话 = 并发失败话(e);
@@ -274,7 +281,7 @@ export async function 处理跨并申请(db: 库, requestId: string, me: 合并�
   }
 }
 
-async function 执行申请(db: 库, org: 组织, r: NonNullable<Awaited<ReturnType<库["entProjectMergeRequest"]["findUnique"]>>>, me: 合并人, 层: 确认人层级, 现在: Date): Promise<结果<处理完>> {
+async function 执行申请(db: 库, org: 组织, r: NonNullable<Awaited<ReturnType<库["entProjectMergeRequest"]["findUnique"]>>>, me: 合并人, 层: 确认人层级, 现在: Date, 附言: string): Promise<结果<处理完>> {
   const 放回 = () => db.entProjectMergeRequest.updateMany({ where: { id: r.id, status: 跨并状态.执行中 }, data: { status: 跨并状态.待确认 } });
   const 失效 = async (话: string): Promise<结果<处理完>> => {
     await db.$transaction((tx) => 结束(tx, r, 跨并状态.执行中, 跨并状态.已失效, 话, null, "project-merge-request-void", 现在), 合并事务选项);
@@ -290,7 +297,7 @@ async function 执行申请(db: 库, org: 组织, r: NonNullable<Awaited<ReturnT
     结 = await 执行项目合并(db, r.intoProjectId, r.fromProjectId, me, {
       现在, 已核未开票: true,
       跨负责人: {
-        申请id: r.id, 发起人id: r.byUserId, 确认人id: me.id, 发起方式: "申请确认", 确认人层级: 层,
+        申请id: r.id, 发起人id: r.byUserId, 确认人id: me.id, 发起方式: "申请确认", 确认人层级: 层, 附言,
         // 比四项、负责人、客户负责人都在合并事务里重判（审查必改 2、建议 3），不留事务外的空档
         期望: { 留下负责人: r.intoOwnerId, 并掉负责人: r.fromOwnerId, 快照: JSON.parse(r.snapshot) as 快照, 另判: (tx, A) => 客户负责人拦于(tx, org, A.customerId) },
       },

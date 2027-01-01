@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "antd";
+import ApproveNote from "@/components/ApproveNote";
 import { SchemeChip } from "@/components/SchemeC";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 连着才刷新 } from "@/lib/refresh-online";
@@ -22,6 +23,7 @@ export default function HandoverReviewRow({ 行, 说, 完 }: { 行: 审核行; �
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
   const [理由, set理由] = useState<string | null>(null);
+  const [附言, set附言] = useState("");
   const 字数 = 理由?.trim().length ?? 0;
   const 超了 = 字数 > 拒绝原因上限;
   // 改的业务线只对当时看到的这份有效：刷新回来接手人或单上的线变了，就回到单上的
@@ -38,7 +40,7 @@ export default function HandoverReviewRow({ 行, 说, 完 }: { 行: 审核行; �
     try {
       // 改过线才传，传就传全
       const 改线 = 行.线们.some((o) => 现选(o) !== o.新线) ? 行.线们.map((o) => ({ 种: o.种, id: o.id, 新线: 现选(o) })) : undefined;
-      const r = await (做 === "过" ? 审核通过交接(行.id, 行.接手人id, 改线) : 审核驳回交接(行.id, 理由!.trim(), 行.接手人id));
+      const r = await (做 === "过" ? 审核通过交接(行.id, 行.接手人id, 改线, 附言) : 审核驳回交接(行.id, 理由!.trim(), 行.接手人id));
       if (!r.ok) set错(r.error);
       else 完(做, r.说);
     } catch (x) {
@@ -54,6 +56,7 @@ export default function HandoverReviewRow({ 行, 说, 完 }: { 行: 审核行; �
     <div className="sc-panel-row sc-panel-wrap cu-ho-row" data-testid={`cu-ho-row-${行.id}`}>
       <SchemeChip kind={说 ? "ok" : "warn"}>{说 ? "已通过" : "等你审核"}</SchemeChip>
       <span className="cu-ho-who">{`「${行.从谁}」→「${行.给谁}」`}</span>
+      {!视图中 && !说 && 理由 === null && <ApproveNote 值={附言} 改={set附言} 忙={忙} />}
       {!视图中 && !说 && 理由 === null && <span className="sc-bar-act cu-ho-acts">
         <Button size="small" type="text" disabled={忙} onClick={() => { set错(""); set理由(""); }}>驳回</Button>
         <Button size="small" type="primary" loading={忙} onClick={() => void 办("过")}>通过</Button>

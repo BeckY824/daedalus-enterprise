@@ -6,6 +6,7 @@
  * - 每个函数都吞掉所有错误：通知只是顺带的，任何一步出错都不能连累已经做成的分配、验证、交接
  */
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 附言尾 } from "@/lib/enterprise/reject-reason";
 import { prisma, defaultClient } from "@/lib/prisma"; import { 领不回冷却话 } from "./return-cooldown"; import { 读冷却天数 } from "./return-cooldown-setting";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -602,7 +603,7 @@ export type 交接事件 = "发起" | "已确认" | "已拒收" | "已撤回";
  */
 export type 离职确认说 = { 段: string; 跳过: string };
 
-export async function 交接通知(me: 人, handoverId: string, 事件: 交接事件, 留下?: readonly 留下的活[], 实转?: readonly string[], 离职实?: 离职确认说, 拒因?: string, 原待审?: boolean): Promise<void> {
+export async function 交接通知(me: 人, handoverId: string, 事件: 交接事件, 留下?: readonly 留下的活[], 实转?: readonly string[], 离职实?: 离职确认说, 拒因?: string, 原待审?: boolean, 附言?: string): Promise<void> {
   await 验证待办跟人();
   await 稳("交接通知", async () => {
     const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id: handoverId } }));
@@ -665,7 +666,7 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
             : 申请 ? `你确认后才转到你名下；不确认不生效，${物}还在原负责人名下。` : "确认之前这些客户还在原负责人名下，确认后才转到你名下。"
           : 放回原因(拒因) ?? "",
         留下?.length ? await 客户上还留着(留下.map((l) => ({ toUserId: h.toUserId, 留下: l }))) : null,
-      ),
+      ) + (事件 === "已确认" ? 附言尾(通知文字打码(附言 ?? "")) : ""),
       link: 直达 ? `/customers/${直达.id}` : 事件 === "发起" ? 待我接手链接 : 移交落点(h, 事件 === "已确认" ? null : 收),
       key,
     });

@@ -605,13 +605,13 @@ async function 刷新跨并(requestId: string) {
 }
 
 /** 确认 / 拒绝（拒绝原因必填、≤100 字）。成了发通知；没成因为「已失效」（四项有变、被拦、到期）也发失效通知 */
-export async function 处理跨并(requestId: string, 结论: "确认" | "拒绝", 原因?: string): Promise<结果<{ 状态: string }>> {
+export async function 处理跨并(requestId: string, 结论: "确认" | "拒绝", 原因?: string, 附言?: string): Promise<结果<{ 状态: string }>> {
   const me = await 我();
-  if (!是id(requestId) || (结论 !== "确认" && 结论 !== "拒绝") || (原因 !== undefined && typeof 原因 !== "string")) return 坏参数;
+  if (!是id(requestId) || (结论 !== "确认" && 结论 !== "拒绝") || (原因 !== undefined && typeof 原因 !== "string") || (附言 !== undefined && typeof 附言 !== "string")) return 坏参数;
   if (原因 && 原因.trim().length > 拒绝原因上限) return { ok: false, error: 拒绝原因超话 };
-  const r = await 处理跨并申请(prisma, requestId, me, 结论, { 原因 });
+  const r = await 处理跨并申请(prisma, requestId, me, 结论, { 原因, 附言 });
   if (r.ok) {
-    await 跨并通知(prisma, requestId, r.状态 === 跨并状态.已拒绝 ? "拒绝" : "确认", me, 原因 ?? "");
+    await 跨并通知(prisma, requestId, r.状态 === 跨并状态.已拒绝 ? "拒绝" : "确认", me, (结论 === "拒绝" ? 原因 : 附言) ?? "");
     await 刷新跨并(requestId);
     return { ok: true, 状态: r.状态 };
   }

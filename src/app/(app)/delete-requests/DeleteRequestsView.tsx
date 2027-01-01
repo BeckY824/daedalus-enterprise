@@ -1,10 +1,11 @@
 "use client";
 
 import BackToList from "@/components/BackToList";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { App, Button, Card, Checkbox, Input, Modal, Tag } from "antd";
+import { ApproveNoteInDialog } from "@/components/ApproveNote";
 import EmptyBlock from "@/components/EmptyBlock";
 import { PageHead } from "@/components/ui";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -18,7 +19,7 @@ import type { 处理页数据 } from "./load";
 type 待行 = NonNullable<处理页数据["待处理"]>[number] & { 自己提的?: boolean };
 type 我行 = 处理页数据["我的"][number];
 export type 处理动作 = {
-  同意: (ids: string[]) => Promise<处理结果>;
+  同意: (ids: string[], 附言?: string) => Promise<处理结果>;
   拒绝: (ids: string[], 理由: string) => Promise<处理结果>;
   撤回: (id: string) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
@@ -56,6 +57,7 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
   const 可处理 = (r: 待行) => 能处理 && !自己提的(r);
   const 勾中 = (待处理 ?? []).filter((r) => 勾.includes(r.id) && 可处理(r));
   const 勾能同意 = 勾中.filter((r) => !r.已失效);
+  const 附言 = useRef("");
 
   /** 处理完：说成了几条，没成的逐条留在页面上 */
   function 收(r: Extract<处理结果, { ok: true }>, 动: string) {
@@ -65,20 +67,22 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
     router.refresh();
   }
 
-  const 问同意 = (行们: 待行[]) => void 问后果({
+  const 问同意 = (行们: 待行[]) => (附言.current = "", void 问后果({
     题: 行们.length > 1 ? `同意删除 ${行们.length} 条申请` : `同意删除${种(行们[0].kind)}「${行们[0].名}」`,
     后果: [
       ...(行们.length > 1 ? [{ 标: "会删", 级: "警" as const, 话: 行们.map((r) => r.名).join("、") }] : []),
       ...(行们.some((r) => r.并入过客户) ? [{ 标: "注意", 级: "警" as const, 话: "提交后有别的客户并进来过，并进来的资料一起删" }] : []),
       { 标: "能恢复", 话: "删除后进回收站，过期自动清掉" },
     ],
+    补充: <ApproveNoteInDialog 记={(v) => { 附言.current = v; }} />,
     是: "删除",
     做: async () => {
-      const r = await 动作.同意(行们.map((x) => x.id));
+      const ids = 行们.map((x) => x.id);
+      const r = await (附言.current.trim() ? 动作.同意(ids, 附言.current) : 动作.同意(ids));
       if (!r.ok) return r;
       收(r, "已删除");
     },
-  });
+  }));
 
   const 开拒 = (ids: string[]) => { set拒(ids); set理由(""); set拒错(""); };
   async function 交拒() {
