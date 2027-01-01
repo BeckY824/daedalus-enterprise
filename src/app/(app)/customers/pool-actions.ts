@@ -129,7 +129,7 @@ const 先恢复话 = async (me: Awaited<ReturnType<typeof requireUser>>) => (能
 /** 单独一位被拒时那句（T-1882）：接上哪天标的、原因和找谁。一次分 / 领多位不走这里 */
 const 无效拒话 = async (me: Awaited<ReturnType<typeof requireUser>>, 动作: "领取" | "分配", id: string) => {
   const 说 = await 无效说明(id);
-  return `标了无效的客户不能${动作}${说 ? `；${说}；` : "，"}${能恢复(me, await 权限组织()) ? "先点「恢复」" : "请找系统管理员恢复"}`;
+  return `标了无效的客户不能${动作}${说 ? `；${说}；` : "，"}${await 先恢复话(me)}`;
 };
 
 /** 客户放回公海时能选的退回原因（企业版字典「回收原因」，停用的不出）；别的版本 = 空，不问 */
