@@ -295,6 +295,7 @@ it("人停在异议页时点「提异议」通知：弹框照开、取消后再�
   }
   await page.locator(".obj-kind").getByText("转让", { exact: true }).click();
   await 去("/objections?o=m"); await 框.getByText("对合并提异议").waitFor();
-  expect(await page.locator(".obj-kind .ant-segmented-item-selected").innerText()).toBe("全部");
+  // 滑块滑动时「选中」那个类会先摘掉，慢机器上等不到；认勾着的那一格
+  await expect.poll(() => page.locator(".obj-kind label:has(input:checked)").innerText()).toBe("全部");
   await page.context().close();
 }, 60_000);
