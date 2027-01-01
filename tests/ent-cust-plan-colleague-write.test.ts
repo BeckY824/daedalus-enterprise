@@ -141,8 +141,9 @@ describe("销售管理、总管理、系统管理员：看得到的项目，同�
 
 describe("接线：每个会动已有计划的服务端入口都过 同事项目计划挡", () => {
   it("savePlan（改）、deletePlan、completePlan、saveFollowUp 顺手完成计划（客户在手 + 公海各一处）、撤销记一笔", () => {
-    const src = fs.readFileSync(path.resolve(__dirname, "../src/actions/customer-detail-actions.ts"), "utf8");
-    expect(src.match(/同事项目计划挡\(/g)?.length).toBe(6);
+    // completePlan 在 task-actions.ts（T-1798 归位），其余在 customer-detail-actions.ts
+    const 处 = (f: string) => fs.readFileSync(path.resolve(__dirname, "../src/actions", f), "utf8").match(/同事项目计划挡\(/g)?.length;
+    expect([处("customer-detail-actions.ts"), 处("task-actions.ts")]).toEqual([5, 1]);
   });
 });
 
