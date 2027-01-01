@@ -23,7 +23,7 @@ import { useMemberAccount, MemberFields, MemberFeishu, type 账号环境 } from 
 import type { OrgCtx } from "./org-shared";
 
 type 组织成员 = 组织架构["成员"][number];
-export type 组织草稿 = { deptId: string | null; roles: ReturnType<typeof 拆角色>; line: 组织成员["line"]; managerId: string | null; dottedManagerId: string | null; onlySee: string | null };
+export type 组织草稿 = { deptId: string | null; roles: ReturnType<typeof 拆角色>; line: 组织成员["line"]; bothLines: boolean; managerId: string | null; dottedManagerId: string | null; onlySee: string | null };
 /** 新建成功但组织那几项没存上：带着人、原话和没存上的草稿，停在这位的抽屉里 */
 export type 建后 = { id: string; name: string; email: string; title: string; role: string; 话: string; 草: 组织草稿 };
 
@@ -43,6 +43,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
     deptId: 组织人?.deptId ?? null,
     roles: 组织人 ? 拆角色(组织人.bizRole) : [],
     line: 组织人?.line ?? null,
+    bothLines: !!组织人?.bothLines,
     managerId: 组织人?.managerId ?? null,
     dottedManagerId: 组织人?.dottedManagerId ?? null,
     onlySee: (行 && (组织.只看某人 ?? {})[行.id]) || null,
@@ -56,7 +57,8 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
   const 变了 = {
     deptId: 草.deptId !== 原.deptId,
     roles: 草.roles.join(",") !== 原.roles.join(","),
-    line: 草.line !== 原.line,
+    line: 草.line !== 原.line || 草.bothLines !== 原.bothLines,
+    bothLines: false, // 并在 line 那一项里算
     managerId: 草.managerId !== 原.managerId,
     dottedManagerId: 草.dottedManagerId !== 原.dottedManagerId,
     onlySee: 草.onlySee !== 原.onlySee,
@@ -88,7 +90,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
     return r2.ok ? null : r2.error;
   };
   const 只看话 = (错话: string) => (组织几项 > 1 ? `其余已保存；「只看某人」没存上：${错话}` : `「只看某人」没${草.onlySee ? "存上" : "取消成"}：${错话}`);
-  const 项名: Record<keyof 组织草稿, string> = { deptId: "部门", roles: "业务角色", line: "业务线", managerId: "上级", dottedManagerId: "虚线上级", onlySee: "只看某人" };
+  const 项名: Record<keyof 组织草稿, string> = { deptId: "部门", roles: "业务角色", line: "业务线", bothLines: "业务线", managerId: "上级", dottedManagerId: "虚线上级", onlySee: "只看某人" };
   /** 账号那几项已经存好（或没改）之后：存组织字段。新建的人没存全，停在他的抽屉里 */
   const 存组织 = async (id: string, 名字: string) => {
     /** 哪几项 = 没存上的；编辑时只摆原因 */
@@ -102,7 +104,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
       const 改: 成员改动 = {};
       if (变了.deptId) 改.deptId = 草.deptId;
       if (变了.roles) 改.bizRole = 合角色(草.roles);
-      if (变了.line) 改.line = 草.line;
+      if (变了.line) Object.assign(改, { line: 草.line, bothLines: 草.bothLines });
       if (变了.managerId) 改.managerId = 草.managerId;
       if (变了.dottedManagerId) 改.dottedManagerId = 草.dottedManagerId;
       const r = Object.keys(改).length ? await 设成员(id, 改) : ({ ok: true } as { ok: true; 提示?: string });
@@ -213,8 +215,8 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
               onChange={(v: string[]) => { if (v.length && !角色组合问题(v as typeof 草.roles)) { set角色动过(true); set草({ ...草, roles: v as typeof 草.roles }); } }} />
           </label>}
           <label><span>业务线</span>
-            <Select data-set-id="org.member.line" aria-label={`${称} 的业务线`} disabled={禁} value={草.line ?? "__都"} onChange={(v) => set草({ ...草, line: v === "__都" ? null : v })}
-              options={[{ value: "__都", label: "两边都做" }, { value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }]} />
+            <Select data-set-id="org.member.line" aria-label={`${称} 的业务线`} disabled={禁} value={草.bothLines ? "__都" : 草.line ?? "__无"} onChange={(v) => set草({ ...草, line: v === "内贸" || v === "外贸" ? v : null, bothLines: v === "__都" })}
+              options={[{ value: "__都", label: "两边都做" }, { value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }, { value: "__无", label: "没设" }]} />
           </label>
           <label><span>直属上级</span>
             <Select data-set-id="org.member.boss" aria-label={`${称} 的直属上级`} disabled={禁} allowClear showSearch optionFilterProp="label" placeholder="没有" value={草.managerId} onChange={(v) => set草({ ...草, managerId: v ?? null })} options={别人} />

@@ -1759,8 +1759,10 @@ model EntMember {
   deptId          String?
   /// 业务角色，取值同团队版 lib/role-policy.ts 的 业务角色。管理员三类 = sales_mgr 销售管理 / marketing_mgr 市场管理 / director 总管理员
   bizRole         String   @default("sales")
-  /// 业务线：内贸 / 外贸；null = 两边都做（线索分配用）
+  /// 业务线：内贸 / 外贸；null = 没设，或两边都做（看 bothLines）
   line            String?
+  /// 两边都做（T-1755）：和「没设」分开存，只在 line 为空时算数
+  bothLines       Boolean  @default(false)
   /// 直属上级（显式指定）。空着 = 没有直属上级（直属上级of 不按部门往上找，下级部门里没填上级的人不算谁的下属）
   managerId       String?
   /// 虚线上级：只能看，不能改、不能转

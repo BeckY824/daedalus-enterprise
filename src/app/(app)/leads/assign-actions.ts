@@ -11,7 +11,7 @@ import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 同线可选人, 各对象的线 } from "@/lib/enterprise/owner-same-line-pick";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题, 项目目标线, 项目线是推的, 标签冲突话 } from "@/lib/enterprise/owner-same-line";
-import { 标签相反话, 只留同线, 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
+import { 标签相反话, 只留同线, 真两边, 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
 import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
 import { 市场判定开着, 写市场判定开关 } from "@/lib/enterprise/market-judge";
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
@@ -137,7 +137,7 @@ async function 指派可选(org: 组织, 线: 项目线): Promise<string[]> {
   const [设, 不参与] = await Promise.all([读线部门(), 不参与名单()]);
   const 不 = new Set(不参与);
   const 人们 = 是业务线(线)
-    ? [...new Set([...按部门候选(org, null, 线, 设, 自动候选人们), ...自动候选人们(org, null, null).filter((id) => 本人事业部(org, 设, id) === 线)])]
+    ? [...new Set([...按部门候选(org, null, 线, 设, 自动候选人们), ...自动候选人们(org, null, null).filter((id) => 真两边(org, id) || 本人事业部(org, 设, id) === 线)])]
     : 自动候选人们(org, null, null);
   return 人们.filter((id) => !不.has(id));
 }
@@ -846,7 +846,7 @@ async function 自动分给(
   if (沉睡收回 && 哪条.projectId !== undefined) {
     const 客id = (await 看全部(() => prisma.project.findUnique({ where: { id: 哪条.projectId! }, select: { customerId: true } })))?.customerId;
     const 客线 = 客id ? (await 各对象的线([客id], [])).get(`c:${客id}`) ?? null : null;
-    人们 = 只留同线(人们.map((id) => ({ id })), org, 客线).map((x) => x.id);
+    人们 = 只留同线(人们.map((id) => ({ id })), org, 客线, true).map((x) => x.id);
   }
   // 公海里的项目自动分配不挑把它放回公海的人（P-公海-04 回避；上级指定分回给他另说，X-67）
   if (看.公海 && 哪条.projectId !== undefined && 原负责人回避()) {
@@ -1595,7 +1595,7 @@ export async function 我分出去的线索(): Promise<分出去的线索[] | nu
 export type 分配情况 = {
   userId: string;
   name: string;
-  line: string | null; /** 部门带上级路径（定稿 3c 名单列）；没部门不带 */ 部门路径?: string;
+  line: string | null; /** 勾了两边都做（T-1755） */ bothLines?: boolean; /** 部门带上级路径（定稿 3c 名单列）；没部门不带 */ 部门路径?: string;
   已分: number; /** 其中夜间、休息日接的 */ 夜间: number;
   /** 生效配额 = 设的每月配额 + 本月加额；没设 = null。规则里选了「不设配额」也是 null（不限） */
   配额: number | null;
@@ -1684,7 +1684,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
     .filter((m) => 人.has(m.userId))
     .sort((a, b) => 人.get(a.userId)!.createdAt.getTime() - 人.get(b.userId)!.createdAt.getTime())
     .map((m) => ({
-      userId: m.userId, name: 人.get(m.userId)!.name, line: m.line, ...(m.deptId ? { 部门路径: 部门路径([...org.部门.values()], m.deptId) } : {}),
+      userId: m.userId, name: 人.get(m.userId)!.name, line: m.line, bothLines: m.两边, ...(m.deptId ? { 部门路径: 部门路径([...org.部门.values()], m.deptId) } : {}),
       已分: 数.get(m.userId) ?? 0, 夜间: 夜们.get(m.userId) ?? 0,
       配额: 不限额 ? null : 生效配额(额.get(m.userId) ?? null, 加额.get(m.userId) ?? 0),
       设的配额: 限额开 ? 额.get(m.userId) ?? null : null, ...不显配额标(),

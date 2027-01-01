@@ -108,7 +108,7 @@ export type 分到 = ReadonlyMap<string, readonly string[]>;
 export async function 平均旧挡(db: Db, org: 组织 | null, 分: 分到, 离职线: string | null | undefined, 行: ReadonlyMap<string, 交接线行>): Promise<string | null> {
   for (const [to, ids] of 分) {
     if (!ids.length) continue;
-    const 话 = 交接两线问题(ids.map((id) => 行.get(id)!), 离职线, org) ?? (await 交接跨线问题(to, { 客户: [...ids] }, db, org));
+    const 话 = 交接两线问题(ids.map((id) => 行.get(id)!), 离职线, org, to) ?? (await 交接跨线问题(to, { 客户: [...ids] }, db, org));
     if (话) return 话;
   }
   return null;
@@ -133,7 +133,7 @@ export async function 平均核线(
     归.push([to, new Set([...范围.客户.map((id) => `客户:${id}`), ...范围.项目.map((id) => `项目:${id}`)])]);
     const 他的位 = await 算跨线(to, 范围, db, org);
     // 按地址判是两条线、却没有一处可选的（标签空 / 暂不分配）：照旧请分两次交
-    if (!他的位.some((x) => x.需确认)) 两线 ??= 交接两线问题(ids.map((id) => 行.get(id)!), 离职线, org);
+    if (!他的位.some((x) => x.需确认)) 两线 ??= 交接两线问题(ids.map((id) => 行.get(id)!), 离职线, org, to);
     位们.push(...他的位);
   }
   if (两线) return { 位们, 拒: 两线, 硬: true };

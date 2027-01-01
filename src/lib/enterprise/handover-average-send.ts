@@ -81,7 +81,7 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
     // T-1752：带了确认的整批（只来自「全部交给」，一位接手人）按确认核，不再走下面两道旧守卫
     const 核 = 批 ? await 发起带确认(tx, org, me.id, fromId, 接手们[0], 要.map((c) => c.id), 批) : null;
     if (核?.拒 != null) return { ok: false as const, error: 核.拒 };
-    const 两线 = !批 || 核 ? null : 交接两线问题(要.map(客户交接行), 离职线, org);
+    const 两线 = !批 || 核 ? null : 交接两线问题(要.map(客户交接行), 离职线, org, 接手们[0]);
     if (两线) return { ok: false as const, error: 两线 };
     if (单列.length === 要.length) return { ok: false as const, error: `这 ${单列.length} 位客户谁都接不了（接手人都在冷却期内），需单独交接` };
     // T-1752：平均那条带了看到的分法就核对；几位接手人带确认必须带分法，免得照旧名单勾的线落到别人头上
