@@ -3,6 +3,7 @@
  * 取汇率、固定都走现成函数（补取赢单汇率、补固定名下 + 固定实际提成），这里只挑单。停用前就没固定的不动。跑它的是 scripts/ent-resume-commission.ts
  */
 import { 包库 } from "@/lib/pack-db";
+import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 结算写, 看全部, 系统写 } from "@/lib/team-scope";
@@ -42,6 +43,7 @@ async function 候选(停用: Date, 恢复: Date): Promise<{ 进订单: { id: st
 
 /** 只读。合计按此刻算；缺汇率的外币单这里可能显示固定不了 */
 export async function 查补提成(停用: Date, 恢复: Date): Promise<{ 进订单: 预看[]; 停用前: string[] }> {
+  if (await 正在切换视图()) throw new Error("正在切换视图，恢复脚本不跑");
   return 系统写(() => 看全部(async () => {
     const 名单 = await 候选(停用, 恢复);
     const 出: 预看[] = [];
@@ -58,6 +60,7 @@ export async function 查补提成(停用: Date, 恢复: Date): Promise<{ 进订
 
 /** 先补汇率（取到率后它自己会给已确认结算的单固定提成），再固定剩下的。再跑一次：固定过的不在候选里，有率的不再取 */
 export async function 写补提成(停用: Date, 恢复: Date, 现在: Date, 说: 日志文, deps?: Partial<FxDeps>) {
+  if (await 正在切换视图()) throw new Error("正在切换视图，恢复脚本不跑");
   return 系统写(() => 看全部(async () => {
     const { 进订单 } = await 候选(停用, 恢复);
     const 汇率补了: string[] = [], 汇率没取到: string[] = [], 出错: string[] = [];

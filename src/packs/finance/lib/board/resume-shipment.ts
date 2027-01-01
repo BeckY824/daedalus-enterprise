@@ -4,6 +4,7 @@
  * 改了那边的建单规矩，这里要跟着改。跑它的是 scripts/ent-resume-shipment.ts
  */
 import type { Prisma } from "@/generated/prisma";
+import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 包库带原始 } from "@/lib/pack-db";
 import { 事务里读 } from "@/lib/pack-read";
 import { 改项目 } from "@/lib/pack-write/project";
@@ -52,6 +53,7 @@ async function 走进后建过单(走进: Map<string, Date>, 库: Pick<typeof pr
 
 /** 只读。停用前就在 = 现在停在生产备货、停用期间没走进来过的，不补；交财务 = 停用期间走过生产备货、现在已往后走的（货多半发了，不补空单） */
 export async function 查补发货单(停用: Date, 恢复: Date): Promise<补发货单名单> {
+  if (await 正在切换视图()) throw new Error("正在切换视图，恢复脚本不跑");
   return 系统写(() => 看全部(async () => {
     const 停着 = (await prisma.project.findMany({ where: 该补的, select: { id: true }, orderBy: { id: "asc" } })).map((p) => p.id);
     const 走进 = await 期间走进的(停用, 恢复);
@@ -81,6 +83,7 @@ export type 建好的单 = { projectId: string; shipmentId: string; seq: number;
  * 事务里重查条件：已经有单、走开了、停用期间没走进来的、走进后建过单的回 null，不写
  */
 export async function 补一张发货单(projectId: string, 停用: Date, 恢复: Date, 日志: (单: 建好的单) => Prisma.AuditLogUncheckedCreateInput): Promise<建好的单 | null> {
+  if (await 正在切换视图()) throw new Error("正在切换视图，恢复脚本不跑");
   return 系统写(() => 看全部(() => prisma.$transaction(async (tx) => {
     if (!(await tx.project.count({ where: { AND: [{ id: projectId }, 该补的] } }))) return null;
     const 走进 = await 期间走进的(停用, 恢复, tx, projectId);
