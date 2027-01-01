@@ -73,7 +73,7 @@ import SalesClaimKey from "@/components/customer/SalesClaimKey";
 import RepeatInquiryKey from "@/components/customer/RepeatInquiryKey";
 import RescueKey from "@/components/customer/RescueKey";
 import RestoreInvalidKey from "@/components/customer/RestoreInvalidKey";
-import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
+import { 沟通可选项目, 读同客户上一条 } from "@/actions/follow-pick-actions";
 import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine"; import NeedPhoneHint from "./NeedPhoneHint"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import QuickNurture, { 建好话 } from "@/components/QuickNurture";

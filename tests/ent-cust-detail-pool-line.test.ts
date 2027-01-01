@@ -29,7 +29,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { loadFollowHistory, loadCustomerFeed, readFollowHistoryRow, readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
 import { 读客户历史, 读项目历史们 } from "@/app/(app)/customers/[id]/history-actions";
-import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
+import { 沟通可选项目, 读同客户上一条 } from "@/actions/follow-pick-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { resetAiQuota, AI_LIMIT } from "@/lib/ai-quota";

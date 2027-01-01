@@ -44,7 +44,8 @@ import { 二期起键, 首条起键, 首条状态of } from "@/lib/biz-core/tri-s
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { saveFollowUp, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { 读同客户上一条 } from "@/actions/follow-pick-actions";
 import { 读项目客户上一条, 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { beijingDay } from "@/lib/business-clock";

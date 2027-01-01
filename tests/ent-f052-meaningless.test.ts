@@ -21,7 +21,8 @@ import { 首条起键, 占位词键, 默认敷衍词, 判沟通无意义, 沟通
 import { 有效沟通标准话 } from "@/lib/enterprise/reply-overdue";
 import { 开关of } from "@/lib/enterprise/switch-table";
 import { 规整判定 } from "@/components/FollowMeaningLine";
-import { saveFollowUp, 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { 沟通可选项目 } from "@/actions/follow-pick-actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 沟通判定须知 } from "@/actions/follow-method-actions";
 import { 沟通项目在公海话 } from "@/lib/project-core/follow-needs-project-text";
