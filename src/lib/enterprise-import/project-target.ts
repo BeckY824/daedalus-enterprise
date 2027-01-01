@@ -15,7 +15,7 @@ import { 过拦 } from "@/packs/guards";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
-import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import type { Prisma } from "@/generated/prisma";
 import { 是结局, 本套名, 是交付, 节点序号, 企业版字典, type 阶段 } from "@/lib/project-core/nodes";
 import { 归阶段的结局 } from "@/lib/project-core/stage-dict";

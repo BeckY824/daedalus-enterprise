@@ -20,7 +20,7 @@ import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
-import { 项目分出后只能销售 } from "./../enterprise/owner-sales-only";
+import { 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 改成别线问题 } from "./../enterprise/owner-same-line";
 import { 写确认线, 接线已变 } from "./../enterprise/cross-line-confirm";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";

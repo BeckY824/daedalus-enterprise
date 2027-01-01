@@ -16,7 +16,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部, 只读错误 } from "@/lib/team-scope";
 import { 名字打码器, 点名打过码 } from "@/lib/biz-core/name-mask";
 import { 有规矩 } from "@/lib/house-rules";
-import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 交接分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";
 import { 选过线了, 选过线不能换话 } from "@/lib/enterprise/handover-line-chosen";
 import { 两边都做 } from "@/lib/enterprise/owner-same-line-core";

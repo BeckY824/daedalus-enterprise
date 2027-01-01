@@ -13,7 +13,7 @@ import { 公海按线开着 } from "./pool-by-line-switch";
 import { 没在推的话, type 可记沟通项目们 } from "@/lib/project/follow-needs-project";
 import { 项目在公海 } from "@/lib/project-core/pool-cond";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
-import { 客户分出后只能销售 } from "./owner-sales-only";
+import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 
 /** 这个人领这位公海客户会不会按业务线被拦：和领取时同一处判（公海领取按线拦；开关关着、没设线、判不出线 = 不拦），只要是否，不带出客户名 */
 export async function 领取会按线拦(me: 谁, customerId: string): Promise<boolean> {

@@ -28,7 +28,7 @@ import { 沟通原负责项目在公海话, 项目在公海请负责人话, 没�
 
 export { 售后回访名, 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 别线不能领话, 下次回访日期不对话, 下次回访早于今天话, 售后回访主题 } from "@/lib/project-core/follow-needs-project-text";
 import { 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 售后客户在公海分配话 } from "@/lib/project-core/follow-needs-project-text";
-import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 export { 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海话, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话, 沟通要选项目话, 沟通不是组员话, 沟通都不能记话, 请负责人建项目话, 待办改沟通话, 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import { 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海话, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话, 沟通要选项目话, 沟通不是组员话, 沟通都不能记话 } from "@/lib/project-core/follow-needs-project-text";
 import { 最近在跟们, 按最近在跟排 } from "@/lib/project-core/follow-needs-project";

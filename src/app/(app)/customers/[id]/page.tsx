@@ -92,7 +92,7 @@ import CustomerStep from "./CustomerStep";
 import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
 import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import { AI写不了 } from "@/lib/agent/run";
-import { 别线客户页 } from "./pool-line-gate"; import { 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason"; import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 别线客户页 } from "./pool-line-gate"; import { 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason"; import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import OutOfCoachScope from "../../projects/[id]/OutOfCoachScope";
 import { 客户在教练范围外 } from "@/lib/enterprise/coach-scope-notice"; import { 名字打码页, 名字打码器, 备注打码 } from "@/lib/biz-core/name-mask";
 import { 转让框料 } from "./transfer-box-data"; import { 页面计步, 页面看钟, 记页面慢步 } from "@/lib/customer-page-timing";

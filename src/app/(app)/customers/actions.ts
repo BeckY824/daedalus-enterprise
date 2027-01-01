@@ -46,7 +46,7 @@ import { notify } from "@/lib/enterprise/notify";
 import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
 import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
-import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 客户分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
 import { 认下的项目of, 发起跨线拒, 核并写确认线, 分组撤回要拒, 换人要确认, 撤回要拒, 改线说法, 请走转让话 } from "@/lib/enterprise/cross-line-transfer";
 import { 都是市场转销售 } from "@/lib/enterprise/market-transfer-all";

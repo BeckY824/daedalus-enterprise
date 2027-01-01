@@ -3,7 +3,7 @@
  *
  *   node --no-warnings scripts/check-owner-sales-only.mjs <crm.db> [--json] [--ids]
  *
- * 规则（同 src/lib/enterprise/owner-sales-only.ts）：已分出的项目 = 没删、不在公海、不是待分配、没结局、且不是停在 线索 · 潜客培育；
+ * 规则（同 src/lib/biz-core/owner-sales-only.ts）：已分出的项目 = 没删、不在公海、不是待分配、没结局、且不是停在 线索 · 潜客培育；
  * 已分出的客户 = 名下有至少一个已分出的项目。它们的负责人只能是销售角色（sales、sales_mgr，同 permissions.ts 销售角色）。
  * 「不是销售」= 负责人在 EntMember 里没有 sales / sales_mgr 角色（含没有 EntMember 行）。
  *

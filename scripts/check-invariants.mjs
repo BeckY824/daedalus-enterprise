@@ -392,7 +392,7 @@ export const 不变量们 = [
     仅提示: true,
     // T-0226（E-1111 第 7 题）：除潜客培育外，已分出的线索 / 项目负责人只能是销售；代码入口都过 owner-sales-only.ts 的守卫，导入新建行不拦（历史数据）。
     // 存量不自动改（要改另单先报再写），故仅提示。同 scripts/check-owner-sales-only.mjs 的第一条（tests/check-invariants.test.ts 核两边一致）
-    依据: "E-1111 第 7 题；src/lib/enterprise/owner-sales-only.ts；check-owner-sales-only.mjs",
+    依据: "E-1111 第 7 题；src/lib/biz-core/owner-sales-only.ts；check-owner-sales-only.mjs",
     sql: `SELECT p.id FROM "Project" p LEFT JOIN "EntMember" m ON m.userId = p.ownerId
           WHERE ${已分出项目条件("p")} AND NOT ${是销售("m.bizRole")}`,
   },
@@ -402,7 +402,7 @@ export const 不变量们 = [
     级别: "待核",
     仅提示: true,
     // 同上，客户侧：名下有至少一个已分出的项目、客户没删、不在公海
-    依据: "E-1111 第 7 题；src/lib/enterprise/owner-sales-only.ts；check-owner-sales-only.mjs",
+    依据: "E-1111 第 7 题；src/lib/biz-core/owner-sales-only.ts；check-owner-sales-only.mjs",
     sql: `SELECT c.id FROM "Customer" c LEFT JOIN "EntMember" m ON m.userId = c.salesOwnerId
           WHERE c.deletedAt IS NULL AND c.id NOT IN (SELECT customerId FROM "CustomerPool")
             AND NOT ${是销售("m.bizRole")}

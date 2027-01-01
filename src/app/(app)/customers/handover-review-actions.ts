@@ -12,7 +12,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 点名打过码 } from "@/lib/biz-core/name-mask";
 import { 有规矩 } from "@/lib/house-rules";
-import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 交接分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";
 import { 旧单跨线, 旧单要确认话, 线变过话 } from "@/lib/enterprise/cross-line-transfer";
 import { 权限组织 } from "@/lib/biz-core/org";

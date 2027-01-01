@@ -51,7 +51,7 @@ const 允许: Record<string, number> = {
   "lib/enterprise/market-view-db.ts": 4,
   "lib/enterprise/market-view.ts": 2,
   "lib/enterprise/objection-judge.ts": 2,
-  "lib/enterprise/owner-sales-only.ts": 1,
+  "lib/biz-core/owner-sales-only.ts": 1,
   "lib/enterprise/owner-same-line.ts": 2,
   "lib/enterprise/pool-assign-projects.ts": 1,
   "lib/enterprise/pool-link.ts": 1,

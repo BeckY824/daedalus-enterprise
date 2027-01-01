@@ -12,7 +12,7 @@ import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup"; imp
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
-import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
 import { 客户跨线问题, 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
