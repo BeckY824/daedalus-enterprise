@@ -15,11 +15,11 @@ import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import type { 发货卡数据, 发货行 } from "@/packs/finance/lib/board/shipment-card";
 import ShipRelease from "@/packs/finance/ui/projects/id/finance/ShipRelease";
 import {
-  只存货动作, 需要发货动作, 改发货申请动作, 再提发货动作, 改完再提动作, 撤回发货动作, 取消发货动作, 请代办动作, 填自提时间动作, 签收动作, 撤销已发货动作, 财务撤回放行动作, 开通前已发货动作, 退回开通前已发货动作, 客户退回动作,
+  只存货动作, 需要发货动作, 改发货申请动作, 再提发货动作, 改完再提动作, 撤回发货动作, 取消发货动作, 请代办动作, 填自提时间动作, 签收动作, 撤销已发货动作, 撤销已签收动作, 财务撤回放行动作, 开通前已发货动作, 退回开通前已发货动作, 客户退回动作,
 } from "@/packs/finance/ui/projects/id/finance/shipment-actions";
 
 type 回 = { ok: boolean; error?: string; 提示?: string; 还差?: string[] };
-type 原因动 = "撤回" | "取消" | "退回" | "客户退回" | "撤回放行";
+type 原因动 = "撤回" | "取消" | "退回" | "客户退回" | "撤回放行" | "撤回已签收";
 /** 放行过的单：「改」只动收货那三样（T-1429） */
 const 放行过 = (s: string | undefined) => s === "已放行" || s === "已安排";
 type 框 = { k: "申请"; 改: boolean } | { k: "存货" } | { k: "原因"; 动: 原因动; id?: string } | { k: "自提" } | { k: "开通前" };
@@ -79,8 +79,12 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
     const 变了 = (["address", "receiverName", "receiverPhone"] as const).some((k) => 申[k].trim() !== (当[k] ?? ""));
     return r.ok && 只收件 && 变了 ? { ...r, 提示: "收货信息已改，发运会收到通知" } : r;
   }, 申稿.存好了);
+  const 撤签 = async (id: string): Promise<回> => {
+    const r: 回 = await 撤销已签收动作(projectId, id, 因);
+    return r.ok ? { ...r, 提示: ["已撤回签收，回到已发货", r.提示].filter(Boolean).join("；") } : r;
+  };
   const 交原因 = (动: 原因动, id?: string) => 办(
-    () => 动 === "撤回放行" ? 财务撤回放行动作(projectId, 当!.id, 因) : 动 === "客户退回" ? 客户退回动作(projectId, id!, 因) : (动 === "退回" ? 退回开通前已发货动作(projectId, 因) : (动 === "撤回" ? 撤回发货动作 : 取消发货动作)(projectId, 当!.id, 因)),
+    () => 动 === "撤回已签收" ? 撤签(id!) : 动 === "撤回放行" ? 财务撤回放行动作(projectId, 当!.id, 因) : 动 === "客户退回" ? 客户退回动作(projectId, id!, 因) : (动 === "退回" ? 退回开通前已发货动作(projectId, 因) : (动 === "撤回" ? 撤回发货动作 : 取消发货动作)(projectId, 当!.id, 因)),
     () => { 因稿.存好了(); set因(""); },
   );
   const 钮 = (字: string, onClick: () => void, 主?: boolean) => <Button size="small" type={主 ? "primary" : "default"} disabled={忙} onClick={onClick}>{字}</Button>;
@@ -90,6 +94,11 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
   const 退回钮 = (x: 发货行) => !看 && x.可记退回 && (x.退回原因
     ? 钮(x.id === 当?.id ? "去掉退回" : `去掉第 ${x.seq} 批退回`, () => void 办(() => 客户退回动作(projectId, x.id, null)))
     : 钮(x.id === 当?.id ? "客户退回" : `第 ${x.seq} 批客户退回`, () => { set因(""); 开({ k: "原因", 动: "客户退回", id: x.id }); }));
+  /** 撤签收：有挡也出钮，点了说为什么撤不了 */
+  const 撤签钮 = (x: 发货行) => !看 && (x.可撤签 || x.撤签挡) && 钮(x.id === 当?.id ? "撤回已签收" : `撤回第 ${x.seq} 批已签收`, () => {
+    if (x.撤签挡) { 开(null); set错(x.撤签挡); return; }
+    set因(""); 开({ k: "原因", 动: "撤回已签收", id: x.id });
+  });
 
   return (
     <Card id={发货卡落点} size="small" title="发货" data-testid="shipment-card">
@@ -101,7 +110,7 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
       )}
       {数据.退回话 && <div className="ship-line muted">{数据.退回话}</div>}
       {数据.单们.map((x) => (x.id === 当?.id ? <当前单 key={x.id} x={x} /> : (
-        <div key={x.id} className="muted ship-line">第 {x.seq} 批 · {x.status} · {x.content || "—"}{x.退回原因 && ` · 客户退回 · ${x.退回原因}`}{!看 && 能.签收 && x.status === "已发货" && !x.退回原因 && <> {钮(`第 ${x.seq} 批已签收`, () => void 办(() => 签收动作(projectId, x.id)))}</>}{!看 && x.可撤 && <> {钮(`撤回第 ${x.seq} 批已发货`, () => void 办(() => 撤销已发货动作(x.id, projectId)))}</>} {退回钮(x)}</div>
+        <div key={x.id} className="muted ship-line">第 {x.seq} 批 · {x.status} · {x.content || "—"}{x.退回原因 && ` · 客户退回 · ${x.退回原因}`}{!看 && 能.签收 && x.status === "已发货" && !x.退回原因 && <> {钮(`第 ${x.seq} 批已签收`, () => void 办(() => 签收动作(projectId, x.id)))}</>}{!看 && x.可撤 && <> {钮(`撤回第 ${x.seq} 批已发货`, () => void 办(() => 撤销已发货动作(x.id, projectId)))}</>} {撤签钮(x)} {退回钮(x)}</div>
       )))}
 
       {!看 && <div className="ship-acts">
@@ -112,6 +121,7 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
         {能.填自提时间 && 钮("填到车时间", () => { set提({ pickupAt: 当?.pickupAt?.replace(" ", "T") ?? "", note: 当?.arrangeNote ?? "" }); 开({ k: "自提" }); })}
         {能.签收 && 当?.status === "已发货" && !当.退回原因 && 钮("已签收", () => void 办(() => 签收动作(projectId, 当.id)), true)}
         {当?.可撤 && 钮("撤回已发货", () => void 办(() => 撤销已发货动作(当.id, projectId)))}
+        {当 && 撤签钮(当)}
         {当 && 退回钮(当)}
         {能.撤回 && 钮("撤回", () => 开({ k: "原因", 动: "撤回" }))}
         {能.财务撤回 && 钮("撤回放行", () => { set因(""); 开({ k: "原因", 动: "撤回放行" }); })}
