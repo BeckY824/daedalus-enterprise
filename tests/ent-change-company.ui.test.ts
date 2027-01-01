@@ -141,6 +141,24 @@ it("点「不带了」：那一行没了、姓名清空，回到认出老客户�
   } finally { await page.close(); }
 });
 
+it("点了带又存成草稿再打开：草稿里没有 换公司", async () => {
+  const page = await 开();
+  const 草稿们 = () => page.evaluate(() => Object.values({ ...localStorage }).join("\n"));
+  try {
+    await 认出(page);
+    await 带上(page);
+    await expect.poll(草稿们).toContain("张三");
+    await page.reload();
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.evaluate(() => Object.assign(window, { __页: "弹窗" }));
+    await page.addScriptTag({ content: bundle });
+    await page.getByLabel("客户名称").or(钮(page)).first().waitFor();
+    expect(await 草稿们()).toContain("张三");
+    expect(await 草稿们()).not.toMatch(/换公司|原客户/);
+    expect(await 条(page).count()).toBe(0);
+  } finally { await page.close(); }
+});
+
 it("服务端说不能：原处显示那句话，「不是」那条路还能点", async () => {
   const 话 = "号码只记在客户本身、没有对应联系人，先到客户页给联系人记上";
   const page = await 开({ __换: { ok: false, error: 话 } });
