@@ -8,6 +8,7 @@
  *
  * 上面那条按整个 src 的写法判，别的页面有同名写法（./actions）就算过；所以另按每份用例实际走到的引用核一遍（helpers/stub-walk）：
  * 桩里手写的导出名落在一个没接住的 "use server" 文件上就红。只挂空、名字不重合的不拦。
+ * 同一遍走图还核「桩少导出」（T-1900）：接住的引用要的名字桩里得有，缺就报，否则打包失败；认法见 helpers/stub-walk。
  */
 import { expect, it } from "vitest";
 import fs from "node:fs";
@@ -148,6 +149,7 @@ it("每份打包用例里，桩的导出名没有落到没接住的 \"use server
   // 无名 = 这份等于没按名字核
   expect(结.filter(([, r]) => r?.无名).map(([n]) => n)).toEqual([]);
   expect(核过.flatMap((r) => r.对不上.map((x) => `${x.位} ${x.名.join(",")} -> ${x.写法.join(",")}（${x.文件}）`))).toEqual([]);
+  expect(核过.flatMap((r) => r.缺名)).toEqual([]);
 }, 120_000);
 
 it("塞一份接错地方的桩认得出来，接对了不报", () => {
@@ -175,10 +177,40 @@ it("返回值写在 onLoad contents 里的桩接错地方认得出来，接对�
       `import { build } from "esbuild"; const p={setup(b){ b.onResolve({filter:${正则}},a=>({path:a.path,namespace:"f"})); b.onLoad({filter:/.*/,namespace:"f"},()=>({contents:"export const saveChannel=1;"})); }}; const 入 = 'import "@/packs/channels/ui/actions"; createRoot';`,
     )!;
   expect(样(String.raw`/^\.\/actions$/`).对不上.flatMap((x) => x.名)).toEqual(["saveChannel"]);
-  expect(样(String.raw`/channels\/ui\/actions$/`)).toEqual({ 对不上: [], 认不出: [], 无名: false });
+  expect(样(String.raw`/channels\/ui\/actions$/`)).toMatchObject({ 对不上: [], 认不出: [], 无名: false });
 });
 
 it("认不出的桩写法报得出来", () => {
   const r = 核用例(path.join(__dirname, "x-ui.test.ts"), `import { build } from "esbuild"; stub(造正则(), ""); const 入 = 'import "@/packs/channels/ui/actions"; createRoot';`)!;
   expect(r.认不出).toHaveLength(1);
+});
+
+it("桩缺名报得出来，补齐、看不透的不报，两条都接得住认第一条", () => {
+  const 样 = (桩们: string) =>
+    核用例(
+      path.join(__dirname, "x-ui.test.ts"),
+      `import { build } from "esbuild"; ${桩们} const 入 = 'import "@/packs/channels/ui/ChannelsView"; createRoot';`,
+    )!.缺名.filter((x) => x.includes("next/navigation"));
+  const 接 = (内容: string) => `stub(/^next\\/navigation$/, ${内容});`;
+  expect(样(接(`"export const 无关=1;"`))[0]).toMatch(/^x-ui\.test\.ts：next\/navigation（桩在 .+）：缺 .*useRouter/);
+  expect(样(接(`"export const useRouter=1,useSearchParams=1,usePathname=1,useParams=1,redirect=1,notFound=1;"`))).toEqual([]);
+  for (const 透 of [`"module.exports=new Proxy({},{get:()=>1});"`, `"export * from 'x';"`, `""`, "造()"]) expect(样(接(透))).toEqual([]);
+  expect(样(接(`"module.exports={};"`) + 接(`"export const 无关=1;"`))).toEqual([]);
+  // 两套插件分不清哪个包用哪条桩，不核
+  expect(样(接(`"export const 无关=1;"`) + " const a={setup(b){}}, c={setup(b){}};")).toEqual([]);
+});
+
+it("读源码做断言的路径不当入口，entryPoints 里的才算", () => {
+  const 样 = (打包: string) =>
+    核用例(path.join(__dirname, "x-ui.test.ts"), `import { build } from "esbuild"; stub(/^无$/, ""); ${打包}`)?.缺名 ?? null;
+  const 文件 = 'path.resolve("src/packs/channels/ui/ChannelsView.tsx")';
+  expect(样(`readFileSync(${文件}, "utf8");`)).toBeNull();
+  expect(样(`build({ entryPoints: [${文件}] });`)).toEqual([]);
+});
+
+it("模板开头是变量紧接 export 的桩、项目移交桩调用处手写的名字都取得到", () => {
+  const 样 = (桩们: string) =>
+    核用例(path.join(__dirname, "x-ui.test.ts"), `import { build } from "esbuild"; ${桩们} const 入 = 'import "@/packs/channels/ui/actions"; createRoot';`)!.对不上.flatMap((x) => x.名);
+  expect(样('const rec="const f=1;"; stub(/^\\.\\/actions$/, `${rec}export const saveChannel=f;`);')).toEqual(["saveChannel"]);
+  expect(样('for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, "export const saveChannel=1;"));')).toContain("saveChannel");
 });
