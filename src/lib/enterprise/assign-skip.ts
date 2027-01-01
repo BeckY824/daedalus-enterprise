@@ -1,0 +1,108 @@
+/**
+ * 停接照记（T-1814）：本人关了「接收新线索」的人，自动分配轮到 TA 时照记一条、给下一位；打开后接着大家的轮次排，不连着补派。
+ * 管理员暂停、禁止、回收次数满的人不照记；休息日没开接收、这天设了不接收的也不照记（那几种不是「停接」）。
+ * 照记只影响排序、不占配额（读的时候同时加进 已分 和 补）；夜间 / 休息日轮次比的是时刻，照记的是这一刻。
+ */
+import type { Prisma } from "@/generated/prisma";
+import { prisma } from "@/lib/prisma";
+import { 挑接手人, type 候选人 } from "./lead-assign";
+
+export const 照记key = "enterprise.lead_assign.skips";
+export type 一人照记 = { 日常: number; 非日常末?: number };
+export type 照记表 = Record<string, 一人照记>;
+type 设置库 = Pick<Prisma.TransactionClient, "setting">;
+
+/**
+ * 挑谁、顺路给哪些停接的人照记。谁 和「直接去掉停接的人再挑」一样，照记不会改变这一条给谁。
+ * 这一刻（毫秒）给夜间 / 休息日轮次用；同一刻照记多位时往后错一毫秒，先后不乱、也不会反复挑到同一位
+ */
+export function 挑并照记(
+  候选: readonly 候选人[], 管理员不参与: ReadonlySet<string>, 本人停接: ReadonlySet<string>, 查满: boolean, 不限额 = false, 这一刻 = 0,
+): { 谁: string | null; 照记: 照记表 } {
+  const 能接的 = 候选.filter((c) => !本人停接.has(c.userId));
+  if (!挑接手人(能接的, 管理员不参与, 查满, 不限额)) return { 谁: null, 照记: {} };
+  // 停接的人不拿待补排队：待补留着，打开以后照旧优先补
+  const 们 = 候选.map((c): 候选人 => (本人停接.has(c.userId) ? { ...c, 待补: undefined, 待补种: undefined } : { ...c }));
+  const 照记: 照记表 = {};
+  let 刻 = Math.max(这一刻 - 1, ...们.map((c) => c.非日常末 ?? 0));
+  for (;;) {
+    const 谁 = 挑接手人(们, 管理员不参与, 查满, 不限额);
+    if (!谁 || !本人停接.has(谁)) return { 谁, 照记 };
+    const 中 = 们.find((c) => c.userId === 谁)!;
+    const 记 = (照记[谁] ??= { 日常: 0 });
+    if (中.本次非日常) {
+      刻 += 1;
+      中.非日常末 = 刻;
+      记.非日常末 = 刻;
+    } else {
+      中.已分 += 1;
+      中.补 = (中.补 ?? 0) + 1;
+      记.日常 += 1;
+    }
+  }
+}
+
+/** 存着的值规整一遍；存坏了当没记过 */
+function 认照记(原: string | undefined): { 月: string; 人: 照记表 } {
+  const 人: 照记表 = {};
+  let v: { 月?: unknown; 人?: unknown } | null = null;
+  try {
+    v = 原 ? JSON.parse(原) : null;
+  } catch {
+    // 坏了当空
+  }
+  if (!v || typeof v !== "object" || !v.人 || typeof v.人 !== "object") return { 月: "", 人 };
+  for (const [id, x] of Object.entries(v.人 as Record<string, Partial<一人照记> | null>)) {
+    const 日常 = Number.isInteger(x?.日常) && x!.日常! > 0 ? x!.日常! : 0;
+    const 末 = Number.isFinite(x?.非日常末) ? x!.非日常末! : undefined;
+    if (日常 || 末 !== undefined) 人[id] = { 日常, ...(末 !== undefined ? { 非日常末: 末 } : {}) };
+  }
+  return { 月: typeof v.月 === "string" ? v.月 : "", 人 };
+}
+const 清日常 = (人: 照记表): 照记表 => Object.fromEntries(Object.entries(人).map(([id, x]) => [id, { ...x, 日常: 0 }]));
+const 读行 = async (db: 设置库) => 认照记((await db.setting.findUnique({ where: { key: 照记key } }))?.value);
+async function 存(tx: 设置库, 月: string, 人: 照记表): Promise<void> {
+  const value = JSON.stringify({ 月, 人 });
+  await tx.setting.upsert({ where: { key: 照记key }, update: { value }, create: { key: 照记key, value } });
+}
+
+/** 这个月的照记：不是这个月记的，日常条数当 0，夜间 / 休息日的先后跨月留着。直接读库、不走设置缓存（事务里复核、别的进程刚写的都要读得到） */
+export async function 读照记(月: string, db: 设置库 = prisma): Promise<照记表> {
+  const 存着 = await 读行(db);
+  return 存着.月 === 月 ? 存着.人 : 清日常(存着.人);
+}
+
+/** 排序用的候选加上照记：日常条数进 已分 和 补（补 不占配额），夜间 / 休息日的时刻取晚的那个 */
+export function 加照记(候选: readonly 候选人[], 表: 照记表): 候选人[] {
+  return 候选.map((c) => {
+    const 记 = 表[c.userId];
+    if (!记) return { ...c };
+    const 末 = Math.max(c.非日常末 ?? -Infinity, 记.非日常末 ?? -Infinity);
+    return {
+      ...c,
+      ...(记.日常 ? { 已分: c.已分 + 记.日常, 补: (c.补 ?? 0) + 记.日常, 照记: 记.日常 } : {}),
+      ...(末 > -Infinity ? { 非日常末: 末 } : {}),
+    };
+  });
+}
+
+/** 写照记：和分配记录同一个事务，分配退回照记也退回。上个月开始、这个月才写到的不冲掉这个月的条数 */
+export async function 写照记(tx: 设置库, 照记: 照记表, 月: string): Promise<void> {
+  if (!Object.keys(照记).length) return;
+  const 存着 = await 读行(tx);
+  const 过月了 = 存着.月 > 月;
+  const 人 = 存着.月 < 月 ? 清日常(存着.人) : { ...存着.人 };
+  for (const [id, x] of Object.entries(照记)) {
+    const 旧 = 人[id];
+    const 末 = Math.max(旧?.非日常末 ?? -Infinity, x.非日常末 ?? -Infinity);
+    人[id] = { 日常: (旧?.日常 ?? 0) + (过月了 ? 0 : x.日常), ...(末 > -Infinity ? { 非日常末: 末 } : {}) };
+  }
+  await 存(tx, 过月了 ? 存着.月 : 月, 人);
+}
+
+/** 管理员把人拨回正常：起算补 会按那一刻同池最少的条数起算，之前照记的日常条数清掉，不重复加 */
+export async function 清照记日常(tx: 设置库, userId: string): Promise<void> {
+  const 存着 = await 读行(tx);
+  if (!存着.人[userId]?.日常) return;
+  await 存(tx, 存着.月, { ...存着.人, [userId]: { ...存着.人[userId], 日常: 0 } });
+}
