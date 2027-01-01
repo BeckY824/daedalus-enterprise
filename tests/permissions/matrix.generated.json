@@ -391,7 +391,7 @@
       "src/lib/enterprise/settings-scope.ts": "aef0a43ecf283e37",
       "src/lib/enterprise/share-confirm-who.ts": "95a29851bccdd673",
       "src/lib/enterprise/submit-follow.ts": "3668ff828e4e3e99",
-      "src/lib/enterprise/switch-table.ts": "7422c12294183367",
+      "src/lib/enterprise/switch-table.ts": "363a040ba438cf98",
       "src/lib/enterprise/transfer-why-off.ts": "4176d245a61fdf9e",
       "src/lib/enterprise/tri-state-detail.ts": "cbf3d7f48df3f9e2",
       "src/lib/enterprise/tri-state-notice.ts": "72f56c5fbed930fb",
