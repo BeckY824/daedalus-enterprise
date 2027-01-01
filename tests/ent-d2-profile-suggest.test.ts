@@ -1076,6 +1076,43 @@ describe("取建议、确认落库（真库）", () => {
       expect((await 读()).budgetLevel).toBe("预算充足");
     });
   });
+
+  // 放在本组最后：vi.resetModules 之后再动态引的模块是新的一份，排在前面会串到别的用例
+  // 首页动作和调用方各打一份代码时：把页面动作换成另载的那份（动作里先跑 写前），跑完换回原来的登记
+  const 换动作 = async <T,>(另一份: boolean, fn: () => Promise<T>, 写前?: () => Promise<unknown>) => {
+    const 口 = await import("@/lib/agent/page-acts");
+    const g = globalThis as unknown as { __agentPageActs?: Parameters<typeof 口.登记页面动作>[0] };
+    const 原登记 = g.__agentPageActs ?? null;
+    if (另一份) vi.resetModules();
+    const 动 = 另一份 ? await import("@/lib/project/profile") : { 改项目画像 };
+    expect(动.改项目画像 !== 改项目画像).toBe(另一份);
+    口.登记页面动作({ 改项目画像Action: async (id: string, patch: never) => { await 写前?.(); return 动.改项目画像(mocks.当前人, id, patch); } } as never);
+    try { return await fn(); } finally { 口.登记页面动作(原登记); }
+  };
+  const 两份 = [["同一份代码", false], ["动作来自另一份代码", true]] as const;
+  const 确认一项 = () => 做项目卡(卡([条({})]) as never, { ...乙, name: "乙" }, { ...DEFAULT_BUSINESS, projectMode: true } as never);
+
+  it.each(两份)("确认（%s）：写成了要说写成、带撤销", async (_名, 另一份) => {
+    const r = await 换动作(另一份, 确认一项);
+    expect((await 读()).budgetLevel).toBe("预算充足");
+    expect(r).toMatchObject({ ok: true, 撤销: { kind: "project_profile", projectId: 项目id } });
+  });
+
+  it.each(两份)("撤回画像（%s）：改回空、撤回有留痕", async (_名, 另一份) => {
+    await 换动作(另一份, async () => {
+      const r = await 确认一项();
+      if (!r.ok) throw new Error(`确认没成：${r.error}`);
+      expect((await 撤回画像卡({ ...乙, name: "乙" }, r.撤销 as never)).ok).toBe(true);
+    });
+    expect((await 读()).budgetLevel).toBeNull();
+    expect(await prisma.auditLog.count({ where: { action: "ai_undo" } })).toBe(1);
+  });
+
+  it.each(两份)("只补空（%s）：写之前别人刚填的值不被盖", async (_名, 另一份) => {
+    const r = await 换动作(另一份, 确认一项, () => prisma.project.update({ where: { id: 项目id }, data: { budgetLevel: "预算不足" } }));
+    expect(r.ok).toBe(false);
+    expect((await 读()).budgetLevel).toBe("预算不足");
+  });
 });
 
 describe("入口接线（源码扫描）", () => {
