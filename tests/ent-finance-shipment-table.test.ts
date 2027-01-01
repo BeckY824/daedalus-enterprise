@@ -429,8 +429,8 @@ describe("随机走步", () => {
 describe("静态：改发货单只有一个口", () => {
   const 全部 = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (p.endsWith("generated") ? [] : 全部(p)) : /\.tsx?$/.test(p) ? [p] : []; });
   const 找 = (re: RegExp) => 全部("src").flatMap((p) => [...readFileSync(p, "utf8").matchAll(re)].map(() => p.split("\\").join("/")));
-  it("改（含嵌套写、生 SQL）只在 shipment-write.ts 一处；新建只在两处", () => {
+  it("改（含嵌套写、生 SQL）只在 shipment-write.ts 一处；新建只在三处（第三处是停付费恢复后给漏建的补单，T-1870，只由脚本调）", () => {
     expect([...new Set(找(/entShipment\s*\.\s*(update|updateMany|updateManyAndReturn|upsert)\b|entShipments\s*:\s*\{\s*(update|updateMany|upsert)\b|UPDATE\s+["`]?EntShipment\b/g))]).toEqual(["src/packs/finance/lib/board/shipment-write.ts"]);
-    expect([...new Set(找(/entShipment\s*\.\s*(create|createMany|createManyAndReturn)\b/g))].sort()).toEqual(["src/packs/finance/lib/board/shipment-db.ts", "src/packs/finance/lib/board/shipment-enter.ts"]);
+    expect([...new Set(找(/entShipment\s*\.\s*(create|createMany|createManyAndReturn)\b/g))].sort()).toEqual(["src/packs/finance/lib/board/resume-shipment.ts", "src/packs/finance/lib/board/shipment-db.ts", "src/packs/finance/lib/board/shipment-enter.ts"]);
   });
 });
