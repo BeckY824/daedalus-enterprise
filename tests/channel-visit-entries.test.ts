@@ -16,7 +16,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { getBusiness } from "@/lib/business";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 清空暂存 } from "@/lib/import/staging";
-import { 执行导入 } from "@/app/(app)/customers/import-actions";
+import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
 
 const 钟 = new Date(1_700_020_000_000);
@@ -50,7 +50,8 @@ afterAll(async () => { await prisma.$disconnect(); });
 
 describe("表格导入记来访", () => {
   const 导 = async (数据: string[][]) => {
-    当(await 造人(`boss${数据.length}`, "总管某", "director"), "总管某");
+    const boss = (await prisma.user.findUnique({ where: { email: `boss${数据.length}@x.test` } }))?.id ?? await 造人(`boss${数据.length}`, "总管某", "director");
+    当(boss, "总管某");
     const 表头 = ["客户名称", "手机号", "来源渠道"];
     return 执行导入({ 表头, 数据, 映射: 猜列(表头, 字段表(await getBusiness())), 重复行: "跳过" }, "a.csv");
   };
@@ -59,10 +60,27 @@ describe("表格导入记来访", () => {
   it("两行带渠道、一行没带：两条来访；撞到已有的行不再记", async () => {
     expect(await 导(三行)).toMatchObject({ ok: true, 新建: 3 });
     const 行 = await 来访们();
-    expect(行.map((x) => [x.channelId, x.entry, x.channelOwnerId])).toEqual([[渠道, "导入", 市场], [渠道, "导入", 市场]]);
+    expect(行.map((x) => [x.channelId, x.entry, x.channelOwnerId, x.state])).toEqual([[渠道, "导入", 市场, "新客户"], [渠道, "导入", 市场, "新客户"]]);
     await prisma.entChannelVisit.deleteMany();
     expect(await 导([...三行, ["导入甲", "13800000001", "展会"]])).toMatchObject({ ok: true, 新建: 0 });
     expect(await 来访们()).toHaveLength(0);
+  });
+
+  const 撤 = async () => 撤销批次((await prisma.importBatch.findFirstOrThrow({ where: { revertedAt: null } })).id);
+
+  it("两行带渠道、撤销、再导：来访只有两条", async () => {
+    await 导(三行);
+    expect(await 撤()).toMatchObject({ ok: true, 删掉: 3 });
+    expect(await 来访们()).toHaveLength(0);
+    清空暂存();
+    expect(await 导([...三行])).toMatchObject({ ok: true, 新建: 3 });
+    expect(await 来访们()).toHaveLength(2);
+  });
+
+  it("没装渠道包：撤销照常成", async () => {
+    vi.stubEnv("CRM_PACKS_OFF", "渠道");
+    await 导(三行);
+    expect(await 撤()).toMatchObject({ ok: true, 删掉: 3 });
   });
 
   it("这一行回滚：来访也不留", async () => {

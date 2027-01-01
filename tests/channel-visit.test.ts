@@ -189,3 +189,40 @@ describe("记来访：手工建档撞到自己的客户", () => {
     expect(await prisma.entChannelVisit.count({ where: { byUserId: f.负责人.id } })).toBe(1);
   });
 });
+
+describe("记来访：手工建档撞到别人的客户", () => {
+  const 撞 = async (opt: { 带渠道?: boolean; 删项目?: boolean; 批准?: boolean } = {}) => {
+    const f = await 现场();
+    await 活跃着();
+    if (opt.删项目) await prisma.project.deleteMany({ where: { customerId: f.客户.id } });
+    await prisma.contact.create({ data: { name: "编的人", phone: "13800000001", customerId: f.客户.id } });
+    const 号 = 验号码("手机号", "13800000001");
+    if (!号.ok) throw new Error(号.提示);
+    if (opt.批准) await prisma.entRepeatCreateGate.create({ data: { numberValue: 号.值, userId: f.市场.id, status: "已批准", prevAt: 钟, decidedAt: 钟 } });
+    const r = await 以谁的身份(f.市场.id, () => 同号再次录入(f.市场, 号, { 入口: "手工建档", 渠道id: opt.带渠道 === false ? undefined : f.渠道.id }));
+    await 等通知推完();
+    return { f, r, 行: await 来访们() };
+  };
+
+  it("有在职负责人、没有在推项目、带渠道：一条；马上再交不多记", async () => {
+    const { f, r, 行 } = await 撞({ 删项目: true });
+    expect(r).toMatchObject({ 走: true, 项目id: null });
+    expect(行.map((x) => [x.byUserId, x.channelOwnerId, x.projectId, x.stuck])).toEqual([[f.市场.id, f.市场.id, null, false]]);
+    const 号 = 验号码("手机号", "13800000001");
+    if (!号.ok) throw new Error(号.提示);
+    await 以谁的身份(f.市场.id, () => 同号再次录入(f.市场, 号, { 入口: "手工建档", 渠道id: f.渠道.id }));
+    expect(await 来访们()).toHaveLength(1);
+  });
+
+  it("同上但没填渠道：不记", async () => {
+    const { r, 行 } = await 撞({ 删项目: true, 带渠道: false });
+    expect(r).toMatchObject({ 走: true });
+    expect(行).toHaveLength(0);
+  });
+
+  it("二次新建已批准：老客户上不记来访", async () => {
+    const { r, 行 } = await 撞({ 删项目: true, 批准: true });
+    expect(r).toMatchObject({ 走: false, 原因: "二次新建已批准" });
+    expect(行).toHaveLength(0);
+  });
+});
