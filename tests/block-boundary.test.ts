@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import 基线们 from "./block-boundary-baseline.json";
 import 包基线们 from "./pack-boundary-baseline.json";
 import 归属表 from "./pack-map.json";
+import { 引用, 解 } from "./helpers/import-scan";
 
 const 基线: Record<string, number> = 基线们;
 
@@ -32,22 +33,6 @@ export function 归块(p: string): string {
   }
   if (q[1] === "packs" && q.length > 3) return `packs/${q[2]}`; // 一个包一块；src/packs 根下的是装配层
   return q.length > 2 ? q[1] : "(根)";
-}
-
-/** 词和引号之间可以隔空白、注释 */
-const 隔 = String.raw`(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*`;
-/** 第 1 组：引号；第 2 组：反引号（只认 import()、require()，带 ${} 的认不出） */
-const 引用式 = new RegExp(String.raw`(?:\bfrom|\bimport(?:${隔}\()?|\brequire${隔}\()${隔}["']([^"']+)["']|\b(?:import|require)${隔}\(${隔}\x60([^\x60$]+)\x60`, "g");
-const 解 = (路径: string, 写的: string) => (写的.startsWith("@/") ? `src/${写的.slice(2)}` : 写的.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(路径), 写的)) : null);
-
-/** 一处引用 = [引的文件, 被引的 src/ 路径（照写的，可能不带扩展名）] */
-function 引用(们: readonly 文件[]): [string, string][] {
-  return 们.flatMap(({ 路径, 正文 }) =>
-    [...正文.matchAll(引用式)].flatMap((m): [string, string][] => {
-      const 到 = 解(路径, m[1] ?? m[2]);
-      return 到?.startsWith("src/") ? [[路径, 到]] : [];
-    }),
-  );
 }
 
 /** 装配层：专门把各包接到底座上，引谁都行；它引出去的不算块和块、包和包的引用。底座里能引它的只有下面这几个文件 */
