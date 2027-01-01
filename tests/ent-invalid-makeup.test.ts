@@ -413,12 +413,12 @@ describe("各自动分配入口都走同一套挑人（读挑人底子 + 挑接�
   it("调 挑接手人 的地方都在复核里重读待用补位、写分配记录后用掉补位", () => {
     const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
     // 公海那处的复核在 dedupe-claim.ts 查重领取挑（T-1814 搬过去），出手的事务里必须调它
-    const 复核在 = { "src/actions/lead-assign-actions.ts": "src/actions/lead-assign-actions.ts", "src/app/(app)/customers/pool-actions.ts": "src/lib/enterprise/dedupe-claim.ts" };
+    const 复核在 = { "src/actions/lead-assign-actions.ts": "src/actions/lead-assign-actions.ts", "src/actions/dedupe-claim-actions.ts": "src/lib/enterprise/dedupe-claim.ts" };
     for (const [f, 复] of Object.entries(复核在)) {
       expect(读(复), 复).toMatch(/本月分配行\([^)]*tx\), 底\.用补位 \? await 待用补位行\(/);
       expect(读(f), f).toContain("await 用掉补位(tx,");
     }
-    expect(读("src/app/(app)/customers/pool-actions.ts")).toContain("await 查重领取复核(tx, 候, 底, 跳过, 查满, 谁)");
+    expect(读("src/actions/dedupe-claim-actions.ts")).toContain("await 查重领取复核(tx, 候, 底, 跳过, 查满, 谁)");
     // 别的文件不另写挑人：挑接手人 只在这两处和估算里调
     const 调的 = (读("src/lib/enterprise/assign-eta.ts").includes("前面几条(") && !读("src/lib/enterprise/assign-eta.ts").includes("挑接手人("));
     expect(调的).toBe(true);
