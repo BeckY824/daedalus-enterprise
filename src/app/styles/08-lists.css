@@ -175,6 +175,10 @@
 .chan-credit-month { width: 130px; }
 .chan-credit-row { padding: 8px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .chan-credit-page { margin-top: 8px; }
+.chan-credit-pay { margin-bottom: 8px; }
+.chan-credit-pay-cell { display: block; margin-bottom: 12px; }
+.chan-credit-pay-cell .ant-input-number { width: 100%; }
+.chan-credit-pay-err { color: var(--ant-color-error); }
 /* 选渠道弹层顶上的「常用」（T-0252 / T-0280）：本人最近用过的前 3 个，点一下就选上；无框、浅底小胶囊，一行、放不下省略号 */
 .chan-recent { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); min-width: 0; }
 .chan-recent-t { flex: none; color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }

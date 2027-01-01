@@ -10,13 +10,14 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "credit-list", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
+  stub(/^@\/components\/ViewAsContext$/, "export const useViewAs=()=>!!window.__看别人");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import CreditList from '@/packs/channels/ui/CreditList';
-    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><CreditList 取={async()=>window.__取()}/></App></ConfigProvider>);
+    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><CreditList 取={async()=>window.__取()} 钱={window.__读钱&&{读:async()=>window.__读钱(),存:async(v)=>window.__存钱(v)}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", plugins: [plugin], alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" } })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -101,5 +102,115 @@ it("手机 390 宽不横滚", async () => {
   await page.locator("[data-credit-row]").waitFor();
   const 溢 = await page.locator(".ant-drawer-body").evaluate((e) => e.scrollWidth - e.clientWidth);
   expect(溢).toBeLessThanOrEqual(0);
+  await page.close();
+}, 30_000);
+
+type 钱样 = { 现?: Record<string, number | null>; 能改?: boolean; 存错?: string; 看别人?: boolean };
+const 没填 = { 提成比例: null, 贡献奖: null, 协助奖: null, 小额奖: null };
+const 给 = (数: number) => [{ 币种: "CNY", 数 }];
+
+/** 假的服务端：存下来的值记在 __存过；名单第二次起读到重算后的「该给」 */
+async function 打开钱(样: 钱样, width = 1280) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  page.setDefaultTimeout(5000);
+  await page.route("http://credit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root'></div>" }));
+  await page.goto("http://credit.test/channels");
+  await page.addStyleTag({ content: 读全局样式() });
+  await page.evaluate(({ 样, 现, 一, 二 }) => {
+    const w = window as unknown as Record<string, unknown>;
+    let n = 0;
+    const 存过: unknown[] = [];
+    w.__存过 = 存过;
+    w.__看别人 = !!样.看别人;
+    w.__取 = () => ({ ok: true, 行: n++ ? 二 : 一 });
+    w.__读钱 = () => ({ ok: true, 设置: 现, 能改: 样.能改 ?? true });
+    w.__存钱 = async (v: unknown) => {
+      存过.push(v);
+      await new Promise((r) => setTimeout(r, 300));
+      return 样.存错 ? { ok: false, error: 样.存错 } : { ok: true };
+    };
+  }, {
+    样, 现: { ...没填, ...样.现 },
+    一: [行(1, { 该给: 给(200) }), 行(2, { 种类: "协助奖", 要市场管理确认: true, 金额: null, 该给: 给(50) }), 行(3, { 该给: null })],
+    二: [行(1, { 该给: 给(360) }), 行(2, { 种类: "协助奖", 要市场管理确认: true, 金额: null, 该给: null }), 行(3, { 该给: null })],
+  });
+  await page.addScriptTag({ content: bundle });
+  await page.getByRole("button", { name: "渠道归属" }).click();
+  await page.locator("[data-credit-row]").first().waitFor();
+  return page;
+}
+const 设钮 = (page: Page) => page.getByRole("button", { name: "设比例和金额" });
+const 弹窗 = (page: Page) => page.getByRole("dialog", { name: "设比例和金额" });
+const 存过 = (page: Page) => page.evaluate(() => (window as unknown as { __存过: unknown[] }).__存过);
+const 行字 = (page: Page) => page.locator("[data-credit-row]").allInnerTexts();
+
+it("能改的人：有按钮，弹窗里是现值；每行写该给，待确认的跟「待确认」，没有的不写 0", async () => {
+  const page = await 打开钱({ 现: { 提成比例: 5, 贡献奖: 200 } });
+  const 字 = await 行字(page);
+  expect(字[0]).toMatch(/该给 ¥\s?200/);
+  expect(字[0]).not.toContain("待确认");
+  expect(字[1]).toMatch(/该给 ¥\s?50 待确认/);
+  expect(字[2]).not.toContain("该给");
+  await 设钮(page).click();
+  expect(await 弹窗(page).getByLabel("渠道提成比例（%）").inputValue()).toBe("5");
+  expect(await 弹窗(page).getByLabel("贡献奖（元）").inputValue()).toBe("200");
+  expect(await 弹窗(page).getByLabel("协助奖（元）").inputValue()).toBe("");
+  await page.close();
+}, 30_000);
+
+it("只能看的人：没有按钮，看得到现值；四格都没填写那一句", async () => {
+  const page = await 打开钱({ 能改: false, 现: { 提成比例: 5, 协助奖: 50 } });
+  await page.getByText(/渠道提成 5% · 贡献奖 — · 协助奖 ¥\s?50 · 小额奖 —/).waitFor();
+  expect(await 设钮(page).count()).toBe(0);
+  await page.close();
+  const 空页 = await 打开钱({ 能改: false });
+  await 空页.getByText("还没填比例和金额，只出名单、不算钱").waitFor();
+  expect(await 设钮(空页).count()).toBe(0);
+  await 空页.close();
+}, 30_000);
+
+it("存成功：连点只存一次，清空的格按没填存，弹窗关，名单按新数重算", async () => {
+  const page = await 打开钱({ 现: { 提成比例: 5, 协助奖: 50 } });
+  await 设钮(page).click();
+  await 弹窗(page).getByLabel("渠道提成比例（%）").fill("9");
+  await 弹窗(page).getByLabel("协助奖（元）").fill("");
+  const 保存 = 弹窗(page).locator(".save-btn");
+  await 保存.click();
+  await 保存.click({ force: true });
+  await 弹窗(page).waitFor({ state: "hidden" });
+  expect(await 存过(page)).toEqual([{ ...没填, 提成比例: 9 }]);
+  const 字 = await 行字(page);
+  expect(字[0]).toMatch(/该给 ¥\s?360/);
+  expect(字[1]).not.toContain("该给");
+  await page.close();
+}, 30_000);
+
+it("存失败：弹窗不关，原因写在框里，填的字还在", async () => {
+  const page = await 打开钱({ 存错: "提成比例要填 0 到 100，最多两位小数" });
+  await 设钮(page).click();
+  await 弹窗(page).getByLabel("渠道提成比例（%）").fill("120");
+  await 弹窗(page).locator(".save-btn").click();
+  await 弹窗(page).getByRole("alert").getByText("提成比例要填 0 到 100").waitFor();
+  expect(await 弹窗(page).getByLabel("渠道提成比例（%）").inputValue()).toBe("120");
+  await page.close();
+}, 30_000);
+
+it("切换视图看别人：没有按钮，看得到现值", async () => {
+  const page = await 打开钱({ 看别人: true, 现: { 贡献奖: 200 } });
+  await page.getByText(/贡献奖 ¥\s?200/).waitFor();
+  expect(await 设钮(page).count()).toBe(0);
+  await page.close();
+}, 30_000);
+
+it("390 宽：名单和弹窗不横滚，按钮够得着", async () => {
+  const page = await 打开钱({ 现: { 提成比例: 5 } }, 390);
+  const 溢 = (选: string) => page.locator(选).evaluate((e) => e.scrollWidth - e.clientWidth);
+  expect(await 溢(".ant-drawer-body")).toBeLessThanOrEqual(0);
+  await 设钮(page).click();
+  await 弹窗(page).locator(".save-btn").click({ trial: true });
+  expect(await 溢(".ant-modal-body")).toBeLessThanOrEqual(0);
+  const 框 = (await page.locator(".ant-modal").boundingBox())!;
+  expect(框.x).toBeGreaterThanOrEqual(0);
+  expect(框.x + 框.width).toBeLessThanOrEqual(390);
   await page.close();
 }, 30_000);

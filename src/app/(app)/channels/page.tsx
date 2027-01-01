@@ -17,7 +17,7 @@ import { 自定义 } from "@/packs/channels/lib/channel-dash";
 import { 读渠道余额们 } from "@/packs/channels/lib/balance-read";
 import { 能录投入, 能管渠道 } from "@/packs/channels/lib/channel-stats";
 import { 能看归属名单 } from "@/packs/channels/lib/credit-access";
-import { listChannelCredits } from "@/packs/channels/ui/credit-actions";
+import { listChannelCredits, readCreditPay, saveCreditPay } from "@/packs/channels/ui/credit-actions";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 读主渠道们 } from "@/lib/enterprise/channel-main";
@@ -130,7 +130,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
       属性选项={属性选项}
       能录={能录}
       能管={能管}
-      取归属={(await 能看归属名单(me)) ? listChannelCredits : undefined}
+      取归属={(await 能看归属名单(me)) ? { 取: listChannelCredits, 钱: { 读: readCreditPay, 存: saveCreditPay } } : undefined}
       看板底数={看板底数}
       看板段={段}
       创成={创成}
