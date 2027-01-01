@@ -19,7 +19,7 @@ import { 算一份, 分, 元 } from "@/packs/finance/lib/board/money";
 import { 看全部 } from "@/lib/team-scope";
 import { 能看改价全部 } from "@/packs/finance/lib/board/price-read";
 import { 能看建议价 } from "@/packs/finance/lib/board/price-rules";
-import type { 变更状态 } from "@/lib/project/finance-board/states";
+import { 订单取消了, type 变更状态 } from "@/lib/project/finance-board/states";
 
 const prisma = 包库("财务");
 
@@ -27,7 +27,7 @@ export type 变更条 = {
   id: string; kind: string; status: 变更状态; 合同名: string; 旧?: string; 新?: string; 差: string; 原因: string;
   发起人: string; 发起时间: number; 审人?: string; 审备注?: string;
   签件们: { id: string; name: string; 版: number | null; 谁: string; 时间: number }[];
-  提示: string[]; 停?: string; 能审: boolean; 能撤: boolean; 能传: boolean; 新数?: number; 新币?: string;
+  提示: string[]; 停?: string; /** 订单取消后同意过的那份：状态字不再写「等传签好件」 */ 作废了?: true; 能审: boolean; 能撤: boolean; 能传: boolean; 新数?: number; 新币?: string;
 };
 export type 变更卡数据 = {
   缺多合同?: true; 可发起: boolean; 不能发起话?: string; 币: string;
@@ -78,7 +78,8 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
   const 条: 变更条[] = [];
   for (const c of 变更) {
     const status = c.status as 变更状态;
-    const 停 = !在走(status) ? undefined : p.deletedAt ? "项目已删，先不处理" : 丢了(p) ? "项目已丢单，先不处理" : undefined;
+    const 作废了 = status === "已同意" && !p.deletedAt && 订单取消了(p);
+    const 停 = !在走(status) ? undefined : p.deletedAt ? "项目已删，先不处理" : 丢了(p) ? "项目已丢单，先不处理" : 作废了 ? "订单已取消，这份改合同不再生效" : undefined;
     const 合同 = 合同们.find((x) => x.id === c.contractId);
     const 能审 = 开了 && 财 && c.byUserId !== me.id && (status === "待审" || status === "待重审") && (!停 || (!p.deletedAt && 丢了(p)));
     条.push({
@@ -91,6 +92,7 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
       审人: c.reviewedById ? 人.get(c.reviewedById) : undefined, 审备注: c.reviewNote ?? undefined,
       签件们: 件.filter((a) => a.contractChangeId === c.id).map((a) => ({ id: a.id, name: a.name, 版: a.contractVersion, 谁: 人.get(a.userId ?? "") ?? "", 时间: a.createdAt.getTime() })),
       提示: 在走(status) && !停 ? await 连带提示(包库("财务"), p.id, 现, 合计合同(改后合同们(合同们, c), p)) : [],
+      ...(作废了 ? { 作废了 } : {}),
       能审,
       能撤: 开了 && 在走(status) && !p.deletedAt && (me.id === c.byUserId || 是系统管理员(me, org) || (me.id === p.ownerId && (await 发起人不在了(包库("财务"), org, p, c.byUserId)))),
       能传: 开了 && status === "已同意" && !停 && p.settleStatus !== "已确认" && 能发起(me, p, org),
