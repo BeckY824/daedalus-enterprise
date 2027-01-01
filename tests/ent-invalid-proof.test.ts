@@ -30,7 +30,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
-import { 标无效客户 } from "@/app/(app)/pool/actions";
+import { 标无效客户 } from "@/actions/pool-mark-actions";
 import { 改项目节点, 终止项目进程 } from "@/app/(app)/projects/actions";
 import { 销售初判 } from "@/lib/project/lead-verify";
 

@@ -27,7 +27,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 放进公海, 批准放回, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 放回项目公海, 终止项目进程, 改项目节点, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 冷项目三选一 } from "@/app/(app)/projects/cold-choice-actions";
-import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
+import { 标无效客户, 恢复有效客户 } from "@/actions/pool-mark-actions";
 import { 归原因 } from "@/lib/enterprise/reason-class-run";
 import { 记原因待归 } from "@/lib/biz-core/reason-enroll";
 import { 来源登记, 公海标号, 接上的来源 } from "@/lib/enterprise/reason-class";

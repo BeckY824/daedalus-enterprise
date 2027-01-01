@@ -13,7 +13,7 @@ import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capa
 import { 能力表 } from "@/lib/capability-data";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
-import { 标无效客户 } from "@/app/(app)/pool/actions";
+import { 标无效客户 } from "@/actions/pool-mark-actions";
 import { 归原因 } from "@/lib/enterprise/reason-class-run";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 读公海类别 } from "@/lib/enterprise/reason-class-edit";

@@ -31,7 +31,7 @@ import { 能力 } from "@/lib/capability";
 import { 录入材料缺的, 材料没填话 } from "@/lib/enterprise/repeat-material";
 import { 补联系人 } from "@/lib/enterprise/repeat-contact";
 import { 走重复咨询分支, 没存上话, 规整材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
-import { 恢复有效客户 } from "@/app/(app)/pool/actions";
+import { 恢复有效客户 } from "@/actions/pool-mark-actions";
 import { 申请恢复无效客户, type 申请结果 } from "@/lib/enterprise/restore-request";
 import { 企业号码查重, type 撞到的人 } from "@/lib/enterprise/contact-dedupe";
 import { 查重可领, 查重可领销售, 查重可恢复 } from "@/lib/enterprise/dedupe-claim";

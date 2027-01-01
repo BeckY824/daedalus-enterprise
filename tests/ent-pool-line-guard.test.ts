@@ -19,7 +19,8 @@ import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 回收站副手键 } from "@/lib/biz-core/org";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
-import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
+import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
+import { 标无效客户, 恢复有效客户 } from "@/actions/pool-mark-actions";
 import { 改项目 } from "@/lib/flows/edit-project";
 import { 公海分配候选 } from "@/lib/owners";
 

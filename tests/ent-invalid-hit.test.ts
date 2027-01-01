@@ -12,8 +12,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 /** 查完「能恢复」之后、真去恢复之前，别人先动了手 */
 const 抢先 = vi.hoisted(() => ({ 做: null as null | (() => Promise<unknown>) }));
-vi.mock("@/app/(app)/pool/actions", async (orig) => {
-  const 真 = await orig<typeof import("@/app/(app)/pool/actions")>();
+vi.mock("@/actions/pool-mark-actions", async (orig) => {
+  const 真 = await orig<typeof import("@/actions/pool-mark-actions")>();
   return { ...真, 恢复有效客户: async (...a: Parameters<typeof 真.恢复有效客户>) => { await 抢先.做?.(); return 真.恢复有效客户(...a); } };
 });
 
