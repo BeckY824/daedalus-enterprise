@@ -21,12 +21,13 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 记联系号码改动 } from "@/lib/enterprise/contact-change-log";
-import { 看全部, 同事的客户, 只读话, 只读客户 } from "@/lib/team-scope";
+import { 看全部, 只读话, 只读客户 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 不在了 } from "@/lib/not-there";
 import { 挂靠说明上限, 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
-import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 能改, 换主事务 } from "@/lib/enterprise/switch-primary";
+import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 设默认号 } from "@/lib/enterprise/default-number";
 
 type 结果 = { ok: true } | { ok: false; error: string };
@@ -42,18 +43,6 @@ function 规整说明(v: unknown): { ok: true; 值: string | null } | { ok: fals
 function 刷新(...ids: (string | null | undefined)[]) {
   for (const id of ids) if (id) revalidatePath(`/customers/${id}`);
   revalidatePath("/contacts");
-}
-
-/** 能不能在这位客户身上挂 / 解联系人：看得到、不是只读的同事客户 / 虚线下属客户，且过 客户事项挡（能改这位客户） */
-async function 能改(me: Awaited<ReturnType<typeof requireUser>>, id: string): Promise<{ ok: true; name: string; 日志名: string } | { ok: false; error: string }> {
-  if (typeof id !== "string" || !id) return { ok: false, error: "请选一位客户" };
-  const c = await prisma.customer.findUnique({ where: { id }, select: 显名列 });
-  if (!c) return { ok: false, error: "这位客户已经不在了（或你看不到），刷新看看" };
-  if (await 同事的客户(defaultClient, id)) return { ok: false, error: await 只读话(defaultClient) };
-  const 挡 = await 客户事项挡(me, id);
-  if (挡) return { ok: false, error: 挡 };
-  // 全称选填（11-19）：提示里叫显名（简称 → 全称 → 客户编号），日志里叫全称或显名（有全称照旧写全称），都不出空引号
-  return { ok: true, name: 客户显名(c), 日志名: 全称或显名(c) };
 }
 
 /** 联系人看不看得到：主客户看得到，或挂在一位看得到的客户上。看得到才回名字和主客户 */
@@ -172,18 +161,7 @@ export async function 换主客户(contactId: string, newCustomerId: string): Pr
     const 新 = await 能改(me, newCustomerId);
     if (!新.ok) return 新;
     if (人.customerId === newCustomerId) return { ok: false, error: `「${新.name}」已经是主客户了` };
-    await 看全部(() =>
-      prisma.$transaction(async (tx) => {
-        await tx.contact.update({ where: { id: contactId }, data: { customerId: newCustomerId, isPrimary: false } });
-        await tx.contactMethod.updateMany({ where: { contactId }, data: { customerId: newCustomerId } });
-        for (const customerId of [人.customerId, newCustomerId]) {
-          await tx.contactCustomer.upsert({
-            where: { contactId_customerId: { contactId, customerId } },
-            create: { contactId, customerId },
-            update: {},
-          });
-        }
-      }));
+    await 看全部(() => prisma.$transaction((tx) => 换主事务(tx, contactId, 人.customerId, newCustomerId)));
     await recordAudit({
       user: me, action: "update", entity: "Customer", entityId: newCustomerId,
       summary: `联系人「${人.name}」的主客户从「${原.日志名}」换成「${新.日志名}」（「${原.日志名}」留作关联）`,
