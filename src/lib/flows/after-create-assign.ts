@@ -15,6 +15,7 @@ import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
 import { 默认分配方式, 是销售角色, 算市场, type 项目线 } from "@/lib/biz-core/assign-line";
 import { 角色们算市场成员 } from "@/lib/project-core/org-core";
 import { 页面动作 } from "@/lib/biz-core/page-acts";
+import { 服务端出错话 } from "@/lib/action-error";
 import { 标定时分配 } from "@/lib/enterprise/scheduled-assign";
 import { 认定时分配, 短时刻 } from "@/lib/project-core/time-fields";
 import { prisma } from "@/lib/prisma";
@@ -105,10 +106,17 @@ export async function 建好再分(me: 我, 分配: 定好的分配, projectId: 
   }
   if (分配.i === 1) {
     // 分配方向（11-18）：市场成员建档时算好的那个（手动 / 默认）原样交过去。别的角色 向导自动分配 不看这一格
-    const r = await 页面动作("向导自动分配")(projectId, 方向);
+    // 没登记或别的原因抛错：按「没分出去」走，不让整次建档报错（T-1798）
+    const r = await 页面动作("向导自动分配")(projectId, 方向).catch((e) => {
+      console.error("[建好再分] 自动分配抛错", e);
+      return { ok: false as const, error: 服务端出错话 };
+    });
     // 市场成员按客户区域分（P-转-26）、客户没填区域时两条线都算：提示里说一句，建议补区域
     if (r.ok) return { 提示: `已按「${分配.名}」分给 ${r.接手人}${r.区域未填 ? `（${区域未填提示}）` : ""}`, 转走: true };
     // 只交原因本身：r.error 带着「这条新线索留在原处，可以手动指派」，和「已留在新线索待分配」一句里两种说法（11-21）
+    // 抛错可能发生在分完之后：项目已经不在我名下就别标待分配
+    const 现 = await prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true } });
+    if (现 && 现.ownerId !== me.id) return { 提示: `已按「${分配.名}」分出去了`, 转走: true };
     const 为什么 = 挑不到原因(r.error);
     await 标待分配(projectId, { org: await 读组织(), 名: 项目名, 谁建的: me.name, 为什么 });
     await 待分配停线索验证(projectId, me.id);
