@@ -52,7 +52,7 @@ function Score框({ 是管理员, 先打, 忙, 交 }: { 是管理员: boolean; /
   const [分, 设分] = useState("");
   const [意见, 设意见] = useState("");
   const 能交 = /^\d{1,3}$/.test(分) && Number(分) <= 100;
-  const 交分 = () => void 交(打哪边, Number(分), 意见).then((r) => { if (r.ok) { 设分(""); 设意见(""); } });
+  const 交分 = () => void 交(打哪边, Number(分), 意见).then((r) => { if (r.ok) { 设分(""); 设意见(""); if (是管理员) 设边(打哪边 === "把关人" ? "Claude" : "把关人"); } });
   return (
     <div className="pb-score">
       {是管理员 && <Select<边> aria-label="打的是哪一边" value={打哪边} disabled={忙} onChange={设边} options={[{ value: "把关人", label: "把关人" }, { value: "Claude", label: "Claude" }]} />}

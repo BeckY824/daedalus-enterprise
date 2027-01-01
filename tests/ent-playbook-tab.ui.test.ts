@@ -146,6 +146,18 @@ it("打分取代「审过」：空、小数、超界键灰不发；填对了带�
   });
 }, 30_000);
 
+it("系统管理员接连打两边：交完把关人，默认换到 Claude，不顶掉刚交的那一分", async () => {
+  await 跑({ 行: [待审条()], 参: { ...审参, 是管理员: true }, 回: { 打法打分: { ok: true, 总分: null } } }, async (p) => {
+    await 点开(p);
+    await 分框(p).fill("95");
+    await 钮(p, "交分").click();
+    await expect.poll(() => 分框(p).inputValue()).toBe("");
+    await 分框(p).fill("90");
+    await 钮(p, "交分").click();
+    await expect.poll(async () => (await 调了(p)).map((x: unknown[]) => (x[1] as unknown[])[2])).toEqual(["把关人", "Claude"]);
+  });
+}, 30_000);
+
 it("系统管理员能选代录 Claude 那边；两边齐了按总分说结果", async () => {
   for (const [总分, 话] of [[92, "总分 92，已生效"], [90.5, "总分 90.5，已生效"], [90, "总分 90，已退回去改"], [60, "总分 60，已退回去改"], [59.5, "总分 59.5，没通过"]] as const) {
     await 跑({ 行: [待审条()], 参: { ...审参, 是管理员: true }, 回: { 打法打分: { ok: true, 总分 } } }, async (p) => {
