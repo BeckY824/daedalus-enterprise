@@ -13,6 +13,12 @@
 export async function register() {
   // antd 样式外链落盘（11-15，lib/antd-css-disk.ts）：哪个版本都装，重启 / 部署后旧页面引用的样式照样取得到
   (await import("./lib/antd-css-disk")).装样式落盘();
+  // X³ 写库用的页面动作「加载即登记」给 lib/agent/page-acts（T-1798）：不看企业版开关；本身不加载页面代码，用到时才引
+  try {
+    await import("./flows-boot/agent-page-acts");
+  } catch (e) {
+    console.error("[X³ 页面动作] 启动时没接上", e);
+  }
   // 慢请求日志（CRM_REQ_LOG=1 才开，见 lib/request-log.ts）：不看企业版开关，开着就记
   if (process.env.CRM_REQ_LOG === "1") await (await import("./lib/request-log")).开请求日志();
   // 事件循环堵塞记录（T-0747，lib/loop-delay.ts）：每个进程都开；慢查询、慢事务那两种行在 lib/prisma 建客户端时挂（lib/slow-log.ts）
