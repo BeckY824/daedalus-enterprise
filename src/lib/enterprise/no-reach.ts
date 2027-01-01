@@ -17,7 +17,7 @@ export type 顺延行 = { id: string; followUpId: string; projectId: string; own
 type 库 = typeof prisma | Prisma.TransactionClient;
 
 /** 这几条沟通里哪些附了凭据：录音、通话记录、截图 */
-async function 有凭据的(fids: readonly string[], db: 库 = prisma): Promise<Set<string>> {
+export async function 有凭据的(fids: readonly string[], db: 库 = prisma): Promise<Set<string>> {
   const 附件们 = await 分段查(fids, (段) => db.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, mime: true, tag: true } }));
   const 录音们 = await 分段查(fids, (段) => db.entCoachRecording.findMany({ where: { followUpId: { in: 段 }, purpose: "沟通", deletedAt: null }, select: { followUpId: true } }));
   return new Set([
@@ -28,12 +28,13 @@ async function 有凭据的(fids: readonly string[], db: 库 = prisma): Promise<
 
 /**
  * 顺延了的行里哪些算用掉一次（T-1815）：那次提醒发过了、有凭据、或还在补凭据的几分钟里。
- * 附件没传上、过了那几分钟的不算，再勾还给
+ * 附件没传上、过了那几分钟的不算，再勾还给；没提醒过、那条沟通已删的也不算（一次都没给到）
  */
 export async function 算用掉的<T extends Pick<顺延行, "followUpId" | "createdAt" | "remindedAt">>(行们: readonly T[], 现在: Date, db: 库 = prisma): Promise<T[]> {
   if (!行们.length) return [];
-  const 有凭据 = await 有凭据的(行们.map((r) => r.followUpId), db);
-  return 行们.filter((r) => r.remindedAt || 有凭据.has(r.followUpId) || 现在.getTime() - r.createdAt.getTime() <= 补凭据分钟 * 60_000);
+  const fids = 行们.map((r) => r.followUpId), 有凭据 = await 有凭据的(fids, db);
+  const 在 = new Set((await 分段查(fids, (段) => db.followUp.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }))).map((f) => f.id));
+  return 行们.filter((r) => r.remindedAt || (在.has(r.followUpId) && (有凭据.has(r.followUpId) || 现在.getTime() - r.createdAt.getTime() <= 补凭据分钟 * 60_000)));
 }
 
 /**

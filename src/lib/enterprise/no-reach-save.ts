@@ -11,7 +11,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 规则开着 } from "./rules";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 顺延判断, 认顺延次数原文, 顺延次数key, 只记话, type 没联系上须知 } from "./no-reach-core";
-import { 算用掉的, 补凭据分钟 } from "./no-reach";
+import { 有凭据的, 算用掉的, 补凭据分钟 } from "./no-reach";
 import { 接手时刻, 超时时限们, 负责人跟过的 } from "./reply-overdue";
 import { 请选接通话, type 沟通附件 } from "./tri-state-attach-type";
 
@@ -76,14 +76,17 @@ export async function 备没联系上(x: 没联系上入参 & { userId: string; 
       话 = 收.不收回 ? 只记话 : 没凭据话;
       if (有凭据 && !收.不收回) {
         const 行们 = await tx.entNoReach.findMany({ where: { projectId: x.projectId, ownerId: x.userId, deferred: true }, select: { id: true, followUpId: true, callbackAt: true, createdAt: true, endedAt: true, remindedAt: true }, orderBy: { createdAt: "desc" } });
-        // 连点两下、两个标签同时存（几分钟内）：算一次，次数和计时挪到后存的这条上
+        // 连点两下、两个标签同时存（几分钟内）：算一次。先存的凭据已经传上（或提醒发过）就留着它，这条只记一笔：这条的附件可能传不上；
+        // 先存的还没传上，次数和计时挪到后存的这条上
         const 同一次 = 行们.filter((r) => !r.endedAt && 现在.getTime() - r.createdAt.getTime() <= 补凭据分钟 * 60_000);
         const 上限 = 认顺延次数原文((await tx.setting.findUnique({ where: { key: 顺延次数key } }))?.value);
-        const 判 = 顺延判断((await 算用掉的(行们, 现在, tx)).length - 同一次.length, 上限);
+        const 判 = 顺延判断((await 算用掉的(行们.filter((r) => !同一次.includes(r)), 现在, tx)).length, 上限);
         顺延 = 判.顺延;
         给了 = 判.顺延;
         话 = 判.顺延 ? undefined : 判.话;
         if (顺延) { 到 = 同一次[0]?.remindedAt ? 收.续 : 收.加; if (同一次[0]) { 约 = 同一次[0].callbackAt; 提醒于 = 同一次[0].remindedAt; } }
+        const 传上了 = 同一次.length ? await 有凭据的(同一次.map((r) => r.followUpId), tx) : new Set<string>();
+        if (同一次.some((r) => r.remindedAt || 传上了.has(r.followUpId))) 顺延 = false;
         if (顺延 && 同一次.length) await 分段写(同一次.map((r) => r.id), (段) => tx.entNoReach.updateMany({ where: { id: { in: 段 } }, data: { deferred: false } }));
       }
       await tx.entNoReach.create({ data: { followUpId, projectId: x.projectId, ownerId: x.userId, callbackAt: 约, saidAt: 约, remindedAt: 提醒于, deferred: 顺延, createdAt: 现在 } });
