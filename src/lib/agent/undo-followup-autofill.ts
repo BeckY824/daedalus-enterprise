@@ -7,7 +7,10 @@ import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { 撤回画像卡, 画像项名 } from "@/lib/agent/apply-project";
 
-export async function 退这条自动填的(me: Parameters<typeof 撤回画像卡>[0], followUpId: string): Promise<string | undefined> {
+/** 退了哪条、哪几项：页面上那张补画像回执照着变（T-1884） */
+export type 连带退回 = { 号: string; projectId: string; 全退: boolean; 退了: string[]; 没退: { 键: string; 说明?: string }[] };
+
+export async function 退这条自动填的(me: Parameters<typeof 撤回画像卡>[0], followUpId: string, 记?: 连带退回[]): Promise<string | undefined> {
   try {
     const 行们 = await prisma.auditLog.findMany({
       where: { action: "ai_apply", entity: "Ai", entityId: "project_profile", detail: { contains: `"沟通":${JSON.stringify(followUpId)}` } },
@@ -28,6 +31,7 @@ export async function 退这条自动填的(me: Parameters<typeof 撤回画像�
       else if (r.原因 === "已退") continue;
       else if (r.原因 !== "改过") 别的.add(`自动填进画像的没退：${r.error}`);
       r.没退?.forEach((x) => 改过.add(x.名));
+      if (画像.号 && 画像.项目 && (r.ok || r.原因 === "改过")) 记?.push({ 号: 画像.号, projectId: 画像.项目, 全退: r.ok && r.全退, 退了: r.ok ? r.退了.map((x) => x.键) : [], 没退: (r.没退 ?? []).map((x) => ({ 键: x.键 })) });
     }
     const 话 = [
       ...(退了.size ? [`一起退回了自动填的：${[...退了].join("、")}`] : []),

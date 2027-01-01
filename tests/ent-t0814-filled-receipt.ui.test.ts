@@ -99,10 +99,10 @@ it("在项目页只退了几项：退了的、没退的都写；分两次退的�
     await 卡.waitFor();
     const 喊 = (退了: string[], 没退: { 键: string }[]) => page.evaluate(([n, 撤销, 退了, 没退]) => { window.dispatchEvent(new CustomEvent(n, { detail: { ...撤销, 全退: false, 退了, 没退 } })); }, ["ent-profile-undone", 回执.撤销!, 退了, 没退] as const);
     await 喊(["a"], [{ 键: "c" }]);
-    await page.getByText("甲项：已在项目页退回").waitFor();
+    await page.getByText("甲项：已退回").waitFor();
     expect(await 卡.innerText()).toContain("丙项：写入后又改过，没退");
     await 喊(["b"], []);
-    await page.getByText("甲项、乙项：已在项目页退回").waitFor();
+    await page.getByText("甲项、乙项：已退回").waitFor();
     expect(await 卡.innerText()).toContain("丙项：写入后又改过，没退");
   } finally { await page.close(); }
 });
@@ -116,7 +116,7 @@ it("撤回没成以后在项目页退了几项：上一次的提示话不再留�
     await page.getByRole("button", { name: "撤回这几项" }).click();
     await page.getByText("这一次没撤成").waitFor();
     await page.evaluate(([n, 撤销]) => { window.dispatchEvent(new CustomEvent(n, { detail: { ...撤销, 全退: false, 退了: ["budgetLevel"], 没退: [] } })); }, ["ent-profile-undone", 回执.撤销!] as const);
-    await page.getByText("预算能力：已在项目页退回").waitFor();
+    await page.getByText("预算能力：已退回").waitFor();
     expect(await 卡.innerText()).not.toContain("这一次没撤成");
   } finally { await page.close(); }
 });

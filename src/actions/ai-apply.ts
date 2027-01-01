@@ -49,7 +49,7 @@ import { 渠道口 } from "@/packs/channel-steps";
 import { 按名字找负责人 } from "@/lib/enterprise/owners";
 import { 是项目卡, type 项目卡 } from "@/lib/agent/project-proposals";
 import "@/actions/page-acts-enroll"; // 路由这一侧也登记一次：动作用的就是页面这份代码，不用启动那一层打出的副本
-import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project"; import { 退这条自动填的 } from "@/lib/agent/undo-followup-autofill";
+import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project"; import { 退这条自动填的, type 连带退回 } from "@/lib/agent/undo-followup-autofill";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
 import { 项目动作口 } from "@/packs/project-actions";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
@@ -625,7 +625,7 @@ async function AI卡建的跟进(userId: string, f: { id: string; createdAt: Dat
 }
 
 /** 补画像撤销的结果：退了哪几项、哪几项写入后又改过没退、是不是整张都回到旧值了（卡才回到「等你确认」） */
-export type 撤销结果 = { ok: true; /** 撤沟通时连带退自动填入的那句 */ 另说?: string; 退了?: string[]; 没退?: { 键: string; 名: string; 说明?: string }[]; 全退?: boolean } | { ok: false; error: string; /** 补画像逐项退：结构化原因，卡按它标这一项的去向 */ 原因?: "改过" | "已退"; 说明?: Record<string, string> };
+export type 撤销结果 = { ok: true; /** 撤沟通时连带退自动填入的那句 */ 另说?: string; /** 连带退的是哪条、哪几项 */ 连退?: 连带退回[]; 退了?: string[]; 没退?: { 键: string; 名: string; 说明?: string }[]; 全退?: boolean } | { ok: false; error: string; /** 补画像逐项退：结构化原因，卡按它标这一项的去向 */ 原因?: "改过" | "已退"; 说明?: Record<string, string> };
 
 /** 项们：只给补画像卡——只退这几项（键）；不传 = 整卡撤销 */
 export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<撤销结果> {
@@ -657,7 +657,7 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
   // 看不到客户、记在自己负责的项目上的那条（T-0808）：叫项目名；本人、10 分钟内、AI 卡建的下面照核
   const 自己的 = !名行 && u?.kind === "add_followup" ? await 自己项目上我记的(me, String(u.customerId ?? ""), String(u.id ?? "")) : null;
   const 名 = 名行 ? { name: 全称或显名(名行) } : 自己的;
-  const 取 = <T,>(f: () => Promise<T>) => (自己的 ? 看全部(f) : f()); let 另说: string | undefined;
+  const 取 = <T,>(f: () => Promise<T>) => (自己的 ? 看全部(f) : f()); let 另说: string | undefined; const 连退: 连带退回[] = [];
   if (!名) return { ok: false, error: (u?.kind === "add_followup" && (await 撤不了的话(me, String(u.customerId ?? ""), String(u.id ?? "")))) || (await 撤销转走话(me, u)) || "这条记录已被删除，没法撤销" };
 
   if (u.kind === "add_followup") {
@@ -671,7 +671,7 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
     // 企业版（P9）删跟进是软删、进回收站（10-29 起撤销也一样，不再真删）：点错了撤销，30 天内老板还能在回收站恢复
     const 删 = await 取(() => 卡片撤销放行(f.id, () => deleteFollowUp(f.id, u.customerId)));
     if (!删.ok) return 删;
-    await 删卡记号(me.id, f.id); 另说 = await 退这条自动填的(me, f.id);
+    await 删卡记号(me.id, f.id); 另说 = await 退这条自动填的(me, f.id, 连退);
   } else if (u.kind === "set_status" && (u.field === "followStatus" || u.field === "decisionStatus")) {
     /*
       2026-10-04 J-172：先核对现在还是不是卡片改成的那个值。原来直接写回原值——确认之后同事改成了「已签约」，
@@ -688,5 +688,5 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
   }
   放掉凭据(me.id, u);
   await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: u.kind, summary: `撤销 AI 建议：${名.name}的${u.kind === "add_followup" ? "一条跟进" : "状态改动"}`, detail: { 撤: 撤键(u) } });
-  return { ok: true, ...(另说 ? { 另说 } : {}) };
+  return { ok: true, ...(另说 ? { 另说 } : {}), ...(连退.length ? { 连退 } : {}) };
 }

@@ -28,7 +28,7 @@ import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/co
 import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-store";
 import { 备注还差 } from "@/lib/agent/swap-remark";
 import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "@/lib/swap-state";
-import { 请画像建议 } from "@/lib/profile-suggest-event"; import { useUndoEcho } from "@/components/profile-undo-event";
+import { 请画像建议 } from "@/lib/profile-suggest-event"; import { useUndoEcho, 报画像退回 } from "@/components/profile-undo-event";
 import ChatSeenAsk, { useChatSeen } from "@/components/ChatSeenAsk";
 import { 记AI卡忽略 } from "@/lib/enterprise/ai-card-ignore-action";
 import { 系统补格 } from "@/lib/biz-core/ai-card-filled";
@@ -532,7 +532,7 @@ function Card({
       if (r.没退?.length) set撤错(`${r.没退.map((x) => x.名).join("、")}：这一项写入后又改过，不能退`);
       return true;
     }
-    撤完收尾(r.另说); return true;
+    撤完收尾(r.另说); r.连退?.forEach(报画像退回); return true;
   }
   function 撤完收尾(另说话 = "") {
     if (建出的去处.current) 忘掉刚建的(建出的去处.current); 建出的去处.current = null;

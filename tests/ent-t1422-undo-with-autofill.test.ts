@@ -67,6 +67,7 @@ describe("撤沟通连带退自动填入", () => {
     const r = await 撤沟通();
     expect(r).toMatchObject({ ok: true });
     expect(r.ok && r.另说).toMatch(/^一起退回了自动填的：.+、.+$/);
+    expect(r.ok && r.连退).toEqual([{ 号: expect.stringMatching(/^[0-9a-f-]{36}$/), projectId: 项目id, 全退: true, 退了: ["budgetLevel", "priceSense"], 没退: [] }]); // 页面上那张回执照着变（T-1884）
     expect(await 读()).toEqual({ budgetLevel: null, priceSense: null });
   });
   it("一项后来被改过：改过的留着，各说各的；全改过只说没动", async () => {
@@ -74,6 +75,7 @@ describe("撤沟通连带退自动填入", () => {
     await 改项目画像(乙, 项目id, { priceSense: "闻价止步" });
     const r = await 撤沟通();
     expect(r.ok && r.另说).toMatch(/一起退回了自动填的：[^；]+；.+后来改过，没动/);
+    expect(r.ok && r.连退).toMatchObject([{ 全退: false, 退了: ["budgetLevel"], 没退: [{ 键: "priceSense" }] }]);
     expect(await 读()).toEqual({ budgetLevel: null, priceSense: "闻价止步" });
   });
   it("全改过：只说没动", async () => {
@@ -82,6 +84,7 @@ describe("撤沟通连带退自动填入", () => {
     await prisma.project.update({ where: { id: 项目id }, data: { budgetLevel: "预算不足" } });
     const r = await 撤沟通();
     expect(r.ok && r.另说).toMatch(/^.+、.+后来改过，没动$/);
+    expect(r.ok && r.连退).toMatchObject([{ 全退: false, 退了: [], 没退: [{ 键: "budgetLevel" }, { 键: "priceSense" }] }]);
   });
   // 手改走页面那条会留一条「改了哪几项」的操作日志，这里照样写
   const 手改 = async (谁: typeof 乙, patch: Parameters<typeof 改项目画像>[2]) => {

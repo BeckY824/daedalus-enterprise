@@ -92,3 +92,19 @@ it("回话没带结果话（别的卡）：写入行照旧是 describeProposal",
     expect(await page.locator("[data-testid=prop-done-t]").innerText()).toContain("删除项目回款「回款乙」");
   } finally { await page.close(); }
 });
+
+// 卡的样子不影响（沟通卡确认前有必填要填），看的是撤完那一下。撤沟通时服务端把自动填的画像也退了：另一张补画像回执要听得到，不能还挂着「已填进项目」（T-1884）
+it("撤销沟通连带退了自动填的画像：喊一声，带上是哪条、哪几项", async () => {
+  const 连退 = [{ 号: "h1", projectId: "p1", 全退: true, 退了: ["budgetLevel"], 没退: [] }];
+  const page = await 渲染({ ok: true, message: "已记", 撤销: { kind: "add_followup", customerId: "c1", id: "fu1" } }, { id: "f3", kind: "payment_delete", customerId: "c1", customerName: "客", reason: "录错了", targetId: "p1", targetName: "回款乙", projectId: "p1" });
+  try {
+    await page.evaluate((连退) => {
+      Reflect.set(window, "__撤回", () => ({ ok: true, 另说: "一起退回了自动填的：预算能力", 连退 }));
+      window.addEventListener("ent-profile-undone", (e) => { ((window as unknown as { __听: unknown[] }).__听 ??= []).push((e as CustomEvent).detail); });
+    }, 连退);
+    await page.locator(".prop-ok").click();
+    await page.getByRole("button", { name: "撤销" }).click();
+    await page.getByText("一起退回了自动填的：预算能力").waitFor();
+    expect(await page.evaluate(() => Reflect.get(window, "__听"))).toEqual(连退);
+  } finally { await page.close(); }
+});
