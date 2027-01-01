@@ -850,7 +850,7 @@ async function 自动分给(
   } else {
     人们 = 自动可接(org, 自动候选人们(org, 看.ownerId, line), line, await 读线部门()).filter((id) => !在不进自动分配部门(org, id));
   }
-  if (排除?.length) 人们 = 人们.filter((id) => !排除.includes(id));
+  人们 = 人们.filter((id) => !真两边(org, id) && !排除?.includes(id)); // 两边都做的人只由人手动指（T-1755）
   // 1212A-70：自动挑人只在同线的人里挑；项目标了内贸 / 外贸以标签为准，没标按这次定的方向。一个同线的都没有 = 走下面原来的「挑不到人」，不硬塞
   if (哪条.projectId !== undefined) 人们 = await 自动候选只留同线(人们, 哪条.projectId, line, prisma, org);
   // 1212A-70f：重复咨询沉睡自动分出去时客户整包换负责人，候选也只留和客户同线的人（没有 = 走下面「挑不到」，客户留在公海）
