@@ -162,11 +162,11 @@ describe("财务换人补到账提醒", () => {
     expect(await 未读(甲)).toEqual(键);
     expect(await 行(甲)).toHaveLength(2);
   });
-  it("停用再启用一位不是财务的人：什么都不发", async () => {
+  it.each([["编辑资料里改成在职", 启用], ["成员抽屉底部点「恢复」", 点恢复]])("停用再启用一位不是财务的人（%s）：什么都不发", async (_名, 回来) => {
     await 记款();
     await 停用(乙, 甲);
     const 前 = await prisma.entNotice.findMany({ where: { OR: 到账键 }, orderBy: { id: "asc" } });
-    await 启用(乙);
+    await 回来(乙);
     expect(await prisma.entNotice.findMany({ where: { OR: 到账键 }, orderBy: { id: "asc" } })).toEqual(前);
   });
   it("乙手上有未读合并条，另一位财务停用：只有那一条，不逐条新建", async () => {
