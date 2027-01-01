@@ -84,8 +84,10 @@ it("30 天内再次新建：上级要办；24 小时转给别人后原来那位�
   const [n] = await 收到(上, "repeat-create-gate:");
   expect(await 态(上, n)).toBe("要办");
   const g = await prisma.entRepeatCreateGate.findFirstOrThrow();
+  // 提交时刻钉在北京上午：按跑测试的那一刻算，加 25 小时可能落进夜里，夜里不转（E-1786）
+  await prisma.entRepeatCreateGate.update({ where: { id: g.id }, data: { createdAt: 刻(0) } });
   await 写能力开关("dedup-trace", true); 刷(); await 载入能力开关();
-  expect(await 扫二次新建超时(new Date(g.createdAt.getTime() + 25 * 3_600_000))).toBe(1);
+  expect(await 扫二次新建超时(刻(25 * 60))).toBe(1);
   const [转] = await 收到(管, "repeat-create-gate-up:");
   expect([await 态(上, n), await 态(管, 转)]).toEqual(["已办", "要办"]);
   expect((await 审二次新建(管, g.id, true)).ok).toBe(true);
