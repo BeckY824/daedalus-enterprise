@@ -218,6 +218,7 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
     if (c.byUserId === me.id) return 拒(不能审自己话);
     // 丢单的只拦同意：以前卡住的旧单要能「不同意」收掉（T-1395）
     if (x.同意 && 丢了(c.project)) return 拒(丢单话);
+    if (x.同意 && 已取消项目(c.project)) return 拒("订单已取消，不能同意，点不同意结掉");
     // 同意时可附一句（不同意走必填的原因）
     const 附 = 读附言(x.同意 ? x.附言 : "");
     if (!附.ok) return 拒(附.error);

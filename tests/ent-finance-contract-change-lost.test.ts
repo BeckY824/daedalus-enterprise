@@ -66,6 +66,20 @@ describe("等审的合同变更遇到丢单 / 取消", () => {
     expect(await 以(财务, () => 审变更(财务, r.id, { 同意: false, 原因: "单子丢了", 看到的: "待审" }))).toMatchObject({ ok: true });
     expect((await 变更())[0].status).toBe("已拒绝");
   });
+  it.each(["待审", "待重审"])("取消前就卡住的旧单（%s）：同意不了、卡上没有同意，「不同意」能结掉", async (status) => {
+    await 进订单();
+    await prisma.projectExceptionCategory.upsert({ where: { id: "dispute-cancel" }, update: {}, create: { id: "dispute-cancel", name: "编造取消类" } });
+    const r = await 发起() as { id: string };
+    await prisma.entContractChange.update({ where: { id: r.id }, data: { status } });
+    await prisma.project.update({ where: { id: 项目id }, data: { result: "异常状态", exceptionCategoryId: "dispute-cancel" } });
+    const 话 = "订单已取消，不能同意，点不同意结掉";
+    const 卡 = (await 以(财务, async () => 读合同变更卡({ me: 财务, org: await 读组织(), p: { id: 项目id } } as never)))!.变更们[0];
+    expect(卡).toMatchObject({ 能审: true, 停: 话 });
+    const 看到的 = status as "待审";
+    expect(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的, 看到的钱: { 金额: 120, 币种: "CNY" } }))).toEqual({ ok: false, error: 话 });
+    expect(await 以(财务, () => 审变更(财务, r.id, { 同意: false, 原因: "订单取消了", 看到的 }))).toMatchObject({ ok: true });
+    expect((await 变更())[0].status).toBe("已拒绝");
+  });
   it("取消订单：同样撤回并通知两边", async () => {
     await 进订单();
     await prisma.projectExceptionCategory.upsert({ where: { id: "dispute-cancel" }, update: {}, create: { id: "dispute-cancel", name: "编造取消类" } });

@@ -10,6 +10,7 @@ import { 分段写 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { createHash } from "node:crypto";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
+import { 收起通知 } from "@/lib/pack-write/notice";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 是币种 } from "@/lib/currency";
@@ -307,6 +308,7 @@ export async function 签收(me: 发货操作人, shipmentId: string, 现在: Da
     if (!改好.ok) return 改好;
     // 还有别的批没签收：项目不算签收完，等最后一批
     if (!(await tx.entShipment.count({ where: { projectId: p.id, status: 走着, returnedAt: null } }))) await 改项目("财务", tx, p.id, { logisticsStatus: (await 已签收物流状态(tx)).现名 });
+    await 看全部(() => 收起通知("财务", tx, { dedupeKey: { startsWith: `ship-stop:${单.id}:` } }, 现在)); // 取消后说的「货在路上」（T-1880）
     await 记日志(tx, me, p, "点了已签收");
     return { ok: true as const };
   });

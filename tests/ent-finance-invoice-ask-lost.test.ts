@@ -192,8 +192,11 @@ describe("待开的开票申请遇到丢单", () => {
     expect(await 挂()).toBe(false);
     expect(await 取消()).toMatchObject({ ok: true });
     expect(await 挂()).toBe(true);
+    await 看全部(() => prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { platformOrder: true } }));
+    expect(await 挂()).toBe(true); // 平台单没核也挂
     await 看全部(() => prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { cancelStatus: "已核" } }));
     expect(await 挂()).toBe(false); // 核过了
+    await 看全部(() => prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { platformOrder: false } }));
     await 看全部(() => prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { cancelStatus: null } }));
     await 看全部(() => prisma.entProjectInvoice.updateMany({ data: { voidedAt: new Date() } }));
     expect(await 挂()).toBe(false); // 票作废了

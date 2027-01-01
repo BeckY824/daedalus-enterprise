@@ -79,13 +79,13 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
   for (const c of 变更) {
     const status = c.status as 变更状态;
     const 作废了 = status === "已同意" && !p.deletedAt && 订单取消了(p);
-    const 停 = !在走(status) ? undefined : p.deletedAt ? "项目已删，先不处理" : 丢了(p) ? "项目已丢单，先不处理" : 作废了 ? "订单已取消，这份改合同不再生效" : undefined;
+    const 停 = !在走(status) ? undefined : p.deletedAt ? "项目已删，先不处理" : 丢了(p) ? "项目已丢单，先不处理" : 作废了 ? "订单已取消，这份改合同不再生效" : 订单取消了(p) ? "订单已取消，先不处理" : undefined;
     const 合同 = 合同们.find((x) => x.id === c.contractId);
-    const 能审 = 开了 && 财 && c.byUserId !== me.id && (status === "待审" || status === "待重审") && (!停 || (!p.deletedAt && 丢了(p)));
+    const 能审 = 开了 && 财 && c.byUserId !== me.id && (status === "待审" || status === "待重审") && (!停 || (!p.deletedAt && (丢了(p) || 订单取消了(p))));
     条.push({
       id: c.id, kind: c.kind, status,
       // 丢单前就卡住的旧单：能审的人只给「不同意」（T-1395）
-      停: 停 && 能审 ? "项目已丢单，只能不同意" : 停,
+      停: 停 && 能审 ? (丢了(p) ? "项目已丢单，只能不同意" : "订单已取消，不能同意，点不同意结掉") : 停,
       合同名: 合同 ? `${合同.kind}${合同.contractNo ? ` ${合同.contractNo}` : ""}` : c.kind,
       旧: 钱(c.oldAmount, c.oldCurrency), 新: 钱(c.newAmount, c.newCurrency), 差: 差话(c), 原因: c.reason,
       发起人: 人.get(c.byUserId) ?? "", 发起时间: c.createdAt.getTime(),

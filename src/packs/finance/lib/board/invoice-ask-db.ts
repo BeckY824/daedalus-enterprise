@@ -281,7 +281,7 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
   if (!p || (!财务 && !是负责人(me, p))) return null;
   return 看全部(async () => {
     const [f, 项, 合同们, 单们, 资料, 票, 收] = await Promise.all([
-      prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true, cancelStatus: true, cancelKeepAmount: true } }),
+      prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true, cancelStatus: true, cancelKeepAmount: true, platformOrder: true } }),
       读项目表("财务").project.findUnique({ where: { id: p.id }, select: { result: true, exceptionCategoryId: true, currency: true, ...合同格列 } }),
       事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } }),
       prisma.entInvoiceRequest.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
@@ -307,7 +307,7 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
     const 去重 = 资料.filter((x) => { const k = `${x.kind}\n${x.name}`; if (名们.has(k)) return false; 名们.add(k); return true; });
     return {
       意向, 能改意向: true, 能提: 是负责人(me, p) && 意向 === "要票" && !在途 && !(丢了(项!) && !丢单留了钱(f)), 能撤: 是负责人(me, p), 能退: 财务,
-      ...(订单取消了(项!) && 票.length && (await 能核取消(p.id)) ? { 取消后看票: true as const } : {}),
+      ...(订单取消了(项!) && 票.length && (f?.platformOrder ? f.cancelStatus !== "已核" : await 能核取消(p.id)) ? { 取消后看票: true as const } : {}),
       没合同: 应 === null, 默认币: 币, 外贸: await 外贸项目(prisma, p.id),
       还能开: 是负责人(me, p) ? await 还能开of(p.id, 单们) : null,
       抬头们: 去重.filter((x) => x.kind === "抬头").map((x) => ({ name: x.name, taxNo: x.taxNo, billingInfo: x.billingInfo, invoiceKind: x.invoiceKind, taxRate: x.taxRate })),

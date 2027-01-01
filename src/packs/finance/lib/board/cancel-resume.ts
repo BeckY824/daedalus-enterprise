@@ -1,5 +1,5 @@
 /** 取消的订单改回进行中：告诉收过「先停下」的生产、发运接着办（T-1617）。叫停在 cancel-tell.ts。只发站内 */
-import { 查通知, 存通知, 改通知们 } from "@/lib/pack-write/notice";
+import { 查通知, 存通知, 收起通知 } from "@/lib/pack-write/notice";
 import { 还没发出, 已取消项目 } from "@/lib/project/finance-board/states"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -22,6 +22,8 @@ export async function 改回接着发货(tx: 包库型<"财务">, projectId: str
   await 看全部(async () => {
     const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true } });
     if (!p || p.result || 已取消项目(p)) return;
+    // 已发货的也收：叫停、货在路上都不算数了，再取消会重新发（T-1880）
+    for (const { id } of await tx.entShipment.findMany({ where: { projectId }, select: { id: true } })) await 收起通知("财务", tx, { dedupeKey: { startsWith: `ship-stop:${id}:` } }, 现在);
     const 单们 = await tx.entShipment.findMany({ where: { projectId, status: 还没发出 }, select: { id: true, status: true } });
     if (!单们.length) return;
     const org = await 读组织于(tx);
@@ -30,7 +32,6 @@ export async function 改回接着发货(tx: 包库型<"财务">, projectId: str
       const 键们 = (头: string) => 查通知("财务", tx, { where: { dedupeKey: { startsWith: `${头}:${id}:` } }, select: { dedupeKey: true }, distinct: ["dedupeKey"] });
       const 停时 = 时刻(await 键们("ship-stop"));
       if (!停时 || 时刻(await 键们("ship-resume")) >= 停时) continue;
-      await 改通知们("财务", tx, { dedupeKey: { startsWith: `ship-stop:${id}:` }, readAt: null }, { readAt: 现在 });
       // 放行以后生产、发运都有份；之前只是备货的事
       const 岗 = status === "已放行" || status === "已安排" ? (["生产", "发运"] as const) : (["生产"] as const);
       const 在职 = await 分段查([...new Set(岗.flatMap((k) => 岗位人(k, org)))], (段) => 事务里读("财务", "人员", tx).user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }));
