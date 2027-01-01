@@ -42,7 +42,7 @@ const 放行: Record<string, Record<string, string>> = {
     "判无效，送${r.送复核": "同上",
   },
   "lib/project/lead-verify.ts": { "${步}判无效": "写进项目节点记录的原因（库里不改），显示时 节点理由显示 换", "等${步}超过时限": "同上", "撤回前等${": "写进验证痕的备注（库里不改），显示时 痕备注 换" },
-  "lib/project/lead-verify-guard.ts": { "清之前等${v.pending}": "写进验证痕的备注（库里不改），显示时 痕备注 换" },
+  "lib/project-core/lead-verify-guard.ts": { "清之前等${v.pending}": "写进验证痕的备注（库里不改），显示时 痕备注 换" },
 };
 
 type 处 = { 行: number; 文: string };

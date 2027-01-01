@@ -1,7 +1,7 @@
 /**
  * 守门（11-18 复盘第 5 类「多个入口写同一件事，守门只装了一部分」）：没有统一的建项目函数，几条路默认值各缺一样
  * （客户页新开项目不带项目来源；补潜客培育、线索转化、导入不写分配方式；导入不写合同状态）。
- * 现在凡是 src 里 Project create / createMany / upsert 的 data，都得摊开 lib/project/proj-fields.ts 的 新项目默认值(…)——
+ * 现在凡是 src 里 Project create / createMany / upsert 的 data，都得摊开 lib/project-core/proj-fields.ts 的 新项目默认值(…)——
  * 它要求每条路说清分配方式、项目来源（给 null 要在调用处写明为什么），合同状态落「起草中」。
  * 不经过它的只有下面白名单里的，写明理由。不连库、不 import 业务代码。也不许用原生 SQL 往 Project 里插。
  */
@@ -41,7 +41,7 @@ describe("建项目都经 新项目默认值（复盘第 5 类）", () => {
   });
 
   it("新项目默认值 要求说清分配方式、项目来源（签名没被改松）", () => {
-    const s = fs.readFileSync(文件们.find((f) => f.endsWith("lib/project/proj-fields.ts"))!, "utf8");
+    const s = fs.readFileSync(文件们.find((f) => f.endsWith("lib/project-core/proj-fields.ts"))!, "utf8");
     expect(s).toMatch(/export function 新项目默认值\(\s*企业: boolean,\s*来: \{ 分配方式: string \| null; 项目来源: string \| null \}/);
   });
 
