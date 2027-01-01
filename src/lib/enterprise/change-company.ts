@@ -11,7 +11,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 号键 } from "@/lib/phone";
 import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 全公司查号, 一行号全公司查, 撞号结论, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
-import { 点过不是的客户 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 二次新建挡号码, 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 能改, 换主事务 } from "@/lib/enterprise/switch-primary";
 
 export type 可带的人 = { id: string; name: string; position: string | null; phone: string | null; wechat: string | null; email: string | null };
@@ -28,6 +28,8 @@ export async function 核换公司(
   me: Awaited<ReturnType<typeof requireUser>>,
   原客户id: unknown,
   交的: { 企业号码?: { 类型: string; 值: string } | null; phone?: string | null },
+  /** 真要建时交整份输入（转审批要留底）；只是看看能不能带时不给，不提审批 */
+  建的?: unknown,
 ): Promise<换公司结论> {
   if (!有规矩("客户")) return { ok: false, error: "这个版本没有换公司带联系人" };
   const 验 = 交的.企业号码 ? 验号码(交的.企业号码.类型, 交的.企业号码.值) : 验号码("手机号", 交的.phone ?? "");
@@ -49,14 +51,12 @@ export async function 核换公司(
   const 中 = 们.find((c) => 同号(c.phone) || c.contactMethods.some((m) => m.numberKey === 号.键));
   if (!中) return { ok: false, error: 同号(A.phone) ? 只在客户上 : 人走了 };
 
-  // 只收紧：别人名下（含公海）带这个号的客户照拦，本人点过「不是」的除外
+  // 只收紧：除了老客户，只有「我名下、不在公海」的不算撞；别人的、公海里的（哪怕负责人还是我）都按平常新建那套判，绕不过的点过「不是」也拦
   const 撞ids = (await 看全部(() => 全公司查号(prisma, 号.类型, 号.值, 号.键))).filter((id) => id !== 原客户id);
-  const 别人的 = 撞ids.length
-    ? (await 看全部(() => 分段查(撞ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } })))).filter((c) => c.salesOwnerId !== me.id).map((c) => c.id)
+  const 其余 = 撞ids.length
+    ? (await 看全部(() => 分段查(撞ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })))).filter((c) => c.salesOwnerId !== me.id || c.pool).map((c) => c.id)
     : [];
-  const 点过 = await 点过不是的客户(prisma, me.id, 别人的, 号.值);
-  const 剩 = 别人的.filter((id) => !点过.has(id));
-  if (剩.length) return { ok: false, error: (await 撞号结论(prisma, 剩, me.id, await 读的我(defaultClient))).提示 };
+  if (其余.length && !(await 撞的都点过否(prisma, me.id, 其余, 号.值))) return { ok: false, error: (await 撞号结论(prisma, 其余, me.id, await 读的我(defaultClient))).提示 };
 
   // TA 身上别的号（微信、邮箱、第二个手机）一起跟过去；还撞着别家客户的不放进来，照旧查重、照旧拦
   const 号键们 = new Set([号.键]);
@@ -69,6 +69,11 @@ export async function 核换公司(
     const ids = await 看全部(() => 一行号全公司查(prisma, 行));
     if (ids.every((id) => id === 原客户id)) 号键们.add(行.numberKey);
   }
+
+  // 手机号跟着人过去、表单里看不到：30 天内同号第二次新建的审批照样按它问
+  const 手机们 = [中.phone, ...中.contactMethods.filter((m) => m.kind === "phone").map((m) => m.value)];
+  const 挡 = 建的 ? await 二次新建挡号码(me, 手机们, 建的) : null;
+  if (挡) return { ok: false, error: 挡 };
 
   const { contactMethods: _, ...联系人 } = 中;
   return { ok: true, 号, 号键们, 原: { id: 原客户id, name: 原.name, 日志名: 原.日志名 }, 联系人 };
