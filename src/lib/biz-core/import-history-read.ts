@@ -12,7 +12,7 @@ import { 离职理由们, 系统操作人 } from "@/lib/biz-core/leave-reasons";
 
 export type 库 = Pick<Prisma.TransactionClient, "project" | "followUp">;
 
-export const 块 = 400;
+const 块 = 400;
 
 export const 分块 = <T,>(a: readonly T[]): T[][] => Array.from({ length: Math.ceil(a.length / 块) }, (_, i) => a.slice(i * 块, i * 块 + 块));
 
