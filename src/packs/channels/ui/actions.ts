@@ -211,13 +211,13 @@ export async function saveChannel(input: {
      * 是同一条原则：没动那个学员的数据，他的归属就不该变。
      * 新负责人只对**之后新增**的学员生效；个别登记错的学员，到他档案里单独改。
      */
-    const 换人 = Boolean(改前 && 改前.channelOwnerId !== channelOwnerId);
+    const 换了负责人 = Boolean(改前 && 改前.channelOwnerId !== channelOwnerId);
     // 审计里记的是渠道下的全部客户，不按「按组织看客户」只数自己看得见的
-    const 已有 = 换人 ? await 看全部(() => 读客户("渠道").customer.count({ where: { channelId: input.id } })) : 0;
+    const 已有 = 换了负责人 ? await 看全部(() => 读客户("渠道").customer.count({ where: { channelId: input.id } })) : 0;
     await recordAudit({
       user: me, action: "update", entity: "Channel", entityId: input.id,
       summary: `修改渠道「${name}」` +
-        (换人 ? `，渠道负责人变更，仅影响之后新增的${b.customer}；已有 ${已有} 名保持原归属` : ""),
+        (换了负责人 ? `，渠道负责人变更，仅影响之后新增的${b.customer}；已有 ${已有} 名保持原归属` : ""),
       detail: { name, 原负责人: 改前?.channelOwnerId, 新负责人: channelOwnerId, 已有学员不受影响: 已有 },
     });
   } else {
