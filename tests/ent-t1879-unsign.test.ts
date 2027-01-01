@@ -227,6 +227,48 @@ describe("撤回已签收", () => {
     expect(await 物流()).toBe(发后);
   });
 
+  const 撤发 = async (id: string, d: number) => 以(发运, () => 撤销已发货(发运, id, 过(d)));
+  const 退货 = async (id: string, d: number) => expect((await 以(销售, () => 客户退回(销售, id, "编造退回", 过(d)))).ok).toBe(true);
+  it("来回撤1：发签撤签撤发，手选已签收，再误点发货再撤", async () => {
+    const 名 = await 已签收名(); const 一 = await 到放行(); await 发(一); await 签(一); await 撤(一); await 撤发(一, 2);
+    await 改项({ logisticsStatus: 名 }); await 发(一, 3);
+    const r = await 撤发(一, 4); expect({ r, 物: await 物流() }).toEqual({ r: { ok: true }, 物: 名 });
+  });
+  it("来回撤2：签错撤回后客户退回，手选已签收，发二撤二", async () => {
+    const 名 = await 已签收名(); const 一 = await 到放行(); await 发(一); await 签(一); await 撤(一); await 退货(一, 2);
+    await 改项({ logisticsStatus: 名 }); const 二 = await 到放行(); await 发(二, 3);
+    const r = await 撤发(二, 4); expect({ r, 物: await 物流() }).toEqual({ r: { ok: true }, 物: 名 });
+  });
+  it("来回撤3：签撤签后手改派送中，再手选已签收再签再撤：不该回到更早的清关中", async () => {
+    const 名 = await 已签收名(); const 一 = await 到放行(); await 发(一); await 改项({ logisticsStatus: "编造清关中" }); await 签(一); await 撤(一);
+    expect(await 物流()).toBe("编造清关中"); await 改项({ logisticsStatus: "编造派送中" }); await 改项({ logisticsStatus: 名 }); await 签(一, 3);
+    const r = await 撤(一); expect({ r, 物: await 物流() }).toEqual({ r: { ok: true, 提示: 撤签话.没记 }, 物: 名 });
+  });
+  it("来回撤4：签撤签后手选已签收，再签再撤", async () => {
+    const 名 = await 已签收名(); const 一 = await 到放行(); await 发(一); await 签(一); await 撤(一);
+    await 改项({ logisticsStatus: 名 }); await 签(一, 3);
+    const r = await 撤(一); expect({ r, 物: await 物流() }).toEqual({ r: { ok: true, 提示: 撤签话.没记 }, 物: 名 });
+  });
+  it("来回撤5：签撤签后手改别的，再签再撤：回手改的", async () => {
+    const 一 = await 到放行(); await 发(一); await 签(一); await 撤(一); await 改项({ logisticsStatus: "编造派送中" }); await 签(一, 3);
+    const r = await 撤(一); expect({ r, 物: await 物流() }).toEqual({ r: { ok: true }, 物: "编造派送中" });
+  });
+  it("来回撤6：两批签完发三，撤签二，手改，撤三：手改的不动", async () => {
+    const 两 = await 两批签完(); const 三 = await 到放行(); await 发(三, 3); await 撤(两.二); await 改项({ logisticsStatus: "编造派送中" });
+    const r = await 撤发(三, 4); expect({ r, 物: await 物流() }).toEqual({ r: { ok: true, 提示: 发货话.物流改过 }, 物: "编造派送中" });
+  });
+  it("来回撤7：两批签完，撤一，手改，撤二：手改的不动", async () => {
+    const 两 = await 两批签完(); await 撤(两.一); await 改项({ logisticsStatus: "编造派送中" });
+    const r = await 撤(两.二); expect({ r, 物: await 物流() }).toEqual({ r: { ok: true, 提示: 撤签话.物流改过 }, 物: "编造派送中" });
+  });
+  it("来回撤8：老单没记录：签一发二，撤签一撤发一取消一，撤发二：全没发出，不该无提示停在已签收", async () => {
+    const 名 = await 已签收名(); const 一 = await 到放行(); await 发(一); await 签(一);
+    await 系统写(() => 看全部(() => prisma.auditLog.deleteMany({ where: { action: "shipment-signed-before", entityId: 项目id } })));
+    const 二 = await 到放行(); await 发(二, 2); await 撤(一); expect((await 撤发(一, 3)).ok).toBe(true);
+    expect((await 以(销售, () => 货.取消发货(销售, 一, "不发了", 过(3)))).ok).toBe(true);
+    const r = await 撤发(二, 4); expect({ r, 物: await 物流() }).not.toEqual({ r: { ok: true }, 物: 名 });
+  });
+
   it.each([["没有别批"], ["别批已退回"]])("手填：项目原来手选已签收，误点发货再撤，%s", async (样) => {
     if (样 === "别批已退回") { const 一 = await 到放行(); await 发(一); expect((await 以(销售, () => 客户退回(销售, 一, "编造退回", 过(1)))).ok).toBe(true); }
     await 改项({ logisticsStatus: await 已签收名() });

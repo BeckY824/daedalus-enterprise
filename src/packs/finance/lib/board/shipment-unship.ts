@@ -16,7 +16,7 @@ import { 读备着的货, 记备着的货 } from "@/packs/finance/lib/board/ship
 import { 退回推进, 退完重算 } from "@/packs/finance/lib/board/shipment-push";
 import { 给负责人, 收件 } from "@/packs/finance/lib/board/shipment-notify";
 import { 发前们, 追原, 货同 } from "@/packs/finance/lib/board/shipment-ship-before";
-import { 签前们 } from "@/packs/finance/lib/board/shipment-sign-before";
+import { 签前们, 记用过, 补签前 } from "@/packs/finance/lib/board/shipment-sign-before";
 import { 撤签话 } from "@/packs/finance/lib/board/shipment-unsign";
 import { 重算发货应收在 } from "@/packs/finance/lib/board/ship-due";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
@@ -79,9 +79,14 @@ export async function 撤销已发货(me: 发货操作人, shipmentId: string, �
         const 现 = await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: p.id }, select: { logisticsStatus: true, trackingNo: true } }));
         if (这 && 货同(现, 这.写)) {
           const 路上 = 别批.some((x) => !x.signedAt && !x.returnedAt), 还对 = !路上 && 别批.some((x) => x.signedAt);
-          const 退 = 追原(这, 全, new Map(别批.map((x) => [x.id, x.shippedAt!.getTime()])), { 们: await 签前们(tx, p.id), 还对, 路上, 名们: [...(await 已签收物流状态(tx)).名们] });
-          if (退) await 写项目货(tx, p.id, 退);
-          else 话.push(撤签话.没记);
+          const 名们 = [...(await 已签收物流状态(tx)).名们];
+          const 退 = 追原(这, 全, new Map(别批.map((x) => [x.id, x.shippedAt!.getTime()])), { 们: await 签前们(tx, p.id), 还对, 路上, 名们 });
+          if (退) await 写项目货(tx, p.id, 退.货);
+          for (const 签 of 退?.用了 ?? []) await 记用过(tx, me, p.id, 签);
+          // 又回到「已签收」：算在眼下最后签的那批头上，以后撤它才退得回来
+          if (退 && 还对 && 名们.includes(退.货.logisticsStatus ?? "")) await 补签前(tx, me, p.id, 别批, { 原: 这.写.logisticsStatus, 写: 退.货.logisticsStatus! });
+          if (!退) 话.push(撤签话.没记);
+          else if (退.没记) 话.push(撤签话.没记照退);
         } else 话.push(发货话.物流改过);
         if (这?.备着 && !(await 读备着的货(tx, p.id))) await 记备着的货(tx, me, p.id, 这.备着);
       }

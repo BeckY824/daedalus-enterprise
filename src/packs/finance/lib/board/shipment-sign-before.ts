@@ -23,3 +23,39 @@ export async function 签前们(tx: 事务, projectId: string): Promise<签前[]
   const 行 = await 看全部(() => 查操作("财务", tx, { where: { action: 记号, entity: "Project", entityId: projectId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { detail: true } }));
   return 行.map((x) => JSON.parse(x.detail!) as 签前);
 }
+
+/** 一次签收：单号＋点的时刻 */
+export type 签号 = { 单号: string; 签于: number };
+export const 同签 = (a: 签号, b: 签号) => a.单号 === b.单号 && a.签于 === b.签于;
+const 用过记号 = "shipment-signed-used";
+
+/** 物流真的照这条记录退回了：这条就用掉了，以后再看到「已签收」不算它写的 */
+export const 记用过 = (tx: 事务, me: { id: string; name: string }, projectId: string, { 单号, 签于 }: 签号) =>
+  记操作("财务", tx, { userId: me.id, userName: me.name, action: 用过记号, entity: "Project", entityId: projectId, summary: "物流状态退回了签收之前", detail: JSON.stringify({ 单号, 签于 }) });
+
+/** 还没用掉的签收记录，新的在前 */
+export async function 没用过的(tx: 事务, projectId: string, 全: readonly 签前[]): Promise<签前[]> {
+  const 行 = await 看全部(() => 查操作("财务", tx, { where: { action: 用过记号, entity: "Project", entityId: projectId }, select: { detail: true } }));
+  const 用了 = 行.map((x) => JSON.parse(x.detail!) as 签号);
+  return 全.filter((r) => !用了.some((u) => 同签(u, r)));
+}
+
+/**
+ * 眼下项目上的「已签收」是哪次签收写的：null = 没有哪次，是人手选的；undefined = 有没记录的签收，说不准。
+ * 发们 = 眼下还算数的发货时刻：签收之后又发过货，就不是那次写的了
+ */
+export async function 谁写的(tx: 事务, projectId: string, 现: string | null, 发们: readonly number[]): Promise<签号 | null | undefined> {
+  const 全 = await 签前们(tx, projectId), 末发 = Math.max(0, ...发们);
+  const 这 = (await 没用过的(tx, projectId, 全)).find((r) => r.写 === 现 && r.签于 >= 末发);
+  if (这) return { 单号: 这.单号, 签于: 这.签于 };
+  const 签了 = await 看全部(() => tx.entShipment.findMany({ where: { projectId, signedAt: { not: null } }, select: { id: true } }));
+  return 签了.some((x) => !全.some((r) => r.单号 === x.id)) ? undefined : null;
+}
+
+/** 没经过「点签收」又变回「已签收」的：给最后签的那批补一条记录（已经有就不补） */
+export async function 补签前(tx: 事务, me: { id: string; name: string }, projectId: string, 批们: readonly { id: string; signedAt: Date | null }[], x: { 原: string | null; 写: string }) {
+  const 末 = 批们.filter((b) => b.signedAt).sort((a, b) => b.signedAt!.getTime() - a.signedAt!.getTime())[0];
+  if (!末) return;
+  const 号 = { 单号: 末.id, 签于: 末.signedAt!.getTime() };
+  if (!(await 签前们(tx, projectId)).some((r) => 同签(r, 号))) await 记签前(tx, me, projectId, { ...号, ...x });
+}

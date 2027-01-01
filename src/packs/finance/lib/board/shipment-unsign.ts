@@ -14,7 +14,7 @@ import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 单开头, 记日志, type 发货操作人 } from "@/packs/finance/lib/board/shipment-db";
 import { 改单, 写项目货, 结清了, 发货话 } from "@/packs/finance/lib/board/shipment-write";
 import { 发货停了, 过了运输 } from "@/packs/finance/lib/board/shipment-gate";
-import { 签前们 } from "@/packs/finance/lib/board/shipment-sign-before";
+import { 签前们, 没用过的, 记用过 } from "@/packs/finance/lib/board/shipment-sign-before";
 import { 字 } from "@/packs/finance/lib/board/shipment-form";
 import { 重算发货应收在 } from "@/packs/finance/lib/board/ship-due";
 
@@ -29,6 +29,7 @@ export const 撤签话 = {
   应收没动: "应收日改过或已收过款，没有动，请看一眼",
   物流改过: "物流状态在签收后改过，没有退回，请核对",
   没记: "签收前的物流状态没有记录，没有退回，请核对",
+  没记照退: "签收前的物流状态没有记录，还是「已签收」，请核对",
   节点: (名: string) => `项目现在在「${名}」节点，节点没有自动退，要退请自己退`,
 } as const;
 
@@ -49,15 +50,15 @@ async function 撤签收事件在(tx: 包库型<"财务">, projectId: string, �
 }
 
 /** 物流状态只退这几批签收改出来的值；回要给的提示 */
-async function 退物流(tx: 包库型<"财务">, projectId: string, 单号: string, 签于: Date): Promise<string | null> {
+async function 退物流(tx: 包库型<"财务">, me: 发货操作人, projectId: string, 单号: string, 签于: Date): Promise<string | null> {
   const 现 = (await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: projectId }, select: { logisticsStatus: true } }))).logisticsStatus;
   const 全 = await 签前们(tx, projectId);
   const 别批 = await 看全部(() => tx.entShipment.findMany({ where: { projectId, signedAt: { not: null } }, select: { id: true, signedAt: true } }));
   // 作数的记录：这一次签收的，和别批眼下还算数的签收（分批时最后签的那一批才改项目，撤哪一批项目都不算签收完了）
   const 作数 = 全.filter((r) => (r.单号 === 单号 && r.签于 === 签于.getTime()) || 别批.some((x) => x.id === r.单号 && x.signedAt!.getTime() === r.签于));
-  // 连着撤来撤去，写下「已签收」的那次可能已经撤掉了：这一批现在就在路上，「已签收」总归不对，用最近一次签收前的值
-  const 这 = 作数.find((r) => r.写 === 现) ?? 全.find((r) => r.写 === 现 && r.原 !== 现);
-  if (这) { await 写项目货(tx, projectId, { logisticsStatus: 这.原 }); return null; }
+  // 连着撤来撤去，写下「已签收」的那次可能已经撤掉了：这一批现在就在路上，「已签收」总归不对，用最近一次还没用掉的签收前的值
+  const 这 = 作数.find((r) => r.写 === 现) ?? (await 没用过的(tx, projectId, 全)).find((r) => r.写 === 现);
+  if (这) { await 写项目货(tx, projectId, { logisticsStatus: 这.原 }); await 记用过(tx, me, projectId, 这); return null; }
   if (作数.some((r) => r.原 === 现)) return null; // 已经是签收前的样子（连着撤两批）
   if (作数.length) return 撤签话.物流改过;
   return 现 === (await 已签收物流状态(tx)).现名 ? 撤签话.没记 : null;
@@ -87,7 +88,7 @@ export async function 撤销已签收(me: 发货操作人, shipmentId: string, �
     if (!改好.ok) return 改好;
     const 话: string[] = [];
     if (signedAt) {
-      const 物 = await 退物流(tx, p.id, 单.id, signedAt);
+      const 物 = await 退物流(tx, me, p.id, 单.id, signedAt);
       if (物) 话.push(物);
       if (!(await 撤签收事件在(tx, p.id, signedAt))) 话.push(撤签话.应收没动);
     }
