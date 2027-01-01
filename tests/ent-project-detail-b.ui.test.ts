@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { type Page } from "playwright";
 import { 本人改公海话, 本人改沟通项目话, 本人改沟通过时话 } from "@/lib/enterprise/follow-edit-text";
 import path from "node:path";
-import { 装页面, browser, bundle, open, 卡标题, 不伸出, 覆盖, 本人行, 页头钮, 节点们, 改节点记录, 头, 窗变量, 盖, 点空处 } from "./helpers/project-detail-page";
+import { 装页面, browser, bundle, open, 卡标题, 不伸出, 覆盖, 本人行, 钟日, 页头钮, 节点们, 改节点记录, 头, 窗变量, 盖, 点空处 } from "./helpers/project-detail-page";
 
 装页面();
 
@@ -84,13 +84,13 @@ it("没有改沟通的权限：「…」里只剩新建卡点（10-30 从行上�
 });
 
 it("下一步：有文字写文字、有时间跟在后面；老数据只有时间就只摆时间；记一条沟通要写下一步计划", async () => {
-  const { page, errors } = await 覆盖(1280, { nextStepText: "周五前发报价单给对方采购", nextStepAt: "2026-11-01" });
+  const { page, errors } = await 覆盖(1280, { nextStepText: "周五前发报价单给对方采购", nextStepAt: 钟日(-31) });
   try {
     const 行 = page.locator(".proj-side").getByText("下一步", { exact: true }).locator("..");
-    expect((await 行.innerText()).replace(/\s+/g, " ")).toContain("周五前发报价单给对方采购 · 2026-11-01");
-    await page.evaluate(() => (window as unknown as { __over: (x: unknown) => void }).__over({ nextStepText: null, nextStepAt: "2026-11-01" }));
+    expect((await 行.innerText()).replace(/\s+/g, " ")).toContain(`周五前发报价单给对方采购 · ${钟日(-31)}`);
+    await page.evaluate((nextStepAt) => (window as unknown as { __over: (x: unknown) => void }).__over({ nextStepText: null, nextStepAt }), 钟日(-31));
     await page.waitForFunction(() => !document.body.innerText.includes("周五前发报价单"));
-    expect((await 行.innerText()).replace(/\s+/g, " ")).toContain("下一步 2026-11-01");
+    expect((await 行.innerText()).replace(/\s+/g, " ")).toContain(`下一步 ${钟日(-31)}`);
     await page.evaluate(() => (window as unknown as { __over: (x: unknown) => void }).__over({ nextStepText: "只写了一句", nextStepAt: null }));
     await page.getByText("只写了一句").waitFor();
     await page.getByTestId("follow-card-new").click();
@@ -755,9 +755,9 @@ it("AI 补画像记录：默认只露最近 1 条，「展开更多（N）」看
   const { page, errors } = await open(true);
   const 项 = [{ 键: "budgetLevel", 名: "预算能力", 旧文: "—", 新文: "预算充足" }];
   const 记 = [
-    { 号: "n1", at: "2026-11-29T10:00:00.000Z", 谁名: "我", 本人: true, 可撤: true, 画像项: 项, 项态: {} },
-    { 号: "n2", at: "2026-11-28T10:00:00.000Z", 谁名: "我", 本人: true, 可撤: false, 画像项: 项, 项态: {}, 客户: "c1", 指引: { 改过: {}, 推进: "画像项可在项目画像里逐项直接改；节点要退回，请在项目看板（先切到看板）把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）" } },
-    { 号: "n3", at: "2026-11-27T10:00:00.000Z", 谁名: "同事甲", 本人: false, 可撤: true, 画像项: 项, 项态: { budgetLevel: "回原值" } },
+    { 号: "n1", at: `${钟日(-3)}T10:00:00.000Z`, 谁名: "我", 本人: true, 可撤: true, 画像项: 项, 项态: {} },
+    { 号: "n2", at: `${钟日(-4)}T10:00:00.000Z`, 谁名: "我", 本人: true, 可撤: false, 画像项: 项, 项态: {}, 客户: "c1", 指引: { 改过: {}, 推进: "画像项可在项目画像里逐项直接改；节点要退回，请在项目看板（先切到看板）把这张卡往前一列拖（项目负责人或系统管理员能改，只能在同一大阶段内往前退，跨阶段不能退）" } },
+    { 号: "n3", at: `${钟日(-5)}T10:00:00.000Z`, 谁名: "同事甲", 本人: false, 可撤: true, 画像项: 项, 项态: { budgetLevel: "回原值" } },
   ];
   await page.evaluate((r) => { Reflect.set(window, "__补记录们", r); (window as unknown as { __画像: (x: boolean) => void }).__画像(true); }, 记);
   try {
@@ -845,9 +845,9 @@ it("画像能改（看 → 点了改）：单选、多选下拉第一项「—�
 
 /* 10-31 会议 1.0（U-项目-01/04/07、F-项目-18）：左栏瀑布流、可收的沟通 / 卡点、顶部搜索、附件合一块、转让改确认框 */
 const 沟通两条 = [
-  { id: "f1", type: "PHONE", content: "约了下周三现场看样", occurredAt: "2026-10-03T00:00:00.000Z", who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null },
-  { id: "f2", type: "PHONE", content: "对方要重新报价", occurredAt: "2026-10-05T00:00:00.000Z", who: "组员丙", node: "生产备货", code: "FUL0002", 提醒: null,
-    附件: [{ id: "a1", name: "通话录音.mp3", mime: "audio/mpeg", size: 2048, width: null, height: null, createdAt: "2026-10-05T00:00:00.000Z", 有文件: true }] },
+  { id: "f1", type: "PHONE", content: "约了下周三现场看样", occurredAt: `${钟日(-60)}T00:00:00.000Z`, who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null },
+  { id: "f2", type: "PHONE", content: "对方要重新报价", occurredAt: `${钟日(-58)}T00:00:00.000Z`, who: "组员丙", node: "生产备货", code: "FUL0002", 提醒: null,
+    附件: [{ id: "a1", name: "通话录音.mp3", mime: "audio/mpeg", size: 2048, width: null, height: null, createdAt: `${钟日(-58)}T00:00:00.000Z`, 有文件: true }] },
 ];
 
 it("U-项目-01/04：沟通默认摊开、卡点默认收起，点卡头最右的钮开合；搜索框有词时两块都摊开、只列对得上的", async () => {
@@ -893,8 +893,8 @@ it("U-项目-01/04：沟通默认摊开、卡点默认收起，点卡头最右�
 it("P-删-11（E-490 B）：沟通附件的删除钮按每个附件的 可删 出——系统管理员「总」、上传人本人未到截止「限时」出；到点、别人传的（没有 可删）、负责人都不出", async () => {
   const 将来 = new Date(Date.now() + 20 * 60_000).toISOString();
   const 过了 = new Date(Date.now() - 60_000).toISOString();
-  const 附 = (id: string, 补: object) => ({ id, name: `${id}.png`, mime: "image/png", size: 100, width: 10, height: 10, createdAt: "2026-10-05T00:00:00.000Z", 有文件: true, ...补 });
-  const 沟通 = [{ id: "f9", type: "PHONE", content: "沟通里的截图", occurredAt: "2026-10-05T00:00:00.000Z", who: "组员丙", node: "生产备货", code: "FUL0009", 提醒: null,
+  const 附 = (id: string, 补: object) => ({ id, name: `${id}.png`, mime: "image/png", size: 100, width: 10, height: 10, createdAt: `${钟日(-58)}T00:00:00.000Z`, 有文件: true, ...补 });
+  const 沟通 = [{ id: "f9", type: "PHONE", content: "沟通里的截图", occurredAt: `${钟日(-58)}T00:00:00.000Z`, who: "组员丙", node: "生产备货", code: "FUL0009", 提醒: null,
     附件: [附("总", { 可删: "总" }), 附("本人", { 可删: "限时", 删截止: 将来 }), 附("到点", { 可删: "限时", 删截止: 过了 }), 附("别人", {})] }];
   // 可删沟通（负责人 / 身为负责人的管理）开着也不该让别人传的附件出删除钮
   const { page, errors } = await 覆盖(1280, { followUps: 沟通, 可删沟通: true });
@@ -1200,7 +1200,7 @@ it("页签排、节点排都不出滚动条：页签不竖着溢出，两排都�
 
 /* 11-02 用户：「当前项目负责人可以选择不看之前的项目沟通……通过一个按钮可以做选择」 */
 describe("沟通卡头：隐藏接手前", () => {
-  const 一条 = (id: string, content: string, 接手前: boolean) => ({ id, type: "PHONE", content, occurredAt: "2026-10-03T00:00:00.000Z", who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null, 版本: "2026-10-03T00:00:00.000Z", 接手前 });
+  const 一条 = (id: string, content: string, 接手前: boolean) => ({ id, type: "PHONE", content, occurredAt: `${钟日(-60)}T00:00:00.000Z`, who: "组长甲", node: "生产备货", code: "FUL0001", 提醒: null, 版本: `${钟日(-60)}T00:00:00.000Z`, 接手前 });
   const 两条 = [一条("f1", "上一任记的沟通", true), 一条("f2", "接手以后记的沟通", false)];
 
   it("负责人默认看全部；点一下只藏接手前的、数字跟着变，再点恢复", async () => {
@@ -1300,7 +1300,7 @@ for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]] as const) {
     try {
       await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
       await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/projects/[id]/timeline.css") }); await page.addScriptTag({ content: bundle });
-      const 多 = Array.from({ length: 30 }, (_, i) => ({ id: "f" + i, type: "PHONE", content: "沟通内容，谈了交期和价格。".repeat(3), occurredAt: "2026-10-03T00:00:00.000Z", who: "组长甲", node: "生产备货", code: "FUL" + i, 提醒: null }));
+      const 多 = Array.from({ length: 30 }, (_, i) => ({ id: "f" + i, type: "PHONE", content: "沟通内容，谈了交期和价格。".repeat(3), occurredAt: `${钟日(-60)}T00:00:00.000Z`, who: "组长甲", node: "生产备货", code: "FUL" + i, 提醒: null }));
       await page.evaluate(x => (window as unknown as { __shell: (fab: boolean, x: unknown) => void }).__shell(false, x), { followUps: 多 });
       await page.getByText("进程变更").first().waitFor();
       const 量 = () => page.evaluate(() => {
