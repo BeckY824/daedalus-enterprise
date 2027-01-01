@@ -11,7 +11,7 @@ import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 财务收件, 财务收件于 } from "@/packs/finance/lib/board/finance-send";

@@ -28,7 +28,7 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 type 谁 = { id: string; role: string };
 import {
   负责人条件, 回收条们, 按负责人数, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,

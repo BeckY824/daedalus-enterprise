@@ -18,7 +18,7 @@ import { 读可退 } from "@/packs/finance/lib/board/stage-view-db";
 import { 是减款, 已取消项目 } from "@/packs/finance/lib/board/refund-new";
 import { 能核取消 } from "@/packs/finance/lib/board/cancel-pending";
 import { 发票超留下 } from "@/packs/finance/lib/board/cancel-tell";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 
 const prisma = 包库("财务");
 

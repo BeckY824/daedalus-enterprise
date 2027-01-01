@@ -28,7 +28,7 @@ import { 能看合同 } from "@/lib/project/contracts-db";
 import { 能填结算, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 回款已确认, 已确认锁住话 } from "@/lib/project-core/proof-rules";
 import { 财务能管回款 } from "@/packs/finance/lib/proof-db";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 刚有人改过话 } from "@/lib/project/contract-card";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 看全部, 凭证写 } from "@/lib/team-scope";

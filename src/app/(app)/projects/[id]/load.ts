@@ -90,7 +90,7 @@ import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 改写合同列, 套合同合计 } from "@/lib/project/contracts-db";
 import { 合同卡数据of } from "@/lib/project/contract-card-db";
-import { 多合同开着 } from "@/lib/project-core/contracts-switch"; import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 多合同开着 } from "@/lib/project-core/contracts-switch"; import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 已开票不能合并 } from "@/lib/project-core/invoiced-words"; import { 项目口 } from "@/packs/project-steps"; import { 项目页口 } from "@/packs/project-page";
 import { 能切金额待核 } from "@/lib/project/amount-pending"; import { 节点理由显示 } from "@/lib/project-core/lead-verify-words";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";

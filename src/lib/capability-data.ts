@@ -68,7 +68,7 @@ export const 能力表 = {
   到账截图: "receipt-ocr", // T-1182 到账截图认金额：project/receipt-ocr-switch.ts（新增，用 新功能开着()：没设 = 关；还要财务板块开着）
   财务板块: "finance-board", // T-1056 财务板块总开关：project-core/finance-board/switch.ts（新增，用 新功能开着()：没设 = 关；还要财务管理开着）
   合同识别: "contract-ocr", // 合同自动识别：project/contract-ocr-switch.ts（新增，用 新功能开着()：没设 = 关；还要财务板块开着）
-  财务确认: "finance-proof", // project/proof-switch.ts（还要财务管理、开票按金额开着）
+  财务确认: "finance-proof", // project-core/proof-switch.ts（还要财务管理、开票按金额开着）
   原因填写: "reason-write", // T-1041 原因改手填 + AI 归类（enterprise/reason-text-db.ts）
   打法: "playbook", // T-0670 打法装进麦麦（packs/coach/lib/playbook-gate.ts；新增，默认关，还没有设置页界面）
   建议回复: "suggest-reply", // T-0660（lib/agent/reply-actions.ts；新增，默认关，买了本人还要自己打开）

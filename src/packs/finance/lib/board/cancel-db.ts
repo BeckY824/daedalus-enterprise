@@ -21,7 +21,7 @@ import { 调平付款阶段 } from "@/packs/finance/lib/board/stage-db";
 import { 读应收 } from "@/packs/finance/lib/board/stage-receivable";
 import { 已取消项目, 登记话 } from "@/packs/finance/lib/board/refund-new";
 import { 能核取消 } from "@/packs/finance/lib/board/cancel-pending";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 退款话, type 退款操作人 } from "@/packs/finance/lib/board/refund-db";
 
 const prisma = 包库("财务");

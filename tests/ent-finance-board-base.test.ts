@@ -32,7 +32,7 @@ import { 是无凭证原因, 没凭证要选话 } from "@/lib/project-core/proof
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 
 import { 开票条件 } from "@/packs/finance/lib/invoiced-state";
-import { 发票合计生效 } from "@/lib/project/proof-switch";
+import { 发票合计生效 } from "@/lib/project-core/proof-switch";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 只读: 人, 生产: 人, 项目id = "", 客户id = "";

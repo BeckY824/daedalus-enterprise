@@ -7,7 +7,7 @@ import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org";
-import { 凭证开着, 口径 } from "@/lib/project/proof-switch";
+import { 凭证开着, 口径 } from "@/lib/project-core/proof-switch";
 import { 已开票合计of } from "@/lib/project-core/proof-rules";
 import { 回款分母of } from "@/packs/finance/lib/payment-pct";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";

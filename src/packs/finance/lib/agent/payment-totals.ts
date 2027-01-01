@@ -13,7 +13,7 @@ import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 原到账编号 } from "@/packs/finance/lib/board/money";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 回款已确认 } from "@/lib/project-core/proof-rules";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";

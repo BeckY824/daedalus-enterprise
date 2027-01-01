@@ -12,7 +12,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import type { SessionUser } from "@/lib/auth";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 汇率待补 } from "@/packs/finance/lib/payment-fx";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";

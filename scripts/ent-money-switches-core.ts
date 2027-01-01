@@ -21,7 +21,7 @@ import { 开票按金额开着 } from "@/lib/project-core/invoice-by-amount-swit
 import { 汇率待补 } from "@/packs/finance/lib/payment-fx";
 import { 取回款汇率 } from "@/packs/finance/lib/payment-fx-db";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 
 export type 开关名 = "multi-contract" | "payment-fx" | "invoice-by-amount" | "finance-proof";

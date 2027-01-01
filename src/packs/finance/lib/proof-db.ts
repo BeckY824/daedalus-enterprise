@@ -39,7 +39,7 @@ import { 给界面, 存附件, 删附件 } from "@/lib/attachments";
 import { 不收说明, 每条最多, 规整文件名 } from "@/lib/attachment-rules";
 import { 改写合同列, type 合同项目 } from "@/lib/project/contracts-db";
 import { 能看凭证, 能写发票, 能传回款凭证, 能确认回款, 能撤销回款确认 } from "@/packs/finance/lib/proof-perm";
-import { 凭证开着, 口径, 发票合计生效, 财务板块开着 } from "@/lib/project/proof-switch";
+import { 凭证开着, 口径, 发票合计生效, 财务板块开着 } from "@/lib/project-core/proof-switch";
 import { 重冲付款阶段, 记阶段事件, 重算开票事件, 老单吗 } from "@/packs/finance/lib/board/stage-db";
 import { 原件拿得到 } from "@/packs/finance/lib/board/invoice-file";
 import { 提醒撤了到账 } from "@/packs/finance/lib/board/shipment-unpaid";

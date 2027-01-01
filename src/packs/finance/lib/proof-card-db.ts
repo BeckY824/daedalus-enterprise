@@ -14,7 +14,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 能看凭证, 能写发票, 能传回款凭证, 能确认回款, 能撤销回款确认, 口径 } from "@/packs/finance/lib/proof-db";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 已开票合计of, 回款已确认, 还欠凭证, 确认后能改发票, 结算确认后不能改发票话 } from "@/lib/project-core/proof-rules";
 import { 核对话of, type 凭证卡数据, type 发票卡条, type 回款凭证项 } from "@/lib/project/proof-card";
