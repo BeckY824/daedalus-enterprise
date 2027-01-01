@@ -6,7 +6,7 @@ import { 全角转半角 } from "../fullwidth";
 import { 号算数, 只差加号 } from "../enterprise/phone-counts";
 import { WA列 } from "../import/at-name";
 import { 规整表头 } from "../import/fields";
-import { 拆出账号名 } from "../enterprise/at-name";
+import { 拆出账号名 } from "@/lib/at-name";
 import { 查电话, 号码粘着字母 } from "../phone";
 
 /** WhatsApp 格里有 5 位以上数字、却认不出是哪个号 */

@@ -12,7 +12,7 @@ import { maskPhone } from "./utils";
 import { 是公海码 } from "./pool-phone-mask";
 import { 是占位号, 占位号提示 } from "./placeholder-phone";
 import { 全角数字转半角 } from "./fullwidth";
-import { 像账号名, 要手机号话 } from "./enterprise/at-name";
+import { 像账号名, 要手机号话 } from "@/lib/at-name";
 
 /**
  * 手机号规整：只留数字，去掉国家码和分隔符。
