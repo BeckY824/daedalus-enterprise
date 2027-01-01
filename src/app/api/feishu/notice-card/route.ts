@@ -4,7 +4,7 @@ import { 限量读 } from "@/packs/feishu/lib/feishu-read-body";
 import { 回调密钥 } from "@/packs/feishu/lib/feishu-notice-card";
 import { 处理通知卡点击 } from "@/packs/feishu/lib/feishu-notice-click";
 import { 推送凭据 } from "@/packs/feishu/lib/feishu-push";
-import { 包没装 } from "@/lib/packs-off";
+import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
   if (!("事件" in 验)) return 回应(验.body, 验.status);
   const 头 = 验.事件.header as { event_type?: unknown } | undefined;
   if (头?.event_type !== "card.action.trigger") return 回应({ code: 0, msg: "ignored" }, 200);
+  if (包停了("飞书")) return 回应({ toast: { type: "error", content: 停用话("飞书") } }, 200); // 写的是底座的计划表，prisma 那层停用拦不管（T-1813）
   try {
     return 回应(await 处理通知卡点击(验.事件), 200);
   } catch (e) {

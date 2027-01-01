@@ -26,6 +26,7 @@ import { completePlan } from "@/actions/task-actions";
 import { 登记页面动作, type 页面动作表 } from "@/lib/biz-core/page-acts";
 import { 真改内容 } from "@/packs/feishu/lib/feishu-card-action";
 import { 代某人跑 } from "@/lib/auth";
+import { 停用话 } from "@/lib/packs-off";
 import { POST } from "../src/app/api/feishu/notice-card/route";
 import { POST as 乙POST } from "../src/app/api/feishu/events/route";
 
@@ -702,6 +703,17 @@ describe("回调路由", () => {
     expect(await r.json()).toMatchObject({ toast: { type: "success" }, card: { type: "raw", data: { schema: "2.0" } } });
     expect((await 读(p.id)).done).toBe(true);
     开关 = false;
+    const u = await POST(请求({ type: "url_verification", token: 甲码, challenge: "c1" }, { 签: null }));
+    expect(await u.json()).toEqual({ challenge: "c1" });
+  });
+
+  it("停付费停了飞书：停用前发出去的卡点了回停用原话，计划不动；握手照回（T-1813）", async () => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p), 前 = await 读(p.id);
+    vi.stubEnv("CRM_PACKS_PAUSED", "飞书");
+    const r = await POST(请求(点击("done", a.id)));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ toast: { type: "error", content: 停用话("飞书") } });
+    expect(await 读(p.id)).toEqual(前);
     const u = await POST(请求({ type: "url_verification", token: 甲码, challenge: "c1" }, { 签: null }));
     expect(await u.json()).toEqual({ challenge: "c1" });
   });
