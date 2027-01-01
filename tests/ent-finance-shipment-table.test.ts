@@ -28,6 +28,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 撤销已签收 } from "@/packs/finance/lib/board/shipment-unsign";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
 import { 撤销备好 } from "@/packs/finance/lib/board/shipment-unready";
 import { 撤销已发货 } from "@/packs/finance/lib/board/shipment-unship";
@@ -87,7 +88,7 @@ const 清场 = () => 看全部(async () => {
 // ---------------------------------------------------------------- 期望表（照定稿二-9 和第三轮审查另写一份，不从实现里取）
 const 原状态们 = ["没提待备货", "待备货", "没提已备好", "已备好", "待放行", "不同意", "已放行", "已安排", "已发货", "已签收", "已取消"] as const;
 type 态 = (typeof 原状态们)[number];
-type 动 = "需要发货" | "存货" | "再提" | "改货" | "改地址" | "备好" | "撤备好" | "送财务" | "放行" | "不同意" | "撤回放行" | "取消" | "安排" | "填自提时间" | "发货" | "撤发货" | "签收" | "请代办" | "退回标记";
+type 动 = "需要发货" | "存货" | "再提" | "改货" | "改地址" | "备好" | "撤备好" | "送财务" | "放行" | "不同意" | "撤回放行" | "取消" | "安排" | "填自提时间" | "发货" | "撤发货" | "签收" | "撤签收" | "请代办" | "退回标记";
 /** 到 = 办完最新那张单的状态（null = 原样）；退 = 项目退回生产备货、物流和单号清掉；备 = 项目上「已备货」还在不在（null = 原样）；收 = 谁收到通知 */
 type 望 = { 到?: string; 退?: true; 备?: false; 收?: string[] };
 const 同 = (从: readonly 态[], w: 望 | ((s: 态) => 望)): Partial<Record<态, 望>> => Object.fromEntries(从.map((s) => [s, typeof w === "function" ? w(s) : w]));
@@ -115,6 +116,7 @@ const 期望: Record<动, Partial<Record<态, 望>>> = {
   // 签收前撤回已发货（T-1386）
   撤发货: { 已发货: { 到: "已安排", 收: ["负责人"] } },
   签收: { 已发货: { 到: "已签收" } },
+  撤签收: { 已签收: { 到: "已发货" } },
   // 现场存的货和单上一样、只换地址：不打扰生产（shipment-db.ts:187-188）
   存货: { 没提待备货: { 到: "待备货" }, 没提已备好: { 到: "已备好" } },
   请代办: 同(["没提待备货", "待备货", "待放行", "已放行", "已安排"], { 收: ["管理员"] }),
@@ -181,6 +183,7 @@ async function 办(a: 动, 现在 = 过(1000), 补: Record<string, unknown> = {}
     case "发货": return 以(发运, () => 货.点已发货(发运, id, { trackingNo: "T-1" }, 现在));
     case "撤发货": return 以(发运, () => 撤销已发货(发运, id, 现在));
     case "签收": return 以(销售, () => 货.签收(销售, id, 现在));
+    case "撤签收": return 以(销售, () => 撤销已签收(销售, id, "编造原因"));
     case "请代办": return 以(销售, () => 货.请代办(销售, id, 现在));
     case "退回标记": return 以(财务, () => 货.退回开通前已发货(财务, 项目id, "其实没发", 现在));
   }
@@ -200,7 +203,7 @@ describe("动作 × 原状态", () => {
     const { 发货表, 发货原状态们 } = await import("@/lib/project/finance-board/states");
     expect([...发货原状态们]).toEqual([...原状态们]);
     expect(Object.fromEntries(Object.entries(发货表).map(([a, r]) => [a, Object.keys(r).sort()]))).toEqual(Object.fromEntries(动作们.map((a) => [a, Object.keys(期望[a]).sort()])));
-    expect(动作们.reduce((n, a) => n + Object.keys(期望[a]).length, 0)).toBe(63);
+    expect(动作们.reduce((n, a) => n + Object.keys(期望[a]).length, 0)).toBe(64);
   });
   for (const a of 动作们) {
     it(`${a}：11 个原状态逐格`, async () => {

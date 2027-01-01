@@ -37,6 +37,7 @@ import { 发货表, 原状态, 放行结论们, type 发货收, type 发货动�
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 读点前, 记点前 } from "@/packs/finance/lib/board/shipment-ready-before";
 import { 读发前, 写并记发前 } from "@/packs/finance/lib/board/shipment-ship-before";
+import { 签收写物流 } from "@/packs/finance/lib/board/shipment-sign-before";
 import { 放行后改收件, 撤回发货, 财务撤回放行, 取消发货 } from "@/packs/finance/lib/board/shipment-withdraw";
 import { 字, 时间, 规整, type 发货表单 } from "@/packs/finance/lib/board/shipment-form";
 
@@ -306,7 +307,7 @@ export async function 签收(me: 发货操作人, shipmentId: string, 现在: Da
     const 改好 = await 改单(tx, { 动作: "签收", id: 单.id, me, 条件: { returnedAt: null }, data: { signedById: me.id, signedAt: 现在 } });
     if (!改好.ok) return 改好;
     // 还有别的批没签收：项目不算签收完，等最后一批
-    if (!(await tx.entShipment.count({ where: { projectId: p.id, status: 走着, returnedAt: null } }))) await 改项目("财务", tx, p.id, { logisticsStatus: (await 已签收物流状态(tx)).现名 });
+    if (!(await tx.entShipment.count({ where: { projectId: p.id, status: 走着, returnedAt: null } }))) await 签收写物流(tx, me, p.id, 单.id, 现在, (await 已签收物流状态(tx)).现名);
     await 记日志(tx, me, p, "点了已签收");
     return { ok: true as const };
   });

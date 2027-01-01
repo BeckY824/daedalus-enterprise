@@ -7,6 +7,7 @@ import * as 库 from "@/packs/finance/lib/board/shipment-db";
 import { 接拒 } from "@/packs/finance/lib/board/write";
 import { 撤销备好 } from "@/packs/finance/lib/board/shipment-unready";
 import { 撤销已发货 } from "@/packs/finance/lib/board/shipment-unship";
+import { 撤销已签收 } from "@/packs/finance/lib/board/shipment-unsign";
 import { 客户退回 } from "@/packs/finance/lib/board/shipment-return";
 import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 
@@ -34,6 +35,7 @@ export async function 取消发货动作(projectId: string, id: string, 原因: 
 export async function 请代办动作(projectId: string, id: string) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; if (包停了("财务")) return { ok: false as const, error: 停用话("财务") }; return 做(projectId, (me) => 库.请代办(me, id)); }
 export async function 填自提时间动作(projectId: string, id: string, x: { pickupAt: string; note?: string }) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; if (包停了("财务")) return { ok: false as const, error: 停用话("财务") }; return 做(projectId, (me) => 库.填自提时间(me, id, x)); }
 export async function 签收动作(projectId: string, id: string) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; if (包停了("财务")) return { ok: false as const, error: 停用话("财务") }; return 做(projectId, (me) => 库.签收(me, id)); }
+export async function 撤销已签收动作(projectId: string, id: string, 原因: string) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; if (包停了("财务")) return { ok: false as const, error: 停用话("财务") }; return 做(projectId, (me) => 撤销已签收(me, id, 原因)); }
 /** 原因给 null = 去掉记错的那一笔 */
 export async function 客户退回动作(projectId: string, id: string, 原因: string | null) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; if (包停了("财务")) return { ok: false as const, error: 停用话("财务") }; return 做(projectId, (me) => 客户退回(me, id, 原因)); }
 export async function 货已备好动作(id: string, version: string) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; if (包停了("财务")) return { ok: false as const, error: 停用话("财务") }; return 做(null, (me) => 库.货已备好(me, id, version), 岗位也认); }
