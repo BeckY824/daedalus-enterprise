@@ -26,7 +26,7 @@ import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 卡片刚记的能撤, 飞书撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 清暂存, 暂存根 } from "@/packs/feishu/lib/feishu-attach";
 import { 未计入判, 没读出未计入话, 现状算有效, 重算未计入话 } from "@/packs/feishu/lib/feishu-short-raw";
-import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
+import { AI看意思提示, 短沟通话, 超时短沟通话, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { 记原有 } from "@/packs/feishu/lib/feishu-late-resched";
 
 const prisma = 包库("飞书");
@@ -62,7 +62,8 @@ async function 页上现状算有效(入站id: string): Promise<boolean> {
 /** 提示条里「不计入有效沟通」那几句（短沟通话 去掉「已保存。」）去掉；其余提示不动 */
 function 去短沟通话(message: string): string {
   let 出 = message;
-  for (const v of Object.values(短沟通话)) {
+  // AI 看意思那两句（T-1384）：超时那句包含三态那句，先去长的
+  for (const v of [AI看意思提示.超时, AI看意思提示.三态, ...Object.values(短沟通话)]) {
     const 句 = v.replace(/^已保存。/u, "");
     出 = 出.split(`；${句}`).join("").split(句).join("");
   }

@@ -96,18 +96,22 @@ describe("短句保存后的提示", () => {
     expect(短沟通话of(r)).toBe(新话);
   });
 
-  it("开着、没送：没配 AI、占位词、凑字、同一客户连着第二条 → 旧话不变", async () => {
+  it("开着、没送：没配 AI、占位词、凑字 → 旧话不变", async () => {
     mocks.配置 = null;
     expect(短沟通话of(await 记(await 线索(false), "去考察了"))).toBe(短沟通话.太短);
     mocks.配置 = { model: "假模型" };
     expect(短沟通话of(await 记(await 线索(false), "已联系"))).toBe(短沟通话.占位词);
     expect(短沟通话of(await 记(await 线索(false), "哈哈哈哈哈哈哈哈哈哈哈哈"))).toBe(短沟通话.凑字);
+  });
+
+  it("开着、同一客户连着第二条短句：照样送 AI，出新话", async () => {
     const x = await 线索(false);
     const 一 = await 记(x, "去考察了");
     expect((await AI复核并重判(一.id, { 判官: async () => true })).结论).toBe("认真");
     vi.setSystemTime(new Date(现在.getTime() + 60_000));
     const 二 = await 记(x, "寄了样品");
-    expect(短沟通话of(二)).toBe(短沟通话.太短);
+    expect(二).toMatchObject({ 短沟通: "太短", AI复核中: true });
+    expect(短沟通话of(二)).toBe(新话);
   });
 
   it("开着、真送了 AI、超时计时中：新话加超时半句，不叫人补一条", async () => {
