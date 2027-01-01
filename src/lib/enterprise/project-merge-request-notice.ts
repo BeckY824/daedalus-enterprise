@@ -10,6 +10,7 @@
  * 做这件事的人自己不收；系统判的（到期扫、执行时拦下）谁 = null。链接都落到合并申请页的「项目合并」那一节（#xmerge），确认人在那里点确认 / 拒绝。
  * 提交以后调，从不抛：通知不能连累已经做成的确认 / 拒绝。
  */
+import { 附言尾 } from "./reject-reason";
 import type { PrismaClient } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
@@ -49,7 +50,7 @@ export async function 跨并通知(db: PrismaClient, requestId: string, 事: 跨
           `你是被并走项目负责人的${r.confirmerRole || "确认人"}。${北京时刻(r.expiresAt)} 前没处理，申请失效；等确认期间两个项目的验证计时都暂停。`, "发起");
         return;
       case "确认":
-        await 发([r.byUserId, ...别的确认人], `${谁?.name ?? "确认人"}确认了跨负责人合并：${两个}`, `已并，被并走的项目结束为重复线索，不退还已占线索名额；${项目合并撤回天数} 天内可撤回。`, "结束");
+        await 发([r.byUserId, ...别的确认人], `${谁?.name ?? "确认人"}确认了跨负责人合并：${两个}`, `已并，被并走的项目结束为重复线索，不退还已占线索名额；${项目合并撤回天数} 天内可撤回。${附言尾(一句)}`, "结束");
         return;
       case "拒绝":
         await 发([r.byUserId, ...别的确认人], `${谁?.name ?? "确认人"}拒绝了跨负责人合并申请：${两个}`, `${一句 ? `原因：${一句}` : "没写原因"}。两个项目的验证计时重新起算`, "结束");

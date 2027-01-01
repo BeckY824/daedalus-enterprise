@@ -9,7 +9,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
-import { defaultClient as raw } from "@/lib/prisma";
+import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -17,6 +17,9 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 字典of } from "@/lib/project/nodes";
 import { 发起划转 } from "@/lib/enterprise/legacy-transfer";
 import { 批准划转申请 } from "@/app/(app)/projects/legacy-actions";
+
+import { 发起跨负责人并 } from "@/lib/enterprise/project-merge-request";
+import { 处理跨并 } from "@/app/(app)/customers/merge-actions";
 
 type 人 = typeof 罐.user;
 let 总管: 人, 上级: 人, 乙: 人, 丙: 人;
@@ -44,7 +47,7 @@ beforeEach(async () => {
   乙 = await 造人("yi", "销售乙", "SALES", "sales", 上级.id);
   丙 = await 造人("bing", "销售丙", "SALES", "sales", 上级.id);
 });
-afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); });
 
 describe("历史划转", () => {
   const 造申请 = async () => {
@@ -73,5 +76,38 @@ describe("历史划转", () => {
     expect(await 批(id, "  ")).toEqual({ ok: true });
     expect(await 记录("legacy-transfer-approve")).not.toHaveProperty("附言");
     expect((await 最新通知(乙.id, "划转审核"))!.body).toBe("上级某 批准了，项目已划到新的进程。");
+  });
+});
+
+describe("项目合并", () => {
+  const 造申请 = async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T0);
+    const c = await raw.customer.create({ data: { name: "并单客户", phone: "", salesOwnerId: 乙.id } });
+    const 项目 = (name: string, ownerId: string) => raw.project.create({ data: { name, customerId: c.id, ownerId, creatorId: ownerId, bizLine: "内贸" } });
+    const 留 = await 项目("留下项目", 乙.id), 并 = await 项目("并走项目", 丙.id);
+    const r = await 以(乙, () => 发起跨负责人并(prisma, 留.id, 并.id, 乙, { 现在: T0 }));
+    if (!r.ok || r.方式 !== "申请") throw new Error("应该是申请");
+    return r.requestId;
+  };
+  const 批 = (id: string, 附言?: string, u = 上级) => 以(u, () => 处理跨并(id, "确认", undefined, 附言));
+  const 合并记录 = async () => JSON.parse((await raw.auditLog.findFirstOrThrow({ where: { action: "merge", detail: { contains: "跨负责人" } } })).detail ?? "{}");
+  const 状态 = async (id: string) => (await raw.entProjectMergeRequest.findUniqueOrThrow({ where: { id } })).status;
+
+  it("合并：附一句，进操作记录和给发起人的通知末尾，号码打码", async () => {
+    expect(await 批(await 造申请(), `同意 ${号}`)).toMatchObject({ ok: true });
+    expect(await 合并记录()).toMatchObject({ 附言: `同意 ${号}` });
+    const body = (await 最新通知(乙.id, "跨负责人合并"))!.body;
+    expect(body).toContain(" 附言：同意 ");
+    expect(body).not.toContain(号);
+  });
+  it("合并：超过 100 字拒、状态不变；没权限的人先报权限；不写照旧", async () => {
+    const id = await 造申请();
+    expect(await 批(id, 长话)).toEqual({ ok: false, error: "附的话最多 100 字" });
+    expect(await 批(id, 长话, 乙)).toEqual({ ok: false, error: "你不是这张申请的确认人" });
+    expect(await 状态(id)).toBe("待确认");
+    expect(await 批(id)).toMatchObject({ ok: true });
+    expect(await 合并记录()).not.toHaveProperty("附言");
+    expect((await 最新通知(乙.id, "跨负责人合并"))!.body).not.toContain("附言");
   });
 });
