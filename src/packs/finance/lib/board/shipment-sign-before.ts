@@ -15,8 +15,11 @@ export async function 签收写物流(tx: 事务, me: { id: string; name: string
   if (原 !== 写) await 记签前(tx, me, projectId, { 单号, 签于: 签于.getTime(), 原, 写 });
 }
 
-export const 记签前 = (tx: 事务, me: { id: string; name: string }, projectId: string, x: 签前) =>
-  记操作("财务", tx, { userId: me.id, userName: me.name, action: 记号, entity: "Project", entityId: projectId, summary: "记下点「已签收」之前的物流状态", detail: JSON.stringify(x) });
+/** 同一次签收可以记好几条（撤了又补记）：第几条在这里统一数，不然新记的会跟用掉的那条同号、一写下就算用过 */
+export async function 记签前(tx: 事务, me: { id: string; name: string }, projectId: string, x: Omit<签前, "次">) {
+  const 次 = (await 签前们(tx, projectId)).filter((r) => r.单号 === x.单号 && r.签于 === x.签于).length;
+  return 记操作("财务", tx, { userId: me.id, userName: me.name, action: 记号, entity: "Project", entityId: projectId, summary: "记下点「已签收」之前的物流状态", detail: JSON.stringify({ ...x, 次 }) });
+}
 
 /** 新的在前 */
 export async function 签前们(tx: 事务, projectId: string): Promise<签前[]> {
@@ -60,5 +63,5 @@ export async function 补签前(tx: 事务, me: { id: string; name: string }, pr
   const 这次 = (rs: readonly 签前[]) => rs.filter((r) => r.单号 === 号.单号 && r.签于 === 号.签于), 记过 = 这次(全);
   if (这次(await 没用过的(tx, projectId, 全)).length) return;
   const 真 = 记过.find((r) => !r.猜);
-  await 记签前(tx, me, projectId, { ...号, 次: 记过.length, ...x, ...(真 ? { 原: 真.原 } : { 猜: true as const }) });
+  await 记签前(tx, me, projectId, { ...号, ...x, ...(真 ? { 原: 真.原 } : { 猜: true as const }) });
 }
