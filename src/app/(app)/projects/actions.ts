@@ -86,7 +86,7 @@ import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
-import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 入组申请结果通知, 邀请被拒通知, 邀请接受附言通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
+import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 入组申请结果通知, 邀请被拒通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 超时回收日, 超时起点, 节点超时天数, 计时起点, 记沟通要下一步时间 } from "@/lib/project/timeout";
@@ -1326,11 +1326,9 @@ export async function 回项目邀请(memberId: string, 同意: boolean, 理由?
     const r = await 回邀请(me, memberId, 同意 === true, 理由, 附言);
     if (r.ok && r.projectId) {
       await 邀请办结(r.projectId, me.id);
-      const 原因 = 同意 === true ? "" : 通知文字打码(String(理由 ?? "").trim());
-      const 附 = 同意 === true ? 通知文字打码(String(附言 ?? "").trim()) : "";
+      const 原因 = 同意 === true ? "" : 通知文字打码(String(理由 ?? "").trim()), 附 = 同意 === true ? 通知文字打码(String(附言 ?? "").trim()) : "";
       await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "同意加入" : "拒绝加入"}${await 组员说法(r.projectId, me.id)}${原因 ? `；理由：${原因}` : ""}`, ...(原因 ? { detail: { 原因 } } : 附 ? { detail: { 附言: 附 } } : {}) });
-      if (原因) await 邀请被拒通知(me, memberId, 原因);
-      if (附) await 邀请接受附言通知(me, memberId, 附);
+      if (原因 || 附) await 邀请被拒通知(me, memberId, 原因 || 附, !!附);
       刷新项目(r.projectId);
     }
     // 同意了：给项目页会跳去的地址（加入以后现算，跳转优化 PR-A：打开项目不经过 /projects/<id> 的重定向那段空白）
@@ -1364,8 +1362,7 @@ export async function 批项目入组申请(memberId: string, 同意: boolean, �
     const r = await 批入组申请(me, memberId, 同意 === true, 理由, 附言);
     if (r.ok && r.projectId && r.申请人 && r.申请于) {
       await 入组办结(r.projectId, r.申请人);
-      const 原因 = 同意 === true ? "" : 通知文字打码(String(理由 ?? "").trim());
-      const 附 = 同意 === true ? 通知文字打码(String(附言 ?? "").trim()) : "";
+      const 原因 = 同意 === true ? "" : 通知文字打码(String(理由 ?? "").trim()), 附 = 同意 === true ? 通知文字打码(String(附言 ?? "").trim()) : "";
       await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "批准" : "拒绝"}${await 组员说法(r.projectId, r.申请人)}加入${原因 ? `；理由：${原因}` : ""}`, ...(原因 ? { detail: { 原因 } } : 附 ? { detail: { 附言: 附 } } : {}) });
       await 入组申请结果通知(r.projectId, r.申请人, r.项目名 ?? "", 同意 === true, r.申请于, 原因 || 附);
       刷新项目(r.projectId);

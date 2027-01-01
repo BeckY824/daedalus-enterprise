@@ -531,8 +531,8 @@ export async function 邀请通知(me: 人, projectId: string, userId: string): 
   });
 }
 
-/** 邀请被拒：带理由告诉邀请人；系统发的邀请（没有邀请人）告诉项目负责人 */
-export async function 邀请被拒通知(me: 人, memberId: string, 理由: string): Promise<void> {
+/** 邀请被拒带理由、接受时附了一句（接受 = true）带附言告诉邀请人；系统发的邀请（没有邀请人）告诉项目负责人 */
+export async function 邀请被拒通知(me: 人, memberId: string, 理由: string, 接受 = false): Promise<void> {
   await 稳("邀请被拒通知", async () => {
     const m = await 看全部(() => prisma.projectMember.findUnique({ where: { id: memberId }, select: { invitedById: true, projectId: true, project: { select: { name: true, ownerId: true } } } }));
     if (!m) return;
@@ -540,27 +540,10 @@ export async function 邀请被拒通知(me: 人, memberId: string, 理由: stri
     if (收 === me.id) return;
     await notify([收], {
       kind: "项目邀请",
-      title: `${me.name} 没接受加入项目「${m.project.name}」的邀请`,
-      body: `理由：${理由}`,
+      title: `${me.name} ${接受 ? "接受了" : "没接受"}加入项目「${m.project.name}」的邀请`,
+      body: 接受 ? 附言尾(理由).trim() : `理由：${理由}`,
       link: `/projects/${m.projectId}`,
-      key: `invite-r:${m.projectId}:${me.id}:${分钟()}`,
-    });
-  });
-}
-
-/** 接受邀请时附了一句才告诉邀请人（没写不发）；系统发的邀请告诉项目负责人 */
-export async function 邀请接受附言通知(me: 人, memberId: string, 附言: string): Promise<void> {
-  await 稳("邀请接受附言通知", async () => {
-    const m = await 看全部(() => prisma.projectMember.findUnique({ where: { id: memberId }, select: { invitedById: true, projectId: true, project: { select: { name: true, ownerId: true } } } }));
-    if (!m) return;
-    const 收 = m.invitedById ?? m.project.ownerId;
-    if (收 === me.id) return;
-    await notify([收], {
-      kind: "项目邀请",
-      title: `${me.name} 接受了加入项目「${m.project.name}」的邀请`,
-      body: 附言尾(附言).trim(),
-      link: `/projects/${m.projectId}`,
-      key: `invite-a:${m.projectId}:${me.id}:${分钟()}`,
+      key: `invite-${接受 ? "a" : "r"}:${m.projectId}:${me.id}:${分钟()}`,
     });
   });
 }
