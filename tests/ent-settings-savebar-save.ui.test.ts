@@ -195,6 +195,23 @@ it("业务简介带回上次没存的草稿：浮条在、能存", () => 走("�
   await page.waitForFunction(() => (window as unknown as { __calls?: [string, { brief?: string }[]][] }).__calls?.some((c) => c[0] === "saveBusinessSettings" && c[1][0].brief === "编的简介，还没存"));
 }), 60_000);
 
+it("业务简介存成后接着打字：后打的字留草稿，重开能带回（T-1897）", () => 走("简介", async (page) => {
+  const 框 = page.locator('[data-set-id="business.intro"]');
+  const 草稿里有 = (字: string) => page.evaluate((x) => Object.values(localStorage).some((v) => v.includes(x)), 字);
+  await 框.fill("编的简介，先存一版");
+  await page.waitForFunction(() => Object.values(localStorage).some((v) => v.includes("先存一版")));
+  await 点保存(page);
+  await 条(page).waitFor({ state: "detached" });
+  await page.getByText("已暂存草稿").waitFor({ state: "detached" });
+  expect(await 草稿里有("先存一版")).toBe(false); // 没再打字就没有草稿
+  await 框.fill("编的简介，存完又补一句");
+  await page.getByText("已暂存草稿").waitFor();
+  expect(await 草稿里有("又补一句")).toBe(true);
+  await page.evaluate(() => (window as unknown as { __重开: () => void }).__重开());
+  await page.getByText("已带回", { exact: false }).waitFor();
+  expect(await 框.inputValue()).toBe("编的简介，存完又补一句");
+}), 60_000);
+
 it("飞书连接「测试并保存」存成后，不再算没存", () => 走("飞书", async (page) => {
   await page.getByLabel("多维表格链接").fill("https://example.test/base/abc");
   await 条(page).getByText("有 1 处要在卡上单独保存").waitFor();
