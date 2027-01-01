@@ -3505,6 +3505,23 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
     #402 实操：头一行字多时时间和 ⋮ 不折到第二行。11-25（方案-售后回访 第五节）起左边那段也不折：全站一行 + 省略号 + 悬停，
     放不下先省方式（再省发起、谁，最后提醒标），售后回访、阶段两块标不缩；手机（≤767）售后回访标排最前。390 / 768 / 1024 / 1199 / 1200 / 1240 / 1280 / 1440 / 1536 都不横滚（横滚 / 溢出类扫全宽）
   */
+  it.each([390, 1280])("沟通条目头一行 %ipx：售后回访、阶段、提醒三个标都在时提醒标完整；手机落到第二行，电脑仍一行", async (w) => {
+    const 条 = { id: "f3", type: "PHONE", method: "企业微信视频会议加屏幕共享演示", initiator: "客户主动发起联系", content: "跟进", occurredAt: new Date(1_791_000_000_000).toISOString(), who: "冯某某某", node: "交付结清", code: "FUL0001", 版本: "v", 售后回访: true, 提醒: { 级别: "拿捏", 文字: "下一步 11-24" } };
+    const { page, errors } = await 覆盖(w, { followUps: [条] }, 1_796_000_000_000);
+    try {
+      const 量 = await page.locator("#follow-f3 .proj-fu-l").evaluate((l) => {
+        const 盒 = (s: string) => l.querySelector(s)!.getBoundingClientRect();
+        const 标 = l.querySelector(".proj-fu-rem")!;
+        const r = 标.getBoundingClientRect();
+        return { 完整: 标.scrollWidth <= 标.clientWidth + 1 && r.right <= l.getBoundingClientRect().right + 1, 下一行: [".proj-fu-who", ".proj-fu-way", ".proj-fu-stage"].map((s) => r.top >= 盒(s).bottom - 1), 首行差: Math.abs(盒(".proj-fu-who").top - 盒(".proj-fu-way").top) };
+      });
+      expect(量.完整, "提醒标完整").toBe(true);
+      expect(量.下一行).toEqual(Array(3).fill(w === 390));
+      expect(量.首行差).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
   // 跨年：日期写全年份、宽约 50，标照样完整（T-1294）
   it.each([[390, false], [390, true], [768, false], [768, true], [1024, false], [1199, false], [1200, false], [1240, false], [1280, false], [1280, true], [1440, false], [1536, false]] as const)("沟通条目头一行 %ipx（跨年 %s）：带售后回访 + 发起 + 阶段（或提醒）字多也只占一行，放不下的「…」、悬停看全；标都完整，时间和 ⋮ 在这一行右边", async (w, 跨年) => {
     const 长方式 = "企业微信视频会议加屏幕共享演示";

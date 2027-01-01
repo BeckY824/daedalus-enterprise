@@ -293,6 +293,11 @@ button.proj-miss-chip { color: var(--act); cursor: pointer; }
   .proj-fu-l > .proj-fu-dot { margin-inline: -1px; }
   .proj-fu-l > .proj-fu-i { order: -2; }
   .proj-fu-l > .proj-fu-as { order: -1; }
+  /* 售后回访、阶段、提醒三个标都在：一行摆不下，提醒标单独落第二行（::after 当换行符）；前三格从小底宽长到内容宽，「方式」不先换行 */
+  .proj-fu-l:has(> .proj-fu-as):has(> .proj-fu-stage):has(> .proj-fu-rem) { flex-wrap: wrap; row-gap: 0; }
+  .proj-fu-l:has(> .proj-fu-as):has(> .proj-fu-stage):has(> .proj-fu-rem)::after { content: ""; order: 1; flex: 0 0 100%; }
+  .proj-fu-l:has(> .proj-fu-as):has(> .proj-fu-stage):has(> .proj-fu-rem) > :is(.proj-fu-who, .proj-fu-way, .proj-fu-ini) { flex: 1 1 2.2em; max-width: max-content; }
+  .proj-fu-l:has(> .proj-fu-as):has(> .proj-fu-stage):has(> .proj-fu-rem) > .proj-fu-rem { order: 2; max-width: 100%; }
 }
 .proj-fu-i { display: inline-flex; flex: none; font-size: var(--fs-body); }
 .proj-fu-who { color: var(--ink-soft); font-weight: var(--fw-strong); }
