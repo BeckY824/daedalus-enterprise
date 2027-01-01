@@ -59,7 +59,7 @@ import { 字段权限of } from "@/lib/biz-core/field-perm";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
 import { 项目金额遮 } from "@/lib/project/amount-mask"; import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
-import { 抹联系方式 } from "@/lib/biz-core/scrub-contact";
+import { 抹联系方式, 半角影子, 日期核 } from "@/lib/biz-core/scrub-contact";
 
 export type 战前速览 = {
   一句话现状: string;
