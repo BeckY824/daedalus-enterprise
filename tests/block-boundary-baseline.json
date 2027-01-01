@@ -1,24 +1,12 @@
 {
-  "app/(根) ↔ app/customers": 1,
-  "app/customers ↔ app/follow-ups": 1,
-  "app/customers ↔ app/projects": 10,
-  "app/customers ↔ components": 2,
+  "app/customers ↔ components": 1,
   "app/dashboard ↔ app/projects": 2,
   "app/dashboard ↔ components": 4,
   "app/leads ↔ app/projects": 3,
   "app/projects ↔ app/settings": 2,
   "app/projects ↔ components": 2,
-  "components ↔ lib/(根)": 3,
-  "components ↔ lib/enterprise": 2,
-  "components ↔ lib/flows": 1,
   "lib/(根) ↔ lib/biz-core": 15,
   "lib/(根) ↔ lib/enterprise": 4,
   "lib/(根) ↔ lib/project-core": 4,
-  "lib/(根) ↔ lib/telemetry": 3,
-  "lib/agent ↔ lib/enterprise": 2,
-  "lib/agent ↔ lib/project": 2,
-  "lib/agent ↔ lib/project-core": 1,
-  "lib/card-scan ↔ lib/enterprise": 1,
-  "lib/enterprise ↔ lib/enterprise-import": 5,
-  "lib/enterprise-import ↔ lib/import": 3
+  "lib/card-scan ↔ lib/enterprise": 1
 }
