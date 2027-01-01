@@ -9,7 +9,7 @@
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 存指定人 } from "@/lib/enterprise/finance-people"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
+import { 存指定人, 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 标记名单, 存标记 } from "./org-marks";
 import { 指定人岗位们, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
@@ -621,8 +621,10 @@ export async function 设指定人(岗位: 指定人岗位, ids: unknown, 看到
   if (!财务板块开着()) return { ok: false, error: "财务板块没开，名单改不了" }; // 非企业版恒关
   const me = await requireUser();
   const 是名单 = (xs: unknown): xs is string[] => Array.isArray(xs) && xs.every((x) => typeof x === "string"); if (!指定人岗位们.includes(岗位) || !是名单(ids) || (看到的 !== undefined && !是名单(看到的))) return { ok: false, error: "名单格式不对，刷新再试" };
-  const r = await 存指定人(me, await 权限组织(), 岗位, ids, 看到的);
+  const org = await 权限组织(), 前 = 指定人们("财务", org);
+  const r = await 存指定人(me, org, 岗位, ids, 看到的);
   if (r.ok) 改完了();
+  if (r.ok && 岗位 === "财务") await 服务端零散口.财务换人(前);
   return r;
 }
 

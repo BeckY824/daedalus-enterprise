@@ -22,19 +22,26 @@ const prisma = 包库("财务");
 const 能办的 = (org: 组织 | null, 除: string | null) => 指定人们("财务", org).filter((id) => id !== 除 && 能办("财务", { id, role: "" }, org));
 const 链 = (类: string, id: string) => `/invoicing?tab=${encodeURIComponent("待办")}&todo=${encodeURIComponent(`${类}:${id}`)}`;
 
+/** 换财务时超过 20 笔合成的那一条（finance-swap.ts）；没有待确认的了就标已读 */
+export const 积压键 = "pay-backlog:";
+async function 清积压(): Promise<void> {
+  const n = await 看全部(async () => (await prisma.entProjectPayment.count({ where: { confirmedAt: null, project: { pooledAt: null } } })) + (await prisma.entPlatformReceipt.count({ where: { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } } })));
+  if (!n) await 标这些已读({ 键: [积压键] });
+}
+
 /** 回款记上 / 确认之后调（事务外）：没确认 = 发；确认了 = 标已读。从不抛 */
-export async function 到账待办(byId: string, paymentId: string, 现在: Date = new Date()): Promise<void> {
+export async function 到账待办(byId: string, paymentId: string, 现在: Date = new Date(), 只给?: readonly string[]): Promise<void> {
   if (!财务板块开着()) return;
   try {
     const r = await 看全部(() => prisma.entProjectPayment.findUnique({ where: { id: paymentId }, select: { projectId: true, confirmedAt: true, createdAt: true, project: { select: { name: true, pooledAt: true } } } }));
     if (!r) return;
     const key = `pay-confirm:${paymentId}`;
-    if (r.confirmedAt) return void (await 标这些已读({ 键: [key] }));
+    if (r.confirmedAt) { await 标这些已读({ 键: [key] }); return await 清积压(); }
     const 打开 = await 启用时间();
     if (!凭证开着() || !打开 || r.createdAt < 打开 || r.project.pooledAt) return;
     const org = await 读组织();
     const 收 = await 财务收件(org, 能办的(org, byId), r.projectId, 现在);
-    await notify(收, { kind: "财务待办", title: `项目「${r.project.name}」有一笔到账等确认`, link: 链("到账", paymentId), key, 不推飞书: true });
+    await notify(只给 ? 收.filter((id) => 只给.includes(id)) : 收, { kind: "财务待办", title: `项目「${r.project.name}」有一笔到账等确认`, link: 链("到账", paymentId), key, 不推飞书: true });
   } catch (e) {
     console.warn("[到账待办] 没做成：", e);
   }
@@ -86,15 +93,15 @@ export async function 结算对一下(projectId: string): Promise<void> {
 }
 
 /** 平台批款登记 / 确认 / 作废之后调（事务外）：还等确认 = 发；办了或作废 = 标已读。从不抛 */
-export async function 平台到账待办(byId: string, receiptId: string): Promise<void> {
+export async function 平台到账待办(byId: string, receiptId: string, 只给?: readonly string[]): Promise<void> {
   if (!财务板块开着()) return;
   try {
     const r = await 看全部(() => prisma.entPlatformReceipt.findUnique({ where: { id: receiptId }, select: { confirmedAt: true, voidedAt: true, settle: { select: { platform: true, batchNo: true, voidedAt: true } } } }));
     if (!r) return;
     const key = `plat-pay:${receiptId}`;
-    if (r.confirmedAt || r.voidedAt || r.settle.voidedAt) return void (await 标这些已读({ 键: [key] }));
+    if (r.confirmedAt || r.voidedAt || r.settle.voidedAt) { await 标这些已读({ 键: [key] }); return await 清积压(); }
     // 批款没有单个项目：能办财务的都看得到（同待办页的平台批款行）
-    await notify(能办的(await 读组织(), byId), { kind: "财务待办", title: `平台批次「${[r.settle.platform, r.settle.batchNo].filter(Boolean).join(" ")}」有一笔到账等确认`, link: 链("到账", receiptId), key, 不推飞书: true });
+    await notify(能办的(await 读组织(), byId).filter((id) => !只给 || 只给.includes(id)), { kind: "财务待办", title: `平台批次「${[r.settle.platform, r.settle.batchNo].filter(Boolean).join(" ")}」有一笔到账等确认`, link: 链("到账", receiptId), key, 不推飞书: true });
   } catch (e) {
     console.warn("[平台到账待办] 没做成：", e);
   }

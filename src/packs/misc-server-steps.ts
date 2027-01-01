@@ -4,12 +4,15 @@ import { 飞书登录凭据 } from "@/packs/feishu/lib/feishu-login";
 import { 飞书推送开着, 推送凭据 } from "@/packs/feishu/lib/feishu-push";
 import { 写入记号, 记入站编号 } from "@/packs/feishu/lib/feishu-write-mark";
 import { 卡键of } from "@/packs/feishu/lib/feishu-card-key";
+import { 财务换人补到账 } from "@/packs/finance/lib/board/finance-swap";
 import type { 包名 } from "@/lib/pack-slots";
 
 export type { 飞书登录失败 } from "@/packs/feishu/lib/feishu-login";
 
 export function 服务端零散口of(装: (包: 包名) => boolean = 装着) {
   return {
+    /** 财务换人（改名单、停用）之后补到账提醒（T-1741） */
+    财务换人: async (前: readonly string[]) => { if (装("财务")) await 财务换人补到账(前); },
     /** 没装飞书 = 没接飞书登录，照旧谁都能用密码登 */
     飞书登录凭据: async () => (装("飞书") ? 飞书登录凭据() : null),
     飞书推送开着: async () => (装("飞书") ? 飞书推送开着() : false),
