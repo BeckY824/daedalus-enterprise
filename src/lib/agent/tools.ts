@@ -1170,11 +1170,7 @@ export const TOOLS: Tool[] = [
       const q = str(args.keyword, 30);
       if (!q) return { summary: "没给关键词", data: { error: "keyword 必填" } };
       const days = typeof args.days === "number" && args.days > 0 ? Math.min(args.days, 365) : null;
-      /*
-        同义词一起搜。库里写的是「费用」而人问的是「预算」——这一步不做的话，
-        工具如实回「0 条」，模型只能停下来问人「要不要换个词再搜一遍」，
-        而那次来回本来可以不发生（见 lib/agent/synonyms.ts）。
-      */
+      // 同义词一起搜：库里写「费用」而人问「预算」时，不搜就回 0 条，还要人换个词再问（见 synonyms.ts）
       const 企 = 找话按企业(), 词们 = 扩同义词(q, 企);
       const 底: Prisma.FollowUpWhereInput = {
         // 公海客户身上的沟通不跨人搜出来（P-看-03：公海只在公海页签；要看去公海页点那一位）
