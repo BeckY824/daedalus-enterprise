@@ -7,14 +7,14 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { 只读上下文, 只能看的格上下文, 资料改挡上下文 } from "./read-only";
 import { 是空值, 有值, 空值符 } from "@/lib/empty-value";
 import { useRouter } from "next/navigation";
-import { AutoComplete, Input, Select } from "antd";
+import { AutoComplete, Button, Input, Select } from "antd";
 import { EditOutlined } from "@/components/icons";
 import { dayjs } from "@/lib/utils";
 import { patchCustomer, type PatchableKey } from "../actions";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 带走说法 } from "@/lib/carry-over";
 import { useTransferConfirm } from "../useTransferConfirm";
-import Shortcut from "@/components/Shortcut";
+import Shortcut, { useModifierKey } from "@/components/Shortcut";
 import { 释义下拉 } from "@/components/DictNote";
 import { 不填项, 去不填 } from "@/lib/enterprise/dict-kinds";
 import { useFormDraft } from "@/components/FormDraft";
@@ -104,12 +104,14 @@ export default function InlineField({
   const 最新 = useRef<string>(value ?? "");
   /*
     备注（T-1740）：打开那一刻看到的，跟着存给服务端比。别人刚改过就不写，框不关、字不清、带上现在的内容；
-    撞了以后没再改字的失焦不交（点一下别处不能把别人的盖掉），要照自己的存按 ⌘↵
+    撞了以后没再改字的失焦不交（点一下别处不能把别人的盖掉），要照自己的存按 ⌘↵ 或点「照我的存」。
+    撞过这件事跟着草稿走，离开再回来一样拦；等回包时框只读，免得接着打的字被收框丢掉
   */
   const 守 = field === "remark";
   const [看到, set看到] = useState("");
   const [开时, set开时] = useState(value);
-  const [撞, set撞] = useState<{ 话: string; 稿: string | null } | null>(null);
+  const [撞, set撞] = useState<{ 错: string; 现: string | null; 稿: string | null } | null>(null);
+  const 键 = useModifierKey();
   /*
     打字的两种格（text / textarea）留草稿（11-17，components/FormDraft.tsx）：没存上（发版后老页面、没权限……）、刷新了，
     再点开这一格带回打过的字。存上了 / Esc 放弃就删
@@ -119,12 +121,14 @@ export default function InlineField({
     键: 打字格 ? `客户:${customerId}:就地:${field}` : null,
     开: editing,
     // 备注连「看到」一起存进草稿：带回来时按当初看到的比；没存过的老草稿按现在的值算
-    值: 守 ? { v: draft, 看: 看到 as string | null } : { v: draft },
-    起始: 守 ? { v: 开时, 看: null } : undefined,
+    值: 守 ? { v: draft, 看: 看到 as string | null, 撞 } : { v: draft },
+    起始: 守 ? { v: 开时, 看: null, 撞: null } : undefined,
     算填过: 守 ? (改) => !!改.v?.trim() : undefined,
     带回: (x) => {
       if (typeof x.v === "string") setDraft(x.v);
-      if ("看" in x && typeof x.看 === "string") set看到(x.看);
+      // 看 是 null = 点了「清空」，回到打开时的样子
+      if ("看" in x) set看到(typeof x.看 === "string" ? x.看 : (开时 ?? ""));
+      if ("撞" in x) set撞(x.撞 ?? null);
     },
     紧凑: true,
   });
@@ -173,7 +177,7 @@ export default function InlineField({
     if (守 && !res.ok && "现" in res && !放弃了.current) {
       set待显(null);
       set看到(res.现 ?? "");
-      set撞({ 话: `${res.error}。现在是：「${res.现 || "（空）"}」。你写的还在框里，改好按 ⌘↵ 存`, 稿: next });
+      set撞({ 错: res.error, 现: res.现, 稿: next });
       交过了.current = false;
       router.refresh();
       return;
@@ -328,6 +332,7 @@ export default function InlineField({
             {...common}
             autoSize={{ minRows: 2, maxRows: 8 }}
             value={draft ?? ""}
+            readOnly={守 && saving}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={() => void commit(draft, true)}
             onKeyDown={(e) => {
@@ -338,8 +343,14 @@ export default function InlineField({
               }
             }}
           />
-          <div className="rec-field-hint"><Shortcut>⌘↵</Shortcut> 保存 · Esc 放弃</div>
-          {撞 && <div role="alert" className="cd-task-err rec-field-said">{撞.话}</div>}
+          <div className="rec-field-hint">{守 && saving ? "正在存…" : <><Shortcut>⌘↵</Shortcut> 保存 · Esc 放弃</>}</div>
+          {撞 && (
+            <>
+              <div role="alert" className="cd-task-err rec-field-said">{`${撞.错}。现在是：「${撞.现 || "（空）"}」。你写的还在框里，改好按 ${键}↵ 存`}</div>
+              {/* 按下时不让框失焦：手机上没有组合键，不改字也得存得上 */}
+              <Button size="small" disabled={saving} onMouseDown={(e) => e.preventDefault()} onClick={() => void commit(draft)}>照我的存</Button>
+            </>
+          )}
         </div>
       )}
       {kind === "text" && (
@@ -354,7 +365,7 @@ export default function InlineField({
           }}
         />
       )}
-      {稿.提示}
+      {!(守 && saving) && 稿.提示}
     </div>
   );
 }
