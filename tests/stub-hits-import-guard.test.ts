@@ -220,6 +220,15 @@ it("pluginData 里直接写的字面量、补全动作桩(…) 认得出缺名�
   expect(样("造()")).toMatchObject({ 缺名: [], 看不透: [expect.any(String)] });
 });
 
+it("注释里的 setup 不算一套插件", () => {
+  const 出 = 核用例(
+    path.join(__dirname, "x-ui.test.ts"),
+    `import { build } from "esbuild"; /* const c={setup(b){}}; */ // setup(b)
+    const a={setup(b){ stub(/^next\\/navigation$/, "export const 无关=1;"); }}; const 入 = 'import "@/packs/channels/ui/ChannelsView"; createRoot';`,
+  )!;
+  expect(出.缺名.join()).toMatch(/缺 .*useRouter/);
+});
+
 it("读源码做断言的路径不当入口，entryPoints 里的才算", () => {
   const 样 = (打包: string) =>
     核用例(path.join(__dirname, "x-ui.test.ts"), `import { build } from "esbuild"; stub(/^无$/, ""); ${打包}`)?.缺名 ?? null;
