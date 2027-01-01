@@ -17,7 +17,7 @@ import { 选的人删了 } from "@/lib/enterprise/follow-contact-gate";
 import { 客户卡转走话, 项目卡转走话, 撤销转走话, 签出卡负责 } from "@/lib/enterprise/own-project-follow";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of, 本套位置, 同名们 } from "@/lib/project-core/nodes";
-import { 改节点, type 推前 } from "@/lib/project/db";
+import { 改节点, 进程被改过话, type 推前 } from "@/lib/project/db";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 在潜客培育, 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
@@ -298,8 +298,9 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 属 = { 合同锁: !!属行 && 合同锁着((await 改写合同列([属行]))[0]), 自己负责: !!属行?.ownerId && 属行.ownerId === me.id, 负责人名: 属行?.ownerId && 属行.ownerId !== me.id ? (await prisma.user.findUnique({ where: { id: 属行.ownerId }, select: { name: true } }))?.name ?? null : null };
       // 顺带推的是同一大阶段里的一步：整张撤回时节点一起退（T-1670）。签约、首款、订单阶段里的节点不给撤
       const 推前 = "推前" in 结 ? 结.推前 : undefined;
-      const 能退节点 = 推前 && 推到.length === 1 && 属行 && 属行.phase === 推前.phase && 属行.node === 推到[0] && 属行.phase !== "订单" && !同名们(推到[0]).some((n) => n === "签订合同" || n === "首款支付")
-        ? { 推前, 推到: { phase: 属行.phase, node: 属行.node } } : null;
+      const 推记 = "推记" in 结 ? 结.推记 : undefined;
+      const 能退节点 = 推前 && 推记 && 推到.length === 1 && 属行 && 属行.phase === 推前.phase && 属行.node === 推到[0] && 属行.phase !== "订单" && !同名们(推到[0]).some((n) => n === "签订合同" || n === "首款支付")
+        ? { 推前, 推记, 推到: { phase: 属行.phase, node: 属行.node } } : null;
       const 撤销 = (推到.length || 推进) && !能退节点 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
       const 画像项 = 写入.map((w) => ({ 键: w.键, 名: 画像项名(w.键), 旧文: w.旧.join("、") || "—", 新文: w.新.join("、") || "—" }));
       return {
@@ -359,10 +360,10 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   let 写入: { 键: string; 旧: string[]; 新: string[] }[] = [];
   let 可撤: boolean | undefined;
   let 出卡负责: unknown;
-  let 节点: { 推前?: 推前; 推到?: { phase: string; node: string } } = {};
+  let 节点: { 推前?: 推前; 推记?: string; 推到?: { phase: string; node: string } } = {};
   try {
-    const d = JSON.parse(留.detail ?? "null") as { 画像?: { 项目?: string; 写入?: typeof 写入; 可撤?: boolean; 出卡负责?: unknown; 推前?: 推前; 推到?: { phase: string; node: string } } } | null;
-    节点 = { 推前: d?.画像?.推前, 推到: d?.画像?.推到 };
+    const d = JSON.parse(留.detail ?? "null") as { 画像?: { 项目?: string; 写入?: typeof 写入; 可撤?: boolean; 出卡负责?: unknown; 推前?: 推前; 推记?: string; 推到?: { phase: string; node: string } } } | null;
+    节点 = { 推前: d?.画像?.推前, 推记: d?.画像?.推记, 推到: d?.画像?.推到 };
     出卡负责 = d?.画像?.出卡负责;
     可撤 = d?.画像?.可撤;
     写入 = Array.isArray(d?.画像?.写入) ? d!.画像!.写入! : [];
@@ -408,13 +409,26 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   const 没退 = 改过.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键), ...(句(w.键) ? { 说明: 句(w.键) } : {}) }));
   // 留痕和改回去同一个事务（要么都有要么都没有）；留痕函数只管这一次调用（AsyncLocalStorage，并发的各带各的）
   // 当时顺带推了一步：整张撤回先退节点，退不了整次不动；逐项退回不动节点（T-1670）
-  const { 推前, 推到 } = 节点;
+  const { 推前, 推记, 推到 } = 节点;
   let 节点已退 = "";
-  if (!逐项 && 推前 && 推到) {
+  // 只退「那一次」推的：自动推那条之后又有节点变更就整次不动；撤回自己退过节点、画像没退成的，再点只补画像
+  const 退记备注 = "撤回补画像时退回";
+  const 推行 = !逐项 && 推记 ? await prisma.projectNodeLog.findFirst({ where: { id: 推记, projectId }, select: { at: true } }) : null;
+  const 之后 = { projectId, id: { not: 推记 }, at: { gte: 推行?.at } };
+  const 退过 = !!推行 && !!(await prisma.projectNodeLog.findFirst({ where: { ...之后, userId: me.id, fromNode: 推到?.node, toNode: 推前?.node, reason: { contains: 退记备注 } }, select: { id: true } }));
+  if (!逐项 && 推前 && 推记 && 推到 && !退过) {
     // 推之后别人新写了下一步就留着，没写才带回推之前那一份
     const 步 = await prisma.project.findUnique({ where: { id: projectId }, select: { nextStepText: true, nextStepAt: true } });
     const 恢复下一步 = 步?.nextStepText || 步?.nextStepAt ? { 文字: 步.nextStepText, 时间: 步.nextStepAt?.toISOString() ?? null } : { 文字: 推前.下一步文字, 时间: 推前.下一步时间 };
-    const 退 = await 改节点(me, projectId, { phase: 推前.phase, node: 推前.node }, undefined, { 期望在: 推到, 是撤销: true, 恢复下一步 });
+    const 退 = await 改节点(me, projectId, { phase: 推前.phase, node: 推前.node }, undefined, {
+      期望在: 推到, 是撤销: true, 恢复下一步, 留痕备注: 退记备注,
+      // 在改节点的同一个事务里核：人手退了又推回同一格，现在的节点看着一样，认节点变更记录
+      同事务: async (tx) => {
+        if (推行 && !(await tx.projectNodeLog.count({ where: 之后 }))) return null;
+        const 现在在 = await tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { phase: true, node: true, result: true } });
+        return { ok: false, error: 进程被改过话(现在在) };
+      },
+    });
     if (!退.ok) return { ok: false, error: 退.error };
     节点已退 = 推前.node;
   }

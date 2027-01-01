@@ -70,9 +70,9 @@ describe("顺带推进的那一步跟着撤回", () => {
   it("推了以后又有人动过节点：整次不动，给改节点那句原话", async () => {
     await 起();
     const r = await 确认();
-    expect(await 改节点(乙, 项目id, { phase: "商机", node: "成交推进" })).toMatchObject({ ok: true });
+    expect(await 改节点(乙, 项目id, { phase: "商机", node: "痛点挖掘" })).toMatchObject({ ok: true });
     expect(await 撤(号of(r))).toMatchObject({ ok: false, error: expect.stringContaining("项目进程已经被改过") });
-    expect(await 现()).toMatchObject({ node: "成交推进", budgetLevel: "预算充足", priceSense: "价格认可" });
+    expect(await 现()).toMatchObject({ node: "痛点挖掘", budgetLevel: "预算充足", priceSense: "价格认可" });
   });
 
   it("推了以后手退回去、又手推到同一格：整次不动，人推的那步不退", async () => {
