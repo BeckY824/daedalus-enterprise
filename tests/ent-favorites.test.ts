@@ -24,7 +24,7 @@ import { resetDb } from "./reset";
 import { setSetting, getSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
-import { 切换收藏, 切换项目收藏 } from "@/app/(app)/favorites";
+import { 切换收藏, 切换项目收藏 } from "@/actions/favorite-actions";
 import { 收藏了吗, 读项目收藏, 项目收藏键, 项目收藏了吗 } from "@/lib/enterprise/favorites";
 import { 放回公海 } from "@/lib/flows/release-to-pool";
 

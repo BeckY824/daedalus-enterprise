@@ -1,7 +1,7 @@
 "use client";
 
 import FavoriteStar, { 星标话 } from "@/components/FavoriteStar";
-import { 切换收藏 } from "../../favorites";
+import { 切换收藏 } from "@/actions/favorite-actions";
 
 /** 客户记录页名字旁边的星标 */
 export default function StarButton({ customerId, 初值 }: { customerId: string; 初值: boolean }) {

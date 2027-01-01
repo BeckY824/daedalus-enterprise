@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { 切换收藏 } from "@/app/(app)/favorites";
+import { 切换收藏 } from "@/actions/favorite-actions";
 import { 收藏了吗 } from "@/lib/enterprise/favorites";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));

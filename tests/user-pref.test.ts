@@ -30,7 +30,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等拦下留痕 } from "@/lib/biz-core/view-as";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
-import { 存我的偏好, 改我的常用筛选 } from "@/app/(app)/pref-actions";
+import { 存我的偏好, 改我的常用筛选 } from "@/actions/pref-actions";
 import { 读账号偏好, 首次带上 } from "@/lib/user-pref-db";
 import { 偏好键类, 偏好值上限, 账号键of, 验偏好, 读偏好文 } from "@/lib/user-pref";
 

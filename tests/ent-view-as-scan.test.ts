@@ -535,7 +535,7 @@ describe("视图票失效（过期、上线前签的没绑会话的旧票、退�
       await expect(prisma.customer.update({ where: { id: 物.客户 }, data: { remark: "以本人身份写" } })).rejects.toMatchObject({ code: "CRM_READONLY", message: "视角已失效，请刷新页面" });
       const { 新建对话 } = await import("@/actions/chat-threads");
       await expect(新建对话("x")).rejects.toMatchObject({ code: "CRM_READONLY" });
-      const { 切换收藏 } = await import("@/app/(app)/favorites");
+      const { 切换收藏 } = await import("@/actions/favorite-actions");
       expect(await 切换收藏(物.客户)).toEqual({ ok: false, error: "视角已失效，请刷新页面" });
       const { 视图外部拒 } = await import("@/lib/biz-core/view-as");
       expect(await 视图外部拒()).toEqual({ ok: false, error: "视角已失效，请刷新页面" });

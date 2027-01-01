@@ -43,7 +43,7 @@ import { 取全部客户ids } from "@/actions/customer-actions";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { 星前分页 } from "@/lib/enterprise/customer-star-list";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
-import { 切换收藏 } from "@/app/(app)/favorites";
+import { 切换收藏 } from "@/actions/favorite-actions";
 
 type 人 = typeof mocks.user;
 const 造人 = async (key: string, bizRole: string): Promise<人> => {

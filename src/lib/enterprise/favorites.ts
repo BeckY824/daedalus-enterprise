@@ -10,7 +10,7 @@ import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 项目链接们 } from "@/lib/biz-core/project-links"; import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 星的来处, 这几位里点亮的, 老收藏键, 已搬键 } from "@/lib/biz-core/favorites-read";
 
-/** 客户星标、项目收藏怎么存、怎么读（项目收藏在左栏；改动在 app/(app)/favorites.ts）。读的这一半不放在 "use server" 文件里：那里导出的每个函数都能被浏览器直接调，一个收 userId 的读函数放过去，就成了「传别人的 id 读别人的收藏」。 */
+/** 客户星标、项目收藏怎么存、怎么读（项目收藏在左栏；改动在 actions/favorite-actions.ts）。读的这一半不放在 "use server" 文件里：那里导出的每个函数都能被浏览器直接调，一个收 userId 的读函数放过去，就成了「传别人的 id 读别人的收藏」。 */
 export const 项目收藏键 = (userId: string) => `favorites-project:${userId}`;
 
 export type 收藏项 = { id: string; name: string };

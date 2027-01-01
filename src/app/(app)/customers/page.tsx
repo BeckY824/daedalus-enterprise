@@ -61,7 +61,7 @@ import { 我的组邀请 } from "@/lib/project/my-invites";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 客户页看板首屏条件 } from "@/lib/enterprise/customer-board-query";
-import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/biz-core/customer-star-filter"; import { 星前行, 带下一步, 带星, 缺时间要排前, 缺时间前行 } from "@/lib/enterprise/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "@/actions/project-actions";
+import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/biz-core/customer-star-filter"; import { 星前行, 带下一步, 带星, 缺时间要排前, 缺时间前行 } from "@/lib/enterprise/customer-star-list"; import { 切换收藏 } from "@/actions/favorite-actions"; import { 改项目下一步时间 } from "@/actions/project-actions";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 是部门市场无市场角色 } from "@/lib/biz-core/market-view-db"; import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
 import type { SessionUser } from "@/lib/auth";

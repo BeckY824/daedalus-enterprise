@@ -1,6 +1,6 @@
 /**
  * 跟账号走的界面偏好的读写（T-0289）。收 userId，所以不放在 "use server" 文件里（那里的导出浏览器能直接调）；
- * 写只有 app/(app)/pref-actions.ts 一处调，userId 取会话。
+ * 写只有 actions/pref-actions.ts 一处调，userId 取会话。
  */
 import { prisma } from "@/lib/prisma";
 import { 提交号前缀 } from "@/lib/submit-once";

@@ -51,7 +51,7 @@ import { 列表默认列Provider } from "@/lib/list-cols-client";
 import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
 import { UserPrefProvider } from "@/lib/user-pref-client";
 import { 读账号偏好 } from "@/lib/user-pref-db";
-import { 存我的偏好, 改我的常用筛选 } from "./pref-actions";
+import { 存我的偏好, 改我的常用筛选 } from "@/actions/pref-actions";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
 import { QuickNurtureProvider } from "@/components/QuickNurture";
 import { 一键建培育项目, 能一键建培育 } from "@/actions/customer-project-actions";

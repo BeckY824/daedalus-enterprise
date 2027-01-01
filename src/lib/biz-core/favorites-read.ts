@@ -19,7 +19,7 @@ export async function 星的来处(userId: string): Promise<string[] | null> {
   if (行.some((r) => r.key === 已搬键(userId))) return null;
   const 老 = 行.find((r) => r.key === 老收藏键(userId));
   if (!老) return null;
-  // 收藏是本人的偏好，只读角色也照搬（同点星，见 app/(app)/favorites.ts 存）
+  // 收藏是本人的偏好，只读角色也照搬（同点星，见 actions/favorite-actions.ts 存）
   if (await 试搬(userId)) return null;
   try {
     const ids: unknown = JSON.parse(老.value);
