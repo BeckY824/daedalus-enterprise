@@ -103,12 +103,13 @@ describe.each(入口们)("%s", (_, 记) => {
     expect((await 撤回画像卡(甲, { projectId: 项目, 号: r.已填!.号 })).ok).toBe(true);
     expect(await 预算()).toBeNull();
   });
-  it("同一条沟通重试：只填一次、最多推一格", async () => {
+  // T-0662 口径变了：企业版常规自动只填不代推，推进次数是 0
+  it("同一条沟通重试：只填一次、不代推", async () => {
     const n = await 记完(记);
     带号(n);
     await Promise.all([调(n), 调(n)]);
     await 调(n);
-    expect(mocks.推进调用).toBe(1);
+    expect(mocks.推进调用).toBe(0);
     expect(await prisma.auditLog.count({ where: { action: "ai_apply", summary: { startsWith: "AI 按沟通自动填入" } } })).toBe(1);
   });
   it("开关关着：不填不推", async () => {

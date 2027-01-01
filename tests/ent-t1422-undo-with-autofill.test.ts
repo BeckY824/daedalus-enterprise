@@ -112,9 +112,11 @@ describe("撤沟通连带退自动填入", () => {
     expect(r).toEqual({ ok: true });
     expect(await 撤了几次()).toBe(1);
   });
-  it("当时推进了节点：不退，说一句", async () => {
-    mocks.推到 = ["需求确认"];
+  // T-0662 口径变了：自动填不再代推；升级前带过推进的记录（可撤 false）还在库里，撤沟通时照旧不退
+  it("以前推进过节点的旧记录：不退，说一句", async () => {
     await 填();
+    const 行 = await prisma.auditLog.findFirstOrThrow({ where: { detail: { contains: '"可撤":true' } } });
+    await prisma.auditLog.update({ where: { id: 行.id }, data: { detail: 行.detail!.replace('"可撤":true', '"可撤":false') } });
     const r = await 撤沟通();
     expect(r.ok && r.另说).toBe("项目节点已推进，自动填的没退，要改去项目画像里改");
     expect((await 读()).budgetLevel).toBe("预算充足");
