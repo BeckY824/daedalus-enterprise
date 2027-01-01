@@ -86,7 +86,8 @@ export async function 备没联系上(x: 没联系上入参 & { userId: string; 
         话 = 判.顺延 ? undefined : 判.话;
         if (顺延) { 到 = 同一次[0]?.remindedAt ? 收.续 : 收.加; if (同一次[0]) { 约 = 同一次[0].callbackAt; 提醒于 = 同一次[0].remindedAt; } }
         const 传上了 = 同一次.length ? await 有凭据的(同一次.map((r) => r.followUpId), tx) : new Set<string>();
-        if (同一次.some((r) => r.remindedAt || 传上了.has(r.followUpId))) 顺延 = false;
+        const 算数 = new Set((await 算用掉的(同一次, 现在, tx)).map((r) => r.id)); // 沟通已删的不算数，计时仍挪到这条
+        if (同一次.some((r) => 算数.has(r.id) && (r.remindedAt || 传上了.has(r.followUpId)))) 顺延 = false;
         if (顺延 && 同一次.length) await 分段写(同一次.map((r) => r.id), (段) => tx.entNoReach.updateMany({ where: { id: { in: 段 } }, data: { deferred: false } }));
       }
       await tx.entNoReach.create({ data: { followUpId, projectId: x.projectId, ownerId: x.userId, callbackAt: 约, saidAt: 约, remindedAt: 提醒于, deferred: 顺延, createdAt: 现在 } });

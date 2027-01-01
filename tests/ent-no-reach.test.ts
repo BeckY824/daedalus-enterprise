@@ -649,6 +649,19 @@ describe("记沟通时勾「没联系上」", () => {
         钟("10:40");
         expect(await 记(路, a, { 凭据: "图片", content: "又打了一次还是没有人接听" })).toMatchObject({ ok: true, 多给到: 天("12:00").toISOString() });
       });
+      it("审三 第一条截图已传上，2 分钟后删了，3 分钟后再勾并传上：说到 12:00，11:30 不收走", async () => {
+        const a = await 起();
+        await 记(路, a);
+        const 附 = (followUpId: string) => prisma.attachment.create({ data: { followUpId, name: "截图.png", mime: "image/png", size: 1, sha256: "x", userId: 甲.id } });
+        const 头 = (await 行们())[0].followUpId;
+        await 附(头);
+        await prisma.followUp.update({ where: { id: 头 }, data: { deletedAt: 天("10:07") } });
+        钟("10:08");
+        expect(await 记(路, a, { 凭据: "图片", content: "又打了一次还是没有人接听" })).toMatchObject({ ok: true, 多给到: 天("12:00").toISOString() });
+        await 附((await 行们()).at(-1)!.followUpId);
+        for (const t of ["10:30", "11:00", "11:30"]) await 超时转扫一遍(天(t));
+        expect((await prisma.project.findUniqueOrThrow({ where: { id: a.id } })).ownerId).toBe(甲.id);
+      });
       for (const 凭 of ["附件", "录音"] as const) {
         it(`第一条有凭据（${凭}），过几分钟再勾：不给第二次`, async () => {
           const a = await 起();
