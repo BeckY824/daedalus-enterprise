@@ -66,7 +66,7 @@ export default function CreditList({ 取 }: { 取: () => Promise<归属名单结
                 <div>
                   {r.customerId ? <Link href={`/customers/${r.customerId}`}>{r.客户名}<LinkPending /></Link> : <span className="muted">你看不到这位客户</span>}
                   {r.customerId && <> · {r.项目名 ?? "—"}</>}
-                  {r.金额 && r.种类 === "渠道提成" && <> · <span className="nowrap">{合计文字(r.金额.map((x) => ({ 币种: x.币种, 合计: x.数 })))}</span></>}
+                  {!!r.金额?.length && r.种类 === "渠道提成" && <> · <span className="nowrap">{合计文字(r.金额.map((x) => ({ 币种: x.币种, 合计: x.数 })))}</span></>}
                 </div>
                 <div className="muted">
                   {r.种类} · {归谁(r)} · <span className="nowrap">{日(r)}</span> · {r.理由}

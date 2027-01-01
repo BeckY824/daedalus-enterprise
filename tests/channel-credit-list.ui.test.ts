@@ -49,10 +49,11 @@ it("四种都出；协助奖写待确认；金额只在渠道提成行，看不�
     行(3, { 种类: "协助奖", 要市场管理确认: true, 金额: null }),
     行(4, { 种类: "小额奖", customerId: null, 客户名: null, 项目名: null, 金额: null }),
     行(5, { 金额: null }),
+    行(6, { 金额: [] }),
   ] }]);
   await page.locator("[data-credit-row]").first().waitFor();
   const 字 = await page.locator("[data-credit-row]").allInnerTexts();
-  expect(字).toHaveLength(5);
+  expect(字).toHaveLength(6);
   expect(字[0]).toContain("1,200");
   expect(字[0]).toContain("2023-11-15");
   expect(字[1]).toContain("—");
@@ -60,6 +61,7 @@ it("四种都出；协助奖写待确认；金额只在渠道提成行，看不�
   expect(字[2]).toContain("待市场管理确认");
   expect(字[3]).toContain("你看不到这位客户");
   expect(字[4]).not.toContain("1,200");
+  expect(字[5]).not.toContain("¥"); // 没填成交金额：不写 0
   expect(await page.locator("[data-credit-row] a").first().getAttribute("href")).toBe("/customers/k1");
   expect(await page.locator("[data-credit-row]").nth(3).locator("a").count()).toBe(0);
   expect(errors).toEqual([]);
