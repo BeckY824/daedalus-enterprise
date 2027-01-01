@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 只读角色, 是总管理 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只读角色, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 平均冷却们, 平均接手人们, 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 公海分配候选 } from "@/lib/owners";
 import { 接手状况of } from "@/lib/enterprise/leave-manual-assign";
@@ -73,7 +73,7 @@ async function HandoverPage({ searchParams }: { searchParams?: Promise<{ focus?:
       三态开={项目模式 && 规则.三态.开}
       系统管理员={系统管理员}
       定位id={typeof 焦点 === "string" && 焦点 ? 焦点 : undefined}
-      下属={下属.filter((u) => u.id !== me.id && !是总管理({ id: u.id, role: "" }, org))}
+      下属={下属.filter((u) => u.id !== me.id && !是系统管理员({ id: u.id, role: "" }, org))}
     />
   );
 }

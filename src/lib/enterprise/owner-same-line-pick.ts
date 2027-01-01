@@ -10,7 +10,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
 import { 交接范围对象, type 交接范围 } from "./owner-same-line";
-import { 对象的线, 接手人的线, 没同线可选话, 分开转话, type 线名 } from "./owner-same-line-core";
+import { 对象的线, 接手人的线, 接手人对线, 真两边, 没同线可选话, 分开转话, type 线名 } from "./owner-same-line-core";
 
 export type 同线可选 = {
   /** 能接的人 id；null = 不筛 */
@@ -56,12 +56,12 @@ export async function 同线可选人(范围: { 客户?: readonly string[]; 项�
   return 按线列人(org, 数);
 }
 
-export type 人的线标 = 线名 | "两边都做" | null;
+export type 人的线标 = 线名 | "两边都做" | "没设" | null;
 export type 两线可选 = 同线可选 & { 线: Record<string, 人的线标> };
 
 /**
  * T-1752 跨线转让：两条线的人都列，各带自己的线；对象一批里两条线都有也照列、不给话。非企业版 = 不筛。
- * 组织里成员的线空着 = 两边都做（EntMember.line）；连业务角色都没设的人说不上做哪条线 = null。
+ * 两边都做认单独那一格（T-1755），线空着又没勾的是没设；连业务角色都没设的人说不上做哪条线 = null。
  */
 export async function 两线可选人(范围: { 客户?: readonly string[]; 项目?: readonly string[] }, 页面客户?: 页面客户型): Promise<两线可选> {
   const org = await 权限组织();
@@ -69,22 +69,25 @@ export async function 两线可选人(范围: { 客户?: readonly string[]; 项�
   const 数 = { 内贸: 0, 外贸: 0 };
   for (const l of (await 线们of(org, 范围, 页面客户)).values()) if (l) 数[l]++;
   const 线: Record<string, 人的线标> = {};
-  for (const [id, m] of org.成员) 线[id] = 接手人的线(org, id) ?? (m.角色们.length ? "两边都做" : null);
+  for (const [id, m] of org.成员) 线[id] = 真两边(org, id) ? "两边都做" : 接手人的线(org, id) ?? (m.角色们.length ? "没设" : null);
   return { 可选: [...org.成员.keys()], 线, 话: null, 各线数: 数 };
 }
 
 /** 纯：按各线个数算可选的人（拆出来给用例直接测） */
 export function 按线列人(org: Parameters<typeof 接手人的线>[0], 数: { 内贸: number; 外贸: number }): 同线可选 {
-  if (数.内贸 && 数.外贸) return { 可选: [], 话: 分开转话(数.内贸, 数.外贸), 各线数: 数 };
+  if (数.内贸 && 数.外贸) {
+    const 两边的 = [...org.成员.keys()].filter((id) => 真两边(org, id)); // 两条线混着一批只有他们接得了
+    return { 可选: 两边的, 话: 两边的.length ? null : 分开转话(数.内贸, 数.外贸), 各线数: 数 };
+  }
   const 线: 线名 | null = 数.内贸 ? "内贸" : 数.外贸 ? "外贸" : null;
   if (!线) return { ...不筛, 各线数: 数 };
   const 人们 = 接手线成员(org, 线);
   return { 可选: 人们, 话: 人们.length ? null : 没同线可选话(线), 各线数: 数 };
 }
 
-/** 这条线上的组织成员 id（接手人只能是同线的人） */
+/** 能接这条线的组织成员 id（同线的人，加上两边都做的人） */
 export function 接手线成员(org: Parameters<typeof 接手人的线>[0], 线: 线名): string[] {
-  return [...org.成员.keys()].filter((id) => 接手人的线(org, id) === 线);
+  return [...org.成员.keys()].filter((id) => 接手人对线(org, id, 线) === 线);
 }
 
 /** 改接手人下拉用：一笔交接真会换人的那批对象（和 交接跨线问题 同一份范围）里能接的人；点开「改接手人」时才取 */

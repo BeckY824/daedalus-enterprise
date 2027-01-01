@@ -194,7 +194,7 @@ describe("企业版项目组邀请（10-26）", () => {
     expect(await 回项目邀请(m.id, true)).toMatchObject({ ok: false });
     expect(await 读了(...键)).toEqual([false, false]);
     mocks.user = { ...mocks.user, id: 乙, role: "SALES" };
-    expect(await 回项目邀请(m.id, false)).toEqual({ ok: true });
+    expect(await 回项目邀请(m.id, false, "信息不实")).toEqual({ ok: true });
     expect(await 读了(...键)).toEqual([true, false]);
     mocks.user = { ...mocks.user, id: 甲, role: "ADMIN" };
     expect(await 加项目组员(项目id, 乙, null)).toEqual({ ok: true });

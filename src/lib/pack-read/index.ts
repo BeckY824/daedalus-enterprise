@@ -1,5 +1,5 @@
 /**
- * 包读底座资料的读取口（解耦验收第 6 条）：客户、联系人号码、金额、沟通原文、人员、项目、附件七类各一个。
+ * 包读底座资料的读取口（解耦验收第 6 条）：客户、联系人号码、金额、沟通原文、人员、项目、附件七类各一个；事务里用 事务里读。
  * 拒两种：这个包没装；装机声明（packs/needs.ts）里没写它要看这一类。
  * 可见范围不在这里另判：返回的就是 lib/prisma 那个对象（只收窄成这一类的表、只给读法），
  * 按请求自动加的限定、调用处先判权限再 看全部 都和原来一样。「看的人」只交给给看档这类现成判定。
@@ -11,7 +11,7 @@ import { 沟通生效时刻SQL } from "@/lib/enterprise/tri-state-quota";
 import { 包没装 } from "@/lib/packs-off";
 import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
-import type { 读法 } from "@/lib/pack-db";
+import type { 只读库, 读法 } from "@/lib/pack-db";
 import type { 包名 } from "@/lib/pack-slots";
 import { 包要看, type 资料类 } from "@/packs/needs";
 
@@ -44,12 +44,12 @@ export function 读金额(包: 包名): 只读表<
 type 范围 = "不限范围";
 const 取 = (范?: 范围) => (范 === "不限范围" ? defaultClient : prisma);
 
-export function 读人员(包: 包名, 范?: 范围): 只读表<"user" | "entTenure"> {
+export function 读人员(包: 包名, 范?: 范围): 只读表<"user" | "entTenure" | "entMember" | "entDept"> {
   准看(包, "人员");
   return 取(范);
 }
 
-export function 读项目(包: 包名, 范?: 范围): 只读表<"project" | "projectNodeLog" | "entBlocker" | "entLeadVerify"> {
+export function 读项目(包: 包名, 范?: 范围): 只读表<"project" | "projectMember" | "projectNodeLog" | "entBlocker" | "entLeadVerify"> {
   准看(包, "项目");
   return 取(范);
 }
@@ -57,6 +57,26 @@ export function 读项目(包: 包名, 范?: 范围): 只读表<"project" | "pro
 export function 读附件(包: 包名, 范?: 范围): 只读表<"attachment"> {
   准看(包, "附件");
   return 取(范);
+}
+
+/** 事务里能读的五类，表的名单是上面几个口的一部分 */
+type 事务类表 = {
+  客户: "customer" | "customerExtra";
+  人员: "user" | "entTenure" | "entMember" | "entDept";
+  项目: "project" | "projectMember" | "projectNodeLog" | "entBlocker" | "entLeadVerify";
+  附件: "attachment";
+  金额: "entProjectContract";
+};
+
+/**
+ * 在传进来的库上读（事务的 tx，或函数参数里的普通库）：先判准不准看，再原样还回那个库，只收窄成这一类的表和读法。
+ * 不另开事务、不换库，事务里刚写的照样读得到。写成 事务里读("财务", "项目", tx).project.findUnique(…) 一整句。
+ */
+export function 事务里读<类 extends keyof 事务类表, 库 extends Partial<只读库<事务类表[类]>>>(
+  包: 包名, 类: 类, db: 库,
+): { readonly [M in keyof 库 & 事务类表[类]]: Pick<库[M], 读法 & keyof 库[M]> } {
+  准看(包, 类);
+  return db;
 }
 
 export function 读沟通原文(包: 包名, 看的人?: 看的人) {

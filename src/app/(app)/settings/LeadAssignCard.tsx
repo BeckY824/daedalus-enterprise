@@ -242,7 +242,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
                   data-highlight={r.userId === 高亮 ? "1" : undefined}>
                   <th scope="row"><span className="org-lead-assign-name" title={r.name}>{r.name}</span></th>
                   <td data-label="部门" className="org-lead-dept" data-testid={`org-lead-dept-${r.userId}`}>{r.部门路径 || 空值符}</td>
-                  <td data-label="业务线">{r.line ?? "两边都做"}</td>
+                  <td data-label="业务线">{r.bothLines ? "两边都做" : r.line ?? "没设"}</td>
                   <td data-label="参与自动分配" className="org-lead-part">
                     {r.只看某人 ? <span className="muted" data-testid={`org-lead-watch-${r.userId}`}>不参与：设了「只看某人」，不分给他</span> : (() => {
                       const 现在 = r.userId in 拨了 ? 拨了[r.userId] : r.参与状态;

@@ -10,6 +10,7 @@
  * - 驳回（E-599 二）：收到申请的系统管理员判定这个客户确实无效，写一句理由驳回，给还在等的申请人各发一条「未恢复」；
  *   驳回和恢复互斥：已恢复的不能驳回、已驳回的申请不再收「已恢复」回执、同一批申请重复驳回只生效一次；写操作日志 restore-reject
  */
+import { 附言尾 } from "./reject-reason";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { recordAudit } from "@/lib/audit";
@@ -233,7 +234,7 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
  * 系统管理员（或回收站副手）恢复了这几位无效客户：给 30 天内申请过恢复的人各回一条（申请一次回一次，按申请那行日志的 id 去重）。
  * 申请人已停用、或就是点恢复的人自己不发。从不抛：恢复已经做成，通知只是顺带的
  */
-export async function 恢复了回给申请人(me: 人, 客户ids: readonly string[]): Promise<void> {
+export async function 恢复了回给申请人(me: 人, 客户ids: readonly string[], 附言 = ""): Promise<void> {
   if (!有规矩("回收站") || !客户ids.length) return;
   try {
     const 申请们 = await 看全部(() => prisma.auditLog.findMany({
@@ -252,7 +253,7 @@ export async function 恢复了回给申请人(me: 人, 客户ids: readonly stri
       await notify([a.userId], {
         kind: 恢复回执种类,
         title: `你申请恢复的客户 ${号.get(a.entityId) ?? ""} 已恢复`,
-        body: "客户已回到公海，可再查一次这个号码，按查重结果继续。",
+        body: "客户已回到公海，可再查一次这个号码，按查重结果继续。" + 附言尾(附言),
         link: null,
         key: `restore-request-done:${a.id}`,
       });

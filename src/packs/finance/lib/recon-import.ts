@@ -8,7 +8,7 @@
  *   - 「确认结算」和「已确认单补底价」会当场固定提成：不带 带确认 时一律暂缓，只列出；会固定几单照 固定实际提成 同一个判断（算固定）数。
  *   - 外币结算没有赢单日汇率：知道哪天进的订单 = 写之前自动取；不知道 = 这一单不写，先在项目里补。
  */
-import { 读项目, 读附件 } from "@/lib/pack-read";
+import { 读项目, 读附件, 事务里读 } from "@/lib/pack-read";
 import { createHash } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -120,7 +120,7 @@ async function 读原行(ids: readonly string[]) {
     提成: new Map((await 分段查(ids, (s) => prisma.entCommission.findMany({ where: { projectId: { in: s } } }))).map((c) => [c.projectId, c])),
     回款: 按号(await 分段查(ids, (s) => prisma.entProjectPayment.findMany({ where: { projectId: { in: s } } }))),
     发票: 按号(await 分段查(ids, (s) => prisma.entProjectInvoice.findMany({ where: { projectId: { in: s } } }))),
-    合同: 按号(await 分段查(ids, (s) => prisma.entProjectContract.findMany({ where: { projectId: { in: s } } }))),
+    合同: 按号(await 分段查(ids, (s) => 事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: { in: s } } }))),
     汇率: new Set((await 分段查(ids, (s) => prisma.entProjectFx.findMany({ where: { projectId: { in: s }, rate: { not: null } }, select: { projectId: true, currency: true } }))).map((x) => `${x.projectId} ${x.currency}`)),
   }));
 }

@@ -13,7 +13,7 @@
  * 每条只发一次：落成记号行（铃铛不算它），铃铛里每人每天并成 1 行（E-1508）；飞书进钟上那一轮，照现有推送开关走。
  * 只从夜扫的钟上触发，北京 09:00 起。总开关关着一句库都不查。
  */
-import { 读项目, 读附件, 读人员 } from "@/lib/pack-read";
+import { 读项目, 读附件, 读人员, 事务里读 } from "@/lib/pack-read";
 import { 到卡, 回款落点, 交付落点 } from "@/lib/project/proof-card";
 import { randomUUID } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
@@ -88,7 +88,7 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
     分段查(ids, (段) => prisma.entRefund.findMany({ where: { projectId: { in: 段 } } })),
     分段查(ids, (段) => prisma.entPaymentAlloc.findMany({ where: { projectId: { in: 段 }, manual: true } })),
     分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 } } })),
-    多合同开着() ? 分段查(ids, (段) => prisma.entProjectContract.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, status: true, amount: true } })) : [],
+    多合同开着() ? 分段查(ids, (段) => 事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, status: true, amount: true } })) : [],
   ]);
   const 有作废 = new Set(合同们.filter((c) => c.status === "作废").map((c) => c.projectId)), 还有效 = new Set(合同们.filter((c) => c.status !== "作废" && c.amount !== 0).map((c) => c.projectId));
   const 财务 = 在职财务们(org), 管 = 在职管理员们(org);

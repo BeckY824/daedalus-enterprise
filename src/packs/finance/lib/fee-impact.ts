@@ -3,7 +3,7 @@
  * 只数没删的、没手改过的项目（手改值不动）；币种和合同币种不同的自定义费用本来就不减，另数一句。
  * 用的是和真算同一个 可开票金额()，旧设置 = 库里现在存的（没存过 = 默认），新设置 = 传进来的；不写库
  */
-import { 包库 } from "@/lib/pack-db";
+import { 包库 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import { 可开票金额, type 可开票算法 } from "@/lib/project/invoice-amount";
@@ -25,7 +25,7 @@ export async function 算法改动影响(新入: unknown, db: 费用库 & Pick<t
   const 旧算 = 转(旧), 新算 = 转(新, 选.新另启);
   const 扣 = 费用口径of();
   // 多合同开着时合同金额 = 合同表合计，和真算同一个入口取（238 甲 1）：影响数 = 真改完后变了的个数
-  const 项目们 = await 改写合同列(await db.project.findMany({ where: { deletedAt: null, invoiceAmountOverride: null }, select: { id: true, contractAmount: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, contractCurrency: true, currency: true } }), db);
+  const 项目们 = await 改写合同列(await 事务里读("财务", "项目", db).project.findMany({ where: { deletedAt: null, invoiceAmountOverride: null }, select: { id: true, contractAmount: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, contractCurrency: true, currency: true } }), db);
   const 值们 = new Map<string, { 字段Id: string; 金额: number | null; 币种: string }[]>();
   const 要取值 = new Set([...启用, ...(选.新另启 ?? [])]);
   if (要取值.size) {

@@ -2,6 +2,7 @@
  * 消息「要处理」里财务板块的几类（T-1593）：取消的单要作废发票、要登记退款，请重传合同，退款被财务退回；
  * 另给「等财务放行」「请备货」收重：同一张发货单只留本人最新那条。只读；这一页真有哪类才查哪类
  */
+import { 查通知 } from "@/lib/pack-write/notice";
 import { 读项目, 读附件 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -74,7 +75,7 @@ async function 最新的(meId: string, 头们: readonly string[]): Promise<Map<s
   for (let i = 0; i < 要.length; i += 50) {
     const 段 = 要.slice(i, i + 50);
     if (!段.length) break;
-    const 行 = await prisma.entNotice.findMany({ where: { userId: meId, OR: 段.map((头) => ({ dedupeKey: { startsWith: 头 } })) }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, dedupeKey: true } });
+    const 行 = await 查通知("财务", prisma, { where: { userId: meId, OR: 段.map((头) => ({ dedupeKey: { startsWith: 头 } })) }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, dedupeKey: true } });
     for (const n of 行) { const 头 = 段.find((h) => n.dedupeKey.startsWith(h)); if (头) 出.set(头, n.id); }
   }
   return 出;
@@ -84,6 +85,6 @@ async function 最新的(meId: string, 头们: readonly string[]): Promise<Map<s
 export async function 发货旧的(meId: string, 要办的: readonly 现况条[], 键头们: readonly string[]): Promise<string[]> {
   if (!要办的.length) return [];
   const 新 = await 最新的(meId, 要办的.flatMap((x) => 键头们.map((h) => `${h}:${x.件}`)));
-  const 建 = new Map((await 分段查([...new Set(新.values())], (段) => prisma.entNotice.findMany({ where: { id: { in: 段 } }, select: { id: true, createdAt: true } }))).map((n) => [n.id, n.createdAt.getTime()]));
+  const 建 = new Map((await 分段查([...new Set(新.values())], (段) => 查通知("财务", prisma, { where: { id: { in: 段 } }, select: { id: true, createdAt: true } }))).map((n) => [n.id, n.createdAt.getTime()]));
   return 要办的.filter((x) => 键头们.some((h) => { const id = 新.get(`${h}:${x.件}`); return !!id && id !== x.id && (建.get(id) ?? 0) > x.建.getTime(); })).map((x) => x.id);
 }

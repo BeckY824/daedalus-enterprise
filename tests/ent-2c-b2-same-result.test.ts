@@ -59,7 +59,7 @@ describe("判死：结局、痕、补位一样", () => {
     await raw.entLeadAssign.create({ data: { projectId: id, toUserId: 乙.id, byUserId: 市场.id, month: 月份() } });
     expect((await 销售初判(乙, id, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" })).ok).toBe(true);
     expect(await 痕们(id)).toEqual([]); // 初判交复核，项目不动
-    expect((await 市场复核(市场, id, false)).ok).toBe(true);
+    expect((await 市场复核(市场, id, false, "信息不实")).ok).toBe(true);
     const p = await 项(id);
     expect(p).toMatchObject({ phase: "线索", node: "线索验证", result: "线索流失", closedAt: expect.any(Date) });
     expect(await 痕们(id)).toEqual([

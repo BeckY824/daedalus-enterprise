@@ -2,7 +2,8 @@
  * 普通单取消（T-1056）：项目转「异常状态」纠纷取消 / 作废后，财务确认留下多少（没约定 = 空，一分不留 = 0），确认后应收按它算。
  * 规矩照 platform-db 的 确认平台单取消；平台单走那一套，这里拒。改回进行中由 cancel-revert.ts 清。
  */
-import { 读项目 } from "@/lib/pack-read";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 取消对一下 } from "@/packs/finance/lib/board/todo-notice";
 import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -47,7 +48,7 @@ const 留下 = (v: unknown): number | null | undefined => (v == null ? null : v 
 /** 这一单按 币 签了多少（分）：结算确认过的按结算金额；没有就生效合同合计，没录合同看合同金额那格；对不上币种 = null，不拿它卡 */
 export async function 订单额分(tx: 包库型<"财务">, p: 项目合同格 & { id: string; currency: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null }, 币: string): Promise<number | null> {
   if (结算开着() && p.settleStatus === "已确认" && p.settleAmount != null) return (p.settleCurrency || p.currency) === 币 ? 分(p.settleAmount) : null;
-  const 合同们 = await tx.entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } });
+  const 合同们 = await 事务里读("财务", "金额", tx).entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } });
   if (合同们.length) {
     const 同 = 合同们.filter((c) => c.currency === 币);
     return 同.length ? 同.reduce((n, c) => n + 分(c.amount), 0) : null;
@@ -68,7 +69,7 @@ async function 改取消(me: 退款操作人, projectId: string, x: 取消入参
   if (!(await 看全部(() => 读项目("财务").project.findFirst({ where: { id, deletedAt: null }, select: { id: true } })))) return 拒(看不到项目话);
   const r = await 按单办(me, org, id, () => 查完再写((tx) => 看全部(async (): Promise<结果> => {
     // 在事务里读项目：负责人可能刚改回进行中
-    const p = await tx.project.findUnique({ where: { id }, select: { id: true, name: true, deletedAt: true, pooledAt: true, result: true, exceptionCategoryId: true, currency: true, settleStatus: true, settleAmount: true, settleCurrency: true, ...合同格列 } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id }, select: { id: true, name: true, deletedAt: true, pooledAt: true, result: true, exceptionCategoryId: true, currency: true, settleStatus: true, settleAmount: true, settleCurrency: true, ...合同格列 } });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (p.pooledAt) return 拒(公海话);
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: id }, select: { platformOrder: true, cancelStatus: true, cancelKeepAmount: true, cancelKeepCurrency: true } });
@@ -93,7 +94,7 @@ async function 改取消(me: 退款操作人, projectId: string, x: 取消入参
     const data = { cancelStatus: "已核", cancelKeepAmount: keep, cancelKeepCurrency: keep == null ? null : 币, cancelById: me.id, ...(首次 ? { cancelAt: 现在 } : {}) };
     if (!f) await tx.entProjectFinance.create({ data: { projectId: id, ...data } });
     else if ((await tx.entProjectFinance.updateMany({ where: { projectId: id, cancelStatus: f.cancelStatus, cancelKeepAmount: f.cancelKeepAmount }, data })).count !== 1) return 拒(登记话.别人先点);
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 首次 ? "project-cancel-confirm" : "project-cancel-keep", entity: "Project", entityId: id, at: 现在, summary: `${首次 ? "确认了订单取消" : "改了订单取消后留下的金额"}（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏" }) } });
+    await 记操作("财务", tx, { userId: me.id, userName: me.name, action: 首次 ? "project-cancel-confirm" : "project-cancel-keep", entity: "Project", entityId: id, at: 现在, summary: `${首次 ? "确认了订单取消" : "改了订单取消后留下的金额"}（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏" }) });
     return { ok: true, projectId: id };
   })));
   if (r.ok) await 调平付款阶段(me, id);

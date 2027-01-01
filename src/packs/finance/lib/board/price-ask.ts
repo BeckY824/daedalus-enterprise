@@ -2,7 +2,8 @@
  * 参考底价请财务填（T-1056）：财务待办「待填参考底价」、进方案敲定时通知、销售点「请财务填」、填好通知负责人。
  * 板块关着一律什么都不做。通知里不写金额。
  */
-import { 读项目 } from "@/lib/pack-read";
+import { 存通知, 查一条通知 } from "@/lib/pack-write/notice";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 照限定, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -74,7 +75,7 @@ export async function 进方案敲定问财务(tx: 包库型<"财务">, projectI
   const 名们 = 同名们("方案敲定");
   if (!财务板块开着() || 到.result || !名们.includes(到.node) || 名们.includes(从.node) || (await 视图中跳过())) return;
   await 系统写(() => 看全部(async () => {
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, pooledAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, pooledAt: true } });
     if (!p || p.pooledAt) return;
     const f = await tx.entProjectFinance.findUnique({ where: { projectId }, select: { suggestedPrice: true } });
     if (f?.suggestedPrice != null || await 方案敲定老单(projectId, tx)) return;
@@ -84,7 +85,7 @@ export async function 进方案敲定问财务(tx: 包库型<"财务">, projectI
     const org = await 读组织于(tx);
     const 链 = 价格子链(projectId);
     for (const userId of (await 财务收件于(tx, org, (await 财务名单们(tx, org)).map((u) => u.id), projectId)).filter((u) => u !== byId)) {
-      await tx.entNotice.upsert({
+      await 存通知("财务", tx, {
         where: { userId_dedupeKey: { userId, dedupeKey } }, update: {},
         create: { userId, dedupeKey, feishuStatus: "没推", feishuError: "只发站内", kind: "财务待办", title: 通知文字打码(`项目「${p.name}」到了方案敲定，待填参考底价`), body: "请填好参考底价，项目才能往下走。", link: 按财务页分(org, [userId], 链, "待办", `底价:${projectId}`)[0].link },
       });
@@ -107,7 +108,7 @@ async function 请填底(me: 谁, projectId: string, 现在: Date, 币种?: unkn
   if (缺 ? f?.suggestedPrice == null : f?.suggestedPrice != null) return null;
   if (!缺 && (await 底价情况(p.id, 包库("财务")))?.类 === "标品") return null;
   const key = 缺 ? `price-rate:${p.id}:${缺.join(",")}:${北京日(现在)}` : `price-ask:${p.id}:${北京日(现在)}`;
-  const 提过 = !!(await 看全部(() => prisma.entNotice.findFirst({ where: { dedupeKey: key }, select: { id: true } })));
+  const 提过 = !!(await 看全部(() => 查一条通知("财务", prisma, { where: { dedupeKey: key }, select: { id: true } })));
   const 收 = (await 打得开的(org, await 财务名单们(prisma, org), p.id)).filter((u) => u.id !== me.id);
   const 态: 请财务填态 = 没设财务(org) ? "没设财务" : !收.length ? "没人能打开" : 提过 ? "已提醒" : "可请";
   return { p, key, 态, 收, 缺 };

@@ -28,6 +28,9 @@ const 原始法 = new Set(["$queryRaw", "$queryRawUnsafe", "$executeRaw", "$exec
 
 /** lib/pack-read 的读取口：经它读的不算直接查库（要从那里引来、参数是本文件所属的包） */
 const 读取口 = new Set(["读客户", "读联系人号码", "读金额", "读沟通原文", "读人员", "读项目", "读附件"]);
+/** 在传进来的库上读的那个口：三个参数写全、类是这四种、后面点的正是这一类的表，才算经读取口 */
+const 事务口 = "事务里读";
+const 事务类 = new Set(["客户", "人员", "项目", "附件"]);
 const 取客户端 = new Set(["包库", "包库不限范围", "整库", "整库不限范围", "包库带原始", "包库不限范围带原始", "db"]);
 const 常见名 = ["prisma", "defaultClient", "tx", "db"];
 
@@ -61,11 +64,14 @@ function 客户端们(源) {
   return 是;
 }
 
-/** 从 lib/pack-read 引进来的读取口（本文件里叫的名字） */
+/** 从 lib/pack-read 引进来的读取口：本文件里叫的名字 → 原名 */
 function 引来的读取口(源) {
-  const 出 = new Set();
+  const 出 = new Map();
   走(源, (n) => {
-    if (ts.isImportSpecifier(n) && n.parent.parent.parent.moduleSpecifier.text === "@/lib/pack-read" && 读取口.has((n.propertyName ?? n.name).text)) 出.add(n.name.text);
+    if (ts.isImportSpecifier(n) && n.parent.parent.parent.moduleSpecifier.text === "@/lib/pack-read") {
+      const 原名 = (n.propertyName ?? n.name).text;
+      if (读取口.has(原名) || 原名 === 事务口) 出.set(n.name.text, 原名);
+    }
   });
   return 出;
 }
@@ -84,10 +90,16 @@ export function 查库处(文件, 正文, 模型, 包) {
   const 表名 = new Set(模型.map(小写头));
   const 是客户端 = 客户端们(源);
   const 口 = 引来的读取口(源);
-  const 经读取口 = (e) => {
-    e = 剥(e);
+  const 经读取口 = (取表) => {
+    const e = 剥(取表.expression);
     if (!e || !ts.isCallExpression(e) || !ts.isIdentifier(e.expression) || !口.has(e.expression.text)) return false;
-    const [参] = e.arguments;
+    const [参, 类参] = e.arguments;
+    if (口.get(e.expression.text) === 事务口) {
+      // 一整句才算：表属于写明的那一类，并且当场调读法
+      if (e.arguments.length !== 3 || !ts.isStringLiteralLike(类参) || !事务类.has(类参.text)) return false;
+      if (!表类[类参.text].includes(取名(取表))) return false;
+      if (!当场调(取表)?.match(/^(find|count$|groupBy$|aggregate$)/)) return false;
+    }
     return !包 || (!!参 && ts.isStringLiteralLike(参) && 参.text === 包);
   };
   const 处 = [];
@@ -111,7 +123,7 @@ export function 查库处(文件, 正文, 模型, 包) {
       else 记(n, "(原始)", 取名(头));
       return;
     }
-    if (是取属性(n) && !经读取口(n.expression)) {
+    if (是取属性(n) && !经读取口(n)) {
       const 表 = 取名(n);
       if (表 === null) { if (是客户端(n.expression)) 记(n, "(取表)", "变量下标"); return; }
       if (!表名.has(表)) return;

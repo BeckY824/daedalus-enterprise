@@ -13,7 +13,7 @@
 .ftd-sub, .ftd-who, .ftd-days { color: var(--text-muted); }
 .ftd-sub { font-size: var(--fs-note); }
 .ftd-money { text-align: right; font-variant-numeric: tabular-nums; }
-.ftd-acts { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.ftd-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
 .ftd-err { color: var(--danger-text); }
 .ftd-row > .ftd-err { grid-column: 2 / -1; }
 .ftd-sub.ftd-wrap { white-space: normal; overflow-wrap: anywhere; }

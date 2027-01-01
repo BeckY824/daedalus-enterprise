@@ -2,7 +2,8 @@
  * 参考底价（原名建议成交价，T-1056）：存价、比价、低价附同意。现值在 EntProjectFinance，每次改价 / 低价在 EntPriceLog 留一行。
  * 价只从这里出：别的列表、导出、搜索、首页 AI 都不读这两张表；操作日志里不写数。
  */
-import { 读项目 } from "@/lib/pack-read";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 包库带原始, 包库, type 包库型 } from "@/lib/pack-db";
 import { 读低价办法 } from "@/packs/finance/lib/board/settings";
@@ -173,7 +174,7 @@ async function 开头(me: 操作人, projectId: unknown) {
 }
 
 const 记日志 = (tx: Pick<包库型<"财务">, "auditLog">, me: 操作人, p: { id: string; name: string }, action: string, 摘要: string) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏" }) } });
+  记操作("财务", tx, { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏" }) });
 
 const 正数 = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null);
 
@@ -287,7 +288,7 @@ export async function 附同意(
       if (f.suggestedCurrency !== currency) return 拒(币种不同话);
       if (Math.round(amount * 100) >= Math.round(f.suggestedPrice * 100)) return 拒("没有低于参考底价，不用附");
       if ((await 读低价办法(tx)) === "一律不能低于") return 拒(不能低于话);
-      if ((await tx.attachment.count({ where: { projectId: p.id } })) + x.图.length > 每条最多) return 拒(满了话);
+      if ((await 事务里读("财务", "附件", tx).attachment.count({ where: { projectId: p.id } })) + x.图.length > 每条最多) return 拒(满了话);
       const log = await tx.entPriceLog.create({ data: { projectId: p.id, kind: "低价", moment, price: f.suggestedPrice, currency, quotedBy: f.quotedBy, dealAmount: amount, reason, byUserId: me.id, createdAt: 现在 } });
       记录号 = log.id;
       for (const 图 of x.图) 存了.push(await 挂图(tx, me, p.id, log.id, 图));
@@ -313,7 +314,7 @@ export async function 补同意图(me: 操作人, projectId: string, 记录号: 
   return 头.写(() => 凭证写(() => prisma.$transaction(async (tx) => {
     const log = await tx.entPriceLog.findFirst({ where: { id: 记录号, projectId: p.id, kind: "低价", byUserId: me.id }, select: { id: true } });
     if (!log) return 拒("这条同意记录找不到了，刷新看看");
-    if ((await tx.attachment.count({ where: { projectId: p.id } })) >= 每条最多) return 拒(满了话);
+    if ((await 事务里读("财务", "附件", tx).attachment.count({ where: { projectId: p.id } })) >= 每条最多) return 拒(满了话);
     await 挂图(tx, me, p.id, log.id, 图);
     return { ok: true as const, 记录号: log.id };
   })));

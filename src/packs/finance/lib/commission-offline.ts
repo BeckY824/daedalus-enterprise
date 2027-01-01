@@ -8,7 +8,9 @@
  *   - 留痕：标、撤销各写一条操作日志（AuditLog entity Project，action commission-offline / commission-offline-undo），和改项目同一个事务
  *   - 存量：scripts/ent-commission-offline-mark.ts 按名单一次性打标；不进编辑项目、导入、批量
  */
-import { 读项目, 读人员 } from "@/lib/pack-read";
+import { 改项目们 } from "@/lib/pack-write/project";
+import { 记操作, 改通知们, 查一条通知 } from "@/lib/pack-write/notice";
+import { 事务里读, 读项目, 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -48,7 +50,7 @@ export const 判待判定系统算动作 = "commission-pending-system";
 
 /** 界面上标成已线下结清后不用再补底价：这个项目没读的补底价提醒一起标为已读（T-0750）。存量打标脚本不做这一步；历史留存划转（T-0219）打标时也调 */
 export const 补底价提醒标已读 = (tx: Pick<包库型<"财务">, "entNotice">, projectId: string, 现在: Date) =>
-  tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(projectId), readAt: null }, data: { readAt: 现在 } });
+  改通知们("财务", tx, { dedupeKey: 补底价键(projectId), readAt: null }, { readAt: 现在 });
 
 /** 标 / 撤销「提成已线下结清」。权限、已固定拦截、操作日志都在这里（服务端） */
 export async function 标提成已线下结清(me: 谁 & { name: string }, projectId: string, 标: boolean, 现在: Date = new Date()): Promise<结果> {
@@ -57,7 +59,7 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
   const org = await 权限组织();
   if (!是系统管理员(me, org)) return { ok: false, error: 只有系统管理员能标话 };
   return 查完再写(async (tx) => {
-    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
+    const p = await 看全部(() => 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, customerId: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
     if (!p || p.deletedAt) return { ok: false as const, error: 不在话 };
     if ((p.commissionOfflineSettledAt !== null) === 标) return { ok: true as const, 变了: false, customerId: p.customerId };
     // 异常状态也放行标线下结清（M-提成-04：两种都是「不计」，不冲突；改回进程后仍按线下结清不计）
@@ -65,23 +67,18 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
       const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true } });
       if (c?.fixedAt) return { ok: false as const, error: "这个项目的实际提成已经固定了，不能标线下结清（要改金额请用「更正」）" };
     }
-    const 改 = await 看全部(() => tx.project.updateMany({
-      where: { id: p.id, commissionOfflineSettledAt: 标 ? null : { not: null } },
-      data: { commissionOfflineSettledAt: 标 ? 现在 : null, commissionOfflineSettledById: 标 ? me.id : null, ...(标 ? { commissionOfflinePendingAt: null } : {}) },
-    }));
+    const 改 = await 看全部(() => 改项目们("财务", tx, { id: p.id, commissionOfflineSettledAt: 标 ? null : { not: null } }, { commissionOfflineSettledAt: 标 ? 现在 : null, commissionOfflineSettledById: 标 ? me.id : null, ...(标 ? { commissionOfflinePendingAt: null } : {}) }));
     if (!改.count) return { ok: true as const, 变了: false, customerId: p.customerId };
     // 撤销时：已在订单、底价也填了的，当场按系统规则补固定（否则再存同一个底价会「没变」直接返回、进订单也不会再走，一直卡在预估）
     const 补固定 = !标 && p.phase === "订单" ? await 固定实际提成(tx, p.id) : false;
     // 标着的时候没催过底价，撤了照常催（T-0750）：不在订单、有底价、发过的 提醒补底价 自己判掉
     if (!标) await 提醒补底价(tx, p.id, { 补发: true });
     else await 补底价提醒标已读(tx, p.id, 现在);
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: me.id, userName: me.name, action: 标 ? 线下结清动作 : 撤销线下结清动作, entity: "Project", entityId: p.id, at: 现在,
         summary: `项目「${p.name}」${标 ? "标为提成已线下结清（不在系统计提）" : "撤销提成已线下结清"}`,
         detail: JSON.stringify({ 提成已线下结清: 标, 负责人: p.ownerId, ...(标 && p.commissionOfflinePendingAt ? { 原待判定: p.commissionOfflinePendingAt.toISOString() } : {}), ...(标 ? {} : { 原标记时刻: p.commissionOfflineSettledAt?.toISOString() ?? null, 补固定 }) }),
-      },
-    });
+      });
     return { ok: true as const, 变了: true, customerId: p.customerId };
   });
 }
@@ -114,7 +111,7 @@ export async function 待判定结清提醒(p: { id: string; name: string; owner
  */
 export async function 待判定改由谁办(meId: string, projectId: string): Promise<string[] | null> {
   if (!有规矩("财务")) return null;
-  const 收过 = await prisma.entNotice.findFirst({ where: { userId: meId, dedupeKey: { startsWith: `commission-pending:${projectId}:` } }, select: { id: true } });
+  const 收过 = await 查一条通知("财务", prisma, { where: { userId: meId, dedupeKey: { startsWith: `commission-pending:${projectId}:` } }, select: { id: true } });
   if (!收过) return null;
   const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId }, select: { ownerId: true, deletedAt: true, commissionOfflinePendingAt: true, commissionOfflineSettledAt: true } }));
   const org = await 读组织();
@@ -140,30 +137,25 @@ export async function 判待判定提成(me: 谁 & { name: string }, projectId: 
   // 财务的业务角色常是只读管理员：同结算那套放行（结算写：只放 Project / EntCommission），身份在里面按 能判待判定 判
   const 果 = await 结算写(() => 查完再写((tx) => 看全部(async () => {
     判了 = undefined;
-    const p = await 看全部(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { deletedAt: true, currency: true, settleCurrency: true, settleStatus: true, settleAmount: true, id: true, name: true, ownerId: true, customerId: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
+    const p = await 看全部(() => 事务里读("财务", "项目", tx).project.findUnique({ where: { id: String(projectId ?? "") }, select: { deletedAt: true, currency: true, settleCurrency: true, settleStatus: true, settleAmount: true, id: true, name: true, ownerId: true, customerId: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } }));
     if (!p || p.deletedAt) return { ok: false as const, error: 不在话 };
     if (!能判待判定({ id: me.id, role: me.role ?? "" }, org)) return { ok: false as const, error: 只有财务能判话 };
     // 财务名单里的人不一定打得开这个项目（直接调接口）：打不开的回和不在了同一句
     if (!(await 打得开项目({ id: me.id, role: me.role ?? "" }, org, p.id, tx))) return { ok: false as const, error: 不在话 };
     if (!p.commissionOfflinePendingAt || p.commissionOfflineSettledAt) return { ok: false as const, error: 已判过话 };
     if (!是交付(p.result)) return { ok: false as const, error: "项目还没交付结清，结清后再判定" };
-    const 改 = await 看全部(() => tx.project.updateMany({
-      where: { id: p.id, commissionOfflinePendingAt: { not: null }, commissionOfflineSettledAt: null },
-      data: { commissionOfflinePendingAt: null, ...(选 === "线下" ? { commissionOfflineSettledAt: 现在, commissionOfflineSettledById: me.id } : {}) },
-    }));
+    const 改 = await 看全部(() => 改项目们("财务", tx, { id: p.id, commissionOfflinePendingAt: { not: null }, commissionOfflineSettledAt: null }, { commissionOfflinePendingAt: null, ...(选 === "线下" ? { commissionOfflineSettledAt: 现在, commissionOfflineSettledById: me.id } : {}) }));
     if (!改.count) return { ok: true as const, 变了: false, customerId: p.customerId };
     // 系统算：标记去掉后当场固定（底价没填 = 不固定，等负责人填了底价再固定）
     const 固定了 = 选 === "系统算" ? await 固定实际提成(tx, p.id) : false;
     if (选 === "系统算") await 提醒补底价(tx, p.id, { 补发: true }); // 待判定期间没催过底价，选了系统算照常催（T-0750）
     else await 补底价提醒标已读(tx, p.id, 现在);
     const 提示 = 选 === "系统算" && !固定了 ? await 说没固定(tx, p) : undefined;
-    await tx.auditLog.create({
-      data: {
+    await 记操作("财务", tx, {
         userId: me.id, userName: me.name, action: 选 === "线下" ? 判待判定线下动作 : 判待判定系统算动作, entity: "Project", entityId: p.id, at: 现在,
         summary: `项目「${p.name}」提成待判定 → ${选 === "线下" ? "线下已结清（不在系统计提）" : "系统算"}`,
         detail: JSON.stringify({ 选择: 选, 负责人: p.ownerId, 原待判定: p.commissionOfflinePendingAt.toISOString(), ...(选 === "系统算" ? { 固定了 } : {}) }),
-      },
-    });
+      });
     判了 = { id: p.id, name: p.name, ownerId: p.ownerId, pendingAt: p.commissionOfflinePendingAt };
     return { ok: true as const, 变了: true, customerId: p.customerId, 固定了, ...(提示 ? { 提示 } : {}) };
   })));
@@ -179,7 +171,7 @@ export async function 系统算差什么(db: 包库型<"财务">, p: Parameters<
   const 开 = 结算开着(), 缺结算 = 开 && !(p.settleStatus === 结算状态值.已确认 && p.settleAmount != null);
   const c = await db.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true } });
   // 结算还没填金额的，试算先拿合同金额顶上
-  const 顶单 = 缺结算 && p.settleAmount == null ? await db.project.findUnique({ where: { id: p.id }, select: 订单金额列 }) : null;
+  const 顶单 = 缺结算 && p.settleAmount == null ? await 事务里读("财务", "项目", db).project.findUnique({ where: { id: p.id }, select: 订单金额列 }) : null;
   const 顶 = 顶单 && 订单展示金额(顶单, false);
   const 试 = await 算固定(db, p.id, undefined, {
     settleAmount: 顶 ? 顶.数 : p.settleAmount,

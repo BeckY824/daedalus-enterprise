@@ -1,5 +1,6 @@
 "use client";
 
+import { 理由上限, 缺无效理由话 } from "@/lib/enterprise/reject-reason";
 import { 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { 线索退回后果 } from "@/lib/enterprise/release-cap-words";
@@ -267,7 +268,7 @@ function LeadVerifyPanel({
       const act = 复核步 === "总管理终判" ? 总管理终判Action : 市场复核Action;
       return {
         title: `${复核步 ? 步叫法[复核步] : "复核"}：判${有效 ? "有效" : "无效"}`,
-        ok: true,
+        ok: 有效 || !!说明.trim(),
         danger: !有效,
         做: () => 跑这(() => act(projectId, 有效, 说明), 有效 ? "已判有效，交回负责人" : "已判无效线索"),
         身: (
@@ -275,7 +276,8 @@ function LeadVerifyPanel({
             <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>
               {有效 ? "判有效会交回负责人继续跟。" : "判无效后这条线索结束（记为线索流失）；现负责人占过名额的（自动、指定都算，不限月；补发来的也算）记 1 个判无效待补，下一条自动分配优先补发给他；随客户分到的、转来的、没分配记录的不补。"}
             </div>
-            <Input.TextArea rows={4} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="复核说明（可不写）" aria-label="复核说明" />
+            <Input.TextArea rows={4} maxLength={有效 ? 原因上限 : 理由上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder={有效 ? "复核说明（可不写）" : "判无效理由（必填）"} aria-label="复核说明" />
+            {!有效 && !说明.trim() && <div className="muted">{缺无效理由话}</div>}
           </>
         ),
       };

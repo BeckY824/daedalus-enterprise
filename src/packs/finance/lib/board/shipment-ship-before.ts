@@ -1,5 +1,6 @@
 /** 点「已发货」时带出去了什么（T-1386）：撤回时照它还原。记在操作日志里，写法同 shipment-ready-before */
-import { 看全部 } from "@/lib/team-scope";
+import { 查操作, 记操作 } from "@/lib/pack-write/notice";
+import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 读备着的货, type 备着的 } from "@/packs/finance/lib/board/shipment-gate";
 import { 写项目货 } from "@/packs/finance/lib/board/shipment-write";
 import type { 包库型 } from "@/lib/pack-db";
@@ -12,7 +13,7 @@ type 事务 = 包库型<"财务">;
 
 /** 写项目之前读 */
 export async function 读发前(tx: 事务, projectId: string): Promise<{ 原: 项目货; 备着: 备着的 | null }> {
-  const 原 = await 看全部(() => tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { logisticsStatus: true, trackingNo: true } }));
+  const 原 = await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: projectId }, select: { logisticsStatus: true, trackingNo: true } }));
   const 记 = await 读备着的货(tx, projectId);
   return { 原, 备着: 记 && { 货: 记.货, 单: 记.单 } };
 }
@@ -20,11 +21,11 @@ export async function 读发前(tx: 事务, projectId: string): Promise<{ 原: �
 /** 写项目上的物流状态、单号，同时记下原值 */
 export async function 写并记发前(tx: 事务, me: { id: string; name: string }, projectId: string, x: Omit<发前, "写">, 写: 项目货) {
   await 写项目货(tx, projectId, 写);
-  await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 记号, entity: "Project", entityId: projectId, summary: "记下点「已发货」之前的物流状态", detail: JSON.stringify({ ...x, 写 }) } });
+  await 记操作("财务", tx, { userId: me.id, userName: me.name, action: 记号, entity: "Project", entityId: projectId, summary: "记下点「已发货」之前的物流状态", detail: JSON.stringify({ ...x, 写 }) });
 }
 
 export async function 发前们(tx: 事务, projectId: string): Promise<发前[]> {
-  const 行 = await 看全部(() => tx.auditLog.findMany({ where: { action: 记号, entity: "Project", entityId: projectId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { detail: true } }));
+  const 行 = await 看全部(() => 查操作("财务", tx, { where: { action: 记号, entity: "Project", entityId: projectId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { detail: true } }));
   return 行.map((x) => JSON.parse(x.detail!) as 发前);
 }
 

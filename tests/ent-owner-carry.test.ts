@@ -551,7 +551,7 @@ describe("决定二：批量自动分配按客户算一份", () => {
     expect(await prisma.entLeadAssign.findMany({ where: { projectId: L2 }, select: { counted: true } })).toEqual([{ counted: false }]);
     const 甲身份 = { id: 甲.id, role: 甲.role };
     expect((await 销售初判(甲身份, L2, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" })).ok).toBe(true);
-    expect((await 市场复核({ id: 市场.id, role: 市场.role }, L2, false)).ok).toBe(true);
+    expect((await 市场复核({ id: 市场.id, role: 市场.role }, L2, false, "信息不实")).ok).toBe(true);
     expect((await 项目of(L2)).result).toBe("线索流失");
     expect(await 本月加额(甲.id)).toBe(0);
   });

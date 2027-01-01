@@ -2,7 +2,7 @@
  * 付款阶段的应收和归份（从 stage-db.ts 分出来，只搬不改）：这一单该收多少、是不是老单、启用后那一份、到账和退款换算。
  * 只读不写。
  */
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算开着 } from "@/lib/project/settle-switch"; import { 事务里读 } from "@/lib/pack-read";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 是老单 } from "@/packs/finance/lib/board/order-age";
@@ -21,9 +21,9 @@ export const 项目列 = { id: true, name: true, ownerId: true, pooledAt: true, 
 export async function 读应收(tx: Tx, projectId: string, 不算结算 = false, 不算减款 = false) {
   const 结算开 = 结算开着() && !不算结算;
   const [p, f, 合同行] = await Promise.all([
-    tx.project.findUnique({ where: { id: projectId }, select: { currency: true, ...合同格列, ...(结算开 ? { settleAmount: true, settleCurrency: true, settleStatus: true } : {}) } }),
+    事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { currency: true, ...合同格列, ...(结算开 ? { settleAmount: true, settleCurrency: true, settleStatus: true } : {}) } }),
     tx.entProjectFinance.findUnique({ where: { projectId } }),
-    多合同开着() ? tx.entProjectContract.findMany({ where: { projectId }, select: { amount: true, currency: true, status: true } }) : Promise.resolve([]),
+    多合同开着() ? 事务里读("财务", "金额", tx).entProjectContract.findMany({ where: { projectId }, select: { amount: true, currency: true, status: true } }) : Promise.resolve([]),
   ]);
   if (!p) return null;
   if (f?.platformOrder) return "平台单";

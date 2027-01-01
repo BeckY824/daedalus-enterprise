@@ -3,7 +3,7 @@
  * 底座里能引它的只有 node-write.ts（tests/block-boundary.test.ts 名单）。登记表只许写死的 import 常量；各包的函数用到时才取。
  * 同一位置内按表里的先后跑（钱和货的账有次序讲究，别换）。任何一步抛错整笔退回，这里不许 catch。
  */
-import { 装着 } from "./installed";
+import { 在用 } from "./installed";
 import { 节点变了的提成 } from "@/packs/finance/lib/commission-db";
 import { 导入进订单记号 } from "@/packs/finance/lib/commission-import-skip";
 import { 改回清取消 } from "@/packs/finance/lib/board/cancel-revert";
@@ -66,7 +66,7 @@ export async function 跑节点步(
   位: 节点位置,
   料: 节点走动料,
   步: (名: string, 做: () => Promise<unknown>) => Promise<unknown>,
-  装: (包: 包名) => boolean = 装着,
+  装: (包: 包名) => boolean = 在用,
 ): Promise<void> {
   for (const 项 of 节点步表[位]) {
     if (!装(项.包) || (项.当 && !项.当(料))) continue;

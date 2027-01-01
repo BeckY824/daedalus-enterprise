@@ -60,7 +60,7 @@ const 分来又判死 = async (谁: 人, 补: { line?: string } = {}) => {
   const L = await 线索(await 客户(市场.id), 谁.id, 市场.id);
   await 分配行(L, 谁.id, 补);
   expect((await 销售初判(身份(谁), L, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" })).ok).toBe(true);
-  expect((await 市场复核(身份(市场), L, false)).ok).toBe(true);
+  expect((await 市场复核(身份(市场), L, false, "信息不实")).ok).toBe(true);
   return L;
 };
 /** 市场手上一条等分的新线索（潜客培育，市场建、市场名下） */
@@ -166,15 +166,15 @@ describe("判无效记待补", () => {
     const L = await 线索(await 客户(市场.id), 甲.id, 市场.id);
     await 分配行(L, 甲.id, { counted: false });
     expect((await 销售初判(身份(甲), L, "无效", { invalidReason: "联系方式无效" })).ok).toBe(true);
-    expect((await 市场复核(身份(市场), L, false)).ok).toBe(true);
+    expect((await 市场复核(身份(市场), L, false, "信息不实")).ok).toBe(true);
     expect(await 待补(甲)).toBe(0);
   });
-  it("判无效结果通知负责人，带「已记 1 条判无效待补」；没填说明句号收尾", async () => {
+  it("判无效结果通知负责人，带「已记 1 条判无效待补」；复核理由接在后面，句号收尾", async () => {
     const L = await 分来又判死(甲);
     await 验证待办通知({ id: 市场.id, name: 市场.name }, L);
     const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: 甲.id, kind: "线索验证" } });
     expect(n.title).toContain("最终判了无效");
-    expect(n.body).toBe(`${市场.name} 判了无效。已记 1 条判无效待补，下一条自动分配优先补给你。`);
+    expect(n.body).toBe(`${市场.name} 判了无效：信息不实。已记 1 条判无效待补，下一条自动分配优先补给你。`);
   });
   it("填了说明：说明后面有句号，再接待补那句", async () => {
     const L = await 线索(await 客户(市场.id), 甲.id, 市场.id);
@@ -339,7 +339,7 @@ describe("用户 11-20 两种情形：补发不影响轮转", () => {
     expect(第一.map(名)).toEqual(["甲"]);
     const L = (await prisma.entLeadAssign.findFirstOrThrow({ where: { toUserId: 甲.id } })).projectId!;
     expect((await 销售初判(身份(甲), L, "无效", { invalidReason: "联系方式无效" })).ok).toBe(true);
-    expect((await 市场复核(身份(市场), L, false)).ok).toBe(true);
+    expect((await 市场复核(身份(市场), L, false, "信息不实")).ok).toBe(true);
     // 接下来 4 条：补发给甲 1 条，然后乙、丙补齐本轮，再下一轮从甲开始
     expect((await 分几条(4)).map(名)).toEqual(["甲", "乙", "丙", "甲"]);
     const 行 = await 以(总管, () => 本月分配情况());
@@ -352,7 +352,7 @@ describe("用户 11-20 两种情形：补发不影响轮转", () => {
     // 丙判无效他第一轮那条
     const 丙那条 = (await prisma.entLeadAssign.findFirstOrThrow({ where: { toUserId: 丙.id } })).projectId!;
     expect((await 销售初判(身份(丙), 丙那条, "无效", { invalidReason: "联系方式无效" })).ok).toBe(true);
-    expect((await 市场复核(身份(市场), 丙那条, false)).ok).toBe(true);
+    expect((await 市场复核(身份(市场), 丙那条, false, "信息不实")).ok).toBe(true);
     // 下一条补发给丙；再下一条本轮正常轮到丙（他还是最少的 1 条），照常给；然后新一轮甲、乙
     expect((await 分几条(4)).map(名)).toEqual(["丙", "丙", "甲", "乙"]);
     const 行 = await 以(总管, () => 本月分配情况());
@@ -368,7 +368,7 @@ describe("用户 11-20 两种情形：补发不影响轮转", () => {
     // 补发来的那条进线索验证（市场分给销售），判无效 → 再记 1 个
     await prisma.project.update({ where: { id: N }, data: { node: "线索验证" } });
     expect((await 销售初判(身份(甲), N, "无效", { invalidReason: "联系方式无效" })).ok).toBe(true);
-    expect((await 市场复核(身份(市场), N, false)).ok).toBe(true);
+    expect((await 市场复核(身份(市场), N, false, "信息不实")).ok).toBe(true);
     expect(await 待补(甲)).toBe(1);
   });
 });
@@ -412,11 +412,13 @@ describe("恢复判无效的线索：没用掉的待补作废", () => {
 describe("各自动分配入口都走同一套挑人（读挑人底子 + 挑接手人），事务里复核带上重读的待补", () => {
   it("调 挑接手人 的地方都在复核里重读待用补位、写分配记录后用掉补位", () => {
     const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
-    for (const f of ["src/app/(app)/leads/assign-actions.ts", "src/app/(app)/customers/pool-actions.ts"]) {
-      const s = 读(f);
-      expect(s, f).toMatch(/本月分配行\([^)]*tx\), 底\.用补位 \? await 待用补位行\(/);
-      expect(s, f).toContain("await 用掉补位(tx,");
+    // 公海那处的复核在 dedupe-claim.ts 查重领取挑（T-1814 搬过去），出手的事务里必须调它
+    const 复核在 = { "src/app/(app)/leads/assign-actions.ts": "src/app/(app)/leads/assign-actions.ts", "src/app/(app)/customers/pool-actions.ts": "src/lib/enterprise/dedupe-claim.ts" };
+    for (const [f, 复] of Object.entries(复核在)) {
+      expect(读(复), 复).toMatch(/本月分配行\([^)]*tx\), 底\.用补位 \? await 待用补位行\(/);
+      expect(读(f), f).toContain("await 用掉补位(tx,");
     }
+    expect(读("src/app/(app)/customers/pool-actions.ts")).toContain("await 查重领取复核(tx, 候, 底, 跳过, 查满, 谁)");
     // 别的文件不另写挑人：挑接手人 只在这两处和估算里调
     const 调的 = (读("src/lib/enterprise/assign-eta.ts").includes("前面几条(") && !读("src/lib/enterprise/assign-eta.ts").includes("挑接手人("));
     expect(调的).toBe(true);

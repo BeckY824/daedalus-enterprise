@@ -1,4 +1,5 @@
 import { 名字打码器, 名字打码页, 认不出也打 } from "@/lib/enterprise/name-mask";
+import { 读提醒间隔 } from "@/lib/enterprise/receive-remind";
 import { 设置口 } from "@/packs/settings-server";
 import { 到期提前天数键, 催验收天数键 } from "@/lib/settings-pack-words";
 import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
@@ -64,7 +65,7 @@ import { 同名带邮箱 } from "@/lib/utils";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
-import { 能进设置, 是总管理, 能进开票名单, 打开后不能新建的人们, 是系统管理员, 是教练, 只看的人, 财务的, 开票列表财务, 没设业务角色 } from "@/lib/enterprise/permissions";
+import { 能进设置, 是系统管理员, 能进开票名单, 打开后不能新建的人们, 是教练, 只看的人, 财务的, 开票列表财务, 没设业务角色 } from "@/lib/enterprise/permissions";
 import { 读指定人原文 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
@@ -354,7 +355,7 @@ async function SettingsBody() {
             const 指定 = 直属上级of(org, u.id);
             return {
               // m.bizRole 只是主角色；角色框是多选，要给全（逗号串）——给主角色的话兼的角色刷新就不见了，再改一次就被冲掉
-              id: u.id, name: 名.get(u.id)!, deptId: m.deptId, bizRole: m.角色们.join(","), line: m.line,
+              id: u.id, name: 名.get(u.id)!, deptId: m.deptId, bizRole: m.角色们.join(","), line: m.line, bothLines: m.两边,
               managerId: 指定, dottedManagerId: 虚线上级of(org, u.id),
             };
           }),
@@ -362,7 +363,7 @@ async function SettingsBody() {
           能改: 可改,
           是老板: 可改,
           // 勾了「不管设置」的总管理：只看的提示要说这个，不能说「只有总管理能改」（D2-1）
-          不管设置: 是总管理(me, 权限org) && !!权限org?.成员.get(me.id)?.不管设置,
+          不管设置: 是系统管理员(me, 权限org) && !!权限org?.成员.get(me.id)?.不管设置,
           规则开着: 开关,
           起算时刻,
           字段权限,
@@ -467,7 +468,7 @@ async function SettingsBody() {
   const 用量明细 = 有规矩("设置") && 计量开着() && 可看 ? await 用量报表(new Date()) : undefined;
   // 接收设置·本人开关（E-1141）：企业版里能当负责人的人才有这一栏；管理员暂停（回收次数满）另标出来，本人开关解不开
   const 接收设置 = 有规矩("设置") && !(await 不能当负责人(me.id))
-    ? { ...(await 读本人接收(me.id)), 管理员暂停: !!(await 我的回收暂停(me.id)) }
+    ? { ...(await 读本人接收(me.id)), 提醒间隔: await 读提醒间隔(me.id), 管理员暂停: !!(await 我的回收暂停(me.id)) }
     : null;
   const 接收档 = 接收设置 && (await 停表开着()) ? { 付费: 接收日历开着(), 今天: 北京日(接收现在()) } : null;
   const 不渲染项 = await 不渲染设置项(有规矩("设置"), 可看 && !只读, me.id);
@@ -491,7 +492,7 @@ async function SettingsBody() {
       只读={只读}
       身份={范围.身份}
       我的角色={[...(权限org?.成员.get(me.id)?.角色们 ?? [])]}
-      条线={!!权限org?.成员.get(me.id)?.line && !是总管理(me, 权限org)}
+      条线={!!权限org?.成员.get(me.id)?.line && !是系统管理员(me, 权限org)}
       /* 授权信息（2.2）：企业版（org 非空）的系统管理员和只读管理员（两者内容一样），其余身份不给；已用席位 = 在职成员数，只显示不拦 */
       授权信息={org && (可看 || 范围.身份 === "只读管理员") ? 整理授权信息(带缓存读授权(), users.filter((u) => u.active).length) : null}
       线索配额={线索配额}
@@ -503,7 +504,7 @@ async function SettingsBody() {
       /* 不能导入的人那栏永远是空的，不摆 */
       导入记录={能导入 && (!有规矩("设置") || 可进)}
       /* 回收站副手（V3.5.1）不是系统管理员、进不了后台设置，回收站这栏照样给；勾了「不管设置」的系统管理员仍跟着「可进」走 */
-      回收站={有回收站 && (可进 || !是总管理(me, 权限org))}
+      回收站={有回收站 && (可进 || !是系统管理员(me, 权限org))}
       场景包={可进 && 新功能开着(能力表.场景包)}
       /* 设置搜索只给真渲染的卡：录音加精确认人要话术库 + 录音加精都开，能力打分的权重要打分开着 */
       生效能力={[...生效能力of()]}
@@ -519,8 +520,8 @@ async function SettingsBody() {
       日志更早={日志更早}
       拦截记录={拦截记录}
       导出记录={导出日志 && 导出日志.map(成日志行)}
-      /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
-      合并台账={有规矩("设置") && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
+      /* 合并台账（12-02）：只给系统管理员，动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
+      合并台账={有规矩("设置") && 可进 && 是系统管理员(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
       /* 附件占比（二阶段 5.2）：开关显式开 + 系统管理员；动作里再判一遍 */
       附件占比={可进 && (await 能看附件占比(me, 权限org)) ? { 查: 查附件占比 } : null}
       /* 功能使用情况（T-0741）：只给系统管理员；动作里再判一遍，数是打开那一段时才去查的 */

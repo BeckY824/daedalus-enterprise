@@ -43,6 +43,7 @@ import { 收掉到期提醒 } from "./rec-notice";
 import { 补放回收着的 } from "./rec-restore";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 录音草稿快到期通知, 录音自动删除通知, 录音转写超量通知 } from "../notice-sources";
+import { 包停了 } from "@/lib/packs-off";
 
 export const 清理间隔毫秒 = 60 * 60 * 1000;
 /** 录音根下没主的目录放多久才删（刚开始的录音库里一定有行，这只是再保险一点） */
@@ -95,6 +96,7 @@ export async function 清没存成的内容(现在: number, 中间?: () => Promi
 
 export async function 清理一轮(opt: { 现在?: number } = {}): Promise<清理结果> {
   const 果: 清理结果 = { 提醒: 0, 到期: 0, 项目没了: 0, 停用: 0, 删文件: 0, 清内容: 0, 音频到期: 0, 兜底: 0, 没主目录: 0, 超量提醒: false };
+  if (包停了("教练")) return 果;
   const 用途们 = await 开着的用途();
   const 现在 = opt.现在 ?? Date.now();
   const 此刻 = new Date(现在);

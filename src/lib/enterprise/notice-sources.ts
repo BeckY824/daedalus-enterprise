@@ -5,6 +5,8 @@
  * - 收件人看不到的数据（复核人看不到销售的项目）用 看全部 读名字；链接指向他确实能打开的页面
  * - 每个函数都吞掉所有错误：通知只是顺带的，任何一步出错都不能连累已经做成的分配、验证、交接
  */
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 附言尾 } from "@/lib/enterprise/reject-reason";
 import { prisma, defaultClient } from "@/lib/prisma"; import { 领不回冷却话 } from "./return-cooldown"; import { 读冷却天数 } from "./return-cooldown-setting";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -51,7 +53,7 @@ export async function 稳(名: string, 做: () => Promise<unknown>): Promise<voi
   }
 }
 
-const 分钟 = () => Math.floor(Date.now() / 60_000);
+export const 分钟 = () => Math.floor(Date.now() / 60_000);
 
 /* ───────────────────────── 分配线索 ───────────────────────── */
 
@@ -423,7 +425,7 @@ export async function 离职带走待分配通知(离职者: string, 接手人: 
 /**
  * 验证走了一步之后：现在等谁拍板就通知谁。
  * 市场复核 → 能拍板的那几位（org-core 市场复核人们，和拍板同一份：建的人 / 直属市场管理 → 客户创建人那条链 → 无主线索复核人 → 系统管理员；11-18）；
- * 总管理终判 → 系统管理员（同拍板的 是总管理）；销售终验、销售认领 → 项目负责人。
+ * 总管理终判 → 系统管理员；销售终验、销售认领 → 项目负责人。
  * 同一条线索同一步同一轮只通知一次（key 带上验证行的 updatedAt）
  */
 export async function 验证待办通知(me: 人, projectId: string): Promise<void> {
@@ -481,7 +483,7 @@ async function 判无效结果通知(me: 人, org: Awaited<ReturnType<typeof 读
   await notify(在职负责人或上级(org, p.ownerId).filter((id) => id !== me.id), {
     kind: "线索验证",
     title: `线索「${p.name}」管理员最终判了无效`,
-    body: `${me.name} 判了无效${末.note ? `：${末.note}。` : "。"}${补了 ? "已记 1 条判无效待补，下一条自动分配优先补给你。" : ""}`,
+    body: `${me.name} 判了无效${末.note ? `：${通知文字打码(末.note)}。` : "。"}${补了 ? "已记 1 条判无效待补，下一条自动分配优先补给你。" : ""}`,
     link: `/projects/${p.id}`,
     key: `verify:${p.id}:判无效:${版.getTime()}`,
   });
@@ -498,19 +500,6 @@ export async function 入组申请通知(me: 人, projectId: string, 负责人: 
       body: "在项目页的项目组里或项目列表顶上点同意 / 拒绝；7 天没处理会自动作废。",
       link: 到卡(projectId, 项目组落点),
       key: `apply:${projectId}:${me.id}:${申请于}`, // 按这次申请的时刻去重：同一次不重发，作废后再申请是新的一次
-    });
-  });
-}
-
-/** 入组申请的结果告诉申请的人 */
-export async function 入组申请结果通知(projectId: string, 申请人: string, 项目名: string, 同意: boolean, 申请于: number): Promise<void> {
-  await 稳("入组申请结果通知", async () => {
-    await notify([申请人], {
-      kind: "项目邀请",
-      title: `你加入项目「${项目名}」的申请${同意 ? "通过了" : "没有通过"}`,
-      body: 同意 ? "现在能在项目组里看到它。" : "需要的话可以再申请，或请负责人直接邀请你。",
-      link: 同意 ? `/projects/${projectId}` : "/projects",
-      key: `apply-r:${projectId}:${申请人}:${申请于}:${同意 ? 1 : 0}`,
     });
   });
 }
@@ -614,7 +603,7 @@ export type 交接事件 = "发起" | "已确认" | "已拒收" | "已撤回";
  */
 export type 离职确认说 = { 段: string; 跳过: string };
 
-export async function 交接通知(me: 人, handoverId: string, 事件: 交接事件, 留下?: readonly 留下的活[], 实转?: readonly string[], 离职实?: 离职确认说, 拒因?: string, 原待审?: boolean): Promise<void> {
+export async function 交接通知(me: 人, handoverId: string, 事件: 交接事件, 留下?: readonly 留下的活[], 实转?: readonly string[], 离职实?: 离职确认说, 拒因?: string, 原待审?: boolean, 附言?: string): Promise<void> {
   await 验证待办跟人();
   await 稳("交接通知", async () => {
     const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id: handoverId } }));
@@ -677,7 +666,7 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
             : 申请 ? `你确认后才转到你名下；不确认不生效，${物}还在原负责人名下。` : "确认之前这些客户还在原负责人名下，确认后才转到你名下。"
           : 放回原因(拒因) ?? "",
         留下?.length ? await 客户上还留着(留下.map((l) => ({ toUserId: h.toUserId, 留下: l }))) : null,
-      ),
+      ) + (事件 === "已确认" ? 附言尾(通知文字打码(附言 ?? "")) : ""),
       link: 直达 ? `/customers/${直达.id}` : 事件 === "发起" ? 待我接手链接 : 移交落点(h, 事件 === "已确认" ? null : 收),
       key,
     });

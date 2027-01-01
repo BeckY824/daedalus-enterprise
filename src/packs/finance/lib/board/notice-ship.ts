@@ -1,6 +1,7 @@
 /**
  * 财务包的「叫车」「接着办」两类通知（T-1592 甲、T-1617；T-1704 甲三从 enterprise/notice-live-ship.ts 原样搬来），由 notice-judge.ts 调
  */
+import { 查通知 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -38,7 +39,7 @@ export async function 叫车接着办现况(me: { id: string; role: string }, �
   // 改回进行中的「接着办」（T-1617）：原来那条请备货 / 请叫车还在的，恢复那条，这条只看；没收过原来那条的（名单换了人），这条算要办
   if (续.length) {
     const 单们 = new Map((await 看全部(() => 分段查(件们(续), (段) => prisma.entShipment.findMany({ where: { id: { in: 段 } }, select: { id: true, status: true, method: true, verdictAt: true, project: { select: { result: true, exceptionCategoryId: true, deletedAt: true } } } })))).map((r) => [r.id, r]));
-    const 原 = (await prisma.entNotice.findMany({ where: { userId: me.id, OR: [{ dedupeKey: { startsWith: "ship-ready-ask:" } }, { dedupeKey: { startsWith: "ship-goods:" } }, { dedupeKey: { startsWith: "ship-reready:" } }, { dedupeKey: { startsWith: "ship-verdict:" }, AND: { dedupeKey: { endsWith: ":岗" } } }] }, select: { dedupeKey: true } })).map((n) => n.dedupeKey);
+    const 原 = (await 查通知("财务", prisma, { where: { userId: me.id, OR: [{ dedupeKey: { startsWith: "ship-ready-ask:" } }, { dedupeKey: { startsWith: "ship-goods:" } }, { dedupeKey: { startsWith: "ship-reready:" } }, { dedupeKey: { startsWith: "ship-verdict:" }, AND: { dedupeKey: { endsWith: ":岗" } } }] }, select: { dedupeKey: true } })).map((n) => n.dedupeKey);
     const 归我 = (岗: "生产" | "发运") => { const x = 指定人们(岗, org).filter((id) => 能办(岗, { id, role: "" }, org)); return x.length ? x.includes(me.id) : 是系统管理员of(org, me.id); };
     for (const x of 续) {
       const r = 单们.get(x.件);

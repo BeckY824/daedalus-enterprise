@@ -40,6 +40,8 @@ import { 忘掉企业版范围 } from "./visibility";
 import { 处理页列们 } from "./delete-request-list";
 import { 公海名打码 } from "./phone-mask";
 import { notify } from "./notify";
+import { 通知文字打码 } from "./notice-mask";
+import { 读附言, 附言尾 } from "./reject-reason";
 import { 客户被删通知 } from "./customer-deleted-notice";
 import { 本版有删除申请, 删除申请开着, 删除申请状态 as 状态, 删除申请页, 申请名, 申请名单, 随删作废, 通知申请作废, 种类叫法, type 作废行, type 删除种类 } from "./delete-request-core";
 import { 删除办结 } from "@/lib/enterprise/notice-settle";
@@ -313,10 +315,12 @@ export type 处理结果 = { ok: true; 成的: { id: string; kind: 删除种类;
 const 去重 = (ids: unknown): string[] => [...new Set((Array.isArray(ids) ? ids : []).filter((x): x is string => typeof x === "string" && !!x))];
 
 /** 同意并删除（可多条，每条一笔事务，部分不成不影响其余） */
-export async function 同意删除申请(me: 人, org: 组织 | null, ids: readonly string[], 现在: Date): Promise<处理结果> {
+export async function 同意删除申请(me: 人, org: 组织 | null, ids: readonly string[], 现在: Date, 附言原文?: string): Promise<处理结果> {
   if (!能处理删除申请(me, org)) return { ok: false, error: 申请话.不能处理 };
   const 要 = 去重(ids);
   if (!要.length) return { ok: false, error: "请先选要处理的申请" };
+  const 附 = 读附言(附言原文);
+  if (!附.ok) return { ok: false, error: 附.error };
   const b = await getBusiness(), 状态开 = await 客户状态自动();
   const 成的: EntDeleteRequest[] = [], 没成的: { id: string; 名: string; 原因: string }[] = [], 作废的: 作废行[] = [];
   const 挡 = 连着出错();
@@ -332,12 +336,12 @@ export async function 同意删除申请(me: 人, org: 组织 | null, ids: reado
     const 申请人 = (await 看全部(() => prisma.user.findUnique({ where: { id: 行.byUserId }, select: { name: true } })).catch(() => null))?.name ?? "";
     await recordAudit({
       user: { id: me.id, name: me.name ?? "" }, action: "delete", entity: 行.kind === "customer" ? "Customer" : "Project", entityId: 行.targetId,
-      summary: `同意 ${申请人} 的删除申请：删除${申请名(行)}（进回收站，${回收站保留天数} 天内可恢复）`, detail: { 申请: 行.id, 申请人: 行.byUserId, 原因: 行.reason },
+      summary: `同意 ${申请人} 的删除申请：删除${申请名(行)}（进回收站，${回收站保留天数} 天内可恢复）`, detail: { 申请: 行.id, 申请人: 行.byUserId, 原因: 行.reason, ...(附.附言 ? { 附言: 附.附言 } : {}) },
     });
   }
   if (成的.length) 忘掉企业版范围(); // 看得到的客户、项目名单跟着变
   await 删除办结();
-  await 通知结果(成的, "同意", me.name ?? "");
+  await 通知结果(成的, "同意", me.name ?? "", 附.附言);
   const 删的客户 = new Map(成的.filter((x) => x.kind === "customer").map((x) => [x.targetId, x.byUserId])); // 申请人已有「同意」那条，只告诉别人（T-1604）
   if (删的客户.size) await 客户被删通知({ id: me.id, name: me.name ?? "" }, [...删的客户.keys()], 现在, 删的客户);
   await 通知申请作废(作废的);
@@ -424,12 +428,12 @@ export async function 拒绝删除申请(me: 人, org: 组织 | null, ids: reado
 }
 
 /** 结果告诉申请人：一人一条 */
-async function 通知结果(们: readonly EntDeleteRequest[], 结: "同意" | "拒绝", 处理人: string, 理由 = ""): Promise<void> {
+async function 通知结果(们: readonly EntDeleteRequest[], 结: "同意" | "拒绝", 处理人: string, /** 拒绝 = 理由；同意 = 附言（可空） */ 话 = ""): Promise<void> {
   for (const 人 of new Set(们.map((r) => r.byUserId))) {
     const 他的 = 们.filter((r) => r.byUserId === 人);
     await notify([人], {
       kind: "删除申请", title: 结 === "同意" ? `你的 ${他的.length} 条删除申请已同意` : `你的 ${他的.length} 条删除申请没有同意`,
-      body: 结 === "同意" ? `${处理人} 同意了：${申请名单(他的)}已进回收站，${回收站保留天数} 天内可以找系统管理员恢复。` : `${处理人} 拒绝了：${理由}。${申请名单(他的)}没有删除。`,
+      body: 结 === "同意" ? `${处理人} 同意了：${申请名单(他的)}已进回收站，${回收站保留天数} 天内可以找系统管理员恢复。${附言尾(通知文字打码(话))}` : `${处理人} 拒绝了：${话}。${申请名单(他的)}没有删除。`,
       link: 删除申请页, key: `delete-request-done:${他的[0].id}`,
     });
   }

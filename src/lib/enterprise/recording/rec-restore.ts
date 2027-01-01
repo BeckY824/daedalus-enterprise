@@ -14,6 +14,7 @@ import { 放弃留存毫秒, 自动删头, 自动删话, 草稿保留天 } from 
 import { 录音目录, 删录音文件 } from "./rec-store";
 import { 停用状态 } from "./rec-keep-old";
 import { 收掉到期提醒 } from "./rec-notice"; import { 页面停用清理 } from "./rec-keep-old";
+import { 搬归属 } from "@/lib/packs-paused";
 
 /** 要放回的项目，连同收起它名下录音的那一下的时刻：撤销进公海 = 进公海的时刻，回收站恢复 = 删除时刻 */
 export type 收起批 = { id: string; 收于: Date };
@@ -73,7 +74,7 @@ async function 放一条(初: 收着行, 现在: number, 过期: (删于: Date) 
     if (因) return 因;
     const 这: 收着行 = r;
     const { id, status, heldStatus, heldError } = 这;
-    const 改到 = await 主题写(() => prisma.$transaction(async (tx) => {
+    const 改到 = await 搬归属(() => 主题写(() => prisma.$transaction(async (tx) => {
       const 改 = await tx.entCoachRecording.updateMany({
         where: { id, status, heldStatus, audioPurgedAt: null },
         data: { status: heldStatus!, error: heldError, deletedAt: null, heldStatus: null, heldError: null },
@@ -83,7 +84,7 @@ async function 放一条(初: 收着行, 现在: number, 过期: (删于: Date) 
         await tx.setting.deleteMany({ where: { key: 欠放键 + id } });
       }
       return 改.count;
-    }));
+    })));
     if (改到) return true;
     r = (await 找({ id }))[0];
   }

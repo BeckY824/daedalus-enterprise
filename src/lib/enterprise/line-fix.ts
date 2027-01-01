@@ -30,7 +30,10 @@ import { 分配方式叫法 } from "./dict";
 import { notify } from "./notify";
 import { 挑不到原因 } from "./await-assign-core"; // 去掉「可以手动指派」「或者手动分」：等确认时别处也分不了
 import { 分错线办结 } from "./notice-settle";
+import { 读附言, 附言尾 } from "./reject-reason";
 import { 分错线状态 as 状态, 分错线页, 分错线开着, 另一条线 } from "./line-fix-core";
+import { 刷新公司自定日 } from "./cn-workday";
+import { 在夜里 } from "./quiet-hours";
 
 type 库 = Prisma.TransactionClient;
 type 人 = 谁 & { name?: string };
@@ -220,9 +223,12 @@ async function 收尾(r: EntLineFix, 新: string, 系统号: string, me: 人, �
 /** 处理中多久没动静算断了，可以接着点 */
 const 断了分钟 = 2;
 
-export async function 同意分错线(me: 人, id: string, 现在: Date): Promise<分错线结果> {
+export async function 同意分错线(me: 人, id: string, 现在: Date, 附话?: string): Promise<分错线结果> {
   const x = await 核确认人(me, id);
   if ("error" in x) return { ok: false, error: x.error };
+  const 读 = 读附言(附话);
+  if (!读.ok) return 读;
+  const { 附言 } = 读;
   // 断在中间的那条：两分钟没动静才让接着做（updatedAt 当锁，抢到的那位往前拨）
   const r = (await 抢(id, 状态.待, { status: 状态.中, decidedById: me.id, updatedAt: 现在 }))
     ?? (await 查完再写(async (tx) => ((await tx.entLineFix.updateMany({ where: { id, status: 状态.中, updatedAt: { lt: new Date(现在.getTime() - 断了分钟 * 60_000) } }, data: { decidedById: me.id, updatedAt: 现在 } })).count ? tx.entLineFix.findUnique({ where: { id } }) : null)));
@@ -252,9 +258,9 @@ export async function 同意分错线(me: 人, id: string, 现在: Date): Promis
       }
     }
     const { 补了 } = await 收尾(r, 新, 系统操作人.id, me, 现在);
-    await 留痕(me, "line-fix-approve", r, "同意分错业务线", { 接手人: 新, 补一条: 补了 });
+    await 留痕(me, "line-fix-approve", r, "同意分错业务线", { 接手人: 新, 补一条: 补了, ...(附言 ? { 附言 } : {}) });
     await 分错线办结();
-    await notify([r.byUserId], { kind: "分错业务线", title: `客户「${r.customerName}」已改到${r.toLine}`, body: `市场管理同意了，客户已分给${r.toLine}的同事${补了 ? "，给你补 1 条名额" : ""}`, link: null, key: `line-fix-done:${id}` });
+    await notify([r.byUserId], { kind: "分错业务线", title: `客户「${r.customerName}」已改到${r.toLine}`, body: `市场管理同意了，客户已分给${r.toLine}的同事${补了 ? "，给你补 1 条名额" : ""}${附言尾(附言)}`, link: null, key: `line-fix-done:${id}` });
     const 名 = (await prisma.user.findUnique({ where: { id: 新 }, select: { name: true } }))?.name ?? "";
     return { ok: true, 话: `已改到${r.toLine}，分给了${名}${补了 ? "，原来的销售补 1 条" : ""}` };
   } catch (e) {
@@ -293,6 +299,8 @@ export async function 作废失效分错线(现在: Date): Promise<number> {
 
 /** 满 24 小时没处理：再提醒市场管理一次，同时提醒系统管理员（同一条只提醒一次，键去重） */
 export async function 钟上分错线提醒(现在: Date): Promise<number> {
+  await 刷新公司自定日();
+  if (在夜里(现在)) return 0; // 夜里到点的等免打扰结束后第一遍再办（E-1786）
   const 们 = await prisma.entLineFix.findMany({ where: { ...没做完, createdAt: { lte: new Date(现在.getTime() - 24 * 3600_000) } }, take: 200, orderBy: { createdAt: "asc" } });
   if (!们.length) return 0;
   const org = await 权限组织(prisma);

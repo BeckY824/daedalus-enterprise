@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 167 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 247 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -37,6 +37,7 @@
     src/lib/agent/coach-people.ts
     src/lib/agent/find-name.ts
     src/lib/agent/plan-to-project.ts
+    src/lib/agent/project-tools.ts
     src/lib/agent/query.ts
     src/lib/agent/run.ts
     src/lib/agent/tools.ts
@@ -55,19 +56,28 @@
     src/lib/enterprise/assign-line.ts
     src/lib/enterprise/assign-use.ts
     src/lib/enterprise/attach-approval.ts
+    src/lib/enterprise/attach-usage.ts
+    src/lib/enterprise/await-assign-scope.ts
     src/lib/enterprise/coach-scope.ts
+    src/lib/enterprise/colleague-item.ts
     src/lib/enterprise/contact-dedupe.ts
     src/lib/enterprise/copy-hint.ts
     src/lib/enterprise/create-why.ts
     src/lib/enterprise/creator-market.ts
     src/lib/enterprise/credit-meter.ts
+    src/lib/enterprise/cross-line-transfer.ts
     src/lib/enterprise/cust-auto-assign.ts
+    src/lib/enterprise/customer-delete-entry.ts
+    src/lib/enterprise/customer-merge.ts
     src/lib/enterprise/customer-region.ts
     src/lib/enterprise/dedupe-claim.ts
+    src/lib/enterprise/delete-request.ts
     src/lib/enterprise/demo-switch.ts
     src/lib/enterprise/dict.ts
     src/lib/enterprise/direct-assign.ts
+    src/lib/enterprise/dupe-groups.ts
     src/lib/enterprise/dupe-ledger.ts
+    src/lib/enterprise/dupe-trail.ts
     src/lib/enterprise/edit-perm-table.ts
     src/lib/enterprise/edit-perm.ts
     src/lib/enterprise/field-perm-table.ts
@@ -76,6 +86,7 @@
     src/lib/enterprise/finance-people-fill.ts
     src/lib/enterprise/finance-people.ts
     src/lib/enterprise/flow-line-core.ts
+    src/lib/enterprise/follow-attach-del.ts
     src/lib/enterprise/follow-perm.ts
     src/lib/enterprise/guide-core.ts
     src/lib/enterprise/guide-who.ts
@@ -87,8 +98,11 @@
     src/lib/enterprise/import-perm.ts
     src/lib/enterprise/lead-assign.ts
     src/lib/enterprise/lead-full-notice.ts
+    src/lib/enterprise/lead-giveup-return.ts
     src/lib/enterprise/leave-manual-assign.ts
     src/lib/enterprise/left-members.ts
+    src/lib/enterprise/legacy-transfer.ts
+    src/lib/enterprise/line-fix.ts
     src/lib/enterprise/line-viewer.ts
     src/lib/enterprise/list-cols-table.ts
     src/lib/enterprise/log-scope.ts
@@ -96,11 +110,18 @@
     src/lib/enterprise/market-transfer.ts
     src/lib/enterprise/market-view.ts
     src/lib/enterprise/market.ts
+    src/lib/enterprise/merge-ledger.ts
+    src/lib/enterprise/merge-request.ts
     src/lib/enterprise/my-ai-usage.ts
     src/lib/enterprise/name-mask.ts
     src/lib/enterprise/nav.ts
     src/lib/enterprise/new-lead-card-data.ts
+    src/lib/enterprise/notice-live-hand.ts
+    src/lib/enterprise/notice-live.ts
     src/lib/enterprise/notice-sources.ts
+    src/lib/enterprise/objection-core.ts
+    src/lib/enterprise/objection-guard.ts
+    src/lib/enterprise/objection-remind.ts
     src/lib/enterprise/offboard-handover.ts
     src/lib/enterprise/offboard-void.ts
     src/lib/enterprise/org-core.ts
@@ -108,20 +129,32 @@
     src/lib/enterprise/org.ts
     src/lib/enterprise/owner-fix-e1157.ts
     src/lib/enterprise/owner-same-line-core.ts
+    src/lib/enterprise/owner-same-line-new.ts
     src/lib/enterprise/owner-same-line-pick.ts
     src/lib/enterprise/password-login.ts
     src/lib/enterprise/pending-claim-remind-core.ts
     src/lib/enterprise/pending-claim-remind.ts
+    src/lib/enterprise/permissions-delete.ts
     src/lib/enterprise/permissions.ts
     src/lib/enterprise/phone-mask.ts
     src/lib/enterprise/plan-owner-view.ts
     src/lib/enterprise/policy-table.ts
     src/lib/enterprise/pool-follow-reason.ts
+    src/lib/enterprise/pool-just-released.ts
+    src/lib/enterprise/pool-line-guard.ts
+    src/lib/enterprise/pool-rating-read.ts
     src/lib/enterprise/pool-say.ts
     src/lib/enterprise/post-handover-core.ts
+    src/lib/enterprise/project-merge-request.ts
+    src/lib/enterprise/project-merge.ts
+    src/lib/enterprise/project-move-customer.ts
+    src/lib/enterprise/reason-class-edit.ts
     src/lib/enterprise/receive-self.ts
+    src/lib/enterprise/recycle-cap.ts
+    src/lib/enterprise/release-cap.ts
     src/lib/enterprise/repeat-inquiry-v1-board.ts
     src/lib/enterprise/repeat-inquiry.ts
+    src/lib/enterprise/repeat-unbuilt.ts
     src/lib/enterprise/reply-overdue.ts
     src/lib/enterprise/role-change-holdings.ts
     src/lib/enterprise/rules-table.ts
@@ -130,11 +163,15 @@
     src/lib/enterprise/settings-registry.ts
     src/lib/enterprise/settings-scope-data.ts
     src/lib/enterprise/settings-scope.ts
+    src/lib/enterprise/share-confirm-who.ts
     src/lib/enterprise/submit-follow.ts
     src/lib/enterprise/switch-table.ts
     src/lib/enterprise/transfer-why-off.ts
-    src/lib/enterprise/tri-state-hold.ts
+    src/lib/enterprise/tri-state-detail.ts
+    src/lib/enterprise/tri-state-notice.ts
     src/lib/enterprise/tri-state-onsite.ts
+    src/lib/enterprise/tri-state-people.ts
+    src/lib/enterprise/use-count-report.ts
     src/lib/enterprise/use-count.ts
     src/lib/enterprise/view-as-menu.ts
     src/lib/enterprise/view-as.ts
@@ -148,21 +185,30 @@
     src/lib/project/blocker-rules.ts
     src/lib/project/blocker.ts
     src/lib/project/board-member.ts
+    src/lib/project/contract-card-change.ts
+    src/lib/project/contracts-db.ts
     src/lib/project/customer-list-projects.ts
     src/lib/project/customer-new-data.ts
     src/lib/project/db.ts
     src/lib/project/finance-board/people.ts
     src/lib/project/finance-board/write-scopes.ts
     src/lib/project/follow-needs-project.ts
+    src/lib/project/handover-page.ts
+    src/lib/project/handover.ts
     src/lib/project/home-cards-db.ts
     src/lib/project/import-history-db.ts
     src/lib/project/import-history.ts
+    src/lib/project/invoiced-words.ts
+    src/lib/project/lead-verify-creator.ts
     src/lib/project/lead-verify-timeout.ts
+    src/lib/project/lead-verify-words.ts
     src/lib/project/lead-verify.ts
     src/lib/project/new-cust-assign.ts
     src/lib/project/nightly.ts
     src/lib/project/pool-owner.ts
     src/lib/project/profile-receipts.ts
+    src/lib/project/proof-card.ts
+    src/lib/project/proof-rules.ts
     src/lib/project/quick-project-check.ts
     src/lib/project/recon-scope.ts
     src/lib/project/self-assign-mode.ts
@@ -184,9 +230,33 @@
     src/packs/coach/lib/script-perm.ts
     src/packs/coach/lib/script-roles.ts
     src/packs/coach/lib/skill-score-who.ts
+    src/packs/feishu/lib/feishu-inbox.ts
     src/packs/finance/lib/agent/commission-unfixed.ts
+    src/packs/finance/lib/board/board-sum.ts
+    src/packs/finance/lib/board/contract-change-db.ts
+    src/packs/finance/lib/board/contract-change-read.ts
+    src/packs/finance/lib/board/contract-extra-db.ts
+    src/packs/finance/lib/board/due-remind.ts
+    src/packs/finance/lib/board/finance-send.ts
+    src/packs/finance/lib/board/invoice-file.ts
+    src/packs/finance/lib/board/notice-ship.ts
+    src/packs/finance/lib/board/order-no.ts
     src/packs/finance/lib/board/platform-attach.ts
+    src/packs/finance/lib/board/platform-card.ts
+    src/packs/finance/lib/board/platform-db.ts
+    src/packs/finance/lib/board/platform-read.ts
+    src/packs/finance/lib/board/platform-show.ts
+    src/packs/finance/lib/board/pre-shipped-list.ts
+    src/packs/finance/lib/board/price-read.ts
+    src/packs/finance/lib/board/proof-returned.ts
     src/packs/finance/lib/board/refund-db.ts
+    src/packs/finance/lib/board/shipment-card.ts
+    src/packs/finance/lib/board/shipment-db.ts
+    src/packs/finance/lib/board/shipment-notify.ts
+    src/packs/finance/lib/board/shipment-read.ts
+    src/packs/finance/lib/board/shipment-return.ts
+    src/packs/finance/lib/board/shipment-unready.ts
+    src/packs/finance/lib/board/shipment-unship.ts
     src/packs/finance/lib/board/stage-card.ts
     src/packs/finance/lib/board/stage-db.ts
     src/packs/finance/lib/commission-db.ts
@@ -196,7 +266,17 @@
     src/packs/finance/lib/fee-fields-admin.ts
     src/packs/finance/lib/fee-settings.ts
     src/packs/finance/lib/fee-values.ts
+    src/packs/finance/lib/import-unfixed.ts
+    src/packs/finance/lib/invoiced.ts
+    src/packs/finance/lib/order-fx-db.ts
     src/packs/finance/lib/other-fee-migrate.ts
+    src/packs/finance/lib/payment-db.ts
+    src/packs/finance/lib/payment-fx-db.ts
+    src/packs/finance/lib/proof-card-db.ts
     src/packs/finance/lib/proof-db.ts
+    src/packs/finance/lib/proof-perm.ts
+    src/packs/finance/lib/recon-batch.ts
+    src/packs/finance/lib/recon-import.ts
+    src/packs/finance/lib/recon-page.ts
     src/packs/finance/lib/settle-history.ts
     src/packs/finance/lib/settle-write.ts

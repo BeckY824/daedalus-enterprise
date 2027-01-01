@@ -21,7 +21,7 @@
  * 第二种和 antd 的 modal.confirm 一样顺手，但框是我们自己画的。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Checkbox, Modal } from "antd";
+import { Button, Checkbox, Modal, Input } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import ReasonChips, { 原因成句, 原因缺话, 原因选齐, type 原因设定 } from "@/components/ReasonChips";
 import ReasonWrite, { 填写缺话, type 填写设定 } from "@/components/ReasonWrite";
@@ -68,6 +68,8 @@ export type 后果框参数 = {
   再选?: 原因设定;
   /** 要先勾上才让确认：「我知道签约也会删掉」 */
   须知?: string;
+  /** 必写的一句短话（T-1853，驳回理由）：空着确认键灰、说 缺话；去首尾空白后作为 做 的第一个参数。不和 原因 / 填写 同用 */
+  一句?: { 占位: string; 缺话: string; 上限: number };
   /** 确认之后做的事。回 { ok:false, error } 或抛错 = 没成：原因写在框里，框不关 */
   做: (原因?: string, 凭证id?: string, 再选的?: string) => 做的结果 | Promise<做的结果>;
   /** 框宽，默认 440 */
@@ -89,6 +91,7 @@ export default function ConsequenceDialog({
   凭证,
   再选,
   须知,
+  一句,
   做,
   宽 = 440,
 }: 后果框参数 & {
@@ -122,13 +125,14 @@ export default function ConsequenceDialog({
     }
   }
 
-  const 原因值 = 填写 ? 规整手填原因(写) : 原因 ? 原因成句(原因, 选, 写) : undefined;
+  const 一句缺 = 一句 && !写.trim() ? 一句.缺话 : null;
+  const 原因值 = 一句 ? 写.trim() : 填写 ? 规整手填原因(写) : 原因 ? 原因成句(原因, 选, 写) : undefined;
   const 填写缺 = 填写 ? 填写缺话(写, 填写) : null;
   const 原因齐 = 填写 ? !填写缺 : !原因 || 原因选齐(原因, 选, 写);
   const 要凭证 = !!凭证 && (选 === 凭证.当原因是 || 要附件佐证(原因值)); // 选「其他」手打同一个意思也要传（T-0878，服务端同一处判）
-  const 能确认 = 原因齐 && (!再选 || !!再选了) && (!须知 || 勾) && !忙;
+  const 能确认 = 原因齐 && !一句缺 && (!再选 || !!再选了) && (!须知 || 勾) && !忙;
   /** 确认键为什么灰（T-0456）：和 能确认 同一组条件，正在提交不算 */
-  const 灰因 = 忙 ? null : 填写缺 || (原因 && 原因缺话(原因, 选, 写)) || (再选 && 原因缺话(再选, 再选了, "")) || (须知 && !勾 ? (typeof 须知 === "string" ? `先勾上「${须知}」` : "先勾上框里那句确认") : null);
+  const 灰因 = 忙 ? null : 一句缺 || 填写缺 || (原因 && 原因缺话(原因, 选, 写)) || (再选 && 原因缺话(再选, 再选了, "")) || (须知 && !勾 ? (typeof 须知 === "string" ? `先勾上「${须知}」` : "先勾上框里那句确认") : null);
 
   async function 确认() {
     if (!能确认) return;
@@ -190,6 +194,7 @@ export default function ConsequenceDialog({
         ))}
       </ul>
       {补充 && <div className="csq-more">{补充}</div>}
+      {一句 && <div className="csq-more"><Input placeholder={一句.占位} aria-label={一句.占位} aria-required maxLength={一句.上限} disabled={忙} value={写} onChange={(e) => { set写(e.target.value); set错(""); }} /></div>}
       {原因 && (
         <ReasonChips
           原因={原因}

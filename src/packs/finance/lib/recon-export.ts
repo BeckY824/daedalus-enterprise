@@ -6,7 +6,7 @@
  *   - 币种不相加：主币种占数字格，别的币种写在「其他币种…」那一列。空 = 没填，0 = 填了 0。
  *   - 大表：先只取 id，再每 500 单一批取数，批与批之间让出进程。
  */
-import { 读项目 } from "@/lib/pack-read";
+import { 读项目, 事务里读 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { recordAudit } from "@/lib/audit";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
@@ -77,7 +77,7 @@ export async function 取核对行们(me: 谁, org: 组织 | null, ids: readonly
       const 回款们 = await 列回款们(有);
       const 底价 = new Map(!看底价 ? [] : (await 分段查(有, (s) => prisma.entCommission.findMany({ where: { projectId: { in: s } }, select: { projectId: true, basePrice: true, basePriceCurrency: true, fixedAt: true } }))).map((c) => [c.projectId, c]));
       const 序 = [{ createdAt: "asc" as const }, { id: "asc" as const }];
-      const 合同行 = 多合同 ? await 分段查(有, (s) => prisma.entProjectContract.findMany({ where: { projectId: { in: s } }, orderBy: 序 })) : [];
+      const 合同行 = 多合同 ? await 分段查(有, (s) => 事务里读("财务", "金额", prisma).entProjectContract.findMany({ where: { projectId: { in: s } }, orderBy: 序 })) : [];
       const 发票行 = 凭证 ? await 分段查(有, (s) => prisma.entProjectInvoice.findMany({ where: { projectId: { in: s } }, orderBy: 序 })) : [];
       const 名 = new Map(开票行.map((r) => [r.id, { 客户: r.客户, "项目 / 订单": r.订单号 }]));
       const 位 = new Map(有.map((id, i) => [id, i]));

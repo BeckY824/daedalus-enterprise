@@ -2,7 +2,7 @@
  * 「已发货」点错，签收前撤回（T-1386）。只有点的那个人或系统管理员，不限当天。
  * 单子回已安排（叫车信息、单号留着）；点发货时带出去的物流状态和单号、备着的货、节点、应收日一起收回，告诉负责人
  */
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/enterprise/org"; import { 事务里读 } from "@/lib/pack-read";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -73,7 +73,7 @@ export async function 撤销已发货(me: 发货操作人, shipmentId: string, �
       const 这 = 全.find((x) => x.单号 === 单.id && x.发于 === shippedAt?.getTime());
       // 更晚发出的别批在：项目上的值说的是那一批，不动
       if (!更晚) {
-        const 现 = await 看全部(() => tx.project.findUniqueOrThrow({ where: { id: p.id }, select: { logisticsStatus: true, trackingNo: true } }));
+        const 现 = await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: p.id }, select: { logisticsStatus: true, trackingNo: true } }));
         if (这 && 货同(现, 这.写)) await 写项目货(tx, p.id, 追原(这, 全, new Map(别批.map((x) => [x.id, x.shippedAt!.getTime()]))));
         else 话.push(发货话.物流改过);
         if (这?.备着 && !(await 读备着的货(tx, p.id))) await 记备着的货(tx, me, p.id, 这.备着);

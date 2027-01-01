@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /** 认人 / 判角色的调用与字眼：文件里出现任一，算「有权限判断」。中文字眼不能套 \b（JS 里中文不算单词字符，\b业务角色\b 永远对不上，B2-8 修复前 assign-use.ts / flow-line-core.ts 因此漏掉） */
-export const 判断特征 = /\b(requireUser|requireAdmin|getCurrentUser|getSessionUser|bizRole|isAdmin)\b|是总管理|是销售管理|业务角色|role\s*(===|!==)\s*["'](ADMIN|MANAGER|SALES)["']/;
+export const 判断特征 = /\b(requireUser|requireAdmin|getCurrentUser|getSessionUser|bizRole|isAdmin)\b|是系统管理员|是销售管理|业务角色|role\s*(===|!==)\s*["'](ADMIN|MANAGER|SALES)["']/;
 export const 是动作文件 = (s) => /^(\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']use server["']/.test(s);
 
 /** 库文件：底座的 src/lib/，和各功能包自己的 src/packs/<包名>/lib/ */

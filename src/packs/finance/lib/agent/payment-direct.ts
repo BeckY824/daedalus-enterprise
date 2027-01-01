@@ -5,7 +5,7 @@
  * 比较只接「两位客户谁回款多」（T-1256），见 比两位。
  * 不说还差多少、应收多少；任何情况不写 0 元。
  */
-import { 读客户, 读人员, 读项目 } from "@/lib/pack-read";
+import { 读客户, 读人员, 读项目, 事务里读 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import dayjs from "dayjs";
 import { 包库 } from "@/lib/pack-db";
@@ -109,7 +109,7 @@ async function 对名字(名: string, o: Parameters<typeof 查>[1], 疑 = false,
 }
 
 /** 是同事或部门的名字：问的是人，不是项目、客户 */
-const 是人或部门 = async (名: string) => (await 读人员("财务").user.count({ where: { name: 名 } })) + (await prisma.entDept.count({ where: { name: 名 } })) > 0;
+const 是人或部门 = async (名: string) => (await 读人员("财务").user.count({ where: { name: 名 } })) + (await 事务里读("财务", "人员", prisma).entDept.count({ where: { name: 名 } })) > 0;
 
 type 笔 = 回款料["笔"][number];
 const 钱 = (x: { amount: number; currency: string }, 本位币: string) => 合计文字([{ 币种: x.currency, 合计: x.amount }], 本位币);

@@ -4,7 +4,7 @@
  * 和写入在同一个事务里判（查完再写）：两个人同时记、换页重记，后到的那个一定查得到先到的。
  * 「照记」带回的是看过的那几笔的 id：之后又多出一笔（连点两下「照记」、别人也照记了）就再问一次。
  */
-import { dayjs } from "@/lib/utils";
+import { dayjs } from "@/lib/utils"; import { 事务里读 } from "@/lib/pack-read";
 import { 金额 } from "@/lib/currency";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 日字 } from "@/packs/finance/lib/payment-fx-db";
@@ -29,9 +29,9 @@ export async function 查同款回款(tx: 包库型<"财务">, me: 谁, org: 组
   const 看过 = new Set(Array.isArray(见过) ? 见过 : []);
   if (同.every((r) => 看过.has(r.id))) return null;
   const 别ids = [...new Set(同.map((r) => r.projectId).filter((id) => id !== 这个.id))];
-  const 项目们 = 别ids.length ? await 看全部(async () => await 分段查(别ids, (段) => tx.project.findMany({ where: { id: { in: 段 } }, select: { ...权限项目选, id: true, name: true } }))) : [];
+  const 项目们 = 别ids.length ? await 看全部(async () => await 分段查(别ids, (段) => 事务里读("财务", "项目", tx).project.findMany({ where: { id: { in: 段 } }, select: { ...权限项目选, id: true, name: true } }))) : [];
   const 看得见 = new Map(项目们.filter((p) => { const q = 带已加入(p); return !p.pooledAt && 能看项目(me, q, org) && !创建人只读看(me, q, org); }).map((p) => [p.id, p.name]));
-  const 人 = await 分段查(同.flatMap((r) => (r.userId ? [r.userId] : [])), (段) => tx.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
+  const 人 = await 分段查(同.flatMap((r) => (r.userId ? [r.userId] : [])), (段) => 事务里读("财务", "人员", tx).user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
   const 一句 = (r: (typeof 同)[number]) => {
     const 尾 = `回款时间 ${日字(r.paidAt)}，${金额(r.amount, r.currency)}`;
     if (r.projectId === 这个.id) return `${人.find((u) => u.id === r.userId)?.name || "（记的人已不在）"} ${dayjs(r.createdAt).format("YYYY-MM-DD HH:mm")} 记的，${尾}`;

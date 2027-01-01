@@ -38,6 +38,6 @@ export async function 取改接手人候选(id: string): Promise<改接手人候
   // 分线行：只留这一笔那条线的人（没设线的也不列）
   const 组 = await 权限组织();
   const { 线 } = 分线记(h.counts);
-  const 合 = (id: string) => 组?.成员.get(id)?.line === 线;
+  const 合 = (id: string) => 组?.成员.get(id)?.line === 线 || !!组?.成员.get(id)?.两边;
   return { ok: true, 可选: r.可选 && r.可选.filter(合), 话: r.话 };
 }

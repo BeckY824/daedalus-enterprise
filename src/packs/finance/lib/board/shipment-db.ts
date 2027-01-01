@@ -3,7 +3,9 @@
  * 项目上的备货状态、物流状态、物流单号跟着这里走。给生产、发运的通知只写客户名，不带金额、欠款、原因、合同、项目名。
  * 改发货单一律走 shipment-write.ts 改单（按 states.ts 发货表）。总开关关着：一次不查、一次不写
  */
-import { 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
+import { 改项目, 改项目们 } from "@/lib/pack-write/project";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 事务里读, 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { createHash } from "node:crypto";
@@ -67,7 +69,7 @@ const 占着 = { notIn: ["已取消", "已签收", "已发货"] };
 const 没结论 = { verdict: null, verdictById: null, verdictAt: null, verdictReason: null };
 
 export const 记日志 = (tx: Pick<事务, "auditLog">, me: 发货操作人, p: 项目, 摘要: string, at?: Date) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "shipment", entity: "Project", entityId: p.id, at, summary: `${摘要}（${p.name}）` } });
+  记操作("财务", tx, { userId: me.id, userName: me.name, action: "shipment", entity: "Project", entityId: p.id, at, summary: `${摘要}（${p.name}）` });
 
 // ---------------------------------------------------------------- 负责人：建、改、再提
 
@@ -256,7 +258,7 @@ export async function 补记签收(tx: 事务, projectId: string): Promise<boole
   const 单们 = await tx.entShipment.findMany({ where: { projectId, status: { not: "已取消" }, returnedAt: null }, select: { status: true } });
   if (!单们.length || 单们.some((x) => x.status !== "已签收")) return false;
   const 运输中 = [...(await 运输中物流状态(tx)).名们], 已签收名 = (await 已签收物流状态(tx)).现名;
-  const r = await 分段写(运输中, (段) => tx.project.updateMany({ where: { id: projectId, logisticsStatus: { in: 段 } }, data: { logisticsStatus: 已签收名 } }));
+  const r = await 分段写(运输中, (段) => 改项目们("财务", tx, { id: projectId, logisticsStatus: { in: 段 } }, { logisticsStatus: 已签收名 }));
   return r.count > 0;
 }
 
@@ -304,7 +306,7 @@ export async function 签收(me: 发货操作人, shipmentId: string, 现在: Da
     const 改好 = await 改单(tx, { 动作: "签收", id: 单.id, me, 条件: { returnedAt: null }, data: { signedById: me.id, signedAt: 现在 } });
     if (!改好.ok) return 改好;
     // 还有别的批没签收：项目不算签收完，等最后一批
-    if (!(await tx.entShipment.count({ where: { projectId: p.id, status: 走着, returnedAt: null } }))) await tx.project.update({ where: { id: p.id }, data: { logisticsStatus: (await 已签收物流状态(tx)).现名 } });
+    if (!(await tx.entShipment.count({ where: { projectId: p.id, status: 走着, returnedAt: null } }))) await 改项目("财务", tx, p.id, { logisticsStatus: (await 已签收物流状态(tx)).现名 });
     await 记日志(tx, me, p, "点了已签收");
     return { ok: true as const };
   });
@@ -520,7 +522,7 @@ export async function 开通前已发货(me: 发货操作人, projectId: string,
     if (f?.preShipped) return 拒(发货话.处理过);
     if (f) await tx.entProjectFinance.updateMany({ where: { projectId: p.id, preShipped: false }, data: 值 });
     else await tx.entProjectFinance.create({ data: { projectId: p.id, ...值 } });
-    await tx.project.update({ where: { id: p.id }, data: { stockStatus: 已备货的备货状态, logisticsStatus: (await 已签收物流状态(tx)).现名 } });
+    await 改项目("财务", tx, p.id, { stockStatus: 已备货的备货状态, logisticsStatus: (await 已签收物流状态(tx)).现名 });
     await 改项目节点(tx, {
       projectId: p.id, 从: { phase: "订单", node: 节, result: null }, 到: { phase: "订单", node: "安装实施", result: null }, 操作人: me, 另写: {},
       留痕: { userId: me.id, at: 现在, reason: "开通前已发货（历史补录）" }, 不提醒点评人: true,
@@ -559,7 +561,7 @@ export async function 退回开通前已发货(me: 发货操作人, projectId: s
   // 看不到项目的财务按单办（公海、删了的单不办）；看得到的照原样
   const 盲 = await 看不到(p.id);
   const 办 = () => prisma.$transaction(async (tx) => {
-    if (盲 && !(await tx.project.findFirst({ where: { id: p.id, deletedAt: null, ...项目不在公海 }, select: { id: true } }))) return 拒(看不到项目话);
+    if (盲 && !(await 事务里读("财务", "项目", tx).project.findFirst({ where: { id: p.id, deletedAt: null, ...项目不在公海 }, select: { id: true } }))) return 拒(看不到项目话);
     const 赢 = await tx.entProjectFinance.updateMany({ where: { projectId: p.id, preShipped: true }, data: { preShipped: false, preShippedBackById: me.id, preShippedBackAt: 现在, preShippedBackReason: reason } });
     if (!赢.count) return 拒(发货话.不能退);
     // 后来走的新单放行了、或真发过货：只撤标记。两样都没有才退节点、清物流；新单备好过的备货状态留着

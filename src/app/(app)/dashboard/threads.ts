@@ -201,10 +201,12 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
     select: {
       id: true,
       title: true,
-      messages: { orderBy: { createdAt: "asc" }, take: 200 },
+      // 聊得很长的只取最近 200 条：刷新以后接着聊要的是后头那些（T-1865）
+      messages: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 200 },
     },
   });
   if (!c) return null;
+  c.messages.reverse();
   const [标题行] = await 去掉标题里的ID([{ title: c.title }]);
   const 引用们 = await 引用按现在可见(c.messages.map((m) => 解析(m.refs)), { id: me.id, role: me.role });
   const 标带卡 = 有规矩("首页和外壳");

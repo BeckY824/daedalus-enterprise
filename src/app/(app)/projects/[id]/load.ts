@@ -32,7 +32,8 @@ import { 清空项目钱, 项目金额遮 } from "@/lib/project/amount-mask";
 import { 别人的转让话 } from "@/lib/enterprise/transfer-why-off"; import { 读删除头 } from "../../delete-requests/setting"; import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 能领公海, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 能填结算, 只读角色, 只看的人, 只看某人要改话, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 项目来历 } from "@/lib/enterprise/customer-merge";
 import { 合并异议of } from "@/lib/enterprise/objection";
-import { 可能是确认人, 跨并状态, 算确认人, 是确认人of } from "@/lib/enterprise/project-merge-request";
+import { 跨并待确认of } from "./cross-merge-wait";
+import { 可能是确认人, 算确认人 } from "@/lib/enterprise/project-merge-request";
 import { 有并进的候选, 能并的阶段, 签了合同, 已签合同的项目不能合并, 项目的合并单, 项目合并撤回过期话 } from "@/lib/enterprise/project-merge";
 import { 客户事项挡, 页面能改沟通, 能改沟通of, 页面能删沟通, 能删沟通of, 本人限时可改of, 本人可改到, 下一步跟着改of, 系统记的沟通们, 改删不了的沟通们 } from "@/lib/enterprise/follow-perm";
 import { 沟通留痕们 } from "@/lib/enterprise/follow-edited";
@@ -787,26 +788,4 @@ async function 跨并菜单(
     ? 候选们.length > 0
     : 候选们.some((b) => b.ownerId && 算确认人(org, { ownerId: b.ownerId, bizLine: b.bizLine }).some((x) => x.userId === me.id));
   return 我能发 ? {} : null;
-}
-
-/** 这个项目有一张等确认的跨负责人合并申请（当留下的或被并走的）：顶上那一行写等谁、验证计时暂停。没有给 null。人名现查，没读到的不写 */
-async function 跨并待确认of(me: SessionUser, org: Awaited<ReturnType<typeof 权限组织>>, projectId: string): Promise<项目详情["跨并待确认"]> {
-  const r = await 看全部(() => prisma.entProjectMergeRequest.findFirst({
-    where: { status: 跨并状态.待确认, expiresAt: { gt: new Date() }, OR: [{ fromProjectId: projectId }, { intoProjectId: projectId }] },
-    select: { id: true, fromProjectId: true, intoProjectId: true, byUserId: true, confirmerIds: true, fromOwnerId: true, expiresAt: true },
-  }));
-  if (!r) return null;
-  const 们 = (() => { try { return JSON.parse(r.confirmerIds) as { userId: string; 层级: string }[]; } catch { return []; } })();
-  const 另一 = r.fromProjectId === projectId ? r.intoProjectId : r.fromProjectId;
-  const [人们, 另项, 被并项] = await 看全部(() => Promise.all([
-    分段查(们.map((x) => x.userId), (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
-    prisma.project.findFirst({ where: { id: 另一 }, select: { name: true } }),
-    prisma.project.findFirst({ where: { id: r.fromProjectId }, select: { bizLine: true } }),
-  ]));
-  const 叫 = new Map(人们.map((u) => [u.id, u.name]));
-  return {
-    requestId: r.id, 角色: r.fromProjectId === projectId ? "并走" : "留下", 另一个: 另项?.name ? await 单名打过码(另项.name, 另一, me.id) : "另一个项目",
-    等: 们.map((x) => `${叫.get(x.userId) ?? "同事"}（${x.层级}）`).join("、"), 到期: r.expiresAt.toISOString(),
-    我发起: r.byUserId === me.id, 我确认: 是确认人of(org, r, 被并项?.bizLine, me.id),
-  };
 }

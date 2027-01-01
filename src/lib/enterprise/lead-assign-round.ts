@@ -48,13 +48,13 @@ export function 按行数已分(候选: readonly 候选人[], 行们: readonly �
 /**
  * 起算补（第 3 题 B）：本月中途回来 / 加入的人，排序时按「那一刻同池里正常参与的其他人最少的本月已分」起算。
  * - 起算点 = 起算时刻（回到正常 / 销售管理进池）和进池（建号）里晚的那个，只认落在本月（≥ 月初）的；没有 = 不补
- * - 基数 = 同池（这次的候选）里、现在正常参与、那一刻已经在池里（自己的起算点不晚于他）的其他人，在那一刻之前本月已分最少的条数
+ * - 基数 = 同池（这次的候选）里、现在正常参与或只是本人停接、那一刻已经在池里（自己的起算点不晚于他）的其他人，在那一刻之前本月已分最少的条数（停接过的人连照记的一起算，T-1814；不然他实际条数少，会把基数拉低）。管理员暂停、禁止、回收次数满的不进基数
  * - 补 = max(0, 基数 − 他那一刻之前自己的本月已分)；排序用的本月已分 = 实际 + 补（补的那几条固定，之后照常一条条加）
  * 例：池 7 人，6 人本月各 20 条，第 7 人休假回来是 0 条 → 补 20，按 20 条起算，之后和大家轮流，不会连收 20 条。
  * 只影响排序（挑接手人 / 前面几条 / 挑的理由），分配记录、本月分配情况那一列照旧是实数
  * 只补日常轮次（基数、他自己都不含非日常条数，补进 已分）；非日常轮次（夜间 / 休息日）按「最近一次非日常分到的时刻」（不限月份、跨月接着轮）轮流，不做起算补
  */
-export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<string, Date>, 行们: readonly 分配行[], 不参与: ReadonlySet<string>, 月初: Date): 候选人[] {
+export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<string, Date>, 行们: readonly 分配行[], 不参与: ReadonlySet<string>, 月初: Date, 照记: Readonly<Record<string, { 时刻?: readonly number[] }>> = {}): 候选人[] {
   const 起点 = (c: 候选人): Date | null => {
     const 们 = [起算.get(c.userId), c.进池].filter((t): t is Date => !!t && t.getTime() >= 月初.getTime());
     return 们.length ? new Date(Math.max(...们.map((t) => t.getTime()))) : null;
@@ -68,7 +68,7 @@ export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<stri
     if (!t) return { ...c };
     const 别人 = 候选.filter((o) => o.userId !== c.userId && !不参与.has(o.userId) && (点.get(o.userId)?.getTime() ?? -Infinity) <= t.getTime());
     if (!别人.length) return { ...c };
-    const 基数 = Math.min(...别人.map((o) => 之前(o.userId, t)));
+    const 基数 = Math.min(...别人.map((o) => 之前(o.userId, t) + (照记[o.userId]?.时刻?.filter((刻) => 刻 < t.getTime()).length ?? 0)));
     const 补 = Math.max(0, 基数 - 之前(c.userId, t));
     if (补 <= 0) return { ...c };
     return { ...c, 已分: c.已分 + 补, 起算: 基数, 补 };

@@ -35,11 +35,11 @@ export async function 撤回我的删除申请(id: string): Promise<{ ok: true }
   } catch (e) { return 不在了(e); }
 }
 
-export async function 同意删除(ids: string[]): Promise<处理结果> {
+export async function 同意删除(ids: string[], 附言?: string): Promise<处理结果> {
   try {
     const me = await requireUser();
     await 视图写拦("EntDeleteRequest.approve");
-    const r = await 同意删除申请(me, await 权限组织(), ids, new Date());
+    const r = await 同意删除申请(me, await 权限组织(), ids, new Date(), 附言);
     刷新(r.ok ? r.成的 : []);
     return r;
   } catch (e) { return 不在了(e); }

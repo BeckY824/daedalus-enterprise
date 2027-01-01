@@ -1,5 +1,6 @@
 /** 到账、结算、取消三类财务待办的消息（T-1237）：只发站内；收件 = 能办财务 + 看得到这单，动手的人自己不收。办没办由 notice-live 现读 */
-import { 读项目 } from "@/lib/pack-read";
+import { 存通知, 改通知们 } from "@/lib/pack-write/notice";
+import { 事务里读, 读项目 } from "@/lib/pack-read";
 import type { 查库 } from "@/packs/finance/lib/board/cancel-pending";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -46,14 +47,14 @@ export async function 节点财务待办(tx: 查库, projectId: string, 从: { r
   await 看全部(async () => {
     // 改回进行中 / 换了结局：上一条办不了了，标已读（哪条路改的都算）
     const 过时 = [结清(从.result) && !结清(到.result) ? "settle" : null, 从.result === "异常状态" ? "cancel" : null].filter(Boolean);
-    if (从.result === "异常状态") await tx.entNotice.updateMany({ where: { dedupeKey: { startsWith: `plat-cancel:${projectId}:` }, readAt: null }, data: { readAt: 现在 } });
-    for (const 头 of 过时) await tx.entNotice.updateMany({ where: { dedupeKey: { startsWith: `${头}-todo:${projectId}:` }, readAt: null }, data: { readAt: 现在 } });
+    if (从.result === "异常状态") await 改通知们("财务", tx, { dedupeKey: { startsWith: `plat-cancel:${projectId}:` }, readAt: null }, { readAt: 现在 });
+    for (const 头 of 过时) await 改通知们("财务", tx, { dedupeKey: { startsWith: `${头}-todo:${projectId}:` }, readAt: null }, { readAt: 现在 });
     // 新消息只给页面上点出来的发：导入、合并、数据迁移批量带出来的一条都不发
     if (!发) return;
     let 类: "结算" | "取消", 话: string;
     const 打开 = await 启用时间(tx);
     if (!打开) return;
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, settleStatus: true, closedAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { name: true, settleStatus: true, closedAt: true } });
     if (!p) return;
     if (结清(到.result) && !结清(从.result) && p.settleStatus !== "已确认" && p.closedAt && p.closedAt >= 打开) [类, 话] = ["结算", "结清了，结算等确认"];
     else if ((到.result === "异常状态" || 到.result === "丢单") && await 是待核取消(projectId, tx)) [类, 话] = ["取消", 到.result === "丢单" ? "丢单了，收过的钱等财务核" : "取消了，等财务确认"];
@@ -63,7 +64,7 @@ export async function 节点财务待办(tx: 查库, projectId: string, 从: { r
     const org = await 读组织于(tx);
     const dedupeKey = `${平台 ? "plat-cancel" : 类 === "结算" ? "settle-todo" : "cancel-todo"}:${projectId}:${现在.getTime()}`;
     for (const userId of await 财务收件于(tx, org, 能办的(org, byId), projectId, 现在)) {
-      await tx.entNotice.upsert({
+      await 存通知("财务", tx, {
         where: { userId_dedupeKey: { userId, dedupeKey } }, update: {}, select: { id: true },
         create: { userId, dedupeKey, kind: "财务待办", title: 通知文字打码(`项目「${p.name}」${话}`), body: "", link: 平台 ? 平台单卡链(projectId) : 链(类, projectId), feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
       });
@@ -78,7 +79,7 @@ export async function 结算对一下(projectId: string): Promise<void> {
     const p = await 看全部(() => 读项目("财务").project.findUnique({ where: { id: projectId }, select: { settleStatus: true } }));
     const 头 = `settle-todo:${projectId}:`;
     if (p?.settleStatus === "已确认") await 标这些已读({ 前缀: [头] });
-    else await prisma.entNotice.updateMany({ where: { dedupeKey: { startsWith: 头 }, readAt: { not: null } }, data: { readAt: null } });
+    else await 改通知们("财务", prisma, { dedupeKey: { startsWith: 头 }, readAt: { not: null } }, { readAt: null });
   } catch (e) {
     console.warn("[结算待办] 没对上：", e);
   }

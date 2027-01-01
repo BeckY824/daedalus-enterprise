@@ -14,7 +14,8 @@
  * 输出只有条数和项目 id，没有名称、号码、金额明细。时间由调用方给（脚本用当下，用例用固定时钟）。
  * 撤回：按名单，只撤「值仍是写入时那一格」的项目；设置仍是写入后的原文才还原；字段上没剩值才删。
  */
-import { 读人员 } from "@/lib/pack-read";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
@@ -81,7 +82,7 @@ const 新设置of = (旧: 算法设置, 字段Id: string): 算法设置 => ({ ..
 export const 数其他费用 = (db: 库 | typeof prisma = prisma): Promise<数结果> => 看已删(() => 数其他费用内(db));
 async function 数其他费用内(db: 库 | typeof prisma): Promise<数结果> {
   const 标 = await 读标记(db);
-  const 行们 = await db.project.findMany({
+  const 行们 = await 事务里读("财务", "项目", db).project.findMany({
     where: { AND: [{ otherFee: { not: null } }, { otherFee: { not: 0 } }] },
     select: { id: true, otherFee: true, currency: true, contractCurrency: true, contractAmount: true, brokerFee: true, invoiceAmountOverride: true, deletedAt: true },
     orderBy: { id: "asc" },
@@ -177,7 +178,7 @@ async function 迁其他费用内(o: 迁移选项): Promise<迁移结果> {
     await prisma.$transaction(async (tx) => {
       // 可开票金额不许变（E-1147）：写之前按真算法取一份，写完再取一份比；财务管理关着时算法包是 undefined，两边都按旧列算 = 不变
       const ids = 数.项目们.map((p) => p.id);
-      const 行们 = await 分段查(ids, (段) => tx.project.findMany({ where: { id: { in: 段 } }, select: { id: true, contractAmount: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, contractCurrency: true, currency: true } }));
+      const 行们 = await 分段查(ids, (段) => 事务里读("财务", "项目", tx).project.findMany({ where: { id: { in: 段 } }, select: { id: true, contractAmount: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, contractCurrency: true, currency: true } }));
       const 扣 = 费用口径of();
       const 算 = async () => { const 包 = await 读算法包(ids, tx); return new Map(行们.map((r) => [r.id, 可开票金额(带自定义费用(r, 包), 扣, 包?.算法).值])); };
       const 前 = await 算();
@@ -187,12 +188,12 @@ async function 迁其他费用内(o: 迁移选项): Promise<迁移结果> {
       }
       for (const p of 数.项目们) {
         await tx.entProjectFeeValue.create({ data: { fieldId: 字段Id, projectId: p.id, amount: p.金额, currency: p.币种, updatedById: o.操作人.id } });
-        await tx.auditLog.create({ data: { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Project", entityId: p.id, at: o.现在, summary: `[批次 ${批次}] 其他费用迁入自定义费用字段「${迁出字段名}」，金额原样`, detail: JSON.stringify({ 批次, 字段Id, 金额: p.金额, 币种: p.币种, 依据: o.依据 ?? null }) } });
+        await 记操作("财务", tx, { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Project", entityId: p.id, at: o.现在, summary: `[批次 ${批次}] 其他费用迁入自定义费用字段「${迁出字段名}」，金额原样`, detail: JSON.stringify({ 批次, 字段Id, 金额: p.金额, 币种: p.币种, 依据: o.依据 ?? null }) });
       }
       if (动设置) {
         await tx.setting.upsert({ where: { key: 算法设置键 }, update: { value: 新原文 }, create: { key: 算法设置键, value: 新原文 } });
         await tx.setting.upsert({ where: { key: 标记键 }, update: { value: JSON.stringify({ 批次, 字段Id, 时刻: o.现在.toISOString() }) }, create: { key: 标记键, value: JSON.stringify({ 批次, 字段Id, 时刻: o.现在.toISOString() }) } });
-        await tx.auditLog.create({ data: { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Setting", entityId: 算法设置键, at: o.现在, summary: `[批次 ${批次}] 可开票算法：取消系统字段「其他费用」${数.勾新字段 ? `，勾上自定义费用字段「${迁出字段名}」` : "，没勾新字段（E-1147：开票按金额开着，其他费用本来就不扣）"}（迁入 ${数.项目数} 个项目）`, detail: JSON.stringify({ 批次, 改前: 旧原文, 改后: 新原文, 项目数: 数.项目数 }) } });
+        await 记操作("财务", tx, { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Setting", entityId: 算法设置键, at: o.现在, summary: `[批次 ${批次}] 可开票算法：取消系统字段「其他费用」${数.勾新字段 ? `，勾上自定义费用字段「${迁出字段名}」` : "，没勾新字段（E-1147：开票按金额开着，其他费用本来就不扣）"}（迁入 ${数.项目数} 个项目）`, detail: JSON.stringify({ 批次, 改前: 旧原文, 改后: 新原文, 项目数: 数.项目数 }) });
       }
       // 回读：值条数、金额逐个对
       const 值 = await tx.entProjectFeeValue.findMany({ where: { fieldId: 字段Id } });
@@ -233,7 +234,7 @@ async function 撤回其他费用迁移内(o: 撤回选项): Promise<撤回结�
       if (!v) { 已无值.push(p.id); continue; }
       if (v.amount !== p.金额 || v.currency !== p.币种) { 值被改过.push(p.id); continue; }
       await tx.entProjectFeeValue.delete({ where: { id: v.id } });
-      await tx.auditLog.create({ data: { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Project", entityId: p.id, at: o.现在, summary: `[批次 ${单.批次}] 撤回：其他费用迁入的自定义字段值已删（Project.otherFee 列没动过）`, detail: JSON.stringify({ 批次: 单.批次, 撤回: true }) } });
+      await 记操作("财务", tx, { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Project", entityId: p.id, at: o.现在, summary: `[批次 ${单.批次}] 撤回：其他费用迁入的自定义字段值已删（Project.otherFee 列没动过）`, detail: JSON.stringify({ 批次: 单.批次, 撤回: true }) });
       撤了 += 1;
     }
     const 剩 = await tx.entProjectFeeValue.count({ where: { fieldId: 单.字段Id } });
@@ -251,7 +252,7 @@ async function 撤回其他费用迁移内(o: 撤回选项): Promise<撤回结�
     } else 设置已变没动 = true;
     // 标记 = 「已迁出」的唯一依据：字段删了、或算法设置还原回迁前，都要一起去掉，不然页面不摆标准字段、算法却又扣它
     if (字段已删 || 设置已还原) await tx.setting.deleteMany({ where: { key: 标记键 } });
-    await tx.auditLog.create({ data: { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Setting", entityId: 算法设置键, at: o.现在, summary: `[批次 ${单.批次}] 撤回其他费用迁移：撤 ${撤了} 个项目的值，跳过 ${值被改过.length + 已无值.length} 个${设置已变没动 ? "；算法设置在迁后被改过，没动" : ""}`, detail: JSON.stringify({ 批次: 单.批次, 撤了, 值被改过, 已无值, 设置已变没动, 字段已删 }) } });
+    await 记操作("财务", tx, { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Setting", entityId: 算法设置键, at: o.现在, summary: `[批次 ${单.批次}] 撤回其他费用迁移：撤 ${撤了} 个项目的值，跳过 ${值被改过.length + 已无值.length} 个${设置已变没动 ? "；算法设置在迁后被改过，没动" : ""}`, detail: JSON.stringify({ 批次: 单.批次, 撤了, 值被改过, 已无值, 设置已变没动, 字段已删 }) });
     return { 撤了, 值被改过, 已无值, 设置已变没动, 字段已删 };
   }, 事务选项);
   invalidateSettingsCache();

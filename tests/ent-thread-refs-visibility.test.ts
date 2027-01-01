@@ -241,3 +241,13 @@ describe("X³ 历史对话：公海的两道规矩（审修 1）", () => {
     expect(出.records[0]).toEqual(refs.records[0]);
   });
 });
+
+it("聊得很长的只取最近 200 条，照先后排：刷新后最新那几轮还在（T-1865）", async () => {
+  const c = await prisma.aiConversation.create({ data: { ownerId: 甲, title: "长" } });
+  await prisma.aiMessage.createMany({
+    data: Array.from({ length: 210 }, (_, i) => ({ conversationId: c.id, role: i % 2 ? "assistant" : "user", text: `第${i + 1}条`, createdAt: new Date(现在.getTime() + i * 1000) })),
+  });
+  const 出 = await 以谁的身份(甲, () => 读对话(c.id));
+  expect(出!.messages).toHaveLength(200);
+  expect([出!.messages[0].text, 出!.messages.at(-1)!.text]).toEqual(["第11条", "第210条"]);
+});

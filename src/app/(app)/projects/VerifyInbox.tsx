@@ -1,5 +1,6 @@
 "use client";
 
+import { 理由上限, 缺无效理由话 } from "@/lib/enterprise/reject-reason";
 import { RightOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -128,6 +129,7 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
   };
   const 判 = async () => {
     if (!框) return;
+    if (!框.有效 && !说明.trim()) return set框错(缺无效理由话);
     set忙(true);
     set框错("");
     try {
@@ -164,7 +166,7 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
       <div style={{ marginBottom: 8, color: "var(--text-muted)", overflowWrap: "anywhere" }}>
         「{框?.r.项目}」{框?.有效 ? "判有效会交回负责人继续推进。" : "判无效后这条线索结束（记为线索流失）；现负责人占过名额的（自动、指定都算，不限月；补发来的也算）记 1 个判无效待补，下一条自动分配优先补发给他；随客户分到的、转来的、没分配记录的不补。"}
       </div>
-      <Input.TextArea rows={4} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="复核说明（可不写）" aria-label="复核说明" />
+      <Input.TextArea rows={4} maxLength={框 && !框.有效 ? 理由上限 : 原因上限} showCount value={说明} onChange={(e) => { set说明(e.target.value); set框错(""); }} placeholder={框 && !框.有效 ? "判无效理由（必填）" : "复核说明（可不写）"} aria-label="复核说明" />
       {框错 && <div role="alert" className="csq-err">{框错}</div>}
     </Modal>
   );

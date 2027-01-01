@@ -114,7 +114,7 @@ describe("终止审批人看得到凭证", () => {
     expect(await 凭证图(市管, x)).toBe(true);
     expect(await 列表(市管, x)).toBe(1);
     expect(await 凭证图(外市管, x)).toBe(false);
-    expect(await 作为(市管, () => 市场复核(市管, x.p, false))).toMatchObject({ ok: true });
+    expect(await 作为(市管, () => 市场复核(市管, x.p, false, "信息不实"))).toMatchObject({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: x.p } })).result).toBe("线索流失");
     expect(await 凭证图(市管, x)).toBe(true);
     expect(await 列表(市管, x)).toBe(1);
@@ -143,7 +143,7 @@ describe("看不到客户的审批人：只多看到凭证这一样", () => {
       expect(文, 时).not.toContain(x.图.id);
     };
     await 核("等他判");
-    expect(await 作为(渠运, () => 市场复核(渠运, x.p, false))).toMatchObject({ ok: true });
+    expect(await 作为(渠运, () => 市场复核(渠运, x.p, false, "信息不实"))).toMatchObject({ ok: true });
     await 核("判完");
   });
   it("无主线索复核人：等他判、判完都打得开凭证；客户页、项目页、沟通附件仍打不开", async () => {
@@ -162,7 +162,7 @@ describe("看不到客户的审批人：只多看到凭证这一样", () => {
       expect(await 沟通图(兜底, x), 时).toBe(false);
     };
     await 核("等他判");
-    expect(await 作为(兜底, () => 市场复核(兜底, x.p, false))).toMatchObject({ ok: true });
+    expect(await 作为(兜底, () => 市场复核(兜底, x.p, false, "信息不实"))).toMatchObject({ ok: true });
     await 核("判完");
   });
   it("只给他审的那条线索上、已经挂上的凭证：同客户别的线索的、还没挂上的、客户或项目进了回收站的都不给", async () => {
@@ -283,7 +283,7 @@ describe("旧复核人（末轮总控定 C）", () => {
   it("判完换了角色照给；设了「只看某人」的，不在他范围里的不给、在范围里的照给", async () => {
     const x = await 造(甲, 甲, 渠运);
     await 等市场复核(x);
-    expect(await 作为(市管, () => 市场复核(市管, x.p, false))).toMatchObject({ ok: true });
+    expect(await 作为(市管, () => 市场复核(市管, x.p, false, "信息不实"))).toMatchObject({ ok: true });
     await prisma.entMember.update({ where: { userId: 市管.id }, data: { bizRole: "sales" } });
     expect(await 凭证图(市管, x), "换角色").toBe(true);
     await prisma.entMember.update({ where: { userId: 市管.id }, data: { bizRole: "marketing_mgr" } });

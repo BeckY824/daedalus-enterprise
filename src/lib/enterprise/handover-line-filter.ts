@@ -54,8 +54,8 @@ export function 线合(行: 交接线行, f: 线筛选 | null | undefined, org: 
 }
 
 /** 这批要交的客户按 交接的线 两条线都有 =「请按业务线分两次交」；否则 null */
-export function 交接两线问题(行们: readonly 交接线行[], 离职人线: string | null | undefined, org: 组织 | null): string | null {
-  if (!org) return null;
+export function 交接两线问题(行们: readonly 交接线行[], 离职人线: string | null | undefined, org: 组织 | null, 接手人?: string): string | null {
+  if (!org || (接手人 && org.成员.get(接手人)?.两边)) return null;
   const 数 = { 内贸: 0, 外贸: 0 };
   for (const 行 of 行们) {
     const 线 = 交接的线(行, 离职人线, org);

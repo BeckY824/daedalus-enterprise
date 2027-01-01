@@ -15,7 +15,7 @@ export async function 设顺延次数(次数: number, 基于: number): Promise<{
   if (!有规矩("线索分配")) return { ok: false, error: "只有企业版能用" };
   const me = await requireUser();
   if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有总管理能改这个选项" };
-  if (!是顺延次数(次数)) return { ok: false, error: `顺延次数填 1 到 ${最多顺延次数} 的整数` };
+  if (!是顺延次数(次数)) return { ok: false, error: `次数填 1 到 ${最多顺延次数} 的整数` };
   const 前 = await 查完再写(async (tx) => {
     const 现 = 认顺延次数原文((await tx.setting.findUnique({ where: { key: 顺延次数key }, select: { value: true } }))?.value);
     if (现 !== 基于) return null;
@@ -28,7 +28,7 @@ export async function 设顺延次数(次数: number, 基于: number): Promise<{
   if (前 !== 次数) {
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 顺延次数key,
-      summary: `没联系上顺延次数上限从 ${前} 次改成 ${次数} 次`, detail: { 前, 后: 次数 },
+      summary: `没联系上多给半小时的次数从 ${前} 次改成 ${次数} 次`, detail: { 前, 后: 次数 },
     });
   }
   revalidatePath("/settings");

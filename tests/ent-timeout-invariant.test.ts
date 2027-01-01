@@ -249,7 +249,7 @@ async function 走一组(种子: number, s: 态) {
         if (g.ok) s.停.add(`${l.id}:${主.id}`);
       } else if (x < 0.22) {
         if (!主) continue;
-        const g = await 当(主, () => 记项目沟通Action(l.id, { ...(沟通("打了两次电话都没人接") as object), 明确回复: false, 没联系上: true, 再联系时间: 墙钟(Date.now() + 1440 * 分) } as never));
+        const g = await 当(主, () => 记项目沟通Action(l.id, { ...(沟通("打了两次电话都没人接") as object), 明确回复: false, 没联系上: true } as never));
         await 对钟();
         记(s, "无效沟通", `${主.name}记无效沟通`, g.ok);
       } else if (x < 0.3) {

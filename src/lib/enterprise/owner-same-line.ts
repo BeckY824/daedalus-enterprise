@@ -17,7 +17,7 @@ import { 权限组织 } from "./org";
 import type { 组织 } from "./org-core";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 分配方式认名 } from "./assign-five-db";
-import { 同线话, 批不符话, 对象的线, 接手人的线, 只留同线, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";
+import { 同线话, 批不符话, 对象的线, 接手人对线, 只留同线, 真两边, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -44,7 +44,6 @@ async function 按看的人打名(名: string, 客户id: string, 事务里: bool
 export async function 客户跨线问题(userId: string, customerIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null, 方向线?: 线名 | null, 占位 = false, 点名?: 点名): Promise<string | null> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !customerIds.length) return null;
-  const 接 = 接手人的线(o, userId);
   const 客户选 = { ...显名列, bizLine: true, salesOwnerId: true, pool: { select: { customerId: true } }, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } as const;
   const 行们 = await 分段查([...new Set(customerIds)], (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: userId }, deletedAt: null }, select: 客户选 })));
   // 点名第一位不同线的客户（公海里的打码）、写明还有几位同样不符、说清这一批都没有分（1212A-70f，一处生成，各入口共用）
@@ -52,7 +51,8 @@ export async function 客户跨线问题(userId: string, customerIds: readonly s
   for (const c of 行们) {
     const 本标 = 新线 === undefined ? c.bizLine : 新线;
     const 按方向 = 方向线 !== undefined && !c.pool && 本标 !== "内贸" && 本标 !== "外贸" && 本标 !== "暂不分配" && (占位 || (是市场角色(o, c.salesOwnerId) && !是销售角色(o, c.salesOwnerId)));
-    const 话 = 同线话(按方向 ? 方向线 : 对象的线({ bizLine: 本标, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o), 接, "客户");
+    const 线 = 按方向 ? 方向线 : 对象的线({ bizLine: 本标, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o);
+    const 话 = 同线话(线, 接手人对线(o, userId, 线), "客户");
     if (!话) continue;
     if (第一话 === null) {
       第一话 = 话; 第一名 = 公海名打码(客户显名(c), !!c.pool);
@@ -67,11 +67,11 @@ export async function 客户跨线问题(userId: string, customerIds: readonly s
 export async function 项目跨线问题(userId: string, projectIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null): Promise<string | null> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !projectIds.length) return null;
-  const 接 = 接手人的线(o, userId);
   const 项目选 = { bizLine: true, ownerId: true, pooledAt: true, logs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } as const;
   const 行们 = await 分段查([...new Set(projectIds)], (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 }, ownerId: { not: userId }, deletedAt: null }, select: 项目选 })));
   for (const p of 行们) {
-    const 话 = 同线话(对象的线({ bizLine: 新线 === undefined ? p.bizLine : 新线, ownerId: p.ownerId, 在公海: !!p.pooledAt, 公海前负责人们: p.logs.map((l) => l.fromOwnerId) }, o), 接, "项目");
+    const 线 = 对象的线({ bizLine: 新线 === undefined ? p.bizLine : 新线, ownerId: p.ownerId, 在公海: !!p.pooledAt, 公海前负责人们: p.logs.map((l) => l.fromOwnerId) }, o);
+    const 话 = 同线话(线, 接手人对线(o, userId, 线), "项目");
     if (话) return 话;
   }
   return null;
@@ -135,7 +135,9 @@ export async function 批客户标签线数(客户ids: readonly string[], db: Db
 }
 
 /** 这批客户两条线都有 = 「请按业务线分两次交」（各几位）；否则 null（筛选交 / 平均移交 / 全部交给：只按这次实际交的这批判） */
-export async function 批两线问题(客户ids: readonly string[], db: Db = prisma, org?: 组织 | null): Promise<string | null> {
+export async function 批两线问题(客户ids: readonly string[], db: Db = prisma, org?: 组织 | null, 接手人?: string): Promise<string | null> {
+  const o = org === undefined ? await 权限组织() : org;
+  if (o && 接手人 && 真两边(o, 接手人)) return null; // 两边都做的人两条线一批接得了（T-1755）
   const 数 = await 批客户线数(客户ids, db, org);
   return 数.内贸 && 数.外贸 ? 批分两次交话(数.内贸, 数.外贸) : null;
 }
@@ -183,7 +185,7 @@ export async function 项目分配跨线问题(userId: string, projectId: string
   if (!o) return null;
   const 目标 = await 项目目标线(projectId, 方向线, 自动, db);
   if (目标.标签冲突) return 标签冲突话(目标.标签冲突);
-  if (目标.线) return 同线话(目标.线, 接手人的线(o, userId), "项目");
+  if (目标.线) return 同线话(目标.线, 接手人对线(o, userId, 目标.线), "项目");
   return 目标.按库 ? 项目跨线问题(userId, [projectId], db, o) : null;
 }
 
@@ -192,7 +194,7 @@ export async function 自动候选只留同线(人们: readonly string[], projec
   const o = org === undefined ? await 权限组织() : org;
   if (!o) return [...人们];
   const { 线 } = await 项目目标线(projectId, 方向线, true, db);
-  return 只留同线(人们.map((id) => ({ id })), o, 线).map((x) => x.id);
+  return 只留同线(人们.map((id) => ({ id })), o, 线, true).map((x) => x.id);
 }
 
 

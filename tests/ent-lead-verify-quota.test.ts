@@ -54,7 +54,7 @@ const 项目of = (id: string) => prisma.project.findUniqueOrThrow({ where: { id 
 /** 销售判无效 → 市场复核判无效：线索流失 */
 const 判死 = async (id: string, 谁 = 甲) => {
   expect((await 销售初判(身份(谁), id, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" })).ok).toBe(true);
-  expect((await 市场复核(身份(市场), id, false)).ok).toBe(true);
+  expect((await 市场复核(身份(市场), id, false, "信息不实")).ok).toBe(true);
   expect((await 项目of(id)).result).toBe("线索流失");
 };
 /** 走到底：市场判有效 → 销售有异议 → 总管理判无效 */
@@ -62,7 +62,7 @@ const 终判死 = async (id: string, 谁 = 甲) => {
   expect((await 销售初判(身份(谁), id, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" })).ok).toBe(true);
   expect((await 市场复核(身份(市场), id, true)).ok).toBe(true);
   expect((await 销售终验(身份(谁), id, false, "坚持")).ok).toBe(true);
-  expect((await 总管理终判(身份(总管), id, false)).ok).toBe(true);
+  expect((await 总管理终判(身份(总管), id, false, "信息不实")).ok).toBe(true);
   expect((await 项目of(id)).result).toBe("线索流失");
 };
 

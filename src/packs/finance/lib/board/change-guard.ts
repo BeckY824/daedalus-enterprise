@@ -2,7 +2,8 @@
  * 改合同的旁路判定和连带提示（T-1056）。服务端专用。
  * 所有能改合同金额的老入口都问这里：总开关开、签订合同已完成、原合计非空、改后金额或币种变了 → 不写，引到「发起变更」。
  */
-import { 金额 } from "@/lib/currency";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 金额 } from "@/lib/currency"; import { 事务里读 } from "@/lib/pack-read";
 import { 签订合同已完成, 丢了 } from "@/lib/project/nodes";
 import { 取项目合同金额, type 合同金额 } from "@/lib/project/contracts";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
@@ -43,7 +44,7 @@ export const 取消不补零 = async (db: Pick<包库型<"财务">, "entProjectF
 /** 合同金额原来没填、直接在项目上填成正数：付款阶段要和补零一样跟着调 */
 export const 是新填 = (p: 项目合同格, 后: 项目合同格): boolean => p.contractAmount == null && (后.contractAmount ?? 0) > 0;
 export const 记补零 = (tx: Pick<包库型<"财务">, "auditLog">, me: { id: string; name?: string }, p: { id: string; name: string }) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name ?? "", action: "contract-zero-fill", entity: "Project", entityId: p.id, summary: `合同金额原来是 0，没走改合同直接改成了正数（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏" }) } });
+  记操作("财务", tx, { userId: me.id, userName: me.name ?? "", action: "contract-zero-fill", entity: "Project", entityId: p.id, summary: `合同金额原来是 0，没走改合同直接改成了正数（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏" }) });
 
 const 币额们 = (c: 合同金额): 币额[] => c.分币种.map((x) => ({ 币种: x.币种, 分: 分(x.数) }));
 const 记一笔 = (id: string, 币种: string, 金额分: number, 汇率: number | null = null): 到账 => ({ id, 币种, 金额分, 汇率, 已确认: true, 时刻: 0 });
@@ -71,7 +72,7 @@ export async function 连带提示(tx: 包库型<"财务">, projectId: string, �
     if (款.人民币 && 款.人民币.预收 > 0) 话.push(`改完以后合同金额比已收的少，折人民币多收了约 ${金额(元(款.人民币.预收), "CNY")}，要走退款`);
   } else for (const r of 款.按币) if (r.预收 > 0) 话.push(`改完以后合同金额比已收的少，多收了 ${金额(元(r.预收), r.币种)}，要走退款`);
 
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { invoicedAmount: true } });
+  const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { invoicedAmount: true } });
   const 票 = await tx.entProjectInvoice.findMany({ where: { projectId, voidedAt: null } });
   const 开了 = 票.length ? 票.flatMap((x) => (x.amount == null ? [] : [记一笔(x.id, x.currency, 分(x.amount))])) : p?.invoicedAmount && 原.币种 ? [记一笔("票", 原.币种, 分(p.invoicedAmount))] : [];
   const 合同币 = new Set([...原.分币种, ...后.分币种].map((x) => x.币种));

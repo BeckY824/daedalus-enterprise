@@ -15,6 +15,7 @@
  * 谁能撤：合并的人（A 仍归他、不在公海）或系统管理员；30 天内；两个项目都不在回收站；A 没再并进别的项目（先撤那次）。
  * 整单撤回客户合并时，之后单独并过的项目先撤（撤回合并 调 在事务里撤回项目合并，「先拆后撤」）。
  */
+import { 表 } from "./merge-table";
 import { 点名打过码 } from "./name-mask";
 import { 合并数钱, 合并已开票, 合并改写开票, 合并开票条件 } from "@/packs/guards"; import type { 钱库 } from "@/lib/pack-slots";
 export const 钱 = (db: 钱库, projectId: string) => 合并数钱(db, projectId);
@@ -121,10 +122,10 @@ export async function 现在交给(org: 组织 | null): Promise<"市场复核" |
 const 等谁 = (pending: string, 交给: "市场复核" | "总管理终判") => 实际待(pending, 交给) ?? pending;
 
 /**
- * 跨负责人并（E-380）时由 project-merge-request.ts 带进来：放开「负责人不同」和「不是你负责的」两条（谁能发起、谁能确认由申请那边判），
- * 其余照旧；申请 id = 正在执行的那张申请（自己不挡自己）
+ * 跨负责人并（E-380）由 project-merge-request.ts 带进来：只放开「负责人不同」「不是你负责的」两条；申请 id = 正在执行的那张（自己不挡自己）
  */
 export type 跨并信息 = {
+  附言?: string; // 确认时附的一句（T-1853），只进操作记录
   申请id: string | null; 发起人id: string; 确认人id: string; 发起方式: "本人发起" | "申请确认"; 确认人层级: string;
   /** 事务里再核一遍（s1 审查必改 2）：负责人还是发起时那两位、有快照的四项没变、另判（确认人身份 / 客户负责人）；不过 = 抛 拦下，整笔回滚 */
   期望?: { 留下负责人: string; 并掉负责人: string; 快照?: 快照; 另判?: (tx: Tx, A: 项目行, B: 项目行) => Promise<string | null> };
@@ -440,13 +441,6 @@ export type 项目合并明细 = {
   跨负责人?: { 申请id: string | null; 发起人: string; 确认人: string; 发起方式: string; 确认人层级: string; 原负责人: string | null; 留下负责人: string | null };
 };
 
-type 通用表 = {
-  findMany(a: { where: object; select?: object }): Promise<Record<string, unknown>[]>;
-  updateMany(a: { where: object; data: object }): Promise<{ count: number }>;
-  deleteMany(a: { where: object }): Promise<{ count: number }>;
-  create(a: { data: object }): Promise<unknown>;
-};
-const 表 = (tx: Tx, t: string) => (tx as unknown as Record<string, 通用表>)[t];
 const 分段 = <T,>(xs: readonly T[], n = 400): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
 async function 改指(tx: Tx, t: string, 主键: string, 列: string, from: string, to: string, 加: object): Promise<string[]> {
@@ -527,7 +521,7 @@ async function 跨并后补记(tx: Tx, A: 项目行, B: 项目行, mergeId: stri
   const 话 = `跨负责人合并（${跨.发起方式}，${跨.确认人层级}确认）${补 ? "；原负责人记 1 个待补" : ""}`;
   const 谁 = await tx.user.findUnique({ where: { id: 跨.确认人id }, select: { name: true } });
   await tx.auditLog.createMany({
-    data: [A, B].map((p) => ({ userId: 跨.确认人id, userName: 谁?.name ?? "同事", action: "merge", entity: "Project", entityId: p.id, at: 现在, summary: 话, detail: JSON.stringify({ mergeId, 跨负责人: 明.跨负责人, 记待补: 补 }) })),
+    data: [A, B].map((p) => ({ userId: 跨.确认人id, userName: 谁?.name ?? "同事", action: "merge", entity: "Project", entityId: p.id, at: 现在, summary: 话, detail: JSON.stringify({ mergeId, ...(跨.附言 ? { 附言: 跨.附言 } : {}), 跨负责人: 明.跨负责人, 记待补: 补 }) })),
   });
 }
 

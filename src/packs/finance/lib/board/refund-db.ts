@@ -2,7 +2,8 @@
  * 退款单的后半程（T-1074）：撤销回款确认时怎么办、确认、作废、撤销确认。建单在 stage-db.ts 的 退多收。
  * 确认只减实收、不动应收，原到账行不改；日志和给负责人的通知不写金额。总开关关着全部拒。
  */
-import { 读人员 } from "@/lib/pack-read";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -17,6 +18,8 @@ import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 打得开的 } from "@/lib/project/finance-board/visible";
+import { 读附言, 附言尾 } from "@/lib/enterprise/reject-reason";
+import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 按单办, 看不到项目话, 公海话 } from "@/packs/finance/lib/board/write";
 import { 老单吗, 重冲付款阶段 } from "@/packs/finance/lib/board/stage-db";
 import { 读能退, 缺话 } from "@/packs/finance/lib/board/stage-view-db";
@@ -54,7 +57,7 @@ const 拒 = (error: string) => ({ ok: false as const, error });
 type 项目 = { id: string; name: string };
 
 async function 记日志(tx: Tx, me: 退款操作人, action: string, p: 项目, 话: string, 记: object, at: Date) {
-  await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, at, summary: `${话}（${p.name}）`, detail: JSON.stringify(记) } });
+  await 记操作("财务", tx, { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, at, summary: `${话}（${p.name}）`, detail: JSON.stringify(记) });
 }
 
 export const 有已确认退款 = async (tx: Tx, projectId: string, paymentId: string): Promise<boolean> =>
@@ -149,7 +152,7 @@ async function 办(
   return 按单办(me, org, 单0.projectId, () => 查完再写((tx) => 看全部(async (): Promise<结果> => {
     const 单 = await tx.entRefund.findUnique({ where: { id } });
     if (!单) return 拒(退款话.不在);
-    const p = await tx.project.findUnique({ where: { id: 单.projectId }, select: { id: true, name: true, ownerId: true, pooledAt: true, deletedAt: true } });
+    const p = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: 单.projectId }, select: { id: true, name: true, ownerId: true, pooledAt: true, deletedAt: true } });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (p.pooledAt) return 拒(退款话.公海);
     const 错 = await 做(tx, 单, p, 老);
@@ -158,24 +161,31 @@ async function 办(
 }
 
 /** 确认退款：财务和系统管理员。确认那一刻重算多收，不够就拒 */
-export async function 确认退款(me: 退款操作人, refundId: string, 现在: Date = new Date(), 看到的?: 看到的钱): Promise<结果> {
-  let 负责人 = "", 单号 = "", 项目名 = "";
+export async function 确认退款(me: 退款操作人, refundId: string, 现在: Date = new Date(), 看到的?: 看到的钱, 附言?: unknown): Promise<结果> {
+  let 负责人 = "", 单号 = "", 项目名 = "", 登记人 = "", 说 = "";
   const r = await 办(me, refundId, (org) => 能办("财务", me, org), 退款话.只财务确认, async (tx, 单, p, 老) => {
     if (单.status !== "待确认") return 退款话.处理过;
+    const 附 = 读附言(附言);
+    if (!附.ok) return 附.error;
     if (看到的 && (看到的.金额 !== 单.amount || 看到的.币种 !== 单.currency)) return 金额改过话;
     if (!(await tx.entProjectPayment.findFirst({ where: { id: 原到账编号(单.paymentId), projectId: p.id, confirmedAt: { not: null } }, select: { id: true } }))) return 退款话.到账没确认;
     const 能 = (await 读能退(tx, p.id, 老))?.(单) ?? "不够";
     if (能 !== "够") return 能 === "不够" ? 退款话.不够 : 缺话(能)!;
     if ((await tx.entRefund.updateMany({ where: { id: 单.id, projectId: p.id, status: "待确认" }, data: { status: "已确认", confirmedById: me.id, confirmedAt: 现在 } })).count !== 1) return 退款话.处理过;
-    await 记日志(tx, me, "refund-confirm", p, "确认了一笔退款", { 退款单: 单.id, 回款: 单.paymentId }, 现在);
-    负责人 = p.ownerId; 单号 = 单.id; 项目名 = p.name;
+    await 记日志(tx, me, "refund-confirm", p, "确认了一笔退款", { 退款单: 单.id, 回款: 单.paymentId, ...(附.附言 ? { 附言: 附.附言 } : {}) }, 现在);
+    负责人 = p.ownerId; 单号 = 单.id; 项目名 = p.name; 登记人 = 单.byUserId; 说 = 附.附言;
     return null;
   });
   if (r.ok) {
     await 退款办结(单号);
     await 重冲付款阶段(me, r.projectId);
     await 取消后对一下(r.projectId, 现在);
-    await 发项目通知({ id: r.projectId, ownerId: 负责人 }, [负责人], { kind: "财务待办", title: `项目「${项目名}」有一笔退款已确认`, body: "请到项目页查看。", link: 到卡(r.projectId, 退款卡落点), key: `refund-confirm:${单号}:${现在.getTime()}` });
+    await 发项目通知({ id: r.projectId, ownerId: 负责人 }, [负责人], { kind: "财务待办", title: `项目「${项目名}」有一笔退款已确认`, body: `请到项目页查看。${附言尾(通知文字打码(说))}`, link: 到卡(r.projectId, 退款卡落点), key: `refund-confirm:${单号}:${现在.getTime()}` });
+    // 登记的人不是负责人也不是本人：原来不发，写了附言才发一条；打不开项目的照旧不发
+    if (说 && 登记人 !== me.id && 登记人 !== 负责人) {
+      const 登 = await prisma.user.findFirst({ where: { id: 登记人, active: true }, select: { id: true, name: true, role: true } });
+      if (登 && (await 打得开的(await 权限组织(), [登], r.projectId)).length > 0) await 发(async () => [登.id], { kind: "财务待办", title: `项目「${项目名}」你登记的退款已确认`, body: `请到项目页查看。${附言尾(通知文字打码(说))}`, link: `/projects/${r.projectId}` });
+    }
   }
   return r;
 }

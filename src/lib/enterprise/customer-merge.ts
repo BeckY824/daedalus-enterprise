@@ -14,6 +14,7 @@
  * （项目公海里的不算同事的，同 P-删-05 的口径）；系统管理员可代并。合并不成组：项目负责人、组员都不动（E-280 一.2）。
  * 第二批（合并申请、并进另一个项目）用同一张合并单：kind / parentId / approvals / status 留了口子，这里不写。
  */
+import { 表 } from "./merge-table";
 import { 还项目负责人 } from "./merge-owner-return"; import { 撞键来访 } from "@/lib/enterprise/merge-visit-clash";
 import { 客户有未裁定异议 } from "./objection-guard"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
@@ -407,12 +408,6 @@ type 合并明细 = {
   /** A 有备注、B 也有（不一样）：A 的照旧，B 的记在这里可查（合并单列表读得出） */
   被并备注?: string;
 };
-
-type 通用表 = {
-  findMany(a: { where: object; select: object }): Promise<Record<string, unknown>[]>;
-  updateMany(a: { where: object; data: object }): Promise<{ count: number }>;
-};
-const 表 = (tx: Tx, t: string) => (tx as unknown as Record<string, 通用表>)[t];
 
 /** 把 t.列 = from 的行改成 to，返回改了哪些 id */
 async function 改指(tx: Tx, t: string, 列: string, from: string, to: string | null, 除外: readonly string[] = []): Promise<string[]> {

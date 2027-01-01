@@ -8,6 +8,7 @@
  * 号码按规整值（kind + numberKey）去重：相同的只留「留」那行，不同的都收过来（E-277「规整后相同的号只留一行」）。
  * 撤回同合并客户：只比合成写过的那几格，还是合成写下的才改回，对不上的记进 没还原。
  */
+import { 表 } from "./merge-table";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
 import { 全公司查号 } from "./contact-dedupe";
@@ -58,11 +59,6 @@ const 改指项 = [
   ["entBlocker", "contactId"], ["projectContact", "contactId"], ["contactCustomer", "contactId"], ["project", "brokerContactId"],
 ] as const;
 
-type 通用表 = {
-  findMany(a: { where: object; select?: object }): Promise<Record<string, unknown>[]>;
-  updateMany(a: { where: object; data: object }): Promise<{ count: number }>;
-};
-const 表 = (tx: Tx, t: string) => (tx as unknown as Record<string, 通用表>)[t];
 const 有值 = (v: unknown) => v !== null && v !== undefined && v !== "";
 
 export type 联系人一位 = { id: string; name: string; customerId: string; isPrimary: boolean; deletedAt: Date | null };

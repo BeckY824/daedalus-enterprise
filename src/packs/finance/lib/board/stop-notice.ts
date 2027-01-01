@@ -1,4 +1,5 @@
 /** 发货待办页顶上的「取消了，先停下」（T-1506）、「又改回进行中，接着办」（T-1617）、「客户把货退回来了」和记错的更正（T-1717）：岗位账号没有铃铛，在这页看、在这页点知道了。只读、只标自己的 */
+import { 查通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -21,7 +22,7 @@ async function 对得上的(键们: string[]): Promise<Set<string>> {
 
 /** 自己还没读的：「先停下」要项目现在也还取消着；「接着办」没有作废（又取消了、进了回收站）就列，单子在下面的表里办。都和铃铛同一个判法。退回和更正是「只看」的，带上正文（第几批、原因） */
 export async function 我的停下通知(me: { id: string; role: string }): Promise<{ id: string; title: string; 接着: boolean }[]> {
-  const 行们 = await prisma.entNotice.findMany({
+  const 行们 = await 查通知("财务", prisma, {
     where: { userId: me.id, readAt: null, ...这几种 },
     select: { id: true, title: true, body: true, link: true, dedupeKey: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
@@ -41,5 +42,5 @@ export async function 我的停下通知(me: { id: string; role: string }): Prom
 
 /** 只标自己的这几种；已经读过的再点也算成 */
 export async function 知道停下了(userId: string, id: string): Promise<void> {
-  await prisma.entNotice.updateMany({ where: { id: String(id), userId, readAt: null, ...这几种 }, data: { readAt: new Date() } });
+  await 改通知们("财务", prisma, { id: String(id), userId, readAt: null, ...这几种 }, { readAt: new Date() });
 }

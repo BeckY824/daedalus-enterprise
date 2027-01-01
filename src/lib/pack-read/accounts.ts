@@ -33,6 +33,6 @@ export async function 有客户全名(db: Pick<库, "$queryRaw">, 原: string, �
 }
 
 /** 在调用处的事务里记一行：和业务改动一起成、一起退 */
-export async function 事务里记日志(tx: Pick<库, "auditLog">, 人: { id: string; name: string }, x: { action: "create" | "update"; entity: string; entityId: string; summary: string }): Promise<void> {
+export async function 事务里记日志(tx: Pick<库, "auditLog">, 人: { id: string; name: string }, x: { action: "create" | "update"; entity: string; entityId: string; summary: string; detail?: string }): Promise<void> {
   await tx.auditLog.create({ data: { userId: 人.id, userName: 人.name, ...x } });
 }

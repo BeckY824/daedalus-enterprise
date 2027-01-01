@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { 连着才刷新 } from "@/lib/refresh-online";
 import { Alert, Button, Card, Input, Modal, Tag } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
+import ApproveNote from "@/components/ApproveNote";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { fmtDateTime } from "@/lib/utils";
@@ -45,6 +46,7 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
   const [办了, set办了] = useState<Record<string, 办完>>({});
   const [开着, set开着] = useState<{ 种: "确认" | "拒绝" | "作废"; 行: 跨并申请一条 } | null>(null);
   const [原因, set原因] = useState("");
+  const [附言, set附言] = useState("");
   const [框错, set框错] = useState<string | null>(null);
   const 写原因 = 开着?.种 === "拒绝" || 开着?.种 === "作废";
   const 稿 = useFormDraft({ 键: 开着 && 写原因 ? `${开着.种}项目合并:${开着.行.id}` : null, 开: 写原因, 值: { 原因 }, 带回: (v) => { if (v.原因 !== undefined) set原因(v.原因); } });
@@ -52,7 +54,7 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
 
   const 超了 = 原因.trim().length > 拒绝原因上限;
   const 没写 = 开着?.种 !== "确认" && !!开着 && !原因.trim();
-  const 开 = (种: "确认" | "拒绝" | "作废", 行: 跨并申请一条) => { set开着({ 种, 行 }); set原因(""); set框错(null); };
+  const 开 = (种: "确认" | "拒绝" | "作废", 行: 跨并申请一条) => { set开着({ 种, 行 }); set原因(""); set附言(""); set框错(null); };
   const 关 = () => { if (!忙) { 稿.丢掉(); set开着(null); } };
   const 定 = async () => {
     if (!开着 || 忙 || 超了 || 没写) return;
@@ -63,7 +65,7 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
     const 断了 = (e: unknown) => { 抛 = e; return { ok: false as const, error: 网断话 }; };
     const r = 种 === "作废"
       ? await 作废跨并申请单(行.id, 原因.trim()).catch(断了)
-      : await 处理跨并(行.id, 种, 种 === "拒绝" ? 原因.trim() : undefined).catch(断了);
+      : await (种 === "确认" && 附言.trim() ? 处理跨并(行.id, 种, undefined, 附言) : 处理跨并(行.id, 种, 种 === "拒绝" ? 原因.trim() : undefined)).catch(断了);
     set忙(null);
     if (!r.ok) { set框错(r.error); 连着才刷新(router, 抛); return; }
     稿.存好了();
@@ -190,6 +192,7 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
               <div className="mrq-two-r"><span className="mrq-tg">留下</span>{一行(`${框行.留下.名}（${框行.留下.负责人}）`)}</div>
               <div className="mrq-two-r"><span className="mrq-tg">并走</span>{一行(`${框行.并掉.名}（${框行.并掉.负责人}）`)}</div>
             </div>
+            {开着?.种 === "确认" && <div><ApproveNote 值={附言} 改={set附言} 忙={!!忙} /></div>}
             {稿.提示}
             {开着?.种 === "作废"
               ? (

@@ -13,6 +13,7 @@
  *   - 快照：每个新建的分记录存提交那一刻的现行设置（权重来源 + 版本 + 五项权重本身、参与方开关 + 比例），覆盖已有行不动快照；
  *     不拷同月别的行（本人自评行不能带上级那行的快照）。管理侧综合分按本月第一行的快照算，之后改权重 / 比例不回改这个月。存分和留痕在同一个事务里
  */
+import { 记操作 } from "@/lib/pack-write/notice";
 import type { Actor } from "@/lib/audit";
 import { 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -86,13 +87,11 @@ export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new 
       }
       const 覆盖了他人 = !!旧 && (旧.raterId !== me.id || (页面版本 !== null && 页面版本 !== 旧.revision));
       // 留痕要和打分同一个事务，recordAudit 不收事务，直接写
-      await tx.auditLog.create({
-        data: {
+      await 记操作("教练", tx, {
           userId: me.id, userName: me.name, action: 旧 ? "update" : "create", entity: "EntSkillScore", entityId: 行id,
           summary: `能力打分「${名}」${月} ${方 === "自评" ? "自评" : "上级评"}${旧 ? `改了（第 ${次} 次）` : "打了"}：${分串(分.分)}${覆盖了他人 ? "（覆盖了别人提交的分）" : ""}`,
           detail: JSON.stringify({ 月, 被评人, 方, 前: 旧 ? 分字段(旧) : null, 前打分人: 旧?.raterId ?? null, 前次: 旧?.revision ?? null, 后: 分.分, 次, 页面版本, 覆盖了他人 }),
-        },
-      });
+        });
       return { ok: true as const, 覆盖了他人, 次 };
     }, { timeout: 30_000 });
     if (出 === 锁住) return 拒("上级已经打了分，你的自评已锁定，不能再改");

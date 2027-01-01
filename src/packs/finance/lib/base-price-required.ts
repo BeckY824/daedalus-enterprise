@@ -3,7 +3,7 @@
  * 判定只放这一处：读必填数据（改节点、自动推、看板预检、项目页还差、试算都用它）调 读底价格；谁能填、找谁填的话调 底价谁填。
  * 这里回给页面的只有「填没填、谁能填」，不带底价的数：看不到底价的人不能从补填框看到。
  */
-import { 平台单提示 } from "@/lib/project/finance-board/required-slots";
+import { 平台单提示 } from "@/lib/project/finance-board/required-slots"; import { 事务里读 } from "@/lib/pack-read";
 import { 没设财务, 没设财务话 } from "@/packs/finance/lib/board/price-rules";
 import { 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org";
@@ -27,7 +27,7 @@ type 项目 = { ownerId: string; pooledAt?: Date | null; phase: string };
  */
 export async function 读底价格(tx: 包库型<"财务">, projectId: string): Promise<{ 填了: boolean; 不要: boolean }> {
   // 只判填没填、不回给页面：绕开可见范围读（同 读必填数据 读客户）
-  const p = await 看全部(() => tx.project.findUnique({ where: { id: projectId }, select: { ownerId: true, commissionOfflineSettledAt: true, entCommission: { select: { basePrice: true, fixedAt: true } } } }));
+  const p = await 看全部(() => 事务里读("财务", "项目", tx).project.findUnique({ where: { id: projectId }, select: { ownerId: true, commissionOfflineSettledAt: true, entCommission: { select: { basePrice: true, fixedAt: true } } } }));
   if (!p) return { 填了: false, 不要: false };
   const 填了 = 有效底价(p.entCommission?.basePrice) != null || !!p.entCommission?.fixedAt;
   return { 填了, 不要: !填了 && (!!p.commissionOfflineSettledAt || (await 事务里负责人的口径(tx, p.ownerId)).底价视同 !== "底价") };
@@ -51,7 +51,7 @@ export function 底价谁填(me: 谁, p: 项目, org: 组织 | null, 负责人�
 
 /** 改节点 被「还差底价」拦下时接在后面的那句（看板、完成节点、首页 AI 都回这句） */
 export async function 底价没填话(tx: Pick<包库型<"财务">, "user" | "setting">, me: 谁, p: 项目, org: 组织 | null): Promise<string> {
-  const 负责人 = p.ownerId ? await tx.user.findUnique({ where: { id: p.ownerId }, select: { name: true } }) : null;
+  const 负责人 = p.ownerId ? await 事务里读("财务", "人员", tx).user.findUnique({ where: { id: p.ownerId }, select: { name: true } }) : null;
   return 底价谁填(me, p, org, 负责人?.name, (await 事务里负责人的口径(tx, p.ownerId)).底价视同).话;
 }
 

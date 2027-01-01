@@ -1,5 +1,5 @@
 /** 补底价提醒的收件人（packs/finance/lib/commission-db.ts 用） */
-import type { 包库型 } from "@/lib/pack-db";
+import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 可标已开票键 } from "@/lib/enterprise/org-core";
 import { 能填结算, 可标已开票的人 } from "@/lib/enterprise/permissions";
@@ -21,7 +21,7 @@ export async function 财务收件人们(tx: Pick<包库型<"财务">, "setting"
   let 名单: string[] = [];
   try { const v: unknown = r ? JSON.parse(r.value) : []; 名单 = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { 名单 = []; }
   if (!名单.length) return [];
-  const 在职 = await 分段查(名单, (段) => tx.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }));
+  const 在职 = await 分段查(名单, (段) => 事务里读("财务", "人员", tx).user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }));
   if (!在职.length) return [];
   const org = await 读组织于(tx);
   return 在职.filter((u) => 能填结算({ id: u.id, role: u.role }, org)).map((u) => u.id).sort();

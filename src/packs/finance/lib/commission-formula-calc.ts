@@ -2,7 +2,7 @@
  * 提成公式（T-0699）接到真实项目上：读公式、取各项的值、算一次、给提成卡备数。只在服务端用；算法在 commission-formula.ts，保存在 commission-formula-db.ts。
  * 固定（算固定）、提成卡预估、没固定的原因、核对表预演、保存前试算都走 按公式算，不各取一份数
  */
-import { 默认币种 } from "@/lib/currency";
+import { 默认币种 } from "@/lib/currency"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 提成公式键, type 提成卡, type 结算口径 } from "@/packs/finance/lib/commission";
@@ -71,7 +71,7 @@ export type 按公式算结果 = (公式结果 | { ok: false; 码: "公式没配
 /** f 不给 = 所有能挑的项都取（选真实项目试算用） */
 export const 取公式取值 = async (db: 公式库, f: 存的公式 | null, x: 要算的项目): Promise<公式取值> => (await 取值和缺费(db, f, x)).取值;
 async function 取值和缺费(db: 公式库, f: 存的公式 | null, x: 要算的项目): Promise<{ 取值: 公式取值; 缺费: 缺费项[] }> {
-  const 库里 = await db.project.findUniqueOrThrow({ where: { id: x.id }, select: { id: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true } });
+  const 库里 = await 事务里读("财务", "项目", db).project.findUniqueOrThrow({ where: { id: x.id }, select: { id: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true } });
   const { 合同行, ...改 } = x.改 ?? {};
   const p = { ...库里, ...改 };
   const 合同 = 合同行 ? 合计合同(合同行, p) : (await 合同金额们of([p], db as never)).get(p.id)!;
@@ -126,7 +126,7 @@ export function 公式没固定话(r: Exclude<按公式算结果, { ok: true }>)
 /** 按公式提成的没固定是卡在哪（settle-unfixed.ts 没固定的原因 用）：和 算固定 同一次计算；算得出 = 确认那一刻还算不出、后来齐了却没赶上自动补。只看得到 = 看的人看不到全部费用时传他看得到的：照提成卡的 看不全的人听到 说，不点他看不到的（T-0836） */
 export async function 公式卡在哪(db: 包库型<"财务">, projectId: string, 公式: 存的公式 | "坏" | null, 只看得到?: ReadonlySet<string>, /** 确认之前预告用：成交金额按确认之后的结算金额算 */ 当已确认 = false): Promise<string | undefined> {
   const 开 = 结算开着();
-  const p = await db.project.findUnique({ where: { id: projectId }, select: { ...订单金额列of(开), entCommission: { select: { basePrice: true, basePriceCurrency: true } } } });
+  const p = await 事务里读("财务", "项目", db).project.findUnique({ where: { id: projectId }, select: { ...订单金额列of(开), entCommission: { select: { basePrice: true, basePriceCurrency: true } } } });
   if (!p) return undefined;
   const x = { id: projectId, phase: p.phase, 成交: 订单展示金额(当已确认 ? { ...p, settleStatus: 结算状态值.已确认 } : p, 开), 底价行: p.entCommission }, 算 = await 按公式算(db, 公式, x);
   if (只看得到 && 公式 && 公式 !== "坏") { const 说 = await 看不全的人听到(db, 公式, x, 算, 只看得到); return 公式没算出来话(说.没数, 说.后); }

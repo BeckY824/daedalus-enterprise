@@ -81,6 +81,22 @@ describe("T-0870 ① 停在潜客培育的线索，AI 复核卡", () => {
     expect(await 确认(卡!, 市场)).toMatchObject({ ok: true });
     expect((await 项(id)).result).toBe("线索流失");
   });
+  it("同名两条线索判无效：每个候选都带着写的理由，挑完就在「说明」格里（T-1853 审）", async () => {
+    for (const _ of [1, 2]) await 等(await 建("丁线索"), "市场复核");
+    const { 卡 } = await 出("propose_lead_verify", { project: "丁线索", 判: "无效", reason: "确认无效" }, 市场);
+    const 候 = (卡 as unknown as { 候选: { 补?: unknown }[] }).候选;
+    expect(候).toHaveLength(2);
+    for (const c of 候) expect(c.补).toMatchObject({ 步: "市场复核", 说明: "确认无效" });
+  });
+  it("判无效卡：理由预填在「说明」格；清空再确认就说要写，线索不变；改一句再确认成（T-1853）", async () => {
+    const id = await 建("丙线索");
+    await 等(id, "市场复核");
+    const { 卡 } = await 出("propose_lead_verify", { project: "丙线索", 判: "无效", reason: "确认无效" }, 市场);
+    expect(卡).toMatchObject({ 说明: "确认无效" });
+    expect(await 确认({ ...卡!, 说明: "  " } as Proposal, 市场)).toMatchObject({ ok: false, error: "请写一句判无效的理由" });
+    expect((await 项(id)).result).toBeNull();
+    expect(await 确认({ ...卡!, 说明: "改过的一句" } as Proposal, 市场)).toMatchObject({ ok: true });
+  });
   it("看得到项目的管理员、等总管理终判：也出卡、确认得了", async () => {
     const id = await 建("乙线索");
     await 等(id, "总管理终判");
@@ -148,7 +164,7 @@ describe("T-0870 ② 终止改走判无效也查「商机阶段」字段权限",
     const id = await 建("甲线索");
     await 等(id, "市场复核");
     await 只能看();
-    expect(await 作为(市场, () => 市场复核Action(id, false))).toMatchObject({ ok: true });
+    expect(await 作为(市场, () => 市场复核Action(id, false, "信息不实"))).toMatchObject({ ok: true });
   });
 });
 
@@ -207,7 +223,7 @@ describe("[P-线索-10] T-0878 手打和 AI 写的「无沟通佐证」一样要
   it("已经送出去等复核的不受影响：没附件也照常复核结束", async () => {
     const id = await 建("甲线索");
     await prisma.entLeadVerify.create({ data: { projectId: id, verdict: "初验无效", pending: "市场复核", invalidReason: `其他：${近似}`, verifiedById: 乙.id, verifiedAt: 刻 } });
-    expect(await 作为(市场, () => 市场复核Action(id, false))).toMatchObject({ ok: true });
+    expect(await 作为(市场, () => 市场复核Action(id, false, "信息不实"))).toMatchObject({ ok: true });
     expect((await 项(id)).result).toBe("线索流失");
   });
 });

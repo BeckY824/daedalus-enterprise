@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Button, Card, Input, Modal, Select, Space, Tag, Tooltip } from "antd";
 import { WhyOff, SchemeBar } from "@/components/SchemeC";
 import { 金额重填话 } from "@/lib/disabled-why";
+import RejectReasonRow from "@/components/RejectReasonRow";
+import ApproveNote from "@/components/ApproveNote";
 import InlineConfirm from "@/components/InlineConfirm";
 import DatePicker from "@/components/BusinessDatePicker";
 import { 币种选项, 金额, 默认币种 } from "@/lib/currency";
@@ -433,6 +435,10 @@ export function ProjectTeamCard({
   const [话, set话] = useState<{ 行: string; 话: string } | null>(null);
   const [我忙, set我忙] = useState(false);
   const 在忙 = 忙 || 我忙;
+  const [写理由, set写理由] = useState<string | null>(null);
+  // 通过时附的一句，按申请记（T-1853）
+  const [附, set附] = useState<Record<string, string>>({});
+  const 同意入组 = (id: string) => { const 句 = 附[id]?.trim(); return 句 ? 批项目入组申请(id, true, undefined, 句) : 批项目入组申请(id, true); };
   const 做 = async (行: string, f: () => Promise<{ ok: boolean; error?: string }>): Promise<{ ok: boolean; error?: string }> => {
     set我忙(true);
     set话(null);
@@ -472,13 +478,13 @@ export function ProjectTeamCard({
         <div key={`apply-${x.id}`} className="pd-team-row-wrap">
           <div className="proj-info-row pd-team-row">
             <span className="pd-team-who"><Tooltip title={x.name}><span className="pd-team-name">{x.name}</span></Tooltip><Tag>申请入组</Tag></span>
+            {!视图中 && <ApproveNote 值={附[x.id] ?? ""} 改={(v) => set附((m) => ({ ...m, [x.id]: v }))} 忙={在忙} />}
             <span className="pd-team-ops">
-              {!视图中 && <><InlineConfirm 问={`拒绝${x.name}的入组申请`} 是="拒绝" 做={() => 做(`apply-${x.id}`, () => 批项目入组申请(x.id, false))}>
-                <Button size="small" disabled={在忙}>拒绝</Button>
-              </InlineConfirm>
-              <Button size="small" type="primary" disabled={在忙} onClick={() => void 做(`apply-${x.id}`, () => 批项目入组申请(x.id, true))}>同意</Button></>}
+              {!视图中 && <><Button size="small" disabled={在忙} onClick={() => set写理由(x.id)}>拒绝</Button>
+              <Button size="small" type="primary" disabled={在忙} onClick={() => void 做(`apply-${x.id}`, () => 同意入组(x.id))}>同意</Button></>}
             </span>
           </div>
+          {写理由 === x.id && !视图中 && <RejectReasonRow 忙={在忙} 交={(t) => void 做(`apply-${x.id}`, () => 批项目入组申请(x.id, false, t))} 取消={() => set写理由(null)} />}
           {话?.行 === `apply-${x.id}` && <div role="alert" className="cd-task-err">{话.话}</div>}
         </div>
       ))}

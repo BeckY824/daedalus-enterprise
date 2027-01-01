@@ -1,4 +1,5 @@
 /** 放行后到账被撤销确认（T-1429）：只提醒财务和负责人，单子不动、不拦发货 */
+import { 查一条通知 } from "@/lib/pack-write/notice";
 import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
@@ -17,7 +18,7 @@ export async function 提醒撤了到账(操作人: string, projectId: string, p
     const 没发的 = await 看全部(() => prisma.entShipment.findMany({ where: { projectId, status: { in: ["已放行", "已安排"] }, verdictAt: { not: null } }, select: { id: true, verdictAt: true } }));
     const 单们: typeof 没发的 = [];
     for (const 单 of 没发的) {
-      if (单.verdictAt! >= 原确认 || (await prisma.entNotice.findFirst({ where: { dedupeKey: { startsWith: `ship-unpaid:${单.id}:${paymentId}:` }, createdAt: { gte: 单.verdictAt! } }, select: { id: true } }))) 单们.push(单);
+      if (单.verdictAt! >= 原确认 || (await 查一条通知("财务", prisma, { where: { dedupeKey: { startsWith: `ship-unpaid:${单.id}:${paymentId}:` }, createdAt: { gte: 单.verdictAt! } }, select: { id: true } }))) 单们.push(单);
     }
     if (!单们.length) return;
     const p = await 看全部(() => 读项目("财务").project.findFirst({ where: { id: projectId, deletedAt: null }, select: 项目列 }));

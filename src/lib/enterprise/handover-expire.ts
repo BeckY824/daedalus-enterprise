@@ -28,6 +28,8 @@ import { 移交作废天数 } from "./handover-expire-days";
 import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "./handover-object";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 待我接手链接, 待我审核链接 } from "./handover-link";
+import { 刷新公司自定日 } from "./cn-workday";
+import { 在夜里 } from "./quiet-hours";
 
 export { 移交作废天数, 移交作废说法 } from "./handover-expire-days";
 const 一天毫秒 = 24 * 60 * 60_000;
@@ -61,6 +63,8 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
   if (!有规矩("移交")) return 0;
   try {
     if (await 视图中跳过()) { 记夜扫没跑("移交作废"); return 0; }
+    await 刷新公司自定日();
+    if (在夜里(现在)) return 0; // 夜里到点的等免打扰结束后第一遍再办（E-1786）
     return await 在一轮里(async (轮) => {
     const 预告线 = new Date(现在.getTime() - (移交作废天数 - 1) * 一天毫秒);
     const 截止 = new Date(现在.getTime() - 移交作废天数 * 一天毫秒);

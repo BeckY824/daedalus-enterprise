@@ -11,6 +11,7 @@ import { 请求内记住 } from "@/lib/request-memo";
 import { 有规矩 } from "@/lib/house-rules";
 import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 看全部, 主题写 } from "@/lib/team-scope";
+import { 搬归属 } from "@/lib/packs-paused";
 import { 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-where";
 import { 冷却起点, 还在冷却 } from "@/lib/enterprise/pool-cooldown";
 import { 自动删头, 自动删话, 没发出条件 } from "@/lib/enterprise/rec-words";
@@ -85,7 +86,7 @@ export async function 进公海关主题(tx: Pick<Prisma.TransactionClient, "ent
     const 这批 = projectIds.slice(i, i + 一批id数);
     const 们 = await tx.entCoachTopic.findMany({ where: { projectId: { in: 这批 }, status: { not: "已关闭" }, deletedAt: null }, select: { id: true, title: true } });
     if (!们.length) continue;
-    await tx.entCoachTopic.updateMany({ where: { id: { in: 们.map((t) => t.id) }, status: { not: "已关闭" } }, data: { status: "已关闭", closedById: null, closedAt: at } });
+    await 搬归属(() => tx.entCoachTopic.updateMany({ where: { id: { in: 们.map((t) => t.id) }, status: { not: "已关闭" } }, data: { status: "已关闭", closedById: null, closedAt: at } }));
     const 名 = (await tx.user.findUnique({ where: { id: 操作人 }, select: { name: true } }))?.name ?? "系统";
     await tx.auditLog.createMany({ data: 们.map((t) => ({
       userId: 操作人, userName: 名, action: 进公海关主题动作, entity: "EntCoachTopic", entityId: t.id, summary: `项目进公海，主题「${t.title}」自动关闭`,
@@ -106,10 +107,10 @@ export async function 放弃没发出的录音(tx: Pick<Prisma.TransactionClient
     });
     // 逐条改：各自记下放弃前的状态（T-0889）；没发出的录音很少
     for (const r of 们) {
-      await 主题写(() => tx.entCoachRecording.updateMany({
+      await 搬归属(() => 主题写(() => tx.entCoachRecording.updateMany({
         where: { id: r.id, status: r.status, deletedAt: null },
         data: { status: "已放弃", deletedAt: at, error: `${自动删头}${自动删话.项目没了}`, heldStatus: r.status, heldError: r.error },
-      }));
+      })));
     }
   }
 }

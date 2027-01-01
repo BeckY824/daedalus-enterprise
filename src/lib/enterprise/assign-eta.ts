@@ -31,7 +31,9 @@ import { 待补来源话 } from "./lead-giveup-core";
 import { 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 规整线部门, 线部门key, 线部门们, type 线部门 } from "./assign-line";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 回收暂停们, 回收暂停问题 } from "./recycle-cap";
-import { 本人不接收名单 } from "./receive-self";
+import { 本人不接收名单, 读本人接收表, 认一人 } from "./receive-self";
+import { 读照记, 加照记, type 照记表 } from "./assign-skip";
+export { 挑并照记, 读照记, 写照记, 清照记日常, type 照记表 } from "./assign-skip"; // assign-actions 从这里取（守文件行数基线）
 import { 当前时段, 是非日常, type 分配时段 } from "./assign-slot";
 import { 自动分配能用 } from "./auto-assign-on";
 import { 每人限额能用 } from "./paid-assign";
@@ -59,10 +61,10 @@ export async function 读线部门(): Promise<线部门> {
 export async function 手拨参与状态表() {
   return 认参与状态(await getSetting<unknown>(自动分配不参与key));
 }
-export async function 参与状态表() {
+export async function 参与状态表(现在?: Date) {
   const 表 = await 手拨参与状态表();
   // E-926：回收次数已满的人在这里读成「暂停」（只读合并，不写回 P-转-44 手拨的那份），自动分配挑人、指定下拉都跟着跳过
-  for (const id of (await 回收暂停们()).keys()) if (!表[id]) 表[id] = "暂停";
+  for (const id of (await 回收暂停们(现在)).keys()) if (!表[id]) 表[id] = "暂停";
   return 表;
 }
 /**
@@ -74,6 +76,11 @@ export async function 不参与名单(现在?: Date): Promise<string[]> {
   const 管理员 = Object.keys(await 参与状态表());
   const 本人 = await 本人不接收名单(现在);
   return [...new Set([...管理员, ...本人])];
+}
+/** 不参与的人里，只因为本人关了「接收新线索」的（T-1814 轮到时照记）：管理员暂停 / 禁止、回收满的不算，休息日没开接收的也不算 */
+async function 停接名单(不参与: readonly string[]): Promise<string[]> {
+  const [管理员, 表] = await Promise.all([参与状态表(), 读本人接收表()]);
+  return 不参与.filter((id) => !管理员[id] && !认一人(表[id]).接收);
 }
 /** 规则里的「不设配额」开着没：没存过 = 开着（11-01 A10 / A11），存了 false 才按配额；没开通每人每月限额（付费，T-0813）= 一律不设上限，存的值不动 */
 export async function 不设配额开着(): Promise<boolean> {
@@ -131,7 +138,7 @@ export async function 读挑人底子(人们: readonly string[], 月 = 月份(),
   const ids = [...人们];
   const 时段 = await 当前时段(); // 这一刻（注入的接收时钟，和 不参与名单 同一个钟，不看调用方传的现在）的时段：分配写 slot 用它，排序按它选轮次（assign-slot.ts）；不传 = 注入的接收时钟
   const 非日常 = 是非日常(时段);
-  const [行们, 配额, 加额, 建号, 不参与, 企划算数, 不限额, 起算, 补位行们] = await Promise.all([
+  const [行们, 配额, 加额, 建号, 不参与, 企划算数, 不限额, 起算, 补位行们, 照记们] = await Promise.all([
     本月分配行(ids, 月),
     prisma.entLeadQuota.findMany({ where: { userId: { in: ids } } }),
     本月加额们(ids, 月),
@@ -141,25 +148,29 @@ export async function 读挑人底子(人们: readonly string[], 月 = 月份(),
     不设配额开着(),
     起算时刻表(),
     补位 ? 待用补位行(ids) : Promise.resolve([] as 补位行[]),
+    读照记(月),
   ]);
   // 这次分配用不用待补：只用在算本月已分的那种（营销企划设成不算数的不用）
   const 用补位 = !!补位 && 计不计数(补位.kind ?? "营销", 企划算数);
   // 生效配额 = 设的 + 本月加的额（线索最终判无效 +1）
   const 额 = new Map(配额.map((q) => [q.userId, 生效配额(q.quota, 加额.get(q.userId) ?? 0)]));
   const 候选: 候选人[] = 按行数已分(建号.map((u) => ({ userId: u.id, 已分: 0, 配额: 额.get(u.id) ?? null, 进池: u.createdAt, ...(非日常 ? { 本次非日常: true } : {}) })), 行们);
-  const 不参与集 = new Set(不参与);
+  const 停接 = new Set(await 停接名单(不参与));
   const 月初 = 月初of月(月);
+  // 起算补的基数不排除本人停接的人（照记着，条数是准的）；不然别人一关一开，回来的人补的条数跟着跳（T-1814）
+  const 不进基数 = new Set(不参与.filter((id) => !停接.has(id)));
   /**
    * 排序用的候选（起算补过、挂了待补）：池 = 子集（不传 = 全部）；行 = 换一份分配行（事务里重读的）；
-   * 补 = 换一份待用补位（事务里重读的）；线 = 换一条线挂待补（估算两条线各算各的；不传按读的时候给的线）
+   * 补 = 换一份待用补位（事务里重读的）；线 = 换一条线挂待补（估算两条线各算各的；不传按读的时候给的线）；
+   * 记 = 换一份停接照记（事务里重读的）
    */
-  const 排位 = (子集?: readonly string[], 行?: readonly 分配行[], 补?: readonly 补位行[], 线?: 线 | null): 候选人[] => {
+  const 排位 = (子集?: readonly string[], 行?: readonly 分配行[], 补?: readonly 补位行[], 线?: 线 | null, 记: 照记表 = 照记们): 候选人[] => {
     const 池 = 子集 ? 候选.filter((c) => 子集.includes(c.userId)) : 候选;
     const 数过 = 行 ? 按行数已分(池, 行) : 池;
-    const 排 = 起算补(数过, 起算, 行 ?? 行们, 不参与集, 月初);
+    const 排 = 加照记(起算补(数过, 起算, 行 ?? 行们, 不进基数, 月初, 记), 记);
     return 用补位 ? 挂补位(排, 补 ?? 补位行们, 线 === undefined ? 补位!.线 : 线) : 排;
   };
-  return { 候选, 额, 建号, 不参与, 企划算数, 不限额, 排位, 用补位, 时段 };
+  return { 候选, 额, 建号, 不参与, 停接, 企划算数, 不限额, 排位, 用补位, 时段 };
 }
 
 /**

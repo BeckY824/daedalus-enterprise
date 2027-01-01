@@ -49,6 +49,7 @@ import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/t
 import { 钟上扫库检测, 钟上清扫库记录 } from "@/lib/enterprise/scan-notice";
 import { 钟上清使用计数 } from "@/lib/enterprise/use-count";
 import { 钟上待认领提醒 } from "@/lib/enterprise/pending-claim-remind";
+import { 钟上接收关着提醒 } from "@/lib/enterprise/receive-remind";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上见面提醒 } from "@/lib/enterprise/prebrief-push";
 import { 钟上定时分配, type 定时分配明细 } from "@/lib/enterprise/scheduled-assign";
@@ -179,6 +180,8 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>, �
       .then(() => undefined, (e) => console.error("[到期提醒] 出错，下一遍再试", e))
       .then(包的活("到期提醒后"))
       // 待认领提醒（E-885，开关默认关）：北京 08:30 起一天一遍，进这一轮的飞书汇总；自己按开关和水位判
+      .then(() => 盯夜扫任务("接收关着提醒", () => 钟上接收关着提醒(现在)))
+      .then(() => undefined, (e) => console.error("[接收关着提醒] 出错，下一遍再试", e))
       .then(() => 盯夜扫任务("待认领提醒", () => 钟上待认领提醒(现在)))
       .then(() => undefined, (e) => console.error("[待认领提醒] 出错，下一遍再试", e))
       // 重要日子提醒（T-0754，总开关默认关）：节假日 / 生日 / 自定义日期，早间提醒时刻起一天一遍
@@ -198,6 +201,13 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>, �
       // 超时转链表 EntReplyOverdue 统计保鲜（E-577c）：每天一次，只这一张表；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("链表统计", () => (过了夜扫时刻(现在) ? 夜里分析链表(现在) : (记夜扫没跑("链表统计"), null))))
       .then(() => undefined, (e) => console.error("[超时自动转] 链表统计夜间分析出错，下一遍再试", e))
+      // 先让到期的合并申请失效，再判超时转：夜里到期的都挤在早上这一遍，次序反了项目已不算暂停、又没有结束时刻，会当场被判超时（T-1787）
+      // 合并申请 5 个工作日没全部同意的记「已失效」（合并客户第二批 2b）
+      .then(() => 盯夜扫任务("合并申请", () => 钟上扫过期合并申请(现在)))
+      .then(() => undefined, (e) => console.error("[合并申请] 扫过期出错，下一遍再试", e))
+      // 跨负责人项目合并申请 5 个工作日没确认的记「已失效」（E-380）
+      .then(() => 盯夜扫任务("跨并申请扫过期", () => 钟上扫过期跨并申请(现在)))
+      .then(() => undefined, (e) => console.error("[跨负责人项目合并] 扫过期出错，下一遍再试", e))
       // 超时未跟进自动转（11-17）：排在指定回复提醒后面；夜里（北京 22:00–08:30）、周末、法定节假日自己不跑；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("超时自动转", () => 钟上超时自动转(现在)))
       .then((x) => { r.超时转 = x; })
@@ -240,12 +250,6 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>, �
       .then(() => undefined, (e) => console.error("[重复咨询待办] 出错，下一遍再试", e))
       .then(() => 盯夜扫任务("二次新建审批", () => 扫二次新建超时(现在)))
       .then(() => undefined, (e) => console.error("[二次新建审批] 出错，下一遍再试", e))
-      // 合并申请 5 个工作日没全部同意的记「已失效」（合并客户第二批 2b）
-      .then(() => 盯夜扫任务("合并申请", () => 钟上扫过期合并申请(现在)))
-      .then(() => undefined, (e) => console.error("[合并申请] 扫过期出错，下一遍再试", e))
-      // 跨负责人项目合并申请 5 个工作日没确认的记「已失效」（E-380）
-      .then(() => 盯夜扫任务("跨并申请扫过期", () => 钟上扫过期跨并申请(现在)))
-      .then(() => undefined, (e) => console.error("[跨负责人项目合并] 扫过期出错，下一遍再试", e))
       .then(包的活("一遍末尾"))
       .then(() => { if (启动 || 补了停机的(r)) console.log(补跑日志行(r, 启动)); })
       .finally(() => 收夜扫一遍(启动));

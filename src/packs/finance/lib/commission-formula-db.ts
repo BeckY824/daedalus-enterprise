@@ -2,7 +2,8 @@
  * 每人提成公式的读写（T-0699）。只在服务端用；算法和校验在 commission-formula.ts，谁能配在 commission-db.ts 能配每人提成比例。
  * 公式存 Setting 提成公式键，口径「公式」存在 按人提成比例键 那一格，两处同一笔写事务
  */
-import { 查完再写 } from "@/lib/check-then-write";
+import { 记操作 } from "@/lib/pack-write/notice";
+import { 查完再写 } from "@/lib/check-then-write"; import { 事务里读 } from "@/lib/pack-read";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 看全部, 比例写, 结算写 } from "@/lib/team-scope";
@@ -53,7 +54,7 @@ export async function 存提成公式(me: 谁, input: unknown, 现在: Date = ne
     const [公式们, 比例们, 费用们] = [await 读对象(tx, 提成公式键), await 读对象(tx, 按人提成比例键), await 读公式费用项们(tx)];
     if (!公式们 || !比例们) return { ok: false, error: "库里的提成设置认不出来，没存；请联系系统管理员" };
     const 按人 = 规整按人提成比例(比例们);
-    const 叫 = async (id: string) => (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name ?? "有一个人";
+    const 叫 = async (id: string) => (await 事务里读("财务", "人员", tx).user.findUnique({ where: { id }, select: { name: true } }))?.name ?? "有一个人";
     const 改了: 公式改动[] = [];
     for (const [uid] of 交) if (!(await 可配的人(tx, org, uid, 按人))) return { ok: false, error: "有人已经不在组织里了（离职或停用），刷新看看" };
     for (const [userId, x] of 交) {
@@ -74,14 +75,12 @@ export async function 存提成公式(me: 谁, input: unknown, 现在: Date = ne
     for (const x of 改了) {
       const 前公式 = x.前.公式 === "坏" ? null : x.前.公式;
       const 引 = new Set([前公式, x.后.公式].flatMap((f) => (f ? 公式引用(f).费用Ids : [])));
-      await tx.auditLog.create({
-        data: {
+      await 记操作("财务", tx, {
           userId: me.id, userName: me.name ?? "", action: 提成公式动作, entity: "Setting", entityId: 提成公式键, at: 现在,
           summary: `提成公式：${await 叫(x.userId)}${x.前.公式 ? `第 ${看到的版本of(x.前.公式) || "?"} 版` : "没配过"} → 第 ${x.后.公式.版本} 版${x.前.口径 === "公式" ? "" : `，结算口径 ${x.前.口径} → 公式`}`,
           // 前认不出：原样留一份，好查当时存了什么
           detail: JSON.stringify({ userId: x.userId, 前: x.前.公式 === "坏" ? { ...x.前, 原文: 格of(公式们, x.userId) } : x.前, 后: x.后, 费用项: Object.fromEntries(费用们.filter((f) => 引.has(f.id)).map((f) => [f.id, f.name])) }),
-        },
-      });
+        });
     }
     const 补固定: 补固定条[] = [];
     for (const x of 改了) {

@@ -18,6 +18,7 @@
  * - 开了「飞书提醒带按钮」（T-0468，feishu-notice-card.ts，默认关 + 名单）的人，本人的跟进计划到期 / 逾期改发卡片；关着、不在名单、没有本人计划的和以前一字不差
  * - 发出去之前标题、正文再过一遍号码打码（notice-mask.ts）：notify 写库时已经打过，这里防着别处直接写进表的行
  */
+import { 改一条通知, 查通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 读人员 } from "@/lib/pack-read";
 import { createHash } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
@@ -267,16 +268,16 @@ type 行 = { id: string; userId: string; kind: string; title: string; body: stri
 
 /** 轮到这一条：先抢成「推送中」（抢不到 = 别人在推 / 已被收拾），发一次，结果写回。从不抛 */
 async function 推一条(c: 推送凭据, 收: string, r: 行): Promise<void> {
-  const 抢 = await prisma.entNotice.updateMany({ where: { id: r.id, feishuStatus: "待推" }, data: { feishuStatus: "推送中" } });
+  const 抢 = await 改通知们("飞书", prisma, { id: r.id, feishuStatus: "待推" }, { feishuStatus: "推送中" });
   if (抢.count !== 1) return;
   try {
     const 显 = 通知显示((await 按收件人打通知(r.userId, [r]))[0]); // 只有挂靠类 kind 才换文字，别的种类原样
     const m = { 标题: 通知文字打码(显.title), 正文: 通知文字打码(显.body), 链接: 完整链接(r.link), uuid: r.id };
     await 发卡或文(c, 收, m, await 发前拼卡(r.userId, [r.id], m, false));
-    await prisma.entNotice.update({ where: { id: r.id }, data: { feishuStatus: "已推", feishuError: null, feishuAt: new Date() } });
+    await 改一条通知("飞书", prisma, r.id, { feishuStatus: "已推", feishuError: null, feishuAt: new Date() });
   } catch (e) {
     const 原因 = e instanceof 推送出错 ? e.message : `发消息失败：${e instanceof Error ? e.message : String(e)}`;
-    await prisma.entNotice.update({ where: { id: r.id }, data: { feishuStatus: "失败", feishuError: 截(原因), feishuAt: new Date() } }).catch(() => {});
+    await 改一条通知("飞书", prisma, r.id, { feishuStatus: "失败", feishuError: 截(原因), feishuAt: new Date() }).catch(() => {});
   }
 }
 
@@ -289,12 +290,12 @@ export async function 推通知们(ids: readonly string[]): Promise<void> {
   try {
     if (await 正在切换视图()) return; // 只读预览不发飞书（通知落库那一步本来也被拒，这里兜底）
     const 记没推 = (原因: string, 哪些: readonly string[] = ids) =>
-      prisma.entNotice.updateMany({ where: { id: { in: [...哪些] }, feishuStatus: "待推" }, data: { feishuStatus: "没推", feishuError: 原因, feishuAt: new Date() } });
+      改通知们("飞书", prisma, { id: { in: [...哪些] }, feishuStatus: "待推" }, { feishuStatus: "没推", feishuError: 原因, feishuAt: new Date() });
     if (!(await 飞书推送开着())) return void (await 记没推("飞书推送没开"));
     const c = await 推送凭据();
     if (!c) return void (await 记没推("没配飞书应用"));
 
-    const 行们 = await prisma.entNotice.findMany({ where: { id: { in: [...ids] }, feishuStatus: "待推" } });
+    const 行们 = await 查通知("飞书", prisma, { where: { id: { in: [...ids] }, feishuStatus: "待推" } });
     const 人们 = await 读人员("飞书").user.findMany({
       where: { id: { in: [...new Set(行们.map((r) => r.userId))] } },
       select: { id: true, feishuOpenId: true, active: true },
@@ -346,7 +347,7 @@ export async function 推汇总(userId: string, ids: readonly string[], m: { 标
   try {
     if (await 正在切换视图()) return;
     const 记 = (状态: "没推" | "失败", 原因: string, 哪些: readonly string[]) =>
-      prisma.entNotice.updateMany({ where: { id: { in: [...哪些] }, feishuStatus: { in: ["待推", "推送中"] } }, data: { feishuStatus: 状态, feishuError: 原因, feishuAt: new Date() } });
+      改通知们("飞书", prisma, { id: { in: [...哪些] }, feishuStatus: { in: ["待推", "推送中"] } }, { feishuStatus: 状态, feishuError: 原因, feishuAt: new Date() });
     if (!(await 飞书推送开着())) return void (await 记("没推", "飞书推送没开", ids));
     const c = await 推送凭据();
     if (!c) return void (await 记("没推", "没配飞书应用", ids));
@@ -354,7 +355,7 @@ export async function 推汇总(userId: string, ids: readonly string[], m: { 标
     if (!人?.active) return void (await 记("没推", "账号已停用", ids));
     const 收 = 人.feishuOpenId;
     if (!有值(收)) return void (await 记("没推", "没绑飞书", ids));
-    const 待行 = await prisma.entNotice.findMany({ where: { id: { in: [...ids] }, feishuStatus: "待推" }, select: { id: true, kind: true } });
+    const 待行 = await 查通知("飞书", prisma, { where: { id: { in: [...ids] }, feishuStatus: "待推" }, select: { id: true, kind: true } });
     const 待 = 待行.map((r) => r.id).sort();
     if (!待.length) return;
     // 正文是整批合成的：种类和每一行都是发货待办才发给岗位账号
@@ -364,16 +365,16 @@ export async function 推汇总(userId: string, ids: readonly string[], m: { 标
       收件人: 收,
       先后: 推送先后(种类),
       跑: async () => {
-        const 抢 = await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "待推" }, data: { feishuStatus: "推送中" } });
+        const 抢 = await 改通知们("飞书", prisma, { id: { in: 待 }, feishuStatus: "待推" }, { feishuStatus: "推送中" });
         if (抢.count < 1) return;
         try {
           const [打后] = await 按收件人打通知(userId, [{ title: m.标题, body: m.正文 }]); // 汇总里不止一位客户，不带链接：纯教练一律打
           const 文 = { 标题: 通知文字打码(打后.title), 正文: 通知文字打码(打后.body), 链接: 完整链接(m.链接), uuid };
           await 发卡或文(c, 收, 文, await 发前拼卡(userId, 待, 文, true));
-          await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "推送中" }, data: { feishuStatus: "已推", feishuError: `${汇总记号}（共 ${待.length} 条）`, feishuAt: new Date() } });
+          await 改通知们("飞书", prisma, { id: { in: 待 }, feishuStatus: "推送中" }, { feishuStatus: "已推", feishuError: `${汇总记号}（共 ${待.length} 条）`, feishuAt: new Date() });
         } catch (e) {
           const 原因 = e instanceof 推送出错 ? e.message : `发消息失败：${e instanceof Error ? e.message : String(e)}`;
-          await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "推送中" }, data: { feishuStatus: "失败", feishuError: 截(原因), feishuAt: new Date() } }).catch(() => {});
+          await 改通知们("飞书", prisma, { id: { in: 待 }, feishuStatus: "推送中" }, { feishuStatus: "失败", feishuError: 截(原因), feishuAt: new Date() }).catch(() => {});
         }
       },
       过期: async () => {
@@ -405,10 +406,7 @@ export async function 收拾卡住的推送(现在: Date = new Date(), 不限频
   const 前 = 上次收拾;
   上次收拾 = 现在.getTime();
   try {
-    const r = await prisma.entNotice.updateMany({
-      where: { feishuStatus: { in: ["待推", "推送中"] }, createdAt: { lt: new Date(现在.getTime() - 推送卡住分钟 * 60_000) } },
-      data: { feishuStatus: "失败", feishuError: 推送卡住话, feishuAt: 现在 },
-    });
+    const r = await 改通知们("飞书", prisma, { feishuStatus: { in: ["待推", "推送中"] }, createdAt: { lt: new Date(现在.getTime() - 推送卡住分钟 * 60_000) } }, { feishuStatus: "失败", feishuError: 推送卡住话, feishuAt: 现在 });
     return r.count;
   } catch (e) {
     上次收拾 = 前; // 没收拾成：节流时刻退回去，下一分钟重试
