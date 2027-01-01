@@ -734,7 +734,7 @@ export async function 作废合并申请(db: 库, requestId: string, me: 合并�
   }
 }
 
-/** 挂在每分钟的钟上（lib/project/nightly.ts）：用默认库扫一遍过期申请 */
+/** 挂在每分钟的钟上（jobs/nightly.ts）：用默认库扫一遍过期申请 */
 export async function 钟上扫过期合并申请(现在: Date = new Date()): Promise<number> {
   const { prisma } = await import("@/lib/prisma");
   return 扫过期合并申请(prisma, 现在);

@@ -1,5 +1,5 @@
 /**
- * 企业版超时回收 · 夜里定时扫（Q-13，lib/project/nightly.ts）。
+ * 企业版超时回收 · 夜里定时扫（Q-13，jobs/nightly.ts）。
  *   - 钟拨到 00:05，没人打开页面，超时的项目照样回公海；00:04 还不收
  *   - 同一天跑两遍（或夜里扫过白天再打开页面），第二遍一条都不收；第二天 00:05 接着收
  *   - 服务停着错过 00:05，开机补收；当天重启不多收
@@ -17,7 +17,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 公海超时收回, 收回提醒尾, 记项目沟通, 补提醒说明 } from "@/lib/project/db";
-import { 夜里扫超时, 启动夜扫, 停夜扫, 夜扫在跑, 过了夜扫时刻 } from "@/lib/project/nightly";
+import { 夜里扫超时, 启动夜扫, 停夜扫, 夜扫在跑, 过了夜扫时刻 } from "@/jobs/nightly";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 超时理由, 将回收提醒, 即将回收 } from "@/lib/project-core/timeout";
 import { 读项目列表 } from "@/lib/project/list";

@@ -15,7 +15,7 @@ import nativeDayjs from "dayjs";
 import { businessTimeZone } from "@/lib/business-clock";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { parseDateInput } from "@/lib/date-input";
-import { 过了夜扫时刻 } from "@/lib/project/nightly";
+import { 过了夜扫时刻 } from "@/jobs/nightly";
 
 const originalTZ = process.env.TZ;
 // 伦敦 10-25 16:30（当天凌晨已切回 GMT）= 北京 10-26 00:30：两边已经不是同一天

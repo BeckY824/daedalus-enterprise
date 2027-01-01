@@ -1,5 +1,5 @@
 /**
- * 夜扫 23 项任务出错写运行记录（短板 #2）：lib/project/nightly.ts 的钟 + lib/telemetry/job-error.ts。
+ * 夜扫 23 项任务出错写运行记录（短板 #2）：jobs/nightly.ts 的钟 + lib/telemetry/job-error.ts。
  * 23 项全换成假的（不碰库），只看：某项抛错 → 有一条记录且不含编造的客户名 / 号码；成功清零连败；连败 n 递增；其他项照跑；写记录失败不影响下一项。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -51,7 +51,7 @@ vi.mock("@/lib/telemetry/store", () => ({
   },
 }));
 
-import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
+import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/jobs/nightly";
 import { 重置夜扫连败, 夜扫出错行, 盯夜扫任务, 记夜扫结果, 开夜扫一遍, 收夜扫一遍 } from "@/lib/telemetry/job-error";
 
 const 各项 = ["超时回收", "客户三态", "三态提醒", "交接兜底", "扫库检测", "扫库记录清理", "使用计数清理", "回收站清理", "到期提醒", "定时分配", "指定回复提醒", "见面提醒", "超时自动转", "验证时限", "移交作废", "挂靠审批", "合并申请", "飞书推送", "未读抄送", "共享确认", "待补建提醒", "链表统计", "飞书补推"];

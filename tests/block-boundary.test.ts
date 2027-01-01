@@ -1,6 +1,6 @@
 /**
  * 块和块的界线（解耦，T-1703）：两块代码互相引用，就拆不成能单独装的包。
- * 一块 = src/lib/<目录>、src/app/(app)/<板块>、src/components、src/actions；lib 下散着的单个文件算「lib/(根)」。
+ * 一块 = src/lib/<目录>、src/app/(app)/<板块>、src/components、src/actions、src/jobs（定时活的总入口，别处不许引它）；lib 下散着的单个文件算「lib/(根)」。
  * 拦三件事：① 新冒出一对互相引用的块 ② 已有的一对里，引用少的那个方向又多了 ③ 减少了却没把基线调小（不然以后能悄悄涨回去）。
  * 红了怎么办：把要共用的那段挪到更底下的块，或改成由调用方传进来；不许把基线调大。
  * 调小：BLOCK_BOUNDARY_WRITE=1 跑一次本文件会重写基线，提交前看 diff，只能有变小和删掉的行。
@@ -97,7 +97,7 @@ const 可引装配表的底座 = [
   "src/lib/project/contracts-db.ts",
   "src/lib/project/db.ts",
   "src/lib/project/ideas-db.ts", // 首页新想法：打法在教练包、看得到金额在财务包，没装就不带（T-1691）
-  "src/lib/project/nightly.ts",
+  "src/jobs/nightly.ts",
   "src/lib/project/node-back-gate.ts",
   "src/lib/project/offboard-move.ts", // 离职交接改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/project/sign-date-db.ts",

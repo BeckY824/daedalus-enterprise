@@ -57,7 +57,7 @@ vi.mock("@/lib/enterprise/objection-judge", () => ({ 钟上特殊裁定月通知
 vi.mock("@/lib/enterprise/objection-remind", () => ({ 钟上待裁提醒: 活("异议待裁提醒"), 钟上手工退回提醒: 活("异议手工退回提醒") }));
 vi.mock("@/packs/finance/lib/board/due-remind", () => ({ 钟上财务提醒: 活("财务提醒") }));
 
-import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
+import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/jobs/nightly";
 
 // 改登记式之前钟上那一遍的次序
 const 全部次序 = [
