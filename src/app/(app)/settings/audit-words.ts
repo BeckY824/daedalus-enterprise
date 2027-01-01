@@ -98,6 +98,7 @@ export const 更多动作叫法: Record<string, string> = {
   "ai_profile_confirm": "确认 AI 画像建议",
   "ai_profile_push": "记沟通后项目推进",
   "broker-contact": "指定承接联系人",
+  "channel-credit-pay": "改撞单奖励",
   "shipment-push": "发货节点记录",
   "shipment-stock": "备着的货变动",
   "shipment-ready-before": "点「货已备好」前的备货状态",

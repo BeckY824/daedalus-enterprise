@@ -9,7 +9,9 @@ import { 露客户 } from "@/lib/project-core/db";
 import { 客户显名 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { getSetting } from "@/lib/settings";
 import { 取归属名单, type 名单行 } from "./credit-load";
+import { 奖励设置键, 认奖励设置, 该给多少 } from "./credit-pay";
 
 export type 归属显示行 = {
   键: string;
@@ -26,6 +28,8 @@ export type 归属显示行 = {
   提示: string | null;
   要市场管理确认: boolean;
   金额: 名单行["金额"];
+  /** 按设置算出的该给多少；没填、看不到客户或金额的为 null */
+  该给: { 币种: string; 数: number }[] | null;
 };
 
 export async function 读归属显示名单(me: { id: string }): Promise<归属显示行[]> {
@@ -37,6 +41,7 @@ export async function 读归属显示名单(me: { id: string }): Promise<归属�
     分段查(行.flatMap((r) => (r.projectId ? [r.projectId] : [])), (段) => 读项目("渠道", "不限范围").project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true } })),
     分段查([...new Set(行.flatMap((r) => (r.给 ? [r.给] : [])))], (段) => 读人员("渠道", "不限范围").user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
   ]));
+  const 设置 = 认奖励设置(await getSetting(奖励设置键));
   const 可见 = await 看得到的客户(客户们.map((c) => c.id));
   const 打 = await 名字打码器(me.id); // 服务端动作出口，页面整页打码套不到
   const 客 = new Map(客户们.map((c) => [c.id, c]));
@@ -55,7 +60,7 @@ export async function 读归属显示名单(me: { id: string }): Promise<归属�
         客户名: 露 ? 名(客户显名(c)) : null,
         项目名: 露 && p ? 名(p.name) : null,
         给: r.给, 给名: r.给 ? 人.get(r.给) ?? "已删除的人" : null,
-        时刻: r.时刻, 理由: r.理由, 提示: r.提示 ?? null, 要市场管理确认: r.要市场管理确认, 金额: 露 ? r.金额 : null,
+        时刻: r.时刻, 理由: r.理由, 提示: r.提示 ?? null, 要市场管理确认: r.要市场管理确认, 金额: 露 ? r.金额 : null, 该给: 露 ? 该给多少(r, 设置) : null,
       };
     });
 }
