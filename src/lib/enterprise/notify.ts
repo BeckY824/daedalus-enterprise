@@ -210,6 +210,12 @@ export async function 补标已读(userId: string, 行们: readonly { id: string
   return (await prisma.entNotice.updateMany({ where: { OR: 行们.map((r) => ({ id: r.id, createdAt: new Date(r.createdAt) })), userId, readAt: null }, data: { readAt: new Date() } })).count;
 }
 
+/** 知晓关抽屉用：标题、正文、createdAt 都还是看过的那份才标。合并行是同一个编号就地改的，有的不动 createdAt */
+export async function 按原样标已读(userId: string, 行们: readonly { id: string; createdAt: string; title: string; body: string }[]): Promise<number> {
+  if (!行们.length) return 0;
+  return (await prisma.entNotice.updateMany({ where: { OR: 行们.map((r) => ({ id: r.id, createdAt: new Date(r.createdAt), title: r.title, body: r.body })), userId, readAt: null }, data: { readAt: new Date() } })).count;
+}
+
 /** 只能标自己的 */
 export async function 标通知已读(userId: string, id: string): Promise<void> {
   await prisma.entNotice.updateMany({ where: { id, userId, readAt: null }, data: { readAt: new Date() } });
