@@ -6,7 +6,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 顺排日, 顺排附带, 顺排预设 } from "@/lib/follow-next-plan";
+import { 顺排日, 顺排附带, 顺排预设 } from "@/lib/project-core/follow-next-plan";
 
 /** 按 UTC 年月日时分造一个固定时刻（月从 1 起） */
 const 钟 = (y: number, m: number, d: number, h: number, mi: number) => new Date(Date.UTC(y, m - 1, d, h, mi));

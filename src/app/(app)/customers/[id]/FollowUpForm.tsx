@@ -47,7 +47,7 @@ import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/project-core/same-number-mark";
 import { 自动推进话of } from "@/lib/project-core/auto-advance-text"; import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver"; import { 原约提示, 清掉约话, useAdopted约 } from "@/components/OldAppointment";
-import { 顺排附带, type 顺排选 } from "@/lib/follow-next-plan";
+import { 顺排附带, type 顺排选 } from "@/lib/project-core/follow-next-plan";
 import { AI计划行, 顺排下次跟进 } from "./NextPlanPick";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project-core/follow-needs-project-text";

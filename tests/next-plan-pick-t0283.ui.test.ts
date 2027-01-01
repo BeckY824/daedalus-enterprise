@@ -7,7 +7,7 @@ import { build } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 顺排日已过 } from "@/lib/follow-next-plan";
+import { 顺排日已过 } from "@/lib/project-core/follow-next-plan";
 import { 读全局样式 } from "./css-read";
 
 let browser: Browser, bundle: string;
