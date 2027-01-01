@@ -103,14 +103,15 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
     set换话(null);
     set手率(null);
     set手因("");
-    稿.存好了();
-    if (r.id) await 截图.传(r.id);
+    // 框不灰：存的那会儿又改了的格留着，只清交上去后没再动的；起始值记成交上去的那份（T-1897）
+    稿.存好接着填({ 框: { 数, 流水, 付款方, 币, 日, 手选 } });
+    set流水((v) => (v === 流水 ? "" : v));
+    set付款方((v) => (v === 付款方 ? "" : v));
+    set数((v) => (v === 数 ? null : v));
+    set手选((v) => (v === 手选 ? null : v));
+    if (r.id) await 截图.传(r.id, 数);
     set重号("提醒" in r && r.提醒 ? r.提醒 : null);
-    set流水("");
-    set付款方("");
     set推到("自动推到" in r && r.自动推到?.length ? r.自动推到 : null);
-    set数(null);
-    set手选(null);
     router.refresh();
   }
 

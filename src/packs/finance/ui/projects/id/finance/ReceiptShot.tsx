@@ -80,12 +80,12 @@ export function useReceiptShot(p: 参) {
     set认到(j.认到 ?? null); set话(j.提示 ?? ""); set忙(false);
   }
 
-  /** 记成功后调：金额框由调用方清，币种、日期退回点之前的值；原图传成这一笔的凭证 */
-  async function 传(paymentId: string) {
-    const file = 图;
+  /** 记成功后调：金额框由调用方清，币种、日期退回点之前的值；原图传成这一笔的凭证。存的那会儿人又改了金额（和交的不一样）：币种、日期跟着那个数留下（T-1897） */
+  async function 传(paymentId: string, 交的数: number | null) {
+    const file = 图, 留着 = 现.current.数 !== null && 现.current.数 !== 交的数;
     清();
     delete 带.current.数;
-    退("币", true); 退("日", true);
+    if (!留着) { 退("币", true); 退("日", true); }
     if (!file) return;
     let 错 = "";
     try {

@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "receipt-shot", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/(^|\/)proof-actions$/, `const f=${空跑};export const 退回凭证Action=f,建发票Action=f,改发票Action=f,作废发票Action=f,记手续费Action=async()=>({ok:true}),确认回款Action=f,撤销回款确认Action=f,删凭证Action=f,列凭证Action=f;`);
-  stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, `const f=${空跑};export const 删回款=f,手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;export const 记回款=async(...a)=>{(window.__calls||=[]).push(a);return {ok:true,id:'p1'}};`);
+  stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, `const f=${空跑};export const 删回款=f,手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;export const 记回款=async(...a)=>{(window.__calls||=[]).push(a);if(window.__gate)await window.__gate;return window.__拒?{ok:false,error:'编的拒绝'}:{ok:true,id:'p1'}};`);
   stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\.\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -261,6 +261,31 @@ it("记成功后传原图，点填的币种、日期退回", async () => {
   expect((await 记过(page))[0]).toMatchObject({ amount: 500, currency: "USD", paidAt: 日(-3) });
   await expect.poll(() => 态(page)).toBe(原);
   await page.close();
+});
+
+it("存的那会儿改了金额：存成后改过的留、没改的清，截图照传；被拒全留着（T-1897）", async () => {
+  for (const 拒 of [false, true]) {
+    const { page, 传了, errors } = await open(美());
+    const 流水框 = page.getByLabel("回单流水号"), 付款框 = page.getByLabel("付款方");
+    await 传图(page); await 用钱(page);
+    const 点后 = (await 态(page)).split("|").slice(1);
+    await 流水框.fill("NO-1");
+    await page.evaluate((x) => { const w = window as unknown as { __拒: boolean; __gate: Promise<void>; __放: () => void }; w.__拒 = x; w.__gate = new Promise<void>((r) => { w.__放 = r; }); }, 拒);
+    await 记钮(page).click();
+    await expect.poll(async () => (await 记过(page)).length).toBe(1);
+    await 金额框(page).fill("600"); await 金额框(page).blur();
+    await 付款框.fill("编的付款方");
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    if (拒) await page.getByText("编的拒绝").first().waitFor();
+    else await expect.poll(() => 流水框.inputValue()).toBe("");
+    expect(await 金额框(page).inputValue()).toMatch(/^600[.0]*$/);
+    expect(await 付款框.inputValue()).toBe("编的付款方");
+    expect((await 态(page)).split("|").slice(1), "金额留下了，点填的币种、日期跟着它").toEqual(点后);
+    expect(await 流水框.inputValue()).toBe(拒 ? "NO-1" : "");
+    await expect.poll(() => 传了.length).toBe(拒 ? 0 : 1);
+    expect(errors).toEqual([]);
+    await page.close();
+  }
 });
 
 it("慢回来的上一张不盖当前这张", async () => {
