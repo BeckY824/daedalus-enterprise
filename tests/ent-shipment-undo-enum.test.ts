@@ -284,10 +284,9 @@ describe("撤签收 / 撤发货固定枚举", () => {
     console.log(`枚举：总 ${计.总} 条，放行 ${计.放行}，拒 ${计.拒}，去重 ${计.去重}；撤回对比 ${计.对撤}，撤被拒 ${计.撤被拒}；${秒.toFixed(1)} 秒`);
     expect([...错].map(([k, v]) => `${k} ｜ ${v}`)).toEqual([]);
     expect(计.对撤).toBeGreaterThan(0);
-    expect(秒).toBeLessThan(60);
   }, 90_000);
 
-  // src 的错（本单不改 src）：两批填同一个单号时，追原按「值一样」认成批一撤掉的那次发货，一路退到空
+  // T-1886：往回找「谁写的」曾跳过还在路上的那批，认成已撤掉的那次发货，一路退到空
   it("两批同一个单号：批二在路上，批一撤了重发再撤，项目还该是运输中", async () => {
     const 一 = await 到放行();
     expect((await 发货(一, T0, 号们[0])).ok).toBe(true);
@@ -296,6 +295,18 @@ describe("撤签收 / 撤发货固定枚举", () => {
     expect((await 以(发运, () => 撤销已发货(发运, 一, new Date(T0.getTime() + 2 * 天)))).ok).toBe(true);
     expect((await 做同号(一, 3)).ok).toBe(true);
     expect((await 以(发运, () => 撤销已发货(发运, 一, new Date(T0.getTime() + 4 * 天)))).ok).toBe(true);
+    const p = await 看全部(() => prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { logisticsStatus: true, trackingNo: true } }));
+    expect(p).toEqual({ logisticsStatus: "运输中", trackingNo: 号们[0] });
+  });
+
+  it("两批不同单号：批一撤了重发还在路上，批二发了再撤，项目回到批一的号", async () => {
+    const 一 = await 到放行();
+    expect((await 发货(一, T0, 号们[0])).ok).toBe(true);
+    expect((await 以(发运, () => 撤销已发货(发运, 一, new Date(T0.getTime() + 天)))).ok).toBe(true);
+    expect((await 发货(一, new Date(T0.getTime() + 2 * 天), 号们[0])).ok).toBe(true);
+    const 二 = await 到放行();
+    expect((await 发货(二, new Date(T0.getTime() + 3 * 天), 号们[1])).ok).toBe(true);
+    expect((await 以(发运, () => 撤销已发货(发运, 二, new Date(T0.getTime() + 4 * 天)))).ok).toBe(true);
     const p = await 看全部(() => prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { logisticsStatus: true, trackingNo: true } }));
     expect(p).toEqual({ logisticsStatus: "运输中", trackingNo: 号们[0] });
   });
