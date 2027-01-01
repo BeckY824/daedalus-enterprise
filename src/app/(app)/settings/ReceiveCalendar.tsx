@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Switch } from "antd";
 import { 读我的接收月历, 设我的日例外, 改我的接收时段 } from "./receive-actions";
 import type { 月历 } from "@/lib/enterprise/receive-calendar";
-import { 跳到项事件 } from "@/lib/settings-jump";
+import { 跳到项事件 } from "@/lib/enterprise/settings-jump";
 import { 接收日历项ids } from "@/lib/enterprise/settings-registry";
 import { useFlip } from "./use-flip";
 

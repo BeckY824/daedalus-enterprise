@@ -8,7 +8,7 @@ import { 字典种类们, 字典定义, type 字典种类 } from "@/lib/enterpri
 import { 是锁死字典 } from "@/lib/enterprise/dict-lock";
 import { 是状态类, 新值怎么算 } from "@/lib/enterprise/status-dict";
 import type { 分配谁能用配置 } from "@/lib/enterprise/assign-use";
-import { 跳到项事件, 字典锚种类 } from "@/lib/settings-jump";
+import { 跳到项事件, 字典锚种类 } from "@/lib/enterprise/settings-jump";
 import { 卡忙, 字典项 } from "./project-shared";
 import DictCard from "./DictCard";
 import AssignTable from "./AssignTable";

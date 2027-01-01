@@ -40,7 +40,7 @@ import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope-data";
 import { 落点, 组们, 段新位置, 实段 } from "@/lib/enterprise/settings-groups";
-import { 跳到项事件 } from "@/lib/settings-jump"; import { 不守了, 人动事件, 守保存位置 } from "@/lib/settings-save-scroll";
+import { 跳到项事件 } from "@/lib/enterprise/settings-jump"; import { 不守了, 人动事件, 守保存位置 } from "@/lib/settings-save-scroll";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import { 段头位, SwitchLastProvider, SettingsBack, useSegList } from "./SegExtras";
