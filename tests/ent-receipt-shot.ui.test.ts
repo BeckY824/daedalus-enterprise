@@ -308,6 +308,46 @@ it("存的那会儿点另一个金额「用这个」，存成后再传凭证图�
   await page.close();
 });
 
+/** 存的那会儿换了金额留下一笔，再传第二张图 */
+async function 留下一笔(第二张: object) {
+  const r = await open([认("转账成功", "汇出 USD 900.00", "到账 USD 980.00", `到账时间 ${日(-3)}`), 第二张]);
+  const { page } = r, 原 = await 态(page);
+  await 传图(page); await 用钱(page, 0); await 用日(page);
+  await page.evaluate(() => { const w = window as unknown as { __gate: Promise<void>; __放: () => void }; w.__gate = new Promise<void>((z) => { w.__放 = z; }); });
+  await 记钮(page).click();
+  await expect.poll(async () => (await 记过(page)).length).toBe(1);
+  await 用钱(page, 1);
+  const 点后 = await 态(page);
+  await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+  await page.getByRole("button", { name: "移除" }).waitFor({ state: "detached" });
+  await 传图(page);
+  expect(await 态(page), "再传图后").toBe(点后);
+  return { page, 原, 点后 };
+}
+it("审120甲：留下的金额，新图上点金额再移除，币种要回美元", async () => {
+  const { page, 点后 } = await 留下一笔(认("转账成功", "到账 EUR 700.00"));
+  await 用钱(page); await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(点后);
+});
+it("审120乙：留下的金额，新图上点日期再移除，日期要回留下的那天", async () => {
+  const { page, 点后 } = await 留下一笔(认("转账成功", "到账 EUR 700.00", `到账时间 ${日(-9)}`));
+  await 用日(page); await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(点后);
+});
+it("审120丙：留下的金额清空后移除，币种和日期都退回", async () => {
+  const { page, 原 } = await 留下一笔({ 认到: null, 提示: "没认出" });
+  await 金额框(page).fill(""); await 金额框(page).blur(); await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(原);
+});
+it("审120丁：没存过，手敲改金额后，新图上点金额再移除，币种要回美元", async () => {
+  const { page } = await open([美(), 认("转账成功", "到账 EUR 700.00")]);
+  await 传图(page); await 用钱(page);
+  await 金额框(page).fill("600"); await 金额框(page).blur();
+  await 传图(page); const 前 = await 态(page);
+  await 用钱(page); await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(前);
+});
+
 it("慢回来的上一张不盖当前这张", async () => {
   const { page } = await open([{ ...认("转账成功", "金额 111.00"), 慢: 600 }, 认("转账成功", "金额 222.00")]);
   await page.getByRole("button", { name: "传到账截图" }).waitFor();

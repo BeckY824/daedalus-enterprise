@@ -14,7 +14,7 @@ type 参 = { projectId: string; 开: boolean; 数: number | null; set数: (v: nu
 type 值型 = { 数: number | null; 币: string; 日: string | null };
 type 格名 = keyof 值型;
 /** 跟：点填的币种、日期后来跟着留下的金额，移除、换图时留着，记成功照样退回 */
-type 带来 = { [K in 格名]?: { 前: 值型[K]; 后: 值型[K]; 跟?: boolean } };
+type 带来 = { [K in 格名]?: { 前: 值型[K]; 后: 值型[K]; 跟?: boolean; 底?: { 前: 值型[K] } } };
 
 export function useReceiptShot(p: 参) {
   const 现 = useRef(p);
@@ -52,15 +52,16 @@ export function useReceiptShot(p: 参) {
   }
   /** 填一格并记下点之前的值（连着点只记最早那个） */
   function 填<K extends 格名>(k: K, v: 值型[K]) {
-    const 前 = 带.current[k] ? 带.current[k]!.前 : 现.current[k];
-    带.current[k] = { 前, 后: v } as 带来[K];
+    const r = 带.current[k];
+    带.current[k] = (r?.跟 ? { 前: 现.current[k], 后: v, 底: { 前: r.前 } } : { 前: r ? r.前 : 现.current[k], 后: v, 底: r?.底 }) as 带来[K];
     写(k, v);
   }
   function 退<K extends 格名>(k: K, 记成 = false) {
     const r = 带.current[k];
     if (r?.跟 && !记成) return;
-    if (r && 现.current[k] === r.后) 写(k, r.前 as 值型[K]);
-    delete 带.current[k];
+    if (r && 现.current[k] === r.后) 写(k, (记成 && r.底 ? r.底.前 : r.前) as 值型[K]);
+    if (r?.底 && !记成) 带.current[k] = { 前: r.底.前, 后: r.前, 跟: true } as 带来[K];
+    else delete 带.current[k];
   }
   const 退回 = () => { 退("数"); 退("币"); 退("日"); };
 
@@ -111,6 +112,7 @@ export function useReceiptShot(p: 参) {
     碰: (k: 格名, 有 = true) => {
       delete 带.current[k];
       if (k === "数" && 带.current.币) 带.current.币.跟 = 有;
+      if (k === "数" && !有 && 带.current.日) 带.current.日.跟 = false;
     },
     /** 草稿带回：框里换了一套值，点填记录作废 */
     丢: () => { 带.current = {}; },
