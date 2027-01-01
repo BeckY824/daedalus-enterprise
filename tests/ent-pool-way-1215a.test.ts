@@ -14,7 +14,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
-import { 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
+import { 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 记分配方式历史 } from "@/lib/biz-core/pool-way";
@@ -289,10 +289,10 @@ describe("1215A-07b 历史看得见：中文句、谁、什么时候；撤销同
 describe("1215A-07b 手机、首页 AI 的领取 / 分配走同一个出口", () => {
   const 读 = (f: string) => readFileSync(f, "utf8");
   it("手机（同一批页面按窄屏排）和首页 AI（SalesClaimKey / DedupeKey）都调 pool-actions 的 领取 / 查重领取，不另写 pool 删除", () => {
-    expect(读("src/components/customer/SalesClaimKey.tsx")).toMatch(/import \{ 领取 \} from "@\/app\/\(app\)\/customers\/pool-actions"/);
+    expect(读("src/components/customer/SalesClaimKey.tsx")).toMatch(/import \{ 领取 \} from "@\/actions\/pool-claim-actions"/);
     expect(读("src/app/(app)/dashboard/DedupeKey.tsx")).toMatch(/DedupeClaimKey[^]*SalesClaimKey/);
     expect(读("src/components/customer/DedupeClaimKey.tsx")).toMatch(/查重领取[^]*from "@\/app\/\(app\)\/customers\/pool-actions"/);
-    expect(读("src/app/(app)/customers/[id]/actions.ts")).toMatch(/import \{ 领取 \} from "\.\.\/pool-actions"/);
+    expect(读("src/app/(app)/customers/[id]/actions.ts")).toMatch(/import \{ 领取 \} from "@\/actions\/pool-claim-actions"/);
     // 首页 AI 助手的工具表里没有领取 / 分配公海的写入口
     expect(读("src/lib/agent/tools.ts")).not.toMatch(/customerPool\.(delete|deleteMany)/);
     expect(读("src/lib/agent/tools.ts")).not.toMatch(/from "@\/app\/\(app\)\/customers\/pool-actions"/);

@@ -24,7 +24,7 @@ const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) { 时间线
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/(^\.\/|customers\/)pool-actions$/, `const f=${空跑};export const 放进公海=async(ids,因)=>{window.__放=ids;window.__放因=因;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1,放了:ids.slice(0,1)}},领取=f,分配公海=f,撤销公海=async(动作,原)=>{window.__撤=[动作,原];return{ok:true}},退回原因选项=async()=>[];`);
+  stub(/pool-claim-actions$|(^\.\/|customers\/)pool-actions$/, `const f=${空跑};export const 放进公海=async(ids,因)=>{window.__放=ids;window.__放因=因;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1,放了:ids.slice(0,1)}},领取=f,分配公海=f,撤销公海=async(动作,原)=>{window.__撤=[动作,原];return{ok:true}},退回原因选项=async()=>[];`);
   stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   // 表单那两份料点开才取（11-15，form-data-action.ts）：首屏给了 channels 的用例用不上；没给的点开拿这一份
@@ -55,7 +55,7 @@ const 详情桩: Plugin = { name: "customer-modules", setup(b) { 时间线动作
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
   stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
   stub(/follow-draft-actions$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
-  stub(/(^|\/)pool-actions$/, "export const 放进公海=async(ids,因)=>{window.__放因=因;window.__办时记号=window.__在离开(location.pathname);return window.__放回??{ok:false}},领取=async()=>({ok:false}),撤销公海=领取,退回原因选项=async()=>[];");
+  stub(/pool-claim-actions$|(^|\/)pool-actions$/, "export const 放进公海=async(ids,因)=>{window.__放因=因;window.__办时记号=window.__在离开(location.pathname);return window.__放回??{ok:false}},领取=async()=>({ok:false}),撤销公海=领取,退回原因选项=async()=>[];");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));

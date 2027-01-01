@@ -13,7 +13,7 @@ import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 读公海页, 读公海页先出行 } from "@/lib/enterprise/unified-pool-db";
 import { 数已排除历史导入 } from "@/lib/biz-core/history-hide";
 import { 测试里开公海分组缓存, 公海分组缓存统计 } from "@/lib/pool-count-cache";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const g = globalThis as unknown as { __公海分组缓存测试?: boolean };

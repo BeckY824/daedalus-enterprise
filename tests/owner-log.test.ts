@@ -20,7 +20,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { assignSalesOwner, patchCustomer, 撤销改负责人, 转走项目预览of } from "@/app/(app)/customers/actions";
-import { 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
+import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 历史负责人of } from "@/lib/biz-core/owner-log-db";

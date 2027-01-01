@@ -115,7 +115,7 @@ import { 公海标签 } from "@/lib/pool";
 import { 带走说法 } from "@/lib/carry-over";
 import { 移交作废天数 } from "@/lib/biz-core/handover-expire-days";
 import { 少动 } from "@/lib/reduced-motion";
-import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "../pool-actions";
+import { 放进公海, 撤销公海, 退回原因选项 } from "../pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { useDeleteCustomers } from "../useDeleteCustomers";
 import DeletePendingLine from "@/components/DeletePendingLine";
 import LineFixLine from "@/components/LineFixLine";

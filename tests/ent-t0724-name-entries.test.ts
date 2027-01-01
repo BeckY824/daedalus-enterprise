@@ -23,7 +23,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { saveCustomer, patchCustomer, assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
 import { convertLead } from "@/app/(app)/leads/actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";

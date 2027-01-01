@@ -18,7 +18,7 @@ import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
 import { 超上限标记 } from "@/lib/enterprise/market-transfer";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

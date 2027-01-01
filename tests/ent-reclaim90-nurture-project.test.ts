@@ -18,7 +18,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 放进公海, 领取 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 先过审核话 } from "@/lib/flows/project-handover";
 import { 项目冷却问题 } from "@/lib/biz-core/return-cooldown-db";
 import { 冷却设置键, 导入入池理由 } from "@/lib/biz-core/return-cooldown";

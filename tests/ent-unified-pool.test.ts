@@ -29,7 +29,7 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { 放回公海 } from "@/lib/flows/release-to-pool";
-import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 标无效客户, 恢复有效客户 } from "@/actions/pool-mark-actions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 北京时刻 } from "./helpers/beijing-date";

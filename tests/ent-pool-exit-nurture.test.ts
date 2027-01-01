@@ -24,7 +24,7 @@ import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 第一个节点 } from "@/lib/project-core/nodes";
 import { 字典of } from "@/lib/project-core/stage-dict";
-import { 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
+import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 零项目客户补潜客培育, 潜客培育动没动 } from "@/lib/biz-core/nurture";
 import { 改, 读现值, 开现场, type 改的批 } from "@/lib/enterprise-import/apply";
 import { 补待补的, 培育行 } from "@/lib/enterprise-import/nurture-rows";
