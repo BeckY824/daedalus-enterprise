@@ -61,7 +61,7 @@ async function open(width: number, 暗 = false) {
   await page.goto("http://hist.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/history-changes.css") });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") });
+  await page.addStyleTag({ path: path.resolve("src/components/customer/merge.css") });
   if (暗) { await page.addStyleTag({ path: path.resolve("src/app/dark.css") }); await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark")); }
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());

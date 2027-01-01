@@ -15,7 +15,7 @@ const 白名单: Record<string, string> = {
   "packs/project-css.ts": "装配层：功能包给项目、客户详情页带的样式，只有两个 page.tsx 引它（T-1706）",
   "app/(app)/customers/[id]/DupeTrailCard.tsx": "定规矩前的老违例（#714 前就有），待迁到 page",
   "app/(app)/customers/[id]/HistoryChanges.tsx": "同上",
-  "app/(app)/customers/[id]/MergeHost.tsx": "同上",
+  "components/customer/MergeHost.tsx": "同上",
   "app/(app)/customers/dupes/DupesView.tsx": "同上",
   "app/(app)/customers/merge-requests/MergeRequestsView.tsx": "同上",
   "app/(app)/customers/merge-requests/ProjectMergeRequests.tsx": "同上",

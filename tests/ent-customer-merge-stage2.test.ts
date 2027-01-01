@@ -304,7 +304,7 @@ describe("服务端动作", () => {
 describe("第三阶段界面要的（11-25）", () => {
   const 都看得到 = async () => true;
   it("界面抄的两句和服务端一致：「已核对…」那句、撤回期限天数（MergeHost.tsx 不能引 customer-merge.ts，抄了一份）", () => {
-    const 源 = readFileSync("src/app/(app)/customers/[id]/MergeHost.tsx", "utf8");
+    const 源 = readFileSync("src/components/customer/MergeHost.tsx", "utf8");
     expect(源).toContain(`export const 已核对话 = "${已核对话}";`);
     expect(源).toContain(`const 撤回天数 = ${撤回期限天数};`);
   });

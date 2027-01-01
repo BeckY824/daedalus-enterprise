@@ -33,7 +33,7 @@ const plugin: Plugin = { name: "xmerge", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import MergeHost from '@/app/(app)/customers/[id]/MergeHost';import {合并桥} from '@/components/customer/merge-bridge';
+    import MergeHost from '@/components/customer/MergeHost';import {合并桥} from '@/components/customer/merge-bridge';
     import ProjectMergeRequests from '@/app/(app)/customers/merge-requests/ProjectMergeRequests';
     import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';
     function 壳({请求}){const [r,setR]=React.useState(请求);
@@ -64,7 +64,7 @@ async function open(width: number, 渲染: "dialog" | "list" | "line", 参: obje
   await page.route("http://xm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://xm.test");
   await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") });
+  await page.addStyleTag({ path: path.resolve("src/components/customer/merge.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => Object.assign(window, x), { __候选: 候选, __预览: 预览申请, ...设 });
   await page.evaluate(([k, p]) => (window as unknown as Record<string, (x: object) => void>)[k === "dialog" ? "__render" : k === "line" ? "__renderLine" : "__renderList"](p as object), [渲染, 参] as const);

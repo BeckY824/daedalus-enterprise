@@ -20,7 +20,7 @@
  "src/app/(app)/customers/[id]/InlineField.tsx",
  "src/app/(app)/customers/[id]/LineWithdrawBox.tsx",
  "src/app/(app)/customers/[id]/LinkedCustomers.tsx",
- "src/app/(app)/customers/[id]/MergeHost.tsx",
+ "src/components/customer/MergeHost.tsx",
  "src/app/(app)/customers/[id]/NewProjectEntry.tsx",
  "src/app/(app)/customers/[id]/PlanForm.tsx",
  "src/components/customer/PoolLineOwnTalk.tsx",

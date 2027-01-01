@@ -96,7 +96,7 @@ async function open(画: "__表单" | "__不能挂" | "__挂靠" | "__挂靠头"
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://cv2.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://cv2.test"); await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") }); await page.addScriptTag({ content: bundle });
+  await page.addStyleTag({ path: path.resolve("src/components/customer/merge.css") }); await page.addScriptTag({ content: bundle });
   await page.evaluate(f => (window as unknown as Record<string, () => void>)[f](), 画);
   return page;
 }

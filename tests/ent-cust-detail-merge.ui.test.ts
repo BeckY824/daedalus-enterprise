@@ -1083,7 +1083,7 @@ it("受限客户详情：被并走的项目（B 不是客户负责人）也摆�
   page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-merge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") }); await page.addScriptTag({ content: bundle });
+    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/components/customer/merge.css") }); await page.addScriptTag({ content: bundle });
     for (const w of [1280, 390]) {
       await page.setViewportSize({ width: w, height: 844 });
       await page.evaluate(() => (window as unknown as { __renderR: (o: object) => void }).__renderR({}));

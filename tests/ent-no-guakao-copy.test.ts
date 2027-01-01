@@ -61,7 +61,7 @@ describe("用户可见文案不含「挂靠」（E-905）", () => {
     const 文件们 = [
       "src/app/(app)/customers/[id]/ContactLinks.tsx",
       "src/app/(app)/customers/[id]/contact-link-actions.ts",
-      "src/app/(app)/customers/[id]/MergeHost.tsx",
+      "src/components/customer/MergeHost.tsx",
       "src/app/(app)/customers/[id]/RecordView.tsx",
       "src/lib/enterprise/merge-hints.ts",
       "src/lib/enterprise/customer-merge.ts",
