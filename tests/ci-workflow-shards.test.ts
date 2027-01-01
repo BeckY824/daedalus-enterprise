@@ -112,7 +112,11 @@ describe("ci.yml 分片守卫", () => {
     const 挑 = 序((x) => x.id === "pick");
     expect(挑).toBeGreaterThan(序((x) => !!x.run?.includes("npm ci")));
     expect(步[挑].run).toContain("clock-pick.mjs");
-    expect(步[挑].run).toContain(`NR % ${份} == \${{ matrix.part }} % ${份}`); // 份数改了取法没跟上会漏跑
+    expect(步[挑].run).toContain(`clock-split.mjs \${{ matrix.part }} ${份} $kept`); // 份数改了取法没跟上会漏跑
+    // 各份拼起来正好是全部，一份不漏不重；登记过耗时的大文件分开放
+    const 全 = fs.readdirSync("tests").filter((f) => f.endsWith(".test.ts")).slice(0, 200).map((f) => `tests/${f}`);
+    const 各 = Array.from({ length: 份 }, (_, i) => i + 1).map((n) => execFileSync("node", ["scripts/ci/clock-split.mjs", String(n), String(份), ...全], { encoding: "utf8" }).trim().split(" "));
+    expect(各.flat().sort()).toEqual([...全].sort());
     expect(拨.if).toBe("steps.pick.outputs.args != ''");
     expect(wf.jobs.check.needs).toContain("clock");
   });

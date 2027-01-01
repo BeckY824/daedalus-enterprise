@@ -235,12 +235,12 @@ jobs:
     needs: select
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         days: [40, 月末, 0] # 0 = 当天北京 23 点（CLOCK_HOUR，见下面 env）
-        part: [1, 2, 3, 4] # 改得多的一趟两半要 65 分钟，60 分钟时限装不下（01-01）
+        part: [1, 2, 3, 4] # 按耗时均匀分（clock-split.mjs）；时限留到 90 分钟，界面多的一份要 70 多分钟（01-01）
     steps:
       - uses: actions/checkout@v4
       - id: files
@@ -265,7 +265,7 @@ jobs:
           BASE: ${{ needs.select.outputs.date_base }}
         run: |
           kept=$(node scripts/ci/clock-pick.mjs "$BASE" ${{ steps.files.outputs.all }})
-          mine=$(printf '%s\n' "$kept" | sed '/^$/d' | awk 'NR % 4 == ${{ matrix.part }} % 4' | tr '\n' ' ')
+          mine=$(node scripts/ci/clock-split.mjs ${{ matrix.part }} 4 $kept) || exit 1 # 按登记的耗时均匀分
           echo "args=$mine" >> "$GITHUB_OUTPUT"; echo "这一份要跑：${mine:-（没有）}"
       - if: steps.pick.outputs.args != ''
         run: |
