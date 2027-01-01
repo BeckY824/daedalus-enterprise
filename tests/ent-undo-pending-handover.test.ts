@@ -29,7 +29,7 @@ import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-a
 import { assignSalesOwner, 撤销改负责人, 条线撤回转让 } from "@/app/(app)/customers/actions";
 import { 撤回交接, 确认交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
-import { 分配公海, 撤销公海, 放进公海, 退回原因选项, 领取 } from "@/app/(app)/customers/pool-actions";
+import { 分配公海, 撤销公海, 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 提异议 } from "@/lib/enterprise/objection";

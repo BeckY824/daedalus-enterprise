@@ -17,7 +17,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 领取, 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 待确认的交接, 确认交接 } from "@/actions/handover-actions";
 import { 交接客户 } from "@/app/(app)/projects/handover/actions";

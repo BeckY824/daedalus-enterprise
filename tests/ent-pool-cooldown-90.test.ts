@@ -14,7 +14,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 冷却设置键 } from "@/lib/biz-core/return-cooldown";
 import { prisma, defaultClient as raw } from "@/lib/prisma";

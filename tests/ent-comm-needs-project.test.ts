@@ -23,7 +23,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { saveFollowUp, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
 import { 沟通可选项目 } from "@/actions/follow-pick-actions";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目沟通 } from "@/lib/flows/project-follow";

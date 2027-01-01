@@ -59,7 +59,7 @@ import { useUrlFilters } from "@/lib/url-filters";
 import { 客户范围名, 客户范围说明, type 客户范围 } from "@/lib/enterprise/customer-scope"; import { 带记沟通, 带到期列, 到期手机卡, Due个数 } from "./DueFollow";
 import { 列表不问归属 } from "@/lib/solo";
 import { 公海标签, type 客户页签归属 } from "@/lib/pool";
-import { 放进公海, 领取, 分配公海, 撤销公海, type 公海结果 } from "./pool-actions";
+import { 放进公海, 分配公海, 撤销公海, type 公海结果 } from "./pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 标收回 } from "@/lib/enterprise/pool-back-say";
 import { 原负责人不能领回提示, 并入无效说明, 领不回几句 } from "@/lib/project-core/pool-rules";
 import ResetFilters from "@/components/ResetFilters";

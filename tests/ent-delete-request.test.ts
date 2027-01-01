@@ -29,7 +29,7 @@ import { 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 恢复, 彻底删除, 清过期 } from "@/lib/enterprise/soft-delete";
 import { 有低价记录话 } from "@/lib/biz-core/confirmed-payment-guard";
 import { deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
-import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
+import { 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { DELETE as 删附件接口 } from "@/app/api/attachments/[id]/route";
 import { 合并客户, 合并项目 } from "@/actions/merge-actions";
 import { deleteContact, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";

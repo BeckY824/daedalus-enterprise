@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "dupe-list", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/(^|\/)merge-actions$/, 补全动作桩("src/actions/merge-actions.ts", 动作));
   stub(/(^|\/)dupe-actions$/, 补全动作桩("src/app/(app)/customers/dupe-actions.ts", 标动作));
-  stub(/dedupe-claim-actions$|(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", 池动作));
+  stub(/pool-claim-actions$|dedupe-claim-actions$|(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", 池动作));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){(window.__调??=[]).push(['刷新'])},push(u){window.__去=u},replace(){},prefetch(){}});export const usePathname=()=>'/customers/dupes';");
   stub(/^next\/link$/, "import React from 'react';export default function Link({href,onClick,prefetch,unstable_dynamicOnHover,children,...p}){return React.createElement('a',{...p,href,onClick:e=>{onClick?.(e);if(!e.defaultPrevented){e.preventDefault();window.__去=href}}},children)}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

@@ -90,7 +90,7 @@ describe("M-公海-80 超时回收", () => {
 // M-公海-81：本人线索分配 / 接收关着，公海领取各入口都拦
 describe("M-公海-81 公海自领入口都过同一道闸", () => {
   it("客户公海领取、项目公海领取都先调 公海自领问题", () => {
-    expect(读源("src/app/(app)/customers/pool-actions.ts")).toMatch(/export async function 领取\([\s\S]{0,900}公海自领问题\(me\.id\)/);
+    expect(读源("src/actions/pool-claim-actions.ts")).toMatch(/export async function 领取\([\s\S]{0,900}公海自领问题\(me\.id\)/);
     expect(读源("src/app/(app)/projects/actions.ts")).toMatch(/export async function 领取项目[\s\S]{0,400}公海自领问题\(me\.id\)/);
   });
   it.todo("M-公海-81 规则要求覆盖公海领取「所有入口」：查重领取（pool-actions.ts 查重领取）里没有调 公海自领问题（只判了分配方式 / 无效 / 移交中），本人接收关着时能否领到未核实、推断可能漏拦；未改代码");

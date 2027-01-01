@@ -20,7 +20,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 放进公海, 领取, 撤销公海 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 公海客户原负责人是, 公海前负责人 } from "@/lib/biz-core/owner-log-db";
 import { 公海客户的原负责人 } from "@/lib/enterprise/dedupe-claim";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";

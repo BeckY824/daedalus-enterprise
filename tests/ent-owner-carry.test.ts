@@ -66,7 +66,7 @@ import { 撞号提醒尾 } from "@/lib/biz-core/contact-format";
 import { 不能改客户事项话, 没业务角色话, 只能动自己的话 } from "@/lib/enterprise/follow-perm";
 import { 只读角色话 } from "@/lib/biz-core/permissions";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
-import { 放进公海, 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 改项目 } from "@/lib/flows/edit-project";
 import { 领取公海项目 } from "@/lib/flows/claim-pool-project";

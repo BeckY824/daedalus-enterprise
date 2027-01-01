@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 放进公海, 领取, 撤销公海 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 公海规则 } from "@/lib/project-core/pool-rules";

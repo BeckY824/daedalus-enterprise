@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 领取公海项目们 } from "@/lib/flows/claim-pool-project"; import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

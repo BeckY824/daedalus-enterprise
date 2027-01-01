@@ -221,7 +221,8 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
     ["src/lib/enterprise/handover-void.ts", 1], // 上级直转时作废申请（审后修补）
     ["src/lib/enterprise/handover-expire.ts", 1], // 超时作废移交申请（审后修补）
     ["src/lib/enterprise/pool-db.ts", 1], // 按天自动进公海
-    ["src/app/(app)/customers/pool-actions.ts", 9], // 放进公海、领取、分配、撤销放进、撤销领取 / 分配（客户）+ 领取项目、分配项目 + 批准 / 驳回放回（审后修补，换成客户 id）
+    ["src/actions/pool-claim-actions.ts", 2], // 领取客户、一起领的项目行（T-1798 从 pool-actions 搬来）
+    ["src/app/(app)/customers/pool-actions.ts", 7], // 放进公海、分配、撤销放进、撤销领取 / 分配（客户）+ 领取项目、分配项目 + 批准 / 驳回放回（审后修补，换成客户 id）
     ["src/app/(app)/pool/actions.ts", 2], // 分配公海项目、撤销公海项目
     ["src/actions/pool-mark-actions.ts", 2], // 标无效、恢复有效（T-1798 从 pool/actions 搬来）
     ["src/lib/enterprise/tri-state-db.ts", 1], // 回收期满自动进公海
@@ -237,7 +238,8 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
   it("合计 34 处（24 + 审后补的 5 处 + 单独转项目 5 处；完整导出分批那处另议，见交回）", () => expect(表.reduce((s, [, n]) => s + n, 0)).toBe(34));
   it("线索公海那几处（对象是项目）都带 含所属客户", () => {
     expect((读("src/app/(app)/pool/actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(2);
-    expect((读("src/app/(app)/customers/pool-actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(2);
+    expect((读("src/app/(app)/customers/pool-actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(1);
+    expect((读("src/actions/pool-claim-actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(1);
     expect((读("src/lib/flows/timeout-reclaim.ts").match(/含所属客户: true/g) ?? []).length).toBe(1);
   });
 });

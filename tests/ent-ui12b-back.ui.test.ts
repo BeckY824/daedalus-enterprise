@@ -28,7 +28,7 @@ const plugin = (去掉返回: boolean): Plugin => ({ name: "ui12b", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   if (去掉返回) stub(/components\/PageBack$/, "export default function P(){return null}");
   stub(/(^|\/)merge-actions$/, 补全动作桩("src/actions/merge-actions.ts"));
-  stub(/dedupe-claim-actions$|(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts"));
+  stub(/pool-claim-actions$|dedupe-claim-actions$|(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts"));
   stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/projects/attach/actions.ts"));
   stub(/^\.\/repeat-actions$/, 补全动作桩("src/app/(app)/projects/attach/repeat-actions.ts"));
   stub(/^\.\/unbuilt-actions$/, 补全动作桩("src/app/(app)/projects/attach/unbuilt-actions.ts"));

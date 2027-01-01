@@ -36,7 +36,7 @@ import { 按线的线, 按线范围of } from "@/lib/biz-core/line-viewer";
 import { 能切换视图 } from "@/lib/biz-core/view-as";
 import { 看板范围of } from "@/lib/biz-core/board-member";
 import { 卡点权限, 卡点看板范围 } from "@/lib/biz-core/blocker";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
 
 const 线管 = "lv_view"; // 管理员 + 外贸
 const 内管 = "lv_nei"; // 管理员 + 内贸（留的那个位置）
