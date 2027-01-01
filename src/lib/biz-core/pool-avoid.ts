@@ -4,6 +4,7 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 分片 } from "@/lib/sql-chunk";
 import { 冷却起点 } from "@/lib/biz-core/pool-cooldown";
+import type { 公海回避 } from "@/lib/pool-avoid-type";
 
 /**
  * 原负责人回避（11-03 用户定：原负责人退到公海，他就看不到客户和项目）。范围里算好带下来，钩子里不现查（enterprise/visibility.ts 公海回避of）。
@@ -11,7 +12,8 @@ import { 冷却起点 } from "@/lib/biz-core/pool-cooldown";
  * 客户 = 他放走的公海客户 + 他放回项目所在的公海客户；项目 = 他放回的公海项目 + 他放走的公海客户下面的项目。
  * 名单过上限是 null：退回按列写的条件（和名单同一口径，不再多挡、没有例外），裸 SQL 快路走回 Prisma。没东西要回避的人没有这一项，查询不多任何条件。
  */
-export type 公海回避 = { 本人: string; /** E-978 原负责人 90 天冷却的起点：进公海时刻 >= 它的才回避，更早的（满 90 天）放行；名单过上限退回按列写的条件时用 */ 冷却起点?: Date; 客户: string[] | null; 项目: string[] | null; /** 名单过上限时另加的一段：所在客户还在他冷却里的公海项目（T-0975，条件由 return-cooldown-db.ts 给） */ 冷却客户项目?: Record<string, unknown>; /** 市场成员创建人：自己建的项目不被回避挡（E-855 / E-857） */ 创建人豁免?: boolean };
+/** 类型在根上（大门的数据范围层要用），这里照旧转出 */
+export type { 公海回避 };
 
 /** 回避名单的上限：再多 NOT IN 又长又慢、也怕碰 SQLite 参数上限（否定条件不能拆批），退回按关联写的条件 */
 export const 回避名单上限 = 100;

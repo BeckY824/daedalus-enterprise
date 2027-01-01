@@ -50,7 +50,7 @@ import { 记一次写库 } from "@/lib/pool-count-cache";
 import { 核对账放行 } from "@/lib/recon-scope";
 import { 为空或不是我, 创建人客户条件 } from "@/lib/pool-prev-owner-where";
 import { 项目不在公海, 项目在公海 } from "@/lib/pool-cond";
-import type { 公海回避 } from "@/lib/biz-core/pool-avoid";
+import type { 公海回避 } from "@/lib/pool-avoid-type";
 import { 原因登记写这段 } from "./reason-write-scope";
 import { 是按人提成比例的写 } from "@/lib/commission-key-write";
 
