@@ -17,7 +17,7 @@ import { 别线计划们 } from "@/lib/biz-core/pool-line-ai";
 import { 别线内容不显示 } from "@/lib/biz-core/pool-line-view";
 import { 有规矩 } from "@/lib/house-rules";
 import { 名下事项够不着 } from "@/lib/enterprise/follow-perm";
-import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
+import { 带回访去处 } from "@/lib/biz-core/after-sale-plan-link";
 import { 带项目字, 项目字们 } from "@/lib/enterprise/todo-project";
 
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";

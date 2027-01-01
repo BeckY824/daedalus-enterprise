@@ -23,7 +23,7 @@ import { 公海无负责人 } from "@/lib/project-core/pool-owner";
 import { 回收原因前缀 } from "../project-core/timeout";
 import { 卡点随项目换人 } from "@/lib/biz-core/blocker-move";
 import { 转让接手理由 } from "@/lib/biz-core/blocker-owner";
-import { 记放回人 } from "../project/db";
+import { 记放回人 } from "@/lib/biz-core/owner-trace-write";
 import { 将回收提醒跟着换人 } from "@/lib/project-core/db";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 节点所在阶段 } from "./project-values";

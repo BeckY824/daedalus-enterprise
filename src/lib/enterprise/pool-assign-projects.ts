@@ -4,7 +4,7 @@ import { 客户冷却问题, 项目冷却问题, 读冷却设置, 读项目冷�
 import type { 冷却设置 } from "@/lib/biz-core/return-cooldown";
 import { 有规矩 } from "@/lib/house-rules";
 import type { 组织 } from "@/lib/biz-core/org";
-import { 记转让 } from "@/lib/project/db";
+import { 记转让 } from "@/lib/biz-core/owner-trace-write";
 import { 单项目客户跟着领, 客户整包出公海, type 整包出公海 } from "@/lib/enterprise/pool-link";
 import { 历史负责人 } from "@/lib/project-core/pool-owner";
 import { 写项目公海捞取 } from "@/lib/enterprise/pool-way";

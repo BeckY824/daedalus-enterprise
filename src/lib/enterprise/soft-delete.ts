@@ -180,7 +180,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
   const 状态开 = (t === "Customer" || t === "Project") && (await 客户状态自动());
   // P-删-09：企业版单条恢复项目，删除前的负责人已停用才归客户现负责人（T-1437；project/db 引着本文件，转让痕按需取，免得互相引用）
   const 项目跟客户 = t === "Project" && 有规矩("回收站");
-  const { 记转让 } = 项目跟客户 ? await import("../project/db") : { 记转让: null };
+  const { 记转让 } = 项目跟客户 ? await import("@/lib/biz-core/owner-trace-write") : { 记转让: null };
   // 1212A-70f：组织事务外读好（事务里读会占着唯一连接），恢复项目时判「跟客户现负责人」会不会让项目落到别线负责人名下
   const 线组织 = 项目跟客户 ? await 权限组织() : null;
   const 办 = (tx: Tx) => 看已删(async () => {

@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 读冷却设置, 项目收回事件们 } from "@/lib/biz-core/return-cooldown-db";
 import { 领客户项目应留公海, type 冷却设置 } from "@/lib/biz-core/return-cooldown";
 import { prisma } from "@/lib/prisma";
-import { 记转让 } from "@/lib/project/db";
+import { 记转让 } from "@/lib/biz-core/owner-trace-write";
 import { 转让痕, 算持有的项目 } from "@/lib/project-core/db";
 import { 有规矩 } from "@/lib/house-rules";
 import { 能力 } from "@/lib/capability";

@@ -133,7 +133,7 @@
   "lib/project-core/pending-claim.ts": 1,
   "lib/project-core/pool-owner.ts": 1,
   "lib/project-core/recycle-count.ts": 1,
-  "lib/project/after-sale-plan-link.ts": 1,
+  "lib/biz-core/after-sale-plan-link.ts": 1,
   "lib/project/blocker.ts": 7,
   "lib/project/customer-detail-direct.ts": 1,
   "lib/project/customer-list-projects.ts": 1,
