@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 规则开着 } from "./rules";
-import { 短时刻 } from "@/lib/project/time-fields";
+import { beijingWallIso } from "@/lib/business-clock";
 import { 顺延判断, 认顺延次数原文, 顺延次数key, type 没联系上须知 } from "./no-reach-core";
 import { 补凭据分钟 } from "./no-reach";
 import { 接手时刻, 超时时限们, 负责人跟过的 } from "./reply-overdue";
@@ -66,7 +66,7 @@ export async function 备没联系上(x: 没联系上入参 & { userId: string; 
     /** 这次真的按没联系上记 */
     算: !不因,
     /** 接在记沟通那条操作日志后面（落 完再读）；这次没当「没联系上」记的 = 空 */
-    get 尾() { return 不因 ? "" : 到 ? `（没联系上，多给半小时，到 ${短时刻(到, 现在)}）` : "（没联系上）"; },
+    get 尾() { return 不因 ? "" : 到 ? `（没联系上，多给半小时，到 ${beijingWallIso(到).slice(5, 16).replace("T", " ")}）` : "（没联系上）"; },
     /** 和沟通同一个事务里调 */
     async 落(tx: Prisma.TransactionClient, followUpId: string): Promise<void> {
       if (typeof 收 === "string") return;
