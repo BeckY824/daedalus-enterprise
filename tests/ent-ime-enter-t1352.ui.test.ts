@@ -17,9 +17,12 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import FinanceGateMode from '@/packs/finance/ui/settings/seg/FinanceGateMode';
     import PhoneFilter from '@/components/PhoneFilter';
+    const 根=createRoot(document.getElementById('root'));
     const ctx={能改:true,忙:()=>false,占:()=>{},刷新:()=>{},就地:{success(){},error(){}},
       value:{财务两道拦:{起作用:true,推进开:true,识别开:false,低价:'一律不能低于',拦法:{首款到账:'照旧拦',交付结清:'照旧拦'},天数:{到期:7,验收:7}}}};
-    createRoot(document.getElementById('root')).render(<App><FinanceGateMode ctx={ctx} 开着/><PhoneFilter value='' 改={(v)=>{(window.__存=window.__存||[]).push(v)}}/></App>);
+    const 画=(c)=>根.render(<App><FinanceGateMode ctx={c} 开着/><PhoneFilter value='' 改={(v)=>{(window.__存=window.__存||[]).push(v)}}/></App>);
+    window.__换到期=(n)=>{const 拦=ctx.value.财务两道拦;画({...ctx,value:{财务两道拦:{...拦,天数:{...拦.天数,到期:n}}}})}; // 同页面数据刷出新值
+    画(ctx);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -55,3 +58,22 @@ for (const [名, 找, 字] of [
     } finally { await page.close(); }
   });
 }
+
+it("财务提醒天数：存成、刷出新值后不凭空出草稿；再改一次留草稿（T-1897）", async () => {
+  const page = await open();
+  const 草稿数 = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("财务提醒天数:到期")).length);
+  try {
+    const 框 = page.getByLabel("到期提前几天提醒");
+    await 框.fill("9");
+    await 框.press("Enter");
+    await expect.poll(次数.bind(null, page)).toBe(1);
+    await expect.poll(() => 框.inputValue()).toBe("7"); // 新值还没刷出来
+    expect(await 草稿数()).toBe(0);
+    await page.evaluate(() => (window as unknown as { __换到期: (n: number) => void }).__换到期(9));
+    await expect.poll(() => 框.inputValue()).toBe("9");
+    await page.waitForTimeout(100);
+    expect(await 草稿数()).toBe(0);
+    await 框.fill("12");
+    await expect.poll(草稿数).toBe(1);
+  } finally { await page.close(); }
+});
