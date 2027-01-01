@@ -9,10 +9,11 @@ import { 包表 } from "@/lib/pack-tables";
 import 归属表 from "./pack-map.json";
 
 const 引库 = /(?:\bfrom|\bimport\s*\(?|\brequire\s*\()\s*["'`](?:@\/lib\/prisma|(?:\.\.?\/)+(?:lib\/)?prisma)["'`]/;
-/** 包的文件里不点名、由传进去的底座函数读的表 */
+/** 包的文件里不点名、由传进去的底座函数读写的表 */
 const 经底座读: Record<string, readonly string[]> = {
   渠道: ["entReasonClass"], // 有效类别们
   看板: ["followPlan", "task"], // 计划页的 未完成轻列表、取详情
+  财务: ["entNotice"], // pack-write/notice 的 发、查、改通知
 };
 
 const 源 = readdirSync("src", { recursive: true, encoding: "utf8" })
