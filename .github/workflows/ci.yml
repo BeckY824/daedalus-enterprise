@@ -228,7 +228,7 @@ jobs:
   # 全套每批末用 clock-trial.yml 再拨 40 天跑一次，两次全套隔不超过 10 天，某天起会一直坏的写法就能提前一个月抓到；按错时区算月份、只在月末那 8 小时坏的，靠「月末」这一档。不拨 400 天：GitHub 的证书全过期，机器会失联。
   # 只看代码写法的守卫认不全「过了某天才红」，这里是真的走到那天跑。没改测试就几秒通过。
   clock:
-    name: 改过的测试拨钟再跑 ${{ matrix.days }}${{ matrix.days != '月末' && ' 天' || '' }} ${{ matrix.part }}/2
+    name: 改过的测试拨钟再跑 ${{ matrix.days == 0 && '北京 23 点' || format('{0}{1}', matrix.days, matrix.days != '月末' && ' 天' || '') }} ${{ matrix.part }}/2
     needs: select
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
@@ -236,7 +236,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        days: [40, 月末]
+        days: [40, 月末, 0] # 0 = 当天北京 23 点（CLOCK_HOUR，见下面 env）
         part: [1, 2]
     steps:
       - uses: actions/checkout@v4
@@ -246,25 +246,34 @@ jobs:
           BASE: ${{ needs.select.outputs.date_base }}
         run: |
           git fetch -q --depth=1 origin "$BASE"
-          all=$(git -c core.quotePath=false diff --name-only --diff-filter=d "$BASE" HEAD -- 'tests/*.test.ts')
-          mine=$(printf '%s\n' "$all" | sed '/^$/d' | sort | awk 'NR % 2 == ${{ matrix.part }} % 2' | tr '\n' ' ')
-          echo "args=$mine" >> "$GITHUB_OUTPUT"; echo "这一半要跑：${mine:-（没有）}"
+          all=$(git -c core.quotePath=false diff --name-only --diff-filter=d "$BASE" HEAD -- 'tests/*.test.ts') # 单独一行：git 出错要红，接管道会被吞掉
+          echo "all=$(printf '%s\n' "$all" | sed '/^$/d' | sort | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
-        if: steps.files.outputs.args != ''
+        if: steps.files.outputs.all != ''
         with:
           node-version: 22
           cache: npm
-      - if: steps.files.outputs.args != ''
+      - if: steps.files.outputs.all != ''
         run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
-      - if: steps.files.outputs.args != ''
+      - id: pick
+        name: 挑掉只换了引用路径的，分两半
+        if: steps.files.outputs.all != ''
+        env:
+          BASE: ${{ needs.select.outputs.date_base }}
+        run: |
+          kept=$(node scripts/ci/clock-pick.mjs "$BASE" ${{ steps.files.outputs.all }})
+          mine=$(printf '%s\n' "$kept" | sed '/^$/d' | awk 'NR % 2 == ${{ matrix.part }} % 2' | tr '\n' ' ')
+          echo "args=$mine" >> "$GITHUB_OUTPUT"; echo "这一半要跑：${mine:-（没有）}"
+      - if: steps.pick.outputs.args != ''
         run: |
           npx prisma generate
           sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           npx playwright install --with-deps chromium
-      - if: steps.files.outputs.args != ''
-        run: bash scripts/ci/clock-chunks.sh ${{ matrix.days }} clock ${{ steps.files.outputs.args }}
+      - if: steps.pick.outputs.args != ''
+        run: bash scripts/ci/clock-chunks.sh ${{ matrix.days }} clock ${{ steps.pick.outputs.args }}
         env:
           TZ: Asia/Shanghai
+          CLOCK_HOUR: ${{ matrix.days == 0 && '23' || '' }}
           DATE_GUARD_BASE: ${{ needs.select.outputs.date_base }}
 
   check:
