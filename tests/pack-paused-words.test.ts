@@ -110,18 +110,16 @@ describe("停着财务", () => {
 const 包目录 = { channels: "渠道", coach: "教练", feishu: "飞书", finance: "财务" } as const;
 const 只读 = "只读或导出，停用照常给";
 const 接住 = "库层拦住时抛只读错，动作里的 不在了 接住回原话";
-const 只写设置 = "只写系统设置，不写本包的表";
 const 不问的: Record<string, Record<string, string[]>> = {
   "channels/ui/actions.ts": { [只读]: ["listChannelInvests", "listChannelFunnel"] },
   "channels/ui/credit-actions.ts": { [只读]: ["listChannelCredits", "exportChannelCredits", "readCreditPay"] },
   "coach/ui/coach-desk/coach-desk-actions.ts": { [接住]: ["工作台发主题"] },
   "coach/ui/customers/id/coach-topic-actions.ts": { [接住]: ["发主题动作", "回复主题动作", "关闭主题动作", "删主题动作", "认可回复动作", "撤回认可动作", "改一句动作"] },
   "coach/ui/playbook-actions.ts": { [只读]: ["列打法"] },
-  "coach/ui/script-library/actions.ts": { [接住]: ["存新话术", "存话术修改", "删一条话术", "加场景", "改场景", "停场景"], [只写设置]: ["存话术库名单"] },
+  "coach/ui/script-library/actions.ts": { [接住]: ["存新话术", "存话术修改", "删一条话术", "加场景", "改场景", "停场景"] },
   "coach/ui/script-library/star-actions.ts": {
     [接住]: ["提名录音", "撤销录音提名", "驳回录音提名", "确认录音提名"],
     [只读]: ["读加精状态", "读待确认录音", "读加精设置"],
-    [只写设置]: ["存加精设置"],
   },
   "coach/ui/settings/coach-desk-actions.ts": { [只读]: ["读教练台设置"] },
   "coach/ui/settings/playbook-reviewers-actions.ts": { [只读]: ["读打法审核人"] },

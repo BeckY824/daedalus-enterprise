@@ -27,7 +27,8 @@ import { 读组织于 } from "@/lib/biz-core/org";
 import { 查待确认 } from "@/packs/coach/lib/recording-star";
 import { 读话术库角色, 存话术库角色, 话术库默认角色 } from "@/packs/coach/lib/script-roles";
 import { 存话术库名单, 存新话术 } from "@/packs/coach/ui/script-library/actions";
-import { 撤销录音提名, 确认录音提名, 提名录音 } from "@/packs/coach/ui/script-library/star-actions";
+import { 停用话 } from "@/lib/packs-off";
+import { 撤销录音提名, 确认录音提名, 提名录音, 存加精设置 } from "@/packs/coach/ui/script-library/star-actions";
 
 const 人们: Record<string, { id: string; name: string }> = {};
 let 还原: (() => void) | null = null;
@@ -68,6 +69,7 @@ beforeEach(async () => {
   录音 = (await raw.attachment.create({ data: { followUpId: f.id, name: "通话.mp3", mime: "audio/mpeg", size: 10, sha256: "0".repeat(64), userId: 人们.sales.id } })).id;
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   还原?.();
   while (还原们.length) 还原们.pop()!();
   清能力缓存();
@@ -146,5 +148,22 @@ describe("撤销提名", () => {
     expect((await 星())?.status).toBe("待确认");
     expect(await 作为("sales", () => 撤销录音提名(id))).toEqual({ ok: true });
     expect((await 星())?.status).toBe("撤销");
+  });
+});
+
+describe("停着教练：两个设置不给存（T-1798）", () => {
+  const 设置们 = () => raw.setting.findMany({ select: { key: true, value: true }, orderBy: { key: "asc" } });
+  it.each([
+    ["存话术库名单", () => 存话术库名单(["director", "sales"])],
+    ["存加精设置", () => 存加精设置(["总管理"])],
+  ])("%s：停着回停用原话、库里没变；没停照旧能存", async (_名, 存) => {
+    await 设开关({ "script-library": "true", "recording-star": "true" });
+    const 前 = await 设置们();
+    vi.stubEnv("CRM_PACKS_PAUSED", "教练");
+    expect(await 作为("director", 存)).toEqual({ ok: false, error: 停用话("教练") });
+    expect(await 设置们()).toEqual(前);
+    vi.stubEnv("CRM_PACKS_PAUSED", "");
+    expect(await 作为("director", 存)).toEqual({ ok: true });
+    expect(await 设置们()).not.toEqual(前);
   });
 });
