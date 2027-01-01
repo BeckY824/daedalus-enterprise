@@ -14,7 +14,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 只看换话 } from "@/lib/biz-core/permissions";
-import { 能改项目下一步时间 } from "@/lib/project/db";
+import { 能改项目下一步时间 } from "@/lib/biz-core/project-can";
 import { 计划内容列, 计划版of } from "@/lib/project-core/clash-plan";
 import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 解析下一步时间 } from "@/lib/project-core/next-step-time";

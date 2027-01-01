@@ -21,7 +21,7 @@ import { 记客户 } from "@/lib/biz-core/name-mask";
 import type { Prisma } from "@/generated/prisma";
 import type { AI口 } from "@/lib/enterprise/pool-line-gate";
 import type { 回款料 } from "@/lib/pack-slots";
-import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 项目客户挡 } from "@/lib/agent/pool-line-filter";
 import { 金额看不到标记 } from "@/lib/agent/records-reply";
 import type { 问到的 } from "@/lib/agent/named-project";

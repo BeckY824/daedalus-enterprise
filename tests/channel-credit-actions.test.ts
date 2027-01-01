@@ -4,9 +4,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const 开关 = vi.hoisted(() => ({ 看不到客户: false, 看不到金额: false }));
-vi.mock("@/lib/project/db", async (原) => {
-  const 真 = await 原<typeof import("@/lib/project/db")>();
-  return { ...真, 看得到的客户: async (ids: string[]) => (开关.看不到客户 ? new Set<string>() : 真.看得到的客户(ids)), 露客户: (...a: Parameters<typeof 真.露客户>) => !开关.看不到客户 && 真.露客户(...a) };
+vi.mock("@/lib/biz-core/visible-customers", async (原) => {
+  const 真 = await 原<typeof import("@/lib/biz-core/visible-customers")>();
+  return { ...真, 看得到的客户: async (ids: string[]) => (开关.看不到客户 ? new Set<string>() : 真.看得到的客户(ids)) };
 });
 vi.mock("@/lib/project/amount-mask", async (原) => ({
   ...(await 原<typeof import("@/lib/project/amount-mask")>()),

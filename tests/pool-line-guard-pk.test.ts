@@ -15,7 +15,7 @@ import { resetDb } from "./reset";
 import { 等日志齐 } from "./query-log";
 import { 加上限定, 看全部 } from "@/lib/team-scope";
 import { 建组织, 填组织设置, type 组织 } from "@/lib/project-core/org-core";
-import { 公海别线的, 公海操作限线 } from "@/lib/enterprise/pool-line-guard";
+import { 公海别线的, 公海操作限线 } from "@/lib/biz-core/pool-line-guard";
 import { 客户属线条件, 客户说不清线, 项目属线条件, 项目说不清线 } from "@/lib/biz-core/line-viewer";
 import type { 业务线 } from "@/lib/role-policy";
 

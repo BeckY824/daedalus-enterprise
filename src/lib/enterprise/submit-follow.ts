@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { requireUser } from "@/lib/auth";
-import { 认记号, 读记下的, 事务里记, 记回执, 占号办, 不一样 } from "./submit-once";
+import { 认记号, 读记下的, 事务里记, 记回执, 占号办, 不一样 } from "@/lib/submit-once";
 
 type 沟通上回 =
   | { ok: true; id: string; 已认回: true; 待办id?: string; 下次计划id?: string; 领取了?: true; AI复核中?: true; 挂到?: string }

@@ -10,7 +10,7 @@
  *   - 写入前确认 home-paste-confirm-first：开着 = 回到现有确认卡，不直写。默认关（Even：不要确认环节）。
  * 不看日期，只看开关。
  */
-import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 市场不分线 } from "@/lib/enterprise/pool-line-search";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";

@@ -30,8 +30,8 @@ vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: mocks.项目模式 }) };
 });
-vi.mock("@/lib/project/db", async (原) => {
-  const m = await 原<typeof import("@/lib/project/db")>();
+vi.mock("@/lib/biz-core/visible-customers", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/visible-customers")>();
   return { ...m, 看得到的客户: async (ids: string[]) => new Set(ids.filter((x) => !mocks.藏起来的客户.has(x))) };
 });
 

@@ -53,7 +53,7 @@ import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 批量结果说法, 转走项目说法 } from "@/lib/carry-over";
 import { 换负责人怎么来的 } from "@/lib/owner-log";
-import { 持有数 } from "@/lib/project/db";
+import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 读项目列表 } from "@/lib/project/list";
 import { toggleTask, completePlan, saveTask, deleteTask, savePlan, deletePlan } from "@/app/(app)/customers/[id]/actions";
 import { 交接客户, 交接项目, 交接全部 } from "./helpers/offboard-auto-confirm";

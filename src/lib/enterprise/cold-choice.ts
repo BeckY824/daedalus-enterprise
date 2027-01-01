@@ -21,7 +21,7 @@ import { recordAudit } from "@/lib/audit";
 import { 新功能开着 } from "@/lib/capability";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
-import { 能管项目 } from "@/lib/project/db";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 权限组织, 读组织 } from "@/lib/biz-core/org";
 import { 只看换话 } from "@/lib/biz-core/permissions";
 import { 正在切换视图, 视图只读错误 } from "@/lib/biz-core/view-as";

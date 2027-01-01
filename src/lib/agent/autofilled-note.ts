@@ -9,7 +9,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 有业务角色, 看得到下属的, 能编辑项目 } from "@/lib/biz-core/permissions";
-import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 读现值 } from "@/lib/project/profile-suggest";
 import { 画像项名 } from "@/lib/agent/apply-project";
 import { 给AI日期 } from "@/lib/ai-date";

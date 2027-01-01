@@ -17,9 +17,9 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond";
 import type { 谁 } from "@/lib/biz-core/permissions";
-import { 沟通在别线话 } from "./pool-line-ai";
-import { 冷却内容不显示 } from "./cooldown-talk-hide";
-import { 非别线公海项目条件, 非别线沟通项目条件, 非别线项目沟通条件 } from "./pool-line-view";
+import { 沟通在别线话 } from "@/lib/biz-core/pool-line-ai";
+import { 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
+import { 非别线公海项目条件, 非别线沟通项目条件, 非别线项目沟通条件 } from "@/lib/biz-core/pool-line-view";
 
 /** 别线公海项目看得到的列（只写在这一处）：按它们筛、排才列得出别线项目的名字 */
 export const 别线项目看得到的列: ReadonlySet<string> = new Set(["id", "name"]);

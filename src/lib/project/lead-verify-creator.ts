@@ -23,10 +23,7 @@ import { 改节点, 有效沟通差of } from "./db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 缺有效沟通还差 } from "@/lib/biz-core/stage-gates";
 import { 步叫法 } from "@/lib/project-core/lead-verify-words"; import { 清空 } from "@/lib/project-core/lead-verify-reopen";
-import {
-  读当前, 在验证, 判过了, 快照, 抢这一步, 写状态, 判死, 核无效原因, 字, 说明上限, 创建人是销售, 无效交给, 看不到,
-  type 谁, type 结果, type 待挂凭证,
-} from "./lead-verify";
+import { 读当前, 在验证, 判过了, 快照, 抢这一步, 写状态, 判死, 核无效原因, 字, 说明上限, 创建人是销售, 看不到, type 谁, type 结果, type 待挂凭证 } from "./lead-verify"; import { 无效交给 } from "@/lib/biz-core/lead-verify-route";
 
 export type 验证钟步 = "销售初判" | "市场复核" | "销售终验" | "总管理终判";
 export type 节拍 = "30" | "60" | "90";

@@ -3,7 +3,7 @@
  * 定时任务里没有登录会话：给收件人算时包在 以谁的身份(收件人, …) 里。
  */
 import { prisma } from "@/lib/prisma";
-import { 首页卡的人 } from "@/lib/project/home-cards-db";
+import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
 import { 露客户条件 } from "@/lib/project-core/list";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 组织 } from "@/lib/biz-core/org";

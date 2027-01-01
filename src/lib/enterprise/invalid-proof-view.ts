@@ -15,7 +15,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
-import { 看得到的客户 } from "@/lib/project/db"; import { 项目在公海 } from "@/lib/project-core/pool-cond";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 项目在公海 } from "@/lib/project-core/pool-cond";
 import { 读组织, 权限组织 } from "@/lib/biz-core/org";
 import { 能看项目, 能管公海, 只看的人 } from "@/lib/biz-core/permissions";
 import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
@@ -23,8 +23,8 @@ import { 附件名公海码 } from "./pool-attach-name";
 import { 列无效凭证 } from "./invalid-attach-gate";
 import { 仅创建或市管 } from "@/lib/biz-core/market-built-scope";
 import { 等我复核的, 是市场创建全看客户, 被遮项目们 } from "./market-view-db";
-import { 公海按线开着 } from "./pool-by-line-switch";
-import { 别线公海客户们, 别线公海项目只给名 } from "./pool-line-view";
+import { 公海按线开着 } from "@/lib/pool-by-line-switch";
+import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 
 type 凭证行 = { customerId: string; projectId: string | null; createdById: string };
 

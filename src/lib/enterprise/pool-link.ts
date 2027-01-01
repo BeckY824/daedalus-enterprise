@@ -19,7 +19,7 @@ import { 带走一位, 带走公海项目, type 带走的 } from "@/lib/enterpri
 import { 读冷却设置 } from "@/lib/biz-core/return-cooldown-db";
 import { 公海分配痕 } from "@/lib/project-core/transfer-log-text";
 import { type 重开的 } from "@/lib/project-core/carry-tasks";
-import { 记转让, 超上限n } from "@/lib/project/db";
+import { 记转让 } from "@/lib/project/db"; import { 超上限n } from "@/lib/biz-core/holding-cap";
 import { 算一个持有含待认领, type 持有判定项目, 能进公海的阶段, 算持有的项目 } from "@/lib/project-core/db";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
@@ -27,13 +27,13 @@ import { 进公海后负责人, 进公海关待办, 进公海关客户待办, �
 import { 进公海清验证 } from "@/lib/project-core/lead-verify-guard";
 import { 在推项目条件 } from "@/lib/project-core/active";
 import { 系统 } from "@/lib/project-core/timeout";
-import { 有同事在推的客户 } from "./colleague-projects";
+import { 有同事在推的客户 } from "@/lib/colleague-projects";
 import { 记换负责人, 记客户放回人, type 换负责人种类 } from "@/lib/biz-core/owner-log-db";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 交接中的客户 } from "./handover-db";
 import { 换负责人 } from "@/lib/project-core/owner-write";
 import { 写公海捞取 } from "./customer-assign-way";
-import { 出公海删行 } from "./pool-exit-row";
+import { 出公海删行 } from "@/lib/pool-exit-row";
 import { 写项目公海捞取 } from "./pool-way";
 import { 进出公海重算 } from "./cust-status-auto-db";
 

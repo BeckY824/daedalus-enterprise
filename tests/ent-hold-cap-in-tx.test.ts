@@ -19,7 +19,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
-import { 持有数 } from "@/lib/project/db";
+import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 待确认的交接, 确认交接, 撤回交接 } from "@/app/(app)/customers/handover-actions";

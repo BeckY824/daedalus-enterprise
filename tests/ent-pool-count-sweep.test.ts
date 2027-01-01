@@ -1,5 +1,5 @@
 import { it, expect, beforeEach, afterEach, vi } from "vitest";
-import { 缓存分组数, 测试里开公海分组缓存 } from "@/lib/enterprise/pool-count-cache";
+import { 缓存分组数, 测试里开公海分组缓存 } from "@/lib/pool-count-cache";
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(1_700_000_000_000)); 测试里开公海分组缓存(true); });
 afterEach(() => { 测试里开公海分组缓存(false); vi.useRealTimers(); });
 it("过期的条目在下一次写缓存时就清掉，不等满 256 条", async () => {

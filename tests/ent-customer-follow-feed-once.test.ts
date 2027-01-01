@@ -33,7 +33,7 @@ import { 等日志齐 } from "./query-log";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 客户沟通汇总, 跟进去处们, 客户页沟通两样, type 可见法 } from "@/lib/enterprise/customer-follow-feed";
-import { 看得到的客户 } from "@/lib/project/db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 
 const 销售A = "cfo_a";
 const 销售B = "cfo_b";

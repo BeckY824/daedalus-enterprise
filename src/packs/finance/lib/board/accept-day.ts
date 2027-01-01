@@ -21,7 +21,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 只看换话 } from "@/lib/biz-core/permissions";
-import { 能管项目 } from "@/lib/project/db";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 记阶段事件在, 撤验收事件在, 重算验收事件在, 清验收事件在 } from "@/packs/finance/lib/board/stage-db";
 

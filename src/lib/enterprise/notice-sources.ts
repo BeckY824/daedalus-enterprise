@@ -20,7 +20,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 撤销时限毫秒 } from "@/lib/biz-core/owner-log-db";
 import { 公海入口 } from "./nav";
 import { 能改后台设置, 只读角色, 是销售角色 } from "@/lib/biz-core/permissions";
-import { 无效交给, 实际待 } from "@/lib/project/lead-verify";
+import { 无效交给, 实际待 } from "@/lib/biz-core/lead-verify-route";
 import { type 待哪步 } from "@/lib/project-core/lead-verify";
 import { 卡点显示名 } from "@/lib/project-core/blocker-rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";

@@ -1,5 +1,5 @@
 import { 统计起算沟通条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
-import { 沟通给看档, 收起话 } from "@/lib/enterprise/pool-line-scope";
+import { 沟通给看档, 收起话 } from "@/lib/biz-core/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/biz-core/permissions";
 import { 包库 } from "@/lib/pack-db";
 import { 读沟通原文, 读项目, 读人员 } from "@/lib/pack-read";

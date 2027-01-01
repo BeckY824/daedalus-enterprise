@@ -5,7 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 分组数SQL, 分组数含隐SQL, type 客户行筛 } from "./unified-pool-sql";
-import { 缓存分组数, 计数存活毫秒 } from "./pool-count-cache";
+import { 缓存分组数, 计数存活毫秒 } from "@/lib/pool-count-cache";
 
 /** 公海各组数只取决于这几张表（unified-pool-sql.ts 里 FROM / JOIN 的全部表，CustomerSearch 由触发器跟着 Customer 走）：别的表的写不再让 15 秒的数缓存作废；原生 SQL 写、事务收尾不知道写了谁，照旧全部作废 */
 export const 公海数依赖 = ["Customer", "CustomerPool", "Project", "ProjectMember", "CustomerOwnerLog", "CustomerPoolRating"] as const;

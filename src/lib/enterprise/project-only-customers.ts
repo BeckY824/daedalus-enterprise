@@ -14,7 +14,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 限定的我 } from "@/lib/team-scope";
 import { 搜索词 } from "@/lib/search-keyword";
-import { 看得到的客户 } from "@/lib/project/db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import type { 客户条件 } from "@/app/(app)/customers/query";
 import { 企业版只用项目 } from "./project-only";
 import { 权限组织 } from "@/lib/biz-core/org";

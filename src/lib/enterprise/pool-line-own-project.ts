@@ -4,8 +4,8 @@
  * 只认负责人本人；上级、组员、教练不走这里。放得开的只有：自己传的附件、项目画像；客户资料、别人写的沟通和附件照旧不给。
  */
 import type { 谁 } from "@/lib/biz-core/permissions";
-import { 别线公海只读 } from "./pool-line-view";
-import { 项目给看档 } from "./pool-line-scope";
+import { 别线公海只读 } from "@/lib/biz-core/pool-line-view";
+import { 项目给看档 } from "@/lib/biz-core/pool-line-scope";
 
 export async function 别线自己的项目(me: 谁, p: { id: string; customerId: string; ownerId: string; pooledAt: Date | null }): Promise<boolean> {
   if (p.ownerId !== me.id || p.pooledAt || !(await 别线公海只读(me, p.customerId))) return false;

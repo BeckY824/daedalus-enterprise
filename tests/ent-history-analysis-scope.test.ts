@@ -9,7 +9,7 @@ import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
-import { 持有数 } from "@/lib/project/db";
+import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 公海名单候选 } from "@/lib/project/list";
 import { 历史分析来源, 补建创建人 } from "@/lib/project-core/system-created";
 

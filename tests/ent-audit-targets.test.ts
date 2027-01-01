@@ -16,7 +16,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { recordAudit } from "@/lib/audit";
-import { 整理对象ids, 写批量对象, 按客户读操作记录, 对象每段 } from "@/lib/enterprise/audit-targets";
+import { 整理对象ids, 写批量对象, 按客户读操作记录, 对象每段 } from "@/lib/audit-targets";
 import { 客户历史页, 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
 import { 申请们的客户ids } from "@/lib/release-cap-targets";
 import { 按客户编号读操作日志 } from "@/app/(app)/settings/audit-customer-actions";

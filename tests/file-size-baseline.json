@@ -62,13 +62,13 @@
   "src/lib/llm.ts": 690,
   "src/lib/project-core/org-rules.ts": 622,
   "src/lib/project/blocker.ts": 810,
-  "src/lib/project/db.ts": 2533,
+  "src/lib/project/db.ts": 2245,
   "src/lib/project/list.ts": 1322,
   "src/lib/research/run.ts": 919,
   "src/lib/review/metrics.ts": 820,
   "src/lib/search-keyword.ts": 686,
   "src/lib/team-scope.ts": 1149,
-  "src/packs/channels/ui/ChannelsView.tsx": 1057,
+  "src/packs/channels/ui/ChannelsView.tsx": 1052,
   "src/packs/finance/lib/commission-db.ts": 898,
   "src/packs/finance/lib/proof-db.ts": 646
 }

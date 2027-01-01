@@ -31,7 +31,7 @@ import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import { 本人提醒, 上级提醒, 代判提醒, type 提醒话 } from "@/lib/project-core/lead-verify-words";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import { 实际待, 无效交给, 能拍板 } from "./lead-verify";
+import { 能拍板 } from "./lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route";
 import { type 待哪步 } from "@/lib/project-core/lead-verify";
 import { 打得开项目的 } from "./customer-detail-direct";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";

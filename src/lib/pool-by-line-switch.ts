@@ -3,7 +3,7 @@
  * 开着时：别线公海客户在全局搜索只给客户名（联系人名、职位、号码都不出）。
  * 做法同「重复咨询沉睡自动分配」开关：只有系统管理员能拨，写 Setting + 操作日志。只靠设置值，不看日期。
  */
-import { getSetting } from "../settings";
+import { getSetting } from "@/lib/settings";
 
 export const 公海按线开关key = "enterprise.pool_by_line.on";
 

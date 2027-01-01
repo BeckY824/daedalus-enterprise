@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读对象的日志ids } from "@/lib/enterprise/audit-targets";
+import { 读对象的日志ids } from "@/lib/audit-targets";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 合并挪来的换人记录 } from "@/lib/biz-core/merge-moved-logs";
 import { 读组织, 权限组织 } from "@/lib/biz-core/org";
@@ -54,7 +54,7 @@ import { 客户页项目列表, 能看的项目, 看不到的在推数, 客户�
 import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
-import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "@/lib/biz-core/history-types";
 import { 步叫法, 痕备注, 节点理由显示 } from "@/lib/project-core/lead-verify-words";
 import { 培育计划头 } from "@/lib/project-core/lead-verify-reopen";

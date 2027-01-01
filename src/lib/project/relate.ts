@@ -24,7 +24,7 @@ import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
 import { 去空 } from "@/lib/empty-value";
 import { 可选项, 页面可选项, 选的原因, type 字典种类 } from "@/lib/biz-core/dict";
-import { 能管项目 } from "./db";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 露客户 } from "@/lib/project-core/db";
 import { 页面看得到的客户 } from "./visible-customers";
 import { 读产品需求 as 读多选, 存产品需求 as 存多选 } from "./profile-rules";

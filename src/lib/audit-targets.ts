@@ -12,7 +12,7 @@
  * 只增不改不删；日志本身不与别的表建外键，这里同样不建。
  */
 import { 分片, 分段查 } from "@/lib/sql-chunk";
-import { 出公海那一行动作 } from "./pool-exit-row";
+import { 出公海那一行动作 } from "@/lib/pool-exit-row";
 import type { AuditLog, Prisma } from "@/generated/prisma";
 
 /** 3 列 × 300 = 900 个参数 */

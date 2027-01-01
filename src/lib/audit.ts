@@ -13,7 +13,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "./prisma";
 import { dayjs } from "./utils";
 import { CUSTOMER_FIELD_LABELS } from "./concurrency";
-import { 写批量对象 } from "./enterprise/audit-targets";
+import { 写批量对象 } from "@/lib/audit-targets";
 import { 项目们的客户ids } from "@/lib/release-cap-targets";
 import { 看全部 } from "./team-scope";
 import { 全进程上下文 } from "./process-als";

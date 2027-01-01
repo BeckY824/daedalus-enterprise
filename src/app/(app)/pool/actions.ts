@@ -23,7 +23,7 @@ import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz
 import { 看全部, 恢复写, 只读错误 } from "@/lib/team-scope";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 查完再写, 连着出错 } from "@/lib/check-then-write";
-import { 持有上限起点, 整批核上限 } from "@/lib/project/db";
+import { 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
 import { 整批或不做 } from "@/lib/project-core/db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 钉住老签约 } from "@/lib/contract-owner";
@@ -47,7 +47,7 @@ import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterpr
 import { 回避的公海项目, 对随带, type 随带分出 } from "@/lib/enterprise/pool-assign-avoid";
 import { 读冷却设置 } from "@/lib/biz-core/return-cooldown-db";
 import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
-import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 公海按线拦 } from "@/lib/biz-core/pool-line-guard";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 恢复了回给申请人 } from "@/lib/enterprise/restore-request";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";

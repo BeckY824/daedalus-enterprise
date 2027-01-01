@@ -1,6 +1,6 @@
 import { prisma } from "../prisma";
 import { 背调标题前缀 } from "./report";
-import { 冷却收起的沟通, 冷却内容不显示 } from "../enterprise/cooldown-talk-hide";
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import type { 谁 } from "@/lib/biz-core/permissions";
 import { 名字打码器, 沟通打码 } from "@/lib/biz-core/name-mask";
 

@@ -6,12 +6,12 @@
 import { prisma } from "@/lib/prisma";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
-import { 别线项目说明 } from "@/lib/enterprise/pool-line-ai";
+import { 别线项目说明 } from "@/lib/biz-core/pool-line-ai";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 记客户 } from "@/lib/biz-core/name-mask";
 import { 比项目名 } from "./same-name-read";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
-import { 看得到的客户 } from "@/lib/project/db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 露客户 } from "@/lib/project-core/db";
 import { 是历史分析, 是仅记录用, 来源字 } from "@/lib/project-core/system-created";
 import { 项目名关键词条件 } from "./pool-line-filter";

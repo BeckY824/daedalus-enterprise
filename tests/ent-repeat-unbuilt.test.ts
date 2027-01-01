@@ -40,8 +40,8 @@ vi.mock("@/lib/enterprise/dedupe-claim", async (原) => {
   };
   return { ...m, 查重领取建线索项目: 建 };
 });
-vi.mock("@/lib/project/db", async (原) => {
-  const m = await 原<typeof import("@/lib/project/db")>();
+vi.mock("@/lib/biz-core/holding-cap", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/holding-cap")>();
   const { prisma: 库 } = await import("@/lib/prisma");
   const 起点: typeof m.持有上限起点 = async (db, 规则, userId) => {
     if (钩.事务里 && db !== 库) { const f = 钩.事务里; 钩.事务里 = null; await f(db); }

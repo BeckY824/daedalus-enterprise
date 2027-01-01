@@ -7,7 +7,7 @@ import { 放权档们, 默认放权档, 读放权档, type 放权档 } from "@/l
 import { recordAudit } from "@/lib/audit";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { 能管项目, 自动推得到 } from "./db";
+import { 自动推得到 } from "./db"; import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 节点推进生效 } from "@/lib/biz-core/required";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 

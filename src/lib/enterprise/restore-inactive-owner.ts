@@ -20,7 +20,7 @@ import { 能进公海的阶段 } from "@/lib/project-core/db";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "./pool-link";
-import { 有同事在推的客户 } from "./colleague-projects";
+import { 有同事在推的客户 } from "@/lib/colleague-projects";
 import { 交接中的客户 } from "./handover-db";
 import { 客户验证中不能放公海 } from "@/lib/project-core/lead-verify-guard";
 import { 进公海前复核, 变动话, 离开原主了 } from "./pool-recheck";

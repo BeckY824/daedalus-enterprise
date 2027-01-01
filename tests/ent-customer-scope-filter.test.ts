@@ -49,7 +49,7 @@ import { 分组 } from "@/lib/plans-groups";
 import { GET as 下一位路由 } from "@/app/api/customers/due-next/route";
 import { 挑下一位 } from "@/lib/next-due";
 import { NextRequest } from "next/server";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 生效客户范围, 客户范围选项, 名单底句 } from "@/lib/enterprise/customer-scope";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

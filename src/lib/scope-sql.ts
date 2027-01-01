@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我, 限定的我, 有市场只读, 现在的公海回避, 现在的组员客户, 现在的组员本人, 现在的条线建的客户, 现在的创建人客户, 客户读条件 } from "@/lib/team-scope";
-import { 缓存分组数 } from "@/lib/enterprise/pool-count-cache";
+import { 缓存分组数 } from "@/lib/pool-count-cache";
 import { 在看已删, 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 

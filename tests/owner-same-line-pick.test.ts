@@ -21,7 +21,7 @@ import { 取同线可选人 } from "@/app/(app)/customers/pick-actions";
 import { 项目分配线 } from "@/app/(app)/leads/assign-actions";
 import { 转让框料 } from "@/app/(app)/customers/[id]/transfer-box-data";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
 import { 没同线可选话, 分开转话 } from "@/lib/enterprise/owner-same-line-core";
 

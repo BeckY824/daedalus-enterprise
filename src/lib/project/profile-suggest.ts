@@ -15,7 +15,7 @@ import { 字典定义, 项目画像项, type 项目画像键 } from "@/lib/biz-c
 import { 其他项 } from "@/lib/biz-core/dict-kinds";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 只看换话 } from "@/lib/biz-core/permissions";
-import { 能管项目 } from "./db";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 读产品需求 } from "./profile-rules";
 import { chatJSON, llmEnabled } from "@/lib/llm";
 import { recordAiUse } from "@/lib/ai-usage";

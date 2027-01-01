@@ -51,7 +51,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 签视图票, 视图票, 等拦下留痕 } from "@/lib/biz-core/view-as";
 import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import { 改项目下一步时间, 改项目沟通, 记项目沟通Action } from "@/app/(app)/projects/actions";
-import { 能改项目下一步时间 } from "@/lib/project/db";
+import { 能改项目下一步时间 } from "@/lib/biz-core/project-can";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";

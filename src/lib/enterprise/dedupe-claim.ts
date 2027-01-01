@@ -19,7 +19,7 @@
  *     候选 = 自动分配池（销售；内贸含销售管理；义乌档口整组不进，P-转-27），参与状态、配额、本月已分最少优先（P-转-29）
  *   - 沟通写进领到的那条项目（P-沟通-03），和领取同一个事务
  */
-import { 别线公海只给名 } from "./pool-line-view";
+import { 别线公海只给名 } from "@/lib/biz-core/pool-line-view";
 import { 市场不分线 } from "./pool-line-search";
 import type { 缺手机号回 } from "./wa-need-phone-text";
 import { 还在冷却 } from "@/lib/biz-core/pool-cooldown";
@@ -59,7 +59,7 @@ import { 能恢复, 占着待分配, type 谁 } from "@/lib/biz-core/permissions
 import { 待分配不能动 } from "./await-assign";
 import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
 import { 沟通不是组员话 } from "@/lib/project-core/follow-needs-project-text";
-import { 公海别线的 } from "./pool-line-guard";
+import { 公海别线的 } from "@/lib/biz-core/pool-line-guard";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 点评后有进展 } from "./review-progress-notice";
 

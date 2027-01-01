@@ -11,7 +11,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 能看项目, 创建人只读看 } from "@/lib/biz-core/permissions";
 import { 露客户 } from "@/lib/project-core/db";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
-import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view";
 import { 隔级才看得到, 读离职交接批, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
 import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";

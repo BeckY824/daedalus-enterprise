@@ -18,7 +18,7 @@ import { 放进公海, 领取, 撤销公海, 查重领取 } from "@/app/(app)/cu
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 客户进公海清负责人, 单项目客户跟进公海 } from "@/lib/enterprise/pool-link";
 import { 恢复后停用负责人去向 } from "@/lib/enterprise/restore-inactive-owner";
 import { 离职放进公海 } from "@/lib/project/offboard-move";

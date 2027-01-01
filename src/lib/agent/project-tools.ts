@@ -10,7 +10,7 @@ import { 删客户录音数, 将收起的录音数 } from "@/lib/enterprise/reco
 import type { Tool, ToolContext, ToolResult } from "./tools";
 import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { prisma } from "../prisma";
-import { 看得到的客户, 异常类别字典, 能管项目 } from "../project/db"; import { 露客户 } from "@/lib/project-core/db";
+import { 异常类别字典 } from "../project/db"; import { 能管项目 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 露客户 } from "@/lib/project-core/db";
 import { 记沟通要下一步时间 } from "../project-core/timeout"; import { 核沟通日子 } from "./plan-week-check";
 import { 权限组织 } from "@/lib/biz-core/org"; import { 签出卡负责 } from "../enterprise/own-project-follow";
 import { 本套位置, 字典of, type 阶段字典 } from "@/lib/project-core/nodes";
@@ -41,7 +41,7 @@ import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/b
 import { 按最近在跟排, 最近在跟们 } from "@/lib/project-core/follow-needs-project";
 import { 是交付, 同名们 } from "@/lib/project-core/stage-dict";
 import { 有规矩 } from "@/lib/house-rules";
-import { 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 去默认钟点, 默认已过话 } from "./default-clock"; import { 开AI口 } from "../enterprise/pool-line-gate";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view"; import { 去默认钟点, 默认已过话 } from "./default-clock"; import { 开AI口 } from "../enterprise/pool-line-gate";
 import { 沟通不是组员话 } from "@/lib/project-core/follow-needs-project-text";
 import { 本轮点名 } from "./project-named";
 export { 本轮点名 } from "./project-named";

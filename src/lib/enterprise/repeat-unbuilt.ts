@@ -29,7 +29,7 @@ import { FOLLOW_TYPE_MAP } from "@/lib/constants";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import type { 规整好的沟通 } from "@/lib/project-core/wizard";
-import { 持有上限起点 } from "@/lib/project/db";
+import { 持有上限起点 } from "@/lib/biz-core/holding-cap";
 import { 写前核上限, 整批或不做 } from "@/lib/project-core/db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 有规矩 } from "@/lib/house-rules";

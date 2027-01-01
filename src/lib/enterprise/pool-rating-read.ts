@@ -5,7 +5,7 @@
 import { prisma } from "../prisma";
 import { 分段查 } from "../sql-chunk";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
-import { 别线公海客户们 } from "./pool-line-view";
+import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 读组织, 是系统管理员of } from "@/lib/biz-core/org";
 import { 上级链 } from "./tri-state-detail";
 import { 找条线总管理 } from "@/lib/biz-core/tri-state-people";

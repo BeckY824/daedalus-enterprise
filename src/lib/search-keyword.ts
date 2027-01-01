@@ -352,7 +352,7 @@ async function 客户关键词SQL本体(raw: unknown, onlyPicker = false, userId
   const 藏号 = await 号码藏着(userId);
   const 段们: 关键词段[] = [];
   for (const k of 词们) {
-    const 备 = onlyPicker ? null : await (await import("./enterprise/talk-search")).备注只在码里的("客户", k, userId); const w = await 一个词SQL(k, onlyPicker, 藏号, !!备); if (备?.露.length) { w.sql = `(${w.sql} OR c.id IN (SELECT value FROM json_each(?)))`; w.values.push(JSON.stringify(备.露)); } // 纯教练搜备注（T-1368）：备注不直接比原文，打过码还对得上的客户另并进来（选客户弹窗本来就不比备注）
+    const 备 = onlyPicker ? null : await (await import("@/lib/biz-core/talk-search")).备注只在码里的("客户", k, userId); const w = await 一个词SQL(k, onlyPicker, 藏号, !!备); if (备?.露.length) { w.sql = `(${w.sql} OR c.id IN (SELECT value FROM json_each(?)))`; w.values.push(JSON.stringify(备.露)); } // 纯教练搜备注（T-1368）：备注不直接比原文，打过码还对得上的客户另并进来（选客户弹窗本来就不比备注）
     const 另 = 另比 ? await 另比(k) : null;
     // 另比的那一段也是 c.id IN (…)，接在 OR 里不改走不走索引
     段们.push(另 ? { sql: `(${w.sql} OR ${另.sql})`, values: [...w.values, ...另.values], ...(w.走索引 ? { 走索引: true as const } : {}) } : w);

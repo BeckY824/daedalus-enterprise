@@ -9,7 +9,7 @@ import { 权限组织, type 组织 } from "@/lib/biz-core/org";
 import { 字段权限of, 改不了的话 } from "@/lib/biz-core/field-perm";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 能管项目 } from "@/lib/project/db";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 财务能管回款 } from "@/packs/finance/lib/proof-db";
 import { 回款已确认, 已确认锁住话 } from "@/lib/project-core/proof-rules";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";

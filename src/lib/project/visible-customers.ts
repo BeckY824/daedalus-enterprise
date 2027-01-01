@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { 看得到的客户 } from "./db";
+import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 
 /** 这一次请求里问过的客户看不看得到（React cache：一次请求一份；测试里直通就是每次新表，照样对） */
 const 本次可见客户 = cache(() => new Map<string, Promise<boolean>>());

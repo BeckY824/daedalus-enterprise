@@ -48,7 +48,7 @@ import { 结算拦合并, 结算已确认不能合并 } from "@/lib/project-core
 import { 在潜客培育, 培育计划来源, 撤培育计划 } from "@/lib/project-core/nurture-plan";
 import { 改项目节点 } from "@/lib/project/node-write";
 import { 短时刻 } from "@/lib/project-core/time-fields";
-import { 实际待, 无效交给 } from "@/lib/project/lead-verify";
+import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route";
 import { 占过名额 } from "@/lib/biz-core/lead-assign"; import { 还原后的钟 } from "./repeat-todo-clock";
 import { 记并走待补, 作废并走待补 } from "@/lib/biz-core/invalid-makeup"; import { 步叫法 } from "@/lib/project-core/lead-verify-words";
 export { 项目单, 项目合并撤回天数, 项目合并验证步 };

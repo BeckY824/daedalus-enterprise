@@ -6,7 +6,7 @@
 import { 分段查 } from "@/lib/sql-chunk";
 import { defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { 沟通给看档 } from "./pool-line-scope";
+import { 沟通给看档 } from "@/lib/biz-core/pool-line-scope";
 import { 主题写 } from "@/lib/team-scope";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 不算沟通的类型 } from "@/lib/biz-core/tri-state-quota";

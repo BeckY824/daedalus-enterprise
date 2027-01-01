@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目画像项, 字典定义 } from "@/lib/biz-core/dict-kinds";
 import { 读现值, 同值 } from "./profile-suggest";
-import { 能管项目 } from "./db";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 没设业务角色, 能领公海, 只读角色, 能进设置, 能看项目, 权限项目选, 带已加入, 只看的人, 只看某人话 } from "@/lib/biz-core/permissions";
 import { 公海规则 } from "@/lib/project-core/pool-rules";

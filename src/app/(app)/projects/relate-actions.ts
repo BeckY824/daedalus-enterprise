@@ -12,7 +12,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
-import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 引用联系人 } from "@/lib/project/relate-names";
 import { 显名列 } from "@/lib/biz-core/customer-title";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";

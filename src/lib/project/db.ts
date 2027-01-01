@@ -33,7 +33,7 @@ import { 入组结束话, 进程被改过话 } from "@/lib/project/apply-ended-w
 import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 按必填走, 有效线索判定, 有效沟通还差, type 必填数据 } from "@/lib/biz-core/required";
 import { 是导入项目 } from "@/lib/project-core/imported-db";
 import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from "./wizard";
-import { 持有上限of, 负责人可推, type 组织规则 } from "@/lib/project-core/org-rules";
+import { 负责人可推, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 企业版推进关, 记沟通阶段问题, 有效线索节点, 缺本节点沟通, 要读底价, 发货撤回理由 } from "@/lib/biz-core/stage-gates";
 import { 记沟通标记 } from "@/lib/project-core/stage-gates";
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
@@ -47,18 +47,17 @@ import { 落主渠道, 项目来源不能改 } from "./main-channel-fill";
 import { 是主渠道入口, 渠道启用 } from "@/lib/biz-core/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, type 组织 } from "@/lib/biz-core/org";
-import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 归谁of, type 归谁 } from "@/lib/enterprise/release-cap-words";
+import { 占额度们, 每日上限, 通知待审批, 额度话, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending"; import { 归谁of, type 归谁 } from "@/lib/enterprise/release-cap-words";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release"; import { 备单条判断, 记退回判断, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";
 import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date";
-import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是系统管理员, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
-import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 能转让项目, 能放回公海 as 能放回公海判, 是系统管理员, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
+import { 公海按线拦 } from "@/lib/biz-core/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 项目删除拦, 删项目内 } from "./delete-project";
 import { 核直接删, 直接删门槛, 直接删登记, 通知申请作废, type 作废行 } from "@/lib/enterprise/delete-request-core";
 import { 收原因, 请归原因, 登放回原因, 登结束原因, 带手写标, type 已审原因, type 手写结束原因 } from "@/lib/enterprise/reason-write";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 公海客户放回人们 } from "@/lib/biz-core/owner-log-db";
-import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
 import { 规则开着 } from "@/lib/biz-core/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 挡改设置 } from "@/lib/biz-core/edit-perm";
 import { 标导入未沟通放回 } from "./import-history-db";
@@ -66,8 +65,7 @@ import { 选的原因, 认跟进方式, 已签收物流状态, 运输中物流�
 import { 去不填 } from "@/lib/biz-core/dict-kinds";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 拼备注 } from "@/lib/project-core/note-join";
-import { 仅记录用的, 是仅记录用 } from "@/lib/project-core/system-created";
-import { 待认领条件 } from "@/lib/project-core/pending-claim";
+import { 是仅记录用 } from "@/lib/project-core/system-created";
 import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提醒头, 超时理由, 超时起点, 系统, 回收原因前缀, 算回收起点的留痕, 记沟通要下一步时间, 超时回收在跑 } from "@/lib/project-core/timeout";
 import { getSetting, setSetting } from "../settings"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { recordAudit } from "../audit";
@@ -96,7 +94,7 @@ import { 项目口 } from "@/packs/project-steps";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/biz-core/assign-line"; import { 超时回收录音通知, 人退回录音通知 } from "@/lib/enterprise/recording/rec-notice";
 import { 进公海后负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 进公海清组员, 进公海关主题 } from "@/lib/biz-core/pool-owner";
-import { 历史负责人, 一批id数 } from "@/lib/project-core/pool-owner";
+import { 历史负责人 } from "@/lib/project-core/pool-owner";
 import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/biz-core/self-reminders";
 import { 卡点随项目换人 } from "./blocker";
 import { 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "@/lib/biz-core/blocker-owner";
@@ -112,7 +110,9 @@ import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "@/lib/p
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 import { 回收通知收件人, type 回收收件人查 } from "./reclaim-recipients";
-import { 隐藏潜客培育不能进, 项目不能删提示, 能进公海的阶段, 算持有底, 整批或不做, 将回收提醒跟着换人, 入组申请状态, 入组申请有效天, 申请已过期, 原下一步备注, type 持有判定项目, 抛整批超上限, 超了找谁话, type 整批动作, type 谁, 算一个持有含待认领, 转让痕 } from "@/lib/project-core/db";
+import { 隐藏潜客培育不能进, 项目不能删提示, 能进公海的阶段, 整批或不做, 将回收提醒跟着换人, 入组申请状态, 入组申请有效天, 申请已过期, 原下一步备注, type 谁, 转让痕 } from "@/lib/project-core/db";
+import { 超上限, 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
+import { 能管项目 } from "@/lib/biz-core/project-can";
 type 结果 = { ok: true } | { ok: false; error: string };
 
 /** 组员角色字典的默认 4 个。字典空着时第一次读顺手建上（迁移只建表、不写数据） */
@@ -126,26 +126,6 @@ export const 企业版默认角色id: Record<(typeof 企业版默认角色们)[n
 };
 export const 角色名上限 = 20;
 
-/**
- * 能改这个项目的内容（节点、尾款 / 验收、字段、沟通、组员）：权限在 lib/enterprise/permissions.ts 能编辑项目。
- * 企业版（11-01 只认业务角色）= 负责人本人且是销售 / 销售管理；总管理、上级只能看、转让（C2）。
- * 不是企业版照旧：负责人本人、老板、业务主管。在公海里的项目要改先领取。org 用 权限组织() 读（事务外）
- */
-export function 能管项目(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, org: 组织 | null): boolean {
-  return 能编辑项目(me, p, org);
-}
-/**
- * 待办上直接改下一步时间（F-062）：能管项目，且不在公海、没有结局。
- * 公海、已结束的原话由 改项目下一步时间 另说。切换视图不在这里判（票不进这个同步函数），各加载页再与 视图中跳过 相与。
- * 售后阶段不另加限制：能管、不在公海、没结局就能改。
- */
-export function 能改项目下一步时间(
-  me: 谁,
-  p: { ownerId: string; pooledAt?: Date | null; result?: string | null },
-  org: 组织 | null,
-): boolean {
-  return 能管项目(me, p, org) && !p.pooledAt && !p.result;
-}
 /**
  * 能改组员（换角色、移出、拉人）：能管项目的人；企业版公海里的项目再加上系统管理员（X-72、P-组员-01，公海项目没负责人、能管项目都是 false）
  */
@@ -196,22 +176,6 @@ export function 往前推不给(me: 谁, ownerId: string, org: 组织 | null, �
 /** 企业版「仅上级推」：没在公海、我是负责人的直属上级（只读角色：纯教练、只读管理员不算，不顺延）→ 这一步能往前推（只往前推，改节点里另拦往后退、点结局） */
 export function 上级只推(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, 推的组织: 组织 | null, 规则: 组织规则): boolean {
   return 有规矩("项目") && !!推的组织 && !负责人可推(规则) && !p.pooledAt && 直属上级of(推的组织, p.ownerId) === me.id && !只看的人(推的组织, me.id) && !只读角色(me, 推的组织);
-}
-
-/**
- * 这批客户里当前这位看得到哪几个：走带限定的客户端查一遍，限定层说了算，这里不另写一套规矩。
- * 限定层的条件带否定，名单过 999 个 Prisma 拆不了批（P2029），所以自己一批一批查；db 可能是事务，不并行。
- * 按主键取（11-14 体验优化）：带着顶层 deletedAt IS NULL 时，id 超过 4 个 SQLite 放着主键不走、顺 deletedAt 索引扫 8.5 万位
- * （跟进计划页销售管理那句 180–445 ms），「没删」挪到内存里滤，限定层照样加，见 按主键取没删的；统一公海 unified-pool-db 同一写法
- */
-export async function 看得到的客户(customerIds: string[], db: Pick<Prisma.TransactionClient, "customer"> = prisma): Promise<Set<string>> {
-  const ids = [...new Set(customerIds)];
-  const 看得到 = new Set<string>();
-  for (let i = 0; i < ids.length; i += 一批id数) {
-    const rows = await 按主键取没删的(() => db.customer.findMany({ where: { id: { in: ids.slice(i, i + 一批id数) } }, select: { id: true, deletedAt: true } }));
-    for (const r of rows) 看得到.add(r.id);
-  }
-  return 看得到;
 }
 
 /** 组员角色字典：按排序列出（停用的也列，界面自己挑），空着就先建默认的（企业版 6 个，别的版本 4 个） */
@@ -997,84 +961,6 @@ function 项目来源改成(v: string | null | undefined, 原: string | null): s
   if (v === undefined || !有规矩("项目")) return 原;
   return (typeof v === "string" && v.trim()) || null;
 }
-export function 算持有() {
-  return { ...算持有底, NOT: [仅记录用的, 待认领条件()] };
-}
-
-export async function 持有数(db: Pick<Prisma.TransactionClient, "project">, userId: string): Promise<number> {
-  // 数的是 userId 手上真有几个，不按谁在看限定（11-03 A3-1：市场管理分配时看不到别人名下的，少数了、突破上限）
-  // E-615：挂着待审批放回的线索不计入持有（批了进公海、驳回后才重新算）
-  const 挂 = await 待审批的项目ids(db as unknown as Pick<Prisma.TransactionClient, "entReleaseCap" | "project">, userId);
-  return 看全部(() => db.project.count({ where: { ownerId: userId, ...算持有(), ...(挂.length ? { id: { notIn: 挂 } } : {}) } }));
-}
-
-/** 几个人各自持有几个（同 持有数 的口径，一次查完）：公海「分配给同事」选人框写「n / 上限」、满了置灰用（只读） */
-export async function 各人持有数(db: Pick<Prisma.TransactionClient, "project">, userIds: readonly string[]): Promise<Record<string, number>> {
-  const 们 = [...new Set(userIds)];
-  const 数: Record<string, number> = Object.fromEntries(们.map((id) => [id, 0]));
-  if (!们.length) return 数;
-  const 挂 = await 待审批的项目ids(db as unknown as Pick<Prisma.TransactionClient, "entReleaseCap" | "project">);
-  const 组 = await 看全部(() => db.project.groupBy({ by: ["ownerId"], where: { ownerId: { in: 们 }, ...算持有(), ...(挂.length ? { id: { notIn: 挂 } } : {}) }, _count: { _all: true } }));
-  for (const g of 组) if (g.ownerId) 数[g.ownerId] = g._count._all;
-  return 数;
-}
-
-/**
- * 再把这个项目给 userId 会不会超持有上限：超了返回一句报错，没超 / 不是企业版 / 没开上限 / 这个项目不算持有（订单阶段、有结局）返回 null。
- * 拦领取、拦指派（改负责人、建档时负责人选别人）、自动分配也调这个；自己建档、直接转客户时原负责人自己的项目跟着走、直接离职不拦。
- * 一次进好几个的（领多项目的公海客户、确认交接、接待分配）走 超上限n（M-公海-18）。
- * 规则在进事务前读好传进来：事务占着库的唯一连接，事务里再走 getSetting 会等到超时
- */
-export async function 超上限(
-  db: Pick<Prisma.TransactionClient, "project" | "user">,
-  规则: 组织规则,
-  userId: string,
-  p: 持有判定项目,
-): Promise<string | null> {
-  if (!有规矩("项目")) return null;
-  if (!(await 算一个持有含待认领(db, p))) return null;
-  return 超上限n(db, 规则, userId, 1);
-}
-
-/**
- * 一次再给 userId 进 进 个算持有的项目，会不会超持有上限（同 超上限 的算法，进 = 1 时报错一字不差）。
- * 11-09 M-公海-18：领多项目的公海客户、确认交接、接待分配（客户换人带走同事待分配的项目）这三处一次进好几个，用这个拦
- */
-export async function 超上限n(
-  db: Pick<Prisma.TransactionClient, "project" | "user">,
-  规则: 组织规则,
-  userId: string,
-  进: number,
-): Promise<string | null> {
-  if (!有规矩("项目") || 进 <= 0) return null;
-  const 上限 = 持有上限of(规则, userId);
-  if (上限 === null) return null;
-  const 有 = await 持有数(db, userId);
-  if (有 + 进 <= 上限) return null;
-  const 谁 = (await db.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "这位成员";
-  if (进 === 1) return `${谁}手上已经有 ${有} 个线索 / 商机阶段的项目，到持有上限（${上限} 个）了，先推进或退回一些再接${超了找谁话(有 + 进 - 上限)}`;
-  return `${谁}手上已经有 ${有} 个线索 / 商机阶段的项目，再接这 ${进} 个就超持有上限（${上限} 个）了，先推进或退回一些再接${超了找谁话(有 + 进 - 上限)}`;
-}
-
-/** 动手前记下：上限、名下原有几个。不是企业版 / 没开上限 / 这位不限 = null（不核） */
-export async function 持有上限起点(
-  db: Pick<Prisma.TransactionClient, "project">, 规则: 组织规则, userId: string,
-): Promise<{ userId: string; 上限: number; 有: number } | null> {
-  if (!有规矩("项目")) return null;
-  const 上限 = 持有上限of(规则, userId);
-  if (上限 === null) return null;
-  return { userId, 上限, 有: await 持有数(db, userId) };
-}
-
-/** 全部写完再数（同一个事务里）：比原来多了、又超了上限就抛 整批超上限（调用方让事务回滚、回这句话） */
-export async function 整批核上限(
-  tx: Pick<Prisma.TransactionClient, "project" | "user">, 起: { userId: string; 上限: number; 有: number } | null, 动作: 整批动作 = "接", 尾?: string,
-): Promise<void> {
-  if (!起) return;
-  const 现 = await 持有数(tx, 起.userId);
-  if (现 <= 起.有 || 现 <= 起.上限) return;
-  await 抛整批超上限(tx, 起, 现 - 起.有, 动作, 尾);
-}
 
 /**
  * 谁能把项目放回公海（11-01 用户「项目详情页没有退回公海」）：权限在 permissions.ts 能放回公海——
@@ -1271,7 +1157,7 @@ export async function 领公海项目准备(me: 谁, projectIds: string[], 带�
   if (有规矩("项目") && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
   // 公海按业务线开着：只能领本线的公海项目（P-公海-21；关着不拦）
   {
-    const 别线领 = await (await import("@/lib/enterprise/pool-line-guard")).公海领取按线拦(prisma, me, await 权限组织(), { 项目: projectIds.map((x) => String(x ?? "")).filter(Boolean) });
+    const 别线领 = await (await import("@/lib/biz-core/pool-line-guard")).公海领取按线拦(prisma, me, await 权限组织(), { 项目: projectIds.map((x) => String(x ?? "")).filter(Boolean) });
     if (别线领) return { ok: false, error: 别线领 };
   }
   const 规则 = await 生效组织规则();
