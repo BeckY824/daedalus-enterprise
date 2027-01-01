@@ -922,8 +922,11 @@ describe("T-0755 财务项没齐时的提示", () => {
         await expect.poll(() => page.locator(".ant-picker-dropdown:visible").count()).toBe(0); // 上一次那块日历还在收起时，下面的 first() 会点到它，这次的日期就没填上
         await 格.click();
         const 今 = page.locator(".ant-picker-dropdown:visible .ant-picker-cell-today").first();
+        // 面板展开动画走完再点「今天」：还在动的时候那一下可能落空，确认框里没日期，点推进只会提示「先选签约日期」
+        await expect.poll(() => page.locator(".ant-picker-dropdown:visible:not(.ant-slide-up-appear):not(.ant-slide-up-enter)").count()).toBe(1);
         await 今.click();
-        if (填法 === "点今天") await page.waitForTimeout(400);
+        await expect.poll(() => 格.inputValue()).toMatch(/^\d{4}-\d{2}-\d{2}$/); // 日期真填上了才点推进
+        if (填法 === "点今天") await expect.poll(() => page.locator(".ant-picker-dropdown:visible").count()).toBe(0);
         await 框.getByRole("button", { name: "填好并推进" }).click();
         await 框.waitFor({ state: "hidden" });
       };
