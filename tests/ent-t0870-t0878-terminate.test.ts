@@ -81,6 +81,15 @@ describe("T-0870 ① 停在潜客培育的线索，AI 复核卡", () => {
     expect(await 确认(卡!, 市场)).toMatchObject({ ok: true });
     expect((await 项(id)).result).toBe("线索流失");
   });
+  it("判无效卡：理由预填在「说明」格；清空再确认就说要写，线索不变；改一句再确认成（T-1853）", async () => {
+    const id = await 建("丙线索");
+    await 等(id, "市场复核");
+    const { 卡 } = await 出("propose_lead_verify", { project: "丙线索", 判: "无效", reason: "确认无效" }, 市场);
+    expect(卡).toMatchObject({ 说明: "确认无效" });
+    expect(await 确认({ ...卡!, 说明: "  " } as Proposal, 市场)).toMatchObject({ ok: false, error: "请写一句判无效的理由" });
+    expect((await 项(id)).result).toBeNull();
+    expect(await 确认({ ...卡!, 说明: "改过的一句" } as Proposal, 市场)).toMatchObject({ ok: true });
+  });
   it("看得到项目的管理员、等总管理终判：也出卡、确认得了", async () => {
     const id = await 建("乙线索");
     await 等(id, "总管理终判");
