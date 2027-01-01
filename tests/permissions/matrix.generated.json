@@ -457,7 +457,7 @@
       "src/packs/coach/lib/coach-topic-db.ts": "4a6954f8fea29875",
       "src/packs/coach/lib/coach-topic.ts": "63ab599971247108",
       "src/packs/coach/lib/playbook-gate.ts": "66d61b46e28765be",
-      "src/packs/coach/lib/playbook-score.ts": "7d4ce0128e0d30d5",
+      "src/packs/coach/lib/playbook-score.ts": "deeb26e20fee51d2",
       "src/packs/coach/lib/recording-star.ts": "a5b6160e8ff7377f",
       "src/packs/coach/lib/script-perm.ts": "cb001d6e592bfb21",
       "src/packs/coach/lib/script-roles.ts": "f2420358bfb39cbc",
