@@ -4,11 +4,11 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 记号码, 跨类键, type 验好的号 } from "../enterprise/contact-dedupe";
-import { 客户显名, 显名列 } from "../enterprise/customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 看全部 } from "../team-scope";
 import { 分段查 } from "../sql-chunk";
 import { 号码行, 待补行 } from "./apply";
-import { 公海名打码 } from "../enterprise/phone-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 打码 } from "./sample-mask";
 import { 金额没写标记, 金额没写指纹 } from "./amount-mark";
 import { 解 } from "./revert-parts";

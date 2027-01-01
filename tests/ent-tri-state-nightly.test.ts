@@ -21,7 +21,7 @@ import { 公海超时收回 } from "@/lib/project/db";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 
 /** 起算日显式注入组织规则（代码里没有默认起算日，12-05） */
 const 起 = "2026-11-01";

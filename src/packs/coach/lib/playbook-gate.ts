@@ -2,8 +2,8 @@
  * 打法谁能写、谁能审（T-0670）。能力开关 playbook 默认关。「谁都不能审自己写的」在 playbook-db.ts 里判。
  */
 import { 新功能开着, 能力表 } from "@/lib/capability";
-import { 是系统管理员, 有业务角色, type 谁 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 是系统管理员, 有业务角色, type 谁 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { getSetting } from "@/lib/settings";
 import { 包库带原始 } from "@/lib/pack-db";
 import { 账号在用 } from "@/lib/pack-read/accounts";

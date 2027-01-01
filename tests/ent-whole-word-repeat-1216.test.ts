@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { 提醒未计入, 提醒超时未计入 } from "@/components/NotCountedTag";
 import { 看未计入, 知道了, 内容摘要 } from "@/lib/not-counted-dialog";
-import { 无效沟通原因of, 默认占位词, 判沟通无意义, 首条状态of, type 判定词表 } from "@/lib/enterprise/tri-state-quota";
+import { 无效沟通原因of, 默认占位词, 判沟通无意义, 首条状态of, type 判定词表 } from "@/lib/biz-core/tri-state-quota";
 
 const 起 = new Date(1_000_000_000_000);
 const 之后 = new Date(起.getTime() + 60_000);

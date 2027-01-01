@@ -6,9 +6,9 @@
  */
 import { prisma } from "@/lib/prisma";
 import { beijingDay } from "@/lib/business-clock";
-import { 差天 } from "./tri-state";
+import { 差天 } from "@/lib/biz-core/tri-state";
 import { 最近沟通日们, 最近沟通先看条数, 读占位词, 读沟通附件们, 转时刻 } from "./tri-state-db";
-import { 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 不算沟通的类型, type 判定词表, type 沟通附件 } from "./tri-state-quota";
+import { 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 不算沟通的类型, type 判定词表, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
 import { 同号标题, 同号节点, 不是同号留痕SQL } from "@/lib/project-core/same-number-mark";
 
 export { 交接沉默筛选天数, 超了 } from "./handover-silence-pure";

@@ -4,20 +4,20 @@
  */
 import { prisma } from "../prisma";
 import { 看全部 } from "../team-scope";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 可选项 } from "@/lib/enterprise/dict";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 可选项 } from "@/lib/biz-core/dict";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view";
 import { 重复咨询来源 } from "@/lib/project-core/system-created"; import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 分段查 } from "../sql-chunk";
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
-import { 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
+import { 项目合并单们 } from "@/lib/biz-core/project-merge-guard";
 import { 我能代判, 可能是代判人, 该谁代判, 步起点, 并后起点, 换手时刻们, 通知键头, 代判键后缀, 代判通知种类 } from "./lead-verify-creator";
 import { 打得开项目的, 补项目去 } from "./customer-detail-direct";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 能管项目 } from "./db";
-import { 有效线索节点 } from "./stage-gates";
+import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import { 项目列, 无效交给, 实际待, 能拍板, type 待复核项, type 谁 } from "./lead-verify";
 import { 初判代判者 } from "@/lib/project-core/org-core";
 

@@ -20,7 +20,7 @@ vi.mock("@/lib/llm", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { draftWakeup } from "@/app/(app)/dashboard/ai";
 import { draftInvite } from "@/packs/channels/ui/ai";

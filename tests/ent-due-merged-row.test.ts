@@ -26,8 +26,8 @@ vi.mock("@/lib/prisma", async () => {
   const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
-vi.mock("@/lib/enterprise/view-as", async (原) => ({
-  ...(await 原<typeof import("@/lib/enterprise/view-as")>()),
+vi.mock("@/lib/biz-core/view-as", async (原) => ({
+  ...(await 原<typeof import("@/lib/biz-core/view-as")>()),
   视图中跳过: async () => 临时.视图中,
 }));
 

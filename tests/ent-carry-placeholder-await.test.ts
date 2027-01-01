@@ -9,7 +9,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 带走一位 } from "@/lib/enterprise/carry-over-db";
 
 beforeEach(async () => {

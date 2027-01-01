@@ -14,8 +14,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 // 只让指定的几项「谁能改」报没权限，别的照真的判（真表里这几项现在都只有系统管理员，分不出块，所以用替身）
-vi.mock("@/lib/enterprise/edit-perm", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/edit-perm")>();
+vi.mock("@/lib/biz-core/edit-perm", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/edit-perm")>();
   return { ...m, 挡改设置: async (me: { id: string; role: string }, 项: Parameters<typeof m.挡改设置>[1], 目标?: string) => (mocks.挡.has(项) ? "只有系统管理员能改" : m.挡改设置(me, 项, 目标)) };
 });
 vi.mock("@/lib/project/db", async (原) => {

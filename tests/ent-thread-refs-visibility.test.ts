@@ -22,8 +22,8 @@ vi.mock("@/lib/enterprise/pool-line-view", async (orig) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 读对话 } from "@/app/(app)/dashboard/threads";
 

@@ -14,22 +14,22 @@
  * 只从夜扫的钟上触发，北京 09:00 起。总开关关着一句库都不查。
  */
 import { 读项目, 读附件, 读人员, 事务里读 } from "@/lib/pack-read";
-import { 到卡, 回款落点, 交付落点 } from "@/lib/project/proof-card";
+import { 到卡, 回款落点, 交付落点 } from "@/lib/biz-core/proof-card";
 import { randomUUID } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, setSetting, 没有才存设置原文 } from "@/lib/settings";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
-import { 北京日, 下一天, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 下一天, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 到期记号键前缀, 清空已读时刻 } from "@/lib/enterprise/notify";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 发货卡落点 } from "@/lib/project/finance-board/states";
@@ -41,7 +41,7 @@ import { 分, 元, 冲抵, type 到账, type 退款 } from "@/packs/finance/lib/
 import { 等处理条们 } from "@/packs/finance/lib/board/waiting";
 import { 能看的财务 } from "@/packs/finance/lib/board/finance-send";
 import { 放行摆数们 } from "@/packs/finance/lib/board/shipment-amounts";
-import { 打得开项目, 还能追的 } from "@/lib/project/finance-board/visible";
+import { 打得开项目, 还能追的 } from "@/lib/biz-core/visible";
 import { 停用话 } from "@/packs/finance/lib/board/owner-notify";
 import { 退回过的回款, 跟单人们 } from "@/packs/finance/lib/board/proof-returned";
 

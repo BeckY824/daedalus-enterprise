@@ -2,7 +2,7 @@
  * T-1102：客户详情「转让」灰着时写的那句；null = 能转，或这个人本来就不该摆（只读角色、没业务角色、只看某人）。
  * 判定全用 permissions.ts 现成的（服务端 能转让客户 照拦），这里只挑话，不改谁能转
  */
-import { 转让为什么不给, 能转出自己的, 只读角色, type 谁 } from "@/lib/enterprise/permissions";
+import { 转让为什么不给, 能转出自己的, 只读角色, type 谁 } from "@/lib/biz-core/permissions";
 import { 离职直属上级, type 组织 } from "@/lib/project-core/org-core";
 
 export function 转让置灰话(me: 谁, ownerId: string | null, org: 组织 | null): string | null {

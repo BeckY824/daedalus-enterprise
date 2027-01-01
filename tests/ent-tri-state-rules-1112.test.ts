@@ -17,18 +17,18 @@ vi.mock("@/lib/enterprise/notify", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫, 收三态客户, 写一批, 公海状态, 被挡理由, 暂缓解除理由, 待交接理由 } from "@/lib/enterprise/tri-state-db";
-import { 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
-import { 设交接节假日起 } from "@/lib/enterprise/cn-workday";
+import { 工作日数, 交接挂起超了 } from "@/lib/biz-core/tri-state";
+import { 设交接节假日起 } from "@/lib/biz-core/cn-workday";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 继续持有, 暂缓回收动作 } from "@/lib/enterprise/tri-state-hold";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 加天 } from "@/lib/enterprise/tri-state";
-import { 删被撤的换负责人记录, 记换负责人 } from "@/lib/enterprise/owner-log-db";
+import { 加天 } from "@/lib/biz-core/tri-state";
+import { 删被撤的换负责人记录, 记换负责人 } from "@/lib/biz-core/owner-log-db";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 有内容的沟通, 拨钟的沟通, 默认占位词, 英文单词数 } from "@/lib/enterprise/tri-state-quota";
+import { 有内容的沟通, 拨钟的沟通, 默认占位词, 英文单词数 } from "@/lib/biz-core/tri-state-quota";
 import { 读占位词, 存占位词 } from "@/lib/enterprise/tri-state-db";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
@@ -782,7 +782,7 @@ describe("第二轮答复 S1–S8", () => {
     expect(乙那组.客户[0]).toMatchObject({ id: 客户, 挂起天数: 5 });
     expect(乙那组.客户[0].待交接日).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     // 三态界面 B 组（M-公海-52）：挂起工作日和超期一起给，看板标红按它
-    const { 工作日数 } = await import("@/lib/enterprise/tri-state");
+    const { 工作日数 } = await import("@/lib/biz-core/tri-state");
     expect(乙那组.客户[0]).toMatchObject({ 挂起工作日: 工作日数(乙那组.客户[0].待交接日!, 加天(乙那组.客户[0].待交接日!, 5)), 超期: false });
   });
 

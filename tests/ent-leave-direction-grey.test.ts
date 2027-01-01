@@ -20,8 +20,8 @@ vi.mock("@/lib/enterprise/recycle-cap", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 批量客户自动分配预看, 设线部门 } from "@/app/(app)/leads/assign-actions";
 import { 指定选项, 方向可指定, 手工退回放灰 } from "@/lib/enterprise/designate-options";

@@ -1,5 +1,5 @@
 /**
- * 企业版切换视图（只读预览）拦「不经过库」的动作（lib/enterprise/view-as.ts 的 正在切换视图 那一组）。
+ * 企业版切换视图（只读预览）拦「不经过库」的动作（lib/biz-core/view-as.ts 的 正在切换视图 那一组）。
  * 写入早就被拒了；这里钉发出去、带走的：调 AI、飞书、导出、上传。
  * 每类都是一对：切换视图被拒（fetch 一次没发、文件没动），同一个人不切换放行。
  * 有权限口子的动作（导出、飞书）用「老板看总管」：被看的人本来就有权限，拒掉只能是因为在预览。
@@ -31,9 +31,9 @@ import { prisma } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 视图票, 签视图票, 正在切换视图, 视图外部拒, 视图拒绝响应 } from "@/lib/enterprise/view-as";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 视图票, 签视图票, 正在切换视图, 视图外部拒, 视图拒绝响应 } from "@/lib/biz-core/view-as";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { chatJSON } from "@/lib/llm";
 import { draftInvite } from "@/packs/channels/ui/ai";
 import { POST as AI流 } from "@/app/api/ai/stream/route";
@@ -48,7 +48,7 @@ import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { POST as 传导入表 } from "@/app/api/enterprise-import/upload/route";
 import { 认扫名片的人 } from "@/lib/card-scan/server/auth";
 import { 改我的资料, changeMyPassword, saveUser } from "@/app/(app)/settings/actions";
-import { 视图只读错误 } from "@/lib/enterprise/view-as";
+import { 视图只读错误 } from "@/lib/biz-core/view-as";
 
 const 原数据目录 = process.env.CRM_DATA_DIR;
 const 临时目录 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-viewas-effects-"));

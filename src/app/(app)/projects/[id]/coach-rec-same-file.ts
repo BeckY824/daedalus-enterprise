@@ -1,5 +1,5 @@
 import type { 录音给界面 } from "@/lib/enterprise/recording/rec-db";
-import { 文件名打码 } from "@/lib/enterprise/notice-mask";
+import { 文件名打码 } from "@/lib/biz-core/notice-mask";
 import { 文件指纹, 读记 } from "@/components/CoachRecorder/upload-mark";
 
 /** 草稿是不是这个文件：大小一样、名字一样（销售教练看到的名字里号码打了码，按打码后的比） */

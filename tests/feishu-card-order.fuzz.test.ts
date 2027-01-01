@@ -35,7 +35,7 @@ import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu
 import { 存态, 读卡片态, 初始态, 画卡, type 卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 判项目 } from "@/packs/feishu/lib/feishu-project-pick";
 import { 挑客户写入, 处理入站 } from "@/packs/feishu/lib/feishu-inbox";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 定沟通挂哪个项目, 可记沟通项目们 } from "@/lib/project/follow-needs-project";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import type { Proposal } from "@/lib/agent/proposals";

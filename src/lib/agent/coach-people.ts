@@ -9,9 +9,9 @@
  * 纯函数（不碰库），调用方先取好组织。
  */
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 权限组织 } from "../enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 分片 } from "@/lib/sql-chunk";
-import { 教练范围人们 } from "../enterprise/coach-scope";
+import { 教练范围人们 } from "@/lib/biz-core/coach-scope";
 import { 角色名 } from "@/lib/role-policy";
 import { 日志范围of } from "../enterprise/log-scope";
 import type { 条件, 查询规格 } from "./query";

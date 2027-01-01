@@ -21,7 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 加费用字段 } from "@/packs/finance/lib/fee-fields-admin";
 import { 费用值动作, 读可见费用日志页带扫到 } from "@/packs/finance/lib/fee-values";
 

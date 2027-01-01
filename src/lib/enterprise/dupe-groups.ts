@@ -20,7 +20,7 @@ import { 名键 } from "@/lib/enterprise-import/clean";
 import { 是待补名 } from "@/lib/enterprise/customer-name-rule";
 import { 客户编号文字 } from "@/lib/customer-no";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 是系统管理员, 只读角色, 只看的人, 只读话of, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 是系统管理员, 只读角色, 只看的人, 只读话of, 只看某人话 } from "@/lib/biz-core/permissions";
 
 type 库 = PrismaClient;
 export type 看的人 = { id: string; name?: string | null; role?: string | null };

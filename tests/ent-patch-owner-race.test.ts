@@ -31,7 +31,7 @@ vi.mock("@/lib/contract-owner", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 补内贸线 } from "./helpers/seed-line";
 

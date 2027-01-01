@@ -21,9 +21,9 @@ vi.mock("@/packs/feishu/lib/feishu-push", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key, 我分出去的 } from "@/lib/enterprise/lead-assign";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 自动分配不参与key, 我分出去的 } from "@/lib/biz-core/lead-assign";
 import { 超时转扫一遍, 超时转生效key, 超时通知种类 } from "@/lib/enterprise/reply-overdue";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 批量自动分配 } from "@/app/(app)/leads/assign-actions";

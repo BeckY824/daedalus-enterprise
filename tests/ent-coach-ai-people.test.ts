@@ -28,9 +28,9 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 
 const 人 = { 老板: "ca_boss", 纯教练: "ca_coach", 兼总管: "ca_cd", 甲: "ca_a", 乙: "ca_b", 丙: "ca_c", 丁: "ca_d", 非销售: "ca_ops", 兼管理: "ca_cm" } as const;
 type 谁 = keyof typeof 人;

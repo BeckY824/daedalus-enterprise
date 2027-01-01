@@ -16,7 +16,7 @@ import { 审核通过交接 } from "@/app/(app)/customers/handover-review-action
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 查重领取候选们 } from "@/lib/enterprise/dedupe-claim";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 
 type 线 = "内贸" | "外贸";
 let 老板 = "", 走 = "", 内 = "", 外 = "", 双 = "", 内2 = "", 客 = "", 项 = "";

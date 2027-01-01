@@ -6,7 +6,7 @@ import { 改客户挡 } from "@/lib/enterprise/follow-perm";
 import { 公海里的 } from "@/lib/enterprise/wa-need-phone-text";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
-import { 可选项 } from "@/lib/enterprise/dict";
+import { 可选项 } from "@/lib/biz-core/dict";
 import type { 一条方式 } from "@/lib/follow-habit";
 import { 常用沟通方式of } from "@/lib/follow-habit-db";
 import { 读沟通判定须知, type 沟通判定须知 as 判定须知 } from "@/lib/enterprise/meaningless-follow";

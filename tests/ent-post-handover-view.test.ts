@@ -36,11 +36,11 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 全局搜索 } from "@/actions/global-search";
 import { 读市场停用建 } from "@/lib/enterprise/market-view-db";

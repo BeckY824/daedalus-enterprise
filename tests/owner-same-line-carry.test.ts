@@ -13,7 +13,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 带走说法 } from "@/lib/carry-over";
 

@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { notify } from "./notify";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 去掉过的, 点名客户 } from "./handover-missed";
 import { 待审核, 已作废, 在路上, 在路上条件, 直转作废记号, 读ids } from "./handover-db";
 

@@ -13,7 +13,7 @@ import type { 规整好的沟通 } from "@/lib/project-core/wizard";
 import type { 组织 } from "@/lib/project-core/org-core";
 import type { 认好的对接人 } from "./dedupe-claim";
 import { 没建记台账, type 未建线索记录 } from "./dupe-ledger";
-import { 并进未建, 条件写未建, 待补建标 } from "./unbuilt-record";
+import { 并进未建, 条件写未建, 待补建标 } from "@/lib/biz-core/unbuilt-record";
 import { notify } from "./notify";
 import { 待补建栏链接 } from "./repeat-unbuilt";
 import { 待指定线, 待指定收件人, 负责人到上限话, 出口C没人接话, 待补建没写成话, 待补建没写成交的人话 } from "./repeat-inquiry";

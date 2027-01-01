@@ -13,12 +13,12 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 注入授权读取 } from "@/lib/capability";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOL_MAP } from "@/lib/agent/tools";
 import { 客户页沟通两样, 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
-import { 正文号打码 } from "@/lib/enterprise/talk-mask";
+import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import 客户页 from "@/app/(app)/customers/[id]/page";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";

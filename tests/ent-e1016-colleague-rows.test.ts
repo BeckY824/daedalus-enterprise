@@ -28,7 +28,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import type { 项目区数据 } from "@/app/(app)/customers/[id]/ProjectZone";
 import { 同事项目区 } from "@/app/(app)/customers/[id]/ColleagueProjectRows";

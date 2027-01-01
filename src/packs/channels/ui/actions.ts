@@ -1,6 +1,6 @@
 "use server";
 
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 入口名字把关 } from "@/lib/enterprise/name-restore-gate";
 import { hasVisibleText } from "@/lib/form-validation";
 
@@ -17,7 +17,7 @@ import { getBusiness } from "@/lib/business";
 import { 不在了 } from "@/lib/not-there";
 import { 有规矩 } from "@/lib/house-rules";
 import { 投入起算条件读 } from "@/lib/enterprise/stats-start";
-import { 选的原因 } from "@/lib/enterprise/dict";
+import { 选的原因 } from "@/lib/biz-core/dict";
 import { 拼全称, 全称上限 } from "@/packs/channels/lib/channel-stats";
 import { 看全部 } from "@/lib/team-scope";
 import { 找或建主渠道, 建渠道挂主 } from "@/lib/enterprise/channel-main";
@@ -25,7 +25,7 @@ import { 挡管, 挡管主渠道, 挡投入, 撞的是名字 } from "@/packs/cha
 import { 查余额提醒 } from "@/packs/channels/lib/balance-notice";
 import { 读漏斗名单, type 漏斗名单参数, type 漏斗名单行 } from "@/packs/channels/lib/channel-funnel-list";
 import { 换人 } from "@/packs/channels/lib/tenure-db";
-import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } from "@/lib/enterprise/channel-main-core";
+import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } from "@/lib/biz-core/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 规整币种, 是币种 } from "@/lib/currency";
 import { 包没装 } from "@/lib/packs-off";

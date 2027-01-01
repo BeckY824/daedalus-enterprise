@@ -28,16 +28,16 @@ vi.mock("@/lib/prisma", async () => {
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 const 视图 = vi.hoisted(() => ({ 开: false }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({
+vi.mock("@/lib/biz-core/view-as", async (原) => ({
   ...(await 原<object>()),
   正在切换视图: async () => 视图.开,
   视图写拦: async () => { if (视图.开) throw new Error("切换视图时只能看"); },
 }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 读一条主题 } from "@/packs/coach/lib/coach-topic-db";
 import { 断句 } from "@/packs/coach/lib/coach-topic";

@@ -2,7 +2,7 @@
 
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 不在了 } from "@/lib/not-there";
 import { 读偏好文, 验偏好, type 偏好值 } from "@/lib/user-pref";
 import { 是胶囊页, type 胶囊, type 胶囊操作, type 胶囊页 } from "@/lib/quick-chips";

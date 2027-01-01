@@ -11,13 +11,13 @@ vi.mock("@/lib/auth", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";
 import { 可选原因们 } from "@/lib/project/blocker";
 import { 改过的键 } from "@/lib/project-core/edit-seen";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 字段权限key } from "@/lib/enterprise/field-perm-table";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 字段权限key } from "@/lib/biz-core/field-perm-table";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");
 const 甲 = "ec_owner", 乙 = "ec_admin";

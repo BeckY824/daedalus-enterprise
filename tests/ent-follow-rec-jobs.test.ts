@@ -34,7 +34,7 @@ vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => ({ ...(await 原<object>()
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import * as 设置 from "@/lib/settings";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota } from "@/lib/ai-quota";

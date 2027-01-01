@@ -13,7 +13,7 @@ vi.mock("@/lib/enterprise/feishu-raw-judge", async (原) => {
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 import { 补记首次有效, 记首次有效 } from "@/lib/enterprise/tri-state-db";
-import { 无效沟通原因of } from "@/lib/enterprise/tri-state-quota";
+import { 无效沟通原因of } from "@/lib/biz-core/tri-state-quota";
 
 const 纪要短 = "报价";
 const 长原文 = "客户：想要三台设备，预算十万以内\n我：好的，我下周三带方案过来";

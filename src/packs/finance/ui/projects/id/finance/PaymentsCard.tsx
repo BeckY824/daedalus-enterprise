@@ -1,6 +1,6 @@
 "use client";
 
-import type { 原因门槛 } from "@/lib/enterprise/reason-text";
+import type { 原因门槛 } from "@/lib/biz-core/reason-text";
 import { useState } from "react";
 import { useCardName } from "@/components/project/card-names";
 import { 计数题 } from "@/components/project/ProjectFold";
@@ -27,7 +27,7 @@ import { 问同款回款再记, 没记话 } from "@/components/pay-dup-confirm";
 import { useReceiptShot } from "@/packs/finance/ui/projects/id/finance/ReceiptShot";
 import { PayFxLine, PayFxSum } from "@/packs/finance/ui/projects/id/PaymentFx"; import { 原因上限 } from "@/packs/finance/lib/payment-fx"; import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { PayCheckState } from "@/packs/finance/ui/projects/id/PayCheckState"; import { 到账落点, 待我确认的回款 } from "@/packs/finance/ui/projects/id/finance/pay-wait";
 import { PayProof, PayRevokeOnly } from "@/packs/finance/ui/projects/id/PayProof"; import { BankFee } from "@/packs/finance/ui/projects/id/BankFee";
-import { 回款凭证按钮, type 回款凭证数据 } from "@/lib/project/proof-card";
+import { 回款凭证按钮, type 回款凭证数据 } from "@/lib/biz-core/proof-card";
 
 const 满宽样: React.CSSProperties = { width: "100%" };
 const 流水样: React.CSSProperties = { width: 160 };

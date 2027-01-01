@@ -62,7 +62,7 @@ async function 提名人看得到的出处(userId: string, followUpId: string): 
   const f = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, deletedAt: null }, select: { customerId: true } }));
   if (!f?.customerId) return null;
   const 挂 = await 看全部(() => prisma.followUpProject.findFirst({ where: { followUpId }, select: { projectId: true } }));
-  const { 以谁的身份 } = await import("./visibility");
+  const { 以谁的身份 } = await import("@/lib/biz-core/visibility");
   const [c, p] = await 照限定(() => 以谁的身份(userId, () => Promise.all([
     prisma.customer.findFirst({ where: { id: f.customerId!, deletedAt: null }, select: 带池 }),
     挂 ? prisma.project.findFirst({ where: { id: 挂.projectId, deletedAt: null, ...项目不在公海 }, select: { id: true, name: true } }) : null,

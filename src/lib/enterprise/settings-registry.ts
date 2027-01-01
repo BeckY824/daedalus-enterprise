@@ -6,8 +6,8 @@
  * 不做拼音首字母：仓库里没有现成的拼音 helper。
  */
 import { 新位置of, 项段, 跨段按钮 } from "./settings-groups";
-import { 字典种类们, 字典定义 } from "./dict-kinds";
-import { 规则, 规则名们, 规则名话, 规则说明话, type 规则名 } from "./rules-table";
+import { 字典种类们, 字典定义 } from "@/lib/biz-core/dict-kinds";
+import { 规则, 规则名们, 规则名话, 规则说明话, type 规则名 } from "@/lib/biz-core/rules-table";
 import { 开关表, type 开关定义 } from "./switch-table";
 import { 规则别名 } from "./settings-rule-alias";
 export { 接收日历项ids, 本版不渲染项 } from "./settings-hidden-items";

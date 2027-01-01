@@ -22,7 +22,7 @@ import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 import { 清认人缓存 } from "@/packs/feishu/lib/feishu-identity";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 北京日 } from "./helpers/beijing-date";
 

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { 事件取文字, type 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import { 读暂存清单, 读暂存字节, 挂附件们, type 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
-import { 原件留下话 } from "@/lib/enterprise/feishu-raw-note";
+import { 原件留下话 } from "@/lib/biz-core/feishu-raw-note";
 import { 初始态, 画卡, 收到话, 挂附件并转已写入 } from "@/packs/feishu/lib/feishu-card-flow";
 
 // 221：单发的图 / 文件 / 视频 / 语音、富文本夹图——原件走压缩包同一套暂存，识不出字也留

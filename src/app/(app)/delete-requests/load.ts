@@ -5,7 +5,7 @@ import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
 import { 原因填写开着 } from "@/lib/enterprise/reason-text-db";
 import { 读类别现状, type 类别现状 } from "@/lib/enterprise/reason-class-edit";
 import type { 组织 } from "@/lib/project-core/org-core";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 
 type 看的人 = 谁 & { 视图由?: unknown };
 const 时 = (d: Date) => beijingWallIso(d).slice(0, 16).replace("T", " ");

@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser, bundle: string, page: Page;

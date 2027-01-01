@@ -4,9 +4,9 @@
 import { 读项目 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
 import { 包库, type 包库型 } from "@/lib/pack-db";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { 是首款节点 } from "@/packs/finance/lib/finance-required";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 付款情况 } from "@/packs/finance/lib/board/stage-view-db";

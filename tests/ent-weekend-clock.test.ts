@@ -5,7 +5,7 @@
 import { describe, expect, it, afterEach } from "vitest";
 import { 首条提醒到期, 首条转出到期, 首条该做, 首条口径, 顺延钟, 不执行钟, 不执行, 首条步后 } from "@/lib/enterprise/reply-overdue";
 import { 他休息日照常, 关着的周末钟, type 周末钟 } from "@/lib/enterprise/weekend-clock";
-import { 设免打扰, 设公司自定日, 北京日, 是工作日 } from "@/lib/enterprise/cn-workday";
+import { 设免打扰, 设公司自定日, 北京日, 是工作日 } from "@/lib/biz-core/cn-workday";
 
 // 锚点：固定注入时刻往前找一个北京周一，要求它起 21 天里「是工作日」都等于周一到周五（没有法定假日、调休）
 const 注入时刻 = new Date(947_649_600_000);

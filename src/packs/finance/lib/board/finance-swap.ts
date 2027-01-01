@@ -3,7 +3,7 @@ import { 查通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 指定人们, 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";

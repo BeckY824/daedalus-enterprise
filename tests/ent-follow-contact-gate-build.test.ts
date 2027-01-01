@@ -33,8 +33,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { dayjs } from "@/lib/utils";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { mergeLeadInto } from "@/app/(app)/leads/actions";

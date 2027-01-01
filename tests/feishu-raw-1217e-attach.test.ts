@@ -8,8 +8,8 @@ import os from "node:os";
 import path from "node:path";
 import { 事件取文字, 补取单发原件, type 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import { 挂附件们, 暂存附件们, 读暂存清单, type 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
-import { 附件认法, 无效沟通原因of, type 沟通附件 } from "@/lib/enterprise/tri-state-quota";
-import { 没读出占位句 } from "@/lib/enterprise/feishu-raw-note";
+import { 附件认法, 无效沟通原因of, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
+import { 没读出占位句 } from "@/lib/biz-core/feishu-raw-note";
 import { 不收说明 } from "@/lib/attachment-rules";
 
 let 根: string;

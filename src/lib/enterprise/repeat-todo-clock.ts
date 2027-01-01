@@ -1,5 +1,5 @@
 /** 重复咨询二选一待办的钟（E-1001、E-1003）：落在免打扰里的那一步推到结束时刻，之后每步 +30 分钟；周末节假日不停。调用前先 刷新公司自定日() */
-import { 在夜里, 北京时刻话 } from "./cn-workday";
+import { 在夜里, 北京时刻话 } from "@/lib/biz-core/cn-workday";
 import { 顺延钟 } from "./reply-overdue";
 const 分 = 60_000;
 export const 步分钟 = 30;

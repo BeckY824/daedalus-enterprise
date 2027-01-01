@@ -14,10 +14,10 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
-import { 读组织于, 上级设置问题, 权限组织, 管理员类别们of } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 读组织于, 上级设置问题, 权限组织, 管理员类别们of } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { 建接任表, 接任问题 } from "@/lib/project-core/post-handover-core";
 

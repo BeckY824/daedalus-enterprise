@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { SchemeBar } from "@/components/SchemeC";
 import { hasVisibleText } from "@/lib/form-validation";
-import { 不算沟通的类型, 醒目无效话, 沟通意义提示, 判沟通无意义, 默认占位词, 首条状态of, 短句待看话, 没联系上短句话, type 沟通附件 } from "@/lib/enterprise/tri-state-quota";
+import { 不算沟通的类型, 醒目无效话, 沟通意义提示, 判沟通无意义, 默认占位词, 首条状态of, 短句待看话, 没联系上短句话, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
 
 /**
  * 记沟通的内容框下面那一行（F-052）：边写边判，判为无意义（一期：不足 4 个字）时说「这样写会被判为无意义，不能保存：不足 4 个字，还差 N 个字」；

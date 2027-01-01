@@ -329,7 +329,7 @@ const 派生: Record<string, Record<string, string>> = {
     at: "领走的那一刻，自动掉公海从它算起",
     prevCustStatus: "出客户公海前客户存的状态，企业版领取 / 分配时系统记，撤销时原样还回（迁移 169，cust-status-undo.ts）",
   },
-  // 公海认领评级（T-1176）：两张整行都是系统按评级和领取规则写的（lib/enterprise/pool-rating-db.ts），没有人手改的入口
+  // 公海认领评级（T-1176）：两张整行都是系统按评级和领取规则写的（lib/biz-core/pool-rating-db.ts），没有人手改的入口
   CustomerPoolRating: {
     customerId: "哪位公海客户，重算评级时系统建",
     grade: "认领评级 A / B / C，系统按评级规则算",
@@ -715,7 +715,7 @@ const 派生: Record<string, Record<string, string>> = {
     nextStepAt: "记沟通时填的下一步时间，跟着最近一条沟通写；企业版超时回收用",
     nextStepText: "记沟通时填的下一步做什么，跟 nextStepAt 一起写、一起清",
     deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）",
-    bizLine: "新建线索 / 项目时必选的业务线（内贸 / 外贸 / 暂不分配），建的那一刻记下，自动分配按它分线，之后不改（11-01 清单 A1，迁移 106，lib/enterprise/assign-line.ts）",
+    bizLine: "新建线索 / 项目时必选的业务线（内贸 / 外贸 / 暂不分配），建的那一刻记下，自动分配按它分线，之后不改（11-01 清单 A1，迁移 106，lib/biz-core/assign-line.ts）",
     awaitAssignAt: "建好没分出去（暂不分配、自动分配没人可分 / 业务线是「暂不分配」）那一刻系统打上；有人分出去时清掉（lib/enterprise/await-assign.ts）",
   },
   ProjectMember: { projectId: "哪个项目的组员，加人时定", userId: "哪位成员，加人时定；换人 = 删了再加", invitedById: "谁拉进来的，加人时打上" },
@@ -935,7 +935,7 @@ const 派生: Record<string, Record<string, string>> = {
     followUpId: "哪条沟通，保存时判和自己上一条一字不差系统建（迁移 197）", prevId: "对上的上一条沟通编号，系统写", at: "判出重复的那一刻，系统写",
   },
   EntLeadMakeup: {
-    userId: "补给谁：判无效时线索的负责人，系统记（lib/enterprise/invalid-makeup.ts，迁移 155）",
+    userId: "补给谁：判无效时线索的负责人，系统记（lib/biz-core/invalid-makeup.ts，迁移 155）",
     projectId: "哪条线索判了无效，判死时系统记",
     line: "分配方向，从那条线索算数的分配记录抄过来",
     usedAt: "自动分配用掉的那一刻，系统写；撤销自动分配时清掉",
@@ -1109,7 +1109,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   Customer: {
     poolPrevOwnerId: {
-      写入方: ["src/lib/enterprise/owner-log-db.ts", "src/lib/enterprise/pool-owner-backfill.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
+      写入方: ["src/lib/biz-core/owner-log-db.ts", "src/lib/enterprise/pool-owner-backfill.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
       说明: "最近一次放进公海时的原负责人（迁移 20261203220100，E-417 包 1）：和 pool-release 留痕同一笔事务写（owner-log-db.ts 记客户放回人），出公海不清；老数据由 scripts/pool-prev-owner-backfill.ts 回填",
     },
     flowLine: {
@@ -1198,7 +1198,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "待办 / 计划选填的项目（T-1360，E-1666）：建、改框里人选，记沟通顺手建的带沟通挂的项目；只用来显示",
     },
     carriedFrom: {
-      写入方: ["src/lib/project/carry-tasks.ts"],
+      写入方: ["src/lib/biz-core/carry-tasks.ts"],
       说明: "从谁手里接手带来（迁移 195，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
     },
   },
@@ -1214,7 +1214,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "待办 / 计划选填的项目（T-1360，E-1666）：建、改框里人选，记沟通顺手建的带沟通挂的项目；只用来显示",
     },
     carriedFrom: {
-      写入方: ["src/lib/project/carry-tasks.ts"],
+      写入方: ["src/lib/biz-core/carry-tasks.ts"],
       说明: "从谁手里接手带来（迁移 196，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
     },
     afterSaleProjectId: {

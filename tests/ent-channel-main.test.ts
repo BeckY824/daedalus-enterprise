@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { saveChannel, saveMainChannel, toggleMainChannel } from "@/packs/channels/ui/actions";
-import { 拆主子, 子渠道名, 读策略, 写策略 } from "@/lib/enterprise/channel-main-core";
+import { 拆主子, 子渠道名, 读策略, 写策略 } from "@/lib/biz-core/channel-main-core";
 
 let 老板: string;
 let 负责人: string;

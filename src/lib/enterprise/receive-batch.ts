@@ -17,10 +17,10 @@ import { 认停表设置 } from "./stop-clock-version";
 import { 停表开着 } from "./stop-clock-settings";
 import { 接收日历开着, 付费项话 } from "./receive-tier";
 import { 参与状态表, 自动分配池, 读线部门 } from "./assign-eta";
-import { 两条线 } from "./assign-line";
-import { 不能当负责人话 } from "./permissions";
-import { 权限组织 } from "./org";
-import { 规则开着 } from "./rules";
+import { 两条线 } from "@/lib/biz-core/assign-line";
+import { 不能当负责人话 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 规则开着 } from "@/lib/biz-core/rules";
 
 export type 批量项 = "接收" | "周末假日接收";
 export const 批量项名: Record<批量项, string> = { 接收: "接收新线索", 周末假日接收: "周末、节假日也接收" };

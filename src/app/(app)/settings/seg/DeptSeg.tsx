@@ -7,7 +7,7 @@ import { EllipsisOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 部门最多层数 } from "@/lib/role-policy";
 import { type 组织部门 } from "@/lib/project-core/org-tree";
-import { 改名兜底提醒 } from "@/lib/enterprise/assign-line";
+import { 改名兜底提醒 } from "@/lib/biz-core/assign-line";
 import { 建部门, 改部门, 删部门 } from "../org-actions";
 import type { OrgCtx } from "./org-shared";
 import { WhyOff } from "@/components/SchemeC";

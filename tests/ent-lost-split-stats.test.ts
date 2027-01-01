@@ -19,7 +19,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 线索流失细分详, 细分候选行, 归列容差毫秒 } from "@/lib/enterprise/lost-split";
 import { 读项目列表 } from "@/lib/project/list";
 import { 看板分列, 流失细分列键, 卡片小字, 拆出的流失of, type 看板卡片 } from "@/lib/project/board";

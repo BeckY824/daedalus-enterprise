@@ -10,9 +10,9 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 数没填签约两类 } from "@/lib/project/home-cards-db";
-import { 统计起算key } from "@/lib/enterprise/stats-start-pure";
+import { 统计起算key } from "@/lib/biz-core/stats-start-pure";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 const 造人 = async (key: string, name: string, role: string, bizRole: string | null): Promise<人> => {
@@ -137,8 +137,8 @@ describe("257-4：能推进、但「商机金额」不可改的人，推进到�
   it("商机金额只能看：改节点带签约日期推进成功并写上；存签约日期（别处）仍拦；只读管理员 / 别人的项目仍拦", async () => {
     const { 改节点 } = await import("@/lib/project/db");
     const { 存签约日期 } = await import("@/lib/project/sign-date-db");
-    const { 字段权限key } = await import("@/lib/enterprise/field-perm");
-    const { 规则 } = await import("@/lib/enterprise/rules");
+    const { 字段权限key } = await import("@/lib/biz-core/field-perm");
+    const { 规则 } = await import("@/lib/biz-core/rules");
     await setSetting(规则.字段权限.key, true); await setSetting(字段权限key, { 商机金额: { sales: "看" } });
     invalidateSettingsCache(); 忘掉企业版范围();
     const id = await 商机(甲);

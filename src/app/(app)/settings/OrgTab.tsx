@@ -3,10 +3,10 @@
 import type { 粘贴开关键 } from "@/lib/enterprise/paste-switches";
 import type { 起算时刻们 } from "@/lib/enterprise/since-readonly";
 import { type 组织部门 } from "@/lib/project-core/org-tree";
-import { type 规则名 } from "@/lib/enterprise/rules-table";
-import type { 免打扰时段 } from "@/lib/enterprise/quiet-hours";
-import { type 字段配置 } from "@/lib/enterprise/field-perm-table";
-import { type 改权限配置 } from "@/lib/enterprise/edit-perm-table";
+import { type 规则名 } from "@/lib/biz-core/rules-table";
+import type { 免打扰时段 } from "@/lib/biz-core/quiet-hours";
+import { type 字段配置 } from "@/lib/biz-core/field-perm-table";
+import { type 改权限配置 } from "@/lib/biz-core/edit-perm-table";
 import { type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
 import { type 历史起算 } from "./HistoryFromRow";
 import { Card } from "antd";

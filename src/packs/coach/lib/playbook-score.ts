@@ -4,8 +4,8 @@
  */
 import { 能审打法 } from "./playbook-gate";
 import { 打法通过附言通知 } from "@/lib/enterprise/notice-playbook-approved";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 权限组织, 是系统管理员of } from "@/lib/enterprise/org";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 权限组织, 是系统管理员of } from "@/lib/biz-core/org";
 import { 事务, 改到, 记, 读版, 改过的人, 查真数据, 拒, 定在事务里, 本轮两边, 生效线, type 打分边, type 操作人 } from "./playbook-db";
 
 /** 低于它是没通过、要重写；从它到生效线（含两头）退回去改。两种都落成「没通过」 */

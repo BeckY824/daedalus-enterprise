@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
 
 const 毫 = (s: string) => new Date(`${s}+08:00`).getTime();
 

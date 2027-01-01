@@ -7,14 +7,14 @@ import { getBusiness } from "@/lib/business";
 import { getSetting, setSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 看全部, 只读身份中 } from "@/lib/team-scope";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 看得到的客户数, 看得到的公海数 } from "@/lib/scope-sql";
 import { dayjs } from "@/lib/utils";
 import { 不掉公海的状态, 公海截止, 自动理由 } from "@/lib/pool";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 有规矩 } from "@/lib/house-rules";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
-import { 记客户放回人 } from "@/lib/enterprise/owner-log-db";
+import { 记客户放回人 } from "@/lib/biz-core/owner-log-db";
 
 /** 本机记的「今天扫过了」。不进团队同步（同步的设置 只有 business），每台各扫各的 */
 const 扫过键 = "poolSweptOn";

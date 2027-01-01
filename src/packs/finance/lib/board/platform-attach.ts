@@ -6,9 +6,9 @@ import type { PrismaClient } from "@/generated/prisma";
 import { 包库带原始 } from "@/lib/pack-db";
 import { 删附件 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 作废批次话 } from "@/packs/finance/lib/board/platform-db";
 

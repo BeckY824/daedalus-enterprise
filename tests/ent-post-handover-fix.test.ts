@@ -34,8 +34,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 岗位接任, 读岗位接任们, 撤销岗位接任 } from "@/app/(app)/settings/post-handover-actions";
 import { 读市场停用建 } from "@/lib/enterprise/market-view-db";

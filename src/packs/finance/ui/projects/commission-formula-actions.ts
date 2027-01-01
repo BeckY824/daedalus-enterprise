@@ -9,7 +9,7 @@ import { 存提成公式 as 存公式, type 公式提交 } from "@/packs/finance
 import { 读公式试算 as 读试算 } from "@/packs/finance/lib/commission-formula-trial";
 import type { 公式 } from "@/packs/finance/lib/commission-formula";
 import { 能配每人提成比例 } from "@/packs/finance/lib/commission-db";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 某人没固定 } from "@/packs/finance/lib/import-unfixed";
 import { 包没装 } from "@/lib/packs-off";
 import { 项目模式没开提示 } from "@/lib/business-tab-name";

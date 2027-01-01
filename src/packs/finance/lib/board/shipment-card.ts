@@ -5,13 +5,13 @@
 import { 有权撤签, 撤签挡 } from "@/packs/finance/lib/board/shipment-unsign";
 import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 还能追的 } from "@/lib/project/finance-board/visible";
+import { 还能追的 } from "@/lib/biz-core/visible";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 在财务名单, 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 在财务名单, 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 项目发货单们, 能撤发货 } from "@/packs/finance/lib/board/shipment-read";
 import { 放行摆数, type 放行数 } from "@/packs/finance/lib/board/shipment-db";

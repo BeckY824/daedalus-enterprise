@@ -32,12 +32,12 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 名字号打码 } from "@/lib/name-phone";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { patchCustomer, saveCustomer, assignSalesOwner } from "@/app/(app)/customers/actions";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";

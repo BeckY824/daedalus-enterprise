@@ -10,12 +10,12 @@ process.env.CRM_CROSS_REQ_CACHE = "0";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 清能力缓存 } from "@/lib/capability-store";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
-import { 读组织于 } from "@/lib/enterprise/org";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 读组织于 } from "@/lib/biz-core/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 读教练台 } from "@/packs/coach/lib/coach-desk-db";
 import { 查待确认, 确认提名, 算进度, 默认业务线 } from "@/packs/coach/lib/recording-star";
 

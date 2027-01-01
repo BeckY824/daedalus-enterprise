@@ -2,7 +2,7 @@
 import type { Prisma } from "@/generated/prisma";
 import type { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 分段查 } from "@/lib/enterprise/tri-state-db";
 import { 客户编号文字 } from "@/lib/customer-no";
 

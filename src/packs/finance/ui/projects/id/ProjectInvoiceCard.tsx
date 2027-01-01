@@ -7,7 +7,7 @@
  * 「能写」旗已含口径 ①（录不录金额）③（结算确认后财务能不能改），界面只认旗；服务端 proof-actions.ts 再判一遍。
  */
 import ReasonWrite from "@/components/ReasonWrite";
-import { 手填原因缺话, 规整手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
+import { 手填原因缺话, 规整手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { 开票卡数据 } from "@/packs/finance/lib/board/invoice-ask-db";
@@ -22,7 +22,7 @@ import { InfoTip } from "@/components/SchemeC";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 import { 币种选项, 金额 } from "@/lib/currency";
 import { 发票号码提示, 发票号码软提示, 发票号码要填话, 整张票金额要填话, 同号要核对话, 作废过还录红字话, 重开后红字话, 金额刚被改过话, 整张刚被改过话, 整张票变了, 改额叫法, 规整发票号码, 自动对申请, type 已录项 } from "@/lib/project-core/proof-rules";
-import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 原因其他设定, 改金额字, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/project/proof-card";
+import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 原因其他设定, 改金额字, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/biz-core/proof-card";
 import { 发票作废原因选项, 发票改金额原因选项 } from "@/lib/project-core/proof-card";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import { useCardName } from "@/components/project/card-names";
@@ -30,7 +30,7 @@ import { useInvoiceOcr, OcrBar, 格子 } from "@/packs/finance/ui/projects/id/In
 import { 计数题 } from "@/components/project/ProjectFold";
 import { ProofFiles, 按扩展认 } from "@/packs/finance/ui/projects/id/ProofFiles";
 import { 超限说明 } from "@/lib/attachment-rules";
-import { 凭证不收说明 } from "@/lib/project/proof-card";
+import { 凭证不收说明 } from "@/lib/biz-core/proof-card";
 import { useInvoiceQueue, 取下一张发票, 清发票队 } from "@/packs/finance/ui/projects/id/invoice-handoff";
 import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { 不算提交 } from "@/lib/stale-submit";

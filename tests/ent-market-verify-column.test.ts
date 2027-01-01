@@ -17,8 +17,8 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 读项目列表, 验证摘要, 痕一行 } from "@/lib/project/list";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 市场成员key } from "@/lib/biz-core/market";
 import { 北京日 } from "./helpers/beijing-date";
 
 /** 第 n 天（YYYY-MM-DD）：从一个固定时刻起数，和今天无关，期望值按它推算 */

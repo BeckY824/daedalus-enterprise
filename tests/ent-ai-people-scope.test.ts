@@ -26,7 +26,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 

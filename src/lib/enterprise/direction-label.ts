@@ -2,7 +2,7 @@
  * 手选分配方向和客户业务线标签相反（E-1245 / 1212A-70d）：前端不让选相反那条线，服务端同样拒（assign-actions）。
  * 输入 = 选中的客户里标了内贸 / 外贸各几位（没标的不计）；纯函数，转让框、批量转让框共用。
  */
-import type { 线 } from "./lead-assign";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 
 export type 标签分布 = { 内贸: number; 外贸: number };
 export type 方向限制结果 = {

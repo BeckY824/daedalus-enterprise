@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 
 beforeEach(async () => {
   await resetDb();

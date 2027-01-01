@@ -35,11 +35,11 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 全局搜索 } from "@/actions/global-search";
 import { 读市场停用建, 读离职交接自, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
@@ -49,7 +49,7 @@ import { 读签约日期Action } from "@/app/(app)/projects/sign-date-actions";
 import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
 import { 取AI项目下一步 } from "@/lib/project/next-step-ai";
 import { 取补画像记录们 } from "@/lib/project/profile-receipts";
-import { 项目画像项 } from "@/lib/enterprise/dict-kinds";
+import { 项目画像项 } from "@/lib/biz-core/dict-kinds";
 import { 能看的项目 } from "@/app/(app)/customers/[id]/project-zone";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 只看进度的项目们 } from "@/app/(app)/customers/[id]/project-zone";

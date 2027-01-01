@@ -3,7 +3,7 @@ import { 显示节点名 } from "@/lib/project-core/after-sale";
 import type { Prisma } from "@/generated/prisma";
 import { type 向导跟进 } from "@/lib/project/wizard";
 import { 企业版字典, 节点序号 } from "@/lib/project-core/nodes";
-import { 有效线索节点, 建档不能过线索验证 } from "@/lib/project/stage-gates";
+import { 有效线索节点, 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";
 
 /** 跟进节点（和 规整向导 企业版那段同一套口径；11-05 去掉明确回复） */
 export function 认节点和回复(f: 向导跟进): { 节点: string } | { error: string } {

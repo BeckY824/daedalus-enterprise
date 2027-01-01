@@ -31,10 +31,10 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 忘掉已结项转手缓存 } from "@/lib/enterprise/coach-scope-closed";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 忘掉已结项转手缓存 } from "@/lib/biz-core/coach-scope-closed";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
 
 const 现在 = new Date(1_700_000_000_000);

@@ -16,8 +16,8 @@ export async function 读列表默认列配置() {
 export async function 我的列表默认列(userId: string): Promise<Record<string, string[]>> {
   const 配置 = await 读列表默认列配置();
   if (!Object.keys(配置).length) return {};
-  const { 读组织 } = await import("./org");
-  const { 字段权限of } = await import("./field-perm");
+  const { 读组织 } = await import("@/lib/biz-core/org");
+  const { 字段权限of } = await import("@/lib/biz-core/field-perm");
   const [org, 级别] = await Promise.all([读组织(), 字段权限of(userId)]);
   const 角色们 = org.成员.get(userId)?.角色们 ?? [];
   const 出: Record<string, string[]> = {};

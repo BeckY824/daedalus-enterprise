@@ -7,13 +7,13 @@
  *   - 存某一项时服务端可能已经自动推进了（按必填推进）：看返回的 自动推到，推过就不再手动推，不然多走一步。
  *     退回来的节点不自动推，那时才手动推（画像项 11-19 起和项目字段一样会自动推）
  */
-import { 必填项们, 是占位值, type 必填项 } from "./required";
+import { 必填项们, 是占位值, type 必填项 } from "@/lib/biz-core/required";
 import { 登录失效话 } from "@/lib/login-expired";
-import { 已备货的备货状态, type 状态下拉行 } from "./proj-fields";
+import { 已备货的备货状态, type 状态下拉行 } from "@/lib/biz-core/proj-fields";
 import { 生效的合同状态, 默认已签收, 默认运输中 } from "@/lib/project-core/proj-fields";
 import { 钱格改动, 文字格改动, type 钱格值 } from "@/lib/project-core/inline-edit";
 import { 订单展示金额 } from "./order-amount";
-import { 规整地址, type 客户地址 } from "@/lib/enterprise/customer-v2";
+import { 规整地址, type 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 默认币种 } from "@/lib/currency";
 import type { 编辑项目改动, 交付项 } from "./db";
 import type { 画像改动 } from "./profile";

@@ -8,20 +8,20 @@
  * 提交时按「让这次变动生效的那位的上一级」算好裁定人（objection-core.ts 算裁定人）、通知他们。裁定、撤回属 B 段。
  * 转让发起的通知、记行出任何错只记日志，不往外抛（转让已经成了）。
  */
-import { 名字打码器 } from "./name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 有规矩 } from "@/lib/house-rules";
 import { 异议通知 } from "./objection-notify";
-import { 读组织 } from "./org";
-import { 客户显名, 显名列 } from "./customer-title";
-import { 公海名打码, 在公海的客户们 } from "./phone-mask";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import type { 同事待分配条 } from "./notice-sources";
 import { 合并异议类, 事of, 对象叫, 异议可提, 异议已撤销, 异议待裁定, 异议理由上限, 异议截止, 异议期天数, 算裁定人, type 裁定人结果 } from "./objection-core";
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 单已合并 } from "./merge-kinds";
+import { 单已合并 } from "@/lib/biz-core/merge-kinds";
 
 export type 异议入口们 = {
   /** 被换掉的客户负责人 → 他那几条客户异议行 */

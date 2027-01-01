@@ -15,7 +15,7 @@ import { 规整手机号 } from "@/lib/phone";
 import { 是占位号 } from "@/lib/placeholder-phone";
 import { 号码片段 } from "@/lib/search-keyword";
 import { 文字里号码打码 } from "@/lib/utils";
-import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 认归档档位 } from "@/lib/enterprise/archive-tier";
 import { 名键, 认金额 } from "@/lib/enterprise-import/clean";
 import { 模拟清洗 } from "@/lib/enterprise-import/ai-clean";
@@ -162,7 +162,7 @@ describe("只转数字的五处", () => {
     `);
   });
 
-  it("验号码（lib/enterprise/contact-format.ts）：手机号和旺旺 ID 两条路", () => {
+  it("验号码（lib/biz-core/contact-format.ts）：手机号和旺旺 ID 两条路", () => {
     const 号 = [...通用, "１３８００００１１１１", "＋８６　１３８００００１１１１", "００８６１３８００００１１１１", "＋１４１５５５５０１３２", "１３８－００００－１１１１", "１３８．００００．１１１１", "１３８００００１１１１ａ", "＇１３９００００１２３４"];
     expect(录(号, (v: string) => 验号码("手机号", v, { 放过占位: true }))).toMatchInlineSnapshot(`
       {

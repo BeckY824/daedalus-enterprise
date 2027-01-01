@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 设历史起算日期, 预估历史起算 } from "@/app/(app)/settings/org-actions";
 import { 历史起算key, 历史起算时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 
 let 老板: string, 销售: string, 管员: string, 甲: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };

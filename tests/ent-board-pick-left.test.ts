@@ -6,10 +6,10 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 建组织 } from "@/lib/project-core/org-core";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
-import { 看板的人 } from "@/lib/project/board-member";
-import { 算看谁 } from "@/lib/project/board-pick";
+import { 看板的人 } from "@/lib/biz-core/board-member";
+import { 算看谁 } from "@/lib/biz-core/board-pick";
 import { 看谁字 } from "@/app/(app)/overview/WhoPick";
 
 describe("团队里的停用同事（纯函数）", () => {

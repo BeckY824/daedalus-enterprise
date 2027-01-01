@@ -6,14 +6,14 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
+import { 回避豁免, 我回避的公海项目 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避 } from "@/lib/project-core/pool-owner";
-import { 创建人算市场成员 } from "./creator-market";
-import { 权限组织 } from "./org";
-import { 冷却起点 } from "./pool-cooldown";
-import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
+import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 冷却起点 } from "@/lib/biz-core/pool-cooldown";
+import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 冷却收起的沟通, 冷却内容不显示, 要判回避, 读沟通底, type 沟通底, type 沟通行 } from "./cooldown-talk-hide";
-import type { 谁 } from "./permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 别线公海客户们, 别线公海项目只给名, 别线沟通项目们, 别线内容不显示, 非别线公海客户条件 } from "./pool-line-view";
 
 export type 沟通档 = "照现状" | "本人正文" | "收起·回避" | "收起·别线";

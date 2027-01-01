@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { notify } from "./notify";
 import { 稳 } from "./notice-sources";
 import { 附言尾 } from "./reject-reason";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 看全部 } from "@/lib/team-scope";
 
 type 哪版 = { playbookId: string; 标题: string; 第几版: number; editorId: string | null; authorId: string | null };

@@ -4,8 +4,8 @@
  */
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能进设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能进设置 } from "@/lib/biz-core/permissions";
 import { 遥测目录, 遥测开着 } from "@/lib/telemetry/store";
 import { 整理夜扫, 整理报错, 整理通知, 读近期记录, 看窗口天数, type 夜扫概况, type 报错概况, type 通知概况 } from "@/lib/enterprise/health-board";
 

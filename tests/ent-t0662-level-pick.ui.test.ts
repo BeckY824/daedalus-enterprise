@@ -8,7 +8,7 @@ import { chromium, type Browser } from "playwright";
 
 const mocks = vi.hoisted(() => ({ 模型: true, 视图中: false, 助手: true }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => mocks.模型 }));
-vi.mock("@/lib/enterprise/view-as", () => ({ 视图中跳过: async () => mocks.视图中 }));
+vi.mock("@/lib/biz-core/view-as", () => ({ 视图中跳过: async () => mocks.视图中 }));
 vi.mock("@/lib/capability", () => ({ 能力: () => mocks.助手 }));
 vi.mock("@/lib/prisma", () => ({ prisma: { project: { findUnique: async () => ({ aiLevel: null }) } } }));
 const { 读放权选项 } = await import("@/lib/project/ai-level-pick");

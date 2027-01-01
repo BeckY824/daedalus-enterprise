@@ -11,10 +11,10 @@ import { 改项目画像 } from "@/lib/project/profile";
 
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 模型中: null as null | (() => Promise<void>) }));
 const 开关 = new Map<string, boolean>();
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 视图中跳过: async () => false }));
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 视图中跳过: async () => false }));
 vi.mock("@/lib/capability-store", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 读能力开关: (k: string) => 开关.get(k) }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async () => { await mocks.模型中?.(); return mocks.回; } }));
-vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
+vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 按必填推进详: async () => ({ 到: mocks.推到 }) }));
 vi.mock("@/app/(app)/projects/actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),

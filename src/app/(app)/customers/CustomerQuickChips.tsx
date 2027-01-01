@@ -2,9 +2,9 @@
 
 import QuickChips, { SaveChip } from "@/components/QuickChips";
 import { 归档档位们 } from "@/lib/enterprise/archive-tier";
-import { 级别选项 } from "@/lib/enterprise/customer-v2";
+import { 级别选项 } from "@/lib/biz-core/customer-v2";
 import type { 来源筛选组 } from "@/lib/enterprise/customer-source-filter";
-import { 三态筛选值们 } from "@/lib/enterprise/tri-state-label";
+import { 三态筛选值们 } from "@/lib/biz-core/tri-state-label";
 import { 写额外筛选, 解析额外筛选 } from "@/lib/extra-filters";
 import { 久未跟进顺带, 认选项, 都认, type 筛组 } from "@/lib/quick-chips";
 import { 阶段们 } from "@/lib/project-core/stage-dict";

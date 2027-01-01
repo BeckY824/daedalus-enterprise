@@ -13,7 +13,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 推通知们 } from "@/packs/push";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 市场进不了详情的 } from "./market-view-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 类别条件 } from "./notice-category";

@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 读处理页, 读可改类别 } from "./load";
 import { 同意删除, 拒绝删除, 撤回我的删除申请 } from "./actions";
-import DeleteRequestsView from "./DeleteRequestsView"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import DeleteRequestsView from "./DeleteRequestsView"; import { 名字打码页 } from "@/lib/biz-core/name-mask";
 
 export const dynamic = "force-dynamic";
 

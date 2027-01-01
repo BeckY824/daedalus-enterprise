@@ -4,7 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "../team-scope";
 import { 分段查 } from "../sql-chunk";
-import { 公海名打码, 公海文字打码, 联系方式脱敏, 在公海的客户们 } from "../enterprise/phone-mask";
+import { 公海名打码, 公海文字打码, 联系方式脱敏, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 
 type 行 = { entity: string; targetId: string };
 const 名字键 = new Set(["name", "title", "shortName"]);

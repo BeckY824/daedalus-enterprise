@@ -1,7 +1,7 @@
 /** 企业版导入：主渠道占位来源落成真渠道（从 apply.ts 搬出来，行为不变） */
 import type { Actor } from "../audit";
 import { 落到渠道 } from "../enterprise/channel-main";
-import { 是主渠道入口 } from "../enterprise/channel-main-core";
+import { 是主渠道入口 } from "@/lib/biz-core/channel-main-core";
 import type { 待写 } from "./types";
 import type { 标量 } from "./values";
 

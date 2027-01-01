@@ -14,10 +14,10 @@ import { 建组织, 填组织设置, 是系统管理员of, 能市场复核, type
 import {
   是系统管理员, 能进设置, 能改后台设置, 能真删, 能恢复, 能看全部, 能看项目, 能编辑项目, 能转让项目, 能删除, 能删一些, 能改客户, 能转让客户,
   转自己客户要申请, 业务线放行, type 权限项目,
-} from "@/lib/enterprise/permissions";
-import { 条线的线, 条线范围of } from "@/lib/enterprise/line-viewer";
-import { 能切换视图 } from "@/lib/enterprise/view-as";
-import { 能改设置, 设置项们 } from "@/lib/enterprise/edit-perm-table";
+} from "@/lib/biz-core/permissions";
+import { 条线的线, 条线范围of } from "@/lib/biz-core/line-viewer";
+import { 能切换视图 } from "@/lib/biz-core/view-as";
+import { 能改设置, 设置项们 } from "@/lib/biz-core/edit-perm-table";
 import { 公海操作限线 } from "@/lib/enterprise/pool-line-guard";
 
 type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null; active?: boolean };

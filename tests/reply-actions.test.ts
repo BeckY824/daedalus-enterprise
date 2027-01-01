@@ -20,7 +20,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => 台.user, requireUser: async () => 台.user }));
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => k === "suggest-reply" && 台.能力 }));
 vi.mock("@/lib/team-scope", async (原) => ({ ...(await 原<object>()), 只读身份中: async () => 台.只读 }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图外部拒: async () => (台.视图 ? { ok: false, error: "切换视图中" } : null) }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 视图外部拒: async () => (台.视图 ? { ok: false, error: "切换视图中" } : null) }));
 vi.mock("@/lib/project/amount-mask", async (原) => ({ ...(await 原<object>()), 金额遮角色: () => (台.金额遮 ? { 市场管理: true, 渠道运营: false } : null) }));
 vi.mock("@/packs/agent-ports", () => ({ 端口: { 取打法: async () => 台.打法 } }));
 vi.mock("@/lib/llm", async (原) => ({

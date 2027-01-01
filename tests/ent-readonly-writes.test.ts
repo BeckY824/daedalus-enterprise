@@ -35,11 +35,11 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 只看某人键 } from "@/lib/project-core/org-core";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 只看某人话 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 只看某人话 } from "@/lib/biz-core/permissions";
 import { dayjs } from "@/lib/utils";
 import { 记项目沟通, 加组员, 改项目, 能加组员 } from "@/lib/project/db";
 import { 能往项目记沟通, 可记沟通项目们, 核沟通项目 } from "@/lib/project/follow-needs-project";

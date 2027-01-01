@@ -25,7 +25,7 @@ import { Button, Checkbox, Modal, Input } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import ReasonChips, { 原因成句, 原因缺话, 原因选齐, type 原因设定 } from "@/components/ReasonChips";
 import ReasonWrite, { 填写缺话, type 填写设定 } from "@/components/ReasonWrite";
-import { 规整手填原因 } from "@/lib/enterprise/reason-text";
+import { 规整手填原因 } from "@/lib/biz-core/reason-text";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";

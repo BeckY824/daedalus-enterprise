@@ -23,7 +23,7 @@ vi.mock("@/lib/project-core/timeout", () => ({ 系统: { id: "sys" }, 回收原�
 vi.mock("@/lib/enterprise/digest-round", () => ({ 在一轮里: (做: () => unknown) => 做() }));
 vi.mock("@/lib/enterprise/soft-delete", () => ({ 每天清一次: 活("回收站清理", {}) }));
 vi.mock("@/lib/enterprise/due-notice", () => ({ 钟上到期提醒明细: 活("到期提醒", null) }));
-vi.mock("@/lib/enterprise/pool-rating-db", () => ({ 公海评级钟一遍: async () => {} }));
+vi.mock("@/lib/biz-core/pool-rating-db", () => ({ 公海评级钟一遍: async () => {} }));
 vi.mock("@/lib/enterprise/handover-expire", () => ({ 挂起移交作废: 活("移交作废") }));
 vi.mock("@/lib/enterprise/attach-approval", () => ({ 关闭未审完挂靠: 活("挂靠审批") }));
 vi.mock("@/lib/enterprise/tri-state-db", () => ({ 三态夜扫: 活("客户三态", null) }));

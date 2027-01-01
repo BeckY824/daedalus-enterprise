@@ -69,9 +69,9 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
@@ -80,8 +80,8 @@ import { 补建待补建, 不补建待补建 } from "@/app/(app)/projects/attach
 import {
   读待补建栏, 待补建栏链接, 不能处理待补建话, 不补建要原因话, 已被处理话, 补建成了话, 手选的人接不了话,
 } from "@/lib/enterprise/repeat-unbuilt";
-import { 读未建线索, 未建键, 进公海关原因 } from "@/lib/enterprise/unbuilt-record";
-import { 记换负责人 } from "@/lib/enterprise/owner-log-db";
+import { 读未建线索, 未建键, 进公海关原因 } from "@/lib/biz-core/unbuilt-record";
+import { 记换负责人 } from "@/lib/biz-core/owner-log-db";
 import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import type { Prisma } from "@/generated/prisma";
 

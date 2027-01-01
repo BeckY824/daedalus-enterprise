@@ -24,10 +24,10 @@ import { 记联系号码改动 } from "@/lib/enterprise/contact-change-log";
 import { 看全部, 只读话, 只读客户 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 不在了 } from "@/lib/not-there";
-import { 挂靠说明上限, 每人最多号码 } from "@/lib/enterprise/customer-v2";
+import { 挂靠说明上限, 每人最多号码 } from "@/lib/biz-core/customer-v2";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { 能改, 换主事务 } from "@/lib/enterprise/switch-primary";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 设默认号 } from "@/lib/enterprise/default-number";
 
 type 结果 = { ok: true } | { ok: false; error: string };

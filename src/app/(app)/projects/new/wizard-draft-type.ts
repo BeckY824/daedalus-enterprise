@@ -1,8 +1,8 @@
 /** 建档向导那份草稿的形状（ProjectWizard.tsx 照旧转出「稿」） */
-import type { 联系人三格 } from "@/lib/enterprise/contact-format";
-import type { 线 } from "@/lib/enterprise/lead-assign";
+import type { 联系人三格 } from "@/lib/biz-core/contact-format";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 import type { 判定稿 } from "@/lib/enterprise/market-judge-ui";
-import type { 客户地址 } from "@/lib/enterprise/customer-v2";
+import type { 客户地址 } from "@/lib/biz-core/customer-v2";
 import type { 向导客户地址 } from "./WizardCustomerAddress";
 import type { 老带值 } from "./wizard-t1214";
 

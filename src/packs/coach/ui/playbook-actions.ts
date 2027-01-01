@@ -4,7 +4,7 @@
  */
 import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 import { requireUser } from "@/lib/auth";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 写账号偏好 } from "@/lib/user-pref-db";
 import { 打法开着, 能写教练打法, 能写行业打法, 能审打法, 跟谁键 } from "@/packs/coach/lib/playbook-gate";
 import * as 库 from "@/packs/coach/lib/playbook-db";

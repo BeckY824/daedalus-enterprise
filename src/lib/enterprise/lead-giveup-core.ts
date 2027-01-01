@@ -2,7 +2,7 @@
  * 企业版主动放弃（豁免）（2026-11-20，32H）的纯规则：原因选项、原因怎么认、「新分配给我」怎么认。不碰库，界面也引。
  * 整套说明见 lead-giveup.ts 文件头。
  */
-import { 核手填原因, type 原因门槛 } from "./reason-text";
+import { 核手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
 import type { 客户去向 } from "./reply-overdue";
 import { hasVisibleText } from "@/lib/form-validation";
 

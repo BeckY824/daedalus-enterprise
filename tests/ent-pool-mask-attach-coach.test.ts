@@ -17,7 +17,7 @@ vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取 } from "@/app/api/attachments/[id]/route";

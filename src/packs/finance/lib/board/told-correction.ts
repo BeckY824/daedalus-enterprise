@@ -6,11 +6,11 @@ import { 查通知 } from "@/lib/pack-write/notice";
 import { 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包库 } from "@/lib/pack-db";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { notify, type 通知 } from "@/lib/enterprise/notify";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
-import { 打得开的 } from "@/lib/project/finance-board/visible";
+import { 打得开的 } from "@/lib/biz-core/visible";
 
 const prisma = 包库("财务");
 

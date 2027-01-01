@@ -95,9 +95,9 @@ async function 核对(): Promise<{ 过: boolean; 话: string }[]> {
   try {
     const { 接上能力授权 } = await import("@/lib/capability-license");
     const { 看现状 } = await import("./ent-money-switches-core");
-    const { 读组织于 } = await import("@/lib/enterprise/org");
+    const { 读组织于 } = await import("@/lib/biz-core/org");
     const { 开票列表财务, 板块开着时在名单 } = await import("@/lib/project-core/finance-board/people");
-    const { 能看全部, 兼读全部, 只看的人 } = await import("@/lib/enterprise/permissions");
+    const { 能看全部, 兼读全部, 只看的人 } = await import("@/lib/biz-core/permissions");
     await 接上能力授权();
     const s = await 看现状();
     const org = await 读组织于(prisma);
@@ -181,7 +181,7 @@ function 起点() {
 }
 
 /**
- * 岗位账号（同 lib/enterprise/finance-people-fill.ts）：在财务 / 生产 / 发运名单里或从名单里拿掉过、在职、没有业务角色。
+ * 岗位账号（同 lib/biz-core/finance-people-fill.ts）：在财务 / 生产 / 发运名单里或从名单里拿掉过、在职、没有业务角色。
  * 财务名单没设过 = 写死的两位（lib/project-core/finance-board/people.ts）。板块一关，应用就不认这类账号，他们会当普通账号进全站
  */
 function 岗位账号数() {

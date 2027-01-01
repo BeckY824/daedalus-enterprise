@@ -1,7 +1,7 @@
 /** 客户页待办、计划这一块给页面的数据（从 page.tsx 挪出来） */
 import { 联系人负责人 } from "@/lib/enterprise/contact-holder";
 import { 项目字们 } from "@/lib/enterprise/todo-project";
-import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { scheduleValue } from "@/lib/schedule-date";
 

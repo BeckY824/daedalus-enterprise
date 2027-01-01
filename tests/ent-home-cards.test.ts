@@ -32,7 +32,7 @@ import { 存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { dayjs } from "@/lib/utils";
 import { setSetting } from "@/lib/settings";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 订单落段, 项目订单落段 } from "@/lib/project-core/sign-date";
 
 const 开超时 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: {} } };

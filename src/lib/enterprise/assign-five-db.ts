@@ -3,9 +3,9 @@
  * 旧三值 → 对应五值；都不是 → ok: false，调用方别写、留现值并告诉人。归一规则在 assign-five.ts 归一分配方式，这里只负责把名字读齐
  */
 import type { Prisma } from "@/generated/prisma";
-import { 五种分配方式, 分配方式曾用类, 归一分配方式, 是五值, 曾用名归哪项 } from "./assign-five";
-import { 旧分配方式转五值 } from "./dict-kinds";
-import { 分配方式五值名 } from "./dict";
+import { 五种分配方式, 分配方式曾用类, 归一分配方式, 是五值, 曾用名归哪项 } from "@/lib/biz-core/assign-five";
+import { 旧分配方式转五值 } from "@/lib/biz-core/dict-kinds";
+import { 分配方式五值名 } from "@/lib/biz-core/dict";
 
 export async function 归一分配落库(v: string | null | undefined, db: Pick<Prisma.TransactionClient, "entDictItem">): Promise<{ ok: true; 值: string | null } | { ok: false }> {
   const t = (v ?? "").trim();

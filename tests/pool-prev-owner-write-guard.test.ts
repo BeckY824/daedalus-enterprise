@@ -34,7 +34,7 @@ const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = 
   "src/lib/project/db.ts": { 总: 5 },
   "src/lib/project/offboard-move.ts": { 总: 1 },
   "src/lib/enterprise-import/project-target.ts": { 总: 3, 无主留痕: 3 }, // 定义 1 + 调用 2
-  "src/lib/enterprise/owner-log-db.ts": { 总: 6 },
+  "src/lib/biz-core/owner-log-db.ts": { 总: 6 },
   "src/lib/enterprise/pool-owner-backfill.ts": { 总: 1 },
   "src/lib/enterprise/pool-link.ts": { 总: 2 },
   "src/lib/enterprise/owner-fix-e1157.ts": { 总: 1 },
@@ -65,7 +65,7 @@ const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数
     放回人: /await 记放回人\(/g, 放回人次数: 2,
   },
   // 记换负责人 里 kind 是变量，pool-release 时调 记客户放回人（一处）；kind: "pool-release" 的 4 处都是读（where）
-  "src/lib/enterprise/owner-log-db.ts": {
+  "src/lib/biz-core/owner-log-db.ts": {
     形态: [
       { re: /customerOwnerLog\.create(Many)?\(/g, n: 1 },
       { re: /kind === "pool-release"\) \{\s*await 记客户放回人\(/g, n: 1, 对应: true },
@@ -115,12 +115,12 @@ const 读 = new Set([
   "src/lib/agent/query.ts",
   "src/packs/channels/lib/channel-dash-db.ts",
   "src/packs/channels/lib/channel-dash.ts",
-  "src/lib/enterprise/coach-scope-closed.ts", // 教练范围：只读结束后第一条转让 / pool-release 留痕的原负责人，不写
+  "src/lib/biz-core/coach-scope-closed.ts", // 教练范围：只读结束后第一条转让 / pool-release 留痕的原负责人，不写
   "src/lib/enterprise/cust-status-undo.ts",
   "src/lib/enterprise/delete-request.ts", // 删除申请失效判定：只读最近一条 pool-release 的操作人（系统收回的保留），不写（T-1025）
-  "src/lib/enterprise/line-viewer.ts",
+  "src/lib/biz-core/line-viewer.ts",
   "src/lib/enterprise/cross-line-confirm.ts", // 跨线确认：只读 pool-release 的原负责人判公海对象算哪条线，不写（T-1752）
-  "src/lib/enterprise/merge-moved-logs.ts",
+  "src/lib/biz-core/merge-moved-logs.ts",
   "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/pool-prev-owner-backfill.ts", // 回填脚本的逻辑：读最近一条 pool-release 回填，只写列、不写留痕
   "src/lib/enterprise/restore-count.ts", // 撤销公海重建入池时刻：只读最近一条 pool-release，不写（T-0875）
@@ -131,23 +131,23 @@ const 读 = new Set([
   "src/lib/project-core/pool-rules.ts",
   "src/lib/enterprise/pool-undo.ts",
   "src/lib/enterprise/restore-inactive-owner.ts",
-  "src/lib/enterprise/return-cooldown-db.ts", // 只读留痕推「被收回人名单」（E-926 二），不写
+  "src/lib/biz-core/return-cooldown-db.ts", // 只读留痕推「被收回人名单」（E-926 二），不写
   "src/lib/enterprise/owner-same-line-pick.ts", // 1212A-70c：只读 pool-release 的原负责人判公海对象算哪条线，不写
   "src/lib/enterprise/own-project-follow.ts", // 记沟通时项目已转走 / 进公海：只读流转痕认「以前是我负责的」，不写（T-1562）
   "src/lib/enterprise/owner-same-line.ts", // 1212A-70：只读 pool-release 的原负责人判公海客户 / 项目算哪条线，不写
-  "src/lib/enterprise/return-cooldown.ts", // 纯函数：留痕行转收回事件，不写
+  "src/lib/biz-core/return-cooldown.ts", // 纯函数：留痕行转收回事件，不写
   "src/lib/enterprise/tri-state-db.ts",
-  "src/lib/enterprise/tri-state-label.ts",
-  "src/lib/enterprise/unbuilt-record.ts",
+  "src/lib/biz-core/tri-state-label.ts",
+  "src/lib/biz-core/unbuilt-record.ts",
   "src/lib/enterprise/unified-pool-db.ts",
   "src/lib/enterprise/unified-pool-sql.ts", // 别线切分 SQL 只读 pool-release 判线（1212A-64），不写
   "src/lib/enterprise/unified-pool.ts",
   "src/lib/offboard-db.ts",
   "src/lib/owner-log.ts",
-  "src/lib/project/carry-tasks.ts",
+  "src/lib/biz-core/carry-tasks.ts",
   "src/lib/project/import-history-db.ts", // 只读最近一条 pool-release 标「导入未沟通放回」，不写
   "src/lib/project/node-log-text.ts",
-  "src/lib/project/pool-owner.ts",
+  "src/lib/biz-core/pool-owner.ts",
   "src/lib/project-core/pool-owner.ts",
   "src/packs/board/lib/review-card.ts", // 只读节点日志里的 pool-release 翻成「放回公海」文字，不写
   "src/lib/project-core/recycle-count.ts",
@@ -209,10 +209,10 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
 
   it("公共函数里的列写法没被改掉：记转让 / 记换负责人 都调了 记放回人 / 记客户放回人，写的是 poolPrevOwnerId", () => {
     expect(源("src/lib/project/db.ts")).toMatch(/data: \{ poolPrevOwnerId: 人 \}/);
-    expect(源("src/lib/enterprise/owner-log-db.ts")).toMatch(/data: \{ poolPrevOwnerId: 人 \}/);
+    expect(源("src/lib/biz-core/owner-log-db.ts")).toMatch(/data: \{ poolPrevOwnerId: 人 \}/);
     expect(源("src/lib/project/db.ts")).toMatch(/限定层回避条件会挡住刚进公海的行/);
     expect(源("src/lib/project/db.ts")).not.toMatch(/退回按留痕/);
-    expect(源("src/lib/enterprise/owner-log-db.ts")).toMatch(/不再过上限退回按留痕/);
+    expect(源("src/lib/biz-core/owner-log-db.ts")).toMatch(/不再过上限退回按留痕/);
     const 离职 = 源("src/lib/offboard-db.ts");
     expect(离职).toMatch(/有意保留/);
     expect(离职).toMatch(/不是回避读取/);

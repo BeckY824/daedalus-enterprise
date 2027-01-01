@@ -1,5 +1,5 @@
 /**
- * 企业版节点必填按客户「项目阶段字段配置矩阵」（11-01，lib/project/required.ts 建议必填 + db.ts 读必填数据）真库闭环：
+ * 企业版节点必填按客户「项目阶段字段配置矩阵」（11-01，lib/biz-core/required.ts 建议必填 + db.ts 读必填数据）真库闭环：
  *   - 设置页「用建议清单」那一套（对到企业版节点名）存进组织规则，缺一样不推、补齐自动推、下一个也齐了接着推
  *   - 沟通三项：同一条沟通上发起主体、内容、方式都有才算；删了的沟通不算
  *   - 线索验证结果：判有效线索且没在等才算；等销售认领不算
@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改节点, 改项目, 读必填数据 } from "@/lib/project/db";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
-import { 建议必填, 还差 } from "@/lib/project/required";
+import { 建议必填, 还差 } from "@/lib/biz-core/required";
 import { 企业版字典, 本套节点名 } from "@/lib/project-core/stage-dict";
 import { 改节点问题 } from "@/lib/project-core/nodes";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

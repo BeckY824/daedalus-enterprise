@@ -17,7 +17,7 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 分片 } from "@/lib/sql-chunk";
-import { 去掉合并挪来的 } from "./merge-moved-logs";
+import { 去掉合并挪来的 } from "@/lib/biz-core/merge-moved-logs";
 import { 不挂占位应写, 去掉导入写的 } from "./pool-prev-owner-backfill";
 
 export type 对拍不一致 = { userId: string; 实体: "项目" | "客户"; 旧多出: string[]; 新多出: string[] };
@@ -126,7 +126,7 @@ export async function 新回避集合(db: PrismaClient, id: string): Promise<{ �
   return { 项目: new Set(项目.map((r) => r.id)), 客户: new Set(客户.map((r) => r.id)) };
 }
 
-export { 为空或不是我, type 不是我写法 } from "@/lib/enterprise/pool-prev-owner-where";
+export { 为空或不是我, type 不是我写法 } from "@/lib/biz-core/pool-prev-owner-where";
 
 /**
  * 互补核对（E-417 包 2 起真核到 team-scope 的回避条件）：以这个人的身份走带限定的客户端（限定层，team-scope 加上限定 / 回避客户条件 / 回避项目条件），
@@ -146,7 +146,7 @@ export async function 互补成立(db: PrismaClient, id: string, 限定端: Pris
     db.project.count({ where: { AND: [项目在, 回避项目条件] } }),
     新回避集合(db, id),
   ]);
-  const { 以谁的身份 } = await import("@/lib/enterprise/visibility");
+  const { 以谁的身份 } = await import("@/lib/biz-core/visibility");
   const [看p, 看c] = await 以谁的身份(id, () => Promise.all([限定端.project.count({ where: 项目在 }), 限定端.customer.count({ where: 客户在 })]));
   const 对 = (看: number, 总: number, 回避: number) => 看 === 总 - 回避 || 看 === 总;
   return 对(看p, 总p, 回避p) && 对(看c, 总c, 新.客户.size);

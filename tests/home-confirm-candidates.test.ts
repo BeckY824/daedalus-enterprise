@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", async (原) => ({
 vi.mock("@/lib/business", async (原) => ({ ...(await 原<object>()), getBusiness: async () => ({ customer: "客户", fields: { school: "学校", grade: "年级", major: "专业" }, grades: [] }) }));
 
 import { 名字很像, 像的客户们 } from "@/lib/enterprise/customer-lookalike";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 补内贸线 } from "./helpers/seed-line";
 import { 取候选客户们, 取换人现值 } from "@/actions/candidates";

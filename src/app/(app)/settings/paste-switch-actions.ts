@@ -12,8 +12,8 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 读库能力开关, 写能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 粘贴开关们, 粘贴开关值of, type 粘贴开关键 } from "@/lib/enterprise/paste-switches";
 

@@ -13,9 +13,9 @@ import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { 写外贸档案 } from "@/lib/customer-extra-db";
 import { 外贸导入字段 } from "@/lib/import/fields";
 import { 导入后补过 } from "@/lib/import/undo-attached";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
 
 /** ImportRow.kind：撞号记的那条备注，before 里存 followUpId，撤销时删掉 */

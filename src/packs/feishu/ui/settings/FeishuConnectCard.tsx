@@ -7,7 +7,7 @@ import { useSettingsNote } from "@/app/(app)/settings/InlineNote";
 import { 测试飞书连接动作, 飞书表概况, 设飞书表 } from "@/app/(app)/settings/org-actions";
 import type { 主表槽, 测试结果, 数据表 } from "@/packs/feishu/lib/feishu-connect";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";

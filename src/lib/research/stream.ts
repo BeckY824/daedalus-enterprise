@@ -9,7 +9,7 @@ import { recordAiUse } from "../ai-usage";
 import { chatMessagesJSON, chatTools } from "../llm";
 import { prisma } from "../prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 字段权限of } from "../enterprise/field-perm";
+import { 字段权限of } from "@/lib/biz-core/field-perm";
 import { 主联系人号码选, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 选通道 } from "./channel";
 import { 老客户清单 } from "./similar";

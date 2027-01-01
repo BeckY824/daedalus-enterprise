@@ -57,7 +57,7 @@ export function 能管渠道(org: 组织, 我: { id: string; role: string }): bo
 }
 export const 不能管渠道 = "只有系统管理员、市场管理能新建、编辑、停用、删除渠道，别的角色只能看";
 
-export { 项目算哪个渠道, 全称上限, 全称分隔, 拼全称, 拆来源 } from "@/lib/enterprise/channel-name";
+export { 项目算哪个渠道, 全称上限, 全称分隔, 拼全称, 拆来源 } from "@/lib/biz-core/channel-name";
 
 /**
  * 产出比的平均值 / 最高值 / 最低值三列（10-29 P16 打开）：摆在「投入产出比」后面，抽屉统计里也有。

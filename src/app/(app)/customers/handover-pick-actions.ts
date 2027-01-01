@@ -10,7 +10,7 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 待确认, 读ids, 能撤回别人的交接, 是分线行, 分线记 } from "@/lib/enterprise/handover-db";
 import { 交接范围对象 } from "@/lib/enterprise/owner-same-line";
 import { 能交接 } from "@/lib/enterprise/offboard-handover";

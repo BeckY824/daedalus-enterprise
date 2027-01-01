@@ -5,17 +5,17 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 企业字典, 改字典项, 分配方式五值名, 页面分配方式五值 } from "@/lib/enterprise/dict";
-import { 曾用名占用话 } from "@/lib/enterprise/assign-rename";
+import { 企业字典, 改字典项, 分配方式五值名, 页面分配方式五值 } from "@/lib/biz-core/dict";
+import { 曾用名占用话 } from "@/lib/biz-core/assign-rename";
 import { 归一分配落库 } from "@/lib/enterprise/assign-five-db";
-import { 曾用名id, 曾用名归哪项 } from "@/lib/enterprise/assign-five";
+import { 曾用名id, 曾用名归哪项 } from "@/lib/biz-core/assign-five";
 import { 读锁定名表, 锁定名表认法, 锁定类 } from "@/lib/enterprise/assign-derive";
 import { 重算客户分配 } from "@/lib/enterprise/assign-write";
 import { 还公海捞取前的客户分配 } from "@/lib/enterprise/customer-assign-way";
 import { 暂不分配叫法们, 还成暂不分配 } from "@/lib/enterprise/market-transfer";
 import { 暂不分配项目of } from "@/lib/enterprise/cust-auto-assign";
 import { 项目线是推的 } from "@/lib/enterprise/owner-same-line";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 let 老板: { id: string; role: string };
 const 改名 = (i: number, name: string) => 改字典项(老板, `dict-assign-${i}`, { name });

@@ -5,18 +5,18 @@
  */
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 } from "@/lib/pack-read";
-import { 到卡, 付款阶段落点 } from "@/lib/project/proof-card";
+import { 到卡, 付款阶段落点 } from "@/lib/biz-core/proof-card";
 import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { 查完再写 } from "@/lib/check-then-write";
 import type { Prisma } from "@/generated/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 财务收件人们 } from "@/packs/finance/lib/board/recipients";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 是工作日, 下一天, 北京日 } from "@/lib/enterprise/cn-workday";
+import { 是工作日, 下一天, 北京日 } from "@/lib/biz-core/cn-workday";
 import { 是首款节点 } from "@/packs/finance/lib/finance-required";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 按身份写, 按单办, 看不到项目话, 公海话 } from "@/packs/finance/lib/board/write";

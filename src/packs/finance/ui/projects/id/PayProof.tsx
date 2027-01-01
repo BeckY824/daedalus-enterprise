@@ -5,13 +5,13 @@
  * 传凭证、看凭证、删凭证；「财务确认」「撤销确认（原因必填）」；已确认的写确认人和时刻，并锁住（不能删回款、不能改汇率、不能再传 / 删凭证）。
  * 凭证没开 / 看不到金额的人：服务端不给 p.凭证卡，父级不渲染这一块，回款卡和以前一字不差。按钮只认服务端旗（能传 / 能确认 / 能撤销），只能看的人不摆按钮。
  */
-import type { 原因门槛 } from "@/lib/enterprise/reason-text";
+import type { 原因门槛 } from "@/lib/biz-core/reason-text";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Modal, Radio } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { fmtDateTime } from "@/lib/utils";
-import { 回款凭证按钮, 没凭证字, 确认字, type 回款凭证数据 } from "@/lib/project/proof-card";
+import { 回款凭证按钮, 没凭证字, 确认字, type 回款凭证数据 } from "@/lib/biz-core/proof-card";
 import { 撤销确认原因选项 } from "@/lib/project-core/proof-card";
 import { 没凭证要选话, 外币没汇率不能确认话 } from "@/lib/project-core/proof-rules";
 import { ProofFiles } from "@/packs/finance/ui/projects/id/ProofFiles";

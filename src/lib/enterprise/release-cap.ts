@@ -15,11 +15,11 @@ import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { beijingDay } from "@/lib/business-clock";
 import { 直属上级of, 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
-import { 是系统管理员, 能放回客户公海, 能放回公海, type 谁 } from "./permissions";
-import { 条线范围of } from "./line-viewer";
+import { 是系统管理员, 能放回客户公海, 能放回公海, type 谁 } from "@/lib/biz-core/permissions";
+import { 条线范围of } from "@/lib/biz-core/line-viewer";
 import { notify } from "./notify";
 import { 线索清单, 同批待审批 } from "./notice-named";
-import { 权限组织 } from "./org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { getSetting } from "@/lib/settings";
 import { 申请带的判断, 认退回判断 } from "./return-judge-core";
 import { 归谁of, type 归谁 } from "./release-cap-words";
@@ -28,7 +28,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 放回办结 } from "@/lib/enterprise/notice-settle";
 import { 附言尾 } from "./reject-reason";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 
 /** 每人每日放回上限：0 = 不限（E-984 取代 E-612 的 20 条；放回不再挂审批，仍照常记 EntReleaseCap 台账供查「谁哪天退回几条」，E-990）。改成正数 = 恢复限额 */
 export const 每日上限设置键 = "ent.releaseCapPerDay";
@@ -186,7 +186,7 @@ export async function 待我批的放回(me: 谁, org: 组织): Promise<待批�
   if (!能.length) return [];
   const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(能.map((r) => r.userId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const { 看全部 } = await import("@/lib/team-scope");
-  const { 客户显名 } = await import("./customer-title");
+  const { 客户显名 } = await import("@/lib/biz-core/customer-title");
   const 客户们 = await 看全部(() => prisma.customer.findMany({
     where: { id: { in: 能.filter((r) => r.kind === "customer").map((r) => r.targetId) } }, select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true },
   }));

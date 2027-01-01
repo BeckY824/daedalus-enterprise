@@ -8,7 +8,7 @@ import { 分段写, 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { 是默认号, 默认号种类 } from "./default-number";
 import { 同号, 号记给谁, 已经有, 档案号格, 格成行, 算行, type 号留 } from "./merge-keep-numbers";
-import { 单已合并, 单已撤回, 客户单, 联系人单 } from "./merge-kinds";
+import { 单已合并, 单已撤回, 客户单, 联系人单 } from "@/lib/biz-core/merge-kinds";
 
 type Tx = Prisma.TransactionClient;
 const 三格名 = ["phone", "email", "wechat"] as const;

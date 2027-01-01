@@ -16,8 +16,8 @@ vi.mock("@/lib/enterprise/handover-db", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 取离职交接数 } from "@/app/(app)/customers/pick-actions";
 
 let 主管: string, 离职: string, 在职: string, 外人: string;

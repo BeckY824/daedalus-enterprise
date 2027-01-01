@@ -22,15 +22,15 @@ import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 原负责人不能领回提示 } from "@/lib/project-core/pool-rules";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 放进公海, 领取, 撤销公海 } from "@/app/(app)/customers/pool-actions";
-import { 公海客户原负责人是, 历史负责人of, 我放出去的公海客户 } from "@/lib/enterprise/owner-log-db";
+import { 公海客户原负责人是, 历史负责人of, 我放出去的公海客户 } from "@/lib/biz-core/owner-log-db";
 import { 算回填计划 } from "@/lib/enterprise/pool-prev-owner-backfill";
 import { 历史负责人们 } from "@/lib/owner-log";
 

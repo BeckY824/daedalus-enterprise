@@ -5,7 +5,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 取全部客户ids, assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 补内贸线 } from "./helpers/seed-line";
 
 /*

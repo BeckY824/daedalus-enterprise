@@ -11,7 +11,7 @@
 import { prisma } from "../prisma";
 import { 看全部 } from "../team-scope";
 import { 分段查 } from "../sql-chunk";
-import { type 组织 } from "@/lib/enterprise/org";
+import { type 组织 } from "@/lib/biz-core/org";
 import { 市场复核人们, 是系统管理员of, 直属上级of, 离职直属上级 } from "@/lib/project-core/org-core";
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
 import { 不执行, 首条提醒到期, 首条步后, 超时提醒到期 } from "@/lib/enterprise/reply-overdue";
@@ -21,7 +21,7 @@ import { 系统 } from "@/lib/project-core/timeout";
 import { MQL合格去 } from "./mql";
 import { 改节点, 有效沟通差of } from "./db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import { 缺有效沟通还差 } from "./stage-gates";
+import { 缺有效沟通还差 } from "@/lib/biz-core/stage-gates";
 import { 步叫法 } from "@/lib/project-core/lead-verify-words"; import { 清空 } from "@/lib/project-core/lead-verify-reopen";
 import {
   读当前, 在验证, 判过了, 快照, 抢这一步, 写状态, 判死, 核无效原因, 字, 说明上限, 创建人是销售, 无效交给, 看不到,

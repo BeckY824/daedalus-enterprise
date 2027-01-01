@@ -8,7 +8,7 @@ import { statusLabel, 外贸精简, 签约叫 } from "@/lib/business-config";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
 import { 跟进方式名 } from "@/lib/follow-method";
 import type { 外贸档案 } from "@/lib/customer-extra";
-import { 拆主子 } from "@/lib/enterprise/channel-main-core";
+import { 拆主子 } from "@/lib/biz-core/channel-main-core";
 import { 触点显示名 } from "@/lib/enterprise/customer-source-filter";
 import { 客户编号文字 } from "@/lib/customer-no";
 

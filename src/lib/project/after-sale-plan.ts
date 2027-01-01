@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { parseScheduleDate } from "@/lib/schedule-date";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import type { SessionUser } from "@/lib/auth";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { 核售后回访 } from "./follow-needs-project";

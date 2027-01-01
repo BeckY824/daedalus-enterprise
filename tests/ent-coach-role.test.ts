@@ -27,20 +27,20 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 读市场身份 } from "@/lib/enterprise/market-view-db";
 import {
   能看全部, 能看项目, 能进设置, 只读角色, 是教练, 只读话of, 只读角色话, 教练只读话, 能当负责人, 不能当负责人话, 能新建和领取, 能领公海,
   能编辑项目, 能转让项目, 能删除, 能改客户, 是管理层, 是系统管理员,
-} from "@/lib/enterprise/permissions";
-import { 按线的线 } from "@/lib/enterprise/line-viewer";
-import { 能切换视图 } from "@/lib/enterprise/view-as";
+} from "@/lib/biz-core/permissions";
+import { 按线的线 } from "@/lib/biz-core/line-viewer";
+import { 能切换视图 } from "@/lib/biz-core/view-as";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
-import { 字段权限of, 字段权限key } from "@/lib/enterprise/field-perm";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 字段权限of, 字段权限key } from "@/lib/biz-core/field-perm";
+import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 对照能给的角色 } from "@/lib/enterprise/org-sync";
 import { 设置范围of, 我能做什么 } from "@/lib/enterprise/settings-scope";
 import { 角色组合问题, 角色名, 默认范围, 是只读角色们 } from "@/lib/role-policy";

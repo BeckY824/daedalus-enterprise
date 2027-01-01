@@ -5,8 +5,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 公海文字打码 } from "./phone-mask";
-import { 名字打码器, 备注打码 } from "./name-mask";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打码器, 备注打码 } from "@/lib/biz-core/name-mask";
 
 export type 备注撞了 = { ok: false; error: string; 现: string | null };
 

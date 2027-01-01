@@ -12,12 +12,12 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读名单项目, 项目上限 } from "@/lib/project/list";
 import { 字典of } from "@/lib/project-core/stage-dict";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 
 type 人 = { id: string; role: string };
 let 销管: 人, 下属: 人, 链外: 人, 市场部销售: 人, 同事: 人;

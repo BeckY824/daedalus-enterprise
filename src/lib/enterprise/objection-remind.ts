@@ -18,10 +18,10 @@ import { 过了早间提醒时刻 } from "./morning-notice-time";
 import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";
 import { 异议通知 } from "./objection-notify";
-import { 读组织 } from "./org";
-import { 系统管理员们 } from "./tri-state-people";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 重算裁定人们 } from "./objection";
-import { 是工作日, 北京日, 下一天, 刷新公司自定日 } from "./cn-workday";
+import { 是工作日, 北京日, 下一天, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 异议待裁定, 异议待手工退回, 对象叫, 异议叫, 合并异议类 } from "./objection-core";
 
 /** 待裁定每满几个工作日提醒一次 */

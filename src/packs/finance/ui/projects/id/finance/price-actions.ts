@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
 import { 读建议价, 存建议价, 存比价汇率, type 汇率改 } from "@/packs/finance/lib/board/price-db";
 import { 读请财务填, 请财务填 } from "@/packs/finance/lib/board/price-ask";
-import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 视图外部拒 } from "@/lib/biz-core/view-as";
 import { 没发出去话 } from "@/lib/project/finance-board/price-words";
 import { 看不到项目话 } from "@/packs/finance/lib/board/write";
 import { 包没装 } from "@/lib/packs-off";

@@ -3,7 +3,7 @@ import { 查一条通知 } from "@/lib/pack-write/notice";
 import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 项目列 } from "@/packs/finance/lib/board/shipment-write";
 import { 收件, 给负责人 } from "@/packs/finance/lib/board/shipment-notify";

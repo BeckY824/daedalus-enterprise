@@ -9,7 +9,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 本月已分 } from "@/lib/enterprise/lead-assign";
+import { 本月已分 } from "@/lib/biz-core/lead-assign";
 
 const 脚本 = path.resolve(__dirname, "../scripts/backfill-direct-assign-202611.cjs");
 const 库 = String(process.env.DATABASE_URL).replace(/^file:/, "");

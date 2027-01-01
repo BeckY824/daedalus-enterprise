@@ -36,17 +36,17 @@ import { saveFollowUp, 沟通可选项目, type FollowUpInput } from "@/app/(app
 import { 记项目沟通, 改节点, 客户在公海不能改回话, 项目回收日, 算超时要的, 补回收起点留痕, 回收认的最近跟进, 回收认的最近跟进们, 公海超时收回明细 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 将回收提醒 } from "@/lib/project-core/timeout";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 客户页沟通两样, 客户沟通汇总, 客户沟通汇总一条, 客户跟进可见条件, 汇总的项目, 汇总每页 } from "@/lib/enterprise/customer-follow-feed";
 import { readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 认父记录 } from "@/app/api/attachments/access";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 看全部 } from "@/lib/team-scope";
 import { 不能改客户事项话 } from "@/lib/enterprise/follow-perm";
 import {

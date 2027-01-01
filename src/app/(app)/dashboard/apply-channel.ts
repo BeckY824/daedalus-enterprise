@@ -2,7 +2,7 @@
 import { 录入渠道们, 认打码渠道 } from "@/lib/enterprise/channel-main";
 import { 认渠道, 候选说明 } from "@/lib/enterprise/channel-match";
 import { 认渠道触点 } from "@/lib/enterprise/touchpoint";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 有打码样子 } from "@/lib/name-restore";
 
 export async function 认卡上渠道(source: string, meId: string) {

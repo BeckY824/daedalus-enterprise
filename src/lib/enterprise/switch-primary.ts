@@ -7,7 +7,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import type { requireUser } from "@/lib/auth";
 import { 同事的客户, 只读话 } from "@/lib/team-scope";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
-import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 客户显名, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 
 /** 能不能在这位客户身上挂 / 解联系人：看得到、不是只读的同事客户 / 虚线下属客户，且过 客户事项挡（能改这位客户） */
 export async function 能改(me: Awaited<ReturnType<typeof requireUser>>, id: string): Promise<{ ok: true; name: string; 日志名: string } | { ok: false; error: string }> {

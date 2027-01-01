@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 公海前负责人, 公海前负责人们 } from "@/lib/enterprise/owner-log-db";
+import { 公海前负责人, 公海前负责人们 } from "@/lib/biz-core/owner-log-db";
 
 /*
   公海前负责人们（批量版）对拍逐位版 公海前负责人：1100 位客户，过 999 个参数也要分段，结果逐位相等。

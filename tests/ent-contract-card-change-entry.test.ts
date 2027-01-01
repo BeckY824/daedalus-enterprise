@@ -8,11 +8,11 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键, 权限组织 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 读财务挂载, type 卡上下文 } from "@/packs/finance/ui/projects/id/finance/load";
 import { 合同卡数据of } from "@/lib/project/contract-card-db";
 import { 改合同Action } from "@/app/(app)/projects/[id]/contract-actions";

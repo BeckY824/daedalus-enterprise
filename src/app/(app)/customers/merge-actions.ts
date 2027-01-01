@@ -12,20 +12,20 @@
  *   - 搜要并的那家：系统管理员不限；别人搜看得到、不在公海的（同事负责的标要申请），看不到的同事客户只按完整号码精确命中（第二批 2b-3；E-277 f2：免得变成全公司查号）
  * 首页 AI 不给这些动作（合并是结构性改动，要人在预览里核对、勾选）：lib/ai 不引这个文件。
  */
-import { 名字打过码 } from "@/lib/enterprise/name-mask"; import { 合并单打过码, 合并预览打过码, 申请预览打过码 } from "@/lib/enterprise/merge-mask"; import { 分段查 } from "@/lib/sql-chunk";
+import { 名字打过码 } from "@/lib/biz-core/name-mask"; import { 合并单打过码, 合并预览打过码, 申请预览打过码 } from "@/lib/enterprise/merge-mask"; import { 分段查 } from "@/lib/sql-chunk";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 是兼管理员, 是系统管理员, 只读角色, 只看的人 } from "@/lib/enterprise/permissions";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 是兼管理员, 是系统管理员, 只读角色, 只看的人 } from "@/lib/biz-core/permissions";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "@/lib/enterprise/handover-db";
 import { 客户关键词条件, 搜索词 } from "@/lib/search-keyword";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 别线公海只读, 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 给明细的项目 } from "./[id]/history-pool-line";
 import { 客户编号文字 } from "@/lib/customer-no";
@@ -33,7 +33,7 @@ import {
   合并预览, 执行合并, 撤回合并, 合成联系人, 撤回期限天数, 客户单, 联系人单, 读没还原,
   type 合并预览结果, type 合并完, type 没还原, type 同一个人, type 撤回完,
 } from "@/lib/enterprise/customer-merge";
-import { 项目单 } from "@/lib/enterprise/project-merge-guard";
+import { 项目单 } from "@/lib/biz-core/project-merge-guard";
 import { 项目换客户预览, 项目换客户, 撤销换客户 as 撤销换客户库, type 换客户预览结果, type 换完 } from "@/lib/enterprise/project-move-customer";
 import {
   项目合并预览, 执行项目合并, 撤回项目合并, 能并进的项目, 项目的合并单,
@@ -47,11 +47,11 @@ import {
   发起跨负责人并, 跨并预览, 处理跨并申请, 撤回跨并申请, 作废跨并申请, 作废原因超话, 算确认人, 是确认人of, 跨并状态, type 确认人层级,
 } from "@/lib/enterprise/project-merge-request";
 import { 跨并通知 } from "@/lib/enterprise/project-merge-request-notice";
-import { 通知里的客户名 } from "@/lib/enterprise/notice-mask";
+import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 两家在我清单成对 } from "@/lib/enterprise/dupe-groups";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import { 拒绝原因上限, 合并申请页 } from "@/lib/enterprise/merge-request-words";
-import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 

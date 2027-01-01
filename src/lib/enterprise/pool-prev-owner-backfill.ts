@@ -12,7 +12,7 @@
  * 可以重复跑：值已经相同的跳过。
  */
 import type { PrismaClient } from "@/generated/prisma";
-import { 去掉合并挪来的 } from "./merge-moved-logs";
+import { 去掉合并挪来的 } from "@/lib/biz-core/merge-moved-logs";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 分片 } from "@/lib/sql-chunk";
 

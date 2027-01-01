@@ -15,13 +15,13 @@ import { 收公海页面筛选, 收客户页面筛选 } from "@/lib/ai-page-filt
 import { AI文本输入错误 } from "@/lib/ai-input";
 import { 背调一次 } from "@/lib/research/stream";
 import { 有规矩 } from "@/lib/house-rules";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { missingFields } from "@/lib/agent/proposals";
 import { 收名片卡们, 名片要查, 名片提示词 } from "@/lib/card-scan/agent-prompt";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
-import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户全集 } from "@/lib/biz-core/phone-mask";
 import { 发卡号 } from "@/lib/enterprise/ai-card-once";
 import { 记原卡 } from "@/lib/enterprise/ai-card-trace";
 import { 带段号 } from "@/lib/enterprise/chat-segment";

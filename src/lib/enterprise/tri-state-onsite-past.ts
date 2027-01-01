@@ -4,8 +4,8 @@
  * 只认这位历史里最后收进去、有天数的那一段（最近一次重设 / 续期之前那段）；已作废的不再往前找，别的历史段不动。
  * 作废 = 在历史那一段上记「哪天、谁」，不删；算顺延时跳过（某人的暂缓段们）
  */
-import { 三态扫过键, 加天, 算三态, 项目挡着, type 三态事实 } from "./tri-state";
-import type { 组织 } from "./org";
+import { 三态扫过键, 加天, 算三态, 项目挡着, type 三态事实 } from "@/lib/biz-core/tri-state";
+import type { 组织 } from "@/lib/biz-core/org";
 import type { 驻场历史段, 驻场暂缓存档, 驻场暂缓当前 } from "./tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import { 看全部 } from "@/lib/team-scope";

@@ -12,15 +12,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { 源 } from "./css-read";
 import { 是空值, 空显, 旧占位词 } from "@/lib/empty-value";
-import { 字典定义, 字典种类们 } from "@/lib/enterprise/dict-kinds";
-import { 是占位值 } from "@/lib/project/required";
+import { 字典定义, 字典种类们 } from "@/lib/biz-core/dict-kinds";
+import { 是占位值 } from "@/lib/biz-core/required";
 
 const 占位词 = /暂未确认|暂不确认/;
 
 const 放行: Record<string, string> = {
   "lib/empty-value.ts": "旧占位词：库里老值显示、分组时按没填兜成「—」",
   "lib/enterprise-import/mapping.ts": "客户类型旧占位：10-30 ～ 11-11 导入落过，合并 / 冲突判断时当空的看",
-  "lib/project/required.ts": "必填检查的占位名单：手填了这几个字也算没填",
+  "lib/biz-core/required.ts": "必填检查的占位名单：手填了这几个字也算没填",
 };
 
 function 所有源文件(dir: string): string[] {

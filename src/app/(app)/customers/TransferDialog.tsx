@@ -12,13 +12,13 @@
  */
 import ReasonWrite from "@/components/ReasonWrite";
 import { useFormDraft } from "@/components/FormDraft";
-import { 手填原因缺话, 规整手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
+import { 手填原因缺话, 规整手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
 import { 标收回 } from "@/lib/enterprise/pool-back-say";
 import { 指定选项 } from "@/lib/enterprise/designate-options";
 import { useEffect, useRef, useState } from "react";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import { Button, Input, Modal, Select } from "antd";
-import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
+import { 其他项, 其他补充上限, 合其他 } from "@/lib/biz-core/dict-kinds";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 原因缺话 } from "@/components/ReasonChips";
 import { WhyOff } from "@/components/SchemeC";
@@ -34,7 +34,7 @@ import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项�
 import { 自动分配说明, 自动分配生效话 } from "@/lib/enterprise/cust-auto-assign-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 按方向挑, 指定方向话, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
-import type { 线 } from "@/lib/enterprise/lead-assign";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 import { 方向限制, type 标签分布 } from "@/lib/enterprise/direction-label";
 import { 真回车 } from "@/lib/enter-key";
 import { useCrossLine, type 跨线预看函数 } from "@/components/useCrossLine";

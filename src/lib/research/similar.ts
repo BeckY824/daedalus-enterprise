@@ -13,9 +13,9 @@
 import { prisma } from "../prisma";
 import type { BusinessConfig } from "../business-config";
 import type { 像的老客户 } from "./types";
-import { 客户显名 } from "../enterprise/customer-title";
-import { 公海名打码 } from "../enterprise/phone-mask";
-import { 名字打码器 } from "../enterprise/name-mask";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 
 /** 最多比几位。再多提示词就长了，而「像不像」看最近的一批就够 */
 export const 老客户上限 = 30;

@@ -3,8 +3,8 @@
  */
 import { 有规矩 } from "@/lib/house-rules";
 import { 包没装 } from "@/lib/packs-off";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只看的人, 是市场角色, 能看全部 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只看的人, 是市场角色, 能看全部 } from "@/lib/biz-core/permissions";
 
 export async function 能看归属名单(me: Parameters<typeof 能看全部>[0]): Promise<boolean> {
   if (包没装("渠道") || !有规矩("渠道")) return false;

@@ -11,10 +11,10 @@
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 挡字段 } from "@/lib/enterprise/field-perm";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 挡字段 } from "@/lib/biz-core/field-perm";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 能管项目, 看得到的客户 } from "./db";
 import { 露客户 } from "@/lib/project-core/db";
 import { 结算开着 } from "@/lib/project-core/settle-switch";

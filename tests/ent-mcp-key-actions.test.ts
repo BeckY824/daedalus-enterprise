@@ -6,15 +6,15 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const 登录 = vi.hoisted(() => ({ user: { id: "", email: "x", name: "", title: "", role: "SALES", avatar: null, guideSeen: true }, 视图: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<typeof import("@/lib/auth")>()), requireUser: async () => 登录.user }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({
-  ...(await 原<typeof import("@/lib/enterprise/view-as")>()),
+vi.mock("@/lib/biz-core/view-as", async (原) => ({
+  ...(await 原<typeof import("@/lib/biz-core/view-as")>()),
   视图外部拒: async () => (登录.视图 ? { ok: false as const, error: "正在切换视图（只读）" } : null),
 }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { POST } from "@/app/api/mcp/route";
 import { 查我的外部接入, 生成我的钥匙, 撤销我的钥匙, 查接入管理, 设接入总开关, 设可接人, 撤别人的钥匙 } from "@/app/(app)/settings/mcp-actions";
 import { 开启MCP, 查MCP接入, deactivateUser } from "@/app/(app)/settings/actions";

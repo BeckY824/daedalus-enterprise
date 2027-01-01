@@ -7,8 +7,8 @@ import { 读附件 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能填结算 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能填结算 } from "@/lib/biz-core/permissions";
 import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 退回过的回款 } from "@/packs/finance/lib/board/proof-returned";
 

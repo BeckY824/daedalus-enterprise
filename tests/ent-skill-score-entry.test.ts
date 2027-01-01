@@ -28,18 +28,18 @@ vi.mock("@/lib/prisma", async () => {
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
 const 视图 = vi.hoisted(() => ({ 中: false }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 视图.中 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 视图.中 }));
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { 现在, 上月钟, 下月钟, 下月初 } from "./helpers/score-clock";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读能力矩阵, 设公司权重 as 设公司权重原, 设参与方 as 设参与方原, 读参与基准, 设个人权重 as 设个人权重原 } from "@/packs/coach/lib/skill-score-db";
 import { 提交分数 } from "@/packs/coach/lib/skill-score-entry";
 import { 能给他打 } from "@/packs/coach/lib/skill-score-who";
 import { 开关键, 校验分数, 合成综合, 挪月, 月份标签, 分数范围 } from "@/packs/coach/lib/skill-score-rules";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 const 人 = {

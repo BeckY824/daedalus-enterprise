@@ -18,13 +18,13 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
-import { 规则开着 } from "./rules";
-import { 读组织 } from "./org";
+import { 规则开着 } from "@/lib/biz-core/rules";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 管理指定不限of, type 组织 } from "@/lib/project-core/org-core";
-import { 能转让客户 } from "./permissions";
+import { 能转让客户 } from "@/lib/biz-core/permissions";
 import { 客户在市场手里 } from "./market-transfer";
 import { 按区域分配of } from "./customer-region";
-import { 挡分配方式 } from "./dict";
+import { 挡分配方式 } from "@/lib/biz-core/dict";
 import { 分配方式认名 } from "./assign-five-db";
 import { 指定问题 } from "./assign-eta";
 
@@ -74,7 +74,7 @@ export async function 能自动分配客户(me: 我, org: 组织, c: 要看的�
 }
 
 /** 客户列表摆不摆批量转让（付费，T-0813）：列表页和下面这个一起取 */
-export { 批量转让能用 } from "./paid-assign";
+export { 批量转让能用 } from "@/lib/biz-core/paid-assign";
 
 /**
  * 客户列表：批量转让框递不递自动分配那两个动作（客户 11-17）。只看人：企业版、市场成员、规则「线索分配」开着、分配方式「自动分配」他能用；

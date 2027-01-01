@@ -17,7 +17,7 @@ import { 代某人跑, type SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { recordAudit } from "@/lib/audit";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 默认写卡, 默认出卡, 读草稿 } from "@/packs/feishu/lib/feishu-direct"; import { 项目回执, 停下回执, type 项目写 } from "@/packs/feishu/lib/feishu-todo-receipt"; import { 按日期近到远, 归改期, 改期标记 } from "@/lib/agent/plan-order"; import type { 写入凭据 } from "@/packs/feishu/lib/feishu-who";
 import { 回执客户名 } from "@/packs/feishu/lib/feishu-receipt-names";

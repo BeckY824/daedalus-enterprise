@@ -40,8 +40,8 @@ const 模型回 = vi.hoisted(() => ({ 值: null as unknown, 抛: null as Error |
 vi.mock("@/lib/llm", async (原) => ({ ...(await 原<object>()), chatJSON: async () => { if (模型回.抛) throw 模型回.抛; return 模型回.值; } }));
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota } from "@/lib/ai-quota";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
@@ -49,7 +49,7 @@ import { 读项目主题, 复盘主题of } from "@/packs/coach/lib/coach-topic-d
 import { 录音根 } from "@/lib/enterprise/recording/rec-store";
 import { 整理一轮, 清转写内存, 整理写失败等毫秒 } from "@/lib/enterprise/recording/rec-jobs";
 import { 正文字数, 认整理结果, 整理提示词, 要第四段, 没听清话, AI整理, 回的不对话, 回的不对错 } from "@/lib/enterprise/recording/rec-summary";
-import { 打码还原 } from "@/lib/enterprise/notice-mask";
+import { 打码还原 } from "@/lib/biz-core/notice-mask";
 import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
 import { POST as 重试 } from "@/app/api/coach-rec/[id]/retry/route";
 import { POST as 发 } from "@/app/api/coach-rec/[id]/send/route";

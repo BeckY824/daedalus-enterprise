@@ -17,7 +17,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 是市场成员of, type 组织 } from "@/lib/project-core/org-core";
-import { 是销售角色 } from "./permissions";
+import { 是销售角色 } from "@/lib/biz-core/permissions";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 仅记录用来源 } from "@/lib/project-core/system-created";

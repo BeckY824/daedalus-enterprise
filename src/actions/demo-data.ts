@@ -8,8 +8,8 @@ import { recordAudit } from "@/lib/audit";
 import { 灌演示数据 } from "@/lib/shared-ws/dataset";
 import { 有规矩 } from "@/lib/house-rules";
 import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 
 /** 演示数据灌 / 清：企业版只认业务角色——能改后台设置的总管理（11-01）；别的版本照旧账号管理员 */
 const 能管演示数据 = async (me: { id: string; role: string }) => (有规矩("首页和外壳") ? 能改后台设置(me, await 权限组织()) : me.role === "ADMIN");

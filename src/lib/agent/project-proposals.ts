@@ -22,9 +22,9 @@ import { hasVisibleText } from "@/lib/form-validation";
 import { 阶段们, 是阶段, 本套名, 结局叫法, 字典of, 终止结局, 下一步, 往前跳话, 要写原因, 原因上限, type 位置, type 阶段字典 } from "@/lib/project-core/nodes";
 import { 后售培育名, 同名们 } from "@/lib/project-core/stage-dict";
 import { 卡点类型们, 影响等级们, 描述上限, 原因最多, 清原因们 } from "@/lib/project-core/blocker-rules";
-import { 手填原因缺话, type 原因门槛 } from "../enterprise/reason-text";
-import { 项目画像项, type 项目画像键 } from "../enterprise/dict-kinds";
-import { 性别们, 爱好上限, 联系人地址上限, 认生日 } from "../enterprise/customer-v2";
+import { 手填原因缺话, type 原因门槛 } from "@/lib/biz-core/reason-text";
+import { 项目画像项, type 项目画像键 } from "@/lib/biz-core/dict-kinds";
+import { 性别们, 爱好上限, 联系人地址上限, 认生日 } from "@/lib/biz-core/customer-v2";
 
 export const 项目卡种类 = [
   "project_node", "project_followup", "blocker_resolve", "payment_add", "payment_delete", "lead_verify", "contact_update", "customer_delete",

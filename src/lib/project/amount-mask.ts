@@ -9,10 +9,10 @@
  * 服务端判，调用方拿结果置空数据；各入口都用这一处判断，不另写一套。
  */
 import { prisma } from "@/lib/prisma";
-import { 有, 能填结算, 市场管理看的下级 } from "@/lib/enterprise/permissions";
+import { 有, 能填结算, 市场管理看的下级 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 停用可看集 } from "@/lib/enterprise/offboard-scope";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 停用可看集 } from "@/lib/biz-core/offboard-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import type { Prisma } from "@/generated/prisma";

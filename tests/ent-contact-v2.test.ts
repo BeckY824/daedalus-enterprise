@@ -24,9 +24,9 @@ vi.mock("@/lib/auth", () => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 可选项, 字典定义, 企业字典, 页面释义 } from "@/lib/enterprise/dict";
-import { 字典项释义 } from "@/lib/enterprise/dict-kinds";
-import { 级别显示, 级别选项, 级别星数, 满星, 联系人号查重键, 自定号码键, 撞号怎么办 } from "@/lib/enterprise/customer-v2";
+import { 可选项, 字典定义, 企业字典, 页面释义 } from "@/lib/biz-core/dict";
+import { 字典项释义 } from "@/lib/biz-core/dict-kinds";
+import { 级别显示, 级别选项, 级别星数, 满星, 联系人号查重键, 自定号码键, 撞号怎么办 } from "@/lib/biz-core/customer-v2";
 import { 客户的联系人们, 联系人另挂, 联系人挂靠回填 } from "@/lib/enterprise/customer-v2-db";
 import { 改不了事项的客户 } from "@/lib/enterprise/follow-perm";
 import { 联系人查重, 联系人撞号话 } from "@/lib/enterprise/contact-dedupe";

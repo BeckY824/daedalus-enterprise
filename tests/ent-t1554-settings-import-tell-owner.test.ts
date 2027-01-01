@@ -13,7 +13,7 @@ vi.mock("@/lib/enterprise/notify", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 } from "@/lib/enterprise-import/apply";
 import { 正式导入一段, 撤回一段 } from "@/app/(app)/settings/enterprise-import-actions";

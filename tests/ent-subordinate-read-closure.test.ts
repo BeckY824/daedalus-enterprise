@@ -10,12 +10,12 @@
  */
 import { describe, it, expect } from "vitest";
 import { 建组织, 全部下级 } from "@/lib/project-core/org-core";
-import { 组织范围of } from "@/lib/enterprise/visibility";
-import { 看得到下属的, 能看项目, 能转让项目, 能编辑项目, 能代选三态 } from "@/lib/enterprise/permissions";
+import { 组织范围of } from "@/lib/biz-core/visibility";
+import { 看得到下属的, 能看项目, 能转让项目, 能编辑项目, 能代选三态 } from "@/lib/biz-core/permissions";
 import { 发起身份of } from "@/packs/coach/lib/coach-topic";
-import { 按线范围of, 条线范围of } from "@/lib/enterprise/line-viewer";
+import { 按线范围of, 条线范围of } from "@/lib/biz-core/line-viewer";
 import { 只读原因of } from "@/lib/enterprise/readonly-reason";
-import { 复盘负责人of } from "@/lib/project/board-member";
+import { 复盘负责人of } from "@/lib/biz-core/board-member";
 import { 我的下属们, 我的下属们_改 } from "@/lib/project/blocker";
 
 process.env.CRM_ENTERPRISE = "1";

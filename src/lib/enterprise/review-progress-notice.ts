@@ -24,12 +24,12 @@ import { randomUUID } from "node:crypto";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 读组织于 } from "./org";
-import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
-import { 读离职交接自 } from "./offboard-trace";
-import { 北京日 } from "./cn-workday";
-import { 通知文字打码 } from "./notice-mask";
-import { 公海名打码 } from "./phone-mask";
+import { 读组织于 } from "@/lib/biz-core/org";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
+import { 读离职交接自 } from "@/lib/biz-core/offboard-trace";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 
 export const 点评进展种类 = "点评进展";
 export const 点评进展静音种类 = "点评进展静音";

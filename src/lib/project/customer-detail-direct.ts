@@ -1,10 +1,10 @@
-import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "../team-scope";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/biz-core/permissions";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
-import { 创建人只读看带豁免, 回避豁免, 项目回避人们含老数据 } from "./pool-owner";
+import { 创建人只读看带豁免, 回避豁免, 项目回避人们含老数据 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避, 一批id数 } from "@/lib/project-core/pool-owner";
 import { 看得到的客户 } from "./db";
 import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";

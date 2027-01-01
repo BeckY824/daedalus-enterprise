@@ -11,19 +11,19 @@
  * 接手人仍要点确认才生效（确认时对这种人工指定的单，暂停那一道不再拦，否则被暂停的人永远确认不了）。
  * 「现在」一律注入（默认走接收时钟），不写日期。
  */
-import { 权限组织 } from "./org";
-import { 能改后台设置 } from "./permissions";
-import type { 谁 } from "./permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 管理员暂停们, 管理员暂停种of } from "./receive-pause";
 import { 本人不接收原因, 读本人接收表, 认一人 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
 import { 负责人候选 } from "@/lib/owners";
 import type { 管理员暂停种 } from "./receive-pause";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 接手问题 } from "./lead-assign";
+import { 接手问题 } from "@/lib/biz-core/lead-assign";
 import { prisma } from "@/lib/prisma";
 import { 异议待手工退回 } from "./objection-core";
-import { 系统管理员们 } from "./tri-state-people";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 分段查 } from "@/lib/sql-chunk";
 
 export const 人工指定前缀 = "人工指定：";

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 附言尾 } from "@/lib/enterprise/reject-reason";
 import { notify } from "./notify";
 import { 稳, 分钟 } from "./notice-sources";

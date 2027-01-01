@@ -2,7 +2,7 @@
  * 新线索卡备注里认号码（10-27 起在 ai-lead-dedupe.ts，11-17 搬出来）：纯函数，浏览器和服务端都用——
  * 卡上「联系方式」必填（M-必填-01）要算上备注里认得出的邮箱 / 微信 / 阿里国际站ID，和落库时 dashboard/apply.ts 认的同一份
  */
-import { 验号码, type 号码类型 } from "./contact-format";
+import { 验号码, type 号码类型 } from "@/lib/biz-core/contact-format";
 
 export type 认出的号 = { 类型: 号码类型; 值: string; 键: string };
 

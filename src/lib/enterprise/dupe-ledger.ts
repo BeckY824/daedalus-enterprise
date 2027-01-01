@@ -10,7 +10,7 @@
  * - 第一期不做强录：命中只拦截提示 + 台账留痕；第三档（绕过强录）随强录推迟，常量留着、不触发。
  * - 申请挂靠记下来、定审批人（客户现在的负责人，换负责人时跟着换）、在职就通知他；审批、24 小时转实线上级、批准后的只读卡在 attach-approval.ts（P-挂靠-02 / P-看-13）。
  */
-import { 自动分配能用 } from "./auto-assign-on";
+import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 是待补名 } from "./customer-name-rule";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
@@ -22,24 +22,24 @@ import { 名键必含字 } from "@/lib/search-keyword";
 import { 角色名 } from "@/lib/role-policy";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 拆角色, 直属上级of } from "@/lib/project-core/org-core";
-import { 读组织 } from "./org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 按能开发 } from "./notice-open";
-import { 通知里的客户名, 撞的写法 } from "./notice-mask";
-import { 全称或显名 } from "./customer-title";
+import { 通知里的客户名, 撞的写法 } from "@/lib/biz-core/notice-mask";
+import { 全称或显名 } from "@/lib/biz-core/customer-title";
 import { 离职负责人找谁 } from "./departed-owner";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
-import { 并进未建, 读未建线索, type 未建线索记录 } from "./unbuilt-record";
+import { 并进未建, 读未建线索, type 未建线索记录 } from "@/lib/biz-core/unbuilt-record";
 import { 点过不是的客户 } from "./repeat-inquiry-v1";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 公海别线的 } from "./pool-line-guard";
-import { 权限组织 } from "./org";
-import { 能领公海 } from "./permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能领公海 } from "@/lib/biz-core/permissions";
 import { 名查重可领 } from "./dedupe-claim";
 import { 本人冷却话们 } from "./dupe-pool-cooling";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 号码脱敏器按客户 } from "@/lib/biz-core/phone-mask";
 import { 主联系人号码选, 客户电话 } from "./primary-contact-phone";
 import { 签无台账凭据 } from "./dedup-off-pass";
 
@@ -136,7 +136,7 @@ export const 没人接结果 = (为什么: string) => `${没人接前缀}${为�
  * 出口 C 整笔没建的两种——交销售挑不到人（没人接）、主路径客户负责人到持有上限（到上限，用户 11-23 定照挑不到人处理）——
  * 台账这一行存补建要用的字段。记录的样子和读写在 unbuilt-record.ts；「挂靠申请」页「重复咨询待补建」一栏、补建 / 不补建在 repeat-unbuilt.ts
  */
-export { 读未建线索, type 未建线索记录 } from "./unbuilt-record";
+export { 读未建线索, type 未建线索记录 } from "@/lib/biz-core/unbuilt-record";
 
 /** 往一行上记待补建：原来没有 = 存成一个对象；已有 = 追加成数组（不盖掉前一次，同一人 10 分钟内再交两次都留得下） */
 function 追加未建(原: string | null | undefined, 记录: 未建线索记录): string {

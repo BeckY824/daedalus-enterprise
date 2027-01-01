@@ -9,11 +9,11 @@ import { proxy } from "@/proxy";
 import { 老线索页去处, 老项目页去处 } from "@/lib/project-view";
 import { 名单链接, 漏斗链接 } from "@/packs/channels/lib/channel-stats";
 import { 榜链接 } from "@/packs/channels/lib/channel-dash";
-import { 带统计起算, 带汇总标 } from "@/lib/enterprise/stats-start-pure";
+import { 带统计起算, 带汇总标 } from "@/lib/biz-core/stats-start-pure";
 import { 带批次 } from "@/lib/project-core/import-batch";
 import { 历史待补列表链接 } from "@/lib/project-core/import-history";
 import { 代判列表链接 } from "@/lib/project/lead-verify-creator";
-import { 待分配链接 } from "@/lib/enterprise/await-assign-core";
+import { 待分配链接 } from "@/lib/biz-core/await-assign-core";
 import { 列表种of, 回列表文字, 地址快照, 解析地址们, 记地址, 记滚动, 读滚动 } from "@/lib/list-return";
 
 const 转到 = async (href: string) => {

@@ -38,7 +38,7 @@ vi.mock("@/lib/llm", () => ({
 }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { runAgent } from "@/lib/agent/run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

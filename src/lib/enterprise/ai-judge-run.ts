@@ -4,7 +4,7 @@
  * 同一条沟通两人同时改：结论带正文指纹，以最后保存的正文为准（先发的 AI 回来指纹对不上，不算数）。
  */
 import { prisma } from "@/lib/prisma";
-import { 可送AI复核, 短句可送, type 无效沟通原因 } from "./tri-state-quota";
+import { 可送AI复核, 短句可送, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { 复核一条, 落AI复核, type 判官 } from "./ai-judge";
 import { 读占位词, 读沟通附件们, 存沟通后重算三态 } from "./tri-state-db";
 import { 记无效标记, 判一条 } from "./meaningless-dup";

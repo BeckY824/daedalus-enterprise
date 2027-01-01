@@ -3,15 +3,15 @@
  * 单独一个文件：notice-sources.ts 已经很长。键的写法在 notice-sources.ts 的 改负责人通知（owner-change）和 市场改分通知（market-reassign）。
  */
 import { prisma } from "@/lib/prisma";
-import { 撤销时限毫秒 } from "@/lib/enterprise/owner-log-db";
+import { 撤销时限毫秒 } from "@/lib/biz-core/owner-log-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond";
-import { 公海名打码 } from "./phone-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { notify } from "./notify";
-import { 通知里的客户名, 通知里的项目名 } from "./notice-mask";
+import { 通知里的客户名, 通知里的项目名 } from "@/lib/biz-core/notice-mask";
 import { 合同口 } from "@/packs/contract-steps";
-import { 客户显名, 显名列 } from "./customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 名单, 公海分给你文案, 公海分给你键头, 拆键尾, 拼键尾 } from "./notice-pool-assign";
 
 /** 同 notice-sources.ts 的 稳：库错只记日志不抛（撤销主流程不能因为收通知失败而报错）；通知行只有企业版才有，非企业版自然查不到 */

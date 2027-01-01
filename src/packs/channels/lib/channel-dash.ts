@@ -35,7 +35,7 @@ import {
   看板一屏, 看板各档 as 层看板各档, 看板底数 as 层看板底数,
 } from "@/lib/review/metrics";
 import type { 阶段字典 } from "@/lib/project-core/stage-dict";
-import { 渠道启用, 主渠道显示名, 是历史未分店, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import { 渠道启用, 主渠道显示名, 是历史未分店, type 主渠道行 } from "@/lib/biz-core/channel-main-core";
 import type { 周期, 档, 看板区间, 看板项目, 看板投入, 渠道期数, 期名单, 看板底数, 看板渠道, 环形, 预警项, 预警, 看板 } from "@/lib/stat-types";
 export type { 周期, 档, 看板区间, 看板项目, 看板投入, 渠道期数, 期名单, 看板底数, 看板渠道, 环形, 预警项, 预警, 看板 };
 

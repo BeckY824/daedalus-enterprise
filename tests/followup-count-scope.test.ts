@@ -26,8 +26,8 @@ vi.mock("@/lib/prisma", async () => {
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 看得到的跟进数 } from "@/lib/scope-sql";
 
 const 老板 = "e_boss";

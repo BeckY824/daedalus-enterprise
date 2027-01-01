@@ -19,12 +19,12 @@ vi.mock("@/lib/switch", () => ({ 企业版: () => mocks.企业版 }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 拆角色, 合角色, 建组织, 管理员类别们of, 管理员类别of, type 组织 } from "@/lib/project-core/org-core";
-import { 能改设置, 能改时限的节点 } from "@/lib/enterprise/edit-perm-table";
-import { 能分配, 能改参与, 接手问题 } from "@/lib/enterprise/lead-assign";
-import { 能用分配方式, 分配方式id } from "@/lib/enterprise/assign-use";
-import { 字段权限of, 字段权限key } from "@/lib/enterprise/field-perm";
+import { 能改设置, 能改时限的节点 } from "@/lib/biz-core/edit-perm-table";
+import { 能分配, 能改参与, 接手问题 } from "@/lib/biz-core/lead-assign";
+import { 能用分配方式, 分配方式id } from "@/lib/biz-core/assign-use";
+import { 字段权限of, 字段权限key } from "@/lib/biz-core/field-perm";
 import { 能更正提成, 能改提成比例 } from "@/packs/finance/lib/commission-db";
 import { 设成员 } from "@/app/(app)/settings/org-actions";
 

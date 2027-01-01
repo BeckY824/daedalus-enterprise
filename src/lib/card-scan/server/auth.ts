@@ -4,8 +4,8 @@
  */
 import { NextResponse } from "next/server";
 import { 有规矩 } from "@/lib/house-rules";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { getCurrentUser } from "@/lib/auth";
 
 /**

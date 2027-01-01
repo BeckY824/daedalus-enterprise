@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { 可选渠道条件, 主渠道入口们, 来源选项列, 带主属性 } from "@/lib/enterprise/channel-main";
 import { 有规矩 } from "@/lib/house-rules";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 渠道清单打过码 } from "@/lib/enterprise/channel-mask";
 
 /**

@@ -12,8 +12,8 @@
 import { afterAll, describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ 金额锁了: false }));
-vi.mock("@/lib/enterprise/field-perm", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/field-perm")>();
+vi.mock("@/lib/biz-core/field-perm", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/field-perm")>();
   return { ...m, 字段权限of: async () => (名: string) => (mocks.金额锁了 && 名 === "商机金额" ? "看" : "改") };
 });
 

@@ -20,8 +20,8 @@ vi.mock("@/lib/enterprise/project-only", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { saveCustomer, patchCustomer, assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { convertLead } from "@/app/(app)/leads/actions";

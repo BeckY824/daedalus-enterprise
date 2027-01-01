@@ -5,10 +5,10 @@
 import { recordAudit, type Actor } from "@/lib/audit";
 import { setSetting, 设置原值们 } from "@/lib/settings";
 import { defaultClient } from "@/lib/prisma";
-import { 权限组织 } from "./org";
-import { 能改后台设置 } from "./permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 能力 } from "@/lib/capability";
-import { 正在切换视图 } from "./view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 
 export const 沟通音频保留天键 = "enterprise.followRec.keepDays";
 export const 默认沟通音频保留天 = 7;

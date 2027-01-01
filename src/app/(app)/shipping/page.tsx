@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireUser, 岗位登录人 } from "@/lib/auth";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办, 能看发货待办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";

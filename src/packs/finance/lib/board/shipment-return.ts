@@ -3,8 +3,8 @@
  * 负责人记（停用时系统管理员代办）；原因给 null = 记错了，去掉
  */
 import { 读人员 } from "@/lib/pack-read";
-import { 是系统管理员, 能编辑项目 } from "@/lib/enterprise/permissions";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 是系统管理员, 能编辑项目 } from "@/lib/biz-core/permissions";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 包库带原始 } from "@/lib/pack-db";
 import { 收起通知 } from "@/lib/pack-write/notice";
 import { 看全部, 系统写 } from "@/lib/team-scope";

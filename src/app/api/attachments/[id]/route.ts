@@ -14,7 +14,7 @@ import { 是附件编号, 是图片, 是音频, 纪要原文分类, 读大小, �
 import { 打不开的名片 } from "@/lib/enterprise/card-photo-mask";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 import { 认附件父记录, 认凭证附件 } from "../access";
-import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";

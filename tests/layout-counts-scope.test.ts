@@ -27,8 +27,8 @@ vi.mock("@/lib/prisma", async () => {
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 客户总数 } from "@/lib/enterprise/pool-db";
 import { 数提醒, 取提醒项 } from "@/lib/enterprise/reminders-db";
 import { 算提醒 } from "@/lib/reminders";

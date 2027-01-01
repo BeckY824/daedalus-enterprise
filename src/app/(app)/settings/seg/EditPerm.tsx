@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button, Card, Checkbox, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { CardSave } from "../SaveBar";
-import { 设置项, 设置项们, 谁能改, type 改权限配置, type 能改的人, type 设置项名 } from "@/lib/enterprise/edit-perm-table";
+import { 设置项, 设置项们, 谁能改, type 改权限配置, type 能改的人, type 设置项名 } from "@/lib/biz-core/edit-perm-table";
 import { 设改权限 } from "../org-actions";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import type { OrgCtx } from "./org-shared";

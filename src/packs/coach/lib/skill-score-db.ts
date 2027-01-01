@@ -21,12 +21,12 @@ import { getSetting, setSetting, 读设置原文, 比对写设置 } from "@/lib/
 import { 包库 } from "@/lib/pack-db";
 import { 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织, 读组织 } from "@/lib/enterprise/org";
+import { 权限组织, 读组织 } from "@/lib/biz-core/org";
 import { 能给他打, 能被打分, 有能打的直属上级 } from "@/packs/coach/lib/skill-score-who";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 能看教练台, 我带的人, type 带人来源 } from "@/packs/coach/lib/coach-desk";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import {
   开关键, 权重键, 参与键, 能力们, 能力键们, 权重串, 校验权重, 校验参与方, 解读权重存档, 解读参与方, 选用权重, 月份标签, 生效比例, 做月快照, 月份格式, 合成综合, 生效存档, 折比例, 解读比例待, 挪月, 现行版本of,
   type 比例待, type 待权重, type 参与方, type 月快照, type 权重, type 权重存档, type 选用套, type 五项分, type 打分方,

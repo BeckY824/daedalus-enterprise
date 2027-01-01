@@ -28,7 +28,7 @@ import { 载入能力开关, 能力键前缀, 清能力缓存, 读能力开关 }
 import { 包开关值, 包能力值 } from "@/lib/enterprise/scene-packs";
 import { 应用场景包, 预览场景包 } from "@/app/(app)/settings/scene-pack-actions";
 import { 开关现状 } from "@/app/(app)/settings/switch-actions";
-import { 规则 } from "@/lib/enterprise/rules-table";
+import { 规则 } from "@/lib/biz-core/rules-table";
 import { 当前包key, 读当前包, 读现状值, 拼现状值 } from "@/app/(app)/settings/scene-pack-state";
 import { 读库能力开关 } from "@/lib/capability-store";
 import { readFileSync } from "node:fs";

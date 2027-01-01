@@ -25,12 +25,12 @@ vi.mock("@/lib/prisma", () => {
 vi.mock("@/lib/settings", async (原) => ({ ...(await 原<object>()), getSetting: async () => null, setSetting: async () => {}, invalidateSettingsCache: () => {} }));
 vi.mock("@/lib/read-pool", () => ({ 换读通道: () => {} }));
 vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
-vi.mock("@/lib/enterprise/cn-workday", async (原) => ({ ...(await 原<object>()), 刷新公司自定日: async () => {} }));
-vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读组织于: async () => ({ 成员: new Map(), 部门: new Map() }) }));
-vi.mock("@/lib/enterprise/tri-state-people", async (原) => ({ ...(await 原<object>()), 系统管理员们: () => [] }));
+vi.mock("@/lib/biz-core/cn-workday", async (原) => ({ ...(await 原<object>()), 刷新公司自定日: async () => {} }));
+vi.mock("@/lib/biz-core/org", async (原) => ({ ...(await 原<object>()), 读组织于: async () => ({ 成员: new Map(), 部门: new Map() }) }));
+vi.mock("@/lib/biz-core/tri-state-people", async (原) => ({ ...(await 原<object>()), 系统管理员们: () => [] }));
 vi.mock("@/lib/enterprise/repeat-inquiry", async (原) => ({ ...(await 原<object>()), 待指定上级: () => null }));
 vi.mock("@/lib/enterprise/notify", async (原) => ({ ...(await 原<object>()), notify: async () => {} }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => 态.视图 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => 态.视图 }));
 vi.mock("@/lib/enterprise/reply-overdue", async (原) => ({ ...(await 原<object>()), 超时自动转开着: async () => 态.开 }));
 vi.mock("@/lib/llm-config", () => ({ getLlmConfig: async () => ({ baseUrl: 态.源, apiKey: "k" }) }));
 vi.mock("@/lib/telemetry/store", () => ({ 遥测开着: () => true, 写一条: (x: Record<string, unknown>) => { 态.行.push(x); return true; } }));

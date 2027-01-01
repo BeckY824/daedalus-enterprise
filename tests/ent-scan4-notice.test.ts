@@ -8,7 +8,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完, notify } from "@/lib/enterprise/notify";
 import { 钟上扫库检测, 前一天, 达标 } from "@/lib/enterprise/scan-notice";
 import { 扫库检测开关key } from "@/lib/enterprise/scan-query";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 
 const 天 = "2026-11-26"; // 被查的那天
 const 次日 = "2026-11-27";

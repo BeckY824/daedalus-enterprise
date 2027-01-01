@@ -37,7 +37,7 @@ import { 读沟通音频保留天, 到期沟通录音 } from "../follow-rec-keep
 import { 沟通空间提醒 } from "./rec-storage";
 import { 用途条件, 草稿状态, 草稿保留天, 草稿起点, 草稿到期, 草稿该提醒, 草稿该删, 音频保留天, 自动删头, 自动删话, 放弃留存毫秒, 每月转写提醒秒 } from "./rec";
 import { 录音根, 删录音文件, 只留规整件, 删剩下的片目录, 全部录音目录 } from "./rec-store";
-import { 文件名打码 } from "../notice-mask";
+import { 文件名打码 } from "@/lib/biz-core/notice-mask";
 import { 停用状态 } from "./rec-keep-old";
 import { 收掉到期提醒 } from "./rec-notice";
 import { 补放回收着的 } from "./rec-restore";

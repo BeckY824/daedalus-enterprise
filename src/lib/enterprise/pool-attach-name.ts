@@ -4,8 +4,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 文件名打码 } from "./notice-mask";
-import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
+import { 文件名打码 } from "@/lib/biz-core/notice-mask";
+import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 
 /** 名字末尾的扩展名（.3gp、.tar.gz、.3gp.zip）：每段最多 4 个字符、必须带字母、数字最多头尾各一个。138.1234.5678 的末段是号码，不算；账号至少 5 位，也不会被当成扩展名放过 */
 const 扩展名 = /(?:[.．](?=[A-Za-z0-9]{1,4}(?:[.．]|$))\d?[A-Za-z]{1,4}\d?[A-Za-z]?)+$/;

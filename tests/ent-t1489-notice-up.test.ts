@@ -10,8 +10,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 超时通知种类 } from "@/lib/enterprise/reply-overdue";
 import { 扫未读抄送, 抄送通知种类, 抄送生效key } from "@/lib/enterprise/unread-cc";
@@ -20,7 +20,7 @@ import { 撞上客户, 撞号预警 } from "@/lib/enterprise/dupe-ledger";
 import { 钟上共享确认, 项目待确认页 } from "@/lib/enterprise/share-confirm";
 import { 共享确认通知种类 } from "@/lib/enterprise/share-confirm-core";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { businessDayjs } from "@/lib/business-clock";
 
 // 远期某个周一的北京 10:00，不依赖真实今天

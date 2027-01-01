@@ -1,7 +1,7 @@
 import { 仅项目客户们 } from "./project-only-customers";
 import { prisma } from "@/lib/prisma";
-import { 有, 有管理范围, 是管理层, 能看全部, 只读角色, 是兼管理员, 教练看全部, 只看的人, type 谁 } from "./permissions";
-import { 按线范围of } from "./line-viewer";
+import { 有, 有管理范围, 是管理层, 能看全部, 只读角色, 是兼管理员, 教练看全部, 只看的人, type 谁 } from "@/lib/biz-core/permissions";
+import { 按线范围of } from "@/lib/biz-core/line-viewer";
 import type { 组织 } from "@/lib/project-core/org-core";
 
 /**

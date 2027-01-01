@@ -1,15 +1,15 @@
 import type { Prisma } from "@/generated/prisma";
-import { 五种分配方式 } from "./assign-five";
+import { 五种分配方式 } from "@/lib/biz-core/assign-five";
 import { 带走一位, 数进手的持有项目, type 带走的 } from "@/lib/enterprise/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 随客户痕 } from "@/lib/project-core/transfer-log-text";
 import { 同客户一起分记号 } from "@/lib/project-core/transfer-log-text";
 import type { 留下的活, 同事待分配条 } from "./notice-sources";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 是市场角色, 是销售角色 } from "./permissions";
+import { 是市场角色, 是销售角色 } from "@/lib/biz-core/permissions";
 import { 有规矩 } from "@/lib/house-rules";
 import { 编码还原, 还原客户分配, 重算客户分配 } from "./assign-write";
-import { 分配方式叫法 } from "./dict";
+import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 分配方式认名 } from "./assign-five-db";
 import { 市场分配进线索验证, 推回潜客培育 } from "./market-assign-node";
 import { 是重复咨询 } from "@/lib/project-core/system-created";

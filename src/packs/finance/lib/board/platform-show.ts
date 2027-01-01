@@ -12,9 +12,9 @@ import { 元 } from "@/packs/finance/lib/board/money";
 import { 见平台批次, type 批次分表行 } from "@/packs/finance/lib/recon-sheet";
 import { 认字段, 关联们, type 查询规格 } from "@/lib/agent/query";
 import type { BusinessConfig } from "@/lib/business-config";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 
 const prisma = 包库("财务");
 

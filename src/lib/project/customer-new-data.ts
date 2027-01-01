@@ -4,22 +4,22 @@ import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 可记沟通项目们 } from "@/lib/project/follow-needs-project";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 企业级别 } from "@/lib/enterprise/customer-v2";
+import { 企业级别 } from "@/lib/biz-core/customer-v2";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 同事的客户, 看全部, 教练可建项目 } from "@/lib/team-scope";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
-import { 没设业务角色, 只读角色 } from "@/lib/enterprise/permissions";
+import { 没设业务角色, 只读角色 } from "@/lib/biz-core/permissions";
 import { 定分配方式, 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 客户在市场手里, 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 分配带走的同事项目 } from "@/lib/enterprise/carry-over-db";
-import { 按客户打过码, 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 按客户打过码, 名字打码器 } from "@/lib/biz-core/name-mask";
 import type { 转走项目预览 } from "@/lib/carry-over";
-import { 是项目线, type 项目线 } from "@/lib/enterprise/assign-line";
+import { 是项目线, type 项目线 } from "@/lib/biz-core/assign-line";
 import { 区域线of, 按区域分配of, 电话定线 } from "@/lib/enterprise/customer-region";
 import { 客户号们 } from "@/lib/enterprise/assign-direction-db";
-import type { 线 } from "@/lib/enterprise/lead-assign";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 
 /** 客户区域线：这位客户的地址认出的线（大陆 内贸 / 非大陆 外贸，没填 = null）；市场成员选自动分配时界面只读显示，项目所在地另填了界面再看 */
 export type 新项目分配数据 = Awaited<ReturnType<typeof 新建分配方式数据>> & { 客户业务线: 项目线 | null; 客户区域线: 线 | null; 客户有地址: boolean;

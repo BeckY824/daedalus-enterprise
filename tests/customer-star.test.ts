@@ -9,7 +9,7 @@ import { 收藏了吗 } from "@/lib/enterprise/favorites";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 const 视图 = { 中: false };
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 视图.中 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 视图.中 }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u1", name: "测试员", email: "t", role: "ADMIN", title: "" }) }));
 
 beforeEach(async () => {

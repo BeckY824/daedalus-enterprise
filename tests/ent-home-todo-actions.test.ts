@@ -38,8 +38,8 @@ vi.mock("@/lib/business", async (原) => {
 import { SignJWT } from "jose";
 import { defaultClient as raw } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { toggleTask } from "@/app/(app)/customers/[id]/actions";
 import { 取首页待办 } from "@/app/(app)/dashboard/todo-actions";

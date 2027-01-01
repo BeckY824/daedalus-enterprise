@@ -22,10 +22,10 @@ vi.mock("@/lib/contract-owner", async (原) => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { assignSalesOwner, 撤销改负责人, 条线撤回转让 } from "@/app/(app)/customers/actions";
 import { 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";

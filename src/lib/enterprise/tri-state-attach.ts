@@ -11,7 +11,7 @@ import { 读聊天原文们, 是聊天原文附件, 真读字节, type 读字节
 import { 读AI复核们 } from "./ai-judge";
 import { 压短句连续, type 认真行 } from "./short-streak";
 import { 分段查, 读占位词 } from "./tri-state-db";
-import { 有内容的沟通, 附件认法, type 判定词表, type 沟通附件 } from "./tri-state-quota";
+import { 有内容的沟通, 附件认法, type 判定词表, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
 
 /** 入站行没传（旧调用方的窄 db）就用全局 prisma 读：入站原文是早已提交的数据，不受事务影响 */
 type 库 = Pick<Prisma.TransactionClient, "attachment"> & Partial<Pick<Prisma.TransactionClient, "entFollowAiJudge" | "entCoachRecording" | "followUp">> & Partial<Pick<Prisma.TransactionClient, "inboundCommunicationIngest">>;

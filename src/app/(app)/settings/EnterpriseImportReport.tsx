@@ -8,7 +8,7 @@ import type { 试跑报告, 映射改动, 报告列 } from "@/lib/enterprise-imp
 import { 是导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip";
 import { 改映射重新试跑, 丢掉试跑, 正式导入一段, 下载对照表, 填回对照表, type 企业版概况 } from "./enterprise-import-actions";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 补停用成员选项 } from "@/lib/enterprise-import/member-options";
 import { 无负责人占位名 } from "@/lib/pool"; import { 成员选项 as 成员下拉 } from "@/lib/utils";
 import { useSettingsNote } from "./InlineNote";

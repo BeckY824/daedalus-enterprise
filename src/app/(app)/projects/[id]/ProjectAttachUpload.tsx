@@ -13,7 +13,7 @@ import { InfoCircleOutlined, UploadOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 读大小, 超限说明 } from "@/lib/attachment-rules";
 import { 传附件, 预备附件, type 备好的 } from "@/lib/attachment-upload";
-import { 凭证不收说明, 按扩展认 } from "@/lib/project/proof-card";
+import { 凭证不收说明, 按扩展认 } from "@/lib/biz-core/proof-card";
 import { 类型转分类, 是基础类型, 要选回款, type 附件类型 } from "@/lib/project/attach-kind-rules";
 import { 在别处话, 查不了话, 重试前查, type 对比项, type 试过 } from "@/lib/project/attach-retry";
 import { 列凭证, 排进发票录入 } from "@/packs/attach-upload";

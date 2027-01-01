@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 还没到期条件 } from "@/lib/enterprise/merge-expiry";
-import { 推出夜里 } from "@/lib/enterprise/quiet-hours";
+import { 还没到期条件 } from "@/lib/biz-core/merge-expiry";
+import { 推出夜里 } from "@/lib/biz-core/quiet-hours";
 import { 是确认人of, 跨并状态 } from "@/lib/enterprise/project-merge-request";
-import { 单名打过码 } from "@/lib/enterprise/name-mask";
-import type { 权限组织 } from "@/lib/enterprise/org";
+import { 单名打过码 } from "@/lib/biz-core/name-mask";
+import type { 权限组织 } from "@/lib/biz-core/org";
 import type { SessionUser } from "@/lib/auth";
 import type { 项目详情 } from "./ProjectDetail";
 

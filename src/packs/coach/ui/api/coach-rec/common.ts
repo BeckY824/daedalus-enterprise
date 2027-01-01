@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { getCurrentUser } from "@/lib/auth";
-import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 包没装 } from "@/lib/packs-off";
 import { 录音点评开着, 没开放话, 读录音 } from "@/lib/enterprise/recording/rec-db";
 import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";

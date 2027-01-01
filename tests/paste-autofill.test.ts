@@ -16,8 +16,8 @@ import { 注入授权读取 } from "@/lib/capability";
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 推进调用: 0, 读后写前: null as null | (() => Promise<void>), 留痕坏: false }));
 const 开关 = new Map<string, boolean>();
 const 视图 = vi.hoisted(() => ({ 中: false }));
-vi.mock("@/lib/enterprise/view-as", async () => {
-  const 真 = await vi.importActual<typeof import("@/lib/enterprise/view-as")>("@/lib/enterprise/view-as");
+vi.mock("@/lib/biz-core/view-as", async () => {
+  const 真 = await vi.importActual<typeof import("@/lib/biz-core/view-as")>("@/lib/biz-core/view-as");
   return { ...真, 视图中跳过: async () => 视图.中 };
 });
 vi.mock("@/lib/capability-store", async () => {
@@ -29,7 +29,7 @@ vi.mock("@/lib/audit", async () => {
   return { ...真, recordAudit: async (a: { action?: string }) => { if (mocks.留痕坏 && a.action === "ai_apply") throw new Error("audit down"); return (真.recordAudit as (x: unknown) => Promise<unknown>)(a); } };
 });
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async () => mocks.回 }));
-vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
+vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   按必填推进详: async () => { mocks.推进调用++; return { 到: mocks.推到 }; },

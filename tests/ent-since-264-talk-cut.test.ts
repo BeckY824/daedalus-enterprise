@@ -9,10 +9,10 @@ process.env.CRM_CROSS_REQ_CACHE = "0";
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 最近几周 } from "@/packs/board/lib/eff-talk";
 import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";

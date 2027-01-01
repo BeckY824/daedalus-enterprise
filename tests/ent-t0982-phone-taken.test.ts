@@ -30,7 +30,7 @@ import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";
 import { 合成一对, 拆开一对 } from "@/lib/enterprise/contact-merge";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 const 我 = { id: "tester-id", name: "测试员" };

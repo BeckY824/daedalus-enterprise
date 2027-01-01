@@ -30,7 +30,7 @@ import CountUp from "@/components/CountUp";
 import Skeleton from "@/components/Skeleton";
 import FilterSelect from "@/components/FilterSelect";
 import { MetricStrip, type Metric } from "@/components/kit";
-import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import type { 主渠道行 } from "@/lib/biz-core/channel-main-core";
 
 /** 零值漏斗层的柱宽 0：样式表里漏斗柱没有 chan-w0 这一档（globals.css 随 UI-04 补），先用这个常量，不新增行内样式字面量 */
 const 零宽 = { width: 0 } as const;

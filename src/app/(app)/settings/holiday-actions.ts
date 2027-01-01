@@ -13,9 +13,9 @@ import { 看全部 } from "@/lib/team-scope";
 import { getSetting } from "@/lib/settings";
 import { 合着存设置 } from "@/lib/settings-merge-save";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 公司自定日实体, 公司自定日key, 公司自定日上限, 规整公司自定日, 设公司自定日, 缺节假日表的年, type 公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import { 公司自定日实体, 公司自定日key, 公司自定日上限, 规整公司自定日, 设公司自定日, 缺节假日表的年, type 公司自定日 } from "@/lib/biz-core/cn-workday";
 
 type 拒 = { ok: false; error: string };
 

@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 建组织 } from "@/lib/project-core/org-core";
-import { 能改客户, 能编辑项目, 能当负责人, 能删除, 能转让客户, 能转让项目, 能领公海, 能改后台设置, 能看全部, 教练看全部, 管理员看全部 } from "@/lib/enterprise/permissions";
+import { 能改客户, 能编辑项目, 能当负责人, 能删除, 能转让客户, 能转让项目, 能领公海, 能改后台设置, 能看全部, 教练看全部, 管理员看全部 } from "@/lib/biz-core/permissions";
 import { 我能做什么 } from "@/lib/enterprise/settings-scope-data";
 
 process.env.CRM_ENTERPRISE = "1";

@@ -6,7 +6,7 @@ import { 未完成轻列表, 取详情 } from "@/lib/plans-page";
 import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
 import { 看得到的客户 } from "@/lib/project/db";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
 import { 别线公海客户们, 别线公海只给名, 别线公海项目只给名, 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
@@ -16,7 +16,7 @@ import {
   挑一页, 挑看板, 逾期按人, 复盘待办每页, 看板列们, 看板每列,
   type 复盘待办, type 复盘待办行, type 复盘看板, type 看板列, type 待办卡,
 } from "@/packs/board/lib/board-todos";
-import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
+import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
 import { 统计起算客户条件 } from "@/lib/enterprise/stats-start";
 
 const prisma = 包库("看板");

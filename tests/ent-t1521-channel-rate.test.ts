@@ -12,12 +12,12 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 读渠道分期统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 算看板, 按主渠道算看板 } from "@/packs/channels/lib/channel-dash";
-import { type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import { type 主渠道行 } from "@/lib/biz-core/channel-main-core";
 import { 按主渠道汇总 } from "@/packs/channels/lib/channel-main-sum";
 import { 按人三率 } from "@/lib/enterprise/response-rates";
 import { runQuery } from "@/lib/agent/report-run";

@@ -3,7 +3,7 @@
  *   按号搜客户用的 replace(...) 是读，不能当写拦（11-03 全方位测试 D3-4：管理员按号搜整页报错）
  */
 import { describe, it, expect } from "vitest";
-import { 会写库的SQL } from "@/lib/enterprise/view-as";
+import { 会写库的SQL } from "@/lib/biz-core/view-as";
 import { 按号键找SQL } from "@/lib/phone-dedupe";
 
 describe("会写库的SQL", () => {

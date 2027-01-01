@@ -36,11 +36,11 @@ vi.mock("@/app/(app)/customers/HandoverPendingLazy", () => ({ default: () => nul
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
-import { 加天, 三态扫过键 } from "@/lib/enterprise/tri-state";
+import { 加天, 三态扫过键 } from "@/lib/biz-core/tri-state";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";

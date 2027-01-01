@@ -16,13 +16,13 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 改成别线问题 } from "@/lib/enterprise/owner-same-line";
 import { 受线管的线, 新建别线话, 改成别线话, 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
 import { 新建别线问题, 导入新建别线问题, 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
-import { 线下拉选项, 线锁说明 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 线锁说明 } from "@/lib/biz-core/assign-line";
 import type { 组织 } from "@/lib/project-core/org-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

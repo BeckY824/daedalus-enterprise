@@ -6,7 +6,7 @@ import { dayjs } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { TOOLS } from "@/lib/agent/tools";
 import { 跟进日 } from "@/components/RecordPeek";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 去过期日子 } from "@/lib/agent/past-day";
 import { resetDb } from "./reset";

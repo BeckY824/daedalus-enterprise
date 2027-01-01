@@ -1,12 +1,12 @@
 "use server";
-import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
+import { 带交接痕于 } from "@/lib/biz-core/offboard-trace";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 签约日显示 } from "@/lib/project-core/sign-date";
 import { 存签约日期 } from "@/lib/project/sign-date-db";
-import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 不在了 } from "@/lib/not-there";
 
 /** 项目详情「签约日期」填 / 改 / 清（188）；规矩见 lib/project/sign-date-db.ts */

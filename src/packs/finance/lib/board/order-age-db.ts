@@ -13,7 +13,7 @@ import { 查操作 } from "@/lib/pack-write/notice";
 import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 签了合同 } from "@/lib/enterprise/project-merge";
 import { 是交付, 同名们 } from "@/lib/project-core/stage-dict";

@@ -7,20 +7,20 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 本人不接收名单, 本人不接收问题, 本人自领问题, 记新成员待提示, 该弹接收提示, 消接收提示, 接收提示key, 读本人接收, 读本人接收表, 存本人接收, 本人接收key } from "@/lib/enterprise/receive-self";
 import { 设停表开关, 存停表设置, 设日例外, 读停表上下文, 读停表版本, 下一步时刻 } from "@/lib/enterprise/stop-clock-settings";
-import { 规则开着 } from "@/lib/enterprise/rules";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { 自建不接收话 } from "@/lib/enterprise/receive-create";
 import { 导入落暂停话 } from "@/lib/enterprise/receive-pause";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 批量写接收, 预览批量接收 } from "@/lib/enterprise/receive-batch";
 
 const 桩 = vi.hoisted(() => ({ 我: { id: "", name: "", email: "", role: "SALES" }, 切换: false }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 桩.我 }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 桩.切换 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 桩.切换 }));
 vi.mock("next/cache", async (原) => ({ ...(await 原<object>()), revalidatePath: () => {} }));
 import { 预览批量改接收, 批量改接收 } from "@/app/(app)/settings/receive-actions";
 

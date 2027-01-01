@@ -16,13 +16,13 @@ import { prisma } from "../prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
 import { 全进程上下文 } from "../process-als";
-import { 权限组织 } from "../enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 占着待分配, 能编辑项目, 只读角色, 没设业务角色, 只看的人, 只看某人话, type 谁 } from "../enterprise/permissions";
+import { 占着待分配, 能编辑项目, 只读角色, 没设业务角色, 只看的人, 只看某人话, type 谁 } from "@/lib/biz-core/permissions";
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 待分配不能动 } from "../enterprise/await-assign";
-import { 回避人of } from "./pool-owner";
-import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
+import { 回避人of } from "@/lib/biz-core/pool-owner";
+import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { 沟通原负责项目在公海话, 项目在公海请负责人话, 没在推项目请负责人话 } from "@/lib/project-core/follow-needs-project-text";
 

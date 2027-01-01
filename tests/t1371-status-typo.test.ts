@@ -10,7 +10,7 @@ vi.mock("@/lib/llm", async (orig) => ({ ...(await orig<typeof import("@/lib/llm"
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { runAgent } from "@/lib/agent/run";
 import { 认意图 } from "@/lib/agent/intents";

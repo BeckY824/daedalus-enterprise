@@ -2,8 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 删除申请页, type 删除种类 } from "@/lib/enterprise/delete-request-core";
 import { 提交删除申请, 撤回删除申请, 同意删除申请, 拒绝删除申请, type 处理结果, type 提交结果 } from "@/lib/enterprise/delete-request";
 

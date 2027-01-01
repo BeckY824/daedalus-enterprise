@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import {
   疑似重复页, 标不是同一个人, 撤销不是同一个人, 已标的对, 一组最多, 公海对能不能并,
   type 清单页, type 已标一对, type 清单栏,

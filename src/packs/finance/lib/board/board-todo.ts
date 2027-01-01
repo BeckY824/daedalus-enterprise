@@ -8,9 +8,9 @@ import { 读项目, 读附件, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import type { SessionUser } from "@/lib/auth";
 import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 汇率待补 } from "@/packs/finance/lib/payment-fx";
@@ -33,7 +33,7 @@ import { 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 读待开申请们, type 待开行 } from "@/packs/finance/lib/board/invoice-ask-db";
 import { 已取消项目, 变更状态们, 退款状态们, 发货状态们, 发货卡落点, type 变更状态 } from "@/lib/project/finance-board/states";
 import { 变更卡落点 } from "@/lib/project/contract-card";
-import { 到账落点, 退款卡落点, 金额总览落点 } from "@/lib/project/proof-card";
+import { 到账落点, 退款卡落点, 金额总览落点 } from "@/lib/biz-core/proof-card";
 
 const prisma = 包库("财务");
 

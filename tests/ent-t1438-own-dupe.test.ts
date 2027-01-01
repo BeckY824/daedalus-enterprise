@@ -14,8 +14,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser:
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
@@ -23,7 +23,7 @@ import { 号码撞上, 分类撞客户 } from "@/lib/enterprise/dupe-ledger";
 import { 查号码 } from "@/app/(app)/customers/number-actions";
 import { 记撞号确认, 审二次新建 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 
 const 号码 = "13900001380";
 let 负责人 = "";

@@ -11,12 +11,12 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser:
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 入口走v1key } from "@/lib/enterprise/repeat-inquiry-v1";
 import { saveCustomer } from "@/app/(app)/customers/actions";

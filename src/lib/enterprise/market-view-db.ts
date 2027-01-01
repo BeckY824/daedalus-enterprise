@@ -1,21 +1,21 @@
 /** 市场视角的读库部分：认人、圈、等我拍板的市场复核。规矩在 market-view.ts */
-import { 创建人算市场成员 } from "./creator-market";
+import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
 import { cache } from "react";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
-import { 看已删 } from "./soft-delete-core";
-import { 能看项目, 权限项目选, 带已加入, 有, 能看全部, 兼读全部, 市场管理看的下级, 看得到的全部下级 } from "./permissions";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 能看项目, 权限项目选, 带已加入, 有, 能看全部, 兼读全部, 市场管理看的下级, 看得到的全部下级 } from "@/lib/biz-core/permissions";
 import { 隔级才看得到 } from "./cross-level-view";
 export { 隔级才看得到 }; // 项目详情 load.ts 从这里取，和 被遮项目们 同一判定
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织 } from "./org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 读市场成员们 } from "./market-db";
 import { 初判代判者, 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, 实线下属, type 组织 } from "@/lib/project-core/org-core";
-import { 并入留下项目 } from "./visibility";
-import { 停用直属下属们 } from "./offboard-scope";
-import { 读离职交接自, 读离职交接批, 带交接痕 } from "./offboard-trace";
+import { 并入留下项目 } from "@/lib/biz-core/visibility";
+import { 停用直属下属们 } from "@/lib/biz-core/offboard-scope";
+import { 读离职交接自, 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { 市场视角of, 市场圈, 市场挡详情, 部门市场无市场角色, type 市场视角 } from "./market-view";
 import { 无效交给 } from "@/lib/project/lead-verify";
 

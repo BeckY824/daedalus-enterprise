@@ -7,11 +7,11 @@
  *   只是售后计划不再挂到别的在推项目上（回访计划不认项目 那一组）。
  * 只回项目（id、名字、级别）；地址各处自己拼（铃铛 /projects/<id> 让项目页自己判跳哪；页面上走 项目链接们 直达客户页项目页签）
  */
-import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
+import { 带交接痕于 } from "@/lib/biz-core/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 项目链接们 } from "./customer-detail-direct";

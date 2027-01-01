@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { 线索验证依据 } from "@/lib/project/lead-verify-basis";
-import { 有效沟通还差, 有效沟通要的, 必填叫法, type 必填数据, type 必填项 } from "@/lib/project/required";
-import { 缺有效沟通还差 } from "@/lib/project/stage-gates";
+import { 有效沟通还差, 有效沟通要的, 必填叫法, type 必填数据, type 必填项 } from "@/lib/biz-core/required";
+import { 缺有效沟通还差 } from "@/lib/biz-core/stage-gates";
 
 const 空数据 = (线索验证必填: 必填项[]): 必填数据 => ({
   项目: { node: "线索验证", contactId: null, nextStepAt: null, expectedDealAt: null, amount: 0, remark: null, acceptancePassed: false },

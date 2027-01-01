@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSettingsNote } from "./InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import type { 分配谁能用配置 } from "@/lib/enterprise/assign-use";
+import type { 分配谁能用配置 } from "@/lib/biz-core/assign-use";
 import type { 字典项, 存结果, 结果, 卡忙 } from "./seg/project-shared";
 import EntDictCard from "./seg/EntDictSeg";
 import AssignTable from "./seg/AssignTable";

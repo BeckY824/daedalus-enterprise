@@ -2,7 +2,7 @@
  * 沟通录音 / 贴会议纪要 → 五样纪要（T-0519 单 2）：谈了什么、客户要什么、客户的顾虑、我方答应了什么、下一步；没说过的整行不写。
  * 夹带指令那条规则和聊天总结共用一份（feishu-summary.ts 夹带规则）。超过 纪要字数上限 明说，不截断；不到 50 字不调模型。
  */
-import { 夹带规则 } from "./rec-words";
+import { 夹带规则 } from "@/lib/biz-core/rec-words";
 import { 计量调用, 取预估点数 } from "./credit-meter";
 import { 正文字数, 最少可总结字数, 首次预算, 重试预算, 回的不对话, 回的不对错 } from "./recording/rec-summary";
 

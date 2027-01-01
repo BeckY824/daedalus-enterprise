@@ -31,7 +31,7 @@ import type { 币种合计 } from "@/lib/currency";
 import { beijingDay } from "@/lib/business-clock";
 import { 合计, 判定落定, 成交待核数, 算产出比, 算成交, 算渠道统计, 消耗投入, type 渠道统计, type 统计用渠道, type 统计用项目, type 统计用投入 } from "./channel-stats";
 import { 字典of, type 阶段字典 } from "@/lib/project-core/stage-dict";
-import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
+import { 渠道启用 } from "@/lib/biz-core/channel-main-core";
 
 export const 周期们 = ["本月", "本季", "全部"] as const;
 export type 周期 = (typeof 周期们)[number];

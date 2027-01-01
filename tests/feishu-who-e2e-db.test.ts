@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { encryptSecret, invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
@@ -204,7 +204,7 @@ describe("查库：确认卡点击", () => {
     expect(await 跟进数()).toBe(0);
     const 写值 = await 钮值(行id, "write");
     // 企业版「按组织看客户」开着（现场都开）：转走之后这位销售看不到、也写不了这位客户
-    await setSetting((await import("@/lib/enterprise/rules")).规则.按组织看客户.key, true);
+    await setSetting((await import("@/lib/biz-core/rules")).规则.按组织看客户.key, true);
     invalidateSettingsCache();
     await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 同事 } });
     忘掉企业版范围();

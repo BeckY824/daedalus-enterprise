@@ -1,6 +1,6 @@
 import type { 常用项 } from "@/lib/enterprise/recent-pick";
 import type { 可选渠道们 } from "@/lib/enterprise/channel-options";
-import type { 线 } from "@/lib/enterprise/lead-assign";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
 import type { 可选成员 } from "@/lib/utils";
 

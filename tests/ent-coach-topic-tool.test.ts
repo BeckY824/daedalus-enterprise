@@ -29,12 +29,12 @@ vi.mock("@/lib/prisma", async () => {
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 发主题动作, 回复主题动作, 关闭主题动作 } from "@/packs/coach/ui/customers/id/coach-topic-actions";
 import { 读项目主题 } from "@/packs/coach/lib/coach-topic-db";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 复盘列表每页 } from "@/packs/board/lib/review-tabs";
 import { 读复盘材料 } from "@/packs/board/lib/review-card";

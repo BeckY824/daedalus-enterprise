@@ -13,8 +13,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import { 是提问, 提问回话, 两位客户话 } from "@/packs/feishu/lib/feishu-ask-judge";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 
 const 原开关 = process.env.CRM_ENTERPRISE, 原地址 = process.env.ENT_PUBLIC_URL;

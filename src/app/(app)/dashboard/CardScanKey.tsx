@@ -23,7 +23,7 @@ import { useImperativeHandle, useRef, useState } from "react";
 import { CameraOutlined, IdcardOutlined, LoadingOutlined, CloseOutlined } from "@/components/icons";
 import { useBusiness } from "@/lib/business-client";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 字段是公司, 字段是行业 } from "@/lib/lead-convert";
 import type { 名片填法, 名片表单 } from "@/lib/card-scan/form";
 import type { 微信资料 } from "@/lib/card-scan/wechat";

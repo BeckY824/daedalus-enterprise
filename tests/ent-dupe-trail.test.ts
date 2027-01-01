@@ -18,13 +18,13 @@ import { 注入授权读取, 注入开关读取, 注入现状放行, 现状放�
 import { 能力表, 新功能默认关 } from "@/lib/capability-data";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 读组织于 } from "@/lib/enterprise/org";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 查重留痕卡开着, 能看留痕卡, 读留痕卡, 留痕卡条数 } from "@/lib/enterprise/dupe-trail";
 import DupeTrailCard from "@/app/(app)/customers/[id]/DupeTrailCard";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 忘掉兼教练号码缓存 } from "@/lib/enterprise/coach-union-phone";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 忘掉兼教练号码缓存 } from "@/lib/biz-core/coach-union-phone";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 
 // 固定的钟（远期毫秒数）：UTC 05:06 = 北京 13:06
 const 钟 = new Date(3_792_287_160_000);

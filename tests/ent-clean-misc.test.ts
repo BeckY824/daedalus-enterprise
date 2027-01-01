@@ -132,7 +132,7 @@ describe("B6 客户侧栏名字上方", () => {
     );
   });
   it("国家地区怎么拼：国内省市不带区、直辖市只写一遍，国外国家城市，没填空串", async () => {
-    const { 拼地址 } = await import("@/lib/enterprise/customer-v2");
+    const { 拼地址 } = await import("@/lib/biz-core/customer-v2");
     expect(拼地址({ addrCountry: "中国", addrProvince: "广东省", addrCity: "深圳市" })).toBe("广东省 深圳市");
     expect(拼地址({ addrCountry: "中国", addrProvince: "北京市", addrCity: "北京市" })).toBe("北京市");
     expect(拼地址({ addrCountry: "摩洛哥", addrProvince: null, addrCity: "卡萨布兰卡" })).toBe("摩洛哥 卡萨布兰卡");

@@ -26,7 +26,7 @@ import { 复盘概况排, 复盘提醒排, 客户分布排, KPI排, type 复盘�
 import type { 客户分布 } from "@/lib/project/review-extras";
 import { 字典of, 结局叫法, 后售培育名, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
 import { 带批次 } from "@/lib/project-core/import-batch";
-import { 带统计起算, 带汇总标 } from "@/lib/enterprise/stats-start-pure";
+import { 带统计起算, 带汇总标 } from "@/lib/biz-core/stats-start-pure";
 import { 已排除历史导入字 } from "@/lib/project-core/system-created";
 
 /** 按人金额下面那行「含待核 N 单」；没有不出 */

@@ -10,13 +10,13 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 北京日, 公司自定日key, 刷新公司自定日, 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 北京日, 公司自定日key, 刷新公司自定日, 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 财务提醒扫一遍, 发货过期起算键 } from "@/packs/finance/lib/board/due-remind";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 

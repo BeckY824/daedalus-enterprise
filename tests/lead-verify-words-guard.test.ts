@@ -25,7 +25,7 @@ const 放行: Record<string, Record<string, string>> = {
   "app/(app)/settings/org-actions.ts": { "不做市场复核": 规则名理由 },
   "app/(app)/settings/seg/OrphanReviewer.tsx": { "交市场复核时": 规则名理由 },
   "app/(app)/settings/seg/LeadAssignSeg.tsx": { "照旧交市场复核": 规则名理由 },
-  "lib/enterprise/rules-table.ts": { "无效线索要市场复核": 规则名理由 },
+  "lib/biz-core/rules-table.ts": { "无效线索要市场复核": 规则名理由 },
   "lib/enterprise/switch-table.ts": { "无效线索要市场复核": 规则名理由 },
   "lib/agent/project-tools.ts": { "做验证这一步": "给模型看的工具说明：员工用旧说法也要认得", "市场复核、总管理终判 有效/无效": "同上，每步能判什么" },
   "lib/agent/material.ts": { "${每步能判[步]": "给模型看的提示词：每步能判什么，员工用旧说法也要认得" },

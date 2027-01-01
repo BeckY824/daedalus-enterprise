@@ -8,14 +8,14 @@ import type { AI口 } from "@/lib/enterprise/pool-line-gate";
 import { 仅创建人条件 } from "@/lib/project/list";
 import { 露客户条件 } from "@/lib/project-core/list";
 import { 公海名字例外 } from "@/lib/search-keyword";
-import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 项目客户挡 } from "./pool-line-filter";
 import { 看得到的客户 } from "@/lib/project/db";
 import { 露客户 } from "@/lib/project-core/db";
 import type { BusinessConfig } from "../business-config";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 关联们, 编译, 用到的公海名字, 公海名字键, type 名映射, type 条件, type 查询规格 } from "./query";
 import { 各关联 } from "./name-conditions";
 

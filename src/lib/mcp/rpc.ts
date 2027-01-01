@@ -1,9 +1,9 @@
 import { 列工具, 跑工具, 只用项目 } from "./tools";
 import { recordAiUse } from "@/lib/ai-usage";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { AI范围注 } from "@/lib/enterprise/coach-scope";
-import { 能看全部, 兼读全部 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { AI范围注 } from "@/lib/biz-core/coach-scope";
+import { 能看全部, 兼读全部 } from "@/lib/biz-core/permissions";
 import { 占一次, 超限要记, 条数 } from "./ent-keys";
 
 /**

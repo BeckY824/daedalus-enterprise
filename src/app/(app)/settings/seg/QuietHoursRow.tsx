@@ -7,7 +7,7 @@ import { Select } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
-import { 免打扰时段问题, 晚结束话, 结束最早, 结束最晚, 钟点话, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
+import { 免打扰时段问题, 晚结束话, 结束最早, 结束最晚, 钟点话, type 免打扰时段 } from "@/lib/biz-core/quiet-hours";
 import { 设免打扰时段 } from "../quiet-actions";
 import type { OrgCtx } from "./org-shared";
 

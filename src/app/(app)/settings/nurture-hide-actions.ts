@@ -8,8 +8,8 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 挪动清单of, 挪动潜客培育, 挪动理由, type 挪动清单 } from "@/lib/project/nurture-hide-move";
 import { 看全部 } from "@/lib/team-scope";

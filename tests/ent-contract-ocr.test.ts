@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图 }));
 vi.mock("@/lib/card-scan/server/pool", async (原) => ({
   ...(await 原<object>()),
   取识别池: () => ({ 认: async () => { mocks.认次数++; return mocks.认 ? mocks.认() : mocks.行.map((text, i) => ({ text, poly: [[10, i * 30], [600, i * 30], [600, i * 30 + 14], [10, i * 30 + 14]] })); } }),
@@ -34,9 +34,9 @@ vi.mock("@/lib/file-ocr/pdf", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 认合同, 确认过的金额 } from "@/lib/contract-ocr/fields";
 import { 合同最大字节, 处理合同识别, type 合同依赖 } from "@/lib/contract-ocr/handle";
 import { 最大字节 as 发票最大字节 } from "@/packs/finance/lib/invoice-ocr/handle";

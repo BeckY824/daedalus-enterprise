@@ -12,8 +12,8 @@ import type { 阶段 } from "@/lib/project-core/nodes";
 import { 看得到的客户, 公海超时收回, 待我回的邀请, 项目回收日, 超时成员线, 能改项目下一步时间 } from "@/lib/project/db";
 import { 露客户 } from "@/lib/project-core/db";
 import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 即将回收 } from "@/lib/project-core/timeout";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 企业版 } from "@/lib/switch";
@@ -31,10 +31,10 @@ import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "@/lib/project/lead-verify";
 import { 读市场身份 } from "@/lib/enterprise/market-view-db";
 import { 市场项目条件, 只看进度 } from "@/lib/enterprise/market-view";
-import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
+import { 我回避的公海项目, 回避豁免 } from "@/lib/biz-core/pool-owner";
 import { 历史负责人们 } from "@/lib/project-core/pool-owner";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
-import { 企业级别 } from "@/lib/enterprise/customer-v2";
+import { 企业级别 } from "@/lib/biz-core/customer-v2";
 import { 未分级 } from "@/lib/project-core/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 阶段进程条件, 读验证痕们, 验证摘要, type 项目筛选 } from "@/lib/project/list";
@@ -78,7 +78,7 @@ export async function 旧读项目列表(me: Parameters<typeof 公海超时收�
     ...阶进.where,
     ...(市场 ? [市场项目条件(me.id, 市场.圈, 创建人)] : []),
   ];
-  // 企业版 C-01：公海里我是历史负责人的项目我看不到（总管理 / 管理员不算，lib/project/pool-owner.ts 回避豁免）
+  // 企业版 C-01：公海里我是历史负责人的项目我看不到（总管理 / 管理员不算，lib/biz-core/pool-owner.ts 回避豁免）
   const 回避 = (await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id);
   const rows = (await prisma.project.findMany({
     where: {

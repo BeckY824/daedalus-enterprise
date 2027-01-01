@@ -17,11 +17,11 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 公海脱敏, 联系方式脱敏, 在公海的客户们, 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 公海脱敏, 联系方式脱敏, 在公海的客户们, 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 全局搜索 } from "@/actions/global-search";
 
 type 人 = { id: string; name: string; role: string };

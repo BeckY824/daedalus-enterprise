@@ -5,7 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { 解析CSV带行号, 解码CSV } from "@/lib/import/parse";
 import { 排导入, 计划报告, 认人, 认状态, 像机器人, 名里的年份, type 导入用员工 } from "@/packs/channels/lib/channel-import";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 
 const 员工们: 导入用员工[] = [
   { id: "u1", name: "王一", active: true },

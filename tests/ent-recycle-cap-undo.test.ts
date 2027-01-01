@@ -13,15 +13,15 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京时刻 } from "./helpers/beijing-date";
 import { getSetting, invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 超时转出, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 条线撤回转让, 撤销改负责人 } from "@/app/(app)/customers/actions";
 import { 客户随线索 } from "@/lib/enterprise/reply-overdue";
 import { 超时转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
-import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 回收事件key, 记回收, type 回收事件 } from "@/lib/enterprise/recycle-cap";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

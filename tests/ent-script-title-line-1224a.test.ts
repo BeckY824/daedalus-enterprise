@@ -9,7 +9,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 注入授权读取 } from "@/lib/capability";
 import { 清能力缓存, 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 存话术库名单, 存新话术, 存话术修改 } from "@/packs/coach/ui/script-library/actions";

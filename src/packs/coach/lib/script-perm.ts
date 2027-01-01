@@ -8,11 +8,11 @@
  *   - 越线：改 / 删 / 改业务线都先判看得见，看不见的线一律拒
  *   - 只读角色（销售教练、只读管理员）一律不能写；兼了销售 / 销售管理的按所兼角色算（P-判定-01 并集）
  */
-import { 有业务角色, 是系统管理员, 只读角色, type 谁 } from "@/lib/enterprise/permissions";
+import { 有业务角色, 是系统管理员, 只读角色, type 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
 import type { 业务角色 } from "@/lib/role-policy";
-import { 两条线, 本人事业部, 线部门们, type 线部门 } from "@/lib/enterprise/assign-line";
-import type { 线 } from "@/lib/enterprise/lead-assign";
+import { 两条线, 本人事业部, 线部门们, type 线部门 } from "@/lib/biz-core/assign-line";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 import { 在话术库名单 } from "@/packs/coach/lib/script-roles";
 
 /** 口径集中处：Even 定了谁能增改场景 / 谁能写话术，只改这里 */

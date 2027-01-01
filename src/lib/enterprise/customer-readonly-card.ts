@@ -11,16 +11,16 @@
  *     上级看到的和下属同一张卡。不给客户负责人、级别、状态，也不给联系人和客户的编号，拿着卡接不到别的接口。
  *   - 不改限定层：客户列表、全局搜索、导出、批量拉取、AI 查询、待办范围都不因此多一条。卡内容只从这里点开时取。
  */
-import { 读离职交接自 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接自 } from "@/lib/biz-core/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 号码脱敏器按客户, 微信类, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 微信类, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "./org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 直属上级of, type 组织 } from "@/lib/project-core/org-core";
-import { 能看项目, 权限项目选, 带已加入, type 权限项目, type 谁 } from "./permissions";
+import { 能看项目, 权限项目选, 带已加入, type 权限项目, type 谁 } from "@/lib/biz-core/permissions";
 import { 市场进不了详情 } from "./market-view-db";
-import { 拼地址 } from "./customer-v2";
+import { 拼地址 } from "@/lib/biz-core/customer-v2";
 import { 号码种类表, 种类叫法, 联系人号码们 } from "./customer-v2-db";
 
 export type 只读卡联系人 = {

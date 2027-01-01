@@ -16,9 +16,9 @@ import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
 import { 让同事结束项目动作 } from "@/lib/enterprise/tri-state-hold";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { 打得开链接的 } from "@/lib/enterprise/notice-open";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 

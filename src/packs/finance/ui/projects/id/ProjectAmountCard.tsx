@@ -31,7 +31,7 @@ import OtherCurrency from "@/components/OtherCurrency";
 import { 发票卡落点 } from "@/packs/finance/ui/projects/id/ProjectInvoiceCard";
 import { 定位到模块 } from "@/app/(app)/projects/[id]/ProjectFillRequired";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
-import { 回款落点, 金额总览落点, 提成落点 } from "@/lib/project/proof-card";
+import { 回款落点, 金额总览落点, 提成落点 } from "@/lib/biz-core/proof-card";
 import { 折人民币后缀, OrderFxDetail } from "@/packs/finance/ui/projects/id/OrderFx";
 import { 钱编辑器, 钱字, 费编辑器, type 钱格存法 } from "@/app/(app)/projects/[id]/money-cell";
 

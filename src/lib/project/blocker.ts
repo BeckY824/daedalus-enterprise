@@ -24,17 +24,17 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 重复待办随项目换人 } from "@/lib/enterprise/repeat-todo-owner";
 import { 查完再写 } from "../check-then-write";
-import { 看已删 } from "../enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 看全部, 系统写 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 读组织, 直属上级of, 全部下级, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/enterprise/org";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 读组织, 直属上级of, 全部下级, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/biz-core/org";
 import type { 业务角色 } from "@/lib/role-policy";
-import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 项目回避人, 项目回避人们, 不回避条件 } from "./pool-owner";
+import { 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
+import { 项目回避人, 项目回避人们, 不回避条件 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避 } from "@/lib/project-core/pool-owner";
-import { 能编辑项目, 业务线放行, 只读按线, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
-import { 按线范围of, 按线项目 } from "@/lib/enterprise/line-viewer";
+import { 能编辑项目, 业务线放行, 只读按线, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/biz-core/permissions";
+import { 按线范围of, 按线项目 } from "@/lib/biz-core/line-viewer";
 import {
   规整卡点默认, 合上卡点默认, 规整发布, 规整文字, 拼卡点编号, 卡点编号头, 下一个卡点流水, 写库时限天数, 会签进度,
   规整卡点角色开关, 合上卡点角色开关, 卡点角色键, 卡点权限of, 看得到卡点, 原因种子们, 种子原因id, 规整原因名, 兜底原因, 新原因名报错,

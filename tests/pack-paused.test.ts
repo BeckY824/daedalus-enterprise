@@ -9,7 +9,7 @@ vi.hoisted(() => void (process.env.CRM_PACKS_PAUSED = "财务"));
 import { defaultClient, prisma } from "@/lib/prisma";
 import { 包停了, 停着的, 读没装 } from "@/lib/packs-off";
 import { 停用挡, 停用话, 停用表, 搬归属 } from "@/lib/packs-paused";
-import { 进公海关主题 } from "@/lib/project/pool-owner";
+import { 进公海关主题 } from "@/lib/biz-core/pool-owner";
 import { 离职转给接手人 } from "@/lib/project/offboard-move";
 import { 整理一轮, 转写一轮 } from "@/lib/enterprise/recording/rec-jobs";
 import { 清理一轮 } from "@/lib/enterprise/recording/rec-housekeep";

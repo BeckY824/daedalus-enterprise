@@ -27,7 +27,7 @@ import { 回执待挑页路径 } from "@/packs/feishu/lib/feishu-receipt-text";
 import type { 项目判 } from "@/packs/feishu/lib/feishu-project-pick";
 import { 并补拟, 约了时间, 挂没拟出话 } from "@/packs/feishu/lib/feishu-late-plan-state";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
-import { 显示原因 } from "@/lib/enterprise/feishu-raw-note";
+import { 显示原因 } from "@/lib/biz-core/feishu-raw-note";
 
 export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null; /** 暂存大小（字节） */ 大小?: number };
 import type { 选联系人 } from "@/packs/feishu/lib/feishu-contact-pick";
@@ -423,7 +423,7 @@ export async function 昵称候选(条: 微信条[] | null, 发送人昵称们: 
   return 出.slice(0, 5);
 }
 async function 真搜(名: string, 我: string): Promise<string[]> {
-  const [{ 找人详 }, { 号码脱敏器按客户全集 }] = await Promise.all([import("@/lib/agent/find-name"), import("@/lib/enterprise/phone-mask")]);
+  const [{ 找人详 }, { 号码脱敏器按客户全集 }] = await Promise.all([import("@/lib/agent/find-name"), import("@/lib/biz-core/phone-mask")]);
   const 按 = await 号码脱敏器按客户全集(我);
   const r = await 找人详(名, 按(null), (v) => v, 我, 按);
   const ids = r.命中.filter((h) => h.表 === "客户").flatMap((h) => h.记录.map((x) => String(x.id ?? ""))).filter(Boolean);

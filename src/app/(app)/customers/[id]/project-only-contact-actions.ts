@@ -14,7 +14,7 @@ import { recordAudit } from "@/lib/audit";
 import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/enterprise/contact-change-log";
 import { 看全部, 读的我 } from "@/lib/team-scope";
 import { 不在了 } from "@/lib/not-there";
-import { 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
+import { 联系人姓名问题 } from "@/lib/biz-core/customer-v2";
 import { 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";

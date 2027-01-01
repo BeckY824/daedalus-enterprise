@@ -13,7 +13,7 @@ import { resetDb } from "./reset";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 
 const 起 = "2026-11-01";
 const 第 = (n: number) => new Date(`${加天(起, n)}T00:10:00+08:00`);

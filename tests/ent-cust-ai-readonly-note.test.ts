@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); },
 }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => mocks.视图中 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => mocks.视图中 }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => null }));
 
@@ -22,9 +22,9 @@ import type { ReactElement } from "react";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 只看某人键 } from "@/lib/project-core/org-core";
-import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 
 async function 造人(name: string, bizRole: string | null) {

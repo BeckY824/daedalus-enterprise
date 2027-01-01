@@ -3,7 +3,7 @@
  * 四个基础类型存在 Attachment.tag（合同 / 方案 / 验收报告 / 其它，lib/enterprise/customer-v2.ts 项目附件分类们）；
  * 回款凭证、发票不是附件格：选了就带着文件进现有的回款凭证 / 发票录入（各自的权限、识别、确认照旧）。
  */
-import { 项目附件分类们 } from "@/lib/enterprise/customer-v2";
+import { 项目附件分类们 } from "@/lib/biz-core/customer-v2";
 
 export type 基础类型 = "合同" | "方案" | "验收" | "其它";
 export type 附件类型 = 基础类型 | "回款凭证" | "发票";

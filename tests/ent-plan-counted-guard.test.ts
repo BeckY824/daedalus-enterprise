@@ -26,7 +26,7 @@ function 全部源文件(目录: string): string[] {
 }
 const 文件们 = [...全部源文件("src"), ...全部源文件("scripts")].map((f) => ({ f: f.split(path.sep).join("/"), s: 读(f) }));
 
-const 定义处 = "src/lib/enterprise/lead-assign.ts";
+const 定义处 = "src/lib/biz-core/lead-assign.ts";
 /** 读取清单（与注释一致） */
 const 读取清单 = [
   "src/app/(app)/leads/assign-actions.ts",

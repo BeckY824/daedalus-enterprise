@@ -12,9 +12,9 @@ import { resetDb } from "./reset";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import {
   记撞号确认, 活跃支重复咨询, 选重复咨询待办, 扫重复咨询待办, 判二次新建, 提二次新建审批, 审二次新建, 扫二次新建超时,

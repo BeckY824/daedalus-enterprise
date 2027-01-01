@@ -20,13 +20,13 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "./soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图中跳过 } from "./view-as";
-import { 读组织 } from "./org";
-import { 规则开着 } from "./rules";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { 发待分配提醒 } from "./lead-full-notice";
-import { 挑不到原因, 待分配链接 } from "./await-assign-core";
+import { 挑不到原因, 待分配链接 } from "@/lib/biz-core/await-assign-core";
 import { 在一轮里, 记或发, 列项, type 汇总种 } from "./digest-round";
 import { notify } from "./notify";
 import { 定时分配令牌 } from "./scheduled-assign-token";
@@ -34,9 +34,9 @@ import { 系统 } from "@/lib/project-core/timeout";
 import { 短时刻 } from "@/lib/project-core/time-fields";
 import { 定时分出去 } from "@/app/(app)/leads/assign-actions";
 import type { SessionUser } from "@/lib/auth";
-import type { 组织 } from "./org";
-import { 能分配 } from "./lead-assign";
-import { 只读角色 } from "./permissions";
+import type { 组织 } from "@/lib/biz-core/org";
+import { 能分配 } from "@/lib/biz-core/lead-assign";
+import { 只读角色 } from "@/lib/biz-core/permissions";
 import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 

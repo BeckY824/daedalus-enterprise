@@ -4,8 +4,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 权限组织 } from "./org";
-import { 只看的人, 只读角色 } from "./permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只看的人, 只读角色 } from "@/lib/biz-core/permissions";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { 企业版只用项目 } from "./project-only";
 import { 仅项目可见 } from "./project-only-customers";

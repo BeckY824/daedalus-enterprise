@@ -8,7 +8,7 @@ import { 包库带原始 } from "@/lib/pack-db";
 import { 读人员 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 系统写 } from "@/lib/team-scope";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 
 const prisma = 包库带原始("教练");
 

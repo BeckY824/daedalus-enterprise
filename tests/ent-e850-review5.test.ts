@@ -14,14 +14,14 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser:
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 import { 客户名查重, 号码撞上 } from "@/lib/enterprise/dupe-ledger";
 import { 企业号码查重 } from "@/lib/enterprise/contact-dedupe";
-import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 
 const 号码 = "13800138000";

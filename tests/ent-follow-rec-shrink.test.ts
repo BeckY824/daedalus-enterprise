@@ -33,7 +33,7 @@ vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} 
 const 盘 = vi.hoisted(() => ({ 剩: null as number | null }));
 vi.mock("@/lib/enterprise/recording/rec-store", async (原) => ({ ...(await 原<object>()), 磁盘剩字节: async () => 盘.剩 }));
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 录音点评开关键, 放弃录音 } from "@/lib/enterprise/recording/rec-db";
 import { 取原声 } from "@/lib/enterprise/recording/rec-read";

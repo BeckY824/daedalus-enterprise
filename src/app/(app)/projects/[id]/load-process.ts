@@ -7,16 +7,16 @@ import type { 进程行 } from "@/lib/project-core/process-note-words";
 import type { SessionUser } from "@/lib/auth";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能看项目, 创建人只读看 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能看项目, 创建人只读看 } from "@/lib/biz-core/permissions";
 import { 露客户 } from "@/lib/project-core/db";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 隔级才看得到, 读离职交接批, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
-import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
+import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
 import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
-import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 露沟通判, 回避豁免, 回避下靠创建人豁免, 项目回避人们含老数据 } from "@/lib/project/pool-owner";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 露沟通判, 回避豁免, 回避下靠创建人豁免, 项目回避人们含老数据 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避 } from "@/lib/project-core/pool-owner";
 
 /**

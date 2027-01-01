@@ -22,7 +22,7 @@
 import { prisma } from "@/lib/prisma";
 import { 客户有电话们 } from "@/lib/enterprise/unified-pool-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 公海客户原负责人是 } from "@/lib/enterprise/owner-log-db";
+import { 公海客户原负责人是 } from "@/lib/biz-core/owner-log-db";
 import { 看得到的客户, 公海超时收回 } from "@/lib/project/db";
 import { 露客户 } from "@/lib/project-core/db";
 import { 字典of, 本套位置 } from "@/lib/project-core/nodes";
@@ -30,7 +30,7 @@ import { 阶段与进程 } from "@/lib/project-core/stage-dict";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 自动掉公海 } from "@/lib/enterprise/pool-db";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
-import { 回避豁免 } from "@/lib/project/pool-owner";
+import { 回避豁免 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避, 一批id数 } from "@/lib/project-core/pool-owner";
 import type { Prisma } from "@/generated/prisma";
 import { 公海名单条件, 公海名单候选, type 公海名单筛 } from "@/lib/project/list";
@@ -184,7 +184,7 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
   // 名下一个项目都没有的（按全部项目认，不按各人看得到的）：归线索池、进程写 线索-潜客培育
   const 没项目客户 = new Set(客户们.filter((c) => !全部项目of客户.has(c.id)).map((c) => c.id));
   // 每个项目最近一条放回：入池类、入池原因认它；fromOwnerId 就是原负责人 = 最后一次进公海前的负责人
-  // （11-01 C-01 起企业版进公海清负责人，只在留痕里，同 lib/project/pool-owner.ts 历史负责人们）
+  // （11-01 C-01 起企业版进公海清负责人，只在留痕里，同 lib/biz-core/pool-owner.ts 历史负责人们）
   const 最近放回 = new Map<string, (typeof 留痕们)[number]>();
   for (const l of 留痕们) if (!最近放回.has(l.projectId)) 最近放回.set(l.projectId, l);
   const 拦 = 拦原负责人();

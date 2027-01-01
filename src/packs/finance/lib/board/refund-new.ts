@@ -5,10 +5,10 @@
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读人员 } from "@/lib/pack-read";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
-import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
+import { 到卡, 退款卡落点 } from "@/lib/biz-core/proof-card";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 取消类别, 已取消项目 } from "@/lib/project/finance-board/states";
@@ -27,7 +27,7 @@ import { 读能退, 缺话 } from "@/packs/finance/lib/board/stage-view-db";
 import { 退款话, type 退款操作人 } from "@/packs/finance/lib/board/refund-db";
 import { 退款办结 } from "@/packs/finance/lib/board/notice-settle-finance";
 import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";
-import { 打得开的 } from "@/lib/project/finance-board/visible";
+import { 打得开的 } from "@/lib/biz-core/visible";
 
 const prisma = 包库("财务");
 

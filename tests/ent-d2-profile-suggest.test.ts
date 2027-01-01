@@ -19,12 +19,12 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读产品需求 } from "@/lib/project/profile-rules";
 import { 改项目画像 } from "@/lib/project/profile";
 import { 推进下一步, 拿回项目话, 拿回话, 改过下一步, 项目管不了话, 待裁定半句 } from "@/lib/project-core/profile-undo-hint";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 整理建议, 画像落笔, 取画像建议, 忽略动作 } from "@/lib/project/profile-suggest";
 import { 项目卡缺, buildProjectProposal, 不可撤销 } from "@/lib/agent/project-proposals";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 换负责人 } from "@/lib/project-core/owner-write";
-import { 进公海后负责人 } from "@/lib/project/pool-owner";
+import { 进公海后负责人 } from "@/lib/biz-core/pool-owner";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 抛: false, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 选项们: [] as unknown[] }));
@@ -908,7 +908,7 @@ describe("取建议、确认落库（真库）", () => {
           await prisma.projectNodeLog.create({ data: { projectId: 项目id, userId: 丙.id, toPhase: "线索", toNode: "潜客培育", kind: "pool-release", fromOwnerId: 丙.id } });
           await prisma.project.update({ where: { id: 项目id }, data: { ...换负责人(进公海后负责人(乙.id)), poolPrevOwnerId: 丙.id } });
           await 写能力开关("customer-pool", true);
-          const { 项目冷却问题 } = await import("@/lib/enterprise/return-cooldown-db");
+          const { 项目冷却问题 } = await import("@/lib/biz-core/return-cooldown-db");
           expect(await 项目冷却问题([项目id], 乙.id, 乙.id)).toBeTruthy(); // 真去领会被挡
           expect(await 取撤销现况(我(), 项目id)).toMatchObject({ 能领: false });
           expect((await 取撤销态(我(), 审))!.指引.推进).toContain("暂时不能领回");

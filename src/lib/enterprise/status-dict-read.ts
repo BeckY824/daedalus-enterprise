@@ -4,9 +4,9 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 企业字典, 页面字典 } from "./dict";
-import { 状态选项们, 认状态输入, type 状态类, type 状态选项 } from "./status-dict";
-import { 读旧名表 } from "./status-dict-write";
+import { 企业字典, 页面字典 } from "@/lib/biz-core/dict";
+import { 状态选项们, 认状态输入, type 状态类, type 状态选项 } from "@/lib/biz-core/status-dict";
+import { 读旧名表 } from "@/lib/biz-core/status-dict-write";
 
 /** 现读（校验提交用，可传事务） */
 export async function 读状态选项(kind: 状态类, db: Prisma.TransactionClient = prisma): Promise<状态选项[]> {

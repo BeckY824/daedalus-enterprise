@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import FollowMeaningLine, { 拦与状态同因 } from "@/components/FollowMeaningLine";
-import { 默认占位词, 首条状态of } from "@/lib/enterprise/tri-state-quota";
+import { 默认占位词, 首条状态of } from "@/lib/biz-core/tri-state-quota";
 
 const 判定 = { 拦: true, 占位词: 默认占位词, 敷衍词: ["好的", "收到"], 门槛: { 字: 10, 词: 5 } };
 const 句 = "客户在忙回头联系下周再约时间";

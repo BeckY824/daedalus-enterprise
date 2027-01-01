@@ -5,9 +5,9 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { setSetting } from "@/lib/settings";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 公海评级开着, 公海评级开关key } from "@/lib/enterprise/pool-rating-db";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import { 公海评级开着, 公海评级开关key } from "@/lib/biz-core/pool-rating-db";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 

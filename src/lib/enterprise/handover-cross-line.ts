@@ -5,8 +5,8 @@ import { 交接跨线挡 } from "./handover-line-confirm";
 import { 换成本人话 } from "./owner-same-line-core";
 import { 读ids, 是分线行 } from "./handover-db";
 import { 发起人怎么办, 移交落点 } from "./handover-object";
-import { 点名打过码 } from "./name-mask";
-import { 权限组织 } from "./org";
+import { 点名打过码 } from "@/lib/biz-core/name-mask";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { notify } from "./notify";
 
 export async function 确认时跨线拒(

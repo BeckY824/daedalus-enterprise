@@ -6,7 +6,7 @@ import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { resetDb } from "./reset";
 
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 模型次数: 0, 视图中: false, 当前人: { id: "", name: "", role: "SALES" } }));
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   视图中跳过: async () => mocks.视图中,
   视图拒绝响应: async () => null,

@@ -12,7 +12,7 @@ import SideDrawer from "@/components/kit/SideDrawer";
 import { MinusCircleOutlined, PlusOutlined } from "@/components/icons";
 import DatePicker from "@/components/BusinessDatePicker";
 import { dayjs } from "@/lib/utils";
-import { 性别们, 爱好上限, 联系人地址上限, 号码上限, 每人最多号码, 联系人姓名问题, 姓名号码至少一项, 撞号怎么办, 回收站话, 联系人显名 } from "@/lib/enterprise/customer-v2";
+import { 性别们, 爱好上限, 联系人地址上限, 号码上限, 每人最多号码, 联系人姓名问题, 姓名号码至少一项, 撞号怎么办, 回收站话, 联系人显名 } from "@/lib/biz-core/customer-v2";
 import { saveContact, saveUnassignedContact, 联系人号码先查 } from "./actions";
 import { 同名没号码的 } from "./contact-nonumber";
 import { 不算提交 } from "@/lib/stale-submit";
@@ -27,7 +27,7 @@ import { useFormGuard } from "@/lib/form-guard";
 import InlineConfirm from "@/components/InlineConfirm"; import { WhyOff } from "@/components/SchemeC";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 清微信, 清过遮字 } from "@/lib/enterprise/contact-format";
+import { 清微信, 清过遮字 } from "@/lib/biz-core/contact-format";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 
 /** 服务端拒绝对到哪一格：只认开头几个字；号码几行另由 号码哪一行 认；对不上的（撞号、没权限、别人改过）写在按钮上方 */

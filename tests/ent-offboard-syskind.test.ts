@@ -8,8 +8,8 @@ import { PrismaClient } from "@/generated/prisma";
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: (f: unknown) => f }));
 
 import { prisma } from "@/lib/prisma";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 读离职交接自, 读离职交接批 } from "@/lib/enterprise/offboard-trace";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 读离职交接自, 读离职交接批 } from "@/lib/biz-core/offboard-trace";
 import { 停用建项目条件, 交接痕起键 } from "@/lib/offboard-creator";
 import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
 import { 转项目 } from "@/lib/enterprise/carry-over-db";

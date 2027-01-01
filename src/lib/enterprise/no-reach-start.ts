@@ -4,7 +4,7 @@
  */
 import { 有效顺延们 } from "./no-reach";
 import { 接手时刻, 超时时限们 } from "./reply-overdue";
-import { 规则开着 } from "./rules";
+import { 规则开着 } from "@/lib/biz-core/rules";
 
 /** 改 结果 里有顺延的那几条；现在停着、没有钟点的挪进 停着 */
 export async function 起链前按顺延(候选: readonly { id: string; ownerId: string }[], 结果: Map<string, Date>, 停着: Set<string> | undefined, 现在: Date): Promise<void> {

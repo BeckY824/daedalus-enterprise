@@ -7,7 +7,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 全角转半角 } from "@/lib/fullwidth";
-import { 逐个号码 } from "@/lib/enterprise/notice-mask";
+import { 逐个号码 } from "@/lib/biz-core/notice-mask";
 import { 新功能开着 } from "@/lib/capability";
 import { 个人资产白名单, 占位词 } from "@/lib/enterprise/personal-export-whitelist";
 

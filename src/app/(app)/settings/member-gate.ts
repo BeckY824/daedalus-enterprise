@@ -1,8 +1,8 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织, 直属上级of, 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是系统管理员, 只读角色 } from "@/lib/enterprise/permissions";
+import { 读组织, 直属上级of, 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置, 是系统管理员, 只读角色 } from "@/lib/biz-core/permissions";
 
 // 设置动作共用的权限判断（从 actions.ts 搬出来）。不是 "use server" 文件：这几个不能变成可直接调的接口
 

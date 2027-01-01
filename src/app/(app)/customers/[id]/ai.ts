@@ -31,9 +31,9 @@ import { 签约合计 } from "@/lib/money-db";
 import { 合计文字 } from "@/lib/currency";
 import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 取简报材料 } from "./brief-load";
-import { 视图外部拒 } from "@/lib/enterprise/view-as";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 备注打码, 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 视图外部拒 } from "@/lib/biz-core/view-as";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 备注打码, 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 留草稿 } from "@/lib/enterprise/ai-draft-keep";
 

@@ -27,7 +27,7 @@ vi.mock("@/lib/enterprise/lost-split", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 线索流失细分, 归列容差毫秒, 备注里的无效原因 } from "@/lib/enterprise/lost-split";
 import { 读项目列表, 读看板一列 } from "@/lib/project/list";
 import { 看板分列, 流失细分列键 } from "@/lib/project/board";

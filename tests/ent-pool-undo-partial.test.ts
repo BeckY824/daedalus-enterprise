@@ -31,7 +31,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 分配公海, 撤销公海, 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 能再撤 } from "@/lib/confirm-result";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 let 甲 = "", 丙 = "";
 const 造人 = async (key: string, role: string, bizRole: string) => {

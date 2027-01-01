@@ -2,7 +2,7 @@
  * 项目详情「合同」卡的纯函数和话（金额第二刀 H 单）：不读库、不 import prisma，卡片组件（浏览器）和服务端都能用。
  * 取数在 contract-card-db.ts，写在 contracts-db.ts，页面在 projects/[id]/ProjectContractsCard.tsx。
  */
-import type { 原因门槛 } from "@/lib/enterprise/reason-text";
+import type { 原因门槛 } from "@/lib/biz-core/reason-text";
 import { 金额 } from "@/lib/currency";
 import { 合计合同, 两位, type 合同行 } from "@/lib/project-core/contracts";
 

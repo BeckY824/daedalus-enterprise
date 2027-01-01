@@ -10,11 +10,11 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
-import { 公海评级开关key, 看不到评级的公海客户 } from "@/lib/enterprise/pool-rating-db";
+import { 公海评级开关key, 看不到评级的公海客户 } from "@/lib/biz-core/pool-rating-db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
+import { 规则 } from "@/lib/biz-core/rules";
 import type { 公海筛选 } from "@/lib/enterprise/unified-pool";
 import { 读公海页筛, 公海页读参 } from "@/app/(app)/pool/filters";
 

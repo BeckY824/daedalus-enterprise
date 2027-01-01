@@ -10,7 +10,7 @@ import { 打法写 } from "@/lib/playbook-write-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 一条打法, 打法层 } from "@/lib/playbook-slot";
 import { 读附言 } from "@/lib/enterprise/reject-reason";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 打法通过附言通知 } from "@/lib/enterprise/notice-playbook-approved";
 
 const prisma = 包库带原始("教练");

@@ -1,5 +1,5 @@
 /**
- * 切换视图（只读预览，lib/enterprise/view-as.ts）的通用扫描（11-12）：
+ * 切换视图（只读预览，lib/biz-core/view-as.ts）的通用扫描（11-12）：
  *   - 扫 src 下所有 "use server" 文件的每个导出、所有 /api 路由的非 GET 处理函数，在切换视图里逐个调一遍（几组常见参数），
  *     调完整个库一行不差（逐表逐行比，不只比条数）。新加的 action / 路由不用登记，自动进来
  *   - /api 非 GET 在进路由之前还有 proxy 那一道（view-as-gate.ts 视图挡写）：签名对、是这个会话签的才挡，伪造 / 过期 / 别人的票不挡（也不认）
@@ -40,9 +40,9 @@ import { readSecret } from "@/lib/secret";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { getCurrentUser } from "@/lib/auth";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 视图只读话, 视图外部话 } from "@/lib/enterprise/view-as-words";
-import { 视图票, 签视图票, 当前视图, 等拦下留痕, 忘掉拦下留痕 } from "@/lib/enterprise/view-as";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 视图只读话, 视图外部话 } from "@/lib/biz-core/view-as-words";
+import { 视图票, 签视图票, 当前视图, 等拦下留痕, 忘掉拦下留痕 } from "@/lib/biz-core/view-as";
 import { 读视图名单, 有切换视图 } from "@/lib/enterprise/view-as-menu";
 import { 视图挡写 } from "@/lib/enterprise/view-as-gate";
 import { 开始视图 } from "@/app/(app)/view-as-actions";
@@ -537,7 +537,7 @@ describe("视图票失效（过期、上线前签的没绑会话的旧票、退�
       await expect(新建对话("x")).rejects.toMatchObject({ code: "CRM_READONLY" });
       const { 切换收藏 } = await import("@/app/(app)/favorites");
       expect(await 切换收藏(物.客户)).toEqual({ ok: false, error: "视角已失效，请刷新页面" });
-      const { 视图外部拒 } = await import("@/lib/enterprise/view-as");
+      const { 视图外部拒 } = await import("@/lib/biz-core/view-as");
       expect(await 视图外部拒()).toEqual({ ok: false, error: "视角已失效，请刷新页面" });
       // /api 非 GET：proxy 那一道 403
       const api = await 过proxy("POST", "/api/attachments");
@@ -635,7 +635,7 @@ describe("读的结果和那个人自己登录一致", () => {
     await prisma.entMember.update({ where: { userId: 人.甲 }, data: { managerId: 经理 } });
     const 小市 = (await prisma.user.create({ data: { email: "小市@t", name: "小市", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 小市, bizRole: "channel_ops" } });
-    const { 市场成员key } = await import("@/lib/enterprise/market");
+    const { 市场成员key } = await import("@/lib/biz-core/market");
     await setSetting(市场成员key, [小市]);
     const 乙客户 = 物.乙客户;
     await prisma.project.create({ data: { name: "市场建的", customerId: 乙客户, ownerId: 人.乙, creatorId: 小市, phase: "线索", node: "线索验证" } });

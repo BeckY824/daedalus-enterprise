@@ -4,10 +4,10 @@
 import { 请求内记住 } from "@/lib/request-memo";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 拆主子, 历史渠道分类, 是历史渠道, 历史渠道报错, 主渠道入口前缀, 是主渠道入口, 渠道启用, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import { 拆主子, 历史渠道分类, 是历史渠道, 历史渠道报错, 主渠道入口前缀, 是主渠道入口, 渠道启用, type 主渠道行 } from "@/lib/biz-core/channel-main-core";
 import { 负责人候选, 唯一负责人 } from "@/lib/owners";
 import { recordAudit } from "@/lib/audit";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 有打码样子 } from "@/lib/name-restore";
 import { 补渠道段 } from "@/lib/packs-paused";
 import { 历任口 } from "@/packs/channel-tenure-steps";

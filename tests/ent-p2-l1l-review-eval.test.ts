@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 对账 } from "@/lib/enterprise/credit";

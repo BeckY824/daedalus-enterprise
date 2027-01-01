@@ -12,11 +12,11 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 指定回复提醒扫一遍, 待回复客户of, 回复提醒时刻, 回复截止 } from "@/lib/enterprise/reply-notice";
 import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-collab";
-import { 验号码 } from "@/lib/enterprise/contact-format";
-import { 有内容的沟通 } from "@/lib/enterprise/tri-state-quota";
+import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 有内容的沟通 } from "@/lib/biz-core/tri-state-quota";
 import { 北京日期 } from "./helpers/beijing-date";
 
 /** 北京时间的一个瞬间 */

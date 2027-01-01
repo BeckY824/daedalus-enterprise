@@ -30,7 +30,7 @@ vi.mock("@/lib/business", async () => {
   const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
   return { getBusiness: async () => (业务.次数++, { ...DEFAULT_BUSINESS, projectMode: 业务.项目模式 }) };
 });
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/view-as")>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/biz-core/view-as")>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
 const 频控 = vi.hoisted(() => ({ 等: null as number | null }));
 vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => 频控.等 }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));

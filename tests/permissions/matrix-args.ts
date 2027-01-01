@@ -4,7 +4,7 @@
  * 没登记的入口照旧给空表单，格值不变。夹具只在登记过的入口调用前后存在，不影响其他入口。
  * 键 = 动作键（和 matrix.generated.json 一致）。参数里不写日历日期。
  */
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 能力键前缀 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
 import { 指纹 } from "@/lib/enterprise/ai-judge";

@@ -7,9 +7,9 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 读发货进度 } from "@/packs/finance/lib/board/ship-steps";
 import { 改发货申请, 只存货 } from "@/packs/finance/lib/board/shipment-db";

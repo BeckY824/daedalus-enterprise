@@ -10,9 +10,9 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 勾交付 } from "@/lib/project/db";
 import { 改验收日期, 读验收日格, 验收日话 } from "@/packs/finance/lib/board/accept-day";

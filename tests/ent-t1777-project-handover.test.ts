@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 批量转让项目 } from "@/app/(app)/projects/bulk-transfer-actions";
 import { 发起项目移交 } from "@/app/(app)/projects/project-handover-actions";

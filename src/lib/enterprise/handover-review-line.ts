@@ -6,10 +6,10 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 移交审计, 移交落点 } from "./handover-object";
-import { 客户显名, 显名列 } from "./customer-title";
-import { 公海名打码 } from "./phone-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { notify } from "./notify";
-import { 是业务线 } from "./assign-line";
+import { 是业务线 } from "@/lib/biz-core/assign-line";
 import type { 线确认 } from "./cross-line-confirm";
 
 export type 改线项 = Pick<线确认, "种" | "id" | "新线">;

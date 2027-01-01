@@ -11,9 +11,9 @@
 import { 读项目, 读附件, 事务里读 } from "@/lib/pack-read";
 import { createHash } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能填结算, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
-import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能填结算, 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
+import { 视图外部拒 } from "@/lib/biz-core/view-as";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 本人填过底价话 } from "@/lib/project-core/settle-words";

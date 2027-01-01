@@ -1,5 +1,5 @@
 /**
- * 企业版线索分配（lib/enterprise/lead-assign.ts + leads/assign-actions.ts）。
+ * 企业版线索分配（lib/biz-core/lead-assign.ts + leads/assign-actions.ts）。
  * 钉的是：规则关着一律拒；老板 / 总管理员 / 市场管理能分，别人不能；只能分给销售、业务线要对得上；
  * 配额按月数、满了分不进去、不算数的不占配额；自动分配只挑填了配额（不是 0）的人，没填的手动分不限；直属 / 虚线上级能设配额，别人不能；
  * 分出去以后原负责人仍能看到转化情况；营销企划算不算数走 Setting 留的口子。
@@ -22,13 +22,13 @@ vi.mock("@/lib/switch", () => ({ 企业版: () => mocks.企业版 }));
 import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 改权限key } from "@/lib/enterprise/edit-perm-table";
+import { 改权限key } from "@/lib/biz-core/edit-perm-table";
 import { 分配线索, 设配额, 我分出去的线索, 本月分配情况, 自动分配线索, 批量自动分配, 设自动分配参与, 读不设配额, 设不设配额, 项目分配线, 设线部门, 读线部门设置 } from "@/app/(app)/leads/assign-actions";
-import { 线部门key } from "@/lib/enterprise/assign-line";
+import { 线部门key } from "@/lib/biz-core/assign-line";
 import { getSetting } from "@/lib/settings";
-import { 企划线索计数key, 月份, 月初of, 计不计数, 满了, 有配额, 挑接手人, 挑的理由, 自动分配不参与key, 认参与状态, 不设配额key, 自动候选人们 } from "@/lib/enterprise/lead-assign";
+import { 企划线索计数key, 月份, 月初of, 计不计数, 满了, 有配额, 挑接手人, 挑的理由, 自动分配不参与key, 认参与状态, 不设配额key, 自动候选人们 } from "@/lib/biz-core/lead-assign";
 import { 建组织 } from "@/lib/project-core/org-core";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { saveLead } from "@/app/(app)/leads/actions";
 import { 改项目 } from "@/lib/project/db";
 import { 进公海关待办尾 } from "@/lib/project-core/pool-rules";

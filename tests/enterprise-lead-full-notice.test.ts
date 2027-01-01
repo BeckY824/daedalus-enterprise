@@ -19,9 +19,9 @@ import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 自动分配线索, 批量自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 不设配额key } from "@/lib/biz-core/lead-assign";
 
 /** 这个人收到的站内提醒（新的在前）：线索名单从正文里取（「名单」在 满额 正文冒号后、句号前） */
 const 读满额提醒 = async (userId: string, kind = "满额") => (await prisma.entNotice.findMany({ where: { userId, kind }, orderBy: { createdAt: "desc" } }));

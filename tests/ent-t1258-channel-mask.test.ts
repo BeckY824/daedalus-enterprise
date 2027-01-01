@@ -9,12 +9,12 @@ vi.mock("@/lib/llm", async (原) => ({ ...(await 原<object>()), chatJSON: async
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 验号码 } from "@/lib/enterprise/contact-format";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 同号再次录入, 同号只记备注 } from "@/lib/enterprise/same-number-collab";
 import { draftInvite } from "@/packs/channels/ui/ai";
 

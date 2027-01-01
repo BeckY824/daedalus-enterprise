@@ -28,9 +28,9 @@ import { 都等齐, 是连接探测 } from "./query-log";
 import { 按人三率 } from "@/lib/enterprise/response-rates";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 设停表开关, 设日例外, 存停表设置 } from "@/lib/enterprise/stop-clock-settings";
-import { 北京日, 设公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 设公司自定日, 设免打扰 } from "@/lib/biz-core/cn-workday";
 
 const 天 = 86_400_000;
 /** 北京时间周一 00:00（纪元第 0 天是周四，+4 天是周一） */

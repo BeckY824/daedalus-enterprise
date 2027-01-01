@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import type { 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import type { 附件 } from "@/lib/attachment-rules";
 import type { 可选成员 } from "@/lib/utils";
 import type { ContractRow } from "./ContractForm";
 import type { CustomerRow } from "../CustomerForm";
-import type { 抬头节点格 } from "@/lib/enterprise/customer-title";
+import type { 抬头节点格 } from "@/lib/biz-core/customer-title";
 
 export type FollowUpRow = {
   id: string;
@@ -323,7 +323,7 @@ export type RecordProps = {
   /** F-062：能改时待办「项目」行把下一步时刻存回去。不传 = 纯文字 */
   存下一步?: import("@/components/NextStepTimeButton").存下一步时间;
   /** 「跟进」菜单里「转让」用：转让原因字典 + 我是谁（同客户列表 useTransferConfirm） */
-  转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/enterprise/reason-text").原因门槛 };
+  转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/biz-core/reason-text").原因门槛 };
   /** 1212A-70c：转让框只列和这位客户同线的人（服务端算好的）；可选 = null 不筛，话 = 筛完没人的原因 */
   转让同线?: { 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> };
   /** T-1752：给了 = 转让框接手人别线时做「业务线确认」 */

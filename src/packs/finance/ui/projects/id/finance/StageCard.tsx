@@ -10,7 +10,7 @@ import { 登记付款阶段卡 } from "@/packs/finance/ui/projects/id/finance/st
 import { useBusyRefresh, useCloseWhenFresh } from "@/lib/busy-refresh";
 import { 展开并滚 } from "@/lib/flash";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
-import { 付款阶段落点 } from "@/lib/project/proof-card";
+import { 付款阶段落点 } from "@/lib/biz-core/proof-card";
 import { Button, Card, Checkbox, ConfigProvider, Input, InputNumber, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DatePicker from "@/components/BusinessDatePicker";

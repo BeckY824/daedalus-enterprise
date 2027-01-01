@@ -12,7 +12,7 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<Record<string, unknown>>
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { dayjs } from "@/lib/utils";
 import { 算点阵, 周比话 } from "@/lib/project-core/follow-dots";
 import { 复盘点阵of, 复盘沟通of } from "@/packs/board/lib/review-tabs-db";

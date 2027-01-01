@@ -26,14 +26,14 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 字段权限of } from "@/lib/enterprise/field-perm";
-import { 字段权限key } from "@/lib/enterprise/field-perm-table";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
+import { 字段权限of } from "@/lib/biz-core/field-perm";
+import { 字段权限key } from "@/lib/biz-core/field-perm-table";
 import { 号码藏着 } from "@/lib/search-keyword";
-import { 看板的人, 复盘负责人of } from "@/lib/project/board-member";
+import { 看板的人, 复盘负责人of } from "@/lib/biz-core/board-member";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 const 兼 = "e8_cp"; // coach + project_ops
@@ -160,7 +160,7 @@ describe("兼教练放行集合补齐 + 号码藏着（审后改 3、4、5）", 
     expect(await 号码藏着(兼)).toBe(true);
   });
   it("按人缓存 3 秒：连问两次是同一个结果对象", async () => {
-    const { 兼教练可见号码 } = await import("@/lib/enterprise/coach-union-phone");
+    const { 兼教练可见号码 } = await import("@/lib/biz-core/coach-union-phone");
     const a = await 兼教练可见号码(兼);
     expect(await 兼教练可见号码(兼)).toBe(a);
     忘掉企业版范围();

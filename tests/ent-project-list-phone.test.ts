@@ -24,11 +24,11 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 是连接探测, 都等齐 } from "./query-log";
 import { setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules-table";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 规则 } from "@/lib/biz-core/rules-table";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
 import CustomersPage from "@/app/(app)/customers/page";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表, 读看板一列, 看板卡片版 } from "@/lib/project/list";
 
 type 人 = { id: string; name: string; role: string };

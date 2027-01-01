@@ -25,8 +25,8 @@ import { 附件带删权 } from "./follow-attach-del";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部, 客户读条件, 项目读条件, 现在的限定 } from "@/lib/team-scope";
-import { 仅创建或市管 as 仅创建或市管库 } from "./market-built-scope";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 仅创建或市管 as 仅创建或市管库 } from "@/lib/biz-core/market-built-scope";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 看得到的客户, 能改项目下一步时间 } from "@/lib/project/db";
 import { 露客户 } from "@/lib/project-core/db";
 import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/project/follow-needs-project";
@@ -34,16 +34,16 @@ import { 按最近在跟排, 最近在跟们 } from "@/lib/project-core/follow-n
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户名下交付结清 } from "@/lib/project-core/after-sale";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们, 市场可全看创建人们, 是市场创建全看客户, 是导入旧跟进们, 客户非导入跟进ids, 创建人们客户非导入跟进ids } from "./market-view-db";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 
 /** 判客户看不看得到用哪个：服务端动作（翻页）现读 看得到的客户；客户页渲染传请求内缓存的 页面看得到的客户（lib/project/visible-customers.ts） */
 export type 可见法 = (ids: string[]) => Promise<Set<string>>;
-import { 我回避的公海项目, 不回避条件, 回避豁免 } from "@/lib/project/pool-owner";
-import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 我回避的公海项目, 不回避条件, 回避豁免 } from "@/lib/biz-core/pool-owner";
+import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 下一步教练打码 } from "./next-step-coach-mask";
 import { 空值符 } from "@/lib/empty-value";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/app/(app)/customers/[id]/follow-history-query";

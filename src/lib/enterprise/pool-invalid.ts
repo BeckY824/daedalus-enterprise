@@ -4,7 +4,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
 import { 无效跳过话 } from "@/lib/project-core/pool-rules";
-import { 客户显名, 显名列 } from "./customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 
 /** 企业版统一公海（P7，迁移 079）：这几位里标了无效的（还在公海里的）。标了无效的不能领、不能分 */

@@ -3,7 +3,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { beijingDay } from "@/lib/business-clock";
-import { 公海文字打码 } from "./phone-mask";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 
 /** 最近一次没恢复的那条标无效记录拼成「几月几日标的，原因：……」；没有记录回空串，没写原因只有日期 */
 export async function 无效说明(customerId: string, db: Prisma.TransactionClient | typeof prisma = prisma, 现在 = new Date()): Promise<string> {

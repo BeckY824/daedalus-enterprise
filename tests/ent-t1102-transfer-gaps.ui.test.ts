@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 建组织 } from "@/lib/project-core/org-core";
-import { 非上级不能转让话, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
+import { 非上级不能转让话, 虚线上级只读转让话 } from "@/lib/biz-core/permissions";
 import { 转让置灰话 } from "@/lib/enterprise/transfer-why-off";
 
 const 最近 = { occurredAt: "2020-03-05T02:00:00.000Z", ownerName: "小王", title: "电话", content: "客户说下周给预算\n第二行不带" };

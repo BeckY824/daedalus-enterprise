@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 该发哪拍, 解析代判人, 步起点 } from "@/lib/project/lead-verify-creator";
-import type { 组织 } from "@/lib/enterprise/org";
+import type { 组织 } from "@/lib/biz-core/org";
 
 const 京 = (s: string) => new Date(`${s}:00+08:00`);
 const 周一 = "2000-03-06";

@@ -5,7 +5,7 @@ import { Button, Input } from "antd";
 import { useBusiness } from "@/lib/business-client";
 import { useViewAs } from "@/components/ViewAsContext";
 import { WhyOff } from "@/components/SchemeC";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 错的话 } from "@/lib/card-scan/download";
 import { 走网页登录, 服务器预热 } from "@/lib/card-scan/cloud";
 import { 抽聊天, 填进稿, 填完话, 可能是另一个人, 另一个人话, 撤名片, 手填还在话, 记一笔, 有认到, type 认出 } from "@/lib/enterprise/wizard-prefill";

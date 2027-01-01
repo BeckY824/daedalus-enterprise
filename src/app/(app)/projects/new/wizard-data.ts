@@ -7,7 +7,7 @@ import { 计时起点, 节点超时天数, 超时回收在跑 } from "@/lib/proj
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 渠道口 } from "@/packs/channel-steps";
 import { 本人线of } from "@/lib/enterprise/assign-direction-db";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import type { 建档数据 } from "@/lib/project/wizard-data-type";
 import type { SessionUser } from "@/lib/auth";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";

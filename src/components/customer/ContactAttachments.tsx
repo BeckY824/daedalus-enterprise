@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Button, Modal } from "antd";
 import { PlusOutlined } from "@/components/icons";
 import AttachmentsPanel from "@/components/AttachmentsPanel";
-import type { 附件分类 } from "@/lib/enterprise/customer-v2";
+import type { 附件分类 } from "@/lib/biz-core/customer-v2";
 import { 名片打不开话 } from "@/lib/attachment-rules";
 
 /** 分类：企业版联系人附件的一格（名片 / 相册，2026-10-29）；不给 = 不分格（项目详情页那边照旧） */

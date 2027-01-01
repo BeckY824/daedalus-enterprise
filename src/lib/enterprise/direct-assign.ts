@@ -21,14 +21,14 @@ import { prisma } from "@/lib/prisma";
 import { getSetting } from "@/lib/settings";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织 } from "./org";
+import { 读组织 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 按区域分配of, 默认分配方向, 本人事业部, type 定线号 } from "./customer-region";
-import type { 客户地址 } from "./customer-v2";
-import { 分配方式叫法 } from "./dict";
+import type { 客户地址 } from "@/lib/biz-core/customer-v2";
+import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 读线部门 } from "./assign-eta";
 import { 客户号们 } from "./assign-direction-db";
-import { 企划线索计数key, 月份, 计不计数, type 线 } from "./lead-assign";
+import { 企划线索计数key, 月份, 计不计数, type 线 } from "@/lib/biz-core/lead-assign";
 import { 分配后估算推送 } from "./notice-sources";
 import { 换人定线 } from "./flow-line";
 

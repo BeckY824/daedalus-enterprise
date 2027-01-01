@@ -8,7 +8,7 @@
  * 出错、出卡、只读被拒、没答成由 runAgent 按程序状态判，不看答案的字；模型自己写的拒答才看 是拒答。
  */
 import { 别线项目不算说明 } from "../enterprise/pool-line-gate";
-import { 客户按名条件 } from "../enterprise/customer-title";
+import { 客户按名条件 } from "@/lib/biz-core/customer-title";
 
 export const 别线公海没算句 = "别的业务线在公海的项目没有算进来。";
 /**

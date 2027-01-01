@@ -12,12 +12,12 @@ import path from "node:path";
 import { strFromU8, unzipSync } from "fflate";
 
 const mocks = vi.hoisted(() => ({ 视图: false }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图外部拒: async () => (mocks.视图 ? { ok: false, error: "切换视图里不能导" } : null) }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 视图外部拒: async () => (mocks.视图 ? { ok: false, error: "切换视图里不能导" } : null) }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
 import { 导出核对表 } from "@/packs/finance/lib/recon-export";

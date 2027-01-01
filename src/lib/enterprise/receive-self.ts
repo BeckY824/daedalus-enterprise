@@ -18,7 +18,7 @@ import { getSetting } from "@/lib/settings";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 北京日, 是工作日, 刷新公司自定日 } from "./cn-workday";
+import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 有规矩 } from "@/lib/house-rules";
 import { 接收现在 } from "./receive-clock";
 

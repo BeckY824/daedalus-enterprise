@@ -27,7 +27,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { saveChannel, saveMainChannel } from "@/packs/channels/ui/actions";
 import { 读主渠道们 } from "@/lib/enterprise/channel-main";
 import { resolveAttribution } from "@/lib/attribution";
-import { 沿用主渠道属性, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import { 沿用主渠道属性, type 主渠道行 } from "@/lib/biz-core/channel-main-core";
 import { 按主渠道汇总, 只有主渠道的 } from "@/packs/channels/lib/channel-main-sum";
 import { 筛渠道, 环形of } from "@/packs/channels/lib/channel-dash";
 import { 列表行, 删不了 } from "@/packs/channels/ui/list-rows";

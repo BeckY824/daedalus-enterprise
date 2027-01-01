@@ -14,7 +14,7 @@ vi.mock("@/lib/enterprise/invalid-attach-gate", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
 

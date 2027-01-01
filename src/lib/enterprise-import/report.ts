@@ -18,16 +18,16 @@ import { AI补清洗, 去掉AI清洗, 格式说明键, 同一家说明键, type 
 import { 预演, type 失败明细, type 预演计数 } from "./apply"; import { 判死没写提醒, 没查判死话 } from "./verdict-skip"; import { 写不进提醒 } from "./unwritten-words";
 import { 清洗, 数一数, 名键, 联系人查重格, 归档号索引, type 本地索引, type 清洗结果, type 已有联系人 } from "./clean";
 import { 读回收站号键, 读备注号, 读已删客户 } from "./dedup";
-import { 联系人号查重键 } from "@/lib/enterprise/customer-v2";
+import { 联系人号查重键 } from "@/lib/biz-core/customer-v2";
 import { 成记录, 拆联系人, 拆出的客户ID列, type 读出的表 } from "./excel";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 可选项, 分配方式五值名 } from "@/lib/enterprise/dict";
+import { 可选项, 分配方式五值名 } from "@/lib/biz-core/dict";
 import { 有规矩 } from "@/lib/house-rules";
 import { 导入业务拒绝 } from "./refuse";
 import { 能落的主渠道入口 } from "@/lib/enterprise/channel-main";
 import { 猜映射, 客户类型留空提醒, 汇总客户类型留空, 说明键, 值对照, 值叫法, 值说法, 进备注, type 建议器, type 成员, type 表概要 } from "./mapping";
 import { 实体顺序, 字段中文, 格式类们, type 格式类, type 来源, type 实体, type 映射, type 原始记录, type 问题, type 待写, type 值对照名, type 列映射 } from "./types";
-import { 全称或显名, 显名列 } from "../enterprise/customer-title";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "../pool-phone-mask";
 import { 不接收的负责人们 } from "../enterprise/receive-pause"; import { 记名称待核 } from "./name-list"; import { 写清撞的是谁 } from "./hit-report"; import type { 撞上 as 撞上一位 } from "./tell-owner";
 

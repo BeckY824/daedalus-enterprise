@@ -6,7 +6,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 只留最新, type 现况条 as 条, type 通知判, type 段, type 项目行 } from "@/lib/pack-slots";
 import { 只看, 要办, 已办, 问号, 单状态 } from "@/lib/enterprise/notice-live-base";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 在职负责人或上级 } from "@/lib/project-core/org-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 关着办不了, 财务关着话 } from "@/lib/enterprise/finance-off";

@@ -5,19 +5,19 @@
  */
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 as 读项目表, 读人员 } from "@/lib/pack-read";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 到卡, 发票卡落点, 开票申请落点 } from "@/lib/project/proof-card";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 到卡, 发票卡落点, 开票申请落点 } from "@/lib/biz-core/proof-card";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 是币种 } from "@/lib/currency";
-import { 读组织 } from "@/lib/enterprise/org";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 认回打码名, type 名字读 } from "@/lib/name-restore";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
 import { 附言尾 } from "@/lib/enterprise/reject-reason";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 分段查 } from "@/lib/sql-chunk";

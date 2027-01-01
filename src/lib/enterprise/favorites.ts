@@ -1,16 +1,16 @@
 import { cache } from "react";
-import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 系统写 } from "@/lib/team-scope";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { getSetting, 设置原值们 } from "@/lib/settings";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
-import { 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/biz-core/permissions";
+import { 回避豁免, 我回避的公海项目 } from "@/lib/biz-core/pool-owner";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码器 } from "@/lib/biz-core/name-mask";
 
 /** 客户星标、项目收藏怎么存、怎么读（项目收藏在左栏；改动在 app/(app)/favorites.ts）。读的这一半不放在 "use server" 文件里：那里导出的每个函数都能被浏览器直接调，一个收 userId 的读函数放过去，就成了「传别人的 id 读别人的收藏」。 */
 export const 项目收藏键 = (userId: string) => `favorites-project:${userId}`;

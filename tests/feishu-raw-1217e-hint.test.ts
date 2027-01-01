@@ -16,9 +16,9 @@ vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<obje
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 首条起键, 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键, 判沟通无意义 } from "@/lib/biz-core/tri-state-quota";
 import { 未计入话of, 没读出未计入话 } from "@/packs/feishu/lib/feishu-short-raw";
-import { 没读出占位句 } from "@/lib/enterprise/feishu-raw-note";
+import { 没读出占位句 } from "@/lib/biz-core/feishu-raw-note";
 import { 页上挑客户写入 } from "@/packs/feishu/lib/feishu-page-flow";
 import { 初始态, 存态, type 发卡依赖 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 开暂存 } from "@/packs/feishu/lib/feishu-attach";

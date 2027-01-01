@@ -1,5 +1,5 @@
 /**
- * 企业版三大阶段的门（10-26，lib/project/stage-gates.ts + mql.ts + db.ts 改节点 / 记项目沟通 / 按必填推进）。
+ * 企业版三大阶段的门（10-26，lib/biz-core/stage-gates.ts + mql.ts + db.ts 改节点 / 记项目沟通 / 按必填推进）。
  *   - 记沟通：要选项目当前阶段（11-05 起不再问客户是否明确回复）；一条沟通一行标记（EntFollowUpMark，迁移 055，replied 一律 false）
  *   - 有效线索要有效沟通（11-05）：「线索验证」节点配的必填项（不含有效沟通、线索验证结果）都齐，没配看需求状态选了没有；
  *     不满足推不过「线索验证」，手动、自动推进都拦
@@ -15,7 +15,7 @@ import { 判MQL } from "@/lib/project/mql";
 import { 撤培育计划, 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
 import { 恢复, 软删客户, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 改项目 as 导入改项目, 读项目 as 导入读项目 } from "@/lib/enterprise-import/project-target";
-import { 缺有效沟通还差, 记沟通阶段问题, 缺本节点沟通, 要沟通的节点 } from "@/lib/project/stage-gates";
+import { 缺有效沟通还差, 记沟通阶段问题, 缺本节点沟通, 要沟通的节点 } from "@/lib/biz-core/stage-gates";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";

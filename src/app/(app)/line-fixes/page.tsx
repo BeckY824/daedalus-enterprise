@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { 待确认的分错线 } from "@/lib/enterprise/line-fix";
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 名字打码页 } from "@/lib/biz-core/name-mask";
 import LineFixesView from "./LineFixesView";
 
 export const dynamic = "force-dynamic";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Input, Select } from "antd";
-import { 其他项, 其他补充上限, 合其他, 拆其他 } from "@/lib/enterprise/dict-kinds";
+import { 其他项, 其他补充上限, 合其他, 拆其他 } from "@/lib/biz-core/dict-kinds";
 
 /**
  * 企业版选项字典的下拉（10-27 批注）：能搜；选了「其他」下面多一个必填的框，提交值是「其他：xxx」。

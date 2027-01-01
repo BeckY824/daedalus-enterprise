@@ -2,7 +2,7 @@
  * 领取、重复咨询的话和两个纯函数：弹框（DedupeClaimKey、RepeatInquiryKey）和新建表单里的槽（PoolClaimMarket）共用。
  * 单独放：引它的地方不必把弹框连带引进来
  */
-import { 主渠道入口前缀, 渠道显示名 } from "@/lib/enterprise/channel-main-core";
+import { 主渠道入口前缀, 渠道显示名 } from "@/lib/biz-core/channel-main-core";
 
 export const 查重领取说明 = "只能自动分配：领了直接按客户区域分给销售（不落在你名下），客户连项目一起给对方；这条沟通记在领到的项目上";
 export const 查重领取新建说明 = "只能自动分配：领了另建一条线索项目（这次的渠道、对接人），连客户和原来的项目一起按客户区域分给销售（不落在你名下）；沟通记在新建的线索项目上。客户原来的来源、联系人不改";

@@ -35,8 +35,8 @@ import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 我的跟进点阵 } from "./dots-actions";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的 } from "@/lib/project/lead-verify-proxy-list";
-import { 权限组织, 读组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 权限组织, 读组织 } from "@/lib/biz-core/org";
+import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 只看的人, 只看某人话 } from "@/lib/biz-core/permissions";
 import { 我能放弃的 } from "@/lib/enterprise/lead-giveup";
 import GiveUpHomeTodo from "./GiveUpHomeTodo";
 import { 提醒话们 } from "./home-todo-text";
@@ -53,9 +53,9 @@ import { 我要处理的待确认 } from "@/lib/enterprise/share-confirm";
 import { 名下超上限的人 } from "@/lib/enterprise/cap-over-mark";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打码页, 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打码页, 名字打过码 } from "@/lib/biz-core/name-mask";
 export const dynamic = "force-dynamic";
 
 /** 企业版能导入的人（设了「只看某人」的管理员也算，导入那颗由 只看挡 灰掉，别的管理入口照旧，T-0929；import-perm.ts，和设置里「导入记录」同一个口径）：空库「开始」卡的主按钮是去企业版导入（企业版不给灌演示数据，见 demo-data.ts） */

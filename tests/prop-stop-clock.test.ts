@@ -2,7 +2,7 @@ import { describe, it } from "vitest";
 import fc from "fast-check";
 import { 走表毫秒, 到点, 走表毫秒分段, 到点分段, 到点可执行, 此刻可执行, 续走, type 停表上下文, type 版本 } from "@/lib/enterprise/stop-clock-engine";
 import { 新待办的钟, 挪出夜里, 还原后的钟, 下一步, 步分钟 } from "@/lib/enterprise/repeat-todo-clock";
-import { 在夜里 } from "@/lib/enterprise/cn-workday";
+import { 在夜里 } from "@/lib/biz-core/cn-workday";
 
 /* 属性测试：不一条条列情况，只写「不管怎么设都该成立的规矩」，由 fast-check 造几百种组合去找反例。
    来由：重复咨询夜里停表漏做（T-1795）、首页倒计时和后台扫描各算一套对不上（1230 批踩坑 38）。

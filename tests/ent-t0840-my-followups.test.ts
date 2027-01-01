@@ -19,7 +19,7 @@ vi.mock("@/lib/llm", () => ({
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOLS } from "@/lib/agent/tools";
 import { 认意图 } from "@/lib/agent/intents";
 import { 问的是我的跟进, 问按内容分组, 只算本人句 } from "@/lib/agent/follow-mine";

@@ -33,7 +33,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { SignJWT } from "jose";
 import { defaultClient as raw } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 const 只读 = "p_ro";
 

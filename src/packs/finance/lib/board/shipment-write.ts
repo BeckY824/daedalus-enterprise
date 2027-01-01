@@ -5,9 +5,9 @@
 import { 改项目 } from "@/lib/pack-write/project";
 import type { Prisma } from "@/generated/prisma"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 是交付 } from "@/lib/project-core/nodes";
-import { 已备货的备货状态 } from "@/lib/project/proj-fields";
+import { 已备货的备货状态 } from "@/lib/biz-core/proj-fields";
 import { 发货停了, 放行依据, 放过了, 还要备货, 查真发过, 读备着的货, 记备着的货 } from "@/packs/finance/lib/board/shipment-gate";
 import { 退回推进, 强退备货, 放行时已过, 记放行前货, 放行前的货 } from "@/packs/finance/lib/board/shipment-push";
 import { 发货表, 原状态, type 发货动作, type 发货原状态, type 发货格, type 发货分支 } from "@/lib/project/finance-board/states";

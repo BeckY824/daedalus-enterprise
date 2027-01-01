@@ -2,10 +2,10 @@
 import { 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 能撤销结算确认 } from "@/lib/enterprise/permissions";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 能撤销结算确认 } from "@/lib/biz-core/permissions";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { 默认币种 } from "@/lib/currency";
 import { 合同格币种, 合同格列 } from "@/lib/project/order-amount";
 import { 看得到金额 } from "@/packs/finance/lib/fee-values";

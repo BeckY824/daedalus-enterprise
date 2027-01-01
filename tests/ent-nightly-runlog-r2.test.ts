@@ -16,7 +16,7 @@ const 坏库 = vi.hoisted(() => {
 vi.mock("@/lib/prisma", () => ({ prisma: 坏库.递归, defaultClient: 坏库.递归 }));
 vi.mock("@/lib/settings", () => ({ getSetting: async () => 坏库.抛(), setSetting: async () => 坏库.抛() }));
 vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
-vi.mock("@/lib/enterprise/view-as", () => ({ 视图中跳过: async () => 坏库.抛(), 正在切换视图: () => false }));
+vi.mock("@/lib/biz-core/view-as", () => ({ 视图中跳过: async () => 坏库.抛(), 正在切换视图: () => false }));
 vi.mock("@/lib/telemetry/store", () => ({
   遥测开着: () => true,
   写一条: (x: Record<string, unknown>) => { 行们.值.push(x); return true; },

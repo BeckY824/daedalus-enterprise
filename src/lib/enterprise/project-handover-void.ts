@@ -9,7 +9,7 @@ import type { 线确认 } from "./cross-line-confirm";
 import { 待审核, 已作废, 在路上条件, 直转作废记号, 读ids } from "./handover-db";
 import { 是项目单 } from "./handover-object";
 import { notify } from "./notify";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 
 /** 确认线里去掉这个项目的那条：留着的话，接手人确认时对不上会被拦 */
 function 去掉线(文: string | null, projectId: string): string | null {

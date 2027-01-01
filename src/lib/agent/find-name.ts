@@ -14,7 +14,7 @@
  *
  * 只查有人名、且人会问「他电话多少」的四张表。商机、合同不查——那不是人。
  */
-import type { Prisma } from "@/generated/prisma"; import { 记不打, 记客户, 名字打码器, 说不清 } from "@/lib/enterprise/name-mask";
+import type { Prisma } from "@/generated/prisma"; import { 记不打, 记客户, 名字打码器, 说不清 } from "@/lib/biz-core/name-mask";
 import { 按线找客户 } from "../enterprise/pool-line-search";
 import { 教练用户where, 业务角色名们, 名册范围话 } from "./coach-people";
 import { prisma } from "../prisma";
@@ -22,15 +22,15 @@ import { 负责人显示名, 无负责人占位邮箱, 非历史创建人账号 
 import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件, 子表号码联系人SQL } from "@/lib/search-keyword";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 按市管仅, 池内SQL, 池外SQL } from "@/lib/search-pool-sql";
-import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 渠道启用 } from "@/lib/biz-core/channel-main-core";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
-import { 公海脱敏, 公海名打码, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 公海脱敏, 公海名打码, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 公海打码文字, 名字数字串 } from "@/lib/pool-phone-mask";
 import { 别线公海只给名, 别线公海客户条件, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /** 一张表里的命中 */

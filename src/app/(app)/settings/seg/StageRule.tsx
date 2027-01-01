@@ -13,7 +13,7 @@ import SaveButton from "@/components/SaveButton";
 import { CardSave } from "../SaveBar";
 import NurtureHidePanel from "../NurtureHidePanel";
 import { 企业版字典, 字典of, 出口叫法上限 } from "@/lib/project-core/stage-dict";
-import { 要沟通的节点 } from "@/lib/project/stage-gates";
+import { 要沟通的节点 } from "@/lib/biz-core/stage-gates";
 import { 存法, 结果 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";

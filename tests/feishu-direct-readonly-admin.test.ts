@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 const 开关 = new Map<string, boolean>();
@@ -15,7 +15,7 @@ vi.mock("@/lib/agent/paste-autofill", () => ({ 粘贴直写后续: async () => (
 
 import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import { 只读回执话, 只读原因话 } from "@/packs/feishu/lib/feishu-receipt-text";
-import { 只读角色话 } from "@/lib/enterprise/permissions";
+import { 只读角色话 } from "@/lib/biz-core/permissions";
 
 const 事件 = JSON.stringify({ event: { message: { message_id: "om_1", message_type: "text", content: JSON.stringify({ text: "星河贸易有限公司报价" }) } } });
 const 发们: string[] = [];

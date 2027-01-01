@@ -3,7 +3,7 @@
  * 只在项目这一层放，不改 pool-line-view.ts 的 别线公海客户们（那是全站共用的「客户只给名字」）。
  * 只认负责人本人；上级、组员、教练不走这里。放得开的只有：自己传的附件、项目画像；客户资料、别人写的沟通和附件照旧不给。
  */
-import type { 谁 } from "./permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 别线公海只读 } from "./pool-line-view";
 import { 项目给看档 } from "./pool-line-scope";
 

@@ -12,9 +12,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "../reset";
 import { 北京时刻 } from "../helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 规则 } from "@/lib/biz-core/rules";
 import { runAgent } from "@/lib/agent/run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

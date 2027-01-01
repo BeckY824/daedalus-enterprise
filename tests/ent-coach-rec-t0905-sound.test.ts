@@ -42,10 +42,10 @@ vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} 
 import { SignJWT } from "jose";
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
+import { 视图票, 签视图票 } from "@/lib/biz-core/view-as";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 读项目主题 } from "@/packs/coach/lib/coach-topic-db";
 import { 有声音吗, 没声音话 } from "@/lib/enterprise/recording/rec-sound";

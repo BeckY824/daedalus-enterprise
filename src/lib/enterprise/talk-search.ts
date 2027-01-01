@@ -8,8 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { 全角转半角 } from "@/lib/fullwidth";
 import { 名字号打码 } from "@/lib/name-phone";
 import { 排除id们 } from "@/lib/pool-name-exception";
-import { 名字打码器, 备注打码 } from "./name-mask";
-import { 正文号打码 } from "./talk-mask";
+import { 名字打码器, 备注打码 } from "@/lib/biz-core/name-mask";
+import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 
 type 条件 = Prisma.FollowUpWhereInput;
 type 列 = "title" | "content";

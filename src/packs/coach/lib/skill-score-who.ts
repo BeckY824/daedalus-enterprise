@@ -11,7 +11,7 @@
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 能看教练台 } from "@/packs/coach/lib/coach-desk";
 import { 直属上级of } from "@/lib/project-core/org-core";
-import { 能当负责人, 只读角色, 有业务角色 } from "@/lib/enterprise/permissions";
+import { 能当负责人, 只读角色, 有业务角色 } from "@/lib/biz-core/permissions";
 import type { 打分方, 参与方 } from "@/packs/coach/lib/skill-score-rules";
 
 type 谁 = { id: string; role?: string | null };

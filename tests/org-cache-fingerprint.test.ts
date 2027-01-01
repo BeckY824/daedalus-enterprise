@@ -1,5 +1,5 @@
 /**
- * 组织读取跨请求缓存（11-28 提速 F2，src/lib/enterprise/org.ts 读组织 + market-db.ts 读市场成员们，
+ * 组织读取跨请求缓存（11-28 提速 F2，src/lib/biz-core/org.ts 读组织 + market-db.ts 读市场成员们，
  * 经 request-memo.ts 跨请求记住）。钉的是：
  * - 没人写：连读几次只发一轮 SQL（组织 4 句、市场成员 2 句），命中前后的组织内容逐项一样（对拍现读）
  * - 写后下一次读就是新的：改业务角色、停用、拖部门、改上下级、改设置键（回收站副手 / 线索分配开关 / 市场部门键）——本进程写
@@ -49,11 +49,11 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { 关读通道 } from "@/lib/read-pool";
 import { 库指纹 } from "@/lib/home-cache";
 import { 等日志齐 } from "./query-log";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 市场部门key, 市场成员key } from "@/lib/enterprise/market";
+import { 市场部门key, 市场成员key } from "@/lib/biz-core/market";
 import { 回收站副手键 } from "@/lib/project-core/org-core";
-import { 规则 } from "@/lib/enterprise/rules-table";
+import { 规则 } from "@/lib/biz-core/rules-table";
 import { 忘掉跨请求记住的, 跨请求记住, 跨请求最长毫秒 } from "@/lib/request-memo";
 
 const 原环境 = { ...process.env };

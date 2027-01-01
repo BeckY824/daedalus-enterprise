@@ -4,8 +4,8 @@
  * 先把交上来的规整好、该拦的先拦，再给 saveCustomer 一个「接着建」，在建客户的同一个事务里写下去。
  * 中途哪一步失败整笔回滚：客户、联系人、项目、跟进一行不留（tests/project-wizard.test.ts）。
  */
-import { 清微信 } from "../enterprise/contact-format";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 清微信 } from "@/lib/biz-core/contact-format";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import type { Prisma } from "@/generated/prisma";
 import { hasVisibleText } from "../form-validation";
 import { 规整手机号 } from "../phone";
@@ -15,18 +15,18 @@ import { FOLLOW_TYPES } from "../constants";
 import { 是币种, 默认币种 } from "../currency";
 import { dayjs } from "../utils";
 import { 第一个节点, 企业版字典, 节点序号 } from "@/lib/project-core/nodes";
-import { 有效线索节点, 建档不能过线索验证 } from "./stage-gates";
+import { 有效线索节点, 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";
 import { 记沟通标记 } from "@/lib/project-core/stage-gates";
 import { 登记接着建, type 接着建 } from "@/lib/project-core/hook";
 import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 下一步文字上限 } from "@/lib/project-core/project-fields";
-import { 是占位值 } from "./required";
+import { 是占位值 } from "@/lib/biz-core/required";
 import { 新项目默认值 } from "@/lib/project-core/proj-fields";
 import type { 补潜客培育 } from "./nurture";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
-import { 认业务线, 业务线不认得, type 项目线 } from "@/lib/enterprise/assign-line";
+import { 认业务线, 业务线不认得, type 项目线 } from "@/lib/biz-core/assign-line";
 import { 新项目所在地, type 新项目所在地输入 } from "./profile-rules";
-import { 联系人姓名问题, type 客户地址 } from "@/lib/enterprise/customer-v2";
+import { 联系人姓名问题, type 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 规整指定回复, type 指定回复 } from "@/lib/project-core/time-fields";
 // 清历史隐藏标记 只引类型：history-hide.ts 带 prisma / team-scope（Node API），ProjectDetail 等客户端组件会经本文件把它打进浏览器包；由调用方（projects/actions.ts）传进来，同 建潜客培育
 import type { 清历史隐藏标记 as 清标记函数 } from "@/lib/enterprise/history-hide";

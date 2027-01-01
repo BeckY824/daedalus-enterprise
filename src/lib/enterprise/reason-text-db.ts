@@ -4,7 +4,7 @@ import { 能力表, 新功能开着 } from "@/lib/capability";
 import { 读占位词, 按行造词表, 判定词表键们 } from "./tri-state-db";
 import { 设置原值们 } from "@/lib/settings";
 import { 记交接痕起点 } from "@/lib/capability-store";
-import { 原因门槛of, 核手填原因, 手填原因缺话, 规整手填原因, type 原因来源, type 原因门槛 } from "./reason-text";
+import { 原因门槛of, 核手填原因, 手填原因缺话, 规整手填原因, type 原因来源, type 原因门槛 } from "@/lib/biz-core/reason-text";
 
 export const 原因填写开着 = (): boolean => 新功能开着(能力表.原因填写);
 export const 读原因门槛 = async (): Promise<原因门槛> => {

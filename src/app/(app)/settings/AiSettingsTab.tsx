@@ -23,7 +23,7 @@ import { MCP接入命令 } from "@/lib/mcp/commands";
 import McpCommands from "./McpCommands";
 import McpAdminBlock from "./McpAdminBlock";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { useFlip } from "./use-flip";
 
 export type LlmView = {

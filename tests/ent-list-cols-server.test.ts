@@ -13,11 +13,11 @@ const 能改 = vi.fn<(...a: unknown[]) => boolean>();
 const 权限组织 = vi.fn(async () => ({}));
 
 vi.mock("@/lib/settings", () => ({ getSetting: async () => 存.值, setSetting: (k: string, v: unknown) => setSetting(k, v) }));
-vi.mock("@/lib/enterprise/org", () => ({ 读组织: () => 读组织(), 权限组织: () => 权限组织() }));
-vi.mock("@/lib/enterprise/field-perm", () => ({ 字段权限of: (id: string) => 字段权限of(id) }));
+vi.mock("@/lib/biz-core/org", () => ({ 读组织: () => 读组织(), 权限组织: () => 权限组织() }));
+vi.mock("@/lib/biz-core/field-perm", () => ({ 字段权限of: (id: string) => 字段权限of(id) }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "me", role: "ADMIN" }) }));
 vi.mock("@/lib/audit", () => ({ recordAudit: (x: unknown) => recordAudit(x) }));
-vi.mock("@/lib/enterprise/permissions", () => ({ 能改后台设置: (...a: unknown[]) => 能改(...a) }));
+vi.mock("@/lib/biz-core/permissions", () => ({ 能改后台设置: (...a: unknown[]) => 能改(...a) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/not-there", () => ({ 不在了: (e: unknown) => ({ ok: false as const, error: String(e) }) }));
 

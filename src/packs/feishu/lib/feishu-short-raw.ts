@@ -8,7 +8,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读占位词, 读沟通附件们 } from "@/lib/enterprise/tri-state-db";
 import { 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
-import { 中文字数, 英文单词数, 去说话人, 门槛of, 无效原因话, 无效沟通原因of, 二期无效原因, type 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import { 中文字数, 英文单词数, 去说话人, 门槛of, 无效原因话, 无效沟通原因of, 二期无效原因, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 
 /** 没读出文字（正文是占位句、没补够字、附件也不算有效）：页上弹窗和卡上同一句 */
 export const 没读出未计入话 = "没读出文字，这条不算有效沟通；可以补上聊了什么";
@@ -20,7 +20,7 @@ async function 没读出不算有效(跟进id: string): Promise<boolean> {
   return 无效沟通原因of(f.content, { 占位词: 词, 写入: f.createdAt, 附件: 附 }) !== null;
 }
 import type { 卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
-import { 没读出占位句 } from "@/lib/enterprise/feishu-raw-note";
+import { 没读出占位句 } from "@/lib/biz-core/feishu-raw-note";
 
 const prisma = 包库("飞书");
 

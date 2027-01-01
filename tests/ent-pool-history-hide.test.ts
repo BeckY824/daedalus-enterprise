@@ -34,7 +34,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读公海页, 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";

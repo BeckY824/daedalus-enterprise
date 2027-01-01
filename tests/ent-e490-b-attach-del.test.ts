@@ -31,7 +31,7 @@ import { DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 沟通附件删权of, 沟通附件超时话, 附件带删权 } from "@/lib/enterprise/follow-attach-del";
 import { 建组织 } from "@/lib/project-core/org-core";
 import { setSetting } from "@/lib/settings";
-import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 
 const 附件夹 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-e490b-"));

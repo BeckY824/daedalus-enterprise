@@ -2,7 +2,7 @@
 /** ChannelPicker 的级联框本体（点到渠道选择才取）；渠道树和取值规矩都在 ChannelPicker.tsx */
 import { useEffect, useRef } from "react";
 import { Cascader } from "antd";
-import { 渠道显示名 } from "@/lib/enterprise/channel-main-core";
+import { 渠道显示名 } from "@/lib/biz-core/channel-main-core";
 import { 选中的渠道, type 可选渠道, type 节点 } from "./ChannelPicker";
 
 export default function ChannelCascader({ 树, 当前, 常用们, 开, set开, style, allowClear, disabled, placeholder, onChange, "aria-label": ariaLabel }: {

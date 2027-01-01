@@ -13,13 +13,13 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 加费用字段 } from "@/packs/finance/lib/fee-fields-admin";
 import { 费用值动作, 费用日志翻页上限 } from "@/packs/finance/lib/fee-values";
 import { 读操作日志页, 日志取数上限 } from "@/lib/enterprise/log-read";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 加载更早费用日志Action } from "@/app/(app)/settings/audit-fee-more-actions";
 
 const 固定 = new Date(1_700_000_000_000);

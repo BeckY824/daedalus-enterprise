@@ -2,7 +2,7 @@
  * 企业版组织架构（2026-10-24）：直属 / 虚线上级、下属、管理员三类的纯函数。
  */
 import { expect, it } from "vitest";
-import { 建组织, 推业务角色, 直属上级of, 虚线上级of, 实线下属, 虚线下属, 管理员类别of, 部门层数, 部门挪动问题, 上级设置问题, 部门树, type 组织部门 } from "@/lib/enterprise/org";
+import { 建组织, 推业务角色, 直属上级of, 虚线上级of, 实线下属, 虚线下属, 管理员类别of, 部门层数, 部门挪动问题, 上级设置问题, 部门树, type 组织部门 } from "@/lib/biz-core/org";
 
 const 部门: 组织部门[] = [
   { id: "nei", name: "内贸部", parentId: null, sort: 0 },

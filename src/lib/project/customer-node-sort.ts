@@ -5,7 +5,7 @@ import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 我能看的项目们 } from "./customer-list-projects";
 import { 最近有动静的 } from "@/lib/project-core/customer-list-projects";
 import { 进程位of } from "./sort-extra";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 
 /**
  * 客户列表「当前节点」表头排序（1214A-sort2）。当前节点 = 我能看的、不在公海的项目里「最近有动静」的那个（最近有动静的，和列上显示同一份），

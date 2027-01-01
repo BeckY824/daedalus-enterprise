@@ -67,9 +67,9 @@ vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 看全部 } from "@/lib/team-scope";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota, consumeAiQuota, AI_LIMIT } from "@/lib/ai-quota";
 import { aiUsageThisMonth } from "@/lib/ai-usage";

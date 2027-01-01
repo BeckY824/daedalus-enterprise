@@ -2,8 +2,8 @@
  * 客户详情「更多操作 ▾」摆不摆删除（T-1040）：切换视图（看别人视角）时不摆。删除申请开关关着只给系统管理员（照样要过「能删除」）；
  * 开着按 删除走法，能直接删或能申请的都摆（T-1025）。只管摆不摆，能不能删仍由服务端 deleteCustomers 的 删除挡 判
  */
-import { 是系统管理员, type 谁 } from "./permissions";
-import { 删除走法 } from "./permissions-delete";
+import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
+import { 删除走法 } from "@/lib/biz-core/permissions-delete";
 import { 删除申请开着 } from "./delete-request-core";
 import type { 组织 } from "@/lib/project-core/org-core";
 

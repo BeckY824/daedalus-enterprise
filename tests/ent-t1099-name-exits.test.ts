@@ -37,15 +37,15 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 撞号结论 } from "@/lib/enterprise/contact-dedupe";
 import { 客户名查重 } from "@/lib/enterprise/dupe-ledger";
 import { 数转走的项目 } from "@/lib/enterprise/carry-over-db";
 import { 读的我 } from "@/lib/team-scope";
 import { 查占写档案 } from "@/lib/enterprise/customer-extra-save";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 待确认 } from "@/lib/enterprise/handover-db";
 import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 撤回合并单 } from "@/app/(app)/customers/merge-actions";
@@ -56,7 +56,7 @@ import { 一键建培育项目, 建项目带走的项目 } from "@/app/(app)/cus
 import { businessDayjs } from "@/lib/business-clock";
 import { 读名单项目 } from "@/lib/project/list";
 import { 点得开的项目 } from "@/lib/enterprise/favorites";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import { detachContact, undoDetachContact, deleteUnassignedContact, restoreContact } from "@/app/(app)/customers/[id]/actions";
@@ -64,7 +64,7 @@ import { 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
 import { mergeLeadInto } from "@/app/(app)/leads/actions";
 import { 读我的通知 } from "@/actions/notice-actions";
 import { 列对话, 读对话 } from "@/app/(app)/dashboard/threads";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 并进来的合并单, 项目合并单们 } from "@/app/(app)/customers/merge-actions";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
@@ -371,7 +371,7 @@ describe("只带项目编号的读数：项目名单、收藏的项目", () => {
       for (const k of ["签约客", "签约项"]) { expect(出).toContain(`${k}136****0001`); expect(出).toContain(`${k}13612340002`); }
       expect(出).not.toContain("13612340001");
       expect(出).not.toContain(隔.c); expect(出).not.toContain(直.c);
-      const { 说不清 } = await import("@/lib/enterprise/name-mask");
+      const { 说不清 } = await import("@/lib/biz-core/name-mask");
       const 打 = await 以谁的身份("nm_mm2", () => 名字打码器("nm_mm2"));
       expect(打.深([{ 客户: "没编号13612340003" }, { customerId: 直.c, 客户: "有编号13612340002" }], 说不清)).toEqual([{ 客户: "没编号136****0003" }, { customerId: 直.c, 客户: "有编号13612340002" }]);
     } finally {
@@ -490,7 +490,7 @@ import { saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
 import { 读现值 } from "@/lib/agent/current-values";
 import { TOOLS, TOOL_MAP } from "@/lib/agent/tools";
 import { getBusiness } from "@/lib/business";
-import { 造打码器 } from "@/lib/enterprise/name-mask";
+import { 造打码器 } from "@/lib/biz-core/name-mask";
 import { 合并客户 as 合并客户2 } from "@/app/(app)/customers/merge-actions";
 import CustomersPage2 from "@/app/(app)/customers/page";
 describe("第二轮审查：合并补简称、列表里的别家客户名、带星原名照搬", () => {
@@ -685,7 +685,7 @@ describe("X³ 报错话、写入卡、读数里的自由文字", () => {
     const 出 = await 以谁的身份("nm_mm", async () => {
       const { TOOL_MAP } = await import("@/lib/agent/tools");
       const ctx = { userId: "nm_mm", userName: "市", b: { ...(await (await import("@/lib/business")).getBusiness()), projectMode: true }, recordOffset: 0, proposals: [] as unknown[] };
-      expect((await (await import("@/lib/enterprise/name-mask")).名字打码器("nm_mm")).打(项.id), "这条对他该打码").toBe(true);
+      expect((await (await import("@/lib/biz-core/name-mask")).名字打码器("nm_mm")).打(项.id), "这条对他该打码").toBe(true);
       const r = await TOOL_MAP.get("propose_lead_verify")!.run({ project: "待核项", projectId: 项.id, 判: "有效", reason: "核过" }, ctx as never);
       expect(ctx.proposals.length, 全文(r)).toBe(1);
       return 全文([r, ctx.proposals]);
@@ -780,7 +780,7 @@ import { 老客户清单 } from "@/lib/research/similar";
 import { 项目页去向, 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 财务板块键 } from "@/lib/project-core/finance-board/switch";
 import { setSetting } from "@/lib/settings";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 我的异议 } from "@/lib/enterprise/objection";
 import { 待手工退回们 } from "@/lib/enterprise/objection-judge";
 import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";

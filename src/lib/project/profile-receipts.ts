@@ -4,21 +4,21 @@
  * 只恢复最近 3 条：再老的回执从操作记录 / 项目画像那块进（同一个撤回函数）；回执只是入口之一，不堆满屏。
  * 项目态按库里此刻的值和 ai_undo 留痕判：退过的 = 已退，没经撤回被改回旧值 = 回原值，写入后被人改成别的 = 改过，其余仍可退。
  */
-import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
-import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
-import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
+import { 还在冷却 } from "@/lib/biz-core/pool-cooldown";
+import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
+import { 带交接痕于 } from "@/lib/biz-core/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 项目画像项, 字典定义 } from "@/lib/biz-core/dict-kinds";
 import { 读现值, 同值 } from "./profile-suggest";
 import { 能管项目 } from "./db";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 没设业务角色, 能领公海, 只读角色, 能进设置, 能看项目, 权限项目选, 带已加入, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 没设业务角色, 能领公海, 只读角色, 能进设置, 能看项目, 权限项目选, 带已加入, 只看的人, 只看某人话 } from "@/lib/biz-core/permissions";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
-import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
+import { 项目冷却问题 } from "@/lib/biz-core/return-cooldown-db";
 import { 历史负责人 } from "@/lib/project-core/pool-owner";
 import { 项目管不了话, 写入人管不了话, 推进下一步, 改过下一步, type 撤销指引 } from "@/lib/project-core/profile-undo-hint";
-import { 原负责人挡着 } from "./pool-owner";
+import { 原负责人挡着 } from "@/lib/biz-core/pool-owner";
 import { 合同锁列, 合同锁着 } from "./node-back";
 import { 改写合同列 } from "./contracts-db";
 import { 项目异议入口of } from "@/lib/enterprise/objection";

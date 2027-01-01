@@ -1,5 +1,5 @@
 import { 猜音频类型, 纪要原文分类 } from "@/lib/attachment-rules";
-import { 附件认法, type 沟通附件 } from "@/lib/enterprise/tri-state-quota";
+import { 附件认法, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
 
 /** 挑好的文件各自的类型（E-848，默认普通）：File 对象是同一个，换类型不用动文件数组本身 */
 export const 文件类型们 = new WeakMap<File, string>();

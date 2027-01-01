@@ -9,11 +9,11 @@ import { 造核对数据, 造人, 造单, 拨, 北京, type 人 } from "./helper
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";

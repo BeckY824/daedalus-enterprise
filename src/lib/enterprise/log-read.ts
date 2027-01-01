@@ -3,10 +3,10 @@ import { prisma } from "@/lib/prisma";
 import type { 日志范围 } from "./log-scope";
 import { 项目口 } from "@/packs/project-steps";
 import { 提成公式动作, 费用值动作 } from "@/lib/project-core/settle-words";
-import { 权限组织 } from "./org";
-import { 公海名打码, 在公海的客户们 } from "./phone-mask";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 出公海那一行动作 } from "./pool-exit-row";
-import type { 谁 } from "./permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 
 /** 「改提成公式」的留痕带整份公式（T-0699）：从严，只给一律看得到底价的人（财务、系统管理员），不论隐藏开关开没开；没传看的人 = 不给 */
 async function 藏的动作(我?: 谁 | string): Promise<string[]> {

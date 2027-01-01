@@ -10,7 +10,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 有规矩 } from "@/lib/house-rules";
 
-import { 客户显名, 显名列 } from "./customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 type 库 = Prisma.TransactionClient | typeof prisma;
 

@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); },
 }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图中 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图中 }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
@@ -34,9 +34,9 @@ vi.mock("@/app/(app)/projects/ProjectsView", () => ({ default: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import CustomersPage from "@/app/(app)/customers/page";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 关键词分页, 认得的条件, 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";

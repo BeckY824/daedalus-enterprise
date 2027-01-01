@@ -9,11 +9,11 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 超时通知种类 } from "@/lib/enterprise/reply-overdue";
 import { 扫未读抄送, 抄送通知种类, 抄送生效key, 提醒抄送键, 收回告知键 } from "@/lib/enterprise/unread-cc";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
 
 const 分 = 60_000;
 // 基准 = 远期某个周一的北京零点（毫秒数；默认周一到周五上班、周六日休息），不依赖真实今天
@@ -305,7 +305,7 @@ describe("入口：不触发的类型", () => {
     expect(await 抄送行()).toHaveLength(0);
   });
   it("超时自动转规则关着：不扫", async () => {
-    const { 规则 } = await import("@/lib/enterprise/rules");
+    const { 规则 } = await import("@/lib/biz-core/rules");
     await setSetting(规则.超时自动转.key, false);
     invalidateSettingsCache();
     const pid = await 造项目(销售);

@@ -15,7 +15,7 @@ vi.mock("@/lib/business", async (orig) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, chatJSON: async () => ({ 建议: [] }) }));
-vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<object>()), 节点推进生效: () => false }));
+vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<object>()), 节点推进生效: () => false }));
 
 import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
 import { 存态, 初始态 } from "@/packs/feishu/lib/feishu-card-flow";

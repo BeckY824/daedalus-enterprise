@@ -17,7 +17,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import type { PrismaClient } from "@/generated/prisma";
 import { 是附件编号, 是沟通附件类型, type 附件, type 归属 } from "./attachment-rules";
-import { 看待确认 } from "./enterprise/soft-delete-core";
+import { 看待确认 } from "@/lib/biz-core/soft-delete-core";
 import { 本进程跑后台任务 } from "./jobs";
 import { 分段查 } from "./sql-chunk";
 import { 沟通录音行们 } from "./enterprise/follow-rec-list";

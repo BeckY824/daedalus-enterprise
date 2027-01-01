@@ -9,7 +9,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import type { 一段, 本人提成说明 } from "@/lib/pack-slots";
 import { 包库不限范围 } from "@/lib/pack-db";
 import { 有规矩 } from "@/lib/house-rules";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 金额 as 金额格式, 按币种合计 } from "@/lib/currency";
 import { 分到每人, 读分配快照, 快照分配, 固定提成币种 } from "@/packs/finance/lib/commission";
 import { 改写合同列 } from "@/lib/project/contracts-db";

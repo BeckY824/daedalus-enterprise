@@ -13,7 +13,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => { if (!mocks.user) throw
 import { resetDb } from "./reset";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 能看功能使用, 读功能使用, 只有系统管理员能看功能使用, 功能使用读不到, 页面SQL, 参数行, SQL文件, 忘掉功能使用缓存 } from "@/lib/enterprise/use-count-report";
 import { 功能中文名 } from "@/lib/enterprise/use-count-names";
 import { 周数选项, 默认周数 } from "@/lib/enterprise/use-count-weeks";

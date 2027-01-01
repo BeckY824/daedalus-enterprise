@@ -18,7 +18,7 @@ import type { Suggestion } from "./HomeChat";
 import type { Turn } from "@/lib/home-thread";
 /** Composer.tsx 顶着行数上限，这两样从这里转一手 */
 export { useViewAs } from "@/components/ViewAsContext";
-export { 视图外部话 } from "@/lib/enterprise/view-as-words";
+export { 视图外部话 } from "@/lib/biz-core/view-as-words";
 
 export function ComposerTools({ 宽, 摆背调键, 背调模式, on切背调, files, setFiles, 在跑, 邮件, on开邮件, 摆粘贴键, on粘贴, on预载, 附件字, 摆附件键 = true }: {
   宽: boolean;

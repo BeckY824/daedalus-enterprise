@@ -39,16 +39,16 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 二期起键, 首条起键, 首条状态of } from "@/lib/enterprise/tri-state-quota";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 二期起键, 首条起键, 首条状态of } from "@/lib/biz-core/tri-state-quota";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { saveFollowUp, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
 import { 读项目客户上一条, 记项目沟通Action } from "@/app/(app)/projects/actions";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { beijingDay } from "@/lib/business-clock";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 市场成员key } from "@/lib/biz-core/market";
 import { 清复制读法限频, 复制读法每分钟上限, 限频话 } from "@/lib/enterprise/copy-hint";
 import { 读客户上一条 } from "@/app/(app)/projects/actions";
 

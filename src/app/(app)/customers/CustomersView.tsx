@@ -46,9 +46,9 @@ import { 去掉再分框 } from "@/lib/enterprise/cooldown-blocked-words";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel, 外贸精简, 签约叫 } from "@/lib/business-config";
 import { WhatsApp网址, 官网网址, 官网短写, 客户等级, 客户等级说明, type 客户等级 as 等级 } from "@/lib/customer-extra";
-import { 级别选项, 拼地址 } from "@/lib/enterprise/customer-v2";
-import { 主渠道显示名, 渠道显示名 } from "@/lib/enterprise/channel-main-core";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 级别选项, 拼地址 } from "@/lib/biz-core/customer-v2";
+import { 主渠道显示名, 渠道显示名 } from "@/lib/biz-core/channel-main-core";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 import LevelLetter, { 级别下拉 } from "@/components/LevelLetter";
 import { useLocalPref } from "@/lib/local-pref";
 import { useNarrow } from "@/lib/roster";
@@ -76,9 +76,9 @@ import type { 建档数据 } from "../projects/new/ProjectWizard";
 import type { 批量客户预看, 批量客户自动分配行 } from "../leads/assign-actions";
 import type { 自动结果 } from "./TransferDialog";
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext"; import { 星列, 下一步列, 下一步附, 只看星标钮, 没星标话, type 切星 } from "./CustomerStarColumn"; import type { 存下一步时间 } from "@/components/NextStepTimeButton";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 归档档位们 } from "@/lib/enterprise/archive-tier";
-import { 三态筛选值们, 三态标字, 三态标说明, 三态显示名, 进公海理由显示, type 三态标 } from "@/lib/enterprise/tri-state-label";
+import { 三态筛选值们, 三态标字, 三态标说明, 三态显示名, 进公海理由显示, type 三态标 } from "@/lib/biz-core/tri-state-label";
 import { 字典of, 阶段们, 后售培育名, type 阶段, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
 import type { 客户项目概况 } from "@/lib/project/customer-list-projects";
 import { 电话列宽, 电话判断宽 } from "@/lib/phone-col-width";
@@ -92,7 +92,7 @@ import NewMenuButton from "@/components/NewMenuButton";
 import { 取客户页表单料, type 客户页表单料 } from "@/app/(app)/customers/form-data-action";
 import { 看板工具位 } from "@/components/customer/board-slot";
 import { 客户编号显示 } from "@/lib/customer-no";
-import { 客户抬头, 客户显名, type 抬头节点格 } from "@/lib/enterprise/customer-title";
+import { 客户抬头, 客户显名, type 抬头节点格 } from "@/lib/biz-core/customer-title";
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 切我分出去的去掉, 触点显示名, type 来源筛选组 } from "@/lib/enterprise/customer-source-filter";
 import FilterSelect from "@/components/FilterSelect";
@@ -329,7 +329,7 @@ type Props = {
   /** 企业版这一页公海里原负责人是我的：领取按钮灰着、悬停说「原负责人不能领回」（lib/project-core/pool-rules.ts）。别的版本一律空 */
   原负责人领不回ids?: string[];
   /** 企业版批量转给别人时可选的转让原因（字典「转让原因」）；选项空 = 不问（别的版本） */
-  转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/enterprise/reason-text").原因门槛 };
+  转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/biz-core/reason-text").原因门槛 };
   /** 1212A-70g：转让框跨页全选时取选中客户标的业务线各几位（企业版 page 传；没给 = 页外的当没标、不限，服务端拦） */
   取标签线数?: (客户ids: string[]) => Promise<{ 内贸: number; 外贸: number }>;
   /** T-1277：转让框打开时问选中的客户里几位正在离职交接中（企业版 page 传） */

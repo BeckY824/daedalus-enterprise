@@ -5,7 +5,7 @@ import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 转客户范围 } from "@/lib/enterprise/carry-over-batch";
 import { 算市场转客户, 原负责人在市场手里 } from "./market-transfer";
 import { 是系统管理员of, 直属上级of, type 组织 } from "@/lib/project-core/org-core";
-import { 条线范围of } from "./line-viewer";
+import { 条线范围of } from "@/lib/biz-core/line-viewer";
 import { 算跨线, 对确认, 写确认线, 线已变, 线已变话, type 线确认, type 跨线位 } from "./cross-line-confirm";
 import { 客户跨线问题, 项目跨线问题 } from "./owner-same-line";
 import { 换成本人话 } from "./owner-same-line-core";

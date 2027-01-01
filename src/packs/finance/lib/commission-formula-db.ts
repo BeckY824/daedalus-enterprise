@@ -5,7 +5,7 @@
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 查完再写 } from "@/lib/check-then-write"; import { 事务里读 } from "@/lib/pack-read";
 import { invalidateSettingsCache, 存设置原文 } from "@/lib/settings";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 看全部, 比例写, 结算写 } from "@/lib/team-scope";
 import { 按人提成比例键, 提成公式键, 结算口径们, 规整按人提成比例, type 结算口径 } from "@/packs/finance/lib/commission";
 import { 能配每人提成比例, 固定实际提成, 可配的人, 算固定 } from "@/packs/finance/lib/commission-db";

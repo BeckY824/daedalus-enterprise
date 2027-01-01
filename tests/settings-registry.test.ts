@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { 设置项们, 搜设置, 只个人可见段 } from "@/lib/enterprise/settings-registry";
-import { 规则, 规则名们 } from "@/lib/enterprise/rules-table";
+import { 规则, 规则名们 } from "@/lib/biz-core/rules-table";
 import { 开关of } from "@/lib/enterprise/switch-table";
 import { 旧深链们, 段别名 } from "@/lib/enterprise/settings-groups";
 

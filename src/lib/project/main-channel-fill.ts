@@ -3,8 +3,8 @@
  * 从 db.ts 改项目 里原样搬出来
  */
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只看换话 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只看换话 } from "@/lib/biz-core/permissions";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 能管项目 } from "./db";
 

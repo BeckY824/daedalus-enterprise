@@ -1,5 +1,5 @@
 /**
- * 企业版范围的跨进程纪元（11-16 用满 4 核，src/lib/enterprise/scope-epoch.ts + visibility.ts）：
+ * 企业版范围的跨进程纪元（11-16 用满 4 核，src/lib/biz-core/scope-epoch.ts + visibility.ts）：
  * 纪元 = 库文件旁边 `.scope-epoch` 的大小。忘掉企业版范围() 追加一个字节；
  * 别的进程（这里真起一个 node 子进程去追加）加过之后，本进程的范围缓存整个作废、现算，不给旧的。
  * 范围用假 db 算（认不出人 → 只看公海），只数算了几次。
@@ -10,8 +10,8 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import type { PrismaClient } from "@/generated/prisma";
-import { 纪元文件, 读纪元, 加纪元 } from "@/lib/enterprise/scope-epoch";
-import { 企业版范围, 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 纪元文件, 读纪元, 加纪元 } from "@/lib/biz-core/scope-epoch";
+import { 企业版范围, 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 
 let dir = "";
 let 文件 = "";

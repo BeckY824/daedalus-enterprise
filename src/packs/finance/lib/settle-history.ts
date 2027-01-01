@@ -21,7 +21,7 @@ import { 查操作, 记操作 } from "@/lib/pack-write/notice";
 import type { 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 读组织于 } from "@/lib/enterprise/org";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 历史成交无合同来源 } from "@/lib/project-core/system-created";

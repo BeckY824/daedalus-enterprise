@@ -6,7 +6,7 @@ import { prisma } from "./prisma";
 import { readSecret } from "./secret";
 import { 请求内记住 } from "./request-memo";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图票, 验视图票, 读会话身份, 能切换视图, 能被看, 切换视图开着 } from "./enterprise/view-as";
+import { 视图票, 验视图票, 读会话身份, 能切换视图, 能被看, 切换视图开着 } from "@/lib/biz-core/view-as";
 import { 全进程上下文 } from "./process-als";
 import { 发货待办入口 } from "./enterprise/nav";
 
@@ -111,7 +111,7 @@ async function 视图里的人(票: string, 真: SessionUser, 会话票: string 
     if (!会话 || 会话.sub !== 真.id) return null;
     const v = await 验视图票(票, 会话);
     if (!v) return null;
-    const { 读组织 } = await import("./enterprise/org");
+    const { 读组织 } = await import("@/lib/biz-core/org");
     const org = await 读组织();
     if (!能切换视图(org, 真.id) || !能被看(org, v.谁)) return null;
     const t = await prisma.user.findUnique({ where: { id: v.谁 } });

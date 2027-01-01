@@ -18,7 +18,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 企业字典, 改字典项, 定沟通方式, 认跟进方式 } from "@/lib/enterprise/dict";
+import { 企业字典, 改字典项, 定沟通方式, 认跟进方式 } from "@/lib/biz-core/dict";
 import { 方式对类型, 类型对方式, 对得上的方式, 跟进方式名, 筛选方式名, 补的方式 } from "@/lib/follow-method";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";

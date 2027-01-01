@@ -39,9 +39,9 @@ import {
   卡点只读, 能管卡点, 未分类原因id, 未分类原因名,
 } from "@/lib/project-core/blocker-rules";
 import { 清过期 } from "@/lib/enterprise/soft-delete";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 组织范围of } from "@/lib/enterprise/visibility";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 组织范围of } from "@/lib/biz-core/visibility";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 
 type 人 = { id: string; role: string };

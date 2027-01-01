@@ -20,7 +20,7 @@ vi.mock("@/lib/llm", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 最近背调 } from "@/lib/research/actions";
 import { 读最近背调 } from "@/lib/research/latest";
@@ -28,7 +28,7 @@ import { 背调标题前缀 } from "@/lib/research/report";
 import { 取首页待办 } from "@/app/(app)/dashboard/todo-actions";
 import { 生成战前速览 } from "@/lib/agent/prebrief";
 import { 读我的通知 } from "@/actions/notice-actions";
-import { 正文号打码 } from "@/lib/enterprise/talk-mask";
+import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { saveFollowUp, savePlan, saveTask } from "@/app/(app)/customers/[id]/actions";
 import { TOOL_MAP } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

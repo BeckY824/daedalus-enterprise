@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   当前人: { id: "", name: "", role: "SALES" },
 }));
 const 开关 = new Map<string, boolean>();
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   视图中跳过: async () => mocks.视图中,
   视图拒绝响应: async () => (mocks.视图中 ? new Response("{}", { status: 403 }) : null),
@@ -24,7 +24,7 @@ vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => true,
   chatJSON: async () => { mocks.模型次数++; if (mocks.抛) throw mocks.抛; return mocks.回; },
 }));
-vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
+vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   按必填推进详: async () => { mocks.推进调用++; return { 到: ["编的下一节点"] }; },

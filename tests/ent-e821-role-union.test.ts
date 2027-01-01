@@ -6,13 +6,13 @@ import { describe, it, expect } from "vitest";
 import { 建组织 } from "@/lib/project-core/org-core";
 import {
   只读角色, 是教练, 是兼教练, 教练看全部, 能看全部, 能看项目, 能编辑项目, 能当负责人, 能领公海, 能新建和领取, 只读话of,
-} from "@/lib/enterprise/permissions";
+} from "@/lib/biz-core/permissions";
 import { 角色组合问题, 是只读角色们 } from "@/lib/role-policy";
-import { 按教练字段 } from "@/lib/enterprise/field-perm-table";
-import { 组织范围of } from "@/lib/enterprise/visibility";
+import { 按教练字段 } from "@/lib/biz-core/field-perm-table";
+import { 组织范围of } from "@/lib/biz-core/visibility";
 import { 能看提成 } from "@/packs/finance/lib/commission-db";
 import { 发起身份of } from "@/packs/coach/lib/coach-topic";
-import { 去教练 } from "@/lib/enterprise/coach-union-phone";
+import { 去教练 } from "@/lib/biz-core/coach-union-phone";
 import { 要打码, 给人看的文件名, 给人看的文字 } from "@/lib/enterprise/recording/rec";
 
 process.env.CRM_ENTERPRISE = "1";

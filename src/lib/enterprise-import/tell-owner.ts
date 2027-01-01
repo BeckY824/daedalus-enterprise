@@ -14,12 +14,12 @@ import type { 一行 } from "@/lib/import/plan";
 import { 号键 } from "@/lib/phone";
 import { 是占位号 } from "@/lib/placeholder-phone";
 import { notify } from "@/lib/enterprise/notify";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 离职直属上级 } from "@/lib/project-core/org-core";
-import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 
 export const 导入撞客户通知种类 = "导入撞客户";
 const 一行字数 = 300;

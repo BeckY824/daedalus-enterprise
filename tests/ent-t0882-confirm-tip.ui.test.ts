@@ -23,11 +23,11 @@ vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 可标已开票键 } from "@/lib/enterprise/org";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 可标已开票键 } from "@/lib/biz-core/org";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 确认项目结算 } from "@/app/(app)/projects/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";

@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<object>()), requireUser:
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并, 合成联系人, 并入后去处, 并入提示, 联系人单, 项目来历, 已核对话, 撤回期限天数 } from "@/lib/enterprise/customer-merge";
 import { readFileSync } from "node:fs";

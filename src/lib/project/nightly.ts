@@ -32,7 +32,7 @@
  *     宽限一天，次日那遍照常收；只宽限一次（db.ts 按规则收回）
  *   - 起钟那遍写一条日志（各类各几条；申请移交、挂靠审批那两段照原样跑，不进这条日志）；之后哪一遍又补到了停机漏的，再写一条
  */
-import { 公海评级钟一遍 } from "@/lib/enterprise/pool-rating-db";
+import { 公海评级钟一遍 } from "@/lib/biz-core/pool-rating-db";
 import { getBusiness } from "../business";
 import { 公海超时收回明细, type 超时收回明细 } from "./db";
 import { 系统 } from "@/lib/project-core/timeout";

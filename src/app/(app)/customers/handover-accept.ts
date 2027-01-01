@@ -3,7 +3,7 @@
  * 这里不带 "use server"：接手() 带着调用人参数，不能变成浏览器可直接调的动作
  */
 import type { Prisma } from "@/generated/prisma";
-import { 客户冷却问题, 项目冷却问题, 名下冷却问题 } from "@/lib/enterprise/return-cooldown-db";
+import { 客户冷却问题, 项目冷却问题, 名下冷却问题 } from "@/lib/biz-core/return-cooldown-db";
 import { 客户历史口 } from "@/packs/customer-history";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -11,12 +11,12 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 看全部 } from "@/lib/team-scope";
-import { 点名打过码 } from "@/lib/enterprise/name-mask";
+import { 点名打过码 } from "@/lib/biz-core/name-mask";
 import { 去掉过的, 少转了 } from "@/lib/enterprise/handover-missed";
 import { 待分配转让不能生效, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 有规矩 } from "@/lib/house-rules";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
-import { 规则开着 } from "@/lib/enterprise/rules";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { 读附言 } from "@/lib/enterprise/reject-reason";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
 import { 离职转给接手人, 离职放进公海 } from "@/lib/project/offboard-move"; import { 人退回录音通知 } from "@/lib/enterprise/recording/rec-notice";
@@ -34,13 +34,13 @@ import { 留别线话, 换成本人话 } from "@/lib/enterprise/owner-same-line-
 import { 持有上限起点, 整批核上限 } from "@/lib/project/db";
 import { 整批或不做, 整批超上限 } from "@/lib/project-core/db";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
+import { 客户有验证中线索 } from "@/lib/biz-core/lead-verify-guard";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 尽力读名单, type 接手名单 } from "./handover-taken-list";
 import { 待审核, 待确认, 了结, 读ids, 分线全部 } from "@/lib/enterprise/handover-db";
 import { 确认离职交接, 确认超上限尾, 留交接备注 } from "@/lib/enterprise/offboard-handover";
-import { 公海分不给话 } from "@/lib/enterprise/permissions";
+import { 公海分不给话 } from "@/lib/biz-core/permissions";
 import { getBusiness } from "@/lib/business";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 交接通知, 同事待分配随客户通知, 离职带走待分配通知 } from "@/lib/enterprise/notice-sources";
@@ -49,8 +49,8 @@ import { 本人不接收问题 } from "@/lib/enterprise/receive-self";
 import { 是人工指定 } from "@/lib/enterprise/leave-manual-assign";
 import { notify } from "@/lib/enterprise/notify";
 import { 客户有未裁定异议 } from "@/lib/enterprise/objection-guard";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 交接渠道名 } from "@/lib/enterprise/handover-channel-names";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 

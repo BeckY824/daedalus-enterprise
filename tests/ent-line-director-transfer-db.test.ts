@@ -20,16 +20,16 @@ vi.mock("@/lib/contract-owner", async (原) => {
 });
 
 // 改项目：预读之后、事务之前会查一次「接手人冷却」（项目冷却问题）——借它在这个缝里插一手（模拟别人刚把项目换了负责人）
-vi.mock("@/lib/enterprise/return-cooldown-db", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/return-cooldown-db")>();
+vi.mock("@/lib/biz-core/return-cooldown-db", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/return-cooldown-db")>();
   return { ...m, 项目冷却问题: async (...a: Parameters<typeof m.项目冷却问题>) => { const f = 缝.改项目插; 缝.改项目插 = null; if (f) await f(); return m.项目冷却问题(...a); } };
 });
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 改项目 } from "@/lib/project/db";
 import { 存本人接收, 不接收话 } from "@/lib/enterprise/receive-self";

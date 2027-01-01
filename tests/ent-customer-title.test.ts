@@ -1,5 +1,5 @@
 /**
- * 客户抬头（11-17 客户抬头 PR-5，lib/enterprise/customer-title.ts，P-抬头-06～12）：
+ * 客户抬头（11-17 客户抬头 PR-5，lib/biz-core/customer-title.ts，P-抬头-06～12）：
  *   - 答复 2.4 的 6 个原例 + 计划第 1 节 4 个边界例，逐条钉住（名字都是造的）；
  *   - 区域段取最小一级、原值不去后缀（Q4a）、国外有城市取城市；主体段简称优先；全空先判 → 编号|节点，零项目只写编号；没填按 empty-value 认；
  *   - 客户显名（relate-names 转导出）口径不变；
@@ -10,9 +10,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 客户抬头, 客户显名, 区域段, 要查节点, 抬头节点们, 只留看得见的项目名, type 抬头料 } from "@/lib/enterprise/customer-title";
+import { 客户抬头, 客户显名, 区域段, 要查节点, 抬头节点们, 只留看得见的项目名, type 抬头料 } from "@/lib/biz-core/customer-title";
 import { 客户显名 as 转导出的客户显名 } from "@/lib/project/relate-names";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 const 客 = (x: Partial<抬头料>): 抬头料 => ({ id: "c1xyz789", customerNo: 1237, ...x });

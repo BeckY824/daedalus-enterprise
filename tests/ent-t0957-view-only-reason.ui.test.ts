@@ -7,7 +7,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { build, type Plugin } from "esbuild";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
-import { 只看某人话 } from "@/lib/enterprise/permissions";
+import { 只看某人话 } from "@/lib/biz-core/permissions";
 import { prisma } from "@/lib/prisma";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { resetDb } from "./reset";

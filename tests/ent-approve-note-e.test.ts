@@ -4,11 +4,11 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 补两边分 } from "./playbook-scores";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import * as 打法 from "@/packs/coach/lib/playbook-db";
 import { setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 读组织于 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 提名, 确认提名 } from "@/packs/coach/lib/recording-star";
 
 const 现在 = new Date(1_700_020_000_000);

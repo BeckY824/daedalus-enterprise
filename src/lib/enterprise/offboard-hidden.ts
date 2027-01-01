@@ -10,12 +10,12 @@ import type { Prisma } from "@/generated/prisma";
 import { defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
-import { 规则开着 } from "./rules";
-import { 权限组织 } from "./org";
-import { 停用直属下属们 } from "./offboard-scope";
+import { 规则开着 } from "@/lib/biz-core/rules";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 停用直属下属们 } from "@/lib/biz-core/offboard-scope";
 import { 交接痕条件 } from "@/lib/offboard-creator";
-import { 读离职交接批, 带交接痕 } from "./offboard-trace";
-import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
+import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 
 /** 并进 where 的名单最多放多少个 id：SQLite 一句 999 个参数，留足余量给同一句里别的条件（关键词、阶段、各自的分片） */
 export const 名单上限 = 300;

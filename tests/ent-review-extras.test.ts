@@ -14,11 +14,11 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
-import { 看板的人 } from "@/lib/project/board-member";
+import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 挑看板, 逾天数, 读布局, 复盘地址, 看板列的卡 } from "@/packs/board/lib/board-todos";
 import { 沟通条件, 读沟通方式 } from "@/packs/board/lib/review-tabs";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
@@ -33,7 +33,7 @@ import { 仅记录用来源, 历史分析来源 } from "@/lib/project-core/syste
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 import { setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 
 const 开超时 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 线索验证: 15 } } };
 

@@ -29,16 +29,16 @@ import { saveCustomer, assignSalesOwner, 撤销改负责人 } from "@/app/(app)/
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 设无主线索复核人 } from "@/app/(app)/settings/org-actions";
-import { 不设配额key, 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 不设配额key, 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 销售初判, 能拍板, 市场复核, 待我复核的 } from "@/lib/project/lead-verify";
 import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
-import { 读组织于, 市场复核要读的, 建组织 } from "@/lib/enterprise/org";
+import { 读组织于, 市场复核要读的, 建组织 } from "@/lib/biz-core/org";
 import { 市场分配进验证理由, 算市场分给销售, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
 import { 补建创建人, 补建批次, 补建的, 不算补建, 是补建, 仅记录用来源 } from "@/lib/project-core/system-created";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 type 人 = { id: string; name: string; role: string };
 const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; };

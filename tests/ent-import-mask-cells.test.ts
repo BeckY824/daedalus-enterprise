@@ -6,7 +6,7 @@ vi.mock("@/lib/enterprise-import/apply", async (原) => (await import("./import-
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写xlsx } from "@/lib/xlsx-write";
 import { POST } from "@/app/api/enterprise-import/upload/route";
 import { 正式导入一段 } from "@/app/(app)/settings/enterprise-import-actions";

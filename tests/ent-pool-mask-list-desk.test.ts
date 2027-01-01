@@ -9,8 +9,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 市场成员key } from "@/lib/biz-core/market";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 配置键, 开关键, 复制默认 } from "@/packs/coach/lib/coach-desk-rules";
 import { 读教练台 } from "@/packs/coach/lib/coach-desk-db";

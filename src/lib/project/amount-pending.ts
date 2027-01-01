@@ -8,9 +8,9 @@
  */
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 是系统管理员, 只读角色, 只看的人, type 谁 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 是系统管理员, 只读角色, 只看的人, type 谁 } from "@/lib/biz-core/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 待核话 } from "@/lib/project-core/amount-pending-words";
 

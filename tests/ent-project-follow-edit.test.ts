@@ -23,8 +23,8 @@ import { 回收站列表, 恢复 } from "@/lib/enterprise/soft-delete";
 import { 规整沟通, 要下一步文字 } from "@/lib/project/wizard";
 import { undoProposal } from "@/app/(app)/dashboard/apply";
 import { 版本冲突 } from "@/lib/edit-version";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 北京日期 } from "./helpers/beijing-date";
 
 let 老板: string, 销售: string, 同事: string, 客户: string, 项目: string, 别的项目: string;

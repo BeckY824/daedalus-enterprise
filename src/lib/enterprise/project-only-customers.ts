@@ -8,7 +8,7 @@
  * 导出、全局搜索、页签计数、批量、/contacts、AI 查询照旧走限定层，自然不带这类客户。
  * 绕开限定层读的地方一律写明 select 白名单。
  */
-import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -17,8 +17,8 @@ import { 搜索词 } from "@/lib/search-keyword";
 import { 看得到的客户 } from "@/lib/project/db";
 import type { 客户条件 } from "@/app/(app)/customers/query";
 import { 企业版只用项目 } from "./project-only";
-import { 权限组织 } from "./org";
-import { 创建人只读看, 能看项目, 权限项目选, 带已加入, type 谁 } from "./permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 创建人只读看, 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/biz-core/permissions";
 import { 市场进不了详情的, 读市场身份 } from "./market-view-db";
 
 /** 一次请求一份（React cache；测试里直通，每次现算） */

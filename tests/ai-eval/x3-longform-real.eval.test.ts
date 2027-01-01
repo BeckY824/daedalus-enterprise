@@ -8,7 +8,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "../reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { runAgent, type HistoryTurn } from "@/lib/agent/run";
 import { 收上文们, 写满话 } from "@/lib/agent/answer-cap";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

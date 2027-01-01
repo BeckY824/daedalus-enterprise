@@ -11,7 +11,7 @@ import dayjs from "dayjs";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
 import SaveButton from "@/components/SaveButton";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import type { 公司自定日 } from "@/lib/enterprise/cn-workday";
+import type { 公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 读公司自定日, 存公司自定日, type 公司自定日现状 } from "./holiday-actions";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话, 没改放弃话 } from "@/lib/disabled-why";

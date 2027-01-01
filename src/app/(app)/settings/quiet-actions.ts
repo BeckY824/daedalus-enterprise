@@ -6,9 +6,9 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 不在了 } from "@/lib/not-there";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 免打扰key, 免打扰开关key, 旧免打扰key, 免打扰时段问题, 时段话, 规整免打扰, 设免打扰, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import { 免打扰key, 免打扰开关key, 旧免打扰key, 免打扰时段问题, 时段话, 规整免打扰, 设免打扰, type 免打扰时段 } from "@/lib/biz-core/quiet-hours";
 import { 记下旧免打扰 } from "@/lib/enterprise/quiet-history";
 
 /** Setting 原文 → 起止；没存、存坏了 = 默认 */

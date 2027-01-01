@@ -38,11 +38,11 @@ import { 存名片原图, 存名片原图到沟通, 存对话截图, type 原图
 import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, 线索卡地址, type Proposal, type 线索待确认格, type 区域去处, 线索号码种类, 线索号码行 } from "@/lib/agent/proposals";
 import { 联系方式格, ShotThumb, Field, useViewAs, 找对话框, 删除走申请话 } from "@/components/ProposalCardParts";
 import { 认出备注里的号码 } from "@/lib/enterprise/remark-numbers";
-import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib/biz-core/assign-line";
 import { useCreateLineLock } from "./use-line-lock";
 import { 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
-import { 查重提示 } from "@/lib/enterprise/contact-format"; import FollowCardContact from "./FollowCardContact"; import FollowContactAsk, { useContactAsk } from "./FollowContactAsk"; import { 已记进程话, 卡上附带 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 查重提示 } from "@/lib/biz-core/contact-format"; import FollowCardContact from "./FollowCardContact"; import FollowContactAsk, { useContactAsk } from "./FollowContactAsk"; import { 已记进程话, 卡上附带 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { useBusiness } from "@/lib/business-client";
 import { 币种符号 } from "@/lib/currency";
@@ -57,14 +57,14 @@ import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-option
 import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
 import { useSameLineOwner } from "@/components/customer/use-same-line-owner";
 import { 企业版字典, 显示节点名 } from "@/lib/project-core/stage-dict";
-import { 有效线索节点 } from "@/lib/project/stage-gates";
+import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import { 钟点注 } from "@/lib/agent/plan-clock-note";
 import { 是项目卡, 不可撤销, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 落印行们 } from "@/lib/agent/seal-lines";
 // 回执里的「撤不掉怎么办」说明：只在补画像回执出来后才画，那一串文案不进首页首屏 JS（速度闸门 A，PR #596）
 const ProfileUndoHint = dynamic(() => import("@/components/ProfileUndoHint").catch(() => ({ default: () => null })));
 import { 画像入口名 } from "@/lib/project-core/profile-entry-name";
-import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
+import { 判沟通无意义 } from "@/lib/biz-core/tri-state-quota";
 import dynamic from "next/dynamic";
 import { 新线索来源, 新线索要下一步, 新线索企业, 新线索取数 } from "@/components/new-lead-context";
 export { 新线索来源, 新线索要下一步, 新线索企业 }; export type { 新线索企业格 } from "@/components/new-lead-context";

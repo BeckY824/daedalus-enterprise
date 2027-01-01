@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 读想法料 } from "@/lib/project/ideas-db";
 import { 出想法, type 想法, type 想法类 } from "@/lib/project-core/ideas-rules";
 import { 读想法偏好of } from "@/lib/project-core/ideas-pref";

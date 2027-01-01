@@ -1,32 +1,32 @@
 "use server";
 
 import { 按线找客户, 别线保底 } from "@/lib/enterprise/pool-line-search";
-import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
 import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件, 项目关键词条件 } from "@/lib/search-keyword";
-import { 号码脱敏器按客户, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 读市场身份, 市场进不了详情的, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
 import { 项目页关键词落地条件 } from "@/lib/project/list";
 import { 客户范围条件 } from "@/lib/enterprise/customer-scope-where";
 import { 默认客户范围 } from "@/lib/enterprise/customer-scope";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
 import { 不渲染设置项 } from "@/lib/enterprise/settings-not-rendered";
 import { 全局设置命中, type 设置命中 } from "@/lib/enterprise/settings-global-search";
 import type { Prisma } from "@/generated/prisma";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 
 /**
  * 顶部全局搜索（U-项目-04，企业版项目模式）：⌘K / 左栏搜索框里打两个字以上，顺带搜客户、项目、联系人。

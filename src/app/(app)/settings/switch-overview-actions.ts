@@ -6,8 +6,8 @@
  */
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能进设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能进设置 } from "@/lib/biz-core/permissions";
 import { 新功能开着, 能力有效, 授权允许 } from "@/lib/capability";
 import { 能力表, type 能力key } from "@/lib/capability-data";
 import { 读库能力开关 } from "@/lib/capability-store";

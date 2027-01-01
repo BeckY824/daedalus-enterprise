@@ -15,12 +15,12 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser:
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 确认重复咨询, 向导查号码 } from "@/app/(app)/customers/number-actions";
-import { 北京时刻话 } from "@/lib/enterprise/cn-workday";
+import { 北京时刻话 } from "@/lib/biz-core/cn-workday";
 
 const 号码 = "13800138000";
 let 负责人 = "";

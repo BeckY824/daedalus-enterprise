@@ -14,8 +14,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser:
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 记使用, 记当前人使用, 刷入使用计数, 钟上清使用计数, 使用计数保留天数, 并回上限键数 } from "@/lib/enterprise/use-count";
 import { 使用功能表, 登记了, 页面功能 } from "@/lib/enterprise/use-count-registry";
 import { 前几天 } from "@/lib/enterprise/scan-notice";

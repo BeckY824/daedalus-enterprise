@@ -15,7 +15,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
-import { 占着待分配 } from "./permissions";
+import { 占着待分配 } from "@/lib/biz-core/permissions";
 import { 发待分配提醒, 满额提醒收件人 } from "./lead-full-notice";
 import type { 组织 } from "@/lib/project-core/org-core";
 

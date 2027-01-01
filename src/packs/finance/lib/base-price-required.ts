@@ -3,16 +3,16 @@
  * 判定只放这一处：读必填数据（改节点、自动推、看板预检、项目页还差、试算都用它）调 读底价格；谁能填、找谁填的话调 底价谁填。
  * 这里回给页面的只有「填没填、谁能填」，不带底价的数：看不到底价的人不能从补填框看到。
  */
-import { 平台单提示 } from "@/lib/project/finance-board/required-slots"; import { 事务里读 } from "@/lib/pack-read";
+import { 平台单提示 } from "@/lib/biz-core/required-slots"; import { 事务里读 } from "@/lib/pack-read";
 import { 没设财务, 没设财务话 } from "@/packs/finance/lib/board/price-rules";
 import { 看全部 } from "@/lib/team-scope";
-import type { 组织 } from "@/lib/enterprise/org";
+import type { 组织 } from "@/lib/biz-core/org";
 import { 不催底价, 能填底价, 本人填底价, 不能写底价话, 底价对我隐藏, 事务里负责人的口径 } from "@/packs/finance/lib/commission-db";
 import { 有效底价, type 结算口径 } from "@/packs/finance/lib/commission";
 import { 底价名 } from "@/lib/project-core/settle-names";
-import { 能填结算 } from "@/lib/enterprise/permissions";
+import { 能填结算 } from "@/lib/biz-core/permissions";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
-import { 节点必填, 节点推进管, 拼缺必填话, type 必填数据, type 必填项 } from "@/lib/project/required";
+import { 节点必填, 节点推进管, 拼缺必填话, type 必填数据, type 必填项 } from "@/lib/biz-core/required";
 import { 字典of, 节点序号 } from "@/lib/project-core/nodes";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
 import type { 包库型 } from "@/lib/pack-db";

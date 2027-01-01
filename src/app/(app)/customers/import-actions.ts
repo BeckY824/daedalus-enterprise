@@ -31,13 +31,13 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 限定的我, 看得到 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
 import { 导入挡话 } from "@/lib/enterprise/import-perm";
-import { 只看某人话 } from "@/lib/enterprise/permissions";
+import { 只看某人话 } from "@/lib/biz-core/permissions";
 import { 可撤批数, 太早撤销话, type 批次 } from "./import-batch";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
 import { 可选渠道条件, 能落的主渠道入口, 落到渠道 } from "@/lib/enterprise/channel-main";
-import { 是历史渠道 } from "@/lib/enterprise/channel-main-core";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core"; import { 停用渠道名, 短号账, 停用与短号, type 停用与短号预览 } from "@/lib/import/stopped-channel";
+import { 是历史渠道 } from "@/lib/biz-core/channel-main-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core"; import { 停用渠道名, 短号账, 停用与短号, type 停用与短号预览 } from "@/lib/import/stopped-channel";
 import { getBusiness } from "@/lib/business";
 import { resolveAttribution } from "@/lib/attribution";
 import { 来访口 } from "@/packs/channel-visit-steps";
@@ -53,7 +53,7 @@ import { 读导入查重索引, 读回收站号键, 撞几家话, 只在回收�
 import { 带客户编号 } from "@/lib/customer-no"; import { 导入打码名话 } from "@/lib/name-restore";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
-import { 验号码 } from "@/lib/enterprise/contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link"; import { 判导入行, 名称待核结果, type 待核行 } from "@/lib/enterprise-import/name-list";
@@ -778,8 +778,8 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
  */
 async function 批次范围(me: { id: string; role: string }): Promise<{ 看: string[]; 撤: string[] } | null> {
   if (!有规矩("导入")) return null;
-  const { 读组织 } = await import("@/lib/enterprise/org");
-  const { 组织范围of } = await import("@/lib/enterprise/visibility");
+  const { 读组织 } = await import("@/lib/biz-core/org");
+  const { 组织范围of } = await import("@/lib/biz-core/visibility");
   const 范围 = 组织范围of(await 读组织(), me.role, me.id);
   return 范围 && { 看: 范围.读 ?? 范围.写, 撤: 范围.写 };
 }

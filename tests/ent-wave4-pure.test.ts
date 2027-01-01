@@ -7,8 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 建组织, 填组织设置, type 组织 } from "@/lib/project-core/org-core";
-import { 能看项目, 能管公海 } from "@/lib/enterprise/permissions";
-import { 组织范围of } from "@/lib/enterprise/visibility";
+import { 能看项目, 能管公海 } from "@/lib/biz-core/permissions";
+import { 组织范围of } from "@/lib/biz-core/visibility";
 import { 能更正提成, 能填底价, 能改提成 } from "@/packs/finance/lib/commission-db";
 import { 规整只建客户 } from "@/lib/project/wizard";
 

@@ -17,12 +17,12 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读承接联系人, 存承接联系人, 不露资料话 } from "@/lib/project/broker-contact";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 合成一对, 拆开一对 } from "@/lib/enterprise/contact-merge";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 固定 = new Date(1_700_000_000_000);

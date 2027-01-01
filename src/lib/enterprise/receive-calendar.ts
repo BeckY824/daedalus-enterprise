@@ -5,8 +5,8 @@
  * 标准版（付费开关 receive-calendar 没开）只有「接收」一个开关，状态里也只说开 / 关，不提休息日。
  * 日期全按北京日，「今天」由调用方注入。
  */
-import { 北京日, 下一天, 读免打扰 } from "./cn-workday";
-import { 时段话 } from "./quiet-hours";
+import { 北京日, 下一天, 读免打扰 } from "@/lib/biz-core/cn-workday";
+import { 时段话 } from "@/lib/biz-core/quiet-hours";
 import { 读停表上下文, 真日历, 停表开着 } from "./stop-clock-settings";
 import { 这天接收, type 日类型, type 停表设置 } from "./stop-clock-engine";
 import { 接收日历开着 } from "./receive-tier";

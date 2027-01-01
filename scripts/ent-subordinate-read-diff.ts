@@ -33,10 +33,10 @@ const db = new 只读打开(库, { readOnly: true });
 
 async function main() {
 const { 建组织, 填组织设置, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 实线下属, 虚线下属, 全部下级 } = await import("@/lib/project-core/org-core");
-const { 组织范围of } = await import("@/lib/enterprise/visibility");
-const { 复盘负责人of } = await import("@/lib/project/board-member");
+const { 组织范围of } = await import("@/lib/biz-core/visibility");
+const { 复盘负责人of } = await import("@/lib/biz-core/board-member");
 const { 我的下属们, 我的下属们_改 } = await import("@/lib/project/blocker");
-const { 条线范围of, 按线范围of } = await import("@/lib/enterprise/line-viewer");
+const { 条线范围of, 按线范围of } = await import("@/lib/biz-core/line-viewer");
 
   const users = db.prepare(`SELECT id, email, role, active, title FROM User`).all() as { id: string; email: string; role: string; active: number; title: string | null }[];
   const members = db.prepare(`SELECT userId, deptId, bizRole, line, managerId, dottedManagerId, noSettings FROM EntMember`).all() as { userId: string; deptId: string | null; bizRole: string; line: string | null; managerId: string | null; dottedManagerId: string | null; noSettings: number }[];

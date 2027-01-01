@@ -9,7 +9,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "./soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 公司名键 } from "@/lib/enterprise-import/clean";
 
 export const 每页名数 = 5000;

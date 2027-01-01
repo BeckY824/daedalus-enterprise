@@ -1,14 +1,14 @@
 import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
-import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
+import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
 import { 北京今天零点 } from "@/lib/roster-week";
 import { calendarDay } from "@/lib/schedule-date";
 import { 进行中有下一步, 下一步有效时刻, 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
-import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import type { 项目下一步 } from "@/app/(app)/follow-ups/plans/PlansView";
 
 const prisma = 包库("看板");

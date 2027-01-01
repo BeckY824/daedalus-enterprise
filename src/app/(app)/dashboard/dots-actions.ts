@@ -1,7 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { 看板的人 } from "@/lib/project/board-member";
+import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 看板口 } from "@/packs/board-steps";
 import type { 点阵 } from "@/lib/project-core/follow-dots";
 

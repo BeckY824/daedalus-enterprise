@@ -1,5 +1,5 @@
 /**
- * 分配方式「谁能用」（10-27 批注，lib/enterprise/assign-use.ts + dict.ts 挡分配方式 / 改分配谁能用）。
+ * 分配方式「谁能用」（10-27 批注，lib/biz-core/assign-use.ts + dict.ts 挡分配方式 / 改分配谁能用）。
  * 钉的是：默认表（指定 / 自动 = 市场 + 销售管理 + 其他（11-09 销售成员默认关），暂不分配 = 市场 + 销售 + 其他（11-01 会议 §1 / §3 按角色给默认值），公海捞取 = 市场 + 其他，个人自持 = 销售）；
  * 老板、总管理、管理员每样都能用；后加的项默认所有人；存坏了当没存；
  * 改了以后 分配线索 / 自动分配线索 照着拦；「公海捞取」= 谁能把线索放去公海分，不管领：从公海领照旧非原负责人都能领（10-26）；
@@ -24,27 +24,27 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 读组织 } from "@/lib/biz-core/org";
 import {
   分配默认谁能用, 分配方式id, 分配谁能用key, 规整分配谁能用, 谁能用, 能用分配方式, 谁能用的话,
   挡分配方式, 改分配谁能用, 读分配谁能用, 我能用的分配方式,
-} from "@/lib/enterprise/dict";
+} from "@/lib/biz-core/dict";
 import { 分配线索, 自动分配线索, 向导自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 领取项目, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 存分配谁能用 } from "@/app/(app)/settings/ent-dict-actions";
 import { 公海规则, 公海客户先领取话 } from "@/lib/project-core/pool-rules";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 新建分配方式数据, 暂不分配提示 } from "@/lib/project/after-create-assign";
 import { 区域未填提示 } from "@/lib/enterprise/customer-region";
 import { 改项目 } from "@/lib/project/db";
-import { 没业务角色不能新建话, 只读角色话 } from "@/lib/enterprise/permissions";
+import { 没业务角色不能新建话, 只读角色话 } from "@/lib/biz-core/permissions";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
-import { 客户业务线必填 } from "@/lib/enterprise/assign-line";
+import { 客户业务线必填 } from "@/lib/biz-core/assign-line";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { convertLead } from "@/app/(app)/leads/actions";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 市场成员key } from "@/lib/biz-core/market";
 
 let 老板: string, 总管: string, 市场: string, 销售经理: string, 销售: string, 另一销售: string, 渠道: string, 项运: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };

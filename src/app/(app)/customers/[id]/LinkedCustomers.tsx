@@ -13,7 +13,7 @@ import { useUnfold } from "@/components/project/ProjectFold";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import { WhyOff } from "@/components/SchemeC";
-import { 关联说明上限 } from "@/lib/enterprise/customer-v2";
+import { 关联说明上限 } from "@/lib/biz-core/customer-v2";
 import type { 关联一行 } from "@/lib/enterprise/customer-v2-db";
 import { 搜客户, type 可挑客户 } from "./pick";
 import { 关联客户, 改关联说明, 取消关联 } from "./link-actions";

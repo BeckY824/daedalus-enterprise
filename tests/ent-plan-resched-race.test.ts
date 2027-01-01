@@ -10,7 +10,7 @@ vi.mock("@/lib/agent/plan-reschedule", async (原) => { const m = await 原<type
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 计划可选项目 } from "@/actions/plan-target-actions";
 import { 默认落点项目, 写项目下一步 } from "@/lib/agent/plan-to-project";

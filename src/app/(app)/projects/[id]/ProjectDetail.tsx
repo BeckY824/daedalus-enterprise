@@ -5,7 +5,7 @@ import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } fro
 import PastedChatAsk from "@/components/PastedChatAsk"; import ReplyDraftBox from "@/components/ReplyDraftBox"; import { 像一段聊天, 要问聊天 } from "@/lib/enterprise/chat-shape";
 import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
 import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 记滚过 } from "@/components/scroll-fade"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
-import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import type { 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { 留落地话 } from "@/lib/landing-note";
 import { 位置文字, 换人文字, type 放回方式 } from "@/lib/project/node-log-text";
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
@@ -25,10 +25,10 @@ import InvalidProofList from "@/components/InvalidProofList";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { showUndo } from "@/components/UndoBar";
 import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
-import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
+import { 不填项, 去不填, 未选占位 } from "@/lib/biz-core/dict-kinds";
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
 import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/project-core/pool-rules";
-import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
+import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/biz-core/required";
 import { 财务卡口, type 财务板块数据 } from "@/packs/project-cards";
 import { PageHead, CustomerLink } from "@/components/ui";
 import { useBusiness } from "@/lib/business-client";
@@ -42,7 +42,7 @@ import { 外贸精简 } from "@/lib/business-config";
 import { 默认币种 } from "@/lib/currency";
 import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止结局, 下一步, 停在前阶段, 节点序号, 节点总数of, 原因上限, 要写原因, 字典of, 结局叫法, 是交付, 团队版字典, type 位置, type 阶段字典, 是阶段, 本套位置 } from "@/lib/project-core/nodes";
 import { 超时理由 } from "@/lib/project-core/timeout";
-import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话of } from "@/lib/biz-core/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import TimelineList, { ProcessDone, ContactPick, KindPick, PhoneGlance } from "./Timeline"; import { 记项目进程Action } from "../process-actions";
 import { 默认进程类型, 记为进程钮, 沟通提示, 进程提示, type 进程行, type 进程类型 } from "@/lib/project-core/process-note-words";
@@ -50,9 +50,9 @@ import { 请拒绝提示 } from "@/lib/enterprise/refusal-ai-client"; import Tal
 import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
-import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
+import { 进公海理由显示 } from "@/lib/biz-core/tri-state-label";
 import { 阶段与进程, 带流失细分, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
-import { 有效线索节点, 缺有效沟通还差 } from "@/lib/project/stage-gates";
+import { 有效线索节点, 缺有效沟通还差 } from "@/lib/biz-core/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 import type { 验证钟步 } from "@/lib/project/lead-verify-creator";
 import LeadVerifyPanel from "./LeadVerifyPanel";
@@ -80,9 +80,9 @@ import { clearJob, runJob } from "@/lib/ai-jobs";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import AddressInput from "@/components/AddressInput";
-import { 线下拉选项, 建议业务线, 所在地提示 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 建议业务线, 所在地提示 } from "@/lib/biz-core/assign-line";
 import { useLineLock } from "@/components/use-line-lock";
-import { 拼地址, 企业级别, 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
+import { 拼地址, 企业级别, 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 级别星 } from "@/lib/enterprise/level-stars";
 import CommQuick from "@/components/customer/CommQuick";
 import ReplyWindowInput, { type 回复两格 } from "@/components/ReplyWindowInput";
@@ -93,7 +93,7 @@ import type { 关着可开票格 } from "@/packs/project-cards"; import { 成交
 import { 待核角标字, 待核角标说明 } from "@/lib/project-core/amount-pending-words";
 import { 已开票撤回天数, type 已开票格 } from "@/lib/project-core/invoiced-words";
 import StockWhere, { 备货下拉 } from "./StockWhere";
-import { 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
+import { 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/biz-core/proj-fields";
 import { 合同状态们, 默认运输中 } from "@/lib/project-core/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动 } from "@/lib/project-core/inline-edit"; import { 文字格看到的, type 刚存的 } from "@/lib/project-core/edit-seen";
@@ -124,11 +124,11 @@ import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
 import { 合同卡落点 } from "./ProjectContractsCard";
 import { 发票卡落点 } from "@/lib/project-core/card-anchors";
-import type { 凭证卡数据 } from "@/lib/project/proof-card";
+import type { 凭证卡数据 } from "@/lib/biz-core/proof-card";
 import type { 合同卡数据 } from "@/lib/project/contract-card";
 import { ProjectAttachmentsCard, ProjectProfileCard, type 沟通附件组, type 项目画像 } from "./ProjectExtras";
 import { 词们, 对得上, 沟通字段, 卡点字段, 沟通来源, 能隐藏接手前 } from "@/lib/project-core/detail-search";
-import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { 沟通卡落点, 点评落点, 提成落点, 项目组落点, 验证落点, 交付落点 } from "@/lib/project/proof-card";
+import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { 沟通卡落点, 点评落点, 提成落点, 项目组落点, 验证落点, 交付落点 } from "@/lib/biz-core/proof-card";
 import type { 已退款 } from "@/packs/project-cards";
 import type { 回款 } from "@/packs/project-cards";
 import ProjectRelate from "./ProjectRelate";
@@ -393,7 +393,7 @@ export type 项目详情 = {
   合同卡?: 合同卡数据;
   /** 金额第二刀 B2：发票卡 + 回款凭证 / 确认（凭证开着且有权看合同金额才有；关着不传） */
   凭证卡?: 凭证卡数据;
-  撤销原因门槛?: import("@/lib/enterprise/reason-text").原因门槛; // 原因填写开着时跟着 撤销确认入口 一起给
+  撤销原因门槛?: import("@/lib/biz-core/reason-text").原因门槛; // 原因填写开着时跟着 撤销确认入口 一起给
   撤销确认入口?: string[]; // 凭证关着、财务管理开着时，系统管理员能撤销的已确认回款 id（没有就不传）
 };
 

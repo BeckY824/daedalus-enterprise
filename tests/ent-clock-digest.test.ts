@@ -17,9 +17,9 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 是工作日 } from "@/lib/enterprise/cn-workday";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 是工作日 } from "@/lib/biz-core/cn-workday";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完, notify } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
@@ -32,7 +32,7 @@ import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
-import { 月份 } from "@/lib/enterprise/lead-assign";
+import { 月份 } from "@/lib/biz-core/lead-assign";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 const 京外 = 京;

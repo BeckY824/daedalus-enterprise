@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 包库 } from "@/lib/pack-db";
 import { 读人员, 读客户, 读项目 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 金额遮角色, 项目金额遮 } from "@/lib/project/amount-mask";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 结算开着 } from "@/lib/project-core/settle-switch";

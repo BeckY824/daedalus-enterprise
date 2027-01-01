@@ -37,7 +37,7 @@ vi.mock("@/app/(app)/projects/ProjectsView", () => ({ default: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 久未跟进条件, 久未跟进天数 } from "@/app/(app)/customers/query";
 import { dayjs } from "@/lib/utils";

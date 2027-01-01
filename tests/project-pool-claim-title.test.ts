@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 公海领取文字, 公海分配痕, 线索公海分配痕, 跟着客户痕, 随客户痕, 离职交接痕 } from "@/lib/project-core/transfer-log-text";
-import * as 老出处 from "@/lib/project/carry-tasks";
+import * as 老出处 from "@/lib/biz-core/carry-tasks";
 
 const 尾 = "；原负责人没做完的待办带过来 0 条";
 

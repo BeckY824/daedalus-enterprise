@@ -19,7 +19,7 @@
  * 见隐私政策第三节：这两类是分开讲的。
  */
 import { TypeSafeClient, type ChoiceQuestion } from "@typesafe-ai/sdk";
-import { 正在切换视图 } from "../enterprise/view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 
 /** 一次判断最多等这么久。超了就当没有——让人多点两下下拉框，好过让导入卡住 */
 const 超时毫秒 = 8000;

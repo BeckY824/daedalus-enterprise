@@ -13,8 +13,8 @@ import { setSetting } from "@/lib/settings";
 import { 有规矩 } from "@/lib/house-rules";
 import { 能力, 能力表 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织, 读组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织, 读组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 我的通知, 未读通知数, 铃铛最新时间, 标通知已读, 补标已读, 按原样标已读, 全部通知已读, 通知种类数, type 通知行 } from "@/lib/enterprise/notify";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 飞书推送开关键 } from "@/lib/settings-pack-words";
@@ -25,7 +25,7 @@ import { 静音点评进展 } from "@/lib/enterprise/review-progress-notice";
 import { 消息现况们, type 消息现况 } from "@/lib/enterprise/notice-live";
 import { 消息类别们, 类别条件, 静音不算要办, type 消息看 } from "@/lib/enterprise/notice-category";
 import { 通知显示 } from "@/lib/enterprise/notice-display";
-import { 系统管理员们 } from "@/lib/enterprise/tri-state-people"; import { 名字打码器, 认不出也打, 链接编号 } from "@/lib/enterprise/name-mask";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people"; import { 名字打码器, 认不出也打, 链接编号 } from "@/lib/biz-core/name-mask";
 
 /** 铃铛里一批最多判几条能放弃（通知最近 30 条，带放弃链接的只是其中一部分） */
 const 铃铛放弃最多 = 30;

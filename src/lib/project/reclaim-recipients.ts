@@ -1,6 +1,6 @@
 /** 回收、将回收的铃铛发给谁，从 db.ts 搬出 */
 import { prisma } from "@/lib/prisma";
-import { 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
+import { 读组织, 负责人和上级, type 组织 } from "@/lib/biz-core/org";
 
 export type 回收收件人查 = (ownerId: string) => Promise<{ 人们: string[]; 说明: string }>;
 

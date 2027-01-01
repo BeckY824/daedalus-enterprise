@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 读组织于 } from "@/lib/enterprise/org";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 项目移交中 } from "@/lib/project/handover-page";
 import { 要移交话, 送出话, 移交中灰话, 等审核话, type 项目移交行 } from "@/lib/enterprise/project-handover-text";
 import { 项目菜单项们, 能项目转让, 项目转让灰话 } from "@/app/(app)/projects/[id]/project-menu";

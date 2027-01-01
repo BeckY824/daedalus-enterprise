@@ -11,8 +11,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 罐.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
-vi.mock("@/lib/enterprise/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/view-as")>();
+vi.mock("@/lib/biz-core/view-as", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
   return { ...m, 视图写拦: async (动作?: string) => { if (罐.视图) throw new m.视图只读错误(); return m.视图写拦(动作); } };
 });
 
@@ -21,8 +21,8 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 字典of } from "@/lib/project-core/nodes";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db";

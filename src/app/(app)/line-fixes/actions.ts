@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 分错线页 } from "@/lib/enterprise/line-fix-core";
 import { 能报分错线, 提交分错线, 撤回分错线, 同意分错线, 退回分错线, type 可报, type 结果 } from "@/lib/enterprise/line-fix";
 

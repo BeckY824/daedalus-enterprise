@@ -11,10 +11,10 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { dayjs } from "@/lib/utils";
-import { 看板的人 } from "@/lib/project/board-member";
+import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 沟通条件, 读卡点看板筛, 读沟通段, 夹页 } from "@/packs/board/lib/review-tabs";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 卡点看板, type 卡点看板数 } from "@/lib/project/blocker";

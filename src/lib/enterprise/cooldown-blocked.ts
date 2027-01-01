@@ -4,10 +4,10 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 客户显名, 显名列 } from "./customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
-import { 名字打码器 } from "./name-mask";
-import { 客户冷却问题们 } from "./return-cooldown-db";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 客户冷却问题们 } from "@/lib/biz-core/return-cooldown-db";
 
 /** 挡住 = 被挡的客户 id：界面拿它给「去掉这 N 位，转其余 M 位」；只选了一位时不带 */
 export type 冷却拦下 = { error: string; 挡住?: string[] };

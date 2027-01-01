@@ -6,7 +6,7 @@ import { 客户id集合 } from "@/lib/search-keyword";
 import { 待跟客户ids } from "@/lib/enterprise/customer-due";
 import { 现在的创建人客户 } from "@/lib/team-scope";
 import { defaultClient } from "@/lib/prisma";
-import { 并入留下客户, 组员客户编号 } from "@/lib/enterprise/visibility";
+import { 并入留下客户, 组员客户编号 } from "@/lib/biz-core/visibility";
 
 /** 「范围」那一层条件：mine = 负责人是我；joined = 负责人不是我、我是名下项目的组员（同 组员客户编号）或创建人；visible / 没带 = 不收窄（限定层照旧管） */
 export async function 客户范围条件(scope: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput | null> {

@@ -24,14 +24,14 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 合同状态显示, 是合同状态, 建给谁的分配方式, 导入分配方式, 系统分配方式, 项目新字段改成, 痛点标注上限, type 项目新字段 } from "@/lib/project/proj-fields";
+import { 合同状态显示, 是合同状态, 建给谁的分配方式, 导入分配方式, 系统分配方式, 项目新字段改成, 痛点标注上限, type 项目新字段 } from "@/lib/biz-core/proj-fields";
 import { 合同状态们, 默认合同状态, 新项目默认值 } from "@/lib/project-core/proj-fields";
-import { 还差, 必填项名们, 建议必填, type 必填数据 } from "@/lib/project/required";
+import { 还差, 必填项名们, 建议必填, type 必填数据 } from "@/lib/biz-core/required";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 改项目, 读必填数据 } from "@/lib/project/db";
 import { 线索建项目 } from "@/lib/project/from-lead";
-import { 字段, 项目列字段, 字段权限key } from "@/lib/enterprise/field-perm";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 字段, 项目列字段, 字段权限key } from "@/lib/biz-core/field-perm";
+import { 规则 } from "@/lib/biz-core/rules";
 
 const 空: 项目新字段 = { painPoints: null, contractStatus: null };
 

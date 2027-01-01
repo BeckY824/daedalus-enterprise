@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { 改项目 } from "@/lib/project/db";
 import { 项目区域, 规整详细地址, 详细地址上限, 项目级别和地址改成, type 项目级别和地址 } from "@/lib/project/profile-rules";
 import { 级别星, 级别星数, 满星 } from "@/lib/enterprise/level-stars";
-import { 地址每格上限 } from "@/lib/enterprise/customer-v2";
+import { 地址每格上限 } from "@/lib/biz-core/customer-v2";
 
 const 地 = (addrCountry: string | null, addrProvince: string | null = null, addrCity: string | null = null, addrDistrict: string | null = null) => ({ addrCountry, addrProvince, addrCity, addrDistrict });
 

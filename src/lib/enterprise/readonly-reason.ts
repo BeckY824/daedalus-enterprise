@@ -6,9 +6,9 @@
  * 判不出（市场成员相关、只看某人等）就说中性的「X 负责的客户」，不另造一套权限判断。
  */
 import { 实线下属, 全部下级, type 组织 } from "@/lib/project-core/org-core";
-import { 条线的线, 按线范围of } from "./line-viewer";
-import { 组织范围of, 虚线只读话, 组员只读话, 创建人只读话, 创建人或同事只读话 } from "./visibility";
-import { 只看某人话, 只看某人要改话 } from "./permissions";
+import { 条线的线, 按线范围of } from "@/lib/biz-core/line-viewer";
+import { 组织范围of, 虚线只读话, 组员只读话, 创建人只读话, 创建人或同事只读话 } from "@/lib/biz-core/visibility";
+import { 只看某人话, 只看某人要改话 } from "@/lib/biz-core/permissions";
 
 export type 只读原因 = "虚线" | "下属" | "本线" | "组员" | "创建人" | null;
 

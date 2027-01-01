@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 读项目列表 } from "@/lib/project/list";
 import { setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 const 人: Record<string, { id: string; role: string; name: string }> = {};
 const 项: Record<string, string> = {};

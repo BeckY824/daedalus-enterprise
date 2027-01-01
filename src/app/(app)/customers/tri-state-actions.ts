@@ -11,8 +11,8 @@ import { 重算无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { beijingDay } from "@/lib/business-clock";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 暂缓概览, 驻场暂缓没权限, type 暂缓结果, type 驻场暂缓行 } from "@/lib/enterprise/tri-state-onsite";
 import type { 旧段 } from "@/lib/enterprise/tri-state-onsite-past";
 

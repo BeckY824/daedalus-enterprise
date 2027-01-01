@@ -6,7 +6,7 @@
  * 原来单独一个两步的「新增项目」框（NewProjectModal，前 3 步假完成）11-15 删了。
  * 表要的数据（成员、分配方式、渠道……）第一次打开时才取（不压客户页首屏），取过留着；取不到 / 项目模式没开：原因交给客户页就地说（onError），不弹顶部提示
  */
-import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";

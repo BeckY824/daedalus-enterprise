@@ -7,8 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { SQL_每段, 分段查, 分片 } from "@/lib/sql-chunk";
 import { 项目在公海 } from "@/lib/project-core/pool-cond";
-import { 公海文字打码 } from "./phone-mask";
-import type { 谁 } from "./permissions";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 别线沟通给看, 收起话 } from "./pool-line-scope";
 import { 别线沟通项目们, 非别线公海客户条件 } from "./pool-line-view";
 

@@ -28,11 +28,11 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 只看某人键 } from "@/lib/project-core/org-core";
-import { 只看某人话, 只看某人要改话 } from "@/lib/enterprise/permissions";
+import { 只看某人话, 只看某人要改话 } from "@/lib/biz-core/permissions";
 import { 能改沟通of } from "@/lib/enterprise/follow-perm";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { AI写不了 } from "@/lib/agent/run";
 import { saveTask, savePlan, saveFollowUp, toggleTask } from "@/app/(app)/customers/[id]/actions";
 

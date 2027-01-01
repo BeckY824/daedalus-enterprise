@@ -7,7 +7,7 @@
 import type { 包库型 } from "@/lib/pack-db";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import { 看全部 } from "@/lib/team-scope";
-import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
+import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 隐底价开着 } from "@/lib/project-core/settle-pick-switch";

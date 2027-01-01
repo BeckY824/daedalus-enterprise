@@ -40,11 +40,11 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 都等齐 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表, 绑定名单长度, 测试用设客户名单一次取全线, 测试用设一次取全行数上限 } from "@/lib/project/list";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
 import { 客户筛选条件, 只按页签 } from "@/app/(app)/customers/query";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 市场成员key } from "@/lib/biz-core/market";
 
 type 人 = { id: string; name: string; role: string };
 const 人们: Record<string, 人> = {};

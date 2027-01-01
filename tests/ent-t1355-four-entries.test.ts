@@ -11,7 +11,7 @@ import { dayjs } from "@/lib/utils";
 
 const mocks = vi.hoisted(() => ({ 模型次数: 0, 推进调用: 0, 模型中: null as null | (() => Promise<void>), 当前人: { id: "", name: "", role: "SALES" } }));
 const 开关 = new Map<string, boolean>();
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 视图中跳过: async () => false, 视图拒绝响应: async () => null }));
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 视图中跳过: async () => false, 视图拒绝响应: async () => null }));
 vi.mock("@/lib/capability-store", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 读能力开关: (k: string) => 开关.get(k) }));
 vi.mock("@/lib/business", async (orig) => {
   const m = await orig<typeof import("@/lib/business")>();
@@ -21,7 +21,7 @@ vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => true,
   chatJSON: async () => { mocks.模型次数++; await mocks.模型中?.(); return { 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "预算批下来了" }] }; },
 }));
-vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
+vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 按必填推进详: async () => { mocks.推进调用++; return { 到: ["编的下一节点"] }; } }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => mocks.当前人, requireUser: async () => mocks.当前人 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

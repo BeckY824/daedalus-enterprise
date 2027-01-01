@@ -12,13 +12,13 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("next/navigation", async (原) => ({ ...(await 原<object>()), useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 桩.我, getCurrentUser: async () => 桩.我 }));
 vi.mock("@/lib/enterprise/reason-text-db", async (原) => ({ ...(await 原<object>()), 原因填写开着: () => 桩.开 }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => 桩.视图 }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => 桩.视图 }));
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 忘掉跨请求记住的 } from "@/lib/request-memo";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 记原因待归 } from "@/lib/enterprise/reason-class-run";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import ReasonClass from "@/components/ReasonClass";

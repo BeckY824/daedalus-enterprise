@@ -5,9 +5,9 @@
 import { 签约日期开着 } from "@/lib/project-core/sign-date-on";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只看换话 } from "@/lib/enterprise/permissions";
-import { 挡字段 } from "@/lib/enterprise/field-perm";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只看换话 } from "@/lib/biz-core/permissions";
+import { 挡字段 } from "@/lib/biz-core/field-perm";
 import { 能管项目 } from "./db";
 import type { Prisma } from "@/generated/prisma";
 import { 老订单当留痕, 订单清空话 } from "./sign-date";

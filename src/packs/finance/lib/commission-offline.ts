@@ -13,18 +13,18 @@ import { 记操作, 改通知们, 查一条通知 } from "@/lib/pack-write/notic
 import { 事务里读, 读项目, 读人员 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import { 看全部, 结算写 } from "@/lib/team-scope";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 负责人和上级 } from "@/lib/project-core/org-core";
-import { 打得开的 } from "@/lib/project/finance-board/visible";
+import { 打得开的 } from "@/lib/biz-core/visible";
 import { notify } from "@/lib/enterprise/notify";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 固定实际提成, 算固定, 提醒补底价, 补底价键, 能判待判定, 待判定的人们 } from "@/packs/finance/lib/commission-db";
 import { 是交付 } from "@/lib/project-core/nodes";
-import { 打得开项目 } from "@/lib/project/finance-board/visible";
+import { 打得开项目 } from "@/lib/biz-core/visible";
 import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 结算状态值, 订单展示金额 } from "@/lib/project/order-amount";
@@ -40,7 +40,7 @@ type 结果 = { ok: true; 变了: boolean; customerId?: string } | { ok: false; 
 
 import { 线下结清动作, 撤销线下结清动作 } from "@/lib/project-core/settle-words";
 export { 线下结清动作, 撤销线下结清动作 };
-import { 到卡, 提成落点 } from "@/lib/project/proof-card";
+import { 到卡, 提成落点 } from "@/lib/biz-core/proof-card";
 import { 只有系统管理员能标话, 只有财务能判话 } from "@/lib/project-core/commission-offline-words";
 
 const prisma = 包库("财务");

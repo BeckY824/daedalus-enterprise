@@ -7,7 +7,7 @@ import { 打包, 开页 } from "./settings-ui-kit";
 import { 项段, 组们 } from "@/lib/enterprise/settings-groups";
 import { 开关分段 } from "@/app/(app)/settings/seg/SwitchPage";
 import { 功能开关键们 } from "@/app/(app)/settings/seg/FeatureSwitches";
-import { 规则名们 } from "@/lib/enterprise/rules-table";
+import { 规则名们 } from "@/lib/biz-core/rules-table";
 
 let browser: Browser, 包: string;
 beforeAll(async () => {

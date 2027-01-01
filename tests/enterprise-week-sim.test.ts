@@ -40,7 +40,7 @@ import { saveLead, convertLead } from "@/app/(app)/leads/actions";
 import { dayjs } from "@/lib/utils";
 import { 收回提醒尾 } from "@/lib/project/db";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
-import { 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 建公司, type 公司 } from "./sim/公司";

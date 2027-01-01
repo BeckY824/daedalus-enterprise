@@ -8,7 +8,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { POST } from "@/app/api/mcp/route";
 import { 生成令牌 } from "@/lib/mcp/token";
 import { 认钥匙, 生成钥匙, 撤钥匙, 钥匙们, 设总开关, 设可接, 占一次, 每分钟上限 } from "@/lib/mcp/ent-keys";

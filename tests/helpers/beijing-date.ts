@@ -5,7 +5,7 @@
  * tests/utc-date-cap.test.ts 守着：tests/ 里 UTC 取日的写法只减不增。
  */
 import { businessDayjs, businessValueOf } from "@/lib/business-clock";
-import { 是国家放假日 } from "@/lib/enterprise/cn-workday";
+import { 是国家放假日 } from "@/lib/biz-core/cn-workday";
 
 /** 业务今天往后数 n 天（负数往前），YYYY-MM-DD */
 export function 北京日期(偏移天数 = 0): string {

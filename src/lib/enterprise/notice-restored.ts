@@ -8,7 +8,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { notify } from "./notify";
-import { 通知里的客户名, 通知里的项目名 } from "./notice-mask";
+import { 通知里的客户名, 通知里的项目名 } from "@/lib/biz-core/notice-mask";
 
 const 客列 = { id: true, name: true, shortName: true, customerNo: true } as const;
 

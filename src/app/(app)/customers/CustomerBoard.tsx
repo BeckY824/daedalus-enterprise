@@ -9,7 +9,7 @@ import { 有值, 空显 } from "@/lib/empty-value";
 import type { CustomerRow } from "./CustomerForm";
 import { 搜索时显示的列 } from "@/lib/project-core/board-search";
 import EmptyState from "@/components/EmptyState";
-import { 客户抬头, type 抬头节点格 } from "@/lib/enterprise/customer-title";
+import { 客户抬头, type 抬头节点格 } from "@/lib/biz-core/customer-title";
 
 /**
  * 客户看板（U-客户-06）：一列一个客户属性（lib/enterprise/cust-attr.ts 客户看板分列），没填的（含导入占位的 "-"）进「—」那一列、没人时不摆（11-01）。

@@ -4,9 +4,9 @@
  */
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 

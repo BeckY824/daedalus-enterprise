@@ -6,8 +6,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "上", email: "a@x", role: "SALES", title: "", avatar: null }, 单条: 0, 批量: 0 }));
-vi.mock("@/lib/project/pool-owner", async (原) => {
-  const m = await 原<typeof import("@/lib/project/pool-owner")>();
+vi.mock("@/lib/biz-core/pool-owner", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/pool-owner")>();
   return {
     ...m,
     项目回避人: (...a: Parameters<typeof m.项目回避人>) => { mocks.单条++; return m.项目回避人(...a); },
@@ -24,7 +24,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 项目的卡点, 认领卡点 } from "@/lib/project/blocker";
 
 let ids: Record<string, string> = {};

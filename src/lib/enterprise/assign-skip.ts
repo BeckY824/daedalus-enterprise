@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 挑接手人, type 候选人 } from "./lead-assign";
+import { 挑接手人, type 候选人 } from "@/lib/biz-core/lead-assign";
 
 export const 照记key = "enterprise.lead_assign.skips";
 /** 时刻 = 本月那些日常照记各在哪一刻（毫秒，按写入先后），起算补 只认起算以前的；可能比 日常 少，缺的当不在起算以前 */

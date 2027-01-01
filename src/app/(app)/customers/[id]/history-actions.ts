@@ -6,11 +6,11 @@
  * 看不到的项目不回名字也不回变更，只回个数。号码按看的人过一次 号码脱敏器（电话设成「藏」的角色、销售教练打码，同客户详情 page.tsx）
  */
 import { requireUser } from "@/lib/auth";
-import { 历史备注打过码, 按客户打过码 } from "@/lib/enterprise/name-mask";
+import { 历史备注打过码, 按客户打过码 } from "@/lib/biz-core/name-mask";
 import { 有规矩 } from "@/lib/house-rules";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
-import { 号码脱敏器按客户, 公海脱敏, 在公海的客户们, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 在公海的客户们, 微信脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 号码种类表, 种类叫法 } from "@/lib/enterprise/customer-v2-db";
 
 /** 历史变更里的号码（资料修改的原值 / 新值、理由里像号码的串）：公海客户的按公海码打（E-628 三），不在公海同客户页 */
@@ -24,7 +24,7 @@ async function 历史号出口(userId: string, customerId: string) {
 }
 import { 客户历史口 } from "@/packs/customer-history";
 import { 看得到的客户, 客户历史页, 客户页可看项目, 历史项目们, 项目历史页, 项目结算可见 } from "./history-data";
-import { 是历史筛选, type 历史游标 } from "./history-types";
+import { 是历史筛选, type 历史游标 } from "@/lib/biz-core/history-types";
 
 const 不在 = { ok: false as const, error: "这位客户不存在或当前账号无权查看，请刷新确认" };
 const 项目不在 = { ok: false as const, error: "这个项目不存在或当前账号无权查看，请刷新确认" };

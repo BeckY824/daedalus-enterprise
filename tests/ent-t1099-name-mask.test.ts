@@ -39,13 +39,13 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 名字号打码, 名字打码还原 } from "@/lib/name-phone";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 全局搜索, 最近客户 } from "@/actions/global-search";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
 import { 字典of } from "@/lib/project-core/stage-dict";
@@ -68,8 +68,8 @@ import { 读对话 } from "@/app/(app)/dashboard/threads";
 import { 客户关键词条件 } from "@/lib/search-keyword";
 import { getBusiness } from "@/lib/business";
 import { 能力表 } from "@/lib/capability";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 提议卡打过码, 行备注打过码 } from "@/lib/enterprise/name-mask";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
+import { 提议卡打过码, 行备注打过码 } from "@/lib/biz-core/name-mask";
 import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 合并单打过码 } from "@/lib/enterprise/merge-mask";
 import { 查合并台账, 导出合并台账Action } from "@/app/(app)/settings/merge-ledger-actions";

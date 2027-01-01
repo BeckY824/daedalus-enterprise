@@ -14,7 +14,7 @@ import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";

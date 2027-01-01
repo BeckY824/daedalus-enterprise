@@ -15,7 +15,7 @@ vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<obje
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { 事件取文字, 不支持文件话, 没认出图话, 过大话, 没取下来话, 编码不支持话, type 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
-import { 原件留下话, 显示原因 } from "@/lib/enterprise/feishu-raw-note";
+import { 原件留下话, 显示原因 } from "@/lib/biz-core/feishu-raw-note";
 import { 回执原件留下话 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
 import { 初始态, 存态, 画卡 } from "@/packs/feishu/lib/feishu-card-flow";

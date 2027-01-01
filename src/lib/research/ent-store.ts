@@ -10,19 +10,19 @@
  */
 import { prisma, defaultClient } from "../prisma";
 import { 同事的客户, 只读话 } from "../team-scope";
-import { 权限组织 } from "../enterprise/org";
-import { 能改客户, 没设业务角色, 只读角色, 只读角色话 } from "../enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改客户, 没设业务角色, 只读角色, 只读角色话 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 正在切换视图 } from "../enterprise/view-as";
-import { 视图外部话 } from "../enterprise/view-as-words";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 认背调状态, type 背调状态 } from "./state";
 import { 报告文本 } from "./report";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 全文号码换尾号, 换号码, 收号码, 全角数字 } from "./full-text-mask";
 import { 核验项表, type 核验项, type 真实性 } from "./verify/types";
 import { 定总灯 } from "./verify/rules";
 import { 冷却收起的沟通, 冷却内容不显示 } from "../enterprise/cooldown-talk-hide";
-import type { 谁 } from "../enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 
 type 我 = { id: string; name: string };
 

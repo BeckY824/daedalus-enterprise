@@ -8,14 +8,14 @@
  */
 import { 删客户录音数, 将收起的录音数 } from "@/lib/enterprise/recording/rec-count"; import { 能力 } from "@/lib/capability"; import { 金额遮的项目ids } from "@/lib/project/amount-mask";
 import type { Tool, ToolContext, ToolResult } from "./tools";
-import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "../enterprise/permissions";
+import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { prisma } from "../prisma";
 import { 看得到的客户, 异常类别字典, 能管项目 } from "../project/db"; import { 露客户 } from "@/lib/project-core/db";
 import { 记沟通要下一步时间 } from "../project-core/timeout"; import { 核沟通日子 } from "./plan-week-check";
-import { 权限组织 } from "../enterprise/org"; import { 签出卡负责 } from "../enterprise/own-project-follow";
+import { 权限组织 } from "@/lib/biz-core/org"; import { 签出卡负责 } from "../enterprise/own-project-follow";
 import { 本套位置, 字典of, type 阶段字典 } from "@/lib/project-core/nodes";
 import { 生效组织规则 } from "../project-core/org-rules-store";
-import { 有效线索节点 } from "../project/stage-gates";
+import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import { 认金额, 金额字带币 } from "../money-input";
 import { 在潜客培育, 潜客不出卡话, 有等着判的, 读线索验证, 待我复核的 } from "../project/lead-verify";
 import { 推进卡提示 } from "./project-node-hints";
@@ -31,9 +31,9 @@ import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, t
 import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们, 新原因说明 } from "@/lib/project-core/blocker-rules";
 import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打码器 as 取打码器, 教练文字打码, type 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打码器 as 取打码器, 教练文字打码, type 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 项目关键词条件, 客户名或整号 } from "@/lib/search-keyword";
 import type { Prisma } from "@/generated/prisma";
 import { 在推项目条件 } from "@/lib/project-core/active";

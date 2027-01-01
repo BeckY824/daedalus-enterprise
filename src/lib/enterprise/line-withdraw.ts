@@ -14,8 +14,8 @@ import { 看全部 } from "@/lib/team-scope";
 import { 算市场转客户 } from "./market-transfer";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 能力 } from "@/lib/capability";
-import { 权限组织 } from "./org";
-import { 条线的线 } from "./line-viewer";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 条线的线 } from "@/lib/biz-core/line-viewer";
 import { 是有效沟通 } from "./reply-notice";
 import { 读占位词, 读沟通附件们 } from "./tri-state-db";
 

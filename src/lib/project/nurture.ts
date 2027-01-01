@@ -12,21 +12,21 @@ import { 默认币种 } from "../currency";
 import { 第一个节点 } from "@/lib/project-core/nodes";
 import { 新项目起点 } from "./first-node-db";
 import { 隐藏潜客培育开着 } from "@/lib/project-core/first-node-db";
-import { 分配方式叫法 } from "../enterprise/dict";
+import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 新项目第一个节点 } from "@/lib/project-core/nodes";
 
 const 验证起点节点 = 新项目第一个节点(true, true).node;
 import { 项目名上限 } from "@/lib/project-core/wizard";
 import { 新项目默认值 } from "@/lib/project-core/proj-fields";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
-import { 系统建项目分配方式, type 建给自己记 } from "./self-assign-mode";
+import { 系统建项目分配方式, type 建给自己记 } from "@/lib/biz-core/self-assign-mode";
 import { 看全部 } from "../team-scope";
-import { 看已删 } from "../enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 有低价记录话, 有低价记录的项目 } from "../enterprise/confirmed-payment-guard";
 import { 历史分析来源, 补建创建人, 仅记录用的 } from "@/lib/project-core/system-created";
-import { 项目业务线 } from "../enterprise/assign-line";
+import { 项目业务线 } from "@/lib/biz-core/assign-line";
 // 项目名用客户显名（11-19 全称选填：全称空着兜简称 / 客户编号，项目名不落成空白）
-import { 全称或显名, 显名列 } from "../enterprise/customer-title";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 
 /** 要不要补：企业版且开了项目模式才补（纯判断，方便单测钉住「没开项目模式时不建」） */
 export function 要补潜客培育(企业: boolean, 项目模式: boolean | undefined): boolean {

@@ -11,7 +11,7 @@ import { 通讯录概况, 飞书表概况, 设通讯录同步, 立即同步通�
 import { 设置卡口 } from "@/packs/settings-cards";
 import { createSharedRead } from "./seg/shared-read";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { useSettingsNote } from "./InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";

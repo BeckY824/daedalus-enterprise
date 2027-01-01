@@ -34,7 +34,7 @@ import { 回收站列表动作, 恢复回收站, 彻底删除回收站 } from "@
 import { 从回收站捞回 } from "@/app/(app)/customers/number-actions";
 import { 删除项目 } from "@/app/(app)/projects/actions";
 import { 捞回客户号落主联系人 } from "@/lib/enterprise/restore-number-to-contact";
-import { 只读角色话 } from "@/lib/enterprise/permissions";
+import { 只读角色话 } from "@/lib/biz-core/permissions";
 
 let 老板: string, 管员: string, 总管: string, 销售经理: string, 市场: string, 销售: string, 主管: string;
 let 张三: string, 李四: string, 联系人: string, 李四本人: string, 记录: string, 项目: string;

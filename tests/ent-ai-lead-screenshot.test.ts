@@ -29,7 +29,7 @@ vi.mock("@/lib/card-scan/cloud", () => ({ 走网页登录: () => undefined, 服�
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { 首条附件票头 } from "@/lib/attachment-rules";

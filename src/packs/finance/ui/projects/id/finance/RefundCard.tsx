@@ -10,7 +10,7 @@ import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
 import { 金额 } from "@/lib/currency";
 import type { 退款卡数据, 退款条 } from "@/packs/finance/lib/board/refund-card";
-import { 发票卡落点, 退款卡落点 } from "@/lib/project/proof-card";
+import { 发票卡落点, 退款卡落点 } from "@/lib/biz-core/proof-card";
 import { 定位到模块 } from "@/app/(app)/projects/[id]/locate-block";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import RefundForm from "@/packs/finance/ui/projects/id/finance/RefundForm";

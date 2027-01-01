@@ -16,15 +16,15 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 同意, 拒绝, 钟上共享确认, 我要处理的待确认, 项目待确认页, 确认人们, 抄送上级们 } from "@/lib/enterprise/share-confirm";
-import { 读组织于 } from "@/lib/enterprise/org";
-import { 看待确认 } from "@/lib/enterprise/soft-delete-core";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 读组织于 } from "@/lib/biz-core/org";
+import { 看待确认 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 共享确认通知种类, 拒绝要写理由话 } from "@/lib/enterprise/share-confirm-core";
-import { 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 北京日期 } from "./helpers/beijing-date";
 

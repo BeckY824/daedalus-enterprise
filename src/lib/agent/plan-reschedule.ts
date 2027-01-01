@@ -5,14 +5,14 @@
 import { 是同一件事 } from "./plan-same-thing";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 有规矩 } from "@/lib/house-rules";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
-import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
 import { 客户材料金额遮 } from "./customer-money-mask";
-import { 教练文字打码法 } from "@/lib/enterprise/name-mask";
+import { 教练文字打码法 } from "@/lib/biz-core/name-mask";
 import type { 改下一步标记 } from "./plan-to-project";
 import type { Proposal } from "./proposals";
 import { 同天计划卡 } from "./past-day";

@@ -3,8 +3,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 测试里开公海分组缓存 } from "@/lib/enterprise/pool-count-cache";

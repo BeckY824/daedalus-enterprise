@@ -22,12 +22,12 @@ import { chatMessagesJSON, chatTextStream, chatTools, type ToolMessage } from ".
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 带号码出口 } from "./tool-context";
 import { 整轮失败也记 } from "../ai-call-log";
-import { 有规矩 } from "@/lib/house-rules"; import { 端口 } from "@/packs/agent-ports"; import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 视图只读话 } from "@/lib/enterprise/view-as-words"; import { 提议卡打过码 } from "@/lib/enterprise/name-mask";
+import { 有规矩 } from "@/lib/house-rules"; import { 端口 } from "@/packs/agent-ports"; import { 视图中跳过 } from "@/lib/biz-core/view-as"; import { 视图只读话 } from "@/lib/biz-core/view-as-words"; import { 提议卡打过码 } from "@/lib/biz-core/name-mask";
 import { 新功能开着 } from "@/lib/capability";
 import { 按删除开关说, 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
-import { listCustomers } from "./list-customers"; import { 新引 } from "./x3-cite"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
+import { listCustomers } from "./list-customers"; import { 新引 } from "./x3-cite"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/biz-core/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
 import { 换分组头句, 补本人句 } from "./follow-mine"; import { 备打法, 出处滤, 接出处 } from "./playbook-prompt"; import { 只读直答 } from "./readonly-reply"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
 
@@ -96,16 +96,16 @@ export function 换成项目(c: { name: string; args: Record<string, unknown> })
 export function 页面说法换成项目(s: string): string {
   return s.replace(/list_leads/g, "list_projects（phase=线索）");
 }
-import { SCHEMAS } from "./schemas"; import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
+import { SCHEMAS } from "./schemas"; import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 有DSML, 解析DSML } from "@/lib/llm-dsml";
 import { 说的是上一张卡 } from "./card-state-note"; import { 认意图, 直达落空, type 命中结果, type 页面范围 } from "./intents"; import { 代词拦 } from "./pronoun"; import { 本页参数 } from "./page-args";
 import { 线索号码说明, type Proposal } from "./proposals";
 import type { Emit } from "../ai-steps";
 import type { BriefRecord } from "../ai-draft";
 import type { BusinessConfig } from "../business-config";
-import { 权限组织 } from "../enterprise/org";
-import { AI范围注, 补范围注, 本轮范围注 } from "../enterprise/coach-scope";
-import { 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "../enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { AI范围注, 补范围注, 本轮范围注 } from "@/lib/biz-core/coach-scope";
+import { 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "@/lib/biz-core/permissions";
 
 export type AgentEvents = {
   emit?: Emit;

@@ -10,14 +10,14 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读发货卡 } from "@/packs/finance/lib/board/shipment-card";
-import { 可标已开票键, 读组织 } from "@/lib/enterprise/org";
-import { 还能追的 } from "@/lib/project/finance-board/visible";
+import { 可标已开票键, 读组织 } from "@/lib/biz-core/org";
+import { 还能追的 } from "@/lib/biz-core/visible";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
 import { 撤回发货 } from "@/packs/finance/lib/board/shipment-db";
 

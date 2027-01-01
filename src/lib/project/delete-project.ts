@@ -1,14 +1,14 @@
 /** 删项目的拦法和「在传进来的事务里删」（从 db.ts 搬出，T-1025）：直接删（删项目）和同意删除申请（delete-request.ts）共用一份。权限、日志、通知都在调用方 */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 软删一条 } from "@/lib/enterprise/soft-delete";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 移交中的项目, 项目移交中话 } from "@/lib/enterprise/handover-db";
 import { 跟着项目重算, type 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 步叫法 } from "@/lib/project-core/lead-verify-words";
-import { 放弃没发出的录音 } from "./pool-owner";
+import { 放弃没发出的录音 } from "@/lib/biz-core/pool-owner";
 import { 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
 
 export type 删项目行 = { id: string; name: string; customerId: string; ownerId: string; pooledAt: Date | null; awaitAssignAt: Date | null };

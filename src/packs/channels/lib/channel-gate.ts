@@ -1,7 +1,7 @@
 /** 渠道写入口的几道把关（ui/actions.ts 用）：谁能管、谁能录投入、同名撞库 */
 import { 包库 } from "@/lib/pack-db";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 能录投入, 不能录投入, 能管渠道, 不能管渠道 } from "@/packs/channels/lib/channel-stats";
 
 const prisma = 包库("渠道");

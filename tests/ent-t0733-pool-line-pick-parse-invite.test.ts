@@ -30,7 +30,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 搜客户, 取客户选项, 取客户近况 } from "@/app/(app)/customers/[id]/pick";
 import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
 import { 最近客户 } from "@/actions/global-search";

@@ -7,8 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 离职带走待分配通知 } from "@/lib/enterprise/notice-sources";
 
 let 上级: string, 离职: string, 接手: string, 同事: string, 建者: string;

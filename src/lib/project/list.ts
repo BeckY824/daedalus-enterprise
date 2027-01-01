@@ -1,4 +1,4 @@
-import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
@@ -13,9 +13,9 @@ import type { 阶段 } from "@/lib/project-core/nodes";
 import { 看得到的客户, 公海超时收回, 待我回的邀请, 待我批的申请, 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, 能改项目下一步时间, type 回收起点留痕 } from "./db";
 import { 露客户 } from "@/lib/project-core/db";
 import { 下一步墙钟 } from "@/lib/project-core/next-step-time";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 页面字典 } from "@/lib/enterprise/dict";
-import { 状态选项们 } from "@/lib/enterprise/status-dict";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 页面字典 } from "@/lib/biz-core/dict";
+import { 状态选项们 } from "@/lib/biz-core/status-dict";
 import { 即将回收 } from "@/lib/project-core/timeout";
 import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含待核, 订单展示金额含来源, 结算金额列, 计入别币 } from "./order-amount";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
@@ -36,16 +36,16 @@ import { 后售条件, 潜客不含后售条件, 后售项目们 } from "@/lib/p
 import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify"; import { 并代判, 我能代判的稳 } from "./lead-verify-proxy-list";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
-import { 看板的人, 负责人是 } from "./board-member";
+import { 看板的人, 负责人是 } from "@/lib/biz-core/board-member";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 读市场身份, 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
-import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 读冷却天数, 名单天数 } from "@/lib/enterprise/return-cooldown-setting";
+import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 读冷却天数, 名单天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人 } from "./pool-owner";
+import { 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人 } from "@/lib/biz-core/pool-owner";
 import { 历史负责人们, 原负责人回避 } from "@/lib/project-core/pool-owner";
-import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
+import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
-import { 企业级别 } from "@/lib/enterprise/customer-v2";
+import { 企业级别 } from "@/lib/biz-core/customer-v2";
 import { 未分级 } from "@/lib/project-core/query-shared";
 import { 创建时间段, 是日期 } from "@/lib/custom-date-range";
 import { 待认领条件 } from "@/lib/project-core/pending-claim";
@@ -55,26 +55,26 @@ import { 待认领筛条件 as 待认领筛条件of, 待认领提醒开着 } fro
 import { 历史待补的ids, 历史待补列表条件 } from "./import-history-db";
 import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记录用来源, 历史成交无合同来源 } from "@/lib/project-core/system-created";
 import { 看成客户编号严 } from "@/lib/customer-no";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 读批次, 批次参数, 批次条件 } from "@/lib/project-core/import-batch";
 import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 指定回复文字, 短时刻 } from "@/lib/project-core/time-fields";
-import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
+import { 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
-import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 待分配筛, type 待分配数 } from "@/lib/biz-core/await-assign-core";
+import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目金额遮 } from "./amount-mask";
-import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
-import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
-import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
+import { 教练收窄中 } from "@/lib/biz-core/coach-scope";
+import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
+import { 汇总点开的名单 } from "@/lib/biz-core/stats-start-pure";
 import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件, 非别线项目条件 } from "@/lib/enterprise/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "@/lib/project-core/node-filter";
 import { 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
 import { 认项目排序, 认列表排序, type 项目排序, 默认序, 列表默认序, 排序of, 列表排序of, 按最近改过排, 按列表默认排 } from "./list-sort-keys";
 export { 项目排序们, 认项目排序, 认列表排序, type 项目排序 } from "./list-sort-keys";
-import { 步叫法, 痕备注 } from "@/lib/project-core/lead-verify-words"; import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 步叫法, 痕备注 } from "@/lib/project-core/lead-verify-words"; import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond"; import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 露客户条件 } from "@/lib/project-core/list";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
@@ -438,7 +438,7 @@ export async function 数待分配(me: Parameters<typeof 列表条件>[0]): Prom
 export async function 待分配看得到的(人们: readonly string[], projectIds: readonly string[]): Promise<Map<string, string[]>> {
   const 出 = new Map<string, string[]>();
   if (!人们.length || !projectIds.length) return 出;
-  const { 以谁的身份 } = await import("@/lib/enterprise/visibility");
+  const { 以谁的身份 } = await import("@/lib/biz-core/visibility");
   const users = await 看全部(() => prisma.user.findMany({ where: { id: { in: [...人们] }, active: true }, select: { id: true, role: true, name: true } }));
   for (const u of users) {
     if (!(await 待分配范围(u))) continue;

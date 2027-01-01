@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 默认组织规则, 合上改动, 规整组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
-import { 节点推进管, 项目按必填走 } from "@/lib/project/required";
+import { 节点推进管, 项目按必填走 } from "@/lib/biz-core/required";
 import { 有效沟通差of, 改节点, 改项目, 记项目沟通, 客户项目按必填推进 } from "@/lib/project/db";
 import { 看板推进预检, 改项目节点 } from "@/app/(app)/projects/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";

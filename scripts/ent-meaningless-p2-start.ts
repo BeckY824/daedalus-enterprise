@@ -9,7 +9,7 @@
  *   npx tsx scripts/ent-meaningless-p2-start.ts <crm.db> --force    覆盖成当下时刻（重来一遍才用；会改变「启用后」的范围）
  */
 import { DatabaseSync } from "node:sqlite";
-import { 二期起键 } from "@/lib/enterprise/tri-state-quota";
+import { 二期起键 } from "@/lib/biz-core/tri-state-quota";
 
 const 参 = process.argv.slice(2);
 const 库路径 = 参.find((x) => !x.startsWith("--"));

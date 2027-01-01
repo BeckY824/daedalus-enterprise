@@ -1,6 +1,6 @@
 /** 客户页沟通汇总（customer-follow-feed.ts）里直接写 SQL 的那一句 */
 import { prisma } from "@/lib/prisma";
-import { 有收回痕SQL } from "./return-cooldown-db";
+import { 有收回痕SQL } from "@/lib/biz-core/return-cooldown-db";
 
 /**
  * 挂在这些项目上的跟进记在哪几位客户名下（去重）。从 FollowUpProject 出发走 projectId 索引、再按主键连跟进，只碰这几个项目的那几条。

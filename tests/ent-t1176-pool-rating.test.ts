@@ -1,6 +1,6 @@
 /** T-1176 公海认领评级：纯函数算分（时钟注入） */
 import { describe, it, expect } from "vitest";
-import { 算评级, type 评级信号 } from "@/lib/enterprise/pool-rating";
+import { 算评级, type 评级信号 } from "@/lib/biz-core/pool-rating";
 
 const 现在 = new Date(11_000 * 86_400_000);
 const 前 = (天: number) => new Date(现在.getTime() - 天 * 86_400_000);

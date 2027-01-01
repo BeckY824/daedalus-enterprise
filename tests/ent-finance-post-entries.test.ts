@@ -20,9 +20,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { readSecret } from "@/lib/secret";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 看得到的客户数, 看得到的公海数 } from "@/lib/scope-sql";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 

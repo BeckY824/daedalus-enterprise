@@ -17,7 +17,7 @@ import { 计划内容列, 计划版of } from "@/lib/project-core/clash-plan";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
-import type { 权限组织 } from "@/lib/enterprise/org";
+import type { 权限组织 } from "@/lib/biz-core/org";
 
 type 下一步 = { nextStepText?: string | null; nextStepAt?: Date | null };
 

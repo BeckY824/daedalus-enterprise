@@ -3,7 +3,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 规则, 开关值开着 } from "./rules-table";
+import { 规则, 开关值开着 } from "@/lib/biz-core/rules-table";
 
 export const 短句起键 = "enterprise.short_judge.since";
 

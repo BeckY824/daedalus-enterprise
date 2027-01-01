@@ -318,7 +318,7 @@ describe("让接着写时把断掉的那一答给全（实操：第四块断在�
     const { 收上文们, 写满话 } = await import("@/lib/agent/answer-cap");
     const { 补筛选句, 补别线句 } = await import("@/lib/agent/pool-line-note");
     const { 补本人句, 只算本人句 } = await import("@/lib/agent/follow-mine");
-    const { 补范围注, AI仅限范围话 } = await import("@/lib/enterprise/coach-scope");
+    const { 补范围注, AI仅限范围话 } = await import("@/lib/biz-core/coach-scope");
     const 收 = (文: string) => 收上文们([{ q: 要求, a: `${文}\n\n${写满话}` }], "接着写", 200, 600)[0].a;
     const 叠 = 补范围注(补别线句(补筛选句(补本人句(正文, { 跟进算的是谁: new Set([只算本人句]) } as never), ["地区"]), true), `（${AI仅限范围话}）`);
     expect(叠.length).toBeGreaterThan(正文.length + 60);

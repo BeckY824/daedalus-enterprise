@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 规整组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
-import { 建议必填, 节点必填, 还差, 必填叫法, 必填项名们, type 必填数据, type 必填项 } from "@/lib/project/required";
+import { 建议必填, 节点必填, 还差, 必填叫法, 必填项名们, type 必填数据, type 必填项 } from "@/lib/biz-core/required";
 import { 节点超时天数, 超时回收日 } from "@/lib/project-core/timeout";
 import { 企业版字典, 同名们 } from "@/lib/project-core/stage-dict";
 import { 生效的合同状态 } from "@/lib/project-core/proj-fields";

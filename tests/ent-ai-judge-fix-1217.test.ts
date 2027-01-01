@@ -24,8 +24,8 @@ vi.mock("@/lib/llm", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 二期起键, 整词起键, 敷衍词键, 首条起键, 无效沟通原因of, 首条状态of } from "@/lib/enterprise/tri-state-quota";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 二期起键, 整词起键, 敷衍词键, 首条起键, 无效沟通原因of, 首条状态of } from "@/lib/biz-core/tri-state-quota";
 import { 记无效标记, 重算无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 读AI复核们, 落AI复核, 读AI改有效们, 指纹 } from "@/lib/enterprise/ai-judge";
 import { AI复核并重判, 设AI复核调度 } from "@/lib/enterprise/ai-judge-run";

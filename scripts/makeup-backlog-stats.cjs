@@ -6,7 +6,7 @@
  *
  *   node --no-warnings scripts/makeup-backlog-stats.cjs --db <crm.db> [--month 2026-11] [--detail]
  *
- * 口径（同 lib/project/lead-verify.ts 判死 + lib/enterprise/invalid-makeup.ts 记补位）：
+ * 口径（同 lib/project/lead-verify.ts 判死 + lib/biz-core/invalid-makeup.ts 记补位）：
  * - 最终判无效 = EntLeadVerifyLog 里 step 是「市场复核」或「总管理终判」、verdict = 「无效」的一行（销售初判即终判的不算）；
  *   月份按这一行的时刻（北京时间）算；同一条线索判过几次按最后一次
  * - 该补 = 判无效时的负责人（取项目现在的 ownerId；判死后线索流失、一般不再换人）在这条线索上有 counted = 1 的分配记录，

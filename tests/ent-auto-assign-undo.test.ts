@@ -12,10 +12,10 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 自动分配线索, 撤销自动分配, type 自动分配结果 } from "@/app/(app)/leads/assign-actions";
-import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 规整还原单 } from "@/lib/enterprise/auto-assign-undo";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

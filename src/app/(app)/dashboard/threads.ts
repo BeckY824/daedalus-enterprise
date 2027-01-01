@@ -1,12 +1,12 @@
 "use server";
 
-import { 收同名表, 出同名 } from "@/lib/enterprise/same-name";
-import { 名字打码器, 认不出也打 } from "@/lib/enterprise/name-mask";
-import { 正文号打码 } from "@/lib/enterprise/talk-mask";
+import { 收同名表, 出同名 } from "@/lib/biz-core/same-name";
+import { 名字打码器, 认不出也打 } from "@/lib/biz-core/name-mask";
+import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { prisma } from "@/lib/prisma";
 import { 名字打码还原 } from "@/lib/name-phone";
 import { requireUser } from "@/lib/auth";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 有规矩 } from "@/lib/house-rules";
 import { 带过确认卡 } from "@/lib/ai-steps";
 import { 认已建卡 } from "@/lib/enterprise/ai-card-reopen";
@@ -14,7 +14,7 @@ import type { 历史消息 } from "@/lib/thread-history";
 import { 标题去ID, 标题里的id片段 } from "@/lib/chat-title";
 import { 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 别线沟通给看, 收起话 } from "@/lib/enterprise/pool-line-scope";
 

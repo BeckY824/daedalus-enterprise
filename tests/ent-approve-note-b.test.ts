@@ -9,7 +9,7 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<object>()), requireUser:
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 发起合并申请, 合并申请通知种类 } from "@/lib/enterprise/merge-request";
 import { 处理客户合并申请 } from "@/app/(app)/customers/merge-actions";
@@ -17,12 +17,12 @@ import { 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 申请动作, 恢复回执种类 } from "@/lib/enterprise/restore-request";
 import { 共享确认同意Action } from "@/app/(app)/projects/share-confirm-actions";
 import { 共享确认通知种类 } from "@/lib/enterprise/share-confirm-core";
-import { 看待确认 } from "@/lib/enterprise/soft-delete-core";
+import { 看待确认 } from "@/lib/biz-core/soft-delete-core";
 import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 提交分错线 } from "@/lib/enterprise/line-fix";
 import { 同意分错线Action } from "@/app/(app)/line-fixes/actions";
 

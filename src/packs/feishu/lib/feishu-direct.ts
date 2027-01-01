@@ -17,13 +17,13 @@ import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 读成员, 认发送人, 取UnionId, 记成员id, 读行成员id, 读行甲号, 盖成员id, 成员键, type 认人依赖 } from "@/packs/feishu/lib/feishu-identity";
 import { 读机器人配置 } from "@/packs/feishu/lib/feishu-bot";
 import { runAgent, AI写不了 } from "@/lib/agent/run";
-import { 只读角色话, 教练只读话, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 只读角色话, 教练只读话, 只看某人话 } from "@/lib/biz-core/permissions";
 import { 断线重试一次 } from "@/lib/agent/ai-retry";
 import { 认客户, 直写功能键 } from "@/lib/agent/direct-write"; import { 新功能开着 } from "@/lib/capability";
 import { 分客, 带上两位, 提到几位, 归位分开, 另一位话 } from "@/packs/feishu/lib/feishu-two-customers"; import { 按昵称定客户, 归位到定客户, 直写总闸, 文中点名的本人客户, type 定客户结果, type 写入凭据 } from "@/packs/feishu/lib/feishu-who";
 import type { Proposal } from "@/lib/agent/proposals";
-import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
-import { 读能力开关 } from "@/lib/capability-store"; import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 号码脱敏器按客户全集 } from "@/lib/biz-core/phone-mask";
+import { 读能力开关 } from "@/lib/capability-store"; import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 回执, type 回执发送 } from "@/packs/feishu/lib/feishu-receipt";
 import {
   回执AI没跑完话,

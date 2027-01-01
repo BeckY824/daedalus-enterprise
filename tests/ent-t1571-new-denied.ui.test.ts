@@ -19,9 +19,9 @@ vi.mock("@/app/(app)/projects/ProjectsView", () => ({ default: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 新建限角色开关key, 只看某人键 } from "@/lib/project-core/org-core";
-import { 没业务角色不能新建话, 角色不能新建话, 只看某人要改话, 只读角色话, 教练只读话 } from "@/lib/enterprise/permissions";
+import { 没业务角色不能新建话, 角色不能新建话, 只看某人要改话, 只读角色话, 教练只读话 } from "@/lib/biz-core/permissions";
 import { 不能导入导出 } from "@/lib/enterprise/import-perm";
 import CustomersPage from "@/app/(app)/customers/page";
 

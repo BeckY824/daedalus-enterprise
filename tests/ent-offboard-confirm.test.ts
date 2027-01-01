@@ -88,8 +88,8 @@ import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 离职交接中的 } from "@/lib/enterprise/tri-state-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 待交接理由 } from "@/lib/biz-core/tri-state-quota";
 
 let 系统: string, 上级: string, 离职: string, 接手: string, 别的销售: string;
 let 号 = 0;
@@ -465,7 +465,7 @@ describe("不作废、挂起天数、恢复启用、三态", () => {
 
   it("设置里不加开关：规则表里没有交接确认的开关", async () => {
     const { readFile } = await import("node:fs/promises");
-    const rules = await readFile("src/lib/enterprise/rules.ts", "utf8");
+    const rules = await readFile("src/lib/biz-core/rules.ts", "utf8");
     expect(rules).not.toContain("handover_confirm");
   });
 });

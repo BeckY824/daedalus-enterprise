@@ -3,7 +3,7 @@
  * 权限和可见范围不在这里判：能不能领、有没有重复咨询，全认服务端给的那几格（销售可领 / 市场可领 / 出口C / 不能领）。
  */
 import type { 查号码结果 } from "../../customers/number-actions";
-import { 二次新建放行 } from "@/lib/enterprise/contact-format";
+import { 二次新建放行 } from "@/lib/biz-core/contact-format";
 import { 去符号 } from "./SameNumberEntry";
 
 export type 结果名 = "未查" | "查重中" | "没见过" | "公海" | "别人名下" | "老客户" | "别线" | "号码不全" | "没号码";

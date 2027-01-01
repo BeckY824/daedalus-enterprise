@@ -9,7 +9,7 @@
  * 姓氏表、单位字样在 fullname-hint.ts（灰字、拆联系人名也用），不另抄。纯函数，不碰库。
  */
 import { 单姓, 复姓, 单位多字, 单位英文 } from "./fullname-hint";
-import { 像国内地名, 港澳台地名 } from "./cn-place";
+import { 像国内地名, 港澳台地名 } from "@/lib/biz-core/cn-place";
 import { 国家候选, 认国家 } from "@/lib/customer-extra";
 
 export type 名称因 = "称呼" | "英文称呼" | "和联系人同名" | "带称呼" | "称呼带备注" | "像人名" | "像英文人名" | "姓名带国家";

@@ -5,10 +5,10 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { 三态叫法, 三态显示名, 三态标字, 三态标说明, 三态筛选值们, 换成新叫法, 暂缓回收按钮名, 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
+import { 三态叫法, 三态显示名, 三态标字, 三态标说明, 三态筛选值们, 换成新叫法, 暂缓回收按钮名, 进公海理由显示 } from "@/lib/biz-core/tri-state-label";
 import { 三态进公海理由, 被挡理由, 暂缓解除理由, 换状态理由 } from "@/lib/enterprise/tri-state-db";
 import { 留痕说法 } from "@/lib/enterprise/tri-state-detail";
-import { 自动进公海说法 } from "@/lib/enterprise/tri-state-quota";
+import { 自动进公海说法 } from "@/lib/biz-core/tri-state-quota";
 import { 汇总文字 } from "@/lib/enterprise/tri-state-notice";
 
 const 旧名 = /活跃|沉睡(?!待定)|待回收|暂缓回收中/;

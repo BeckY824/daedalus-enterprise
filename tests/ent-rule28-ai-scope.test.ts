@@ -29,10 +29,10 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 只看某人键, 无主线索复核人键 } from "@/lib/project-core/org-core";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";

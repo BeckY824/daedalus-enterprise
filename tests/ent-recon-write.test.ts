@@ -4,7 +4,7 @@
 import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { AsyncResource } from "node:async_hooks";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
@@ -20,8 +20,8 @@ vi.mock("@/packs/finance/lib/payment-db", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 库忙错误 } from "@/lib/check-then-write";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import type { FxDeps } from "@/lib/fx";
 import { 写xlsx } from "@/lib/xlsx-write";

@@ -8,9 +8,9 @@ import { requireUser, type SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import { 视图外部拒 } from "@/lib/biz-core/view-as";
 import {
   读开通, 设总开关, 设可接, 身份不让接的原因, 不能接的原因, 生成钥匙, 撤钥匙, 撤别人钥匙, 读我的钥匙, 钥匙们, type 我的钥匙,
 } from "@/lib/mcp/ent-keys";

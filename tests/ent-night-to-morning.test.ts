@@ -4,9 +4,9 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
-import { 免打扰开关key, 设免打扰, 推出夜里 } from "@/lib/enterprise/quiet-hours";
-import { 申请到期, 到期时刻, 到期了 } from "@/lib/enterprise/merge-expiry";
+import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
+import { 免打扰开关key, 设免打扰, 推出夜里 } from "@/lib/biz-core/quiet-hours";
+import { 申请到期, 到期时刻, 到期了 } from "@/lib/biz-core/merge-expiry";
 import { 扫过期合并申请, 申请状态 } from "@/lib/enterprise/merge-request";
 import { 扫过期跨并申请, 跨并暂停中的项目 } from "@/lib/enterprise/project-merge-request";
 import { 扫二次新建超时 } from "@/lib/enterprise/repeat-inquiry-v1";

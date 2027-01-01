@@ -4,13 +4,13 @@
  */
 import { 有规矩 } from "@/lib/house-rules";
 import { 演示切换, 分组演示名单, type 演示组 } from "./demo-switch";
-import { 能切换视图, 能被看, 切换视图开着 } from "./view-as";
+import { 能切换视图, 能被看, 切换视图开着 } from "@/lib/biz-core/view-as";
 import type { SessionUser } from "@/lib/auth";
 import { 角色名 } from "@/lib/role-policy";
 
 /** 顶上那条的「（角色 / 部门）」：被看的人的主业务角色、部门；读组织有请求内缓存（认票时已读过），不另查 */
 export async function 视图身份说明(userId: string): Promise<string> {
-  const { 读组织 } = await import("./org");
+  const { 读组织 } = await import("@/lib/biz-core/org");
   const org = await 读组织();
   const m = org.成员.get(userId);
   const 部门 = m?.deptId ? org.部门.get(m.deptId)?.name : null;
@@ -28,7 +28,7 @@ export function 有切换视图(): boolean {
  */
 export async function 读视图名单(user: SessionUser): Promise<演示组[] | null> {
   if (!有切换视图() || 演示切换()) return null;
-  const [{ prisma }, { 读组织 }] = await Promise.all([import("@/lib/prisma"), import("./org")]);
+  const [{ prisma }, { 读组织 }] = await Promise.all([import("@/lib/prisma"), import("@/lib/biz-core/org")]);
   const org = await 读组织();
   const 真 = user.视图由?.id ?? user.id;
   if (!user.视图由 && !能切换视图(org, user.id)) return null;

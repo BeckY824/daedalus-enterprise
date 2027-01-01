@@ -19,7 +19,7 @@ import path from "node:path";
 import { PrismaClient } from "@/generated/prisma";
 import { 读xlsx带行号 } from "@/lib/import/xlsx";
 import { 解码CSV, 解析CSV带行号 } from "@/lib/import/parse";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 import { 排导入, 计划报告, 认人 } from "@/packs/channels/lib/channel-import";
 import { 建渠道挂主 } from "@/lib/enterprise/channel-main";
 import { 历任口 } from "@/packs/channel-tenure-steps";

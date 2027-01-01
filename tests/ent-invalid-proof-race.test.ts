@@ -15,8 +15,8 @@ vi.mock("@/lib/enterprise/invalid-attach-gate", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 企业字典 } from "@/lib/enterprise/dict";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 企业字典 } from "@/lib/biz-core/dict";
 import { 需附件的无效原因, 凭证无效话 } from "@/lib/enterprise/invalid-attach-gate";
 import { 销售初判 } from "@/lib/project/lead-verify";
 

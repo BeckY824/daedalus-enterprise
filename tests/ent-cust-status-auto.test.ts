@@ -10,7 +10,7 @@
 import { describe, it, expect } from "vitest";
 import { 算客户状态, 在推, 只剩仅记录用, 客户状态序号 as 序, 客户状态id } from "@/lib/enterprise/cust-status-auto";
 import { 仅记录用来源 } from "@/lib/project-core/system-created";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 
 const 项 = (phase: string, node: string, result: string | null = null, deletedAt: Date | null = null) => ({ phase, node, result, deletedAt });
 const 交付 = () => 项("订单", "尾款结算", "成功交付");

@@ -34,29 +34,29 @@ import { 有规矩 } from "@/lib/house-rules";
 import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
-import { 算三态, 沟通是计时起点, 加天, 起算偏移上限天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state"; import { 在夜里 } from "./quiet-hours";
-import { 去掉合并挪来的 } from "./merge-moved-logs";
-import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
-export { 换负责人们of } from "./tri-state-transfer";
+import { 算三态, 沟通是计时起点, 加天, 起算偏移上限天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "@/lib/biz-core/tri-state"; import { 在夜里 } from "@/lib/biz-core/quiet-hours";
+import { 去掉合并挪来的 } from "@/lib/biz-core/merge-moved-logs";
+import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "@/lib/biz-core/tri-state-transfer";
+export { 换负责人们of } from "@/lib/biz-core/tri-state-transfer";
 import { 读沟通附件们 } from "./tri-state-attach";
 export { 读沟通附件们, 补记首次有效 } from "./tri-state-attach";
-import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 整词起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
-import { 项目业务线 } from "./assign-line";
-import { 进公海理由句 } from "./tri-state-label";
-import { 等确认的分错线 } from "./objection-guard"; import { 读组织, type 组织 } from "./org";
+import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 整词起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "@/lib/biz-core/tri-state-quota";
+import { 项目业务线 } from "@/lib/biz-core/assign-line";
+import { 进公海理由句 } from "@/lib/biz-core/tri-state-label";
+import { 等确认的分错线 } from "./objection-guard"; import { 读组织, type 组织 } from "@/lib/biz-core/org";
 import { 读驻场暂缓, 客户在暂缓, 客户的暂缓段们, 驻场暂缓到期检查, 驻场暂缓开始检查, type 驻场暂缓存档 } from "./tri-state-onsite";
-import { 找直属上级, 本人在职 } from "./tri-state-people";
-import { 是市场角色, 是销售角色 } from "./permissions";
+import { 找直属上级, 本人在职 } from "@/lib/biz-core/tri-state-people";
+import { 是市场角色, 是销售角色 } from "@/lib/biz-core/permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "./soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 交接中的客户, 待确认, 离职盖住的客户 } from "./handover-db";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "./pool-link";
 import { 客户退回前查联系方式, 退回号码种类表 } from "./return-contact-check";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 忘掉企业版范围 } from "./visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { recordAudit } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings"; import { 短句键们, 挂短句 } from "./short-judge";
 import { 记回收 } from "./recycle-cap"; import { 超时录音收起通知 } from "./recording/rec-notice";
@@ -135,7 +135,7 @@ export type 三态预读 = {
   占位Id?: string | null; /** 按这份驻场暂缓算，不读库里存的（T-0857：撤销前先看「去掉这一段」会怎样） */ 暂缓存?: 驻场暂缓存档;
 };
 
-export { 待交接理由 } from "./tri-state-quota";
+export { 待交接理由 } from "@/lib/biz-core/tri-state-quota";
 
 /** 把第一次算出来的归不归零存到换负责人那一行（只写还空着的，别人先存了不覆盖） */
 export async function 存归零(db: 库, 们: Iterable<Pick<三态客户, "待存归零">>): Promise<void> {

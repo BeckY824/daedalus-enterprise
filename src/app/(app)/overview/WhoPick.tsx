@@ -5,7 +5,7 @@ import { Button, Checkbox, Input, Select } from "antd";
 import { SearchOutlined } from "@/components/icons";
 import { 选项匹配, 没有匹配 } from "@/lib/filter-search";
 import { 真回车 } from "@/lib/enter-key";
-import type { 看谁选了, 线键 } from "@/lib/project/board-pick";
+import type { 看谁选了, 线键 } from "@/lib/biz-core/board-pick";
 
 /**
  * 复盘页「看谁」多选（T-1765）：业务线 / 团队 / 成员三组勾选，勾了不收起，点外面或 Esc 收起。

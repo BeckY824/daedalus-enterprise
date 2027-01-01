@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, Card } from "antd";
 import { 报链接 } from "@/lib/link-focus";
 import type { 回款 } from "@/packs/finance/lib/payment-db";
-import type { 回款凭证数据 } from "@/lib/project/proof-card";
+import type { 回款凭证数据 } from "@/lib/biz-core/proof-card";
 import { 到账落点, 待我确认的回款 } from "@/packs/finance/ui/projects/id/finance/pay-wait";
 import { ProjectFold, useFoldMemo } from "@/components/project/ProjectFold";
 import { useViewAs } from "@/app/(app)/projects/[id]/view-only";

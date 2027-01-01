@@ -17,17 +17,17 @@ import { 客户跟进后勾掉将回收提醒 } from "@/lib/project/db"; import 
 import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/enterprise/contact-change-log";
 import { 领取 } from "../pool-actions"; import { 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
 import { 认回删掉的 } from "@/lib/enterprise/contact-delete-record";
-import { 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 有规矩 } from "@/lib/house-rules"; import { 待分配不能动 } from "@/lib/enterprise/await-assign";
-import { 定沟通方式, 定发起主体 } from "@/lib/enterprise/dict";
+import { 定沟通方式, 定发起主体 } from "@/lib/biz-core/dict";
 import { 软删开着, 撤销软删, 删除挡, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of, 能给客户建项目 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
+import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of, 能给客户建项目 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
 import { 无效客户不能记沟通话 } from "@/lib/project-core/pool-rules"; import { 这人公海记沟通话, 记沟通卡没项目话, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
-import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 看不到客户改不了, 看不到客户改不了话, 不能改沟通话, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
+import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 看不到客户改不了, 看不到客户改不了话, 不能改沟通话, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 记沟通编号 } from "@/lib/project-core/followup-meta";
 import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
 import { 卡点脱离沟通 } from "@/lib/project/blocker"; import { 在推项目条件 } from "@/lib/project-core/active";
@@ -39,7 +39,7 @@ import { 是逾期 } from "@/lib/overdue"; import { parseDateInput } from "@/lib
 import { 联系人电话, 未归属联系人电话, 规整, 规整企业联系人, type 联系人字段, type 企业联系人资料 } from "./contact-input";
 export type { 企业联系人资料 } from "./contact-input";
 import { 验联系人号码们, 清过标, 存联系人号码, 种类叫法, 号码种类表, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
-import { 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
+import { 联系人姓名问题 } from "@/lib/biz-core/customer-v2";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
 import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人回收站撞话, type 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
 import { 事务里再查, 新出现的号, 遮清过的, 遮清过的回收站, 老号撞了留原样, 联系人事务里撞了 } from "@/lib/enterprise/contact-dedupe-tx";
@@ -47,11 +47,11 @@ import { 企业版字典, 本套名, 同名们 } from "@/lib/project-core/stage-
 import { AI复核中带, 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue"; import { 备没联系上 } from "@/lib/enterprise/no-reach-save"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 沟通无意义挡, 读沟通判定须知, 规整附件摘要, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow"; import { 并已存录音 } from "@/lib/enterprise/follow-rec"; import { 标没主的沟通录音 } from "@/lib/enterprise/follow-rec-clean";
-import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota"; import { 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
+import { 不算沟通的类型 } from "@/lib/biz-core/tri-state-quota"; import { 只有原文话 } from "@/lib/enterprise/follow-attach-kind";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
 
-import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask"; import { 收起的不能改, 沟通公海码换回 } from "@/lib/enterprise/pool-mask-restore";
+import { 客户显名, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask"; import { 收起的不能改, 沟通公海码换回 } from "@/lib/enterprise/pool-mask-restore";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题, 是同号留痕, 同号首行换回, 同号首行没了, 同号首行不能改话 } from "@/lib/project-core/same-number-mark";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
@@ -61,7 +61,7 @@ import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 import { 名字打码还原 } from "@/lib/name-phone";
 import { 拍快照, 号标, 封快照, 拆快照 } from "@/lib/enterprise/unassigned-snapshot";
 import { 只留这一个关键, 挂上, 挂回查重, 移出前盘号 } from "@/lib/enterprise/unassigned-attach";
-import { 名字打过码, 名字打码器, 按客户打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码, 名字打码器, 按客户打过码 } from "@/lib/biz-core/name-mask";
 import { 计划办结, 计划恢复, 计划日期变了 } from "@/lib/enterprise/notice-settle";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
@@ -93,7 +93,7 @@ function 类型名(v: string): string {
 export type FollowUpInput = {
   id?: string; /** 麦麦整理原稿的卡号（T-1830） */ 卡号?: string;
   /** 待传附件的类型摘要（E-843，前端 附件of 折出来）：带录音 / 通话记录 / 聊天记录文件算有效，不被「无意义」拦；落库后以真正的附件为准 */
-  附件摘要?: import("@/lib/enterprise/tri-state-attach-type").沟通附件;
+  附件摘要?: import("@/lib/biz-core/tri-state-attach-type").沟通附件;
   customerId: string;
   type: string;
   /** 企业版沟通方式（企业字典 followMethod 的选项名，10-31）：有它时 type 按它对出来；没有就按 type 补。别的版本不认 */

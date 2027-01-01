@@ -1,4 +1,4 @@
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { 包库 } from "@/lib/pack-db";
 import { 读人员, 读项目 } from "@/lib/pack-read";
 import { requireUser } from "@/lib/auth";
@@ -7,7 +7,7 @@ import { listChannelFunnel } from "@/packs/channels/ui/actions";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 负责人候选 } from "@/lib/owners";
 import { 有规矩 } from "@/lib/house-rules";
-import { 可选项, 字典定义 } from "@/lib/enterprise/dict";
+import { 可选项, 字典定义 } from "@/lib/biz-core/dict";
 import { 读渠道分期统计, 取渠道底, 读客户数们, 读回收站用量 } from "@/packs/channels/lib/channel-stats-db";
 import { 读看板底数, 读公海底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 读创成底 } from "@/packs/channels/lib/creator-deals-db";
@@ -19,13 +19,13 @@ import { 能录投入, 能管渠道 } from "@/packs/channels/lib/channel-stats";
 import { 能看归属名单 } from "@/packs/channels/lib/credit-access";
 import { listChannelCredits } from "@/packs/channels/ui/credit-actions";
 import { 看全部 } from "@/lib/team-scope";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 读主渠道们 } from "@/lib/enterprise/channel-main";
-import { 读策略, 沿用主渠道属性, 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
+import { 读策略, 沿用主渠道属性, 渠道不进分组统计 } from "@/lib/biz-core/channel-main-core";
 import "@/packs/channels/ui/chan-kpi-cards.css";
 import "@/packs/channels/ui/chan-drawer.css"; import "@/packs/channels/ui/creator-deals.css";
 import "@/packs/channels/ui/chan-cell-cards.css";
-import "@/packs/channels/ui/chan-default-cols.css"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import "@/packs/channels/ui/chan-default-cols.css"; import { 名字打码页 } from "@/lib/biz-core/name-mask";
 
 const prisma = 包库("渠道");
 

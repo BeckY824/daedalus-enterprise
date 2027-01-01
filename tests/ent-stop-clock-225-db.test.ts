@@ -8,12 +8,12 @@ import { resetDb } from "./reset";
 import { 写能力开关 } from "@/lib/capability-store";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天, 前一天 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天, 前一天 } from "@/lib/biz-core/cn-workday";
 import { 存本人接收, 读本人接收表, 本人不接收名单, 本人不接收问题, 周末开于key, 不接收话 } from "@/lib/enterprise/receive-self";
 import { 首条步后 } from "@/lib/enterprise/reply-overdue";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules-table";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules-table";
 import { 设停表开关, 认停表设置, 存停表设置, 设日例外, 读停表上下文, 读停表版本, 下一步时刻, 能改停表, 真日历 } from "@/lib/enterprise/stop-clock-settings";
 import { 默认停表设置, 走表毫秒, 走表毫秒分段, 到点可执行 } from "@/lib/enterprise/stop-clock-engine";
 

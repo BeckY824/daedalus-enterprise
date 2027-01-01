@@ -12,7 +12,7 @@ import AudioPlayer from "@/components/AudioPlayer";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
-import { 点评落点 } from "@/lib/project/proof-card";
+import { 点评落点 } from "@/lib/biz-core/proof-card";
 import { useUnfold } from "@/components/project/ProjectFold";
 import { App, Button, Drawer, Dropdown, Grid, Input, Modal, Tag, type MenuProps } from "antd";
 import { AudioOutlined, DownOutlined } from "@/components/icons";

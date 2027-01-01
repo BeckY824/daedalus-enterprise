@@ -25,10 +25,10 @@ import { 注入开关读取 } from "@/lib/capability";
 import { 冷项目三选一开关, 读三选一卡 } from "@/lib/enterprise/cold-choice";
 import { 冷项目新天数, 冷项目新口径说明 } from "@/lib/enterprise/cold-days";
 import { 冷项目分档, 冷补扫封顶 } from "@/lib/enterprise/cold-project-remind";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 读冷项目 } from "@/lib/enterprise/tri-state-detail";
-import { 客户回收起点, 加天, 算三态 } from "@/lib/enterprise/tri-state";
+import { 客户回收起点, 加天, 算三态 } from "@/lib/biz-core/tri-state";
 import { 收三态客户 } from "@/lib/enterprise/tri-state-db";
 import { 驻场暂缓键 } from "@/lib/enterprise/tri-state-onsite";
 

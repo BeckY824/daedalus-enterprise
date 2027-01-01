@@ -31,8 +31,8 @@ import { 没记的, 清掉记了的, type 记哪几样 } from "./slots/market-un
 import { 备注上限, 占位名提示 } from "@/lib/project/wizard";
 import { 项目名上限 } from "@/lib/project-core/wizard"; import { 是缺手机号, 领给别人补号话, 重复咨询补号话 } from "@/lib/enterprise/wa-need-phone-text";
 import { 显示节点名, 企业版字典 } from "@/lib/project-core/stage-dict";
-import { 是占位值 } from "@/lib/project/required";
-import { 有效线索节点, 建档不能过线索验证 } from "@/lib/project/stage-gates";
+import { 是占位值 } from "@/lib/biz-core/required";
+import { 有效线索节点, 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";
 import { 下一步文字上限 } from "@/lib/project-core/project-fields";
 import { checkDuplicate, 推荐人候选, type DuplicateHit } from "../../customers/actions";
 import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/enterprise/touchpoint";
@@ -43,8 +43,8 @@ import QuickInput from "./quick-input"; import { 打字把手 } from "./quick-ha
 import 本人另建 from "./OwnNotSame";
 import PoolSameNameEntry from "./PoolSameNameEntry";
 import { 并入企业查号, 并入联系人电话, 并进当前稿, 提交用稿, 取当前号们 } from "./wizard-merge-phone"; import { 跟名写稿, 跟全, 跟着客户名, 撤跟名, 待补全名, 重跟 } from "./wizard-name";
-import { 向导能选类型, 带进联系人, 号码类型叫法, 二次新建已转审批话 } from "@/lib/enterprise/contact-format";
-import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
+import { 向导能选类型, 带进联系人, 号码类型叫法, 二次新建已转审批话 } from "@/lib/biz-core/contact-format";
+import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/biz-core/customer-v2";
 import { 线索号码种类 } from "@/lib/agent/proposals";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import WizardCustomerAddress, { 向导客户地址值, type 向导客户地址 } from "./WizardCustomerAddress";
@@ -63,12 +63,12 @@ import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-option
 import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
 import { useCreateLineLock } from "@/components/use-line-lock";
 import { useSameLineOwner } from "@/components/customer/use-same-line-owner";
-import { 线下拉选项, 两条线, 分配说明, 业务线必填, 客户业务线必填, 建议业务线, 所在地预填, 所在地提示, 新客户分配方式们, 新客户默认分配方式 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 两条线, 分配说明, 业务线必填, 客户业务线必填, 建议业务线, 所在地预填, 所在地提示, 新客户分配方式们, 新客户默认分配方式 } from "@/lib/biz-core/assign-line";
 import { 区域分配说明, 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
-import type { 线 } from "@/lib/enterprise/lead-assign";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 import AddressInput, { 空地址 } from "@/components/AddressInput";
 import { 详细地址上限, 详细地址提示 } from "@/lib/project/profile-rules";
-import { 没业务角色不能新建话 } from "@/lib/enterprise/permissions";
+import { 没业务角色不能新建话 } from "@/lib/biz-core/permissions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useWizardDraftRef } from "./useWizardDraftRef";
 import { 格里该聚焦的, hasVisibleText } from "@/lib/form-validation";

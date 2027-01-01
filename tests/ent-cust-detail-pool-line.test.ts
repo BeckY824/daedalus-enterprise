@@ -26,7 +26,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { loadFollowHistory, loadCustomerFeed, readFollowHistoryRow, readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
 import { 读客户历史, 读项目历史们 } from "@/app/(app)/customers/[id]/history-actions";
 import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";

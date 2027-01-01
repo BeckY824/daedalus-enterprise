@@ -8,7 +8,7 @@
  */
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 在潜客培育, 在验证, 读当前, 可判无效, 能拍板, 创建人是销售, 销售初判, 无效交给, type 谁, type 结果 } from "./lead-verify";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 收手写 } from "@/lib/enterprise/reason-write";
 
 export type 终止附 = { 无效原因?: string | null; 备注?: string | null; 凭证?: string | null };

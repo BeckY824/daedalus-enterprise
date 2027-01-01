@@ -1,10 +1,10 @@
-import { 读离职交接批 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接批 } from "@/lib/biz-core/offboard-trace";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { cache } from "react";
-import { 是停用直属上级 } from "@/lib/enterprise/offboard-scope";
-import { 创建人只读看, 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 是停用直属上级 } from "@/lib/biz-core/offboard-scope";
+import { 创建人只读看, 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 本套位置 } from "@/lib/project-core/nodes";
 import { 企业版字典, 字典of, 显示节点名 } from "@/lib/project-core/stage-dict";
 import { 后售项目们 } from "@/lib/project-core/after-sale";

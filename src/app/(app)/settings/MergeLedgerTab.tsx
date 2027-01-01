@@ -15,7 +15,7 @@ import type { 台账行, 台账条件 } from "@/lib/enterprise/merge-ledger";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import { WhyOff } from "@/components/SchemeC";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 
 /**
  * 设置 → 合并台账（2026-12-02，客户 E-336 / E-337 / E-339）：项目合并一单一行，只读，只给系统管理员（SettingsBody 判、动作里再判）。

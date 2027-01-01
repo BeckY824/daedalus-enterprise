@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { 附件上限字节, 超限说明, 规整文件名, 读大小 } from "@/lib/attachment-rules";
 import { 读体 } from "@/lib/attachment-body";
-import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 传凭证附件 } from "@/packs/finance/lib/proof-db";
-import { 凭证不收说明 } from "@/lib/project/proof-card";
+import { 凭证不收说明 } from "@/lib/biz-core/proof-card";
 import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";

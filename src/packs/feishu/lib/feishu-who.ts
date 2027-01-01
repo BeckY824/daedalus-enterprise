@@ -20,7 +20,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 号码藏着, 客户名或整号 } from "@/lib/search-keyword";
 import { 是称呼型名, 原话里的强依据名 } from "@/lib/agent/direct-write";
 import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
-import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import type { Prisma } from "@/generated/prisma";
 import { 非别线公海客户条件, 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 市场不分线 } from "@/lib/enterprise/pool-line-search";

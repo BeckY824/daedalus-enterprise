@@ -14,14 +14,14 @@ vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 领取并保存, 给客户建项目, 记项目沟通一次, 新项目分配数据 } from "@/app/(app)/customers/[id]/project-actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 向导查号码 } from "@/app/(app)/customers/number-actions";
 import { 领取 } from "@/app/(app)/customers/pool-actions";
 import { setSetting } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 读账号偏好 } from "@/lib/user-pref-db";
 import { 北京日期 } from "./helpers/beijing-date";
 import { 沟通不是组员话 } from "@/lib/project-core/follow-needs-project-text";

@@ -8,7 +8,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/capability", async (orig) => ({ ...(await orig<typeof import("@/lib/capability")>()), 新功能开着: () => 境.开 }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), getCurrentUser: () => 我(), requireUser: () => 我() }));
 vi.mock("@/lib/house-rules", async (orig) => ({ ...(await orig<typeof import("@/lib/house-rules")>()), 有规矩: () => false }));
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/view-as")>()), 视图外部拒: async () => (境.视图由 ? { ok: false, error: "只读" } : null) }));
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/biz-core/view-as")>()), 视图外部拒: async () => (境.视图由 ? { ok: false, error: "只读" } : null) }));
 vi.mock("@/lib/llm", async (orig) => ({ ...(await orig<typeof import("@/lib/llm")>()), chatJSON: async () => ({ followUp: { type: "PHONE", content: 境.稿, status: "已完成" }, tasks: [], plan: null }) }));
 
 import { parseFollowUpDraft } from "@/app/(app)/customers/[id]/ai";

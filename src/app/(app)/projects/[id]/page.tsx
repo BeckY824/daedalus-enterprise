@@ -28,7 +28,7 @@ import { 代判去列表 } from "@/lib/project/lead-verify-proxy-list";
 import { 代判列表链接 } from "@/lib/project/lead-verify-creator";
 import OutOfCoachScope from "./OutOfCoachScope";
 import { 项目在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 名字打码页 } from "@/lib/biz-core/name-mask";
 
 export const dynamic = "force-dynamic";
 

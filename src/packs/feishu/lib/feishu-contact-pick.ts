@@ -10,7 +10,7 @@ import { recordAudit } from "@/lib/audit";
 import { 记项目进程 } from "@/lib/project/process-note";
 import { 默认进程类型 } from "@/lib/project-core/process-note-words";
 import { 联系人总闸 } from "@/lib/enterprise/follow-contact-gate";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 已记进程话 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 读草稿 } from "@/packs/feishu/lib/feishu-direct";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";

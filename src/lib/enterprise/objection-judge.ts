@@ -15,9 +15,9 @@
  *   - 提成：EntCommission 按项目存、固定时记下当时的负责人和每人分配（T-1291），所以已计提的不动、未计提的随项目负责人走，这里不用另写。
  * 整个退回在一个事务里，任何一步对不上整笔回滚（不会退一半）。
  */
-import { 名字打码器 } from "./name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 过了早间提醒时刻 } from "./morning-notice-time";
-import { 刷新公司自定日 } from "./cn-workday";
+import { 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
@@ -28,23 +28,23 @@ import { 撤转让前查移交 } from "./transfer-recheck";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 转项目, 不跟着转的提醒 } from "@/lib/enterprise/carry-over-db";
-import { 换负责人待办, 待办痕, 接上待办痕 } from "@/lib/project/carry-tasks";
+import { 换负责人待办, 待办痕, 接上待办痕 } from "@/lib/biz-core/carry-tasks";
 import { 手动转让痕, 跟着客户痕 } from "@/lib/project-core/transfer-log-text";
-import { 记换负责人 } from "@/lib/enterprise/owner-log-db";
+import { 记换负责人 } from "@/lib/biz-core/owner-log-db";
 import { 有规矩 } from "@/lib/house-rules";
-import { 看已删 } from "./soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { notify } from "./notify";
 import { 异议通知 } from "./objection-notify";
-import { 读组织, type 组织 } from "./org";
+import { 读组织, type 组织 } from "@/lib/biz-core/org";
 import { 原负责人在市场手里 } from "./market-transfer";
 import { 重算裁定人们 } from "./objection"; import { 撤回时撤留组 } from "./keep-in-team";
-import { 客户显名, 显名列 } from "./customer-title";
-import { 公海名打码, 在公海的客户们 } from "./phone-mask";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 引号里的号码型名 } from "@/lib/pool-phone-mask";
-import { 单已合并 } from "./merge-kinds";
+import { 单已合并 } from "@/lib/biz-core/merge-kinds";
 import { 客户编号显示 } from "@/lib/customer-no";
-import { 系统管理员们 } from "./tri-state-people";
-import { 项目合并单们 } from "./project-merge-guard";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
+import { 项目合并单们 } from "@/lib/biz-core/project-merge-guard";
 import { 拦下 } from "./customer-merge";
 import { 合并撤不了的原因, 在事务里撤回项目合并, 发撤回通知, type 撤回通知要 } from "./project-merge";
 import { 记合并异议留痕 } from "./objection";

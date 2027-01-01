@@ -37,8 +37,8 @@ vi.mock("@/lib/prisma", async () => {
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 只读SQL } from "@/lib/read-pool";
 import { 客户筛选条件, 关键词分页, 按序取客户行, type 客户条件 } from "@/app/(app)/customers/query";
 import { 来源未填, 触点前缀 } from "@/lib/enterprise/customer-source-filter";

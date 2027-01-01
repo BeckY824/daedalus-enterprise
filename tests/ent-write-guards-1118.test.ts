@@ -19,8 +19,8 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 // 换人记录写到一半出错：看负责人有没有跟着回滚
-vi.mock("@/lib/enterprise/owner-log-db", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/owner-log-db")>();
+vi.mock("@/lib/biz-core/owner-log-db", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/owner-log-db")>();
   return { ...m, 记换负责人: async (...a: Parameters<typeof m.记换负责人>) => { if (mocks.炸) throw new Error("记换负责人出错"); return m.记换负责人(...a); } };
 });
 

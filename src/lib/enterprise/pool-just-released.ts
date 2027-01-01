@@ -10,15 +10,15 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 项目在公海 } from "@/lib/project-core/pool-cond";
-import { 客户显名, 显名列 } from "./customer-title";
-import { 是系统管理员, 能分配线索, 能管公海, 能转让客户 } from "./permissions";
-import { 回避豁免 } from "@/lib/project/pool-owner";
-import { 权限组织 } from "./org";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 是系统管理员, 能分配线索, 能管公海, 能转让客户 } from "@/lib/biz-core/permissions";
+import { 回避豁免 } from "@/lib/biz-core/pool-owner";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 公海别线的, 公海按线拦 } from "./pool-line-guard";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 回避的公海客户, 回避的公海项目 } from "./pool-assign-avoid";
-import { 冷却挡 } from "./return-cooldown";
-import { 客户冷却表, 读冷却设置, 项目收回事件们 } from "./return-cooldown-db";
+import { 冷却挡 } from "@/lib/biz-core/return-cooldown";
+import { 客户冷却表, 读冷却设置, 项目收回事件们 } from "@/lib/biz-core/return-cooldown-db";
 
 const 最多写几位 = 10;
 

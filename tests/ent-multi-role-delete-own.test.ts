@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 建组织, 填组织设置, type 组织 } from "@/lib/project-core/org-core";
-import { 能删除, 能删一些 } from "@/lib/enterprise/permissions";
+import { 能删除, 能删一些 } from "@/lib/biz-core/permissions";
 
 type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null };
 function 组织of(们: 行[]): 组织 {

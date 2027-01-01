@@ -13,7 +13,7 @@ import DictSelect from "@/components/DictSelect";
 import { SchemeBar } from "@/components/SchemeC";
 import { LinkPending } from "@/components/NavProgress";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 视图只读话 } from "@/lib/biz-core/view-as-words";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { fmtDateTime } from "@/lib/utils";

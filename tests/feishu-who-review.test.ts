@@ -6,8 +6,8 @@ import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
@@ -72,7 +72,7 @@ describe("按昵称定客户：不许误定", () => {
     const d = await prisma.customer.create({ data: { name: "远山示例公司", phone: "13900002222", salesOwnerId: 我 } });
     await prisma.customerPool.create({ data: { customerId: d.id } });
     await setSetting(字段权限key, { 电话: { sales: "藏" } });
-    await setSetting((await import("@/lib/enterprise/rules")).规则.字段权限.key, true);
+    await setSetting((await import("@/lib/biz-core/rules")).规则.字段权限.key, true);
     invalidateSettingsCache(); 忘掉企业版范围();
     expect((await 定(["某某 13900002222", "becky"])).种).toBe("不定");
   });

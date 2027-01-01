@@ -3,12 +3,12 @@
  * 只给本人：切换视图时一条库都不查。规则在 ideas-rules.ts。
  */
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { 端口 } from "@/packs/agent-ports";
 import { 项目口 } from "@/packs/project-steps";
 import type { 金额尺行 } from "@/lib/pack-slots";
-import { 权限项目选 } from "@/lib/enterprise/permissions";
+import { 权限项目选 } from "@/lib/biz-core/permissions";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 在推项目条件 } from "@/lib/project-core/active";

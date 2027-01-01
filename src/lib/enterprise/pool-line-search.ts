@@ -12,8 +12,8 @@ import { prisma } from "../prisma";
 import { 客户名或整号, 客户号码条件, 拆搜索词, 包含模式, 客户id集合, 号码藏着 } from "../search-keyword";
 import { 池内SQL } from "../search-pool-sql";
 import { 别线公海客户条件, 非别线公海客户条件 } from "./pool-line-view";
-import { 是市场角色, type 谁 } from "./permissions";
-import { 权限组织 } from "./org";
+import { 是市场角色, type 谁 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
 
 /** 公海客户里，微信或邮箱整串等于这个词的客户 id 条件（首尾空格、大小写不计；一截不算；电话藏着的人只比邮箱，T-1421）。别线公海客户只给名时认人用（T-1153） */
 async function 公海微信邮箱整串条件(词: string, userId: string): Promise<Prisma.CustomerWhereInput | null> {

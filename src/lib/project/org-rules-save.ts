@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
-import type { 时限范围 } from "@/lib/enterprise/edit-perm-table";
+import type { 时限范围 } from "@/lib/biz-core/edit-perm-table";
 import type { 组织规则, 规则改动 } from "@/lib/project-core/org-rules";
 import { 算组织规则, type 撞格, type 看到的规则 } from "./org-rules-merge";
 import { 事务里读组织规则, 条件存组织规则, 读组织规则 } from "@/lib/project-core/org-rules-store";

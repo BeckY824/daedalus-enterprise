@@ -24,9 +24,9 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: async () => ({ proposals: [], text: "" }) }));
 
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 没读出未计入话 } from "@/packs/feishu/lib/feishu-short-raw";
-import { 没读出占位句 } from "@/lib/enterprise/feishu-raw-note";
+import { 没读出占位句 } from "@/lib/biz-core/feishu-raw-note";
 import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import { 页上挑客户写入, 页上撤销 } from "@/packs/feishu/lib/feishu-page-flow";
 import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";

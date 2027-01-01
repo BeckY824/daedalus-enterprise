@@ -22,7 +22,7 @@ import { 组问题 } from "@/lib/jev/columns";
 import { 自动判断开着 } from "@/lib/jev/settings";
 import { 组提示词, 核对, 粘贴字数上限, 分批粘贴, 合并粘贴批次, type 粘贴结果, type 粘贴续作, type 粘贴批表 } from "@/lib/import/paste";
 import { AI文本输入错误 } from "@/lib/ai-input";
-import { 视图外部拒, 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 视图外部拒, 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 有规矩 } from "@/lib/house-rules";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 

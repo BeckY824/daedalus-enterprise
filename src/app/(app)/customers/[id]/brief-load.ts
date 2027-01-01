@@ -5,13 +5,13 @@
 import { AI可读沟通, 别线计划们 } from "@/lib/enterprise/pool-line-ai";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
-import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { prisma } from "@/lib/prisma";
 import type { requireUser } from "@/lib/auth";
 import { 取AI项目下一步, 项目下一步合起来 } from "@/lib/project/next-step-ai";
 import { 带币种 } from "@/lib/money-db";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 正文号打码 } from "@/lib/enterprise/talk-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
 

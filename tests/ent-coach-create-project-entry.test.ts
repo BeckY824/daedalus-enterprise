@@ -23,8 +23,8 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 给客户建项目, 建项目带走的项目, 新项目分配数据 } from "@/app/(app)/customers/[id]/project-actions";
 import { 教练可建项目, 看全部 } from "@/lib/team-scope";
 import { 北京日期 } from "./helpers/beijing-date";

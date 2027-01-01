@@ -9,14 +9,14 @@ import { 停用分拣 } from "@/lib/offboard-db";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 客户显名, 显名列 } from "./customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 待审核, 已作废, 在路上条件, 读ids, 离职范围of, 离职盖住的客户, 离职盖住的项目, 是分线行 } from "./handover-db";
 import type { 离职待交接 } from "./offboard-handover";
 import { 去掉过的, 点名客户 } from "./handover-missed";
 import { 是项目单, 移交落点, 移交物 } from "./handover-object";
-import { 读组织于 } from "./org";
+import { 读组织于 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 能改后台设置, 只读角色, 没设业务角色, 只看的人, type 谁 } from "./permissions";
+import { 能改后台设置, 只读角色, 没设业务角色, 只看的人, type 谁 } from "@/lib/biz-core/permissions";
 import { notify } from "./notify";
 import { 待我接手链接 } from "./handover-link";
 

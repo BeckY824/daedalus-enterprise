@@ -8,7 +8,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 原话里的强依据名, type 认客户结果 } from "@/lib/agent/direct-write";
-import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 宽松键, 直写总闸, 归位到定客户 } from "@/packs/feishu/lib/feishu-who";
 
 const prisma = 包库("飞书");

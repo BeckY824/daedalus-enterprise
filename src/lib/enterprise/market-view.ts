@@ -12,10 +12,10 @@
  * 详情页、搜索、提醒链接、收藏、直接输网址都在服务端挡（见 市场挡详情）。
  * 例外：等「市场复核」、我能拍板的那条（复核要进详情看来龙去脉），照旧能进。
  */
-import { 冷却起点 } from "./pool-cooldown";
+import { 冷却起点 } from "@/lib/biz-core/pool-cooldown";
 import { 停用建项目条件 } from "@/lib/offboard-creator";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 只看的人, 看得到的全部下级, 是市场角色, 能看全部, 只读角色 } from "./permissions";
+import { 只看的人, 看得到的全部下级, 是市场角色, 能看全部, 只读角色 } from "@/lib/biz-core/permissions";
 
 export type 市场视角 = "市场成员" | "市场管理";
 

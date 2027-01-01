@@ -40,8 +40,8 @@ vi.mock("@/lib/enterprise/recording/rec-store", async (原) => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 录音点评开关键, 停用成员录音, 放弃录音, 我的录音草稿 } from "@/lib/enterprise/recording/rec-db";
 import { 设沟通录音开关 } from "@/lib/enterprise/recording/rec-asr-settings";
@@ -53,7 +53,7 @@ import { 注入开关读取 } from "@/lib/capability";
 import { 将收起的录音数, 删客户录音数 } from "@/lib/enterprise/recording/rec-count";
 import { 丢掉这段 } from "@/lib/enterprise/recording/rec-db";
 import { 录音根, 录音目录 } from "@/lib/enterprise/recording/rec-store";
-import { 进公海关主题, 放弃没发出的录音 } from "@/lib/project/pool-owner";
+import { 进公海关主题, 放弃没发出的录音 } from "@/lib/biz-core/pool-owner";
 import { 删项目 } from "@/lib/project/db";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 删除录音话 } from "@/lib/enterprise/rec-pending-words";

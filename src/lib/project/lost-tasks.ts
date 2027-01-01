@@ -6,8 +6,8 @@ import type { Prisma } from "@/generated/prisma";
 import { 丢单关待办尾 } from "@/lib/project-core/pool-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 不跟着转的提醒 } from "./self-reminders";
-import { 标接手带来 } from "./carry-tasks";
+import { 不跟着转的提醒 } from "@/lib/biz-core/self-reminders";
+import { 标接手带来 } from "@/lib/biz-core/carry-tasks";
 
 const 丢单关活动作 = "lost-todo-close";
 

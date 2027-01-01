@@ -5,34 +5,34 @@
  * - 收件人看不到的数据（复核人看不到销售的项目）用 看全部 读名字；链接指向他确实能打开的页面
  * - 每个函数都吞掉所有错误：通知只是顺带的，任何一步出错都不能连累已经做成的分配、验证、交接
  */
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 附言尾 } from "@/lib/enterprise/reject-reason";
-import { prisma, defaultClient } from "@/lib/prisma"; import { 领不回冷却话 } from "./return-cooldown"; import { 读冷却天数 } from "./return-cooldown-setting";
+import { prisma, defaultClient } from "@/lib/prisma"; import { 领不回冷却话 } from "@/lib/biz-core/return-cooldown"; import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { notify, type 通知 } from "./notify";
 import { 按能开发, 没负责人找 } from "./notice-open"; import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
 import { 离职段 } from "./handover-db"; import { 是项目单, 移交几个, 移交物, 移交落点 } from "./handover-object";
-import { 这条记了补位 } from "./invalid-makeup";
+import { 这条记了补位 } from "@/lib/biz-core/invalid-makeup";
 import { 验证标题, 补验证待办 } from "./notice-verify-owner";
-import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
+import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "@/lib/biz-core/org";
 import { 有规矩 } from "@/lib/house-rules";
-import { 撤销时限毫秒 } from "@/lib/enterprise/owner-log-db";
+import { 撤销时限毫秒 } from "@/lib/biz-core/owner-log-db";
 import { 公海入口 } from "./nav";
-import { 能改后台设置, 只读角色, 是销售角色 } from "./permissions";
+import { 能改后台设置, 只读角色, 是销售角色 } from "@/lib/biz-core/permissions";
 import { 无效交给, 实际待 } from "@/lib/project/lead-verify";
 import { type 待哪步 } from "@/lib/project-core/lead-verify";
 import { 卡点显示名 } from "@/lib/project-core/blocker-rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 合同口 } from "@/packs/contract-steps";
-import { 交接客户名 } from "./handover-names"; import { 撤回待审通知 } from "./handover-review"; import { 到卡, 点评落点, 沟通卡落点, 项目组落点, 验证落点 } from "@/lib/project/proof-card";
+import { 交接客户名 } from "./handover-names"; import { 撤回待审通知 } from "./handover-review"; import { 到卡, 点评落点, 沟通卡落点, 项目组落点, 验证落点 } from "@/lib/biz-core/proof-card";
 import { 不跟着转的提醒, 同事在推的项目 } from "@/lib/enterprise/carry-over-db";
 import { 快轮到提醒 } from "./assign-eta";
 import { 异议期天数, 异议链接 } from "./objection-core";
-import { 客户显名, 客户引, 显名列 } from "./customer-title";
-import { 公海名打码 } from "./phone-mask";
+import { 客户显名, 客户引, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-mask";
-import { 草稿保留天, 录音叫法 } from "./rec-words"; import { 页面停用清理 } from "./recording/rec-keep-old";
+import { 草稿保留天, 录音叫法 } from "@/lib/biz-core/rec-words"; import { 页面停用清理 } from "./recording/rec-keep-old";
 import { businessDayjs } from "@/lib/business-clock";
 import { 离职交接链接 } from "./offboard-notice-link";
 import { 待我接手链接 } from "./handover-link";
@@ -371,7 +371,7 @@ export async function 同事项目保留知会(操作人: string, 新: string, �
  */
 export async function 看得到这些项目(userId: string, projectIds: readonly string[]): Promise<Set<string>> {
   try {
-    const { 以谁的身份 } = await import("./visibility");
+    const { 以谁的身份 } = await import("@/lib/biz-core/visibility");
     // 受限身份查 Project 时限定层自动加 OR [... pooledAt not null]：in 超 999 个会报 P2029，走分段查（被下面的 catch 吞掉就等于链接悄悄丢了）
     const rows = await 照限定(() => 以谁的身份(userId, () => 分段查([...projectIds], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true } }))));
     return new Set(rows.map((r) => r.id));

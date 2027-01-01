@@ -26,7 +26,7 @@ import * as 提醒模块 from "@/lib/project/db";
 import * as 记号模块 from "@/packs/feishu/lib/feishu-write-mark";
 import { 带令, 新令, 写入记号, 记入站编号 } from "@/packs/feishu/lib/feishu-write-mark";
 import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import { 直写功能键 } from "@/lib/agent/direct-write";

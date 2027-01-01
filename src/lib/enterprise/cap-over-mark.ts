@@ -6,16 +6,16 @@
  * 持有上限没开、他是不限（999）、没人超 = 空，不画。超 = 现在持有 - 上限，只列超了的，超得多的在前。
  * 只读查询，不写任何东西。
  */
-import { 权限组织 } from "./org";
-import { 看得到下属的, 能看全部, 能管公海 } from "./permissions";
-import { 条线范围of } from "./line-viewer";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 看得到下属的, 能看全部, 能管公海 } from "@/lib/biz-core/permissions";
+import { 条线范围of } from "@/lib/biz-core/line-viewer";
 import { 有规矩 } from "@/lib/house-rules";
 import { prisma } from "@/lib/prisma";
 import { 公海分配候选 } from "@/lib/owners";
 import { 各人持有数 } from "@/lib/project/db";
 import { 持有上限of } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import type { 谁 } from "./permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 
 export type 超上限的人 = { id: string; name: string; 有: number; 上限: number; 超: number };
 

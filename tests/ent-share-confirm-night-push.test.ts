@@ -15,13 +15,13 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 钟上共享确认 } from "@/lib/enterprise/share-confirm";
-import { 看待确认 } from "@/lib/enterprise/soft-delete-core";
-import { 设免打扰, 设公司自定日 } from "@/lib/enterprise/cn-workday";
-import { 免打扰开关key } from "@/lib/enterprise/quiet-hours";
+import { 看待确认 } from "@/lib/biz-core/soft-delete-core";
+import { 设免打扰, 设公司自定日 } from "@/lib/biz-core/cn-workday";
+import { 免打扰开关key } from "@/lib/biz-core/quiet-hours";
 import { notify, 等通知推完 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌, 换推送队列, 收拾卡住的推送 } from "@/packs/feishu/lib/feishu-push";
 import { 北京日期 } from "./helpers/beijing-date";

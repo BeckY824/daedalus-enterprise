@@ -4,7 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 可选渠道条件, 能落的主渠道入口 } from "@/lib/enterprise/channel-main";
-import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
+import { 渠道启用 } from "@/lib/biz-core/channel-main-core";
 import { 归档号键 } from "@/lib/enterprise-import/clean";
 
 export type 停用与短号预览 = {

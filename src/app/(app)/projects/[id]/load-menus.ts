@@ -2,13 +2,13 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 是系统管理员, 只读角色, 只看的人 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 是系统管理员, 只读角色, 只看的人 } from "@/lib/biz-core/permissions";
 import { 合并异议of } from "@/lib/enterprise/objection";
 import { 可能是确认人, 算确认人 } from "@/lib/enterprise/project-merge-request";
 import { 有并进的候选, 能并的阶段, 签了合同, 已签合同的项目不能合并, 项目的合并单, 项目合并撤回过期话 } from "@/lib/enterprise/project-merge";
-import { 单名打过码 } from "@/lib/enterprise/name-mask";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 单名打过码 } from "@/lib/biz-core/name-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import type { 项目详情 } from "./ProjectDetail";
 import { 已开票不能合并 } from "@/lib/project-core/invoiced-words";
 import { 项目页口 } from "@/packs/project-page";

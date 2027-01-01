@@ -31,10 +31,10 @@ vi.mock("@/lib/prisma", async () => {
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱, 自动理由 } from "@/lib/pool";
-import { 按主键取没删的, 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 按主键取没删的, 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 测试里开公海分组缓存 } from "@/lib/enterprise/pool-count-cache";
 import { 分组数SQL, 按快捷分组数SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
 import { 拆开数分组 } from "@/lib/enterprise/unified-pool-db";

@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { getBusiness, saveBusiness, BUSINESS_KEY, BUSINESS_PRESETS, DEFAULT_BUSINESS, 企业版职位, 企业版简介 } from "@/lib/business";
-import { 企业字典, 可选项 } from "@/lib/enterprise/dict";
+import { 企业字典, 可选项 } from "@/lib/biz-core/dict";
 
 beforeEach(async () => {
   await resetDb();

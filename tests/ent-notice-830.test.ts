@@ -25,7 +25,7 @@ import { 提醒时刻 as 待认领提醒时刻, 待认领提醒水位key } from 
 import { 写待认领提醒开关, 钟上待认领提醒, 过了提醒时刻 } from "@/lib/enterprise/pending-claim-remind";
 import { 补建批次 } from "@/lib/project-core/system-created";
 import { 注入待认领起点 } from "./helpers/pending-claim-start";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 
 const 固定毫秒 = 1_760_000_000_000;
 const 起 = beijingDay(new Date(固定毫秒));

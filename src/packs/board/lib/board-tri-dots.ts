@@ -7,7 +7,7 @@
 import { 有规矩 } from "@/lib/house-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 三态标们 } from "@/lib/enterprise/tri-state-list";
-import type { 三态标 } from "@/lib/enterprise/tri-state-label";
+import type { 三态标 } from "@/lib/biz-core/tri-state-label";
 import type { 项目行 } from "@/lib/project/board";
 
 export async function 看板三态点(行: readonly Pick<项目行, "customerId" | "customerName" | "客户在公海">[]): Promise<Record<string, 三态标> | undefined> {

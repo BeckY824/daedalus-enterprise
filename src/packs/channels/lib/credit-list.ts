@@ -6,9 +6,9 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "@/lib/project/db";
 import { 露客户 } from "@/lib/project-core/db";
-import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 取归属名单, type 名单行 } from "./credit-load";
 
 export type 归属显示行 = {

@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOLS } from "@/lib/agent/tools";
 import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
 import { 没总结话 } from "@/packs/feishu/lib/feishu-summary";

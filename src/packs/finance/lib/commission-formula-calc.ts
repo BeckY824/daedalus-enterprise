@@ -5,7 +5,7 @@
 import { 读设置原文 } from "@/lib/settings";
 import { 默认币种 } from "@/lib/currency"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 提成公式键, type 提成卡, type 结算口径 } from "@/packs/finance/lib/commission";
 import { 公式引用, 项的费用Id, 算公式, 规整存的公式, 规整按人公式, 读公式快照, type 公式取值, type 公式结果, type 公式费用项, type 存的公式, type 按人公式, type 钱值 } from "@/packs/finance/lib/commission-formula";
 import { 公式白话 } from "@/packs/finance/lib/commission-formula-words";

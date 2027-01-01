@@ -31,12 +31,12 @@ vi.mock("@/lib/prisma", async () => {
 
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 教练范围开关key, 教练范围名单key, 部门项 } from "@/lib/enterprise/coach-scope";
-import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 教练范围开关key, 教练范围名单key, 部门项 } from "@/lib/biz-core/coach-scope";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
+import { 读组织 } from "@/lib/biz-core/org";
 
 const 销售们 = Array.from({ length: 200 }, (_, i) => `lg_s${i}`);
 const 教练 = "lg_coach", 老板 = "lg_boss";

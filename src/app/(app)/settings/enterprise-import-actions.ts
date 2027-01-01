@@ -20,7 +20,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 来源们, 来源名, type 来源, type 值对照名 } from "@/lib/enterprise-import/types";
 import { 最高管理, 导入挡话 } from "@/lib/enterprise/import-perm";
 import { 导入分配方式已锁话 } from "@/lib/enterprise/assign-lock";
-import { 视图外部拦 } from "@/lib/enterprise/view-as";
+import { 视图外部拦 } from "@/lib/biz-core/view-as";
 import { 接口接好了 } from "@/lib/enterprise-import/adapter";
 import { 业务拒绝转原因, 拒了, type 导入拒绝 } from "@/lib/enterprise-import/refuse";
 

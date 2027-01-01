@@ -12,7 +12,7 @@
  * 纯函数、不引别的业务模块（避免和 tri-state-notice / pending-claim-remind-core 循环引用）。
  */
 import { beijingWallIso } from "@/lib/business-clock";
-import { 默认免打扰, 读免打扰, 钟点话 } from "./quiet-hours";
+import { 默认免打扰, 读免打扰, 钟点话 } from "@/lib/biz-core/quiet-hours";
 
 /** 没改过免打扰时的时刻（默认值）；判断到没到点一律用 过了早间提醒时刻 */
 export const 早间提醒时刻 = { 时: Math.floor(默认免打扰.止), 分: (默认免打扰.止 % 1) * 60 } as const;

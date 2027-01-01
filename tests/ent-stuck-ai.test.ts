@@ -20,7 +20,7 @@ vi.mock("@/lib/enterprise/credit-meter", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 原因字典 } from "@/lib/project/blocker";
 import { 找卡点 } from "@/app/(app)/customers/[id]/stuck-ai";
 

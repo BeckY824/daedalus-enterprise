@@ -17,12 +17,12 @@ import { DEFAULT_BUSINESS, statusLabel, 签约叫, type BusinessConfig } from ".
 import { dayjs } from "../utils";
 import { 是币种, 金额 } from "../currency";
 import { 金额字带币, 币种对不上话 } from "../money-input";
-import { 有效线索节点, 建档不能过线索验证 } from "../project/stage-gates";
+import { 有效线索节点, 建档不能过线索验证 } from "@/lib/biz-core/stage-gates";
 import { 是项目卡, buildProjectProposal, 项目卡缺, 描述项目卡, type 项目卡, type 项目卡Kind } from "./project-proposals";
-import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "../enterprise/customer-v2";
-import { 内置号码叫法 } from "../enterprise/dict-kinds"; import { 建档不收, 要手机号话 } from "@/lib/at-name";
+import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "@/lib/biz-core/customer-v2";
+import { 内置号码叫法 } from "@/lib/biz-core/dict-kinds"; import { 建档不收, 要手机号话 } from "@/lib/at-name";
 import { 认出备注里的号码 } from "../enterprise/remark-numbers";
-import { 没国家认得出 } from "../enterprise/cn-place";
+import { 没国家认得出 } from "@/lib/biz-core/cn-place";
 import { 对得上的方式, 卡上编号 } from "../follow-method";
 import { hasVisibleText } from "../form-validation";
 import { 有规矩 } from "@/lib/house-rules";

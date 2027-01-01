@@ -20,10 +20,10 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 权限组织 } from "@/lib/enterprise/org";
-import * as 权限 from "@/lib/enterprise/permissions";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
+import * as 权限 from "@/lib/biz-core/permissions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

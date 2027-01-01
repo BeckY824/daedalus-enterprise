@@ -5,7 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 可选项 } from "@/lib/enterprise/dict";
+import { 可选项 } from "@/lib/biz-core/dict";
 import { 挑常用方式, 看最近几条, type 一条方式 } from "@/lib/follow-habit";
 
 export async function 常用沟通方式of(userId: string): Promise<一条方式 | null> {

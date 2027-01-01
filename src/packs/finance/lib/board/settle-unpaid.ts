@@ -3,14 +3,14 @@ import { 读项目, 读人员 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 通知里的项目名 } from "@/lib/enterprise/notice-mask";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 通知里的项目名 } from "@/lib/biz-core/notice-mask";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
-import { 到卡, 金额总览落点 } from "@/lib/project/proof-card";
+import { 到卡, 金额总览落点 } from "@/lib/biz-core/proof-card";
 import { 项目列 } from "@/packs/finance/lib/board/shipment-write";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
 import { 财务收件人们 } from "@/packs/finance/lib/board/recipients";
-import { 打得开的 } from "@/lib/project/finance-board/visible";
+import { 打得开的 } from "@/lib/biz-core/visible";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 
 const prisma = 包库("财务");

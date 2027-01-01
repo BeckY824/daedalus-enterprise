@@ -8,8 +8,8 @@ const 登录 = vi.hoisted(() => ({ me: { id: "", name: "", role: "" } }));
 const 视图 = vi.hoisted(() => ({ 中: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 登录.me, getCurrentUser: async () => 登录.me }));
-vi.mock("@/lib/enterprise/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/view-as")>();
+vi.mock("@/lib/biz-core/view-as", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
   return { ...m, 视图写拦: async () => { if (视图.中) throw new m.视图只读错误(); }, 视图中跳过: async () => 视图.中 };
 });
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
@@ -21,10 +21,10 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 现状放行新增, 能力表 } from "@/lib/capability";
 import { 新功能默认关 } from "@/lib/capability-data";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能删除 } from "@/lib/enterprise/permissions";
-import { 删除走法 } from "@/lib/enterprise/permissions-delete";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能删除 } from "@/lib/biz-core/permissions";
+import { 删除走法 } from "@/lib/biz-core/permissions-delete";
 import { 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 恢复, 彻底删除, 清过期 } from "@/lib/enterprise/soft-delete";
 import { 有低价记录话 } from "@/lib/enterprise/confirmed-payment-guard";

@@ -3,7 +3,7 @@
  * 项目级别不用它（12-25 总控定：项目级别保留星标）。悬停看档名，读屏念「客户级别 A 重点」
  */
 import type { ReactNode } from "react";
-import { 企业级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
+import { 企业级别, 企业级别说明 } from "@/lib/biz-core/customer-v2";
 
 export default function LevelLetter({ level, 空 = null }: { level: unknown; 空?: ReactNode }) {
   const 级 = 企业级别(level);

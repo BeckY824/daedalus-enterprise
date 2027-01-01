@@ -6,7 +6,7 @@ import { 段别名 } from "@/lib/enterprise/settings-groups";
 import { 只个人可见段, 设置项们, 说明关键词, 搜设置 } from "@/lib/enterprise/settings-registry";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 设置范围of, type 设置范围 } from "@/lib/enterprise/settings-scope";
 
 // 身份用真实 设置范围of 按业务角色算，不手写对象（手写的「只读管理员 可看=true」与真实相反）

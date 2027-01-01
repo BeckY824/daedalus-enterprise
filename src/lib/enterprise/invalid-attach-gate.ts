@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
-import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
+import { 不算沟通的类型 } from "@/lib/biz-core/tri-state-quota";
 import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
 
 import { 需附件的无效原因, 要附件佐证, 无效要附件话, 凭证无效话 } from "@/lib/enterprise/invalid-attach-texts";

@@ -16,18 +16,18 @@ import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
 import { 底价名, 结算底价名 } from "@/lib/project-core/settle-names";
 import { randomUUID } from "node:crypto";
 import { 是币种, 金额 as 金额格式 } from "@/lib/currency";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 同名们 } from "@/lib/project-core/stage-dict";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, invalidateSettingsCache, 读设置原文, 存设置原文 } from "@/lib/settings";
 import { 有规矩 } from "@/lib/house-rules";
-import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
+import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/biz-core/org";
 import { 财务收件人们 } from "@/packs/finance/lib/board/recipients";
 import { 财务收件于, 能看的财务 } from "@/packs/finance/lib/board/finance-send";
 import { 底价低了告财务 } from "@/packs/finance/lib/board/base-price-tell";
 import { 是交付 } from "@/lib/project-core/nodes";
-import { 只读按线, 管理员看全部, 只读角色, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 在财务名单, 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
+import { 只读按线, 管理员看全部, 只读角色, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 在财务名单, 能进开票名单, 可标已开票的人 } from "@/lib/biz-core/permissions";
 import { 订单展示金额, 订单展示金额含来源, 订单金额列of, 结算金额列, 结算状态值 } from "@/lib/project/order-amount";
 import { 订单金额列 } from "@/lib/project-core/order-amount";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
@@ -39,7 +39,7 @@ import { 格of, 读对象, 费用没填话, 公式没固定话, 底价视同, �
 import { 公式引用, 看到的版本of, type 存的公式 } from "@/packs/finance/lib/commission-formula";
 import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "@/packs/finance/lib/commission-tiers-db";
 import { 卡上的组员, 去掉离职组员, 固定那位的账号, 能分的人 } from "@/lib/enterprise/left-members";
-import { 到卡, 提成落点 } from "@/lib/project/proof-card"; import { type 每人一份, 提成负责人, 读分配快照, 快照分配, 记分配快照, 固定提成币种,
+import { 到卡, 提成落点 } from "@/lib/biz-core/proof-card"; import { type 每人一份, 提成负责人, 读分配快照, 快照分配, 记分配快照, 固定提成币种,
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯, 有效底价, 显示底价,
   看到的溢价对得上, 会冲掉公式, 提成公式键, 档一样, type 结算口径, type 结算金额实际, type 有效比例, type 提成算式,

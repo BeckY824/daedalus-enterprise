@@ -75,20 +75,20 @@ import { 注入能力载入器 } from "@/lib/capability-store";
 import { resetDb } from "./reset";
 import { 都等齐, 是连接探测 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import CustomersPage from "@/app/(app)/customers/page";
 import ProjectsPage from "@/app/(app)/projects/page";
 import { 设阶段命中上限 } from "@/lib/project/customer-list-projects";
 import { 最近有动静的 } from "@/lib/project-core/customer-list-projects";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 市场成员key } from "@/lib/biz-core/market";
 import { 只看某人键 } from "@/lib/project-core/org-core";
 import { 我的组邀请 } from "@/lib/project/my-invites";
 import { 企业版根目录 } from "@/lib/enterprise/nav";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 收客户页面筛选 } from "@/lib/ai-page-filters";
-import { 三态标字, type 三态标 } from "@/lib/enterprise/tri-state-label";
+import { 三态标字, type 三态标 } from "@/lib/biz-core/tri-state-label";
 import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
 
 /**

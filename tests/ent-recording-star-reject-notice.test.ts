@@ -6,9 +6,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读组织于 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { 提名, 驳回提名, 读按钮状态 } from "@/packs/coach/lib/recording-star";
 
 type 人 = { id: string; role: string; name: string };

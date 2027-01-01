@@ -8,7 +8,7 @@
  *
  * 活跃支只做：推一条沟通到现负责人名下 + 一条待办 + 提醒 / 超时加上级。不新建客户、不动归属、不收回、不分配；没有第二步。
  */
-import { 名字号打码 } from "@/lib/name-phone"; import { 北京时刻话 } from "./cn-workday"; import { 原文上限 } from "./repeat-material";
+import { 名字号打码 } from "@/lib/name-phone"; import { 北京时刻话 } from "@/lib/biz-core/cn-workday"; import { 原文上限 } from "./repeat-material";
 import { createHmac } from "node:crypto";
 import { readSecretStrict } from "@/lib/secret";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
@@ -20,26 +20,26 @@ import { recordAudit } from "@/lib/audit";
 import { 有规矩 } from "@/lib/house-rules";
 import { 能力 } from "@/lib/capability";
 import { 读否记忆 } from "./dedup-off-pass";
-import { 读未建线索 } from "./unbuilt-record";
+import { 读未建线索 } from "@/lib/biz-core/unbuilt-record";
 import { 同号标题, 同号节点 } from "@/lib/project-core/same-number-mark";
-import { 读组织 } from "./org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 来访口 } from "@/packs/channel-visit-steps";
 import { notify } from "./notify";
 import { 客户名尾, 再建正文 } from "./notice-named";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 读附言, 附言尾 } from "./reject-reason";
 import { 上次被拒话, 拒绝原因上限 } from "./repeat-reject";
 import { 直属上级of } from "@/lib/project-core/org-core";
-import { 验号码 } from "./contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 全公司查号 } from "./contact-dedupe";
 import { 规整手机号, 同号写法 } from "@/lib/phone";
 import { 读一位三态 } from "./tri-state-hold";
 import { 总管理of } from "./attach-approval";
-import { 系统管理员们 } from "./tri-state-people";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 系统写沟通挂哪个项目 } from "@/lib/project-core/follow-needs-project";
 import { 重复办结 } from "@/lib/enterprise/notice-settle";
-import { 二次新建已转审批话 } from "@/lib/enterprise/contact-format";
-import { 在夜里, 刷新公司自定日 } from "./cn-workday";
+import { 二次新建已转审批话 } from "@/lib/biz-core/contact-format";
+import { 在夜里, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 新待办的钟, 挪出夜里, 提醒后下次, 跨夜, 到点话 } from "./repeat-todo-clock";
 
 export type 客户状态 = "活跃" | "沉睡" | "即将回收" | "公海";

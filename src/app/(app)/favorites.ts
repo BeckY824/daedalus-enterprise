@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 系统写 } from "@/lib/team-scope";
-import { 正在切换视图, 视图票失效, 视图只读错误 } from "@/lib/enterprise/view-as";
-import { 视图收藏话, 视图星标话, 视图失效话 } from "@/lib/enterprise/view-as-words";
+import { 正在切换视图, 视图票失效, 视图只读错误 } from "@/lib/biz-core/view-as";
+import { 视图收藏话, 视图星标话, 视图失效话 } from "@/lib/biz-core/view-as-words";
 
 /** 切换视图时不让改收藏的那一句；票失效了提示刷新 */
 const 收藏拒话 = async (话 = 视图收藏话) => ((await 视图票失效()) ? 视图失效话 : 话);

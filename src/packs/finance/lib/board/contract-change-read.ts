@@ -4,14 +4,14 @@
 import { 读项目, 读附件, 读人员, 事务里读 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 金额 } from "@/lib/currency";
 import type { 卡上下文 } from "@/packs/finance/ui/projects/id/finance/load";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 合计合同, 取项目合同金额 } from "@/lib/project-core/contracts";
 import { 合同格币种 } from "@/lib/project/order-amount";
-import { 打得开项目 } from "@/lib/project/finance-board/visible";
+import { 打得开项目 } from "@/lib/biz-core/visible";
 import { 连带提示, 生效后提示, 改前合同们 } from "@/packs/finance/lib/board/change-guard";
 import { 签订合同已完成 } from "@/lib/project-core/nodes";
 import { 项目选, 看项目, 是负责人, 能发起, 发起人不在了, 丢了, 改后合同们 } from "@/packs/finance/lib/board/contract-change-db";

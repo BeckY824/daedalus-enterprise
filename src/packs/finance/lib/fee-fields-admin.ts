@@ -6,9 +6,9 @@
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache, 读设置原文, 存设置原文 } from "@/lib/settings";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 能改后台设置, type 谁 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 能改后台设置, type 谁 } from "@/lib/biz-core/permissions";
 import { 业务角色, 角色名 } from "@/lib/role-policy";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 算法设置键, 规整算法设置, 默认算法设置, 可填角色键们, 费用不可填角色, 财务名单键, type 算法设置 } from "@/packs/finance/lib/fee-algo";

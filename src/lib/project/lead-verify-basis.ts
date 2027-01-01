@@ -10,7 +10,7 @@
  * 需求状态写明在「项目画像」卡里选（F-017：销售在「项目资料」卡里找不到）。
  * 界面上不露内部岗位名：复核的人说「管理员」，销售说「负责人」（和面板其他字一致）。只引 required.ts（界面能引，不碰 prisma）
  */
-import { 有效沟通要的, 必填叫法, type 必填项 } from "./required";
+import { 有效沟通要的, 必填叫法, type 必填项 } from "@/lib/biz-core/required";
 
 export type 判定依据 = { 有效: string; 无效: string; 培育: string; 复购: string };
 

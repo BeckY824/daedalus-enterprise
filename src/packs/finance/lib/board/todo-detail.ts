@@ -5,9 +5,9 @@
 import { 读附件, 读项目, 读人员, 事务里读 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import type { SessionUser } from "@/lib/auth";
 import { 凭证开着 } from "@/lib/project-core/proof-switch";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
@@ -34,7 +34,7 @@ import { 读算法包 } from "@/packs/finance/lib/fee-algo";
 import { 待结算条件 } from "@/packs/finance/lib/board/board-todo";
 import { 待填底价们 } from "@/packs/finance/lib/board/price-ask";
 import { 读建议价, type 建议价页 } from "@/packs/finance/lib/board/price-db";
-import { 打得开项目 } from "@/lib/project/finance-board/visible";
+import { 打得开项目 } from "@/lib/biz-core/visible";
 import type { 结算格 } from "@/packs/finance/lib/settle-view";
 
 const prisma = 包库("财务");

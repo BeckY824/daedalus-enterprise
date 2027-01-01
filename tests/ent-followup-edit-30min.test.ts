@@ -35,10 +35,10 @@ vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null 
 
 import { prisma, defaultClient as raw, defaultClient } from "@/lib/prisma";
 import { 只读客户 } from "@/lib/team-scope";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { dayjs } from "@/lib/utils";
 import { 记项目沟通Action, 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
 import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";

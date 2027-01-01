@@ -1,4 +1,4 @@
-import { 领不回冷却话 } from "./return-cooldown";
+import { 领不回冷却话 } from "@/lib/biz-core/return-cooldown";
 
 /** 放回公海每日限额（E-612）界面共用的话：纯常量，客户端能引（lib/enterprise/release-cap.ts 是服务端的） */
 /** 挂审批的线索现在在谁名下（T-0965）：都是操作人自己的 = 你；都是代别人退的 = 原负责人；一批里两种都有 = 各自负责人 */

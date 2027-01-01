@@ -1,7 +1,7 @@
 /**
  * 线索最终判无效补名额（11-09，M-线索-02 + 决定二）：没占过额度的判无效不补。
  * 占过额度 = 现负责人在这条线索上有算数的分配记录。批量分配时随客户走的那几条不写分配记录、不占额度，判无效也不补。
- * 11-20 起「补」= 记 1 个判无效待补（下一条自动分配优先补发、补发不算本月已分，lib/enterprise/invalid-makeup.ts），
+ * 11-20 起「补」= 记 1 个判无效待补（下一条自动分配优先补发、补发不算本月已分，lib/biz-core/invalid-makeup.ts），
  * 不再给本月配额 +1（判无效那条的名额不退，用户 11-20）；这里的「补 1」= 待补 1、本月加额一律 0
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -14,13 +14,13 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 批量自动分配 } from "@/app/(app)/leads/assign-actions";
-import { 自动分配不参与key, 不设配额key, 本月加额, 配额of, 月份 } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key, 不设配额key, 本月加额, 配额of, 月份 } from "@/lib/biz-core/lead-assign";
 import { 销售初判, 市场复核, 销售终验, 总管理终判 } from "@/lib/project/lead-verify";
 import { 改节点 } from "@/lib/project/db";
-import { 待补数们 } from "@/lib/enterprise/invalid-makeup";
+import { 待补数们 } from "@/lib/biz-core/invalid-makeup";
 
 const 待补 = async (u: { id: string }) => (await 待补数们([u.id])).get(u.id) ?? 0;
 

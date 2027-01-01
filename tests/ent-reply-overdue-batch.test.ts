@@ -28,7 +28,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 都等齐, 是连接探测 } from "./query-log";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { dayjs } from "@/lib/utils";
 import { 我超时未跟进的, 我超时未跟进们, 超时转生效key } from "@/lib/enterprise/reply-overdue";

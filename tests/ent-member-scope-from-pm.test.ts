@@ -1,5 +1,5 @@
 /**
- * 组员客户从项目成员出发（8.5 万客户提速第二轮，11-14）：lib/enterprise/visibility.ts 组员客户编号 挑出来的客户
+ * 组员客户从项目成员出发（8.5 万客户提速第二轮，11-14）：lib/biz-core/visibility.ts 组员客户编号 挑出来的客户
  * = 原来那句 Customer WHERE 组员的客户（team-scope，EXISTS 项目 EXISTS 成员）挑出来的客户，逐人逐种情形对拍：
  * 点了同意 / 邀请着 / 拒了、项目进了回收站、客户进了回收站（底层客户端照算）、一位客户挂几个项目、几个人一起算、谁都不是组员。
  * 另钉查询计划：新写法从 ProjectMember 的 userId 索引出发，不扫客户表。
@@ -12,7 +12,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { PrismaClient } from "@/generated/prisma";
 import { resetDb } from "./reset";
 import { 组员的客户 } from "@/lib/team-scope";
-import { 组员客户编号 } from "@/lib/enterprise/visibility";
+import { 组员客户编号 } from "@/lib/biz-core/visibility";
 
 const 人们 = ["pm-a", "pm-b", "pm-c", "pm-none"];
 

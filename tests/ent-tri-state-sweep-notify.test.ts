@@ -27,8 +27,8 @@ import { resetDb } from "./reset";
 import { 三态夜扫, 夜扫回海批, 回海已通知键 } from "@/lib/enterprise/tri-state-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 加天 } from "@/lib/enterprise/tri-state";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 加天 } from "@/lib/biz-core/tri-state";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 已回公海通知, 回避说明 } from "@/lib/enterprise/tri-state-notice";
 
 const 起 = "2026-11-01";

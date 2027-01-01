@@ -8,7 +8,7 @@
  * - 天数按北京日历日算（和别的钟上提醒一致）。
  */
 import { beijingDay } from "@/lib/business-clock";
-import { 找直属上级, 本人在职 } from "./tri-state-people";
+import { 找直属上级, 本人在职 } from "@/lib/biz-core/tri-state-people";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 早间提醒时刻 } from "./morning-notice-time";
 

@@ -18,7 +18,7 @@ import { notify } from "./notify";
 import { 到期话, 等待工作日 } from "./merge-request";
 import { beijingWallIso } from "@/lib/business-clock";
 import type { 合并人 } from "./customer-merge";
-import { 项目合并撤回天数 } from "./project-merge-guard";
+import { 项目合并撤回天数 } from "@/lib/biz-core/project-merge-guard";
 
 export const 跨并通知种类 = "跨负责人合并";
 export const 跨并申请页 = "/customers/merge-requests#xmerge";

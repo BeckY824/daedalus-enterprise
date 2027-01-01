@@ -4,7 +4,7 @@
  * 客户详情顶上也摆同一条（11-03 B6-9）：传这位客户名下列出来的项目，合起来看。
  */
 import { 同号提醒们 } from "@/lib/enterprise/same-number-collab";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { fmtDateTime } from "@/lib/utils";
 
 export default async function SameNumberBanner({ projectId }: { projectId: string | readonly string[] }) {

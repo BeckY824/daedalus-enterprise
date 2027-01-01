@@ -4,8 +4,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 名字打过码 } from "./name-mask";
-import { 主渠道显示名 } from "./channel-main-core";
+import { 名字打过码 } from "@/lib/biz-core/name-mask";
+import { 主渠道显示名 } from "@/lib/biz-core/channel-main-core";
 
 export async function 渠道清单打过码<T extends { name: string; platform: string | null; mainId?: string | null }>(行们: T[]): Promise<(T & { 主负责人?: string | null })[]> {
   const 打过 = await 名字打过码(行们);

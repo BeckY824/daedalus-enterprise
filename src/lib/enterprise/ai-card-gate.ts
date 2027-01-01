@@ -15,7 +15,7 @@
 import { 查完再写 } from "@/lib/check-then-write";
 import { beijingDay } from "@/lib/business-clock";
 import { 系统写 } from "@/lib/team-scope";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 每人每日次数, 次数用完话, 在生成中话, type AI卡种 } from "@/lib/ai-card-entry";
 
 /** 比最长的一次模型等待（等模型毫秒 60s / 速览 120s）再宽一点：超过这么久还占着的当作崩掉的残留 */

@@ -22,7 +22,7 @@ import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-ru
 import { 改节点, 改项目, 客户项目按必填推进 } from "@/lib/project/db";
 import { 看板推进预检, 编辑项目 } from "@/app/(app)/projects/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 企业字典, 改字典项, 加字典项 } from "@/lib/enterprise/dict";
+import { 企业字典, 改字典项, 加字典项 } from "@/lib/biz-core/dict";
 
 /** 开着、范围不写（= 全部，客户 11-19）；生效时刻记在一小时前，全部时不看它 */
 const 开着 = (必填: Record<string, string[]>, 开 = true): 组织规则 => ({ ...默认组织规则, 节点推进: { 开, 必填, 生效于: new Date(Date.now() - 3600_000).toISOString() } });

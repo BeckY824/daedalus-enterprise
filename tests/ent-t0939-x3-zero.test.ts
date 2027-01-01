@@ -27,11 +27,11 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { TOOLS } from "@/lib/agent/tools";
 import type { ToolContext } from "@/lib/agent/tool-context";
 import { 要写东西, 数客户的问法, 要写长文, 停在半路 } from "@/lib/agent/empty-answer";
-import { 圈里有验证的, 在等判的 } from "@/lib/project/lead-verify-guard";
+import { 圈里有验证的, 在等判的 } from "@/lib/biz-core/lead-verify-guard";
 import { 收上文们, 写满话 } from "@/lib/agent/answer-cap";
 import { resetDb } from "./reset";
 

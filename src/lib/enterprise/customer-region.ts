@@ -9,12 +9,12 @@
  * - 候选（X-141 ③）：内外贸都不含销售管理（兼着销售的销售管理也去掉）
  * - 指定分配的事业部限制（P-转-26 另一半）这次没做，见 X-141
  */
-import { 是国内, type 客户地址 } from "./customer-v2";
-import { 验客户电话 } from "./contact-format";
+import { 是国内, type 客户地址 } from "@/lib/biz-core/customer-v2";
+import { 验客户电话 } from "@/lib/biz-core/contact-format";
 import { 全角数字转半角 } from "../fullwidth";
-import { 港澳台地名 } from "./cn-place";
+import { 港澳台地名 } from "@/lib/biz-core/cn-place";
 import type { 组织 } from "@/lib/project-core/org-core";
-import type { 线 } from "./lead-assign";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 
 export type 客户区域 = "大陆" | "非大陆" | "未知";
 
@@ -182,4 +182,4 @@ export function 方向来源说明(d: 分配方向): string {
 export const 方向分配理由 = (d: 分配方向): string => (d.线 ? (d.来源 === "手动" ? `按选的分配方向：${d.线}` : d.来源 === "业务线" ? `按客户业务线：${d.线}` : 方向来源说明(d)) : 区域未填提示);
 
 /** 本人事业部、部门兜底线 11-23 挪到 assign-line.ts（自动可接 要按本人事业部只进本线），这里照旧转出 */
-export { 本人事业部, 部门兜底线 } from "./assign-line";
+export { 本人事业部, 部门兜底线 } from "@/lib/biz-core/assign-line";

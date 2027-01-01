@@ -18,8 +18,8 @@ vi.mock("@/packs/finance/lib/board/write", async (orig) => {
 });
 /** 「以他人视角看」 */
 const 看别人 = vi.hoisted(() => ({ on: false }));
-vi.mock("@/lib/enterprise/view-as", async (orig) => {
-  const m = await orig<typeof import("@/lib/enterprise/view-as")>();
+vi.mock("@/lib/biz-core/view-as", async (orig) => {
+  const m = await orig<typeof import("@/lib/biz-core/view-as")>();
   return { ...m, 视图中跳过: async () => 看别人.on || m.视图中跳过() };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -32,18 +32,18 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
 import { 撤销已发货, 撤发话 } from "@/packs/finance/lib/board/shipment-unship";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";
 import { 读发货卡 } from "@/packs/finance/lib/board/shipment-card";
 

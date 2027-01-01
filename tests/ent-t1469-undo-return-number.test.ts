@@ -15,7 +15,7 @@ import { detachContact } from "@/app/(app)/customers/[id]/actions";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 合并预览, 执行合并, 撤回合并, 合成联系人, type 同一个人 } from "@/lib/enterprise/customer-merge";
 

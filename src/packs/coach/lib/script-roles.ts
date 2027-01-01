@@ -5,7 +5,7 @@
  * 录音加精的提名不走这里（任何人看得到那条录音就能提名，见 recording-star.ts），所以没有话术库权限的销售提名照走。
  */
 import { getSetting, setSetting } from "@/lib/settings";
-import { 有业务角色, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import { 有业务角色, 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
 import type { 业务角色 } from "@/lib/role-policy";
 

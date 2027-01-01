@@ -1,9 +1,9 @@
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 名字打码页 } from "@/lib/biz-core/name-mask";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只读角色 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只读角色 } from "@/lib/biz-core/permissions";
 import { 我的挂靠申请, 读只读卡天数 } from "@/lib/enterprise/attach-approval";
 import { 读待补建栏 } from "@/lib/enterprise/repeat-unbuilt";
 import { 读重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";

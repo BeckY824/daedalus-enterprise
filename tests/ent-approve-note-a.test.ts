@@ -12,8 +12,8 @@ vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 字典of } from "@/lib/project-core/nodes";
 import { 发起划转 } from "@/lib/enterprise/legacy-transfer";
 import { 批准划转申请 } from "@/app/(app)/projects/legacy-actions";

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { 号码型名打码, 详情展示名, 抬头里的号码型名, 引号里的号码型名, 公海打码号, 受限页头名, 名字数字串, 名数字SQL, 名整号SQL, 是号码名SQL, 公海名中词, 名分隔字符 } from "@/lib/pool-phone-mask";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 客户抬头 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 客户抬头 } from "@/lib/biz-core/customer-title";
 
 const 原 = "10000000001";
 const 码 = "****01";

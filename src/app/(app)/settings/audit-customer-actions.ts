@@ -5,13 +5,13 @@
  * 含一次几百位的批量操作（对象清单里记着这位的）。权限同操作日志页：系统管理员看全部；销售管理只看自己 + 下属做的；别人不行。只读，不记日志。
  */
 import { requireUser } from "@/lib/auth";
-import { 按客户打过码 } from "@/lib/enterprise/name-mask";
+import { 按客户打过码 } from "@/lib/biz-core/name-mask";
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能进设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能进设置 } from "@/lib/biz-core/permissions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 看成客户编号, 客户编号文字 } from "@/lib/customer-no";
 import { 按客户读操作记录 } from "@/lib/enterprise/audit-targets";
 import { 项目口 } from "@/packs/project-steps";

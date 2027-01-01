@@ -13,16 +13,16 @@ vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 存开票意向, 提开票申请, 撤回开票申请, 退回开票申请, 读开票卡 } from "@/packs/finance/lib/board/invoice-ask-db";
 
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 需要发货, 改发货申请 } from "@/packs/finance/lib/board/shipment-db";
 import { 存付款阶段 } from "@/packs/finance/lib/board/stage-db";
 

@@ -6,7 +6,7 @@
  * 谁能看开关现值：只有总管理（系统管理员，能进设置的人）；别人只给用法，不给现值，现值要找总管理。
  */
 import { 开关表, 开关of, 开关话, 改的人, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 按时段写, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
+import { 按时段写, type 免打扰时段 } from "@/lib/biz-core/quiet-hours";
 import { 角色名, type 业务角色 } from "@/lib/role-policy";
 
 export type 用法按钮 = { 文: string; 去: string };

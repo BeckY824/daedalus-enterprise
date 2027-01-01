@@ -2,7 +2,7 @@
 
 import { Input, Select } from "antd";
 import type { 分配情况 } from "../leads/assign-actions";
-import type { 参与状态 } from "@/lib/enterprise/lead-assign";
+import type { 参与状态 } from "@/lib/biz-core/lead-assign";
 
 /** 参与名单的搜索和两个筛选（定稿 3c）。名单是整份加载好的（本月分配情况 不分页），只在页面上筛 */
 export type 名单条件 = { 词: string; 线: "全部" | "内贸" | "外贸" | "两边都做"; 态: "全部" | 参与状态 };

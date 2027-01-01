@@ -18,7 +18,7 @@ import { 最远阶段, 渠道转化 } from "@/lib/project-core/stage-reach";
 import type { 转化 } from "@/lib/stat-types";
 import type { 币种合计, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/stat-types";
 import type { 看板, 看板区间, 看板投入, 看板底数, 看板渠道, 看板项目, 周期, 档, 渠道期数 } from "@/lib/stat-types";
-import { 是历史未分店 } from "@/lib/enterprise/channel-main-core";
+import { 是历史未分店 } from "@/lib/biz-core/channel-main-core";
 import { 本位币份, 待核算数, type 带别币金额 } from "@/lib/project/order-amount";
 import type { 组织规则 } from "@/lib/project-core/org-rules";
 import { 本套位置 } from "@/lib/project-core/nodes";

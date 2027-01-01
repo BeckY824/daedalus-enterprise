@@ -5,8 +5,8 @@
 import { beijingDay } from "@/lib/business-clock";
 import { 能力 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
-import { 冷却挡 } from "./return-cooldown";
-import { 客户收回事件们, 读冷却设置 } from "./return-cooldown-db";
+import { 冷却挡 } from "@/lib/biz-core/return-cooldown";
+import { 客户收回事件们, 读冷却设置 } from "@/lib/biz-core/return-cooldown-db";
 
 /** 客户 id → 「这位是你退回的，X 月 X 日起可以领」；不在 Map 里的 = 本人能领 */
 export async function 本人冷却话们(我: string, 客户ids: readonly string[], 现在: Date = new Date()): Promise<Map<string, string>> {

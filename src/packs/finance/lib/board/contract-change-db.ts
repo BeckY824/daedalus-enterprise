@@ -4,7 +4,7 @@
  */
 import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 变更卡落点 } from "@/lib/project/contract-card";
-import { 到卡 } from "@/lib/project/proof-card";
+import { 到卡 } from "@/lib/biz-core/proof-card";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -14,12 +14,12 @@ import { 不收说明, 规整文件名, 超限说明, 每条最多 } from "@/lib
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
 import { 读附言, 附言尾 } from "@/lib/enterprise/reject-reason";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
-import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 能编辑项目, 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 合同写, 凭证写, 看全部 } from "@/lib/team-scope";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 建合同, 改合同 } from "@/lib/pack-write/contract";
@@ -37,7 +37,7 @@ import { 调平付款阶段, 后来签过加款 } from "@/packs/finance/lib/boar
 import type { 加回标记 } from "@/lib/pack-slots";
 import { 查低价 } from "@/packs/finance/lib/board/price-db";
 import { 按身份写, 按单办, 看不到 } from "@/packs/finance/lib/board/write";
-import { 打得开项目 } from "@/lib/project/finance-board/visible";
+import { 打得开项目 } from "@/lib/biz-core/visible";
 import { 已取消项目, 能走, 变更走向, 变更种类们, 金额改过话, type 变更状态 } from "@/lib/project/finance-board/states";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 

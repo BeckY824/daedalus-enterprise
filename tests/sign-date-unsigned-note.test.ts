@@ -11,7 +11,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 数未填签约日期, 首页卡的人 } from "@/lib/project/home-cards-db";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";

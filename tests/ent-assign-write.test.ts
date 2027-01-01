@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 重算客户分配, 项目变了, 收集后重算, 编码还原, 还原客户分配, 合并后客户分配 } from "@/lib/enterprise/assign-write";
 import { 人工锁定 } from "@/lib/enterprise/assign-derive";
 import { 写公海捞取 } from "@/lib/enterprise/customer-assign-way";
@@ -287,7 +287,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
       "app/(app)/customers/actions.ts", "app/(app)/customers/extra-filters.ts", "app/(app)/customers/query.ts", "app/(app)/projects/new/ProjectWizard.tsx", "lib/agent/query.ts", "lib/concurrency.ts",
       "lib/enterprise-import/apply.ts", "lib/enterprise-import/clean.ts", "lib/enterprise-import/mapping.ts", "lib/enterprise-import/revert-followup-back.ts", "lib/enterprise-import/revert.ts", "lib/enterprise-import/types.ts",
       "lib/enterprise/assign-derive.ts", "lib/enterprise/assign-lock.ts", "lib/enterprise/assign-write.ts", "lib/enterprise/customer-assign-way.ts", "lib/enterprise/customer-merge.ts",
-      "lib/enterprise/dict-kinds.ts", "lib/enterprise/dict.ts", "lib/enterprise/list-cols-table.ts", "lib/project/db.ts", "lib/project/new-cust-assign.ts", "lib/project/required-fill.ts", "lib/project/required.ts",
+      "lib/biz-core/dict-kinds.ts", "lib/biz-core/dict.ts", "lib/enterprise/list-cols-table.ts", "lib/project/db.ts", "lib/project/new-cust-assign.ts", "lib/project/required-fill.ts", "lib/biz-core/required.ts",
       "lib/team-scope.ts", // 兼教练建项目那笔事务放行「按项目重算」这一格，只认字段名、不读值
     ]);
   });

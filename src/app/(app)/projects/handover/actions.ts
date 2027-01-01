@@ -20,7 +20,7 @@ import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
 import { 人工指定闸, 记人工原因 } from "@/lib/enterprise/leave-manual-assign";
 
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 平均走整包 } from "@/lib/enterprise/handover-average";
 type 结果 = { ok: true; message: string; 交接?: string; /** 别线项目留在原负责人名下的个数（1212A-70f） */ 留别线?: number } | { ok: false; error: string };
 

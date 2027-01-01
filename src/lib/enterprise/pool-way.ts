@@ -11,8 +11,8 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分片 } from "@/lib/sql-chunk";
-import { 撤销时限毫秒 } from "@/lib/enterprise/owner-log-db";
-import { 客户分配叫法, 客户分配序号 } from "./dict";
+import { 撤销时限毫秒 } from "@/lib/biz-core/owner-log-db";
+import { 客户分配叫法, 客户分配序号 } from "@/lib/biz-core/dict";
 import { 归一分配落库 } from "./assign-five-db";
 import { 有规矩 } from "@/lib/house-rules";
 

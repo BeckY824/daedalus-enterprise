@@ -8,16 +8,16 @@
  */
 import { 查操作, 记操作 } from "@/lib/pack-write/notice";
 import { 读项目 } from "@/lib/pack-read";
-import { 读离职交接批, 带交接痕, 带交接痕于 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接批, 带交接痕, 带交接痕于 } from "@/lib/biz-core/offboard-trace";
 import { 包库 } from "@/lib/pack-db";
 import { 范围里的一行 } from "@/lib/request-rows";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 能看项目, 带已加入, 权限项目选, 有业务角色, 是系统管理员, 能填结算, type 谁, type 权限项目 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 视图写拦 } from "@/lib/biz-core/view-as";
+import { 能看项目, 带已加入, 权限项目选, 有业务角色, 是系统管理员, 能填结算, type 谁, type 权限项目 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 创建人只读看带豁免 } from "@/lib/project/pool-owner";
-import { 停用下属的项目原上级可看, 是停用直属上级 } from "@/lib/enterprise/offboard-scope";
+import { 创建人只读看带豁免 } from "@/lib/biz-core/pool-owner";
+import { 停用下属的项目原上级可看, 是停用直属上级 } from "@/lib/biz-core/offboard-scope";
 import { 项目金额遮 } from "@/lib/project/amount-mask";
 import { 公式补齐补固定 } from "@/packs/finance/lib/commission-formula-autofix";
 import { 业务角色 } from "@/lib/role-policy";

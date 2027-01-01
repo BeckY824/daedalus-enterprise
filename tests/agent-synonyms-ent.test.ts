@@ -6,8 +6,8 @@ import { TOOLS } from "@/lib/agent/tools";
 import { 扩同义词 } from "@/lib/agent/synonyms";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 
 /** 缩写要先捞出来再按整词筛（T-1827 二）：记下捞的那一步实际读出了什么 */
 const 捞的 = vi.hoisted(() => [] as { 最多: number; 行: { content: string | null }[] }[]);

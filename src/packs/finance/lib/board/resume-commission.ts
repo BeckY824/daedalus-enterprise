@@ -3,7 +3,7 @@
  * 取汇率、固定都走现成函数（补取赢单汇率、补固定名下 + 固定实际提成），这里只挑单。停用前就没固定的不动。跑它的是 scripts/ent-resume-commission.ts
  */
 import { 包库 } from "@/lib/pack-db";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 结算写, 看全部, 系统写 } from "@/lib/team-scope";

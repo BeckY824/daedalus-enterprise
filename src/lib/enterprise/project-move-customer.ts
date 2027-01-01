@@ -17,21 +17,21 @@
  */
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "./soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织, type 组织 } from "./org";
-import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "./permissions";
+import { 权限组织, type 组织 } from "@/lib/biz-core/org";
+import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "@/lib/biz-core/permissions";
 import { 离职交接中的项目, 移交中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 按能开发, 没负责人找 } from "./notice-open";
 import { prisma } from "@/lib/prisma";
-import { 通知里的客户名 } from "./notice-mask";
+import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 import { 客户编号文字 } from "@/lib/customer-no";
-import { 忘掉企业版范围 } from "./visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 序号撞了 } from "./repeat-inquiry";
-import { 换客户合并拦 } from "./project-merge-guard";
+import { 换客户合并拦 } from "@/lib/biz-core/project-merge-guard";
 import { 项目附属改客户 } from "./project-attached";
 import { 读客户, 重算最近跟进, 拦下, 合并事务选项, 并发失败话, 挂靠说明, type 客户行, type 合并人 } from "./customer-merge";
 

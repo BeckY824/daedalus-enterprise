@@ -21,8 +21,8 @@ import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 分配线索, 自动分配线索, 批量自动分配, 设线部门 } from "@/app/(app)/leads/assign-actions";
-import { 不设配额key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 不设配额key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 
 const 当 = (id: string, name: string) => { mocks.user = { ...mocks.user, id, name }; };
 

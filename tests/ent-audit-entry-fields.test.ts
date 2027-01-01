@@ -26,7 +26,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 清过期, 彻底删除 } from "@/lib/enterprise/soft-delete";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import { 规则猜列 } from "@/lib/enterprise-import/mapping";
@@ -34,15 +34,15 @@ import { 清洗, 空索引, 国家列落地址, 撞回收站, type 本地索引 
 import { 读回收站号键 } from "@/lib/enterprise-import/dedup";
 import { 读本地索引 } from "@/lib/enterprise-import/report";
 import type { 原始记录, 映射 } from "@/lib/enterprise-import/types";
-import { 规整地址 } from "@/lib/enterprise/customer-v2";
+import { 规整地址 } from "@/lib/biz-core/customer-v2";
 import { 客户区域of, 电话定线, 默认分配方向 } from "@/lib/enterprise/customer-region";
 import { 客户号们, 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 读必填数据 } from "@/lib/project/db";
-import { 有效沟通还差 } from "@/lib/project/required";
+import { 有效沟通还差 } from "@/lib/biz-core/required";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { detachContact } from "@/app/(app)/customers/[id]/actions";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 
 afterAll(async () => { await prisma.$disconnect(); });
 

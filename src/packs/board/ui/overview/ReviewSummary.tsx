@@ -3,7 +3,7 @@
 import { 停链 } from "@/components/StopLink";
 import { 钻格, 钻链 } from "@/app/(app)/overview/multi-drill";
 import { RightOutlined } from "@/components/icons";
-import { 带统计起算 } from "@/lib/enterprise/stats-start-pure";
+import { 带统计起算 } from "@/lib/biz-core/stats-start-pure";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";

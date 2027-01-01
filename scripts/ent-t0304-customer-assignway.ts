@@ -21,7 +21,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 import * as 差分件 from "./ent-batch-dry-diff";
-import { 旧分配方式转五值, 出公海归您叫法 } from "../src/lib/enterprise/dict-kinds";
+import { 旧分配方式转五值, 出公海归您叫法 } from "../src/lib/biz-core/dict-kinds";
 
 const 脚本 = "ent-t0304-customer-assignway.ts";
 const 件名 = "T-0304 分配方式统一五值";

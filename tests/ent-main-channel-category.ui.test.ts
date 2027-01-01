@@ -11,7 +11,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
-import { 分类文字 } from "@/lib/enterprise/channel-main-core";
+import { 分类文字 } from "@/lib/biz-core/channel-main-core";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "main-channels-boundaries", setup(b) {

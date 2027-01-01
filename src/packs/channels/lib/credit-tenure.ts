@@ -4,7 +4,7 @@
  * 试用期：没记转正日的，接手满 3 个月那天转正；记了的按记的，但不早于满 2 个月、不晚于满 3 个月。
  */
 import { beijingDay } from "@/lib/business-clock";
-import { 加月 } from "@/lib/enterprise/tri-state";
+import { 加月 } from "@/lib/biz-core/tri-state";
 
 export type 任期 = {
   人: string;

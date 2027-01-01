@@ -7,9 +7,9 @@ import { 不能录沟通话, 沟通录音开着 } from "./follow-rec";
 import { 不让新录话 } from "./recording/rec-storage";
 import { 没配好话 } from "@/lib/ai-tab-name";
 import { 我的录音草稿, 录音可用, type 人, type 录音给界面 } from "./recording/rec-db";
-import { 草稿保留天, 是录音编号 } from "./rec-words";
-import { 读组织 } from "./org";
-import { 正在切换视图 } from "./view-as";
+import { 草稿保留天, 是录音编号 } from "@/lib/biz-core/rec-words";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 页面停用清理 } from "./recording/rec-keep-old";
 
 export type 沟通录音入口 = { 账号: string; /** 不能记这个项目 / 切换视图：三种都灰 */ 不能: string | null; /** 没配转写、空间满了：只灰录音两项 */ 录音不能: string | null; 草稿们: 录音给界面[]; /** 开关关着但本人留着草稿：只能看和删 */ 已关?: true; /** 停用清理设置开着（T-1150）：这些草稿不会自动删 */ 留旧?: true };

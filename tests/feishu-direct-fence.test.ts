@@ -5,7 +5,7 @@ const 见: { question: string; 原话?: string }[] = [];
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/run", () => ({ runAgent: async (x: { question: string; 原话?: string }) => (见.push(x), { proposals: [] }) }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), 代某人跑: async (_u: unknown, f: () => unknown) => f() }));
-vi.mock("@/lib/enterprise/visibility", async (原) => ({ ...(await 原<object>()), 以谁的身份: async (_i: string, f: () => unknown) => f() }));
+vi.mock("@/lib/biz-core/visibility", async (原) => ({ ...(await 原<object>()), 以谁的身份: async (_i: string, f: () => unknown) => f() }));
 
 import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 

@@ -24,7 +24,7 @@ vi.mock("@/lib/business", async (orig) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 企业字典, 可选项, 字典定义 } from "@/lib/enterprise/dict";
+import { 企业字典, 可选项, 字典定义 } from "@/lib/biz-core/dict";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 项目一段 } from "@/packs/board/ui/overview/project-stats";

@@ -16,7 +16,7 @@ import { 默认币种 } from "@/lib/currency";
 import { 财务等待话, 没人接话 } from "@/lib/project-core/wait-words";
 export { 财务等待话 };
 import { 首款节点, 是首款节点 } from "@/lib/project-core/first-pay-node";
-import { 首款不要回款, 不查开票, 平台结清点了, type 免查数据 } from "@/lib/project/finance-board/gate-rules";
+import { 首款不要回款, 不查开票, 平台结清点了, type 免查数据 } from "@/lib/biz-core/gate-rules";
 
 // 单拎在 first-pay-node.ts：节点必填的纯规则只要这一句，不把这份连同凭证换算带进首屏
 export { 首款节点, 是首款节点 };

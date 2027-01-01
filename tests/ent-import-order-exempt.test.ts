@@ -41,7 +41,7 @@ import { 历史分析来源, 历史成交无合同来源, 重复咨询来源, �
 import { 公海无负责人 } from "@/lib/project-core/pool-owner";
 import { 是导入来源标记 } from "@/lib/project-core/imported";
 import { 是导入项目, 导入项目ids } from "@/lib/project-core/imported-db";
-import { 豁免节点必填, 项目按必填走 } from "@/lib/project/required";
+import { 豁免节点必填, 项目按必填走 } from "@/lib/biz-core/required";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";

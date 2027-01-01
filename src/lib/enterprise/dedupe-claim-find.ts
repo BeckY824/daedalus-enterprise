@@ -3,8 +3,8 @@
  * 放在这里不放 pool-actions（"use server" 文件的行数基线）。
  */
 import { prisma } from "@/lib/prisma";
-import { 权限组织 } from "./org";
-import { 验号码 } from "./contact-format";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 全公司查号, 首条撞的 } from "./contact-dedupe";
 import { 同名客户们 } from "./dupe-ledger";
 import { 公海按线开着 } from "./pool-by-line-switch";

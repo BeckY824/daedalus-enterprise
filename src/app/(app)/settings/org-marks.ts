@@ -1,6 +1,6 @@
 /** 系统管理员标记的读写，从 org-actions.ts 搬出（T-1056，只为它不再变长） */
 import type { Prisma } from "@/generated/prisma";
-import { 系统管理员标记键 } from "@/lib/enterprise/org";
+import { 系统管理员标记键 } from "@/lib/biz-core/org";
 
 type 库 = Prisma.TransactionClient;
 

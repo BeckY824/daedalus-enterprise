@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { 节假日表, 是工作日, 前一天, 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 节假日表, 是工作日, 前一天, 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 今天的事, 提醒日, 认月日, 生日月日们, 规整设置, 重要日子key, 重要日子水位key, 重要日子已发key } from "@/lib/enterprise/important-days-core";
 import { 钟上重要日子提醒 } from "@/lib/enterprise/important-days";
 import { 等通知推完 } from "@/lib/enterprise/notify";

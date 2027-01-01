@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/project-core/settle-switch", () => ({ 结算开着: () => true }));
-vi.mock("@/lib/enterprise/permissions", () => ({ 能填结算: () => true, 能撤销结算确认: () => true }));
+vi.mock("@/lib/biz-core/permissions", () => ({ 能填结算: () => true, 能撤销结算确认: () => true }));
 vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f(), 结算写: (f: () => unknown) => f() }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: {}, default: {} }));

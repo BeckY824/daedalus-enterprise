@@ -17,15 +17,15 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 执行导入, 预览导入 } from "@/app/(app)/customers/import-actions";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 存回收上限, 记回收, 解除回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 手动暂停自建话 } from "@/lib/enterprise/receive-pause";
 import { 自建提前话 } from "@/lib/enterprise/receive-create-ui";

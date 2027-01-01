@@ -6,7 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { 只读横幅, 只读能转话 } from "@/lib/enterprise/readonly-reason";
-import { 虚线只读话, 条线只读话 } from "@/lib/enterprise/visibility";
+import { 虚线只读话, 条线只读话 } from "@/lib/biz-core/visibility";
 
 describe("详情只读文案：能不能转分开说", () => {
   it("能转（本线非下属）：横幅说「可以转让」，不再写不能转", () => {

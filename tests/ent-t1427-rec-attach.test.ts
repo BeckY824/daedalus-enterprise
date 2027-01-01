@@ -41,13 +41,13 @@ vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 读沟通附件们 } from "@/lib/enterprise/tri-state-attach";
-import { 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
 import { 查可挂录音, 挂上录音, 录音挂别处话 } from "@/lib/enterprise/follow-rec-attach";
 import { GET as 查接口, POST as 挂接口 } from "@/app/api/coach-rec/follow/attach/route";

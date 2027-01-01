@@ -19,7 +19,7 @@ import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 提异议 as 提异议动作 } from "@/app/(app)/objections/actions";
 import { 提异议, 我的异议 } from "@/lib/enterprise/objection";
 import { 算裁定人, 异议期天数, 异议理由上限 } from "@/lib/enterprise/objection-core";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 
 type 人 = { id: string; role: string; name: string };
 let 老板: 人, 副管: 人, 线总管: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人, 同事二: 人;

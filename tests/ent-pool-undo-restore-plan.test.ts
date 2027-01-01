@@ -8,7 +8,7 @@ import { resetDb } from "./reset";
 import { 北京时刻 } from "./helpers/beijing-date";
 import { 重建公海时刻 } from "@/lib/enterprise/restore-count";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 

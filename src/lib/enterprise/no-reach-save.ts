@@ -8,12 +8,12 @@ import { 分段写 } from "@/lib/sql-chunk";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 规则开着 } from "./rules";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 顺延判断, 认顺延次数原文, 顺延次数key, 只记话, type 没联系上须知 } from "./no-reach-core";
 import { 有凭据的, 算用掉的, 补凭据分钟 } from "./no-reach";
 import { 接手时刻, 超时时限们, 负责人跟过的 } from "./reply-overdue";
-import { 请选接通话, type 沟通附件 } from "./tri-state-attach-type";
+import { 请选接通话, type 沟通附件 } from "@/lib/biz-core/tri-state-attach-type";
 
 /** 两个保存动作收的字段。再联系时间：旧页面还会带，收下不用；已接通 = 附了通话记录时人选了「接通了」 */
 export type 没联系上入参 = { 没联系上?: boolean; 再联系时间?: string | null; 已接通?: boolean };

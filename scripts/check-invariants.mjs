@@ -35,7 +35,7 @@ const 是市场成员 = (列) => `((${有角色(列, "marketing_mgr")} OR ${有�
 const 是销售 = (列) => `(${有角色(列, "sales")} OR ${有角色(列, "sales_mgr")})`;
 
 /**
- * 两类字典的默认选项，同 src/lib/enterprise/dict-kinds.ts 字典定义（这个脚本要能单独 scp 到服务器跑，不 import ts；
+ * 两类字典的默认选项，同 src/lib/biz-core/dict-kinds.ts 字典定义（这个脚本要能单独 scp 到服务器跑，不 import ts；
  * tests/check-invariants.test.ts 核两边一样）。T-0304 起客户分配（Customer.assignWay）用字典 assign 的五值，
  * 旧三值（自持 / 非自持 / 公海领取、出公海归您）不再算字典内：数据迁移脚本跑完后巡检里这一项应为 0，部署后迁移前会列出还没换的旧值客户（仅提示）
  */
@@ -267,9 +267,9 @@ export const 不变量们 = [
     键: "分配方式非五值",
     项: "客户和项目的「分配方式」只能是五种：指定分配 / 自动分配 / 公海捞取 / 暂不分配 / 个人自持（或空）；字典里自己加的第六项、旧三值都算违规",
     级别: "违规",
-    // T-0710（方案-T-0223 第七节 4）：五种只认 字典默认.assign（同 src/lib/enterprise/assign-five.ts，tests/check-invariants.test.ts 核一样）；
+    // T-0710（方案-T-0223 第七节 4）：五种只认 字典默认.assign（同 src/lib/biz-core/assign-five.ts，tests/check-invariants.test.ts 核一样）；
     // 改名后的叫法按五个固定 id（dict-assign-0..4）现在的名字也算，改名时记下的曾用名（kind = assignOld，assign-rename.ts）也算。c2 12-21 客户 / 项目非五值都是 0
-    依据: "T-0710；方案-T-0223 第七节；src/lib/enterprise/assign-five.ts",
+    依据: "T-0710；方案-T-0223 第七节；src/lib/biz-core/assign-five.ts",
     sql: `SELECT c.id FROM "Customer" c WHERE c.deletedAt IS NULL AND trim(coalesce(c.assignWay, '')) <> ''
             AND c.assignWay NOT IN (${字面们(字典默认.assign)}) AND c.assignWay NOT IN (SELECT name FROM "EntDictItem" WHERE id IN ('dict-assign-0', 'dict-assign-1', 'dict-assign-2', 'dict-assign-3', 'dict-assign-4') OR kind = 'assignOld')
           UNION ALL

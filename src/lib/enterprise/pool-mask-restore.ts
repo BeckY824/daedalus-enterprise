@@ -5,14 +5,14 @@
  * 所以负责人在已领取的客户上把整号手改成同样的打码样子，也会换回原文或拒：交回来的字和旧页面一模一样，按此刻在不在公海分不清，宁可不丢号。
  * 原文里已经没有那个号（别人刚改过、清空了）的打码段：客户在公海一律拒，不盖掉别人的字；不在公海的照存。
  */
-import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
-import { 正文号打码 } from "./talk-mask";
+import { 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
+import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 冷却内容不显示, type 沟通行 } from "./cooldown-talk-hide";
 import { 收起话, 沟通给看档 } from "./pool-line-scope";
-import type { 谁 } from "./permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 别线内容不显示 } from "./pool-line-view";
 import type { 卡点视图 } from "@/lib/project-core/blocker";
 import type { 线索验证 } from "@/lib/project-core/lead-verify-shapes";

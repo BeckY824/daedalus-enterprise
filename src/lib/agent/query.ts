@@ -39,8 +39,8 @@ import {
   FOLLOW_RECORD_STATUSES,
 } from "../constants";
 import { 同名们, 后售培育名 } from "@/lib/project-core/stage-dict"; import { 步存名们, 步存名含, 步认不出话 } from "@/lib/project-core/lead-verify-words";
-import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
-import { 项目画像项, 字典定义 } from "../enterprise/dict-kinds";
+import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/biz-core/pool-word";
+import { 项目画像项, 字典定义 } from "@/lib/biz-core/dict-kinds";
 import { 不算补建, 不进统计, 历史分析留痕人 } from "../project-core/system-created";
 import { 解JSON } from "./parse-json";
 

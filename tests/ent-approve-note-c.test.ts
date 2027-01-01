@@ -9,7 +9,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 批准放回, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 每日上限设置键 } from "@/lib/enterprise/release-cap";

@@ -11,13 +11,13 @@
  *   - 不是企业版：组织表配着也不拦
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { 缺有效沟通 } from "@/lib/project/stage-gates";
+import { 缺有效沟通 } from "@/lib/biz-core/stage-gates";
 
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改节点, 上级只推, 往前推不给, 能改节点, 直属才推, 只有负责人改进程 } from "@/lib/project/db";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";

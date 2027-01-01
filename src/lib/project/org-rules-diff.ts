@@ -10,7 +10,7 @@
  */
 import { 是不限, 三态改动摘要, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
-import { 必填叫法 } from "./required";
+import { 必填叫法 } from "@/lib/biz-core/required";
 
 /** 开关总览里，组织规则（orgRules 一个键）管的那几个开关 */
 export type 组织规则开关 = "hold_cap" | "node_timeout" | "node_advance" | "first_two" | "push_perm" | "tri_state" | "hide_nurture";

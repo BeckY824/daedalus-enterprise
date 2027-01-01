@@ -10,9 +10,9 @@ import { prisma } from "@/lib/prisma";
 import type { 谁 } from "@/lib/team-scope";
 import { 全公司查号, 回收站里查号, 回收站里有提示, 撞号结论 } from "./contact-dedupe";
 import { 公海话按角色 } from "./pool-say";
-import { 名字打码器 } from "./name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 跨类键 } from "./contact-dedupe";
-import { 清微信 } from "./contact-format";
+import { 清微信 } from "@/lib/biz-core/contact-format";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 

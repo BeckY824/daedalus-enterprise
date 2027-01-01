@@ -26,8 +26,8 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 仅项目客户们, 仅项目可见, 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/project-only-customers";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
@@ -52,7 +52,7 @@ import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 读受限客户详情, type 受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { 北京日期 } from "./helpers/beijing-date";
-import { 非上级不能转让话 } from "@/lib/enterprise/permissions";
+import { 非上级不能转让话 } from "@/lib/biz-core/permissions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人, 销售管理: 人, 虚线管理: 人, 甲: 人, 乙: 人, 丙: 人;

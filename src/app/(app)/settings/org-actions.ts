@@ -13,7 +13,7 @@ import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 存指定人, 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 标记名单, 存标记 } from "./org-marks";
-import { 指定人岗位们, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
+import { 指定人岗位们, type 指定人岗位 } from "@/lib/biz-core/finance-people-core";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
@@ -23,29 +23,29 @@ import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings"
 import { 有规矩 } from "@/lib/house-rules";
 import { 授权允许, 能力表 } from "@/lib/capability";
 import { 没这项话 } from "@/lib/enterprise/lead-giveup-core";
-import { 规则, 规则开着, type 规则名 } from "@/lib/enterprise/rules";
+import { 规则, 规则开着, type 规则名 } from "@/lib/biz-core/rules";
 import { 超时转重新起算, 历史起算key, 历史进计时预估 } from "@/lib/enterprise/reply-overdue";
 import { 打开周末钟 } from "@/lib/enterprise/weekend-clock";
 import { 打开短句送AI } from "@/lib/enterprise/short-judge";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { 起算时刻, 读统计起算日, 统计起算key } from "@/lib/enterprise/stats-start";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读组织, 名单原文ids, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/enterprise/org";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 读组织, 名单原文ids, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/biz-core/org";
 import type { Prisma } from "@/generated/prisma";
-import { 能改后台设置, 只读角色, 能进开票名单, 是销售角色, 是市场角色 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只读角色, 能进开票名单, 是销售角色, 是市场角色 } from "@/lib/biz-core/permissions";
 import { 改角色名下提醒, type 名下提醒 } from "@/lib/enterprise/role-change-holdings";
 import { getBusiness } from "@/lib/business";
 import { 名单只限财务话 } from "@/lib/project-core/invoiced-words";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/role-policy";
-import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
-import { 挡改设置, 设置项, type 设置项名 } from "@/lib/enterprise/edit-perm";
+import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/biz-core/market";
+import { 挡改设置, 设置项, type 设置项名 } from "@/lib/biz-core/edit-perm";
 import {
   通讯录来源们, 通讯录来源名, 读通讯录设置, 读凭据概况, 开关通讯录同步, 存角色对照, 存通讯录凭据, 存通讯录间隔, 同步通讯录, 对照能给的角色,
   type 通讯录来源, type 通讯录设置, type 凭据概况, type 通讯录一次结果, type 通讯录间隔,
 } from "@/lib/enterprise/org-sync";
 import { 设置口, type 主表们, type 测试结果, type 飞书表概况 } from "@/packs/settings-server";
-import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 视图外部拒 } from "@/lib/biz-core/view-as";
 
 /** ok 时可带一句提示（设线自动保留 / 失去系统管理员）；改自己会失去系统管理员时回 要确认（界面弹二次确认，确认了带 确认 再来） */
 type 结果 = { ok: true; 提示?: string } | { ok: false; error: string; 要确认?: string; /** 改完没有销售角色、名下还有东西（T-1503）；要确认 就是这句话时只有这一件要确认 */ 名下?: 名下提醒 };

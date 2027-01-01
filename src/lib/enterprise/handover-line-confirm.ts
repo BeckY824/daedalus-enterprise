@@ -16,7 +16,7 @@ import { 原负责人在市场手里 } from "./market-transfer";
 import { 能发起跨线, 请上级转话 } from "./cross-line-transfer";
 import { 交接跨线问题, 交接范围对象, type 交接范围, type 点名 } from "./owner-same-line";
 import { 两边都做 } from "./owner-same-line-core";
-import { 权限组织 } from "./org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 交接两线问题, type 交接线行 } from "./handover-line-filter";
 import { 算跨线, 对确认, 缺确认话, type 线确认, type 跨线位, type 跨线范围 } from "./cross-line-confirm";
 

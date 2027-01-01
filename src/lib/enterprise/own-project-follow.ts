@@ -13,8 +13,8 @@ import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-con
 import { 可记沟通项目们, 核沟通项目 } from "@/lib/project/follow-needs-project";
 import { 沟通要选项目话, 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图只读话 } from "./view-as-words";
-import type { 谁 } from "./permissions";
+import { 视图只读话 } from "@/lib/biz-core/view-as-words";
+import type { 谁 } from "@/lib/biz-core/permissions";
 
 type 我 = 谁 & { 视图由?: unknown };
 export type 自己的项目 = { projectId: string; name: string };

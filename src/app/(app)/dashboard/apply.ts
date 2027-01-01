@@ -7,7 +7,7 @@ import { scheduleValue } from "@/lib/schedule-date";
 import { 读现值, 字段名, 显示值 } from "@/lib/agent/current-values";
 import { 备注认回, 接备注, 认不回话 } from "@/lib/agent/remark-append";
 import { 库里值, 真变了的, 没变话 } from "@/lib/agent/applied-diff";
-import { 号码脱敏器, 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 号码脱敏器按客户 } from "@/lib/biz-core/phone-mask";
 import { 认回打码号 } from "@/lib/phone";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 认卡上渠道 } from "./apply-channel";
@@ -22,7 +22,7 @@ import { patchCustomer, saveCustomer, saveContract } from "../customers/actions"
 import { saveFollowUp, savePlan, deleteFollowUp } from "../customers/[id]/actions";
 import { 落计划卡, 计划时间转下一步, type 下一步撤记 } from "@/lib/agent/plan-to-project"; import { 拦同刻, 要核标题 } from "@/lib/agent/plan-same-time"; import { 撤下一步 } from "@/lib/agent/plan-to-project-undo"; import { 记回访计划 } from "@/lib/project/after-sale-plan";
 import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
-import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话of, 未计入of } from "@/lib/biz-core/tri-state-quota";
 import { saveLead } from "../leads/actions";
 import { 卡写记号, 画像卡撤了, 删卡记号, 第二笔, 状态记录, 本次卡号, 留痕带号, 撤键, 认卡号 } from "@/lib/enterprise/ai-card-once";
 import { 改期结果, 下一步样, 确认过的卡, 卡记多久, 记下确认过, 凭据对应卡, 凭据键, 放掉凭据, 查看直达 } from "@/lib/enterprise/ai-card-seen";
@@ -36,14 +36,14 @@ import { 读的我, 看全部 } from "@/lib/team-scope";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 有规矩 } from "@/lib/house-rules";
 import { 卡片刚记的能撤, 卡片撤销放行, 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
-import { 是业务线 } from "@/lib/enterprise/assign-line";
+import { 是业务线 } from "@/lib/biz-core/assign-line";
 import { 记沟通卡的项目, 客户卡转走话, 沟通卡没认上话, 自己项目上我记的, 撤不了的话, 凭据带签, 撤销转走话 } from "@/lib/enterprise/own-project-follow";
 import { 要下一步时间, 联系人地址上限 } from "@/lib/project/wizard";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 号码库类型, 库类型到号码类型 } from "@/lib/enterprise/contact-dedupe";
 import { 验联系人号码们 } from "@/lib/enterprise/customer-v2-db";
-import { 老三格 } from "@/lib/enterprise/customer-v2";
+import { 老三格 } from "@/lib/biz-core/customer-v2";
 import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 渠道口 } from "@/packs/channel-steps";
 import { 按名字找负责人 } from "@/lib/owners";
@@ -52,8 +52,8 @@ import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project"; impor
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
 import { 项目动作口 } from "@/packs/project-actions";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 有打码样子 } from "@/lib/name-restore";
 
 /**

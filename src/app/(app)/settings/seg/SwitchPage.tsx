@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 默认开的规则, type 规则名 } from "@/lib/enterprise/rules-table";
+import { 默认开的规则, type 规则名 } from "@/lib/biz-core/rules-table";
 import { 规则开关 } from "@/lib/enterprise/rule-switch-map";
 import OrgRulesCard from "./OrgRules";
 import FeatureSwitchesCard from "./FeatureSwitches";

@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { buildProposal, 默认填到客户, missingFields } from "@/lib/agent/proposals";
-import { 认分给, 分配方式序号 } from "@/lib/enterprise/assign-line";
+import { 认分给, 分配方式序号 } from "@/lib/biz-core/assign-line";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 const 成员 = [{ value: "u1", label: "乙" }, { value: "a", label: "王芳（a@x.com）" }, { value: "b", label: "王芳（b@x.com）" }, { value: "c", label: "丙丁" }];

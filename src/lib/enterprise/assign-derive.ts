@@ -11,7 +11,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 分配方式曾用类, 曾用名归哪项 } from "./assign-five";
+import { 分配方式曾用类, 曾用名归哪项 } from "@/lib/biz-core/assign-five";
 
 export const 人工锁定 = "人工锁定";
 /** 现值是这两个 = 锁定类（Even E-1236 四：公海捞取 149 + 个人自持 4,940 + 人工改过 29 = 5,097 位），重算不动 */

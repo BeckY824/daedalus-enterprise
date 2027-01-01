@@ -8,8 +8,8 @@
  * 异议人、发起人、接手人都不当裁定人；去掉后没人就退到别的系统管理员，再没有才回空（调用方拦并说清）。
  */
 import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";
-import { 条线的线 } from "./line-viewer";
-import { 找条线总管理, 系统管理员们 } from "./tri-state-people";
+import { 条线的线 } from "@/lib/biz-core/line-viewer";
+import { 找条线总管理, 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 
 /** 异议期：转让生效起 30 天（判定页 三-1，E-380:12、E-414） */
 export const 异议期天数 = 30;

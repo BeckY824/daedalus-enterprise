@@ -1,7 +1,7 @@
 /** 整批是不是市场转销售（P-转-17）。和 market-transfer 分开：这里要读库 */
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织 } from "./org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 算市场转客户 } from "./market-transfer";
 
 /**

@@ -13,7 +13,7 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
-import { 退放 } from "@/lib/enterprise/pool-word";
+import { 退放 } from "@/lib/biz-core/pool-word";
 
 export const 快速放回毫秒 = 2 * 60 * 1000;
 export const 标记改联系人 = "改联系人后 2 分钟内退回";

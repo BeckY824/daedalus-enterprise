@@ -18,22 +18,22 @@
  * 选项来自企业字典 projCustRole / projContactRole / projStance（设置里改、能停用）：新选的得是启用着的，已经存着、后来停用的
  * 不动就留着（同 改项目画像）。字典校验要读库，放在事务外
  */
-import { 后售项目们 } from "@/lib/project-core/after-sale"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 后售项目们 } from "@/lib/project-core/after-sale"; import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
 import { 去空 } from "@/lib/empty-value";
-import { 可选项, 页面可选项, 选的原因, type 字典种类 } from "@/lib/enterprise/dict";
+import { 可选项, 页面可选项, 选的原因, type 字典种类 } from "@/lib/biz-core/dict";
 import { 能管项目 } from "./db";
 import { 露客户 } from "@/lib/project-core/db";
 import { 页面看得到的客户 } from "./visible-customers";
 import { 读产品需求 as 读多选, 存产品需求 as 存多选 } from "./profile-rules";
 import { 客户显名, 引用联系人, 短号, 概览名称 } from "./relate-names";
-import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
+import { 显名列 } from "@/lib/biz-core/customer-title";
 import type { 阶段字典 } from "@/lib/project-core/stage-dict";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只看换话 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只看换话 } from "@/lib/biz-core/permissions";
 
 const 带池 = { ...显名列, pool: { select: { customerId: true } } };
 

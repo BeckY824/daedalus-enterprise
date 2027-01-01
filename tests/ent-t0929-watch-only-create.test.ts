@@ -18,11 +18,11 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 只看某人键 } from "@/lib/project-core/org-core";
-import { 策略表开关 } from "@/lib/enterprise/policy-table";
+import { 策略表开关 } from "@/lib/biz-core/policy-table";
 import { 能导入, 能导入导出 } from "@/lib/enterprise/import-perm";
-import { 只看某人话 } from "@/lib/enterprise/permissions";
+import { 只看某人话 } from "@/lib/biz-core/permissions";
 import { 企业版导入概况, 正式导入一段, 下载快照 } from "@/app/(app)/settings/enterprise-import-actions";
 import { 不是市场成员出口C话 } from "@/lib/enterprise/repeat-inquiry";
 import { saveCustomer } from "@/app/(app)/customers/actions";

@@ -6,13 +6,13 @@ import { 读人员, 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
-import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 取新老单时刻 } from "@/packs/finance/lib/board/order-age-db";
 import { 是老单 } from "@/packs/finance/lib/board/order-age";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 
 const prisma = 包库("财务");
 

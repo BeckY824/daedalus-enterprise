@@ -19,7 +19,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { ClockCircleOutlined, DownOutlined, RightOutlined } from "@/components/icons";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 历史筛选们, type 历史筛选, type 历史行, type 历史事件, type 历史游标, type 建档格, type 项目概要, type 历史摘要 } from "./history-types";
+import { 历史筛选们, type 历史筛选, type 历史行, type 历史事件, type 历史游标, type 建档格, type 项目概要, type 历史摘要 } from "@/lib/biz-core/history-types";
 import { 读客户历史, 读项目历史, 读项目历史们 } from "./history-actions";
 import { 问为什么 } from "./history-why-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";

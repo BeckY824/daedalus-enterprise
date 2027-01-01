@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 负责人显示名 } from "@/lib/pool";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { prisma } from "../prisma";
 import { statusLabel, type BusinessConfig } from "../business-config";
 import { 可改字段表 } from "./proposals";

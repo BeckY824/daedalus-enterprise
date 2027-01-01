@@ -5,8 +5,8 @@ const 登录 = vi.hoisted(() => ({ me: { id: "", name: "", role: "" } }));
 const 视图 = vi.hoisted(() => ({ 中: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 登录.me, getCurrentUser: async () => 登录.me }));
-vi.mock("@/lib/enterprise/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/view-as")>();
+vi.mock("@/lib/biz-core/view-as", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
   return { ...m, 视图写拦: async () => { if (视图.中) throw new m.视图只读错误(); }, 视图中跳过: async () => 视图.中 };
 });
 
@@ -16,9 +16,9 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 新功能默认关 } from "@/lib/capability-data";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/enterprise/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/biz-core/lead-assign";
 import { 客户有未裁定异议, 项目有未裁定异议, 读全部待裁定行 } from "@/lib/enterprise/objection-guard";
 import { 能报分错线, 提交分错线, 同意分错线, 退回分错线, 撤回分错线, 作废失效分错线, 钟上分错线提醒, 客户的分错线, 待确认的分错线 } from "@/lib/enterprise/line-fix";
 import { 提交分错线Action } from "@/app/(app)/line-fixes/actions";

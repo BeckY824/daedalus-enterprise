@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { 成员选项 } from "@/lib/utils";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project-core/nodes";
 import { 企业版 } from "@/lib/switch";
-import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner";
+import { 是我放回的公海项目条件 } from "@/lib/biz-core/pool-owner";
 import type { Prisma } from "@/generated/prisma";
 import { bucketOf, 刻度们, type 粒度 } from "./overview-data";
 import { 项目漏斗of, type 漏斗格 } from "./overview-funnel";
@@ -125,7 +125,7 @@ export function 线索转商机of(rows: readonly 线索行[]): number {
 export type 只看谁 = string | readonly string[];
 const 负责人是 = (只看: 只看谁) => (typeof 只看 === "string" ? 只看 : { in: [...只看] });
 /**
- * 按人看时这些人的项目：自己负责的 + 公海里最后是他们放的（企业版 11-01 起进公海清负责人，原负责人只在留痕里，lib/project/pool-owner.ts）。
+ * 按人看时这些人的项目：自己负责的 + 公海里最后是他们放的（企业版 11-01 起进公海清负责人，原负责人只在留痕里，lib/biz-core/pool-owner.ts）。
  * 公海里的只给线索瀑布数「退回公海」，别的口径照旧不算在谁头上
  */
 async function 这些人的(只看: 只看谁): Promise<Prisma.ProjectWhereInput> {

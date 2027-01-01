@@ -4,9 +4,9 @@
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { 币种名 } from "@/lib/currency";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 凭证写 } from "@/lib/team-scope";

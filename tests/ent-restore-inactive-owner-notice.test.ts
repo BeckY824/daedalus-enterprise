@@ -19,7 +19,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
 import { 从回收站捞回 } from "@/app/(app)/customers/number-actions";

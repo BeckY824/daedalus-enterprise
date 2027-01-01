@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Select, Space } from "antd";
 import { 拆角色 } from "@/lib/project-core/org-core";
-import { 两条线, 线部门们, type 线部门 } from "@/lib/enterprise/assign-line";
+import { 两条线, 线部门们, type 线部门 } from "@/lib/biz-core/assign-line";
 import type { 组织部门 } from "@/lib/project-core/org-tree";
 import { 读线部门设置, 设线部门, type 线部门设置 } from "../leads/assign-actions";
 import SaveButton from "@/components/SaveButton";

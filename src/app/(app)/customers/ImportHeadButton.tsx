@@ -3,7 +3,7 @@
 import { Button, Tooltip } from "antd";
 import { 导入图标 } from "@/components/IoIcons";
 import { WhyOff } from "@/components/SchemeC";
-import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 
 /** 客户页头的「导入」：设了「只看某人」的灰着写原因（T-0929）；切换视图在看别人时灰着说视图那句 */
 export default function ImportHeadButton({ 挡话, 视图中, 图标收了, 去导入 }: { 挡话?: string; 视图中: boolean; 图标收了: boolean; 去导入: () => void }) {

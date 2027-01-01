@@ -4,10 +4,10 @@
  */
 import { 查操作 } from "@/lib/pack-write/notice";
 import type { 包库型 } from "@/lib/pack-db";
-import { 核手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
+import { 核手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
 import type { PrismaClient } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 改金额字, type 改金额记 } from "@/lib/project/proof-card";
+import { 改金额字, type 改金额记 } from "@/lib/biz-core/proof-card";
 import { 发票改金额原因选项 } from "@/lib/project-core/proof-card";
 import { 规整原因, 改金额要原因话, 金额刚被改过话, 整张刚被改过话, 钱同, 整张票变了, 改额叫法 } from "@/lib/project-core/proof-rules";
 

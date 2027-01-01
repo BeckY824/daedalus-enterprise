@@ -6,7 +6,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, requireAdmin
 vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 企业版导入概况 } from "@/app/(app)/settings/enterprise-import-actions";
 import { 成员选项 } from "@/lib/utils";

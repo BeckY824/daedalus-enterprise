@@ -28,13 +28,13 @@ vi.mock("@/lib/enterprise/same-number-collab", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 找人详 } from "@/lib/agent/find-name";
 import { TOOLS, proposalVocab } from "@/lib/agent/tools";
 import { buildProposal } from "@/lib/agent/proposals";
 import { saveCustomer, checkDuplicate } from "@/app/(app)/customers/actions";
 import { 软删客户, 软删一条, 恢复 } from "@/lib/enterprise/soft-delete";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 新建客户并存背调 } from "@/lib/research/actions";
 import { 设客户背调 } from "@/lib/research/ent-switch";

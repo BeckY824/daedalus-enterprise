@@ -19,11 +19,11 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db";
-import { 缺有效沟通还差, 缺本节点沟通 } from "@/lib/project/stage-gates";
+import { 缺有效沟通还差, 缺本节点沟通 } from "@/lib/biz-core/stage-gates";
 import { 记必填拦截, 读拦截导出, 汇拦截导出, 认入口, type 拦截关联 } from "@/lib/project/required-block";
 import { 记完成节点被拦, 看板推进预检, 改项目节点 } from "@/app/(app)/projects/actions";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 as 开关 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 as 开关 } from "@/lib/biz-core/rules";
 
 let 乙: { id: string; name: string; role: string };
 let 丙: { id: string; name: string; role: string };

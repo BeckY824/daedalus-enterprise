@@ -1,5 +1,5 @@
 /**
- * 企业版「按组织架构看客户」（lib/enterprise/visibility.ts + team-scope 加上限定）。
+ * 企业版「按组织架构看客户」（lib/biz-core/visibility.ts + team-scope 加上限定）。
  * 钉的是：规则关着 = 照旧看全部；开了以后销售只看自己的和公海，直属上级看、改整条下属链，
  * 虚线上级只能看（改、转、在下面加跟进都拦）；总管理、管理员看全部；没设业务角色 = 什么都没有（11-01）；没认出人只看公海；后台任务不限定。
  * 删客户只有总管理（11-01），经理删虚线 / 实线下属的客户都先被这一条挡。
@@ -31,11 +31,11 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围, 组织范围of, 企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围, 组织范围of, 企业版范围 } from "@/lib/biz-core/visibility";
 import { 建组织 } from "@/lib/project-core/org-core";
 import { 只读客户, 读的我, 限定条件, 看得到, 只读话, 虚线只读的, 只读错误 } from "@/lib/team-scope";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 虚线只读话 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 虚线只读话 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, deleteCustomers, 客户删除预检, bulkFollowStatus, patchCustomer, saveCustomer } from "@/app/(app)/customers/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 补内贸线 } from "./helpers/seed-line";

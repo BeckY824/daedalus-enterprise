@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import FollowMeaningLine, { 首条状态条要出 } from "@/components/FollowMeaningLine";
-import { 附件认法, 默认占位词 } from "@/lib/enterprise/tri-state-quota";
+import { 附件认法, 默认占位词 } from "@/lib/biz-core/tri-state-quota";
 
 const 判定 = { 拦: true, 占位词: 默认占位词, 敷衍词: ["好的", "收到"], 门槛: { 字: 10, 词: 5 } };
 const 画 = (p: Record<string, unknown>) => renderToStaticMarkup(createElement(FollowMeaningLine, { 判定, 类型: "PHONE", ...p } as never));

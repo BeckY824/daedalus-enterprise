@@ -19,9 +19,9 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser:
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 主渠道入口们, 落到渠道 } from "@/lib/enterprise/channel-main";
-import { 主渠道入口前缀, 是主渠道入口, 历史渠道分类 } from "@/lib/enterprise/channel-main-core";
+import { 主渠道入口前缀, 是主渠道入口, 历史渠道分类 } from "@/lib/biz-core/channel-main-core";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 可选渠道 } from "@/lib/enterprise/options";
 import { 两级渠道树, 渠道树 } from "@/components/ChannelPicker";

@@ -1,15 +1,15 @@
 /** 订单取消 / 丢单后告诉该办的人（T-1432）：生产、发运先停；开票比留下的多告诉财务；要退的钱告诉负责人。通知只发站内（飞书单条推送不发） */
 import { 事务里读, 读项目 } from "@/lib/pack-read";
-import { 到卡, 提成落点 } from "@/lib/project/proof-card";
+import { 到卡, 提成落点 } from "@/lib/biz-core/proof-card";
 import { 还没发出 } from "@/lib/project/finance-board/states";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 发通知, 收起通知, 改一条通知, 查通知, 有通知 } from "@/lib/pack-write/notice";
 import { 指定人们 } from "@/lib/enterprise/finance-people";
-import { 读组织, 读组织于 } from "@/lib/enterprise/org";
+import { 读组织, 读组织于 } from "@/lib/biz-core/org";
 import { notify } from "@/lib/enterprise/notify";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";

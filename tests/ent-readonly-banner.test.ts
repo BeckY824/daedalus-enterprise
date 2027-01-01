@@ -6,9 +6,9 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { 建组织, type 组织 } from "@/lib/project-core/org-core";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
-import { 虚线只读话, 组员只读话, 虚线或市场只读话 } from "@/lib/enterprise/visibility";
-import { 市场只读话 } from "@/lib/enterprise/market";
-import { 只看某人话 } from "@/lib/enterprise/permissions";
+import { 虚线只读话, 组员只读话, 虚线或市场只读话 } from "@/lib/biz-core/visibility";
+import { 市场只读话 } from "@/lib/biz-core/market";
+import { 只看某人话 } from "@/lib/biz-core/permissions";
 
 type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null; dottedManagerId?: string | null };
 const 组织of = (们: 行[]): 组织 =>

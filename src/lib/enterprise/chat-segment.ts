@@ -11,7 +11,7 @@ import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 看全部, 看得到 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 
 const 一天 = 24 * 3600_000;
 const 最短 = 20;

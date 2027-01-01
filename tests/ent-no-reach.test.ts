@@ -26,9 +26,9 @@ vi.mock("@/lib/llm", async (原) => { const m = await 原<typeof import("@/lib/l
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则, 规则开着 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则, 规则开着 } from "@/lib/biz-core/rules";
 import { 转满汇总前缀, 忘掉已提醒转满, 超时转扫一遍, 起链截止们, 超时通知种类, 超时转生效key, 负责人跟过的, 分配后沟通过的, 超时短沟通提示, 附件落库后重算停表, 超时时限们, 我超时未跟进们, 盘点超时链 } from "@/lib/enterprise/reply-overdue";
 import { 是有效沟通, 已回复的 } from "@/lib/enterprise/reply-notice";
 import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
@@ -36,7 +36,7 @@ import { 读占位词, 读沟通附件们 } from "@/lib/enterprise/tri-state-db"
 import { 顺延次数key, 认顺延次数 } from "@/lib/enterprise/no-reach-core";
 import { 设顺延次数 } from "@/app/(app)/settings/no-reach-actions";
 import { 北京日 as 时刻北京日, 北京日期 } from "./helpers/beijing-date";
-import { 是工作日, 节假日表, 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 是工作日, 节假日表, 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 补内贸线 } from "./helpers/seed-line";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 记到现有项目 } from "@/app/(app)/projects/new/wizard-t1214";
@@ -49,7 +49,7 @@ import { 开始视图 } from "@/app/(app)/view-as-actions";
 import { readSecret } from "@/lib/secret";
 import { 设AI复核调度, AI复核并重判 } from "@/lib/enterprise/ai-judge-run";
 import { 短句起键 } from "@/lib/enterprise/short-judge";
-import { 二期起键, 整词起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 二期起键, 整词起键, 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 不是负责人话, 过了线索话, 没在计时话, 没凭据话, 读没联系上 } from "@/lib/enterprise/no-reach-save";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
@@ -405,7 +405,7 @@ describe("顺延着的首次跟进链", () => {
     expect(await 扫("13:00")).toMatchObject({ 提醒: 1, 转出: 0 });
   });
   it("顺延提醒过、录音传上停了表（顺延结束）、又删录音：从头计时，不马上转", async () => {
-    await setSetting((await import("@/lib/enterprise/tri-state-quota")).首条起键, 天("08:00").toISOString());
+    await setSetting((await import("@/lib/biz-core/tri-state-quota")).首条起键, 天("08:00").toISOString());
     const a = await 提醒过();
     const f = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: "录音", ownerId: 甲.id, customerId: a.customerId, status: "已完成", occurredAt: 天("11:40"), createdAt: 天("11:40") } });
     await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: a.id, node: "潜客培育" } });

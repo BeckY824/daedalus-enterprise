@@ -9,20 +9,20 @@
  * P-判定-01 任一角色放行，管理指定不限of）。服务端 assignSalesOwner 同口径拒，不信前端
  */
 import { 读线部门, 不参与名单 } from "./assign-eta";
-import { 按部门候选, 自动可接 } from "./assign-line";
+import { 按部门候选, 自动可接 } from "@/lib/biz-core/assign-line";
 import { 按方向挑, 指定方向话, 新建方向不符话, type 指定候选表 } from "./assign-direction-pick-core";
 export { 按方向挑, 指定方向话, 新建方向不符话, type 指定候选表 } from "./assign-direction-pick-core";
-import { 自动候选人们, type 线 } from "./lead-assign";
+import { 自动候选人们, type 线 } from "@/lib/biz-core/lead-assign";
 import { 按区域分配of, type 分配方向 } from "./customer-region";
 import { 客户在市场手里 } from "./market-transfer";
 import { 暂不分配项目of } from "./cust-auto-assign";
 import { 客户默认分配方向 } from "./assign-direction-db";
 import { 有规矩 } from "@/lib/house-rules";
-import { 规则开着 } from "./rules";
-import { 挡分配方式 } from "./dict";
+import { 规则开着 } from "@/lib/biz-core/rules";
+import { 挡分配方式 } from "@/lib/biz-core/dict";
 import { 管理指定不限of, type 组织 } from "@/lib/project-core/org-core";
-import { 客户显名 } from "./customer-title";
-import { 公海名打码 } from "./phone-mask";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 暂停可指定的人 } from "./leave-manual-assign";
 
 

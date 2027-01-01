@@ -7,12 +7,12 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 回避豁免 } from "@/lib/project/pool-owner";
+import { 回避豁免 } from "@/lib/biz-core/pool-owner";
 import { 原负责人回避 } from "@/lib/project-core/pool-owner";
-import { 创建人算市场成员 } from "./creator-market";
-import { 权限组织 } from "./org";
-import type { 谁 } from "./permissions";
-import { 回避期起点, 客户收回事件们, 有收回痕SQL, 项目层回避, 项目收回事件们, 读冷却设置 } from "./return-cooldown-db";
+import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
+import { 权限组织 } from "@/lib/biz-core/org";
+import type { 谁 } from "@/lib/biz-core/permissions";
+import { 回避期起点, 客户收回事件们, 有收回痕SQL, 项目层回避, 项目收回事件们, 读冷却设置 } from "@/lib/biz-core/return-cooldown-db";
 
 export const 冷却内容不显示 = "客户或项目已退回公海或被收回，冷却期内不显示内容";
 

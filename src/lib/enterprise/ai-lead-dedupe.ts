@@ -19,7 +19,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我, 看全部 } from "@/lib/team-scope";
 import { parseScheduleDate, calendarDay } from "@/lib/schedule-date";
 import { recordAudit } from "@/lib/audit";
-import { 查重提示 } from "./contact-format";
+import { 查重提示 } from "@/lib/biz-core/contact-format";
 import { 全公司查号, 撞号结论, 首条撞的, 回收站撞没撞 } from "./contact-dedupe";
 import { notify } from "./notify";
 import { 同号再次录入, 我刚领取新建, type 录入信息 } from "./same-number-collab";
@@ -31,11 +31,11 @@ import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "
 // 认备注里的号码是纯函数，11-17 搬到 remark-numbers.ts（新线索卡的必填在浏览器里也要用）；这里照旧导出
 export { 认出备注里的号码, type 认出的号 } from "./remark-numbers";
 import type { 认出的号 } from "./remark-numbers";
-import { 全称或显名 } from "./customer-title";
+import { 全称或显名 } from "@/lib/biz-core/customer-title";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "./org";
-import { 能领公海 } from "./permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能领公海 } from "@/lib/biz-core/permissions";
 import { 公海提示按能领 } from "./pool-say";
 import { 后售客户们 } from "@/lib/project-core/after-sale";
 import { 撞上客户, 负责人一行, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";

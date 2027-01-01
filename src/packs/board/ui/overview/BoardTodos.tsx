@@ -17,7 +17,7 @@ import BusinessDatePicker from "@/components/BusinessDatePicker";
 import { 记项目沟通Action, 读项目客户上一条, 项目沟通须知 } from "@/app/(app)/projects/actions";
 import { 现看到的版, 存后换版 } from "@/lib/project-core/next-step-ver"; import { 原约提示 } from "@/components/OldAppointment";
 import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
-import { 超时短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 超时短沟通话of } from "@/lib/biz-core/tri-state-quota";
 import { 提醒超时未计入 } from "@/components/NotCountedTag";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
@@ -42,7 +42,7 @@ import {
   看板列们, 看板列叫法, 看板列的卡, 逾天数,
   type 待办卡, type 待办布局, type 复盘待办, type 复盘待办行, type 复盘看板,
 } from "@/packs/board/lib/board-todos";
-import { 企业级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
+import { 企业级别, 企业级别说明 } from "@/lib/biz-core/customer-v2";
 import { useListKeep } from "@/lib/list-keep";
 import { 超时回收被接管话, type 回收提醒 } from "@/lib/project/review-extras";
 import { 项目页回收筛 } from "@/lib/project/home-cards";

@@ -26,7 +26,7 @@ import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 卡片刚记的能撤, 飞书撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 清暂存, 暂存根 } from "@/packs/feishu/lib/feishu-attach";
 import { 未计入判, 没读出未计入话, 现状算有效, 重算未计入话 } from "@/packs/feishu/lib/feishu-short-raw";
-import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { 记原有 } from "@/packs/feishu/lib/feishu-late-resched";
 
 const prisma = 包库("飞书");

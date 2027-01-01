@@ -9,7 +9,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 清能力缓存 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 销售初判, 市场复核, 总管理终判 } from "@/lib/project/lead-verify";
 import { 步叫法 } from "@/lib/project-core/lead-verify-words";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";

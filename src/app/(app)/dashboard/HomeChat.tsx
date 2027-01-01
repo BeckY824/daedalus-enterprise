@@ -36,7 +36,7 @@ import type { 接收状态 as 接收状态型 } from "@/lib/enterprise/receive-c
 import type { 回收暂停提示 } from "@/lib/enterprise/recycle-cap";
 import type { 轮到 } from "@/lib/enterprise/assign-eta";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
-import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
+import type { 待分配数 } from "@/lib/biz-core/await-assign-core";
 import { 新线索来源, 新线索要下一步, 新线索企业, 新线索取数, type 新线索企业格 } from "@/components/new-lead-context";
 import HomeCards from "./HomeCards";
 import HomeDots from "./HomeDots";

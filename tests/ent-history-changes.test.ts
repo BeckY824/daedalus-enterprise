@@ -33,14 +33,14 @@ vi.mock("@/lib/prisma", async () => {
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 登录.user, getCurrentUser: async () => 登录.user }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 读客户历史, 读项目历史, 读项目历史们 } from "@/app/(app)/customers/[id]/history-actions";
 import { 历史变更摘要, 客户页可看项目, 状态记不记 } from "@/app/(app)/customers/[id]/history-data";
-import type { 历史行, 历史游标 } from "@/app/(app)/customers/[id]/history-types";
+import type { 历史行, 历史游标 } from "@/lib/biz-core/history-types";
 
 const 销售A = "hist_a", 销售B = "hist_b", 老板 = "hist_boss", 教练 = "hist_coach", 总管 = "hist_dir";
 let 甲: string, A的项目: string, B的项目: string, 丙: string, 丙的项目: string, 丁: string;

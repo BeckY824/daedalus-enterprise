@@ -1,8 +1,8 @@
 /**
  * 市场成员指定分配按方向挑人（P-转-26，11-18）的纯函数部分：界面（转让框）和服务端（assign-direction-pick.ts）共用，不碰库
  */
-import { 两条线 } from "./assign-line";
-import type { 线 } from "./lead-assign";
+import { 两条线 } from "@/lib/biz-core/assign-line";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 
 /** 每条线指定分配能挑的人（已叠参与状态正常） */
 export type 指定候选表 = Record<线, string[]>;

@@ -1,10 +1,10 @@
 /** 项目列表行上 T-1760 加的几样：联系电话、批量退回 / 转让的可做标记（从 list.ts 拆出，只在服务端用） */
 import { 分段查 } from "@/lib/sql-chunk";
 import { defaultClient } from "@/lib/prisma";
-import { 号码脱敏器按客户, 公海脱敏 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏 } from "@/lib/biz-core/phone-mask";
 import { 客户电话, 主联系人号码选 } from "@/lib/enterprise/primary-contact-phone";
-import { 能放回公海, 能转让项目 } from "@/lib/enterprise/permissions";
-import { 批量转让能用 } from "@/lib/enterprise/paid-assign";
+import { 能放回公海, 能转让项目 } from "@/lib/biz-core/permissions";
+import { 批量转让能用 } from "@/lib/biz-core/paid-assign";
 import type { 项目行 } from "./board";
 
 type 带号的行 = { id: string; customerId: string; pooledAt: Date | null; customer: { pool: unknown } };

@@ -19,10 +19,10 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键, 权限组织 } from "@/lib/biz-core/org";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 比例写 } from "@/lib/team-scope";
 import { 改按人提成比例, 改提成比例, 存提成分配, 更正实际提成 as 更正动作 } from "@/packs/finance/ui/projects/commission-actions";

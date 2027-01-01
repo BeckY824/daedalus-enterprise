@@ -6,16 +6,16 @@
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读组织于 } from "./org";
+import { 读组织于 } from "@/lib/biz-core/org";
 import { notify } from "./notify";
-import { 视图中跳过 } from "./view-as";
-import { 在夜里 } from "./cn-workday";
-import { 系统管理员们 } from "./tri-state-people";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 在夜里 } from "@/lib/biz-core/cn-workday";
+import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 提醒分钟 } from "./share-confirm-core";
 import { 待指定上级 } from "./repeat-inquiry";
 import { 待补建栏链接 } from "./repeat-unbuilt";
-import { 未建条们, 改未建条, 未建键, 条件写未建, 待补建标 } from "./unbuilt-record";
+import { 未建条们, 改未建条, 未建键, 条件写未建, 待补建标 } from "@/lib/biz-core/unbuilt-record";
 
 type 一条 = { kind: "重复咨询待补建"; key: string; title: string; body: string; link: string };
 export type 待补建提醒明细 = { 提醒: number; 夜里留到早上: number };

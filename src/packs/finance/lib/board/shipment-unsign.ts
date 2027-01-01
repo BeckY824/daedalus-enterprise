@@ -3,10 +3,10 @@
  * 单子回已发货；这次签收改的物流状态退回，签收起算的应收日重算；节点不自动退，回执说现在在哪
  */
 import { 事务里读 } from "@/lib/pack-read";
-import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 已签收物流状态 } from "@/lib/enterprise/dict";
+import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
+import type { 组织 } from "@/lib/biz-core/org";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 已签收物流状态 } from "@/lib/biz-core/dict";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写, 财务板块写 } from "@/lib/team-scope";
 import { 本套位置 } from "@/lib/project-core/nodes";

@@ -2,7 +2,7 @@
 
 import { Tag, Tooltip } from "antd";
 import { 记未计入条, 内容摘要 } from "@/lib/not-counted-dialog";
-import { 无效原因话, 醒目无效话, 未计入of, type 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import { 无效原因话, 醒目无效话, 未计入of, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 
 /**
  * 有效沟通二期（P-沟通-16）：所有不算有效沟通的沟通（二期三条，也包括一期那几条：太短、占位词、只有链接、没有文字——

@@ -15,7 +15,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 即将逾期, 即将逾期紧筛 } from "@/lib/project/home-cards";
 import { 即将逾期粗筛 } from "@/lib/project-core/home-cards";
 import { 即将逾期的项目 } from "@/lib/project/home-cards-db";

@@ -16,11 +16,11 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部, 同事的客户, 只读话 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 不在了 } from "@/lib/not-there";
-import { 关联对, 关联说明上限 } from "@/lib/enterprise/customer-v2";
+import { 关联对, 关联说明上限 } from "@/lib/biz-core/customer-v2";
 import { 改客户挡 } from "@/lib/enterprise/follow-perm";
-import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 客户显名, 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 

@@ -23,7 +23,7 @@ vi.mock("@/lib/auth", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 是历史创建人账号, 非历史创建人账号, 无负责人占位邮箱 } from "@/lib/pool";
 import { saveUser } from "@/app/(app)/settings/actions";
 import { reactivateUser } from "@/app/(app)/settings/member-status-actions";

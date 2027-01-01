@@ -21,7 +21,7 @@ import { parseDateInput } from "../date-input";
 import { calendarDay } from "../schedule-date";
 import type { 字段名, 字段规格 } from "./fields";
 import { 规整外贸格, 认国家 } from "../customer-extra";
-import { 企业清微信 } from "../enterprise/contact-format";
+import { 企业清微信 } from "@/lib/biz-core/contact-format";
 import { 规整表头 } from "./fields"; import { 占位格, 占位原因, 占位WA格, 去占位, 同格真号, 整格占位 } from "./placeholder-cell";
 import { 渠道格全称, 渠道问题, type 停用排布 } from "./channel-cell";
 

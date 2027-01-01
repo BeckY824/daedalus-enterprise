@@ -5,7 +5,7 @@ import fs from "node:fs";
 const 态 = vi.hoisted(() => ({ me: null as null | { id: string; role: string; name: string }, 开: true, 装: true, 视图: false }));
 vi.mock("@/lib/auth", async (o) => ({ ...(await o<object>()), requireUser: async () => 态.me }));
 vi.mock("@/lib/packs-off", async (o) => ({ ...(await o<object>()), 包没装: () => !态.装 }));
-vi.mock("@/lib/enterprise/view-as", async (o) => ({ ...(await o<object>()), 正在切换视图: async () => 态.视图 }));
+vi.mock("@/lib/biz-core/view-as", async (o) => ({ ...(await o<object>()), 正在切换视图: async () => 态.视图 }));
 vi.mock("@/packs/coach/lib/playbook-gate", async (o) => ({ ...(await o<object>()), 打法开着: () => 态.开, 能写行业打法: async (人: { role: string }) => 人.role === "ADMIN" }));
 
 import { defaultClient as raw } from "@/lib/prisma";

@@ -17,14 +17,14 @@ import AddressInput from "@/components/AddressInput";
 import { 币种选项 } from "@/lib/currency";
 import AmountInput from "@/components/AmountInput";
 import { dayjs } from "@/lib/utils";
-import { 企业客户级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
-import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/enterprise/dict-kinds";
-import { 必填叫法, 去掉宽的, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
+import { 企业客户级别, 企业级别说明 } from "@/lib/biz-core/customer-v2";
+import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/biz-core/dict-kinds";
+import { 必填叫法, 去掉宽的, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/biz-core/required";
 import { 清掉约话 } from "@/components/OldAppointment";
 import { 财务等待话 } from "@/lib/project-core/wait-words";
 import { 项目名上限 } from "@/lib/project-core/wizard";
 import { 成交需求上限 } from "@/lib/project/profile-rules";
-import { 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, 已备货的备货状态 } from "@/lib/project/proj-fields";
+import { 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, 已备货的备货状态 } from "@/lib/biz-core/proj-fields";
 import { 合同状态们, 生效的合同状态 } from "@/lib/project-core/proj-fields";
 import type { 钱格值 } from "@/lib/project-core/inline-edit";
 import {

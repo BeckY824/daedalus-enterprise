@@ -1,7 +1,7 @@
 "use client";
 /** 业务线下拉的「别线置灰」要的锁（1212A-70）：取一次、整页共用；没取到 / 失败 = null（不灰，服务端照拦） */
 import { useEffect, useState } from "react";
-import { 线锁说明 } from "@/lib/enterprise/assign-line";
+import { 线锁说明 } from "@/lib/biz-core/assign-line";
 import { 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
 import { useAutoAssignOff } from "@/lib/auto-assign-client";
 import { 取我的线锁 } from "@/app/(app)/customers/form-data-action";

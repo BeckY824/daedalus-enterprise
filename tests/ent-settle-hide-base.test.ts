@@ -18,14 +18,14 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 填结算, 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 存项目底价, 改按人提成比例, 读底价提示, 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 结算格of } from "@/packs/finance/lib/settle-card";
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 没固定原因, 隐底价不能写底价话, 填数对不上话, 确认数对不上话 } from "@/lib/project-core/settle-words";
 import { 读快照 } from "@/lib/enterprise/merge-request";
 

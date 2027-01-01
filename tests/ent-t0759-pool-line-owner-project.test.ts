@@ -35,7 +35,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 项目页去向, 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
@@ -56,7 +56,7 @@ import { 历史入口摘要, 给明细的项目 } from "@/app/(app)/customers/[i
 import { 列表最近一句们, 客户页沟通两样, 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import { 项目合并单们 } from "@/app/(app)/customers/merge-actions";
-import { 项目单 } from "@/lib/enterprise/project-merge-guard";
+import { 项目单 } from "@/lib/biz-core/project-merge-guard";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";

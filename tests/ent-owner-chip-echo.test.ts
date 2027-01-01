@@ -7,8 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 填组织设置, 建组织, type 组织 } from "@/lib/project-core/org-core";
-import { 回显可见 } from "@/lib/enterprise/visibility";
-import { 有管理范围 } from "@/lib/enterprise/permissions";
+import { 回显可见 } from "@/lib/biz-core/visibility";
+import { 有管理范围 } from "@/lib/biz-core/permissions";
 import { 回显负责人 } from "@/lib/enterprise/customer-scope";
 
 type 行 = { id: string; role?: string; bizRole: string; managerId?: string | null; line?: string | null; dotted?: string | null; active?: boolean };

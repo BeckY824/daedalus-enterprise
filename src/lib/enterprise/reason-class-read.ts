@@ -5,7 +5,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 指纹 } from "./ai-judge";
-import type { 原因来源 } from "./reason-text";
+import type { 原因来源 } from "@/lib/biz-core/reason-text";
 
 export const 待归纳类 = "待归纳";
 

@@ -10,7 +10,7 @@ import { 搜客户, 取单条, 行拷平, type 入站动作, type 入站动作�
 import { 页上再总结, type 再总结结果 } from "@/packs/feishu/lib/feishu-resummary";
 import { 页上处理入站, 页上挑客户写入, 页上撤销, type 页撤结果 } from "@/packs/feishu/lib/feishu-page-flow";
 import { 页上认售后, 页上可建项目, type 页售后 } from "@/packs/feishu/lib/feishu-page-after-sale";
-import { 页上问联系人, 页上记进程, 刚记过一样的沟通, 刚记过一样的话, type 选联系人 } from "@/packs/feishu/lib/feishu-contact-pick"; import { 名字打过码, 按客户打过码 } from "@/lib/enterprise/name-mask";
+import { 页上问联系人, 页上记进程, 刚记过一样的沟通, 刚记过一样的话, type 选联系人 } from "@/packs/feishu/lib/feishu-contact-pick"; import { 名字打过码, 按客户打过码 } from "@/lib/biz-core/name-mask";
 import { 包没装 } from "@/lib/packs-off";
 
 export async function 处理飞书入站(id: string, 动作: 入站动作): Promise<入站动作结果> {

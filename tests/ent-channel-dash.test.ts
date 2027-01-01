@@ -20,7 +20,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 读看板底数, 读公海底数 } from "@/packs/channels/lib/channel-dash-db";

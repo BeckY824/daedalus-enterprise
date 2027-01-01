@@ -70,7 +70,7 @@ export type ToolContext = {
  * 不走 cookie 的入口（MCP 令牌）传 userId；隔级才看得到的客户范围按当前请求的身份算（MCP 路由已用 以谁的身份 包住）。
  */
 export async function 带号码出口<B extends Omit<ToolContext, "号" | "按客户">>(基础: B, userId?: string): Promise<B & Pick<ToolContext, "号" | "按客户">> {
-  const { 号码脱敏器按客户全集 } = await import("@/lib/enterprise/phone-mask");
+  const { 号码脱敏器按客户全集 } = await import("@/lib/biz-core/phone-mask");
   const 按 = await 号码脱敏器按客户全集(userId);
   return { ...基础, 号: 按(null), 按客户: 按 };
 }

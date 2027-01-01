@@ -9,7 +9,7 @@
  *   - 无效：老板、主管能标；标了领不了、分不了；只有老板能恢复；都留审计
  *   - 筛排：属性 → 关键词 → 快捷 → 排序；按钮上的数不受快捷本身影响
  */
-import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -22,7 +22,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";

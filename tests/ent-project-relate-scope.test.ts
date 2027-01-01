@@ -28,8 +28,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 团队版字典 } from "@/lib/project-core/stage-dict";
 import { 加关联客户, 改客户身份, 解除关联客户, 加关联联系人, 项目关联们, 客户参与的项目, 看不到的客户, 看不到的联系人 } from "@/lib/project/relate";
 

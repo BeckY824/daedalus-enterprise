@@ -6,7 +6,7 @@ import { 订单展示金额含来源, 订单金额列of } from "@/lib/project/or
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 方案敲定老单 } from "@/packs/finance/lib/board/order-age-db";
 import { 底价情况, 免参考底价 } from "@/packs/finance/lib/board/price-relief";
-import { type 财务必填数据 } from "@/lib/project/finance-board/required-slots";
+import { type 财务必填数据 } from "@/lib/biz-core/required-slots";
 import { 外贸项目 } from "@/lib/project/foreign-line";
 
 export type 免查读库 = Pick<包库型<"财务">, "entProjectFinance" | "entPaymentStage" | "project" | "entProjectContract" | "entShipment" | "projectNodeLog" | "setting" | "entMember" | "entDictItem">;

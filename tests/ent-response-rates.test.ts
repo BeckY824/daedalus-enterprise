@@ -8,10 +8,10 @@ import { resetDb } from "./reset";
 import { 按人三率, 带三率 } from "@/lib/enterprise/response-rates";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 import { 设停表开关, 存停表设置 } from "@/lib/enterprise/stop-clock-settings";
-import { 设公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
+import { 设公司自定日, 设免打扰 } from "@/lib/biz-core/cn-workday";
 
 const 天 = 86_400_000;
 /** 北京时间周一 00:00（纪元第 0 天是周四，+4 天是周一） */

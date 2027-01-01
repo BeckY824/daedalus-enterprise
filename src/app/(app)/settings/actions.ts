@@ -11,13 +11,13 @@ import { 停用成员录音 } from "@/lib/enterprise/recording/rec-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 设置口 } from "@/packs/settings-server";
-import { 读组织, 权限组织, 是系统管理员of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 拆角色, 合角色 } from "@/lib/enterprise/org";
+import { 读组织, 权限组织, 是系统管理员of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 拆角色, 合角色 } from "@/lib/biz-core/org";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/role-policy";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 停用记离职, 恢复开段 } from "@/lib/enterprise/tenure-db";
 
 
-import { 规则开着 } from "@/lib/enterprise/rules";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
 import { 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 停用作废转让, 旧转让作废通知, 停用待交接通知 } from "@/lib/enterprise/offboard-void";
@@ -48,7 +48,7 @@ import { 是历史创建人账号, 历史创建人话 } from "@/lib/pool";
 import { 判断可用 } from "@/lib/jev/client";
 import { 自动判断开着, 设自动判断 } from "@/lib/jev/settings";
 import { 客户背调开着, 设客户背调 } from "@/lib/research/ent-switch";
-import { 视图外部拒, 正在切换视图, 视图只读错误 } from "@/lib/enterprise/view-as";
+import { 视图外部拒, 正在切换视图, 视图只读错误 } from "@/lib/biz-core/view-as";
 import { AI页签名 } from "@/lib/ai-tab-name";
 
 /** 密码最短长度。界面上有校验，但接口直调能绕开，空密码会让任何人登进来 */

@@ -8,7 +8,7 @@ import { DownOutlined, UpOutlined } from "@/components/icons";
 import { useContext, useState } from "react";
 import { 摘要中 } from "./HomeSummary";
 import { SchemeAct, SchemeChip } from "@/components/SchemeC";
-import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
+import type { 待分配数 } from "@/lib/biz-core/await-assign-core";
 import { 待办话们, 要汇总 } from "./home-todo-text";
 import AwaitAssignTodo from "../leads/AwaitAssignTodo";
 import { CoachTopicTodo } from "@/packs/coach-todo-card";

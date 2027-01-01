@@ -20,14 +20,14 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能进设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能进设置 } from "@/lib/biz-core/permissions";
 import { 新功能开着, 授权允许 } from "@/lib/capability";
 import { 能力表, 能力层级, type 能力key } from "@/lib/capability-data";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 包名们, 预览, 高危等级, 指纹of, type 包名, type 场景包预览, type 预览条 } from "@/lib/enterprise/scene-packs";
 import { 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
-import type { 规则名 } from "@/lib/enterprise/rules-table";
+import type { 规则名 } from "@/lib/biz-core/rules-table";
 import type { 规则改动 } from "@/lib/project-core/org-rules";
 import {
   读现状值, 记当前包, 轻量不可用原因, 读当前包, 读撤回快照, 写撤回快照, 条件写撤回快照, 条件清撤回快照, 新快照id, 清撤回快照并还原当前包, type 撤回项, type 撤回快照,

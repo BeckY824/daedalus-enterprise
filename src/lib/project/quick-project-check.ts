@@ -2,16 +2,16 @@
 import { 新建时不在公海 } from "@/lib/project-core/pool-cond";
 import { 可记沟通项目们, 能往项目记沟通 } from "@/lib/project/follow-needs-project";
 import { 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project-core/follow-needs-project-text";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 建给自己的分配方式 } from "@/lib/project/self-assign-mode";
-import { 系统分配方式 } from "@/lib/project/proj-fields";
-import { 我能用的分配方式 } from "@/lib/enterprise/dict";
+import { 建给自己的分配方式 } from "@/lib/biz-core/self-assign-mode";
+import { 系统分配方式 } from "@/lib/biz-core/proj-fields";
+import { 我能用的分配方式 } from "@/lib/biz-core/dict";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 同事的客户, 教练可建项目 } from "@/lib/team-scope";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只看的人, 能给客户建项目 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只看的人, 能给客户建项目 } from "@/lib/biz-core/permissions";
 import { 要待确认 } from "@/lib/enterprise/share-confirm";
 import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
 

@@ -28,7 +28,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 复盘待办of, 复盘看板of } from "@/packs/board/lib/board-todos-db";
 import { 读项目列表, 读名单项目, 列表里的项目 } from "@/lib/project/list";
 import { 字典of } from "@/lib/project-core/stage-dict";

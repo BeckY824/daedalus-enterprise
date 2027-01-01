@@ -8,7 +8,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 分配方式叫法 } from "@/lib/enterprise/dict";
+import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 看全部 } from "@/lib/team-scope";
 import { 第一个节点, 新项目第一个节点 } from "@/lib/project-core/nodes";
 import { 批量改项目节点 } from "./node-write";

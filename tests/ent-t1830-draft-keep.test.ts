@@ -7,7 +7,7 @@ vi.mock("@/lib/capability", async (orig) => ({ ...(await orig<typeof import("@/l
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), getCurrentUser: async () => ({ id: "u_keep", 视图由: 境.视图由 }) }));
 vi.mock("@/lib/business", async (orig) => ({ ...(await orig<typeof import("@/lib/business")>()), getBusiness: async () => ({ projectMode: true }) }));
 vi.mock("@/lib/house-rules", async (orig) => ({ ...(await orig<typeof import("@/lib/house-rules")>()), 有规矩: () => true }));
-vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/view-as")>()), 视图拒绝响应: async () => null }));
+vi.mock("@/lib/biz-core/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/biz-core/view-as")>()), 视图拒绝响应: async () => null }));
 const 建议 = () => ({ id: "project_profile-f1", kind: "project_profile", projectId: "p1", followUpId: "f1", 条们: [{ 键: "k", 新: "甲", 勾: true }] });
 vi.mock("@/lib/project/follow-autofill", () => ({ 沟通后补画像: async () => ({ 卡: 建议() }) }));
 

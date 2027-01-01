@@ -17,21 +17,21 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
-import { 算三态, 加天, 差天, 被挡提醒间隔, 暂缓回收上限次数, type 三态结果 } from "./tri-state";
-import { 留痕方式, 暂缓回收, 让同事结束项目, 暂缓回收次数, 判沟通无意义, 无意义不能存话, 无效沟通原因of, 无效原因话 } from "./tri-state-quota";
+import { 算三态, 加天, 差天, 被挡提醒间隔, 暂缓回收上限次数, type 三态结果 } from "@/lib/biz-core/tri-state";
+import { 留痕方式, 暂缓回收, 让同事结束项目, 暂缓回收次数, 判沟通无意义, 无意义不能存话, 无效沟通原因of, 无效原因话 } from "@/lib/biz-core/tri-state-quota";
 import { 收三态客户, 写钟, 三态开着, 存归零, 读占位词, type 三态客户 } from "./tri-state-db";
-import { 读组织 } from "./org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { recordAudit } from "@/lib/audit";
 import { 清历史隐藏标记 } from "./history-hide";
 import { 记重复标记, 内容是复制上一条 } from "./meaningless-dup";
 import { 不是同号留痕 } from "@/lib/project-core/same-number-mark";
-import { 定沟通方式, 定发起主体 } from "./dict";
-import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "./permissions";
+import { 定沟通方式, 定发起主体 } from "@/lib/biz-core/dict";
+import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "@/lib/biz-core/permissions";
 import { notify } from "./notify";
 import { 按能开发, 没负责人找 } from "./notice-open";
 import { 系统写沟通挂哪个项目 } from "@/lib/project-core/follow-needs-project";
 import { 记沟通编号 } from "@/lib/project-core/followup-meta";
-import { 通知里的客户名 } from "./notice-mask";
+import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
 
 export type 三态动作结果 = { ok: true; 剩次数?: number; 剩天数?: number; 通知了?: number } | { ok: false; error: string };
 

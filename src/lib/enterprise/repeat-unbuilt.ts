@@ -16,7 +16,7 @@
  * 不补建：原因必填，标「已关闭」，通知市场同事。客户中途进了公海：进公海那一刻自动关（unbuilt-record.ts 待补建进公海关）；点的时候才发现在公海也就地关。
  * 并发：两个人同时点同一条，事务里重读这一条、还是「待补建」才往下写（SQLite 写事务独占，后进来的读到已处理），只成一次，后到的回「已被处理」。
  */
-import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { 当前时段 } from "./assign-slot";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
@@ -33,14 +33,14 @@ import { 持有上限起点 } from "@/lib/project/db";
 import { 写前核上限, 整批或不做 } from "@/lib/project-core/db";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "./org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 是系统管理员of, 管理员类别们of, type 组织 } from "@/lib/project-core/org-core";
-import { 能分配线索, 不能当负责人话, 只读角色, 只读话of, 能看项目, 权限项目选, 带已加入 } from "./permissions";
+import { 能分配线索, 不能当负责人话, 只读角色, 只读话of, 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 市场进不了详情的 } from "./market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
-import { 分配方式叫法 } from "./dict";
+import { 分配方式叫法 } from "@/lib/biz-core/dict";
 import { 可指定的人, 手动指定问题, 指定满额问题 } from "./assign-eta";
-import { 企划线索计数key, 计不计数, 月份 } from "./lead-assign";
+import { 企划线索计数key, 计不计数, 月份 } from "@/lib/biz-core/lead-assign";
 import { 写流转线 } from "./flow-line";
 import { 算市场建给销售, 市场分配进线索验证 } from "./market-assign-node";
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
@@ -50,8 +50,8 @@ import { notify } from "./notify"; import { 补建后提醒补号 } from "./repe
 import { 交接中的客户 } from "./handover-db";
 import { 查重领取建线索项目, 查重领取记沟通, 落对接人, 查重领取作废 } from "./dedupe-claim";
 import { 负责人接不了原因, 待指定上级, 待指定线, 负责人到上限为什么, 出口C的线, 出口C项目名, 序号撞了 } from "./repeat-inquiry";
-import { 认渠道值, 新数据渠道不行 } from "./channel-main"; import { 名字打码器 } from "./name-mask";
-import { 未建条们, 改未建条, 未建键, 拆未建键, 进公海关原因, 条件写未建, 待补建标, type 未建线索记录, type 未建状态 } from "./unbuilt-record";
+import { 认渠道值, 新数据渠道不行 } from "./channel-main"; import { 名字打码器 } from "@/lib/biz-core/name-mask";
+import { 未建条们, 改未建条, 未建键, 拆未建键, 进公海关原因, 条件写未建, 待补建标, type 未建线索记录, type 未建状态 } from "@/lib/biz-core/unbuilt-record";
 
 /** 这一栏在页面上的锚点：出口 C 没建的那条通知点进来就落在这一栏 */
 export const 待补建栏id = "repeat-unbuilt";

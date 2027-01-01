@@ -5,7 +5,7 @@
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch";
 import { 对象的线 } from "@/lib/enterprise/owner-same-line-core";

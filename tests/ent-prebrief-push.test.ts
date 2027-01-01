@@ -18,8 +18,8 @@ vi.mock("@/app/(app)/projects/[id]/load", async (o) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 注入授权读取 } from "@/lib/capability";
 import { 钟上见面提醒 } from "@/lib/enterprise/prebrief-push";

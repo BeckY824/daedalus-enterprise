@@ -16,7 +16,7 @@ import { 带走说法 } from "@/lib/carry-over";
 import { useTransferConfirm } from "../useTransferConfirm";
 import Shortcut, { useModifierKey } from "@/components/Shortcut";
 import { 释义下拉 } from "@/components/DictNote";
-import { 不填项, 去不填 } from "@/lib/enterprise/dict-kinds";
+import { 不填项, 去不填 } from "@/lib/biz-core/dict-kinds";
 import { useFormDraft } from "@/components/FormDraft";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 真回车 } from "@/lib/enter-key";

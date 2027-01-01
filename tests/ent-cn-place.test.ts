@@ -4,10 +4,10 @@
  * 港澳台地名 认香港 / 澳门 / 台湾和它们的市、区；客户区域按它判非大陆
  */
 import { describe, it, expect } from "vitest";
-import { 像国内地名, 港澳台地名, 国内名单 } from "@/lib/enterprise/cn-place";
+import { 像国内地名, 港澳台地名, 国内名单 } from "@/lib/biz-core/cn-place";
 import { 城市表 } from "@/lib/enterprise/phone-region-data";
 import { 客户区域of, 区域线of } from "@/lib/enterprise/customer-region";
-import { 建议业务线 } from "@/lib/enterprise/assign-line";
+import { 建议业务线 } from "@/lib/biz-core/assign-line";
 import { 线索卡地址 } from "@/lib/agent/proposals";
 
 describe("像国内地名", () => {

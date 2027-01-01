@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 请求内记住, 跨请求记住 } from "@/lib/request-memo";
-import { 市场部门key, 市场成员key, 市场成员们, 规整市场部门 } from "./market";
+import { 市场部门key, 市场成员key, 市场成员们, 规整市场部门 } from "@/lib/biz-core/market";
 import type { 组织 } from "@/lib/project-core/org-core";
 
 async function 设的(key: string): Promise<string[] | null> {

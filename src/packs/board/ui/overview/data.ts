@@ -3,10 +3,10 @@ import { 按维汇总, 合同签约额 } from "@/lib/review/metrics";
 import { 签约归属人 } from "@/lib/contract-owner";
 import { 空显 } from "@/lib/empty-value";
 import { 成员选项, dayjs } from "@/lib/utils";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 带币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
 import type { 币种合计 } from "@/lib/currency";
-import { 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
+import { 渠道不进分组统计 } from "@/lib/biz-core/channel-main-core";
 
 /**
  * 「数据」页那两个回看视图（本月 / 本年）的数据。
@@ -20,7 +20,7 @@ export type Bucket = { label: string; amount: number; count: number };
 export type Agg = { id: string; name: string; amount: number; count: number };
 // 明细行和「按人点进去」放在不引库的那份里：数据页的正文（ReportsView）是客户端组件，要用它挑明细（T-030）
 import type { 明细行 } from "@/packs/board/ui/overview/drill";
-import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
+import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
 
 export { 按人明细, type 明细行 } from "@/packs/board/ui/overview/drill";
 

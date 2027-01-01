@@ -10,14 +10,14 @@ import { getBusiness } from "@/lib/business";
 import { 读看板一列, 每列条数 } from "@/lib/project/list";
 import type { 项目行 } from "@/lib/project/board";
 import { 看板口 } from "@/packs/board-steps";
-import type { 三态标 } from "@/lib/enterprise/tri-state-label";
+import type { 三态标 } from "@/lib/biz-core/tri-state-label";
 import { 电话筛选失效, 筛选变了话 } from "@/lib/enterprise/stale-phone-filter";
 import { 客户页看板条件, type 客户页看板地址 } from "./board-query";
 import { 在看子集 } from "./query";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
-import { 可选项 } from "@/lib/enterprise/dict";
+import { 可选项 } from "@/lib/biz-core/dict";
 import { 补停用字, type 停用筛选 } from "@/lib/enterprise/old-options";
 import { 看得到的状态类型 } from "@/lib/scope-sql";
 

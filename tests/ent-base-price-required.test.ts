@@ -22,8 +22,8 @@ import { 填底价后推进 } from "@/lib/project/auto-advance";
 import { 存项目底价 } from "@/packs/finance/ui/projects/commission-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 as 开关规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 as 开关规则 } from "@/lib/biz-core/rules";
 
 type 人 = { id: string; name: string; role: string };
 let 乙: 人, 上级: 人;

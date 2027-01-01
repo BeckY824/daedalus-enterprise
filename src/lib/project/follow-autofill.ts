@@ -5,7 +5,7 @@
  * 不看「写入前确认」（那是粘贴聊天入口的开关）。
  */
 import { prisma } from "@/lib/prisma";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 做项目卡, type 项目卡撤销, type 画像回执项 } from "@/lib/agent/apply-project";
 import { 自动填入开着, 自动推进开着 } from "@/lib/agent/paste-autofill";
 import type { 项目卡 } from "@/lib/agent/project-proposals";

@@ -2,8 +2,8 @@
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "../../reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 清能力缓存 } from "@/lib/capability-store";
 
 export async function 造长世界() {

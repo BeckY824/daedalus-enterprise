@@ -13,12 +13,12 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/aut
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键, 读组织 } from "@/lib/enterprise/org";
-import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键, 读组织 } from "@/lib/biz-core/org";
+import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 建合同 } from "@/lib/project/contracts-db";
 import { 页面财务等待, 拦的话与提醒 } from "@/packs/finance/lib/finance-required-db";
@@ -38,7 +38,7 @@ import { 提醒补底价 } from "@/packs/finance/lib/commission-db";
 import { 进方案敲定问财务 } from "@/packs/finance/lib/board/price-ask";
 import { 附同意 } from "@/packs/finance/lib/board/price-db";
 import { 设低价办法 } from "@/packs/finance/lib/board/settings";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 外: 人, 生产: 人, 项目id: string;
@@ -208,7 +208,7 @@ describe("夜扫", () => {
 const 来源 = /(财务名单们|财务收件人们|在职财务们|可标已开票的人)\(|指定人们\("财务"/;
 const 过筛 = /打得开的\(|能看的财务\(|财务收件(于)?\(/;
 const 不用筛: readonly (readonly [string, string])[] = [
-  ["lib/enterprise/permissions.ts", "是可标已开票的人(org, me.id)"], // 判这个人能不能办，不是收件
+  ["lib/biz-core/permissions.ts", "是可标已开票的人(org, me.id)"], // 判这个人能不能办，不是收件
   ["packs/finance/lib/invoiced.ts", "可标已开票的人(org).includes(me.id)"], // 同上
   ["packs/finance/lib/board/shipment-db.ts", '!指定人们("财务", org).includes(me.id)'], // 同上
   ["packs/finance/lib/board/remind-live.ts", '!指定人们("财务", org).includes(me.id)'], // 同上；单子下面逐单再过 能看的财务

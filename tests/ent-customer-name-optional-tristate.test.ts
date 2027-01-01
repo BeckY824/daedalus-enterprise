@@ -13,10 +13,10 @@ import { resetDb } from "./reset";
 import { 继续持有, 让同事结束项目动作 } from "@/lib/enterprise/tri-state-hold";
 import { 三态夜扫, 收三态客户 } from "@/lib/enterprise/tri-state-db";
 import { 已回公海通知, 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天 } from "@/lib/biz-core/tri-state";
 
 const 起 = "2026-11-01";
 const 第 = (n: number) => new Date(`${加天(起, n)}T10:00:00+08:00`);

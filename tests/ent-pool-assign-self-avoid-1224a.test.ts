@@ -11,13 +11,13 @@ vi.mock("@/lib/contract-owner", async (原) => ({ ...(await 原<object>()), 钉�
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
-import { 原负责人挡着 } from "@/lib/project/pool-owner";
+import { 原负责人挡着 } from "@/lib/biz-core/pool-owner";
 import { 领不回几句 } from "@/lib/project-core/pool-rules";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

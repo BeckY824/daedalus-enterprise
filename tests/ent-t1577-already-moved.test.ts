@@ -15,7 +15,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 已经转走话 } from "@/lib/enterprise/already-moved";
-import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 补内贸线 } from "./helpers/seed-line";
 
 const 拦话 = "只能转出自己的或直属下属的客户；别的找系统管理员转";

@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getFxRate, memoryFxCache, type FxDeps } from "@/lib/fx";
-import { 节假日表, 下一天, 前一天, 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 节假日表, 下一天, 前一天, 设公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 const 星期 = (d: string): number => new Date(`${d}T00:00:00Z`).getUTCDay();

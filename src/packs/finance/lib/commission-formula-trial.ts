@@ -3,8 +3,8 @@
  */
 import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 视图外部拒 } from "@/lib/biz-core/view-as";
 import { 看全部 } from "@/lib/team-scope";
 import { 待固定的项目 } from "@/packs/finance/lib/commission-autofix";
 import { 两位 } from "@/packs/finance/lib/commission";

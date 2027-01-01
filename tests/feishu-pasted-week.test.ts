@@ -7,7 +7,7 @@ vi.mock("@/lib/agent/run", async (原) => ({
   runAgent: async (x: { question: string; 原话: string }) => { 问过.push(x); return { text: "", records: [], customers: [], proposals: [], steps: 0 }; },
 }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => ({ id: "u1", name: "乙" }) }));
-vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
+vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
 vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => null }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));

@@ -6,10 +6,10 @@ import { 存附件, 删附件 } from "@/lib/attachments";
 import { 附件上限字节, 超限说明, 规整文件名, 读大小, 是图片 } from "@/lib/attachment-rules";
 import { 读体 } from "@/lib/attachment-body";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { getBusiness } from "@/lib/business";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 没设业务角色, 只读角色, 只看的人, 只看换话 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能管公海, 没设业务角色, 只读角色, 只看的人, 只看换话 } from "@/lib/biz-core/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 能管项目 } from "@/lib/project/db";
 

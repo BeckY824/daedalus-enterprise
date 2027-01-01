@@ -5,7 +5,7 @@
 import { 分段查 } from "@/lib/sql-chunk";
 import { prisma } from "@/lib/prisma";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 丢单话, 不能发起话, 先撤结算话 } from "@/lib/project-core/contract-words";
 import { 合同口 } from "@/packs/contract-steps";

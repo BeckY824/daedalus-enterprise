@@ -9,7 +9,7 @@
 import { 置顶 } from "@/lib/enterprise/recent-pick";
 import { AutoComplete, Input } from "antd";
 import { 地址国家选项, 地址国家过滤, 国内摆法 } from "@/components/AddressInput";
-import { 国内叫法, 地址叫法, 地址每格上限, type 客户地址 } from "@/lib/enterprise/customer-v2";
+import { 国内叫法, 地址叫法, 地址每格上限, type 客户地址 } from "@/lib/biz-core/customer-v2";
 
 export type 向导客户地址 = Pick<客户地址, "addrCountry" | "addrProvince" | "addrCity">;
 

@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "stub-actions", setup(b) {
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{App}from'antd';import C from'@/app/(app)/settings/EntDictSection';
-    import{字典种类们,字典定义}from'@/lib/enterprise/dict-kinds';
+    import{字典种类们,字典定义}from'@/lib/biz-core/dict-kinds';
     window.__opts=Object.fromEntries(字典种类们.map(k=>[k,字典定义[k].默认.map((name,i)=>({id:'dict-'+k+'-'+i,name,active:true,用的人:0}))]));
     const root=createRoot(document.getElementById('root'));
     window.__rerender=()=>root.render(<App><div style={{maxWidth:640,padding:16}}><C value={{各类:JSON.parse(JSON.stringify(window.__opts)),谁能用配置:{},挡:null}}/></div></App>);

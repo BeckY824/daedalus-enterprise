@@ -15,11 +15,11 @@ import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 不设配额key, 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 读未建线索, 未建键 } from "@/lib/enterprise/unbuilt-record";
+import { 不设配额key, 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 读未建线索, 未建键 } from "@/lib/biz-core/unbuilt-record";
 import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import { 补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
 

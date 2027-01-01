@@ -6,8 +6,8 @@
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
-import { 字段权限of } from "./field-perm";
-import { 号码脱敏器按客户, 兼教练放行号码, 藏全部号, 在公海的客户们 } from "./phone-mask";
+import { 字段权限of } from "@/lib/biz-core/field-perm";
+import { 号码脱敏器按客户, 兼教练放行号码, 藏全部号, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 
 type 图 = { tag: string | null; contactId: string | null; leadId: string | null; userId: string | null };
 

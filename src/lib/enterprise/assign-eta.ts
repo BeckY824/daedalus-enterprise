@@ -17,26 +17,26 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 能分配线索, 只看的人 } from "./permissions";
-import { 规则开着 } from "./rules";
+import { 能分配线索, 只看的人 } from "@/lib/biz-core/permissions";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { 记或发 } from "./digest-round";
 import type { 汇总种 } from "./digest-round";
 import {
   月份, 本月加额们, 生效配额, 前面几条, 计不计数, 自动候选人们, 认参与状态, 企划线索计数key, 自动分配不参与key, 不设配额key,
   起算时刻key, 认起算时刻, 起算补, 月初of月, 按行数已分, 参与状态of, 接手问题, 挂补位, 查满额,
   type 候选人, type 线, type 分配行, type 线索种类,
-} from "./lead-assign";
-import { 待用补位行, 放弃待补种类, 人工待补种类, 线对得上, type 补位行 } from "./invalid-makeup";
+} from "@/lib/biz-core/lead-assign";
+import { 待用补位行, 放弃待补种类, 人工待补种类, 线对得上, type 补位行 } from "@/lib/biz-core/invalid-makeup";
 import { 待补来源话 } from "./lead-giveup-core";
-import { 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 规整线部门, 线部门key, 线部门们, type 线部门 } from "./assign-line";
+import { 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 规整线部门, 线部门key, 线部门们, type 线部门 } from "@/lib/biz-core/assign-line";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 回收暂停们, 回收暂停问题 } from "./recycle-cap";
 import { 本人不接收名单, 读本人接收表, 认一人 } from "./receive-self";
 import { 读照记, 加照记, type 照记表 } from "./assign-skip";
 export { 挑并照记, 读照记, 写照记, 清照记日常, type 照记表 } from "./assign-skip"; // assign-actions 从这里取（守文件行数基线）
 import { 当前时段, 是非日常, type 分配时段 } from "./assign-slot";
-import { 自动分配能用 } from "./auto-assign-on";
-import { 每人限额能用 } from "./paid-assign";
+import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
+import { 每人限额能用 } from "@/lib/biz-core/paid-assign";
 export { 当前时段 }; // assign-actions 取此刻时段用（少一行 import，守文件行数基线）
 export type { 分配时段 };
 

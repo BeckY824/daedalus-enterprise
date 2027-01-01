@@ -17,7 +17,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 企业字典, 全部企业字典, 可选项, 加字典项, 改字典项, 字典定义, 字典种类们 } from "@/lib/enterprise/dict";
+import { 企业字典, 全部企业字典, 可选项, 加字典项, 改字典项, 字典定义, 字典种类们 } from "@/lib/biz-core/dict";
 import { 加企业选项, 改企业选项 } from "@/app/(app)/settings/ent-dict-actions";
 
 type 人 = { id: string; role: string };
@@ -113,7 +113,7 @@ describe("企业版选项字典", () => {
   });
 
   it("没有默认项的类已经有人加过项（走 补新默认）：坏记号读后回到 0，行数和 sort 不变，页面字典快路径同结果", async () => {
-    const { 页面字典 } = await import("@/lib/enterprise/dict");
+    const { 页面字典 } = await import("@/lib/biz-core/dict");
     expect((await 加字典项(老板, "channelStrategy", "甲")).ok).toBe(true);
     expect((await 加字典项(老板, "channelStrategy", "乙")).ok).toBe(true);
     const 键 = "entDict.defaultAdded.channelStrategy";
@@ -199,7 +199,7 @@ describe("加字典项：两笔交错（O5-S2 C6）", () => {
   });
 
   it("回收原因字典不许存「导入时没有负责人」（冷却名单靠它认导入入池）：加 / 改名 / 重新启用 / 选都拒，带别的字的照常", async () => {
-    const { 保留回收原因 } = await import("@/lib/enterprise/dict");
+    const { 保留回收原因 } = await import("@/lib/biz-core/dict");
     expect(await 加字典项(老板, "recycle", ` ${保留回收原因} `)).toMatchObject({ ok: false });
     expect(await 加字典项(老板, "recycle", `${保留回收原因}（人工）`)).toMatchObject({ ok: true });
     expect(await 加字典项(老板, "transfer", 保留回收原因)).toMatchObject({ ok: true });
@@ -210,7 +210,7 @@ describe("加字典项：两笔交错（O5-S2 C6）", () => {
     expect(await 改字典项(老板, 老.id, { active: true })).toMatchObject({ ok: false });
     await prisma.entDictItem.update({ where: { id: 老.id }, data: { active: true } });
     expect(await 可选项("recycle")).not.toContain(保留回收原因);
-    const { 选的原因 } = await import("@/lib/enterprise/dict");
+    const { 选的原因 } = await import("@/lib/biz-core/dict");
     expect(await 选的原因("recycle", 保留回收原因)).toMatchObject({ ok: false });
   });
 });

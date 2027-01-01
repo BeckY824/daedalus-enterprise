@@ -1,5 +1,5 @@
 /**
- * 企业版权限只认业务角色（lib/enterprise/permissions.ts，11-01 用户定），规则按 V3.5.1 四权矩阵（11-03）。纯函数，不碰库。
+ * 企业版权限只认业务角色（lib/biz-core/permissions.ts，11-01 用户定），规则按 V3.5.1 四权矩阵（11-03）。纯函数，不碰库。
  *
  *   「账号只保持姓名，角色才是他们的实际权限」「兜底不留，没设业务角色就没权限」
  *
@@ -20,8 +20,8 @@ import { 建组织, 规整只看某人, 上级设置问题, 填组织设置, 管
 import { 能管渠道, 能录投入 } from "@/packs/channels/lib/channel-stats";
 import { 满额提醒收件人 } from "@/lib/enterprise/lead-full-notice";
 import { 能拍板, 有市场管理 } from "@/lib/project/lead-verify";
-import { 能看项目, 能编辑项目, 能转让项目, 能放回公海, 能分配线索, 能管公海, 能删除, 能恢复, 能进设置, 能改后台设置, 只读角色, 能看全部, 是系统管理员, 没设业务角色, 能真删, 能领公海, 能删一些, 能转让客户, 能转出自己的, 转自己客户要申请, 能改客户, 只看的人, 只看某人话, 是管理层, type 权限项目, 能看公海小标, 能新建和领取, 能给客户建项目, 不能新建项目话, 公海分不给话, 只读角色话, 不能当负责人话 } from "@/lib/enterprise/permissions";
-import { 能切换视图 } from "@/lib/enterprise/view-as";
+import { 能看项目, 能编辑项目, 能转让项目, 能放回公海, 能分配线索, 能管公海, 能删除, 能恢复, 能进设置, 能改后台设置, 只读角色, 能看全部, 是系统管理员, 没设业务角色, 能真删, 能领公海, 能删一些, 能转让客户, 能转出自己的, 转自己客户要申请, 能改客户, 只看的人, 只看某人话, 是管理层, type 权限项目, 能看公海小标, 能新建和领取, 能给客户建项目, 不能新建项目话, 公海分不给话, 只读角色话, 不能当负责人话 } from "@/lib/biz-core/permissions";
+import { 能切换视图 } from "@/lib/biz-core/view-as";
 import { 能加组员 } from "@/lib/project/db";
 import { 角色名 } from "@/lib/role-policy";
 

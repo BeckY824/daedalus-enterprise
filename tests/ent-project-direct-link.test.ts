@@ -30,7 +30,7 @@ import { prisma } from "@/lib/prisma";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 项目链接们, 改直达链接们, 补项目去, 项目页地址 } from "@/lib/project/customer-detail-direct";

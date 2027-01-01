@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不能当负责人 } from "@/lib/owners";
-import { 正在切换视图, 视图只读错误 } from "@/lib/enterprise/view-as";
+import { 正在切换视图, 视图只读错误 } from "@/lib/biz-core/view-as";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 付费项被拦话 } from "@/lib/enterprise/receive-tier";
 import { 存停表设置, 设日例外, 能改停表, type 停表改 } from "@/lib/enterprise/stop-clock-settings";
 import { 预览批量接收, 批量写接收, 批量项问题, 批量上限, type 批量项, type 批量预览, type 跳过的人 } from "@/lib/enterprise/receive-batch";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 库忙错误 } from "@/lib/check-then-write";
 import { 读月历, type 月历 } from "@/lib/enterprise/receive-calendar";
 

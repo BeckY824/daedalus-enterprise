@@ -9,7 +9,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto"; import { 事务里读 } from "@/lib/pack-read";
 import { 默认币种 } from "@/lib/currency";
 import { 包库, type 包库型 } from "@/lib/pack-db";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 import { readSecretStrict } from "@/lib/secret";
 import { 看全部 } from "@/lib/team-scope";
 import { 算固定 } from "@/packs/finance/lib/commission-db";

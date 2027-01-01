@@ -3,7 +3,7 @@
  * 开关关或不是市场成员（只看角色，org-core 角色们算市场成员：市场管理 / 渠运、不兼销售 / 销售管理；设了「只看某人」的照判；兼职不用判，E-1349 / E-1353）= 不认、不拦、不记，行为完全不变。口径见 market-judge-core.ts
  */
 import type { Prisma } from "@/generated/prisma";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 角色们算市场成员 } from "@/lib/project-core/org-core";
 import { 市场判定开着, 记市场判定 } from "./market-judge";
 import { 认市场判定, 判不合格, type 认好的判定 } from "./market-judge-core";

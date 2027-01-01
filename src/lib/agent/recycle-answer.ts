@@ -12,10 +12,10 @@ import { prisma } from "@/lib/prisma";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
-import { 加天, 三态扫过键, 扫过的是这份规则 } from "@/lib/enterprise/tri-state";
+import { 加天, 三态扫过键, 扫过的是这份规则 } from "@/lib/biz-core/tri-state";
 import { getSetting } from "@/lib/settings";
 import { 三态界面开着, 三态标们, 沉睡最少还要天, 沉睡进公海们, type 沉睡进公海 } from "@/lib/enterprise/tri-state-list";
-import { 三态叫法, 三态标说明, type 三态标 } from "@/lib/enterprise/tri-state-label";
+import { 三态叫法, 三态标说明, type 三态标 } from "@/lib/biz-core/tri-state-label";
 
 /** 一次最多核多少位「即将回收」的客户（超了照实说被截断，不假装数全） */
 const 回收候选上限 = 3000;

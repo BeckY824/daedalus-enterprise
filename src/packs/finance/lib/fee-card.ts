@@ -9,7 +9,7 @@ import type { 算法包 } from "@/packs/finance/lib/fee-algo";
 import { 算式文字 } from "@/packs/finance/lib/fee-formula";
 import { 可开票金额, type 可开票底子 } from "@/lib/project-core/invoice-amount";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
-import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 谁 } from "@/lib/biz-core/permissions";
 
 export type 费用卡 = { 字段们: 项目费用格[]; 算式: string; 币种不同: number; /** 居间费承接联系人（T-0499）：财务管理开着才有；关着 / 读不到 = 不传 */ 承接联系人?: Extract<承接联系人读, { 显示: true }> };
 

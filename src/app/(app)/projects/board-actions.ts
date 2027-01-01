@@ -12,8 +12,8 @@ import { 读看板一列, 列表在用标签, 每列条数 } from "@/lib/project
 import type { 项目行 } from "@/lib/project/board";
 import { 电话筛选失效, 筛选变了话 } from "@/lib/enterprise/stale-phone-filter";
 import { 项目页筛选 } from "./page-query";
-import { 可选项 } from "@/lib/enterprise/dict";
-import { 其他项 } from "@/lib/enterprise/dict-kinds";
+import { 可选项 } from "@/lib/biz-core/dict";
+import { 其他项 } from "@/lib/biz-core/dict-kinds";
 import { 补停用字 } from "@/lib/enterprise/old-options";
 
 /**

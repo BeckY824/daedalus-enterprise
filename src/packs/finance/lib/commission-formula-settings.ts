@@ -2,7 +2,7 @@
 import { 事务里读 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
-import type { 组织 } from "@/lib/enterprise/org";
+import type { 组织 } from "@/lib/biz-core/org";
 import { 同名带邮箱 } from "@/lib/utils";
 import { 提成公式键, 提成范围of, type 提成范围 } from "@/packs/finance/lib/commission";
 import { 能配每人提成比例, 读按人提成比例 } from "@/packs/finance/lib/commission-db";

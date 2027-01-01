@@ -5,7 +5,7 @@
  * 失败一律返回 {ok:false, reason}，绝不返回 1、不抛异常。
  */
 import { beijingDay } from "@/lib/business-clock";
-import { 是国家放假日 } from "@/lib/enterprise/cn-workday";
+import { 是国家放假日 } from "@/lib/biz-core/cn-workday";
 import { fxCacheKey, type FxCache } from "./cache";
 import { 合理上限, 合理下限, 换算人民币, 最多往前天数, 查报价 } from "./pairs";
 

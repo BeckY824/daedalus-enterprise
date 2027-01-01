@@ -31,10 +31,10 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 回避豁免 } from "@/lib/project/pool-owner";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 读组织 } from "@/lib/biz-core/org";
+import { 回避豁免 } from "@/lib/biz-core/pool-owner";
 import { 只读客户 } from "@/lib/team-scope";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 客户关键词条件, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";

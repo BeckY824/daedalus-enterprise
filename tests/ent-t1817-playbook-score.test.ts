@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 把关人键 } from "@/packs/coach/lib/playbook-gate";
 import { 存草稿, 送审, 撤回, 审过, 退回修改, 列 } from "@/packs/coach/lib/playbook-db";
 import { 打分 } from "@/packs/coach/lib/playbook-score";

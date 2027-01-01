@@ -15,8 +15,8 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 二期起键, 整词起键, 无效沟通原因of, AI复核原因们, 首条状态of } from "@/lib/enterprise/tri-state-quota";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 二期起键, 整词起键, 无效沟通原因of, AI复核原因们, 首条状态of } from "@/lib/biz-core/tri-state-quota";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 打码, 解析判官回答, 复核一条, 指纹 } from "@/lib/enterprise/ai-judge";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { 判归属到人, type 归属事实 } from "@/packs/channels/lib/credit-core";
 import { 判运营, type 任期 } from "@/packs/channels/lib/credit-tenure";
-import { 加月 } from "@/lib/enterprise/tri-state";
+import { 加月 } from "@/lib/biz-core/tri-state";
 import { 北京日, 北京时刻 } from "./helpers/beijing-date";
 
 /** 时刻从固定毫秒推：第 n 天的北京中午 */

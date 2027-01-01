@@ -13,8 +13,8 @@
 import type { Prisma } from "@/generated/prisma";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
-import { 分配方式五值名, 是客户分配项 } from "./dict";
-import { 五种分配方式, 是五值 } from "./assign-five";
+import { 分配方式五值名, 是客户分配项 } from "@/lib/biz-core/dict";
+import { 五种分配方式, 是五值 } from "@/lib/biz-core/assign-five";
 import { 还补的客户分配 } from "./customer-assign-way";
 import { 看全部 } from "@/lib/team-scope";
 import { 推导客户分配, 读并推导, 读锁定名表, 原名锁定名表, type 推导变动 } from "./assign-derive";

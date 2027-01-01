@@ -5,8 +5,8 @@
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
-import { 权限组织, type 组织 } from "@/lib/enterprise/org";
-import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
+import { 权限组织, type 组织 } from "@/lib/biz-core/org";
+import { 字段权限of, 改不了的话 } from "@/lib/biz-core/field-perm";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 能管项目 } from "@/lib/project/db";

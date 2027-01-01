@@ -7,7 +7,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { 短时刻 } from "@/lib/project-core/time-fields";
 import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core";
 import { 只记话 } from "@/lib/enterprise/no-reach-core";
-import { 请选接通话 } from "@/lib/enterprise/tri-state-attach-type";
+import { 请选接通话 } from "@/lib/biz-core/tri-state-attach-type";
 
 const 默认下一步 = "再联系客户";
 

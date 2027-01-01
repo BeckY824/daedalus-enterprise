@@ -10,11 +10,11 @@
 import { prisma } from "@/lib/prisma";
 import { 授权允许 } from "@/lib/capability";
 import { 能力表 } from "@/lib/capability-data";
-import { 可选项 } from "@/lib/enterprise/dict";
-import { 字典定义, 项目画像项, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
-import { 其他项 } from "@/lib/enterprise/dict-kinds";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 只看换话 } from "@/lib/enterprise/permissions";
+import { 可选项 } from "@/lib/biz-core/dict";
+import { 字典定义, 项目画像项, type 项目画像键 } from "@/lib/biz-core/dict-kinds";
+import { 其他项 } from "@/lib/biz-core/dict-kinds";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 只看换话 } from "@/lib/biz-core/permissions";
 import { 能管项目 } from "./db";
 import { 读产品需求 } from "./profile-rules";
 import { chatJSON, llmEnabled } from "@/lib/llm";

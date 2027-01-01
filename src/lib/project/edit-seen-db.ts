@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 名字打码器, 教练文字打码 } from "@/lib/enterprise/name-mask";
-import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 名字打码器, 教练文字打码 } from "@/lib/biz-core/name-mask";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 同组, type 看到值 } from "@/lib/project-core/edit-seen";
 

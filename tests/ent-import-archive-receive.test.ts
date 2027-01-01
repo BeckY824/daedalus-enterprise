@@ -10,11 +10,11 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 清洗, 空索引 } from "@/lib/enterprise-import/clean";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 存回收上限, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";

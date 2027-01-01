@@ -1,7 +1,7 @@
 "use client";
 
 import DatePicker from "@/components/BusinessDatePicker";
-import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话of } from "@/lib/biz-core/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";

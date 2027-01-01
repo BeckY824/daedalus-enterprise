@@ -106,7 +106,7 @@ describe("通讯录同步改掉关键部门名：提醒系统管理员", () => {
 
   it("义乌档口改成义乌档口二组：不发", async () => {
     // 上游名字是「市场部」，没法直接对出「义乌档口二组」：用判定函数 + 同名认领口径验证边界
-    const { 改名兜底提醒 } = await import("@/lib/enterprise/assign-line");
+    const { 改名兜底提醒 } = await import("@/lib/biz-core/assign-line");
     expect(改名兜底提醒("义乌档口", "义乌档口二组")).toBeNull();
     expect(改名兜底提醒("义乌档口", "档口")).not.toBeNull();
   });

@@ -26,10 +26,10 @@ import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import { 可开票金额 } from "@/lib/project-core/invoice-amount";
 import { 默认算法设置, 规整算法设置, 算法设置键, 可填角色键们, 费用不可填角色, 其他费用迁出标记键, 读算法包, 带自定义费用, type 算法设置 } from "@/packs/finance/lib/fee-algo";
 import { 业务角色 } from "@/lib/role-policy";
-import { 字段权限key, 字段级别of, 规整字段配置 } from "@/lib/enterprise/field-perm-table";
+import { 字段权限key, 字段级别of, 规整字段配置 } from "@/lib/biz-core/field-perm-table";
 import { getSetting } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/biz-core/soft-delete-core";
 
 const prisma = 包库带原始("财务");
 
@@ -68,7 +68,7 @@ const 读标记 = async (db: 库 | typeof prisma): Promise<标记 | null> => {
  * 空跑把这份列出来，写入沿用同一份
  */
 export async function 默认可填角色(): Promise<string[]> {
-  const { 规则开着 } = await import("@/lib/enterprise/rules");
+  const { 规则开着 } = await import("@/lib/biz-core/rules");
   if (!(await 规则开着("字段权限"))) return [...可填角色键们];
   const 配置 = 规整字段配置(await getSetting<unknown>(字段权限key));
   return 业务角色.filter((r) => !费用不可填角色.includes(r) && 字段级别of(配置, "商机金额", r) === "改");

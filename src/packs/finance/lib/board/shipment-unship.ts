@@ -2,11 +2,11 @@
  * 「已发货」点错，签收前撤回（T-1386）。只有点的那个人或系统管理员，不限当天。
  * 单子回已安排（叫车信息、单号留着）；点发货时带出去的物流状态和单号、备着的货、节点、应收日一起收回，告诉负责人
  */
-import { 读组织 } from "@/lib/enterprise/org"; import { 事务里读 } from "@/lib/pack-read";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 读组织 } from "@/lib/biz-core/org"; import { 事务里读 } from "@/lib/pack-read";
+import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 已签收物流状态 } from "@/lib/enterprise/dict";
+import { 视图中跳过 } from "@/lib/biz-core/view-as";
+import { 已签收物流状态 } from "@/lib/biz-core/dict";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写, 财务板块写 } from "@/lib/team-scope";

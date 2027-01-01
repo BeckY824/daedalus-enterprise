@@ -31,7 +31,7 @@ import TodoDrawer from "@/packs/finance/ui/invoicing/board/TodoDrawer";
 import { 同意后果 } from "@/packs/finance/ui/invoicing/board/agree-consequence";
 import ReasonWrite, { 填写缺话 } from "@/components/ReasonWrite";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
-import { 规整手填原因 } from "@/lib/enterprise/reason-text";
+import { 规整手填原因 } from "@/lib/biz-core/reason-text";
 import TodoOldOrders from "@/packs/finance/ui/invoicing/board/TodoOldOrders";
 import { 确认退货Action } from "@/packs/finance/ui/projects/id/finance/platform-actions";
 import type { 面板类 } from "@/packs/finance/lib/board/todo-detail";

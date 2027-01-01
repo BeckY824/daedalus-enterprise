@@ -19,7 +19,7 @@ vi.mock("@/lib/project/invoice-list", () => ({ 能用开票列表: async () => f
 // 企业版首页背调入口要读组织权限（layout 11-12 起），这条只数左栏的查询，不管它
 // 视图切换菜单要读组织名单，这条不管它
 vi.mock("@/lib/enterprise/view-as-menu", async (原) => ({ ...(await 原<object>()), 读视图名单: async () => null }));
-vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 权限组织: async () => null, 读组织: async () => ({ 成员: new Map(), 部门: new Map() }) }));
+vi.mock("@/lib/biz-core/org", async (原) => ({ ...(await 原<object>()), 权限组织: async () => null, 读组织: async () => ({ 成员: new Map(), 部门: new Map() }) }));
 vi.mock("@/lib/research/ent-store", () => ({ 能首页背调: () => true }));
 vi.mock("@/lib/enterprise/receive-create-ui", () => ({ 自建会被拦: async () => false, 自建提前话: async () => null }));
 vi.mock("@/lib/enterprise/notify", () => ({ 未读通知数: async () => 0 }));

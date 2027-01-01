@@ -10,7 +10,7 @@
  */
 import { 阶段与进程, 团队版字典, type 阶段字典 } from "@/lib/project-core/stage-dict";
 import { 项目区域, 读产品需求 } from "./profile-rules";
-import type { 客户地址 } from "@/lib/enterprise/customer-v2";
+import type { 客户地址 } from "@/lib/biz-core/customer-v2";
 
 /** 段与段之间的分隔符 */
 export const 名称分隔 = "|";
@@ -59,7 +59,7 @@ export function 概览名称(p: 概览项目, 字典: 阶段字典 = 团队版�
 }
 
 /** 客户显名：简称 → 全称 → 客户编号（没给编号 / 回填前是短号）。11-17 客户抬头 PR-5 并进 lib/enterprise/customer-title.ts（抬头的主体段同一个口径），这里照旧导出 */
-import { 客户显名 } from "@/lib/enterprise/customer-title";
+import { 客户显名 } from "@/lib/biz-core/customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 export { 客户显名 };
 

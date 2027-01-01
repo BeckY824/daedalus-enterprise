@@ -10,7 +10,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import type { 可选渠道 } from "@/components/ChannelPicker";
 import { 可选渠道条件, 主渠道入口们, 来源选项列, 带主属性 } from "@/lib/enterprise/channel-main";
-import { 是历史渠道, 渠道启用 } from "@/lib/enterprise/channel-main-core";
+import { 是历史渠道, 渠道启用 } from "@/lib/biz-core/channel-main-core";
 import { 渠道清单打过码 } from "@/lib/enterprise/channel-mask";
 
 export async function 可选渠道们(选着?: string | null): Promise<可选渠道[]> {

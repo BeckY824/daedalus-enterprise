@@ -5,12 +5,12 @@
 import { describe, it, expect } from "vitest";
 process.env.CRM_ENTERPRISE = "1";
 import { 建组织, type 组织 } from "@/lib/project-core/org-core";
-import { 填教练范围, 解教练范围名单, 教练范围人们, 教练看得到负责人, 教练结项修正, 教练名单内项目, AI范围注, 能加进教练名单, 名单展开后人数, 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
-import { 能看项目, 能看全部, 兼看全部, 兼读全部, 教练看全部 } from "@/lib/enterprise/permissions";
-import { 组织范围of, 回显可见 } from "@/lib/enterprise/visibility";
+import { 填教练范围, 解教练范围名单, 教练范围人们, 教练看得到负责人, 教练结项修正, 教练名单内项目, AI范围注, 能加进教练名单, 名单展开后人数, 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
+import { 能看项目, 能看全部, 兼看全部, 兼读全部, 教练看全部 } from "@/lib/biz-core/permissions";
+import { 组织范围of, 回显可见 } from "@/lib/biz-core/visibility";
 import { 我带的人 } from "@/packs/coach/lib/coach-desk";
 import { 能申请入组 } from "@/lib/project/db";
-import { 复盘负责人of } from "@/lib/project/board-member";
+import { 复盘负责人of } from "@/lib/biz-core/board-member";
 
 const 成 = (userId: string, bizRole: string, managerId: string | null = null) => ({ userId, deptId: null, bizRole, line: null, managerId, dottedManagerId: null });
 const 号 = (id: string, active = true) => ({ id, role: "SALES", active });
@@ -220,14 +220,14 @@ describe("名单加部门（E-1220 审后修：人 + 部门，含下级部门，
 
 describe("AI 回答末尾的注明句由代码补（E-1220 三）", () => {
   it("收窄中补一句；模型已写就不重复；不收窄不补", async () => {
-    const { 补范围注 } = await import("@/lib/enterprise/coach-scope");
+    const { 补范围注 } = await import("@/lib/biz-core/coach-scope");
     const 注 = AI范围注(造({ c: ["s1"] }), "c");
     expect(注).toBe("（仅限你负责范围内）");
     expect(补范围注("本月成交 3 单。", 注)).toBe("本月成交 3 单。\n\n（仅限你负责范围内）");
     expect(补范围注("本月成交 3 单（仅限你负责范围内）", 注)).toBe("本月成交 3 单（仅限你负责范围内）");
     expect(补范围注("本月成交 3 单。", AI范围注(造({ c: ["s1"] }), "s1"))).toBe("本月成交 3 单。");
     // R4：这一轮没查过数据（打招呼）不补；查过才补
-    const { 本轮范围注 } = await import("@/lib/enterprise/coach-scope");
+    const { 本轮范围注 } = await import("@/lib/biz-core/coach-scope");
     expect(补范围注("你好，有什么能帮你？", 本轮范围注(注, 0))).toBe("你好，有什么能帮你？");
     expect(补范围注("本月成交 3 单。", 本轮范围注(注, 2))).toBe("本月成交 3 单。\n\n（仅限你负责范围内）");
   });

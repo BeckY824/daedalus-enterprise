@@ -5,13 +5,13 @@
  * 真换人写入时，applyProposal 会再核一次「换的这位还在候选里、我能看见」。
  */
 import { requireUser } from "@/lib/auth";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 有规矩 } from "@/lib/house-rules";
 import { 像的客户们 } from "@/lib/enterprise/customer-lookalike";
 import { 候选按钮文们 } from "@/lib/enterprise/customer-candidate-label";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
 import { 读现值 } from "@/lib/agent/current-values";
-import { 号码脱敏器按客户, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import { 公海客户先领取说 } from "@/lib/enterprise/pool-customer-guard";
 
 export type 候选客户们 = { 本人: string; 候选: { id: string; 文: string }[] };

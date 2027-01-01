@@ -12,7 +12,7 @@ import { 表 } from "./merge-table";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
 import { 全公司查号 } from "./contact-dedupe";
-import { 验号码 } from "./contact-format";
+import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 是默认号, 默认号种类 } from "./default-number";
 import { 老格补成行 } from "./merge-keep-numbers";
 import { 拍原样, 还原合成号码, type 合成原样 } from "./merge-undo-numbers";

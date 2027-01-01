@@ -2,9 +2,9 @@
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 读xlsx各表 } from "@/lib/import/xlsx";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
 import { 改成, 编号头, 页名, type 数据页 } from "@/packs/finance/lib/recon-sheet";

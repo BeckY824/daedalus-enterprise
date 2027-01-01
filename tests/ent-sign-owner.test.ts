@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 改项目节点 } from "@/lib/project/node-write";
 import { 建项目, 项目快照, 建回项目 } from "@/lib/enterprise-import/project-target";
 import { 执行项目合并 } from "@/lib/enterprise/project-merge";

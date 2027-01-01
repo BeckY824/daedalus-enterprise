@@ -1,7 +1,7 @@
 "use server";
 import { requireUser } from "@/lib/auth";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 读统计起算日, 起算功能开着 } from "@/lib/enterprise/stats-start";
 import { 试算起算日, type 试算行 } from "@/lib/enterprise/stats-start-trial";
 

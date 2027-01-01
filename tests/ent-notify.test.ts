@@ -21,8 +21,8 @@ import { notify, 等通知推完, 我的通知, 未读通知数, 标通知已读
 import { 飞书推送开关键, 清飞书推送令牌, 完整链接 } from "@/packs/feishu/lib/feishu-push";
 import { 设飞书推送, 读飞书推送 } from "@/actions/notice-actions";
 import { 分配线索, 自动分配线索, 批量自动分配 } from "@/app/(app)/leads/assign-actions";
-import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 
 const 令牌地址 = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";
 const 发消息地址 = "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=open_id";

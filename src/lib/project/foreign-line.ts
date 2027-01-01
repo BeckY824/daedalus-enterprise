@@ -1,6 +1,6 @@
 /** 外贸单据以 PI 为准（T-1239，E-1652）：结清不查开票、不出发票识别。外贸怎么认同 项目业务线：项目填了按填的，没填按负责人的线 */
 import type { Prisma } from "@/generated/prisma";
-import { 项目业务线 } from "@/lib/enterprise/assign-line";
+import { 项目业务线 } from "@/lib/biz-core/assign-line";
 
 export const 外贸不识别话 = "外贸以 PI 为准，请手填";
 

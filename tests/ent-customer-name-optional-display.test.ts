@@ -13,8 +13,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh:
 
 import ProjectOnlyBlock from "@/app/(app)/customers/ProjectOnlyBlock";
 import CustomerBoard from "@/app/(app)/customers/CustomerBoard";
-import { 通知里的客户名 } from "@/lib/enterprise/notice-mask";
-import { 客户按名条件, 客户引, 全称或显名, 客户显名 } from "@/lib/enterprise/customer-title";
+import { 通知里的客户名 } from "@/lib/biz-core/notice-mask";
+import { 客户按名条件, 客户引, 全称或显名, 客户显名 } from "@/lib/biz-core/customer-title";
 import { 没填全称提示, 像人名提示 } from "@/lib/enterprise/fullname-hint";
 
 const 没名 = { id: "c-no-name-0001", name: "", shortName: null, customerNo: 12 };

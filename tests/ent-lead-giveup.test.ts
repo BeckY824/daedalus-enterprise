@@ -22,13 +22,13 @@ import { 来源登记 } from "@/lib/enterprise/reason-class";
 import { resetDb } from "./reset";
 import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则, 规则开着 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则, 规则开着 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 自动分配线索, 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/enterprise/lead-assign";
-import { 待补数们, 作废补位, 记补位 } from "@/lib/enterprise/invalid-makeup";
+import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/biz-core/lead-assign";
+import { 待补数们, 作废补位, 记补位 } from "@/lib/biz-core/invalid-makeup";
 import { 超时转扫一遍, 超时转生效key, 超时通知种类, 改链若持有人是 } from "@/lib/enterprise/reply-overdue";
 import { 是超时自动转痕, 放弃转理由 } from "@/lib/project-core/timeout";
 import {
@@ -40,10 +40,10 @@ import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
 import { 放弃线索Action, 放弃说明Action } from "@/app/(app)/projects/[id]/giveup-actions";
 import { 刷新页面 } from "@/lib/revalidate-safe";
 import { 估算轮到, 轮到话 } from "@/lib/enterprise/assign-eta";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 存回收上限, 回收暂停了, 回收事件key } from "@/lib/enterprise/recycle-cap";
-import { 关掉后果 } from "@/lib/enterprise/rules-table";
-import { 是工作日 } from "@/lib/enterprise/cn-workday";
+import { 关掉后果 } from "@/lib/biz-core/rules-table";
+import { 是工作日 } from "@/lib/biz-core/cn-workday";
 import { 北京日 } from "./helpers/beijing-date";
 
 /** 北京时间的一个瞬间 */

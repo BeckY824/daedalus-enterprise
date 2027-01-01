@@ -13,8 +13,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 认凭证附件, 认附件父记录 } from "@/app/api/attachments/access";
 import { 列无效凭证, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-gate";
 import { 市场复核, 待我复核的 } from "@/lib/project/lead-verify";

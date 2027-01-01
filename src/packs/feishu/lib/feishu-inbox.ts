@@ -15,15 +15,15 @@ import { 飞书记不了话, 查项目在推, 不在推话, 暂时没取到话 }
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "@/packs/feishu/lib/feishu-identity";
 import { 读机器人配置 } from "@/packs/feishu/lib/feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
-import { 在公海的客户们, 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 沟通现客户们 } from "@/lib/enterprise/pool-mask-restore"; import { 记客户 } from "@/lib/enterprise/name-mask";
+import { 在公海的客户们, 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 沟通现客户们 } from "@/lib/enterprise/pool-mask-restore"; import { 记客户 } from "@/lib/biz-core/name-mask";
 import { 按线找客户, 别线保底 } from "@/lib/enterprise/pool-line-search";
 import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 客户关键词条件 } from "@/lib/search-keyword";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 是系统管理员of } from "@/lib/project-core/org-core";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 读草稿 } from "@/packs/feishu/lib/feishu-direct";
@@ -33,7 +33,7 @@ import { 兜底方式, 读自己打的字 } from "@/packs/feishu/lib/feishu-type
 import { 原因查不到, 原因查不到权限 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "@/packs/feishu/lib/feishu-write-mark";
-import { 没读出占位句, 显示原因 } from "@/lib/enterprise/feishu-raw-note";
+import { 没读出占位句, 显示原因 } from "@/lib/biz-core/feishu-raw-note";
 import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 import { 看不到客户话 } from "@/lib/project-core/follow-needs-project-text";
 import { 撤销剩余们 } from "@/packs/feishu/lib/feishu-undo-window";

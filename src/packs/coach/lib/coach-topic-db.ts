@@ -17,18 +17,18 @@ import { 读人员, 读项目 as 读项目表 } from "@/lib/pack-read";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 有规矩 } from "@/lib/house-rules";
-import { 正在切换视图 } from "@/lib/enterprise/view-as";
-import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 读组织, type 组织 } from "@/lib/enterprise/org";
+import { 正在切换视图 } from "@/lib/biz-core/view-as";
+import { 公海名打码, 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 读组织, type 组织 } from "@/lib/biz-core/org";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 角色名, type 业务角色 } from "@/lib/role-policy";
 import {
   发起身份of, 能发主题, 不能发主题话, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 主题输入问题, 回复输入问题,
   发起通知谁, 回复通知谁, 关闭通知谁, 主题标题上限, 主题内容上限, 不能点评回复话, 回复上限, 断句, type 主题项目, type 发起身份, type 主题状态,
 } from "@/packs/coach/lib/coach-topic";
-import { 能看项目, 权限项目选, type 谁 } from "@/lib/enterprise/permissions";
-import { 读离职交接自, 读离职交接批 } from "@/lib/enterprise/offboard-trace";
-import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了, 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 能看项目, 权限项目选, type 谁 } from "@/lib/biz-core/permissions";
+import { 读离职交接自, 读离职交接批 } from "@/lib/biz-core/offboard-trace";
+import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了, 通知文字打码 } from "@/lib/biz-core/notice-mask";
 import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, type 录音给界面 } from "@/lib/enterprise/recording/rec-db";
 import { 删主题的录音文件 } from "@/lib/enterprise/recording/rec-read";
 import { 能听原声, 给人看的文字 } from "@/lib/enterprise/recording/rec";

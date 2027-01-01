@@ -25,7 +25,7 @@ import { 读项目提成, 读按人提成比例, 节点变了的提成 } from "@
 import { 改节点 } from "@/lib/project/db";
 import { 读按人提成数据 } from "@/packs/finance/lib/commission-formula-settings";
 import { 规整按人提成比例, 按人提成比例问题, 取提成比例, 默认提成比例, 算提成 } from "@/packs/finance/lib/commission";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 带签约 } from "./sign-date-fixture";
 

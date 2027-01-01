@@ -52,7 +52,7 @@ import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { 算客户状态, 客户状态id, 客户状态序号, type 算状态的项目, type 客户状态序号 as 序号 } from "@/lib/enterprise/cust-status-auto";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义 } from "@/lib/biz-core/dict-kinds";
 import { 企业版字典, 本套名, 是交付 } from "@/lib/project-core/stage-dict";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 

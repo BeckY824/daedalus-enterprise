@@ -11,7 +11,7 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 算回填计划, 写回填, 汇总表, 动作of } from "@/lib/enterprise/pool-prev-owner-backfill";
 import { 对拍, 互补成立, 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-compare";
@@ -152,7 +152,7 @@ describe("对拍：旧算法 vs 按列", () => {
     expect(前.不一致人数).toBeGreaterThan(0);
     await 写回填(raw, await 算回填计划(raw), () => {});
     忘掉企业版范围(); // 每人范围有 10 秒缓存：前一次对拍缓存了「还没有回避」，不忘掉的话下面核到的是旧值（看 === 总 蒙混过去）
-    const { 以谁的身份 } = await import("@/lib/enterprise/visibility");
+    const { 以谁的身份 } = await import("@/lib/biz-core/visibility");
     const 总p = await raw.project.count({ where: { pooledAt: { not: null }, deletedAt: null } });
     expect(await 以谁的身份(甲, () => prisma.project.count({ where: { pooledAt: { not: null }, deletedAt: null } }))).toBeLessThan(总p); // 核到的是新值
     const 后 = await 对拍(raw, prisma);
@@ -184,7 +184,7 @@ describe("对拍：旧算法 vs 按列", () => {
     const 甲p = await raw.project.count({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: 甲 } });
     expect(空p).toBeGreaterThan(0); // 空列的行确实存在（不然这条测不到坑）
     expect(甲p).toBeGreaterThan(0);
-    const { 以谁的身份 } = await import("@/lib/enterprise/visibility");
+    const { 以谁的身份 } = await import("@/lib/biz-core/visibility");
     const 甲看到的 = await 以谁的身份(甲, () => prisma.project.count({ where: { pooledAt: { not: null }, deletedAt: null } }));
     // 甲回避自己放回的 + 他放走的客户名下的项目；空列的行（导入无主、没留痕）一个不少
     expect(甲看到的).toBeLessThan(总p);

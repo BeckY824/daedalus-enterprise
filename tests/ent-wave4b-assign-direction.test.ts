@@ -18,8 +18,8 @@ import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 批量客户自动分配预看, 设线部门 } from "@/app/(app)/leads/assign-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
+import { 规则 } from "@/lib/biz-core/rules";
 
 const 当 = (id: string, name: string, role = "SALES") => { mocks.user = { ...mocks.user, id, name, role }; };
 

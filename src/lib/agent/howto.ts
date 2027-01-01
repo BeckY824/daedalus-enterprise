@@ -1,4 +1,4 @@
-import { 领不回冷却话 } from "@/lib/enterprise/return-cooldown";
+import { 领不回冷却话 } from "@/lib/biz-core/return-cooldown";
 
 /**
  * 首页 AI「怎么操作」答法（T-0638）：问「怎么新建客户 / 怎么放回公海 / 怎么记沟通」这类操作问题时，

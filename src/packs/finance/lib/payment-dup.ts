@@ -9,8 +9,8 @@ import { 金额 } from "@/lib/currency";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 日字 } from "@/packs/finance/lib/payment-fx-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 能看项目, 创建人只读看, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
-import type { 组织 } from "@/lib/enterprise/org";
+import { 能看项目, 创建人只读看, 权限项目选, 带已加入, type 谁 } from "@/lib/biz-core/permissions";
+import type { 组织 } from "@/lib/biz-core/org";
 
 import type { 同款回款 } from "@/lib/project-core/payment-dup-type";
 import type { 包库型 } from "@/lib/pack-db";

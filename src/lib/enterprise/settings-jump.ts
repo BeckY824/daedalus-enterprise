@@ -1,5 +1,5 @@
 /** 设置页跳转到某一项时发的事件（detail = 设置项 id）：需要「先切一下」才看得到那一项的卡（企业选项的某一类）听它 */
-import { 字典种类们, type 字典种类 } from "@/lib/enterprise/dict-kinds";
+import { 字典种类们, type 字典种类 } from "@/lib/biz-core/dict-kinds";
 
 export const 跳到项事件 = "settings:jump-item";
 

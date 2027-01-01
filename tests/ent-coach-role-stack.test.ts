@@ -26,9 +26,9 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 读组织 } from "@/lib/biz-core/org";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 注入开关读取, 能力表 } from "@/lib/capability";
 import { 申请入组, 能申请入组, 待我批的申请, 批入组申请 } from "@/lib/project/db";

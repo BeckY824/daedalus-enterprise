@@ -13,8 +13,8 @@
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 是系统管理员of, 是市场成员of, 管理指定不限of } from "@/lib/project-core/org-core";
 import { 本人事业部 } from "./customer-region";
-import type { 线部门 } from "./assign-line";
-import type { 线 } from "./lead-assign";
+import type { 线部门 } from "@/lib/biz-core/assign-line";
+import type { 线 } from "@/lib/biz-core/lead-assign";
 
 export const 认线 = (x: unknown): 线 | null => (x === "内贸" || x === "外贸" ? x : null);
 

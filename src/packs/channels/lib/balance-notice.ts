@@ -4,7 +4,7 @@
  */
 import { 包库 } from "@/lib/pack-db";
 import { 读人员 } from "@/lib/pack-read";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织 } from "@/lib/biz-core/org";
 import { 管理员类别们of } from "@/lib/project-core/org-core";
 import { notify } from "@/lib/enterprise/notify";
 import { 投入起算条件读 } from "@/lib/enterprise/stats-start";

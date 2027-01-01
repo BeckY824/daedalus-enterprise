@@ -1,5 +1,5 @@
 /**
- * 企业版换负责人带待办（11-01 C-06，lib/project/carry-tasks.ts）：
+ * 企业版换负责人带待办（11-01 C-06，lib/biz-core/carry-tasks.ts）：
  *   - 转让（改项目 换负责人）：一律搬，原负责人没做完的待办、计划改给新负责人（11-30 起不给勾、接口不收；分配线索项目不在公海时同样一律搬，P-转-53）
  *   - 领公海（领取公海项目、领客户带走公海项目）：勾着 = 进公海时关掉的那一批重新打开给新负责人；不勾 = 照旧关着
  *   - 分配（分配公海项目）：同领公海
@@ -25,12 +25,12 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 放回公海, 领取公海项目, 改项目 } from "@/lib/project/db";
 import { 领客户带走公海项目, 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/project-core/pool-rules";
-import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
+import { 撞号提醒尾 } from "@/lib/biz-core/contact-format";
 import { 带走一位, 还带过来的活 } from "@/lib/enterprise/carry-over-db";
 import { 将回收提醒头 } from "@/lib/project-core/timeout";
 import { 离职转给接手人 } from "@/lib/project/offboard-move";

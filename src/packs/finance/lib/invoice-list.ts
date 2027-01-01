@@ -9,17 +9,17 @@
  *   - 订单号：库里项目没有单独的订单号列，用项目名；列头写「项目 / 订单」（Even E-599 三.1）
  */
 import { 读项目 } from "@/lib/pack-read";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 红冲清零号们 } from "@/packs/finance/lib/red-zero";
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 改写已开票列 } from "@/packs/finance/lib/proof-db";
 import { 包库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能进开票名单, 取消已开票不给, 能标已开票, type 谁 } from "@/lib/enterprise/permissions";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能进开票名单, 取消已开票不给, 能标已开票, type 谁 } from "@/lib/biz-core/permissions";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 看全部 } from "@/lib/team-scope";
 import { 客户名或整号, 公海名字例外 } from "@/lib/search-keyword";

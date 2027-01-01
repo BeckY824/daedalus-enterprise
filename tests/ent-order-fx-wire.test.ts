@@ -12,7 +12,7 @@ vi.mock("@/packs/finance/lib/order-fx-db", async (原) => ({ ...(await 原<objec
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改节点 } from "@/lib/project/db";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";

@@ -6,13 +6,13 @@
  * 「去判无效」：项目页上直接打开「线索验证」；首页、铃铛里没有那个框，去项目页（判无效去）
  */
 import ReasonWrite from "@/components/ReasonWrite";
-import { 手填原因缺话, 规整手填原因 } from "@/lib/enterprise/reason-text";
+import { 手填原因缺话, 规整手填原因 } from "@/lib/biz-core/reason-text";
 import { useState, useRef } from "react";
 import { hasVisibleText } from "@/lib/form-validation";
 import { useShellNavGo } from "@/lib/nav-pending";
 import { Alert, Button, Input, Modal, Radio, Space } from "antd";
 import { 放弃原因们, 其他原因, 放弃补充上限, 走判无效话, 次数话, type 豁免次, type 放弃后客户 } from "@/lib/enterprise/lead-giveup-core";
-import { 有效线索节点 } from "@/lib/project/stage-gates";
+import { 有效线索节点 } from "@/lib/biz-core/stage-gates";
 import { 放弃线索Action } from "./giveup-actions";
 import { 登录失效话 } from "@/lib/login-expired";
 import 失效复制钮 from "@/components/LoginExpiredCopy";

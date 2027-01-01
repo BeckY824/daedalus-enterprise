@@ -4,7 +4,7 @@ import { 国家候选 } from "../customer-extra";
 import { businessDayjs } from "../business-clock";
 import { parseDateInput } from "../date-input";
 import { 认日期 } from "../import/plan";
-import { 企业级别 } from "../enterprise/customer-v2";
+import { 企业级别 } from "@/lib/biz-core/customer-v2";
 import { 认金额 } from "../money-input";
 import type { 格式类 } from "./types";
 

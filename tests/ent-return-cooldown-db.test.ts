@@ -12,8 +12,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 放进公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
@@ -69,8 +69,8 @@ afterEach(async () => {
   忘掉企业版范围();
 });
 
-import { 客户收回事件们, 项目收回事件们, 取客户冷却, 取项目冷却, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
-import { 冷却设置键, 默认冷却设置, type 冷却设置 } from "@/lib/enterprise/return-cooldown";
+import { 客户收回事件们, 项目收回事件们, 取客户冷却, 取项目冷却, 读冷却设置 } from "@/lib/biz-core/return-cooldown-db";
+import { 冷却设置键, 默认冷却设置, type 冷却设置 } from "@/lib/biz-core/return-cooldown";
 import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";
 
 const 设置 = (补: Partial<冷却设置> = {}): 冷却设置 => ({ ...默认冷却设置, ...补 });
@@ -195,8 +195,8 @@ describe("项目：从留痕推名单", () => {
 
 describe("事务里读设置（审后必改 B）", () => {
   it("读冷却设置(tx) 在事务里直接查那一行：不走全局缓存读、值和事务外一致；没存 = 默认", async () => {
-    const { 读冷却设置 } = await import("@/lib/enterprise/return-cooldown-db");
-    const { 冷却设置键 } = await import("@/lib/enterprise/return-cooldown");
+    const { 读冷却设置 } = await import("@/lib/biz-core/return-cooldown-db");
+    const { 冷却设置键 } = await import("@/lib/biz-core/return-cooldown");
     expect((await prisma.$transaction(async (tx) => 读冷却设置(tx))).冷却天数).toBe(90);
     await setSetting(冷却设置键, { 冷却天数: 7 });
     invalidateSettingsCache();

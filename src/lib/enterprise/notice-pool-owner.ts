@@ -6,9 +6,9 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
-import { 撤销时限毫秒 } from "@/lib/enterprise/owner-log-db";
+import { 撤销时限毫秒 } from "@/lib/biz-core/owner-log-db";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 客户显名, 显名列 } from "./customer-title";
+import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { notify } from "./notify";
 
 const 键头 = "pool-assign-owner:";

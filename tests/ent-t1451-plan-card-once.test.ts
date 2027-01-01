@@ -8,7 +8,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { 写项目下一步 } from "@/lib/agent/plan-to-project";
 import { 确认过的卡, 凭据对应卡 } from "@/lib/enterprise/ai-card-seen";

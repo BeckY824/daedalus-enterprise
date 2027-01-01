@@ -7,10 +7,10 @@
  * 开关「无意义沟通不能保存」（rules-table.ts 无意义沟通拦，默认开）关着就不拦，回到照存 + 轻提示。
  * 导入、飞书 / 钉钉同步、同号留痕这些系统写的不走这两个动作，不拦
  */
-import { 规则开着 } from "./rules";
+import { 规则开着 } from "@/lib/biz-core/rules";
 import { AI可用 } from "./ai-judge-llm";
 import { 读占位词 } from "./tri-state-db";
-import { 判沟通无意义, 无意义不能存话, 短句可送, type 沟通附件 } from "./tri-state-quota";
+import { 判沟通无意义, 无意义不能存话, 短句可送, type 沟通附件 } from "@/lib/biz-core/tri-state-quota";
 
 /**
  * 敷衍词 = 后台敷衍短句词表（P-沟通-16 ②），客户端灰字提示用它判「只有敷衍短句」（和服务端同一张词表）。

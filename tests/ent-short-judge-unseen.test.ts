@@ -13,11 +13,11 @@ vi.mock("@/lib/sql-chunk", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 二期起键, 整词起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 二期起键, 整词起键, 首条起键 } from "@/lib/biz-core/tri-state-quota";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 落AI复核, 复核一条, type AI结论 } from "@/lib/enterprise/ai-judge";
 import { 短句起键 } from "@/lib/enterprise/short-judge";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 沟通标记们, 标记字段 } from "@/lib/enterprise/follow-marks";
 
 const 长 = "和客户确认了下周到厂看生产线的时间安排";

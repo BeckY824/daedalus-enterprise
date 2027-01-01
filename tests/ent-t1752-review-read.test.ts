@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 是连接探测, 都等齐 } from "./query-log";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
 import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 

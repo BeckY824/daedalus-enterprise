@@ -5,7 +5,7 @@
  */
 import type { 后果框参数, 后果条 } from "@/components/ConsequenceDialog";
 import { 申请删除录音话 } from "@/lib/enterprise/rec-pending-words";
-import type { 原因门槛 } from "@/lib/enterprise/reason-text";
+import type { 原因门槛 } from "@/lib/biz-core/reason-text";
 import type { 删除种类 } from "@/lib/enterprise/delete-request-core";
 import type { 提交结果 } from "@/lib/enterprise/delete-request";
 

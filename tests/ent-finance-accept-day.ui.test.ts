@@ -3,7 +3,7 @@ import { beforeAll, afterAll, it, expect } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 北京日 } from "@/lib/biz-core/cn-workday";
 
 const T = 1_900_000_000_000 + 9 * 3_600_000, 天 = 86_400_000;
 const 日 = (n: number) => 北京日(new Date(T + n * 天));

@@ -97,7 +97,7 @@ async function 记失败(key: string, now: number): Promise<string> {
 
 /** 收件人 = 真能进设置去处理的系统管理员；一个都没有就是空 */
 export async function 能管设置的人(): Promise<string[]> {
-  const { 读组织, 能管设置of } = await import("./org");
+  const { 读组织, 能管设置of } = await import("@/lib/biz-core/org");
   const org = await 读组织();
   return [...org.成员.keys()].filter((id) => 能管设置of(org, id));
 }

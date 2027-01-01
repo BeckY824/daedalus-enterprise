@@ -21,12 +21,12 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 合上改动, 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 市场成员key } from "@/lib/enterprise/market";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 市场成员key } from "@/lib/biz-core/market";
 import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: string, 市场: string, 经理: string, 小王: string, 小张: string;
@@ -63,7 +63,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await setSetting("enterprise.rule.org_scope", true);
   await setSetting(规则.线索分配.key, true);
-  // 市场看得到市场成员建的、负责的（lib/enterprise/market.ts）
+  // 市场看得到市场成员建的、负责的（lib/biz-core/market.ts）
   await setSetting(市场成员key, [市场]);
   忘掉企业版范围();
   当(市场);

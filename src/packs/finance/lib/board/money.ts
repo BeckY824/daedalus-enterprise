@@ -3,7 +3,7 @@
  * 纯函数，不读库、不读时钟、不看开关。进出都是整数「分」：库里的元先过 分()，给人看再过 元()。
  */
 import { 原到账编号, 转抵尾 } from "@/lib/project/finance-board/origin-no";
-import { 整, 分 } from "@/lib/project/finance-board/cents";
+import { 整, 分 } from "@/lib/biz-core/cents";
 import { 手续费合, 手续费抵 } from "@/packs/finance/lib/board/bank-fee";
 
 export type 币额 = { 币种: string; 分: number };

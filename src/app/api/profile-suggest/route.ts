@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 沟通后补画像 } from "@/lib/project/follow-autofill";
 import { 留草稿 } from "@/lib/enterprise/ai-draft-keep";
 

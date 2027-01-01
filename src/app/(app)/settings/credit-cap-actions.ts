@@ -8,8 +8,8 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 改月上限, 规整月上限 } from "@/lib/enterprise/credit-cap";
 
 export async function 设成员月上限Action(成员id: string, 值: number | string | null): Promise<{ ok: true; 旧值: number | null; 新值: number | null; 变了: boolean } | { ok: false; error: string }> {

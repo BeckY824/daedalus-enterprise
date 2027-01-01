@@ -5,8 +5,8 @@
  * 存取、留痕、怎么查在 lib/enterprise/ai-balance-low.ts。
  */
 import { requireUser } from "@/lib/auth";
-import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/biz-core/org";
+import { 能改后台设置 } from "@/lib/biz-core/permissions";
 import { 读余额提醒, 改提醒线, 规整提醒线, type 余额提醒现状 } from "@/lib/enterprise/ai-balance-low";
 
 export async function 读余额提醒Action(): Promise<余额提醒现状 | null> {

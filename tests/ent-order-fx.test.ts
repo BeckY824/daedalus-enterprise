@@ -10,21 +10,21 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SA
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
-vi.mock("@/lib/enterprise/field-perm", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/field-perm")>();
+vi.mock("@/lib/biz-core/field-perm", async (原) => {
+  const m = await 原<typeof import("@/lib/biz-core/field-perm")>();
   return { ...m, 字段权限of: async () => (_: string) => "改" };
 });
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键, 读组织于 } from "@/lib/enterprise/org";
+import { 规则 } from "@/lib/biz-core/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 可标已开票键, 读组织于 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 北京日, 北京日期, 北京时刻, 无节假日的周五 } from "./helpers/beijing-date";
-import { 节假日表 } from "@/lib/enterprise/cn-workday";
+import { 节假日表 } from "@/lib/biz-core/cn-workday";
 import { 登记赢单汇率, 补取赢单汇率, 录赢单汇率, 重取赢单汇率, 解锁赢单汇率, 读赢单汇率 } from "@/packs/finance/lib/order-fx-db";
 import { 折人民币格of, 规整赢单汇率, 赢单汇率说明, 汇率没录话, 取不到话 } from "@/packs/finance/lib/order-fx";
 import { 填结算, 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";

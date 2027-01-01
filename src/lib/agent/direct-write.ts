@@ -17,7 +17,7 @@ import { prisma } from "../prisma";
 import { 新功能开着 } from "../capability";
 import { 读能力开关 } from "../capability-store";
 import { 找人详, 像号码 } from "./find-name";
-import { 显名列 } from "../enterprise/customer-title";
+import { 显名列 } from "@/lib/biz-core/customer-title";
 import type { Proposal } from "./proposals";
 
 export const 直写功能键 = "home-paste-direct-write";

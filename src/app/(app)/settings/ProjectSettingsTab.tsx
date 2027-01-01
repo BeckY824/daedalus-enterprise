@@ -4,7 +4,7 @@ import { 加组员角色, 改组员角色, 加项目异常类别, 改项目异�
 import { type 组织规则 } from "@/lib/project-core/org-rules";
 import type { 导出必填拦截Action } from "./required-block-actions";
 import { RevertLastCard, type 回退动作 } from "./RevertTrial";
-import type { 时限范围 } from "@/lib/enterprise/edit-perm-table";
+import type { 时限范围 } from "@/lib/biz-core/edit-perm-table";
 import { type 卡点默认, type 卡点角色开关 } from "@/lib/project-core/blocker-rules";
 import type { 原因行 } from "@/lib/project/blocker";
 import { type 三套提成比例, type 提成范围, type 按人提成比例 } from "@/packs/settings-cards";

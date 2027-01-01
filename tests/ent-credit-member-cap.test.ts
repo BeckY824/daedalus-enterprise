@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 单笔上限, 入账, 余额, 对账, 北京本月零点, 本月已用点数 } from "@/lib/enterprise/credit";
 import { 计量调用, 计量回执, 本月点数用完错, 点数不足错, 请求号错, 转写前判月上限, 漏记统计, 清漏记统计, 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 改月上限, 读月上限们, 取月上限, 月上限键, 规整月上限 } from "@/lib/enterprise/credit-cap";

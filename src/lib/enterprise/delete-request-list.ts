@@ -14,7 +14,7 @@ import { 合同金额们of, 能看合同 } from "@/lib/project/contracts-db";
 import { 订单金额列 } from "@/lib/project-core/order-amount";
 import { 指纹 } from "./ai-judge";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 带已加入, 能看项目, 权限项目选, type 谁 } from "./permissions";
+import { 带已加入, 能看项目, 权限项目选, type 谁 } from "@/lib/biz-core/permissions";
 
 export type 处理页列 = {
   /** null = 看的人没有看这些金额的权限（打码），不是没有钱 */

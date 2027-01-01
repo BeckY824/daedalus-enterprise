@@ -4,7 +4,7 @@
  */
 import type { 条件, 查询规格 } from "./query";
 import { 认状态写法, 读状态选项 } from "@/lib/enterprise/status-dict-read";
-import type { 状态类 } from "@/lib/enterprise/status-dict";
+import type { 状态类 } from "@/lib/biz-core/status-dict";
 
 const 字段类: Record<string, 状态类> = { 合同状态: "contractStatus", 备货状态: "stockStatus" };
 

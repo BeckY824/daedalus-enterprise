@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京时刻 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";

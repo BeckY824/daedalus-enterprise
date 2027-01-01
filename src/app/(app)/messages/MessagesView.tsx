@@ -26,7 +26,7 @@ import { 月日 } from "@/lib/utils";
 import { 多久以前, 通知分组 } from "@/components/NoticeBell";
 import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
 import { 去放弃参数, 豁免成了话, type 豁免次 } from "@/lib/enterprise/lead-giveup-core";
-import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
+import { 其他项, 默认驳回理由 } from "@/lib/biz-core/dict-kinds";
 import { 消息类别们, 是跟进提醒, 通知类别, type 消息看, type 消息类别 } from "@/lib/enterprise/notice-category";
 import type { 通知行 } from "@/lib/enterprise/notify";
 import { 读消息页, 标已读, 全部标已读, 驳回恢复申请, 不再提醒点评进展, type 消息页数据 } from "@/actions/notice-actions";

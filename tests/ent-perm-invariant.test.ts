@@ -29,12 +29,12 @@ vi.mock("@/app/(app)/customers/HandoverPendingLazy", () => ({ default: () => nul
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则 } from "@/lib/enterprise/rules";
+import { 规则 } from "@/lib/biz-core/rules";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 备好原因 } from "@/lib/project/blocker";
-import { 开票列表财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import CustomersPage from "@/app/(app)/customers/page";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 全局搜索 } from "@/actions/global-search";

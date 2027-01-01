@@ -1,5 +1,5 @@
 import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
-import { 核手填原因 } from "@/lib/enterprise/reason-text";
+import { 核手填原因 } from "@/lib/biz-core/reason-text";
 import { 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 
 /**

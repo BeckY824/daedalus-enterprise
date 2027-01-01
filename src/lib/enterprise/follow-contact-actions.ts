@@ -5,9 +5,9 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
-import { 公海名打码 } from "./phone-mask";
-import { 按客户打过码 } from "./name-mask";
-import { 权限组织 } from "./org";
+import { 公海名打码 } from "@/lib/biz-core/phone-mask";
+import { 按客户打过码 } from "@/lib/biz-core/name-mask";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 联系人总闸, 选的人删了, 项目沟通闸 } from "./follow-contact-gate";
 
 export async function 读联系人闸(...a: Parameters<typeof 读联系人闸未打码>) {

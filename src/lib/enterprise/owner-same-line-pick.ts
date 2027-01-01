@@ -8,7 +8,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 权限组织 } from "./org";
+import { 权限组织 } from "@/lib/biz-core/org";
 import { 交接范围对象, type 交接范围 } from "./owner-same-line";
 import { 对象的线, 接手人的线, 接手人对线, 真两边, 没同线可选话, 分开转话, type 线名 } from "./owner-same-line-core";
 
