@@ -642,6 +642,40 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
     }
   });
 
+  /** 把「向导自动分配」换成：先把项目负责人改掉、再抛错 */
+  async function 改负责人再抛错(新负责人: () => string) {
+    const g = globalThis as unknown as { __agentPageActs?: Record<string, unknown> };
+    const 原 = g.__agentPageActs;
+    g.__agentPageActs = { ...原, 向导自动分配: async (id: string) => { await prisma.project.update({ where: { id }, data: { ownerId: 新负责人() } }); throw new Error("分完才抛"); } };
+    const 静 = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      return await 向导({ 分配方式: 1 });
+    } finally {
+      g.__agentPageActs = 原;
+      静.mockRestore();
+    }
+  }
+
+  it("自动分配分完才抛错：说已分出去，不标待分配", async () => {
+    当(市场);
+    const r = await 改负责人再抛错(() => 另一销售);
+    expect(r).toMatchObject({ ok: true, 转走: true });
+    if (!r.ok) return;
+    expect(JSON.stringify(r)).not.toContain("没分出去");
+    const p = await 项目of(r.projectId);
+    expect([p.ownerId, p.awaitAssignAt]).toEqual([另一销售, null]);
+  });
+
+  it("自动分配抛错后负责人为空：按没分出去走待分配，不说已分出去", async () => {
+    当(市场);
+    const r = await 改负责人再抛错(() => "");
+    expect(r).toMatchObject({ ok: true, 转走: false });
+    if (!r.ok) return;
+    expect(JSON.stringify(r)).toContain("没分出去");
+    expect(JSON.stringify(r)).not.toContain("分出去了");
+    expect((await 项目of(r.projectId)).awaitAssignAt).not.toBeNull();
+  });
+
   it("自动分配 + 业务线「暂不分配」（非市场成员）：不自动分，留在新线索待分配，不发提醒（A7）", async () => {
     await prisma.entMember.updateMany({ where: { userId: { in: [销售, 另一销售] } }, data: { line: "内贸" } });
     当(销售经理);
