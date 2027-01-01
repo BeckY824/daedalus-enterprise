@@ -23,6 +23,7 @@ import { 读否记忆 } from "./dedup-off-pass";
 import { 读未建线索 } from "./unbuilt-record";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 读组织 } from "./org";
+import { 来访口 } from "@/packs/channel-visit-steps";
 import { notify } from "./notify";
 import { 客户名尾, 再建正文 } from "./notice-named";
 import { 通知文字打码 } from "./notice-mask";
@@ -241,7 +242,7 @@ export async function 记撞号确认(hitId: string, userId: string, 是重复�
 const 重复提交窗口分钟 = 10;
 /** 判重用录入人 id（同名两人不误判）：存在 EntRepeatEntry（结构化），沟通正文只写姓名行，不带 id（时间线、导出、AI 读沟通都会露出正文） */
 
-export type 活跃支入参 = { 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date; 号码?: string | null };
+export type 活跃支入参 = { /** T-1629：渠道来访要记的入口和判分支时的状态 */ 来访?: { entry: string; state: string; stuck: boolean }; 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date; 号码?: string | null };
 
 /** 查重键的子密钥：服务端密钥派生，域前缀和其它子密钥隔离（号码空间小，不加密钥的哈希能被穷举反查） */
 const 查重键密钥 = () => `dedup-off-key:${readSecretStrict()}`;
@@ -291,6 +292,7 @@ export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触
     }
     const f = await tx.followUp.create({ data: { type: "OTHER", title: `${同号标题}（重复咨询）`, content: 内容, status: "已完成", occurredAt: 现在, customerId: 参.customerId, ownerId: 参.ownerId }, select: { id: true } });
     await tx.entRepeatEntry.create({ data: { followUpId: f.id, userId: 参.我.id, customerId: 参.customerId, ownerId: 参.ownerId, createdAt: 现在 } });
+    await 来访口.记来访(tx, { customerId: 参.customerId, projectId: 参.projectId, followUpId: f.id, 渠道: 参.渠道, at: 现在, byUserId: 参.我.id, ...(参.来访 ?? { entry: "重复咨询", state: "活跃", stuck: false }) });
     if (!参.projectId) {
       // T-0668：沟通都挂项目——没传项目也先走系统写入模式找一遍（挂的项目只挑「推得给别人」的，客户名下可能还有录入人自己负责的）：有就挂最近在跟的（不建待办；收通知的人看不到也照挂，通知里不写项目名），一个在推的都没有才记在客户上
       const 挂 = await 系统写沟通挂哪个项目(参.customerId, 现在, tx);

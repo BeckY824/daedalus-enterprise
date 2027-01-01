@@ -1027,6 +1027,7 @@ const 派生: Record<string, Record<string, string>> = {
     memberUserId: "邀请协同选的人，或超时默认协同加进来的直属上级", remindCount: "已提醒几次，钟上系统加", nextRemindAt: "下次提醒的时刻，系统算（每 30 分钟）",
     dueAt: "90 分钟到点的时刻，系统算", decidedAt: "选定或超时默认的时刻，系统写", createdAt: "系统写",
   },
+  EntChannelVisit: { customerId: "再来访的客户，系统带", projectId: "这次挂到的项目，系统带", followUpId: "这次记下的沟通，系统带", channelId: "录入时选的渠道", channelOwnerId: "写入那一刻渠道的负责人，系统读", at: "来访时刻，系统写", byUserId: "录入人，当前登录账号", entry: "从哪个入口录的，系统写", state: "判分支时的客户状态，系统写", stuck: "沉睡客户这次没收回公海，系统写", diffPhone: "合并核实时系统写（下一张单）", mergedAt: "合并核实时系统写（下一张单）", releaseLogId: "这次收回公海的留痕，系统写" },
   EntRepeatEntry: {
     followUpId: "那条重复咨询沟通的 id，系统写（一条沟通一行）", userId: "录入的人（重复咨询触发人），系统写", customerId: "撞到的客户，系统写", ownerId: "沟通记到谁名下（撞号那一刻的现负责人），系统写", createdAt: "系统写",
   },
