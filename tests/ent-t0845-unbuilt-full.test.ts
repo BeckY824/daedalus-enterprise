@@ -20,7 +20,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 不设配额key, 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 读未建线索, 未建键 } from "@/lib/biz-core/unbuilt-record";
-import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
+import { 出口C建线索 } from "@/actions/repeat-inquiry-actions";
 import { 补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
 
 const 现在 = new Date(1_700_013_600_000);

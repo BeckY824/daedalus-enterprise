@@ -3,7 +3,7 @@
  * 「在 X 名下新建线索」键（重复咨询第一步 · 出口 C，lib/enterprise/repeat-inquiry.ts）：市场成员查号码撞上同事名下的客户、
  * 服务端说 出口C 时摆在撞号提示里，和「申请挂靠」「写进现有项目」并排。客户负责人接不了指定分配（停用、暂停 / 禁止、不是销售）时
  * 服务端带 交销售：键写「请上级指定销售」，交了不建线索，由客户负责人的直属上级（没有就系统管理员）手动指定（T-0577）。两种这里都没有选人框。
- * 建档向导（新建线索 / 新建客户）、首页查重框、首页 AI 新线索卡共用；服务端动作 customers/repeat-inquiry-actions.ts：只认号码、重查一遍。
+ * 建档向导（新建线索 / 新建客户）、首页查重框、首页 AI 新线索卡共用；服务端动作 actions/repeat-inquiry-actions.ts：只认号码、重查一遍。
  * 框里三样必填（同查重领取那一框）：这次的渠道、对接人、一条沟通。同事的客户资料、联系人名字一律不列：
  * 对接人默认挂「号码对应的那位联系人」（不显示名字），或者填新的人。结果就地写在键后面一行，建成了键收起。
  * 负责人接不了 / 到持有上限（服务端给 没人接）：框照开、顶上先说清，沟通内容下提醒别写客户名和联系方式，键写「提交并通知」；
@@ -21,10 +21,10 @@ import { 外贸精简 } from "@/lib/business-config";
 import { dayjs } from "@/lib/utils";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
-import { 出口C建线索, 出口C框数据, type 出口C框 } from "./repeat-inquiry-actions";
+import { 出口C建线索, 出口C框数据, type 出口C框 } from "@/actions/repeat-inquiry-actions";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
-import type { 查重领取沟通 } from "./pool-actions";
+import type { 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 import { 认带进来的, 号哈希, type 带进来的渠道 } from "@/components/customer/DedupeClaimKey";
 import { 出口C说明 } from "@/components/customer/dedupe-claim-shared";
 export { 出口C说明 };

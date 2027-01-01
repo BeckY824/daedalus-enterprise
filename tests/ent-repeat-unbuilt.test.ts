@@ -74,7 +74,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
+import { 出口C建线索 } from "@/actions/repeat-inquiry-actions";
 import { 出口C项目名, 负责人接不了为什么, 负责人到上限为什么 } from "@/lib/enterprise/repeat-inquiry";
 import { 补建待补建, 不补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
 import {

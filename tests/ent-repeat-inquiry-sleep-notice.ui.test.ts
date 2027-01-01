@@ -22,7 +22,7 @@ const plugin: Plugin = {
     stub(
       /(^|\/)repeat-inquiry-actions$/,
       补全动作桩(
-        "src/app/(app)/customers/repeat-inquiry-actions.ts",
+        "src/actions/repeat-inquiry-actions.ts",
         `export const 出口C框数据=async()=>window.__框;export const 出口C建线索=async()=>({ok:true,提示:'ok',负责人:'乙'});`,
       ),
     );

@@ -22,7 +22,7 @@ import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 本人接收key } from "@/lib/enterprise/receive-self";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
+import { 出口C建线索, 出口C框数据 } from "@/actions/repeat-inquiry-actions";
 import { 补建待补建, 不补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
 import { 读待补建栏, 待补建栏链接, 不能处理待补建话, 手选的人接不了话 } from "@/lib/enterprise/repeat-unbuilt";
 import { 读未建线索, 未建键 } from "@/lib/biz-core/unbuilt-record";

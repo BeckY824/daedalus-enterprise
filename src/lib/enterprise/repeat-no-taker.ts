@@ -1,6 +1,6 @@
 /**
  * 老客户再次咨询、客户负责人接不了 → 交他的直属上级手动指定（客户 E-1416 第 04 条，T-0577）。三条路共用这一个收尾：
- * 出口 C 负责人接不了 / 到持有上限（customers/repeat-inquiry-actions.ts）、确认卡和没有确认卡的入口（repeat-inquiry-v1-run.ts 接不了转手动指定）。
+ * 出口 C 负责人接不了 / 到持有上限（actions/repeat-inquiry-actions.ts）、确认卡和没有确认卡的入口（repeat-inquiry-v1-run.ts 接不了转手动指定）。
  * 只留「未建线索」待补建记录 + 发通知；从不写项目、分配、沟通，不收回公海、不挑人。处理在 repeat-unbuilt.ts，90 分钟再提醒在 repeat-unbuilt-clock.ts
  */
 import { prisma, defaultClient } from "@/lib/prisma";

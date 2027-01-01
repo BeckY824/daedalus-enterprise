@@ -35,7 +35,7 @@ export type 线 = "内贸" | "外贸";
  * - 是什么：Setting 表一行（key 就是下面这个字符串），只管 kind = 营销企划 的分配记不记进接手人当月的数（计不计数()）。
  * - 写入：代码里没有任何写入点（src、scripts 都没有 setSetting / upsert 它）；只有 tests/enterprise-lead-assign.test.ts 造数据时写。
  *   生产里没存这一行，等于「算」；真要改只能直接写 Setting 行。
- * - 读取（只读，getSetting 再喂给 计不计数）：leads/assign-actions.ts（手动分、自动分两处）、customers/repeat-inquiry-actions.ts、
+ * - 读取（只读，getSetting 再喂给 计不计数）：leads/assign-actions.ts（手动分、自动分两处）、actions/repeat-inquiry-actions.ts、
  *   assign-eta.ts、direct-assign.ts、repeat-unbuilt.ts（后三个在 lib/enterprise/）。
  * - 为什么没有界面入口：10-24 会上营销企划线索走哪边、算不算数没定，先和营销线索一样算，只留这个口子；
  *   定了口径再决定是加后台开关（要同时补操作留痕）还是直接改 计不计数()。在那之前不加入口，免得没定的口径被当成已有功能。
