@@ -323,8 +323,7 @@ export async function 推通知们(ids: readonly string[]): Promise<void> {
         先后: 推送先后(r.kind),
         跑: () => 推一条(c, 收, r),
         过期: async () => {
-          await prisma.entNotice
-            .updateMany({ where: { id: r.id, feishuStatus: "待推" }, data: { feishuStatus: "失败", feishuError: 排太久话, feishuAt: new Date() } })
+          await 改通知们("飞书", prisma, { id: r.id, feishuStatus: "待推" }, { feishuStatus: "失败", feishuError: 排太久话, feishuAt: new Date() })
             .catch(() => {});
         },
       });

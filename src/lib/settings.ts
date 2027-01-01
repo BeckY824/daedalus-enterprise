@@ -148,6 +148,30 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
   invalidateSettingsCache();
 }
 
+/** 库里此刻的原文，不走缓存；没有这个 key = null */
+export async function 读设置原文(key: string): Promise<string | null> {
+  return (await prisma.setting.findUnique({ where: { key } }))?.value ?? null;
+}
+
+/** 比对后写：只有库里还是读到的那份原文才写成（原文 null = 当时没有这个 key，靠主键撞来判别人刚建过） */
+export async function 比对写设置(key: string, 原文: string | null, 新文: string): Promise<boolean> {
+  const 成 = 原文 == null
+    ? await prisma.setting.create({ data: { key, value: 新文 } }).then(() => true, (e: { code?: string }) => { if (e?.code === "P2002") return false; throw e; }) // 只认撞主键＝别人刚存；锁超时等库错误照常抛
+    : (await prisma.setting.updateMany({ where: { key, value: 原文 }, data: { value: 新文 } })).count === 1;
+  invalidateSettingsCache();
+  return 成;
+}
+
+/** 取走一个 key：回它的原文并删掉；没有、或被别处先取走 = null */
+export async function 取走设置(key: string): Promise<string | null> {
+  const 行 = await prisma.setting.findUnique({ where: { key } });
+  if (!行) return null;
+  const 删 = await prisma.setting.deleteMany({ where: { key } });
+  if (!删.count) return null;
+  invalidateSettingsCache();
+  return 行.value;
+}
+
 /* ---------- 敏感值加解密 ---------- */
 
 function derivedKey(): Buffer {

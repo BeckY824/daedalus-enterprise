@@ -1,4 +1,4 @@
-import { 读项目, 读人员 } from "@/lib/pack-read";
+import { 读项目, 读人员, 事务里读 } from "@/lib/pack-read";
 import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
 import { 包库 } from "@/lib/pack-db";
 import { 成员选项 } from "@/lib/utils";
@@ -530,7 +530,7 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
       select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true, signOwnerId: true, result: true, signDate: true } } },
       orderBy: { at: "asc" },
     }),
-    签.库.projectNodeLog.findMany({
+    事务里读("看板", "项目", 签.库).projectNodeLog.findMany({
       where: {
         kind: "node", fromPhase: "商机", toPhase: "订单", AND: [订单落段(段)],
         userId: 留痕不算历史分析.userId,

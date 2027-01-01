@@ -22,7 +22,7 @@ function 准看(包: 包名, 类: 资料类): void {
   if (!包要看[包].includes(类)) throw new Error(`${包}包没声明要看${类}`);
 }
 
-export function 读客户(包: 包名): 只读表<"customer" | "customerExtra" | "customerOwnerLog" | "entPoolInvalidLog"> {
+export function 读客户(包: 包名): 只读表<"customer" | "customerExtra" | "customerOwnerLog" | "entPoolInvalidLog" | "projectCustomer" | "followPlan"> {
   准看(包, "客户");
   return prisma;
 }
@@ -49,7 +49,7 @@ export function 读人员(包: 包名, 范?: 范围): 只读表<"user" | "entTen
   return 取(范);
 }
 
-export function 读项目(包: 包名, 范?: 范围): 只读表<"project" | "projectMember" | "projectNodeLog" | "entBlocker" | "entLeadVerify"> {
+export function 读项目(包: 包名, 范?: 范围): 只读表<"project" | "projectMember" | "projectNodeLog" | "entBlocker" | "entLeadVerify" | "entBlockerReason" | "entBlockerReasonLink"> {
   准看(包, "项目");
   return 取(范);
 }
@@ -81,13 +81,14 @@ export function 事务里读<类 extends keyof 事务类表, 库 extends Partial
 
 export function 读沟通原文(包: 包名, 看的人?: 看的人) {
   准看(包, "沟通原文");
-  const 表: 只读表<"followUp" | "followUpSource" | "followUpProject" | "inboundCommunicationIngest" | "entProjectNote"> = prisma;
+  const 表: 只读表<"followUp" | "followUpSource" | "followUpProject" | "inboundCommunicationIngest" | "entProjectNote" | "entFollowUpMeta"> = prisma;
   return {
     followUp: 表.followUp,
     followUpSource: 表.followUpSource,
     followUpProject: 表.followUpProject,
     inboundCommunicationIngest: 表.inboundCommunicationIngest,
     entProjectNote: 表.entProjectNote,
+    entFollowUpMeta: 表.entFollowUpMeta,
     /**
      * 这些项目各自最近一条沟通的生效时刻（不晚于 now；没删、不是任务 / 提醒）。
      * 不带按请求的限定：项目编号要先按可见范围取好再传进来。

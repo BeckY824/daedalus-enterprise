@@ -8,7 +8,7 @@
  */
 import { 查通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 包库 } from "@/lib/pack-db";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { 取走设置 } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { 推通知们 } from "@/packs/feishu/lib/feishu-push";
@@ -22,17 +22,14 @@ export const 补推上限 = 20;
 const 只站内 = /只发站内|^静音记号不推送$|^站内合并行不推/;
 
 export async function 处理重推请求(现在: Date = new Date()): Promise<number> {
-  const 行 = await prisma.setting.findUnique({ where: { key: 补推请求键 } });
-  if (!行) return 0;
-  const 删 = await prisma.setting.deleteMany({ where: { key: 补推请求键 } });
-  if (!删.count) return 0;
-  invalidateSettingsCache();
+  const 原文 = await 取走设置(补推请求键);
+  if (原文 === null) return 0;
   let ids: string[] = [];
   try {
-    const j = JSON.parse(行.value) as { ids?: unknown };
+    const j = JSON.parse(原文) as { ids?: unknown };
     if (Array.isArray(j?.ids)) ids = [...new Set(j.ids.filter((x): x is string => typeof x === "string" && x !== ""))].slice(0, 补推上限);
   } catch {
-    console.warn("[飞书补推] 键格式不对，已删", 行.value.slice(0, 200));
+    console.warn("[飞书补推] 键格式不对，已删", 原文.slice(0, 200));
     return 0;
   }
   if (!ids.length) {

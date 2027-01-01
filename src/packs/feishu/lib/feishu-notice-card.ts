@@ -18,7 +18,7 @@
  * - 客户给了别人、计划仍是本人的：网页也不让改期，只给「完成」
  */
 import { 查通知, 查一条通知 } from "@/lib/pack-write/notice";
-import { 读项目, 读人员 } from "@/lib/pack-read";
+import { 读项目, 读人员, 读客户 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
@@ -82,7 +82,7 @@ const 计划列 = {
 } as const;
 /** 按 id 读计划（看全部：转走的也要读得到，才说得出「不归你」）；归不归他由调用方判 */
 export const 读计划们 = (ids: readonly string[]) =>
-  看全部(() => 分段查([...new Set(ids)], (段) => prisma.followPlan.findMany({ where: { id: { in: 段 } }, select: 计划列 })));
+  看全部(() => 分段查([...new Set(ids)], (段) => 读客户("飞书").followPlan.findMany({ where: { id: { in: 段 } }, select: 计划列 })));
 export type 计划行 = Awaited<ReturnType<typeof 读计划们>>[number];
 
 export const 不在了话 = "这条计划已经不在了";
