@@ -12,7 +12,7 @@ vi.mock("@/lib/biz-core/view-as", async (原) => ({ ...(await 原<object>()), �
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 读对话, 落一轮 } from "@/app/(app)/dashboard/threads";
+import { 读对话, 落一轮 } from "@/actions/chat-threads";
 import { 历史成屏 } from "@/lib/thread-history";
 import { POST } from "@/app/api/ai/stream/route";
 

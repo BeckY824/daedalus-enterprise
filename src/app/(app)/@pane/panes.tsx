@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import ConversationList from "@/app/(app)/dashboard/ConversationList";
-import { 列对话 } from "@/app/(app)/dashboard/threads";
+import { 列对话 } from "@/actions/chat-threads";
 import { llmEnabled } from "@/lib/llm";
 
 /**

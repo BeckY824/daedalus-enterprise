@@ -14,7 +14,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { 读对话, 落一轮 } from "@/app/(app)/dashboard/threads";
+import { 读对话, 落一轮 } from "@/actions/chat-threads";
 import { 历史成屏 } from "@/lib/thread-history";
 import { 记带卡 } from "@/lib/ai-card-refs";
 

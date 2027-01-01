@@ -63,7 +63,7 @@ import { detachContact, undoDetachContact, deleteUnassignedContact, restoreConta
 import { 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
 import { mergeLeadInto } from "@/app/(app)/leads/actions";
 import { 读我的通知 } from "@/actions/notice-actions";
-import { 列对话, 读对话 } from "@/app/(app)/dashboard/threads";
+import { 列对话, 读对话 } from "@/actions/chat-threads";
 import { 名字打过码 } from "@/lib/biz-core/name-mask";
 import { 并进来的合并单, 项目合并单们 } from "@/app/(app)/customers/merge-actions";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -703,7 +703,7 @@ describe("X³ 报错话、写入卡、读数里的自由文字", () => {
     expect(await 改("乙")).toContain("备13655557777");
   });
   it("对话改名：改名框带的是打过码的标题，存回去还是原号", async () => {
-    const { 重命名对话 } = await import("@/app/(app)/dashboard/threads");
+    const { 重命名对话 } = await import("@/actions/chat-threads");
     const { id } = await raw.aiConversation.create({ data: { ownerId: 人.兼管, title: "问13655558888的事" } });
     expect(await 以("兼管", () => 重命名对话(id, "再问136****8888的事"))).toEqual({ ok: true });
     expect((await raw.aiConversation.findUnique({ where: { id } }))!.title).toBe("再问13655558888的事");

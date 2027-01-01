@@ -1,4 +1,4 @@
-import { 落一轮 } from "./threads";
+import { 落一轮 } from "@/actions/chat-threads";
 
 const 串 = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
 

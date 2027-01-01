@@ -14,7 +14,7 @@ const plugin: Plugin = { name: "ent-view-as-picker", setup(b) {
   b.onResolve({ filter: /^next\/(navigation|link)$/ }, a => ({ path: a.path, namespace: "fixture" }));
   b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|AiDock|MobileNoteSheet)$/ }, a => ({ path: a.path, namespace: "empty-child" }));
   // 对话栏引的 "use server" 文件换成空壳（不把库打进浏览器包）
-  b.onResolve({ filter: /^\.\/threads$/ }, a => ({ path: a.path, namespace: "threads" }));
+  b.onResolve({ filter: /(^|\/)chat-threads$/ }, a => ({ path: a.path, namespace: "threads" }));
   b.onLoad({ filter: /.*/, namespace: "threads" }, () => ({ contents: "export async function 重命名对话(){return {ok:true}} export async function 删除对话(){return {ok:true}}" }));
   b.onLoad({ filter: /.*/, namespace: "empty-child" }, () => ({ contents: "export default function Empty(){return null} export function AiMeterBar(){return null}" }));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ resolveDir: process.cwd(), contents: a.path === "next/link"

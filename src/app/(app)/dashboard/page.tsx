@@ -12,7 +12,7 @@ import { loadWatchlistPage } from "@/lib/sentinel-data";
 import { 取新线索卡数据 } from "@/lib/flows/new-lead-card-data";
 import HomeChat, { type Suggestion } from "./HomeChat";
 import StartCard from "./StartCard";
-import { 读对话 } from "./threads";
+import { 读对话 } from "@/actions/chat-threads";
 import { 最近客户 } from "@/actions/global-search";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";

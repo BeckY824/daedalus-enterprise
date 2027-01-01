@@ -151,7 +151,7 @@ export function sanitizeBrief(raw: unknown): CustomerBrief {
 }
 
 /** 简报引用的记录：编号对应提示词里的 [n]，前端据此显示出处 */
-/** 无权限：翻历史时这条沟通现在看不到了（dashboard/threads.ts 读对话 重算），摘录已清空，引用编号点开写「已无权限查看」 */
+/** 无权限：翻历史时这条沟通现在看不到了（actions/chat-threads.ts 读对话 重算），摘录已清空，引用编号点开写「已无权限查看」 */
 export type BriefRecord = { n: number; id: string; date: string; label: string; excerpt: string; 无权限?: boolean };
 
 /**
