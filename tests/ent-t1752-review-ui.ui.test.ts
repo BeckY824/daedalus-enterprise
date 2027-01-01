@@ -97,7 +97,7 @@ it("通过：接手人接不了时原因写在这一条、单子留着；成了�
   await 钮(行(成.page, "a") as unknown as Page, "通过").click();
   await expect.poll(() => 行(成.page, "a").count()).toBe(0);
   expect(await 行(成.page, "b").count()).toBe(1);
-  expect(await 调(成.page)).toEqual([["通过", "a", "u9", undefined]]);
+  expect(await 调(成.page)).toEqual([["通过", "a", "u9", undefined, ""]]);
   await 成.page.close();
 });
 
@@ -109,7 +109,7 @@ it("改过线：通过时接手人和全部的线一起传", async () => {
   await 选(page, "项目 编的项目一", "内贸");
   await 钮(page, "通过").click();
   await expect.poll(() => 行(page, "a").count()).toBe(0);
-  expect(await 调(page)).toEqual([["通过", "a", "u9", [{ 种: "客户", id: "c", 新线: "外贸" }, { 种: "项目", id: "p1", 新线: "内贸" }, { 种: "项目", id: "p2", 新线: "内贸" }]]]);
+  expect(await 调(page)).toEqual([["通过", "a", "u9", [{ 种: "客户", id: "c", 新线: "外贸" }, { 种: "项目", id: "p1", 新线: "内贸" }, { 种: "项目", id: "p2", 新线: "内贸" }], ""]]);
   expect(errors).toEqual([]); await page.close();
 });
 
@@ -120,7 +120,7 @@ it("改了又改回发起人选的：不传改线", async () => {
   await 选(page, "客户 编的客户甲", "外贸");
   await 钮(page, "通过").click();
   await expect.poll(() => 行(page, "a").count()).toBe(0);
-  expect(await 调(page)).toEqual([["通过", "a", "u9", undefined]]);
+  expect(await 调(page)).toEqual([["通过", "a", "u9", undefined, ""]]);
   await page.close();
 });
 
