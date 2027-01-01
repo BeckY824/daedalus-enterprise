@@ -125,6 +125,16 @@ describe("打法动作：开关和装机", () => {
     for (const f of 八个()) expect(await 作为("director", f)).toEqual(没开);
     expect(await 取("sales")).toEqual({ 段: "", 名单: [] });
   });
+  it("停付费停了教练：AI 不再带打法；续上照带（T-1813）", async () => {
+    await 上线("coach", "教练");
+    await 作为("sales", () => 动作.选教练打法(人们.coach.id));
+    const 问 = () => 作为("sales", () => agent端口().取打法({ userId: 人们.sales.id, 业务线: null, 阶段: null, 问题: 问句 }));
+    expect(await 问()).not.toEqual([]);
+    vi.stubEnv("CRM_PACKS_PAUSED", "教练");
+    expect(await 问()).toEqual([]);
+    vi.stubEnv("CRM_PACKS_PAUSED", "");
+    expect(await 问()).not.toEqual([]);
+  });
   it("教练包没装：8 个动作都回没开通，取打法回空", async () => {
     await 上线("coach", "教练");
     await 作为("sales", () => 动作.选教练打法(人们.coach.id));

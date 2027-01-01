@@ -91,6 +91,14 @@ describe("/api/receipt-ocr", () => {
     expect(await 库()).toEqual(前);
     expect(await 探(销售)).toBe(200);
   });
+  it("停付费停了财务：识别接口当没有，续上照认（T-1813）", async () => {
+    expect((await 认(销售)).码).toBe(200);
+    vi.stubEnv("CRM_PACKS_PAUSED", "财务");
+    expect((await 认(销售)).码).toBe(404);
+    expect(await 探(销售)).toBe(404);
+    vi.stubEnv("CRM_PACKS_PAUSED", "");
+    expect((await 认(销售)).码).toBe(200);
+  });
   it("开关、板块、凭证任一关着：404", async () => {
     for (const 项 of [{ shot: false }, { board: false }, { proof: false }]) {
       await 开(项);

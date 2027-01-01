@@ -3,6 +3,7 @@
  * agent/tools.ts 不许引这份。底座里能引它的只有 tests/block-boundary.test.ts 名单里的文件。各包没装时回什么，写在各个口上。
  */
 import { 装着 } from "./installed";
+import { 包停了 } from "@/lib/packs-off";
 import { 开票条件, 项目字段按开票开关 } from "@/packs/finance/lib/invoiced-state";
 import { AI改合同提示 } from "@/packs/finance/lib/board/change-guard";
 import type { 回款直答 } from "@/packs/finance/lib/agent/payment-direct";
@@ -38,9 +39,9 @@ export function agent端口(装: (包: 包名) => boolean = 装着) {
       装("财务") ? 记回款(...参) : { ok: false, error: "这家没装财务，不能记回款" },
     删回款: async (...参: Parameters<typeof 删回款>): Promise<Awaited<ReturnType<typeof 删回款>> | { ok: false; error: string }> =>
       装("财务") ? 删回款(...参) : { ok: false, error: "这家没装财务，不能撤回款" },
-    /** 问怎么回时带的打法（T-1642）；教练没装回空 */
+    /** 问怎么回时带的打法（T-1642）；教练没装、停付费回空 */
     取打法: (async (问) => {
-      if (!装("教练")) return [];
+      if (!装("教练") || 包停了("教练")) return []; // 只读表，prisma 那层停用拦不管（T-1813）
       return (await import("@/packs/coach/lib/playbook-take")).取打法们(问);
     }) as 打法口,
     录音点评开着: async () => (装("教练") ? 录音点评开着() : false),

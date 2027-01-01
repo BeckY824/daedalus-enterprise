@@ -5,6 +5,7 @@ import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能填结算, type 谁 } from "@/lib/biz-core/permissions";
+import { 包停了 } from "@/lib/packs-off";
 import { getCurrentUser } from "@/lib/auth";
 import { 发票识别开着 } from "@/lib/project-core/invoice-ocr-switch";
 import { 处理发票识别 } from "@/packs/finance/lib/invoice-ocr/handle";
@@ -25,7 +26,7 @@ const 记一次 = 建限次(30);
 
 export async function POST(req: Request) {
   return 处理发票识别(req, {
-    开着: () => 发票识别开着(),
+    开着: () => !包停了("财务") && 发票识别开着(),
     认人: async () => {
       const 我 = await getCurrentUser();
       if (!我) return NextResponse.json({ ok: false, error: "登录已失效，请重新登录" }, { status: 401 });
