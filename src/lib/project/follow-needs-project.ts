@@ -10,6 +10,7 @@
  * 组员看客户是连带只读（P-看-08，限定层拦在下面新建）：核过「能往项目记沟通」的那一笔，两条写入路各自按全部写（只写沟通和连带几样），
  * 组员在只读客户上只能新记沟通，改已有的、建待办 / 计划照旧只读（P-沟通-04）。
  */
+import { 有规矩 } from "@/lib/house-rules";
 import { 读放权档, 直写要先问话 } from "./ai-level-read";
 import { 看不到客户话 } from "./follow-needs-project-text";
 import { prisma } from "../prisma";

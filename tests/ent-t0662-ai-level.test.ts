@@ -123,8 +123,10 @@ describe("放权两档", () => {
 });
 
 describe("直写不绕开档位", () => {
-  const 卡 = (): Parameters<typeof applyProposal>[0] => ({ id: "卡1", kind: "add_followup", reason: "", customerId: 客户, customerName: "编的客户", type: "PHONE", title: "", content: "客户说样品收到了，下周再约时间细聊", occurredAt: 当天 });
+  const 卡 = (): Parameters<typeof applyProposal>[0] => ({ id: "卡1", kind: "add_followup", reason: "聊天里说到的", customerId: 客户, customerName: "编的客户", contactId: 联系人, type: "PHONE", title: "", content: "客户说样品收到了，下周再约时间细聊", occurredAt: 当天 });
   const 当天 = new Date(现在 - 3_600_000).toISOString();
+  let 联系人 = "";
+  beforeEach(async () => { 联系人 = (await prisma.contact.create({ data: { name: "编的联系人", phone: "13800000001", customerId: 客户, isPrimary: true } })).id; });
   const 只差沟通 = () => prisma.project.update({ where: { id: 项目 }, data: { budgetLevel: "预算充足", priceSense: "价格认可" } });
   const 沟通数 = () => prisma.followUp.count();
 
@@ -132,7 +134,7 @@ describe("直写不绕开档位", () => {
     await 只差沟通();
     mocks.回 = { 建议: [] };
     const r = await applyProposal(卡(), { 来源 });
-    expect(r).toMatchObject({ ok: true });
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
     expect(await 沟通数()).toBe(2);
     expect((await 读()).node).toBe("潜客培育");
     if (来源 === "粘贴直写") expect((r as { message: string }).message).toContain(问);
@@ -155,12 +157,13 @@ describe("直写不绕开档位", () => {
     expect(await 沟通数()).toBe(2);
   });
   it("停在阶段最后一格：不推，问一句指到「完成节点」", async () => {
-    await setSetting("orgRules", { ...默认组织规则, 节点推进: { 开: true, 必填: { 有效线索: ["预算能力", "价格感知"] } } });
+    await setSetting("orgRules", { ...默认组织规则, 节点推进: { 开: true, 必填: { 线索推进: ["预算能力", "价格感知"] } } });
     invalidateSettingsCache();
-    await prisma.project.update({ where: { id: 项目 }, data: { node: "有效线索" } });
+    await prisma.project.update({ where: { id: 项目 }, data: { node: "线索推进", demandStatus: "需求明确" } });
+    await prisma.projectNodeLog.create({ data: { projectId: 项目, userId: 甲.id, fromPhase: "线索", fromNode: "线索验证", toPhase: "线索", toNode: "线索推进", at: new Date(现在 - 7_200_000) } });
     const r = await 自动填();
-    expect(r.已填?.问).toContain("请到项目里点「完成节点」");
-    expect((await 读()).node).toBe("有效线索");
+    expect(r.已填?.问, JSON.stringify(r)).toContain("请到项目里点「完成节点」");
+    expect((await 读()).node).toBe("线索推进");
   });
   it("不是企业版：不先问", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
