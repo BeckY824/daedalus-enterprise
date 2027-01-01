@@ -180,7 +180,7 @@ async function 翻到(page: Page, id: string) {
   return 顶(page, id);
 }
 const 点进 = (page: Page, id: string) => 行(page, id).locator(".msg-hit").click();
-/** 点进去，并回点下去那一下这一行的高度（页面记的就是这一刻的）。翻到() 量的是点之前的，慢机器上两者之间页面还可能挪 */
+/** 点进去，并回点下去那一下这一行的高度（页面记的就是这一刻的）。翻到() 量的是点之前的，慢机器上两者之间页面还可能挪；每点一次都要重新量，不能拿上一次的比 */
 async function 点进记顶(page: Page, id: string) {
   await page.evaluate((id) => window.addEventListener("click", () => {
     (window as unknown as { __点时顶: number }).__点时顶 = document.querySelector(`.msg-row[data-nid="${id}"]`)!.getBoundingClientRect().top;
@@ -196,7 +196,7 @@ describe.each([1440, 390])("%i 宽", (width) => {
     try {
       await 行(page, "n0").waitFor();
       await 翻到(page, "n40");
-      const y = await 点进记顶(page, "n40");
+      let y = await 点进记顶(page, "n40");
       const 返回 = page.getByTestId("back-to-list");
       await expect.poll(() => 返回.textContent()).toBe("返回消息");
       await 返回.click();
@@ -204,12 +204,12 @@ describe.each([1440, 390])("%i 宽", (width) => {
       expect(await 网址(page)).toBe("/messages?c=全部");
       await expect.poll(() => 行(page, "n40").getAttribute("data-flash")).toBe("");
 
-      await 点进(page, "n40");
+      y = await 点进记顶(page, "n40");
       await page.getByRole("heading", { name: "详情 n40" }).waitFor();
       await 铃(page);
       await 回到(page, "n40", y);
 
-      await 点进(page, "n40");
+      y = await 点进记顶(page, "n40");
       await page.getByRole("heading", { name: "详情 n40" }).waitFor();
       await page.goBack();
       await 回到(page, "n40", y);
@@ -236,14 +236,14 @@ describe.each([1440, 390])("%i 宽", (width) => {
     const { page, context } = await 开(width);
     try {
       await 行(page, "n0").waitFor();
-      const y = await 翻到(page, "n40");
-      await 点进(page, "n40");
+      await 翻到(page, "n40");
+      let y = await 点进记顶(page, "n40");
       const 返回 = page.getByTestId("back-to-list");
       await 返回.waitFor();
       await page.evaluate(() => { const w = window as unknown as { __卡?: Promise<void>; __放开: () => void }; w.__卡 = new Promise((f) => { w.__放开 = f; }); });
       await 返回.click();
       await 回到(page, "n40", y);
-      await 点进(page, "n40");
+      y = await 点进记顶(page, "n40");
       await 返回.waitFor();
       await page.evaluate(() => {
         const w = window as unknown as { __行: { id: string; createdAt: string }[]; __卡?: Promise<void>; __放开: () => void };
@@ -383,8 +383,7 @@ describe.each([1440, 390])("%i 宽", (width) => {
       await 行(page, "toShip").waitFor();
       await 行(page, "toShip").evaluate((e) => e.scrollIntoView({ block: "center" }));
       await 等(page);
-      const y = await 顶(page, "toShip");
-      await 点进(page, "toShip");
+      const y = await 点进记顶(page, "toShip");
       await page.getByRole("heading", { name: "发货待办" }).waitFor();
       const 返回 = page.getByTestId("back-to-list");
       await expect.poll(() => 返回.textContent()).toBe("返回消息");
@@ -431,14 +430,14 @@ describe("换类、返回和重拉", () => {
       await 行(page, "g1").waitFor();
       await 类钮(page, "全部");
       await 行(page, "n0").waitFor();
-      const y = await 翻到(page, "n40");
-      await 点进(page, "n40");
+      await 翻到(page, "n40");
+      let y = await 点进记顶(page, "n40");
       await page.getByTestId("back-to-list").click();
       await 回到(page, "n40", y);
       expect(await 标题(page)).toBe("全部");
       expect(await 网址(page)).toBe("/messages?c=全部");
 
-      await 点进(page, "n40");
+      y = await 点进记顶(page, "n40");
       await page.getByRole("heading", { name: "详情 n40" }).waitFor();
       await page.goBack();
       await 回到(page, "n40", y);
@@ -474,10 +473,10 @@ describe("换类、返回和重拉", () => {
       await 行(page, "g1").waitFor();
       await 类钮(page, "全部");
       await 行(page, "n0").waitFor();
-      const y = await 翻到(page, "n40");
+      await 翻到(page, "n40");
       await 后台刷新();
       expect(await 网址(page)).toBe("/messages?c=要处理");
-      await 点进(page, "n40");
+      const y = await 点进记顶(page, "n40");
       await page.getByRole("heading", { name: "详情 n40" }).waitFor();
       await page.goBack();
       await 回到(page, "n40", y);
