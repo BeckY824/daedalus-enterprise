@@ -15,7 +15,7 @@ import { 归一分配落库 } from "./assign-five-db";
 import { 客户分配叫法, 客户分配序号 } from "@/lib/biz-core/dict";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 读市场成员们 } from "./market-db";
+import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
 import { 是销售角色 } from "@/lib/biz-core/assign-line";
 import { 历史里的公海捞取叫法, 记分配方式历史, type 事由 } from "./pool-way";
 

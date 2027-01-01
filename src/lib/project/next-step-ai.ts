@@ -9,7 +9,7 @@ import { 给AI日期 } from "@/lib/ai-date";
 import { 读离职交接批, 带交接痕 } from "@/lib/biz-core/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 北京今天零点 } from "@/lib/roster-week";
-import { 市场进不了详情的, 被遮项目们 } from "@/lib/enterprise/market-view-db";
+import { 被遮项目们 } from "@/lib/enterprise/market-view-db"; import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能看项目, 带已加入, 权限项目选 } from "@/lib/biz-core/permissions";

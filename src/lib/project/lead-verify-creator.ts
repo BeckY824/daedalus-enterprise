@@ -16,7 +16,7 @@ import { 市场复核人们, 是系统管理员of, 直属上级of, 离职直属�
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
 import { 不执行, 首条提醒到期, 首条步后, 超时提醒到期 } from "@/lib/enterprise/reply-overdue";
 import { 按能开发, 没负责人找 } from "@/lib/enterprise/notice-open";
-import { 读市场成员们 } from "@/lib/enterprise/market-db";
+import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
 import { 系统 } from "@/lib/project-core/timeout";
 import { MQL合格去 } from "./mql";
 import { 改节点, 有效沟通差of } from "./db";

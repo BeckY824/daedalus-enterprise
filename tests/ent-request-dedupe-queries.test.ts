@@ -181,7 +181,7 @@ describe("一次请求里参考数据只读一遍（F1）", () => {
   });
 
   it("同一请求里库没变：会话用户、市场成员设置各只查一遍；换一次请求重查", async () => {
-    const { 读市场成员们 } = await import("@/lib/enterprise/market-db");
+    const { 读市场成员们 } = await import("@/lib/biz-core/market-members-db");
     const { 读组织 } = await import("@/lib/biz-core/org");
     const 数 = async () => {
       // 同 量()：开开关后先等齐再清空，跑完、关开关前再等齐才数（晚到的日志进来时开关已关会被丢掉，数少）

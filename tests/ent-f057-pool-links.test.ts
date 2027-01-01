@@ -15,7 +15,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 项目链接们, 补项目去, 项目页地址 } from "@/lib/project/customer-detail-direct";
-import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
+import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
 import { 能看的项目, 看不到的在推数 } from "@/app/(app)/customers/[id]/project-zone";
 
 type 人 = { id: string; role: string; name: string; email: string; title: string; avatar: string | null };

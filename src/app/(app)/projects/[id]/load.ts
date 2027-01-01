@@ -62,9 +62,9 @@ import { 单名打过码, 教练文字打码法 } from "@/lib/biz-core/name-mask
 import { 有效线索节点, 要沟通的节点 } from "@/lib/biz-core/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project-core/owner-write";
-import { 隔级才看得到, 市场进不了详情, 读市场身份, 读市场并入项目, 读本人并入项目, 读离职交接自, 读市场停用建 } from "@/lib/enterprise/market-view-db";
+import { 隔级才看得到, 市场进不了详情, 读市场并入项目, 读本人并入项目, 读离职交接自, 读市场停用建 } from "@/lib/enterprise/market-view-db"; import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
 import { 离职交接走了 } from "@/lib/biz-core/offboard-scope";
-import { 读市场成员们 } from "@/lib/enterprise/market-db";
+import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
 import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view"; import { 别线自己的项目, 空所在地 } from "@/lib/enterprise/pool-line-own-project"; import { 公海按线开着 } from "@/lib/pool-by-line-switch"; import { 收起话, 沟通给看档 } from "@/lib/biz-core/pool-line-scope";  import { 我写的沟通, 本人传的附件, type 我写的一页 } from "@/lib/enterprise/pool-line-own-talk"; import type { 问过收回 } from "@/lib/enterprise/customer-follow-feed";

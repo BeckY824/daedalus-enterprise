@@ -17,7 +17,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
-import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
+import { 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db"; import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
 import { 电话筛选失效 } from "@/lib/enterprise/stale-phone-filter";
 import { 规整币种 } from "@/lib/currency";
 import { 金额能排 } from "@/lib/enterprise/amount-sort-gate";

@@ -11,7 +11,7 @@ import { 可选项, 字典定义 } from "@/lib/biz-core/dict";
 import { 读渠道分期统计, 取渠道底, 读客户数们, 读回收站用量 } from "@/packs/channels/lib/channel-stats-db";
 import { 读看板底数, 读公海底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 读创成底 } from "@/packs/channels/lib/creator-deals-db";
-import { 读市场身份 } from "@/lib/enterprise/market-view-db";
+import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
 import { 读日期段, 日期段界 } from "@/lib/custom-date-range";
 import { 自定义 } from "@/packs/channels/lib/channel-dash";
 import { 读渠道余额们 } from "@/packs/channels/lib/balance-read";

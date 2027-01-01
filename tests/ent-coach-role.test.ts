@@ -31,7 +31,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
-import { 读市场身份 } from "@/lib/enterprise/market-view-db";
+import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
 import {
   能看全部, 能看项目, 能进设置, 只读角色, 是教练, 只读话of, 只读角色话, 教练只读话, 能当负责人, 不能当负责人话, 能新建和领取, 能领公海,
   能编辑项目, 能转让项目, 能删除, 能改客户, 是管理层, 是系统管理员,

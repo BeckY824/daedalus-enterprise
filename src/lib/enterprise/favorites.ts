@@ -8,7 +8,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/biz-core/permissions";
 import { 回避豁免, 我回避的公海项目 } from "@/lib/biz-core/pool-owner";
-import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
+import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码器 } from "@/lib/biz-core/name-mask";
 

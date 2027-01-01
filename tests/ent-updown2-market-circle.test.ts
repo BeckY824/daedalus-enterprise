@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { 组织, 组织成员 } from "@/lib/project-core/org-core";
 import { 全部下级 } from "@/lib/project-core/org-core";
-import { 市场圈 } from "@/lib/enterprise/market-view";
+import { 市场圈 } from "@/lib/biz-core/market-view-core";
 import { 市场的人 } from "@/lib/biz-core/visibility";
 import { 看得到下属的, 看得到的全部下级, 市场管理看的下级, 能看项目, 能转让项目 } from "@/lib/biz-core/permissions";
 

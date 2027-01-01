@@ -38,9 +38,9 @@ import { 待我复核的, 验证结果叫法 } from "./lead-verify"; import { �
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 看板的人, 负责人是 } from "@/lib/biz-core/board-member";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
-import { 读市场身份, 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
-import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 读冷却天数, 名单天数 } from "@/lib/biz-core/return-cooldown-setting";
-import { 读市场成员们 } from "@/lib/enterprise/market-db";
+import { 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db"; import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
+import { 市场项目条件, 本人放回的公海项目, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 只看进度 } from "@/lib/biz-core/market-view-core"; import { 读冷却天数, 名单天数 } from "@/lib/biz-core/return-cooldown-setting";
+import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
 import { 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人 } from "@/lib/biz-core/pool-owner";
 import { 历史负责人们, 原负责人回避 } from "@/lib/project-core/pool-owner";
 import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
