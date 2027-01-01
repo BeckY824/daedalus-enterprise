@@ -1,6 +1,6 @@
 "use client";
 
-import { 钻链 } from "@/app/(app)/overview/multi-drill";
+import { 钻链 } from "@/components/overview/multi-drill";
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project-core/next-step-picker";
@@ -48,7 +48,7 @@ import { 超时回收被接管话, type 回收提醒 } from "@/lib/project/revie
 import { 项目页回收筛 } from "@/lib/project/home-cards";
 import { 即将逾期天数 } from "@/lib/project-core/home-cards";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
-import { usePendingParams } from "@/app/(app)/overview/pending-params";
+import { usePendingParams } from "@/components/overview/pending-params";
 
 /** 看板 ↔ 列表变形时对得上的件：看板行按 testid「btodo:<key>」，表格行按 rowKey */
 const 变形件 = "[data-testid^='btodo:'], tr[data-row-key]";

@@ -10,7 +10,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { 看板的人 } from "@/lib/biz-core/board-member";
 import { 算看谁 } from "@/lib/biz-core/board-pick";
-import { 看谁字 } from "@/app/(app)/overview/WhoPick";
+import { 看谁字 } from "@/components/overview/WhoPick";
 
 describe("团队里的停用同事（纯函数）", () => {
   const 人 = (id: string, managerId: string | null) => ({ userId: id, deptId: null, bizRole: "sales", line: null, managerId, dottedManagerId: null });

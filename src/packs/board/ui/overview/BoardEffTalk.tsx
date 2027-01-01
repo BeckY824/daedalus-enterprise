@@ -13,7 +13,7 @@ import type { 钻取数 } from "@/packs/board/lib/eff-talk-db";
 import { fmtDateTime, smartTime } from "@/lib/utils";
 import { TalkKindSwitch } from "@/packs/board/ui/overview/BoardTopics";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
-import { usePendingParams } from "@/app/(app)/overview/pending-params";
+import { usePendingParams } from "@/components/overview/pending-params";
 
 /**
  * 复盘页「沟通」页签 · 「有效沟通」一档（T-0206，E-1137 第五节）：每位销售每周「有效 X 条、无效 Y 条」，不算百分比；
