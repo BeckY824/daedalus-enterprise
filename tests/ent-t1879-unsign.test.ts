@@ -227,7 +227,7 @@ describe("撤回已签收", () => {
     expect((await 单(两[k])).status).toBe("已发货");
     expect((await 单(两[k === "一" ? "二" : "一"])).status).toBe("已签收");
     expect(await 物流()).toBe(两.发后);
-    expect((await 段()).eventAt).toEqual(k === "一" ? 过(2) : null);
+    expect((await 段()).eventAt).toEqual(过(k === "一" ? 2 : 1)); // 起算取还签着的批里最晚的
   });
 
   it("换了负责人：原来的撤不了，新的能撤", async () => {
