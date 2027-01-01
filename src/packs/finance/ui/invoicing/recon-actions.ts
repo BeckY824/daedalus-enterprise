@@ -7,6 +7,8 @@ import { 包没装 } from "@/lib/packs-off";
 /** 导入核对表的分段写和撤回（T-0611）：一次做几秒就回来，页面看 完了 再接着调。身份、只能一个人在写都在 packs/finance/lib/recon-batch.ts 判 */
 const 一段毫秒 = 8_000;
 const 没做完 = (e: unknown): { ok: false; error: string } => {
+  // 停付费、切换视图只读：原话回给页面，不说成「中途停下」
+  if ((e as { code?: string } | null)?.code === "CRM_READONLY") return { ok: false, error: (e as Error).message };
   console.error("开票页核对表分段写 / 撤出错", (e as { code?: string }).code ?? (e as Error).name);
   return { ok: false, error: "中途停下了，已经做的都记着，请稍后点「接着写」或「接着撤」" };
 };

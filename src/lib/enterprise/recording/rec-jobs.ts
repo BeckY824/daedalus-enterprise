@@ -39,6 +39,7 @@ import { 规整, 全坏错, 切段, 采样档, ffmpeg自检, 读时长, type 规
 import { 清理一轮, 清理间隔毫秒 } from "./rec-housekeep"; import { 拍压缩, 压缩让路 } from "./rec-shrink";
 import { 计量调用, 取预估点数, 转写点数, 点数不足错, 本月点数用完错, 转写前判月上限, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
 import { AI页签名 } from "@/lib/ai-tab-name";
+import { 包停了 } from "@/lib/packs-off";
 
 /** 设置「大文件怎么交」（系统管理员在设置 → AI 接入 → 语音转文字里拨）：签名地址（默认）/ 切段 */
 export const 大文件交法键 = "enterprise.coachRec.asrBig";
@@ -360,6 +361,7 @@ async function 记整理用量(r: { id: string; authorId: string; purpose: strin
  * 一次一条（模型一次最多两分钟，单独一条线，不挡转写轮询）。服务重启时还在整理中的：重启后这里接着再整理一次（不另判失败）
  */
 export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: number } = {}): Promise<number> {
+  if (包停了("教练")) return 0;
   const 用途们 = await 开着的用途();
   if (!用途们.length) return 0;
   const 现在 = opt.现在 ?? Date.now();
@@ -418,6 +420,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
  */
 export async function 转写一轮(opt: { 现在?: number; 通道?: 转写通道 | null } = {}): Promise<{ 交: number; 查: number }> {
   const 数 = { 交: 0, 查: 0 };
+  if (包停了("教练")) return 数;
   const 用途们 = await 开着的用途();
   if (!用途们.length) return 数;
   const 行们 = (await defaultClient.entCoachRecording.findMany({ where: { status: "转写中", ...用途条件(用途们), deletedAt: null }, select: 选, orderBy: { updatedAt: "asc" }, take: 200 })) as 行[];

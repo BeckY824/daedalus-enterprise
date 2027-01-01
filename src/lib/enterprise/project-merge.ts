@@ -15,6 +15,7 @@
  * 谁能撤：合并的人（A 仍归他、不在公海）或系统管理员；30 天内；两个项目都不在回收站；A 没再并进别的项目（先撤那次）。
  * 整单撤回客户合并时，之后单独并过的项目先撤（撤回合并 调 在事务里撤回项目合并，「先拆后撤」）。
  */
+import { 表 } from "./merge-table";
 import { 点名打过码 } from "./name-mask";
 import { 合并数钱, 合并已开票, 合并改写开票, 合并开票条件 } from "@/packs/guards"; import type { 钱库 } from "@/lib/pack-slots";
 export const 钱 = (db: 钱库, projectId: string) => 合并数钱(db, projectId);
@@ -440,13 +441,6 @@ export type 项目合并明细 = {
   跨负责人?: { 申请id: string | null; 发起人: string; 确认人: string; 发起方式: string; 确认人层级: string; 原负责人: string | null; 留下负责人: string | null };
 };
 
-type 通用表 = {
-  findMany(a: { where: object; select?: object }): Promise<Record<string, unknown>[]>;
-  updateMany(a: { where: object; data: object }): Promise<{ count: number }>;
-  deleteMany(a: { where: object }): Promise<{ count: number }>;
-  create(a: { data: object }): Promise<unknown>;
-};
-const 表 = (tx: Tx, t: string) => (tx as unknown as Record<string, 通用表>)[t];
 const 分段 = <T,>(xs: readonly T[], n = 400): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
 async function 改指(tx: Tx, t: string, 主键: string, 列: string, from: string, to: string, 加: object): Promise<string[]> {

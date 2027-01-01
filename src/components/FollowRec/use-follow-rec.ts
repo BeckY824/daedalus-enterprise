@@ -6,6 +6,7 @@ import { useMe } from "@/lib/me-client";
 import { 传沟通附件 } from "@/components/FollowAttachments";
 import { 传原文, 是原文件, 原文字, 记待传 } from "./pending-original";
 import { 原文功能已关话 } from "@/lib/attachment-rules";
+import { 包停了 } from "@/lib/packs-off";
 import { useOriginal, type 附件格 } from "./use-original";
 
 /** 表单草稿里记的选中录音 */
@@ -23,7 +24,8 @@ export function useFollowRec(projectId: string | null | undefined, { 初, 有框
   const 纪要 = useOriginal(projectId, { 开, 入口, 附件 });
   const [选, set选] = useState<(选的录音 & { 草稿?: boolean }) | null>(初 && projectId ? { projectId, id: 初 } : null);
   const [没带上, set没带上] = useState(false);
-  const id = 选 && 选.projectId === projectId ? 选.id : undefined;
+  // 停着教练（T-1813）：录音块不摆了，带回来的编号也不交，否则整条沟通被拒存
+  const id = !包停了("教练") && 选 && 选.projectId === projectId ? 选.id : undefined;
   // 弹窗开的动画走完了没有：选着录音关掉再开，录音那块会自己先填一次，不算人动手——算了草稿就不带回，人写的下一步会丢（T-0519）
   const 开完 = useRef(false);
   /** 沟通存好、人点放弃、清空表单草稿：这一条、这次露过的原文一起清。只是关掉不调 */

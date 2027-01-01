@@ -121,7 +121,7 @@ import type { 提成卡 } from "@/packs/project-cards";
 import { CoachTopics, StartReviewButton, type 项目主题们 } from "@/packs/coach-cards";
 import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
-import { ProjectContractsCard, 合同卡落点 } from "./ProjectContractsCard";
+import { 合同卡落点 } from "./ProjectContractsCard";
 import { 发票卡落点 } from "@/lib/project/card-anchors";
 import type { 凭证卡数据 } from "@/lib/project/proof-card";
 import type { 合同卡数据 } from "@/lib/project/contract-card";
@@ -139,7 +139,7 @@ import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能�
 import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words"; import { 滚到并闪 } from "@/lib/flash"; import { 露出资料格, useReport资料缺 } from "@/lib/profile-row";
 import QuickDays from "@/components/QuickDays"; import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver"; import { 原约提示, 清掉约话, 带清约 } from "@/components/OldAppointment";
 
-const { 有财务, ProjectPaymentsCard, ProjectAmountCard, FinanceSlots, 进程尾条, AcceptDayCell, ProjectCommissionCard, ProjectInvoiceCard, 摆金额总览卡, 预计成交行, 钱组行, 回款行, 已开票行 } = 财务卡口;
+const { 有财务, ProjectContractsCard, ProjectPaymentsCard, ProjectAmountCard, FinanceSlots, 进程尾条, AcceptDayCell, ProjectCommissionCard, ProjectInvoiceCard, 摆金额总览卡, 预计成交行, 钱组行, 回款行, 已开票行 } = 财务卡口;
 
 export type 项目详情 = {
   id: string; name: string; remark: string | null; amount: number; currency: string;

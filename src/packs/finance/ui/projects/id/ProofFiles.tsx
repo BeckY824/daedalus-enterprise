@@ -16,6 +16,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { 退回原因选项, 原因其他设定 } from "@/lib/project/proof-card";
 import { 列凭证Action, 删凭证Action, 退回凭证Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { useHeldFiles } from "@/components/FormDraft";
+import { 包停了 } from "@/lib/packs-off";
 
 type 挂 = { paymentId: string } | { invoiceId: string };
 type 文 = { id: string; name: string; mime: string; size: number; 删得了: boolean; 已退回?: boolean; 退回原因?: string | null };
@@ -28,6 +29,7 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
   const router = useRouter();
   const 选 = useRef<HTMLInputElement>(null);
   const 锁 = useRef(false);
+  const 停 = 包停了("财务");
   const [开, set开] = useState(false);
   const [列, set列] = useState<文[] | null>(null);
   const [个数, set个数] = useState(数);
@@ -151,8 +153,8 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
             <li key={f.id} className="pf-item" data-testid="proof-item">
               <a className="pf-name" href={`/api/attachments/${f.id}`} target="_blank" rel="noopener noreferrer" aria-label={`看${名}：${f.name}`}>{f.name}</a>
               {f.已退回 && <Tooltip title={f.退回原因 || undefined}><span className="pf-returned" data-testid="proof-returned">已退回{f.退回原因 ? `：${f.退回原因}` : ""}</span></Tooltip>}
-              {能退回 && !f.已退回 && <Button type="link" size="small" danger className="pf-btn" disabled={忙} data-testid="proof-return" onClick={() => void 问退回(f)}>退回</Button>}
-              {f.删得了 && <Button type="link" size="small" danger className="pf-btn" disabled={忙} data-testid="proof-del" onClick={() => void 删(f)}>删</Button>}
+              {能退回 && !停 && !f.已退回 && <Button type="link" size="small" danger className="pf-btn" disabled={忙} data-testid="proof-return" onClick={() => void 问退回(f)}>退回</Button>}
+              {f.删得了 && !停 && <Button type="link" size="small" danger className="pf-btn" disabled={忙} data-testid="proof-del" onClick={() => void 删(f)}>删</Button>}
             </li>
           ))}
         </ul>

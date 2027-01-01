@@ -2,7 +2,7 @@
 /**
  * 打法的动作（T-0670）。每个动作先判开关、包装没装、身份、是否在切换视图；版本和审核的规矩在 packs/coach/lib/playbook-db.ts。
  */
-import { 包没装 } from "@/lib/packs-off";
+import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 import { requireUser } from "@/lib/auth";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 写账号偏好 } from "@/lib/user-pref-db";
@@ -18,6 +18,7 @@ const 视图话 = "正在切换视图，只能看不能改";
 
 async function 进门(写: boolean): Promise<{ me: 人 } | 败> {
   if (包没装("教练")) return 拒(没开话);
+  if (写 && 包停了("教练")) return 拒(停用话("教练"));
   const me = await requireUser();
   if (!打法开着()) return 拒(没开话);
   if (写 && (await 正在切换视图())) return 拒(视图话);
