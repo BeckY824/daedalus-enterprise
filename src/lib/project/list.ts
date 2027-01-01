@@ -163,7 +163,7 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
   客户?: Prisma.CustomerWhereInput | null;
   /**
    * 客户页看板筛了客户时，「仅项目」客户（只负责项目的人，project-only-customers.ts）按这份白名单条件参与（仅项目安全条件）；
-   * null / 不给 = 这类行不参与。和 客户 一样不是地址栏参数，服务端（customers/board-query.ts）给
+   * null / 不给 = 这类行不参与。和 客户 一样不是地址栏参数，服务端（lib/enterprise/customer-board-query.ts）给
    */
   仅项目客户?: Prisma.CustomerWhereInput | null;
   /** 服务端分页（11-11，同客户列表）：第几页、每页几条（10–100）、按哪列排（认项目排序；不给 = 新建的在前，和客户列表一样） */
@@ -985,7 +985,7 @@ async function 读项目列表内(
     看板合计 = [...组.values()];
   } else if (全 && 全.length <= 一次取全行数上限) {
     /*
-      客户页看板筛的客户带着一长串编号（宽关键词，customers/board-query.ts → query.ts 看得到的关键词条件，11-26）：
+      客户页看板筛的客户带着一长串编号（宽关键词，lib/enterprise/customer-board-query.ts → query.ts 看得到的关键词条件，11-26）：
       下面那条路 groupBy、每个大列、带 include 的各一句，每句都把这串编号重新绑一遍（上万个参数、每句一两百 ms）。
       这里一句按默认序只取分列要的几列，列头的数、每列前 每列条数 个都在内存里算（和下面那条路同一个序、同一个落列），
       卡片另按 id 一句取（按序取行，只几十个 id）；列表页那几行（能分配时）照下面那条路的写法取

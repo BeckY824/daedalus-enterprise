@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 客户筛选条件, 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 导出客户, 开始完整导出 } from "@/app/(app)/customers/export-action";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
-import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
+import { 客户页看板条件 } from "@/lib/enterprise/customer-board-query";
 import { 客户列表取页, 查询串of } from "@/app/(app)/customers/[id]/adjacent";
 import { 切我分出去的去掉 } from "@/lib/biz-core/customer-source-filter";
 import { 收客户页面筛选 } from "@/lib/ai-page-filters";

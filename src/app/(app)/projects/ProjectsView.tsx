@@ -58,7 +58,7 @@ import { useMotionTheme } from "@/components/MotionTheme";
 import CountUp from "@/components/CountUp";
 import { 量变形起点, 放变形 } from "./view-morph";
 import { 看板要点, 三态标说明, type 三态标 } from "@/lib/biz-core/tri-state-label";
-import { 再看一列 } from "../customers/board-actions";
+import { 再看一列 } from "@/actions/customer-board-actions";
 import { 看板查询串, 读看板位置, 写看板位置, 刷新则清, 设看板用户 } from "@/lib/board-more-keep";
 import { 再看项目页一列, 项目标签筛选项 } from "./board-actions";
 import { 停用选项 } from "@/lib/enterprise/old-options";
@@ -221,7 +221,7 @@ export default 看别人时收(function ProjectsView({
   三态点?: Record<string, 三态标>;
   /**
    * 看板每列各自取数（11-12，lib/project/list.ts 读项目列表 的 每列）：给了 = 列里的卡片就是这一列最近改过的前 20，
-   * 列底「再看 20 个」接着往后取（客户页 customers/board-actions.ts，别处 projects/board-actions.ts），看板底下不摆整页共用的翻页器。
+   * 列底「再看 20 个」接着往后取（客户页 actions/customer-board-actions.ts，别处 projects/board-actions.ts），看板底下不摆整页共用的翻页器。
    * 不给 = 照原来整页共用翻页（老调用方 / 测试）
    */
   每列?: Record<string, 看板卡片[]>;
@@ -362,7 +362,7 @@ export default 看别人时收(function ProjectsView({
     set取中((m) => ({ 源, 列: { ...(m.源 === 源 ? m.列 : {}), [c.列]: true } }));
     set再看错((m) => { const n = { ...m }; delete n[c.列]; return n; });
     try {
-      // 客户页看板带客户页那一行筛选（customers/board-actions.ts）；/projects、市场「我分出去的」照项目页的条件（projects/board-actions.ts）
+      // 客户页看板带客户页那一行筛选（actions/customer-board-actions.ts）；/projects、市场「我分出去的」照项目页的条件（projects/board-actions.ts）
       const r = await (客户页 ? 再看一列 : 再看项目页一列)(看板查询串(window.location.search, 能按号码筛), c.列, 已有.length);
       if (最新.current.看板 !== 源) return;
       if (!r.ok) return void set再看错((m) => ({ ...m, [c.列]: r.error }));

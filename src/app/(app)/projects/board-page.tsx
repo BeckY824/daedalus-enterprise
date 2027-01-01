@@ -50,7 +50,7 @@ async function 项目页未打码(me: SessionUser, 原: 项目页参数, 客户�
   const 能自动分配 = 线索分配开着 && 能分配(await 读组织(), me);
   /*
     看板每列各自取数（11-12 用户：「如果有的话为什么不安排在首页？」→「按建议改，每列各自取数」）：每列按最近改过各取前 20，
-    列底「再看 20 个」接着取（客户页 customers/board-actions.ts，别处 projects/board-actions.ts）。
+    列底「再看 20 个」接着取（客户页 actions/customer-board-actions.ts，别处 projects/board-actions.ts）。
     客户页看板服务端知道画的是看板：整页共用的那一页只在能「分配」时取（分配会临时切到项目列表，ProjectsView 去分配）。
     /projects、市场角色「我分出去的」的看板 / 列表是浏览器里切的，服务端不知道画哪个：两份都取，列表视图照旧
   */

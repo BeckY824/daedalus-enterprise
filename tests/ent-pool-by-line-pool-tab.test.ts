@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 客户筛选条件, 关键词分页 } from "@/lib/enterprise/customer-list-query";
-import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
+import { 客户页看板条件 } from "@/lib/enterprise/customer-board-query";
 import { 导出客户, 开始完整导出, 读取完整导出批次 } from "@/app/(app)/customers/export-action";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

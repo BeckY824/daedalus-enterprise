@@ -32,8 +32,8 @@ import { 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/p
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
-import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
-import { 再看一列 } from "@/app/(app)/customers/board-actions";
+import { 客户页看板条件 } from "@/lib/enterprise/customer-board-query";
+import { 再看一列 } from "@/actions/customer-board-actions";
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import type { ReactElement } from "react";

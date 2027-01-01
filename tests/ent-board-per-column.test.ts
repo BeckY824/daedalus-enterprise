@@ -58,7 +58,7 @@ import { 字典of } from "@/lib/project-core/stage-dict";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
-import { 再看一列 } from "@/app/(app)/customers/board-actions";
+import { 再看一列 } from "@/actions/customer-board-actions";
 import { 再看项目页一列 } from "@/app/(app)/projects/board-actions";
 import { 项目页 } from "@/app/(app)/projects/board-page";
 import { 市场成员key } from "@/lib/biz-core/market";
