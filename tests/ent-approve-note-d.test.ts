@@ -1,4 +1,5 @@
 /** 通过时附一句（T-1853 乙三甲）：合同变更、退款、开票申请、确认回款。数据都是编的 */
+import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
@@ -117,7 +118,7 @@ describe("处理开票申请附一句", () => {
     await prisma.entProjectFinance.create({ data: { projectId: 项目id, invoiceWish: "要票" } });
     return (await prisma.entInvoiceRequest.create({ data: { projectId: 项目id, title: "编造抬头", invoiceKind: "普票", amount: 100, currency: "CNY", byUserId: 销售.id } })).id;
   };
-  const 录 = (askId: string, 附言?: string) => 以(财务, () => 建发票(财务, 项目id, { amount: 100, currency: "CNY", invoiceDate: new Date(现在.getTime()).toISOString().slice(0, 10), invoiceNo: "A0001", askId, 附言 }));
+  const 录 = (askId: string, 附言?: string) => 以(财务, () => 建发票(财务, 项目id, { amount: 100, currency: "CNY", invoiceDate: 北京日(现在), invoiceNo: "A0001", askId, 附言 }));
   const 记 = async () => JSON.parse((await prisma.auditLog.findFirstOrThrow({ where: { action: "invoice-create" } })).detail!);
 
   it("附了一句：操作记录和给申请人的通知都带上，号码打码", async () => {

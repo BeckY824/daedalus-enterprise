@@ -124,10 +124,13 @@ describe("恢复申请：通过（恢复）时附一句", () => {
 });
 
 describe("共享确认：同意时附一句", () => {
+  // 满 24 小时会作废，钟停在建的那一刻
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: 1_700_020_000_000 }); });
+  afterEach(() => { vi.useRealTimers(); });
   async function 有待确认() {
     const cid = await 客户(乙.id);
     const p = await raw.project.create({ data: { name: "项目乙", customerId: cid, ownerId: 丙.id, creatorId: 丙.id, deletedAt: new Date(1_700_020_000_000) } });
-    await raw.entShareConfirm.create({ data: { projectId: p.id, customerId: cid, creatorId: 丙.id, createdAt: new Date() } });
+    await raw.entShareConfirm.create({ data: { projectId: p.id, customerId: cid, creatorId: 丙.id, createdAt: new Date(1_700_020_000_000) } });
     登录.人 = 乙;
     return p.id;
   }

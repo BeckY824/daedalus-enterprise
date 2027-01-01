@@ -76,7 +76,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
         <Space size={4} wrap>
           <Button size="small" disabled={忙} onClick={() => set驳([r.id])}>驳回</Button>
           <Button size="small" type="primary" disabled={忙} onClick={() => void 批([r.id], r.id)}>批准</Button>
-          <div style={{ display: "flex", width: "100%" }}><ApproveNote 值={附言[r.id] ?? ""} 改={(v) => set附言((x) => ({ ...x, [r.id]: v }))} 忙={忙} /></div>
+          <div className="ls-release-note"><ApproveNote 值={附言[r.id] ?? ""} 改={(v) => set附言((x) => ({ ...x, [r.id]: v }))} 忙={忙} /></div>
         </Space>
       ),
     },
@@ -96,7 +96,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
               <WhyOff why={!选.length && 没勾话}><Button disabled={!选.length || 忙} onClick={() => set驳(选)}>驳回选中</Button></WhyOff>
               <WhyOff why={!选.length && 没勾话}><Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选, "批")}>批准选中（{选.length}）</Button></WhyOff>
             </Space>}
-            {!视图中 && !!选.length && <div className="ls-release-ops" style={{ display: "flex" }}><ApproveNote 值={附言["批"] ?? ""} 改={(v) => set附言((x) => ({ ...x, 批: v }))} 忙={忙} /></div>}
+            {!视图中 && !!选.length && <div className="ls-release-ops ls-release-note"><ApproveNote 值={附言["批"] ?? ""} 改={(v) => set附言((x) => ({ ...x, 批: v }))} 忙={忙} /></div>}
             <Table<行> className="ls-release-main" rowKey="id" size="small" pagination={false} tableLayout="fixed" columns={视图中 ? 列.filter((c) => c.key !== "op") : 列} dataSource={行们} rowSelection={视图中 ? undefined : { selectedRowKeys: 选, onChange: (k) => set选(k as string[]) }} />
           </>
         )}

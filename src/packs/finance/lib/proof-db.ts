@@ -16,6 +16,8 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
+import { 核对标记of, 照记过, 规整开票日 } from "@/packs/finance/lib/proof-input";
+import { 条件确认, 条件撤销 } from "@/packs/finance/lib/payment-confirm-step";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
@@ -69,7 +71,6 @@ export { 同号指纹 } from "@/packs/finance/lib/proof-number";
 export type 凭证操作人 = 谁 & { name: string };
 type 错 = { ok: false; error: string; /** 问一句，带 照记 再交就存（T-1396） */ 要问?: true; /** 跨订单没超总额、要财务核对：已经录过这个号码的订单清单（带标记再提交才存） */ 需核对?: 已录项[]; /** 随清单下发的指纹（号码 + 已录发票 id 排序）：界面核对后原样带回，服务端保存时按现在的已录发票重算比对 */ 核对指纹?: string };
 const 拒 = (error: string, 需核对?: 已录项[], 核对指纹?: string): 错 => ({ ok: false, error, ...(需核对 ? { 需核对, ...(核对指纹 ? { 核对指纹 } : {}) } : {}) });
-const 核对标记of = (x: unknown): unknown => (x as { crossChecked?: unknown } | null | undefined)?.crossChecked;
 
 export { 口径 };
 
@@ -153,7 +154,6 @@ const 只财务对话 = "对开票申请要财务来录";
 
 /** 带 要问 的拒绝：界面问一次，带上照记再交一次就存（T-1396） */
 const 问 = (话: string) => ({ ...拒(话), 要问: true as const });
-const 照记过 = (x: unknown) => (x as { redChecked?: unknown } | null)?.redChecked === true;
 const 本单票 = (tx: { entProjectInvoice: typeof prisma.entProjectInvoice }, projectId: string) => tx.entProjectInvoice.findMany({ where: { projectId }, select: { id: true, amount: true, currency: true, voidedAt: true } });
 
 /** 建一张发票。接口签名：(me, projectId, { amount, currency, invoiceDate, invoiceNo, orderCount?, invoiceTotal? }) => { ok, id, projectId, 合计 } | { ok: false, error } */
@@ -205,7 +205,6 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
 }
 
 /** 记开票事件用的那一天：表单填的开票日，没填或不成日期就用当下 */
-const 规整开票日 = (x: unknown): Date | null => { const d = (x as { invoiceDate?: unknown } | null)?.invoiceDate; const t = typeof d === "string" && d ? new Date(d) : null; return t && !Number.isNaN(t.getTime()) ? t : null; };
 
 /** 改一张发票（金额 / 币种 / 开票日）。签名同 建发票，第二个参数换成 invoiceId；金额、币种或整张票金额变了要带 amountReason（T-0751），prevAmount / prevCurrency / prevInvoiceTotal = 打开表单时看到的旧金额 */
 export async function 改发票(me: 凭证操作人, invoiceId: string, x: unknown, 界面 = false): Promise<发票写结果> {
@@ -536,15 +535,6 @@ export async function 冲完(me: 谁, 做: Promise<回款确认结果>): Promise
   const r = await 做;
   if (r.ok) await 重冲付款阶段(me, r.projectId);
   return r;
-}
-
-/** 确认的原子一步：只有「还没确认」的行会被改，同时来两个只有一个 count = 1。db 可以是另开的连接（用例就这么测） */
-export async function 条件确认(db: Pick<包库型<"财务">, "entProjectPayment">, paymentId: string, 确认人: string, 时刻: Date, 无凭证: 无凭证原因 | null = null): Promise<boolean> {
-  return (await db.entProjectPayment.updateMany({ where: { id: paymentId, confirmedAt: null }, data: { confirmedById: 确认人, confirmedAt: 时刻, noProofKind: 无凭证 } })).count === 1;
-}
-/** 撤销的原子一步：只有「已确认」的行会被改 */
-export async function 条件撤销(db: Pick<包库型<"财务">, "entProjectPayment">, paymentId: string, 清转抵 = false): Promise<boolean> {
-  return (await db.entProjectPayment.updateMany({ where: { id: paymentId, confirmedAt: { not: null } }, data: { confirmedById: null, confirmedAt: null, noProofKind: null, bankFee: null, ...(清转抵 ? { offsetAmount: null } : {}) } })).count === 1;
 }
 
 export type 回款确认结果 = { ok: true; paymentId: string; projectId: string; 变了: boolean; 确认人: string | null; 确认时刻: string | null } | 错;

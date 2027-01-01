@@ -4,6 +4,7 @@
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
+import { 公海行撞了 } from "@/lib/enterprise/pool-conflict";
 import { 等确认的分错线 } from "@/lib/enterprise/objection-guard";
 import { 客户冷却问题, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup"; import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
@@ -759,13 +760,6 @@ async function 刚撤回过的(我: string, 客户们: string[]): Promise<Set<st
   ]));
   const 动过 = new Set([...领, ...换].filter((x) => x.at > 撤回于.get(x.customerId)!).map((x) => x.customerId));
   return new Set(这几位.filter((id) => !动过.has(id)));
-}
-/** 撞的是公海那一行的主键（customerPool.customerId）：先到的那次已经放回公海。别的表的唯一约束照旧抛（同 repeat-inquiry.ts 序号撞了） */
-function 公海行撞了(e: unknown): boolean {
-  if (!e || typeof e !== "object" || (e as { code?: unknown }).code !== "P2002") return false;
-  const meta = (e as { meta?: { modelName?: unknown } }).meta;
-  if (typeof meta?.modelName === "string" && meta.modelName !== "CustomerPool") return false;
-  return JSON.stringify(meta ?? "").includes("customerId");
 }
 
 /**

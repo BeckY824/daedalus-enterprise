@@ -17,10 +17,10 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import InviteInbox from '@/app/(app)/projects/InviteInbox';import {ProjectTeamCard} from '@/app/(app)/projects/[id]/ProjectTeam';
-    const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期';
-    createRoot(document.getElementById('root')).render(<App>{window.__组?<div className='proj-wrap'><ProjectTeamCard projectId='p1' 组员们={[]} 角色们={[]} 在职={[]} 能改 忙={false} 企业版 组长='组长甲' 待批={[{id:'a2',name:'教练乙'+长,createdAt:'2026-11-14T01:00:00.000Z'}]}/></div>:<InviteInbox
-      邀请们={[{id:'m1',projectId:'p1',项目:'甲项目'+长,负责人:'组长甲',邀请人:'乙',角色:'售后支撑',createdAt:'2026-11-14T01:00:00.000Z'}]}
-      申请们={[{id:'a1',projectId:'p2',项目:'乙项目'+长,申请人:'教练甲',createdAt:'2026-11-14T01:00:00.000Z'}]}/>}</App>);
+    const 时刻=new Date(1_796_000_000_000).toISOString(), 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期';
+    createRoot(document.getElementById('root')).render(<App>{window.__组?<div className='proj-wrap'><ProjectTeamCard projectId='p1' 组员们={[]} 角色们={[]} 在职={[]} 能改 忙={false} 企业版 组长='组长甲' 待批={[{id:'a2',name:'教练乙'+长,createdAt:时刻}]}/></div>:<InviteInbox
+      邀请们={[{id:'m1',projectId:'p1',项目:'甲项目'+长,负责人:'组长甲',邀请人:'乙',角色:'售后支撑',createdAt:时刻}]}
+      申请们={[{id:'a1',projectId:'p2',项目:'乙项目'+长,申请人:'教练甲',createdAt:时刻}]}/>}</App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
