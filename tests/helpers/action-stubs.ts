@@ -33,6 +33,7 @@ export const 拆出去的: Record<string, string[]> = {
   "src/app/(app)/customers/form-data-action.ts": ["src/actions/line-lock-actions.ts"],
   "src/app/(app)/projects/actions.ts": ["src/actions/project-followup-actions.ts", "src/actions/project-profile-actions.ts", "src/actions/project-edit-actions.ts"],
   "src/app/(app)/customers/[id]/actions.ts": ["src/actions/follow-pick-actions.ts"],
+  "src/app/(app)/customers/[id]/ai.ts": ["src/actions/follow-draft-actions.ts"],
 };
 
 /** 去掉注释，免得注释里的 export 被当真 */

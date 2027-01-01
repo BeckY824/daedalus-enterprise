@@ -34,7 +34,7 @@ import { DownOutlined, EditOutlined, DeleteOutlined, PlusOutlined, ThunderboltOu
 import { motion, AnimatePresence } from "motion/react";
 import CopyValue from "@/components/CopyValue";
 import InlineConfirm from "@/components/InlineConfirm";
-import HandoverWaiting from "./HandoverWaiting";
+import HandoverWaiting from "@/components/customer/HandoverWaiting";
 import LineWithdrawBox from "./LineWithdrawBox";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/biz-core/dict-kinds";

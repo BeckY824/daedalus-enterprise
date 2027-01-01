@@ -24,7 +24,7 @@ import { 请画像建议 } from "@/lib/profile-suggest-event"; import { 请拒�
 import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "@/actions/project-followup-actions";
 import { 回公海文案, 回公海颜色, 预演回收日 } from "@/lib/enterprise/recycle-text";
 import { 下一步文字上限 } from "@/lib/project-core/project-fields";
-import { parseFollowUpDraft } from "./ai"; import { useContactAskBox } from "./useContactAskBox"; import { 卡点字 } from "@/lib/biz-core/follow-contact-gate-words";
+import { parseFollowUpDraft } from "@/actions/follow-draft-actions"; import { useContactAskBox } from "./useContactAskBox"; import { 卡点字 } from "@/lib/biz-core/follow-contact-gate-words";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
 import AiWait from "@/components/AiWait"; import { useRecTime } from "@/components/FollowRec/use-rec-time"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是原文件 } from "@/components/FollowRec/pending-original";
