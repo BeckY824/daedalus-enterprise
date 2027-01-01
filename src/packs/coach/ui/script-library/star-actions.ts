@@ -89,12 +89,12 @@ export async function 驳回录音提名(starId: string, 理由: string): Promis
   }
 }
 
-export async function 确认录音提名(starId: string, title: string, body: string, sceneId: string | null, bizLine: string | null): Promise<{ ok: true; 已入库: boolean } | { ok: false; error: string }> {
+export async function 确认录音提名(starId: string, title: string, body: string, sceneId: string | null, bizLine: string | null, 附言?: string): Promise<{ ok: true; 已入库: boolean } | { ok: false; error: string }> {
   if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
   try {
     const g = await 门(true);
     if (!g.ok) return { ok: false, error: g.错 };
-    const r = await 确认提名(g.me, g.org, 文(starId), { title: 文(title), body: 文(body), sceneId: typeof sceneId === "string" && sceneId ? sceneId : null, bizLine: typeof bizLine === "string" && bizLine ? bizLine : null }, new Date(), 可见, await 读线部门());
+    const r = await 确认提名(g.me, g.org, 文(starId), { title: 文(title), body: 文(body), sceneId: typeof sceneId === "string" && sceneId ? sceneId : null, bizLine: typeof bizLine === "string" && bizLine ? bizLine : null, 附言: 文(附言) }, new Date(), 可见, await 读线部门());
     if (!r.ok) return r;
     revalidatePath("/script-library");
     return { ok: true, 已入库: true };
