@@ -5,12 +5,16 @@
  * 认的写法：stub(正则, …)、桩(正则, …)、onResolve({ filter: 正则 })、for (const [filter, …] of 对子清单)；正则可以是字面量、for-of 数组里的字面量、
  * `new RegExp(模板)` 套字符串数组，或 helpers/action-stubs 的 客户项目动作 / 项目移交桩。别的写法直接红。
  * 名单「存量」只许减：修好一条删一行，上限同步调小。
+ *
+ * 上面那条按整个 src 的写法判，别的页面有同名写法（./actions）就算过；所以另按每份用例实际走到的引用核一遍（helpers/stub-walk）：
+ * 桩里手写的导出名落在一个没接住的 "use server" 文件上就红。只挂空、名字不重合的不拦。
  */
 import { expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { 客户项目动作, 项目移交桩 } from "./helpers/action-stubs";
+import { 核用例 } from "./helpers/stub-walk";
 
 const 根 = path.resolve(__dirname, "..");
 const 走 = (d: string): string[] =>
@@ -130,4 +134,24 @@ it("塞一条挂空的正则认得出来", () => {
   const { 正则 } = 取正则("x.ui.test.ts", String.raw`stub(/^\.\/no-such-actions$/, ""); for (const f of [/\/gone-file$/]) stub(f, "");`);
   expect(正则).toHaveLength(2);
   expect(正则.filter((x) => !配得上(转正则(x)))).toEqual(正则);
+});
+
+it("每份打包用例里，桩的导出名没有落到没接住的 \"use server\" 文件上", () => {
+  // stub-*.test.ts 是守卫自己，里面的桩是样本
+  const 核过 = fs
+    .readdirSync(__dirname)
+    .filter((n) => /\.test\.tsx?$/.test(n) && !n.startsWith("stub-"))
+    .flatMap((n) => 核用例(path.join(__dirname, n)) ?? []);
+  expect(核过.length).toBeGreaterThan(400);
+  expect(核过.flatMap((r) => r.对不上.map((x) => `${x.位} ${x.名.join(",")} -> ${x.写法.join(",")}（${x.文件}）`))).toEqual([]);
+}, 120_000);
+
+it("塞一份接错地方的桩认得出来，接对了不报", () => {
+  const 样 = (正则: string) =>
+    核用例(
+      path.join(__dirname, "x-ui.test.ts"),
+      `import { build } from "esbuild"; stub(${正则}, "export const saveChannel=1;"); const 入 = 'import "@/packs/channels/ui/actions"; createRoot';`,
+    )!.对不上.flatMap((x) => x.名);
+  expect(样(String.raw`/^\.\/actions$/`)).toEqual(["saveChannel"]);
+  expect(样(String.raw`/channels\/ui\/actions$/`)).toEqual([]);
 });
