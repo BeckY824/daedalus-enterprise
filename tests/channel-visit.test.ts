@@ -177,3 +177,15 @@ describe("记来访：没推给负责人的几条路", () => {
     expect(await prisma.entChannelVisit.count()).toBe(1);
   });
 });
+
+describe("记来访：手工建档撞到自己的客户", () => {
+  it("录入人自己就是负责人：同号再次录入记一条", async () => {
+    const f = await 现场();
+    await 活跃着();
+    await prisma.contact.create({ data: { name: "编的人", phone: "13800000001", customerId: f.客户.id } });
+    const 号 = 验号码("手机号", "13800000001");
+    if (!号.ok) throw new Error(号.提示);
+    await 同号再次录入(f.负责人, 号, { 入口: "手工建档", 渠道id: f.渠道.id });
+    expect(await prisma.entChannelVisit.count({ where: { byUserId: f.负责人.id } })).toBe(1);
+  });
+});
