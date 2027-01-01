@@ -38,8 +38,8 @@ vi.mock("@/lib/auth", async (原) => {
   (globalThis as unknown as { __谁: typeof 谁 }).__谁 = 谁;
   return { ...(await 原<object>()), requireUser: async () => 谁.getStore() ?? mocks.user, requireAdmin: async () => 谁.getStore() ?? mocks.user };
 });
-vi.mock("@/lib/offboard-move", async (原) => {
-  const m = await 原<typeof import("@/lib/offboard-move")>();
+vi.mock("@/lib/project/offboard-move", async (原) => {
+  const m = await 原<typeof import("@/lib/project/offboard-move")>();
   return { ...m, 离职带走一批客户: async (...a: Parameters<typeof m.离职带走一批客户>) => { if (mocks.炸) throw new Error("带走一位炸了"); return m.离职带走一批客户(...a); } };
 });
 vi.mock("@/lib/enterprise/notice-sources", async (原) => {

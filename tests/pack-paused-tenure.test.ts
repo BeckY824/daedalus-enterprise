@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { 停用话 } from "@/lib/packs-off";
 import { 搬归属, 记历任段 } from "@/lib/packs-paused";
 import { 停用分拣 } from "@/lib/offboard-db";
-import { 离职转给接手人 } from "@/lib/offboard-move";
+import { 离职转给接手人 } from "@/lib/project/offboard-move";
 import { 停用记离职 } from "@/lib/enterprise/tenure-db";
 import { 来访口 } from "@/packs/channel-visit-steps";
 import { 项目附属改客户 } from "@/lib/enterprise/project-attached";

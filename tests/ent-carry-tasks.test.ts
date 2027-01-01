@@ -33,7 +33,7 @@ import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/e
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
 import { 带走一位, 还带过来的活 } from "@/lib/carry-over-db";
 import { 将回收提醒头 } from "@/lib/project-core/timeout";
-import { 离职转给接手人 } from "@/lib/offboard-move";
+import { 离职转给接手人 } from "@/lib/project/offboard-move";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 补内贸线 } from "./helpers/seed-line";
 

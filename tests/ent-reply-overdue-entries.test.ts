@@ -29,7 +29,7 @@ import { 放回公海, 领取公海项目, 改项目 } from "@/lib/project/db";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 确认离职交接 } from "@/lib/enterprise/offboard-handover";
-import { 离职转给接手人 } from "@/lib/offboard-move";
+import { 离职转给接手人 } from "@/lib/project/offboard-move";
 import type { 停用分拣结果 } from "@/lib/offboard-db";
 import { 定时分出去 } from "@/app/(app)/leads/assign-actions";
 import { 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";

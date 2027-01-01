@@ -232,7 +232,7 @@ describe("9f 线索进公海清掉旧验证状态", () => {
   });
 
   it("离职放进公海：验证中的也清，痕里记清之前在等哪步", async () => {
-    const { 离职放进公海 } = await import("@/lib/offboard-move");
+    const { 离职放进公海 } = await import("@/lib/project/offboard-move");
     const { 停用分拣 } = await import("@/lib/offboard-db");
     const p = await 项目(await 客户(老板.id), 销售.id);
     await 挂验证(p, "销售终验");
