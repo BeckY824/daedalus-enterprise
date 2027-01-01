@@ -16,6 +16,12 @@ vi.mock("@/packs/finance/lib/board/write", async (orig) => {
     按单办: async (...a: Parameters<typeof m.按单办>) => { await 插队(); return m.按单办(...a); },
   };
 });
+/** 撤签收在事务外读完之后插一次 */
+const 读后 = vi.hoisted(() => ({ fn: null as null | (() => Promise<unknown>) }));
+vi.mock("@/packs/finance/lib/board/shipment-db", async (orig) => {
+  const m = await orig<typeof import("@/packs/finance/lib/board/shipment-db")>();
+  return { ...m, 单开头: async (...a: Parameters<typeof m.单开头>) => { const r = await m.单开头(...a); const f = 读后.fn; 读后.fn = null; await f?.(); return r; } };
+});
 /** 「以他人视角看」 */
 const 看别人 = vi.hoisted(() => ({ on: false }));
 vi.mock("@/lib/enterprise/view-as", async (orig) => {
@@ -93,7 +99,7 @@ beforeEach(async () => {
   项目id = (await prisma.project.create({ data: { name: "编造项目甲", customerId: 客户id, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", node: "生产备货", amount: 10000, currency: "CNY", contractAmount: 10000, contractCurrency: "CNY" } })).id;
   刷(); 忘掉企业版范围(); mocks.user = { ...管 };
 });
-afterEach(() => { 看别人.on = false; 开票列表财务.delete(财务.id); vi.restoreAllMocks(); vi.unstubAllEnvs(); 刷(); });
+afterEach(() => { 看别人.on = false; 读后.fn = null; 写前.fn = null; 开票列表财务.delete(财务.id); vi.restoreAllMocks(); vi.unstubAllEnvs(); 刷(); });
 afterAll(async () => { await resetDb(); await prisma.$disconnect(); });
 
 const 天 = 86_400_000;
@@ -263,7 +269,7 @@ describe("撤回已签收", () => {
     ["刚转给别人", "转让", 撤签话.谁能撤],
   ] as const)("读完到写之间项目%s：事务里再判一次，不撤", async (_名, data, 话) => {
     const { id } = await 签好();
-    写前.fn = () => 改项(data === "转让" ? { ownerId: 别的销售.id } : data);
+    读后.fn = () => 改项(data === "转让" ? { ownerId: 别的销售.id } : data);
     expect(await 撤(id)).toEqual({ ok: false, error: 话 });
     await 没撤动(id);
   });
