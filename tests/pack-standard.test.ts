@@ -18,7 +18,7 @@ function 名单(名: string): string[] {
 }
 const 导出 = [...槽.matchAll(/^export (?:type|function|const|interface) ([\p{L}\p{N}_]+)/gmu)].map((m) => m[1]);
 /** 带「包: 包名」字段的类型 = 登记表插口 */
-const 登记型 = 导出.filter((名) => new RegExp(String.raw`^export type ${名}(?:<.*>)? = \{(?:(?!^\};)[\s\S])*?^  包: 包名;`, "mu").test(槽));
+const 登记型 = 槽.split(/^(?=export )/m).filter((段) => /^ {2}包: 包名;/m.test(段)).map((段) => /^export type ([\p{L}\p{N}_]+)/u.exec(段)?.[1]);
 const 五包 = [...槽.match(/^export type 包名 = (.+);/m)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 const 排 = (x: readonly string[]) => [...x].sort();
 
@@ -28,7 +28,7 @@ describe("插口标准和代码对得上", () => {
     expect(导出.filter((x) => !列了.includes(x)), "新插口没写进标准：补 docs/插口标准.md「插口表一：登记表」；只是插口用的料，补「插口用的类型」").toEqual([]);
     expect(列了.filter((x) => !导出.includes(x)), "标准里列了、src/lib/pack-slots.ts 里没有：从 docs/插口标准.md 删掉或改名").toEqual([]);
     expect(列了.length, "同一个名字只列一次").toBe(new Set(列了).size);
-    expect(排(名单("插口")), "带「包: 包名」字段的类型要列在「插口表一：登记表」，别的不列在那").toEqual(排(登记型));
+    expect(排(名单("插口")), "带「包: 包名」字段的类型要列在「插口表一：登记表」，别的不列在那").toEqual(排(登记型 as string[]));
   });
 
   it("src/packs 根下的装配文件和「插口表二」一一对应", () => {
