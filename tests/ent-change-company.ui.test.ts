@@ -233,7 +233,7 @@ for (const 再点 of [true, false]) it(`离开再回来${再点 ? "，再带一�
     await page.addStyleTag({ content: 读全局样式() });
     await page.evaluate(() => Object.assign(window, { __页: "弹窗" }));
     await page.addScriptTag({ content: bundle });
-    await 钮(page).waitFor();
+    await 认出(page); // 回来要重新查一次号
     if (再点) {
       await 带上(page);
       await page.getByRole("button", { name: "不带了" }).click();
@@ -263,7 +263,7 @@ it("先填了王五再带人，离开再回来：姓名还是王五，不是带�
     await page.addStyleTag({ content: 读全局样式() });
     await page.evaluate(() => Object.assign(window, { __页: "弹窗" }));
     await page.addScriptTag({ content: bundle });
-    await 钮(page).waitFor();
+    await 认出(page);
     await page.getByRole("button", { name: "换号码" }).click();
     await 填号(page, 另号);
     expect(await 姓名格(page).inputValue()).toBe("王五");
