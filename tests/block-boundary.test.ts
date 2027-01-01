@@ -89,6 +89,7 @@ const 可引装配表的底座 = [
   "src/lib/enterprise/review-topics.ts",
   "src/lib/enterprise/soft-delete.ts",
   "src/lib/enterprise/unread-cc.ts",
+  "src/lib/import/undo-batch.ts", // 撤销导入删客户时一起删渠道来访，渠道包没装就不删（T-1629）
   "src/lib/offboard-move.ts", // 离职交接改渠道负责人要记历任，渠道包没装就不记（T-1629）
   "src/lib/project/attach-kind-db.ts",
   "src/lib/project/broker-contact.ts",

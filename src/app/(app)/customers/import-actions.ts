@@ -599,7 +599,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
           }),
         });
         // 渠道来访（T-1629）：只记新建的行；同一事务，这行回滚来访也不留
-        await 来访口.记来访(tx, { customerId: c.id, 渠道: c.channelId, at: new Date(), byUserId: 现场.操作人, entry: "导入", state: "活跃" });
+        await 来访口.记来访(tx, { customerId: c.id, 渠道: c.channelId, at: new Date(), byUserId: 现场.操作人, entry: "导入", state: "新客户" });
         await 写外贸档案(tx, c.id, Object.fromEntries(外贸导入字段.filter((k) => r.值[k]).map((k) => [k, r.值[k]!])), false);
         /*
           企业版「联系人 / 姓名」列（11-19，P-抬头-13）：落成这位客户的主要联系人，号码一并带上；记进导入记录，撤销时不当「名下挂了东西」。
