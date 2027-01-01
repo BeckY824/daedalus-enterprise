@@ -8,7 +8,13 @@
  *   2. 写死的 30 分钟（30 * 60_000、30 * 60 * 1000、30 * 分、1_800_000）
  *   3. 时刻 + N 分钟 / N 小时；或 + 名字里带 分钟、小时、minutes、hours 的变量 * 毫秒数（从设置里取了再加）
  *   4. 拿 首条步分钟 / 超时转出分钟 自己做加法、乘法
- * 认不出的：先把毫秒数存进别名常量、时长又不是 30 分钟的；拆成几行、时刻和单位不在一句里的。
+ *   5. dayjs 式的 .add(N, "minute" / "hour")
+ *   6. 倒着写的：60_000 * 30；时刻 + 60_000 * N
+ *   7. setMinutes / setHours 的参数里做加法
+ *   8. 相减后和写死的 N 分钟 / N 小时比大小（N 是数字，或变量名带 接收、收回）
+ *   9. SQL 里的分钟、小时间隔（interval、make_interval）
+ * 认不出的：相减比较时右边是别名常量或别的名字的变量（撤销、缓存、限频几十处都这么写，认了全是误伤）；
+ * 先把毫秒数存进别名常量、时长又不是 30 分钟的；1800e3 这类科学计数；addMinutes 之类别的库函数；拆成几行、时刻和单位不在一句里的。
  *
  * 例外按文件记命中行数：新文件不许出现，清单内超过记录即红，少于记录（陈旧）也红。
  */
@@ -22,14 +28,24 @@ const 唯一出处 = new Set(["lib/enterprise/reply-overdue.ts", "lib/enterprise
 const 字尾 = "(?![\\w\\u4e00-\\u9fff])";
 const 单位 = `(?:60_?000|60\\s*\\*\\s*1_?000|3_?600_?000|(?:分|小时|时|分钟毫秒|小时毫秒)${字尾})`;
 const 名 = "[\\w$.?!\\u4e00-\\u9fff]";
+/** 倒着写时打头的单位 */
+const 头单位 = `(?<![\\w$.\\u4e00-\\u9fff])${单位}`;
 /** 北京时区换算（+8 小时后马上按 ISO / UTC 读出来）不是时限 */
-const 非换时区 = "(?![^;\\n]*?\\+\\s*8\\s*\\*\\s*3_?600_?000\\s*\\)\\s*\\.(?:toISOString|getUTC))";
+const 非换时区 = "(?![^;\\n]*?\\+\\s*8\\s*\\*\\s*3_?600_?000\\s*\\)\\s*\\.(?:toISOString|getUTC))" +
+  "(?![^;\\n]*?\\+\\s*3_?600_?000\\s*\\*\\s*8\\s*\\)\\s*\\.(?:toISOString|getUTC))";
 const 写法: RegExp[] = [
   /^(?=.*\b(?:callbackAt|remindedAt)\b)(?=.*(?:(?<![+'"`])\+(?![+='"`])|60_?000)).*$/gm,
   new RegExp(`(?<![\\w.])(?:30\\s*\\*\\s*(?:60_?000|60\\s*\\*\\s*1_?000|分${字尾})|1_?800_?000)(?!\\w)`, "g"),
   new RegExp(`${非换时区}(?:getTime\\(\\)|valueOf\\(\\)|Date\\.now\\(\\))\\s*\\+\\s*[^;,?:{}]*?\\*\\s*${单位}`, "g"),
   new RegExp(`\\+\\s*\\(?\\s*${名}*(?:分钟|小时|[Mm]inutes|[Hh]ours)${名}*\\s*\\)?\\s*\\*\\s*${单位}`, "g"),
   /(?:\+\s*(?:首条步分钟|超时转出分钟)|(?:首条步分钟|超时转出分钟)\s*[*+])/g,
+  /\.add\(\s*(?:[^();]|\([^()]*\))+?,\s*["'`](?:minutes?|hours?|m|h)["'`]\s*\)/g,
+  new RegExp(`(?<![\\w$.\\u4e00-\\u9fff])(?:60_?000|60\\s*\\*\\s*1_?000|分)\\s*\\*\\s*30(?![\\w.])`, "g"),
+  new RegExp(`${非换时区}(?:getTime\\(\\)|valueOf\\(\\)|Date\\.now\\(\\))\\s*\\+\\s*[^;,?:{}]*?${头单位}\\s*\\*`, "g"),
+  new RegExp(`\\+\\s*\\(?\\s*${头单位}\\s*\\*\\s*${名}*(?:分钟|小时|[Mm]inutes|[Hh]ours)`, "g"),
+  /\.set(?:UTC)?(?:Minutes|Hours)\([^;\n]*?(?<![+'"`])\+(?![+='"`])/g,
+  new RegExp(`(?<![=\\-])-(?![-=>])[^;\\n<>=&|]*?(?:[<>]=?)\\s*(?:(?:\\d[\\d_]*\\s*\\*\\s*)+${单位}|${名}*(?:接收|收回)${名}*\\s*\\*\\s*${单位})`, "g"),
+  /\binterval\s+'[^'\n]*(?:minute|hour|分钟|小时)[^'\n]*'|'[^'\n]*(?:minutes?|hours?)\s*'\s*::\s*interval|\bmake_interval\s*\([^)\n]*\b(?:mins|hours)\s*(?:=>|:=)/gi,
 ];
 
 /** 返回命中的行（同一行中了几种写法只算一行） */
@@ -63,6 +79,10 @@ const 例外: Record<string, [number, string]> = {
   "lib/shared-ws/dataset.ts": [1, "演示造数"],
   "packs/feishu/lib/feishu-undo-window.ts": [1, "飞书卡片撤销窗口"],
   "components/FollowAttachments.tsx": [1, "沟通附件本人可删截止（刚传的还没有服务端截止）"],
+  // 相减后和写死的时长比，但比的不是线索接收
+  "lib/enterprise-import/sync.ts": [1, "通讯录等定时同步「每小时」一次的间隔（55 分钟）"],
+  "lib/project-core/blocker-rules.ts": [1, "沟通记录下一步时间过了 3 天内外的提示文字，只决定显示哪句"],
+  "lib/project/required-block.ts": [1, "必填拦截统计里停留超过 24 小时的计数"],
   // 北京时区 / 日界换算，正则排不掉
   "lib/agent/follow-not-future.ts": [1, "算北京第几天"],
   "lib/enterprise/pending-claim-remind-core.ts": [1, "待确认提醒的北京日界"],
@@ -111,6 +131,17 @@ describe("接收时限只许一处算", () => {
       "const 转走于 = 起毫秒 + cfg.acceptMinutes * 60_000;",
       "const 转走于 = new Date(起.getTime()\n  + N * 60_000);",
       "<span>{短时刻(new Date(行.remindedAt.getTime() + 时限))}</span>",
+      'const 转走于 = dayjs(起).add(30, "minute").toDate();',
+      'const 转走于 = dayjs(起).add(设置.接收时长(), "hour");',
+      "const 半小时 = 60_000 * 30;",
+      "const 转走于 = new Date(起.getTime() + 60_000 * N);",
+      "const 转走于 = 起毫秒 + 60_000 * cfg.acceptMinutes;",
+      "转走于.setMinutes(转走于.getMinutes() + 30);",
+      "d.setHours(d.getHours() + N);",
+      "if (Date." + "now() - 起 > 60 * 60_000) 收回();",
+      "const 过了 = 现在.getTime() - 起.getTime() >= 接收分钟 * 60_000;",
+      "await db.$queryRaw`SELECT x WHERE t < now" + "() - interval '30 minutes'`;",
+      "const 句 = `t + make_interval(mins => ${N})`;",
     ]) expect(命中行(句), 句).toHaveLength(1);
   });
 
@@ -121,6 +152,13 @@ describe("接收时限只许一处算", () => {
       "const 日 = new Date(t.getTime() + 8 * 3600_000).toISO" + "String().slice(0, 10);",
       "// 提醒 + 30 * 60_000 后收回\n/* callbackAt + 30 分钟 */",
       "const 话 = `${首条步分钟} 分钟未跟进`;",
+      'const 到期 = dayjs(起).add(3, "day");',
+      "const 五分钟 = 60_000 * 300;",
+      "const 日 = new Date(t.getTime() + 3600_000 * 8).toISO" + "String();",
+      "界.setHours(0, 5, 0, 0);",
+      "const 过了 = 现在 - 点过 > 撤销分钟 * 60_000;",
+      "const 长 = (a: number) => a > 60 * 60_000;",
+      "const 句 = `t > now" + "() - interval '7 days'`;",
     ]) expect(命中行(句), 句).toEqual([]);
   });
 
