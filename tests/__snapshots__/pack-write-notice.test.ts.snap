@@ -24,10 +24,10 @@ exports[`财务看板改走写口：通知和操作记录逐条不变 > 到期�
   "记录": [],
   "记录条数": 0,
   "通知": [
-    "{"userId":"fin","dedupeKey":"dueitem:fin:due:st1:2030-03-28:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+896400000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"飞书推送没开"}",
-    "{"userId":"fin","dedupeKey":"fin-remind:2030-03-28","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":null,"createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
-    "{"userId":"s1","dedupeKey":"dueitem:fin:due:st1:2030-03-28:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+896400000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"飞书推送没开"}",
-    "{"userId":"s1","dedupeKey":"fin-remind:2030-03-28","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":null,"createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
+    "{"userId":"fin","dedupeKey":"dueitem:fin:due:st1:<第10天>:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 <第10天> · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+896400000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"飞书推送没开"}",
+    "{"userId":"fin","dedupeKey":"fin-remind:<第10天>","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 <第10天> · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":null,"createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
+    "{"userId":"s1","dedupeKey":"dueitem:fin:due:st1:<第10天>:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 <第10天> · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+896400000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"飞书推送没开"}",
+    "{"userId":"s1","dedupeKey":"fin-remind:<第10天>","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 <第10天> · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":null,"createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
   ],
 }
 `;
@@ -37,10 +37,10 @@ exports[`财务看板改走写口：通知和操作记录逐条不变 > 到期�
   "记录": [],
   "记录条数": 0,
   "通知": [
-    "{"userId":"fin","dedupeKey":"dueitem:fin:due:st1:2030-03-28:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+896400000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"飞书推送没开"}",
-    "{"userId":"fin","dedupeKey":"fin-remind:2030-03-28","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+-1900000000000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
-    "{"userId":"s1","dedupeKey":"dueitem:fin:due:st1:2030-03-28:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+896400000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"飞书推送没开"}",
-    "{"userId":"s1","dedupeKey":"fin-remind:2030-03-28","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 2030-03-28 · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+-1900000000000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
+    "{"userId":"fin","dedupeKey":"dueitem:fin:due:st1:<第10天>:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 <第10天> · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+896400000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"飞书推送没开"}",
+    "{"userId":"fin","dedupeKey":"fin-remind:<第10天>","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 <第10天> · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+-1900000000000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
+    "{"userId":"s1","dedupeKey":"dueitem:fin:due:st1:<第10天>:当","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 <第10天> · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+896400000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"飞书推送没开"}",
+    "{"userId":"s1","dedupeKey":"fin-remind:<第10天>","kind":"财务提醒","title":"款项今天到期：编造订单一","body":"第1段 · 应收日 <第10天> · 还欠 100 CNY","link":"/projects/p1?card=project-payments-fold#project-payments-fold","readAt":"T0+-1900000000000","createdAt":"T0+896400000","feishuStatus":"没推","feishuError":"站内合并行不推（飞书走汇总）"}",
   ],
 }
 `;
