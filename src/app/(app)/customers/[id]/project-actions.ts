@@ -85,7 +85,8 @@ import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 市场判定闸, 落市场判定, 市场判定终止, 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/biz-core/market-judge-core";
 import { 取新项目分配数据, 取建项目带走的项目, 教练建只自己话, type 新项目分配数据 as 分配数据 } from "@/lib/flows/customer-new-data";
-import { 一键不行话, 查能一键建培育, 一键分配方式, type 能一键 } from "@/lib/flows/quick-project-check";
+import { 一键不行话, 查能一键建培育, 一键分配方式 } from "@/lib/flows/quick-project-check";
+import type { 一键建结果, 能一键 } from "@/lib/project-core/quick-nurture-type";
 import { 认节点和回复, 有同名项目, 查同名项目, type 同名项目信息 } from "@/lib/project/create-checks";
 import { 领前打码 } from "@/lib/project/claim-mask"; import { 项目模式没开提示 } from "@/lib/business-tab-name";
 export type { 能一键 };
@@ -566,8 +567,7 @@ export async function 能一键建培育(customerId: string): Promise<能一键>
   return 查能一键建培育(customerId);
 }
 
-/** 项目们 = 建好（或已有）、我能记沟通的在推项目；进程 = 新项目那格显示的名字（客户成交过写后售培育，库里仍是潜客培育）；提示 = 限时那句「请在 X 前记录一条有效沟通」（和向导同一处算，E-577） */
-export type 一键建结果 = { ok: true; projectId: string; 项目们: { id: string; name: string }[]; 进程: string; 提示?: string; 已有?: true } | { ok: false; error: string };
+export type { 一键建结果 };
 
 /**
  * 一键建普通培育项目（T-0763，Even E-1511 / E-1512）：客户名下没有在推项目、记不了沟通时，人点一下建一个，接着记。

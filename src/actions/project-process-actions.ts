@@ -1,21 +1,18 @@
 "use server";
 
 /** 项目进程（T-0727）的写：只管登录、开关、操作日志、刷新；规矩在 lib/project/process-note.ts */
+import { 开着, 没开 } from "@/actions/project-action-common";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { getBusiness } from "@/lib/business";
 import { 记项目进程, 改项目进程, type 进程输入 } from "@/lib/project/process-note";
 import { 认记号, 占号办 } from "@/lib/submit-once";
 import { 卡写记号, 卡摘要, 认卡号, 读卡记号, 排队办 } from "@/lib/biz-core/ai-card-once"; import { 认段料, 重记话 } from "@/lib/enterprise/chat-segment";
 import { 记的还在, 记过删了话 } from "@/lib/enterprise/ai-card-after";
-import { 项目模式没开提示 } from "@/lib/business-tab-name";
-
-const 没开 = { ok: false as const, error: 项目模式没开提示 };
 
 export async function 记项目进程Action(projectId: string, input: 进程输入 & { 提交号?: string; /** AI 卡编号（T-1361） */ 卡号?: string; /** 原话段号（T-1431） */ 段号?: string; 行纹?: string[]; 段批?: string; /** 点了「还是再记一条」（T-1674） */ 再记?: boolean }) {
   const me = await requireUser();
-  if ((await getBusiness()).projectMode !== true) return 没开;
+  if (!(await 开着())) return 没开;
   const 卡号 = 认卡号(input?.卡号);
   if (卡号) return 卡上记进程(me, projectId, input, 卡号);
   const 号 = 认记号(me.id, input?.提交号, { 哪条: "记进程", projectId, kind: input?.kind, content: input?.content });
@@ -61,7 +58,7 @@ async function 写进程(me: Awaited<ReturnType<typeof requireUser>>, projectId:
 
 export async function 改项目进程Action(id: string, content: string) {
   const me = await requireUser();
-  if ((await getBusiness()).projectMode !== true) return 没开;
+  if (!(await 开着())) return 没开;
   const r = await 改项目进程(me, id, content);
   if (!r.ok) return r;
   await recordAudit({ user: me, action: "update", entity: "EntProjectNote", entityId: r.id, summary: "修改了一条项目进程" });

@@ -253,7 +253,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/packs/finance/lib/board/proof-extra.ts": "发票补充们（T-1056）：读发票表同号各行的 amount 算「这张票还差多少没分」，是发票明细，不是项目合同金额",
     "src/packs/finance/lib/board/due-remind.ts": "到期提醒（T-1289）：读合同明细表的状态和 amount，只判合同是不是全作废、还有没有不是 0 的有效合同，决定催不催，不显示也不合计",
     "src/packs/finance/lib/payment-db.ts": "列已退：读退款单表的 amount 从回款里减，是退款明细，不是项目合同金额",
-    "src/app/(app)/projects/actions.ts": "C：写入口（预计成交金额订单阶段只读的服务端拦），不是展示",
+    "src/actions/project-edit-actions.ts": "C：写入口（预计成交金额订单阶段只读的服务端拦），不是展示",
     "src/app/(app)/projects/[id]/load.ts": "D：详情页「合同与财务」那组（结算 / 状态 / 已开票金额行），D 单加行",
     "src/app/(app)/projects/[id]/ProjectDetail.tsx": "D：同上，界面单",
     "src/packs/finance/ui/projects/id/ProjectAmountCard.tsx": "1217A-179：合同金额格 / 回款% 分母从 ProjectDetail 原行搬来，取的还是详情页已按 order-amount 算好的值，界面单",

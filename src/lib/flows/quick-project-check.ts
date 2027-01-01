@@ -1,4 +1,5 @@
 /** 一键建培育项目能不能走（从 customers/[id]/project-actions.ts 抽出，动作仍在那边） */
+import type { 能一键 } from "@/lib/project-core/quick-nurture-type";
 import { 新建时不在公海 } from "@/lib/project-core/pool-cond";
 import { 可记沟通项目们, 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
 import { 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project-core/follow-needs-project-text";
@@ -30,8 +31,6 @@ export async function 一键分配方式(me: Awaited<ReturnType<typeof requireUs
   const 能用 = (await 我能用的分配方式(me)).map((x) => x.i as number);
   return 能用.includes(想) ? 想 : [4, 3].find((i) => 能用.includes(i)) ?? 想;
 }
-
-export type 能一键 = { 能: true } | { 能: false; 原因?: string };
 
 /**
  * 记沟通那几处摆不摆「建一个培育项目」（T-0763）：能给这位客户新建项目、客户不在公海、名下一个在推项目都没有（同事的也算）。

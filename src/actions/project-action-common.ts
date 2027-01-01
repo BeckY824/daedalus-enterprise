@@ -1,4 +1,4 @@
-/** 项目动作几处共用的「开着」「刷新项目」（从 projects/actions.ts 搬出，T-1798） */
+/** 项目动作几处共用的「开着」「刷新项目」（从 projects/actions.ts 搬出，T-1798）。不要加 "use server"：加了这三个就成了浏览器能直接调的动作 */
 import { revalidatePath } from "next/cache";
 import { getBusiness } from "@/lib/business";
 import { 项目模式没开提示 } from "@/lib/business-tab-name";
