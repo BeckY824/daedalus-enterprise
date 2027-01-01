@@ -6,6 +6,7 @@
  */
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useEffect, useRef, useState } from "react";
+import { 登记付款阶段卡 } from "@/packs/finance/ui/projects/id/finance/stage-prefill";
 import { useBusyRefresh, useCloseWhenFresh } from "@/lib/busy-refresh";
 import { 展开并滚 } from "@/lib/flash";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
@@ -37,13 +38,6 @@ type 错 = { 处: string; 话: string } | null;
 
 /** 别处带来的付款阶段初值（合同识别用）：只打开编辑框带好，存不存由人定 */
 export type 带来的段 = Pick<行, "name" | "amount" | "percent" | "triggerEvent" | "days" | "dayKind">;
-const 接口们 = new Map<string, (行们: 带来的段[]) => void>();
-/** 回 false = 页面上没有这个项目的付款阶段卡 */
-export function 带初值打开付款阶段(projectId: string, 行们: 带来的段[]): boolean {
-  const 接 = 接口们.get(projectId);
-  接?.(行们);
-  return !!接;
-}
 
 /** 录的是比例就交比例，不然交金额（服务端按这个记） */
 const 成行 = (s: 段): 行 => ({
@@ -195,13 +189,12 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
   const [带话, set带话] = useState<string | null>(null);
   const 卡 = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    接口们.set(projectId, (行们) => {
+    return 登记付款阶段卡(projectId, (行们) => {
       const 话 = !数据.能改 ? "你不能改付款阶段" : 段们.length ? "已有付款阶段，请自己核对" : 编 ? "付款阶段正在编辑，先保存或取消" : null;
       set带话(话);
       if (!话) { set初(行们); set编(true); }
       if (卡.current) 展开并滚(卡.current, "nearest");
     });
-    return () => { 接口们.delete(projectId); };
   }, [projectId, 数据.能改, 段们.length, 编]);
   const 段名 = (id: string) => 段们.find((s) => s.id === id)?.name ?? "—";
   const 回款行 = 冲 && !数据.回款.some((r) => r.id === 冲.id) ? [...数据.回款, 冲] : 数据.回款;
