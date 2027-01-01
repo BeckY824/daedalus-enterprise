@@ -212,6 +212,7 @@ export const 入参表: Record<string, 入参条目> = {
   ["动作 app/(app)/projects/bulk-transfer-actions.ts#取批量接手置灰"]: [["pj_perm_pool"]],
   ["动作 app/(app)/projects/project-handover-actions.ts#发起项目移交"]: [["pj_perm_pool"], "u_perm_sales2", { pj_perm_pool: "u_perm_sales" }],
   ["动作 app/(app)/projects/bulk-transfer-actions.ts#批量转让项目"]: [["pj_perm_pool"], "u_perm_sales2"],
+  "动作 app/(app)/projects/ai-level-actions.ts#改放权档Action": [项, "每步都问"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
   [`${P}编辑项目`]: [项, { name: "测试改名" }],
   [`${P}加项目组员`]: [项, "p_mkt"],
