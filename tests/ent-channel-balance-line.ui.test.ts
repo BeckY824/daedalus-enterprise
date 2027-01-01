@@ -35,7 +35,7 @@ beforeAll(async () => {
       window.__o=o;
       const row={id:'c1',name:'渠道甲',phone:null,remark:null,active:true,attr:'公域引流',platform:'渠道甲',mainId:'m1',strategies:[],endDate:null,createdAt:'2001-01-01T00:00:00.000Z',updatedAt:'2001-01-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',统计:统,客户数:0,投入数:0,项目数:0,提醒线:o.线,提醒线币种:o.线===null?null:'CNY',余额:o.余额};
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}><切换视图Provider value={o.看别人}>
-        <ChannelsView 看板底数={o.判开?{市场判定开:true,sql率:null}:undefined} rows={[row]} users={users} 属性选项={['公域引流']} 能管={o.能录} 能录={o.能录} 主渠道们={[{id:'m1',name:'渠道甲',allowSub:false,selfDev:false,category:null,active:true,sort:0,ownerId:null,ownerName:null,attr:null}]} 两层/>
+        <ChannelsView 看板底数={o.判开?{本月:{},本季:{},全部:{},市场判定开:true}:undefined} rows={[row]} users={users} 属性选项={['公域引流']} 能管={o.能录} 能录={o.能录} 主渠道们={[{id:'m1',name:'渠道甲',allowSub:false,selfDev:false,category:null,active:true,sort:0,ownerId:null,ownerName:null,attr:null}]} 两层/>
       </切换视图Provider></我Provider></BusinessProvider></App></ConfigProvider>);
     };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
