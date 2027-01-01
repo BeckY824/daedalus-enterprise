@@ -52,7 +52,7 @@ import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 客户引 } from "@/lib/biz-core/customer-title";
 import { 重复咨询来源 } from "@/lib/project-core/system-created";
 import { getBusiness } from "@/lib/business";
-import type { 可选渠道 } from "@/components/ChannelPicker";
+import type { 可选渠道 } from "@/lib/biz-core/channel-main-core";
 import type { 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 
 /**

@@ -163,3 +163,5 @@ export const 主渠道入口前缀 = "main:";
 export function 是主渠道入口(id: string | null | undefined): boolean {
   return typeof id === "string" && id.startsWith(主渠道入口前缀);
 }
+
+export type 可选渠道 = { id: string; name: string; attr: string | null; platform: string | null; active: boolean; mainId?: string | null; /** 只有打码后撞名的主渠道才带（lib/enterprise/channel-mask.ts） */ 主负责人?: string | null; /** 本人最近用过的前 3（1 起），只新建客户 / 新建项目时带 */ 常用序?: number };

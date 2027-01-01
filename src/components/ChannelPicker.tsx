@@ -17,9 +17,9 @@ import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { 可重试, 没取到 } from "./retry-lazy";
 import { Input } from "antd";
-import { 子渠道名, 渠道显示名, 主渠道显示名 } from "@/lib/biz-core/channel-main-core";
+import { 子渠道名, 渠道显示名, 主渠道显示名, type 可选渠道 } from "@/lib/biz-core/channel-main-core";
 
-export type 可选渠道 = { id: string; name: string; attr: string | null; platform: string | null; active: boolean; mainId?: string | null; /** 只有打码后撞名的主渠道才带（lib/enterprise/channel-mask.ts） */ 主负责人?: string | null; /** 本人最近用过的前 3（1 起），只新建客户 / 新建项目时带 */ 常用序?: number };
+export type { 可选渠道 };
 
 export type 节点 = { value: string; label: string; 全称?: string; /** 打码后撞名时的「 · 负责人」，搜索结果里接在全称后 */ 尾?: string; children?: 节点[]; disabled?: boolean };
 
