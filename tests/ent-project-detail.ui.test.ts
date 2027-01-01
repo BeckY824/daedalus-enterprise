@@ -588,7 +588,7 @@ for (const 宽 of [390, 1366]) {
       const 选运输中 = async () => {
         await 卡.getByRole("button", { name: "改物流状态", exact: true }).click();
         await 卡.getByRole("combobox", { name: "物流状态" }).waitFor();
-        await 选到(page, 卡.getByRole("combobox", { name: "物流状态" }), "运输中");
+        await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运输中" }).click(); // 单号空着会退回原值，不能用 选到
       };
       await 摆(null);
       await 卡.locator(".proj-stock-rows").waitFor();
@@ -644,7 +644,7 @@ it("刚存完物流单号、页面还没刷新回来就选运输中（11-26）�
     const 选运输中 = async () => {
       await 卡.getByRole("button", { name: "改物流状态", exact: true }).click();
       await 卡.getByRole("combobox", { name: "物流状态" }).waitFor();
-      await 选到(page, 卡.getByRole("combobox", { name: "物流状态" }), "运输中");
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "运输中" }).click(); // 单号空着会退回原值，不能用 选到
     };
     await 摆(null);
     await 卡.locator(".proj-stock-rows").waitFor();

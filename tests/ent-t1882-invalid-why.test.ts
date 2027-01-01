@@ -8,7 +8,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 const 读 = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/enterprise/pool-invalid-why", async (orig) => {
   const 真 = await orig<typeof import("@/lib/enterprise/pool-invalid-why")>();
-  return { ...真, 无效说明: (...a: Parameters<typeof 真.无效说明>) => { 读(); return 真.无效说明(...a); } };
+  return { ...真, 无效说明: (...a: Parameters<typeof 真.无效说明>) => { 读(); return 真.无效说明(...a); },
+    无效撞话: (...a: Parameters<typeof 真.无效撞话>) => { 读(); return 真.无效撞话(...a); } }; // 它在文件里面直接叫 无效说明，桩不到，这里一起数
 });
 
 import { prisma } from "@/lib/prisma";
