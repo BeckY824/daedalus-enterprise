@@ -355,7 +355,7 @@ async function SettingsBody() {
             const 指定 = 直属上级of(org, u.id);
             return {
               // m.bizRole 只是主角色；角色框是多选，要给全（逗号串）——给主角色的话兼的角色刷新就不见了，再改一次就被冲掉
-              id: u.id, name: 名.get(u.id)!, deptId: m.deptId, bizRole: m.角色们.join(","), line: m.line, bothLines: m.两边,
+              id: u.id, name: 名.get(u.id)!, deptId: m.deptId, bizRole: m.角色们.join(","), line: m.line, bothLines: m.两边, 教练关了: m.教练关了,
               managerId: 指定, dottedManagerId: 虚线上级of(org, u.id),
             };
           }),

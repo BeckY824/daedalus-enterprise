@@ -18,6 +18,8 @@ export type 组织成员 = {
   line: 业务线 | null;
   /** 两边都做（T-1755）：和没设业务线分开；只在 line 为空时为 true。建组织 总会填 */
   两边?: boolean;
+  /** 「能用教练」明确关了（T-1816）；没关的不带这一项 */
+  教练关了?: true;
   managerId: string | null;
   dottedManagerId: string | null;
   /** 「不管设置」（迁移 108）：总管理勾上以后进不了设置页 */
@@ -204,7 +206,7 @@ const 是业务线 = (x: unknown): x is 业务线 => x === "内贸" || x === "�
 
 export function 建组织(
   users: readonly { id: string; role: string; active: boolean; title?: string | null }[],
-  members: readonly { userId: string; deptId: string | null; bizRole: string; line: string | null; bothLines?: boolean | null; managerId: string | null; dottedManagerId: string | null; noSettings?: boolean | null }[],
+  members: readonly { userId: string; deptId: string | null; bizRole: string; line: string | null; bothLines?: boolean | null; canCoach?: boolean | null; managerId: string | null; dottedManagerId: string | null; noSettings?: boolean | null }[],
   depts: readonly 组织部门[],
   接任们?: readonly 接任行[],
 ): 组织 {
@@ -237,6 +239,7 @@ export function 建组织(
       角色们,
       line: m && 是业务线(m.line) ? m.line : null,
       两边: !!m?.bothLines && !是业务线(m.line),
+      ...(m?.canCoach === false ? { 教练关了: true as const } : {}),
       managerId: m?.managerId ?? null,
       dottedManagerId: m?.dottedManagerId ?? null,
       不管设置: !!m?.noSettings,

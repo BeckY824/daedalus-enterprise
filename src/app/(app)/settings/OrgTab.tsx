@@ -32,7 +32,7 @@ export type 组织架构 = {
   起算时刻?: 起算时刻们;
   部门: 组织部门[];
   /** 在职的人；managerId = 手填的直属上级（停用了的当没填） */
-  成员: { id: string; name: string; deptId: string | null; bizRole: string; line: string | null; bothLines?: boolean; managerId: string | null; dottedManagerId: string | null }[];
+  成员: { id: string; name: string; deptId: string | null; bizRole: string; line: string | null; bothLines?: boolean; 教练关了?: true; managerId: string | null; dottedManagerId: string | null }[];
   能改: boolean;
   /** 账号管理员：总管理、管理员两个角色只有老板能给、能动 */
   是老板: boolean;

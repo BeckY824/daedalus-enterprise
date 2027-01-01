@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Button, Form, Grid, Row as 栅, Select } from "antd";
+import { Button, Form, Grid, Row as 栅, Select, Switch } from "antd";
 import { useViewAs, ViewOnlyArea } from "@/components/ViewAsContext";
 import { SchemeBar, WhyOff } from "@/components/SchemeC";
 import { useDirtyMark } from "@/lib/settings-dirty";
@@ -12,6 +12,7 @@ import { 角色组合问题 } from "@/lib/role-policy";
 import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 没改话 } from "@/lib/disabled-why";
+import { 包没装 } from "@/lib/packs-off";
 import { useBusiness } from "@/lib/business-client";
 import { 三阶段 } from "@/lib/project/member-count";
 import BizRoleSelect from "../BizRoleSelect";
@@ -23,7 +24,7 @@ import { useMemberAccount, MemberFields, MemberFeishu, type 账号环境 } from 
 import type { OrgCtx } from "./org-shared";
 
 type 组织成员 = 组织架构["成员"][number];
-export type 组织草稿 = { deptId: string | null; roles: ReturnType<typeof 拆角色>; line: 组织成员["line"]; bothLines: boolean; managerId: string | null; dottedManagerId: string | null; onlySee: string | null };
+export type 组织草稿 = { deptId: string | null; roles: ReturnType<typeof 拆角色>; line: 组织成员["line"]; bothLines: boolean; canCoach: boolean; managerId: string | null; dottedManagerId: string | null; onlySee: string | null };
 /** 新建成功但组织那几项没存上：带着人、原话和没存上的草稿，停在这位的抽屉里 */
 export type 建后 = { id: string; name: string; email: string; title: string; role: string; 话: string; 草: 组织草稿 };
 
@@ -44,6 +45,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
     roles: 组织人 ? 拆角色(组织人.bizRole) : [],
     line: 组织人?.line ?? null,
     bothLines: !!组织人?.bothLines,
+    canCoach: !组织人?.教练关了,
     managerId: 组织人?.managerId ?? null,
     dottedManagerId: 组织人?.dottedManagerId ?? null,
     onlySee: (行 && (组织.只看某人 ?? {})[行.id]) || null,
@@ -59,6 +61,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
     roles: 草.roles.join(",") !== 原.roles.join(","),
     line: 草.line !== 原.line || 草.bothLines !== 原.bothLines,
     bothLines: false, // 并在 line 那一项里算
+    canCoach: 草.canCoach !== 原.canCoach,
     managerId: 草.managerId !== 原.managerId,
     dottedManagerId: 草.dottedManagerId !== 原.dottedManagerId,
     onlySee: 草.onlySee !== 原.onlySee,
@@ -90,7 +93,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
     return r2.ok ? null : r2.error;
   };
   const 只看话 = (错话: string) => (组织几项 > 1 ? `其余已保存；「只看某人」没存上：${错话}` : `「只看某人」没${草.onlySee ? "存上" : "取消成"}：${错话}`);
-  const 项名: Record<keyof 组织草稿, string> = { deptId: "部门", roles: "业务角色", line: "业务线", bothLines: "业务线", managerId: "上级", dottedManagerId: "虚线上级", onlySee: "只看某人" };
+  const 项名: Record<keyof 组织草稿, string> = { deptId: "部门", roles: "业务角色", line: "业务线", bothLines: "业务线", canCoach: "能用教练", managerId: "上级", dottedManagerId: "虚线上级", onlySee: "只看某人" };
   /** 账号那几项已经存好（或没改）之后：存组织字段。新建的人没存全，停在他的抽屉里 */
   const 存组织 = async (id: string, 名字: string) => {
     /** 哪几项 = 没存上的；编辑时只摆原因 */
@@ -105,6 +108,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
       if (变了.deptId) 改.deptId = 草.deptId;
       if (变了.roles) 改.bizRole = 合角色(草.roles);
       if (变了.line) Object.assign(改, { line: 草.line, bothLines: 草.bothLines });
+      if (变了.canCoach) 改.canCoach = 草.canCoach;
       if (变了.managerId) 改.managerId = 草.managerId;
       if (变了.dottedManagerId) 改.dottedManagerId = 草.dottedManagerId;
       const r = Object.keys(改).length ? await 设成员(id, 改) : ({ ok: true } as { ok: true; 提示?: string });
@@ -218,6 +222,10 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
             <Select data-set-id="org.member.line" aria-label={`${称} 的业务线`} disabled={禁} value={草.bothLines ? "__都" : 草.line ?? "__无"} onChange={(v) => set草({ ...草, line: v === "内贸" || v === "外贸" ? v : null, bothLines: v === "__都" })}
               options={[{ value: "__都", label: "两边都做" }, { value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }, { value: "__无", label: "没设" }]} />
           </label>
+          {!包没装("教练") && <label><span>能用教练</span>
+            <Switch data-set-id="org.member.coach" aria-label={`${称} 能用教练`} disabled={禁} checked={草.canCoach} onChange={(v) => set草({ ...草, canCoach: v })} />
+            <small>关了以后，TA 的录音不点评，麦麦也不给 TA 用教练打法</small>
+          </label>}
           <label><span>直属上级</span>
             <Select data-set-id="org.member.boss" aria-label={`${称} 的直属上级`} disabled={禁} allowClear showSearch optionFilterProp="label" placeholder="没有" value={草.managerId} onChange={(v) => set草({ ...草, managerId: v ?? null })} options={别人} />
           </label>

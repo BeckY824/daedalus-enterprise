@@ -215,6 +215,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.member.dept","段":"members","名":"成员的部门","别名":["每个人的部门","部门"],"说明":"改某个人的部门","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"org.member.role","段":"members","名":"成员的业务角色","别名":["角色","业务角色"],"说明":"改某个人的业务角色","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"org.member.line","段":"members","名":"成员的业务线","别名":["业务线","条线"],"说明":"改某个人的业务线","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
+  {"id":"org.member.coach","段":"members","名":"成员能用教练","别名":["教练","录音点评","打法"],"说明":"开关某个人能不能用教练","类型":"开关","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"org.member.boss","段":"members","名":"直属上级","别名":["上级","领导"],"说明":"设某个人的直属上级","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"org.member.dotted","段":"members","名":"虚线上级","别名":["虚线","汇报线"],"说明":"设某个人的虚线上级","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"org.member.only_see","段":"members","名":"只看某人","别名":["只看","看某人"],"说明":"设某个人只能看谁","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
