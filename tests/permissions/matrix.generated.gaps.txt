@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 247 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 251 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -51,6 +51,7 @@
     src/lib/enterprise-import/apply.ts
     src/lib/enterprise-import/report.ts
     src/lib/enterprise/ai-card-seen.ts
+    src/lib/enterprise/ai-draft-keep.ts
     src/lib/enterprise/already-moved.ts
     src/lib/enterprise/assign-eta.ts
     src/lib/enterprise/assign-line.ts
@@ -180,9 +181,13 @@
     src/lib/import/undo-batch.ts
     src/lib/line-scope-client.tsx
     src/lib/owners.ts
+    src/lib/project-core/blocker-rules.ts
+    src/lib/project-core/invoiced-words.ts
+    src/lib/project-core/lead-verify-words.ts
+    src/lib/project-core/proof-rules.ts
+    src/lib/project-core/recon-scope.ts
     src/lib/project/after-create-assign.ts
     src/lib/project/amount-pending.ts
-    src/lib/project/blocker-rules.ts
     src/lib/project/blocker.ts
     src/lib/project/board-member.ts
     src/lib/project/contract-card-change.ts
@@ -198,19 +203,15 @@
     src/lib/project/home-cards-db.ts
     src/lib/project/import-history-db.ts
     src/lib/project/import-history.ts
-    src/lib/project/invoiced-words.ts
     src/lib/project/lead-verify-creator.ts
     src/lib/project/lead-verify-timeout.ts
-    src/lib/project/lead-verify-words.ts
     src/lib/project/lead-verify.ts
     src/lib/project/new-cust-assign.ts
     src/lib/project/nightly.ts
     src/lib/project/pool-owner.ts
     src/lib/project/profile-receipts.ts
     src/lib/project/proof-card.ts
-    src/lib/project/proof-rules.ts
     src/lib/project/quick-project-check.ts
-    src/lib/project/recon-scope.ts
     src/lib/project/self-assign-mode.ts
     src/lib/reason-write-scope.ts
     src/lib/research/ent-store.ts
@@ -221,11 +222,14 @@
     src/lib/telemetry/fields.ts
     src/lib/telemetry/who.ts
     src/packs/board/lib/eff-talk.ts
+    src/packs/channels/lib/channel-gate.ts
     src/packs/channels/lib/channel-stats.ts
+    src/packs/channels/lib/credit-access.ts
     src/packs/coach/lib/coach-desk.ts
     src/packs/coach/lib/coach-topic-db.ts
     src/packs/coach/lib/coach-topic.ts
     src/packs/coach/lib/playbook-gate.ts
+    src/packs/coach/lib/playbook-score.ts
     src/packs/coach/lib/recording-star.ts
     src/packs/coach/lib/script-perm.ts
     src/packs/coach/lib/script-roles.ts
