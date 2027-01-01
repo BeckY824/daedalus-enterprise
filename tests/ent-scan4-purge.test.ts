@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { getSetting, invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 钟上清扫库记录, 前几天, 扫库清水位键 } from "@/lib/enterprise/scan-notice";
 import { 扫库检测开关key, 扫库检测开着 } from "@/lib/enterprise/scan-query";
-import { 设扫库检测 } from "@/app/(app)/leads/assign-actions";
+import { 设扫库检测 } from "@/actions/lead-assign-actions";
 import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actions";
 import { 北京时刻 } from "./helpers/beijing-date";
 

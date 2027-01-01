@@ -7,8 +7,8 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const 抛一次 = vi.hoisted(() => ({ 要抛: false }));
-vi.mock("@/app/(app)/leads/assign-actions", async (orig) => {
-  const m = await orig<typeof import("@/app/(app)/leads/assign-actions")>();
+vi.mock("@/actions/lead-assign-actions", async (orig) => {
+  const m = await orig<typeof import("@/actions/lead-assign-actions")>();
   return { ...m, 超时转出: (...a: Parameters<typeof m.超时转出>) => { if (抛一次.要抛) { 抛一次.要抛 = false; return Promise.reject(new Error("boom")); } return m.超时转出(...a); } };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

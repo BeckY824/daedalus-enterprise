@@ -72,7 +72,7 @@ import Markdown from "@/components/Markdown";
 import { 按客户编号读操作日志 } from "@/app/(app)/settings/audit-customer-actions";
 import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
 import { saveTask, savePlan, saveFollowUp } from "@/actions/customer-detail-actions";
-import { 分配带走的项目, 批量客户自动分配预看, 批量客户自动分配, 我分出去的线索 } from "@/app/(app)/leads/assign-actions";
+import { 分配带走的项目, 批量客户自动分配预看, 批量客户自动分配, 我分出去的线索 } from "@/actions/lead-assign-actions";
 
 const 人 = { 老板: "nm_boss", 教练: "nm_coach", 兼管: "nm_cm", 甲: "nm_a", 乙: "nm_b" } as const;
 type 谁 = keyof typeof 人;

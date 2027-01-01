@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
-vi.mock("@/app/(app)/projects/actions", () => ({ 改项目下一步时间: vi.fn() }));
+vi.mock("@/actions/project-actions", () => ({ 改项目下一步时间: vi.fn() }));
 vi.mock("@/actions/project-process-actions", () => ({ 改项目进程Action: vi.fn(), 记项目进程Action: vi.fn() }));
 
 import TimelineList from "@/app/(app)/projects/[id]/Timeline";

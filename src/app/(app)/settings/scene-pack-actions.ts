@@ -34,7 +34,7 @@ import {
 } from "./scene-pack-state";
 import { 设规则 } from "./org-actions";
 import { 改组织规则 } from "@/actions/project-rule-actions";
-import { 设不设配额, 设扫库检测, 设重复咨询沉睡自动分配 } from "../leads/assign-actions";
+import { 设不设配额, 设扫库检测, 设重复咨询沉睡自动分配 } from "@/actions/lead-assign-actions";
 
 type 单项结果 = { ok: boolean; error?: string };
 

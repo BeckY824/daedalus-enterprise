@@ -21,8 +21,8 @@ import { 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-act
 import { assignSalesOwner } from "@/actions/customer-actions";
 import { 待确认的交接, 确认交接 } from "@/actions/handover-actions";
 import { 交接客户 } from "@/app/(app)/projects/handover/actions";
-import { deactivateUser } from "@/app/(app)/settings/actions";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

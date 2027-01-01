@@ -24,7 +24,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 走重复咨询分支, 规整材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 沉睡支算名额key, 沉睡收回原因 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";
-import { 重复咨询收回后分配 } from "@/app/(app)/leads/assign-actions";
+import { 重复咨询收回后分配 } from "@/actions/lead-assign-actions";
 import { 确认重复咨询 } from "@/actions/number-actions";
 import { 读重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 选待办, 审二次新建申请 } from "@/app/(app)/projects/attach/repeat-actions";

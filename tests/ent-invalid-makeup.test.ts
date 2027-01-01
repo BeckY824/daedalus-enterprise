@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 自动分配线索, 批量自动分配, 分配线索, 撤销自动分配, 本月分配情况, 定时分出去, 超时转出 } from "@/app/(app)/leads/assign-actions";
+import { 自动分配线索, 批量自动分配, 分配线索, 撤销自动分配, 本月分配情况, 定时分出去, 超时转出 } from "@/actions/lead-assign-actions";
 import { 自动分配不参与key, 不设配额key, 月份, 挑接手人, 前面几条, 挑的理由, 挂补位, type 候选人 } from "@/lib/biz-core/lead-assign";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 改节点 } from "@/lib/project/db";
@@ -413,7 +413,7 @@ describe("各自动分配入口都走同一套挑人（读挑人底子 + 挑接�
   it("调 挑接手人 的地方都在复核里重读待用补位、写分配记录后用掉补位", () => {
     const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
     // 公海那处的复核在 dedupe-claim.ts 查重领取挑（T-1814 搬过去），出手的事务里必须调它
-    const 复核在 = { "src/app/(app)/leads/assign-actions.ts": "src/app/(app)/leads/assign-actions.ts", "src/app/(app)/customers/pool-actions.ts": "src/lib/enterprise/dedupe-claim.ts" };
+    const 复核在 = { "src/actions/lead-assign-actions.ts": "src/actions/lead-assign-actions.ts", "src/app/(app)/customers/pool-actions.ts": "src/lib/enterprise/dedupe-claim.ts" };
     for (const [f, 复] of Object.entries(复核在)) {
       expect(读(复), 复).toMatch(/本月分配行\([^)]*tx\), 底\.用补位 \? await 待用补位行\(/);
       expect(读(f), f).toContain("await 用掉补位(tx,");

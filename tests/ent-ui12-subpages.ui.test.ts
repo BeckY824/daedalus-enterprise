@@ -84,7 +84,7 @@ const plugin: Plugin = { name: "ui12", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
+  stub(/member-admin-actions$|settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   const 记 = `const 记=(名)=>async(...x)=>{return{ok:true,message:'好了'}};`;
   stub(/^\.\/actions$/, `${记}export const 交接分线=async()=>({ok:true}),交接客户=记('a'),交接项目=记('b'),交接全部=记('c'),交接平均=记('d'),交接人工指定=记('e');`);
   stub(/handover-actions$/, `${记}export const 确认交接=记('a'),撤回交接=记('b'),拒收交接=记('c'),改接手人=记('d');`);

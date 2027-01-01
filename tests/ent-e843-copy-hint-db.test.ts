@@ -51,7 +51,7 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibilit
 import { beijingDay } from "@/lib/business-clock";
 import { 市场成员key } from "@/lib/biz-core/market";
 import { 清复制读法限频, 复制读法每分钟上限, 限频话 } from "@/lib/enterprise/copy-hint";
-import { 读客户上一条 } from "@/app/(app)/projects/actions";
+import { 读客户上一条 } from "@/actions/project-actions";
 
 /**
  * E-843：客户页状态条要比的「同客户上一条」（读同客户上一条）和保存时服务端 记重复标记 同口径；

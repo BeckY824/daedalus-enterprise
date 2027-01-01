@@ -24,7 +24,7 @@ import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { assignSalesOwner } from "@/actions/customer-actions";
 import { 带走一位 } from "@/lib/enterprise/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 自动分配线索 } from "@/actions/lead-assign-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 离职带走一批客户 } from "@/lib/enterprise/offboard-move";
 import { 交接挡, 发起平均交给 } from "@/lib/enterprise/offboard-handover";

@@ -21,7 +21,7 @@ describe("导出名", () => {
 });
 
 describe("补全动作桩", () => {
-  const 文件 = "src/app/(app)/leads/schedule-actions.ts";
+  const 文件 = "src/actions/schedule-actions.ts";
 
   it("手写的保留原样，源文件其余导出补成默认；补出来的代码 esbuild 能解析、导出齐全", () => {
     const 全部 = 文件导出名(文件);

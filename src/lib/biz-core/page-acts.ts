@@ -1,5 +1,5 @@
 /**
- * 底层和公用动作要用到的页面动作的开机登记口（T-1798）：X³ 写库、存背调、建档后自动分配都不直接引页面的动作，由 flows-boot/agent-page-acts.ts 加载即登记。
+ * 底层和公用动作要用到的页面动作的开机登记口（T-1798）：X³ 写库、存背调、建档后自动分配都不直接引页面的动作，由 actions/page-acts-enroll.ts 加载即登记。
  * 没登记就抛错：写库动作不能悄悄不写。
  */
 /** 有哪些动作、各是什么类型，由登记方用 declare module 填进来（类型跟着动作本身走，这里不引页面） */
@@ -8,7 +8,7 @@ export interface 页面动作表 {}
 /** 存在 globalThis 上：Next 把 instrumentation 和各路由打成不同的包时也共用同一份 */
 const g = globalThis as unknown as { __agentPageActs?: 页面动作表 };
 
-/** 仅 flows-boot/agent-page-acts.ts 调；传 null = 摘掉（测试用） */
+/** 仅 actions/page-acts-enroll.ts 调；传 null = 摘掉（测试用） */
 export function 登记页面动作(表: 页面动作表 | null): void {
   g.__agentPageActs = 表 ?? undefined;
 }

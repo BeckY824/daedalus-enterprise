@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 改项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目沟通 } from "@/actions/project-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 改项目 as 导入改项目, 读项目 as 导入读项目 } from "@/lib/enterprise-import/project-target";

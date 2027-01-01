@@ -3,7 +3,7 @@
  */
 import type { RefObject } from "react";
 import type { 稿 } from "./ProjectWizard";
-import * as 项目动作 from "../actions";
+import * as 项目动作 from "@/actions/project-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 项目沟通须知 } from "@/actions/project-followup-actions";
 import { 记项目沟通一次 } from "@/actions/customer-project-actions";

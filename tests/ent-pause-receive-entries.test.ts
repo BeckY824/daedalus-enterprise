@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 分配线索, 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 自动分配线索, 撤销自动分配 } from "@/actions/lead-assign-actions";
 import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 确认交接 } from "@/actions/handover-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";

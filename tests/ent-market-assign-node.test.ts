@@ -24,7 +24,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 分配线索, 设线部门, 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 设线部门, 自动分配线索, 撤销自动分配 } from "@/actions/lead-assign-actions";
 import { saveCustomer, assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";

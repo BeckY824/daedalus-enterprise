@@ -49,10 +49,10 @@ import { 待分配筛, 待分配筛名, 待分配筛说明, type 待分配数 } 
 import { 字典of, 结局叫法, 阶段与进程, 阶段们, 后售培育名, type 阶段, type 阶段字典, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
 import InviteInbox, { type 邀请行, type 申请行 } from "./InviteInbox";
 import VerifyInbox, { type 待复核行 } from "./VerifyInbox";
-import { 自动分配线索, 撤销自动分配, 分配带走的项目, type 自动分配结果 } from "../leads/assign-actions";
+import { 自动分配线索, 撤销自动分配, 分配带走的项目, type 自动分配结果 } from "@/actions/lead-assign-actions";
 import { useCarryConfirm } from "@/components/customer/useCarryConfirm";
-import { AssignLeadModal, AssignedOutButton, useBatchAutoAssign } from "../leads/AssignLead";
-import AwaitAssignTodo from "../leads/AwaitAssignTodo";
+import { AssignLeadModal, AssignedOutButton, useBatchAutoAssign } from "@/components/leads/AssignLead";
+import AwaitAssignTodo from "@/components/leads/AwaitAssignTodo";
 import { 滚法, 少动 } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
 import CountUp from "@/components/CountUp";

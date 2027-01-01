@@ -1126,7 +1126,7 @@ describe("入口接线（源码扫描）", () => {
     const host = 读("src/components/ProfileSuggestHost.tsx");
     expect(host).toMatch(/fetch\("\/api\/profile-suggest"/);
     expect(host).not.toMatch(/取画像建议Action/);
-    expect(读("src/app/(app)/projects/actions.ts")).not.toMatch(/取画像建议/);
+    expect(读("src/actions/project-actions.ts")).not.toMatch(/取画像建议/);
     expect(读("src/app/api/profile-suggest/route.ts")).toMatch(/export async function POST/);
     expect(读("src/lib/project/profile-suggest.ts")).toMatch(/不重发: true/);
   });

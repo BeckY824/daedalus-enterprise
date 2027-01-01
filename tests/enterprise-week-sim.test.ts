@@ -35,7 +35,7 @@ vi.mock("@/generated/prisma", async (orig) => (await import("./sim/时钟")).补
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 改项目节点, 放回项目公海, 领取项目 } from "@/app/(app)/projects/actions";
+import { 改项目节点, 放回项目公海, 领取项目 } from "@/actions/project-actions";
 import { 建档向导 } from "@/actions/project-create-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 改项目画像Action } from "@/actions/project-profile-actions";
@@ -45,7 +45,7 @@ import { 收回提醒尾 } from "@/lib/biz-core/self-reminders";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { assignSalesOwner } from "@/actions/customer-actions";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 import { 建公司, type 公司 } from "./sim/公司";
 import { 开始假时间, 拨到, 停掉假时间 } from "./sim/时钟";
 import { 当前人, type 会话人 } from "./sim/身份";

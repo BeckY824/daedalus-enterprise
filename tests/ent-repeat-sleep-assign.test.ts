@@ -36,8 +36,8 @@ import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switc
 import { 重复咨询沉睡口径, 重复咨询换人排除录入人, 挑要换的项目, 是已触发, 录入人不触发, 首次沉睡已触发 } from "@/lib/enterprise/repeat-sleep";
 import { 出口C建线索, 出口C框数据 } from "@/actions/repeat-inquiry-actions";
 import { 出口C沉睡预告话 } from "@/lib/enterprise/repeat-inquiry";
-import { 设重复咨询沉睡自动分配 } from "@/app/(app)/leads/assign-actions";
-import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";
+import { 设重复咨询沉睡自动分配 } from "@/actions/lead-assign-actions";
+import { 重复咨询转出 } from "@/actions/lead-assign-actions";
 import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 系统 } from "@/lib/project-core/timeout";

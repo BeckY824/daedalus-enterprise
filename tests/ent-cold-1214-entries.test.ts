@@ -27,7 +27,7 @@ import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 确认交接 } from "@/actions/handover-actions";
-import { 领取项目 } from "@/app/(app)/projects/actions";
+import { 领取项目 } from "@/actions/project-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 交接客户 } from "@/app/(app)/projects/handover/actions";
 import { 系统, 超时自动转理由 } from "@/lib/project-core/timeout";

@@ -12,7 +12,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 存回收上限, 记回收, 回收暂停了, 回收暂停们, 月起点 } from "@/lib/enterprise/recycle-cap";
-import { 解除回收暂停动作, 存回收上限设置, 本月分配情况, 读回收暂停区 } from "@/app/(app)/leads/assign-actions";
+import { 解除回收暂停动作, 存回收上限设置, 本月分配情况, 读回收暂停区 } from "@/actions/lead-assign-actions";
 import { 交接挡 } from "@/lib/enterprise/offboard-handover";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 

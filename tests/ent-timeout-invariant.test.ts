@@ -21,11 +21,11 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 超时转扫一遍, 已自动转次数, 超时通知种类, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 不执行 } from "@/lib/biz-core/overdue-clock";
-import { 分配线索 } from "@/app/(app)/leads/assign-actions";
-import { 放回项目公海, 领取项目 } from "@/app/(app)/projects/actions";
+import { 分配线索 } from "@/actions/lead-assign-actions";
+import { 放回项目公海, 领取项目 } from "@/actions/project-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
-import { 改我的接收设置, deactivateUser } from "@/app/(app)/settings/actions";
+import { 改我的接收设置, deactivateUser } from "@/actions/member-admin-actions";
 import { 存停表设置, 设停表开关 } from "@/lib/enterprise/stop-clock-settings";
 import { 补内贸线 } from "./helpers/seed-line";
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Skeleton } from "antd";
 import { SideDrawer } from "@/components/kit";
 import { useRouter } from "next/navigation";
-import { 改项目下一步时间 } from "@/app/(app)/projects/actions";
+import { 改项目下一步时间 } from "@/actions/project-actions";
 import PlansView, { type 页签名 } from "./PlansView";
 import { 补计划详情 } from "./plan-rows";
 import { 取抽屉计划 } from "./plans-drawer-actions";

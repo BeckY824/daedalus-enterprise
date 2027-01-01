@@ -32,7 +32,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key, 我分出去的 } from "@/lib/biz-core/lead-assign";
 import { 超时转扫一遍, 超时转生效key, 超时通知种类 } from "@/lib/enterprise/reply-overdue";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 批量自动分配, 撤销自动分配, 超时转出 } from "@/app/(app)/leads/assign-actions";
+import { 批量自动分配, 撤销自动分配, 超时转出 } from "@/actions/lead-assign-actions";
 import { 存回收上限, 回收事件key, 认回收事件 } from "@/lib/enterprise/recycle-cap";
 import { 设停表开关 } from "@/lib/enterprise/stop-clock-settings";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";

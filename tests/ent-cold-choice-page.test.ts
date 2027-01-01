@@ -24,7 +24,7 @@ import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
 import { 冷项目三选一开关, 冷项目继续跟, 冷日of } from "@/lib/enterprise/cold-choice";
 import { 冷项目新天数 } from "@/lib/enterprise/cold-days";
 import { 冷项目三选一 } from "@/app/(app)/projects/cold-choice-actions";
-import { 放回项目公海 } from "@/app/(app)/projects/actions";
+import { 放回项目公海 } from "@/actions/project-actions";
 import { 冷三选一卡口 } from "@/app/(app)/projects/cold-choice-slot";
 import { 读冷项目列表 } from "@/lib/enterprise/cold-choice-list";
 

@@ -95,7 +95,7 @@ afterEach(async () => {
 });
 afterAll(async () => { await resetDb(); await prisma.$disconnect(); });
 
-import { 改项目节点 as 改节点动作, 看板推进预检 } from "@/app/(app)/projects/actions";
+import { 改项目节点 as 改节点动作, 看板推进预检 } from "@/actions/project-actions";
 import { 标平台单Action, 读平台单Action, 填订单金额Action } from "@/packs/finance/ui/projects/id/finance/platform-actions";
 import { 拦的话与提醒 } from "@/packs/finance/lib/finance-required-db";
 import { 名单空话 } from "@/packs/finance/lib/board/finance-send";

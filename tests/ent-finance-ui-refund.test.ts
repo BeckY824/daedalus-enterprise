@@ -31,7 +31,7 @@ import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
 import { 读财务总览 } from "@/packs/finance/lib/board/board-sum";
 import { 存付款阶段 } from "@/packs/finance/lib/board/stage-db";
 import * as 动 from "@/packs/finance/ui/projects/id/finance/refund-actions";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 读财务数据 } from "@/packs/finance/lib/finance-required-db";
 import { 结清还差, 回款收齐判, 缺项叫法 } from "@/packs/finance/lib/finance-required";
 import { 算回款 } from "@/lib/project/review-extras";

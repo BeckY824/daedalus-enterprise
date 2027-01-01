@@ -3,12 +3,12 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { 登记页面动作, 页面动作 } from "@/lib/biz-core/page-acts";
 
 const 假 = vi.fn(async (...a: unknown[]) => ({ ok: true as const, a }));
-vi.mock("@/app/(app)/delete-requests/actions", () => ({ 申请删除: (...a: unknown[]) => 假(...a) }));
+vi.mock("@/actions/delete-request-actions", () => ({ 申请删除: (...a: unknown[]) => 假(...a) }));
 
 describe("页面动作登记口", () => {
   afterAll(async () => {
     vi.resetModules();
-    await import("@/flows-boot/agent-page-acts");
+    await import("@/actions/page-acts-enroll");
   });
 
   it("开机登记过：走 vi.mock 的那个动作，参数、返回值原样", async () => {

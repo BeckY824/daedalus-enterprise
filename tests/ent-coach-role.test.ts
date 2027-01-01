@@ -49,7 +49,7 @@ import { 领取 } from "@/actions/pool-claim-actions";
 import { 设成员 } from "@/app/(app)/settings/org-actions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 能看提成, 销售教练能看提成, 读项目提成 } from "@/packs/finance/lib/commission-db";
-import { 开启MCP, 查MCP接入 } from "@/app/(app)/settings/actions";
+import { 开启MCP, 查MCP接入 } from "@/actions/member-admin-actions";
 import { 读令牌 } from "@/lib/mcp/token";
 
 const 教练 = "co_coach"; // coach，账号 ADMIN（账号角色不放行）

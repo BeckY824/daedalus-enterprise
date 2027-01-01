@@ -42,7 +42,7 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目沟通, 删项目沟通 } from "@/actions/project-actions";
 import { 改删不了的沟通们 } from "@/lib/enterprise/follow-perm";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 字典of } from "@/lib/project-core/stage-dict";

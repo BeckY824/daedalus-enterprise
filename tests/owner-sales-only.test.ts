@@ -22,7 +22,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { assignSalesOwner, patchCustomer } from "@/actions/customer-actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
-import { 领取项目 } from "@/app/(app)/projects/actions";
+import { 领取项目 } from "@/actions/project-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 确认交接 } from "@/actions/handover-actions";
 import { 待确认 } from "@/lib/biz-core/handover-db";

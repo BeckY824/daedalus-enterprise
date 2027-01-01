@@ -139,7 +139,7 @@ const 页插件: Plugin = { name: "t1752-all", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
+  stub(/member-admin-actions$|settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   const 记 = "const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return (window.__回||[]).shift()??{ok:true,message:'好了'}};";
   stub(/^\.\/actions$/, `${记}export const 交接分线=记('交接分线'),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定');`);
   stub(/handover-actions$/, "export const 确认交接=async()=>({ok:true}),撤回交接=确认交接,拒收交接=确认交接,改接手人=确认交接;");

@@ -50,10 +50,10 @@ const plugin: Plugin = { name: "swap-fuzz", setup(b) {
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
   stub(/customer-detail-actions$|follow-pick-actions$|customers\/\[id\]\/actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const 沟通可选项目=(id)=>window.__排('项目',{id});"));
-  stub(/project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
+  stub(/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|projects\/actions$/, 补全动作桩("src/actions/project-actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
   stub(/(^|\/)candidates$/, "export const 取候选客户们=(id)=>window.__排('候选',{id});export const 取换人现值=(原,新)=>window.__排('现值',{原,id:新});");
-  stub(/dashboard\/apply$/, "export const applyProposal=(p)=>window.__排('写',{p});export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
+  stub(/ai-apply$|dashboard\/apply$/, "export const applyProposal=(p)=>window.__排('写',{p});export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   for (const f of [/(^|\/)RescueKey$/, /project\/AttachEntry$/, /(^|\/)RestoreInvalidKey$/, /customer\/RepeatInquiryKey$/, /(^|\/)DedupeClaimKey$/, /(^|\/)SalesClaimKey$/]) stub(f, "export default function X(){return null}");

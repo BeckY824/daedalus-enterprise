@@ -13,7 +13,7 @@ import { Alert, Button, Form, Input, Radio, Select, Space, Switch, Typography } 
 import { useCopy } from "@/lib/clipboard";
 import { 赠送说明 } from "@/lib/credits-copy";
 import type { ModelOption, 云端余额 } from "@/lib/llm";
-import { saveLlmSettings, testLlmSettings, clearLlmSettings, 查MCP接入, 开启MCP, 关闭MCP, 查自动判断, 设自动判断开关, 查客户背调开关, 设客户背调开关 } from "./actions";
+import { saveLlmSettings, testLlmSettings, clearLlmSettings, 查MCP接入, 开启MCP, 关闭MCP, 查自动判断, 设自动判断开关, 查客户背调开关, 设客户背调开关 } from "@/actions/member-admin-actions";
 import type { AiUsage } from "@/lib/ai-usage";
 import type { 用量行 } from "@/lib/enterprise/credit-usage-report";
 import AiUsageReport from "./AiUsageReport";

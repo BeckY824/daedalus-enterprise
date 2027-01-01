@@ -39,7 +39,7 @@ import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coa
 import { 正文号打码 } from "@/lib/biz-core/talk-mask";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 批读进程 } from "@/lib/project/load-process";
-import { 改项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目沟通 } from "@/actions/project-actions";
 import { 改项目进程Action } from "@/actions/project-process-actions";
 import { X读进程 } from "@/lib/agent/process-notes";
 import { 沟通正文改动 } from "@/lib/project-core/inline-edit";

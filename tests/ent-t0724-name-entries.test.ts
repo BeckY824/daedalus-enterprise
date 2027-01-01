@@ -30,7 +30,7 @@ import { applyProposal } from "@/actions/ai-apply";
 import { 执行合并 } from "@/lib/enterprise/customer-merge";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { 老线索转项目, 忘掉转项目 } from "@/lib/flows/lead-to-project";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 import { 交接客户 } from "./helpers/offboard-auto-confirm";
 
 let 我 = "", 同事 = "", 老板 = "", 渠道 = "";

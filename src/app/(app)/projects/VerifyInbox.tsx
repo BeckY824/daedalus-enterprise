@@ -4,7 +4,7 @@ import { 理由上限, 缺无效理由话 } from "@/lib/biz-core/reject-reason";
 import { RightOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useContext, useEffect, useRef, useState } from "react";
-import { 摘要中 } from "../dashboard/HomeSummary";
+import { 摘要中 } from "@/components/home-summary-context";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";

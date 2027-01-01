@@ -10,7 +10,7 @@ const plugin: Plugin = { name: "settle-prefill-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
   stub(/(^|\/)project-settle-actions$/, 补全动作桩("src/actions/project-settle-actions.ts", "export const 填项目结算=async(...a)=>{(window.__填||=[]).push(a);return window.__填回??{ok:true,变了:true,状态:'待确认'}};"));
-  stub(/project-followup-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
+  stub(/project-actions$|project-followup-actions$|^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/^\.\.\/commission-actions$|^@\/packs\/finance\/ui\/projects\/commission-actions$/, "export const 存项目底价=async(...a)=>{(window.__补||=[]).push(a);return {ok:true,变了:true,固定了:false}};");
   stub(/^\.\/ProjectInvoiceCard$|^@\/packs\/finance\/ui\/projects\/id\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
   stub(/^\.\/ProjectFillRequired$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectFillRequired$|^@\/components\/project\/locate-block$/, "export const 定位到模块=()=>{};");

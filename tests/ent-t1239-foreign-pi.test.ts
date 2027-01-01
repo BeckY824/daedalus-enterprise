@@ -20,7 +20,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db";
-import { 看板推进预检 } from "@/app/(app)/projects/actions";
+import { 看板推进预检 } from "@/actions/project-actions";
 import { 设两道拦, 设低价办法 } from "@/packs/finance/lib/board/settings";
 import { 财务步还差 } from "@/packs/finance/lib/finance-required-db";
 import { 读开票卡 } from "@/packs/finance/lib/board/invoice-ask-db";

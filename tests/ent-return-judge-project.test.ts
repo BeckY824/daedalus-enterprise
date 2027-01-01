@@ -23,7 +23,7 @@ import { 每日上限设置键, 待我批的放回 } from "@/lib/enterprise/rele
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 撤销公海, 批准放回, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
-import { 放回项目公海, 项目放回额度预告, 终止项目进程 } from "@/app/(app)/projects/actions";
+import { 放回项目公海, 项目放回额度预告, 终止项目进程 } from "@/actions/project-actions";
 import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 销售认领 } from "@/lib/project/lead-verify";
 import { 可选项 } from "@/lib/biz-core/dict";

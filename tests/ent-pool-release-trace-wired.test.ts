@@ -23,7 +23,7 @@ import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 放进公海, 退回原因选项, 批准放回 } from "@/app/(app)/customers/pool-actions";
-import { 放回项目公海 } from "@/app/(app)/projects/actions";
+import { 放回项目公海 } from "@/actions/project-actions";
 import { saveContact, deleteContact, detachContact } from "@/actions/customer-detail-actions";
 import { 设为主号, 解除挂靠, 换主客户 } from "@/app/(app)/customers/[id]/contact-link-actions";
 import { 记放回留痕, 标记改联系人, 放回留痕字段 } from "@/lib/enterprise/pool-release-trace";

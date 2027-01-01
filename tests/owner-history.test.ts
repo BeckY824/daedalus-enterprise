@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { saveContract, assignSalesOwner, patchCustomer } from "@/actions/customer-actions";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 import { 加载复盘, 按人明细 } from "@/packs/board/ui/overview/data";
 import { runQuery } from "@/lib/agent/report-run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

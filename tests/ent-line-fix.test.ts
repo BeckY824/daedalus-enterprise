@@ -23,7 +23,7 @@ import { 客户有未裁定异议, 项目有未裁定异议, 读全部待裁定�
 import { 能报分错线, 提交分错线, 同意分错线, 退回分错线, 撤回分错线, 作废失效分错线, 钟上分错线提醒, 客户的分错线, 待确认的分错线 } from "@/lib/enterprise/line-fix";
 import { 提交分错线Action } from "@/actions/line-fix-actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
-import { 分配线索, 自动分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 自动分配线索 } from "@/actions/lead-assign-actions";
 import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 

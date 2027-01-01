@@ -79,7 +79,7 @@ const 白名单: { 文件: string; 片段: string; 为什么: string }[] = [
   { 文件: "lib/biz-core/node-write.ts", 片段: "...另写", 为什么: "节点写入收口（2C）：只写阶段、节点，加调用方给的结局 / 异常 / 下一步那几列（改节点、按必填推进详），负责人不动" },
   { 文件: "lib/flows/edit-project.ts", 片段: "...新, ...(日变了", 为什么: "改项目：新 是 规整项目 的出参，自带 ownerId（取自传入值）；没换人时它等于原负责人（写回原值），换人时摊开顺序在前、被最后一项 ...(换人 ? 换负责人(新.ownerId) : {}) 覆盖并顺手清待分配。这一处摊开变量里有 ownerId 是已知的，别处不许照抄" },
   { 文件: "lib/enterprise/scheduled-assign.ts", 片段: "清定时", 为什么: "清定时分配两列（scheduledAssignAt、scheduledAssignTo，常量在同文件），负责人到点由 分给 / 自动分给 经 换负责人 改" },
-  { 文件: "app/(app)/leads/schedule-actions.ts", 片段: "清定时", 为什么: "取消定时：只清定时分配两列（scheduled-assign.ts 的常量），负责人不动、留在待分配" },
+  { 文件: "actions/schedule-actions.ts", 片段: "清定时", 为什么: "取消定时：只清定时分配两列（scheduled-assign.ts 的常量），负责人不动、留在待分配" },
 ];
 const 经助手 = (d: string) => /(换负责人|还负责人)\(/.test(d);
 /** 先按括号配对把 换负责人(...) / 还负责人(...) 整段挖掉，只检查剩下的 data（助手的参数里写 ownerId 是正常的，助手旁边另写才是问题） */

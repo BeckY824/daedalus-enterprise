@@ -73,7 +73,7 @@ import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import dynamic from "next/dynamic";
 import { useCloseFocus } from "@/lib/close-focus";
 import type { 建档数据 } from "../projects/new/ProjectWizard";
-import type { 批量客户预看, 批量客户自动分配行 } from "../leads/assign-actions";
+import type { 批量客户预看, 批量客户自动分配行 } from "@/actions/lead-assign-actions";
 import type { 自动结果 } from "./TransferDialog";
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext"; import { 星列, 下一步列, 下一步附, 只看星标钮, 没星标话, type 切星 } from "./CustomerStarColumn"; import type { 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 视图外部话 } from "@/lib/biz-core/view-as-words";

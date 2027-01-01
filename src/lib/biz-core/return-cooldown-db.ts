@@ -12,18 +12,18 @@
  *   - src/lib/enterprise/handover-average-send.ts：发起平均交给（逐位客户跳过冷却中的接手人，谁都接不了的客户单列「需单独交接」；分完按每人实际拿到的那批再核）。offboard-handover.ts：平均接手人们（名单层只排除对这批客户全部都在冷却的人）；交接全部带筛选只核筛中的客户
  *   - src/lib/enterprise/offboard-move.ts：离职转给接手人、离职带走一批客户（接手人换人；放进公海那一支不用）
  *   - src/lib/enterprise/customer-merge.ts：执行合并（合并后负责人会是名单里的人时拦或要先换人；预览 / 申请拦的原因 同步提示）
- *   - src/lib/flows/new-cust-assign.ts、src/app/(app)/projects/actions.ts、src/actions/customer-project-actions.ts：首页 AI 建档、新建向导指定负责人（走 assign-eta.ts 指定问题，同一个闸）
+ *   - src/lib/flows/new-cust-assign.ts、src/actions/project-actions.ts、src/actions/customer-project-actions.ts：首页 AI 建档、新建向导指定负责人（走 assign-eta.ts 指定问题，同一个闸）
  *  项目换负责人
  *   - src/lib/project/db.ts：改项目（ownerId 变了那段，约 :742）、领取公海项目 / 领取公海项目们（在 src/lib/flows/claim-pool-project.ts；本人领，经上级 = false，领公海项目准备 事务外查好）
  *   - src/app/(app)/pool/actions.ts：分配公海项目（经上级 = true）
- *   - src/app/(app)/leads/assign-actions.ts：分配线索（改分）、接手问题（src/lib/biz-core/lead-assign.ts）
- *   - src/app/(app)/leads/schedule-actions.ts：改定时分配、定时分配现在分
+ *   - src/actions/lead-assign-actions.ts：分配线索（改分）、接手问题（src/lib/biz-core/lead-assign.ts）
+ *   - src/actions/schedule-actions.ts：改定时分配、定时分配现在分
  *   - src/lib/enterprise/assign-eta.ts：指定问题（指定分配、定时、新建向导共用）
  *   - 自动分配挑人要直接跳过名单里的人：src/lib/biz-core/lead-assign.ts 自动候选人们 / 挑接手人；src/lib/enterprise/reply-overdue.ts 挑下一位（本来排除本轮超时过的人，名单更宽）
  *  领客户带公海项目（和 X-36 / M-公海-05 冲突，需用户口径已在方案里写明；设置 领客户项目留公海 默认开）
  *   - src/lib/enterprise/carry-over-db.ts：带走公海项目（一次批量读 项目收回事件们 → 领客户项目应留公海 为真的留在公海；设置由调用方事务前读好传入，没传就用 tx 自己读那一行）；调用处 pool-actions.ts 领取 / 分配公海（公海客户出手 事务前读设置）、pool-link.ts 整包出公海 / 领客户带走公海项目
  *   - src/lib/enterprise/pool-assign-projects.ts：在事务里分公海项目们（分项目上下文.冷却 事务前读好；没传用 tx 读；循环前批量读一次项目收回事件们）
- *  不接：撤销放进公海 / 撤销领取 / 撤销分配（pool-undo.ts、auto-assign-undo.ts、owner-log-db.ts 还原进公海前负责人，撤销不算交回）；超时自动转下一位这一步本身不新增接入口（挑人时跳过冷却中的人，挡在 src/app/(app)/leads/assign-actions.ts 自动挑人处，见上「自动分配挑人」）
+ *  不接：撤销放进公海 / 撤销领取 / 撤销分配（pool-undo.ts、auto-assign-undo.ts、owner-log-db.ts 还原进公海前负责人，撤销不算交回）；超时自动转下一位这一步本身不新增接入口（挑人时跳过冷却中的人，挡在 src/actions/lead-assign-actions.ts 自动挑人处，见上「自动分配挑人」）
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分段查, 分片 } from "@/lib/sql-chunk";

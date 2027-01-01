@@ -43,7 +43,7 @@
  "src/app/(app)/follow-ups/plans/page.tsx",
  "src/packs/finance/ui/invoicing/ReconImport.tsx",
  "src/app/(app)/layout.tsx",
- "src/app/(app)/leads/AssignLead.tsx",
+ "src/components/leads/AssignLead.tsx",
  "src/app/(app)/leads/page.tsx",
  "src/app/(app)/pool/pool-body.tsx",
  "src/app/(app)/projects/NewProjectFlow.tsx",

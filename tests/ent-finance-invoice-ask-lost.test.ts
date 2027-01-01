@@ -18,7 +18,7 @@ import { 建发票 } from "@/packs/finance/lib/proof-db";
 import { 提开票申请, 撤回开票申请, 退回开票申请, 退回待开, 读待开申请们, 读开票卡 } from "@/packs/finance/lib/board/invoice-ask-db";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 改项目节点 as 收口改节点 } from "@/lib/biz-core/node-write";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 项目id = "";

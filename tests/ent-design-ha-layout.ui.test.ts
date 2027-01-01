@@ -33,7 +33,7 @@ beforeAll(async () => {
     import Welcome from '@/app/(app)/dashboard/Welcome';
     import { ComposerFoot, ComposerTop, SendKey } from '@/app/(app)/dashboard/ComposerParts';
     import HomeCards from '@/app/(app)/dashboard/HomeCards';
-    import AwaitAssignTodo from '@/app/(app)/leads/AwaitAssignTodo';
+    import AwaitAssignTodo from '@/components/leads/AwaitAssignTodo';
     import HomeTodoGroup from '@/app/(app)/dashboard/HomeTodoGroup';
     import CapOverMark from '@/app/(app)/dashboard/CapOverMark';
     import CoachTopicTodo from '@/packs/coach/ui/dashboard/CoachTopicTodo';

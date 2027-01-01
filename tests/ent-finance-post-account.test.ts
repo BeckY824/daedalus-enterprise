@@ -29,7 +29,7 @@ import { 读成员 } from "@/packs/feishu/lib/feishu-identity";
 import { 能被看 } from "@/lib/biz-core/view-as";
 import { 按成员id读 } from "@/packs/feishu/lib/feishu-identity";
 import { 生成钥匙, 认钥匙, 设总开关, 设可接 } from "@/lib/mcp/ent-keys";
-import { changeMyPassword } from "@/app/(app)/settings/actions";
+import { changeMyPassword } from "@/actions/member-admin-actions";
 import { 哈希密码, 核对密码串 } from "@/lib/password";
 import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 推汇总, 换推送队列, 等推送队列空 } from "@/packs/feishu/lib/feishu-push";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";

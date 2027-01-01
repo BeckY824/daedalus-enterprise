@@ -23,7 +23,7 @@ import { 处理跨并 } from "@/actions/merge-actions";
 import { 提交删除申请 } from "@/lib/flows/delete-request";
 import { 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
-import { 同意删除 } from "@/app/(app)/delete-requests/actions";
+import { 同意删除 } from "@/actions/delete-request-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 确认交接 } from "@/actions/handover-actions";
 

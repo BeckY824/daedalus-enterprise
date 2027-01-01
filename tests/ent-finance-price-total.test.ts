@@ -47,7 +47,7 @@ import { 发起变更, 审变更, 传签好件 } from "@/packs/finance/lib/board
 import { 作废合同 } from "@/lib/project/contracts-db";
 import { 确认订单, 读合同补充卡 } from "@/packs/finance/lib/board/contract-extra-db";
 import { 按必填推进 } from "@/lib/project/db";
-import { 看板推进预检, 改项目节点 } from "@/app/(app)/projects/actions";
+import { 看板推进预检, 改项目节点 } from "@/actions/project-actions";
 import { 做项目卡 } from "@/lib/agent/apply-project";
 import { getBusiness } from "@/lib/business";
 const 缺美元话 = "请财务按 USD 填参考底价，或补 USD 的比价用汇率";

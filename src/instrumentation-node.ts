@@ -15,7 +15,7 @@ export async function register() {
   (await import("./lib/antd-css-disk")).装样式落盘();
   // X³ 写库用的页面动作「加载即登记」给 lib/agent/page-acts（T-1798）：不看企业版开关；本身不加载页面代码，用到时才引
   try {
-    await import("./flows-boot/agent-page-acts");
+    await import("@/actions/page-acts-enroll");
   } catch (e) {
     console.error("[X³ 页面动作] 启动时没接上", e);
   }
@@ -84,7 +84,7 @@ export async function register() {
   }
   // 系统分配动作「加载即登记」（T-1798）：夜扫和每分钟那一遍经 biz-core/assign-enroll.ts 调，要在起钟之前；失败不挡启动，用到时抛错
   try {
-    await import("./app/(app)/leads/assign-actions");
+    await import("@/actions/lead-assign-actions");
     await import("./app/(app)/customers/pool-actions");
   } catch (e) {
     console.error("[分配动作] 启动时没接上", e);

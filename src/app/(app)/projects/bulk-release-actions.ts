@@ -11,7 +11,7 @@ import { 算放回额度 } from "@/lib/enterprise/release-cap";
 import { 可选项 } from "@/lib/biz-core/dict";
 import { 单条退回预告 } from "@/lib/enterprise/return-judge";
 import { 无效项 } from "@/lib/enterprise/return-judge-core";
-import { 放回项目公海 } from "./actions";
+import { 放回项目公海 } from "@/actions/project-actions";
 
 const 一次最多 = 100;
 

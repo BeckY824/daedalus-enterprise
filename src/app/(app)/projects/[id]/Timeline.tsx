@@ -15,7 +15,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { LinkPending } from "@/components/NavProgress";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { NextStepTimeButton } from "@/components/NextStepTimeButton";
-import { 改项目下一步时间 } from "../actions";
+import { 改项目下一步时间 } from "@/actions/project-actions";
 import { 请设主联系人话, 选不了联系人话, 别线联系人话 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 改项目进程Action } from "@/actions/project-process-actions";
 import { 记完那句, 进程名, type 进程行 } from "@/lib/project-core/process-note-words";

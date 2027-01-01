@@ -26,7 +26,7 @@ import { 市场成员key } from "@/lib/biz-core/market";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
-import { 分配线索, 自动分配线索, 批量自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 自动分配线索, 批量自动分配 } from "@/actions/lead-assign-actions";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
 import { 撞号说法详 } from "@/lib/enterprise/dupe-say";
 import { 查重提示 } from "@/lib/biz-core/contact-format";

@@ -61,7 +61,7 @@ import { 标没主的沟通录音 } from "@/lib/enterprise/follow-rec-clean";
 import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 放弃没发出的录音 } from "@/lib/biz-core/pool-owner";
 import { deleteFollowUp, 撤销记一笔 } from "@/actions/customer-detail-actions";
-import { 删除项目 } from "@/app/(app)/projects/actions";
+import { 删除项目 } from "@/actions/project-actions";
 import { 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/trash-actions";
 import { 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 合并项目 } from "@/actions/merge-actions";

@@ -7,7 +7,7 @@ import { 北京日期 } from "./helpers/beijing-date";
 const 今天 = 北京日期(0);
 const 月话 = `${今天.slice(0, 4)} 年 ${+今天.slice(5, 7)} 月`;
 
-vi.mock("@/app/(app)/settings/actions", () => ({ 改我的接收设置: vi.fn(async () => ({ ok: true })) }));
+vi.mock("@/actions/member-admin-actions", () => ({ 改我的接收设置: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/app/(app)/settings/receive-actions", () => ({
   读我的接收月历: vi.fn(async () => ({ ok: false, error: "x" })), 设我的日例外: vi.fn(), 改我的接收时段: vi.fn(),
 }));

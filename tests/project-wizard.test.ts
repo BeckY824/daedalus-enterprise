@@ -19,7 +19,7 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 删除项目 } from "@/app/(app)/projects/actions";
+import { 删除项目 } from "@/actions/project-actions";
 import { 建档向导, 建档只建客户, type 建档向导输入 } from "@/actions/project-create-actions";
 import { saveCustomer, deleteCustomers, 客户删除预检 } from "@/actions/customer-actions";
 import { 规整向导 } from "@/lib/project/wizard";

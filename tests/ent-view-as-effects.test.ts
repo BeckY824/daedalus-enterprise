@@ -48,7 +48,7 @@ import { POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { POST as 传导入表 } from "@/app/api/enterprise-import/upload/route";
 import { 认扫名片的人 } from "@/lib/card-scan/server/auth";
-import { 改我的资料, changeMyPassword, saveUser } from "@/app/(app)/settings/actions";
+import { 改我的资料, changeMyPassword, saveUser } from "@/actions/member-admin-actions";
 import { 视图只读错误 } from "@/lib/biz-core/view-as";
 
 const 原数据目录 = process.env.CRM_DATA_DIR;

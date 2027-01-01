@@ -32,7 +32,7 @@ import { 确认交接 } from "@/actions/handover-actions";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 建档向导, 建档只建客户 } from "@/actions/project-create-actions";
 import { applyProposal } from "@/actions/ai-apply";
-import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 自动分配线索 } from "@/actions/lead-assign-actions";
 import { 交接全部, 交接客户 } from "@/app/(app)/projects/handover/actions";
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";

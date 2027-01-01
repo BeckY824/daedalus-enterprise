@@ -16,10 +16,10 @@ import { 停用分拣, type 停用方式 } from "@/lib/biz-core/offboard-db";
 import { 停用会作废的转让 } from "@/lib/enterprise/offboard-void";
 import { 离职交接中, 了结 } from "@/lib/biz-core/handover-db";
 import { 恢复启用撤回交接通知 } from "@/lib/enterprise/notice-sources";
-import { requireAdmin, 能办离职 } from "./member-gate";
+import { requireAdmin, 能办离职 } from "@/lib/enterprise/member-gate";
 import { getBusiness } from "@/lib/business";
 import { 是历史创建人账号, 历史创建人话 } from "@/lib/pool";
-import { deactivateUser } from "./actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 
 /** 一次最多停用多少人：和离职交接「200 条一次做完」同一个量 */
 const 批量停用上限 = 200;

@@ -17,7 +17,7 @@ import { 先收超时的 } from "@/lib/project-core/timeout-sweep-port";
 import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 看板分列 } from "@/lib/project/board";
 import ProjectsView from "../projects/ProjectsView";
-import { 改项目下一步时间 } from "../projects/actions";
+import { 改项目下一步时间 } from "@/actions/project-actions";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 每人限额能用 } from "@/lib/biz-core/paid-assign";

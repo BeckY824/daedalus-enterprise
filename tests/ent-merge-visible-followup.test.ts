@@ -27,7 +27,7 @@ import { 市场进不了详情 } from "@/lib/biz-core/market-view-db";
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 项目页去向 } from "@/lib/biz-core/project-page-where";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 市场部门key } from "@/lib/biz-core/market";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { assignSalesOwner, deleteCustomers } from "@/actions/customer-actions";

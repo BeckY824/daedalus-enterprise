@@ -12,7 +12,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 三方合整份 } from "@/lib/settings-three-way";
 import { getBusiness } from "@/lib/business";
 import { 设字段权限, 设改权限, 设回收站副手, 设职务对照 } from "@/app/(app)/settings/org-actions";
-import { saveBusinessSettings } from "@/app/(app)/settings/actions";
+import { saveBusinessSettings } from "@/actions/member-admin-actions";
 import { 存公司自定日 } from "@/app/(app)/settings/holiday-actions";
 import { 存重要日子, 读重要日子 } from "@/app/(app)/settings/important-days-actions";
 import { saveChannel, saveMainChannel } from "@/packs/channels/ui/actions";

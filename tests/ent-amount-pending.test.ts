@@ -22,7 +22,7 @@ import { 字典of } from "@/lib/project-core/stage-dict";
 import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 待核旁注 } from "@/lib/project-core/amount-pending-words";
-import { 切项目金额待核 } from "@/app/(app)/projects/actions";
+import { 切项目金额待核 } from "@/actions/project-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 销管: 人, 只读: 人, 线总: 人;

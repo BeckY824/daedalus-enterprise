@@ -44,7 +44,7 @@ beforeAll(async () => {
     import Welcome from '@/app/(app)/dashboard/Welcome';
     import { ComposerFoot, SendKey } from '@/app/(app)/dashboard/ComposerParts';
     import HomeCards from '@/app/(app)/dashboard/HomeCards';
-    import AwaitAssignTodo from '@/app/(app)/leads/AwaitAssignTodo';
+    import AwaitAssignTodo from '@/components/leads/AwaitAssignTodo';
     import ReplyDueTodo from '@/app/(app)/dashboard/ReplyDueTodo';
     import AssignEtaLine from '@/app/(app)/dashboard/AssignEtaLine';
     import { 今天两组 } from '@/app/(app)/dashboard/home-todo-text';

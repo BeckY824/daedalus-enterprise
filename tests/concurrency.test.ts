@@ -26,7 +26,7 @@ import {
 } from "@/actions/customer-actions";
 import { saveFollowUp, saveContact } from "@/actions/customer-detail-actions";
 import { convertLead } from "@/actions/lead-actions";
-import { deactivateUser, saveUser, changeMyPassword } from "@/app/(app)/settings/actions";
+import { deactivateUser, saveUser, changeMyPassword } from "@/actions/member-admin-actions";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
 
 let jia: { id: string };

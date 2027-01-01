@@ -16,7 +16,7 @@
  *        新建跟进   saveFollowUp       src/actions/customer-detail-actions.ts   本人名下、不在公海的客户，电话沟通 · 已完成
  *        改客户字段 patchCustomer      src/actions/customer-actions.ts        本人名下的客户，改「备注」
  *        领取公海   领取               src/actions/pool-claim-actions.ts   预先按人分好的公海客户（不分给原负责人），一次领一位
- *        改项目阶段 改项目节点         src/app/(app)/projects/actions.ts         本人的项目，在 商机·明确需求 ↔ 共识方案 之间来回
+ *        改项目阶段 改项目节点         src/actions/project-actions.ts         本人的项目，在 商机·明确需求 ↔ 共识方案 之间来回
  *      压测进行到 25% 时管理员导入一份 2000 行的表（<输出目录>/导入-2000.csv），走抽屉同一条路：
  *        暂存导入表（分块，每块约 15 万字，和 ImportDrawer 一样）→ 预览导入 → 分段导入（每趟约 2 秒，接着调到 下一个 = null）
  *      进行到 55% 时备份一次：另起一个 node 进程对 crm.db 做 VACUUM INTO（scripts/backup.sh 的核心做法；main 上没有应用内备份接口），
@@ -159,7 +159,7 @@ const A = {
   跟进: 动作("src/actions/customer-detail-actions.ts", "saveFollowUp"),
   改客户: 动作("src/actions/customer-actions.ts", "patchCustomer"),
   领取: 动作("src/actions/pool-claim-actions.ts", "领取"),
-  改阶段: 动作("src/app/(app)/projects/actions.ts", "改项目节点"),
+  改阶段: 动作("src/actions/project-actions.ts", "改项目节点"),
   登录: 动作("src/app/login/actions.ts", "login"),
   暂存: 动作("src/app/(app)/customers/import-actions.ts", "暂存导入表"),
   预览: 动作("src/app/(app)/customers/import-actions.ts", "预览导入"),

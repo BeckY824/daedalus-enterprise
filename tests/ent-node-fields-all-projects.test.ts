@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点, 客户项目按必填推进 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project";
-import { 看板推进预检 } from "@/app/(app)/projects/actions";
+import { 看板推进预检 } from "@/actions/project-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 企业字典, 改字典项, 加字典项 } from "@/lib/biz-core/dict";

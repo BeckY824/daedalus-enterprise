@@ -31,7 +31,7 @@ import {
   归类, 客户格, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 底价现在的币, 底价跟着哪格, 底价填时的币, 存完怎么走, 按目录排, 要带出单号, 要带出需求类型,
   type 地址草稿, 草稿值, 草稿们, 窗外去处, 窗里环境, 想怎么走, 填法,
 } from "@/lib/project/required-fill";
-import { 勾项目交付, 补填项目底价 } from "../actions";
+import { 勾项目交付, 补填项目底价 } from "@/actions/project-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 改项目画像Action } from "@/actions/project-profile-actions";
 import { 没推话, 到别处话 } from "./fill-advance";

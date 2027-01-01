@@ -9,7 +9,7 @@
  */
 import { DownOutlined, UpOutlined } from "@/components/icons";
 import { useContext, useState } from "react";
-import { 摘要中 } from "./HomeSummary";
+import { 摘要中 } from "@/components/home-summary-context";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { Alert } from "antd";

@@ -1233,7 +1233,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   EntLeadAssign: {
     way: {
-      写入方: ["src/app/(app)/leads/assign-actions.ts"],
+      写入方: ["src/actions/lead-assign-actions.ts"],
       说明: "分配方式（字典「分配方式」当时的叫法），按谁点的系统记：手动分=指定分配，自动分=自动分配，不让人填",
     },
   },

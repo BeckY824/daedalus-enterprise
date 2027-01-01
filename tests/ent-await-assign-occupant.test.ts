@@ -18,7 +18,7 @@ import { 销售初判, 读线索验证 } from "@/lib/project/lead-verify";
 import { 改节点, 终止进程 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project"; import { 记项目沟通 } from "@/lib/flows/project-follow"; import { 删项目 } from "@/lib/flows/delete-project-flow";
 import dayjs from "dayjs";
 import { 先过审核话 } from "@/lib/flows/project-handover";
-import { 分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索 } from "@/actions/lead-assign-actions";
 import { 待分配不能动 } from "@/lib/biz-core/await-assign";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";

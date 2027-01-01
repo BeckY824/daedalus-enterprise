@@ -31,7 +31,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 改节点 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project";
-import { 看板推进预检, 记完成节点被拦, 改项目节点 } from "@/app/(app)/projects/actions";
+import { 看板推进预检, 记完成节点被拦, 改项目节点 } from "@/actions/project-actions";
 import { 编辑项目 } from "@/actions/project-edit-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 试算必填 } from "@/lib/project/required-trial";

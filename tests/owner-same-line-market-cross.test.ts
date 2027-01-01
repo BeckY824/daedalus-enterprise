@@ -27,7 +27,7 @@ import { 新建线锁of } from "@/components/use-line-lock";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 建档向导, 建档只建客户 } from "@/actions/project-create-actions";
-import { 分配线索, 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 自动分配线索, 撤销自动分配 } from "@/actions/lead-assign-actions";
 import { applyProposal } from "@/actions/ai-apply";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

@@ -161,7 +161,7 @@ const 可引装配表的页面 = [
   "src/app/(app)/projects/[id]/load-menus.ts",
   "src/app/(app)/projects/[id]/load.ts",
   "src/app/(app)/projects/[id]/page.tsx",
-  "src/app/(app)/projects/actions.ts",
+  "src/actions/project-actions.ts",
   "src/app/(app)/projects/board-page.tsx",
   "src/app/(app)/projects/new/wizard-data.ts",
   "src/app/(app)/projects/review-card-actions.ts",
@@ -171,10 +171,10 @@ const 可引装配表的页面 = [
   "src/app/(app)/settings/ProjectSettingsTab.tsx",
   "src/app/(app)/settings/SettingsBody.tsx",
   "src/app/(app)/settings/SettingsView.tsx",
-  "src/app/(app)/settings/actions.ts",
+  "src/actions/member-admin-actions.ts",
   "src/app/(app)/settings/audit-customer-actions.ts",
   "src/app/(app)/settings/audit-fee-more-actions.ts",
-  "src/app/(app)/settings/member-status-actions.ts", // 点「恢复」时还财务的到账提醒，同 settings/actions.ts 那条恢复路（T-1741）
+  "src/actions/member-status-actions.ts", // 点「恢复」时还财务的到账提醒，同 settings/actions.ts 那条恢复路（T-1741）
   "src/app/(app)/settings/paste-switch-actions.ts",
   "src/app/(app)/settings/seg/DetailSwitches.tsx",
   "src/app/(app)/settings/seg/FeatureSwitches.tsx",

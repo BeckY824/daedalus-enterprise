@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 负责人候选 } from "@/lib/owners";
 import { assignSalesOwner } from "@/actions/customer-actions";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 import { 交接全部, 交接客户 } from "./helpers/offboard-auto-confirm";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 改项目 } from "@/lib/flows/edit-project";

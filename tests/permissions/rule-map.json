@@ -27,7 +27,7 @@
   },
   "P-转-50": {
    "入口": [
-    "动作 app/(app)/leads/assign-actions.ts#设不设配额"
+    "动作 actions/lead-assign-actions.ts#设不设配额"
    ],
    "期望": {
     "销售": "403",
@@ -40,13 +40,13 @@
    },
    "来源": "总表二节 P-转-50",
    "代码": [
-    "src/app/(app)/leads/assign-actions.ts:1243"
+    "src/actions/lead-assign-actions.ts:1243"
    ],
    "只有": "老板"
   },
   "P-挂靠-04": {
    "入口": [
-    "动作 app/(app)/leads/assign-actions.ts#设扫库检测"
+    "动作 actions/lead-assign-actions.ts#设扫库检测"
    ],
    "期望": {
     "销售": "403",
@@ -59,7 +59,7 @@
    },
    "来源": "总表二节 P-挂靠-04",
    "代码": [
-    "src/app/(app)/leads/assign-actions.ts:1270"
+    "src/actions/lead-assign-actions.ts:1270"
    ],
    "只有": "老板"
   },

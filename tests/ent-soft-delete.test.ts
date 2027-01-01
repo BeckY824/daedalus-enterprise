@@ -32,7 +32,7 @@ import { 回收站列表, 恢复, 彻底删除, 清过期, 每天清一次, 看�
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 回收站列表动作, 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/trash-actions";
 import { 从回收站捞回 } from "@/actions/number-actions";
-import { 删除项目 } from "@/app/(app)/projects/actions";
+import { 删除项目 } from "@/actions/project-actions";
 import { 捞回客户号落主联系人 } from "@/lib/enterprise/restore-number-to-contact";
 import { 只读角色话 } from "@/lib/biz-core/permissions";
 

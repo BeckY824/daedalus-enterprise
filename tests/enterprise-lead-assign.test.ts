@@ -23,7 +23,7 @@ import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 改权限key } from "@/lib/biz-core/edit-perm-table";
-import { 分配线索, 设配额, 我分出去的线索, 本月分配情况, 自动分配线索, 批量自动分配, 设自动分配参与, 读不设配额, 设不设配额, 项目分配线, 设线部门, 读线部门设置 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 设配额, 我分出去的线索, 本月分配情况, 自动分配线索, 批量自动分配, 设自动分配参与, 读不设配额, 设不设配额, 项目分配线, 设线部门, 读线部门设置 } from "@/actions/lead-assign-actions";
 import { 线部门key } from "@/lib/biz-core/assign-line";
 import { getSetting } from "@/lib/settings";
 import { 企划线索计数key, 月份, 月初of, 计不计数, 满了, 有配额, 挑接手人, 挑的理由, 自动分配不参与key, 认参与状态, 不设配额key, 自动候选人们 } from "@/lib/biz-core/lead-assign";
@@ -717,7 +717,7 @@ describe("规则开着时编辑 / 新建不能随手换负责人（F2，10-25 �
 describe("分配弹框不让线索页首帧对不上（10-25 #191 E2E：#418、modal-focus、线索转客户）", () => {
   it("分配弹框不预渲染、只在能分配时挂上：关着的 Modal 不许 forceRender，否则客户端首帧多一个隐藏的 .ant-modal-root，服务端没有，水合报 #418", async () => {
     const { readFile } = await import("node:fs/promises");
-    const 弹框 = await readFile("src/app/(app)/leads/AssignLead.tsx", "utf8");
+    const 弹框 = await readFile("src/components/leads/AssignLead.tsx", "utf8");
     const 列表 = await readFile("src/app/(app)/leads/LeadsView.tsx", "utf8");
     expect(弹框).not.toMatch(/\bforceRender\b/);
     expect(列表).toMatch(/\{能自动分配 && <AssignLeadModal\b/);

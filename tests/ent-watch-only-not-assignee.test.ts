@@ -26,7 +26,7 @@ import { 可指定的人, 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 暂停可指定的人 } from "@/lib/enterprise/leave-manual-assign";
 import { 发起人问题 } from "@/lib/enterprise/merge-request";
 import { 超时转令牌 } from "@/lib/enterprise/scheduled-assign-token";
-import { 分配线索, 自动分配线索, 超时转出, 设自动分配参与, 本月分配情况, 分配候选人 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 自动分配线索, 超时转出, 设自动分配参与, 本月分配情况, 分配候选人 } from "@/actions/lead-assign-actions";
 
 const 现在 = new Date(1_700_013_600_000);
 type 人 = { id: string; name: string };

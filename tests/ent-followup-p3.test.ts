@@ -29,7 +29,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目沟通, 删项目沟通 } from "@/actions/project-actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { deleteFollowUp } from "@/actions/customer-detail-actions";
 import { undoProposal } from "@/actions/ai-apply";

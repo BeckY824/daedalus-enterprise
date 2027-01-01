@@ -22,7 +22,7 @@ import { 隐藏潜客培育不能进 } from "@/lib/project-core/db";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 取项目补画像记录们, 取撤销现况 } from "@/lib/project/profile-receipts";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 推进下一步 } from "@/lib/project-core/profile-undo-hint";
 import { 上一步节点 } from "@/lib/project/node-back";

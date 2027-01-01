@@ -27,7 +27,7 @@ import { 勾已开票, 已开票撤回天数, 已开票拦合并, 不能标已�
 import { 能进开票名单, 只读的财务, 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图只读话 } from "@/lib/biz-core/view-as-words";
-import { 勾项目已开票 } from "@/app/(app)/projects/actions";
+import { 勾项目已开票 } from "@/actions/project-actions";
 import { 设可标已开票 } from "@/actions/finance-people-actions";
 import { 项目历史页, 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
 

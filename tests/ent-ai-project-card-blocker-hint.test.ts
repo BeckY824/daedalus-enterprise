@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({ 结: {} as Record<string, unknown> }));
 vi.mock("@/lib/prisma", () => ({ prisma: { project: { findUnique: async () => ({ id: "pj1", phase: "商机" }) } }, defaultClient: {} }));
 vi.mock("@/lib/audit", () => ({ recordAudit: async () => {} }));
 vi.mock("@/actions/project-followup-actions", () => ({ 记项目沟通Action: async () => mocks.结 }));
-vi.mock("@/app/(app)/projects/actions", () => ({
+vi.mock("@/actions/project-actions", () => ({
   改项目节点: async () => ({ ok: false }), 终止项目进程: async () => ({ ok: false }),
   线索初判Action: async () => ({ ok: false }), 市场复核Action: async () => ({ ok: false }), 销售终验Action: async () => ({ ok: false }),
   总管理终判Action: async () => ({ ok: false }), 销售认领Action: async () => ({ ok: false }),

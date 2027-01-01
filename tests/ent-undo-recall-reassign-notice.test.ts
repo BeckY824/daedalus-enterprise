@@ -172,7 +172,7 @@ describe("T-0447 转让原因（自由框）只贴零宽字符 = 没写", () => 
 describe("T-0443 接线", () => {
   it("撤销自动分配、撤销转让都调了收回市场改分通知；撤销转让收回改负责人通知", async () => {
     const { readFileSync } = await import("node:fs");
-    const 派 = readFileSync("src/app/(app)/leads/assign-actions.ts", "utf8");
+    const 派 = readFileSync("src/actions/lead-assign-actions.ts", "utf8");
     expect(派).toMatch(/收回市场改分通知\(\[projectId\], new Date\(\), r\.转让时刻\)/);
     const 客 = readFileSync("src/actions/customer-actions.ts", "utf8");
     expect(客).toMatch(/收回撤销转让的通知\(退了, 新负责人, 转让时刻\)/);

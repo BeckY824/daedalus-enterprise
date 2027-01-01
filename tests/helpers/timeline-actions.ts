@@ -9,5 +9,5 @@ import { 补全动作桩 } from "./action-stubs";
 
 export function 时间线动作桩(b: PluginBuild) {
   b.onResolve({ filter: /^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/ }, (a) => (/projects[\\/]\[id\][\\/]Timeline\.tsx$/.test(a.importer) ? { path: a.path, namespace: "timeline-actions" } : undefined));
-  b.onLoad({ filter: /.*/, namespace: "timeline-actions" }, () => ({ contents: 补全动作桩("src/app/(app)/projects/actions.ts"), loader: "js" }));
+  b.onLoad({ filter: /.*/, namespace: "timeline-actions" }, () => ({ contents: 补全动作桩("src/actions/project-actions.ts"), loader: "js" }));
 }

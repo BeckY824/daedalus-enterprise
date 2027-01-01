@@ -3,7 +3,7 @@
 import { Form, Input } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { isFormValidationError } from "@/lib/form-validation";
-import { changeMyPassword } from "./actions";
+import { changeMyPassword } from "@/actions/member-admin-actions";
 
 /** 设置 · 登录与密码：改自己的密码 */
 export default function PasswordTab() {

@@ -27,7 +27,7 @@ import { 读财务挂载 } from "@/packs/finance/ui/projects/id/finance/load";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
 import * as 动 from "@/packs/finance/ui/projects/id/finance/refund-actions";
-import { 改项目节点, 看板推进预检 } from "@/app/(app)/projects/actions";
+import { 改项目节点, 看板推进预检 } from "@/actions/project-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 别人: 人, 项目id = "";

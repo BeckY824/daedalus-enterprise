@@ -19,7 +19,7 @@
   "app/(app)/customers/import-steps.tsx": 36,
   "app/(app)/dashboard/ComposerParts.tsx": 1,
   "app/(app)/dashboard/DedupeKey.tsx": 2,
-  "app/(app)/leads/AssignLead.tsx": 7,
+  "components/leads/AssignLead.tsx": 7,
   "app/(app)/leads/ConvertProjectModal.tsx": 10,
   "app/(app)/leads/LeadsView.tsx": 10,
   "app/(app)/pool/PoolView.tsx": 1,

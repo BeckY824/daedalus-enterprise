@@ -25,7 +25,7 @@ import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 看全部 } from "@/lib/team-scope";
 import { 短时刻 } from "@/lib/project-core/time-fields";
-import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 自动分配线索 } from "@/actions/lead-assign-actions";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 

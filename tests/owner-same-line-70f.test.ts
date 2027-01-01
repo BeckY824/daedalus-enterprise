@@ -23,7 +23,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { assignSalesOwner, patchCustomer } from "@/actions/customer-actions";
 import { 确认交接 } from "@/actions/handover-actions";
-import { 自动分配线索, 重复咨询收回后分配 } from "@/app/(app)/leads/assign-actions";
+import { 自动分配线索, 重复咨询收回后分配 } from "@/actions/lead-assign-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 交接平均, 交接全部, 交接客户 } from "@/app/(app)/projects/handover/actions";
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";

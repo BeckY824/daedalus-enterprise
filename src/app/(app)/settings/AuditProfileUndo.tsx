@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import ProfileUndoList from "@/components/ProfileUndoList";
 import { useViewAs } from "@/components/ViewAsContext";
-import type { 撤回补画像Action } from "@/app/(app)/projects/actions";
+import type { 撤回补画像Action } from "@/actions/project-actions";
 import type { 补画像撤销态 } from "@/lib/project/profile-receipts";
 import { 状态句 } from "./audit-ai-detail";
 
@@ -17,7 +17,7 @@ export default function AuditProfileUndo({ id, 报状态 }: { id: string; 报状
   const [撤回, set撤回] = useState<typeof 撤回补画像Action | null>(null);
   useEffect(() => {
     let 作废 = false;
-    void Promise.all([import("@/app/(app)/projects/actions"), import("@/actions/project-profile-actions")]).then(([m, n]) => { set撤回(() => m.撤回补画像Action); return n.取补画像撤销态Action(id); }).then((r) => { if (!作废) { set记录(r); if (r) 报状态?.(id, 状态句(r)); } }).catch(() => {});
+    void Promise.all([import("@/actions/project-actions"), import("@/actions/project-profile-actions")]).then(([m, n]) => { set撤回(() => m.撤回补画像Action); return n.取补画像撤销态Action(id); }).then((r) => { if (!作废) { set记录(r); if (r) 报状态?.(id, 状态句(r)); } }).catch(() => {});
     return () => { 作废 = true; };
   }, [id, 报状态]);
   if (!记录 || !撤回) return null;

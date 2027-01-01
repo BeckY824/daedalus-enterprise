@@ -14,7 +14,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 发起变更, 审变更, 传签好件, 丢单话 } from "@/packs/finance/lib/board/contract-change-db";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 项目id = "", 合同id = "";

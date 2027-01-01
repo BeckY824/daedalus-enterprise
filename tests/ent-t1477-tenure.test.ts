@@ -14,8 +14,8 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 算不算个人, 入职日问题, type 在职段 } from "@/lib/enterprise/tenure";
 import { 上次离职们 } from "@/lib/enterprise/tenure-db";
 import { beijingDay } from "@/lib/business-clock";
-import { deactivateUser, saveUser } from "@/app/(app)/settings/actions";
-import { reactivateUser } from "@/app/(app)/settings/member-status-actions";
+import { deactivateUser, saveUser } from "@/actions/member-admin-actions";
+import { reactivateUser } from "@/actions/member-status-actions";
 import { 改入职日期Action, 就用恢复那天Action } from "@/app/(app)/settings/tenure-actions";
 
 const 时 = (日: string, 点 = "12:00") => new Date(`${日}T${点}:00+08:00`);

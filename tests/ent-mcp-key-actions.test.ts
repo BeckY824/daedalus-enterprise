@@ -17,8 +17,8 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { POST } from "@/app/api/mcp/route";
 import { 查我的外部接入, 生成我的钥匙, 撤销我的钥匙, 查接入管理, 设接入总开关, 设可接人, 撤别人的钥匙 } from "@/app/(app)/settings/mcp-actions";
-import { 开启MCP, 查MCP接入, deactivateUser } from "@/app/(app)/settings/actions";
-import { reactivateUser } from "@/app/(app)/settings/member-status-actions";
+import { 开启MCP, 查MCP接入, deactivateUser } from "@/actions/member-admin-actions";
+import { reactivateUser } from "@/actions/member-status-actions";
 import { 每分钟上限 } from "@/lib/mcp/ent-keys";
 
 let 总: string, 甲: string, 教: string, 财: string;

@@ -16,7 +16,7 @@ import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 超时转扫一遍, 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索 } from "@/actions/lead-assign-actions";
 import { 忘掉没人接, 没人接留痕动作 } from "@/lib/enterprise/reply-overdue-stuck";
 import { 补内贸线 } from "./helpers/seed-line";
 

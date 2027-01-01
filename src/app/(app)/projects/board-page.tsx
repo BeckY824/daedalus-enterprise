@@ -20,7 +20,7 @@ import { 数没填签约两类 } from "@/lib/enterprise/home-cards-db"; import {
 import { 读批次, 批次参数, 批次条件 } from "@/lib/project-core/import-batch";
 import { 读统计起算日, 统计起算条件 } from "@/lib/biz-core/stats-start";
 import ProjectsView from "./ProjectsViewLazy";
-import { 改项目下一步时间 } from "./actions";
+import { 改项目下一步时间 } from "@/actions/project-actions";
 import { 项目页筛选 } from "./page-query";
 import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 本月起止 } from "@/lib/project-core/home-cards";

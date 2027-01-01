@@ -9,7 +9,7 @@ import { 北京日, 北京日期 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 // 不取原模块：取了会绕一圈再引回 scheduled-assign，那一圈拿到的是没替换的原函数，拦不住
-vi.mock("@/app/(app)/leads/assign-actions", () => ({
+vi.mock("@/actions/lead-assign-actions", () => ({
   定时分出去: vi.fn(async () => { throw new Error("SQLITE_BUSY: database is locked"); }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

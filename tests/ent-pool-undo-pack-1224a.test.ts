@@ -15,7 +15,7 @@ import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
-import { 分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索 } from "@/actions/lead-assign-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统管理员: 人, 销管: 人, 销售: 人;

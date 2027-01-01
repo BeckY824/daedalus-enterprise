@@ -21,8 +21,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { deactivateUser } from "@/app/(app)/settings/actions";
-import { reactivateUser, 停用清点 } from "@/app/(app)/settings/member-status-actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
+import { reactivateUser, 停用清点 } from "@/actions/member-status-actions";
 import { assignSalesOwner, patchCustomer, saveCustomer, deleteCustomers } from "@/actions/customer-actions";
 import { 待确认的交接, 确认交接, 撤回交接, 拒收交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";

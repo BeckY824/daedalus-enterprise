@@ -27,7 +27,7 @@ const 映射: Record<string, 行> = {
   },
   "P-挂靠-04": {
     "入口": [
-      "动作 app/(app)/leads/assign-actions.ts#设扫库检测"
+      "动作 actions/lead-assign-actions.ts#设扫库检测"
     ],
     "期望": {
       "销售": "403",
@@ -38,7 +38,7 @@ const 映射: Record<string, 行> = {
   },
   "P-转-50": {
     "入口": [
-      "动作 app/(app)/leads/assign-actions.ts#设不设配额"
+      "动作 actions/lead-assign-actions.ts#设不设配额"
     ],
     "期望": {
       "销售": "403",

@@ -33,7 +33,7 @@ import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 改项目 } from "@/lib/flows/edit-project";
 import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { 放回公海 } from "@/lib/flows/release-to-pool";
-import { 分配线索, 向导自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 向导自动分配 } from "@/actions/lead-assign-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 放进公海, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";

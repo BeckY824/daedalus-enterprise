@@ -16,7 +16,7 @@ import { 读删除头 } from "../../delete-requests/setting"; import { 页面能
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 拦原负责人 } from "@/lib/project-core/pool-rules";
 import { requireUser } from "@/lib/auth"; import CustomerDetail from "./CustomerDetail";
-import { 改项目下一步时间 } from "../../projects/actions";
+import { 改项目下一步时间 } from "@/actions/project-actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表, 清看不到项目的金额 } from "./project-zone";
@@ -72,7 +72,7 @@ import { 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 驳回恢复申请 } from "@/actions/notice-actions";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
-import { 客户自动分配 } from "../../leads/assign-actions";
+import { 客户自动分配 } from "@/actions/lead-assign-actions";
 import { 联系人分类附件数 } from "@/lib/biz-core/attachments"; import { 标名片打不开 } from "@/lib/enterprise/card-photo-mask";
 import { 关联客户们, 页面号码种类表, 联系人号码们, 客户的联系人们, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 页面分配方式五值, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/biz-core/dict";

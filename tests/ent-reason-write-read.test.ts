@@ -21,7 +21,7 @@ import { 读公海底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 核手填原因, 原因门槛of } from "@/lib/biz-core/reason-text";
 import { 认放弃原因, 走判无效话, 认手填放弃 } from "@/lib/enterprise/lead-giveup-core";
 import { 保留回收原因话, 已撤回收原因话 } from "@/lib/biz-core/dict-kinds";
-import { 终止项目进程 } from "@/app/(app)/projects/actions";
+import { 终止项目进程 } from "@/actions/project-actions";
 import { TOOLS } from "@/lib/agent/tools";
 import { getBusiness } from "@/lib/business";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";

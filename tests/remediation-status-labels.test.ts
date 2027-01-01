@@ -8,7 +8,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
 import { BUSINESS_PRESETS, DEFAULT_BUSINESS, 状态名问题, statusLabel } from "@/lib/business-config";
-import { saveBusinessSettings } from "@/app/(app)/settings/actions";
+import { saveBusinessSettings } from "@/actions/member-admin-actions";
 beforeEach(async () => { await resetDb(); invalidateSettingsCache(); state.user.id = (await prisma.user.create({ data: { email: state.user.email, name: "QA", role: "ADMIN", password: "qa" } })).id; });
 afterAll(async () => { await prisma.$disconnect(); });
 

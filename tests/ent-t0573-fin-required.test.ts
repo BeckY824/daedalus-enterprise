@@ -28,7 +28,7 @@ import { 确认回款, 撤销回款确认 } from "@/packs/finance/lib/proof-db";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 首款还差, 结清还差, 回款收齐了, 财务拦话, 是首款节点, type 财务数据 } from "@/packs/finance/lib/finance-required";
 import { 页面财务等待 } from "@/packs/finance/lib/finance-required-db";
-import { 看板推进预检 } from "@/app/(app)/projects/actions";
+import { 看板推进预检 } from "@/actions/project-actions";
 import { 两道拦键 } from "@/packs/finance/lib/board/settings";
 import { 权限组织 } from "@/lib/biz-core/org";
 

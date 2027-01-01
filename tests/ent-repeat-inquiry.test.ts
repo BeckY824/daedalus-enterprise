@@ -69,7 +69,7 @@ import { 查重领取 } from "@/actions/dedupe-claim-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读项目列表 } from "@/lib/project/list";
 import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
-import { 分配线索, 项目分配线, 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 项目分配线, 分配带走的项目 } from "@/actions/lead-assign-actions";
 import { 公海项目市场转 } from "@/lib/enterprise/market-transfer";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 是系统管理员of } from "@/lib/project-core/org-core";

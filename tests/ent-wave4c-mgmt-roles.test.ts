@@ -29,7 +29,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 批量客户自动分配预看, 设线部门 } from "@/app/(app)/leads/assign-actions";
+import { 批量客户自动分配预看, 设线部门 } from "@/actions/lead-assign-actions";
 import { assignSalesOwner } from "@/actions/customer-actions";
 import { 建档只建客户 } from "@/actions/project-create-actions";
 import { 要按方向指定, 指定方向候选表 } from "@/lib/enterprise/assign-direction-pick";

@@ -18,7 +18,7 @@ vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 分配线索, 自动分配线索, 批量自动分配, 项目分配线, 设线部门, 向导自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 自动分配线索, 批量自动分配, 项目分配线, 设线部门, 向导自动分配 } from "@/actions/lead-assign-actions";
 import { 区域未填提示 } from "@/lib/biz-core/customer-region";
 import { 自动分配不参与key, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";

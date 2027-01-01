@@ -10,7 +10,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 as 开关 } from "@/lib/biz-core/rules";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 项目沟通须知 } from "@/actions/project-followup-actions";
 import { 约好话 } from "@/components/OldAppointment";
 import { 下一步墙钟 } from "@/lib/project-core/next-step-time";

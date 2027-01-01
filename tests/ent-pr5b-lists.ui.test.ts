@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "pr5b-lists", setup(b) {
   // 联系人表单撞回收站摆「从回收站捞回」（审核 11-18 新建入口 P2-6）：RescueKey 引的服务端动作
   stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'桩'});export const 从回收站捞回=async()=>({ok:false,error:'桩'});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
+  stub(/member-admin-actions$|settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   // 交接、挂靠两页的 ./actions 合在一份假的里
   stub(/customer-detail-actions$|^\.\/actions$/, `${记}export const 交接分线=async()=>({ok:true}),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定'),打开挂靠只读卡=记('打开挂靠只读卡',{ok:false,error:'桩：卡已取'}),saveContact=记('saveContact'),saveUnassignedContact=记('saveUnassignedContact'),联系人号码先查=async()=>({ok:true,撞了:[]});`);
   // 挂靠页「重复咨询待补建」一栏的两颗键（UnbuiltCard）：这里不点它，补成空跑
@@ -75,7 +75,7 @@ beforeAll(async () => {
     function Test(){return <AttachView 我的={[]}/>}
   `);
   包.线索 = await 打包(`
-    import {useBatchAutoAssign,AssignLeadModal} from '@/app/(app)/leads/AssignLead';
+    import {useBatchAutoAssign,AssignLeadModal} from '@/components/leads/AssignLead';
     function Test(){const 分=useBatchAutoAssign((r)=>'已分给 '+r.接手人,{先问:true});const [开,set开]=React.useState(false);
       return <><button onClick={()=>void 分(['l1','l2'],()=>{window.__清=true},[{id:'l1',ownerId:null},{id:'l2',ownerId:null}])}>自动分配</button>
         <button onClick={()=>set开(true)}>分配一条</button>{分.框}

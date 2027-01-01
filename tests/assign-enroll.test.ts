@@ -24,7 +24,7 @@ describe("分配动作登记口", () => {
 
   it("页面动作文件加载即登记原函数", async () => {
     固定分配动作(null);
-    await import("@/app/(app)/leads/assign-actions");
+    await import("@/actions/lead-assign-actions");
     await import("@/app/(app)/customers/pool-actions");
     const 表 = (globalThis as unknown as { __assignActions: Record<string, unknown> }).__assignActions;
     expect(Object.keys(表).sort()).toEqual(["超时转出", "定时分出去", "重复咨询转出", "重复咨询收回后分配", "重复咨询收回公海"].sort());

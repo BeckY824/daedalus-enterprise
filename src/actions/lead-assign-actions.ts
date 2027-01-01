@@ -95,8 +95,8 @@ import { 客户显名, 全称或显名, 显名列 } from "@/lib/biz-core/custome
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 自动分配写时能用, 自动分配没开通话, 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 不显配额标, 挑人理由话, 批量转让写时能用, 每人限额能用, 没开通批量转让话, 没开通限额话 } from "@/lib/biz-core/paid-assign";
-import { 认勾的客户 } from "./batch-picked";
-import { 状态说法 } from "./participation-words";
+import { 认勾的客户 } from "@/lib/enterprise/batch-picked";
+import { 状态说法 } from "@/lib/enterprise/participation-words";
 type 结果 = { ok: true } | { ok: false; error: string };
 /** 分哪一条：老的线索表，或者企业版「新线索」= 线索阶段的项目 */
 type 目标 = { leadId: string; projectId?: undefined } | { projectId: string; leadId?: undefined; /** 分错业务线同意后系统改派（T-0435）：商机也能分，不被「等确认」那道闸拦 */ 分错线改派?: true };

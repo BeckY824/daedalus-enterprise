@@ -28,7 +28,7 @@ const plugin: Plugin = { name: "overdue-switch", setup(b) {
     export const 设规则=async(...a)=>{(window.__调用||(window.__调用=[])).push(a);return{ok:true}};`));
   stub(/^\.\.\/paste-switch-actions$/, `export const 设粘贴开关=${空跑};`);
   stub(/^\.\.\/pool-rating-switch-actions$/, `export const 设认领评级=${空跑};`);
-  stub(/^(\.\.\/)+leads\/assign-actions$/, `export const 设不设配额=${空跑};export const 设扫库检测=${空跑};export const 设重复咨询自动落定=${空跑};export const 读线部门设置=async()=>({设的:{内贸:[],外贸:[]},还没勾:[],能改:true});export const 设线部门=${空跑};export const 设重复咨询沉睡自动分配=${空跑};export const 设待认领提醒=${空跑};export const 设市场判定=${空跑};export const 设公海按业务线=${空跑};`);
+  stub(/lead-assign-actions$|^(\.\.\/)+leads\/assign-actions$/, `export const 设不设配额=${空跑};export const 设扫库检测=${空跑};export const 设重复咨询自动落定=${空跑};export const 读线部门设置=async()=>({设的:{内贸:[],外贸:[]},还没勾:[],能改:true});export const 设线部门=${空跑};export const 设重复咨询沉睡自动分配=${空跑};export const 设待认领提醒=${空跑};export const 设市场判定=${空跑};export const 设公海按业务线=${空跑};`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

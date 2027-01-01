@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Select, Switch } from "antd";
-import { 改我的接收设置 } from "./actions";
+import { 改我的接收设置 } from "@/actions/member-admin-actions";
 import ReceiveCalendar from "./ReceiveCalendar";
 
 /**

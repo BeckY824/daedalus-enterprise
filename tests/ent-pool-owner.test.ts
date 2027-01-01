@@ -241,7 +241,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
     const { 停用成员录音 } = await import("@/lib/enterprise/recording/rec-db");
     const { 放弃没发出的录音 } = await import("@/lib/biz-core/pool-owner");
     const { 恢复 } = await import("@/lib/enterprise/soft-delete");
-    const { reactivateUser } = await import("@/app/(app)/settings/member-status-actions");
+    const { reactivateUser } = await import("@/actions/member-status-actions");
     const c = await 客户(乙.id);
     const p = await 项目(乙.id, c);
     const 录 = (await prisma.entCoachRecording.create({ data: { projectId: p, authorId: 丙.id, status: "待提交", sourceKind: "网页录", chunks: 0 } })).id;

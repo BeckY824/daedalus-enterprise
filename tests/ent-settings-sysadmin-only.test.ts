@@ -17,7 +17,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveUser, saveBusinessSettings } from "@/app/(app)/settings/actions";
+import { saveUser, saveBusinessSettings } from "@/actions/member-admin-actions";
 import { getBusiness } from "@/lib/business";
 import { 实段 } from "@/lib/enterprise/settings-groups";
 

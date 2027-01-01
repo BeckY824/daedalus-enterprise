@@ -24,8 +24,8 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { deactivateUser } from "@/app/(app)/settings/actions";
-import { reactivateUser } from "@/app/(app)/settings/member-status-actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
+import { reactivateUser } from "@/actions/member-status-actions";
 import { 交接客户 } from "@/app/(app)/projects/handover/actions";
 import { 确认交接, 撤回交接, 拒收交接 } from "@/actions/handover-actions";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";

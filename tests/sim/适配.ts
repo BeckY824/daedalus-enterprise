@@ -13,7 +13,7 @@ export const 企业版文件 = [
   "lib/biz-core/visibility.ts",
   "lib/biz-core/rules.ts",
   "lib/project-core/org-rules-store.ts",
-  "app/(app)/leads/assign-actions.ts",
+  "actions/lead-assign-actions.ts",
 ];
 export const 企业版都在 = 企业版文件.every((f) => fs.existsSync(path.join(源, f)));
 

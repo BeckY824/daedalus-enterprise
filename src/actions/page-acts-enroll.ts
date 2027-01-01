@@ -5,14 +5,14 @@
 import { 登记页面动作 } from "@/lib/biz-core/page-acts";
 
 const 过程 = () => import("@/actions/project-process-actions");
-const 项目 = () => import("@/app/(app)/projects/actions");
+const 项目 = () => import("@/actions/project-actions");
 const 验证 = () => import("@/actions/project-verify-actions");
 const 画像 = () => import("@/actions/project-profile-actions");
 const 沟通 = () => import("@/actions/project-followup-actions");
 const 客户页 = () => import("@/actions/customer-detail-actions");
 const 客户 = () => import("@/actions/customer-actions");
-const 线索 = () => import("@/app/(app)/leads/assign-actions");
-const 删申 = () => import("@/app/(app)/delete-requests/actions");
+const 线索 = () => import("@/actions/lead-assign-actions");
+const 删申 = () => import("@/actions/delete-request-actions");
 const 待办 = () => import("@/actions/task-actions");
 
 type 动作们 = {

@@ -5,7 +5,7 @@ import { Card, Select, Switch, type SwitchProps } from "antd";
 import { 开关of, 开关后果of, 父关着打不开, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则名话 } from "@/lib/biz-core/rules-table";
 import { 按时段写 } from "@/lib/biz-core/quiet-hours";
-import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定, 设公海按业务线 } from "../../leads/assign-actions";
+import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定, 设公海按业务线 } from "@/actions/lead-assign-actions";
 import { 设认领评级 } from "../pool-rating-switch-actions";
 import { 设新建限角色 } from "../create-roles-actions";
 import { 设教练范围开关, 设教练范围名单 } from "../coach-scope-actions";

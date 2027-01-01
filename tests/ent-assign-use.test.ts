@@ -30,8 +30,8 @@ import {
   分配默认谁能用, 分配方式id, 分配谁能用key, 规整分配谁能用, 谁能用, 能用分配方式, 谁能用的话,
   挡分配方式, 改分配谁能用, 读分配谁能用, 我能用的分配方式,
 } from "@/lib/biz-core/dict";
-import { 分配线索, 自动分配线索, 向导自动分配 } from "@/app/(app)/leads/assign-actions";
-import { 领取项目 } from "@/app/(app)/projects/actions";
+import { 分配线索, 自动分配线索, 向导自动分配 } from "@/actions/lead-assign-actions";
+import { 领取项目 } from "@/actions/project-actions";
 import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { 存分配谁能用 } from "@/app/(app)/settings/ent-dict-actions";
 import { 公海规则, 公海客户先领取话 } from "@/lib/project-core/pool-rules";

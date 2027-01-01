@@ -24,7 +24,7 @@ import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 自动分配线索, 分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 自动分配线索, 分配线索 } from "@/actions/lead-assign-actions";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/biz-core/lead-assign";

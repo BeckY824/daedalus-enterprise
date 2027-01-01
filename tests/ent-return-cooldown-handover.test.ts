@@ -16,7 +16,7 @@ vi.mock("@/lib/biz-core/return-cooldown-db", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 import { 交接平均, 交接客户, 交接全部, 交接项目 } from "@/app/(app)/projects/handover/actions";
 import { 平均接手人们 } from "@/lib/enterprise/offboard-handover";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";

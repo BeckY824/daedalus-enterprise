@@ -7,7 +7,7 @@ import { type 规则名 } from "@/lib/biz-core/rules-table";
 import type { 免打扰时段 } from "@/lib/biz-core/quiet-hours";
 import { type 字段配置 } from "@/lib/biz-core/field-perm-table";
 import { type 改权限配置 } from "@/lib/biz-core/edit-perm-table";
-import { type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
+import { type 分配情况, type 回收上限块, type 回收暂停成员 } from "@/actions/lead-assign-actions";
 import { type 历史起算 } from "./HistoryFromRow";
 import { Card } from "antd";
 import StatsStartRow from "./StatsStartRow";

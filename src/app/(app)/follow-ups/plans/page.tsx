@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import PlansView from "./PlansView";
 import { 补计划详情 } from "./plan-rows";
-import { 改项目下一步时间 } from "@/app/(app)/projects/actions";
+import { 改项目下一步时间 } from "@/actions/project-actions";
 import { 取计划页属性, type 计划页参数 } from "./load";
 
 export const dynamic = "force-dynamic";

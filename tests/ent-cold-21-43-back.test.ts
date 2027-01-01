@@ -261,7 +261,7 @@ describe("设置页：开着时冷项目四个数只读", () => {
     expect(块).not.toMatch(/onChange/);
     const body = readFileSync("src/app/(app)/settings/SettingsBody.tsx", "utf8");
     expect(body).toContain("冷项目新口径开着() ? { 冷新口径: { 说: 冷项目新口径说明() } } : {}");
-    const act = readFileSync("src/app/(app)/projects/actions.ts", "utf8");
+    const act = readFileSync("src/actions/project-actions.ts", "utf8");
     // 保存、试算两处都走 算规则参，新口径在那一处带上（T-1591 收成一处）
     expect(act.match(/冷新口径开: 冷项目新口径开着\(\)/g)).toHaveLength(1);
     expect(act.match(/组织规则\(await 算规则参\(/g)).toHaveLength(3);

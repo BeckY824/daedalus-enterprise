@@ -15,8 +15,8 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "A
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 /* 包一层 spy：看 apply 调的是不是那个 action；里面照原样跑（权限、团队范围都是真的） */
-vi.mock("@/app/(app)/projects/actions", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/projects/actions")>();
+vi.mock("@/actions/project-actions", async (原) => {
+  const m = await 原<typeof import("@/actions/project-actions")>();
   return { ...m, 改项目节点: vi.fn(m.改项目节点), 终止项目进程: vi.fn(m.终止项目进程), 线索初判Action: vi.fn(m.线索初判Action) };
 });
 vi.mock("@/actions/project-followup-actions", async (原) => {
@@ -51,7 +51,7 @@ import { buildProposal, missingFields, describeProposal, type Proposal } from "@
 import { 不可撤销, 跨阶段提醒, type 项目卡 } from "@/lib/agent/project-proposals";
 import { applyProposal, undoProposal } from "@/actions/ai-apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import * as 项目动作 from "@/app/(app)/projects/actions";
+import * as 项目动作 from "@/actions/project-actions";
 import * as 记沟通动作 from "@/actions/project-followup-actions";
 import * as 卡点动作 from "@/lib/enterprise/blocker-finish";
 import * as 回款动作 from "@/packs/finance/ui/projects/payment-actions";

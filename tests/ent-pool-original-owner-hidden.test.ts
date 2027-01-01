@@ -32,7 +32,7 @@ import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 客户页签数 } from "@/lib/enterprise/pool-db";
 import { 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 放进公海, 分配公海, 撤销公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
-import { 放回项目公海 } from "@/app/(app)/projects/actions";
+import { 放回项目公海 } from "@/actions/project-actions";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";

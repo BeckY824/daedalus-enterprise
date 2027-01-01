@@ -17,7 +17,7 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 删项目沟通 } from "@/app/(app)/projects/actions";
+import { 删项目沟通 } from "@/actions/project-actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
 import { 标已删联系人 } from "@/lib/enterprise/follow-contact-gone";

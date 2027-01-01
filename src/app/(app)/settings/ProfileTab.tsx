@@ -8,7 +8,7 @@ import { Form, Input, Avatar } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { CardSave } from "@/components/settings/SaveBar";
 import { avatarColor, initial, AVATAR_TEXT } from "@/lib/utils";
-import { 改我的资料 } from "./actions";
+import { 改我的资料 } from "@/actions/member-admin-actions";
 import ReceiveBlock, { type 接收档 } from "./ReceiveBlock";
 import { IdeaKinds } from "../dashboard/HomeIdeas";
 import MyAiUsage from "./MyAiUsage";

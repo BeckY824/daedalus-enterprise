@@ -1,5 +1,5 @@
 /**
- * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project-core/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
+ * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project-core/nodes.ts，界面的写在 actions/project-actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
 import { 读答复 } from "@/lib/biz-core/reject-reason";

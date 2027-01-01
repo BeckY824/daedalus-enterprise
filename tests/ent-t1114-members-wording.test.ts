@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { expect, it } from "vitest";
 
 it("给人看的指路话写「设置 → 成员与部门」", () => {
-  for (const f of ["src/app/login/AuthSide.tsx", "src/app/(app)/settings/actions.ts"]) {
+  for (const f of ["src/app/login/AuthSide.tsx", "src/actions/member-admin-actions.ts"]) {
     const s = fs.readFileSync(f, "utf8");
     expect(s, f).toContain("「设置 → 成员与部门」");
     expect(s, f).not.toContain("设置 → 团队成员");

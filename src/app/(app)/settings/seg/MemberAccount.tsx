@@ -11,7 +11,7 @@ import type { useConsequence } from "@/components/ConsequenceDialog";
 import type { useSettingsNote } from "@/components/settings/InlineNote";
 import BizRoleSelect from "../BizRoleSelect";
 import { useViewAs } from "@/components/ViewAsContext";
-import { saveUser, 解绑飞书身份 } from "../actions";
+import { saveUser, 解绑飞书身份 } from "@/actions/member-admin-actions";
 import { 设成员月上限Action } from "../credit-cap-actions";
 import type { Row } from "../MembersTab";
 

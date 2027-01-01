@@ -24,7 +24,7 @@ import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索 } from "@/actions/lead-assign-actions";
 import { 能看项目, 能编辑项目, 能转让项目, 能删除 } from "@/lib/biz-core/permissions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };

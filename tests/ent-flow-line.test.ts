@@ -22,7 +22,7 @@ import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 建组织 } from "@/lib/project-core/org-core";
 import { 换人后的线, 新建线of, 超时转的线 } from "@/lib/enterprise/flow-line-core";
 import { 新建后定线, 写流转线 } from "@/lib/enterprise/flow-line";
-import { 分配线索, 定时分出去 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 定时分出去 } from "@/actions/lead-assign-actions";
 import { 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 import { 领取公海项目 } from "@/lib/flows/claim-pool-project";

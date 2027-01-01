@@ -25,7 +25,7 @@ import { 文字里号码打码 } from "@/lib/utils";
 import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { setOppStatus } from "@/actions/opportunity-actions";
 import { 补来源 } from "@/lib/customer-extra-db";
-import { saveBusinessSettings } from "@/app/(app)/settings/actions";
+import { saveBusinessSettings } from "@/actions/member-admin-actions";
 import { getBusiness } from "@/lib/business";
 import { 改过的档案 } from "@/lib/customer-extra";
 import { convertLead } from "@/actions/lead-actions";

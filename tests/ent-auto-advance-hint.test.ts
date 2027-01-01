@@ -31,7 +31,7 @@ import { 项目来源有值, 还差, type 必填数据 } from "@/lib/biz-core/re
 import { 读必填数据 } from "@/lib/project/db";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 客户项目按必填推进 } from "@/lib/project/db"; import { 记项目沟通 } from "@/lib/flows/project-follow";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 
 const 开着 = (必填: Record<string, string[]>): 组织规则 => ({ ...默认组织规则, 节点推进: { 开: true, 必填 } });
 const b = { ...DEFAULT_BUSINESS, projectMode: true };

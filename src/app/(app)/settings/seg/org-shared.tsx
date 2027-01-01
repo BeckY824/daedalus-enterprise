@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 部门树 } from "@/lib/project-core/org-tree";
-import { 设不设配额 } from "../../leads/assign-actions";
+import { 设不设配额 } from "@/actions/lead-assign-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import type { 组织架构 } from "../OrgTab";
 

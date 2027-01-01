@@ -9,7 +9,7 @@ import { Button, Form } from "antd";
 import type { BusinessConfig, BusinessTemplate } from "@/lib/business-config";
 import { BUSINESS_PRESETS, RELABELABLE_STATUSES, 表单公海天数, 模版预设, 状态名问题, 阶段名问题 } from "@/lib/business-config";
 import { OPP_STAGES } from "@/lib/constants";
-import { saveBusinessSettings } from "./actions";
+import { saveBusinessSettings } from "@/actions/member-admin-actions";
 import { DemoDataSection } from "@/components/EmptyState";
 import { useSettingsNote } from "@/components/settings/InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";

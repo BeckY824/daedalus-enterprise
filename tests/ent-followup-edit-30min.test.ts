@@ -40,7 +40,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { dayjs } from "@/lib/utils";
-import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目沟通, 删项目沟通 } from "@/actions/project-actions";
 import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
 import { scheduleValue } from "@/lib/schedule-date";

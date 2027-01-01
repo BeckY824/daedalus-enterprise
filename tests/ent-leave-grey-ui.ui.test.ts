@@ -37,7 +37,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import HandoverPending from '@/app/(app)/customers/HandoverPending';
-    import {AssignLeadModal} from '@/app/(app)/leads/AssignLead';
+    import {AssignLeadModal} from '@/components/leads/AssignLead';
     import TransferBox from '@/app/(app)/customers/[id]/TransferBox';import TransferDialog from '@/app/(app)/customers/TransferDialog';
     import {成员选项,带暂停} from '@/lib/utils';
     const root=createRoot(document.getElementById('root'));

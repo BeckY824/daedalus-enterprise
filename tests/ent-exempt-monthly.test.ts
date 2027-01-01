@@ -28,7 +28,7 @@ import { 是超时自动转痕, 算回收起点的留痕, 系统 } from "@/lib/p
 import * as 豁 from "@/lib/enterprise/lead-giveup";
 import { 设豁免次数 } from "@/app/(app)/settings/exempt-actions";
 import { 设规则 } from "@/app/(app)/settings/org-actions";
-import { 分配线索, 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 分配带走的项目 } from "@/actions/lead-assign-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 是工作日 } from "@/lib/biz-core/cn-workday";
 import { 北京日 } from "./helpers/beijing-date";

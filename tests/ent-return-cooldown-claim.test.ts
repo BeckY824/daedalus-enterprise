@@ -20,7 +20,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 查重领取 } from "@/actions/dedupe-claim-actions"; import { 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 领取公海项目, 领取公海项目们 } from "@/lib/flows/claim-pool-project";
-import { 分配线索, 超时转出 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 超时转出 } from "@/actions/lead-assign-actions";
 import { 超时转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 冷却设置键 } from "@/lib/biz-core/return-cooldown";
