@@ -86,7 +86,9 @@ function Row天数({ ctx, 项, 现值 }: { ctx: 财务卡上下文<设置页拦�
   const [草, set草] = useState<string | null>(null);
   const [错, set错] = useState("");
   const 值 = 草 ?? String(现值);
-  const 稿 = useFormDraft({ 键: 能改 ? `财务提醒天数:${项}` : null, 值: { n: 值 }, 带回: (v) => set草(v.n ?? null), 紧凑: true });
+  const 稿 = useFormDraft({ 键: 能改 ? `财务提醒天数:${项}` : null, 值: { n: 值 }, 带回: (v) => set草(v.n ?? null), 紧凑: true,
+    // 没人动过（草 空）的不算：存完刷新出新现值时不凭空多一份草稿
+    算填过: () => 草 !== null });
   const { 前, 后, 名 } = 天数话[项];
   const 键 = `财务天数-${项}`;
   const 改了 = 草 !== null && 草 !== String(现值);
@@ -98,7 +100,7 @@ function Row天数({ ctx, 项, 现值 }: { ctx: 财务卡上下文<设置页拦�
     try {
       const r = await 设提醒天数Action(项, n);
       if (r.ok) {
-        稿.存好了();
+        稿.存好接着填({ n: String(n) });
         set草(null);
         就地.success(`${名}已改成 ${n} 天`);
       } else set错(r.error);
