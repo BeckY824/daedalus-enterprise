@@ -66,8 +66,10 @@ export function useNoReach(x: {
     /** 存上以后要说的那句；附件没传上不许说「多给半小时」（现有的附件提示去说） */
     回执(r: unknown, 传上了: boolean): string | null {
       if (!勾) return null;
-      const { 没顺延, 多给到 } = r as { 没顺延?: string; 多给到?: string };
-      return 没顺延 ?? (传上了 && 多给到 ? `多给半小时，最晚 ${短时刻(多给到)} 前记一条有效沟通` : null);
+      const { 没顺延, 多给到 } = r as { 没顺延?: string; 多给到?: string | null };
+      if (没顺延) return 没顺延;
+      if (!传上了 || 多给到 === undefined) return null;
+      return 多给到 ? `多给半小时，最晚 ${短时刻(多给到)} 前记一条有效沟通` : "多给半小时，请尽快记一条有效沟通";
     },
     清() { set态(null); set错(null); set接通键(null); },
   };
@@ -94,7 +96,7 @@ export function NoReachField({ 顺 }: { 顺: ReturnType<typeof useNoReach> }) {
       {用满 && <span className="fm-help">已经多给过 {须知.已用} 次半小时，再记也不加</span>}
       {勾 && !用满 && (
         <div className="nr-grid">
-          <div className="fm-help">附上截图、录音或通话记录，多给半小时，到 {短时刻(须知.到)}；{须知.上限 === 1 ? "只有一次" : `最多 ${须知.上限} 次，已用 ${须知.已用} 次`}</div>
+          <div className="fm-help">附上截图、录音或通话记录，多给半小时{须知.到 ? `，到 ${短时刻(须知.到)}` : ""}；{须知.上限 === 1 ? "只有一次" : `最多 ${须知.上限} 次，已用 ${须知.已用} 次`}</div>
           {!顺.有凭据 && <div className="fm-help" role="status">还没附凭据，保存后不多给时间</div>}
         </div>
       )}

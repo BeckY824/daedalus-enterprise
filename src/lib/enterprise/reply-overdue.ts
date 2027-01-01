@@ -153,7 +153,7 @@ import { 系统操作人 } from "./scheduled-assign";
 import { recordAudit } from "@/lib/audit";
 import { 超时转令牌 } from "./scheduled-assign-token";
 import { 规则开着 } from "./rules";
-import { 算起算, type 换人痕, type 客户换人, type 分配行 } from "./reply-overdue-origin";
+import { 算起算, type 换人痕, type 客户换人, type 分配行, 加时后收回 } from "./reply-overdue-origin";
 export { 算起算 };
 import { 同号节点 } from "./same-number-collab";
 import { 读占位词, 分段查 } from "./tri-state-db";
@@ -735,8 +735,8 @@ export type 超时时限 = { 种: "超时" | "转走"; 截止: Date | null };
  *     计时起点 = 基准和 接手于（这位负责人接手那一刻）取晚的（同 走一步 新起链）
  *   - 链在走、持有人换了（手动换人还没扫到）：从 接手于 起算
  */
-export async function 超时时限们(们: readonly { id: string; 接手于: Date }[], 现在: Date = new Date(), 收回于们?: Map<string, { 原: Date; 加: Date }>): Promise<Map<string, 超时时限>> {
-  // 收回于们（T-1815，保存「没联系上」用）：这条链原本几时收回（原）、多给半小时后几时收回（加）
+export async function 超时时限们(们: readonly { id: string; 接手于: Date }[], 现在: Date = new Date(), 收回于们?: Map<string, { 原: Date; 加: Date | null }>): Promise<Map<string, 超时时限>> {
+  // 收回于们（T-1815，保存「没联系上」用）：这条链原本几时收回（原）、多给半小时后几时收回（加，null = 现在停着、没有钟点）
   const 结果 = new Map<string, 超时时限>();
   if (!们.length || !有规矩("跟进") || !(await 超时自动转开着())) return 结果;
   await 刷新公司自定日();
@@ -782,14 +782,14 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
     const 收尾 = async (常: 超时时限, 起: Date, 提醒于: Date | null, 二提醒于: Date | null): Promise<超时时限> => {
       const 照常 = 被指定者照常({ 按分配: 新.按分配 }, 起, 行 && !行.stoppedAt && !重来 ? 行.anchorAt : 新.基!);
       const k = 在途算(起, () => 新.按分配 ? 首条口径(钟, p.ownerId, { since: 起, overdueAt: 提醒于, overdue2At: 二提醒于 }) : { since: 起, 休息日照常: false });
-      const 加后 = (t: Date) => 在途算(起, () => 顺延后收回于(新.按分配, t, 照常, k.休息日照常));
+      const 加后 = (t: Date) => 加时后收回(p.ownerId, t, { 按分配: 新.按分配, since: 起, 照常 }, 现在, 停起, () => 在途算(起, () => 顺延后收回于(新.按分配, t, 照常, k.休息日照常)));
       if (收回于们 && (转次数们.get(p.id) ?? 0) < 自动转上限 && (await 可转of(org, p))) { // 不会再收回的（转满、自留）不带，保存时就不多给
         const 估 = await 停估(p.ownerId, { 按分配: 新.按分配, since: 起, overdueAt: 提醒于, overdue2At: 二提醒于, 夜里照常: 照常 }, "转走");
         const 原 = 估 instanceof Date ? 估 : 在途算(起, () => 新.按分配 ? 首条转出到期({ overdueAt: 提醒于 ?? 首条提醒到期(k.since, k.休息日照常), overdue2At: 二提醒于 }, k.休息日照常) : 超时转出到期(提醒于 ?? 超时提醒到期(起, 照常), 照常));
-        收回于们.set(p.id, { 原, 加: 加后(原) });
+        收回于们.set(p.id, { 原, 加: await 加后(原) });
       }
       if (!约 || (转次数们.get(p.id) ?? 0) >= 自动转上限) return 常;
-      return { 种: "转走", 截止: 常.截止 && 加后(约.remindedAt ?? 约.callbackAt) };
+      return { 种: "转走", 截止: 常.截止 && await 加后(约.remindedAt ?? 约.callbackAt) };
     };
     if (行 && !行.stoppedAt && !重来) {
       // 约了回复时间的（按分配 = false）照旧 1 小时 + 30 分钟，别的 30/60/90（E-848）
@@ -1293,8 +1293,8 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   // 在途算（T-0469）：改免打扰之前就在计时的，连换下来的时段一起避开，不早于提醒里写明的时刻收回
   const 步 = 停 ? 停.步 : 在途算(since, () => 按分配 ? 首条该做({ since: 口径!.since, overdueAt, overdue2At }, 现在, 休) : 该做({ since, overdueAt }, 现在, 照常));
   if (!步) return;
-  /** 勾了「没联系上」的：从哪一刻起再给 30 分钟、到几时收回 */
-  const 最晚 = (起: Date) => 在途算(since, () => 顺延后收回于(按分配, 起, 照常, 休));
+  /** 勾了「没联系上」的：从哪一刻起再给 30 分钟、到几时收回（null = 现在停着） */
+  const 最晚 = (起: Date) => 加时后收回(p.ownerId, 起, { 按分配, since, 照常 }, 现在, 停起 ?? null, () => 在途算(since, () => 顺延后收回于(按分配, 起, 照常, 休)));
   const 等顺延 = !!约 && !约.remindedAt && 步 === "转";
   if (等顺延 && 现在.getTime() < 约!.callbackAt.getTime()) return;
   // 上一步照旧算法走完（前一步早于 S）、这一步发在 S 之后：提醒正文的转走时刻按引擎算（下一步起走引擎，T-0423 审后③）
@@ -1307,7 +1307,7 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   const 满 = 能转 && 已转 >= 自动转上限;
   const 分来 = 能转 && !满;
   if (等顺延) {
-    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 最晚(现在), true, 收飞书, 满, 已转, false, null, false, undefined, 约!.callbackAt, true);
+    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, await 最晚(现在), true, 收飞书, 满, 已转, false, null, false, undefined, 约!.callbackAt, true);
     await 记顺延提醒(约!.id, 现在);
     明细.提醒++;
     return;
@@ -1317,14 +1317,15 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   if (!按分配 && 步 === "再提醒" && !分来) return;
   if (!按分配 && (步 === "提醒" || 步 === "再提醒")) {
     const 重计于 = 步 === "再提醒" && overdueAt ? 在途算(since, () => 重新起算于(new Date(overdueAt!.getTime() + 超时转出分钟 * 分))) : null;
-    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 约 ? 最晚(约.remindedAt ? 现在 : 约.callbackAt) : (停 ? 停.转时 : 步 === "提醒" ? 引擎转时 : null) ?? 在途算(since, () => 超时转出到期(现在, 照常)), false, 收飞书, 满, 已转, true, 重计于, false, undefined, 约?.remindedAt ? 约.callbackAt : undefined, !!约);
+    const 转时 = 约 ? await 最晚(约.remindedAt ? 现在 : 约.callbackAt) : ((停 ? 停.转时 : 步 === "提醒" ? 引擎转时 : null) ?? 在途算(since, () => 超时转出到期(现在, 照常)));
+    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 转时, false, 收飞书, 满, 已转, true, 重计于, false, undefined, 约?.remindedAt ? 约.callbackAt : undefined, !!约);
     if (约?.remindedAt) await 记顺延提醒(约.id, 现在);
     else await 改链若持有人是(p.id, p.ownerId, { anchorAt: 基, holderId: p.ownerId, since, overdueAt: 现在, tried: 试过, transfers });
     明细.提醒++;
   } else if (步 === "提醒" || 步 === "再提醒" || 步 === "晨提醒") {
     // E-843：第一次提醒（30 分钟）和再提醒（60 分钟）都发；自留的（市场自留、转满的）也提醒、不收回。转时 = 这一次发出后收回的预计时刻
     const 旧转时 = () => 在途算(since, () => 首条转出到期(步 === "提醒" ? { overdueAt: 现在 } : { overdueAt: overdueAt!, overdue2At: 现在 }, 休));
-    const 转时 = 约 ? 最晚(约.remindedAt ? 现在 : 约.callbackAt) : 停 ? (停.转时 ?? 旧转时()) : (引擎转时 ?? 旧转时());
+    const 转时 = 约 ? await 最晚(约.remindedAt ? 现在 : 约.callbackAt) : 停 ? (停.转时 ?? 旧转时()) : (引擎转时 ?? 旧转时());
     await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 转时, 步 !== "提醒", 收飞书, 满, 已转, false, null, 步 === "晨提醒", 停 ? 停.起算 ?? undefined : 休 ? 在途算(since, () => 顺延钟(口径!.since, 休)) : undefined, undefined, !!约);
     // 按持有人条件写：这一分钟里负责人点了主动放弃、链已改给接手人的，不覆盖
     if (约?.remindedAt) await 记顺延提醒(约.id, 现在);
@@ -1460,12 +1461,12 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
  * 正文注明，去重键带上它（同一位、同一计时起点的第一次提醒已经用过不带它的键）。
  * 这次提醒 + 30 分钟又落在不执行时段的（停机补跑到 21:45 才发等），正文写明下一个工作日再提醒一次、几点前没记才转
  */
-async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 转出时刻: Date, 再 = false, 收飞书?: ((x: 提醒条) => void) & { 停用?: 停用收法 }, 满 = false, 已转 = 0, 老规则 = false, 重计于: Date | null = null, 晨 = false, 起算时?: Date, 约于?: Date, 勾了 = false) {
+async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 转出时刻: Date | null, 再 = false, 收飞书?: ((x: 提醒条) => void) & { 停用?: 停用收法 }, 满 = false, 已转 = 0, 老规则 = false, 重计于: Date | null = null, 晨 = false, 起算时?: Date, 约于?: Date, 勾了 = false) {
   const 次话 = 超时次数话(已转);
   // 约了回复时间的照旧（E-848 第三条）：转出落在不执行时段的，写顺延重新计时、下一个工作日再提醒一次
-  const 安排 = 老规则 ? 在途算(since, () => 超时转出安排(现在)) : null;
-  // 截止钟点：转走的时刻，写成「今天 13:00」「明天（12-02）09:30」；已按工作时段顺延，不落在夜里
-  const 转时 = 截止钟点话(转出时刻, 现在);
+  const 安排 = 老规则 && 转出时刻 ? 在途算(since, () => 超时转出安排(现在)) : null;
+  // 截止钟点：转走的时刻，写成「今天 13:00」「明天（12-02）09:30」；已按工作时段顺延，不落在夜里；null = 停着，不写钟点
+  const 转时 = 转出时刻 && 截止钟点话(转出时刻, 现在);
   const 重计话 = 重计于 ? `上次超时提醒后转出时间落在非工作时段，已顺延到 ${短时刻(重计于, 现在)} 重新计时。` : "";
   const 再提醒话 = 安排 ? (安排.种 === "再提醒" ? `转出时间落在非工作时段，顺延到 ${短时刻(安排.重计于, 现在)} 重新计时、${短时刻(安排.时, 现在)} 再提醒一次，` : "") : 再 ? "这是第二次提醒，" : "";
   // 正文里的「起算」写实际计时起点（夜里、休息日分来 = 顺延到下一个工作日 08:30 的那一刻），不写分配那一刻（否则 00:00 分来写成「已 30 分钟（00:00 起算）」）
@@ -1483,18 +1484,18 @@ async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, �
   // 传了 收飞书：站内照旧逐条记，飞书不在这里发，把新记的行交给 发超时汇总 按负责人合成（E-489）；没传 = 老样子逐条推
   const 新记ids: string[] = [];
   const 键 = `reply-overdue:${p.id}:${p.ownerId}:${since.toISOString()}${老规则 ? (重计于 ? `:重计:${重计于.toISOString()}` : "") : 再 ? ":再" : ""}${晨 ? ":晨" : ""}${约于 ? ":约" : ""}`;
-  if (收飞书?.停用) return 收飞书.停用(键, !分来 ? "不会自动转走" : 安排?.种 === "再提醒" ? `顺延到 ${短时刻(安排.重计于, 现在)} 重新计时` : `${转时} 前没记有效沟通会自动收回、分给其他成员`);
+  if (收飞书?.停用) return 收飞书.停用(键, !分来 ? "不会自动转走" : 安排?.种 === "再提醒" ? `顺延到 ${短时刻(安排.重计于, 现在)} 重新计时` : 转时 ? `${转时} 前没记有效沟通会自动收回、分给其他成员` : "恢复计时后还没记有效沟通会自动收回、分给其他成员");
   await notify([p.ownerId], {
     kind: 超时通知种类,
     ...(收飞书 ? { 不推飞书: true, 新记ids } : {}),
     title: `超时未跟进：${p.name}`,
-    body: 分来 ? `${头}。${无效话}${重计话}${本人记}，${再提醒话}${勾了 ? `最晚 ${转时} ` : `请在 ${转时} 前`}记录一条有效沟通，没记这条线索会自动收回、分给其他成员${次话}` : `${头}。${无效话}${本人记}。${满 ? 转满话 : 自留超时话}`,
+    body: 分来 ? `${头}。${无效话}${重计话}${本人记}，${再提醒话}${!转时 ? "请尽快" : 勾了 ? `最晚 ${转时} ` : `请在 ${转时} 前`}记录一条有效沟通，${转时 ? "没记" : "恢复计时后还没记，"}这条线索会自动收回、分给其他成员${次话}` : `${头}。${无效话}${本人记}。${满 ? 转满话 : 自留超时话}`,
     // 发这一刻他还能放弃（11-21）：带 ?giveup=1，飞书、铃铛多一个「放弃（豁免）」
     link: await 带放弃链接(p.ownerId, p.id, `/projects/${encodeURIComponent(p.id)}`, 现在),
     key: 键,
   });
   // 去重键挡掉的（这条早提醒过）没有新行，不进汇总
-  if (收飞书 && 新记ids[0]) 收飞书({ rowId: 新记ids[0], name: p.name, since, 转: !分来 ? (满 ? "满" : "自留") : 老规则 ? (安排!.种 === "再提醒" ? "再提醒" : "转") : 再 ? "再提醒" : "转", 次: 已转 + 1, 截止: 转出时刻, ...(约于 ? { 约: true } : {}) });
+  if (收飞书 && 新记ids[0]) 收飞书({ rowId: 新记ids[0], name: p.name, since, 转: !分来 ? (满 ? "满" : "自留") : 老规则 ? (安排?.种 === "再提醒" ? "再提醒" : "转") : 再 ? "再提醒" : "转", 次: 已转 + 1, 截止: 转出时刻, ...(约于 ? { 约: true } : {}) });
 }
 
 /** 提醒正文末尾的次数话（E-639）：已自动转 k 次 → 第 k+1 次提醒；转满后写不再转，不写第 N 次 */
@@ -1512,8 +1513,8 @@ const 分到汇总种: 汇总种 = { 种: "超时分到", 类名: "超时转来"
   文: (条们) => { const { 标题, 正文 } = 转出汇总文("分到", 条们.map((x) => x.附 as 转出条)); return { 标题, 正文, 链接: "/dashboard" }; } };
 
 /** 一轮里给同一位负责人的新超时提醒（站内已记，飞书待合成） */
-/** 截止 = 这条会被收回的时刻（E-843：首条 30 / 60 / 90，和单条正文同一个函数） */
-type 提醒条 = { rowId: string; name: string; since: Date; 转: "转" | "再提醒" | "自留" | "满"; 截止: Date; 次?: number; 约?: boolean };
+/** 截止 = 这条会被收回的时刻，null = 停着、没有钟点（E-843：首条 30 / 60 / 90，和单条正文同一个函数） */
+type 提醒条 = { rowId: string; name: string; since: Date; 转: "转" | "再提醒" | "自留" | "满"; 截止: Date | null; 次?: number; 约?: boolean };
 
 /**
  * 一轮里同一位负责人的超时提醒飞书合成 1 条（E-489，客户 A：同一个负责人同一轮只发一条；站内待办照旧逐条）。
@@ -1838,12 +1839,15 @@ export async function 我超时未跟进们(userIds: readonly string[]): Promise
       : null;
     const 停转走 = 停r?.收回 ?? null;
     const 停着 = !!停r && !停r.收回; // 接管了、走不满 = 停表中，不给转走时刻（不回落到旧算法的时刻）
+    const 加起 = 约?.remindedAt ?? 约?.callbackAt;
+    const 加走 = 加起 ? await 加时后收回(p.ownerId, 加起, { 按分配, since: 行.since, 照常 }, 现在, 停起, () => 在途算(行.since, () =>
+      顺延后收回于(按分配, 加起, 照常, 按分配 && 首条口径(钟, p.ownerId, { since: 行.since, overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }).休息日照常))) : null;
     const 条: 我超时的 = {
       id: p.id, name: p.name, replyStartAt: p.replyStartAt, replyEndAt: p.replyEndAt, 按分配: p.按分配, 分配于: p.按分配 ? p.replyOverdue!.since : null,
       // 转满 3 次的不会再转走：不带「转走」截止（P-转-48）
-      转走于: 行.overdueAt && 可转们.has(p.id) && !满们.has(p.id) && !停着 ? (约 ? 在途算(行.since, () => 顺延后收回于(按分配, 约.remindedAt ?? 约.callbackAt, 照常, 按分配 && 首条口径(钟, p.ownerId, { since: 行.since, overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }).休息日照常)) : 停转走 ?? 在途算(行.since, () => 按分配 ? 首条转出到期({ overdueAt: 行.overdueAt!, overdue2At: 行.overdue2At }, 首条口径(钟, p.ownerId, { since: 行.since, overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }).休息日照常) : 超时转出到期(行.overdueAt!, 照常))) : null,
+      转走于: 行.overdueAt && 可转们.has(p.id) && !满们.has(p.id) && !停着 ? (约 ? 加走 : 停转走 ?? 在途算(行.since, () => 按分配 ? 首条转出到期({ overdueAt: 行.overdueAt!, overdue2At: 行.overdue2At }, 首条口径(钟, p.ownerId, { since: 行.since, overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }).休息日照常) : 超时转出到期(行.overdueAt!, 照常))) : null,
     };
-    if (停着) 条.停表中 = true;
+    if (停着 || (加起 && !加走 && 可转们.has(p.id) && !满们.has(p.id))) 条.停表中 = true;
     出.set(p.ownerId, [...(出.get(p.ownerId) ?? []), 条]);
   }
   return 出;

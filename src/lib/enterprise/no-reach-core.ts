@@ -8,5 +8,5 @@ export function 顺延判断(已顺延: number, 上限: number): { 顺延: true 
   return 已顺延 < 上限 ? { 顺延: true } : { 顺延: false, 话: `已经多给过 ${已顺延} 次半小时，这次记了也不再加` };
 }
 
-/** 记沟通界面摆不摆「没联系上」（服务端给，null = 整个不出）：次数上限、已用、勾了以后最晚几时记（ISO） */
-export type 没联系上须知 = { 上限: number; 已用: number; 到: string };
+/** 记沟通界面摆不摆「没联系上」（服务端给，null = 整个不出）：次数上限、已用、勾了以后最晚几时记（ISO，null = 现在停着、没有钟点） */
+export type 没联系上须知 = { 上限: number; 已用: number; 到: string | null };

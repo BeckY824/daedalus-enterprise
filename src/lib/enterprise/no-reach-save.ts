@@ -24,8 +24,8 @@ export const 没在计时话 = "首次跟进现在没有在计时，这次照普
 export const 不会收回话 = "这条线索不会再自动收回，不用多给时间，这次照普通沟通记";
 export const 没凭据话 = "没附截图、录音或通话记录，这次不多给时间，照原来的时间算";
 
-/** 首次跟进还在计时、本人是现负责人、还在线索阶段 = 回收回时刻（原 = 本来几时收回，加 = 多给半小时后）；不然回为什么不多给。项目读不到 = ""（让保存那边去说） */
-async function 收回时刻或因为(userId: string, projectId: string, 现在: Date): Promise<{ 原: Date; 加: Date } | string> {
+/** 首次跟进还在计时、本人是现负责人、还在线索阶段 = 回收回时刻（原 = 本来几时收回，加 = 多给半小时后，null = 现在停着、没有钟点）；不然回为什么不多给。项目读不到 = ""（让保存那边去说） */
+async function 收回时刻或因为(userId: string, projectId: string, 现在: Date): Promise<{ 原: Date; 加: Date | null } | string> {
   return 看全部(async () => {
     const p = await prisma.project.findUnique({
       where: { id: projectId },
@@ -35,7 +35,7 @@ async function 收回时刻或因为(userId: string, projectId: string, 现在: 
     if (p.ownerId !== userId) return 不是负责人话;
     if (p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.deletedAt || p.customer.pool) return 过了线索话;
     // 链还没起（第一次提醒以前）也要从接手那刻算，不是从勾的这一刻；查不到接手记录 = 按计时基准
-    const 收 = new Map<string, { 原: Date; 加: Date }>(), 接手于 = (await 接手时刻(p.id, p.ownerId)) ?? new Date(0);
+    const 收 = new Map<string, { 原: Date; 加: Date | null }>(), 接手于 = (await 接手时刻(p.id, p.ownerId)) ?? new Date(0);
     if (!(await 超时时限们([{ id: p.id, 接手于 }], 现在, 收)).has(p.id) || (await 负责人跟过的([p])).has(p.id)) return 没在计时话;
     return 收.get(p.id) ?? 不会收回话;
   });
@@ -48,7 +48,7 @@ export async function 读没联系上(userId: string, projectId: string, 现在 
   if (typeof 收 === "string") return null;
   const 已用 = await prisma.entNoReach.count({ where: { projectId, ownerId: userId, deferred: true } });
   const 上限 = 认顺延次数原文((await prisma.setting.findUnique({ where: { key: 顺延次数key } }))?.value);
-  return { 上限, 已用, 到: 收.加.toISOString() };
+  return { 上限, 已用, 到: 收.加?.toISOString() ?? null };
 }
 
 export async function 备没联系上(x: 没联系上入参 & { userId: string; projectId: string; 附件?: 沟通附件; 录音id?: string | null; 现在?: Date }) {
@@ -60,13 +60,13 @@ export async function 备没联系上(x: 没联系上入参 & { userId: string; 
   if (收 === "") return null;
   const 不因 = typeof 收 === "string" ? 收 : null;
   const 有凭据 = !!(x.附件?.录音通话 || x.附件?.图片);
-  let 话: string | undefined = 不因 ?? undefined, 到: Date | null = null;
+  let 话: string | undefined = 不因 ?? undefined, 到: Date | null = null, 给了 = false;
   return {
     ok: true as const,
     /** 这次真的按没联系上记 */
     算: !不因,
     /** 接在记沟通那条操作日志后面（落 完再读）；这次没当「没联系上」记的 = 空 */
-    get 尾() { return 不因 ? "" : 到 ? `（没联系上，多给半小时，到 ${beijingWallIso(到).slice(5, 16).replace("T", " ")}）` : "（没联系上）"; },
+    get 尾() { return 不因 ? "" : 到 ? `（没联系上，多给半小时，到 ${beijingWallIso(到).slice(5, 16).replace("T", " ")}）` : 给了 ? "（没联系上，多给半小时）" : "（没联系上）"; },
     /** 和沟通同一个事务里调 */
     async 落(tx: Prisma.TransactionClient, followUpId: string): Promise<void> {
       if (typeof 收 === "string") return;
@@ -81,13 +81,14 @@ export async function 备没联系上(x: 没联系上入参 & { userId: string; 
         const 上限 = 认顺延次数原文((await tx.setting.findUnique({ where: { key: 顺延次数key } }))?.value);
         const 判 = 顺延判断(行们.length - 同一次.length, 上限);
         顺延 = 判.顺延;
+        给了 = 判.顺延;
         话 = 判.顺延 ? undefined : 判.话;
         if (顺延) { 到 = 收.加; if (同一次[0]) { 约 = 同一次[0].callbackAt; 提醒于 = 同一次[0].remindedAt; } }
         if (顺延 && 同一次.length) await 分段写(同一次.map((r) => r.id), (段) => tx.entNoReach.updateMany({ where: { id: { in: 段 } }, data: { deferred: false } }));
       }
       await tx.entNoReach.create({ data: { followUpId, projectId: x.projectId, ownerId: x.userId, callbackAt: 约, saidAt: 约, remindedAt: 提醒于, deferred: 顺延, createdAt: 现在 } });
     },
-    /** 带给界面：没顺延 = 为什么没多给；多给到 = 最晚几时记（ISO） */
-    回: (): { 没顺延?: string; 多给到?: string } => (话 ? { 没顺延: 话 } : 到 ? { 多给到: 到.toISOString() } : {}),
+    /** 带给界面：没顺延 = 为什么没多给；多给到 = 最晚几时记（ISO），null = 多给了、现在停着没有钟点 */
+    回: (): { 没顺延?: string; 多给到?: string | null } => (话 ? { 没顺延: 话 } : 给了 ? { 多给到: 到?.toISOString() ?? null } : {}),
   };
 }
