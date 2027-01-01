@@ -15,7 +15,7 @@ import { 圈得少, 设圈上限 } from "@/lib/search-narrow";
 import { 看成客户编号 as 客户编号 } from "@/lib/customer-no";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 分组数SQL, 取一段SQL, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
-import { 名键 } from "@/lib/enterprise-import/clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 
 const 迁移 = (f: string) => fs.readFileSync(path.resolve(__dirname, "../migrations", f), "utf8");
 

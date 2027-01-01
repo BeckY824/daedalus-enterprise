@@ -10,7 +10,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/biz-core/soft-delete-core";
-import { 公司名键 } from "@/lib/enterprise-import/clean";
+import { 公司名键 } from "@/lib/biz-core/name-key";
 
 export const 每页名数 = 5000;
 type 段 = { 起: number; 止: number; 换: string };

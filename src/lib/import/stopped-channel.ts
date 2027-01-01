@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 可选渠道条件, 能落的主渠道入口 } from "@/lib/enterprise/channel-main";
 import { 渠道启用 } from "@/lib/biz-core/channel-main-core";
-import { 归档号键 } from "@/lib/enterprise-import/clean";
+import { 归档号键 } from "@/lib/biz-core/name-key";
 
 export type 停用与短号预览 = {
   /** 号码太短（不到 10 位）没查重、照导的行数和行号（企业版，T-1393） */

@@ -17,7 +17,8 @@ import { 号码片段 } from "@/lib/search-keyword";
 import { 文字里号码打码 } from "@/lib/utils";
 import { 验号码 } from "@/lib/biz-core/contact-format";
 import { 认归档档位 } from "@/lib/enterprise/archive-tier";
-import { 名键, 认金额 } from "@/lib/enterprise-import/clean";
+import { 认金额 } from "@/lib/enterprise-import/clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 import { 模拟清洗 } from "@/lib/enterprise-import/ai-clean";
 import { 规整表头 } from "@/lib/import/fields";
 import { 抽手机号, 规整比对 } from "@/lib/import/paste";
@@ -489,7 +490,7 @@ describe("数字 + 全角点的两处", () => {
 });
 
 describe("整段转的四处", () => {
-  it("名键（lib/enterprise-import/clean.ts）", () => {
+  it("名键（lib/biz-core/name-key.ts）", () => {
     expect(录([...通用, "ＡＢＣ　有限公司（深圳）", "Abc Co．，Ltd．", "张三　Ｊｒ"], 名键)).toMatchInlineSnapshot(`
       {
         """": "",

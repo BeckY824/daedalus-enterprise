@@ -15,7 +15,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 清洗, 空索引, 名键, 归档号索引, 撞已有客户, 查已有客户, type 本地索引 } from "@/lib/enterprise-import/clean";
+import { 清洗, 空索引, 归档号索引, 撞已有客户, 查已有客户, type 本地索引 } from "@/lib/enterprise-import/clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
