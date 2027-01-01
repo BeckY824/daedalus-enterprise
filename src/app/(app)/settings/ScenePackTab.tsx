@@ -11,7 +11,7 @@ import { useExposeCount } from "@/components/UseCount";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input, Modal, Tooltip } from "antd";
 import { 包名们, type 包名, type 场景包预览 } from "@/lib/scene-packs";
-import type { 全览行 } from "@/lib/switch-overview";
+import type { 全览行 } from "@/lib/enterprise/switch-overview";
 import { 能力表 } from "@/lib/capability-data";
 import { 开关话 } from "@/lib/enterprise/switch-table";
 import { 预览场景包, 应用场景包, 预览撤回场景包, 撤回场景包, 开回功能模块, type 撤回预览 } from "./scene-pack-actions";
