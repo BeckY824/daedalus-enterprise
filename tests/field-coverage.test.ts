@@ -42,7 +42,7 @@ function 标量字段(): Record<string, string[]> {
 const 可写: Record<string, string[]> = {
   // 企业版组织架构（2026-10-24）：设置 → 组织架构（settings/org-actions.ts）
   EntDept: ["name", "parentId"],
-  EntMember: ["deptId", "bizRole", "line", "bothLines", "managerId", "dottedManagerId", "noSettings"],
+  EntMember: ["deptId", "bizRole", "line", "bothLines", "canCoach", "managerId", "dottedManagerId", "noSettings"],
   // 岗位接任（T-0565②）：设置 → 组织架构「岗位接任」（settings/post-handover-actions.ts）
   EntPostHandover: ["fromUserId", "toUserId", "operatorId"],
   // 企业版线索分配（2026-10-24）：leads/assign-actions.ts 的 分配线索 / 设配额

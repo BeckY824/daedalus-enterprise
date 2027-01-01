@@ -180,8 +180,14 @@ it("面板建队列时带账号和本机暂存；草稿条续传走同一队列 
   expect(草稿条).toMatch(/q\.放\(x\.段, x\.片, x\.数据, \{ 项目: x\.项目, 存入于: x\.存入于 \}\)/); // 带原项目和存入时刻（f071-fix 另有用例）
 });
 
+it("停了以后，已经交上去的（转写中、待确认）照原来的卡片看和确认，不当「还没提交」（T-1816）", () => {
+  expect(草稿条).toContain('草稿们.some((d) => !交过(d)) && <div className="crec-hint" data-testid="crec-paused">');
+  expect(草稿条).toContain("补段={已暂停 ? undefined : 开补}");
+  expect(草稿条).toContain('const 交过 = (d: 录音给界面) => d.status !== "上传中" && d.status !== "待提交";');
+});
+
 it("开关关时（已暂停）：草稿行只有保存已传的 / 删掉，没有接着传、提交、补段", () => {
-  const i = 草稿条.indexOf("{已暂停 ? (");
+  const i = 草稿条.indexOf("{已暂停 && !交过(d) ? (");
   const 段 = 草稿条.slice(i, 草稿条.indexOf(") : d.status === \"上传中\" && d.sourceKind !== \"上传\" ? (", i));
   expect(段).toContain("保存已传的");
   expect(段).toContain("删掉");

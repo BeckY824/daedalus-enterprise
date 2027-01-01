@@ -8,6 +8,7 @@
  * 设成员 只在「他是唯一一位能管设置的系统管理员」时设线自动带上标记（不带就一位不剩）；还有别的系统管理员时设线照旧变成条线总管理，要并存由别的系统管理员打开开关。
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
+import type { 成员改动 } from "./member-change";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 存指定人, 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
@@ -153,18 +154,7 @@ export async function 删部门(id: string): Promise<结果> {
   }
 }
 
-export type 成员改动 = {
-  deptId?: string | null;
-  /** 业务角色可多选（10-27），存逗号串；传数组也收 */
-  bizRole?: string | string[];
-  line?: string | null;
-  /** 两边都做（T-1755）：传 true 时业务线一并清空 */
-  bothLines?: boolean;
-  managerId?: string | null;
-  dottedManagerId?: string | null;
-};
-
-const 可改字段 = ["deptId", "bizRole", "line", "bothLines", "managerId", "dottedManagerId"] as const;
+const 可改字段 = ["deptId", "bizRole", "line", "bothLines", "canCoach", "managerId", "dottedManagerId"] as const;
 
 /** 改完会不会让这个人不再是系统管理员：改自己的先要确认（界面弹二次确认，确认了带 确认 再来一次） */
 const 自己失去话 = (line: string | null | undefined) =>
@@ -198,6 +188,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
   }
   if (改.line !== undefined && 改.line !== null && 改.line !== "内贸" && 改.line !== "外贸") return { ok: false, error: "业务线只能是内贸、外贸或两边都做" };
   if (改.bothLines !== undefined && typeof 改.bothLines !== "boolean") return { ok: false, error: "两边都做只能是或否" };
+  if (改.canCoach !== undefined && typeof 改.canCoach !== "boolean") return { ok: false, error: "能用教练只能是或否" };
   // T-1755：设两边 = 线清空；改了线（设成一条线或清空）没说两边 = 不是两边
   if (改.bothLines && 改.line === undefined) 改.line = null;
   if (改.line !== undefined) 改.bothLines = !改.line && 改.bothLines === true;
@@ -217,6 +208,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
         deptId: 旧行?.deptId ?? null,
         line: 旧行?.line ?? null,
         bothLines: 旧行?.bothLines ?? false,
+        canCoach: 旧行?.canCoach ?? null,
         managerId: 旧行?.managerId ?? null,
         dottedManagerId: 旧行?.dottedManagerId ?? null,
         ...改,
@@ -262,6 +254,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
       改.deptId !== undefined && `部门 → ${改.deptId ? r.depts.find((d) => d.id === 改.deptId)!.name : "未分部门"}`,
       新角色们 && `角色 → ${新角色们.map((x) => 角色名[x]).join("、")}`,
       (改.line !== undefined || 改.bothLines !== undefined) && `业务线 → ${r.新行业务线话}`,
+      改.canCoach !== undefined && `能用教练 → ${改.canCoach ? "开" : "关"}`,
       改.managerId !== undefined && `直属上级 → ${名(改.managerId)}`,
       改.dottedManagerId !== undefined && `虚线上级 → ${名(改.dottedManagerId)}`,
       r.保留 && "仍是系统管理员",

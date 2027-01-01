@@ -1768,6 +1768,8 @@ model EntMember {
   line            String?
   /// 两边都做（T-1755）：和「没设」分开存，只在 line 为空时算数
   bothLines       Boolean  @default(false)
+  /// 能用教练（T-1816）：空 = 能用，只有明确关的（false）才不能用
+  canCoach        Boolean?
   /// 直属上级（显式指定）。空着 = 没有直属上级（直属上级of 不按部门往上找，下级部门里没填上级的人不算谁的下属）
   managerId       String?
   /// 虚线上级：只能看，不能改、不能转
