@@ -29,6 +29,7 @@ import { 背调要先判话 } from "@/lib/biz-core/market-judge-core";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 背调价目, 存背调到客户, 新建客户并存背调, 找同名客户, 认联系方式 } from "@/actions/research-actions";
 import { 真回车 } from "@/lib/enter-key";
+import { 给人看的错, 服务端出错话 } from "@/lib/action-error";
 
 /** 存了 = 企业版客户页发起的跑完已经自动存进这位客户的背调（lib/research/stream.ts），不用再点「存进客户」 */
 export type 背调答案 = { text: string; research: 背调状态; customers: { id: string; name: string; followStatus: string }[]; 存了?: { id: string; customerId: string } };
@@ -255,7 +256,9 @@ function Done({ s, customer, on记跟进, 已存 = false }: { s: 背调状态; c
   const 存给 = async (c: { id: string; name: string }) => {
     set忙(true);
     set错("");
-    const r = await 存背调到客户(c.id, s).finally(() => set忙(false));
+    const r = await 存背调到客户(c.id, s)
+      .catch((e) => ({ ok: false as const, error: 给人看的错(e, 服务端出错话, "背调存客户") }))
+      .finally(() => set忙(false));
     if (!r.ok) return void set错(r.error);
     set存到(c);
     set开存(false);
@@ -334,7 +337,9 @@ function SavePicker({ s, onPick, onCreated }: { s: 背调状态; onPick: (c: { i
   const 新建 = async () => {
     set忙(true);
     set错("");
-    const r = await 问单位名再存((确认单位名) => 新建客户并存背调({ name: 名, country: 国家, email: 邮箱, phone: 电话, 确认单位名 }, s)).finally(() => set忙(false));
+    const r = await 问单位名再存((确认单位名) => 新建客户并存背调({ name: 名, country: 国家, email: 邮箱, phone: 电话, 确认单位名 }, s))
+      .catch((e) => ({ ok: false as const, error: 给人看的错(e, 服务端出错话, "背调新建客户") }))
+      .finally(() => set忙(false));
     if (!r.ok) return void set错(r.error);
     // 成了：外面的「存进客户」键变成「对勾图标 + 已存进「名」」，不再弹顶部提示
     onCreated({ id: r.id, name: 名 });
