@@ -5,6 +5,7 @@
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
@@ -32,9 +33,9 @@ beforeAll(async () => {
     window.__调=[];
     window.__画=(o)=>{
       window.__o=o;
-      const row={id:'c1',name:'渠道甲',phone:null,remark:null,active:true,attr:'公域引流',platform:'渠道甲',mainId:'m1',strategies:[],endDate:null,createdAt:'2001-01-01T00:00:00.000Z',updatedAt:'2001-01-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',统计:统,客户数:0,投入数:0,项目数:0,提醒线:o.线,提醒线币种:o.线===null?null:'CNY'};
+      const row={id:'c1',name:'渠道甲',phone:null,remark:null,active:true,attr:'公域引流',platform:'渠道甲',mainId:'m1',strategies:[],endDate:null,createdAt:'2001-01-01T00:00:00.000Z',updatedAt:'2001-01-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',统计:统,客户数:0,投入数:0,项目数:0,提醒线:o.线,提醒线币种:o.线===null?null:'CNY',余额:o.余额};
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}><切换视图Provider value={o.看别人}>
-        <ChannelsView rows={[row]} users={users} 属性选项={['公域引流']} 能管={o.能录} 能录={o.能录} 主渠道们={[{id:'m1',name:'渠道甲',allowSub:false,selfDev:false,category:null,active:true,sort:0,ownerId:null,ownerName:null,attr:null}]} 两层/>
+        <ChannelsView 看板底数={o.判开?{本月:{},本季:{},全部:{},市场判定开:true}:undefined} rows={[row]} users={users} 属性选项={['公域引流']} 能管={o.能录} 能录={o.能录} 主渠道们={[{id:'m1',name:'渠道甲',allowSub:false,selfDev:false,category:null,active:true,sort:0,ownerId:null,ownerName:null,attr:null}]} 两层/>
       </切换视图Provider></我Provider></BusinessProvider></App></ConfigProvider>);
     };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -166,6 +167,45 @@ it.each([
     expect(量.块).toBeLessThanOrEqual(0);
     expect(量.出).toEqual([]);
     expect(await 保存键(page).count()).toBe(能录 ? 1 : 0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+async function 打开列表(宽: number, 低: boolean) {
+  const page = await browser.newPage({ viewport: { width: 宽, height: 900 }, hasTouch: 宽 < 768, isMobile: 宽 < 768 }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("http://balline.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='padding:0 16px'></div>" }));
+  await page.goto("http://balline.test/channels");
+  await page.addStyleTag({ content: 读全局样式() + readFileSync("src/packs/channels/ui/chan-default-cols.css", "utf8") });
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate((o) => (window as unknown as { __画: (o: unknown) => void }).__画(o), { 线: 5000, 投入: 一组, 能录: false, 看别人: false, 判开: true, 余额: [{ 币种: "CNY", 合计: 低 ? 1800 : 9000, 低 }] });
+  await page.locator(宽 < 768 ? ".chan-list .dl-card .chan-name" : ".chan-list tr.ant-table-row .chan-name").first().waitFor();
+  const 数 = () => page.locator(".chan-list").evaluate((el) => {
+    const 看得见 = (x: Element) => x.getClientRects().length > 0;
+    const 标 = [...el.querySelectorAll(".ant-tag")].filter((x) => x.textContent === "余额低" && 看得见(x));
+    return { 名旁: 标.filter((x) => x.classList.contains("chan-low-mini")).length, 列里: 标.filter((x) => !x.classList.contains("chan-low-mini")).length };
+  });
+  return { page, errors, 数 };
+}
+
+it.each([
+  [1280, true, { 名旁: 1, 列里: 0 }],
+  [1680, true, { 名旁: 0, 列里: 1 }],
+  [1280, false, { 名旁: 0, 列里: 0 }],
+  [1680, false, { 名旁: 0, 列里: 0 }],
+])("列表宽 %i，余额低=%s：「余额低」小标只在余额列收起时出现在渠道名旁", async (宽, 低, 应) => {
+  const { page, errors, 数 } = await 打开列表(宽, 低);
+  try {
+    await expect.poll(数).toEqual(应);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("列表宽 390，余额低：不横滚", async () => {
+  const { page, errors, 数 } = await 打开列表(390, true);
+  try {
+    expect((await 数()).名旁).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
