@@ -55,8 +55,7 @@ export async function 查补发货单(停用: Date, 恢复: Date): Promise<补�
     const 走过 = [...new Set(记录.filter((l) =>
       节点序号({ phase: l.fromPhase ?? "", node: l.fromNode ?? "" }, 企业版字典) <= 备
       && 节点序号({ phase: l.toPhase, node: l.toNode }, 企业版字典) >= 备).map((l) => l.projectId))];
-    const 现在 = await 分段查(走过, (段) => prisma.project.findMany({
-      where: { id: { in: 段 }, deletedAt: null, phase: 备货位.phase, entShipments: { none: { status: { not: "已取消" } } }, NOT: { entFinance: { is: { preShipped: true } } } },
+    const 现在 = await 分段查(走过, (段) => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null, phase: 备货位.phase, entShipments: { none: { status: { not: "已取消" } } }, NOT: { entFinance: { is: { preShipped: true } } } },
       select: { id: true, phase: true, node: true, result: true },
     }));
     const 交财务 = 现在.filter((p) => (!p.result || 是交付(p.result)) && 过了备货(p)).map((p) => p.id).sort();
