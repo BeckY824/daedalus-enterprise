@@ -21,7 +21,7 @@ import { 回款比, 回款比没算话, 减退款, 待确认字 } from "@/packs/
 import type { 钱格值 } from "@/lib/project-core/inline-edit";
 import type { 已开票格 } from "@/lib/project-core/invoiced-words";
 import type { 项目详情 } from "@/app/(app)/projects/[id]/ProjectDetail";
-import ProjectInlineField from "@/app/(app)/projects/[id]/ProjectInlineField";
+import ProjectInlineField from "@/components/project/ProjectInlineField";
 import ProjectInvoicedRow from "@/packs/finance/ui/projects/id/ProjectInvoicedRow";
 import ProjectSettle from "@/packs/finance/ui/projects/id/ProjectSettle";
 import 只显已填 from "@/components/project/OnlyFilled";
@@ -33,7 +33,7 @@ import { 定位到模块 } from "@/app/(app)/projects/[id]/ProjectFillRequired";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import { 回款落点, 金额总览落点, 提成落点 } from "@/lib/biz-core/proof-card";
 import { 折人民币后缀, OrderFxDetail } from "@/packs/finance/ui/projects/id/OrderFx";
-import { 钱编辑器, 钱字, 费编辑器, type 钱格存法 } from "@/app/(app)/projects/[id]/money-cell";
+import { 钱编辑器, 钱字, 费编辑器, type 钱格存法 } from "@/components/project/money-cell";
 
 /** 订单阶段预计成交金额置灰（金额第一刀·界面）：灰字、不可点，原因在悬停 */
 const 订单预计灰样: CSSProperties = { color: "var(--text-muted)" };

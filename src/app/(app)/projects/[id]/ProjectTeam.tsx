@@ -33,7 +33,7 @@ import SaveButton from "@/components/SaveButton";
 import { 改过的键, 没带底, 页面现值, type 看到值 } from "@/lib/project-core/edit-seen";
 import type { 撞了 } from "@/lib/project/edit-seen-db";
 import { 有字 } from "@/lib/form-draft";
-import { 跑给按钮, type 跑法 } from "./detail-note";
+import { 跑给按钮, type 跑法 } from "@/components/project/detail-note";
 import { useFormDraft } from "@/components/FormDraft";
 import StockWhere, { 备货下拉 } from "./StockWhere";
 import { 动作出错话 } from "@/lib/stale-deploy";

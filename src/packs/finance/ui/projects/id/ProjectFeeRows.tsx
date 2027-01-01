@@ -13,9 +13,9 @@ import { 空值符 } from "@/lib/empty-value";
 import { 币种不同话 } from "@/packs/finance/lib/fee-formula";
 import type { 钱格值 } from "@/lib/project-core/inline-edit";
 import type { 金额格上下文 } from "@/packs/finance/ui/projects/id/ProjectAmountCard";
-import ProjectInlineField from "@/app/(app)/projects/[id]/ProjectInlineField";
+import ProjectInlineField from "@/components/project/ProjectInlineField";
 import { 存费用值Action, 存承接联系人Action } from "@/packs/finance/ui/projects/id/fee-actions";
-import { 钱编辑器, 钱字, 钱格挡话 } from "@/app/(app)/projects/[id]/money-cell";
+import { 钱编辑器, 钱字, 钱格挡话 } from "@/components/project/money-cell";
 
 export function FeeRows({ c }: { c: 金额格上下文 }) {
   const 视图中 = useViewAs();

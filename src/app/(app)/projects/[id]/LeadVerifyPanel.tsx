@@ -19,7 +19,7 @@ import type { 必填项 } from "@/lib/biz-core/required";
 import { 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action, 项目放回额度预告, 撤回验证Action, 线索代判Action } from "../actions";
 import { ProxyInvalidBody } from "../ProxyInvalidBody";
 import { ProxyJudgeButtons, 代判无效标题, 无效原因写好, type 代判资格 } from "../ProxyJudgeParts";
-import { 框里原因, 跑给按钮, type 跑法 } from "./detail-note";
+import { 框里原因, 跑给按钮, type 跑法 } from "@/components/project/detail-note";
 import { useFormDraft } from "@/components/FormDraft";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InvalidProofList from "@/components/InvalidProofList";

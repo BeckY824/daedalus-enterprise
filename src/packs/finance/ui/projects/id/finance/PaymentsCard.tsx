@@ -16,7 +16,7 @@ import CountUp from "@/components/CountUp";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 币种选项, 金额, 合计文字, 按币种合计, 默认币种, 是币种 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
-import { 减退款, 待确认字, type 已退款 } from "@/packs/finance/lib/payment-pct"; import { 钱字 } from "@/app/(app)/projects/[id]/money-cell";
+import { 减退款, 待确认字, type 已退款 } from "@/packs/finance/lib/payment-pct"; import { 钱字 } from "@/components/project/money-cell";
 import type { 回款 } from "@/packs/finance/lib/payment-db";
 import { 还应收, 回款少于应收, type 应收依据 } from "@/packs/finance/lib/payment-hint";
 import { 记回款, 删回款 } from "@/packs/finance/ui/projects/payment-actions";

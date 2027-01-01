@@ -8,7 +8,7 @@ import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import { 其他没写好 } from "@/lib/biz-core/dict-kinds";
 import { 原因上限 } from "@/lib/project-core/nodes";
 import type { 原因门槛 } from "@/lib/biz-core/reason-text";
-import { 框里原因 } from "./detail-note";
+import { 框里原因 } from "@/components/project/detail-note";
 
 const 无效原因前缀 = "无效原因：";
 const 放回设定 = (门槛: 原因门槛, projectId: string) => 手写设定(门槛, "项目退公海", "退回原因", `项目退公海:${projectId}`);
