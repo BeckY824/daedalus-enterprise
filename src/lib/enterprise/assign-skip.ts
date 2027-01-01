@@ -8,7 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { 挑接手人, type 候选人 } from "./lead-assign";
 
 export const 照记key = "enterprise.lead_assign.skips";
-export type 一人照记 = { 日常: number; 非日常末?: number };
+/** 时刻 = 本月那些日常照记各在哪一刻（毫秒，按写入先后），起算补 只认起算以前的；可能比 日常 少，缺的当不在起算以前 */
+export type 一人照记 = { 日常: number; 时刻?: number[]; 非日常末?: number };
 export type 照记表 = Record<string, 一人照记>;
 /** 一次分配写的照记（行 = 分配记录 id），撤销那次分配时按它退；原末 = 这次改写之前的夜间 / 休息日时刻 */
 type 一次照记 = { 行: string; 人: Record<string, { 日常: number; 末?: number; 原末?: number }> };
@@ -46,6 +47,9 @@ export function 挑并照记(
   }
 }
 
+/** 拼一人那格：没有时刻 / 夜间时刻的就不带那一项 */
+const 一格 = (日常: number, 时刻: readonly number[], 末?: number): 一人照记 => ({ 日常, ...(时刻.length ? { 时刻: [...时刻] } : {}), ...(末 !== undefined ? { 非日常末: 末 } : {}) });
+
 /** 存着的值规整一遍；存坏了当没记过 */
 function 认照记(原: string | undefined): 存的 {
   const 人: 照记表 = {};
@@ -59,14 +63,14 @@ function 认照记(原: string | undefined): 存的 {
   for (const [id, x] of Object.entries(v.人 as Record<string, Partial<一人照记> | null>)) {
     const 日常 = Number.isInteger(x?.日常) && x!.日常! > 0 ? x!.日常! : 0;
     const 末 = Number.isFinite(x?.非日常末) ? x!.非日常末! : undefined;
-    if (日常 || 末 !== undefined) 人[id] = { 日常, ...(末 !== undefined ? { 非日常末: 末 } : {}) };
+    if (日常 || 末 !== undefined) 人[id] = 一格(日常, Array.isArray(x?.时刻) ? x.时刻.filter((t) => Number.isFinite(t)) : [], 末);
   }
   const 次 = Array.isArray(v.次)
     ? (v.次 as (一次照记 | null)[]).filter((c): c is 一次照记 => typeof c?.行 === "string" && !!c.人 && typeof c.人 === "object")
     : [];
   return { 月: typeof v.月 === "string" ? v.月 : "", 人, 次 };
 }
-const 清日常 = (人: 照记表): 照记表 => Object.fromEntries(Object.entries(人).map(([id, x]) => [id, { ...x, 日常: 0 }]));
+const 清日常 = (人: 照记表): 照记表 => Object.fromEntries(Object.entries(人).map(([id, x]) => [id, 一格(0, [], x.非日常末)]));
 const 读行 = async (db: 设置库) => 认照记((await db.setting.findUnique({ where: { key: 照记key } }))?.value);
 async function 存(tx: 设置库, 要存: 存的): Promise<void> {
   const value = JSON.stringify({ ...要存, 次: 要存.次.slice(-留几次) });
@@ -95,9 +99,9 @@ export function 加照记(候选: readonly 候选人[], 表: 照记表): 候选�
 
 /**
  * 写照记：和分配记录同一个事务，分配退回照记也退回。上个月开始、这个月才写到的不冲掉这个月的条数。
- * 行id = 这次的分配记录，撤销时 退照记 按它认；换月以后上个月的那些次不留（跨月撤销不减）
+ * 行id = 这次的分配记录，撤销时 退照记 按它认；换月以后上个月的那些次不留（跨月撤销不减）。刻 = 日常照记记在哪一刻
  */
-export async function 写照记(tx: 设置库, 照记: 照记表, 月: string, 行id: string): Promise<void> {
+export async function 写照记(tx: 设置库, 照记: 照记表, 月: string, 行id: string, 刻: number = Date.now()): Promise<void> {
   if (!Object.keys(照记).length) return;
   const 存着 = await 读行(tx);
   const 过月了 = 存着.月 > 月;
@@ -109,7 +113,7 @@ export async function 写照记(tx: 设置库, 照记: 照记表, 月: string, �
     const 原末 = 旧?.非日常末;
     const 末 = Math.max(原末 ?? -Infinity, x.非日常末 ?? -Infinity);
     const 加 = 过月了 ? 0 : x.日常;
-    人[id] = { 日常: (旧?.日常 ?? 0) + 加, ...(末 > -Infinity ? { 非日常末: 末 } : {}) };
+    人[id] = 一格((旧?.日常 ?? 0) + 加, [...(旧?.时刻 ?? []), ...Array<number>(加).fill(刻)], 末 > -Infinity ? 末 : undefined);
     const 改了末 = 末 > -Infinity && 末 !== 原末;
     这次.人[id] = { 日常: 加, ...(改了末 ? { 末, ...(原末 !== undefined ? { 原末 } : {}) } : {}) };
   }
@@ -132,7 +136,8 @@ export async function 退照记(tx: 设置库, 行id: string, 月: string): Prom
     const 现 = 人[id];
     if (!现) continue;
     const 末 = x.末 !== undefined && 现.非日常末 === x.末 ? x.原末 : 现.非日常末;
-    人[id] = { 日常: Math.max(0, 现.日常 - x.日常), ...(末 !== undefined ? { 非日常末: 末 } : {}) };
+    // 时刻和条数一起退最后那几条
+    人[id] = 一格(Math.max(0, 现.日常 - x.日常), (现.时刻 ?? []).slice(0, Math.max(0, (现.时刻?.length ?? 0) - x.日常)), 末);
     if (x.末 === undefined) continue;
     // 后面又照记过的：那次的「原末」指着这次，改指更早的，接着撤也退得到头
     次 = 次.map((c) => {
@@ -149,5 +154,5 @@ export async function 清照记日常(tx: 设置库, userId: string): Promise<vo
   const 存着 = await 读行(tx);
   if (!存着.人[userId]?.日常) return;
   const 次 = 存着.次.map((c) => (c.人[userId] ? { ...c, 人: { ...c.人, [userId]: { ...c.人[userId], 日常: 0 } } } : c));
-  await 存(tx, { 月: 存着.月, 人: { ...存着.人, [userId]: { ...存着.人[userId], 日常: 0 } }, 次 });
+  await 存(tx, { 月: 存着.月, 人: { ...存着.人, [userId]: 一格(0, [], 存着.人[userId].非日常末) }, 次 });
 }

@@ -54,7 +54,7 @@ export function 按行数已分(候选: readonly 候选人[], 行们: readonly �
  * 只影响排序（挑接手人 / 前面几条 / 挑的理由），分配记录、本月分配情况那一列照旧是实数
  * 只补日常轮次（基数、他自己都不含非日常条数，补进 已分）；非日常轮次（夜间 / 休息日）按「最近一次非日常分到的时刻」（不限月份、跨月接着轮）轮流，不做起算补
  */
-export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<string, Date>, 行们: readonly 分配行[], 不参与: ReadonlySet<string>, 月初: Date, 照记: Readonly<Record<string, { 日常: number }>> = {}): 候选人[] {
+export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<string, Date>, 行们: readonly 分配行[], 不参与: ReadonlySet<string>, 月初: Date, 照记: Readonly<Record<string, { 时刻?: readonly number[] }>> = {}): 候选人[] {
   const 起点 = (c: 候选人): Date | null => {
     const 们 = [起算.get(c.userId), c.进池].filter((t): t is Date => !!t && t.getTime() >= 月初.getTime());
     return 们.length ? new Date(Math.max(...们.map((t) => t.getTime()))) : null;
@@ -68,7 +68,7 @@ export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<stri
     if (!t) return { ...c };
     const 别人 = 候选.filter((o) => o.userId !== c.userId && !不参与.has(o.userId) && (点.get(o.userId)?.getTime() ?? -Infinity) <= t.getTime());
     if (!别人.length) return { ...c };
-    const 基数 = Math.min(...别人.map((o) => 之前(o.userId, t) + (照记[o.userId]?.日常 ?? 0)));
+    const 基数 = Math.min(...别人.map((o) => 之前(o.userId, t) + (照记[o.userId]?.时刻?.filter((刻) => 刻 < t.getTime()).length ?? 0)));
     const 补 = Math.max(0, 基数 - 之前(c.userId, t));
     if (补 <= 0) return { ...c };
     return { ...c, 已分: c.已分 + 补, 起算: 基数, 补 };

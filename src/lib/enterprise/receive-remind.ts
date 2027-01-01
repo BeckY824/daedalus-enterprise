@@ -13,7 +13,7 @@ import { 北京日, 是工作日, 刷新公司自定日 } from "./cn-workday";
 import { 过了早间提醒时刻 } from "./morning-notice-time";
 import { 认一人, 本人接收key, 读本人接收表 } from "./receive-self";
 import { 认停表设置 } from "./stop-clock-version";
-import { 我的回收暂停 } from "./recycle-cap";
+import { 参与状态表 } from "./assign-eta";
 import { notify } from "./notify";
 
 export const 提醒水位key = "entReceiveOffRemindDay";
@@ -70,9 +70,11 @@ export async function 钟上接收关着提醒(现在: Date = new Date()): Promi
   const 表 = await 读本人接收表();
   const 关着 = Object.keys(表).filter((id) => !认一人(表[id]).接收 && 认提醒间隔(表[id]) > 0);
   const 人们 = await prisma.user.findMany({ where: { id: { in: 关着 }, active: true }, select: { id: true } });
+  // 手拨暂停 / 禁止、回收次数满的人打开了也分不到，不提醒
+  const 停着的 = await 参与状态表(现在);
   let 发了 = 0;
   for (const { id } of 人们) {
-    if ((await 不能当负责人(id)) || (await 我的回收暂停(id, 现在))) continue;
+    if (停着的[id] || (await 不能当负责人(id))) continue;
     const 停于 = await 关于哪天(id);
     const 上条 = await prisma.entNotice.findFirst({ where: { userId: id, dedupeKey: { startsWith: 键头 } }, orderBy: { dedupeKey: "desc" }, select: { dedupeKey: true } });
     const 上次 = 上条?.dedupeKey.slice(键头.length) ?? null;
