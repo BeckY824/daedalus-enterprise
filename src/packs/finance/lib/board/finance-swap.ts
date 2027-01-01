@@ -77,7 +77,7 @@ export async function 撤回后还合并条(paymentId: string): Promise<void> {
     const 有单条 = new Set((await 查通知("财务", prisma, { where: { dedupeKey: `pay-confirm:${paymentId}` }, select: { userId: true } })).map((x) => x.userId));
     const 收 = 指定人们("财务", org).filter((id) => !有单条.has(id) && 能办("财务", { id, role: "" }, org));
     const 看得到 = 收.length ? await 能看的财务(org, 收, r.projectId) : [];
-    if (看得到.length) await 改通知们("财务", prisma, { userId: { in: 看得到 }, dedupeKey: 积压键, readAt: { not: null } }, { readAt: null });
+    await 分段写(看得到, (段) => 改通知们("财务", prisma, { userId: { in: 段 }, dedupeKey: 积压键, readAt: { not: null } }, { readAt: null }));
   } catch (e) {
     console.warn("[撤回确认后恢复合并提醒] 没做成：", e);
   }

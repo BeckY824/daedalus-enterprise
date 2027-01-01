@@ -1,4 +1,5 @@
 /** 到账、结算、取消三类财务待办的消息（T-1237）：只发站内；收件 = 能办财务 + 看得到这单，动手的人自己不收。办没办由 notice-live 现读 */
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 存通知, 改通知们 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 } from "@/lib/pack-read";
 import type { 查库 } from "@/packs/finance/lib/board/cancel-pending";
@@ -27,7 +28,7 @@ export const 积压键 = "pay-backlog:";
 /** 平时会发提醒、还没确认的回款（条件同 到账待办）；凭证没开或没启用 = null。清积压和换人补发共用 */
 export async function 等确认回款条件() {
   const 打开 = await 启用时间();
-  return 凭证开着() && 打开 ? { confirmedAt: null, createdAt: { gte: 打开 }, project: { pooledAt: null } } : null;
+  return 凭证开着() && 打开 ? { confirmedAt: null, createdAt: { gte: 打开 }, project: 项目不在公海 } : null;
 }
 export const 等确认批款条件 = { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } };
 export async function 清积压(): Promise<void> {
