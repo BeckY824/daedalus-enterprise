@@ -145,3 +145,17 @@ describe("停教练时的沟通录音", () => {
     expect(交的编号()).toBe("r1");
   });
 });
+
+describe("停着时点了写的按钮：回停用的原话，不是「出错了」", () => {
+  it("发货、批量放行、老订单提成、教练台、打分、打法", async () => {
+    停("财务,教练");
+    const 财 = { ok: false, error: 停用话("财务") }, 教 = { ok: false, error: 停用话("教练") };
+    const 发 = await import("@/packs/finance/ui/projects/id/finance/shipment-actions");
+    expect(await 发.签收动作("p", "s")).toEqual(财);
+    expect(await 发.批量放行动作([{ id: "s1", version: "v" }])).toEqual([{ id: "s1", ...财 }]);
+    expect(await (await import("@/packs/finance/ui/invoicing/board/pending-judge-actions")).批量判项目提成待判定(["p"], "线下")).toEqual(财);
+    expect(await (await import("@/packs/coach/ui/settings/coach-desk-actions")).设教练台开关(true)).toEqual(教);
+    expect(await (await import("@/packs/coach/ui/settings/skill-score-actions")).设打分开关(true)).toEqual(教);
+    expect(await (await import("@/packs/coach/ui/playbook-actions")).送审打法("v")).toEqual(教);
+  });
+});
