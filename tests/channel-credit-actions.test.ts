@@ -81,11 +81,11 @@ describe("归属名单动作", () => {
     }
   });
 
-  it("看不见的客户：不给 id、客户名、项目名，归谁和哪天照给", async () => {
+  it("看不见的客户：不给 id、客户名、项目名、金额，归谁和哪天照给", async () => {
     开关.看不到客户 = true;
     const r = await 看(运营);
     expect(r.ok && r.行.length > 0).toBe(true);
-    if (r.ok) for (const x of r.行) expect([x.customerId, x.客户名, x.项目名]).toEqual([null, null, null]);
+    if (r.ok) for (const x of r.行) expect([x.customerId, x.客户名, x.项目名, x.金额]).toEqual([null, null, null, null]);
     if (r.ok) expect(r.行.find((x) => x.种类 === "渠道提成")!.给名).toBe("渠道运营甲");
   });
 
