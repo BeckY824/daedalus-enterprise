@@ -3,6 +3,7 @@
  * 在首次跟进超时这条链里不算有效沟通；别的钟和统计照现在算。开关关着一律当没有这些行。
  */
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "./tri-state-db";
 import { 规则开着 } from "./rules";
 import { 附件认法 } from "./tri-state-attach-type";
@@ -12,6 +13,28 @@ import { 项目不在公海 } from "@/lib/project/pool-cond";
 export const 补凭据分钟 = 5;
 
 export type 顺延行 = { id: string; followUpId: string; projectId: string; ownerId: string; callbackAt: Date; createdAt: Date; remindedAt: Date | null; saidAt: Date | null };
+
+type 库 = typeof prisma | Prisma.TransactionClient;
+
+/** 这几条沟通里哪些附了凭据：录音、通话记录、截图 */
+async function 有凭据的(fids: readonly string[], db: 库 = prisma): Promise<Set<string>> {
+  const 附件们 = await 分段查(fids, (段) => db.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, mime: true, tag: true } }));
+  const 录音们 = await 分段查(fids, (段) => db.entCoachRecording.findMany({ where: { followUpId: { in: 段 }, purpose: "沟通", deletedAt: null }, select: { followUpId: true } }));
+  return new Set([
+    ...附件们.filter((a) => ["录音通话", "图片"].includes(附件认法(a))).map((a) => a.followUpId),
+    ...录音们.map((r) => r.followUpId),
+  ].filter((id): id is string => !!id));
+}
+
+/**
+ * 顺延了的行里哪些算用掉一次（T-1815）：那次提醒发过了、有凭据、或还在补凭据的几分钟里。
+ * 附件没传上、过了那几分钟的不算，再勾还给
+ */
+export async function 算用掉的<T extends Pick<顺延行, "followUpId" | "createdAt" | "remindedAt">>(行们: readonly T[], 现在: Date, db: 库 = prisma): Promise<T[]> {
+  if (!行们.length) return [];
+  const 有凭据 = await 有凭据的(行们.map((r) => r.followUpId), db);
+  return 行们.filter((r) => r.remindedAt || 有凭据.has(r.followUpId) || 现在.getTime() - r.createdAt.getTime() <= 补凭据分钟 * 60_000);
+}
 
 /**
  * 这几个项目（按现负责人）现在算数的顺延：最新一条顺延了的、没结束、沟通没删、有凭据（或还在补凭据的几分钟里）、
@@ -27,17 +50,12 @@ export async function 有效顺延们(们: readonly { id: string; ownerId: strin
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   if (!行们.length) return 出;
   const fids = 行们.map((r) => r.followUpId);
-  const [在的, 附件们, 录音们, 接手们] = await Promise.all([
+  const [在的, 有凭据, 接手们] = await Promise.all([
     分段查(fids, (段) => prisma.followUp.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } })),
-    分段查(fids, (段) => prisma.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, mime: true, tag: true } })),
-    分段查(fids, (段) => prisma.entCoachRecording.findMany({ where: { followUpId: { in: 段 }, purpose: "沟通", deletedAt: null }, select: { followUpId: true } })),
+    有凭据的(fids),
     分段查([...new Set(行们.map((r) => r.projectId))], (段) => prisma.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, toOwnerId: true, at: true } })),
   ]);
   const 在 = new Set(在的.map((f) => f.id));
-  const 有凭据 = new Set([
-    ...附件们.filter((a) => ["录音通话", "图片"].includes(附件认法(a))).map((a) => a.followUpId),
-    ...录音们.map((r) => r.followUpId),
-  ]);
   for (const r of 行们) {
     if (出.has(r.projectId) || (!r.remindedAt && !在.has(r.followUpId))) continue;
     if (!r.remindedAt && !有凭据.has(r.followUpId) && 现在.getTime() - r.createdAt.getTime() > 补凭据分钟 * 60_000) continue;

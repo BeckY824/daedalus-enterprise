@@ -11,7 +11,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 规则开着 } from "./rules";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 顺延判断, 认顺延次数原文, 顺延次数key, type 没联系上须知 } from "./no-reach-core";
-import { 补凭据分钟 } from "./no-reach";
+import { 算用掉的, 补凭据分钟 } from "./no-reach";
 import { 接手时刻, 超时时限们, 负责人跟过的 } from "./reply-overdue";
 import { 请选接通话, type 沟通附件 } from "./tri-state-attach-type";
 
@@ -46,7 +46,8 @@ export async function 读没联系上(userId: string, projectId: string, 现在 
   if (!(await 规则开着("没联系上顺延"))) return null;
   const 收 = await 收回时刻或因为(userId, projectId, 现在);
   if (typeof 收 === "string") return null;
-  const 已用 = await prisma.entNoReach.count({ where: { projectId, ownerId: userId, deferred: true } });
+  const 行们 = await prisma.entNoReach.findMany({ where: { projectId, ownerId: userId, deferred: true }, select: { followUpId: true, createdAt: true, remindedAt: true } });
+  const 已用 = (await 算用掉的(行们, 现在)).length;
   const 上限 = 认顺延次数原文((await prisma.setting.findUnique({ where: { key: 顺延次数key } }))?.value);
   return { 上限, 已用, 到: 收.加?.toISOString() ?? null };
 }
@@ -75,11 +76,11 @@ export async function 备没联系上(x: 没联系上入参 & { userId: string; 
       let 顺延 = false, 约 = 收.原, 提醒于: Date | null = null;
       话 = 没凭据话;
       if (有凭据) {
-        const 行们 = await tx.entNoReach.findMany({ where: { projectId: x.projectId, ownerId: x.userId, deferred: true }, select: { id: true, callbackAt: true, createdAt: true, endedAt: true, remindedAt: true }, orderBy: { createdAt: "desc" } });
+        const 行们 = await tx.entNoReach.findMany({ where: { projectId: x.projectId, ownerId: x.userId, deferred: true }, select: { id: true, followUpId: true, callbackAt: true, createdAt: true, endedAt: true, remindedAt: true }, orderBy: { createdAt: "desc" } });
         // 连点两下、两个标签同时存（几分钟内）：算一次，次数和计时挪到后存的这条上
         const 同一次 = 行们.filter((r) => !r.endedAt && 现在.getTime() - r.createdAt.getTime() <= 补凭据分钟 * 60_000);
         const 上限 = 认顺延次数原文((await tx.setting.findUnique({ where: { key: 顺延次数key } }))?.value);
-        const 判 = 顺延判断(行们.length - 同一次.length, 上限);
+        const 判 = 顺延判断((await 算用掉的(行们, 现在, tx)).length - 同一次.length, 上限);
         顺延 = 判.顺延;
         给了 = 判.顺延;
         话 = 判.顺延 ? undefined : 判.话;
