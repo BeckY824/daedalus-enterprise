@@ -14,7 +14,7 @@ import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
 import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import { 直写功能键 } from "@/lib/agent/direct-write";
-import * as 提醒模块 from "@/lib/project/db";
+import * as 提醒模块 from "@/lib/biz-core/reclaim-day";
 开关.set(直写功能键, true);
 it("子进程", async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");

@@ -22,7 +22,7 @@ vi.mock("@/lib/auth", async (原) => ({
 import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
 import { 存态, 读卡片态, 初始态 } from "@/packs/feishu/lib/feishu-card-flow";
 import * as 选模块 from "@/packs/feishu/lib/feishu-project-pick";
-import * as 提醒模块 from "@/lib/project/db";
+import * as 提醒模块 from "@/lib/biz-core/reclaim-day";
 import * as 记号模块 from "@/packs/feishu/lib/feishu-write-mark";
 import { 带令, 新令, 写入记号, 记入站编号 } from "@/packs/feishu/lib/feishu-write-mark";
 import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";

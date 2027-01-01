@@ -25,7 +25,7 @@ import { 项目钮字 } from "@/packs/feishu/lib/feishu-card";
 import * as 选模块 from "@/packs/feishu/lib/feishu-project-pick";
 import * as 项目沟通模块 from "@/lib/biz-core/follow-needs-project";
 import { 判项目, 认点的项目, 项目选择有效毫秒, 请点项目话 } from "@/packs/feishu/lib/feishu-project-pick";
-import * as 提醒模块 from "@/lib/project/db";
+import * as 提醒模块 from "@/lib/biz-core/reclaim-day";
 import * as 记号模块 from "@/packs/feishu/lib/feishu-write-mark";
 import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
