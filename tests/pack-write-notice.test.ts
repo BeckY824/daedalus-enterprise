@@ -49,7 +49,9 @@ const 抹 = (行们: unknown[]) => 行们.map((x) => JSON.stringify(x).replace(/
 async function 现状() {
   const 通知 = await prisma.entNotice.findMany({ select: { userId: true, dedupeKey: true, kind: true, title: true, body: true, link: true, readAt: true, createdAt: true, feishuStatus: true, feishuError: true } });
   const 记录 = await prisma.auditLog.findMany({ where: { entity: "Project" }, select: { userId: true, userName: true, action: true, entityId: true, summary: true, detail: true } });
-  return { 通知: 抹(通知), 记录条数: 记录.length, 记录: 抹(记录) };
+  // 没传时刻的行由库按真实时钟填，每次跑都不同：只留注入时刻的值
+  const 注 = new Set(Array.from({ length: 12 }, (_, n) => 第(n).getTime()));
+  return { 通知: 抹(通知.map((x) => ({ ...x, createdAt: 注.has(x.createdAt.getTime()) ? x.createdAt : "库填" }))), 记录条数: 记录.length, 记录: 抹(记录) };
 }
 const 种变更和申请 = async () => {
   await prisma.entContractChange.create({ data: { id: "ch1", projectId: "p1", contractId: "k1", kind: "改金额", status: "待审", oldAmount: 100, newAmount: 120, newCurrency: "CNY", reason: "编造", byUserId: "s1" } });
