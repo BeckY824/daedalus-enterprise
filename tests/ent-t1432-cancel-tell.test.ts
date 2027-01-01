@@ -111,9 +111,18 @@ describe("取消后叫停发货", () => {
     expect(await prisma.entNotice.count({ where: { userId: { in: [生产.id, 发运.id] }, readAt: null, NOT: { dedupeKey: { startsWith: "ship-stop:" } } } })).toBe(0);
     expect((await 看全部(() => prisma.entShipment.findUniqueOrThrow({ where: { id: 单 } }))).status).toBe(status);
   });
-  it.each(["已发货", "已签收"])("%s 后取消：不发", async (status) => {
+  it("已发货后取消：发货的人和发运岗各收一条货在路上，生产不收（T-1880）", async () => {
     const 单 = await 到已放行();
-    await prisma.entShipment.update({ where: { id: 单 }, data: { status } });
+    await prisma.entShipment.update({ where: { id: 单 }, data: { status: "已发货", shippedById: 管.id, shippedAt: T0 } });
+    await 取消();
+    const 话 = "项目「编造订单甲」取消了，货已经发出、还在路上，请和项目负责人定要不要追回";
+    expect((await 停(发运)).map((x) => x.title)).toEqual([话]);
+    expect((await 停(管)).map((x) => x.title)).toEqual([话]);
+    expect(await 停(生产)).toEqual([]);
+  });
+  it.each([["已签收", false], ["已发货", true]])("%s（客户退回过 %s）后取消：不发", async (status, 退) => {
+    const 单 = await 到已放行();
+    await prisma.entShipment.update({ where: { id: 单 }, data: { status, returnedAt: 退 ? T0 : null } });
     await 取消();
     expect([...(await 停(生产)), ...(await 停(发运))]).toEqual([]);
   });
