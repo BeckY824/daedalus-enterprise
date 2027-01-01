@@ -27,7 +27,7 @@ import { 进公海后负责人, 进公海关待办, 进公海关客户待办, �
 import { 进公海清验证 } from "@/lib/project-core/lead-verify-guard";
 import { 在推项目条件 } from "@/lib/project-core/active";
 import { 系统 } from "@/lib/project-core/timeout";
-import { 有同事在推的客户 } from "./colleague-projects";
+import { 有同事在推的客户 } from "@/lib/colleague-projects";
 import { 记换负责人, 记客户放回人, type 换负责人种类 } from "@/lib/biz-core/owner-log-db";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 交接中的客户 } from "./handover-db";
