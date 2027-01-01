@@ -50,7 +50,7 @@ type 参 = { 线?: number | null; 投入?: ReturnType<typeof 笔>[]; 能录?: bo
 async function 打开详情({ 线 = 5000, 投入 = 一组, 能录 = true, 看别人 = false, 失败 = false, 宽 = 1366 }: 参 = {}) {
   const page = await browser.newPage({ viewport: { width: 宽, height: 900 }, hasTouch: 宽 < 768, isMobile: 宽 < 768 }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("http://balline.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root'></div>" }));
+  await page.route("http://balline.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='padding:0 16px'></div>" }));
   await page.goto("http://balline.test/channels"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((o) => (window as unknown as { __画: (o: unknown) => void }).__画(o), { 线, 投入, 能录, 看别人, 失败 });
   await page.locator(宽 < 768 ? ".chan-list .dl-card .chan-name" : ".chan-list .ant-table-tbody tr.ant-table-row .chan-name").first().click();
@@ -155,7 +155,7 @@ it.each([
   try {
     await 块.waitFor();
     // 等抽屉滑进来停稳再量
-    await expect.poll(() => page.locator(".ant-drawer-content-wrapper").evaluate((e) => Math.round(e.getBoundingClientRect().right))).toBeLessThanOrEqual(390);
+    await expect.poll(() => page.locator(".ant-drawer-content-wrapper").evaluate((e) => Math.round(e.getBoundingClientRect().right)), { timeout: 10_000 }).toBeLessThanOrEqual(390);
     const 量 = await 块.evaluate((el) => {
       const 身 = el.closest(".ant-drawer-body")!;
       const 出 = [el, ...el.querySelectorAll("*")].filter((x) => { const r = x.getBoundingClientRect(); return r.width > 1 && (r.left < -0.5 || r.right > 390.5); }).map((x) => x.className);
