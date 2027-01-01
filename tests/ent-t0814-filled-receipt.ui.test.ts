@@ -107,6 +107,20 @@ it("在项目页只退了几项：退了的、没退的都写；分两次退的�
   } finally { await page.close(); }
 });
 
+it("撤回没成以后在项目页退了几项：上一次的提示话不再留着", async () => {
+  const page = await 开(390, 回执);
+  try {
+    const 卡 = page.getByTestId("profile-filled-receipt");
+    await 卡.waitFor();
+    await page.evaluate(() => { Reflect.set(window, "__撤回", () => ({ ok: false, error: "这一次没撤成" })); });
+    await page.getByRole("button", { name: "撤回这几项" }).click();
+    await page.getByText("这一次没撤成").waitFor();
+    await page.evaluate(([n, 撤销]) => { window.dispatchEvent(new CustomEvent(n, { detail: { ...撤销, 全退: false, 退了: ["budgetLevel"], 没退: [] } })); }, ["ent-profile-undone", 回执.撤销!] as const);
+    await page.getByText("预算能力：已在项目页退回").waitFor();
+    expect(await 卡.innerText()).not.toContain("这一次没撤成");
+  } finally { await page.close(); }
+});
+
 it("推进了的：写明推到哪、去哪退，没有撤回钮", async () => {
   const page = await 开(390, { ...回执, 可撤: false, 撤销: undefined, 推进: "方案敲定" });
   try {
