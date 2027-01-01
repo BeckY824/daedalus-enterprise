@@ -1,5 +1,5 @@
 /**
- * 底层和公用动作（X³ 写库、存背调、建档后自动分配）用到的页面动作「加载即登记」给 lib/biz-core/page-acts.ts（T-1798），由 instrumentation-node 引入。
+ * 底层和公用动作（X³ 写库、存背调、建档后自动分配）和飞书包用到的页面动作「加载即登记」给 lib/biz-core/page-acts.ts（T-1798），由 instrumentation-node 引入。
  * 每个动作调用时才动态引它的模块取值：加载本文件不带进页面代码，用例里按模块路径 vi.mock 的照旧生效。
  */
 import { 登记页面动作 } from "@/lib/biz-core/page-acts";
@@ -12,6 +12,7 @@ const 客户页 = () => import("@/app/(app)/customers/[id]/actions");
 const 客户 = () => import("@/app/(app)/customers/actions");
 const 线索 = () => import("@/app/(app)/leads/assign-actions");
 const 删申 = () => import("@/app/(app)/delete-requests/actions");
+const 待办 = () => import("@/actions/task-actions");
 
 type 动作们 = {
   记项目进程Action: Awaited<ReturnType<typeof 过程>>["记项目进程Action"];
@@ -31,6 +32,8 @@ type 动作们 = {
   deletePlan: Awaited<ReturnType<typeof 客户页>>["deletePlan"];
   deleteCustomers: Awaited<ReturnType<typeof 客户>>["deleteCustomers"];
   申请删除: Awaited<ReturnType<typeof 删申>>["申请删除"];
+  savePlan: Awaited<ReturnType<typeof 客户页>>["savePlan"];
+  completePlan: Awaited<ReturnType<typeof 待办>>["completePlan"];
 };
 declare module "@/lib/biz-core/page-acts" {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- 空接口是为了让登记方用 declare module 合并类型
@@ -55,4 +58,6 @@ declare module "@/lib/biz-core/page-acts" {
   deletePlan: async (...a) => (await 客户页()).deletePlan(...a),
   deleteCustomers: async (...a) => (await 客户()).deleteCustomers(...a),
   申请删除: async (...a) => (await 删申()).申请删除(...a),
+  savePlan: async (...a) => (await 客户页()).savePlan(...a),
+  completePlan: async (...a) => (await 待办()).completePlan(...a),
 });
