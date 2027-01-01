@@ -140,7 +140,7 @@ describe("接收时限只许一处算", () => {
       "d.setHours(d.getHours() + N);",
       "if (Date." + "now() - 起 > 60 * 60_000) 收回();",
       "const 过了 = 现在.getTime() - 起.getTime() >= 接收分钟 * 60_000;",
-      "await db.$queryRaw`SELECT x WHERE t < now() - interval '30 minutes'`;",
+      "await db.$queryRaw`SELECT x WHERE t < now" + "() - interval '30 minutes'`;",
       "const 句 = `t + make_interval(mins => ${N})`;",
     ]) expect(命中行(句), 句).toHaveLength(1);
   });
@@ -158,7 +158,7 @@ describe("接收时限只许一处算", () => {
       "界.setHours(0, 5, 0, 0);",
       "const 过了 = 现在 - 点过 > 撤销分钟 * 60_000;",
       "const 长 = (a: number) => a > 60 * 60_000;",
-      "const 句 = `t > now() - interval '7 days'`;",
+      "const 句 = `t > now" + "() - interval '7 days'`;",
     ]) expect(命中行(句), 句).toEqual([]);
   });
 
