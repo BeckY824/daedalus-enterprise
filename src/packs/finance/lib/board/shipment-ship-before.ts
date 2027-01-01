@@ -3,6 +3,7 @@ import { 查操作, 记操作 } from "@/lib/pack-write/notice";
 import { 看全部 } from "@/lib/team-scope"; import { 事务里读 } from "@/lib/pack-read";
 import { 读备着的货, type 备着的 } from "@/packs/finance/lib/board/shipment-gate";
 import { 写项目货 } from "@/packs/finance/lib/board/shipment-write";
+import type { 签前 } from "@/packs/finance/lib/board/shipment-sign-before";
 import type { 包库型 } from "@/lib/pack-db";
 
 export type 项目货 = { logisticsStatus: string | null; trackingNo: string | null };
@@ -33,13 +34,19 @@ export const 货同 = (a: 项目货, b: 项目货) => a.logisticsStatus === b.lo
 
 /**
  * 这一批该还原成什么：它记下的「原」如果是另一批写的、而那一次发货已经不作数（撤回 / 取消了），顺着往回找。
- * 在发 = 现在还算数的发货（单号 → 发货时刻毫秒）
+ * 在发 = 现在还算数的发货（单号 → 发货时刻毫秒）；签们、在签同理：「原」是已经撤掉的签收写的，退到那次签收之前（T-1879）
  */
-export function 追原(这: 发前, 全: readonly 发前[], 在发: ReadonlyMap<string, number>): 项目货 {
+export function 追原(这: 发前, 全: readonly 发前[], 在发: ReadonlyMap<string, number>, 签们: readonly 签前[] = [], 在签: ReadonlyMap<string, number> = new Map()): 项目货 {
   let 原 = 这.原, 于 = 这.发于;
   for (;;) {
     const 前 = 全.filter((r) => r.发于 < 于 && 在发.get(r.单号) !== r.发于 && 货同(r.写, 原)).sort((a, b) => b.发于 - a.发于)[0];
-    if (!前) return 原;
+    if (!前) {
+      const 签 = 签们.filter((r) => r.签于 < 于 && r.写 === 原.logisticsStatus).sort((a, b) => b.签于 - a.签于);
+      if (!签.length || 签.some((r) => 在签.get(r.单号) === r.签于)) return 原;
+      原 = { ...原, logisticsStatus: 签[0].原 };
+      于 = 签[0].签于;
+      continue;
+    }
     原 = 前.原;
     于 = 前.发于;
   }

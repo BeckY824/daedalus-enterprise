@@ -57,6 +57,7 @@ async function 退物流(tx: 包库型<"财务">, projectId: string, 单号: str
   const 作数 = 全.filter((r) => (r.单号 === 单号 && r.签于 === 签于.getTime()) || 别批.some((x) => x.id === r.单号 && x.signedAt!.getTime() === r.签于));
   const 这 = 作数.find((r) => r.写 === 现);
   if (这) { await 写项目货(tx, projectId, { logisticsStatus: 这.原 }); return null; }
+  if (作数.some((r) => r.原 === 现)) return null; // 已经是签收前的样子（连着撤两批）
   if (作数.length) return 撤签话.物流改过;
   return 现 === (await 已签收物流状态(tx)).现名 ? 撤签话.没记 : null;
 }
@@ -76,6 +77,11 @@ export async function 撤销已签收(me: 发货操作人, shipmentId: string, �
 
   const { signedById, signedAt } = 单;
   const r = await 系统写(() => 看全部(() => prisma.$transaction(async (tx) => {
+    // 排队时项目可能刚结清、结束或换了人
+    const 新 = await 事务里读("财务", "项目", tx).project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, phase: true, result: true } });
+    if (!新 || !有权撤签(新, me, org)) return 拒(撤签话.谁能撤);
+    const 又挡 = 撤签挡(单, 新);
+    if (又挡) return 拒(又挡);
     const 改好 = await 改单(tx, { 动作: "撤签收", id: 单.id, me, 见: 单, 条件: { signedById, signedAt, returnedAt: null }, data: { signedById: null, signedAt: null } });
     if (!改好.ok) return 改好;
     const 话: string[] = [];

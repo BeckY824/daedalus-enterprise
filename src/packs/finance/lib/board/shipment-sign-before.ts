@@ -12,8 +12,11 @@ type 事务 = 包库型<"财务">;
 export async function 签收写物流(tx: 事务, me: { id: string; name: string }, projectId: string, 单号: string, 签于: Date, 写: string) {
   const { logisticsStatus: 原 } = await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: projectId }, select: { logisticsStatus: true } }));
   await 改项目("财务", tx, projectId, { logisticsStatus: 写 });
-  if (原 !== 写) await 记操作("财务", tx, { userId: me.id, userName: me.name, action: 记号, entity: "Project", entityId: projectId, summary: "记下点「已签收」之前的物流状态", detail: JSON.stringify({ 单号, 签于: 签于.getTime(), 原, 写 } satisfies 签前) });
+  if (原 !== 写) await 记签前(tx, me, projectId, { 单号, 签于: 签于.getTime(), 原, 写 });
 }
+
+export const 记签前 = (tx: 事务, me: { id: string; name: string }, projectId: string, x: 签前) =>
+  记操作("财务", tx, { userId: me.id, userName: me.name, action: 记号, entity: "Project", entityId: projectId, summary: "记下点「已签收」之前的物流状态", detail: JSON.stringify(x) });
 
 /** 新的在前 */
 export async function 签前们(tx: 事务, projectId: string): Promise<签前[]> {

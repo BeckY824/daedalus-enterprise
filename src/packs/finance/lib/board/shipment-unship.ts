@@ -15,6 +15,7 @@ import { 读备着的货, 记备着的货 } from "@/packs/finance/lib/board/ship
 import { 退回推进, 退完重算 } from "@/packs/finance/lib/board/shipment-push";
 import { 给负责人, 收件 } from "@/packs/finance/lib/board/shipment-notify";
 import { 发前们, 追原, 货同 } from "@/packs/finance/lib/board/shipment-ship-before";
+import { 签前们 } from "@/packs/finance/lib/board/shipment-sign-before";
 import { 重算发货应收在 } from "@/packs/finance/lib/board/ship-due";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 
@@ -67,14 +68,14 @@ export async function 撤销已发货(me: 发货操作人, shipmentId: string, �
       });
       if (!改好.ok) return 改好;
       const 话: string[] = [];
-      const 别批 = await 看全部(() => tx.entShipment.findMany({ where: { projectId: p.id, id: { not: 单.id }, shippedAt: { not: null } }, select: { id: true, shippedAt: true }, orderBy: { shippedAt: "asc" } }));
+      const 别批 = await 看全部(() => tx.entShipment.findMany({ where: { projectId: p.id, id: { not: 单.id }, shippedAt: { not: null } }, select: { id: true, shippedAt: true, signedAt: true }, orderBy: { shippedAt: "asc" } }));
       const 更晚 = !!shippedAt && 别批.some((x) => x.shippedAt! > shippedAt);
       const 全 = await 发前们(tx, p.id);
       const 这 = 全.find((x) => x.单号 === 单.id && x.发于 === shippedAt?.getTime());
       // 更晚发出的别批在：项目上的值说的是那一批，不动
       if (!更晚) {
         const 现 = await 看全部(() => 事务里读("财务", "项目", tx).project.findUniqueOrThrow({ where: { id: p.id }, select: { logisticsStatus: true, trackingNo: true } }));
-        if (这 && 货同(现, 这.写)) await 写项目货(tx, p.id, 追原(这, 全, new Map(别批.map((x) => [x.id, x.shippedAt!.getTime()]))));
+        if (这 && 货同(现, 这.写)) await 写项目货(tx, p.id, 追原(这, 全, new Map(别批.map((x) => [x.id, x.shippedAt!.getTime()])), await 签前们(tx, p.id), new Map(别批.flatMap((x) => (x.signedAt ? [[x.id, x.signedAt.getTime()] as const] : [])))));
         else 话.push(发货话.物流改过);
         if (这?.备着 && !(await 读备着的货(tx, p.id))) await 记备着的货(tx, me, p.id, 这.备着);
       }

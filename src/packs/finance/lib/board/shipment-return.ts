@@ -34,7 +34,7 @@ export async function 客户退回(me: 发货操作人, shipmentId: string, 原�
     const 赢 = await 写退回(tx, 单, 去掉 ? { returnedAt: null, returnedById: null, returnReason: null } : { returnedAt: 现在, returnedById: me.id, returnReason: 因 });
     if (!赢) return null;
     await 记日志(tx, me, p, 去掉 ? "去掉了客户退回" : `记了客户退回：${因}`);
-    return { 补签: !去掉 && (await 补记签收(tx, p.id)) };
+    return { 补签: !去掉 && (await 补记签收(tx, me, p.id)) };
   })));
   if (!r) return 拒(发货话.处理过);
   if (!去掉) await 告诉退回(me.id, 单, p, 因, 现在);
