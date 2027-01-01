@@ -14,7 +14,7 @@ describe("没登记", () => {
     vi.stubEnv("LLM_API_KEY", 账户.apiKey);
     vi.stubEnv("LLM_MODEL", "m");
     await expect(视图外部拦()).rejects.toThrow("没接上");
-    await expect(chatJSON("s", "u")).rejects.toThrow("没接上");
+    await expect(chatJSON("s")).rejects.toThrow("没接上");
     expect(抓).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
