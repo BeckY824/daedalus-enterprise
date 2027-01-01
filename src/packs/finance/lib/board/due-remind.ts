@@ -19,7 +19,7 @@ import { randomUUID } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, setSetting, 没有才存设置原文 } from "@/lib/settings";
 import { 项目不在公海 } from "@/lib/project-core/pool-cond";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -252,7 +252,7 @@ async function 发货条们(org: 组织, 今: string): Promise<提醒条[]> {
 /** 过期提醒从哪天起算：第一次扫到时记下，该提醒的日子在它之前的旧单不补。直接读库：走设置缓存会读到记之前的空值 */
 export const 发货过期起算键 = "enterprise.ship_late_since";
 async function 过期起算日(今: string): Promise<string> {
-  const 行 = await prisma.setting.upsert({ where: { key: 发货过期起算键 }, create: { key: 发货过期起算键, value: JSON.stringify(今) }, update: {} });
+  const 行 = await 没有才存设置原文(prisma, 发货过期起算键, JSON.stringify(今));
   return JSON.parse(行.value) as string;
 }
 const 起的工作日 = (日: string): string => (是工作日(日) ? 日 : 起的工作日(下一天(日)));

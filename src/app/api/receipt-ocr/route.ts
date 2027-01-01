@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { 读项目 } from "@/lib/pack-read";
 import { 建限次 } from "@/lib/card-scan/server/auth";
 import { 取识别池 } from "@/lib/card-scan/server/pool";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
@@ -35,7 +36,7 @@ async function 认人() {
 }
 
 async function 能用(me: 谁 & { id: string; role: string }, projectId: string): Promise<boolean> {
-  const p = await prisma.project.findUnique({ where: { id: projectId }, include: { members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } });
+  const p = await 读项目("财务").project.findUnique({ where: { id: projectId }, include: { members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } });
   if (!p) return false;
   const org = await 权限组织();
   if (!能传回款凭证(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return false;

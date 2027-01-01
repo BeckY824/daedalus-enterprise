@@ -48,6 +48,17 @@ export function 取一批(包: 包名, db: 批库, id: string) {
   return db.entImportBatch.findUniqueOrThrow({ where: { id } });
 }
 
+export function 数批(包: 包名, db: 批库, where: Prisma.EntImportBatchWhereInput) {
+  准用(包);
+  return db.entImportBatch.count({ where });
+}
+
+/** 按批归一下：哪几批里有对得上条件的导入行 */
+export function 按批归导入行(包: 包名, db: 行库, where: Prisma.EntImportRowWhereInput) {
+  准用(包);
+  return db.entImportRow.groupBy({ by: ["batchId"], where });
+}
+
 export function 记导入行(包: 包名, db: 行库, data: Prisma.EntImportRowUncheckedCreateInput) {
   准用(包);
   return db.entImportRow.create({ data });

@@ -2,6 +2,7 @@
  * 提成公式（T-0699）接到真实项目上：读公式、取各项的值、算一次、给提成卡备数。只在服务端用；算法在 commission-formula.ts，保存在 commission-formula-db.ts。
  * 固定（算固定）、提成卡预估、没固定的原因、核对表预演、保存前试算都走 按公式算，不各取一份数
  */
+import { 读设置原文 } from "@/lib/settings";
 import { 默认币种 } from "@/lib/currency"; import { 事务里读 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import type { 谁 } from "@/lib/enterprise/permissions";
@@ -28,10 +29,10 @@ export type 公式库 = Pick<包库型<"财务">, "setting" | "project" | "entCu
 
 /** 存的是一个对象才往上加；没存过 = 空对象；坏 JSON、不是对象 = null（不敢整份盖掉） */
 export async function 读对象(db: 设置库, key: string): Promise<Record<string, unknown> | null> {
-  const r = await db.setting.findUnique({ where: { key } });
-  if (!r) return {};
+  const r = await 读设置原文(key, db);
+  if (r === null) return {};
   try {
-    const v: unknown = JSON.parse(r.value);
+    const v: unknown = JSON.parse(r);
     return v == null ? {} : typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
   } catch { return null; }
 }

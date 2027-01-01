@@ -4,7 +4,7 @@
  */
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 查完再写 } from "@/lib/check-then-write"; import { 事务里读 } from "@/lib/pack-read";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, 存设置原文 } from "@/lib/settings";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 看全部, 比例写, 结算写 } from "@/lib/team-scope";
 import { 按人提成比例键, 提成公式键, 结算口径们, 规整按人提成比例, type 结算口径 } from "@/packs/finance/lib/commission";
@@ -69,7 +69,7 @@ export async function 存提成公式(me: 谁, input: unknown, 现在: Date = ne
       改了.push({ userId, 前, 后: { 口径: "公式", 公式: { 版本: 同 ? 库版本! : (库版本 ?? 0) + 1, ...新 } } });
     }
     if (!改了.length) return { ok: true, 变了: false, 改了, 补固定: [] };
-    const 存 = async (key: string, v: unknown) => { const value = JSON.stringify(v); await tx.setting.upsert({ where: { key }, update: { value }, create: { key, value } }); };
+    const 存 = async (key: string, v: unknown) => { const value = JSON.stringify(v); await 存设置原文(tx, key, value); };
     await 存(提成公式键, { ...公式们, ...Object.fromEntries(改了.map((x) => [x.userId, x.后.公式])) });
     await 存(按人提成比例键, 写回按人设置(比例们, 改了.map((x) => ({ userId: x.userId, 后: { ...按人[x.userId], 口径: "公式" as const } }))));
     for (const x of 改了) {

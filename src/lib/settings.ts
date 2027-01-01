@@ -154,11 +154,15 @@ export async function 读设置原文(key: string, db: { setting: Pick<PrismaCli
   return (await db.setting.findUnique({ where: { key } }))?.value ?? null;
 }
 
-/* 下面三个在传进来的库（事务里传 tx）上写原文：不清缓存，事务提交后调用处自己调 invalidateSettingsCache */
+/* 下面几个在传进来的库（事务里传 tx）上写原文：不清缓存，事务提交后调用处自己调 invalidateSettingsCache */
 type 设置库 = { setting: PrismaClient["setting"] };
 /** 没有就建、有就盖 */
 export function 存设置原文(db: 设置库, key: string, value: string) {
   return db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
+}
+/** 没有才建、有就原样留着；回库里现在那一行 */
+export function 没有才存设置原文(db: 设置库, key: string, value: string) {
+  return db.setting.upsert({ where: { key }, update: {}, create: { key, value } });
 }
 /** 只改已有的，没有就抛错 */
 export function 改设置原文(db: 设置库, key: string, value: string) {
