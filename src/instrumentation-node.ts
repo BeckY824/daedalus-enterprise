@@ -11,6 +11,8 @@
  * 多进程部署（11-16）：上面的钟和老数据活只在 CRM_JOBS 开着、并且占到「jobs」跨进程锁的那个进程跑（lib/jobs.ts）；样式落盘和慢请求日志每个进程都开。
  */
 export async function register() {
+  // 登录认人要问的两个判断「加载即登记」给 lib/auth-hooks（T-1921）：放最前、不接错——没接上谁都登录不了，启动就该报出来
+  await import("./flows-boot/auth-hooks");
   // antd 样式外链落盘（11-15，lib/antd-css-disk.ts）：哪个版本都装，重启 / 部署后旧页面引用的样式照样取得到
   (await import("./lib/antd-css-disk")).装样式落盘();
   // X³ 写库用的页面动作「加载即登记」给 lib/agent/page-acts（T-1798）：不看企业版开关；本身不加载页面代码，用到时才引
