@@ -159,3 +159,19 @@ describe("传文件的几处", () => {
     expect(r.进).toContain(`—— ${年}-09-11 ——`);
   });
 });
+
+describe("粘贴的聊天没写日期（T-1899）", () => {
+  const 没日期 = "Tom 14:03\n样品几时寄过来，我们这边生产线等着用，麻烦给个准话\nMe 14:04\n下周寄，寄出后把单号发给你，收到了再约时间聊一下参数和价格";
+  const 有日期 = `25/11/${年}, 14:03 - Tom: 样品几时寄\n25/11/${年}, 14:04 - Me: 下周寄`;
+  const 卡 = { text: "好的", proposals: [{ id: "k1", kind: "add_followup", customerId: "c1" }] };
+  it("一个日期都没有：提示按今天记", async () => {
+    台.回 = 卡;
+    expect((await 发(undefined, { question: 没日期 })).话).toContain("聊天没写日期，按今天记，请核对");
+  });
+  it("聊天里有日期、或没出记沟通卡：不提示", async () => {
+    台.回 = 卡;
+    expect((await 发(undefined, { question: 有日期 })).话).not.toContain("聊天没写日期");
+    台.回 = { text: "好的", proposals: [] };
+    expect((await 发(undefined, { question: 没日期 })).话).not.toContain("聊天没写日期");
+  });
+});

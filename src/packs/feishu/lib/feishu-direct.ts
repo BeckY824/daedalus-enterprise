@@ -51,7 +51,7 @@ import {
   type 飞书接口,
   type 识图函数,
 } from "@/packs/feishu/lib/feishu-extract";
-import { 围住聊天 } from "@/lib/wechat-zip"; import { 留最近 } from "@/lib/chat-export"; import { 围住文件, 文件字数上限 } from "@/lib/ask-files"; import { 按收到日换算 } from "@/lib/enterprise/feishu-paste-day"; import { 计划换算说明 } from "@/lib/enterprise/feishu-summary-date"; import { 按旧聊天拟, 记过期 } from "@/lib/agent/past-day"; import { 过去也拟, 能记数, 过期句, 接过期句 } from "@/packs/feishu/lib/feishu-todo-past"; import { 聊天记法, 约了就拟, 聊天下次 } from "@/packs/feishu/lib/feishu-card-prompt";
+import { 围住聊天 } from "@/lib/wechat-zip"; import { 留最近 } from "@/lib/chat-export"; import { 围住文件, 文件字数上限 } from "@/lib/ask-files"; import { 按收到日换算 } from "@/lib/enterprise/feishu-paste-day"; import { 计划换算说明 } from "@/lib/enterprise/feishu-summary-date"; import { 按旧聊天拟, 记过期 } from "@/lib/agent/past-day"; import { 过去也拟, 过期的, 能记数, 过期句, 接过期句 } from "@/packs/feishu/lib/feishu-todo-past"; import { 聊天记法, 约了就拟, 聊天下次 } from "@/packs/feishu/lib/feishu-card-prompt";
 import type { ApplyResult } from "@/lib/agent/apply-result";
 import { 判项目 } from "@/packs/feishu/lib/feishu-project-pick";
 import { 写入记号, 按编号认, 令条件, 带令, 新令 } from "@/packs/feishu/lib/feishu-write-mark";
@@ -141,8 +141,8 @@ export async function 默认出卡(问: {
       ),
     ),
   );
-  const r = await (问.围 && !问.转发 ? 按旧聊天拟(跑) : 问.围 || 问.资料 ? 跑() : 记过期(跑));
-  return { 卡们: 问.围 && !问.转发 ? r.proposals.filter((c) => c.kind !== "add_plan" || c.plannedAt) : r.proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}) };
+  const r = await (问.围 && !问.转发 ? 按旧聊天拟(() => 记过期(跑)) : 问.资料 ? 跑() : 记过期(跑)); // 转发的补拟也记过期日（T-1899）：卡上照实说不会记
+  return { 卡们: 问.围 && !问.转发 ? r.proposals.filter((c) => c.kind !== "add_plan" || c.plannedAt || 过期的(c)) : r.proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}) };
 }
 
 /** 存草稿会整个替换 draftJson，行上记的「成员id」（认出发送人时记的）要带着走 */

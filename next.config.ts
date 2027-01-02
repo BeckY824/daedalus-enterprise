@@ -67,7 +67,14 @@ export const nextConfig: NextConfig = {
     tsconfig 也换成一个 extends 主配置的，免得 next dev 往 tsconfig.json 的 include 里加那个目录。不设就是默认
   */
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  typescript: process.env.NEXT_TSCONFIG_PATH ? { tsconfigPath: process.env.NEXT_TSCONFIG_PATH } : undefined,
+  /*
+    CRM_PERF_SKIP_TYPECHECK=1：打包时不查类型。只给 ci.yml 里两个「速度闸门重测」那一步用（只比快慢，同一个头的类型由 lint 和第一台的打包查），
+    别的地方不许设（tests/ci-workflow-shards.test.ts）
+  */
+  typescript:
+    process.env.NEXT_TSCONFIG_PATH || process.env.CRM_PERF_SKIP_TYPECHECK === "1"
+      ? { tsconfigPath: process.env.NEXT_TSCONFIG_PATH || undefined, ignoreBuildErrors: process.env.CRM_PERF_SKIP_TYPECHECK === "1" }
+      : undefined,
 
   assetPrefix: 静态资源前缀,
 

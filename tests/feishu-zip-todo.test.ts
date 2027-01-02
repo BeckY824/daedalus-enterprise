@@ -11,6 +11,7 @@ vi.mock("@/lib/biz-core/visibility", async (原) => ({ ...(await 原<object>()),
 
 import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { 去过期日子, 按旧聊天拟 } from "@/lib/agent/past-day";
+import { 过期句 } from "@/packs/feishu/lib/feishu-todo-past";
 
 const 我 = { id: "u1", name: "我" } as never;
 const 指令 = (q: string) => q.slice(0, q.indexOf("<聊天记录>"));
@@ -60,6 +61,16 @@ describe("压缩包旧聊天：过去的日子不加年", () => {
   });
 });
 
+describe("压缩包里过了日子的约定（T-1899）", () => {
+  it("卡不静默丢掉：记着原日子，回执说这条不会记", async () => {
+    模型出 = () => [去过期日子({ kind: "add_plan", plannedAt: "1999-01-05" }, dayjs("1999-12-29")).卡];
+    const { 卡们 } = await 默认出卡({ 文: "示例甲：1月5日给样品", 我, 围: true });
+    模型出 = () => [];
+    expect(卡们).toEqual([{ kind: "add_plan", plannedAt: "", 过期日: "1999-01-05" }]);
+    expect(过期句(卡们, false)).toContain("这条不会记");
+  });
+});
+
 describe("前些天的聊天：相对日期按说话那天算", () => {
   const 问 = async (文: string, 客户?: { id: string; 名: string }) => {
     见.length = 0;
@@ -72,7 +83,7 @@ describe("前些天的聊天：相对日期按说话那天算", () => {
     for (const 客户 of [undefined, { id: "c9", 名: "示例客户" }]) {
       const q = await 问("—— 1999-12-15 ——\n10:00 示例甲：下周三前要报价", 客户);
       expect(那行(q, "1999-12-15")).toContain("下周三=1999-12-22");
-      expect(指令(q)).toMatch(/按说话那天的换算表[\s\S]*早于今天[^\n]*不拟/);
+      expect(指令(q)).toMatch(/按说话那天的换算表[\s\S]*早于今天[^\n]*不记下次计划[^\n]*仍照原日子调用 propose_plan/);
       expect(指令(q)).not.toContain("照「日期对照」推）");
     }
   });
@@ -101,7 +112,7 @@ describe("旧聊天里约的日子过去了：不拟没日期的待办", () => {
     const 跟进 = { kind: "add_followup" };
     模型出 = () => [...[卡(-3), 卡(3), 没说哪天].map((c) => 去过期日子(c, 今).卡), 跟进];
     try {
-      expect((await 默认出卡({ 文: "示例甲：好", 我, 围: true })).卡们).toEqual([卡(3), 跟进]);
+      expect((await 默认出卡({ 文: "示例甲：好", 我, 围: true })).卡们).toEqual([{ kind: "add_plan", plannedAt: "", 过期日: 卡(-3).plannedAt }, 卡(3), 跟进]); // T-1899：过期的约定留着给卡说一声
       模型出 = () => [没说哪天];
       expect((await 默认出卡({ 文: "示例甲：好", 我 })).卡们).toEqual([没说哪天]);
       expect((await 默认出卡({ 文: "示例甲：好", 我, 围: true, 转发: true })).卡们).toEqual([没说哪天]);

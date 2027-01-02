@@ -11,7 +11,7 @@ import { useFormDraft, useHeldFiles } from "@/components/FormDraft";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import ModelPicker from "@/components/ModelPicker";
-import { 读一个, 并进, type 附件 } from "@/components/AskFiles";
+import { 读一个, 并进, useAskFiles } from "@/components/AskFiles";
 import { 截图名, 是图片文件 } from "@/lib/card-scan/ask-image";
 import { LoadingOutlined } from "@/components/icons";
 import { useSystemReducedMotion } from "@/lib/reduced-motion";
@@ -198,7 +198,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   const router = useRouter();
   const 地址栏 = useSearchParams();
   /** 这一问要带的文件。发出去就清空——它属于那一问，不属于这个输入框 */
-  const [files, setFiles] = useState<附件[]>([]);
+  const [files, setFiles] = useAskFiles(scope);
   useHeldFiles(files.length);
   const 能导入 = useCanImport(), 粘 = usePaste(能导入);
   const 调 = useResearchMode(runningKey);

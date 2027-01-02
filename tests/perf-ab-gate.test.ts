@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 比前后, 该复判 } from "../scripts/perf/ab-gate.mjs";
+import { 比前后, 该复判, 判, 写报告 } from "../scripts/perf/ab-gate.mjs";
 
 /* 速度闸门复判：同一台机器上改前改后轮流压，比前后。数字全是编的。 */
 const 页 = (p: Record<string, number>, 几成: number) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { p95: v, p50: v * 几成 }]));
@@ -70,5 +70,62 @@ describe("同机比前后（scripts/perf/ab-gate.mjs）", () => {
     expect(该复判({ ...次(快), firstJs: { 首页: { pass: false } } })).toBe(false);
     expect(该复判(次(快, 2))).toBe(false);
     expect(该复判(null)).toBe(false);
+  });
+
+  describe("批末比漂移：只有 30 人那项红，两版再各压一遍", () => {
+    // 单人不变，30 人整体是改前的几倍
+    const 一遍 = (几倍: number, 单 = 1) => ({ 头: Array.from({ length: 3 }, () => 次(乘(快, 几倍), 0, 乘(快, 单))), 基: 三(快) });
+    const 依次 = (...组: (ReturnType<typeof 一遍> | Error)[]) => {
+      let 压了 = 0;
+      return { 压: async () => { const x = 组[压了++]; if (x instanceof Error) throw x; return x; }, 几遍: () => 压了 };
+    };
+    const 判漂移 = async (...组: Parameters<typeof 依次>) => { const s = 依次(...组); const r = await 判(s.压, 300, true); return { r, 几遍: s.几遍() }; };
+
+    it("一次 1.136 倍、一次 0.991 倍：判过，报告里两遍的数都在", async () => {
+      const { r, 几遍 } = await 判漂移(一遍(1.136), 一遍(0.991));
+      expect(几遍).toBe(2);
+      expect(r.红).toBe(false);
+      const md = 写报告(r, { mode: "A", 线: 300, 次: 3, 漂移: true });
+      expect(md).toContain("比前后：过");
+      expect(md).toContain("30 人 1.136 倍");
+      expect(md).toContain("30 人 0.991 倍");
+    });
+    it("两次都 1.14 倍：判红", async () => {
+      const { r, 几遍 } = await 判漂移(一遍(1.14), 一遍(1.14));
+      expect(几遍).toBe(2);
+      expect(r.红).toBe(true);
+      expect(r.原因.join()).toContain("30 人 p50");
+    });
+    it("单人慢 10%：一次就红，不重压（30 人也红时一样）", async () => {
+      for (const 组 of [一遍(1, 1.1), 一遍(1.14, 1.1)]) {
+        const { r, 几遍 } = await 判漂移(组);
+        expect(几遍).toBe(1);
+        expect(r.红).toBe(true);
+      }
+    });
+    it("某页单人打开也慢了：一次就红", async () => {
+      const 组 = 一遍(1);
+      组.头 = Array.from({ length: 3 }, () => 次({ ...快, 列表: 快.列表 * 1.3 }));
+      expect((await 判漂移(组)).几遍).toBe(1);
+    });
+    it("重压那遍没压成：没结论，不当过", async () => {
+      const { r } = await 判漂移(一遍(1.14), new Error("机器出错"));
+      expect(r.红).toBe(true);
+      expect(r.原因.join()).toContain("没有结论");
+    });
+    it("重压那遍有请求出错：红", async () => {
+      const 错 = 一遍(1);
+      错.头[0] = 次(快, 1);
+      expect((await 判漂移(一遍(1.14), 错)).r.红).toBe(true);
+    });
+    it("第一遍就过、第一遍改后出错、不是比漂移：都只压一遍", async () => {
+      expect((await 判漂移(一遍(1))).几遍).toBe(1);
+      const 错 = 一遍(1.14);
+      错.头[0] = 次(快, 1);
+      expect((await 判漂移(错)).几遍).toBe(1);
+      const s = 依次(一遍(1.6));
+      expect((await 判(s.压, 300)).红).toBe(true);
+      expect(s.几遍()).toBe(1);
+    });
   });
 });

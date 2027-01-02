@@ -100,6 +100,24 @@ describe("ci.yml 分片守卫", () => {
     expect(重测).toContain(`ab-gate.mjs --base /tmp/base --mode ${档}`);
     expect(重测).not.toMatch(/\|\| rc=|exit 0/); // 不吞退出码
   });
+  it("打包不查类型只在两个「速度闸门重测」那一步：主打包、正式打包、批末比漂移照查", () => {
+    const 名 = "CRM_PERF_SKIP_TYPECHECK";
+    const 带的 = Object.entries(wf.jobs).flatMap(([j, job]) => (job.steps ?? []).filter((x: { env?: Record<string, string> }) => x.env?.[名] !== undefined).map((x: { name: string }) => `${j}｜${x.name}`));
+    expect(带的).toEqual(["perf-retry｜A：同机比前后（重测）", "perf-b-retry｜B：同机比前后（重测）"]);
+    expect(原文.match(new RegExp(名, "g"))).toHaveLength(2); // job 级、工作流级的 env 也没有
+    const 别处 = execFileSync("git", ["grep", "-l", 名], { cwd: ROOT, encoding: "utf8" }).trim().split("\n").sort();
+    expect(别处).toEqual([".github/workflows/ci.yml", "next.config.ts", "tests/ci-workflow-shards.test.ts"]);
+  });
+
+  it.each([[undefined, undefined], ["", undefined], ["1", true]])("next.config：CRM_PERF_SKIP_TYPECHECK=%j 时打包跳过类型检查 = %s", async (值, 跳) => {
+    vi.stubEnv("CRM_PERF_SKIP_TYPECHECK", 值);
+    vi.stubEnv("NEXT_TSCONFIG_PATH", undefined);
+    vi.resetModules();
+    const { nextConfig } = await import("../next.config");
+    vi.unstubAllEnvs();
+    expect(nextConfig.typescript?.ignoreBuildErrors).toBe(跳);
+  }, 60_000); // 头一次引 next.config 会顺手打识别运行库
+
   it("改过的测试拨快 40 天、月末伦敦 18 点（北京已是下月）、当天北京 23 点各跑一遍，分几份和取几份对得上", () => {
     expect(wf.jobs.clock.strategy.matrix.days).toEqual([40, "月末", 0]);
     const 份 = wf.jobs.clock.strategy.matrix.part.length;

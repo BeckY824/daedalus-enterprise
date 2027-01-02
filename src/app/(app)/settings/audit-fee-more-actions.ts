@@ -9,6 +9,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 能进设置 } from "@/lib/biz-core/permissions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 项目口 } from "@/packs/project-steps";
+import { 日志认名字 } from "@/lib/biz-core/audit-names";
 
 export type 更早费用日志结果 =
   | { ok: true; 行们: { id: string; at: string; userName: string; action: string; entity: string; summary: string; detail: string | null }[]; 更早: { at: string; id: string } | null }
@@ -29,7 +30,7 @@ export async function 加载更早费用日志Action(截止at: string, 截止id:
   const 末 = r.行们[r.行们.length - 1];
   return {
     ok: true,
-    行们: (await 项目口.遮日志底价(me, org, r.行们)).map((l) => ({ id: l.id, at: l.at.toISOString(), userName: l.userName, action: l.action, entity: l.entity, summary: l.summary, detail: l.detail })),
+    行们: (await 日志认名字(await 项目口.遮日志底价(me, org, r.行们))).map((l) => ({ id: l.id, at: l.at.toISOString(), userName: l.userName, action: l.action, entity: l.entity, summary: l.summary, detail: l.detail })),
     更早: r.到上限 && r.扫到 ? { at: r.扫到.at.toISOString(), id: r.扫到.id } : 末 && r.行们.length >= 每批条数 ? { at: 末.at.toISOString(), id: 末.id } : null,
   };
 }

@@ -15,6 +15,7 @@ import { 清AI卡上次结果 } from "@/lib/ai-card-memory";
  */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { 清列表记忆 } from "./list-return";
+import { 清附件 } from "./composer-files";
 
 const listeners = new Set<() => void>();
 /** 按 key 缓存上一次解析的结果：getSnapshot 每次都要返回同一个引用，否则会无限重渲 */
@@ -72,6 +73,7 @@ export function 删(处: 存处, key: string) {
 
 /** 退出时清掉会话里记的列表筛选（内存兜底和解析缓存；sessionStorage 那边由 lib/list-return.ts 清列表记忆 按前缀清） */
 export function 清会话偏好() {
+  清附件(); // AI 输入框里选好没发的附件（T-1789）
   清AI卡上次结果(); // 复盘卡 / 速览的「上次结果」同属会话里记的东西：退出、换人时一起清（1213A 审后修）
   for (const k of [...memory.keys()]) if (k.startsWith("session:") || k.startsWith("page:")) memory.delete(k);
   for (const k of [...cache.keys()]) if (k.startsWith("session:")) cache.delete(k);

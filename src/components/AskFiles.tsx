@@ -1,32 +1,12 @@
 "use client";
 
-import { useImperativeHandle, useRef, useState } from "react";
+import { useCallback, useImperativeHandle, useRef, useState, useSyncExternalStore } from "react";
+import { useMe } from "@/lib/me-client";
+import { 订附件, 读附件, 附件代, 写附件, type 附件 } from "@/lib/composer-files";
 import { PaperClipOutlined, CloseOutlined, LoadingOutlined } from "@/components/icons";
 import { 图片后缀, 图片类型, 是图片文件, 认图成文本 } from "@/lib/card-scan/ask-image";
 
-/**
- * 问一句的时候带上一个文件。
- *
- * **文件不离开这台机器，除了被发给你选的那个模型。** 在浏览器里读成文本，
- * 跟着这一问发出去，不落库、不写磁盘、不进操作日志——所以「我的数据在我自己机器上」
- * 这句话在带文件提问时仍然成立。关掉这一问，内容就没了。
- *
- * 收**文本**：txt / md / csv / tsv / json / log。Excel 和 PDF 不收——
- * 它们要在客户端拖一个解析库进来，而解析出来的东西未必是人以为的那份
- * （合并单元格、多工作表、扫描件），不如让人自己另存成 csv，至少他知道发出去的是什么。
- *
- * 也收**图**（png / jpg / webp / bmp，2026-11-17 员工反馈「附件不支持截图」）：模型只收文字，
- * 所以图先过名片识别那套 OCR（lib/card-scan/ask-image.ts），认出的字当这份附件的文本。图只在识别时传到自己的服务器，服务器认完就丢；
- * 原件留在这台电脑的内存里（附件.原件），这一问建新线索时人可以勾选存成附件（11-18）
- */
-export type 附件 = {
-  name: string; text: string; size: number; 图?: boolean;
-  /**
-   * 图的原件（11-18 员工反馈「录入的时候添加不了截图」）：只在这台电脑的内存里，不发给模型、不进对话记录。
-   * 这一问出了新线索卡、人在卡上勾了「存成这条线索的附件」，确认时才传成新线索首条沟通的附件（lib/card-scan/originals.ts 对话截图）
-   */
-  原件?: File;
-};
+export type { 附件 };
 
 /** 单个文件的文本上限。再大就不是「带一份名单问一句」，而是拿模型当数据库用 */
 const 单文件上限 = 100 * 1024;
@@ -62,13 +42,19 @@ export function 不重名(名: string, files: 附件[]): string {
 /** 并进已带的那几个里（同名的换掉，不叠加：重选一次多半是因为选错了） */
 export const 并进 = (files: 附件[], a: 附件): 附件[] => [...files.filter((x) => x.name !== a.name), a];
 
-/**
- * 把一个文件读成附件、并进已带的那几个里。
- * 回形针选文件、拖进输入框（首页 home.ask）、框里粘截图走的是这同一个，后缀、大小的规矩只写一份
- */
-export async function 读成附件(f: File, files: 附件[], 设: { 进?: (话: string) => void; 名?: string } = {}): Promise<{ files: 附件[]; 提示?: string } | { 错: string }> {
-  const r = await 读一个(f, 设);
-  return "错" in r ? r : { files: 并进(files, r.附件), ...(r.提示 ? { 提示: r.提示 } : {}) };
+/** 换成另一个名字：认图留下的原件跟着改名 */
+const 改名 = (a: 附件, name: string): 附件 => (name === a.name ? a : { ...a, name, ...(a.原件 ? { 原件: new File([a.原件], name, { type: a.原件.type }) } : {}) });
+
+/** 改附件一律按写入那一刻手上的清单算，不拿旧清单整份盖回去 */
+export type 改附件 = (改: (现: 附件[]) => 附件[]) => void;
+
+/** 输入框手上那几份附件：存在 lib/composer-files 的内存里，输入框重挂（拖宽拖窄）不丢 */
+export function useAskFiles(屏: string) {
+  const 人 = useMe()?.id ?? "";
+  const files = useSyncExternalStore(订附件, () => 读附件(人, 屏), () => 读附件("", ""));
+  const 代 = useSyncExternalStore(订附件, () => 附件代(屏), () => 0);
+  const setFiles = useCallback((新: 附件[] | ((现: 附件[]) => 附件[])) => 写附件(人, 屏, 代, 新), [人, 屏, 代]);
+  return [files, setFiles] as const;
 }
 
 export default function AskFiles({
@@ -81,7 +67,7 @@ export default function AskFiles({
   只收图 = false,
 }: {
   files: 附件[];
-  onChange: (f: 附件[]) => void;
+  onChange: 改附件;
   disabled?: boolean;
   /** 键上带的字（企业版项目模式首页叫「附件」，和背调、查重并排）；不给 = 只有图标 */
   字?: string;
@@ -111,13 +97,12 @@ export default function AskFiles({
       set错("");
       set提示("");
       // 只收图时一次可选几张：一张张认、并进同一份（认字慢，并发几张会卡手机）；电脑上照旧一次一个
-      let 现有 = files;
       for (const f of 只收图 ? [...list] : [list[0]]) {
-        // 手机相册一次选几张，名字常常一样（image.jpg）：同名的后面补个序号，别互相顶掉
-        const r = await 读成附件(f, 现有, { 进: set进度, ...(只收图 ? { 名: 不重名(f.name, 现有) } : {}) });
+        const r = await 读一个(f, { 进: set进度 });
         if ("错" in r) { set错(r.错); continue; }
-        现有 = r.files;
-        onChange(现有);
+        // 读完时并进当时手上的那份：读的这会儿可能移除过、发出过、另选过
+        // 手机相册一次选几张，名字常常一样（image.jpg）：同名的后面补个序号，别互相顶掉
+        onChange((现) => 并进(现, 只收图 ? 改名(r.附件, 不重名(r.附件.name, 现)) : r.附件));
         if (r.提示) set提示(r.提示);
       }
     } finally {
@@ -173,7 +158,7 @@ export default function AskFiles({
       {files.map((f) => (
         <span key={f.name} className="cli-file" title={`${f.name} · ${Math.round(f.size / 1024) || 1} KB · ${f.图 ? "图里认出的字只随这一问发给模型；这一问建了新线索的，可以在卡上把原图存成它的附件" : "只随这一问发出，不会存下来"}`}>
           <span className="cli-file-n">{f.name}</span>
-          <button type="button" aria-label={`移除 ${f.name}`} onClick={() => onChange(files.filter((x) => x.name !== f.name))}>
+          <button type="button" aria-label={`移除 ${f.name}`} onClick={() => onChange((现) => 现.filter((x) => x.name !== f.name))}>
             <CloseOutlined />
           </button>
         </span>
