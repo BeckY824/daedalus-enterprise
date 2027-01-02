@@ -10,23 +10,23 @@ import { 合同类型们 } from "@/lib/project-core/contracts";
 import { 规整手填 } from "@/packs/finance/lib/payment-fx";
 import { 规整发票号码 } from "@/lib/project-core/proof-rules";
 import {
-  作废字, 各版表头, 底价头们, 校验头, 核对列们, 核对表版本, 编号头, 规整文字, 规整数字, 规整日期, 页名, 确认写法, 已确认字,
+  作废字, 各版表头, type 表版本, 底价头们, 校验头, 核对列们, 核对表版本, 编号头, 规整文字, 规整数字, 规整日期, 页名, 确认写法, 已确认字,
   type 格值, type 核对列, type 数据页,
 } from "@/packs/finance/lib/recon-sheet";
 
 export const 数据页们: readonly 数据页[] = ["主表", "回款", "发票", "合同"];
 export type 读到的行 = { 行号: number; 值: Record<string, string> };
-export type 读到的表 = { ok: true; 版本: 1 | 2; 含底价: boolean; 页们: Record<数据页, 读到的行[]>; 提示: string[] };
+export type 读到的表 = { ok: true; 版本: 表版本; 含底价: boolean; 页们: Record<数据页, 读到的行[]>; 提示: string[] };
 type 拒收 = { ok: false; error: string };
 const 拒 = (error: string): 拒收 => ({ ok: false, error });
 const 用导出的 = "请用系统导出的核对表，不要加列、删列、改表头";
 
 /** 表头和哪一版一样（主表可以整组没有底价三列）；都对不上 = 空 */
-function 合哪版(页: 数据页, 头: readonly string[]): { 版: (1 | 2)[]; 含底价: boolean } {
+function 合哪版(页: 数据页, 头: readonly string[]): { 版: 表版本[]; 含底价: boolean } {
   const 同 = (a: readonly string[]) => a.length === 头.length && a.every((h, i) => h === 头[i]);
-  const 版 = ([1, 2] as const).filter((v) => 同(各版表头(v, 页)));
+  const 版 = ([1, 2, 3] as const).filter((v) => 同(各版表头(v, 页)));
   if (版.length || 页 !== "主表") return { 版, 含底价: 版.length > 0 };
-  return { 版: ([1, 2] as const).filter((v) => 同(各版表头(v, 页).filter((h) => !底价头们.includes(h)))), 含底价: false };
+  return { 版: ([1, 2, 3] as const).filter((v) => 同(各版表头(v, 页).filter((h) => !底价头们.includes(h)))), 含底价: false };
 }
 
 export function 读核对表(bytes: Uint8Array): 读到的表 | 拒收 {
@@ -38,10 +38,10 @@ export function 读核对表(bytes: Uint8Array): 读到的表 | 拒收 {
   const 找 = (名: string) => 各表.filter((t) => t.名.trim() === 名);
   const 说明 = 找(页名.说明)[0];
   const 写的 = 说明?.rows.find((r) => r[0]?.trim() === "表格版本")?.[1]?.trim();
-  if (写的 !== undefined && !["1", "2"].includes(写的)) {
+  if (写的 !== undefined && !["1", "2", "3"].includes(写的)) {
     return 拒(Number(写的) > 核对表版本 ? "这张表的版本比系统新，请重新导出一份再填" : `说明页的表格版本认不出来，${用导出的}`);
   }
-  let 可能: (1 | 2)[] = 写的 ? [Number(写的) as 1 | 2] : [1, 2];
+  let 可能: 表版本[] = 写的 ? [Number(写的) as 表版本] : [1, 2, 3];
   let 含底价 = false;
   const 提示: string[] = [];
   const 页们 = {} as Record<数据页, 读到的行[]>;
@@ -70,7 +70,7 @@ export function 读核对表(bytes: Uint8Array): 读到的表 | 拒收 {
   }
   const 别的 = 各表.length - 数据页们.length - (说明 ? 1 : 0);
   if (别的 > 0) 提示.push(`另有 ${别的} 页不是核对表里的，没有读`);
-  // 只有两页都没有「状态（改成）」才剩 1、都有才剩 2：上面逐页取交集，走到这里只剩一个
+  // 发票、合同页分得出 1 和 2 以上，回款明细分得出 2 和 3：上面逐页取交集，走到这里只剩一个
   return { ok: true, 版本: 可能[0], 含底价, 页们, 提示 };
 }
 

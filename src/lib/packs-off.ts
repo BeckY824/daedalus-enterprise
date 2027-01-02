@@ -2,9 +2,9 @@
  * 装机清单（T-1704）：服务器环境变量 CRM_PACKS_OFF 列出没装的包，不设或空 = 全装。
  * 服务端读环境变量；浏览器读根布局写在 <html data-packs-off> 上的那一份，两边同源。
  */
-import type { 包名 } from "@/lib/pack-slots";
-
-const 全部包: readonly 包名[] = ["财务", "教练", "飞书", "渠道", "看板"];
+const 全部包 = ["财务", "教练", "飞书", "渠道", "看板"] as const;
+/** 名单就在这里定：浏览器也引这份，不能从带数据库类型的 pack-slots.ts 取 */
+export type 包名 = (typeof 全部包)[number];
 
 export function 读没装(原: string | null | undefined): { 没装: ReadonlySet<包名>; 不认得: string[] } {
   const 没装 = new Set<包名>();

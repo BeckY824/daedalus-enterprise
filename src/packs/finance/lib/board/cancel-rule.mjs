@@ -11,24 +11,8 @@
  *   项目停滞改成纠纷取消时 closedAt 沿用旧的，所以记录优先。没有这种记录才看 closedAt，再看最后一条转异常的记录。都没有、或没记过启用时间 = 不算。
  */
 
-/** 签过合同或有过钱（p = "Project"） */
-export const 签过或有钱SQL = `(p."contractAmount" > 0
-    OR EXISTS (SELECT 1 FROM "EntProjectContract" c WHERE c."projectId" = p."id")
-    OR EXISTS (SELECT 1 FROM "EntProjectPayment" m WHERE m."projectId" = p."id")
-    OR EXISTS (SELECT 1 FROM "EntProjectInvoice" i WHERE i."projectId" = p."id"))`;
-
-/** 回收站里的也查出来（deletedAt 非空），要不要算由调用方定。查单个项目在后面接 AND p."id" = ? */
-export const 待核取消SQL = `SELECT p."id" AS id, p."deletedAt" AS deletedAt, p."closedAt" AS closedAt,
-  (SELECT l."at" FROM "ProjectNodeLog" l WHERE l."projectId" = p."id" AND l."toResult" = p."result" ORDER BY l."at" DESC LIMIT 1) AS loggedAt,
-  CASE WHEN p."result" = '丢单' THEN (SELECT MIN(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p."id" AND l."kind" = 'node' AND l."toResult" = '丢单'
-    AND NOT EXISTS (SELECT 1 FROM "ProjectNodeLog" b WHERE b."projectId" = p."id" AND b."kind" = 'node' AND b."at" > l."at" AND b."toResult" IS NOT '丢单'))
-  ELSE (SELECT MIN(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p."id" AND l."kind" = 'node' AND l."toResult" = '异常状态' AND l."categoryId" IN ('dispute-cancel', 'void')
-    AND NOT EXISTS (SELECT 1 FROM "ProjectNodeLog" b WHERE b."projectId" = p."id" AND b."kind" = 'node' AND b."at" > l."at"
-      AND (b."toResult" IS NOT '异常状态' OR b."categoryId" IS NULL OR b."categoryId" NOT IN ('dispute-cancel', 'void')))) END AS cancelledAt
-  FROM "Project" p
-  WHERE ((p."result" = '异常状态' AND p."exceptionCategoryId" IN ('dispute-cancel', 'void') AND ${签过或有钱SQL})
-    OR (p."result" = '丢单' AND EXISTS (SELECT 1 FROM "EntProjectPayment" m WHERE m."projectId" = p."id")))
-  AND NOT EXISTS (SELECT 1 FROM "EntProjectFinance" f WHERE f."projectId" = p."id" AND (f."platformOrder" = 1 OR f."cancelStatus" = '已核'))`;
+// 语句查的是底座表，放在 lib/pack-read/finance-sql.mjs；这里原样带出给脚本用
+export { 签过或有钱SQL, 待核取消SQL } from "../../../../lib/pack-read/finance-sql.mjs";
 
 /** 库里的时间：Prisma 读回来是 Date，直接读 SQLite 是毫秒整数或文字 */
 const 毫秒 = (/** @type {unknown} */ v) => (v === null || v === undefined ? NaN : typeof v === "string" ? Date.parse(v) : Number(v));

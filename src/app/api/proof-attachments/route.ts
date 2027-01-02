@@ -5,7 +5,7 @@ import { 读体 } from "@/lib/attachment-body";
 import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 传凭证附件 } from "@/packs/finance/lib/proof-db";
 import { 凭证不收说明 } from "@/lib/biz-core/proof-card";
-import { 包没装 } from "@/lib/packs-off";
+import { 包没装, 包停了, 停用话 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
   if (!我) return NextResponse.json({ error: "请先登录" }, { status: 401, headers: 不存 });
   const 拒 = await 视图拒绝响应();
   if (拒) return 拒;
+  if (包停了("财务")) return NextResponse.json({ error: 停用话("财务") }, { status: 403, headers: 不存 }); // 凭证写的是公共附件表，prisma 那层停用拦不管（T-1906）
   const q = new URL(req.url).searchParams;
   const 回款 = q.get("paymentId");
   const 发票 = q.get("invoiceId");

@@ -33,7 +33,7 @@ import { 显示底价 } from "@/packs/finance/lib/commission";
 import { 结算底价名 } from "@/lib/project-core/settle-names";
 import { 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
-import { 页名, 底价头们, 底价币种头, 成表, 核对表版本, 编号头, 订单编号头, 见平台批次, 批次成表, type 格值 } from "@/packs/finance/lib/recon-sheet";
+import { 页名, 底价头们, 底价币种头, 成表, 核对表版本, 编号头, 订单编号头, 见平台批次, 批次成表, 手续费头, type 格值 } from "@/packs/finance/lib/recon-sheet";
 import { 平台单们, 批次分表 } from "@/packs/finance/lib/board/platform-show";
 
 const prisma = 包库("财务");
@@ -104,7 +104,7 @@ export async function 取核对行们(me: 谁, org: 组织 | null, ids: readonly
         });
         for (const x of 回款们.get(r.id) ?? []) 回.push({
           ...名.get(r.id)!, 回款日期: beijingDay(new Date(x.paidAt)), 回款金额: 分(x.amount), 回款币种: x.currency,
-          汇率: x.fxRate ?? null, 财务确认: 凭证 ? (x.confirmedAt ? "已确认" : "未确认") : null, [编号头]: x.id, [订单编号头]: r.id,
+          [手续费头]: 分(x.bankFee ?? null), 汇率: x.fxRate ?? null, 财务确认: 凭证 ? (x.confirmedAt ? "已确认" : "未确认") : null, [编号头]: x.id, [订单编号头]: r.id,
         });
       }
       for (const x of 按单(发票行)) 票.push({ ...名.get(x.projectId)!, 发票号码: x.invoiceNo, 开票日期: x.invoiceDate && beijingDay(x.invoiceDate), 发票金额: 分(x.amount), 发票币种: x.currency, 状态: x.voidedAt ? "作废" : "有效", [编号头]: x.id, [订单编号头]: x.projectId });
@@ -144,6 +144,7 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
     ["币种", `不同币种不相加。居间费、可开票金额按合同币种（合同金额空着时，合同币种写的是项目币种）${看底价 ? `；${结算底价名}的「改成」按结算币种填` : ""}`],
     ["日期", "写成 年-月-日，按北京时间"],
     ["回款合计", "由「回款明细」加出来，没减退款；要改请改明细"],
+    [手续费头, "财务在项目页记的，只给看：在这张表里改它不会写进系统"],
     ["合同和发票", "有多份合同、或已经录了发票的订单，请在对应的明细页里改"],
     ["漏记的", "系统里没有的回款、发票、合同，先写在主表这一单的备注里"],
     ...(多合同 || 凭证 ? [["全部作废", [多合同 && "录过合同、但全部作废的订单，合同金额写 0", 凭证 && "录过发票、但全部作废的订单，已开票金额写 0"].filter(Boolean).join("；") + "。这个 0 不是填的，作废的那几份在明细页里"]] : []),

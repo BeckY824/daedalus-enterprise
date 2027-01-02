@@ -7,7 +7,7 @@ import fs from "node:fs";
 import { Readable } from "node:stream";
 import { getCurrentUser } from "@/lib/auth";
 import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
-import { 包没装 } from "@/lib/packs-off";
+import { 包没装, 包停了, 停用话 } from "@/lib/packs-off";
 import { 录音点评开着, 没开放话, 读录音 } from "@/lib/enterprise/recording/rec-db";
 import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 是已存沟通录音 } from "@/lib/enterprise/follow-rec-saved";
@@ -30,6 +30,9 @@ export async function 先过(关着也行 = false, 只看的录音?: string): Pr
   if (拒 && !(只看的录音 && 是已存沟通录音(await 读录音(只看的录音)))) return 拒;
   return me as 登录的人;
 }
+
+/** 停付教练：写的接口认完人就拒，已有录音照常能看能听。有几步先写盘、写公共表或调模型，不能等 prisma 那层拦（T-1906） */
+export const 停付拒 = (): Response | null => (包停了("教练") ? Response.json({ ok: false, error: 停用话("教练") }, { status: 403 }) : null);
 
 /** 成员「能用教练」关了的（T-1816）：会花钱的几步（开始、接着录、交、重试）对点评拒；记沟通的录音、看以前的照常 */
 export async function 拦点评(me: 登录的人, 问: { 用途?: unknown; 录音?: string }): Promise<Response | null> {

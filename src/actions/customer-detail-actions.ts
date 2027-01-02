@@ -24,7 +24,7 @@ import { 软删开着, 撤销软删, 删除挡, 看已删 } from "@/lib/enterpri
 import { 查完再写 } from "@/lib/check-then-write";
 import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of } from "@/lib/biz-core/permissions";
 import { 权限组织 } from "@/lib/biz-core/org"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
-import { 无效客户不能记沟通话 } from "@/lib/project-core/pool-rules"; import { 这人公海记沟通话, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
+import { 无效客户不能记沟通话 } from "@/lib/project-core/pool-rules"; import { 这人公海记沟通话, 接无效说明, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
 import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 看不到客户改不了, 看不到客户改不了话, 不能改沟通话, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/biz-core/view-as";
@@ -418,7 +418,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       售后 = 定.售后回访;
     }
     if (组员来记 && !挂到) return { ok: false as const, error: await 只读话(defaultClient) };
-    if (无效要拦 && !挂到) return { ok: false as const, error: 无效客户不能记沟通话 }; const 顺延 = 挂到 && !input.id && 要挂项目的类型(方式.type) ? await 备没联系上({ ...input, userId: user.id, projectId: 挂到, 附件: 规整附件摘要(input.附件摘要), 现在: now }) : null; if (顺延?.ok === false) return 顺延;
+    if (无效要拦 && !挂到) return { ok: false as const, error: await 接无效说明(input.customerId, 无效客户不能记沟通话) }; const 顺延 = 挂到 && !input.id && 要挂项目的类型(方式.type) ? await 备没联系上({ ...input, userId: user.id, projectId: 挂到, 附件: 规整附件摘要(input.附件摘要), 现在: now }) : null; if (顺延?.ok === false) return 顺延;
     if (!input.id && (目标 || 自己项目)) {
       const 挡 = await 无意义(input.content.trim(), 顺延?.算);
       if (挡) return { ok: false as const, error: 挡, 无意义: true as const };

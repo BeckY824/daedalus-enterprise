@@ -11,6 +11,7 @@ export const runtime = "nodejs";
  *   - 验签（Setting entConn.feishu 的 encryptKey / verificationToken，不读环境变量；未配 503）
  *   - url_verification 原样返回 challenge
  *   - 事件按 event_id 幂等写入 InboundCommunicationIngest，只落库不处理
+ * 停付飞书：底层已拦：处理飞书事件请求 里先问停没停，回 200 不写不发
  */
 function 回应(body: Record<string, unknown>, status: number) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });

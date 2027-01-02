@@ -151,6 +151,9 @@ describe("客户页记沟通", () => {
     await 角色("sales");
     await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: new Date(1_700_000_000_000) } });
     expect(await 错()).toBe(无效客户不能记沟通话);
+    const 记录 = await prisma.entPoolInvalidLog.create({ data: { customerId: 客户, at: new Date(1_700_000_000_000), byUserId: "x", reason: "号码停机。" } });
+    expect(await 错()).toMatch(new RegExp(`^${无效客户不能记沟通话}；.*日标的，原因：号码停机$`));
+    await prisma.entPoolInvalidLog.delete({ where: { id: 记录.id } });
     await setSetting("enterprise.trash_helpers", 我); 忘掉企业版范围();
     expect(await 错()).toBe("这位客户标了无效，领不了也不能记沟通：先点「恢复」");
     expect(await 卡错()).toBe("这位客户标了无效，领不了也不能记沟通：先到客户页点「恢复」");

@@ -14,6 +14,7 @@
  * | 别的附件改成验收                   | 它比原依据都早：晚于它的挪；对不上凭据的也挪 | 它比原依据都早：晚于它的挪；没记过的记上 |
  * | 人改验收日期                       | 挪                                           | 挪                                       |
  */
+import { 删附件行 } from "@/lib/pack-write/attachment";
 import { 改项目, 改项目们 } from "@/lib/pack-write/project";
 import { 记操作 } from "@/lib/pack-write/notice";
 import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
@@ -106,7 +107,7 @@ export async function 对齐验收在(tx: 包库型<"财务">, projectId: string
 /** 删一份验收报告：删行和对齐同一笔事务，对不齐就连行也不删（文件调用方随后删） */
 export const 删验收报告行 = (a: { id: string; projectId: string; createdAt: Date }): Promise<void> =>
   查完再写(async (tx) => {
-    if ((await tx.attachment.deleteMany({ where: { id: a.id } })).count) await 对齐验收在(tx, a.projectId, a);
+    if ((await 删附件行("财务", tx, a.id)).count) await 对齐验收在(tx, a.projectId, a);
   });
 
 /** 项目页那一格：开关关着、没验收 = 空对象，不下发 */

@@ -208,7 +208,7 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
           {段们.map((s) => (
             <div className="stg-item" key={s.id}>
               <行头 名={s.name} 格={[`${金额(s.amount, s.currency)}${s.percent != null ? `（${s.percent}%）` : ""}`, s.到账 ? 到账话[s.到账] : "—", ...(数据.旧开票 ? [] : [s.开票 ? 开票话[s.开票] : "开票 —"])]} />
-              <div className="stg-line muted">{[`应收 ${s.dueDate ?? "—"}`, `已冲 ${金额(s.手续费 ? Math.round((s.已冲 - s.手续费) * 100) / 100 : s.已冲, s.currency)}`, s.手续费 && `手续费 ${金额(s.手续费, s.currency)}`, 触发话(s), s.beforeShip && "发货前要收", s.retention && "质保金"].filter(Boolean).join(" · ")}</div>
+              <div className="stg-line muted">{[`应收 ${s.dueDate ?? "—"}`, `已冲 ${金额(s.手续费 ? Math.round((s.已冲 - s.手续费) * 100) / 100 : s.已冲, s.currency)}`, (s.手续费 || s.另记手续费) && `手续费 ${金额(Math.round(((s.手续费 ?? 0) + (s.另记手续费 ?? 0)) * 100) / 100, s.currency)}`, 触发话(s), s.beforeShip && "发货前要收", s.retention && "质保金"].filter(Boolean).join(" · ")}</div>
             </div>
           ))}
           {!段们.length && (

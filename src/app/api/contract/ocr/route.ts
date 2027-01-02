@@ -4,6 +4,7 @@ import { 取识别池, 太忙 } from "@/lib/card-scan/server/pool";
 import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 权限组织 } from "@/lib/biz-core/org";
+import { 包停了 } from "@/lib/packs-off";
 import type { 谁 } from "@/lib/biz-core/permissions";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -24,7 +25,7 @@ const 记一次 = 建限次(30);
 
 export async function POST(req: Request) {
   return 处理合同识别(req, {
-    开着: () => 合同识别开着(),
+    开着: () => !包停了("财务") && 合同识别开着(), // 停付费当没有这个接口（要花识别的算力，T-1906）
     认人: async () => {
       const 我 = await getCurrentUser();
       if (!我) return NextResponse.json({ ok: false, error: "登录已失效，请重新登录" }, { status: 401 });
