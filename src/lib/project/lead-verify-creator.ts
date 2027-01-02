@@ -13,7 +13,6 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { type 组织 } from "@/lib/biz-core/org";
 import { 市场复核人们, 是系统管理员of, 直属上级of, 离职直属上级 } from "@/lib/project-core/org-core";
-import { 打得开项目的 } from "@/lib/biz-core/project-links";
 import { 到卡, 验证落点 } from "@/lib/project-core/card-anchors";
 import { 跨并重新起算时刻们 } from "@/lib/biz-core/merge-restart";
 import { 不执行, 首条提醒到期, 首条步后, 超时提醒到期 } from "@/lib/biz-core/overdue-clock";
@@ -238,15 +237,12 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   for (const id of 被等) { 收.add(id); const 上 = 直属上级of(org, id) ?? 离职直属上级(org, id); if (上) 收.add(上); }
   收.delete(me.id);
   const 负责人 = await prisma.user.findUnique({ where: { id: p.ownerId }, select: { id: true, name: true } });
-  const 收人 = [...收].filter((id) => org.成员.has(id));
-  const 打得开 = await 打得开项目的(收人, p.id);
-  // 打得开的直达验证面板（带 ?card=，转到客户页也弹得出，T-1898）；打不开的去「待复核的线索」那一页
-  for (const [人们, link] of [[收人.filter((id) => 打得开.has(id)), 到卡(p.id, 验证落点)], [收人.filter((id) => !打得开.has(id)), "/projects"]] as const)
-    if (人们.length) await 按能开发(人们, {
-      kind: 代判通知种类, title: `线索验证已由${代.称}代判：${p.name}`,
-      body: `这条重复咨询线索在等${步叫法[步]}，超过 90 分钟没判，已由${代.称}代判。`, link,
-      key: `verify-proxy:${p.id}:${现在.toISOString()}`,
-    }, 负责人 ?? 没负责人找);
+  // 打得开的直达验证面板（带 ?card=，转到客户页也弹得出，T-1898）；打不开的由 按能开发 去掉链接、写找谁（判完的线索不在「待复核的线索」里，给那页没用）
+  await 按能开发([...收].filter((id) => org.成员.has(id)), {
+    kind: 代判通知种类, title: `线索验证已由${代.称}代判：${p.name}`,
+    body: `这条重复咨询线索在等${步叫法[步]}，超过 90 分钟没判，已由${代.称}代判。`, link: 到卡(p.id, 验证落点),
+    key: `verify-proxy:${p.id}:${现在.toISOString()}`,
+  }, 负责人 ?? 没负责人找);
   return r;
 }
 
