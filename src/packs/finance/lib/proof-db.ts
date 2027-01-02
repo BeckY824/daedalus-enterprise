@@ -16,7 +16,7 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
-import { 记操作 } from "@/lib/pack-write/notice";
+import { 记操作 } from "@/lib/pack-write/notice"; import { 改附件们, 删附件行 } from "@/lib/pack-write/attachment";
 import { 事务里读, 读项目, 读附件 } from "@/lib/pack-read"; import { 包没装 } from "@/lib/packs-off";
 import { 核对标记of, 照记过, 单取消了, 开票问话 } from "@/packs/finance/lib/proof-input";
 import { 条件确认, 条件撤销 } from "@/packs/finance/lib/payment-confirm-step";
@@ -423,7 +423,7 @@ export async function 删凭证附件(me: 凭证操作人, attachmentId: string)
     if (挡) return 拒(挡);
     if (a.returnedAt) return 拒(退回的不能删话);
     if (a.userId !== me.id && !是系统管理员(me, h.org)) return 拒("只有上传的人或系统管理员能删凭证");
-    await tx.attachment.deleteMany({ where: { id: a.id } });
+    await 删附件行("财务", tx, a.id);
     await 记日志(tx, me, "proof-delete", 父.p, "删了一个凭证附件", { 附件: a.id, name: a.name });
     return { ok: true as const };
   }));
@@ -507,7 +507,7 @@ export async function 退回凭证(me: 凭证操作人, attachmentId: string, �
     if (回款已确认(父.回款)) return 拒(已确认不能退回话);
     if (a.returnedAt) return 拒(凭证已退回话);
     // 条件更新：只有「还没退回」的行会被改
-    const n = (await tx.attachment.updateMany({ where: { id: a.id, returnedAt: null }, data: { returnedAt: 现在, returnedById: me.id, returnReason: 判.值 } })).count;
+    const n = (await 改附件们("财务", tx, { id: a.id, returnedAt: null }, { returnedAt: 现在, returnedById: me.id, returnReason: 判.值 })).count;
     if (n !== 1) return 拒(凭证已退回话);
     if (手填) 待归.push(await 记原因待归(tx, { 来源: "凭证退回", sourceId: a.id, 原文: 判.值, authorId: me.id }));
     await 记日志(tx, me, "proof-return", p, "退回了一个回款凭证", { 附件: a.id, name: a.name, 回款: 父.回款.id, 原因: 判.值, 上传人: a.userId }, 现在);

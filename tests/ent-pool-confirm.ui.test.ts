@@ -43,7 +43,7 @@ beforeAll(async () => {
     const 时=new Date().toISOString();
     const 客=(id,名,o={})=>({id,种:'客户',customerId:id,projectId:null,客户名:名,项目名:null,进程:null,属性:'客户池',最后跟进:null,入池时间:时,创建时间:时,类:'主动退回',累计:1,进程明细:null,入池原因:'—',快捷:'首次退回',原负责人是我:false,...o});
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售服务中心';
-    const 行=[客('c1',长),客('c2','蓝湾科技',{号码不全:true}),客('c3','Sahara Games',{类:'无效',快捷:'无效客户'})];
+    const 行=[客('c1',长),客('c2','蓝湾科技',{号码不全:true}),客('c3','Sahara Games',{类:'无效',快捷:'无效客户',...(window.__无效说明?{无效说明:window.__无效说明}:{})})];
     const 项行=客('p1','北辰文旅',{种:'项目',customerId:'c9',projectId:'p1',项目名:'二期扩容',属性:'线索池'});
     const users=[{id:'u1',name:'李想',email:'a'},{id:'u2',name:'周宁',email:'b'},{id:'u3',name:'一位名字特别特别长的同事欧阳某某某',email:'c'}];
     window.__调={};
@@ -58,11 +58,11 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function open(width = 1366, o: { 挡?: boolean } = {}) {
+async function open(width = 1366, o: { 挡?: boolean; 无效说明?: string } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.evaluate((话) => { (window as unknown as { __无效说明?: string }).__无效说明 = 话; }, o.无效说明); await page.addScriptTag({ content: bundle }); // 行数据在载入时就定，要先放
   await page.evaluate((挡) => { const w = window as unknown as W; w.__挡 = 挡; w.__render(); }, !!o.挡);
   // 窄屏把表格藏了、换成卡片，等看得见的那一个
   await page.locator("[data-row-key='c1']:visible").first().waitFor();
@@ -445,6 +445,23 @@ it("领取确认后（原型 pool.claim / pool.undo）：按钮处「已领取 �
     expect(await r.getAttribute("class")).not.toContain("pool-row-leave");
     await r.getByRole("button", { name: /^领取/ }).waitFor();
     expect(await page.locator(".ant-message-notice").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("390 卡片：无效客户那句带日期和长原因也折行写全，不把页面撑宽（T-1889）", async () => {
+  const { page, errors } = await open(390, { 无效说明: "3 月 2 日标的无效，原因：客户工厂已经搬走、电话换了也联系不上，同事上门两次都没见到人" });
+  try {
+    await page.addStyleTag({ content: "nav{display:none!important}" }); // 测试壳的假侧栏 220 宽，手机上没有
+    await page.evaluate(() => (window as unknown as W).__render({ 能恢复: false }));
+    const 因 = page.locator("li[data-row-key='c3'] .pool-op-why:visible", { hasText: "3 月 2 日" });
+    await 因.waitFor();
+    // 这张卡里谁伸出屏幕：列出来，红了直接看到是哪个
+    expect(await page.locator("li[data-row-key='c3']:visible").evaluate((li) => [li, ...li.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > 391).map((e) => `${e.className} ${Math.round(e.getBoundingClientRect().right)}`))).toEqual([]);
+    expect(await 因.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    // 按钮还在名字那一行，这句在它们下面
+    expect(await page.locator("li[data-row-key='c3']:visible").evaluate((li) => { const 框 = (s: string) => li.querySelector(s)!.getBoundingClientRect(); const 名 = 框(".dl-card-name"), 钮 = 框(".pool-op button, .dl-card-act button"), 句 = 框(".pool-op-why"); return { 同行: 钮.top < 名.bottom && 钮.bottom > 名.top, 在下: 句.top >= 名.bottom - 1 }; })).toEqual({ 同行: true, 在下: true });
+    if (process.env.SHOT_1889) await page.screenshot({ path: process.env.SHOT_1889 });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

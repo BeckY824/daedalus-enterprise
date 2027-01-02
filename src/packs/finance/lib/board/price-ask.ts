@@ -2,6 +2,7 @@
  * 参考底价请财务填（T-1056）：财务待办「待填参考底价」、进方案敲定时通知、销售点「请财务填」、填好通知负责人。
  * 板块关着一律什么都不做。通知里不写金额。
  */
+import { 节点拦截记录们 } from "@/lib/pack-read/finance";
 import { 存通知, 查一条通知 } from "@/lib/pack-write/notice";
 import { 事务里读, 读项目 } from "@/lib/pack-read";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -38,7 +39,7 @@ const 价格子链 = (id: string) => `/projects/${encodeURIComponent(id)}?card=$
  * 没点过的不列：停着的老单多，不催财务一单单补。不看当时缺什么（10 分钟内再拦不重记），现在还要不要由下面判
  */
 async function 结清被拦过的(): Promise<Map<string, Date>> {
-  const 们 = await 分段查(同名们("尾款结算"), (段) => 看全部(() => prisma.entRequiredBlock.findMany({ where: { node: { in: 段 } }, orderBy: { at: "desc" }, select: { projectId: true, at: true } })));
+  const 们 = await 分段查(同名们("尾款结算"), (段) => 看全部(() => 节点拦截记录们(段)));
   return new Map(们.map((x) => [x.projectId, x.at]));
 }
 

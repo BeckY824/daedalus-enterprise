@@ -178,3 +178,4 @@ tests/prisma-log-mask-guard.test.ts
 # 不进 tests/link-pins.test.ts：连库；读整个 src 查旧链接，本机全仓守卫（readdirSync 那类）挑得到，合成时先跑
 # 不进 tests/ent-t0724-name-entries.test.ts：连库，只有一条读源码；搬 research-actions 的单子点名跑，否则 CI 全套先跑
 # 不进 tests/guard-client-no-capability.test.ts：单份本机约 24 秒、并跑时约 40 秒，放进来超时间预算；它用 readdirSync 扫全库，合成时全仓守卫挑得到，先跑
+tests/pack-paused-routes-guard.test.ts

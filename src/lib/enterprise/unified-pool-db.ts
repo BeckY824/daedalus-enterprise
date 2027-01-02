@@ -57,7 +57,7 @@ import {
 } from "./unified-pool";
 import { 客户显名 } from "@/lib/biz-core/customer-title";
 import { 号码型名打码, 名字数字串, 公海分段名中, 名整号SQL } from "@/lib/pool-phone-mask";
-import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
+import { 公海文字打码 } from "@/lib/biz-core/phone-mask"; import { 无效说明们 } from "./pool-invalid-why";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 还在冷却 } from "@/lib/biz-core/pool-cooldown";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
@@ -412,7 +412,7 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
   const 客户ids = 页.filter((r) => r.种 === "客户").map((r) => r.customerId);
   // 客户池并出来的那行：按里面每个项目补
   const 页里的项目 = 页.flatMap((r) => (r.种 === "项目" ? r.子 ?? [r] : [])).flatMap((r) => (r.projectId ? [骨.公海项目.get(r.projectId)!] : []));
-  const [名下们, 我放走的, 可见, 有电话们] = await Promise.all([
+  const [名下们, 我放走的, 可见, 有电话们, 无效说] = await Promise.all([
     骨.有客户的项目 || !客户ids.length
       ? null
       // 一页的客户按 id 点名；一页大过 一批id数（只有测试、导出这类一次要全部的）照旧按公海全部框，不拼过长的名单
@@ -421,7 +421,7 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
     骨.拦 && 客户ids.length ? 公海客户放回人们(prisma, [me.id], 客户ids) : new Map<string, string>(),
     骨.有客户可见 || !页里的项目.length ? null : 看得到的客户(页里的项目.map((p) => p.customerId)),
     // 公海列表「有无电话」（不出号码，只回 id），和上面三句同时取
-    客户有电话们(客户ids),
+    客户有电话们(客户ids), 无效说明们(页.filter((r) => r.类 === "无效").map((r) => r.customerId)), // 一页的无效行一起读
   ]);
   // 后售培育：这一页客户名下的项目一次判完
   const 后售们 = 名下们 ? await 后售项目们([...名下们.values()].flat()) : new Set<string>();
@@ -435,7 +435,7 @@ async function 补这一页(me: { id: string }, 骨: Awaited<ReturnType<typeof �
         ...r,
         ...(名下们 ? 客户项目格(名下们.get(r.customerId) ?? [], 骨.字典, 骨.没项目客户.has(r.customerId), 后售们) : {}),
         原负责人是我: r.原负责人是我 || 我放走的.has(r.customerId),
-        有电话: 有电话们.has(r.customerId),
+        有电话: 有电话们.has(r.customerId), ...(无效说.has(r.customerId) ? { 无效说明: 无效说.get(r.customerId) } : {}),
       };
     }
     return r.子 ? 并客户池(r.子.map(补项目)) : 补项目(r);

@@ -110,6 +110,11 @@ const 豁免: Record<string, string> = {
   "scripts/ent-x147-record-only-backfill.ts": "一次性导入脚本（已跑完）：直接插 pool-release 且 fromOwnerId 恒为 null，新列默认就是 null，值一致",
 };
 const 读 = new Set([
+  // 每周放回名单（T-1914）：名单只读放回留痕；另外三个是引用 weekly-pool-release 模块带到的字样，都不写
+  "src/lib/enterprise/weekly-pool-release.ts",
+  "src/app/(app)/settings/weekly-pool-release-actions.ts",
+  "src/app/(app)/settings/seg/WeeklyPoolRelease.tsx",
+  "src/lib/flows/nightly.ts",
   "src/lib/project-core/db.ts", // 转让痕（T-1798 从 project/db 搬来）：只拼行不写库，"pool-release" 只在 kind 类型里
   "src/packs/channels/lib/credit-load.ts", // 撞单归属：只在查询里读进公海的时刻，不写（T-1629）
   "src/lib/enterprise/repeat-inquiry-v1-run.ts", // 重复咨询：只查客户是不是在公海里，不写（T-1629）

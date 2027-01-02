@@ -3,6 +3,7 @@
  * 和客户页沟通卡同一个 公海记沟通话，条件同客户页 page.tsx 递的 能领 / 别线 / 原负责人领不回 / 恢复无效 四样。只说话，不判能不能记
  */
 import { prisma } from "@/lib/prisma";
+import { 无效说明 } from "@/lib/enterprise/pool-invalid-why";
 import { 看全部 } from "@/lib/team-scope";
 import { 公海记沟通话 } from "@/lib/project-core/follow-needs-project-text";
 import { 我放出去的公海客户 } from "@/lib/biz-core/owner-log-db";
@@ -26,7 +27,7 @@ export async function 这人公海记沟通话(me: 谁, customerId: string, 不�
   if (!c?.pool) return null;
   const org = await 权限组织();
   const 无效 = !!c.poolInvalidAt;
-  return 公海记沟通话({
+  const 话 = 公海记沟通话({
     无效,
     能恢复: 无效 && 能恢复(me, org) && !(await 公海别线的(prisma, me, org, { 客户: [customerId] })).客户.length,
     能领: 能领公海(me, org),
@@ -35,6 +36,13 @@ export async function 这人公海记沟通话(me: 谁, customerId: string, 不�
     不在客户页,
     不能当负责人: !无效 && !!(await 客户分出后只能销售(me.id, [customerId], prisma, org, true)),
   });
+  return 无效 && 话 ? 接无效说明(customerId, 话) : 话;
+}
+
+/** 无效客户记沟通被拒的那句：后面接哪天标的、原因（T-1889，写法同 T-1882），没有记录原样返回 */
+export async function 接无效说明(customerId: string, 话: string): Promise<string> {
+  const 说 = await 无效说明(customerId);
+  return 说 ? `${话}；${说}` : 话;
 }
 
 /**

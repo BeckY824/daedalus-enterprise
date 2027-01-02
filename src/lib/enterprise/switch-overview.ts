@@ -5,7 +5,7 @@
  *
  * 来源四种：默认（没人拨过）/ 场景包「X」（最近一次改它的就是场景包）/ 手动改过 / 授权未含 / 恒开；读不出的写「—」。
  */
-import { 开关表, 开关组们, 开关话, type 开关键 } from "@/lib/enterprise/switch-table";
+import { 开关表, 开关组们, 开关话, 父开关of, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 能力表, 能力层级, 没界面的能力, type 能力key } from "@/lib/capability-data";
 import { 高危等级, type 包名, type 高危 } from "@/lib/enterprise/scene-packs";
 
@@ -73,8 +73,8 @@ function 来源of(键: string, 上次at: string | null | "比不出", 值是默�
 export function 值话of(k: 开关键, v: boolean | string, 入: Pick<全览入参, "值" | "持有上限" | "节点范围" | "三态" | "字段权限表改过">): string {
   if (typeof v === "string") return v;
   if (!v) return "关";
-  const 定 = 开关表.find((s) => s.k === k);
-  if (定?.parent && 入.值[定.parent] !== true) return "开 · 不起作用";
+  const 父 = 开关表.some((s) => s.k === k) ? 父开关of(k) : undefined;
+  if (父 && 入.值[父] !== true) return "开 · 不起作用";
   if (k === "field_perm" && !入.字段权限表改过) return "开 · 表没改过";
   if (k === "hold_cap") return `开 · 每人 ${入.持有上限} 个`;
   if (k === "node_advance") return `开 · ${入.节点范围 === "新建" ? "开启之后新建的" : "全部项目"}`;

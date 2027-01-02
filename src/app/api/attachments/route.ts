@@ -22,6 +22,7 @@ import { 是附件分类, 是项目附件分类, 算必填的项目附件分类 
 import { 项目口 } from "@/packs/project-steps";
 import { 附件口 } from "@/packs/attachment-steps";
 import { 记这个项目的自动推进 } from "@/lib/project/auto-advance";
+import { 包停了, 停用话 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -84,6 +85,8 @@ export async function POST(req: Request) {
   const q = new URL(req.url).searchParams;
   const 挂在 = 读归属(q);
   if (!挂在) return NextResponse.json({ error: "参数不对" }, { status: 400 });
+  // 平台批次、到账凭证是财务的东西，存的是公共附件表（T-1906）；客户、项目、沟通的附件是底座的，照常传
+  if (("settleId" in 挂在 || "settleReceiptId" in 挂在) && 包停了("财务")) return NextResponse.json({ error: 停用话("财务") }, { status: 403 });
   const 分类 = 读分类(q, 挂在);
   if ("错" in 分类) return NextResponse.json({ error: 分类.错 }, { status: 400 });
   const 名 = 规整文件名(q.get("name") ?? "");

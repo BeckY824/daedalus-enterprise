@@ -6,8 +6,9 @@
  *   - 先按范围取好行、再在这里换字，不按底价筛行：有没有这一行、排第几都和底价多少无关
  *   - 不逐行查库：这一批涉及的项目一句、负责人一句、口径一句；开关关着、或这批没有带底价的行，一句不查、原样返回
  */
-import { 提成负责人 } from "@/packs/finance/lib/commission";
+import { 遮底价项目们, 遮提成项目们 } from "@/lib/pack-read/finance";
 import { 包库 } from "@/lib/pack-db";
+import { 提成负责人 } from "@/packs/finance/lib/commission";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/soft-delete-core";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -17,8 +18,6 @@ import { 快照话, type 快照 } from "@/lib/enterprise/merge-request";
 import { 一律看得到底价, 能看提成, 底价对我隐藏们 } from "@/packs/finance/lib/commission-db";
 import { 隐底价开着 } from "@/lib/project-core/settle-pick-switch";
 import { 补固定动作, 补汇率固定头, 退回已更正提成动作 } from "@/lib/project-core/settle-words";
-
-const prisma = 包库("财务");
 
 export const 已隐藏 = "已隐藏";
 type 遮 = { 底价: boolean; 结算比例: boolean };
@@ -73,7 +72,7 @@ async function 遮别人的提成<T extends 日志>(me: 谁 & { role: string }, 
   if (!中.length && !合并.size) return 行们;
   const ids = [...new Set([...中.map((r) => r.entityId), ...[...合并.values()].flatMap((s) => Object.keys(s?.项目 ?? {}))].filter((x): x is string => !!x))];
   // 不走读取口：没装财务的部署，旧日志里的底价也要照样遮（读取口没装时会抛）
-  const 项目 = new Map((await 看全部(() => 看已删(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, pooledAt: true, entCommission: { select: { fixedAt: true, fixedOwnerId: true } }, members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } } } }))))).map((p) => [p.id, p]));
+  const 项目 = new Map((await 看全部(() => 看已删(() => 分段查(ids, (段) => 遮提成项目们(段, me.id))))).map((p) => [p.id, p]));
   /** 看不到 = true；项目没了、判不出 = undefined */
   const 看不到 = (id: string | null) => { const p = 项目.get(id ?? ""); return p && !能看提成(me, p, new Set(p.members.map((m) => m.userId)), org, 提成负责人(p.ownerId, p.entCommission)); };
   const 遮这些 = new Set<日志>(中.filter((r) => 看不到(r.entityId) ?? r.entity !== "EntCommission"));
@@ -114,7 +113,7 @@ export async function 遮日志底价<T extends 日志>(看的人: 谁, org: 组
   const 中 = 行们.filter(带);
   if (!中.length) return 行们;
   const ids = [...new Set(中.map(项目of).filter((x): x is string => !!x))];
-  const 项目们 = ids.length ? await 看全部(() => 看已删(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, entCommission: { select: { fixedAt: true, fixedOwnerId: true } } } })))) : [];
+  const 项目们 = ids.length ? await 看全部(() => 看已删(() => 分段查(ids, (段) => 遮底价项目们(段)))) : [];
   const 负责人 = new Map(项目们.map((p) => [p.id, 提成负责人(p.ownerId, p.entCommission)]));
   const 藏 = await 看全部(() => 底价对我隐藏们(me, [...负责人.values()], org, 包库("财务")));
   return 行们.map((r) => {

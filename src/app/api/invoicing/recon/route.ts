@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { 库忙错误 } from "@/lib/check-then-write";
 import { 导入拒 } from "@/packs/finance/lib/recon-import";
 import { 预览核对表, 确认核对表, 表大小上限, 表太大话 } from "@/packs/finance/lib/recon-page";
-import { 包没装 } from "@/lib/packs-off";
+import { 包没装, 包停了, 停用话 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,6 +24,7 @@ export async function POST(req: Request) {
   if (包没装("财务")) return new Response(null, { status: 404 });
   const me = await getCurrentUser();
   if (!me) return 回({ error: "请先登录" }, 401);
+  if (包停了("财务")) return 回({ error: 停用话("财务") }, 403); // 确认会写项目等公共表（T-1906）
   const 挡 = await 导入拒(me);
   if (挡) return 回({ error: 挡 }, 403);
   // 看过的格也在请求里，给它留一倍余量；真正的文件大小下面再判

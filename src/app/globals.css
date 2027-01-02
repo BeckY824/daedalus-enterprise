@@ -33,3 +33,7 @@
 @import "./styles/30-audio-player.css"; /* UI-1229 全站录音播放条 */
 @import "./styles/31-lite.css"; /* T-1763 老电脑轻量显示 */
 @import "./styles/24-focus.css"; /* T-0901 全站焦点：可点的不画框、键盘走到铺浅灰底（要排最后） */
+
+/* 设置卡里的整行多选和下面的保存（T-1914） */
+.set-pick-wide { width: 100%; max-width: 480px; }
+.set-pick-foot { margin-top: 12px; }

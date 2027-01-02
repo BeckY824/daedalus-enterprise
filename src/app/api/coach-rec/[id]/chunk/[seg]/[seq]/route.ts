@@ -1,6 +1,6 @@
 import { 收一片 } from "@/lib/enterprise/recording/rec-db";
 import { 读段片, 片上限字节 } from "@/lib/enterprise/recording/rec";
-import { 先过, 回, 占片位, 还片位 } from "@/packs/coach/ui/api/coach-rec/common";
+import { 先过, 回, 占片位, 还片位, 停付拒 } from "@/packs/coach/ui/api/coach-rec/common";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,6 +15,8 @@ type 参数 = { params: Promise<{ id: string; seg: string; seq: string }> };
 export async function PUT(req: Request, ctx: 参数) {
   const me = await 先过();
   if (me instanceof Response) return me;
+  const 停 = 停付拒();
+  if (停) return 停;
   const { id, seg, seq } = await ctx.params;
   const 号 = 读段片(seg, seq);
   if (!号) return Response.json({ error: "段号、片号不对" }, { status: 400 });

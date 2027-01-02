@@ -14,6 +14,10 @@ vi.mock("@/components/ViewAsContext", () => ({ 看别人时收: (C: unknown) => 
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
+import { 导出核对表 } from "@/packs/finance/lib/recon-export";
+import { 读核对表, 比对核对表 } from "@/packs/finance/lib/recon-import";
+import { 填表 } from "./helpers/recon-seed";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
@@ -352,5 +356,74 @@ describe("已到、已收不含银行手续费（T-1653）", () => {
       expect(await 以(u, () => 读财务总览(u as never)), u.name).toBeNull();
       expect(await 以(u, () => 读待办详情(u as never, "到账", 新)), u.name).toMatchObject({ ok: false });
     }
+  });
+});
+
+describe("钱到齐了手续费也看得到（T-1754）", () => {
+  const 段行 = async () => (await 以(财务, () => 读付款阶段卡(财务, 项目id)))!.段们.map((s) => [s.已冲, s.手续费 ?? 0, s.另记手续费 ?? 0]);
+  it("应收 1000：先到 500 记手续费 10，再到 500，段行上还看得到 10，已冲和还差不变", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { contractAmount: 1000 } });
+    expect(await 存段([1000])).toEqual({ ok: true });
+    const a = await 到账(500);
+    expect(await 记(a, 10)).toMatchObject({ ok: true });
+    expect(await 段行()).toEqual([[510, 10, 0]]);
+    await 到账(500, 1);
+    expect(await 段行()).toEqual([[1000, 0, 10]]);
+    expect((await 以(财务, () => 放行摆数(财务, 项目id)))!.按币[0].还差).toBe(0);
+  });
+  it("两笔都记过手续费、只有一笔用不上：各摆各的段", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { contractAmount: 1000 } });
+    expect(await 存段([500, 500])).toEqual({ ok: true });
+    expect(await 记(await 到账(500), 10)).toMatchObject({ ok: true });
+    expect(await 记(await 到账(485, 1), 5)).toMatchObject({ ok: true });
+    await 到账(10, 2);
+    expect(await 段行()).toEqual([[500, 0, 10], [500, 5, 0]]);
+  });
+  it("两段：补过缺口的手续费后来用不上了，摆在记它那笔回款冲到的段上；退光了就不显示", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { contractAmount: 1000 } });
+    expect(await 存段([500, 500])).toEqual({ ok: true });
+    const a = await 到账(500);
+    expect(await 记(a, 10)).toMatchObject({ ok: true });
+    await 到账(500, 1);
+    expect(await 段行()).toEqual([[500, 0, 10], [500, 0, 0]]);
+    await 退(a, 500);
+    expect((await 段行()).map((x) => [x[1], x[2]])).toEqual([[0, 0], [0, 0]]);
+  });
+});
+
+describe("财务核对表的回款明细带银行手续费（T-1649）", () => {
+  const 时 = new Date(T0 + 2 * 天);
+  const 导出 = async () => { const r = await 以(财务, () => 导出核对表(财务, 时)); if (!r.ok) throw new Error(r.error); return r; };
+  const 比 = async (字节: Uint8Array) => { const 表 = 读核对表(字节); if (!表.ok) throw new Error(表.error); const r = await 以(财务, () => 比对核对表(财务, 表, 时)); if (!r.ok) throw new Error(r.error); return { ...r, 读版: 表.版本 }; };
+  const 回款页 = (改页: (x: 工作表) => 工作表) => (t: 工作表[]) => t.map((x) => (x.名 === "回款明细" ? 改页(x) : x));
+  const 造 = async () => { const id = await 到账(9975, 0, "USD"); expect(await 记(id, 25)).toMatchObject({ ok: true }); return id; };
+
+  it("导出有这一列，数和记的一样；原样导回不提示", async () => {
+    await 造();
+    const { 表们 } = await 导出(), 页 = 表们[1];
+    expect(页.行[0][页.表头.indexOf("银行手续费")]).toBe(25);
+    const r = await 比(写xlsx(表们));
+    expect([r.读版, r.提示, r.整行不写]).toEqual([3, [], []]);
+  });
+
+  it("版本 2 的旧表（没有这一列）照样导回", async () => {
+    const id = await 造();
+    const 旧 = 填表(写xlsx((await 导出()).表们), {}, (t) => 回款页((x) => {
+      const j = x.表头.indexOf("银行手续费"), 去 = <T,>(a: readonly T[]) => a.filter((_, i) => i !== j);
+      return { ...x, 表头: 去(x.表头), 行: x.行.map((r) => 去(r)) };
+    })(t).map((x) => (x.名 === "说明" ? { ...x, 行: x.行.map((r) => (r[0] === "表格版本" ? ["表格版本", "2"] : r)) } : x)));
+    const r = await 比(旧);
+    expect([r.读版, r.提示, r.整行不写]).toEqual([2, [], []]);
+    expect(await 费(id)).toBe(25);
+  });
+
+  it("有人改了手续费列：提示这一列不能从表里改，别的格照常比", async () => {
+    const id = await 造();
+    const 改过 = 填表(写xlsx((await 导出()).表们), { 回款: { [id]: { 回款金额: 9000 } } }, 回款页((x) => ({ ...x, 行: x.行.map((r) => r.map((v, i) => (x.表头[i] === "银行手续费" ? 30 : v))) })));
+    const r = await 比(改过);
+    expect(r.提示.join()).toContain("银行手续费和系统里记的不一样：这一列不能从表里改");
+    expect(r.整行不写).toEqual([]);
+    expect(r.格们.map((g) => g.字段)).toEqual(["回款金额"]);
+    expect(await 费(id)).toBe(25);
   });
 });

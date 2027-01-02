@@ -1,6 +1,7 @@
 /**
  * 项目页「付款阶段」卡的读法（T-1056 界面-04）。看不看得到、能点什么都在这里按 付款情况 和业务角色判；算钱不在这里。
  */
+import { 手续费合 } from "@/packs/finance/lib/board/bank-fee";
 import { 读项目 } from "@/lib/pack-read";
 import type { SessionUser } from "@/lib/auth";
 import { 包库, type 包库型 } from "@/lib/pack-db";
@@ -47,18 +48,21 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
   // 多收那行的「退款」和退款卡是同一套登记框，能退哪几笔也用它的读法
   const 退 = 财 && !公海 && 情.按币.some((b) => b.多收) ? await 读退款卡(me, projectId) : null;
   const 付足 = 情.按币.some((b) => b.多收) ? await 读合同付足(prisma, projectId) : {};
-  const 段们 = 情.段们.map((s) => {
+  const 钱 = await 读钱(prisma, projectId, 老);
+  let 段们 = 情.段们.map((s) => {
     const 数 = 已冲.get(s.id) ?? 0, 额 = s.amount ?? 0;
     return {
       id: s.id, name: s.name, percent: s.percent, amount: 额, currency: s.currency, part: s.part,
       triggerEvent: s.triggerEvent, days: s.days, dayKind: s.dayKind, shipBatch: s.shipBatch, dueDate: s.dueAt ? 北京日(s.dueAt) : null, 手填日: s.dueManual,
-      retention: s.retention, beforeShip: s.beforeShip, 已冲: 数, ...(手续费.has(s.id) ? { 手续费: 手续费.get(s.id)! } : {}), 开票: 开票.get(s.id) ?? null,
+      retention: s.retention, beforeShip: s.beforeShip, 已冲: 数, ...(手续费.has(s.id) ? { 手续费: 手续费.get(s.id)! } : {}), 另记手续费: undefined as number | undefined, 开票: 开票.get(s.id) ?? null,
       到账: !额 ? null : 数 >= 额 ? ("到齐" as const) : 数 > 0 ? ("部分" as const) : ("没到" as const),
     };
   });
-  const 分到 = 分到回款(情.段们, await 读钱(prisma, projectId, 老), 冲行们.filter((x) => x.manual),
+  const 分到 = 分到回款(情.段们, 钱, 冲行们.filter((x) => x.manual),
     // 只分真到账的钱，手续费补的那部分不算哪笔回款冲来的
     new Map([...已冲].map(([id, n]) => [id, 元(分(n) - 分(手续费.get(id) ?? 0))])));
+  const 另记 = 没用上的手续费(情.段们, 钱, 手续费, 分到);
+  段们 = 段们.map((s) => (另记.has(s.id) ? { ...s, 另记手续费: 元(另记.get(s.id)!) } : s));
   return {
     /** 保存时带回去对（别人改过就拒）；草稿也按这个认，段变过了旧草稿不带回 */
     版: 段版本(情.段们),
@@ -77,6 +81,31 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
     不自动判: 情.不自动判,
     回款: 款们.map((r) => ({ id: r.id, 日: 北京日(r.paidAt), amount: r.amount, currency: r.currency, part: r.part, 见: 冲抵串(冲行们.filter((x) => x.paymentId === r.id)), ...分到.of(r.id, r.amount) })),
   };
+}
+
+/**
+ * 记了但没用来补缺口的手续费（钱后来到齐了）：摆在记它那笔回款冲到的段上，只给人看，不进已冲和还差（T-1754）。退光的那笔不算。回各段的分。
+ */
+function 没用上的手续费(段们: Parameters<typeof 分组>[0], 钱: Awaited<ReturnType<typeof 读钱>>, 用了: ReadonlyMap<string, number>, 分到: ReturnType<typeof 分到回款>) {
+  const 出 = new Map<string, number>();
+  for (const 币 of new Set(段们.map((s) => s.currency))) {
+    const 同币 = 段们.filter((s) => s.currency === 币);
+    const 带费 = 钱.到账们.filter((x) => 手续费合([x], 钱.退款们, 币) > 0).sort((a, b) => b.时刻 - a.时刻);
+    const 冲到 = (x: (typeof 带费)[number]) => 分到.of(原到账编号(x.id), 0).冲.filter((c) => 同币.some((s) => s.id === c.stageId)).map((c) => c.stageId);
+    // 各段已用来补缺口的，先记到冲到该段的那几笔名下，不够再记别的笔（都从早的用起）；每笔剩下的才算没用上
+    const 剩 = new Map(带费.map((x) => [x.id, x.费分!])), 早起 = [...带费].reverse();
+    const 扣 = (x: (typeof 带费)[number], n: number) => { const k = Math.min(n, 剩.get(x.id)!); 剩.set(x.id, 剩.get(x.id)! - k); return n - k; };
+    let 没着落 = 0;
+    for (const s of 同币) 没着落 += 早起.filter((x) => 冲到(x).includes(s.id)).reduce((n, x) => 扣(x, n), 分(用了.get(s.id) ?? 0));
+    早起.reduce((n, x) => 扣(x, n), 没着落);
+    for (const x of 带费) {
+      const n = 剩.get(x.id)!;
+      if (n <= 0) continue;
+      const id = 冲到(x).at(-1) ?? 同币.at(-1)!.id;
+      出.set(id, (出.get(id) ?? 0) + n);
+    }
+  }
+  return 出;
 }
 
 /**

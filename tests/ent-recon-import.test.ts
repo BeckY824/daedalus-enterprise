@@ -72,18 +72,18 @@ describe("导出版本 2", () => {
     expect(Object.fromEntries(Object.entries(新).map(([k, v]) => [k, strFromU8(v)]))).toEqual(Object.fromEntries(Object.entries(旧).map(([k, v]) => [k, strFromU8(v)])));
   });
 
-  it("发票、合同两页多一列「状态（改成）」；说明页写版本 2、空着不改、三种确认写法、作废要写原因", async () => {
+  it("发票、合同两页多一列「状态（改成）」；说明页写版本 3、空着不改、三种确认写法、作废要写原因", async () => {
     const { 表们 } = await 导出();
     for (const i of [2, 3]) expect(表们[i].表头).toContain("状态（改成）");
     const 说 = JSON.stringify(表们[4].行);
-    for (const w of ['["表格版本","2"]', "空着 = 不改", "已确认（现金，没有凭证）", "不写原因不作废", "写代码"]) expect(说).toContain(w);
+    for (const w of ['["表格版本","3"]', "空着 = 不改", "已确认（现金，没有凭证）", "不写原因不作废", "写代码"]) expect(说).toContain(w);
   });
 });
 
 describe("读表：整张收不收", () => {
   it("原样交回：旧版样本、新版各一次，0 处改动、每一行都认得、库不变", async () => {
     const 前 = await 全库();
-    for (const [字节, 版] of [[样("v1.xlsx"), 1], [await 新版(), 2]] as const) {
+    for (const [字节, 版] of [[样("v1.xlsx"), 1], [await 新版(), 3]] as const) {
       const 表 = 读核对表(字节);
       if (!表.ok) throw new Error(表.error);
       expect([表.版本, 表.页们.主表.length, 表.页们.回款.length, 表.页们.发票.length, 表.页们.合同.length]).toEqual([版, 4, 3, 2, 3]);
@@ -93,10 +93,10 @@ describe("读表：整张收不收", () => {
     expect(await 全库()).toBe(前);
   });
 
-  it("旧版表删掉说明页：按表头认成版本 1；新版删掉：版本 2", async () => {
+  it("旧版表删掉说明页：按表头认成版本 1；新版删掉：版本 3", async () => {
     const 删 = (t: 工作表[]) => t.filter((x) => x.名 !== 页名.说明);
     expect(读核对表(填表(样("v1.xlsx"), {}, 删))).toMatchObject({ ok: true, 版本: 1 });
-    expect(读核对表(填表(await 新版(), {}, 删))).toMatchObject({ ok: true, 版本: 2 });
+    expect(读核对表(填表(await 新版(), {}, 删))).toMatchObject({ ok: true, 版本: 3 });
   });
 
   it("旧版表手加「状态（改成）」、只有一页有、改表头、版本更高、缺页、编号重复、满 1 万行：整张拒", async () => {
@@ -106,7 +106,7 @@ describe("读表：整张收不收", () => {
     expect(await 拒话(填表(v1, {}, 加列(["发票明细", "合同明细"])))).toMatch(/对不上/);
     expect(await 拒话(填表(v1, {}, (t) => 无说明(加列(["发票明细"])(t))))).toMatch(/对不上/);
     expect(await 拒话(填表(v2, {}, (t) => t.map((x) => (x.名 === "主表" ? { ...x, 表头: x.表头.map((h) => (h === "居间费" ? "中介费" : h)) } : x))))).toMatch(/主表/);
-    expect(await 拒话(填表(v2, {}, (t) => t.map((x) => (x.名 === "说明" ? { ...x, 行: x.行.map((r) => (r[0] === "表格版本" ? ["表格版本", "3"] : r)) } : x))))).toMatch(/比系统新/);
+    expect(await 拒话(填表(v2, {}, (t) => t.map((x) => (x.名 === "说明" ? { ...x, 行: x.行.map((r) => (r[0] === "表格版本" ? ["表格版本", "4"] : r)) } : x))))).toMatch(/比系统新/);
     expect(await 拒话(填表(v2, {}, (t) => t.filter((x) => x.名 !== "回款明细")))).toMatch(/没有「回款明细」/);
     expect(await 拒话(填表(v2, {}, (t) => t.map((x) => (x.名 === "主表" ? { ...x, 行: [...x.行, x.行[0]] } : x))))).toMatch(/第 6 行.*重复/);
     expect(await 拒话(填表(v2, {}, (t) => t.map((x) => (x.名 === "回款明细" ? { ...x, 行: Array.from({ length: 10_000 }, (_, i) => x.表头.map((h) => (h === 编号头 ? `p${i}` : "x"))) } : x))))).toMatch(/10,000 行/);

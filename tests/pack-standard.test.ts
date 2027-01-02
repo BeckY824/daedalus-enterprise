@@ -16,10 +16,11 @@ function 名单(名: string): string[] {
   const 段 = 文.split(`<!-- 名单:${名} -->`)[1]?.split("<!-- /名单 -->")[0] ?? "";
   return [...段.matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]);
 }
-const 导出 = [...槽.matchAll(/^export (?:type|(?:async )?function|const|interface) ([\p{L}\p{N}_]+)/gmu)].map((m) => m[1]);
+const 导出 = [...槽.matchAll(/^export (?:type|(?:async )?function|const|interface) ([\p{L}\p{N}_]+)/gmu)].map((m) => m[1])
+  .concat([...槽.matchAll(/^export type \{ ([^}]+) \};/gm)].flatMap((m) => m[1].split(",").map((x) => x.trim()))); // 转出的也算（包名 定义在 packs-off.ts）
 /** 带「包: 包名」字段的类型 = 登记表插口 */
 const 登记型 = 槽.split(/^(?=export )/m).filter((段) => /^ {2}包: 包名;/m.test(段)).map((段) => /^export type ([\p{L}\p{N}_]+)/u.exec(段)?.[1]);
-const 五包 = [...槽.match(/^export type 包名 = (.+);/m)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+const 五包 = [...读("src/lib/packs-off.ts").match(/^const 全部包 = \[(.+)\] as const;/m)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]); // 包名 这个类型就是从它来的
 const 排 = (x: readonly string[]) => [...x].sort();
 
 describe("插口标准和代码对得上", () => {

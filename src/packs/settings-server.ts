@@ -1,5 +1,5 @@
 /** 装配层：设置页和它的动作要财务、飞书两个包给的东西（解耦，T-1707）。没装时回「能力关着」的值；顶层不许调用口；出错照原样往外抛，不许 catch */
-import { 装着 } from "./installed";
+import { 在用, 装着 } from "./installed";
 import { 设置页两道拦, 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 读费用设置 } from "@/packs/finance/lib/fee-settings";
 import { 读提成比例, 能改提成比例, 能配每人提成比例 } from "@/packs/finance/lib/commission-db";
@@ -12,7 +12,7 @@ import type { 包名 } from "@/lib/pack-slots";
 export type { 测试结果, 飞书表概况 };
 export type { 主表们 };
 
-export function 设置口of(装: (包: 包名) => boolean = 装着) {
+export function 设置口of(装: (包: 包名) => boolean = 装着, 用: (包: 包名) => boolean = 装 === 装着 ? 在用 : 装) {
   return {
     设置页两道拦: async (): ReturnType<typeof 设置页两道拦> => (装("财务") ? 设置页两道拦() : {}),
     读费用设置: async () => (装("财务") ? 读费用设置() : undefined),
@@ -21,7 +21,7 @@ export function 设置口of(装: (包: 包名) => boolean = 装着) {
     能配每人提成比例: (...参: Parameters<typeof 能配每人提成比例>) => (装("财务") ? 能配每人提成比例(...参) : false),
     读按人提成数据: async (...参: Parameters<typeof 读按人提成数据>) => (装("财务") ? 读按人提成数据(...参) : null),
     记启用时间: async (...参: Parameters<typeof 记启用时间>) => {
-      if (装("财务")) await 记启用时间(...参);
+      if (用("财务")) await 记启用时间(...参);
     },
     导入后没固定: async (...参: Parameters<typeof 导入后没固定>) => (装("财务") ? 导入后没固定(...参) : null),
     测试飞书连接: async (...参: Parameters<typeof 测试飞书连接>): Promise<测试结果> => (装("飞书") ? 测试飞书连接(...参) : { 步们: [] }),

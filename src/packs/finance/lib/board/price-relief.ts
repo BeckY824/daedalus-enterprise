@@ -4,6 +4,7 @@
  *   - 标品：产品需求非空且每一项都是固定的三类标品（认默认名和这三个固定选项现在的叫法）
  * 调用方自己先看财务板块开关：关着不该进来
  */
+import { 字典项名们 } from "@/lib/pack-read/finance";
 import { beijingDay } from "@/lib/business-clock"; import { 事务里读 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
@@ -32,7 +33,7 @@ export const 结清要底价 = (x: 底价情况): boolean => x.历史 && x.类 !
 export async function 底价情况们(项目们: readonly 项目行[], db: 读库): Promise<Map<string, 底价情况>> {
   if (!项目们.length) return new Map();
   const 起算日 = (await 事务里读组织规则(db as 包库型<"财务">)).超时回收.起算日;
-  const 现名 = await 分段查(标品号, (段) => db.entDictItem.findMany({ where: { id: { in: 段 } }, select: { name: true } }));
+  const 现名 = await 分段查(标品号, (段) => 字典项名们(db, 段));
   const 标品名 = new Set([...标品默认名, ...现名.map((x) => x.name)]);
   return new Map(项目们.map((p) => {
     const 需求 = 读产品需求(p.productNeeds);
