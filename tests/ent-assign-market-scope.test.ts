@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索 } from "@/actions/lead-assign-actions";
 import { 存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 合上改动, 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";

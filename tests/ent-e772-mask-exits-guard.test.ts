@@ -10,10 +10,10 @@ import path from "node:path";
 const 打码写法 = /号码型名打码|公海名打码|详情展示名|抬头里的号码型名|引号里的号码型名|受限页头名|notice-mask|通知打码|公海通知名/;
 const 出口 = [
   "src/actions/global-search.ts",
-  "src/app/(app)/customers/query.ts",
+  "src/lib/enterprise/customer-list-query.ts",
   "src/app/(app)/customers/export-action.ts",
   "src/app/(app)/follow-ups/plans/load.ts", // 取数从 page.tsx 挪到 load.ts（客户页右侧抽屉共用，UI-1208e B1）
-  "src/lib/plans-page.ts",
+  "src/lib/biz-core/plans-page.ts",
   "src/lib/enterprise/reminders-db.ts",
   "src/lib/enterprise/notice-sources.ts",
   "src/packs/feishu/lib/feishu-push.ts",
@@ -38,7 +38,7 @@ describe("E-772 公海号码型名字打码出口守卫", () => {
     });
   }
   it("搜索入口不再把公海普通名拼成 id 列表（只取号码型例外）", () => {
-    const 源 = readFileSync(path.resolve(__dirname, "../src/lib/search-keyword.ts"), "utf8");
+    const 源 = readFileSync(path.resolve(__dirname, "../src/lib/biz-core/search-keyword.ts"), "utf8");
     expect(源).not.toContain("公海名字命中");
     expect(源).toContain("公海名字例外");
   });

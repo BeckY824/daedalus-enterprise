@@ -24,7 +24,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 建发票, 改发票, 作废发票, 确认回款 } from "@/packs/finance/lib/proof-db";
 import * as 退动 from "@/packs/finance/ui/projects/id/finance/refund-actions";
 import * as 平台 from "@/packs/finance/ui/projects/id/finance/platform-actions";

@@ -21,6 +21,15 @@ beforeEach(async () => { await resetDb(); invalidateSettingsCache(); 清能力�
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 清能力缓存(); });
 
 describe("发票自动识别开关", () => {
+  it("停付费停了财务：开关开着，接口也当没有（T-1813）", async () => {
+    await 开(true, true);
+    vi.doMock("@/lib/auth", () => ({ getCurrentUser: async () => null }));
+    const { POST } = await import("@/app/api/invoice/ocr/route");
+    const 码 = async () => (await POST(new Request("http://x/api/invoice/ocr", { method: "POST", body: "x" }))).status;
+    expect(await 码()).toBe(401);
+    vi.stubEnv("CRM_PACKS_PAUSED", "财务");
+    expect(await 码()).toBe(404);
+  });
   it("没设 = 关；只开识别（财务管理关着）= 关；两个都开 = 开；拨回 = 关", async () => {
     expect(发票识别开着()).toBe(false);
     await 开(false, true); expect(发票识别开着()).toBe(false);
@@ -32,7 +41,7 @@ describe("发票自动识别开关", () => {
 
   it("接口：财务管理开着但识别没开 = 404；两个都开才往下走（路由接的就是这个开关）", async () => {
     const 路由 = fs.readFileSync(path.join(ROOT, "src/app/api/invoice/ocr/route.ts"), "utf8");
-    expect(路由).toContain("开着: () => 发票识别开着()");
+    expect(路由).toContain('开着: () => !包停了("财务") && 发票识别开着()');
     expect(路由).not.toContain("结算开着");
     const 依 = (开着: () => boolean) => ({ 开着, 认人: async () => ({ id: "u" }), 能录: async () => true, 记一次: () => true, 识别依赖: { 认图: async () => [] }, 是太忙: () => false });
     await 开(true, undefined);

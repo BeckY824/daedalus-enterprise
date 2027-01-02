@@ -11,7 +11,7 @@ import { FOLLOW_TYPES } from "@/lib/constants";
 import FollowMeaningLine from "@/components/FollowMeaningLine"; import { 删除录音话, 退回项目录音话 } from "@/lib/enterprise/rec-pending-words"; import NeedPhoneHint from "./NeedPhoneHint";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
-import { 读项目客户上一条 } from "@/app/(app)/projects/actions";
+import { 读项目客户上一条 } from "@/actions/project-followup-actions";
 import { 币种符号 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
 import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project-core/blocker-rules";

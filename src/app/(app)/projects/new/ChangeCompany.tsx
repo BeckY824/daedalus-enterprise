@@ -6,7 +6,7 @@ import { Button } from "antd";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 查能换公司 } from "../change-company-actions";
-import type { 稿 } from "./wizard-draft-type";
+import type { 稿 } from "@/lib/enterprise/wizard-draft-type";
 import { 还原换带 } from "./wizard-t1214";
 
 export type 带的人 = { 原客户id: string; 原客户名: string; 姓名: string; 职位: string };

@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { notify, 等通知推完, 我的通知, 未读通知数, 标通知已读, 全部通知已读 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌, 完整链接 } from "@/packs/feishu/lib/feishu-push";
 import { 设飞书推送, 读飞书推送 } from "@/actions/notice-actions";
-import { 分配线索, 自动分配线索, 批量自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 自动分配线索, 批量自动分配 } from "@/actions/lead-assign-actions";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";
 

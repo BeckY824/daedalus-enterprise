@@ -28,7 +28,7 @@ import {
   结算历史文, 结算动作们, 补底价动作, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "@/lib/project-core/settle-words";
 import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/packs/finance/lib/commission-db";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 阶段和钱拦 } from "@/lib/enterprise/project-merge";
 import { 开票列表财务, 能填结算, 能撤销结算确认 } from "@/lib/biz-core/permissions";
 import { 订单展示金额含来源 } from "@/lib/project/order-amount";

@@ -10,7 +10,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 改节点, 改项目, 记项目沟通, 终止进程, 放回公海 } from "@/lib/project/db"; import { 删项目 } from "@/lib/flows/delete-project-flow";
+import { 改节点, 终止进程 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
+import { 删项目 } from "@/lib/flows/delete-project-flow";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 判MQL } from "@/lib/project/mql";
 import { 撤培育计划, 项目们撤培育计划 } from "@/lib/project-core/nurture-plan";
 import { 恢复, 软删客户, 看已删 } from "@/lib/enterprise/soft-delete";

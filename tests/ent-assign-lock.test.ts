@@ -12,7 +12,7 @@ vi.mock("@/lib/auth", () => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
 import { 人工改分配方式的锁, 带锁 } from "@/lib/enterprise/assign-lock";
 import { 人工锁定, 推导客户分配 } from "@/lib/biz-core/assign-derive";
 

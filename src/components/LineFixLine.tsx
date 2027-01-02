@@ -8,7 +8,7 @@ import { LinkPending } from "@/components/NavProgress";
 import { useLineFixActs } from "@/components/LineFixActs";
 import { useViewAs } from "@/components/ViewAsContext";
 import ApproveNote from "@/components/ApproveNote";
-import { 撤回分错线Action } from "@/app/(app)/line-fixes/actions";
+import { 撤回分错线Action } from "@/actions/line-fix-actions";
 import type { 客户分错线 } from "@/lib/enterprise/line-fix";
 
 export default function LineFixLine({ 待 }: { 待?: 客户分错线 | null }) {

@@ -10,13 +10,14 @@
  */
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 看全部 } from "@/lib/team-scope";
 import { 号键 } from "@/lib/phone";
 import { 在用量里 } from "@/lib/ai-call-log";
 import { AI补清洗, 去掉AI清洗, 格式说明键, 同一家说明键, type 清洗器 } from "./ai-clean";
 import { 预演, type 失败明细, type 预演计数 } from "./apply"; import { 判死没写提醒, 没查判死话 } from "./verdict-skip"; import { 写不进提醒 } from "./unwritten-words";
-import { 清洗, 数一数, 名键, 联系人查重格, 归档号索引, type 本地索引, type 清洗结果, type 已有联系人 } from "./clean";
+import { 清洗, 数一数, 联系人查重格, 归档号索引, type 本地索引, type 清洗结果, type 已有联系人 } from "./clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 import { 读回收站号键, 读备注号, 读已删客户 } from "./dedup";
 import { 联系人号查重键 } from "@/lib/biz-core/customer-v2";
 import { 成记录, 拆联系人, 拆出的客户ID列, type 读出的表 } from "./excel";

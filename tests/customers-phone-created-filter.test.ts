@@ -18,8 +18,8 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
-import { 客户筛选条件, 客户行字段, 成客户行, 关键词分页, type 客户条件 } from "@/app/(app)/customers/query";
-import { 号码片段, 拆搜索词, 客户关键词条件 } from "@/lib/search-keyword";
+import { 客户筛选条件, 客户行字段, 成客户行, 关键词分页, type 客户条件 } from "@/lib/enterprise/customer-list-query";
+import { 号码片段, 拆搜索词, 客户关键词条件 } from "@/lib/biz-core/search-keyword";
 import { maskPhone } from "@/lib/utils";
 
 let 老板: string, 销售: string, 销售乙: string, 藏号的: string;

@@ -17,7 +17,7 @@ import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
 import { 全列手机卡 } from "@/components/DataListCards";
 import ContactForm from "../customers/[id]/ContactForm";
-import { deleteUnassignedContact, restoreContact } from "../customers/[id]/actions";
+import { deleteUnassignedContact, restoreContact } from "@/actions/customer-detail-actions";
 import { 删完提示 } from "../customers/[id]/useContactRemoval";
 import FlipRows from "@/components/FlipRows";
 import { WhyOff } from "@/components/SchemeC";

@@ -3,7 +3,7 @@ import { 一起取, 留痕概况 } from "./load-together";
 import { 已并入of, 并进菜单, 跨并菜单 } from "./load-menus";
 import { 下一步版of } from "@/lib/biz-core/follow-next-step"; import { 读放权选项 } from "@/lib/project/ai-level-pick"; import { 项目转让两样 } from "@/lib/flows/handover-page";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, 主联系人看不到of } from "./load-process";
+import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, 主联系人看不到of } from "@/lib/project/load-process";
 import { 原因填写开着, 页面原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 下一步墙钟 } from "@/lib/project-core/next-step-time"; import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -14,11 +14,11 @@ import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } fro
 import { 只读客户 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 项目收藏了吗 } from "@/lib/enterprise/favorites";
-import { 项目业务线 } from "@/lib/biz-core/assign-line"; import { 能加组员, 能改组员, 能申请入组, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 读必填数据, 自动推得到 } from "@/lib/project/db"; import { 回收认的最近跟进, 超时成员线, 超时线 } from "@/lib/biz-core/reclaim-day"; import { 能管项目, 能改项目下一步时间 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
+import { 项目业务线 } from "@/lib/biz-core/assign-line"; import { 能加组员, 能改组员, 能申请入组, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 读必填数据, 自动推得到 } from "@/lib/project/db"; import { 回收认的最近跟进, 超时成员线, 超时线 } from "@/lib/biz-core/reclaim-day"; import { 能管项目, 能改项目下一步时间 } from "@/lib/biz-core/project-can";
 import { 露客户, 入组申请状态, 申请已过期, 能进公海的阶段 } from "@/lib/project-core/db";
 import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/biz-core/required";
 import { 是导入项目 } from "@/lib/project-core/imported-db";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 转项目可选的人 } from "@/lib/enterprise/project-transfer-people";
 import { 有规矩 } from "@/lib/house-rules";
 import { 列无效凭证 } from "@/lib/biz-core/invalid-attach-gate"; import { 看得到的凭证们, 审批人看得到的凭证们 } from "@/lib/biz-core/invalid-proof-view";
@@ -33,22 +33,20 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图中跳过 } from "@/lib/biz-core/view-as"; import { 读项目类别现状 } from "@/lib/enterprise/reason-class-edit";
 import { 算AI卡入口 } from "@/lib/ai-card-entry";
 import { 清空项目钱, 项目金额遮 } from "@/lib/project/amount-mask";
-import { 别人的转让话 } from "@/lib/enterprise/transfer-why-off"; import { 读删除头 } from "../../delete-requests/setting"; import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 能领公海, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 能填结算, 只读角色, 只看的人, 只看某人要改话, type 权限项目 } from "@/lib/biz-core/permissions";
+import { 别人的转让话 } from "@/lib/enterprise/transfer-why-off"; import { 读删除头 } from "../../delete-requests/setting"; import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 能领公海, 能删除, 能新建和领取, 是系统管理员, 能填结算, 只读角色, 只看的人, 只看某人要改话 } from "@/lib/biz-core/permissions";
 import { 项目来历 } from "@/lib/enterprise/customer-merge";
-
 import { 跨并待确认of } from "./cross-merge-wait";
-
 import { 客户事项挡, 页面能改沟通, 能改沟通of, 页面能删沟通, 能删沟通of, 本人限时可改of, 本人可改到, 下一步跟着改of, 系统记的沟通们, 改删不了的沟通们 } from "@/lib/enterprise/follow-perm";
 import { 沟通留痕们 } from "@/lib/enterprise/follow-edited";
 import { 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
-import { 沟通附件们 } from "@/lib/attachments";
+import { 沟通附件们 } from "@/lib/biz-core/attachments";
 import { 附件带删权 } from "@/lib/enterprise/follow-attach-del";
 import type { 附件 } from "@/lib/attachment-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 负责人可推 } from "@/lib/project-core/org-rules";
 import { 结算开着 } from "@/lib/project-core/settle-switch";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 记沟通要下一步时间 } from "@/lib/project-core/timeout";
-import { 停用项目进公海理由 } from "@/lib/offboard-db";
+import { 停用项目进公海理由 } from "@/lib/biz-core/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话 } from "@/lib/project-core/pool-rules";
 import { 创建人算市场成员 } from "@/lib/biz-core/creator-market";
 import { 露沟通判, 回避豁免, 回避下靠创建人豁免, 项目回避人含老数据 } from "@/lib/biz-core/pool-owner";
@@ -58,17 +56,13 @@ import { 本套位置 } from "@/lib/project-core/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 我能代判, 可能是代判人 } from "@/lib/project/lead-verify-creator";
 import { 客户显名 } from "@/lib/biz-core/customer-title";
-import { 单名打过码, 教练文字打码法 } from "@/lib/biz-core/name-mask"; import { 项目页教练打码 } from "@/lib/enterprise/project-page-coach-mask"; import { 市场转向地址 } from "./market-redirect"; import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask"; import { 验证公海打码 } from "@/lib/biz-core/pool-mask-restore"; import { 附件名公海码 } from "@/lib/biz-core/pool-attach-name";
+import { 单名打过码, 教练文字打码法 } from "@/lib/biz-core/name-mask"; import { 项目页教练打码 } from "@/lib/enterprise/project-page-coach-mask"; import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/biz-core/phone-mask"; import { 验证公海打码 } from "@/lib/biz-core/pool-mask-restore"; import { 附件名公海码 } from "@/lib/biz-core/pool-attach-name";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/biz-core/stage-gates";
-import { 待分配占位 } from "@/lib/enterprise/await-assign";
+import { 待分配占位 } from "@/lib/biz-core/await-assign";
 import { 换负责人 } from "@/lib/project-core/owner-write";
-import { 隔级才看得到, 市场进不了详情, 读市场并入项目, 读本人并入项目, 读离职交接自, 读市场停用建 } from "@/lib/biz-core/market-view-db"; import { 读市场身份 } from "@/lib/biz-core/market-detail-db";
-import { 离职交接走了 } from "@/lib/biz-core/offboard-scope";
-import { 读市场成员们 } from "@/lib/biz-core/market-members-db";
-import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/biz-core/market-view";
+import { 隔级才看得到, 读离职交接自 } from "@/lib/biz-core/market-view-db";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/biz-core/pool-line-view"; import { 别线自己的项目, 空所在地 } from "@/lib/enterprise/pool-line-own-project"; import { 公海按线开着 } from "@/lib/pool-by-line-switch"; import { 收起话, 沟通给看档 } from "@/lib/biz-core/pool-line-scope";  import { 我写的沟通, 本人传的附件, type 我写的一页 } from "@/lib/enterprise/pool-line-own-talk"; import type { 问过收回 } from "@/lib/enterprise/customer-follow-feed";
-import { 仅项目可见 } from "@/lib/biz-core/project-only-customers";
 import { dayjs, 带暂停 } from "@/lib/utils";
 import { 暂停置灰话们除, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
@@ -85,11 +79,10 @@ import type { 项目画像 } from "./ProjectExtras";
 import { 取项目补画像记录们 } from "@/lib/project/profile-receipts";
 import type { 项目详情, 项目卡点, 放回方式, 项目详情Props } from "./ProjectDetail";
 import { 去空, 有值 } from "@/lib/empty-value";
-import { 带通知参数, type 通知参数 } from "@/lib/project/customer-detail-href"; import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
+import { 带通知参数, type 通知参数 } from "@/lib/project/customer-detail-href";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 能动定时 } from "@/lib/enterprise/scheduled-assign"; 
-
 import { 改写合同列, 套合同合计 } from "@/lib/project/contracts-db";
 import { 合同卡数据of } from "@/lib/project/contract-card-db";
 import { 多合同开着 } from "@/lib/project-core/contracts-switch"; import { 凭证开着 } from "@/lib/project-core/proof-switch";
@@ -97,6 +90,7 @@ import { 多合同开着 } from "@/lib/project-core/contracts-switch"; import { 
 import { 能切金额待核 } from "@/lib/project/amount-pending"; import { 节点理由显示 } from "@/lib/project-core/lead-verify-words";
 import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 流失细分of } from "./lost-detail";
+import { 市场去向, 项目页去向, 停项目页 } from "@/lib/biz-core/project-page-where";
 
 /**
  * 项目详情的取数（原 page.tsx 的整段，11-12 客户详情合并第 2 批抽出来）：项目详情页和客户详情的项目区共用，权限、露不露、各卡的数据一个算法。
@@ -109,70 +103,6 @@ export type 项目详情载入 =
   | { 种: "只给名"; customerId: string; 项目名: string; 客户名: string; 沟通: 我写的一页 }
   | { 种: "有"; customerId: string; 露: boolean; /** 客户是别线公海客户：客户资料只给名字，项目页不再跳客户页（T-0759） */ 别线客户: boolean; 客户入口: "详情" | "只读卡" | "文字"; props: 项目详情Props };
 
-/** 被挡在详情外、转去客户页那一行（P-界面-11）：搜项目名、高亮 */
-
-/**
- * 市场角色已分出去的那条（11-04 P-看-06）：列表里真有这一行的转回客户页（11-12 X-107，原来是项目页）高亮，别的 404；不是这种情况给 null。读项目详情 和 项目页去向 共用。
- * 按部门认的市场成员、没有市场角色的（P-看-17，用户 11-24；X-165 扩到兼销售 / 销管 / 项目组员等）：市场视角不认他，列表照 P-看-05 有自己建的、已分给别人的那几行，
- * 详情 能看项目 只认业务角色、不过的——同样转到这一行，不落 404（兼销管按下属口径能进的照常进）（客户页带 hl 时给他画同一套项目页，customers/page.tsx）
- */
-async function 市场去向(me: SessionUser, p: 权限项目 & { id: string; name: string; ownerId: string; creatorId: string; pooledAt: Date | null }, 已加入: string[]): Promise<{ 种: "无" } | { 种: "转向"; 到: string } | null> {
-  if (!有规矩("项目")) return null;
-  if (!(await 市场进不了详情(me.id, p.id, { ownerId: p.ownerId, pooledAt: p.pooledAt, creatorId: p.creatorId, 已加入 }))) {
-    // 先按项目本身筛（自己建的、分给别人、没进组、不在公海，同 部门市场无市场角色该转向 前半），绝大多数打开不多读市场成员设置
-    // 自己建的项目被合并走后留下的那个（并入名单里）也算自己建的，点进去同样转回列表那行
-    if (p.ownerId && p.ownerId !== me.id && !p.pooledAt && !已加入.includes(me.id)) {
-      const org = await 权限组织();
-      const 成员集 = org ? await 读市场成员们(org) : null;
-      if (org && 成员集 && 部门市场无市场角色(org, me.id, 成员集)) {
-        const 并入 = p.creatorId === me.id ? [] : await 读本人并入项目(me.id);
-        if (部门市场无市场角色该转向(org, me.id, 成员集, { ...p, 已加入 }, 并入) && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "转向", 到: await 市场转向地址(me, p) };
-      }
-    }
-    return null;
-  }
-  const 身份 = await 读市场身份(me.id);
-  const 圈 = 身份?.圈 ?? [];
-  // 停用直属下级建的、没离职交接走的（T-0565 审后①）：和在职直属建的同口径（只看进度、点开转向客户页），不能落到「无」= 点开 404
-  const 停用建的 = (await 读市场停用建(me.id)).includes(p.creatorId) && !离职交接走了(p.creatorId, await 读离职交接自(身份?.org ?? null, me.id, p));
-  // P-界面-11：落点从项目页换到客户页（X-107：市场角色左栏只有「客户」，客户页就是他们原来的项目页），同样搜项目名、高亮那一行
-  if (p.ownerId && (圈.includes(p.creatorId) || 停用建的 || (await 读市场并入项目(me.id)).includes(p.id))) return { 种: "转向", 到: await 市场转向地址(me, p) };
-  return { 种: "无" };
-}
-
-/**
- * /projects/<id> 先走的轻判断（11-12 第 2 批审查 #3）：只取决定跳不跳要的几个字段，不读整份详情。
- * 口径和 读项目详情 + 页面那条跳转一一对上：找不到 / 市场挡 / 能看项目不过 / 公海回避 = 无；市场列表里有 = 转向；
- * 看得到客户（= 露 且 客户入口 详情）= 跳客户页项目页签；看不到客户的（只读卡、只露名字）= 留在项目页读整份
- */
-export async function 项目页去向(me: SessionUser, id: string): Promise<{ 种: "无" } | { 种: "转向"; 到: string } | { 种: "客户页"; 到: string } | { 种: "留" }> {
-  if (!有规矩("项目")) return { 种: "留" };
-  const p = await prisma.project.findUnique({
-    where: { id },
-    // 能看项目 要的列同一份（权限项目选，含待分配本线放开 P-转-42 那几格）
-    select: { id: true, name: true, customerId: true, ...权限项目选 },
-  });
-  if (!p) return { 种: "无" };
-  const 已加入 = p.members.map((m) => m.userId);
-  const 市场 = await 市场去向(me, p, 已加入);
-  if (市场) return 市场;
-  const 组织 = await 权限组织();
-  if (!能看项目(me, { ...p, 已加入, 离职交接自: await 读离职交接自(组织, me.id, p) }, 组织)) return { 种: "无" };
-  // 只靠创建人才进得来的（E-846）：留在项目页读只读视图，不跳客户页（客户页会摆客户名下别的项目、负责人）
-  // 公海里本人放回的（E-857）：回避下靠创建人豁免才看得到的也算，同样留在项目页读只读视图
-  const 放回人 = p.pooledAt ? await 项目回避人含老数据(prisma, p) : null;
-  if (创建人只读看(me, { ...p, 已加入 }, 组织, await 回避下靠创建人豁免(me, { pooledAt: p.pooledAt, creatorId: p.creatorId }, 放回人))) return { 种: "留" };
-  // 只负责项目的人（仅项目，lib/enterprise/project-only-customers.ts）：客户看不到也跳客户页，那边是受限客户详情
-  if (!(await 看得到的客户([p.customerId])).has(p.customerId) && !(await 仅项目可见(me, p.customerId))?.includes(p.id)) return { 种: "留" };
-  if (p.pooledAt && 原负责人回避()) {
-    const 上一任 = await 项目回避人含老数据(prisma, p); // Project.poolPrevOwnerId（E-417 包 2）；列没记的老数据照旧按 ownerId 认
-    // 市场成员创建人自己放回的：回避只拦领、不拦看（E-855 / E-857），仍留在项目页读只读视图
-    if (me.id === 上一任 && !(p.creatorId === me.id && 创建人算市场成员(组织, me.id)) && !(await 回避豁免(me))) return { 种: "无" };
-  }
-  // 别线公海（P-公海-21、T-0759）：客户页那边只读或没有这个项目的内容，留在项目页（回避上面先判过）
-  if (await 停项目页(me, p)) return { 种: "留" };
-  return { 种: "客户页", 到: 客户页项目地址(p.customerId, p.id) };
-}
 
 /**
  * 客户页带着 ?project= 来（T-0759）：这个项目是这位客户的、项目页也留得住（同 项目页去向，不会再跳回来）= 项目页地址；别的 null。
@@ -185,11 +115,6 @@ export async function 只给名项目去(me: SessionUser, customerId: string, pr
   return (await 项目页去向(me, projectId)).种 === "留" ? 带通知参数(`/projects/${encodeURIComponent(projectId)}`, 参) : null;
 }
 
-/** 别线公海里该停在项目页、不去客户页的：项目不在公海而客户在别线公海；或项目自己在别线公海而客户不在（客户也在的照旧去客户只读页） */
-async function 停项目页(me: SessionUser, p: { id: string; customerId: string; pooledAt: Date | null }): Promise<boolean> {
-  if (!p.pooledAt) return 别线公海只读(me, p.customerId);
-  return (await 别线公海项目只给名(me.id, [p.id])).has(p.id) && !(await 别线公海只读(me, p.customerId));
-}
 
 /** 存字典项名的格（项目标签、物流状态）：现值 + 下拉选项（「其他」要另写一句，这里一改就存，不给选）；存着、后来停用的那项也摆上 */
 async function 字典格(种类: "projTag" | "projLogistics", v: string | null): Promise<{ 值: string | null; 选项: string[] }> {

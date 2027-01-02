@@ -15,9 +15,9 @@ const 不用清: Record<string, string> = {
 };
 /** 必须调帮手的现有入口（钉住，防正则失效后守卫形同虚设） */
 const 必调 = [
-  "src/app/(app)/customers/[id]/actions.ts",
-  "src/app/(app)/customers/[id]/project-actions.ts",
-  "src/lib/project/db.ts",
+  "src/actions/customer-detail-actions.ts",
+  "src/actions/customer-project-actions.ts",
+  "src/lib/flows/project-follow.ts",
   "src/lib/project/wizard.ts",
   "src/lib/project/from-lead.ts",
   "src/lib/enterprise/dedupe-claim.ts",
@@ -54,13 +54,16 @@ describe("写 lastFollowAt 的地方要同时清历史隐藏标记", () => {
 
   it("向导接着建 / 只建客户接着建 在 src 下的调用都传了 清历史隐藏标记", () => {
     const 漏传: string[] = [];
+    let 调用数 = 0;
     for (const f of 文件们) {
       if (!f.startsWith("src/") || f === "src/lib/project/wizard.ts") continue;
       const s = 读(f);
-      for (const m of s.matchAll(/\b(?:向导接着建|只建客户接着建)\(([^;)\n]+)/g)) {
+      for (const m of s.matchAll(/(?<![\p{L}\p{N}_])(?:向导接着建|只建客户接着建)\(([^;)\n]+)/gu)) {
+        调用数++;
         if (!m[1].includes("清历史隐藏标记")) 漏传.push(`${f}: ${m[0]}`);
       }
     }
+    expect(调用数, "一处调用也没扫到：函数改名了或正则失效").toBeGreaterThan(0);
     expect(漏传).toEqual([]);
   });
 });

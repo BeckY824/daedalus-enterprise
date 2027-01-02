@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { maskPhone } from "@/lib/utils";
-import { saveCustomer, patchCustomer, patchCustomerRegion } from "@/app/(app)/customers/actions";
+import { saveCustomer, patchCustomer, patchCustomerRegion } from "@/actions/customer-actions";
 
 let 别人: string;
 let 序 = 0;

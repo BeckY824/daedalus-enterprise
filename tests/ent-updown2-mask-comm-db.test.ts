@@ -18,6 +18,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 金额遮这个项目 } from "@/lib/project/amount-mask";
 import { 市场可全看创建人们, 是市场创建全看客户 } from "@/lib/biz-core/market-view-db";
 
@@ -84,7 +85,7 @@ describe("必改 3：遮金额跟上看的范围", () => {
     expect(await 以(市管, () => 金额遮这个项目(市管, 项.孙自己))).toBe(false);
   });
   it("列表合计：只剩下属自己负责的那一条；被遮的单数照算", async () => {
-    const d = await 以(市管, () => 读项目列表(市管, {}, undefined, { 每列: true, 要列表页: false }));
+    const d = await 以(市管, () => 读项目列表(市管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     expect(d.看板合计.reduce((n, g) => n + g.amount, 0)).toBe(额.孙自己);
     expect(d.看板合计.reduce((n, g) => n + g.数, 0)).toBeGreaterThanOrEqual(4);
   }, 120_000);

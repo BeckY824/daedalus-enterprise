@@ -23,14 +23,15 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 市场成员key } from "@/lib/biz-core/market";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 总线索只计数, 总线索只计数话, 漏斗公海链接, 漏斗链接, 名单链接, 公海名单链接, 数字链接, 名单段, 名单键们, 不点开键, type 名单键 } from "@/packs/channels/lib/channel-stats";
-import { 读项目列表 } from "@/lib/project/list"; import { 公海名单候选 } from "@/lib/biz-core/pool-list-cond";
+import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim"; import { 公海名单候选 } from "@/lib/biz-core/pool-list-cond";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 算看板, 看板时段, 榜链接, 自定义, type 档 } from "@/packs/channels/lib/channel-dash";
 import { 统计按未收窄范围算 } from "@/lib/biz-core/coach-scope-stats";
 import { 历史分析来源, 仅记录用来源, 补建批次 } from "@/lib/project-core/system-created";
-import { 设待认领起点 } from "@/lib/project-core/pending-claim-start";
+import { 设待认领起点 } from "@/lib/pending-claim-start";
 import { 日期段界 } from "@/lib/custom-date-range";
 import { 北京时刻 } from "./helpers/beijing-date";
 
@@ -45,7 +46,7 @@ const 键们 = (Object.keys(名单键们) as 名单键[]).filter((k) => !不点�
 const 设 = (谁: 人) => { mocks.user = { ...mocks.user, id: 谁.id, name: 谁.name, role: 谁.role }; };
 const 统计of = (谁: 人) => { 设(谁); return 以谁的身份(谁.id, () => 读渠道统计([甲渠道, 全公海].map((id) => ({ id, createdAt: 北京时刻("2026-01-01 08:00"), endDate: null })), new Date(), 谁)); };
 const spof = (链: string) => Object.fromEntries(new URL(链, "http://x").searchParams);
-const 列表总数 = async (谁: 人, 链: string) => { 设(谁); return (await 以谁的身份(谁.id, () => 读项目列表(谁, spof(链)))).总数; };
+const 列表总数 = async (谁: 人, 链: string) => { 设(谁); return (await 以谁的身份(谁.id, () => 读项目列表(谁, spof(链), 公海超时收回))).总数; };
 /** 照公海页 page.tsx 认地址栏：projChannel + phase 是渠道名单，createdFrom / createdTo 是项目创建时间 */
 const 公海页 = async (谁: 人, 链: string) => {
   设(谁);

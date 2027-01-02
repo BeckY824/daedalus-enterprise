@@ -1,6 +1,6 @@
 "use client";
 
-import { 加组员角色, 改组员角色, 加项目异常类别, 改项目异常类别 } from "@/app/(app)/projects/actions";
+import { 加组员角色, 改组员角色, 加项目异常类别, 改项目异常类别 } from "@/actions/project-rule-actions";
 import { type 组织规则 } from "@/lib/project-core/org-rules";
 import type { 导出必填拦截Action } from "./required-block-actions";
 import { RevertLastCard, type 回退动作 } from "./RevertTrial";

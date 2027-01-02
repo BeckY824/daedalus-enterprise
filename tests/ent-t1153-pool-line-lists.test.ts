@@ -27,7 +27,8 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
-import { 数首页卡, 数没填签约两类 } from "@/lib/project/home-cards-db";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
+import { 数首页卡, 数没填签约两类 } from "@/lib/enterprise/home-cards-db";
 import { 卡点看板 } from "@/lib/biz-core/blocker";
 import { 复盘主题of } from "@/packs/coach/lib/coach-topic-db";
 
@@ -68,7 +69,7 @@ beforeAll(async () => {
 beforeEach(async () => { process.env.CRM_ENTERPRISE = "1"; await 设开关(true); 忘掉企业版范围(); });
 afterAll(async () => { vi.useRealTimers(); await 设开关(null); await raw.$disconnect(); fs.rmSync(临时.dir, { recursive: true, force: true }); });
 
-const 名单 = (id: string, f: string) => 作为(id, async (me) => (await 读项目列表(me as never, { f })).行.map((p) => p.id));
+const 名单 = (id: string, f: string) => 作为(id, async (me) => (await 读项目列表(me as never, { f }, 公海超时收回)).行.map((p) => p.id));
 
 describe("T-1153 别线公海项目", () => {
   it("教练：首页卡下钻不带别线公海项目，卡上的数和名单一致", async () => {

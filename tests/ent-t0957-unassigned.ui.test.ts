@@ -12,11 +12,11 @@ const plugin: Plugin = { name: "unassigned-view-only", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){},prefetch(){}});export const usePathname=()=>'/contacts';export const useSearchParams=()=>new URLSearchParams();");
   stub(/components\/DataList$/, "export default function D(p){return <button onClick={()=>p.行点击&&p.行点击(window.行)}>开这行</button>}");
-  stub(/(^\.\/actions|\[id\]\/actions)$/, `const f=async()=>{window.次=(window.次||0)+1;return {ok:true,挂到:null}};
+  stub(/customer-detail-actions$|^\.\/actions$/, `const f=async()=>{window.次=(window.次||0)+1;return {ok:true,挂到:null}};
     export const saveContact=f,saveUnassignedContact=f,deleteContact=f,deleteUnassignedContact=f,detachContact=f,undoDetachContact=f,restoreContact=f,联系人号码先查=async()=>({ok:true,撞了:[]});`);
   stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true});");
   stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
-  stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null;");
+  stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null;");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

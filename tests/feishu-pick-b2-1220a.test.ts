@@ -29,7 +29,7 @@ import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 建档理由标, 标建档, 合并候选 } from "@/packs/feishu/lib/feishu-pick-hints";
 import type { 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 
 const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-b2-"));
 afterAll(async () => {

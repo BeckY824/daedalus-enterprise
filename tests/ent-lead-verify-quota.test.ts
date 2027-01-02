@@ -16,7 +16,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 批量自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 批量自动分配 } from "@/actions/lead-assign-actions";
 import { 自动分配不参与key, 不设配额key, 本月加额, 配额of, 月份 } from "@/lib/biz-core/lead-assign";
 import { 销售初判, 市场复核, 销售终验, 总管理终判 } from "@/lib/project/lead-verify";
 import { 改节点 } from "@/lib/project/db";

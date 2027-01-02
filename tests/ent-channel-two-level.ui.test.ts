@@ -20,25 +20,24 @@ const 长主 = "某某超长跨境电商直播间合作主渠道（华东区）"
 const 长子 = "某某超长子渠道账号名字".repeat(3);
 const plugin: Plugin = { name: "two-level-boundaries", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
-  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
+  stub(/\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/(^\.\/|customers\/)pool-actions$/, `const f=${空跑};export const 放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
+  stub(/pool-claim-actions$|(^\.\/|customers\/)pool-actions$/, `const f=${空跑};export const 放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
+  stub(/\/CustomerPick$/, "export default function C(){return null}");
   // 表单那两份料点开才取（11-15，form-data-action.ts）：首屏给了 channels 的用例用不上；没给的点开拿这一份
-  stub(/(^\.|\/customers)\/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>{window.__取料次=(window.__取料次??0)+1;await new Promise(r=>setTimeout(r,window.__取料延时??50));await window.__取料闸;return {channels:window.__表单渠道??[],建档:window.__表单建档??null}};", "async()=>null"));
+  stub(/(^\.|\/customers)\/form-data-action$|line-lock-actions$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>{window.__取料次=(window.__取料次??0)+1;await new Promise(r=>setTimeout(r,window.__取料延时??50));await window.__取料闸;return {channels:window.__表单渠道??[],建档:window.__表单建档??null}};", "async()=>null"));
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
   // 页头「新建 ▾ → 新建项目」那条路（projects/NewProjectFlow.tsx，点了才挂）：里面的选客户、建项目都是 server action，这里换成一块牌子
   stub(/projects\/NewProjectFlow$/, "export default function F(){return <div className='new-proj-flow-stub'/>}");
   stub(/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "export default function D(){return null}");
-  stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
   // 客户页、渠道页各自的 ./actions 都落到这一份
-  stub(/^(\.\/|\.\.\/)actions$|^(?:@\/app\/\(app\)\/projects\/actions|@\/packs\/channels\/ui\/actions)$/, `const f=${空跑};export const 改项目下一步时间=f;
+  stub(/board-fill-action$|\/project-actions$|customer-actions$|customer-detail-actions$|customer-check-actions$|^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `const f=${空跑};export const 改项目下一步时间=f;
     export const saveCustomer=f,checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,assignSalesOwner=f,取全部客户ids=f,bulkFollowStatus=f,撤销改负责人=f,deleteCustomers=f,
     删除前清点=async()=>({}),客户删除预检=async()=>({ok:true}),转走项目预览of=async()=>({项目数:0,项目:[]}),供应商候选=async()=>[],
     saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,

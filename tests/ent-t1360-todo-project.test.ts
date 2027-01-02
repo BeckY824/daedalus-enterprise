@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { saveTask, savePlan } from "@/app/(app)/customers/[id]/actions";
+import { saveTask, savePlan } from "@/actions/customer-detail-actions";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
 vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);
@@ -152,7 +152,7 @@ describe("AI 拟的跟进计划", () => {
   const 挂在 = async (subject: string) => (await raw.followPlan.findFirstOrThrow({ where: { subject } })).tagProjectId;
 
   it("写客户计划时：卡上或来源沟通明确是哪个项目才带；别家的、没说的空着", async () => {
-    const { applyProposal } = await import("@/app/(app)/dashboard/apply");
+    const { applyProposal } = await import("@/actions/ai-apply");
     // 同批已占客户 = 项目下一步这一批里写过了；现有那件同一天（不比它远），这几张才退回写客户跟进计划（T-1364）
     await raw.project.update({ where: { id: 项 }, data: { nextStepText: "这批先写的", nextStepAt: new Date(明天()) } });
     const 写 = (c: ReturnType<typeof 卡>, 来源项目?: string) => applyProposal(c as never, { 同批已占客户: [客], ...(来源项目 ? { 来源项目 } : {}) });
@@ -167,7 +167,7 @@ describe("AI 拟的跟进计划", () => {
   });
 
   it("项目模式开着写项目下一步，不另建客户计划", async () => {
-    const { applyProposal } = await import("@/app/(app)/dashboard/apply");
+    const { applyProposal } = await import("@/actions/ai-apply");
     expect(await applyProposal(卡("下一步做这个", 项) as never)).toMatchObject({ ok: true });
     expect((await raw.project.findUniqueOrThrow({ where: { id: 项 } })).nextStepText).toContain("下一步做这个");
     expect(await raw.followPlan.count()).toBe(0);
@@ -186,7 +186,7 @@ const 建外人 = async () => {
 
 describe("看不到原项目的人", () => {
   it("接口里没有编号；改标题原项目不丢；代号存到别的待办上当没选", async () => {
-    const { 待办项目选项 } = await import("@/app/(app)/customers/[id]/todo-project-actions");
+    const { 待办项目选项 } = await import("@/actions/todo-project-actions");
     const { 以谁的身份, 忘掉企业版范围 } = await import("@/lib/biz-core/visibility");
     const 外 = await 建外人();
     // 外人是这位客户的负责人（能改客户下的待办），「项目甲」是别人的、自己没进组，看不到
@@ -254,7 +254,7 @@ describe("一批客户取名", () => {
 
 describe("客户页默认项目", () => {
   it("网址带着的项目才预选；页面自己挑的页签不算", async () => {
-    const { 网址指明的项目 } = await import("@/app/(app)/customers/[id]/TodoProjectField");
+    const { 网址指明的项目 } = await import("@/components/customer/TodoProjectField");
     const 网址 = (search: string) => vi.stubGlobal("window", { location: { search } });
     网址("");
     expect(网址指明的项目("p1")).toBeUndefined();
@@ -265,7 +265,7 @@ describe("客户页默认项目", () => {
   });
 
   it("带了默认项目、但它不在可选里（已结束）：框里空着，不改带别的", async () => {
-    const { 新建默认项目 } = await import("@/app/(app)/customers/[id]/TodoProjectField");
+    const { 新建默认项目 } = await import("@/components/customer/TodoProjectField");
     expect(新建默认项目([{ id: "a" }], "已结束的")).toBeUndefined();
     expect(新建默认项目([{ id: "a" }, { id: "b" }], "b")).toBe("b");
     expect(新建默认项目([{ id: "a" }])).toBe("a");

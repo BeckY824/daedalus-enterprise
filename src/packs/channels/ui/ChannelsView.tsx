@@ -27,7 +27,7 @@ import type { 取漏斗名单 } from "@/packs/channels/ui/FunnelList";
 import type { 渠道行 } from "@/packs/channels/ui/channel-row";
 import { useBusiness } from "@/lib/business-client";
 import { 聚焦首项 } from "@/lib/modal-focus";
-import { useFormGuard } from "@/lib/form-guard";
+import { useFormGuard } from "@/components/form-guard";
 import Link from "next/link";
 import { RosterNote } from "@/packs/channels/ui/RosterNote"; import { 起算开Provider, 链起算of } from "@/packs/channels/ui/since-ctx"; import { 余额列 } from "@/packs/channels/ui/balance-col";
 import { 拼全称, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/packs/channels/lib/channel-stats";
@@ -251,7 +251,7 @@ function ChannelsView({
   const 详情 = 详情id ? 全部行.find((r) => r.id === 详情id) ?? null : null;
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
-  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）
+  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，components/form-guard.tsx）
   const 守 = useFormGuard({ open, form, 草稿键: editing ? `编辑渠道:${editing.id}` : "新建渠道", 编辑: !!editing, 关: () => { setOpen(false); setEditing(null); }, 忙: saving, afterOpenChange: 聚焦首项 });
   /** 只有一个人：渠道负责人那一列和筛选都不摆（审查 D2 / M3） */
   const 不问归属 = !ownerId && 列表不问归属(users, 全部行.map((r) => r.channelOwnerName));

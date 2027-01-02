@@ -1,5 +1,5 @@
 /**
- * 企业版 · 飞书 / 钉钉通讯录 → 组织架构（src/lib/enterprise/org-sync.ts）。
+ * 企业版 · 飞书 / 钉钉通讯录 → 组织架构（src/lib/enterprise-import/org-sync.ts）。
  *
  * 真适配器 + 假网（tests/helpers/ent-fake-net.ts），录制在 tests/fixtures/ent-{feishu,dingtalk}-contacts.json。
  * 裁判：
@@ -26,7 +26,7 @@ import {
   读通讯录设置,
   通讯录到点了,
   通讯录间隔毫秒,
-} from "@/lib/enterprise/org-sync";
+} from "@/lib/enterprise-import/org-sync";
 import { 假网, 断网, 超时, type 录制, type 响应 } from "./helpers/ent-fake-net";
 
 const 飞书录 = feishuContacts as unknown as 录制;

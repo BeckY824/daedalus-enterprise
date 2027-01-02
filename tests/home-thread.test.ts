@@ -25,7 +25,7 @@ import {
   新起一屏,
   清空所有屏,
   首页屏,
-} from "@/lib/home-thread";
+} from "@/lib/agent/home-thread";
 
 const 问 = (scope: string, q: string) => addTurn(scope, { question: q, kind: "ask" });
 const 问句 = (scope: string) => 读屏(scope).map((t) => t.question);

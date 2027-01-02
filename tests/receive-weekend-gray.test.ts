@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/(app)/settings/actions", () => ({ 改我的接收设置: vi.fn(async () => ({ ok: true })) }));
+vi.mock("@/actions/member-admin-actions", () => ({ 改我的接收设置: vi.fn(async () => ({ ok: true })) }));
 
 async function 渲染(接收: boolean, 周末假日接收: boolean) {
   const { default: ReceiveBlock } = await import("@/app/(app)/settings/ReceiveBlock");

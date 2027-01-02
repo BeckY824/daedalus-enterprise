@@ -13,22 +13,22 @@ const plugin: Plugin = { name: "form-err-t0916", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
-  stub(/^\.\/actions$/, `const f=async x=>{window.__次=(window.__次||0)+1;await window.__等;return window.__回};
+  stub(/\/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
+  stub(/customer-detail-actions$|^\.\/actions$/, `const f=async x=>{window.__次=(window.__次||0)+1;await window.__等;return window.__回};
     export const saveTask=f,savePlan=f,saveContact=f,saveUnassignedContact=f,deletePlan=async()=>({ok:true}),联系人号码先查=async()=>({ok:true,撞了:[]});`);
-  stub(/^\.\.\/actions$/, `export const saveContract=async x=>{window.__次=(window.__次||0)+1;return window.__回},listContractLinks=async()=>({商机:[],计划:[],待办:[]});`);
+  stub(/customer-actions$|^\.\.\/actions$/, `export const saveContract=async x=>{window.__次=(window.__次||0)+1;return window.__回},listContractLinks=async()=>({商机:[],计划:[],待办:[]});`);
   stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true});");
   stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
   stub(/(^|\/)CustomerPick$/, "export default function P(){return null}");
-  stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null;");
+  stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import ContactForm from '@/app/(app)/customers/[id]/ContactForm';import TaskForm from '@/app/(app)/customers/[id]/TaskForm';
-    import PlanForm from '@/app/(app)/customers/[id]/PlanForm';import ContractForm from '@/app/(app)/customers/[id]/ContractForm';
+    import ContactForm from '@/app/(app)/customers/[id]/ContactForm';import TaskForm from '@/components/customer/TaskForm';
+    import PlanForm from '@/components/customer/PlanForm';import ContractForm from '@/app/(app)/customers/[id]/ContractForm';
     const 空=()=>{},关=()=>{window.__关=(window.__关||0)+1},种类=[{名:'手机',kind:'phone',active:true},{名:'微信',kind:'wechat',active:true}];
     const 号码们=[{kind:'wechat',value:'wx_test_a'},{kind:'phone',value:'12345'}];
     const 人={id:'p1',name:'测试人甲',position:null,phone:null,email:null,wechat:null,isPrimary:false,remark:null};

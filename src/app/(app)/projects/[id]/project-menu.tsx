@@ -1,6 +1,7 @@
 import type { MenuProps } from "antd";
 import { 独自一人 } from "@/lib/utils";
 import { 移交中灰话 } from "@/lib/biz-core/project-handover-text";
+import { 两行, 项目小标题 } from "@/components/project/menu-labels";
 import type { 项目详情Props } from "./ProjectDetail";
 
 /**
@@ -49,19 +50,6 @@ export function 项目菜单项们({ p, 候选 }: Pick<项目详情Props, "p" | 
 
 /** 项目区正在提交（领取、退回公海…）时客户页「更多操作 ▾」里项目那几项灰着写这句 */
 export const 项目忙说法 = "正在处理上一步，稍等";
-
-/** 菜单项两行：上面是名字，下面一行淡色小字说明（灰着的原因、会跳过哪几步…） */
-export function 两行(名: string, 注?: string) {
-  return (
-    <div className="menu-2l">
-      <div>{名}</div>
-      {注 && <div className="menu-2l-note">{注}</div>}
-    </div>
-  );
-}
-
-/** 菜单里项目那组的小标题：「项目 · 名称（节点）」，「发起点评 ▾」「更多操作 ▾」同一句（设计语言 D2 · M1-b） */
-export const 项目小标题 = (名: string, 节点?: string | null) => `项目 · ${名}${节点 ? `（${节点}）` : ""}`;
 
 type 菜单项们 = NonNullable<MenuProps["items"]>;
 /** 一组里：普通项在前，危险项（danger）放最后；两边都有才隔一条细线 */

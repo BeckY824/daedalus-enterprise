@@ -19,8 +19,8 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 超时转扫一遍, 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { saveCustomer } from "@/app/(app)/customers/actions";
-import { 建档只建客户 } from "@/app/(app)/projects/actions";
+import { saveCustomer } from "@/actions/customer-actions";
+import { 建档只建客户 } from "@/actions/project-create-actions";
 
 // 北京工作日上午 10:00
 const 起 = new Date(1_700_013_600_000);

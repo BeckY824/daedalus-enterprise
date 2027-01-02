@@ -15,7 +15,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
 import { BUSINESS_PRESETS, DEFAULT_BUSINESS, mergeBusiness, stageLabel, 阶段值, 阶段名问题, 外贸阶段名 } from "@/lib/business-config";
 import { OPP_STAGES } from "@/lib/constants";
-import { saveBusinessSettings } from "@/app/(app)/settings/actions";
+import { saveBusinessSettings } from "@/actions/member-admin-actions";
 import { 造客户, 造商机 } from "./r2-data-helpers";
 
 const 外贸 = BUSINESS_PRESETS["外贸出口"];

@@ -4,7 +4,7 @@ import { DirtyMark } from "@/components/settings/SaveBar";
 import { useState } from "react";
 import { Button, Input, Select, Space, Tag } from "antd";
 import { useSettingsNote } from "@/components/settings/InlineNote";
-import { 测试飞书连接动作, 飞书表概况, 设飞书表 } from "@/app/(app)/settings/org-actions";
+import { 测试飞书连接动作, 飞书表概况, 设飞书表 } from "@/actions/feishu-connect-actions";
 import type { 主表槽, 测试结果, 数据表 } from "@/packs/feishu/lib/feishu-connect";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/biz-core/view-as-words";

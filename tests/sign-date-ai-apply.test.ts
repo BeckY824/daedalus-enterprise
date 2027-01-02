@@ -10,16 +10,17 @@ const mocks = vi.hoisted(() => ({ 调用: [] as unknown[][] }));
 vi.mock("@/lib/prisma", () => ({ prisma: { project: { findUnique: async () => ({ id: "pj1", phase: "商机", node: "首款到账", result: null }) } }, defaultClient: {} }));
 vi.mock("@/lib/audit", () => ({ recordAudit: async () => {} }));
 vi.mock("@/lib/project-core/org-rules-store", () => ({ 生效组织规则: async () => ({ 阶段: { 出口叫法: {} } }) }));
-vi.mock("@/app/(app)/projects/actions", () => ({
+vi.mock("@/actions/project-followup-actions", () => ({ 记项目沟通Action: async () => ({ ok: false }) }));
+vi.mock("@/actions/project-profile-actions", () => ({ 改项目画像Action: async () => ({ ok: false }) }));
+vi.mock("@/actions/project-actions", () => ({
   改项目节点: async (...a: unknown[]) => { mocks.调用.push(a); return { ok: true, 变了: true }; }, 终止项目进程: async () => ({ ok: false }),
-  记项目沟通Action: async () => ({ ok: false }), 改项目画像Action: async () => ({ ok: false }),
   线索初判Action: async () => ({ ok: false }), 市场复核Action: async () => ({ ok: false }), 销售终验Action: async () => ({ ok: false }),
   总管理终判Action: async () => ({ ok: false }), 销售认领Action: async () => ({ ok: false }),
 }));
 vi.mock("@/lib/enterprise/blocker-finish", () => ({ 完成卡点并收尾: async () => ({ ok: false }) }));
 vi.mock("@/packs/finance/ui/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }), 手填回款汇率: async () => ({ ok: false }) }));
-vi.mock("@/app/(app)/customers/[id]/actions", () => ({ saveContact: async () => ({ ok: false }) }));
-vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
+vi.mock("@/actions/customer-detail-actions", () => ({ saveContact: async () => ({ ok: false }) }));
+vi.mock("@/actions/customer-actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
 
 const { 做项目卡 } = await import("@/lib/agent/apply-project");
 const 我 = { id: "u1", name: "乙", role: "SALES" };

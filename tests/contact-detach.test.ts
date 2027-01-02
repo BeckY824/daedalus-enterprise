@@ -17,12 +17,12 @@ vi.mock("@/app/(app)/contacts/ContactsView", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { deleteCustomers, saveCustomer } from "@/app/(app)/customers/actions";
+import { deleteCustomers, saveCustomer } from "@/actions/customer-actions";
 import ContactsPage from "@/app/(app)/contacts/page";
 import {
   detachContact, undoDetachContact, saveUnassignedContact,
   deleteContact, deleteUnassignedContact, restoreContact,
-} from "@/app/(app)/customers/[id]/actions";
+} from "@/actions/customer-detail-actions";
 import { 名字在别处 } from "@/lib/agent/find-name";
 
 let A: { id: string };

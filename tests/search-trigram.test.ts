@@ -10,12 +10,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { defaultClient as db, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 客户关键词SQL, 客户号码SQL, 客户名索引式, 包含模式, 设三字索引, 三字可比, 名键必含字 } from "@/lib/search-keyword";
+import { 客户关键词SQL, 客户号码SQL, 客户名索引式, 包含模式, 设三字索引, 三字可比, 名键必含字 } from "@/lib/biz-core/search-keyword";
 import { 圈得少, 设圈上限 } from "@/lib/search-narrow";
 import { 看成客户编号 as 客户编号 } from "@/lib/customer-no";
-import { 号键SQL } from "@/lib/phone-dedupe";
+import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
 import { 分组数SQL, 取一段SQL, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
-import { 名键 } from "@/lib/enterprise-import/clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 
 const 迁移 = (f: string) => fs.readFileSync(path.resolve(__dirname, "../migrations", f), "utf8");
 

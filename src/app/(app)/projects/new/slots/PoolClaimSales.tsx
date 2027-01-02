@@ -4,8 +4,8 @@
  * 判定行只写客户在公海，不另摆「领取」键：底栏那一颗办完。
  */
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
-import { 领取 } from "../../../customers/pool-actions";
-import { 向导查号码 } from "../../../customers/number-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
+import { 向导查号码 } from "@/actions/number-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import type { 槽句柄 } from "../new-form-state";
 

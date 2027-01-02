@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button, Select, type SelectProps } from "antd";
-import { 搜客户, 取客户选项, type 可挑客户 } from "@/app/(app)/customers/[id]/pick";
+import { 搜客户, 取客户选项, type 可挑客户 } from "@/actions/customer-pick";
 
 type Props = Omit<SelectProps<string>, "options" | "showSearch" | "onSearch" | "filterOption" | "onChange"> & {
   initialOptions?: { id: string; name: string; label?: string }[];

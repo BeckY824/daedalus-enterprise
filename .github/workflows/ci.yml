@@ -185,6 +185,9 @@ jobs:
         run: |
           sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           npx playwright install --with-deps chromium
+      # 这片有录音用例才装 ffmpeg（T-1725）
+      - if: steps.scope.outputs.run == 'true'
+        run: bash scripts/ci/ffmpeg-for.sh ${{ steps.files.outputs.args }}
         # 与生产（Dockerfile 的 ENV TZ=Asia/Shanghai）一致。
         # vitest.config.ts 里也钉了一道，这里再写一次是为了让人看 workflow 就知道。
         # 每片在自己的机器上跑，测试库 prisma/test.db 各建各的，互不干扰
@@ -232,12 +235,12 @@ jobs:
     needs: select
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        days: [40, 月末]
-        part: [1, 2, 3, 4] # 改得多的一趟两半要 65 分钟，60 分钟时限装不下（01-01）
+        days: [40, 月末, 0] # 0 = 当天北京 23 点（CLOCK_HOUR，见下面 env）
+        part: [1, 2, 3, 4] # 按耗时均匀分（clock-split.mjs）；时限留到 90 分钟，界面多的一份要 70 多分钟（01-01）
     steps:
       - uses: actions/checkout@v4
       - id: files
@@ -262,13 +265,15 @@ jobs:
           BASE: ${{ needs.select.outputs.date_base }}
         run: |
           kept=$(node scripts/ci/clock-pick.mjs "$BASE" ${{ steps.files.outputs.all }})
-          mine=$(printf '%s\n' "$kept" | sed '/^$/d' | awk 'NR % 4 == ${{ matrix.part }} % 4' | tr '\n' ' ')
+          mine=$(node scripts/ci/clock-split.mjs ${{ matrix.part }} 4 $kept) || exit 1 # 按登记的耗时均匀分
           echo "args=$mine" >> "$GITHUB_OUTPUT"; echo "这一份要跑：${mine:-（没有）}"
       - if: steps.pick.outputs.args != ''
         run: |
           npx prisma generate
           sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           npx playwright install --with-deps chromium
+      - if: steps.pick.outputs.args != ''
+        run: bash scripts/ci/ffmpeg-for.sh ${{ steps.pick.outputs.args }}
       - if: steps.pick.outputs.args != ''
         run: bash scripts/ci/clock-chunks.sh ${{ matrix.days }} clock ${{ steps.pick.outputs.args }}
         env:

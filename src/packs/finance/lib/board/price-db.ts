@@ -14,7 +14,7 @@ import type { 谁 } from "@/lib/biz-core/permissions";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
-import { 存附件, 附件文件 } from "@/lib/attachments";
+import { 存附件, 附件文件 } from "@/lib/biz-core/attachments";
 import { 是图片, 规整文件名, 超限说明, 每条最多 } from "@/lib/attachment-rules";
 import fs from "node:fs";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";

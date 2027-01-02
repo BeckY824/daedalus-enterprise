@@ -17,6 +17,7 @@
  *   npx esbuild scripts/ent-money-switches.ts --bundle --platform=node --format=cjs --target=node22 --alias:@=./src \
  *     --external:./src/generated/prisma --external:@/generated/prisma --external:@opentelemetry/api --outfile=ent-money-switches.cjs
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import { prisma } from "@/lib/prisma";
 import { 接上能力授权 } from "@/lib/capability-license";
 import { 开关们, 打开开关, 撤回开关, 看现状, 查T0573, 探汇率, 前一天, type 开关名 } from "./ent-money-switches-core";

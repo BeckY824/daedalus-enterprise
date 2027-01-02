@@ -7,10 +7,11 @@ import { 别线公海只读, 别线公海项目只给名 } from "@/lib/biz-core/
 import { 沟通给看档 } from "@/lib/biz-core/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/biz-core/cooldown-talk-hide";
 import { 公海按线开着 } from "@/lib/pool-by-line-switch";
 import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
-import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
+import { 附件个数, 项目分类附件数 } from "@/lib/biz-core/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 附件口 } from "@/packs/attachment-steps";
+import { 登记认附件父记录, type 认下, type 附件父列 } from "@/lib/biz-core/attach-parent-enroll";
 import { 能管项目 } from "@/lib/biz-core/project-can"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 露客户 } from "@/lib/project-core/db";
 import { 能看合同 } from "@/lib/project/contracts-db";
@@ -25,7 +26,7 @@ import { 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of,
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
 import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
 import { 能往项目记沟通, 核售后回访, 核沟通项目 } from "@/lib/biz-core/follow-needs-project";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } from "@/lib/biz-core/market-view-db";
 
@@ -33,7 +34,6 @@ import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } f
 type 删的附件 = { userId: string | null; createdAt: Date };
 
 /** 只本人传的（用户 id）= 别线公海上我写的沟通，或看不到客户、只负责项目时我写的沟通（T-0806）：这条上的附件只给我自己传的 */
-type 认下 = { 叫法: string; 删依据?: string; 只本人传的?: string; 批次id?: string } | { 错: string; 状态: number };
 const 别线话 = "这位客户不存在或当前账号无权查看，请刷新确认";
 /** 别线公海客户（公海按业务线开着，pool-line-view.ts）：附件和别的内容一样不给 */
 async function 别线只读(客户: string, 我?: { id: string; role?: string | null } | null): Promise<boolean> {
@@ -325,7 +325,7 @@ export async function 签好件看不了(projectId: string): Promise<boolean> {
  * 联系人被删了、线索还在，线索页上照样能看能删
  */
 export async function 认附件父记录(
-  a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null; userId?: string | null; createdAt?: Date; priceLogId?: string | null; contractChangeId?: string | null; settleId?: string | null; settleReceiptId?: string | null },
+  a: 附件父列,
   要改: boolean | "删",
 ): Promise<认下> {
   // 到账凭证两列都有，按到账认（已确认的不能删、留痕写明是凭证）
@@ -400,3 +400,6 @@ export async function 认凭证附件(attachmentId: string, 要改: boolean | "�
   if (要改 && c.usedAt) return { 错: "凭证已经挂到无效记录上，不能删", 状态: 403 };
   return { 叫法 };
 }
+
+// 加载即登记（T-1798）：lib 和功能包经 biz-core 的登记口调
+登记认附件父记录({ 认父记录, 认附件父记录 });

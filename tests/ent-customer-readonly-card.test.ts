@@ -23,7 +23,7 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null }));
-vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => null }));
+vi.mock("@/components/project/SameNumberBanner", () => ({ default: () => null }));
 
 import type { ReactElement } from "react";
 import { prisma } from "@/lib/prisma";
@@ -35,12 +35,13 @@ import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
 import { 仅项目可见 } from "@/lib/biz-core/project-only-customers";
-import { 打开客户只读卡Action } from "@/app/(app)/projects/[id]/readonly-card-actions";
+import { 打开客户只读卡Action } from "@/actions/project-readonly-card-actions";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 项目关联们 } from "@/lib/project/relate";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 全局搜索 } from "@/actions/global-search";
@@ -229,7 +230,7 @@ describe("谁能开", () => {
     const p = await 项目(c, 乙.id, { creatorId: 丁.id, amount: 5000 });
     const 乙另 = await 项目(c, 乙.id, { creatorId: 乙.id, amount: 700 });
     忘掉企业版范围();
-    const 丁列 = await 以(丁, () => 读项目列表(丁 as never, {} as never));
+    const 丁列 = await 以(丁, () => 读项目列表(丁 as never, {} as never, 公海超时收回));
     const 行 = 丁列.行.find((r: { id: string }) => r.id === p) as { amount: number; contractAmount: unknown } | undefined;
     expect(行).toBeTruthy();
     expect(行!.amount).toBe(0);
@@ -239,7 +240,7 @@ describe("谁能开", () => {
     expect(合.reduce((n, g) => n + g.数, 0)).toBe(1);
     expect(合.reduce((n, g) => n + g.amount, 0)).toBe(0);
     忘掉企业版范围();
-    const 乙列 = await 以(乙, () => 读项目列表(乙 as never, {} as never));
+    const 乙列 = await 以(乙, () => 读项目列表(乙 as never, {} as never, 公海超时收回));
     expect((乙列.行.find((r: { id: string }) => r.id === p) as { amount: number }).amount).toBe(5000);
     expect((乙列.看板合计 as { amount: number }[]).reduce((n, g) => n + g.amount, 0)).toBe(5700);
     // 数据层：创建人读得到、写不了
@@ -455,10 +456,10 @@ describe("项目详情到卡的入口", () => {
     const { c, p, 客户名 } = await 搭();
     const 甲项目 = await 项目(c, 甲.id);
     忘掉企业版范围();
-    const 乙行 = (await 以(乙, () => 读项目列表(乙 as never, {} as never))).行.find((r: { id: string }) => r.id === p);
+    const 乙行 = (await 以(乙, () => 读项目列表(乙 as never, {} as never, 公海超时收回))).行.find((r: { id: string }) => r.id === p);
     expect(乙行).toMatchObject({ customerName: 客户名 });
     expect(乙行?.进不了客户详情).toBeUndefined();
-    const 甲行 = (await 以(甲, () => 读项目列表(甲 as never, {} as never))).行.find((r: { id: string }) => r.id === 甲项目);
+    const 甲行 = (await 以(甲, () => 读项目列表(甲 as never, {} as never, 公海超时收回))).行.find((r: { id: string }) => r.id === 甲项目);
     expect(甲行?.customerName).toBe(客户名);
     expect(甲行?.进不了客户详情).toBeUndefined();
   });

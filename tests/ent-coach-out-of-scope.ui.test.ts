@@ -20,7 +20,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import OutOfCoachScope from '@/app/(app)/projects/[id]/OutOfCoachScope';
+    import OutOfCoachScope from '@/components/project/OutOfCoachScope';
     createRoot(document.getElementById('root')).render(<BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><OutOfCoachScope /></BusinessProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();

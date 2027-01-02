@@ -8,7 +8,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 转客户范围 } from "@/lib/enterprise/carry-over-batch";
 import { getBusiness } from "@/lib/business";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 离职盖住的客户, 待确认 } from "@/lib/biz-core/handover-db";

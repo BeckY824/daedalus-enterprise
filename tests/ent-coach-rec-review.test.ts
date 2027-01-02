@@ -7,7 +7,6 @@
  *   - 沟通卡：录音点评带时长、负责人能听原声、别人不能；转写、正文给销售教练时号码打码（录的人自己是教练也照打），负责人看原文；开关关了不给
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -54,8 +53,8 @@ import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
 import { POST as 重试 } from "@/app/api/coach-rec/[id]/retry/route";
 import { POST as 发 } from "@/app/api/coach-rec/[id]/send/route";
 import { POST as 存稿 } from "@/app/api/coach-rec/[id]/draft/route";
+import { 有ffmpeg } from "./helpers/ffmpeg";
 
-const 有ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0 && spawnSync("ffprobe", ["-version"]).status === 0;
 const 人 = { 老板: "crr_boss", 甲: "crr_a", 管理员: "crr_adm", 教练: "crr_coach" } as const;
 type 谁 = keyof typeof 人;
 const 角色 = (r: 谁) => (r === "教练" ? "ADMIN" : "SALES");

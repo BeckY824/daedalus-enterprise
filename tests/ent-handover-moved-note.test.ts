@@ -13,7 +13,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
-import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 待确认的交接, 确认交接 } from "@/actions/handover-actions";
 
 const 转走 = "（已转给别人，确认时会跳过）";
 const 公海 = "（已进公海，确认时会跳过）";

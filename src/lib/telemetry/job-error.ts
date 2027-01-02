@@ -8,7 +8,7 @@
  * 写记录本身出任何错都吞掉，不影响下一项任务（也不影响原来的 console.error）。
  * 告警：同一任务连败 ≥3 次，scripts/ent-alert.mjs 的 R5 规则只发我方群。
  */
-import { 错误名, 认错误码, type 一行 } from "./fields";
+import { 错误名, 认错误码, type 一行 } from "@/lib/telemetry-fields";
 import { 写一条, 遥测开着 } from "./store";
 
 export const 夜扫出错类 = "夜扫任务出错";

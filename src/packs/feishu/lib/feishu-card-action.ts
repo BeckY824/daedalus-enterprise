@@ -1,3 +1,4 @@
+import { 页面动作 } from "@/lib/biz-core/page-acts";
 import { 读沟通原文 } from "@/lib/pack-read"; import { 留底写卡, 沟通原稿 } from "@/packs/feishu/lib/feishu-card-trace";
 import { 选定后 } from "@/packs/feishu/lib/feishu-two-customers"; import { createHash } from "node:crypto";
 import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
@@ -235,7 +236,7 @@ async function 核变动(点: 回调, 抢: 抢到, 我: SessionUser, 现在: num
   if (要重出) {
     const 挡 = await (依赖.能改内容 ?? 真能改内容)(我, f, new Date(现在));
     if (挡) return 拒(挡);
-    if (!态.条) return 拒("这条没有保存聊天原文，没法重出要点，请到系统里改");
+    if (!态.条) return 拒(卡片刚记的能撤(我, f, new Date(现在)) ? "这张卡上的文字不能单独去掉。要整条不留，点「撤销这条跟进」；要改文字，请到系统里改" : "这张卡上的文字不能单独去掉，这条也过了能撤销的时间。要改文字，请到系统里改；要整条不留，请销售管理删除");
   }
   return { 计划: { 种: "update", 去附件们, 去文字, 要重出 } };
 }
@@ -515,8 +516,7 @@ async function 更新(入站id: string, 态: 卡片态, 行: 抢到["行"], 我:
 export async function 真改内容(我: SessionUser, 跟进id: string, 新内容: string, 版本?: string): Promise<string | null> {
   const f = await 读沟通原文("飞书").followUp.findUnique({ where: { id: 跟进id } });
   if (!f || f.deletedAt) return 已变动话;
-  const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
-  const r = await saveFollowUp({
+  const r = await 页面动作("saveFollowUp")({
     id: f.id, customerId: f.customerId, type: f.type, method: f.method, initiator: f.initiator, title: f.title, content: 新内容, status: f.status,
     durationMinutes: f.duration != null ? f.duration / 60 : null, occurredAt: f.occurredAt.toISOString(), contactId: f.contactId, opportunityId: f.opportunityId, participants: f.participants,
     版本: 版本 ?? f.updatedAt.toISOString(),

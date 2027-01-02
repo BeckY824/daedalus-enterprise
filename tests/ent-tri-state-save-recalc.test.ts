@@ -56,12 +56,12 @@ import { 沟通生效时刻 } from "@/lib/biz-core/tri-state-quota";
 import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
-import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通 } from "@/lib/project/db";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 同号再次录入, 同号只记备注 } from "@/lib/enterprise/same-number-collab";
 import { 同号节点, 同号标题不许用话, 同号留痕标题不能改话, 同号标题问题 } from "@/lib/project-core/same-number-mark";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读冷项目 } from "@/lib/enterprise/tri-state-detail";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
@@ -645,7 +645,7 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
     "actions/demo-data.ts#清除演示数据": "清演示数据，整批",
     "lib/import/undo-batch.ts#撤这一批": "导入撤销，整批，夜扫补",
     "lib/enterprise/unassigned-attach.ts#挂上": "未归属的人挂回客户时把沟通接回去，只补 contactId，不改沟通内容和时间；三态不按联系人算",
-    "app/(app)/customers/[id]/actions.ts#restoreContact": "恢复联系人时把沟通挂回去，只改 contactId",
+    "actions/customer-detail-actions.ts#restoreContact": "恢复联系人时把沟通挂回去，只改 contactId",
     "lib/shared-ws/dataset.ts#灌演示数据": "桌面端示例数据，不跑三态",
     "lib/enterprise/legacy-cleanup.ts#清理老数据": "只把沟通从商机上解挂，不改内容和日期",
     "lib/enterprise/same-number-collab.ts#同号只记备注": "只有导入在用（apply.ts），整批；系统留痕不算沟通，夜扫也按标题排除",
@@ -659,12 +659,12 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
   };
   /** 写沟通的那段跑在调用方事务里（或是通用表映射）：调用方这些函数里要调。线索建项目另有导入、启动时一次性转项目两个调用方，都是整批、夜扫补 */
   const 调用方接: Record<string, string[]> = {
-    "lib/project/db.ts#记项目沟通": ["app/(app)/projects/actions.ts#记项目沟通Action"],
-    "lib/project/wizard.ts#向导接着建": ["app/(app)/projects/actions.ts#建档向导"],
-    "lib/project/wizard.ts#只建客户接着建": ["app/(app)/projects/actions.ts#只建客户写"],
-    "lib/project/from-lead.ts#线索建项目": ["app/(app)/leads/actions.ts#转项目之后"],
+    "lib/flows/project-follow.ts#记项目沟通": ["actions/project-followup-actions.ts#记项目沟通Action"],
+    "lib/project/wizard.ts#向导接着建": ["actions/project-create-actions.ts#建档向导"],
+    "lib/project/wizard.ts#只建客户接着建": ["actions/project-create-actions.ts#只建客户写"],
+    "lib/project/from-lead.ts#线索建项目": ["actions/lead-actions.ts#转项目之后"],
     "lib/enterprise/soft-delete.ts#表": ["lib/enterprise/soft-delete.ts#恢复后续"],
-    "lib/enterprise/dedupe-claim.ts#查重领取记沟通": ["app/(app)/customers/pool-actions.ts#查重领取"],
+    "lib/enterprise/dedupe-claim.ts#查重领取记沟通": ["actions/dedupe-claim-actions.ts#查重领取"],
     // 合并客户（11-25）：沟通在事务里挪，事务提交后外层重算——撤回合并重算两家；项目换客户、撤销换客户重算原客户和目标客户
     // T-0767：换客户、撤销换客户、撤回客户合并（T-0775）共用一处挪；撤回 / 恢复改过项目客户的老批次也调它（revert.ts），整批、夜扫补，同上面导入那几条
     "lib/enterprise/project-attached.ts#项目附属改客户": ["lib/enterprise/project-move-customer.ts#项目换客户", "lib/enterprise/project-move-customer.ts#撤销换客户", "lib/enterprise/customer-merge.ts#撤回合并"],

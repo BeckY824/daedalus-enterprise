@@ -11,8 +11,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 数没填签约两类 } from "@/lib/project/home-cards-db";
+import { 数没填签约两类 } from "@/lib/enterprise/home-cards-db";
 import { 统计起算key } from "@/lib/biz-core/stats-start-pure";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 const 造人 = async (key: string, name: string, role: string, bizRole: string | null): Promise<人> => {
@@ -59,7 +60,7 @@ describe("257-2：设了起算日，两类数和点开的名单同口径", () =>
     await 造();
     expect(await 以(管, () => 数没填签约两类(管, { 人: 甲.id }))).toEqual({ 暂按: 1, 没算: 1 });
     const { 读项目列表 } = await import("@/lib/project/list");
-    const d = await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date", ss: "1", ownerId: 甲.id } as never));
+    const d = await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date", ss: "1", ownerId: 甲.id } as never, 公海超时收回));
     expect(d.行.length).toBe(1);
   });
   it("没选人的销售（一圈人）同样：暂按不数公海；不设起算日 = 逐字不变（起算前的也数）", async () => {
@@ -108,11 +109,12 @@ describe("257-3：选了人 / 批次后，说明里的 N = 链接点开的条数
   it("总管理选一个销售：n 是那个人的、点开条数相同；换人数字跟着变；链接带 ownerId", async () => {
     await 造();
     const { 读项目列表 } = await import("@/lib/project/list");
+    const { 公海超时收回 } = await import("@/lib/flows/timeout-reclaim");
     for (const [谁, 没算] of [[甲, 2], [乙, 1]] as const) {
       const p = await 顶条(管, { f: "month-won", ownerId: 谁.id });
       expect([谁.name, p?.n]).toEqual([谁.name, 没算]);
       expect(p?.链接).toMatchObject({ ownerId: 谁.id });
-      const d = await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date", ownerId: 谁.id } as never));
+      const d = await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date", ownerId: 谁.id } as never, 公海超时收回));
       expect(d.行.length).toBe(没算);
     }
     expect((await 顶条(管, { f: "month-won" }))?.n).toBe(3);

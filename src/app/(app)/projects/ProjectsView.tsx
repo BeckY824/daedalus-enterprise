@@ -49,16 +49,16 @@ import { 待分配筛, 待分配筛名, 待分配筛说明, type 待分配数 } 
 import { 字典of, 结局叫法, 阶段与进程, 阶段们, 后售培育名, type 阶段, type 阶段字典, type 出口叫法改动 } from "@/lib/project-core/stage-dict";
 import InviteInbox, { type 邀请行, type 申请行 } from "./InviteInbox";
 import VerifyInbox, { type 待复核行 } from "./VerifyInbox";
-import { 自动分配线索, 撤销自动分配, 分配带走的项目, type 自动分配结果 } from "../leads/assign-actions";
+import { 自动分配线索, 撤销自动分配, 分配带走的项目, type 自动分配结果 } from "@/actions/lead-assign-actions";
 import { useCarryConfirm } from "@/components/customer/useCarryConfirm";
-import { AssignLeadModal, AssignedOutButton, useBatchAutoAssign } from "../leads/AssignLead";
-import AwaitAssignTodo from "../leads/AwaitAssignTodo";
+import { AssignLeadModal, AssignedOutButton, useBatchAutoAssign } from "@/components/leads/AssignLead";
+import AwaitAssignTodo from "@/components/leads/AwaitAssignTodo";
 import { 滚法, 少动 } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
 import CountUp from "@/components/CountUp";
-import { 量变形起点, 放变形 } from "./view-morph";
+import { 量变形起点, 放变形 } from "@/components/project/view-morph";
 import { 看板要点, 三态标说明, type 三态标 } from "@/lib/biz-core/tri-state-label";
-import { 再看一列 } from "../customers/board-actions";
+import { 再看一列 } from "@/actions/customer-board-actions";
 import { 看板查询串, 读看板位置, 写看板位置, 刷新则清, 设看板用户 } from "@/lib/board-more-keep";
 import { 再看项目页一列, 项目标签筛选项 } from "./board-actions";
 import { 停用选项 } from "@/lib/enterprise/old-options";
@@ -221,7 +221,7 @@ export default 看别人时收(function ProjectsView({
   三态点?: Record<string, 三态标>;
   /**
    * 看板每列各自取数（11-12，lib/project/list.ts 读项目列表 的 每列）：给了 = 列里的卡片就是这一列最近改过的前 20，
-   * 列底「再看 20 个」接着往后取（客户页 customers/board-actions.ts，别处 projects/board-actions.ts），看板底下不摆整页共用的翻页器。
+   * 列底「再看 20 个」接着往后取（客户页 actions/customer-board-actions.ts，别处 projects/board-actions.ts），看板底下不摆整页共用的翻页器。
    * 不给 = 照原来整页共用翻页（老调用方 / 测试）
    */
   每列?: Record<string, 看板卡片[]>;
@@ -247,7 +247,7 @@ export default 看别人时收(function ProjectsView({
   // 企业版项目页阶段筛到「线索」：分配入口也摆在这儿（11-01 会议 §5「分配入口搬进项目列表但不看配额」）。
   // 只是多一处入口、不显示配额字样；分不分得出去、配额拦不拦照旧由服务端定
   const 项目页分 = 企业版 && !新线索 && filters.phase === "线索";
-  // 线索阶段的项目分给销售（老的 Lead 分配搬过来，见 leads/assign-actions.ts 的 项目 选项）
+  // 线索阶段的项目分给销售（老的 Lead 分配搬过来，见 actions/lead-assign-actions.ts 的 项目 选项）
   const 可分 = (新线索 || 项目页分) && 能自动分配;
   const [分配中, set分配中] = useState<项目行 | null>(null);
   // 企业版项目首页「新增项目」（11-01 用户：「也是弹窗进行。右侧下拉去掉，打开新增的时候给一个选项新客户还是老客户」）：和客户页「新建 ▾」同一份（NewProjectFlow.tsx）
@@ -362,7 +362,7 @@ export default 看别人时收(function ProjectsView({
     set取中((m) => ({ 源, 列: { ...(m.源 === 源 ? m.列 : {}), [c.列]: true } }));
     set再看错((m) => { const n = { ...m }; delete n[c.列]; return n; });
     try {
-      // 客户页看板带客户页那一行筛选（customers/board-actions.ts）；/projects、市场「我分出去的」照项目页的条件（projects/board-actions.ts）
+      // 客户页看板带客户页那一行筛选（actions/customer-board-actions.ts）；/projects、市场「我分出去的」照项目页的条件（projects/board-actions.ts）
       const r = await (客户页 ? 再看一列 : 再看项目页一列)(看板查询串(window.location.search, 能按号码筛), c.列, 已有.length);
       if (最新.current.看板 !== 源) return;
       if (!r.ok) return void set再看错((m) => ({ ...m, [c.列]: r.error }));
@@ -592,7 +592,7 @@ export default 看别人时收(function ProjectsView({
       if (!res.ok) return void 记果({ [r.id]: { ok: false, error: res.error } });
       记果({ [r.id]: { ok: true, 接手人: res.接手人, 为什么: res.为什么 } });
       // 8 秒内可撤销（原型 pr.autoone，P-界面-40）：撤销 = 整批还原（P-撤销-01）——负责人、待分配标记、提醒和卡点认领、
-      // 市场转销售连带过去的客户和活、分配记录都还回去（服务端按 还原单 核对留痕，leads/assign-actions.ts 撤销自动分配）。
+      // 市场转销售连带过去的客户和活、分配记录都还回去（服务端按 还原单 核对留痕，actions/lead-assign-actions.ts 撤销自动分配）。
       // 撤成了这一行的结果收起、列表刷新；被挡（又改过、过了时限、原负责人停用）撤销条原地写原因
       const 还原 = res.还原;
       if (还原) {

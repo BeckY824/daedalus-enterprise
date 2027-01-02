@@ -1,9 +1,9 @@
 /**
- * 企业版号码类型的格式校验（lib/biz-core/contact-format.ts，测试清单 B1–B6）：每种类型合格 / 不合格各几条，
+ * 企业版号码类型的格式校验（lib/contact-format.ts，测试清单 B1–B6）：每种类型合格 / 不合格各几条，
  * 旺旺 ID 带子账号，+86 / 0086 写法当国内号。纯函数，不碰库
  */
 import { describe, it, expect } from "vitest";
-import { 验号码, 号码提示, 带进联系人, 号码类型叫法, 像微信号提示 } from "@/lib/biz-core/contact-format";
+import { 验号码, 号码提示, 带进联系人, 号码类型叫法, 像微信号提示 } from "@/lib/contact-format";
 
 const 过 = (类型: string, 值: string) => {
   const r = 验号码(类型, 值);

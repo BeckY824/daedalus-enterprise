@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 是客户范围 } from "@/lib/enterprise/customer-scope";
 import { requireUser } from "@/lib/auth";
-import { 客户id集合 } from "@/lib/search-keyword";
+import { 客户id集合 } from "@/lib/biz-core/search-keyword";
 import { 待跟客户ids } from "@/lib/enterprise/customer-due";
 import { 现在的创建人客户 } from "@/lib/team-scope";
 import { defaultClient } from "@/lib/prisma";

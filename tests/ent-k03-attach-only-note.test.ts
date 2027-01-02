@@ -15,8 +15,8 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 首条起键, 无效沟通原因of, 挂词表属性, 默认占位词 } from "@/lib/biz-core/tri-state-quota";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 规整沟通 } from "@/lib/project/wizard";
 import { 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
 

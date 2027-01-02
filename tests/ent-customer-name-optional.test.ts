@@ -20,8 +20,8 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
+import { applyProposal } from "@/actions/ai-apply";
 import { buildProposal, missingFields } from "@/lib/agent/proposals";
 import { SCHEMAS } from "@/lib/agent/schemas";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -150,7 +150,7 @@ describe("新建：企业版名称必填（E-1033，12-08 取代 11-19 选填；
   });
 
   it("建档向导 / 只建客户：空名同样被拒，整笔不留", async () => {
-    const { 建档向导, 建档只建客户: 只建客户 } = await import("@/app/(app)/projects/actions");
+    const { 建档向导, 建档只建客户: 只建客户 } = await import("@/actions/project-create-actions");
     const 客户 = { name: "  ", phone: "13800000041", bizLine: "内贸" };
     const a = await 建档向导({ 客户, 联系人: { name: "", phone: "13800000041" }, 项目: { name: "x", amount: 0, currency: "CNY", ownerId: "tester-id" }, 跟进: { type: "PHONE", content: "聊了", 节点: "潜客培育" } } as never);
     expect(a).toMatchObject({ ok: false, error: 新建客户名必填话 });
@@ -163,7 +163,7 @@ describe("新建：企业版名称必填（E-1033，12-08 取代 11-19 选填；
     // 只用项目时老线索入口整个挡着；转化走的是项目模式关着的老路
     await setSetting("business", { projectMode: false });
     invalidateSettingsCache();
-    const { convertLead } = await import("@/app/(app)/leads/actions");
+    const { convertLead } = await import("@/actions/lead-actions");
     const lead = await prisma.lead.create({ data: { name: "  ", phone: "13800000051", ownerId: "tester-id", status: "待跟进" } });
     const r = await convertLead(lead.id);
     expect(r).toMatchObject({ ok: false });
@@ -410,7 +410,7 @@ describe("没名客户：名单、挂联系人、公海、建项目、AI 找人�
   it("未归属联系人挂到没名客户：提示叫客户编号，日志不出空白", async () => {
     const c = await 光客户(33);
     await prisma.unassignedContact.create({ data: { id: "u1", name: "张伟", phone: "13800000071" } });
-    const { saveUnassignedContact } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveUnassignedContact } = await import("@/actions/customer-detail-actions");
     const r = await saveUnassignedContact({ id: "u1", customerId: c.id, name: "张伟", position: null, phone: "13800000071", email: null, wechat: null, remark: null } as never);
     expect(r).toMatchObject({ ok: true, 挂到: "NO.00033" });
     const 记 = await 日志();
@@ -434,7 +434,7 @@ describe("没名客户：名单、挂联系人、公海、建项目、AI 找人�
     const r0 = await 建老空名客户();
     if (!r0.ok) throw new Error(r0.error);
     const c = await prisma.customer.findFirstOrThrow();
-    const { 给客户建项目 } = await import("@/app/(app)/customers/[id]/project-actions");
+    const { 给客户建项目 } = await import("@/actions/customer-project-actions");
     const r = await 给客户建项目({
       customerId: c.id,
       项目: { name: "新一单", amount: 0, currency: "CNY", ownerId: "tester-id", 业务线: "内贸" },
@@ -463,7 +463,7 @@ describe("没名客户：名单、挂联系人、公海、建项目、AI 找人�
     const c = await prisma.customer.findFirstOrThrow();
     const 改成 = "跟进中";
     await prisma.customer.update({ where: { id: c.id }, data: { followStatus: 改成 } });
-    const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+    const { undoProposal } = await import("@/actions/ai-apply");
     const r = await undoProposal({ kind: "set_status", customerId: c.id, field: "followStatus", to: "待跟进", 改成 });
     expect(r).toMatchObject({ ok: true });
     expect(await 日志()).toContain(`撤销 AI 建议：${全称或显名(c)}的状态改动`);
@@ -580,7 +580,7 @@ describe("复审 11-19：放公海同事在推、AI 删客户卡、导出、移�
   it("把联系人移出没全称的客户：未归属那一行记的原客户名是客户编号；有全称的记全称", async () => {
     const c = await 光客户(56, { shortName: "编的简称", name: "编的单位全称" });
     const 人 = await prisma.contact.create({ data: { customerId: c.id, name: "张伟", phone: "13800000156" } });
-    const { detachContact } = await import("@/app/(app)/customers/[id]/actions");
+    const { detachContact } = await import("@/actions/customer-detail-actions");
     expect(await detachContact(人.id)).toMatchObject({ ok: true });
     expect((await prisma.unassignedContact.findFirstOrThrow()).fromCustomerName).toBe("编的单位全称");
     // 没全称的一半：记客户编号（有简称也不用简称，存进库的文字口径是全称或显名 = 全称空着才兜显名）

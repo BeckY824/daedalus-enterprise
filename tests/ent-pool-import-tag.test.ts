@@ -18,7 +18,7 @@ import { 注入待认领起点 } from "./helpers/pending-claim-start";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 放回公海 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 选的原因, 可选项 } from "@/lib/biz-core/dict";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
@@ -115,6 +115,53 @@ describe("导入后未沟通即放回小标", () => {
     await 记沟通(c2, 老板.id);
     expect(await 放回公海(乙, p2, 够)).toEqual({ ok: true });
     expect(带标(await 项目of(p2))).toBe(true);
+  });
+
+  const 导入项目 = async () => {
+    const c = await 客户(乙.id);
+    return { c, p: await 项目(乙.id, c, { importedAt: new Date(vi.getMockedSystemTime()!.getTime() - 30 * 86_400_000) }) };
+  };
+  const 认沟通 = {
+    对照表: (id: string) => raw.entExternalRef.create({ data: { source: "xbb", entity: "followup", externalId: `ext-${id}`, targetId: id, fingerprint: "f", written: "{}", raw: "{}" } }),
+    导入记录: async (id: string, kind = "create") => {
+      const b = await raw.entImportBatch.create({ data: { source: "excel" } });
+      await raw.entImportRow.create({ data: { batchId: b.id, entity: "followup", externalId: `ext-${id}`, targetId: id, kind, written: "{}" } });
+    },
+  };
+
+  it.each(["对照表", "导入记录"] as const)("只有导入来的有效沟通（%s认出）→ 带标；项目放回、客户放回两个入口", async (哪) => {
+    const a = await 导入项目();
+    await 认沟通[哪]((await 记沟通(a.c, 乙.id)).id);
+    expect(await 放回公海(乙, a.p, 够)).toEqual({ ok: true });
+    expect(带标(await 项目of(a.p))).toBe(true);
+    const b = await 导入项目();
+    await 认沟通[哪]((await 记沟通(b.c, 乙.id)).id);
+    expect(await 放进公海([b.c], 够)).toMatchObject({ ok: true });
+    expect(带标(await 项目of(b.p))).toBe(true);
+  });
+
+  it("导入来的之外本人又在系统里新记了一条有效的 → 不带", async () => {
+    const { c, p } = await 导入项目();
+    await 认沟通.对照表((await 记沟通(c, 乙.id)).id);
+    await 记沟通(c, 乙.id);
+    expect(await 放回公海(乙, p, 够)).toEqual({ ok: true });
+    expect(带标(await 项目of(p))).toBe(false);
+  });
+
+  it("导入记录只有 update（不是导入建的沟通）→ 仍算本人记的，不带", async () => {
+    const { c, p } = await 导入项目();
+    await 认沟通.导入记录((await 记沟通(c, 乙.id)).id, "update");
+    expect(await 放回公海(乙, p, 够)).toEqual({ ok: true });
+    expect(带标(await 项目of(p))).toBe(false);
+  });
+
+  it("回填（只给名单）同样不认导入来的沟通", async () => {
+    vi.setSystemTime(new Date(vi.getMockedSystemTime()!.getTime() + 5 * 3_600_000)); // 小标上线之后
+    const { c, p } = await 导入项目();
+    await 认沟通.导入记录((await 记沟通(c, 乙.id)).id);
+    await 放回公海(乙, p, 够);
+    await raw.project.update({ where: { id: p }, data: { poolTagAt: null } });
+    expect(await 导入未沟通放回标回填({ dryRun: true })).toMatchObject({ 该标: 1, 名单: [p] });
   });
 
   it("任务 / 提醒不算有效沟通：照样标", async () => {

@@ -21,14 +21,14 @@ const 动作 = `
   export const 能并同事的=async()=>window.__管===true;`;
 const plugin: Plugin = { name: "project-merge", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/(^|\/)merge-actions$/, 补全动作桩("src/app/(app)/customers/merge-actions.ts", 动作));
+  stub(/(^|\/)merge-actions$/, 补全动作桩("src/actions/merge-actions.ts", 动作));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__去=u},replace(){},prefetch(){}});export const usePathname=()=>'/customers/a';");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import MergeHost from '@/app/(app)/customers/[id]/MergeHost';import {合并桥} from '@/components/customer/merge-bridge';
+    import MergeHost from '@/components/customer/MergeHost';import {合并桥} from '@/components/customer/merge-bridge';
     function 壳({请求}){const [r,setR]=React.useState(请求);
       return <合并桥.Provider value={{请求:r,收:()=>setR(null)}}><MergeHost customerId="a" 客户名=""/></合并桥.Provider>}
     window.__render=(请求)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><壳 请求={{...请求,次:1}}/></App></ConfigProvider>);
@@ -56,7 +56,7 @@ async function open(width: number, 设: Record<string, unknown> = {}) {
   await page.route("http://pmerge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://pmerge.test");
   await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") });
+  await page.addStyleTag({ path: path.resolve("src/components/customer/merge.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => Object.assign(window, x), { __候选: 候选, __预览: 预览(), ...设 });
   await page.evaluate((r) => (window as unknown as { __render: (r: object) => void }).__render(r), 请求);

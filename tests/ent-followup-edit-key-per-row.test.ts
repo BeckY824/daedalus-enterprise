@@ -27,8 +27,8 @@ vi.mock("@/lib/business", async (原) => {
 });
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => (登录.有 ? 登录.user : null), requireUser: async () => { if (!登录.有) throw new Error("REDIRECT:/login"); return 登录.user; } }));
 // 真的写拦认 cookie；这里没有请求，照登录人身上的 视图由 判（真票那条路在 ent-view-as.test.ts）
-vi.mock("@/lib/biz-core/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
+vi.mock("@/lib/view-as-core", async (原) => {
+  const m = await 原<typeof import("@/lib/view-as-core")>();
   return { ...m, 视图写拦: async () => { if ((登录.user as { 视图由?: unknown }).视图由) throw new m.视图只读错误(); } };
 });
 vi.mock("@/lib/prisma", async () => {
@@ -42,7 +42,7 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目沟通, 删项目沟通 } from "@/actions/project-actions";
 import { 改删不了的沟通们 } from "@/lib/enterprise/follow-perm";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 字典of } from "@/lib/project-core/stage-dict";
@@ -168,7 +168,7 @@ describe("项目页沟通的「修改」「删除」按条给，和服务端一�
 describe("看不到客户被拒时说清原因（T-1466）", () => {
   const 话 = "你看不到这位客户，改不了这条沟通";
   const 客户页改 = async (谁: string, f: string) => {
-    const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp } = await import("@/actions/customer-detail-actions");
     return 以(谁, () => saveFollowUp({ id: f, customerId: 别人客, type: "PHONE", title: "", content: "改后的内容，约了下次看样", status: "已完成", occurredAt: 此刻.toISOString() } as never));
   };
   const 卡片改 = async (谁: string, id: string) => {

@@ -29,7 +29,7 @@ import { 读冷项目列表 } from "@/lib/enterprise/cold-choice-list";
 import { 读冷项目 } from "@/lib/enterprise/tri-state-detail";
 import { 市场复核, 销售终验 } from "@/lib/project/lead-verify";
 import { 冷项目三选一 } from "@/app/(app)/projects/cold-choice-actions";
-import { 分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索 } from "@/actions/lead-assign-actions";
 
 const 天 = 86_400_000;
 const 基 = new Date(1_700_013_600_000).getTime();

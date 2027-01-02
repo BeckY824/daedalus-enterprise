@@ -9,7 +9,7 @@
  */
 import { DownOutlined, UpOutlined } from "@/components/icons";
 import { useContext, useState } from "react";
-import { 摘要中 } from "./HomeSummary";
+import { 摘要中 } from "@/components/home-summary-context";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { Alert } from "antd";
@@ -17,7 +17,7 @@ import { SchemeAct, SchemeChip, InfoTip } from "@/components/SchemeC";
 import { 次数话, 豁免成了话, type 我能放弃的线索 } from "@/lib/enterprise/lead-giveup-core";
 import { 点开即读 } from "@/lib/enterprise/notice-seen";
 import { 数据失效事件 } from "@/lib/page-fresh";
-import GiveUpDialog from "../projects/[id]/GiveUpDialog";
+import GiveUpDialog from "@/components/project/GiveUpDialog";
 
 export default function GiveUpHomeTodo({ 们 }: { 们: readonly 我能放弃的线索[] | null | undefined }) {
   const router = useRouter();

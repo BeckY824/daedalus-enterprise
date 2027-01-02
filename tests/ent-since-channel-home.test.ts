@@ -18,10 +18,11 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读渠道分期统计, 渠道项目条件 } from "@/packs/channels/lib/channel-stats-db";
 import { 读看板底数, 读公海底数 } from "@/packs/channels/lib/channel-dash-db";
-import { 数首页卡 } from "@/lib/project/home-cards-db";
+import { 数首页卡 } from "@/lib/enterprise/home-cards-db";
 import { 首页卡链接, 首页卡链接带起算 } from "@/lib/project/home-cards";
 import { 统计起算key, 统计起算条件, 投入起算条件读 } from "@/lib/biz-core/stats-start";
 import { 不进统计 } from "@/lib/project-core/system-created";
@@ -121,7 +122,7 @@ describe("填了：渠道页的数按建档日截（起算日北京 0 点，当�
     const 统计 = await 全部(u);
     expect(统计.关联项目).toBe(期望);
     const 名单 = 统计.名单?.关联项目;
-    const 列表数 = (await 以(u, () => 读项目列表(u as never, { channelId: 渠道, stat: "1", ss: "1" }))).总数;
+    const 列表数 = (await 以(u, () => 读项目列表(u as never, { channelId: 渠道, stat: "1", ss: "1" }, 公海超时收回))).总数;
     const 公海数 = (await 以(u, () => 读公海页(u, {}, 1, 100, { channelId: 渠道, ss: "1" }))).总数;
     expect(名单?.列表 ?? 0).toBe(列表数);
     expect(名单?.公海 ?? 0).toBe(公海数);
@@ -130,7 +131,7 @@ describe("填了：渠道页的数按建档日截（起算日北京 0 点，当�
 
   it("没带 ss 的名单不套起算（渠道页没启用时的老链接照旧）", async () => {
     await 设起算(起算日);
-    const 数 = (await 以(总管, () => 读项目列表(总管 as never, { channelId: 渠道, stat: "1" }))).总数;
+    const 数 = (await 以(总管, () => 读项目列表(总管 as never, { channelId: 渠道, stat: "1" }, 公海超时收回))).总数;
     expect(数).toBe(5); // 7 条里 2 条在公海（公海页看），项目列表 5 条，不被起算日截
   });
 });
@@ -233,12 +234,12 @@ describe("首页卡：设了起算日全部截、没设逐字不变", () => {
     for (const 键 of ["key", "no-follow"] as const) {
       await 设起算(起算日);
       const 数 = await 以(u, () => 数首页卡(u, 今, [键]));
-      const 列表 = (await 以(u, () => 读项目列表(u as never, { f: 键, ss: "1" }))).总数;
+      const 列表 = (await 以(u, () => 读项目列表(u as never, { f: 键, ss: "1" }, 公海超时收回))).总数;
       expect(数[键] ?? 0).toBe(列表);
       // 起算日设到所有项目建档日之后 = 全截掉
       await 设起算(`${年 + 1}-01-01`);
       expect((await 以(u, () => 数首页卡(u, 今, [键])))[键] ?? 0).toBe(0);
-      expect((await 以(u, () => 读项目列表(u as never, { f: 键, ss: "1" }))).总数).toBe(0);
+      expect((await 以(u, () => 读项目列表(u as never, { f: 键, ss: "1" }, 公海超时收回))).总数).toBe(0);
     }
   });
 

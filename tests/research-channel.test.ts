@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { 云端通道, 挑背调模型 } from "@/lib/research/channel";
-import { 收拾请求体, 背调模型表 } from "@/lib/gateway";
+import { 收拾请求体, 背调模型表 } from "@/lib/research/gateway";
 
 afterEach(() => vi.unstubAllGlobals());
 

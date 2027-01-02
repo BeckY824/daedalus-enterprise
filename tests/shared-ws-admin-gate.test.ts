@@ -54,7 +54,7 @@ describe("两条容易被下一个人改坏的约定", () => {
      */
     const fs = await import("node:fs");
     const path = await import("node:path");
-    const src = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/actions.ts"), "utf8");
+    const src = fs.readFileSync(path.resolve(__dirname, "../src/actions/member-admin-actions.ts"), "utf8");
     for (const 名 of ["saveLlmSettings", "clearLlmSettings"]) {
       const i = src.indexOf(`export async function ${名}`);
       expect(i, `找不到 ${名}`).toBeGreaterThan(0);

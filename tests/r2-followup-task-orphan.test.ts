@@ -25,7 +25,7 @@ afterAll(async () => {
 
 describe("复查：顺带建的待办跟不上跟进记录", () => {
   it("删掉那条「跟进提醒」：顺带建的待办也应该没了", async () => {
-    const { saveFollowUp, deleteFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp, deleteFollowUp } = await import("@/actions/customer-detail-actions");
     const 到点 = new Date(Date.now() + 5 * 60_000).toISOString();
     const r = await saveFollowUp({ customerId, type: "REMIND", title: "回电话", content: "下午回电话", status: "待处理", occurredAt: new Date().toISOString(), dueAt: 到点 });
     if (!r.ok) throw new Error("没存上");
@@ -34,7 +34,7 @@ describe("复查：顺带建的待办跟不上跟进记录", () => {
   });
 
   it("把那条「跟进任务」改成已完成：待办应该跟着完成", async () => {
-    const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp } = await import("@/actions/customer-detail-actions");
     const 时 = new Date().toISOString();
     const 到点 = new Date(Date.now() + 5 * 60_000).toISOString();
     const r = await saveFollowUp({ customerId, type: "TASK", title: "发报价", content: "发报价", status: "待处理", occurredAt: 时, dueAt: 到点 });

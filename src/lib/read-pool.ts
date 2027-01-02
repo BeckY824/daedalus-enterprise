@@ -1,3 +1,4 @@
+import { 全进程一份 } from "@/lib/process-als";
 import { PrismaClient } from "@/generated/prisma";
 import { 加上限定 } from "./team-scope";
 import { 有规矩 } from "@/lib/house-rules";
@@ -85,7 +86,7 @@ export function 取SQL(prop: string, args: unknown[]): string | null {
 }
 
 /** 只读通道发出去的查询，记下来：数组式 $transaction([...]) 里混进来要认得出（见 prisma.ts） */
-export const 只读查询 = new WeakSet<object>();
+export const 只读查询 = 全进程一份("只读查询@lib/read-pool.ts", () => new WeakSet<object>());
 
 const 记下 = <T,>(p: T): T => {
   if (p && typeof p === "object") 只读查询.add(p as object);

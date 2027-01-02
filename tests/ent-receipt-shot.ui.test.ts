@@ -15,8 +15,8 @@ const plugin: Plugin = { name: "receipt-shot", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/(^|\/)proof-actions$/, `const f=${空跑};export const 退回凭证Action=f,建发票Action=f,改发票Action=f,作废发票Action=f,记手续费Action=async()=>({ok:true}),确认回款Action=f,撤销回款确认Action=f,删凭证Action=f,列凭证Action=f;`);
-  stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, `const f=${空跑};export const 删回款=f,手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;export const 记回款=async(...a)=>{(window.__calls||=[]).push(a);return {ok:true,id:'p1'}};`);
-  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
+  stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, `const f=${空跑};export const 删回款=f,手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;export const 记回款=async(...a)=>{(window.__calls||=[]).push(a);if(window.__gate)await window.__gate;return window.__拒?{ok:false,error:'编的拒绝'}:{ok:true,id:'p1'}};`);
+  stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\.\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -263,6 +263,91 @@ it("记成功后传原图，点填的币种、日期退回", async () => {
   await page.close();
 });
 
+it("存的那会儿改了金额：存成后改过的留、没改的清，截图照传；被拒全留着（T-1897）", async () => {
+  for (const 拒 of [false, true]) {
+    const { page, 传了, errors } = await open(美());
+    const 流水框 = page.getByLabel("回单流水号"), 付款框 = page.getByLabel("付款方");
+    await 传图(page); await 用钱(page);
+    const 点后 = (await 态(page)).split("|").slice(1);
+    await 流水框.fill("NO-1");
+    await page.evaluate((x) => { const w = window as unknown as { __拒: boolean; __gate: Promise<void>; __放: () => void }; w.__拒 = x; w.__gate = new Promise<void>((r) => { w.__放 = r; }); }, 拒);
+    await 记钮(page).click();
+    await expect.poll(async () => (await 记过(page)).length).toBe(1);
+    await 金额框(page).fill("600"); await 金额框(page).blur();
+    await 付款框.fill("编的付款方");
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    if (拒) await page.getByText("编的拒绝").first().waitFor();
+    else await expect.poll(() => 流水框.inputValue()).toBe("");
+    expect(await 金额框(page).inputValue()).toMatch(/^600[.0]*$/);
+    expect(await 付款框.inputValue()).toBe("编的付款方");
+    expect((await 态(page)).split("|").slice(1), "金额留下了，点填的币种、日期跟着它").toEqual(点后);
+    expect(await 流水框.inputValue()).toBe(拒 ? "NO-1" : "");
+    await expect.poll(() => 传了.length).toBe(拒 ? 0 : 1);
+    expect(errors).toEqual([]);
+    await page.close();
+  }
+});
+
+it("存的那会儿点另一个金额「用这个」，存成后再传凭证图，币种不换；下一笔记成才退回（T-1897）", async () => {
+  const { page } = await open([认("转账成功", "汇出 USD 900.00", "到账 USD 980.00"), { 认到: null, 提示: "没认出，请手填" }]);
+  await 传图(page); await 用钱(page, 0);
+  await page.evaluate(() => { const w = window as unknown as { __gate: Promise<void>; __放: () => void }; w.__gate = new Promise<void>((r) => { w.__放 = r; }); });
+  await 记钮(page).click();
+  await expect.poll(async () => (await 记过(page)).length).toBe(1);
+  await 用钱(page, 1);
+  const 点后 = await 态(page);
+  await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+  await page.getByRole("button", { name: "移除" }).waitFor({ state: "detached" });
+  expect(await 态(page), "存成后").toBe(点后);
+  await 传图(page);
+  expect(await 态(page), "再传图后").toBe(点后);
+  await 记钮(page).click();
+  await expect.poll(async () => (await 记过(page)).length).toBe(2);
+  expect((await 记过(page))[1].currency, "留下的那笔按美元记").toBe("USD");
+  await expect.poll(async () => (await 态(page)).split("|")[1], { message: "记成后退回默认币" }).toContain("人民币");
+  await page.close();
+});
+
+/** 存的那会儿换了金额留下一笔，再传第二张图 */
+async function 留下一笔(第二张: object) {
+  const r = await open([认("转账成功", "汇出 USD 900.00", "到账 USD 980.00", `到账时间 ${日(-3)}`), 第二张]);
+  const { page } = r, 原 = await 态(page);
+  await 传图(page); await 用钱(page, 0); await 用日(page);
+  await page.evaluate(() => { const w = window as unknown as { __gate: Promise<void>; __放: () => void }; w.__gate = new Promise<void>((z) => { w.__放 = z; }); });
+  await 记钮(page).click();
+  await expect.poll(async () => (await 记过(page)).length).toBe(1);
+  await 用钱(page, 1);
+  const 点后 = await 态(page);
+  await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+  await page.getByRole("button", { name: "移除" }).waitFor({ state: "detached" });
+  await 传图(page);
+  expect(await 态(page), "再传图后").toBe(点后);
+  return { page, 原, 点后 };
+}
+it("审120甲：留下的金额，新图上点金额再移除，币种要回美元", async () => {
+  const { page, 点后 } = await 留下一笔(认("转账成功", "到账 EUR 700.00"));
+  await 用钱(page); await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(点后);
+});
+it("审120乙：留下的金额，新图上点日期再移除，日期要回留下的那天", async () => {
+  const { page, 点后 } = await 留下一笔(认("转账成功", "到账 EUR 700.00", `到账时间 ${日(-9)}`));
+  await 用日(page); await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(点后);
+});
+it("审120丙：留下的金额清空后移除，币种和日期都退回", async () => {
+  const { page, 原 } = await 留下一笔({ 认到: null, 提示: "没认出" });
+  await 金额框(page).fill(""); await 金额框(page).blur(); await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(原);
+});
+it("审120丁：没存过，手敲改金额后，新图上点金额再移除，币种要回美元", async () => {
+  const { page } = await open([美(), 认("转账成功", "到账 EUR 700.00")]);
+  await 传图(page); await 用钱(page);
+  await 金额框(page).fill("600"); await 金额框(page).blur();
+  await 传图(page); const 前 = await 态(page);
+  await 用钱(page); await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(前);
+});
+
 it("慢回来的上一张不盖当前这张", async () => {
   const { page } = await open([{ ...认("转账成功", "金额 111.00"), 慢: 600 }, 认("转账成功", "金额 222.00")]);
   await page.getByRole("button", { name: "传到账截图" }).waitFor();
@@ -292,4 +377,37 @@ it("开关没随页面带下来：不发请求、不摆入口", async () => {
   expect(发了).toEqual([]);
   expect(await page.getByTestId("receipt-file").count()).toBe(0);
   await page.close();
+});
+
+it("审121甲：同一张图点金额、手改、再点、再手改、再点，记成后币种回默认", async () => {
+  const { page } = await open(美());
+  const 原 = await 态(page);
+  await 传图(page);
+  for (const v of ["600", "650"]) { await 用钱(page); await 金额框(page).fill(v); await 金额框(page).blur(); }
+  await 用钱(page); await 记钮(page).click();
+  await expect.poll(async () => (await 记过(page))[0]).toMatchObject({ amount: 500, currency: "USD" });
+  await page.getByRole("button", { name: "移除" }).waitFor({ state: "detached" }); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(原);
+});
+it("审121乙：留下一笔，新图点金额后手改，再点金额记成，币种和日期回一开始的默认", async () => {
+  const { page, 原 } = await 留下一笔(认("转账成功", "到账 EUR 700.00"));
+  await 用钱(page); await 金额框(page).fill("650"); await 金额框(page).blur();
+  await 用钱(page); await 记钮(page).click();
+  await expect.poll(async () => (await 记过(page)).length).toBe(2);
+  await page.getByRole("button", { name: "移除" }).waitFor({ state: "detached" }); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(原);
+});
+it("审121丙：留下一笔，新图点金额和日期，清空金额再移除，币种和日期都退回", async () => {
+  const { page, 原 } = await 留下一笔(认("转账成功", "到账 EUR 700.00", `到账时间 ${日(-9)}`));
+  await 用钱(page); await 用日(page); await 金额框(page).fill(""); await 金额框(page).blur();
+  await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(原);
+});
+it("审121丁：没存过，点金额、手改、再点、清空、移除，币种回默认", async () => {
+  const { page } = await open(美());
+  const 原 = await 态(page);
+  await 传图(page); await 用钱(page); await 金额框(page).fill("600"); await 金额框(page).blur();
+  await 用钱(page); await 金额框(page).fill(""); await 金额框(page).blur();
+  await 移除(page); await page.waitForTimeout(200);
+  expect(await 态(page)).toBe(原);
 });

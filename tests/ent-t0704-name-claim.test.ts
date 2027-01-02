@@ -22,7 +22,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 客户名查重, 名撞说法 } from "@/lib/enterprise/dupe-ledger";
-import { 查重领取, 查重领取框数据, type 查重领取沟通 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取, 查重领取框数据 } from "@/actions/dedupe-claim-actions"; import { type 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 
 type 人 = { id: string; name: string };
 let 总管: 人, 市场管理: 人, 渠运: 人, 销售管理甲: 人, 甲: 人, 乙: 人;

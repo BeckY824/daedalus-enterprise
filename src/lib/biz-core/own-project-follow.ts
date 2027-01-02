@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { readSecret } from "@/lib/secret";
 import { 看全部 } from "@/lib/team-scope";
-import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海, 项目在公海 } from "@/lib/pool-cond";
 import { 可记沟通项目们, 核沟通项目 } from "@/lib/biz-core/follow-needs-project";
 import { 沟通要选项目话, 要挂项目的类型 } from "@/lib/project-core/follow-needs-project-text";
 import { 有规矩 } from "@/lib/house-rules";

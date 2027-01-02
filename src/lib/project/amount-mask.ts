@@ -14,7 +14,7 @@ import type { 组织 } from "@/lib/project-core/org-core";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 停用可看集 } from "@/lib/biz-core/offboard-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import type { Prisma } from "@/generated/prisma";
 
 export type 金额遮项目 = { ownerId: string; creatorId?: string | null; pooledAt?: Date | null; 已加入?: readonly string[] };

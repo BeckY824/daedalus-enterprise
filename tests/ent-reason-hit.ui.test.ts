@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "reason-hit", setup(b) {
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const L=React.lazy(f);return (p)=><React.Suspense fallback={null}><L {...p}/></React.Suspense>};"); // 卡里的项目格是懒加载的，照样画出来
   stub(/components\/NavProgress$/, "export const LinkPending=()=>null;export const useNavProgress=()=>({start(){},done(){}});");
   // 服务端动作一律空跑
-  b.onResolve({ filter: /(actions|dashboard\/apply|dashboard\/candidates)$/ }, (a) => {
+  b.onResolve({ filter: /actions$/ }, (a) => {
     const 底 = a.path.startsWith("@/") ? path.resolve("src", a.path.slice(2)) : path.resolve(a.resolveDir, a.path);
     const 文 = [`${底}.ts`, `${底}.tsx`].find((f) => fs.existsSync(f));
     return 文 ? { path: 文, namespace: "fixture", pluginData: 补全动作桩(path.relative(process.cwd(), 文), "") } : undefined;
@@ -34,7 +34,7 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {原因手写Provider} from '@/components/ReasonWriteGate';
     import TransferBox from '@/app/(app)/customers/[id]/TransferBox';import TransferDialog from '@/app/(app)/customers/TransferDialog';
-    import GiveUpDialog from '@/app/(app)/projects/[id]/GiveUpDialog';import {EndReasonModal} from '@/app/(app)/projects/[id]/ReasonBoxes';
+    import GiveUpDialog from '@/components/project/GiveUpDialog';import {EndReasonModal} from '@/app/(app)/projects/[id]/ReasonBoxes';
     import LeadVerifyPanel from '@/app/(app)/projects/[id]/LeadVerifyPanel';import ColdChoiceCard from '@/app/(app)/projects/ColdChoiceCard';
     import ProposalCard from '@/components/ProposalCard';import ProposalBatch from '@/components/ProposalBatch';
     const 门 = {字:10,词:5}, 人们=[{value:'u2',label:'小张'}], 空=()=>{}, 成=async()=>({ok:true});
@@ -59,7 +59,7 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => { await browser?.close(); });
 
-const 样式 = () => 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/customers/[id]/detail-1210.css"), "utf8");
+const 样式 = () => 读全局样式() + fs.readFileSync(path.resolve("src/components/customer/detail-1210.css"), "utf8");
 const 去掉规则 = (s: string) => s.replace(/@media[^\n]*\.ant-modal:has\(\.csq-why[^\n]*\n?/, "");
 const 图夹 = path.join(os.homedir(), "CRM/wt/scratch/T-1086-收尾5");
 

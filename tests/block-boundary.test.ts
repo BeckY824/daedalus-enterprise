@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import 基线们 from "./block-boundary-baseline.json";
 import 包基线们 from "./pack-boundary-baseline.json";
 import 归属表 from "./pack-map.json";
+import { 引用, 解 } from "./helpers/import-scan";
 
 const 基线: Record<string, number> = 基线们;
 
@@ -34,22 +35,6 @@ export function 归块(p: string): string {
   return q.length > 2 ? q[1] : "(根)";
 }
 
-/** 词和引号之间可以隔空白、注释 */
-const 隔 = String.raw`(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*`;
-/** 第 1 组：引号；第 2 组：反引号（只认 import()、require()，带 ${} 的认不出） */
-const 引用式 = new RegExp(String.raw`(?:\bfrom|\bimport(?:${隔}\()?|\brequire${隔}\()${隔}["']([^"']+)["']|\b(?:import|require)${隔}\(${隔}\x60([^\x60$]+)\x60`, "g");
-const 解 = (路径: string, 写的: string) => (写的.startsWith("@/") ? `src/${写的.slice(2)}` : 写的.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(路径), 写的)) : null);
-
-/** 一处引用 = [引的文件, 被引的 src/ 路径（照写的，可能不带扩展名）] */
-function 引用(们: readonly 文件[]): [string, string][] {
-  return 们.flatMap(({ 路径, 正文 }) =>
-    [...正文.matchAll(引用式)].flatMap((m): [string, string][] => {
-      const 到 = 解(路径, m[1] ?? m[2]);
-      return 到?.startsWith("src/") ? [[路径, 到]] : [];
-    }),
-  );
-}
-
 /** 装配层：专门把各包接到底座上，引谁都行；它引出去的不算块和块、包和包的引用。底座里能引它的只有下面这几个文件 */
 const 装配表们 = ["src/packs/channel-tenure-steps.ts", "src/packs/channel-visit-steps.ts", "src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/ask-finance-card.tsx", "src/packs/assembly.ts", "src/packs/attach-upload.ts", "src/packs/attachment-steps.ts", "src/packs/board-steps.ts", "src/packs/channel-form.ts", "src/packs/channel-steps.ts", "src/packs/coach-cards.tsx", "src/packs/coach-confirm-card.tsx", "src/packs/coach-todo-card.tsx", "src/packs/coach-topics.ts", "src/packs/contract-ocr.ts", "src/packs/contract-steps.ts", "src/packs/customer-history.ts", "src/packs/feishu-push-hook.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/price-cards.tsx", "src/packs/project-actions.ts", "src/packs/project-cards.tsx", "src/packs/project-css.ts", "src/packs/project-page.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts", "src/packs/recording-star-card.tsx", "src/packs/settings-cards.tsx", "src/packs/settings-server.ts", "src/packs/shell-cards.tsx", "src/packs/shell-entries.ts"];
 const 可引装配表的底座 = [
@@ -64,7 +49,6 @@ const 可引装配表的底座 = [
   "src/lib/agent/tools.ts",
   "src/lib/agent/usage-tool.ts",
   "src/lib/biz-core/node-write.ts",
-  "src/lib/draft-jobs.ts",
   "src/lib/enterprise-import/contract-cell-skip.ts",
   "src/lib/enterprise-import/project-target.ts",
   "src/lib/enterprise-import/revert.ts",
@@ -92,6 +76,8 @@ const 可引装配表的底座 = [
   "src/lib/enterprise/review-topics.ts",
   "src/lib/enterprise/soft-delete.ts",
   "src/lib/enterprise/unread-cc.ts",
+  "src/lib/flows/claim-pool-project.ts", // 从本来就在名单里的 project/db.ts 拆出来的；流程层就是把各包接起来的地方（T-1798）
+  "src/lib/flows/edit-project.ts", // 改项目从本来就在名单里的 project/db.ts 搬来（T-1798）
   "src/lib/flows/nightly.ts",
   "src/lib/import/undo-batch.ts", // 撤销导入删客户时一起删渠道来访，渠道包没装就不删（T-1629）
   "src/lib/project/attach-kind-db.ts",
@@ -131,35 +117,38 @@ type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 
 /** 页面层（src/app、src/actions、src/components）里能引装配表的文件 */
 const 可引装配表的页面 = [
+  "src/actions/ai-apply-by-card.ts",
+  "src/actions/ai-apply.ts",
+  "src/actions/customer-board-actions.ts",
+  "src/actions/customer-detail-actions.ts",
+  "src/actions/dedupe-claim-actions.ts", // 查重领取带新渠道要记来访，渠道包没装就不记（T-1629）
+  "src/actions/feishu-connect-actions.ts", // 飞书连接的动作从 settings/org-actions.ts 搬来（T-1798）
+  "src/actions/finance-people-actions.ts", // 财务指定人的动作从 settings/org-actions.ts 搬来（T-1798）
+  "src/actions/handover-accept.ts", // 接手那段从 app/customers 搬来（T-1798），引客户历史装配口
+  "src/actions/member-admin-actions.ts",
+  "src/actions/member-status-actions.ts", // 点「恢复」时还财务的到账提醒，同 settings/actions.ts 那条恢复路（T-1741）
   "src/actions/notice-actions.ts",
+  "src/actions/project-actions.ts",
+  "src/actions/project-settle-actions.ts", // 结算动作从 projects/actions.ts 搬来（T-1798）
   "src/app/(app)/customers/CustomerForm.tsx",
   "src/app/(app)/customers/[id]/CustomerDetail.tsx",
-  "src/app/(app)/customers/[id]/actions.ts",
   "src/app/(app)/customers/[id]/history-actions.ts",
   "src/app/(app)/customers/[id]/history-data.ts",
   "src/app/(app)/customers/[id]/page.tsx",
-  "src/app/(app)/customers/board-actions.ts",
   "src/app/(app)/customers/form-data-action.ts",
-  "src/app/(app)/customers/handover-accept.ts",
   "src/app/(app)/customers/import-actions.ts", // 导入新建的客户要记渠道来访，渠道包没装就不记（T-1629）
   "src/app/(app)/customers/page.tsx",
-  "src/app/(app)/customers/pool-actions.ts", // 查重领取带新渠道要记来访，渠道包没装就不记（T-1629）
   "src/app/(app)/dashboard/HomeTodoGroup.tsx",
-  "src/app/(app)/dashboard/apply-by-card.ts",
-  "src/app/(app)/dashboard/apply.ts",
   "src/app/(app)/dashboard/dots-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/layout.tsx",
-  "src/app/(app)/projects/[id]/CoachRecUpload.tsx",
   "src/app/(app)/projects/[id]/ProjectAttachUpload.tsx",
-  "src/app/(app)/projects/[id]/ProjectContractsCard.tsx",
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/ProjectExtras.tsx",
   "src/app/(app)/projects/[id]/ProjectFillRequired.tsx",
   "src/app/(app)/projects/[id]/load-menus.ts",
   "src/app/(app)/projects/[id]/load.ts",
   "src/app/(app)/projects/[id]/page.tsx",
-  "src/app/(app)/projects/actions.ts",
   "src/app/(app)/projects/board-page.tsx",
   "src/app/(app)/projects/new/wizard-data.ts",
   "src/app/(app)/projects/review-card-actions.ts",
@@ -169,11 +158,8 @@ const 可引装配表的页面 = [
   "src/app/(app)/settings/ProjectSettingsTab.tsx",
   "src/app/(app)/settings/SettingsBody.tsx",
   "src/app/(app)/settings/SettingsView.tsx",
-  "src/app/(app)/settings/actions.ts",
   "src/app/(app)/settings/audit-customer-actions.ts",
   "src/app/(app)/settings/audit-fee-more-actions.ts",
-  "src/app/(app)/settings/member-status-actions.ts", // 点「恢复」时还财务的到账提醒，同 settings/actions.ts 那条恢复路（T-1741）
-  "src/app/(app)/settings/org-actions.ts",
   "src/app/(app)/settings/paste-switch-actions.ts",
   "src/app/(app)/settings/seg/DetailSwitches.tsx",
   "src/app/(app)/settings/seg/FeatureSwitches.tsx",
@@ -182,8 +168,11 @@ const 可引装配表的页面 = [
   "src/app/api/attachments/route.ts",
   "src/app/login/actions.ts",
   "src/app/login/page.tsx",
+  "src/components/CoachRecorder/CoachRecUpload.tsx",
   "src/components/FollowAttachments.tsx",
   "src/components/ProposalCard.tsx",
+  "src/components/draft-jobs.ts",
+  "src/components/project/ProjectContractsCard.tsx",
   "src/components/project/ProjectInlineField.tsx",
   "src/components/project/detail-note.tsx",
 ];

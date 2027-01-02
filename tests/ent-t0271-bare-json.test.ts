@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 去裸JSON, 认不出的说明 } from "@/lib/bare-json";
-import { 历史成屏 } from "@/lib/thread-history";
+import { 历史成屏 } from "@/lib/agent/thread-history";
 
 describe("去裸JSON", () => {
   it("普通文字、普通粗体、坏 JSON 原样", () => {

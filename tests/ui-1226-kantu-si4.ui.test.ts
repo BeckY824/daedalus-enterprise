@@ -16,10 +16,10 @@ const plugin: Plugin = { name: "kantu-si4", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){(window.__去||=[]).push(u)},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
-  stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
-  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
-  stub(/^\.\.\/process-actions$/, "export const 改项目进程Action=async()=>({ok:true});");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
+  stub(/\/giveup-actions$/, 补全动作桩("src/actions/giveup-actions.ts", ""));
+  stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\.\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
+  stub(/(^|\/)project-process-actions$/, "export const 改项目进程Action=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

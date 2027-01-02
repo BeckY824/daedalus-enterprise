@@ -16,7 +16,7 @@ import { 一行号全公司查 } from "@/lib/enterprise/contact-dedupe";
 import { 设默认号, 补的那行 } from "@/lib/enterprise/default-number";
 import { 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 算行 } from "@/lib/enterprise/merge-keep-numbers";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact } from "@/actions/customer-detail-actions";
 
 /** 合并、撤回都用这一个固定时刻 */
 /** 每用一次走 1 分钟：先后有别 */

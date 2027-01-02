@@ -16,8 +16,8 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
-import { saveCustomer } from "@/app/(app)/customers/actions";
-import { 建档只建客户 } from "@/app/(app)/projects/actions";
+import { saveCustomer } from "@/actions/customer-actions";
+import { 建档只建客户 } from "@/actions/project-create-actions";
 
 const 起 = new Date(1_700_013_600_000);
 let 管理: string, 市场: string, 别组: string;

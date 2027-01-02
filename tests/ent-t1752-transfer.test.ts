@@ -21,7 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
 import { 缺确认话, 线已变话, 线名不认话, type 线确认 } from "@/lib/biz-core/cross-line-confirm";
 

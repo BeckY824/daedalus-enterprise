@@ -20,7 +20,7 @@ import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 分配线索, 自动分配线索, 批量自动分配, 设线部门 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 自动分配线索, 批量自动分配, 设线部门 } from "@/actions/lead-assign-actions";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";
 

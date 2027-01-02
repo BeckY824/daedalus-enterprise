@@ -25,17 +25,17 @@ import { 主渠道入口前缀, 是主渠道入口, 历史渠道分类 } from "@
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 可选渠道 } from "@/lib/enterprise/options";
 import { 两级渠道树, 渠道树 } from "@/components/ChannelPicker";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
-import { 改项目 } from "@/lib/project/db";
-import { saveCustomer } from "@/app/(app)/customers/actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
+import { 改项目 } from "@/lib/flows/edit-project";
+import { saveCustomer } from "@/actions/customer-actions";
+import { applyProposal } from "@/actions/ai-apply";
 import { 预览导入, 执行导入, type 导入方案 } from "@/app/(app)/customers/import-actions";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { getBusiness } from "@/lib/business";
 import { 清空暂存 } from "@/lib/import/staging";
 import { 试跑, 渠道索引 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
-import { 名键 } from "@/lib/enterprise-import/clean";
+import { 名键 } from "@/lib/biz-core/name-key";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 let 老板: string;

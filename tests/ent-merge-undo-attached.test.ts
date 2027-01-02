@@ -17,7 +17,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
-import { 记项目沟通 } from "@/lib/project/db";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 乙: 人, 丙: 人;

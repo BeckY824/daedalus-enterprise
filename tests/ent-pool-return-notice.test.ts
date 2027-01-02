@@ -21,7 +21,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 撤销公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
-import { 放回项目公海 } from "@/app/(app)/projects/actions";
+import { 放回项目公海 } from "@/actions/project-actions";
 import { saveBusiness, getBusiness } from "@/lib/business";
 
 type 人 = { id: string; name: string; role: string };

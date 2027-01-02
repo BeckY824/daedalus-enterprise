@@ -16,9 +16,9 @@ import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 到账待办, 平台到账待办, 平台批对一下 } from "@/packs/finance/lib/board/todo-notice";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
-import { 设指定人 } from "@/app/(app)/settings/org-actions";
-import { deactivateUser, saveUser } from "@/app/(app)/settings/actions";
-import { reactivateUser } from "@/app/(app)/settings/member-status-actions";
+import { 设指定人 } from "@/actions/finance-people-actions";
+import { deactivateUser, saveUser } from "@/actions/member-admin-actions";
+import { reactivateUser } from "@/actions/member-status-actions";
 import { 删回款 } from "@/packs/finance/lib/payment-db";
 import { 撤销回款确认 } from "@/packs/finance/lib/proof-db";
 

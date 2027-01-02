@@ -19,9 +19,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 import { 交接平均 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 平均接手人们, 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 存回收上限, 记回收 } from "@/lib/enterprise/recycle-cap";
 

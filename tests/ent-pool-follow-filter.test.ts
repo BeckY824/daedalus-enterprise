@@ -18,7 +18,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 测试里开公海分组缓存 } from "@/lib/pool-count-cache";
 import { dayjs } from "@/lib/utils";
-import { 读公海页筛 } from "@/app/(app)/pool/filters";
+import { 读公海页筛 } from "@/lib/enterprise/pool-page-filters";
 
 const 前 = new Date("2026-11-14T00:00:00Z");
 const 标 = new Date("2026-12-10T00:00:00Z"); // historyHideAt

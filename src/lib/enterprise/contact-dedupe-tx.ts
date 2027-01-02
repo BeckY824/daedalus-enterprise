@@ -5,7 +5,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 联系人查重, 联系人回收站撞, type 撞到的联系人 } from "./contact-dedupe";
-import { 清过遮字 } from "@/lib/biz-core/contact-format";
+import { 清过遮字 } from "@/lib/contact-format";
 import type { 验好的行 } from "./customer-v2-db";
 
 export type 号行 = { kind: string; value: string; numberKey: string; 清过?: true; 留原样?: true };

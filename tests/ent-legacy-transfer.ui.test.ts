@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "legacy-ui", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>};export const useLinkStatus=()=>({pending:false});");
   stub(/^\.\/legacy-actions$/, 补全动作桩("src/app/(app)/projects/legacy-actions.ts", ["申请划转", "撤回划转申请", "批准划转申请", "驳回划转申请"].map(记).join("")));
-  stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
+  stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -50,7 +50,7 @@ async function 开(w: number, { 态, 视图, 行们, 回 }: 参): Promise<{ page
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://src.test");
-  await page.addStyleTag({ content: 读全局样式() + readFileSync("src/app/(app)/customers/[id]/detail-1210.css", "utf8") });
+  await page.addStyleTag({ content: 读全局样式() + readFileSync("src/components/customer/detail-1210.css", "utf8") });
   await page.addScriptTag({ content: 包 });
   await page.evaluate((x) => { const g = window as unknown as Record<string, (o: unknown) => void>; (g as Record<string, unknown>).__回 = x.回; g.__画(x); }, { 态: { ...底, ...态 }, 视图, 行们, 回 });
   await page.locator("[data-testid^=legacy-]").first().waitFor();

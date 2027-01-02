@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", () => ({
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { checkDuplicate } from "@/app/(app)/customers/actions";
+import { checkDuplicate } from "@/actions/customer-check-actions";
 import { 预览导入, 执行导入, type 导入方案 } from "@/app/(app)/customers/import-actions";
 import { 解析CSV, 成表 } from "@/lib/import/parse";
 import { 字段表, 猜列 } from "@/lib/import/fields";

@@ -30,9 +30,8 @@ import { 到期时刻 } from "@/lib/enterprise/merge-request";
 import { 发起合并申请 } from "@/lib/enterprise/merge-request";
 import { 待补数们 } from "@/lib/biz-core/invalid-makeup";
 import { 撤回项目合并, 执行项目合并, 读快照, 项目合并通知种类 } from "@/lib/enterprise/project-merge";
-import {
-  算确认人, 可能是确认人, 发起跨负责人并, 处理跨并申请, 撤回跨并申请, 扫过期跨并申请, 跨并预览, 跨并暂停中的项目, 跨并重新起算时刻们, 拒绝必填话, 客户合并申请挡话, 作废跨并申请, 是确认人of,
-} from "@/lib/enterprise/project-merge-request";
+import { 算确认人, 可能是确认人, 发起跨负责人并, 处理跨并申请, 撤回跨并申请, 扫过期跨并申请, 跨并预览, 跨并暂停中的项目, 拒绝必填话, 客户合并申请挡话, 作废跨并申请, 是确认人of } from "@/lib/enterprise/project-merge-request";
+import { 跨并重新起算时刻们 } from "@/lib/biz-core/merge-restart";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 销管: 人, 线总: 人, 乙: 人, 丙: 人, 丁: 人, 渠运: 人;
@@ -668,7 +667,7 @@ describe("s2 审查修 2 N2：等我确认的先按确认人滤再限条数", ()
       await raw.entProjectMergeRequest.create({ data: { ...余, fromOwnerId: 丁.id, confirmerIds: "[]", at: new Date(我的.at.getTime() + 1000 * (i + 1)) } });
     }
     登录.人 = 销管;
-    const { 等我确认的跨并申请 } = await import("@/app/(app)/customers/merge-actions");
+    const { 等我确认的跨并申请 } = await import("@/actions/merge-actions");
     const 们 = await 等我确认的跨并申请();
     expect(们.map((r) => r.id)).toContain(id);
   });

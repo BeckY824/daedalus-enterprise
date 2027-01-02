@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
-import { 客户筛选条件, 客户行字段 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 客户行字段 } from "@/lib/enterprise/customer-list-query";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { 客户导出表, 跟进导出表 } from "@/app/(app)/customers/export-table";
 import { 写xlsx } from "@/lib/xlsx-write";

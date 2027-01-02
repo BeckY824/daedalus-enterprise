@@ -34,8 +34,8 @@ import { 清洗, 空索引, type 已有联系人 } from "@/lib/enterprise-import
 import { 客户类型对照, 对客户类型, 客户类型等级 } from "@/lib/enterprise-import/mapping";
 import { 读本地索引 } from "@/lib/enterprise-import/report";
 import type { 原始记录, 映射 } from "@/lib/enterprise-import/types";
-import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
+import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
+import { saveContact } from "@/actions/customer-detail-actions";
 import { 挂到客户, 改挂靠说明, 解除挂靠, 换主客户 } from "@/app/(app)/customers/[id]/contact-link-actions";
 
 let 销售: string;

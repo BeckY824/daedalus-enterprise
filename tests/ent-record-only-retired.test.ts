@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/(app)/projects/actions", () => ({ 改组织规则: async () => ({ ok: true }) }));
+vi.mock("@/actions/project-rule-actions", () => ({ 改组织规则: async () => ({ ok: true }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
 import { 默认组织规则, 规整组织规则, 合上改动, type 组织规则 } from "@/lib/project-core/org-rules";

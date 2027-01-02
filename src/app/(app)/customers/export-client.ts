@@ -2,7 +2,7 @@
 import type { BusinessConfig } from "@/lib/business-config";
 import { fmtDate } from "@/lib/utils";
 import { businessTimeZone } from "@/lib/business-clock";
-import type { 客户条件 } from "./query";
+import type { 客户条件 } from "@/lib/enterprise/customer-list-query";
 import { 开始完整导出, 读取完整导出批次, 校验完整导出 } from "./export-action";
 import type { 导出指令 } from "./export-protocol";
 

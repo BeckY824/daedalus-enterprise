@@ -18,7 +18,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 看全部 } from "@/lib/team-scope";
 import { 数转走的项目 } from "@/lib/enterprise/carry-over-db";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 待确认的交接, 确认交接 } from "@/actions/handover-actions";
 import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };

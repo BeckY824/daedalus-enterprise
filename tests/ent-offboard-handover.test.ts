@@ -27,11 +27,11 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { deactivateUser } from "@/app/(app)/settings/actions";
-import { reactivateUser, 停用清点 } from "@/app/(app)/settings/member-status-actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
+import { reactivateUser, 停用清点 } from "@/actions/member-status-actions";
 import { 交接客户, 交接项目, 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 读离职交接, 离职交接入口 } from "@/lib/enterprise/offboard-handover";
-import { checkDuplicate } from "@/app/(app)/customers/actions";
+import { checkDuplicate } from "@/actions/customer-check-actions";
 import { 撞号结论 } from "@/lib/enterprise/contact-dedupe";
 
 let 系统: string, 上级: string, 离职: string, 接手: string, 别的销售: string, 只读: string;

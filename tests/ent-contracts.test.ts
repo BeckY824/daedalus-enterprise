@@ -31,7 +31,7 @@ import {
   改写合同列, 合同金额们of, 列合同, 建合同, 改合同, 作废合同, 能写合同, 能看合同, 带入计数, 带入现有单合同, 多合同关着话, 不能写合同话,
 } from "@/lib/project/contracts-db";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { dbFxCache, 汇率缓存键 } from "@/lib/project-core/fx-cache-db";
 
 const ROOT = path.resolve(__dirname, "..");

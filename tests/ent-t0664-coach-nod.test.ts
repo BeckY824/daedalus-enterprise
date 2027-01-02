@@ -28,7 +28,7 @@ vi.mock("@/lib/prisma", async () => {
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 const 视图 = vi.hoisted(() => ({ 开: false }));
-vi.mock("@/lib/biz-core/view-as", async (原) => ({
+vi.mock("@/lib/view-as-core", async (原) => ({
   ...(await 原<object>()),
   正在切换视图: async () => 视图.开,
   视图写拦: async () => { if (视图.开) throw new Error("切换视图时只能看"); },

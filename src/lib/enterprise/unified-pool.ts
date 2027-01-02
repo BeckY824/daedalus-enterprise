@@ -24,10 +24,10 @@
  *
  * 会上可能改的都是常量：多次退回从几次起、入池方式叫法、快捷按钮。改这里，页面和查库跟着走
  */
+import { 拆退回原因 } from "@/lib/biz-core/release-reason";
 import { 自动理由 } from "@/lib/pool";
 import { 跟进范围算, 跟进中 } from "./pool-follow-filter";
 import { 阶段们, 企业版字典, 阶段与进程 } from "@/lib/project-core/stage-dict";
-import { 回收原因前缀 } from "@/lib/project-core/timeout";
 import { 看成客户编号 } from "@/lib/customer-no";
 import { 拆搜索词 } from "@/lib/search-terms";
 import { 公海名中词, 公海分段名中 } from "@/lib/pool-phone-mask";
@@ -177,18 +177,6 @@ export const 入池类叫法: Readonly<Record<入池类, string>> = { 超时回�
 export const 没原因 = "—";
 /** 企业版客户放回公海没选退回原因时的那句（pool-actions 放进公海） */
 export const 要选退回原因提示 = "请先选退回原因";
-
-const 退回行头 = new RegExp(`^(?:名下[^\\n；]*进了(?:线索|项目)公海，客户[^\\n；]*；)?${回收原因前缀}`);
-
-/**
- * 退回时选的回收原因：库里存成「回收原因：X」（项目放回在 pool-release 留痕里，客户放回 / 客户跟着项目进公海在 CustomerPool.reason 里，
- * 后者前面可能还有 pool-link.ts 写的那句「名下…进了线索（老数据：项目）公海，客户…；」）。只认行首这两种位置，后面整段是人写的原句。没选的 = null
- */
-export function 拆退回原因(reason: string | null | undefined): string | null {
-  const s = reason ?? "";
-  const 头 = 退回行头.exec(s);
-  return 头 ? s.slice(头[0].length).trim() || null : null;
-}
 
 /**
  * 入池原因那一列（M-公海-09）：超时回收的写「超时回收」，离职交接的写「离职交接」，主动退回的写退回原因，没选的「—」。

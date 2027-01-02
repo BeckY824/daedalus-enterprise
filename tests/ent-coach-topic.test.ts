@@ -50,7 +50,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 主题写 } from "@/lib/team-scope";
 import { 发起身份of, 能发主题, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 发起通知谁, 回复通知谁, 关闭通知谁 } from "@/packs/coach/lib/coach-topic";
 import { 读项目主题, 读一条主题, 待回复主题of, 复盘主题of } from "@/packs/coach/lib/coach-topic-db";
-import { 放回公海 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 进公海关主题动作 } from "@/lib/biz-core/pool-owner";
 import { 发主题动作, 回复主题动作, 关闭主题动作, 删主题动作 } from "@/packs/coach/ui/customers/id/coach-topic-actions";
 import { 教练只读话 } from "@/lib/biz-core/permissions";

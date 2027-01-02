@@ -36,7 +36,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 撤不了的接手人 } from "@/lib/enterprise/pool-undo";
 
 type 人 = { id: string; role: string };

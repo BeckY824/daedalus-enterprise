@@ -19,7 +19,7 @@ import SaveButton from "@/components/SaveButton";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import ReasonChips, { 原因成句, 原因缺话 } from "@/components/ReasonChips";
 import { InfoTip } from "@/components/SchemeC";
-import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+import { useFormReject, type 字段对照 } from "@/components/form-reject";
 import { 币种选项, 金额 } from "@/lib/currency";
 import { 发票号码提示, 发票号码软提示, 发票号码要填话, 整张票金额要填话, 同号要核对话, 作废过还录红字话, 重开后红字话, 金额刚被改过话, 整张刚被改过话, 整张票变了, 改额叫法, 规整发票号码, 自动对申请, type 已录项 } from "@/lib/project-core/proof-rules";
 import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 原因其他设定, 改金额字, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/biz-core/proof-card";

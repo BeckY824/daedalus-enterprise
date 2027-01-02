@@ -2,14 +2,15 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
-import { notify } from "../enterprise/notify";
+import { 发通知 } from "@/lib/biz-core/notice-open-enroll";
 import { getSetting, setSetting, 设置原值们 } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 补建批次, 补建创建人, 历史分析留痕人 } from "@/lib/project-core/system-created";
 import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 导入待办类们, 定导入待办类, 带销售角色, 带销售类角色 } from "@/lib/project-core/import-history";
-import { 取卡着起点, 取卡着建于起点, 待认领起点们key } from "@/lib/project-core/pending-claim-start";
+import { 取卡着起点, 取卡着建于起点, 待认领起点们key } from "@/lib/pending-claim-start";
 import { 是有效沟通, 不是沟通的类型 } from "@/lib/biz-core/effective-follow";
 import { 读占位词 } from "@/lib/biz-core/judge-words";
+import { 读附件 } from "@/lib/biz-core/follow-attach-enroll";
 import { 分块, 库, 历史待补集合, 导入的项目们, 该带小标的 } from "@/lib/biz-core/import-history-read";
 
 const 系统创建人 = [补建创建人, 历史分析留痕人, "system"];
@@ -53,7 +54,7 @@ export async function 发历史待补通知(db: 库 = prisma): Promise<number> {
   const 人们 = await prisma.user.findMany({ where: { id: { in: Object.keys(数) }, active: true }, select: { id: true } });
   let 发 = 0;
   for (const u of 人们) {
-    发 += await notify([u.id], { kind: 历史待补通知.kind, title: 历史待补通知.标题(数[u.id]), body: 历史待补通知.正文(数[u.id]), link: 历史待补通知.链接, key: 历史待补通知.键 });
+    发 += await 发通知([u.id], { kind: 历史待补通知.kind, title: 历史待补通知.标题(数[u.id]), body: 历史待补通知.正文(数[u.id]), link: 历史待补通知.链接, key: 历史待补通知.键 });
   }
   return 发;
 }
@@ -323,14 +324,16 @@ export async function 导入标记回填二(opts: { dryRun?: boolean; 按名单?
     if (!小.length) continue;
     const 沟通们 = await 看全部(() => db.followUp.findMany({
       where: { customerId: { in: [...new Set(小.map((r) => r.customerId))] }, deletedAt: null, type: { notIn: [...不是沟通的类型] } },
-      select: { id: true, customerId: true, ownerId: true, createdAt: true, type: true, title: true, content: true, projectNode: { select: { node: true, projectId: true, withProjectCreate: true } } },
+      select: { id: true, customerId: true, ownerId: true, createdAt: true, type: true, title: true, content: true, dup: { select: { followUpId: true } }, projectNode: { select: { node: true, projectId: true, withProjectCreate: true } } },
     }));
+    const 附们 = await 看全部(() => 读附件(沟通们.map((f) => f.id), 词, db));
+    const 有效 = (f: (typeof 沟通们)[number]) => 是有效沟通({ ...f, 附件: 附们.get(f.id) }, f.projectNode?.node, 词);
     for (const p of 小) {
       const L = 沟通们.filter((f) => f.customerId === p.customerId);
       const 首 = L.filter((f) => (f.projectNode?.projectId === p.id && f.projectNode.withProjectCreate) || (f.ownerId === p.creatorId && Math.abs(f.createdAt.getTime() - p.createdAt.getTime()) < 60000 && (!f.projectNode || f.projectNode.projectId === p.id)))
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
-      if (!首 || 首.ownerId !== p.ownerId || !是有效沟通(首, 首.projectNode?.node, 词)) continue;
-      if (L.some((f) => f.ownerId === p.ownerId && f.id !== 首.id && f.createdAt > 首.createdAt && 是有效沟通(f, f.projectNode?.node, 词))) continue;
+      if (!首 || 首.ownerId !== p.ownerId || !有效(首)) continue;
+      if (L.some((f) => f.ownerId === p.ownerId && f.id !== 首.id && f.createdAt > 首.createdAt && 有效(f))) continue;
       // 判定后新沟通撤标的起点（卡着待认领沟通起点，存 Setting）在建档首条之后；首条在起点之后的不进（会被当成已有新沟通）
       if (首.createdAt >= 卡着起点) continue;
       二.add(p.id);

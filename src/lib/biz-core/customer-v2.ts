@@ -11,7 +11,7 @@
  *   客户页摆法 —— 企业版项目模式下客户页留哪几块（待定 14：蓝留、黄移到项目、红不放）
  * 分配方式、号码类型、客户类型的选项本身在企业版字典（dict-kinds.ts 的 assign / contactKind / custType），设置里能改能加。
  */
-import { 验号码, type 号码类型 } from "@/lib/biz-core/contact-format";
+import { 验号码, type 号码类型 } from "@/lib/contact-format";
 import { 号键, 规整手机号 } from "@/lib/phone";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
 import { hasVisibleText } from "@/lib/form-validation";

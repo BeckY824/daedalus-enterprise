@@ -158,7 +158,7 @@ it("没有 indexedDB（隐私模式、node）：建浏览器片存储 = null，�
 });
 
 const 面板 = readFileSync("src/components/CoachRecorder/HoldToTalkPanel.tsx", "utf8");
-const 草稿条 = readFileSync("src/app/(app)/projects/[id]/CoachRecUpload.tsx", "utf8");
+const 草稿条 = readFileSync("src/components/CoachRecorder/CoachRecUpload.tsx", "utf8");
 
 it("finish 失败：面板留参数、给「重试保存」，重试只调同一 finish，不重新上传；失败原因照服务端原话", () => {
   expect(面板).toContain("重试保存");
@@ -361,6 +361,6 @@ it("存不下暂存的话说清楚：传完前别关页、浏览器不支持 / �
 });
 
 it("草稿条「再录一段」补段的面板也带账号（补的这一段同样本机暂存）", () => {
-  const 草稿条 = readFileSync("src/app/(app)/projects/[id]/CoachRecUpload.tsx", "utf8");
+  const 草稿条 = readFileSync("src/components/CoachRecorder/CoachRecUpload.tsx", "utf8");
   expect(草稿条).toMatch(/开录音面板\(\{ 面板: HoldToTalkPanel, [^\n]*续: d, 账号,/);
 });

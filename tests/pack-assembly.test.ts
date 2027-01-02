@@ -18,7 +18,7 @@ vi.mock("@/lib/telemetry/job-error", () => ({
   盯夜扫任务: async (名: string, 做: () => unknown) => { 台.记名.push(名); return 做(); },
   记夜扫没跑: () => {}, 开夜扫一遍: () => {}, 收夜扫一遍: () => {},
 }));
-vi.mock("@/lib/project/db", () => ({ 公海超时收回明细: 活("超时回收", { 收回: 0, 将回收提醒: 0, 上次扫: null, 漏扫天数: 0, 补提醒: 0 }) }));
+vi.mock("@/lib/flows/timeout-reclaim", () => ({ 公海超时收回明细: 活("超时回收", { 收回: 0, 将回收提醒: 0, 上次扫: null, 漏扫天数: 0, 补提醒: 0 }) }));
 vi.mock("@/lib/project-core/timeout", () => ({ 系统: { id: "sys" }, 回收原因前缀: "回收原因：" }));
 vi.mock("@/lib/enterprise/digest-round", () => ({ 在一轮里: (做: () => unknown) => 做() }));
 vi.mock("@/lib/enterprise/soft-delete", () => ({ 每天清一次: 活("回收站清理", {}) }));

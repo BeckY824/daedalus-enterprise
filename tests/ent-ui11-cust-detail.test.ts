@@ -10,12 +10,12 @@ import { 客户详情待办 } from "@/components/project/card-names";
 
 const 读 = (p: string) => fs.readFileSync(p, "utf8");
 const 页 = "src/app/(app)/customers/[id]";
-const css = 读(`${页}/detail-1210.css`);
+const css = 读("src/components/customer/detail-1210.css");
 const rv = 读(`${页}/RecordView.tsx`);
 
 describe("页级 CSS 挂在两个页面上（不放组件里：界面用例的打包不认 css）", () => {
   it("客户详情页、项目详情页各引一次", () => {
-    expect(读(`${页}/page.tsx`)).toContain('import "./detail-1210.css";');
+    expect(读(`${页}/page.tsx`)).toContain('import "@/components/customer/detail-1210.css";');
     expect(读("src/app/(app)/projects/[id]/page.tsx")).toContain('detail-1210.css";');
   });
 });

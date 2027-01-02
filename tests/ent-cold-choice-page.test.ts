@@ -24,7 +24,7 @@ import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
 import { 冷项目三选一开关, 冷项目继续跟, 冷日of } from "@/lib/enterprise/cold-choice";
 import { 冷项目新天数 } from "@/lib/enterprise/cold-days";
 import { 冷项目三选一 } from "@/app/(app)/projects/cold-choice-actions";
-import { 放回项目公海 } from "@/app/(app)/projects/actions";
+import { 放回项目公海 } from "@/actions/project-actions";
 import { 冷三选一卡口 } from "@/app/(app)/projects/cold-choice-slot";
 import { 读冷项目列表 } from "@/lib/enterprise/cold-choice-list";
 
@@ -241,7 +241,7 @@ describe("三个动作", () => {
 
 describe("项目页卡（ColdChoiceCard）源码与样式", () => {
   const 卡源 = readFileSync("src/app/(app)/projects/ColdChoiceCard.tsx", "utf8");
-  const css = readFileSync("src/app/(app)/customers/[id]/detail-1210.css", "utf8");
+  const css = readFileSync("src/components/customer/detail-1210.css", "utf8");
 
   it("三个按钮、结束要原因、继续跟显示还剩几次，文案不写死天数", () => {
     for (const 字 of ["结束项目", "放回公海", "退回公海", "继续跟"]) expect(卡源).toContain(字);

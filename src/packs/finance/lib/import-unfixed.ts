@@ -9,7 +9,7 @@ import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 是系统管理员 } from "@/lib/biz-core/permissions";
 import { 钱表收到项目 } from "@/packs/finance/lib/agent/commission-unfixed";

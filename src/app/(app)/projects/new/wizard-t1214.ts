@@ -3,9 +3,12 @@
  */
 import type { RefObject } from "react";
 import type { 稿 } from "./ProjectWizard";
-import * as 项目动作 from "../actions";
-import { 记项目沟通一次 } from "../../customers/[id]/project-actions";
+import * as 项目动作 from "@/actions/project-actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
+import { 项目沟通须知 } from "@/actions/project-followup-actions";
+import { 记项目沟通一次 } from "@/actions/customer-project-actions";
 import { 北京墙钟转时刻, 指定回复文字 } from "@/lib/project-core/time-fields";
+import type { 老带值 } from "@/lib/enterprise/wizard-draft-type";
 
 /** 提交号：同一张表单重试一直用它（存在草稿里，关了再开也认得）。不用 randomUUID：http 局域网部署没有 */
 export const 新提交号 = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
@@ -17,8 +20,7 @@ export function 换提交号(dRef: RefObject<稿>, 静改: (变: (o: 稿) => 稿
   静改((o) => ({ ...o, 提交号 }));
 }
 
-/** 认出老客户时替人带上的几格：[带之前, 带上的]。换号码时没被人改过的还原 */
-export type 老带值 = { 业务线?: [string | null | undefined, string]; 分配方式?: [number | undefined, number]; ownerId?: [string, string] };
+export type { 老带值 };
 
 /** 认出老客户后要替人带的几格。按当前稿判，不按发起时的旧稿：等查号的这阵人可能已经选了 */
 export function 认出要带(现: 稿["项目"], r: { 客户业务线: string | null; 只能自己负责?: string } | null, 企业: { 分配方式们: { i: number }[] } | null, 我id?: string): { 项目: Partial<稿["项目"]>; 带: 老带值 | null } {
@@ -106,7 +108,7 @@ export function 回复换话(原: 回复原值 | undefined, 新: 回复格子): 
 
 /** 「只记到现有项目」：阶段、要不要下一步按选中项目的记沟通须知（同记沟通框），带提交号写 */
 export async function 记到现有项目(号: string, projectId: string, 跟进: 稿["跟进"], 附件摘要: Parameters<typeof 记项目沟通一次>[4], 客户id: string, 回复?: 回复格子, 原回复?: 回复原值, /** 「接通了 / 没接通」选的（T-1383） */ 接通?: { 没联系上?: boolean; 再联系时间?: string; 已接通?: boolean }, /** 选中项目那一刻的下一步（T-1472），不能用下面现取的 */ 下一步版?: string): Promise<(Awaited<ReturnType<typeof 记项目沟通一次>> | { ok: false; error: string }) & { 回复没记?: string }> {
-  const 须 = await 项目动作.项目沟通须知(projectId);
+  const 须 = await 项目沟通须知(projectId);
   if (!须.ok) return { ok: false as const, error: 须.error };
   if (!须.能记) return { ok: false as const, error: "这个项目现在记不了沟通，换一个项目" };
   const 下一步 = 跟进.下一步?.trim() || null;
@@ -120,7 +122,7 @@ export async function 记到现有项目(号: string, projectId: string, 跟进:
   if (!r.ok || !写) return r;
   // 沟通已经记上了：回复时间写不上只回原因，不能把整次说成没成
   try {
-    const 改 = await 项目动作.编辑项目(projectId, 写);
+    const 改 = await 编辑项目(projectId, 写);
     return 改.ok ? r : { ...r, 回复没记: 改.error ?? "没存上" };
   } catch {
     return { ...r, 回复没记: "没存上" };

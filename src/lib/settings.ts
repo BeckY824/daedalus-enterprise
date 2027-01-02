@@ -24,7 +24,7 @@ import { prisma } from "./prisma";
 import { readSecret } from "./secret";
 import { 库指纹 } from "./home-cache";
 import { 读通道开着 } from "./read-pool";
-import { 从设置换上待认领起点 } from "@/lib/project-core/pending-claim-start";
+import { 从设置换上待认领起点 } from "@/lib/pending-claim-start";
 import { 从设置换上交接痕起点 } from "@/lib/offboard-creator";
 
 /**

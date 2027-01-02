@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {}, prefetch: () => {} }), usePathname: () => "/dashboard", useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/app/(app)/dashboard/apply", () => ({}));
+vi.mock("@/actions/ai-apply", () => ({}));
 
 import ProposalCard from "@/components/ProposalCard";
 import ProposalBatch from "@/components/ProposalBatch";

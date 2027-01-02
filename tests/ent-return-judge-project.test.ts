@@ -23,8 +23,8 @@ import { 每日上限设置键, 待我批的放回 } from "@/lib/enterprise/rele
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 撤销公海, 批准放回, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
-import { 放回项目公海, 项目放回额度预告, 终止项目进程 } from "@/app/(app)/projects/actions";
-import { 放回公海 } from "@/lib/project/db";
+import { 放回项目公海, 项目放回额度预告, 终止项目进程 } from "@/actions/project-actions";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 销售认领 } from "@/lib/project/lead-verify";
 import { 可选项 } from "@/lib/biz-core/dict";
 import { 退回判断步, 退回原因带判断 } from "@/lib/enterprise/return-judge-core";
@@ -182,7 +182,7 @@ describe("开关开着", () => {
     expect((await 以(乙, async () => 放回公海(乙, 冷, null, { 跳过限额: true, 三选一: { 读于: (await 现(冷)).createdAt, 轮: null } }))).ok).toBe(true);
     expect((await 以(乙, () => 放回公海(乙, 捞, null, { 分配放行: true }))).ok).toBe(true);
     await raw.entLeadVerify.create({ data: { projectId: 验, verdict: "有效线索", pending: "销售认领" } });
-    expect((await 以(乙, () => 销售认领(乙, 验, false))).ok).toBe(true);
+    expect((await 以(乙, () => 销售认领(乙, 验, false, undefined, { 放回公海 }))).ok).toBe(true);
     expect(await 判断们()).toEqual([]);
   });
 

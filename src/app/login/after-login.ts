@@ -1,6 +1,6 @@
 "use client";
 
-import type { LoginResult } from "./actions";
+import type { LoginResult } from "@/lib/login-result";
 
 /** 跳转发起后仍停在本页的等待上限，超过就说明会话没真正建立。 */
 const 跳转超时毫秒 = 15000;

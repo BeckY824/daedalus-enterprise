@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 设字段权限, 设改权限 } from "@/app/(app)/settings/org-actions";
-import { 改组织规则 } from "@/app/(app)/projects/actions";
+import { 改组织规则 } from "@/actions/project-rule-actions";
 import { 加角色, 加异常类别 } from "@/lib/project/db";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 改权限key, 规整改权限, 能改设置, 谁能改, 谁能改的话, 设置项, 设置项们, 挡改设置 } from "@/lib/biz-core/edit-perm";

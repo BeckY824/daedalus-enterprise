@@ -18,7 +18,7 @@ import { 导入入池理由, 冷却设置键 } from "@/lib/biz-core/return-coold
 import { 标收回 } from "@/lib/enterprise/pool-back-say";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 取同线可选人 } from "@/app/(app)/customers/pick-actions";
-import { 项目分配线 } from "@/app/(app)/leads/assign-actions";
+import { 项目分配线 } from "@/actions/lead-assign-actions";
 import { 转让框料 } from "@/app/(app)/customers/[id]/transfer-box-data";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";

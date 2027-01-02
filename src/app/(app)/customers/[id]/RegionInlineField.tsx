@@ -6,7 +6,7 @@ import AddressInput from "@/components/AddressInput";
 import { 拼地址, type 客户地址 } from "@/lib/biz-core/customer-v2";
 import { 有值, 空值符 } from "@/lib/empty-value";
 import { 只读上下文, 只能看的格上下文, 资料改挡上下文 } from "./read-only";
-import { patchCustomerRegion } from "../actions";
+import { patchCustomerRegion } from "@/actions/customer-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 真回车 } from "@/lib/enter-key";
 

@@ -2,13 +2,13 @@
 
 /**
  * 建档向导查重撞了（有负责人在跟）的出口：填来源和这次的情况，写进现有项目并收到组员邀请，不用再建一份。
- * 写哪、发不发邀请都是服务端定的（customers/same-number-actions.ts）；这里只收两格、显示反馈。
+ * 写哪、发不发邀请都是服务端定的（actions/same-number-actions.ts）；这里只收两格、显示反馈。
  * 那段话按 情况 说（11-03 B6-8 / B7-4）：没项目写进客户沟通、不提邀请；自己负责、已在组也不提邀请；待分配（X-87）说通知能分配的人。
  */
 import { useState } from "react";
 import { Alert, Button, Input, Space } from "antd";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
-import { 同号协同录入 } from "@/app/(app)/customers/same-number-actions";
+import { 同号协同录入 } from "@/actions/same-number-actions";
 import type { 协同情况 } from "@/lib/enterprise/same-number-collab";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";

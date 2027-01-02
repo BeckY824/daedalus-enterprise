@@ -5,7 +5,7 @@
  *   - 项目建在录入人名下、标待分配（awaitAssignAt，P-转-21）+ 定时两列（Project.scheduledAssignAt / scheduledAssignTo，迁移 149）；
  *     建的人只占负责人一格、不算持有，能看、改字段，不能初判、推进、删除。建的时候不发「有线索待分配」的催分提醒
  *   - 录入人和能分配的人（市场管理、销售管理、总管理员）能改时间、改接手人、改成现在分配（立刻执行）、取消定时（留在待分配等人分），
- *     见 app/(app)/leads/schedule-actions.ts；能分配的人直接手动分，定时随之作废
+ *     见 actions/schedule-actions.ts；能分配的人直接手动分，定时随之作废
  *   - 作废按状态判（钟上每遍先扫一次）：凡清了待分配标记（转客户、改负责人、领取、进公海、离职交接、手动分）、有了结局、转了商机、
  *     进了回收站的，定时两列一起清掉，不再到点执行
  *
@@ -20,7 +20,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 读组织 } from "@/lib/biz-core/org";
@@ -32,7 +32,7 @@ import { notify } from "./notify";
 import { 定时分配令牌 } from "./scheduled-assign-token";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 短时刻 } from "@/lib/project-core/time-fields";
-import { 定时分出去 } from "@/app/(app)/leads/assign-actions";
+import { 定时分出去 } from "@/lib/biz-core/assign-enroll";
 import type { SessionUser } from "@/lib/auth";
 import type { 组织 } from "@/lib/biz-core/org";
 import { 能分配 } from "@/lib/biz-core/lead-assign";

@@ -21,8 +21,9 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 不设配额key, 本月已分 } from "@/lib/biz-core/lead-assign";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
-import { 标无效客户, 恢复有效客户, 分配公海项目 } from "@/app/(app)/pool/actions";
-import { 分配线索, 批量自动分配, 设线部门 } from "@/app/(app)/leads/assign-actions";
+import { 分配公海项目 } from "@/app/(app)/pool/actions";
+import { 标无效客户, 恢复有效客户 } from "@/actions/pool-mark-actions";
+import { 分配线索, 批量自动分配, 设线部门 } from "@/actions/lead-assign-actions";
 import { 客户在公海项目不单领提示, 公海规则 } from "@/lib/project-core/pool-rules";
 import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
 import { 设接收时钟 } from "@/lib/enterprise/receive-clock";

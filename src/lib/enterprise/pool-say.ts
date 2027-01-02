@@ -5,7 +5,7 @@
  * 只换 查重提示.公海待捞 这一句；别的话（已标无效、原负责人退回…）原样不动
  */
 import { 号键 } from "@/lib/phone";
-import { 查重提示, 是号码类型 } from "@/lib/biz-core/contact-format";
+import { 查重提示, 是号码类型 } from "@/lib/contact-format";
 import { 查重可领 } from "./dedupe-claim";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能领公海, type 谁 } from "@/lib/biz-core/permissions";

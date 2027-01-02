@@ -5,14 +5,14 @@ import { useState, type ReactNode } from "react";
 import { Button, Card, Select, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { CardSave } from "@/components/settings/SaveBar";
-import { 设可标已开票 } from "@/app/(app)/settings/org-actions";
+import { 设可标已开票 } from "@/actions/finance-people-actions";
 import { 结算底价名 } from "@/lib/project-core/settle-names";
 import { useDirtyMark } from "@/lib/settings-dirty";
-import type { OrgCtx } from "@/app/(app)/settings/seg/org-shared";
+import type { 财务卡上下文 } from "@/components/settings/finance-ctx";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 
-export default function InvoiceMarkersCard({ ctx }: { ctx: OrgCtx }) {
+export default function InvoiceMarkersCard({ ctx }: { ctx: 财务卡上下文 }) {
   const { value, 能改, 忙, 存, 只看 } = ctx;
   // 「财务管理」开着改叫财务名单，关着仍叫「可标已开票」（逐字不变）
   const 财务管理开 = !!value.财务管理开;

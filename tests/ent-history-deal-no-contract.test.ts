@@ -15,6 +15,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
@@ -57,7 +58,7 @@ describe("历史成交・无合同：金额不进合计、个数照旧", () => {
 
   for (const 模式 of ["每列取数", "全部分页"] as const) {
     it(`看板列头（${模式}）：数 5、金额只算正常 + 填了合同 + 别的来源、无合同单数 2`, async () => {
-      const d = await 以(管, () => 读项目列表(管, {}, undefined, 模式 === "每列取数" ? { 每列: true, 要列表页: false } : undefined));
+      const d = await 以(管, () => 读项目列表(管, {}, 公海超时收回, undefined, 模式 === "每列取数" ? { 每列: true, 要列表页: false } : undefined));
       const 列 = 看板分列(d.行, 字典of(true), undefined, d.看板合计, 模式 === "每列取数" ? d.每列 : undefined);
       const 备货 = 列.find((c) => c.列 === "生产备货")!;
       expect(备货.数).toBe(5);
@@ -68,7 +69,7 @@ describe("历史成交・无合同：金额不进合计、个数照旧", () => {
   }
 
   it("单张卡片自己的金额栏仍是它自己的金额；带标记", async () => {
-    const d = await 以(管, () => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+    const d = await 以(管, () => 读项目列表(管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 甲 = d.每列!["生产备货"].find((r) => r.name === "历史无合同甲")!;
     expect(甲.amount).toBe(7000);
     expect(甲.历史成交无合同).toBe(true);
@@ -106,7 +107,7 @@ describe("历史成交・无合同：金额不进合计、个数照旧", () => {
 
   it("销售填了合同金额后回到合计（库里改 → 列头多出这一单）", async () => {
     await prisma.project.update({ where: { id: 填合同id }, data: { contractAmount: null } });
-    const d = await 以(管, () => 读项目列表(管, {}, undefined, undefined));
+    const d = await 以(管, () => 读项目列表(管, {}, 公海超时收回, undefined, undefined));
     const 备货 = 看板分列(d.行, 字典of(true), undefined, d.看板合计).find((c) => c.列 === "生产备货")!;
     expect(备货.无合同单数).toBe(3);
     expect(备货.合计).toEqual([{ 币种: "CNY", 合计: 1500 }]);
@@ -114,7 +115,7 @@ describe("历史成交・无合同：金额不进合计、个数照旧", () => {
   });
 
   it("数据来源筛选认这个值", async () => {
-    const d = await 以(管, () => 读项目列表(管, { source: 历史成交无合同来源 } as never, undefined, undefined));
+    const d = await 以(管, () => 读项目列表(管, { source: 历史成交无合同来源 } as never, 公海超时收回, undefined, undefined));
     expect(d.总数).toBe(3);
   });
   it("详情「数据来源」与建档「怎么来的」：补了合同金额后不再写无合同，说一句照常计入合计", async () => {

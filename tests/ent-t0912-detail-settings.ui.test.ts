@@ -33,7 +33,7 @@ afterAll(async () => { await browser?.close(); });
 async function 开(宽: number, 视口 = 1440, 触屏 = false) {
   const page = await browser.newPage({ viewport: { width: 视口, height: 800 }, ...(触屏 ? { hasTouch: true, isMobile: true } : {}) });
   await page.setContent(`<meta charset='utf-8'><div id='root' style='width:${宽}px'></div>`);
-  await page.addStyleTag({ content: 读全局样式() + 读("src/app/(app)/customers/[id]/detail-1210.css") + 读("src/app/(app)/settings/settings.css") });
+  await page.addStyleTag({ content: 读全局样式() + 读("src/components/customer/detail-1210.css") + 读("src/app/(app)/settings/settings.css") });
   await page.addScriptTag({ content: 阶段包 });
   return page;
 }

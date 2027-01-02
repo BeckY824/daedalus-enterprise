@@ -20,12 +20,12 @@ import { 回收站副手键 } from "@/lib/biz-core/org";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 // 排在动作文件前面：消息现况和本模块互相引用，从动作那头先进来的话，本模块拿到的是没打桩的「查重可恢复」
 import { 申请话, 默认驳回理由, 有待驳回申请 } from "@/lib/enterprise/restore-request";
-import * as 号码动作 from "@/app/(app)/customers/number-actions";
+import * as 号码动作 from "@/actions/number-actions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 看全部 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/biz-core/rules";
 import * as 通知动作 from "@/actions/notice-actions";
-import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";
+import { 恢复有效客户, 标无效客户 } from "@/actions/pool-mark-actions";
 
 let 管: string, 管二: string, 停管: string, 销: string, 另: string, 客户id: string;
 const 当 = (id: string, name: string, role: string) => { mocks.user = { ...mocks.user, id, name, role }; };

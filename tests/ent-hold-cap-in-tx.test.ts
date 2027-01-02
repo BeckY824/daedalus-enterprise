@@ -21,12 +21,12 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 待确认的交接, 确认交接, 撤回交接 } from "@/app/(app)/customers/handover-actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
+import { 待确认的交接, 确认交接, 撤回交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
-import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
+import { 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { 交接客户 as 真交接客户, 交接项目 as 真交接项目, 交接全部 as 真交接全部 } from "@/app/(app)/projects/handover/actions";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人;

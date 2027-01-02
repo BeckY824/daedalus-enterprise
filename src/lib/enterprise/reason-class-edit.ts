@@ -11,9 +11,10 @@ import { 客户状态自动, 跟着项目重算, 重复线索id, 重复线索名
 import { 离职直属上级, 直属上级of, type 组织 } from "@/lib/project-core/org-core";
 import { 只看的人, 只读角色, 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
-import { 公海标号, 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
+import { 公海标号, 来源登记, 类别名单, type 类别项 } from "./reason-class";
+import { 类别状态 } from "@/lib/biz-core/reason-enroll";
 import { 留痕号, 留痕原文, 丢单原文 } from "@/lib/biz-core/reason-class-read";
-import { 拆退回原因 } from "./unified-pool";
+import { 拆退回原因 } from "@/lib/biz-core/release-reason";
 import { 原因来源们, type 原因来源 } from "@/lib/biz-core/reason-text";
 
 /** 这一类算不算「重复线索」：固定那一项的 id，或名字在 重复线索名们 里（和客户状态同一种认法） */

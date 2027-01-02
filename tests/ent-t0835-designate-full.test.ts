@@ -24,10 +24,10 @@ import { 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
-import { 分配线索 } from "@/app/(app)/leads/assign-actions";
-import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
-import { saveCustomer, assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 分配线索 } from "@/actions/lead-assign-actions";
+import { 建档向导, 建档只建客户 } from "@/actions/project-create-actions";
+import { saveCustomer, assignSalesOwner } from "@/actions/customer-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 
 const 现在 = new Date(1_700_013_600_000);
 const 满话 = "他这个月已经分了 0 条，配额 0 条，分满了：找他的上级调配额，或者分给别人";

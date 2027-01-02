@@ -253,7 +253,7 @@ describe("放回台账与事务复核", () => {
   });
 
   it("三选一放回成功：台账一行「三选一放回」、今日已用不计、退回记录算进条数；事务外放回走原样", async () => {
-    const { 放回公海 } = await import("@/lib/project/db");
+    const { 放回公海 } = await import("@/lib/flows/release-to-pool");;
     const { 今日已用, 退回记录 } = await import("@/lib/enterprise/release-cap");
     await prisma.contact.create({ data: { customerId: 客户, name: "联", phone: "13900000001", isPrimary: true } });
     const r = await 放回公海(await 人(乙), 项目, null, { 跳过限额: true, 三选一: { 读于: 过(档.三选一), 轮: null } });

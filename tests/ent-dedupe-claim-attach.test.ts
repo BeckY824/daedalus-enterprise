@@ -23,7 +23,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
-import { 查重领取, type 查重领取沟通 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取 } from "@/actions/dedupe-claim-actions"; import { type 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 import { 查重领取口径 } from "@/lib/enterprise/dedupe-claim";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { POST as 传 } from "@/app/api/attachments/route";

@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { Button, Switch } from "antd";
 import SideDrawer from "@/components/kit/SideDrawer";
 import { useViewAs } from "@/components/ViewAsContext";
-import { 记想法看过, 开关想法类 } from "../pref-actions";
+import { 记想法看过, 开关想法类 } from "@/actions/pref-actions";
 import type { 想法, 想法类 } from "@/lib/project-core/ideas-rules";
 
 const 类说明: Record<想法类, string> = { 见面: "见面前看一眼", 报价: "报价怎么调", 换思路: "换个思路跟" };

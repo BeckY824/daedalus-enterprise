@@ -30,6 +30,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 线索流失细分, 归列容差毫秒, 备注里的无效原因 } from "@/lib/biz-core/lost-split";
 import { 读项目列表, 读看板一列 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 看板分列, 流失细分列键 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 
@@ -180,7 +181,7 @@ describe("看板接上（list.ts 拆流失组）", () => {
   const 名们 = (rs: { id: string }[]) => rs.map((r) => Object.keys(ids).find((k) => ids[k] === r.id)).sort();
 
   it("首屏：线索流失拆成 项目合并 / 重复线索 / 线索流失其余，列头数和金额、卡片都按判定，三列加起来 = 全部线索流失", async () => {
-    const d = await 作为(() => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+    const d = await 作为(() => 读项目列表(管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 列们 = 看板分列(d.行, 字典(), undefined, d.看板合计, d.每列);
     const 列 = (k: string) => 列们.find((c) => c.列 === k)!;
     expect(列们.map((c) => c.名).slice(-5)).toEqual(["交付结清", "项目合并", "重复线索", "线索流失", "商机丢单"]);
@@ -212,7 +213,7 @@ describe("看板接上（list.ts 拆流失组）", () => {
     await prisma.project.updateMany({ where: { id: { in: 放 } }, data: { pooledAt: T } });
     try {
       const sp = { pool: "1", recycled: "0" };
-      const d = await 作为(() => 读项目列表(管, sp, undefined, { 每列: true, 要列表页: false }));
+      const d = await 作为(() => 读项目列表(管, sp, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
       const 列们 = 看板分列(d.行, 字典(), undefined, d.看板合计, d.每列);
       const 列 = (k: string) => 列们.find((c) => c.列 === k)!;
       expect([列(流失细分列键.项目合并), 列(流失细分列键.重复线索), 列("线索流失")].map((c) => [c.数, 名们(c.行)])).toEqual([[1, ["被并"]], [1, ["手动重复"]], [1, ["终判空号"]]]);
@@ -244,7 +245,7 @@ describe("看板接上（list.ts 拆流失组）", () => {
       for (const r of 全部) { const e = 期望[列of(r.id)]; e.数 += 1; e.合计[r.currency] = (e.合计[r.currency] ?? 0) + r.amount; }
       // 改后：看板（拆流失组 预筛）；记下 拆流失组 交给判定的有几个
       交判.数 = [];
-      const d = await 作为(() => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+      const d = await 作为(() => 读项目列表(管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
       const 首屏交判 = [...交判.数];
       const 列们 = 看板分列(d.行, 字典(), undefined, d.看板合计, d.每列);
       for (const k of Object.keys(期望)) {
@@ -264,7 +265,7 @@ describe("看板接上（list.ts 拆流失组）", () => {
   });
 
   it("筛了商机阶段：没有线索流失那几列，不拆", async () => {
-    const d = await 作为(() => 读项目列表(管, { phase: "商机" }, undefined, { 每列: true, 要列表页: false }));
+    const d = await 作为(() => 读项目列表(管, { phase: "商机" }, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 列们 = 看板分列(d.行, 字典(), "商机", d.看板合计, d.每列);
     expect(列们.some((c) => c.列.startsWith("线索流失"))).toBe(false);
     expect(d.看板合计.some((g) => g.细分)).toBe(false);
@@ -281,7 +282,7 @@ describe("看板接上（list.ts 拆流失组）", () => {
     try {
       mocks.user = { ...mocks.user, id: 谁.id, name: 谁.name, role: 谁.role };
       忘掉企业版范围();
-      const d = await 以谁的身份(谁.id, () => 读项目列表(谁, {}, undefined, { 每列: true, 要列表页: false }));
+      const d = await 以谁的身份(谁.id, () => 读项目列表(谁, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
       const 重 = d.看板合计.filter((g) => g.细分 === "重复线索");
       // E-857 起创建人只读只给市场成员（渠道运营）：别人负责的 5 条重复线索看不到；我建的转出去那条（999）数算、金额记 0；自己负责的那条（100）金额照算 → 混合合计 2 条 / 100 元
       expect(重.reduce((n, g) => n + g.数, 0)).toBe(2);

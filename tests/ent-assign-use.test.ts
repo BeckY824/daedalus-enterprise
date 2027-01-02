@@ -30,19 +30,20 @@ import {
   分配默认谁能用, 分配方式id, 分配谁能用key, 规整分配谁能用, 谁能用, 能用分配方式, 谁能用的话,
   挡分配方式, 改分配谁能用, 读分配谁能用, 我能用的分配方式,
 } from "@/lib/biz-core/dict";
-import { 分配线索, 自动分配线索, 向导自动分配 } from "@/app/(app)/leads/assign-actions";
-import { 领取项目, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 分配线索, 自动分配线索, 向导自动分配 } from "@/actions/lead-assign-actions";
+import { 领取项目 } from "@/actions/project-actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { 存分配谁能用 } from "@/app/(app)/settings/ent-dict-actions";
 import { 公海规则, 公海客户先领取话 } from "@/lib/project-core/pool-rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 新建分配方式数据, 暂不分配提示 } from "@/lib/flows/after-create-assign";
 import { 区域未填提示 } from "@/lib/biz-core/customer-region";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 没业务角色不能新建话, 只读角色话 } from "@/lib/biz-core/permissions";
-import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
 import { 客户业务线必填 } from "@/lib/biz-core/assign-line";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { convertLead } from "@/app/(app)/leads/actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
+import { convertLead } from "@/actions/lead-actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 市场成员key } from "@/lib/biz-core/market";
 
@@ -619,6 +620,60 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
       expect(r.为什么).not.toContain("按选的");
     }
     expect(await 向导自动分配(a.projectId, { 线: "东南亚", 来源: "电话" })).toMatchObject({ ok: false, error: "分配方向只能选内贸或外贸" });
+  });
+
+  it("自动分配抛错（动作没登记）：客户和项目照样建成，留在新线索待分配，提示说没分出去", async () => {
+    当(市场);
+    const g = globalThis as unknown as { __agentPageActs?: unknown };
+    const 原 = g.__agentPageActs;
+    g.__agentPageActs = undefined;
+    const 静 = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const r = await 向导({ 分配方式: 1 });
+      expect(r).toMatchObject({ ok: true, 转走: false });
+      if (!r.ok) return;
+      expect(JSON.stringify(r)).toContain("没分出去");
+      const p = await 项目of(r.projectId);
+      expect(p.ownerId).toBe(市场);
+      expect(p.awaitAssignAt).not.toBeNull();
+    } finally {
+      g.__agentPageActs = 原;
+      静.mockRestore();
+    }
+  });
+
+  /** 把「向导自动分配」换成：先把项目负责人改掉、再抛错 */
+  async function 改负责人再抛错(新负责人: () => string) {
+    const g = globalThis as unknown as { __agentPageActs?: Record<string, unknown> };
+    const 原 = g.__agentPageActs;
+    g.__agentPageActs = { ...原, 向导自动分配: async (id: string) => { await prisma.project.update({ where: { id }, data: { ownerId: 新负责人() } }); throw new Error("分完才抛"); } };
+    const 静 = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      return await 向导({ 分配方式: 1 });
+    } finally {
+      g.__agentPageActs = 原;
+      静.mockRestore();
+    }
+  }
+
+  it("自动分配分完才抛错：说已分出去，不标待分配", async () => {
+    当(市场);
+    const r = await 改负责人再抛错(() => 另一销售);
+    expect(r).toMatchObject({ ok: true, 转走: true });
+    if (!r.ok) return;
+    expect(JSON.stringify(r)).not.toContain("没分出去");
+    const p = await 项目of(r.projectId);
+    expect([p.ownerId, p.awaitAssignAt]).toEqual([另一销售, null]);
+  });
+
+  it("自动分配抛错后负责人为空：按没分出去走待分配，不说已分出去", async () => {
+    当(市场);
+    const r = await 改负责人再抛错(() => "");
+    expect(r).toMatchObject({ ok: true, 转走: false });
+    if (!r.ok) return;
+    expect(JSON.stringify(r)).toContain("没分出去");
+    expect(JSON.stringify(r)).not.toContain("分出去了");
+    expect((await 项目of(r.projectId)).awaitAssignAt).not.toBeNull();
   });
 
   it("自动分配 + 业务线「暂不分配」（非市场成员）：不自动分，留在新线索待分配，不发提醒（A7）", async () => {

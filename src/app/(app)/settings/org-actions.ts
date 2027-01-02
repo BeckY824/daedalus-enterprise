@@ -8,13 +8,11 @@
  * 设成员 只在「他是唯一一位能管设置的系统管理员」时设线自动带上标记（不带就一位不剩）；还有别的系统管理员时设线照旧变成条线总管理，要并存由别的系统管理员打开开关。
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
+import { 改完了, 能改的人, 不能改 } from "@/lib/enterprise/org-edit-gate";
 import type { 成员改动 } from "./member-change";
-import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
-import { 存指定人, 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
+import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 标记名单, 存标记 } from "./org-marks";
-import { 指定人岗位们, type 指定人岗位 } from "@/lib/biz-core/finance-people-core";
-import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -30,39 +28,22 @@ import { 打开短句送AI } from "@/lib/enterprise/short-judge";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { 起算时刻, 读统计起算日, 统计起算key } from "@/lib/biz-core/stats-start";
-import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 读组织, 名单原文ids, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/biz-core/org";
+import { 读组织, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/biz-core/org";
 import type { Prisma } from "@/generated/prisma";
-import { 能改后台设置, 只读角色, 能进开票名单, 是销售角色, 是市场角色 } from "@/lib/biz-core/permissions";
+import { 是销售角色, 是市场角色 } from "@/lib/biz-core/permissions";
 import { 改角色名下提醒, type 名下提醒 } from "@/lib/enterprise/role-change-holdings";
 import { getBusiness } from "@/lib/business";
-import { 名单只限财务话 } from "@/lib/project-core/invoiced-words";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/role-policy";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/biz-core/market";
 import { 挡改设置, 设置项, type 设置项名 } from "@/lib/biz-core/edit-perm";
 import {
   通讯录来源们, 通讯录来源名, 读通讯录设置, 读凭据概况, 开关通讯录同步, 存角色对照, 存通讯录凭据, 存通讯录间隔, 同步通讯录, 对照能给的角色,
   type 通讯录来源, type 通讯录设置, type 凭据概况, type 通讯录一次结果, type 通讯录间隔,
-} from "@/lib/enterprise/org-sync";
-import { 设置口, type 主表们, type 测试结果, type 飞书表概况 } from "@/packs/settings-server";
+} from "@/lib/enterprise-import/org-sync";
 import { 视图外部拒 } from "@/lib/biz-core/view-as";
 
 /** ok 时可带一句提示（设线自动保留 / 失去系统管理员）；改自己会失去系统管理员时回 要确认（界面弹二次确认，确认了带 确认 再来） */
 type 结果 = { ok: true; 提示?: string } | { ok: false; error: string; 要确认?: string; /** 改完没有销售角色、名下还有东西（T-1503）；要确认 就是这句话时只有这一件要确认 */ 名下?: 名下提醒 };
-
-/** 组织、规则一改，谁看得到谁的客户就变了：页面和限定层的缓存一起清 */
-function 改完了() {
-  忘掉企业版范围();
-  revalidatePath("/settings");
-}
-
-/** 能改组织架构、业务角色、规则的人（11-01 只认业务角色）：总管理 director，勾了「不管设置」的不行；管理员 admin 只读。不能改返回 null */
-async function 能改的人() {
-  if (!有规矩("权限")) return null;
-  const me = await requireUser();
-  return 能改后台设置(me, await 权限组织()) ? { me } : null;
-}
-const 不能改 = { ok: false as const, error: "只有总管理能改组织架构" };
 
 /** 组织架构写操作的库：交互式事务里传 tx（企业版库只开一条连接，事务一个个排队，读→改→写不会和别人的交叉） */
 type 库 = Prisma.TransactionClient;
@@ -610,53 +591,6 @@ export async function 设回收站副手(ids: unknown, 看到的?: unknown): Pro
   }
 }
 
-export async function 设指定人(岗位: 指定人岗位, ids: unknown, 看到的?: unknown): Promise<结果 & { 名单?: string[] }> {
-  if (!财务板块开着()) return { ok: false, error: "财务板块没开，名单改不了" }; // 非企业版恒关
-  const me = await requireUser();
-  const 是名单 = (xs: unknown): xs is string[] => Array.isArray(xs) && xs.every((x) => typeof x === "string"); if (!指定人岗位们.includes(岗位) || !是名单(ids) || (看到的 !== undefined && !是名单(看到的))) return { ok: false, error: "名单格式不对，刷新再试" };
-  const org = await 权限组织(), 前 = 指定人们("财务", org), r = await 存指定人(me, org, 岗位, ids, 看到的);
-  if (r.ok) { 改完了(); if (岗位 === "财务") await 服务端零散口.财务换人(前); }
-  return r;
-}
-
-/**
- * 可标已开票（12-15 第三批，客户 E-337 / E-373）：系统管理员之外能勾项目「已开票」的人（不新增角色）；取消仍只有系统管理员、限勾后 30 天内。只能选系统管理员和 开票列表财务（E-618 按人写死）里的人（E-373 ②，permissions.ts 能进开票名单）；销售教练、设了「只看某人」的人、不在写死名单的只读管理员不能进（名单里的只读管理员可以）。空 = 清空。
- * 已在名单里、后来不再符合的人照留（设置页标「不能标，请去掉」，勾的时候服务端按当下拦），只拦新加进来的。收回（从名单去掉）记一条操作日志写清加了谁、收回了谁；他之前勾的不动（E-373 ③）
- */
-export async function 设可标已开票(ids: unknown): Promise<结果> {
-  const who = await 能改的人();
-  if (!who) return 不能改;
-  if (财务板块开着()) return { ok: false, error: "「可标已开票」已并进财务名单，请改财务名单" };
-  try {
-    const 设 = 规整市场部门(ids);
-    if (!设) return { ok: false, error: "选的人不对，刷新再试" };
-    const org = await 读组织();
-    // 名单原文（含已停用的）：停用的人本来就在名单里的照留，不拦整笔保存（收回由系统管理员手动去掉，不自动剔人）
-    const 原文 = 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value);
-    const 原 = new Set(原文);
-    const 新加 = 设.filter((id) => !原.has(id));
-    const 不在组织 = 设.filter((id) => !org.成员.has(id) && !原.has(id));
-    if (不在组织.length) {
-      const 停用的 = await prisma.user.findMany({ where: { id: { in: 不在组织 }, active: false }, select: { id: true, name: true } });
-      if (停用的.length) return { ok: false, error: `${停用的.map((u) => u.name).join("、")} 已停用，不能加进名单，请先去掉再保存` };
-      return { ok: false, error: "选的人有的已经不在组织里了，刷新再选" };
-    }
-    if (新加.some((id) => org.只看某人?.has(id) || (只读角色({ id }, org) && !能进开票名单(id, org)))) return { ok: false, error: "销售教练、设了「只看某人」的人、不在开票名单的只读管理员不能标已开票，换一位" };
-    if (新加.some((id) => !能进开票名单(id, org))) return { ok: false, error: `${名单只限财务话}，换一位` };
-    const 收回 = [...原].filter((id) => !设.includes(id));
-    const 存 = 设.length ? 设 : null;
-    await setSetting(可标已开票键, 存);
-    const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...新加, ...收回] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-    const 叫 = (xs: string[]) => xs.map((id) => 名.get(id) ?? "已不在的成员").join("、");
-    const 段 = [...(新加.length ? [`加上 ${叫(新加)}`] : []), ...(收回.length ? [`收回 ${叫(收回)}（之前勾的不动）`] : [])];
-    await recordAudit({ user: who.me, action: "update", entity: "Setting", entityId: 可标已开票键, summary: `改可标已开票名单：${段.join("；") || "没变"}`, detail: { 名单: 存, 加上: 新加, 收回 } });
-    改完了();
-    return { ok: true };
-  } catch (e) {
-    return 不在了(e);
-  }
-}
-
 /**
  * 无主线索复核人（11-18）：线索判无效交市场复核时，项目创建人、客户创建人两条链上都找不到能复核的人（系统补建的、建的人停用了又没有直属市场管理……），
  * 由这位复核、收通知（org-core 市场复核人们 第 3 步）；没设 = 系统管理员。只能选一位在职的人；空 = 清空
@@ -784,43 +718,3 @@ export async function 设通讯录间隔(源: 通讯录来源, 分钟: number): 
 }
 
 /* ── 飞书连接：测试连接 + 多维表格对表（packs/feishu/lib/feishu-connect.ts） ── */
-
-/** 测试连接：填 = 页面上还没存的 App ID / Secret（Secret 空着用存着的）；链接不填就不测多维表格 */
-export async function 测试飞书连接动作(p: { 填?: { appId?: string; appSecret?: string }; 链接?: string }): Promise<{ ok: true; 结果: 测试结果 } | { ok: false; error: string }> {
-  const who = await 能改的人();
-  if (!who) return 不能改;
-  const 拒 = await 视图外部拒();
-  if (拒) return 拒;
-  if (p && typeof p !== "object") return { ok: false, error: "参数不对" };
-  const 串 = (v: unknown) => (typeof v === "string" ? v : undefined);
-  try {
-    return { ok: true, 结果: await 设置口.测试飞书连接({ 填: { appId: 串(p?.填?.appId), appSecret: 串(p?.填?.appSecret) }, 链接: 串(p?.链接) }) };
-  } catch (e) {
-    return 不在了(e);
-  }
-}
-
-export async function 飞书表概况(): Promise<{ ok: true; 概况: 飞书表概况; 主表们: typeof 主表们 } | { ok: false; error: string }> {
-  const who = await 能改的人();
-  if (!who) return 不能改;
-  try {
-    return { ok: true, 概况: await 设置口.读飞书表配置(), 主表们: 设置口.主表们() };
-  } catch (e) {
-    return 不在了(e);
-  }
-}
-
-export async function 设飞书表(链接: string, 选: Record<string, string | null>): Promise<{ ok: true; 概况: 飞书表概况 } | { ok: false; error: string }> {
-  const who = await 能改的人();
-  if (!who) return 不能改;
-  const 拒 = await 视图外部拒();
-  if (拒) return 拒;
-  if (typeof 链接 !== "string" || !选 || typeof 选 !== "object") return { ok: false, error: "参数不对" };
-  try {
-    const r = await 设置口.存飞书表({ 链接, 选 }, who.me);
-    if (r.ok) 改完了();
-    return r;
-  } catch (e) {
-    return 不在了(e);
-  }
-}

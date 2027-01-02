@@ -30,10 +30,10 @@ import { 通知显示, 通知种类显示 } from "@/lib/enterprise/notice-displa
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 负责人和上级 } from "@/lib/project-core/org-core";
 import { 客户事项挡of } from "@/lib/enterprise/follow-perm";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of, 结局叫法, type 阶段字典 } from "@/lib/project-core/stage-dict";
-import { 有放弃参数, 去放弃参数 } from "@/lib/enterprise/lead-giveup-core";
+import { 有放弃参数, 去放弃参数 } from "@/lib/biz-core/giveup-link";
 import { 纯, 说明, 文本, 头, 壳, 卡片字节上限, type 卡片 } from "@/packs/feishu/lib/feishu-card";
 import { 列项 } from "@/lib/enterprise/digest-round";
 import { 看得到的客户 } from "@/lib/biz-core/visible-customers";

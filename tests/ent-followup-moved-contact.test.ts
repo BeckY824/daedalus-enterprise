@@ -16,8 +16,9 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 记项目沟通Action, 改项目沟通 } from "@/app/(app)/projects/actions";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { 改项目沟通 } from "@/actions/project-actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
 import { 北京日 } from "./helpers/beijing-date";
 

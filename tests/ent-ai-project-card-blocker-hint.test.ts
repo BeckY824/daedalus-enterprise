@@ -12,16 +12,16 @@ import { 落印行们 } from "@/lib/agent/seal-lines";
 const mocks = vi.hoisted(() => ({ 结: {} as Record<string, unknown> }));
 vi.mock("@/lib/prisma", () => ({ prisma: { project: { findUnique: async () => ({ id: "pj1", phase: "商机" }) } }, defaultClient: {} }));
 vi.mock("@/lib/audit", () => ({ recordAudit: async () => {} }));
-vi.mock("@/app/(app)/projects/actions", () => ({
-  记项目沟通Action: async () => mocks.结,
+vi.mock("@/actions/project-followup-actions", () => ({ 记项目沟通Action: async () => mocks.结 }));
+vi.mock("@/actions/project-actions", () => ({
   改项目节点: async () => ({ ok: false }), 终止项目进程: async () => ({ ok: false }),
   线索初判Action: async () => ({ ok: false }), 市场复核Action: async () => ({ ok: false }), 销售终验Action: async () => ({ ok: false }),
   总管理终判Action: async () => ({ ok: false }), 销售认领Action: async () => ({ ok: false }),
 }));
 vi.mock("@/lib/enterprise/blocker-finish", () => ({ 完成卡点并收尾: async () => ({ ok: false }) }));
 vi.mock("@/packs/finance/ui/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }), 手填回款汇率: async () => ({ ok: false }) }));
-vi.mock("@/app/(app)/customers/[id]/actions", () => ({ saveContact: async () => ({ ok: false }) }));
-vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
+vi.mock("@/actions/customer-detail-actions", () => ({ saveContact: async () => ({ ok: false }) }));
+vi.mock("@/actions/customer-actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
 
 const { 做项目卡 } = await import("@/lib/agent/apply-project");
 const 我 = { id: "u1", name: "乙", role: "SALES" };
@@ -44,7 +44,7 @@ describe("项目沟通卡：卡点没发出去那句上卡", () => {
   it("卡点没发 + 短沟通（E-259）：两句用「；」接成一行", async () => {
     mocks.结 = { ok: true, 卡点没发: "原因停用了", 超时短沟通: "太短" };
     const r = await 做();
-    expect(r.ok && r.提示).toMatch(/^沟通已记上，但卡点没发出去：原因停用了；这条不足 4 个字，不算有效沟通/u);
+    expect(r.ok && r.提示).toMatch(/^沟通已记上，但卡点没发出去：原因停用了；这条字数不够，不算有效沟通/u);
   });
 
   it("卡点发出去了 / 没要卡点：不带 提示", async () => {

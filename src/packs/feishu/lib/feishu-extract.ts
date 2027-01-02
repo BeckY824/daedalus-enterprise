@@ -9,7 +9,7 @@
  * 飞书接口走注入的 飞书接口（测试用假的）；真实实现用推送凭据换租户令牌。不看日期。
  */
 import { 四边形转框 } from "@/lib/card-scan/parse";
-import { 框们成文字 } from "@/lib/ask-image";
+import { 框们成文字 } from "@/lib/card-scan/ask-image";
 import { 文件字数上限 } from "@/lib/ask-files";
 import { 去乱码 } from "@/lib/ocr-garbled";
 import { 入站凭据, 飞书租户令牌 } from "@/packs/feishu/lib/feishu-push";

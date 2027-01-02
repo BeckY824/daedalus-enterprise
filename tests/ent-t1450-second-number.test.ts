@@ -16,8 +16,9 @@ import { 字段表, 猜列 } from "@/lib/import/fields";
 import { getBusiness } from "@/lib/business";
 import { 清空暂存 } from "@/lib/import/staging";
 import { 读导入查重索引, 读回收站号键 } from "@/lib/enterprise-import/dedup";
-import { 备注号 } from "@/lib/enterprise-import/remark-phone";
-import { 清洗, 归档号键 } from "@/lib/enterprise-import/clean";
+import { 备注号 } from "@/lib/import/remark-phone";
+import { 清洗 } from "@/lib/enterprise-import/clean";
+import { 归档号键 } from "@/lib/biz-core/name-key";
 import type { 映射 } from "@/lib/enterprise-import/types";
 
 const 号 = (n: number) => `139000000${String(n).padStart(2, "0")}`;

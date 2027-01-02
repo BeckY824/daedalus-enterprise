@@ -1,6 +1,6 @@
 // T-0854 客户页分段计时：过门槛记一行、没过不记、日志里只有步名 / 毫秒 / 编号；计时和日志出错不影响结果
 import { afterEach, describe, expect, it } from "vitest";
-import { 设客户页计时注入, 页面计步, type 客户页慢步记录 } from "@/lib/customer-page-timing";
+import { 设客户页计时注入, 页面计步, type 客户页慢步记录 } from "@/lib/biz-core/customer-page-timing";
 
 afterEach(() => 设客户页计时注入());
 

@@ -36,8 +36,9 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 有管理范围 } from "@/lib/biz-core/permissions";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { prisma } from "@/lib/prisma";
 import { 全局搜索 } from "@/actions/global-search";
 
@@ -114,7 +115,7 @@ async function 落地(id: string, 词: string, role = "SALES") {
     const org = await 权限组织();
     const 范围 = 生效客户范围(undefined, 有管理范围(登录.user as never, org));
     const 客户 = await prisma.customer.count({ where: await 客户筛选条件({ keyword: 词, scope: 范围 }) });
-    const 项目 = (await 读项目列表(登录.user as never, { keyword: 词 })).总数;
+    const 项目 = (await 读项目列表(登录.user as never, { keyword: 词 }, 公海超时收回)).总数;
     return { 客户, 项目 };
   });
 }

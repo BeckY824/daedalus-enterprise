@@ -20,11 +20,11 @@ import { 对得上的方式 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
 import { hasVisibleText, 没填好话, 是没填好话 } from "@/lib/form-validation"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
-import { saveFollowUp, savePlan, 撤销记一笔, 沟通可选项目, 读同客户上一条 } from "./actions";
+import { saveFollowUp, savePlan, 撤销记一笔 } from "@/actions/customer-detail-actions"; import { 沟通可选项目, 读同客户上一条 } from "@/actions/follow-pick-actions";
 import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
 import { 已记进程话 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 聚焦首项 } from "@/lib/modal-focus";
-import { useFormGuard } from "@/lib/form-guard";
+import { useFormGuard } from "@/components/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 给人看的错 } from "@/lib/action-error";
 import { 售后回访主题 } from "@/lib/project-core/follow-needs-project-text";
@@ -146,7 +146,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
   const [下次, set下次] = useState<下次>("7");
   const [日子, set日子] = useState<Dayjs | null>(() => dayjs().add(7, "day"));
   const [忙, set忙] = useState(false);
-  // 点外面不关；写了那一句再按 Esc / X 先问一句（2026-10-19 客户反馈，lib/form-guard.tsx）。
+  // 点外面不关；写了那一句再按 Esc / X 先问一句（2026-10-19 客户反馈，components/form-guard.tsx）。
   // 那一句留草稿（复盘第 1 类，25C）：按这条计划分，刷新、发版后再点「完成」带回；记上了、跳过了就删。方式、下次不进草稿
   const 守 = useFormGuard({
     open: true,

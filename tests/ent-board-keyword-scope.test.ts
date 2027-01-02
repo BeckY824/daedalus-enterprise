@@ -42,8 +42,9 @@ import { 都等齐 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表, 绑定名单长度, 测试用设客户名单一次取全线, 测试用设一次取全行数上限 } from "@/lib/project/list";
-import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
-import { 客户筛选条件, 只按页签 } from "@/app/(app)/customers/query";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
+import { 客户页看板条件 } from "@/lib/enterprise/customer-board-query";
+import { 客户筛选条件, 只按页签 } from "@/lib/enterprise/customer-list-query";
 import { 市场成员key } from "@/lib/biz-core/market";
 
 type 人 = { id: string; name: string; role: string };
@@ -69,7 +70,7 @@ async function 看板(谁: 人, sp: Record<string, string>, 新: boolean, 要列
       const { phase: _p, node: _n, page: _pg, pageSize: _ps, sort: _s, ...客户的 } = sp;
       const 老w = 新 ? null : await 客户筛选条件(客户的);
       const 客户 = 新 ? b.客户 : 只按页签(老w!) ? null : 老w;
-      const 读 = () => 读项目列表(谁, { ...b.项目, 客户, 仅项目客户: b.仅项目客户 }, undefined, { 每列: true, 要列表页 });
+      const 读 = () => 读项目列表(谁, { ...b.项目, 客户, 仅项目客户: b.仅项目客户 }, 公海超时收回, undefined, { 每列: true, 要列表页 });
       const d = 量 ? await 数句(读).then((x) => { 量.句 = x.句; return x.r; }) : await 读();
       return {
         总数: d.总数,

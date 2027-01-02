@@ -1,5 +1,5 @@
 /**
- * T-0641 守门：项目「在公海 / 不在公海」的 Prisma 条件走 src/lib/project-core/pool-cond.ts 的 项目在公海 / 项目不在公海，
+ * T-0641 守门：项目「在公海 / 不在公海」的 Prisma 条件走 src/lib/pool-cond.ts 的 项目在公海 / 项目不在公海，
  * 不许新写 `pooledAt: null` / `pooledAt: { not: null }`。已有未换的按文件记条数（T-0641 第 2 包逐步换掉）。
  * 清单只减不增：新文件不许出现；清单内文件条数超过记录即红；换掉了就把记录改小（条数少于记录也红，逼着同步收紧）。
  */
@@ -9,17 +9,17 @@ import path from "node:path";
 
 const 根 = path.join(process.cwd(), "src");
 const 正则 = /pooledAt:\s*(null\b|\{\s*not:\s*null)/g;
-const 常量文件 = "lib/project-core/pool-cond.ts";
+const 常量文件 = "lib/pool-cond.ts";
 /** 相对 src 的路径 -> 允许的手写条数（T-0641 第 2 包） */
 const 允许: Record<string, number> = {
   "app/(app)/customers/[id]/page.tsx": 1,
   "app/(app)/customers/[id]/project-zone.ts": 3,
   "app/(app)/customers/[id]/restricted.ts": 1,
-  "app/(app)/customers/merge-actions.ts": 1,
+  "actions/merge-actions.ts": 1,
   "app/(app)/customers/pool-actions.ts": 3,
   "app/(app)/follow-ups/plans/project-rows.ts": 1,
-  "app/(app)/leads/assign-actions.ts": 3,
-  "app/(app)/leads/schedule-actions.ts": 1,
+  "actions/lead-assign-actions.ts": 3,
+  "actions/schedule-actions.ts": 1,
   "app/(app)/pool/actions.ts": 1,
   "app/(app)/projects/[id]/load-menus.ts": 1,
   "app/api/attachments/access.ts": 1,
@@ -79,13 +79,16 @@ const 允许: Record<string, number> = {
   "lib/enterprise/tri-state-list.ts": 2,
   "lib/enterprise/unified-pool-db.ts": 2,
   "lib/biz-core/visibility.ts": 1,
-  "lib/offboard-db.ts": 3,
+  "lib/biz-core/offboard-db.ts": 3,
   "lib/project-core/active.ts": 1,
   "lib/project/amount-mask.ts": 2,
   "packs/finance/lib/commission-baseprice-resend.ts": 1,
   "lib/project/customer-list-projects.ts": 1,
   "lib/project-core/db.ts": 1,
-  "lib/project/db.ts": 5,
+  "lib/flows/edit-project.ts": 1, // 改项目换人移出公海那处，从 lib/project/db.ts 搬来（T-1798）
+  "lib/project/db.ts": 2,
+  "lib/flows/timeout-reclaim.ts": 1, // 超时回收，从 lib/project/db.ts 搬来的一处（T-1798）
+  "lib/flows/claim-pool-project.ts": 1, // 领一个公海项目，从 lib/project/db.ts 搬来的一处（T-1798）
   "lib/biz-core/first-node-db.ts": 1,
   "lib/biz-core/follow-needs-project.ts": 1,
   "lib/project-core/home-cards.ts": 1,

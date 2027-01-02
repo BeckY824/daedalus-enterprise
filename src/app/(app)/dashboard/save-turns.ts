@@ -8,10 +8,10 @@
  * 存答完的，和中途停下的（T-1219：点停止、断网、关页面；refs.停了）；别的出错不落。
  */
 import { getJob, 订阅任务 } from "@/lib/ai-jobs";
-import { cancelStream, type StreamJob } from "@/lib/ai-stream";
-import { subscribe as 订阅屏, 待落轮次, 丢掉离屏, 认落, 认领对话, 当前归属, 撤认, type Turn, type 归属, type 落库参数 } from "@/lib/home-thread";
-import type { AgentAnswer } from "@/lib/thread-history";
-import { 落一轮 } from "./threads";
+import { cancelStream, type StreamJob } from "@/lib/agent/ai-stream";
+import { subscribe as 订阅屏, 待落轮次, 丢掉离屏, 认落, 认领对话, 当前归属, 撤认, type Turn, type 归属, type 落库参数 } from "@/lib/agent/home-thread";
+import type { AgentAnswer } from "@/lib/agent/thread-history";
+import { 落一轮 } from "@/actions/chat-threads";
 import { 记带卡 } from "@/lib/ai-card-refs";
 
 type 落完 = { scope: string; conversationId: string; /** 那条对话现在还开在这一屏上 */ 在屏: boolean };

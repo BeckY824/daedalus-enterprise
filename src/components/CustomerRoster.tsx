@@ -11,7 +11,7 @@ import { useFreshRoster } from "@/lib/roster-refresh";
 import { Tag, Drawer } from "antd";
 import { CloseOutlined, SearchOutlined, TableOutlined, DownOutlined, RightOutlined } from "@/components/icons";
 import { FOLLOW_STATUS_COLOR } from "@/lib/constants";
-import { 名单分组, 客户状态分组, 未填写组, 跟进组们, type 跟进组 } from "@/lib/roster-groups";
+import { 名单分组, 客户状态分组, 未填写组, 跟进组们, type 跟进组 } from "@/lib/biz-core/roster-groups";
 import { 客户状态色 } from "@/lib/enterprise/cust-status-color";
 import { avatarColor, initial, smartTime, AVATAR_TEXT } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
@@ -48,7 +48,7 @@ export type CustomerRosterData = {
     source?: string | null;
     /** 最近一条还没做的计划：「本周要跟」和右下角圆点看它 */
     nextPlanAt?: string | null;
-    /** 企业版：这位归哪一组（lib/roster-groups.ts 归组） */
+    /** 企业版：这位归哪一组（lib/biz-core/roster-groups.ts 归组） */
     组?: 跟进组;
   }[];
   /** 企业版：「全部」「我的」两份各组的名单和全量数（@pane/roster-group.ts）；给了就按它分组，不按客户状态 */
@@ -165,7 +165,7 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
       : null;
   const 底句 = 当前页签 === "本周" ? null : 名单底句({ 页签: 当前页签, 默认页签, 全部总数: data.total, 全部条数: data.rows.length, 我负责总数: data.mineTotal, 我的条数: data.mineRows?.length, 默认参与: data.默认参与 });
   const 分组 = !q.trim();
-  // 分组规则在 lib/roster-groups.ts：预设外的单独成组、空串归「未填写」，一个人都不能消失（2026-10-04 L-072）
+  // 分组规则在 lib/biz-core/roster-groups.ts：预设外的单独成组、空串归「未填写」，一个人都不能消失（2026-10-04 L-072）
   const 按客户状态 = data.客户状态 ?? null;
   const 组们 = useMemo((): { s: string; rows: CustomerRosterData["rows"]; n?: number }[] => {
     if (data.分组 && 当前页签 !== "本周") return data.分组[当前页签];

@@ -18,7 +18,7 @@ import { 接口出错, 读JSON, 单个请求最长毫秒 } from "@/lib/enterpris
 import { 改同步设置, 读同步设置, 同步一次, 拉全量试跑, 正在同步 } from "@/lib/enterprise-import/sync";
 import type { 原始记录 } from "@/lib/enterprise-import/types";
 import { 锁目录 } from "@/lib/proc-lock";
-import { 同步通讯录 } from "@/lib/enterprise/org-sync";
+import { 同步通讯录 } from "@/lib/enterprise-import/org-sync";
 import { 开子进程占锁 } from "./proc-lock-child";
 
 const 我 = { id: "tester-id", name: "测试员" };

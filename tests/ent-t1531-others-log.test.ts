@@ -19,7 +19,7 @@ import { 超上限标记 } from "@/lib/enterprise/market-transfer";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 读发货进度 } from "@/packs/finance/lib/board/ship-steps";
 import { 公海页主体 } from "@/app/(app)/pool/pool-body";
-import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";
+import { 恢复有效客户, 标无效客户 } from "@/actions/pool-mark-actions";
 import { 读公司自定日, 存公司自定日 } from "@/app/(app)/settings/holiday-actions";
 import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";

@@ -20,7 +20,7 @@
  * 不是企业版的服务器收到直接丢掉（204）。
  */
 import { palette } from "./palette";
-import { 上报地址 } from "./telemetry/report-client";
+import { 上报地址 } from "@/lib/report-client";
 
 export const 旧浏览器提示节点 = "old-browser-notice";
 export const 旧浏览器提示文案 = "浏览器版本太旧，页面打不开。请用 Chrome 打开本地址，或在飞书里打开。";

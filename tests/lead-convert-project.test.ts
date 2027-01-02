@@ -27,7 +27,7 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
+import { convertLead, mergeLeadInto } from "@/actions/lead-actions";
 import LeadsPage from "@/app/(app)/leads/page";
 import LeadsView from "@/app/(app)/leads/LeadsView";
 import ProjectsView from "@/app/(app)/projects/ProjectsView";

@@ -29,7 +29,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 关闭未审完挂靠, 挂靠已取消状态, 挂靠取消上线日key, 只读卡有效天数, 只读卡天数key, 读只读卡天数, 只读卡过期of, 我的挂靠申请 } from "@/lib/enterprise/attach-approval";
-import { 申请挂靠 } from "@/app/(app)/customers/number-actions";
+import { 申请挂靠 } from "@/actions/number-actions";
 import * as 页动作 from "@/app/(app)/projects/attach/actions";
 import AttachPage from "@/app/(app)/projects/attach/page";
 

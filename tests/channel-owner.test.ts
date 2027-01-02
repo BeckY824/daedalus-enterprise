@@ -20,8 +20,8 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import { saveChannel } from "@/packs/channels/ui/actions";
-import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
+import { applyProposal } from "@/actions/ai-apply";
 
 let 张沁: string;
 let 李蔚然: string;

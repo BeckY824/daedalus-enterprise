@@ -65,7 +65,7 @@ const 出步 = (r: () => number): 一步 => ({
 });
 
 const 门 = () => { let 开!: () => void; const 等 = new Promise<void>((x) => { 开 = x; }); return { 开, 等 }; };
-const 真写 = async (c: unknown) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c as never);
+const 真写 = async (c: unknown) => (await import("@/actions/ai-apply")).applyProposal(c as never);
 const 读 = (id: string) => defaultClient.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
 const 挑 = (id: string, 客: string, 写?: (c: Proposal) => Promise<unknown>, 项?: string) =>
   以谁的身份(我, () => 挑客户写入({ id: 我 } as never, id, 客, 写 as never, 项).then((r) => r as unknown, (e: Error) => ({ 抛: e.message })));

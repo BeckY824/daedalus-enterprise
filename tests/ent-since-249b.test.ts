@@ -90,7 +90,7 @@ describe("249-D 逾期任务：概况数、按人数、点开名单一个条件�
       expect(await 以谁的身份(老板, 量)).toEqual({ 概况: n, 按人: n, 名单: n, 计数: n });
     }
     // 待办列表本身（计划页同一份轻列表）不截
-    const { 未完成轻列表 } = await import("@/lib/plans-page");
+    const { 未完成轻列表 } = await import("@/lib/biz-core/plans-page");
     expect(await 以谁的身份(老板, async () => (await 未完成轻列表(prisma)).length)).toBe(2);
   });
 });

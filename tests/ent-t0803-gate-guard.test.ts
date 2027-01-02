@@ -10,14 +10,15 @@ import path from "node:path";
 
 const 根 = path.resolve(__dirname, "..");
 /** 不直接调模型、但取的数是给 AI 用的 */
-const 另加 = ["src/lib/agent/report-run.ts", "src/lib/project/next-step-ai.ts", "src/app/(app)/customers/[id]/pick.ts"];
+const 另加 = ["src/lib/agent/report-run.ts", "src/lib/project/next-step-ai.ts", "src/lib/project/customer-money-mask.ts", "src/actions/customer-pick.ts"];
 
 /** 文件 → [没过口子的条数, 理由] */
 const 例外: Record<string, [number, string]> = {
   "src/app/(app)/customers/[id]/history-why-actions.ts": [1, "只查 客户页可看项目 里不是「只给名」的那几个项目的换人留痕"],
   "src/app/(app)/customers/[id]/stuck-ai.ts": [1, "只数这位客户有没有项目，用来挑「没有你能记的项目」还是「先建项目」那句话，数目和名字都不带出去"],
   "src/lib/agent/apply-project.ts": [19, "人点了确认以后按卡上的项目 id 写库、核对和留痕（其中一处只数看不看得到，回「不在了」），能不能写由各个写入动作自己判，不回给模型；整卡撤回时先判过能不能管这个项目，再查当时顺带推的那一步、推之后有没有人动过（T-1670），只用来判断退不退"],
-  "src/lib/agent/customer-money-mask.ts": [2, "取沟通挂的项目 id 和查有没有要遮的项目，只回要不要抹金额的是或否，项目内容不带出去；不限公海是为了多遮，过口子会少看到项目、变成少遮"],
+  "src/lib/agent/follow-autofill.ts": [4, "从 lib/project 整份搬来（T-1798）：只认本人刚记的那条沟通和它挂的本人项目，按 id 取原文、节点和在不在，内容不多带"],
+  "src/lib/project/customer-money-mask.ts": [2, "取沟通挂的项目 id 和查有没有要遮的项目，只回要不要抹金额的是或否，项目内容不带出去；不限公海是为了多遮，过口子会少看到项目、变成少遮"],
   "src/lib/agent/autofilled-note.ts": [1, "只认查项目、问数已经过了口子查出来的那几个项目 id，再按上下级和公海收窄，只回哪几格是自动填的"],
   "src/packs/coach/lib/agent/coach-topic-tool.ts": [1, "只按 找项目 过了口子的项目 id 排掉已删的"],
   "src/packs/finance/lib/agent/commission-own-fixed.ts": [4, "只取本人固定时负责或分到份的提成，回本人自己那份（固定时记着本人的、看得到的项目各查一次）；按这些 id 认只因建档看得到的；给已经过了口子的提成行补币种，只带币种"],

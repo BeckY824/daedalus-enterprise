@@ -338,6 +338,7 @@ describe("同号码 30 天内第二次新建", () => {
   });
   it("24 小时超时：第一次直接给总管理（不逐级，跳过中间的销售管理）；只转一次", async () => {
     const 总 = await 人("dirA", "总A", "director");
+    await 人("sys9", "系管", "director"); // 有下一位可转，才看得出“只转一次”
     const 管甲 = await 人("mgrB", "管乙", "sales_mgr", 总.id);
     const 管乙 = await 人("mgrC", "管丙", "sales_mgr", 管甲.id);
     const 员 = await 人("sale9", "员", "sales", 管乙.id);
@@ -350,7 +351,7 @@ describe("同号码 30 天内第二次新建", () => {
     expect(g.approverId).toBe(管乙.id);
     expect(await 扫二次新建超时(new Date(T.getTime() + 25 * 60 * 分))).toBe(1);
     expect((await prisma.entRepeatCreateGate.findUnique({ where: { id: g.id } }))?.approverId).toBe(总.id);
-    expect(await 扫二次新建超时(new Date(T.getTime() + 60 * 60 * 分))).toBe(0);
+    expect(await 扫二次新建超时(new Date(T.getTime() + 49 * 60 * 分))).toBe(0); // 第三天上午 11 点，不在夜里；再过一个 24 小时也不往系统管理员转
   });
   it("审批通知写明是哪位客户和申请时间，不带号码；没填名字的只写时间（T-1546）", async () => {
     const x = await 现场();

@@ -21,9 +21,9 @@ import { 项目管不了话, 写入人管不了话, 推进下一步, 改过下�
 import { 原负责人挡着 } from "@/lib/biz-core/pool-owner";
 import { 合同锁列, 合同锁着 } from "./node-back";
 import { 改写合同列 } from "./contracts-db";
-import { 项目异议入口of } from "@/lib/enterprise/objection";
+import { 项目异议入口of } from "@/lib/biz-core/objection-entry";
 import { dayjs } from "@/lib/utils";
-import type { 项目卡 } from "@/lib/agent/project-proposals";
+import type { 项目卡 } from "@/lib/biz-core/project-card-types";
 
 type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
 

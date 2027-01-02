@@ -19,7 +19,7 @@ import { 记换负责人 } from "@/lib/biz-core/owner-log-db";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
+import { 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 
 // 固定时钟：数据的时间和「现在」都从它出
 const 基 = new Date(Date.UTC(2000, 0, 1, 4));

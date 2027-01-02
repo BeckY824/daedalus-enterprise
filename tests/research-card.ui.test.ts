@@ -93,7 +93,7 @@ beforeAll(async () => {
         name: "stubs",
         setup(b) {
           b.onResolve({ filter: /\.css$/ }, () => ({ path: "css", namespace: "stub" }));
-          b.onResolve({ filter: /^@\/lib\/research\/actions$/ }, () => ({ path: "actions", namespace: "stub" }));
+          b.onResolve({ filter: /^@\/actions\/research-actions$/ }, () => ({ path: "actions", namespace: "stub" }));
           b.onResolve({ filter: /^next\/link$/ }, () => ({ path: "link", namespace: "stub" }));
           b.onLoad({ filter: /^css$/, namespace: "stub" }, () => ({ contents: "", loader: "js" }));
           b.onLoad({ filter: /^link$/, namespace: "stub" }, () => ({
@@ -106,8 +106,8 @@ beforeAll(async () => {
               export const 背调价目 = async () => (window.__价目 ?? { 可用: true, 扣次: 1, 还剩: 3, 模拟: false });
               export const 找同名客户 = async () => [{ id: 'c-9', name: 'Lumora GmbH' }];
               export const 认联系方式 = async () => ({ email: 'sales@lumora-trading.example', phone: '' });
-              export const 存背调到客户 = async (id, s) => { if (window.__存不行) return { ok: false, error: window.__存不行 }; window.__存.push([id, s.目标.name]); return { ok: true, id }; };
-              export const 新建客户并存背调 = async () => ({ ok: true, id: 'new' });
+              export const 存背调到客户 = async (id, s) => { if (window.__存抛) throw new Error('boom'); if (window.__存不行) return { ok: false, error: window.__存不行 }; window.__存.push([id, s.目标.name]); return { ok: true, id }; };
+              export const 新建客户并存背调 = async () => { if (window.__存抛) throw new Error('boom'); return { ok: true, id: 'new' }; };
               export const 最近背调 = async () => null;
               export const 认号码动作 = async (号) => 号.includes('7946')
                 ? ({ 号: '+44 20 7946 0123', 本国: '020 7946 0123', 本体: '2079460123', 国家: 'GB', 国名: '英国', 类型: '固话', 有效: true, 虚构: 'Ofcom 留给影视剧的虚构号段（伦敦 020 7946 0xxx）' })
@@ -499,5 +499,22 @@ it("存进客户没存上：原因就地写在按钮下面（alert），不弹�
   await page.getByRole("button", { name: "存到「Lumora GmbH」" }).click();
   await page.getByRole("button", { name: "已存进「Lumora GmbH」" }).waitFor();
   expect(await page.getByRole("alert").filter({ hasText: "没存上" }).count()).toBe(0);
+  await page.close();
+}, 30_000);
+
+it("存进客户、新建客户时动作抛错：框里写没存上 / 没建成，钮能再点", async () => {
+  (globalThis as unknown as { __请求: unknown[] }).__请求 = [];
+  const page = await open("run");
+  await page.getByRole("button", { name: "开始背调" }).click();
+  await page.getByText("已完成").waitFor();
+  await page.evaluate(() => ((window as unknown as { __存抛: boolean }).__存抛 = true));
+  await page.getByRole("button", { name: "存进客户" }).click();
+  await page.getByRole("button", { name: "存到「Lumora GmbH」" }).click();
+  await page.getByRole("alert").filter({ hasText: "没存上：刚才的操作没成功，请稍后再试" }).waitFor();
+  expect(await page.getByRole("button", { name: "存进客户" }).isEnabled()).toBe(true);
+  const 建 = page.locator(".rs-save").getByRole("button", { name: /新建/ });
+  await 建.click();
+  await page.getByRole("alert").filter({ hasText: "没建成：刚才的操作没成功，请稍后再试" }).waitFor();
+  expect(await 建.isEnabled()).toBe(true);
   await page.close();
 }, 30_000);

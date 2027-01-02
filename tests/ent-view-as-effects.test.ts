@@ -40,14 +40,15 @@ import { POST as AI流 } from "@/app/api/ai/stream/route";
 import { 推通知们, 清飞书推送令牌, 飞书推送开关键 } from "@/packs/feishu/lib/feishu-push";
 import { 换联网 } from "@/lib/enterprise-import/adapter";
 import { 请求, type 联网 } from "@/lib/enterprise-import/net";
-import { 立即同步通讯录, 测试飞书连接动作 } from "@/app/(app)/settings/org-actions";
+import { 立即同步通讯录 } from "@/app/(app)/settings/org-actions";
+import { 测试飞书连接动作 } from "@/actions/feishu-connect-actions";
 import { 导出客户, 开始完整导出 } from "@/app/(app)/customers/export-action";
-import { 存附件 } from "@/lib/attachments";
+import { 存附件 } from "@/lib/biz-core/attachments";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { POST as 传导入表 } from "@/app/api/enterprise-import/upload/route";
 import { 认扫名片的人 } from "@/lib/card-scan/server/auth";
-import { 改我的资料, changeMyPassword, saveUser } from "@/app/(app)/settings/actions";
+import { 改我的资料, changeMyPassword, saveUser } from "@/actions/member-admin-actions";
 import { 视图只读错误 } from "@/lib/biz-core/view-as";
 
 const 原数据目录 = process.env.CRM_DATA_DIR;

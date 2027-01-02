@@ -16,8 +16,9 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-import { parseFollowUpDraft, generateBrief } from "@/app/(app)/customers/[id]/ai";
-import { draftWakeup } from "@/app/(app)/dashboard/ai";
+import { parseFollowUpDraft } from "@/actions/follow-draft-actions";
+import { generateBrief } from "@/app/(app)/customers/[id]/ai";
+import { draftWakeup } from "@/actions/draft-wakeup";
 import { draftInvite } from "@/packs/channels/ui/ai";
 import { llmEnabled } from "@/lib/llm";
 import { resetAiQuota, AI_LIMIT } from "@/lib/ai-quota";
@@ -127,7 +128,7 @@ describe("速记原文留存", () => {
   });
 
   it("saveFollowUp 带 sourceText → FollowUpSource 有记录；编辑时不动原文", async () => {
-    const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp } = await import("@/actions/customer-detail-actions");
     const res = await saveFollowUp({
       customerId, type: "SMS", content: "要点", status: "已完成",
       occurredAt: new Date().toISOString(), sourceText: "王妈妈：孩子时间不够\n我：先试两节",
@@ -146,7 +147,7 @@ describe("速记原文留存", () => {
   });
 
   it("手工新建（不带 sourceText）不产生原文记录", async () => {
-    const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp } = await import("@/actions/customer-detail-actions");
     await saveFollowUp({ customerId, type: "PHONE", content: "要点", status: "已完成", occurredAt: new Date().toISOString() });
     expect(await prisma.followUpSource.count()).toBe(0);
   });

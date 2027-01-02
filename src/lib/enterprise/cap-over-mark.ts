@@ -11,7 +11,7 @@ import { 看得到下属的, 能看全部, 能管公海 } from "@/lib/biz-core/p
 import { 条线范围of } from "@/lib/biz-core/line-viewer";
 import { 有规矩 } from "@/lib/house-rules";
 import { prisma } from "@/lib/prisma";
-import { 公海分配候选 } from "@/lib/owners";
+import { 公海分配候选 } from "@/lib/enterprise/owners";
 import { 各人持有数 } from "@/lib/biz-core/holding-cap";
 import { 持有上限of } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";

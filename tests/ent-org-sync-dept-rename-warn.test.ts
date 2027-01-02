@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 换联网, 连接键 } from "@/lib/enterprise-import/adapter";
-import { 同步通讯录, 读通讯录设置, 通讯录键 } from "@/lib/enterprise/org-sync";
+import { 同步通讯录, 读通讯录设置, 通讯录键 } from "@/lib/enterprise-import/org-sync";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 假网, type 录制 } from "./helpers/ent-fake-net";
 

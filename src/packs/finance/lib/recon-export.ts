@@ -11,7 +11,7 @@ import { 包库 } from "@/lib/pack-db";
 import { recordAudit } from "@/lib/audit";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 金额 } from "@/lib/currency";
-import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
+import { 按主键取没删的 } from "@/lib/soft-delete-core";
 import { 视图外部拒 } from "@/lib/biz-core/view-as";
 import { 权限组织 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";

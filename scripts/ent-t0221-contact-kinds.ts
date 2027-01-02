@@ -32,7 +32,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import { 通号键, 号键变体 } from "@/lib/biz-core/customer-v2";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 号码归属地 } from "@/lib/enterprise/phone-region";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 

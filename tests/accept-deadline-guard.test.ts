@@ -1,5 +1,5 @@
 /**
- * T-1856 守门：接收时限（几时提醒、几时收回）只许 src/lib/enterprise/reply-overdue.ts、reply-overdue-origin.ts 两个文件算。
+ * T-1856 守门：接收时限（几时提醒、几时收回）只许 src/lib/biz-core/overdue-clock.ts、src/lib/enterprise/reply-overdue.ts、reply-overdue-origin.ts 三个文件算。
  * 别处要钟点就调它们：没联系上的加时用 加时起 + 加时后收回（旧算法传 顺延后收回于），首次跟进链用 首条转出到期 / 首条步后，
  * 约了回复时间的链用 超时转出到期。页面、组件里只许拿算好的时刻做减法显示还剩多久。
  *
@@ -23,7 +23,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 根 = path.join(process.cwd(), "src");
-const 唯一出处 = new Set(["lib/enterprise/reply-overdue.ts", "lib/enterprise/reply-overdue-origin.ts"]);
+const 唯一出处 = new Set(["lib/biz-core/overdue-clock.ts", "lib/enterprise/reply-overdue.ts", "lib/enterprise/reply-overdue-origin.ts"]);
 
 const 字尾 = "(?![\\w\\u4e00-\\u9fff])";
 const 单位 = `(?:60_?000|60\\s*\\*\\s*1_?000|3_?600_?000|(?:分|小时|时|分钟毫秒|小时毫秒)${字尾})`;
@@ -101,7 +101,7 @@ const 例外: Record<string, [number, string]> = {
   "lib/import/staging.ts": [1, "导入暂存保留时长"],
   "lib/biz-core/owner-log-db.ts": [1, "负责人变更撤销时限"],
   "lib/research/ent-limits.ts": [1, "调研客户锁超时"],
-  "lib/upstream-alert.ts": [1, "告警邮件间隔"],
+  "lib/enterprise/upstream-alert.ts": [1, "告警邮件间隔"],
   "lib/use-count-client.ts": [1, "页面使用计数去重"],
   "packs/feishu/lib/feishu-reply-name.ts": [1, "飞书回复有效期"],
   "packs/feishu/lib/feishu-wrong-customer.ts": [1, "刚写错客户可改的窗口"],
@@ -162,7 +162,7 @@ describe("接收时限只许一处算", () => {
     ]) expect(命中行(句), 句).toEqual([]);
   });
 
-  it("src 里只有两个出处和例外清单里有这些写法，例外没有陈旧项", () => {
+  it("src 里只有这几个出处和例外清单里有这些写法，例外没有陈旧项", () => {
     const 实际: Record<string, string[]> = {};
     for (const f of 走(根)) {
       const rel = path.relative(根, f).split(path.sep).join("/");
@@ -172,7 +172,7 @@ describe("接收时限只许一处算", () => {
     }
     const 多了 = Object.entries(实际).filter(([k, v]) => v.length > (例外[k]?.[0] ?? 0)).map(([k, v]) => `${k}: ${v.join(" ‖ ")}`);
     const 陈旧 = Object.entries(例外).filter(([k, [n]]) => (实际[k]?.length ?? 0) < n).map(([k, [n]]) => `${k}: ${实际[k]?.length ?? 0} < ${n}`);
-    expect(多了, "接收时限只许一处算：没联系上的加时调 reply-overdue-origin.ts 的 加时起 / 加时后收回（旧算法传 顺延后收回于），首次跟进链调 reply-overdue.ts 的 首条转出到期，约了回复时间的链调 超时转出到期；确实不是接收时限，在本测试的例外清单里写明理由").toEqual([]);
+    expect(多了, "接收时限只许一处算：没联系上的加时调 reply-overdue-origin.ts 的 加时起 / 加时后收回（旧算法传 顺延后收回于），首次跟进链调 overdue-clock.ts 的 首条转出到期，约了回复时间的链调 超时转出到期；确实不是接收时限，在本测试的例外清单里写明理由").toEqual([]);
     expect(陈旧, "例外清单有陈旧项，把行数改小或删掉").toEqual([]);
   });
 });

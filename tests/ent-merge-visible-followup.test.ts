@@ -25,11 +25,12 @@ import { 到卡, 退款卡落点 } from "@/lib/biz-core/proof-card";
 import { 我的通知 } from "@/lib/enterprise/notify";
 import { 市场进不了详情 } from "@/lib/biz-core/market-view-db";
 import { 读项目列表 } from "@/lib/project/list";
-import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 市场部门key } from "@/lib/biz-core/market";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { assignSalesOwner, deleteCustomers } from "@/app/(app)/customers/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
+import { assignSalesOwner, deleteCustomers } from "@/actions/customer-actions";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 销售: 人, 销售二: 人, 渠运: 人, 另一渠运: 人, 市管: 人, 看客: 人, 只读管: 人;
@@ -69,7 +70,7 @@ const 看客户非公海 = async (谁: 人, id: string) => !!(await 作为(谁, 
 const 客户只读 = async (谁: 人, id: string) => (await 以谁的身份(谁.id, () => 企业版范围(raw)))?.别人的.has(id) ?? false;
 const 看项目 = async (谁: 人, id: string) => !!(await 作为(谁, () => prisma.project.findFirst({ where: { id }, select: { id: true } })));
 const 列表里 = async (谁: 人, id: string) => {
-  const r = await 作为(谁, () => 读项目列表({ id: 谁.id, name: 谁.name, role: 谁.role }, {}, undefined));
+  const r = await 作为(谁, () => 读项目列表({ id: 谁.id, name: 谁.name, role: 谁.role }, {}, 公海超时收回, undefined));
   return r.行.find((x) => x.id === id);
 };
 

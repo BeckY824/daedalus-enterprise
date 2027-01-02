@@ -18,7 +18,7 @@ import { 离职交接中的 } from "@/lib/enterprise/tri-state-db"; import { 分
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
 import * as 视图模块 from "@/lib/biz-core/view-as";
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
-import { 清扫描告警记录 } from "@/lib/upstream-alert";
+import { 清扫描告警记录 } from "@/lib/enterprise/upstream-alert";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 

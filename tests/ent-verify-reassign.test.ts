@@ -17,13 +17,15 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { assignSalesOwner, patchCustomer } from "@/actions/customer-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 恢复, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 销售初判, 撤回验证, 读线索验证 } from "@/lib/project/lead-verify";
-import { 改项目, 放回公海, 领取公海项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 进公海清验证步 } from "@/lib/project-core/lead-verify-guard";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 补内贸线 } from "./helpers/seed-line";
@@ -212,7 +214,7 @@ describe("9f 线索进公海清掉旧验证状态", () => {
   });
 
   it("超时回收进公海也清（不在等的老状态）；验证中的不收、状态不动", async () => {
-    const { 公海超时收回 } = await import("@/lib/project/db");
+    const { 公海超时收回 } = await import("@/lib/flows/timeout-reclaim");
     const { 默认组织规则 } = await import("@/lib/project-core/org-rules");
     const { 系统 } = await import("@/lib/project-core/timeout");
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 线索验证: 3 } } });
@@ -233,7 +235,7 @@ describe("9f 线索进公海清掉旧验证状态", () => {
 
   it("离职放进公海：验证中的也清，痕里记清之前在等哪步", async () => {
     const { 离职放进公海 } = await import("@/lib/enterprise/offboard-move");
-    const { 停用分拣 } = await import("@/lib/offboard-db");
+    const { 停用分拣 } = await import("@/lib/biz-core/offboard-db");
     const p = await 项目(await 客户(老板.id), 销售.id);
     await 挂验证(p, "销售终验");
     await 以谁的身份(老板.id, () => prisma.$transaction(async (tx) => 离职放进公海(tx, await 停用分拣(tx, 销售.id, "公海", true), 老板.id)));

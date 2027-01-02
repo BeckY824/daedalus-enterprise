@@ -31,7 +31,7 @@ import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 看得到的范围SQL, 看得到的客户数, 看得到的跟进数, 看得到的非公海数, 最近跟进的客户 } from "@/lib/scope-sql";
+import { 看得到的范围SQL, 看得到的客户数, 看得到的跟进数, 看得到的非公海数, 最近跟进的客户 } from "@/lib/biz-core/scope-sql";
 
 const 系管 = "s_sys", 线总 = "s_line", 只读 = "s_ro", 线读 = "s_rol", 经理 = "s_mgr", 小王 = "s_wang", 小张 = "s_zhang", 小赵 = "s_zhao";
 const 外人 = "s_other", 渠运 = "s_chan", 市管 = "s_mkt", 市员 = "s_mkt1", 组员 = "s_pm", 回避人 = "s_back", 没角色 = "s_none", 停用 = "s_off", 占位 = "s_hold";

@@ -7,7 +7,7 @@ import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { defaultClient as db, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 客户关键词条件, 设三字索引, 拆搜索词 } from "@/lib/search-keyword";
+import { 客户关键词条件, 设三字索引, 拆搜索词 } from "@/lib/biz-core/search-keyword";
 
 /*
   公海客户号码只认整号（2026-12-01）后，扩展资料、联系人两张子表的那句拆成了几句（不在公海：片段 / 在公海：整号），

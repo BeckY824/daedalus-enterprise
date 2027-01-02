@@ -1,5 +1,5 @@
 /**
- * 跟进计划页分批取（lib/plans-page.ts、lib/plans-groups.ts，2026-10-24 企业版压测）和原来「全取回来画」对拍：
+ * 跟进计划页分批取（lib/biz-core/plans-page.ts、lib/plans-groups.ts，2026-10-24 企业版压测）和原来「全取回来画」对拍：
  *
  *   - 轻列表：条数、key、时间、负责人和原来全取的一模一样，组头条数和「我的 / 全部成员」都在它上面算
  *   - 每组前 N 条（「我的」和「全部成员」两种看法）的详情都在，和原来那一条的详情一模一样
@@ -15,7 +15,7 @@ import { resetDb } from "./reset";
 import { scheduleValue } from "@/lib/schedule-date";
 import { dayjs } from "@/lib/utils";
 import type { Dayjs } from "dayjs";
-import { 取计划页, 取详情, type 计划页 } from "@/lib/plans-page";
+import { 取计划页, 取详情, type 计划页 } from "@/lib/biz-core/plans-page";
 import { 每批, 组名, 读每组, 写每组, 分组 } from "@/lib/plans-groups";
 
 const 登录的 = vi.hoisted(() => ({ 有: true }));

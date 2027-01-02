@@ -21,7 +21,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 合并预览, 执行合并, 撤回合并, 合成联系人, 项目来历, 联系人单 } from "@/lib/enterprise/customer-merge";
 import { 项目换客户, 撤销换客户, 挂靠说明, 换客户通知种类 } from "@/lib/enterprise/project-move-customer";
-import { 并进来的合并单 } from "@/app/(app)/customers/merge-actions";
+import { 并进来的合并单 } from "@/actions/merge-actions";
 import { 读待补建栏 } from "@/lib/enterprise/repeat-unbuilt";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 

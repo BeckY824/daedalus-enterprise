@@ -375,11 +375,14 @@ const 取原因 = (r: unknown, 键: "超时短沟通" | "短沟通" | "未计入
   const k = r && typeof r === "object" && 键 in r ? (r as Record<string, unknown>)[键] : null;
   return typeof k === "string" && k in 短沟通话 ? (k as 无效沟通原因) : null;
 };
+/** 字数不够、这条真排了 AI 看意思（T-1384，回包带 AI复核中）时的两句：三态那支、超时计时中那支 */
+export const AI看意思提示 = { 三态: "已保存。字数不够，AI 正在看意思，几秒后刷新看结果", 超时: "已保存。字数不够，AI 正在看意思，几秒后刷新看结果。AI 判算之前，超时未跟进的计时不会停" } as const;
+const AI在看 = (r: unknown, k: 无效沟通原因): boolean => k === "太短" && (r as { AI复核中?: unknown }).AI复核中 === true;
 export const 短沟通话of = (r: unknown): string | null => {
-  const 超时 = 取原因(r, "超时短沟通");
-  if (超时) return 超时短沟通话(超时);
+  const 超时 = 超时短沟通话of(r);
+  if (超时) return 超时;
   const 三态 = 取原因(r, "短沟通");
-  return 三态 ? 短沟通话[三态] : null;
+  return 三态 ? (AI在看(r, 三态) ? AI看意思提示.三态 : 短沟通话[三态]) : null;
 };
 /**
  * 只取超时那句（E-259）：回收预警「记一条沟通」用——那一行旁边是项目超时回收的「还剩 N 天」，它看客户最近跟进时间、短沟通照样更新，
@@ -387,7 +390,7 @@ export const 短沟通话of = (r: unknown): string | null => {
  */
 export const 超时短沟通话of = (r: unknown): string | null => {
   const 超时 = 取原因(r, "超时短沟通");
-  return 超时 ? 超时短沟通话(超时) : null;
+  return 超时 ? (AI在看(r, 超时) ? AI看意思提示.超时 : 超时短沟通话(超时)) : null;
 };
 
 /** 保存结果里带的「已存但不算有效」原因（弹窗用，T-0460）：只认二期三条 + 整词重复，一期那几条（太短等）照旧只出一行轻提示 */

@@ -11,7 +11,6 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { AI连不上, chatMessagesJSON } from "@/lib/llm";
 import { 看全部 } from "@/lib/team-scope";
-import { 原因登记写 } from "@/lib/reason-write-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 指纹 } from "@/lib/biz-core/ai-judge";
@@ -26,7 +25,8 @@ import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { 回避的公海客户 } from "./pool-assign-avoid";
 import { 别线公海客户们 } from "@/lib/biz-core/pool-line-view";
 import { 原因对象名尾 } from "./notice-named";
-import { 公海标号, 接上的来源, 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
+import { 公海标号, 接上的来源, 来源登记, 类别名单, type 类别项 } from "./reason-class";
+import { 记原因待归, 请归原因, 类别状态, 登记归类器 } from "@/lib/biz-core/reason-enroll";
 import type { 原因来源 } from "@/lib/biz-core/reason-text";
 
 export const 归类超时毫秒 = 8000;
@@ -60,25 +60,6 @@ const 没问到 = (e: unknown): boolean => {
   return typeof o?.status === "number" && !可能拒原文(e);
 };
 
-/**
- * 业务事务里调：写下（或改写）原因时把类别行置成待归纳，原来的类别作废。原文 = 存进库的那句。
- * 人定过类别、交上来还是同一句：保留人定的。改了字才重归，原先谁定的记进操作日志
- */
-export const 记原因待归 = (tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; 原文: string; authorId: string | null }): Promise<string> => 原因登记写(() => 登待归(tx, 行)); // 只读的财务办得了的事，原因也登得上
-async function 登待归(tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; 原文: string; authorId: string | null }): Promise<string> {
-  const 键 = { source_sourceId: { source: 行.来源, sourceId: 行.sourceId } };
-  const 旧 = await tx.entReasonClass.findUnique({ where: 键, select: { id: true, hash: true, by: true, category: true, editedById: true } });
-  if (旧?.by === "人") {
-    if (旧.hash === 指纹(行.原文)) {
-      await tx.entReasonClass.update({ where: { id: 旧.id }, data: { authorId: 行.authorId } });
-      return 旧.id;
-    }
-    await 记重归(tx, 行, 旧);
-  }
-  const 值 = { hash: 指纹(行.原文), status: 类别状态.待, category: null, categoryId: null, aiCategory: null, model: null, by: null, authorId: 行.authorId, editedById: null, editedAt: null, tries: 0, triedAt: null };
-  return (await tx.entReasonClass.upsert({ where: 键, create: { source: 行.来源, sourceId: 行.sourceId, ...值 }, update: 值, select: { id: true } })).id;
-}
-
 /** 原文记在操作日志里的：交给 recordAudit 的 同笔（和日志一个事务登待归纳），记完调 交 去归类。一张单据一行，sourceId = 单据编号:日志编号 */
 export function 随日志登原因(来源: 原因来源, 单据们: readonly string[], 原文: string, authorId: string) {
   const 待: string[] = [];
@@ -86,15 +67,6 @@ export function 随日志登原因(来源: 原因来源, 单据们: readonly str
     同笔: async (tx: Prisma.TransactionClient, logId: string) => { for (const id of 单据们) 待.push(await 记原因待归(tx, { 来源, sourceId: `${id}:${logId}`, 原文, authorId })); },
     交: () => 请归原因(待),
   };
-}
-
-async function 记重归(tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; authorId: string | null }, 旧: { category: string | null; editedById: string | null }): Promise<void> {
-  const 名of = async (id: string | null) => (id ? (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name : null) ?? "";
-  await tx.auditLog.create({ data: {
-    userId: 行.authorId ?? "system", userName: 行.authorId ? await 名of(行.authorId) : "系统", action: "reason-class-redo", entity: 来源登记[行.来源]?.对象(行.sourceId).实体 ?? 行.来源, entityId: 来源登记[行.来源]?.对象(行.sourceId).id ?? 行.sourceId,
-    summary: `原因改了字，重新归类；原先${await 名of(旧.editedById)}定的是「${旧.category ?? ""}」`,
-    detail: JSON.stringify({ 来源: 行.来源, 原类别: 旧.category, 原定的人: 旧.editedById }),
-  } });
 }
 
 type 选项 = { 现在?: Date; 判官?: 归类判官; 超时?: number };
@@ -229,8 +201,8 @@ const 记错 = (e: unknown) => console.warn("[原因归类] 出错，下一分�
 let 调度: ((ids: readonly string[]) => void) | null = null;
 /** 测试注入：传函数 = 提交后调它；传 null = 恢复默认 */
 export const 设归类调度 = (f: typeof 调度): void => { 调度 = f; };
-/** 业务事务提交之后调，不用等，从不抛。测试环境没注入就不动 */
-export function 请归原因(ids: readonly string[]): void {
+/** 提交后那一次：请归原因（biz-core/reason-enroll.ts）交到这里。测试环境没注入就不动 */
+function 提交后归(ids: readonly string[]): void {
   try {
     if (!ids.length || !原因填写开着()) return;
     if (调度) return 调度(ids);
@@ -238,6 +210,7 @@ export function 请归原因(ids: readonly string[]): void {
     setTimeout(() => { 归原因(ids).catch(记错); }, 0).unref?.();
   } catch (e) { 记错(e); }
 }
+登记归类器(提交后归); // 加载即注册；开机由 instrumentation-node.ts 引到
 
 let 在补: Promise<归类明细> | null = null;
 /** 挂在每分钟的钟上（nightly.ts）：开关关着一次库都不查；上一遍没完不叠。出错往外抛，由 盯夜扫任务 记 */

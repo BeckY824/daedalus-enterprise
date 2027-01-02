@@ -160,7 +160,7 @@ describe("推进到订单：缺签约日期在推进当场填", () => {
     expect([p.phase, p.signDate?.getTime()]).toEqual(["订单", 北京日(过去年, 6, 2).getTime()]);
   });
   it("232：从页面推进（改项目节点）写的操作日志，摘要和 detail 带上签约日期", async () => {
-    const { 改项目节点 } = await import("../src/app/(app)/projects/actions");
+    const { 改项目节点 } = await import("@/actions/project-actions");
     const id = await 商机();
     const r = await 以(甲, () => 改项目节点(id, { phase: "订单", node: "生产备货" }, null, null, null, `${过去年}-06-02`));
     expect(r).toMatchObject({ ok: true });

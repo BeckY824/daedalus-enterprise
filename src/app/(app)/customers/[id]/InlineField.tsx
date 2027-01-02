@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { AutoComplete, Button, Input, Select } from "antd";
 import { EditOutlined } from "@/components/icons";
 import { dayjs } from "@/lib/utils";
-import { patchCustomer, type PatchableKey } from "../actions";
+import { patchCustomer, type PatchableKey } from "@/actions/customer-actions";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 带走说法 } from "@/lib/carry-over";
 import { useTransferConfirm } from "../useTransferConfirm";

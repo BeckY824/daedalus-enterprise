@@ -9,7 +9,7 @@ import { 看全部, 读的我 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有规矩 } from "@/lib/house-rules";
 import { 号键 } from "@/lib/phone";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 全公司查号, 一行号全公司查, 撞号结论, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
 import { 二次新建挡号码, 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 能改, 换主事务 } from "@/lib/enterprise/switch-primary";

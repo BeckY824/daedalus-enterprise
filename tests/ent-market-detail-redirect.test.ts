@@ -19,7 +19,7 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null }));
-vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => null }));
+vi.mock("@/components/project/SameNumberBanner", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

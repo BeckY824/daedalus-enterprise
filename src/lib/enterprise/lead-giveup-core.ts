@@ -2,6 +2,7 @@
  * 企业版主动放弃（豁免）（2026-11-20，32H）的纯规则：原因选项、原因怎么认、「新分配给我」怎么认。不碰库，界面也引。
  * 整套说明见 lead-giveup.ts 文件头。
  */
+import { 有放弃参数, 带放弃参数 } from "@/lib/biz-core/giveup-link";
 import { 核手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
 import type { 客户去向 } from "./reply-overdue";
 import { hasVisibleText } from "@/lib/form-validation";
@@ -142,46 +143,6 @@ export const 本月用过话 = (上限: number = 默认豁免次数): string => 
  * 可 = false 时按钮灰着、旁边写 为什么（验证中、本月用过）
  */
 export type 放弃入口 = { 可: boolean; 为什么?: string; 本月已用: boolean; 次?: 豁免次 };
-
-/* ───────────────── 从通知直达放弃框（32H 续，用户 11-21「通知里面直接加上这个按钮」） ─────────────────
- * 分到我的线索（自动 / 指定分配、超时转来、同事放弃转来）和超时提醒：发通知那一刻对收件人能放弃（放弃资格 可 = true），
- * 通知链接带 ?giveup=1。飞书消息里多一个「放弃（豁免）」链接（feishu-push.ts 消息体），铃铛里同一条多一颗「放弃（豁免）」（NoticeBell）；
- * 「打开 CRM 查看」、点铃铛那一条照旧去不带参数的地址。
- * 项目页（含客户详情项目区）带着参数打开：此刻还能放弃 → 自动弹放弃框；不能 → 弹一句为什么；弹过把参数从地址里去掉（GiveUpBanner）
- */
-
-/** 地址里的参数名（值固定 1） */
-export const 放弃参数 = "giveup";
-const 放弃参数段 = `${放弃参数}=1`;
-
-const 分井号 = (link: string): [string, string] => {
-  const i = link.indexOf("#");
-  return i < 0 ? [link, ""] : [link.slice(0, i), link.slice(i)];
-};
-
-/** 链接里带没带 ?giveup=1 */
-export function 有放弃参数(link: string | null | undefined): boolean {
-  if (!link) return false;
-  const [主] = 分井号(link);
-  const i = 主.indexOf("?");
-  return i >= 0 && 主.slice(i + 1).split("&").includes(放弃参数段);
-}
-
-/** 加上 giveup=1（已有不重复加；# 之前） */
-export function 带放弃参数(link: string): string {
-  if (有放弃参数(link)) return link;
-  const [主, 井] = 分井号(link);
-  return `${主}${主.includes("?") ? "&" : "?"}${放弃参数段}${井}`;
-}
-
-/** 去掉 giveup=1，别的参数、# 原样留着 */
-export function 去放弃参数(link: string): string {
-  const [主, 井] = 分井号(link);
-  const i = 主.indexOf("?");
-  if (i < 0) return link;
-  const 余 = 主.slice(i + 1).split("&").filter((x) => x && x !== 放弃参数段);
-  return `${主.slice(0, i)}${余.length ? `?${余.join("&")}` : ""}${井}`;
-}
 
 /** 发通知那一刻：对收件人能放弃（资格在、可点）才带参数；不给、验证中、本月用过的照旧只给原链接 */
 export const 通知链接带放弃 = (link: string, 资格: Pick<放弃入口, "可"> | null | undefined): string => (资格?.可 ? 带放弃参数(link) : link);

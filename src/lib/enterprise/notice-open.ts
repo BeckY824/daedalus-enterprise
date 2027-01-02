@@ -5,8 +5,9 @@ import { 打得开项目的, 公海上一任 } from "@/lib/biz-core/project-link
 import { 仅项目客户们 } from "@/lib/biz-core/project-only-customers";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { notify } from "./notify";
+import { 登记按能开发, 没负责人找, type 找的人 } from "@/lib/biz-core/notice-open-enroll";
 import { 成立后的客户 } from "./share-confirm";
-import { 项目在公海 } from "@/lib/project-core/pool-cond";
+import { 项目在公海 } from "@/lib/pool-cond";
 
 /** 这几个人里谁打得开这个链接。只判项目页、客户页，别的链接原样给；没判成当打不开 */
 export async function 打得开链接的(人们: readonly string[], link: string): Promise<Set<string>> {
@@ -31,11 +32,7 @@ export async function 打得开链接的(人们: readonly string[], link: string
   return 开;
 }
 
-/** 还没有负责人（待分配）时叫 TA 找谁 */
-export const 没负责人找 = "系统管理员";
-
-/** 打不开时叫 TA 找的人；待分配、公海没有负责人，传 没负责人找 */
-export type 找的人 = { id: string; name: string | null | undefined } | typeof 没负责人找;
+export { 没负责人找, type 找的人 };
 
 /** 分两批发；找谁只写给打不开的人，收件人就是 TA 本人时改写 没负责人找。无链正文 = 不带链接那批换用的正文（原正文叫人点开时给）。回新记的条数（同 notify） */
 export async function 按能开发(收: readonly (string | null | undefined)[], n: Parameters<typeof notify>[1] & { 无链正文?: string }, 找谁?: 找的人 | null): Promise<number> {
@@ -57,3 +54,5 @@ export async function 按能开发(收: readonly (string | null | undefined)[], 
   }
   return 条;
 }
+
+登记按能开发(按能开发);

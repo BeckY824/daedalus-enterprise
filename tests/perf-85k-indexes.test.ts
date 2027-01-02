@@ -12,14 +12,14 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 号键SQL, 号键索引名 } from "@/lib/phone-dedupe";
+import { 号键SQL, 号键索引名 } from "@/lib/biz-core/phone-dedupe";
 import { 号键 } from "@/lib/phone";
-import { 包含模式, 客户号码SQL, 客户关键词SQL, 设三字索引, 子表号码联系人SQL } from "@/lib/search-keyword";
+import { 包含模式, 客户号码SQL, 客户关键词SQL, 设三字索引, 子表号码联系人SQL } from "@/lib/biz-core/search-keyword";
 import { PrismaClient } from "@/generated/prisma";
 import { 加上限定, 看全部 } from "@/lib/team-scope";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 等日志齐 } from "./query-log";
 import { 最近一句取法 } from "@/lib/enterprise/customer-follow-feed";
 import { 回收认跟进SQL, 回收认的最近跟进们 } from "@/lib/biz-core/reclaim-day";
@@ -177,7 +177,7 @@ describe("查询计划：Prisma 实际发出的语句", () => {
       const 类型成员 = await 真计划(谁, "FollowUp", 跟进页({ type: "PHONE", ownerId: "u-idx" }));
       expect(类型成员.计划).toContain("FollowUp_ownerId_occurredAt_idx");
     }
-    // 看得到的跟进数不限定的那句（lib/scope-sql.ts 走 Prisma count）：类型 + 成员同样不被类型那条抢走
+    // 看得到的跟进数不限定的那句（lib/biz-core/scope-sql.ts 走 Prisma count）：类型 + 成员同样不被类型那条抢走
     const 数 = await 真计划("u-idx", "FollowUp", () => 限.followUp.count({ where: { type: "PHONE", ownerId: "u-idx" } }));
     expect(数.计划).toContain("FollowUp_ownerId_occurredAt_idx");
   });
@@ -373,7 +373,7 @@ describe("查询计划：第三轮（11-14）客户详情时间线、跟进数",
     }
   });
 
-  it("跟进数（lib/scope-sql.ts）：名下按 customerId 编号数、公海全部从公海表出发、回避的那几位走负责人 / 主键，都不碰 (deletedAt, occurredAt)", async () => {
+  it("跟进数（lib/biz-core/scope-sql.ts）：名下按 customerId 编号数、公海全部从公海表出发、回避的那几位走负责人 / 主键，都不碰 (deletedAt, occurredAt)", async () => {
     const 名下 = await 计划(`SELECT COUNT(*) AS n FROM "FollowUp" f WHERE f."customerId" IN (SELECT value FROM json_each(?)) AND +f."deletedAt" IS NULL AND +f."type" = ? AND +f."ownerId" = ?`, JSON.stringify(["a", "b"]), "PHONE", "u");
     expect(名下).toMatch(/FollowUp_customerId_/);
     expect(名下).not.toContain("FollowUp_deletedAt_occurredAt_idx");

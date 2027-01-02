@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { assignSalesOwner, bulkFollowStatus, deleteCustomers, 取全部客户ids } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, bulkFollowStatus, deleteCustomers, 取全部客户ids } from "@/actions/customer-actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 虚线只读的 } from "@/lib/team-scope";

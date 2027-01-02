@@ -33,13 +33,13 @@ import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-r
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { 北京日 } from "./helpers/beijing-date";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 查重领取, 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
-import { 改定时分配, 取消定时分配, 定时分配现在分 } from "@/app/(app)/leads/schedule-actions";
+import { applyProposal } from "@/actions/ai-apply";
+import { assignSalesOwner } from "@/actions/customer-actions";
+import { 查重领取, 查重领取框数据 } from "@/actions/dedupe-claim-actions";
+import { 改定时分配, 取消定时分配, 定时分配现在分 } from "@/actions/schedule-actions";
 import {
   分配线索, 自动分配线索, 批量自动分配, 向导自动分配, 客户自动分配, 批量客户自动分配, 批量客户自动分配预看, 超时转出, 重复咨询转出,
-} from "@/app/(app)/leads/assign-actions";
+} from "@/actions/lead-assign-actions";
 
 const 没开通 = /没有开通自动分配/;
 const 键 = "auto-assign", 库键 = "enterprise.cap.auto-assign";

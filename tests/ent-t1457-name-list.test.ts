@@ -37,7 +37,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import CustomersPage from "@/app/(app)/customers/page";
-import { 取全部客户ids } from "@/app/(app)/customers/actions";
+import { 取全部客户ids } from "@/actions/customer-actions";
 
 import { 开始完整导出 } from "@/app/(app)/customers/export-action";
 import { 数待补名, 待补名列表 } from "@/lib/enterprise/name-todo";

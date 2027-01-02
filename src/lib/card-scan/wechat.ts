@@ -8,7 +8,7 @@
  * 手机状态栏（14:03、5G、电量）、按钮（发消息、音视频通话……）都不进
  */
 import { 排好的行, type 框 } from "./parse";
-import { 清微信 } from "@/lib/biz-core/contact-format";
+import { 清微信 } from "@/lib/contact-format";
 import { 国家反查, 找国家 } from "./form";
 
 export type 微信资料 = {

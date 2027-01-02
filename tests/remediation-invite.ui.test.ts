@@ -10,7 +10,7 @@ const plugin:Plugin={name:'turn-boundaries',setup(b){
  stub(/(^|\/)(ProposalCard|ProposalBatch|AiWait|StreamMarkdown|ResearchRun|ResearchPerson)$/,"export default function View(){return null};export function ResearchPick(){return null}");
  stub(/(^|\/)AiCost$/,"export default function Cost(){return null};export const useAiOutOfCredits=()=>false;");
  stub(/^@\/lib\/ai-jobs$/,"export const clearJob=()=>{},useJob=key=>key.startsWith('home:')?window.__job:null;");
- stub(/^@\/lib\/draft-jobs$/,"export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=(...args)=>window.__drafts.push(args);");
+ stub(/^@\/components\/draft-jobs$/,"export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=(...args)=>window.__drafts.push(args);");
  b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:a.pluginData,loader:'jsx',resolveDir:process.cwd()}));
 }};
 beforeAll(async()=>{bundle=(await build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import{App}from'antd';import Turn from'@/app/(app)/dashboard/TurnView';import{BusinessProvider}from'@/lib/business-client';import{DEFAULT_BUSINESS,BUSINESS_PRESETS}from'@/lib/business-config';

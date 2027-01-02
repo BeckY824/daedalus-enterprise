@@ -11,7 +11,7 @@ import type { 公式 } from "@/packs/finance/lib/commission-formula";
 import { 能配每人提成比例 } from "@/packs/finance/lib/commission-db";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 某人没固定 } from "@/packs/finance/lib/import-unfixed";
-import { 包没装 } from "@/lib/packs-off";
+import { 包停了, 包没装, 停用话 } from "@/lib/packs-off";
 import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 /** 只读：他名下在推项目的公式取值（选真实项目试算用）；带上正在拼的公式，再回「存了会当场固定几个、合计多少」。谁能看、切换视图不给都在库那一层判 */
@@ -38,6 +38,7 @@ export async function 公式没固定名单(userId: string) {
 /** 保存每人的提成公式并把他的结算口径换成「公式」（T-0699）：谁能配同按人比例；看到的版本、口径和库里不一致整批拒绝。操作记录在库那一层同一事务里写 */
 export async function 存提成公式(input: 公式提交) {
   if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
+  if (包停了("财务")) return { ok: false as const, error: 停用话("财务") };
   try {
     const me = await requireUser();
     if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: 项目模式没开提示 };

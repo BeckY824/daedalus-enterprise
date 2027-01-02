@@ -12,7 +12,7 @@ import { useState } from "react";
 import { Tooltip } from "antd";
 import { useModifierKey } from "./Shortcut";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
-import { useThread } from "@/lib/home-thread";
+import { useThread } from "@/lib/agent/home-thread";
 import { useRunningKey } from "@/lib/ai-jobs";
 
 /*

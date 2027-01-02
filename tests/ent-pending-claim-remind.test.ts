@@ -13,7 +13,9 @@ import { 注入待认领起点 } from "./helpers/pending-claim-start";
 import { 补建批次 } from "@/lib/project-core/system-created";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 读项目列表 } from "@/lib/project/list";
-import { 待认领提醒开着, 写待认领提醒开关, 钟上待认领提醒, 待认领筛条件 } from "@/lib/enterprise/pending-claim-remind";
+import { 钟上待认领提醒 } from "@/lib/enterprise/pending-claim-remind";
+import { 写待认领提醒开关, 待认领提醒开着, 待认领筛条件 } from "@/lib/biz-core/pending-claim-remind-db";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 待认领提醒开关key, 待认领提醒起点key, 满几天, 今天命中, 隔几天, 补扫间隔, 待认领间隔封顶, 满N天的界, 起算时刻, 谁收, 认待认领筛, 待认领筛选项of } from "@/lib/biz-core/pending-claim-remind-core";
 
 const 基 = new Date(Date.now()); // 冻结在测试开始时刻，下面一律按它加偏移
@@ -302,7 +304,7 @@ describe("项目页「待认领」筛选", () => {
     const 总 = await prisma.user.create({ data: { email: "boss@t", password: "x", name: "总", role: "ADMIN" } });
     await prisma.entMember.create({ data: { userId: 总.id, bizRole: "director" } });
     const 旧 = await 补建(销售, new Date(基.getTime() - 100 * 日));
-    const 读 = (pc: string) => 读项目列表({ id: 总.id, name: "总", role: "ADMIN" }, { pc });
+    const 读 = (pc: string) => 读项目列表({ id: 总.id, name: "总", role: "ADMIN" }, { pc }, 公海超时收回);
     expect((await 读("1")).filters.pc).toBe("1");
     expect((await 读("1")).行.map((r) => r.id)).toContain(旧.id);
     const 关 = await 读("14");

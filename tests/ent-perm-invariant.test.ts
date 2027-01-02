@@ -39,8 +39,8 @@ import CustomersPage from "@/app/(app)/customers/page";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 全局搜索 } from "@/actions/global-search";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { patchCustomer } from "@/app/(app)/customers/actions";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { patchCustomer } from "@/actions/customer-actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 确认回款Action } from "@/packs/finance/ui/projects/id/proof-actions";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
@@ -78,7 +78,7 @@ async function 建客户(key: string, 主: string, 线: string): Promise<客> {
 /** 客户造成公海 / 已删：走产品入口 */
 async function 造状态() {
   const { 放进公海 } = await import("@/app/(app)/customers/pool-actions");
-  const { deleteCustomers } = await import("@/app/(app)/customers/actions");
+  const { deleteCustomers } = await import("@/actions/customer-actions");
   for (const c of 客们.filter((x) => x.key.startsWith("海"))) {
     const 果 = await 以(人们[c.主], () => 放进公海([c.id], "线索质量不达标"));
     忘掉企业版范围(); mocks.user = null;

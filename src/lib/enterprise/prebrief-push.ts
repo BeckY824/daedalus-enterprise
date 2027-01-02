@@ -12,7 +12,7 @@ import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 还在走 } from "@/lib/project-core/pending-claim-db";
 import { 创建人只读看带豁免 } from "@/lib/biz-core/pool-owner";
-import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 带已加入, 权限项目选 } from "@/lib/biz-core/permissions";
 import { 权限组织 } from "@/lib/biz-core/org";

@@ -21,7 +21,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";
 import { 确认回款, 撤销回款确认, 退回凭证, 传凭证附件, 删凭证附件, 列回款确认, 列凭证附件 } from "@/packs/finance/lib/proof-db";
@@ -30,7 +30,7 @@ import { 彻底删除, 清过期, 恢复, 回收站列表 } from "@/lib/enterpri
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { 清孤儿, 附件文件 } from "@/lib/attachments";
+import { 清孤儿, 附件文件 } from "@/lib/biz-core/attachments";
 import { 有已确认回款话 } from "@/lib/biz-core/confirmed-payment-guard";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

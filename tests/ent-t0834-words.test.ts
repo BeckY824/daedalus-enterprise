@@ -10,7 +10,7 @@ import { App } from "antd";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/settings" }));
 vi.mock("@/app/(app)/settings/org-actions", () => ({}));
 vi.mock("@/app/(app)/settings/exempt-actions", () => ({}));
-vi.mock("@/app/(app)/leads/assign-actions", () => ({}));
+vi.mock("@/actions/lead-assign-actions", () => ({}));
 
 import { 规则, 规则名们, 规则名话, 规则说明话 } from "@/lib/biz-core/rules-table";
 import { 搜设置 } from "@/lib/enterprise/settings-registry";

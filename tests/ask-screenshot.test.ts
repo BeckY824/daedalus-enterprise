@@ -1,7 +1,7 @@
 /**
  * 首页对话框带截图问（2026-11-17 员工反馈「附件不支持截图，包括对话框」）。
  *
- * 模型只收文字，图先过名片识别那套 OCR（lib/ask-image.ts → lib/card-scan/ocr.ts 认图里的字），
+ * 模型只收文字，图先过名片识别那套 OCR（lib/card-scan/ask-image.ts → lib/card-scan/ocr.ts 认图里的字），
  * 认出的字当附件文本，和 txt / csv 附件同一条路发给 Agent（lib/ask-files.ts 拼文件）。钉的是：
  *   1. 选图 / 拖图 / 粘截图 → 走识别 → 认出的字进这一问的发送内容（带「图里认出的」那句、超长截掉）
  *   2. 剪贴板里有字就不拦（从 Excel、网页复制的常常字和图都有）
@@ -52,7 +52,7 @@ vi.mock("@/lib/card-scan/server/pool", async (原) => ({
 }));
 
 import { 读成附件, 读一个, 不认的话 } from "@/components/AskFiles";
-import { 框们成文字, 截图名, 粘的图, 图转附件文本, 图里提示, 没认出字的话, 图片上限, 切块方案, 拼块文字, 最多块, 太长的话 } from "@/lib/ask-image";
+import { 框们成文字, 截图名, 粘的图, 图转附件文本, 图里提示, 没认出字的话, 图片上限, 切块方案, 拼块文字, 最多块, 太长的话 } from "@/lib/card-scan/ask-image";
 import { 拼文件, 收文件, 文件字数上限 } from "@/lib/ask-files";
 import { 加号菜单项 } from "@/lib/enterprise/composer-plus";
 import { prisma } from "@/lib/prisma";

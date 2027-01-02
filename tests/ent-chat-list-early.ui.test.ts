@@ -14,7 +14,7 @@ const plugin: Plugin = { name: "ent-chat-list-early", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/dashboard';export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
-  stub(/\/threads$/, 补全动作桩("src/app/(app)/dashboard/threads.ts", ""));
+  stub(/(^|\/)chat-threads$/, 补全动作桩("src/actions/chat-threads.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -22,7 +22,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ConversationList from '@/app/(app)/dashboard/ConversationList';
-    import {addTurn, 认领对话, 首页屏, 新起一屏, 删掉对话的屏} from '@/lib/home-thread';
+    import {addTurn, 认领对话, 首页屏, 新起一屏, 删掉对话的屏} from '@/lib/agent/home-thread';
     let root;
     const 真行 = (id, title) => ({ id, title, lastAskedAt: new Date().toISOString(), 条数: 1 });
     window.__画 = (el, 行) => { root ||= createRoot(el); root.render(<ConfigProvider locale={zhCN}><App component={false}><ConversationList rows={行} /></App></ConfigProvider>); };

@@ -36,7 +36,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 能切换视图, 视图票, 签视图票, 当前视图 } from "@/lib/biz-core/view-as";
 import { 读视图名单 } from "@/lib/enterprise/view-as-menu";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
-import { patchCustomer } from "@/app/(app)/customers/actions";
+import { patchCustomer } from "@/actions/customer-actions";
 import { 三态继续持有, 三态暂缓回收, 三态让同事结束项目 } from "@/app/(app)/customers/tri-state-actions";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 视图只读话 } from "@/lib/biz-core/view-as-words";

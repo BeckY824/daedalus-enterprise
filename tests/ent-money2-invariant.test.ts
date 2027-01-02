@@ -27,7 +27,7 @@ import { 提成范围of } from "@/packs/finance/lib/commission";
 import { 存提成分配, 改提成比例 } from "@/packs/finance/ui/projects/commission-actions";
 import * as 退动 from "@/packs/finance/ui/projects/id/finance/refund-actions";
 import { 建发票Action, 作废发票Action } from "@/packs/finance/ui/projects/id/proof-actions";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 同事: 人, 客户id = "";

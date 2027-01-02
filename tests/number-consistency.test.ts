@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 // 商机的保存 / 拖阶段入口和 list_opportunities 工具 2026-11-11 删了（企业版只用项目，走不到），只剩 setOppStatus
-import { setOppStatus } from "@/app/(app)/opportunities/actions";
+import { setOppStatus } from "@/actions/opportunity-actions";
 
 let 客户: { id: string };
 

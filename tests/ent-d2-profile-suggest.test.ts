@@ -32,7 +32,7 @@ vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => true,
   chatJSON: async (...a: unknown[]) => { mocks.选项们.push(a[1]); if (mocks.抛) throw new Error("模型挂了"); return mocks.回; },
 }));
-vi.mock("@/app/(app)/projects/actions", async (orig) => ({
+vi.mock("@/actions/project-profile-actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   改项目画像Action: async (id: string, patch: never) => {
     const r = await 改项目画像(mocks.当前人, id, patch);
@@ -41,16 +41,16 @@ vi.mock("@/app/(app)/projects/actions", async (orig) => ({
 }));
 vi.mock("@/lib/enterprise/blocker-finish", () => ({ 完成卡点并收尾: async () => ({ ok: false }) }));
 vi.mock("@/packs/finance/ui/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }), 手填回款汇率: async () => ({ ok: false }) }));
-vi.mock("@/app/(app)/customers/[id]/actions", () => ({ saveContact: async () => ({ ok: false }) }));
-vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
+vi.mock("@/actions/customer-detail-actions", () => ({ saveContact: async () => ({ ok: false }) }));
+vi.mock("@/actions/customer-actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人.id, name: "测试人", role: mocks.当前人.role }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 const { 做项目卡, 撤回画像卡 } = await import("@/lib/agent/apply-project");
-const { 忽略画像建议Action, 取恢复回执Action } = await import("@/app/(app)/projects/actions");
+const { 忽略画像建议Action, 取恢复回执Action } = await import("@/actions/project-profile-actions");
 const { 取恢复回执, 取撤销态, 取项目补画像记录们, 取转走回执, 取撤销现况 } = await import("@/lib/project/profile-receipts");
 const { 状态句 } = await import("@/app/(app)/settings/audit-ai-detail");
-const { 取补画像撤销态Action } = await import("@/app/(app)/projects/actions");
+const { 取补画像撤销态Action } = await import("@/actions/project-profile-actions");
 
 const 空现值 = { budgetLevel: [], priceSense: [], decisionChain: [], demandStatus: [], productNeeds: [], purchaseCycle: [], productFit: [], valueFit: [], decisionReach: [], competitor: [], deployFit: [], siteStatus: [] };
 const 选项 = { ...空现值, budgetLevel: ["预算不足", "预算充足"], priceSense: ["闻价止步", "价格认可"], productNeeds: ["常规标品", "硬件标品"] } as never;
@@ -1076,6 +1076,43 @@ describe("取建议、确认落库（真库）", () => {
       expect((await 读()).budgetLevel).toBe("预算充足");
     });
   });
+
+  // 放在本组最后：vi.resetModules 之后再动态引的模块是新的一份，排在前面会串到别的用例
+  // 首页动作和调用方各打一份代码时：把页面动作换成另载的那份（动作里先跑 写前），跑完换回原来的登记
+  const 换动作 = async <T,>(另一份: boolean, fn: () => Promise<T>, 写前?: () => Promise<unknown>) => {
+    const 口 = await import("@/lib/biz-core/page-acts");
+    const g = globalThis as unknown as { __agentPageActs?: Parameters<typeof 口.登记页面动作>[0] };
+    const 原登记 = g.__agentPageActs ?? null;
+    if (另一份) vi.resetModules();
+    const 动 = 另一份 ? await import("@/lib/project/profile") : { 改项目画像 };
+    expect(动.改项目画像 !== 改项目画像).toBe(另一份);
+    口.登记页面动作({ 改项目画像Action: async (id: string, patch: never) => { await 写前?.(); return 动.改项目画像(mocks.当前人, id, patch); } } as never);
+    try { return await fn(); } finally { 口.登记页面动作(原登记); }
+  };
+  const 两份 = [["同一份代码", false], ["动作来自另一份代码", true]] as const;
+  const 确认一项 = () => 做项目卡(卡([条({})]) as never, { ...乙, name: "乙" }, { ...DEFAULT_BUSINESS, projectMode: true } as never);
+
+  it.each(两份)("确认（%s）：写成了要说写成、带撤销", async (_名, 另一份) => {
+    const r = await 换动作(另一份, 确认一项);
+    expect((await 读()).budgetLevel).toBe("预算充足");
+    expect(r).toMatchObject({ ok: true, 撤销: { kind: "project_profile", projectId: 项目id } });
+  });
+
+  it.each(两份)("撤回画像（%s）：改回空、撤回有留痕", async (_名, 另一份) => {
+    await 换动作(另一份, async () => {
+      const r = await 确认一项();
+      if (!r.ok) throw new Error(`确认没成：${r.error}`);
+      expect((await 撤回画像卡({ ...乙, name: "乙" }, r.撤销 as never)).ok).toBe(true);
+    });
+    expect((await 读()).budgetLevel).toBeNull();
+    expect(await prisma.auditLog.count({ where: { action: "ai_undo" } })).toBe(1);
+  });
+
+  it.each(两份)("只补空（%s）：写之前别人刚填的值不被盖", async (_名, 另一份) => {
+    const r = await 换动作(另一份, 确认一项, () => prisma.project.update({ where: { id: 项目id }, data: { budgetLevel: "预算不足" } }));
+    expect(r.ok).toBe(false);
+    expect((await 读()).budgetLevel).toBe("预算不足");
+  });
 });
 
 describe("入口接线（源码扫描）", () => {
@@ -1089,7 +1126,7 @@ describe("入口接线（源码扫描）", () => {
     const host = 读("src/components/ProfileSuggestHost.tsx");
     expect(host).toMatch(/fetch\("\/api\/profile-suggest"/);
     expect(host).not.toMatch(/取画像建议Action/);
-    expect(读("src/app/(app)/projects/actions.ts")).not.toMatch(/取画像建议/);
+    expect(读("src/actions/project-actions.ts")).not.toMatch(/取画像建议/);
     expect(读("src/app/api/profile-suggest/route.ts")).toMatch(/export async function POST/);
     expect(读("src/lib/project/profile-suggest.ts")).toMatch(/不重发: true/);
   });

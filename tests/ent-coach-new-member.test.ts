@@ -19,7 +19,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveUser } from "@/app/(app)/settings/actions";
+import { saveUser } from "@/actions/member-admin-actions";
 import { 设成员 } from "@/app/(app)/settings/org-actions";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";

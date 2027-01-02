@@ -16,7 +16,7 @@ import { businessDayjs } from "../business-clock";
 import { getSetting, setSetting } from "../settings";
 import type { Actor } from "../audit";
 import { 占锁, 看锁, type 锁信息 } from "../proc-lock";
-import { 定时同步通讯录 } from "../enterprise/org-sync";
+import { 定时同步通讯录 } from "@/lib/enterprise-import/org-sync";
 import { 取适配器, 还没接, type 现有列 } from "./adapter";
 import { 写一批 } from "./apply";
 import { 试跑, type 试跑结果 } from "./report";

@@ -40,7 +40,7 @@ import { 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 import { 停夜扫 } from "@/lib/flows/nightly";
 import { 北京日 } from "./helpers/beijing-date";
 import { 撤培育计划们, 培育计划来源 } from "@/lib/project-core/nurture-plan";
-import { 清扫描告警记录 } from "@/lib/upstream-alert";
+import { 清扫描告警记录 } from "@/lib/enterprise/upstream-alert";
 
 /** 北京时间的一个瞬间 */
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);

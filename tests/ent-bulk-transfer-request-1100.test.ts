@@ -9,8 +9,8 @@ vi.mock("@/lib/check-then-write", async (原) => {
 });
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 补内贸线 } from "./helpers/seed-line";

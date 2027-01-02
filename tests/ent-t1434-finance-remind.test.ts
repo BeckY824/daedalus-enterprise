@@ -19,7 +19,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 填结算, 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 存项目底价 } from "@/packs/finance/lib/commission-db";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 读付款阶段卡 } from "@/packs/finance/lib/board/stage-card";
 import { 读退款卡 } from "@/packs/finance/lib/board/refund-card";
 import { 读合同付足 } from "@/packs/finance/lib/board/contract-paid";

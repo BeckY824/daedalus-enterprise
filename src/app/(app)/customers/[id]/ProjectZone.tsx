@@ -13,11 +13,11 @@ import { FolderAddOutlined, LeftOutlined, RightOutlined } from "@/components/ico
 import { FoldSplit, ProjectFold, 模块钮色 } from "@/components/project/ProjectFold";
 import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/ProjectDetail";
 import { 客户页项目地址 } from "@/lib/biz-core/customer-detail-link";
-import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
+import { 放弃参数 } from "@/lib/biz-core/giveup-link";
 import { 异议页名, 异议页地址 } from "@/lib/project-core/profile-undo-hint";
 import { 只看进度能售后话, 只看进度记不了话 } from "@/lib/project-core/follow-needs-project-text";
 import type { 项目区槽 } from "./types";
-import type { 能一键 } from "./project-actions";
+import type { 能一键 } from "@/actions/customer-project-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
 import { 落过的币 } from "@/lib/link-focus";
 export type { 同事项目行 };
@@ -47,7 +47,7 @@ export type 项目区数据 = {
   同事项目共?: number;
   /** 我自己建、已分给销售的项目个数（只看进度，不当页签、不计入锁数）：空状态说「有 N 个项目已分给销售」；没有 = 不给 */
   只看进度数?: number;
-  /** 上面那几个项目的去处：客户页「我分出去的」，搜到最近那个并高亮（同 projects/[id]/load.ts 市场转向地址） */
+  /** 上面那几个项目的去处：客户页「我分出去的」，搜到最近那个并高亮（同 lib/biz-core/project-page-where.ts 市场转向地址） */
   只看进度去?: string;
   /** 按部门认的市场成员（没有市场角色）：客户页没有「我分出去的」切换，说明不点名它 */
   只看进度按部门?: boolean;

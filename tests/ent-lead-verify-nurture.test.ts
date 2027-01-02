@@ -14,13 +14,15 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 改节点, 放回公海, 终止进程 } from "@/lib/project/db";
+import { 改节点, 终止进程 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 读线索验证, 待我复核的, 撤回验证 } from "@/lib/project/lead-verify";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 按必填推进, 自动推得到 } from "@/lib/project/db";
 import { 等复核拦 } from "@/lib/biz-core/lead-verify-guard";
-import { 终止项目进程, 改项目节点, 线索初判Action, 销售认领Action } from "@/app/(app)/projects/actions";
+import { 终止项目进程, 改项目节点 } from "@/actions/project-actions";
+import { 线索初判Action, 销售认领Action } from "@/actions/project-verify-actions";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
 
 type 人 = { id: string; role: string };
@@ -189,7 +191,7 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
       expect(await 状态(id)).toMatchObject({ pending: "总管理终判" });
       expect((await 总管理终判(总管, id, true, "有效")).ok).toBe(true);
       expect(await 状态(id)).toMatchObject({ pending: "销售认领", verdict: "暂未判定" });
-      expect((await 销售认领(乙, id, true)).ok).toBe(true);
+      expect((await 销售认领(乙, id, true, undefined, { 放回公海 })).ok).toBe(true);
       expect(await 现(id)).toMatchObject({ node: "潜客培育", result: null });
       expect(await 状态(id)).toMatchObject({ pending: null, verdict: "暂未判定" });
     });

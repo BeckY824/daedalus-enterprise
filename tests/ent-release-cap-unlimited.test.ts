@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
-import { 放回项目公海 } from "@/app/(app)/projects/actions";
+import { 放回项目公海 } from "@/actions/project-actions";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 退回记录, 退回记录范围, 每日上限, 每日上限设置键 } from "@/lib/enterprise/release-cap";
 import { 权限组织 } from "@/lib/biz-core/org";
@@ -117,7 +117,7 @@ describe("E-984 放回不设日上限", () => {
   });
 
   it("系统管理员放回：不记台账（源码扫描：系统身份超时收回不占额度，仅静态守门）", () => {
-    const 超时 = readFileSync("src/lib/project/db.ts", "utf8").split("export async function 公海超时收回(")[1].split("\nexport async function ")[0];
+    const 超时 = readFileSync("src/lib/flows/timeout-reclaim.ts", "utf8").split("export async function 公海超时收回(")[1].split("\nexport async function ")[0];
     expect(超时).not.toContain("占额度们");
   });
 

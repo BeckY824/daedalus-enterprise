@@ -12,7 +12,7 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "turn-status-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){}});");
   stub(/^next\/link$/, "export default function Link(p){return <a {...p}/>}");
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "turn-status-boundaries", setup(b) {
   stub(/(^|\/)(StreamMarkdown|ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");
   stub(/(^|\/)AiCost$/, "export default function Cost(){return null};export const useAiOutOfCredits=()=>false;");
   stub(/^@\/lib\/ai-jobs$/, "export const clearJob=()=>{},useJob=key=>key.startsWith('home:')?window.__job:null;");
-  stub(/^@\/lib\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=()=>{};");
+  stub(/^@\/components\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

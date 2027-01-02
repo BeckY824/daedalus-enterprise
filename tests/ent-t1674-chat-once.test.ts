@@ -13,8 +13,8 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
-import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
-import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
+import { applyProposal, undoProposal } from "@/actions/ai-apply";
+import { 记项目进程Action } from "@/actions/project-process-actions";
 import { 带段号, 行纹of, 认段料 } from "@/lib/enterprise/chat-segment";
 
 /** 编造的聊天 */

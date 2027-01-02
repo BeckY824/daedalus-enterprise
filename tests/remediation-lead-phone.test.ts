@@ -8,7 +8,7 @@ vi.mock("@/lib/auth",()=>({requireUser:async()=>state.user}));
 import {prisma} from "@/lib/prisma";
 import {resetDb} from "./reset";
 import {saveChannel} from "@/packs/channels/ui/actions";
-import {客户关键词条件,线索关键词条件} from "@/lib/search-keyword";
+import {客户关键词条件,线索关键词条件} from "@/lib/biz-core/search-keyword";
 import {maskPhone} from "@/lib/utils";
 import {电话夹字母话,电话带字话} from "@/lib/phone";
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"crm-phone-scope-"));

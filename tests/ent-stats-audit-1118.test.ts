@@ -18,8 +18,9 @@ vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 数首页卡 } from "@/lib/project/home-cards-db";
+import { 数首页卡 } from "@/lib/enterprise/home-cards-db";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 缺沟通of } from "@/packs/board/lib/review-extras-db";
 import { runQuery } from "@/lib/agent/report-run";
 import { getBusiness } from "@/lib/business";
@@ -64,7 +65,7 @@ describe("P1-1 暂未跟进只认现负责人记的沟通", () => {
     await 沟通(自己建的, 市场);
 
     const 卡 = async (id: string, role: string) => (await 数首页卡({ id, role }, new Date(), ["no-follow"]))["no-follow"];
-    const 列 = async (u: { id: string; role: string }) => (await 读项目列表({ id: u.id, name: "x", role: u.role }, { f: "no-follow" })).行.map((r) => r.name);
+    const 列 = async (u: { id: string; role: string }) => (await 读项目列表({ id: u.id, name: "x", role: u.role }, { f: "no-follow" }, 公海超时收回)).行.map((r) => r.name);
     expect(await 卡(老板, "ADMIN")).toBe(1);
     expect(await 列({ id: 老板, role: "ADMIN" })).toEqual(["分来的"]);
     expect(await 卡(销售, "SALES")).toBe(1);
@@ -179,7 +180,7 @@ describe("P1-3 渠道页关联线索 / 有效线索", () => {
     const ch = (await prisma.channel.create({ data: { name: "展会", channelOwnerId: 市场 } })).id;
     await prisma.project.create({ data: { name: "还在", customerId: 客户, ownerId: 销售, creatorId: 销售, channelId: ch } });
     await prisma.project.create({ data: { name: "流失了", customerId: 客户, ownerId: 销售, creatorId: 销售, channelId: ch, result: "线索流失" } });
-    const 列 = async (sp: Record<string, string>) => (await 读项目列表({ id: 老板, name: "老板", role: "ADMIN" }, sp)).行.map((r) => r.name).sort();
+    const 列 = async (sp: Record<string, string>) => (await 读项目列表({ id: 老板, name: "老板", role: "ADMIN" }, sp, 公海超时收回)).行.map((r) => r.name).sort();
     expect(await 列({ channelId: ch, phase: "线索" })).toEqual(["流失了", "还在"]);
     expect(await 列({ channelId: ch, phase: "线索", open: "1" })).toEqual(["还在"]);
   });

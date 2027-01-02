@@ -36,7 +36,7 @@ describe("钉住老签约", () => {
   });
 
   it("批量把客户转给李四：老签约仍记在张三名下", async () => {
-    const { assignSalesOwner: bulkAssignOwner } = await import("@/app/(app)/customers/actions");
+    const { assignSalesOwner: bulkAssignOwner } = await import("@/actions/customer-actions");
     const r = await bulkAssignOwner([客户], 李四);
     expect(r.ok).toBe(true);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户 } })).salesOwnerId).toBe(李四);

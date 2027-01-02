@@ -12,8 +12,8 @@ vi.mock("@/lib/capability", async (原) => {
   const m = await 原<typeof import("@/lib/capability")>();
   return { ...m, 新功能开着: (...a: Parameters<typeof m.新功能开着>) => (a[0] === m.能力表.原因填写 ? 桩.开 : m.新功能开着(...a)) };
 });
-vi.mock("@/lib/biz-core/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
+vi.mock("@/lib/view-as-core", async (原) => {
+  const m = await 原<typeof import("@/lib/view-as-core")>();
   return { ...m, 视图写拦: async (动作?: string) => { if (桩.视图 && 动作?.startsWith("EntReasonClass.")) throw new m.视图只读错误(); return m.视图写拦(动作); } };
 });
 
@@ -26,7 +26,8 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 重复线索id } from "@/lib/biz-core/cust-status-auto-db";
 import { chatMessagesJSON } from "@/lib/llm";
 import { 遮原文们 } from "@/lib/enterprise/reason-mask";
-import { 归原因, 钟上归原因, 请归原因, 记原因待归, 设归类调度, 占用毫秒, type 归类判官 } from "@/lib/enterprise/reason-class-run";
+import { 归原因, 钟上归原因, 设归类调度, 占用毫秒, type 归类判官 } from "@/lib/enterprise/reason-class-run";
+import { 请归原因, 记原因待归 } from "@/lib/biz-core/reason-enroll";
 import { 能定类别, 读类别现状 } from "@/lib/enterprise/reason-class-edit";
 import { 类别名单, 默认丢单类别 } from "@/lib/enterprise/reason-class";
 import { 改原因类别, 确认重复线索 } from "@/actions/reason-class-actions";
@@ -468,5 +469,22 @@ describe("上级定过的类别，写的人再交一次", () => {
     const [记] = await 重归记录();
     expect(记).toMatchObject({ userId: "system", userName: "系统" });
     expect(记.summary).toContain("上级某某");
+  });
+});
+
+describe("归类器没登记上（T-1798）", () => {
+  it("请归原因不报错，类别行留着，每分钟那一遍补上", async () => {
+    const { 登记归类器 } = await import("@/lib/biz-core/reason-enroll");
+    const 存 = (globalThis as unknown as { __reasonClassifier?: (ids: readonly string[]) => void }).__reasonClassifier!;
+    const { id } = await 判无效();
+    登记归类器(null);
+    try {
+      expect(() => 请归原因([id])).not.toThrow();
+      expect((await 行(id)).status).toBe("待归纳");
+      await 归原因(null, { 现在: T0, 判官: 答((await 类别名单("判无效"))[0].名) });
+      expect((await 行(id)).status).not.toBe("待归纳");
+    } finally {
+      登记归类器(存);
+    }
   });
 });

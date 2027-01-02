@@ -37,7 +37,7 @@ import { resetDb } from "./reset";
 import { 造本人 } from "./r2-data-helpers";
 import { saveBusiness, DEFAULT_BUSINESS } from "@/lib/business";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { parseFollowUpDraft } from "@/app/(app)/customers/[id]/ai";
+import { parseFollowUpDraft } from "@/actions/follow-draft-actions";
 import { 认页面 } from "@/lib/enterprise/ai-context-page";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -152,14 +152,14 @@ describe("L-051 建议卡确认 / 撤销之后刷新这一页", () => {
     expect(确认.slice(成)).toMatch(/^if \(r\.ok\) \{\n(?: {6}.*\n|\n)*? {6}router\.refresh\(\);\n {6}return true;\n {4}\}\n/);
     const 撤销 = s.slice(s.indexOf("async function undo("), s.indexOf("if (state === \"denied\")"));
     // 撤成那一支走共用的收尾（撤回重开也走它），刷新在收尾里
-    expect(撤销).toMatch(/\n {4}撤完收尾\(r\.另说\); return true;\n {2}\}/);
+    expect(撤销).toMatch(/\n {4}撤完收尾\(r\.另说\); r\.连退\?\.forEach\(报画像退回\); return true;\n {2}\}/);
     expect(撤销).toMatch(/function 撤完收尾\([^\n]*\n(?: {4}.*\n)*? {4}router\.refresh\(\);\n {2}\}/);
   });
 });
 
 describe("L-045 首页「正在被遗忘」先只数我的、再排前几位", () => {
   it("同事名下 10 位分更高的被遗忘客户、我名下 1 位：我的那位在，同事的一位都不混进来", async () => {
-    const { loadWatchlistPage } = await import("@/lib/sentinel-data");
+    const { loadWatchlistPage } = await import("@/lib/biz-core/sentinel-data");
     const { dayjs } = await import("@/lib/utils");
     const 同事 = await prisma.user.create({ data: { email: "co@x", name: "同事", title: "销售", role: "SALES", password: "x" } });
     const 早 = (天: number) => new Date(Date.now() - 天 * 86400000);

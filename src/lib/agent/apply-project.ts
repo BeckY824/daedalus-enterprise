@@ -23,7 +23,6 @@ import { 在潜客培育, 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
 import { 自动推进话of } from "@/lib/project-core/auto-advance-text";
 import { 短沟通话of, 未计入of } from "@/lib/biz-core/tri-state-quota";
-import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
 import { 默认进程类型 } from "@/lib/project-core/process-note-words";
 import { 记成进程提示, 缺联系人of, 进程正文, 卡上附带 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 无效要附件话, 需附件的无效原因 } from "@/lib/biz-core/invalid-attach-texts";
@@ -35,15 +34,27 @@ import { 取撤销现况, 取改过说明 } from "@/lib/project/profile-receipts
 import { 推进状态话, 推进下一步, 项目管不了话, 合一句 } from "@/lib/project-core/profile-undo-hint";
 import { 合同锁列, 合同锁着 } from "@/lib/project/node-back";
 import { 改写合同列 } from "@/lib/project/contracts-db";
-import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
 import { 完成卡点并收尾 } from "@/lib/enterprise/blocker-finish";
 import { 端口, type 同款回款 } from "@/packs/agent-ports";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
-import { deleteCustomers } from "@/app/(app)/customers/actions";
-import { 申请删除 } from "@/app/(app)/delete-requests/actions";
 import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
 import { 删除走法 } from "@/lib/biz-core/permissions-delete";
 import { 权限组织 as 删除组织 } from "@/lib/biz-core/org";
+import { 页面动作 } from "@/lib/biz-core/page-acts";
+
+// 页面动作经开机登记口取（T-1798）
+const 记项目进程Action = 页面动作("记项目进程Action");
+const 改项目画像Action = 页面动作("改项目画像Action");
+const 改项目节点 = 页面动作("改项目节点");
+const 终止项目进程 = 页面动作("终止项目进程");
+const 线索初判Action = 页面动作("线索初判Action");
+const 市场复核Action = 页面动作("市场复核Action");
+const 销售终验Action = 页面动作("销售终验Action");
+const 总管理终判Action = 页面动作("总管理终判Action");
+const 销售认领Action = 页面动作("销售认领Action");
+const 记项目沟通Action = 页面动作("记项目沟通Action");
+const saveContact = 页面动作("saveContact");
+const deleteCustomers = 页面动作("deleteCustomers");
+const 申请删除 = 页面动作("申请删除");
 
 type 我 = { id: string; name: string; role: string };
 /** 项目类卡确认后能撤的两种凭据：新记的回款（删回去）、补画像（把各项改回旧值，旧值在 ai_apply 留痕里，凭据只带号） */

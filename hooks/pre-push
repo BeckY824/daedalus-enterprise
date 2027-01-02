@@ -14,7 +14,7 @@
 #   由 GitHub 跑全套的推送（push-ci.sh 推 hotfix/<列号> 班车，传 PREPUSH_GH_FULL_CI=1 且远端 ent、全是 refs/heads/hotfix/*；CI 只给 hotfix/* 和 full-ci 标签跑全套，int/* 不跳）：本机只跑类型检查 + 静态守门，打印「已跳过，GitHub 跑全套」（12-15）
 #   功能分支的相关用例超过 PREPUSH_RELATED_MAX（默认 150）个时不在本机跑单测，交 CI（11-17）
 #
-#   不管哪一档，功能分支都固定加跑一组不连库、扫全库的静态守门（STATIC_GUARDS，约 4 秒，11-17 复盘第 10 类）：
+#   不管哪一档，功能分支都固定加跑一组不连库、扫全库的静态守门（STATIC_GUARDS，约 2 分钟，11-17 复盘第 10 类）：
 #     它们不 import 业务文件，「相关用例」永远选不中，以前只在 CI 里红。
 #   功能分支还会提示：这次在 src/ 里删掉或改掉的中文文案，e2e 里还在用（hooks/e2e-copy-check.mjs，约 0.5 秒；
 #     本机不跑 E2E，以前要到 CI 才红）。只提示、不拦。

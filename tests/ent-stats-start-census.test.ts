@@ -20,10 +20,9 @@ const 统计入口文件们: RegExp[] = [
   /^src\/app\/\(app\)\/overview\/[^/]+\.tsx?$/,
   /^src\/packs\/(board|channels)\/ui\/(overview\/)?[^/]+\.tsx?$/,
   /^src\/packs\/(board|channels)\/lib\/[^/]+-db\.ts$/,
-  /^src\/lib\/project\/(review-[a-z-]+|eff-talk|home-cards)-db\.ts$/,
-  /^src\/lib\/project\/(eff-talk-db|board-todos-db|blocker)\.ts$/,
-  /^src\/lib\/enterprise\/channel-[a-z-]+-db\.ts$/,
-  /^src\/lib\/report-run\.ts$/,
+  /^src\/lib\/enterprise\/home-cards-db\.ts$/,
+  /^src\/lib\/(biz-core|project-core)\/blocker\.ts$/,
+  /^src\/lib\/agent\/report-run\.ts$/,
   /^src\/packs\/coach\/lib\/coach-topic-db\.ts$/,
   /^src\/lib\/agent\/tools\.ts$/,
   /^src\/lib\/biz-core\/coach-scope-stats\.ts$/,
@@ -47,6 +46,7 @@ const 全部入口 = 走(join(根, "src"))
 describe("起算日全站统计入口守卫", () => {
   it("守卫自己没失效：统计入口至少扫到一批", () => {
     expect(全部入口.length).toBeGreaterThan(8);
+    expect(统计入口文件们.filter((r) => !全部入口.some((p) => r.test(p))).map(String), "这几条位置一份文件也对不上：搬走了要跟着改").toEqual([]);
   });
 
   it.each(全部入口.filter((p) => 数数.test(readFileSync(join(根, p), "utf8"))))("%s：接了统一取条件函数，或写了不截的理由", (p) => {

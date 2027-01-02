@@ -6,6 +6,7 @@ import { 正在切换视图 } from "@/lib/biz-core/view-as";
 import { 视图外部话 } from "@/lib/biz-core/view-as-words";
 import { 权限组织 } from "@/lib/biz-core/org";
 import type { 谁 } from "@/lib/biz-core/permissions";
+import { 包停了 } from "@/lib/packs-off";
 import { getCurrentUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
 import { 凭证开着 } from "@/lib/project-core/proof-switch";
@@ -26,7 +27,7 @@ export const runtime = "nodejs";
  * 开关 = 「到账截图识别」（还要财务板块开着；原图要能存成凭证，所以凭证也要开着），关着当没有这个接口；谁能用 = 能记这一单回款且能传回款凭证。
  */
 const 记一次 = 建限次(30);
-const 开着 = () => 到账截图开着() && 凭证开着();
+const 开着 = () => !包停了("财务") && 到账截图开着() && 凭证开着();
 
 async function 认人() {
   const 我 = await getCurrentUser();

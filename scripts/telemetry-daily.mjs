@@ -9,7 +9,7 @@
  * 目录不给：CRM_TELEMETRY_DIR，再没有按 DATABASE_URL 找库文件旁边的 telemetry/（同 lib/telemetry/store.ts）。
  * 只读，不改文件；只用 node 自带模块，服务器上直接跑（scp 这一个文件过去，跑完删掉）。
  * 退出码：0 正常（没有记录也是 0，会写「没有记录」）；2 用法错 / 目录读不了。
- * 文件里本来就没有用户名、id、客户数据（字段规矩见 lib/telemetry/fields.ts），摘要可以直接贴进交接。
+ * 文件里本来就没有用户名、id、客户数据（字段规矩见 lib/telemetry-fields.ts），摘要可以直接贴进交接。
  */
 import fs from "node:fs";
 import path from "node:path";

@@ -15,13 +15,13 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 入口走v1key } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { AI建档查重 } from "@/lib/enterprise/ai-lead-dedupe";
 
 const 号码 = "13800138000";

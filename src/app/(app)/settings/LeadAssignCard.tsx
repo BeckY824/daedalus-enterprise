@@ -11,7 +11,7 @@ import { 连着才刷新 } from "@/lib/refresh-online";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, InputNumber, Segmented, Switch, Tag } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收暂停动作, type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
+import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收暂停动作, type 分配情况, type 回收上限块, type 回收暂停成员 } from "@/actions/lead-assign-actions";
 // lead-assign 那边连着库，这里只拿类型
 import type { 参与状态 } from "@/lib/biz-core/lead-assign";
 import type { 回收次数 } from "@/lib/enterprise/recycle-cap";

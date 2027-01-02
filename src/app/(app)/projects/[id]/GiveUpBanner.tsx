@@ -16,10 +16,11 @@ import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Alert, Button, Modal, Result } from "antd";
 import { useShellNavGo } from "@/lib/nav-pending";
-import { 次数话, 豁免成了话, 放弃参数, 不在手上话, 去放弃参数, 放弃落地of, 落地对得上, type 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
-import { 放弃说明Action } from "./giveup-actions";
+import { 次数话, 豁免成了话, 不在手上话, 放弃落地of, 落地对得上, type 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
+import { 放弃参数, 去放弃参数 } from "@/lib/biz-core/giveup-link";
+import { 放弃说明Action } from "@/actions/giveup-actions";
 import { 数据失效事件 } from "@/lib/page-fresh";
-import GiveUpDialog from "./GiveUpDialog";
+import GiveUpDialog from "@/components/project/GiveUpDialog";
 
 /** 页面现拿的答复：页面是旧的、其实能放弃了 */
 const 刷新再点话 = "这条线索现在可以豁免：刷新页面后点「豁免」";

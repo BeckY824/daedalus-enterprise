@@ -9,6 +9,7 @@
  * 比的是写入时间（createdAt）：补录的旧日期不改变「是不是刚刚又粘了一遍」。放行能存，不拦
  */
 import { 分段查 } from "@/lib/sql-chunk";
+import { 登记记重复标记 } from "@/lib/biz-core/follow-dup-enroll";
 import type { Prisma } from "@/generated/prisma";
 import { 不算沟通的类型, 是重复上一条, 无效沟通原因of, 首条状态of, type 沟通附件, type 判定词表, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { prisma } from "@/lib/prisma";
@@ -220,3 +221,5 @@ export async function 未计入原因们(ids: readonly string[]): Promise<Map<st
   for (const r of 行们) 出.set(r.followUpId, r.reason as 无效沟通原因);
   return 出;
 }
+
+登记记重复标记(记重复标记);

@@ -16,7 +16,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
+import { 标无效客户, 恢复有效客户 } from "@/actions/pool-mark-actions";
 
 const 以我 = <T,>(fn: () => Promise<T>): Promise<T> => 以谁的身份(mocks.user.id, fn);
 const 记录 = (customerId: string) => prisma.entPoolInvalidLog.findMany({ where: { customerId }, orderBy: { at: "asc" } });

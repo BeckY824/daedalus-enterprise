@@ -24,9 +24,9 @@ const 池动作 = `
   export const 领取=async(ids)=>{记('领取',ids);return window.__领取?.(ids)??{ok:true,updated:ids.length,unchanged:0,没权限:0}};`;
 const plugin: Plugin = { name: "dupe-list", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/(^|\/)merge-actions$/, 补全动作桩("src/app/(app)/customers/merge-actions.ts", 动作));
+  stub(/(^|\/)merge-actions$/, 补全动作桩("src/actions/merge-actions.ts", 动作));
   stub(/(^|\/)dupe-actions$/, 补全动作桩("src/app/(app)/customers/dupe-actions.ts", 标动作));
-  stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", 池动作));
+  stub(/pool-claim-actions$|dedupe-claim-actions$|(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", 池动作));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){(window.__调??=[]).push(['刷新'])},push(u){window.__去=u},replace(){},prefetch(){}});export const usePathname=()=>'/customers/dupes';");
   stub(/^next\/link$/, "import React from 'react';export default function Link({href,onClick,prefetch,unstable_dynamicOnHover,children,...p}){return React.createElement('a',{...p,href,onClick:e=>{onClick?.(e);if(!e.defaultPrevented){e.preventDefault();window.__去=href}}},children)}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -34,7 +34,7 @@ const plugin: Plugin = { name: "dupe-list", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import DupesView from '@/app/(app)/customers/dupes/DupesView';import {MergePairDialog} from '@/app/(app)/customers/[id]/MergeHost';
+    import DupesView from '@/app/(app)/customers/dupes/DupesView';import {MergePairDialog} from '@/components/customer/MergeHost';
     import {切换视图Provider} from '@/components/ViewAsContext';
     window.__渲清单=(p)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><切换视图Provider value={!!p.切换}><DupesView 清单={p.清单} 已标={p.已标??null} 只读原因={p.只读原因??null} 栏={p.栏??"普通"}/></切换视图Provider></App></ConfigProvider>);
     window.__渲合并框=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><MergePairDialog 留下={{id:'a',name:'同名测试客户'}} 并掉={{id:'b',name:'同名测试客户',编号:'NO.00012',负责人:'QA'}} 关={()=>{window.__关=true}}/></App></ConfigProvider>);
@@ -68,7 +68,7 @@ async function open(width: number, 渲: "清单" | "合并框", 参: Record<stri
   await page.route("http://dupe.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://dupe.test");
   await page.addStyleTag({ content: 读全局样式() });
-  for (const f of ["src/app/(app)/customers/merge.css", "src/app/(app)/customers/dupes/dupes.css"]) await page.addStyleTag({ path: path.resolve(f) });
+  for (const f of ["src/components/customer/merge.css", "src/app/(app)/customers/dupes/dupes.css"]) await page.addStyleTag({ path: path.resolve(f) });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => Object.assign(window, x), { __预览: 预览 });
   await page.evaluate(([k, p]) => (window as unknown as Record<string, (p: unknown) => void>)[k as string](p), [渲 === "清单" ? "__渲清单" : "__渲合并框", { 清单, ...参 }] as const);

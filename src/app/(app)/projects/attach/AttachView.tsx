@@ -10,7 +10,7 @@ import PageBack from "@/components/PageBack";
 import { fmtDateTime } from "@/lib/utils";
 import type { 我的挂靠 } from "@/lib/enterprise/attach-approval";
 import type { 客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
-import { 卡内容 } from "../[id]/CustomerReadonlyCard";
+import { 卡内容 } from "@/components/project/CustomerReadonlyCard";
 import type { 待补建栏 } from "@/lib/enterprise/repeat-unbuilt";
 import { 打开挂靠只读卡 } from "./actions";
 import type { 重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";

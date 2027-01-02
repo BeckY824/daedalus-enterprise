@@ -8,7 +8,7 @@ import { 发布卡点, 读卡点默认 } from "@/lib/biz-core/blocker";
 import { 沟通卡点 } from "@/lib/project-core/blocker-rules";
 import { 卡点发布通知 } from "./notice-sources";
 import { type 记下的卡 } from "@/lib/biz-core/ai-card-once";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 
 export const 记过删了话 = "这条记过，后来删了";
 export const 记过改了话 = "这条记过，后来改动了";

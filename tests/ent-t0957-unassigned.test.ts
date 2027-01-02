@@ -14,7 +14,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 只看某人键, 回收站副手键 } from "@/lib/project-core/org-core";
 import { 只看某人话 } from "@/lib/biz-core/permissions";
-import { deleteUnassignedContact, restoreContact, saveUnassignedContact, undoDetachContact } from "@/app/(app)/customers/[id]/actions";
+import { deleteUnassignedContact, restoreContact, saveUnassignedContact, undoDetachContact } from "@/actions/customer-detail-actions";
 
 let 看: string, 目标: string, 我客: string, 他客: string;
 const 重算 = () => { invalidateSettingsCache(); 忘掉企业版范围(); };

@@ -1,5 +1,5 @@
 /**
- * 盯盘名单：别的（逾期计划；订单节点 10-28、停滞商机 11-11 先后去掉）判好的清单和沉睡的前几名归并（lib/sentinel-data.ts 的 合并，2026-10-25），
+ * 盯盘名单：别的（逾期计划；订单节点 10-28、停滞商机 11-11 先后去掉）判好的清单和沉睡的前几名归并（lib/biz-core/sentinel-data.ts 的 合并，2026-10-25），
  * 必须和 buildWatchlist 把全部原料一起判、再切前 n 条一模一样。
  *
  *   - 纯函数随机对拍：同一客户多条计划 + 沉睡，客户 id 有大写、连字符、下划线；沉睡给全量和只给前 n 名两种；n 从 1 到全部
@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { dayjs } from "@/lib/utils";
 import { buildWatchlist, STATUS_WEIGHT, type SentinelInput, type WatchItem } from "@/lib/sentinel";
-import { loadWatchlistPage, _内部 } from "@/lib/sentinel-data";
+import { loadWatchlistPage, _内部 } from "@/lib/biz-core/sentinel-data";
 import { 逾期条件 } from "@/lib/overdue";
 import { scheduleValue } from "@/lib/schedule-date";
 import { getBusiness } from "@/lib/business";

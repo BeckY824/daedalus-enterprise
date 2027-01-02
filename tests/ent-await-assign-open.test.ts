@@ -20,10 +20,11 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 数待分配, 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索 } from "@/actions/lead-assign-actions";
 import { 能看项目, 能编辑项目, 能转让项目, 能删除 } from "@/lib/biz-core/permissions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
@@ -42,7 +43,7 @@ async function 线索(name: string, 建的人: 人, bizLine: string, 另: { sche
 const 当 = <T>(谁: 人, fn: () => Promise<T>) => { mocks.user = 谁; return 以谁的身份(谁.id, fn); };
 const 看得到 = async (谁: 人, id: string) => !!(await 当(谁, () => prisma.project.findUnique({ where: { id }, select: { id: true } })));
 const 首页 = async (谁: 人) => (await 当(谁, () => 数待分配(谁)))?.条数 ?? 0;
-const 列表 = async (谁: 人) => (await 当(谁, () => 读项目列表(谁, { f: 待分配筛, pageSize: "100" }, "线索"))).行.map((r) => r.name).sort();
+const 列表 = async (谁: 人) => (await 当(谁, () => 读项目列表(谁, { f: 待分配筛, pageSize: "100" }, 公海超时收回, "线索"))).行.map((r) => r.name).sort();
 const 权限项目 = async (id: string) => prisma.project.findUniqueOrThrow({ where: { id }, select: { ownerId: true, creatorId: true, pooledAt: true, bizLine: true, phase: true, result: true, awaitAssignAt: true, scheduledAssignAt: true, deletedAt: true } });
 
 beforeEach(async () => {

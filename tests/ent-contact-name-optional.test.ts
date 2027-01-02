@@ -13,8 +13,8 @@ vi.mock("@/lib/auth", () => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveCustomer } from "@/app/(app)/customers/actions";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
+import { saveCustomer } from "@/actions/customer-actions";
+import { saveContact } from "@/actions/customer-detail-actions";
 import { 联系人姓名问题, 姓名号码至少一项 } from "@/lib/biz-core/customer-v2";
 
 beforeEach(async () => {

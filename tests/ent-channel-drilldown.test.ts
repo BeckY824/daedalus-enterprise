@@ -22,6 +22,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 名单链接, 名单差话, 名单键们, 不点开键, type 名单键 } from "@/packs/channels/lib/channel-stats";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 销售: 人, 销售乙: 人;
@@ -35,7 +36,7 @@ const 统计of = (谁: 人) =>
 const 点进去 = async (谁: 人, channelId: string, 键: 名单键) => {
   mocks.user = { ...mocks.user, id: 谁.id, role: 谁.role };
   const sp = Object.fromEntries(new URL(名单链接(channelId, 键), "http://x").searchParams);
-  const d = await 以谁的身份(谁.id, () => 读项目列表(谁, sp));
+  const d = await 以谁的身份(谁.id, () => 读项目列表(谁, sp, 公海超时收回));
   return Object.assign([...d.行], { 总数: d.总数 });
 };
 
@@ -146,7 +147,7 @@ describe("渠道数字 = 点进去的项目列表条数", () => {
 describe("项目列表按创建时间筛（北京日）", () => {
   const 名们 = async (谁: 人, sp: Record<string, string>) => {
     mocks.user = { ...mocks.user, id: 谁.id, role: 谁.role };
-    return (await 以谁的身份(谁.id, () => 读项目列表(谁, sp))).行.map((r) => r.name).sort();
+    return (await 以谁的身份(谁.id, () => 读项目列表(谁, sp, 公海超时收回))).行.map((r) => r.name).sort();
   };
   beforeEach(async () => {
     // 北京 03-01 00:00 = UTC 02-28 16:00；北京 06-30 23:59:59 = UTC 06-30 15:59:59
@@ -166,7 +167,7 @@ describe("项目列表按创建时间筛（北京日）", () => {
     expect(await 名们(老板, { channelId: 子渠道, createdTo: "2026-02-28" })).toEqual(["一线索"]);
     // 写错的当没筛，filters 回空
     expect(await 名们(老板, { channelId: 子渠道, createdFrom: "乱写" })).toHaveLength(5);
-    expect((await 读项目列表(老板, { createdFrom: "乱写", createdTo: "2026-06-30" })).filters).toMatchObject({ createdFrom: "", createdTo: "2026-06-30" });
+    expect((await 读项目列表(老板, { createdFrom: "乱写", createdTo: "2000-06-30" }, 公海超时收回)).filters).toMatchObject({ createdFrom: "", createdTo: "2000-06-30" });
   });
 
   it("创建时间、渠道、负责人一起筛也不绕过可见范围：销售甲看不到销售乙的", async () => {
@@ -176,7 +177,7 @@ describe("项目列表按创建时间筛（北京日）", () => {
   });
 
   it("行上带创建时间（列表可选列）", async () => {
-    const 行 = (await 读项目列表(老板, { channelId: 子渠道 })).行;
+    const 行 = (await 读项目列表(老板, { channelId: 子渠道 }, 公海超时收回)).行;
     expect(行.find((r) => r.name === "一流失")?.createdAt).toBe("2026-02-28T16:00:00.000Z");
   });
 });
@@ -184,13 +185,13 @@ describe("项目列表按创建时间筛（北京日）", () => {
 describe("项目列表「手机号」筛选", () => {
   const 名们 = async (谁: 人, sp: Record<string, string>) => {
     mocks.user = { ...mocks.user, id: 谁.id, role: 谁.role };
-    return (await 以谁的身份(谁.id, () => 读项目列表(谁, sp))).行.map((r) => r.name).sort();
+    return (await 以谁的身份(谁.id, () => 读项目列表(谁, sp, 公海超时收回))).行.map((r) => r.name).sort();
   };
   it("按客户号码（后几位、带 +86）筛项目；客户看不到的不列、不放宽范围", async () => {
     expect(await 名们(老板, { phone: "340002" })).toEqual(["二改道", "二线索"]);
     expect(await 名们(老板, { phone: "+86 139 1234 0003", channelId: 只主 })).toEqual(["三丢单", "三线索"]);
     expect(await 名们(销售, { phone: "340002" })).toEqual([]);
-    expect((await 读项目列表(老板, { phone: "abc" })).行).toEqual([]);
-    expect((await 读项目列表(老板, { phone: "5678" })).filters.phone).toBe("5678");
+    expect((await 读项目列表(老板, { phone: "abc" }, 公海超时收回)).行).toEqual([]);
+    expect((await 读项目列表(老板, { phone: "5678" }, 公海超时收回)).filters.phone).toBe("5678");
   });
 });

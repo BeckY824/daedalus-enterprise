@@ -45,7 +45,7 @@ type Tx = Prisma.TransactionClient;
 
 /**
  * 导入时没负责人、进公海记的理由（11-02，客户公海和项目公海同一句）。带上「回收原因：」前缀，统一公海的入池原因那一格才显示后半句
- * （lib/enterprise/unified-pool.ts 拆退回原因）；出公海、撤回放行也认这一句，别的原因进公海的不碰
+ * （lib/biz-core/release-reason.ts 拆退回原因）；出公海、撤回放行也认这一句，别的原因进公海的不碰
  */
 export const 无主入池理由 = `${回收原因前缀}导入时没有负责人`;
 
@@ -161,7 +161,7 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
   // 导入标记（E-577）：写进来的项目只记 importedAt；importTodo（历史待补 / 待认领）只在一次性回填里定，新导入 / 同步的一律留空
   const p = await tx.project.create({
     data: {
-      importedAt: new Date(),
+      importedAt: new Date(现在),
       name: String(v.name),
       customerId: String(v.customerId),
       ownerId,

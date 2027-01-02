@@ -37,9 +37,10 @@ import { 能往项目记沟通 } from "@/lib/biz-core/follow-needs-project";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 申请入组, 待我批的申请, 批入组申请, 加组员, 能申请入组 } from "@/lib/project/db";
 import { 入组申请有效天 } from "@/lib/project-core/db";
-import { 申请入项目组, 批项目入组申请, 加项目组员 } from "@/app/(app)/projects/actions";
+import { 申请入项目组, 批项目入组申请, 加项目组员 } from "@/actions/project-member-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 等通知推完 } from "@/lib/enterprise/notify";
+import { notify } from "@/lib/enterprise/notify";
 
 const 叠 = "ap_stack"; // project_ops + coach
 const 纯教 = "ap_coach"; // coach
@@ -211,7 +212,7 @@ describe("教练申请入组", () => {
   it("负责人直接拉申请的人 = 批准", async () => {
     await 申请(纯教, 别人的项目.id).catch(() => null);
     if (!(await 行(别人的项目.id, 纯教))) expect(await 申请(纯教, 别人的项目.id)).toMatchObject({ ok: true });
-    expect(await 作为(他, () => 加组员(我(他), 别人的项目.id, 纯教))).toMatchObject({ ok: true });
+    expect(await 作为(他, () => 加组员(我(他), 别人的项目.id, 纯教, undefined, notify))).toMatchObject({ ok: true });
     expect((await 行(别人的项目.id, 纯教))?.inviteStatus).toBe("JOINED");
   });
 });
@@ -246,11 +247,11 @@ describe("拉申请人的口径（审查 1、2）", () => {
   it("系统管理员拉申请人不算批准：变邀请、要本人同意；只有项目负责人拉才算批准", async () => {
     const p = await 项("管理员拉", 他);
     expect(await 作为(纯教, () => 申请入组(我(纯教), p.id))).toMatchObject({ ok: true });
-    expect(await 作为(老板, () => 加组员(我(老板), p.id, 纯教))).toMatchObject({ ok: true });
+    expect(await 作为(老板, () => 加组员(我(老板), p.id, 纯教, undefined, notify))).toMatchObject({ ok: true });
     expect((await 行(p.id, 纯教))?.inviteStatus).toBe("INVITED");
     await raw.projectMember.delete({ where: { projectId_userId: { projectId: p.id, userId: 纯教 } } });
     expect(await 作为(纯教, () => 申请入组(我(纯教), p.id))).toMatchObject({ ok: true });
-    expect(await 作为(他, () => 加组员(我(他), p.id, 纯教))).toMatchObject({ ok: true, 批申请于: expect.any(Number) });
+    expect(await 作为(他, () => 加组员(我(他), p.id, 纯教, undefined, notify))).toMatchObject({ ok: true, 批申请于: expect.any(Number) });
     expect((await 行(p.id, 纯教))?.inviteStatus).toBe("JOINED");
   });
 
@@ -304,12 +305,12 @@ describe("负责人直接拉申请人时再核教练身份（增量审建议）"
     expect(await 作为(纯教, () => 申请入组(我(纯教), p.id))).toMatchObject({ ok: true });
     await raw.entMember.update({ where: { userId: 纯教 }, data: { bizRole: "sales" } });
     忘掉企业版范围();
-    expect(await 作为(他, () => 加组员(我(他), p.id, 纯教))).toMatchObject({ ok: false, error: expect.stringContaining("不是销售教练") });
+    expect(await 作为(他, () => 加组员(我(他), p.id, 纯教, undefined, notify))).toMatchObject({ ok: false, error: expect.stringContaining("不是销售教练") });
     expect(await 行(p.id, 纯教)).toBeNull();
     await raw.entMember.update({ where: { userId: 纯教 }, data: { bizRole: "coach" } });
     忘掉企业版范围();
     expect(await 作为(纯教, () => 申请入组(我(纯教), p.id))).toMatchObject({ ok: true });
-    expect(await 作为(他, () => 加组员(我(他), p.id, 纯教))).toMatchObject({ ok: true, 批申请于: expect.any(Number) });
+    expect(await 作为(他, () => 加组员(我(他), p.id, 纯教, undefined, notify))).toMatchObject({ ok: true, 批申请于: expect.any(Number) });
     expect((await 行(p.id, 纯教))?.inviteStatus).toBe("JOINED");
   });
 });

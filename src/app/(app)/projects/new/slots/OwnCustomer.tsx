@@ -9,7 +9,7 @@ import { 传沟通附件 } from "@/components/FollowAttachments";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { dayjs } from "@/lib/utils";
 import { 企业级别说明, type 企业客户级别 } from "@/lib/biz-core/customer-v2";
-import type { 新项目分配数据 } from "../../../customers/[id]/project-actions";
+import type { 新项目分配数据 } from "@/actions/customer-project-actions";
 import type { 表单态, 槽句柄, 提交结果 } from "../new-form-state";
 
 export default function OwnCustomer({ ref, 态, 客户id, 资料, 项目id, set选的, 只记现有, set只记现有, 建项目, 内容, 附件们, 记沟通, set交中, 记好了, 办了 }: {

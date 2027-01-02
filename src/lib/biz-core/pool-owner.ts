@@ -12,7 +12,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 公海规则, 进公海关待办尾 } from "@/lib/project-core/pool-rules";
 import { 看全部, 主题写 } from "@/lib/team-scope";
 import { 搬归属 } from "@/lib/packs-paused";
-import { 为空或不是我 } from "@/lib/biz-core/pool-prev-owner-where";
+import { 为空或不是我 } from "@/lib/pool-prev-owner-where";
 import { 冷却起点, 还在冷却 } from "@/lib/biz-core/pool-cooldown";
 import { 自动删头, 自动删话, 没发出条件 } from "@/lib/biz-core/rec-words";
 import { 权限组织 } from "@/lib/biz-core/org";

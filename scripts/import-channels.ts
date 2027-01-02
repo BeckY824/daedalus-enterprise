@@ -14,6 +14,7 @@
  *
  * 直接连 DATABASE_URL 指的那个库（企业版私有部署就一个库），不走请求上下文。
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import fs from "node:fs";
 import path from "node:path";
 import { PrismaClient } from "@/generated/prisma";

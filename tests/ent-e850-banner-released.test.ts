@@ -15,14 +15,14 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
-import { 查号码, 向导查号码 } from "@/app/(app)/customers/number-actions";
+import { 查号码, 向导查号码 } from "@/actions/number-actions";
 
 /** 固定注入时钟：全文件的「今天」「批准时刻」都从这个钟推，不依赖真实今天 */
 const 固定钟 = new Date(2_000_000_000_000);

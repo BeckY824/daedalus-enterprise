@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 不能当负责人 } from "@/lib/owners";
+import { 不能当负责人 } from "@/lib/enterprise/owners";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/biz-core/cn-workday";
 import { 过了早间提醒时刻 } from "@/lib/biz-core/morning-notice-time";

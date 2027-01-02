@@ -6,7 +6,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
 import { renderToStaticMarkup } from "react-dom/server";
-import SameNumberBanner from "@/app/(app)/projects/[id]/SameNumberBanner";
+import SameNumberBanner from "@/components/project/SameNumberBanner";
 import { resetDb } from "./reset";
 import { 同号首行打码, 同号首行换回 } from "@/lib/project-core/same-number-mark";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
@@ -16,13 +16,13 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { getBusiness } from "@/lib/business";
 import { TOOL_MAP } from "@/lib/agent/tools";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
-import { loadFollowHistory, loadCustomerFeed } from "@/app/(app)/customers/[id]/follow-history-actions";
+import { loadFollowHistory, loadCustomerFeed } from "@/actions/follow-history-actions";
 
 const 号 = "13900008000";
 const 码 = "139****8000";

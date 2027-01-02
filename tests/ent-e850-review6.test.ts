@@ -16,12 +16,12 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
-import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
+import { 确认重复咨询 } from "@/actions/number-actions";
 import { 客户名查重, 号码撞上 } from "@/lib/enterprise/dupe-ledger";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 查重提示 } from "@/lib/biz-core/contact-format";
+import { 查重提示 } from "@/lib/contact-format";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
 
 const 号码 = "13800138000";

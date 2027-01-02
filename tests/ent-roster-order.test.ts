@@ -13,6 +13,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 字典of } from "@/lib/project-core/stage-dict";
 
 const 总 = 12;
@@ -26,7 +27,7 @@ const 名 = (i: number) => `项目${String(i).padStart(2, "0")}`;
 /** 建得越晚越靠前；00 和 01 同一时刻建的，按编号倒着排 */
 const 应序 = Array.from({ length: 总 }, (_, i) => 名(总 - 1 - i));
 const 名单 = async () => (await 以谁的身份(mocks.user.id, () => 读名单项目(mocks.user, 字典of(true)))).rows.map((r) => r.name);
-const 列表 = async () => (await 以谁的身份(mocks.user.id, () => 读项目列表(mocks.user, { pageSize: "100" }))).行.map((r) => r.name);
+const 列表 = async () => (await 以谁的身份(mocks.user.id, () => 读项目列表(mocks.user, { pageSize: "100" }, 公海超时收回))).行.map((r) => r.name);
 const 改 = (name: string, data: object) => prisma.project.updateMany({ where: { name }, data: { ...data, updatedAt: new Date((改钟 += 1000)) } });
 
 beforeAll(async () => {

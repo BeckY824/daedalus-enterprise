@@ -49,13 +49,25 @@ const 地址 = async (page: Page) => {
 const 点 = (page: Page, 名: string) => page.getByRole("button", { name: 名, exact: true }).click();
 
 /** 表格顶边、「列」钮顶边、筛选组高、页面横滚、存为常用看不看得见 */
-const 量 = (page: Page) => page.evaluate(() => {
+const 量一次 = (page: Page) => page.evaluate(() => {
   const 上 = (s: string) => { const e = [...document.querySelectorAll(s)].find((x) => (x as HTMLElement).getClientRects().length); return e ? Math.round(e.getBoundingClientRect().top * 10) / 10 : null; };
   const 条 = document.querySelector(".list-bar")!, 列 = [...条.querySelectorAll("button")].filter((x) => x.getClientRects().length).find((x) => /^(列|列设置|显示列)/.test(x.textContent!.trim() || x.getAttribute("aria-label") || ""));
   const 存 = document.querySelector(".qc-save");
   return { 表: 上(".ant-table-wrapper, .dl-cards, [class*='-card-list']"), 条高: Math.round(条.getBoundingClientRect().height), 列距: 列 ? Math.round(列.getBoundingClientRect().top - 条.getBoundingClientRect().top) : null,
     横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth, 存见: !!存 && getComputedStyle(存).visibility === "visible", 存宽: 存 ? Math.round(存.getBoundingClientRect().width) : 0 };
 });
+/** 筛选行按实测宽度收放，机器慢时一加载就量会量到收放前的样子：隔 150 毫秒量一次，连着三次一样才算数 */
+const 量 = async (page: Page) => {
+  let 上次 = await 量一次(page), 同 = 0;
+  for (let i = 0; i < 40 && 同 < 2; i++) {
+    await page.waitForTimeout(150);
+    const 这次 = await 量一次(page);
+    同 = JSON.stringify(这次) === JSON.stringify(上次) ? 同 + 1 : 0;
+    上次 = 这次;
+  }
+  if (同 < 2) throw new Error("量了 40 次版面还没停下来");
+  return 上次;
+};
 
 /** 手机客户页：只看星标 / 重置 / 常用筛选在「筛选」面板里（UI-1226 丑四），电脑上就在筛选行里 */
 const 开面板 = async (page: Page) => {

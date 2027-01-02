@@ -28,8 +28,8 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,Select} from 'antd';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import CustomerForm from '@/app/(app)/customers/CustomerForm';import FollowUpForm from '@/app/(app)/customers/[id]/FollowUpForm';
-    import PlanForm from '@/app/(app)/customers/[id]/PlanForm';import ContactForm from '@/app/(app)/customers/[id]/ContactForm';
-    import TaskForm from '@/app/(app)/customers/[id]/TaskForm';
+    import PlanForm from '@/components/customer/PlanForm';import ContactForm from '@/app/(app)/customers/[id]/ContactForm';
+    import TaskForm from '@/components/customer/TaskForm';
     const 空=()=>{};
     const 框={
       客户:(p)=><CustomerForm {...p} editing={null} users={[]} channels={[]}/>,

@@ -22,11 +22,11 @@ const plugin: Plugin = {
     stub(
       /(^|\/)repeat-inquiry-actions$/,
       补全动作桩(
-        "src/app/(app)/customers/repeat-inquiry-actions.ts",
+        "src/actions/repeat-inquiry-actions.ts",
         `export const 出口C框数据=async()=>window.__框;export const 出口C建线索=async()=>({ok:true,提示:'ok',负责人:'乙'});`,
       ),
     );
-    stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts"));
+    stub(/pool-claim-actions$|dedupe-claim-actions$|(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts"));
     stub(
       /follow-method-actions$/,
       补全动作桩(
@@ -50,7 +50,7 @@ beforeAll(async () => {
           import zhCN from 'antd/locale/zh_CN';
           import { BusinessProvider } from '@/lib/business-client';
           import { DEFAULT_BUSINESS } from '@/lib/business-config';
-          import RepeatInquiryKey from '@/app/(app)/customers/RepeatInquiryKey';
+          import RepeatInquiryKey from '@/components/customer/RepeatInquiryKey';
           let root;
           window.__render = (p) => (root ??= createRoot(document.getElementById('root'))).render(
             <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>

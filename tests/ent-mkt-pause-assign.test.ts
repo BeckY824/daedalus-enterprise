@@ -18,7 +18,7 @@ vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { setSetting, getSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 设自动分配参与, 本月分配情况, 分配候选人, 设不设配额, 设线部门, 设配额 } from "@/app/(app)/leads/assign-actions";
+import { 设自动分配参与, 本月分配情况, 分配候选人, 设不设配额, 设线部门, 设配额 } from "@/actions/lead-assign-actions";
 import { 设规则, 建部门 } from "@/app/(app)/settings/org-actions";
 import { 自动分配不参与key, 起算时刻key, 参与改动挡, 参与可选, 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 只看某人键 } from "@/lib/project-core/org-core";

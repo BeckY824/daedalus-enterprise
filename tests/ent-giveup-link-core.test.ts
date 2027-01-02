@@ -8,9 +8,11 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  有放弃参数, 带放弃参数, 去放弃参数, 通知链接带放弃, 放弃落地of, 落地对得上, 项目不给放弃, 不给放弃话, 不在手上话, 本月用过话,
-  放弃链接项目, 剩多久, 放弃时限话, 放弃后要离开,
+  通知链接带放弃, 放弃落地of, 落地对得上, 项目不给放弃, 不给放弃话, 不在手上话, 本月用过话, 放弃链接项目, 剩多久, 放弃时限话, 放弃后要离开,
 } from "@/lib/enterprise/lead-giveup-core";
+import {
+  有放弃参数, 带放弃参数, 去放弃参数,
+} from "@/lib/biz-core/giveup-link";
 import { 消息体, 放弃链接字 } from "@/packs/feishu/lib/feishu-push";
 
 describe("链接参数", () => {

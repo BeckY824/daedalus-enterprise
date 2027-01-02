@@ -26,7 +26,7 @@ import { resetDb } from "./reset";
 import { 哈希密码 } from "@/lib/password";
 import { login } from "@/app/login/actions";
 import { createSession, getSessionUser, SECRET } from "@/lib/auth";
-import { changeMyPassword } from "@/app/(app)/settings/actions";
+import { changeMyPassword } from "@/actions/member-admin-actions";
 import { 密码登录拒绝话 } from "@/lib/enterprise/password-login";
 
 afterAll(() => prisma.$disconnect());

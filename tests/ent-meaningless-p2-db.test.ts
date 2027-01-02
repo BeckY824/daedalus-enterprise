@@ -51,7 +51,7 @@ import { 重算无效标记, 记无效标记, 记重复标记, 未计入原因�
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay, businessValueOf } from "@/lib/business-clock";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 
 /*
   保存动作用真实的现在（写入时间是数据库引擎记的，假不了 Date），所以按今天往回数：系统起算日设成 起算前 天前，

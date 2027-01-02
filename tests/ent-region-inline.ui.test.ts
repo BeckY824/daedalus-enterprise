@@ -14,7 +14,7 @@ let browser: Browser, 包: string;
 const 桩: Plugin = { name: "region", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新??0)+1}});");
-  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const patchCustomerRegion=(id,v)=>new Promise((ok)=>{window.__交=v;window.__放=ok;});"));
+  stub(/customer-check-actions$|customer-actions$|^\.\.\/actions$/, 补全动作桩("src/actions/customer-actions.ts", "export const patchCustomerRegion=(id,v)=>new Promise((ok)=>{window.__交=v;window.__放=ok;});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

@@ -22,8 +22,8 @@ import { 电话筛选失效 } from "@/lib/enterprise/stale-phone-filter";
 import { 规整币种 } from "@/lib/currency";
 import { 金额能排 } from "@/lib/flows/amount-sort-gate";
 import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
-import { 客户筛选条件, 客户排序, 金额排序ids, 转入排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
-import { 星前分页, 星靠前, 缺时间要排前, 缺时间靠前ids } from "@/lib/customer-star-list";
+import { 客户筛选条件, 客户排序, 金额排序ids, 转入排序ids, 在看子集, 关键词分页, type 客户条件 } from "@/lib/enterprise/customer-list-query";
+import { 星前分页, 星靠前, 缺时间要排前, 缺时间靠前ids } from "@/lib/enterprise/customer-star-list";
 import { 待跟排序ids } from "@/lib/enterprise/customer-due-list";
 
 export type 相邻一位 = { id: string; page: number };

@@ -16,7 +16,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import {
   detachContact, undoDetachContact, saveUnassignedContact, deleteContact, restoreContact, deleteUnassignedContact,
-} from "@/app/(app)/customers/[id]/actions";
+} from "@/actions/customer-detail-actions";
 import ContactsPage from "@/app/(app)/contacts/page";
 
 let A: string, B: string, C: string, 王: string, 项1: string, 项2: string, 别项: string;
@@ -171,7 +171,7 @@ describe("T-1358 移出再挂回", () => {
   });
 
   it("移出的人名下的名片、相册不当孤儿清掉", async () => {
-    const { 清孤儿 } = await import("@/lib/attachments");
+    const { 清孤儿 } = await import("@/lib/biz-core/attachments");
     const { mkdtempSync, rmSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const 目录 = mkdtempSync(`${tmpdir()}/t1358-`);

@@ -12,13 +12,15 @@ import path from "node:path";
 const 根 = path.resolve(__dirname, "..");
 const 白名单 = new Set<string>([
   "src/app/(app)/@pane/roster-data.ts",
-  "src/app/(app)/customers/[id]/actions.ts",
+  "src/actions/customer-detail-actions.ts",
   "src/app/(app)/customers/[id]/page.tsx",
   "src/app/(app)/customers/[id]/restricted.ts",
-  "src/app/(app)/customers/actions.ts",
+  "src/actions/customer-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
-  "src/app/(app)/customers/[id]/todo-project-actions.ts", // 只读这一条计划现在挂在哪个项目（T-1360），不判有没有下一步
+  "src/actions/todo-project-actions.ts", // 只读这一条计划现在挂在哪个项目（T-1360），不判有没有下一步
   "src/actions/demo-data.ts",
+  "src/actions/follow-pick-actions.ts", // 只认完成的那条计划是不是售后回访（T-1798 从项目动作里搬出），不判有没有下一步
+  "src/actions/task-actions.ts", // 勾待办、勾计划两个动作从 customers/[id]/actions.ts 整段搬来（T-1798），原文件已在名单
   "src/app/(app)/follow-ups/plans/load.ts",
   "src/lib/agent/plan-to-project-undo.ts", // 撤回写进项目下一步的计划卡：下一步本身经 下一步留痕 退回；followPlan 只按留痕 id 收掉本卡另记的那一条，不判有没有下一步
   "src/lib/agent/query.ts",
@@ -45,15 +47,15 @@ const 白名单 = new Set<string>([
   "src/lib/enterprise/project-merge-tables.ts", // 只是合并时要搬哪些表的名单（T-1629 从 project-merge.ts 搬出），不判有没有下一步
   "src/lib/enterprise/project-merge-words.ts", // project-merge 挪出来的叫法表：followPlan 只是字典键，不读写
   "src/lib/biz-core/pool-line-ai.ts", // 只认计划挂在哪个项目、要不要遮主题（T-0803），不列计划；别线公海项目的下一步由各调用处按项目判
-  "src/lib/offboard-db.ts",
+  "src/lib/biz-core/offboard-db.ts",
   "src/lib/enterprise/offboard-move.ts",
   "src/lib/overdue.ts",
   "src/lib/page-version.ts",
-  "src/lib/plans-page.ts",
+  "src/lib/biz-core/plans-page.ts",
   "src/lib/flows/after-sale-plan.ts", // 只给交付结清的项目建一条售后回访（T-1381），项目已结束、没有下一步可看
   "src/lib/project-core/carry-tasks.ts",
   "src/lib/biz-core/carry-tasks.ts",
-  "src/lib/project/db.ts",
+  "src/lib/flows/project-follow.ts",
   "src/lib/project/ideas-db.ts", // 首页「见面」想法只认计划的「方式」是面谈（T-1691）；项目下一步没有方式这一格，也不据此判有没有下一步
   "src/lib/biz-core/lost-tasks.ts",
   "src/lib/project/mql.ts",
@@ -62,7 +64,7 @@ const 白名单 = new Set<string>([
   "src/lib/biz-core/pool-owner.ts",
   "src/lib/project/wizard.ts",
   "src/lib/enterprise/reminders-db.ts",
-  "src/lib/sentinel-data.ts",
+  "src/lib/biz-core/sentinel-data.ts",
   "src/lib/shared-ws/dataset.ts",
 ]);
 
@@ -86,7 +88,7 @@ describe("followPlan 白名单：新读 followPlan 的地方必须同时看项�
     expect([...白名单].filter((f) => !碰的.includes(f))).toEqual([]);
   });
   it("AI 跟进计划卡 add_plan 分支：企业版项目模式走 定计划落点，且两边（项目下一步 / 客户跟进计划）都有", () => {
-    const s = fs.readFileSync(path.join(根, "src/app/(app)/dashboard/apply.ts"), "utf8");
+    const s = fs.readFileSync(path.join(根, "src/actions/ai-apply.ts"), "utf8");
     const 分支 = s.slice(s.indexOf('p.kind === "add_plan"'), s.indexOf('p.kind === "add_lead"', s.indexOf('p.kind === "add_plan"')));
     expect(分支).toContain("落计划卡");
     expect(分支).toContain("savePlan");

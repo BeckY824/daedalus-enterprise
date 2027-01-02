@@ -17,7 +17,7 @@ import type { Prisma } from "@/generated/prisma";
 import type { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 不能接收 } from "@/lib/owners";
+import { 不能接收 } from "@/lib/enterprise/owners";
 import { 自建不接收问题, 过渡建 } from "@/lib/enterprise/receive-create";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 读市场成员们 } from "@/lib/biz-core/market-members-db";

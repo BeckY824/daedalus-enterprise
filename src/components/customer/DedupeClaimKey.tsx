@@ -33,7 +33,7 @@ import { 附件of } from "@/lib/enterprise/follow-attach-kind";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
-import { 查重领取, 查重领取框数据, 查重领取复制上一条, type 查重领取沟通, type 查重领取框 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取, 查重领取框数据, 查重领取复制上一条, type 查重领取框 } from "@/actions/dedupe-claim-actions"; import { type 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 import { WhyOff } from "@/components/SchemeC";
 import {
   查重领取说明, 查重领取新建说明, 指定领取说明, 指定领取新建说明, 按规则分配提示, 指定分配提示, 认带进来的, 领后传附件, type 带进来的渠道,

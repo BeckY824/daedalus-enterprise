@@ -14,17 +14,18 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { saveCustomer, checkDuplicate, type CustomerInput } from "@/app/(app)/customers/actions";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
-import { 查号码, 从回收站捞回 } from "@/app/(app)/customers/number-actions";
+import { saveCustomer, type CustomerInput } from "@/actions/customer-actions";
+import { checkDuplicate } from "@/actions/customer-check-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
+import { saveContact } from "@/actions/customer-detail-actions";
+import { 查号码, 从回收站捞回 } from "@/actions/number-actions";
 import { 全公司查号, 撞号结论, 回收站里有提示, 联系人查重, 联系人撞号话, 联系人回收站撞, 一行号全公司查, 一行号回收站查, 跨类键, 跨类SQL, 回收站里查号, 回收站撞没撞 } from "@/lib/enterprise/contact-dedupe";
-import { 号键SQL } from "@/lib/phone-dedupe";
+import { 号键SQL } from "@/lib/biz-core/phone-dedupe";
 import fs from "node:fs";
 import path from "node:path";
 import { 档案格索引名 } from "@/lib/email-dedupe";
 import { AI建档查重, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 查重提示 } from "@/lib/biz-core/contact-format";
+import { 查重提示 } from "@/lib/contact-format";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 
 let 甲: string;

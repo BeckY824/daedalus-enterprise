@@ -1,11 +1,11 @@
 "use client";
 
 import { 存记 } from "@/lib/settings-draft";
-import { useCellDraft, 回表 } from "@/lib/three-way-draft";
+import { useCellDraft, 回表 } from "@/lib/project/three-way-draft";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Segmented, Select, Space, Switch } from "antd";
-import { 改组织规则 } from "@/app/(app)/projects/actions";
+import { 改组织规则 } from "@/actions/project-rule-actions";
 import { type 组织规则, type 节点推进范围 } from "@/lib/project-core/org-rules";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 开关后果of, 改回全部项目后果 } from "@/lib/enterprise/switch-table";

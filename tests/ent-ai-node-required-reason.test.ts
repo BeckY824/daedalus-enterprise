@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 缺联系方式前半, 缺联系方式后半 } from "@/lib/biz-core/required";
 
 let 乙: { id: string; name: string; role: string };

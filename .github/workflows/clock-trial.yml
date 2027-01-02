@@ -41,6 +41,8 @@ jobs:
         run: |
           if [ -z "$FILES" ]; then a=$(node scripts/ci/unit-shards.mjs ${{ matrix.shard }} 20); elif [ ${{ matrix.shard }} = 1 ]; then a=$FILES; else a=; fi
           echo "args=$a" >> "$GITHUB_OUTPUT"
+      - if: steps.files.outputs.args != ''
+        run: bash scripts/ci/ffmpeg-for.sh ${{ steps.files.outputs.args }}
       - name: 拨钟跑单测
         if: steps.files.outputs.args != ''
         env:

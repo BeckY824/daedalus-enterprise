@@ -9,7 +9,7 @@ beforeAll(async () => {
   js = (await build({ stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Space} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {useCustomFilters} from '@/components/CustomFilters';import FilterSelect from '@/components/FilterSelect';
-    import {额外筛选项们} from '@/components/extra-filter-items';import {客户额外条目们} from '@/app/(app)/customers/extra-filters';
+    import {额外筛选项们} from '@/components/extra-filter-items';import {客户额外条目们} from '@/lib/enterprise/customer-extra-filters';
     const 老=['级别','客户类型','归档档位','客户来源','国家','久未跟进','手机号','创建时间'];
     function P(){const [xf,set]=useState('');const 带=location.hash!=='#old';
       const {外露,更多按钮}=useCustomFilters('customers',[...老.map(n=>({键:n,名:n,宽:140,默认外露:false,有值:false,渲染:(style)=><FilterSelect style={style} placeholder={n} options={[]}/>})),...(带?额外筛选项们(客户额外条目们({企业版:true,看得到电话:true}),xf,set):[])]);

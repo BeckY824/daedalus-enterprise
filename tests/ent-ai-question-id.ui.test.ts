@@ -14,7 +14,7 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string, page: Page;
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
-    import {runStream} from '@/lib/ai-stream';import {getJob} from '@/lib/ai-jobs';
+    import {runStream} from '@/lib/agent/ai-stream';import {getJob} from '@/lib/ai-jobs';
     window.__runStream = runStream; window.__getJob = getJob;
   `, loader: "ts", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" });
   bundle = r.outputFiles[0].text;

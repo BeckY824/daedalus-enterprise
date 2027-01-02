@@ -10,7 +10,7 @@ vi.mock("@/lib/capability", async (orig) => ({ ...(await orig<typeof import("@/l
 import { 记原卡, 记忽略, 记确认, 逐格比, 关留底连接 } from "@/lib/biz-core/ai-card-trace";
 import { 卡写记号, 带卡记号 } from "@/lib/biz-core/ai-card-once";
 import { resetDb } from "./reset";
-import { 按卡号认 } from "@/app/(app)/dashboard/apply-by-card";
+import { 按卡号认 } from "@/actions/ai-apply-by-card";
 
 const 我 = { id: "u_trace" };
 type 卡 = { id: string; kind: string; 卡号: string; content: string; at: string; 留样?: true };

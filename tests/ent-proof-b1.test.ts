@@ -27,8 +27,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 可标已开票键 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
-import { 列附件, 项目分类附件数 } from "@/lib/attachments";
+import { 看已删 } from "@/lib/soft-delete-core";
+import { 列附件, 项目分类附件数 } from "@/lib/biz-core/attachments";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";
 import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";

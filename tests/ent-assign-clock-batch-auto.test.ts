@@ -26,7 +26,7 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key, 我分出去的 } from "@/lib/biz-core/lead-assign";
 import { 超时转扫一遍, 超时转生效key, 超时通知种类 } from "@/lib/enterprise/reply-overdue";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 批量自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 批量自动分配 } from "@/actions/lead-assign-actions";
 
 // 北京工作日上午 10:00
 const 起 = new Date(1_700_013_600_000);

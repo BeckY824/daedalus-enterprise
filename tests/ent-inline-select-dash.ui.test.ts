@@ -8,7 +8,7 @@ import { chromium, type Browser } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "inline-dash", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^\.\.\/actions$/, "export const patchCustomer=async(...a)=>{(window.__存??=[]).push(a);return {ok:true};};export const 项目沟通须知=async()=>({ok:false});");
+  stub(/customer-actions$|project-followup-actions$|^\.\.\/actions$/, "export const patchCustomer=async(...a)=>{(window.__存??=[]).push(a);return {ok:true};};export const 项目沟通须知=async()=>({ok:false});");
   stub(/^\.\.\/useTransferConfirm$/, "export const useTransferConfirm=()=>async()=>true;");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/c';");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

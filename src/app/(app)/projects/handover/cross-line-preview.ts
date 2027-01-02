@@ -5,7 +5,7 @@
  * 不归这次交接的（不在离职的人名下、公海、项目已有结局、发起核线确认不管的）回空，别的拦法仍由真发起管。
  */
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -18,7 +18,7 @@ import { 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
 import { 能交接, 筛后名下客户ids } from "@/lib/enterprise/offboard-handover";
 import { 发起核线确认, 整批预核, 整批范围, 范围of, 未在等的, type 单条对象 } from "@/lib/enterprise/handover-line-confirm";
 import { 整理筛选, 筛选了, type 交接筛选 } from "@/lib/enterprise/handover-filter";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { getBusiness } from "@/lib/business";
 import { 平均预看, type 分法 } from "@/lib/enterprise/handover-average-send";
 import { 整理线筛选, type 线筛选 } from "@/lib/enterprise/handover-line-filter";

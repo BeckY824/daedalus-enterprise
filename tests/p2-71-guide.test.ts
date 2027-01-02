@@ -40,11 +40,11 @@ describe("标记（验收 1 / 2 / 3）", () => {
     expect(s).toMatch(/if \(!身份\) return null;/);
   });
   it("新建成员显式写 guideSeen:false（才弹）", () => {
-    const s = 读("src/app/(app)/settings/actions.ts");
+    const s = 读("src/actions/member-admin-actions.ts");
     expect((s.match(/guideSeen: false/g) ?? []).length).toBe(1);
   });
   it("导入的成员（飞书组织同步）显式写 guideSeen:true（不弹）", () => {
-    expect(读("src/lib/enterprise/org-sync.ts")).toMatch(/user\.create\(\{ data: \{[^}]*guideSeen: true/);
+    expect(读("src/lib/enterprise-import/org-sync.ts")).toMatch(/user\.create\(\{ data: \{[^}]*guideSeen: true/);
   });
   it("判老用户只靠标记：引导源码里没有时间比较", () => {
     for (const f of ["src/lib/flows/guide.ts", "src/lib/enterprise/guide-core.ts", "src/lib/enterprise/guide-who.ts"]) {

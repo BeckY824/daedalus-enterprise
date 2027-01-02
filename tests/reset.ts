@@ -9,7 +9,7 @@
  * 加了新表就改这一处。
  */
 import { prisma } from "@/lib/prisma";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 看全部 } from "@/lib/team-scope";
 
 /** 企业版软删（P9）：deleteMany 默认只删没进回收站的，清库要连回收站里的一起清 */

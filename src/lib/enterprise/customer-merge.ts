@@ -24,7 +24,7 @@ import { prisma } from "@/lib/prisma";
 import { beijingDay } from "@/lib/business-clock";
 import { 人名们 } from "./merge-user-names";
 import { 客户单, 联系人单, 项目单, 单已合并, 单已撤回 } from "@/lib/biz-core/merge-kinds";
-import { 看已删, 回收站保留天数 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删, 回收站保留天数 } from "@/lib/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "@/lib/biz-core/permissions";

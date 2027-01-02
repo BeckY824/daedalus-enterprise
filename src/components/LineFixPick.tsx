@@ -2,7 +2,7 @@
 /** 转让框里的「转给同事 / 分错业务线」（T-0435）：能报、或服务端给了不能报的原因才摆；两样都没有 = 开关关着，框和原来一样 */
 import { useEffect, useRef, useState } from "react";
 import { Input } from "antd";
-import { 提交分错线Action, 能报分错线Action } from "@/app/(app)/line-fixes/actions";
+import { 提交分错线Action, 能报分错线Action } from "@/actions/line-fix-actions";
 import { useViewAs } from "@/components/ViewAsContext";
 import type { 可报, 结果 } from "@/lib/enterprise/line-fix";
 

@@ -34,6 +34,7 @@ import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { TOOLS } from "@/lib/agent/tools";
@@ -211,7 +212,7 @@ describe("提成卡成交金额", () => {
 describe("查询次数：开着读项目列表最多比关着多 1 句（结算那一支的分组），且不随行数涨", () => {
   const 数 = async (谁: 人) => {
     记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
-    try { await 作为(谁, () => 读项目列表(谁, { pageSize: "100" })); await 都等齐(记.们, 记.句); return 记.句.length; } finally { 记.开 = false; }
+    try { await 作为(谁, () => 读项目列表(谁, { pageSize: "100" }, 公海超时收回)); await 都等齐(记.们, 记.句); return 记.句.length; } finally { 记.开 = false; }
   };
   for (const 角色 of ["销售", "管理员"]) {
     it(`${角色}：开着句数 ≤ 关着句数 + 1`, async () => {

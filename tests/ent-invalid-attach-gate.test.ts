@@ -20,8 +20,8 @@ import { 企业字典 } from "@/lib/biz-core/dict";
 import { 需附件的无效原因, 无效要附件话, 核无效原因附件 } from "@/lib/biz-core/invalid-attach-gate";
 import { 同号标题 } from "@/lib/project-core/same-number-mark";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
-import { 标无效客户 } from "@/app/(app)/pool/actions";
-import { 改项目节点, 终止项目进程 } from "@/app/(app)/projects/actions";
+import { 标无效客户 } from "@/actions/pool-mark-actions";
+import { 改项目节点, 终止项目进程 } from "@/actions/project-actions";
 import { 销售初判 } from "@/lib/project/lead-verify";
 
 type 人 = { id: string; role: string; name: string };

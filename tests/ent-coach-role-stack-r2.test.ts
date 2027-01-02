@@ -34,6 +34,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 执行项目合并 } from "@/lib/enterprise/project-merge";
 import { 申请入组, 待我批的申请, 批入组申请, 加组员, 回邀请, 能申请入组 } from "@/lib/project/db";
 import { 申请已过期, 入组申请有效天 } from "@/lib/project-core/db";
+import { notify } from "@/lib/enterprise/notify";
 const 项目待批申请 = async (projectId: string) => (await raw.projectMember.findMany({ where: { projectId, inviteStatus: "APPLYING" }, select: { id: true, userId: true, createdAt: true } })).filter((r) => !申请已过期(r.createdAt)); // 12-11：T-0333 版没有 项目待批申请，直接查表
 
 const 叠 = "st_stack"; // project_ops + coach
@@ -256,12 +257,12 @@ describe("P-教练-28 教练申请入组", () => {
 
   it("负责人直接拉申请的人 = 批准；邀请流程里教练能被选到、能接受邀请（纯教练也能）", async () => {
     const m = (await 行(别人的项目.id, 纯教))!;
-    expect(await 作为(他, () => 加组员(我(他), 别人的项目.id, 纯教))).toMatchObject({ ok: true });
+    expect(await 作为(他, () => 加组员(我(他), 别人的项目.id, 纯教, undefined, notify))).toMatchObject({ ok: true });
     expect((await 行(别人的项目.id, 纯教))?.inviteStatus).toBe("JOINED");
     expect(m.id).toBeTruthy();
     // 邀请：另一个项目，负责人邀请纯教练 → INVITED → 教练接受
     const 另 = await 项("另一个", 他);
-    expect(await 作为(他, () => 加组员(我(他), 另.id, 纯教))).toMatchObject({ ok: true });
+    expect(await 作为(他, () => 加组员(我(他), 另.id, 纯教, undefined, notify))).toMatchObject({ ok: true });
     const 邀 = (await 行(另.id, 纯教))!;
     expect(邀.inviteStatus).toBe("INVITED");
     expect(await 作为(纯教, () => 回邀请(我(纯教), 邀.id, true))).toMatchObject({ ok: true });

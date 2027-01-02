@@ -8,7 +8,8 @@
  */
 import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, expect, it } from "vitest";
-import { 清洗, 空索引, 名键, 归档号键, 撞已有客户 } from "@/lib/enterprise-import/clean";
+import { 清洗, 空索引, 撞已有客户 } from "@/lib/enterprise-import/clean";
+import { 名键, 归档号键 } from "@/lib/biz-core/name-key";
 import { 规则猜列 } from "@/lib/enterprise-import/mapping";
 import type { 原始记录, 映射 } from "@/lib/enterprise-import/types";
 

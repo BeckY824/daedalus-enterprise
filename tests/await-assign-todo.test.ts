@@ -8,7 +8,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
-import AwaitAssignTodo from "@/app/(app)/leads/AwaitAssignTodo";
+import AwaitAssignTodo from "@/components/leads/AwaitAssignTodo";
 import { 挑不到原因 } from "@/lib/biz-core/await-assign-core";
 
 const 渲 = (数据: Parameters<typeof AwaitAssignTodo>[0]["数据"]) => renderToStaticMarkup(createElement(AwaitAssignTodo, { 数据 }));

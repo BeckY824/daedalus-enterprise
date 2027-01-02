@@ -8,7 +8,7 @@ import { isCalendarDate } from "@/lib/schedule-date";
 import { 是逾期 } from "@/lib/overdue";
 import { 滚法 } from "@/lib/reduced-motion";
 import { requiredText, 没填好话, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
-import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+import { useFormReject, type 字段对照 } from "@/components/form-reject";
 
 import { useEffect, useRef, useState } from "react"; import HandoverTextArea, { type 光标 } from "@/components/HandoverTextArea";
 import { useRouter } from "next/navigation";
@@ -19,12 +19,12 @@ import { showUndo } from "@/components/UndoBar";
 import { DownOutlined, ThunderboltOutlined } from "@/components/icons";
 import { FOLLOW_TYPES, FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP, 跟进类型们 } from "@/lib/constants";
 import { dayjs, fmtDateTime } from "@/lib/utils";
-import { saveFollowUp, completePlan, saveTask, savePlan, 读同客户上一条 } from "./actions";
+import { saveFollowUp, saveTask, savePlan } from "@/actions/customer-detail-actions"; import { 读同客户上一条 } from "@/actions/follow-pick-actions"; import { completePlan } from "@/actions/task-actions";
 import { 请画像建议 } from "@/lib/profile-suggest-event"; import { 请拒绝提示 } from "@/lib/enterprise/refusal-ai-client";
-import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "../../projects/actions";
+import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "@/actions/project-followup-actions";
 import { 回公海文案, 回公海颜色, 预演回收日 } from "@/lib/enterprise/recycle-text";
 import { 下一步文字上限 } from "@/lib/project-core/project-fields";
-import { parseFollowUpDraft } from "./ai"; import { useContactAskBox } from "./useContactAskBox"; import { 卡点字 } from "@/lib/biz-core/follow-contact-gate-words";
+import { parseFollowUpDraft } from "@/actions/follow-draft-actions"; import { useContactAskBox } from "./useContactAskBox"; import { 卡点字 } from "@/lib/biz-core/follow-contact-gate-words";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
 import AiWait from "@/components/AiWait"; import { useRecTime } from "@/components/FollowRec/use-rec-time"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是原文件 } from "@/components/FollowRec/pending-original";
@@ -32,10 +32,10 @@ import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { clearJob, runJob } from "@/lib/ai-jobs";
 import { statusLabel } from "@/lib/business-config";
 import { 只填没动过的, 跳过说明 } from "@/lib/fill-untouched";
-import CustomerPick, { type 客户近况 } from "./CustomerPick";
+import CustomerPick, { type 客户近况 } from "@/components/customer/CustomerPick";
 import FollowMethodSelect, { InitiatorSelect, useFollowHabit, useFollowInitiators, useFollowMethods, 默认沟通方式, 默认发起主体 } from "@/components/FollowMethodSelect";
 import { 对得上的方式, 方式对类型 } from "@/lib/follow-method";
-import { useFormGuard } from "@/lib/form-guard";
+import { useFormGuard } from "@/components/form-guard";
 import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project-core/blocker-rules";
 import { 选沟通附件 } from "@/components/FollowAttachments";
 import { useFollowResend } from "@/components/FollowAttachResend";
@@ -427,7 +427,7 @@ export default function FollowUpForm({
   }
   const 顺 = useNoReach({ 键: projectId, 须知: !record?.id && 项目模式 ? 须知?.没联系上 : null, 重读: () => set重读次((n) => n + 1), 有凭据: !!录音.id || !!(附件of(附件们).录音通话 || 附件of(附件们).图片), 有通话记录: !录音.id && !!附件of(附件们).通话记录, 下一步: { 读: () => (form.getFieldValue("下一步") as string | undefined) ?? "", 写: (v) => { form.setFieldsValue({ 下一步: v }); 改了收错(); 记改(); } } });
   /*
-    点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）。
+    点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，components/form-guard.tsx）。
     同一位客户的「新建跟进」是同一个弹窗；跟进页上挑人的，客户、联系人、商机不进草稿（下次重新挑）。
   */
   const 守 = useFormGuard({

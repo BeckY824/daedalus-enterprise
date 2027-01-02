@@ -10,7 +10,7 @@ import { WhyOff } from "@/components/SchemeC";
 import { AI用完话 } from "@/lib/disabled-why";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import { useJob } from "@/lib/ai-jobs";
-import { runStream, type StreamJob } from "@/lib/ai-stream";
+import { runStream, type StreamJob } from "@/lib/agent/ai-stream";
 import { useBusiness } from "@/lib/business-client";
 import { useMe } from "@/lib/me-client";
 import { useViewAs } from "@/components/ViewAsContext";

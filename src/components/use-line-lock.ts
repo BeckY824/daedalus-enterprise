@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { 线锁说明 } from "@/lib/biz-core/assign-line";
 import { 留自己名下话 } from "@/lib/biz-core/owner-same-line-core";
 import { useAutoAssignOff } from "@/lib/auto-assign-client";
-import { 取我的线锁 } from "@/app/(app)/customers/form-data-action";
+import { 取我的线锁 } from "@/actions/line-lock-actions";
 
 type 线 = "内贸" | "外贸";
 type 锁 = { 线: 线; 市场: boolean } | null;

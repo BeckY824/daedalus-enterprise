@@ -26,12 +26,12 @@ import { prisma } from "@/lib/prisma";
 import { 注入开关读取, 注入授权读取 } from "@/lib/capability";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { 条线撤回转让 } from "@/app/(app)/customers/actions";
+import { 条线撤回转让 } from "@/actions/customer-actions";
 import { 接手方在跟进话, 自发起话, 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并 } from "@/lib/enterprise/customer-merge";
-import { 撤回交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";
+import { 撤回交接, 待确认的交接 } from "@/actions/handover-actions";
 
 type 人 = { id: string; role: string };
 const 基 = Date.now(); // 注入时钟的基准：真实此刻取整到秒，所有时刻 = 基 + 偏移，不写死日历日期

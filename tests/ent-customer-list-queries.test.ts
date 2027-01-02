@@ -89,7 +89,7 @@ import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 收客户页面筛选 } from "@/lib/ai-page-filters";
 import { 三态标字, type 三态标 } from "@/lib/biz-core/tri-state-label";
-import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 关键词分页 } from "@/lib/enterprise/customer-list-query";
 
 /**
  * 上限：11-12 改前实测 35 条；加两列后 37 条，页头摆离职交接（C15）后 38 条（多 1 条；离职交接入口里的下属、停用下属改从组织里取，不再另查；这一页的项目一句 + 项目上我加入没有一句，和每页几位客户无关；公海项目不算，不用再读回避名单）+ 小余量。

@@ -26,7 +26,7 @@ import { 打得开项目, 打得开的 } from "@/lib/biz-core/visible";
 import { 建议价落点, 汇率链 } from "@/lib/project/finance-board/price-words";
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { 是币种, 默认币种 } from "@/lib/currency";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 发项目通知 } from "@/packs/finance/lib/board/owner-notify";
 
 const prisma = 包库("财务");

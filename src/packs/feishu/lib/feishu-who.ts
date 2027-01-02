@@ -17,7 +17,7 @@ import { 读沟通原文, 读客户 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 号码藏着, 客户名或整号 } from "@/lib/search-keyword";
+import { 号码藏着, 客户名或整号 } from "@/lib/biz-core/search-keyword";
 import { 是称呼型名, 原话里的强依据名 } from "@/lib/agent/direct-write";
 import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";

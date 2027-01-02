@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpOutlined, RightOutlined } from "@/components/icons";
-import { 粘的图 } from "@/lib/ask-image";
+import { 粘的图 } from "@/lib/card-scan/ask-image";
 import { 真回车 } from "@/lib/enter-key";
 
 /**

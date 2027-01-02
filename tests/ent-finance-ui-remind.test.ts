@@ -17,7 +17,7 @@ import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 北京日 } from "@/lib/biz-core/cn-workday";
 import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
 import { 认凭证挂件, 列凭证附件 } from "@/packs/finance/lib/proof-db";

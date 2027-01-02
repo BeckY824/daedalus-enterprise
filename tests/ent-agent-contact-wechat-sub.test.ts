@@ -14,7 +14,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 联系人包含并入ids } from "@/lib/search-keyword-contact";
+import { 联系人包含并入ids } from "@/lib/biz-core/search-keyword-contact";
 import type { Prisma } from "@/generated/prisma";
 
 let 甲 = "", 乙 = "";

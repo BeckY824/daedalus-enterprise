@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 名单分组, 项目名单分组, 客户状态分组, 未填写组, 跟进组们 } from "@/lib/roster-groups";
+import { 名单分组, 项目名单分组, 客户状态分组, 未填写组, 跟进组们 } from "@/lib/biz-core/roster-groups";
 import { 客户状态色, 客户状态色表 } from "@/lib/enterprise/cust-status-color";
 import { FOLLOW_STATUSES } from "@/lib/constants";
 

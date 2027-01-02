@@ -23,7 +23,7 @@ import { 不能当负责人话 } from "@/lib/biz-core/permissions";
 import { 受线管的线, 新建别线话 } from "@/lib/biz-core/owner-same-line-core";
 import { 系统管理员们 } from "@/lib/biz-core/tri-state-people";
 import { notify, 早上补推 } from "./notify";
-import { 看待确认 } from "@/lib/biz-core/soft-delete-core";
+import { 看待确认 } from "@/lib/soft-delete-core";
 import { 确认人们, 能处理 } from "./share-confirm-who";
 export { 确认人们, 能处理 };
 import { 视图中跳过, 正在切换视图, 视图只读错误 } from "@/lib/biz-core/view-as";

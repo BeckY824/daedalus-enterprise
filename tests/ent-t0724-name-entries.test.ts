@@ -22,15 +22,15 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 权限组织 } from "@/lib/biz-core/org";
-import { saveCustomer, patchCustomer, assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
-import { convertLead } from "@/app/(app)/leads/actions";
-import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { saveCustomer, patchCustomer, assignSalesOwner } from "@/actions/customer-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
+import { convertLead } from "@/actions/lead-actions";
+import { 建档向导, 建档只建客户 } from "@/actions/project-create-actions";
+import { applyProposal } from "@/actions/ai-apply";
 import { 执行合并 } from "@/lib/enterprise/customer-merge";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { 老线索转项目, 忘掉转项目 } from "@/lib/flows/lead-to-project";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 import { 交接客户 } from "./helpers/offboard-auto-confirm";
 
 let 我 = "", 同事 = "", 老板 = "", 渠道 = "";
@@ -148,8 +148,8 @@ describe("新建：三档", () => {
   });
   it("AI 背调存客户：同样判", async () => {
     // 背调开关、报告状态另有用例；它走的是 saveCustomer，这里只核没有绕开的参数
-    const src = (await import("node:fs")).readFileSync("src/lib/research/actions.ts", "utf8");
-    expect(src).toMatch(/saveCustomer\(\{[\s\S]*?确认单位名: input\.确认单位名/);
+    const src = (await import("node:fs")).readFileSync("src/actions/research-actions.ts", "utf8");
+    expect(src).toMatch(/页面动作\("saveCustomer"\)\(\{[\s\S]*?确认单位名: input\.确认单位名/);
     expect(src).toContain("名称确认: 建.名称确认");
   });
   it("非企业版不判", async () => {

@@ -3,7 +3,8 @@
  * 纯函数用例，注入固定时刻，期望值由输入推算；周几由锚点日推出，不依赖今天。
  */
 import { describe, expect, it, afterEach } from "vitest";
-import { 首条提醒到期, 首条转出到期, 首条该做, 超时提醒到期, 超时转出安排, 超时转出到期, 该做, 在夜里, 顺延到可执行, 不执行, 被指定者照常 } from "@/lib/enterprise/reply-overdue";
+import { 在夜里, 被指定者照常 } from "@/lib/enterprise/reply-overdue";
+import { 首条提醒到期, 首条转出到期, 首条该做, 超时提醒到期, 超时转出安排, 超时转出到期, 该做, 顺延到可执行, 不执行 } from "@/lib/biz-core/overdue-clock";
 import { 设免打扰, 设公司自定日, 读免打扰, 北京日, 是工作日 } from "@/lib/biz-core/cn-workday";
 
 // 锚点：从固定注入时刻（不用真时钟）往前找一个北京周一，要求它起 14 天里「是工作日」都等于周一到周五（没有法定假日、调休），这样周几、周末按周一到周五推；不写死日历日期

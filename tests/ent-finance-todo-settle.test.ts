@@ -34,7 +34,7 @@ import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 开始视图 } from "@/app/(app)/view-as-actions";
 import { 读待办详情 } from "@/packs/finance/lib/board/todo-detail";
 import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
-import { 填项目结算, 确认项目结算 } from "@/app/(app)/projects/actions";
+import { 填项目结算, 确认项目结算 } from "@/actions/project-settle-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 外财: 人, 只读: 人, 项目id = "";

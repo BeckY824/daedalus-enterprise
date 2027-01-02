@@ -1,0 +1,731 @@
+"use server";
+
+import { 验证待办跟人 } from "@/lib/enterprise/notice-sources";
+import { 交接跨线问题 } from "@/lib/biz-core/owner-same-line";
+import { 补来源 } from "@/lib/customer-extra-db";
+
+import { 钉住老签约 } from "@/lib/contract-owner";
+import { 有规矩 } from "@/lib/house-rules";
+import { 停用成员录音 } from "@/lib/enterprise/recording/rec-db"; 
+
+import { beijingDay } from "@/lib/business-clock";
+import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
+import { 设置口 } from "@/packs/settings-server";
+import { 读组织, 权限组织, 是系统管理员of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 拆角色, 合角色 } from "@/lib/biz-core/org";
+import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/role-policy";
+import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
+import { 停用记离职, 恢复开段 } from "@/lib/enterprise/tenure-db";
+
+
+import { 规则开着 } from "@/lib/biz-core/rules";
+import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/biz-core/offboard-db";
+import { 指定人们 } from "@/lib/enterprise/finance-people"; import { 服务端零散口 } from "@/packs/misc-server-steps";
+import { 停用作废转让, 旧转让作废通知, 停用待交接通知 } from "@/lib/enterprise/offboard-void";
+import { 离职转给接手人, 离职放进公海 } from "@/lib/enterprise/offboard-move";
+import { 离职交接中 } from "@/lib/biz-core/handover-db";
+
+import { 交接卡点 } from "@/lib/biz-core/blocker";
+import { 哈希密码, 核对密码串 } from "@/lib/password";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { 不能当负责人 } from "@/lib/enterprise/owners";
+import { 交接分出后只能销售 } from "@/lib/biz-core/owner-sales-only";
+import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
+import { 存本人接收, 读本人接收, 记新成员待提示 } from "@/lib/enterprise/receive-self";
+import { 读提醒间隔, 存提醒间隔 } from "@/lib/enterprise/receive-remind";
+import { requireUser, 岗位登录人 } from "@/lib/auth";
+import { 能改设置, requireAdmin, 能办离职 } from "@/lib/enterprise/member-gate";
+import { ROLES } from "@/lib/constants";
+import { wouldLoseLastAdmin } from "@/lib/enterprise/last-admin";
+import { recordAudit } from "@/lib/audit";
+import { 读令牌, 生成令牌, 撤销令牌 } from "@/lib/mcp/token";
+import { MCP地址 } from "@/lib/mcp/address";
+import { 停用删钥匙, 停用带钥匙话 } from "@/lib/mcp/ent-keys";
+import { createSession } from "@/lib/auth";
+import { saveLlmConfig, clearLlmConfig, resolveLlmConfigForTest, testLlm, type ModelOption } from "@/lib/llm";
+import { getBusiness, 合着存业务, mergeBusiness, 企业版锁定, 状态名问题, 阶段名问题, type BusinessConfig } from "@/lib/business";
+import { 是历史创建人账号, 历史创建人话 } from "@/lib/pool";
+import { 判断可用 } from "@/lib/jev/client";
+import { 自动判断开着, 设自动判断 } from "@/lib/jev/settings";
+import { 客户背调开着, 设客户背调 } from "@/lib/research/ent-switch";
+import { 视图外部拒, 正在切换视图, 视图只读错误 } from "@/lib/biz-core/view-as";
+import { AI页签名 } from "@/lib/ai-tab-name";
+
+/** 密码最短长度。界面上有校验，但接口直调能绕开，空密码会让任何人登进来 */
+const MIN_PASSWORD = 8;
+
+/**
+ * 登录用户名的格式。**这个字段存的是登录名，不是邮箱**——
+ * 界面上填什么、登录页就用什么登，既有账号是 admin / zhangsan / lisi。
+ * 登录时会 toLowerCase 后比对，所以这里只收小写，避免填了 LiSi 却登不进去。
+ */
+const 用户名格式 = /^[a-z0-9._-]{2,32}$/;
+
+/** 命中同名在职成员时回传，供界面弹窗让人确认 */
+export type NameDuplicate = { name: string; email: string; title: string };
+
+export async function saveUser(input: {
+  id?: string;
+  name: string;
+  email: string;
+  title: string;
+  role: string;
+  password?: string | null;
+  active: boolean;
+  /** 用户已在弹窗里确认「确实是另一个人」 */
+  force?: boolean;
+  /**
+   * 企业版新增成员当场给的业务角色（11-19，可多选，空 = 不设）。只收新建：改已有成员的角色走组织架构 org-actions.ts 设成员
+   * （那边连着系统管理员标记、留一位系统管理员的守卫）。组合规则和 设成员 同一份 角色组合问题
+   */
+  业务角色?: string[] | null;
+}): Promise<
+  | { ok: true; id?: string }
+  | { ok: false; error: string }
+  | { ok: false; duplicateName: NameDuplicate }
+> {
+  const me = await requireAdmin();
+
+  if (!input || typeof input !== "object" || typeof input.name !== "string" || !input.name.trim() ||
+      typeof input.email !== "string" || typeof input.title !== "string" || typeof input.role !== "string" ||
+      typeof input.active !== "boolean" || (input.id !== undefined && (typeof input.id !== "string" || !input.id)) ||
+      (input.password != null && typeof input.password !== "string")) {
+    return { ok: false, error: "成员信息不完整或格式不正确" };
+  }
+  // 历史创建人账号（E-1186）不是成员：不能新建这种登录名、不能改、不能借编辑框启用
+  if (是历史创建人账号(input.email.trim())) return { ok: false, error: 历史创建人话 };
+  if (input.id) {
+    const 原号 = await prisma.user.findUnique({ where: { id: input.id }, select: { email: true } });
+    if (原号 && 是历史创建人账号(原号.email)) return { ok: false, error: 历史创建人话 };
+  }
+  // 职位（E-384）：去首尾空格，空串照存，最多 20 字
+  const 职位 = input.title.trim();
+  // 编辑时一次读库：职位、登录名都和库里原值比对（飞书 / 钉钉同步、导入来的值不被格式校验拦）
+  const 库原值 = input.id ? await prisma.user.findUnique({ where: { id: input.id }, select: { title: true, email: true } }) : null;
+  // 编辑时职位和库里一样就不查长度（飞书 / 钉钉同步写进来的超长职位，改名、改角色、重置密码不被拦）；变了才限 20 字
+  if (职位.length > 20) {
+    const 库职位 = 库原值?.title;
+    if (库职位 == null || 库职位.trim() !== 职位) return { ok: false as const, error: "职位最多 20 个字" };
+  }
+  if (!ROLES.some((r) => r.value === input.role)) {
+    return { ok: false as const, error: `角色「${input.role}」不是合法取值` };
+  }
+  // 业务角色：能走到这里的已经是能管设置的系统管理员（requireAdmin），总管理 / 管理员 / 销售教练都能给，同组织架构页
+  let 新角色们: 业务角色[] | null = null;
+  if (input.业务角色 != null) {
+    if (!Array.isArray(input.业务角色) || !input.业务角色.every((r) => typeof r === "string")) return { ok: false, error: "成员信息不完整或格式不正确" };
+    const 传 = input.业务角色.map((r) => r.trim()).filter(Boolean);
+    if (传.length) {
+      if (!有规矩("设置")) return { ok: false, error: "这个版本没有业务角色" };
+      if (input.id) return { ok: false, error: "改业务角色请到「组织架构」里改" };
+      if (!传.every(是业务角色)) return { ok: false, error: "没有这个角色" };
+      新角色们 = 拆角色(传.join(","));
+      // 只读管理员不兼别的（教练除外，E-821 起教练可兼别的角色）——同 设成员
+      const 组合 = 角色组合问题(新角色们);
+      if (组合) return { ok: false, error: 组合 };
+    }
+  }
+  const 登录名 = input.email.trim().toLowerCase();
+  if (!用户名格式.test(登录名) && !(库原值 && 库原值.email.trim().toLowerCase() === 登录名)) {
+    return {
+      ok: false as const,
+      error: "登录用户名只能用小写字母、数字和 . _ -，长度 2–32 位",
+    };
+  }
+  if (input.password && input.password.length < MIN_PASSWORD) {
+    return { ok: false as const, error: `密码至少 ${MIN_PASSWORD} 位` };
+  }
+  if (input.id && ((!有规矩("设置") && input.role !== "ADMIN") || !input.active) && (await wouldLoseLastAdmin(input.id))) {
+    return {
+      ok: false as const,
+      error: "这是系统里最后一个管理员，不能停用或降级，否则将无人可以管理成员。请先指定另一位管理员。",
+    };
+  }
+  /**
+   * 停用必须走「停用并转交」，不能在编辑框里勾掉。
+   * 直接勾掉的话名下学员、商机、待办全留在一个已停用的人名下，
+   * 而各处下拉只列在职成员，这些数据的负责人就变成一个选不出来的空值。
+   */
+  if (input.id && !input.active) {
+    const before = await prisma.user.findUnique({ where: { id: input.id }, select: { active: true } });
+    if (before?.active) {
+      return { ok: false as const, error: "请使用「停用」按钮，停用时需要指定名下数据转交给谁" };
+    }
+  }
+
+  /**
+   * 同名成员不硬拦——同名同事在真实团队里很正常，拦下来管理员就建不了人。
+   * 但重名之后各处负责人下拉会出现两个一样的选项，所以要确认一次；
+   * 确认过就照建，下拉那边会自动把登录名带出来做区分。
+   */
+  if (!input.force) {
+    const 同名 = await prisma.user.findFirst({
+      where: {
+        name: input.name.trim(),
+        active: true,
+        ...(input.id ? { id: { not: input.id } } : {}),
+      },
+      select: { name: true, email: true, title: true },
+    });
+    if (同名) return { ok: false as const, duplicateName: 同名 };
+  }
+
+  const base = {
+    name: input.name.trim(),
+    email: 登录名,
+    title: 职位,
+    role: input.role,
+    active: input.active,
+  };
+
+  /** 新建出来的那个人：审计 entityId 记他（编辑记 input.id） */
+  let 新id: string | null = null;
+  if (input.id) {
+    const 之前 = await prisma.user.findUnique({ where: { id: input.id }, select: { active: true } });
+    if (!之前) return { ok: false, error: "这个成员已不存在，请刷新重试" };
+    const occupied = await prisma.user.findUnique({ where: { email: base.email }, select: { id: true } });
+    if (occupied && occupied.id !== input.id) return { ok: false, error: "该登录用户名已被占用" };
+    const 原财务 = !之前.active && input.active ? 指定人们("财务", await 读组织于(prisma)) : null;
+    try {
+      const 新密码 = input.password ? await 哈希密码(input.password) : null;
+      await prisma.$transaction(async (tx) => {
+        if (!之前.active && input.active && (await tx.user.updateMany({ where: { id: input.id, active: false }, data: { active: true } })).count) await 恢复开段(tx, input.id!, me.id); // T-1477
+        await tx.user.update({
+        where: { id: input.id },
+        // 重置了密码：记下改密时刻，这个人别的设备上的旧会话随之作废（lib/auth.ts getSessionUser）
+        data: 新密码 ? { ...base, password: 新密码, passwordChangedAt: new Date() } : base,
+        });
+      }, { maxWait: 15_000, timeout: 20_000 });
+      // 给自己重置的：当场续一张新票，别把自己也踢下线
+      if (input.password && input.id === me.id) await createSession(me.id);
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && error.code === "P2002") return { ok: false, error: "该登录用户名已被占用" };
+      throw error;
+    }
+    if (原财务) await 服务端零散口.财务换人(原财务); // 停用时标掉的到账提醒还给 TA（T-1741）
+  } else {
+    if (!input.password) return { ok: false as const, error: "新成员必须设置初始密码" };
+    const exists = await prisma.user.findUnique({ where: { email: base.email } });
+    if (exists) return { ok: false as const, error: "该登录用户名已被占用" };
+
+    const 密码 = await 哈希密码(input.password);
+    // 账号和业务角色一起落：角色没存上账号也别留（留下的是一个没角色、什么都做不了的人）
+    // 企业版库只开一条连接：默认 2 秒排队会报 P2028，等待时长照 org-actions 的 事务选项
+    新id = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({ data: { ...base, password: 密码, guideSeen: false } });
+      if (新角色们) await tx.entMember.create({ data: { userId: user.id, bizRole: 合角色(新角色们) } });
+      return user.id;
+    }, { maxWait: 15_000, timeout: 20_000 });
+    // 组织一变谁看得到谁就变了：清掉可见范围缓存（同 org-actions 改完了）
+    if (新角色们) 忘掉企业版范围();
+  }
+
+  if (!input.id && 新id) await 记新成员待提示(新id); // E-1240：新成员首次登录提示一次「周末、节假日也接收」已打开
+  await recordAudit({
+    user: me, action: input.id ? "update" : "create", entity: "User", entityId: input.id ?? 新id,
+    summary: `${input.id ? "修改" : "新建"}成员「${base.name}」（${base.role}）` +
+      (新角色们 ? `，业务角色：${新角色们.map((r) => 角色名[r]).join("、")}` : "") +
+      (input.password ? "，并重置了密码" : "") +
+      (input.force ? "（已确认与既有同名成员不是同一人）" : ""),
+    detail: { name: base.name, email: base.email, role: base.role, active: base.active, ...(新角色们 ? { 业务角色: 新角色们 } : {}) },
+  });
+
+  revalidatePath("/settings");
+  return input.id ? { ok: true as const } : { ok: true as const, id: 新id ?? undefined };
+}
+
+/**
+ * 停用成员前先把名下数据转交他人。
+ */
+export async function deactivateUser(id: string, transferToId: string, 方式: 停用方式 = "转交") {
+  const me = await 能办离职(id);
+  if (有规矩("设置")) return 离职原地不动(me, id, 方式);
+  if (!停用方式们.includes(方式)) return { ok: false as const, error: "交接方式不对，刷新再试" };
+  if (方式 === "公海" && !有规矩("设置")) return { ok: false as const, error: "退回公海交接是企业版的功能" };
+  if (id === transferToId) return { ok: false as const, error: "不能转交给自己" };
+
+  const receiver = await prisma.user.findUnique({
+    where: { id: transferToId },
+    select: { active: true },
+  });
+  // 转交给一个已停用的人等于把数据丢进黑洞：各处下拉只列在职成员，之后谁都选不到
+  if (!receiver?.active) {
+    return { ok: false as const, error: "接收人不存在或已停用，请选择一位在职成员" };
+  }
+  // 接收人要能当负责人（11-03 完成度 C3-1）：原来能交给只读管理员，客户转过去谁都动不了
+  const 接收不行 = (await 不能当负责人(transferToId)) ?? (await 回收暂停问题(transferToId, undefined, "管理员交接")); // 停用交接是运维动作：休息日不拦
+  if (接收不行) return { ok: false as const, error: 接收不行.includes("回收次数已满") ? 接收不行 : `接收人${接收不行.startsWith("管理员") ? "是只读管理员" : 接收不行.startsWith("销售教练") ? "是销售教练（只读）" : "还没设业务角色"}，不能接手` };
+  // T-0226：名下有已分出的客户 / 项目，接收人只能是销售
+  const 接收非销售 = await 交接分出后只能销售(transferToId, { 名下全部: id });
+  if (接收非销售) return { ok: false as const, error: 接收非销售 };
+  const 接收跨线 = await 交接跨线问题(transferToId, { 名下全部: id }); // 1212A-70：停用交接也不跨业务线，名下两条线都有的请分别交接
+  if (接收跨线) return { ok: false as const, error: 接收跨线 };
+  if (await wouldLoseLastAdmin(id)) {
+    return {
+      ok: false as const,
+      error: 有规矩("设置")
+        ? "这是最后一位能管设置的总管理，停用后就没人能管成员、改角色了。请先在组织架构里给另一位设上总管理。"
+        : "这是系统里最后一个管理员，停用后将无人可以管理成员。请先指定另一位管理员。",
+    };
+  }
+  // 企业版「交接中」：上一次离职交接还没确认，不能再交给第二个人（先撤回再办）
+  if (有规矩("设置") && (await 离职交接中(id))) {
+    return { ok: false as const, error: "这位成员的离职交接还在等接手人确认：先在客户页「交接中」里撤回，再重新办" };
+  }
+
+  /*
+    转交的是「往后要跟的活」，不是历史（2026-10-02 排查 B2，09 月拍板「谁的数据没动，谁的归属就不变」）：
+      客户的销售负责人、线索、渠道（管以后新来的）—— 全转，不然没人跟
+      商机 —— 只转进行中的；赢单、丢单的留在他名下，业绩排行按赢单商机算
+      计划、待办 —— 只转没完成的；完成了的是他做的
+      已有客户身上的渠道负责人 —— **不改写**：那是业绩归属，不是活。原来这里一起改了，
+        他带来的学员整批算到接手人头上（签约的业绩现在按签约那一刻记，见 lib/contract-owner.ts）
+    企业版离职交接（D-36）多了「放进公海」方式，哪些给接手人、哪些进公海见 lib/biz-core/offboard-db.ts 停用分拣。
+    转走了哪些记下 id，留痕里查得到，要手工退回也有据可依。
+  */
+  // 转之前先钉住老签约「签约那一刻是谁的」：停用留痕说「历史业绩不动」，就得真不动（2026-10-02 排查 X1）
+  await 钉住老签约();
+  const 记分配 = await 规则开着("线索分配");
+  // 函数式事务：数组式在托管版的工作区代理下会抛错，而且抛之前已经写了（2026-10-02 排查 A3）。
+  // 分拣也放在事务里：清点到写完之间有人改了负责人，不会漏转、错转。一个人名下一两百条，给足时间
+  let 删了钥匙 = false;
+  const 转走了 = await prisma.$transaction(async (tx) => {
+    const 分 = await 停用分拣(tx, id, 方式, 有规矩("设置"));
+    const 项目 = await 离职转给接手人(tx, 分, id, transferToId, me.id, 记分配);
+    await 离职放进公海(tx, 分, me.id);
+    // 企业版卡点：他手上没解决的转给接手人待接受；项目进了公海的回看板（跟着项目走）
+    await 交接卡点(tx, id, transferToId, me.id, 分.进公海项目);
+    const 真停 = (await tx.user.updateMany({ where: { id, active: true }, data: { active: false } })).count === 1;
+    if (真停) await 停用记离职(tx, id, me.id); // T-1477
+    // 停用就删掉 TA 的外部 AI 工具钥匙，重新启用要自己再生成（T-1029）
+    删了钥匙 = await 停用删钥匙(tx, id);
+    const { 订单项目: _, ...记 } = 分;
+    return { ...记, 项目 };
+  }, { timeout: 30_000 });
+
+  await 验证待办跟人(); // T-1276：停用转交换了项目负责人
+  await 进公海挂靠通知(转走了.进公海客户); // 进公海关掉的挂靠申请，事务提交了再通知申请人（P-挂靠-01 / 02）
+
+  const [被停, 接手] = await Promise.all([
+    prisma.user.findUnique({ where: { id }, select: { name: true } }),
+    prisma.user.findUnique({ where: { id: transferToId }, select: { name: true } }),
+  ]);
+  const 进公海 = 转走了.进公海客户.length + 转走了.本来在公海.length;
+  await recordAudit({
+    user: me, action: "deactivate", entity: "User", entityId: id,
+    summary: `停用成员「${被停?.name ?? id}」，转交给「${接手?.name ?? transferToId}」：` +
+      `${转走了.客户.length} 位客户、${转走了.商机.length} 个进行中商机、${转走了.计划.length + 转走了.待办.length} 条没完成的计划和待办、` +
+      `${转走了.线索.length} 条线索、${转走了.渠道.length} 个渠道` + (转走了.项目.length ? `、${转走了.项目.length} 个项目` : "") +
+      (方式 === "公海" ? `；${进公海} 位客户退回公海` + (转走了.进公海项目.length ? `、${转走了.进公海项目.length} 个项目退回线索公海` : "") : "") +
+      "（历史业绩不动）" + (删了钥匙 ? 停用带钥匙话 : ""),
+    // 转交时详情和开关加入前一字不差（差分测试逐字段比）；只有放进公海才多记方式和进公海的清单
+    detail: 方式 === "公海"
+      ? { userId: id, transferToId, 方式, 转走了 }
+      : {
+          userId: id, transferToId,
+          转走了: {
+            客户: 转走了.客户, 商机: 转走了.商机, 待办: 转走了.待办, 计划: 转走了.计划, 线索: 转走了.线索, 渠道: 转走了.渠道,
+            ...(转走了.项目.length ? { 项目: 转走了.项目 } : {}),
+          },
+        },
+  });
+
+  revalidatePath("/settings");
+  revalidatePath("/customers");
+  revalidatePath("/leads");
+  revalidatePath("/channels");
+  revalidatePath("/projects");
+  return { ok: true as const };
+}
+
+/**
+ * 企业版办离职（11-03 C4-4 / B7-2）：只停用，名下客户、项目、商机、线索、渠道原地不动（负责人仍是他），
+ * 不再有「放进公海」，也不当场选接手人；之后由他的直属上级或系统管理员在「项目 → 离职交接」里交给接手人
+ * （lib/enterprise/offboard-handover.ts）。他手上没解决的卡点照旧给直属上级（交接卡点 接手人传空）。
+ * 重新启用时数据还在他名下，不用退回
+ */
+async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, id: string, 方式: 停用方式) {
+  if (方式 === "公海") return { ok: false as const, error: "离职不再放进公海：停用后名下客户原地不动，到「项目 → 离职交接」里交给接手人" };
+  if (!停用方式们.includes(方式)) return { ok: false as const, error: "交接方式不对，刷新再试" };
+  const 被停 = typeof id === "string" && id ? await prisma.user.findUnique({ where: { id }, select: { name: true, active: true } }) : null;
+  if (!被停) return { ok: false as const, error: "这个成员已不存在，请刷新重试" };
+  if (!被停.active) return { ok: true as const };
+  if (await wouldLoseLastAdmin(id)) {
+    return { ok: false as const, error: "这是最后一位能管设置的总管理，停用后就没人能管成员、改角色了。请先在组织架构里给另一位设上总管理。" };
+  }
+  if (await 离职交接中(id)) {
+    return { ok: false as const, error: "这位成员的离职交接还在等接手人确认：先在客户页「交接中」里撤回，再重新办" };
+  }
+  let 分: Awaited<ReturnType<typeof 停用分拣>>;
+  const 原财务 = 指定人们("财务", await 读组织于(prisma));
+  let 删了钥匙 = false;
+  let 真停了 = false, 作废了: Awaited<ReturnType<typeof 停用作废转让>> = [];
+  try {
+    分 = await prisma.$transaction(async (tx) => {
+      // 「留一位能管设置的系统管理员」在事务里再守一遍：和别人同时改组织架构、停用另一位时，写完重查一位不剩就回滚（P-判定-06）
+      const 原有 = 有人能管设置(await 读组织于(tx));
+      const 分 = await 停用分拣(tx, id, "转交", true);
+      await 交接卡点(tx, id, null, me.id, []);
+      // 带「还在职」条件改：连点两次、两人同时停用，只有真停掉的那次发通知、记日志
+      真停了 = (await tx.user.updateMany({ where: { id, active: true }, data: { active: false } })).count === 1;
+      if (真停了) await 停用记离职(tx, id, me.id); // T-1477：和停用同一笔，停用回滚离职日也不留
+      作废了 = await 停用作废转让(tx, id, me.id);
+      if (真停了) 删了钥匙 = await 停用删钥匙(tx, id);
+      if (原有 && !有人能管设置(await 读组织于(tx))) throw new 留一位系统管理员错(留一位系统管理员话);
+      return 分;
+    }, { timeout: 30_000, maxWait: 15_000 });
+  } catch (e) {
+    if (e instanceof 留一位系统管理员错) return { ok: false as const, error: "这是最后一位能管设置的总管理，停用后就没人能管成员、改角色了。请先在组织架构里给另一位设上总管理。" };
+    throw e;
+  }
+  if (!真停了) return { ok: true as const };
+  // 录音点评（PR6）：TA 没发出的录音（草稿、转写中、整理中）放弃、文件当场删；出错不挡停用，清理一轮兜底
+  await 停用成员录音(id).catch((e) => console.warn(`[录音清理] 停用成员录音出错：${e instanceof Error ? e.message.slice(0, 200) : e}`));
+  const 项目 = (await getBusiness()).projectMode === true ? 分.项目.length : 0;
+  await recordAudit({
+    user: me, action: "deactivate", entity: "User", entityId: id,
+    summary: `停用成员「${被停.name}」：名下 ${分.客户.length} 位客户` + (项目 ? `、${项目} 个项目` : "") + "原地不动（负责人仍是 TA），到「离职交接」里交给接手人" + (作废了.length ? `；${作废了.length} 笔没确认的转让作废` : "") + (删了钥匙 ? 停用带钥匙话 : ""),
+    detail: { userId: id, ...(作废了.length ? { 作废转让: 作废了.map((h) => h.id) } : {}), 原地不动: { 客户: 分.客户.length, 项目, 商机: 分.商机.length, 线索: 分.线索.length, 渠道: 分.渠道.length } },
+  });
+  await 服务端零散口.财务换人(原财务);
+  await 旧转让作废通知(作废了, id, me.id);
+  await 停用待交接通知(id, 被停.name, { 客户: 分.客户.length, 项目 }, me.id);
+  for (const p of ["/settings", "/customers", "/leads", "/channels", "/projects", "/projects/handover"]) revalidatePath(p);
+  return { ok: true as const };
+}
+
+/**
+ * 企业版飞书登录：解绑这个成员记下的飞书身份（换了飞书号、第一次按姓名绑错了人）。
+ * 解了之后他下次用飞书登录，重新按姓名认。只有管理员能解。
+ */
+export async function 解绑飞书身份(id: string) {
+  const me = await requireAdmin();
+  const u = typeof id === "string" && id ? await prisma.user.findUnique({ where: { id }, select: { name: true, feishuOpenId: true } }) : null;
+  if (!u) return { ok: false as const, error: "这个成员已不存在，请刷新重试" };
+  if (!u.feishuOpenId) return { ok: true as const };
+  await 设置口.解绑飞书(id);
+  await recordAudit({
+    user: me, action: "update", entity: "User", entityId: id,
+    summary: `解绑成员「${u.name}」的飞书身份`,
+  });
+  revalidatePath("/settings");
+  return { ok: true as const };
+}
+
+/**
+ * 改自己的名字。**任何人都可以改自己的名字**——不需要管理员；职位按 E-384 一律去「设置 → 成员与部门」改，这里改不了。
+ *
+ * 在这之前，改名只存在于「团队成员 → 编辑成员」那个弹窗里，而那个弹窗只有管理员打得开：
+ * 一个销售想把自己的名字从邮箱前缀改成中文名，得去求管理员。
+ * 名字不是权限，是称呼——它出现在左下角、在每一条跟进的署名上、在业绩榜上。
+ *
+ * 登录名（email 那一列）**不在这里改**：它同时是控制面账号的标识，
+ * 改一边不改另一边就登不进来（见 saveUser 里那段注释）。
+ */
+export async function 改我的资料(input: { name: string; title?: string }) {
+  const me = await requireUser();
+  // 切换视图（只读）：写库会抛只读错，冒到界面只剩「保存失败」，这里直说
+  if (await 正在切换视图()) return { ok: false as const, error: new 视图只读错误().message };
+  const name = input.name.trim();
+  if (!name) return { ok: false as const, error: "名字不能为空" };
+  if (name.length > 20) return { ok: false as const, error: "名字最多 20 个字" };
+
+  const 旧 = await prisma.user.findUnique({ where: { id: me.id }, select: { name: true, title: true } });
+  if (!旧) return { ok: false as const, error: "用户不存在" };
+  /*
+    职位只让系统管理员在「团队成员」里改（E-384）：已开票名单认「职位是财务」，本人能自改职位就能绕过。
+    不带职位（或带的不是字符串）= 不改；带了且和库里不同 = 想改，一律拒绝（系统管理员也统一去团队成员改，这里只留名字）。
+    飞书 / 钉钉同步走 org-sync，不经过这里，不受影响。
+  */
+  // 比较时库里值和传入值都 trim：库里带首尾空格的老数据不会让正常改名被误拒；相等就写回库里原值
+  const title = typeof input.title !== "string" || input.title.trim() === 旧.title.trim() ? 旧.title : input.title.trim();
+  if (title !== 旧.title) return { ok: false as const, error: "职位只能由系统管理员在「设置 → 成员与部门」里修改" };
+  if (旧.name === name && 旧.title === title) return { ok: true as const };
+
+  await prisma.user.update({ where: { id: me.id }, data: { name, title } });
+  await recordAudit({
+    user: me, action: "update", entity: "User", entityId: me.id,
+    summary: `改了自己的资料：${旧.name}${旧.title ? `（${旧.title}）` : ""} → ${name}${title ? `（${title}）` : ""}`,
+    detail: { from: { name: 旧.name, title: 旧.title }, to: { name, title } },
+  });
+  // 名字出现在左栏、署名、业绩榜上，改完整站都要跟着变
+  revalidatePath("/", "layout");
+  return { ok: true as const };
+}
+
+/**
+ * 接收设置·本人开关（E-1141 / T-0222）：只改自己，两个开关（接收、周末假日接收）。
+ * 谁能用：企业版里能当负责人的（销售、销售管理）；别人没有这一栏。管理员暂停（回收次数满）本人开着也解不开，读的时候才合并（receive-self.ts）。
+ * 切换视图（只读）拦；留一条操作记录（谁、何时、原 → 新）
+ */
+export async function 改我的接收设置(input: { 接收?: boolean; 周末假日接收?: boolean; 提醒间隔?: number }) {
+  const me = await requireUser();
+  if (await 正在切换视图()) return { ok: false as const, error: new 视图只读错误().message };
+  if (!有规矩("设置")) return { ok: false as const, error: "这个版本没有接收设置" };
+  const 新: { 接收?: boolean; 周末假日接收?: boolean } = {};
+  if (typeof input?.接收 === "boolean") 新.接收 = input.接收;
+  if (typeof input?.周末假日接收 === "boolean") 新.周末假日接收 = input.周末假日接收;
+  const 间隔 = input?.提醒间隔;
+  if (新.接收 === undefined && 新.周末假日接收 === undefined && 间隔 === undefined) return { ok: false as const, error: "没有要改的" };
+  const 不行 = await 不能当负责人(me.id);
+  if (不行) return { ok: false as const, error: "你的身份不接收新的线索，没有这一项设置" };
+  if (间隔 !== undefined) {
+    const 原间隔 = await 读提醒间隔(me.id);
+    if (!(await 存提醒间隔(me.id, 间隔))) return { ok: false as const, error: "关着接收时才能改提醒，天数填 0 到 7" };
+    await recordAudit({ user: me, action: "update", entity: "User", entityId: me.id, summary: `改了自己的接收关闭提醒间隔：${原间隔} → ${间隔}（天，0 = 不提醒）`, detail: { from: 原间隔, to: 间隔 } });
+    revalidatePath("/", "layout");
+    return { ok: true as const, 设置: await 读本人接收(me.id) };
+  }
+  const 旧 = await 读本人接收(me.id);
+  const 出 = await 存本人接收(me.id, 新);
+  if (旧.接收 !== 出.接收 || 旧.周末假日接收 !== 出.周末假日接收) {
+    const 话 = (x: { 接收: boolean; 周末假日接收: boolean }) => `接收${x.接收 ? "开" : "关"}、周末假日接收${x.周末假日接收 ? "开" : "关"}`;
+    await recordAudit({
+      user: me, action: "update", entity: "User", entityId: me.id,
+      summary: `改了自己的接收设置：${话(旧)} → ${话(出)}`,
+      detail: { from: 旧, to: 出 },
+    });
+  }
+  revalidatePath("/", "layout");
+  return { ok: true as const, 设置: 出 };
+}
+
+/** 改自己的密码。任何人都可以改自己的 */
+export async function changeMyPassword(oldPwd: string, newPwd: string) {
+  // 岗位账号（T-1056）进不了别的页，改自己的密码单独认他
+  const me = (await 岗位登录人()) ?? (await requireUser());
+  // 切换视图（只读）：写库会抛只读错，冒到界面只剩「保存失败」，这里直说
+  if (await 正在切换视图()) return { ok: false as const, error: new 视图只读错误().message };
+  const user = await prisma.user.findUnique({ where: { id: me.id } });
+  if (!user) return { ok: false as const, error: "用户不存在" };
+
+  const 对得上 = await 核对密码串(oldPwd, user.password);
+  if (!对得上) return { ok: false as const, error: "原密码错误" };
+  // 界面上有长度校验，但接口直调能绕开——空密码会让任何人用这个账号登进来
+  if (!newPwd || newPwd.length < MIN_PASSWORD) {
+    return { ok: false as const, error: `新密码至少 ${MIN_PASSWORD} 位` };
+  }
+  if (newPwd === oldPwd) {
+    return { ok: false as const, error: "新密码不能与原密码相同" };
+  }
+  /*
+    自部署（11-03）：记下改密时刻，比它早签发的会话——别的设备上的——一律作废（lib/auth.ts getSessionUser）。
+    本人这张也早于它，当场再签一张，免得改完密码被踢回登录页。
+  */
+  await prisma.user.update({
+    where: { id: me.id },
+    data: { password: await 哈希密码(newPwd), passwordChangedAt: new Date() },
+  });
+  await createSession(me.id);
+  // 只记「改过密码」这件事，不记任何密码内容
+  await recordAudit({
+    user: me, action: "password", entity: "User", entityId: me.id,
+    summary: `${me.name} 修改了自己的登录密码`,
+  });
+  return { ok: true as const };
+}
+
+/* ---------- AI 接入 ---------- */
+
+const 是网址 = (s: string) => /^https?:\/\//.test(s.trim());
+
+/**
+ * 本机的设置（AI 接入、MCP、自动判断）：只有管理员能改。
+ * 原来桌面端本地模式下业务员在自己电脑上也能改，那条分支死代码第三批删了（企业版里 DESKTOP_LOCAL 恒不为 1）
+ */
+async function 能改本机设置() {
+  await requireUser();
+  return requireAdmin();
+}
+/** 本机的口子（MCP 令牌、导入让 AI 认列）：同 能改设置（企业版 = 总管理，管理员 admin 只读不给令牌） */
+const 本机说了算 = (me: { id: string; role: string }) => 能改设置(me);
+
+/**
+ * 保存 AI 接入配置。只有管理员能改；日志只记"改了"，不记任何值——
+ * 地址与模型名无所谓，但同一条日志里不能出现 key，哪怕是尾号。
+ */
+export async function saveLlmSettings(input: { baseUrl: string; model: string; apiKey?: string | null; options?: ModelOption[] }) {
+  const me = await 能改本机设置();
+  if (!是网址(input.baseUrl)) return { ok: false as const, error: "接口地址要以 http:// 或 https:// 开头" };
+  if (!input.model.trim()) return { ok: false as const, error: "请填写模型名" };
+  await saveLlmConfig(input);
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "llm", summary: `修改了「${AI页签名}」里的模型配置` });
+  revalidatePath("/", "layout");
+  return { ok: true as const };
+}
+
+export async function clearLlmSettings() {
+  const me = await 能改本机设置();
+  await clearLlmConfig();
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "llm", summary: `清除了界面里「${AI页签名}」的模型配置` });
+  revalidatePath("/", "layout");
+  return { ok: true as const };
+}
+
+/** 用表单里当前填的值发一次最小请求；key 留空则用已保存的 */
+export async function testLlmSettings(input: { baseUrl: string; model: string; apiKey?: string | null }) {
+  await 能改本机设置();
+  const 拒 = await 视图外部拒();
+  if (拒) return 拒;
+  if (!是网址(input.baseUrl)) return { ok: false as const, error: "接口地址要以 http:// 或 https:// 开头" };
+  const cfg = await resolveLlmConfigForTest(input);
+  if (!cfg) return { ok: false as const, error: "还没有 API Key：请先填写" };
+  return testLlm(cfg);
+}
+
+/* ---------- 业务配置 ---------- */
+
+/** 看到的 = 表单打开时那份：别人刚改的项留着，两人改同一项改得不同就不存（T-1594）。值 = 真存下的 */
+export async function saveBusinessSettings(cfg: BusinessConfig, 看到的?: BusinessConfig) {
+  const me = await requireAdmin();
+  // 企业版先锁住（模版、项目模式、公海天数不认表单的），改了哪几项、补不补来源都按锁过的算
+  const 规整 = (x: BusinessConfig) => (有规矩("设置") ? 企业版锁定(mergeBusiness(x)) : mergeBusiness(x));
+  const 叫法错 = (x: BusinessConfig): string | null => Object.values(状态名问题(x))[0] ?? Object.values(阶段名问题(x))[0] ?? null;
+  const 我 = 规整(cfg);
+  const 错 = 叫法错(我);
+  if (错) return { ok: false as const, error: 错 };
+  if (我.customer.length > 6) return { ok: false as const, error: "核心名词请控制在 6 个字以内，它会出现在表头和按钮上" };
+  if (我.brief.length > 500) return { ok: false as const, error: "业务简介请控制在 500 字以内" };
+  const 存 = await 合着存业务(我, 看到的 && 规整(看到的), ([k]) => BUSINESS_FIELD_LABELS[k as keyof BusinessConfig] ?? k, 叫法错);
+  if ("error" in 存) return { ok: false as const, error: 存.error };
+  const { 旧: before, 新: merged } = 存;
+  const changed = (Object.keys(merged) as (keyof BusinessConfig)[]).filter(
+    (k) => JSON.stringify(merged[k]) !== JSON.stringify(before[k]),
+  );
+  await recordAudit({
+    user: me, action: "update", entity: "Setting", entityId: "business",
+    summary: `修改了业务基础设置：${changed.length ? changed.map((k) => BUSINESS_FIELD_LABELS[k]).join("、") : "无实际变化"}`,
+    detail: Object.fromEntries(changed.map((k) => [BUSINESS_FIELD_LABELS[k], { 改前: before[k], 改后: merged[k] }])),
+  });
+  // 切到外贸：给老客户补一次来源（渠道 / 线索上的），外贸模版不摆渠道（lib/customer-extra-db.ts 补来源）
+  const 补了来源 = before.template !== "trade" && merged.template === "trade" ? await 补来源() : 0;
+  if (补了来源) {
+    await recordAudit({ user: me, action: "update", entity: "Customer", entityId: "business", summary: `切到外贸模版：${补了来源} 位${merged.customer}的来源从渠道 / 线索补进了外贸档案` });
+  }
+  revalidatePath("/", "layout");
+  return { ok: true as const, 补了来源, ...(看到的 ? { 值: merged } : {}) };
+}
+
+const BUSINESS_FIELD_LABELS: Record<keyof BusinessConfig, string> = {
+  brief: "业务简介", customer: "核心名词", fields: "档案字段名", grades: "档案字段 2 的选项", sources: "线索来源", industries: "行业选项", statusLabels: "状态显示名", stageLabels: "商机阶段名",
+  template: "模版", currency: "本位币", poolDays: "自动放进公海", projectMode: "项目模式",
+};
+
+/* ---------- 桌面端 ---------- */
+
+/* ---------- MCP 接入 ---------- */
+
+/**
+ * 让别人的 agent 连进来查这个 CRM（Claude Code / Codex / Claude 桌面端）。
+ *
+ * 这是我们**唯一**一处「反过来」的接口：平时是我们去调模型，这条是别人来调我们。
+ * 对一人公司那个人群最有用——他多半已经在付 Claude 或 ChatGPT 的钱，
+ * 用自己的订阅和 agent 来问自己的客户本，数据一步不出本机。
+ *
+ * 令牌在这里明着回给管理员：它是本机的一把钥匙，而这一页只有管理员进得来。
+ * 「只显示一次」在这里帮倒忙——人复制到一半被打断，就只剩「重新生成」一条路，
+ * 而重新生成会把已经配好的客户端全部踢下线。
+ */
+export async function 查MCP接入(): Promise<{
+  可用: boolean;
+  已开: boolean;
+  地址: string;
+  令牌: string | null;
+}> {
+  const me = await requireUser();
+  // 企业版没有共用令牌了（T-1029，每人一把钥匙，见 mcp-actions.ts）
+  const 可用 = !有规矩("设置");
+  if (!可用 || !(await 本机说了算(me))) return { 可用: false, 已开: false, 地址: "", 令牌: null };
+  const t = await 读令牌();
+  return { 可用: true, 已开: Boolean(t), 地址: MCP地址(), 令牌: t?.token ?? null };
+}
+
+export async function 开启MCP(): Promise<{ ok: true; 令牌: string; 地址: string } | { ok: false; error: string }> {
+  const me = await requireUser();
+  if (!(await 本机说了算(me))) return { ok: false, error: "只有管理员能开这个口子" };
+  if (有规矩("设置")) return { ok: false, error: "这个版本改成每人一把钥匙了：到「设置 → 个人资料 → 接外部 AI 工具」里生成" };
+  const t = await 生成令牌(me.id);
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "mcpToken", summary: "生成了 MCP 接入令牌（旧的同时作废）" });
+  return { ok: true, 令牌: t.token, 地址: MCP地址() };
+}
+
+export async function 关闭MCP(): Promise<{ ok: boolean }> {
+  const me = await requireUser();
+  if (!(await 本机说了算(me)) || 有规矩("设置")) return { ok: false };
+  await 撤销令牌();
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "mcpToken", summary: "关掉了 MCP 接入（令牌已撤销）" });
+  return { ok: true };
+}
+
+/* ---------- 导入时让 AI 认列（判断类模型；存储和函数名还叫「自动判断」） ---------- */
+/**
+ * 开着时导入第 1 步多一颗「让 AI 认一下」，人点了才发（2026-10-04 L-076，原来是读完表就自动发）。默认关。
+ *
+ * 没配 JEV_API_KEY 的部署（自部署的开源版多半如此）一律「不可用」，界面上不摆这个开关：
+ * 摆一个关了也没区别的开关，只会让人以为自己关掉了什么。
+ */
+export async function 查自动判断(): Promise<{ 可用: boolean; 已开: boolean }> {
+  const me = await requireUser();
+  if (!判断可用() || !(await 本机说了算(me))) return { 可用: false, 已开: false };
+  return { 可用: true, 已开: await 自动判断开着() };
+}
+
+export async function 设自动判断开关(开: boolean): Promise<void> {
+  const me = await requireUser();
+  if (!(await 本机说了算(me))) throw new Error("只有管理员能改");
+  await 设自动判断(开);
+  await recordAudit({
+    user: me, action: "update", entity: "Setting", entityId: "assist",
+    summary: 开 ? "打开了「导入时让 AI 认列」" : "关掉了「导入时让 AI 认列」",
+  });
+}
+
+/**
+ * 设置 →「全公司规则」里改不了的那一项点「找总管理开通」（原型 st.lock，P-界面-46）：给在职的系统管理员各发一条站内通知，
+ * 写明谁想改哪一项。同一人同一项一天只发一次（去重键带日期），连点不刷屏。回发给了谁，按钮原地写「已发给 xx」
+ */
+export async function 找总管理开通(项: string): Promise<{ ok: true; 发给: string[] } | { ok: false; error: string }> {
+  const me = await requireUser();
+  if (!有规矩("设置")) return { ok: false, error: "这个版本没有这项" };
+  const { 锁着的规则 } = await import("@/lib/enterprise/settings-scope");
+  const 那项 = 锁着的规则.find((x) => x.key === 项);
+  if (!那项) return { ok: false, error: "没有这一项设置" };
+  const org = await 读组织();
+  const 管们 = [...org.成员.keys()].filter((id) => id !== me.id && 是系统管理员of(org, id));
+  if (!管们.length) return { ok: false, error: "现在没有在职的系统管理员，请直接联系公司负责人" };
+  const { notify } = await import("@/lib/enterprise/notify");
+  // 一天按北京算（审核 11-18 通知 P2-1）：原来取 UTC 日，北京 00:00–08:00 和当天白天被记成两天
+  const 今天 = beijingDay(new Date());
+  await notify(管们, {
+    kind: "设置", title: `${me.name} 想改「${那项.名}」`,
+    body: `${me.name} 在设置里点了「找总管理开通」：${那项.说明}。这一项只有系统管理员能改，要改请到 设置 里处理或和他沟通。`,
+    link: "/settings", key: `ask-setting:${me.id}:${项}:${今天}`,
+  });
+  const 人 = await prisma.user.findMany({ where: { id: { in: 管们 } }, select: { name: true } });
+  return { ok: true, 发给: 人.map((u) => u.name) };
+}
+
+/* ---------- 企业版「客户背调」总开关（默认关；系统管理员在设置 → AI 接入里拨） ---------- */
+/** 12-02：只有系统管理员能拨（条线总管理、别的管理员都不行）：开着就是花中转站的钱 */
+async function 是系统管理员(me: { id: string; role: string }): Promise<boolean> {
+  const org = await 权限组织();
+  return !!org && 是系统管理员of(org, me.id) && (await 本机说了算(me));
+}
+
+export async function 查客户背调开关(): Promise<{ 可用: boolean; 已开: boolean }> {
+  const me = await requireUser();
+  if (!有规矩("设置") || !(await 是系统管理员(me))) return { 可用: false, 已开: false };
+  return { 可用: true, 已开: await 客户背调开着() };
+}
+
+export async function 设客户背调开关(开: boolean): Promise<void> {
+  const me = await requireUser();
+  if (!有规矩("设置") || !(await 是系统管理员(me))) throw new Error("只有系统管理员能改");
+  if (typeof 开 !== "boolean") throw new Error("开关只能开或关");
+  await 设客户背调(开);
+  revalidatePath("/", "layout");
+  await recordAudit({
+    user: me, action: "update", entity: "Setting", entityId: "entResearchOn",
+    summary: 开 ? "打开了「客户背调」" : "关掉了「客户背调」",
+  });
+}

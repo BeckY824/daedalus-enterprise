@@ -9,14 +9,22 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
-import { 改节点, 勾交付, 角色字典, 加角色, 改角色, 企业版默认角色们, 企业版默认角色id, 改项目, 加组员, 换组员角色, 移出组员, 异常类别字典, 加异常类别, 改异常类别, 默认异常类别们, 放回公海, 领取公海项目, 公海超时收回, 回邀请, 待我回的邀请, 记项目沟通 } from "@/lib/project/db"; import { 能管项目 } from "@/lib/biz-core/project-can"; import { 持有数, 各人持有数 } from "@/lib/biz-core/holding-cap";
+import { 改节点, 勾交付, 角色字典, 加角色, 改角色, 企业版默认角色们, 企业版默认角色id, 加组员, 换组员角色, 移出组员, 异常类别字典, 加异常类别, 改异常类别, 默认异常类别们, 回邀请, 待我回的邀请 } from "@/lib/project/db";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
+import { 改项目 } from "@/lib/flows/edit-project";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
+import { 能管项目 } from "@/lib/biz-core/project-can";
+import { 持有数, 各人持有数 } from "@/lib/biz-core/holding-cap";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 客户的项目数 } from "@/lib/project-core/db";
-import { 先过审核话 } from "@/lib/project/handover";
+import { 先过审核话 } from "@/lib/flows/project-handover";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 限定条件 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 补内贸线 } from "./helpers/seed-line";
+import { notify } from "@/lib/enterprise/notify";
 
 let 老板: { id: string; role: string };
 let 乙: { id: string; role: string };
@@ -481,19 +489,19 @@ describe("项目组", () => {
   it("加人先发邀请（记谁拉的）；重复加拦；停用的人加不进", async () => {
     const p = await 项目(乙.id);
     const [r] = await 角色字典();
-    expect(await 加组员(乙, p.id, 丙.id, r.id)).toEqual({ ok: true });
+    expect(await 加组员(乙, p.id, 丙.id, r.id, notify)).toEqual({ ok: true });
     expect(await prisma.projectMember.findFirstOrThrow({ where: { projectId: p.id } })).toMatchObject({ userId: 丙.id, roleId: r.id, inviteStatus: "INVITED", invitedById: 乙.id });
-    expect(await 加组员(乙, p.id, 丙.id)).toMatchObject({ ok: false, error: expect.stringContaining("邀请过") });
+    expect(await 加组员(乙, p.id, 丙.id, undefined, notify)).toMatchObject({ ok: false, error: expect.stringContaining("邀请过") });
     const 丁 = await 人("ding", "SALES");
     await prisma.user.update({ where: { id: 丁.id }, data: { active: false } });
-    expect(await 加组员(乙, p.id, 丁.id)).toMatchObject({ ok: false, error: expect.stringContaining("停用") });
+    expect(await 加组员(乙, p.id, 丁.id, undefined, notify)).toMatchObject({ ok: false, error: expect.stringContaining("停用") });
   });
 
   it("同事加不了人、换不了角色、移不了人", async () => {
     const p = await 项目(乙.id);
-    await 加组员(乙, p.id, 老板.id);
+    await 加组员(乙, p.id, 老板.id, undefined, notify);
     const m = await prisma.projectMember.findFirstOrThrow();
-    expect(await 加组员(丙, p.id, 丙.id)).toMatchObject({ ok: false });
+    expect(await 加组员(丙, p.id, 丙.id, undefined, notify)).toMatchObject({ ok: false });
     expect(await 换组员角色(丙, m.id, null)).toMatchObject({ ok: false });
     expect(await 移出组员(丙, m.id)).toMatchObject({ ok: false });
     expect(await prisma.projectMember.count()).toBe(1);
@@ -502,10 +510,10 @@ describe("项目组", () => {
   it("停用的角色不让新选；已经用着它的组员能换走；移出后再移一次也算成", async () => {
     const p = await 项目(乙.id);
     const [甲角色, 乙角色] = await 角色字典();
-    await 加组员(乙, p.id, 丙.id, 甲角色.id);
+    await 加组员(乙, p.id, 丙.id, 甲角色.id, notify);
     const m = await prisma.projectMember.findFirstOrThrow();
     await 改角色(老板, 甲角色.id, { active: false });
-    expect(await 加组员(乙, p.id, 老板.id, 甲角色.id)).toMatchObject({ ok: false, error: expect.stringContaining("停用") });
+    expect(await 加组员(乙, p.id, 老板.id, 甲角色.id, notify)).toMatchObject({ ok: false, error: expect.stringContaining("停用") });
     expect(await 换组员角色(乙, m.id, 甲角色.id)).toEqual({ ok: true });
     expect(await 换组员角色(乙, m.id, 乙角色.id)).toEqual({ ok: true });
     expect((await prisma.projectMember.findUniqueOrThrow({ where: { id: m.id } })).roleId).toBe(乙角色.id);
@@ -520,12 +528,24 @@ describe("企业版项目组：邀请 → 同意 / 拒绝（10-26）", () => {
   beforeEach(() => { vi.stubEnv("CRM_ENTERPRISE", "1"); });
   afterEach(() => { vi.unstubAllEnvs(); });
 
+  it("组员拉人：用传进来的那个函数告诉项目负责人，只发一条；负责人自己拉不发", async () => {
+    const p = await 项目(乙.id);
+    const 发 = vi.fn(async () => 1);
+    const 丁 = await 人("ding", "SALES");
+    await prisma.entMember.update({ where: { userId: 丙.id }, data: { bizRole: "project_ops" } });
+    await prisma.projectMember.create({ data: { projectId: p.id, userId: 丙.id, inviteStatus: "JOINED" } });
+    expect(await 加组员(乙, p.id, 老板.id, undefined, 发)).toEqual({ ok: true });
+    expect(发).not.toHaveBeenCalled();
+    expect(await 加组员(丙, p.id, 丁.id, undefined, 发)).toEqual({ ok: true });
+    expect(发.mock.calls).toEqual([[[乙.id], { kind: "项目组", title: "bing 邀请 ding 加入项目「一号项目」", link: `/projects/${p.id}` }]]);
+  });
+
   it("加组员 = 发邀请；只有本人能回；同意进组、拒绝记没接受；拒绝过的能再邀；邀请着的不能重复邀", async () => {
     const p = await 项目(乙.id);
-    expect(await 加组员(乙, p.id, 丙.id)).toEqual({ ok: true });
+    expect(await 加组员(乙, p.id, 丙.id, undefined, notify)).toEqual({ ok: true });
     const m = await prisma.projectMember.findFirstOrThrow({ where: { projectId: p.id } });
     expect(m).toMatchObject({ userId: 丙.id, inviteStatus: "INVITED", invitedById: 乙.id });
-    expect(await 加组员(乙, p.id, 丙.id)).toMatchObject({ ok: false, error: expect.stringContaining("邀请过") });
+    expect(await 加组员(乙, p.id, 丙.id, undefined, notify)).toMatchObject({ ok: false, error: expect.stringContaining("邀请过") });
     expect((await 待我回的邀请(丙)).map((r) => [r.项目, r.负责人, r.邀请人])).toEqual([["一号项目", "yi", "yi"]]);
     expect(await 待我回的邀请(乙)).toEqual([]);
     // 别人替他点不行
@@ -535,25 +555,25 @@ describe("企业版项目组：邀请 → 同意 / 拒绝（10-26）", () => {
     expect(await 回邀请(丙, m.id, true)).toMatchObject({ ok: false, error: expect.stringContaining("拒绝过") });
     expect(await 待我回的邀请(丙)).toEqual([]);
     // 再邀一次，这回同意
-    expect(await 加组员(乙, p.id, 丙.id)).toEqual({ ok: true });
+    expect(await 加组员(乙, p.id, 丙.id, undefined, notify)).toEqual({ ok: true });
     expect((await prisma.projectMember.findUniqueOrThrow({ where: { id: m.id } })).inviteStatus).toBe("INVITED");
     expect(await 回邀请(丙, m.id, true)).toEqual({ ok: true, projectId: p.id });
     expect((await prisma.projectMember.findUniqueOrThrow({ where: { id: m.id } })).inviteStatus).toBe("JOINED");
-    expect(await 加组员(乙, p.id, 丙.id)).toMatchObject({ ok: false, error: expect.stringContaining("已经在") });
+    expect(await 加组员(乙, p.id, 丙.id, undefined, notify)).toMatchObject({ ok: false, error: expect.stringContaining("已经在") });
   });
 
   it("拉自己直接进组，不用自己点同意；系统管理员不是负责人也能加组员（V3.5.1 系统管理员全部）", async () => {
     const p = await 项目(乙.id);
-    expect(await 加组员(丙, p.id, 丙.id)).toMatchObject({ ok: false, error: "只有项目负责人和项目组员能加组员" });
-    expect(await 加组员(乙, p.id, 乙.id)).toEqual({ ok: true });
+    expect(await 加组员(丙, p.id, 丙.id, undefined, notify)).toMatchObject({ ok: false, error: "只有项目负责人和项目组员能加组员" });
+    expect(await 加组员(乙, p.id, 乙.id, undefined, notify)).toEqual({ ok: true });
     expect((await prisma.projectMember.findFirstOrThrow({ where: { userId: 乙.id } })).inviteStatus).toBe("JOINED");
-    expect(await 加组员(老板, p.id, 老板.id)).toEqual({ ok: true });
+    expect(await 加组员(老板, p.id, 老板.id, undefined, notify)).toEqual({ ok: true });
   });
 
   it("同意前看不到项目、记不了沟通；同意后看得到（同事客户下的也行），节点变更、组员、沟通跟着放开（只看不改）", async () => {
     const p = await 项目(乙.id, 客户甲);
     const 看到的 = async () => (await prisma.project.findMany({ where: 限定条件("Project", 丙.id) as never })).map((r) => r.id);
-    expect(await 加组员(乙, p.id, 丙.id)).toEqual({ ok: true });
+    expect(await 加组员(乙, p.id, 丙.id, undefined, notify)).toEqual({ ok: true });
     expect(await 看到的()).toEqual([]);
     expect(await 记项目沟通(丙, p.id, { type: "PHONE", content: "聊了", occurredAt: dayjs().format("YYYY-MM-DD HH:mm") })).toMatchObject({ ok: false });
     const m = await prisma.projectMember.findFirstOrThrow();

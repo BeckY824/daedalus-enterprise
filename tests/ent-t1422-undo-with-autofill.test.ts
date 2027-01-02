@@ -16,11 +16,11 @@ vi.mock("@/lib/capability-store", async (orig) => ({ ...(await orig<Record<strin
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async () => { await mocks.模型中?.(); return mocks.回; } }));
 vi.mock("@/lib/biz-core/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 按必填推进详: async () => ({ 到: mocks.推到 }) }));
-vi.mock("@/app/(app)/projects/actions", async (orig) => ({
+vi.mock("@/actions/project-profile-actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   改项目画像Action: async (id: string, patch: never) => 改项目画像(mocks.当前人, id, patch),
 }));
-vi.mock("@/app/(app)/customers/[id]/actions", async (orig) => ({
+vi.mock("@/actions/customer-detail-actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   deleteFollowUp: async (id: string) => { await prisma.followUp.update({ where: { id }, data: { deletedAt: businessDayjs().toDate() } }); return { ok: true }; },
 }));
@@ -29,8 +29,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 const { 粘贴直写后续 } = await import("@/lib/agent/paste-autofill");
 const { 撤回画像卡, 画像项名 } = await import("@/lib/agent/apply-project");
-const { undoProposal } = await import("@/app/(app)/dashboard/apply");
-const { 退这条自动填的 } = await import("@/lib/project-core/undo-followup-autofill");
+const { undoProposal } = await import("@/actions/ai-apply");
+const { 退这条自动填的 } = await import("@/lib/agent/undo-followup-autofill");
 
 const B = DEFAULT_BUSINESS as BusinessConfig;
 let 乙: { id: string; role: string; name: string }; let 丙: { id: string; role: string; name: string };
@@ -67,6 +67,7 @@ describe("撤沟通连带退自动填入", () => {
     const r = await 撤沟通();
     expect(r).toMatchObject({ ok: true });
     expect(r.ok && r.另说).toMatch(/^一起退回了自动填的：.+、.+$/);
+    expect(r.ok && r.连退).toEqual([{ 号: expect.stringMatching(/^[0-9a-f-]{36}$/), projectId: 项目id, 全退: true, 退了: ["budgetLevel", "priceSense"], 没退: [] }]); // 页面上那张回执照着变（T-1884）
     expect(await 读()).toEqual({ budgetLevel: null, priceSense: null });
   });
   it("一项后来被改过：改过的留着，各说各的；全改过只说没动", async () => {
@@ -74,6 +75,7 @@ describe("撤沟通连带退自动填入", () => {
     await 改项目画像(乙, 项目id, { priceSense: "闻价止步" });
     const r = await 撤沟通();
     expect(r.ok && r.另说).toMatch(/一起退回了自动填的：[^；]+；.+后来改过，没动/);
+    expect(r.ok && r.连退).toMatchObject([{ 全退: false, 退了: ["budgetLevel"], 没退: [{ 键: "priceSense" }] }]);
     expect(await 读()).toEqual({ budgetLevel: null, priceSense: "闻价止步" });
   });
   it("全改过：只说没动", async () => {
@@ -82,6 +84,7 @@ describe("撤沟通连带退自动填入", () => {
     await prisma.project.update({ where: { id: 项目id }, data: { budgetLevel: "预算不足" } });
     const r = await 撤沟通();
     expect(r.ok && r.另说).toMatch(/^.+、.+后来改过，没动$/);
+    expect(r.ok && r.连退).toMatchObject([{ 全退: false, 退了: [], 没退: [{ 键: "budgetLevel" }, { 键: "priceSense" }] }]);
   });
   // 手改走页面那条会留一条「改了哪几项」的操作日志，这里照样写
   const 手改 = async (谁: typeof 乙, patch: Parameters<typeof 改项目画像>[2]) => {

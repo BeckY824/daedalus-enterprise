@@ -1,7 +1,7 @@
 /** 1214A-ui18 纯函数：合并框号码去重（T-0260）、回收站已并入沉底（T-0267）、合并框去硬边样式文件（T-0260） */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import { 号码去重 } from "@/app/(app)/customers/[id]/merge-phones";
+import { 号码去重 } from "@/components/customer/merge-phones";
 import { 已并入沉底 } from "@/app/(app)/settings/trash-order";
 
 describe("合并框号码去重", () => {

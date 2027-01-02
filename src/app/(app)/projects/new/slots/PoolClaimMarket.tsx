@@ -16,9 +16,9 @@ import {
   认带进来的, 领后传附件, 按规则分配提示, 指定分配提示,
   指定领取说明, 指定领取新建说明, 查重领取说明, 查重领取新建说明, 出口C说明,
 } from "@/components/customer/dedupe-claim-shared";
-import { 查重领取, 查重领取框数据, 查重领取复制上一条, type 查重领取沟通, type 查重领取框 } from "../../../customers/pool-actions";
-import { 出口C建线索, 出口C框数据, type 出口C框 } from "../../../customers/repeat-inquiry-actions";
-import type { 查号码结果 } from "../../../customers/number-actions";
+import { 查重领取, 查重领取框数据, 查重领取复制上一条, type 查重领取框 } from "@/actions/dedupe-claim-actions"; import { type 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
+import { 出口C建线索, 出口C框数据, type 出口C框 } from "@/actions/repeat-inquiry-actions";
+import type { 查号码结果 } from "@/actions/number-actions";
 import type { 提交结果, 槽句柄 } from "../new-form-state";
 import type { 记哪几样 } from "./market-unrecorded";
 import { useBusiness } from "@/lib/business-client";

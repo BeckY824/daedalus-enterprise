@@ -13,7 +13,7 @@ const 桩: Plugin = { name: "lfx", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},replace(){},refresh(){},prefetch(){}});export const usePathname=()=>'/x';export const useSearchParams=()=>new URLSearchParams();");
-  stub(/line-fixes\/actions$/, "export const 提交分错线Action=async(id,理由)=>{window.__交=(window.__交||[]).concat([id,理由].join());return window.__回};export const 能报分错线Action=async()=>window.__口;export const 同意分错线Action=async()=>window.__回;export const 退回分错线Action=async()=>window.__回;export const 撤回分错线Action=async()=>window.__回;");
+  stub(/(^|\/)line-fix-actions$/, "export const 提交分错线Action=async(id,理由)=>{window.__交=(window.__交||[]).concat([id,理由].join());return window.__回};export const 能报分错线Action=async()=>window.__口;export const 同意分错线Action=async()=>window.__回;export const 退回分错线Action=async()=>window.__回;export const 撤回分错线Action=async()=>window.__回;");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

@@ -44,13 +44,14 @@ import { 二期起键, 首条起键, 首条状态of } from "@/lib/biz-core/tri-s
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 读沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { saveFollowUp, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
-import { 读项目客户上一条, 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
+import { 读同客户上一条 } from "@/actions/follow-pick-actions";
+import { 读项目客户上一条, 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibility";
 import { beijingDay } from "@/lib/business-clock";
 import { 市场成员key } from "@/lib/biz-core/market";
 import { 清复制读法限频, 复制读法每分钟上限, 限频话 } from "@/lib/enterprise/copy-hint";
-import { 读客户上一条 } from "@/app/(app)/projects/actions";
+import { 读客户上一条 } from "@/actions/project-actions";
 
 /**
  * E-843：客户页状态条要比的「同客户上一条」（读同客户上一条）和保存时服务端 记重复标记 同口径；

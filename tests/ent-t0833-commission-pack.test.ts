@@ -25,7 +25,7 @@ import { 公式没固定找谁话, 没固定原因 } from "@/lib/project-core/se
 import { 存项目费用值 } from "@/packs/finance/lib/fee-values";
 import { 算法设置键 } from "@/packs/finance/lib/fee-algo";
 import { 可开票金额 } from "@/lib/project-core/invoice-amount";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 遮日志底价 } from "@/packs/finance/lib/base-price-log-mask";
 import { 没算出来的提成 } from "@/packs/finance/lib/agent/commission-unfixed";

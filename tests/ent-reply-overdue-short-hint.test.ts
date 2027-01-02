@@ -25,8 +25,8 @@ import {
 } from "@/lib/enterprise/reply-overdue";
 import { 短沟通话of, 超时短沟通话of, 超时短沟通话, 短沟通话 } from "@/lib/biz-core/tri-state-quota";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 type 人 = { id: string; name: string };
@@ -87,7 +87,7 @@ afterAll(async () => { await prisma.$disconnect(); });
 
 describe("E-259 保存后提示（不看三态开关）", () => {
   it("说法：四类原因各一句；超时那句和三态那句同时有时只出超时那句", () => {
-    expect(超时短沟通话("太短")).toBe("已保存。这条不足 4 个字，不算有效沟通，超时未跟进的计时不会停；请补一条写清沟通内容的记录");
+    expect(超时短沟通话("太短")).toBe("已保存。这条字数不够，不算有效沟通，超时未跟进的计时不会停；请补一条写清沟通内容的记录");
     expect(超时短沟通话("占位词")).toContain("只有「跟进」「已联系」这类占位词");
     expect(超时短沟通话("只有链接")).toContain("只有链接、没有文字");
     expect(超时短沟通话("空")).toContain("这条没有文字");
@@ -215,10 +215,10 @@ describe("E-259 超时提醒 / 收回通知正文带原因", () => {
     await 记(id, 丙.id, "帮忙", 京("2026-11-24 10:20")); // 别人记的不引
     await 记(id, 甲.id, "加微信", 京("2026-11-24 10:36"));
     expect(await 超时转扫一遍(京("2026-11-24 10:37"))).toMatchObject({ 提醒: 1 });
-    const 句 = "你 11-24 10:36 记的「加微信」不足 4 个字，不算有效沟通。";
+    const 句 = "你 11-24 10:36 记的「加微信」字数不够，不算有效沟通。";
     const 提 = await 超时通知(甲.id);
     expect(提).toHaveLength(1);
-    expect(提[0].body).toContain(`还没记有效沟通。${句}需负责人本人记录有效沟通（写清沟通内容，中文至少 4 个字；「跟进」「已联系」这类不算）`);
+    expect(提[0].body).toContain(`还没记有效沟通。${句}需负责人本人记录有效沟通（写清沟通内容，太短的不算；「跟进」「已联系」这类也不算）`);
     expect(await 超时转扫一遍(京("2026-11-24 11:07"))).toMatchObject({ 提醒: 1 }); // 再提醒
     expect(await 超时转扫一遍(京("2026-11-24 11:37"))).toMatchObject({ 转出: 1 });
     const 收 = (await 超时通知(甲.id)).at(-1)!;
@@ -246,7 +246,7 @@ describe("E-259 超时提醒 / 收回通知正文带原因", () => {
     // 引用里的号码先打码再截断：号码跨过截断处也不会留下半截原号
     const 跨 = 无效沟通话({ 记于: 京("2026-11-24 10:36"), 内容: "已联系已联系已联系已联系已联系13812345678", 原因: "占位词" }, 现);
     expect(跨).toBe("你 11-24 10:36 记的「已联系已联系已联系已联系已联系138*…」只有「跟进」「已联系」这类占位词，不算有效沟通。");
-    expect(无效沟通话({ 记于: 京("2026-11-24 10:36"), 内容: "回13812345678", 原因: "太短" }, 现)).toBe("你 11-24 10:36 记的「回138****5678」不足 4 个字，不算有效沟通。");
+    expect(无效沟通话({ 记于: new Date(1_700_020_000_000), 内容: "回13812345678", 原因: "太短" }, new Date(1_700_030_000_000))).toMatch(/^你 \d\d-\d\d \d\d:\d\d 记的「回138\*{4}5678」字数不够，不算有效沟通。$/); // 注入的固定时钟
     expect(无效沟通话({ 记于: 京("2026-11-24 10:36"), 内容: "", 原因: "空" }, 现)).toBe("你 11-24 10:36 记的那条沟通没有文字，不算有效沟通。");
     // 计时起点以前记的不引；按时的从提醒时刻（指定回复时间前 30 分钟）起算
     const 按时 = await 分来(丙, 京("2026-11-24 09:00"));

@@ -15,7 +15,7 @@ vi.mock("@/lib/enterprise/change-company", async (原样) => {
   return { ...真, 核换公司: async (...a: Parameters<typeof 真.核换公司>) => { const r = await 真.核换公司(...a); await mocks.核后?.(); return r; } };
 });
 
-import { 建档向导, 建档只建客户, type 建档向导输入, type 只建客户输入 } from "@/app/(app)/projects/actions";
+import { 建档向导, 建档只建客户, type 建档向导输入, type 只建客户输入 } from "@/actions/project-create-actions";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";

@@ -15,7 +15,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 收回改负责人通知, 收回市场改分通知 } from "@/lib/enterprise/notice-recall";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";

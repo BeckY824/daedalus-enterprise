@@ -1,7 +1,7 @@
 "use client";
 
 import { 去价链 } from "@/packs/price-cards"; import { 提醒未计入 } from "@/components/NotCountedTag";
-import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
+import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import AttachEntry from "@/components/project/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { 下一步选择器属性 } from "@/lib/project-core/next-step-picker";
 import { 选择器取值 } from "@/lib/project-core/next-step-time";
@@ -26,13 +26,13 @@ import { CheckOutlined, CloseOutlined, RightOutlined } from "@/components/icons"
 import { motion } from "motion/react";
 import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/components/ProposalCandidates";
 import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-store";
-import { 备注还差 } from "@/lib/swap-remark";
+import { 备注还差 } from "@/lib/agent/swap-remark";
 import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "@/lib/swap-state";
-import { 请画像建议 } from "@/lib/profile-suggest-event"; import { useUndoEcho } from "@/components/profile-undo-event";
+import { 请画像建议 } from "@/lib/profile-suggest-event"; import { useUndoEcho, 报画像退回 } from "@/components/profile-undo-event";
 import ChatSeenAsk, { useChatSeen } from "@/components/ChatSeenAsk";
 import { 记AI卡忽略 } from "@/lib/enterprise/ai-card-ignore-action";
 import { 系统补格 } from "@/lib/biz-core/ai-card-filled";
-import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
+import { applyProposal, undoProposal, 记AI有用 } from "@/actions/ai-apply"; import type { 撤销凭据, 附件去处 } from "@/lib/agent/apply-result";
 import { 有名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 存名片原图, 存名片原图到沟通, 存对话截图, type 原图没传上 } from "./proposal-attach-upload";
 import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, 线索卡地址, type Proposal, type 线索待确认格, type 区域去处, 线索号码种类, 线索号码行 } from "@/lib/agent/proposals";
@@ -42,7 +42,7 @@ import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib
 import { useCreateLineLock } from "./use-line-lock";
 import { 默认分配方向, 方向来源说明 } from "@/lib/biz-core/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
-import { 查重提示 } from "@/lib/biz-core/contact-format"; import FollowCardContact from "./FollowCardContact"; import FollowContactAsk, { useContactAsk } from "./FollowContactAsk"; import { 已记进程话, 卡上附带 } from "@/lib/biz-core/follow-contact-gate-words";
+import { 查重提示 } from "@/lib/contact-format"; import FollowCardContact from "./FollowCardContact"; import FollowContactAsk, { useContactAsk } from "./FollowContactAsk"; import { 已记进程话, 卡上附带 } from "@/lib/biz-core/follow-contact-gate-words";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { useBusiness } from "@/lib/business-client";
 import { 币种符号 } from "@/lib/currency";
@@ -67,13 +67,13 @@ import { 画像入口名 } from "@/lib/project-core/profile-entry-name";
 import { 判沟通无意义 } from "@/lib/biz-core/tri-state-quota";
 import dynamic from "next/dynamic";
 import { 新线索来源, 新线索要下一步, 新线索企业, 新线索取数 } from "@/components/new-lead-context";
-export { 新线索来源, 新线索要下一步, 新线索企业 }; export type { 新线索企业格 } from "@/components/new-lead-context";
+export { 新线索来源, 新线索要下一步, 新线索企业 }; export type { 新线索企业格 } from "@/lib/biz-core/new-lead-grid";
 import DedupeClaimKey from "@/components/customer/DedupeClaimKey";
 import SalesClaimKey from "@/components/customer/SalesClaimKey";
-import RepeatInquiryKey from "@/app/(app)/customers/RepeatInquiryKey";
+import RepeatInquiryKey from "@/components/customer/RepeatInquiryKey";
 import RescueKey from "@/components/customer/RescueKey";
 import RestoreInvalidKey from "@/components/customer/RestoreInvalidKey";
-import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
+import { 沟通可选项目, 读同客户上一条 } from "@/actions/follow-pick-actions";
 import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine"; import NeedPhoneHint from "./NeedPhoneHint"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import QuickNurture, { 建好话 } from "@/components/QuickNurture";
@@ -480,7 +480,7 @@ function Card({
         面板提到全局之后它跟着到了每一页：在客户列表上确认「改成已签约」，
         卡片塌成一行绿字说改好了，而背后那张表还显示着旧状态——
         人要么以为没生效再点一次，要么就信了那张旧表。
-        refresh 只重取服务端数据，不动这一屏的对话（那是模块级的，见 lib/home-thread.ts）。
+        refresh 只重取服务端数据，不动这一屏的对话（那是模块级的，见 lib/agent/home-thread.ts）。
       */
       router.refresh();
       return true;
@@ -532,7 +532,7 @@ function Card({
       if (r.没退?.length) set撤错(`${r.没退.map((x) => x.名).join("、")}：这一项写入后又改过，不能退`);
       return true;
     }
-    撤完收尾(r.另说); return true;
+    撤完收尾(r.另说); r.连退?.forEach(报画像退回); return true;
   }
   function 撤完收尾(另说话 = "") {
     if (建出的去处.current) 忘掉刚建的(建出的去处.current); 建出的去处.current = null;

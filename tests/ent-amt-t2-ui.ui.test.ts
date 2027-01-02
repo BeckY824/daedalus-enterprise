@@ -26,14 +26,14 @@ const plugin: Plugin = { name: "amt-t2", setup(b) {
     export const 发起变更Action=rec('发起变更',{ok:true}),撤回变更Action=rec('撤回变更',{ok:true}),审变更Action=rec('审变更',{ok:true});`);
   stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, `${rec}
     export const 记回款=rec('记回款',{ok:true}),删回款=rec('删回款',{ok:true}),手填回款汇率=rec('手填汇率',{ok:true}),重取回款汇率=rec('重取',{ok:true,取到:true});`);
-  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
+  stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\.\/actions$/, 补全动作桩("src/actions/project-actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {ProjectInvoiceCard} from '@/packs/finance/ui/projects/id/ProjectInvoiceCard';
-    import {ProjectContractsCard} from '@/app/(app)/projects/[id]/ProjectContractsCard';
+    import {ProjectContractsCard} from '@/components/project/ProjectContractsCard';
     import {ProjectPaymentsCard} from '@/packs/finance/ui/projects/id/finance/PaymentsCard';
     import ContractChangeCard from '@/packs/finance/ui/projects/id/finance/ContractChangeCard';
     const root=createRoot(document.getElementById('root'));
@@ -387,6 +387,40 @@ it("合同卡：没签约（或变更开关关着）三个钮照旧", async () =
     await page.getByTestId("contract-row").waitFor();
     expect(await 钮名(page)).toEqual(["改", "作废", "新增合同"]);
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("合同卡点「改」存成了：表单收起、回到那一行；没存成：表单留着、填的不丢", async () => {
+  const { page, errors } = await open(1280, "con", { 数据: 签后卡() });
+  try {
+    const 卡 = page.getByTestId("project-contracts-card"), 存 = 卡.getByRole("button", { name: /^保\s?存$/ }), 号 = 卡.getByLabel("合同号");
+    await 卡.getByRole("button", { name: "改", exact: true }).click();
+    await 号.fill("编造号-4");
+    await page.evaluate(() => { (window as unknown as W).__回 = { 改合同: { ok: false, error: "作废的合同不能改" } }; });
+    await 存.click();
+    await page.getByText("作废的合同不能改").first().waitFor();
+    expect(await 号.inputValue()).toBe("编造号-4");
+    await page.evaluate(() => { (window as unknown as W).__回 = {}; });
+    await 存.click();
+    await page.getByTestId("contract-row").waitFor();
+    expect(await 号.count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("合同卡两份合同：甲还在存就点开乙的「改」，甲存成后乙的表单和填的都还在", async () => {
+  const 底 = 签后卡();
+  const { page } = await open(1280, "con", { 数据: { ...底, 合同们: [底.合同们[0], { ...底.合同们[0], id: "c2", contractNo: "编造号-2", kind: "补充协议" }] } });
+  try {
+    const 卡 = page.getByTestId("project-contracts-card"), 号 = 卡.getByLabel("合同号");
+    await page.evaluate(() => { const o = window.setTimeout; window.setTimeout = ((f: () => void, n?: number) => o(f, n === 150 ? 1500 : n)) as typeof setTimeout; }); // 保存拖慢，留出点开另一份的工夫
+    await 卡.getByRole("button", { name: "改", exact: true }).first().click();
+    await 卡.getByRole("button", { name: /^保\s?存$/ }).click();
+    await 卡.getByTestId("contract-row").getByRole("button", { name: "改", exact: true }).click();
+    await 号.fill("编造号-乙新");
+    await page.waitForTimeout(2200);
+    expect(await 号.count()).toBe(1);
+    expect(await 号.inputValue()).toBe("编造号-乙新");
   } finally { await page.close(); }
 });
 

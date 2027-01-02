@@ -21,7 +21,7 @@ for (const m of ["@/app/(app)/customers/CustomersView", "@/app/(app)/customers/[
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 造本人 } from "./r2-data-helpers";
-import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer, patchCustomer } from "@/actions/customer-actions";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { 客户导出表 } from "@/app/(app)/customers/export-table";
 import { 执行导入, type 导入方案 } from "@/app/(app)/customers/import-actions";

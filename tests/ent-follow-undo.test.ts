@@ -18,7 +18,7 @@ const 读 = (p: string) => fs.readFileSync(path.join(根, p), "utf8");
 
 describe("本人撤销沟通的入口没了", () => {
   it("撤销刚记的沟通 不再是服务端动作", () => {
-    expect(读("src/app/(app)/customers/[id]/actions.ts")).not.toMatch(/export\s+async\s+function\s+撤销刚记的沟通/);
+    expect(读("src/actions/customer-detail-actions.ts")).not.toMatch(/export\s+async\s+function\s+撤销刚记的沟通/);
   });
   it("FollowUndo 组件、follow-undo 口径文件都删了", () => {
     expect(fs.existsSync(path.join(根, "src/components/FollowUndo.tsx"))).toBe(false);

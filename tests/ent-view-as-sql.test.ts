@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 会写库的SQL } from "@/lib/biz-core/view-as";
-import { 按号键找SQL } from "@/lib/phone-dedupe";
+import { 按号键找SQL } from "@/lib/biz-core/phone-dedupe";
 
 describe("会写库的SQL", () => {
   it("按号搜的 SELECT（满是 replace(...)）不算写", () => {

@@ -38,8 +38,8 @@ vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
-vi.mock("@/app/(app)/customers/query", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/customers/query")>();
+vi.mock("@/lib/enterprise/customer-list-query", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/customer-list-query")>();
   return {
     ...m,
     关键词分页: async (...a: Parameters<typeof m.关键词分页>) => { const r = await m.关键词分页(...a); if (r) mocks.计数.快++; return r; },
@@ -58,7 +58,7 @@ import CustomersPage from "@/app/(app)/customers/page";
 import { NextRequest } from "next/server";
 import { GET as 相邻路由 } from "@/app/api/customers/adjacent/route";
 import { 找相邻, 找相邻带页, 查询串of, 每页条数, type 相邻 } from "@/app/(app)/customers/[id]/adjacent";
-import { 客户排序, 关键词分页 } from "@/app/(app)/customers/query";
+import { 客户排序, 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 定详情来源, 读详情来源, 记详情来源, 清详情来源 } from "@/lib/list-return";
 

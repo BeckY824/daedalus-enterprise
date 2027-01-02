@@ -11,7 +11,7 @@ vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 设自动分配参与 } from "@/app/(app)/leads/assign-actions";
+import { 设自动分配参与 } from "@/actions/lead-assign-actions";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 停表开关key } from "@/lib/enterprise/stop-clock-settings";
 

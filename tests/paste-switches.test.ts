@@ -29,7 +29,8 @@ import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 import { 注入授权读取 } from "@/lib/capability";
 import { 清能力缓存, 读能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 直写功能键, 写前确认键 } from "@/lib/agent/direct-write";
-import { 自动填入键, 自动推进键, 自动填入开着, 自动推进开着 } from "@/lib/agent/paste-autofill";
+import { 自动填入键, 自动推进键 } from "@/lib/agent/paste-autofill";
+import { 自动填入开着, 自动推进开着 } from "@/lib/biz-core/autofill-switch";
 
 let 系统: string, 销售: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role, name: id === 系统 ? "系统管理员甲" : "别人" }; };

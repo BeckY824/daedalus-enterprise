@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { Button, Card, Space, Tag, message } from "antd";
 import { fmtDate } from "@/lib/utils";
-import { 回项目邀请, 批项目入组申请 } from "./actions";
+import { 回项目邀请, 批项目入组申请 } from "@/actions/project-member-actions";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useViewAs } from "@/components/ViewAsContext";

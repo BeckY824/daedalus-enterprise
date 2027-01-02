@@ -11,6 +11,7 @@
  * - 开关只管收不收新申请。关掉后已有的申请还在库里、服务端撤回和处理仍认，但没有页面能看（处理页、首页、详情页头都不给，旧通知点进去 404）：关掉前请先处理完待处理的申请。
  * 时钟：都取 现在: Date，测试注入。
  */
+import type { 提交结果 } from "@/lib/enterprise/delete-request-core";
 import { randomUUID } from "node:crypto";
 import type { EntDeleteRequest, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -22,7 +23,7 @@ import { 查完再写, 连着出错 } from "@/lib/check-then-write";
 import { 系统 } from "@/lib/project-core/timeout";
 import { 项目不能删提示 } from "@/lib/project-core/db";
 import { 删项目内, 项目删除拦, 最后项目话 } from "@/lib/flows/delete-project";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 读组织, 读组织于 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 是教练, 是系统管理员, 只读角色, 只看的人, type 谁 } from "@/lib/biz-core/permissions";
@@ -34,7 +35,7 @@ import { 客户状态自动 } from "@/lib/biz-core/cust-status-auto-db";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 核手填原因 } from "@/lib/biz-core/reason-text";
 import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
-import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
+import { 记原因待归, 请归原因 } from "@/lib/biz-core/reason-enroll";
 import { 只有总管理能删话, 回收站保留天数 } from "@/lib/enterprise/soft-delete";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 处理页列们 } from "@/lib/flows/delete-request-list";
@@ -83,10 +84,6 @@ export function 处理页看谁的(me: 谁, org: 组织 | null): "全部" | read
 }
 
 /* ───────────── 提交 / 撤回 ───────────── */
-
-export type 提交结果 =
-  | { ok: true; batchId: string; 成的: { id: string; targetId: string; 名: string }[]; 没成的: { targetId: string; 名: string; 原因: string; /** 这位客户自己已经申请过（回执单独计数） */ 已申请?: true }[] }
-  | { ok: false; error: string };
 
 /** 提交（单个、批量同一个入口）：一条原因管这一批，每个对象各一笔事务，一个不成不影响别的；一个都没成回 ok: false */
 export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删除种类, ids: readonly string[], 写: unknown, 现在: Date): Promise<提交结果> {

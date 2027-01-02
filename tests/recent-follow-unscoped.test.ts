@@ -35,10 +35,10 @@ import { 等日志齐 } from "./query-log";
 import { 加上限定 } from "@/lib/team-scope";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 最近跟进的客户, 不限定时最近跟进的客户, 看得到的范围SQL } from "@/lib/scope-sql";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 最近跟进的客户, 不限定时最近跟进的客户, 看得到的范围SQL } from "@/lib/biz-core/scope-sql";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 
 const 总管理 = "r_boss", 管理员 = "r_ro", 经理 = "r_mgr", 小王 = "r_wang", 外人 = "r_out", 市管 = "r_mkt", 市员 = "r_mkt1", 回避人 = "r_back", 没角色 = "r_none", 占位 = "r_hold";
 const 排序 = [{ lastFollowAt: "desc" as const }, { createdAt: "desc" as const }];

@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import ChannelsView from "@/packs/channels/ui/ChannelsView";
 import { listChannelFunnel } from "@/packs/channels/ui/actions";
 import { 读统计起算日 } from "@/lib/biz-core/stats-start";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 有规矩 } from "@/lib/house-rules";
 import { 可选项, 字典定义 } from "@/lib/biz-core/dict";
 import { 读渠道分期统计, 取渠道底, 读客户数们, 读回收站用量 } from "@/packs/channels/lib/channel-stats-db";
@@ -60,7 +60,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
       走 负责人候选()，不直接查「排除管理员」。
       「渠道负责人」是必填项，而刚开的工作区里只有一个人、那个人是管理员——
       直接用严格口径的话这个下拉是空的，于是**新建渠道这条路整个走不通**（2026-09-18 报上来的）。
-      候选名单里留了「没有别人时列出全部在职成员」那条回退，见 lib/owners.ts。
+      候选名单里留了「没有别人时列出全部在职成员」那条回退，见 lib/enterprise/owners.ts。
     */
     负责人候选(),
   ]);

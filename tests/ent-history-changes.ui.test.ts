@@ -34,7 +34,7 @@ const plugin: Plugin = { name: "history-changes", setup(b) {
   b.onResolve({ filter: /^\.\/history-why-actions$/ }, a => ({ path: a.path, namespace: "fixture", pluginData: 补全动作桩("src/app/(app)/customers/[id]/history-why-actions.ts", "export const 问为什么=async()=>{(window.__调??=[]).push(['为什么']);return window.__为什么坏?{ok:false,error:'不可看'}:{ok:true,来源:'模板',文:window.__为什么文??'它的经过是：你把它转给了下一位同事。'}};") }));
   b.onResolve({ filter: /^\.\/history-actions$/ }, a => ({ path: a.path, namespace: "fixture", pluginData: 补全动作桩("src/app/(app)/customers/[id]/history-actions.ts", 动作) }));
   // 合并单（合并客户第一批 11-25）：window.__合并单 给几张；撤回回 window.__撤回结果
-  b.onResolve({ filter: /(^|\/)merge-actions$/ }, a => ({ path: a.path, namespace: "fixture", pluginData: 补全动作桩("src/app/(app)/customers/merge-actions.ts", 合并动作) }));
+  b.onResolve({ filter: /(^|\/)merge-actions$/ }, a => ({ path: a.path, namespace: "fixture", pluginData: 补全动作桩("src/actions/merge-actions.ts", 合并动作) }));
   b.onResolve({ filter: /^next\/navigation$/ }, a => ({ path: a.path, namespace: "fixture", pluginData: "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){},replace(){},prefetch(){}});" }));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -61,7 +61,7 @@ async function open(width: number, 暗 = false) {
   await page.goto("http://hist.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/history-changes.css") });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") });
+  await page.addStyleTag({ path: path.resolve("src/components/customer/merge.css") });
   if (暗) { await page.addStyleTag({ path: path.resolve("src/app/dark.css") }); await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark")); }
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());

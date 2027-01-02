@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Button } from "antd";
-import type { 一键建结果, 能一键 } from "@/app/(app)/customers/[id]/project-actions";
+import type { 一键建结果, 能一键 } from "@/lib/project-core/quick-nurture-type";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 /**

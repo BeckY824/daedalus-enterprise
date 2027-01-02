@@ -20,7 +20,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 import { 交接平均, 交接客户, 交接全部 } from "@/app/(app)/projects/handover/actions";
 import { 整理筛选, 筛中 } from "@/lib/enterprise/handover-filter";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";

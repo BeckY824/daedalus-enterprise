@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Modal, Typography } from "antd";
-import { 条线撤回转让 } from "../actions";
+import { 条线撤回转让 } from "@/actions/customer-actions";
 
 /**
  * 客户详情页「变更记录」里条线总管理的「撤回」（P-转-59 三）：点开填理由，理由空时「撤回」灰，提交调 条线撤回转让。

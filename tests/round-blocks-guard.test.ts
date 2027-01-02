@@ -46,8 +46,8 @@ it("「待换」只许变短：换好的、已经没有的页要从名单删掉"
 
 /** 页面自己的样式里四边 1px 的框：现有这些是输入框、按钮、对照表和小提示；只许变短，不许拿它再画卡片 */
 const 现有框 = [
-  "customers/merge.css .mrg-cmp", "customers/merge.css .mrg-check", "customers/merge.css .mrg-order",
-  "customers/[id]/detail-1210.css .cd-cold-choice", "customers/[id]/dupe-trail.css .dt-sum", "customers/[id]/dupe-trail.css .dt-body",
+  "components/customer/merge.css .mrg-cmp", "components/customer/merge.css .mrg-check", "components/customer/merge.css .mrg-order",
+  "components/customer/detail-1210.css .cd-cold-choice", "customers/[id]/dupe-trail.css .dt-sum", "customers/[id]/dupe-trail.css .dt-body",
   "customers/[id]/history-changes.css .hist-entry", "customers/[id]/history-changes.css .hist-flt button", "customers/[id]/history-changes.css .hist-fold", "customers/[id]/history-changes.css .hist-sec",
   "settings/settings.css .receive-cal-nav, .receive-cal-gear", "settings/settings.css .receive-cal-day", "settings/settings.css .receive-cal-set", "settings/settings-frame.css .sw-chip",
   "projects/[id]/proof-card.css .pi-cross", "projects/[id]/proof-card.css .pi-ocr-img",
@@ -60,5 +60,7 @@ const 带框of = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").match
 const 样式们 = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? 样式们(path.join(d, e.name)) : e.name.endsWith(".css") ? [path.join(d, e.name)] : []));
 it("页面自己的样式不许再画四边 1px 的卡；去掉一处就从名单删一处", () => {
   expect(带框of("/* .x { border: 1px solid red } */ .y { border-top: 1px solid } .z { color: red; border: 1px solid }")).toEqual([".z"]);
-  expect([根, 包根].flatMap((底) => 样式们(底).flatMap((f) => 带框of(fs.readFileSync(f, "utf8")).map((x) => `${底 === 包根 ? "packs/" : ""}${path.relative(底, f)} ${x}`))).sort()).toEqual([...现有框].sort());
+  // 合并框样式搬到了 components/customer（T-1798），一起扫
+  const 件根 = path.join(根, "../../components/customer");
+  expect([根, 包根, 件根].flatMap((底) => 样式们(底).flatMap((f) => 带框of(fs.readFileSync(f, "utf8")).map((x) => `${底 === 包根 ? "packs/" : 底 === 件根 ? "components/customer/" : ""}${path.relative(底, f)} ${x}`))).sort()).toEqual([...现有框].sort());
 });

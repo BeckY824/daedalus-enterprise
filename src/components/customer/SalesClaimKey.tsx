@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Button } from "antd";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
 
 export const 销售领取问 = "这是公海客户，是否领取该线索？";
 

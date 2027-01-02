@@ -18,7 +18,7 @@ export const 项目页地址 = (id: string): string => `/projects/${encodeURICom
 /**
  * 站内入口链到项目（11-12 客户详情合并第 2 批审查 #3；跳转优化 PR-A 补）：/projects/<id> 会跳去客户页项目页签的，直接给客户页地址——
  * 少一跳，也不经过 Next 的 RedirectBoundary（它接住重定向时先把正文渲染成空，约 130ms 空白）。
- * 拿不准的照旧给 /projects/<id>，让项目页自己判（projects/[id]/load.ts 项目页去向）。
+ * 拿不准的照旧给 /projects/<id>，让项目页自己判（lib/biz-core/project-page-where.ts 项目页去向）。
  * 口径和 项目页去向 跳客户页那条一一对上（tests/ent-project-direct-link.test.ts 逐种对拍）：
  * 市场没挡、能看项目、看得到客户（或「仅项目」里有这个项目）；在公海的再过原负责人回避（回避开着、我是上一任、又不豁免 = 不给，项目页 404）。
  * 项目不在公海、客户在别线公海的（P-公海-21，T-0759）留在项目页，不给客户页地址；客户不在公海、项目在别线公海的同样（只给名）。

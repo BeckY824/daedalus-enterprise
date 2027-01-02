@@ -28,7 +28,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 动 from "@/packs/finance/ui/projects/id/finance/platform-actions";
-import { 改项目节点, 看板推进预检 } from "@/app/(app)/projects/actions";
+import { 改项目节点, 看板推进预检 } from "@/actions/project-actions";
 import { 字典of } from "@/lib/project-core/nodes";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

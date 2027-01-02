@@ -1,4 +1,4 @@
-import { 带进联系人 } from "@/lib/biz-core/contact-format";
+import { 带进联系人 } from "@/lib/contact-format";
 
 /** 向导稿里「查号回来并进当前稿」要用到的那几格 */
 type 并入稿 = {

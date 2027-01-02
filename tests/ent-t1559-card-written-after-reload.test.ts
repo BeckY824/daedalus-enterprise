@@ -12,10 +12,10 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
-import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
-import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
-import { 读对话, 落一轮 } from "@/app/(app)/dashboard/threads";
-import { 历史成屏 } from "@/lib/thread-history";
+import { applyProposal, undoProposal } from "@/actions/ai-apply";
+import { 记项目进程Action } from "@/actions/project-process-actions";
+import { 读对话, 落一轮 } from "@/actions/chat-threads";
+import { 历史成屏 } from "@/lib/agent/thread-history";
 import { 记带卡 } from "@/lib/ai-card-refs";
 import { recordAudit } from "@/lib/audit";
 

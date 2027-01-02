@@ -24,10 +24,10 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 分配线索, 设线部门, 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
-import { saveCustomer, assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { 分配线索, 设线部门, 自动分配线索, 撤销自动分配 } from "@/actions/lead-assign-actions";
+import { saveCustomer, assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { 设无主线索复核人 } from "@/app/(app)/settings/org-actions";
 import { 不设配额key, 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";
@@ -36,7 +36,7 @@ import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
 import { 读组织于, 市场复核要读的, 建组织 } from "@/lib/biz-core/org";
 import { 市场分配进验证理由, 算市场分给销售, 推回潜客培育 } from "@/lib/biz-core/market-assign-node";
 import { 补建创建人, 补建批次, 补建的, 不算补建, 是补建, 仅记录用来源 } from "@/lib/project-core/system-created";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 

@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 能力表, 新功能开着 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/biz-core/org";
 import type { 组织 } from "@/lib/project-core/org-core";
@@ -17,7 +17,7 @@ import { 核手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
 import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { notify } from "./notify";
-import { 记原因待归 } from "./reason-class-run";
+import { 记原因待归 } from "@/lib/biz-core/reason-enroll";
 
 export const 删除申请状态 = { 待: "待处理", 同意: "已同意", 拒绝: "已拒绝", 撤回: "已撤回", 作废: "已作废", 直接: "直接删除" } as const;
 export type 删除种类 = "customer" | "project";
@@ -100,3 +100,8 @@ export async function 通知申请作废(们: readonly 作废行[]): Promise<voi
     });
   }
 }
+
+/** 提交删除申请的结果（单个、批量同一个入口） */
+export type 提交结果 =
+  | { ok: true; batchId: string; 成的: { id: string; targetId: string; 名: string }[]; 没成的: { targetId: string; 名: string; 原因: string; /** 这位客户自己已经申请过（回执单独计数） */ 已申请?: true }[] }
+  | { ok: false; error: string };

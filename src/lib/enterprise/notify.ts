@@ -20,6 +20,7 @@ import type { 类别条件 } from "./notice-category";
 import { 点评进展静音种类, 静音键, 静音项目of } from "@/lib/biz-core/review-progress-notice";
 import { 通知兜底链接 } from "./offboard-notice-link";
 import { 关着办不了, 办不了条件, 数得进红数 } from "./finance-off";
+import { 登记发通知 } from "@/lib/biz-core/notice-open-enroll";
 
 export type 通知 = {
   /** 来源：自动分配 / 分配 / 验证 / 邀请 / 卡点 / 交接 / 满额 / 待分配 / 回收 / 将回收 / 跟进到期 / 跟进逾期 */
@@ -225,3 +226,5 @@ export async function 全部通知已读(userId: string): Promise<number> {
   const r = await prisma.entNotice.updateMany({ where: { userId, readAt: null }, data: { readAt: new Date() } });
   return r.count;
 }
+
+登记发通知(notify);

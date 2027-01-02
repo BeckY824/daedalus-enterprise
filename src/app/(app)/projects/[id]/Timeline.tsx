@@ -15,10 +15,10 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { LinkPending } from "@/components/NavProgress";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { NextStepTimeButton } from "@/components/NextStepTimeButton";
-import { 改项目下一步时间 } from "../actions";
+import { 改项目下一步时间 } from "@/actions/project-actions";
 import { 请设主联系人话, 选不了联系人话, 别线联系人话 } from "@/lib/biz-core/follow-contact-gate-words";
-import { 改项目进程Action } from "../process-actions";
-import { 记完那句, 进程名, 进程类型们, type 进程行, type 进程类型 } from "@/lib/project-core/process-note-words";
+import { 改项目进程Action } from "@/actions/project-process-actions";
+import { 记完那句, 进程名, type 进程行 } from "@/lib/project-core/process-note-words";
 
 export type 时间线条 = { id: string; at: string; 件: ReactNode };
 export type 系统条 = { id: string; at: string; 字: string };
@@ -130,18 +130,6 @@ export function ContactPick({ 值, 选项, 改, 加联系人去, 关窗, 带录�
       {!值 && 选不了 && <div className="fm-help">{别线 ? 别线联系人话 : 看不到 ? `${选不了联系人话}。${请设主联系人话}` : 请设主联系人话}</div>}
       {!值 && !看不到 && !别线 && 没权加 && 选项.length > 0 && <div className="fm-help">点上面的框选一位联系人，就记成沟通</div>}
       {!值 && !看不到 && !别线 && !没权加 && 加联系人去 && <div className="fm-help">{选项.length ? "点上面的框选一位联系人，就记成沟通。聊过的这位还没建：" : "和客户聊过、但这位还没建联系人："}{加不了 ? <span role="alert">你加不了这位客户的联系人，请负责人或系统管理员帮着加</span> : <><Link href={加联系人去} onClick={(e) => 去加(e, 加联系人去)}>去加联系人<LinkPending /></Link>{带附件 ? "（写的字会留着；选好的截图、文件要回来重选）" : "（写的字会留着草稿）"}</>}</div>}
-    </div>
-  );
-}
-
-export function KindPick({ 值, 改 }: { 值: 进程类型; 改: (v: 进程类型) => void }) {
-  return (
-    <div>
-      <div className="tl-label">进程类型</div>
-      <div className="tl-filter" role="group" aria-label="进程类型">
-        {进程类型们.map((k) => <button key={k} type="button" className={值 === k ? "on" : undefined} aria-pressed={值 === k} onClick={() => 改(k)}>{k}</button>)}
-      </div>
-      {值 === "下一步" && <div className="fm-help">项目的下一步计划仍在沟通里写</div>}
     </div>
   );
 }

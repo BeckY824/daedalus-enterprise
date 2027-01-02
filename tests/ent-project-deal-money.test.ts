@@ -24,7 +24,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 认币种 } from "@/lib/currency";
 import { 项目成交钱改成, 成交需求上限, 其他费用已迁出话, type 项目成交钱 } from "@/lib/project/profile-rules";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 项目列字段, 字段权限key } from "@/lib/biz-core/field-perm";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 规则猜列 } from "@/lib/enterprise-import/mapping";

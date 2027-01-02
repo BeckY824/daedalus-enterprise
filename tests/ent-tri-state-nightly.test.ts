@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 三态夜扫, 三态扫过键, 被挡理由, 暂缓解除理由, 换负责人们of } from "@/lib/enterprise/tri-state-db";
 import { 夜里扫三态 } from "@/lib/flows/nightly";
-import { 公海超时收回 } from "@/lib/project/db";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 无负责人占位Id } from "@/lib/no-owner-db";

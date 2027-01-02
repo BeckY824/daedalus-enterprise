@@ -19,7 +19,7 @@ import { 币种选项 } from "@/lib/currency";
 import { 超限说明 } from "@/lib/attachment-rules";
 import type { 合同补充卡数据 } from "@/packs/finance/lib/board/contract-extra-db";
 import { 设无定金Action, 确认订单Action, 退回订单确认Action, 请重传合同Action } from "@/packs/finance/ui/projects/id/finance/contract-extra-actions";
-import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 
 const 出错 = ({ 话 }: { 话: string }) => (话 ? <div role="alert" className="pc-note fin-err">{话}</div> : null);
 

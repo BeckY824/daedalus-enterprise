@@ -25,7 +25,7 @@ const 收口函数们 = ["改项目节点", "批量改项目节点"];
 const 收口调用 = /(?<![\p{L}\p{N}_$])(批量)?改项目节点\(/u;
 
 const 白名单: { 文件: string; 函数: string; 类: "建档" | "撤销" | "待迁" | "不写节点"; 为什么: string }[] = [
-  { 文件: "app/(app)/customers/[id]/project-actions.ts", 函数: "建给客户", 类: "建档", 为什么: "新建行，没有「从」；起点留痕自己写" },
+  { 文件: "actions/customer-project-actions.ts", 函数: "建给客户", 类: "建档", 为什么: "新建行，没有「从」；起点留痕自己写" },
   { 文件: "lib/enterprise/dedupe-claim.ts", 函数: "查重领取建线索项目", 类: "建档", 为什么: "新建行，没有「从」" },
   { 文件: "lib/enterprise-import/project-target.ts", 函数: "建项目", 类: "建档", 为什么: "导入新建行，可带结局，批尾统一重算客户状态" },
   { 文件: "lib/enterprise-import/project-target.ts", 函数: "建回项目", 类: "建档", 为什么: "撤回导入时把删掉的项目建回，按原样还原" },
@@ -34,13 +34,13 @@ const 白名单: { 文件: string; 函数: string; 类: "建档" | "撤销" | "�
   { 文件: "lib/project/wizard.ts", 函数: "向导接着建", 类: "建档", 为什么: "新建行，没有「从」" },
   { 文件: "lib/biz-core/market-assign-node.ts", 函数: "推回潜客培育", 类: "撤销", 为什么: "撤销分配：还原已记的留痕，联动刻意不对称（计划硬删不重建）" },
   { 文件: "lib/enterprise/project-merge.ts", 函数: "在事务里撤回项目合并", 类: "撤销", 为什么: "撤回合并：结局清回原值，联动刻意不对称" },
-  { 文件: "app/(app)/leads/schedule-actions.ts", 函数: "取消定时分配", 类: "不写节点", 为什么: "data 是变量（清定时那几列）" },
+  { 文件: "actions/schedule-actions.ts", 函数: "取消定时分配", 类: "不写节点", 为什么: "data 是变量（清定时那几列）" },
   { 文件: "lib/enterprise/carry-over-db.ts", 函数: "还项目", 类: "不写节点", 为什么: "data 是变量（还负责人那几列）" },
   { 文件: "lib/enterprise/scheduled-assign.ts", 函数: "作废失效定时", 类: "不写节点", 为什么: "data 是变量（清定时那几列）" },
   { 文件: "lib/enterprise/scheduled-assign.ts", 函数: "执行一条定时", 类: "不写节点", 为什么: "data 是变量（清定时那几列）" },
   { 文件: "lib/enterprise/soft-delete.ts", 函数: "只恢复", 类: "不写节点", 为什么: "data 是变量（换负责人那几列）" },
   { 文件: "lib/project/db.ts", 函数: "勾交付", 类: "不写节点", 为什么: "data 只有尾款结清 / 验收通过那几列；推进走 按必填推进（收口）" },
-  { 文件: "lib/project/db.ts", 函数: "备改项目", 类: "不写节点", 为什么: "改项目拆出来的写库那半（T-1777）；data 是项目字段（名称、预计签约日、画像…），节点不在里面" },
+  { 文件: "lib/flows/edit-project.ts", 函数: "备改项目", 类: "不写节点", 为什么: "改项目拆出来的写库那半（T-1777）；data 是项目字段（名称、预计签约日、画像…），节点不在里面" },
   { 文件: "lib/project/profile.ts", 函数: "改项目画像", 类: "不写节点", 为什么: "data 按画像字段名摊开，不含节点" },
 ];
 /** 棘轮：只减不增（迁完一条删一条，同时把这个数改小） */

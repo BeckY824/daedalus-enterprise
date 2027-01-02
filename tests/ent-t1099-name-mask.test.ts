@@ -48,13 +48,14 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 全局搜索, 最近客户 } from "@/actions/global-search";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import CustomersPage from "@/app/(app)/customers/page";
-import { patchCustomer, saveCustomer } from "@/app/(app)/customers/actions";
-import { saveContact } from "@/app/(app)/customers/[id]/actions";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { patchCustomer, saveCustomer } from "@/actions/customer-actions";
+import { saveContact } from "@/actions/customer-detail-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { saveChannel } from "@/packs/channels/ui/actions";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { 读我的通知 } from "@/actions/notice-actions";
@@ -64,8 +65,8 @@ import { 入口名字把关 } from "@/lib/enterprise/name-restore-gate";
 import { 北京日期 } from "./helpers/beijing-date";
 import { TOOL_MAP } from "@/lib/agent/tools";
 import { 生成战前速览 } from "@/lib/agent/prebrief";
-import { 读对话 } from "@/app/(app)/dashboard/threads";
-import { 客户关键词条件 } from "@/lib/search-keyword";
+import { 读对话 } from "@/actions/chat-threads";
+import { 客户关键词条件 } from "@/lib/biz-core/search-keyword";
 import { getBusiness } from "@/lib/business";
 import { 能力表 } from "@/lib/capability";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
@@ -73,13 +74,14 @@ import { 提议卡打过码, 行备注打过码 } from "@/lib/biz-core/name-mask
 import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 合并单打过码 } from "@/lib/enterprise/merge-mask";
 import { 查合并台账, 导出合并台账Action } from "@/app/(app)/settings/merge-ledger-actions";
-import { 客户删除预检, 转走项目预览of, 推荐人候选 } from "@/app/(app)/customers/actions";
+import { 客户删除预检, 转走项目预览of } from "@/actions/customer-actions";
+import { 推荐人候选 } from "@/actions/customer-check-actions";
 import DeleteRequestsPage from "@/app/(app)/delete-requests/page";
 import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 import { 搜飞书挑客户 } from "@/packs/feishu/ui/feishu-inbox/actions";
 import { 回收站列表动作 } from "@/app/(app)/settings/trash-actions";
-import { 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
-import { loadFollowHistory, loadCustomerFeed, readFollowHistoryRow, readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
+import { 分配带走的项目 } from "@/actions/lead-assign-actions";
+import { loadFollowHistory, loadCustomerFeed, readFollowHistoryRow, readCustomerFeedRow } from "@/actions/follow-history-actions";
 import { 回执客户名, 回执名字 } from "@/packs/feishu/lib/feishu-receipt-names";
 import { 判项目 } from "@/packs/feishu/lib/feishu-project-pick";
 import { 要问联系人, 卡上记进程 } from "@/packs/feishu/lib/feishu-contact-pick";
@@ -170,7 +172,7 @@ describe("出口：教练拿到的整份读数里没有原号，负责人照旧"
     ["最近客户", () => 最近客户([甲客])],
     ["客户页左侧名单", () => 客户名单数据()],
     ["项目名单", () => 读名单项目(登录.user as never, 字典())],
-    ["项目列表和看板", () => 读项目列表(登录.user as never, {} as never, undefined, { 每列: true, 要列表页: true })],
+    ["项目列表和看板", () => 读项目列表(登录.user as never, {} as never, 公海超时收回, undefined, { 每列: true, 要列表页: true })],
     ["客户列表页", () => CustomersPage({ searchParams: Promise.resolve({}) } as never)],
     ["客户详情页", () => CustomerDetailPage(参(甲客))],
     ["客户详情页的项目页签", () => CustomerDetailPage({ params: Promise.resolve({ id: 甲客 }), searchParams: Promise.resolve({ project: 甲项 }) } as never)],

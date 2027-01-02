@@ -31,11 +31,11 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { notify } from "@/lib/enterprise/notify";
 import { 视图写拦 } from "@/lib/biz-core/view-as";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 是系统管理员, type 谁 } from "@/lib/biz-core/permissions";
 import { 凭证写, 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/project-core/org-core";
-import { 给界面, 存附件, 删附件 } from "@/lib/attachments";
+import { 给界面, 存附件, 删附件 } from "@/lib/biz-core/attachments";
 import { 不收说明, 每条最多, 规整文件名 } from "@/lib/attachment-rules";
 import { 改写合同列, type 合同项目 } from "@/lib/project/contracts-db";
 import { 能看凭证, 能写发票, 能传回款凭证, 能确认回款, 能撤销回款确认 } from "@/packs/finance/lib/proof-perm";
@@ -50,7 +50,7 @@ import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 汇率待补 } from "@/packs/finance/lib/payment-fx";
 import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 核手填原因, type 原因门槛 } from "@/lib/biz-core/reason-text";
-import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
+import { 记原因待归, 请归原因 } from "@/lib/biz-core/reason-enroll";
 import { 凭证不收说明, 到卡, 回款落点 } from "@/lib/biz-core/proof-card";
 import { 发票作废原因选项, 退回原因选项 } from "@/lib/project-core/proof-card";
 import { 发票合计们, 超开提醒 } from "@/packs/finance/lib/proof-invoice-sum";
@@ -458,7 +458,7 @@ export async function 凭证所在<T extends { paymentId?: string | null; invoic
 /**
  * 附件鉴权接到现有 /api/attachments/[id]（GET 取文件、DELETE 删）里用：不是凭证附件回 null，走原来的 认附件父记录；
  * 是凭证附件就按这里判：开关关着 / 父记录不在 / 项目在回收站 / 看不到金额 → 404；改 / 删按 凭证写权限（删另要上传人本人或系统管理员）。
- * 所以凭证附件不会靠「项目附件」那条口被看到（项目附件列表也已排除凭证附件，见 lib/attachments.ts）
+ * 所以凭证附件不会靠「项目附件」那条口被看到（项目附件列表也已排除凭证附件，见 lib/biz-core/attachments.ts）
  */
 export async function 认凭证挂件(a: { id: string; userId?: string | null; paymentId?: string | null; invoiceId?: string | null; returnedAt?: Date | null }, 要改: boolean | "删"): Promise<{ 叫法: string; 删依据?: string } | { 错: string; 状态: number } | null> {
   if (!a.paymentId && !a.invoiceId) return null;

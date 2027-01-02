@@ -15,10 +15,10 @@ import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 超时回收日 } from "@/lib/project-core/timeout";
-import { 公海超时收回, 超时预览 } from "@/lib/project/db"; import { 客户跟进后勾掉将回收提醒 } from "@/lib/biz-core/reclaim-day";
+import { 公海超时收回, 超时预览 } from "@/lib/flows/timeout-reclaim"; import { 客户跟进后勾掉将回收提醒 } from "@/lib/biz-core/reclaim-day";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 项目沟通须知 } from "@/app/(app)/projects/actions";
+import { 项目沟通须知 } from "@/actions/project-followup-actions";
 import { 建档向导数据 } from "@/app/(app)/projects/new/wizard-data";
 import { 即将逾期紧筛 } from "@/lib/project/home-cards";
 import { 即将逾期粗筛 } from "@/lib/project-core/home-cards";
@@ -98,7 +98,7 @@ describe.each(组合)("超时回收=%s 三态=%s", (超时, 三态) => {
 
   it("页面：列表、详情、记沟通预演、新建向导预估", async () => {
     await 存(规则(超时, 三态));
-    const 行 = (await 读项目列表(mocks.user as never, {})).行.find((x) => x.id === 快到)!;
+    const 行 = (await 读项目列表(mocks.user as never, {}, 公海超时收回)).行.find((x) => x.id === 快到)!;
     expect(!!行.回收日).toBe(在跑);
     expect(!!行.即将回收).toBe(在跑);
     const 详 = await 读项目详情(mocks.user as never, 快到);

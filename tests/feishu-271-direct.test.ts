@@ -37,7 +37,7 @@ import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
 import { 再总结一次 } from "@/packs/feishu/lib/feishu-resummary";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 
 let 我 = "";
 let seq = 0;

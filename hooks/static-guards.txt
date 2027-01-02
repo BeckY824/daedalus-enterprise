@@ -82,3 +82,99 @@ tests/css-pd-cm-pending-wrap.test.ts
 tests/css-tri-recycle-width.test.ts
 tests/css-type-motion-cap.test.ts
 tests/view-as-write-guard.test.ts
+tests/static-guards-coverage.test.ts
+# 以下 T-1725 补齐：读 src 源码文字、不连库、非界面、不 import 业务代码的用例（lead-verify-words-guard 和少数引 @/lib 的例外：扫全 src，按 import 选不中）。漏没漏由 tests/static-guards-coverage.test.ts 管（新加的没进名单也没写理由就红）。
+# import 业务代码的读源码用例（约 95 份）按规则不进：整份跑超时间预算，改到它 import 的文件时按依赖图选中；只搬被读文字的文件时可能漏。
+# 连库的用例（约 140 份读源码，多数只有个别 it 读）和 .ui. 用例（约 300 份）按规则不进：整份跑超时间预算，由 CI 全套和合成时的全仓守卫跑。
+tests/accept-deadline-guard.test.ts
+tests/action-stubs.test.ts
+tests/agent-log-privacy.test.ts
+tests/ai-tab-name.test.ts
+tests/appearance-opt-selected-bg.test.ts
+tests/assign-five-entries.test.ts
+tests/contact-main-link-guard.test.ts
+tests/create-roles-entries.test.ts
+tests/customers-first-js-lazy.test.ts
+tests/d8-3-export-unmount.test.ts
+tests/datalist-cards-guard.test.ts
+tests/design-six-1800.test.ts
+tests/desktop-windows-chrome.test.ts
+tests/ent-1214a03-settings-fast.test.ts
+tests/ent-biz-tab-name.test.ts
+tests/ent-clean-misc.test.ts
+tests/ent-coach-rec-delete-guard.test.ts
+tests/ent-currency-search-guard.test.ts
+tests/ent-cust-handover-same-tree.test.ts
+tests/ent-cust-todo-others-1215a.test.ts
+tests/ent-e772-mask-exits-guard.test.ts
+tests/ent-gray-buttons.test.ts
+tests/ent-home-first-js-chain.test.ts
+tests/ent-home-frame-grow.test.ts
+tests/ent-import-sync-switch-ui.test.ts
+tests/ent-k04-tri-bar-main-line.test.ts
+tests/ent-look-home-review.test.ts
+tests/ent-mech-guards-1221.test.ts
+tests/ent-no-blue-ring.test.ts
+tests/ent-no-nested-write-guard.test.ts
+tests/ent-plans-drawer.test.ts
+tests/ent-project-card-css.test.ts
+tests/ent-provision-bundle.test.ts
+tests/ent-repeat-cards-fixed-op.test.ts
+tests/ent-repeat-cards-one-step.test.ts
+tests/ent-required-block-time-col.test.ts
+tests/ent-side-drawer-guard.test.ts
+tests/ent-small4-1213a.test.ts
+tests/ent-stats-start-census.test.ts
+tests/ent-switch-style.test.ts
+tests/ent-t0273-blocker-expand.test.ts
+tests/ent-t0288-overlay-motion.test.ts
+tests/ent-t1114-members-wording.test.ts
+tests/ent-t1153-pool-line-guard-entry.test.ts
+tests/ent-talk-pager-thousand.test.ts
+tests/ent-ui-pack-1220a.test.ts
+tests/ent-why-qa-guard.test.ts
+tests/feishu-undo-core-1217e.test.ts
+tests/feishu-who-gate-structure.test.ts
+tests/follow-due.test.ts
+tests/followplan-whitelist-guard.test.ts
+tests/gen-file-size-baseline.test.ts
+tests/home-suggestions.test.ts
+tests/layer-direction-guard.test.ts
+tests/lead-verify-words-guard.test.ts
+tests/now-param-guard.test.ts
+tests/one-table.test.ts
+tests/overdue-scope-words.test.ts
+tests/p2-72-guide-card-render.test.ts
+tests/pack-off-first-line.test.ts
+tests/paste-write-entry.test.ts
+tests/process-als-guard.test.ts
+tests/project-money-fold.test.ts
+tests/project-node-write-guard.test.ts
+tests/rail-no-ask.test.ts
+tests/readonly-remaining-writes.test.ts
+tests/receive-weekend-gray.test.ts
+tests/regex-han-boundary-guard.test.ts
+tests/restore-write-callers.test.ts
+tests/review-blocker-list-narrow.test.ts
+tests/round-blocks-guard.test.ts
+tests/scroll-gutter-guard.test.ts
+tests/seg-pill-guard.test.ts
+tests/settings-nav-css-scope.test.ts
+tests/shared-ws-admin-gate.test.ts
+tests/stub-hits-import-guard.test.ts
+tests/stub-moved-guard.test.ts
+tests/swap-write-source.test.ts
+tests/ui04-1213a-channels.test.ts
+tests/ui19-cmdk-enter-queue.test.ts
+tests/ui21-1214a-static.test.ts
+tests/ui25-sources.test.ts
+tests/white-module-css.test.ts
+tests/sqlite-url.test.ts
+tests/prisma-log-mask-guard.test.ts
+# 不进 tests/ent-mic-test-page.test.ts：单份约 56 秒（读 public/mic-test.html 的文字，还直接调 src/proxy）；由 CI 全套先跑
+# 不进 tests/route-cleanup-redirects.test.ts：单份约 53 秒（读 src 下的页面文件核跳转）；删页面、改跳转的单子点名跑
+# 不进 tests/export-worker-ui.test.ts：要真开浏览器，推送的机器没装就红；由 CI 全套先跑
+# 搬家后红过、连库所以没进的两份：
+# 不进 tests/link-pins.test.ts：连库；读整个 src 查旧链接，本机全仓守卫（readdirSync 那类）挑得到，合成时先跑
+# 不进 tests/ent-t0724-name-entries.test.ts：连库，只有一条读源码；搬 research-actions 的单子点名跑，否则 CI 全套先跑
+# 不进 tests/guard-client-no-capability.test.ts：单份本机约 24 秒、并跑时约 40 秒，放进来超时间预算；它用 readdirSync 扫全库，合成时全仓守卫挑得到，先跑

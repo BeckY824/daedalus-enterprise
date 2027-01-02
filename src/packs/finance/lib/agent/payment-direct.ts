@@ -14,7 +14,7 @@ import { 要写东西 } from "@/lib/agent/empty-answer";
 import { 看全部 } from "@/lib/team-scope";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 开AI口 } from "@/lib/biz-core/pool-line-gate";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 露客户条件 } from "@/lib/project-core/list";
 import { 在公海的客户们 } from "@/lib/biz-core/phone-mask";
 import type { Prisma } from "@/generated/prisma";

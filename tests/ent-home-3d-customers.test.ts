@@ -8,8 +8,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 // 取数出错用例：开了就让 回收匹配们 抛错，别处照旧
 const 炸 = vi.hoisted(() => ({ 开: false }));
-vi.mock("@/lib/agent/recycle-answer", async (原) => {
-  const m = await 原<typeof import("@/lib/agent/recycle-answer")>();
+vi.mock("@/lib/enterprise/recycle-answer", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/recycle-answer")>();
   return { ...m, 回收匹配们: ((...a: Parameters<typeof m.回收匹配们>) => (炸.开 ? Promise.reject(new Error("库临时读不出")) : m.回收匹配们(...a))) as typeof m.回收匹配们 };
 });
 // 导出要登录的人：用例里按需改（只有导出那条用）
@@ -21,14 +21,14 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 加天, 三态扫过键 } from "@/lib/biz-core/tri-state";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
 import { 三态标们 } from "@/lib/enterprise/tri-state-list";
-import { 回收匹配们 } from "@/lib/agent/recycle-answer";
-import { 数首页卡, 将回公海的客户们 } from "@/lib/project/home-cards-db";
+import { 回收匹配们 } from "@/lib/enterprise/recycle-answer";
+import { 数首页卡, 将回公海的客户们 } from "@/lib/enterprise/home-cards-db";
 import { 首页卡链接 } from "@/lib/project/home-cards";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 开始完整导出, 读取完整导出批次 } from "@/app/(app)/customers/export-action";

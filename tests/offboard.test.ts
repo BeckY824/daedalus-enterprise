@@ -19,11 +19,11 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { deactivateUser } from "@/app/(app)/settings/actions";
-import { 停用清点 } from "@/app/(app)/settings/member-status-actions";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
+import { 停用清点 } from "@/actions/member-status-actions";
+import { 领取 } from "@/actions/pool-claim-actions";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
-import { 公海超时收回 } from "@/lib/project/db";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";

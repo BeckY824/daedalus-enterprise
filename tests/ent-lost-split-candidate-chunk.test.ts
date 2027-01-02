@@ -25,6 +25,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 细分候选行, 线索流失细分详 } from "@/lib/biz-core/lost-split";
 import { 读项目列表, 读看板一列 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 流失细分列键, 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
@@ -96,7 +97,7 @@ describe(`被并 ${被并数} 个（> 一段 500）、手动其他 ${其他数} 
   });
 
   it("看板首屏：三列数对、不读手动其他", async () => {
-    const { 值: d, 行数 } = await 数读行(() => 作为(() => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false })));
+    const { 值: d, 行数 } = await 数读行(() => 作为(() => 读项目列表(管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false })));
     const 列们 = 看板分列(d.行, 字典of(true), undefined, d.看板合计, d.每列);
     const 数 = (k: string) => 列们.find((c) => c.列 === k)!.数;
     expect([数(流失细分列键.项目合并), 数(流失细分列键.重复线索), 数("线索流失")]).toEqual([被并数, 重复ids.length, 其他数]);

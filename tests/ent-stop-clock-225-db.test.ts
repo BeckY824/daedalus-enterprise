@@ -10,7 +10,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天, 前一天 } from "@/lib/biz-core/cn-workday";
 import { 存本人接收, 读本人接收表, 本人不接收名单, 本人不接收问题, 周末开于key, 不接收话 } from "@/lib/enterprise/receive-self";
-import { 首条步后 } from "@/lib/enterprise/reply-overdue";
+import { 首条步后 } from "@/lib/biz-core/overdue-clock";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules-table";

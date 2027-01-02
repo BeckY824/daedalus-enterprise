@@ -19,7 +19,7 @@ vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 分配线索, 自动分配线索, 设线部门, 设自动分配参与 } from "@/app/(app)/leads/assign-actions";
+import { 分配线索, 自动分配线索, 设线部门, 设自动分配参与 } from "@/actions/lead-assign-actions";
 import { 不设配额key, 起算补, 挑接手人, 前面几条, 月份, 本月已分, 自动分配不参与key, type 候选人, type 分配行 } from "@/lib/biz-core/lead-assign";
 import { 估算轮到, 自动分配池, 读线部门, 指定问题, 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 本人事业部 } from "@/lib/biz-core/customer-region";

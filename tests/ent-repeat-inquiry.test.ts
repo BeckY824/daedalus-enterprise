@@ -1,5 +1,5 @@
 /**
- * 重复咨询第一步 · 出口 C（lib/enterprise/repeat-inquiry.ts、customers/repeat-inquiry-actions.ts）：
+ * 重复咨询第一步 · 出口 C（lib/enterprise/repeat-inquiry.ts、actions/repeat-inquiry-actions.ts）：
  *   - 市场成员查号码撞上同事名下的客户：负责人能接指定分配时 查号码 带 出口C（按钮），框数据给负责人名、渠道、有没有撞上的联系人
  *   - 建：客户 = 撞上的那位、负责人 = 客户负责人、创建人 = 市场成员、渠道 = 这次选的、分配方式 = 指定分配、标「老客户重复咨询」；
  *     记一条算数的分配记录（计入负责人本月已分）、进线索验证、沟通记在新线索上（记录人 = 市场成员）；客户的负责人、来源、联系人、旧项目不改
@@ -61,18 +61,20 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key, 本月已分 } from "@/lib/biz-core/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 查号码 } from "@/app/(app)/customers/number-actions";
-import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
-import type { 查重领取沟通 } from "@/app/(app)/customers/pool-actions";
+import { 查号码 } from "@/actions/number-actions";
+import { 出口C建线索, 出口C框数据 } from "@/actions/repeat-inquiry-actions";
+import type { 查重领取沟通 } from "@/lib/enterprise/dedupe-claim-talk";
 import { 不是市场成员出口C话, 出口C作废话, 负责人到上限话, 负责人到上限预告话, 负责人到上限为什么, 客户其他在推项目, 出口C已转话, 出口C已转过话, 出口C项目名, 重复咨询原始客户, 出口C没人接话, 出口C没人接预告话, 负责人接不了为什么, 待补建没写成话, 待补建没写成交的人话 } from "@/lib/enterprise/repeat-inquiry";
-import { 查重领取 } from "@/app/(app)/customers/pool-actions";
+import { 查重领取 } from "@/actions/dedupe-claim-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读项目列表 } from "@/lib/project/list";
-import { 分配线索, 项目分配线, 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
+import { 分配线索, 项目分配线, 分配带走的项目 } from "@/actions/lead-assign-actions";
 import { 公海项目市场转 } from "@/lib/enterprise/market-transfer";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 是系统管理员of } from "@/lib/project-core/org-core";
-import { 线索初判Action, 编辑项目 } from "@/app/(app)/projects/actions";
+import { 线索初判Action } from "@/actions/project-verify-actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
@@ -87,7 +89,7 @@ import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
 import { 加天 } from "@/lib/biz-core/tri-state";
 import { beijingDay, businessValueOf } from "@/lib/business-clock";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 
 type 人 = { id: string; name: string };
 let 总管: 人, 市场: 人, 市场管: 人, 外贸甲: 人, 乙: 人;
@@ -221,7 +223,7 @@ describe("出口 C：在负责人名下新建线索", () => {
     if (!r.ok) throw new Error(r.error);
     expect(JSON.stringify(r)).not.toContain("老客户");
     const me = { id: 市场.id, name: 市场.name, email: "mkt@x", role: "SALES", title: "" };
-    const 列表 = JSON.stringify(await 以谁的身份(市场.id, () => 读项目列表(me as never, { pageSize: "100" })));
+    const 列表 = JSON.stringify(await 以谁的身份(市场.id, () => 读项目列表(me as never, { pageSize: "100" }, 公海超时收回)));
     expect(列表).toContain("重复咨询-NO.");
     expect(列表).not.toContain("老客户");
   });
@@ -583,7 +585,7 @@ describe("客户负责人接不了指定分配：不由系统挑人，留待补�
     expect((await prisma.entDupeHit.findFirstOrThrow({ where: { customerId: c.id } })).result).toBe(`没人接：${负责人接不了为什么}`);
     expect(await prisma.project.count({ where: { ownerId: 市场.id } })).toBe(0);
     const me = { id: 市场.id, name: 市场.name, email: "mkt@x", role: "SALES", title: "" };
-    const 列表 = JSON.stringify(await 以谁的身份(市场.id, () => 读项目列表(me as never, { pageSize: "100" })));
+    const 列表 = JSON.stringify(await 以谁的身份(市场.id, () => 读项目列表(me as never, { pageSize: "100" }, 公海超时收回)));
     expect(列表).not.toContain("老客户");
     expect(列表).not.toContain("重复咨询-NO.");
   });
@@ -628,7 +630,7 @@ describe("客户负责人接不了指定分配：不由系统挑人，留待补�
     expect(p.ownerId).toBe(乙.id);
     const me = { id: 市场.id, name: 市场.name, email: "mkt@x", role: "SALES", title: "" };
     忘掉企业版范围();
-    const 列表 = await 以谁的身份(市场.id, () => 读项目列表(me as never, { pageSize: "100" }));
+    const 列表 = await 以谁的身份(市场.id, () => 读项目列表(me as never, { pageSize: "100" }, 公海超时收回));
     const 行 = 列表.行.find((x) => x.id === p.id);
     expect(行).toBeTruthy();
     expect(JSON.stringify(列表)).not.toContain("老客户");
@@ -740,7 +742,7 @@ describe("命名加序与只读来源字段（E-218）", () => {
     await prisma.project.update({ where: { id: p.id }, data: { name: "华东新一期" } });
     当(总管);
     const me = { id: 总管.id, name: 总管.name, email: "boss@x", role: "SALES", title: "" };
-    const ids = async (sp: object) => (await 以谁的身份(总管.id, () => 读项目列表(me as never, { pageSize: "100", ...sp }))).行.map((x) => x.id).sort();
+    const ids = async (sp: object) => (await 以谁的身份(总管.id, () => 读项目列表(me as never, { pageSize: "100", ...sp }, 公海超时收回))).行.map((x) => x.id).sort();
     expect(await ids({})).toEqual([c.旧, p.id].sort());
     expect(await ids({ source: 重复咨询来源 })).toEqual([p.id]);
     // 别的值当没筛
@@ -1008,7 +1010,7 @@ describe("负责人接不了：台账、待补建记录、通知", () => {
 describe("项目列表按原始客户编号搜（检索读字段）：这一支短数字不当编号；搜不到看不到的同事线索", () => {
   const 交 = (c: { 号: string }) => 出口C建线索("手机号", c.号, 沟通(), { 渠道: 新渠道, 对接人: { 撞上的: true }, 负责人名: 外贸甲.name });
   const 搜 = async (u: 人, keyword: string) =>
-    (await 以谁的身份(u.id, () => 读项目列表({ id: u.id, name: u.name, email: "x@x", role: "SALES", title: "" } as never, { pageSize: "100", keyword }))).行.map((x) => x.id);
+    (await 以谁的身份(u.id, () => 读项目列表({ id: u.id, name: u.name, email: "x@x", role: "SALES", title: "" } as never, { pageSize: "100", keyword }, 公海超时收回))).行.map((x) => x.id);
 
   it("销售用编号搜同事名下（他看不到的）重复咨询线索：结果为空；负责人自己搜得到", async () => {
     await setSetting(规则.按组织看客户.key, true);

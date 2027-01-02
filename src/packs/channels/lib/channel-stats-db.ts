@@ -12,7 +12,7 @@
  * 转化率要的「起步阶段」「到过阶段」从节点日志（kind = node）取：建项目那条（fromPhase 空）的 toPhase 是起步阶段，
  * 每条的 toPhase 都算到过；口径见 channel-stats.ts 的 算转化()。
  */
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 包库 } from "@/lib/pack-db";
 import { 读客户, 读项目 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { 不能当负责人 } from "@/lib/owners";
+import { 不能当负责人 } from "@/lib/enterprise/owners";
 import { 正在切换视图, 视图只读错误 } from "@/lib/biz-core/view-as";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 付费项被拦话 } from "@/lib/enterprise/receive-tier";

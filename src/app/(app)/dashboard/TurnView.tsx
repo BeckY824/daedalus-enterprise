@@ -20,14 +20,14 @@ import type { BriefRecord } from "@/lib/ai-draft";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel } from "@/lib/business-config";
 import { clearJob, useJob } from "@/lib/ai-jobs";
-import type { StreamJob } from "@/lib/ai-stream";
-import type { Turn } from "@/lib/home-thread";
-import type { AgentAnswer } from "@/lib/thread-history";
+import type { StreamJob } from "@/lib/agent/ai-stream";
+import type { Turn } from "@/lib/agent/home-thread";
+import type { AgentAnswer } from "@/lib/agent/thread-history";
 import type { 提到的客户 } from "@/lib/agent/run";
 import { 认死胡同 } from "@/lib/ask-dead-end";
 import type { StepEvent } from "@/lib/ai-steps";
 import { dayjs, fmtMonthDayTime } from "@/lib/utils";
-import { 起草, 草稿键, useCopyDraft } from "@/lib/draft-jobs";
+import { 起草, 草稿键, useCopyDraft } from "@/components/draft-jobs";
 import UserAvatar from "@/components/UserAvatar";
 import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import { ResearchRun, ResearchPick, ResearchPerson } from "./ResearchLazy";
@@ -265,7 +265,7 @@ export default function TurnView({
   const ms = job?.value?.ms;
   /*
     还有几张等人确认。停用的卡（老存档里的商机卡，点不了确认）不算——算进去状态条就永远停在「等你确认」。
-    刷新后翻出来的历史轮次本来就不还原建议卡（lib/thread-history.ts 的 proposals: []），自然是 0
+    刷新后翻出来的历史轮次本来就不还原建议卡（lib/agent/thread-history.ts 的 proposals: []），自然是 0
   */
   const 待确认 = (answer?.proposals ?? []).filter((p) => {
     if (p.kind === "add_opportunity") return false;

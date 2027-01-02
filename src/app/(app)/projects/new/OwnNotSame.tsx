@@ -1,6 +1,6 @@
 "use client";
 
-import AttachEntry from "./AttachEntry";
+import AttachEntry from "@/components/project/AttachEntry";
 import { Change换公司按钮, type 带的人 } from "./ChangeCompany";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 

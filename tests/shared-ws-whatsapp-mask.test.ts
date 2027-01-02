@@ -29,7 +29,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { TOOLS } from "@/lib/agent/tools";
 import { 号码脱敏器 } from "@/lib/biz-core/phone-mask";
 import { WhatsApp网址 } from "@/lib/customer-extra";

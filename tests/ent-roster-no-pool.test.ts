@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 学员名单 } from "@/app/(app)/@pane/roster-panes";
 import { 客户页签数 } from "@/lib/enterprise/pool-db";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

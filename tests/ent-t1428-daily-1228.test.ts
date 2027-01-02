@@ -30,12 +30,12 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 指定人键 } from "@/lib/biz-core/finance-people-core";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 改项目, 改节点, 异常类别字典 } from "@/lib/project/db";
+import { 改节点, 异常类别字典 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 备货只能点话, 没放行物流话, 没放行推进话 } from "@/packs/finance/lib/board/shipment-gate";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 钱 } from "@/packs/finance/lib/board/merge-money";

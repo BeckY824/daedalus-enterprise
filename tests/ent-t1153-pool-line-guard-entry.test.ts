@@ -10,14 +10,14 @@ import path from "node:path";
 const 根 = path.resolve(__dirname, "../src");
 const 走出口: Record<string, number> = {
   "actions/global-search.ts": 1,
-  "app/(app)/customers/[id]/pick.ts": 1,
+  "actions/customer-pick.ts": 1,
   "packs/feishu/lib/feishu-inbox.ts": 1,
   "lib/agent/find-name.ts": 1,
   "lib/agent/tools.ts": 1,
 };
 const 例外: Record<string, { 处: number; 理由: string; 须有?: string }> = {
-  "app/(app)/customers/query.ts": { 处: 3, 理由: "客户列表、公海页签：自己并「非别线公海客户」条件（别线的连名字也不出，T-0828）", 须有: "公海页签非别线条件(userId)" },
-  "app/(app)/customers/merge-actions.ts": { 处: 1, 理由: "合并客户搜索：系统管理员不限线，其余人只搜不在公海的客户", 须有: "[{ pool: null }" },
+  "lib/enterprise/customer-list-query.ts": { 处: 3, 理由: "客户列表、公海页签：自己并「非别线公海客户」条件（别线的连名字也不出，T-0828）", 须有: "公海页签非别线条件(userId)" },
+  "actions/merge-actions.ts": { 处: 1, 理由: "合并客户搜索：系统管理员不限线，其余人只搜不在公海的客户", 须有: "[{ pool: null }" },
 };
 
 const 文件们 = (目录: string): string[] => fs.readdirSync(目录, { withFileTypes: true }).flatMap((f) => {
@@ -31,7 +31,7 @@ const 代码 = (p: string) => fs.readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*
 describe("找客户的入口都走别线出口", () => {
   const 用到 = Object.fromEntries(文件们(根).flatMap((p) => {
     const 名 = path.relative(根, p).split(path.sep).join("/");
-    const 处 = 名 === "lib/search-keyword.ts" ? 0 : (代码(p).match(/客户关键词(条件|SQL)\(/g)?.length ?? 0);
+    const 处 = 名 === "lib/biz-core/search-keyword.ts" ? 0 : (代码(p).match(/客户关键词(条件|SQL)\(/g)?.length ?? 0);
     return 处 ? [[名, 处] as const] : [];
   }));
   it("调全字段关键词的文件和处数都登记过", () => {

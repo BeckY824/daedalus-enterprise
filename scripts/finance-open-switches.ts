@@ -23,6 +23,7 @@
  *   npx esbuild scripts/finance-open-switches.ts --bundle --platform=node --format=cjs --target=node22 --alias:@=./src \
  *     --external:./src/generated/prisma --external:@/generated/prisma --external:@opentelemetry/api --outfile=finance-open-switches.cjs
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import { randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";

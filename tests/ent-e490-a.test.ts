@@ -15,9 +15,8 @@ import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings"
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
 import { 规则 } from "@/lib/biz-core/rules";
-import {
-  超时转扫一遍, 转满提醒人, 我超时未跟进的, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀, 忘掉已提醒转满, 转满提醒留痕动作, 超时时限们, 超时短沟通提示,
-} from "@/lib/enterprise/reply-overdue";
+import { 超时转扫一遍, 转满提醒人, 我超时未跟进的, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀, 忘掉已提醒转满, 转满提醒留痕动作, 超时时限们, 超时短沟通提示 } from "@/lib/enterprise/reply-overdue";
+import { 不执行, 超时提醒到期 } from "@/lib/biz-core/overdue-clock";
 import { 是工作日, 规整公司自定日, 设公司自定日, 刷新公司自定日, 公司自定日key, 公司自定日实体, 设交接节假日起, 交接节假日起key } from "@/lib/biz-core/cn-workday";
 import { 读组织于 } from "@/lib/biz-core/org";
 import { 到期时刻 } from "@/lib/enterprise/merge-request";

@@ -16,7 +16,7 @@ import { 可标已开票键, 读组织 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 改价记录们 } from "@/packs/finance/lib/board/price-read";
-import { 存附件, 列附件, 附件个数, 项目分类附件数, 清孤儿 } from "@/lib/attachments";
+import { 存附件, 列附件, 附件个数, 项目分类附件数, 清孤儿 } from "@/lib/biz-core/attachments";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { GET, DELETE } from "@/app/api/attachments/[id]/route";
 import { 记启用时间 } from "@/packs/finance/lib/board/settings";

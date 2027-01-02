@@ -8,7 +8,7 @@ const 弹 = vi.hoisted(() => ({ 点: "cancel" as "cancel" | "ok", 次数: 0, 提
 vi.mock("antd", () => ({ Typography: { Paragraph: () => null }, Modal: { confirm: (o: { onOk: () => unknown; onCancel: () => void }) => { 弹.次数++; if (弹.自定) 弹.自定(o); else if (弹.点 === "cancel") o.onCancel(); } }, message: { warning: (t: string) => { 弹.提示.push(t); } } }));
 vi.mock("@/components/BusinessDatePicker", () => ({ default: () => null }));
 const 原 = vi.hoisted(() => ({ fn: vi.fn() }));
-vi.mock("../src/app/(app)/projects/actions", () => ({ 改项目节点: 原.fn }));
+vi.mock("@/actions/project-actions", () => ({ 改项目节点: 原.fn }));
 
 describe("取消推进弹窗", () => {
   it("缺签约日期 → 弹窗 → 取消：回「再推一次，在弹出的框里填」，不再写「打开项目详情」", async () => {

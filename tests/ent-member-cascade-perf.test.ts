@@ -20,9 +20,10 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 现在的组员客户, 限定条件 } from "@/lib/team-scope";
-import { 看得到的客户数 } from "@/lib/scope-sql";
+import { 看得到的客户数 } from "@/lib/biz-core/scope-sql";
 import { 加组员, 回邀请, 移出组员 } from "@/lib/project/db"; import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { saveBusiness, getBusiness } from "@/lib/business";
+import { notify } from "@/lib/enterprise/notify";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -74,7 +75,7 @@ describe("组员客户名单", () => {
     expect(await 乙看得到(c)).toBe(false);
 
     当(丙);
-    expect(await 以谁的身份(丙.id, () => 加组员(丙, p, 乙.id))).toEqual({ ok: true });
+    expect(await 以谁的身份(丙.id, () => 加组员(丙, p, 乙.id, undefined, notify))).toEqual({ ok: true });
     expect(await 乙看得到(c)).toBe(false); // 还没同意
 
     const m = await raw.projectMember.findUniqueOrThrow({ where: { projectId_userId: { projectId: p, userId: 乙.id } } });

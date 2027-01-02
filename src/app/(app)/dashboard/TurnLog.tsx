@@ -1,8 +1,8 @@
 "use client";
 import { memo } from "react";
 import { clearJob } from "@/lib/ai-jobs";
-import { cancelStream } from "@/lib/ai-stream";
-import { dequeueTurn, removeTurn, updateTurn, type Turn } from "@/lib/home-thread";
+import { cancelStream } from "@/lib/agent/ai-stream";
+import { dequeueTurn, removeTurn, updateTurn, type Turn } from "@/lib/agent/home-thread";
 import TurnView from "./TurnView";
 
 /**

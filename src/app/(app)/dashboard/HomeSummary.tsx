@@ -4,10 +4,10 @@
  * 结构固定不换树（只切 hidden），里面的「已放弃」结果句、剩余时间定时器不因收放丢掉。里面的同类汇总（HomeTodoGroup / 放弃条 / 待复核）见到 摘要中 就平铺，不套第二层。
  * 状态胶囊（自动分配、接收状态、回收暂停）不是待办，留在外面
  */
-import { createContext, useEffect, useState, type ReactNode } from "react";
+import { 摘要中 } from "@/components/home-summary-context";
+import { useEffect, useState, type ReactNode } from "react";
 import { SchemeAct, SchemeChip } from "@/components/SchemeC";
 
-export const 摘要中 = createContext(false);
 
 /** 原样 = 不收、不套外层（「待办 N」抽屉按直接子元素数行） */
 export default function HomeSummary({ 话们 = [], 原样, children }: { 话们?: readonly string[]; 原样?: boolean; children: ReactNode }) {

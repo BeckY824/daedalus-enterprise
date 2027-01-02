@@ -7,7 +7,7 @@ import { 转项目, 别线判 } from "@/lib/enterprise/carry-over-db";
 import { 离职交接痕 } from "@/lib/project-core/transfer-log-text";
 import { 看全部 } from "@/lib/team-scope";
 import { 无负责人占位邮箱, 是历史创建人账号, 非历史创建人账号 } from "@/lib/pool";
-import { 停用分拣, 停用的同事 } from "@/lib/offboard-db";
+import { 停用分拣, 停用的同事 } from "@/lib/biz-core/offboard-db";
 import { 持有上限起点, 整批核上限 } from "@/lib/biz-core/holding-cap";
 import { 整批超上限 } from "@/lib/project-core/db";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -51,7 +51,7 @@ import { 筛中 } from "@/lib/enterprise/handover-filter";
 import { 筛了 as 筛选了, 线合, 客户交接行, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 沉默天数, 读交接最近有效沟通 } from "@/lib/enterprise/handover-silence";
 import { 汇总待交接, type 待交接口径 } from "@/lib/enterprise/handover-count";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 
 /**
  * 离职交接看板（11-03 B7-2）：办离职时名下客户、项目原地不动（负责人仍是他，C4-4），
@@ -259,7 +259,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
       for (const [k, v] of 按人分(待办们.filter(没放走), (t) => t.ownerId)) 数.待办.set(k, v.length);
     }
     // 三态 T12 标的待交接：每位客户最早那次（这位离职成员名下的）
-    const 今天 = beijingDay(new Date());
+    const 今天 = beijingDay(现在);
     await 刷新公司自定日();
     const 标日 = new Map<string, string>();
     for (const 批 of 分批(ids)) {

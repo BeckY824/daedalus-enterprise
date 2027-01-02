@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 公海超时收回, 超时预览 } from "@/lib/project/db";
+import { 公海超时收回, 超时预览 } from "@/lib/flows/timeout-reclaim";
 import { 超时回收日, 已超时, 超时理由, 即将回收 } from "@/lib/project-core/timeout";
 import { 规整组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 企业版字典 } from "@/lib/project-core/stage-dict";

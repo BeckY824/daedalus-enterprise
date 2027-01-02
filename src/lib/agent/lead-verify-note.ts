@@ -1,6 +1,6 @@
 /** 判线索出卡时用的两样：无效原因怎么收、复核 / 终判的理由预填 */
 import { 可选项 } from "@/lib/biz-core/dict";
-import { 收手写 } from "../enterprise/reason-write";
+import { 收手写 } from "@/lib/biz-core/reason-write";
 import { 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import type { 验证步 } from "./project-proposals";
 

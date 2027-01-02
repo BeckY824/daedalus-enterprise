@@ -12,8 +12,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/app/(app)/contacts/ContactsView", () => ({ default: () => null }));
-vi.mock("@/lib/search-keyword", async (orig) => {
-  const m = await orig<typeof import("@/lib/search-keyword")>();
+vi.mock("@/lib/biz-core/search-keyword", async (orig) => {
+  const m = await orig<typeof import("@/lib/biz-core/search-keyword")>();
   return { ...m, 散联系人号码条件: vi.fn(m.散联系人号码条件) };
 });
 
@@ -24,7 +24,7 @@ import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 联系人号码微信条件, 散联系人号码条件 } from "@/lib/search-keyword";
+import { 联系人号码微信条件, 散联系人号码条件 } from "@/lib/biz-core/search-keyword";
 import { 全局搜索 } from "@/actions/global-search";
 import ContactsPage from "@/app/(app)/contacts/page";
 import type { Prisma } from "@/generated/prisma";

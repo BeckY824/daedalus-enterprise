@@ -17,14 +17,14 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 加天, 三态扫过键 } from "@/lib/biz-core/tri-state";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
 import { 三态标们 } from "@/lib/enterprise/tri-state-list";
-import { 回收匹配们 } from "@/lib/agent/recycle-answer";
-import { 数首页卡, 将回公海的客户们 } from "@/lib/project/home-cards-db";
+import { 回收匹配们 } from "@/lib/enterprise/recycle-answer";
+import { 数首页卡, 将回公海的客户们 } from "@/lib/enterprise/home-cards-db";
 import { 开驻场暂缓 } from "@/lib/enterprise/tri-state-onsite";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 

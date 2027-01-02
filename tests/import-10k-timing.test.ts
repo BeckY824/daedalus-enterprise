@@ -24,7 +24,7 @@ import { 清空暂存 } from "@/lib/import/staging";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { DEFAULT_BUSINESS, BUSINESS_PRESETS, type BusinessConfig } from "@/lib/business-config";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 按号键找SQL, 号键索引名 } from "@/lib/phone-dedupe";
+import { 按号键找SQL, 号键索引名 } from "@/lib/biz-core/phone-dedupe";
 import { 按档案格找SQL, 档案格索引名 } from "@/lib/email-dedupe";
 
 /**

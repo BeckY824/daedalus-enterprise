@@ -37,7 +37,7 @@ import {
   发起合并申请, 处理合并申请, 撤回合并申请, 作废合并申请, 扫过期合并申请, 申请状态, 合并申请通知种类, 看不到那家叫法, 申请两家话, 给发起人藏名, 到期话,
 } from "@/lib/enterprise/merge-request";
 import { 撤回合并 } from "@/lib/enterprise/customer-merge";
-import { 发起客户合并申请, 处理客户合并申请, 我发起的合并申请, 等我同意的合并申请 } from "@/app/(app)/customers/merge-actions";
+import { 发起客户合并申请, 处理客户合并申请, 我发起的合并申请, 等我同意的合并申请 } from "@/actions/merge-actions";
 import { 合并申请页, 撤回天数, 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 
 type 人 = { id: string; name: string; role: string };

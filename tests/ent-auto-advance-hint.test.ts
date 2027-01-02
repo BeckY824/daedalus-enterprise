@@ -21,8 +21,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 as 开关 } from "@/lib/biz-core/rules";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
+import { applyProposal } from "@/actions/ai-apply";
 import { buildProposal, type Proposal } from "@/lib/agent/proposals";
 import { 北京日期 } from "./helpers/beijing-date";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -30,8 +30,8 @@ import { 自动推进话, 自动推进话of } from "@/lib/project-core/auto-adva
 import { 项目来源有值, 还差, type 必填数据 } from "@/lib/biz-core/required";
 import { 读必填数据 } from "@/lib/project/db";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 记项目沟通, 客户项目按必填推进 } from "@/lib/project/db";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 客户项目按必填推进 } from "@/lib/project/db"; import { 记项目沟通 } from "@/lib/flows/project-follow";
+import { 改项目节点 } from "@/actions/project-actions";
 
 const 开着 = (必填: Record<string, string[]>): 组织规则 => ({ ...默认组织规则, 节点推进: { 开: true, 必填 } });
 const b = { ...DEFAULT_BUSINESS, projectMode: true };

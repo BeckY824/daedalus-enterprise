@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 import { 交接客户 as 发起交接客户 } from "@/app/(app)/projects/handover/actions";
 import { 读离职交接, 离职交接概况, 离职交接入口 } from "@/lib/enterprise/offboard-handover";
 import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count";

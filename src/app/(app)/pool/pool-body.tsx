@@ -11,7 +11,7 @@ import { 读公海评级 } from "@/lib/enterprise/pool-rating-read";
 import { 公海评级开着 } from "@/lib/biz-core/pool-rating-db";
 import { 计公海时, 公海段, 记公海标 } from "@/lib/pool-timing";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
-import { 公海分配候选 } from "@/lib/owners";
+import { 公海分配候选 } from "@/lib/enterprise/owners";
 import { 取同线可选人 } from "../customers/pick-actions";
 import { 撤不了的接手人 } from "@/lib/enterprise/pool-undo";
 import { 持有数, 各人持有数 } from "@/lib/biz-core/holding-cap";
@@ -22,8 +22,8 @@ import { 公海别线的 } from "@/lib/biz-core/pool-line-guard";
 import PoolView from "./PoolView";
 import { 读冷却天数 } from "@/lib/biz-core/return-cooldown-setting";
 import { 项目链接们 } from "@/lib/biz-core/project-links";
-import { 转走项目预览of } from "../customers/actions";
-import { 读公海页筛, 公海计数键, 公海页读参, 按名单, type 公海页地址 } from "./filters";
+import { 转走项目预览of } from "@/actions/customer-actions";
+import { 读公海页筛, 公海计数键, 公海页读参, 按名单, type 公海页地址 } from "@/lib/enterprise/pool-page-filters";
 
 /**
  * 企业版统一公海（2026-10-29，P7）：客户公海 + 项目公海一页看，按「公海属性」分开（11-11 起四池：线索池 / 商机池 / 订单池 / 客户池）。

@@ -20,7 +20,7 @@ import type { 口径开关 } from "@/lib/pack-slots";
 import { 两位, 百分数问题 } from "@/lib/project-core/rate-input";
 import { 结算底价名, 原底价名 } from "@/lib/project-core/settle-names";
 import type { 未到账 } from "@/packs/finance/lib/board/commission-unpaid";
-export { 按人提成比例键, 提成公式键 } from "@/lib/project-core/rate-keys";
+export { 按人提成比例键, 提成公式键 } from "@/lib/rate-keys";
 
 export type 提成比例 = { 底价比例: number; 溢价比例: number };
 

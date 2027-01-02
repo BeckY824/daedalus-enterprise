@@ -17,12 +17,12 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 撤销自动分配, 自动分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 撤销自动分配, 自动分配线索 } from "@/actions/lead-assign-actions";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key } from "@/lib/biz-core/lead-assign";
-import { 建档只建客户 } from "@/app/(app)/projects/actions";
+import { 建档只建客户 } from "@/actions/project-create-actions";
 import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 北京日期 } from "./helpers/beijing-date";

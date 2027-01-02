@@ -28,7 +28,7 @@ import { 合同状态显示, 是合同状态, 建给谁的分配方式, 导入�
 import { 合同状态们, 默认合同状态, 新项目默认值 } from "@/lib/project-core/proj-fields";
 import { 还差, 必填项名们, 建议必填, type 必填数据 } from "@/lib/biz-core/required";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
-import { 改项目, 读必填数据 } from "@/lib/project/db";
+import { 读必填数据 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project";
 import { 线索建项目 } from "@/lib/project/from-lead";
 import { 字段, 项目列字段, 字段权限key } from "@/lib/biz-core/field-perm";
 import { 规则 } from "@/lib/biz-core/rules";

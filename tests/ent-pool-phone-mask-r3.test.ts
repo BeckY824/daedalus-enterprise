@@ -28,12 +28,12 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
+import { 取客户近况 } from "@/actions/customer-pick";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
-import { 按序取客户行, 成列表行 } from "@/app/(app)/customers/query";
+import { 按序取客户行, 成列表行 } from "@/lib/enterprise/customer-list-query";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
-import { deleteContact } from "@/app/(app)/customers/[id]/actions";
+import { deleteContact } from "@/actions/customer-detail-actions";
 
 const 备注号 = "13711112222";
 const 沟通号 = "13722223333";

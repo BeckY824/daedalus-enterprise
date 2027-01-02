@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 二期起键, 首条起键 } from "@/lib/biz-core/tri-state-quota";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 
 let 销售 = "";

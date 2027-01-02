@@ -32,7 +32,7 @@ describe("选单测", () => {
   });
 
   it.each([
-    ["src/app/(app)/customers/actions.ts"],
+    ["src/actions/customer-actions.ts"],
     ["src/app/(app)/projects/attach/actions.ts"],
     ["src/lib/biz-core/assign-use.ts"],
     ["src/lib/enterprise/flow-line-core.ts"],

@@ -196,4 +196,6 @@ jobs:
           DATE_GUARD_BASE: ${{ needs.prepare.outputs.date_base }}
         run: |
           read -ra files <<< "$FILES"
+          # 流程取自 main、代码是被测提交：旧分支还没有这个脚本时跳过，缺 ffmpeg 由用例自己报红
+          [ ! -f scripts/ci/ffmpeg-for.sh ] || bash scripts/ci/ffmpeg-for.sh "${files[@]}"
           npx vitest run "${files[@]}"

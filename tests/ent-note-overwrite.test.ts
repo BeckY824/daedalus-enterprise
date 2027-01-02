@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { patchCustomer } from "@/app/(app)/customers/actions";
+import { patchCustomer } from "@/actions/customer-actions";
 import { 备注守着写 } from "@/lib/enterprise/remark-seen";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 

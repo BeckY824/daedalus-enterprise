@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "coach-rec-r4-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import {CoachRecDrafts} from '@/app/(app)/projects/[id]/CoachRecUpload';
+    import {CoachRecDrafts} from '@/components/CoachRecorder/CoachRecUpload';
     import {HoldToTalkPanel} from '@/components/CoachRecorder/HoldToTalkPanel';
     import {建浏览器片存储} from '@/components/CoachRecorder/chunk-store';
     const root=createRoot(document.getElementById('root'));

@@ -29,8 +29,8 @@ const 文件们 = [...全部源文件("src"), ...全部源文件("scripts")].map
 const 定义处 = "src/lib/biz-core/lead-assign.ts";
 /** 读取清单（与注释一致） */
 const 读取清单 = [
-  "src/app/(app)/leads/assign-actions.ts",
-  "src/app/(app)/customers/repeat-inquiry-actions.ts",
+  "src/actions/lead-assign-actions.ts",
+  "src/actions/repeat-inquiry-actions.ts",
   "src/lib/enterprise/assign-eta.ts",
   "src/lib/enterprise/direct-assign.ts",
   "src/lib/enterprise/repeat-unbuilt.ts",

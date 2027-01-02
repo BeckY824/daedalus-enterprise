@@ -18,8 +18,8 @@ vi.mock("@/lib/biz-core/edit-perm", async (原) => {
   const m = await 原<typeof import("@/lib/biz-core/edit-perm")>();
   return { ...m, 挡改设置: async (me: { id: string; role: string }, 项: Parameters<typeof m.挡改设置>[1], 目标?: string) => (mocks.挡.has(项) ? "只有系统管理员能改" : m.挡改设置(me, 项, 目标)) };
 });
-vi.mock("@/lib/project/db", async (原) => {
-  const m = await 原<typeof import("@/lib/project/db")>();
+vi.mock("@/lib/flows/timeout-reclaim", async (原) => {
+  const m = await 原<typeof import("@/lib/flows/timeout-reclaim")>();
   return { ...m, 公海超时收回: (...a: unknown[]) => mocks.收回(...a) };
 });
 
@@ -27,7 +27,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 读组织规则, 条件存组织规则 } from "@/lib/project-core/org-rules-store";
-import { 改组织规则 } from "@/app/(app)/projects/actions";
+import { 改组织规则 } from "@/actions/project-rule-actions";
 import { 预览回退Action, 回退上一版Action } from "@/app/(app)/settings/revert-trial-actions";
 
 let 系统: string, 销售: string, 客户: string;

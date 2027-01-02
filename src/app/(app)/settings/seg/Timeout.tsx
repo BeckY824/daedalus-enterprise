@@ -2,11 +2,11 @@
 
 import { useSettingsNote } from "@/components/settings/InlineNote";
 import { useDirtyMark } from "@/lib/settings-dirty";
-import { useCellDraft, 回表 } from "@/lib/three-way-draft";
+import { useCellDraft, 回表 } from "@/lib/project/three-way-draft";
 import type { 看到的规则, 规则表 } from "@/lib/project/org-rules-merge";
 import { useRouter } from "next/navigation";
 import { Button, Card, InputNumber, Space, Switch } from "antd";
-import { 改组织规则 } from "@/app/(app)/projects/actions";
+import { 改组织规则 } from "@/actions/project-rule-actions";
 import { 时长最大, type 组织规则, type 规则改动 } from "@/lib/project-core/org-rules";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
 import { useConsequence } from "@/components/ConsequenceDialog";

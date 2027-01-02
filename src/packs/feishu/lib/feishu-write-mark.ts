@@ -5,7 +5,7 @@ import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 包库 } from "@/lib/pack-db";
 import { recordAudit } from "@/lib/audit";
-import { 全进程上下文 } from "@/lib/process-als";
+import { 全进程上下文, 全进程一份 } from "@/lib/process-als";
 
 const prisma = 包库("飞书");
 
@@ -65,7 +65,7 @@ export async function 记入站编号(tx: 记事务, 用户id: string, 跟进id:
 }
 
 /** 补写 ai_apply 留痕（撤销认它）：已有就不重复写。写跟进成功、收尾出错没来得及写时用 */
-const 补中 = new Map<string, Promise<void>>();
+const 补中 = 全进程一份("补中@feishu-write-mark.ts", () => new Map<string, Promise<void>>());
 export function 补写入留痕(我: { id: string }, 跟进id: string, 客户名: string): Promise<void> {
   // 同一进程里两个请求同时补：排在同一条链上，后到的看得到先到的写的那条，只补一条
   const 键 = `${我.id}:${跟进id}`;

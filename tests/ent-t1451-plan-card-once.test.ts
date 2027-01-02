@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal, undoProposal } from "@/actions/ai-apply";
 import { 写项目下一步 } from "@/lib/agent/plan-to-project";
 import { 确认过的卡, 凭据对应卡 } from "@/lib/flows/ai-card-seen";
 import { 北京日 } from "./helpers/beijing-date";

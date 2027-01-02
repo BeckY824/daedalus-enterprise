@@ -215,28 +215,31 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
   const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
   const 数 = (f: string) => (读(f).match(/targets: \{|targets: 移交审计\(|\.\.\.移交审计\(|: 移交审计\(h\)\)/g) ?? []).length;
   const 表: [string, number][] = [
-    ["src/app/(app)/customers/actions.ts", 6], // 删除 ×2、改负责人、发起交接、撤销批量分配、批量改跟进状态
-    ["src/app/(app)/customers/handover-actions.ts", 2], // 撤回 / 拒收（对象清单由 移交审计 给，T-1777）、改接手人（审后修补）
-    ["src/app/(app)/customers/handover-accept.ts", 1], // 确认接手
+    ["src/actions/customer-actions.ts", 6], // 删除 ×2、改负责人、发起交接、撤销批量分配、批量改跟进状态
+    ["src/actions/handover-actions.ts", 2], // 撤回 / 拒收（对象清单由 移交审计 给，T-1777）、改接手人（审后修补）
+    ["src/actions/handover-accept.ts", 1], // 确认接手
     ["src/lib/enterprise/handover-void.ts", 1], // 上级直转时作废申请（审后修补）
     ["src/lib/enterprise/handover-expire.ts", 1], // 超时作废移交申请（审后修补）
     ["src/lib/enterprise/pool-db.ts", 1], // 按天自动进公海
-    ["src/app/(app)/customers/pool-actions.ts", 9], // 放进公海、领取、分配、撤销放进、撤销领取 / 分配（客户）+ 领取项目、分配项目 + 批准 / 驳回放回（审后修补，换成客户 id）
-    ["src/app/(app)/pool/actions.ts", 4], // 标无效、恢复有效、分配公海项目、撤销公海项目
+    ["src/actions/pool-claim-actions.ts", 2], // 领取客户、一起领的项目行（T-1798 从 pool-actions 搬来）
+    ["src/app/(app)/customers/pool-actions.ts", 7], // 放进公海、分配、撤销放进、撤销领取 / 分配（客户）+ 领取项目、分配项目 + 批准 / 驳回放回（审后修补，换成客户 id）
+    ["src/app/(app)/pool/actions.ts", 2], // 分配公海项目、撤销公海项目
+    ["src/actions/pool-mark-actions.ts", 2], // 标无效、恢复有效（T-1798 从 pool/actions 搬来）
     ["src/lib/enterprise/tri-state-db.ts", 1], // 回收期满自动进公海
     ["src/lib/enterprise/release-cap.ts", 1], // 管理员放回公海
-    ["src/lib/project/db.ts", 1], // 项目超时自动回公海
+    ["src/lib/flows/timeout-reclaim.ts", 1], // 项目超时自动回公海（T-1798 从 project/db 搬来）
     ["src/app/(app)/customers/export-action.ts", 1], // 导出（一次导出）
     ["src/app/(app)/customers/handover-review-actions.ts", 2], // 审核通过、驳回（T-1777）
     ["src/lib/enterprise/handover-review-line.ts", 1], // 审核人改业务线（T-1777）
-    ["src/lib/project/handover.ts", 1], // 单独转项目送审（T-1777）
+    ["src/lib/flows/project-handover.ts", 1], // 单独转项目送审（T-1777）
     ["src/lib/flows/handover-accept.ts", 1], // 单独转项目接手（T-1777）
   ];
   for (const [f, n] of 表) it(`${f} 至少 ${n} 处带 targets`, () => expect(数(f)).toBeGreaterThanOrEqual(n));
   it("合计 34 处（24 + 审后补的 5 处 + 单独转项目 5 处；完整导出分批那处另议，见交回）", () => expect(表.reduce((s, [, n]) => s + n, 0)).toBe(34));
   it("线索公海那几处（对象是项目）都带 含所属客户", () => {
     expect((读("src/app/(app)/pool/actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(2);
-    expect((读("src/app/(app)/customers/pool-actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(2);
-    expect((读("src/lib/project/db.ts").match(/含所属客户: true/g) ?? []).length).toBe(1);
+    expect((读("src/app/(app)/customers/pool-actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(1);
+    expect((读("src/actions/pool-claim-actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(1);
+    expect((读("src/lib/flows/timeout-reclaim.ts").match(/含所属客户: true/g) ?? []).length).toBe(1);
   });
 });

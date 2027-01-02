@@ -9,7 +9,6 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "close-focus", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const usePathname=()=>'/x';export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/changelog-actions$|changelog\/actions$/, "export const 全部更新记录=async()=>({现在:'1',段:[]});");
   stub(/guide-core$/, "export const 引导文案={n:{标题:'引导',说明:'说明'}},跳过文案='跳过',选节点=()=>'n';");
   stub(/guide-video$/, "export const 取引导视频=()=>({标题:'视频',地址:'about:blank'});");
   stub(/use-count-client$/, "export const 记一次使用=()=>{};");

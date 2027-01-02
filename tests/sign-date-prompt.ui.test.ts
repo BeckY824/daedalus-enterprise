@@ -16,7 +16,7 @@ let bundle = "";
 const plugin: Plugin = {
   name: "sign-date-prompt-ui",
   setup(b) {
-    b.onResolve({ filter: /^\.\/actions$/ }, () => ({ path: "actions-stub", namespace: "fixture" }));
+    b.onResolve({ filter: /^@\/actions\/project-actions$/ }, () => ({ path: "actions-stub", namespace: "fixture" }));
     b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
       contents: `
         export const 改项目节点 = async (...a) => {

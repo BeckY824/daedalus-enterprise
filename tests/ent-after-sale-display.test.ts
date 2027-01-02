@@ -26,7 +26,7 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null }));
-vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => null }));
+vi.mock("@/components/project/SameNumberBanner", () => ({ default: () => null }));
 vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
@@ -37,11 +37,12 @@ import { 读项目列表, 读名单项目 } from "@/lib/project/list";
 import { 卡片小字, 看板分列 } from "@/lib/project/board";
 import { 企业版字典, 团队版字典 } from "@/lib/project-core/stage-dict";
 import { 阶段进程条件 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 认目标 } from "@/lib/agent/project-proposals";
 import { 后售项目们 } from "@/lib/project-core/after-sale";
 import { 项目阶段客户条件, 客户项目概况们 } from "@/lib/project/customer-list-projects";
 import { 抬头节点们 } from "@/lib/biz-core/customer-title";
-import { 新项目分配数据 } from "@/app/(app)/customers/[id]/project-actions";
+import { 新项目分配数据 } from "@/actions/customer-project-actions";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 客户参与的项目 } from "@/lib/project/relate";
@@ -74,7 +75,7 @@ beforeEach(async () => {
 });
 afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
 
-const 列表 = (sp: Record<string, string> = {}) => 以(() => 读项目列表(老板, sp));
+const 列表 = (sp: Record<string, string> = {}) => 以(() => 读项目列表(老板, sp, 公海超时收回));
 const 名们 = async (sp: Record<string, string>) => (await 列表(sp)).行.map((r) => r.name).sort();
 
 describe("项目列表", () => {

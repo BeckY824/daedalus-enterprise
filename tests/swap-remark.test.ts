@@ -1,7 +1,7 @@
 /** 首页 AI 改备注的卡换客户：备注按新那位重拼，不带前一位的、不盖新那位的；分不清就不让确认（实操 178 乙）。数据编造 */
 import { describe, expect, it } from "vitest";
 import { buildProposal, type Proposal } from "../src/lib/agent/proposals";
-import { 换人重拼备注, 备注还差 } from "../src/lib/swap-remark";
+import { 换人重拼备注, 备注还差 } from "@/lib/agent/swap-remark";
 
 const 备 = (value: string) => [{ field: "remark" as const, value }];
 const 拼 = (v: string, 旧: string | undefined, 新: string) => 换人重拼备注(备(v), 旧 === undefined ? undefined : { remark: 旧 }, { remark: 新 })[0].value;

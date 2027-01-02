@@ -6,11 +6,11 @@
  */
 import { DownOutlined, UpOutlined } from "@/components/icons";
 import { useContext, useState } from "react";
-import { 摘要中 } from "./HomeSummary";
+import { 摘要中 } from "@/components/home-summary-context";
 import { SchemeAct, SchemeChip } from "@/components/SchemeC";
 import type { 待分配数 } from "@/lib/biz-core/await-assign-core";
 import { 待办话们, 要汇总 } from "./home-todo-text";
-import AwaitAssignTodo from "../leads/AwaitAssignTodo";
+import AwaitAssignTodo from "@/components/leads/AwaitAssignTodo";
 import { CoachTopicTodo } from "@/packs/coach-todo-card";
 import type { 待回复主题数 } from "@/lib/enterprise/coach-todo-type";
 import ReplyDueTodo from "./ReplyDueTodo";

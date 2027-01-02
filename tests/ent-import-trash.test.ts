@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
-import { deleteCustomers } from "@/app/(app)/customers/actions";
+import { deleteCustomers } from "@/actions/customer-actions";
 import { 预览导入, 执行导入, 分段导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 看已删 } from "@/lib/enterprise/soft-delete";
 import { 字段表, 猜列 } from "@/lib/import/fields";

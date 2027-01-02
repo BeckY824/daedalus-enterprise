@@ -24,7 +24,7 @@ import { 已开票只读格 } from "@/packs/finance/ui/projects/id/ProjectInvoic
 import { 发票卡落点 } from "@/lib/biz-core/proof-card";
 import { 定位到模块 } from "@/components/project/locate-block";
 import { 折人民币后缀 } from "@/packs/finance/ui/projects/id/OrderFx";
-import { 填项目结算, 确认项目结算, 撤销项目结算确认, 改项目已开票金额 } from "@/app/(app)/projects/actions";
+import { 填项目结算, 确认项目结算, 撤销项目结算确认, 改项目已开票金额 } from "@/actions/project-settle-actions";
 import { 存项目底价 } from "@/packs/finance/ui/projects/commission-actions";
 import { useConsequence } from "@/components/ConsequenceDialog";
 

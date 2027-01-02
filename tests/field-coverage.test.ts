@@ -133,25 +133,25 @@ const 可写: Record<string, string[]> = {
   // 外贸订单 / 供应商整套 7 张表 2026-10-29 删了（迁移 066），这里和 派生 里都不再列
   // 团队版项目模式 1a（2026-10-23）：建档向导、项目详情（编辑项目 / 改节点 / 勾交付 / 项目组）、设置里的「项目模式」一栏
   Project: ["aiLevel", "name", "contactId", "ownerId", "phase", "node", "result", "exceptionCategoryId", "exceptionReason", "balanceSettled", "acceptancePassed", "amount", "currency", "remark", "expectedDealAt", "channelId",
-    // 指定回复时间（企业版 11-17，迁移 148）：新建时填、详情「指定回复」就地改（lib/project/db.ts 改项目）
+    // 指定回复时间（企业版 11-17，迁移 148）：新建时填、详情「指定回复」就地改（lib/flows/edit-project.ts 改项目）
     "replyStartAt", "replyEndAt",
     // 企业版项目画像（P11，迁移 087）：详情页「项目画像」卡改一项存一项（projects/actions.ts 改项目画像Action → lib/project/profile.ts）
     "budgetLevel", "priceSense", "decisionChain", "demandStatus", "productNeeds",
     // 企业版项目画像加 7 项单选（迁移 102）：同一张「项目画像」卡，同一条路径
     "purchaseCycle", "productFit", "valueFit", "decisionReach", "competitor", "deployFit", "siteStatus",
-    // 企业版项目级别、所在地四格 + 详细地址（P11 定稿 -2 版，迁移 093；location 是 087 加的，现在当详细地址）：编辑项目框（编辑项目 → lib/project/db.ts 改项目）
+    // 企业版项目级别、所在地四格 + 详细地址（P11 定稿 -2 版，迁移 093；location 是 087 加的，现在当详细地址）：编辑项目框（编辑项目 → lib/flows/edit-project.ts 改项目）
     "level", "addrCountry", "addrProvince", "addrCity", "addrDistrict", "location",
-    // 企业版项目标签（迁移 153，F-项目-14）：和级别各自一列，编辑项目框、详情就地改、完成节点框（编辑项目 → lib/project/db.ts 改项目）
+    // 企业版项目标签（迁移 153，F-项目-14）：和级别各自一列，编辑项目框、详情就地改、完成节点框（编辑项目 → lib/flows/edit-project.ts 改项目）
     "projTag",
-    // 企业版成交需求、合同金额 + 币种、定金金额 + 币种（迁移 097）：编辑项目框（编辑项目 → lib/project/db.ts 改项目），导入（enterprise-import/project-target.ts 建项目 / 改项目）
+    // 企业版成交需求、合同金额 + 币种、定金金额 + 币种（迁移 097）：编辑项目框（编辑项目 → lib/flows/edit-project.ts 改项目），导入（enterprise-import/project-target.ts 建项目 / 改项目）
     // 企业版签约日期（迁移 20261217010000，188 / 193）：详情就地改（存签约日期 → lib/project/sign-date-db.ts）、推进到订单的弹窗里一起填（改节点 选项.签约日期，lib/project/db.ts）
     "signDate",
     "dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency",
-    // 企业版居间费、其他费用（迁移 203，E-628）：编辑项目框、详情就地改（编辑项目 → lib/project/db.ts 改项目，和合同金额同一路径）
+    // 企业版居间费、其他费用（迁移 203，E-628）：编辑项目框、详情就地改（编辑项目 → lib/flows/edit-project.ts 改项目，和合同金额同一路径）
     "brokerFee", "otherFee",
-    // 企业版痛点标注、合同状态（迁移 101）：编辑项目框（编辑项目 → lib/project/db.ts 改项目）；合同状态新建项目时写「起草中」
+    // 企业版痛点标注、合同状态（迁移 101）：编辑项目框（编辑项目 → lib/flows/edit-project.ts 改项目）；合同状态新建项目时写「起草中」
     "painPoints", "contractStatus",
-    // 企业版备货状态、物流状态、物流单号（迁移 154，客户 11-19）：交付卡就地改、编辑项目框、完成节点框（编辑项目 → lib/project/db.ts 改项目）
+    // 企业版备货状态、物流状态、物流单号（迁移 154，客户 11-19）：交付卡就地改、编辑项目框、完成节点框（编辑项目 → lib/flows/edit-project.ts 改项目）
     "stockStatus", "logisticsStatus", "trackingNo"],
   ProjectMember: ["roleId"],
   ProjectRole: ["name", "active"],
@@ -282,7 +282,7 @@ const 派生: Record<string, Record<string, string>> = {
     attributionCustomerId: "同上",
     lastFollowAt: "最近一条跟进的时间，记跟进时自动维护",
     deletedAt: "企业版删除时打上（进回收站），恢复时清掉；30 天后连行真删，不给改（lib/enterprise/soft-delete.ts）",
-    poolInvalidAt: "企业版统一公海：pool/actions.ts 的 标无效客户 / 恢复有效客户打上和清掉，不随客户资料编辑",
+    poolInvalidAt: "企业版统一公海：actions/pool-mark-actions.ts 的 标无效客户 / 恢复有效客户打上和清掉，不随客户资料编辑",
     poolReturns: "企业版统一公海：主动退回公海时系统累加（放进公海 / 放回项目公海），撤销放进时减回，不许手工改",
     archiveTier: "企业版归档档位（迁移 114，M-导入-23）：只由导入写（enterprise-import 的「归档档位」列），详情页只读显示，空 = 不是归档导入来的",
     customerNo: "客户编号（迁移 146）：建客户时从计数表取号（lib/customer-no.ts），存量由回填脚本补；一经发出不改、不复用，导入也不收这一列",
@@ -644,7 +644,7 @@ const 派生: Record<string, Record<string, string>> = {
     region: "号码归属地，从离线号段库算出来",
   },
   /*
-    商机的附件（2026-10-22 D-24，lib/attachments.ts）：文件存进去以后不再改，要换就是删了再传。
+    商机的附件（D-24，lib/biz-core/attachments.ts）：文件存进去以后不再改，要换就是删了再传。
     传的时候 POST /api/attachments 落一整行，之后只能 DELETE，没有改的入口
   */
   Attachment: {
@@ -1127,7 +1127,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "客户分配（怎么到销售手上）：分配 / 领取 / 市场转销售时系统按字典「客户分配」当时的叫法写（customer-assign-way.ts）；导入时按「分配方式」一列写（clean.ts）；表单上也能手改",
     },
     channelOwnerId: {
-      写入方: ["src/lib/attribution.ts", "src/app/(app)/customers/actions.ts", "src/lib/enterprise-import/apply.ts"],
+      写入方: ["src/lib/attribution.ts", "src/actions/customer-actions.ts", "src/lib/enterprise-import/apply.ts"],
       说明: "渠道负责人：按来源渠道当时的负责人系统带出（attribution.ts 算，保存客户 / 导入时写）；表单上也能手改",
       漏写: "11-17 复盘第 6 类：正式库 1,658 位客户有来源渠道、渠道负责人是空的，推断是迁移脚本直接写库漏的（仓库里的路径都会写）",
     },
@@ -1138,8 +1138,8 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "签约负责人（迁移 20261228120000，T-1487）：进订单那一刻系统写当时的负责人，划出订单清空",
     },
     poolPrevOwnerId: {
-      写入方: ["src/lib/project/db.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
-      说明: "最近一次放进公海时的原负责人（迁移 20261203220000，E-417 包 1）：和 pool-release 留痕同一笔事务写（project/db.ts 记放回人，导入、离职、客户连带都走它），出公海不清；老数据由 scripts/pool-prev-owner-backfill.ts 回填",
+      写入方: ["src/lib/biz-core/owner-log-db.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
+      说明: "最近一次放进公海时的原负责人（迁移 20261203220000，E-417 包 1）：和 pool-release 留痕同一笔事务写（biz-core/owner-log-db.ts 记放回人，导入、离职、客户连带都走它），出公海不清；老数据由 scripts/pool-prev-owner-backfill.ts 回填",
     },
     flowLine: {
       写入方: ["src/lib/enterprise/flow-line.ts"],
@@ -1195,7 +1195,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   Task: {
     tagProjectId: {
-      写入方: ["src/app/(app)/customers/[id]/actions.ts"],
+      写入方: ["src/actions/customer-detail-actions.ts"],
       说明: "待办 / 计划选填的项目（T-1360，E-1666）：建、改框里人选，记沟通顺手建的带沟通挂的项目；只用来显示",
     },
     carriedFrom: {
@@ -1205,13 +1205,13 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   FollowUp: {
     afterSale: {
-      写入方: ["src/lib/project/db.ts", "src/app/(app)/customers/[id]/actions.ts"],
+      写入方: ["src/lib/flows/project-follow.ts", "src/actions/customer-detail-actions.ts"],
       说明: "售后回访（迁移 172，客户 E-282 / E-283）：挂在交付结清的项目上记的沟通，记的那一刻系统打上（项目页 记项目沟通、客户页 saveFollowUp），之后不改、不给手改；项目撤回交付结清了也留着",
     },
   },
   FollowPlan: {
     tagProjectId: {
-      写入方: ["src/app/(app)/customers/[id]/actions.ts"],
+      写入方: ["src/actions/customer-detail-actions.ts"],
       说明: "待办 / 计划选填的项目（T-1360，E-1666）：建、改框里人选，记沟通顺手建的带沟通挂的项目；只用来显示",
     },
     carriedFrom: {
@@ -1219,7 +1219,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       说明: "从谁手里接手带来（迁移 196，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
     },
     afterSaleProjectId: {
-      写入方: ["src/app/(app)/customers/[id]/actions.ts"],
+      写入方: ["src/actions/customer-detail-actions.ts"],
       说明: "下次回访（迁移 173）：记售后回访时顺手排的计划，系统记下是给哪个交付结清项目排的（saveFollowUp 附带计划），完成计划时默认挂回它；不建外键，核不过当普通计划",
     },
     projectId: {
@@ -1233,7 +1233,7 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
   },
   EntLeadAssign: {
     way: {
-      写入方: ["src/app/(app)/leads/assign-actions.ts"],
+      写入方: ["src/actions/lead-assign-actions.ts"],
       说明: "分配方式（字典「分配方式」当时的叫法），按谁点的系统记：手动分=指定分配，自动分=自动分配，不让人填",
     },
   },

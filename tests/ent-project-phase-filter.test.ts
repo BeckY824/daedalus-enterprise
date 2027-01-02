@@ -16,6 +16,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
+import "@/lib/enterprise/channel-options"; // 渠道下拉经开机登记口读，加载即登记（T-1798）
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/nodes";
 import { 未分级 } from "@/lib/project-core/query-shared";
@@ -50,11 +52,11 @@ afterEach(() => vi.unstubAllEnvs());
 afterAll(() => prisma.$disconnect());
 
 const 名们 = async (sp: { phase?: string; node?: string }, 只看阶段?: "线索") =>
-  (await 读项目列表(老板, sp, 只看阶段)).行.map((r) => r.name.replace("项目", "")).sort();
+  (await 读项目列表(老板, sp, 公海超时收回, 只看阶段)).行.map((r) => r.name.replace("项目", "")).sort();
 
 describe("渠道和级别（11-06 自定义筛选）", () => {
   const 造渠道 = async (name: string) => (await prisma.channel.create({ data: { name, channelOwnerId: 老板.id } })).id;
-  const 名们筛 = async (sp: Record<string, string>) => (await 读项目列表(老板, sp)).行.map((r) => r.name.replace("项目", "")).sort();
+  const 名们筛 = async (sp: Record<string, string>) => (await 读项目列表(老板, sp, 公海超时收回)).行.map((r) => r.name.replace("项目", "")).sort();
 
   it("项目自己选了渠道就按项目的；没选才跟客户的", async () => {
     const [A, B] = [await 造渠道("渠道A"), await 造渠道("渠道B")];
@@ -76,15 +78,15 @@ describe("渠道和级别（11-06 自定义筛选）", () => {
     expect(未分).toHaveLength(5);
     expect(未分).not.toContain("需求");
     expect(await 名们筛({ level: "乱传" })).toHaveLength(7);
-    expect((await 读项目列表(老板, { level: "乱传" })).filters.level).toBe("");
-    expect((await 读项目列表(老板, { level: "A" })).filters.level).toBe("A");
-    expect((await 读项目列表(老板, { channelId: "x" })).filters.channelId).toBe("x");
+    expect((await 读项目列表(老板, { level: "乱传" }, 公海超时收回)).filters.level).toBe("");
+    expect((await 读项目列表(老板, { level: "A" }, 公海超时收回)).filters.level).toBe("A");
+    expect((await 读项目列表(老板, { channelId: "x" }, 公海超时收回)).filters.channelId).toBe("x");
   });
 
   it("渠道和级别的下拉带得出渠道", async () => {
     const A = await 造渠道("渠道A");
     await prisma.project.updateMany({ where: { name: "项目需求" }, data: { channelId: A, level: "A" } });
-    expect((await 读项目列表(老板, {})).渠道筛选项.map((x: { value: string }) => x.value)).toContain(A);
+    expect((await 读项目列表(老板, {}, 公海超时收回)).渠道筛选项.map((x: { value: string }) => x.value)).toContain(A);
   });
 });
 
@@ -99,12 +101,12 @@ describe("公海项目只在 /pool（11-02）", () => {
     expect(await 名们({})).not.toContain("公海");
     expect(await 名们({}, "线索")).not.toContain("公海");
     expect(await 名们({ phase: "线索" })).not.toContain("公海");
-    const d = await 读项目列表(老板, {});
+    const d = await 读项目列表(老板, {}, 公海超时收回);
     expect(d.行.length).toBe(7);
     expect(d.总数).toBe(7);
     expect(看板分列(d.行, undefined, undefined, d.看板合计).reduce((n, c) => n + c.数, 0)).toBe(7);
     expect(看板分列(d.行).flatMap((c) => c.行).map((r) => r.name)).not.toContain("项目公海");
-    expect((await 读项目列表(老板, { pool: "1" })).行.map((r) => r.name)).toEqual(["项目公海"]);
+    expect((await 读项目列表(老板, { pool: "1" }, 公海超时收回)).行.map((r) => r.name)).toEqual(["项目公海"]);
   });
 
   it("项目详情中栏名单和项目页同一个范围：不列公海项目", async () => {
@@ -138,12 +140,12 @@ describe("按阶段、进程筛", () => {
     expect(await 名们({ node: "线索验证" }, "线索")).toEqual(["验证"]);
   });
   it("乱传当没筛，filters 只回认出的值", async () => {
-    const r = await 读项目列表(老板, { phase: "瞎写", node: "也瞎写" });
+    const r = await 读项目列表(老板, { phase: "瞎写", node: "也瞎写" }, 公海超时收回);
     expect(r.行.length).toBe(7);
     expect(r.filters).toMatchObject({ phase: "", node: "" });
-    expect((await 读项目列表(老板, { phase: "商机", node: "痛点挖掘" })).filters).toMatchObject({ phase: "商机", node: "痛点挖掘" });
+    expect((await 读项目列表(老板, { phase: "商机", node: "痛点挖掘" }, 公海超时收回)).filters).toMatchObject({ phase: "商机", node: "痛点挖掘" });
     // 旧名（老链接）认成新名回给界面
-    expect((await 读项目列表(老板, { phase: "商机", node: "明确需求" })).filters).toMatchObject({ phase: "商机", node: "痛点挖掘" });
-    expect((await 读项目列表(老板, { node: "成功交付" })).filters).toMatchObject({ node: "交付结清" });
+    expect((await 读项目列表(老板, { phase: "商机", node: "明确需求" }, 公海超时收回)).filters).toMatchObject({ phase: "商机", node: "痛点挖掘" });
+    expect((await 读项目列表(老板, { node: "成功交付" }, 公海超时收回)).filters).toMatchObject({ node: "交付结清" });
   });
 });

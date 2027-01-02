@@ -16,7 +16,7 @@ import { 空显 } from "@/lib/empty-value";
 import { duration, fmtDateTime } from "@/lib/utils";
 import TalkRow from "../../projects/[id]/TalkRow";
 import { useOwnEditUntil } from "./useOwnEditUntil";
-import type { FollowUpRow } from "./types";
+import type { FollowUpRow } from "@/lib/biz-core/follow-row-type";
 
 const 不做 = () => {};
 

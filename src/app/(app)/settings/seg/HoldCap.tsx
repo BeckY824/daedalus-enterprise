@@ -1,10 +1,10 @@
 "use client";
 
 import { 存记 } from "@/lib/settings-draft";
-import { useCellDraft, 回表 } from "@/lib/three-way-draft";
+import { useCellDraft, 回表 } from "@/lib/project/three-way-draft";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, InputNumber, Space, Switch, Tag } from "antd";
-import { 改组织规则 } from "@/app/(app)/projects/actions";
+import { 改组织规则 } from "@/actions/project-rule-actions";
 import { 上限最大, 是不限, 到上限的人数, type 组织规则 } from "@/lib/project-core/org-rules";
 import { useCountConfirm } from "../use-count-confirm";
 import SaveButton from "@/components/SaveButton";

@@ -19,8 +19,8 @@ const plugin: Plugin = { name: "ent-fill-a-inline-notice", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
-  stub(/dashboard\/threads$/, "export const 列对话=async()=>{if(window.__翻不出)throw new Error('x');return [{id:'t1',title:'问过的一条',lastAskedAt:new Date().toISOString()}]};export const 读对话=async()=>null;");
-  stub(/lib\/thread-history$/, "export const 载入历史=()=>{};");
+  stub(/(^|\/)chat-threads$/, "export const 列对话=async()=>{if(window.__翻不出)throw new Error('x');return [{id:'t1',title:'问过的一条',lastAskedAt:new Date().toISOString()}]};export const 读对话=async()=>null;");
+  stub(/lib\/agent\/thread-history$/, "export const 载入历史=()=>{};");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

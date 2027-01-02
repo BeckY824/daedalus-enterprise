@@ -8,7 +8,7 @@ vi.mock("@/lib/check-then-write", async (原) => {
 });
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 取全部客户ids, assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { 取全部客户ids, assignSalesOwner, 撤销改负责人 } from "@/actions/customer-actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 补内贸线 } from "./helpers/seed-line";
 

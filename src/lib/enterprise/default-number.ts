@@ -11,7 +11,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 联系人号查重键, 验一行号码, 内置号码种类, 每人最多号码, type 号码种类 } from "@/lib/biz-core/customer-v2";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 号码归属地 } from "./phone-region";
 
 /** 能当默认号的号码类型（电话格只认手机） */

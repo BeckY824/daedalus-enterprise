@@ -10,6 +10,7 @@ import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { PostShell } from "@/packs/shell-cards";
 import { 外壳口 } from "@/packs/shell-entries";
 import AppShell from "@/components/AppShell";
+import PageParts from "./PageParts";
 import { 数角标 } from "@/lib/enterprise/reminders-db";
 import { getBusiness } from "@/lib/business";
 import { BusinessProvider } from "@/lib/business-client";
@@ -34,7 +35,7 @@ import { ReceiveOffProvider } from "@/components/ReceiveOffNotice";
 import { 原因手写Provider } from "@/components/ReasonWriteGate";
 import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 自建会被拦, 自建提前话 } from "@/lib/enterprise/receive-create-ui";
-import { 记下分机留存起 } from "@/lib/phone-dedupe";
+import { 记下分机留存起 } from "@/lib/biz-core/phone-dedupe";
 import { ShortcutProvider } from "@/components/Shortcut";
 import { 背调有入口 } from "@/lib/research/channel";
 import { 能首页背调 } from "@/lib/research/ent-store";
@@ -50,10 +51,10 @@ import { 列表默认列Provider } from "@/lib/list-cols-client";
 import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
 import { UserPrefProvider } from "@/lib/user-pref-client";
 import { 读账号偏好 } from "@/lib/user-pref-db";
-import { 存我的偏好, 改我的常用筛选 } from "./pref-actions";
+import { 存我的偏好, 改我的常用筛选 } from "@/actions/pref-actions";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
 import { QuickNurtureProvider } from "@/components/QuickNurture";
-import { 一键建培育项目, 能一键建培育 } from "./customers/[id]/project-actions";
+import { 一键建培育项目, 能一键建培育 } from "@/actions/customer-project-actions";
 import { ResearchEntryProvider } from "@/components/research/ResearchEntry";
 import TruncTip from "@/components/TruncTip";
 import { 槽位 } from "@/components/SlotSkeleton";
@@ -227,6 +228,7 @@ export default async function AppLayout({
       <自动分配关Provider value={有规矩("首页和外壳") && !自动分配能用()}>
       <列表默认列Provider value={列表默认列}>
       <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好, 改常用: 改我的常用筛选 }}>
+      <PageParts />
       <AppShell
         user={user}
         要跟={要跟}

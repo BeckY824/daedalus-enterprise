@@ -4,27 +4,20 @@
  * 企业版项目关联客户 / 联系人的写（2026-10-29 P17）。规矩和读写在 lib/project/relate.ts，这里只管登录、开关、操作日志和刷新。
  * 挑客户用客户页那个 搜客户（customers/[id]/pick.ts），挑联系人用这里的 搜项目联系人
  */
+import { 开着, 没开 } from "@/actions/project-action-common";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
-import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 非别线公海客户条件 } from "@/lib/biz-core/pool-line-view";
 import { 引用联系人 } from "@/lib/project/relate-names";
 import { 显名列 } from "@/lib/biz-core/customer-title";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
-import { 客户名或整号 } from "@/lib/search-keyword";
+import { 客户名或整号 } from "@/lib/biz-core/search-keyword";
 import { 加关联客户, 改客户身份, 解除关联客户, 加关联联系人, 改联系人角色立场, 解除关联联系人 } from "@/lib/project/relate";
-import { 项目模式没开提示 } from "@/lib/business-tab-name";
-
-const 没开 = { ok: false as const, error: 项目模式没开提示 };
-
-async function 开着(): Promise<boolean> {
-  return (await getBusiness()).projectMode === true;
-}
 
 /** 项目页、项目列表、这几位客户的页（客户页上有「参与的项目」）都刷新 */
 function 刷新(projectId: string, ...customerIds: (string | null | undefined)[]) {

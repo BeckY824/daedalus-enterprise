@@ -23,15 +23,17 @@ import { 冷项目三选一开关 } from "@/lib/enterprise/cold-choice";
 import { 冷项目新天数 } from "@/lib/enterprise/cold-days";
 import { 写市场判定开关 } from "@/lib/biz-core/market-judge";
 import { 有效类别们, 留痕号, 留痕原文 } from "@/lib/biz-core/reason-class-read";
-import { 拆退回原因 } from "@/lib/enterprise/unified-pool";
+import { 拆退回原因 } from "@/lib/biz-core/release-reason";
 import { 回收原因前缀 } from "@/lib/project-core/timeout";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { beijingDay } from "@/lib/business-clock";
 import { 放进公海, 批准放回, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
-import { 放回项目公海, 终止项目进程, 改项目节点, 建档只建客户 } from "@/app/(app)/projects/actions";
+import { 放回项目公海, 终止项目进程, 改项目节点 } from "@/actions/project-actions";
+import { 建档只建客户 } from "@/actions/project-create-actions";
 import { 冷项目三选一 } from "@/app/(app)/projects/cold-choice-actions";
-import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
+import { 标无效客户, 恢复有效客户 } from "@/actions/pool-mark-actions";
 import { 销售初判, 销售认领 } from "@/lib/project/lead-verify";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 
 const 句 = "客户今年预算没批下来，明年再联系看看";
 const 短 = "不要了";
@@ -209,16 +211,16 @@ describe("线索验证「销售认领」里的退回公海", () => {
   it("开：空着、全空格、字数不够都退不掉；写了进留痕、登待归类", async () => {
     await 开();
     const p = await 待认领();
-    for (const 原因 of [undefined, "   ", 短]) expect(await 以(销售, () => 销售认领(销售, p, false, 原因)), String(原因)).toMatchObject({ ok: false });
+    for (const 原因 of [undefined, "   ", 短]) expect(await 以(销售, () => 销售认领(销售, p, false, 原因, { 放回公海 })), String(原因)).toMatchObject({ ok: false });
     expect(await 在公海(p)).toBe(false);
-    expect(await 以(销售, () => 销售认领(销售, p, false, 句))).toEqual({ ok: true });
+    expect(await 以(销售, () => 销售认领(销售, p, false, 句, { 放回公海 }))).toEqual({ ok: true });
     const 痕 = await 放回痕(p);
     expect(痕.reason).toBe(`${回收原因前缀}${句}`);
     expect(await 对得上("项目退公海", 留痕号(p, 痕.id), 句)).toBe(true);
   });
   it("关：照旧不问原因就退，不登类别行", async () => {
     const p = await 待认领();
-    expect(await 以(销售, () => 销售认领(销售, p, false))).toEqual({ ok: true });
+    expect(await 以(销售, () => 销售认领(销售, p, false, undefined, { 放回公海 }))).toEqual({ ok: true });
     expect(await 在公海(p)).toBe(true);
     expect(await 类别行()).toEqual([]);
   });

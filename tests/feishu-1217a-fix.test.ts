@@ -27,7 +27,7 @@ import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 挂附件们, 暂存附件们, type 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 import type { SessionUser } from "@/lib/auth";
 
 const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-1217a-"));

@@ -3,7 +3,7 @@
  * 四栏：号们 = 认出的手机号；待核 = 认不出但带 5 位以上数字的原文；用户名；说明 = 别的文字（进备注）。四栏都空 = 当空格
  */
 import { describe, expect, it } from "vitest";
-import { 认WA格 } from "@/lib/enterprise-import/wa-phone";
+import { 认WA格 } from "@/lib/import/wa-phone";
 
 type 期望 = Partial<ReturnType<typeof 认WA格>>;
 const 号 = (...号们: string[]): 期望 => ({ 号们 });

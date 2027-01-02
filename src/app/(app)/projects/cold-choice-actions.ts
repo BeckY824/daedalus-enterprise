@@ -11,13 +11,13 @@ import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
 import { 新功能开着 } from "@/lib/capability";
 import { 冷项目三选一开关, 读三选一卡, 冷项目继续跟, 记三选一, 结束写法of } from "@/lib/enterprise/cold-choice";
-import { 放回公海 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { recordAudit } from "@/lib/audit";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 项目放回公海通知 } from "@/lib/enterprise/notice-sources";
-import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
+import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/biz-core/reason-write";
 import { 看全部 } from "@/lib/team-scope";
-import { 终止项目进程 } from "./actions";
+import { 终止项目进程 } from "@/actions/project-actions";
 
 /**
  * 三选一入口的「放回公海」：直接进公海、不限量、不要审批（E-990 二，客户原话），只在这个入口、只对够三选一档的冷项目（调用前已用 读三选一卡 核过）。

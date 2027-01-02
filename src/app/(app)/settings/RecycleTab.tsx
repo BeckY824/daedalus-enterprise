@@ -16,7 +16,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Select, Space, Switch, Tag } from "antd";
 import { 按时段写, type 免打扰时段 } from "@/lib/biz-core/quiet-hours";
-import { 改组织规则, 预览客户回收 } from "@/app/(app)/projects/actions";
+import { 改组织规则, 预览客户回收 } from "@/actions/project-rule-actions";
 import { 三态存占位词, 三态存敷衍词, 三态开驻场暂缓, 三态撤驻场暂缓, 三态续驻场暂缓 } from "@/app/(app)/customers/tri-state-actions";
 import { 三态预览填错撤销 } from "./onsite-preview-actions";
 import type { 驻场暂缓行 } from "@/lib/enterprise/tri-state-onsite";
@@ -266,7 +266,7 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
             />
           )}
           <div className="tri-set-note-top">
-            其他不算有效沟通的情况（已定，不用设置）：中文去掉空白和标点后不足 4 个字；英文不足 2 个单词；只有素材没有文字。
+            其他不算有效沟通的情况（已定，不用设置）：中文去掉空白和标点后不足 4 个字；英文不足 2 个单词（启用了首条沟通新门槛的，启用以后写的中文、英文都按新门槛算）；只有素材没有文字。
           </div>
         </Card>
       )}

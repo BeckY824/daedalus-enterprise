@@ -45,7 +45,7 @@ import { 客户沟通汇总, 客户页沟通两样 } from "@/lib/enterprise/cust
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 列表最近一句们, 跨客户跟进可见条件, 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 被遮沟通条件宽, 被遮项目们, 被遮的沟通们 } from "@/lib/biz-core/market-view-db";
-import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
+import type { FollowUpRow } from "@/lib/biz-core/follow-row-type";
 
 const 渠运 = "fatt_qy";
 const 市管 = "fatt_sg";

@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "leave-grey", setup(b) {
   stub(/handover-actions$/, `
     const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return{ok:true,message:'好了'}};
     export const 确认交接=记('确认交接'),撤回交接=记('撤回交接'),拒收交接=记('拒收交接'),改接手人=记('改接手人');`);
-  stub(/projects\/actions$/, "export const 撤回验证Action=async()=>({ok:true});");
+  stub(/project-verify-actions$/, "export const 撤回验证Action=async()=>({ok:true});");
   stub(/assign-actions$/, `
     const 记=(n,回)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return 回};
     export const 分配线索=记('分配线索',{ok:true}),批量自动分配=记('批量自动分配',{ok:true,结果:[]}),我分出去的线索=async()=>[];
@@ -37,7 +37,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import HandoverPending from '@/app/(app)/customers/HandoverPending';
-    import {AssignLeadModal} from '@/app/(app)/leads/AssignLead';
+    import {AssignLeadModal} from '@/components/leads/AssignLead';
     import TransferBox from '@/app/(app)/customers/[id]/TransferBox';import TransferDialog from '@/app/(app)/customers/TransferDialog';
     import {成员选项,带暂停} from '@/lib/utils';
     const root=createRoot(document.getElementById('root'));

@@ -21,7 +21,7 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null }));
-vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => null }));
+vi.mock("@/components/project/SameNumberBanner", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -41,6 +41,7 @@ import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from
 import ProjectPage from "@/app/(app)/projects/[id]/page";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 
 const 日加 = (日: string, n: number) => 北京日(new Date(Date.parse(`${日}T12:00:00+08:00`) + n * 86400e3));
 /** 从北京今天往后第一个周三，前后几天都没有法定假日 / 调休 */
@@ -108,7 +109,7 @@ async function 对得上代判行(谁: string, id: string) {
   const n = (await 收到(谁)).at(-1)!;
   expect(n.link).toBe("/projects#verify-inbox");
   expect(n.body).toContain("点开后在「待复核的线索」里找到这一条");
-  const { 待复核们 } = await 当(谁, () => 读项目列表(mocks.user as never, {}));
+  const { 待复核们 } = await 当(谁, () => 读项目列表(mocks.user as never, {}, 公海超时收回));
   const 行 = 待复核们.filter((r) => r.projectId === id) as { 代判?: { 选项: string[] } }[];
   expect(行).toHaveLength(1);
   expect(话里按钮(n.body).sort()).toEqual((行[0].代判?.选项 ?? []).map((x) => `代判${x}`).sort());
@@ -220,7 +221,7 @@ describe("必改 2：等复核、等最终确认，链到收件人打得开、�
     expect(n.body).toContain("「待复核的线索」");
     expect(n.body).not.toContain("打开线索验证");
     expect(话里按钮(n.body)).toEqual(["判有效", "判无效"]);
-    const { 待复核们 } = await 当(谁, () => 读项目列表(mocks.user as never, {}));
+    const { 待复核们 } = await 当(谁, () => 读项目列表(mocks.user as never, {}, 公海超时收回));
     expect(待复核们.map((r) => [r.projectId, r.步])).toEqual([[id, "市场复核"]]);
     expect(await 当(谁, () => 市场复核({ id: 谁, role: "SALES" }, id, true))).toMatchObject({ ok: true });
   }

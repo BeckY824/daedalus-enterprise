@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 改节点, 改项目, 记项目沟通, 勾交付, 客户项目按必填推进, 自动推进理由, 只有负责人改进程 } from "@/lib/project/db";
+import { 改节点, 勾交付, 客户项目按必填推进, 自动推进理由, 只有负责人改进程 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project"; import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";

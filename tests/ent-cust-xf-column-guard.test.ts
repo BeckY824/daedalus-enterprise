@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 客户筛选条件, 客户行字段, 成列表行 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 客户行字段, 成列表行 } from "@/lib/enterprise/customer-list-query";
 import { 拼地址 } from "@/lib/biz-core/customer-v2";
 import { 有值 } from "@/lib/empty-value";
 

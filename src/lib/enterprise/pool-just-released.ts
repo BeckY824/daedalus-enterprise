@@ -9,7 +9,7 @@ import { 能力 } from "@/lib/capability";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
-import { 项目在公海 } from "@/lib/project-core/pool-cond";
+import { 项目在公海 } from "@/lib/pool-cond";
 import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 是系统管理员, 能分配线索, 能管公海, 能转让客户 } from "@/lib/biz-core/permissions";
 import { 回避豁免 } from "@/lib/biz-core/pool-owner";

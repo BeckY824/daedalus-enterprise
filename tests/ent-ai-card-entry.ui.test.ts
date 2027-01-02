@@ -41,7 +41,7 @@ async function 打开(宽 = 1024, 种: "复盘" | "速览" = "复盘", 名?: str
   await page.route("http://card.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://card.test/x");
   await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ content: readFileSync(path.resolve("src/app/(app)/customers/[id]/detail-1210.css"), "utf8") });
+  await page.addStyleTag({ content: readFileSync(path.resolve("src/components/customer/detail-1210.css"), "utf8") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([k, n]) => {
     const w = window as unknown as Record<string, unknown>;

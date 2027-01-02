@@ -98,8 +98,28 @@ describe("六个动作各一条成功", () => {
     await 存态(行.id, { ...原, 条: null, 图字: [] });
     const 撤了: string[] = [];
     const t = await 跑(点(消息号, "update", { 表单: { text: true, "img-0": false } }), 依赖({ 能删附件: async () => null, 撤附件: async (id) => { 撤了.push(id); return null; } }));
-    expect(t.content).not.toContain("没有保存聊天原文");
+    expect(t.content).not.toContain("不能单独去掉");
     expect(撤了).toEqual(["att1"]);
+  });
+  it("update：单发文件的卡没有聊天原文，去掉文字 → 挡下说清怎么办，附件和正文都不动（T-1910）", async () => {
+    const { 行, f, 消息号 } = await 已写入行({ 附: true });
+    const 原 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson)!;
+    await 存态(行.id, { ...原, 条: null, 图字: [] });
+    const 前 = await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } });
+    const t = await 跑(点(消息号, "update", { 表单: { text: false, "img-0": true } }), 依赖({ 能删附件: async () => null, 能改内容: async () => null }));
+    expect(t.content).toBe("这张卡上的文字不能单独去掉。要整条不留，点「撤销这条跟进」；要改文字，请到系统里改");
+    expect(await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } })).toEqual(前);
+  });
+  it("update：同上但过了能撤销的时间（11 分钟）→ 不再叫人点撤销，附件和正文都不动（T-1910）", async () => {
+    const { 行, f, 消息号 } = await 已写入行({ 附: true, 偏移: 11 });
+    const 原 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson)!;
+    await 存态(行.id, { ...原, 条: null, 图字: [] });
+    const 前 = await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } });
+    const 撤了: string[] = [];
+    const t = await 跑(点(消息号, "update", { 表单: { text: false, "img-0": true } }), 依赖({ 能删附件: async () => null, 能改内容: async () => null, 撤附件: async (id) => { 撤了.push(id); return null; } }));
+    expect(t.content).toBe("这张卡上的文字不能单独去掉，这条也过了能撤销的时间。要改文字，请到系统里改；要整条不留，请销售管理删除");
+    expect(撤了).toEqual([]);
+    expect(await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } })).toEqual(前);
   });
   it("update：去掉一张没文字的图 → 只撤附件，不重出要点", async () => {
     const { 行, 消息号 } = await 已写入行({ 附: true, 无字: true });

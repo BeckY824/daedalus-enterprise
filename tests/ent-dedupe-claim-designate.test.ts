@@ -29,8 +29,9 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 自动分配不参与key, 不设配额key, 本月已分 } from "@/lib/biz-core/lead-assign";
 import { 查重领取口径 } from "@/lib/enterprise/dedupe-claim";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
-import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
-import { 查重领取, 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
+import { 盘点超时链, 超时转生效key } from "@/lib/enterprise/reply-overdue";
+import { 超时提醒到期 } from "@/lib/biz-core/overdue-clock";
+import { 查重领取, 查重领取框数据 } from "@/actions/dedupe-claim-actions";
 
 const 此刻 = new Date(1_700_013_600_000); // 编的工作日上午
 const 键 = "auto-assign", 库键 = "enterprise.cap.auto-assign";

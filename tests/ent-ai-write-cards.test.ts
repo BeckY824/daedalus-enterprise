@@ -15,9 +15,17 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "A
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 /* 包一层 spy：看 apply 调的是不是那个 action；里面照原样跑（权限、团队范围都是真的） */
-vi.mock("@/app/(app)/projects/actions", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/projects/actions")>();
-  return { ...m, 改项目节点: vi.fn(m.改项目节点), 终止项目进程: vi.fn(m.终止项目进程), 记项目沟通Action: vi.fn(m.记项目沟通Action), 线索初判Action: vi.fn(m.线索初判Action) };
+vi.mock("@/actions/project-actions", async (原) => {
+  const m = await 原<typeof import("@/actions/project-actions")>();
+  return { ...m, 改项目节点: vi.fn(m.改项目节点), 终止项目进程: vi.fn(m.终止项目进程) };
+});
+vi.mock("@/actions/project-verify-actions", async (原) => {
+  const m = await 原<typeof import("@/actions/project-verify-actions")>();
+  return { ...m, 线索初判Action: vi.fn(m.线索初判Action) };
+});
+vi.mock("@/actions/project-followup-actions", async (原) => {
+  const m = await 原<typeof import("@/actions/project-followup-actions")>();
+  return { ...m, 记项目沟通Action: vi.fn(m.记项目沟通Action) };
 });
 vi.mock("@/lib/enterprise/blocker-finish", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/blocker-finish")>();
@@ -27,12 +35,12 @@ vi.mock("@/packs/finance/ui/projects/payment-actions", async (原) => {
   const m = await 原<typeof import("@/packs/finance/ui/projects/payment-actions")>();
   return { ...m, 记回款: vi.fn(m.记回款), 删回款: vi.fn(m.删回款) };
 });
-vi.mock("@/app/(app)/customers/[id]/actions", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/customers/[id]/actions")>();
+vi.mock("@/actions/customer-detail-actions", async (原) => {
+  const m = await 原<typeof import("@/actions/customer-detail-actions")>();
   return { ...m, saveContact: vi.fn(m.saveContact) };
 });
-vi.mock("@/app/(app)/customers/actions", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/customers/actions")>();
+vi.mock("@/actions/customer-actions", async (原) => {
+  const m = await 原<typeof import("@/actions/customer-actions")>();
   return { ...m, deleteCustomers: vi.fn(m.deleteCustomers) };
 });
 
@@ -45,15 +53,17 @@ import { TOOLS } from "@/lib/agent/tools";
 import { 这一家的工具 } from "@/lib/agent/run";
 import { buildProposal, missingFields, describeProposal, type Proposal } from "@/lib/agent/proposals";
 import { 不可撤销, 跨阶段提醒, type 项目卡 } from "@/lib/agent/project-proposals";
-import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal, undoProposal } from "@/actions/ai-apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import * as 项目动作 from "@/app/(app)/projects/actions";
+import * as 项目动作 from "@/actions/project-actions";
+import * as 初判动作 from "@/actions/project-verify-actions";
+import * as 记沟通动作 from "@/actions/project-followup-actions";
 import * as 卡点动作 from "@/lib/enterprise/blocker-finish";
 import * as 回款动作 from "@/packs/finance/ui/projects/payment-actions";
-import * as 联系人动作 from "@/app/(app)/customers/[id]/actions";
-import * as 客户动作 from "@/app/(app)/customers/actions";
+import * as 联系人动作 from "@/actions/customer-detail-actions";
+import * as 客户动作 from "@/actions/customer-actions";
 import { 记回款 as 库记回款 } from "@/packs/finance/lib/payment-db";
-import { 记项目沟通 } from "@/lib/project/db";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 发卡点判断, 能发卡点 } from "@/lib/biz-core/blocker";
 import { 字典of } from "@/lib/project-core/nodes";
 import { 可选项 } from "@/lib/biz-core/dict";
@@ -306,7 +316,7 @@ describe("沟通 + 卡点", () => {
 
     const r = await 确认(卡!, 乙);
     expect(r).toMatchObject({ ok: true });
-    expect(项目动作.记项目沟通Action).toHaveBeenCalledWith(
+    expect(记沟通动作.记项目沟通Action).toHaveBeenCalledWith(
       项目id,
       expect.objectContaining({ content: "客户嫌贵", 下一步: "下周再报价", 阶段: "线索" }),
       { type: "中度卡点", impact: "短期不影响", reasons: ["价格预算分歧"] },
@@ -380,7 +390,7 @@ describe("沟通 + 卡点：原因字典、旧卡（11-19）", () => {
       expect((r.data as { note: string }).note).toContain("不要替人选");
       expect(await 确认(卡!, 乙)).toMatchObject({ ok: false, error: expect.stringContaining("选哪一个") });
     }
-    expect(项目动作.记项目沟通Action).not.toHaveBeenCalled();
+    expect(记沟通动作.记项目沟通Action).not.toHaveBeenCalled();
     await 造联系人(客);
     // 人在卡上挑了「青禾（2）」：补 合进卡里，能确认，卡点发在挑的那个项目上
     const { 卡 } = await 出("propose_blocker_add", { project: "青禾（2）", ...参 }, 乙, 话);
@@ -388,7 +398,7 @@ describe("沟通 + 卡点：原因字典、旧卡（11-19）", () => {
     const 挑了 = { ...卡!, targetId: c.id, targetName: c.名, ...(c.补 ?? {}) } as 项目卡;
     expect(missingFields(挑了)).toEqual([]);
     expect(await 确认(挑了, 乙)).toMatchObject({ ok: true });
-    expect(项目动作.记项目沟通Action).toHaveBeenCalledWith(乙项, expect.anything(), expect.objectContaining({ type: "中度卡点" }));
+    expect(记沟通动作.记项目沟通Action).toHaveBeenCalledWith(乙项, expect.anything(), expect.objectContaining({ type: "中度卡点" }));
     expect(await prisma.entBlocker.count({ where: { projectId: 乙项 } })).toBe(1);
   });
 
@@ -429,7 +439,7 @@ describe("沟通 + 卡点：原因字典、旧卡（11-19）", () => {
       expect(卡!.候选!.map((c) => c.id).sort()).toEqual([...该有].sort());
       expect(await 确认(卡!, 乙)).toMatchObject({ ok: false, error: expect.stringContaining("选哪一个") });
     }
-    expect(项目动作.记项目沟通Action).not.toHaveBeenCalled();
+    expect(记沟通动作.记项目沟通Action).not.toHaveBeenCalled();
     // 项目名在客户名之外单独说了：算点名，直接指向
     const { 卡 } = await 出("propose_blocker_add", { projectId: 截, ...参 }, 乙, "甲方-乙方-丙方的甲方那个项目加个卡点");
     expect(卡).toMatchObject({ targetId: 截, 要卡点: true });
@@ -489,7 +499,7 @@ describe("沟通 + 卡点：原因字典、旧卡（11-19）", () => {
     const 旧 = { ...卡!, 阻碍原因: undefined, 原因可选们: undefined, 卡点描述: "报价比别家高一成" } as unknown as 项目卡;
     expect(missingFields(旧 as Proposal)).toContain("阻碍原因");
     expect(await 确认({ ...旧, 阻碍原因: ["价格预算分歧"] } as Proposal, 乙)).toMatchObject({ ok: true });
-    expect(项目动作.记项目沟通Action).toHaveBeenCalledWith(
+    expect(记沟通动作.记项目沟通Action).toHaveBeenCalledWith(
       项目id,
       expect.objectContaining({ content: "客户嫌贵\n卡点：报价比别家高一成" }),
       { type: "中度卡点", impact: undefined, reasons: ["价格预算分歧"] },
@@ -812,7 +822,7 @@ describe("线索验证", () => {
 
     const r = await 确认(卡!, 乙);
     expect(r).toMatchObject({ ok: true });
-    expect(项目动作.线索初判Action).toHaveBeenLastCalledWith(项目id, "无效", expect.objectContaining({ invalidReason: "联系方式无效", verifyNote: "打了三次" }));
+    expect(初判动作.线索初判Action).toHaveBeenLastCalledWith(项目id, "无效", expect.objectContaining({ invalidReason: "联系方式无效", verifyNote: "打了三次" }));
     expect(await prisma.entLeadVerify.findUnique({ where: { projectId: 项目id } })).toMatchObject({ verdict: "无效线索" });
   });
 });
@@ -916,13 +926,13 @@ describe("记沟通卡：多个在推项目列候选、只列在推的、回话�
       expect((r.data as { note: string }).note).toContain("不要替人选");
       expect(await 确认(卡!, 乙)).toMatchObject({ ok: false, error: expect.stringContaining("选哪一个") });
     }
-    expect(项目动作.记项目沟通Action).not.toHaveBeenCalled();
+    expect(记沟通动作.记项目沟通Action).not.toHaveBeenCalled();
     const { 卡 } = await 出("propose_project_followup", { project: "青禾（2）", ...沟通参 }, 乙, 话);
     const c = 卡!.候选!.find((x) => x.id === 乙项)!;
     const 挑了 = { ...卡!, targetId: c.id, targetName: c.名, ...(c.补 ?? {}) } as 项目卡;
     expect(missingFields(挑了)).toEqual([]);
     expect(await 确认(挑了, 乙)).toMatchObject({ ok: true });
-    expect(项目动作.记项目沟通Action).toHaveBeenCalledWith(乙项, expect.anything(), undefined);
+    expect(记沟通动作.记项目沟通Action).toHaveBeenCalledWith(乙项, expect.anything(), undefined);
   });
 
   it("点名了是哪个项目、或名下只有一个在推项目：直接出卡，不列候选", async () => {
@@ -981,12 +991,13 @@ describe("记沟通卡：多个在推项目列候选、只列在推的、回话�
 
   it("按客户名找到几个项目：截断之前按最近在跟排，超过上限时最近在跟的不被项目更新时间挤掉（T-0668）", async () => {
     const 建 = await 一客多项("深湾", "13900000059");
-    for (let i = 1; i <= 11; i++) await 建(`深湾${i}号`, i);
+    const 号们: string[] = [];
+    for (let i = 1; i <= 11; i++) 号们.push(await 建(`深湾${i}号`, i));
     const 在跟 = await 建("深湾老项目", 300, 0.5); // 项目更新最早，半天前刚跟过
     const { 卡 } = await 出("propose_project_followup", { project: "深湾", ...沟通参 }, 乙, "给深湾记一下");
     expect(卡!.候选).toHaveLength(10);
     expect(卡!.候选![0].id).toBe(在跟);
-    expect(卡!.候选![1].名).toBe("深湾1号");
+    expect(卡!.候选![1].id).toBe(号们[0]);
   });
 
   it("加卡点：先筛能不能发再截 10 个，自己负责的不被更近在跟、但只是组员的项目挤掉；去掉的名字最多列 10 个（T-0711）", async () => {
@@ -1040,16 +1051,15 @@ describe("记沟通卡：多个在推项目列候选、只列在推的、回话�
     const 推1 = (await prisma.project.create({ data: { name: "远山一期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "线索", node: "潜客培育" } })).id;
     const 推2 = (await prisma.project.create({ data: { name: "远山二期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "痛点挖掘" } })).id;
     // 最后改的是已结束那个（updatedAt 最新），原来按 updatedAt 排它在最前
-    await prisma.project.create({ data: { name: "远山三期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "订单", node: "尾款结算", result: "交付结清" } });
+    const 结清的 = (await prisma.project.create({ data: { name: "远山三期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "订单", node: "尾款结算", result: "交付结清" } })).id;
     for (const 工具 of ["propose_project_followup", "propose_blocker_add"]) {
       const 参 = 工具 === "propose_blocker_add" ? { ...沟通参, 卡点类型: "中度卡点", 阻碍原因: ["价格预算分歧"] } : 沟通参;
       const { r, 卡 } = await 出(工具, { project: "远山", ...参 }, 乙);
       // 记沟通卡：交付结清的「远山三期」我能记售后回访（项目负责人、客户不在公海），进候选、排在在推的后面也行，候选上明写 售后回访
       const 售后 = 工具 === "propose_project_followup";
       const 名们 = 售后 ? ["远山一期", "远山三期", "远山二期"] : ["远山一期", "远山二期"];
-      expect(卡!.候选!.map((c) => c.名).sort()).toEqual(名们);
-      if (!售后) expect(卡!.候选!.map((c) => c.id).sort()).toEqual([推1, 推2].sort());
-      else expect(Object.fromEntries(卡!.候选!.map((c) => [c.名, (c.补 as { 售后回访?: boolean }).售后回访]))).toEqual({ 远山一期: false, 远山二期: false, 远山三期: true });
+      expect(卡!.候选!.map((c) => c.id).sort()).toEqual((售后 ? [推1, 推2, 结清的] : [推1, 推2]).sort());
+      if (售后) expect(Object.fromEntries(卡!.候选!.map((c) => [c.id, (c.补 as { 售后回访?: boolean }).售后回访]))).toEqual({ [推1]: false, [推2]: false, [结清的]: true });
       // 回话和卡对得上：返回里就是卡上那一份候选，并说只能提这几个
       const d = r.data as { note: string; 候选清单: string[] };
       expect(d.候选清单.map((x) => x.split("（")[0]).sort()).toEqual(名们);

@@ -6,6 +6,7 @@ import type { SessionUser } from "@/lib/auth";
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 读项目列表, 数待分配 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 规则开着 } from "@/lib/biz-core/rules";
@@ -15,11 +16,11 @@ import { 能分配 } from "@/lib/biz-core/lead-assign";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
 import { 看板口 } from "@/packs/board-steps";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
-import { 数没填签约两类 } from "@/lib/project/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
+import { 数没填签约两类 } from "@/lib/enterprise/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
 import { 读批次, 批次参数, 批次条件 } from "@/lib/project-core/import-batch";
 import { 读统计起算日, 统计起算条件 } from "@/lib/biz-core/stats-start";
 import ProjectsView from "./ProjectsViewLazy";
-import { 改项目下一步时间 } from "./actions";
+import { 改项目下一步时间 } from "@/actions/project-actions";
 import { 项目页筛选 } from "./page-query";
 import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 本月起止 } from "@/lib/project-core/home-cards";
@@ -49,11 +50,11 @@ async function 项目页未打码(me: SessionUser, 原: 项目页参数, 客户�
   const 能自动分配 = 线索分配开着 && 能分配(await 读组织(), me);
   /*
     看板每列各自取数（11-12 用户：「如果有的话为什么不安排在首页？」→「按建议改，每列各自取数」）：每列按最近改过各取前 20，
-    列底「再看 20 个」接着取（客户页 customers/board-actions.ts，别处 projects/board-actions.ts）。
+    列底「再看 20 个」接着取（客户页 actions/customer-board-actions.ts，别处 projects/board-actions.ts）。
     客户页看板服务端知道画的是看板：整页共用的那一页只在能「分配」时取（分配会临时切到项目列表，ProjectsView 去分配）。
     /projects、市场角色「我分出去的」的看板 / 列表是浏览器里切的，服务端不知道画哪个：两份都取，列表视图照旧
   */
-  const d = await 读项目列表(me, 客户页 ? { ...sp, 客户: 客户页.客户, 仅项目客户: 客户页.仅项目客户 } : sp, undefined, { 每列: true, 要列表页: !客户页 || 能自动分配 });
+  const d = await 读项目列表(me, 客户页 ? { ...sp, 客户: 客户页.客户, 仅项目客户: 客户页.仅项目客户 } : sp, 公海超时收回, undefined, { 每列: true, 要列表页: !客户页 || 能自动分配 });
   // 客户页「项目」视图、市场角色从线索入口进来的：原新线索页那一行「待分配 N 条」搬到这里
   const 待分配 = (落在?.项目视图 || (落在?.换回客户列表 && 筛线索)) && sp.f !== 待分配筛 ? await 数待分配(me).catch((e) => { console.error("[待分配] 项目视图没数出来", e); return null; }) : null;
   // 客户页看板（C5，P-界面-19 ②）：卡片客户名后的三态色点，这一屏看得到的卡片（每列的 + 列表页的）一次取钟；三态关着、不是客户页不取

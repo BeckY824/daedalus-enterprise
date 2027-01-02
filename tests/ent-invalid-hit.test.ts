@@ -12,8 +12,8 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 /** 查完「能恢复」之后、真去恢复之前，别人先动了手 */
 const 抢先 = vi.hoisted(() => ({ 做: null as null | (() => Promise<unknown>) }));
-vi.mock("@/app/(app)/pool/actions", async (orig) => {
-  const 真 = await orig<typeof import("@/app/(app)/pool/actions")>();
+vi.mock("@/actions/pool-mark-actions", async (orig) => {
+  const 真 = await orig<typeof import("@/actions/pool-mark-actions")>();
   return { ...真, 恢复有效客户: async (...a: Parameters<typeof 真.恢复有效客户>) => { await 抢先.做?.(); return 真.恢复有效客户(...a); } };
 });
 
@@ -21,10 +21,10 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 查号码, 恢复无效并重查 } from "@/app/(app)/customers/number-actions";
+import { 查号码, 恢复无效并重查 } from "@/actions/number-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 查重提示 } from "@/lib/biz-core/contact-format";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { 查重提示 } from "@/lib/contact-format";
+import { applyProposal } from "@/actions/ai-apply";
 
 let 管: string, 销: string, 另: string, 客户id: string;
 const 当 = (id: string, name: string, role: string) => { mocks.user = { ...mocks.user, id, name, role }; };

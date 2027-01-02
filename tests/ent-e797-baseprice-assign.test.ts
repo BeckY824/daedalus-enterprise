@@ -15,7 +15,7 @@ import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 补底价键, 分到人补底价提醒 } from "@/packs/finance/lib/commission-db";
 import { 转项目, 带走公海项目 } from "@/lib/enterprise/carry-over-db";
-import { 领取公海项目 } from "@/lib/project/db";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { 改项目, 读项目 } from "@/lib/enterprise-import/project-target";
 import { 补内贸线 } from "./helpers/seed-line";
 

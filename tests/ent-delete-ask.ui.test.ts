@@ -10,7 +10,7 @@ let browser: Browser, bundle: string;
 const 假: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},replace(){},refresh(){}});");
-  stub(/^\.\/actions$/, "export const 客户删除预检=async()=>({ok:true});export const 删除前清点=async()=>({});export const deleteCustomers=async()=>{window.__删过=true;return window.__删回??{ok:true,deleted:1}};");
+  stub(/customer-actions$|^\.\/actions$/, "export const 客户删除预检=async()=>({ok:true});export const 删除前清点=async()=>({});export const deleteCustomers=async()=>{window.__删过=true;return window.__删回??{ok:true,deleted:1}};");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "js", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

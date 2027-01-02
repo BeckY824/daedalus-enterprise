@@ -13,10 +13,11 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 记项目沟通Action, 改项目下一步时间, 删项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目下一步时间, 删项目沟通 } from "@/actions/project-actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 下一步版of } from "@/lib/biz-core/follow-next-step";
 import { buildProjectProposal } from "@/lib/agent/project-proposals";
-import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal, undoProposal } from "@/actions/ai-apply";
 
 const 天 = 86_400_000;
 /** 随便一个北京上午 10 点，只当固定时钟用 */
@@ -63,7 +64,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(
 afterAll(async () => { await prisma.$disconnect(); });
 
 
-import { deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { deleteFollowUp } from "@/actions/customer-detail-actions";
 import { 读改前, 记改日, 退改日 } from "@/packs/feishu/lib/feishu-late-resched-undo";
 import { 改项目节点 } from "@/lib/biz-core/node-write";
 import { 确认过的卡, 凭据对应卡 } from "@/lib/flows/ai-card-seen";

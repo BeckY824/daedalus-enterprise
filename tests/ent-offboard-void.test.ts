@@ -17,13 +17,13 @@ vi.mock("@/lib/project-core/org-rules-store", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { deactivateUser } from "@/app/(app)/settings/actions";
-import { 停用清点 } from "@/app/(app)/settings/member-status-actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
+import { 停用清点 } from "@/actions/member-status-actions";
 import { 发起交一位客户, 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 离职交接等谁 } from "@/lib/enterprise/handover-waiting";
 import { 挂移交 } from "@/lib/enterprise/transfer-recheck";
 import { 了结 } from "@/lib/biz-core/handover-db";
-import { 确认交接, 拒收交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接, 拒收交接, 待确认的交接 } from "@/actions/handover-actions";
 
 let 系统: string, 总上级: string, 上级: string, 离职: string, 接手: string;
 let 号 = 0;

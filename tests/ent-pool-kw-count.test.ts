@@ -8,7 +8,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 包含模式 } from "@/lib/search-keyword";
+import { 包含模式 } from "@/lib/biz-core/search-keyword";
 import { 分组数SQL, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
 import { 现数分组, 现数分组带隐 } from "@/lib/enterprise/pool-kw-count";
 import { 测试里开公海分组缓存, 公海分组缓存统计 } from "@/lib/pool-count-cache";

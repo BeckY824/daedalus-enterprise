@@ -19,7 +19,7 @@ import { setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 可选项 } from "@/lib/biz-core/dict";
 import { 项目标签筛选项 } from "@/app/(app)/projects/board-actions";
-import { 客户停用筛选项 } from "@/app/(app)/customers/board-actions";
+import { 客户停用筛选项 } from "@/actions/customer-board-actions";
 
 let 甲: typeof mocks.user;
 let 乙: typeof mocks.user;

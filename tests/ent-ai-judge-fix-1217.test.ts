@@ -31,7 +31,7 @@ import { 读AI复核们, 落AI复核, 读AI改有效们, 指纹 } from "@/lib/bi
 import { AI复核并重判, 设AI复核调度 } from "@/lib/enterprise/ai-judge-run";
 import { 真判官 } from "@/lib/enterprise/ai-judge-llm";
 import { beijingDay } from "@/lib/business-clock";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 
 const 词 = Object.assign([] as string[], { 二期起: new Date(0), 整词起: new Date(0) }) as never;

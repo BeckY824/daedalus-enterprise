@@ -18,7 +18,8 @@ vi.mock("@/lib/capability-store", async () => {
 });
 
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
-import { 认客户, 判直写, 原话里的依据, 是弱联系人名, 像粘贴的聊天, 直写功能键, 写前确认键 } from "@/lib/agent/direct-write";
+import { 认客户, 判直写, 原话里的依据, 是弱联系人名, 直写功能键, 写前确认键 } from "@/lib/agent/direct-write";
+import { 像粘贴的聊天 } from "@/lib/paste-key";
 import type { Proposal } from "@/lib/agent/proposals";
 
 const 卡 = (customerId: string): Proposal => ({ id: "followup-0-x", kind: "add_followup", customerId, customerName: "x", type: "微信沟通", title: "", content: "聊了报价", occurredAt: "", reason: "r" }) as unknown as Proposal;

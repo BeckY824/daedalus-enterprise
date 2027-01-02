@@ -21,23 +21,23 @@ const plugin: Plugin = { name: "ent-new-leads", setup(b) { 时间线动作桩(b)
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(u){window.__去.push(u)},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 回项目邀请=async()=>({ok:true}),批项目入组申请=async()=>({ok:true}),市场复核Action=async()=>({ok:true}),总管理终判Action=async()=>({ok:true}),看板推进预检=async()=>({ok:true,还差:[]}),改项目节点=async()=>({ok:true}),编辑项目=async(...a)=>{(window.__调||=[]).push(['编辑项目',...a]);return {ok:true}},看板补必填料=async()=>({ok:false,error:'x'});export const 补填项目底价=async()=>({ok:true});"));
-  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "const 好=async()=>({ok:true});export const 编辑项目=好,改项目画像Action=好,勾项目交付=好,补填项目底价=好;export const 项目沟通须知=async()=>({ok:false});");
+  stub(/board-fill-action$|\/project-actions$|project-rule-actions$|project-member-actions$|project-create-actions$|project-verify-actions$|project-profile-actions$|project-edit-actions$|^\.\/actions$/, 补全动作桩("src/actions/project-actions.ts", "export const 回项目邀请=async()=>({ok:true}),批项目入组申请=async()=>({ok:true}),市场复核Action=async()=>({ok:true}),总管理终判Action=async()=>({ok:true}),看板推进预检=async()=>({ok:true,还差:[]}),改项目节点=async()=>({ok:true}),编辑项目=async(...a)=>{(window.__调||=[]).push(['编辑项目',...a]);return {ok:true}},看板补必填料=async()=>({ok:false,error:'x'});export const 补填项目底价=async()=>({ok:true});"));
+  stub(/project-profile-actions$|project-edit-actions$|project-followup-actions$|^\.\.\/actions$/, "const 好=async()=>({ok:true});export const 编辑项目=好,改项目画像Action=好,勾项目交付=好,补填项目底价=好;export const 项目沟通须知=async()=>({ok:false});");
   // 分配那几个 server action：记下调了什么，回成功
   stub(/assign-actions$/, "const 记=(n)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return n==='分配候选人'?{月:'2026-10',人:[]}:n==='我分出去的线索'?[]:n==='批量自动分配'?(window.__批量||{ok:true,结果:[]}):{ok:true,toUserId:'u1',接手人:'王1',已分:1,配额:null,为什么:'按顺序',还原:{原:'u1',待分配:null,公海:null}}};export const 分配线索=记('分配线索'),自动分配线索=记('自动分配线索'),撤销自动分配=async(...a)=>{(window.__调||=[]).push(['撤销自动分配',...a]);return window.__撤销||{ok:true}},批量自动分配=记('批量自动分配'),分配候选人=记('分配候选人'),我分出去的线索=记('我分出去的线索'),项目分配线=async()=>({线:'内贸'}),分配带走的项目=async(...a)=>{(window.__调||=[]).push(['分配带走的项目',...a]);return window.__带走||{项目数:0,项目:[]}};");
   // 卡点面板的 server action：这几条测试不点卡点，回成功就行
   stub(/blocker-actions$/, "const 好=async()=>({ok:true});export const 发布卡点Action=好,认领卡点Action=好,完成卡点Action=好,卡点登记料Action=好,删卡点Action=好,存卡点默认Action=好,存卡点角色开关Action=好,新增原因Action=好,改原因名Action=好,改原因状态Action=好,删原因Action=好,合并原因Action=好;");
   // 「给老客户开项目」挑客户、建项目那几个 server action：这几条测试不点，空着就行
   // window.__搜到：挑得到一位老客户（走「给老客户开项目」整条链看焦点回位）
-  stub(/customers\/\[id\]\/pick$/, "const 甲={id:'c9',name:'老客户甲',附注:null};export const 搜客户=async()=>window.__搜到?[甲]:[],取客户选项=async()=>window.__搜到?甲:null,取客户近况=async()=>window.__搜到?{id:'c9',name:'老客户甲',上次跟进:null,未完成计划:null,未完成计划数:0,contacts:[]}:null;");
-  stub(客户项目动作, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
+  stub(/(^|\/)customer-pick$/, "const 甲={id:'c9',name:'老客户甲',附注:null};export const 搜客户=async()=>window.__搜到?[甲]:[],取客户选项=async()=>window.__搜到?甲:null,取客户近况=async()=>window.__搜到?{id:'c9',name:'老客户甲',上次跟进:null,未完成计划:null,未完成计划数:0,contacts:[]}:null;");
+  stub(客户项目动作, 补全动作桩("src/actions/customer-project-actions.ts", "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   // 「新增项目」→「新客户」：取向导数据记一笔；向导框本身换成一块写着标题的牌子（向导另有测试）
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>{(window.__调||=[]).push(['取建档数据']);if(window.__慢取档)await new Promise(r=>window.__放取档=r);return {users:[],要下一步:false,企业:null}};");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
-  // 看板列底「再看」（客户页 customers/board-actions.ts、别处 projects/board-actions.ts）：记下调了什么，等一会儿（看得到加载中）再回 window.__再看；
+  // 看板列底「再看」（客户页 actions/customer-board-actions.ts、别处 projects/board-actions.ts）：记下调了什么，等一会儿（看得到加载中）再回 window.__再看；
   // window.__手动 时挂起，由用例按顺序 window.__挂起[i].r(结果) 放回（复现慢请求的时序）
   const 再看码 = (名: string) => `export const ${名}=async(...a)=>{(window.__调||=[]).push(['${名}',...a]);if(window.__手动)return new Promise(r=>(window.__挂起||=[]).push({a,r}));await new Promise(r=>setTimeout(r,400));return window.__再看||{ok:true,行:[],总:0}};`;
-  stub(/customers\/board-actions$/, 再看码("再看一列"));
+  stub(/customer-board-actions$/, 再看码("再看一列"));
   stub(/^\.\/board-actions$/, `${再看码("再看项目页一列")}export const 项目标签筛选项=async()=>({启用:[],停用:[]});`);
   // 向导框换成一个真的 antd 弹框（标题、关掉都照真的走），里面一块写着标题的牌子
   stub(/^next\/dynamic$/, "import React from 'react';import {Modal} from 'antd';export default function d(){return function D(p){return <Modal open={!!p.open} title={p.标题} footer={null} onCancel={p.onClose} afterClose={p.afterClose}>{p.open&&<div className='wizard-stub' data-project={p.项目||''} data-old={(p.老客户&&p.老客户.id)||''}>{p.标题}</div>}</Modal>}}");

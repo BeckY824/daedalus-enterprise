@@ -17,7 +17,7 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 建档向导, type 建档向导输入 } from "@/actions/project-create-actions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 新建来源还差, 渠道或触点必填 } from "@/lib/biz-core/touchpoint";
 

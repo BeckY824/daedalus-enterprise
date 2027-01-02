@@ -1,7 +1,7 @@
 // 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：组按 data-testid 找，行是 .kit-row。
 /**
  * 跟进计划页分批（2026-10-24 企业版压测）在真浏览器里和「全取回来画」对拍：
- * 同一份数据，左边照分批的做法（lib/plans-page.ts 取计划页 + 「再看 50 条」换 n= 重取），
+ * 同一份数据，左边照分批的做法（lib/biz-core/plans-page.ts 取计划页 + 「再看 50 条」换 n= 重取），
  * 右边把全部详情一次给 PlansView（原来的做法）。库换成内存里的假库，取数代码本身照跑。
  *
  *   - 组头条数一样、每组摆出来的是右边那组的前 50 条（「我的」「全部成员」都看）
@@ -24,8 +24,8 @@ const plugin: Plugin = { name: "plans-pager-ui", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
-  stub(/(customers\/\[id\]\/|^\.\/)actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=toggleTask,deletePlan=toggleTask,deleteTask=toggleTask,saveFollowUp=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});");
-  stub(/customers\/\[id\]\/(PlanForm|TaskForm)$/, "export default function C(){return null}");
+  stub(/customer-detail-actions$|follow-pick-actions$|^\.\/actions$|actions\/task-actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=toggleTask,deletePlan=toggleTask,deleteTask=toggleTask,saveFollowUp=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});");
+  stub(/components\/customer\/(PlanForm|TaskForm)$/, "export default function C(){return null}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -34,7 +34,7 @@ beforeAll(async () => {
     import React, {useEffect, useState} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {dayjs} from '@/lib/utils';
-    import {取计划页, 取详情} from '@/lib/plans-page';import {读每组} from '@/lib/plans-groups';
+    import {取计划页, 取详情} from '@/lib/biz-core/plans-page';import {读每组} from '@/lib/plans-groups';
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
     const cfg = window.__cfg;
     let s = cfg.种子 >>> 0;

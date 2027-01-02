@@ -26,7 +26,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 清过期, 彻底删除 } from "@/lib/enterprise/soft-delete";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import { 规则猜列 } from "@/lib/enterprise-import/mapping";
@@ -39,8 +39,8 @@ import { 客户区域of, 电话定线, 默认分配方向 } from "@/lib/biz-core
 import { 客户号们, 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 读必填数据 } from "@/lib/project/db";
 import { 有效沟通还差 } from "@/lib/biz-core/required";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { detachContact } from "@/app/(app)/customers/[id]/actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
+import { detachContact } from "@/actions/customer-detail-actions";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
 import { 读组织 } from "@/lib/biz-core/org";
 

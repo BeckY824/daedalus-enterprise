@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 交接分线 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接, 改接手人, 撤回交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接, 改接手人, 撤回交接, 待确认的交接 } from "@/actions/handover-actions";
 import { 取改接手人候选 } from "@/app/(app)/customers/handover-pick-actions";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 发起交一位客户, 读离职交接 } from "@/lib/enterprise/offboard-handover";

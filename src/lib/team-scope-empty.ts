@@ -1,6 +1,6 @@
 /** 岗位账号的「全空」条件，从 team-scope.ts 搬出（T-1056，只为它不再变长） */
 import { Prisma } from "@/generated/prisma";
-import { 财务板块表 } from "@/lib/project/finance-board/write-scopes";
+import { 财务板块表 } from "@/lib/finance-write-scopes";
 
 /** 这张表随便一个字符串列（有的表主键不叫 id） */
 const 一个字符列 = (model: string): string => Prisma.dmmf.datamodel.models.find((m) => m.name === model)!.fields.find((f) => f.kind === "scalar" && f.type === "String" && !f.isList)!.name;

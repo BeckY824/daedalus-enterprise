@@ -20,9 +20,9 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 冷却设置键, 导入入池理由 } from "@/lib/biz-core/return-cooldown";
 import { 客户沟通汇总, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
 import { 认附件父记录 } from "@/app/api/attachments/access";
-import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 创建人看的项目们 } from "@/app/(app)/customers/[id]/project-zone";
-import { 放进公海, 领取, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { TOOLS } from "@/lib/agent/tools";
 
 const 甲 = "cc_a", 乙 = "cc_b", 丙 = "cc_c", 经理 = "cc_mgr", 总管 = "cc_boss", 管理员 = "cc_admin", 渠运 = "cc_ops", 市管 = "cc_mk", 占位 = "cc_none";

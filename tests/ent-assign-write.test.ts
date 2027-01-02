@@ -247,7 +247,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
   const 读 = (后缀: string) => fs.readFileSync(文件们.find((f) => f.endsWith(后缀))!, "utf8");
 
   it("建档向导（lib/project/wizard.ts 前端也引，不能直接 import 服务端）由调用方在 向导 之后调", () => {
-    expect(读("app/(app)/projects/actions.ts")).toMatch(/await 向导\(tx, customerId\);\s*\n\s*await 记卡记号\(tx, [^\n]*\n\s*await 项目变了\(tx, \[customerId\]\)/);
+    expect(读("actions/project-create-actions.ts")).toMatch(/await 向导\(tx, customerId\);\s*\n\s*await 记卡记号\(tx, [^\n]*\n\s*await 项目变了\(tx, \[customerId\]\)/);
   });
 
   it("每一处 Project create 所在文件都调了 项目变了（导入撤回恢复的建回项目除外）", () => {
@@ -257,8 +257,8 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
   });
 
   it("改项目分配方式的几处都接了（分配线索 / 公海领旧项目 / 撤销自动分配 / 落新客户分配）", () => {
-    expect(读("leads/assign-actions.ts")).toMatch(/改方式\) await 项目变了\(/);
-    expect(读("customers/pool-actions.ts")).toMatch(/改项目分配方式\(tx, a\.me, id, a\.way, "领取"\);[^\n]*\n\s*await 项目变了\(/);
+    expect(读("actions/lead-assign-actions.ts")).toMatch(/改方式\) await 项目变了\(/);
+    expect(fs.readFileSync("src/actions/dedupe-claim-actions.ts", "utf8")).toMatch(/改项目分配方式\(tx, a\.me, id, a\.way, "领取"\);[^\n]*\n\s*await 项目变了\(/);
     expect(读("enterprise/auto-assign-undo.ts")).toMatch(/还了\.count\) await 项目变了\(/);
     expect(读("flows/new-cust-assign.ts")).toMatch(/await 项目变了\(tx, \[x\.customerId\]\)/);
   });
@@ -275,21 +275,21 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
   });
 
   it("不改的入口还是原样：销售自己建档记个人自持（E-1230 六.4）、公海捞取照写、页面人工改照锁", () => {
-    expect(读("customers/actions.ts")).toMatch(/if \(记自持\) await 补客户分配\(tx, created\.id, 客户分配序号\.个人自持\)/);
-    expect(读("customers/pool-actions.ts")).toMatch(/await 写公海捞取\(tx, id, \{/);
-    expect(读("customers/actions.ts")).toMatch(/人工改分配方式的锁\(/);
+    expect(读("actions/customer-actions.ts")).toMatch(/if \(记自持\) await 补客户分配\(tx, created\.id, 客户分配序号\.个人自持\)/);
+    expect(fs.readFileSync("src/lib/flows/pool-claim-core.ts", "utf8")).toMatch(/await 写公海捞取\(tx, id, \{/);
+    expect(读("actions/customer-actions.ts")).toMatch(/人工改分配方式的锁\(/);
   });
 
   it("读客户分配方式的地方只有这些文件（都读 Customer.assignWay 这一格）；新增读处要先过这里", () => {
     const 读处 = 文件们.filter((f) => /\bassignWay\b/.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(path.join(__dirname, "..", "src"), f).split(path.sep).join("/")).sort();
     expect(读处).toEqual([
-      "app/(app)/customers/CustomerForm.tsx", "app/(app)/customers/CustomersView.tsx", "app/(app)/customers/[id]/RecordView.tsx", "app/(app)/customers/[id]/page.tsx", "app/(app)/customers/actions.ts",
-      "app/(app)/customers/extra-filters.ts", "app/(app)/customers/query.ts", "app/(app)/projects/new/ProjectWizard.tsx", "lib/agent/query.ts", "lib/biz-core/assign-derive.ts",
+      "app/(app)/customers/CustomerForm.tsx", "app/(app)/customers/CustomersView.tsx", "app/(app)/customers/[id]/RecordView.tsx", "app/(app)/customers/[id]/page.tsx", "actions/customer-actions.ts",
+      "lib/enterprise/customer-extra-filters.ts", "lib/enterprise/customer-list-query.ts", "app/(app)/projects/new/ProjectWizard.tsx", "lib/agent/query.ts", "lib/biz-core/assign-derive.ts",
       "lib/biz-core/assign-write.ts", "lib/biz-core/customer-assign-way.ts", "lib/biz-core/dict-kinds.ts", "lib/biz-core/dict.ts", "lib/biz-core/required.ts",
       "lib/concurrency.ts", "lib/enterprise-import/apply.ts", "lib/enterprise-import/clean.ts", "lib/enterprise-import/mapping.ts", "lib/enterprise-import/revert-followup-back.ts",
       "lib/enterprise-import/revert.ts", "lib/enterprise-import/types.ts", "lib/enterprise/assign-lock.ts", "lib/enterprise/customer-merge.ts", "lib/enterprise/list-cols-table.ts",
       "lib/flows/new-cust-assign.ts", "lib/project/db.ts", "lib/project/required-fill.ts",
       "lib/team-scope.ts", // 兼教练建项目那笔事务放行「按项目重算」这一格，只认字段名、不读值
-    ]);
+    ].sort());
   });
 });

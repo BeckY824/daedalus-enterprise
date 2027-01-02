@@ -9,7 +9,7 @@ import type { 删除设定 } from "@/components/DeleteAsk";
 import type { 在途删除 } from "@/components/DeletePendingLine";
 import { 对象的删除申请, 客户在途挡项目, 最后项目挡话, 在途删除客户们, 申请话 } from "@/lib/flows/delete-request";
 import type { 删除种类 } from "@/lib/enterprise/delete-request-core";
-import { 申请删除, 撤回我的删除申请 } from "./actions";
+import { 申请删除, 撤回我的删除申请 } from "@/actions/delete-request-actions";
 
 export async function 读删除设定(me: 谁, org: 组织 | null): Promise<删除设定 | null> {
   if (!删除申请开着()) return null;

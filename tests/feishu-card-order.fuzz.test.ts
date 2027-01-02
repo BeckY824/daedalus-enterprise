@@ -173,7 +173,7 @@ async function 跑一局(局: number[], 们: 动作[], 真写: boolean, 记录: 
   const 写卡 = async (_u: SessionUser, c: Proposal) => {
     const x = c as unknown as { customerId: string; projectId?: string; content: string };
     if (真写) {
-      const r = await (await import("@/app/(app)/dashboard/apply")).applyProposal(c);
+      const r = await (await import("@/actions/ai-apply")).applyProposal(c);
       if (r.ok && r.撤销?.kind === "add_followup") await 库.followUp.update({ where: { id: r.撤销.id }, data: { createdAt: new Date(钟) } });
       return r;
     }

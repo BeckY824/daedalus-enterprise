@@ -4,7 +4,7 @@
  * 客户表单里跟着打字变的两小块，各自监听那一格：监听放在表单顶层的话，每打一个字整张表单重画，手机上打字卡（T-1475）。
  */
 import { Form, type FormInstance } from "antd";
-import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
+import AttachEntry from "@/components/project/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { 全称提示 } from "@/lib/enterprise/fullname-hint";
 

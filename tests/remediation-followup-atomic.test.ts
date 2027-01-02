@@ -5,7 +5,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => state.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 let customerId: string; let planId: string;
 beforeEach(async () => {
   await resetDb();

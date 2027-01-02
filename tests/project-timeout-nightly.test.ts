@@ -16,14 +16,15 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 公海超时收回, 收回提醒尾, 记项目沟通, 补提醒说明 } from "@/lib/project/db";
+import { 收回提醒尾 } from "@/lib/biz-core/self-reminders";
+import { 公海超时收回, 补提醒说明 } from "@/lib/flows/timeout-reclaim"; import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 夜里扫超时, 启动夜扫, 停夜扫, 夜扫在跑, 过了夜扫时刻 } from "@/lib/flows/nightly";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 超时理由, 将回收提醒, 即将回收 } from "@/lib/project-core/timeout";
 import { 读项目列表 } from "@/lib/project/list";
 import { 进公海关待办尾 } from "@/lib/project-core/pool-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
 
 const 开着 = (节点天数: Record<string, number>): 组织规则 => ({ ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数 } });
 /** 服务器本地时间 */
@@ -223,10 +224,10 @@ describe("回收前一天提醒 + 即将回收（10-27）", () => {
     await prisma.contact.create({ data: { name: "联系人丙", customerId: 丙客户 } });
     const 公海里 = await 项目("2026-10-23 10:00", { customerId: 丙客户, name: "三号项目", pooledAt: 时("2026-10-24 10:00") });
     const 老板我 = { id: 老板.id, name: 老板.name, role: "ADMIN" } as never;
-    const 列 = await 读项目列表(老板我, {});
+    const 列 = await 读项目列表(老板我, {}, 公海超时收回);
     // 企业版默认列表不列公海项目（11-02），公海里的要带 pool=1 才看得到
     expect(Object.fromEntries(列.行.map((r) => [r.id, r.即将回收]))).toEqual({ [明天收.id]: "2026-10-26", [还早.id]: null });
-    const 公海列 = await 读项目列表(老板我, { pool: "1" });
+    const 公海列 = await 读项目列表(老板我, { pool: "1" }, 公海超时收回);
     expect(Object.fromEntries(公海列.行.map((r) => [r.id, r.即将回收]))).toEqual({ [公海里.id]: null });
   });
 });
@@ -308,7 +309,7 @@ describe("内贸、外贸分开算时长（C7）", () => {
     const 外 = await 线项目("外贸");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(时("2026-10-22 09:00"));
-    const 列 = await 读项目列表({ id: 老板.id, name: 老板.name, role: "ADMIN" } as never, {});
+    const 列 = await 读项目列表({ id: 老板.id, name: 老板.name, role: "ADMIN" } as never, {}, 公海超时收回);
     const 标 = Object.fromEntries(列.行.map((r) => [r.id, r.即将回收]));
     expect(标).toEqual({ [内.id]: "2026-10-23", [外.id]: null });
   });

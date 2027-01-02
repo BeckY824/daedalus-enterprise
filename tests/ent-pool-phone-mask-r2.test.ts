@@ -21,13 +21,13 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 导出客户, 开始完整导出, 读取完整导出批次 } from "@/app/(app)/customers/export-action";
 import { 全局搜索 } from "@/actions/global-search";
-import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
+import { 搜客户 } from "@/actions/customer-pick";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import { 预览联系人们 } from "@/lib/enterprise/customer-merge";
 import { 客户沟通汇总, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
-import { loadFollowHistory } from "@/app/(app)/customers/[id]/follow-history-actions";
+import { loadFollowHistory } from "@/actions/follow-history-actions";
 import { 认回其一 } from "@/lib/phone";
 
 type 人 = { id: string; name: string; role: string };

@@ -16,12 +16,13 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 项目金额遮, 金额遮角色, 金额遮的项目ids, 新增金额遮名单, 新增金额遮条件 } from "@/lib/project/amount-mask";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 可标已开票键 } from "@/lib/project-core/org-core";
 import { 金额能按列排 } from "@/lib/project/sort-extra";
-import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
+import { 客户材料金额遮 } from "@/lib/project/customer-money-mask";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId?: string, active = true): Promise<人> => {
@@ -105,9 +106,9 @@ describe("逐行判和库条件", () => {
 
 describe("各入口", () => {
   it("列表行和合计：被遮的记 0、不算进合计", async () => {
-    const d = await 以(兼, () => 读项目列表(兼, {}, undefined, { 每列: true, 要列表页: true }));
+    const d = await 以(兼, () => 读项目列表(兼, {}, 公海超时收回, undefined, { 每列: true, 要列表页: true }));
     const 行 = d.看板合计.reduce((n, g) => n + g.amount, 0);
-    const 列 = (await 以(兼, () => 读项目列表(兼, {}))).行;
+    const 列 = (await 以(兼, () => 读项目列表(兼, {}, 公海超时收回))).行;
     expect(列.map((r) => r.name)).toContain("下建别人负责已加入");
     for (const r of 列) expect(r.amount === 0, r.name).toBe(该遮.includes(r.name));
     expect(行).toBe(列.filter((r) => !项目公海(r.name)).reduce((n, r) => n + r.amount, 0));

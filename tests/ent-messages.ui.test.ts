@@ -47,7 +47,7 @@ const plugin: Plugin = { name: "ent-messages", setup(b) {
     export const 不再提醒点评进展=async(p)=>{记('静音:'+p);window.__行=window.__行.map(r=>r.静音项目===p?{...r,已静音:true}:r);return {ok:true}};
     export const 驳回恢复申请=async(...a)=>{记('驳回:'+a.join('|'));if(window.__走网) await fetch('/act',{method:'POST',headers:{'next-action':'x'}});return window.__驳回回||{ok:true}};
   `));
-  stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", "export const 放弃线索Action=async(...a)=>{(window.__放弃||(window.__放弃=[])).push(a);return window.__放弃回||{ok:true,接手人:'乙'}};"));
+  stub(/giveup-actions$/, 补全动作桩("src/actions/giveup-actions.ts", "export const 放弃线索Action=async(...a)=>{(window.__放弃||(window.__放弃=[])).push(a);return window.__放弃回||{ok:true,接手人:'乙'}};"));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

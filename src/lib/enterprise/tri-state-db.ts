@@ -49,7 +49,7 @@ import { 找直属上级, 本人在职 } from "@/lib/biz-core/tri-state-people";
 import { 是市场角色, 是销售角色 } from "@/lib/biz-core/permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 交接中的客户, 待确认, 离职盖住的客户 } from "@/lib/biz-core/handover-db";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "./pool-link";

@@ -13,11 +13,11 @@ import type { Prisma } from "@/generated/prisma";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 首页卡口径, 现负责人记过沟通SQL } from "@/lib/project/home-cards";
 import { 首页卡条件, 暂未跟进别的条件, 在推 } from "@/lib/project-core/home-cards";
-import { 将回公海的客户们 } from "@/lib/project/home-cards-db"; import { 首页卡的人, 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
+import { 将回公海的客户们 } from "@/lib/enterprise/home-cards-db"; import { 首页卡的人, 暂未跟进负责人们 } from "@/lib/biz-core/home-card-people";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 看全部 } from "@/lib/team-scope";
-import { 归组, 跟进组们, type 跟进组 } from "@/lib/roster-groups";
+import { 归组, 跟进组们, type 跟进组 } from "@/lib/biz-core/roster-groups";
 
 export const 每组上限 = 50;
 
@@ -57,7 +57,7 @@ export async function 组尺(me: { id: string; role: string }, 列表条件: Pri
 }
 export type 组尺 = Awaited<ReturnType<typeof 组尺>>;
 
-/** 给名单上的行认组（归组先后见 lib/roster-groups.ts） */
+/** 给名单上的行认组（归组先后见 lib/biz-core/roster-groups.ts） */
 export function 认组(尺: 组尺, ids: readonly string[]): Map<string, 跟进组> {
   const 回收 = new Set(尺.回收ids);
   return new Map(ids.map((id) => [id, 归组(id, 回收, 尺.重点, 尺.没聊)]));

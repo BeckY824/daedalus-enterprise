@@ -2,7 +2,7 @@ import { 记调用 } from "@/lib/ai-call-log";
 import { 背调超时 } from "./retry";
 import { createHash } from "node:crypto";
 import { 搜索结果量 } from "./price";
-import type { 网关配置 } from "@/lib/gateway";
+import type { 网关配置 } from "@/lib/research/gateway";
 import { 抹掉密钥 } from "@/lib/secret";
 import type { 搜索结果 } from "./types";
 

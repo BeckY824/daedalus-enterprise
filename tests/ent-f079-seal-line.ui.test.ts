@@ -17,17 +17,17 @@ const plugin: Plugin = { name: "f079-seal", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
-  stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
-  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
+  stub(/customer-detail-actions$|follow-pick-actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
+  stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$/, 补全动作桩("src/actions/project-actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
   stub(/(^|\/)candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
-  stub(/dashboard\/apply$/, "export const 记AI有用=async()=>({ok:true});export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};");
+  stub(/ai-apply$/, "export const 记AI有用=async()=>({ok:true});export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
-  stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
+  stub(/project\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/(^|\/)RestoreInvalidKey$/, "export default function R(){return null}");
-  stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
+  stub(/customer\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -90,5 +90,21 @@ it("回话没带结果话（别的卡）：写入行照旧是 describeProposal",
     await page.locator(".prop-ok").click();
     await page.locator("[data-testid=prop-done-t]").waitFor();
     expect(await page.locator("[data-testid=prop-done-t]").innerText()).toContain("删除项目回款「回款乙」");
+  } finally { await page.close(); }
+});
+
+// 卡的样子不影响（沟通卡确认前有必填要填），看的是撤完那一下。撤沟通时服务端把自动填的画像也退了：另一张补画像回执要听得到，不能还挂着「已填进项目」（T-1884）
+it("撤销沟通连带退了自动填的画像：喊一声，带上是哪条、哪几项", async () => {
+  const 连退 = [{ 号: "h1", projectId: "p1", 全退: true, 退了: ["budgetLevel"], 没退: [] }];
+  const page = await 渲染({ ok: true, message: "已记", 撤销: { kind: "add_followup", customerId: "c1", id: "fu1" } }, { id: "f3", kind: "payment_delete", customerId: "c1", customerName: "客", reason: "录错了", targetId: "p1", targetName: "回款乙", projectId: "p1" });
+  try {
+    await page.evaluate((连退) => {
+      Reflect.set(window, "__撤回", () => ({ ok: true, 另说: "一起退回了自动填的：预算能力", 连退 }));
+      window.addEventListener("ent-profile-undone", (e) => { ((window as unknown as { __听: unknown[] }).__听 ??= []).push((e as CustomEvent).detail); });
+    }, 连退);
+    await page.locator(".prop-ok").click();
+    await page.getByRole("button", { name: "撤销" }).click();
+    await page.getByText("一起退回了自动填的：预算能力").waitFor();
+    expect(await page.evaluate(() => Reflect.get(window, "__听"))).toEqual(连退);
   } finally { await page.close(); }
 });

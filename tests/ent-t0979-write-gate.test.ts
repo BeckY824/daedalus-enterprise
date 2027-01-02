@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Prisma } from "@/generated/prisma";
 import { defaultClient as raw, prisma } from "@/lib/prisma";
-import { 去掉已删, 看已删, 看待确认 } from "@/lib/biz-core/soft-delete-core";
+import { 去掉已删, 看已删, 看待确认 } from "@/lib/soft-delete-core";
 import { resetDb } from "./reset";
 
 type W = Prisma.CustomerWhereInput;

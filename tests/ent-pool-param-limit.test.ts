@@ -35,7 +35,7 @@ import { 入池原因文字, 项目入池类 } from "@/lib/enterprise/unified-po
 import { 我回避的公海项目 } from "@/lib/biz-core/pool-owner";
 import { 历史负责人们 } from "@/lib/project-core/pool-owner";
 import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
-import { 分配公海, 领取 } from "@/app/(app)/customers/pool-actions";
+import { 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 
 type 人 = { id: string; name: string; role: string };
 const 过限 = 1200;

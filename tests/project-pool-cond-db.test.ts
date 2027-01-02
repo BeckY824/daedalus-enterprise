@@ -5,7 +5,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海, 项目在公海 } from "@/lib/pool-cond";
 
 afterAll(() => prisma.$disconnect());
 beforeEach(resetDb);

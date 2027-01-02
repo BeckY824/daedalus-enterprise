@@ -4,9 +4,9 @@
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 沟通附件们 } from "@/lib/attachments";
-import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/app/(app)/customers/[id]/follow-history-query";
-import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
+import { 沟通附件们 } from "@/lib/biz-core/attachments";
+import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/lib/biz-core/follow-history-query";
+import type { FollowUpRow } from "@/lib/biz-core/follow-row-type";
 import { 附件名公海码 } from "@/lib/biz-core/pool-attach-name";
 import { 公海文字打码 } from "@/lib/biz-core/phone-mask";
 import type { 附件 } from "@/lib/attachment-rules";

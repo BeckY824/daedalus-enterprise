@@ -41,7 +41,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { calendarDay } from "@/lib/schedule-date";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project-core/next-step-time";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
@@ -49,7 +49,7 @@ import { 通知文字打码, 通知里的项目名, 下一步有话 } from "@/li
 import { 分段查 } from "@/lib/biz-core/chunk-400";
 import { 到期记号键前缀, 清空已读时刻 } from "./notify";
 import { randomUUID } from "node:crypto";
-import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
+import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/enterprise/upstream-alert";
 import { 读组织, 负责人和上级, type 组织 } from "@/lib/biz-core/org";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";

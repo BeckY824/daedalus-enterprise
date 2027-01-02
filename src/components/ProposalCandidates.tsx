@@ -7,7 +7,7 @@ import { 是项目卡 } from "@/lib/agent/project-proposals";
 import type { 同换 } from "@/components/swap-store";
 import SwapBar from "@/components/SwapBar";
 import { 换人钮可点, 可换人的卡 } from "@/lib/swap-state";
-import { 换人重拼备注, 备注还差, 备注要写话 } from "@/lib/swap-remark";
+import { 换人重拼备注, 备注还差, 备注要写话 } from "@/lib/agent/swap-remark";
 
 /**
  * T-0392 首页 AI 确认卡：命中的客户有重名 / 很像的几位时，卡上写客户编号并列出其余候选（最多 5 位，服务端按我看得见的范围给），可换人再确认。

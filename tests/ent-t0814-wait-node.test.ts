@@ -15,8 +15,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 as 开关 } from "@/lib/biz-core/rules";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通 } from "@/lib/project/db";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
+import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { POST } from "@/app/api/profile-suggest/route";
 
 const 内容 = "电话聊了预算，价格也能接受";

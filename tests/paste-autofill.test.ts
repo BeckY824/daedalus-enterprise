@@ -34,7 +34,7 @@ vi.mock("@/lib/project/db", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   按必填推进详: async () => { mocks.推进调用++; return { 到: mocks.推到 }; },
 }));
-vi.mock("@/app/(app)/projects/actions", async (orig) => ({
+vi.mock("@/actions/project-profile-actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   改项目画像Action: async (id: string, patch: never) => {
     await mocks.读后写前?.();
@@ -44,12 +44,13 @@ vi.mock("@/app/(app)/projects/actions", async (orig) => ({
 }));
 vi.mock("@/lib/enterprise/blocker-finish", () => ({ 完成卡点并收尾: async () => ({ ok: false }) }));
 vi.mock("@/packs/finance/ui/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }), 手填回款汇率: async () => ({ ok: false }) }));
-vi.mock("@/app/(app)/customers/[id]/actions", () => ({ saveContact: async () => ({ ok: false }) }));
-vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
+vi.mock("@/actions/customer-detail-actions", () => ({ saveContact: async () => ({ ok: false }) }));
+vi.mock("@/actions/customer-actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人.id, name: "测试人", role: mocks.当前人.role }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
-const { 粘贴直写后续, 自动填入键, 自动推进键, 自动填入开着, 自动推进开着 } = await import("@/lib/agent/paste-autofill");
+const { 粘贴直写后续, 自动填入键, 自动推进键 } = await import("@/lib/agent/paste-autofill");
+const { 自动填入开着, 自动推进开着 } = await import("@/lib/biz-core/autofill-switch");
 const { 撤回画像卡 } = await import("@/lib/agent/apply-project");
 
 const B = DEFAULT_BUSINESS as BusinessConfig;
@@ -209,7 +210,7 @@ describe("审后必改 B：并发只补空 / 回执照实 / 留痕失败", () =>
 
 describe("apply.ts 两次推进都露出来", () => {
   it("带自动填入把第一步和第二步的推进并在一起，不丢第二步", () => {
-    const 源 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/dashboard/apply.ts"), "utf8");
+    const 源 = fs.readFileSync(path.join(process.cwd(), "src/actions/ai-apply.ts"), "utf8");
     expect(源).toContain('[r.推进, 后.推进].filter(Boolean).join("；")');
   });
 });
@@ -250,12 +251,12 @@ describe("权限与失败不影响跟进", () => {
 });
 
 describe("apply.ts 只在直写写成后才接上", () => {
-  const 源 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/dashboard/apply.ts"), "utf8");
+  const 源 = fs.readFileSync(path.join(process.cwd(), "src/actions/ai-apply.ts"), "utf8");
   it("来源=粘贴直写 + add_followup + 撤销凭据是跟进（真写成）才调第二步", () => {
     expect(源).toContain('r.ok && 选项?.来源 === "粘贴直写" && input?.kind === "add_followup" && r.撤销?.kind === "add_followup"');
   });
   it("开关读法走 能力()（付费项接授权，T-0814；没设算开），不是 新功能开着", () => {
-    const s = fs.readFileSync(path.join(process.cwd(), "src/lib/agent/paste-autofill.ts"), "utf8");
+    const s = fs.readFileSync(path.join(process.cwd(), "src/lib/biz-core/autofill-switch.ts"), "utf8");
     expect(s).toContain("能力(能力表.自动填入)");
     expect(s).toContain("能力(能力表.自动推进)");
     // 新功能开着 是「没设 = 关」那套；没设算开的行为见上面「两个开关三态」

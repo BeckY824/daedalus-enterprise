@@ -11,7 +11,7 @@
  * 当前项目都摆这一只（没并入时画空）：撤回后页面刷新、单子没了，这一只还在原处，撤回结果写在这里（同第一批写法）
  */
 import { useViewAs } from "@/components/ViewAsContext";
-import "../../customers/merge.css";
+import "@/components/customer/merge.css";
 import { useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -20,7 +20,7 @@ import { Button } from "antd";
 import { InfoCircleOutlined } from "@/components/icons";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { fmtDateTime } from "@/lib/utils";
-import { 撤回项目合并单, 撤回跨并申请单 } from "../../customers/merge-actions";
+import { 撤回项目合并单, 撤回跨并申请单 } from "@/actions/merge-actions";
 import { 合并申请页 } from "@/lib/enterprise/merge-request-words";
 import { 项目合并撤回后果, 撤回结果话, type 撤回结果 } from "@/components/customer/project-merge-undo";
 import type { 项目详情 } from "./ProjectDetail";

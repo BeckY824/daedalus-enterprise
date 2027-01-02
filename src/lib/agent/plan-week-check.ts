@@ -8,7 +8,7 @@ import dayjs from "dayjs";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 解析相对日期 } from "./plan-relative-date";
 import { 去过期日子, 在旧聊天里 } from "./past-day";
-import { 像粘贴的聊天 } from "./direct-write";
+import { 像粘贴的聊天 } from "@/lib/paste-key";
 import { 聊天日们 } from "@/lib/enterprise/feishu-summary-date";
 import { 按收到日换算 } from "@/lib/enterprise/feishu-paste-day";
 import { 按句核, 唯一那天 } from "./plan-said-day";

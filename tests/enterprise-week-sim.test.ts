@@ -35,19 +35,21 @@ vi.mock("@/generated/prisma", async (orig) => (await import("./sim/时钟")).补
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 建档向导, 改项目节点, 放回项目公海, 领取项目, 编辑项目, 改项目画像Action } from "@/app/(app)/projects/actions";
-import { saveLead, convertLead } from "@/app/(app)/leads/actions";
+import { 改项目节点, 放回项目公海, 领取项目 } from "@/actions/project-actions";
+import { 建档向导 } from "@/actions/project-create-actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
+import { 改项目画像Action } from "@/actions/project-profile-actions";
+import { saveLead, convertLead } from "@/actions/lead-actions";
 import { dayjs } from "@/lib/utils";
-import { 收回提醒尾 } from "@/lib/project/db";
+import { 收回提醒尾 } from "@/lib/biz-core/self-reminders";
 import { 公海规则 } from "@/lib/project-core/pool-rules";
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { deactivateUser } from "@/app/(app)/settings/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
+import { deactivateUser } from "@/actions/member-admin-actions";
 import { 建公司, type 公司 } from "./sim/公司";
 import { 开始假时间, 拨到, 停掉假时间 } from "./sim/时钟";
 import { 当前人, type 会话人 } from "./sim/身份";
-import { 接口都在, 要 } from "./sim/适配";
-const 开关开能跑 = await 接口都在();
+import { 缺的接口, 要 } from "./sim/适配";
 import { 红清单 } from "./sim/红清单";
 import { 北京日 } from "./helpers/beijing-date";
 
@@ -313,7 +315,7 @@ async function 开局(企业: boolean) {
 
 async function 扫(时刻: string): Promise<number> {
   拨到(时刻);
-  const 收 = await 要<(me: { id: string; name: string }, 今?: Date) => Promise<number>>("lib/project/db", "公海超时收回", "D-34");
+  const 收 = await 要<(me: { id: string; name: string }, 今?: Date) => Promise<number>>("lib/flows/timeout-reclaim", "公海超时收回", "D-34");
   return 作为("老板", () => 收(会话("老板"), new Date()));
 }
 
@@ -323,16 +325,16 @@ async function 剧本开() {
   // 剧本按 10-26 规则写了从项目公海单独领（D3 / D4 / D7）；10-31 晚起默认只随客户领（ent-pool-rules 末组测），这里开着测领取这条路
   公海规则.项目能单独领 = true;
   await 开局(true);
-  const 分配 = await 要("app/(app)/leads/assign-actions", "分配线索", "D-38");
-  const 设配额 = await 要("app/(app)/leads/assign-actions", "设配额", "D-38");
-  const 本月分配情况 = await 要("app/(app)/leads/assign-actions", "本月分配情况", "D-38");
-  const 我分出去的线索 = await 要("app/(app)/leads/assign-actions", "我分出去的线索", "D-38");
-  const 记沟通 = await 要("app/(app)/projects/actions", "记项目沟通Action", "D-34");
-  const 预览 = await 要("app/(app)/projects/actions", "预览超时回收", "D-34");
-  const 持有数 = await 要("lib/project/db", "持有数", "D-35");
-  const 停用清点 = await 要("app/(app)/settings/member-status-actions", "停用清点", "D-36");
+  const 分配 = await 要("actions/lead-assign-actions", "分配线索", "D-38");
+  const 设配额 = await 要("actions/lead-assign-actions", "设配额", "D-38");
+  const 本月分配情况 = await 要("actions/lead-assign-actions", "本月分配情况", "D-38");
+  const 我分出去的线索 = await 要("actions/lead-assign-actions", "我分出去的线索", "D-38");
+  const 记沟通 = await 要("actions/project-followup-actions", "记项目沟通Action", "D-34");
+  const 预览 = await 要("actions/project-rule-actions", "预览超时回收", "D-34");
+  const 持有数 = await 要("lib/biz-core/holding-cap", "持有数", "D-35");
+  const 停用清点 = await 要("actions/member-status-actions", "停用清点", "D-36");
   const 发起全部交给 = await 要("app/(app)/projects/handover/actions", "交接全部", "B7-2");
-  const 确认交接 = await 要("app/(app)/customers/handover-actions", "确认交接", "11-13 离职交接要接手人确认");
+  const 确认交接 = await 要("actions/handover-actions", "确认交接", "11-13 离职交接要接手人确认");
   // 11-13 起离职交接交了只是发起，接手人确认了才转：发起 + 接手人确认一起做
   const 交接全部 = async (from: string, to: string) => {
     const 发起人 = mocks.user;
@@ -519,7 +521,7 @@ async function 剧本开() {
     expect([p.pooledAt, 公.名[p.ownerId]]).toEqual([null, "外销4"]);
   });
   await 查("D5-批量离职", async () => {
-    await 要("app/(app)/settings/member-status-actions", "批量停用", "D-36");
+    await 要("actions/member-status-actions", "批量停用", "D-36");
   });
   拨到("2026-01-30 23:59");
   await 查("D5-当晚还没收", async () => expect(await 在公海("P6")).toBe(false));
@@ -541,7 +543,7 @@ async function 剧本开() {
   await 查("D7-下一步过了不收P1", async () => expect(await 在公海("P1")).toBe(false));
   拨到("2026-02-01 09:00");
   await 查("D7-自动分配", async () => {
-    const 自动 = await 要("app/(app)/leads/assign-actions", "自动分配线索", "D-38");
+    const 自动 = await 要("actions/lead-assign-actions", "自动分配线索", "D-38");
     const r = 得(await 作为("市场经理", () => 自动(线索id["L4"])), "自动分配 L4") as { toUserId: string };
     // 没填配额的不参与自动分配（10-25）：D1 只给内销1（2）、内销4（1）、外销1（1）填了配额。
     // 2 月刚清零，内销1 手动分了 L5 已是 1 条；内销4、外销1 都是 0 条，并列给进池早的那个
@@ -569,12 +571,12 @@ async function 剧本开() {
 
 /** 补：剧本走完接着查第四节里剧本没碰到的几条（2/1 起；只在开关开那组跑） */
 async function 补查() {
-  const 改规则 = await 要("app/(app)/projects/actions", "改组织规则", "D-34");
-  const 领客户 = await 要("app/(app)/customers/pool-actions", "领取", "D-36");
+  const 改规则 = await 要("actions/project-rule-actions", "改组织规则", "D-34");
+  const 领客户 = await 要("actions/pool-claim-actions", "领取", "D-36");
   const 放客户进公海 = await 要("app/(app)/customers/pool-actions", "放进公海", "D-36");
   const 退回原因选项 = await 要("app/(app)/customers/pool-actions", "退回原因选项", "D-36");
   const 发起全部交给 = await 要("app/(app)/projects/handover/actions", "交接全部", "B7-2");
-  const 确认交接 = await 要("app/(app)/customers/handover-actions", "确认交接", "11-13 离职交接要接手人确认");
+  const 确认交接 = await 要("actions/handover-actions", "确认交接", "11-13 离职交接要接手人确认");
   // 11-13 起离职交接交了只是发起，接手人确认了才转：发起 + 接手人确认一起做
   const 交接全部 = async (from: string, to: string) => {
     const 发起人 = mocks.user;
@@ -708,7 +710,7 @@ async function 补查() {
 
 // ———————————————————— 两组 ————————————————————
 
-describe.skipIf(!开关开能跑)("一周模拟 · 开关开（第四节规则）", () => {
+describe("一周模拟 · 开关开（第四节规则）", () => {
   beforeAll(async () => { await 剧本开(); }, 120_000);
   afterAll(() => { 停掉假时间(); vi.unstubAllEnvs(); 公海规则.项目能单独领 = false; });
 
@@ -720,6 +722,7 @@ describe.skipIf(!开关开能跑)("一周模拟 · 开关开（第四节规则�
       if (r) throw new Error(r);
     });
   }
+  it("剧本用到的接口都在（搬走了要跟着改路径）", async () => { expect(await 缺的接口()).toEqual([]); });
   it("红清单里没有已删掉的检查点", () => {
     expect(Object.keys(红清单).filter((id) => !(id in 检查点))).toEqual([]);
   });

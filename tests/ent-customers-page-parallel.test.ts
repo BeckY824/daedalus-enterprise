@@ -34,8 +34,8 @@ vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
-vi.mock("@/app/(app)/customers/query", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/customers/query")>();
+vi.mock("@/lib/enterprise/customer-list-query", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/customer-list-query")>();
   const 数 = <A extends [{ pool?: string }, ...unknown[]], R>(f: (...a: A) => R) => (...a: A): R => {
     if (a[0]?.pool === "1") mocks.查公海++;
     return f(...a);
@@ -229,7 +229,7 @@ describe("E-797 第 1 条：公海里有 N 位匹配 = 公海页同一个查询�
     mocks.user = { ...谁 };
     忘掉企业版范围();
     const { 读公海页 } = await import("@/lib/enterprise/unified-pool-db");
-    const { 读公海页筛 } = await import("@/app/(app)/pool/filters");
+    const { 读公海页筛 } = await import("@/lib/enterprise/pool-page-filters");
     const 筛 = 读公海页筛({ keyword });
     return (await 以谁的身份(谁.id, () => 读公海页(谁, { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId }, 1, 20))).总数;
   };

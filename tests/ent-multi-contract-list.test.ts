@@ -15,6 +15,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 存组织规则 } from "@/lib/project-core/org-rules-store";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 新排序全序ids, 排序句 } from "@/lib/project/sort-extra";
@@ -27,7 +28,7 @@ let 客户id = "";
 const 号: Record<string, string> = {};
 type 同 = { amount: number; currency?: string; status?: string };
 
-const 读 = (谁: 人, sp: Record<string, string>) => 以谁的身份(谁.id, () => 读项目列表(谁 as never, sp));
+const 读 = (谁: 人, sp: Record<string, string>) => 以谁的身份(谁.id, () => 读项目列表(谁 as never, sp, 公海超时收回));
 const 序 = async (谁: 人, sp: Record<string, string>) => (await 读(谁, { page: "1", pageSize: "100", ...sp })).行.map((r) => r.name);
 
 async function 建(name: string, 项: { 格?: number | null; 合同们?: 同[]; 结算?: number } = {}) {

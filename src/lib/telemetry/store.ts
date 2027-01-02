@@ -1,5 +1,5 @@
 /**
- * 运行记录落盘（批次 28-⑤，字段见 lib/telemetry/fields.ts）：服务器本地文件，一天一份，留 14 天。
+ * 运行记录落盘（批次 28-⑤，字段见 lib/telemetry-fields.ts）：服务器本地文件，一天一份，留 14 天。
  *
  * 为什么不进数据库：一行几百字节、一天几千行，进库要加表、加迁移、要清理任务，还和业务写抢 SQLite 那一把写锁（10-29 压测撞过）；
  * 文件追加不碰库，摘要脚本（scripts/telemetry-daily.mjs）用服务器自带的 node 直接读，备份也不用带它。
@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { 有规矩 } from "../house-rules";
 import { 实例号 } from "../proc-lock";
-import type { 一行 } from "./fields";
+import type { 一行 } from "@/lib/telemetry-fields";
 
 export const 保留天数 = 14;
 export const 单文件上限字节 = 20 * 1024 * 1024;

@@ -33,7 +33,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 同事项目计划挡, 同事项目计划话 } from "@/lib/enterprise/plan-project-guard";
 import { 只能动自己的话 } from "@/lib/enterprise/follow-perm";
-import { savePlan, deletePlan, completePlan, saveFollowUp, 撤销记一笔 } from "@/app/(app)/customers/[id]/actions";
+import { savePlan, deletePlan, saveFollowUp, 撤销记一笔 } from "@/actions/customer-detail-actions"; import { completePlan } from "@/actions/task-actions";
 
 const 销售A = "cplw_a";
 const 销售B = "cplw_b";
@@ -141,8 +141,9 @@ describe("销售管理、总管理、系统管理员：看得到的项目，同�
 
 describe("接线：每个会动已有计划的服务端入口都过 同事项目计划挡", () => {
   it("savePlan（改）、deletePlan、completePlan、saveFollowUp 顺手完成计划（客户在手 + 公海各一处）、撤销记一笔", () => {
-    const src = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/customers/[id]/actions.ts"), "utf8");
-    expect(src.match(/同事项目计划挡\(/g)?.length).toBe(6);
+    // completePlan 在 task-actions.ts（T-1798 归位），其余在 customer-detail-actions.ts
+    const 处 = (f: string) => fs.readFileSync(path.resolve(__dirname, "../src/actions", f), "utf8").match(/同事项目计划挡\(/g)?.length;
+    expect([处("customer-detail-actions.ts"), 处("task-actions.ts")]).toEqual([5, 1]);
   });
 });
 

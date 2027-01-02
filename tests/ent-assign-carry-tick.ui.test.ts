@@ -25,7 +25,7 @@ const plugin: Plugin = { name: "ent-assign-tick", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import {AssignLeadModal,AssignedOutButton,useBatchAutoAssign} from '@/app/(app)/leads/AssignLead';
+    import {AssignLeadModal,AssignedOutButton,useBatchAutoAssign} from '@/components/leads/AssignLead';
     function 批量({选项,名}){const 分=useBatchAutoAssign(()=>'分了',选项);return <>{分.框}<button onClick={()=>void 分(['p1','p2'],()=>{},window.__行||[{id:'p1',ownerId:'m1'},{id:'p2',ownerId:null}])}>{名}</button></>}
     function 壳(){const [lead,set]=React.useState(null);return <App><button onClick={()=>set({id:'p1',name:'某项目',ownerId:'m1',项目:true})}>开弹窗</button><button onClick={()=>set({id:'l1',name:'老线索',ownerId:'m1'})}>开老线索</button><批量 选项={{项目:true,写进行里:(们)=>{window.__写进=们}}} 名="批量分项目"/><批量 名="批量分老线索"/><AssignLeadModal lead={lead} 关={()=>set(null)}/><AssignedOutButton/></App>}
     window.__画=()=>createRoot(document.getElementById('root')).render(<壳/>);

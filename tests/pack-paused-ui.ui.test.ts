@@ -21,7 +21,7 @@ const 假 = vi.hoisted(() => () => (p: unknown) => {
 vi.mock("@/packs/finance/ui/projects/id/finance/PaymentsCard", () => ({ ProjectPaymentsCard: 假() }));
 vi.mock("@/packs/finance/ui/projects/id/ProjectInvoiceCard", () => ({ ProjectInvoiceCard: 假() }));
 vi.mock("@/packs/finance/ui/projects/id/ProjectCommission", () => ({ ProjectCommissionCard: 假() }));
-vi.mock("@/app/(app)/projects/[id]/ProjectContractsCard", () => ({ ProjectContractsCard: 假() }));
+vi.mock("@/components/project/ProjectContractsCard", () => ({ ProjectContractsCard: 假() }));
 
 const 停 = (v: string) => vi.stubEnv("CRM_PACKS_PAUSED", v);
 const 画 = () => renderToStaticMarkup(h(PackPausedBar));

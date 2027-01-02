@@ -14,17 +14,17 @@ const plugin: Plugin = { name: "d2-host", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){}});export const usePathname=()=>window.__路径||'/p';export const useSearchParams=()=>new URLSearchParams(window.__查询||'');");
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
-  stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
+  stub(/customer-detail-actions$|follow-pick-actions$/, 补全动作桩("src/actions/customer-detail-actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/projects\/actions$/, "export const 忽略画像建议Action=async()=>({ok:true});export const 取恢复回执Action=async(id)=>{(window.__取们=window.__取们||[]).push(id);return window.__恢复||[]};export const 读项目客户上一条=async()=>({ok:true,复制:false});export const 补填项目底价=async()=>({ok:true});");
+  stub(/board-fill-action$|\/project-actions$|project-profile-actions$|project-followup-actions$/, "export const 忽略画像建议Action=async()=>({ok:true});export const 取恢复回执Action=async(id)=>{(window.__取们=window.__取们||[]).push(id);return window.__恢复||[]};export const 读项目客户上一条=async()=>({ok:true,复制:false});export const 补填项目底价=async()=>({ok:true});");
   stub(/(^|\/)candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
-  stub(/dashboard\/apply$/, "export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};export const 记AI有用=async()=>({ok:true});");
+  stub(/ai-apply$/, "export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/(^|\/)RescueKey$/, "export default function R(){return null}");
-  stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
+  stub(/project\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/(^|\/)RestoreInvalidKey$/, "export default function R(){return null}");
-  stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
+  stub(/customer\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/(^|\/)DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -99,11 +99,27 @@ it("在项目页只退了几项：退了的、没退的都写；分两次退的�
     await 卡.waitFor();
     const 喊 = (退了: string[], 没退: { 键: string }[]) => page.evaluate(([n, 撤销, 退了, 没退]) => { window.dispatchEvent(new CustomEvent(n, { detail: { ...撤销, 全退: false, 退了, 没退 } })); }, ["ent-profile-undone", 回执.撤销!, 退了, 没退] as const);
     await 喊(["a"], [{ 键: "c" }]);
-    await page.getByText("甲项：已在项目页退回").waitFor();
+    await page.getByText("甲项：已退回").waitFor();
     expect(await 卡.innerText()).toContain("丙项：写入后又改过，没退");
+    expect(await page.getByRole("button", { name: "撤回这几项" }).count()).toBe(1); // 乙项还没着落，照样能撤
     await 喊(["b"], []);
-    await page.getByText("甲项、乙项：已在项目页退回").waitFor();
+    await page.getByText("甲项、乙项：已退回").waitFor();
+    await page.getByRole("button", { name: "撤回这几项" }).waitFor({ state: "detached" }); // 每项都有着落了，没东西可撤（T-1894）
     expect(await 卡.innerText()).toContain("丙项：写入后又改过，没退");
+  } finally { await page.close(); }
+});
+
+it("撤回没成以后在项目页退了几项：上一次的提示话不再留着", async () => {
+  const page = await 开(390, 回执);
+  try {
+    const 卡 = page.getByTestId("profile-filled-receipt");
+    await 卡.waitFor();
+    await page.evaluate(() => { Reflect.set(window, "__撤回", () => ({ ok: false, error: "这一次没撤成" })); });
+    await page.getByRole("button", { name: "撤回这几项" }).click();
+    await page.getByText("这一次没撤成").waitFor();
+    await page.evaluate(([n, 撤销]) => { window.dispatchEvent(new CustomEvent(n, { detail: { ...撤销, 全退: false, 退了: ["budgetLevel"], 没退: [] } })); }, ["ent-profile-undone", 回执.撤销!] as const);
+    await page.getByText("预算能力：已退回").waitFor();
+    expect(await 卡.innerText()).not.toContain("这一次没撤成");
   } finally { await page.close(); }
 });
 
@@ -134,5 +150,26 @@ it("什么都没填：不出回执", async () => {
   try {
     await page.clock.runFor(2_000);
     expect(await page.getByTestId("profile-suggest-host").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("回执还在路上时那条沟通已经撤了：到了也不再弹「已填进项目」；别的号照弹（T-1884）", async () => {
+  const page = await 开(390, 回执);
+  try {
+    const 卡 = page.getByTestId("profile-filled-receipt");
+    await 卡.waitFor();
+    const 先喊后到 = (号: string) => page.evaluate(([撤销, 号]) => {
+      window.dispatchEvent(new CustomEvent("ent-profile-undone", { detail: { ...撤销, 号, 全退: true, 退了: ["budgetLevel"], 没退: [] } }));
+      window.dispatchEvent(new CustomEvent("ent-profile-suggest", { detail: { projectId: "p1", followUpId: "f2" } }));
+    }, [回执.撤销!, 号] as const);
+    const 回来 = () => page.waitForResponse("**/api/profile-suggest");
+    await Promise.all([回来(), 先喊后到("别的号")]);
+    await expect.poll(() => 卡.count()).toBe(2);
+    await 卡.last().getByLabel("收起这条回执").click();
+    await expect.poll(() => 卡.count()).toBe(1);
+    await Promise.all([回来(), 先喊后到(回执.撤销!.号)]);
+    await page.getByTestId("profile-filled-undone").waitFor();
+    await page.clock.runFor(500);
+    expect(await 卡.count()).toBe(1);
   } finally { await page.close(); }
 });

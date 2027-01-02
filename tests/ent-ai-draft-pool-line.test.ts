@@ -34,7 +34,7 @@ vi.mock("@/lib/prisma", async () => {
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { draftWakeup } from "@/app/(app)/dashboard/ai";
+import { draftWakeup } from "@/actions/draft-wakeup";
 import { draftInvite } from "@/packs/channels/ui/ai";
 import { resetAiQuota, AI_LIMIT } from "@/lib/ai-quota";
 

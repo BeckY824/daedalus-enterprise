@@ -15,13 +15,13 @@
  * 微信也没有拿阿里国际站 ID 认（2026-10-21）。
  */
 import { WA列, 号在WA列话, 拆出账号名, 拆没对上的列, 要手机号话 } from "./at-name";
-import { 认WA格, 是WA列, 号认不出话 } from "../enterprise-import/wa-phone";
+import { 认WA格, 是WA列, 号认不出话 } from "@/lib/import/wa-phone";
 import { businessDayjs, businessTimeZone } from "../business-clock";
 import { parseDateInput } from "../date-input";
 import { calendarDay } from "../schedule-date";
 import type { 字段名, 字段规格 } from "./fields";
-import { 规整外贸格, 认国家 } from "../customer-extra";
-import { 企业清微信 } from "@/lib/biz-core/contact-format";
+import { 规整外贸格, 认国家 } from "@/lib/customer-extra";
+import { 企业清微信 } from "@/lib/contact-format";
 import { 规整表头 } from "./fields"; import { 占位格, 占位原因, 占位WA格, 去占位, 同格真号, 整格占位 } from "./placeholder-cell";
 import { 渠道格全称, 渠道问题, type 停用排布 } from "./channel-cell";
 
@@ -39,7 +39,7 @@ const 建档时间头 = 规整表头("建档时间");
 const 自家编号头 = new Set(["客户编号", "学员编号"].map(规整表头));
 const 像编号头 = (h: string) => 规整表头(h).endsWith("编号");
 const 自家号式 = /^NO\.\d{5,}$/i;
-import { 规整手机号, 像手机号, 号码带着字, 号码粘着字母, 粘字母电话挪微信, 格里的号 } from "../phone"; import { 另记的号 } from "../enterprise-import/remark-phone";
+import { 规整手机号, 像手机号, 号码带着字, 号码粘着字母, 粘字母电话挪微信, 格里的号 } from "../phone"; import { 另记的号 } from "@/lib/import/remark-phone";
 import { 邮箱键 } from "../email-dedupe";
 
 /** 照收：值不在选项里，但这个字段是开放的，原样写进去（不是问题，是提示） */

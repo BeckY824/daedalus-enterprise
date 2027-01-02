@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { 清洗, 空索引, 认金额, 认赢率, 认时间, 公司名键, 数一数, type 本地索引 } from "@/lib/enterprise-import/clean";
+import { 清洗, 空索引, 认金额, 认赢率, 认时间, 数一数, type 本地索引 } from "@/lib/enterprise-import/clean";
+import { 公司名键 } from "@/lib/biz-core/name-key";
 import { 进备注, 输单 } from "@/lib/enterprise-import/mapping";
 import type { 原始记录, 实体, 映射 } from "@/lib/enterprise-import/types";
 

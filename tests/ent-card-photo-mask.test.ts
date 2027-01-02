@@ -16,7 +16,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules-table";
 import { 字段权限key } from "@/lib/biz-core/field-perm-table";
 import { setSetting } from "@/lib/settings";
-import { 存附件 } from "@/lib/attachments";
+import { 存附件 } from "@/lib/biz-core/attachments";
 import { 忘掉兼教练号码缓存 } from "@/lib/biz-core/coach-union-phone";
 import { 标名片打不开 } from "@/lib/enterprise/card-photo-mask";
 import { 名片打不开话 } from "@/lib/attachment-rules";

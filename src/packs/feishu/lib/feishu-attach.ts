@@ -9,10 +9,11 @@
  *   - 撤掉附件：走 认附件父记录(…, "删") 同网页删附件的权限（上传本人 30 分钟内 / 系统管理员）。
  * 不看真实今天：现在由调用方传。
  */
+import { 全进程一份 } from "@/lib/process-als";
 import { 读附件, 读沟通原文 } from "@/lib/pack-read";
 import fs from "node:fs";
 import path from "node:path";
-import { 附件目录 } from "@/lib/attachments";
+import { 附件目录 } from "@/lib/biz-core/attachments";
 import { 附件上限字节, 每条最多, 不收说明, 超限说明, 是图片, 是音频, 猜音频类型, 规整文件名 } from "@/lib/attachment-rules";
 
 export const 暂存保留毫秒 = 7 * 24 * 3600 * 1000;
@@ -192,8 +193,8 @@ export type 挂依赖 = {
 
 /** 把暂存里选中的序号挂到跟进上。认权失败 = 全部没存（原因同一句）。单个失败跳过 */
 /** 同一入站同时只挂一次（连点 / 第二次落在「跟进已写、还没标已写入」之间）：同进程排队，已挂成的序号记下附件 id，第二次直接认 */
-const 挂队 = new Map<string, Promise<unknown>>();
-const 已挂记 = new Map<string, { 时: number; 序们: Map<number, string> }>();
+const 挂队 = 全进程一份("挂队@feishu-attach.ts", () => new Map<string, Promise<unknown>>());
+const 已挂记 = 全进程一份("已挂记@feishu-attach.ts", () => new Map<string, { 时: number; 序们: Map<number, string> }>());
 const 已挂记上限 = 500;
 export async function 挂附件们(followUpId: string, 要挂: number[], 入站id: string, 依赖: 挂依赖, 根 = 暂存根(), 现在: () => number = Date.now): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
   const 键 = `${根}\0${入站id}\0${followUpId}`;
@@ -262,9 +263,9 @@ function 记已挂(键: string, 序: number, 附件id: string, 时: number): voi
 export async function 真挂依赖(我: { id: string; name: string; email?: string | null; role?: string | null; title?: string | null; avatar?: string | null }): Promise<挂依赖> {
   const [{ 包库 }, { 存附件 }, { recordAudit }, { 认父记录 }] = await Promise.all([
     import("@/lib/pack-db"),
-    import("@/lib/attachments"),
+    import("@/lib/biz-core/attachments"),
     import("@/lib/audit"),
-    import("@/app/api/attachments/access"),
+    import("@/lib/biz-core/attach-parent-enroll"),
   ]);
   const prisma = 包库("飞书");
   return {
@@ -308,9 +309,9 @@ export async function 挂后收尾(followUpId: string): Promise<void> {
 export async function 撤附件(附件id: string, 我: { id: string; name: string }, 限定跟进id: string): Promise<string | null> {
   const [{ 包库 }, { 删附件 }, { recordAudit }, { 认附件父记录 }, { 读大小 }] = await Promise.all([
     import("@/lib/pack-db"),
-    import("@/lib/attachments"),
+    import("@/lib/biz-core/attachments"),
     import("@/lib/audit"),
-    import("@/app/api/attachments/access"),
+    import("@/lib/biz-core/attach-parent-enroll"),
     import("@/lib/attachment-rules"),
   ]);
   const prisma = 包库("飞书");

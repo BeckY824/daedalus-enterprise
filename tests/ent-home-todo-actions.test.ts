@@ -41,7 +41,7 @@ import { readSecret } from "@/lib/secret";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { toggleTask } from "@/app/(app)/customers/[id]/actions";
+import { toggleTask } from "@/actions/task-actions";
 import { 取首页待办 } from "@/app/(app)/dashboard/todo-actions";
 import { 本人勾完成挡 } from "@/lib/enterprise/follow-perm";
 import { 数本人到期, 数提醒 } from "@/lib/enterprise/reminders-db";

@@ -22,14 +22,15 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { saveCustomer, checkDuplicate } from "@/app/(app)/customers/actions";
-import { saveLead, convertLead } from "@/app/(app)/leads/actions";
+import { saveCustomer } from "@/actions/customer-actions";
+import { checkDuplicate } from "@/actions/customer-check-actions";
+import { saveLead, convertLead } from "@/actions/lead-actions";
 import { 预览导入, 执行导入, type 导入方案 } from "@/app/(app)/customers/import-actions";
 import { 解析CSV, 成表 } from "@/lib/import/parse";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 号键, 规整手机号 } from "@/lib/phone";
-import { 号键SQL, 号键索引名, 按号键找SQL, 认人表 } from "@/lib/phone-dedupe";
+import { 号键SQL, 号键索引名, 按号键找SQL, 认人表 } from "@/lib/biz-core/phone-dedupe";
 
 const 一天前 = new Date(Date.now() - 86400_000);
 

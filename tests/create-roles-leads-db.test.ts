@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { convertLead, saveLead } from "@/app/(app)/leads/actions";
+import { convertLead, saveLead } from "@/actions/lead-actions";
 import { 设新建限角色 } from "@/app/(app)/settings/create-roles-actions";
 import { 角色不能新建话 } from "@/lib/biz-core/permissions";
 

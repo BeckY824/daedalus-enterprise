@@ -18,7 +18,7 @@ import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/l
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 金额遮角色 } from "@/lib/project/amount-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
-import { 抹联系方式 } from "@/lib/agent/prebrief";
+import { 抹联系方式 } from "@/lib/biz-core/scrub-contact";
 import { 备回复打法, 出处滤 } from "@/lib/agent/playbook-prompt";
 import { 最后是我方, 编数换空位 } from "@/lib/agent/reply-draft";
 import { 端口 } from "@/packs/agent-ports";

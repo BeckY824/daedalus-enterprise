@@ -22,8 +22,8 @@ import type { 项目主题们, 主题给界面 } from "@/packs/coach/lib/coach-t
 import { 发主题动作, 回复主题动作, 关闭主题动作, 删主题动作 } from "@/packs/coach/ui/customers/id/coach-topic-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
-import { 两行, 项目小标题 } from "@/app/(app)/projects/[id]/project-menu";
-import { CoachRecUploadModal, CoachRecDrafts } from "@/app/(app)/projects/[id]/CoachRecUpload";
+import { CoachRecUploadModal, CoachRecDrafts } from "@/components/CoachRecorder/CoachRecUpload";
+import { 两行, 项目小标题 } from "@/components/project/menu-labels";
 import { CoachReply } from "@/packs/coach/ui/projects/id/CoachReplyNod";
 import { CoachRecLeftover } from "@/packs/coach/ui/projects/id/CoachRecLeftover";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";

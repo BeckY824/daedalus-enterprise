@@ -15,7 +15,7 @@ import { 可标已开票键, 权限组织 } from "@/lib/biz-core/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/biz-core/permissions";
 import { 合同卡数据of } from "@/lib/project/contract-card-db";
-import { 建合同Action } from "@/app/(app)/projects/[id]/contract-actions";
+import { 建合同Action } from "@/actions/contract-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 财务: 人, 市管: 人;

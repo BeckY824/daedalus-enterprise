@@ -28,7 +28,7 @@ import { 线下拉选项, 建议业务线, 所在地提示, type 项目线 } fro
 import { useLineLock } from "@/components/use-line-lock";
 import { 再邀默认角色 } from "@/lib/project-core/team-ui";
 import { 不填项, 去不填, 未选占位 } from "@/lib/biz-core/dict-kinds";
-import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 申请入项目组, 批项目入组申请, 撤回项目入组申请 } from "../actions";
+import { 加项目组员, 换项目组员角色, 移出项目组员, 申请入项目组, 批项目入组申请, 撤回项目入组申请 } from "@/actions/project-member-actions"; import { 编辑项目 } from "@/actions/project-edit-actions";
 import SaveButton from "@/components/SaveButton";
 import { 改过的键, 没带底, 页面现值, type 看到值 } from "@/lib/project-core/edit-seen";
 import type { 撞了 } from "@/lib/project/edit-seen-db";

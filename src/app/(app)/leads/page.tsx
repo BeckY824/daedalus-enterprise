@@ -1,11 +1,11 @@
 import { 号码脱敏器按客户 } from "@/lib/biz-core/phone-mask";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { 线索关键词条件 } from "@/lib/search-keyword";
+import { 线索关键词条件 } from "@/lib/biz-core/search-keyword";
 import { getBusiness } from "@/lib/business";
 import LeadsView from "./LeadsView";
 import type { Prisma } from "@/generated/prisma";
-import { 负责人候选 } from "@/lib/owners";
+import { 负责人候选 } from "@/lib/biz-core/owner-candidates";
 import { 规则开着 } from "@/lib/biz-core/rules";
 import { 读组织, 权限组织 } from "@/lib/biz-core/org";
 import { 能新建, 能管公海 } from "@/lib/biz-core/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
@@ -13,10 +13,11 @@ import { 能分配 } from "@/lib/biz-core/lead-assign";
 import { 有规矩 } from "@/lib/house-rules";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import { 读项目列表, 数待分配 } from "@/lib/project/list";
+import { 先收超时的 } from "@/lib/project-core/timeout-sweep-port";
 import { 待分配筛 } from "@/lib/biz-core/await-assign-core";
 import { 看板分列 } from "@/lib/project/board";
 import ProjectsView from "../projects/ProjectsView";
-import { 改项目下一步时间 } from "../projects/actions";
+import { 改项目下一步时间 } from "@/actions/project-actions";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 自动分配能用 } from "@/lib/biz-core/auto-assign-on";
 import { 每人限额能用 } from "@/lib/biz-core/paid-assign";
@@ -36,7 +37,7 @@ async function LeadsPage({
     老的 Lead 表在企业版不再列；新建走项目向导，落在潜客培育。
   */
   if (await 企业版只用项目()) {
-    const d = await 读项目列表(me, sp, "线索");
+    const d = await 读项目列表(me, sp, 先收超时的, "线索");
     // 分配照老线索页的口径（下面那段），只是分的是线索阶段的项目
     const 线索分配开着 = await 规则开着("线索分配");
     const 能自动分配 = 线索分配开着 && 能分配(await 读组织(), me);

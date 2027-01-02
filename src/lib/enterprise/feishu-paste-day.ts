@@ -2,7 +2,7 @@
  * T-1458：飞书里直接发 / 转发的聊天常只有钟点、没写日期，「下周三」要按收到那天算：补上换算表和那天的分隔行。
  * 只补给模型看的话，原话不动。聊天里写了任何日期（含微信的「昨天 21:30」「星期五 10:05」）一律不补。
  */
-import { 像粘贴的聊天 } from "@/lib/agent/direct-write";
+import { 像粘贴的聊天 } from "@/lib/paste-key";
 import { 时刻转北京墙钟 } from "@/lib/project-core/time-fields";
 import { 计划换算说明, 聊天日们 } from "./feishu-summary-date";
 

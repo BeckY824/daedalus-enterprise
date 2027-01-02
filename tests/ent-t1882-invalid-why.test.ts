@@ -17,10 +17,10 @@ import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 查号码 } from "@/app/(app)/customers/number-actions";
-import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
+import { 查号码 } from "@/actions/number-actions";
+import { 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { 查重提示 } from "@/lib/biz-core/contact-format";
+import { 查重提示 } from "@/lib/contact-format";
 
 let 管: string, 销: string, 另: string, 客户id: string;
 const 当 = (id: string, name: string, role: string) => { mocks.user = { ...mocks.user, id, name, role }; };

@@ -18,12 +18,12 @@ const 桩: Plugin = { name: "ui22", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){(window.__pushed??=[]).push(u)},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,...p}){return <a {...p}/>}");
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
-  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
+  stub(/\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
+  stub(/\/CustomerPick$/, "export default function C(){return null}");
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
   stub(/projects\/NewProjectFlow$/, "export default function F(){return null}");
   // "use server" 文件：每个 export 换成假的（同设置页用例的做法）
@@ -73,7 +73,7 @@ async function 开(包: string, width: number, 参: Record<string, unknown> = {}
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ui22.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://ui22.test/x"); await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ content: readFileSync(path.resolve("src/app/(app)/customers/[id]/detail-1210.css"), "utf8") }); // 页面里由 customers/[id]/page.tsx 引，这里照加
+  await page.addStyleTag({ content: readFileSync(path.resolve("src/components/customer/detail-1210.css"), "utf8") }); // 页面里由 customers/[id]/page.tsx 引，这里照加
   if (前置) await page.evaluate(前置);
   await page.addScriptTag({ content: 包 });
   await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), 参);

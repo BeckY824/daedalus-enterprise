@@ -37,7 +37,7 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 回避豁免 } from "@/lib/biz-core/pool-owner";
 import { 只读客户 } from "@/lib/team-scope";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 客户关键词条件, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
+import { 客户关键词条件, 客户号码条件, 号码藏着 } from "@/lib/biz-core/search-keyword";
 import { 找人详 } from "@/lib/agent/find-name";
 
 const 销 = "s3_sales"; // sales + coach
@@ -189,7 +189,7 @@ describe("P-教练-02：数据层别人客户下不能新建（6 种事项，含
 
 describe("线索并入同事的客户：看得到也并不过去，事务前就给能看懂的话", () => {
   it("销售 + 教练看得到同事的客户，并入被拒、线索不动；并入自己的客户不受影响", async () => {
-    const { mergeLeadInto } = await import("@/app/(app)/leads/actions");
+    const { mergeLeadInto } = await import("@/actions/lead-actions");
     业务.项目模式 = false; // 项目模式开着时老并入口整个挡，这里测的是关着时的预判
     登录.user = { id: 销, name: 销, email: `${销}@x.com`, role: "SALES", title: "", avatar: null };
     const 线 = (name: string, phone: string) => raw.lead.create({ data: { name, phone, ownerId: 销 } });

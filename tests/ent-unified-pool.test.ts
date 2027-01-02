@@ -9,6 +9,7 @@
  *   - 无效：老板、主管能标；标了领不了、分不了；只有老板能恢复；都留审计
  *   - 筛排：属性 → 关键词 → 快捷 → 排序；按钮上的数不受快捷本身影响
  */
+import { 拆退回原因 } from "@/lib/biz-core/release-reason";
 import { 客户显名 } from "@/lib/biz-core/customer-title";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -26,15 +27,16 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibilit
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
-import { 放回公海, 领取公海项目 } from "@/lib/project/db";
-import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
-import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
+import { 放进公海, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
+import { 标无效客户, 恢复有效客户 } from "@/actions/pool-mark-actions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 北京时刻 } from "./helpers/beijing-date";
 import { 补内贸线 } from "./helpers/seed-line";
 import {
   客户公海属性, 规整公海属性, 公海属性们, 客户入池类, 项目入池类, 入池原因文字, 归到快捷, 筛排, 多次退回起, 规整排序,
-  客户定状态, 进程格, 拆退回原因, 归池, 进程显示项目, 项目行属性, 没项目进程, 并客户池, 要选退回原因提示, 快捷们, type 公海行,
+  客户定状态, 进程格, 归池, 进程显示项目, 项目行属性, 没项目进程, 并客户池, 要选退回原因提示, 快捷们, type 公海行,
 } from "@/lib/enterprise/unified-pool";
 
 // ---------- 纯规矩 ----------

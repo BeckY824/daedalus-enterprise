@@ -5,7 +5,7 @@
  * 从起点节点起，分配方式记「指定分配」、计入负责人本月已分，带「老客户重复咨询」标记（Project.source = 重复咨询来源），
  * 市场分给销售进线索验证；这次的沟通记在新线索上、记录人是市场成员。
  *
- * 这里放判定（出口C可用）和事务里那几步要的小件；动作本身在 customers/repeat-inquiry-actions.ts（建档向导、首页查重框、首页 AI 新线索卡共用）。
+ * 这里放判定（出口C可用）和事务里那几步要的小件；动作本身在 actions/repeat-inquiry-actions.ts（建档向导、首页查重框、首页 AI 新线索卡共用）。
  *
  * 谁能用、什么时候出按钮（第一步，客户 11-22 方案第 5 节）：
  *   - 发起人是市场成员（是市场成员of：渠道运营 / 市场管理、不兼销售、没设只看某人；同查重领取）
@@ -29,7 +29,7 @@ import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 重复线索名们 } from "@/lib/biz-core/cust-status-auto-db";
 import { 有规矩 } from "@/lib/house-rules";

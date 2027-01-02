@@ -21,7 +21,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 客户编号文字, 客户编号显示, 看成客户编号, 取客户编号, 带客户编号, 取号SQL } from "@/lib/customer-no";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 } from "@/lib/enterprise-import/apply";
@@ -183,9 +183,9 @@ describe("建客户的入口都过 带客户编号（按源码钉）", () => {
     const 处 = 全部.flatMap(({ f, s }) => [...s.matchAll(/\.customer\.create\(/g)].map((m) => ({ f, 后: s.slice(m.index, m.index + 120) })));
     for (const x of 处) expect({ f: x.f, 过: /^\.customer\.create\(\s*\{\s*data:\s*await 带客户编号\(/.test(x.后) }).toEqual({ f: x.f, 过: true });
     expect(处.map((x) => x.f).sort()).toEqual([
-      "src/app/(app)/customers/actions.ts",
+      "src/actions/customer-actions.ts",
+      "src/actions/lead-actions.ts",
       "src/app/(app)/customers/import-actions.ts",
-      "src/app/(app)/leads/actions.ts",
       "src/lib/enterprise-import/apply.ts",
       "src/lib/enterprise-import/revert.ts",
       "src/lib/flows/lead-to-project.ts",

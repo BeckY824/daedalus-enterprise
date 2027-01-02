@@ -11,7 +11,7 @@ import { 缺有效沟通还差 } from "@/lib/biz-core/stage-gates";
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 改节点, 改项目, 记项目沟通, 终止进程, 异常类别字典, 只有负责人改进程 } from "@/lib/project/db";
+import { 改节点, 终止进程, 异常类别字典, 只有负责人改进程 } from "@/lib/project/db"; import { 改项目 } from "@/lib/flows/edit-project"; import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 默认组织规则, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 是占位值, 还差, type 必填数据 } from "@/lib/biz-core/required";
 import { 终止结局, 下一步, 是往前推 } from "@/lib/project-core/nodes";

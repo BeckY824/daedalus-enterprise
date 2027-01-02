@@ -2,17 +2,17 @@ import { 能力 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 自动掉公海, 客户总数 } from "@/lib/enterprise/pool-db";
-import { 公海超时收回 } from "@/lib/project/db";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
-import { 唯一负责人 } from "@/lib/owners";
+import { 唯一负责人 } from "@/lib/enterprise/owners";
 import { dayjs } from "@/lib/utils";
 import { getBusiness } from "@/lib/business";
 import { statusLabel, 外贸订单 } from "@/lib/business-config";
-import { loadWatchlistPage } from "@/lib/sentinel-data";
+import { loadWatchlistPage } from "@/lib/biz-core/sentinel-data";
 import { 取新线索卡数据 } from "@/lib/flows/new-lead-card-data";
-import HomeChat, { type Suggestion } from "./HomeChat";
+import HomeChat from "./HomeChat"; import type { Suggestion } from "@/lib/agent/suggestion";
 import StartCard from "./StartCard";
-import { 读对话 } from "./threads";
+import { 读对话 } from "@/actions/chat-threads";
 import { 最近客户 } from "@/actions/global-search";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";
@@ -25,13 +25,13 @@ import { 待回复客户of } from "@/lib/enterprise/reply-notice";
 import { 我的轮到 } from "@/lib/enterprise/assign-eta";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 我的接收状态 } from "@/lib/enterprise/receive-calendar";
-import { 不能当负责人 } from "@/lib/owners";
+import { 不能当负责人 } from "@/lib/enterprise/owners";
 import { 企业版只用项目 } from "@/lib/biz-core/project-only";
 import NoAiHome from "./NoAiHome";
 import VerifyInbox from "../projects/VerifyInbox";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 数新线索, 数待分配 } from "@/lib/project/list";
-import { 数首页卡 } from "@/lib/project/home-cards-db";
+import { 数首页卡 } from "@/lib/enterprise/home-cards-db";
 import { 我的跟进点阵 } from "./dots-actions";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的 } from "@/lib/project/lead-verify-proxy-list";
@@ -151,7 +151,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
       **一条业务数据都没有**的时候，第一次打开的人最需要的是一个起点——所以空库时不论配没配 AI，
       首页都是那张「开始」卡。配了 AI 的那条路在 HomeChat 里做同样的判断。
     */
-    // 看得到的客户数（= prisma.customer.count()）：限定了的人拆两路数，不带「OR 在公海」整表扫（第三轮 11-14，lib/scope-sql.ts）
+    // 看得到的客户数（= prisma.customer.count()）：限定了的人拆两路数，不带「OR 在公海」整表扫（第三轮 11-14，lib/biz-core/scope-sql.ts）
     const 学员数 = await 客户总数();
     if (学员数 === 0 && (await 数线索(只用项目)) === 0) {
       // StartCard 自带那句「欢迎使用 <产品名>」，这里不再叠一个页头

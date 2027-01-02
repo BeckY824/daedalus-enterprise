@@ -30,7 +30,7 @@ import { 合同卡数据of, 合同格被占话 } from "@/lib/project/contract-ca
 import { 合同排序, 合同金额字, 合计分行, 刚有人改过话, 合同格有合同话, 结算已确认提示, 生效份数 } from "@/lib/project/contract-card";
 import { 合同格没写话 } from "@/lib/enterprise-import/contract-cell-skip";
 import { 跳过合同格 } from "@/lib/enterprise-import/contract-cell-skip";
-import { 改项目 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project";
 import { 校验规格 } from "@/lib/agent/query";
 import { 合同金额说明, 合同金额筛选说明 } from "@/lib/agent/query-contract-note";
 
@@ -142,7 +142,7 @@ describe("三、并发与作废", () => {
     expect(JSON.parse(日志!.detail ?? "{}").原因).toBe("签错了");
   });
   it("作废动作：原因没写 = 拦在服务端（静态）", () => {
-    const 文 = fs.readFileSync(path.join(ROOT, "src/app/(app)/projects/[id]/contract-actions.ts"), "utf8");
+    const 文 = fs.readFileSync(path.join(ROOT, "src/actions/contract-actions.ts"), "utf8");
     expect(文.indexOf("作废原因必填话")).toBeGreaterThan(-1);
     expect(文.indexOf("作废原因必填话")).toBeLessThan(文.indexOf("作废合同(me"));
   });
@@ -239,7 +239,7 @@ describe("六、首页 AI 按合同金额筛选 / 排序", () => {
 describe("七、界面静态约束（方案 C、手机宽）", () => {
   const 读 = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
   it("合同卡：不用原生 title、不写行内样式；手机宽点击区 ≥44（--hit-touch）；样式只在 page.tsx 引入", () => {
-    const 卡 = 读("src/app/(app)/projects/[id]/ProjectContractsCard.tsx");
+    const 卡 = 读("src/components/project/ProjectContractsCard.tsx");
     expect(卡).not.toMatch(/\btitle=\{?["'`]/);
     expect(卡).not.toMatch(/style=\{\{/);
     expect(卡).not.toMatch(/import\s+["'][^"']+\.css["']/);

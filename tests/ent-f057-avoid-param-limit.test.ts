@@ -15,6 +15,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
 import { 汇总的项目, 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 卡点看板, 交接卡点 } from "@/lib/biz-core/blocker";
@@ -97,7 +98,7 @@ describe.each([5, 150, 1500])("F-057 回避 %i 个公海项目", (N) => {
 
   it("项目列表（公海）：不报错，回避的都不在，例外和别人放的在，总数和页数对（每页 10 条翻页对）", async () => {
     const 期望 = [放走又被放回的, ...丙放的, X丙].sort();
-    const 读 = (u: 人, page?: string, pageSize?: string) => 以谁的身份(u.id, async () => 读项目列表(u as never, { pool: "1", ...(page ? { page } : {}), ...(pageSize ? { pageSize } : {}) }));
+    const 读 = (u: 人, page?: string, pageSize?: string) => 以谁的身份(u.id, async () => 读项目列表(u as never, { pool: "1", ...(page ? { page } : {}), ...(pageSize ? { pageSize } : {}) }, 公海超时收回));
     const r = await 读(乙, "1", "100");
     expect(r.总数).toBe(期望.length);
     expect(r.行.map((x) => x.id).sort()).toEqual(期望);

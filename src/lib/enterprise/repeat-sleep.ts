@@ -1,5 +1,5 @@
 /**
- * 重复咨询遇沉睡客户自动分配（E-706：第 1 阶段同号再次录入，覆盖所有人工录入入口；第 2 阶段出口 C，见 customers/repeat-inquiry-actions.ts）。
+ * 重复咨询遇沉睡客户自动分配（E-706：第 1 阶段同号再次录入，覆盖所有人工录入入口；第 2 阶段出口 C，见 actions/repeat-inquiry-actions.ts）。
  *
  * 客户原话：重复咨询撞到「首次沉睡提醒已触发」的客户，不再并到现负责人名下，改按自动分配换一位销售。
  * 客户还没回口径，下面的默认口径都集中在 重复咨询沉睡口径 / 是已触发 / 录入人不触发 里，改口径只改这几处。
@@ -26,7 +26,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";
+import { 重复咨询转出 } from "@/lib/biz-core/assign-enroll";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/biz-core/org";
 import { notify } from "./notify";

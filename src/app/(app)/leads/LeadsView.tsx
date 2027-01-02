@@ -21,15 +21,15 @@ import { RowLink, PageHead, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
 import { LEAD_STATUSES, LEAD_STATUS_COLOR } from "@/lib/constants";
 import { 成员选项, 独自一人, 可选成员, smartTime, 有跨年 } from "@/lib/utils";
-import { saveLead, deleteLeads, convertLead, mergeLeadInto, type 线索撞号 } from "./actions";
+import { saveLead, deleteLeads, convertLead, mergeLeadInto, type 线索撞号 } from "@/actions/lead-actions";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { useBusiness } from "@/lib/business-client";
 import { useUrlFilters } from "@/lib/url-filters";
 import { 聚焦首项 } from "@/lib/modal-focus";
-import { useFormGuard } from "@/lib/form-guard";
+import { useFormGuard } from "@/components/form-guard";
 import { 转化会带上 } from "@/lib/lead-convert";
-import { 自动分配线索, type 自动分配结果 } from "./assign-actions";
-import { AssignLeadModal, AssignedOutButton, useBatchAutoAssign } from "./AssignLead";
+import { 自动分配线索, type 自动分配结果 } from "@/actions/lead-assign-actions";
+import { AssignLeadModal, AssignedOutButton, useBatchAutoAssign } from "@/components/leads/AssignLead";
 import ConvertProjectModal from "./ConvertProjectModal"; import { 是缺手机号 } from "@/lib/biz-core/wa-need-phone-text";
 import { useNewProjectFlow } from "../projects/NewProjectFlow";
 import type { 向导跟进 } from "@/lib/project/wizard";
@@ -148,7 +148,7 @@ function LeadsView({
 
   // 保存中不再收第二下：网慢、连着团队时连点几下会建出几条一样的（10-07 Sam 实测建出三条重复商机）
   const [存着, set存着] = useState(false);
-  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）
+  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，components/form-guard.tsx）
   const 守 = useFormGuard({ open, form, 草稿键: editing ? `编辑线索:${editing.id}` : "新建线索", 编辑: !!editing, 关: () => setOpen(false), 忙: 存着, afterOpenChange: 聚焦首项 });
   async function onOk() {
     if (存着) return;

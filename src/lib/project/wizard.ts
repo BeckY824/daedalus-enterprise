@@ -4,7 +4,7 @@
  * 先把交上来的规整好、该拦的先拦，再给 saveCustomer 一个「接着建」，在建客户的同一个事务里写下去。
  * 中途哪一步失败整笔回滚：客户、联系人、项目、跟进一行不留（tests/project-wizard.test.ts）。
  */
-import { 清微信 } from "@/lib/biz-core/contact-format";
+import { 清微信 } from "@/lib/contact-format";
 import { 全称或显名, 显名列 } from "@/lib/biz-core/customer-title";
 import type { Prisma } from "@/generated/prisma";
 import { hasVisibleText } from "../form-validation";

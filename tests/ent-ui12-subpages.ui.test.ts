@@ -84,13 +84,13 @@ const plugin: Plugin = { name: "ui12", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
+  stub(/member-admin-actions$/, "export const deactivateUser=async()=>({ok:true});");
   const 记 = `const 记=(名)=>async(...x)=>{return{ok:true,message:'好了'}};`;
   stub(/^\.\/actions$/, `${记}export const 交接分线=async()=>({ok:true}),交接客户=记('a'),交接项目=记('b'),交接全部=记('c'),交接平均=记('d'),交接人工指定=记('e');`);
   stub(/handover-actions$/, `${记}export const 确认交接=记('a'),撤回交接=记('b'),拒收交接=记('c'),改接手人=记('d');`);
-  stub(/(^|\/)merge-actions$/, 补全动作桩("src/app/(app)/customers/merge-actions.ts", "export const 搜合并候选=async()=>[];"));
+  stub(/(^|\/)merge-actions$/, 补全动作桩("src/actions/merge-actions.ts", "export const 搜合并候选=async()=>[];"));
   stub(/(^|\/)dupe-actions$/, 补全动作桩("src/app/(app)/customers/dupe-actions.ts", "export const 标为不是同一个人=async()=>({ok:true,对们:[]});"));
-  stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 领取=async()=>({ok:true,updated:1,unchanged:0,没权限:0});"));
+  stub(/pool-claim-actions$|dedupe-claim-actions$|(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 领取=async()=>({ok:true,updated:1,unchanged:0,没权限:0});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 const 打包 = async (contents: string) => (await build({

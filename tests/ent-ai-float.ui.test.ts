@@ -37,7 +37,7 @@ const 插件: Plugin = { name: "ent-ai-float", setup(b) {
   b.onLoad({ filter: /.*/, namespace: "empty-child" }, () => ({ contents: "export default function Empty(){return null} export function AiMeterBar(){return null}" }));
   b.onResolve({ filter: /dashboard\/HomeChat$/ }, (a) => ({ path: a.path, namespace: "homechat" }));
   b.onLoad({ filter: /.*/, namespace: "homechat" }, () => ({ resolveDir: process.cwd(), loader: "jsx", contents: `
-    import React from 'react';import {useThread,addTurn} from '@/lib/home-thread';import {runJob} from '@/lib/ai-jobs';
+    import React from 'react';import {useThread,addTurn} from '@/lib/agent/home-thread';import {runJob} from '@/lib/ai-jobs';
     import AiQuickAsks from '@/components/AiQuickAsks';
     export default function HomeChat({scope,空屏快捷}){
       const t=useThread(scope);
@@ -63,7 +63,7 @@ beforeAll(async () => {
   const r = await build({ bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent", plugins: [插件], stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App, Button} from 'antd';
     import MotionTheme from '@/components/MotionTheme';
-    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import Shell from '@/components/AppShell';
+    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import '@/app/(app)/PageParts';import Shell from '@/components/AppShell';
     import {登记详情名} from '@/lib/page-rows';import {登记智能总结} from '@/lib/ai-float';
     window.__route='';
     const 长='华东超长名字展览展示器材制造与进出口贸易集团股份有限公司上海分公司第二事业部';

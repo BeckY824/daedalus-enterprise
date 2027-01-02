@@ -20,7 +20,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, setSetting, 没有才存设置原文 } from "@/lib/settings";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 读组织 } from "@/lib/biz-core/org";
 import { 是系统管理员of, type 组织 } from "@/lib/project-core/org-core";

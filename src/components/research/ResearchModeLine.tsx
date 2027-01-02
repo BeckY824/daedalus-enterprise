@@ -5,7 +5,7 @@
  * 用完了 / 这台机器背调不了就说清楚（发送键同时是灰的，见 HomeChat 的 背调能发）。
  * 背调次数和问答的 AI 次数分开记，这一行只说背调的。
  */
-import type { 背调价目 } from "@/lib/research/actions";
+import type { 背调价目 } from "@/actions/research-actions";
 
 export default function ResearchModeLine({ 价 }: { 价: Awaited<ReturnType<typeof 背调价目>> | null }) {
   if (!价) return <span className="cli-quota">背调 · 正在查还剩几次</span>;

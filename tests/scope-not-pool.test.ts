@@ -35,10 +35,10 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 等日志齐 } from "./query-log";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 看得到的客户数, 看得到的跟进数, 看得到的下拉值, 看得到的非公海数 } from "@/lib/scope-sql";
+import { 看得到的客户数, 看得到的跟进数, 看得到的下拉值, 看得到的非公海数 } from "@/lib/biz-core/scope-sql";
 import { 测试里开公海分组缓存 } from "@/lib/pool-count-cache";
 import { 限在非公海, 看全部 } from "@/lib/team-scope";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 
 const 系管 = "n_sys", 总管 = "n_dir", 线总 = "n_line", 只读 = "n_ro", 线读 = "n_rol", 经理 = "n_mgr", 小王 = "n_wang", 小张 = "n_zhang", 小赵 = "n_zhao";
 const 外人 = "n_other", 渠运 = "n_chan", 项运 = "n_pops", 市管 = "n_mkt", 市员 = "n_mkt1", 组员 = "n_pm", 回避人 = "n_back", 多回避 = "n_backmany";

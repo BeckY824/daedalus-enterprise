@@ -21,7 +21,7 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 放回公海 } from "@/lib/project/db";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 联系方式空话 } from "@/lib/enterprise/return-contact-check";
 

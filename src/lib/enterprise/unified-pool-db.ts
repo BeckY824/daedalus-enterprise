@@ -19,7 +19,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避, 项目读条件 } from "@/lib/team-scope";
 import { 岗位账号公海页 } from "@/lib/project-core/finance-board/post-scope";
 import { 只警告一次 } from "./pool-warn-once";
-import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
+import { 包含模式, 客户名索引式 } from "@/lib/biz-core/search-keyword";
 import { type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 公海评级开着, 看不到评级的公海客户 } from "@/lib/biz-core/pool-rating-db";
 import { 有联系方式们 } from "@/lib/biz-core/contact-has";
@@ -29,9 +29,9 @@ import { 公海段, 记公海标 } from "@/lib/pool-timing";
 import { 公海数依赖, 现数分组, 现数分组带隐, type 分组行 } from "./pool-kw-count";
 
 import { 库里有历史隐藏标记 } from "@/lib/biz-core/history-hide";
-import { 按主键取没删的 } from "@/lib/biz-core/soft-delete-core";
+import { 按主键取没删的 } from "@/lib/soft-delete-core";
 import { 公海客户放回人们 } from "@/lib/biz-core/owner-log-db";
-import { 公海超时收回 } from "@/lib/project/db"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 露客户 } from "@/lib/project-core/db";
+import { 先收超时的 } from "@/lib/project-core/timeout-sweep-port"; import { 看得到的客户 } from "@/lib/biz-core/visible-customers"; import { 露客户 } from "@/lib/project-core/db";
 import { 字典of, 本套位置 } from "@/lib/project-core/nodes";
 import { 阶段与进程, 阶段们, 归阶段的结局, 企业版字典 } from "@/lib/project-core/stage-dict";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
@@ -297,7 +297,7 @@ async function 放回留痕们(ids: readonly string[]): Promise<放回留痕[]> 
 async function 读公海骨架(me: { id: string; name: string; role?: string }, 全取: 全取) {
   await Promise.all([
     公海段("回收掉公海", () => 自动掉公海(me).catch((e) => console.error("[自动掉公海] 扫的时候出错，这次先不掉", e))),
-    公海段("回收超时", () => 公海超时收回(me).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e))),
+    公海段("回收超时", () => 先收超时的(me).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e))),
   ]);
   const [查到客户, 池们, 项目们, 规则] = await Promise.all([
     // 带限定的客户端：公海里的客户人人看得到（限定层说了算，这里不另写）

@@ -10,7 +10,7 @@
  * tx 要能看到回收站里的行（调用方包在 看已删 里，或联系人本来就在用）
  */
 import type { Prisma } from "@/generated/prisma";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 
 type Tx = Prisma.TransactionClient;
 

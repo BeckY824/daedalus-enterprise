@@ -3,8 +3,8 @@ import { afterEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ queries: [] as string[], business: {} as Record<string, unknown> }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "qa", name: "QA", role: "ADMIN" }) }));
 vi.mock("@/lib/prisma", () => { const prisma = { customer: { count: async () => {state.queries.push("customer");return 1} }, opportunity: { count: async () => {state.queries.push("opportunity");return 1} } }; return { prisma, defaultClient: prisma }; });
-// 左栏两个角标走 lib/scope-sql.ts（带范围时裸 SQL 数，10-28 企业版 P1）
-vi.mock("@/lib/scope-sql", () => ({ 看得到的客户数: async () => {state.queries.push("customer");return 1} }));
+// 左栏两个角标走 lib/biz-core/scope-sql.ts（带范围时裸 SQL 数，10-28 企业版 P1）
+vi.mock("@/lib/biz-core/scope-sql", () => ({ 看得到的客户数: async () => {state.queries.push("customer");return 1} }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/research/ent-switch", () => ({ 客户背调开着: async () => false }));
 vi.mock("@/lib/enterprise/favorites", () => ({ 读项目收藏: async () => {state.queries.push("project-favorites");return []} }));
@@ -13,7 +13,7 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => state.business }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, listModelOptions: async () => [] }));
 vi.mock("@/lib/ai-meter", () => ({ 读AI计次: async () => ({}), 不计次: {} }));
 // 只换这一个，其余用真的：查重 SQL 从这里取函数，整份换空壳会在引入时就报错（第 9 趟全套红过）
-vi.mock("@/lib/phone-dedupe", async (原) => ({ ...(await 原<object>()), 记下分机留存起: async () => {} }));
+vi.mock("@/lib/biz-core/phone-dedupe", async (原) => ({ ...(await 原<object>()), 记下分机留存起: async () => {} }));
 // 左栏「开票」入口按 能用开票列表 算（E-593），要读组织名单；这条测试只管计数，桩掉它
 vi.mock("@/lib/project/invoice-list", () => ({ 能用开票列表: async () => false }));
 // 企业版首页背调入口要读组织权限（layout 11-12 起），这条只数左栏的查询，不管它

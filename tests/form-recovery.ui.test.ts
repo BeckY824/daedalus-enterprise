@@ -9,18 +9,17 @@ declare global { interface Window { __refFail?: number; __kind: string; __calls:
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "form-actions", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}}),usePathname=()=>\"/\",useSearchParams=()=>new URLSearchParams();");
   // 联系人表单撞回收站摆「从回收站捞回」（审核 11-18 新建入口 P2-6）：RescueKey 引的服务端动作
   stub(/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
-  stub(/(^\.\/|customers\/)number-actions$/, "export const 从回收站捞回=async()=>({ok:false,error:'桩'});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
+  stub(/(^|\/)number-actions$/, "export const 从回收站捞回=async()=>({ok:false,error:'桩'});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
-  stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
-  stub(/^@\/app\/\(app\)\/customers\/\[id\]\/pick$/, "const rows=[{id:'original',name:'原客户',附注:null},{id:'new',name:'新客户',附注:null}];export const 搜客户=async()=>rows,取客户选项=async id=>rows.find(r=>r.id===id)??null;");
+  stub(/\/CustomerPick$/, "export default function C(){return null}");
+  stub(/^@\/actions\/customer-pick$/, "const rows=[{id:'original',name:'原客户',附注:null},{id:'new',name:'新客户',附注:null}];export const 搜客户=async()=>rows,取客户近况=async()=>null,取客户选项=async id=>rows.find(r=>r.id===id)??null;");
   stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true}),改挂靠说明=挂到客户,解除挂靠=挂到客户,换主客户=挂到客户,设为主号=挂到客户;");
   stub(/^@\/components\/DataList$/, "export default function C(){return null}");
-  stub(/^\.\.\/channels\/actions$/, "export const saveChannel=async()=>({ok:true});");
-  stub(/^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `
+  stub(/member-admin-actions$|customer-actions$|customer-detail-actions$|customer-check-actions$|^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `
     const save=async x=>{window.__calls.push(x);if(window.__fail)throw Error('network');return {ok:true,id:'saved'}};
     export const savePlan=save,deletePlan=save,saveTask=save,saveContact=save,saveUnassignedContact=save,联系人号码先查=async()=>({ok:true,撞了:[]}),saveChannel=save,setChannelBalanceLine=save,改我的资料=save,submitPayment=save;
     export const saveCustomer=save,checkDuplicate=async()=>null,推荐人候选=async()=>{if(window.__refFail){window.__refFail--;throw Error('network')}return [{id:'self',name:'我自己'},{id:'other',name:'推荐人甲'}]};
@@ -39,8 +38,8 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {BusinessProvider} from '@/lib/business-client';import {BUSINESS_PRESETS} from '@/lib/business-config';
-    import Plan from '@/app/(app)/customers/[id]/PlanForm';
-    import Task from '@/app/(app)/customers/[id]/TaskForm';
+    import Plan from '@/components/customer/PlanForm';
+    import Task from '@/components/customer/TaskForm';
     import Contact from '@/app/(app)/customers/[id]/ContactForm';
     import Inline from '@/app/(app)/customers/[id]/InlineField';
     import Customer from '@/app/(app)/customers/CustomerForm';

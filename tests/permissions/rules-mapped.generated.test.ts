@@ -1,5 +1,5 @@
 // 自动生成：node scripts/rule-test-gen.mjs（别手改）。规则映射契约：映射期望 = expected.json 的格子（后者由 matrix.test.ts 对现行代码逐格）。
-// 映射指纹 81772e2f750c1fb6
+// 映射指纹 69d0e92353431435
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -19,7 +19,7 @@ const 映射: Record<string, 行> = {
   },
   "P-合并-01": {
     "入口": [
-      "动作 app/(app)/settings/org-actions.ts#设可标已开票"
+      "动作 actions/finance-people-actions.ts#设可标已开票"
     ],
     "期望": {
       "老板": "放行"
@@ -27,7 +27,7 @@ const 映射: Record<string, 行> = {
   },
   "P-挂靠-04": {
     "入口": [
-      "动作 app/(app)/leads/assign-actions.ts#设扫库检测"
+      "动作 actions/lead-assign-actions.ts#设扫库检测"
     ],
     "期望": {
       "销售": "403",
@@ -38,7 +38,7 @@ const 映射: Record<string, 行> = {
   },
   "P-转-50": {
     "入口": [
-      "动作 app/(app)/leads/assign-actions.ts#设不设配额"
+      "动作 actions/lead-assign-actions.ts#设不设配额"
     ],
     "期望": {
       "销售": "403",

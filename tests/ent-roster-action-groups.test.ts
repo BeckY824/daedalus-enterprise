@@ -13,7 +13,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
-import { 归组 } from "@/lib/roster-groups";
+import { 归组 } from "@/lib/biz-core/roster-groups";
 import { 每组上限 } from "@/app/(app)/@pane/roster-group";
 
 beforeEach(async () => {

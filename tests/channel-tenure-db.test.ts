@@ -11,7 +11,7 @@ import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { saveChannel } from "@/packs/channels/ui/actions";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣 } from "@/lib/biz-core/offboard-db";
 import { 离职转给接手人 } from "@/lib/enterprise/offboard-move";
 import { 停用记离职 } from "@/lib/enterprise/tenure-db";
 import { 读历任 } from "@/packs/channels/lib/tenure-db";

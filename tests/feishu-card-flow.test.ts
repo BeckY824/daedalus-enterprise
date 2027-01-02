@@ -31,7 +31,7 @@ import { 暂存附件们, 读暂存清单, 暂存保留毫秒, 挂附件们 } fr
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import type { ApplyResult } from "@/actions/ai-apply";
 import type { SessionUser } from "@/lib/auth";
 
 const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-cardflow-"));

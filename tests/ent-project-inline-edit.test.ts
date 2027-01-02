@@ -21,7 +21,9 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 编辑项目, 记项目沟通Action, 改项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目沟通 } from "@/actions/project-actions";
+import { 编辑项目 } from "@/actions/project-edit-actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 版本冲突 } from "@/lib/edit-version";

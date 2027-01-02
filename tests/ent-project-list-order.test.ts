@@ -13,6 +13,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表, 测试用设客户名单一次取全线 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 
 const 总 = 45;
 // 固定时钟（过去的时间戳，只用于排先后）：库里默认填的建立时间走真实时钟、一定比它晚，「新建的在最前」才成立
@@ -22,7 +23,7 @@ vi.setSystemTime(现在);
 let 改钟 = 现在;
 const 客: string[] = [];
 type 参 = Parameters<typeof 读项目列表>;
-const 读 = (sp: 参[1], 只看?: "线索", 看板?: 参[3]) => 以谁的身份(mocks.user.id, () => 读项目列表(mocks.user, sp, 只看, 看板));
+const 读 = (sp: 参[1], 只看?: "线索", 看板?: 参[4]) => 以谁的身份(mocks.user.id, () => 读项目列表(mocks.user, sp, 公海超时收回, 只看, 看板));
 const 名们 = async (sp: Record<string, string> = {}, 只看?: "线索") => (await 读({ pageSize: "100", ...sp }, 只看)).行.map((r) => r.name);
 /** 记沟通 / 改下一步 / 改进程落到项目行上的改动：updatedAt 跟着变 */
 const 改 = (name: string, data: object = { nextStepText: "回电" }) => prisma.project.updateMany({ where: { name }, data: { ...data, updatedAt: new Date((改钟 += 1000)) } });

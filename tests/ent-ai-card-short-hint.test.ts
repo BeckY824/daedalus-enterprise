@@ -41,7 +41,7 @@ describe("短沟通 / 卡点没发那句交到卡上", () => {
   const 读 = (p: string) => readFileSync(p, "utf8");
 
   it("记沟通卡：apply.ts 把 短话 作为 提示 交回（推话不重复，另走 推进）", () => {
-    const s = 读("src/app/(app)/dashboard/apply.ts");
+    const s = 读("src/actions/ai-apply.ts");
     expect(s).toMatch(/\.\.\.\(短话 \? \{ 短话 \} : \{\}\)/);
     expect(s).toMatch(/\.\.\.\(done\.短话 \? \{ 提示: done\.短话 \} : \{\}\)/);
   });

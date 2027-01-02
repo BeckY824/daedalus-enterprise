@@ -10,6 +10,7 @@
  * - 占位负责人（待分配）、公海里、已删、负责人停用的不发
  * 规矩在 src/packs/finance/lib/commission-baseprice-resend.ts 的 补发补底价提醒（有单测）。正式库先备份、先报再写。
  */
+import "../src/flows-boot/ai-call-hooks"; // 调模型底层的登记（T-1798）
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/switch";
 import { 补底价键 } from "@/packs/finance/lib/commission-db";

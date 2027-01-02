@@ -1,7 +1,7 @@
 /** 算提成的底价低于参考底价：告诉财务，不拦（T-1434）。事务提交后调，从不抛。两个价都不写进通知；不看「已附同意」（那是给成交价用的） */
 import { 改通知们 } from "@/lib/pack-write/notice";
 import { 读项目 } from "@/lib/pack-read";
-import { AsyncLocalStorage } from "node:async_hooks";
+import { 全进程上下文 } from "@/lib/process-als";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/biz-core/org";
@@ -14,7 +14,7 @@ import { 单笔, 折算, 汇率表 } from "@/packs/finance/lib/board/price-db";
 
 const prisma = 包库("财务");
 
-const 静默 = new AsyncLocalStorage<true>();
+const 静默 = 全进程上下文<true>("静默@base-price-tell");
 /** 导入、批量补底价走这里：里面的写照做，不发这条提醒（免得一次刷一屏） */
 export const 不提醒底价 = <T>(做: () => Promise<T>): Promise<T> => 静默.run(true, 做);
 

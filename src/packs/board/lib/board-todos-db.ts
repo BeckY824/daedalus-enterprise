@@ -2,7 +2,7 @@ import { 读项目 } from "@/lib/pack-read";
 import { 包库, 整库不限范围 } from "@/lib/pack-db";
 import { 限定的我 } from "@/lib/team-scope";
 import { 缓存着 } from "@/lib/home-cache";
-import { 未完成轻列表, 取详情 } from "@/lib/plans-page";
+import { 未完成轻列表, 取详情 } from "@/lib/biz-core/plans-page";
 import { 回访计划去项目 } from "@/lib/biz-core/after-sale-plan-link";
 import { 看得到的客户 } from "@/lib/biz-core/visible-customers";
 import { 市场进不了详情的 } from "@/lib/biz-core/market-detail-db";

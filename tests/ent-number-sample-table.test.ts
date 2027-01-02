@@ -6,10 +6,11 @@
  * 号码全是编造的
  */
 import { describe, expect, it } from "vitest";
-import { 验号码, 验客户电话, 像微信号提示, 像座机提示, 像香港号提示, 像港澳号提示, 科学计数提示, 电话格式话 } from "@/lib/biz-core/contact-format";
+import { 验号码, 验客户电话, 像微信号提示, 像座机提示, 像香港号提示, 像港澳号提示, 科学计数提示, 电话格式话 } from "@/lib/contact-format";
 import { 验一行号码, 通号键, 号键变体, 联系人号查重键, type 号码种类 } from "@/lib/biz-core/customer-v2";
 import { 查电话 } from "@/lib/phone";
-import { 清洗, 归档号键 } from "@/lib/enterprise-import/clean";
+import { 清洗 } from "@/lib/enterprise-import/clean";
+import { 归档号键 } from "@/lib/biz-core/name-key";
 import type { 原始记录, 映射 } from "@/lib/enterprise-import/types";
 import { 名片转表单, 空名片表单 } from "@/lib/card-scan/form";
 import { 名片成新线索卡 } from "@/lib/card-scan/lead-card";

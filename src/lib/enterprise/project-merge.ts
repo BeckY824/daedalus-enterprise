@@ -23,7 +23,7 @@ import { 类叫 } from "./project-merge-words";
 import { 挪表, 已解决 } from "./project-merge-tables";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 字段权限of } from "@/lib/biz-core/field-perm";
 import { 权限组织, type 组织 } from "@/lib/biz-core/org";

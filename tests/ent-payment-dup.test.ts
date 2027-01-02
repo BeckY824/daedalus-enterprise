@@ -14,7 +14,7 @@ import { 记回款 } from "@/packs/finance/lib/payment-db";
 import { 看不见的同款话 } from "@/packs/finance/lib/payment-dup";
 import { 记回款 as 记回款动作 } from "@/packs/finance/ui/projects/payment-actions";
 import { 做项目卡 } from "@/lib/agent/apply-project";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { getBusiness } from "@/lib/business";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 问同款回款再记 } from "@/components/pay-dup-confirm";

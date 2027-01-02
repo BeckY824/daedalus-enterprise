@@ -18,7 +18,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 市场成员key } from "@/lib/biz-core/market";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 页面可自动分配 } from "@/lib/enterprise/cust-auto-assign";
 import { 系统建项目分配方式, 建给自己的分配方式 } from "@/lib/biz-core/self-assign-mode";
 

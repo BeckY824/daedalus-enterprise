@@ -1,6 +1,6 @@
 import { 动作出错话 } from "@/lib/stale-deploy";
 import type { 位置 } from "@/lib/project-core/nodes";
-import { 看板推进预检 } from "../actions";
+import { 看板推进预检 } from "@/actions/project-actions";
 
 /**
  * 弹「回不了上一阶段」/「交付结清」确认框之前先问一次服务端（T-0755；看板拖动早就是先预检再确认）：

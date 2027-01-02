@@ -8,7 +8,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 合计文字 } from "@/lib/currency";
 import { 算回款 } from "@/lib/project/payment-sum";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 回款汇率开着 } from "@/lib/project-core/payment-fx-switch";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 原到账编号 } from "@/packs/finance/lib/board/money";

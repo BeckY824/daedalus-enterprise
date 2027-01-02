@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "pool-route-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/blocker-actions$/, `const f=${空跑};export const 存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f,卡点登记料Action=f;`);
-  stub(/\/projects\/actions$|\/ent-dict-actions$|\/nurture-hide-actions$|\/commission-actions$/, `const f=${空跑};export const 读挪动清单=async()=>({ok:false}),确认挪动潜客培育=async()=>({ok:false}),加组员角色=f,改组员角色=f,加项目异常类别=f,改项目异常类别=f,改组织规则=f,预览超时回收=async()=>({ok:true,项目:[]}),改提成比例=f,改按人提成比例=f,加企业选项=f,改企业选项=f,存分配谁能用=f;export const 补填项目底价=async()=>({ok:true});`);
+  stub(/project-rule-actions$|\/ent-dict-actions$|\/nurture-hide-actions$|\/commission-actions$/, `const f=${空跑};export const 读挪动清单=async()=>({ok:false}),确认挪动潜客培育=async()=>({ok:false}),加组员角色=f,改组员角色=f,加项目异常类别=f,改项目异常类别=f,改组织规则=f,预览超时回收=async()=>({ok:true,项目:[]}),改提成比例=f,改按人提成比例=f,加企业选项=f,改企业选项=f,存分配谁能用=f;export const 补填项目底价=async()=>({ok:true});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -39,10 +39,10 @@ beforeAll(async () => {
     stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){(window.__去=window.__去||[]).push(u)},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
     stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
     // 领取记下传了什么（客户池并成一行勾选那条看）
-    stub(/customers\/pool-actions$/, `const f=${好};export const 领取=async(...a)=>{(window.__调=window.__调||[]).push(a);return {ok:true,updated:0,项目:{领到:[],没领到:[]}}},分配公海=f,撤销公海=f;`);
-    stub(/\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `export const 领取项目=${好};`));
+    stub(/pool-claim-actions$|customers\/pool-actions$/, `const f=${好};export const 领取=async(...a)=>{(window.__调=window.__调||[]).push(a);return {ok:true,updated:0,项目:{领到:[],没领到:[]}}},分配公海=f,撤销公海=f;`);
+    stub(/project-member-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$/, 补全动作桩("src/actions/project-actions.ts", `export const 领取项目=${好};`));
     stub(/(^|\/)demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-    stub(/^\.\/actions$/, `const f=${好};export const 标无效客户=f,恢复有效客户=f,分配公海项目=f,撤销公海项目=f;`);
+    stub(/board-fill-action$|\/project-actions$|^\.\/actions$|\/pool-mark-actions$/, `const f=${好};export const 标无效客户=f,恢复有效客户=f,分配公海项目=f,撤销公海项目=f;`);
     b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
   } };
   公海bundle = (await build({ stdin: { contents: `

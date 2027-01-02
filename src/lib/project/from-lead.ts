@@ -24,7 +24,7 @@ import { 项目名上限, type 规整好的沟通 } from "@/lib/project-core/wiz
 import { 新项目默认值 } from "@/lib/project-core/proj-fields";
 import { 项目变了 } from "@/lib/biz-core/assign-write";
 import { 清历史隐藏标记 } from "@/lib/biz-core/history-hide";
-import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
+import { 记重复标记 } from "@/lib/biz-core/follow-dup-enroll";
 
 export async function 线索建项目(
   tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "entProjectNote" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "entNoReach" | "attachment">,

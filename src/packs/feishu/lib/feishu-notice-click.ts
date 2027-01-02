@@ -6,6 +6,7 @@
  * - 动作走网页同一份：completePlan / savePlan（代某人跑 + 以谁的身份），权限、版本闸、操作日志都用它们自己的，日志摘要标「来自飞书卡片」
  * - 重复点、网页先改过：已完成就不再写；计划日已不是提醒里那天就不动；顺延带版本，两端同时点只成一次
  */
+import { 页面动作 } from "@/lib/biz-core/page-acts";
 import { 查一条通知 } from "@/lib/pack-write/notice";
 import { 读人员 } from "@/lib/pack-read";
 import { 是岗位账号 } from "@/lib/biz-core/post-account";
@@ -78,7 +79,7 @@ async function 办(我: SessionUser, 键: { 计划id: string; 日: string }, act
   const 看 = await 看现状(我, 键, act);
   if ("话" in 看) return 看.话;
   const p = 看.计划;
-  const { completePlan, savePlan } = await import("@/app/(app)/customers/[id]/actions");
+  const savePlan = 页面动作("savePlan"), completePlan = 页面动作("completePlan");
   if (act === "done" || act === "undo") {
     const r = await completePlan(p.id, act === "done");
     return r.ok ? 吐("success", act === "done" ? "已完成" : "已撤销，改回未完成") : 吐("warning", r.error);

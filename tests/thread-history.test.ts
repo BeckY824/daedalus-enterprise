@@ -4,16 +4,16 @@
  * 这段原来是 dashboard/HomeChat.tsx 里的一个私有函数、没有用例——因为只有首页
  * 要用它，而首页的会话由服务端读好当 prop 传进来。0.39.2 起面板头上那枚「历史」
  * 也要走同一段（面板是点开才去要数据的，没有那个 prop），于是它挪进了
- * lib/thread-history.ts。两处必须摊成**完全一样**的形状：turn 的 id 决定
+ * lib/agent/thread-history.ts。两处必须摊成**完全一样**的形状：turn 的 id 决定
  * ai-jobs 的 key（`home:<id>`），差一点就会翻一次历史多出一份任务、
  * 或者答案挂不到那一轮上（屏上表现是「问题在、回答空着」）。
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import { businessValueOf } from "@/lib/business-clock";
-import { 历史成屏, 载入历史, type 历史消息 } from "@/lib/thread-history";
-import { 读屏, 当前对话, 清空所有屏, addTurn } from "@/lib/home-thread";
+import { 历史成屏, 载入历史, type 历史消息 } from "@/lib/agent/thread-history";
+import { 读屏, 当前对话, 清空所有屏, addTurn } from "@/lib/agent/home-thread";
 import { getJob, clearJob } from "@/lib/ai-jobs";
-import type { StreamJob } from "@/lib/ai-stream";
+import type { StreamJob } from "@/lib/agent/ai-stream";
 import { 带过确认卡 } from "@/lib/ai-steps";
 
 /** 库里的一条消息。只写这几个用例关心的字段，其余给默认 */

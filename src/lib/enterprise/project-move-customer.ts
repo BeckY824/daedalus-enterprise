@@ -17,7 +17,7 @@
  */
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, type 组织 } from "@/lib/biz-core/org";
 import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "@/lib/biz-core/permissions";

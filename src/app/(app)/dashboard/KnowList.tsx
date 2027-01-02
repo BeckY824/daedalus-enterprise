@@ -9,7 +9,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { 记未读 } from "@/lib/notice-store";
 import { 数据失效事件 } from "@/lib/page-fresh";
 import { 不算提交 } from "@/lib/stale-submit";
-import { 去放弃参数 } from "@/lib/enterprise/lead-giveup-core";
+import { 去放弃参数 } from "@/lib/biz-core/giveup-link";
 import { 读知晓, 标已读 } from "@/actions/notice-actions";
 
 const 几点 = (t: string) => {

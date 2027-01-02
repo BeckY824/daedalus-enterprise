@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { 撤销时限毫秒 } from "@/lib/biz-core/owner-log-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海, 项目在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海, 项目在公海 } from "@/lib/pool-cond";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { notify } from "./notify";
 import { 通知里的客户名, 通知里的项目名 } from "@/lib/biz-core/notice-mask";

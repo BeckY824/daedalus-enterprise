@@ -13,7 +13,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: { entMember: { findUnique: async ({ where }: { where: { userId: string } }) => (where.userId === "u-norole" ? null : { bizRole: "sales, sales_mgr" }) } },
 }));
 
-import { 认浏览器, 脱敏报错, 规整上报, 指纹, 首行上限 } from "@/lib/telemetry/fields";
+import { 认浏览器, 脱敏报错, 规整上报, 指纹, 首行上限 } from "@/lib/telemetry-fields";
 import { 写一条, 清旧文件, 遥测开着, 遥测目录, 重置写状态, 单文件上限字节 } from "@/lib/telemetry/store";
 import { 盯慢请求, 慢阈值, 服务端出错行, 限流器, 慢请求跳过, 归路由 } from "@/lib/telemetry/server";
 import { 认身份, 人员短号, 取会话票, 清角色缓存 } from "@/lib/telemetry/who";
@@ -349,7 +349,7 @@ describe("浏览器那头：攒着、去重、每页上限", () => {
     Object.defineProperty(globalThis, "navigator", { value: { sendBeacon: (_u: string, b: string) => (发了.push(b), true) }, configurable: true });
     g.location = { pathname: "/channels" };
     try {
-      const m = await import("@/lib/telemetry/report-client");
+      const m = await import("@/lib/report-client");
       m.重置上报();
       m.报错("boundary", Object.assign(new Error("boom"), { digest: "123" }));
       expect(发了).toHaveLength(0);

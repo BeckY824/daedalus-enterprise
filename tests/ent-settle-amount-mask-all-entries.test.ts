@@ -18,6 +18,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 取渠道底 } from "@/packs/channels/lib/channel-stats-db";
@@ -104,7 +105,7 @@ type 入口 = { 名: string; 取: (u: 人) => Promise<string>; 对照有钱?: (�
 const 入口们: 入口[] = [
   {
     名: "项目列表（行 + 看板合计）",
-    取: async (u) => 串(await 以(u, () => 读项目列表(u, {}, undefined, { 每列: true, 要列表页: true }))),
+    取: async (u) => 串(await 以(u, () => 读项目列表(u, {}, 公海超时收回, undefined, { 每列: true, 要列表页: true }))),
     对照有钱: (开) => (开 ? /424242/ : /222222/),
   },
   {

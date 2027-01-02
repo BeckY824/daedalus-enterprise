@@ -22,7 +22,7 @@ import { 客户显名, 显名列 } from "@/lib/biz-core/customer-title";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 看全部 } from "@/lib/team-scope";
-import { 客户名或整号, 公海名字例外 } from "@/lib/search-keyword";
+import { 客户名或整号, 公海名字例外 } from "@/lib/biz-core/search-keyword";
 import { 并入id们, 排除id们 } from "@/lib/pool-name-exception";
 import { 已开票撤回天数 } from "@/lib/project-core/invoiced-words";
 import { 可开票币种, 可开票金额 } from "@/lib/project-core/invoice-amount";

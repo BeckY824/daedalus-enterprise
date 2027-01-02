@@ -19,13 +19,13 @@ import { 发起划转 } from "@/lib/enterprise/legacy-transfer";
 import { 批准划转申请 } from "@/app/(app)/projects/legacy-actions";
 
 import { 发起跨负责人并 } from "@/lib/enterprise/project-merge-request";
-import { 处理跨并 } from "@/app/(app)/customers/merge-actions";
+import { 处理跨并 } from "@/actions/merge-actions";
 import { 提交删除申请 } from "@/lib/flows/delete-request";
 import { 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
-import { 同意删除 } from "@/app/(app)/delete-requests/actions";
+import { 同意删除 } from "@/actions/delete-request-actions";
 import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接 } from "@/actions/handover-actions";
 
 type 人 = typeof 罐.user;
 let 总管: 人, 上级: 人, 乙: 人, 丙: 人;

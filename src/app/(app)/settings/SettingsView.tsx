@@ -37,7 +37,7 @@ import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import ScenePackTab from "./ScenePackTab";
 import LeadAssignCard from "./LeadAssignCard";
-import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
+import type { 分配情况, 回收上限块, 回收暂停成员 } from "@/actions/lead-assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope-data";
 import { 落点, 组们, 段新位置, 实段 } from "@/lib/enterprise/settings-groups";
 import { 跳到项事件 } from "@/lib/enterprise/settings-jump"; import { 不守了, 人动事件, 守保存位置 } from "@/lib/settings-save-scroll";

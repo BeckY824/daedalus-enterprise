@@ -13,7 +13,7 @@ import { 能记售后回访 } from "@/lib/biz-core/follow-needs-project";
 import { 是交付 } from "@/lib/project-core/stage-dict";
 import { 权限组织 } from "@/lib/biz-core/org";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 
 export const 有项目话 = "有项目";
 /** 看不到的项目给页面的固定代号（不给真实编号）；存回来当「不动」 */

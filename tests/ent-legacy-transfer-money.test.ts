@@ -11,8 +11,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 罐.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
-vi.mock("@/lib/biz-core/view-as", async (原) => {
-  const m = await 原<typeof import("@/lib/biz-core/view-as")>();
+vi.mock("@/lib/view-as-core", async (原) => {
+  const m = await 原<typeof import("@/lib/view-as-core")>();
   return { ...m, 视图写拦: async (动作?: string) => { if (罐.视图) throw new m.视图只读错误(); return m.视图写拦(动作); } };
 });
 
@@ -33,7 +33,7 @@ import { 改按人提成比例 } from "@/packs/finance/ui/projects/commission-ac
 import { 是导入项目, 导入项目ids } from "@/lib/project-core/imported-db";
 import { 未填签约日期条件 } from "@/lib/project-core/sign-date";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
-import { 数没填签约两类 } from "@/lib/project/home-cards-db";
+import { 数没填签约两类 } from "@/lib/enterprise/home-cards-db";
 import { runQuery } from "@/lib/agent/report-run";
 import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 一段合计, 留痕转化数 } from "@/lib/review/metrics";

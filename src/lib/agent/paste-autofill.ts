@@ -20,8 +20,8 @@
  */
 import { prisma } from "../prisma";
 import { 读能力开关 } from "../capability-store";
-import { 能力, 新功能开着 } from "../capability";
-import { 能力表 } from "../capability-data";
+import { 新功能开着 } from "../capability";
+import { 自动填入开着, 自动推进开着 } from "@/lib/biz-core/autofill-switch";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
 import { 直写功能键, 写前确认键 } from "./direct-write";
 import { 取画像建议, 原话在 } from "../project/profile-suggest";
@@ -33,9 +33,6 @@ import { 读放权档, 推进问 } from "../project/ai-level";
 export const 自动填入键 = "home-paste-autofill";
 export const 自动推进键 = "home-paste-autoadvance";
 
-/** 没设算开，显式 false 才关（与第一步「默认关」相反）；付费项，有授权文件但没含 = 关（T-0814） */
-export const 自动填入开着 = () => 能力(能力表.自动填入);
-export const 自动推进开着 = () => 能力(能力表.自动推进);
 
 type 我 = { id: string; name: string; role: string };
 

@@ -10,7 +10,8 @@ import type { 卡况 } from "@/components/ProposalCard";
 import { 记下建议结果, 记下回执 } from "@/lib/ai-jobs";
 import type { 恢复回执 } from "@/lib/project/profile-receipts";
 import { dayjs } from "@/lib/utils";
-import type { 已填回执 } from "@/lib/project/follow-autofill";
+import type { 已填回执 } from "@/lib/agent/follow-autofill";
+import { 画像退回事件名, type 画像退回事件 } from "@/components/profile-undo-event";
 import ProfileFilledReceipt from "@/components/ProfileFilledReceipt";
 
 const ProposalCard = dynamic(() => import("@/components/ProposalCard").catch(() => ({ default: () => null })), { ssr: false });
@@ -108,6 +109,7 @@ export default function ProfileSuggestHost() {
           if (r?.卡) 要聚焦.current = true;
           if (r?.卡) set卡们((cur) => [...cur.filter((c) => c.followUpId !== r.卡!.followUpId), r.卡!]);
           if (!r?.已填?.画像项.length) return;
+          if (r.已填.撤销?.kind === "project_profile" && 退掉.has(`${r.已填.撤销.号}|${d.projectId}`)) return; // 回执还在路上，那条沟通已经撤了、画像也退了（T-1884）
           const 填 = { ...r.已填, followUpId: d.followUpId };
           set填们((cur) => [...cur.filter((x) => x.followUpId !== 填.followUpId), 填]);
           // 页面取新数；router.refresh 不清客户端状态，正在写的草稿还在
@@ -115,10 +117,14 @@ export default function ProfileSuggestHost() {
         })
         .catch(() => {});
     };
+    const 退掉 = new Set<string>();
+    const 记退 = (e: Event) => { const x = (e as CustomEvent<画像退回事件>).detail; if (x.全退) 退掉.add(`${x.号}|${x.projectId}`); };
+    window.addEventListener(画像退回事件名, 记退);
     window.addEventListener(事件名, 收);
     const 计时 = 计时们.current;
     return () => {
       控制.abort();
+      window.removeEventListener(画像退回事件名, 记退);
       window.removeEventListener(事件名, 收);
       计时.forEach((t) => clearTimeout(t));
       计时.clear();
@@ -147,7 +153,7 @@ export default function ProfileSuggestHost() {
     const 项目 = 当前项目;
     if (!项目 || `${路径 ?? ""}|${项目}` !== 初始页.current) return;
     let 作废 = false;
-    void import("@/app/(app)/projects/actions")
+    void import("@/actions/project-profile-actions")
       .then((m) => m.取恢复回执Action(项目))
       .then((们: 恢复回执[]) => {
         if (作废 || !Array.isArray(们) || !们.length) return;
@@ -243,7 +249,7 @@ export default function ProfileSuggestHost() {
             proposal={c}
             {...(恢复记号[c.id] ? { 记号: 恢复记号[c.id] } : {})}
             报={报}
-            忽略时={() => { void import("@/app/(app)/projects/actions").then((m) => m.忽略画像建议Action(c.projectId ?? c.targetId, c.followUpId)); }}
+            忽略时={() => { void import("@/actions/project-profile-actions").then((m) => m.忽略画像建议Action(c.projectId ?? c.targetId, c.followUpId)); }}
           />
         </div>
       ))}

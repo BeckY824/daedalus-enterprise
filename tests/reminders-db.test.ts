@@ -37,7 +37,7 @@ describe("真库：计划改删、跟进提醒顺带建的待办", () => {
   };
 
   it("savePlan 改时间：定时里换成新时刻；deletePlan 之后定时里没了、数也少了", async () => {
-    const { savePlan, deletePlan } = await import("@/app/(app)/customers/[id]/actions");
+    const { savePlan, deletePlan } = await import("@/actions/customer-detail-actions");
     const t = 一小时后();
     const r = await savePlan({ customerId, subject: "回电话", plannedAt: t.toISOString(), method: "电话" });
     if (!r.ok) throw new Error(r.error);
@@ -52,7 +52,7 @@ describe("真库：计划改删、跟进提醒顺带建的待办", () => {
   });
 
   it("新建「跟进提醒」带时间：顺带的待办到点会叫", async () => {
-    const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp } = await import("@/actions/customer-detail-actions");
     const t = 一小时后();
     await saveFollowUp({ customerId, type: "REMIND", title: "回电话", content: "回电话", status: "待处理", occurredAt: new Date().toISOString(), dueAt: t.toISOString() });
     expect((await 摘要(t)).定时.map((x) => [x.标题, x.at])).toEqual([["回电话", t.toISOString()]]);
@@ -66,7 +66,7 @@ describe("真库：计划改删、跟进提醒顺带建的待办", () => {
     人改的是「跟进提醒」那一格，不知道背后还有一条待办。
   */
   it("【B-5 真坏】改了跟进提醒的时间：应当按新时间叫，旧时间不叫", async () => {
-    const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp } = await import("@/actions/customer-detail-actions");
     const t = 一小时后();
     const r = await saveFollowUp({ customerId, type: "REMIND", title: "回电话", content: "回电话", status: "待处理", occurredAt: new Date().toISOString(), dueAt: t.toISOString() });
     const t2 = new Date(t.getTime() + 2 * 3_600_000);
@@ -75,7 +75,7 @@ describe("真库：计划改删、跟进提醒顺带建的待办", () => {
   });
 
   it("【B-5 真坏】跟进提醒标成「已完成」：顺带的待办不该再叫", async () => {
-    const { saveFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp } = await import("@/actions/customer-detail-actions");
     const t = 一小时后();
     const r = await saveFollowUp({ customerId, type: "REMIND", title: "回电话", content: "回电话", status: "待处理", occurredAt: new Date().toISOString(), dueAt: t.toISOString() });
     await saveFollowUp({ id: r.ok ? r.id : "", customerId, type: "REMIND", title: "回电话", content: "回电话", status: "已完成", occurredAt: new Date().toISOString(), dueAt: t.toISOString() });
@@ -83,7 +83,7 @@ describe("真库：计划改删、跟进提醒顺带建的待办", () => {
   });
 
   it("【B-5 真坏】删了那条跟进提醒：顺带的待办不该再叫", async () => {
-    const { saveFollowUp, deleteFollowUp } = await import("@/app/(app)/customers/[id]/actions");
+    const { saveFollowUp, deleteFollowUp } = await import("@/actions/customer-detail-actions");
     const t = 一小时后();
     const r = await saveFollowUp({ customerId, type: "REMIND", title: "回电话", content: "回电话", status: "待处理", occurredAt: new Date().toISOString(), dueAt: t.toISOString() });
     await deleteFollowUp(r.ok ? r.id : "", customerId);

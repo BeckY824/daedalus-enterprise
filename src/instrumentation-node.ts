@@ -13,6 +13,18 @@
 export async function register() {
   // antd 样式外链落盘（11-15，lib/antd-css-disk.ts）：哪个版本都装，重启 / 部署后旧页面引用的样式照样取得到
   (await import("./lib/antd-css-disk")).装样式落盘();
+  // X³ 写库用的页面动作「加载即登记」给 lib/agent/page-acts（T-1798）：不看企业版开关；本身不加载页面代码，用到时才引
+  try {
+    await import("@/actions/page-acts-enroll");
+  } catch (e) {
+    console.error("[X³ 页面动作] 启动时没接上", e);
+  }
+  // 调模型底层的切换视图拦截、余额提醒「加载即登记」给 lib/ai-call-hooks（T-1798）：不看企业版开关；没接上时对话请求一律不发
+  try {
+    await import("./flows-boot/ai-call-hooks");
+  } catch (e) {
+    console.error("[AI 调用口] 启动时没接上", e);
+  }
   // 慢请求日志（CRM_REQ_LOG=1 才开，见 lib/request-log.ts）：不看企业版开关，开着就记
   if (process.env.CRM_REQ_LOG === "1") await (await import("./lib/request-log")).开请求日志();
   // 事件循环堵塞记录（T-0747，lib/loop-delay.ts）：每个进程都开；慢查询、慢事务那两种行在 lib/prisma 建客户端时挂（lib/slow-log.ts）
@@ -40,10 +52,59 @@ export async function register() {
   } catch {
     // import 或载入失败都不挡启动
   }
+  // 手填原因的归类器：加载即注册给 biz-core/reason-enroll.ts 的 请归原因。失败不挡启动（没登记上的由每分钟那一遍补）
+  try {
+    await import("./lib/enterprise/reason-class-run");
+  } catch (e) {
+    console.error("[原因归类] 启动时没登记上归类器，先靠每分钟那一遍补", e);
+  }
+  // 通知链接「加载即登记」（T-1798）：项目模块经 biz-core 的登记口调它；失败不挡启动，用到时打日志
+  try {
+    await import("./lib/enterprise/notice-open");
+  } catch (e) {
+    console.error("[通知链接] 启动时没接上", e);
+  }
+  // 重复沟通「加载即登记」（T-1798）：项目模块经 biz-core 的登记口调它；失败不挡启动，用到时打日志
+  try {
+    await import("./lib/enterprise/meaningless-dup");
+  } catch (e) {
+    console.error("[重复沟通] 启动时没接上", e);
+  }
+  // 沟通附件读法「加载即登记」（T-1909）：历史待补、放回小标经 biz-core 的登记口读附件；失败不挡启动，用到时打日志、按没附件判
+  try {
+    await import("./lib/enterprise/tri-state-attach");
+  } catch (e) {
+    console.error("[沟通附件] 启动时没接上", e);
+  }
+  // 渠道筛选选项「加载即登记」（T-1798）：项目列表经 biz-core 的登记口调它；失败不挡启动，下拉先空着
+  try {
+    await import("./lib/enterprise/channel-options");
+  } catch (e) {
+    console.error("[渠道筛选] 启动时没接上", e);
+  }
+  // 认附件父记录「加载即登记」（T-1798）：lib 和功能包经 biz-core 的登记口调它；失败不挡启动，没接上时一律不给看
+  try {
+    await import("./app/api/attachments/access");
+  } catch (e) {
+    console.error("[附件权限] 启动时没接上", e);
+  }
+  // 超时回收「加载即登记」给 timeout-sweep-port（统一公海页和 X³ 经它先收再列，T-1798）；失败不挡启动，用到时打日志
+  try {
+    await import("./lib/flows/timeout-reclaim");
+  } catch (e) {
+    console.error("[超时回收] 启动时没接上", e);
+  }
+  // 系统分配动作「加载即登记」（T-1798）：夜扫和每分钟那一遍经 biz-core/assign-enroll.ts 调，要在起钟之前；失败不挡启动，用到时抛错
+  try {
+    await import("@/actions/lead-assign-actions");
+    await import("./app/(app)/customers/pool-actions");
+  } catch (e) {
+    console.error("[分配动作] 启动时没接上", e);
+  }
   // 待认领两个沟通起点 + 导入回填两个起点（共四个键）存在 Setting（12-05 起不写死在代码里）：待认领条件 是同步取用的 where，每个进程启动先把设置读进来（读设置时会顺手换上，见 lib/settings.ts）
   // 读失败再重试一次（只一次、不循环），仍失败才记日志：读不到期间待认领项目不算待认领、计入持有 / 在跟，可能有人超持有上限、卡着项目计入回复超时起算
   const 预读起点 = async () => {
-    const { 待认领起点们key } = await import("@/lib/project-core/pending-claim-start");
+    const { 待认领起点们key } = await import("@/lib/pending-claim-start");
     await (await import("./lib/settings")).设置原值们(待认领起点们key);
   };
   try {

@@ -32,14 +32,14 @@ import { 导入批次们 } from "@/packs/board/ui/overview/import-batches";
 import {
   仅记录用来源, 仅记录用的, 是仅记录用, 不进统计, 不算补建, 来源字, 历史分析来源, 是补建, 是仅记录用补建,
 } from "@/lib/project-core/system-created";
-import { 记项目沟通, 客户项目按必填推进 } from "@/lib/project/db"; import { 持有数, 超上限 } from "@/lib/biz-core/holding-cap";
+import { 客户项目按必填推进 } from "@/lib/project/db"; import { 记项目沟通 } from "@/lib/flows/project-follow"; import { 持有数, 超上限 } from "@/lib/biz-core/holding-cap";
 import { 算一个持有 } from "@/lib/project-core/db";
 import { 首页卡条件 } from "@/lib/project-core/home-cards";
 import { 渠道项目条件 } from "@/packs/channels/lib/channel-stats-db";
 import { 超时回收日, 记沟通要下一步时间 } from "@/lib/project-core/timeout";
 import { 默认组织规则, 规整组织规则, 合上改动, type 组织规则 } from "@/lib/project-core/org-rules";
 import { 企业版字典 } from "@/lib/project-core/nodes";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { 组织规则改动 } from "@/lib/project/org-rules-diff";
 import { 看不到的在推数 } from "@/app/(app)/customers/[id]/project-zone";
 

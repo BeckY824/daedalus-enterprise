@@ -25,7 +25,7 @@ const 动作 = `
   export const 能并同事的=async()=>false;`;
 const plugin: Plugin = { name: "xmerge", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/(^|\/)merge-actions$/, 补全动作桩("src/app/(app)/customers/merge-actions.ts", 动作));
+  stub(/(^|\/)merge-actions$/, 补全动作桩("src/actions/merge-actions.ts", 动作));
   stub(/^next\/link$/, "export default function L({children,prefetch,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(u){window.__去=u},replace(){},prefetch(){}});export const usePathname=()=>'/customers/merge-requests';");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -33,7 +33,7 @@ const plugin: Plugin = { name: "xmerge", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import MergeHost from '@/app/(app)/customers/[id]/MergeHost';import {合并桥} from '@/components/customer/merge-bridge';
+    import MergeHost from '@/components/customer/MergeHost';import {合并桥} from '@/components/customer/merge-bridge';
     import ProjectMergeRequests from '@/app/(app)/customers/merge-requests/ProjectMergeRequests';
     import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';
     function 壳({请求}){const [r,setR]=React.useState(请求);
@@ -64,7 +64,7 @@ async function open(width: number, 渲染: "dialog" | "list" | "line", 参: obje
   await page.route("http://xm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://xm.test");
   await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") });
+  await page.addStyleTag({ path: path.resolve("src/components/customer/merge.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => Object.assign(window, x), { __候选: 候选, __预览: 预览申请, ...设 });
   await page.evaluate(([k, p]) => (window as unknown as Record<string, (x: object) => void>)[k === "dialog" ? "__render" : k === "line" ? "__renderLine" : "__renderList"](p as object), [渲染, 参] as const);

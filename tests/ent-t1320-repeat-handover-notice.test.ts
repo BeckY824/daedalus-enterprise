@@ -11,7 +11,7 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibilit
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 验号码 } from "@/lib/contact-format";
 import { 走重复咨询分支 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）

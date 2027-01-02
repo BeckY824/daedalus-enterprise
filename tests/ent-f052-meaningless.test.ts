@@ -21,8 +21,9 @@ import { 首条起键, 占位词键, 默认敷衍词, 判沟通无意义, 沟通
 import { 有效沟通标准话 } from "@/lib/enterprise/reply-overdue";
 import { 开关of } from "@/lib/enterprise/switch-table";
 import { 规整判定 } from "@/components/FollowMeaningLine";
-import { saveFollowUp, 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通Action } from "@/app/(app)/projects/actions";
+import { saveFollowUp } from "@/actions/customer-detail-actions";
+import { 沟通可选项目 } from "@/actions/follow-pick-actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 import { 沟通判定须知 } from "@/actions/follow-method-actions";
 import { 沟通项目在公海话 } from "@/lib/project-core/follow-needs-project-text";
 
@@ -83,9 +84,9 @@ describe("沟通意义提示（填写时那一行）", () => {
     expect(规整判定({ 拦: false, 占位词: ["跟进"], 敷衍词: ["好的", 3] })).toEqual({ 拦: false, 占位词: ["跟进"], 敷衍词: ["好的"] });
   });
 
-  it("超时提醒那半句：开着说太短的存不进去、占位词能存但不算，关着说字数和占位词", () => {
+  it("超时提醒那半句：开着说太短的存不进去、占位词能存但不算，关着说太短的和占位词都不算", () => {
     expect(有效沟通标准话(true)).toBe("（写清沟通内容：太短的存不进去；只写「跟进」「已联系」这类的能存但不算）");
-    expect(有效沟通标准话(false)).toBe("（写清沟通内容，中文至少 4 个字；「跟进」「已联系」这类不算）");
+    expect(有效沟通标准话(false)).toBe("（写清沟通内容，太短的不算；「跟进」「已联系」这类也不算）");
   });
 });
 

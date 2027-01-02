@@ -5,7 +5,7 @@ import { chromium, type Browser } from "playwright";
 import { expect as uiExpect } from "@playwright/test";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "customer-search-boundary", setup(b) {
-  b.onResolve({ filter: /^@\/app\/\(app\)\/customers\/\[id\]\/pick$/ }, a => ({ path: a.path, namespace: "stub" }));
+  b.onResolve({ filter: /^@\/actions\/customer-pick$/ }, a => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: `
     export async function 搜客户(word){window.__queries.push(word);if(word==='目标')return new Promise(resolve=>window.__resolveTarget=()=>resolve([{id:'target',name:'目标客户',附注:'13800000002'}]));if(word==='慢')return new Promise(resolve=>window.__resolve=()=>resolve([{id:'stale',name:'旧搜索不该回来',附注:null}]));
       if(word==='断'&&!window.__retried){window.__retried=true;throw Error('network')};return word?[{id:'fast',name:word==='断'?'重试成功':'新搜索结果',附注:'不同公司'}]:[{id:'recent',name:'最近客户',附注:null}]}

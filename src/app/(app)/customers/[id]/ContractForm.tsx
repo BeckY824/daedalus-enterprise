@@ -11,14 +11,14 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { dayjs, fmtDate } from "@/lib/utils";
 import { 金额 } from "@/lib/currency";
 import CurrencySelect from "@/components/CurrencySelect";
-import { saveContract, listContractLinks, type 签约联动, type 签约联动结果 } from "../actions";
+import { saveContract, listContractLinks, type 签约联动, type 签约联动结果 } from "@/actions/customer-actions";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸订单 } from "@/lib/business-config";
 import { StageTag } from "@/components/ui";
 import { 金额格式 } from "@/lib/money-input";
 import { 聚焦首项 } from "@/lib/modal-focus";
-import { useFormGuard } from "@/lib/form-guard";
-import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+import { useFormGuard } from "@/components/form-guard";
+import { useFormReject, type 字段对照 } from "@/components/form-reject";
 
 /** 服务端拒绝对到哪一格：只认开头几个字；对不上的（疑似重复没录、没权限）写在按钮上方 */
 const 签约字段对照: 字段对照 = [
@@ -102,7 +102,7 @@ function Inner({
   const 日期原文 = useRef<string | null>(null);
   const [日期框版本, set日期框版本] = useState(0);
   const [saving, setSaving] = useState(false);
-  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）
+  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，components/form-guard.tsx）
   const 守 = useFormGuard({
     open: true,
     form,

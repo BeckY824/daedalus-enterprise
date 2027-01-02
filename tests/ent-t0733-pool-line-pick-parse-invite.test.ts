@@ -31,20 +31,21 @@ vi.mock("@/lib/prisma", async () => {
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 搜客户, 取客户选项, 取客户近况 } from "@/app/(app)/customers/[id]/pick";
+import { 搜客户, 取客户选项, 取客户近况 } from "@/actions/customer-pick";
 import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";
 import { 最近客户 } from "@/actions/global-search";
-import { 最近背调, 企业客户背调 } from "@/lib/research/actions";
-import { 并进来的合并单, 预览合并 } from "@/app/(app)/customers/merge-actions";
+import { 最近背调, 企业客户背调 } from "@/actions/research-actions";
+import { 并进来的合并单, 预览合并 } from "@/actions/merge-actions";
 import { 问为什么 } from "@/app/(app)/customers/[id]/history-why-actions";
-import { 新项目分配数据, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { 读客户上一条 } from "@/app/(app)/projects/actions";
+import { 新项目分配数据, 建项目带走的项目 } from "@/actions/customer-project-actions";
+import { 读客户上一条 } from "@/actions/project-actions";
 import { 取抽屉计划 } from "@/app/(app)/follow-ups/plans/plans-drawer-actions";
 import { 补计划详情 } from "@/app/(app)/follow-ups/plans/plan-rows";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { 背调标题前缀 } from "@/lib/research/report";
 import { 初始状态 } from "@/lib/research/state";
-import { parseFollowUpDraft, generateBrief } from "@/app/(app)/customers/[id]/ai";
+import { parseFollowUpDraft } from "@/actions/follow-draft-actions";
+import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { draftInvite } from "@/packs/channels/ui/ai";
 
 const 老板 = "p3_boss";

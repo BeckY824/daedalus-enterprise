@@ -24,7 +24,7 @@ beforeAll(async () => {
     import {themeConfig} from '@/lib/theme';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import CustomerRoster from '@/components/CustomerRoster';import PaneToggle from '@/components/PaneToggle';import FavoriteStar from '@/components/FavoriteStar';
-    import {两行} from '@/app/(app)/projects/[id]/project-menu';
+    import {两行} from '@/components/project/menu-labels';
     const 长名=${JSON.stringify(长名)};
     const 今=new Date();const 后天=new Date(今.getTime()+2*864e5).toISOString();
     const 行=(id,name,source,x={})=>({id,name,followStatus:'待跟进',custStatus:'意向客户',lastFollowAt:今.toISOString(),ownerName:'乙',lastNote:'聊过一次',mine:true,source,nextPlanAt:null,...x});

@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "recycle-confirm", setup(b) {
   // 设置页分段后组件带进了 next/link（T-1089 / T-1090），不换掉的话脚本一加载就报 process is not defined
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={String(href)} {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(){}});");
-  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
+  stub(/board-fill-action$|\/project-actions$|project-member-actions$|project-rule-actions$|project-verify-actions$|project-create-actions$|project-profile-actions$|project-edit-actions$|project-followup-actions$/, 补全动作桩("src/actions/project-actions.ts", `
     export const 改组织规则=async(改)=>{(window.__calls??=[]).push(['改组织规则',改]);return {ok:true,收回:0}};
     export const 预览客户回收=async(改)=>{(window.__calls??=[]).push(['预览客户回收',改]);if(window.__预览==='throw')throw new Error('x');return window.__预览};`));
   stub(/customers\/tri-state-actions$/, "export const 三态存占位词=async(词们)=>({ok:true,词们});export const 三态存敷衍词=async(词们)=>({ok:true,词们});export const 三态开驻场暂缓=async()=>({ok:true});export const 三态撤驻场暂缓=async(...a)=>{(window.__calls??=[]).push(['撤驻场暂缓',a]);if(window.__等撤)await new Promise(r=>{window.__放=r});return window.__撤??{ok:true}};export const 三态续驻场暂缓=async()=>({ok:true});");

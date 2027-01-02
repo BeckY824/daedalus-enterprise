@@ -14,7 +14,7 @@ import { Button, Dropdown, Input, Select, Space, type MenuProps } from "antd";
 import { MoreOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 挂靠说明上限 } from "@/lib/biz-core/customer-v2";
-import { 搜客户, type 可挑客户 } from "./pick";
+import { 搜客户, type 可挑客户 } from "@/actions/customer-pick";
 import { 挂到客户, 改挂靠说明, 解除挂靠, 换主客户, 设为主号 } from "./contact-link-actions";
 import type { ContactRow } from "./types";
 import { 真回车 } from "@/lib/enter-key";

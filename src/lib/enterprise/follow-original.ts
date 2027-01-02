@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { 附件目录, 附件文件, 给界面 } from "@/lib/attachments";
+import { 附件目录, 附件文件, 给界面 } from "@/lib/biz-core/attachments";
 import { 纪要原文分类, type 附件 } from "@/lib/attachment-rules";
 
 const 算编号 = (followUpId: string) => crypto.createHash("sha256").update(`${纪要原文分类}:${followUpId}`).digest("hex").slice(0, 32);

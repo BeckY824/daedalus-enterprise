@@ -2,7 +2,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { build } from "esbuild";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
@@ -41,6 +42,22 @@ beforeEach(async () => {
   客 = (await prisma.customer.create({ data: { name: "编的客户", phone: "", salesOwnerId: 甲 } })).id;
 });
 afterAll(async () => { if (目录) rmSync(目录, { recursive: true, force: true }); await prisma.$disconnect(); });
+
+/** 库文件和还没并回去的日志文件的指纹 */
+const 库指纹 = () => [库, `${库}-wal`].map((f) => existsSync(f) ? createHash("sha256").update(readFileSync(f)).digest("hex") : "");
+const 备份们 = () => existsSync(path.join(目录, "bak")) ? readdirSync(path.join(目录, "bak")).sort() : [];
+/** 写一批，之后一单进出过订单、一单值变了、一单只是转手 */
+async function 写后变过() {
+  const p = await 各一单();
+  const 进出 = await 造();
+  const 改值 = await 造();
+  const r = 写(4);
+  expect(r.status, r.stdout + r.stderr).toBe(0);
+  await prisma.projectNodeLog.create({ data: { projectId: 进出, fromPhase: "商机", toPhase: "订单", toNode: "生产备货", userId: 甲, at: 北京时刻(北京日期(1)) } });
+  await prisma.project.update({ where: { id: 改值 }, data: { signOwnerId: 乙 } });
+  await prisma.project.update({ where: { id: p.名下 }, data: { ownerId: 乙 } });
+  return 号of(r.stdout);
+}
 
 /** 每种格子各一单 */
 async function 各一单() {
@@ -116,5 +133,78 @@ describe("旧订单补记签约负责人", () => {
     expect(撤(号of(r.stdout)).stdout).toContain("清空 0 单，跳过 4 单");
     expect(await 日志数()).toBe(6);
     expect(撤("sign-owner-nothing").status).toBe(1);
+  });
+  it("撤回空跑只出数：库一个字节不变、不备份、不记审计", async () => {
+    const 号 = await 写后变过();
+    const 前 = { 指纹: 库指纹(), 备份: 备份们(), 记: await 记(), 日志: await 日志数() };
+    // 不带 CONFIRM、批准人、依据也能出数
+    const r = spawnSync(process.execPath, [包, 库, "--undo", 号, "--dry", "--backup-dir", path.join(目录, "bak")], { encoding: "utf8", env: { ...process.env, CONFIRM: "" } });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain("撤回空跑：要清 2 单，跳过 2 单；其中 1 单写后转过手");
+    expect(r.stdout).toContain("空跑，什么都没写");
+    expect({ 指纹: 库指纹(), 备份: 备份们(), 记: await 记(), 日志: await 日志数() }).toEqual(前);
+    expect(跑(["--undo", "sign-owner-nothing", "--dry"]).status).toBe(1);
+  });
+  it("空跑之后真撤，清和跳过的数字相同", async () => {
+    const 号 = await 写后变过();
+    const 数 = (out: string) => [/清(?:空)? (\d+) 单/.exec(out)?.[1], /跳过 (\d+) 单/.exec(out)?.[1], /其中 (\d+) 单写后转过手/.exec(out)?.[1]];
+    const 试 = 跑(["--undo", 号, "--dry"]);
+    expect(试.status, 试.stdout + 试.stderr).toBe(0);
+    const 真 = 撤(号);
+    expect(真.status, 真.stdout + 真.stderr).toBe(0);
+    expect(数(试.stdout)).toEqual(["2", "2", "1"]);
+    expect(数(真.stdout)).toEqual(数(试.stdout));
+    // 撤完再空跑：没有可清的
+    expect(跑(["--undo", 号, "--dry"]).stdout).toContain("要清 0 单，跳过 4 单");
+  });
+  it("--dry 单用或和 --write 一起：退 2 并说清用法，什么都不写", async () => {
+    await 各一单();
+    const 前 = await 记();
+    for (const args of [["--dry"], ["--write", "--expect-rows", "2", "--dry", ...批()]]) {
+      const r = 跑(args);
+      expect(r.status, r.stdout + r.stderr).toBe(2);
+      expect(r.stderr).toContain("--dry 只配 --undo（写入的空跑是不带 --write）");
+    }
+    expect(await 记()).toEqual(前);
+    expect(await 日志数()).toBe(0);
+  });
+  it("写入之前就有进单记录的老订单，撤回照样清", async () => {
+    const p = await 造();
+    await prisma.projectNodeLog.create({ data: { projectId: p, fromPhase: "商机", toPhase: "订单", toNode: "生产备货", userId: 甲, at: 北京时刻(北京日期(-1)) } });
+    const r = 写(1);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    const u = 撤(号of(r.stdout));
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    expect(u.stdout).toContain("清空 1 单，跳过 0 单");
+    expect(await 记()).toEqual({ [p]: null });
+  });
+  it("操作日志插到一半报错：写和撤都整批回滚", async () => {
+    await 各一单();
+    // 用触发器让「再多一条」之后的插入报错：本批 2 单，第 2 条插不进
+    const 卡住 = (已有: number) => prisma.$executeRawUnsafe(`CREATE TRIGGER sign_owner_log_fail BEFORE INSERT ON AuditLog WHEN (SELECT count(*) FROM AuditLog WHERE entity = 'Project') >= ${已有 + 1} BEGIN SELECT RAISE(ABORT, 'made-up failure'); END`);
+    const 放开 = () => prisma.$executeRawUnsafe("DROP TRIGGER IF EXISTS sign_owner_log_fail");
+    try {
+      const 前 = await 记();
+      await 卡住(0);
+      const 坏写 = 写(2);
+      expect(坏写.status, 坏写.stdout + 坏写.stderr).toBe(1);
+      expect(坏写.stdout).toContain("停：整批回滚，库没动：made-up failure");
+      expect(坏写.stdout).not.toContain("写完");
+      expect(await 记()).toEqual(前);
+      expect(await 日志数()).toBe(0);
+      await 放开();
+      const r = 写(2);
+      expect(r.status, r.stdout + r.stderr).toBe(0);
+      const 写后 = await 记();
+      await 卡住(2);
+      const 坏撤 = 撤(号of(r.stdout));
+      expect(坏撤.status, 坏撤.stdout + 坏撤.stderr).toBe(1);
+      expect(坏撤.stdout).toContain("停：整批回滚，库没动：made-up failure");
+      expect(坏撤.stdout).not.toContain("撤回：清空");
+      expect(await 记()).toEqual(写后);
+      expect(await 日志数()).toBe(2);
+    } finally {
+      await 放开();
+    }
   });
 });

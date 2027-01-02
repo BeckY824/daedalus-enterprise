@@ -19,6 +19,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表, 读看板一列, 测试用设大名单线 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 看板分列, 流失细分列键 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 
@@ -65,7 +66,7 @@ describe("线索流失拆走超过 999 个", () => {
   const 名们 = (rs: { name: string }[]) => rs.map((r) => r.name);
 
   it("首屏：线索流失列只剩 3 个其他（不报 P2029），项目合并 / 重复线索列头数对", async () => {
-    const d = await 作为(() => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+    const d = await 作为(() => 读项目列表(管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
     const 列们 = 看板分列(d.行, 字典(), undefined, d.看板合计, d.每列);
     const 列 = (k: string) => 列们.find((c) => c.列 === k)!;
     expect([列(流失细分列键.项目合并).数, 列(流失细分列键.重复线索).数, 列("线索流失").数]).toEqual([并数, 重数, 3]);
@@ -114,7 +115,7 @@ describe("对照：大名单线 300（库里 notIn）和 0（全走内存）结�
     await 造数();
     const 抓 = async () => {
       const 出: unknown[] = [];
-      const d = await 作为(() => 读项目列表(管, {}, undefined, { 每列: true, 要列表页: false }));
+      const d = await 作为(() => 读项目列表(管, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
       const 列们 = 看板分列(d.行, 字典of(true), undefined, d.看板合计, d.每列);
       出.push(列们.map((c) => [c.列, c.数, c.行.map((r) => r.name)]));
       for (const 列 of ["线索流失", 流失细分列键.项目合并, 流失细分列键.重复线索]) {

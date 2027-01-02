@@ -20,13 +20,13 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveContact, deleteContact, deleteUnassignedContact, detachContact, restoreContact, undoDetachContact, saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact, deleteContact, deleteUnassignedContact, detachContact, restoreContact, undoDetachContact, saveUnassignedContact } from "@/actions/customer-detail-actions";
 import { 执行导入, type 导入方案 } from "@/app/(app)/customers/import-actions";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { getBusiness } from "@/lib/business";
 import { 清空暂存 } from "@/lib/import/staging";
-import { saveCustomer } from "@/app/(app)/customers/actions";
-import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
+import { saveCustomer } from "@/actions/customer-actions";
+import { 建档向导, 建档只建客户 } from "@/actions/project-create-actions";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";

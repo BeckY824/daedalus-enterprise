@@ -25,10 +25,10 @@ const plugin: Plugin = { name: "stale-submit", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/customers\/pool-actions$/, 动作 + "export const 领取=async()=>({ok:true,updated:1});");
+  stub(/pool-claim-actions$|customers\/pool-actions$/, 动作 + "export const 领取=async()=>({ok:true,updated:1});");
   stub(/(^|\/)proof-actions$/, `${引发}export const 列凭证Action=(...a)=>发('/list',...a),删凭证Action=async()=>({ok:true}),退回凭证Action=删凭证Action,记手续费Action=删凭证Action;`);
   stub(/notice-actions$/, 补全动作桩("src/actions/notice-actions.ts", `${引发}export const 读通知动静=()=>发('/bell'),读我的通知=()=>发('/bell'),读消息页=(...a)=>发('/bell',...a).then(()=>window.__消息数据),标已读=async()=>0,全部标已读=async()=>0,不再提醒点评进展=async()=>({ok:true}),驳回恢复申请=async()=>({ok:true});`));
-  stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
+  stub(/\/giveup-actions$/, 补全动作桩("src/actions/giveup-actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -301,14 +301,14 @@ const 真表单桩: Plugin = { name: "stale-real-forms", setup(b) { 时间线动
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
   stub(/follow-method-actions$/, 补全动作桩("src/actions/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   // 新客户那条路的动作：这里一条都不该走到，走到就记下来
-  stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return {ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return {ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
-  stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
+  stub(/board-fill-action$|\/project-actions$|project-create-actions$|project-followup-actions$|^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return {ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return {ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
+  stub(/customer-check-actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
   stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>{(window.__调||=[]).push(['查号码',t,v]);return {ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null}};export const 查客户名=async(n)=>{(window.__调||=[]).push(['查客户名',n]);return {ok:true,撞:null}};export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
-  stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
-  stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 查重领取框数据=async()=>({ok:true,新建线索项目:false,联系人们:[],渠道们:[],客户名:'测试客户乙'});export const 查重领取复制上一条=async()=>null;export const 查重领取=async(...a)=>{const r=await fetch('/act',{method:'POST',headers:{'next-action':'7f00'},body:JSON.stringify(a)});if(r.headers.get('x-nextjs-action-not-found')==='1')throw new Error('Server Action 7f00 was not found on the server. ');return {ok:true,提示:'领好了'}};"));
+  stub(/customer\/RepeatInquiryKey$/, "export default function R(){return null}");
+  stub(/pool-claim-actions$|dedupe-claim-actions$|(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 查重领取框数据=async()=>({ok:true,新建线索项目:false,联系人们:[],渠道们:[],客户名:'测试客户乙'});export const 查重领取复制上一条=async()=>null;export const 查重领取=async(...a)=>{const r=await fetch('/act',{method:'POST',headers:{'next-action':'7f00'},body:JSON.stringify(a)});if(r.headers.get('x-nextjs-action-not-found')==='1')throw new Error('Server Action 7f00 was not found on the server. ');return {ok:true,提示:'领好了'}};"));
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
-  stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async(w)=>{(window.__调||=[]).push(['搜客户',w]);return []};");
-  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async(x)=>{const r=await fetch('/act',{method:'POST',headers:{'next-action':'7f00'},body:JSON.stringify([x])});if(r.headers.get('x-nextjs-action-not-found')==='1')throw new Error('Server Action 7f00 was not found on the server. ');return {ok:true,projectId:'np1'}};export const 新项目分配数据=async()=>({分配方式们:[{i:0,名:'指定分配'},{i:1,名:'自动分配'}],默认分配方式:0,是销售:false,客户业务线:'内贸',...(window.__后售?{客户有交付结清:true}:{})});export const 建项目带走的项目=async(...a)=>{(window.__预览=window.__预览??[]).push(a);if(window.__预览失败)throw new Error('断网');return window.__带走??{项目数:0,项目:[]}};export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
+  stub(/(^|\/)customer-pick$/, "export const 搜客户=async(w)=>{(window.__调||=[]).push(['搜客户',w]);return []};");
+  stub(/customer-project-actions$|\/project-actions$/, 补全动作桩("src/actions/customer-project-actions.ts", "export const 给客户建项目=async(x)=>{const r=await fetch('/act',{method:'POST',headers:{'next-action':'7f00'},body:JSON.stringify([x])});if(r.headers.get('x-nextjs-action-not-found')==='1')throw new Error('Server Action 7f00 was not found on the server. ');return {ok:true,projectId:'np1'}};export const 新项目分配数据=async()=>({分配方式们:[{i:0,名:'指定分配'},{i:1,名:'自动分配'}],默认分配方式:0,是销售:false,客户业务线:'内贸',...(window.__后售?{客户有交付结清:true}:{})});export const 建项目带走的项目=async(...a)=>{(window.__预览=window.__预览??[]).push(a);if(window.__预览失败)throw new Error('断网');return window.__带走??{项目数:0,项目:[]}};export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/same-number-actions$/, "export const 同号协同录入=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

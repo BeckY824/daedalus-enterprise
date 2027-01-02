@@ -49,7 +49,7 @@ const 发 = async (files: unknown, 额外: Record<string, unknown> = {}, 现在 
   const 全 = await (await POST(new Request("http://x/api/ai/stream", { method: "POST", body: JSON.stringify({ mode: "agent", question: "记一下这段聊天", 发出于, files, ...额外 }) }))).text();
   const 行 = 全.split("\n").filter((l) => l.startsWith("data: ")).map((l) => JSON.parse(l.slice(6)) as { type: string; text?: string; answer?: { text: string; 直写?: string }; error?: string });
   const 末 = 行.findLast((x) => x.type === "result")!;
-  /** 页面答完当场显示的字：逐字推来的拼起来，遇 reset 清空（lib/ai-stream.ts）。每条用例都核它和存进历史的一样 */
+  /** 页面答完当场显示的字：逐字推来的拼起来，遇 reset 清空（lib/agent/ai-stream.ts）。每条用例都核它和存进历史的一样 */
   const 屏 = 行.reduce((字, x) => (x.type === "reset" ? "" : x.type === "token" ? 字 + x.text : 字), "");
   if (末.answer) expect(屏).toBe(末.answer.text);
   return { 屏, 进: 台.问过.at(-1)!, 话: 末.answer?.text, 直写: 末.answer?.直写, 末 };

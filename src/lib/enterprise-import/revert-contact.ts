@@ -7,29 +7,11 @@
  * 三样并成一条查询，各走 contactId 的索引；只有见到主表对不上的号，才再查这一批落号时补进子表的
  */
 import { Prisma } from "@/generated/prisma";
-import { 号码库类型, 跨类键, type 验好的号 } from "../enterprise/contact-dedupe";
-import { 验号码 } from "@/lib/biz-core/contact-format";
+import { 号码库类型, type 验好的号 } from "../enterprise/contact-dedupe";
 import { 号码行 } from "./apply";
 import { 解 } from "./revert-parts";
+import { 是写过的, 联系人加过号话, 联系人关联项目话, 联系人挂别家话, type 查到 } from "@/lib/import/revert-words";
 import type { 值表 } from "./values";
-
-export const 联系人加过号话 = "导入之后又给他加过联系方式";
-export const 联系人关联项目话 = "有人把他关联到了项目";
-export const 联系人挂别家话 = "他还挂在别的客户上";
-
-type 查到 = { 类: string; kind: string | null; value: string | null; numberKey: string | null };
-
-/** 导入写进主表的这一格，记进子表时是哪一行；座机这类验不过的不进子表，人原样再存一遍才会有，按跨类键认 */
-export function 是写过的(行: Pick<查到, "kind" | "value" | "numberKey">, 写过: 值表): boolean {
-  for (const [列, 类型, 类] of [["phone", "手机号", "phone"], ["email", "邮箱", "email"], ["wechat", "微信", "wechat"]] as const) {
-    const 原 = 写过[列];
-    if (!原) continue;
-    const r = 验号码(类型, String(原));
-    if (r.ok && r.键 && 行.kind === 类 && 行.numberKey === r.键) return true;
-    if (列 === "phone" && 行.kind === "landline" && 跨类键(String(原)).键 === 跨类键(行.value ?? "").键) return true;
-  }
-  return false;
-}
 
 /** 有人补过东西 → 原因；没有 → null */
 export async function 联系人补过(tx: Prisma.TransactionClient, id: string, 写过: 值表, 批次Id: string): Promise<string | null> {

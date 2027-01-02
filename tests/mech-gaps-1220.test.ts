@@ -81,7 +81,7 @@ describe("P-沟通-20 四个开关与默认值", () => {
 describe("M-公海-80 超时回收", () => {
   it("客户三态开着时项目超时回收不再跑（项目扫描入口先判三态）", () => {
     // 判法收进 超时回收在跑（T-1174）：入口认它，它里面照旧是「开着，且不是企业版三态开着」
-    expect(读源("src/lib/project/db.ts")).toMatch(/if \(!超时回收在跑\(规则\)\) \{ 记夜扫没跑\("超时回收"\); return 没扫\(\); \}/);
+    expect(读源("src/lib/flows/timeout-reclaim.ts")).toMatch(/if \(!超时回收在跑\(规则\)\) \{ 记夜扫没跑\("超时回收"\); return 没扫\(\); \}/);
     expect(读源("src/lib/project-core/timeout.ts")).toMatch(/return 规则\.超时回收\.开 && !\(有规矩\("[^"]+"\) && 规则\.三态\?\.开\);/);
   });
   it.todo("M-公海-80 打开前给影响数（按 60 天口径当天会收回几个、按人、第一天 / 周 / 月累计）：仓库里没有这个数数脚本 / 函数，是总控在正式库副本上手工数，无代码可测");
@@ -90,8 +90,8 @@ describe("M-公海-80 超时回收", () => {
 // M-公海-81：本人线索分配 / 接收关着，公海领取各入口都拦
 describe("M-公海-81 公海自领入口都过同一道闸", () => {
   it("客户公海领取、项目公海领取都先调 公海自领问题", () => {
-    expect(读源("src/app/(app)/customers/pool-actions.ts")).toMatch(/export async function 领取\([\s\S]{0,900}公海自领问题\(me\.id\)/);
-    expect(读源("src/app/(app)/projects/actions.ts")).toMatch(/export async function 领取项目[\s\S]{0,400}公海自领问题\(me\.id\)/);
+    expect(读源("src/actions/pool-claim-actions.ts")).toMatch(/export async function 领取\([\s\S]{0,900}公海自领问题\(me\.id\)/);
+    expect(读源("src/actions/project-actions.ts")).toMatch(/export async function 领取项目[\s\S]{0,400}公海自领问题\(me\.id\)/);
   });
   it.todo("M-公海-81 规则要求覆盖公海领取「所有入口」：查重领取（pool-actions.ts 查重领取）里没有调 公海自领问题（只判了分配方式 / 无效 / 移交中），本人接收关着时能否领到未核实、推断可能漏拦；未改代码");
 });

@@ -3,7 +3,7 @@ import { 读项目 } from "@/lib/pack-read";
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/biz-core/org";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import type { SessionUser } from "@/lib/auth";
 import { 待办类们, type 待办类, type 财务待办数据 } from "@/packs/finance/lib/board/board-todo";
 import { 打得开项目 } from "@/lib/biz-core/visible";

@@ -24,12 +24,13 @@ import { 读组织 } from "@/lib/biz-core/org";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/biz-core/permissions";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/biz-core/coach-scope";
 import { 看得到, 读的我, 现在的组员客户, 现在的创建人客户, 现在的条线建的客户, 现在的公海回避 } from "@/lib/team-scope";
-import { 看得到的客户数, 看得到的非公海数 } from "@/lib/scope-sql";
+import { 看得到的客户数, 看得到的非公海数 } from "@/lib/biz-core/scope-sql";
 import { 读客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 读项目列表 } from "@/lib/project/list";
-import { 数首页卡 } from "@/lib/project/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
+import { 数首页卡 } from "@/lib/enterprise/home-cards-db"; import { 首页卡的人 } from "@/lib/biz-core/home-card-people";
 import { 本月起止 } from "@/lib/project-core/home-cards";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -275,7 +276,7 @@ describe.each([["测试默认开关", false], ["c2 现值", true]] as const)("%s
         const 名单 = 圈?.map((x) => 名们.find((y) => id(y) === x)!);
         return {
           首页: (await 数首页卡(我(n), 现在, ["month-new"]))["month-new"],
-          列表: (await 读项目列表(我(n), { f: "month-new" })).总数,
+          列表: (await 读项目列表(我(n), { f: "month-new" }, 公海超时收回)).总数,
           // 圈里一个人都没有（市场、停用）：没有可查的负责人，首页和列表是 0，X³ 不问
           X3: 名单?.length === 0 ? 0 : await X3条数(n, "项目", [{ 字段: "创建时间", 运算: "不早于", 值: 首日 }, ...(名单 ? [{ 字段: "负责人", 运算: "属于", 值: 名单 }] : [])]),
           平时看得到: (await 列表项目()).length,

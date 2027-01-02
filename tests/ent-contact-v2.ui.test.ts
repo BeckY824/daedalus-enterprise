@@ -16,8 +16,8 @@ const plugin: Plugin = { name: "contact-v2-boundaries", setup(b) {
   stub(/^next\/link$/, "export default function L({href,children,...p}){return <a href={href} {...p}>{children}</a>}");
   // 联系人页上挑客户（没给 customerId 时才摆）：一颗键，点了挑 k5
   stub(/(^|\/)CustomerSearchSelect$/, "export default function S({value,onChange}){return <button type='button' data-testid='pick-k5' onClick={()=>onChange&&onChange('k5')}>{value||'挑客户'}</button>}");
-  stub(/^\.\/pick$/, "export const 搜客户=async()=>[{id:'k9',name:'别的客户',附注:null}];");
-  stub(/^\.\/actions$/, `
+  stub(/(^|\/)customer-pick$/, "export const 搜客户=async()=>[{id:'k9',name:'别的客户',附注:null}];");
+  stub(/customer-detail-actions$|^\.\/actions$/, `
     export const saveUnassignedContact=async()=>({ok:true});
     // dt.contact：号码失焦先查（默认没撞；__先查撞 给了就撞那几位）
     export const 联系人号码先查=async(们,除了,客户)=>{(window.__先查=window.__先查||[]).push([们,除了,客户]);return {ok:true,撞了:window.__先查撞||[],...(window.__先查回收站?{回收站:window.__先查回收站}:{})};};
@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "contact-v2-boundaries", setup(b) {
         {contactId:'p1',name:'张三',customerId:'k1',customerName:'甲公司'.repeat(8),同事:'销售',kind:'phone',value:'13900000001'},
         {contactId:null,name:null,customerId:null,customerName:null,同事:'销售B',kind:'email',value:'a@x.com'}]};};
   `);
-  stub(/(^\.\/|customers\/)number-actions$/, "export const 从回收站捞回=async(类型,值)=>{window.__捞={类型,值};return {ok:true,提示:'已捞回',已不在:false,查:{}}};export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
+  stub(/(^|\/)number-actions$/, "export const 从回收站捞回=async(类型,值)=>{window.__捞={类型,值};return {ok:true,提示:'已捞回',已不在:false,查:{}}};export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/^\.\/contact-link-actions$/, `
     const 记=(名)=>async(...a)=>{(window.__挂=window.__挂||[]).push([名,...a]);return {ok:true}};
     export const 挂到客户=记('挂'),改挂靠说明=记('说明'),解除挂靠=记('解除'),换主客户=记('换'),设为主号=记('主号');
@@ -96,7 +96,7 @@ async function open(画: "__表单" | "__不能挂" | "__挂靠" | "__挂靠头"
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://cv2.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://cv2.test"); await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") }); await page.addScriptTag({ content: bundle });
+  await page.addStyleTag({ path: path.resolve("src/components/customer/merge.css") }); await page.addScriptTag({ content: bundle });
   await page.evaluate(f => (window as unknown as Record<string, () => void>)[f](), 画);
   return page;
 }

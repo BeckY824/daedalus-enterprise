@@ -22,8 +22,11 @@ import { 提醒按钮名单键, 解计划键 } from "@/packs/feishu/lib/feishu-n
 import { 处理通知卡点击, 顺延日, 请到系统办话, 不能操作话 } from "@/packs/feishu/lib/feishu-notice-click";
 import { 卡片字节上限 } from "@/packs/feishu/lib/feishu-card";
 import { 加密飞书事件, 算飞书事件签名 } from "@/packs/feishu/lib/feishu-events";
-import { completePlan } from "@/app/(app)/customers/[id]/actions";
+import { completePlan } from "@/actions/task-actions";
+import { 登记页面动作, type 页面动作表 } from "@/lib/biz-core/page-acts";
+import { 真改内容 } from "@/packs/feishu/lib/feishu-card-action";
 import { 代某人跑 } from "@/lib/auth";
+import { 停用话 } from "@/lib/packs-off";
 import { POST } from "../src/app/api/feishu/notice-card/route";
 import { POST as 乙POST } from "../src/app/api/feishu/events/route";
 
@@ -703,6 +706,17 @@ describe("回调路由", () => {
     const u = await POST(请求({ type: "url_verification", token: 甲码, challenge: "c1" }, { 签: null }));
     expect(await u.json()).toEqual({ challenge: "c1" });
   });
+
+  it("停付费停了飞书：停用前发出去的卡点了回停用原话，计划不动；握手照回（T-1813）", async () => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p), 前 = await 读(p.id);
+    vi.stubEnv("CRM_PACKS_PAUSED", "飞书");
+    const r = await POST(请求(点击("done", a.id)));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ toast: { type: "error", content: 停用话("飞书") } });
+    expect(await 读(p.id)).toEqual(前);
+    const u = await POST(请求({ type: "url_verification", token: 甲码, challenge: "c1" }, { 签: null }));
+    expect(await u.json()).toEqual({ challenge: "c1" });
+  });
   it("签名错、没签名、过期、校验码错、应用号错 / 没带、旧版签名、乙的密钥：401，不写，日志不带正文", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     const p = await 计划("sales"), a = await 计划通知("sales", p), 事 = 点击("done", a.id);
@@ -796,5 +810,30 @@ describe("到期和见面合成一张带按钮的卡（T-0738）", () => {
     const 块 = 其他块(await x.办());
     expect(块).toContain("见面提醒 1 条");
     expect(块).not.toContain("测试甲厂");
+  });
+});
+
+describe("页面动作没登记（T-1798）：回没办成，库里不动", () => {
+  let 原表: 页面动作表 | undefined;
+  beforeEach(() => {
+    原表 = (globalThis as unknown as { __agentPageActs?: 页面动作表 }).__agentPageActs;
+    登记页面动作(null);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => 登记页面动作(原表 ?? null));
+
+  it.each(["done", "next"])("提醒卡按钮 %s：不说成功，计划和日志都不动", async (act) => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p);
+    const 前 = await 读(p.id);
+    expect((await 点(act, a.id)).toast).toEqual({ type: "error", content: "没有办成，请到系统里办" });
+    expect(await 读(p.id)).toEqual(前);
+    expect(await 留痕数()).toBe(0);
+  });
+
+  it("改飞书记进项目的沟通内容：回没接上的话，原文不动", async () => {
+    const f = await prisma.followUp.create({ data: { customerId: await 客("sales"), ownerId: 人.sales, type: "跟进", method: "电话沟通", title: "原来的标题", content: "原来的内容", occurredAt: new Date(T0) } });
+    const 我 = await prisma.user.findUniqueOrThrow({ where: { id: 人.sales } });
+    expect(await 真改内容(我, f.id, "改后的内容")).toContain("页面动作「saveFollowUp」没接上");
+    expect(await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } })).toEqual(f);
   });
 });

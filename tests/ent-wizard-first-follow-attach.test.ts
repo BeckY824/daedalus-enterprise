@@ -24,8 +24,8 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 建档向导, 建档只建客户, type 建档向导输入 } from "@/app/(app)/projects/actions";
-import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 建档向导, 建档只建客户, type 建档向导输入 } from "@/actions/project-create-actions";
+import { 给客户建项目 } from "@/actions/customer-project-actions";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { 签首条附件票, 验首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 首条附件票头 } from "@/lib/attachment-rules";

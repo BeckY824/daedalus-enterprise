@@ -17,7 +17,7 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "ent-hc2b", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__去=u}});");
   stub(/^next\/link$/, "export default function Link({href,prefetch,...p}){return <a href={href} {...p} onClick={(e)=>{e.preventDefault();window.__去=href;p.onClick?.(e)}}/>}");
   stub(/^next\/dynamic$/, "export default ()=>()=>null;");
@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "ent-hc2b", setup(b) {
   stub(/(^|\/)(ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");
   stub(/(^|\/)AiCost$/, "export default function Cost(){return null};export const useAiOutOfCredits=()=>false;");
   stub(/^@\/lib\/ai-jobs$/, "export const clearJob=()=>{},useJob=key=>key.startsWith('home:')?window.__job:((window.__草稿||{})[key]??null);");
-  stub(/^@\/lib\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>'draft:'+kind+':'+id,起草=(k,id)=>{window.__起草=[k,id]};");
+  stub(/^@\/components\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>'draft:'+kind+':'+id,起草=(k,id)=>{window.__起草=[k,id]};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

@@ -26,7 +26,7 @@ import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
 import { 读待办详情 } from "@/packs/finance/lib/board/todo-detail";
 import { 平台待核取消SQL, 平台待确认退货SQL } from "@/packs/finance/lib/board/platform-rule.mjs";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点 } from "@/actions/project-actions";
 import { 确认回款 } from "@/packs/finance/lib/proof-db";
 import * as 退动 from "@/packs/finance/ui/projects/id/finance/refund-actions";
 import { 登记话 } from "@/packs/finance/lib/board/refund-new";

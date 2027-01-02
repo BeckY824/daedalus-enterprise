@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import type { 一行 } from "../telemetry/fields";
+import type { 一行 } from "@/lib/telemetry-fields";
 import { 文件名式 } from "../telemetry/store";
 import { 夜扫出错类, 夜扫完成类 } from "../telemetry/job-error";
 

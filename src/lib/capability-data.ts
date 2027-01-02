@@ -13,7 +13,7 @@ export const 能力表 = {
   项目: "project", // src/lib/project/*、app/(app)/projects
   客户公海: "customer-pool", // customers/pool-actions.ts、enterprise/pool-link.ts
   客户导入: "customer-import", // customers/import-actions.ts、lib/enterprise-import
-  客户合并: "customer-merge", // enterprise/merge-request.ts、customers/merge-actions.ts
+  客户合并: "customer-merge", // enterprise/merge-request.ts、actions/merge-actions.ts
   软删除: "soft-delete", // enterprise/soft-delete.ts（恒开，不进开关）
   回收站: "recycle-bin", // 回收站入口（底线层，试验田下可关；已接：SettingsBody + trash-actions）
   查重留痕: "dedup-trace", // 底线：重复客户判定与处理留痕（已接：dupe-ledger.ts 记撞号）

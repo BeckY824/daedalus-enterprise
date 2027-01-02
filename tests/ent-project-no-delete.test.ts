@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUs
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 删除项目 } from "@/app/(app)/projects/actions";
+import { 删除项目 } from "@/actions/project-actions";
 import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { 项目不能删提示 } from "@/lib/project-core/db";
 

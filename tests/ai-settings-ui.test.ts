@@ -21,7 +21,7 @@ const 桩插件: Plugin = {
     const 桩 = (filter: RegExp, contents: string) => {
       b.onResolve({ filter }, (a) => ({ path: a.path + "#" + a.importer, namespace: "stub", pluginData: contents }));
     };
-    桩(/^\.\/actions$/, `
+    桩(/^@\/actions\/member-admin-actions$/, `
       const 叫 = (名, 回) => (...参) => { (window.__调用[名] ||= []).push(参); if (window.__netFail) return Promise.reject(new Error("network")); return Promise.resolve(回); };
       export const saveLlmSettings = 叫("保存", { ok: true });
       export const testLlmSettings = 叫("测试", { ok: true, ms: 1, reply: "ok" });

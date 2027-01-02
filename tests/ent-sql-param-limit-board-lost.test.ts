@@ -18,6 +18,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 读项目列表, 读看板一列 } from "@/lib/project/list";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
 import { 流失细分列键, 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import { 读拦截导出 } from "@/lib/biz-core/required-block";
@@ -93,7 +94,7 @@ describe(`线索流失拆列：被并 ${N} 个（> 999）`, () => {
       expect(r!.行.map((x) => x.id)).toEqual(被并ids.slice(1090, 1100));
     });
     it(`${名}：首屏（每列取数）不报 P2029，三列各取对`, async () => {
-      const d = await 作为(人, () => 读项目列表(人, {}, undefined, { 每列: true, 要列表页: false }));
+      const d = await 作为(人, () => 读项目列表(人, {}, 公海超时收回, undefined, { 每列: true, 要列表页: false }));
       const 列们 = 看板分列(d.行, 字典of(true), undefined, d.看板合计, d.每列);
       const 列 = (k: string) => 列们.find((c) => c.列 === k)!;
       expect([列(流失细分列键.项目合并).数, 列(流失细分列键.重复线索).数, 列("线索流失").数]).toEqual([N, 3, 4]);

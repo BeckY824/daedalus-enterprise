@@ -22,8 +22,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 撤销公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
-import { 放回项目公海 } from "@/app/(app)/projects/actions";
-import { 放回公海 } from "@/lib/project/db";
+import { 放回项目公海 } from "@/actions/project-actions";
+import { 放回公海 } from "@/lib/flows/release-to-pool";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 持有数 } from "@/lib/biz-core/holding-cap";
 import { 待我批的放回 } from "@/lib/enterprise/release-cap"; import { 待审批的项目ids } from "@/lib/biz-core/release-cap-pending";
@@ -358,9 +358,9 @@ describe("E-612 项目放回", () => {
 describe("E-612 不计入的入口", () => {
   it("超时自动收回、离职停用放进公海不走限额（源码里只有两个人手放回入口占额度）", () => {
     const 读 = (p: string) => readFileSync(p, "utf8");
-    expect(读("src/lib/project/db.ts").match(/占额度们\(/g)).toHaveLength(1);
+    expect(读("src/lib/flows/release-to-pool.ts").match(/占额度们\(/g)).toHaveLength(1);
     expect(读("src/app/(app)/customers/pool-actions.ts").match(/占额度们\(/g)).toHaveLength(1);
-    const 超时 = 读("src/lib/project/db.ts").split("export async function 公海超时收回(")[1].split("\nexport async function ")[0];
+    const 超时 = 读("src/lib/flows/timeout-reclaim.ts").split("export async function 公海超时收回(")[1].split("\nexport async function ")[0];
     expect(超时).not.toContain("占额度们");
     expect(读("src/lib/enterprise/offboard-move.ts")).not.toContain("release-cap");
     expect(读("src/lib/enterprise/pool-link.ts")).not.toContain("release-cap");
@@ -474,7 +474,7 @@ describe("E-615 待审批期间退出超时计时、不计持有；系统管理�
     // a5626188：大数组 notIn 改成内存滤（不进 SQL，免得过千超参数），语义同：待审批的不进链；行为断言见 ent-sql-chunk-1203.test.ts 的「待审批的不起链」
     expect(源).toContain(".filter((p) => !待审批挂.has(p.id))");
     expect(源).not.toContain("id: { notIn: 待审批们 }");
-    expect(readFileSync("src/lib/project/db.ts", "utf8")).toContain("待审批放回的线索退出超时回收");
+    expect(readFileSync("src/lib/flows/timeout-reclaim.ts", "utf8")).toContain("待审批放回的线索退出超时回收");
   });
 
   it("系统管理员放回（批量一条带条数和 ids、项目一条）都写「管理员放回公海」日志，普通销售不写", async () => {

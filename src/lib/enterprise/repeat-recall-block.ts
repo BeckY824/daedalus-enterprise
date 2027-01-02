@@ -5,9 +5,9 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 能进公海的阶段 } from "@/lib/project-core/db";
-import { 项目不在公海 } from "@/lib/project-core/pool-cond";
+import { 项目不在公海 } from "@/lib/pool-cond";
 import { 客户验证中不能放公海 } from "@/lib/project-core/lead-verify-guard";
-import { 有同事在推的客户 } from "@/lib/colleague-projects";
+import { 有同事在推的客户 } from "@/lib/biz-core/colleague-projects";
 import { 交接中的客户 } from "@/lib/biz-core/handover-db";
 
 export async function 重复咨询收回拦(c: { id: string; salesOwnerId: string }): Promise<string | null> {

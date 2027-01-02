@@ -25,10 +25,11 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 市场成员key } from "@/lib/biz-core/market";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读项目列表 } from "@/lib/project/list";
-import { 分配线索, 自动分配线索, 批量自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 公海超时收回 } from "@/lib/flows/timeout-reclaim";
+import { 分配线索, 自动分配线索, 批量自动分配 } from "@/actions/lead-assign-actions";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
 import { 撞号说法详 } from "@/lib/enterprise/dupe-say";
-import { 查重提示 } from "@/lib/biz-core/contact-format";
+import { 查重提示 } from "@/lib/contact-format";
 import { 公海提示按能领, 公海话按角色 } from "@/lib/enterprise/pool-say";
 import { 号键 } from "@/lib/phone";
 import { 补内贸线 } from "./helpers/seed-line";
@@ -96,7 +97,7 @@ describe("1 项目详情领取跟服务端同一把尺（能领公海）", () =>
 });
 
 describe("2 新线索页已分给销售的行：能转让才收按钮", () => {
-  const 行们 = async (u: 人) => (await 以(u, () => 读项目列表(mocks.user as never, { pageSize: "100" }, "线索"))).行;
+  const 行们 = async (u: 人) => (await 以(u, () => 读项目列表(mocks.user as never, { pageSize: "100" }, 公海超时收回, "线索"))).行;
   it("市场管理（不是直属上级）：已分给销售标在、能转让缺席（界面留「改派」）；直属上级销售管理：标在、能转让 = true（界面收按钮）", async () => {
     const { p } = await 线索项目(小王.id, 市管.id);
     const 市场看 = (await 行们(市管)).find((r) => r.id === p);

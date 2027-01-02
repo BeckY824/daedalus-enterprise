@@ -18,14 +18,24 @@ import { buildSync } from "esbuild";
 const 仓库 = path.resolve(__dirname, "../..");
 export const 空跑 = "async()=>({ok:true})";
 
-/** 客户详情的 project-actions：按完整模块匹配。写 /project-actions$/ 会连 todo-project-actions、packs/project-actions 一起替掉（T-1190） */
-export const 客户项目动作 = /^\.\/project-actions$|customers\/\[id\]\/project-actions$/;
+/** 给客户建项目那份动作（customer-project-actions）：按完整模块名匹配。只写 /project-actions$/ 会连 todo-project-actions、packs/project-actions 一起替掉（T-1190） */
+export const 客户项目动作 = /\/customer-project-actions$/;
 
 /** 项目详情页带进来的两份移交动作（T-1777）：打包 ProjectDetail 的用例写 for (const [r, 文] of 项目移交桩) stub(r, 补全动作桩(文, "")); */
 export const 项目移交桩: [RegExp, string][] = [
   [/(^|\/)project-handover-actions$/, "src/app/(app)/projects/project-handover-actions.ts"],
-  [/(^|\/)handover-actions$/, "src/app/(app)/customers/handover-actions.ts"],
+  [/(^|\/)handover-actions$/, "src/actions/handover-actions.ts"],
 ];
+
+/** 动作文件拆成几份后，界面用例仍用一段桩接这几份（匹配式把新文件名一起写上）：补导出时把拆出去那几份的名字也算上（T-1798） */
+export const 拆出去的: Record<string, string[]> = {
+  "src/actions/customer-actions.ts": ["src/actions/customer-check-actions.ts"],
+  "src/app/(app)/customers/pool-actions.ts": ["src/actions/dedupe-claim-actions.ts", "src/actions/pool-claim-actions.ts"],
+  "src/app/(app)/customers/form-data-action.ts": ["src/actions/line-lock-actions.ts"],
+  "src/actions/project-actions.ts": ["src/app/(app)/projects/board-fill-action.ts", "src/actions/project-followup-actions.ts", "src/actions/project-profile-actions.ts", "src/actions/project-edit-actions.ts", "src/actions/project-member-actions.ts", "src/actions/project-rule-actions.ts", "src/actions/project-create-actions.ts", "src/actions/project-verify-actions.ts"],
+  "src/actions/customer-detail-actions.ts": ["src/actions/follow-pick-actions.ts"],
+  "src/app/(app)/customers/[id]/ai.ts": ["src/actions/follow-draft-actions.ts"],
+};
 
 /** 去掉注释，免得注释里的 export 被当真 */
 const 去注释 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1");
@@ -72,6 +82,6 @@ function 桩已导出(代码: string): string[] {
  */
 export function 补全动作桩(仓库内路径: string, 手写 = "", 默认 = 空跑): string {
   const 已有 = new Set(桩已导出(手写));
-  const 补 = 文件导出名(仓库内路径).filter((n) => !已有.has(n));
+  const 补 = [...new Set([仓库内路径, ...(拆出去的[仓库内路径] ?? [])].flatMap(文件导出名))].filter((n) => !已有.has(n));
   return `${手写}${手写.trim() && !/;\s*$/.test(手写) ? ";" : ""}${补.map((n) => (n === "default" ? `export default ${默认};` : `export const ${n}=${默认};`)).join("")}`;
 }

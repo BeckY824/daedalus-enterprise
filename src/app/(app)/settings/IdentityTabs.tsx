@@ -9,7 +9,7 @@ import { CheckOutlined } from "@/components/icons";
 import { useState } from "react";
 import { Button } from "antd";
 import { 锁着的规则, type 能做项 } from "@/lib/enterprise/settings-scope-data";
-import { 找总管理开通 } from "./actions";
+import { 找总管理开通 } from "@/actions/member-admin-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 export function PermTab({ 身份名, 项们 }: { 身份名: string; 项们: 能做项[] }) {

@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.me, getCurrentUse
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveContact, 撤销记一笔 } from "@/app/(app)/customers/[id]/actions";
+import { saveContact, 撤销记一笔 } from "@/actions/customer-detail-actions";
 import { 挂到客户, 改挂靠说明, 解除挂靠, 换主客户 } from "@/app/(app)/customers/[id]/contact-link-actions";
 import { 关联客户, 改关联说明, 取消关联 } from "@/app/(app)/customers/[id]/link-actions";
 

@@ -24,7 +24,7 @@ import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import * as 动 from "@/packs/finance/ui/projects/id/finance/platform-actions";
 import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
-import { 清孤儿 } from "@/lib/attachments";
+import { 清孤儿 } from "@/lib/biz-core/attachments";
 import { 附件上限字节, 每条最多 } from "@/lib/attachment-rules";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { getBusiness } from "@/lib/business";

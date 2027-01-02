@@ -35,7 +35,7 @@ import { 建组织 } from "@/lib/project-core/org-core";
 import { 市场部门们, 市场成员们, 规整市场部门, 市场部门key, 市场成员key, 市场只读话 } from "@/lib/biz-core/market";
 import { 只读客户, 只读话, 有市场只读 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/biz-core/rules";
-import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, patchCustomer } from "@/actions/customer-actions";
 import { 设市场部门 } from "@/app/(app)/settings/org-actions";
 
 const 老板 = "m_boss";

@@ -22,7 +22,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 补内贸线 } from "./helpers/seed-line";
 import { 取候选客户们, 取换人现值 } from "@/actions/candidates";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 
 afterAll(async () => { await prisma.$disconnect(); });
 afterEach(() => { vi.unstubAllEnvs(); });

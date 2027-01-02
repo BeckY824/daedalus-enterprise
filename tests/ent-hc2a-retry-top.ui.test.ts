@@ -17,7 +17,7 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "ent-hc2a-retry", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>'/dashboard';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/dynamic$/, "export default ()=>()=>null;");
@@ -25,13 +25,13 @@ const plugin: Plugin = { name: "ent-hc2a-retry", setup(b) {
   stub(/(^|\/)ProposalBatch$/, "export default function B(){return null}");
   stub(/(^|\/)(ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");
   stub(/(^|\/)AiCost$/, "export default function Cost(){return null};export const useAiOutOfCredits=()=>false;");
-  stub(/^@\/lib\/ai-stream$/, "export const cancelStream=()=>{};");
+  stub(/^@\/lib\/agent\/ai-stream$/, "export const cancelStream=()=>{};");
   stub(/^@\/lib\/ai-jobs$/, `import {useSyncExternalStore} from 'react';
     const 听=new Set();window.__jobs=window.__jobs||{};
     window.__设任务=(k,v)=>{window.__jobs={...window.__jobs,[k]:v};听.forEach((f)=>f());};
     export const clearJob=(k)=>window.__设任务(k,undefined);
     export const useJob=(k)=>useSyncExternalStore((f)=>{听.add(f);return()=>听.delete(f)},()=>k?window.__jobs[k]:undefined);`);
-  stub(/^@\/lib\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=()=>{};");
+  stub(/^@\/components\/draft-jobs$/, "export const useCopyDraft=()=>()=>{},草稿键=(kind,id)=>kind+id,起草=()=>{};");
   stub(/^@\/lib\/clipboard$/, "export const useCopy=()=>async()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

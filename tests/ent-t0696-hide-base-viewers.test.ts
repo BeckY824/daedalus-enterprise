@@ -24,7 +24,7 @@ import { 本人填过底价话, 隐底价不能写底价话, 订单底价谁填�
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 存项目底价 } from "@/packs/finance/ui/projects/commission-actions";
-import { 补填项目底价 } from "@/app/(app)/projects/actions";
+import { 补填项目底价 } from "@/actions/project-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 负责人: 人, 销管: 人, 销售组员: 人, 别角色组员: 人, 别的销售: 人, 财务: 人, 管: 人;

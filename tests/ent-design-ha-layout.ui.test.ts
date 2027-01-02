@@ -18,12 +18,12 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "ent-design-ha", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   // 待复核（VerifyInbox）的判有效 / 判无效：服务端那串进不了浏览器包
   const 动作 = "const r=async()=>({ok:true});export const 线索初判Action=r,市场复核Action=r,销售终验Action=r,总管理终判Action=r,销售认领Action=r,撤回验证Action=r,线索代判Action=r;";
-  stub(/^\.\/actions$/, 动作);
+  stub(/project-verify-actions$|^\.\/actions$/, 动作);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -33,7 +33,7 @@ beforeAll(async () => {
     import Welcome from '@/app/(app)/dashboard/Welcome';
     import { ComposerFoot, ComposerTop, SendKey } from '@/app/(app)/dashboard/ComposerParts';
     import HomeCards from '@/app/(app)/dashboard/HomeCards';
-    import AwaitAssignTodo from '@/app/(app)/leads/AwaitAssignTodo';
+    import AwaitAssignTodo from '@/components/leads/AwaitAssignTodo';
     import HomeTodoGroup from '@/app/(app)/dashboard/HomeTodoGroup';
     import CapOverMark from '@/app/(app)/dashboard/CapOverMark';
     import CoachTopicTodo from '@/packs/coach/ui/dashboard/CoachTopicTodo';

@@ -20,7 +20,7 @@ import { describeProposal, type Proposal } from "@/lib/agent/proposals";
 import { type 项目卡, 项目卡缺 } from "@/lib/agent/project-proposals";
 import { 写能力开关, 载入能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
-import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { applyProposal } from "@/actions/ai-apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 算判无效预告 } from "@/lib/project/lead-verify-terminate";
 import { 仅记录用来源 } from "@/lib/project-core/system-created";

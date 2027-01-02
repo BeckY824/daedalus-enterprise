@@ -3,7 +3,7 @@
  * 单放一个文件：project/db.ts、carry-over-db.ts、pool-owner.ts 都要用，放在谁那里都会引成环
  */
 import type { Prisma } from "@/generated/prisma";
-import { 撞号提醒尾 } from "@/lib/biz-core/contact-format";
+import { 撞号提醒尾 } from "@/lib/contact-format";
 import type { 换负责人种类 } from "@/lib/biz-core/owner-log-db";
 
 /** 超时收回提醒的标题结尾 */

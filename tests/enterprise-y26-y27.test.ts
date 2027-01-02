@@ -48,10 +48,10 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 最近批次, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 不能导入导出 } from "@/lib/enterprise/import-perm";
-import { 线索关键词条件, 号码藏着 } from "@/lib/search-keyword";
+import { 线索关键词条件, 号码藏着 } from "@/lib/biz-core/search-keyword";
 import { 跑工具 } from "@/lib/mcp/tools";
 import { maskPhone } from "@/lib/utils";
 

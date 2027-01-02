@@ -12,7 +12,7 @@ vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 终止项目进程, 改项目节点 } from "@/app/(app)/projects/actions";
+import { 终止项目进程, 改项目节点 } from "@/actions/project-actions";
 
 let 项目: string;
 beforeEach(async () => {

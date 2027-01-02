@@ -16,9 +16,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
-import { saveCustomer } from "@/app/(app)/customers/actions";
+import { saveCustomer } from "@/actions/customer-actions";
 import { 执行导入, 预览导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
-import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
+import { convertLead, mergeLeadInto } from "@/actions/lead-actions";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 摊开, 并重复行 } from "@/lib/import/plan";
 

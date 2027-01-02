@@ -8,7 +8,7 @@ import "dayjs/locale/zh-cn";
 import DatePicker from "@/components/BusinessDatePicker";
 import { beijingDay } from "@/lib/business-clock";
 import { 进订单要签约日期话, 取消推进话 } from "@/lib/project/sign-date";
-import { 改项目节点 as 原改项目节点 } from "./actions";
+import { 改项目节点 as 原改项目节点 } from "@/actions/project-actions";
 
 const 成串 = (d: dayjs.Dayjs) => d.format("YYYY-MM-DD");
 /** 和服务端 认签约日期 同一个「今天」（北京日） */

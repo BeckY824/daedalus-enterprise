@@ -15,8 +15,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
-import { saveFollowUp, savePlan, completePlan, deletePlan } from "@/app/(app)/customers/[id]/actions";
-import { 记项目沟通Action, 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
+import { saveFollowUp, savePlan, deletePlan } from "@/actions/customer-detail-actions"; import { completePlan } from "@/actions/task-actions";
+import { 改项目沟通, 删项目沟通 } from "@/actions/project-actions";
+import { 记项目沟通Action } from "@/actions/project-followup-actions";
 
 const 组数 = Number(process.env.FOLLOW_FUZZ_GROUPS) || 30;
 const 步数 = 12;

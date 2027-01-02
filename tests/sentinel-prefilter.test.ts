@@ -1,5 +1,5 @@
 /**
- * 盯盘名单在库里先粗筛沉睡客户（lib/sentinel-data.ts，2026-10-24 企业版压测；停滞商机 11-11 随商机读取收掉），
+ * 盯盘名单在库里先粗筛沉睡客户（lib/biz-core/sentinel-data.ts，2026-10-24 企业版压测；停滞商机 11-11 随商机读取收掉），
  * 和原来「全取回来交给 buildWatchlist 判」对拍：名单、顺序、总数必须完全一样。
  *
  *   - 随机数据：客户各种状态（含终态、暂缓、没权重的），最近跟进有空、有未来（录错）、有过去
@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { dayjs } from "@/lib/utils";
 import { buildWatchlist } from "@/lib/sentinel";
-import { loadWatchlistPage, _内部 } from "@/lib/sentinel-data";
+import { loadWatchlistPage, _内部 } from "@/lib/biz-core/sentinel-data";
 import { getBusiness } from "@/lib/business";
 import { statusLabel } from "@/lib/business-config";
 

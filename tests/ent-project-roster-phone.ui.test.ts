@@ -27,7 +27,7 @@ const 插件: Plugin = { name: "ent-project-roster-phone", setup(b) {
 beforeAll(async () => {
   const r = await build({ bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent", plugins: [插件], stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import Shell from '@/components/AppShell';
+    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import '@/app/(app)/PageParts';import Shell from '@/components/AppShell';
     import ProjectRoster from '@/components/ProjectRoster';import PaneToggle from '@/components/PaneToggle';
     window.__route='';
     const 长='华东超长名字展览展示器材制造与进出口贸易集团股份有限公司上海分公司第二事业部';

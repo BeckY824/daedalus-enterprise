@@ -18,8 +18,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 不设配额key } from "@/lib/biz-core/lead-assign";
 import { 公海按线开关key } from "@/lib/pool-by-line-switch";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
-import { 领取公海项目 } from "@/lib/project/db";
+import { 分配公海 } from "@/app/(app)/customers/pool-actions"; import { 领取 } from "@/actions/pool-claim-actions";
+import { 领取公海项目 } from "@/lib/flows/claim-pool-project";
 import { 带走公海项目 } from "@/lib/enterprise/carry-over-db";
 import { 带走说法, 转走项目说法 } from "@/lib/carry-over";
 

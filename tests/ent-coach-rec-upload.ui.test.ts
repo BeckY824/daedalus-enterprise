@@ -1,5 +1,5 @@
 /**
- * 录音点评 PR2（11-22）「传录音文件」界面（projects/[id]/CoachRecUpload.tsx、CoachTopics.tsx StartReviewButton）：
+ * 录音点评 PR2（11-22）「传录音文件」界面（components/CoachRecorder/CoachRecUpload.tsx、CoachTopics.tsx StartReviewButton）：
  *   - 开关关着（没有 数据.录音）：「发起点评 ▾」下拉和原来一样，只有写点评、录音点评两项，没有传录音文件
  *   - 开着：电脑下拉多一项「传录音文件」；手机 390 宽改成底部选择板，三项纵排、每项 ≥44 高（--hit-touch）
  *   - 传：选文件 → 显示名字、大小 → 开始上传 → 每片 PUT（5MB 一片）→ 传完 → 待提交卡；>20MB 提示连 Wi-Fi；>200MB 不让传

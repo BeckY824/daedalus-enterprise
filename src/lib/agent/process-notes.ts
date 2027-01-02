@@ -10,7 +10,7 @@ import { 能力, 能力表 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
 import { dayjs } from "@/lib/utils";
 import { SOURCE_TOTAL_BUDGET } from "@/lib/ai-context";
-import { 批读进程, 批数进程 } from "@/app/(app)/projects/[id]/load-process";
+import { 批读进程, 批数进程 } from "@/lib/project/load-process";
 import { 公海名打码 } from "@/lib/biz-core/phone-mask";
 
 /** 一次工具结果里所有项目合计最多给几条、每条几个字 */

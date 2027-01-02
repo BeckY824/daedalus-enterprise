@@ -21,9 +21,10 @@ import { 规则 } from "@/lib/biz-core/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
 import { 不设配额key, 本月已分, 月份 } from "@/lib/biz-core/lead-assign";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner } from "@/actions/customer-actions";
 import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
-import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
+import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
+import { 标无效客户, 恢复有效客户 } from "@/actions/pool-mark-actions";
 
 type 人 = { id: string; name: string; role: string };
 let 总管: 人, 市场: 人, 甲: 人, 乙: 人, 号 = 0;

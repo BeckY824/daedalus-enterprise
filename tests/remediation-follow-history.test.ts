@@ -10,11 +10,11 @@ vi.mock("@/lib/llm", async original => ({ ...(await original<object>()), llmEnab
 vi.mock("@/app/(app)/customers/[id]/RecordView", () => ({ default: () => null }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { loadFollowHistory, readFollowHistoryRow, type FollowHistoryCursor } from "@/app/(app)/customers/[id]/follow-history-actions";
-import { saveFollowUp, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { loadFollowHistory, readFollowHistoryRow, type FollowHistoryCursor } from "@/actions/follow-history-actions";
+import { saveFollowUp, deleteFollowUp } from "@/actions/customer-detail-actions";
 import DetailPage from "@/app/(app)/customers/[id]/page";
-import {客户删除预检,deleteCustomers} from "@/app/(app)/customers/actions";
-import { 搜客户, 取客户选项 } from "@/app/(app)/customers/[id]/pick";
+import {客户删除预检,deleteCustomers} from "@/actions/customer-actions";
+import { 搜客户, 取客户选项 } from "@/actions/customer-pick";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "crm-history-"));
 let customerId: string;
 const at = new Date("2026-01-01T02:00Z");

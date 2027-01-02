@@ -60,19 +60,21 @@ export const 类别夹具 = [
 ] as const;
 const 项 = 夹具.项目;
 const 客 = 夹具.客户;
-const P = "动作 app/(app)/projects/actions.ts#";
-const C = "动作 app/(app)/customers/actions.ts#";
-const D = "动作 app/(app)/customers/[id]/actions.ts#";
+const P = "动作 actions/project-actions.ts#";
+const PV = "动作 actions/project-verify-actions.ts#";
+const PM = "动作 actions/project-member-actions.ts#";
+const C = "动作 actions/customer-actions.ts#";
+const D = "动作 actions/customer-detail-actions.ts#";
 const CM = "动作 packs/finance/ui/projects/commission-actions.ts#";
-const H = "动作 app/(app)/customers/handover-actions.ts#";
+const H = "动作 actions/handover-actions.ts#";
 const R = "动作 app/(app)/projects/relate-actions.ts#";
-const M = "动作 app/(app)/customers/merge-actions.ts#";
+const M = "动作 actions/merge-actions.ts#";
 const PL = "动作 app/(app)/customers/pool-actions.ts#";
-const L = "动作 app/(app)/leads/assign-actions.ts#";
-const DR = "动作 app/(app)/delete-requests/actions.ts#";
-const PN = "动作 app/(app)/projects/process-actions.ts#";
+const L = "动作 actions/lead-assign-actions.ts#";
+const DR = "动作 actions/delete-request-actions.ts#";
+const PN = "动作 actions/project-process-actions.ts#";
 const RC = "动作 actions/reason-class-actions.ts#";
-const LF = "动作 app/(app)/line-fixes/actions.ts#";
+const LF = "动作 actions/line-fix-actions.ts#";
 const 分错线开 = { [`${能力键前缀}${能力表.分错业务线}`]: true };
 const 删除申请开 = { [`${能力键前缀}${能力表.删除申请}`]: true };
 const 原因填写开 = { [`${能力键前缀}${能力表.原因填写}`]: true };
@@ -199,7 +201,7 @@ export const 入参表: Record<string, 入参条目> = {
   "动作 packs/finance/ui/settings/finance-gate-actions.ts#设提醒天数Action": 财("到期", 7),
   "动作 app/(app)/settings/tenure-actions.ts#改入职日期Action": ["perm_none", "2000-01-03"],
   "动作 app/(app)/settings/tenure-actions.ts#就用恢复那天Action": ["perm_none"],
-  "动作 app/(app)/settings/org-actions.ts#设指定人": 财("生产", []),
+  "动作 actions/finance-people-actions.ts#设指定人": 财("生产", []),
   /* 项目进程（T-0727）：记 = 谁能在这个项目记沟通；改 = 只给记的人（夹具那条是销售记的） */
   [`${PN}记项目进程Action`]: [夹具.项目, { kind: "下一步", content: "测试" }],
   [`${PN}改项目进程Action`]: [夹具.进程, "改过的结论"],
@@ -215,15 +217,15 @@ export const 入参表: Record<string, 入参条目> = {
   ["动作 app/(app)/projects/bulk-transfer-actions.ts#批量转让项目"]: [["pj_perm_pool"], "u_perm_sales2"],
   "动作 app/(app)/projects/ai-level-actions.ts#改放权档Action": [项, "每步都问"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
-  [`${P}编辑项目`]: [项, { name: "测试改名" }],
-  [`${P}加项目组员`]: [项, "p_mkt"],
-  [`${P}判MQLAction`]: ["pj_perm_v0", true],
+  ["动作 actions/project-edit-actions.ts#编辑项目"]: [项, { name: "测试改名" }],
+  [`${PM}加项目组员`]: [项, "p_mkt"],
+  [`${PV}判MQLAction`]: ["pj_perm_v0", true],
   // 市场复核只登记一组入参：选「创建人是市场」那组（P-线索-03 真实场景，市场该放行）；创建人是销售的 pj_perm_vrev 留给撤回验证
-  [`${P}市场复核Action`]: ["pj_perm_vrev_mkt", true],
-  [`${P}销售终验Action`]: ["pj_perm_vack", true],
-  [`${P}总管理终判Action`]: ["pj_perm_vfin", true],
-  [`${P}销售认领Action`]: ["pj_perm_vclaim", true],
-  [`${P}撤回验证Action`]: ["pj_perm_vrev"],
+  [`${PV}市场复核Action`]: ["pj_perm_vrev_mkt", true],
+  [`${PV}销售终验Action`]: ["pj_perm_vack", true],
+  [`${PV}总管理终判Action`]: ["pj_perm_vfin", true],
+  [`${PV}销售认领Action`]: ["pj_perm_vclaim", true],
+  [`${PV}撤回验证Action`]: ["pj_perm_vrev"],
   [`${CM}存项目底价`]: [项, 100],
   ["动作 packs/finance/ui/projects/commission-formula-actions.ts#存提成公式"]: [{}],
   ["动作 packs/finance/ui/projects/commission-formula-actions.ts#读公式试算"]: ["p_sales"],
@@ -301,8 +303,8 @@ export const 入参表: Record<string, 入参条目> = {
   [`${R}解除关联联系人Action`]: [项, 夹具.联系人],
   [`${R}改客户身份Action`]: [项, 关联客户夹具.解, ["业主方"]], // 原值是 null，传 null 会在 relate.ts:133 判「没变」提前成功（假放行）；换成字典里的真项目身份才走到权限门
   [`${D}deleteTask`]: [夹具.待办],
-  "动作 app/(app)/customers/[id]/todo-project-actions.ts#待办项目选项": [客],
-  [`${D}toggleTask`]: [夹具.待办, true],
+  "动作 actions/todo-project-actions.ts#待办项目选项": [客],
+  "动作 actions/task-actions.ts#toggleTask": [夹具.待办, true],
   [`${D}saveContact`]: [{ name: "测试联系人", customerId: 客, isPrimary: false }],
   // 示范（C-2）：一个入口三组入参。新建 / 编辑待办是 cases；第三组还带 settings，临时关掉「按组织看客户」再新建，看关着时谁能存
   [`${D}saveTask`]: {

@@ -12,7 +12,7 @@ import { chromium, type Browser } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "t0944-paste", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/project\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "const r={refresh(){},push(){},replace(){},prefetch(){}};export const useRouter=()=>r;export const usePathname=()=>'/dashboard';const s=new URLSearchParams();export const useSearchParams=()=>s;");
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/dynamic$/, "export default ()=>()=>null;");

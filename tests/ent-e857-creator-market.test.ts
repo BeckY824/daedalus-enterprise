@@ -14,7 +14,7 @@ import { 以谁的身份, 忘掉企业版范围, 市场的人 } from "@/lib/biz-
 import { 建组织 } from "@/lib/project-core/org-core";
 import { 规则 } from "@/lib/biz-core/rules";
 import { 原负责人挡着 } from "@/lib/biz-core/pool-owner";
-import { 改项目, 记项目沟通 } from "@/lib/project/db";
+import { 改项目 } from "@/lib/flows/edit-project"; import { 记项目沟通 } from "@/lib/flows/project-follow";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 
 type 人 = { id: string; name: string };

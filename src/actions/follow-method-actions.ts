@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
 import { 可选项 } from "@/lib/biz-core/dict";
 import type { 一条方式 } from "@/lib/follow-habit";
-import { 常用沟通方式of } from "@/lib/follow-habit-db";
+import { 常用沟通方式of } from "@/lib/biz-core/follow-habit-db";
 import { 读沟通判定须知, type 沟通判定须知 as 判定须知 } from "@/lib/enterprise/meaningless-follow";
 
 /** 企业版沟通方式的启用项（10-31，字典 followMethod）：记沟通的几张表单打开时取；别的版本给 null，表单照旧用类型下拉 */

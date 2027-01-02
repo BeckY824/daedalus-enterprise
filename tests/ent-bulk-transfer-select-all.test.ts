@@ -4,7 +4,7 @@ const 当前 = vi.hoisted(() => ({ 我: { id: "sa-boss", name: "总管理", role
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 取全部客户ids, assignSalesOwner } from "@/app/(app)/customers/actions";
+import { 取全部客户ids, assignSalesOwner } from "@/actions/customer-actions";
 import { 以谁的身份 } from "@/lib/biz-core/visibility";
 import { 补内贸线 } from "./helpers/seed-line";
 

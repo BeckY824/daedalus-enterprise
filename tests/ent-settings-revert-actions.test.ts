@@ -15,7 +15,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project-core/org-rules";
 import { 读组织规则 } from "@/lib/project-core/org-rules-store";
-import { 改组织规则 } from "@/app/(app)/projects/actions";
+import { 改组织规则 } from "@/actions/project-rule-actions";
 import { 读规则行 } from "@/lib/project/org-rules-revert";
 import { 试算项目上限 } from "@/lib/project/required-trial";
 import { 预览回退Action, 回退上一版Action } from "@/app/(app)/settings/revert-trial-actions";

@@ -8,6 +8,8 @@
  *   撤：CONFIRM=yes npx tsx scripts/ent-sign-owner-backfill.ts <crm.db> --undo <批次号> --approver <批准人> --basis <E-编号> [--backup-dir <目录>]
  * 服务器上没有 tsx：npx esbuild scripts/ent-sign-owner-backfill.ts --bundle --platform=node --format=cjs --target=node22 --outfile=<目录>/sign-owner.cjs
  *
+ *   撤回空跑（只读，出撤回笔数）：npx tsx … <crm.db> --undo <批次号> --dry
+ * 不走骨架：一次性补一列，自带空跑、单事务、自备份、逐条日志和撤回
  * 不写、单独计数：在公海、没负责人（空或账号不在）、负责人是占位账号。已停用的负责人照写。
  * 只动 signOwnerId 一列（直接 UPDATE，updatedAt 不变，不触发通知）。操作日志一单一条（entityId = 项目 id，条数等于改动行数），detail 带批次号和「写入」[项目id, 写入值]，撤回只认它。
  * 撤回只清本批写的、值还是当时写下的、之后没进出过订单阶段、这批里没撤过的。
@@ -25,13 +27,15 @@ import { 无负责人占位邮箱 } from "../src/lib/pool";
 /* ---------- 参数 ---------- */
 const argv = process.argv.slice(2);
 const 带值参数 = ["--expect-rows", "--undo", "--approver", "--basis", "--backup-dir"];
-前缀件.核参数(argv, ["--write"], 带值参数);
+前缀件.核参数(argv, ["--write", "--dry"], 带值参数);
 const 取 = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
 const 用错 = (m: string): never => { console.error(`${m}，不跑（什么都没写）`); process.exit(2); };
 for (const k of 带值参数) if (argv.includes(k) && (取(k) == null || 取(k)!.startsWith("--"))) 用错(`参数「${k}」缺值`);
 const 库们 = argv.filter((a, i) => !a.startsWith("--") && !(i > 0 && 带值参数.includes(argv[i - 1])));
 const 要写 = argv.includes("--write"), 撤批次 = 取("--undo"), 预期 = 取("--expect-rows"), 批准人 = 取("--approver")?.trim();
-const 空跑 = !要写 && 撤批次 == null;
+const 试撤 = argv.includes("--dry");
+if (试撤 && (要写 || 撤批次 == null)) 用错("--dry 只配 --undo（写入的空跑是不带 --write）");
+const 空跑 = 试撤 || (!要写 && 撤批次 == null);
 if (库们.length !== 1) 用错("用法：<crm.db> [--write --expect-rows N | --undo <批次号>]");
 if (要写 && 撤批次 != null) 用错("--write 和 --undo 只能选一个");
 if (要写 && !/^\d+$/.test(预期 ?? "")) 用错("写入要带 --expect-rows <空跑出的单数>");
@@ -127,7 +131,7 @@ function 事务<T>(动: () => T): T {
 
 if (!全("SELECT 1 FROM pragma_table_info('Project') WHERE name = 'signOwnerId'").length) 停("库里没有 signOwnerId 这一列，先升级");
 
-if (空跑) {
+if (空跑 && !试撤) {
   出数(算计划());
   console.log("空跑，什么都没写");
 } else if (要写) {
@@ -155,19 +159,33 @@ if (空跑) {
   const 读日志 = () => 全<{ at: number; detail: string }>("SELECT at, detail FROM AuditLog WHERE entity = 'Project' AND userId = 'system' AND instr(detail, ?) > 0 ORDER BY at", JSON.stringify(哪批))
     .map((l) => ({ at: l.at, ...(JSON.parse(l.detail) as { 写入?: 逐个[]; 清空?: 逐个[] }) }));
   if (!哪批.startsWith("sign-owner-") || !读日志().some((l) => l.写入)) 停(`库里没有批次 ${哪批} 的补记日志，不撤`);
-  const 备 = 备份();
-  事务(() => {
+  if (试撤) {
+    const { 清, 跳, 已转手 } = 算撤回();
+    console.log(`撤回空跑：要清 ${清.length} 单，跳过 ${跳} 单${已转手 ? `；其中 ${已转手} 单写后转过手` : ""}`);
+    console.log("空跑，什么都没写");
+  } else {
+    const 备 = 备份();
+    const { 清, 跳, 已转手 } = 事务(() => {
+      const 分 = 算撤回();
+      const { 清 } = 分;
+      for (const [id, 人] of 清) if (改("UPDATE Project SET signOwnerId = NULL WHERE id = ? AND signOwnerId = ?", id, 人) !== 1) throw new Error("撤回时值变了");
+      if (清.length) 记审计(哪批, "撤销补记", "清空", 清, 备);
+      return 分;
+    });
+    console.log(`撤回：清空 ${清.length} 单，跳过 ${跳} 单（已撤过、之后变过或不在了）${已转手 ? `；其中 ${已转手} 单写后转过手，撤回后按现在的负责人算` : ""}`);
+  }
+  /** 只读地分出要清的和跳过的；空跑和真撤走同一个 */
+  function 算撤回() {
     const 日志 = 读日志();
     const 撤过 = new Set(日志.flatMap((l) => (l.清空 ?? []).map(([id]) => id)));
     const 清: 逐个[] = [];
     let 跳 = 0, 已转手 = 0;
     for (const l of 日志) for (const [id, 人] of l.写入 ?? []) {
       const 进出过 = 全("SELECT 1 FROM ProjectNodeLog WHERE projectId = ? AND at >= ? AND (IFNULL(fromPhase, '') = '订单') <> (toPhase = '订单') LIMIT 1", id, l.at).length;
-      if (撤过.has(id) || 进出过 || 改("UPDATE Project SET signOwnerId = NULL WHERE id = ? AND signOwnerId = ?", id, 人) !== 1) { 跳++; continue; }
+      if (撤过.has(id) || 进出过 || !全("SELECT 1 FROM Project WHERE id = ? AND signOwnerId = ?", id, 人).length) { 跳++; continue; }
       清.push([id, 人]);
       if (全("SELECT 1 FROM Project WHERE id = ? AND ownerId <> ?", id, 人).length) 已转手++;
     }
-    if (清.length) 记审计(哪批, "撤销补记", "清空", 清, 备);
-    console.log(`撤回：清空 ${清.length} 单，跳过 ${跳} 单（已撤过、之后变过或不在了）${已转手 ? `；其中 ${已转手} 单写后转过手，撤回后按现在的负责人算` : ""}`);
-  });
+    return { 清, 跳, 已转手 };
+  }
 }

@@ -4,7 +4,7 @@ import { 级别下拉 } from "@/components/LevelLetter";
 import DatePicker from "@/components/BusinessDatePicker";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { isFormValidationError, requiredText, 电话格验, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
-import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+import { useFormReject, type 字段对照 } from "@/components/form-reject";
 import { 滚法 } from "@/lib/reduced-motion";
 
 import OptionInput from "@/components/OptionInput";
@@ -17,18 +17,18 @@ import { dayjs, 成员选项, 带暂停, 独自一人, 可选成员 } from "@/li
 import { useMe, 默认负责人 } from "@/lib/me-client";
 import { FullnameHint, RemarkAttachEntry } from "./form-watch-bits";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
-import { saveCustomer, checkDuplicate, 推荐人候选, type DuplicateHit, type SaveConflict } from "./actions";
+import { saveCustomer, type SaveConflict } from "@/actions/customer-actions"; import { checkDuplicate, 推荐人候选, type DuplicateHit } from "@/actions/customer-check-actions";
 import { saveChannel } from "@/packs/channel-form";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel, 外贸精简 } from "@/lib/business-config";
 import { 国家候选, 改过的档案, 客户等级, 客户等级说明, 规整官网, type 外贸档案 } from "@/lib/customer-extra";
 import { 查电话 } from "@/lib/phone";
-import { 验客户电话 } from "@/lib/biz-core/contact-format";
+import { 验客户电话 } from "@/lib/contact-format";
 import { 推荐方式 } from "@/lib/referrer-kind";
 import { 带走说法 } from "@/lib/carry-over";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { 去空, 有值 } from "@/lib/empty-value";
-import { useFormGuard } from "@/lib/form-guard";
+import { useFormGuard } from "@/components/form-guard";
 import { 字段是公司, 字段是行业 } from "@/lib/lead-convert";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { 级别选项, 企业级别, 国内叫法, 是国内, 地址每格上限, 地址叫法, 详细地址上限, 简称上限 } from "@/lib/biz-core/customer-v2";
@@ -242,7 +242,7 @@ function CustomerFormInner({
   const [form] = Form.useForm();
   const 我 = useMe();
   const [saving, setSaving] = useState(false);
-  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）
+  // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，components/form-guard.tsx）
   const 守 = useFormGuard({ open, form, 草稿键: editing ? `编辑客户:${editing.id}` : "新建客户", 编辑: !!editing, 关: () => onClose(false), 忙: saving, afterOpenChange: 聚焦首项 });
   const [dup, setDup] = useState<DuplicateHit | null>(null);
   /** 保存时发现别人已经改过这条记录 */

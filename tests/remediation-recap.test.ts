@@ -9,7 +9,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 认意图 } from "@/lib/agent/intents";
 import { 进公海关待办尾, 转让关待办尾 } from "@/lib/project-core/pool-rules";
-import { completePlan } from "@/app/(app)/customers/[id]/actions";
+import { completePlan } from "@/actions/task-actions";
 const tool = (name: string) => TOOLS.find(x => x.name === name)!;
 const ctx = () => ({ userId: state.user.id, userName: "QA", b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] });
 let customerId: string;

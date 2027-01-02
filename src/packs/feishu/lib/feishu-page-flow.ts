@@ -25,8 +25,8 @@ import { 先补取旧原件, 画卡, 存态, 存态持锁, 抢忙详, 更新卡,
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 卡片刚记的能撤, 飞书撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 清暂存, 暂存根 } from "@/packs/feishu/lib/feishu-attach";
-import { 未计入判, 没读出未计入话, 现状算有效, 重算未计入话 } from "@/packs/feishu/lib/feishu-short-raw";
-import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
+import { 未计入判, 没读出未计入话, 现状算有效, 挂着原文的判, 重算未计入话 } from "@/packs/feishu/lib/feishu-short-raw";
+import { AI看意思提示, 短沟通话, 超时短沟通话, type 无效沟通原因 } from "@/lib/biz-core/tri-state-quota";
 import { 记原有 } from "@/packs/feishu/lib/feishu-late-resched";
 
 const prisma = 包库("飞书");
@@ -51,7 +51,24 @@ export async function 页上挑客户写入(me: SessionUser, id: string, custome
   const 因 = await 写后未计入(id).catch(() => null);
   // 写入那一刻只看正文（单发录音正文是占位句 = 「没有文字」），附件挂完才真正算有效：现在算有效就去掉那句错的提示（T-0522）
   if (!因 && (await 页上现状算有效(id))) return { ...r, message: 去短沟通话(r.message) };
-  return 因 ? { ...r, 未计入: 因.未计入, ...(因.原文不足 !== undefined ? { 原文不足: 因.原文不足 } : {}), ...(因.没读出 ? { 原因话: 没读出未计入话 } : {}) } : r;
+  // 挂着聊天原文就不再说「AI 正在看意思」（T-1384）：AI 看的是纪要，有效与否按原文，不论判成哪种原因；没排 AI 的旧话不动
+  const 原判 = r.message.includes(AI看意思提示.三态.replace(/^已保存。/u, "")) ? await 页上原文判(id) : null;
+  let 话 = r.message;
+  if (原判) {
+    话 = 去短沟通话(话);
+    // 不算有效又没弹窗的（只有链接、占位词写够 10 个字），去掉后要另说一句
+    const 补 = 因 ? null : 原判.因 === "只有链接" ? 原文只有链接话 : 原判.因 ? 原文没内容话 : null;
+    if (补) 话 = 话 ? `${话}；${补}` : `已保存。${补}`;
+  }
+  return 因 ? { ...r, message: 话, 未计入: 因.未计入, ...(因.原文不足 !== undefined ? { 原文不足: 因.原文不足 } : {}), ...(因.没读出 ? { 原因话: 没读出未计入话 } : {}) } : { ...r, message: 话 };
+}
+
+const 原文只有链接话 = "聊天原文只有链接，不计入有效沟通";
+const 原文没内容话 = "聊天原文没写出具体内容，不计入有效沟通";
+
+async function 页上原文判(入站id: string) {
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { followUpId: true } });
+  return 行?.followUpId ? 挂着原文的判(行.followUpId).catch(() => null) : null;
 }
 
 async function 页上现状算有效(入站id: string): Promise<boolean> {
@@ -62,7 +79,8 @@ async function 页上现状算有效(入站id: string): Promise<boolean> {
 /** 提示条里「不计入有效沟通」那几句（短沟通话 去掉「已保存。」）去掉；其余提示不动 */
 function 去短沟通话(message: string): string {
   let 出 = message;
-  for (const v of Object.values(短沟通话)) {
+  // AI 看意思那两句（T-1384）：超时那句包含三态那句，先去长的
+  for (const v of [AI看意思提示.超时, AI看意思提示.三态, ...Object.values(短沟通话)]) {
     const 句 = v.replace(/^已保存。/u, "");
     出 = 出.split(`；${句}`).join("").split(句).join("");
   }

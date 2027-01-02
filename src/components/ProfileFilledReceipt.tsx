@@ -9,25 +9,26 @@ import { useRouter } from "next/navigation";
 import { CloseOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useUndoEcho } from "@/components/profile-undo-event";
-import type { 已填回执 } from "@/lib/project/follow-autofill";
+import type { 已填回执 } from "@/lib/agent/follow-autofill";
 
 export default function ProfileFilledReceipt({ 回执, 关 }: { 回执: 已填回执; 关: () => void }) {
   const router = useRouter();
   const 视图中 = useViewAs();
   const [态, set态] = useState<"可撤" | "撤中" | "已撤">("可撤");
   const [话, set话] = useState("");
-  // 在项目页的补画像记录里退了：这张跟着变（T-1884）。一项一项退的攒起来说，后一次不盖前一次
+  // 在项目页的补画像记录里退了、或撤了那条沟通连带退了：这张跟着变（T-1884）。一项一项退的攒起来说，后一次不盖前一次
   const [去向, set去向] = useState<Record<string, "已退" | "改过">>({});
-  useUndoEcho(态 === "已撤" ? undefined : 回执.撤销, () => { set态("已撤"); set话(""); set去向({}); }, (项态) => set去向((旧) => ({ ...旧, ...项态 })));
+  useUndoEcho(态 === "已撤" ? undefined : 回执.撤销, () => { set态("已撤"); set话(""); set去向({}); }, (项态) => { set话(""); set去向((旧) => ({ ...旧, ...项态 })); });
   const 名们 = (哪: "已退" | "改过") => 回执.画像项.filter((x) => 去向[x.键] === 哪).map((x) => x.名).join("、");
   const 退了 = 名们("已退"), 没退 = 名们("改过");
+  const 都有着落 = 回执.画像项.length > 0 && 回执.画像项.every((x) => 去向[x.键]); // 每项都已退或改过：没东西可撤，钮收起（T-1894）
 
   async function 撤() {
     if (!回执.撤销) return;
     set态("撤中");
     set话("");
     try {
-      const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+      const { undoProposal } = await import("@/actions/ai-apply");
       const r = await undoProposal(回执.撤销);
       if (!r.ok) { set话(r.error); set态("可撤"); return; }
       set态("已撤");
@@ -55,8 +56,8 @@ export default function ProfileFilledReceipt({ 回执, 关 }: { 回执: 已填�
         {回执.节点变了 && <div className="muted">节点刚变过，这次只填字段、没有推进</div>}
         {回执.撤销 && !视图中 && (态 === "已撤"
           ? <div className="muted" data-testid="profile-filled-undone">已撤回</div>
-          : <button type="button" className="cli-link" disabled={态 === "撤中"} onClick={() => void 撤()}>撤回这几项</button>)}
-        {退了 && <div className="muted">{`${退了}：已在项目页退回`}</div>}
+          : !都有着落 && <button type="button" className="cli-link" disabled={态 === "撤中"} onClick={() => void 撤()}>撤回这几项</button>)}
+        {退了 && <div className="muted">{`${退了}：已退回`}</div>}
         {没退 && <div className="muted">{`${没退}：写入后又改过，没退`}</div>}
         {话 && <div className="prop-err" role="alert">{话}</div>}
       </div>

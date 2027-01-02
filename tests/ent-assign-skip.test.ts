@@ -14,7 +14,7 @@ vi.mock("@/lib/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 自动分配线索, 撤销自动分配, 设自动分配参与 } from "@/app/(app)/leads/assign-actions";
+import { 自动分配线索, 撤销自动分配, 设自动分配参与 } from "@/actions/lead-assign-actions";
 import { 挑接手人, 起算补, 月份, 自动分配不参与key, 不设配额key, 企划线索计数key, 起算时刻key, type 候选人 } from "@/lib/biz-core/lead-assign";
 import { 读挑人底子 } from "@/lib/enterprise/assign-eta";
 import { 挑并照记, 加照记, 读照记, 写照记, 退照记, 清照记日常, 照记key } from "@/lib/enterprise/assign-skip";

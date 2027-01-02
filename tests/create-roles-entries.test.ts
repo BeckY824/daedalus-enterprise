@@ -10,11 +10,11 @@ const 去注释 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s
 
 describe("服务端新建入口都过 新建限角色 这一关", () => {
   it("saveCustomer 新建口（建档向导、只建客户、首页 AI 建客户、背调存客户都经这里）", () => {
-    const s = 去注释(读("src/app/(app)/customers/actions.ts"));
+    const s = 去注释(读("src/actions/customer-actions.ts"));
     expect(s).toMatch(/!改前 && 被新建限角色拦\(me, await 权限组织\(\)\)\) return \{ ok: false, error: 角色不能新建话 \}/);
   });
   it("建档前挡（建档向导、建档只建客户共用）走 不能新建项目话，它按 能新建", () => {
-    expect(去注释(读("src/app/(app)/projects/actions.ts"))).toMatch(/不能新建项目话\(me, await 权限组织\(\)\)/);
+    expect(去注释(读("src/actions/project-create-actions.ts"))).toMatch(/不能新建项目话\(me, await 权限组织\(\)\)/);
     const p = 去注释(读("src/lib/biz-core/permissions.ts"));
     expect(p).toMatch(/export function 不能新建项目话[\s\S]*?if \(能新建\(me, org\)\) return null;/);
   });
@@ -23,7 +23,7 @@ describe("服务端新建入口都过 新建限角色 这一关", () => {
     expect(去注释(读("src/app/(app)/projects/[id]/load.ts"))).toMatch(/const 能领 = !企业 \|\| \(能新建和领取\(me, org\) && 能领公海\(me, org\)\);/);
   });
   it("给客户建项目 / 导入 / 查重领取并自动分配 不引用 新建限角色（照旧放行）", () => {
-    for (const f of ["src/app/(app)/customers/[id]/project-actions.ts", "src/lib/enterprise/dedupe-claim.ts", "src/app/(app)/customers/import-actions.ts", "src/lib/enterprise-import/apply.ts"]) {
+    for (const f of ["src/actions/customer-project-actions.ts", "src/lib/enterprise/dedupe-claim.ts", "src/app/(app)/customers/import-actions.ts", "src/lib/enterprise-import/apply.ts"]) {
       expect(去注释(读(f)), f).not.toMatch(/被新建限角色拦|角色不能新建话|能新建\(/);
     }
   });
@@ -67,7 +67,7 @@ describe("关着时逐字不变（71b）：原来没判权限的入口，只认�
     expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/直接新建=\{sp\.new === "1" && !新建拦\}/);
   });
   it("线索新建、线索转化也过同一道拦（开着才判）", () => {
-    const t = 去注释(读("src/app/(app)/leads/actions.ts"));
+    const t = 去注释(读("src/actions/lead-actions.ts"));
     expect(t).toMatch(/!input\.id && 被新建限角色拦\(user, await 权限组织\(\)\)\) return \{ ok: false as const, error: 角色不能新建话 \}/);
     expect(t).toMatch(/被新建限角色拦\(user, await 权限组织\(\)\)\) return \{ ok: false as const, error: 角色不能新建话 \};?\s*const 老入口[\s\S]*?const lead = await prisma\.lead\.findUnique/);
   });

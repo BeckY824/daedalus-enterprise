@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 数没填签约两类 } from "@/lib/project/home-cards-db";
+import { 数没填签约两类 } from "@/lib/enterprise/home-cards-db";
 import { 统计起算key } from "@/lib/biz-core/stats-start-pure";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
@@ -55,14 +55,15 @@ describe("269-2 本月赢单说明跟 sp.ss", () => {
   });
   it("没算和链接：不带 ss = 2、不带 ss 链接；带 ss=1 = 1、链接带 ss；条数 = 按链接读出的名单", async () => {
     const { 读项目列表 } = await import("@/lib/project/list");
+    const { 公海超时收回 } = await import("@/lib/flows/timeout-reclaim");
     const 无 = await 顶条({});
     expect(无?.n).toBe(2);
     expect(无?.链接?.ss).toBeUndefined();
-    expect((await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date" } as never))).行.length).toBe(2);
+    expect((await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date" } as never, 公海超时收回))).行.length).toBe(2);
     const 有 = await 顶条({ ss: "1" });
     expect(有?.n).toBe(1);
     expect(有?.链接?.ss).toBe(true);
-    expect((await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date", ss: "1" } as never))).行.length).toBe(1);
+    expect((await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date", ss: "1" } as never, 公海超时收回))).行.length).toBe(1);
   });
 });
 

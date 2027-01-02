@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { CheckOutlined, CloseOutlined } from "@/components/icons";
 import { 取走名片原图, 逐张存 } from "@/lib/card-scan/originals";
 import { 传附件 } from "@/lib/attachment-upload";
-import type { Turn } from "@/lib/home-thread";
+import type { Turn } from "@/lib/agent/home-thread";
 
 type 存法 = NonNullable<Turn["存照片"]>;
 

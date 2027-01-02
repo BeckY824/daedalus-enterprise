@@ -17,13 +17,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/biz-core/visibilit
 import { 规则 } from "@/lib/biz-core/rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件 } from "@/lib/enterprise/customer-list-query";
 import { 三态标们 } from "@/lib/enterprise/tri-state-list";
 import { 加天, 三态扫过键 } from "@/lib/biz-core/tri-state";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project-core/org-rules";
 import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { beijingDay, businessValueOf } from "@/lib/business-clock";
-import { 回收匹配们, 回收收尾 } from "@/lib/agent/recycle-answer";
+import { 回收匹配们, 回收收尾 } from "@/lib/enterprise/recycle-answer";
 
 type 人 = { id: string; name: string };
 const 角色们 = ["销售", "销售管理", "条线总管理", "渠道运营", "教练", "只读管理员"] as const;

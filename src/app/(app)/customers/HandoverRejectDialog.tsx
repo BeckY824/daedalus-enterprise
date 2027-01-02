@@ -5,7 +5,7 @@ import { Input, Modal } from "antd";
 import { 说明脚 } from "@/components/SchemeC";
 import { 拒绝原因上限 } from "@/lib/enterprise/merge-request-words";
 import { 交的 } from "./handover-total";
-import type { 交接行 } from "./handover-actions";
+import type { 交接行 } from "@/actions/handover-actions";
 
 /** 接手人拒绝移交申请 / 拒收交接：原因必填，发起人看得到（T-1565，同 E-428、E-1139）；没办成框留着、字也留着。从 HandoverPending 拆出按需加载 */
 export default function HandoverRejectDialog({ 行, 叫, 忙, 错, 办, 关 }: {

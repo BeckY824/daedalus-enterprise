@@ -1,8 +1,8 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { loadFollowHistory, readFollowHistoryRow, type FollowHistoryCursor } from "./follow-history-actions";
-import type { FollowUpRow } from "./types";
+import { loadFollowHistory, readFollowHistoryRow, type FollowHistoryCursor } from "@/actions/follow-history-actions";
+import type { FollowUpRow } from "@/lib/biz-core/follow-row-type";
 
 type HistoryState = { customerId: string; rows: FollowUpRow[]; hidden: string[]; cursor: FollowHistoryCursor | undefined; hasMore: boolean; paged: boolean };
 const cursorOf = (row?: FollowUpRow): FollowHistoryCursor | undefined => row && { occurredAt: row.occurredAt, id: row.id };

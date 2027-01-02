@@ -8,7 +8,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 看全部, 只读身份中 } from "@/lib/team-scope";
 import { 忘掉企业版范围 } from "@/lib/biz-core/visibility";
-import { 看得到的客户数, 看得到的公海数 } from "@/lib/scope-sql";
+import { 看得到的客户数, 看得到的公海数 } from "@/lib/biz-core/scope-sql";
 import { dayjs } from "@/lib/utils";
 import { 不掉公海的状态, 公海截止, 自动理由 } from "@/lib/pool";
 import { 视图中跳过 } from "@/lib/biz-core/view-as";
@@ -85,7 +85,7 @@ async function 按天扫(me: { id: string; name: string }, 今: Date): Promise<n
  * 这一次渲染看得到的客户总数（带限定）。左栏「客户」角标和客户页页签用同一个数：React 的 cache() 让同一次
  * RSC 渲染里只数一遍（Server Action、路由处理器里它不缓存，每次照数）。企业版开了按组织看客户时，
  * 带范围的客户计数要 Customer LEFT JOIN CustomerPool 全表扫一遍，10 倍数据一次 ~20 ms（2026-10-26 企业版 p95），
- * 压测时 1148 次平均 126 ms（10-28 P1）：带范围时改用裸 SQL 数（lib/scope-sql.ts，三个条件都走索引），不带范围照旧
+ * 压测时 1148 次平均 126 ms（10-28 P1）：带范围时改用裸 SQL 数（lib/biz-core/scope-sql.ts，三个条件都走索引），不带范围照旧
  */
 export const 客户总数 = cache(() => 看得到的客户数());
 
@@ -97,7 +97,7 @@ export const 客户总数 = cache(() => 看得到的客户数());
  * 改成全部客户（和角标同一个数）减公海表条数。限定了也对得上：公海表按「挂在看得到的客户上」限定，
  * 而看得到的客户里本来就含整个公海（可见客户 的第三条），所以带限定数出来的公海表 = 全部公海，
  * 带限定的全部客户 = 看得到的非公海 + 全部公海；互看读两边都不限定。公海表的 customerId 是外键，只有硬删客户才连带删；软删（进回收站）公海行还在，
- * 所以公海这头只数挂在未删客户上的（lib/scope-sql.ts 未删公海数），不然公海多、客户少，两数相加对不上角标。
+ * 所以公海这头只数挂在未删客户上的（lib/biz-core/scope-sql.ts 未删公海数），不然公海多、客户少，两数相加对不上角标。
  * 原负责人回避（11-03）：看得到的客户里不再含他回避的那几位公海客户，公海这头也减掉同样几位（看得到的公海数，只碰他自己那点行），
  * 公式不变，列表条数 = 页签数
  */

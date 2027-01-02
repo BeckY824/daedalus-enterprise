@@ -21,18 +21,18 @@ vi.mock("@/lib/enterprise/restore-number-to-contact", async (原) => {
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { deleteCustomers, 删除前清点 } from "@/app/(app)/customers/actions";
-import { deleteContact, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 关键词分页 } from "@/app/(app)/customers/query";
+import { deleteCustomers, 删除前清点 } from "@/actions/customer-actions";
+import { deleteContact, deleteFollowUp } from "@/actions/customer-detail-actions";
+import { 关键词分页 } from "@/lib/enterprise/customer-list-query";
 import { 删项目 } from "@/lib/flows/delete-project-flow";
 import { 项目不能删提示 } from "@/lib/project-core/db";
-import { 看得到的客户数, 看得到的跟进数 } from "@/lib/scope-sql";
+import { 看得到的客户数, 看得到的跟进数 } from "@/lib/biz-core/scope-sql";
 import { 全公司查号, 回收站里查号 } from "@/lib/enterprise/contact-dedupe";
 import { 回收站列表, 恢复, 彻底删除, 清过期, 每天清一次, 看已删, 能管回收站, 能彻底删除 } from "@/lib/enterprise/soft-delete";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 回收站列表动作, 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/trash-actions";
-import { 从回收站捞回 } from "@/app/(app)/customers/number-actions";
-import { 删除项目 } from "@/app/(app)/projects/actions";
+import { 从回收站捞回 } from "@/actions/number-actions";
+import { 删除项目 } from "@/actions/project-actions";
 import { 捞回客户号落主联系人 } from "@/lib/enterprise/restore-number-to-contact";
 import { 只读角色话 } from "@/lib/biz-core/permissions";
 

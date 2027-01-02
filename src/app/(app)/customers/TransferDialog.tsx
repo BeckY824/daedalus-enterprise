@@ -26,7 +26,7 @@ import { LineFixForm, LineFixKinds, useLineFixFor } from "@/components/LineFixPi
 import { 转让缺话 } from "@/lib/disabled-why";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
-import { 去掉其余字 } from "@/lib/enterprise/cooldown-blocked-words";
+import { 去掉其余字 } from "@/components/cooldown-blocked-words";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 移交作废天数 } from "@/lib/biz-core/handover-expire-days";
 import { 同事项目列表, 转走项目列表 } from "@/components/customer/useCarryConfirm";

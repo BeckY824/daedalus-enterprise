@@ -11,7 +11,7 @@
  */
 import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
 import { 核手填原因 } from "@/lib/biz-core/reason-text";
-import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
+import { 记原因待归, 请归原因 } from "@/lib/biz-core/reason-enroll";
 import { prisma } from "@/lib/prisma";
 import { 范围里的一行 } from "@/lib/request-rows";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -20,7 +20,7 @@ import { 权限组织 } from "@/lib/biz-core/org";
 import { 视图写拦 } from "@/lib/biz-core/view-as";
 import { 创建人只读看, 能编辑项目, 能填结算, 是系统管理员, 老, type 谁 } from "@/lib/biz-core/permissions";
 import { 金额遮角色, 项目金额遮 } from "./amount-mask";
-import { 看已删 } from "@/lib/biz-core/soft-delete-core";
+import { 看已删 } from "@/lib/soft-delete-core";
 import { 合同写 } from "@/lib/team-scope";
 import { 合同口 } from "@/packs/contract-steps";
 import type { 组织 } from "@/lib/project-core/org-core";

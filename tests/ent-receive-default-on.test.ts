@@ -107,8 +107,8 @@ describe("首次登录提示：只弹一次", () => {
 describe("入口接线（源码守卫）", () => {
   const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
   it("设置页新建成员、通讯录同步新建账号都记待提示；应用壳挂提示组件", () => {
-    expect(读("src/app/(app)/settings/actions.ts")).toMatch(/记新成员待提示\(新id\)/);
-    expect(读("src/lib/enterprise/org-sync.ts")).toMatch(/记新成员待提示\(id\)/);
+    expect(读("src/actions/member-admin-actions.ts")).toMatch(/记新成员待提示\(新id\)/);
+    expect(读("src/lib/enterprise-import/org-sync.ts")).toMatch(/记新成员待提示\(id\)/);
     expect(读("src/app/(app)/layout.tsx")).toMatch(/弹接收提示 && <ReceiveNotice/);
   });
 });

@@ -81,6 +81,7 @@ import { GET as 原声 } from "@/app/api/coach-rec/[id]/audio/route";
 import { GET as 取文件 } from "@/app/api/coach-rec/fetch/[id]/route";
 import { POST as 接着录 } from "@/app/api/coach-rec/[id]/resume/route";
 import { POST as 丢段 } from "@/app/api/coach-rec/[id]/drop/route";
+import { 有ffmpeg } from "./helpers/ffmpeg";
 
 const 人 = {
   老板: "cr_boss", // director：系统管理员
@@ -713,7 +714,6 @@ describe("写只走 主题写", () => {
 const 完带 = async (id: string, 体: unknown) => 读(await 传完(请(`/api/coach-rec/${id}/finish`, { method: "POST", body: JSON.stringify(体) }), 参({ id })));
 const 续录 = async (id: string) => 读(await 接着录(请(`/api/coach-rec/${id}/resume`, { method: "POST" }), 参({ id })));
 const 丢 = async (id: string) => 读(await 丢段(请(`/api/coach-rec/${id}/drop`, { method: "POST" }), 参({ id })));
-const 有ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0 && spawnSync("ffprobe", ["-version"]).status === 0;
 
 describe("录音 PR3：补段、丢段、打断", () => {
   beforeEach(() => 开关(true));

@@ -20,7 +20,7 @@ import { getBusiness } from "@/lib/business";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 清空暂存 } from "@/lib/import/staging";
 import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
-import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
+import { 出口C建线索 } from "@/actions/repeat-inquiry-actions";
 
 const 钟 = new Date(1_700_020_000_000);
 const 号 = "13800000001";

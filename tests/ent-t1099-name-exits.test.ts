@@ -47,32 +47,32 @@ import { 读的我 } from "@/lib/team-scope";
 import { 查占写档案 } from "@/lib/enterprise/customer-extra-save";
 import { 字段权限key } from "@/lib/biz-core/field-perm";
 import { 待确认 } from "@/lib/biz-core/handover-db";
-import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
-import { 撤回合并单 } from "@/app/(app)/customers/merge-actions";
+import { 待确认的交接, 确认交接 } from "@/actions/handover-actions";
+import { 撤回合并单 } from "@/actions/merge-actions";
 import { 名字在别处 } from "@/lib/agent/find-name";
 import { 落点保住脚本 } from "@/lib/link-focus-head";
-import { convertLead } from "@/app/(app)/leads/actions";
-import { 一键建培育项目, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { convertLead } from "@/actions/lead-actions";
+import { 一键建培育项目, 建项目带走的项目 } from "@/actions/customer-project-actions";
 import { businessDayjs } from "@/lib/business-clock";
 import { 读名单项目 } from "@/lib/project/list";
 import { 点得开的项目 } from "@/lib/enterprise/favorites";
 import { 名字打码器 } from "@/lib/biz-core/name-mask";
 import { 字典of } from "@/lib/project-core/stage-dict";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
-import { detachContact, undoDetachContact, deleteUnassignedContact, restoreContact } from "@/app/(app)/customers/[id]/actions";
-import { 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
-import { mergeLeadInto } from "@/app/(app)/leads/actions";
+import { detachContact, undoDetachContact, deleteUnassignedContact, restoreContact } from "@/actions/customer-detail-actions";
+import { 查重领取框数据 } from "@/actions/dedupe-claim-actions";
+import { mergeLeadInto } from "@/actions/lead-actions";
 import { 读我的通知 } from "@/actions/notice-actions";
-import { 列对话, 读对话 } from "@/app/(app)/dashboard/threads";
+import { 列对话, 读对话 } from "@/actions/chat-threads";
 import { 名字打过码 } from "@/lib/biz-core/name-mask";
-import { 并进来的合并单, 项目合并单们 } from "@/app/(app)/customers/merge-actions";
+import { 并进来的合并单, 项目合并单们 } from "@/actions/merge-actions";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import Markdown from "@/components/Markdown";
 import { 按客户编号读操作日志 } from "@/app/(app)/settings/audit-customer-actions";
 import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
-import { saveTask, savePlan, saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 分配带走的项目, 批量客户自动分配预看, 批量客户自动分配, 我分出去的线索 } from "@/app/(app)/leads/assign-actions";
+import { saveTask, savePlan, saveFollowUp } from "@/actions/customer-detail-actions";
+import { 分配带走的项目, 批量客户自动分配预看, 批量客户自动分配, 我分出去的线索 } from "@/actions/lead-assign-actions";
 
 const 人 = { 老板: "nm_boss", 教练: "nm_coach", 兼管: "nm_cm", 甲: "nm_a", 乙: "nm_b" } as const;
 type 谁 = keyof typeof 人;
@@ -486,12 +486,12 @@ describe("带星原名照搬、别家名字按对方打码", () => {
   });
 });
 
-import { saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
+import { saveUnassignedContact } from "@/actions/customer-detail-actions";
 import { 读现值 } from "@/lib/agent/current-values";
 import { TOOLS, TOOL_MAP } from "@/lib/agent/tools";
 import { getBusiness } from "@/lib/business";
 import { 造打码器 } from "@/lib/biz-core/name-mask";
-import { 合并客户 as 合并客户2 } from "@/app/(app)/customers/merge-actions";
+import { 合并客户 as 合并客户2 } from "@/actions/merge-actions";
 import CustomersPage2 from "@/app/(app)/customers/page";
 describe("第二轮审查：合并补简称、列表里的别家客户名、带星原名照搬", () => {
   const 建客 = (name: string, 属: 谁, 别 = {}) => raw.customer.create({ data: { name, phone: "", salesOwnerId: 人[属], ...别 } });
@@ -609,7 +609,7 @@ describe("飞书选人卡、挂靠只读卡、X³ 项目建议卡", () => {
   });
   it("合并客户框：兼教练拿自己的客户并同事的，并排里对方客户名打码、自己的给全名；负责人对方看自己的照给", async () => {
     const 自客 = (await raw.customer.create({ data: { name: "探客兼13611112222", phone: "", salesOwnerId: 人.兼管 } })).id;
-    const { 预览合并, 预览合并申请 } = await import("@/app/(app)/customers/merge-actions");
+    const { 预览合并, 预览合并申请 } = await import("@/actions/merge-actions");
     const 名格 = (p: { 并排: { 格: string; 留下: string; 并掉: string }[] } | null | undefined) => p?.并排.find((r) => r.格 === "客户名称");
     try {
       忘掉企业版范围();
@@ -703,7 +703,7 @@ describe("X³ 报错话、写入卡、读数里的自由文字", () => {
     expect(await 改("乙")).toContain("备13655557777");
   });
   it("对话改名：改名框带的是打过码的标题，存回去还是原号", async () => {
-    const { 重命名对话 } = await import("@/app/(app)/dashboard/threads");
+    const { 重命名对话 } = await import("@/actions/chat-threads");
     const { id } = await raw.aiConversation.create({ data: { ownerId: 人.兼管, title: "问13655558888的事" } });
     expect(await 以("兼管", () => 重命名对话(id, "再问136****8888的事"))).toEqual({ ok: true });
     expect((await raw.aiConversation.findUnique({ where: { id } }))!.title).toBe("再问13655558888的事");
@@ -744,7 +744,7 @@ describe("X³ 报错话、写入卡、读数里的自由文字", () => {
     // 同一条计划标题在「我待跟的」原定、接力抬头、首页建议句、复盘看板
     await raw.followPlan.updateMany({ where: { ownerId: 人.兼管, customerId: { in: [甲客, 乙客] } }, data: { plannedAt: new Date(Date.now() - 3 * 86_400_000) } });
     const { 带到期, 接力抬头 } = await import("@/lib/enterprise/customer-due-list");
-    const { loadWatchlistPage } = await import("@/lib/sentinel-data");
+    const { loadWatchlistPage } = await import("@/lib/biz-core/sentinel-data");
     const 我 = { id: 人.兼管, role: "SALES" };
     const 处 = await 以("兼管", async () => ({
       原定: await 带到期(true, 我.id, [甲客, 乙客].map((id) => ({ id, salesOwnerId: "别人" }))),
@@ -777,7 +777,8 @@ describe("X³ 回顾、渠道、盯盘、签约读数", () => {
 import ShippingPage from "@/app/(app)/shipping/page";
 import { 取首页待办 } from "@/app/(app)/dashboard/todo-actions";
 import { 老客户清单 } from "@/lib/research/similar";
-import { 项目页去向, 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { 项目页去向 } from "@/lib/biz-core/project-page-where";
 import { 财务板块键 } from "@/lib/project-core/finance-board/switch";
 import { setSetting } from "@/lib/settings";
 import { 指定人键 } from "@/lib/biz-core/finance-people-core";

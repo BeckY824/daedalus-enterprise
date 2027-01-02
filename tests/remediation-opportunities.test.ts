@@ -8,7 +8,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
 // 商机的新建 / 编辑 / 拖阶段入口 2026-11-11 删了（企业版只用项目，走不到），只剩签约那条线还引着的 setOppStatus
-import { setOppStatus } from "@/app/(app)/opportunities/actions";
+import { setOppStatus } from "@/actions/opportunity-actions";
 let customerId: string;
 beforeEach(async () => {
   await resetDb(); invalidateSettingsCache();

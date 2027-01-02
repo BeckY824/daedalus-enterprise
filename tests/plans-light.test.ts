@@ -1,5 +1,5 @@
 /**
- * 跟进计划页轻列表的紧凑写法（lib/plans-light.ts）和原来的轻列表对拍：
+ * 跟进计划页轻列表的紧凑写法（lib/biz-core/plans-light.ts）和原来的轻列表对拍：
  *   - 压了再解，和直接展开轻列表一字不差：ISO 时间（毫秒、秒、分钟精度，1970 年前、很远的将来）、只有日期的、
  *     没时间的、写法不标准的时间串、乱序、同一时刻、各种 id，过一遍 JSON 也一样
  *   - key 里有逗号、前缀不认识：不压（返回 null），页面照原来拿轻列表
@@ -8,8 +8,8 @@
  *   - 整页（page.tsx）：分批时给 紧 不给 轻，解出来就是 取计划页 的轻列表；个人版两样都不给；压不了照原样给 轻
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
-import { 压轻, 解轻 } from "@/lib/plans-light";
-import type { 轻行 } from "@/lib/plans-page";
+import { 压轻, 解轻 } from "@/lib/biz-core/plans-light";
+import type { 轻行 } from "@/lib/biz-core/plans-page";
 
 const state = vi.hoisted(() => ({ user: { id: "", name: "QA", email: "qa", role: "ADMIN", title: "管理员" } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => state.user }));
@@ -17,7 +17,7 @@ vi.mock("@/app/(app)/follow-ups/plans/PlansView", () => ({ default: () => null }
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import PlansPage from "@/app/(app)/follow-ups/plans/page";
-import { 取计划页 } from "@/lib/plans-page";
+import { 取计划页 } from "@/lib/biz-core/plans-page";
 import { 读每组 } from "@/lib/plans-groups";
 import { 北京日 } from "./helpers/beijing-date";
 

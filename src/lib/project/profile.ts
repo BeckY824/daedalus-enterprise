@@ -1,4 +1,4 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import { 全进程上下文 } from "@/lib/process-als";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
@@ -24,7 +24,7 @@ type 谁 = { id: string; role: string };
 type 事务 = Prisma.TransactionClient;
 export type 事务内留痕写 = (tx: 事务, 变了: 画像字段[]) => Promise<void>;
 type 事务内留痕上下文 = { 写: 事务内留痕写; /** 取过一次就置 true：同一调用链里后面再写画像不再带这条留痕（防嵌套多记 ai_undo） */ 用过?: boolean; /** 写前期望值：键 → 现值；事务内读到的不一样就不写 */ 期望?: Partial<Record<画像字段, string[]>>; /** 粘贴直写第二步（home-paste-autoadvance 显式关）：这次写画像不顺带按必填推进（同样不经 Action 参数，浏览器伪造不了） */ 不推进?: boolean; /** 同一事务里写之前再查一遍（回 拒 整次不写；不推 = 不顺带推进） */ 前?: (tx: 事务) => Promise<{ 拒?: string; 不推?: boolean }>; /** 推进之后、提交之前记账，抛错整笔回滚 */ 后?: (tx: 事务, 推进: string[]) => Promise<void> };
-const 事务内留痕 = new AsyncLocalStorage<事务内留痕上下文>();
+const 事务内留痕 = 全进程上下文<事务内留痕上下文>("事务内留痕@profile");
 export function 带事务内留痕<T>(写: 事务内留痕写, fn: () => Promise<T>, 期望?: Partial<Record<画像字段, string[]>>, 选项?: Pick<事务内留痕上下文, "不推进" | "前" | "后">): Promise<T> {
   return 事务内留痕.run({ 写, 期望, ...选项 }, fn);
 }

@@ -5,9 +5,9 @@
  * 钉法（扫源码，不连库、不 import 业务代码）：src 里每个摆了长文本框（Input.TextArea / TextArea / textarea）的 .tsx，
  * 要接上草稿——下面三种之一：
  *   - useFormDraft(…)（components/FormDraft.tsx：useState 写的表单、就地改的格子）
- *   - useFormGuard({ …草稿键: <不是 null>… })（lib/form-guard.tsx：antd 表单弹窗）
+ *   - useFormGuard({ …草稿键: <不是 null>… })（components/form-guard.tsx：antd 表单弹窗）
  *   - 草稿全名(…)（自己按格存的，项目建档向导）
- * 接了的还得在交成功时清掉（调 .存好了()）。确实不该留草稿的列进 不留草稿，写清为什么。
+ * 接了的还得在交成功时清掉（调 .存好了()；存完还开着的调 .存好接着填()）。确实不该留草稿的列进 不留草稿，写清为什么。
  * 存取规矩（只存本机 localStorage、按人分、3 天、读写包 try）见 tests/form-draft.test.ts
  */
 import { describe, it, expect } from "vitest";
@@ -23,7 +23,7 @@ const 不留草稿: Record<string, string> = {
   "src/app/(app)/projects/[id]/TalkRow.tsx": "沟通正文就地改的那一格：从项目详情挪出来，行为没变（改的是已存的字，没存上框不关、字还在）",
   "src/app/(app)/projects/[id]/ReasonBoxes.tsx": "终止 / 丢单框里关着手写开关时的补充说明：从项目详情挪出来、原来就每次打开清空；手写开着时走 ReasonWrite，自带草稿",
   "src/app/(app)/delete-requests/DeleteRequestsView.tsx": "删除申请的拒绝理由框：一句话（200 字内）、点拒绝就发出去；丢了重写一句，不值得留草稿",
-  "src/app/(app)/projects/ShareConfirmBar.tsx": "共享确认的拒绝理由框：一句话（200 字内）、点确定拒绝就发出去；丢了重写一句，不值得留草稿",
+  "src/components/project/ShareConfirmBar.tsx": "共享确认的拒绝理由框：一句话（200 字内）、点确定拒绝就发出去；丢了重写一句，不值得留草稿",
   "src/packs/coach/ui/script-library/StarPending.tsx": "待确认录音的话术摘要框（确认人几句话写成话术）和驳回理由框：摘要由录音要点摘出、驳回一句话；录音原处还在，丢了重写；摘要来自带号码的通话，不留在浏览器里",
   "src/packs/finance/ui/projects/id/ProjectSettle.tsx": "撤销结算确认的原因框：一次性的短原因，写错了重打一句；不该把一句操作原因留在浏览器里",
   "src/app/(app)/customers/[id]/LineWithdrawBox.tsx": "条线总管理撤回转让的理由框：一句话、点撤回就发出去；丢了重写一句，不值得留草稿",
@@ -41,7 +41,7 @@ const 不留草稿: Record<string, string> = {
   "src/app/(app)/objections/ObjectionsView.tsx": "转让异议理由（200 字以内一句话），框关了丢了重写一句；提交不成不关框，不值得为它留草稿",
   "src/app/(app)/customers/TransferItemized.tsx": "转让框里的必填原因（200 字以内的一句客户原话摘要），框关了丢了重写一句；转让不成不关框，不值得为它留草稿",
   "src/app/(app)/projects/[id]/TransferModal.tsx": "项目转让的一句理由（200 字以内，可不填）：转让不成不关框、字还在，丢了重写一句，同客户转让框",
-  "src/app/(app)/projects/[id]/GiveUpDialog.tsx": "豁免框里选「其他」时补一句原因（100 字以内、一月一次），丢了重写一句；不值得为它留草稿",
+  "src/components/project/GiveUpDialog.tsx": "豁免框里选「其他」时补一句原因（100 字以内、一月一次），丢了重写一句；不值得为它留草稿",
   "src/packs/finance/ui/invoicing/InvoicingView.tsx": "手改可开票金额框里必填的一句原因（200 字以内），丢了重写一句；不值得为它留草稿",
 };
 
@@ -85,7 +85,7 @@ function 接了草稿(s: string): boolean {
 const 文件们 = 列文件(path.join(根, "src"))
   // Windows 上是反斜杠：统一成正斜杠，名单才对得上
   .map((f) => path.relative(根, f).split(path.sep).join("/"))
-  .filter((f) => !f.startsWith("src/lib/form-guard") && f !== "src/components/FormDraft.tsx")
+  .filter((f) => !f.startsWith("src/components/form-guard") && f !== "src/components/FormDraft.tsx")
   .map((f) => ({ f, s: fs.readFileSync(path.join(根, f), "utf8") }));
 
 describe("长表单默认留草稿", () => {
@@ -95,8 +95,8 @@ describe("长表单默认留草稿", () => {
   });
 
   it("接了草稿的，交成功时清掉（调 存好了）", () => {
-    const 不清 = 文件们.filter(({ s }) => (/\buseFormDraft\(/.test(s) || 守卫调用们(s).length > 0) && !/\.存好了\(\)/.test(s)).map(({ f }) => f).filter((f) => !(f in 清空即删));
-    expect(不清, "这些文件接了草稿但存上之后没调 .存好了()，草稿会一直带回").toEqual([]);
+    const 不清 = 文件们.filter(({ s }) => (/\buseFormDraft\(/.test(s) || 守卫调用们(s).length > 0) && !/\.存好(?:了\(\)|接着填\()/.test(s)).map(({ f }) => f).filter((f) => !(f in 清空即删));
+    expect(不清, "这些文件接了草稿但存上之后没调 .存好了() 或 .存好接着填()，草稿会一直带回").toEqual([]);
   });
 
   it("useFormGuard 的草稿键必须写（写 null 要在同一行旁边说为什么）", () => {
