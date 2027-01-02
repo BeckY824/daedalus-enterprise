@@ -14,7 +14,8 @@ jobs:
   ab:
     name: 比速度 ${{ matrix.mode }}
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    # 两版打包加轮流压约 30 分钟；只有 30 人那项红时两版各重压一遍，再加约 20 分钟（ab-gate.mjs 头注）
+    timeout-minutes: 90
     env:
       NODE_OPTIONS: --max-old-space-size=8192
     strategy:

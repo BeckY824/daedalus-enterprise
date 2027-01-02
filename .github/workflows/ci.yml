@@ -648,6 +648,9 @@ jobs:
           done
       - name: A：同机比前后（重测）
         run: node scripts/perf/ab-gate.mjs --base /tmp/base --mode A --out /tmp/perf
+        # 只在这一步打包不查类型（next.config.ts）：重测只比快慢，类型由 lint 和第一台的打包查
+        env:
+          CRM_PERF_SKIP_TYPECHECK: "1"
       - name: 结果写进 Summary
         if: always()
         run: cat /tmp/perf/ab.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
@@ -691,6 +694,9 @@ jobs:
           done
       - name: B：同机比前后（重测）
         run: node scripts/perf/ab-gate.mjs --base /tmp/base --mode B --out /tmp/perf
+        # 只在这一步打包不查类型（next.config.ts）：重测只比快慢，类型由 lint 和第一台的打包查
+        env:
+          CRM_PERF_SKIP_TYPECHECK: "1"
       - name: 结果写进 Summary
         if: always()
         run: cat /tmp/perf/ab.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

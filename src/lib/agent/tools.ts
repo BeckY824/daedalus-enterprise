@@ -6,7 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
-import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/biz-core/own-project-follow"; import { 核日子, 原话那天 } from "./plan-week-check"; import { 并同事计划, 卡序 } from "./plan-batch-dup"; import { 核改期 } from "./plan-reschedule"; import { 标默认钟点 } from "./plan-keep-clock"; import { 注出处 } from "./plan-date-said";
+import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/biz-core/own-project-follow"; import { 核日子, 原话那天 } from "./plan-week-check"; import { 并同事计划, 卡序 } from "./plan-batch-dup"; import { 核改期 } from "./plan-reschedule"; import { 标默认钟点 } from "./plan-keep-clock"; import { 注出处 } from "./plan-date-said"; import { 去掉没点名的项目 } from "./follow-pick-project";
 import { 有效类别们, 待归纳类 } from "@/lib/biz-core/reason-class-read";
 import { 合同金额说明, 已开票金额说明 } from "./query-contract-note"; import { 按合计查, 进库规格, 按合计的表 } from "./query-contract-sum";
 import { 状态条件换值, 状态现名 } from "./status-dict-names";
@@ -1786,7 +1786,7 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
         const 习惯 = await 常用沟通方式of(ctx.userId).catch(() => null);
         if (习惯) a = kind === "add_plan" ? { ...a, method: 习惯.method || FOLLOW_TYPE_MAP[习惯.type]?.label } : { ...a, type: 习惯.type, ...(习惯.method ? { method: 习惯.method } : {}) };
       }
-      const 要改 = a.改下一步 === true || a.改下一步 === "true"; // 改期标记只由服务端拼（T-1373）：模型只说是不是，给对象形式的一律丢掉
+      if (kind === "add_followup") a = await 去掉没点名的项目(a, ctx, c.id); const 要改 = a.改下一步 === true || a.改下一步 === "true"; // 改期标记只由服务端拼（T-1373）：模型只说是不是，给对象形式的一律丢掉
       if (kind === "add_plan") a = { ...a, 改下一步: undefined }; const 备 = 理备注(kind, a, 现值, ctx.问题); if ("回" in 备) return 备.回; a = 备.a; // 备注接在旧的后面（T-1497）
       // 市场判定（终止的去向 / 原因）只认人在卡上点的提交（apply.ts），模型这一路不收：不让大模型替人把线索终止
       const r0 = buildProposal(`${kind}-${卡序(ctx.proposals)}-${c.id || 新客户卡尾(c.name)}`, kind, c, { ...a, 市场判定: undefined }, ctx.b);

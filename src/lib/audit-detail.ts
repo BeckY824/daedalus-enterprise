@@ -72,6 +72,7 @@ export function 明细文字(raw: string | null): string {
   } catch {
     return raw;
   }
+  if (typeof o === "string") return o;
   if (o === null || typeof o !== "object") return raw;
   if (Array.isArray(o)) return o.length ? o.map((x) => 值("", x, null)).join("\n") : "—";
   const 行 = 对象行(o as Record<string, unknown>);

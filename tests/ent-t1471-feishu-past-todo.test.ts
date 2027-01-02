@@ -33,6 +33,7 @@ vi.mock("@/lib/agent/run", async (原) => ({
 
 import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import { 处理卡片回调 } from "@/packs/feishu/lib/feishu-card-action";
+import { 过期句 } from "@/packs/feishu/lib/feishu-todo-past";
 import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 
 const T0 = 1_800_000_000_000; // 固定时钟（北京当天下午）
@@ -255,6 +256,18 @@ describe("过期待办的其他场面", () => {
     await 点写入("ev_3");
     expect([await prisma.followUp.count(), await prisma.followPlan.count()]).toEqual([撤后, 0]);
     expect(回卡).not.toContain("已写入跟进");
+  });
+});
+
+describe("文字转发后选客户补拟（T-1899）", () => {
+  it("过了日子的约定记着原日子、说不会记；没说哪天的照旧留空", async () => {
+    const { 默认出卡 } = await import("@/packs/feishu/lib/feishu-direct");
+    拟 = [{ subject: "回访确认样品结果", plannedAt: 天(-2) }, { subject: "约演示", plannedAt: "" }];
+    const 我 = await prisma.user.findFirstOrThrow({ where: { email: "me@t.local" } });
+    const { 卡们 } = await 默认出卡({ 文: "客户：前天下午回访", 我: { id: 我.id, name: 我.name, email: 我.email, role: "SALES", title: "" } as never, 客户: { id: 客, 名: "星河示例电子" }, 围: true, 转发: true });
+    const 待办 = 卡们.filter((c) => c.kind === "add_plan") as { plannedAt?: string; 过期日?: string }[];
+    expect(待办.map((c) => [c.plannedAt, c.过期日])).toEqual([["", 天(-2)], ["", undefined]]);
+    expect(过期句(卡们, false)).toContain("这条不会记");
   });
 });
 

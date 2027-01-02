@@ -7,6 +7,9 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
 
 const 开关 = new Map<string, boolean>();
+/** 假模型给的计划日期；默认是年份写错的那个 */
+let 模型日 = "1999-01-05";
+let 模型卡 = {};
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
 vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
@@ -16,7 +19,7 @@ vi.mock("@/lib/agent/run", async (原) => ({
   runAgent: async () => {
     const { 去过期日子 } = await import("@/lib/agent/past-day");
     const dayjs = (await import("dayjs")).default;
-    return { proposals: [去过期日子({ kind: "add_plan", plannedAt: "1999-01-05" }, dayjs(new Date(10954 * 86_400_000 + 7_200_000))).卡] };
+    return { proposals: [去过期日子({ kind: "add_plan", plannedAt: 模型日, ...模型卡 }, dayjs(new Date(10954 * 86_400_000 + 7_200_000))).卡] };
   },
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
@@ -347,9 +350,19 @@ describe("提示只认说得准的日子", () => {
 });
 
 describe("补拟的跨年日期", () => {
-  it("文字转发改正年份，和第一遍一致；压缩包过去的日子不出待办卡", async () => {
+  afterEach(() => { 模型日 = "1999-01-05"; 模型卡 = {}; });
+  it("文字转发选了客户：过了日子的约定卡上说没记，不出没日期的待办", async () => {
+    const { 行, 消息号 } = await 选人行();
+    模型日 = "1999-12-20";
+    模型卡 = { id: "p9", customerId: 客户, customerName: "x", subject: "给报价", method: "微信", reason: "r" };
+    await 跑(点(消息号, "pick", { i: 0 }), 依赖({ 出卡: 默认出卡 }));
+    await vi.waitFor(async () => expect((await 读(行.id)).draftJson).toContain("过期日"));
+    await vi.waitFor(() => expect(末卡()).toContain("日子已经过了，没有记"));
+    expect(末卡()).not.toContain("没写日期");
+  });
+  it("文字转发改正年份，和第一遍一致；压缩包过去的日子不改年、记着原日子", async () => {
     const 问 = { 文: "—— 1999-12-29 ——\n1 月 5 日给样品", 我: { id: 我, name: "becky", role: "SALES" } as never, 客户: { id: 客户, 名: "星河" }, 围: true };
     const 日 = async (额外: { 转发?: boolean }) => ((await 默认出卡({ ...问, ...额外 })).卡们[0] as unknown as { plannedAt: string } | undefined)?.plannedAt;
-    expect([await 日({ 转发: true }), await 日({})]).toEqual(["2000-01-05", undefined]);
+    expect([await 日({ 转发: true }), await 日({})]).toEqual(["2000-01-05", ""]); // 压缩包过期的留卡说「不会记」（T-1899）
   });
 });
