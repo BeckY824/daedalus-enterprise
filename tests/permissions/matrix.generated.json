@@ -266,7 +266,7 @@
       "src/lib/agent/usage-guide.ts": "f2ecc7d5e92dd845",
       "src/lib/agent/usage-tool.ts": "0ce0567ee2fb744a",
       "src/lib/ai-quota.ts": "5e67ae0dc3992fbc",
-      "src/lib/auth.ts": "05a35ff5151c3fe4",
+      "src/lib/auth.ts": "c3f81ac794ecd97c",
       "src/lib/biz-core/assign-line.ts": "14bc0b0e690f5aed",
       "src/lib/biz-core/assign-use.ts": "25791b24c5b902d4",
       "src/lib/biz-core/await-assign-scope.ts": "ebd65de2cad0d0a4",
