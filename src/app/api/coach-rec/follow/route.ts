@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { 读沟通录音入口, 贴纪要给界面, 通知录音不能填话 } from "@/lib/enterprise/follow-rec-entry";
 import { 包没装 } from "@/lib/packs-off";
+import { 停付拒 } from "@/packs/coach/ui/api/coach-rec/common";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,6 +26,8 @@ export async function POST(req: Request) {
   if (包没装("教练")) return new Response(null, { status: 404 });
   const me = await getCurrentUser();
   if (!me) return 回({ error: "请先登录" }, 401);
+  const 停 = 停付拒();
+  if (停) return 停;
   const 体 = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const r = await 贴纪要给界面(me, 体?.projectId, 体?.文);
   return r.ok ? 回(r) : 回({ error: r.error }, 400);

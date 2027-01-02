@@ -3,6 +3,7 @@
  * 看不到金额的人（遮角色 / 金额遮 / 创建人只读视图）= null，整块不给；没有合同行又不能写的人也不给（没东西可看）。
  */
 import { 原因填写开着, 读原因门槛 } from "@/lib/biz-core/reason-text-db";
+import { 包没装 } from "@/lib/packs-off";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看已删 } from "@/lib/soft-delete-core";
@@ -33,7 +34,7 @@ export async function 合同卡数据of(
     合计: 合计分行(合同们),
     能写,
     ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}),
-    结算已确认: p.settleStatus === "已确认",
+    结算已确认: !包没装("财务") && p.settleStatus === "已确认", // 没装财务：卡里不提结算（以前确认过的状态还留在库里）
     项目格: { 数: p.contractAmount, 币: p.contractAmount == null ? null : (p.contractCurrency || p.currency) },
   };
 }

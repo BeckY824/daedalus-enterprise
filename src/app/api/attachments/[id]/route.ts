@@ -18,6 +18,7 @@ import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
+import { 包停了, 停用话 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -119,6 +120,8 @@ export async function DELETE(_req: Request, ctx: 参数) {
   if (是附件编号(id) && !(await prisma.attachment.findFirst({ where: { id }, select: { id: true } }))) return NextResponse.json({ ok: true });
   const r = await 取(id, "删");
   if ("错" in r) return NextResponse.json({ error: r.错 }, { status: r.状态 });
+  // 回款、发票、合同、低价同意、平台批次上的附件是财务的（T-1906）
+  if (包停了("财务") && [r.a.paymentId, r.a.invoiceId, r.a.contractId, r.a.contractChangeId, r.a.priceLogId, r.a.settleId, r.a.settleReceiptId].some(Boolean)) return NextResponse.json({ error: 停用话("财务") }, { status: 403 });
   // 凭证附件：先条件删凭证行（只删没挂上的），删到恰好一行才删文件；这一刻被别处挂上了（0 行）就不删文件
   if (await prisma.entInvalidProof.findUnique({ where: { attachmentId: r.a.id }, select: { id: true } })) {
     const 删了 = await prisma.entInvalidProof.deleteMany({ where: { attachmentId: r.a.id, usedAt: null } });

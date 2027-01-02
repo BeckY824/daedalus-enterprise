@@ -47,6 +47,7 @@ import { 预览回退Action, 回退上一版Action } from "./revert-trial-action
 import { 导出必填拦截Action } from "./required-block-actions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 读操作日志页, 读必填拦截记录 } from "@/lib/enterprise/log-read";
+import { 日志认名字 } from "@/lib/biz-core/audit-names";
 import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import type { 粘贴开关键 } from "@/lib/enterprise/paste-switches";
 import { 读库能力开关, 载入能力开关 } from "@/lib/capability-store";
@@ -267,6 +268,8 @@ async function SettingsBody() {
     有规矩("设置") ? 服务端零散口.飞书登录凭据().then((c) => c !== null || users.some((u) => !!u.feishuOpenId)) : false,
   ]);
   const 回收上限 = 回收区?.设置 ?? null;
+  // 明细里的编号换成名字：两份日志合在一起批量查一次（T-1804）
+  const 认过名 = await 日志认名字([...logs, ...(导出日志 ?? [])]);
   // 规则关着（线索分配 = null）时没有成员表，被暂停的人单独给
   const 规则关着的暂停们 = 线索分配 === null && 回收区 ? 回收区.暂停们 : null;
   // 规则开着：成员表只列能接线索的销售，别的角色被暂停了另列，不然没有地方确认恢复（T-0880）
@@ -515,11 +518,11 @@ async function SettingsBody() {
       aiUsage={可看 ? aiUsage : [] /* 全公司合计只发给看得到「AI 接入」的人（同 isAdmin） */}
       我的AI用量={我的用量}
       用量明细={用量明细}
-      logs={logs.map(成日志行)}
+      logs={认过名.slice(0, logs.length).map(成日志行)}
       销管看日志={销管看日志}
       日志更早={日志更早}
       拦截记录={拦截记录}
-      导出记录={导出日志 && 导出日志.map(成日志行)}
+      导出记录={导出日志 && 认过名.slice(logs.length).map(成日志行)}
       /* 合并台账（12-02）：只给系统管理员，动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
       合并台账={有规矩("设置") && 可进 && 是系统管理员(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
       /* 附件占比（二阶段 5.2）：开关显式开 + 系统管理员；动作里再判一遍 */

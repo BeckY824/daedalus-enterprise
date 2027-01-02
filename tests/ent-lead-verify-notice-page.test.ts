@@ -119,7 +119,7 @@ async function 对得上代判行(谁: string, id: string) {
 /** 最后一条提醒：链到项目页的打得开、按钮和页面一字不差 */
 async function 对得上项目页(谁: string, id: string) {
   const n = (await 收到(谁)).at(-1)!;
-  expect(n.link).toBe(`/projects/${id}#lead-verify`);
+  expect(n.link).toBe(`/projects/${id}?card=lead-verify#lead-verify`);
   expect(await 打开(谁, id)).toMatch(/^(OK|REDIRECT:\/customers\/)/);
   const 按钮 = await 页上按钮(谁, id);
   expect(按钮.length).toBeGreaterThan(0);
@@ -267,6 +267,19 @@ describe("必改 3：员工看得到的地方不露旧步名", () => {
       const n = (await prisma.entNotice.findFirstOrThrow({ where: { userId: 谁, title: { startsWith: "线索验证已由" } } }));
       expect(n.body).toContain("在等负责人判定");
       expect(n.body).not.toMatch(旧步名);
+      expect(n.link).toBe(`/projects/${id}?card=lead-verify#lead-verify`); // 转到客户页也弹得出面板
+    }
+  });
+  it("代判完的通知：打不开项目的复核人不带链接、写找谁（判完的已不在「待复核的线索」里）", async () => {
+    const id = await 线索(系统管, {}, 市场);
+    await 等(id, "市场复核");
+    await 扫到("11:30");
+    expect(await 创建人代判({ id: 系统管, role: "ADMIN" }, id, "市场复核", { 有效: true }, 点("11:30"))).toMatchObject({ ok: true });
+    for (const 谁 of [市场, 市管]) {
+      expect(await 打开(谁, id)).toBe("NOT_FOUND");
+      const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: 谁, title: { startsWith: "线索验证已由" } } });
+      expect(n.link || "").toBe("");
+      expect(n.body).toContain("你打不开这条记录的话，请找");
     }
   });
   it("复核判无效发给负责人的结果标题", async () => {

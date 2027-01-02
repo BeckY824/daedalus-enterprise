@@ -394,7 +394,7 @@ describe("P-线索-07 E-1006 创建人代判（库级）", () => {
       expect(节点痕[0].reason).toContain("mkt（创建人）代判");
       expect((await 痕们(id))[0].userId).toBe(市员.id);
       const 通 = await prisma.entNotice.findFirst({ where: { title: { startsWith: "线索验证已由" } } });
-      expect(通?.link).toContain("#lead-verify");
+      expect(通?.link).toBe(`/projects/${id}?card=lead-verify#lead-verify`);
     });
 
     it("P-线索-07 创建人（市场）代判初判无效 → 复核名单排除他：他不能复核、不能再代判复核，复核交他的直属市场管理", async () => {

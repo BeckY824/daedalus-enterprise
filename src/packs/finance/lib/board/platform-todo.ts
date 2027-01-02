@@ -13,7 +13,7 @@ import { 默认异常类别id } from "@/lib/project/db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 财务收件 } from "@/packs/finance/lib/board/finance-send";
-import { 平台待核取消SQL, 平台待确认退货SQL } from "@/packs/finance/lib/board/platform-rule.mjs";
+import { 平台待核取消行们, 平台待确认退货行们 } from "@/lib/pack-read/finance";
 
 const prisma = 包库带原始("财务");
 
@@ -28,14 +28,12 @@ export const 平台单卡链 = (projectId: string) => `/projects/${projectId}#pr
 /** 等财务确认取消的平台单（条件在 platform-rule.mjs）。给了 projectId 只看这一单 */
 export async function 平台待核取消们(projectId?: string, tx?: 查库): Promise<string[]> {
   const 库 = tx ?? prisma;
-  const 行们 = projectId === undefined
-    ? await 库.$queryRawUnsafe<{ id: string }[]>(平台待核取消SQL)
-    : await 库.$queryRawUnsafe<{ id: string }[]>(`${平台待核取消SQL} AND p."id" = ?`, projectId);
+  const 行们 = await 平台待核取消行们(库, projectId);
   return 行们.map((r) => r.id);
 }
 
 const 退货列 = { id: true, settleId: true, projectId: true, returnAmount: true, returnById: true, createdAt: true, settle: { select: { currency: true } } } as const;
-const 待确认退货号们 = async () => (await prisma.$queryRawUnsafe<{ id: string }[]>(平台待确认退货SQL)).map((r) => r.id);
+const 待确认退货号们 = async () => (await 平台待确认退货行们()).map((r) => r.id);
 
 /** 等财务确认的退货：结算明细一行一条 */
 export const 待确认退货们 = async () => 分段查(await 待确认退货号们(), (段) => prisma.entPlatformSettleItem.findMany({ where: { id: { in: 段 } }, select: 退货列 }));

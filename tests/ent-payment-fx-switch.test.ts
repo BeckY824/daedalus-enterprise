@@ -58,7 +58,7 @@ describe("开关表和设置页卡片", () => {
     expect(源).toContain('testid: "feat-switch-payment-fx"');
     expect(源).toContain("设粘贴开关(\"payment_fx\", v)");
     // 联动是按开关表 parent 通用写的：卡里不再为它单独写判断
-    expect(源).toContain("s.parent");
+    expect(源).toContain("父开关of(p.键)");
     expect(源).toContain("父关着打不开");
   });
 });

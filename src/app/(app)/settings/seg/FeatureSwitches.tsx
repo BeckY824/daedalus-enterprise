@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Card, Select, Switch, type SwitchProps } from "antd";
-import { 开关of, 开关后果of, 父关着打不开, type 开关键 } from "@/lib/enterprise/switch-table";
+import { 按装机说, 开关of, 开关后果of, 父关着打不开, 父开关of, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则名话 } from "@/lib/biz-core/rules-table";
 import { 按时段写 } from "@/lib/biz-core/quiet-hours";
 import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定, 设公海按业务线 } from "@/actions/lead-assign-actions";
@@ -109,20 +109,20 @@ export default function FeatureSwitchesCard({ ctx, 只: 只摆, 裸, 只拨 }: {
   const 行们 = (
       <div className="org-rules">
         {项们.filter((p) => !只摆 || 只摆.includes(p.键)).map((p) => {
-          const s = 开关of[p.键];
+          const s = 开关of[p.键], 父 = 父开关of(p.键);
           // 子开关：父关着只拦「打开」，开着的照样能关
           // 父开关：lead_assign 看组织规则「线索分配」；粘贴直写（自动填入 / 自动推进的父）看它实际生效的值（含刚拨的）
-          const 父关了 = !!s.parent && (s.parent === "lead_assign" ? !value.规则开着.线索分配 : !开着(s.parent));
-          const 父名 = s.parent === "lead_assign" || !s.parent ? 规则名话("线索分配", value.没限额) : 开关of[s.parent].名;
+          const 父关了 = !!父 && (父 === "lead_assign" ? !value.规则开着.线索分配 : !开着(父));
+          const 父名 = 父 === "lead_assign" || !父 ? 规则名话("线索分配", value.没限额) : 开关of[父].名;
           const 授权未含 = (p.键 === "paste_direct_write" && !!value.直写授权未含) || (p.键 === "receive_calendar" && !!value.接收日历授权未含) || (p.键 === "auto_assign" && !!value.自动分配授权未含) || !!value.授权未含们?.some((k) => k === p.键);
           const 打不开 = 父关了 && !开着(p.键);
           const 不起作用 = 父关了 && 开着(p.键);
           return (
-            <div className={`org-rule${s.parent ? " org-rule-kid" : ""}${打不开 || 不起作用 ? " org-rule-off" : ""}`} key={p.键} id={p.锚}>
+            <div className={`org-rule${父 ? " org-rule-kid" : ""}${打不开 || 不起作用 ? " org-rule-off" : ""}`} key={p.键} id={p.锚}>
               {p.渲({ checked: 开着(p.键), disabled: !能改 || 忙(`功能-${p.键}`) || 打不开, "aria-label": s.名, title: 打不开 ? 父关着打不开(父名) : undefined,
                 onChange: (v) => void 拨(p, v), "data-testid": p.testid })}
               <b className="org-rule-name">{s.名}</b>
-              <DescLine 文={s.what} />
+              <DescLine 文={按装机说(p.键, s.what)} />
               <LastLine k={p.键} 值={!!值[p.键]} />
               {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}，现在打不开</p>}
               {p.键 === "create_roles" && (只拨 ? <GoDetail 锚={p.锚} tab="lead" /> : <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />)}

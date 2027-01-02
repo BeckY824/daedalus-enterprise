@@ -5,7 +5,7 @@ import { 视图拒绝响应 } from "@/lib/biz-core/view-as";
 import { 读体 } from "@/lib/attachment-body";
 import { 附件上限字节, 超限说明, 读大小, 规整文件名 } from "@/lib/attachment-rules";
 import { 传签好件 } from "@/packs/finance/lib/board/contract-change-db";
-import { 包没装 } from "@/lib/packs-off";
+import { 包没装, 包停了, 停用话 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
   if (!我) return NextResponse.json({ error: "请先登录" }, { status: 401 });
   const 拒 = await 视图拒绝响应();
   if (拒) return 拒;
+  if (包停了("财务")) return NextResponse.json({ ok: false, error: 停用话("财务") }, { status: 403 }); // 图和签好件存公共附件表（T-1906）
   const q = new URL(req.url).searchParams;
   const 名 = 规整文件名(q.get("name") ?? "");
   const 超 = 超限说明(名, Number(req.headers.get("content-length") ?? 0));

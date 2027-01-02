@@ -311,7 +311,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/packs/finance/lib/recon-import.ts": "核对表导入（T-0576）：读合同金额只作写前校验和核对有没有人改过，不展示、不合计",
     "src/packs/finance/lib/recon-steps.ts": "核对表写入、撤回（T-0576）：改合同金额的写入口、快照和日志，不合计",
     "src/lib/project/amount-mask.ts": "遮金额（E-1266）：只把金额 / 合同金额 / 结算各列在读出来的行上清零，不取数、不做展示（并车 1213-t2）",
-    "src/packs/finance/lib/board/cancel-rule.mjs": "取消待核的判定 SQL（T-1056）：只判合同金额是否大于 0（签没签过），不取数展示；纯 JS 给脚本直接跑，引不了唯一函数",
+    "src/lib/pack-read/finance-sql.mjs": "取消待核的判定 SQL（T-1056，原在财务包 cancel-rule.mjs，T-1808 搬来）：只判合同金额是否大于 0（签没签过），不取数展示；纯 JS 给脚本直接跑，引不了唯一函数",
     "src/packs/finance/lib/board/refund-new.ts": "退款登记（T-1056）：读退款表里待确认单的金额（占额度），不是项目金额",
     "src/lib/enterprise/ai-card-after.ts": "误中：AI 卡重复点的回话里那一笔回款（EntProjectPayment.amount），不是项目金额（T-1361）",
     "src/lib/project/contract-card-change.ts": "合同卡收成「发起变更」（T-1260）：只拿 1 去问改合同的闸补零放不放，不读、不展示合同金额",

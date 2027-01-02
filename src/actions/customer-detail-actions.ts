@@ -24,7 +24,7 @@ import { 软删开着, 撤销软删, 删除挡, 看已删 } from "@/lib/enterpri
 import { 查完再写 } from "@/lib/check-then-write";
 import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of } from "@/lib/biz-core/permissions";
 import { 权限组织 } from "@/lib/biz-core/org"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
-import { 无效客户不能记沟通话 } from "@/lib/project-core/pool-rules"; import { 这人公海记沟通话, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
+import { 无效客户不能记沟通话 } from "@/lib/project-core/pool-rules"; import { 这人公海记沟通话, 接无效说明, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
 import type { 组织 } from "@/lib/project-core/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
 import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 看不到客户改不了, 看不到客户改不了话, 不能改沟通话, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/biz-core/view-as";
@@ -410,15 +410,15 @@ export async function saveFollowUp(input: FollowUpInput) {
       // 组员来记：没有我能记的在推项目 = 这位客户我只能看，照旧说只读（不叫他去建项目）；几个要选、选的不行照说。
       // 有我能记售后回访的交付结清项目（组员进了那个项目的组）照原话说，让他选
       if (!定.ok && 组员来记 && !定.售后?.length && (定.没项目 || 定.error === 沟通都不能记话)) return { ok: false as const, error: await 只读话(defaultClient) };
-      // 公海客户确实没有我能记的在推项目：换成和客户页沟通卡同一句（先领取 / 领不了怎么办 / 先恢复，T-0893）；「请选一个关联项目」、带了项目但这个项目不行的照原话说
-      const 公海话 = !定.ok && 在公海 && !给的项目 && (定.没项目 || 定.error === 沟通都不能记话) ? await 这人公海记沟通话(user, input.customerId, input.不在客户页 === true) : null;
+      // 公海客户确实没有我能记的在推项目：换成和客户页沟通卡同一句（先领取 / 领不了怎么办 / 先恢复，T-0893）；「请选一个关联项目」、带了项目但这个项目不行的照原话说（已标无效、也没别的项目能记的除外：说无效和原因，T-1889）
+      const 没得记 = (x: typeof 定) => !x.ok && (x.没项目 || x.error === 沟通都不能记话), 公海话 = !定.ok && 在公海 && (给的项目 ? 无效要拦 && 没得记(await 定沟通挂哪个项目(user, input.customerId, null, 要售后, input.直写 === true)) : 没得记(定)) ? await 这人公海记沟通话(user, input.customerId, input.不在客户页 === true) : null;
       if (!定.ok && 无效要拦 && 公海话) return { ok: false as const, error: 公海话 };
       if (!定.ok) return { ok: false as const, error: 在公海 && !给的项目 && !无效公海 && 要售后 ? (await 领取会按线拦(user, input.customerId) ? 别线不能领话 : await 售后公海话(user.id, input.customerId)) : 公海话 ?? 定.error, ...(定.没项目 ? { 没项目: true as const } : {}), ...(定.售后?.length ? { 售后: 定.售后 } : {}) };
       挂到 = 定.projectId;
       售后 = 定.售后回访;
     }
     if (组员来记 && !挂到) return { ok: false as const, error: await 只读话(defaultClient) };
-    if (无效要拦 && !挂到) return { ok: false as const, error: 无效客户不能记沟通话 }; const 顺延 = 挂到 && !input.id && 要挂项目的类型(方式.type) ? await 备没联系上({ ...input, userId: user.id, projectId: 挂到, 附件: 规整附件摘要(input.附件摘要), 现在: now }) : null; if (顺延?.ok === false) return 顺延;
+    if (无效要拦 && !挂到) return { ok: false as const, error: await 接无效说明(input.customerId, 无效客户不能记沟通话) }; const 顺延 = 挂到 && !input.id && 要挂项目的类型(方式.type) ? await 备没联系上({ ...input, userId: user.id, projectId: 挂到, 附件: 规整附件摘要(input.附件摘要), 现在: now }) : null; if (顺延?.ok === false) return 顺延;
     if (!input.id && (目标 || 自己项目)) {
       const 挡 = await 无意义(input.content.trim(), 顺延?.算);
       if (挡) return { ok: false as const, error: 挡, 无意义: true as const };

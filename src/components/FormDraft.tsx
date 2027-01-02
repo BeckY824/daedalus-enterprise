@@ -107,7 +107,7 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
       const 稿 = 读一份(全名);
       if (稿 && Object.keys(稿.v).length && 有字(稿.v)) {
         手.current.带回(稿.v as Partial<T>);
-        新 = { 附件: 稿.附件 };
+        新 = { 附件: 稿.附件 > 件.current ? 稿.附件 : 0 }; // 附件还拿在手上（输入框只是重挂）就不说要重新选
       }
     } else 起.current = null;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 草稿在 localStorage 里，只有到了浏览器、打开那一刻才读得到

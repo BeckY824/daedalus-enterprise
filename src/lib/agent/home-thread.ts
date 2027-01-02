@@ -24,6 +24,7 @@
  * **首页那条列表照样看得到每一页问过什么**（这是要的：独立的是上下文，不是存档）。
  */
 import { useSyncExternalStore } from "react";
+import { 清附件 } from "@/lib/composer-files";
 import type { 邮件信号 } from "@/lib/research/verify/mail";
 import type { 候选公司, 出现 } from "@/lib/research/person";
 import type { 搜索结果 } from "@/lib/research/types";
@@ -154,6 +155,7 @@ export function 载入对话(scope: string, id: string | null, 历史: Turn[]): 
   const s = 取(scope);
   if (id !== null && id === s.归.id) return false;
   带走(scope, s);
+  if (id !== s.归.id) 清附件(scope); // 换了一段对话，没发的附件不带过去
   // 这条对话还有没落库的轮次（切走时正在答）：接回屏上，归属沿用原来那份
   const 回来 = id === null ? [] : 离屏.filter((x) => x.scope === scope && x.归.id === id);
   离屏 = 离屏.filter((x) => !回来.includes(x));
@@ -255,6 +257,7 @@ export function clearThread(scope: string) {
   const s = 取(scope);
   s.turns = [];
   s.已落.clear();
+  清附件(scope);
   notify();
 }
 
@@ -267,6 +270,7 @@ export function 新起一屏(scope: string, 占位 = false) {
   s.刚认领 = null;
   s.新建中 = 占位;
   s.已落.clear();
+  清附件(scope);
   notify();
 }
 
@@ -297,9 +301,10 @@ export function useNewChat(scope: string): boolean {
 export function 删掉对话的屏(id: string): string[] {
   const 清掉: string[] = [];
   let 动过 = false;
-  for (const s of 屏们.values()) {
+  for (const [scope, s] of 屏们) {
     if (s.归.id !== id) continue;
     动过 = true;
+    清附件(scope);
     清掉.push(...s.turns.map((t) => t.id));
     s.归.删了 = true;
     s.turns = [];
@@ -325,6 +330,7 @@ export function 清空所有屏() {
   屏们.clear();
   离屏 = [];
   参数们.clear();
+  清附件();
   notify();
 }
 

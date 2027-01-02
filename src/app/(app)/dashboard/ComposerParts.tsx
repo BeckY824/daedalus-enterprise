@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { Dropdown, Tooltip } from "antd";
 import { ArrowUpOutlined, LoadingOutlined, SnippetsOutlined, GlobalOutlined, MailOutlined } from "@/components/icons";
 import Shortcut from "@/components/Shortcut";
-import AskFiles, { type 附件 } from "@/components/AskFiles";
+import AskFiles, { type 附件, type 改附件 } from "@/components/AskFiles";
 import { AiRemaining } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC";
 import ResearchModeLine from "@/components/research/ResearchModeLine";
@@ -31,7 +31,7 @@ export function ComposerTools({ 宽, 摆背调键, 背调模式, on切背调, fi
   背调模式: boolean;
   on切背调: () => void;
   files: 附件[];
-  setFiles: (f: 附件[]) => void;
+  setFiles: 改附件;
   在跑: boolean;
   邮件: 邮件信号 | null;
   on开邮件: () => void;

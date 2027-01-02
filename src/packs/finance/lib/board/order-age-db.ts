@@ -9,6 +9,7 @@
  * 「签约日期在打开前」三条同时满足才算：建在打开前；按北京日严格早于打开那天（当天签的靠合同、节点记录认）；
  * 打开前就填下的（改动记录查得到第一次写成早日期是在打开后 = 不算；没记录可查按前两条）
  */
+import { 已生效迁移签约们 } from "@/lib/pack-read/finance";
 import { 查操作 } from "@/lib/pack-write/notice";
 import { 包库, type 包库型 } from "@/lib/pack-db"; import { 事务里读 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
@@ -140,7 +141,7 @@ async function 打开后才填的(ids: readonly string[], 后进订单: Readonly
     const 推 = 后进订单.has(id) ? /」改到 .*，签约日期 (\d{4}-\d{2}-\d{2})$/.exec(r.summary) : null;
     if (推) 记录.push({ id, at: r.at, 后: 推[1] });
   }
-  for (const r of await 分段查(ids, (s) => db.entLegacyTransfer.findMany({ where: { projectId: { in: s }, status: "已生效", signDate: { not: null }, decidedAt: { not: null } }, select: { projectId: true, signDate: true, decidedAt: true } }))) {
+  for (const r of await 分段查(ids, (s) => 已生效迁移签约们(db, s))) {
     记录.push({ id: r.projectId, at: r.decidedAt!, 后: beijingDay(r.signDate!) });
   }
   const 定了 = new Set<string>();

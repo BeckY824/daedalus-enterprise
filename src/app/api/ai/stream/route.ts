@@ -10,7 +10,7 @@ import { runAgent, 没出卡片, 没答成 } from "@/lib/agent/run";
 import { 收带上文 } from "@/lib/agent/carry-turns";
 import { resolveModel } from "@/lib/llm";
 import { 收文件, 拼文件 } from "@/lib/ask-files";
-import { 收聊天文件, 改写粘贴聊天 } from "@/lib/ask-chat-file";
+import { 收聊天文件, 改写粘贴聊天 } from "@/lib/ask-chat-file"; import { 没日期提示 } from "@/lib/agent/paste-no-date";
 import { 收公海页面筛选, 收客户页面筛选 } from "@/lib/ai-page-filters";
 import { AI文本输入错误 } from "@/lib/ai-input";
 import { 背调一次 } from "@/lib/research/stream";
@@ -177,7 +177,7 @@ export async function POST(req: Request) {
             const 想记跟进 = /(记|写|录|存|登记|保存|添加).{0,6}(跟进|沟通|记录)|跟进.{0,4}(记|写|录|存)/.test(原话) || /卡片|建议卡|已(经)?.{0,6}(记|写|保存|录)/.test(r.text);
             const 补话 = 直 && !直.直写 && 像粘贴的聊天(原话) && 想记跟进 && r.proposals.length === 0 ? `\n\n${没认出话}` : "";
             // 聊天文件和粘贴的提示（T-1534、T-1535）：同样的话只写一次，跟着正常的回话或卡片走；没答成、没出卡、只读被拒、没认出客户时不单独冒出来
-            const 两处提示 = [聊?.提示 ?? "", 粘?.提示 && !聊?.提示.includes(粘.提示) ? 粘.提示 : ""].filter(Boolean).join("\n");
+            const 两处提示 = [聊?.提示 ?? "", 粘?.提示 && !聊?.提示.includes(粘.提示) ? 粘.提示 : "", 粘 ? 没日期提示(原话, r.proposals) : ""].filter(Boolean).join("\n");
             const 提示 = 两处提示 && !补话 && !r.拒了写 && (r.text.trim() || r.proposals.length) && !r.text.includes(没出卡片) && !r.text.includes(没答成) ? 两处提示 : "";
             // 页面当场显示的是逐字推来的正文，不是下面的 answer.text：接在末尾的话也要推一遍，不然翻历史才看得到
             const 尾 = 提示 ? `${r.text.trim() ? "\n\n" : ""}${提示}` : 补话;

@@ -35,6 +35,7 @@ import { 生效组织规则 } from "@/lib/project-core/org-rules-store";
 import { 能拍板 } from "@/lib/project/lead-verify"; import { 实际待, 无效交给 } from "@/lib/biz-core/lead-verify-route";
 import { type 待哪步 } from "@/lib/project-core/lead-verify";
 import { 打得开项目的 } from "@/lib/biz-core/project-links";
+import { 到卡, 验证落点 } from "@/lib/project-core/card-anchors";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 跨并暂停中的项目 } from "@/lib/enterprise/project-merge-request";
 import { 跨并重新起算时刻们 } from "@/lib/biz-core/merge-restart";
@@ -206,7 +207,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
         }
         const 拍 = 该发哪拍(起, 已发, 现在, 旧节拍);
         const 被等 = 被等们(org, c.步, c.p as Parameters<typeof 被等们>[2]);
-        const 链接 = `/projects/${encodeURIComponent(c.id)}#lead-verify`;
+        const 链接 = 到卡(c.id, 验证落点); // T-1898：带 ?card=，转到客户页也弹得出面板
         // E-1017：销售终验、有效沟通没填齐时，提醒销售的同时发给他的直属上级（在职才算；没有上级只发销售）
         const 加上级 = (人们: string[]) => [...new Set(人们.flatMap((id) => { const 上 = 直属上级of(org, id); return 上 && org.成员.has(上) ? [id, 上] : [id]; }))];
         // 页面给不给他判定按钮和这里是同一个判断（能拍板；企业版只看组织里的业务角色，不看账号 role）

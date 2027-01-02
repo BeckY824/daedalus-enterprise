@@ -10,6 +10,7 @@
 import { 原底价名, 结算底价名 } from "@/lib/project-core/settle-names";
 import { 谁能配比例 } from "@/lib/project-core/commission-rate-words"; // 纯常量文件（不碰库），浏览器包里也安全
 import { AI页签名 } from "@/lib/ai-tab-name";
+import { 包没装 } from "@/lib/packs-off";
 
 /** 身份名：谁能改这些开关 */
 export const 改的人 = "总管理（系统管理员）";
@@ -388,6 +389,10 @@ export const 开关表: readonly 开关定义[] = [
 ];
 
 export const 开关of = Object.fromEntries(开关表.map((s) => [s.k, s])) as Record<开关键, 开关定义>;
+/** 这个开关现在挂在谁下面：没装财务的版本里，「多合同」是底座自己的，不再等「财务管理」（T-1918）。页面、全览都从这里取 */
+export const 父开关of = (k: 开关键): 开关键 | undefined => (k === "multi_contract" && 包没装("财务") ? undefined : 开关of[k].parent);
+/** 没装财务时，「多合同」的说明里不提财务管理 */
+export const 按装机说 = (k: 开关键, 话: string): string => (k === "multi_contract" && 包没装("财务") ? 话.replace("（且财务管理也开着）", "").replace("（要财务管理也开着）", "") : 话);
 
 /** 不是开关、但常被当成开关来搜的：搜到了指回项目模式那张卡（找 = 卡片标题） */
 export const 指路们: readonly { id: string; 名: string; 词: readonly string[]; 话: string; tab: 原页签; 找: string }[] = [
@@ -423,7 +428,7 @@ export function 开关后果of(
   }
   const 开 = 目标 === true;
   if (开) {
-    后果.push({ 标: "会怎样", 级: s.危 ? "危" : "警", 话: s.开后果 ?? s.what.replace(/^开着：/, "") });
+    后果.push({ 标: "会怎样", 级: s.危 ? "危" : "警", 话: 按装机说(k, s.开后果 ?? s.what).replace(/^开着：/, "") });
     if (s.openExtra) 后果.push({ 标: "注意", 级: "警", 话: s.openExtra });
     for (const x of 上下文.注意 ?? []) 后果.push({ 标: "注意", 级: "警", 话: x });
   } else {

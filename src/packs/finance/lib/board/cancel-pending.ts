@@ -1,26 +1,23 @@
 /** 等财务确认的普通单取消（T-1056）：规则在 cancel-rule.mjs，这里只接库和启用时间。回收站里的不算 */
+import { 待核取消行们, 丢单可核行们, 丢单要核行, 取消要核行 } from "@/lib/pack-read/finance";
 import { 读项目 } from "@/lib/pack-read";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import type { PrismaClient } from "@/generated/prisma";
 import { 启用时间 } from "@/packs/finance/lib/board/settings";
 import { 财务板块开着 } from "@/lib/project-core/finance-board/switch";
 import { 还没发出, 已取消项目 } from "@/lib/biz-core/finance-states";
-import { 待核取消SQL, 挑待核取消, 签过或有钱SQL } from "@/packs/finance/lib/board/cancel-rule.mjs";
+import { 挑待核取消 } from "@/packs/finance/lib/board/cancel-rule.mjs";
 
 const prisma = 包库带原始("财务");
 /** 要跑原始语句的读：传事务或整个客户端 */
 export type 查库 = 包库型<"财务"> & Pick<PrismaClient, "$queryRawUnsafe">;
-
-type 行 = { id: string; deletedAt: unknown; cancelledAt: unknown; closedAt: unknown; loggedAt: unknown };
 
 /** 事务里调要传 tx。给了 projectId 只看这一单 */
 export async function 待核取消们(tx?: 查库, projectId?: string): Promise<string[]> {
   const 起 = await 启用时间(tx);
   if (!起) return [];
   const 库 = tx ?? prisma;
-  const 行们 = projectId === undefined
-    ? await 库.$queryRawUnsafe<行[]>(待核取消SQL)
-    : await 库.$queryRawUnsafe<行[]>(`${待核取消SQL} AND p."id" = ?`, projectId);
+  const 行们 = await 待核取消行们(库, projectId);
   return 挑待核取消(行们, 起).filter((r) => r.deletedAt == null).map((r) => r.id);
 }
 export const 是待核取消 = async (projectId: string, tx?: 查库): Promise<boolean> => (await 待核取消们(tx, projectId)).length > 0;
@@ -28,21 +25,19 @@ export const 是待核取消 = async (projectId: string, tx?: 查库): Promise<b
 /** 财务打开这一单能不能核：待办里的都能；丢单的不看什么时候丢的（启用前丢的不进待办，打开那单仍能核） */
 export async function 能核取消(projectId: string, tx?: 查库): Promise<boolean> {
   if (await 是待核取消(projectId, tx)) return true;
-  const 行们 = await (tx ?? prisma).$queryRawUnsafe<行[]>(`${待核取消SQL} AND p."id" = ? AND p."result" = '丢单' AND p."deletedAt" IS NULL`, projectId);
+  const 行们 = await 丢单可核行们(tx ?? prisma, projectId);
   return 行们.length > 0;
 }
 
 /** 这一单现在点丢单，要不要财务核留下多少：有任一笔回款才要（项目页终止进程框的那句话用）。核过的、平台单不算 */
 export async function 丢单要财务确认(projectId: string): Promise<boolean> {
-  const [行] = await prisma.$queryRawUnsafe<{ 有: unknown }[]>(`SELECT EXISTS (SELECT 1 FROM "EntProjectPayment" m WHERE m."projectId" = ?)
-    AND NOT EXISTS (SELECT 1 FROM "EntProjectFinance" f WHERE f."projectId" = ? AND (f."platformOrder" = 1 OR f."cancelStatus" = '已核')) AS "有"`, projectId, projectId);
+  const [行] = await 丢单要核行(projectId);
   return !!Number(行?.有);
 }
 
 /** 这一单现在转纠纷取消 / 作废，要不要财务确认留下多少（项目页终止进程框的那句话用）。核过的不算；平台单走平台单卡，一样要确认 */
 export async function 取消要财务确认(projectId: string): Promise<boolean> {
-  const [行] = await prisma.$queryRawUnsafe<{ 平台: unknown; 有: unknown }[]>(`SELECT f."platformOrder" AS "平台", ${签过或有钱SQL} AS "有" FROM "Project" p
-    LEFT JOIN "EntProjectFinance" f ON f."projectId" = p."id" WHERE p."id" = ? AND f."cancelStatus" IS NOT '已核'`, projectId);
+  const [行] = await 取消要核行(projectId);
   if (!行) return false;
   return !!Number(行.平台) || (!!Number(行.有) && !!(await 启用时间()));
 }

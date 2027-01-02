@@ -26,7 +26,7 @@ import { 列回款 } from "@/packs/finance/lib/payment-db";
 import { 列发票 } from "@/packs/finance/lib/proof-db";
 import { 列合同 } from "@/lib/project/contracts-db";
 import { 能导核对表, 财务管理关着话, type 核对表结果 } from "@/packs/finance/lib/recon-export";
-import { 成表, 行校验of, 底价头们, 核对列们, 校验头, 编号头, 订单编号头 } from "@/packs/finance/lib/recon-sheet";
+import { 成表, 行校验of, 底价头们, 核对列们, 校验头, 编号头, 订单编号头, 手续费头 } from "@/packs/finance/lib/recon-sheet";
 import { 导出核对表Action } from "@/packs/finance/ui/invoicing/actions";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
 import { 读xlsx各表 } from "@/lib/import/xlsx";
@@ -330,7 +330,7 @@ describe("核对表导出 · 数", () => {
         for (const c of 核对列们[k]) {
           if (c.头 === 校验头) continue;
           const 改后 = 行校验of(k, { ...x, [c.头]: c.型 === "文字" ? "改过" : 123.45 });
-          if (c.填写) expect(改后, c.头).toBe(x[校验头]); else expect(改后, c.头).not.toBe(x[校验头]);
+          if (c.填写 || c.头 === 手续费头) expect(改后, c.头).toBe(x[校验头]); else expect(改后, c.头).not.toBe(x[校验头]);
         }
       }
     });

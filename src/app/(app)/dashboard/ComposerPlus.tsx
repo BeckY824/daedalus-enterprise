@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { Dropdown } from "antd";
 import { PlusOutlined, PaperClipOutlined, IdcardOutlined, CameraOutlined, FileSearchOutlined, GlobalOutlined, CodeOutlined } from "@/components/icons";
-import AskFiles, { type 附件 } from "@/components/AskFiles";
+import AskFiles, { type 附件, type 改附件 } from "@/components/AskFiles";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { 刚建的人 } from "@/lib/card-scan/originals";
 import { 加号菜单项, type 加号项 } from "@/lib/enterprise/composer-plus";
@@ -31,7 +31,7 @@ export default function ComposerPlus({ 宽, 拍照, 在跑, files, setFiles, 摆
   拍照: boolean;
   在跑: boolean;
   files: 附件[];
-  setFiles: (f: 附件[]) => void;
+  setFiles: 改附件;
   摆背调键: boolean;
   on切背调: () => void;
   渠道名们: readonly string[];

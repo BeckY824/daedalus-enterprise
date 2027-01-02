@@ -92,7 +92,7 @@ describe("创建人代判的通知", () => {
       await prisma.entNotice.updateMany({ where: { id: { in: 新 } }, data: { createdAt: 后(n) } });
     }
     expect(await 创建人代判(总管, id, "市场复核", { 有效: true, 说明: "核过了" }, 后(90))).toMatchObject({ ok: true });
-    const link = `/projects/${id}#lead-verify`;
+    const link = `/projects/${id}?card=lead-verify#lead-verify`;
     const 开 = [await 核(市员.id, "线索验证已由", link, 乙), await 核(市管.id, "线索验证已由", link, 乙)];
     expect(开).toContain(false);
   });

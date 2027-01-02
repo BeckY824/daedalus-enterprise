@@ -1,5 +1,5 @@
 import { 查可挂录音, 挂上录音 } from "@/lib/enterprise/follow-rec-attach";
-import { 先过, 回 } from "@/packs/coach/ui/api/coach-rec/common";
+import { 先过, 回, 停付拒 } from "@/packs/coach/ui/api/coach-rec/common";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,6 +16,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const me = await 先过();
   if (me instanceof Response) return me;
+  const 停 = 停付拒();
+  if (停) return 停;
   const 体 = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   return 回(await 挂上录音(me, 体?.followUpId, 体?.录音id));
 }

@@ -51,7 +51,7 @@ vi.mock("@/lib/card-scan/server/pool", async (原) => ({
   }),
 }));
 
-import { 读成附件, 读一个, 不认的话 } from "@/components/AskFiles";
+import { 读一个, 并进, 不认的话 } from "@/components/AskFiles";
 import { 框们成文字, 截图名, 粘的图, 图转附件文本, 图里提示, 没认出字的话, 图片上限, 切块方案, 拼块文字, 最多块, 太长的话 } from "@/lib/card-scan/ask-image";
 import { 拼文件, 收文件, 文件字数上限 } from "@/lib/ask-files";
 import { 加号菜单项 } from "@/lib/enterprise/composer-plus";
@@ -89,9 +89,10 @@ describe("图里认出的字排成一段", () => {
 
 describe("选图 / 拖图 / 粘截图 → 识别 → 进发送内容", () => {
   it("选一张图：走识别、进度话报出来，认出的字成附件文本；拼进这一问发给模型", async () => {
-    const r = await 读成附件(图(), [{ name: "名单.csv", text: "a", size: 1 }], { 进: (x) => 假.进过.push(x) });
-    expect("files" in r).toBe(true);
-    if (!("files" in r)) return;
+    const 读 = await 读一个(图(), { 进: (x) => 假.进过.push(x) });
+    expect("附件" in 读).toBe(true);
+    if (!("附件" in 读)) return;
+    const r = { files: 并进([{ name: "名单.csv", text: "a", size: 1 }], 读.附件) };
     expect(r.files.map((f) => f.name)).toEqual(["名单.csv", "微信截图.png"]);
     const 图附件 = r.files[1];
     expect(图附件).toMatchObject({ 图: true, size: 1024 });

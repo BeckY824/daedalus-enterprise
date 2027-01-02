@@ -38,7 +38,7 @@ import { 其他原因前缀, 发票已作废话, 已确认锁住话, 确认后�
 import { 看得到底价 } from "@/packs/finance/lib/settle-card";
 import { 结算底价名 } from "@/lib/project-core/settle-names";
 import { 能导核对表, 取核对行们, type 核对行们 } from "@/packs/finance/lib/recon-export";
-import { 作废字, 备注头, 已确认字, 底价头们, 底价币种头, 核对列们, 校验头, 编号头, 行校验of, 规整文字, 订单编号头, 页名, 改成, type 格值, type 数据页 } from "@/packs/finance/lib/recon-sheet";
+import { 作废字, 备注头, 已确认字, 底价头们, 底价币种头, 核对列们, 校验头, 编号头, 行校验of, 规整文字, 订单编号头, 页名, 改成, type 格值, type 数据页, 手续费头, 规整数字, type 表版本 } from "@/packs/finance/lib/recon-sheet";
 import { 可填列们, 数据页们, 规整格, 认改成格, type 读到的表 } from "@/packs/finance/lib/recon-read";
 
 const prisma = 包库("财务");
@@ -53,7 +53,7 @@ export type 计划格 = {
   结果: 格结果; 因?: string;
 };
 export type 核对计划 = {
-  ok: true; 版本: 1 | 2; 指纹: string;
+  ok: true; 版本: 表版本; 指纹: string;
   格们: 计划格[];
   整行不写: { 页: 数据页; 行号: number; 行编号: string; 因: string }[];
   /** 作废用掉的不在内；文字可能有客户名，只给页面上有权的人看，不进日志、不落盘 */
@@ -144,7 +144,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
   const 填行们: 填行[] = [];
   for (const 页 of 数据页们) {
     const 有底价 = 看底价 && 表.含底价;
-    const 列 = 可填列们(页).filter((c) => (有底价 || !底价头们.includes(c.头)) && (c.头 !== "状态" || 表.版本 === 2));
+    const 列 = 可填列们(页).filter((c) => (有底价 || !底价头们.includes(c.头)) && (c.头 !== "状态" || 表.版本 >= 2));
     for (const { 行号, 值 } of 表.页们[页]) {
       const 行编号 = 规整文字(值[编号头]), 订单编号 = 页 === "主表" ? 行编号 : 规整文字(值[订单编号头]);
       const 文字 = 规整文字(值[备注头]);
@@ -157,6 +157,16 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
       if (填.length > 1 && 填.some((c) => c.头 === "状态")) { 不写("同一行又填作废又改别的格，只能选一样"); continue; }
       填行们.push({ 页, 行号, 行编号, 订单编号, 值, 填 });
     }
+  }
+
+  // 银行手续费这一列只给看：和系统里记的不一样就提示，这一行别的格照常（T-1649；版本 1、2 的表没有这一列）
+  const 费行 = 表.页们.回款.filter((r) => r.值[手续费头] !== undefined && 规整文字(r.值[编号头]));
+  const 记费 = new Map((await 分段查(费行.map((r) => 规整文字(r.值[编号头])), (s) => prisma.entProjectPayment.findMany({ where: { id: { in: s } }, select: { id: true, bankFee: true } }))).map((x) => [x.id, x.bankFee]));
+  for (const { 行号, 值 } of 费行) {
+    const 号 = 规整文字(值[编号头]);
+    if (!记费.has(号)) continue;
+    const 现 = 财务板块开着() && 记费.get(号) ? Math.round(记费.get(号)! * 100) / 100 : null;
+    if (规整数字(值[手续费头]) !== 规整数字(现)) 提示.push(`「${页名.回款}」第 ${行号} 行的银行手续费和系统里记的不一样：这一列不能从表里改，要改请到项目页`);
   }
 
   // 二、只取填了东西的那些单的现值（和导出同一份取数）

@@ -13,7 +13,7 @@ const 引库 = /(?:\bfrom|\bimport\s*\(?|\brequire\s*\()\s*["'`](?:@\/lib\/prism
 const 经底座读: Record<string, readonly string[]> = {
   渠道: ["entReasonClass"], // 有效类别们
   看板: ["followPlan", "task"], // 计划页的 未完成轻列表、取详情
-  财务: ["entNotice", "entImportBatch", "entImportRow", "setting"], // pack-write/notice 的 发、查、改通知；pack-write/import-batch；lib/settings 的读写原文
+  财务: ["entNotice", "entImportBatch", "entImportRow", "setting", "entDictItem", "entLegacyTransfer", "entRequiredBlock"], // pack-write/notice 的 发、查、改通知；pack-write/import-batch；lib/settings 的读写原文；pack-read/finance 的字典名、迁移签约日、拦截记录
   飞书: ["auditLog", "entNotice", "user"], // pack-write/notice 的 查一条操作、改通知；pack-write/account 的 绑、清飞书身份
 };
 
