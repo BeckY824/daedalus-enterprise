@@ -83,7 +83,7 @@ describe("前些天的聊天：相对日期按说话那天算", () => {
     for (const 客户 of [undefined, { id: "c9", 名: "示例客户" }]) {
       const q = await 问("—— 1999-12-15 ——\n10:00 示例甲：下周三前要报价", 客户);
       expect(那行(q, "1999-12-15")).toContain("下周三=1999-12-22");
-      expect(指令(q)).toMatch(/按说话那天的换算表[\s\S]*早于今天[^\n]*不记下次计划[^\n]*仍照原日子调用 propose_plan/);
+      expect(指令(q)).toMatch(/按说话那天的换算表[\s\S]*现在已经过了的事[^\n]*照原日子调用 propose_plan[^\n]*不会记/);
       expect(指令(q)).not.toContain("照「日期对照」推）");
     }
   });

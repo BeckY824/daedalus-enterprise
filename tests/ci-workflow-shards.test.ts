@@ -116,7 +116,7 @@ describe("ci.yml 分片守卫", () => {
     const { nextConfig } = await import("../next.config");
     vi.unstubAllEnvs();
     expect(nextConfig.typescript?.ignoreBuildErrors).toBe(跳);
-  }, 60_000); // 头一次引 next.config 会顺手打识别运行库
+  }, 240_000); // 头一次引 next.config 会顺手打识别运行库，检查机忙时 60 秒不够（PR 884 红过）
 
   it("改过的测试拨快 40 天、月末伦敦 18 点（北京已是下月）、当天北京 23 点各跑一遍，分几份和取几份对得上", () => {
     expect(wf.jobs.clock.strategy.matrix.days).toEqual([40, "月末", 0]);
