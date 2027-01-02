@@ -6,7 +6,8 @@ import { prisma } from "./prisma";
 import { readSecret } from "./secret";
 import { 请求内记住 } from "./request-memo";
 import { 有规矩 } from "@/lib/house-rules";
-import { 视图票, 验视图票, 读会话身份, 能切换视图, 能被看, 切换视图开着 } from "@/lib/biz-core/view-as";
+import { 视图票, 验视图票, 读会话身份, 切换视图开着 } from "@/lib/view-as-core";
+import { 取登录口, type 登录口 } from "./auth-hooks";
 import { 全进程上下文 } from "./process-als";
 import { 发货待办入口 } from "@/lib/shipping-entry";
 
@@ -85,7 +86,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   return u && (await 只当岗位(u)) ? null : u;
 }
 
-const 只当岗位 = async (u: SessionUser): Promise<boolean> => (await import("@/lib/biz-core/post-account")).是岗位账号(u.id);
+const 只当岗位 = async (u: SessionUser): Promise<boolean> => 取登录口().是岗位账号(u.id);
 
 /** 登录的是岗位账号就回他，别的人回 null。只有 (app)/layout.tsx 和发货待办页用，别处用了就等于把那一处放给岗位账号 */
 export async function 岗位登录人(): Promise<SessionUser | null> {
@@ -101,19 +102,18 @@ async function 认当前的人(): Promise<SessionUser | null> {
   if (!真 || !有规矩("部署") || !切换视图开着()) return 真;
   const store = await cookies();
   const 票 = store.get(视图票)?.value;
-  return (票 && (await 视图里的人(票, 真, store.get(COOKIE)?.value))) || 真;
+  // 登记口在这里取、不在 视图里的人 的 try 里：没接上要报错，不能退成本人
+  return (票 && (await 视图里的人(取登录口(), 票, 真, store.get(COOKIE)?.value))) || 真;
 }
 
 /** 切换视图：票是这个会话（sub + ims）签的、真身现在还是总管理员、被看的人还在，才认 */
-async function 视图里的人(票: string, 真: SessionUser, 会话票: string | undefined): Promise<SessionUser | null> {
+async function 视图里的人(口: 登录口, 票: string, 真: SessionUser, 会话票: string | undefined): Promise<SessionUser | null> {
   try {
     const 会话 = await 读会话身份(会话票);
     if (!会话 || 会话.sub !== 真.id) return null;
     const v = await 验视图票(票, 会话);
     if (!v) return null;
-    const { 读组织 } = await import("@/lib/biz-core/org");
-    const org = await 读组织();
-    if (!能切换视图(org, 真.id) || !能被看(org, v.谁)) return null;
+    if (!(await 口.能以视图看(真.id, v.谁))) return null;
     const t = await prisma.user.findUnique({ where: { id: v.谁 } });
     if (!t || !t.active) return null;
     return { id: t.id, name: t.name, email: t.email, role: t.role, title: t.title, avatar: t.avatar, guideSeen: t.guideSeen, 视图由: { id: 真.id, name: 真.name } };

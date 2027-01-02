@@ -63,7 +63,7 @@ function 全部(d: string): 文件[] {
 
 describe("层次：下层不引上层", () => {
   it("没有新的倒引；基线只减不增", () => {
-    expect(基线.length, "基线的条数只许调小：拆掉几处就把这个数改小几").toBeLessThanOrEqual(5);
+    expect(基线.length, "基线的条数只许调小：拆掉几处就把这个数改小几").toBeLessThanOrEqual(2);
     const d = 比(倒引(全部("src")), 基线);
     if (process.env.LAYER_DIRECTION_WRITE === "1") return writeFileSync("tests/layer-direction-baseline.json", JSON.stringify(d.留, null, 2) + "\n");
     expect(d.新的, "下层引了上层：把共用的那段挪到更底下，或由调用方传进来").toEqual([]);
