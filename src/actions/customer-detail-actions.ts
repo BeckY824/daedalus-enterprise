@@ -410,8 +410,8 @@ export async function saveFollowUp(input: FollowUpInput) {
       // 组员来记：没有我能记的在推项目 = 这位客户我只能看，照旧说只读（不叫他去建项目）；几个要选、选的不行照说。
       // 有我能记售后回访的交付结清项目（组员进了那个项目的组）照原话说，让他选
       if (!定.ok && 组员来记 && !定.售后?.length && (定.没项目 || 定.error === 沟通都不能记话)) return { ok: false as const, error: await 只读话(defaultClient) };
-      // 公海客户确实没有我能记的在推项目：换成和客户页沟通卡同一句（先领取 / 领不了怎么办 / 先恢复，T-0893）；「请选一个关联项目」、带了项目但这个项目不行的照原话说
-      const 公海话 = !定.ok && 在公海 && !给的项目 && (定.没项目 || 定.error === 沟通都不能记话) ? await 这人公海记沟通话(user, input.customerId, input.不在客户页 === true) : null;
+      // 公海客户确实没有我能记的在推项目：换成和客户页沟通卡同一句（先领取 / 领不了怎么办 / 先恢复，T-0893）；「请选一个关联项目」、带了项目但这个项目不行的照原话说（已标无效、也没别的项目能记的除外：说无效和原因，T-1889）
+      const 没得记 = (x: typeof 定) => !x.ok && (x.没项目 || x.error === 沟通都不能记话), 公海话 = !定.ok && 在公海 && (给的项目 ? 无效要拦 && 没得记(await 定沟通挂哪个项目(user, input.customerId, null, 要售后, input.直写 === true)) : 没得记(定)) ? await 这人公海记沟通话(user, input.customerId, input.不在客户页 === true) : null;
       if (!定.ok && 无效要拦 && 公海话) return { ok: false as const, error: 公海话 };
       if (!定.ok) return { ok: false as const, error: 在公海 && !给的项目 && !无效公海 && 要售后 ? (await 领取会按线拦(user, input.customerId) ? 别线不能领话 : await 售后公海话(user.id, input.customerId)) : 公海话 ?? 定.error, ...(定.没项目 ? { 没项目: true as const } : {}), ...(定.售后?.length ? { 售后: 定.售后 } : {}) };
       挂到 = 定.projectId;

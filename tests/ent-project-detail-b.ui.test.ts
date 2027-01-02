@@ -1059,7 +1059,7 @@ it("U-项目-07：转让先选人、再点「确认转让」才交；框里写�
     // 下拉刚点开、展开动画中 :visible 的快照可能是空的：轮询到选项出来再比
     await expect.poll(() => 下拉.allInnerTexts()).toEqual(["接手乙"]);
     await 下拉.first().click();
-    expect(await 窗.innerText()).toContain("确认转给 接手乙？");
+    await expect.poll(() => 窗.innerText()).toContain("确认转给 接手乙？"); // 点完选项字要等一拍才出
     expect(await 窗.innerText()).toContain("不能撤销");
     // 选了人还没交
     expect(await page.evaluate(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length)).toBe(0);

@@ -216,10 +216,18 @@ describe("客户页记沟通", () => {
     await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事, poolInvalidAt: new Date() } });
     await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同事 } });
     expect(await 记()).toEqual({ ok: false, error: 无效客户不能记沟通话 });
-    // 带了项目、项目不行（在公海里）：照原话说是这个项目的问题
-    const 带项目 = await 记({ projectId: 项.id });
-    expect(带项目).toMatchObject({ ok: false });
-    expect((带项目 as { error: string }).error).not.toBe(无效客户不能记沟通话);
+    // 带了项目、项目不行（在公海里），手上又没别的能记：说无效、哪天标的、原因（实操 0102：原来只叫人另选项目，T-1889）
+    expect(await 记({ projectId: 项.id })).toEqual({ ok: false, error: 无效客户不能记沟通话 });
+    const 标记 = await prisma.entPoolInvalidLog.create({ data: { customerId: 客户, at: new Date(1_700_000_000_000), byUserId: 同事, reason: "客户甲的测试联系人说不做了" } });
+    const 带原因 = (await 记({ projectId: 项.id }) as { error: string }).error;
+    expect(带原因).toMatch(new RegExp(`^${无效客户不能记沟通话}；.*月.*日标的，原因：`));
+    expect(带原因).not.toMatch(/客户甲|测试联系人/);
+    await prisma.entPoolInvalidLog.delete({ where: { id: 标记.id } });
+    // 手上另有能记的在推项目：照原话说是这个项目的问题，让人换一个
+    const 另有 = await 项目({ ownerId: 我 });
+    const 换一个 = (await 记({ projectId: 项.id }) as { error: string }).error;
+    expect(换一个).not.toContain("无效");
+    await prisma.project.delete({ where: { id: 另有.id } });
     expect(await 记({ type: "OTHER", content: "随手记" })).toEqual({ ok: false, error: 无效客户不能记沟通话 });
     expect(await prisma.followUp.count({ where: { customerId: 客户 } })).toBe(0);
     expect(await prisma.customerPool.count({ where: { customerId: 客户 } })).toBe(1);
